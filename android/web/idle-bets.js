@@ -311,18 +311,18 @@ export class DuelBets{
   const key=(on?'f':'c')+Math.round(v*200);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Income ×${M.cheerBoost(s)} · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
   const sec=this.root.querySelector('.duel-bets');sec?.classList.toggle('db-frenzy',on);sec?.classList.toggle('db-frenzy-lite',on&&this.state.settings.fx==='off')}// coin effects off: border only, no moving lights
  // First-time tips (user, 2026-11-29): cheering, and each cheat the first time its icon pops up. One at a time.
- showTip(key,title,text,onClose){const s=this.state;if(s.tips?.[key]||this.root.querySelector('.db-tier-tip'))return false;const el=document.createElement('div');el.className='db-tier-tip db-tip';
+ onceTip(key,title,text,onClose){const s=this.state;if(s.tips?.[key]||this.root.querySelector('.db-tier-tip'))return false;const el=document.createElement('div');el.className='db-tier-tip db-tip';
   el.innerHTML=`<b>${esc(title)}</b><p>${text}</p><button type="button">Got it</button>`;
   el.querySelector('button').onclick=()=>{(s.tips||(s.tips={}))[key]=true;this.dirty=true;el.remove();onClose?.()};this.root.querySelector('.duel-bets').append(el);return true}
  cheerTip(){const s=this.state;if(s.tips?.cheer||!(s.stats.bets>=2)||!s.tierTip||this.destiny)return;
-  this.showTip('cheer','Cheer!','Tap anywhere on the duels to cheer. Each tap fills the cheer bar above the duels; when it is full, <b>all your income doubles for 10 seconds</b>. The Cheer tab has upgrades that fill it faster.')}
+  this.onceTip('cheer','Cheer!','Tap anywhere on the duels to cheer. Each tap fills the cheer bar above the duels; when it is full, <b>all your income doubles for 10 seconds</b>. The Cheer tab has upgrades that fill it faster.')}
  cheatTip(kind,replay,icon){if(this.state.tips?.[kind])return false;
   const text={fire:'A <b>Fire</b> cheat popped up! Tap it and the opponent of the duelist you bet on takes <b>100 damage</b> right away.',
    heal:'A <b>Heal</b> cheat popped up! Tap it and the duelist you bet on gains <b>100 LP</b> right away.',
    draw:'A <b>Draw</b> cheat popped up! These are rare. Tap it and the duelist you bet on <b>draws a card</b> right away.',
    exodia:'<b>Exodia</b> appeared! This is very rare. Tap it and the duelist you bet on <b>wins the duel</b> on the spot.'}[kind];
   replay.hold=Infinity;icon.classList.add('stay');
-  const shown=this.showTip(kind,'Cheats',text+' Cheats appear now and then during duels you bet on; tap them before they fade.',()=>{if(replay.hold===Infinity)replay.hold=0;icon.classList.remove('stay');setTimeout(()=>icon.remove(),CHEAT_LIFE)});
+  const shown=this.onceTip(kind,'Cheats',text+' Cheats appear now and then during duels you bet on; tap them before they fade.',()=>{if(replay.hold===Infinity)replay.hold=0;icon.classList.remove('stay');setTimeout(()=>icon.remove(),CHEAT_LIFE)});
   if(!shown){replay.hold=0;icon.classList.remove('stay');return false}return true}
  // First betting screen: what the tier badges mean (user, 2026-11-28; Krem on Discord).
  tierTip(){if(this.state.tierTip||!(this.state.stats.bets>=1)||this.root.querySelector('.db-tier-tip'))return;const el=document.createElement('div');el.className='db-tier-tip';
