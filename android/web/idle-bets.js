@@ -317,9 +317,16 @@ export class DuelBets{
   const x=M.cheerBoost(this.state);b.innerHTML=`<span class="word" data-text="${word}">${[...word].map(ch=>`<b>${ch}</b>`).join('')}</span><small>${x===2?'DOUBLE INCOME':`INCOME ×${x}`}</small>`;col.append(b);setTimeout(()=>b.remove(),2600)}
  // Applause while the bar is full (user, 2026-11-29: it keeps going until the bar is empty): CC0 "Well Done" by qubodup
  // (OpenGameArt) on loop, fading out when the double income ends. Follows the sound volume; off with coin effects off.
- applause(on){const a=this.applauseEl||(this.applauseEl=Object.assign(new Audio(),{loop:true,preload:'auto'}));clearInterval(this.applauseFade);
-  if(on){const v=this.volume?.()||0;if(!v||this.state.settings.fx==='off'||document.hidden)return;if(!a.src)a.src=assetURL('assets/sfx/cheer-applause.ogg');balancedVolume(a,v,.9);this.applauseVol=a.volume;if(a.paused){a.currentTime=0;a.play().catch(()=>{})}return}
-  if(a.paused)return;const from=a.volume,t0=performance.now();this.applauseFade=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/600);a.volume=from*(1-k);if(k>=1){clearInterval(this.applauseFade);a.pause()}},50)}
+ // Two layers of the same clip, the second starting half a clip later, so it sounds like a bigger crowd and the loop
+ // point of one is always covered by the other (user, 2026-11-29: no break between the claps).
+ applause(on){const make=()=>Object.assign(new Audio(),{loop:true,preload:'auto'}),layers=this.applauseEls||(this.applauseEls=[make(),make()]);
+  clearInterval(this.applauseFade);clearTimeout(this.applauseLater);
+  if(on){const v=this.volume?.()||0;if(!v||this.state.settings.fx==='off'||document.hidden)return;
+   for(const a of layers){if(!a.src)a.src=assetURL('assets/sfx/cheer-applause.ogg');balancedVolume(a,v,.8)}
+   if(!layers[0].paused)return;const [a,b]=layers;a.currentTime=0;a.play().catch(()=>{});
+   const half=()=>(Number.isFinite(a.duration)&&a.duration>0?a.duration:2)/2*1000;this.applauseLater=setTimeout(()=>{if(!a.paused){b.currentTime=0;b.play().catch(()=>{})}},half());return}
+  const playing=layers.filter(a=>!a.paused);if(!playing.length)return;const from=playing.map(a=>a.volume),t0=performance.now();
+  this.applauseFade=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/600);playing.forEach((a,i)=>a.volume=from[i]*(1-k));if(k>=1){clearInterval(this.applauseFade);playing.forEach(a=>a.pause())}},50)}
  cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.applause(true);
   this.cheerBanner()}else{sec?.classList.remove('db-frenzy');this.applause(false)}this.dirty=true}
  paintCheer(){const s=this.state,bar=this.cheerEl||(this.cheerEl=this.root.querySelector('.db-cheer'));if(!bar)return;const on=(s.cheerLeft||0)>0,v=on?s.cheerLeft/M.cheerTime(s):(s.cheer||0);
