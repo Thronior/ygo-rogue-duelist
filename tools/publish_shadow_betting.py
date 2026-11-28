@@ -10,10 +10,15 @@ Usage (repository root): python/python.exe -B tools/publish_shadow_betting.py [-
 The standalone website is deployed separately (docs/DUEL-BETS-BRANCH.md).
 """
 from pathlib import Path
-import argparse,hashlib,json,shutil,subprocess,sys
+import argparse,hashlib,json,os,shutil,stat,subprocess,sys
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 import build_shadow_betting,build_shadow_betting_apk as apk_build
 TAG='shadow-betting';REPO='Thronior/ygo-rogue-duelist'
+
+def wipe(folder):
+ # Some sources are read-only (assets/fonts), and their copies too; Windows refuses to delete those until the flag is off.
+ def unlock(func,path,_):os.chmod(path,stat.S_IWRITE);func(path)
+ if folder.exists():shutil.rmtree(folder,onerror=unlock)
 
 def gh(*args,check=True):return subprocess.run(['gh',*args,'--repo',REPO],capture_output=True,text=True,check=check)
 
@@ -24,10 +29,10 @@ def main():
  data=apk.read_bytes();manifest={'version':version,'files':{'Shadow-Betting.apk':{'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}}}
  mf=out/'shadow-betting-manifest.json';mf.write_text(json.dumps(manifest,indent=1),encoding='utf8')
  if not a.no_itch:
-  site=out/'itch';shutil.rmtree(site,ignore_errors=True);zipped=out/'itch.zip';zipped.unlink(missing_ok=True)
+  site=out/'itch';wipe(site);zipped=out/'itch.zip';zipped.unlink(missing_ok=True)
   cache=apk_build.MAIN/'temp/build/packaged-assets'
   build_shadow_betting.build(site,cache if cache.is_dir() else None,itch=True)
-  final=out/f'Shadow-Betting-itch-{version}.zip';final.unlink(missing_ok=True);zipped.rename(final);shutil.rmtree(site,ignore_errors=True)
+  final=out/f'Shadow-Betting-itch-{version}.zip';final.unlink(missing_ok=True);zipped.rename(final);wipe(site)
   print(f'itch.io ZIP: {final}',flush=True)
  if a.no_release:return
  title=f'Shadow Betting v{version}';notes='Shadow Betting, the betting minigame on its own. Install Shadow-Betting.apk on Android; the app updates itself from this release.'

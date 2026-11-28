@@ -63,6 +63,8 @@ export const ITEMS=[
  I('cheer_auto',2,'Crowd',0,4,1.8,'simple',{max:25,text:l=>`The crowd fills the cheer bar ${(autoFill({items:{cheer_auto:l+1}})*100).toFixed(2)}% a second (now ${(autoFill({items:{cheer_auto:l}})*100).toFixed(2)}%).`,show:s=>s.stats.bets>=1}),
  // Encore (user, 2026-11-29): the bar is easy to keep full later on, so it raises the cheer payout instead of its length.
  I('cheer_long',3,'Encore',0,6,1.3,'simple',{max:100,text:l=>`Cheering pays +${10*(l+1)}% more: income ×${cheerBoost({items:{cheer_long:l+1}})} while the bar is full (now ×${cheerBoost({items:{cheer_long:l}})}).`,show:s=>s.stats.bets>=1}),
+ // Applause (user, 2026-11-29): every cheer tap earns coins; the first level costs 10K.
+ I('cheer_coin',1,'Applause',0,2000,1.5,'simple',{text:l=>`Each cheer tap earns ${l+1} coin${l?'s':''} (now ${l}).`,show:s=>s.stats.bets>=1}),
  I('cheer_keep',4,'Afterglow',0,6,2,'simple',{max:10,text:l=>`After the double income ends, the bar keeps ${10*(l+1)}% (now ${10*l}%).`,show:s=>s.stats.bets>=1}),
  I('autobet',1,'Auto Bet',72302403,6,1.6,'simple',{max:20,text:l=>l?`Bets after ${autoSeconds(l)}s on the betting screen · next level ${autoSeconds(l+1)}s.`:`Bets on a random duelist once a board's betting screen has been up ${autoSeconds(1)}s.`,maxText:`Bets after ${autoSeconds(20)}s on the betting screen.`,show:s=>s.stats.bets>=1||lvl(s,'calls1')>=1}),
  I('betpay',3,'Payout Sense',38299233,40,1,'opener',{max:1,keep:true,text:()=>'Auto Bet backs the duelist whose win would pay you the most, counting your character and tier upgrades.',show:s=>lvl(s,'scout')>=1}),
@@ -112,7 +114,7 @@ export const ITEMS=[
 // Shop pictures are relic cutouts (assets/relics/<name>.png), one per item.
 const CALL_ART=["Let's Go Gambling",'Weighted Coins','Divine Gambler',"Duelist's Wager",'Golden Scale','Golden Receipt','Merchant Sigil',"Collector's Stamp",'Champion Trophy'];
 const ART={tier1:"Underdog's Banner",tier2:"Warrior's Vow",tier3:'Lone Champion',endless:'Eternal Flame',fee_summon:'Tribute Power',fee_attack:'Battle Proficiency',
- autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',cheer_tap:'Good Spirits',cheer_auto:'Kindred Bond',cheer_long:'Second Wind',cheer_keep:'Silver Halo',stinker:'Straw Doll',
+ autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',cheer_tap:'Good Spirits',cheer_auto:'Kindred Bond',cheer_long:'Second Wind',cheer_keep:'Silver Halo',cheer_coin:'Golden Receipt',stinker:'Straw Doll',
  open3:'Treasure Map',fee_spell:'Magician Staff',fee_trap:'Trap Weaver',highroller:'Bottomless Purse',open4:'Booster Box',fee_fusion:'Fusion Chamber',
  fee_damage:'Burn Proficiency',open5:'Golden Receipt',deckout:'Starving Library',fee_heal:'Healing Spring',open6:'Merchant Sigil',special:'Premature Triumph',flawless:'Life Shield',
  open7:'Golden Scale',longgame:'Ominous Clock',open8:"Collector's Stamp",blitz:'Reckless Spear',open9:'Champion Trophy',purse:'Loaded Purse',bracket:'Twin Banner',autochamp:'Divine Gambler'};
@@ -248,6 +250,7 @@ export const autoFill=s=>{const l=cl(s,'cheer_auto');return l?.0003*l*1.08**l:0}
 export const cheerTime=s=>10;
 export const cheerKeep=s=>.1*cl(s,'cheer_keep');
 export const CHEER_MULT=2;
+export const tapCoins=s=>cl(s,'cheer_coin');// Applause: coins per cheer tap
 export const cheerBoost=s=>Math.round(CHEER_MULT*(1+.1*Math.min(100,cl(s,'cheer_long')))*10)/10;// x2, +10% per Encore level (up to +1000%)
 export const cheerMult=s=>(s.cheerLeft||0)>0?cheerBoost(s):1;
 // Advances the bar by dt seconds; returns 'start' when it fills up and 'end' when the double income runs out.
