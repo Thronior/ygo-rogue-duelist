@@ -640,9 +640,8 @@
 .db-link{display:inline-flex;align-items:center;padding:8px 14px;border-radius:6px;border:1px solid #f2cf83;background:#3a2410;color:#f2cf83;font:700 14px Arial,sans-serif;text-decoration:none;cursor:pointer}
 .db-link:hover{background:#f2cf83;color:#1a1208}
 /* Cheer bar (user, 2026-11-28) */
-.db-cheer{position:relative;height:14px;margin:0 6px 4px;border-radius:7px;border:1px solid #3d6270;background:#0b1d26;overflow:hidden}
+.db-cheer{position:relative;height:10px;margin:0 6px 4px;border-radius:5px;border:1px solid #3d6270;background:#0b1d26;overflow:hidden}
 .db-cheer i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#d65cff,#ff5fa2,#f2cf83)}
-.db-cheer span{position:absolute;inset:0;display:grid;place-items:center;font:700 10px/1 Arial,sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 1px 2px #000}
 .db-cheer.on i{background:linear-gradient(90deg,#ff3b3b,#ffd93b,#3bff7a,#3bc8ff,#b03bff);background-size:200% 100%;animation:db-rgb-slide 1.2s linear infinite}
 @keyframes db-rgb-slide{to{background-position:200% 0}}
 /* Double income: RGB lights around the screen and two sweeping spotlights */
@@ -662,3 +661,11 @@
 .db-tier-tip b{color:#f2cf83;font-family:var(--db-display);letter-spacing:.06em;font-weight:400;font-size:18px}.db-tier-tip p{margin:6px 0 8px}
 .db-tier-tip button{padding:6px 16px;border-radius:6px;border:1px solid #f2cf83;background:#946539;color:#fff4d7;font-weight:700;cursor:pointer}
 .db-frenzy-lite::after{display:none}.db-frenzy-lite::before{animation:none}
+/* Cheer bar feedback (user, 2026-11-28): a soft glow that grows as it fills, a flash on every tap, a pop where you tapped */
+.db-cheer{box-shadow:0 0 calc(4px + 14px*var(--g,0)) calc(2px*var(--g,0)) #ff5fa299;transition:box-shadow .3s}
+.db-cheer.tap{animation:db-cheer-tap .35s ease-out}
+@keyframes db-cheer-tap{0%{box-shadow:0 0 16px 3px #ff5fa2cc;border-color:#ffd0f0}}
+.db-cheer.on{box-shadow:0 0 14px 3px #fff6;border-color:#fff}
+.db-cheer-pop{position:fixed;z-index:60;pointer-events:none;translate:-50% -50%;font:900 15px/1 Arial,sans-serif;font-style:normal;color:#ffd0f0;text-shadow:0 0 6px #ff5fa2,0 1px 2px #000;animation:db-cheer-pop .7s ease-out forwards}
+@keyframes db-cheer-pop{0%{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:1;transform:translate(calc(var(--dx)*.2),-6px) scale(1.15)}100%{opacity:0;transform:translate(var(--dx),-42px) scale(.9)}}
+@media (prefers-reduced-motion:reduce){.db-cheer-pop{animation-duration:.3s}}
