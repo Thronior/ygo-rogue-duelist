@@ -306,7 +306,7 @@ export class DuelBets{
    f.type='bandpass';f.frequency.value=1300+Math.random()*700;f.Q.value=.9;g.gain.setValueAtTime(.3*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.15);
    src.connect(f).connect(g).connect(ctx.destination);src.start(t);src.stop(t+.16)}catch{}}
  cheerFx(e){const bar=this.cheerEl;if(bar){bar.classList.remove('tap');void bar.offsetWidth;bar.classList.add('tap')}
-  if(!e||this.state.settings.fx==='off')return;// also while the bar is full: every tap answersconst now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
+  if(!e||this.state.settings.fx==='off')return;/* also while the bar is full: every tap answers */const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
   const pop=document.createElement('i');pop.className='db-cheer-pop';pop.innerHTML=CHEER_POPS[(this.popAt=((this.popAt||0)+1)%2)];pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
   pop.style.setProperty('--dx',(Math.random()*30-15).toFixed(0)+'px');document.body.append(pop);setTimeout(()=>pop.remove(),900)}
  // The frenzy announcement in the game's GODLIKE finisher style (user, 2026-11-29): gradient letters, no box.
@@ -617,7 +617,7 @@ const CARD_BACK='assets/card-back.jpg',PHASES=[[1,'DP'],[2,'SP'],[4,'MP1'],[8,'B
 const cardSrc=code=>assetURL('assets/cards-thumb/'+code+'.jpg'),cardFull=code=>assetURL('assets/cards/'+code+'.jpg');
 const GUIDE_HAND='<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4c2.8 0 5 2.2 5 5v15.5l1.6-.4c2.7-.6 5 .6 5.9 2.7l1.3-.3c2.6-.6 5 .7 5.8 3l1.1-.2c3-.6 5.8 1.6 5.8 4.7V44c0 5-4 9-9 9H26.5c-3 0-5.8-1.4-7.6-3.8L7.3 34.1c-1.6-2.1-1.2-5.1 1-6.6 2-1.4 4.7-1.1 6.3.7L14 29V9c0-2.8 2.2-5 5-5z" fill="#fff6c9" stroke="#1d1405" stroke-width="3" stroke-linejoin="round"/><path d="M24 25v10M31 27v8M38 30v6" stroke="#1d1405" stroke-width="2.5" stroke-linecap="round"/></svg>';
 class BoardView{
- constructor(game,parent,{title,stakes,slot=1}){this.game=game;this.loud=slot===9;// slot 9 = the Destiny Duelthis.root=document.createElement('div');this.root.className='db-board';this.root.dataset.slot=slot;
+ constructor(game,parent,{title,stakes,slot=1}){this.game=game;this.loud=slot===9;/* slot 9 = the Destiny Duel */this.root=document.createElement('div');this.root.className='db-board';this.root.dataset.slot=slot;
   // Rows: 1 top hand/info · 2-3 top player's Spell/Trap and monsters · 4 middle · 5-6 bottom player's · 7 bottom hand.
   const zone=(cls,row,col)=>`<i class="z ${cls}" style="grid-area:${row}/${col}"><img alt="" draggable="false"><b></b></i>`;
   const cells=[];
