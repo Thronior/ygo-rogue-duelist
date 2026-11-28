@@ -621,7 +621,7 @@ const CARD_BACK='assets/card-back.jpg',PHASES=[[1,'DP'],[2,'SP'],[4,'MP1'],[8,'B
 const cardSrc=code=>assetURL('assets/cards-thumb/'+code+'.jpg'),cardFull=code=>assetURL('assets/cards/'+code+'.jpg');
 const GUIDE_HAND='<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4c2.8 0 5 2.2 5 5v15.5l1.6-.4c2.7-.6 5 .6 5.9 2.7l1.3-.3c2.6-.6 5 .7 5.8 3l1.1-.2c3-.6 5.8 1.6 5.8 4.7V44c0 5-4 9-9 9H26.5c-3 0-5.8-1.4-7.6-3.8L7.3 34.1c-1.6-2.1-1.2-5.1 1-6.6 2-1.4 4.7-1.1 6.3.7L14 29V9c0-2.8 2.2-5 5-5z" fill="#fff6c9" stroke="#1d1405" stroke-width="3" stroke-linejoin="round"/><path d="M24 25v10M31 27v8M38 30v6" stroke="#1d1405" stroke-width="2.5" stroke-linecap="round"/></svg>';
 class BoardView{
- constructor(game,parent,{title,stakes,slot=1}){this.game=game;this.loud=slot===9;/* slot 9 = the Destiny Duel */this.root=document.createElement('div');this.root.className='db-board';this.root.dataset.slot=slot;
+ constructor(game,parent,{title,stakes,slot=1}){this.game=game;this.destinyView=slot===9;/* slot 9 = the Destiny Duel */this.root=document.createElement('div');this.root.className='db-board';this.root.dataset.slot=slot;
   // Rows: 1 top hand/info · 2-3 top player's Spell/Trap and monsters · 4 middle · 5-6 bottom player's · 7 bottom hand.
   const zone=(cls,row,col)=>`<i class="z ${cls}" style="grid-area:${row}/${col}"><img alt="" draggable="false"><b></b></i>`;
   const cells=[];
@@ -636,6 +636,8 @@ class BoardView{
    mz:zones(p,'mz'),st:zones(p,'st'),field:q('.z.field.p'+p),deck:q('.z.deck.p'+p),extra:q('.z.extra.p'+p),grave:q('.z.grave.p'+p),art:q('.db-art.a'+p),danger:q('.db-danger.p'+p),last:null,handN:-1}));
   this.mat=q('.db-mat');this.phases=[...this.root.querySelectorAll('.db-phases i')];this.turnEl=q('.db-turn');this.overlay=q('.db-overlay');this.field=q('.db-field');
  }
+ // Summon, attack and damage sounds: in Destiny Duels, and on the only board on screen (user, 2026-11-29).
+ get loud(){const g=this.game;return this.destinyView||!g.openBracket&&g.boards.length===1}
  toast(text){const t=document.createElement('div');t.className='db-cheat-toast';t.textContent=text;(this.field||this.root).append(t);setTimeout(()=>t.remove(),1600)}
  setStakes(text){this.root.querySelector('.db-stakes').textContent=text}
  setStakesHTML(html){const el=this.root.querySelector('.db-stakes');if(el.dataset.html!==html){el.dataset.html=html;el.innerHTML=html}}
@@ -666,7 +668,7 @@ class BoardView{
     const t=e[3]>=0?this.sides[1-p].mz[e[3]]:null;if(anim&&t)t.animate([{opacity:1,translate:'0 0'},{opacity:.3,translate:'3px 0',offset:.3},{opacity:1,translate:'-3px 0',offset:.6},{opacity:1,translate:'0 0'}],{duration:340,delay:150});
     if(t)setTimeout(()=>this.ring(t,'#ff5050'),180);else setTimeout(()=>this.flash(1-p,'#ff303066',380),170)}
    else if(e[0]==='l'){const n=e[2];this.damage(p,n);if(anim)v.lp.animate([{scale:1.5,color:n<0?'#ff6a6a':'#7dff9a'},{scale:1}],{duration:420});
-    if(n<0){const hit=-n;this.shake(hit>=3000?7:hit>=1500?4:hit>=700?2:0);if(hit>1000)this.hurt(p,hit);if(hit>=1500)this.flash(p,'#ff202070',450);if(hit>=1000)this.game.boardSound('assets/sfx/count-lp-damage.wav',.5)}
+    if(n<0){const hit=-n;this.shake(hit>=3000?7:hit>=1500?4:hit>=700?2:0);if(hit>1000)this.hurt(p,hit);if(hit>=1500)this.flash(p,'#ff202070',450);if(hit>=1000)this.game.boardSound('assets/sfx/count-lp-damage.wav',.5);else if(this.loud)this.game.boardSound('assets/sfx/count-lp-damage.wav',.4)}
     else if(n>=1000){this.flash(p,'#40ff8050',450);this.game.boardSound('assets/sfx/count-lp-heal.wav',.45)}}
   }
  }
