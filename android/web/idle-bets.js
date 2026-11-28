@@ -306,7 +306,7 @@ export class DuelBets{
     this.claps=[{buf:make([0,.006,.013],.03,.14),freq:1250,q:.9},{buf:make([0,.009],.022,.11),freq:1900,q:1.2},{buf:make([0,.004,.011,.019],.04,.17),freq:950,q:.7}]}
    let k=Math.floor(Math.random()*3);if(k===this.lastClap)k=(k+1)%3;this.lastClap=k;const c=this.claps[k];
    const t=ctx.currentTime,src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=c.buf;src.playbackRate.value=.95+Math.random()*.1;
-   f.type='bandpass';f.frequency.value=c.freq*(.92+Math.random()*.16);f.Q.value=c.q;g.gain.setValueAtTime(.32*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+c.buf.duration);
+   f.type='bandpass';f.frequency.value=c.freq*(.92+Math.random()*.16);f.Q.value=c.q;g.gain.setValueAtTime(.85*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+c.buf.duration);
    src.connect(f).connect(g).connect(ctx.destination);src.start(t);src.stop(t+c.buf.duration+.01)}catch{}}
  cheerFx(e){const bar=this.cheerEl;if(bar){bar.classList.remove('tap');void bar.offsetWidth;bar.classList.add('tap')}
   if(!e||this.state.settings.fx==='off')return;/* also while the bar is full: every tap answers */const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
