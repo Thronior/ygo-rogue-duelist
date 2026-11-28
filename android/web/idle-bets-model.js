@@ -61,7 +61,8 @@ export const ITEMS=[
  // Cheer bar (user, 2026-11-28): taps on the duels fill it; full, it doubles all income for a while.
  I('cheer_tap',1,'Megaphone',0,3,1.7,'simple',{max:25,text:l=>`Each tap fills the cheer bar ${Math.round(tapFill({items:{cheer_tap:l+1}})*1000)/10}% (now ${Math.round(tapFill({items:{cheer_tap:l}})*1000)/10}%).`,show:s=>s.stats.bets>=1}),
  I('cheer_auto',2,'Crowd',0,4,1.8,'simple',{max:25,text:l=>`The crowd fills the cheer bar ${(autoFill({items:{cheer_auto:l+1}})*100).toFixed(2)}% a second (now ${(autoFill({items:{cheer_auto:l}})*100).toFixed(2)}%).`,show:s=>s.stats.bets>=1}),
- I('cheer_long',3,'Encore',0,6,2,'simple',{max:20,text:l=>`Double income lasts ${cheerTime({items:{cheer_long:l+1}})} seconds (now ${cheerTime({items:{cheer_long:l}})}).`,show:s=>s.stats.bets>=1}),
+ // Encore (user, 2026-11-29): the bar is easy to keep full later on, so it raises the cheer payout instead of its length.
+ I('cheer_long',3,'Encore',0,6,1.3,'simple',{max:100,text:l=>`Cheering pays +${10*(l+1)}% more: income ×${cheerBoost({items:{cheer_long:l+1}})} while the bar is full (now ×${cheerBoost({items:{cheer_long:l}})}).`,show:s=>s.stats.bets>=1}),
  I('cheer_keep',4,'Afterglow',0,6,2,'simple',{max:10,text:l=>`After the double income ends, the bar keeps ${10*(l+1)}% (now ${10*l}%).`,show:s=>s.stats.bets>=1}),
  I('autobet',1,'Auto Bet',72302403,6,1.6,'simple',{max:20,text:l=>l?`Bets after ${autoSeconds(l)}s on the betting screen · next level ${autoSeconds(l+1)}s.`:`Bets on a random duelist once a board's betting screen has been up ${autoSeconds(1)}s.`,maxText:`Bets after ${autoSeconds(20)}s on the betting screen.`,show:s=>s.stats.bets>=1||lvl(s,'calls1')>=1}),
  I('betpay',3,'Payout Sense',38299233,40,1,'opener',{max:1,keep:true,text:()=>'Auto Bet backs the duelist whose win would pay you the most, counting your character and tier upgrades.',show:s=>lvl(s,'scout')>=1}),
@@ -239,10 +240,11 @@ export const DESTINY_FIRST=2,DESTINY_PAYOUT=5;
 const cl=(s,id)=>s.items?.[id]||0;
 export const tapFill=s=>(1/150)*(1+.25*cl(s,'cheer_tap'));
 export const autoFill=s=>{const l=cl(s,'cheer_auto');return l?.0003*l*1.08**l:0};// per second (much slower, user 2026-11-29)
-export const cheerTime=s=>10+cl(s,'cheer_long');
+export const cheerTime=s=>10;
 export const cheerKeep=s=>.1*cl(s,'cheer_keep');
 export const CHEER_MULT=2;
-export const cheerMult=s=>(s.cheerLeft||0)>0?CHEER_MULT:1;
+export const cheerBoost=s=>Math.round(CHEER_MULT*(1+.1*Math.min(100,cl(s,'cheer_long')))*10)/10;// x2, +10% per Encore level (up to +1000%)
+export const cheerMult=s=>(s.cheerLeft||0)>0?cheerBoost(s):1;
 // Advances the bar by dt seconds; returns 'start' when it fills up and 'end' when the double income runs out.
 export function cheerTick(s,dt){if((s.cheerLeft||0)>0){s.cheerLeft-=dt;if(s.cheerLeft<=0){s.cheerLeft=0;s.cheer=cheerKeep(s);return 'end'}return null}
  s.cheer=Math.min(1,(s.cheer||0)+autoFill(s)*dt);if(s.cheer>=1){s.cheer=0;s.cheerLeft=cheerTime(s);return 'start'}return null}

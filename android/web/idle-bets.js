@@ -298,10 +298,10 @@ export class DuelBets{
   if(!e||this.state.settings.fx==='off'||(this.state.cheerLeft||0)>0)return;const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
   const pop=document.createElement('i');pop.className='db-cheer-pop';pop.textContent=Math.random()<.5?'Cheer!':'+';pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
   pop.style.setProperty('--dx',(Math.random()*30-15).toFixed(0)+'px');document.body.append(pop);setTimeout(()=>pop.remove(),700)}
- cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/rare-shimmer.wav',.9);this.banner('CHEER! Double income')}else sec?.classList.remove('db-frenzy');this.dirty=true}
+ cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/rare-shimmer.wav',.9);this.banner(`CHEER! Income ×${M.cheerBoost(this.state)}`)}else sec?.classList.remove('db-frenzy');this.dirty=true}
  paintCheer(){const s=this.state,bar=this.cheerEl||(this.cheerEl=this.root.querySelector('.db-cheer'));if(!bar)return;const on=(s.cheerLeft||0)>0,v=on?s.cheerLeft/M.cheerTime(s):(s.cheer||0);
   if(on!==!!this.frenzyOn){this.frenzyOn=on;try{this.onFrenzy?.(on)}catch{}}
-  const key=(on?'f':'c')+Math.round(v*200);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Double income · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
+  const key=(on?'f':'c')+Math.round(v*200);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Income ×${M.cheerBoost(s)} · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
   const sec=this.root.querySelector('.duel-bets');sec?.classList.toggle('db-frenzy',on);sec?.classList.toggle('db-frenzy-lite',on&&this.state.settings.fx==='off')}// coin effects off: border only, no moving lights
  // First-time tips (user, 2026-11-29): cheering, and each cheat the first time its icon pops up. One at a time.
  showTip(key,title,text,onClose){const s=this.state;if(s.tips?.[key]||this.root.querySelector('.db-tier-tip'))return false;const el=document.createElement('div');el.className='db-tier-tip db-tip';
