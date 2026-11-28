@@ -192,7 +192,7 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  s.guide=Math.max(0,Math.min(GUIDE_DONE,Math.floor(num(raw.guide))));if(!('guide' in raw)&&s.stats.bets>0)s.guide=GUIDE_DONE;// older saves: no guide
  s.stars=Math.max(0,Math.floor(num(raw.stars)));
  // Destiny Duel milestones already played (older saves: the ones their coins have already passed count as played).
- s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;s.tips={};for(const k of ['cheer','fire','heal','draw'])if(raw.tips?.[k])s.tips[k]=true;
+ s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;s.tips={};for(const k of ['cheer','fire','heal','draw','exodia'])if(raw.tips?.[k])s.tips[k]=true;
  // Roster (older saves have none: the game fills it from the characters they had upgraded, rosterInit false).
  s.roster={};for(const t of ROSTER_TIERS){const a=raw.roster?.[t];if(Array.isArray(a))s.roster[t]=[...new Set(a.map(Number).filter(Number.isFinite))]}
  s.slots={};for(const t of ROSTER_TIERS){const v=Math.floor(num(raw.slots?.[t]));if(v>0)s.slots[t]=v}
@@ -250,10 +250,12 @@ export function cheerTap(s){if((s.cheerLeft||0)>0)return null;s.cheer=Math.min(1
 // ---- Cheats (user, 2026-11-28): icons that pop up during a duel you bet on. Fire: 100 damage to the opponent; Cross: your
 // duelist gains 100 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the next
 // phase change; the duel is recorded again from the same seed with the cheat in it. ----
-export const CHEATS={fire:{label:'Fire',chance:.25,text:'100 damage'},heal:{label:'Heal',chance:.25,text:'+100 LP'},draw:{label:'Draw',chance:.08,text:'+1 card'}};
+export const CHEATS={fire:{label:'Fire',chance:.25,text:'100 damage'},heal:{label:'Heal',chance:.25,text:'+100 LP'},draw:{label:'Draw',chance:.08,text:'+1 card'},
+ exodia:{label:'Exodia',chance:0,text:'instant win'}};// Exodia is not rolled: about 1 bet duel in 20 gets one, at a random moment (user, 2026-11-29)
+export const EXODIA_CHANCE=1/20;
 // Applied at the first phase start after the moment of the tap (turn c.turn, phase c.phase): practically at once, since
 // the board waits for the new recording (user, 2026-11-29: heals happen instantly).
-export function cheatScript(c){const op=c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},100,REASON_EFFECT)`:`Duel.Damage(${1-c.p},100,REASON_EFFECT)`,T=Number(c.turn)||0,PH=Number(c.phase)||0;
+export function cheatScript(c){const op=c.kind==='exodia'?`Duel.SetLP(${1-c.p},0)`:c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},100,REASON_EFFECT)`:`Duel.Damage(${1-c.p},100,REASON_EFFECT)`,T=Number(c.turn)||0,PH=Number(c.phase)||0;
  return `do local done=false local list={PHASE_DRAW,PHASE_STANDBY,PHASE_MAIN1,PHASE_BATTLE_START,PHASE_MAIN2,PHASE_END} for i=1,6 do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START+list[i]) e:SetCondition(function() return not done and (Duel.GetTurnCount()>${T} or (Duel.GetTurnCount()==${T} and Duel.GetCurrentPhase()>${PH})) end) e:SetOperation(function(e) done=true ${op} end) Duel.RegisterEffect(e,${c.p}) end end`}
 // Rolled at every phase change (about 6 a turn), so icons pop up at random moments all through a duel.
 export const CHEAT_ROLLS_PER_TURN=6;
