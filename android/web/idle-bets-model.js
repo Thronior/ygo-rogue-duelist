@@ -238,7 +238,7 @@ export const DESTINY_FIRST=2,DESTINY_PAYOUT=5;
 // little and then more and more; full, it doubles all income for 10 s (Encore: longer), then empties (Afterglow keeps some). ----
 const cl=(s,id)=>s.items?.[id]||0;
 export const tapFill=s=>(1/150)*(1+.25*cl(s,'cheer_tap'));
-export const autoFill=s=>{const l=cl(s,'cheer_auto');return l?.0015*l*1.12**l:0};// per second
+export const autoFill=s=>{const l=cl(s,'cheer_auto');return l?.0003*l*1.08**l:0};// per second (much slower, user 2026-11-29)
 export const cheerTime=s=>10+cl(s,'cheer_long');
 export const cheerKeep=s=>.1*cl(s,'cheer_keep');
 export const CHEER_MULT=2;
