@@ -299,12 +299,15 @@ export class DuelBets{
  cheerBlip(){const v=this.volume?.()||0;if(!v||this.state.settings.fx==='off'||document.hidden)return;const now=performance.now();if(now-(this.lastBlip||0)<55)return;this.lastBlip=now;
   try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=this.blipCtx||(this.blipCtx=new C());if(ctx.state==='suspended')ctx.resume();
    // A soft clap: a short burst of noise through a band-pass filter, its pitch a little different each time.
-   // A hand clap: three tiny bursts a few ms apart (the palms meeting) and a short room tail, so fast taps sound like applause.
-   if(!this.clapBuf){const sr=ctx.sampleRate,n=Math.floor(sr*.15),buf=ctx.createBuffer(1,n,sr),d=buf.getChannelData(0);
-    for(let i=0;i<n;i++){const t=i/sr;let env=0;for(const at of [0,.007,.015])if(t>=at)env+=Math.exp(-(t-at)/.0028);env+=.28*Math.exp(-t/.035);d[i]=(Math.random()*2-1)*Math.min(1,env)}this.clapBuf=buf}
-   const t=ctx.currentTime,src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=this.clapBuf;src.playbackRate.value=.9+Math.random()*.25;
-   f.type='bandpass';f.frequency.value=1300+Math.random()*700;f.Q.value=.9;g.gain.setValueAtTime(.3*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.15);
-   src.connect(f).connect(g).connect(ctx.destination);src.start(t);src.stop(t+.16)}catch{}}
+   // Three different hand claps (user, 2026-11-29), never the same one twice in a row, so fast taps sound like applause:
+   // each is a few tiny bursts (the palms meeting) and a short room tail, with its own spacing, brightness and length.
+   if(!this.claps){const sr=ctx.sampleRate,make=(hits,tail,len)=>{const n=Math.floor(sr*len),buf=ctx.createBuffer(1,n,sr),d=buf.getChannelData(0);
+     for(let i=0;i<n;i++){const t=i/sr;let env=0;for(const at of hits)if(t>=at)env+=Math.exp(-(t-at)/.0026);env+=.3*Math.exp(-t/tail);d[i]=(Math.random()*2-1)*Math.min(1,env)}return buf};
+    this.claps=[{buf:make([0,.006,.013],.03,.14),freq:1250,q:.9},{buf:make([0,.009],.022,.11),freq:1900,q:1.2},{buf:make([0,.004,.011,.019],.04,.17),freq:950,q:.7}]}
+   let k=Math.floor(Math.random()*3);if(k===this.lastClap)k=(k+1)%3;this.lastClap=k;const c=this.claps[k];
+   const t=ctx.currentTime,src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=c.buf;src.playbackRate.value=.95+Math.random()*.1;
+   f.type='bandpass';f.frequency.value=c.freq*(.92+Math.random()*.16);f.Q.value=c.q;g.gain.setValueAtTime(.32*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+c.buf.duration);
+   src.connect(f).connect(g).connect(ctx.destination);src.start(t);src.stop(t+c.buf.duration+.01)}catch{}}
  cheerFx(e){const bar=this.cheerEl;if(bar){bar.classList.remove('tap');void bar.offsetWidth;bar.classList.add('tap')}
   if(!e||this.state.settings.fx==='off')return;/* also while the bar is full: every tap answers */const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
   const pop=document.createElement('i');pop.className='db-cheer-pop';pop.innerHTML=CHEER_POPS[(this.popAt=((this.popAt||0)+1)%2)];pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
@@ -312,8 +315,13 @@ export class DuelBets{
  // The frenzy announcement in the game's GODLIKE finisher style (user, 2026-11-29): gradient letters, no box.
  cheerBanner(){const col=this.root.querySelector('.db-stage-col');if(!col)return;col.querySelector('.db-cheer-banner')?.remove();const word='CHEER!',b=document.createElement('div');b.className='db-cheer-banner';
   const x=M.cheerBoost(this.state);b.innerHTML=`<span class="word" data-text="${word}">${[...word].map(ch=>`<b>${ch}</b>`).join('')}</span><small>${x===2?'DOUBLE INCOME':`INCOME ×${x}`}</small>`;col.append(b);setTimeout(()=>b.remove(),2600)}
- cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/cheer-applause.ogg',.9);// CC0 "Well Done" by qubodup (OpenGameArt)
-  this.cheerBanner()}else sec?.classList.remove('db-frenzy');this.dirty=true}
+ // Applause while the bar is full (user, 2026-11-29: it keeps going until the bar is empty): CC0 "Well Done" by qubodup
+ // (OpenGameArt) on loop, fading out when the double income ends. Follows the sound volume; off with coin effects off.
+ applause(on){const a=this.applauseEl||(this.applauseEl=Object.assign(new Audio(),{loop:true,preload:'auto'}));clearInterval(this.applauseFade);
+  if(on){const v=this.volume?.()||0;if(!v||this.state.settings.fx==='off'||document.hidden)return;if(!a.src)a.src=assetURL('assets/sfx/cheer-applause.ogg');balancedVolume(a,v,.9);this.applauseVol=a.volume;if(a.paused){a.currentTime=0;a.play().catch(()=>{})}return}
+  if(a.paused)return;const from=a.volume,t0=performance.now();this.applauseFade=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/600);a.volume=from*(1-k);if(k>=1){clearInterval(this.applauseFade);a.pause()}},50)}
+ cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.applause(true);
+  this.cheerBanner()}else{sec?.classList.remove('db-frenzy');this.applause(false)}this.dirty=true}
  paintCheer(){const s=this.state,bar=this.cheerEl||(this.cheerEl=this.root.querySelector('.db-cheer'));if(!bar)return;const on=(s.cheerLeft||0)>0,v=on?s.cheerLeft/M.cheerTime(s):(s.cheer||0);
   if(on!==!!this.frenzyOn){this.frenzyOn=on;try{this.onFrenzy?.(on)}catch{}}
   const key=(on?'f':'c')+Math.round(v*200);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Income ×${M.cheerBoost(s)} · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
