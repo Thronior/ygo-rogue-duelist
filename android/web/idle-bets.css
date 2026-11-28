@@ -670,4 +670,5 @@
 @keyframes db-cheer-pop{0%{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:1;transform:translate(calc(var(--dx)*.2),-6px) scale(1.15)}100%{opacity:0;transform:translate(var(--dx),-42px) scale(.9)}}
 @media (prefers-reduced-motion:reduce){.db-cheer-pop{animation-duration:.3s}}
 /* Tapping the duels to cheer must not select text or flash the tap highlight (user, 2026-11-28) */
-.db-stage,.db-cheer{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.duel-bets,.db-stage,.db-cheer{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.duel-bets input,.duel-bets textarea{-webkit-user-select:text;user-select:text}
