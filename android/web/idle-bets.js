@@ -304,12 +304,10 @@ export class DuelBets{
    if(!this.claps){const sr=ctx.sampleRate,make=(hits,tail,len)=>{const n=Math.floor(sr*len),buf=ctx.createBuffer(1,n,sr),d=buf.getChannelData(0);
      for(let i=0;i<n;i++){const t=i/sr;let env=0;for(const at of hits)if(t>=at)env+=Math.exp(-(t-at)/.0026);env+=.3*Math.exp(-t/tail);d[i]=(Math.random()*2-1)*Math.min(1,env)}return buf};
     this.claps=[{buf:make([0,.006,.013],.03,.14),freq:1250,q:.9},{buf:make([0,.009],.022,.11),freq:1900,q:1.2},{buf:make([0,.004,.011,.019],.04,.17),freq:950,q:.7}]}
-   // Each tap is two people clapping (user, 2026-11-29): two different claps, the second 60-110 ms later and a bit softer.
-   let k=Math.floor(Math.random()*3);if(k===this.lastClap)k=(k+1)%3;this.lastClap=k;const k2=(k+1+Math.floor(Math.random()*2))%3;
-   const clap=(c,at,level)=>{const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=c.buf;src.playbackRate.value=.95+Math.random()*.1;
-    f.type='bandpass';f.frequency.value=c.freq*(.92+Math.random()*.16);f.Q.value=c.q;g.gain.setValueAtTime(level*v,at);g.gain.exponentialRampToValueAtTime(.0001,at+c.buf.duration);
-    src.connect(f).connect(g).connect(ctx.destination);src.start(at);src.stop(at+c.buf.duration+.01)};
-   const t=ctx.currentTime;clap(this.claps[k],t,.85);clap(this.claps[k2],t+.06+Math.random()*.05,.65)}catch{}}
+   let k=Math.floor(Math.random()*3);if(k===this.lastClap)k=(k+1)%3;this.lastClap=k;const c=this.claps[k];
+   const t=ctx.currentTime,src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=c.buf;src.playbackRate.value=.95+Math.random()*.1;
+   f.type='bandpass';f.frequency.value=c.freq*(.92+Math.random()*.16);f.Q.value=c.q;g.gain.setValueAtTime(.85*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+c.buf.duration);
+   src.connect(f).connect(g).connect(ctx.destination);src.start(t);src.stop(t+c.buf.duration+.01)}catch{}}
  cheerFx(e){const bar=this.cheerEl;if(bar){bar.classList.remove('tap');void bar.offsetWidth;bar.classList.add('tap')}
   if(!e||this.state.settings.fx==='off')return;/* also while the bar is full: every tap answers */const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
   const pop=document.createElement('i');pop.className='db-cheer-pop';pop.innerHTML=CHEER_POPS[(this.popAt=((this.popAt||0)+1)%2)];pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
