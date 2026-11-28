@@ -34,7 +34,8 @@ try{Object.assign(vol,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 const music=new Audio();let tracks=[],last=null,started=false;
 // The cheer bar's double income plays the soundtrack's "Minigame" track (user, 2026-11-29). It keeps playing until 3 s after
 // the bar runs out, then fades into the next random track, unless the bar fills again first. It is not in the random rotation.
-const FRENZY_TRACK='ygo-tf3-35';let frenzy=false,frenzyStop=0,fading=0;
+const FRENZY_TRACK='ygo-tf3-35';
+const ROTATION=new Set(['ygo-tf3-08','ygo-tf3-15','ygo-tf3-17','ygo-tf3-18','ygo-tf3-22','ygo-tf3-23','ygo-tf3-27','ygo-tf3-29','ygo-tf3-30','ygo-tf3-31','ygo-tf3-33','ygo-tf3-36','ygo-tf3-39','ygo-tf3-40','ygo-tf3-42','ygo-tf3-45','ygo-wc11-06','ygo-wc11-07','ygo-wc11-08','ygo-wc11-09','ygo-wc11-10','ygo-wc11-11','ygo-wc11-12','ygo-wc11-13','ygo-wc11-14','ygo-wc11-15','ygo-wc11-16','ygo-wc11-17','ygo-wc11-44','ygo-wc11-45']);let frenzy=false,frenzyStop=0,fading=0;
 function next(){if(!tracks.length)return;const list=tracks.filter(t=>t!==FRENZY_TRACK),pool=list.length>1?list.filter(t=>t!==last):list;last=pool[Math.floor(Math.random()*pool.length)];
  music.loop=false;music.src='assets/music/'+last+'.m4a';play()}
 function play(){if(fading)return;balancedVolume(music,vol.music/100);if(!started||!vol.music||document.hidden){music.pause();return}if(!music.src)return next();music.play().catch(()=>{})}
@@ -53,7 +54,8 @@ const audio={get:k=>vol[k],set(k,v){vol[k]=v;try{localStorage.setItem(KEY,JSON.s
 
 try{
  const content=await fetch('content.json').then(r=>{if(!r.ok)throw Error('Could not load the game data');return r.json()});
- tracks=(content.soundtrack||[]).map(t=>t.id).filter(Boolean);
+ // A tight rotation of 30 exciting tracks (user, 2026-11-29): menus, shops, calm areas and jingles are out.
+ tracks=(content.soundtrack||[]).map(t=>t.id).filter(id=>ROTATION.has(id));if(!tracks.length)tracks=(content.soundtrack||[]).map(t=>t.id).filter(Boolean);
  // A start screen first (Discord 2026-11-26: opening the link went straight into a 10 s bet timer).
  const root=document.getElementById('app'),saved=!!localStorage.getItem('ygo-duel-bets-v1');
  root.innerHTML=`<div class="sb-start"><img src="assets/menu/83241722.jpg" alt=""><h1>Shadow Betting</h1><p>Bet on CPU duels. Grow your winnings.</p><button>${saved?'Continue':'Start'}</button></div>`;

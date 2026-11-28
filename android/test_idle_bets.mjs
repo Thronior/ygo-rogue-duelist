@@ -269,6 +269,6 @@ if(fs.existsSync(path.join(web,'content.json'))){
  assert.equal(M.autoFill(M.newState()),0);s.items.cheer_auto=5;assert.ok(M.autoFill(s)>0);
  const counts={};for(let i=0;i<1000;i++){const k=M.cheatRoll(i/1000)||'none';counts[k]=(counts[k]||0)+1}
  assert.ok(counts.draw<counts.fire&&counts.draw<counts.heal,'the hand is the rarest');assert.ok(Math.abs(counts.fire+counts.heal-500)<5,'fire or heal about once every 2 turns');
- assert.match(M.cheatScript({kind:'fire',turn:3,p:1}),/Duel\.Damage\(0,100,REASON_EFFECT\)/);assert.match(M.cheatScript({kind:'heal',turn:3,p:0}),/Duel\.Recover\(0,100/);assert.match(M.cheatScript({kind:'draw',turn:3,p:1}),/Duel\.Draw\(1,1/);
+ assert.match(M.cheatScript({kind:'fire',turn:3,p:1}),/Duel\.Damage\(0,500,REASON_EFFECT\)/);assert.match(M.cheatScript({kind:'heal',turn:3,p:0}),/Duel\.Recover\(0,500/);assert.match(M.cheatScript({kind:'draw',turn:3,p:1}),/Duel\.Draw\(1,1/);
  const r=M.sanitize?M.sanitize({...M.newState(),cheer:5,cheerLeft:-3}):null;if(r){assert.equal(r.cheer,1);assert.equal(r.cheerLeft,0)}}
 console.log('Duel Bets tests passed');

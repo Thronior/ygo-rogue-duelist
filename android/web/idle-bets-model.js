@@ -257,15 +257,16 @@ export const cheerMult=s=>(s.cheerLeft||0)>0?cheerBoost(s):1;
 export function cheerTick(s,dt){if((s.cheerLeft||0)>0){s.cheerLeft-=dt;if(s.cheerLeft<=0){s.cheerLeft=0;s.cheer=cheerKeep(s);return 'end'}return null}
  s.cheer=Math.min(1,(s.cheer||0)+autoFill(s)*dt);if(s.cheer>=1){s.cheer=0;s.cheerLeft=cheerTime(s);return 'start'}return null}
 export function cheerTap(s){if((s.cheerLeft||0)>0)return null;s.cheer=Math.min(1,(s.cheer||0)+tapFill(s));if(s.cheer>=1){s.cheer=0;s.cheerLeft=cheerTime(s);return 'start'}return null}
-// ---- Cheats (user, 2026-11-28): icons that pop up during a duel you bet on. Fire: 100 damage to the opponent; Cross: your
-// duelist gains 100 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the next
+// ---- Cheats (user, 2026-11-28): icons that pop up during a duel you bet on. Fire: 500 damage to the opponent; Cross: your
+// duelist gains 500 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the next
 // phase change; the duel is recorded again from the same seed with the cheat in it. ----
-export const CHEATS={fire:{label:'Fire',chance:.25,text:'100 damage'},heal:{label:'Heal',chance:.25,text:'+100 LP'},draw:{label:'Draw',chance:.08,text:'+1 card'},
+export const CHEATS={fire:{label:'Fire',chance:.25,text:'500 damage'},heal:{label:'Heal',chance:.25,text:'+500 LP'},// 500 each (user, 2026-11-29)
+ draw:{label:'Draw',chance:.08,text:'+1 card'},
  exodia:{label:'Exodia',chance:0,text:'instant win'}};// Exodia is not rolled: about 1 bet duel in 20 gets one, at a random moment (user, 2026-11-29)
 export const EXODIA_CHANCE=1/20;
 // Applied at the first phase start after the moment of the tap (turn c.turn, phase c.phase): practically at once, since
 // the board waits for the new recording (user, 2026-11-29: heals happen instantly).
-export function cheatScript(c){const op=c.kind==='exodia'?`Duel.SetLP(${1-c.p},0)`:c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},100,REASON_EFFECT)`:`Duel.Damage(${1-c.p},100,REASON_EFFECT)`,T=Number(c.turn)||0,PH=Number(c.phase)||0;
+export function cheatScript(c){const op=c.kind==='exodia'?`Duel.SetLP(${1-c.p},0)`:c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},500,REASON_EFFECT)`:`Duel.Damage(${1-c.p},500,REASON_EFFECT)`,T=Number(c.turn)||0,PH=Number(c.phase)||0;
  return `do local done=false local list={PHASE_DRAW,PHASE_STANDBY,PHASE_MAIN1,PHASE_BATTLE_START,PHASE_MAIN2,PHASE_END} for i=1,6 do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START+list[i]) e:SetCondition(function() return not done and (Duel.GetTurnCount()>${T} or (Duel.GetTurnCount()==${T} and Duel.GetCurrentPhase()>${PH})) end) e:SetOperation(function(e) done=true ${op} end) Duel.RegisterEffect(e,${c.p}) end end`}
 // Rolled at every phase change (about 6 a turn), so icons pop up at random moments all through a duel.
 export const CHEAT_ROLLS_PER_TURN=6;

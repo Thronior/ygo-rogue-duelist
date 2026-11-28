@@ -324,8 +324,8 @@ export class DuelBets{
  cheerTip(){const s=this.state;if(s.tips?.cheer||!(s.stats.bets>=2)||!s.tierTip||this.destiny)return;
   this.onceTip('cheer','Cheer!','Tap anywhere on the duels to cheer. Each tap fills the cheer bar above the duels; when it is full, <b>all your income doubles for 10 seconds</b>. The Cheer tab has upgrades that fill it faster.')}
  cheatTip(kind,replay,icon){if(this.state.tips?.[kind])return false;
-  const text={fire:'A <b>Fire</b> cheat popped up! Tap it and the opponent of the duelist you bet on takes <b>100 damage</b> right away.',
-   heal:'A <b>Heal</b> cheat popped up! Tap it and the duelist you bet on gains <b>100 LP</b> right away.',
+  const text={fire:'A <b>Fire</b> cheat popped up! Tap it and the opponent of the duelist you bet on takes <b>500 damage</b> right away.',
+   heal:'A <b>Heal</b> cheat popped up! Tap it and the duelist you bet on gains <b>500 LP</b> right away.',
    draw:'A <b>Draw</b> cheat popped up! These are rare. Tap it and the duelist you bet on <b>draws a card</b> right away.',
    exodia:'<b>Exodia</b> appeared! This is very rare. Tap it and the duelist you bet on <b>wins the duel</b> on the spot.'}[kind];
   replay.hold=Infinity;icon.classList.add('stay');
@@ -511,8 +511,8 @@ export class DuelBets{
 }
 
 // One replayed duel. el = the board's DOM (null while nobody is looking).
-// Cheat icons (user, 2026-11-28): on a duel you bet on, each new turn may pop up Fire (100 damage to the opponent), a Cross
-// (+100 LP) or, rarer, a Hand (draw 1). Tapped, the duel is recorded again from the same seed with the cheat at the start of
+// Cheat icons (user, 2026-11-28): on a duel you bet on, each new turn may pop up Fire (500 damage to the opponent), a Cross
+// (+500 LP) or, rarer, a Hand (draw 1). Tapped, the duel is recorded again from the same seed with the cheat at the start of
 // your duelist's next Standby Phase, and the board carries on with that version (identical until then).
 // Exodia: the card's artwork (cropped from the card image) in a spinning, glowing frame (user, 2026-11-29).
 const CHEAT_ICONS={get exodia(){return `<span class="ex-ring"><span class="ex-art" style="background-image:url('${esc(assetURL('assets/cards/33396948.jpg'))}')"></span></span><i class="ex-spark s1"></i><i class="ex-spark s2"></i><i class="ex-spark s3"></i>`},draw:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#fff6c9"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#fff6c9"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#fff6c9"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#fff6c9"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#fff6c9"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#fff6c9"/><path d="M9.6 6.5v5M12.8 5.5v6M15.9 7.5v4.5" stroke="#1d1405" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>',fire:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.5 0 2.2-1.2 2.2-2.6 2.2 1.8 3.5 4.4 3.5 6.6 0 3.9-3 6-6.5 6S5.5 19.9 5.5 16c0-4.3 3.4-6.4 4.4-9.6C10.5 4.6 11.4 3.2 12 2z" fill="#ff7a1a" stroke="#ffd36b" stroke-width="1.2"/><path d="M12 13c1.8 1.4 2.6 2.8 2.6 4.2 0 1.6-1.1 2.8-2.6 2.8s-2.6-1.2-2.6-2.8c0-1.4.9-2.6 2.6-4.2z" fill="#ffe27a"/></svg>',
