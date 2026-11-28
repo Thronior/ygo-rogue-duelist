@@ -285,20 +285,26 @@ export class DuelBets{
  useCheat(el){const r=el.replay,kind=el.dataset.kind;el.remove();this.boardSound({fire:'assets/sfx/count-lp-damage.wav',heal:'assets/sfx/count-lp-heal.wav',draw:'assets/sfx/deck-select.wav',exodia:'assets/sfx/perfect-chime.wav'}[kind]||'assets/sfx/shop-select.wav',.8);if(el.classList.contains('stay')){(this.state.tips||(this.state.tips={}))[kind]=true;this.root.querySelector('.db-tip')?.remove();if(r)r.hold=0}if(!r||r.done)return;r.cheat(kind,el.view)}
  // ---- cheer bar (user, 2026-11-28): taps on the duels fill it; full, all income doubles for a while, with stage lights ----
  cheerStep(dt){const s=this.state,ev=M.cheerTick(s,dt/1000);if(ev)this.cheerEvent(ev);this.paintCheer()}
- cheerTap(e){if(this.destiny||this.state.pendingRun)return;const ev=M.cheerTap(this.state);this.dirty=true;if(ev)this.cheerEvent(ev);this.paintCheer();this.cheerFx(e);if(!(this.state.cheerLeft>0))this.cheerBlip()}
+ cheerTap(e){if(this.destiny||this.state.pendingRun)return;const ev=M.cheerTap(this.state);this.dirty=true;if(ev)this.cheerEvent(ev);this.paintCheer();this.cheerFx(e);this.cheerBlip()}
  // Feedback for a tap (user, 2026-11-28): the bar flashes, and a small "Cheer!" floats up where you tapped (at most one
  // every 90 ms, so fast tapping stays cheap on phones; none with coin effects off).
- // A soft "pop" per cheer tap (user, 2026-11-29: very non-obnoxious): a quiet 90 ms sine blip at a slightly random pitch,
+ // A soft clap per cheer tap (user, 2026-11-29: very non-obnoxious, goes with the clapping hands): a quiet noise burst,
  // made in WebAudio so fast tapping never takes the game's sound voices; follows the sound volume, at most every 70 ms.
  cheerBlip(){const v=this.volume?.()||0;if(!v||this.state.settings.fx==='off'||document.hidden)return;const now=performance.now();if(now-(this.lastBlip||0)<70)return;this.lastBlip=now;
   try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=this.blipCtx||(this.blipCtx=new C());if(ctx.state==='suspended')ctx.resume();
-   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),f=560+Math.random()*180;o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.35,t+.07);
-   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.045*v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.1)}catch{}}
+   // A soft clap: a short burst of noise through a band-pass filter, its pitch a little different each time.
+   if(!this.clapBuf){const n=Math.floor(ctx.sampleRate*.12),buf=ctx.createBuffer(1,n,ctx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(n*.18));this.clapBuf=buf}
+   const t=ctx.currentTime,src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=this.clapBuf;src.playbackRate.value=.9+Math.random()*.25;
+   f.type='bandpass';f.frequency.value=1100+Math.random()*500;f.Q.value=1.1;g.gain.setValueAtTime(.22*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.12);
+   src.connect(f).connect(g).connect(ctx.destination);src.start(t);src.stop(t+.13)}catch{}}
  cheerFx(e){const bar=this.cheerEl;if(bar){bar.classList.remove('tap');void bar.offsetWidth;bar.classList.add('tap')}
-  if(!e||this.state.settings.fx==='off'||(this.state.cheerLeft||0)>0)return;const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
-  const pop=document.createElement('i');pop.className='db-cheer-pop';pop.textContent=Math.random()<.5?'Cheer!':'+';pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
-  pop.style.setProperty('--dx',(Math.random()*30-15).toFixed(0)+'px');document.body.append(pop);setTimeout(()=>pop.remove(),700)}
- cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/rare-shimmer.wav',.9);this.banner(`CHEER! Income ×${M.cheerBoost(this.state)}`)}else sec?.classList.remove('db-frenzy');this.dirty=true}
+  if(!e||this.state.settings.fx==='off')return;// also while the bar is full: every tap answersconst now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
+  const pop=document.createElement('i');pop.className='db-cheer-pop';pop.innerHTML=CHEER_POPS[(this.popAt=((this.popAt||0)+1)%2)];pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
+  pop.style.setProperty('--dx',(Math.random()*30-15).toFixed(0)+'px');document.body.append(pop);setTimeout(()=>pop.remove(),900)}
+ // The frenzy announcement in the game's GODLIKE finisher style (user, 2026-11-29): gradient letters, no box.
+ cheerBanner(){const col=this.root.querySelector('.db-stage-col');if(!col)return;col.querySelector('.db-cheer-banner')?.remove();const word='CHEER!',b=document.createElement('div');b.className='db-cheer-banner';
+  const x=M.cheerBoost(this.state);b.innerHTML=`<span class="word" data-text="${word}">${[...word].map(ch=>`<b>${ch}</b>`).join('')}</span><small>${x===2?'DOUBLE INCOME':`INCOME ×${x}`}</small>`;col.append(b);setTimeout(()=>b.remove(),2600)}
+ cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/rare-shimmer.wav',.9);this.cheerBanner()}else sec?.classList.remove('db-frenzy');this.dirty=true}
  paintCheer(){const s=this.state,bar=this.cheerEl||(this.cheerEl=this.root.querySelector('.db-cheer'));if(!bar)return;const on=(s.cheerLeft||0)>0,v=on?s.cheerLeft/M.cheerTime(s):(s.cheer||0);
   if(on!==!!this.frenzyOn){this.frenzyOn=on;try{this.onFrenzy?.(on)}catch{}}
   const key=(on?'f':'c')+Math.round(v*200);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Income ×${M.cheerBoost(s)} · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
@@ -502,6 +508,9 @@ export class DuelBets{
 // your duelist's next Standby Phase, and the board carries on with that version (identical until then).
 const CHEAT_ICONS={get exodia(){return `<img alt="" src="${esc(assetURL('assets/cards-thumb/33396948.jpg'))}">`},draw:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#fff6c9"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#fff6c9"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#fff6c9"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#fff6c9"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#fff6c9"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#fff6c9"/><path d="M9.6 6.5v5M12.8 5.5v6M15.9 7.5v4.5" stroke="#1d1405" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>',fire:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.5 0 2.2-1.2 2.2-2.6 2.2 1.8 3.5 4.4 3.5 6.6 0 3.9-3 6-6.5 6S5.5 19.9 5.5 16c0-4.3 3.4-6.4 4.4-9.6C10.5 4.6 11.4 3.2 12 2z" fill="#ff7a1a" stroke="#ffd36b" stroke-width="1.2"/><path d="M12 13c1.8 1.4 2.6 2.8 2.6 4.2 0 1.6-1.1 2.8-2.6 2.8s-2.6-1.2-2.6-2.8c0-1.4.9-2.6 2.6-4.2z" fill="#ffe27a"/></svg>',
  heal:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#2ecc71" stroke="#eafff2" stroke-width="1.4" stroke-linejoin="round"/></svg>'};
+// Cheer tap pops (user, 2026-11-29): a little megaphone or clapping hands floating up from the tap.
+const CHEER_POPS=['<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h3l9-5v14l-9-5H3z" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 14l1.5 5h2.5l-1.4-4.4" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M18 9.5q1.6 2.5 0 5M20.5 7.5q3 4.5 0 9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
+ '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#2a1405" stroke-width="1.3" stroke-linejoin="round"><rect x="6" y="7" width="6.5" height="12" rx="3.2" fill="#ffe0b8" transform="rotate(-24 9.2 13)"/><rect x="11.5" y="7" width="6.5" height="12" rx="3.2" fill="#ffd09a" transform="rotate(20 14.7 13)"/></g><path d="M12 2.5v2.8M7.6 3.8l1.3 2.2M16.4 3.8l-1.3 2.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>'];
 const CHEAT_LIFE=4000;// ms an icon stays up
 class Replay{
  constructor(game,tl,{level,slot,pick=null,start=0,quiet=false}){Object.assign(this,{game,tl,level,slot,pick,quiet});this.turnN=0;this.cheats=[];this.sched=M.schedule(tl);this.t=start;this.i=0;this.pending=0;this.earned=0;this.seats=tl.seats.map(s=>game.seatOf(s));
@@ -538,7 +547,9 @@ class Replay{
 // ---- Destiny Duel: full screen, everything else paused, 1x speed, all-in bet for a flat 5x ----
 const DESTINY_SOUND='assets/sfx/card-reveal.wav',DESTINY_INTRO=2600,DESTINY_HOLD=4500;
 class DestinyDuel{
- constructor(game,k){Object.assign(this,{game,k});const s=game.state;s.destiny=k;game.dirty=true;game.save();this.t=0;this.phase='load';
+ constructor(game,k){Object.assign(this,{game,k});const s=game.state;
+  // Marked open until it ends: a duel that never finishes (reload, closed app, failed recording) opens again, bet refunded.
+  s.destinyOpen={k,prev:s.destiny||0,stake:0};s.destiny=k;game.dirty=true;game.save();this.t=0;this.phase='load';
   for(const d of game.root.querySelectorAll('dialog[open]'))d.close();game.hideTip?.();
   this.el=document.createElement('div');this.el.className='db-destiny';
   this.el.innerHTML=`<div class="db-dd-title"><b>Destiny Duel</b></div><div class="db-dd-stage"><div class="db-dd-wait"><span class="db-spinner"></span></div></div>`;
@@ -563,7 +574,7 @@ class DestinyDuel{
   this.el.onclick=e=>{const b=e.target.closest('[data-dd]');if(!b)return;
    if(b.dataset.dd==='ok'){g.state.destinyTut=true;g.dirty=true;this.el.querySelector('.db-dd-tut')?.remove();this.el.querySelector('.db-dd-bet')?.classList.remove('held');return}
    if(b.dataset.dd==='pick'&&this.phase==='intro'&&this.t>=DESTINY_INTRO&&!this.el.querySelector('.db-dd-tut'))this.bet(Number(b.dataset.seat))}}
- bet(seat){const g=this.game,s=g.state;this.stake=Math.floor(s.coins);if(!s.settings.infinite)s.coins-=this.stake;this.pick=seat;this.phase='play';g.dirty=true;g.paintTotal(true);g.boardSound('assets/sfx/shop-select.wav',.8);
+ bet(seat){const g=this.game,s=g.state;this.stake=Math.floor(s.coins);if(!s.settings.infinite)s.coins-=this.stake;if(s.destinyOpen)s.destinyOpen.stake=this.stake;this.pick=seat;this.phase='play';g.dirty=true;g.paintTotal(true);g.boardSound('assets/sfx/shop-select.wav',.8);
   this.stage.innerHTML='<div class="db-grid n1 db-dd-grid"></div>';
   this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`All in ${M.fmt(this.stake)} · right call pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
   this.replay=new Replay(g,this.tl,{level:1,slot:1,pick:seat,quiet:true});this.view.seats(this.replay.seats,seat);this.view.duelStart(seat)}
@@ -571,7 +582,7 @@ class DestinyDuel{
   if(this.phase==='intro'&&this.t>=DESTINY_INTRO){this.el.classList.add('ready');if(this.chosen!=null&&this.t>=DESTINY_INTRO+2500)this.bet(0)}// your chosen duelist: read the stakes, then it starts
   if(this.phase==='play'){this.replay.tick(dt,this.view);if(this.replay.done)this.finish()}
   else if(this.phase==='result'){this.hold-=dt;if(this.hold<=0)this.close()}}
- finish(){const g=this.game,s=g.state,r=this.replay.result(),won=r.winner===this.pick;this.phase='result';this.hold=DESTINY_HOLD;s.destinyPlayed=(s.destinyPlayed||0)+1;
+ finish(){const g=this.game,s=g.state,r=this.replay.result(),won=r.winner===this.pick;this.phase='result';delete s.destinyOpen;this.hold=DESTINY_HOLD;s.destinyPlayed=(s.destinyPlayed||0)+1;
   const joins=won&&this.chosen!=null&&M.rosterWin(s,this.pickTier,this.chosen);
   this.view.ending(r.winner);this.view.outcome(r.winner,this.pick);
   if(r.winner>1){if(!s.settings.infinite)s.coins+=this.stake;this.view.show('<div class="db-result"><b>No winner · your bet comes back</b></div>')}
@@ -579,9 +590,10 @@ class DestinyDuel{
   else{this.view.show(`<div class="db-result bad"><b>${esc(this.replay.seats[r.winner].name)} wins · fate said no</b></div>`);g.boardSound('assets/sfx/negation.wav',.8)}
   // Lost: reaching this amount again opens it again (user, 2026-11-26). Won: done for good, and a payout that crosses
   // the next milestone does not start another Destiny Duel straight away.
-  if(r.winner<2&&!won)s.destiny=M.destinyMilestone(this.k-1)||M.DESTINY_FIRST-1;
+  if(!won)s.destiny=M.destinyMilestone(this.k-1)||M.DESTINY_FIRST-1;// lost or drawn: it opens again
   else s.destiny=Math.max(s.destiny||0,M.destinyMilestone(Math.floor(Math.log10(Math.max(1,s.coins))+1e-9)));g.dirty=true;g.paintTotal(true);g.refreshShop()}
- close(){this.dead=true;this.game.supply.release(this.tl);this.el.remove();if(this.game.destiny===this)this.game.destiny=null;this.game.last=performance.now();this.game.renderShop?.()}
+ close(){const s=this.game.state,o=s.destinyOpen;if(o&&o.k===this.k){s.destiny=o.prev;if(!s.settings.infinite)s.coins+=o.stake||0;delete s.destinyOpen;this.game.dirty=true}
+  this.dead=true;this.game.supply.release(this.tl);this.el.remove();if(this.game.destiny===this)this.game.destiny=null;this.game.last=performance.now();this.game.renderShop?.()}
 }
 
 // A scaled-down duel field: card art in every zone, piles, hands and LP, with each CPU's portrait filling its

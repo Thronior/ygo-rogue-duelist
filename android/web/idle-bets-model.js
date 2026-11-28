@@ -193,7 +193,12 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  s.guide=Math.max(0,Math.min(GUIDE_DONE,Math.floor(num(raw.guide))));if(!('guide' in raw)&&s.stats.bets>0)s.guide=GUIDE_DONE;// older saves: no guide
  s.stars=Math.max(0,Math.floor(num(raw.stars)));
  // Destiny Duel milestones already played (older saves: the ones their coins have already passed count as played).
- s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;s.tips={};for(const k of ['cheer','fire','heal','draw','exodia'])if(raw.tips?.[k])s.tips[k]=true;
+ s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;
+ // Saves from before 2026-11-29 kept the Destiny Duels played across a Regress: a milestone this run never reached is not
+ // played (coins can't pass start + this run's earnings), so this run's Destiny Duels open again.
+ if('destiny' in raw&&s.destiny>=DESTINY_FIRST&&s.destiny>destinyMilestone(Math.floor(Math.log10(Math.max(1,s.earned+START_COINS))+1e-9)))s.destiny=DESTINY_FIRST-1;
+ // A Destiny Duel the last session left unfinished: not played, and its all-in bet comes back.
+ if(raw.destinyOpen&&typeof raw.destinyOpen==='object'){s.destiny=Math.max(0,Math.floor(num(raw.destinyOpen.prev)));if(!raw.settings?.infinite)s.coins+=Math.max(0,num(raw.destinyOpen.stake))}s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;s.tips={};for(const k of ['cheer','fire','heal','draw','exodia'])if(raw.tips?.[k])s.tips[k]=true;
  // Roster (older saves have none: the game fills it from the characters they had upgraded, rosterInit false).
  s.roster={};for(const t of ROSTER_TIERS){const a=raw.roster?.[t];if(Array.isArray(a))s.roster[t]=[...new Set(a.map(Number).filter(Number.isFinite))]}
  s.slots={};for(const t of ROSTER_TIERS){const v=Math.floor(num(raw.slots?.[t]));if(v>0)s.slots[t]=v}
@@ -482,7 +487,7 @@ export const nodeOpen=(s,n)=>!n.req||tl(s,n.req[0])>=n.req[1];
 export function buyNode(s,id){const n=TREE_BY[id],l=tl(s,id);if(!n||l>=n.max||!nodeOpen(s,n))return false;const c=n.cost(l);if(s.stars<c)return false;s.stars-=c;s.tree[id]=l+1;return true}
 // A new run with the tree's start-with nodes; stars, the tree, records, stats and settings carry over.
 export function startRun(s){
- const keep={tierTip:s.tierTip,tips:s.tips,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destiny:s.destiny,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
+ const keep={tierTip:s.tierTip,tips:s.tips,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
  const n=Object.assign(newState(),keep);n.coins=startCoins(tl(s,'seed')&&1+tl(s,'nest'));
  const fees=3*tl(s,'kit');if(fees)for(const it of ITEMS)if(/^fee_/.test(it.id)&&it.set<=1)n.items[it.id]=Math.max(n.items[it.id]||0,fees);
  const boards=1+tl(s,'pass');for(let k=2;k<=boards;k++)n.items['open'+k]=1;n.boards=boards;
