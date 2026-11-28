@@ -712,3 +712,5 @@
 .db-dd-side.chosen{position:relative;border-radius:12px;background:#f2cf831f;box-shadow:0 0 0 3px #f2cf83,0 0 26px #f2cf8399}
 .db-dd-side.chosen img{filter:drop-shadow(0 0 26px #f2cf83)}
 .db-dd-pickmark{position:absolute;top:6px;left:50%;translate:-50% 0;z-index:1;padding:3px 10px;border-radius:99px;background:#f2cf83;color:#1a1208;font:700 12px/1.2 Arial,sans-serif;font-style:normal;letter-spacing:.1em;white-space:nowrap}
+.db-roster-grid.locked .db-char{pointer-events:none}.db-roster-grid.locked .db-char:not(.picked){opacity:.3;filter:grayscale(1)}
+.db-roster-grid.locked .db-char.picked{box-shadow:0 0 0 3px #f2cf83,0 0 22px #f2cf83aa}

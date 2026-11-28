@@ -119,7 +119,7 @@ def build(out,cache=None,version=None,itch=False):
  for who in [*(content.get('characters') or []),*(content.get('cpuWatchOpponents') or {}).values()]:
   if isinstance(who,dict) and who.get('sprite'):add('assets/'+who['sprite'])
  ui=(web/'idle-bets.js').read_text(encoding='utf8')+(web/'idle-bets.css').read_text(encoding='utf8')
- for ref in set(re.findall(r"""(assets/(?:sfx|ui|backgrounds)/[\w./-]+\.(?:wav|mp3|png|jpg|webp))""",ui))|{'assets/card-back.jpg','assets/menu/83241722.jpg'}:
+ for ref in set(re.findall(r"""(assets/(?:sfx|ui|backgrounds)/[\w./-]+\.(?:wav|mp3|ogg|png|jpg|webp))""",ui))|{'assets/card-back.jpg','assets/menu/83241722.jpg'}:
   assert add(ref),'missing '+ref
  for path in (web/'sound').glob('coin-pickup*'):add(path.relative_to(web).as_posix(),path)
  for font in ['BebasNeue-Regular.ttf','SpectralSC-SemiBold.ttf','Spectral-Medium.ttf']:assert add('assets/fonts/'+font)

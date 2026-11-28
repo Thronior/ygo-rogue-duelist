@@ -312,7 +312,8 @@ export class DuelBets{
  // The frenzy announcement in the game's GODLIKE finisher style (user, 2026-11-29): gradient letters, no box.
  cheerBanner(){const col=this.root.querySelector('.db-stage-col');if(!col)return;col.querySelector('.db-cheer-banner')?.remove();const word='CHEER!',b=document.createElement('div');b.className='db-cheer-banner';
   const x=M.cheerBoost(this.state);b.innerHTML=`<span class="word" data-text="${word}">${[...word].map(ch=>`<b>${ch}</b>`).join('')}</span><small>${x===2?'DOUBLE INCOME':`INCOME ×${x}`}</small>`;col.append(b);setTimeout(()=>b.remove(),2600)}
- cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/rare-shimmer.wav',.9);this.cheerBanner()}else sec?.classList.remove('db-frenzy');this.dirty=true}
+ cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/cheer-applause.ogg',.9);// CC0 "Well Done" by qubodup (OpenGameArt)
+  this.cheerBanner()}else sec?.classList.remove('db-frenzy');this.dirty=true}
  paintCheer(){const s=this.state,bar=this.cheerEl||(this.cheerEl=this.root.querySelector('.db-cheer'));if(!bar)return;const on=(s.cheerLeft||0)>0,v=on?s.cheerLeft/M.cheerTime(s):(s.cheer||0);
   if(on!==!!this.frenzyOn){this.frenzyOn=on;try{this.onFrenzy?.(on)}catch{}}
   const key=(on?'f':'c')+Math.round(v*200);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Income ×${M.cheerBoost(s)} · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
@@ -574,6 +575,8 @@ class DestinyDuel{
  paintChoose(){const g=this.game,t=this.pickTier,short=M.ROSTER_SHORT[t],ids=[...new Set(g.pool.filter(p=>p.label===t).map(p=>p.id))].sort((a,b)=>(g.chars[a]?.name||'').localeCompare(g.chars[b]?.name||''));
   this.stage.innerHTML=`<div class="db-dd-choose"><p class="db-dd-hint">Choose your ${short} duelist</p><p>They duel with <b>all ${M.fmt(Math.floor(g.state.coins))} coins</b> you hold riding on them. Win and you get 5× back and they join your roster (Characters tab), where you can upgrade them.</p><div class="db-roster-grid">${ids.map(id=>`<button class="db-char" data-dd="choose" data-id="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/'+(g.chars[id]?.sprite||'')))}"><span>${esc(g.chars[id]?.name||'CPU')}</span></button>`).join('')}</div></div>`;
   this.el.onclick=e=>{const b=e.target.closest('[data-dd="choose"]');if(!b||this.phase!=='choose')return;this.chosen=Number(b.dataset.id);this.phase='load';g.state.destinyTut=true;
+   b.classList.add('picked');b.closest('.db-roster-grid')?.classList.add('locked');// the pick is final: the others go dim and can't be tapped
+  
    const sup=g.supply,mine=g.pool.find(p=>p.id===this.chosen&&p.label===t),foes=g.pool.filter(p=>p.label===t&&p.id!==this.chosen);
    this.stage.innerHTML='<div class="db-dd-wait"><span class="db-spinner"></span></div>';
    sup.record([mine,foes[Math.floor(Math.random()*foes.length)]],true).then(tl=>{if(this.dead){sup.release(tl);return}this.tl=tl;this.phase='intro';this.t=0;this.paintIntro()}).catch(()=>this.close())}}
@@ -592,7 +595,8 @@ class DestinyDuel{
   this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`All in ${M.fmt(this.stake)} · right call pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
   this.replay=new Replay(g,this.tl,{level:1,slot:1,pick:seat,quiet:true});this.view.seats(this.replay.seats,seat);this.view.duelStart(seat)}
  tick(dt){this.t+=dt;
-  if(this.phase==='intro'&&this.t>=DESTINY_INTRO){this.el.classList.add('ready');if(this.chosen!=null&&this.t>=DESTINY_INTRO+1200)this.bet(0)}// your chosen duelist: read the stakes, then it starts
+  if(this.phase==='intro'&&this.chosen!=null)this.bet(0);/* chosen duelist: the bet is placed at once (user, 2026-11-29) */
+  else if(this.phase==='intro'&&this.t>=DESTINY_INTRO)this.el.classList.add('ready');// no chosen duelist: tap one to bet
   if(this.phase==='play'){this.replay.tick(dt,this.view);if(this.replay.done)this.finish()}
   else if(this.phase==='result'){this.hold-=dt;if(this.hold<=0)this.close()}}
  finish(){const g=this.game,s=g.state,r=this.replay.result(),won=r.winner===this.pick;this.phase='result';delete s.destinyOpen;this.hold=DESTINY_HOLD;s.destinyPlayed=(s.destinyPlayed||0)+1;
