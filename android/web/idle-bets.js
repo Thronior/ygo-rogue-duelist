@@ -24,7 +24,7 @@ function loadCSS(){if(cssLoaded)return;cssLoaded=true;const l=document.createEle
 export class DuelBets{
  // audio (standalone page only): {get(kind), set(kind, 0-100)} for 'music' and 'sound'; adds volume sliders to Settings.
  // No onExit (standalone page): no exit button.
- constructor({root,content,catalog,volume,onExit,audio=null,links=[]}){this.links=links;// standalone: Discord, app download, updates
+ constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null}){this.links=links;this.onFrenzy=onFrenzy;// standalone: the frenzy music// standalone: Discord, app download, updates
   Object.assign(this,{root,content,volume,onExit,audio});loadCSS();
   this.chars={...content.characters,...catalog.cpuWatchOpponents};
   const decks=catalog.cpuWatchDecks||content.cpuDecks||{};
@@ -60,8 +60,8 @@ export class DuelBets{
  tierChip(label){const t=M.tierKey(label),short={'Opening Duel':'Opening','World Championship':'WC'}[label]||label.replace('Tier ','T');return `<i class="db-tier ${t||'other'}" title="${esc(label)}: ${esc(TIER_TIP)}">${esc(short)}</i>`}
  // ---- screen ----
  render(){
-  this.root.innerHTML=`<section class="duel-bets"><header class="db-top"><div class="db-sub"></div><div class="db-top-buttons"><button class="db-round db-star" data-db="prestige" aria-label="Regress and skill tree" title="Regress and skill tree"><img class="db-star-tw" alt="" src="${assetURL('assets/ui/time-wizard-96.png')}"><b class="db-star-n"></b></button><button class="db-round" data-db="deck-stats" aria-label="CPU deck stats" title="CPU deck stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M8 2.5v3M12 2.5v3M16 2.5v3M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg></button><button class="db-round" data-db="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 3 .6-2h4.8l.6 2 1.6.9 2-.5 2.4 4.2-1.4 1.5v1.8l1.4 1.5-2.4 4.2-2-.5-1.6.9-.6 2H9l-.6-2-1.6-.9-2 .5-2.4-4.2 1.4-1.5V9.1L2.4 7.6l2.4-4.2 2 .5Z" transform="translate(0 2)"/><circle cx="12" cy="12" r="3.3"/></svg></button>${this.onExit?`<button class="db-round" data-db="exit" aria-label="Save and exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>`:''}</div></header><div class="db-cheer" role="progressbar" aria-label="Cheer bar"><i></i></div><div class="db-body"><main class="db-stage"></main><aside class="db-shop" aria-label="Upgrades"><div class="db-money"><small>TOTAL MONEY</small><b class="db-total"></b></div><nav class="db-shop-tabs" role="tablist"></nav><div class="db-shop-list"></div></aside></div><div class="db-fx" aria-hidden="true"></div></section>`;
-  this.root.querySelector('.db-body')?.addEventListener('pointerdown',e=>{if(e.target.closest('.db-stage')&&!e.target.closest('.db-cheat'))this.cheerTap(e)},{passive:true});
+  this.root.innerHTML=`<section class="duel-bets"><header class="db-top"><div class="db-sub"></div><div class="db-top-buttons"><button class="db-round db-star" data-db="prestige" aria-label="Regress and skill tree" title="Regress and skill tree"><img class="db-star-tw" alt="" src="${assetURL('assets/ui/time-wizard-96.png')}"><b class="db-star-n"></b></button><button class="db-round" data-db="deck-stats" aria-label="CPU deck stats" title="CPU deck stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M8 2.5v3M12 2.5v3M16 2.5v3M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg></button><button class="db-round" data-db="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 3 .6-2h4.8l.6 2 1.6.9 2-.5 2.4 4.2-1.4 1.5v1.8l1.4 1.5-2.4 4.2-2-.5-1.6.9-.6 2H9l-.6-2-1.6-.9-2 .5-2.4-4.2 1.4-1.5V9.1L2.4 7.6l2.4-4.2 2 .5Z" transform="translate(0 2)"/><circle cx="12" cy="12" r="3.3"/></svg></button>${this.onExit?`<button class="db-round" data-db="exit" aria-label="Save and exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>`:''}</div></header><div class="db-body"><div class="db-stage-col"><div class="db-cheer" role="progressbar" aria-label="Cheer bar"><i></i></div><main class="db-stage"></main></div><aside class="db-shop" aria-label="Upgrades"><div class="db-money"><small>TOTAL MONEY</small><b class="db-total"></b></div><nav class="db-shop-tabs" role="tablist"></nav><div class="db-shop-list"></div></aside></div><div class="db-fx" aria-hidden="true"></div></section>`;
+  this.root.querySelector('.db-body')?.addEventListener('pointerdown',e=>{if(e.target.closest('.db-stage,.db-cheer')&&!e.target.closest('.db-cheat,.db-tip,button'))this.cheerTap(e)},{passive:true});
   this.el={tabs:this.root.querySelector('.db-shop-tabs'),total:this.root.querySelector('.db-total'),sub:this.root.querySelector('.db-sub'),stage:this.root.querySelector('.db-stage'),shop:this.root.querySelector('.db-shop-list'),fx:this.root.querySelector('.db-fx')};
   // The money sits on top of the shop, except on a phone held upright: then it is the big number in the middle of the
   // top bar (user, 2026-11-26).
@@ -282,20 +282,40 @@ export class DuelBets{
   const ok=new Set(M.visibleItems(this.state).filter(i=>{const l=M.itemLevel(this.state,i.id);return l<i.max&&M.canAfford(this.state,M.price(this.state,i.id,l))}).map(i=>M.categoryOf(i.id)));
   for(const t of this.el.tabs?.querySelectorAll('button')||[])t.classList.toggle('can',ok.has(t.dataset.cat))}
  refreshShop(){const ids=M.visibleItems(this.state).map(i=>i.id).join();if(ids!==this.shopIds)this.renderShop();else this.paintAfford()}
- useCheat(el){const r=el.replay,kind=el.dataset.kind;el.remove();if(!r||r.done)return;this.boardSound('assets/sfx/shop-select.wav',.7);r.cheat(kind,el.view)}
+ useCheat(el){const r=el.replay,kind=el.dataset.kind;el.remove();if(el.classList.contains('stay')){(this.state.tips||(this.state.tips={}))[kind]=true;this.root.querySelector('.db-tip')?.remove();if(r)r.hold=0}if(!r||r.done)return;this.boardSound('assets/sfx/shop-select.wav',.7);r.cheat(kind,el.view)}
  // ---- cheer bar (user, 2026-11-28): taps on the duels fill it; full, all income doubles for a while, with stage lights ----
  cheerStep(dt){const s=this.state,ev=M.cheerTick(s,dt/1000);if(ev)this.cheerEvent(ev);this.paintCheer()}
- cheerTap(e){if(this.destiny||this.state.pendingRun)return;const ev=M.cheerTap(this.state);this.dirty=true;if(ev)this.cheerEvent(ev);this.paintCheer();this.cheerFx(e)}
+ cheerTap(e){if(this.destiny||this.state.pendingRun)return;const ev=M.cheerTap(this.state);this.dirty=true;if(ev)this.cheerEvent(ev);this.paintCheer();this.cheerFx(e);if(!(this.state.cheerLeft>0))this.cheerBlip()}
  // Feedback for a tap (user, 2026-11-28): the bar flashes, and a small "Cheer!" floats up where you tapped (at most one
  // every 90 ms, so fast tapping stays cheap on phones; none with coin effects off).
+ // A soft "pop" per cheer tap (user, 2026-11-29: very non-obnoxious): a quiet 90 ms sine blip at a slightly random pitch,
+ // made in WebAudio so fast tapping never takes the game's sound voices; follows the sound volume, at most every 70 ms.
+ cheerBlip(){const v=this.volume?.()||0;if(!v||this.state.settings.fx==='off'||document.hidden)return;const now=performance.now();if(now-(this.lastBlip||0)<70)return;this.lastBlip=now;
+  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=this.blipCtx||(this.blipCtx=new C());if(ctx.state==='suspended')ctx.resume();
+   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),f=560+Math.random()*180;o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.35,t+.07);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.045*v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.1)}catch{}}
  cheerFx(e){const bar=this.cheerEl;if(bar){bar.classList.remove('tap');void bar.offsetWidth;bar.classList.add('tap')}
   if(!e||this.state.settings.fx==='off'||(this.state.cheerLeft||0)>0)return;const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
   const pop=document.createElement('i');pop.className='db-cheer-pop';pop.textContent=Math.random()<.5?'Cheer!':'+';pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
   pop.style.setProperty('--dx',(Math.random()*30-15).toFixed(0)+'px');document.body.append(pop);setTimeout(()=>pop.remove(),700)}
  cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.boardSound('assets/sfx/rare-shimmer.wav',.9);this.banner('CHEER! Double income')}else sec?.classList.remove('db-frenzy');this.dirty=true}
  paintCheer(){const s=this.state,bar=this.cheerEl||(this.cheerEl=this.root.querySelector('.db-cheer'));if(!bar)return;const on=(s.cheerLeft||0)>0,v=on?s.cheerLeft/M.cheerTime(s):(s.cheer||0);
+  if(on!==!!this.frenzyOn){this.frenzyOn=on;try{this.onFrenzy?.(on)}catch{}}
   const key=(on?'f':'c')+Math.round(v*200);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Double income · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
   const sec=this.root.querySelector('.duel-bets');sec?.classList.toggle('db-frenzy',on);sec?.classList.toggle('db-frenzy-lite',on&&this.state.settings.fx==='off')}// coin effects off: border only, no moving lights
+ // First-time tips (user, 2026-11-29): cheering, and each cheat the first time its icon pops up. One at a time.
+ showTip(key,title,text,onClose){const s=this.state;if(s.tips?.[key]||this.root.querySelector('.db-tier-tip'))return false;const el=document.createElement('div');el.className='db-tier-tip db-tip';
+  el.innerHTML=`<b>${esc(title)}</b><p>${text}</p><button type="button">Got it</button>`;
+  el.querySelector('button').onclick=()=>{(s.tips||(s.tips={}))[key]=true;this.dirty=true;el.remove();onClose?.()};this.root.querySelector('.duel-bets').append(el);return true}
+ cheerTip(){const s=this.state;if(s.tips?.cheer||!(s.stats.bets>=2)||!s.tierTip||this.destiny)return;
+  this.showTip('cheer','Cheer!','Tap anywhere on the duels to cheer. Each tap fills the cheer bar above the duels; when it is full, <b>all your income doubles for 10 seconds</b>. The Cheer tab has upgrades that fill it faster.')}
+ cheatTip(kind,replay,icon){if(this.state.tips?.[kind])return false;
+  const text={fire:'A <b>Fire</b> cheat popped up! Tap it and the opponent of the duelist you bet on takes <b>100 damage</b> right away.',
+   heal:'A <b>Heal</b> cheat popped up! Tap it and the duelist you bet on gains <b>100 LP</b> right away.',
+   draw:'A <b>Draw</b> cheat popped up! These are rare. Tap it and the duelist you bet on <b>draws a card</b> right away.'}[kind];
+  replay.hold=Infinity;icon.classList.add('stay');
+  const shown=this.showTip(kind,'Cheats',text+' Cheats appear now and then during duels you bet on; tap them before they fade.',()=>{if(replay.hold===Infinity)replay.hold=0;icon.classList.remove('stay');setTimeout(()=>icon.remove(),CHEAT_LIFE)});
+  if(!shown){replay.hold=0;icon.classList.remove('stay');return false}return true}
  // First betting screen: what the tier badges mean (user, 2026-11-28; Krem on Discord).
  tierTip(){if(this.state.tierTip||!(this.state.stats.bets>=1)||this.root.querySelector('.db-tier-tip'))return;const el=document.createElement('div');el.className='db-tier-tip';
   el.innerHTML=`<b>Tiers</b><p>${esc(TIER_TIP)}</p><button data-db="tier-tip-ok">Got it</button>`;this.root.querySelector('.duel-bets').append(el)}
@@ -359,6 +379,7 @@ export class DuelBets{
  }
  step(dt){
   if(dt>0)this.cheerStep(dt);
+  if(!this.state.tips?.cheer&&(this.tipTick=(this.tipTick||0)+dt)>1000){this.tipTick=0;if(this.boards.some(b=>b.phase==='play'))this.cheerTip()}
   // A Destiny Duel stops everything else and plays at 1x (user, 2026-11-26).
   if(this.state.pendingRun)return;// regressing: the boards wait for the new run
   if(!this.destiny){const k=M.destinyDue(this.state);if(k)this.destiny=new DestinyDuel(this,k)}
@@ -488,22 +509,27 @@ class Replay{
  get done(){return this.t>=this.sched.total}
  lastBoard(upto){for(let i=upto;i>=0;i--)if(this.tl.frames[i]?.[1])return this.tl.frames[i][1];return null}
  tick(dt,view,anchor=null){
+  if(this.hold){if(this.hold===Infinity||this.game.clock-this.hold<8000)return;this.hold=0}// a cheat being recorded or explained: this board waits
   this.t+=dt;const s=this.game.state;let shown=null,events=[];
-  while(this.i<this.tl.frames.length&&this.sched.at[this.i]<=this.t){const f=this.tl.frames[this.i++];events.push(...f[0]);if(f[1])shown=f[1];for(const e of f[0])if(e[0]==='t'){this.turnN++;if(view)this.maybeCheat(view)}if(!this.quiet){const v=M.eventIncome(s,f[0],this.level);this.pending+=v;this.earned+=v}}
+  while(this.i<this.tl.frames.length&&this.sched.at[this.i]<=this.t){const f=this.tl.frames[this.i++];events.push(...f[0]);if(f[1])shown=f[1];for(const e of f[0]){if(e[0]==='t'){this.turnN++;this.phaseN=0}else if(e[0]==='p'){this.phaseN=e[1];if(view)this.maybeCheat(view)}}if(!this.quiet){const v=M.eventIncome(s,f[0],this.level);this.pending+=v;this.earned+=v}}
   if(view&&(shown||events.length))view.frame(shown,events,this);
   if(this.pending>0&&(this.game.clock-(this.paidAt||0)>350||this.done)){this.paidAt=this.game.clock;const v=this.pending;this.pending=0;this.game.gain(v,{from:view?.root||anchor,size:'small'})}
  }
  result(){return M.resultOf(this.tl,this.seats)}
- maybeCheat(view){if(this.pick==null||this.quiet||this.done||!this.game.supply.canCheat(this.tl)||view.root.querySelector('.db-cheat'))return;
-  const kind=M.cheatRoll();if(!kind)return;const b=document.createElement('button');b.className='db-cheat '+kind;b.dataset.db='cheat';b.dataset.kind=kind;b.title=M.CHEATS[kind].label+': '+M.CHEATS[kind].text;b.innerHTML=CHEAT_ICONS[kind];
-  b.style.left=(15+Math.random()*60)+'%';b.style.top=(20+Math.random()*50)+'%';b.replay=this;b.view=view;(view.field||view.root).append(b);setTimeout(()=>b.remove(),CHEAT_LIFE)}
+ maybeCheat(view){if(this.pick==null||this.quiet||this.done||this.hold||!this.game.supply.canCheat(this.tl)||view.root.querySelector('.db-cheat'))return;
+  const kind=M.cheatRoll(Math.random()*M.CHEAT_ROLLS_PER_TURN);if(!kind)return;const b=document.createElement('button');b.className='db-cheat '+kind;b.dataset.db='cheat';b.dataset.kind=kind;b.title=M.CHEATS[kind].label+': '+M.CHEATS[kind].text;b.innerHTML=CHEAT_ICONS[kind];
+  b.style.left=(15+Math.random()*60)+'%';b.style.top=(20+Math.random()*50)+'%';b.replay=this;b.view=view;(view.field||view.root).append(b);
+  if(this.game.cheatTip(kind,this,b))return;// first time: a tip, and the board waits until it is closed
+  setTimeout(()=>b.remove(),CHEAT_LIFE)}
  // A tapped cheat: record the duel again with every cheat so far; switch over if the board has not passed the point yet.
- cheat(kind,view){const c={kind,turn:this.turnN,p:this.pick};this.cheats.push(c);const old=this.tl;
+ // The board waits (about half a second) while the duel is recorded again, so the cheat lands at the next phase change.
+ // Its LP change shows as a normal damage/heal number; a draw shows as a normal draw.
+ cheat(kind,view){const c={kind,turn:this.turnN,phase:this.phaseN||0,p:this.pick};this.cheats.push(c);const old=this.tl;this.hold=this.game.clock||1;
   this.game.supply.recordCheat(old,this.cheats.map(M.cheatScript).join(String.fromCharCode(10))).then(tl=>{
-   if(this.done||this.tl!==old)return;
+   this.hold=0;if(this.done||this.tl!==old)return;
    const same=tl.frames.length>=this.i&&tl.frames.slice(0,this.i).every((f,k)=>JSON.stringify(f[0])===JSON.stringify(old.frames[k][0]));
    if(!same){this.cheats.pop();view?.toast?.('Too late!');return}
-   tl.seed=old.seed;this.tl=tl;this.sched=M.schedule(tl);view?.toast?.(M.CHEATS[kind].text+'!')}).catch(()=>{this.cheats.pop()})}
+   tl.seed=old.seed;this.tl=tl;this.sched=M.schedule(tl)}).catch(()=>{this.hold=0;this.cheats.pop()})}
 }
 
 // ---- Destiny Duel: full screen, everything else paused, 1x speed, all-in bet for a flat 5x ----

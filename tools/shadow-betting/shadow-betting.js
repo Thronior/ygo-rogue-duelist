@@ -32,9 +32,20 @@ try{Object.assign(vol,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 // Music: a random soundtrack track, then another random one (never the same twice in a row) when it ends.
 // Browsers only allow sound after the first tap or key press.
 const music=new Audio();let tracks=[],last=null,started=false;
-function next(){if(!tracks.length)return;const pool=tracks.length>1?tracks.filter(t=>t!==last):tracks;last=pool[Math.floor(Math.random()*pool.length)];
- music.src='assets/music/'+last+'.m4a';play()}
-function play(){balancedVolume(music,vol.music/100);if(!started||!vol.music||document.hidden){music.pause();return}if(!music.src)return next();music.play().catch(()=>{})}
+// The cheer bar's double income plays the soundtrack's "Minigame" track (user, 2026-11-29). It keeps playing until 3 s after
+// the bar runs out, then fades into the next random track, unless the bar fills again first. It is not in the random rotation.
+const FRENZY_TRACK='ygo-tf3-35';let frenzy=false,frenzyStop=0,fading=0;
+function next(){if(!tracks.length)return;const list=tracks.filter(t=>t!==FRENZY_TRACK),pool=list.length>1?list.filter(t=>t!==last):list;last=pool[Math.floor(Math.random()*pool.length)];
+ music.loop=false;music.src='assets/music/'+last+'.m4a';play()}
+function play(){if(fading)return;balancedVolume(music,vol.music/100);if(!started||!vol.music||document.hidden){music.pause();return}if(!music.src)return next();music.play().catch(()=>{})}
+// Fades the music out over `ms`, then runs `then` (which starts the next track at the normal volume).
+function fadeOut(ms,then){clearInterval(fading);const from=music.volume,t0=performance.now();
+ fading=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);music.volume=from*(1-k);if(k>=1){clearInterval(fading);fading=0;then()}},50)}
+function frenzyMusic(on){
+ if(on){clearTimeout(frenzyStop);frenzyStop=0;if(frenzy)return;frenzy=true;if(last===FRENZY_TRACK&&!music.paused&&!fading)return;
+  fadeOut(400,()=>{last=FRENZY_TRACK;music.src='assets/music/'+FRENZY_TRACK+'.m4a';music.loop=true;play()});return}
+ if(!frenzy||frenzyStop)return;
+ frenzyStop=setTimeout(()=>{frenzyStop=0;frenzy=false;if(last!==FRENZY_TRACK)return;fadeOut(1500,next)},3000)}
 music.addEventListener('ended',next);
 for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{if(!started){started=true;play()}},{capture:true});
 document.addEventListener('visibilitychange',play);
@@ -48,6 +59,6 @@ try{
  root.innerHTML=`<div class="sb-start"><img src="assets/menu/83241722.jpg" alt=""><h1>Shadow Betting</h1><p>Bet on CPU duels. Grow your winnings.</p><button>${saved?'Continue':'Start'}</button></div>`;
  await new Promise(resolve=>root.querySelector('.sb-start button').addEventListener('click',resolve,{once:true}));
  started=true;play();root.textContent='';
- new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links});
+ new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links,onFrenzy:frenzyMusic});
  if(APP)checkAppUpdate();// the phone app looks for a new version at start, as the game's app does
 }catch(error){const m=document.querySelector('.sb-loading small');if(m)m.textContent=(error?.message||'Could not start')+'. Reload the page to try again.'}

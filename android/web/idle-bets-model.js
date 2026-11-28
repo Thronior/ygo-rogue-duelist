@@ -192,7 +192,7 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  s.guide=Math.max(0,Math.min(GUIDE_DONE,Math.floor(num(raw.guide))));if(!('guide' in raw)&&s.stats.bets>0)s.guide=GUIDE_DONE;// older saves: no guide
  s.stars=Math.max(0,Math.floor(num(raw.stars)));
  // Destiny Duel milestones already played (older saves: the ones their coins have already passed count as played).
- s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;
+ s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;s.tips={};for(const k of ['cheer','fire','heal','draw'])if(raw.tips?.[k])s.tips[k]=true;
  // Roster (older saves have none: the game fills it from the characters they had upgraded, rosterInit false).
  s.roster={};for(const t of ROSTER_TIERS){const a=raw.roster?.[t];if(Array.isArray(a))s.roster[t]=[...new Set(a.map(Number).filter(Number.isFinite))]}
  s.slots={};for(const t of ROSTER_TIERS){const v=Math.floor(num(raw.slots?.[t]));if(v>0)s.slots[t]=v}
@@ -248,12 +248,16 @@ export function cheerTick(s,dt){if((s.cheerLeft||0)>0){s.cheerLeft-=dt;if(s.chee
  s.cheer=Math.min(1,(s.cheer||0)+autoFill(s)*dt);if(s.cheer>=1){s.cheer=0;s.cheerLeft=cheerTime(s);return 'start'}return null}
 export function cheerTap(s){if((s.cheerLeft||0)>0)return null;s.cheer=Math.min(1,(s.cheer||0)+tapFill(s));if(s.cheer>=1){s.cheer=0;s.cheerLeft=cheerTime(s);return 'start'}return null}
 // ---- Cheats (user, 2026-11-28): icons that pop up during a duel you bet on. Fire: 100 damage to the opponent; Cross: your
-// duelist gains 100 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the start
-// of your duelist's next Standby Phase; the duel is recorded again from the same seed with the cheat in it. ----
+// duelist gains 100 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the next
+// phase change; the duel is recorded again from the same seed with the cheat in it. ----
 export const CHEATS={fire:{label:'Fire',chance:.25,text:'100 damage'},heal:{label:'Heal',chance:.25,text:'+100 LP'},draw:{label:'Draw',chance:.08,text:'+1 card'}};
-export function cheatScript(c){const op=c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},100,REASON_EFFECT)`:`Duel.Damage(${1-c.p},100,REASON_EFFECT)`;
- return `do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCondition(function() return Duel.GetTurnCount()>${Number(c.turn)} and Duel.GetTurnPlayer()==${c.p} end) e:SetOperation(function(e) e:Reset() ${op} end) Duel.RegisterEffect(e,${c.p}) end`}
-// One roll per new turn of a duel you bet on: which cheat icon (if any) pops up.
+// Applied at the first phase start after the moment of the tap (turn c.turn, phase c.phase): practically at once, since
+// the board waits for the new recording (user, 2026-11-29: heals happen instantly).
+export function cheatScript(c){const op=c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},100,REASON_EFFECT)`:`Duel.Damage(${1-c.p},100,REASON_EFFECT)`,T=Number(c.turn)||0,PH=Number(c.phase)||0;
+ return `do local done=false local list={PHASE_DRAW,PHASE_STANDBY,PHASE_MAIN1,PHASE_BATTLE_START,PHASE_MAIN2,PHASE_END} for i=1,6 do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START+list[i]) e:SetCondition(function() return not done and (Duel.GetTurnCount()>${T} or (Duel.GetTurnCount()==${T} and Duel.GetCurrentPhase()>${PH})) end) e:SetOperation(function(e) done=true ${op} end) Duel.RegisterEffect(e,${c.p}) end end`}
+// Rolled at every phase change (about 6 a turn), so icons pop up at random moments all through a duel.
+export const CHEAT_ROLLS_PER_TURN=6;
+// One roll (per turn; divide the odds by CHEAT_ROLLS_PER_TURN for a roll per phase): which cheat icon (if any) pops up.
 export function cheatRoll(r=Math.random()){let acc=0;for(const [k,c] of Object.entries(CHEATS)){acc+=c.chance;if(r<acc)return k}return null}
 // The highest milestone at or below 10^k (its power of ten).
 export const destinyMilestone=k=>k<DESTINY_FIRST?0:k<=8?k-k%2:8+3*Math.floor((k-8)/3);
@@ -474,7 +478,7 @@ export const nodeOpen=(s,n)=>!n.req||tl(s,n.req[0])>=n.req[1];
 export function buyNode(s,id){const n=TREE_BY[id],l=tl(s,id);if(!n||l>=n.max||!nodeOpen(s,n))return false;const c=n.cost(l);if(s.stars<c)return false;s.stars-=c;s.tree[id]=l+1;return true}
 // A new run with the tree's start-with nodes; stars, the tree, records, stats and settings carry over.
 export function startRun(s){
- const keep={tierTip:s.tierTip,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destiny:s.destiny,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
+ const keep={tierTip:s.tierTip,tips:s.tips,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destiny:s.destiny,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
  const n=Object.assign(newState(),keep);n.coins=startCoins(tl(s,'seed')&&1+tl(s,'nest'));
  const fees=3*tl(s,'kit');if(fees)for(const it of ITEMS)if(/^fee_/.test(it.id)&&it.set<=1)n.items[it.id]=Math.max(n.items[it.id]||0,fees);
  const boards=1+tl(s,'pass');for(let k=2;k<=boards;k++)n.items['open'+k]=1;n.boards=boards;

@@ -640,7 +640,7 @@
 .db-link{display:inline-flex;align-items:center;padding:8px 14px;border-radius:6px;border:1px solid #f2cf83;background:#3a2410;color:#f2cf83;font:700 14px Arial,sans-serif;text-decoration:none;cursor:pointer}
 .db-link:hover{background:#f2cf83;color:#1a1208}
 /* Cheer bar (user, 2026-11-28) */
-.db-cheer{position:relative;height:10px;margin:0 6px 4px;border-radius:5px;border:1px solid #3d6270;background:#0b1d26;overflow:hidden}
+.db-cheer{position:relative;flex:none;height:10px;margin:6px 8px 0;border-radius:5px;border:1px solid #3d6270;background:#0b1d26;overflow:hidden}
 .db-cheer i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#d65cff,#ff5fa2,#f2cf83)}
 .db-cheer.on i{background:linear-gradient(90deg,#ff3b3b,#ffd93b,#3bff7a,#3bc8ff,#b03bff);background-size:200% 100%;animation:db-rgb-slide 1.2s linear infinite}
 @keyframes db-rgb-slide{to{background-position:200% 0}}
@@ -651,8 +651,10 @@
 @keyframes db-spot{from{transform:translateX(-12%) rotate(-6deg)}to{transform:translateX(12%) rotate(6deg)}}
 @media (prefers-reduced-motion:reduce){.db-frenzy::before,.db-frenzy::after,.db-cheer.on i{animation:none}}
 /* Cheat icons */
-.db-cheat{position:absolute;z-index:6;width:clamp(30px,13cqw,54px);aspect-ratio:1;translate:-50% -50%;padding:6px;border-radius:50%;border:2px solid #f2cf83;background:#140b1ce6;box-shadow:0 0 14px #f2cf83aa;cursor:pointer;animation:db-cheat-pop 4s ease both}
-.db-cheat svg{width:100%;height:100%;display:block}.db-cheat.heal{border-color:#2ecc71;box-shadow:0 0 14px #2ecc71aa}.db-cheat.fire{border-color:#ff7a1a;box-shadow:0 0 14px #ff7a1aaa}
+.db-cheat{position:absolute;z-index:6;width:clamp(30px,13cqw,54px);aspect-ratio:1;translate:-50% -50%;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 0 6px #fff8) drop-shadow(0 2px 2px #000);animation:db-cheat-pop 4s ease both}
+.db-cheat svg{width:100%;height:100%;display:block}.db-cheat.heal{filter:drop-shadow(0 0 7px #2ecc71) drop-shadow(0 2px 2px #000)}.db-cheat.fire{filter:drop-shadow(0 0 7px #ff7a1a) drop-shadow(0 2px 2px #000)}.db-cheat.draw{filter:drop-shadow(0 0 7px #f2cf83) drop-shadow(0 2px 2px #000)}
+.db-cheat.stay{animation:db-cheat-in .3s ease both,db-cheat-bob 1.2s ease-in-out .3s infinite alternate}
+@keyframes db-cheat-in{from{scale:0;opacity:0}to{scale:1;opacity:1}}@keyframes db-cheat-bob{to{scale:1.12}}
 @keyframes db-cheat-pop{0%{scale:0;opacity:0}8%{scale:1.15;opacity:1}14%{scale:1}85%{opacity:1}100%{opacity:0;scale:.7}}
 .db-cheat-toast{position:absolute;z-index:7;left:50%;top:40%;translate:-50% -50%;padding:4px 10px;border-radius:6px;background:#140b1ce6;border:1px solid #f2cf83;color:#f2cf83;font:700 13px Arial,sans-serif;white-space:nowrap;animation:db-toast 1.6s ease both;pointer-events:none}
 @keyframes db-toast{0%{opacity:0;translate:-50% -30%}15%{opacity:1;translate:-50% -50%}80%{opacity:1}100%{opacity:0;translate:-50% -80%}}
@@ -672,3 +674,6 @@
 /* Tapping the duels to cheer must not select text or flash the tap highlight (user, 2026-11-28) */
 .duel-bets,.db-stage,.db-cheer{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .duel-bets input,.duel-bets textarea{-webkit-user-select:text;user-select:text}
+/* The cheer bar sits over the duels only (user, 2026-11-29) */
+.db-stage-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.db-tip p b{color:#f2cf83;font-family:inherit;font-size:inherit;letter-spacing:0}

@@ -65,7 +65,7 @@ export class DuelSupply{
  // Cheats (user, 2026-11-28): the same duel again (same seed and upgrades, so identical up to the cheat) with the cheat
  // scripts added; ahead of everything else, and never kept in the library.
  recordCheat(tl,extra){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair:tl.seats.map(s=>({id:s.id,tier:s.tier,key:s.id+':'+s.tier})),seed:tl.seed,extra,cheat:true,priority:true,alive:()=>true});this.queue.unshift(id);this.pump()})}
- canCheat(tl){return tl&&tl.seed!=null&&!tl.cheat&&this.fits(tl)}
+ canCheat(tl){return tl&&tl.seed!=null&&this.fits(tl)}
  message(m){
   if(m.type==='ready'){this.readyResolve?.();return}
   if(m.type==='missing'){this.worker?.postMessage({type:'script',name:m.name,text:this.allScripts?.[m.name]});return}
