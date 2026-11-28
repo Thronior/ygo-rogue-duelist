@@ -226,6 +226,10 @@ export const ROSTER_SHORT={'Tier 1':'T1','Tier 2':'T2','Tier 3':'T3',Endless:'En
 export const SLOTS_AFTER=5;
 const SLOT_BASE={'Tier 1':1e7,'Tier 2':1e9,'Tier 3':1e11,Endless:1e13};
 export const rosterOf=(s,t)=>s.roster?.[t]||[];
+// Character upgrades only touch the deck of the tier they joined your roster in (user, 2026-11-29): a seat is upgraded when
+// its tier label is a roster tier that holds this character.
+export const upgraded=(s,id,label)=>id!=null&&!!label&&(CHAR_ITEM[id]==='char_uc'?rosterOf(s,label).some(x=>CHAR_ITEM[x]==='char_uc'):rosterOf(s,label).includes(Number(id)));// Ultimate Collectors share one item
+export const rosterTierOf=(s,id)=>ROSTER_TIERS.find(t=>rosterOf(s,t).includes(Number(id)))||null;
 export const inRoster=(s,id)=>ROSTER_TIERS.some(t=>rosterOf(s,t).includes(Number(id)));
 const itemInRoster=(s,itemId)=>ROSTER_TIERS.some(t=>rosterOf(s,t).some(id=>(CHAR_ITEM[id]||'char_'+id)===itemId));
 export const rosterPickTier=s=>ROSTER_TIERS[s.rosterPicks||0]||null;
@@ -308,12 +312,12 @@ export const tierRank=label=>TIER_RANK[label]??2;
 // The seat Auto Bet backs: random, or with Scouting Report the higher tier (random on a tie).
 // What backing this duelist pays you if they win: the correct call plus their character Payout, raised by their tier's
 // upgrade (Payout Sense; user, 2026-11-27: "whichever duelist would gain you the most from payout upgrades + tier upgrades").
-export const winValue=(s,seat,level=1,slot=1)=>{if(!seat)return 0;const it=seat.id!=null?(CHAR_ITEM[seat.id]||'char_'+seat.id):null;
+export const winValue=(s,seat,level=1,slot=1)=>{if(!seat)return 0;const it=seat.id!=null&&upgraded(s,seat.id,seat.label)?(CHAR_ITEM[seat.id]||'char_'+seat.id):null;
  return (correctPayout(s,slot,level)+(it?charWinPay(s,seat.id,lvl(s,it)):0))*(1+tierPct(s,tierKey(seat.label||''))/100)};
 export function autoPick(s,seats,random=Math.random,{level=1,slot=1}={}){
  // Fan Club: back the character you upgraded; if both are, the one with the higher Payout level.
- const fan=seats.map(x=>x&&x.id!=null&&charUps(s,x.id).fan&&!charUps(s,x.id).fanOff?1+lvl(s,CHAR_ITEM[x.id]||'char_'+x.id):0);if(fan[0]!==fan[1])return fan[0]>fan[1]?0:1;
- if(isOn(s,'betfav')){const v=seats.map(x=>x&&x.id!=null?charInvest(s,x.id):0);if(v[0]!==v[1])return v[0]>v[1]?0:1}
+ const fan=seats.map(x=>x&&upgraded(s,x.id,x.label)&&charUps(s,x.id).fan&&!charUps(s,x.id).fanOff?1+lvl(s,CHAR_ITEM[x.id]||'char_'+x.id):0);if(fan[0]!==fan[1])return fan[0]>fan[1]?0:1;
+ if(isOn(s,'betfav')){const v=seats.map(x=>x&&upgraded(s,x.id,x.label)?charInvest(s,x.id):0);if(v[0]!==v[1])return v[0]>v[1]?0:1}
  // Scouting Report comes before Payout Sense, so switching it off is a real choice (user, 2026-11-27).
  if(isOn(s,'scout')){const a=tierRank(seats[0].label),b=tierRank(seats[1].label);if(a!==b)return a>b?0:1}
  if(isOn(s,'betpay')){const v=seats.map(x=>winValue(s,x,level,slot));if(Math.abs(v[0]-v[1])>1e-9*Math.max(v[0],v[1]))return v[0]>v[1]?0:1}
@@ -358,7 +362,7 @@ export function duelPayout(s,result,level,slot,pick=null){const parts=[],scale=i
  if(result.winner<2&&result.winnerTier==='Opening Duel'){const v=jackpotBase('stinker',s)*scale*fever*(pick!=null&&result.winner===pick?2:1);add('STINKER JACKPOT',v,true)}
  if(kind==='deckout')add('Deck-out jackpot',jackpotBase('deckout',s)*scale*fever,true);
  if(kind==='special')add('Alternate win jackpot',jackpotBase('special',s)*scale*fever,true);
- if(result.winner<2&&result.winnerId!=null){const id=CHAR_ITEM[result.winnerId]||'char_'+result.winnerId,l=lvl(s,id);if(l)add(id==='char_uc'?'Ultimate Collector wins':(ITEM[id]?.charName||'Character')+' wins',2*levelValue(l)*power(id)*(ITEM[id]?.boost||1)*scale)}
+ if(result.winner<2&&upgraded(s,result.winnerId,result.winnerTier)){const id=CHAR_ITEM[result.winnerId]||'char_'+result.winnerId,l=lvl(s,id);if(l)add(id==='char_uc'?'Ultimate Collector wins':(ITEM[id]?.charName||'Character')+' wins',2*levelValue(l)*power(id)*(ITEM[id]?.boost||1)*scale)}
  if(result.winner<2&&result.winnerLp>=8000)add('Flawless',5*lv(s,'flawless')*power('flawless')*scale);
  if(result.turns>10)add('Long game',longGameFactor(result.turns)*lv(s,'longgame')*power('longgame')*scale);
  if(result.winner<2&&result.turns<=5)add('Blitz',10*lv(s,'blitz')*power('blitz')*scale);

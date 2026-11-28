@@ -135,15 +135,16 @@ hid.earned=1e30;assert.ok(!M.visibleItems(hid).some(i=>/^char_/.test(i.id)),'cha
 for(let i=0;i<3;i++)M.recordDeckResult(hid,[{id:900,tier:0},{id:901,tier:4}],0,1);
 assert.equal(M.sanitize(JSON.parse(JSON.stringify(hid))).charWins[900],3,'rebuilt from deck stats on load');assert.ok(M.itemCost('char_901',0)>M.itemCost('char_900',0),'stronger characters cost more');
 assert.ok(M.power('char_901')>M.power('char_900'),'and earn more per win');
-const cs=M.newState();cs.items.char_901=2;const cp=M.duelPayout(cs,{winnerId:901,winner:0,reason:1,turns:9,winnerLp:3000,winnerTier:'Endless'},1,1,null);
+const cs=M.newState();cs.items.char_901=2;cs.roster={Endless:[901]};const cp=M.duelPayout(cs,{winnerId:901,winner:0,reason:1,turns:9,winnerLp:3000,winnerTier:'Endless'},1,1,null);
 assert.ok(cp.parts.some(p=>p[0]==='Test Strong wins'&&Math.abs(p[1]-2*M.levelValue(2)*M.power('char_901'))<1e-9));
 assert.equal(M.duelPayout(cs,{winnerId:900,winner:0,reason:1,turns:9,winnerLp:3000,winnerTier:'Tier 1'},1,1,null).parts.length,0,'no item, no bonus');
+assert.equal(M.duelPayout(cs,{winnerId:901,winner:0,reason:1,turns:9,winnerLp:3000,winnerTier:'Tier 2'},1,1,null).parts.length,0,'upgrades touch only the roster tier deck');
 assert.equal(M.sanitize({items:{char_901:3,char_999:2}}).items.char_901,3,'saved character levels load; unknown ones are dropped');
 assert.equal(M.sanitize({items:{char_999:2}}).items.char_999,undefined);
 M.registerCharacters([{id:910,name:'Collector A',rank:4,sprite:'a.png',uc:true},{id:911,name:'Collector B',rank:3,sprite:'b.png',uc:true}]);
 assert.ok(M.ITEM.char_uc&&!M.ITEM.char_910&&!M.ITEM.char_911,'Ultimate Collectors share one item');
 const ucs=M.newState();ucs.earned=1e9;M.recordDeckResult(ucs,[{id:910,tier:0},{id:1,tier:0}],0,1);M.recordDeckResult(ucs,[{id:911,tier:0},{id:1,tier:0}],0,1);M.recordDeckResult(ucs,[{id:910,tier:0},{id:1,tier:0}],0,1);assert.ok(!M.visibleItems(ucs).some(i=>i.id==='char_uc'),'not without a Collector in the roster');ucs.roster={'Endless':[911]};assert.ok(M.visibleItems(ucs).some(i=>i.id==='char_uc'),'a Collector in the roster shows the shared item');
-const us=M.newState();us.items.char_uc=1;assert.ok(M.duelPayout(us,{winnerId:911,winner:1,reason:1,turns:9,winnerLp:100,winnerTier:'Endless'},1,1,null).parts.some(p=>p[0]==='Ultimate Collector wins'),'any Collector win pays it');
+const us=M.newState();us.items.char_uc=1;us.roster={Endless:[910]};assert.ok(M.duelPayout(us,{winnerId:911,winner:1,reason:1,turns:9,winnerLp:100,winnerTier:'Endless'},1,1,null).parts.some(p=>p[0]==='Ultimate Collector wins'),'any Collector win pays it');
 assert.ok(M.itemCost('char_uc',0)>M.itemCost('char_901',0),'it costs more than one character of the same rank');
 
 // ---- deck stats: every finished duel counts for both decks ----
@@ -228,9 +229,9 @@ assert.equal(M.fmt(M.championStake(M.newState(),8)),'100Sx','no float dust: 1e23
  assert.ok(/Duel\.SendtoHand\(tc,0,REASON_RULE\)/.test(dm.passives)&&dm.passives.includes(',100)'),"signature card 100 into seat 0's hand");
  assert.notEqual(dm.sig,'');assert.equal(M.duelMods(c,[6,5]).lp[1],8000,'seats swap cleanly');
  assert.ok(M.charWeight(c,5)===1&&(M.buyCharUp(c,5,'spot'),M.charWeight(c,5)===1.6),'Spotlight: +60% per level');
- assert.equal(M.autoPick(c,[{id:6},{id:5}],()=>0),0,'no Fan Club: the usual pick');c.coins=1e12;assert.ok(M.buyCharUp(c,5,'fan'));assert.equal(M.autoPick(c,[{id:6},{id:5}],()=>0),1,'Fan Club: Auto Bet backs them');assert.equal(M.sanitize(JSON.parse(JSON.stringify(c))).chars['5'].fan,1,'Fan Club is saved');
- assert.ok(M.toggleFan(c,5));assert.equal(M.autoPick(c,[{id:6},{id:5}],()=>0),0,'favourite switched off: the usual pick');assert.equal(M.sanitize(JSON.parse(JSON.stringify(c))).chars['5'].fanOff,true,'the switch is saved');M.toggleFan(c,5);assert.equal(M.autoPick(c,[{id:6},{id:5}],()=>0),1);
- {const v=M.newState();v.coins=1e12;v.items.autobet=1;v.items.betpay=1;v.items.tier2=3;assert.equal(M.autoPick(v,[{id:5,label:'Tier 1'},{id:6,label:'Tier 2'}],()=>0),1,'Payout Sense counts tier upgrades');
+ c.roster={'Tier 1':[5]};assert.equal(M.autoPick(c,[{id:6,label:'Tier 1'},{id:5,label:'Tier 1'}],()=>0),0,'no Fan Club: the usual pick');c.coins=1e12;assert.ok(M.buyCharUp(c,5,'fan'));assert.equal(M.autoPick(c,[{id:6,label:'Tier 1'},{id:5,label:'Tier 1'}],()=>0),1,'Fan Club: Auto Bet backs them');assert.equal(M.sanitize(JSON.parse(JSON.stringify(c))).chars['5'].fan,1,'Fan Club is saved');
+ assert.ok(M.toggleFan(c,5));assert.equal(M.autoPick(c,[{id:6,label:'Tier 1'},{id:5,label:'Tier 1'}],()=>0),0,'favourite switched off: the usual pick');assert.equal(M.sanitize(JSON.parse(JSON.stringify(c))).chars['5'].fanOff,true,'the switch is saved');M.toggleFan(c,5);assert.equal(M.autoPick(c,[{id:6,label:'Tier 1'},{id:5,label:'Tier 1'}],()=>0),1);
+ {const v=M.newState();v.roster={'Tier 1':[5]};v.coins=1e12;v.items.autobet=1;v.items.betpay=1;v.items.tier2=3;assert.equal(M.autoPick(v,[{id:5,label:'Tier 1'},{id:6,label:'Tier 2'}],()=>0),1,'Payout Sense counts tier upgrades');
   v.items.char_5=30;assert.equal(M.autoPick(v,[{id:5,label:'Tier 1'},{id:6,label:'Tier 2'}],()=>1),0,'and character Payout')
   v.items.scout=1;assert.equal(M.autoPick(v,[{id:5,label:'Tier 1'},{id:6,label:'Tier 2'}],()=>1),1,'Scouting Report goes first when both are on');v.settings.off.scout=true;assert.equal(M.autoPick(v,[{id:5,label:'Tier 1'},{id:6,label:'Tier 2'}],()=>1),0,'switched off: Payout Sense decides')}
  {const r=M.newState();r.coins=1e15;M.registerMods(mods);for(let i=0;i<4;i++)M.buyCharUp(r,5,'relic','a@5');assert.equal(M.copies(r.chars['5'].relics,'a@5'),1,'one copy of a relic');
@@ -239,7 +240,8 @@ assert.equal(M.fmt(M.championStake(M.newState(),8)),'100Sx','no float dust: 1e23
   for(let i=0;i<3;i++)M.buyCharUp(r,5,'curse','mercy');assert.equal(M.copies(r.chars['5'].curses,'mercy'),1,'curses that do not stack: one copy');
   assert.deepEqual(M.sanitize({chars:{'5':{relics:['a@5','a@5','a@5'],curses:['tax','tax','tax','tax']}}}).chars['5'],{relics:['a@5'],curses:['tax','tax','tax']},'older saves: extra relic copies drop');
   {const q=M.newState();q.coins=1e15;assert.equal(M.charBulk(q,5,'lp',5).count,5);assert.equal(M.charBulk(q,5,'lp','max').count,20,'MAX up to the cap')}
-  r.items.autobet=1;r.items.betfav=1;assert.equal(M.autoPick(r,[{id:6},{id:5}],()=>0),1,'Loyal Backer backs the most upgraded character')}
+  r.items.autobet=1;r.items.betfav=1;r.roster={'Tier 1':[5]};assert.equal(M.autoPick(r,[{id:6,label:'Tier 1'},{id:5,label:'Tier 1'}],()=>0),1,'Loyal Backer backs the most upgraded character');
+  assert.equal(M.autoPick(r,[{id:6,label:'Tier 1'},{id:5,label:'Tier 2'}],()=>0),0,'but not their deck of another tier')}
  assert.ok(M.charUpCost(c,5,'relic')>M.charUpCost(c,5,'lp'),'relics cost more than an LP level');
 }
 // ---- one real duel through the recorder (skipped without the generated content.json) ----

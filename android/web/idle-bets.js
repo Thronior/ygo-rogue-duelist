@@ -35,7 +35,7 @@ export class DuelBets{
    const labels=new Map();for(const d of this.pool){if(!labels.has(d.id))labels.set(d.id,[]);labels.get(d.id).push(d.label)}
    M.registerCharacters([...best].map(([id,rank])=>({id,rank,labels:labels.get(id)||[],uc:!!this.chars[id]?.ultimate_collector,name:this.chars[id]?.name||'CPU',sprite:this.chars[id]?.sprite||''})).sort((a,b)=>a.name.localeCompare(b.name)))}
   this.state=M.sanitize(this.load());this.migrateRoster();this.boards=[];this.brackets=[];this.openBracket=null;this.clock=0;this.dirty=false;this.shown=this.state.coins;
-  this.supply=new DuelSupply({pool:this.pool,deckList:this.deckList,cards:[...(content.cards||[]),...(content.tokenCards||[])],modsFor:ids=>M.duelMods(this.state,ids),weight:id=>M.charWeight(this.state,id),
+  this.supply=new DuelSupply({pool:this.pool,deckList:this.deckList,cards:[...(content.cards||[]),...(content.tokenCards||[])],modsFor:seats=>M.duelMods(this.state,seats.map(x=>{const d=this.pool.find(p=>p.id===x.id&&p.tier===x.tier);return d&&M.upgraded(this.state,d.id,d.label)?d.id:null})),weight:d=>M.upgraded(this.state,d.id,d.label)?M.charWeight(this.state,d.id):1,
    featured:()=>M.ROSTER_TIERS.flatMap(t=>M.rosterOf(this.state,t).map(id=>this.pool.find(p=>p.id===id&&p.label===t)||this.pool.find(p=>p.id===id))).filter(Boolean)});
   // Each character's signature card, relics and curses (tools/build_shadow_betting_mods.py).
   fetch('idle-bets-mods.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;M.registerMods(d);if(this.el&&this.shopTab==='Characters')this.renderShop()}).catch(()=>{});
@@ -207,7 +207,8 @@ export class DuelBets{
    return `<button class="db-char" data-db="char" data-char="${esc(String(cid))}"><img loading="lazy" alt="" src="${esc(assetURL('assets/'+it.portrait))}"><span>${esc(it.charName||it.name)}</span>${n?`<i>${n}</i>`:''}</button>`}).join('')}</div>`}
  charIdOf(it){return it.id==='char_uc'?Number(Object.keys(M.CHAR_ITEM).find(k=>M.CHAR_ITEM[k]==='char_uc')):Number(it.id.slice(5))}
  charSheet(cid){cid=Number(cid);const itemId=M.CHAR_ITEM[cid]||'char_'+cid,it=M.ITEM[itemId];if(!it)return;
-  const d=this.modal(it.id==='char_uc'?'Ultimate Collectors':it.charName,this.charSheetHTML(cid),(e,dlg)=>{
+  const tier=M.rosterTierOf(this.state,cid),title=(it.id==='char_uc'?'Ultimate Collectors':it.charName)+(tier?` · ${M.ROSTER_SHORT[tier]} deck`:'');// upgrades touch this deck only
+  const d=this.modal(title,this.charSheetHTML(cid),(e,dlg)=>{
    const amt=e.target.closest('[data-amt]');if(amt){this.buyN=amt.dataset.amt==='max'?'max':Number(amt.dataset.amt);dlg.querySelector('.db-modal-body').innerHTML=this.charSheetHTML(cid);this.renderShop();return}
    const b=e.target.closest('[data-up]');if(!b||b.disabled)return;
    const kind=b.dataset.up,info=this.charBuyInfo(cid,kind);let ok=false;

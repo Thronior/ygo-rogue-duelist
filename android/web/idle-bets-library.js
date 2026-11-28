@@ -13,8 +13,8 @@ const done=req=>new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.res
 
 export class DuelSupply{
  // pool: [{id,tier,label,key}] · deckList: {key: {main,extra}} · cards: content cards (+ tokens)
- // modsFor(ids): the character upgrades a duel between these characters is played with ({lp,passives,sig}; sig '' = none).
- // weight(id): how often a character is picked (Spotlight).
+ // modsFor(seats [{id,tier}]): the character upgrades a duel between these decks is played with ({lp,passives,sig}; sig '' = none).
+ // weight(entry): how often a deck is picked (Spotlight; only the tier a character is upgraded in).
  constructor({pool,deckList,cards,modsFor=()=>({sig:''}),weight=()=>1,featured=()=>[]}){Object.assign(this,{pool,deckList,cards,modsFor,weight,featured});this.fresh=[];this.waiting=[];this.jobs=new Map();this.nextId=1;this.index=[];this.stats={};this.busy=0;this.target=1;this.msAvg=600;this.closed=false;this.recent=[];this.queue=[];this.active=new Set()}
  async start(){
   try{this.db=await open();this.index=(await done(this.db.transaction(STORE).objectStore(STORE).getAllKeys()))||[];this.stats=(await done(this.db.transaction(META).objectStore(META).get('stats')))||{}}catch{this.db=null}
@@ -30,9 +30,9 @@ export class DuelSupply{
   this.pump();
  }
  setTarget(n){this.target=Math.max(0,n);this.pump()}
- randomSeat(){let total=0;for(const d of this.pool)total+=this.weight(d.id);let r=Math.random()*total;for(const d of this.pool){r-=this.weight(d.id);if(r<=0)return d}return this.pool[this.pool.length-1]}
+ randomSeat(){let total=0;for(const d of this.pool)total+=this.weight(d);let r=Math.random()*total;for(const d of this.pool){r-=this.weight(d);if(r<=0)return d}return this.pool[this.pool.length-1]}
  // A stored duel still fits when it was played with the upgrades these two characters have now.
- fits(tl){return (tl.mods||'')===this.modsFor(tl.seats.map(x=>x.id)).sig}
+ fits(tl){return (tl.mods||'')===this.modsFor(tl.seats).sig}
  // Roster duelists (featured) come up in at least 1 of 10 duels each (user, 2026-11-27).
  randomPair(){const f=this.featured()||[];const a=f.length&&Math.random()<Math.min(.8,.1*f.length)?f[Math.floor(Math.random()*f.length)]:this.randomSeat();let b=this.randomSeat(),guard=0;while(b.id===a.id&&guard++<20)b=this.randomSeat();return [a,b]}
  // One duel between these two decks (bracket boards). Resolves with the timeline.
@@ -61,7 +61,7 @@ export class DuelSupply{
   while(this.queue.length){const id=this.queue.shift(),j=this.jobs.get(id);if(!j)continue;if(!j.alive()){this.jobs.delete(id);j.reject(Error('stale'));continue}this.send(id,j.pair);return}
   if(this.fresh.length+0<this.target+this.waiting.length){const id=this.nextId++;this.jobs.set(id,{fresh:true,pair:this.randomPair()});this.send(id,this.jobs.get(id).pair)}
  }
- send(id,pair){this.busy=1;const j=this.jobs.get(id)||{},m=this.modsFor(pair.map(d=>d.id));this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:j.seed??((Math.random()*2**32)>>>0),lp:m.lp,passives:m.passives+(j.extra?String.fromCharCode(10)+j.extra:''),sig:m.sig,cheat:!!j.cheat})}
+ send(id,pair){this.busy=1;const j=this.jobs.get(id)||{},m=this.modsFor(pair);this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:j.seed??((Math.random()*2**32)>>>0),lp:m.lp,passives:m.passives+(j.extra?String.fromCharCode(10)+j.extra:''),sig:m.sig,cheat:!!j.cheat})}
  // Cheats (user, 2026-11-28): the same duel again (same seed and upgrades, so identical up to the cheat) with the cheat
  // scripts added; ahead of everything else, and never kept in the library.
  recordCheat(tl,extra){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair:tl.seats.map(s=>({id:s.id,tier:s.tier,key:s.id+':'+s.tier})),seed:tl.seed,extra,cheat:true,priority:true,alive:()=>true});this.queue.unshift(id);this.pump()})}
