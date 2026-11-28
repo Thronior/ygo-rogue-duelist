@@ -639,3 +639,26 @@
 .db-links{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
 .db-link{display:inline-flex;align-items:center;padding:8px 14px;border-radius:6px;border:1px solid #f2cf83;background:#3a2410;color:#f2cf83;font:700 14px Arial,sans-serif;text-decoration:none;cursor:pointer}
 .db-link:hover{background:#f2cf83;color:#1a1208}
+/* Cheer bar (user, 2026-11-28) */
+.db-cheer{position:relative;height:14px;margin:0 6px 4px;border-radius:7px;border:1px solid #3d6270;background:#0b1d26;overflow:hidden}
+.db-cheer i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#d65cff,#ff5fa2,#f2cf83)}
+.db-cheer span{position:absolute;inset:0;display:grid;place-items:center;font:700 10px/1 Arial,sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 1px 2px #000}
+.db-cheer.on i{background:linear-gradient(90deg,#ff3b3b,#ffd93b,#3bff7a,#3bc8ff,#b03bff);background-size:200% 100%;animation:db-rgb-slide 1.2s linear infinite}
+@keyframes db-rgb-slide{to{background-position:200% 0}}
+/* Double income: RGB lights around the screen and two sweeping spotlights */
+.db-frenzy::before{content:'';position:fixed;inset:0;z-index:40;pointer-events:none;border:5px solid transparent;border-image:linear-gradient(90deg,#ff3b3b,#ffd93b,#3bff7a,#3bc8ff,#b03bff,#ff3b3b) 1;animation:db-rgb-hue 2s linear infinite;box-shadow:inset 0 0 30px #ff5fa255}
+.db-frenzy::after{content:'';position:fixed;inset:-20%;z-index:39;pointer-events:none;background:radial-gradient(ellipse 18% 60% at 30% 0%,#fff6c933,transparent 70%),radial-gradient(ellipse 18% 60% at 70% 0%,#c9e8ff33,transparent 70%);animation:db-spot 3s ease-in-out infinite alternate}
+@keyframes db-rgb-hue{to{filter:hue-rotate(360deg)}}
+@keyframes db-spot{from{transform:translateX(-12%) rotate(-6deg)}to{transform:translateX(12%) rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){.db-frenzy::before,.db-frenzy::after,.db-cheer.on i{animation:none}}
+/* Cheat icons */
+.db-cheat{position:absolute;z-index:6;width:clamp(30px,13cqw,54px);aspect-ratio:1;translate:-50% -50%;padding:6px;border-radius:50%;border:2px solid #f2cf83;background:#140b1ce6;box-shadow:0 0 14px #f2cf83aa;cursor:pointer;animation:db-cheat-pop 4s ease both}
+.db-cheat svg{width:100%;height:100%;display:block}.db-cheat.heal{border-color:#2ecc71;box-shadow:0 0 14px #2ecc71aa}.db-cheat.fire{border-color:#ff7a1a;box-shadow:0 0 14px #ff7a1aaa}
+@keyframes db-cheat-pop{0%{scale:0;opacity:0}8%{scale:1.15;opacity:1}14%{scale:1}85%{opacity:1}100%{opacity:0;scale:.7}}
+.db-cheat-toast{position:absolute;z-index:7;left:50%;top:40%;translate:-50% -50%;padding:4px 10px;border-radius:6px;background:#140b1ce6;border:1px solid #f2cf83;color:#f2cf83;font:700 13px Arial,sans-serif;white-space:nowrap;animation:db-toast 1.6s ease both;pointer-events:none}
+@keyframes db-toast{0%{opacity:0;translate:-50% -30%}15%{opacity:1;translate:-50% -50%}80%{opacity:1}100%{opacity:0;translate:-50% -80%}}
+/* Tier tip */
+.db-tier-tip{position:absolute;z-index:45;left:50%;bottom:16px;translate:-50% 0;width:min(420px,92%);padding:12px 14px;border-radius:10px;border:2px solid #f2cf83;background:#102732f5;box-shadow:0 8px 30px #000c;color:var(--db-text);font-size:14px}
+.db-tier-tip b{color:#f2cf83;font-family:var(--db-display);letter-spacing:.06em;font-weight:400;font-size:18px}.db-tier-tip p{margin:6px 0 8px}
+.db-tier-tip button{padding:6px 16px;border-radius:6px;border:1px solid #f2cf83;background:#946539;color:#fff4d7;font-weight:700;cursor:pointer}
+.db-frenzy-lite::after{display:none}.db-frenzy-lite::before{animation:none}

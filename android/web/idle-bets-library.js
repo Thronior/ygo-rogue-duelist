@@ -61,13 +61,17 @@ export class DuelSupply{
   while(this.queue.length){const id=this.queue.shift(),j=this.jobs.get(id);if(!j)continue;if(!j.alive()){this.jobs.delete(id);j.reject(Error('stale'));continue}this.send(id,j.pair);return}
   if(this.fresh.length+0<this.target+this.waiting.length){const id=this.nextId++;this.jobs.set(id,{fresh:true,pair:this.randomPair()});this.send(id,this.jobs.get(id).pair)}
  }
- send(id,pair){this.busy=1;const m=this.modsFor(pair.map(d=>d.id));this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:(Math.random()*2**32)>>>0,lp:m.lp,passives:m.passives,sig:m.sig})}
+ send(id,pair){this.busy=1;const j=this.jobs.get(id)||{},m=this.modsFor(pair.map(d=>d.id));this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:j.seed??((Math.random()*2**32)>>>0),lp:m.lp,passives:m.passives+(j.extra?String.fromCharCode(10)+j.extra:''),sig:m.sig,cheat:!!j.cheat})}
+ // Cheats (user, 2026-11-28): the same duel again (same seed and upgrades, so identical up to the cheat) with the cheat
+ // scripts added; ahead of everything else, and never kept in the library.
+ recordCheat(tl,extra){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair:tl.seats.map(s=>({id:s.id,tier:s.tier,key:s.id+':'+s.tier})),seed:tl.seed,extra,cheat:true,priority:true,alive:()=>true});this.queue.unshift(id);this.pump()})}
+ canCheat(tl){return tl&&tl.seed!=null&&!tl.cheat&&this.fits(tl)}
  message(m){
   if(m.type==='ready'){this.readyResolve?.();return}
   if(m.type==='missing'){this.worker?.postMessage({type:'script',name:m.name,text:this.allScripts?.[m.name]});return}
   const job=this.jobs.get(m.id);this.jobs.delete(m.id);this.busy=0;
   if(m.type==='done'){
-   this.msAvg=this.msAvg*.8+m.ms*.2;this.learn(m.tl);this.store(m.tl);
+   this.msAvg=this.msAvg*.8+m.ms*.2;if(!job?.cheat){this.learn(m.tl);this.store(m.tl)}
    if(job?.resolve)job.resolve(m.tl);else{const w=this.waiting.shift();if(w){clearTimeout(w.timer);w.resolve(this.use(m.tl))}else this.fresh.push(m.tl)}
   }else{job?.reject?.(Error(m.error||'Duel failed'));this.failures=(this.failures||0)+1}
   // A phone that records slowly rests between spare duels instead of running hot; duels a board is waiting for go straight on.

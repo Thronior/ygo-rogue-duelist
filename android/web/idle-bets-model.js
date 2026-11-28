@@ -58,6 +58,11 @@ export const ITEMS=[
  I('fee_trap',1,'Trap Fees',44095762,.8,ITEM_GROWTH,'simple',{text:()=>'+0.2 for every Trap activated.',show:()=>true}),
  // Automation: Auto Bet backs a duelist on one waiting board every few seconds (faster per level);
  // Scouting Report makes it back the higher-tier CPU (a coin flip when both are the same tier).
+ // Cheer bar (user, 2026-11-28): taps on the duels fill it; full, it doubles all income for a while.
+ I('cheer_tap',1,'Megaphone',0,3,1.7,'simple',{max:25,text:l=>`Each tap fills the cheer bar ${Math.round(tapFill({items:{cheer_tap:l+1}})*1000)/10}% (now ${Math.round(tapFill({items:{cheer_tap:l}})*1000)/10}%).`,show:s=>s.stats.bets>=1}),
+ I('cheer_auto',2,'Crowd',0,4,1.8,'simple',{max:25,text:l=>`The crowd fills the cheer bar ${(autoFill({items:{cheer_auto:l+1}})*100).toFixed(2)}% a second (now ${(autoFill({items:{cheer_auto:l}})*100).toFixed(2)}%).`,show:s=>s.stats.bets>=1}),
+ I('cheer_long',3,'Encore',0,6,2,'simple',{max:20,text:l=>`Double income lasts ${cheerTime({items:{cheer_long:l+1}})} seconds (now ${cheerTime({items:{cheer_long:l}})}).`,show:s=>s.stats.bets>=1}),
+ I('cheer_keep',4,'Afterglow',0,6,2,'simple',{max:10,text:l=>`After the double income ends, the bar keeps ${10*(l+1)}% (now ${10*l}%).`,show:s=>s.stats.bets>=1}),
  I('autobet',1,'Auto Bet',72302403,6,1.6,'simple',{max:20,text:l=>l?`Bets after ${autoSeconds(l)}s on the betting screen · next level ${autoSeconds(l+1)}s.`:`Bets on a random duelist once a board's betting screen has been up ${autoSeconds(1)}s.`,maxText:`Bets after ${autoSeconds(20)}s on the betting screen.`,show:s=>s.stats.bets>=1||lvl(s,'calls1')>=1}),
  I('betpay',3,'Payout Sense',38299233,40,1,'opener',{max:1,keep:true,text:()=>'Auto Bet backs the duelist whose win would pay you the most, counting your character and tier upgrades.',show:s=>lvl(s,'scout')>=1}),
  I('betfav',5,'Loyal Backer',34029630,40,1,'opener',{max:1,keep:true,text:()=>'Auto Bet backs the character you have upgraded the most.',show:s=>lvl(s,'betpay')>=1}),
@@ -106,15 +111,15 @@ export const ITEMS=[
 // Shop pictures are relic cutouts (assets/relics/<name>.png), one per item.
 const CALL_ART=["Let's Go Gambling",'Weighted Coins','Divine Gambler',"Duelist's Wager",'Golden Scale','Golden Receipt','Merchant Sigil',"Collector's Stamp",'Champion Trophy'];
 const ART={tier1:"Underdog's Banner",tier2:"Warrior's Vow",tier3:'Lone Champion',endless:'Eternal Flame',fee_summon:'Tribute Power',fee_attack:'Battle Proficiency',
- autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',stinker:'Straw Doll',
+ autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',cheer_tap:'Good Spirits',cheer_auto:'Kindred Bond',cheer_long:'Second Wind',cheer_keep:'Silver Halo',stinker:'Straw Doll',
  open3:'Treasure Map',fee_spell:'Magician Staff',fee_trap:'Trap Weaver',highroller:'Bottomless Purse',open4:'Booster Box',fee_fusion:'Fusion Chamber',
  fee_damage:'Burn Proficiency',open5:'Golden Receipt',deckout:'Starving Library',fee_heal:'Healing Spring',open6:'Merchant Sigil',special:'Premature Triumph',flawless:'Life Shield',
  open7:'Golden Scale',longgame:'Ominous Clock',open8:"Collector's Stamp",blitz:'Reckless Spear',open9:'Champion Trophy',purse:'Loaded Purse',bracket:'Twin Banner',autochamp:'Divine Gambler'};
 // Shop sections, in order. Every item belongs to one.
-export const CATEGORIES=[['Payouts',/^(calls\d|highroller|purse)$/],['Card Fees',/^(fee_.*|exodia|stinker|deckout|special|flawless|longgame|blitz)$/],['CPU Tiers',/^(tier[123]|endless)$/],['Characters',/^char_/],['Automation',/^(speed|autobet|scout|betpay|betfav|autochamp)$/],['Expansion',/^(open\d|bracket)$/]];
+export const CATEGORIES=[['Payouts',/^(calls\d|highroller|purse)$/],['Card Fees',/^(fee_.*|exodia|stinker|deckout|special|flawless|longgame|blitz)$/],['CPU Tiers',/^(tier[123]|endless)$/],['Characters',/^char_/],['Automation',/^(speed|autobet|scout|betpay|betfav|autochamp)$/],['Cheer',/^cheer_/],['Expansion',/^(open\d|bracket)$/]];
 // The shop's two tab rows (user: Characters on the second line).
 // Jackpots and finishes live in Card Fees (user, 2026-11-26).
-export const TAB_ROWS=[['Payouts','Card Fees','CPU Tiers'],['Characters','Automation','Expansion']];
+export const TAB_ROWS=[['Payouts','Card Fees','CPU Tiers','Cheer'],['Characters','Automation','Expansion']];
 export const categoryOf=id=>CATEGORIES.find(([,re])=>re.test(id))?.[0]||'Other';
 for(const it of ITEMS)it.art=/^calls\d$/.test(it.id)?CALL_ART[Number(it.id.slice(5))-1]:ART[it.id];
 // Exact tooltip text: what one level does, what you have now, what the next level gives.
@@ -187,7 +192,7 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  s.guide=Math.max(0,Math.min(GUIDE_DONE,Math.floor(num(raw.guide))));if(!('guide' in raw)&&s.stats.bets>0)s.guide=GUIDE_DONE;// older saves: no guide
  s.stars=Math.max(0,Math.floor(num(raw.stars)));
  // Destiny Duel milestones already played (older saves: the ones their coins have already passed count as played).
- s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;
+ s.destiny='destiny' in raw?Math.max(0,Math.floor(num(raw.destiny))):Math.max(DESTINY_FIRST-1,Math.floor(Math.log10(Math.max(1,num(raw.coins)))+1e-9));s.destinyTut=!!raw.destinyTut;s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;
  // Roster (older saves have none: the game fills it from the characters they had upgraded, rosterInit false).
  s.roster={};for(const t of ROSTER_TIERS){const a=raw.roster?.[t];if(Array.isArray(a))s.roster[t]=[...new Set(a.map(Number).filter(Number.isFinite))]}
  s.slots={};for(const t of ROSTER_TIERS){const v=Math.floor(num(raw.slots?.[t]));if(v>0)s.slots[t]=v}
@@ -229,6 +234,27 @@ export function rosterWin(s,t,id){if(rosterPickTier(s)!==t)return false;s.roster
 // then each power of 1000 after it (100B, 100T, ...), a forced duel where you bet everything you hold on one duelist; a
 // right call pays a flat 5x, whatever you own. ----
 export const DESTINY_FIRST=2,DESTINY_PAYOUT=5;
+// ---- Cheer bar (user, 2026-11-28): taps on the duels fill it (150 taps at first), the Crowd upgrade fills it by itself, a
+// little and then more and more; full, it doubles all income for 10 s (Encore: longer), then empties (Afterglow keeps some). ----
+const cl=(s,id)=>s.items?.[id]||0;
+export const tapFill=s=>(1/150)*(1+.25*cl(s,'cheer_tap'));
+export const autoFill=s=>{const l=cl(s,'cheer_auto');return l?.0015*l*1.12**l:0};// per second
+export const cheerTime=s=>10+cl(s,'cheer_long');
+export const cheerKeep=s=>.1*cl(s,'cheer_keep');
+export const CHEER_MULT=2;
+export const cheerMult=s=>(s.cheerLeft||0)>0?CHEER_MULT:1;
+// Advances the bar by dt seconds; returns 'start' when it fills up and 'end' when the double income runs out.
+export function cheerTick(s,dt){if((s.cheerLeft||0)>0){s.cheerLeft-=dt;if(s.cheerLeft<=0){s.cheerLeft=0;s.cheer=cheerKeep(s);return 'end'}return null}
+ s.cheer=Math.min(1,(s.cheer||0)+autoFill(s)*dt);if(s.cheer>=1){s.cheer=0;s.cheerLeft=cheerTime(s);return 'start'}return null}
+export function cheerTap(s){if((s.cheerLeft||0)>0)return null;s.cheer=Math.min(1,(s.cheer||0)+tapFill(s));if(s.cheer>=1){s.cheer=0;s.cheerLeft=cheerTime(s);return 'start'}return null}
+// ---- Cheats (user, 2026-11-28): icons that pop up during a duel you bet on. Fire: 100 damage to the opponent; Cross: your
+// duelist gains 100 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the start
+// of your duelist's next Standby Phase; the duel is recorded again from the same seed with the cheat in it. ----
+export const CHEATS={fire:{label:'Fire',chance:.25,text:'100 damage'},heal:{label:'Heal',chance:.25,text:'+100 LP'},draw:{label:'Draw',chance:.08,text:'+1 card'}};
+export function cheatScript(c){const op=c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},100,REASON_EFFECT)`:`Duel.Damage(${1-c.p},100,REASON_EFFECT)`;
+ return `do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCondition(function() return Duel.GetTurnCount()>${Number(c.turn)} and Duel.GetTurnPlayer()==${c.p} end) e:SetOperation(function(e) e:Reset() ${op} end) Duel.RegisterEffect(e,${c.p}) end`}
+// One roll per new turn of a duel you bet on: which cheat icon (if any) pops up.
+export function cheatRoll(r=Math.random()){let acc=0;for(const [k,c] of Object.entries(CHEATS)){acc+=c.chance;if(r<acc)return k}return null}
 // The highest milestone at or below 10^k (its power of ten).
 export const destinyMilestone=k=>k<DESTINY_FIRST?0:k<=8?k-k%2:8+3*Math.floor((k-8)/3);
 // The milestone to play now, or 0. Infinite money never triggers one.
@@ -448,7 +474,7 @@ export const nodeOpen=(s,n)=>!n.req||tl(s,n.req[0])>=n.req[1];
 export function buyNode(s,id){const n=TREE_BY[id],l=tl(s,id);if(!n||l>=n.max||!nodeOpen(s,n))return false;const c=n.cost(l);if(s.stars<c)return false;s.stars-=c;s.tree[id]=l+1;return true}
 // A new run with the tree's start-with nodes; stars, the tree, records, stats and settings carry over.
 export function startRun(s){
- const keep={roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destiny:s.destiny,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
+ const keep={tierTip:s.tierTip,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destiny:s.destiny,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
  const n=Object.assign(newState(),keep);n.coins=startCoins(tl(s,'seed')&&1+tl(s,'nest'));
  const fees=3*tl(s,'kit');if(fees)for(const it of ITEMS)if(/^fee_/.test(it.id)&&it.set<=1)n.items[it.id]=Math.max(n.items[it.id]||0,fees);
  const boards=1+tl(s,'pass');for(let k=2;k<=boards;k++)n.items['open'+k]=1;n.boards=boards;
