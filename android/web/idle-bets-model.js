@@ -2,6 +2,9 @@
 // duel pays, the board/bracket ladder and the bracket standings. idle-bets.js draws it; the tests import it.
 import {winKind} from './idle-bets-sim.js';
 
+// Sound (user, 2026-11-29: "add sound settings to shadow betting on all versions"): audio is {get(k)} for 'music',
+// 'sound' (0-100) and 'mute'. A muted game plays no sound effect at all; volume() is the host's sound-effect level (0-1).
+export const effectLevel=(audio,volume)=>audio?.get('mute')?0:Math.max(0,Math.min(1,Number(volume?.())||0));
 export const SAVE_KEY='ygo-duel-bets-v1';
 export const BOARD_MAX=9,BRACKET_MAX=9,BRACKET_ROUNDS=4,ROSTER_SIZE=9;
 // Test switch for this branch: the settings window offers "Infinite money". Turn off before merging.

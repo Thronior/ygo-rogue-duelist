@@ -22,10 +22,15 @@ let cssLoaded=false;
 function loadCSS(){if(cssLoaded)return;cssLoaded=true;const l=document.createElement('link');l.rel='stylesheet';l.href='idle-bets.css';document.head.append(l)}
 
 export class DuelBets{
- // audio (standalone page only): {get(kind), set(kind, 0-100)} for 'music' and 'sound'; adds volume sliders to Settings.
+ // audio: {get(kind), set(kind, value)} for 'music', 'sound' (0-100) and 'mute' (true/false); adds the Volume settings.
+ // volume() is the sound-effect level (0-1); a muted game plays nothing (user, 2026-11-29: sound settings on all versions).
+ // onMinute: called after every minute the minigame runs (the main game uploads its cloud save then).
+ // cloud (standalone only, idle-bets-cloud.js): its own cloud save, with a Cloud save section in Settings and one opt-in question.
+ // links (standalone): Discord, app download, updates. languages (standalone): {list,current,set}. onFrenzy: the frenzy music.
  // No onExit (standalone page): no exit button.
- constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null}){this.links=links;this.languages=languages;// standalone: {list,current,set}this.onFrenzy=onFrenzy;// standalone: the frenzy music// standalone: Discord, app download, updates
-  Object.assign(this,{root,content,volume,onExit,audio});loadCSS();
+ constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null,onMinute=null,cloud=null}){
+  Object.assign(this,{root,content,onExit,audio,links,languages,onFrenzy,onMinute,cloud});loadCSS();
+  this.volume=()=>M.effectLevel(this.audio,volume);
   this.chars={...content.characters,...catalog.cpuWatchOpponents};
   const decks=catalog.cpuWatchDecks||content.cpuDecks||{};
   this.pool=[];this.deckList={};
@@ -52,7 +57,8 @@ export class DuelBets{
  }
  // ---- saving ----
  load(){try{return JSON.parse(localStorage.getItem(M.SAVE_KEY)||'null')}catch{return null}}
- save(){this.dirty=false;this.state.brackets_saved=this.brackets.map(b=>b.saved());try{localStorage.setItem(M.SAVE_KEY,JSON.stringify(this.state))}catch{}}
+ save(){if(this.noSave)return;// a cloud save is being restored: this device's old state must not be written back
+  this.dirty=false;this.state.brackets_saved=this.brackets.map(b=>b.saved());try{localStorage.setItem(M.SAVE_KEY,JSON.stringify(this.state))}catch{}}
  // ---- lookups ----
  deck(key){return this.pool.find(d=>d.key===key)}
  seatOf(seat){const d=this.pool.find(x=>x.id===seat.id&&x.tier===seat.tier)||{id:seat.id,tier:seat.tier,label:'Tier '+(seat.tier+1),key:seat.id+':'+seat.tier};const ch=this.chars[d.id]||{};return {...d,name:ch.name||'CPU',sprite:ch.sprite||''}}
@@ -433,6 +439,11 @@ export class DuelBets{
  }
  step(dt){
   if(dt>0)this.cheerStep(dt);
+  // Every minute of play: save, then the cloud save (user, 2026-11-29: "make it save after every minute of runtime").
+  // Nothing is uploaded when the save has not changed since the last upload.
+  if(dt>0&&(this.minuteTick=(this.minuteTick||0)+dt)>=60000){this.minuteTick-=60000;this.save();try{this.onMinute?.()}catch{}this.cloud?.upload().catch(()=>{})}
+  // The standalone game asks once, after some progress, whether to turn its cloud save on.
+  if(this.cloud&&dt>0&&(this.cloudTick=(this.cloudTick||0)+dt)>=5000){this.cloudTick=0;if(this.cloud.promptDue(this.state)&&this.state.guide>=M.GUIDE_DONE&&!this.destiny&&!document.hidden&&!this.root.querySelector('.db-tier-tip,dialog[open]'))this.cloudPrompt()}
   if(!this.state.tips?.cheer&&(this.tipTick=(this.tipTick||0)+dt)>1000){this.tipTick=0;if(this.boards.some(b=>b.phase==='play'))this.cheerTip()}
   // A Destiny Duel stops everything else and plays at 1x (user, 2026-11-26).
   if(this.state.pendingRun)return;// regressing: the boards wait for the new run
@@ -501,16 +512,40 @@ export class DuelBets{
    if(e.target.closest('[data-close]')||e.target===d){d.close();return}onClick?.(e,d)});d.onclose=()=>d.remove();d.showModal();return d}
  settings(){const s=this.state.settings,st=this.state.stats;
   const row=(name,value,label)=>`<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx===value?'checked':''}> ${label}</label>`;
-  const vol=k=>this.audio?`<label class="db-set db-vol">${k==='music'?'Music':'Sound'} <input type="range" min="0" max="100" step="5" value="${this.audio.get(k)}" data-vol="${k}"></label>`:'';
-  const d=this.modal('Settings',`${this.audio?`<h3>Volume</h3><div class="db-set-row">${vol('music')}${vol('sound')}</div>`:''}${M.itemLevel(this.state,'autobet')?`<h3>Automation</h3><label class="db-set"><input type="checkbox" data-auto="autobet" ${M.isOn(this.state,'autobet')?'checked':''}> Auto Bet</label>`:''}${IS_APP?'':`<h3>Background</h3><label class="db-set"><input type="checkbox" data-bgpause ${s.bgRun?'':'checked'}> Pause when tabbed out</label>`}<h3>Coin effects</h3><div class="db-set-row">${row('fx','full','Full')}${row('fx','light','Light')}${row('fx','off','Off')}</div>${M.DEV_TOOLS?`<h3>Testing (this branch only)</h3><label class="db-set"><input type="checkbox" data-infinite ${s.infinite?'checked':''}> Infinite money</label>`:''}${this.languages?`<h3>Language</h3><div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link${c===this.languages.current()?' on':''}" data-lang="${esc(c)}">${esc(n)}</button>`).join('')}</div>`:''}${this.links.length?`<h3>Shadow Betting</h3><div class="db-links">${this.links.map((l,i)=>l.href?`<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`:`<button class="db-link" data-link="${i}">${esc(l.label)}</button>`).join('')}</div>`:''}<h3>Records</h3><p>Bets placed: ${st.bets.toLocaleString()} · Correct calls: ${st.correct.toLocaleString()}<br>Exodia wins seen: ${st.exodia} · Champions called: ${st.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p><h3>Progress</h3><button data-reset class="db-reset">Reset Shadow Betting</button>`,(e,d)=>{
+  const vol=k=>`<label class="db-set db-vol">${k==='music'?'Music':'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k))||0}" data-vol="${k}"></label>`;
+  const d=this.modal('Settings',`${this.audio?`<h3>Volume</h3><div class="db-set-row">${vol('music')}${vol('sound')}</div><label class="db-set"><input type="checkbox" data-mute ${this.audio.get('mute')?'checked':''}> Mute all sounds</label>`:''}${this.cloudSection()}${M.itemLevel(this.state,'autobet')?`<h3>Automation</h3><label class="db-set"><input type="checkbox" data-auto="autobet" ${M.isOn(this.state,'autobet')?'checked':''}> Auto Bet</label>`:''}${IS_APP?'':`<h3>Background</h3><label class="db-set"><input type="checkbox" data-bgpause ${s.bgRun?'':'checked'}> Pause when tabbed out</label>`}<h3>Coin effects</h3><div class="db-set-row">${row('fx','full','Full')}${row('fx','light','Light')}${row('fx','off','Off')}</div>${M.DEV_TOOLS?`<h3>Testing (this branch only)</h3><label class="db-set"><input type="checkbox" data-infinite ${s.infinite?'checked':''}> Infinite money</label>`:''}${this.languages?`<h3>Language</h3><div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link${c===this.languages.current()?' on':''}" data-lang="${esc(c)}">${esc(n)}</button>`).join('')}</div>`:''}${this.links.length?`<h3>Shadow Betting</h3><div class="db-links">${this.links.map((l,i)=>l.href?`<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`:`<button class="db-link" data-link="${i}">${esc(l.label)}</button>`).join('')}</div>`:''}<h3>Records</h3><p>Bets placed: ${st.bets.toLocaleString()} · Correct calls: ${st.correct.toLocaleString()}<br>Exodia wins seen: ${st.exodia} · Champions called: ${st.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p><h3>Progress</h3><button data-reset class="db-reset">Reset Shadow Betting</button>`,(e,d)=>{
    const r=e.target.closest('input[name="fx"]');if(r){s.fx=r.value;this.dirty=true}
    const auto=e.target.closest('[data-auto]');if(auto){const off=s.off||(s.off={});if(auto.checked)delete off[auto.dataset.auto];else off[auto.dataset.auto]=true;this.dirty=true;this.renderShop()}
    const lang=e.target.closest('[data-lang]');if(lang){this.languages?.set(lang.dataset.lang);return}
    const link=e.target.closest('[data-link]');if(link){this.links[Number(link.dataset.link)]?.action?.();return}
    const bg=e.target.closest('[data-bgpause]');if(bg){if(bg.checked)delete s.bgRun;else s.bgRun=true;this.dirty=true}
    const inf=e.target.closest('[data-infinite]');if(inf){s.infinite=inf.checked;this.dirty=true;this.paintTotal(true);this.refreshShop()}
+   const mute=e.target.closest('[data-mute]');if(mute){this.audio?.set('mute',mute.checked);this.soundChanged();return}
+   if(this.cloud&&this.cloudClick(e,d))return;
    if(e.target.closest('[data-reset]')){if(!e.target.dataset.armed){e.target.dataset.armed='1';e.target.textContent='Tap again to erase all Shadow Betting progress';return}d.close();this.reset()}
-  });if(this.audio)d.addEventListener('input',e=>{const k=e.target.dataset?.vol;if(k)this.audio.set(k,Number(e.target.value))})}
+  });if(this.audio)d.addEventListener('input',e=>{const k=e.target.dataset?.vol;if(k){this.audio.set(k,Number(e.target.value));this.soundChanged()}})}
+ // A volume or mute change reaches the applause loop at once (the other sounds read the level when they play).
+ soundChanged(){const a=this.applauseEl;if(!a?.src)return;const v=this.volume();if(!v){clearInterval(this.applauseFade);a.pause();return}
+  if((this.state.cheerLeft||0)>0){if(a.paused)this.applause(true);else balancedVolume(a,v,.85)}}
+ // ---- cloud save (standalone only) ----
+ cloudSection(){const c=this.cloud;if(!c)return '';const st=c.status();
+  const when=st.updatedAt?`Last cloud save: ${new Date(st.updatedAt).toLocaleString()}`:'Not saved to the cloud yet';
+  return `<h3>Cloud save</h3><label class="db-set"><input type="checkbox" data-cloud ${st.on?'checked':''}> Save to the cloud every minute</label>${st.on?`<p class="db-cloud">Your code: <b class="db-cloud-code" data-no-i18n>${esc(st.code)}</b> <button class="db-link" data-cloud-copy>Copy</button><br><small>${esc(st.error||when)}</small><br><small>Keep this code: it restores your progress on any device.</small></p>`:''}<p class="db-cloud">Restore from a code<br><input class="db-cloud-in" data-cloud-in placeholder="K7QXM-4TB9R" maxlength="11" autocomplete="off" spellcheck="false" data-no-i18n> <button class="db-link" data-cloud-load>Restore</button></p><p class="db-cloud-msg" role="status"></p>`}
+ cloudClick(e,d){const c=this.cloud,msg=d.querySelector('.db-cloud-msg');
+  const box=e.target.closest('[data-cloud]');if(box){c.setEnabled(box.checked);if(box.checked){this.save();c.upload().catch(()=>{})}this.reopenSettings(d);return true}
+  const copy=e.target.closest('[data-cloud-copy]');if(copy){navigator.clipboard?.writeText(c.code()||'').then(()=>{copy.textContent='Copied'}).catch(()=>{});return true}
+  const load=e.target.closest('[data-cloud-load]');if(!load)return false;
+  const input=d.querySelector('[data-cloud-in]'),found=this.cloudFound;
+  // Second tap on the same code: replace this device's progress and start again from the restored save.
+  if(found&&found.code===c.normalize(input.value)){this.noSave=true;clearInterval(this.saveTimer);c.restore(found);location.reload();return true}
+  this.cloudFound=null;load.disabled=true;msg.textContent='Looking for your save…';
+  c.fetchSave(input.value).then(f=>{this.cloudFound=f;msg.textContent=`Found a save with ${M.fmt(f.earned)} earned. Tap Restore again to replace this device's progress.`}).catch(err=>{msg.textContent=err.message}).finally(()=>{load.disabled=false});return true}
+ reopenSettings(d){d.close();this.settings()}
+ // One question, once, after some progress (user, 2026-11-29: "Ask players on the standalone version if they would
+ // like to enable cloud saves as well"). Closing it counts as an answer; Settings can still turn it on.
+ cloudPrompt(){const c=this.cloud;c.markAsked();
+  this.modal('Cloud save','<p>Save your progress online? It uploads once a minute while you play, and a code lets you restore it on any device.</p><div class="db-links"><button class="db-link on" data-cloud-yes>Turn on</button><button class="db-link" data-close>Not now</button></div>',(e,d)=>{
+   if(!e.target.closest('[data-cloud-yes]'))return;c.setEnabled(true);this.save();c.upload().catch(()=>{});d.close();this.settings()})}
  // CPU deck stats: every finished duel on your boards and brackets, per deck, best to worst. Ranked by a smoothed
  // win rate ((wins+1)/(duels+2)) so a 1–0 deck doesn't outrank a 40–10 one; decks with no duels yet come last.
  // Built fresh each time it opens and every 10 seconds while it stays open.

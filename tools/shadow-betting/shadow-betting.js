@@ -2,6 +2,7 @@
 // menu and no campaign runtime. Its own origin, so its save is separate from the main game's.
 import {DuelBets} from './idle-bets.js';
 import {balancedVolume} from './audio-balance.js';
+import {createSbCloud} from './idle-bets-cloud.js';
 import {LANGUAGES,setLanguage,savedLanguage,browserLanguage,currentLanguage,attachContent} from './i18n.js';
 
 // A tab left open keeps running the old version after an update (Discord 2026-11-26: players needed Ctrl+Shift+R).
@@ -27,7 +28,7 @@ async function checkAppUpdate(manual=false){try{const [latest,mine]=await Promis
 const links=[{label:'Join the Discord',href:DISCORD},APP?{label:'Check for updates',action:()=>checkAppUpdate(true)}:{label:'Download the Android app',href:RELEASE+'Shadow-Betting.apk'}];
 
 const KEY='shadow-betting-audio';
-const vol={music:40,sound:70};
+const vol={music:40,sound:70,mute:false};// Settings › Volume: music, sound effects, mute (user, 2026-11-29)
 try{Object.assign(vol,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 
 // Music: a random soundtrack track, then another random one (never the same twice in a row) when it ends.
@@ -39,7 +40,7 @@ const FRENZY_TRACK='ygo-tf3-35';
 const ROTATION=new Set(['ygo-tf3-08','ygo-tf3-15','ygo-tf3-17','ygo-tf3-18','ygo-tf3-22','ygo-tf3-23','ygo-tf3-27','ygo-tf3-29','ygo-tf3-30','ygo-tf3-31','ygo-tf3-33','ygo-tf3-36','ygo-tf3-39','ygo-tf3-40','ygo-tf3-42','ygo-tf3-45','ygo-wc11-06','ygo-wc11-07','ygo-wc11-08','ygo-wc11-09','ygo-wc11-10','ygo-wc11-11','ygo-wc11-12','ygo-wc11-13','ygo-wc11-14','ygo-wc11-15','ygo-wc11-16','ygo-wc11-17','ygo-wc11-44','ygo-wc11-45']);let frenzy=false,frenzyStop=0,fading=0;
 function next(){if(!tracks.length)return;const list=tracks.filter(t=>t!==FRENZY_TRACK),pool=list.length>1?list.filter(t=>t!==last):list;last=pool[Math.floor(Math.random()*pool.length)];
  music.loop=false;music.src='assets/music/'+last+'.m4a';play()}
-function play(){if(fading)return;balancedVolume(music,vol.music/100);if(!started||!vol.music||document.hidden){music.pause();return}if(!music.src)return next();music.play().catch(()=>{})}
+function play(){if(fading)return;balancedVolume(music,vol.mute?0:vol.music/100);if(!started||!vol.music||vol.mute||document.hidden){music.pause();return}if(!music.src)return next();music.play().catch(()=>{})}
 // Fades the music out over `ms`, then runs `then` (which starts the next track at the normal volume).
 function fadeOut(ms,then){clearInterval(fading);const from=music.volume,t0=performance.now();
  fading=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);music.volume=from*(1-k);if(k>=1){clearInterval(fading);fading=0;then()}},50)}
@@ -51,7 +52,9 @@ function frenzyMusic(on){
 music.addEventListener('ended',next);
 for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{if(!started){started=true;play()}},{capture:true});
 document.addEventListener('visibilitychange',play);
-const audio={get:k=>vol[k],set(k,v){vol[k]=v;try{localStorage.setItem(KEY,JSON.stringify(vol))}catch{}if(k==='music')play()}};
+const audio={get:k=>vol[k],set(k,v){vol[k]=v;try{localStorage.setItem(KEY,JSON.stringify(vol))}catch{}if(k==='music'||k==='mute')play()}};
+// Its own cloud save, off until the player turns it on (asked once after some progress, or in Settings).
+const cloud=createSbCloud();
 
 try{
  const content=await fetch('content.json').then(r=>{if(!r.ok)throw Error('Could not load the game data');return r.json()});
@@ -66,6 +69,6 @@ try{
  root.innerHTML=`<div class="sb-start"><img src="assets/menu/83241722.jpg" alt=""><h1>Shadow Betting</h1><p>Bet on CPU duels. Grow your winnings.</p><button>${saved?'Continue':'Start'}</button></div>`;
  await new Promise(resolve=>root.querySelector('.sb-start button').addEventListener('click',resolve,{once:true}));
  started=true;play();root.textContent='';
- new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links,onFrenzy:frenzyMusic,languages});
+ new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links,onFrenzy:frenzyMusic,languages,cloud});
  if(APP)checkAppUpdate();// the phone app looks for a new version at start, as the game's app does
 }catch(error){console.error('Shadow Betting could not start',error);const m=document.querySelector('.sb-loading small');if(m)m.textContent=(error?.message||'Could not start')+'. Reload the page to try again.'}
