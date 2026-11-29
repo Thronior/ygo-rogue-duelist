@@ -258,7 +258,8 @@ export const DESTINY_FIRST=2,DESTINY_PAYOUT=5;
 // ---- Cheer bar (user, 2026-11-28): taps on the duels fill it (150 taps at first), the Crowd upgrade fills it by itself, a
 // little and then more and more; full, it doubles all income for 10 s (Encore: longer), then empties (Afterglow keeps some). ----
 const cl=(s,id)=>s.items?.[id]||0;
-export const tapFill=s=>(1/150)*(1+.25*cl(s,'cheer_tap'));
+// 50 taps fill the bar at first (was 150; itch.io feedback 2026-11-29: "takes way too many clicks").
+export const tapFill=s=>(1/50)*(1+.25*cl(s,'cheer_tap'));
 export const autoFill=s=>{const l=cl(s,'cheer_auto');return l?.0003*l*1.08**l:0};// per second (much slower, user 2026-11-29)
 export const cheerTime=s=>10;
 export const cheerKeep=s=>.1*cl(s,'cheer_keep');

@@ -761,3 +761,9 @@
 .db-bell .db-dot[hidden]{display:none}
 .db-note h3{margin:.2em 0 .3em}.db-note h3 small{opacity:.6;font-weight:400;margin-left:.4em}
 .db-note ul{margin:0 0 1em;padding-left:1.2em}.db-note li{margin:.3em 0;line-height:1.45}
+/* First-time tips and the Cheering/Cheats tutorial share the tooltip look (.db-tip) but are always visible and clickable:
+   .db-tip alone is hidden until hovered, which made them invisible and froze the duel behind them (fixed 2026-11-29). */
+.db-tier-tip.db-tip{opacity:1;pointer-events:auto;transition:none;max-width:none}
+/* What each upgrade does, under its name */
+.db-item-text{min-width:0}
+.db-item-desc{display:block;margin-top:2px;font-size:11px;line-height:1.3;color:var(--db-dim);font-weight:400;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}

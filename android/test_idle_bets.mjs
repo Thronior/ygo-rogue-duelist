@@ -265,7 +265,7 @@ if(fs.existsSync(path.join(web,'content.json'))){
 }else console.log('content.json missing: skipped the recorded duel');
 // Cheer bar and cheats (user, 2026-11-28)
 {const s=M.newState();let taps=0,ev=null;while(!ev&&taps<1000){ev=M.cheerTap(s);taps++}
- assert.equal(ev,'start');assert.ok(taps>=140&&taps<=160,'about 150 taps fill the bar at first: '+taps);assert.equal(M.cheerMult(s),2);
+ assert.equal(ev,'start');assert.ok(taps>=45&&taps<=55,'about 50 taps fill the bar at first (itch.io feedback): '+taps);assert.equal(M.cheerMult(s),2);
  assert.equal(M.cheerTick(s,5),null);assert.equal(M.cheerTap(s),null,'taps do nothing while it runs');assert.equal(M.cheerTick(s,5.01),'end');assert.equal(M.cheerMult(s),1);assert.equal(s.cheer,0);
  s.items.cheer_keep=3;s.items.cheer_long=5;s.cheer=1;assert.equal(M.cheerTick(s,0),'start');assert.equal(s.cheerLeft,10);assert.equal(M.cheerMult(s),3,'Encore 5: x2 +50%');s.items.cheer_long=100;assert.equal(M.cheerMult(s),22,'Encore max: +1000%');M.cheerTick(s,11);assert.ok(Math.abs(s.cheer-.3)<1e-9,'Afterglow keeps 30%');
  assert.equal(M.autoFill(M.newState()),0);s.items.cheer_auto=5;assert.ok(M.autoFill(s)>0);
