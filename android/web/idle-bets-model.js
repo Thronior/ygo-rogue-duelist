@@ -68,8 +68,8 @@ export const ITEMS=[
  // Sleight of Hand (user, 2026-11-29): every 10th cheat icon taps itself, then every 9th, 8th... (100K, each level ×1000).
  I('cheer_cheat',1,'Sleight of Hand',0,20000,1000,'simple',{max:10,text:l=>`${cap(autoCheatText(l+1))} cheat icon taps itself (now: ${l?(l>=10?'every icon':autoCheatText(l)):'none'}).`,show:s=>s.stats.bets>=1}),
  // Stronger cheats (user, 2026-11-29: expensive): Fire burns and Heal mends more, Draw draws more cards.
- I('cheer_burn',1,'Wildfire',0,200000,40,'simple',{max:10,text:l=>`Fire cheats deal ${cheatAmount({items:{cheer_burn:l+1}},'fire')} damage (now ${cheatAmount({items:{cheer_burn:l}},'fire')}).`,show:s=>s.stats.bets>=1}),
- I('cheer_mend',1,'Second Breath',0,200000,40,'simple',{max:10,text:l=>`Heal cheats give ${cheatAmount({items:{cheer_mend:l+1}},'heal')} LP (now ${cheatAmount({items:{cheer_mend:l}},'heal')}).`,show:s=>s.stats.bets>=1}),
+ I('cheer_burn',1,'Wildfire',0,200000,3,'simple',{max:20,text:l=>`Fire cheats deal ${cheatAmount({items:{cheer_burn:l+1}},'fire')} damage (now ${cheatAmount({items:{cheer_burn:l}},'fire')}).`,show:s=>s.stats.bets>=1}),
+ I('cheer_mend',1,'Second Breath',0,200000,3,'simple',{max:20,text:l=>`Heal cheats give ${cheatAmount({items:{cheer_mend:l+1}},'heal')} LP (now ${cheatAmount({items:{cheer_mend:l}},'heal')}).`,show:s=>s.stats.bets>=1}),
  I('cheer_draw',1,'Deep Pockets',0,2000000,1000,'simple',{max:2,text:l=>`Draw cheats draw ${cheatAmount({items:{cheer_draw:l+1}},'draw')} cards (now ${cheatAmount({items:{cheer_draw:l}},'draw')}).`,show:s=>s.stats.bets>=1}),
  I('cheer_keep',4,'Afterglow',0,6,2,'simple',{max:10,text:l=>`After the double income ends, the bar keeps ${10*(l+1)}% (now ${10*l}%).`,show:s=>s.stats.bets>=1}),
  I('autobet',1,'Auto Bet',72302403,6,1.6,'simple',{max:20,text:l=>l?`Bets after ${autoSeconds(l)}s on the betting screen · next level ${autoSeconds(l+1)}s.`:`Bets on a random duelist once a board's betting screen has been up ${autoSeconds(1)}s.`,maxText:`Bets after ${autoSeconds(20)}s on the betting screen.`,show:s=>s.stats.bets>=1||lvl(s,'calls1')>=1}),
@@ -275,8 +275,8 @@ export function cheerTap(s){if((s.cheerLeft||0)>0)return null;s.cheer=Math.min(1
 // ---- Cheats (user, 2026-11-28): icons that pop up during a duel you bet on. Fire: 500 damage to the opponent; Cross: your
 // duelist gains 500 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the next
 // phase change; the duel is recorded again from the same seed with the cheat in it. ----
-// How strong a cheat is: Fire/Heal 500 + 250 per Wildfire/Second Breath level; Draw 1 + 1 per Deep Pockets level.
-export const cheatAmount=(s,kind)=>kind==='fire'?500+250*cl(s,'cheer_burn'):kind==='heal'?500+250*cl(s,'cheer_mend'):kind==='draw'?1+cl(s,'cheer_draw'):0;
+// How strong a cheat is: Fire/Heal 500 + 100 per Wildfire/Second Breath level; Draw 1 + 1 per Deep Pockets level.
+export const cheatAmount=(s,kind)=>kind==='fire'?500+100*cl(s,'cheer_burn'):kind==='heal'?500+100*cl(s,'cheer_mend'):kind==='draw'?1+cl(s,'cheer_draw'):0;
 export const CHEATS={fire:{label:'Fire',chance:.25,text:'500 damage'},heal:{label:'Heal',chance:.25,text:'+500 LP'},// 500 each (user, 2026-11-29)
  draw:{label:'Draw',chance:.08,text:'+1 card'},
  exodia:{label:'Exodia',chance:0,text:'instant win'}};// Exodia is not rolled: about 1 bet duel in 20 gets one, at a random moment (user, 2026-11-29)
