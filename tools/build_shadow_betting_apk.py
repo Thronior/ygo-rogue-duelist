@@ -2,8 +2,9 @@
 (tools/build_shadow_betting.py) inside a small WebView wrapper (tools/shadow-betting/android). Not part of the game's
 APK or releases; its save is its own. Installing a newer build over an older one keeps the save.
 
-Usage: python/python.exe -B tools/build_shadow_betting_apk.py [--install]
+Usage: python/python.exe -B tools/build_shadow_betting_apk.py [--install] [--version 1.1]
   --install  installs it on every phone connected by USB (adb, USB debugging on)
+  --version  the public version it carries (tools/shadow_betting_version.py); default: the next one after the last published
 Output: exports/shadow-betting/Shadow-Betting.apk (in the checkout that holds dependencies/android)
 Uses the Android SDK, JDK and signing key of the main checkout (the same ones the game's APK uses).
 """
@@ -19,7 +20,7 @@ TEMP=MAIN/'temp/shadow-betting-apk';SITE=TEMP/'site';BUILD=TEMP/'build'
 HERE=ROOT/'tools/shadow-betting/android'
 APK=MAIN/'exports/shadow-betting/Shadow-Betting.apk'
 sys.path.insert(0,str(ROOT/'tools'))
-import build_shadow_betting
+import build_shadow_betting,shadow_betting_version as sbv
 
 def run(args):subprocess.run([str(x) for x in args],check=True,cwd=BUILD)
 
@@ -30,12 +31,15 @@ def icon(dest):
   im=im.crop(((w-side)//2,(h-side)//2,(w-side)//2+side,(h-side)//2+side)).resize((432,432),Image.LANCZOS)
  dest.parent.mkdir(parents=True,exist_ok=True);im.save(dest)
 
-def build():
+def build(public=None):
+ """Builds Shadow-Betting.apk carrying public version `public` (1.0, 1.1...; default: the next unpublished one).
+ Returns the update number (3000.1.0 for v1.0): the APK's versionName, which the updaters compare."""
  def writable(func,path,_):os.chmod(path,stat.S_IWRITE);func(path)# copied read-only files (fonts) block a plain rmtree
  for d in (SITE,BUILD):
   if d.exists():shutil.rmtree(d,onerror=writable)
  cache=MAIN/'temp/build/packaged-assets'
- code=int(time.time()//60);version=datetime.now().strftime('%Y.%m%d.%H%M')# x.y.z for the updater (2026.1127.1715)
+ # versionCode keeps counting minutes (always higher than before); versionName is the update number of the public version.
+ public=public or sbv.following();code=int(time.time()//60);version=sbv.internal(public)
  build_shadow_betting.build(SITE,cache if cache.is_dir() else None,version=version)
  jdk=next((DEP/'jdk').glob('jdk-*'));bt=DEP/'sdk/android-15';platform=DEP/'sdk/android-35/android.jar'
  classes=BUILD/'classes';classes.mkdir(parents=True)
@@ -65,7 +69,7 @@ def build():
  sign=[jdk/'bin/java.exe','-jar',bt/'lib/apksigner.jar']
  run(sign+['sign','--ks',key,'--ks-key-alias','shadowrun','--ks-pass','pass:shadowrun-private','--out',APK,aligned])
  run(sign+['verify',APK])
- print(f'APK: {APK} ({APK.stat().st_size/1048576:.1f} MiB), version {version}',flush=True)
+ print(f'APK: {APK} ({APK.stat().st_size/1048576:.1f} MiB), Shadow-Betting-{sbv.name(public)} (update number {version})',flush=True)
  return version
 
 def install():
@@ -75,5 +79,5 @@ def install():
  for serial in devices:subprocess.run([str(adb),'-s',serial,'install','-r',str(APK)],check=True);print(f'Installed on {serial}.',flush=True)
 
 if __name__=='__main__':
- build()
+ build(sys.argv[sys.argv.index('--version')+1] if '--version' in sys.argv else None)
  if '--install' in sys.argv:install()

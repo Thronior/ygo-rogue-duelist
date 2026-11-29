@@ -73,7 +73,9 @@ def build(out,cache=None,version=None,itch=False):
  sb=(templates/'shadow-betting.js').read_text(encoding='utf8');assert sb.count("'__SB_BUILD__'")==1,'build id slot'
  files['shadow-betting.js']=sb.replace("'__SB_BUILD__'",repr(build_id)).encode('utf8')
  # The phone app also learns its version here (its update check compares it with the shadow-betting release).
- if not itch:files['build.json']=json.dumps({'id':build_id,**({'version':version} if version else {})}).encode('utf8')
+ # version is the update number (3000.1.0); name is what players see (v1.0, tools/shadow_betting_version.py).
+ import shadow_betting_version as sbv;public=sbv.public_of(version)
+ if not itch:files['build.json']=json.dumps({'id':build_id,**({'version':version} if version else {}),**({'name':sbv.name(public)} if public else {})}).encode('utf8')
 
  # ---- game data: only what the CPU decks can reach ----
  content=json.loads((web/'content.json').read_text(encoding='utf8'))

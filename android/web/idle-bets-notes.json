@@ -1,8 +1,8 @@
 {
- "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: YYYY.MMDD, with a letter for a second update the same day.",
+ "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
-   "version": "2026.1129",
+   "version": "1.0",
    "date": "2026-11-29",
    "notes": {
     "en": [

@@ -17,14 +17,16 @@ if(!window.ShadowBettingApp)setInterval(checkUpdate,5*60000);document.addEventLi
 const DISCORD='https://discord.gg/QD36Q3VG7F';// the main game's invite
 const RELEASE='https://github.com/Thronior/ygo-rogue-duelist/releases/download/shadow-betting/';
 const APP=window.ShadowBettingApp||null;// the phone app's bridge (tools/shadow-betting/android)
+// Update numbers 3000.<major>.<minor> are shown as v<major>.<minor> (tools/shadow_betting_version.py).
+const label=v=>{const m=/^v?3000\.(\d+)\.(\d+)$/.exec(String(v||''));return m?`v${m[1]}.${m[2]}`:String(v||'')};
 const newer=(a,b)=>{const p=v=>String(v||'').replace(/^v/,'').split('.').map(Number);const x=p(a),y=p(b);if(x.length!==3||y.length!==3||[...x,...y].some(n=>!Number.isFinite(n)))return false;for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
 // The app's version (build.json) against the "shadow-betting" release on GitHub; the API answers cross-origin requests.
 async function latestRelease(){const r=await fetch('https://api.github.com/repos/Thronior/ygo-rogue-duelist/releases/tags/shadow-betting',{cache:'no-store'});if(!r.ok)throw Error('Could not check for updates.');const rel=await r.json();const m=/v(\d+\.\d+\.\d+)/.exec(rel.name||'');if(!m||!rel.assets?.some(a=>a.name==='Shadow-Betting.apk'))throw Error('No update is available.');return m[1]}
 async function installed(){const r=await fetch('build.json',{cache:'no-store'});return r.ok?(await r.json()).version:null}
-function updateBar(version){if(document.querySelector('.sb-update'))return;const el=document.createElement('button');el.className='sb-update';el.textContent=`Shadow Betting ${version} is out · tap to update`;el.onclick=()=>{el.remove();APP.openUpdate()};(document.querySelector('dialog[open]')||document.body).append(el)}
+function updateBar(version){if(document.querySelector('.sb-update'))return;const el=document.createElement('button');el.className='sb-update';el.textContent=`Shadow Betting ${label(version)} is out · tap to update`;el.onclick=()=>{el.remove();APP.openUpdate()};(document.querySelector('dialog[open]')||document.body).append(el)}
 // A short note at the bottom (WebView shows no alert() dialogs).
 function note(text){const el=document.createElement('div');el.className='sb-update sb-note';el.textContent=text;(document.querySelector('dialog[open]')||document.body).append(el);setTimeout(()=>el.remove(),3500)}
-async function checkAppUpdate(manual=false){try{const [latest,mine]=await Promise.all([latestRelease(),installed()]);if(mine&&newer(latest,mine))updateBar(latest);else if(manual)note(`You have the latest version${mine?` (${mine})`:''}.`)}catch(error){if(manual)note(error.message)}}
+async function checkAppUpdate(manual=false){try{const [latest,mine]=await Promise.all([latestRelease(),installed()]);if(mine&&newer(latest,mine))updateBar(latest);else if(manual)note(`You have the latest version${mine?` (${label(mine)})`:''}.`)}catch(error){if(manual)note(error.message)}}
 const links=[{label:'Join the Discord',href:DISCORD},APP?{label:'Check for updates',action:()=>checkAppUpdate(true)}:{label:'Download the Android app',href:RELEASE+'Shadow-Betting.apk'}];
 
 const KEY='shadow-betting-audio';

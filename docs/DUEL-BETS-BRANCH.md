@@ -116,3 +116,11 @@ runtime/ai/node.exe node_modules/wrangler/bin/wrangler.js pages deploy <dir> --p
 - Android: `python/python.exe -B tools/publish_shadow_betting.py` builds the APK (version YYYY.MMDD.HHMM), writes `shadow-betting-manifest.json` and uploads both to the GitHub pre-release `shadow-betting` (never "latest", so the game's updater ignores it). The app checks the release title against its build.json version at start and updates through `UpdateActivity` (the game's updater, ported: SHA-256 + signing key checks, full APKs only). Downloads: https://github.com/Thronior/ygo-rogue-duelist/releases/download/shadow-betting/Shadow-Betting.apk
 - itch.io: the same tool writes `exports/shadow-betting/Shadow-Betting-itch-<version>.zip` (`build_shadow_betting.py --itch`: images in 8 MB bundles served by a service worker, ~120 files, under itch's 1,000-file limit). Upload it as an HTML game.
 
+## Versions and publishing (2026-11-29)
+Shadow Betting versions are **Shadow-Betting-v1.0, v1.1, v1.2…** (the user's rule): each published update gets the next minor
+number, and every push of a main game release also pushes a Shadow Betting update. `tools/shadow-betting/VERSION` holds the last
+published one; `python/python.exe -B tools/publish_shadow_betting.py` publishes the next to GitHub (pre-release `shadow-betting`),
+itch.io (butler, `thronior/ygo-bets:html5`) and the website. The updaters compare the update number 3000.<major>.<minor>
+(v1.0 = 3000.1.0), always above the dated builds before v1.0 (`tools/shadow_betting_version.py`). Add the version's entry to
+`android/web/idle-bets-notes.json` first (the bell; the publish script checks it), then push the branch.
+

@@ -17,6 +17,11 @@ final class UpdatePolicy {
         try { for(int i=0;i<3;i++){long x=Long.parseLong(a[i]),y=Long.parseLong(b[i]);if(x!=y)return x>y;} } catch(NumberFormatException ignored) {}
         return false;
     }
+    /** 3000.1.2 is shown as v1.2 (tools/shadow_betting_version.py); older dated versions as they are. */
+    static String label(String v) {
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("v?3000\\.(\\d+)\\.(\\d+)").matcher(v==null?"":v);
+        return m.matches()?"v"+m.group(1)+"."+m.group(2):v;
+    }
     static boolean asset(String url, String tag, String digest, long size) {
         return tag.matches("v?\\d+\\.\\d+\\.\\d+") && size>0 && size<=MAX_APK_BYTES && digest.matches("sha256:[0-9a-fA-F]{64}") && url.equals(RELEASE+APK);
     }

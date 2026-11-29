@@ -136,7 +136,7 @@ public final class UpdateActivity extends Activity {
                 if(getCacheDir().getUsableSpace()<expectedSize*2+32*1024*1024)throw new UpdateError("Not enough free space to update. Free some storage and try again.","存储空间不足，请清理空间后重试。");
                 apk=File.createTempFile("game-update-", ".apk",getCacheDir());
                 ui(()->progress.setIndeterminate(false));
-                fetch(url,apk,expectedSize,digest.substring(7),downloadProgress(expectedSize,say("Downloading Version "+version,"正在下载版本 "+version),true));
+                fetch(url,apk,expectedSize,digest.substring(7),downloadProgress(expectedSize,say("Downloading Version "+UpdatePolicy.label(version),"正在下载版本 "+UpdatePolicy.label(version)),true));
                 text("Verifying the update…","正在验证更新…");
                 PackageInfo candidate=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),PackageManager.GET_SIGNING_CERTIFICATES);
                 // One message per failed check, so a player's screenshot says which one (Discord, 2026-11-21).
@@ -218,7 +218,7 @@ public final class UpdateActivity extends Activity {
             Intent confirmation=intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if(confirmation==null){fail("Android could not open the update confirmation.","安卓无法打开更新确认窗口。");return;}
             status.setText(say("Confirm the update in Android’s installation prompt.","请在安卓的安装提示中确认更新。"));english.setVisibility(View.GONE);
-            progress.setVisibility(View.GONE);transfer.setText(say("Version ","版本 ")+version);
+            progress.setVisibility(View.GONE);transfer.setText(say("Version ","版本 ")+UpdatePolicy.label(version));
             action.setEnabled(false);
             try{startActivity(confirmation);}catch(ActivityNotFoundException error){fail("Android could not open the update confirmation.","安卓无法打开更新确认窗口。");}
         }else if(result==PackageInstaller.STATUS_SUCCESS){

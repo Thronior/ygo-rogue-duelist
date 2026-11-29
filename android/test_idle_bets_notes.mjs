@@ -15,7 +15,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const source=JSON.parse(fs.readFileSync(new URL('./web/idle-bets-notes.json',import.meta.url),'utf8'));
 assert.ok(source.entries.length>=1);
 const LANGS=['en','de','es','fr','it','ja','ko','pt','zh'];
-for(const e of source.entries){assert.match(e.version,/^\d{4}\.\d{4}[a-z]?$/,'version YYYY.MMDD');assert.match(e.date,/^\d{4}-\d{2}-\d{2}$/);
+for(const e of source.entries){assert.match(e.version,/^\d+\.\d+$/,'version 1.0, 1.1... (tools/shadow_betting_version.py)');assert.match(e.date,/^\d{4}-\d{2}-\d{2}$/);
  for(const l of LANGS){assert.ok(Array.isArray(e.notes[l])&&e.notes[l].length===e.notes.en.length,`${e.version}: ${l} has every line`);for(const line of e.notes[l])assert.ok(line.trim())}}
 assert.deepEqual(source.entries.map(e=>e.date),[...source.entries.map(e=>e.date)].sort().reverse(),'newest first');
 assert.equal(new Set(source.entries.map(e=>e.version)).size,source.entries.length,'versions are unique');
