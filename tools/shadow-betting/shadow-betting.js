@@ -2,6 +2,7 @@
 // menu and no campaign runtime. Its own origin, so its save is separate from the main game's.
 import {DuelBets} from './idle-bets.js';
 import {balancedVolume} from './audio-balance.js';
+import {LANGUAGES,setLanguage,savedLanguage,browserLanguage,currentLanguage,attachContent} from './i18n.js';
 
 // A tab left open keeps running the old version after an update (Discord 2026-11-26: players needed Ctrl+Shift+R).
 // The build writes build.json and puts the same id here; every 5 minutes the page compares them and, when a new
@@ -54,6 +55,10 @@ const audio={get:k=>vol[k],set(k,v){vol[k]=v;try{localStorage.setItem(KEY,JSON.s
 
 try{
  const content=await fetch('content.json').then(r=>{if(!r.ok)throw Error('Could not load the game data');return r.json()});
+ // Languages (user, 2026-11-29): the game's 8 translations; the saved choice, else the browser's language. The page is
+ // translated as it is drawn (i18n.js), so English costs nothing. Changing it in Settings saves it and reloads.
+ attachContent(content);try{await setLanguage(savedLanguage()||browserLanguage(),{remember:false})}catch{await setLanguage('en',{remember:false})}
+ const languages={list:LANGUAGES.map(l=>[l[0],l[1]]),current:currentLanguage,set:async code=>{if(code===currentLanguage())return;try{await setLanguage(code)}catch{}location.reload()}};
  // A tight rotation of 30 exciting tracks (user, 2026-11-29): menus, shops, calm areas and jingles are out.
  tracks=(content.soundtrack||[]).map(t=>t.id).filter(id=>ROTATION.has(id));if(!tracks.length)tracks=(content.soundtrack||[]).map(t=>t.id).filter(Boolean);
  // A start screen first (Discord 2026-11-26: opening the link went straight into a 10 s bet timer).
@@ -61,6 +66,6 @@ try{
  root.innerHTML=`<div class="sb-start"><img src="assets/menu/83241722.jpg" alt=""><h1>Shadow Betting</h1><p>Bet on CPU duels. Grow your winnings.</p><button>${saved?'Continue':'Start'}</button></div>`;
  await new Promise(resolve=>root.querySelector('.sb-start button').addEventListener('click',resolve,{once:true}));
  started=true;play();root.textContent='';
- new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links,onFrenzy:frenzyMusic});
+ new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links,onFrenzy:frenzyMusic,languages});
  if(APP)checkAppUpdate();// the phone app looks for a new version at start, as the game's app does
 }catch(error){console.error('Shadow Betting could not start',error);const m=document.querySelector('.sb-loading small');if(m)m.textContent=(error?.message||'Could not start')+'. Reload the page to try again.'}

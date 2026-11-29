@@ -66,7 +66,7 @@ export const ITEMS=[
  // Applause (user, 2026-11-29): every cheer tap earns coins; the first level costs 10K.
  I('cheer_coin',1,'Applause',0,2000,1.5,'simple',{text:l=>`Each cheer tap earns ${l+1} coin${l?'s':''} (now ${l}).`,show:s=>s.stats.bets>=1}),
  // Sleight of Hand (user, 2026-11-29): every 10th cheat icon taps itself, then every 9th, 8th... (100K, each level ×1000).
- I('cheer_cheat',1,'Sleight of Hand',0,20000,1000,'simple',{max:10,text:l=>`${cap(autoCheatText(l+1))} cheat icon taps itself (now: ${l?(l>=10?'every icon':autoCheatText(l)):'none'}).`,show:s=>s.stats.bets>=1}),
+ I('cheer_cheat',1,'Sleight of Hand',0,20000,1000,'simple',{max:10,text:l=>{const f=k=>11-Math.min(10,k),next=f(l+1)<=1?'Every cheat icon taps itself':`1 in ${f(l+1)} cheat icons taps itself`,now=!l?'none':f(l)<=1?'every icon':`1 in ${f(l)}`;return `${next} (now: ${now}).`},show:s=>s.stats.bets>=1}),
  // Stronger cheats (user, 2026-11-29: expensive): Fire burns and Heal mends more, Draw draws more cards.
  I('cheer_burn',1,'Wildfire',0,200000,3,'simple',{max:20,text:l=>`Fire cheats deal ${cheatAmount({items:{cheer_burn:l+1}},'fire')} damage (now ${cheatAmount({items:{cheer_burn:l}},'fire')}).`,show:s=>s.stats.bets>=1}),
  I('cheer_mend',1,'Second Breath',0,200000,3,'simple',{max:20,text:l=>`Heal cheats give ${cheatAmount({items:{cheer_mend:l+1}},'heal')} LP (now ${cheatAmount({items:{cheer_mend:l}},'heal')}).`,show:s=>s.stats.bets>=1}),

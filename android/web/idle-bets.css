@@ -728,3 +728,25 @@
 @media (prefers-reduced-motion:reduce){.db-frenzy::before,.db-cheat.exodia::before{animation:none}}
 /* Sleight of Hand: an icon about to tap itself */
 .db-cheat.auto{pointer-events:none}
+/* Android report (SpringSouth, main game 0.2.48): the boards collapsed to their title strip and the shop to its content,
+   i.e. the body's height became indefinite. The screen now has an explicit viewport size (not only position+inset),
+   and the duels keep a minimum height, so the layout can't collapse whatever the host page does. */
+.duel-bets{top:0;right:0;bottom:0;left:0;width:100vw;height:100vh;height:100dvh;box-sizing:border-box}
+.db-body{flex:1 1 auto;min-height:0}
+.db-stage-col{min-height:36vh}
+@media (orientation:portrait){.db-stage-col{min-height:42vh}.db-shop{max-height:52vh}}
+/* Destiny Duel duelist choice: not tappable for the first second, then fades in */
+.db-dd-choose .db-roster-grid .db-char{transition:opacity .35s ease,filter .35s ease}
+.db-dd-choose .db-roster-grid.wait .db-char{pointer-events:none;opacity:.35;filter:saturate(.4)}
+/* First-time cheering and cheats tutorial */
+.db-tutorial{width:min(460px,94%)}
+.db-tutorial p{margin:5px 0}
+.db-tut-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.db-tut-list li{display:grid;grid-template-columns:32px 1fr;align-items:center;gap:8px}
+.db-tut-icon{position:relative;display:block;width:30px;height:30px;font-style:normal}
+.db-tut-icon svg{width:100%;height:100%;display:block}
+.db-tut-icon.exodia .ex-ring{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:6px;overflow:hidden;box-shadow:0 0 8px 2px #ffd76acc;background:#ffb300}
+.db-tut-icon.exodia .ex-art{position:absolute;top:2px;right:2px;bottom:2px;left:2px;border-radius:4px;background-size:131% 191%;background-position:50% 39%}
+.db-tut-icon.exodia .ex-spark{display:none}
+.db-tut-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:var(--db-dim);font-size:12px}
+.db-langs .db-link.on{background:#f2cf83;color:#1a1208}

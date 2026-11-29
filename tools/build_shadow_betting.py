@@ -50,11 +50,16 @@ def build(out,cache=None,version=None,itch=False):
 
  # ---- code ----
  web_resolved=web.resolve()
- for path in sorted(modules(web,[web.resolve()/'idle-bets.js',web.resolve()/'audio-balance.js'])):
+ for path in sorted(modules(web,[web.resolve()/'idle-bets.js',web.resolve()/'audio-balance.js',web.resolve()/'i18n.js'])):
   rel=path.relative_to(web_resolved).as_posix();add(rel,path)
  for path in (web/'vendor/package/dist').rglob('*'):
   if path.is_file():add(path.relative_to(web).as_posix(),path)
  add('idle-bets.css')
+ # Languages (2026-11-29): the game's translation bundles and flags. They come from the main checkout when this is a
+ # worktree of it, so the standalone gets the newest Shadow Betting strings (tools/i18n/add_nov29b_shadow_betting_terms.py).
+ main_web=next((p for p in (ROOT.parents[2]/'android/web',web) if (p/'i18n/de.json').is_file()),web)
+ for path in sorted((main_web/'i18n').glob('*.json')):add('i18n/'+path.name,path)
+ for path in sorted((main_web/'assets/i18n/flags').glob('*.svg')):add('assets/i18n/flags/'+path.name,path)
  model=(web/'idle-bets-model.js').read_text(encoding='utf8')
  assert model.count('export const DEV_TOOLS=true;')==1,'DEV_TOOLS switch not found'
  files['idle-bets-model.js']=model.replace('export const DEV_TOOLS=true;','export const DEV_TOOLS=false;// standalone site: no test tools').encode('utf8')
