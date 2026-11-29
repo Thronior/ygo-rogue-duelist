@@ -680,6 +680,10 @@ class DestinyDuel{
   this.el=document.createElement('div');this.el.className='db-destiny';
   this.el.innerHTML=`<div class="db-dd-title"><b>Destiny Duel</b></div><div class="db-dd-stage"><div class="db-dd-wait"><span class="db-spinner"></span></div></div>`;
   game.root.querySelector('.duel-bets').append(this.el);this.stage=this.el.querySelector('.db-dd-stage');game.boardSound(DESTINY_SOUND,1);
+  // Skip (user, 2026-11-29: "a small skip button to the bottom right"): once the bet is placed it jumps to the result
+  // (the duel's outcome does not change), and on the result it closes at once. Hidden while a duelist still has to be picked.
+  this.skipEl=document.createElement('button');this.skipEl.type='button';this.skipEl.className='db-dd-skip';this.skipEl.hidden=true;this.skipEl.textContent='Skip';
+  this.skipEl.addEventListener('click',e=>{e.stopPropagation();this.skip()});this.el.append(this.skipEl);
   // The first four Destiny Duels: choose a duelist of the next roster tier; your bet rides on them (user, 2026-11-27).
   this.pickTier=M.rosterPickTier(s);if(this.pickTier){this.phase='choose';this.paintChoose();return}
   // Always two duelists of the same tier (user, 2026-11-26), recorded at the front of the queue.
@@ -707,13 +711,16 @@ class DestinyDuel{
    if(b.dataset.dd==='pick'&&this.phase==='intro'&&this.t>=DESTINY_INTRO&&!this.el.querySelector('.db-dd-tut'))this.bet(Number(b.dataset.seat))}}
  bet(seat){const g=this.game,s=g.state;this.stake=Math.floor(s.coins);if(!s.settings.infinite)s.coins-=this.stake;if(s.destinyOpen)s.destinyOpen.stake=this.stake;this.pick=seat;this.phase='play';g.dirty=true;g.paintTotal(true);g.boardSound('assets/sfx/shop-select.wav',.8);
   this.stage.innerHTML='<div class="db-grid n1 db-dd-grid"></div>';
-  this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`All in ${M.fmt(this.stake)} · right call pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
+  this.skipEl.hidden=false;this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`All in ${M.fmt(this.stake)} · right call pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
   this.replay=new Replay(g,this.tl,{level:1,slot:1,pick:seat,quiet:true});this.view.seats(this.replay.seats,seat);this.view.duelStart(seat)}
  tick(dt){this.t+=dt;
   if(this.phase==='intro'&&this.chosen!=null)this.bet(0);/* chosen duelist: the bet is placed at once (user, 2026-11-29) */
   else if(this.phase==='intro'&&this.t>=DESTINY_INTRO)this.el.classList.add('ready');// no chosen duelist: tap one to bet
   if(this.phase==='play'){this.replay.tick(dt,this.view);if(this.replay.done)this.finish()}
   else if(this.phase==='result'){this.hold-=dt;if(this.hold<=0)this.close()}}
+ skip(){if(this.phase==='result'){this.hold=0;this.close();return}if(this.phase!=='play'||!this.replay)return;
+  const r=this.replay;r.tick(Math.max(0,r.sched.total-r.t),null);// the rest of the duel at once, unpainted
+  try{this.view.frame(r.lastBoard(r.tl.frames.length-1),[],r)}catch{}this.finish()}
  finish(){const g=this.game,s=g.state,r=this.replay.result(),won=r.winner===this.pick;this.phase='result';delete s.destinyOpen;this.hold=DESTINY_HOLD;s.destinyPlayed=(s.destinyPlayed||0)+1;
   const joins=won&&this.chosen!=null&&M.rosterWin(s,this.pickTier,this.chosen);
   this.view.ending(r.winner);this.view.outcome(r.winner,this.pick);
@@ -1067,3 +1074,5 @@ class Bracket{
  refund(){const s=this.game.state;for(const d of this.slots)if(d&&d.stake&&!d.done){if(!s.settings.infinite)s.coins+=d.stake;d.stake=0;d.pick=null}}
  destroy(){this.dead=true;this.hideViews()}
 }
+// For android/test_idle_bets_feedback.mjs (the Destiny Duel skip button).
+export {DestinyDuel};

@@ -35,4 +35,15 @@ const {DuelBets}=await import('./web/idle-bets.js');
 {const g=Object.create(DuelBets.prototype);g.state=M.newState();g.buyLabel=()=>'1';
  for(const it of M.ITEMS){const d=g.itemDesc(it.id);assert.ok(d&&d.length>8,'a description for '+it.id+': '+d)}
  const html=g.shopRows(M.ITEMS.slice(0,3));assert.equal((html.match(/class="db-item-desc"/g)||[]).length,3,'shown under each name')}
+// ---- Destiny Duel skip (user, 2026-11-29: "a small skip button to the bottom right") ----
+{const {DestinyDuel}=await import('./web/idle-bets.js');
+ const d=Object.create(DestinyDuel.prototype);let finished=0,closed=0,painted=null;
+ const frames=[[[],{b:1}],[[],{b:2}],[[],{b:3}]];
+ Object.assign(d,{phase:'play',view:{frame:b=>{painted=b}},finish(){finished++;this.phase='result'},close(){closed++},
+  replay:{t:1000,sched:{total:90000},tl:{frames},ticks:[],tick(dt,view){this.ticks.push([dt,view]);this.t+=dt},lastBoard:i=>frames[i][1]}});
+ d.skip();assert.equal(finished,1,'skip during the duel goes straight to the result');assert.deepEqual(d.replay.ticks,[[89000,null]],'the rest of the duel runs at once, unpainted');
+ assert.deepEqual(painted,{b:3},'the final board is shown');
+ d.skip();assert.equal(closed,1,'skip on the result closes it');
+ const c=Object.create(DestinyDuel.prototype);let any=0;Object.assign(c,{phase:'choose',finish(){any++},close(){any++}});c.skip();assert.equal(any,0,'nothing to skip while a duelist must be picked')
+ const js=fs.readFileSync(new URL('./web/idle-bets.js',import.meta.url),'utf8');assert.ok(js.includes("this.skipEl.hidden=false;this.view=new BoardView"),'the button shows once the bet is placed')}
 console.log('Shadow Betting feedback fixes tests passed');
