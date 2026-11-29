@@ -3370,7 +3370,11 @@ if(!effectsEnabled(p))return 0;
   // A Magical Scientist Fusion leaves at the End Phase anyway, like a borrowed monster (2026-11-22).
   if(borrowedMonster(c)||e.returnsAtEnd?.(c))return 1000000;
   const subject=e.materialSubject&&{code:e.materialSubject,controller:p,location:L.HAND};
-  if(subject&&projectedAttack(subject)<atk(c)&&!(attackBlocked(c,p)&&!attackBlocked(subject,p,true)))return -100000000;
+  // A Tribute Set is judged by DEF, as tributeWorth does: by ATK a 0 ATK Labyrinth Wall was "weaker" than a 300 ATK Kuriboh
+  // or a Set Mystic Tomato, so the Wall already on the field became the only Tribute it would pay, for another Labyrinth
+  // Wall (user, Shadow Betting CPU duel, 2026-11-29; ported from the main game's fix).
+  const keepsTribute=subject&&(e.materialSet?Math.max(projectedAttack(subject),projectedDefense(subject))<Math.max(atk(c),def(c)):projectedAttack(subject)<atk(c));
+  if(keepsTribute&&!(attackBlocked(c,p)&&!attackBlocked(subject,p,true)))return -100000000;
   if(subject&&effectsEnabled(p)&&face(c)&&BATTLEGUARD_PARTNER[e.name(e.materialSubject)]===n)return -100000000;
 if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(c))-atk(c))-attackReadyValue(c);
   if(n==='Zolga')s-=firePrincess?1000:500;

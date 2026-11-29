@@ -211,7 +211,7 @@ export class MobileDuel extends DuelEngine {
   if([M.CHAIN_NEGATED,M.CHAIN_DISABLED,M.CHAIN_SOLVED].includes(m.type)){
    const link=this.activeChain?.find(c=>c.link===m.chain_size);if(link)link.inactive=true;
   }
-  if(m.type===M.CHAIN_END){this.activeChain=[];this.chainDepth=0;this.effect=null;this.materialSubject=null;}
+  if(m.type===M.CHAIN_END){this.activeChain=[];this.chainDepth=0;this.effect=null;this.materialSubject=null;this.materialSet=false;}
   // An effect that resolves outside any chain (Maharaghi's Draw Phase look) must not borrow an older card's name: the
   // reveal window was titled "Swords of Revealing Light" turns later (Discord, Eriko, 2026-11-18).
   if([M.NEW_PHASE,M.NEW_TURN].includes(m.type)&&!this.activeChain?.length)this.effect=null;
@@ -297,8 +297,8 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    const text=(m.player===0?'You':'Opponent')+' guessed '+(['Monster','Spell','Trap'][r.index]||this.description(m.options[r.index]));
    this.logs.unshift(text);this.visuals.push({kind:'announcement',text});
   }
-  if(m?.type===M.SELECT_IDLECMD&&[I.SELECT_SUMMON,I.SELECT_SPECIAL_SUMMON,I.SELECT_MONSTER_SET].includes(r.action)){const list=r.action===I.SELECT_SUMMON?m.summons:r.action===I.SELECT_SPECIAL_SUMMON?m.special_summons:m.monster_sets;this.materialSubject=list[r.index]?.code;}
-  if(m?.type===M.SELECT_CARD&&r.indicies?.length===1){const selected=m.selects[r.indicies[0]];if((this.data[selected?.code]?.type||0)&0xc0)this.materialSubject=selected.code;}
+  if(m?.type===M.SELECT_IDLECMD&&[I.SELECT_SUMMON,I.SELECT_SPECIAL_SUMMON,I.SELECT_MONSTER_SET].includes(r.action)){const list=r.action===I.SELECT_SUMMON?m.summons:r.action===I.SELECT_SPECIAL_SUMMON?m.special_summons:m.monster_sets;this.materialSubject=list[r.index]?.code;this.materialSet=r.action===I.SELECT_MONSTER_SET;}
+  if(m?.type===M.SELECT_CARD&&r.indicies?.length===1){const selected=m.selects[r.indicies[0]];if((this.data[selected?.code]?.type||0)&0xc0){this.materialSubject=selected.code;this.materialSet=false;}}
   const trackMaterial=c=>{if(!c?.code||![L.HAND,L.MZONE,L.GRAVE,L.REMOVED].includes(c.location))return;this.trackFusionMaterial(c,{selected:true})};if(m?.player===0&&[M.SELECT_CARD,M.SELECT_SUM].includes(m.type)&&Array.isArray(r.indicies))for(const index of r.indicies)trackMaterial(m.selects?.[index]);if(m?.player===0&&m.type===M.SELECT_UNSELECT_CARD&&Number.isInteger(r.index)){if(r.index<m.select_cards.length)trackMaterial(m.select_cards[r.index]);else{const c=m.unselect_cards[r.index-m.select_cards.length],key=c&&[c.controller,c.location,c.sequence,c.code].join(':');if(key){const item=this.fusionMaterialCandidates.find(x=>x.key===key);if(item)item.selected=false;}}}
 
   if(m?.type===M.SELECT_IDLECMD&&r.action===I.SELECT_ACTIVATE)this.effect={code:m.activates[r.index]?.code,player:m.player};
