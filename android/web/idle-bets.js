@@ -345,8 +345,8 @@ export class DuelBets{
  cheerTip(){const s=this.state;if(s.tips?.cheer||!(s.stats.bets>=2)||!s.tierTip||this.destiny)return;
   this.onceTip('cheer','Cheer!','Tap anywhere on the duels to cheer. Each tap fills the cheer bar above the duels; when it is full, <b>all your income doubles for 10 seconds</b>. The Cheer tab has upgrades that fill it faster.')}
  cheatTip(kind,replay,icon){if(this.state.tips?.[kind])return false;
-  const text={fire:'A <b>Fire</b> cheat popped up! Tap it and the opponent of the duelist you bet on takes <b>500 damage</b> right away.',
-   heal:'A <b>Heal</b> cheat popped up! Tap it and the duelist you bet on gains <b>500 LP</b> right away.',
+  const text={fire:`A <b>Fire</b> cheat popped up! Tap it and the opponent of the duelist you bet on takes <b>${M.cheatAmount(this.state,'fire')} damage</b> right away.`,
+   heal:`A <b>Heal</b> cheat popped up! Tap it and the duelist you bet on gains <b>${M.cheatAmount(this.state,'heal')} LP</b> right away.`,
    draw:'A <b>Draw</b> cheat popped up! These are rare. Tap it and the duelist you bet on <b>draws a card</b> right away.',
    exodia:'<b>Exodia</b> appeared! This is very rare. Tap it and the duelist you bet on <b>wins the duel</b> on the spot.'}[kind];
   replay.hold=Infinity;icon.classList.add('stay');
@@ -565,14 +565,16 @@ class Replay{
   // The dice first, then the costlier checks (mobile: this runs at every phase of every bet-on duel).
   const kind=forced||M.cheatRoll(Math.random()*M.CHEAT_ROLLS_PER_TURN);if(!kind||view.root.querySelector('.db-cheat'))return;
   if(this.cheatTl!==this.tl){this.cheatTl=this.tl;this.cheatOk=this.game.supply.canCheat(this.tl)}if(!this.cheatOk)return;
-  if(forced)this.exodiaAt=null;const b=document.createElement('button');b.className='db-cheat '+kind;b.dataset.db='cheat';b.dataset.kind=kind;b.title=M.CHEATS[kind].label+': '+M.CHEATS[kind].text;b.innerHTML=CHEAT_ICONS[kind];
+  if(forced)this.exodiaAt=null;const b=document.createElement('button');b.className='db-cheat '+kind;b.dataset.db='cheat';b.dataset.kind=kind;{const n=M.cheatAmount(this.game.state,kind);b.title=M.CHEATS[kind].label+': '+(kind==='fire'?n+' damage':kind==='heal'?'+'+n+' LP':kind==='draw'?'+'+n+(n>1?' cards':' card'):M.CHEATS[kind].text)}b.innerHTML=CHEAT_ICONS[kind];
   b.style.left=(15+Math.random()*60)+'%';b.style.top=(20+Math.random()*50)+'%';b.replay=this;b.view=view;(view.field||view.root).append(b);
   if(this.game.cheatTip(kind,this,b))return;// first time: a tip, and the board waits until it is closed
+  const every=M.autoCheatEvery(this.game.state);this.game.cheatsShown=(this.game.cheatsShown||0)+1;// Sleight of Hand
+  if(every&&this.game.cheatsShown%every===0){b.classList.add('auto');setTimeout(()=>{if(b.isConnected)this.game.useCheat(b)},700)}
   setTimeout(()=>b.remove(),CHEAT_LIFE)}
  // A tapped cheat: record the duel again with every cheat so far; switch over if the board has not passed the point yet.
  // The board waits (about half a second) while the duel is recorded again, so the cheat lands at the next phase change.
  // Its LP change shows as a normal damage/heal number; a draw shows as a normal draw.
- cheat(kind,view){const c={kind,turn:this.turnN,phase:this.phaseN||0,p:this.pick};this.cheats.push(c);const old=this.tl;this.hold=this.game.clock||1;
+ cheat(kind,view){const c={kind,turn:this.turnN,phase:this.phaseN||0,p:this.pick,amt:M.cheatAmount(this.game.state,kind)};this.cheats.push(c);const old=this.tl;this.hold=this.game.clock||1;
   this.game.supply.recordCheat(old,this.cheats.map(M.cheatScript).join(String.fromCharCode(10))).then(tl=>{
    this.hold=0;if(this.done||this.tl!==old)return;
    const same=tl.frames.length>=this.i&&tl.frames.slice(0,this.i).every((f,k)=>JSON.stringify(f[0])===JSON.stringify(old.frames[k][0]));

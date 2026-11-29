@@ -65,6 +65,12 @@ export const ITEMS=[
  I('cheer_long',3,'Encore',0,6,1.3,'simple',{max:100,text:l=>`Cheering pays +${10*(l+1)}% more: income ×${cheerBoost({items:{cheer_long:l+1}})} while the bar is full (now ×${cheerBoost({items:{cheer_long:l}})}).`,show:s=>s.stats.bets>=1}),
  // Applause (user, 2026-11-29): every cheer tap earns coins; the first level costs 10K.
  I('cheer_coin',1,'Applause',0,2000,1.5,'simple',{text:l=>`Each cheer tap earns ${l+1} coin${l?'s':''} (now ${l}).`,show:s=>s.stats.bets>=1}),
+ // Sleight of Hand (user, 2026-11-29): every 10th cheat icon taps itself, then every 9th, 8th... (100K, each level ×1000).
+ I('cheer_cheat',1,'Sleight of Hand',0,20000,1000,'simple',{max:10,text:l=>`${cap(autoCheatText(l+1))} cheat icon taps itself (now: ${l?(l>=10?'every icon':autoCheatText(l)):'none'}).`,show:s=>s.stats.bets>=1}),
+ // Stronger cheats (user, 2026-11-29: expensive): Fire burns and Heal mends more, Draw draws more cards.
+ I('cheer_burn',1,'Wildfire',0,200000,40,'simple',{max:10,text:l=>`Fire cheats deal ${cheatAmount({items:{cheer_burn:l+1}},'fire')} damage (now ${cheatAmount({items:{cheer_burn:l}},'fire')}).`,show:s=>s.stats.bets>=1}),
+ I('cheer_mend',1,'Second Breath',0,200000,40,'simple',{max:10,text:l=>`Heal cheats give ${cheatAmount({items:{cheer_mend:l+1}},'heal')} LP (now ${cheatAmount({items:{cheer_mend:l}},'heal')}).`,show:s=>s.stats.bets>=1}),
+ I('cheer_draw',1,'Deep Pockets',0,2000000,1000,'simple',{max:2,text:l=>`Draw cheats draw ${cheatAmount({items:{cheer_draw:l+1}},'draw')} cards (now ${cheatAmount({items:{cheer_draw:l}},'draw')}).`,show:s=>s.stats.bets>=1}),
  I('cheer_keep',4,'Afterglow',0,6,2,'simple',{max:10,text:l=>`After the double income ends, the bar keeps ${10*(l+1)}% (now ${10*l}%).`,show:s=>s.stats.bets>=1}),
  I('autobet',1,'Auto Bet',72302403,6,1.6,'simple',{max:20,text:l=>l?`Bets after ${autoSeconds(l)}s on the betting screen · next level ${autoSeconds(l+1)}s.`:`Bets on a random duelist once a board's betting screen has been up ${autoSeconds(1)}s.`,maxText:`Bets after ${autoSeconds(20)}s on the betting screen.`,show:s=>s.stats.bets>=1||lvl(s,'calls1')>=1}),
  I('betpay',3,'Payout Sense',38299233,40,1,'opener',{max:1,keep:true,text:()=>'Auto Bet backs the duelist whose win would pay you the most, counting your character and tier upgrades.',show:s=>lvl(s,'scout')>=1}),
@@ -114,7 +120,7 @@ export const ITEMS=[
 // Shop pictures are relic cutouts (assets/relics/<name>.png), one per item.
 const CALL_ART=["Let's Go Gambling",'Weighted Coins','Divine Gambler',"Duelist's Wager",'Golden Scale','Golden Receipt','Merchant Sigil',"Collector's Stamp",'Champion Trophy'];
 const ART={tier1:"Underdog's Banner",tier2:"Warrior's Vow",tier3:'Lone Champion',endless:'Eternal Flame',fee_summon:'Tribute Power',fee_attack:'Battle Proficiency',
- autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',cheer_tap:'Good Spirits',cheer_auto:'Kindred Bond',cheer_long:'Second Wind',cheer_keep:'Silver Halo',cheer_coin:'Golden Receipt',stinker:'Straw Doll',
+ autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',cheer_tap:'Good Spirits',cheer_auto:'Kindred Bond',cheer_long:'Second Wind',cheer_keep:'Silver Halo',cheer_coin:'Golden Receipt',cheer_cheat:'Ten-thousand Hands',cheer_burn:'Lightning Fire',cheer_mend:'Healing Echo',cheer_draw:'Bottomless Draw',stinker:'Straw Doll',
  open3:'Treasure Map',fee_spell:'Magician Staff',fee_trap:'Trap Weaver',highroller:'Bottomless Purse',open4:'Booster Box',fee_fusion:'Fusion Chamber',
  fee_damage:'Burn Proficiency',open5:'Golden Receipt',deckout:'Starving Library',fee_heal:'Healing Spring',open6:'Merchant Sigil',special:'Premature Triumph',flawless:'Life Shield',
  open7:'Golden Scale',longgame:'Ominous Clock',open8:"Collector's Stamp",blitz:'Reckless Spear',open9:'Champion Trophy',purse:'Loaded Purse',bracket:'Twin Banner',autochamp:'Divine Gambler'};
@@ -254,6 +260,11 @@ export const autoFill=s=>{const l=cl(s,'cheer_auto');return l?.0003*l*1.08**l:0}
 export const cheerTime=s=>10;
 export const cheerKeep=s=>.1*cl(s,'cheer_keep');
 export const CHEER_MULT=2;
+// Sleight of Hand: level l taps every (11-l)th cheat icon by itself (level 10: every one).
+export const autoCheatEvery=s=>{const l=Math.min(10,cl(s,'cheer_cheat'));return l?11-l:0};
+const ordinal=n=>n+(n%10===1&&n%100!==11?'st':n%10===2&&n%100!==12?'nd':n%10===3&&n%100!==13?'rd':'th');
+const autoCheatText=l=>{const n=11-Math.min(10,l);return n<=1?'every':'every '+ordinal(n)};
+const cap=t=>t[0].toUpperCase()+t.slice(1);
 export const tapCoins=s=>cl(s,'cheer_coin');// Applause: coins per cheer tap
 export const cheerBoost=s=>Math.round(CHEER_MULT*(1+.1*Math.min(100,cl(s,'cheer_long')))*10)/10;// x2, +10% per Encore level (up to +1000%)
 export const cheerMult=s=>(s.cheerLeft||0)>0?cheerBoost(s):1;
@@ -264,13 +275,15 @@ export function cheerTap(s){if((s.cheerLeft||0)>0)return null;s.cheer=Math.min(1
 // ---- Cheats (user, 2026-11-28): icons that pop up during a duel you bet on. Fire: 500 damage to the opponent; Cross: your
 // duelist gains 500 LP (each about once every 2 turns); Hand: your duelist draws 1 card (rarer). Each applies at the next
 // phase change; the duel is recorded again from the same seed with the cheat in it. ----
+// How strong a cheat is: Fire/Heal 500 + 250 per Wildfire/Second Breath level; Draw 1 + 1 per Deep Pockets level.
+export const cheatAmount=(s,kind)=>kind==='fire'?500+250*cl(s,'cheer_burn'):kind==='heal'?500+250*cl(s,'cheer_mend'):kind==='draw'?1+cl(s,'cheer_draw'):0;
 export const CHEATS={fire:{label:'Fire',chance:.25,text:'500 damage'},heal:{label:'Heal',chance:.25,text:'+500 LP'},// 500 each (user, 2026-11-29)
  draw:{label:'Draw',chance:.08,text:'+1 card'},
  exodia:{label:'Exodia',chance:0,text:'instant win'}};// Exodia is not rolled: about 1 bet duel in 20 gets one, at a random moment (user, 2026-11-29)
 export const EXODIA_CHANCE=1/20;
 // Applied at the first phase start after the moment of the tap (turn c.turn, phase c.phase): practically at once, since
 // the board waits for the new recording (user, 2026-11-29: heals happen instantly).
-export function cheatScript(c){const op=c.kind==='exodia'?`Duel.SetLP(${1-c.p},0)`:c.kind==='draw'?`Duel.Draw(${c.p},1,REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},500,REASON_EFFECT)`:`Duel.Damage(${1-c.p},500,REASON_EFFECT)`,T=Number(c.turn)||0,PH=Number(c.phase)||0;
+export function cheatScript(c){const n=Math.max(1,Math.floor(Number(c.amt)||(c.kind==='draw'?1:500)));const op=c.kind==='exodia'?`Duel.SetLP(${1-c.p},0)`:c.kind==='draw'?`Duel.Draw(${c.p},${n},REASON_EFFECT)`:c.kind==='heal'?`Duel.Recover(${c.p},${n},REASON_EFFECT)`:`Duel.Damage(${1-c.p},${n},REASON_EFFECT)`,T=Number(c.turn)||0,PH=Number(c.phase)||0;
  return `do local done=false local list={PHASE_DRAW,PHASE_STANDBY,PHASE_MAIN1,PHASE_BATTLE_START,PHASE_MAIN2,PHASE_END} for i=1,6 do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START+list[i]) e:SetCondition(function() return not done and (Duel.GetTurnCount()>${T} or (Duel.GetTurnCount()==${T} and Duel.GetCurrentPhase()>${PH})) end) e:SetOperation(function(e) done=true ${op} end) Duel.RegisterEffect(e,${c.p}) end end`}
 // Rolled at every phase change (about 6 a turn), so icons pop up at random moments all through a duel.
 export const CHEAT_ROLLS_PER_TURN=6;

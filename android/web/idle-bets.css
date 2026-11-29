@@ -726,3 +726,5 @@
 .db-cheat.exodia::before{content:'';position:absolute;inset:0;border-radius:10px;box-shadow:0 0 18px 5px #fff2a8,0 0 40px 14px #ffb30099,0 0 70px 20px #ff4fd844;animation:db-ex-pulse 1.1s ease-in-out infinite alternate;will-change:opacity;pointer-events:none}
 @keyframes db-ex-pulse{from{opacity:.35}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.db-frenzy::before,.db-cheat.exodia::before{animation:none}}
+/* Sleight of Hand: an icon about to tap itself */
+.db-cheat.auto{pointer-events:none}
