@@ -22,6 +22,7 @@ const count=x=>Array.isArray(x)?x.filter(Boolean).length:(x|0);
 export function boardRow(p,s){const pl=s.players[p],grave=Array.isArray(pl.grave)?pl.grave.filter(Boolean):[];return [s.lp[p],count(pl.hand),count(pl.deck),grave.length,...[0,1,2,3,4].map(i=>monster(pl.monsters[i])),...[0,1,2,3,4,5].map(i=>spell(pl.spells[i])),grave.at(-1)?.code||0,count(pl.extra),count(pl.banished)]}
 
 function cardKind(engine,code){const t=Number(engine.data?.[Number(code)]?.type)||0;return t&4?4:t&2?2:1}
+export function frameEvents(engine,visuals){return events(engine,visuals)}
 function events(engine,visuals){const out=[];
  for(const v of visuals){
   if(v.kind==='turn')out.push(['t',v.player]);
@@ -44,11 +45,16 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // No turn limit: duels run until someone wins (deck-out ends the longest ones). maxDecisions only stops a
 // duel the core would loop forever (none seen), which then counts as a draw.
 // lp and passives: the players' character upgrades (starting LP, signature card, relics, curses; idle-bets-model duelMods).
-export function recordDuel(engine,decks,seats,seed,{maxDecisions=100000,lp=[8000,8000],passives=''}={}){
+// The same start for a recorded duel and a Destiny Duel the player plays (idle-bets-play.js): same shuffle, seed and upgrades.
+export function startDuel(engine,decks,seed,{lp=[8000,8000],passives=''}={}){
  seed>>>=0;
- let state=engine.start(shuffle(decks[0].main,seed,0),shuffle(decks[1].main,seed,1),lp[0],lp[1],5,seed,decks[0].extra||[],decks[1].extra||[],NEUTRAL_PASSIVES+(passives?String.fromCharCode(10)+passives:''));
+ const state=engine.start(shuffle(decks[0].main,seed,0),shuffle(decks[1].main,seed,1),lp[0],lp[1],5,seed,decks[0].extra||[],decks[1].extra||[],NEUTRAL_PASSIVES+(passives?String.fromCharCode(10)+passives:''));
  // Never a game replay: the engine records every duel for the replay journal (replays.js) unless this is cleared.
  engine.replayRecord=null;clearTimeout(engine.replaySaveTimer);
+ return state}
+export function recordDuel(engine,decks,seats,seed,{maxDecisions=100000,lp=[8000,8000],passives=''}={}){
+ seed>>>=0;
+ let state=startDuel(engine,decks,seed,{lp,passives});
  const frames=[];let last=null,decisions=0;
  const capture=()=>{
   const ev=events(engine,engine.visuals.splice(0));

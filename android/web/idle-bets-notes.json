@@ -6,6 +6,7 @@
    "date": "2026-11-29",
    "notes": {
     "en": [
+     "Destiny Duels are now yours to play: you duel as your duelist against the CPU. Tap a card to see its text and what you can do with it. Skip lets the CPU finish the duel.",
      "Shadow Betting is now in German, Spanish, French, Italian, Portuguese, Japanese, Korean and Chinese. The standalone app and site have a Language setting.",
      "Cloud save: your progress uploads once a minute while you play. In the standalone app and site, turn it on in Settings and keep your code to restore it on any device. In the full game it is part of the game's cloud save.",
      "Sound settings: Music, Sound effects and Mute all sounds, in Settings.",
@@ -23,6 +24,7 @@
      "Fixed: upgrade tooltips could stop showing until the game was reopened. Tap anywhere on an upgrade to see what it does."
     ],
     "de": [
+     "Schicksalsduelle spielst du jetzt selbst: Du duellierst dich als dein Duellant gegen die CPU. Tippe auf eine Karte, um ihren Text und deine Möglichkeiten zu sehen. Mit „Überspringen“ spielt die CPU das Duell zu Ende.",
      "Shadow Betting gibt es jetzt auf Deutsch, Spanisch, Französisch, Italienisch, Portugiesisch, Japanisch, Koreanisch und Chinesisch. Die eigenständige App und die Website haben eine Spracheinstellung.",
      "Cloud-Speicherstand: Dein Fortschritt wird beim Spielen einmal pro Minute hochgeladen. In der eigenständigen App und auf der Website schaltest du ihn in den Einstellungen ein und stellst ihn mit deinem Code auf jedem Gerät wieder her. Im Hauptspiel ist er Teil des Cloud-Speicherstands des Spiels.",
      "Toneinstellungen: Musik, Soundeffekte und Alle Töne stumm, in den Einstellungen.",
@@ -40,6 +42,7 @@
      "Behoben: Die Upgrade-Tooltips konnten verschwinden, bis das Spiel neu geöffnet wurde. Tippe irgendwo auf ein Upgrade, um zu sehen, was es bewirkt."
     ],
     "es": [
+     "Ahora juegas tú los Duelos del Destino: te bates en duelo como tu duelista contra la CPU. Toca una carta para ver su texto y lo que puedes hacer con ella. Saltar deja que la CPU termine el duelo.",
      "Shadow Betting ya está en alemán, español, francés, italiano, portugués, japonés, coreano y chino. La app independiente y la web tienen un ajuste de idioma.",
      "Guardado en la nube: tu progreso se sube una vez por minuto mientras juegas. En la app independiente y la web, actívalo en Ajustes y guarda tu código para restaurarlo en cualquier dispositivo. En el juego completo forma parte del guardado en la nube del juego.",
      "Ajustes de sonido: Música, Efectos de sonido y Silenciar todo, en Ajustes.",
@@ -57,6 +60,7 @@
      "Corregido: las descripciones de las mejoras podían dejar de mostrarse hasta reabrir el juego. Toca cualquier parte de una mejora para ver lo que hace."
     ],
     "fr": [
+     "Les Duels du Destin se jouent désormais vous-même : vous affrontez l’ordinateur avec votre duelliste. Touchez une carte pour voir son texte et ce que vous pouvez en faire. Passer laisse l’ordinateur finir le duel.",
      "Shadow Betting est maintenant en allemand, espagnol, français, italien, portugais, japonais, coréen et chinois. L’application autonome et le site ont un réglage de langue.",
      "Sauvegarde cloud : votre progression est envoyée une fois par minute pendant que vous jouez. Dans l’application autonome et sur le site, activez-la dans les Paramètres et gardez votre code pour la restaurer sur n’importe quel appareil. Dans le jeu complet, elle fait partie de la sauvegarde cloud du jeu.",
      "Réglages du son : Musique, Effets sonores et Couper tous les sons, dans les Paramètres.",
@@ -74,6 +78,7 @@
      "Corrigé : les infobulles des améliorations pouvaient cesser de s’afficher jusqu’à la réouverture du jeu. Touchez n’importe où sur une amélioration pour voir ce qu’elle fait."
     ],
     "it": [
+     "Ora i Duelli del Destino li giochi tu: duelli con il tuo duellante contro la CPU. Tocca una carta per vederne il testo e cosa puoi farci. Salta fa finire il duello alla CPU.",
      "Shadow Betting ora è in tedesco, spagnolo, francese, italiano, portoghese, giapponese, coreano e cinese. L’app autonoma e il sito hanno un’impostazione della lingua.",
      "Salvataggio cloud: i tuoi progressi vengono caricati una volta al minuto mentre giochi. Nell’app autonoma e sul sito, attivalo nelle Impostazioni e conserva il tuo codice per ripristinarli su qualsiasi dispositivo. Nel gioco completo fa parte del salvataggio cloud del gioco.",
      "Impostazioni audio: Musica, Effetti sonori e Disattiva tutti i suoni, nelle Impostazioni.",
@@ -91,6 +96,7 @@
      "Corretto: le descrizioni dei potenziamenti potevano smettere di apparire finché il gioco non veniva riaperto. Tocca un punto qualsiasi di un potenziamento per vedere cosa fa."
     ],
     "pt": [
+     "Agora você joga os Duelos do Destino: duela como seu duelista contra a CPU. Toque em uma carta para ver o texto e o que pode fazer com ela. Pular deixa a CPU terminar o duelo.",
      "Shadow Betting agora está em alemão, espanhol, francês, italiano, português, japonês, coreano e chinês. O app independente e o site têm uma configuração de idioma.",
      "Salvamento na nuvem: seu progresso é enviado uma vez por minuto enquanto você joga. No app independente e no site, ative-o nas Configurações e guarde seu código para restaurá-lo em qualquer dispositivo. No jogo completo, ele faz parte do salvamento na nuvem do jogo.",
      "Configurações de som: Música, Efeitos sonoros e Silenciar tudo, nas Configurações.",
@@ -108,6 +114,7 @@
      "Corrigido: as dicas das melhorias podiam parar de aparecer até reabrir o jogo. Toque em qualquer parte de uma melhoria para ver o que ela faz."
     ],
     "ja": [
+     "運命のデュエルは自分でプレイするようになりました。選んだデュエリストとしてCPUと戦います。カードをタップするとテキストとできることが表示されます。「スキップ」でCPUが最後まで進めます。",
      "Shadow Bettingがドイツ語、スペイン語、フランス語、イタリア語、ポルトガル語、日本語、韓国語、中国語に対応しました。単体版アプリとサイトには言語設定があります。",
      "クラウド保存：プレイ中は進行状況が1分に1回アップロードされます。単体版アプリとサイトでは設定でオンにし、コードを保管すればどの端末でも復元できます。フル版ではゲーム本体のクラウド保存に含まれます。",
      "サウンド設定：設定に「音楽」「効果音」「すべての音をミュート」を追加しました。",
@@ -125,6 +132,7 @@
      "修正：アップグレードの説明が、ゲームを開き直すまで表示されなくなることがありました。アップグレードのどこをタップしても効果を確認できます。"
     ],
     "ko": [
+     "이제 운명의 듀얼은 직접 플레이합니다. 고른 듀얼리스트로 CPU와 싸웁니다. 카드를 누르면 텍스트와 할 수 있는 행동이 표시됩니다. 건너뛰기를 누르면 CPU가 듀얼을 끝냅니다.",
      "Shadow Betting이 이제 독일어, 스페인어, 프랑스어, 이탈리아어, 포르투갈어, 일본어, 한국어, 중국어를 지원합니다. 단독 앱과 사이트에는 언어 설정이 있습니다.",
      "클라우드 저장: 플레이 중 진행 상황이 1분에 한 번 업로드됩니다. 단독 앱과 사이트에서는 설정에서 켜고, 코드를 보관하면 어떤 기기에서든 복원할 수 있습니다. 정식 게임에서는 게임의 클라우드 저장에 포함됩니다.",
      "사운드 설정: 설정에 음악, 효과음, 모든 소리 끄기가 추가되었습니다.",
@@ -142,6 +150,7 @@
      "수정: 업그레이드 설명이 게임을 다시 열 때까지 표시되지 않을 수 있던 문제. 업그레이드의 아무 곳이나 누르면 효과를 볼 수 있습니다."
     ],
     "zh": [
+     "命运决斗现在由你亲自进行：你以所选决斗者的身份与CPU对战。点击卡片可查看其效果和可执行的操作。“跳过”可让CPU完成决斗。",
      "Shadow Betting 现已支持德语、西班牙语、法语、意大利语、葡萄牙语、日语、韩语和中文。独立应用和网站提供语言设置。",
      "云存档：游戏时每分钟上传一次进度。在独立应用和网站中，可在设置里开启，并保存好代码，以便在任何设备上恢复。在完整版游戏中，它属于游戏本身的云存档。",
      "声音设置：设置中新增音乐、音效和全部静音。",

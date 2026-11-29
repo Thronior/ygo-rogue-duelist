@@ -773,3 +773,47 @@
 .db-dd-skip[hidden]{display:none}
 /* Shop tooltip above every in-game overlay (guide, cheer glow, tips); below Destiny Duels and the regress animation */
 .db-tip.db-shop-tip{z-index:50}
+/* ---- Destiny Duels you play (2026-11-29) ---- */
+.db-destiny.playing{gap:6px;padding:8px}
+.db-destiny.playing .db-dd-title b{font-size:clamp(18px,3.2vw,30px)}
+.db-destiny.playing .db-dd-stage{gap:6px}
+.db-destiny.playing .db-hand.p0{visibility:hidden}
+.db-destiny .z{cursor:pointer}
+.db-destiny .z.mine-set img{opacity:.62;filter:saturate(.6)}
+.db-destiny .z.can{box-shadow:0 0 0 2px #7dffb0,0 0 12px 2px #7dffb088;border-radius:4px}
+.db-destiny .z.pick{box-shadow:0 0 0 2px #ffd76a,0 0 12px 2px #ffd76a88;border-radius:4px}
+.db-destiny .z.picked{box-shadow:0 0 0 3px #ff7ab8,0 0 16px 4px #ff7ab8aa}
+.db-pl-hand{display:flex;justify-content:center;gap:4px;min-height:0;flex:0 0 auto;height:clamp(54px,13vh,110px);overflow-x:auto;overflow-y:hidden;padding:2px 4px}
+.db-pl-hand:empty{display:none}
+.db-pl-hand button{flex:0 0 auto;height:100%;aspect-ratio:421/614;padding:0;border:0;border-radius:4px;background:#000;cursor:pointer;transition:translate .12s}
+.db-pl-hand button img{width:100%;height:100%;object-fit:cover;border-radius:4px;display:block}
+.db-pl-hand button.can{box-shadow:0 0 0 2px #7dffb0,0 0 12px 2px #7dffb088;translate:0 -4px}
+.db-pl-hand button.pick{box-shadow:0 0 0 2px #ffd76a}.db-pl-hand button.picked{box-shadow:0 0 0 3px #ff7ab8;translate:0 -6px}
+.db-pl-bar{flex:0 0 auto;max-height:34vh;overflow:auto;padding:8px 10px;border-radius:10px;border:2px solid #f2cf8366;background:#0b1f29ee;color:var(--db-text);font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.db-pl-bar>b{color:#f2cf83;font-family:var(--db-display);letter-spacing:.06em;font-weight:400;font-size:17px}
+.db-pl-bar>span{color:var(--db-dim)}
+.db-pl-wait{margin:0;color:var(--db-dim);display:flex;align-items:center;gap:8px}
+.db-pl-btns{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.db-pl-btns button{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:6px;border:1px solid #668290;background:#102732;color:#e8f3f5;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:left}
+.db-pl-btns button.go{border-color:#f2cf83;background:#946539;color:#fff4d7}
+.db-pl-btns button:disabled{opacity:.45;cursor:default}
+.db-pl-btns button img{height:34px;border-radius:3px}
+.db-pl-btns button small{display:block;font-weight:400;font-size:11px;color:#cfe3e8;max-width:46ch}
+.db-pl-btns button span+small{margin-left:2px}
+.db-pl-pick{display:flex;gap:6px;overflow-x:auto;width:100%;padding:2px}
+.db-pl-pick button{flex:0 0 auto;width:78px;padding:3px;border-radius:6px;border:2px solid #334d58;background:#0d2530;color:#e8f3f5;cursor:pointer;font-size:11px;display:flex;flex-direction:column;gap:2px;align-items:center}
+.db-pl-pick button img{width:100%;aspect-ratio:421/614;object-fit:cover;border-radius:3px}
+.db-pl-pick button span{line-height:1.15;max-height:2.3em;overflow:hidden}
+.db-pl-pick button small{color:var(--db-dim);font-size:10px}
+.db-pl-pick button.on{border-color:#ff7ab8;background:#3a1630}
+.db-pl-find{font:inherit;padding:5px 8px;border-radius:6px;border:1px solid #668290;background:#00000055;color:inherit;min-width:220px;user-select:text;-webkit-user-select:text}
+.db-pl-menu{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:#000a;padding:10px}
+.db-pl-card{display:flex;gap:12px;max-width:min(620px,96%);max-height:92%;overflow:auto;padding:12px;border-radius:10px;border:2px solid #f2cf83;background:#0b1f29f7;color:var(--db-text)}
+.db-pl-card>img{width:clamp(110px,24vw,190px);align-self:flex-start;border-radius:6px}
+.db-pl-card h3{margin:0 0 4px;color:#f2cf83;font-family:var(--db-cardname)}
+.db-pl-stats{margin:0 0 6px;color:var(--db-dim);font-size:13px}.db-pl-stats b{color:#e8f3f5}
+.db-pl-text{margin:0 0 10px;font-size:13px;line-height:1.4;white-space:pre-line}
+.db-pl-list{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.db-pl-list img{width:52px;border-radius:3px}
+@media (orientation:portrait){.db-pl-card{flex-direction:column}.db-pl-card>img{align-self:center}}
+.db-pl-hand{justify-content:flex-start}.db-pl-hand button:first-child{margin-left:auto}.db-pl-hand button:last-child{margin-right:auto}
+.db-destiny.playing .db-pl-bar{margin-right:76px}
