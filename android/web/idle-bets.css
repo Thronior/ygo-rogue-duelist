@@ -771,3 +771,5 @@
 .db-dd-skip{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:3;padding:5px 14px;border-radius:6px;border:1px solid #f2cf8399;background:#102732d9;color:#f2cf83;font-size:13px;font-weight:700;letter-spacing:.04em;cursor:pointer}
 .db-dd-skip:hover{background:#1d3b47;border-color:#f2cf83}
 .db-dd-skip[hidden]{display:none}
+/* Shop tooltip above every in-game overlay (guide, cheer glow, tips); below Destiny Duels and the regress animation */
+.db-tip.db-shop-tip{z-index:50}

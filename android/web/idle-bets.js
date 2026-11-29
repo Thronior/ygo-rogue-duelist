@@ -23,6 +23,12 @@ const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 const fsSupported=()=>!IS_APP&&!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 function setFullscreen(on){const d=document.documentElement;try{return Promise.resolve(on?(d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen?.()):(document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen?.()))}catch(e){return Promise.reject(e)}}
 const FULLSCREEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+// Where a shop tooltip goes (box-relative px), always fully inside the game's box. Landscape: left of the row (right of it
+// if there is no room); portrait: above the row (below if there is no room), centred.
+export function tipPlacement(row,box,w,h,portrait){const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,Math.max(lo,hi)));
+ const rl=row.left-box.left,rt=row.top-box.top,rr=row.right-box.left,rb=row.bottom-box.top;
+ if(portrait){let top=rt-h-6;if(top<8)top=rb+6;return {left:Math.round(clamp((box.width-w)/2,8,box.width-w-8)),top:Math.round(clamp(top,8,box.height-h-8))}}
+ let left=rl-w-8;if(left<8)left=rr+8;return {left:Math.round(clamp(left,8,box.width-w-8)),top:Math.round(clamp(rt,8,box.height-h-8))}}
 const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.6 2H4.4Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 const TIER_TIP='The badge under each name is their deck\'s tier: Opening → T1 → T2 → T3 → Endless. Higher tiers win more often; a correct call pays the same either way.';
 const AUTO_START=10000,BET_WINDOW=1500,FINAL_HOLD=6000,RESULT_HOLD=1800;
@@ -85,20 +91,32 @@ export class DuelBets{
    this.portrait.addEventListener('change',this.placeMoney)}
   this.placeMoney();
   this.paintTotal(true);this.renderShop();
-  // Shop tooltips: hover an item (mouse) or tap its picture (touch) for exactly what it does.
-  this.el.tip=document.createElement('div');this.el.tip.className='db-tip';this.root.querySelector('.duel-bets').append(this.el.tip);
-  this.el.shop.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const row=e.target.closest('.db-item');if(row)this.showTip(row)});
-  this.el.shop.addEventListener('pointerleave',()=>this.hideTip());
-  this.el.shop.addEventListener('scroll',()=>this.hideTip(),{passive:true});
-  this.el.shop.addEventListener('click',e=>{const icon=e.target.closest('.db-icon');if(!icon)return;const row=icon.closest('.db-item');if(this.tipFor===row.dataset.item)this.hideTip();else{this.showTip(row);clearTimeout(this.tipTimer);this.tipTimer=setTimeout(()=>this.hideTip(),4000)}});
+  // Shop tooltips: hover an item (mouse) or tap it (touch) for exactly what it does.
+  // Itch.io report (2026-11-29): they sometimes stopped showing until the game was reopened. So the listeners sit on the
+  // root (they survive anything that rebuilds the shop), showTip re-attaches a tip that was removed, the tip sits above every
+  // in-game overlay (.db-shop-tip), it is always placed inside the window (tipPlacement), and a tap on any part of the row
+  // (not only the picture) shows it. A tap toggles it off only while it is really showing.
+  this.el.tip=document.createElement('div');this.el.tip.className='db-tip db-shop-tip';this.root.querySelector('.duel-bets').append(this.el.tip);
+  const shopRow=e=>{const row=e.target?.closest?.('.db-item');return row&&this.el?.shop?.contains(row)?row:null};
+  this.onTipOver=e=>{if(e.pointerType==='touch'||!this.el)return;const row=shopRow(e);if(row){if(row!==this.tipRow||!this.tipShown())this.showTip(row)}else if(this.tipFor)this.hideTip()};
+  this.onTipClick=e=>{const row=shopRow(e);if(!row||e.target.closest('button'))return;const mouse=e.pointerType==='mouse';
+   if(!mouse&&row.dataset.item===this.tipFor&&this.tipShown()){this.hideTip();return}// a second tap closes it; a mouse click keeps it
+   this.showTip(row);clearTimeout(this.tipTimer);if(!mouse)this.tipTimer=setTimeout(()=>{if(this.tipRow===row)this.hideTip()},4000)};
+  this.root.addEventListener('pointerover',this.onTipOver);this.root.addEventListener('click',this.onTipClick);
+  // A real scroll of the list hides it; the scroll a shop rebuild causes right after showing does not.
+  this.el.shop.addEventListener('scroll',()=>{if(performance.now()-(this.tipAt||0)>250)this.hideTip()},{passive:true});
  }
- showTip(row){const id=row.dataset.item,it=M.ITEM[id];if(!it)return;this.tipFor=id;const tip=this.el.tip;
-  const lines=M.tooltip(this.state,id),stat=/^(Now|Next level): (.*)$/,stats=lines.filter(t=>stat.test(t)),text=lines.filter(t=>!stat.test(t));
-  tip.innerHTML=`<b>${esc(it.name)}</b><p>${esc(text[0]||'')}</p>${stats.length?`<dl class="db-tip-stats">${stats.map(t=>{const [,k,v]=t.match(stat);return `<dt>${k}</dt><dd>${esc(v)}</dd>`}).join('')}</dl>`:''}${text.slice(1).map(t=>`<p class="note">${esc(t)}</p>`).join('')}`;tip.classList.add('on');
-  const r=row.getBoundingClientRect(),box=this.root.querySelector('.duel-bets').getBoundingClientRect(),portrait=matchMedia('(orientation:portrait)').matches;
-  if(portrait){tip.style.left='8px';tip.style.right='8px';tip.style.top='';tip.style.bottom=(box.bottom-r.top+6)+'px'}
-  else{tip.style.right=(box.right-r.left+8)+'px';tip.style.left='';tip.style.bottom='';tip.style.top=Math.max(8,Math.min(r.top-box.top,box.height-tip.offsetHeight-8))+'px'}}
- hideTip(){this.tipFor=null;this.el?.tip.classList.remove('on')}
+ showTip(row){const id=row?.dataset?.item,it=M.ITEM[id];if(!it||!this.el)return;let tip=this.el.tip;
+  if(!tip?.isConnected){tip=this.el.tip=document.createElement('div');tip.className='db-tip db-shop-tip';this.root.querySelector('.duel-bets')?.append(tip)}
+  this.tipFor=id;this.tipRow=row;this.tipAt=performance.now();
+  let lines=[];try{lines=M.tooltip(this.state,id)||[]}catch{}
+  const stat=/^(Now|Next level): (.*)$/,stats=lines.filter(t=>stat.test(t)),text=lines.filter(t=>!stat.test(t));
+  tip.innerHTML=`<b>${esc(it.name)}</b><p>${esc(text[0]||'')}</p>${stats.length?`<dl class="db-tip-stats">${stats.map(t=>{const [,k,v]=t.match(stat);return `<dt>${k}</dt><dd>${esc(v)}</dd>`}).join('')}</dl>`:''}${text.slice(1).map(t=>`<p class="note">${esc(t)}</p>`).join('')}`;
+  tip.style.right='';tip.style.bottom='';tip.classList.add('on');
+  const at=tipPlacement(row.getBoundingClientRect(),this.root.querySelector('.duel-bets').getBoundingClientRect(),tip.offsetWidth,tip.offsetHeight,matchMedia('(orientation:portrait)').matches);
+  tip.style.left=at.left+'px';tip.style.top=at.top+'px'}
+ tipShown(){return !!this.el?.tip?.isConnected&&this.el.tip.classList.contains('on')}
+ hideTip(){this.tipFor=null;this.tipRow=null;this.el?.tip?.classList.remove('on')}
  // First-time guide: a pointing hand (the main game's shop-tour hand) and a coach bubble, placed every ~0.4 s while a
  // step is open; nothing at all once it is done.
  guide(){const step=this.state.guide,root=this.root.querySelector('.duel-bets');if(!root)return;
@@ -613,7 +631,7 @@ export class DuelBets{
   // Stakes on duels still playing come back: nothing is decided while the screen is closed.
   for(const b of this.boards)b.refund();for(const b of this.brackets)b.refund();this.save();
   clearTimeout(this.timer);clearInterval(this.saveTimer);for(const b of this.boards)b.destroy();for(const b of this.brackets)b.destroy();this.supply.close();
-  this.root.removeEventListener('click',this.onClick);this.root.removeEventListener('error',this.onError,true);document.removeEventListener('visibilitychange',this.onVisible);this.portrait?.removeEventListener('change',this.placeMoney);removeEventListener('pagehide',this.onHide);for(const v of this.voices||[])v.pause();this.el=null;
+  this.root.removeEventListener('click',this.onClick);this.root.removeEventListener('click',this.onTipClick);this.root.removeEventListener('pointerover',this.onTipOver);this.root.removeEventListener('error',this.onError,true);document.removeEventListener('visibilitychange',this.onVisible);this.portrait?.removeEventListener('change',this.placeMoney);removeEventListener('pagehide',this.onHide);for(const v of this.voices||[])v.pause();this.el=null;
  }
 }
 
