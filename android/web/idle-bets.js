@@ -11,11 +11,18 @@ import {assetURL} from './startup-assets.js';
 // The phone app (WebView on appassets.androidplatform.net, or any Android WebView) never runs in the background.
 const IS_APP=location.hostname==='appassets.androidplatform.net'||/; wv\)/.test(navigator.userAgent);
 import {balancedVolume} from './audio-balance.js';
+import * as N from './idle-bets-notes.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const html=document.documentElement;
 const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:html.classList.contains('performance-mode')||html.classList.contains('compatibility-mode')?1:2;
 const ICON_OK=new Set();
+// Full screen (user, 2026-11-29: "add a full screen toggle to the settings"): browsers only, since both Android apps
+// already run full screen. Hidden where the page cannot go full screen (iPhone Safari, an embed without permission).
+const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const fsSupported=()=>!IS_APP&&!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+function setFullscreen(on){const d=document.documentElement;try{return Promise.resolve(on?(d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen?.()):(document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen?.()))}catch(e){return Promise.reject(e)}}
+const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.6 2H4.4Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 const TIER_TIP='The badge under each name is their deck\'s tier: Opening → T1 → T2 → T3 → Endless. Higher tiers win more often; a correct call pays the same either way.';
 const AUTO_START=10000,BET_WINDOW=1500,FINAL_HOLD=6000,RESULT_HOLD=1800;
 let cssLoaded=false;
@@ -24,12 +31,13 @@ function loadCSS(){if(cssLoaded)return;cssLoaded=true;const l=document.createEle
 export class DuelBets{
  // audio: {get(kind), set(kind, value)} for 'music', 'sound' (0-100) and 'mute' (true/false); adds the Volume settings.
  // volume() is the sound-effect level (0-1); a muted game plays nothing (user, 2026-11-29: sound settings on all versions).
+ // language: the current language code (update notes). notesPopup (standalone): new update notes pop up once.
  // onMinute: called after every minute the minigame runs (the main game uploads its cloud save then).
  // cloud (standalone only, idle-bets-cloud.js): its own cloud save, with a Cloud save section in Settings and one opt-in question.
  // links (standalone): Discord, app download, updates. languages (standalone): {list,current,set}. onFrenzy: the frenzy music.
  // No onExit (standalone page): no exit button.
- constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null,onMinute=null,cloud=null}){
-  Object.assign(this,{root,content,onExit,audio,links,languages,onFrenzy,onMinute,cloud});loadCSS();
+ constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null,onMinute=null,cloud=null,language=null,notesPopup=false}){
+  Object.assign(this,{root,content,onExit,audio,links,languages,onFrenzy,onMinute,cloud,language,notesPopup});loadCSS();
   this.volume=()=>M.effectLevel(this.audio,volume);
   this.chars={...content.characters,...catalog.cpuWatchOpponents};
   const decks=catalog.cpuWatchDecks||content.cpuDecks||{};
@@ -39,7 +47,7 @@ export class DuelBets{
   {const best=new Map();for(const d of this.pool)best.set(d.id,Math.max(best.get(d.id)??0,M.tierRank(d.label)));
    const labels=new Map();for(const d of this.pool){if(!labels.has(d.id))labels.set(d.id,[]);labels.get(d.id).push(d.label)}
    M.registerCharacters([...best].map(([id,rank])=>({id,rank,labels:labels.get(id)||[],uc:!!this.chars[id]?.ultimate_collector,name:this.chars[id]?.name||'CPU',sprite:this.chars[id]?.sprite||''})).sort((a,b)=>a.name.localeCompare(b.name)))}
-  this.state=M.sanitize(this.load());this.migrateRoster();this.boards=[];this.brackets=[];this.openBracket=null;this.clock=0;this.dirty=false;this.shown=this.state.coins;
+  {const saved=this.load();this.freshPlayer=!saved;this.state=M.sanitize(saved)}this.migrateRoster();this.boards=[];this.brackets=[];this.openBracket=null;this.clock=0;this.dirty=false;this.shown=this.state.coins;
   this.supply=new DuelSupply({pool:this.pool,deckList:this.deckList,cards:[...(content.cards||[]),...(content.tokenCards||[])],modsFor:seats=>M.duelMods(this.state,seats.map(x=>{const d=this.pool.find(p=>p.id===x.id&&p.tier===x.tier);return d&&M.upgraded(this.state,d.id,d.label)?d.id:null})),weight:d=>M.upgraded(this.state,d.id,d.label)?M.charWeight(this.state,d.id):1,
    featured:()=>M.ROSTER_TIERS.flatMap(t=>M.rosterOf(this.state,t).map(id=>this.pool.find(p=>p.id===id&&p.label===t)||this.pool.find(p=>p.id===id))).filter(Boolean)});
   // Each character's signature card, relics and curses (tools/build_shadow_betting_mods.py).
@@ -52,7 +60,7 @@ export class DuelBets{
   // Reloading or closing the app mid-duel refunds the stakes still in play, like Save & Exit.
   this.onHide=()=>{for(const b of this.boards)b.refund();for(const b of this.brackets)b.refund();this.save()};addEventListener('pagehide',this.onHide);
   if(M.DEV_TOOLS)globalThis.duelBetsDebug=this;
-  this.render();this.supply.start();this.layout();this.last=performance.now();this.loop();
+  this.render();this.supply.start();this.layout();this.last=performance.now();this.loop();this.checkNotes();
   this.saveTimer=setInterval(()=>{if(this.dirty)this.save()},5000);
  }
  // ---- saving ----
@@ -66,7 +74,7 @@ export class DuelBets{
  tierChip(label){const t=M.tierKey(label),short={'Opening Duel':'Opening','World Championship':'WC'}[label]||label.replace('Tier ','T');return `<i class="db-tier ${t||'other'}" title="${esc(label)}: ${esc(TIER_TIP)}">${esc(short)}</i>`}
  // ---- screen ----
  render(){
-  this.root.innerHTML=`<section class="duel-bets"><header class="db-top"><div class="db-sub"></div><div class="db-top-buttons"><button class="db-round db-star" data-db="prestige" aria-label="Regress and skill tree" title="Regress and skill tree"><img class="db-star-tw" alt="" src="${assetURL('assets/ui/time-wizard-96.png')}"><b class="db-star-n"></b></button><button class="db-round" data-db="deck-stats" aria-label="CPU deck stats" title="CPU deck stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M8 2.5v3M12 2.5v3M16 2.5v3M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg></button><button class="db-round" data-db="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 3 .6-2h4.8l.6 2 1.6.9 2-.5 2.4 4.2-1.4 1.5v1.8l1.4 1.5-2.4 4.2-2-.5-1.6.9-.6 2H9l-.6-2-1.6-.9-2 .5-2.4-4.2 1.4-1.5V9.1L2.4 7.6l2.4-4.2 2 .5Z" transform="translate(0 2)"/><circle cx="12" cy="12" r="3.3"/></svg></button>${this.onExit?`<button class="db-round" data-db="exit" aria-label="Save and exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>`:''}</div></header><div class="db-body"><div class="db-stage-col"><div class="db-cheer" role="progressbar" aria-label="Cheer bar"><i></i><b></b></div><main class="db-stage"></main></div><aside class="db-shop" aria-label="Upgrades"><div class="db-money"><small>TOTAL MONEY</small><b class="db-total"></b></div><nav class="db-shop-tabs" role="tablist"></nav><div class="db-shop-list"></div></aside></div><div class="db-fx" aria-hidden="true"></div></section>`;
+  this.root.innerHTML=`<section class="duel-bets"><header class="db-top"><div class="db-sub"></div><div class="db-top-buttons"><button class="db-round db-star" data-db="prestige" aria-label="Regress and skill tree" title="Regress and skill tree"><img class="db-star-tw" alt="" src="${assetURL('assets/ui/time-wizard-96.png')}"><b class="db-star-n"></b></button><button class="db-round" data-db="deck-stats" aria-label="CPU deck stats" title="CPU deck stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M8 2.5v3M12 2.5v3M16 2.5v3M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg></button><button class="db-round db-bell" data-db="notes" aria-label="Update notes" title="Update notes">${BELL}<i class="db-dot" hidden></i></button><button class="db-round" data-db="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 3 .6-2h4.8l.6 2 1.6.9 2-.5 2.4 4.2-1.4 1.5v1.8l1.4 1.5-2.4 4.2-2-.5-1.6.9-.6 2H9l-.6-2-1.6-.9-2 .5-2.4-4.2 1.4-1.5V9.1L2.4 7.6l2.4-4.2 2 .5Z" transform="translate(0 2)"/><circle cx="12" cy="12" r="3.3"/></svg></button>${this.onExit?`<button class="db-round" data-db="exit" aria-label="Save and exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>`:''}</div></header><div class="db-body"><div class="db-stage-col"><div class="db-cheer" role="progressbar" aria-label="Cheer bar"><i></i><b></b></div><main class="db-stage"></main></div><aside class="db-shop" aria-label="Upgrades"><div class="db-money"><small>TOTAL MONEY</small><b class="db-total"></b></div><nav class="db-shop-tabs" role="tablist"></nav><div class="db-shop-list"></div></aside></div><div class="db-fx" aria-hidden="true"></div></section>`;
   this.root.querySelector('.db-body')?.addEventListener('pointerdown',e=>{if(e.target.closest('.db-stage,.db-cheer')&&!e.target.closest('.db-cheat,.db-tip,button'))this.cheerTap(e)},{passive:true});
   this.el={tabs:this.root.querySelector('.db-shop-tabs'),total:this.root.querySelector('.db-total'),sub:this.root.querySelector('.db-sub'),stage:this.root.querySelector('.db-stage'),shop:this.root.querySelector('.db-shop-list'),fx:this.root.querySelector('.db-fx')};
   // The money sits on top of the shop, except on a phone held upright: then it is the big number in the middle of the
@@ -442,6 +450,8 @@ export class DuelBets{
   // Every minute of play: save, then the cloud save (user, 2026-11-29: "make it save after every minute of runtime").
   // Nothing is uploaded when the save has not changed since the last upload.
   if(dt>0&&(this.minuteTick=(this.minuteTick||0)+dt)>=60000){this.minuteTick-=60000;this.save();try{this.onMinute?.()}catch{}this.cloud?.upload().catch(()=>{})}
+  // Standalone: new update notes pop up once, when nothing else is open (before the cloud save question).
+  if(this.notesDue&&dt>0&&(this.notesTick=(this.notesTick||0)+dt)>=1000){this.notesTick=0;if(this.state.guide>=M.GUIDE_DONE&&!this.destiny&&!document.hidden&&!this.root.querySelector('.db-tier-tip,dialog[open]')){this.notesDue=null;this.openNotes(true)}}
   // The standalone game asks once, after some progress, whether to turn its cloud save on.
   if(this.cloud&&dt>0&&(this.cloudTick=(this.cloudTick||0)+dt)>=5000){this.cloudTick=0;if(this.cloud.promptDue(this.state)&&this.state.guide>=M.GUIDE_DONE&&!this.destiny&&!document.hidden&&!this.root.querySelector('.db-tier-tip,dialog[open]'))this.cloudPrompt()}
   if(!this.state.tips?.cheer&&(this.tipTick=(this.tipTick||0)+dt)>1000){this.tipTick=0;if(this.boards.some(b=>b.phase==='play'))this.cheerTip()}
@@ -466,6 +476,7 @@ export class DuelBets{
   if(a==='exit')return this.exit();
   if(a==='guide-skip'){this.state.guide=M.GUIDE_DONE;this.dirty=true;return this.guide()}
   if(a==='settings')return this.settings();
+  if(a==='notes')return this.openNotes();
   if(a==='prestige')return this.prestige();
   if(a==='char')return this.charSheet(el.dataset.char);
   if(a==='deck-stats')return this.deckStats();
@@ -513,17 +524,20 @@ export class DuelBets{
  settings(){const s=this.state.settings,st=this.state.stats;
   const row=(name,value,label)=>`<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx===value?'checked':''}> ${label}</label>`;
   const vol=k=>`<label class="db-set db-vol">${k==='music'?'Music':'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k))||0}" data-vol="${k}"></label>`;
-  const d=this.modal('Settings',`${this.audio?`<h3>Volume</h3><div class="db-set-row">${vol('music')}${vol('sound')}</div><label class="db-set"><input type="checkbox" data-mute ${this.audio.get('mute')?'checked':''}> Mute all sounds</label>`:''}${this.cloudSection()}${M.itemLevel(this.state,'autobet')?`<h3>Automation</h3><label class="db-set"><input type="checkbox" data-auto="autobet" ${M.isOn(this.state,'autobet')?'checked':''}> Auto Bet</label>`:''}${IS_APP?'':`<h3>Background</h3><label class="db-set"><input type="checkbox" data-bgpause ${s.bgRun?'':'checked'}> Pause when tabbed out</label>`}<h3>Coin effects</h3><div class="db-set-row">${row('fx','full','Full')}${row('fx','light','Light')}${row('fx','off','Off')}</div>${M.DEV_TOOLS?`<h3>Testing (this branch only)</h3><label class="db-set"><input type="checkbox" data-infinite ${s.infinite?'checked':''}> Infinite money</label>`:''}${this.languages?`<h3>Language</h3><div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link${c===this.languages.current()?' on':''}" data-lang="${esc(c)}">${esc(n)}</button>`).join('')}</div>`:''}${this.links.length?`<h3>Shadow Betting</h3><div class="db-links">${this.links.map((l,i)=>l.href?`<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`:`<button class="db-link" data-link="${i}">${esc(l.label)}</button>`).join('')}</div>`:''}<h3>Records</h3><p>Bets placed: ${st.bets.toLocaleString()} · Correct calls: ${st.correct.toLocaleString()}<br>Exodia wins seen: ${st.exodia} · Champions called: ${st.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p><h3>Progress</h3><button data-reset class="db-reset">Reset Shadow Betting</button>`,(e,d)=>{
+  const d=this.modal('Settings',`${this.audio?`<h3>Volume</h3><div class="db-set-row">${vol('music')}${vol('sound')}</div><label class="db-set"><input type="checkbox" data-mute ${this.audio.get('mute')?'checked':''}> Mute all sounds</label>`:''}${fsSupported()?`<h3>Display</h3><label class="db-set"><input type="checkbox" data-fullscreen ${fsOn()?'checked':''}> Full screen</label>`:''}${this.cloudSection()}${M.itemLevel(this.state,'autobet')?`<h3>Automation</h3><label class="db-set"><input type="checkbox" data-auto="autobet" ${M.isOn(this.state,'autobet')?'checked':''}> Auto Bet</label>`:''}${IS_APP?'':`<h3>Background</h3><label class="db-set"><input type="checkbox" data-bgpause ${s.bgRun?'':'checked'}> Pause when tabbed out</label>`}<h3>Coin effects</h3><div class="db-set-row">${row('fx','full','Full')}${row('fx','light','Light')}${row('fx','off','Off')}</div>${M.DEV_TOOLS?`<h3>Testing (this branch only)</h3><label class="db-set"><input type="checkbox" data-infinite ${s.infinite?'checked':''}> Infinite money</label>`:''}${this.languages?`<h3>Language</h3><div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link${c===this.languages.current()?' on':''}" data-lang="${esc(c)}">${esc(n)}</button>`).join('')}</div>`:''}${this.links.length?`<h3>Shadow Betting</h3><div class="db-links">${this.links.map((l,i)=>l.href?`<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`:`<button class="db-link" data-link="${i}">${esc(l.label)}</button>`).join('')}</div>`:''}<h3>Records</h3><p>Bets placed: ${st.bets.toLocaleString()} · Correct calls: ${st.correct.toLocaleString()}<br>Exodia wins seen: ${st.exodia} · Champions called: ${st.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p><h3>Progress</h3><button data-reset class="db-reset">Reset Shadow Betting</button>`,(e,d)=>{
    const r=e.target.closest('input[name="fx"]');if(r){s.fx=r.value;this.dirty=true}
    const auto=e.target.closest('[data-auto]');if(auto){const off=s.off||(s.off={});if(auto.checked)delete off[auto.dataset.auto];else off[auto.dataset.auto]=true;this.dirty=true;this.renderShop()}
    const lang=e.target.closest('[data-lang]');if(lang){this.languages?.set(lang.dataset.lang);return}
    const link=e.target.closest('[data-link]');if(link){this.links[Number(link.dataset.link)]?.action?.();return}
    const bg=e.target.closest('[data-bgpause]');if(bg){if(bg.checked)delete s.bgRun;else s.bgRun=true;this.dirty=true}
    const inf=e.target.closest('[data-infinite]');if(inf){s.infinite=inf.checked;this.dirty=true;this.paintTotal(true);this.refreshShop()}
+   // The box always shows the real state: a refused or pending request leaves it unticked.
+   const fs=e.target.closest('[data-fullscreen]');if(fs){setFullscreen(fs.checked).catch(()=>{});setTimeout(()=>{fs.checked=fsOn()},700);return}
    const mute=e.target.closest('[data-mute]');if(mute){this.audio?.set('mute',mute.checked);this.soundChanged();return}
    if(this.cloud&&this.cloudClick(e,d))return;
    if(e.target.closest('[data-reset]')){if(!e.target.dataset.armed){e.target.dataset.armed='1';e.target.textContent='Tap again to erase all Shadow Betting progress';return}d.close();this.reset()}
-  });if(this.audio)d.addEventListener('input',e=>{const k=e.target.dataset?.vol;if(k){this.audio.set(k,Number(e.target.value));this.soundChanged()}})}
+  });const syncFs=()=>{const box=d.querySelector('[data-fullscreen]');if(box)box.checked=fsOn()};document.addEventListener('fullscreenchange',syncFs);d.addEventListener('close',()=>document.removeEventListener('fullscreenchange',syncFs));
+  if(this.audio)d.addEventListener('input',e=>{const k=e.target.dataset?.vol;if(k){this.audio.set(k,Number(e.target.value));this.soundChanged()}})}
  // A volume or mute change reaches the applause loop at once (the other sounds read the level when they play).
  soundChanged(){const a=this.applauseEl;if(!a?.src)return;const v=this.volume();if(!v){clearInterval(this.applauseFade);a.pause();return}
   if((this.state.cheerLeft||0)>0){if(a.paused)this.applause(true);else balancedVolume(a,v,.85)}}
@@ -541,6 +555,18 @@ export class DuelBets{
   this.cloudFound=null;load.disabled=true;msg.textContent='Looking for your save…';
   c.fetchSave(input.value).then(f=>{this.cloudFound=f;msg.textContent=`Found a save with ${M.fmt(f.earned)} earned. Tap Restore again to replace this device's progress.`}).catch(err=>{msg.textContent=err.message}).finally(()=>{load.disabled=false});return true}
  reopenSettings(d){d.close();this.settings()}
+ // ---- update notes (idle-bets-notes.js) ----
+ lang(){try{return this.language?.()||'en'}catch{return 'en'}}
+ seenNotes(){try{return localStorage.getItem(N.NOTES_SEEN_KEY)}catch{return null}}
+ // Standalone only: is there something new? The bell gets a dot until the notes are read; a brand-new player's first
+ // start just remembers the current version.
+ checkNotes(){if(!this.notesPopup)return;N.loadNotes().then(entries=>{if(!this.el)return;const d=N.popupDecision(entries,this.seenNotes(),{freshPlayer:this.freshPlayer});
+  if(d==='mark')this.markNotesSeen(entries);else if(d==='show'){this.notesDue=true;this.paintBell(true)}})}
+ markNotesSeen(entries){const v=N.newest(entries);if(v)try{localStorage.setItem(N.NOTES_SEEN_KEY,v)}catch{}this.notesDue=null;this.paintBell(false)}
+ paintBell(on){const dot=this.root.querySelector('.db-bell .db-dot');if(dot)dot.hidden=!on}
+ // The bell: every Shadow Betting update, newest first. The pop-up: only what is new since the last one seen.
+ openNotes(popup=false){const seen=this.seenNotes();return N.loadNotes().then(entries=>{if(!this.el)return;const shown=popup?N.unseen(entries,seen):entries;if(this.notesPopup)this.markNotesSeen(entries);
+  this.modal(popup?"What's new in Shadow Betting":'Update notes',N.notesHtml(shown,this.lang(),esc)).classList.add('db-notes-modal')})}
  // One question, once, after some progress (user, 2026-11-29: "Ask players on the standalone version if they would
  // like to enable cloud saves as well"). Closing it counts as an answer; Settings can still turn it on.
  cloudPrompt(){const c=this.cloud;c.markAsked();

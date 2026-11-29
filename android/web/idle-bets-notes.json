@@ -1,0 +1,110 @@
+{
+ "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: YYYY.MMDD, with a letter for a second update the same day.",
+ "entries": [
+  {
+   "version": "2026.1129",
+   "date": "2026-11-29",
+   "notes": {
+    "en": [
+     "Shadow Betting is now in German, Spanish, French, Italian, Portuguese, Japanese, Korean and Chinese. The standalone app and site have a Language setting.",
+     "Cloud save: your progress uploads once a minute while you play. In the standalone app and site, turn it on in Settings and keep your code to restore it on any device. In the full game it is part of the game's cloud save.",
+     "Sound settings: Music, Sound effects and Mute all sounds, in Settings.",
+     "Full screen: a new option in Settings when you play in a browser.",
+     "Destiny Duels: the duelists can be picked after a short moment, so a stray tap no longer picks one for you.",
+     "A new tutorial explains cheering and cheats to first-time players.",
+     "Update notes: the bell shows what's new in Shadow Betting.",
+     "Fixed: the music switches to the cheer track again when the cheer bar fills.",
+     "Fixed: on some phones the duel boards could squash flat."
+    ],
+    "de": [
+     "Shadow Betting gibt es jetzt auf Deutsch, Spanisch, Französisch, Italienisch, Portugiesisch, Japanisch, Koreanisch und Chinesisch. Die eigenständige App und die Website haben eine Spracheinstellung.",
+     "Cloud-Speicherstand: Dein Fortschritt wird beim Spielen einmal pro Minute hochgeladen. In der eigenständigen App und auf der Website schaltest du ihn in den Einstellungen ein und stellst ihn mit deinem Code auf jedem Gerät wieder her. Im Hauptspiel ist er Teil des Cloud-Speicherstands des Spiels.",
+     "Toneinstellungen: Musik, Soundeffekte und Alle Töne stumm, in den Einstellungen.",
+     "Vollbild: eine neue Option in den Einstellungen, wenn du im Browser spielst.",
+     "Schicksalsduelle: Die Duellanten lassen sich erst nach einem kurzen Moment wählen, damit ein versehentlicher Tipp keinen mehr für dich auswählt.",
+     "Ein neues Tutorial erklärt neuen Spielern den Jubel und die Cheats.",
+     "Update-Hinweise: Die Glocke zeigt, was es Neues in Shadow Betting gibt.",
+     "Behoben: Die Musik wechselt wieder zum Jubel-Track, wenn die Jubelleiste voll ist.",
+     "Behoben: Auf manchen Handys konnten die Duellfelder flach gedrückt werden."
+    ],
+    "es": [
+     "Shadow Betting ya está en alemán, español, francés, italiano, portugués, japonés, coreano y chino. La app independiente y la web tienen un ajuste de idioma.",
+     "Guardado en la nube: tu progreso se sube una vez por minuto mientras juegas. En la app independiente y la web, actívalo en Ajustes y guarda tu código para restaurarlo en cualquier dispositivo. En el juego completo forma parte del guardado en la nube del juego.",
+     "Ajustes de sonido: Música, Efectos de sonido y Silenciar todo, en Ajustes.",
+     "Pantalla completa: una nueva opción en Ajustes al jugar en el navegador.",
+     "Duelos del Destino: los duelistas se pueden elegir tras un breve momento, así un toque accidental ya no elige uno por ti.",
+     "Un nuevo tutorial explica los ánimos y las trampas a quienes juegan por primera vez.",
+     "Notas de actualización: la campana muestra las novedades de Shadow Betting.",
+     "Corregido: la música vuelve a cambiar a la pista de ánimos cuando se llena la barra de ánimos.",
+     "Corregido: en algunos móviles los tableros de duelo podían quedar aplastados."
+    ],
+    "fr": [
+     "Shadow Betting est maintenant en allemand, espagnol, français, italien, portugais, japonais, coréen et chinois. L’application autonome et le site ont un réglage de langue.",
+     "Sauvegarde cloud : votre progression est envoyée une fois par minute pendant que vous jouez. Dans l’application autonome et sur le site, activez-la dans les Paramètres et gardez votre code pour la restaurer sur n’importe quel appareil. Dans le jeu complet, elle fait partie de la sauvegarde cloud du jeu.",
+     "Réglages du son : Musique, Effets sonores et Couper tous les sons, dans les Paramètres.",
+     "Plein écran : une nouvelle option dans les Paramètres quand vous jouez dans un navigateur.",
+     "Duels du Destin : les duellistes ne peuvent être choisis qu’après un court instant, pour qu’un toucher accidentel n’en choisisse plus un à votre place.",
+     "Un nouveau tutoriel explique les encouragements et les triches aux nouveaux joueurs.",
+     "Notes de mise à jour : la cloche montre les nouveautés de Shadow Betting.",
+     "Corrigé : la musique repasse sur le morceau d’encouragement quand la barre d’encouragement est pleine.",
+     "Corrigé : sur certains téléphones, les plateaux de duel pouvaient s’écraser."
+    ],
+    "it": [
+     "Shadow Betting ora è in tedesco, spagnolo, francese, italiano, portoghese, giapponese, coreano e cinese. L’app autonoma e il sito hanno un’impostazione della lingua.",
+     "Salvataggio cloud: i tuoi progressi vengono caricati una volta al minuto mentre giochi. Nell’app autonoma e sul sito, attivalo nelle Impostazioni e conserva il tuo codice per ripristinarli su qualsiasi dispositivo. Nel gioco completo fa parte del salvataggio cloud del gioco.",
+     "Impostazioni audio: Musica, Effetti sonori e Disattiva tutti i suoni, nelle Impostazioni.",
+     "Schermo intero: una nuova opzione nelle Impostazioni quando giochi nel browser.",
+     "Duelli del Destino: i duellanti si possono scegliere dopo un breve istante, così un tocco accidentale non ne sceglie più uno al posto tuo.",
+     "Un nuovo tutorial spiega il tifo e i trucchi a chi gioca per la prima volta.",
+     "Note di aggiornamento: la campanella mostra le novità di Shadow Betting.",
+     "Corretto: la musica torna a passare al brano del tifo quando la barra del tifo è piena.",
+     "Corretto: su alcuni telefoni i tavoli dei duelli potevano schiacciarsi."
+    ],
+    "pt": [
+     "Shadow Betting agora está em alemão, espanhol, francês, italiano, português, japonês, coreano e chinês. O app independente e o site têm uma configuração de idioma.",
+     "Salvamento na nuvem: seu progresso é enviado uma vez por minuto enquanto você joga. No app independente e no site, ative-o nas Configurações e guarde seu código para restaurá-lo em qualquer dispositivo. No jogo completo, ele faz parte do salvamento na nuvem do jogo.",
+     "Configurações de som: Música, Efeitos sonoros e Silenciar tudo, nas Configurações.",
+     "Tela cheia: uma nova opção nas Configurações ao jogar no navegador.",
+     "Duelos do Destino: os duelistas só podem ser escolhidos após um breve momento, para que um toque acidental não escolha um por você.",
+     "Um novo tutorial explica a torcida e as trapaças para quem joga pela primeira vez.",
+     "Notas de atualização: o sino mostra as novidades de Shadow Betting.",
+     "Corrigido: a música volta a mudar para a faixa da torcida quando a barra de torcida enche.",
+     "Corrigido: em alguns celulares os tabuleiros de duelo podiam ficar achatados."
+    ],
+    "ja": [
+     "Shadow Bettingがドイツ語、スペイン語、フランス語、イタリア語、ポルトガル語、日本語、韓国語、中国語に対応しました。単体版アプリとサイトには言語設定があります。",
+     "クラウド保存：プレイ中は進行状況が1分に1回アップロードされます。単体版アプリとサイトでは設定でオンにし、コードを保管すればどの端末でも復元できます。フル版ではゲーム本体のクラウド保存に含まれます。",
+     "サウンド設定：設定に「音楽」「効果音」「すべての音をミュート」を追加しました。",
+     "全画面表示：ブラウザでプレイするとき、設定から切り替えられるようになりました。",
+     "運命のデュエル：少し待ってからデュエリストを選べるようになり、うっかりタップで選ばれることがなくなりました。",
+     "初めてのプレイヤー向けに、応援とチートを説明する新しいチュートリアルを追加しました。",
+     "アップデート情報：ベルからShadow Bettingの新着情報を見られます。",
+     "修正：応援ゲージが満タンになると、再び応援用の曲に切り替わるようになりました。",
+     "修正：一部のスマートフォンでデュエル盤面がつぶれることがありました。"
+    ],
+    "ko": [
+     "Shadow Betting이 이제 독일어, 스페인어, 프랑스어, 이탈리아어, 포르투갈어, 일본어, 한국어, 중국어를 지원합니다. 단독 앱과 사이트에는 언어 설정이 있습니다.",
+     "클라우드 저장: 플레이 중 진행 상황이 1분에 한 번 업로드됩니다. 단독 앱과 사이트에서는 설정에서 켜고, 코드를 보관하면 어떤 기기에서든 복원할 수 있습니다. 정식 게임에서는 게임의 클라우드 저장에 포함됩니다.",
+     "사운드 설정: 설정에 음악, 효과음, 모든 소리 끄기가 추가되었습니다.",
+     "전체 화면: 브라우저에서 플레이할 때 설정에서 켤 수 있습니다.",
+     "운명의 듀얼: 잠시 후에 듀얼리스트를 고를 수 있어, 실수로 누른 터치가 더 이상 대신 고르지 않습니다.",
+     "처음 플레이하는 분을 위해 응원과 치트를 설명하는 새 튜토리얼이 추가되었습니다.",
+     "업데이트 소식: 종 아이콘에서 Shadow Betting의 새 소식을 볼 수 있습니다.",
+     "수정: 응원 게이지가 가득 차면 다시 응원 음악으로 바뀝니다.",
+     "수정: 일부 휴대폰에서 듀얼 보드가 납작하게 찌그러질 수 있던 문제."
+    ],
+    "zh": [
+     "Shadow Betting 现已支持德语、西班牙语、法语、意大利语、葡萄牙语、日语、韩语和中文。独立应用和网站提供语言设置。",
+     "云存档：游戏时每分钟上传一次进度。在独立应用和网站中，可在设置里开启，并保存好代码，以便在任何设备上恢复。在完整版游戏中，它属于游戏本身的云存档。",
+     "声音设置：设置中新增音乐、音效和全部静音。",
+     "全屏：在浏览器中游玩时，可在设置中开启。",
+     "命运决斗：稍等片刻后才能选择决斗者，误触不会再替你做出选择。",
+     "新增教程，为首次游玩的玩家讲解欢呼和作弊。",
+     "更新说明：铃铛图标会显示 Shadow Betting 的新内容。",
+     "修复：欢呼条充满时，音乐会再次切换到欢呼曲目。",
+     "修复：在部分手机上，决斗面板可能被压扁。"
+    ]
+   }
+  }
+ ]
+}

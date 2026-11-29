@@ -1,0 +1,31 @@
+// Shadow Betting update notes (user, 2026-11-29: "add a bell icon to shadow betting that shows shadow betting updates
+// every time it's updated. on the standalone version those should pop up, in the full version those should just be
+// part of the normal patchnotes and be available for reading only the shadow betting stuff in shadowbetting").
+// One source: idle-bets-notes.json, newest entry first, each with its lines in all 9 languages. It is fetched only when
+// the bell is opened or, on the standalone app/site, once at start to see whether there is something new.
+export const NOTES_SEEN_KEY='sb-notes-seen';
+let cache=null;
+export function loadNotes(request=fetch){
+ cache??=request('idle-bets-notes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{entries:[]}).catch(()=>({entries:[]})).then(d=>Array.isArray(d?.entries)?d.entries.filter(e=>e&&e.version&&e.notes):[]);
+ return cache;
+}
+export const resetNotesCache=()=>{cache=null};
+// An entry's lines in the player's language (English when that language is missing).
+export const linesFor=(entry,lang)=>{const l=entry.notes?.[lang];return Array.isArray(l)&&l.length?l:entry.notes?.en||[]};
+export const newest=entries=>entries[0]?.version||null;
+// What the player has not seen yet: the entries newer than the last one seen (just the newest if that one is gone).
+export const unseen=(entries,seen)=>{const i=entries.findIndex(e=>e.version===seen);return i<0?entries.slice(0,1):entries.slice(0,i)};
+// Something the player has not seen yet: the newest entry differs from the last one they saw.
+export const hasUnread=(entries,seen)=>!!newest(entries)&&newest(entries)!==seen;
+// The standalone pops the newest notes up once. A brand-new player has nothing to compare with, so their first start only
+// remembers the current version (the notes stay under the bell).
+export function popupDecision(entries,seen,{freshPlayer=false}={}){
+ if(!hasUnread(entries,seen))return 'none';
+ return freshPlayer?'mark':'show';
+}
+export function notesHtml(entries,lang,esc){
+ if(!entries.length)return '<p>No update notes yet.</p>';
+ const date=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString(lang,{year:'numeric',month:'long',day:'numeric'})}catch{return d}};
+ // Already in the player's language: the page's translation layer skips it (data-no-i18n).
+ return `<div class="db-notes" data-no-i18n>${entries.map(e=>`<article class="db-note"><h3>${esc(date(e.date))} <small>v${esc(e.version)}</small></h3><ul>${linesFor(e,lang).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></article>`).join('')}</div>`;
+}

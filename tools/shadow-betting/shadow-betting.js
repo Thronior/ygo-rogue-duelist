@@ -69,6 +69,6 @@ try{
  root.innerHTML=`<div class="sb-start"><img src="assets/menu/83241722.jpg" alt=""><h1>Shadow Betting</h1><p>Bet on CPU duels. Grow your winnings.</p><button>${saved?'Continue':'Start'}</button></div>`;
  await new Promise(resolve=>root.querySelector('.sb-start button').addEventListener('click',resolve,{once:true}));
  started=true;play();root.textContent='';
- new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links,onFrenzy:frenzyMusic,languages,cloud});
+ new DuelBets({root,content,catalog:{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents},volume:()=>vol.sound/100,audio,links,onFrenzy:frenzyMusic,languages,cloud,language:currentLanguage,notesPopup:true});
  if(APP)checkAppUpdate();// the phone app looks for a new version at start, as the game's app does
 }catch(error){console.error('Shadow Betting could not start',error);const m=document.querySelector('.sb-loading small');if(m)m.textContent=(error?.message||'Could not start')+'. Reload the page to try again.'}

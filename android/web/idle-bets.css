@@ -755,3 +755,9 @@
 .db-cloud-code{font-family:ui-monospace,Consolas,monospace;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
 .db-cloud-in{font:inherit;font-family:ui-monospace,Consolas,monospace;text-transform:uppercase;width:11ch;padding:.25em .4em;border-radius:6px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:inherit;user-select:text;-webkit-user-select:text}
 .db-cloud-msg:empty{display:none}
+/* Update notes bell (2026-11-29) */
+.db-bell{position:relative}
+.db-bell .db-dot{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 0 2px #0b1622}
+.db-bell .db-dot[hidden]{display:none}
+.db-note h3{margin:.2em 0 .3em}.db-note h3 small{opacity:.6;font-weight:400;margin-left:.4em}
+.db-note ul{margin:0 0 1em;padding-left:1.2em}.db-note li{margin:.3em 0;line-height:1.45}
