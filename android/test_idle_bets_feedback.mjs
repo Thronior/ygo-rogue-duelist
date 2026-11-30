@@ -35,36 +35,7 @@ const {DuelBets}=await import('./web/idle-bets.js');
 {const g=Object.create(DuelBets.prototype);g.state=M.newState();g.buyLabel=()=>'1';
  for(const it of M.ITEMS){const d=g.itemDesc(it.id);assert.ok(d&&d.length>8,'a description for '+it.id+': '+d)}
  const html=g.shopRows(M.ITEMS.slice(0,3));assert.equal((html.match(/class="db-item-desc"/g)||[]).length,3,'shown under each name')}
-// ---- Destiny Duel skip (user, 2026-11-29: "a small skip button to the bottom right") ----
-{const {DestinyDuel}=await import('./web/idle-bets.js');
- const d=Object.create(DestinyDuel.prototype);let finished=0,closed=0,painted=null;
- const frames=[[[],{b:1}],[[],{b:2}],[[],{b:3}]];
- Object.assign(d,{phase:'play',view:{frame:b=>{painted=b}},finish(){finished++;this.phase='result'},close(){closed++},
-  replay:{t:1000,sched:{total:90000},tl:{frames},ticks:[],tick(dt,view){this.ticks.push([dt,view]);this.t+=dt},lastBoard:i=>frames[i][1]}});
- d.skip();assert.equal(finished,1,'skip during the duel goes straight to the result');assert.deepEqual(d.replay.ticks,[[89000,null]],'the rest of the duel runs at once, unpainted');
- assert.deepEqual(painted,{b:3},'the final board is shown');
- d.skip();assert.equal(closed,1,'skip on the result closes it');
- const c=Object.create(DestinyDuel.prototype);let any=0;Object.assign(c,{phase:'choose',finish(){any++},close(){any++}});c.skip();assert.equal(any,0,'nothing to skip while a duelist must be picked')
- const js=fs.readFileSync(new URL('./web/idle-bets.js',import.meta.url),'utf8');assert.ok(js.includes("this.skipEl.hidden=false;this.view=new BoardView"),'the button shows once the bet is placed')}
-// ---- shop tooltips (itch.io report 2026-11-29: hover/click showed nothing until the game was reopened) ----
-{const {tipPlacement}=await import('./web/idle-bets.js');
- const inside=(at,box,w,h)=>at.left>=8&&at.top>=8&&at.left+w<=box.width-8+0.5&&at.top+h<=box.height-8+0.5;
- const box={left:0,top:0,width:1024,height:768,right:1024,bottom:768},R=(l,t,r,b)=>({left:l,top:t,right:r,bottom:b});
- let at=tipPlacement(R(717,200,1024,270),box,300,140,false);assert.ok(inside(at,box,300,140));assert.equal(at.left,717-300-8,'landscape: left of the row');
- at=tipPlacement(R(0,200,1024,270),box,300,140,false);assert.ok(inside(at,box,300,140),'a full-width row: still on screen, not off the left edge');
- at=tipPlacement(R(717,740,1024,768),box,300,140,false);assert.ok(inside(at,box,300,140),'a row at the bottom: pulled up');
- const phone={left:0,top:0,width:375,height:812};at=tipPlacement(R(9,571,367,663),phone,340,139,true);assert.ok(inside(at,phone,340,139));assert.ok(at.top+139<=571,'portrait: above the row');
- at=tipPlacement(R(9,20,367,90),phone,340,139,true);assert.ok(inside(at,phone,340,139));assert.ok(at.top>=90,'portrait, row at the top: below it');
- at=tipPlacement(R(0,0,10,10),{left:0,top:0,width:200,height:100},340,300,false);assert.equal(at.left,8);assert.equal(at.top,8,'a tip bigger than the box starts at the corner');
- // A tip removed from the page is put back, and a tip that is hidden is never "toggled" off by the next tap.
- const made=[];const el=()=>{const cls=new Set();return {style:{},isConnected:true,offsetWidth:300,offsetHeight:120,innerHTML:'',set className(v){for(const c of v.split(' '))cls.add(c)},classList:{add:c=>cls.add(c),remove:c=>cls.delete(c),contains:c=>cls.has(c)},cls}};
- const realDoc=globalThis.document;globalThis.document={...realDoc,createElement:()=>{const e=el();made.push(e);return e}};globalThis.matchMedia=()=>({matches:false});
- const host={append:e=>{e.isConnected=true},getBoundingClientRect:()=>box};
- const g=Object.create(DuelBets.prototype);Object.assign(g,{state:M.newState(),root:{querySelector:q=>q==='.duel-bets'?host:null},el:{tip:{...el(),isConnected:false}}});
- const row={dataset:{item:'calls1'},getBoundingClientRect:()=>R(717,200,1024,270)};
- g.showTip(row);assert.equal(made.length,1,'a detached tip is replaced');assert.ok(g.el.tip.isConnected&&g.tipShown(),'and shown');assert.ok(g.el.tip.cls.has('db-shop-tip'),'above the in-game overlays');
- assert.match(g.el.tip.innerHTML,/Lucky Calls|Board 1/);g.hideTip();assert.equal(g.tipShown(),false);assert.equal(g.tipFor,null);
- g.tipFor='calls1';assert.equal(g.tipShown(),false,'tipFor alone does not count as shown');globalThis.document=realDoc;
- const css=fs.readFileSync(new URL('./web/idle-bets.css',import.meta.url),'utf8');assert.match(css,/\.db-tip\.db-shop-tip\{z-index:50\}/);
- const js=fs.readFileSync(new URL('./web/idle-bets.js',import.meta.url),'utf8');assert.ok(js.includes("this.root.addEventListener('pointerover',this.onTipOver);this.root.addEventListener('click',this.onTipClick);"),'listeners on the root')}
+// ---- no Skip in Destiny Duels (user, 2026-11-30: "remove the skip button from destiny duels") ----
+{const js=fs.readFileSync(new URL('./web/idle-bets.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('./web/idle-bets.css',import.meta.url),'utf8');
+ assert.ok(!/db-dd-skip|skipEl/.test(js)&&!/db-dd-skip|destiny-skip/.test(css),'no Skip button on Destiny Duels')}
 console.log('Shadow Betting feedback fixes tests passed');

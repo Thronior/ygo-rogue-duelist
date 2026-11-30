@@ -1,5 +1,5 @@
 // Shadow Betting hotfix (user, 2026-11-30): Destiny Duels play in the game's Free Duel screen (mobile.js startDestinyDuel ->
-// startSandbox), the result settles the bet when Shadow Betting reopens, Skip still lets the CPU finish, and the standalone
+// startSandbox), the result settles the bet when Shadow Betting reopens (no Skip since the same day), and the standalone
 // opens Free Duels after 20 taps in a row on the Lucky Calls picture.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -66,7 +66,8 @@ function settle(winner,{chosen=12,pickTier=null}={}){
   assert.match(js,/function startDestinyDuel\(\{characters,decks,passives='',lp=\[8000,8000\],record\}\)\{[^\n]*startSandbox\(\{characters,decks,relics:\[\[\],\[\]\],destiny:\{passives,lp,record\}\}\)/,'Destiny Duels start a Free Duel with both decks');
   assert.ok(js.includes("relics.passives+(setup.destiny?.passives?"),'with the characters\' upgrades');assert.ok(js.includes('const lps=setup.destiny?.lp||[8000,8000]'),'and their LP');
   assert.ok(js.includes("await openDuelBets({destinyResult:{winner,record}})"),'the result goes back to Shadow Betting');
-  assert.ok(js.includes("snapshot=engine.respond(engine.auto())")&&js.includes("destinySkipButton(true)")&&js.includes("btn('Skip: the CPU finishes the duel','sandbox-skip')"),'Skip: a button and an option; the CPU plays both sides to the end');
+  assert.ok(!/destinySkipButton|sandbox-skip|skipSandbox/.test(js),'no Skip in Destiny Duels (user, 2026-11-30)');
+  assert.ok(js.includes("${sandbox.setup.destiny?'':`${btn('Restart duel','sandbox-rematch')}"),'no restart, setup or leave in a Destiny Duel either');
   assert.ok(js.includes("onFreeDuels:()=>{duelBets=null;void openSandbox()}")&&/SB_MODE\?\{\.\.\.standaloneOptions/.test(js),'Free Duels only in the standalone');
   console.log('mobile.js checks ran on',file.pathname.includes('worktrees')?'the branch copy':'the main checkout')}
  else console.log('mobile.js without the hotfix (branch copy): skipped its checks')}

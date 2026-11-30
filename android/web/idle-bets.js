@@ -745,7 +745,7 @@ class PlayScreen{
   this.timer=setTimeout(()=>{if(this.dead)return;try{this.play.cpuStep()}catch(err){console.error('Destiny Duel',err);this.skip();return}this.flush();this.pump()},this.moved?520:20)}
  answer(response){if(!this.play?.mine)return;this.closeMenu();this.sel.clear();
   try{this.play.respond(response)}catch(err){this.view.toast(err.message||'Not allowed');return}this.flush();this.pump()}
- // Skip: the CPU plays the rest for both sides.
+ // The engine failed mid-duel: the CPU plays the rest for both sides (no Skip button since 2026-11-30).
  skip(){if(!this.play||this.dead)return false;clearTimeout(this.timer);this.closeMenu();try{this.play.finishAuto()}catch(err){console.error('Destiny Duel',err)}this.flush();this.dd.played(this.play.result());return true}
  paintWait(){this.ui=null;this.paintHand(this.play.state);this.paintMarks();this.bar.innerHTML=`<p class="db-pl-wait">${esc(this.play.state.player===0?'Resolving…':'Opponent’s turn…')}</p>`}
  paint(){const ui=this.P.promptModel(this.play),s=this.play.state;this.ui=ui;this.paintHand(s);this.paintMarks();
@@ -808,17 +808,14 @@ class DestinyDuel{
   this.el=document.createElement('div');this.el.className='db-destiny';
   this.el.innerHTML=`<div class="db-dd-title"><b>Destiny Duel</b></div><div class="db-dd-stage"><div class="db-dd-wait"><span class="db-spinner"></span></div></div>`;
   game.root.querySelector('.duel-bets').append(this.el);this.stage=this.el.querySelector('.db-dd-stage');game.boardSound(DESTINY_SOUND,1);
-  // Skip (user, 2026-11-29: "a small skip button to the bottom right"): once the bet is placed it jumps to the result
-  // (the duel's outcome does not change), and on the result it closes at once. Hidden while a duelist still has to be picked.
-  this.skipEl=document.createElement('button');this.skipEl.type='button';this.skipEl.className='db-dd-skip';this.skipEl.hidden=true;this.skipEl.textContent='Skip';
-  this.skipEl.addEventListener('click',e=>{e.stopPropagation();this.skip()});this.el.append(this.skipEl);
+  // No Skip in Destiny Duels (user, 2026-11-30: "remove the skip button from destiny duels").
   // The first four Destiny Duels: choose a duelist of the next roster tier; your bet rides on them (user, 2026-11-27).
   this.pickTier=M.rosterPickTier(s);if(this.pickTier){this.phase='choose';this.paintChoose();return}
   // Always two duelists of the same tier (user, 2026-11-26), recorded at the front of the queue.
   const sup=game.supply;let pair=null;for(let i=0;i<30&&!pair;i++){const a=sup.randomSeat(),same=sup.pool.filter(d=>d.label===a.label&&d.id!==a.id);if(same.length)pair=[a,same[Math.floor(Math.random()*same.length)]]}
   (pair?sup.record(pair,true):sup.take()).then(tl=>{if(this.dead){sup.release(tl);return}this.tl=tl;this.phase='intro';this.paintIntro()}).catch(()=>this.close())}
  paintChoose(){const g=this.game,t=this.pickTier,short=M.ROSTER_SHORT[t],ids=[...new Set(g.pool.filter(p=>p.label===t).map(p=>p.id))].sort((a,b)=>(g.chars[a]?.name||'').localeCompare(g.chars[b]?.name||''));
-  this.stage.innerHTML=`<div class="db-dd-choose"><p class="db-dd-hint">Choose your ${short} duelist</p><p>${esc(`You duel as them, with all ${M.fmt(Math.floor(g.state.coins))} coins you hold riding on it.`)}</p><p>${esc('Win and you get 5× back and they join your roster (Characters tab), where you can upgrade them. Skip (bottom right) lets the CPU finish the duel.')}</p><div class="db-roster-grid">${ids.map(id=>`<button class="db-char" data-dd="choose" data-id="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/'+(g.chars[id]?.sprite||'')))}"><span>${esc(g.chars[id]?.name||'CPU')}</span></button>`).join('')}</div></div>`;
+  this.stage.innerHTML=`<div class="db-dd-choose"><p class="db-dd-hint">Choose your ${short} duelist</p><p>${esc(`You duel as them, with all ${M.fmt(Math.floor(g.state.coins))} coins you hold riding on it.`)}</p><p>${esc('Win and you get 5× back and they join your roster (Characters tab), where you can upgrade them.')}</p><div class="db-roster-grid">${ids.map(id=>`<button class="db-char" data-dd="choose" data-id="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/'+(g.chars[id]?.sprite||'')))}"><span>${esc(g.chars[id]?.name||'CPU')}</span></button>`).join('')}</div></div>`;
   // Taps while mashing the cheer bar must not pick a duelist (user, 2026-11-29): the portraits take taps only once shown.
   this.chooseAt=performance.now()+1100;const grid=this.stage.querySelector('.db-roster-grid');grid?.classList.add('wait');setTimeout(()=>grid?.classList.remove('wait'),1100);
   this.el.onclick=e=>{const b=e.target.closest('[data-dd="choose"]');if(!b||this.phase!=='choose'||performance.now()<this.chooseAt)return;this.chosen=Number(b.dataset.id);this.phase='load';g.state.destinyTut=true;
@@ -845,9 +842,9 @@ class DestinyDuel{
    const record={k:this.k,stake:this.stake,chosen:this.chosen??null,pickTier:this.pickTier||null,names};
    g.handOff(()=>g.onDestinyDuel({characters:raw.map(x=>Number(x.id)),decks:raw.map(x=>g.deckList[x.id+':'+x.tier]),passives:mods.passives||'',lp:mods.lp||[8000,8000],record}));return}
   this.stage.innerHTML='<div class="db-grid n1 db-dd-grid"></div>';
-  // You play your duelist (always the bottom side); the opponent is the CPU. Skip lets the CPU finish it.
+  // You play your duelist (always the bottom side); the opponent is the CPU.
   const seats=this.tl.seats.map(x=>g.seatOf(x));this.playSeats=[seats[seat],seats[1-seat]];this.pick=0;this.el.classList.add('playing');
-  this.skipEl.hidden=false;this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`You play ${this.playSeats[0].name} · all in ${M.fmt(this.stake)} · a win pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
+  this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`You play ${this.playSeats[0].name} · all in ${M.fmt(this.stake)} · a win pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
   this.view.seats(this.playSeats,0);this.view.duelStart(0);
   this.screen=new PlayScreen(g,this,{view:this.view,raw:[this.tl.seats[seat],this.tl.seats[1-seat]],seed:this.tl.seed})}
  // The duel could not start (the engine failed to load): it is watched instead, as before.
@@ -859,9 +856,6 @@ class DestinyDuel{
   else if(this.phase==='intro'&&this.t>=DESTINY_INTRO)this.el.classList.add('ready');// no chosen duelist: tap one to bet
   if(this.phase==='play'){if(this.replay){this.replay.tick(dt,this.view);if(this.replay.done)this.finish()}}
   else if(this.phase==='result'){this.hold-=dt;if(this.hold<=0)this.close()}}
- skip(){if(this.phase==='result'){this.hold=0;this.close();return}if(this.phase!=='play')return;if(this.screen){this.screen.skip();return}if(!this.replay)return;
-  const r=this.replay;r.tick(Math.max(0,r.sched.total-r.t),null);// the rest of the duel at once, unpainted
-  try{this.view.frame(r.lastBoard(r.tl.frames.length-1),[],r)}catch{}this.finish()}
  finish(){const g=this.game,s=g.state,r=this.playResult||this.replay.result(),seatsOf=this.playSeats||this.replay.seats,won=r.winner===this.pick;this.phase='result';delete s.destinyOpen;this.hold=DESTINY_HOLD;s.destinyPlayed=(s.destinyPlayed||0)+1;
   const joins=won&&this.chosen!=null&&M.rosterWin(s,this.pickTier,this.chosen);
   this.screen?.ended();this.view.ending(r.winner);this.view.outcome(r.winner,this.pick,!!this.playSeats);
