@@ -43,8 +43,8 @@ export class DuelBets{
  // cloud (standalone only, idle-bets-cloud.js): its own cloud save, with a Cloud save section in Settings and one opt-in question.
  // links (standalone): Discord, app download, updates. languages (standalone): {list,current,set}. onFrenzy: the frenzy music.
  // No onExit (standalone page): no exit button.
- constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null,onMinute=null,cloud=null,language=null,notesPopup=false}){
-  Object.assign(this,{root,content,onExit,audio,links,languages,onFrenzy,onMinute,cloud,language,notesPopup});loadCSS();
+ constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null,onMinute=null,cloud=null,language=null,notesPopup=false,onDestinyDuel=null,onFreeDuels=null,destinyResult=null}){
+  Object.assign(this,{root,content,onExit,audio,links,languages,onFrenzy,onMinute,cloud,language,notesPopup,onDestinyDuel,onFreeDuels});loadCSS();
   this.volume=()=>M.effectLevel(this.audio,volume);
   this.chars={...content.characters,...catalog.cpuWatchOpponents};
   const decks=catalog.cpuWatchDecks||content.cpuDecks||{};
@@ -67,7 +67,16 @@ export class DuelBets{
   // Reloading or closing the app mid-duel refunds the stakes still in play, like Save & Exit.
   this.onHide=()=>{for(const b of this.boards)b.refund();for(const b of this.brackets)b.refund();this.save()};addEventListener('pagehide',this.onHide);
   if(M.DEV_TOOLS)globalThis.duelBetsDebug=this;
-  this.render();this.supply.start();this.layout();this.last=performance.now();this.loop();this.checkNotes();
+  this.render();this.supply.start();this.layout();
+  // Back from a Destiny Duel played in the Free Duel screen: settle the bet (see DestinyDuel.bet). Before the first tick, which
+  // would otherwise see the refunded stake and open the Destiny Duel again.
+  if(destinyResult)this.settleDestiny(destinyResult);
+  this.last=performance.now();this.loop();this.checkNotes();
+  // A secret (user, 2026-11-30): 20 taps in a row on the Lucky Calls picture open Free Duels. A pause or a tap anywhere
+  // else starts the count again. Only where the host offers Free Duels (the standalone app and site).
+  if(this.onFreeDuels){this.onSecret=e=>{const hit=e.target.closest?.('.db-item[data-item="calls1"] .db-icon'),now=performance.now();
+   if(!hit||now-(this.secretAt||0)>1500)this.secretTaps=0;this.secretAt=now;if(!hit)return;
+   if(++this.secretTaps>=20){this.secretTaps=0;this.handOff(()=>this.onFreeDuels())}};this.root.addEventListener('click',this.onSecret)}
   this.saveTimer=setInterval(()=>{if(this.dirty)this.save()},5000);
  }
  // ---- saving ----
@@ -626,12 +635,26 @@ export class DuelBets{
  championPicker(b){if(b.phase!=='bet'||b.bet)return;const stake=M.championStake(this.state,b.index),pay=M.championPayout(this.state,b.index);
   this.modal(`${M.bracketName(b.index)} · Who takes it?`,`<p>Bet ${M.fmt(stake)} · the CPU with the most wins after ${M.BRACKET_ROUNDS} rounds pays ${M.fmt(pay)}.</p><div class="db-roster">${b.roster.map((d,i)=>{const s=this.seatOf(d);return `<button data-pick="${i}" ${M.canAfford(this.state,stake)?'':'disabled'}><img loading="lazy" alt="" src="${assetURL('assets/'+s.sprite)}"><span>${esc(s.name)}</span>${this.tierChip(s.label)}</button>`}).join('')}</div>`,(e,d)=>{const p=e.target.closest('[data-pick]');if(!p)return;if(b.betChampion(Number(p.dataset.pick)))d.close()})}
  exit(){this.save();this.destroy();this.onExit?.()}
- back(){const d=this.root.querySelector('.db-modal[open]');if(d){d.close();return}if(this.openBracket){this.action('close-bracket');return}this.exit()}
+ // The host takes over the screen (a Destiny Duel or Free Duels in the game's own duel screen); it reopens Shadow Betting after.
+ handOff(next){this.save();this.destroy();next()}
+ // A Destiny Duel played in the Free Duel screen ended: {winner (0 you, 1 the opponent, 2 a draw), record (from bet)}.
+ // Loading the save already refunded the stake and reset the milestone (an unfinished Destiny Duel), so the stake is taken
+ // again and the result applied by the same rules as DestinyDuel.finish.
+ settleDestiny({winner,record:p}={}){const s=this.state;if(!p||!(p.stake>=0)||![0,1,2].includes(winner))return;
+  if(!s.settings.infinite)s.coins=Math.max(0,s.coins-p.stake);s.destiny=p.k;s.destinyPlayed=(s.destinyPlayed||0)+1;
+  const won=winner===0,joins=won&&p.chosen!=null&&M.rosterWin(s,p.pickTier,p.chosen);let html,cls;
+  if(winner>1){if(!s.settings.infinite)s.coins+=p.stake;html='No winner · your bet comes back';cls=''}
+  else if(won){const pay=p.stake*M.DESTINY_PAYOUT;M.earn(s,pay);s.stats.destinyWins=(s.stats.destinyWins||0)+1;html=`Destiny! ${M.fmt(pay)} coins${joins?` · ${p.names?.[0]||''} joins your roster`:''}`;cls='good';this.boardSound('assets/sfx/perfect-chime.wav',1)}
+  else{html=`${p.names?.[1]||'The opponent'} wins · fate said no`;cls='bad';this.boardSound('assets/sfx/negation.wav',.8)}
+  if(!won)s.destiny=M.destinyMilestone(p.k-1)||M.DESTINY_FIRST-1;else s.destiny=Math.max(s.destiny||0,M.destinyMilestone(Math.floor(Math.log10(Math.max(1,s.coins))+1e-9)));
+  this.dirty=true;this.save();this.paintTotal(true);this.refreshShop();this.destinyNote={html,cls};
+  this.modal('Destiny Duel',`<div class="db-result ${cls}"><b>${esc(html)}</b></div>`)}
+ back(){const d=this.root.querySelector('.db-modal[open]');if(d){d.close();return}if(this.openBracket){this.action('close-bracket');return}if(this.onExit)this.exit()}// the standalone has nowhere to go back to
  destroy(){
   // Stakes on duels still playing come back: nothing is decided while the screen is closed.
   for(const b of this.boards)b.refund();for(const b of this.brackets)b.refund();this.save();
   clearTimeout(this.timer);clearInterval(this.saveTimer);for(const b of this.boards)b.destroy();for(const b of this.brackets)b.destroy();this.supply.close();
-  this.root.removeEventListener('click',this.onClick);this.root.removeEventListener('click',this.onTipClick);this.root.removeEventListener('pointerover',this.onTipOver);this.root.removeEventListener('error',this.onError,true);document.removeEventListener('visibilitychange',this.onVisible);this.portrait?.removeEventListener('change',this.placeMoney);removeEventListener('pagehide',this.onHide);for(const v of this.voices||[])v.pause();this.el=null;
+  this.root.removeEventListener('click',this.onClick);this.root.removeEventListener('click',this.onTipClick);this.root.removeEventListener('pointerover',this.onTipOver);this.root.removeEventListener('error',this.onError,true);this.root.removeEventListener('click',this.onSecret);if(this.destiny){this.destiny.dead=true;this.destiny.screen?.destroy();this.supply.release(this.destiny.tl)}this.applauseEl?.pause();document.removeEventListener('visibilitychange',this.onVisible);this.portrait?.removeEventListener('change',this.placeMoney);removeEventListener('pagehide',this.onHide);for(const v of this.voices||[])v.pause();this.el=null;
  }
 }
 
@@ -815,6 +838,12 @@ class DestinyDuel{
    if(b.dataset.dd==='ok'){g.state.destinyTut=true;g.dirty=true;this.el.querySelector('.db-dd-tut')?.remove();this.el.querySelector('.db-dd-bet')?.classList.remove('held');return}
    if(b.dataset.dd==='pick'&&this.phase==='intro'&&this.t>=DESTINY_INTRO&&!this.el.querySelector('.db-dd-tut'))this.bet(Number(b.dataset.seat))}}
  bet(seat){const g=this.game,s=g.state;this.stake=Math.floor(s.coins);if(!s.settings.infinite)s.coins-=this.stake;if(s.destinyOpen)s.destinyOpen.stake=this.stake;this.pick=seat;this.phase='play';g.dirty=true;g.paintTotal(true);g.boardSound('assets/sfx/shop-select.wav',.8);
+  // The game's own Free Duel screen plays it when the host has one (user, 2026-11-30 hotfix: Destiny Duels in the Free Duel UI):
+  // your duelist's deck for this tier against the other duelist's, with both characters' upgrades. Shadow Betting closes
+  // and reopens with the result (DuelBets.settleDestiny); an app closed meanwhile gets the stake back, as before.
+  if(g.onDestinyDuel){const raw=[this.tl.seats[seat],this.tl.seats[1-seat]],names=raw.map(x=>g.seatOf(x).name),mods=g.supply.modsFor(raw)||{};
+   const record={k:this.k,stake:this.stake,chosen:this.chosen??null,pickTier:this.pickTier||null,names};
+   g.handOff(()=>g.onDestinyDuel({characters:raw.map(x=>Number(x.id)),decks:raw.map(x=>g.deckList[x.id+':'+x.tier]),passives:mods.passives||'',lp:mods.lp||[8000,8000],record}));return}
   this.stage.innerHTML='<div class="db-grid n1 db-dd-grid"></div>';
   // You play your duelist (always the bottom side); the opponent is the CPU. Skip lets the CPU finish it.
   const seats=this.tl.seats.map(x=>g.seatOf(x));this.playSeats=[seats[seat],seats[1-seat]];this.pick=0;this.el.classList.add('playing');

@@ -817,3 +817,9 @@
 @media (orientation:portrait){.db-pl-card{flex-direction:column}.db-pl-card>img{align-self:center}}
 .db-pl-hand{justify-content:flex-start}.db-pl-hand button:first-child{margin-left:auto}.db-pl-hand button:last-child{margin-right:auto}
 .db-destiny.playing .db-pl-bar{margin-right:76px}
+/* Standalone app notes and update bar (idle-bets-standalone.js) */
+.sb-update{position:fixed;left:50%;bottom:14px;translate:-50% 0;z-index:100;padding:10px 18px;border-radius:8px;border:2px solid #f2cf83;background:#3a2410;color:#f2cf83;font:700 14px Arial,sans-serif;box-shadow:0 6px 24px #000c;cursor:pointer}
+.sb-note{cursor:default;z-index:2000}
+/* Destiny Duel in the Free Duel screen: Skip, bottom right (mobile.js destinySkipButton) */
+.destiny-skip{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:900;padding:6px 16px;border-radius:6px;border:1px solid #f2cf83aa;background:#102732e6;color:#f2cf83;font:700 14px Arial,sans-serif;cursor:pointer}
+.destiny-skip:hover{background:#1d3b47;border-color:#f2cf83}

@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.1",
+   "date": "2026-11-30",
+   "notes": {
+    "en": [
+     "Destiny Duels now play in the game's full duel screen: you duel as your duelist against the other duelist of that tier. Skip (bottom right) lets the CPU finish."
+    ],
+    "de": [
+     "Schicksalsduelle laufen jetzt im vollständigen Duellbildschirm des Spiels: Du duellierst dich als dein Duellant gegen den anderen Duellanten dieser Stufe. Mit „Überspringen“ (unten rechts) spielt die CPU es zu Ende."
+    ],
+    "es": [
+     "Los Duelos del Destino ahora se juegan en la pantalla de duelo completa del juego: te bates en duelo como tu duelista contra el otro duelista de ese nivel. Saltar (abajo a la derecha) deja que la CPU lo termine."
+    ],
+    "fr": [
+     "Les Duels du Destin se jouent désormais dans l’écran de duel complet du jeu : vous affrontez l’autre duelliste de ce niveau avec le vôtre. Passer (en bas à droite) laisse l’ordinateur finir."
+    ],
+    "it": [
+     "I Duelli del Destino ora si giocano nella schermata di duello completa del gioco: duelli con il tuo duellante contro l’altro duellante di quel livello. Salta (in basso a destra) fa finire il duello alla CPU."
+    ],
+    "pt": [
+     "Os Duelos do Destino agora são jogados na tela de duelo completa do jogo: você duela como seu duelista contra o outro duelista desse nível. Pular (canto inferior direito) deixa a CPU terminar."
+    ],
+    "ja": [
+     "運命のデュエルがゲーム本来のデュエル画面で遊べるようになりました。選んだデュエリストとして、同じティアのもう一人と戦います。右下の「スキップ」でCPUが最後まで進めます。"
+    ],
+    "ko": [
+     "운명의 듀얼을 이제 게임의 정식 듀얼 화면에서 플레이합니다. 고른 듀얼리스트로 같은 티어의 다른 듀얼리스트와 싸웁니다. 오른쪽 아래 건너뛰기를 누르면 CPU가 끝냅니다."
+    ],
+    "zh": [
+     "命运决斗现在在游戏完整的决斗画面中进行：你以所选决斗者的身份，与同一等级的另一名决斗者对战。右下角的“跳过”可让CPU完成决斗。"
+    ]
+   }
+  },
+  {
    "version": "1.0",
    "date": "2026-11-29",
    "notes": {

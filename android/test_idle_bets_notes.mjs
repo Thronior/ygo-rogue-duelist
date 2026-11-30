@@ -19,7 +19,7 @@ for(const e of source.entries){assert.match(e.version,/^\d+\.\d+$/,'version 1.0,
  for(const l of LANGS){assert.ok(Array.isArray(e.notes[l])&&e.notes[l].length===e.notes.en.length,`${e.version}: ${l} has every line`);for(const line of e.notes[l])assert.ok(line.trim())}}
 assert.deepEqual(source.entries.map(e=>e.date),[...source.entries.map(e=>e.date)].sort().reverse(),'newest first');
 assert.equal(new Set(source.entries.map(e=>e.version)).size,source.entries.length,'versions are unique');
-const today=source.entries[0].notes.en.join(' ');
+const today=source.entries.find(e=>e.version==='1.0').notes.en.join(' ');// v1.0 (2026-11-29)
 for(const w of ['Language','Cloud save','Sound','Destiny','tutorial','Full screen'])assert.ok(today.includes(w),'the first entry covers: '+w);
 
 // ---- pure rules ----
