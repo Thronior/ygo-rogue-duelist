@@ -51,8 +51,7 @@ def build(out,cache=None,version=None,itch=False):
  # The loading screen shows Shadow Betting, not the game's logo (styles in sb-mode.css: the page's CSP allows only files).
  text=text.replace('<img class="game-logo" src="assets/rogue-duelist-logo.png" alt="Yu-Gi-Oh: Rogue Duelist">','<img class="game-logo sb-logo" src="assets/menu/83241722.jpg" alt=""><h1 class="sb-title">Shadow Betting</h1>')
  text=text.replace('Preparing the offline campaign…','Starting Shadow Betting…').replace('</head>','<link rel="stylesheet" href="sb-mode.css"></head>',1)
- (out/'sb-mode.css').write_text('.sb-logo{width:min(220px,46vw);height:auto;aspect-ratio:1;object-fit:cover;border-radius:14px;box-shadow:0 8px 30px #000a}.sb-title{margin:.4em 0 .2em;font:400 clamp(30px,7vw,54px)/1 Georgia,serif;letter-spacing:.08em;color:#f2cf83;text-align:center;text-transform:uppercase}.startup-loading .loading-wizard{display:none}
-',encoding='utf8')
+ (out/'sb-mode.css').write_text('.sb-logo{width:min(220px,46vw);height:auto;aspect-ratio:1;object-fit:cover;border-radius:14px;box-shadow:0 8px 30px #000a}.sb-title{margin:.4em 0 .2em;font:400 clamp(30px,7vw,54px)/1 Georgia,serif;letter-spacing:.08em;color:#f2cf83;text-align:center;text-transform:uppercase}.startup-loading .loading-wizard{display:none}\n',encoding='utf8')
  page.write_text(text,encoding='utf8')
  manifest=out/'manifest.webmanifest'
  if manifest.is_file():
