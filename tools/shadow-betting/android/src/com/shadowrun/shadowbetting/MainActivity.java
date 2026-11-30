@@ -52,12 +52,16 @@ public final class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {
                 Uri uri = r.getUrl(); String path = uri.getPath();
                 try {
+                    // Other https sites (the cloud save Worker, GitHub's update check, the game's online services) load
+                    // normally, as in the game's own app; everything else is served from the APK.
+                    if (!HOST.equals(uri.getHost()) && "https".equals(uri.getScheme())) return null;
                     if (!bundled(uri) || path == null || path.contains("..") || path.contains("\\")) throw new IOException("Blocked");
                     path = path.substring(1); if (path.isEmpty()) path = "index.html";
                     String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                     String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                     if (ext.equals("js") || ext.equals("mjs")) mime = "text/javascript";
                     if (ext.equals("json")) mime = "application/json";
+                    if (ext.equals("wasm")) mime = "application/wasm";// Python (Pyodide) since v1.1: the game's app runs Shadow Betting
                     if (ext.equals("ttf")) mime = "font/ttf";
                     if (ext.equals("m4a")) mime = "audio/mp4";
                     if (mime == null) mime = "application/octet-stream";
@@ -79,11 +83,13 @@ public final class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immersive(); }
     // In the background the page is hidden (music stops, the game saves) and its timers pause.
-    @Override protected void onPause() { if (web != null) { web.onPause(); web.pauseTimers(); } super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) { web.resumeTimers(); web.onResume(); } }
+    // The game's sounds pause and resume with the app too (window.suspendAudio / resumeAudio, as in the game's own app).
+    @Override protected void onPause() { if (web != null) { web.evaluateJavascript("window.suspendAudio && window.suspendAudio()", null); web.onPause(); web.pauseTimers(); } super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) { web.resumeTimers(); web.onResume(); web.evaluateJavascript("window.resumeAudio && window.resumeAudio()", null); } }
     /** Back closes an open window (settings, stats, shop tip); with none open it leaves the app. */
     @Override public void onBackPressed() {
-        web.evaluateJavascript("(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();if(d){d.close();return 'stay'}return 'exit'})()", value -> { if ("\"exit\"".equals(value)) finish(); });
+        // Since v1.1 the game's app runs Shadow Betting: in a Destiny Duel or Free Duels, Back is the game's own (duel options).
+        web.evaluateJavascript("(()=>{const s=window.shadowTest&&window.shadowTest.screen&&window.shadowTest.screen();if(s&&s!=='duel-bets'&&window.androidBack){window.androidBack();return 'stay'}const d=[...document.querySelectorAll('dialog[open]')].pop();if(d){d.close();return 'stay'}return 'exit'})()", value -> { if ("\"exit\"".equals(value)) finish(); });
     }
     @Override protected void onDestroy() { if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
 }

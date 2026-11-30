@@ -8,7 +8,8 @@ export const effectLevel=(audio,volume)=>audio?.get('mute')?0:Math.max(0,Math.mi
 export const SAVE_KEY='ygo-duel-bets-v1';
 export const BOARD_MAX=9,BRACKET_MAX=9,BRACKET_ROUNDS=4,ROSTER_SIZE=9;
 // Test switch for this branch: the settings window offers "Infinite money". Turn off before merging.
-export const DEV_TOOLS=true;
+// Off in every build (the game's v0.2.49 shipped it on: Settings showed "Infinite money"). Local test copies flip it.
+export const DEV_TOOLS=false;
 
 // The league each board slot plays in. Slot 2 is "The Big Leagues" by request.
 // Brackets climb in prestige (and stakes) from the first to the ninth.
