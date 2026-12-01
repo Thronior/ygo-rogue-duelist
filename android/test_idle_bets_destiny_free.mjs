@@ -63,7 +63,7 @@ function settle(winner,{chosen=12,pickTier=null}={}){
 // ---- the game's side (mobile.js): the Free Duel screen plays it, Skip lets the CPU finish ----
 {const root=new URL('../../../../android/web/mobile.js',import.meta.url),local=new URL('./web/mobile.js',import.meta.url);const file=fs.existsSync(root)?root:local;const js=fs.readFileSync(file,'utf8');
  if(js.includes('startDestinyDuel')){
-  assert.match(js,/function startDestinyDuel\(\{characters,decks,passives='',lp=\[8000,8000\],record\}\)\{[^\n]*startSandbox\(\{characters,decks,relics:\[\[\],\[\]\],destiny:\{passives,lp,record\}\}\)/,'Destiny Duels start a Free Duel with both decks');
+  assert.match(js,/function startDestinyDuel\(\{characters,decks,passives='',lp=\[8000,8000\],record(,perf=false(,fps=0)?)?\}\)\{[^\n]*startSandbox\(\{characters,decks,relics:\[\[\],\[\]\],destiny:\{passives,lp,record(,perf:!!perf(,fps:Number\(fps\)\|\|0)?)?\}\}\)/,'Destiny Duels start a Free Duel with both decks');// perf, fps: Performance mode and FPS Cap (2026-12-01)
   assert.ok(js.includes("relics.passives+(setup.destiny?.passives?"),'with the characters\' upgrades');assert.ok(js.includes('const lps=setup.destiny?.lp||[8000,8000]'),'and their LP');
   assert.ok(js.includes("await openDuelBets({destinyResult:{winner,record}})"),'the result goes back to Shadow Betting');
   assert.ok(!/destinySkipButton|sandbox-skip|skipSandbox/.test(js),'no Skip in Destiny Duels (user, 2026-11-30)');

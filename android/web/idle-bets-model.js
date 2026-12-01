@@ -128,6 +128,11 @@ export const ITEMS=[
  I('open9',8,'Board 9: '+LEAGUES[8],32012841,20,1,'opener',{max:1,text:()=>`Opens board 9. Nine boards become your first bracket.`,show:s=>s.boards>=8&&lvl(s,'calls8')>=1}),
  calls(9),
  I('purse',9,"Champion's Purse",72989439,2,ITEM_GROWTH,'simple',{text:()=>'+50% to bracket champion payouts.',show:s=>s.brackets>=1}),
+ // Fair Fight and Champion's Stage (Discord #betting-feedback, 2026-12-01: many upgraded characters made the duels you bet on
+ // harder): one-time Automation switches, ON/OFF like the others. Priced in the Automation ladder: Fair Fight after Loyal
+ // Backer (set 7, about 49B), Champion's Stage after Auto Champion Bet at twice its price (about 3Qa).
+ I('fairfight',7,'Fair Fight',34029630,40,1,'opener',{max:1,keep:true,text:()=>'In a duel you bet on, the duelist you did not back plays without their character upgrades.',show:s=>s.boards>=7}),
+ I('champstage',9,"Champion's Stage",72989439,4000,1,'opener',{max:1,keep:true,text:()=>'In a bracket with a champion bet, only your champion pick plays with their character upgrades.',show:s=>s.brackets>=1}),
  I('autochamp',9,'Auto Champion Bet',72989439,2000,1,'opener',{max:1,keep:true,text:()=>'Places the champion bet for you when a bracket opens for betting.',show:s=>s.brackets>=1}),
  I('bracket',9,'New Bracket',12580477,1,1,'opener',{max:BRACKET_MAX-1,text:l=>`Opens the ${bracketName(l+2)}: nine more boards at higher stakes.`,maxText:'All nine brackets are open.',show:s=>s.brackets>=1}),
 ];
@@ -137,9 +142,9 @@ const ART={tier1:"Underdog's Banner",tier2:"Warrior's Vow",tier3:'Lone Champion'
  autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',cheer_tap:'Good Spirits',cheer_auto:'Kindred Bond',cheer_long:'Second Wind',cheer_keep:'Silver Halo',cheer_coin:'Golden Receipt',cheer_cheat:'Ten-thousand Hands',cheer_burn:'Lightning Fire',cheer_mend:'Healing Echo',cheer_draw:'Bottomless Draw',stinker:'Straw Doll',
  open3:'Treasure Map',fee_spell:'Magician Staff',fee_trap:'Trap Weaver',highroller:'Bottomless Purse',open4:'Booster Box',fee_fusion:'Fusion Chamber',
  fee_damage:'Burn Proficiency',open5:'Golden Receipt',deckout:'Starving Library',fee_heal:'Healing Spring',open6:'Merchant Sigil',special:'Premature Triumph',flawless:'Life Shield',
- open7:'Golden Scale',longgame:'Ominous Clock',open8:"Collector's Stamp",blitz:'Reckless Spear',open9:'Champion Trophy',purse:'Loaded Purse',bracket:'Twin Banner',autochamp:'Divine Gambler'};
+ open7:'Golden Scale',longgame:'Ominous Clock',open8:"Collector's Stamp",blitz:'Reckless Spear',open9:'Champion Trophy',purse:'Loaded Purse',bracket:'Twin Banner',autochamp:'Divine Gambler',fairfight:'Broken Seal',champstage:'Necrovalley Throne'};
 // Shop sections, in order. Every item belongs to one.
-export const CATEGORIES=[['Payouts',/^(calls\d|highroller|purse)$/],['Card Fees',/^(fee_.*|exodia|stinker|deckout|special|flawless|longgame|blitz)$/],['CPU Tiers',/^(tier[123]|endless)$/],['Characters',/^char_/],['Automation',/^(speed|autobet|scout|betpay|betfav|autochamp)$/],['Cheer',/^cheer_/],['Expansion',/^(open\d|bracket)$/]];
+export const CATEGORIES=[['Payouts',/^(calls\d|highroller|purse)$/],['Card Fees',/^(fee_.*|exodia|stinker|deckout|special|flawless|longgame|blitz)$/],['CPU Tiers',/^(tier[123]|endless)$/],['Characters',/^char_/],['Automation',/^(speed|autobet|scout|betpay|betfav|autochamp|fairfight|champstage)$/],['Cheer',/^cheer_/],['Expansion',/^(open\d|bracket)$/]];
 // The shop's two tab rows (user: Characters on the second line).
 // Jackpots and finishes live in Card Fees (user, 2026-11-26).
 export const TAB_ROWS=[['Payouts','Card Fees','CPU Tiers','Cheer'],['Characters','Automation','Expansion']];
@@ -199,7 +204,7 @@ export const START_COINS=5;
 // First-time guide (Discord 2026-11-26, Nori: a pointing-hand helper like the main game's): 0 point at a duelist,
 // 1 point at an affordable upgrade, 2 done.
 export const GUIDE_DONE=2;
-export function newState(){return {v:1,coins:START_COINS,earned:0,spent:0,items:{fee_summon:1},boards:1,brackets:0,stats:{bets:0,correct:0,slots:{},exodia:0,destiny:0,champions:0},settings:{fx:'full',infinite:false,off:{}},brackets_saved:[],deckStats:{},guide:0,stars:0,tree:{},regresses:0,chars:{},lifetime:0,destiny:DESTINY_FIRST-1,destinyTut:false,roster:{},slots:{},rosterPicks:0,destinyPlayed:0,rosterInit:true,debugUsed:false}}
+export function newState(){return {v:1,coins:START_COINS,earned:0,spent:0,items:{fee_summon:1},boards:1,brackets:0,stats:{bets:0,correct:0,slots:{},exodia:0,destiny:0,champions:0},settings:{fx:'full',infinite:false,off:{}},brackets_saved:[],deckStats:{},guide:0,stars:0,tree:{},regresses:0,chars:{},lifetime:0,destiny:DESTINY_FIRST-1,destinyTut:false,roster:{},slots:{},rosterPicks:0,destinyPlayed:0,rosterInit:true,debugUsed:false,sleeves:[],charSleeve:{}}}
 const num=(x,d=0)=>Number.isFinite(Number(x))?Number(x):d;
 export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')return s;
  s.coins=Math.max(0,num(raw.coins,START_COINS));s.earned=Math.max(0,num(raw.earned));s.spent=Math.max(0,num(raw.spent));
@@ -208,7 +213,7 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  if(s.boards<BOARD_MAX)s.brackets=0;else s.brackets=Math.max(1,s.brackets);
  for(const k of ['bets','correct','exodia','destiny','champions'])s.stats[k]=Math.max(0,Math.floor(num(raw.stats?.[k])));
  for(const [k,v] of Object.entries(raw.stats?.slots||{}))if(/^\d$/.test(k))s.stats.slots[k]=Math.max(0,Math.floor(num(v)));
- if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=debugAllowed&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet','destiny'])if(raw.settings?.off?.[k])s.settings.off[k]=true;
+ if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=debugAllowed&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet','destiny','fairfight','champstage'])if(raw.settings?.off?.[k])s.settings.off[k]=true;if(raw.settings?.noCoins)s.settings.noCoins=true;if(raw.settings?.perf)s.settings.perf=true;{const f=Math.round(Number(raw.settings?.fps)/10)*10;if(f>=30&&f<120)s.settings.fps=f}// Performance mode (idle-bets.js perf()); FPS Cap (fps(), none = 120)
  if(raw.deckStats&&typeof raw.deckStats==='object')for(const [k,v] of Object.entries(raw.deckStats))if(/^\d+:\d+$/.test(k)&&Array.isArray(v)&&v.length===4)s.deckStats[k]=v.map(x=>Math.max(0,Math.floor(num(x))));
  // Character wins come from the deck stats (older saves had no separate count).
  s.charWins={};for(const [k,v] of Object.entries(s.deckStats))addCharWin(s,Number(k.split(':')[0]),v[1]);
@@ -227,6 +232,10 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  s.roster={};for(const t of ROSTER_TIERS){const a=raw.roster?.[t];if(Array.isArray(a))s.roster[t]=[...new Set(a.map(Number).filter(Number.isFinite))]}
  s.slots={};for(const t of ROSTER_TIERS){const v=Math.floor(num(raw.slots?.[t]));if(v>0)s.slots[t]=v}
  s.rosterPicks=Math.max(0,Math.min(ROSTER_TIERS.length,Math.floor(num(raw.rosterPicks))));s.destinyPlayed=Math.max(0,Math.floor(num(raw.destinyPlayed)));s.rosterInit=!!raw.rosterInit;s.regresses=Math.max(0,Math.floor(num(raw.regresses)));s.lifetime=Math.max(0,num(raw.lifetime));s.debugUsed=!!raw.debugUsed||!!raw.settings?.infinite;
+ // Card sleeves bought here and each roster character's choice (2026-12-01); unknown or unowned choices fall back to the normal back.
+ if(Array.isArray(raw.sleeves))s.sleeves=[...new Set(raw.sleeves.map(String).filter(sleeveKeyOk))].slice(0,400);
+ earnSleeves(s);
+ if(raw.charSleeve&&typeof raw.charSleeve==='object')for(const [id,k] of Object.entries(raw.charSleeve))if(/^(\d+|uc)$/.test(id)&&sleeveKeyOk(String(k))&&sleeveOwned(s,String(k)))s.charSleeve[id]=String(k);
  // Seed Money used to have 4 levels; levels past the first are Nest Egg now (the root node, 2026-11-26).
  const rt={...(raw.tree&&typeof raw.tree==='object'?raw.tree:{})};if(num(rt.seed)>1){rt.nest=Math.max(num(rt.nest),num(rt.seed)-1);rt.seed=1}
  for(const n of TREE){const v=Math.floor(num(rt[n.id]));if(v>0)s.tree[n.id]=Math.min(v,n.max)}
@@ -263,6 +272,58 @@ export function buySlot(s,t){if(!slotsUnlocked(s)||!ROSTER_TIERS.includes(t))ret
 export function rosterAdd(s,t,id){id=Number(id);if(!ROSTER_TIERS.includes(t)||openSlots(s,t)<1||rosterOf(s,t).includes(id))return false;((s.roster??={})[t]??=[]).push(id);return true}
 // A Destiny Duel pick that won: the duelist joins that tier and the next pick moves to the next tier.
 export function rosterWin(s,t,id){if(rosterPickTier(s)!==t)return false;s.rosterPicks=(s.rosterPicks||0)+1;return rosterAdd(s,t,id)}
+
+// ---- Card sleeves for roster characters (user, 2026-12-01: "make them selectable in the character roster and make them cost
+// money to unlock with the more difficult achievements in the main game costing more money to unlock than the easier ones.
+// The cheapest sleeves should be 1M, the most expensive 1Qu"). The main game's sleeves (sleeves.js keys: a card sleeve id
+// from data/card-sleeves.json, or a playable character's index as digits for a duelist sleeve) are bought here with Shadow
+// Betting money, never with main-game progress, and each roster character's page picks the sleeve their cards show on the
+// boards. Shadow Betting has no "Qu": its 1e15 is "Qa" (SUFFIX below), so the dearest sleeve is 1Qa = 1e15.
+// Price tiers, hand-ordered from how hard each sleeve's main-game unlock is (no global unlock rates exist to rank them):
+// tier k costs 10^(6+k), log-even from 1M (tier 0) to 1Qa (tier 9). Bought sleeves and the choices are permanent unlocks,
+// like the roster: they survive Regress (startRun keeps them); only Reset clears them. No Haggler discount.
+export const SLEEVE_MIN=1e6,SLEEVE_MAX=1e15;
+export const SLEEVE_FREE=['rogue-duelist','millennium-trials'];// everyone's from the start in the main game: free here too
+const SLEEVE_TIERS=[
+ // 0 · 1M: one ordinary duel or the tutorial
+ ['kuriboh','blue-eyes-white-dragon','thousand-dragon','petit-dragon','ojama-yellow','dark-magician','harpie-lady-1','red-eyes-black-dragon','flame-swordsman'],
+ // 1 · 10M: a few duels' worth, or one less common finish
+ ['jar-of-greed','gaia-the-fierce-knight','inaba-white-rabbit','marshmallon','thousand-dragon-2','blue-eyes-white-dragon-2','dark-magician-girl-2','mokey-mokey','mudora','man-eater-bug'],
+ // 2 · 100M: two run wins, small lifetime counts, deck-specific feats
+ ['twin-headed-thunder-dragon','change-of-heart','dark-magician-girl','dark-magician-2','celtic-guardian','ancient-golem','thousand-dragon-3','insect-queen','mobius-the-frost-monarch','embodiment-of-apophis','happy-lover','summoned-skull','time-wizard','black-luster-soldier','monster-reborn','pot-of-greed-2','harpie-lady-sisters','scapegoat','obelisk-the-tormentor','polymerization-2','kozaky','nimble-momonga'],
+ // 3 · 1B: rarer one-duel feats, mid lifetime counts, boss rematches, one-run conditions
+ ['dark-magician-3','celtic-guardian-2','ancient-golem-2','thousand-dragon-4','red-eyes-black-dragon-2','harpie-lady-2','black-luster-soldier-2','polymerization','penguin-soldier','sasuke-samurai','sasuke-samurai-2','slate-warrior','magician-of-faith','the-inexperienced-spy','delinquent-duo','super-robolady','morphing-jar','mask-of-dispel','castle-of-dark-illusions','masked-beast-des-gardius','orgoth-the-relentless','pumpking-the-king-of-ghosts','thunder-dragon','gogiga-gagagigo','jinzo','gearfried-the-iron-knight','gemini-elf','xyz-dragon-cannon','petit-angel','jerry-beans-man','toon-world','necrovalley','raigeki','heavy-storm','mirror-force','chaos-emperor-dragon-envoy-of-the-end','magic-cylinder','meteor-black-dragon','black-skull-dragon','blue-eyes-ultimate-dragon','dark-necrofear','vampire-genesis','gandora-the-dragon-of-destruction','fortress-whale','swords-of-revealing-light'],
+ // 4 · 10B: big boss monsters on the field, long lifetime counts, odd decks, CL -1
+ ['celtic-guardian-3','harpie-lady-3','relinquished','polymerization-3','nightmare-penguin','super-roboyarou','book-of-moon','allure-of-darkness','sasuke-samurai-4','buster-blader','time-wizard-2','mokey-mokey-2','mokey-mokey-smackdown','xyz-dragon-cannon-2','spirit-reaper','watapon','petit-moth','gravekeepers-visionary','guardian-angel-joan','shinato-king-of-a-higher-plane','valkyrion-the-magna-warrior','big-shield-gardna','pot-of-greed','banisher-of-the-light','destiny-board','barrel-dragon','card-of-sanctity','gate-guardian','five-headed-dragon','exodia-necross','dark-magician-of-chaos','horus-the-black-flame-dragon-lv8','ultimate-insect-lv7','slifer-the-sky-dragon','obnoxious-celtic-guard'],
+ // 5 · 100B: Exodia, late-boss rematches, 10 duelists, several Tag or CL -1 runs, Loop 3
+ ['black-luster-soldier-3','xyz-dragon-cannon-3','gemini-elf-2','baby-dragon','dark-ruler-ha-des','divine-serpent-geh','exodia-the-forbidden-one','black-luster-soldier-envoy-of-the-beginning','saggi-the-dark-clown','la-jinn','lava-golem','millennium-golem','the-seal-of-orichalcos','cosmo-queen'],
+ // 6 · 1T: 15-20 duelists, CL 2+ with 5, 75-100 relic fusions, 60-turn wins
+ ['xyz-dragon-cannon-4','vw-tiger-catapult','perfectly-ultimate-great-moth','dark-paladin','dark-paladin-2','dark-magician-knight'],
+ // 7 · 10T: a Challenge Level 6 run (every duelist sleeve, SLEEVE_DUELIST_TIER), 30 duelists, 150 relic fusions
+ ['vwxyz-dragon-catapult-cannon','blue-eyes-shining-dragon'],
+ // 8 · 100T: every duelist, three different Divine-Beasts at once
+ ['dragon-master-knight','the-winged-dragon-of-ra'],
+ // 9 · 1Qa: CL 6 with every duelist
+ ['rainbow']];
+// Earned, never sold (user, 2026-12-01: Solid Gold "100T like the main game"): owned once this save's lifetime earnings reach
+// 100T, the measure the main game's rule is told (sleeveLifetime: a save that ever used debug money never earns it). Once
+// earned it is written into s.sleeves (earnSleeves), so it stays through Regress, Reset aside.
+const SLEEVE_EARNED=new Map([['solid-gold',s=>sleeveLifetime(s)>=SLEEVE_LIFETIME]]);
+export const sleeveEarnedOnly=key=>SLEEVE_EARNED.has(String(key??''));
+export function earnSleeves(s){const added=[];for(const [k,ok] of SLEEVE_EARNED)if(ok(s)&&!(s.sleeves||[]).includes(k)){(s.sleeves??=[]).push(k);added.push(k)}return added}
+export const SLEEVE_DUELIST_TIER=7,SLEEVE_TIER_COUNT=SLEEVE_TIERS.length;
+const SLEEVE_TIER_OF=new Map(SLEEVE_TIERS.flatMap((ids,t)=>ids.map(id=>[id,t])));
+export const sleeveKeyOk=k=>typeof k==='string'&&/^(\d{1,4}|[a-z0-9-]{1,64})$/.test(k);
+const isDuelistSleeve=k=>/^\d+$/.test(k);
+// -1 free, 0-9 a price tier, null unknown (a sleeve added to the game later and not ranked here: not sold).
+export function sleeveTier(key){key=String(key??'');if(!sleeveKeyOk(key))return null;if(SLEEVE_FREE.includes(key))return -1;if(isDuelistSleeve(key))return SLEEVE_DUELIST_TIER;return sleeveEarnedOnly(key)?SLEEVE_TIERS.length-1:SLEEVE_TIER_OF.get(key)??null}// earned ones sort with the top tier
+export const sleeveTierPrice=t=>t<0?0:SLEEVE_MIN*10**t;
+export function sleevePrice(key){const t=sleeveTier(key);return t==null||sleeveEarnedOnly(key)?null:sleeveTierPrice(t)}// null: not for sale
+export const sleeveOwned=(s,key)=>{key=String(key??'');return sleeveTier(key)===-1||(s.sleeves||[]).includes(key)||!!SLEEVE_EARNED.get(key)?.(s)};
+export function buySleeve(s,key){key=String(key??'');const p=sleevePrice(key);if(p==null||sleeveOwned(s,key))return false;if(!spend(s,p))return false;(s.sleeves??=[]).push(key);return true}
+// A roster character's sleeve (Ultimate Collectors share one page, so one choice). '' or null: the normal card back.
+export function setCharSleeve(s,id,key){const c=charKey(id);key=key==null?'':String(key);if(key&&!sleeveOwned(s,key))return false;s.charSleeve??={};if(key)s.charSleeve[c]=key;else delete s.charSleeve[c];return true}
+export const charSleeve=(s,id)=>{const k=s.charSleeve?.[charKey(id)];return k&&sleeveOwned(s,k)?k:null};
 
 // ---- Destiny Duel (user, 2026-11-26): the first time your coins reach each power of 100 up to 100M (100, 10K, 1M, 100M),
 // then each power of 1000 after it (100B, 100T, ...), a forced duel where you bet everything you hold on one duelist; a
@@ -348,7 +409,10 @@ export const tierRank=label=>TIER_RANK[label]??2;
 // What backing this duelist pays you if they win: the correct call plus their character Payout, raised by their tier's
 // upgrade (Payout Sense; user, 2026-11-27: "whichever duelist would gain you the most from payout upgrades + tier upgrades").
 export const winValue=(s,seat,level=1,slot=1)=>{if(!seat)return 0;const it=seat.id!=null&&upgraded(s,seat.id,seat.label)?(CHAR_ITEM[seat.id]||'char_'+seat.id):null;
- return (correctPayout(s,slot,level)+(it?charWinPay(s,seat.id,lvl(s,it)):0))*(1+tierPct(s,tierKey(seat.label||''))/100)};
+ return withTierBonus(s,{winner:0,winnerTier:seat.label||''},{total:correctPayout(s,slot,level)+(it?charWinPay(s,seat.id,lvl(s,it)):0),parts:[]}).total};
+// The board header's "win" (Discord, 2026-12-01: "should actually reflect how much you'd be winning exactly, with the character
+// and tier bonuses applied"): winValue for the backed duelist; before a pick, both duelists' values, lowest first.
+export const winRange=(s,seats,level=1,slot=1)=>{const v=(seats||[]).filter(Boolean).map(x=>winValue(s,x,level,slot));return v.length?[Math.min(...v),Math.max(...v)]:[correctPayout(s,slot,level),correctPayout(s,slot,level)]};
 export function autoPick(s,seats,random=Math.random,{level=1,slot=1}={}){
  // Fan Club: back the character you upgraded; if both are, the one with the higher Payout level.
  const fan=seats.map(x=>x&&upgraded(s,x.id,x.label)&&charUps(s,x.id).fan&&!charUps(s,x.id).fanOff?1+lvl(s,CHAR_ITEM[x.id]||'char_'+x.id):0);if(fan[0]!==fan[1])return fan[0]>fan[1]?0:1;
@@ -530,7 +594,7 @@ export const nodeOpen=(s,n)=>!n.req||tl(s,n.req[0])>=n.req[1];
 export function buyNode(s,id){const n=TREE_BY[id],l=tl(s,id);if(!n||l>=n.max||!nodeOpen(s,n))return false;const c=n.cost(l);if(s.stars<c)return false;s.stars-=c;s.tree[id]=l+1;return true}
 // A new run with the tree's start-with nodes; stars, the tree, records, stats and settings carry over.
 export function startRun(s){
- const keep={tierTip:s.tierTip,tips:s.tips,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,debugUsed:s.debugUsed,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
+ const keep={tierTip:s.tierTip,tips:s.tips,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,debugUsed:s.debugUsed,sleeves:s.sleeves,charSleeve:s.charSleeve,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
  const n=Object.assign(newState(),keep);n.coins=startCoins(tl(s,'seed')&&1+tl(s,'nest'));
  const fees=3*tl(s,'kit');if(fees)for(const it of ITEMS)if(/^fee_/.test(it.id)&&it.set<=1)n.items[it.id]=Math.max(n.items[it.id]||0,fees);
  const boards=1+tl(s,'pass');for(let k=2;k<=boards;k++)n.items['open'+k]=1;n.boards=boards;
@@ -579,6 +643,10 @@ export function buyCharUp(s,id,kind,which=null){const key=charKey(id),u=s.chars[
 // the user, Discord 2026-11-26).
 export const SPOT_STEP=.6;
 export const charWeight=(s,id)=>1+SPOT_STEP*(charUps(s,id).spot||0);
+// Which of a duel's two characters play with their upgrades (ids: the character id, or null when not upgraded).
+// ctx.pick (the seat you bet on): with Fair Fight on, the other seat plays without upgrades. ctx.champion (the character id
+// of your bracket champion bet): with Champion's Stage on, everyone else plays without upgrades.
+export function upgradeIds(s,ids,{pick=null,champion=null}={}){return ids.map((id,p)=>id==null?null:(pick!=null&&p!==pick&&isOn(s,'fairfight'))||(champion!=null&&Number(id)!==Number(champion)&&isOn(s,'champstage'))?null:id)}
 // What a duel between these two characters is played with: starting LP and the passive script for both seats.
 // sig is '' when nothing applies, so plain duels keep sharing the library.
 export function duelMods(s,ids){const ups=ids.map(id=>charUps(s,id)),keys=ids.map(charKey);

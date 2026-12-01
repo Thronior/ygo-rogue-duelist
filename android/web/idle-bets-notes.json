@@ -2,6 +2,84 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.3",
+   "date": "2026-12-01",
+   "notes": {
+    "en": [
+     "Card sleeves: Pick a sleeve for every duelist in your roster. Buy them with your winnings, from 1M to 1Qa for the rarest.",
+     "Performance mode: Only the attack arrows and activated cards move. Much lighter on slower phones.",
+     "FPS Cap: Shadow Betting now has its own frame cap, separate from the main game.",
+     "Two new upgrades: Fair Fight and Champion's Stage in Automation keep other duelists' upgrades out of your bets.",
+     "Exact winnings: The win shown on each board is now exactly what you get, bonuses included.",
+     "Small things: A Coin sounds switch, the close button always on the right, and a one-line flag language picker."
+    ],
+    "de": [
+     "Kartenhüllen: Wähle eine Hülle für jeden Duellanten in deinem Kader. Kaufe sie mit deinen Gewinnen, von 1M bis 1Qa für die seltensten.",
+     "Leistungsmodus: Nur noch Angriffspfeile und aktivierte Karten bewegen sich. Viel leichter für langsamere Handys.",
+     "FPS-Limit: Shadow Betting hat jetzt ein eigenes Bildratenlimit, getrennt vom Hauptspiel.",
+     "Zwei neue Upgrades: Fairer Kampf und Bühne des Champions unter Automatik halten die Upgrades anderer Duellanten aus deinen Wetten heraus.",
+     "Exakte Gewinne: Der Gewinn auf jedem Brett ist jetzt genau das, was du bekommst, Boni inklusive.",
+     "Kleinigkeiten: Ein Schalter für Münzgeräusche, der Schließen-Knopf immer rechts und eine einzeilige Sprachauswahl mit Flaggen."
+    ],
+    "es": [
+     "Fundas de carta: Elige una funda para cada duelista de tu plantel. Cómpralas con tus ganancias, desde 1M hasta 1Qa las más raras.",
+     "Modo de rendimiento: Solo se mueven las flechas de ataque y las cartas activadas. Mucho más ligero en móviles lentos.",
+     "Límite de FPS: Shadow Betting ahora tiene su propio límite de FPS, aparte del juego principal.",
+     "Dos mejoras nuevas: Duelo justo y Escenario del campeón en Automatización dejan las mejoras de otros duelistas fuera de tus apuestas.",
+     "Ganancias exactas: La ganancia de cada mesa es ahora exactamente lo que recibes, bonificaciones incluidas.",
+     "Detalles: Un interruptor de Sonidos de monedas, el botón de cerrar siempre a la derecha y un selector de idioma con banderas en una línea."
+    ],
+    "fr": [
+     "Protège-cartes de carte: Choisissez un protège-cartes pour chaque duelliste de votre équipe. Achetez-les avec vos gains, de 1M à 1Qa pour les plus rares.",
+     "Mode performance: Seules les flèches d'attaque et les cartes activées bougent. Bien plus léger sur les téléphones lents.",
+     "Limite de FPS: Shadow Betting a désormais sa propre limite d'images, séparée du jeu principal.",
+     "Deux nouvelles améliorations: Combat loyal et Scène du champion dans Automatisation écartent les améliorations des autres duellistes de vos paris.",
+     "Gains exacts: Le gain affiché sur chaque table est désormais exactement ce que vous touchez, bonus compris.",
+     "Petits plus: Un interrupteur Sons des pièces, le bouton de fermeture toujours à droite et un choix de langue en drapeaux sur une ligne."
+    ],
+    "it": [
+     "Bustine delle carte: Scegli una bustina per ogni duellante della tua squadra. Comprale con le vincite, da 1M fino a 1Qa per le più rare.",
+     "Modalità prestazioni: Si muovono solo le frecce d'attacco e le carte attivate. Molto più leggero sui telefoni lenti.",
+     "Limite FPS: Shadow Betting ora ha un proprio limite di FPS, separato dal gioco principale.",
+     "Due nuovi potenziamenti: Scontro leale e Palco del campione in Automazione tengono i potenziamenti degli altri duellanti fuori dalle tue scommesse.",
+     "Vincite esatte: La vincita mostrata su ogni tavolo ora è esattamente quella che ricevi, bonus inclusi.",
+     "Piccole cose: Un interruttore per Suoni delle monete, il pulsante di chiusura sempre a destra e una scelta della lingua a bandiere su una riga."
+    ],
+    "ja": [
+     "カードスリーブ：ロスターのデュエリストごとにスリーブを選べます。賞金で購入でき、1Mから、最もレアなものは1Qaです。",
+     "パフォーマンスモード：動くのは攻撃の矢印と発動したカードだけ。遅いスマホでもずっと軽くなります。",
+     "FPS上限：シャドウ・ベッティングに、本編とは別のFPS上限ができました。",
+     "新しい強化が2つ：自動化のフェアファイトとチャンピオンの舞台で、他のデュエリストの強化をベットから外せます。",
+     "正確な配当：各ボードに表示される配当が、ボーナス込みで実際にもらえる額と一致するようになりました。",
+     "細かな改善：コインの音のオン・オフ、閉じるボタンは常に右側、国旗だけの1行の言語選択。"
+    ],
+    "ko": [
+     "카드 슬리브: 로스터의 듀얼리스트마다 슬리브를 고를 수 있습니다. 상금으로 구매하며, 1M부터 가장 희귀한 것은 1Qa입니다.",
+     "성능 모드: 공격 화살표와 발동한 카드만 움직입니다. 느린 휴대폰에서 훨씬 가볍습니다.",
+     "FPS 제한: 섀도 베팅에 본편과 별도인 FPS 제한이 생겼습니다.",
+     "새로운 강화 2종: 자동화의 공정한 대결와 챔피언의 무대로 다른 듀얼리스트의 강화를 베팅에서 뺄 수 있습니다.",
+     "정확한 상금: 각 보드에 표시되는 상금이 보너스를 포함해 실제로 받는 금액과 같아졌습니다.",
+     "소소한 개선: 코인 소리 스위치, 닫기 버튼은 항상 오른쪽, 국기로 된 한 줄 언어 선택."
+    ],
+    "pt": [
+     "Capas de carta: Escolha uma capa para cada duelista do seu elenco. Compre com seus ganhos, de 1M até 1Qa nas mais raras.",
+     "Modo de desempenho: Só as setas de ataque e as cartas ativadas se movem. Muito mais leve em celulares lentos.",
+     "Limite de FPS: Shadow Betting agora tem seu próprio limite de FPS, separado do jogo principal.",
+     "Duas melhorias novas: Luta justa e Palco do campeão em Automação deixam as melhorias dos outros duelistas fora das suas apostas.",
+     "Ganhos exatos: O ganho mostrado em cada mesa agora é exatamente o que você recebe, bônus incluídos.",
+     "Detalhes: Uma chave de Sons de moedas, o botão de fechar sempre à direita e um seletor de idioma com bandeiras em uma linha."
+    ],
+    "zh": [
+     "卡牌卡套：为阵容里的每位决斗者挑选卡套。用奖金购买，从1M到最稀有的1Qa。",
+     "性能模式：只保留攻击箭头和发动卡片的动画，在较慢的手机上流畅得多。",
+     "FPS上限：暗影赌局现在有独立于主游戏的帧率上限。",
+     "两项新升级：自动化中的公平对决和冠军舞台，让其他决斗者的强化不影响你的下注。",
+     "准确的奖金：每张桌上显示的奖金现在就是你实际拿到的数额，已含加成。",
+     "小改进：金币音效开关、关闭按钮固定在右侧，以及一行国旗语言选择。"
+    ]
+   }
+  },
+  {
    "version": "1.2",
    "date": "2026-11-30",
    "notes": {

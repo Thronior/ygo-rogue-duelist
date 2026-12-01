@@ -13,7 +13,9 @@ const done=req=>new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.res
 
 export class DuelSupply{
  // pool: [{id,tier,label,key}] · deckList: {key: {main,extra}} · cards: content cards (+ tokens)
- // modsFor(seats [{id,tier}]): the character upgrades a duel between these decks is played with ({lp,passives,sig}; sig '' = none).
+ // modsFor(seats [{id,tier}],ctx): the character upgrades a duel between these decks is played with ({lp,passives,sig}; sig '' = none).
+ // ctx ({pick,champion}, idle-bets-model upgradeIds) leaves some out: Fair Fight and Champion's Stage. A duel recorded with a ctx
+ // keeps it (tl.ctx), so it still fits and can be cheated on; it joins the library only when it equals the plain duel.
  // weight(entry): how often a deck is picked (Spotlight; only the tier a character is upgraded in).
  constructor({pool,deckList,cards,modsFor=()=>({sig:''}),weight=()=>1,featured=()=>[]}){Object.assign(this,{pool,deckList,cards,modsFor,weight,featured});this.fresh=[];this.waiting=[];this.jobs=new Map();this.nextId=1;this.index=[];this.stats={};this.busy=0;this.target=1;this.msAvg=600;this.closed=false;this.recent=[];this.queue=[];this.active=new Set()}
  async start(){
@@ -32,12 +34,13 @@ export class DuelSupply{
  setTarget(n){this.target=Math.max(0,n);this.pump()}
  randomSeat(){let total=0;for(const d of this.pool)total+=this.weight(d);let r=Math.random()*total;for(const d of this.pool){r-=this.weight(d);if(r<=0)return d}return this.pool[this.pool.length-1]}
  // A stored duel still fits when it was played with the upgrades these two characters have now.
- fits(tl){return (tl.mods||'')===this.modsFor(tl.seats).sig}
+ fits(tl){return (tl.mods||'')===this.modsFor(tl.seats,tl.ctx).sig}
  // Roster duelists (featured) come up in at least 1 of 10 duels each (user, 2026-11-27).
  randomPair(){const f=this.featured()||[];const a=f.length&&Math.random()<Math.min(.8,.1*f.length)?f[Math.floor(Math.random()*f.length)]:this.randomSeat();let b=this.randomSeat(),guard=0;while(b.id===a.id&&guard++<20)b=this.randomSeat();return [a,b]}
  // One duel between these two decks (bracket boards). Resolves with the timeline.
  // alive() false = the board no longer needs it (settled meanwhile), so it is dropped unplayed.
- record(pair,priority=true,alive=()=>true){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair,priority,alive});priority?this.queue.unshift(id):this.queue.push(id);this.pump()})}
+ // opts.ctx: whose upgrades apply (see modsFor); opts.seed: the same duel again (rerecord).
+ record(pair,priority=true,alive=()=>true,{ctx=null,seed=null}={}){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair,priority,alive,ctx,seed:seed??undefined});priority?this.queue.unshift(id):this.queue.push(id);this.pump()})}
  // A duel for a free board: a fresh one if ready, else an older one from the library, else wait.
  async take(){
   while(this.fresh.length){const tl=this.fresh.shift();if(this.fits(tl))return this.use(tl)}
@@ -61,17 +64,23 @@ export class DuelSupply{
   while(this.queue.length){const id=this.queue.shift(),j=this.jobs.get(id);if(!j)continue;if(!j.alive()){this.jobs.delete(id);j.reject(Error('stale'));continue}this.send(id,j.pair);return}
   if(this.fresh.length+0<this.target+this.waiting.length){const id=this.nextId++;this.jobs.set(id,{fresh:true,pair:this.randomPair()});this.send(id,this.jobs.get(id).pair)}
  }
- send(id,pair){this.busy=1;const j=this.jobs.get(id)||{},m=this.modsFor(pair);this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:j.seed??((Math.random()*2**32)>>>0),lp:m.lp,passives:m.passives+(j.extra?String.fromCharCode(10)+j.extra:''),sig:m.sig,cheat:!!j.cheat})}
+ send(id,pair){this.busy=1;const j=this.jobs.get(id)||{},m=this.modsFor(pair,j.ctx);this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:j.seed??((Math.random()*2**32)>>>0),lp:m.lp,passives:m.passives+(j.extra?String.fromCharCode(10)+j.extra:''),sig:m.sig,cheat:!!j.cheat})}
  // Cheats (user, 2026-11-28): the same duel again (same seed and upgrades, so identical up to the cheat) with the cheat
  // scripts added; ahead of everything else, and never kept in the library.
- recordCheat(tl,extra){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair:tl.seats.map(s=>({id:s.id,tier:s.tier,key:s.id+':'+s.tier})),seed:tl.seed,extra,cheat:true,priority:true,alive:()=>true});this.queue.unshift(id);this.pump()})}
+ recordCheat(tl,extra){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair:tl.seats.map(s=>({id:s.id,tier:s.tier,key:s.id+':'+s.tier})),seed:tl.seed,extra,cheat:true,priority:true,alive:()=>true,ctx:tl.ctx||null});this.queue.unshift(id);this.pump()})}
  canCheat(tl){return tl&&tl.seed!=null&&this.fits(tl)}
+ // The same duel (same seed) played with the upgrades ctx allows, ahead of everything else (Fair Fight, Champion's Stage).
+ rerecord(tl,ctx,alive=()=>true){return this.record(tl.seats.map(s=>({id:s.id,tier:s.tier,key:s.id+':'+s.tier})),true,alive,{ctx,seed:tl.seed})}
+ // Whether a recorded duel was played with the upgrades ctx allows now.
+ fitsCtx(tl,ctx){return !!tl&&(tl.mods||'')===this.modsFor(tl.seats,ctx||null).sig}
  message(m){
   if(m.type==='ready'){this.readyResolve?.();return}
   if(m.type==='missing'){this.worker?.postMessage({type:'script',name:m.name,text:this.allScripts?.[m.name]});return}
   const job=this.jobs.get(m.id);this.jobs.delete(m.id);this.busy=0;
   if(m.type==='done'){
-   this.msAvg=this.msAvg*.8+m.ms*.2;if(!job?.cheat){this.learn(m.tl);this.store(m.tl)}
+   this.msAvg=this.msAvg*.8+m.ms*.2;if(job?.ctx)m.tl.ctx=job.ctx;
+   // A duel played again (same seed) is not counted twice; one with some upgrades left out is kept only when it is the plain duel.
+   if(!job?.cheat){if(job?.seed==null)this.learn(m.tl);if(!job?.ctx)this.store(m.tl);else if(job.seed==null&&(m.tl.mods||'')===this.modsFor(m.tl.seats).sig){const {ctx,...plain}=m.tl;this.store(plain)}}
    if(job?.resolve)job.resolve(m.tl);else{const w=this.waiting.shift();if(w){clearTimeout(w.timer);w.resolve(this.use(m.tl))}else this.fresh.push(m.tl)}
   }else{job?.reject?.(Error(m.error||'Duel failed'));this.failures=(this.failures||0)+1}
   // A phone that records slowly rests between spare duels instead of running hot; duels a board is waiting for go straight on.

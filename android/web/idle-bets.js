@@ -11,11 +11,18 @@ import {assetURL} from './startup-assets.js';
 // The phone app (WebView on appassets.androidplatform.net, or any Android WebView) never runs in the background.
 const IS_APP=location.hostname==='appassets.androidplatform.net'||/; wv\)/.test(navigator.userAgent);
 import {balancedVolume} from './audio-balance.js';
+// ATK, DEF and damage show ∞ at the 1,000,000 cap (stat-cap.js, 2026-12-01).
+import {statText} from './stat-cap.js';
 import * as N from './idle-bets-notes.js';
+// The main game's card sleeves, bought with Shadow Betting money for roster characters (2026-12-01, M.buySleeve).
+import {sleeveImage,sleeveName} from './sleeves.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const html=document.documentElement;
-const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:html.classList.contains('performance-mode')||html.classList.contains('compatibility-mode')?1:2;
+// Animation level: 0 none (the system's reduced motion), 1 light (the browser fix Compatibility Mode), 2 full. Shadow Betting
+// has its own Performance mode (DuelBets.perf(), Settings › Display); the main game's Performance Mode no longer changes it
+// (user, 2026-12-01: "Your Shadow betting settings shouldn't affect your non shadowbetting settings").
+const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:html.classList.contains('compatibility-mode')?1:2;
 const ICON_OK=new Set();
 // Full screen (user, 2026-11-29: "add a full screen toggle to the settings"; itch.io, 2026-11-29: "an ingame full screen button
 // in settings"). fsMode: 'api' where the page can go full screen (a browser tab, an itch.io frame, which allows it); 'keys' in
@@ -78,7 +85,7 @@ export class DuelBets{
    const labels=new Map();for(const d of this.pool){if(!labels.has(d.id))labels.set(d.id,[]);labels.get(d.id).push(d.label)}
    M.registerCharacters([...best].map(([id,rank])=>({id,rank,labels:labels.get(id)||[],uc:!!this.chars[id]?.ultimate_collector,name:this.chars[id]?.name||'CPU',sprite:this.chars[id]?.sprite||''})).sort((a,b)=>a.name.localeCompare(b.name)))}
   {const saved=this.load();this.freshPlayer=!saved;this.state=M.sanitize(saved)}this.migrateRoster();this.boards=[];this.brackets=[];this.openBracket=null;this.clock=0;this.dirty=false;this.shown=this.state.coins;
-  this.supply=new DuelSupply({pool:this.pool,deckList:this.deckList,cards:[...(content.cards||[]),...(content.tokenCards||[])],modsFor:seats=>M.duelMods(this.state,seats.map(x=>{const d=this.pool.find(p=>p.id===x.id&&p.tier===x.tier);return d&&M.upgraded(this.state,d.id,d.label)?d.id:null})),weight:d=>M.upgraded(this.state,d.id,d.label)?M.charWeight(this.state,d.id):1,
+  this.supply=new DuelSupply({pool:this.pool,deckList:this.deckList,cards:[...(content.cards||[]),...(content.tokenCards||[])],modsFor:(seats,ctx)=>M.duelMods(this.state,M.upgradeIds(this.state,seats.map(x=>{const d=this.pool.find(p=>p.id===x.id&&p.tier===x.tier);return d&&M.upgraded(this.state,d.id,d.label)?d.id:null}),ctx||{})),weight:d=>M.upgraded(this.state,d.id,d.label)?M.charWeight(this.state,d.id):1,
    featured:()=>M.ROSTER_TIERS.flatMap(t=>M.rosterOf(this.state,t).map(id=>this.pool.find(p=>p.id===id&&p.label===t)||this.pool.find(p=>p.id===id))).filter(Boolean)});
   // Each character's signature card, relics and curses (tools/build_shadow_betting_mods.py).
   fetch('idle-bets-mods.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;M.registerMods(d);if(this.el&&this.shopTab==='Characters')this.renderShop()}).catch(()=>{});
@@ -108,10 +115,33 @@ export class DuelBets{
  lifetimeDue(){return !this.lifetimeSent&&!this.lifetimeRetry&&!!this.onLifetime&&M.sleeveLifetime(this.state)>=M.SLEEVE_LIFETIME}
  reportLifetime(){const v=M.sleeveLifetime(this.state);this.lifetimeSent=true;Promise.resolve().then(()=>this.onLifetime(v)).catch(()=>{this.lifetimeSent=false;this.lifetimeRetry=true})}
  save(){if(this.noSave)return;// a cloud save is being restored: this device's old state must not be written back
-  this.dirty=false;this.state.brackets_saved=this.brackets.map(b=>b.saved());try{localStorage.setItem(M.SAVE_KEY,JSON.stringify(this.state))}catch{}}
+  this.dirty=false;this.state.brackets_saved=this.brackets.map(b=>b.saved());M.earnSleeves(this.state);/* Solid Gold, once lifetime reaches 100T */try{localStorage.setItem(M.SAVE_KEY,JSON.stringify(this.state))}catch{}}
+ // Performance mode (user, 2026-12-01: "disables all animations except those that are necessary to understand what's going
+ // on (the attack arrows and the cards that are activated popping up)"). Saved in Shadow Betting's own settings
+ // (state.settings.perf), never in the game's. While the screen is open <html> carries db-perf (idle-bets.css stops every CSS
+ // animation and transition of the minigame); destroy() takes it off, so the rest of the game is untouched. The JS effects
+ // check perf() and are never created: no coin pops, coin showers, count-up, damage numbers, stamps, shakes, flashes, rings,
+ // glows, shards, standings slides or cheer pops. Kept: BoardView.attackLine and the activation pop-up (BoardView.essential).
+ // A Destiny Duel played in the Free Duel screen gets the same (mobile.js syncDestinyPerf, effect-options.js).
+ perf(){return !!this.state?.settings?.perf}
+ applyPerf(){html.classList.toggle('db-perf',this.perf())}
+ // FPS Cap (user, 2026-12-01: "also add an fps cap setting to shadow betting like it works in the main game"): the game's
+ // own frame clock (frame-cap.js, globalThis.frameCap), 30-120 in steps of 10, saved in Shadow Betting's save
+ // (state.settings.fps, none = 120). While the screen is open it replaces the game's cap; destroy() puts the game's back
+ // (gameCap, read when the screen opened). A Destiny Duel keeps this cap (mobile.js syncDestinyPerf).
+ fps(){const f=Number(this.state?.settings?.fps);return f>=30&&f<=120?Math.round(f/10)*10:120}
+ applyFps(){const fc=globalThis.frameCap;if(!fc?.set)return;this.gameCap??=fc.state?.cap??120;fc.set(this.fps())}
+ restoreFps(){if(this.gameCap!=null)globalThis.frameCap?.set?.(this.gameCap);this.gameCap=null}
  // ---- lookups ----
  deck(key){return this.pool.find(d=>d.key===key)}
  seatOf(seat){const d=this.pool.find(x=>x.id===seat.id&&x.tier===seat.tier)||{id:seat.id,tier:seat.tier,label:'Tier '+(seat.tier+1),key:seat.id+':'+seat.tier};const ch=this.chars[d.id]||{};return {...d,name:ch.name||'CPU',sprite:ch.sprite||''}}
+ // ---- card sleeves (2026-12-01): every main-game sleeve on sale (unranked ones left out), cheapest first ----
+ sleeveList(){if(this.sleeveCache)return this.sleeveCache;const c=this.content||{},keys=[...(c.playable||[]).map(String),...(c.cardSleeves||[]).map(s=>s.id)];
+  return this.sleeveCache=keys.map((key,i)=>({key,i,tier:M.sleeveTier(key)})).filter(x=>x.tier!=null).sort((a,b)=>a.tier-b.tier||a.i-b.i).map(({key,tier})=>({key,tier,price:M.sleevePrice(key),name:sleeveName(c,key),src:assetURL(sleeveImage(c,key))}))}
+ // The back a seat's cards show: its character's sleeve, else the normal back. An absolute URL, so it also works in a CSS variable.
+ seatBack(seat){const key=seat?.id!=null?M.charSleeve(this.state,seat.id):null,abs=src=>{try{return new URL(src,document.baseURI).href}catch{return src}};
+  if(!this.sleeveAbs)this.sleeveAbs=new Map([['',abs(assetURL(CARD_BACK))],...this.sleeveList().map(x=>[x.key,abs(x.src)])]);
+  return this.sleeveAbs.get(key||'')||this.sleeveAbs.get('')}
  cardName(code){return this.cards.get(code)?.name||'a card'}
  tierChip(label){const t=M.tierKey(label),short={'Opening Duel':'Opening','World Championship':'WC'}[label]||label.replace('Tier ','T');return `<i class="db-tier ${t||'other'}" title="${esc(label)}: ${esc(TIER_TIP)}">${esc(short)}</i>`}
  // ---- screen ----
@@ -126,7 +156,7 @@ export class DuelBets{
    this.portrait.addEventListener('change',this.placeMoney)}
   this.shopClosed=!shopOpenPref();this.paintShopToggle();
   this.placeMoney();
-  this.paintTotal(true);this.renderShop();this.paintDestiny();
+  this.applyPerf();this.applyFps();this.paintTotal(true);this.renderShop();this.paintDestiny();
   // Shop tooltips: hover an item (mouse) or tap it (touch) for exactly what it does.
   // Itch.io report (2026-11-29): they sometimes stopped showing until the game was reopened. So the listeners sit on the
   // root (they survive anything that rebuilds the shop), showTip re-attaches a tip that was removed, the tip sits above every
@@ -266,7 +296,7 @@ export class DuelBets{
  finishRegress(){if(!this.state.pendingRun)return;for(const b of this.boards)b.destroy();for(const b of this.brackets)b.destroy();this.boards=[];this.brackets=[];this.openBracket=null;
   const inf=this.state.settings.infinite;this.state=M.finishRun(this.state);this.state.settings.infinite=inf;this.save();this.paintTotal(true);this.renderShop();this.layout()}
  // Regress animation (user, 2026-11-26): Time Wizard spins in over a clock that winds backwards, then the stars.
- rewindFX(gained){const fast=this.state.settings.fx==='off',el=document.createElement('div');el.className='db-rewind'+(fast?' fast':'');
+ rewindFX(gained){const fast=this.state.settings.fx==='off'||this.perf(),el=document.createElement('div');el.className='db-rewind'+(fast?' fast':'');
   el.innerHTML=`<div class="db-rw-clock"><i class="db-rw-h"></i><i class="db-rw-m"></i></div><img alt="" src="${esc(assetURL('assets/ui/time-wizard-320.png'))}"><b>+${gained} ★</b>`;
   this.root.querySelector('.duel-bets').append(el);this.boardSound('assets/sfx/reward-reel.wav',.8);if(!fast)setTimeout(()=>this.boardSound('assets/sfx/rare-shimmer.wav',1),1500);
   return new Promise(done=>setTimeout(()=>{el.remove();done()},fast?900:2900))}
@@ -299,12 +329,30 @@ export class DuelBets{
    const amt=e.target.closest('[data-amt]');if(amt){this.buyN=amt.dataset.amt==='max'?'max':Number(amt.dataset.amt);dlg.querySelector('.db-modal-body').innerHTML=this.charSheetHTML(cid);this.renderShop();return}
    const b=e.target.closest('[data-up]');if(!b||b.disabled)return;
    const kind=b.dataset.up,info=this.charBuyInfo(cid,kind);let ok=false;
+   if(kind==='sleeve'){this.sleevePicker(cid,dlg);return}
    if(kind==='fan-toggle')ok=M.toggleFan(this.state,cid);
    else if(info){if(M.canAfford(this.state,info.cost))for(let i=0;i<info.count;i++){const x=kind==='payout'?!!M.buy(this.state,itemId):M.buyCharUp(this.state,cid,kind);if(!x)break;ok=true}}
    else ok=M.buyCharUp(this.state,cid,kind,b.dataset.which||null);
-   if(!ok){b.animate([{translate:'0 0'},{translate:'-4px 0'},{translate:'4px 0'},{translate:'0 0'}],{duration:220});return}
-   this.dirty=true;this.boardSound('assets/sfx/purchase-coins.wav',.7);dlg.querySelector('.db-modal-body').innerHTML=this.charSheetHTML(cid);this.paintTotal();this.refreshShop()});
+   if(!ok){if(!this.perf())b.animate([{translate:'0 0'},{translate:'-4px 0'},{translate:'4px 0'},{translate:'0 0'}],{duration:220});return}
+   this.dirty=true;this.boardSound('assets/sfx/purchase-coins.wav',.7);dlg.querySelector('.db-modal-body').innerHTML=this.charSheetHTML(cid);this.paintTotal();this.refreshShop();this.paintStakes()});
   d.classList.add('db-char-modal');this.charSheetOpen={d,cid};this.upTips(d)}
+ // A roster character's card sleeve (user, 2026-12-01): owned sleeves first, then the rest from the cheapest. Tapping a
+ // locked one buys it with coins and puts it on; tapping an owned one puts it on. Shadow Betting's save only (M.setCharSleeve).
+ sleevePicker(cid,sheet){const it=M.ITEM[M.CHAR_ITEM[cid]||'char_'+cid],who=it?.id==='char_uc'?'Ultimate Collectors':it?.charName||'CPU';
+  const body=()=>{const s=this.state,cur=M.charSleeve(s,cid)||'',list=this.sleeveList();
+   const tile=x=>{const key=x?x.key:'',owned=!x||M.sleeveOwned(s,key),on=key===cur,name=x?x.name:'Normal card back';
+    return `<button class="db-sl${on?' on':''}${owned?'':' locked'}" data-sleeve="${esc(key)}" title="${esc(name)}"><img loading="lazy" decoding="async" alt="" src="${esc(x?x.src:assetURL(CARD_BACK))}"><span class="db-sl-name">${esc(name)}</span>${on?'<small class="db-sl-tag">In use</small>':owned?'':x.price==null?`<small class="db-sl-cond">${esc(x.key==='solid-gold'?'Earn 100T in Shadow Betting.':'')}</small>`:`<small class="db-sl-price ${M.canAfford(s,x.price)?'':'poor'}">${M.fmt(x.price)}</small>`}</button>`};
+   return `<p class="db-sl-note"><span>${esc(`Choose the card sleeve for ${who}.`)}</span> <span>${esc('A bought sleeve is yours for good: every roster duelist can use it, even after a Regress.')}</span></p><div class="db-sl-grid">${tile(null)}${list.filter(x=>M.sleeveOwned(s,x.key)).map(tile).join('')}${list.filter(x=>!M.sleeveOwned(s,x.key)).map(tile).join('')}</div>`};
+  const d=this.modal('Card sleeves',body(),(e,dlg)=>{const b=e.target.closest('[data-sleeve]');if(!b)return;const s=this.state,key=b.dataset.sleeve;
+   if(key===(M.charSleeve(s,cid)||''))return;
+   if(key&&!M.sleeveOwned(s,key)){if(!M.buySleeve(s,key)){if(!this.perf())b.animate([{translate:'0 0'},{translate:'-4px 0'},{translate:'4px 0'},{translate:'0 0'}],{duration:220});return}this.boardSound('assets/sfx/purchase-coins.wav',.7);this.paintTotal()}
+   else this.boardSound('assets/sfx/shop-select.wav',.6);
+   if(!M.setCharSleeve(s,cid,key))return;this.dirty=true;this.refreshSleeves();
+   const el=dlg.querySelector('.db-modal-body'),top=el.scrollTop;el.innerHTML=body();el.scrollTop=top;
+   if(sheet?.open)sheet.querySelector('.db-modal-body').innerHTML=this.charSheetHTML(cid);this.refreshShop()});
+  d.classList.add('db-sl-modal')}
+ // Boards on screen put a newly chosen sleeve on at once.
+ refreshSleeves(){for(const el of this.root.querySelectorAll('.db-board'))for(const p of [0,1])if(el.boardView?.sides[p].seat)el.boardView.sleeve(p,true)}
  // The effect tooltip for relic and curse cards on a character page: press (or hover with a mouse) to see it.
  upTips(d){const tip=document.createElement('div');tip.className='db-tip db-up-tip';d.append(tip);let shown=null;
   const show=el=>{shown=el;tip.innerHTML=`<b>${esc(el.dataset.tipName)}</b><p>${esc(el.dataset.tipText)}</p>`;const r=el.getBoundingClientRect(),dr=d.getBoundingClientRect();
@@ -341,7 +389,9 @@ export class DuelBets{
   // character (picked by simulation; user, 2026-11-27).
   const fr=data?.fused&&mods.relics[data.fused],fused=fr&&M.allRelics(s,cid)?tipRow(fr.art?`<img class="db-up-art db-fused-glow" loading="lazy" alt="" src="${esc(assetURL('assets/relics/'+fr.art))}">`:fr.artCard?`<img class="db-up-art card db-fused-glow" loading="lazy" alt="" src="${esc(assetURL('assets/cards-thumb/'+fr.artCard+'.jpg'))}">`:'',esc(fr.name)+' <small class="db-fused-tag">Fused relic</small>',fr.name,fr.text,btn('fused',M.charUpCost(s,cid,'fused'),!!u.fused)):'';
   const curses=(data?.curses||[]).map(k=>{const c=mods.curses[k];if(!c)return '';return tipRow(`<span class="db-curse-art"><img alt="" src="${esc(assetURL(c.icon))}"${c.filter?` style="filter:${esc(c.filter)}"`:''}></span>`,esc(c.name)+(M.modLimit('curse',k)>1?` <small class="db-count">${M.copies(u.curses,k)}/${M.modLimit('curse',k)}</small>`:''),c.name,'On their opponent: '+c.text,btn('curse',M.charUpCost(s,cid,'curse'),M.copies(u.curses,k)>=M.modLimit('curse',k),k))}).join('');
-  return `<div class="db-sheet-head"><img alt="" src="${esc(assetURL('assets/'+it.portrait))}"><div>${(this.pool.filter(p=>p.id===cid).map(p=>this.tierChip(p.label)).join(''))}</div></div>${amounts}<div class="db-up-grid">${rows.join('')}</div>${relics?`<h3>Relics</h3><div class="db-up-grid">${relics}${fused}</div>`:''}${curses?`<h3>Curses</h3><div class="db-up-grid">${curses}</div>`:''}`}
+  const sk=M.charSleeve(s,cid),sl=sk&&this.sleeveList().find(x=>x.key===sk);
+  const sleeve=`<button class="db-sheet-sleeve" data-up="sleeve"><img alt="" src="${esc(sl?sl.src:assetURL(CARD_BACK))}"><span><b>Sleeve</b><small>${esc(sl?sl.name:'Normal card back')}</small></span></button>`;
+  return `<div class="db-sheet-head"><img alt="" src="${esc(assetURL('assets/'+it.portrait))}"><div>${(this.pool.filter(p=>p.id===cid).map(p=>this.tierChip(p.label)).join(''))}</div>${sleeve}</div>${amounts}<div class="db-up-grid">${rows.join('')}</div>${relics?`<h3>Relics</h3><div class="db-up-grid">${relics}${fused}</div>`:''}${curses?`<h3>Curses</h3><div class="db-up-grid">${curses}</div>`:''}`}
  // ---- shop ----
  renderShop(){
   // Category tabs, always shown; each lists its items from the dearest first price at the top to the cheapest at the
@@ -406,12 +456,12 @@ export class DuelBets{
    const t=ctx.currentTime,src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=c.buf;src.playbackRate.value=.95+Math.random()*.1;
    f.type='bandpass';f.frequency.value=c.freq*(.92+Math.random()*.16);f.Q.value=c.q;g.gain.setValueAtTime(.85*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+c.buf.duration);
    src.connect(f).connect(g).connect(ctx.destination);src.start(t);src.stop(t+c.buf.duration+.01)}catch{}}
- cheerFx(e){const flash=this.cheerFlash||(this.cheerFlash=this.cheerEl?.querySelector('b'));flash?.animate?.([{opacity:.55},{opacity:0}],{duration:300,easing:'ease-out'});// no forced reflow per tap
+ cheerFx(e){if(this.perf())return;const flash=this.cheerFlash||(this.cheerFlash=this.cheerEl?.querySelector('b'));flash?.animate?.([{opacity:.55},{opacity:0}],{duration:300,easing:'ease-out'});// no forced reflow per tap
   if(!e||this.state.settings.fx==='off')return;/* also while the bar is full: every tap answers */const now=performance.now();if(now-(this.lastCheerFx||0)<90)return;this.lastCheerFx=now;
   const pop=document.createElement('i');pop.className='db-cheer-pop';pop.innerHTML=CHEER_POPS[(this.popAt=((this.popAt||0)+1)%2)];pop.style.left=e.clientX+'px';pop.style.top=e.clientY+'px';
   pop.style.setProperty('--dx',(Math.random()*30-15).toFixed(0)+'px');document.body.append(pop);setTimeout(()=>pop.remove(),900)}
  // The frenzy announcement in the game's GODLIKE finisher style (user, 2026-11-29): gradient letters, no box.
- cheerBanner(){const col=this.root.querySelector('.db-stage-col');if(!col)return;col.querySelector('.db-cheer-banner')?.remove();const word='CHEER!',b=document.createElement('div');b.className='db-cheer-banner';
+ cheerBanner(){const col=this.root.querySelector('.db-stage-col');if(!col||this.perf())return;col.querySelector('.db-cheer-banner')?.remove();const word='CHEER!',b=document.createElement('div');b.className='db-cheer-banner';
   const x=M.cheerBoost(this.state);b.innerHTML=`<span class="word" data-text="${word}">${[...word].map(ch=>`<b>${ch}</b>`).join('')}</span><small>${x===2?'DOUBLE INCOME':`INCOME ×${x}`}</small>`;col.append(b);setTimeout(()=>b.remove(),2600)}
  // Applause while the bar is full (user, 2026-11-29: it keeps going until the bar is empty): CC0 "Well Done" by qubodup
  // (OpenGameArt) on loop, fading out when the double income ends. Follows the sound volume; off with coin effects off.
@@ -473,7 +523,7 @@ export class DuelBets{
   el.innerHTML=`<b>Tiers</b><p>${esc(TIER_TIP)}</p><button data-db="tier-tip-ok">Got it</button>`;this.root.querySelector('.duel-bets').append(el)}
  // ---- money ----
  // What a bet cost: a red "−1" that drops from where the bet was placed (beside the total when that is off screen).
- spendFx(amount,from){if(!(amount>0)||!this.el||this.state.settings.fx==='off')return;
+ spendFx(amount,from){if(!(amount>0)||!this.el||this.state.settings.fx==='off'||this.perf())return;
   const shown=from&&from.isConnected&&from.getClientRects().length,layer=this.el.fx,box=layer.getBoundingClientRect(),src=(shown?from:this.el.total).getBoundingClientRect();
   const pop=document.createElement('div');pop.className='db-pop db-cost';pop.textContent='−'+M.fmt(amount);
   pop.style.left=src.left-box.left+src.width/2+'px';pop.style.top=src.top-box.top+(shown?src.height*.22:src.height)+'px';layer.append(pop);
@@ -483,7 +533,7 @@ export class DuelBets{
  paintTotal(now=false){
   this.paintStar();
   if(this.state.settings.infinite){this.el.total.textContent='∞';return}
-  const target=this.state.coins;if(now||motion()===0){this.shown=target;this.el.total.textContent=M.fmt(target);return}
+  const target=this.state.coins;if(now||motion()===0||this.perf()){this.shown=target;this.el.total.textContent=M.fmt(target);return}
   if(this.counting)return;this.counting=true;const from=this.shown,t0=performance.now();
   const step=t=>{if(!this.el)return;const k=Math.min(1,(t-t0)/450),goal=this.state.coins;this.shown=from+(goal-from)*(1-(1-k)**3);this.el.total.textContent=M.fmt(this.shown);
    if(k<1)requestAnimationFrame(step);else{this.counting=false;this.shown=goal;this.el.total.textContent=M.fmt(goal);if(goal!==target)this.paintTotal()}};requestAnimationFrame(step);
@@ -492,16 +542,21 @@ export class DuelBets{
  sound(path,gain=1){const v=this.volume?.()||0;if(!v||document.hidden)return;this.voices??=Array.from({length:5},()=>new Audio());const a=this.voices[this.voiceAt=((this.voiceAt||0)+1)%this.voices.length];a.pause();a.src=assetURL(path);balancedVolume(a,v,gain);a.play().catch(()=>{})}
  // Board sounds: each one at most every 150 ms, quieter and rarer when many boards share the screen.
  crowded(){return (this.openBracket?9:this.boards.length)>=7}
+ // A purchase can change what a win pays: the boards' headers show the new amount at once.
+ paintStakes(){for(const b of this.boards||[])if(b.view)b.view.setStakes(b.stakeText())}
  boardSound(path,gain=1){if(this.state.settings.fx==='off')return;const many=(this.openBracket?9:this.boards.length)>4,now=performance.now();this.lastSfx??={};
   if(now-(this.lastSfx[path]||0)<(many?400:150))return;this.lastSfx[path]=now;this.sound(path,gain*(many?.6:1))}
  fx(amount,from,size,label){
   const fxOn=this.state.settings.fx,m=motion(),now=performance.now();
   // Coin sounds are as loud as the coin is big, compared with what was earned over the last ~2 seconds.
   this.recentCoins=(this.recentCoins||[]).filter(x=>now-x[0]<2000);this.recentCoins.push([now,amount]);const avg=this.recentCoins.reduce((a,x)=>a+x[1],0)/this.recentCoins.length,loud=Math.max(.15,Math.min(1,Math.sqrt(amount/avg)/1.3));
-  if(size==='small'){if(now-(this.lastTick||0)>180){this.lastTick=now;if(fxOn!=='off')this.sound('sound/coin-pickup'+['','-2','-3'][Math.floor(Math.random()*3)]+'.wav',.4*loud)}}
-  else if(size==='medium')this.sound('assets/sfx/count-coins.wav',.95*Math.max(.35,loud));
-  else{this.sound(size==='jackpot'?'assets/sfx/pack-rare.mp3':'assets/sfx/perfect-chime.wav',1.1);setTimeout(()=>this.sound('assets/sfx/reward-ding.wav',1),220)}
-  if(fxOn==='off'||m===0||!this.el)return;
+  // Settings › Sound › Coin sounds (Discord, 2026-12-01: "I need a setting for disabling coin sounds"): off, money coming in
+  // is silent (pickups, counting, the big-win ding); jackpot fanfares and purchase sounds still play.
+  const coins=!this.state.settings.noCoins;
+  if(size==='small'){if(now-(this.lastTick||0)>180){this.lastTick=now;if(fxOn!=='off'&&coins)this.sound('sound/coin-pickup'+['','-2','-3'][Math.floor(Math.random()*3)]+'.wav',.4*loud)}}
+  else if(size==='medium'){if(coins)this.sound('assets/sfx/count-coins.wav',.95*Math.max(.35,loud))}
+  else if(size==='jackpot'||coins){this.sound(size==='jackpot'?'assets/sfx/pack-rare.mp3':'assets/sfx/perfect-chime.wav',1.1);setTimeout(()=>this.sound('assets/sfx/reward-ding.wav',1),220)}
+  if(fxOn==='off'||m===0||!this.el||this.perf())return;// Performance mode: the sounds only
   // Pop from where the money came from; a source that is not on screen (another bracket) pops beside the total.
   const shown=from&&from.isConnected&&from.getClientRects().length,layer=this.el.fx,box=layer.getBoundingClientRect(),src=(shown?from:this.el.total).getBoundingClientRect();if(!shown&&size==='small')return;
   // Each new pop from the same place takes the next lane up, plus a little jitter, so pops never stack exactly.
@@ -576,11 +631,11 @@ export class DuelBets{
   if(a==='cheat'){this.useCheat(el);return}
   if(a==='roster-tier'){this.rosterTier=el.dataset.tier;this.renderShop();return}
   if(a==='slot-pick'){this.slotPicker(el.dataset.tier);return}
-  if(a==='buy-slot'){if(M.buySlot(this.state,el.dataset.tier)){this.dirty=true;this.sound('assets/sfx/purchase-coins.wav',.8);this.paintTotal();this.renderShop();this.slotPicker(el.dataset.tier)}else el.animate([{translate:'0 0'},{translate:'-4px 0'},{translate:'4px 0'},{translate:'0 0'}],{duration:220});return}
+  if(a==='buy-slot'){if(M.buySlot(this.state,el.dataset.tier)){this.dirty=true;this.sound('assets/sfx/purchase-coins.wav',.8);this.paintTotal();this.renderShop();this.slotPicker(el.dataset.tier)}else if(!this.perf())el.animate([{translate:'0 0'},{translate:'-4px 0'},{translate:'4px 0'},{translate:'0 0'}],{duration:220});return}
   if(a==='shop-tab'){this.shopTab=el.dataset.cat;this.hideTip();this.renderShop();this.el.shop.scrollTop=0;return}
   if(a==='buy-amt'){this.buyN=el.dataset.n==='max'?'max':Number(el.dataset.n);this.renderShop();return}
-  if(a==='buy'){const id=el.dataset.id,info=this.buyInfo(id);let r=null;if(M.canAfford(this.state,info.cost))for(let i=0;i<info.count;i++){const x=M.buy(this.state,id);if(!x)break;r=x}if(r&&this.state.guide<M.GUIDE_DONE){this.state.guide=M.GUIDE_DONE;this.guide()}if(!r){el.animate([{translate:'0 0'},{translate:'-4px 0'},{translate:'4px 0'},{translate:'0 0'}],{duration:220});return}
-   this.dirty=true;this.sound('assets/sfx/purchase-coins.wav',.8);this.paintTotal();this.renderShop();this.updateSub();this.bought(id);if(this.tipFor===id){const row=this.el.shop.querySelector(`[data-item="${id}"]`);if(row)this.showTip(row)}
+  if(a==='buy'){const id=el.dataset.id,info=this.buyInfo(id);let r=null;if(M.canAfford(this.state,info.cost))for(let i=0;i<info.count;i++){const x=M.buy(this.state,id);if(!x)break;r=x}if(r&&this.state.guide<M.GUIDE_DONE){this.state.guide=M.GUIDE_DONE;this.guide()}if(!r){if(!this.perf())el.animate([{translate:'0 0'},{translate:'-4px 0'},{translate:'4px 0'},{translate:'0 0'}],{duration:220});return}
+   this.dirty=true;this.sound('assets/sfx/purchase-coins.wav',.8);this.paintTotal();this.renderShop();this.updateSub();this.bought(id);this.paintStakes();if(this.tipFor===id){const row=this.el.shop.querySelector(`[data-item="${id}"]`);if(row)this.showTip(row)}
    if(r.kind==='board'||r.kind==='bracket'){this.sound('assets/sfx/rare-shimmer.wav',1);this.layout();this.arrive(r.kind==='bracket'?`.db-bracket[data-b="${this.state.brackets}"]`:`.db-board[data-slot="${this.state.boards}"]`);const label=r.kind==='bracket'?(this.state.brackets===1?M.bracketName(1)+'!':M.bracketName(this.state.brackets)+' open!'):'Board '+this.state.boards+' open!';this.banner(label)}
    this.save();return}
   if(a==='pick'){const board=this.boards[Number(el.dataset.slot)-1];return board?.bet(Number(el.dataset.seat))}
@@ -593,7 +648,7 @@ export class DuelBets{
   if(a==='skip-champion'){const b=this.brackets[Number(el.dataset.b)-1];if(b&&b.phase==='bet'&&!b.bet){b.skipBet=true;b.left=Math.min(b.left,1500);b.paintAll()}return}
  }
  // A purchase: coins fly from the total into the item, the row flashes and its count pops.
- bought(id){const row=this.el?.shop.querySelector(`[data-item="${id}"]`);if(!row||this.state.settings.fx==='off'||!motion())return;
+ bought(id){const row=this.el?.shop.querySelector(`[data-item="${id}"]`);if(!row||this.state.settings.fx==='off'||this.perf()||!motion())return;
   row.animate([{boxShadow:'inset 0 0 0 2px var(--db-accent),0 0 14px var(--db-accent)'},{boxShadow:'inset 0 0 0 0 transparent,0 0 0 transparent'}],{duration:700,easing:'ease-out'});
   row.querySelector('.db-icon')?.animate([{scale:1,rotate:'0deg'},{scale:1.35,rotate:'-10deg',offset:.35},{scale:1,rotate:'0deg'}],{duration:450,easing:'ease-out'});
   const count=row.querySelector('.db-count');count?.animate([{scale:1,color:'#fff'},{scale:1.8,color:'#fff',offset:.3},{scale:1}],{duration:500,easing:'ease-out'});
@@ -602,13 +657,14 @@ export class DuelBets{
   for(let i=0;i<6;i++){const c=document.createElement('img');c.className='db-coin';c.alt='';c.src=assetURL('assets/ui/coins.png');c.style.left=x0+'px';c.style.top=y0+'px';this.el.fx.append(c);
    c.animate([{opacity:0,translate:'0 0',scale:.6},{opacity:1,translate:`${(x1-x0)/2}px ${Math.min(0,(y1-y0)/2)-40-Math.random()*30}px`,scale:1,offset:.45},{opacity:.9,translate:`${x1-x0}px ${y1-y0}px`,scale:.5}],{duration:520,delay:i*40,easing:'ease-in-out',fill:'backwards'}).finished.catch(()=>{}).finally(()=>c.remove())}}
  // A board or bracket that just opened sweeps in with a gold glow.
- arrive(sel){const el=this.el?.stage.querySelector(sel);if(!el||!motion()||this.state.settings.fx==='off')return;el.animate([{opacity:0,scale:.7,boxShadow:'0 0 0 0 var(--db-accent)'},{opacity:1,scale:1.04,boxShadow:'0 0 30px 6px var(--db-accent)',offset:.55},{opacity:1,scale:1,boxShadow:'0 0 0 0 transparent'}],{duration:900,easing:'ease-out'})}
+ arrive(sel){const el=this.el?.stage.querySelector(sel);if(!el||!motion()||this.state.settings.fx==='off'||this.perf())return;el.animate([{opacity:0,scale:.7,boxShadow:'0 0 0 0 var(--db-accent)'},{opacity:1,scale:1.04,boxShadow:'0 0 30px 6px var(--db-accent)',offset:.55},{opacity:1,scale:1,boxShadow:'0 0 0 0 transparent'}],{duration:900,easing:'ease-out'})}
  // Where a jackpot shows: the board it came from, or the bracket tile holding its crosstable cell; null when off screen.
  spot(from){const el=from?.closest?.('.db-board,.db-bracket')||from;if(!el?.isConnected||!el.getClientRects().length)return null;const box=this.el.fx.getBoundingClientRect(),r=el.getBoundingClientRect();return {x:r.left-box.left+r.width/2,y:r.top-box.top+r.height/2,w:r.width,h:r.height}}
  place(el,at){el.style.left=at.x+'px';el.style.top=at.y+'px';el.style.maxWidth=Math.max(120,at.w-8)+'px';el.style.setProperty('--fit',Math.max(.45,Math.min(1,at.w/520)))}
  banner(text,from){if(!this.el)return;let at=null;if(from!==undefined){at=this.spot(from);if(!at)return}const b=document.createElement('div');b.className='db-banner'+(at?' local':'');b.textContent=text;if(at)this.place(b,at);
   // Banners showing at the same time stack instead of covering each other.
-  const live=[...this.el.fx.querySelectorAll('.db-banner')].length;if(live)b.style.marginTop=(live*(at?34:60))+'px';this.el.fx.append(b);b.animate([{opacity:0,scale:.6},{opacity:1,scale:1.05,offset:.15},{opacity:1,scale:1,offset:.8},{opacity:0,scale:1}],{duration:2200,easing:'ease-out'}).finished.catch(()=>{}).finally(()=>b.remove())}
+  const live=[...this.el.fx.querySelectorAll('.db-banner')].length;if(live)b.style.marginTop=(live*(at?34:60))+'px';this.el.fx.append(b);if(this.perf()){setTimeout(()=>b.remove(),2200);return}// Performance mode: the words stay, still
+  b.animate([{opacity:0,scale:.6},{opacity:1,scale:1.05,offset:.15},{opacity:1,scale:1,offset:.8},{opacity:0,scale:1}],{duration:2200,easing:'ease-out'}).finished.catch(()=>{}).finally(()=>b.remove())}
  modal(title,body,onClick){const d=document.createElement('dialog');d.className='db-modal';d.innerHTML=`<header><h2>${esc(title)}</h2><button data-close aria-label="Close">✕</button></header><div class="db-modal-body">${body}</div>`;this.root.querySelector('.duel-bets').append(d);
   d.addEventListener('click',e=>{if(this.skMoved)return;// a tree drag that ends outside the window is not a click
    if(e.target.closest('[data-close]')||e.target===d){d.close();return}onClick?.(e,d)});d.onclose=()=>d.remove();d.showModal();return d}
@@ -620,9 +676,12 @@ export class DuelBets{
   const radio=(value,label)=>`<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx===value?'checked':''}> ${label}</label>`;
   const vol=k=>`<label class="db-set db-vol">${k==='music'?'Music':'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k))||0}" data-vol="${k}"></label>`;
   const gameplay=box('data-destiny',M.destinyOn(this.state),'Destiny Duels','When off, Destiny Duels never start and betting carries on as usual.')+(M.itemLevel(this.state,'autobet')?box('data-auto="autobet"',M.isOn(this.state,'autobet'),'Auto Bet'):'')+(IS_APP?'':box('data-bgpause',!s.bgRun,'Pause when tabbed out'));
-  const sound=this.audio?`<div class="db-set-row db-set-vols">${vol('music')}${vol('sound')}</div>${box('data-mute',this.audio.get('mute'),'Mute all sounds')}`:'';
-  const display=(fs==='api'?box('data-fullscreen',fsOn(),'Full screen'):fs==='keys'?'<p class="db-set-hint">Press F11 for full screen.</p>':'')+`<p class="db-set-label">Coin effects</p><div class="db-set-row">${radio('full','Full')}${radio('light','Light')}${radio('off','Off')}</div>`;
-  const language=this.languages?`<div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link${c===this.languages.current()?' on':''}" data-lang="${esc(c)}">${esc(n)}</button>`).join('')}</div>`:'';
+  const sound=this.audio?`<div class="db-set-row db-set-vols">${vol('music')}${vol('sound')}</div>${box('data-coinsfx',!s.noCoins,'Coin sounds')}${box('data-mute',this.audio.get('mute'),'Mute all sounds')}`:'';
+  const display=(fs==='api'?box('data-fullscreen',fsOn(),'Full screen'):fs==='keys'?'<p class="db-set-hint">Press F11 for full screen.</p>':'')+`<p class="db-set-label">Coin effects</p><div class="db-set-row">${radio('full','Full')}${radio('light','Light')}${radio('off','Off')}</div>`
+   +box('data-perf',!!s.perf,'Performance mode','Only attack arrows and activated cards move. Easier on slower phones.')
+   // FPS Cap: the game's own wording and range (Settings › Display › FPS Cap), its own value.
+   +`<label class="db-set db-vol db-fps">FPS Cap <input type="range" min="30" max="120" step="10" value="${this.fps()}" data-fps> <b class="db-fps-val" data-no-i18n>${this.fps()} FPS</b></label><p class="db-set-hint">Lower uses less power.</p>`;
+  const language=this.languages?`<div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link db-flag${c===this.languages.current()?' on':''}" data-lang="${esc(c)}" title="${esc(n)}" aria-label="${esc(n)}"><img src="assets/i18n/flags/${esc(c)}.svg" alt="" draggable="false"></button>`).join('')}</div>`:'';
   // The full game: its own cloud save and device links carry this save (device-backup.js EXTRAS, idle-bets-link.js).
   const where=host?(host.cloud||host.linked?[host.cloud&&'Saved in the game\'s cloud save.',host.linked&&'Synced with your linked devices.']:['Saved on this device only. Cloud save and Link devices are in the game\'s Settings.']).filter(Boolean).map(t=>`<p class="db-set-hint">${t}</p>`).join(''):'';
   const links=this.links.length?`<div class="db-links">${this.links.map((l,i)=>l.href?`<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`:`<button class="db-link" data-link="${i}">${esc(l.label)}</button>`).join('')}</div>`:'';
@@ -638,6 +697,9 @@ export class DuelBets{
    const lang=e.target.closest('[data-lang]');if(lang){this.languages?.set(lang.dataset.lang);return}
    const link=e.target.closest('[data-link]');if(link){this.links[Number(link.dataset.link)]?.action?.();return}
    const bg=e.target.closest('[data-bgpause]');if(bg){if(bg.checked)delete s.bgRun;else s.bgRun=true;this.dirty=true}
+   const coin=e.target.closest('[data-coinsfx]');if(coin){if(coin.checked)delete s.noCoins;else s.noCoins=true;this.dirty=true}
+   // Performance mode: Shadow Betting's own setting (its save), applied at once; the game's settings are not touched.
+   const perf=e.target.closest('[data-perf]');if(perf){if(perf.checked)s.perf=true;else delete s.perf;this.dirty=true;this.save();this.applyPerf();if(s.perf)this.el?.fx?.replaceChildren();return}
    const inf=e.target.closest('[data-infinite]');if(inf&&M.debugOn()){s.infinite=inf.checked;if(s.infinite)this.state.debugUsed=true;this.dirty=true;this.paintTotal(true);this.refreshShop()}
    // The box always shows the real state: a refused or pending request leaves it unticked.
    const fs=e.target.closest('[data-fullscreen]');if(fs){setFullscreen(fs.checked).catch(()=>{});setTimeout(()=>{fs.checked=fsOn()},700);return}
@@ -645,7 +707,11 @@ export class DuelBets{
    if(this.cloud&&this.cloudClick(e,d))return;
    if(e.target.closest('[data-reset]')){if(!e.target.dataset.armed){e.target.dataset.armed='1';e.target.textContent='Tap again to erase all Shadow Betting progress';return}d.close();this.reset()}
   });const syncFs=()=>{const box=d.querySelector('[data-fullscreen]');if(box)box.checked=fsOn()};for(const k of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(k,syncFs);d.addEventListener('close',()=>{for(const k of ['fullscreenchange','webkitfullscreenchange'])document.removeEventListener(k,syncFs)});
+  // FPS Cap: applied while dragging, saved when let go; only Shadow Betting's save changes.
+  d.addEventListener('input',e=>{if(e.target.dataset?.fps!==undefined)this.setFps(e.target.value,e.target)});d.addEventListener('change',e=>{if(e.target.dataset?.fps!==undefined){this.setFps(e.target.value,e.target);this.save()}});
   if(this.audio)d.addEventListener('input',e=>{const k=e.target.dataset?.vol;if(k){this.audio.set(k,Number(e.target.value));this.soundChanged()}})}
+ setFps(value,input=null){const s=this.state.settings,f=Math.max(30,Math.min(120,Math.round(Number(value)/10)*10||120));if(f===120)delete s.fps;else s.fps=f;this.dirty=true;this.applyFps();
+  const out=input?.parentElement?.querySelector?.('.db-fps-val');if(out)out.textContent=f+' FPS'}
  // A volume or mute change reaches the applause loop at once (the other sounds read the level when they play).
  soundChanged(){const a=this.applauseEl;if(!a?.src)return;const v=this.volume();if(!v){clearInterval(this.applauseFade);a.pause();return}
   if((this.state.cheerLeft||0)>0){if(a.paused)this.applause(true);else balancedVolume(a,v,.85)}}
@@ -724,11 +790,11 @@ export class DuelBets{
   if(!won)s.destiny=M.destinyMilestone(p.k-1)||M.DESTINY_FIRST-1;else s.destiny=Math.max(s.destiny||0,M.destinyMilestone(Math.floor(Math.log10(Math.max(1,s.coins))+1e-9)));
   this.dirty=true;this.save();this.paintTotal(true);this.refreshShop();this.paintDestiny();this.destinyNote={html,cls};
   this.modal('Destiny Duel',`<div class="db-result ${cls}"><b>${esc(html)}</b></div>`)}
- back(){const d=this.root.querySelector('.db-modal[open]');if(d){d.close();return}if(this.openBracket){this.action('close-bracket');return}if(this.onExit)this.exit()}// the standalone has nowhere to go back to
+ back(){const d=[...this.root.querySelectorAll('.db-modal[open]')].pop();/* the top one: a sleeve picker over a character page */if(d){d.close();return}if(this.openBracket){this.action('close-bracket');return}if(this.onExit)this.exit()}// the standalone has nowhere to go back to
  destroy(){
   // Stakes on duels still playing come back: nothing is decided while the screen is closed.
   for(const b of this.boards)b.refund();for(const b of this.brackets)b.refund();this.save();
-  clearTimeout(this.timer);clearInterval(this.saveTimer);for(const b of this.boards)b.destroy();for(const b of this.brackets)b.destroy();this.supply.close();
+  clearTimeout(this.timer);clearInterval(this.saveTimer);for(const b of this.boards)b.destroy();for(const b of this.brackets)b.destroy();this.supply.close();html.classList.remove('db-perf');this.restoreFps();
   this.root.removeEventListener('click',this.onClick);this.root.removeEventListener('click',this.onTipClick);this.root.removeEventListener('pointerover',this.onTipOver);this.root.removeEventListener('error',this.onError,true);this.root.removeEventListener('click',this.onSecret);if(this.destiny){this.destiny.dead=true;this.destiny.screen?.destroy();this.supply.release(this.destiny.tl)}this.applauseEl?.pause();document.removeEventListener('visibilitychange',this.onVisible);this.portrait?.removeEventListener('change',this.placeMoney);removeEventListener('pagehide',this.onHide);for(const v of this.voices||[])v.pause();this.el=null;
  }
 }
@@ -761,6 +827,13 @@ class Replay{
   if(this.pending>0&&(this.game.clock-(this.paidAt||0)>350||this.done)){this.paidAt=this.game.clock;const v=this.pending;this.pending=0;this.game.gain(v,{from:view?.root||anchor,size:'small'})}
  }
  result(){return M.resultOf(this.tl,this.seats)}
+ // Fair Fight / Champion's Stage: the same duel (same seed) played again with some upgrades left out. The board holds (at most
+ // 8 s, like a cheat) until it arrives; it then carries on from the same moment (what already paid stays paid). ctx: whose
+ // upgrades apply (idle-bets-model upgradeIds). onSwap(): the caller redraws.
+ fairPlay(ctx,onSwap=()=>{}){const g=this.game,old=this.tl;if(!old||old.cheat||this.done||g.supply.fitsCtx(old,ctx))return false;this.hold=g.clock||1;
+  g.supply.rerecord(old,ctx).then(tl=>{this.hold=0;if(this.done||this.tl!==old)return;tl.seed=old.seed;this.swap(tl);onSwap()}).catch(()=>{this.hold=0});return true}
+ swap(tl){this.tl=tl;this.sched=M.schedule(tl);this.i=0;this.turnN=0;this.phaseN=0;this.cheats=[];this.cheatTl=null;
+  while(this.i<tl.frames.length&&this.sched.at[this.i]<this.t){for(const e of tl.frames[this.i][0]){if(e[0]==='t'){this.turnN++;this.phaseN=0}else if(e[0]==='p')this.phaseN=e[1]}this.i++}}
  maybeCheat(view,forced=null){if(this.pick==null||this.quiet||this.done||this.hold)return;
   // A new player learns one thing at a time: no cheats until the first-steps guide (bet, buy) is done (itch.io feedback, 2026-11-29).
   if(this.game.state.guide<M.GUIDE_DONE)return;
@@ -865,7 +938,7 @@ class PlayScreen{
   if(hidden){this.menu('Face-down card','',[]);return}
   this.menu(this.play.name(card.code),this.cardInfo(card),this.play.actionsFor(c),card.code)}
  cardInfo(card){const d=this.game.cards.get(card.code)||{},mon=/Monster/.test(d.type||'')||card.location===4;
-  const stats=mon?`<p class="db-pl-stats">${d.level?`Level ${d.level} · `:''}${esc([d.attribute,d.race].filter(Boolean).join(' · '))}<br><b>ATK ${card.location===4?card.attack:d.atk??'?'} / DEF ${card.location===4?card.defense:d.defense??'?'}</b></p>`:`<p class="db-pl-stats">${esc(d.type||'')}</p>`;
+  const stats=mon?`<p class="db-pl-stats">${d.level?`Level ${d.level} · `:''}${esc([d.attribute,d.race].filter(Boolean).join(' · '))}<br><b>ATK ${statText(card.location===4?card.attack:d.atk??'?')} / DEF ${statText(card.location===4?card.defense:d.defense??'?')}</b></p>`:`<p class="db-pl-stats">${esc(d.type||'')}</p>`;
   return `${stats}<p class="db-pl-text" data-no-i18n>${esc(d.desc||'')}</p>`}
  menu(title,html,acts,code=0){this.closeMenu();this.menuActs=acts;const el=document.createElement('div');el.className='db-pl-menu';
   el.innerHTML=`<div class="db-pl-card">${code?`<img alt="" src="${esc(cardFull(code))}">`:''}<div><h3 data-no-i18n>${esc(title)}</h3>${html}<div class="db-pl-btns">${acts.map((a,i)=>`<button data-pl-act="${i}" class="go"><span>${esc(a.label)}</span>${a.detail?`<small>${esc(a.detail)}</small>`:''}</button>`).join('')}<button data-pl-close>Close</button></div></div></div>`;
@@ -915,7 +988,7 @@ class DestinyDuel{
   // and reopens with the result (DuelBets.settleDestiny); an app closed meanwhile gets the stake back, as before.
   if(g.onDestinyDuel){const raw=[this.tl.seats[seat],this.tl.seats[1-seat]],names=raw.map(x=>g.seatOf(x).name),mods=g.supply.modsFor(raw)||{};
    const record={k:this.k,stake:this.stake,chosen:this.chosen??null,pickTier:this.pickTier||null,names};
-   g.handOff(()=>g.onDestinyDuel({characters:raw.map(x=>Number(x.id)),decks:raw.map(x=>g.deckList[x.id+':'+x.tier]),passives:mods.passives||'',lp:mods.lp||[8000,8000],record}));return}
+   g.handOff(()=>g.onDestinyDuel({characters:raw.map(x=>Number(x.id)),decks:raw.map(x=>g.deckList[x.id+':'+x.tier]),passives:mods.passives||'',lp:mods.lp||[8000,8000],record,perf:!!g.perf?.(),fps:g.fps?.()||120}));return}// perf, fps: Performance mode and the FPS Cap in the Free Duel screen too (mobile.js)
   this.stage.innerHTML='<div class="db-grid n1 db-dd-grid"></div>';
   // You play your duelist (always the bottom side); the opponent is the CPU.
   const seats=this.tl.seats.map(x=>g.seatOf(x));this.playSeats=[seats[seat],seats[1-seat]];this.pick=0;this.el.classList.add('playing');
@@ -953,7 +1026,7 @@ const CARD_BACK='assets/card-back.jpg',PHASES=[[1,'DP'],[2,'SP'],[4,'MP1'],[8,'B
 const cardSrc=code=>assetURL('assets/cards-thumb/'+code+'.jpg'),cardFull=code=>assetURL('assets/cards/'+code+'.jpg');
 const GUIDE_HAND='<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4c2.8 0 5 2.2 5 5v15.5l1.6-.4c2.7-.6 5 .6 5.9 2.7l1.3-.3c2.6-.6 5 .7 5.8 3l1.1-.2c3-.6 5.8 1.6 5.8 4.7V44c0 5-4 9-9 9H26.5c-3 0-5.8-1.4-7.6-3.8L7.3 34.1c-1.6-2.1-1.2-5.1 1-6.6 2-1.4 4.7-1.1 6.3.7L14 29V9c0-2.8 2.2-5 5-5z" fill="#ffffff" stroke="#1d1405" stroke-width="3" stroke-linejoin="round"/><path d="M24 25v10M31 27v8M38 30v6" stroke="#1d1405" stroke-width="2.5" stroke-linecap="round"/></svg>';
 class BoardView{
- constructor(game,parent,{title,stakes,slot=1}){this.game=game;this.destinyView=slot===9;/* slot 9 = the Destiny Duel */this.root=document.createElement('div');this.root.className='db-board';this.root.dataset.slot=slot;
+ constructor(game,parent,{title,stakes,slot=1}){this.game=game;this.destinyView=slot===9;/* slot 9 = the Destiny Duel */this.root=document.createElement('div');this.root.className='db-board';this.root.dataset.slot=slot;this.root.boardView=this;/* DuelBets.refreshSleeves */
   // Rows: 1 top hand/info · 2-3 top player's Spell/Trap and monsters · 4 middle · 5-6 bottom player's · 7 bottom hand.
   const zone=(cls,row,col)=>`<i class="z ${cls}" style="grid-area:${row}/${col}"><img alt="" draggable="false"><b></b></i>`;
   const cells=[];
@@ -965,21 +1038,27 @@ class BoardView{
   parent.append(this.root);
   const q=s=>this.root.querySelector(s),zones=(p,cls)=>[0,1,2,3,4].map(i=>q(`.z.${cls}.p${p}.${cls==='mz'?'m':'s'}${i}`));
   this.sides=[0,1].map(p=>({who:q('.db-who.p'+p),name:q(`.db-who.p${p} .db-name`),chip:q(`.db-who.p${p} .db-chip`),lp:q(`.db-gauge.p${p} b`),bar:q(`.db-gauge.p${p} s`),gauge:q('.db-gauge.p'+p),hand:q('.db-hand.p'+p),
-   mz:zones(p,'mz'),st:zones(p,'st'),field:q('.z.field.p'+p),deck:q('.z.deck.p'+p),extra:q('.z.extra.p'+p),grave:q('.z.grave.p'+p),art:q('.db-art.a'+p),danger:q('.db-danger.p'+p),last:null,handN:-1}));
+   mz:zones(p,'mz'),st:zones(p,'st'),field:q('.z.field.p'+p),deck:q('.z.deck.p'+p),extra:q('.z.extra.p'+p),grave:q('.z.grave.p'+p),art:q('.db-art.a'+p),danger:q('.db-danger.p'+p),last:null,handN:-1,back:''}));
   this.mat=q('.db-mat');this.phases=[...this.root.querySelectorAll('.db-phases i')];this.turnEl=q('.db-turn');this.overlay=q('.db-overlay');this.field=q('.db-field');
  }
  // Summon, attack and damage sounds: in Destiny Duels, and on the only board on screen (user, 2026-11-29).
  get loud(){const g=this.game;return this.destinyView||!g.openBracket&&g.boards.length===1}
  toast(text){const t=document.createElement('div');t.className='db-cheat-toast';t.textContent=text;(this.field||this.root).append(t);setTimeout(()=>t.remove(),1600)}
- setStakes(text){this.root.querySelector('.db-stakes').textContent=text}
+ setStakes(text){const el=this.root.querySelector('.db-stakes');if(el.textContent!==text)el.textContent=text}
  setStakesHTML(html){const el=this.root.querySelector('.db-stakes');if(el.dataset.html!==html){el.dataset.html=html;el.innerHTML=html}}
  // Card art: the small thumbnail, else the full card (error listener in DuelBets), else the bare zone.
- card(z,code,{back=false,label=''}={}){const img=z.firstChild,key=back?'back':String(code||'');
+ // back: true for the normal card back, or a side's sleeve URL (BoardView.seats).
+ card(z,code,{back=false,label=''}={}){const img=z.firstChild,key=back?'back:'+back:String(code||'');
   if(z.dataset.code!==key){z.dataset.code=key;
-   if(!key){img.removeAttribute('src');img.style.visibility='hidden'}else{img.style.visibility='';if(back){delete img.dataset.full;img.src=assetURL(CARD_BACK)}else{img.dataset.full=cardFull(code);img.src=cardSrc(code)}}}
+   if(!key){img.removeAttribute('src');img.style.visibility='hidden'}else{img.style.visibility='';if(back){delete img.dataset.full;img.src=back===true?assetURL(CARD_BACK):back}else{img.dataset.full=cardFull(code);img.src=cardSrc(code)}}}
   // The number is the zone's own <b>: effects (rings, bursts) get appended after it, so never use lastChild.
   const num=z.children[1];if(num.textContent!==label)num.textContent=label}
- seats(seats,pick=null){seats.forEach((s,p)=>{const v=this.sides[p],src=assetURL('assets/'+s.sprite);if(v.art.getAttribute('src')!==src)v.art.src=src;v.name.textContent=s.name;v.chip.innerHTML=this.game.tierChip(s.label);v.who.classList.toggle('picked',pick===p)})}
+ // Each side's card sleeve (its character's choice, M.charSleeve) is set here, once per duel, never per frame: a new one
+ // repaints that side's cards on the next frame (last=null) and the hand's backs through a CSS variable. A sleeve chosen
+ // while the duel plays repaints at once (repaint: DuelBets.refreshSleeves).
+ sleeve(p,repaint=false){const v=this.sides[p],back=this.game.seatBack(v.seat);if(v.back===back)return;v.back=back;v.hand.style.setProperty('--db-sleeve',`url("${back}")`);const row=v.last;v.last=null;if(repaint&&row)this.row(p,row)}
+ seats(seats,pick=null){seats.forEach((s,p)=>{const v=this.sides[p],src=assetURL('assets/'+s.sprite);if(v.art.getAttribute('src')!==src)v.art.src=src;
+  v.seat=s;this.sleeve(p);v.name.textContent=s.name;v.chip.innerHTML=this.game.tierChip(s.label);v.who.classList.toggle('picked',pick===p)})}
  clear(){for(const v of this.sides){v.last=null;v.handN=-1;v.hand.innerHTML='';v.lp.textContent='8000';v.bar.style.transform='';v.who.classList.remove('won','lost','low');v.gauge.classList.remove('low');v.danger.style.opacity=0;v.danger.classList.remove('critical');
    for(const z of [...v.mz,...v.st,v.field,v.grave,v.deck,v.extra]){z.classList.remove('up','set','def');this.card(z,0)}}this.turnN=0;this.turnEl.textContent='';this.phase(0);this.field.classList.remove('playing')}
  frame(board,events,replay){
@@ -995,10 +1074,10 @@ class BoardView{
     if(this.loud){const own=SUMMON_SFX.get(Number(e[2]));if(own)this.game.boardSound(own,.8);else if(!boss)this.game.boardSound('assets/sfx/deck-select.wav',.4)}
     // Boss monsters (2500+ ATK) and Fusions land hard: bigger slam, gold ring, a shake and a sound.
     if(anim&&z)z.animate(boss?[{scale:2.4,opacity:0,translate:`0 ${p?'-':''}30%`},{scale:.92,opacity:1,translate:'0 0',offset:.6},{scale:1}]:[{scale:1.6,opacity:.3},{scale:1,opacity:1}],{duration:boss?420:280,easing:'ease-out'});
-    this.glow(z,e[0]==='f'?'#c88cff':boss?'#2fd0ff':'#9fe3ff');this.ring(z,boss?'#2fd0ff':'#ffffffaa');if(boss){this.shake(4);this.flash(p,'#2fd0ff44',500);this.game.boardSound('assets/sfx/card-reveal.wav',.55)}}
+    this.glow(z,e[0]==='f'?'#c88cff':boss?'#ffd76a':'#9fe3ff');this.ring(z,boss?'#ffd76a':'#ffffffaa');if(boss){this.shake(4);this.flash(p,'#ffd76a44',500);this.game.boardSound('assets/sfx/card-reveal.wav',.55)}}
    else if(e[0]==='a'){const a=v.mz[e[2]];if(this.loud)this.game.swoosh();this.attackLine(a,e[3]>=0?this.sides[1-p].mz[e[3]]:this.sides[1-p].gauge,e[3]<0);if(anim&&a)a.animate([{translate:'0 0',scale:1},{translate:`0 ${p?18:-18}%`,scale:1.12,offset:.35},{translate:`0 ${p?45:-45}%`,scale:1.05,offset:.6},{translate:'0 0',scale:1}],{duration:340,easing:'ease-in-out'});
     const t=e[3]>=0?this.sides[1-p].mz[e[3]]:null;if(anim&&t)t.animate([{opacity:1,translate:'0 0'},{opacity:.3,translate:'3px 0',offset:.3},{opacity:1,translate:'-3px 0',offset:.6},{opacity:1,translate:'0 0'}],{duration:340,delay:150});
-    if(t)setTimeout(()=>this.ring(t,'#ff5050'),180);else setTimeout(()=>this.flash(1-p,'#ff303066',380),170)}
+    if(this.lvl()){if(t)setTimeout(()=>this.ring(t,'#ff5050'),180);else setTimeout(()=>this.flash(1-p,'#ff303066',380),170)}}
    else if(e[0]==='l'){const n=e[2];this.damage(p,n);if(anim)v.lp.animate([{scale:1.5,color:n<0?'#ff6a6a':'#7dff9a'},{scale:1}],{duration:420});
     if(n<0){const hit=-n;this.shake(hit>=3000?7:hit>=1500?4:hit>=700?2:0);if(hit>1000)this.hurt(p,hit);if(hit>=1500)this.flash(p,'#ff202070',450);if(hit>=1000)this.game.boardSound('assets/sfx/count-lp-damage.wav',.5);else if(this.loud)this.game.boardSound('assets/sfx/count-lp-damage.wav',.4)}
     else if(n>=1000){this.flash(p,'#40ff8050',450);this.game.boardSound('assets/sfx/count-lp-heal.wav',.45)}}
@@ -1010,17 +1089,21 @@ class BoardView{
   for(let i=0;i<5;i++){const m=row[4+i],z=v.mz[i];if(last&&same(m,last[4+i]))continue;
    if(!m){if(last?.[4+i])this.poof(z);z.classList.remove('up','set','def');this.card(z,0);continue}
    const [code,atk,def,pos]=m,down=!(pos&5),defence=!!(pos&12);z.classList.toggle('set',down);z.classList.toggle('up',!down);z.classList.toggle('def',defence);
-   this.card(z,code,{back:down,label:down?'':defence?String(def):String(atk)})}
-  const st=(z,c)=>{if(!c){z.classList.remove('up','set');this.card(z,0);return}const [code,up]=c;z.classList.toggle('set',!up);z.classList.toggle('up',!!up);this.card(z,code,{back:!up})};
+   this.card(z,code,{back:down&&(v.back||true),label:down?'':defence?String(def):String(atk)})}
+  const st=(z,c)=>{if(!c){z.classList.remove('up','set');this.card(z,0);return}const [code,up]=c;z.classList.toggle('set',!up);z.classList.toggle('up',!!up);this.card(z,code,{back:!up&&(v.back||true)})};
   for(let i=0;i<5;i++)if(!last||!same(row[9+i],last[9+i]))st(v.st[i],row[9+i]);
   if(!last||!same(row[14],last[14]))st(v.field,row[14]);
-  if(!last||last[2]!==row[2])this.card(v.deck,0,{back:!!row[2],label:String(row[2])});
-  if(!last||last[16]!==row[16])this.card(v.extra,0,{back:!!row[16],label:row[16]?String(row[16]):''});
+  if(!last||last[2]!==row[2])this.card(v.deck,0,{back:!!row[2]&&(v.back||true),label:String(row[2])});
+  if(!last||last[16]!==row[16])this.card(v.extra,0,{back:!!row[16]&&(v.back||true),label:row[16]?String(row[16]):''});
   if(!last||last[3]!==row[3]||last[15]!==row[15]||last[17]!==row[17]){this.card(v.grave,row[15]||0,{label:row[3]?String(row[3]):''})}
  }
  // ---- impact: 0 none (Off / reduced motion) · 1 light (no shakes or particles) · 2 full ----
  // 7+ duels on screen at once: every board drops to the light level (no shakes, rings, bursts, slams or lunges).
- lvl(){const fx=this.game.state.settings.fx,m=motion();return fx==='off'||m===0?0:fx==='light'||m===1||this.game.crowded()?1:2}
+ lvl(){return this.game.perf?.()?0:this.base()}// Performance mode: no decorative effect at all
+ base(){const fx=this.game.state.settings.fx,m=motion();return fx==='off'||m===0?0:fx==='light'||m===1||this.game.crowded()?1:2}
+ // Performance mode keeps only what explains the duel: the attack beams, and the activated card's pop-up (instead of the
+ // side tint medium detail used) whenever effects would show more than beams. 0 when Performance mode is off.
+ essential(){return this.game.perf?.()?this.base():0}
  play(el,frames,opt){return el.animate(frames,opt).finished.catch(()=>{}).finally(()=>el.remove())}
  temp(cls,parent=this.field,tag='i'){const el=document.createElement(tag);el.className=cls;parent.append(el);return el}
  shake(px){if(this.lvl()<2||!px)return;this.mat.animate([{translate:'0 0'},{translate:`${px}px ${-px*.6}px`},{translate:`${-px}px ${px*.5}px`},{translate:`${px*.5}px ${-px*.3}px`},{translate:'0 0'}],{duration:280,easing:'ease-out'})}
@@ -1028,7 +1111,7 @@ class BoardView{
  // scaled back as more duels are on screen): 3 full (1-3 duels) · 2 medium (4-6) · 1 low (7+, or Light effects) · 0 none.
  detail(){const l=this.lvl();if(!l)return 0;if(l===1)return 1;const n=this.game.openBracket?9:this.game.boards.length;return n<=3?3:n<=6?2:1}
  // Attack: a beam from the attacker to the monster it hits, or to the defending player's LP bar on a direct attack.
- attackLine(from,to,direct){if(!this.detail()||!from||!to)return;const box=this.field.getBoundingClientRect(),a=from.getBoundingClientRect(),b=to.getBoundingClientRect();if(!box.width||!a.width)return;
+ attackLine(from,to,direct){if(!(this.detail()||this.essential())||!from||!to)return;const box=this.field.getBoundingClientRect(),a=from.getBoundingClientRect(),b=to.getBoundingClientRect();if(!box.width||!a.width)return;
   const x1=a.left+a.width/2-box.left,y1=a.top+a.height/2-box.top,x2=b.left+b.width/2-box.left,y2=b.top+b.height/2-box.top,len=Math.hypot(x2-x1,y2-y1);
   const el=this.temp('db-atk'+(direct?' direct':''));el.style.left=x1+'px';el.style.top=y1+'px';el.style.width=len+'px';el.style.rotate=Math.atan2(y2-y1,x2-x1)+'rad';
   this.play(el,[{scale:'0 1',opacity:1},{scale:'1 1',opacity:1,offset:.35},{scale:'1 1',opacity:1,offset:.7},{scale:'1 1',opacity:0}],{duration:620,easing:'ease-out'})}
@@ -1036,7 +1119,7 @@ class BoardView{
  glow(z,color){if(this.detail()<2||!z)return;z.animate([{boxShadow:`0 0 0 2px ${color},0 0 14px 4px ${color}`},{boxShadow:'0 0 0 0 transparent'}],{duration:700,easing:'ease-out'})}
  // Activation: the card pops up over its player's side (green Spell, pink Trap, orange monster effect); medium detail
  // just tints that side.
- activation(p,code,kind){const d=this.detail();if(d<2||!code)return;const color=kind===2?'#3fcf9a':kind===4?'#e05aa8':'#f0a040';
+ activation(p,code,kind){const e=this.essential(),d=e?(e>1?3:0):this.detail();if(d<2||!code)return;const color=kind===2?'#3fcf9a':kind===4?'#e05aa8':'#f0a040';
   if(d<3){this.flash(p,color+'55',420);return}
   const el=this.temp('db-act');el.style.setProperty('--c',color);el.style.left=(p?70:30)+'%';el.style.top=(p?30:70)+'%';
   const img=document.createElement('img');img.alt='';img.dataset.full=cardFull(code);img.src=cardSrc(code);el.append(img);
@@ -1071,8 +1154,8 @@ class BoardView{
  // The lit phase: Battle Phase covers its steps (8-128).
  phase(n){const key=n>=8&&n<256?8:n;for(const i of this.phases)i.classList.toggle('on',Number(i.dataset.ph)===key)}
  // Damage numbers: rise from the hit player's half of the field (top player = upper half) and fade.
- damage(p,amount){if(!amount||this.game.state.settings.fx==='off')return;if((this.dmgN||0)>=(this.game.crowded()?2:4))return;
-  const el=document.createElement('b'),big=Math.abs(amount)>=2000;el.className='db-dmg'+(amount>0?' heal':'')+(big?' big':'');el.textContent=(amount>0?'+':'−')+Math.abs(amount);
+ damage(p,amount){if(!amount||this.game.state.settings.fx==='off'||this.game.perf?.())return;if((this.dmgN||0)>=(this.game.crowded()?2:4))return;
+  const el=document.createElement('b'),big=Math.abs(amount)>=2000;el.className='db-dmg'+(amount>0?' heal':'')+(big?' big':'');el.textContent=amount>0?'+'+amount:'−'+statText(-amount);
   el.style.left=(p?72+Math.random()*12:16+Math.random()*12)+'%';el.style.top=(38+Math.random()*14)+'%';this.field.append(el);this.dmgN=(this.dmgN||0)+1;
   const done=()=>{el.remove();this.dmgN--};
   if(motion()===0){setTimeout(done,700);return}
@@ -1086,10 +1169,15 @@ class BoardView{
  remove(){this.root.remove()}
 }
 
+// The board header's stakes: "Bet 10 · win 120", or "win 100–150" while the two duelists would pay different amounts.
+const winText=(stake,[lo,hi=lo])=>M.fmt(lo)===M.fmt(hi)?`Bet ${M.fmt(stake)} · win ${M.fmt(lo)}`:`Bet ${M.fmt(stake)} · win ${M.fmt(lo)}–${M.fmt(hi)}`;
 // A board before brackets: wait for a duel, take a bet, play it, pay, repeat.
 class Board{
  constructor(game,slot){Object.assign(this,{game,slot});this.level=slot;this.phase='load';this.replay=null;this.next=null;this.fetch()}
- stakeText(){const s=M.boardStake(this.level),p=M.correctPayout(this.game.state,this.slot,this.level);return `Bet ${M.fmt(s)} · win ${M.fmt(p)}`}
+ // "win" is exactly what backing the winner pays: the correct call plus their character Payout and tier bonuses (Discord,
+ // 2026-12-01); before a pick, the two duelists' amounts (lower first). Fees, jackpots and finishes come on top.
+ stakeText(){const g=this.game,tl=this.replay?.tl||this.next,seats=tl?tl.seats.map(x=>g.seatOf(x)):null,pick=this.replay?.pick;
+  return winText(M.boardStake(this.level),pick!=null&&seats?[M.winValue(g.state,seats[pick],this.level,this.slot)]:M.winRange(g.state,seats,this.level,this.slot))}
  attach(grid){this.view=new BoardView(this.game,grid,{title:`Board ${this.slot} · ${M.LEAGUES[this.slot-1]}`,stakes:this.stakeText(),slot:this.slot});this.paint()}
  detach(){this.view?.remove();this.view=null}
  fetch(){this.phase='load';this.game.supply.take().then(tl=>{if(this.dead)return;this.next=tl;this.phase='bet';this.betSince=this.game.clock;this.paint()}).catch(()=>{if(!this.dead)setTimeout(()=>this.fetch(),3000)})}
@@ -1104,7 +1192,7 @@ class Board{
  secondsLeft(){return Math.max(0,Math.ceil((AUTO_START-(this.game.clock-(this.betSince??this.game.clock)))/1000))}
  bet(seat,auto=false){if(this.phase!=='bet')return;const stake=seat==null?0:M.boardStake(this.level);if(seat!=null&&!M.spend(this.game.state,stake)){this.paint();return}
   const st=this.game.state.stats;if(seat!=null){st.bets++;if(!auto&&this.game.state.guide<1){this.game.state.guide=1;this.game.guide()}}this.stake=stake;this.game.spendFx(stake,this.view?.root);this.game.dirty=true;this.game.paintTotal();this.game.refreshShop();
-  this.replay=new Replay(this.game,this.next,{level:this.level,slot:this.slot,pick:seat});this.next=null;this.phase='play';this.view?.clear();this.paint();this.view?.duelStart(seat);this.game.boardSound(auto?'assets/sfx/deck-select.wav':'assets/sfx/shop-select.wav',auto?.35:.7)}
+  this.replay=new Replay(this.game,this.next,{level:this.level,slot:this.slot,pick:seat});this.next=null;this.phase='play';if(seat!=null&&M.isOn(this.game.state,'fairfight'))this.replay.fairPlay({pick:seat},()=>this.paint());this.view?.clear();this.paint();this.view?.duelStart(seat);this.game.boardSound(auto?'assets/sfx/deck-select.wav':'assets/sfx/shop-select.wav',auto?.35:.7)}
  tick(dt){
   if(this.phase==='bet'){if(this.game.clock-(this.betSince??this.game.clock)>=AUTO_START){const g=this.game,s=g.state,ab=M.autoInterval(s)&&this.next&&M.canAfford(s,M.boardStake(this.level));
     this.bet(ab?M.autoPick(s,this.next.seats.map(x=>g.seatOf(x)),Math.random,{level:this.level,slot:this.slot}):null,true);return}// time's up: Auto Bet (if owned) still gets its pick in
@@ -1127,7 +1215,7 @@ class Board{
  destroy(){this.dead=true;this.game.supply.release(this.replay?.tl);this.game.supply.release(this.next);this.detach()}
 }
 // Exodia / other jackpots: the whole screen flashes and shakes and the card bursts in.
-DuelBets.prototype.jackpot=function(label,from){if(!this.el||this.state.settings.fx==='off'||!motion())return;const art=/EXODIA/.test(label)?33396948:null,at=this.spot(from);if(!at)return;
+DuelBets.prototype.jackpot=function(label,from){if(!this.el||this.state.settings.fx==='off'||!motion()||this.perf())return;const art=/EXODIA/.test(label)?33396948:null,at=this.spot(from);if(!at)return;
  // Kept light on purpose: one image scaling in and out, no full-screen flash or shake.
  if(art){const img=document.createElement('img');img.className='db-splash';img.alt='';img.src=assetURL('assets/cards/'+art+'.jpg');img.style.left=at.x+'px';img.style.top=at.y+'px';img.style.width=Math.min(200,at.h*.55*.69,at.w*.4)+'px';this.el.fx.append(img);
   img.animate([{opacity:0,scale:.6},{opacity:1,scale:1,offset:.15},{opacity:1,scale:1,offset:.8},{opacity:0,scale:1.08}],{duration:1800,easing:'ease-out'}).finished.catch(()=>{}).finally(()=>img.remove())}};
@@ -1143,7 +1231,7 @@ class Standings{
  build(){const b=this.bracket,g=b.game;this.rows=b.roster.map((d,i)=>{const s=g.seatOf(d),r=document.createElement('div');r.className='db-st-row';r.dataset.i=i;
    r.innerHTML=`<span class="rk"></span><img alt="" src="${assetURL('assets/'+s.sprite)}"><span class="nm">${esc(s.name)}</span>${g.tierChip(s.label)}<b class="w"></b><b class="l"></b>${this.compact?'':'<small class="dm"></small>'}`;return r});
   this.el.innerHTML=`<div class="db-st-head"><span>#</span><span></span><span>CPU</span><span></span><b>W</b><b>L</b>${this.compact?'':'<small>DMG</small>'}</div>`;this.el.append(...this.rows);this.update(null,null,false)}
- update(win=null,lose=null,animate=true){const b=this.bracket,order=M.standings(b.wins,b.dmg),m=animate&&motion()&&b.game.state.settings.fx!=='off';
+ update(win=null,lose=null,animate=true){const b=this.bracket,order=M.standings(b.wins,b.dmg),m=animate&&motion()&&b.game.state.settings.fx!=='off'&&!b.game.perf?.();
   const before=m?new Map(this.rows.map(r=>[r,r.offsetTop])):null;
   order.forEach((i,k)=>{const r=this.rows[i];r.querySelector('.rk').textContent=k+1;r.querySelector('.w').textContent=b.wins[i];r.querySelector('.l').textContent=b.losses[i];const dm=r.querySelector('.dm');if(dm)dm.textContent=M.fmt(b.dmg[i]);
    r.classList.toggle('mine',b.bet?.pick===i);r.classList.toggle('live',b.phase==='live'&&b.slots.some(d=>d&&!d.done&&d.pair.includes(i)));r.classList.toggle('top',k===0&&b.wins[i]>0);this.el.append(r)});
@@ -1151,7 +1239,7 @@ class Standings{
   for(const r of this.rows){const dy=before.get(r)-r.offsetTop;if(dy)r.animate([{translate:`0 ${dy}px`},{translate:'0 0'}],{duration:1200,easing:'cubic-bezier(.45,0,.2,1)'})}
   if(win!=null)this.rows[win].animate([{backgroundColor:'#3ddc7a88'},{backgroundColor:'transparent'}],{duration:1500,easing:'ease-out'});
   if(lose!=null)this.rows[lose].animate([{backgroundColor:'#ff505070'},{backgroundColor:'transparent'}],{duration:1500,easing:'ease-out'})}
- crown(i){this.update();const r=this.rows[i];r.classList.add('champ');if(motion())r.animate([{scale:1},{scale:1.06},{scale:1}],{duration:700,iterations:2})}
+ crown(i){this.update();const r=this.rows[i];r.classList.add('champ');if(motion()&&!this.bracket.game.perf?.())r.animate([{scale:1},{scale:1.06},{scale:1}],{duration:700,iterations:2})}
 }
 
 // A bracket: a round-robin league of the same 9 random CPUs (every tier) — 36 pairings, everyone meets everyone once.
@@ -1175,6 +1263,11 @@ class Bracket{
  // Duels still playing go back to the front of the queue: they replay from the start next time.
  saved(){const live=this.slots.filter(d=>d&&!d.done).map(d=>d.pair);return {roster:this.roster.map(d=>d.key),wins:[...this.wins],losses:[...this.losses],dmg:[...this.dmg],results:{...this.results},bet:this.bet,queue:[...live,...this.queue],started:this.phase==='live'}}
  level(slot){return M.slotLevel(slot,this.index)}
+ // Whose upgrades a duel of this bracket is played with (Fair Fight: your single-duel pick; Champion's Stage: your champion
+ // pick); null when neither switch is on, so duels stay plain and shared with the library.
+ fairCtx(d){const s=this.game.state,ff=M.isOn(s,'fairfight'),cs=M.isOn(s,'champstage')&&!!this.bet;if(!ff&&!cs)return null;
+  return {pick:ff?d?.pick??null:null,champion:cs?this.roster[this.bet.pick]?.id??null:null}}
+ fairPlay(d){const ctx=this.fairCtx(d);if(ctx&&d?.replay)d.replay.fairPlay(ctx,()=>{if(this.slots.includes(d)&&!d.done)this.paintDuel(d)})}
  played(){return Object.keys(this.results).length}
  total(){return M.ROSTER_SIZE*(M.ROSTER_SIZE-1)/2}
  progress(d){return !d?0:d.done?1:d.replay?Math.min(1,d.replay.t/d.replay.sched.total):d.model?Math.min(1,d.model.t/d.model.dur):0}
@@ -1195,22 +1288,22 @@ class Bracket{
  }
  startSlot(i){const pair=this.queue.shift(),d={pair,slot:i+1,pick:null,stake:0,replay:null,model:null,done:false,winner:null,hold:SLOT_HOLD,view:this.views?.[i]||null};
   const ready=this.ready?.get(pairKey(pair));
-  if(ready){this.ready.delete(pairKey(pair));d.replay=new Replay(this.game,ready,{level:this.level(d.slot),slot:d.slot,pick:null})}
+  if(ready){this.ready.delete(pairKey(pair));d.replay=new Replay(this.game,ready,{level:this.level(d.slot),slot:d.slot,pick:null});this.fairPlay(d)}
   else{this.modelFor(d);if(this.game.openBracket===this)this.request(d)}
   this.paintDuel(d);this.table?.update(null,null,false);this.prefetch();return d}
  // While the bracket is open, the next pairings in the queue are recorded ahead so new duels start at once.
  prefetch(){if(this.game.openBracket!==this||this.phase==='final')return;this.ready??=new Map();this.asking??=new Set();
   for(const pair of this.queue.slice(0,12)){const k=pairKey(pair);if(this.ready.has(k)||this.asking.has(k))continue;this.asking.add(k);
-   this.game.supply.record(pair.map(i=>this.roster[i]),false,()=>!this.dead&&this.game.openBracket===this&&this.queue.some(p=>pairKey(p)===k)).then(tl=>{this.asking.delete(k);if(!this.dead&&this.queue.some(p=>pairKey(p)===k))this.ready.set(k,tl)}).catch(()=>this.asking.delete(k))}}
+   this.game.supply.record(pair.map(i=>this.roster[i]),false,()=>!this.dead&&this.game.openBracket===this&&this.queue.some(p=>pairKey(p)===k),{ctx:this.fairCtx(null)}).then(tl=>{this.asking.delete(k);if(!this.dead&&this.queue.some(p=>pairKey(p)===k))this.ready.set(k,tl)}).catch(()=>this.asking.delete(k))}}
  // Nobody is watching: settle it from the decks' records, over the length of a real recorded duel.
  async modelFor(d){const sample=await this.game.supply.sample();if(d.done||d.replay||this.dead)return;const [a,b]=d.pair.map(i=>this.roster[i]),stats=this.game.supply.stats,winner=M.modelWinner(a,b,stats,Math.random);
   d.model={t:0,dur:sample?M.schedule(sample).total:30000,winner,reason:M.modelWinKind(winner?b:a,stats,Math.random),sample}}
- request(d){if(d.replay||d.asked||d.done)return;d.asked=true;this.game.supply.record(d.pair.map(i=>this.roster[i]),true,()=>!d.done&&!this.dead&&this.slots.includes(d)).then(tl=>{d.asked=false;if(d.done||this.dead||!this.slots.includes(d))return;
-   const start=d.model?Math.min(.95,d.model.t/d.model.dur):0;d.replay=new Replay(this.game,tl,{level:this.level(d.slot),slot:d.slot,pick:d.pick,start:start*M.schedule(tl).total});d.model=null;this.paintDuel(d)}).catch(()=>{d.asked=false;if(!d.done&&!d.model)this.modelFor(d)})}
+ request(d){if(d.replay||d.asked||d.done)return;d.asked=true;this.game.supply.record(d.pair.map(i=>this.roster[i]),true,()=>!d.done&&!this.dead&&this.slots.includes(d),{ctx:this.fairCtx(d)}).then(tl=>{d.asked=false;if(d.done||this.dead||!this.slots.includes(d))return;
+   const start=d.model?Math.min(.95,d.model.t/d.model.dur):0;d.replay=new Replay(this.game,tl,{level:this.level(d.slot),slot:d.slot,pick:d.pick,start:start*M.schedule(tl).total});d.model=null;this.fairPlay(d);this.paintDuel(d)}).catch(()=>{d.asked=false;if(!d.done&&!d.model)this.modelFor(d)})}
  // Single-duel bets: open for the first quarter of each duel (the board's header shows the two buttons).
  bettable(d){return !!d&&this.phase==='live'&&!d.done&&d.pick==null&&(d.replay||d.model)&&this.progress(d)<.25}
  openBets(){return this.slots.filter(d=>this.bettable(d)&&M.canAfford(this.game.state,M.boardStake(this.level(d.slot))))}
- betDuel(i,seat){const d=this.slots[i];if(!this.bettable(d))return;const stake=M.boardStake(this.level(d.slot));if(!M.spend(this.game.state,stake))return;d.pick=seat;d.stake=stake;if(d.replay)d.replay.pick=seat;this.game.state.stats.bets++;this.game.spendFx(stake,d.view?.root||this.cellFor(d));this.game.dirty=true;this.game.paintTotal();this.game.refreshShop();this.paintDuel(d)}
+ betDuel(i,seat){const d=this.slots[i];if(!this.bettable(d))return;const stake=M.boardStake(this.level(d.slot));if(!M.spend(this.game.state,stake))return;d.pick=seat;d.stake=stake;if(d.replay){d.replay.pick=seat;this.fairPlay(d)}this.game.state.stats.bets++;this.game.spendFx(stake,d.view?.root||this.cellFor(d));this.game.dirty=true;this.game.paintTotal();this.game.refreshShop();this.paintDuel(d)}
  // Auto Champion Bet: random, or the highest-tier CPU with Scouting Report (ties at random).
  autoChampion(){const s=this.game.state;if(!M.canAfford(s,M.championStake(s,this.index)))return false;let pick=Math.floor(Math.random()*this.roster.length);
   if(M.isOn(s,'scout')){const best=Math.max(...this.roster.map(d=>M.tierRank(d.label))),top=this.roster.map((d,i)=>i).filter(i=>M.tierRank(this.roster[i].label)===best);pick=top[Math.floor(Math.random()*top.length)]}
@@ -1274,8 +1367,9 @@ class Bracket{
  paintHead(){if(!this.head)return;const html=`<b>${esc(M.bracketName(this.index))}</b> · ${esc(this.tileStatus())}${this.bet?` · Your pick: ${esc(this.game.seatOf(this.roster[this.bet.pick]).name)}`:''} · Champion bet ${M.fmt(M.championStake(this.game.state,this.index))}, pays ${M.fmt(M.championPayout(this.game.state,this.index))}`;if(this.head.dataset.html!==html){this.head.dataset.html=html;this.head.innerHTML=html}this.paintPrompt(this.head.closest('.db-stage')?.querySelector('.db-bk-open'))}
  // The board header: two bet buttons while betting is open, your pick after, the stakes otherwise.
  paintChips(d){const v=d?.view;if(!v)return;const level=this.level(d.slot),g=this.game,names=d.pair.map(i=>g.seatOf(this.roster[i]).name);
-  const html=this.bettable(d)?`<span class="db-chip-money">Bet ${M.fmt(M.boardStake(level))} · win ${M.fmt(M.correctPayout(g.state,d.slot,level))}</span><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot-1}" data-seat="0" ${M.canAfford(g.state,M.boardStake(level))?'':'disabled'}>${esc(names[0])}</button><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot-1}" data-seat="1" ${M.canAfford(g.state,M.boardStake(level))?'':'disabled'}>${esc(names[1])}</button>`
-   :d.pick!=null?`Backing ${esc(names[d.pick])} · win ${M.fmt(M.correctPayout(g.state,d.slot,level))}`:esc(`Bet ${M.fmt(M.boardStake(level))} · win ${M.fmt(M.correctPayout(g.state,d.slot,level))}`);
+  const seats=d.pair.map(i=>g.seatOf(this.roster[i])),win=d.pick!=null?[M.winValue(g.state,seats[d.pick],level,d.slot)]:M.winRange(g.state,seats,level,d.slot);
+  const html=this.bettable(d)?`<span class="db-chip-money">${esc(winText(M.boardStake(level),win))}</span><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot-1}" data-seat="0" ${M.canAfford(g.state,M.boardStake(level))?'':'disabled'}>${esc(names[0])}</button><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot-1}" data-seat="1" ${M.canAfford(g.state,M.boardStake(level))?'':'disabled'}>${esc(names[1])}</button>`
+   :d.pick!=null?`Backing ${esc(names[d.pick])} · win ${M.fmt(win[0])}`:esc(winText(M.boardStake(level),win));
   v.setStakesHTML(html)}
  paintDuel(d,v=d?.view){if(!v)return;
   if(!d){v.clear();v.setStakesHTML('');v.show(this.phase==='bet'?'':`<div class="db-wait">${this.phase==='final'?'Bracket over':'Waiting…'}</div>`);return}
@@ -1287,3 +1381,6 @@ class Bracket{
 }
 // For android/test_idle_bets_feedback.mjs (the Destiny Duel skip button).
 export {DestinyDuel};
+// For android/test_idle_bets_feedback_dec1.mjs (Fair Fight, the board's win amount).
+export {Replay,Board};
+export {BoardView};// tests (android/test_idle_bets_perf_dec1.mjs)
