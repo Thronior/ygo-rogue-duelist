@@ -10,6 +10,16 @@ export const BOARD_MAX=9,BRACKET_MAX=9,BRACKET_ROUNDS=4,ROSTER_SIZE=9;
 // Test switch for this branch: the settings window offers "Infinite money". Turn off before merging.
 // Off in every build (the game's v0.2.49 shipped it on: Settings showed "Infinite money"). Local test copies flip it.
 export const DEV_TOOLS=false;
+// Debug money (user, 2026-12-01: "if you have the cheat menu unlocked it also unlocks an infinite money option for
+// shadowbetting. I need it for debugging"): the full game calls allowDebug(true) only while its cheat mode is on, and
+// Settings then show a Debug section with Infinite money. While it is on nothing is paid and no earning counts toward
+// lifetime; the save keeps debugUsed for good, so it never reports its earnings for the Solid Gold sleeve.
+let debugAllowed=DEV_TOOLS;
+export const allowDebug=on=>{debugAllowed=DEV_TOOLS||!!on;return debugAllowed};
+export const debugOn=()=>debugAllowed;
+// The Solid Gold card sleeve (data/card-sleeves.json, rule shadow_betting): 100T earned across every run (lifetime).
+export const SLEEVE_LIFETIME=1e14;
+export const sleeveLifetime=s=>s.debugUsed||s.settings?.infinite?0:s.lifetime||0;
 
 // The league each board slot plays in. Slot 2 is "The Big Leagues" by request.
 // Brackets climb in prestige (and stakes) from the first to the ninth.
@@ -189,7 +199,7 @@ export const START_COINS=5;
 // First-time guide (Discord 2026-11-26, Nori: a pointing-hand helper like the main game's): 0 point at a duelist,
 // 1 point at an affordable upgrade, 2 done.
 export const GUIDE_DONE=2;
-export function newState(){return {v:1,coins:START_COINS,earned:0,spent:0,items:{fee_summon:1},boards:1,brackets:0,stats:{bets:0,correct:0,slots:{},exodia:0,destiny:0,champions:0},settings:{fx:'full',infinite:false,off:{}},brackets_saved:[],deckStats:{},guide:0,stars:0,tree:{},regresses:0,chars:{},lifetime:0,destiny:DESTINY_FIRST-1,destinyTut:false,roster:{},slots:{},rosterPicks:0,destinyPlayed:0,rosterInit:true}}
+export function newState(){return {v:1,coins:START_COINS,earned:0,spent:0,items:{fee_summon:1},boards:1,brackets:0,stats:{bets:0,correct:0,slots:{},exodia:0,destiny:0,champions:0},settings:{fx:'full',infinite:false,off:{}},brackets_saved:[],deckStats:{},guide:0,stars:0,tree:{},regresses:0,chars:{},lifetime:0,destiny:DESTINY_FIRST-1,destinyTut:false,roster:{},slots:{},rosterPicks:0,destinyPlayed:0,rosterInit:true,debugUsed:false}}
 const num=(x,d=0)=>Number.isFinite(Number(x))?Number(x):d;
 export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')return s;
  s.coins=Math.max(0,num(raw.coins,START_COINS));s.earned=Math.max(0,num(raw.earned));s.spent=Math.max(0,num(raw.spent));
@@ -198,7 +208,7 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  if(s.boards<BOARD_MAX)s.brackets=0;else s.brackets=Math.max(1,s.brackets);
  for(const k of ['bets','correct','exodia','destiny','champions'])s.stats[k]=Math.max(0,Math.floor(num(raw.stats?.[k])));
  for(const [k,v] of Object.entries(raw.stats?.slots||{}))if(/^\d$/.test(k))s.stats.slots[k]=Math.max(0,Math.floor(num(v)));
- if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=DEV_TOOLS&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet'])if(raw.settings?.off?.[k])s.settings.off[k]=true;
+ if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=debugAllowed&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet','destiny'])if(raw.settings?.off?.[k])s.settings.off[k]=true;
  if(raw.deckStats&&typeof raw.deckStats==='object')for(const [k,v] of Object.entries(raw.deckStats))if(/^\d+:\d+$/.test(k)&&Array.isArray(v)&&v.length===4)s.deckStats[k]=v.map(x=>Math.max(0,Math.floor(num(x))));
  // Character wins come from the deck stats (older saves had no separate count).
  s.charWins={};for(const [k,v] of Object.entries(s.deckStats))addCharWin(s,Number(k.split(':')[0]),v[1]);
@@ -210,11 +220,13 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  // played (coins can't pass start + this run's earnings), so this run's Destiny Duels open again.
  if('destiny' in raw&&s.destiny>=DESTINY_FIRST&&s.destiny>destinyMilestone(Math.floor(Math.log10(Math.max(1,s.earned+START_COINS))+1e-9)))s.destiny=DESTINY_FIRST-1;
  // A Destiny Duel the last session left unfinished: not played, and its all-in bet comes back.
- if(raw.destinyOpen&&typeof raw.destinyOpen==='object'){s.destiny=Math.max(0,Math.floor(num(raw.destinyOpen.prev)));if(!raw.settings?.infinite)s.coins+=Math.max(0,num(raw.destinyOpen.stake))}s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;s.tips={};for(const k of ['cheer','fire','heal','draw','exodia'])if(raw.tips?.[k])s.tips[k]=true;
+ if(raw.destinyOpen&&typeof raw.destinyOpen==='object'){s.destiny=Math.max(0,Math.floor(num(raw.destinyOpen.prev)));if(!raw.settings?.infinite)s.coins+=Math.max(0,num(raw.destinyOpen.stake))}
+ // A Destiny Duel the player said No to (user, 2026-11-30) waits on the D button across reloads, until it is played.
+ s.destinyWait=Math.max(0,Math.floor(num(raw.destinyWait)));if(s.destinyWait<=s.destiny)s.destinyWait=0;s.cheer=Math.max(0,Math.min(1,num(raw.cheer)));s.cheerLeft=Math.max(0,Math.min(60,num(raw.cheerLeft)));s.tierTip=!!raw.tierTip;s.tips={};for(const k of ['cheer','fire','heal','draw','exodia','menus'])if(raw.tips?.[k])s.tips[k]=true;
  // Roster (older saves have none: the game fills it from the characters they had upgraded, rosterInit false).
  s.roster={};for(const t of ROSTER_TIERS){const a=raw.roster?.[t];if(Array.isArray(a))s.roster[t]=[...new Set(a.map(Number).filter(Number.isFinite))]}
  s.slots={};for(const t of ROSTER_TIERS){const v=Math.floor(num(raw.slots?.[t]));if(v>0)s.slots[t]=v}
- s.rosterPicks=Math.max(0,Math.min(ROSTER_TIERS.length,Math.floor(num(raw.rosterPicks))));s.destinyPlayed=Math.max(0,Math.floor(num(raw.destinyPlayed)));s.rosterInit=!!raw.rosterInit;s.regresses=Math.max(0,Math.floor(num(raw.regresses)));s.lifetime=Math.max(0,num(raw.lifetime));
+ s.rosterPicks=Math.max(0,Math.min(ROSTER_TIERS.length,Math.floor(num(raw.rosterPicks))));s.destinyPlayed=Math.max(0,Math.floor(num(raw.destinyPlayed)));s.rosterInit=!!raw.rosterInit;s.regresses=Math.max(0,Math.floor(num(raw.regresses)));s.lifetime=Math.max(0,num(raw.lifetime));s.debugUsed=!!raw.debugUsed||!!raw.settings?.infinite;
  // Seed Money used to have 4 levels; levels past the first are Nest Egg now (the root node, 2026-11-26).
  const rt={...(raw.tree&&typeof raw.tree==='object'?raw.tree:{})};if(num(rt.seed)>1){rt.nest=Math.max(num(rt.nest),num(rt.seed)-1);rt.seed=1}
  for(const n of TREE){const v=Math.floor(num(rt[n.id]));if(v>0)s.tree[n.id]=Math.min(v,n.max)}
@@ -297,8 +309,13 @@ export function cheatRoll(r=Math.random()){let acc=0;for(const [k,c] of Object.e
 // The highest milestone at or below 10^k (its power of ten).
 export const destinyMilestone=k=>k<DESTINY_FIRST?0:k<=8?k-k%2:8+3*Math.floor((k-8)/3);
 // The milestone to play now, or 0. Infinite money never triggers one.
-export const destinyDue=s=>{if(s.settings?.infinite||!(s.coins>=10**DESTINY_FIRST))return 0;const m=destinyMilestone(Math.floor(Math.log10(s.coins)+1e-9));return m>(s.destiny||DESTINY_FIRST-1)?m:0};
-export function earn(s,amount){if(!(amount>0))return 0;s.coins+=amount;s.earned+=amount;s.lifetime=(s.lifetime||0)+amount;return amount}
+// Settings › Gameplay › Destiny Duels (user, 2026-11-30: "add a toggle in shadowbetting settings that can turn off destiny duels"):
+// on by default; off, none starts and betting goes on. Milestones passed meanwhile are not played, so turning them back on
+// starts the one the coins have reached.
+export const destinyOn=s=>!s.settings?.off?.destiny;
+export const destinyDue=s=>{if(s.settings?.infinite||!destinyOn(s)||!(s.coins>=10**DESTINY_FIRST))return 0;const m=destinyMilestone(Math.floor(Math.log10(s.coins)+1e-9));return m>(s.destiny||DESTINY_FIRST-1)?m:0};
+// Debug Infinite money: this run's earnings still grow (the shop reveals and Regress work for testing), lifetime does not.
+export function earn(s,amount){if(!(amount>0))return 0;s.coins+=amount;s.earned+=amount;if(s.settings?.infinite){s.debugUsed=true;return amount}s.lifetime=(s.lifetime||0)+amount;return amount}
 // Bought one-time items leave the shop, except automation ones (keep), which stay with an ON/OFF switch.
 // An item appears once you have earned half its first price (Cookie Clicker reveals a building as you near its price),
 // so a new game starts with only Lucky Calls and Summon Fees; owned items always stay.
@@ -513,7 +530,7 @@ export const nodeOpen=(s,n)=>!n.req||tl(s,n.req[0])>=n.req[1];
 export function buyNode(s,id){const n=TREE_BY[id],l=tl(s,id);if(!n||l>=n.max||!nodeOpen(s,n))return false;const c=n.cost(l);if(s.stars<c)return false;s.stars-=c;s.tree[id]=l+1;return true}
 // A new run with the tree's start-with nodes; stars, the tree, records, stats and settings carry over.
 export function startRun(s){
- const keep={tierTip:s.tierTip,tips:s.tips,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
+ const keep={tierTip:s.tierTip,tips:s.tips,roster:s.roster,slots:s.slots,rosterPicks:s.rosterPicks,destinyPlayed:s.destinyPlayed,rosterInit:s.rosterInit,destinyTut:s.destinyTut,stars:s.stars,tree:s.tree,regresses:s.regresses,lifetime:s.lifetime,debugUsed:s.debugUsed,deckStats:s.deckStats,charWins:s.charWins,stats:s.stats,settings:s.settings,guide:s.guide,chars:tl(s,'friends')?s.chars:{}};
  const n=Object.assign(newState(),keep);n.coins=startCoins(tl(s,'seed')&&1+tl(s,'nest'));
  const fees=3*tl(s,'kit');if(fees)for(const it of ITEMS)if(/^fee_/.test(it.id)&&it.set<=1)n.items[it.id]=Math.max(n.items[it.id]||0,fees);
  const boards=1+tl(s,'pass');for(let k=2;k<=boards;k++)n.items['open'+k]=1;n.boards=boards;

@@ -17,11 +17,18 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const html=document.documentElement;
 const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:html.classList.contains('performance-mode')||html.classList.contains('compatibility-mode')?1:2;
 const ICON_OK=new Set();
-// Full screen (user, 2026-11-29: "add a full screen toggle to the settings"): browsers only, since both Android apps
-// already run full screen. Hidden where the page cannot go full screen (iPhone Safari, an embed without permission).
+// Full screen (user, 2026-11-29: "add a full screen toggle to the settings"; itch.io, 2026-11-29: "an ingame full screen button
+// in settings"). fsMode: 'api' where the page can go full screen (a browser tab, an itch.io frame, which allows it); 'keys' in
+// the Windows and Linux apps, whose window goes full screen with F11 or Alt+Enter; '' in both Android apps (already full
+// screen), an installed web app started full screen, iPhone Safari and frames without permission.
 const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
-const fsSupported=()=>!IS_APP&&!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
-function setFullscreen(on){const d=document.documentElement;try{return Promise.resolve(on?(d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen?.()):(document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen?.()))}catch(e){return Promise.reject(e)}}
+const fsMode=()=>IS_APP?'':globalThis.ShadowDesktop?'keys':!(document.fullscreenEnabled||document.webkitFullscreenEnabled)?'':!fsOn()&&globalThis.matchMedia?.('(display-mode: fullscreen)')?.matches?'':'api';
+const fsSupported=()=>fsMode()==='api';
+// The standard API, then the same request without options, then Safari's prefixed one.
+async function setFullscreen(on){const d=document.documentElement;
+ if(!on)return document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen?.();
+ if(d.requestFullscreen){try{return await d.requestFullscreen({navigationUI:'hide'})}catch(error){try{return await d.requestFullscreen()}catch{throw error}}}
+ return d.webkitRequestFullscreen?.()}
 const FULLSCREEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 // Where a shop tooltip goes (box-relative px), always fully inside the game's box. Landscape: left of the row (right of it
 // if there is no room); portrait: above the row (below if there is no room), centred.
@@ -31,7 +38,19 @@ export function tipPlacement(row,box,w,h,portrait){const clamp=(v,lo,hi)=>Math.m
  let left=rl-w-8;if(left<8)left=rr+8;return {left:Math.round(clamp(left,8,box.width-w-8)),top:Math.round(clamp(rt,8,box.height-h-8))}}
 const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.6 2H4.4Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 const TIER_TIP='The badge under each name is their deck\'s tier: Opening → T1 → T2 → T3 → Endless. Higher tiers win more often; a correct call pays the same either way.';
+// The tutorial's pages on the upgrades button and Destiny Duels (user, 2026-11-30: "Make the tutorial explain how to open it").
+const MENU_PAGES=()=>[['Upgrades',`<p class="db-tut-row"><i class="db-tut-icon money">${MONEY_ICON()}</i><span>${esc('Tap the money button at the bottom right to open or close the upgrades.')}</span></p><p>${esc('All the upgrades you can buy are in there.')}</p>`],
+ ['Destiny Duels',`<p>${esc('Now and then a big red bar asks if you are ready for a Destiny Duel.')}</p><p>${esc('Yes starts it at once and pauses everything else. No keeps it waiting, and the game goes on.')}</p><p class="db-tut-row"><i class="db-tut-icon dd"><b class="db-dd-d">D</b></i><span>${esc('A waiting Destiny Duel lights up the D button next to the Time Wizard. Tap it when you are ready.')}</span></p><p>${esc('You can turn Destiny Duels off in Settings.')}</p>`]];
+const READY_DELAY=1100;// the Destiny Duel bar's buttons, like the Destiny duelist picks (user, 2026-11-29)
 const AUTO_START=10000,BET_WINDOW=1500,FINAL_HOLD=6000,RESULT_HOLD=1800;
+// Destiny Duel button and the upgrades button (user, 2026-11-30): a capital D next to the Time Wizard, and a money icon at the
+// bottom right that opens and closes the upgrades. Whether the upgrades are open is this device's choice (SHOP_OPEN_KEY).
+// The upgrades button and its tutorial row use the main game's coin icon (user, 2026-11-30).
+const MONEY_ICON=()=>`<img class="db-coin-icon" src="${assetURL('assets/ui/coins.png')}" alt="" draggable="false">`;
+const SHOP_OPEN_KEY='sb-shop-open';
+export function shopOpenPref(){try{const v=localStorage.getItem(SHOP_OPEN_KEY);if(v==='1'||v==='0')return v==='1'}catch{}return !globalThis.matchMedia?.('(orientation:portrait) and (max-width:700px)')?.matches}
+// A Reset tells linked devices to follow it (idle-bets-link.js RESET_KEY; the game's linked devices only).
+const RESET_MARK='sb-link-reset';
 let cssLoaded=false;
 function loadCSS(){if(cssLoaded)return;cssLoaded=true;const l=document.createElement('link');l.rel='stylesheet';l.href='idle-bets.css';document.head.append(l)}
 
@@ -42,9 +61,13 @@ export class DuelBets{
  // onMinute: called after every minute the minigame runs (the main game uploads its cloud save then).
  // cloud (standalone only, idle-bets-cloud.js): its own cloud save, with a Cloud save section in Settings and one opt-in question.
  // links (standalone): Discord, app download, updates. languages (standalone): {list,current,set}. onFrenzy: the frenzy music.
+ // saveInfo (full game): () => ({cloud, linked}), what Settings › Cloud and devices says about where the save goes.
  // No onExit (standalone page): no exit button.
- constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null,onMinute=null,cloud=null,language=null,notesPopup=false,onDestinyDuel=null,onFreeDuels=null,destinyResult=null}){
-  Object.assign(this,{root,content,onExit,audio,links,languages,onFrenzy,onMinute,cloud,language,notesPopup,onDestinyDuel,onFreeDuels});loadCSS();
+ // debug (full game, only while its secret cheat mode is on): Settings get a Debug section with Infinite money (M.allowDebug).
+ // onLifetime (full game): (lifetime) => promise, told once the money earned across every run reaches the Solid Gold sleeve's
+ // 100T (M.SLEEVE_LIFETIME); a save that used debug money never tells it. A failed call is tried again a minute later.
+ constructor({root,content,catalog,volume,onExit,audio=null,links=[],onFrenzy=null,languages=null,onMinute=null,cloud=null,language=null,notesPopup=false,onDestinyDuel=null,onFreeDuels=null,destinyResult=null,saveInfo=null,debug=false,onLifetime=null}){
+  Object.assign(this,{root,content,onExit,audio,links,languages,onFrenzy,onMinute,cloud,language,notesPopup,onDestinyDuel,onFreeDuels,saveInfo,onLifetime});loadCSS();M.allowDebug(debug);
   this.volume=()=>M.effectLevel(this.audio,volume);
   this.chars={...content.characters,...catalog.cpuWatchOpponents};
   const decks=catalog.cpuWatchDecks||content.cpuDecks||{};
@@ -81,6 +104,9 @@ export class DuelBets{
  }
  // ---- saving ----
  load(){try{return JSON.parse(localStorage.getItem(M.SAVE_KEY)||'null')}catch{return null}}
+ // The Solid Gold sleeve: once per session, again a minute after a failed call.
+ lifetimeDue(){return !this.lifetimeSent&&!this.lifetimeRetry&&!!this.onLifetime&&M.sleeveLifetime(this.state)>=M.SLEEVE_LIFETIME}
+ reportLifetime(){const v=M.sleeveLifetime(this.state);this.lifetimeSent=true;Promise.resolve().then(()=>this.onLifetime(v)).catch(()=>{this.lifetimeSent=false;this.lifetimeRetry=true})}
  save(){if(this.noSave)return;// a cloud save is being restored: this device's old state must not be written back
   this.dirty=false;this.state.brackets_saved=this.brackets.map(b=>b.saved());try{localStorage.setItem(M.SAVE_KEY,JSON.stringify(this.state))}catch{}}
  // ---- lookups ----
@@ -90,16 +116,17 @@ export class DuelBets{
  tierChip(label){const t=M.tierKey(label),short={'Opening Duel':'Opening','World Championship':'WC'}[label]||label.replace('Tier ','T');return `<i class="db-tier ${t||'other'}" title="${esc(label)}: ${esc(TIER_TIP)}">${esc(short)}</i>`}
  // ---- screen ----
  render(){
-  this.root.innerHTML=`<section class="duel-bets"><header class="db-top"><div class="db-sub"></div><div class="db-top-buttons"><button class="db-round db-star" data-db="prestige" aria-label="Regress and skill tree" title="Regress and skill tree"><img class="db-star-tw" alt="" src="${assetURL('assets/ui/time-wizard-96.png')}"><b class="db-star-n"></b></button><button class="db-round" data-db="deck-stats" aria-label="CPU deck stats" title="CPU deck stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M8 2.5v3M12 2.5v3M16 2.5v3M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg></button>${fsSupported()?`<button class="db-round" data-db="fullscreen" aria-label="Full screen" title="Full screen">${FULLSCREEN}</button>`:''}<button class="db-round db-bell" data-db="notes" aria-label="Update notes" title="Update notes">${BELL}<i class="db-dot" hidden></i></button><button class="db-round" data-db="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 3 .6-2h4.8l.6 2 1.6.9 2-.5 2.4 4.2-1.4 1.5v1.8l1.4 1.5-2.4 4.2-2-.5-1.6.9-.6 2H9l-.6-2-1.6-.9-2 .5-2.4-4.2 1.4-1.5V9.1L2.4 7.6l2.4-4.2 2 .5Z" transform="translate(0 2)"/><circle cx="12" cy="12" r="3.3"/></svg></button>${this.onExit?`<button class="db-round" data-db="exit" aria-label="Save and exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>`:''}</div></header><div class="db-body"><div class="db-stage-col"><div class="db-cheer" role="progressbar" aria-label="Cheer bar"><i></i><b></b></div><main class="db-stage"></main></div><aside class="db-shop" aria-label="Upgrades"><div class="db-money"><small>TOTAL MONEY</small><b class="db-total"></b></div><nav class="db-shop-tabs" role="tablist"></nav><div class="db-shop-list"></div></aside></div><div class="db-fx" aria-hidden="true"></div></section>`;
+  this.root.innerHTML=`<section class="duel-bets"><header class="db-top"><div class="db-sub"></div><div class="db-top-buttons"><button class="db-round db-star" data-db="prestige" aria-label="Regress and skill tree" title="Regress and skill tree"><img class="db-star-tw" alt="" src="${assetURL('assets/ui/time-wizard-96.png')}"><b class="db-star-n"></b></button><button class="db-round db-dd-btn off" data-db="destiny" aria-label="Destiny Duel" title="Destiny Duel" aria-disabled="true"><b class="db-dd-d" aria-hidden="true">D</b><i class="db-dot" hidden></i></button><button class="db-round" data-db="deck-stats" aria-label="CPU deck stats" title="CPU deck stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M8 2.5v3M12 2.5v3M16 2.5v3M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg></button>${fsSupported()?`<button class="db-round" data-db="fullscreen" aria-label="Full screen" title="Full screen">${FULLSCREEN}</button>`:''}<button class="db-round db-bell" data-db="notes" aria-label="Update notes" title="Update notes">${BELL}<i class="db-dot" hidden></i></button><button class="db-round" data-db="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 3 .6-2h4.8l.6 2 1.6.9 2-.5 2.4 4.2-1.4 1.5v1.8l1.4 1.5-2.4 4.2-2-.5-1.6.9-.6 2H9l-.6-2-1.6-.9-2 .5-2.4-4.2 1.4-1.5V9.1L2.4 7.6l2.4-4.2 2 .5Z" transform="translate(0 2)"/><circle cx="12" cy="12" r="3.3"/></svg></button>${this.onExit?`<button class="db-round" data-db="exit" aria-label="Save and exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>`:''}</div></header><div class="db-body"><div class="db-stage-col"><div class="db-cheer" role="progressbar" aria-label="Cheer bar"><i></i><b></b></div><main class="db-stage"></main></div><aside class="db-shop" aria-label="Upgrades"><div class="db-money"><small>TOTAL MONEY</small><b class="db-total"></b></div><nav class="db-shop-tabs" role="tablist"></nav><div class="db-shop-list"></div></aside></div><button class="db-shop-toggle" data-db="shop-toggle" aria-label="Upgrades" title="Upgrades">${MONEY_ICON()}</button><div class="db-fx" aria-hidden="true"></div></section>`;
   this.root.querySelector('.db-body')?.addEventListener('pointerdown',e=>{if(e.target.closest('.db-stage,.db-cheer')&&!e.target.closest('.db-cheat,.db-tip,button'))this.cheerTap(e)},{passive:true});
   this.el={tabs:this.root.querySelector('.db-shop-tabs'),total:this.root.querySelector('.db-total'),sub:this.root.querySelector('.db-sub'),stage:this.root.querySelector('.db-stage'),shop:this.root.querySelector('.db-shop-list'),fx:this.root.querySelector('.db-fx')};
   // The money sits on top of the shop, except on a phone held upright: then it is the big number in the middle of the
   // top bar (user, 2026-11-26).
   if(!this.placeMoney){this.portrait=matchMedia('(orientation:portrait)');this.placeMoney=()=>{if(!this.el)return;const m=this.root.querySelector('.db-money'),top=this.root.querySelector('.db-top'),shop=this.root.querySelector('.db-shop');if(!m||!top||!shop)return;
-   if(this.portrait.matches){if(m.parentNode!==top)top.insertBefore(m,top.querySelector('.db-top-buttons'))}else if(m.parentNode!==shop)shop.prepend(m)};
+   if(this.portrait.matches||this.shopClosed){if(m.parentNode!==top)top.insertBefore(m,top.querySelector('.db-top-buttons'))}else if(m.parentNode!==shop)shop.prepend(m)};
    this.portrait.addEventListener('change',this.placeMoney)}
+  this.shopClosed=!shopOpenPref();this.paintShopToggle();
   this.placeMoney();
-  this.paintTotal(true);this.renderShop();
+  this.paintTotal(true);this.renderShop();this.paintDestiny();
   // Shop tooltips: hover an item (mouse) or tap it (touch) for exactly what it does.
   // Itch.io report (2026-11-29): they sometimes stopped showing until the game was reopened. So the listeners sit on the
   // root (they survive anything that rebuilds the shop), showTip re-attaches a tip that was removed, the tip sits above every
@@ -131,7 +158,8 @@ export class DuelBets{
  guide(){const step=this.state.guide,root=this.root.querySelector('.duel-bets');if(!root)return;
   let target=null,text='';
   if(step===0){target=this.el.stage.querySelector('.db-pick:not([disabled])');text='Tap the duelist you think will win. A correct call pays more than the bet.'}
-  else if(step===1){target=this.el.shop.querySelector('.db-buy:not(.poor):not([disabled]):not(.db-toggle)');text='You can afford an upgrade. Tap its price to buy it; hover or tap its picture to see what it does.'}
+  else if(step===1){target=this.el.shop.querySelector('.db-buy:not(.poor):not([disabled]):not(.db-toggle)');text='You can afford an upgrade. Tap its price to buy it; hover or tap its picture to see what it does.'
+   if(target&&this.shopClosed){target=this.root.querySelector('.db-shop-toggle');text='You can afford an upgrade. Tap the money button to open the upgrades.'}}
   if(!this.guideEl){if(step>=M.GUIDE_DONE)return;this.guideEl=document.createElement('div');this.guideEl.className='db-guide';this.guideEl.innerHTML=`<div class="db-guide-hand">${GUIDE_HAND}</div><div class="db-guide-bubble"><p></p><button data-db="guide-skip">Skip tips</button></div>`;root.append(this.guideEl)}
   const g=this.guideEl;if(step>=M.GUIDE_DONE||!target){g.hidden=true;if(step>=M.GUIDE_DONE){g.remove();this.guideEl=null}return}
   g.hidden=false;g.querySelector('p').textContent=text;
@@ -161,7 +189,24 @@ export class DuelBets{
   this.el.stage.innerHTML=`<div class="db-brackets n${this.brackets.length}">${this.brackets.map(b=>`<button class="db-bracket" data-db="open-bracket" data-b="${b.index}"></button>`).join('')}</div>`;
   for(const b of this.brackets){b.tile=this.el.stage.querySelector(`.db-bracket[data-b="${b.index}"]`);b.buildTile()}
  }
- updateSub(){const s=this.state;this.el.sub.textContent=`${M.speedOf(s)}× speed${M.multiplier(s)>1?' · ×'+M.multiplier(s)+' payouts':''}${s.brackets?` · ${s.brackets} bracket${s.brackets>1?'s':''}`:` · ${s.boards} board${s.boards>1?'s':''}`}`}
+ // The status line no longer counts boards (user, 2026-11-30).
+ updateSub(){const s=this.state;this.el.sub.textContent=`${M.speedOf(s)}× speed${M.multiplier(s)>1?' · ×'+M.multiplier(s)+' payouts':''}${s.brackets?` · ${s.brackets} bracket${s.brackets>1?'s':''}`:''}`}
+ // ---- the upgrades button (user, 2026-11-30: "make the upgrade menu collapsible with a money icon in the bottom right") ----
+ paintShopToggle(){const root=this.root?.querySelector?.('.duel-bets'),b=this.root?.querySelector?.('.db-shop-toggle');root?.classList.toggle('shop-closed',!!this.shopClosed);if(b){b.setAttribute('aria-expanded',String(!this.shopClosed));b.classList.toggle('on',!this.shopClosed)}}
+ toggleShop(open=!!this.shopClosed){this.shopClosed=!open;try{localStorage.setItem(SHOP_OPEN_KEY,open?'1':'0')}catch{}this.hideTip();this.paintShopToggle();this.placeMoney?.();if(this.state.guide<M.GUIDE_DONE)this.guide()}
+ // ---- Destiny Duels wait for the player (user, 2026-11-30): a big red bar asks "Ready for a Destiny Duel?". Yes starts it and
+ // stops everything else; No closes it, the game goes on and the D button lights up with a dot until it is played. The D
+ // button asks again. The bar's buttons take taps only after 1.1 s, so mashing the cheer bar never answers it. With Destiny
+ // Duels off in Settings the button is hidden and nothing asks; one already waiting is kept for when they are turned back on.
+ destinyWaiting(){const s=this.state;return !this.destiny&&M.destinyOn(s)&&!s.settings.infinite&&(s.destinyWait||0)>0}
+ paintDestiny(){const b=this.root?.querySelector?.('.db-dd-btn');if(!b)return;const s=this.state,wait=this.destinyWaiting();b.hidden=!M.destinyOn(s);b.classList.toggle('off',!wait);b.setAttribute('aria-disabled',String(!wait));const dot=b.querySelector('.db-dot');if(dot)dot.hidden=!wait;if(!wait)this.root.querySelector('.db-ready')?.remove()}
+ askDestiny(){const host=this.root?.querySelector?.('.duel-bets');if(!this.el||!host||!this.destinyWaiting()||this.root.querySelector('.db-ready'))return false;
+  const bar=document.createElement('div'),at=performance.now()+READY_DELAY;bar.className='db-ready wait';bar.setAttribute('role','alertdialog');bar.setAttribute('aria-label','Destiny Duel');
+  bar.innerHTML='<div class="db-ready-in"><b class="db-ready-q">Ready for a Destiny Duel?</b><div class="db-ready-btns"><button type="button" class="yes" data-ready="yes">Yes</button><button type="button" class="no" data-ready="no">No</button></div></div>';
+  setTimeout(()=>bar.classList.remove('wait'),READY_DELAY);
+  bar.onclick=e=>{const b=e.target.closest('[data-ready]');if(!b||performance.now()<at)return;bar.remove();if(b.dataset.ready==='yes')this.startDestiny();else this.paintDestiny()};
+  host.append(bar);this.boardSound?.('assets/sfx/shop-select.wav',.7);return true}
+ startDestiny(){const s=this.state,k=s.destinyWait;if(!k||this.destiny||!this.destinyWaiting())return false;this.root.querySelector('.db-ready')?.remove();s.destinyWait=0;this.destiny=new DestinyDuel(this,k);this.paintDestiny();return true}
  // ---- prestige: the star button, Regress and the skill tree (M.TREE) ----
  paintStar(){const b=this.root.querySelector('.db-star');if(!b)return;const s=this.state;// always shown: before the first regress it says how to unlock the tree
   b.querySelector('b').textContent=s.stars?String(s.stars):'';b.classList.toggle('ready',M.runEarned(s)>=M.REGRESS_MIN)}
@@ -239,7 +284,7 @@ export class DuelBets{
    return `<button class="db-char" data-db="char" data-char="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/'+(ch.sprite||'')))}"><span>${esc(ch.name||'CPU')}</span>${n?`<i>${n}</i>`:''}</button>`};
   const empty=Array.from({length:M.openSlots(s,t)},()=>`<button class="db-char db-slot" data-db="slot-pick" data-tier="${t}"><b>+</b><span>Choose a duelist</span></button>`).join('');
   const members=M.rosterOf(s,t).map(face).join('');
-  const pick=M.rosterPickTier(s),note=members||empty?'':pick===t?`Your next Destiny Duel lets you choose your ${short} duelist. Win it and they join this tab.`:`Your ${short} duelist comes from a later Destiny Duel.`;
+  const pick=M.rosterPickTier(s),note=members||empty?'':pick===t&&!M.destinyOn(s)?`Destiny Duels are off. Turn them on in Settings to choose your ${short} duelist.`:pick===t?`Your next Destiny Duel lets you choose your ${short} duelist. Win it and they join this tab.`:`Your ${short} duelist comes from a later Destiny Duel.`;
   const slot=M.slotsUnlocked(s)?`<button class="db-buy db-slot-buy ${M.canAfford(s,M.slotCost(s,t))?'':'poor'}" data-db="buy-slot" data-tier="${t}">New ${short} slot · ${M.fmt(M.slotCost(s,t))}</button>`:(s.rosterPicks?`<p class="db-empty">More slots after ${M.SLOTS_AFTER} Destiny Duels (${s.destinyPlayed||0}/${M.SLOTS_AFTER}).</p>`:'');
   return `${tabs}<div class="db-roster-grid">${members}${empty}</div>${note?`<p class="db-empty">${note}</p>`:''}${slot}`}
  slotPicker(t){const s=this.state,ids=[...new Set(this.pool.filter(p=>p.label===t).map(p=>p.id))].filter(id=>!M.rosterOf(s,t).includes(id)).sort((a,b)=>(this.chars[a]?.name||'').localeCompare(this.chars[b]?.name||''));
@@ -386,6 +431,12 @@ export class DuelBets{
  onceTip(key,title,text,onClose){const s=this.state;if(s.tips?.[key]||this.root.querySelector('.db-tier-tip'))return false;const el=document.createElement('div');el.className='db-tier-tip db-tip';
   el.innerHTML=`<b>${esc(title)}</b><p>${text}</p><button type="button">Got it</button>`;
   el.querySelector('button').onclick=()=>{(s.tips||(s.tips={}))[key]=true;this.dirty=true;el.remove();onClose?.()};this.root.querySelector('.duel-bets').append(el);return true}
+ // Players who finished the tutorial before the upgrades button and the D button existed get those two pages once.
+ menusTip(){const s=this.state,host=this.root?.querySelector?.('.duel-bets');if(!host||s.tips?.menus||!s.tips?.cheer||this.destiny||this.root.querySelector('.db-tier-tip,.db-ready,dialog[open]'))return false;
+  const pages=MENU_PAGES(),el=document.createElement('div');el.className='db-tier-tip db-tip db-tutorial';let page=0;
+  const paint=()=>{const [title,html]=pages[page],last=page===pages.length-1;el.innerHTML=`<b>${esc(title)}</b>${html}<div class="db-tut-foot"><span>${page+1} / ${pages.length}</span><button type="button">${last?'Got it':'Next'}</button></div>`;
+   el.querySelector('button').onclick=()=>{if(!last){page++;paint();return}(s.tips||(s.tips={})).menus=true;this.dirty=true;el.remove()}};
+  paint();host.append(el);return true}
  // First-time tutorial (user, 2026-11-29): cheering, then the cheats. Once the first bet's duel is playing (after the tier
  // tip), or straight away when the first cheat icon pops up (that board waits). Each sentence is one text node, so the
  // game's translations match it whole.
@@ -398,10 +449,11 @@ export class DuelBets{
     <li>${icon('fire')}<span>${esc(`Fire: the opponent of your duelist takes ${n('fire')} damage.`)}</span></li>
     <li>${icon('heal')}<span>${esc(`Heal: your duelist gains ${n('heal')} LP.`)}</span></li>
     <li>${icon('draw')}<span>${esc(d>1?`Hand (rare): your duelist draws ${d} cards.`:'Hand (rare): your duelist draws a card.')}</span></li>
-    <li>${icon('exodia')}<span>${esc('Exodia (very rare): your duelist wins the duel.')}</span></li></ul><p>${esc('A cheat lands at the next phase change of the duel, so it takes effect almost at once.')}</p>`]];
+    <li>${icon('exodia')}<span>${esc('Exodia (very rare): your duelist wins the duel.')}</span></li></ul><p>${esc('A cheat lands at the next phase change of the duel, so it takes effect almost at once.')}</p>`],
+   ...MENU_PAGES()];
   const el=document.createElement('div');el.className='db-tier-tip db-tip db-tutorial';let page=0;
   const paint=()=>{const [title,html]=pages[page],last=page===pages.length-1;el.innerHTML=`<b>${esc(title)}</b>${html}<div class="db-tut-foot"><span>${page+1} / ${pages.length}</span><button type="button">${last?'Got it':'Next'}</button></div>`;
-   el.querySelector('button').onclick=()=>{if(!last){page++;paint();return}const t=s.tips||(s.tips={});for(const k of ['cheer','fire','heal','draw','exodia'])t[k]=true;this.dirty=true;el.remove();onClose?.()}};
+   el.querySelector('button').onclick=()=>{if(!last){page++;paint();return}const t=s.tips||(s.tips={});for(const k of ['cheer','fire','heal','draw','exodia','menus'])t[k]=true;this.dirty=true;el.remove();onClose?.()}};
   paint();this.root.querySelector('.duel-bets').append(el);return true}
  cheatTip(kind,replay,icon){if(this.state.tips?.[kind])return false;
   const text={fire:`A Fire cheat popped up! Tap it and the opponent of the duelist you bet on takes ${M.cheatAmount(this.state,'fire')} damage right away.`,
@@ -481,15 +533,19 @@ export class DuelBets{
   if(dt>0)this.cheerStep(dt);
   // Every minute of play: save, then the cloud save (user, 2026-11-29: "make it save after every minute of runtime").
   // Nothing is uploaded when the save has not changed since the last upload.
-  if(dt>0&&(this.minuteTick=(this.minuteTick||0)+dt)>=60000){this.minuteTick-=60000;this.save();try{this.onMinute?.()}catch{}this.cloud?.upload().catch(()=>{})}
+  if(dt>0&&(this.minuteTick=(this.minuteTick||0)+dt)>=60000){this.minuteTick-=60000;this.save();try{this.onMinute?.()}catch{}this.cloud?.upload().catch(()=>{});this.lifetimeRetry=false}
+  if(this.onLifetime&&this.lifetimeDue())this.reportLifetime();
   // Standalone: new update notes pop up once, when nothing else is open (before the cloud save question).
   if(this.notesDue&&dt>0&&(this.notesTick=(this.notesTick||0)+dt)>=1000){this.notesTick=0;if(this.state.guide>=M.GUIDE_DONE&&!this.destiny&&!document.hidden&&!this.root.querySelector('.db-tier-tip,dialog[open]')){this.notesDue=null;this.openNotes(true)}}
   // The standalone game asks once, after some progress, whether to turn its cloud save on.
   if(this.cloud&&dt>0&&(this.cloudTick=(this.cloudTick||0)+dt)>=5000){this.cloudTick=0;if(this.cloud.promptDue(this.state)&&this.state.guide>=M.GUIDE_DONE&&!this.destiny&&!document.hidden&&!this.root.querySelector('.db-tier-tip,dialog[open]'))this.cloudPrompt()}
   if(!this.state.tips?.cheer&&(this.tipTick=(this.tipTick||0)+dt)>1000){this.tipTick=0;if(this.boards.some(b=>b.phase==='play'))this.cheerTip()}
+  else if(this.state.tips?.cheer&&!this.state.tips.menus&&(this.tipTick=(this.tipTick||0)+dt)>3000){this.tipTick=0;if(this.state.guide>=M.GUIDE_DONE&&!document.hidden)this.menusTip?.()}
   // A Destiny Duel stops everything else and plays at 1x (user, 2026-11-26).
   if(this.state.pendingRun)return;// regressing: the boards wait for the new run
-  if(!this.destiny){const k=M.destinyDue(this.state);if(k)this.destiny=new DestinyDuel(this,k)}
+  // Reaching a milestone asks first (user, 2026-11-30): the red bar's Yes starts it, No leaves it waiting on the D button.
+  // One waits at a time; a higher milestone reached meanwhile takes its place (as before, the highest one reached counts).
+  if(!this.destiny){const k=M.destinyDue(this.state);if(k&&k>(this.state.destinyWait||0)){this.state.destinyWait=k;this.dirty=true;this.paintDestiny();this.askDestiny()}}
   if(this.destiny){if(dt>0)this.destiny.tick(dt)}
   else{if(dt>0){const gdt=dt*M.speedOf(this.state);this.clock+=dt;for(const b of this.boards)b.tick(gdt);for(const b of this.brackets)b.tick(gdt,dt)}
   if(dt>0)this.autoBet(dt)}
@@ -511,6 +567,8 @@ export class DuelBets{
   if(a==='notes')return this.openNotes();
   if(a==='fullscreen'){setFullscreen(!fsOn()).catch(()=>{});return}
   if(a==='prestige')return this.prestige();
+  if(a==='destiny')return this.askDestiny();
+  if(a==='shop-toggle')return this.toggleShop();
   if(a==='char')return this.charSheet(el.dataset.char);
   if(a==='deck-stats')return this.deckStats();
   if(a==='toggle-item'){const id=el.dataset.id,off=this.state.settings.off;if(off[id])delete off[id];else off[id]=true;this.dirty=true;this.renderShop();return}
@@ -554,22 +612,39 @@ export class DuelBets{
  modal(title,body,onClick){const d=document.createElement('dialog');d.className='db-modal';d.innerHTML=`<header><h2>${esc(title)}</h2><button data-close aria-label="Close">✕</button></header><div class="db-modal-body">${body}</div>`;this.root.querySelector('.duel-bets').append(d);
   d.addEventListener('click',e=>{if(this.skMoved)return;// a tree drag that ends outside the window is not a click
    if(e.target.closest('[data-close]')||e.target===d){d.close();return}onClick?.(e,d)});d.onclose=()=>d.remove();d.showModal();return d}
- settings(){const s=this.state.settings,st=this.state.stats;
-  const row=(name,value,label)=>`<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx===value?'checked':''}> ${label}</label>`;
+ // Settings in sections (user, 2026-11-30: "Generally organise the settings in shadowbetting better"): Gameplay, Sound, Display,
+ // Language (standalone), Cloud and devices, the standalone's links, Records and Progress. Empty sections are left out.
+ settingsBody(){const s=this.state.settings,st=this.state.stats,host=this.saveInfo?.()||null,fs=fsMode();
+  const sec=(title,body)=>body?`<section class="db-set-sec"><h3>${title}</h3>${body}</section>`:'';
+  const box=(attr,on,label,hint='')=>`<label class="db-set"><input type="checkbox" ${attr} ${on?'checked':''}> ${label}</label>${hint?`<p class="db-set-hint">${hint}</p>`:''}`;
+  const radio=(value,label)=>`<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx===value?'checked':''}> ${label}</label>`;
   const vol=k=>`<label class="db-set db-vol">${k==='music'?'Music':'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k))||0}" data-vol="${k}"></label>`;
-  const d=this.modal('Settings',`${this.audio?`<h3>Volume</h3><div class="db-set-row">${vol('music')}${vol('sound')}</div><label class="db-set"><input type="checkbox" data-mute ${this.audio.get('mute')?'checked':''}> Mute all sounds</label>`:''}${fsSupported()?`<h3>Display</h3><label class="db-set"><input type="checkbox" data-fullscreen ${fsOn()?'checked':''}> Full screen</label>`:''}${this.cloudSection()}${M.itemLevel(this.state,'autobet')?`<h3>Automation</h3><label class="db-set"><input type="checkbox" data-auto="autobet" ${M.isOn(this.state,'autobet')?'checked':''}> Auto Bet</label>`:''}${IS_APP?'':`<h3>Background</h3><label class="db-set"><input type="checkbox" data-bgpause ${s.bgRun?'':'checked'}> Pause when tabbed out</label>`}<h3>Coin effects</h3><div class="db-set-row">${row('fx','full','Full')}${row('fx','light','Light')}${row('fx','off','Off')}</div>${M.DEV_TOOLS?`<h3>Testing (this branch only)</h3><label class="db-set"><input type="checkbox" data-infinite ${s.infinite?'checked':''}> Infinite money</label>`:''}${this.languages?`<h3>Language</h3><div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link${c===this.languages.current()?' on':''}" data-lang="${esc(c)}">${esc(n)}</button>`).join('')}</div>`:''}${this.links.length?`<h3>Shadow Betting</h3><div class="db-links">${this.links.map((l,i)=>l.href?`<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`:`<button class="db-link" data-link="${i}">${esc(l.label)}</button>`).join('')}</div>`:''}<h3>Records</h3><p>Bets placed: ${st.bets.toLocaleString()} · Correct calls: ${st.correct.toLocaleString()}<br>Exodia wins seen: ${st.exodia} · Champions called: ${st.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p><h3>Progress</h3><button data-reset class="db-reset">Reset Shadow Betting</button>`,(e,d)=>{
+  const gameplay=box('data-destiny',M.destinyOn(this.state),'Destiny Duels','When off, Destiny Duels never start and betting carries on as usual.')+(M.itemLevel(this.state,'autobet')?box('data-auto="autobet"',M.isOn(this.state,'autobet'),'Auto Bet'):'')+(IS_APP?'':box('data-bgpause',!s.bgRun,'Pause when tabbed out'));
+  const sound=this.audio?`<div class="db-set-row db-set-vols">${vol('music')}${vol('sound')}</div>${box('data-mute',this.audio.get('mute'),'Mute all sounds')}`:'';
+  const display=(fs==='api'?box('data-fullscreen',fsOn(),'Full screen'):fs==='keys'?'<p class="db-set-hint">Press F11 for full screen.</p>':'')+`<p class="db-set-label">Coin effects</p><div class="db-set-row">${radio('full','Full')}${radio('light','Light')}${radio('off','Off')}</div>`;
+  const language=this.languages?`<div class="db-links db-langs" data-no-i18n>${this.languages.list.map(([c,n])=>`<button class="db-link${c===this.languages.current()?' on':''}" data-lang="${esc(c)}">${esc(n)}</button>`).join('')}</div>`:'';
+  // The full game: its own cloud save and device links carry this save (device-backup.js EXTRAS, idle-bets-link.js).
+  const where=host?(host.cloud||host.linked?[host.cloud&&'Saved in the game\'s cloud save.',host.linked&&'Synced with your linked devices.']:['Saved on this device only. Cloud save and Link devices are in the game\'s Settings.']).filter(Boolean).map(t=>`<p class="db-set-hint">${t}</p>`).join(''):'';
+  const links=this.links.length?`<div class="db-links">${this.links.map((l,i)=>l.href?`<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`:`<button class="db-link" data-link="${i}">${esc(l.label)}</button>`).join('')}</div>`:'';
+  return sec('Gameplay',gameplay)+sec('Sound',sound)+sec('Display',display)+sec('Language',language)+sec('Cloud and devices',this.cloudSection()+where)+sec('Shadow Betting',links)
+   +(M.debugOn()?sec('Debug',box('data-infinite',s.infinite,'Infinite money',this.state.debugUsed?'Used on this save: its earnings no longer count toward sleeves.':'')):'')
+   +sec('Records',`<p>Bets placed: ${st.bets.toLocaleString()} · Correct calls: ${st.correct.toLocaleString()}<br>Exodia wins seen: ${st.exodia} · Champions called: ${st.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p>`)
+   +sec('Progress','<button data-reset class="db-reset">Reset Shadow Betting</button>')}
+ settings(){const s=this.state.settings;
+  const d=this.modal('Settings',this.settingsBody(),(e,d)=>{
    const r=e.target.closest('input[name="fx"]');if(r){s.fx=r.value;this.dirty=true}
+   const destiny=e.target.closest('[data-destiny]');if(destiny){const off=s.off||(s.off={});if(destiny.checked)delete off.destiny;else off.destiny=true;this.dirty=true;this.renderShop();this.paintDestiny();return}
    const auto=e.target.closest('[data-auto]');if(auto){const off=s.off||(s.off={});if(auto.checked)delete off[auto.dataset.auto];else off[auto.dataset.auto]=true;this.dirty=true;this.renderShop()}
    const lang=e.target.closest('[data-lang]');if(lang){this.languages?.set(lang.dataset.lang);return}
    const link=e.target.closest('[data-link]');if(link){this.links[Number(link.dataset.link)]?.action?.();return}
    const bg=e.target.closest('[data-bgpause]');if(bg){if(bg.checked)delete s.bgRun;else s.bgRun=true;this.dirty=true}
-   const inf=e.target.closest('[data-infinite]');if(inf){s.infinite=inf.checked;this.dirty=true;this.paintTotal(true);this.refreshShop()}
+   const inf=e.target.closest('[data-infinite]');if(inf&&M.debugOn()){s.infinite=inf.checked;if(s.infinite)this.state.debugUsed=true;this.dirty=true;this.paintTotal(true);this.refreshShop()}
    // The box always shows the real state: a refused or pending request leaves it unticked.
    const fs=e.target.closest('[data-fullscreen]');if(fs){setFullscreen(fs.checked).catch(()=>{});setTimeout(()=>{fs.checked=fsOn()},700);return}
    const mute=e.target.closest('[data-mute]');if(mute){this.audio?.set('mute',mute.checked);this.soundChanged();return}
    if(this.cloud&&this.cloudClick(e,d))return;
    if(e.target.closest('[data-reset]')){if(!e.target.dataset.armed){e.target.dataset.armed='1';e.target.textContent='Tap again to erase all Shadow Betting progress';return}d.close();this.reset()}
-  });const syncFs=()=>{const box=d.querySelector('[data-fullscreen]');if(box)box.checked=fsOn()};document.addEventListener('fullscreenchange',syncFs);d.addEventListener('close',()=>document.removeEventListener('fullscreenchange',syncFs));
+  });const syncFs=()=>{const box=d.querySelector('[data-fullscreen]');if(box)box.checked=fsOn()};for(const k of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(k,syncFs);d.addEventListener('close',()=>{for(const k of ['fullscreenchange','webkitfullscreenchange'])document.removeEventListener(k,syncFs)});
   if(this.audio)d.addEventListener('input',e=>{const k=e.target.dataset?.vol;if(k){this.audio.set(k,Number(e.target.value));this.soundChanged()}})}
  // A volume or mute change reaches the applause loop at once (the other sounds read the level when they play).
  soundChanged(){const a=this.applauseEl;if(!a?.src)return;const v=this.volume();if(!v){clearInterval(this.applauseFade);a.pause();return}
@@ -577,7 +652,7 @@ export class DuelBets{
  // ---- cloud save (standalone only) ----
  cloudSection(){const c=this.cloud;if(!c)return '';const st=c.status();
   const when=st.updatedAt?`Last cloud save: ${new Date(st.updatedAt).toLocaleString()}`:'Not saved to the cloud yet';
-  return `<h3>Cloud save</h3><label class="db-set"><input type="checkbox" data-cloud ${st.on?'checked':''}> Save to the cloud every minute</label>${st.on?`<p class="db-cloud">Your code: <b class="db-cloud-code" data-no-i18n>${esc(st.code)}</b> <button class="db-link" data-cloud-copy>Copy</button><br><small>${esc(st.error||when)}</small><br><small>Keep this code: it restores your progress on any device.</small></p>`:''}<p class="db-cloud">Restore from a code<br><input class="db-cloud-in" data-cloud-in placeholder="K7QXM-4TB9R" maxlength="11" autocomplete="off" spellcheck="false" data-no-i18n> <button class="db-link" data-cloud-load>Restore</button></p><p class="db-cloud-msg" role="status"></p>`}
+  return `<label class="db-set"><input type="checkbox" data-cloud ${st.on?'checked':''}> Save to the cloud every minute</label>${st.on?`<p class="db-cloud">Your code: <b class="db-cloud-code" data-no-i18n>${esc(st.code)}</b> <button class="db-link" data-cloud-copy>Copy</button><br><small>${esc(st.error||when)}</small><br><small>Keep this code: it restores your progress on any device.</small></p>`:''}<p class="db-cloud">Restore from a code<br><input class="db-cloud-in" data-cloud-in placeholder="K7QXM-4TB9R" maxlength="11" autocomplete="off" spellcheck="false" data-no-i18n> <button class="db-link" data-cloud-load>Restore</button></p><p class="db-cloud-msg" role="status"></p>`}
  cloudClick(e,d){const c=this.cloud,msg=d.querySelector('.db-cloud-msg');
   const box=e.target.closest('[data-cloud]');if(box){c.setEnabled(box.checked);if(box.checked){this.save();c.upload().catch(()=>{})}this.reopenSettings(d);return true}
   const copy=e.target.closest('[data-cloud-copy]');if(copy){navigator.clipboard?.writeText(c.code()||'').then(()=>{copy.textContent='Copied'}).catch(()=>{});return true}
@@ -631,7 +706,7 @@ export class DuelBets{
   d.addEventListener('input',e=>{if(!e.target.matches('[data-squery]'))return;this.statsQuery=e.target.value;const q=e.target.value.toLowerCase();for(const tr of d.querySelectorAll('.db-stats tbody tr'))tr.hidden=!!q&&!tr.dataset.name.includes(q)});
   const timer=setInterval(()=>{if(!d.open||!this.el){clearInterval(timer);return}paint()},10000);
   d.addEventListener('close',()=>clearInterval(timer))}
- reset(){for(const b of this.boards)b.destroy();for(const b of this.brackets)b.destroy();this.boards=[];this.brackets=[];this.openBracket=null;const inf=this.state.settings.infinite;this.state=M.newState();this.state.settings.infinite=inf;this.save();this.paintTotal(true);this.renderShop();this.layout()}
+ reset(){for(const b of this.boards)b.destroy();for(const b of this.brackets)b.destroy();this.boards=[];this.brackets=[];this.openBracket=null;const inf=this.state.settings.infinite;this.state=M.newState();this.state.settings.infinite=inf;try{localStorage.setItem(RESET_MARK,String(Date.now()))}catch{}this.save();this.paintTotal(true);this.renderShop();this.layout();this.paintDestiny()}
  championPicker(b){if(b.phase!=='bet'||b.bet)return;const stake=M.championStake(this.state,b.index),pay=M.championPayout(this.state,b.index);
   this.modal(`${M.bracketName(b.index)} · Who takes it?`,`<p>Bet ${M.fmt(stake)} · the CPU with the most wins after ${M.BRACKET_ROUNDS} rounds pays ${M.fmt(pay)}.</p><div class="db-roster">${b.roster.map((d,i)=>{const s=this.seatOf(d);return `<button data-pick="${i}" ${M.canAfford(this.state,stake)?'':'disabled'}><img loading="lazy" alt="" src="${assetURL('assets/'+s.sprite)}"><span>${esc(s.name)}</span>${this.tierChip(s.label)}</button>`}).join('')}</div>`,(e,d)=>{const p=e.target.closest('[data-pick]');if(!p)return;if(b.betChampion(Number(p.dataset.pick)))d.close()})}
  exit(){this.save();this.destroy();this.onExit?.()}
@@ -647,7 +722,7 @@ export class DuelBets{
   else if(won){const pay=p.stake*M.DESTINY_PAYOUT;M.earn(s,pay);s.stats.destinyWins=(s.stats.destinyWins||0)+1;html=`Destiny! ${M.fmt(pay)} coins${joins?` · ${p.names?.[0]||''} joins your roster`:''}`;cls='good';this.boardSound('assets/sfx/perfect-chime.wav',1)}
   else{html=`${p.names?.[1]||'The opponent'} wins · fate said no`;cls='bad';this.boardSound('assets/sfx/negation.wav',.8)}
   if(!won)s.destiny=M.destinyMilestone(p.k-1)||M.DESTINY_FIRST-1;else s.destiny=Math.max(s.destiny||0,M.destinyMilestone(Math.floor(Math.log10(Math.max(1,s.coins))+1e-9)));
-  this.dirty=true;this.save();this.paintTotal(true);this.refreshShop();this.destinyNote={html,cls};
+  this.dirty=true;this.save();this.paintTotal(true);this.refreshShop();this.paintDestiny();this.destinyNote={html,cls};
   this.modal('Destiny Duel',`<div class="db-result ${cls}"><b>${esc(html)}</b></div>`)}
  back(){const d=this.root.querySelector('.db-modal[open]');if(d){d.close();return}if(this.openBracket){this.action('close-bracket');return}if(this.onExit)this.exit()}// the standalone has nowhere to go back to
  destroy(){
@@ -663,7 +738,7 @@ export class DuelBets{
 // (+500 LP) or, rarer, a Hand (draw 1). Tapped, the duel is recorded again from the same seed with the cheat at the start of
 // your duelist's next Standby Phase, and the board carries on with that version (identical until then).
 // Exodia: the card's artwork (cropped from the card image) in a spinning, glowing frame (user, 2026-11-29).
-const CHEAT_ICONS={get exodia(){return `<span class="ex-ring"><span class="ex-art" style="background-image:url('${esc(assetURL('assets/cards/33396948.jpg'))}')"></span></span><i class="ex-spark s1"></i><i class="ex-spark s2"></i><i class="ex-spark s3"></i>`},draw:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#fff6c9"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#fff6c9"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#fff6c9"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#fff6c9"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#fff6c9"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#fff6c9"/><path d="M9.6 6.5v5M12.8 5.5v6M15.9 7.5v4.5" stroke="#1d1405" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>',fire:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.5 0 2.2-1.2 2.2-2.6 2.2 1.8 3.5 4.4 3.5 6.6 0 3.9-3 6-6.5 6S5.5 19.9 5.5 16c0-4.3 3.4-6.4 4.4-9.6C10.5 4.6 11.4 3.2 12 2z" fill="#ff7a1a" stroke="#ffd36b" stroke-width="1.2"/><path d="M12 13c1.8 1.4 2.6 2.8 2.6 4.2 0 1.6-1.1 2.8-2.6 2.8s-2.6-1.2-2.6-2.8c0-1.4.9-2.6 2.6-4.2z" fill="#ffe27a"/></svg>',
+const CHEAT_ICONS={get exodia(){return `<span class="ex-ring"><span class="ex-art" style="background-image:url('${esc(assetURL('assets/cards/33396948.jpg'))}')"></span></span><i class="ex-spark s1"></i><i class="ex-spark s2"></i><i class="ex-spark s3"></i>`},draw:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#1d1405" stroke="#1d1405" stroke-width="2.4"/><rect x="6" y="10.5" width="12.5" height="11" rx="4.5" fill="#ffffff"/><rect x="6.6" y="4.2" width="2.8" height="10" rx="1.4" fill="#ffffff"/><rect x="9.8" y="2.6" width="2.8" height="11" rx="1.4" fill="#ffffff"/><rect x="13" y="3.4" width="2.8" height="10" rx="1.4" fill="#ffffff"/><rect x="16" y="6" width="2.6" height="8.5" rx="1.3" fill="#ffffff"/><rect x="3.2" y="10.5" width="2.8" height="7.5" rx="1.4" transform="rotate(-38 4.6 14.2)" fill="#ffffff"/><path d="M9.6 6.5v5M12.8 5.5v6M15.9 7.5v4.5" stroke="#1d1405" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>',fire:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.5 0 2.2-1.2 2.2-2.6 2.2 1.8 3.5 4.4 3.5 6.6 0 3.9-3 6-6.5 6S5.5 19.9 5.5 16c0-4.3 3.4-6.4 4.4-9.6C10.5 4.6 11.4 3.2 12 2z" fill="#ff7a1a" stroke="#ffd36b" stroke-width="1.2"/><path d="M12 13c1.8 1.4 2.6 2.8 2.6 4.2 0 1.6-1.1 2.8-2.6 2.8s-2.6-1.2-2.6-2.8c0-1.4.9-2.6 2.6-4.2z" fill="#ffe27a"/></svg>',
  heal:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#2ecc71" stroke="#eafff2" stroke-width="1.4" stroke-linejoin="round"/></svg>'};
 // Cheer tap pops (user, 2026-11-29): a little megaphone or a heart floating up from the tap.
 const CHEER_POPS=['<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h3l9-5v14l-9-5H3z" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 14l1.5 5h2.5l-1.4-4.4" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M18 9.5q1.6 2.5 0 5M20.5 7.5q3 4.5 0 9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
@@ -867,7 +942,7 @@ class DestinyDuel{
   if(!won)s.destiny=M.destinyMilestone(this.k-1)||M.DESTINY_FIRST-1;// lost or drawn: it opens again
   else s.destiny=Math.max(s.destiny||0,M.destinyMilestone(Math.floor(Math.log10(Math.max(1,s.coins))+1e-9)));g.dirty=true;g.paintTotal(true);g.refreshShop()}
  close(){const s=this.game.state,o=s.destinyOpen;if(o&&o.k===this.k){s.destiny=o.prev;if(!s.settings.infinite)s.coins+=o.stake||0;delete s.destinyOpen;this.game.dirty=true}
-  this.dead=true;this.screen?.destroy();this.game.supply.release(this.tl);this.el.remove();if(this.game.destiny===this)this.game.destiny=null;this.game.last=performance.now();this.game.renderShop?.()}
+  this.dead=true;this.screen?.destroy();this.game.supply.release(this.tl);this.el.remove();if(this.game.destiny===this)this.game.destiny=null;this.game.last=performance.now();this.game.renderShop?.();this.game.paintDestiny?.()}
 }
 
 // A scaled-down duel field: card art in every zone, piles, hands and LP, with each CPU's portrait filling its
@@ -876,7 +951,7 @@ class DestinyDuel{
 const SLOT_HUES=[200,280,140,20,330,50,175,240,0];
 const CARD_BACK='assets/card-back.jpg',PHASES=[[1,'DP'],[2,'SP'],[4,'MP1'],[8,'BP'],[256,'MP2'],[512,'EP']];
 const cardSrc=code=>assetURL('assets/cards-thumb/'+code+'.jpg'),cardFull=code=>assetURL('assets/cards/'+code+'.jpg');
-const GUIDE_HAND='<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4c2.8 0 5 2.2 5 5v15.5l1.6-.4c2.7-.6 5 .6 5.9 2.7l1.3-.3c2.6-.6 5 .7 5.8 3l1.1-.2c3-.6 5.8 1.6 5.8 4.7V44c0 5-4 9-9 9H26.5c-3 0-5.8-1.4-7.6-3.8L7.3 34.1c-1.6-2.1-1.2-5.1 1-6.6 2-1.4 4.7-1.1 6.3.7L14 29V9c0-2.8 2.2-5 5-5z" fill="#fff6c9" stroke="#1d1405" stroke-width="3" stroke-linejoin="round"/><path d="M24 25v10M31 27v8M38 30v6" stroke="#1d1405" stroke-width="2.5" stroke-linecap="round"/></svg>';
+const GUIDE_HAND='<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4c2.8 0 5 2.2 5 5v15.5l1.6-.4c2.7-.6 5 .6 5.9 2.7l1.3-.3c2.6-.6 5 .7 5.8 3l1.1-.2c3-.6 5.8 1.6 5.8 4.7V44c0 5-4 9-9 9H26.5c-3 0-5.8-1.4-7.6-3.8L7.3 34.1c-1.6-2.1-1.2-5.1 1-6.6 2-1.4 4.7-1.1 6.3.7L14 29V9c0-2.8 2.2-5 5-5z" fill="#ffffff" stroke="#1d1405" stroke-width="3" stroke-linejoin="round"/><path d="M24 25v10M31 27v8M38 30v6" stroke="#1d1405" stroke-width="2.5" stroke-linecap="round"/></svg>';
 class BoardView{
  constructor(game,parent,{title,stakes,slot=1}){this.game=game;this.destinyView=slot===9;/* slot 9 = the Destiny Duel */this.root=document.createElement('div');this.root.className='db-board';this.root.dataset.slot=slot;
   // Rows: 1 top hand/info · 2-3 top player's Spell/Trap and monsters · 4 middle · 5-6 bottom player's · 7 bottom hand.
@@ -920,7 +995,7 @@ class BoardView{
     if(this.loud){const own=SUMMON_SFX.get(Number(e[2]));if(own)this.game.boardSound(own,.8);else if(!boss)this.game.boardSound('assets/sfx/deck-select.wav',.4)}
     // Boss monsters (2500+ ATK) and Fusions land hard: bigger slam, gold ring, a shake and a sound.
     if(anim&&z)z.animate(boss?[{scale:2.4,opacity:0,translate:`0 ${p?'-':''}30%`},{scale:.92,opacity:1,translate:'0 0',offset:.6},{scale:1}]:[{scale:1.6,opacity:.3},{scale:1,opacity:1}],{duration:boss?420:280,easing:'ease-out'});
-    this.glow(z,e[0]==='f'?'#c88cff':boss?'#ffd76a':'#9fe3ff');this.ring(z,boss?'#ffd76a':'#ffffffaa');if(boss){this.shake(4);this.flash(p,'#ffd76a44',500);this.game.boardSound('assets/sfx/card-reveal.wav',.55)}}
+    this.glow(z,e[0]==='f'?'#c88cff':boss?'#2fd0ff':'#9fe3ff');this.ring(z,boss?'#2fd0ff':'#ffffffaa');if(boss){this.shake(4);this.flash(p,'#2fd0ff44',500);this.game.boardSound('assets/sfx/card-reveal.wav',.55)}}
    else if(e[0]==='a'){const a=v.mz[e[2]];if(this.loud)this.game.swoosh();this.attackLine(a,e[3]>=0?this.sides[1-p].mz[e[3]]:this.sides[1-p].gauge,e[3]<0);if(anim&&a)a.animate([{translate:'0 0',scale:1},{translate:`0 ${p?18:-18}%`,scale:1.12,offset:.35},{translate:`0 ${p?45:-45}%`,scale:1.05,offset:.6},{translate:'0 0',scale:1}],{duration:340,easing:'ease-in-out'});
     const t=e[3]>=0?this.sides[1-p].mz[e[3]]:null;if(anim&&t)t.animate([{opacity:1,translate:'0 0'},{opacity:.3,translate:'3px 0',offset:.3},{opacity:1,translate:'-3px 0',offset:.6},{opacity:1,translate:'0 0'}],{duration:340,delay:150});
     if(t)setTimeout(()=>this.ring(t,'#ff5050'),180);else setTimeout(()=>this.flash(1-p,'#ff303066',380),170)}

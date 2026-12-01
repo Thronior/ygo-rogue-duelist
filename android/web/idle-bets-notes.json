@@ -2,6 +2,93 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.2",
+   "date": "2026-11-30",
+   "notes": {
+    "en": [
+     "Destiny Duels now ask first: a big red bar asks if you are ready. Say No and keep playing; the Destiny Duel waits on the new D button next to the Time Wizard until you start it.",
+     "The upgrades can be folded away: tap the money button at the bottom right to open or close them. The tutorial shows both.",
+     "The top bar no longer shows how many boards you have.",
+     "Settings are sorted into sections: Gameplay, Sound, Display, Cloud and devices, Records and Progress.",
+     "New setting: Destiny Duels can be turned off under Gameplay. While they are off, none starts and betting carries on as usual.",
+     "Full screen is under Display when you play in a browser. In the Windows and Linux apps, press F11.",
+     "In the full game, linked devices (Settings › Link devices) now share Shadow Betting progress. The save with the most progress is kept."
+    ],
+    "de": [
+     "Schicksalsduelle fragen jetzt zuerst: Ein großer roter Balken fragt, ob du bereit bist. Sag Nein und spiel weiter; das Schicksalsduell wartet auf dem neuen D-Knopf neben dem Zeitzauberer, bis du es startest.",
+     "Die Upgrades lassen sich einklappen: Tippe unten rechts auf den Geld-Knopf, um sie zu öffnen oder zu schließen. Das Tutorial zeigt beides.",
+     "Die obere Leiste zeigt nicht mehr an, wie viele Tische du hast.",
+     "Die Einstellungen sind in Abschnitte gegliedert: Gameplay, Sound, Anzeige, Cloud und Geräte, Bilanz und Fortschritt.",
+     "Neue Einstellung: Schicksalsduelle lassen sich unter Gameplay ausschalten. Solange sie aus sind, beginnt keines, und das Wetten geht normal weiter.",
+     "Vollbild findest du unter Anzeige, wenn du im Browser spielst. In den Apps für Windows und Linux drückst du F11.",
+     "Im vollständigen Spiel teilen verknüpfte Geräte (Einstellungen › Geräte verknüpfen) jetzt den Fortschritt in Shadow Betting. Der Spielstand mit dem meisten Fortschritt bleibt erhalten."
+    ],
+    "es": [
+     "Los Duelos del Destino ahora preguntan antes: una gran barra roja te pregunta si estás listo. Di que no y sigue jugando; el Duelo del Destino espera en el nuevo botón D junto al Mago del Tiempo hasta que lo empieces.",
+     "Las mejoras se pueden plegar: toca el botón del dinero abajo a la derecha para abrirlas o cerrarlas. El tutorial explica ambas cosas.",
+     "La barra superior ya no muestra cuántos tableros tienes.",
+     "Los ajustes están ordenados en secciones: Jugabilidad, Sonido, Pantalla, Nube y dispositivos, Récords y Progreso.",
+     "Nuevo ajuste: los Duelos del Destino se pueden desactivar en Jugabilidad. Mientras estén desactivados no empieza ninguno y las apuestas siguen como siempre.",
+     "La pantalla completa está en Pantalla cuando juegas en el navegador. En las apps de Windows y Linux, pulsa F11.",
+     "En el juego completo, los dispositivos vinculados (Ajustes › Vincular dispositivos) ahora comparten el progreso de Shadow Betting. Se conserva la partida con más progreso."
+    ],
+    "fr": [
+     "Les Duels du Destin demandent d'abord : une grande barre rouge vous demande si vous êtes prêt. Répondez non et continuez à jouer ; le Duel du Destin attend sur le nouveau bouton D à côté du Magicien du Temps jusqu'à ce que vous le lanciez.",
+     "Les améliorations se replient : touchez le bouton de l'argent en bas à droite pour les ouvrir ou les fermer. Le tutoriel montre les deux.",
+     "La barre du haut n'affiche plus le nombre de tables.",
+     "Les paramètres sont rangés en sections : Gameplay, Son, Affichage, Cloud et appareils, Records et Progression.",
+     "Nouveau paramètre : les Duels du Destin peuvent être désactivés dans Gameplay. Tant qu'ils sont désactivés, aucun ne commence et les paris continuent normalement.",
+     "Le plein écran se trouve dans Affichage quand vous jouez dans un navigateur. Dans les apps Windows et Linux, appuyez sur F11.",
+     "Dans le jeu complet, les appareils liés (Paramètres › Lier des appareils) partagent désormais la progression de Shadow Betting. La sauvegarde la plus avancée est conservée."
+    ],
+    "it": [
+     "I Duelli del Destino ora chiedono prima: una grande barra rossa ti chiede se sei pronto. Rispondi no e continua a giocare; il Duello del Destino aspetta sul nuovo pulsante D accanto al Mago del Tempo finché non lo avvii.",
+     "I potenziamenti si possono chiudere: tocca il pulsante del denaro in basso a destra per aprirli o chiuderli. Il tutorial mostra entrambe le cose.",
+     "La barra in alto non mostra più quanti tavoli hai.",
+     "Le impostazioni sono divise in sezioni: Gameplay, Suono, Schermo, Cloud e dispositivi, Record e Progressi.",
+     "Nuova impostazione: i Duelli del Destino si possono disattivare in Gameplay. Finché sono disattivati non ne inizia nessuno e le scommesse continuano come sempre.",
+     "Lo schermo intero si trova in Schermo quando giochi nel browser. Nelle app per Windows e Linux, premi F11.",
+     "Nel gioco completo, i dispositivi collegati (Impostazioni › Collega dispositivi) ora condividono i progressi di Shadow Betting. Si tiene il salvataggio più avanti."
+    ],
+    "pt": [
+     "Os Duelos do Destino agora perguntam antes: uma grande barra vermelha pergunta se você está pronto. Diga não e continue jogando; o Duelo do Destino espera no novo botão D ao lado do Mago do Tempo até você começar.",
+     "As melhorias podem ser recolhidas: toque no botão do dinheiro no canto inferior direito para abri-las ou fechá-las. O tutorial mostra as duas coisas.",
+     "A barra superior não mostra mais quantas mesas você tem.",
+     "As configurações estão organizadas em seções: Jogabilidade, Som, Tela, Nuvem e dispositivos, Recordes e Progresso.",
+     "Nova configuração: os Duelos do Destino podem ser desativados em Jogabilidade. Enquanto estiverem desativados, nenhum começa e as apostas continuam normalmente.",
+     "A tela cheia fica em Tela quando você joga no navegador. Nos apps de Windows e Linux, pressione F11.",
+     "No jogo completo, dispositivos vinculados (Configurações › Vincular dispositivos) agora compartilham o progresso do Shadow Betting. O save com mais progresso é mantido."
+    ],
+    "ja": [
+     "運命のデュエルは始まる前に確認するようになりました。大きな赤いバーが準備はいいか聞いてきます。「いいえ」でそのままプレイを続けられ、運命のデュエルは時の魔術師の隣の新しいDボタンで、始めるまで待機します。",
+     "アップグレードを折りたためるようになりました。右下のお金のボタンをタップして開閉できます。チュートリアルで両方を説明します。",
+     "上部のバーにボード数が表示されなくなりました。",
+     "設定をセクションに整理しました：ゲームプレイ、サウンド、表示、クラウドと端末、記録、進行状況。",
+     "新しい設定：ゲームプレイで運命のデュエルをオフにできます。オフの間は始まらず、ベットはいつも通り続きます。",
+     "ブラウザでプレイ中は「表示」から全画面表示にできます。WindowsとLinuxのアプリではF11キーを押してください。",
+     "フルゲームでは、リンクした端末（設定 › 端末をリンク）でシャドウ・ベッティングの進行状況を共有するようになりました。最も進んだセーブが残ります。"
+    ],
+    "ko": [
+     "운명의 듀얼이 이제 먼저 묻습니다. 큰 빨간 막대가 준비됐는지 묻고, 아니요를 누르면 계속 플레이할 수 있습니다. 운명의 듀얼은 시간의 마술사 옆 새 D 버튼에서 시작할 때까지 기다립니다.",
+     "업그레이드를 접을 수 있습니다. 오른쪽 아래의 돈 버튼을 탭해 열고 닫으세요. 튜토리얼에서 둘 다 설명합니다.",
+     "상단 막대에 보드 수가 더 이상 표시되지 않습니다.",
+     "설정을 섹션별로 정리했습니다: 게임플레이, 사운드, 화면, 클라우드와 기기, 기록, 진행 상황.",
+     "새 설정: 게임플레이에서 운명의 듀얼을 끌 수 있습니다. 꺼져 있는 동안에는 시작되지 않고 베팅은 평소대로 계속됩니다.",
+     "브라우저에서 플레이할 때 전체 화면은 화면 항목에 있습니다. Windows와 Linux 앱에서는 F11 키를 누르세요.",
+     "정식 게임에서 연결된 기기(설정 › 기기 연결)가 이제 섀도 베팅 진행 상황을 공유합니다. 가장 많이 진행한 저장 데이터가 유지됩니다."
+    ],
+    "zh": [
+     "命运决斗现在会先询问：一条红色大横幅会问你是否准备好。选“否”即可继续游戏，命运决斗会在时间魔术师旁新的D按钮上等待，直到你开始它。",
+     "升级菜单可以收起：点击右下角的金钱按钮即可打开或关闭。教程会介绍这两项。",
+     "顶部栏不再显示你有多少个赌桌。",
+     "设置已分为几个部分：玩法、声音、显示、云端与设备、记录和进度。",
+     "新设置：可以在“玩法”中关闭命运决斗。关闭期间不会开始命运决斗，下注照常进行。",
+     "在浏览器中游玩时，全屏在“显示”中。在 Windows 和 Linux 应用中请按 F11。",
+     "在完整游戏中，已连接的设备（设置 › 连接设备）现在会共享暗影赌局的进度。保留进度最多的存档。"
+    ]
+   }
+  },
+  {
    "version": "1.1",
    "date": "2026-11-30",
    "notes": {
