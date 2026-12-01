@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.4",
+   "date": "2026-12-01",
+   "notes": {
+    "en": [
+     "New setting: Cheer music (Settings › Sound). Turn it off and a full cheer bar no longer interrupts the music."
+    ],
+    "de": [
+     "Neue Einstellung: Jubelmusik (Einstellungen › Sound). Ausgeschaltet unterbricht eine volle Jubelleiste die Musik nicht mehr."
+    ],
+    "es": [
+     "Nuevo ajuste: Música de ánimo (Ajustes › Sonido). Desactívalo y la barra de ánimo llena ya no corta la música."
+    ],
+    "fr": [
+     "Nouveau réglage : Musique d'encouragement (Paramètres › Son). Désactivé, une jauge pleine ne coupe plus la musique."
+    ],
+    "it": [
+     "Nuova impostazione: Musica del tifo (Impostazioni › Audio). Disattivata, la barra del tifo piena non interrompe più la musica."
+    ],
+    "ja": [
+     "新しい設定：応援の音楽（設定 › サウンド）。オフにすると、応援ゲージが満タンでも曲が中断されません。"
+    ],
+    "ko": [
+     "새 설정: 응원 음악(설정 › 사운드). 끄면 응원 게이지가 가득 차도 음악이 끊기지 않습니다."
+    ],
+    "pt": [
+     "Nova opção: Música da torcida (Configurações › Som). Desligada, a barra de torcida cheia não interrompe mais a música."
+    ],
+    "zh": [
+     "新设置：欢呼音乐（设置 › 声音）。关闭后，欢呼条满时不再打断音乐。"
+    ]
+   }
+  },
+  {
    "version": "1.3",
    "date": "2026-12-01",
    "notes": {

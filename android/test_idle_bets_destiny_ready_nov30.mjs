@@ -113,7 +113,7 @@ assert.match(src,/for\(const k of \['cheer','fire','heal','draw','exodia','menus
  for(const rule of [/\.db-ready\{position:absolute;left:0;right:0;top:50%/,/\.db-ready\.wait button\{opacity:\.45;pointer-events:none\}/,/\.db-dd-btn\.off\{opacity:\.45;filter:grayscale\(1\)/,/\.db-dd-btn\[hidden\]\{display:none\}/,/\.db-shop-toggle\{position:absolute;right:calc\(12px \+ env\(safe-area-inset-right\)\);bottom:calc\(12px \+ env\(safe-area-inset-bottom\)\)/,/\.duel-bets\.shop-closed \.db-shop\{display:none\}/])assert.match(css,rule)}
 
 // ---- the notes say so ----
-{const n=JSON.parse(fs.readFileSync(new URL('./web/idle-bets-notes.json',import.meta.url),'utf8')).entries[0];assert.equal(n.version,'1.2');
+{const n=JSON.parse(fs.readFileSync(new URL('./web/idle-bets-notes.json',import.meta.url),'utf8')).entries.find(e=>e.version==='1.2');assert.ok(n,'the 1.2 entry');
  assert.ok(n.notes.en.some(l=>/D button/.test(l))&&n.notes.en.some(l=>/money button/.test(l)));for(const l of Object.keys(n.notes))assert.equal(n.notes[l].length,n.notes.en.length,l)}
 
 console.log('PASS Shadow Betting Destiny Duels wait for Yes: red bar (1.1 s guard), No leaves it on the lit D button, it survives reloads and Regress resets it, a higher amount replaces it, off in Settings hides it; no board count; the money button folds the upgrades (remembered, closed on upright phones); tutorial pages; 8 languages');

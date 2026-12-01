@@ -473,7 +473,9 @@ export class DuelBets{
  cheerEvent(ev){const sec=this.root.querySelector('.duel-bets');if(ev==='start'){sec?.classList.add('db-frenzy');this.applause(true);
   this.cheerBanner()}else{sec?.classList.remove('db-frenzy');this.applause(false)}this.dirty=true}
  paintCheer(){const s=this.state,bar=this.cheerEl||(this.cheerEl=this.root.querySelector('.db-cheer'));if(!bar)return;const on=(s.cheerLeft||0)>0,v=on?s.cheerLeft/M.cheerTime(s):(s.cheer||0);
-  if(on!==!!this.frenzyOn){this.frenzyOn=on;try{this.onFrenzy?.(on)}catch{}}
+  // Settings › Sound › Cheer music (Figgy, Discord 2026-12-01): off, a full bar never swaps the music for the cheer track;
+  // turned off while it plays, the next paint hands the music back.
+  const music=on&&!s.settings.noCheerMusic;if(music!==!!this.frenzyOn){this.frenzyOn=music;try{this.onFrenzy?.(music)}catch{}}
   if(document.hidden)return;// background catch-up: paint when visible again
   const key=(on?'f':'c')+Math.round(v*50);if(bar.dataset.k===key)return;bar.dataset.k=key;bar.classList.toggle('on',on);bar.firstChild.style.transform=`scaleX(${v.toFixed(3)})`;bar.style.setProperty('--g',on?1:v.toFixed(2));bar.title=on?`Income ×${M.cheerBoost(s)} · ${Math.ceil(s.cheerLeft)}s`:`Cheer ${Math.floor(v*100)}%`;// no text on the bar itself (user, 2026-11-28)
   const sec=this.sectionEl||(this.sectionEl=this.root.querySelector('.duel-bets'));sec?.classList.toggle('db-frenzy',on);sec?.classList.toggle('db-frenzy-lite',on&&this.state.settings.fx!=='full')}// coin effects off: border only, no moving lights
@@ -676,7 +678,7 @@ export class DuelBets{
   const radio=(value,label)=>`<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx===value?'checked':''}> ${label}</label>`;
   const vol=k=>`<label class="db-set db-vol">${k==='music'?'Music':'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k))||0}" data-vol="${k}"></label>`;
   const gameplay=box('data-destiny',M.destinyOn(this.state),'Destiny Duels','When off, Destiny Duels never start and betting carries on as usual.')+(M.itemLevel(this.state,'autobet')?box('data-auto="autobet"',M.isOn(this.state,'autobet'),'Auto Bet'):'')+(IS_APP?'':box('data-bgpause',!s.bgRun,'Pause when tabbed out'));
-  const sound=this.audio?`<div class="db-set-row db-set-vols">${vol('music')}${vol('sound')}</div>${box('data-coinsfx',!s.noCoins,'Coin sounds')}${box('data-mute',this.audio.get('mute'),'Mute all sounds')}`:'';
+  const sound=this.audio?`<div class="db-set-row db-set-vols">${vol('music')}${vol('sound')}</div>${box('data-coinsfx',!s.noCoins,'Coin sounds')}${box('data-cheermusic',!s.noCheerMusic,'Cheer music','When off, a full cheer bar no longer interrupts the music.')}${box('data-mute',this.audio.get('mute'),'Mute all sounds')}`:'';
   const display=(fs==='api'?box('data-fullscreen',fsOn(),'Full screen'):fs==='keys'?'<p class="db-set-hint">Press F11 for full screen.</p>':'')+`<p class="db-set-label">Coin effects</p><div class="db-set-row">${radio('full','Full')}${radio('light','Light')}${radio('off','Off')}</div>`
    +box('data-perf',!!s.perf,'Performance mode','Only attack arrows and activated cards move. Easier on slower phones.')
    // FPS Cap: the game's own wording and range (Settings › Display › FPS Cap), its own value.
@@ -698,6 +700,7 @@ export class DuelBets{
    const link=e.target.closest('[data-link]');if(link){this.links[Number(link.dataset.link)]?.action?.();return}
    const bg=e.target.closest('[data-bgpause]');if(bg){if(bg.checked)delete s.bgRun;else s.bgRun=true;this.dirty=true}
    const coin=e.target.closest('[data-coinsfx]');if(coin){if(coin.checked)delete s.noCoins;else s.noCoins=true;this.dirty=true}
+   const cheer=e.target.closest('[data-cheermusic]');if(cheer){if(cheer.checked)delete s.noCheerMusic;else s.noCheerMusic=true;this.dirty=true;this.paintCheer()}
    // Performance mode: Shadow Betting's own setting (its save), applied at once; the game's settings are not touched.
    const perf=e.target.closest('[data-perf]');if(perf){if(perf.checked)s.perf=true;else delete s.perf;this.dirty=true;this.save();this.applyPerf();if(s.perf)this.el?.fx?.replaceChildren();return}
    const inf=e.target.closest('[data-infinite]');if(inf&&M.debugOn()){s.infinite=inf.checked;if(s.infinite)this.state.debugUsed=true;this.dirty=true;this.paintTotal(true);this.refreshShop()}
