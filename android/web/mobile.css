@@ -4898,3 +4898,17 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
    (selection-feedback.js forcedSourceArt). The locked Battle Phase button passes taps to its row, which says why in the
    top-right toast (mobile.js battlePhaseNotice). */
 .phases button[data-phase="8"]:disabled{pointer-events:none}
+
+/* Alternate Rules (alternate_rules.py): a second quiet button under Easy, Normal spans both rows; its own dialog picks
+   Best of 3 or Legacy. */
+.difficulty-choice .difficulty-easy{grid-column:1}
+.difficulty-choice .difficulty-alternate{grid-column:1;grid-row:2;background:#6b5f96;border-color:#a397c9}
+.difficulty-choice .difficulty-alternate:hover,.difficulty-choice .difficulty-alternate:focus-visible{background:#7a6da8;border-color:#bdb2de}
+.difficulty-choice .difficulty-normal{grid-column:2;grid-row:1/span 2}
+.alternate-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.alternate-rules button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;white-space:normal;min-width:0;padding:14px 16px}
+.alternate-rules button b{font-size:1.2em}
+.alternate-rules button small{font-size:.85em;opacity:.92;line-height:1.35}
+.alternate-rules .legacy-vault{opacity:1;margin-top:auto}
+.alternate-rules-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.legacy-kept{margin:6px 0 0}
