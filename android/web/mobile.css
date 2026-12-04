@@ -3901,8 +3901,11 @@ dialog:has(.lesson-done){overflow:hidden}
 .title .close-game-button{position:absolute;top:max(12px,var(--safe-top));right:max(12px,var(--safe-right));z-index:25;width:38px;height:38px;min-height:0;display:grid;place-items:center;padding:0;font:400 28px/1 Arial,sans-serif;color:#e8f3f1;background:#111b2ecc;border:1px solid #53798488;border-radius:10px}
 .title .close-game-button:hover,.title .patch-notes-button:hover{background:#1d3b47}
 .title .language-button{right:calc(max(12px,var(--safe-right)) + 46px)}
-/* Patch notes window: the sheets keep their 1400 px layout and are zoomed to fit (patch-notes.js). */
-dialog.patch-notes-modal{width:min(1100px,96vw);max-width:96vw}
+/* Patch notes window: the sheets keep their 1400 px layout and are zoomed to fit (patch-notes.js). The scrollbar keeps
+   its room (community PR, 2026-12-04): the zoom follows the window's inner width, so a scrollbar that came and went
+   changed the zoom, the zoom changed the height, and the height toggled the scrollbar again; on Windows the window
+   shook at some sizes (the launcher's default 1366x820 among them). */
+dialog.patch-notes-modal{width:min(1100px,96vw);max-width:96vw;scrollbar-gutter:stable}
 .patch-notes{display:grid;gap:18px}
 .patch-notes-sheet{width:1400px;border-radius:12px;overflow:hidden}
 /* A locked duelist's unlock condition sits on the Start button (user, 2026-11-16), in plain readable text. */
