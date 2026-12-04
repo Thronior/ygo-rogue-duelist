@@ -30844,5 +30844,137 @@
   "en": "Replaced save kept on this device: {0}",
   "kind": "pattern",
   "ctx": "cloud-save-ui.js cloud save and this device differ (2026-12-01)"
+ },
+ {
+  "group": "ui",
+  "en": "Alternate Rules",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Best of 3",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Best-of-3 matches, or carry your cards to the next run.",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Achievements and unlocks count, like a Normal run.",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Every opponent is a best-of-3 match: win two duels to advance, lose two and the run ends. Every won duel pays its coins; the other rewards come when you win the match.",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "A defeat ends the run, but the cards you owned are kept and join the start of your next Legacy run.",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Cards kept now:",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Cards kept for your next Legacy run:",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Best of 3: {0}-{1}. The next duel is against the same opponent, with your LP back to {2}.",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "You won the best-of-3 match {0}-{1}!",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Best of 3: this counts as a lost duel. The match goes on against the same opponent.",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Best of 3 match",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Score {0}-{1} against this opponent.",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Finish this best-of-3 match first.",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "LEGACY RUN",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "BEST OF 3 RUN",
+  "kind": "exact",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "BEST OF 3 RUN · {0} DUEL LOST",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "BEST OF 3 RUN · {0} DUELS LOST",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Legacy · Challenge LVL {0}",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "Best of 3 · Challenge LVL {0}",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} · Best of 3 · LVL {1} · Loop {2} · {3}/9 victories",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} · Legacy · LVL {1} · Loop {2} · {3}/9 victories",
+  "kind": "pattern",
+  "ctx": "mobile.js, run-card.js and alternate_rules.py Alternate Rules: Best of 3 and Legacy (2026-12-03)"
  }
 ]

@@ -20,6 +20,8 @@ def reroll_avoided_curses(run):
 def reroll(game,run,rng=random):
  if run.get('stage') not in ('draft','shop') or (run['round']+1)%3 or run.get('cursed_offer'):
   raise ValueError('Boss rerolls are only available before a boss duel.')
+ # Best of 3 (alternate_rules.py): the boss stays the same until its match is decided.
+ if isinstance(run.get('match'),dict):raise ValueError('Finish this best-of-3 match first.')
  cost=price(run)
  import payment
  if not payment.can_pay(run,cost):payment.pay(run,cost,'a boss reroll')
