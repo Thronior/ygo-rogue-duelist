@@ -783,6 +783,7 @@
 .db-destiny.playing .db-dd-stage{gap:6px}
 .db-destiny.playing .db-hand.p0{visibility:hidden}
 .db-destiny .z{cursor:pointer}
+.db-destiny.auto .z{cursor:default}/* Auto-play Destiny Duels: the CPU plays, nothing to tap */
 .db-destiny .z.mine-set img{opacity:.62;filter:saturate(.6)}
 .db-destiny .z.can{box-shadow:0 0 0 2px #7dffb0,0 0 12px 2px #7dffb088;border-radius:4px}
 .db-destiny .z.pick{box-shadow:0 0 0 2px var(--db-accent),0 0 12px 2px rgba(var(--db-accent-rgb),0.53);border-radius:4px}

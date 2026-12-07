@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.5",
+   "date": "2026-12-07",
+   "notes": {
+    "en": [
+     "New setting: Auto-play Destiny Duels (Settings › Gameplay). Pick the duelist you bet on and the CPU plays the duel for you."
+    ],
+    "de": [
+     "Neue Einstellung: Schicksalsduelle automatisch spielen (Einstellungen › Spiel). Wähle den Duellanten, auf den du setzt, und die CPU spielt das Duell für dich."
+    ],
+    "es": [
+     "Nuevo ajuste: Jugar Duelos del Destino automáticamente (Ajustes › Juego). Elige el duelista por el que apuestas y la CPU juega el duelo por ti."
+    ],
+    "fr": [
+     "Nouveau réglage : Duels du Destin automatiques (Paramètres › Jeu). Choisissez le duelliste sur lequel vous misez et le CPU joue le duel pour vous."
+    ],
+    "it": [
+     "Nuova impostazione: Duelli del Destino automatici (Impostazioni › Gioco). Scegli il duellante su cui scommetti e la CPU gioca il duello per te."
+    ],
+    "ja": [
+     "新しい設定：運命のデュエルを自動プレイ（設定 › ゲームプレイ）。賭けるデュエリストを選ぶと、CPUが代わりにデュエルします。"
+    ],
+    "ko": [
+     "새 설정: 운명의 듀얼 자동 진행(설정 › 게임플레이). 베팅할 듀얼리스트를 고르면 CPU가 대신 듀얼합니다."
+    ],
+    "pt": [
+     "Nova opção: Jogar Duelos do Destino automaticamente (Configurações › Jogo). Escolha o duelista em que você aposta e a CPU joga o duelo por você."
+    ],
+    "zh": [
+     "新设置：自动进行命运决斗（设置 › 游戏）。选择你下注的决斗者，CPU会替你进行决斗。"
+    ]
+   }
+  },
+  {
    "version": "1.4",
    "date": "2026-12-01",
    "notes": {

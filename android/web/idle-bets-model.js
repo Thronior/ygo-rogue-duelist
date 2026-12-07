@@ -213,7 +213,7 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  if(s.boards<BOARD_MAX)s.brackets=0;else s.brackets=Math.max(1,s.brackets);
  for(const k of ['bets','correct','exodia','destiny','champions'])s.stats[k]=Math.max(0,Math.floor(num(raw.stats?.[k])));
  for(const [k,v] of Object.entries(raw.stats?.slots||{}))if(/^\d$/.test(k))s.stats.slots[k]=Math.max(0,Math.floor(num(v)));
- if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=debugAllowed&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet','destiny','fairfight','champstage'])if(raw.settings?.off?.[k])s.settings.off[k]=true;if(raw.settings?.noCoins)s.settings.noCoins=true;if(raw.settings?.noCheerMusic)s.settings.noCheerMusic=true;if(raw.settings?.perf)s.settings.perf=true;{const f=Math.round(Number(raw.settings?.fps)/10)*10;if(f>=30&&f<120)s.settings.fps=f}// Performance mode (idle-bets.js perf()); FPS Cap (fps(), none = 120)
+ if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=debugAllowed&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet','destiny','fairfight','champstage'])if(raw.settings?.off?.[k])s.settings.off[k]=true;if(raw.settings?.noCoins)s.settings.noCoins=true;if(raw.settings?.noCheerMusic)s.settings.noCheerMusic=true;if(raw.settings?.destinyAuto===true)s.settings.destinyAuto=true;if(raw.settings?.perf)s.settings.perf=true;{const f=Math.round(Number(raw.settings?.fps)/10)*10;if(f>=30&&f<120)s.settings.fps=f}// Performance mode (idle-bets.js perf()); FPS Cap (fps(), none = 120)
  if(raw.deckStats&&typeof raw.deckStats==='object')for(const [k,v] of Object.entries(raw.deckStats))if(/^\d+:\d+$/.test(k)&&Array.isArray(v)&&v.length===4)s.deckStats[k]=v.map(x=>Math.max(0,Math.floor(num(x))));
  // Character wins come from the deck stats (older saves had no separate count).
  s.charWins={};for(const [k,v] of Object.entries(s.deckStats))addCharWin(s,Number(k.split(':')[0]),v[1]);
@@ -374,6 +374,10 @@ export const destinyMilestone=k=>k<DESTINY_FIRST?0:k<=8?k-k%2:8+3*Math.floor((k-
 // on by default; off, none starts and betting goes on. Milestones passed meanwhile are not played, so turning them back on
 // starts the one the coins have reached.
 export const destinyOn=s=>!s.settings?.off?.destiny;
+// Settings › Gameplay › Auto-play Destiny Duels (itch.io request, 2026-12-07: "make Destiny Duels automatic again"): off by
+// default (you play them yourself). On, the CPU plays your duelist too: a recorded CPU vs CPU duel, same decks, seed and
+// upgrades as the one you would play (idle-bets.js DestinyDuel.autoPlay), settled the same way. Only in this save.
+export const destinyAuto=s=>!!s.settings?.destinyAuto;
 export const destinyDue=s=>{if(s.settings?.infinite||!destinyOn(s)||!(s.coins>=10**DESTINY_FIRST))return 0;const m=destinyMilestone(Math.floor(Math.log10(s.coins)+1e-9));return m>(s.destiny||DESTINY_FIRST-1)?m:0};
 // Debug Infinite money: this run's earnings still grow (the shop reveals and Regress work for testing), lifetime does not.
 export function earn(s,amount){if(!(amount>0))return 0;s.coins+=amount;s.earned+=amount;if(s.settings?.infinite){s.debugUsed=true;return amount}s.lifetime=(s.lifetime||0)+amount;return amount}

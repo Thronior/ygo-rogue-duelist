@@ -677,7 +677,7 @@ export class DuelBets{
   const box=(attr,on,label,hint='')=>`<label class="db-set"><input type="checkbox" ${attr} ${on?'checked':''}> ${label}</label>${hint?`<p class="db-set-hint">${hint}</p>`:''}`;
   const radio=(value,label)=>`<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx===value?'checked':''}> ${label}</label>`;
   const vol=k=>`<label class="db-set db-vol">${k==='music'?'Music':'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k))||0}" data-vol="${k}"></label>`;
-  const gameplay=box('data-destiny',M.destinyOn(this.state),'Destiny Duels','When off, Destiny Duels never start and betting carries on as usual.')+(M.itemLevel(this.state,'autobet')?box('data-auto="autobet"',M.isOn(this.state,'autobet'),'Auto Bet'):'')+(IS_APP?'':box('data-bgpause',!s.bgRun,'Pause when tabbed out'));
+  const gameplay=box('data-destiny',M.destinyOn(this.state),'Destiny Duels','When off, Destiny Duels never start and betting carries on as usual.')+box('data-destiny-auto',M.destinyAuto(this.state),'Auto-play Destiny Duels','The CPU plays the duel for you. You still choose who your coins ride on.')+(M.itemLevel(this.state,'autobet')?box('data-auto="autobet"',M.isOn(this.state,'autobet'),'Auto Bet'):'')+(IS_APP?'':box('data-bgpause',!s.bgRun,'Pause when tabbed out'));
   const sound=this.audio?`<div class="db-set-row db-set-vols">${vol('music')}${vol('sound')}</div>${box('data-coinsfx',!s.noCoins,'Coin sounds')}${box('data-cheermusic',!s.noCheerMusic,'Cheer music','When off, a full cheer bar no longer interrupts the music.')}${box('data-mute',this.audio.get('mute'),'Mute all sounds')}`:'';
   const display=(fs==='api'?box('data-fullscreen',fsOn(),'Full screen'):fs==='keys'?'<p class="db-set-hint">Press F11 for full screen.</p>':'')+`<p class="db-set-label">Coin effects</p><div class="db-set-row">${radio('full','Full')}${radio('light','Light')}${radio('off','Off')}</div>`
    +box('data-perf',!!s.perf,'Performance mode','Only attack arrows and activated cards move. Easier on slower phones.')
@@ -695,6 +695,8 @@ export class DuelBets{
   const d=this.modal('Settings',this.settingsBody(),(e,d)=>{
    const r=e.target.closest('input[name="fx"]');if(r){s.fx=r.value;this.dirty=true}
    const destiny=e.target.closest('[data-destiny]');if(destiny){const off=s.off||(s.off={});if(destiny.checked)delete off.destiny;else off.destiny=true;this.dirty=true;this.renderShop();this.paintDestiny();return}
+   // Auto-play Destiny Duels: Shadow Betting's own save only; read when a Destiny Duel starts (one already open keeps its mode).
+   const dAuto=e.target.closest('[data-destiny-auto]');if(dAuto){if(dAuto.checked)s.destinyAuto=true;else delete s.destinyAuto;this.dirty=true;this.save();return}
    const auto=e.target.closest('[data-auto]');if(auto){const off=s.off||(s.off={});if(auto.checked)delete off[auto.dataset.auto];else off[auto.dataset.auto]=true;this.dirty=true;this.renderShop()}
    const lang=e.target.closest('[data-lang]');if(lang){this.languages?.set(lang.dataset.lang);return}
    const link=e.target.closest('[data-link]');if(link){this.links[Number(link.dataset.link)]?.action?.();return}
@@ -955,6 +957,7 @@ class DestinyDuel{
  constructor(game,k){Object.assign(this,{game,k});const s=game.state;
   // Marked open until it ends: a duel that never finishes (reload, closed app, failed recording) opens again, bet refunded.
   s.destinyOpen={k,prev:s.destiny||0,stake:0};s.destiny=k;game.dirty=true;game.save();this.t=0;this.phase='load';
+  this.auto=M.destinyAuto(s);// Auto-play Destiny Duels (Settings › Gameplay): the CPU plays your duelist too (autoPlay)
   for(const d of game.root.querySelectorAll('dialog[open]'))d.close();game.hideTip?.();
   this.el=document.createElement('div');this.el.className='db-destiny';
   this.el.innerHTML=`<div class="db-dd-title"><b>Destiny Duel</b></div><div class="db-dd-stage"><div class="db-dd-wait"><span class="db-spinner"></span></div></div>`;
@@ -966,7 +969,7 @@ class DestinyDuel{
   const sup=game.supply;let pair=null;for(let i=0;i<30&&!pair;i++){const a=sup.randomSeat(),same=sup.pool.filter(d=>d.label===a.label&&d.id!==a.id);if(same.length)pair=[a,same[Math.floor(Math.random()*same.length)]]}
   (pair?sup.record(pair,true):sup.take()).then(tl=>{if(this.dead){sup.release(tl);return}this.tl=tl;this.phase='intro';this.paintIntro()}).catch(()=>this.close())}
  paintChoose(){const g=this.game,t=this.pickTier,short=M.ROSTER_SHORT[t],ids=[...new Set(g.pool.filter(p=>p.label===t).map(p=>p.id))].sort((a,b)=>(g.chars[a]?.name||'').localeCompare(g.chars[b]?.name||''));
-  this.stage.innerHTML=`<div class="db-dd-choose"><p class="db-dd-hint">Choose your ${short} duelist</p><p>${esc(`You duel as them, with all ${M.fmt(Math.floor(g.state.coins))} coins you hold riding on it.`)}</p><p>${esc('Win and you get 5× back and they join your roster (Characters tab), where you can upgrade them.')}</p><div class="db-roster-grid">${ids.map(id=>`<button class="db-char" data-dd="choose" data-id="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/'+(g.chars[id]?.sprite||'')))}"><span>${esc(g.chars[id]?.name||'CPU')}</span></button>`).join('')}</div></div>`;
+  this.stage.innerHTML=`<div class="db-dd-choose"><p class="db-dd-hint">Choose your ${short} duelist</p><p>${esc(this.auto?`The CPU duels as them, with all ${M.fmt(Math.floor(g.state.coins))} coins you hold riding on it.`:`You duel as them, with all ${M.fmt(Math.floor(g.state.coins))} coins you hold riding on it.`)}</p><p>${esc('Win and you get 5× back and they join your roster (Characters tab), where you can upgrade them.')}</p><div class="db-roster-grid">${ids.map(id=>`<button class="db-char" data-dd="choose" data-id="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/'+(g.chars[id]?.sprite||'')))}"><span>${esc(g.chars[id]?.name||'CPU')}</span></button>`).join('')}</div></div>`;
   // Taps while mashing the cheer bar must not pick a duelist (user, 2026-11-29): the portraits take taps only once shown.
   this.chooseAt=performance.now()+1100;const grid=this.stage.querySelector('.db-roster-grid');grid?.classList.add('wait');setTimeout(()=>grid?.classList.remove('wait'),1100);
   this.el.onclick=e=>{const b=e.target.closest('[data-dd="choose"]');if(!b||this.phase!=='choose'||performance.now()<this.chooseAt)return;this.chosen=Number(b.dataset.id);this.phase='load';g.state.destinyTut=true;
@@ -979,13 +982,14 @@ class DestinyDuel{
   if(this.chosen!=null){// your chosen duelist: the bet rides on them by itself
    // Shown already selected (user, 2026-11-29): the duelist you chose carries the bet; no tap needed.
    this.stage.innerHTML=`<div class="db-dd-intro"><div class="db-dd-side p0 chosen" aria-label="Your pick: ${esc(seats[0].name)}"><i class="db-dd-pickmark">YOUR PICK</i><img alt="" src="${esc(assetURL('assets/'+(seats[0].sprite||'')))}"><b>${esc(seats[0].name)}</b>${g.tierChip(seats[0].label)}</div><div class="db-dd-vs">VS</div><div class="db-dd-side p1"><img alt="" src="${esc(assetURL('assets/'+(seats[1].sprite||'')))}"><b>${esc(seats[1].name)}</b>${g.tierChip(seats[1].label)}</div></div><div class="db-dd-bet"><p>${esc(`All in on ${seats[0].name}: ${M.fmt(Math.floor(g.state.coins))} coins.`)}</p><p>${esc(`A win pays ${M.fmt(Math.floor(g.state.coins)*M.DESTINY_PAYOUT)} and ${seats[0].name} joins your roster.`)}</p></div>`;this.el.onclick=null;return}
-  const tut=g.state.destinyTut?'':`<div class="db-dd-tut"><b>What is this?</b><p>Everything stops for one duel: you bet all the coins you hold on one of the two duelists, then you duel as them.</p><p>Win and you get 5× your bet back. Lose and it is gone. Upgrades and items do not change this payout.</p><button class="db-dd-ok" data-dd="ok">Got it</button></div>`;
+  const tut=g.state.destinyTut?'':`<div class="db-dd-tut"><b>What is this?</b><p>${this.auto?'Everything stops for one duel: you bet all the coins you hold on one of the two duelists, and the CPU plays the duel for you.':'Everything stops for one duel: you bet all the coins you hold on one of the two duelists, then you duel as them.'}</p><p>Win and you get 5× your bet back. Lose and it is gone. Upgrades and items do not change this payout.</p><button class="db-dd-ok" data-dd="ok">Got it</button></div>`;
   this.stage.innerHTML=`<div class="db-dd-intro"><div class="db-dd-side p0" data-dd="pick" data-seat="0" role="button" tabindex="0" aria-label="Bet on ${esc(seats[0].name)}"><img alt="" src="${esc(assetURL('assets/'+(seats[0].sprite||'')))}"><b>${esc(seats[0].name)}</b>${g.tierChip?g.tierChip(seats[0].label):''}</div><div class="db-dd-vs">VS</div><div class="db-dd-side p1" data-dd="pick" data-seat="1" role="button" tabindex="0" aria-label="Bet on ${esc(seats[1].name)}"><img alt="" src="${esc(assetURL('assets/'+(seats[1].sprite||'')))}"><b>${esc(seats[1].name)}</b>${g.tierChip?g.tierChip(seats[1].label):''}</div></div>
-   <div class="db-dd-bet ${tut?'held':''}"><p>${esc(`All in: ${M.fmt(Math.floor(g.state.coins))} coins · a right call pays ${M.fmt(Math.floor(g.state.coins)*M.DESTINY_PAYOUT)}`)}</p><p class="db-dd-hint">Tap the duelist you want to play.</p></div>${tut}`;
+   <div class="db-dd-bet ${tut?'held':''}"><p>${esc(`All in: ${M.fmt(Math.floor(g.state.coins))} coins · a right call pays ${M.fmt(Math.floor(g.state.coins)*M.DESTINY_PAYOUT)}`)}</p><p class="db-dd-hint">${this.auto?'Tap the duelist you want to bet on. The CPU plays the duel.':'Tap the duelist you want to play.'}</p></div>${tut}`;
   this.el.onclick=e=>{const b=e.target.closest('[data-dd]');if(!b)return;
    if(b.dataset.dd==='ok'){g.state.destinyTut=true;g.dirty=true;this.el.querySelector('.db-dd-tut')?.remove();this.el.querySelector('.db-dd-bet')?.classList.remove('held');return}
    if(b.dataset.dd==='pick'&&this.phase==='intro'&&this.t>=DESTINY_INTRO&&!this.el.querySelector('.db-dd-tut'))this.bet(Number(b.dataset.seat))}}
- bet(seat){const g=this.game,s=g.state;this.stake=Math.floor(s.coins);if(!s.settings.infinite)s.coins-=this.stake;if(s.destinyOpen)s.destinyOpen.stake=this.stake;this.pick=seat;this.phase='play';g.dirty=true;g.paintTotal(true);g.boardSound('assets/sfx/shop-select.wav',.8);
+ bet(seat){const g=this.game,s=g.state;this.stake=Math.floor(s.coins);if(!s.settings.infinite)s.coins-=this.stake;if(s.destinyOpen)s.destinyOpen.stake=this.stake;this.pick=this.seat=seat;this.phase='play';g.dirty=true;g.paintTotal(true);g.boardSound('assets/sfx/shop-select.wav',.8);
+  if(this.auto){this.autoPlay(seat);return}// Auto-play: stays in Shadow Betting, also in the full game (no Free Duel screen)
   // The game's own Free Duel screen plays it when the host has one (user, 2026-11-30 hotfix: Destiny Duels in the Free Duel UI):
   // your duelist's deck for this tier against the other duelist's, with both characters' upgrades. Shadow Betting closes
   // and reopens with the result (DuelBets.settleDestiny); an app closed meanwhile gets the stake back, as before.
@@ -998,9 +1002,24 @@ class DestinyDuel{
   this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`You play ${this.playSeats[0].name} · all in ${M.fmt(this.stake)} · a win pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
   this.view.seats(this.playSeats,0);this.view.duelStart(0);
   this.screen=new PlayScreen(g,this,{view:this.view,raw:[this.tl.seats[seat],this.tl.seats[1-seat]],seed:this.tl.seed})}
+ // Auto-play Destiny Duels (Settings › Gameplay; itch.io request 2026-12-07: "make Destiny Duels automatic again"): the CPU
+ // plays your duelist too. It is the duel you would have played (PlayScreen / the Free Duel hand-off): your duelist first,
+ // the other duelist's deck for the same tier, the same seed and both characters' upgrades, recorded CPU vs CPU by the boards'
+ // worker (DuelSupply.record; your pick is already first when it is the left one) and shown like a board duel (Replay, quiet:
+ // no income, no cheats), at 1x like every Destiny Duel. finish() settles the all-in bet exactly as for a played one.
+ autoPlay(seat){const g=this.game,raw=[this.tl.seats[seat],this.tl.seats[1-seat]];this.el.classList.add('auto');
+  this.stage.innerHTML='<div class="db-dd-wait"><span class="db-spinner"></span></div>';
+  const rec=seat===0?Promise.resolve(this.tl):g.supply.record(raw.map(x=>({id:x.id,tier:x.tier,key:x.id+':'+x.tier})),true,()=>!this.dead,{seed:this.tl.seed});
+  // Recording failed: the duel already recorded for this Destiny Duel, with the bet on the seat you picked.
+  return rec.then(tl=>this.autoShow(tl,0),()=>this.autoShow(this.tl,seat))}
+ autoShow(tl,pick){if(this.dead||this.phase!=='play')return false;const g=this.game;this.pick=pick;
+  this.stage.innerHTML='<div class="db-grid n1 db-dd-grid"></div>';
+  this.replay=new Replay(g,tl,{level:1,slot:1,pick,quiet:true});const mine=this.replay.seats[pick];
+  this.view=new BoardView(g,this.stage.firstChild,{title:'Destiny Duel',stakes:`CPU plays ${mine.name} · all in ${M.fmt(this.stake)} · a win pays ${M.fmt(this.stake*M.DESTINY_PAYOUT)}`,slot:9});
+  this.view.seats(this.replay.seats,pick);this.view.duelStart(pick);return true}
  // The duel could not start (the engine failed to load): it is watched instead, as before.
- watchInstead(){const g=this.game;this.screen?.destroy();this.screen=null;this.el.classList.remove('playing');this.playSeats=null;this.pick=0;
-  const tl=this.tl;this.replay=new Replay(g,tl,{level:1,slot:1,pick:0,quiet:true});this.view.clear();this.view.seats(this.replay.seats,0);this.view.duelStart(0)}
+ watchInstead(){const g=this.game;this.screen?.destroy();this.screen=null;this.el.classList.remove('playing');this.playSeats=null;this.pick=this.seat??0;// the recording keeps its seat order: the bet stays on the seat you picked
+  const tl=this.tl;this.replay=new Replay(g,tl,{level:1,slot:1,pick:this.pick,quiet:true});this.view.clear();this.view.seats(this.replay.seats,this.pick);this.view.duelStart(0)}
  played(result){if(this.phase!=='play')return;this.playResult=result;this.finish()}
  tick(dt){this.t+=dt;
   if(this.phase==='intro'&&this.chosen!=null)this.bet(0);/* chosen duelist: the bet is placed at once (user, 2026-11-29) */
