@@ -6,7 +6,8 @@ package (tools/build_pwa.py, from the main checkout) with a small sb-mode.js tha
 boots. mobile.js then starts straight in Shadow Betting with no main menu, plays Destiny Duels in the Free Duel screen and opens
 Free Duels from the secret (idle-bets-standalone.js). Its own origin / app, so its save is separate from the main game's.
 
-Usage: python/python.exe -B tools/build_shadow_betting.py --output <new empty directory> [--itch] [--version 3000.1.1]
+Usage: python/python.exe -B tools/build_shadow_betting.py --output <new empty directory> [--itch] [--version 3000.1.1] [--base <game build>]
+  --base: start from an existing game build folder (e.g. releases/web-0.2.54-itch) instead of building the main checkout.
   --itch: the itch.io upload (artwork in bundles for itch's 1,000-file limit); writes <output>.zip next to the folder.
 Deploy and publish: tools/publish_shadow_betting.py (GitHub, itch.io, https://shadow-betting.ygo-rogue.pages.dev).
 """
@@ -36,11 +37,17 @@ def patch_sw(out,changed):
   if p.is_file():hashes[name]=hashlib.sha256(p.read_bytes()).hexdigest()[:16]
  sw.write_text(text[:m.start(1)]+json.dumps(hashes,separators=(',',':'))+text[m.end(1):],encoding='utf8')
 
-def build(out,cache=None,version=None,itch=False):
+def build(out,cache=None,version=None,itch=False,base=None):
  """cache is accepted for the older callers and unused (the game's build has its own asset packaging)."""
  out=Path(out);sys.path.insert(0,str(MAIN/'tools'))
- import build_pwa
- build_pwa.build(MAIN,out,MAIN/'tools/pwa',bundle_artwork=itch)
+ if base:
+  # An existing game build (e.g. releases/web-X.Y.Z-itch): the released code only, not the main checkout's unfinished edits.
+  import shutil
+  assert not out.exists() or not any(out.iterdir()),f'{out} is not empty'
+  shutil.copytree(base,out,dirs_exist_ok=True)
+ else:
+  import build_pwa
+  build_pwa.build(MAIN,out,MAIN/'tools/pwa',bundle_artwork=itch)
  # ---- Shadow Betting mode ----
  (out/'sb-mode.js').write_text('// Shadow Betting standalone (tools/build_shadow_betting.py): the game boots straight into Shadow Betting.\nwindow.SHADOW_BETTING_APP=true;\n',encoding='utf8')
  page=out/'index.html';text=page.read_text(encoding='utf8')
@@ -67,6 +74,9 @@ def build(out,cache=None,version=None,itch=False):
  # build_pwa zipped the folder before these changes: zip it again (the itch upload is that ZIP); drop it for other builds.
  zipped=out.parent/(out.name+'.zip');report=out.parent/(out.name+'-build.json')
  if itch:
+  # itch.io refuses ZIPs with 1,000 entries or more and counts folders as well as files (v1.5 had 958 + 52 = 1,010).
+  files=[p.relative_to(out) for p in out.rglob('*') if p.is_file()];folders={q for f in files for q in f.parents if str(q)!='.'}
+  assert len(files)+len(folders)<990,f'itch ZIP would have {len(files)} files + {len(folders)} folders (limit 1,000)'
   zipped.unlink(missing_ok=True)
   with zipfile.ZipFile(zipped,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
    for p in out.rglob('*'):
@@ -77,5 +87,5 @@ def build(out,cache=None,version=None,itch=False):
  print(f'{len(files)} files, {sum(p.stat().st_size for p in files)/1048576:.1f} MB -> {out}'+(f' (+ {zipped.name})' if itch else ''),flush=True)
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--cache',type=Path,default=None);p.add_argument('--itch',action='store_true');p.add_argument('--version')
- a=p.parse_args();build(a.output,a.cache,a.version,itch=a.itch)
+ p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--cache',type=Path,default=None);p.add_argument('--itch',action='store_true');p.add_argument('--version');p.add_argument('--base',type=Path,help='copy this game build instead of building the main checkout')
+ a=p.parse_args();build(a.output,a.cache,a.version,itch=a.itch,base=a.base)
