@@ -2,6 +2,48 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.6",
+   "date": "2026-12-08",
+   "notes": {
+    "en": [
+     "Deds' 121 new card sleeves are in the sleeve shop. The five Rogue Duelist designs are free.",
+     "Updated to YGO Rogue Duelist 0.2.55: new duelists, reworked Rex Raptor, PaniK, Rebecca and Lumis & Umbra packs, and CPU fixes."
+    ],
+    "de": [
+     "121 neue Kartenhüllen von Deds sind im Hüllen-Shop. Die fünf Rogue-Duelist-Designs sind kostenlos.",
+     "Aktualisiert auf YGO Rogue Duelist 0.2.55: neue Duellanten, überarbeitete Packs von Rex Raptor, PaniK, Rebecca und Lumis & Umbra sowie CPU-Verbesserungen."
+    ],
+    "es": [
+     "Las 121 nuevas fundas de carta de Deds ya están en la tienda de fundas. Los cinco diseños de Rogue Duelist son gratis.",
+     "Actualizado a YGO Rogue Duelist 0.2.55: nuevos duelistas, sobres renovados de Rex Raptor, PaniK, Rebecca y Lumis & Umbra, y correcciones de la CPU."
+    ],
+    "fr": [
+     "Les 121 nouveaux protège-cartes de Deds sont dans la boutique de protège-cartes. Les cinq designs Rogue Duelist sont gratuits.",
+     "Mise à jour vers YGO Rogue Duelist 0.2.55 : nouveaux duellistes, boosters de Rex Raptor, PaniK, Rebecca et Lumis & Umbra retravaillés, et corrections du CPU."
+    ],
+    "it": [
+     "Le 121 nuove bustine delle carte di Deds sono nel negozio delle bustine. I cinque design di Rogue Duelist sono gratis.",
+     "Aggiornato a YGO Rogue Duelist 0.2.55: nuovi duellanti, pacchetti rinnovati di Rex Raptor, PaniK, Rebecca e Lumis & Umbra, e correzioni della CPU."
+    ],
+    "ja": [
+     "Dedsによる新しいカードスリーブ121種がスリーブショップに登場。Rogue Duelistの5つのデザインは無料です。",
+     "YGO Rogue Duelist 0.2.55に更新：新しいデュエリスト、Rex Raptor・PaniK・Rebecca・Lumis & Umbraのパックを刷新、CPUの修正。"
+    ],
+    "ko": [
+     "Deds의 새 카드 슬리브 121종이 슬리브 상점에 추가되었습니다. Rogue Duelist 디자인 5종은 무료입니다.",
+     "YGO Rogue Duelist 0.2.55로 업데이트: 새 듀얼리스트, Rex Raptor·PaniK·Rebecca·Lumis & Umbra 팩 개편, CPU 수정."
+    ],
+    "pt": [
+     "As 121 novas capas de carta do Deds estão na loja de capas. Os cinco designs de Rogue Duelist são grátis.",
+     "Atualizado para YGO Rogue Duelist 0.2.55: novos duelistas, pacotes reformulados de Rex Raptor, PaniK, Rebecca e Lumis & Umbra, e correções da CPU."
+    ],
+    "zh": [
+     "Deds 的121款新卡套已上架卡套商店。五款 Rogue Duelist 设计免费。",
+     "已更新至 YGO Rogue Duelist 0.2.55：新决斗者，Rex Raptor、PaniK、Rebecca 和 Lumis & Umbra 卡包重做，以及CPU修正。"
+    ]
+   }
+  },
+  {
    "version": "1.5",
    "date": "2026-12-07",
    "notes": {
