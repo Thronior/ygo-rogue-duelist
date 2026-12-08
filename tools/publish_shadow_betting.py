@@ -33,6 +33,9 @@ def notes_version():
 def main():
  p=argparse.ArgumentParser();p.add_argument('--version',help='public version, e.g. 1.1 (default: the next one)')
  for flag in ('--no-release','--no-itch','--no-itch-push','--no-site'):p.add_argument(flag,action='store_true')
+ # The itch ZIP must stay under 1,000 entries (itch counts folders): build it from the released game's itch build
+ # (releases/web-<version>-itch, artwork bundled), not the main checkout (v1.5 had 1,010 entries that way).
+ p.add_argument('--base',type=Path,help='released game itch build to start the itch ZIP from, e.g. releases/web-0.2.55-itch')
  a=p.parse_args()
  public=sbv.name(a.version or sbv.following())[1:];name=f'Shadow-Betting-{sbv.name(public)}'
  if notes_version()!=public:raise SystemExit(f'The newest update notes entry is {notes_version()!r}: add the {public} entry to android/web/idle-bets-notes.json first.')
@@ -44,7 +47,7 @@ def main():
  cache=apk_build.MAIN/'temp/build/packaged-assets'
  if not a.no_itch:
   site=out/'itch';wipe(site);zipped=out/'itch.zip';zipped.unlink(missing_ok=True)
-  build_shadow_betting.build(site,cache if cache.is_dir() else None,version=version,itch=True)
+  build_shadow_betting.build(site,cache if cache.is_dir() else None,version=version,itch=True,base=a.base)
   final=out/f'{name}.zip';final.unlink(missing_ok=True);zipped.rename(final);wipe(site)
   print(f'itch.io ZIP: {final}',flush=True)
   if not a.no_itch_push:
