@@ -12,7 +12,8 @@
 // - "Export for EDOPro": the mod's own cards as an EDOPro card pack to unzip in an EDOPro folder: expansions/<mod>.cdb
 //   (cdb-writer.js), expansions/pics/<id>.jpg and expansions/script/c<id>.lua, plus randomizer.lua for cards made from
 //   blocks (their script is the same as the game writes, randomizer._deal_script, and loads that helper).
-import {project,file} from './store.js';
+import {project,file,saveSoon} from './store.js';
+import {readDeckText} from './deck-rules.js';
 import {el} from './form.js';
 import {icon} from './icons.js';
 import {ask,toast} from './ui.js';
@@ -126,7 +127,7 @@ function putInPack(packId,rarity,ids){
 export async function openAddCards(rerender,changed){
  let edoMap;try{edoMap=await edoproCards()}catch(e){toast(e.message,{level:'error'});return}
  const text=el('textarea',{rows:9,placeholder:'One card per line: a name, an ID, "3x Name", "Name [id]", or paste a .ydk / deck list.\n\nCards the game does not have yet come from EDOPro\'s database.','aria-label':'Cards to add',spellcheck:'false'});
- const search=el('input',{type:'search',placeholder:`Search EDOPro's ${edoMap.size.toLocaleString('en')} cards the game does not have…`,'aria-label':'Search EDOPro cards'});
+ const search=el('input',{type:'search',placeholder:`Search EDOPro's ${[...edoMap.values()].filter(c=>!c.alias).length.toLocaleString('en')} cards the game does not have…`,'aria-label':'Search EDOPro cards'});
  const hits=el('div',{class:'edo-hits'});
  search.oninput=()=>{const q=search.value.trim().toLowerCase();hits.replaceChildren();if(q.length<2)return;
   const list=[...edoMap.values()].filter(c=>!(c.alias&&edoMap.has(c.alias))&&(c.name.toLowerCase().includes(q)||String(c.id)===q)).slice(0,30);
@@ -161,6 +162,47 @@ export async function openAddCards(rerender,changed){
   missing.length?`Not found: ${missing.slice(0,5).join(', ')}${missing.length>5?'…':''}.`:''].filter(Boolean).join(' '),
   {level:missing.length||got.failed.length?'warning':'ok',seconds:missing.length||got.failed.length?10:6});
  if(got.failed.length)console.warn('EDOPro fetch failures',got.failed);
+}
+
+// ---- Decks from .ydk files ---------------------------------------------------------------------------------------------
+// User, 2026-12-10: "also allow for bulk importing decks with ydk files". Many .ydk (or card list) files at once, for the
+// deck builder (opponent decks) and the Starter decks page. Alternate-art IDs read as the card itself; EDOPro cards the
+// game lacks are added to the mod like the Add cards window does (picture, and script when the game has none).
+export function pickFiles(accept='.ydk,.txt,text/plain'){
+ return new Promise(resolve=>{const input=el('input',{type:'file',accept,multiple:true,hidden:true});
+  input.onchange=()=>{resolve([...input.files]);input.remove()};input.oncancel=()=>{resolve([]);input.remove()};
+  document.body.append(input);input.click()});
+}
+export async function readDeckFiles(files){
+ let edoMap=new Map();try{edoMap=await edoproCards()}catch(e){toast(e.message+' Only the game\'s and the mod\'s cards are read.',{level:'warning'})}
+ const gameIds=new Set(game.cards.map(c=>c[0])),lower=s=>String(s).trim().toLowerCase();
+ const mods=()=>new Map((file('cards/cards.json').add||[]).filter(c=>c.id).map(c=>[Number(c.id),c]));
+ const byName=new Map([...[...edoMap.values()].filter(c=>!c.alias).map(c=>[lower(c.name),c.id]),...game.cards.map(c=>[lower(c[1]),c[0]]),
+  ...[...mods().values()].filter(c=>c.name).map(c=>[lower(c.name),Number(c.id)])]);
+ const mainId=id=>{const e=edoMap.get(id);return e?.alias&&(edoMap.has(e.alias)||gameIds.has(e.alias))?e.alias:id};
+ const decks=[],toAdd=new Set(),unknown=new Set(),have=mods();
+ for(const f of files){
+  const {deck,missing}=readDeckText(await f.text(),byName),fix=l=>(l||[]).map(Number).filter(Boolean).map(mainId);
+  const d={file:f.name,name:f.name.replace(/\.(ydk|txt)$/i,''),main:fix(deck.main),extra:fix(deck.extra),side:fix(deck.side),missing:[...missing]};
+  for(const id of [...d.main,...d.extra,...d.side])if(!gameIds.has(id)&&!have.has(id))(edoMap.has(id)?toAdd:unknown).add(id);
+  // A card neither the game, the mod nor EDOPro has would only be an empty slot: left out, and named.
+  for(const k of ['main','extra','side'])d[k]=d[k].filter(id=>!unknown.has(id));
+  decks.push(d);
+ }
+ const data=file('cards/cards.json');data.add??=[];let added=0;
+ for(const id of toAdd)if(!have.has(id)){data.add.push(edoproCard(edoMap.get(id)));added++}
+ let got={pics:0,scripts:0,failed:[]};
+ if(toAdd.size){got=await fetchEdoproFiles([...toAdd],edoMap,(n,total)=>{if(n===0&&total>12)toast(`Fetching ${total} pictures and scripts from EDOPro…`,{seconds:Math.min(20,2+total/8)})});
+  await storeAllCardImages()}
+ saveSoon();
+ return {decks,added,got,unknown:[...unknown],missing:[...new Set(decks.flatMap(d=>d.missing))]};
+}
+export function deckImportText({decks,added,got,unknown,missing},what='deck'){
+ return [`Imported ${decks.length} ${what}${decks.length===1?'':'s'}.`,
+  added?`Added ${added} card${added===1?'':'s'} from EDOPro${got.pics?` (${got.pics} picture${got.pics===1?'':'s'} fetched${got.scripts?`, ${got.scripts} script${got.scripts===1?'':'s'}`:''})`:''}.`:'',
+  got.failed.length?`${got.failed.length} could not be fetched (the Maker drew those cards).`:'',
+  unknown.length?`Left out, not in the game or EDOPro: ${unknown.slice(0,5).join(', ')}${unknown.length>5?'…':''}.`:'',
+  missing.length?`Not found: ${missing.slice(0,5).join(', ')}${missing.length>5?'…':''}.`:''].filter(Boolean).join(' ');
 }
 
 // ---- Export for EDOPro ----------------------------------------------------------------------------------------------------
