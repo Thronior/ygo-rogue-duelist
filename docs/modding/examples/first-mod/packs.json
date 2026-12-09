@@ -5,8 +5,7 @@
       "name": "Lantern Road",
       "common": [201990001, 40640057, 23771716, 40387124, 77568553, 47372349, 38035986, 70924884, 64428736],
       "rare": [201990002],
-      "shop_chance": 0.5,
-      "starting": [{"character": 0, "loadout": 0}]
+      "shop_chance": 0.5
     }
   ]
 }

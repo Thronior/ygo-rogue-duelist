@@ -81,6 +81,12 @@ def _check_packs(content, packs, where):
         raise ValueError(f'{where} names packs that do not exist: {", ".join(missing)}')
 
 
+def _own_pack(packs, pack):
+    """Starting packs may say "character" for the duelist's own character pack (the Mod Maker writes it, 2026-12-09), so
+    a list stays right when the character pack changes."""
+    return [pack if p == 'character' else p for p in packs]
+
+
 def _check_relic(content, relic, where):
     if relic not in SPECIAL_RELICS and relic not in content.ART_INFO:
         raise ValueError(f'{where} starts with the relic "{relic}", which does not exist')
@@ -99,6 +105,7 @@ def _add_character(content, raw):
     c.update({k: v for k, v in raw.items() if k not in NOT_STORED})
     c.setdefault('background', 'character-select-background.png')
     c['mod_key'] = key
+    c['starting_packs'] = _own_pack(c['starting_packs'], pack)
     _check_packs(content, [c['pack'], *c['starting_packs']], c['name'])
     _check_relic(content, c['starting_relic'], c['name'])
     content.normalize_pack_references(c)
@@ -147,6 +154,7 @@ def _add_loadouts(content, cid, rows):
             raise ValueError(f'a loadout of {c["name"]} needs a "name"')
         row = dict(raw)
         row.setdefault('starting_packs', [c['pack']] * 2 + list(row.get('supporting_packs', [])))
+        row['starting_packs'] = _own_pack(row['starting_packs'], c['pack'])
         if len(row['starting_packs']) < 4:
             row['starting_packs'] = (row['starting_packs'] + [c['pack']] * 4)[:4]
         _check_packs(content, row['starting_packs'], f'{c["name"]}\'s loadout {row["name"]}')
@@ -201,6 +209,7 @@ def _change_loadout(content, c, variant, row):
     if 'supporting_packs' in row and 'starting_packs' not in row:
         row['starting_packs'] = [c['pack']] * 2 + list(row['supporting_packs'])[:2]
     if 'starting_packs' in row:
+        row['starting_packs'] = _own_pack(row['starting_packs'], c['pack'])
         _check_packs(content, row['starting_packs'], where)
     if 'starting_relic' in row:
         _check_relic(content, row['starting_relic'], where)
@@ -228,12 +237,22 @@ def apply_characters(content):
                 cid = _character_ref(content, ref)
                 c = content.CHARACTERS[cid]
                 fields = {k: v for k, v in change.items() if k not in NOT_STORED}
+                if 'starting_packs' in fields:
+                    fields['starting_packs'] = _own_pack(fields['starting_packs'], fields.get('pack', c['pack']))
                 if 'starting_packs' in fields or 'pack' in fields:
                     _check_packs(content, [fields.get('pack', c['pack']), *fields.get('starting_packs', [])], c['name'])
                 if 'starting_relic' in fields:
                     _check_relic(content, fields['starting_relic'], c['name'])
                 if 'cards' in fields:
                     _check_cards(fields['cards'], c['name'])
+                # A new character pack (user, 2026-12-09: "edit character packs of existing characters and loadouts")
+                # takes the old one's places in every loadout's starting packs (2 of the 4 in the game's loadouts);
+                # starting_packs given here or in "loadouts" below still win.
+                old_pack, new_pack = c.get('pack'), fields.get('pack')
+                if new_pack and new_pack != old_pack:
+                    for row in [c, c.get('alternate') or {}, *(c.get('extra_loadouts') or [])]:
+                        if row.get('starting_packs'):
+                            row['starting_packs'] = [new_pack if p == old_pack else p for p in row['starting_packs']]
                 c.update(fields)
                 for variant, row in (change.get('loadouts') or {}).items():
                     _change_loadout(content, c, int(variant), dict(row))

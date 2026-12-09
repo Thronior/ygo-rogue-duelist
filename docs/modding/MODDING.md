@@ -111,6 +111,15 @@ Every JSON file a mod ships uses the same shape:
 - **IDs:** use your own range between 201,000,000 and 299,999,999 so mods do not clash (191,000,000 to 200,999,999
   are the game's randomized cards: the loader refuses them, and the Mod Maker moves them when it opens the mod). Two mods that add the same
   ID cannot be on together (the game names both).
+- **Cards from EDOPro:** a card EDOPro has and the game does not keeps its official ID (any ID outside the ranges
+  above). Give it `data` with EDOPro's numbers (`type`, `race`, `attribute`, `setcodes`, `alias`); the game already
+  ships EDOPro's official script for almost every such card, so the card needs no script of its own (a script in
+  `cards/scripts/` would make players trust the mod). The Mod Maker's **Add cards** window does all of this from a
+  pasted list of IDs, names or a `.ydk`: it fills the card from EDOPro's database, fetches its picture from EDOPro's
+  picture server and, for the very few cards the game has no script for, the script from Project Ignis's CardScripts.
+- **Export for EDOPro:** the Maker's **Export the cards for EDOPro** button writes the mod's own cards (201,000,000 to
+  299,999,999) as an EDOPro card pack to unzip in an EDOPro folder: `expansions/<mod>.cdb`, `expansions/pics/` and
+  `expansions/script/` (cards made from blocks load `randomizer.lua`, which comes with them).
 - **type:** `Normal Monster`, `Effect Monster`, `Flip Effect Monster`, `Fusion Monster`, `Ritual Monster`,
   `Ritual Effect Monster`, `Spirit Monster`, `Toon Monster`, `Union Effect Monster`, `Gemini Monster`, `Token`,
   `Spell Card`, `Trap Card`.
@@ -345,7 +354,7 @@ from the same seeds.
 {
   "add": [
     {"id": "MOD-SKY", "name": "Skyborne Legends", "common": [23771716, 40387124], "rare": [],
-     "shop_chance": 0.5, "starting": [{"character": 0, "loadout": 0}]}
+     "shop_chance": 0.5}
   ],
   "change": {"EN-LOB": {"common": {"+": [201100003]}}}
 }
@@ -353,7 +362,9 @@ from the same seeds.
 
 - A new pack needs `id`, `name` and its cards (at least nine different ones, with Level 1-4 Normal-Summonable
   monsters, as the game's packs). It joins the shop's random packs; `shop_chance` (0-1) makes it rarer.
-- `starting` gives the pack to a character's loadout at the start of a run (`loadout` 0 or 1, `copies` 1-4).
+- Which packs a duelist starts a run with is set on the duelist: `starting_packs` in `characters.json`. (Older mods
+  give a pack with `"starting": [{"character": 0, "loadout": 0, "copies": 1}]` here; the game still reads it, and the
+  Mod Maker moves it to the duelist when it opens the mod.)
 - Pack art: `assets/packs/<id>.jpg`.
 
 More pack fields:
@@ -380,6 +391,24 @@ More pack fields:
 - `unlock`: see "Unlocks" under Achievements. Locked packs are not offered, and the pack window says what unlocks them.
 - All of these also work in `change` on a game pack.
 
+## Starter decks: starter-decks.json
+
+```json
+{
+  "add": [{"id": "MOD-SD-STORM", "name": "Starter Deck: Storm", "cards": [89631139, 89631139, ...]}],
+  "change": {"SDK": {"name": "Starter Deck: Kaiba (Revised)", "cards": [...]}},
+  "remove": ["SDJ"]
+}
+```
+
+- The shop sometimes offers one of these decks; taking it replaces every card the player owns. They are also in the
+  Collection, and the Dueling Engine starts from one.
+- A new deck needs an `id`, a `name` and 40-60 `cards` (IDs, a card listed once per copy, 3 copies at most). Its box
+  picture is `assets/decks/<id>.jpg` (200 × 300; `"art"` names another picture there). The Mod Maker draws one with
+  the deck's name when the mod has none.
+- `change` takes the same fields for a game deck (`SDY`, `SDK`, `YU`, `EN-SD1`... the Mod Maker lists them);
+  `cards` replaces the whole list. `remove` takes game decks out.
+
 ## Duelists and loadouts: characters.json
 
 Example: `examples/roster-sample`.
@@ -405,13 +434,18 @@ Example: `examples/roster-sample`.
   pack, often a new `draft_only` pack in `packs.json` with a `reward_pack`). Pictures are paths under `assets/`:
   ship `assets/characters/aria.png` and write `"sprite": "characters/aria.png"`. `background` is the big picture
   behind the portrait.
-- `starting_packs` (4 packs), `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
+- `starting_packs` (the packs a run starts with, in order; the game's loadouts have 4: the character pack twice, then
+  two supporting packs). `"character"` in the list means the duelist's own character pack. `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
   signature cards every run starts with, by name), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
   same fields the game's own duelists have.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
   "description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under
   Achievements). `"playable": false` keeps it off the roster.
 - **change** edits existing duelists by id (the `id` of the game's characters; 0 is Yami Yugi, 1 Seto Kaiba...).
+  `"pack"` gives one a new character pack: their shop offers it, and it takes the old pack's places in every
+  loadout's starting packs. `"loadouts": {"0": {...}, "1": {...}}` changes a loadout (0 the main one, 1 the second):
+  its `name`, `starting_relic`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
+  pack), `cards` and `background_card`.
 - **loadouts** gives any duelist (by id or key) loadouts 3 and 4: a character has at most 4 (main, alternate and
   two more). Each needs a `name`; `starting_relic`, `supporting_packs` (the 2 packs after the character pack),
   `starting_packs`, `cards` and `background` replace the main loadout's. `unlock_level` is the Challenge Level to

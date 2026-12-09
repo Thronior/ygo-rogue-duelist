@@ -10,7 +10,7 @@ const decoder=new TextDecoder(),utf8=b=>decoder.decode(b).replace(/^﻿/,'');
 
 // ---- Cards ---------------------------------------------------------------------------------------------------------
 // EDOPro bits, so a mod can write "race": "Dragon" instead of "race": "8192".
-export const RACES={Warrior:0x1,Spellcaster:0x2,Fairy:0x4,Fiend:0x8,Zombie:0x10,Machine:0x20,Aqua:0x40,Pyro:0x80,Rock:0x100,'Winged Beast':0x200,Plant:0x400,Insect:0x800,Thunder:0x1000,Dragon:0x2000,Beast:0x4000,'Beast-Warrior':0x8000,Dinosaur:0x10000,Fish:0x20000,'Sea Serpent':0x40000,Reptile:0x80000,Psychic:0x100000,'Divine-Beast':0x200000,'Creator God':0x400000,Wyrm:0x800000,Cyberse:0x1000000};
+export const RACES={Warrior:0x1,Spellcaster:0x2,Fairy:0x4,Fiend:0x8,Zombie:0x10,Machine:0x20,Aqua:0x40,Pyro:0x80,Rock:0x100,'Winged Beast':0x200,Plant:0x400,Insect:0x800,Thunder:0x1000,Dragon:0x2000,Beast:0x4000,'Beast-Warrior':0x8000,Dinosaur:0x10000,Fish:0x20000,'Sea Serpent':0x40000,Reptile:0x80000,Psychic:0x100000,'Divine-Beast':0x200000,'Creator God':0x400000,Wyrm:0x800000,Cyberse:0x1000000,Illusion:0x2000000};
 export const ATTRIBUTES={EARTH:0x1,WATER:0x2,FIRE:0x4,WIND:0x8,LIGHT:0x10,DARK:0x20,DIVINE:0x40};
 // "Token": a card only effects make (Duel.CreateToken); it lives in the duel data and the duel screen, never in packs,
 // decks or the Collection, like the game's own tokens (content.tokenCards).
@@ -97,6 +97,9 @@ export function patchCampaign(files,mods,problems=[],{trusted=m=>!!m.trusted}={}
   edit('data/packs.json',packs=>applyPatch(packs,{...patch,add:(patch.add||[]).map(normalizePack)}));
   for(const s of starting)giveStartingPack(files,s,problems,mod);
  }
+ // Starter and Structure Decks (starter-decks.json; user, 2026-12-09): the shop's deck offers, the Collection's
+ // decks and the Dueling Engine's starting decks.
+ edit('data/preconstructed.json',pre=>({...pre,decks:starterDecks(pre.decks||[],mods,problems)}));
  // Cards: new ones join the custom-card pool, changes apply to whichever file holds the card.
  const {added,changed}=modCards(mods,problems);
  const pooled=added.filter(a=>!isToken(a.card));
@@ -170,6 +173,25 @@ export function patchCampaign(files,mods,problems=[],{trusted=m=>!!m.trusted}={}
 }
 export const pythonPackage=id=>'m_'+id.replace(/-/g,'_');
 
+// starter-decks.json: {"add": [{"id", "name", "cards": [ids, 40-60]}], "change": {"<id>": {...}}, "remove": [ids]}. A new
+// deck's box picture is assets/decks/<id>.jpg ("art" names another). A deck under 40 cards would leave the player who
+// takes it unable to duel, so it is left out and named.
+export function starterDecks(decks,mods,problems=[]){
+ let out=decks;
+ for(const mod of mods){
+  const patch=readJSON(mod.files,'starter-decks.json');if(!patch)continue;
+  const add=[];
+  for(const raw of patch.add||[]){
+   const deck={date:'2026-01-01',...raw,id:String(raw?.id||'').trim(),cards:(raw?.cards||[]).map(Number).filter(Number.isInteger)};
+   if(!deck.id||!deck.name){problems.push(`${mod.manifest.name}: a starter deck needs an "id" and a "name".`);continue}
+   if(deck.cards.length<40){problems.push(`${mod.manifest.name}: the starter deck ${deck.name} has ${deck.cards.length} cards; it needs at least 40.`);continue}
+   deck.art=deck.art||deck.id;add.push(deck);
+  }
+  out=applyPatch(out,{...patch,add});
+ }
+ return out;
+}
+
 function giveStartingPack(files,{pack,character,loadout=0,copies=1},problems,mod){
  const n=Math.max(1,Math.min(4,Number(copies)||1)),key=String(character);
  if(Number(loadout)===0){
@@ -201,6 +223,7 @@ export function patchContent(content,mods,problems=[],cardArt=new Set()){
  content.cards=applyPatch(content.cards,{add:fresh.filter(c=>!isToken(c))});
  const tokens=fresh.filter(isToken);if(tokens.length)content.tokenCards=[...(content.tokenCards||[]),...tokens];
  for(const {id,change} of changed)content.cards=applyPatch(content.cards,{change:{[id]:change}});
+ if(content.preconstructedDecks)content.preconstructedDecks=starterDecks(content.preconstructedDecks,mods);
  for(const card of [...content.cards,...(content.tokenCards||[])])if(cardArt.has(Number(card.id)))card.image=`assets/cards/${card.id}.jpg`;
  // Sleeves and music tracks from mods (mod-cosmetics.js): the sleeve picker and the music pickers list them.
  patchCosmeticsContent(content,mods,problems);

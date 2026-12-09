@@ -9,6 +9,7 @@ import {game,CARD_FIELDS,CHANGE_FIELDS,cardId,nextCardId,MONSTER_TYPES,openBlock
 import {renderCard,renderCardJPEG} from './card-art.js';
 import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
+import {edoproButtons} from './edopro.js';
 
 let selected=null;               // {kind: 'add', index} or {kind: 'change', id}
 const luaChosen=new WeakSet();   // cards switched to "Lua script" before a script was written
@@ -217,6 +218,7 @@ function cardList(data,rerender){
   el('div',{class:'card-list-head'},icon('card'),el('strong',{text:'New cards'}),el('span',{class:'count',text:String(adds.length||'')})),
   ...adds.map((c,i)=>row(c.name||'New card',`${c.id||'no ID'} · ${c.type||''}`,cardArtURL(c.id),{kind:'add',index:i},selected?.kind==='add'&&selected.index===i,c)),
   el('button',{type:'button',class:'add',onclick:()=>addCard(rerender)},icon('plus'),el('span',{text:'New card'})),
+  edoproButtons(rerender,()=>changed()),
   el('div',{class:'card-list-head'},icon('rule'),el('strong',{text:'Changed game cards'}),el('span',{class:'count',text:String(changes.length||'')})),
   ...changes.map(([id,c])=>row(c.name||gameCard(id)?.[1]||'Card '+id,`${id} · changed`,cardArtURL(id),{kind:'change',id},selected?.kind==='change'&&selected.id===id,{type:c.type||gameCard(id)?.[2],race:c.race||gameCard(id)?.[3]})));
  const pick=el('input',{type:'text',list:'dl-cards',placeholder:'A game card\'s name or ID','aria-label':'Game card to change'});
