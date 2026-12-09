@@ -1,7 +1,8 @@
 // YGO Rogue Duelist Mod Maker: makes mod ZIPs the game's Mod Manager installs (docs/modding/MODDING.md in the game).
 import {project,file,load,save,saveSoon,onSaved,exportZip,importZip,blank,check,prune,LANGUAGES,allLanguages,TEXT_FILE,renumbered} from './store.js';
 import {form,onChange,el,codeEditor,reveal,isCode,LANG} from './form.js';
-import {EDITORS,CATEGORIES,TEMPLATES,setGame,game,onSchemaChange,setForm,setBlockEditor,cardId,setDeckToast,setDuelTester,modDecks,changedGameDecks} from './schemas.js';
+import {EDITORS,CATEGORIES,TEMPLATES,setGame,game,onSchemaChange,setForm,setBlockEditor,cardId,setDeckToast,setDuelTester,modDecks,changedGameDecks,migrateStartingPacks} from './schemas.js';
+import {drawMissingBoxes} from './pages/starter-decks.js';
 import {testDuelSetup} from './test-duel.js';
 import {setupBlocks,openBlockEditor,relicText} from './blocks-editor.js';
 import {testInGame,testState,onTestChange,gameURL,setGameURL} from './test-in-game.js';
@@ -334,13 +335,13 @@ async function errorsOK(what){
  const v=await ask({title:`${problems.length} error${problems.length>1?'s':''} found`,icon:'error',text:[problems.slice(0,5).map(p=>'• '+p.text).join('\n'),`${what} anyway?`],buttons:[{label:'See the errors',value:'see',kind:'primary'},{label:`${what} anyway`,value:'go'},{label:'Cancel',value:null}]});
  if(v==='see')go('check');return v==='go';
 }
-async function test(scenario=null){if(!await errorsOK('Test'))return;try{await storeAllCardImages();await testInGame(exportZip,scenario)}catch(error){toast(error.message,{level:'error'})}}
+async function test(scenario=null){if(!await errorsOK('Test'))return;try{await storeAllCardImages();await drawMissingBoxes();await testInGame(exportZip,scenario)}catch(error){toast(error.message,{level:'error'})}}
 setDuelTester(async subject=>{const scenario=await testDuelSetup(subject);if(scenario)await test(scenario)});
 const testStatus=document.querySelector('#test-status');
 onTestChange(()=>{testStatus.hidden=!testState.text;testStatus.textContent=testState.text;testStatus.className='test-status '+testState.level;if(page==='check')render()});
 async function download(){
  if(!await errorsOK('Export'))return;
- await storeAllCardImages();await save();
+ await storeAllCardImages();await drawMissingBoxes();await save();
  const blob=await exportZip(),m=project.files['mod.json']||{},name=`${m.id||'mod'}-${m.version||'1.0.0'}.zip`;
  const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();
  toast(`Exported ${name}.`,{level:'ok'});
@@ -378,12 +379,14 @@ async function loadExample(id,name){
  if(!name)try{name=(await fetch('examples/index.json').then(r=>r.json())).find(e=>e.id===id)?.name}catch{}
  const x={id,name:name||id};
  try{const blob=await fetch(`examples/${x.id}.zip`).then(r=>{if(!r.ok)throw Error('The example could not be loaded.');return r.blob()});
-  await importZip(new File([blob],x.id+'.zip'));forgetURLs();selectCard(null);changed();go('home');toast(`Opened the example ${x.name}.`,{level:'ok'})}
+  // Its cards come with their art only (cards/art-source): the pictures are drawn here, as for a card made in the Maker
+  // (user, 2026-12-09: "the images should be generated on the spot to show players how it usually works").
+  await importZip(new File([blob],x.id+'.zip'));migrateStartingPacks();await storeAllCardImages();forgetURLs();selectCard(null);changed();go('home');toast(`Opened the example ${x.name}.`,{level:'ok'})}
  catch(error){toast(error.message,{level:'error'})}
 }
 document.querySelector('#import-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  const v=await ask({title:`Open ${f.name}?`,icon:'open',text:'It replaces the mod you are making. Export that one first to keep a copy.',buttons:[{label:'Open it',value:true,kind:'primary'},{label:'Cancel',value:null}]});if(!v)return;
- try{await importZip(f);forgetURLs();selectCard(null);changed();go('home');toast(renumbered.length?`Opened ${f.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}. Export it again for the game.`:`Opened ${f.name}.`,{level:'ok',seconds:renumbered.length?12:3.5})}catch(error){toast(error.message,{level:'error'})}};
+ try{await importZip(f);const moved=migrateStartingPacks();await storeAllCardImages();if(moved)toast(`${moved} duelist starting pack${moved===1?'':'s'} moved from the Packs page to Playable duelists, where starting packs are now edited.`,{seconds:8});forgetURLs();selectCard(null);changed();go('home');toast(renumbered.length?`Opened ${f.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}. Export it again for the game.`:`Opened ${f.name}.`,{level:'ok',seconds:renumbered.length?12:3.5})}catch(error){toast(error.message,{level:'error'})}};
 addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();toast('Saved on this device.',{level:'ok'})}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.querySelector('#nav-search')?.focus()}
@@ -391,7 +394,7 @@ addEventListener('keydown',e=>{
 
 // ---- Start -------------------------------------------------------------------------------------------------------------
 const data=await (await fetch('data/game-data.json')).json();
-setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();header();page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
+setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();if(migrateStartingPacks())saveSoon();header();page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
 if(renumbered.length)toast(`Card IDs moved to 201,000,000 and up (the old ones belong to the game's randomized cards): ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}.`,{seconds:12});
 saveState.replaceChildren(icon('check'),el('span',{text:'Saved on this device'}));saveState.className='save-state saved';
 globalThis.modMaker={project,game:()=>game,render,cardId,go};

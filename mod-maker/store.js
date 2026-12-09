@@ -6,7 +6,8 @@ import {refreshTokens} from './tokens.js';
 
 export const JSON_FILES=['mod.json','cards/cards.json','packs.json','characters.json','relics.json','curses.json','weights.json','run.json','bosses.json','challenges.json','achievements.json','events.json','menus.json','ui/layout.json','cpu.json'];
 JSON_FILES.push('randomizer.json');   // the card randomizer (randomizer-editor.js), 2026-12-09
-JSON_FILES.push('modes.json');   // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
+JSON_FILES.push('modes.json');
+JSON_FILES.push('starter-decks.json');   // the shop's Starter and Structure Decks (pages/starter-decks.js), 2026-12-09   // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
 // Looks & sound (pages/cosmetics.js), deck rules (deck-shop-editor.js) and duel feats (pages/events-plus.js): without
 // these an imported mod kept them as untouched files and their pages showed nothing.
 JSON_FILES.push('sleeves.json','music.json','lines.json','looks.json','deck-rules.json','feats.json');
@@ -110,7 +111,7 @@ export function check(game){
  for(const c of cards.add||[]){
   const id=Number(c.id);
   if(!Number.isInteger(id))err(`A new card has no whole-number ID (${c.name||'no name'}).`);
-  else{if(gameIds.has(id))err(`Card ${id} already exists in the game: change it under "Changed cards" instead.`);if(seen.has(id))err(`Card ID ${id} is used twice.`);seen.add(id);if(RANDOM_RANGE(id))err(`Card ${id}: IDs 191,000,000 to 200,999,999 belong to the game's randomized cards. Use 201,000,000 to 299,999,999.`);else if(id<201000000||id>299999999)warn(`Card ${id} is outside 201,000,000-299,999,999, where mod cards do not clash with the game.`)}
+  else{if(gameIds.has(id))err(`Card ${id} already exists in the game: change it under "Changed cards" instead.`);if(seen.has(id))err(`Card ID ${id} is used twice.`);seen.add(id);if(RANDOM_RANGE(id))err(`Card ${id}: IDs 191,000,000 to 200,999,999 belong to the game's randomized cards. Use 201,000,000 to 299,999,999.`);else if((id<201000000||id>299999999)&&c.data?.type==null)warn(`Card ${id} is outside 201,000,000-299,999,999, where mod cards do not clash with the game.`)}
   if(!c.name)err(`Card ${c.id}: it needs a name.`);
   if(!c.type)err(`Card ${c.id}: it needs a card type.`);
   if(!project.assets[`cards/art-source/${c.id}.png`]&&!project.assets[`cards/art-source/${c.id}.jpg`]&&!files.has(`cards/art/${c.id}.jpg`)&&!files.has(`cards/art/${c.id}.png`))note(`Card ${c.id} (${c.name||'?'}) has no art yet: its art box is empty.`);

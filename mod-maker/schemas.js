@@ -12,6 +12,7 @@ import {cosmeticEditors,COSMETIC_PAGES} from './pages/cosmetics.js';
 import {RANDOMIZER_PAGES,setRandomizerChange} from './randomizer-editor.js';
 import {eventsPlus} from './pages/events-plus.js';
 import {modesEditor,modeOptions} from './pages/modes.js';
+import {starterDeckFields} from './pages/starter-decks.js';
 import {updateFields} from './pages/mod-updates.js';
 import {deckRulesEditor,packShopFields,relicShopFields,unlockField,achievementUnlocksField,setDeckShopChange} from './deck-shop-editor.js';
 
@@ -27,7 +28,7 @@ export const testDuelFor=subject=>duelTestFn(subject);
 // ---- Lists to choose from (the game's own plus what this mod adds) --------------------------------------------------
 export const MONSTER_TYPES=['Normal Monster','Effect Monster','Flip Effect Monster','Fusion Monster','Ritual Monster','Ritual Effect Monster','Spirit Monster','Toon Monster','Union Effect Monster','Gemini Monster','Token'];
 export const CARD_TYPES=[...MONSTER_TYPES,'Spell Card','Trap Card'];
-export const RACES=['Warrior','Spellcaster','Fairy','Fiend','Zombie','Machine','Aqua','Pyro','Rock','Winged Beast','Plant','Insect','Thunder','Dragon','Beast','Beast-Warrior','Dinosaur','Fish','Sea Serpent','Reptile','Psychic','Divine-Beast'];
+export const RACES=['Warrior','Spellcaster','Fairy','Fiend','Zombie','Machine','Aqua','Pyro','Rock','Winged Beast','Plant','Insect','Thunder','Dragon','Beast','Beast-Warrior','Dinosaur','Fish','Sea Serpent','Reptile','Psychic','Divine-Beast','Creator God','Wyrm','Cyberse','Illusion'];
 export const ATTRIBUTES=['DARK','LIGHT','EARTH','WATER','FIRE','WIND','DIVINE'];
 const SPELL_KINDS=['Normal','Quick-Play','Continuous','Equip','Field','Ritual'],TRAP_KINDS=['Normal','Continuous','Counter'];
 const RARITIES=['Common','Rare','Super Rare','Ultra Rare','Secret Rare'];
@@ -373,7 +374,50 @@ function gameRelicCode(k,relic,rerender){
 }
 
 // ---- Duelists ---------------------------------------------------------------------------------------------------------
-function LOADOUT(){return [{key:'name',label:'Name',type:'text'},{key:'starting_relic',label:'Starting relic',type:'select',options:relics},{key:'supporting_packs',label:'Supporting packs (2)',type:'strings',list:'dl-packs'},signatures(),{key:'unlock_level',label:'Unlocks at Challenge Level (0 = open)',type:'number',min:0,max:6,show:l=>!l.unlock},unlockField('Or locked until an achievement / condition (instead of a level)'),
+// The packs a loadout starts a run with, in order (user 2026-12-09: "you can only edit which packs characters start with
+// in the duelist screen"). "character" is the duelist's own character pack (mod_hooks._own_pack), so the list follows
+// it when it changes. base: the list the game would use; the mod keeps a list only when it differs.
+const OWN_PACK='character';
+const packLabel=id=>id===OWN_PACK?'The duelist\'s character pack':(packs().find(([p])=>p===id)?.[1]||id);
+export function packList(get,set,base){
+ const list=()=>get()||base(),write=l=>{set(JSON.stringify(l)===JSON.stringify(base())?undefined:l)};
+ const options=()=>[[OWN_PACK,'The duelist\'s character pack'],...packs()];
+ const box=el('div',{class:'pack-list'});
+ const draw=()=>{
+  const l=list();
+  box.replaceChildren(
+   el('ol',{class:'pack-order'},...l.map((id,i)=>{
+    const s=el('select',{'aria-label':`Starting pack ${i+1}`},...options().map(([v,t])=>el('option',{value:v,text:t})));
+    if(!options().some(([v])=>v===id))s.append(el('option',{value:id,text:id}));s.value=id;
+    s.onchange=()=>{const n=[...list()];n[i]=s.value;write(n);draw()};
+    return el('li',{class:'row'},s,el('button',{type:'button',class:'icon-button',title:'Take this pack out','aria-label':`Take out starting pack ${i+1}`,disabled:l.length<=1,onclick:()=>{const n=[...list()];n.splice(i,1);write(n);draw()}},icon('trash')))})),
+   el('div',{class:'row wrap'},
+    el('button',{type:'button',class:'add',disabled:l.length>=8,onclick:()=>{write([...list(),OWN_PACK]);draw()}},icon('plus'),el('span',{text:'Add a pack'})),
+    get()?el('button',{type:'button',onclick:()=>{set(undefined);draw()}},icon('undo'),el('span',{text:'Back to the usual packs'})):null),
+   el('small',{class:'hint',text:'Opened in this order at the start of a run (the game\'s loadouts have 4: the character pack twice, then two supporting packs).'}));
+ };
+ draw();return box;
+}
+// A loadout's own list, from its old "supporting_packs" (the 2 after the character pack) when it has one.
+const loadoutPacks=row=>row.supporting_packs?.length?[OWN_PACK,OWN_PACK,...row.supporting_packs]:[OWN_PACK,OWN_PACK,OWN_PACK,OWN_PACK];
+// Mods made before 2026-12-09 gave packs to duelists from the pack ("starting": [{character, loadout, copies}] in
+// packs.json). Opening one moves that to the duelist's starting packs, where the Maker now edits them.
+export function migrateStartingPacks(){
+ const packsFile=project.files['packs.json'];let moved=0;
+ for(const pk of packsFile?.add||[]){
+  for(const st of pk.starting||[]){
+   const key=String(st.character),info=game.characters.find(x=>String(x.id)===key);if(!info||!pk.id)continue;
+   const v=Number(st.loadout)||0,chars=project.files['characters.json']??={},row=((chars.change??={})[key]??={}),lo=((row.loadouts??={})[v]??={});
+   const base=(info.loadoutInfo?.[v]?.starting_packs||[]).map(id=>id===info.pack?OWN_PACK:id);
+   lo.starting_packs=[...(lo.starting_packs||base),...Array(Math.max(1,Math.min(4,Number(st.copies)||1))).fill(pk.id)];moved++;
+  }
+  delete pk.starting;
+ }
+ return moved;
+}
+const startingPacksField=(base,label='Starting packs')=>({key:'_starting_packs',label,type:'custom',render:row=>el('div',{class:'field wide'},el('label',{text:label}),
+ packList(()=>row.starting_packs,v=>{if(v)row.starting_packs=v;else delete row.starting_packs;delete row.supporting_packs;changed()},()=>row.supporting_packs?loadoutPacks(row):base(row)))});
+function LOADOUT(){return [{key:'name',label:'Name',type:'text'},{key:'starting_relic',label:'Starting relic',type:'select',options:relics},startingPacksField(row=>loadoutPacks(row)),signatures(),{key:'unlock_level',label:'Unlocks at Challenge Level (0 = open)',type:'number',min:0,max:6,show:l=>!l.unlock},unlockField('Or locked until an achievement / condition (instead of a level)'),
  {key:'background',label:'Background',type:'asset',kind:'image',...underAssets,placeholder:'backgrounds/storm.jpg',suggest:(o,f)=>`assets/backgrounds/${f.name}`}]}
 const duelistFields=[
  {key:'name',label:'Name',type:'text'},{key:'key',label:'Key (how mods name it)',type:'text',placeholder:'aria'},
@@ -383,8 +427,8 @@ const duelistFields=[
  {key:'theme',label:'Theme',type:'text'},{key:'bonus',label:'Description',type:'text'},
  {type:'section',label:'Main loadout',icon:'pack'},
  {key:'loadout_name',label:'Name',type:'text'},
- {key:'pack',label:'Character pack',type:'select',options:packs},
- {key:'starting_packs',label:'Starting packs (4 IDs)',type:'strings',list:'dl-packs'},
+ {key:'pack',label:'Character pack',type:'select',options:packs,hint:'The duelist\'s own pack: their shop offers it, and their starting packs below can use it.'},
+ startingPacksField(()=>[OWN_PACK,OWN_PACK,OWN_PACK,OWN_PACK]),
  {key:'starting_relic',label:'Starting relic',type:'select',options:()=>[['random','A random relic'],['none','No relic'],...relics()]},
  signatures(),
  {key:'loadouts',label:'Loadouts 2 and 3',icon:'pack',type:'list',itemLabel:'Loadout',addLabel:'Add a loadout',fields:LOADOUT(),title:l=>l.name||'Loadout',thumb:l=>l.background?thumbOf('assets/'+l.background):null},
@@ -404,12 +448,14 @@ function changedLoadouts(c,key,rerender){
  const relic=el('select',{},el('option',{value:'',text:`Game's: ${relicList().find(r=>r.key===base.starting_relic)?.name||base.starting_relic||'—'}`}),
   el('option',{value:'random',text:'A random relic'}),el('option',{value:'none',text:'No relic'}),...relicList().map(r=>el('option',{value:r.key,text:r.name})));
  relic.value=row.starting_relic||'';relic.onchange=()=>set('starting_relic',relic.value||undefined);
- const packSelect=i=>{const s=el('select',{},el('option',{value:'',text:`Game's: ${(base.starting_packs||[])[i+2]||'—'}`}),...packs().map(([id,l])=>el('option',{value:id,text:l})));s.value=row.supporting_packs?.[i]||'';
-  s.onchange=()=>{const cur=[...(row.supporting_packs||(base.starting_packs||[]).slice(2,4))];cur[i]=s.value||(base.starting_packs||[])[i+2];set('supporting_packs',cur.every((p,j)=>p===(base.starting_packs||[])[j+2])?undefined:cur)};return s};
+ // The game's list with its character pack written as "character", so it follows a new character pack.
+ const own=game.characters.find(x=>String(x.id)===key)?.pack;
+ const basePacks=()=>(base.starting_packs||[]).map(p=>p===own?OWN_PACK:p);
+ const startPacks=packList(()=>row.starting_packs||(row.supporting_packs?[OWN_PACK,OWN_PACK,...row.supporting_packs]:undefined),v=>{delete ensure().supporting_packs;set('starting_packs',v)},basePacks);
  const cards=row.cards||base.cards||[];
  return el('fieldset',{class:'list group'},el('div',{class:'list-head'},el('strong',{text:'Loadout'}),which),
   el('div',{class:'form'},el('div',{class:'field'},el('label',{text:'Name'}),name),el('div',{class:'field'},el('label',{text:'Starting relic'}),relic),
-   el('div',{class:'field'},el('label',{text:'Supporting pack 1'}),packSelect(0)),el('div',{class:'field'},el('label',{text:'Supporting pack 2'}),packSelect(1)),
+   el('div',{class:'field wide'},el('label',{text:'Starting packs'}),startPacks),
    el('div',{class:'field wide'},el('label',{text:'Signature cards'}),el('small',{class:'hint',text:row.cards?'Changed from the game\'s.':'The game\'s signature cards: change them to make the list this mod\'s.'}),
     namePicker(()=>cards,list=>{set('cards',JSON.stringify(list)===JSON.stringify(base.cards||[])?undefined:list);rerender()})),
    c.loadouts?.[v]?el('div',{class:'row wide'},el('button',{type:'button',onclick:()=>{delete c.loadouts[v];tidy();rerender()}},icon('undo'),el('span',{text:'Back to the game\'s loadout'}))):null));
@@ -599,18 +645,24 @@ export const EDITORS=[
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,null)},
    {key:'draft_only',label:'Character pack only (not in the shop)',type:'bool',rerender:true},
    {key:'reward_pack',label:'Pack the shop gives instead',type:'select',options:packs,show:p=>p.draft_only},
-   {key:'starting',label:'Duelists who start with it',type:'list',itemLabel:'Duelist',copy:false,fields:[{key:'character',label:'Duelist',type:'select',numeric:true,options:()=>game.characters.map(c=>[c.id,c.name])},{key:'loadout',label:'Loadout',type:'select',numeric:true,options:[[0,'1 (main)'],[1,'2']]},{key:'copies',label:'Copies',type:'number',min:1,max:4}]},
    ...packShopFields],
    title:p=>`${p.name||'New pack'} · ${p.id||'no ID'}`},
   {key:'change',label:'Changed game packs',icon:'rule',type:'map',keyLabel:'Pack',keyOptions:()=>game.packs.map(p=>[p.id,`${p.name} (${p.id})`]),addLabel:'Change a game pack',title:()=>'',fields:k=>[
    {key:'name',label:'Name',type:'text',placeholder:game.packs.find(p=>p.id===k)?.name||''},{key:'shop_chance',label:'Shop chance',type:'number',step:0.05},
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,game.packs.find(x=>x.id===k))},
    ...packShopFields]}]},
+ // Starter and Structure Decks (starter-decks.json; pages/starter-decks.js), 2026-12-09.
+ {id:'starters',title:'Starter decks',icon:'deck',file:'starter-decks.json',fields:starterDeckFields({gameStarterDecks:()=>game?.starterDecks||[],changed:()=>changed()})},
  {id:'duelists',title:'Playable duelists',icon:'duelist',file:'characters.json',fields:[
   {key:'add',label:'New playable duelists',icon:'duelist',type:'list',itemLabel:'Duelist',addLabel:'Add a playable duelist',itemIcon:'duelist',filter:c=>c.playable!==false,empty:'No playable duelists yet. Opponents are on "Opponents & decks".',thumb:c=>c.sprite?thumbOf('assets/'+c.sprite):null,fields:duelistFields,title:c=>`${c.name||'New duelist'} · ${c.key||'no key'}`},
   {key:'change',label:'Changed game duelists',icon:'rule',type:'map',keyLabel:'Duelist',keyOptions:()=>game.characters.map(c=>[String(c.id),c.name]),addLabel:'Change a game duelist',title:()=>'',fields:key=>[
    {key:'name',label:'Name',type:'text',placeholder:game.characters.find(c=>String(c.id)===key)?.name||''},
    {key:'sprite',label:'Portrait',type:'asset',kind:'image',own:true,...underAssets,suggest:(c,f,ext)=>`assets/characters/duelist-${key}.${ext}`},
+   {key:'_pack',label:'Character pack',type:'custom',render:(c,rerender)=>{
+    const own=game.characters.find(x=>String(x.id)===key)?.pack;
+    const s=el('select',{'aria-label':'Character pack'},el('option',{value:'',text:`Game's: ${packLabel(own)}`}),...packs().map(([id,l])=>el('option',{value:id,text:l})));
+    s.value=c.pack&&c.pack!==own?c.pack:'';s.onchange=()=>{if(s.value)c.pack=s.value;else delete c.pack;changed();rerender()};
+    return el('div',{class:'field'},el('label',{text:'Character pack'}),s,el('small',{class:'hint',text:'Their shop offers it, and it takes the old pack\'s places in every loadout\'s starting packs.'}))}},
    {key:'_loadouts',label:'Loadouts',type:'custom',render:(c,rerender)=>changedLoadouts(c,key,rerender)}]},
   {key:'loadouts',label:'Loadouts 3 and 4 for game duelists',type:'custom',render:(obj,rerender)=>{
    obj.loadouts??={};const box=el('fieldset',{class:'list'},el('div',{class:'list-head'},el('strong',{text:'Loadouts 3 and 4 for game duelists'})));
@@ -746,7 +798,7 @@ function menuItemTitle(i){return i.title?`Heading: ${i.title}`:i.button?`Button:
 // The sidebar: groups of pages. "home", "assets", "texts", "code" and "check" are drawn by app.js.
 export const CATEGORIES=[
  {title:'Start',pages:[{id:'home',title:'Overview',icon:'home'},'mod']},
- {title:'Cards & packs',pages:['cards','packs','deckrules']},
+ {title:'Cards & packs',pages:['cards','packs','starters','deckrules']},
  {title:'Duelists',pages:['duelists','opponents',{id:'decks',title:'Deck builder',icon:'deck'}]},
  {title:'Relics',pages:['relics','curses','weights']},
  {title:'Runs & rules',pages:['run','modes','bosses','levels','achievements','feats']},

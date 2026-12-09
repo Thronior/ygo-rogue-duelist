@@ -1,0 +1,103 @@
+// "Starter decks" page (starter-decks.json; the game's mod-merge.js starterDecks, user 2026-12-09: "make it possible to
+// add starter decks"). The shop sometimes offers one of these decks; taking it replaces every card the player owns. They
+// are also in the Collection and are the Dueling Engine's starting decks. A new deck: name, ID, box picture
+// (assets/decks/<id>.jpg, drawn here when there is none) and 40-60 cards, at most 3 of each. Game decks can be changed
+// or taken out.
+import {project,CHECKS} from '../store.js';
+import {el} from '../form.js';
+import {assetURL,moveAsset} from '../assets.js';
+import {allCards,cardPicker} from '../card-picker.js';
+import {readDeckText} from '../deck-rules.js';
+import {icon} from '../icons.js';
+import {toast} from '../ui.js';
+
+const MIN=40,MAX=60,COPIES=3;
+const picturePath=id=>`assets/decks/${id}.jpg`;
+let gameDecks=()=>[];
+
+// The box picture the game shows when the deck is offered (200 × 300, like the game's): drawn from the deck's name.
+async function drawBox(deck){
+ const c=document.createElement('canvas');c.width=400;c.height=600;const x=c.getContext('2d');
+ let h=0;for(const ch of String(deck.id))h=(h*31+ch.charCodeAt(0))%360;
+ const g=x.createLinearGradient(0,0,400,600);g.addColorStop(0,`hsl(${h} 55% 38%)`);g.addColorStop(1,`hsl(${(h+40)%360} 60% 14%)`);
+ x.fillStyle=g;x.fillRect(0,0,400,600);
+ x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=10;x.strokeRect(18,18,364,564);
+ x.fillStyle='#fff';x.textAlign='center';x.font='600 30px sans-serif';x.fillText('STARTER DECK',200,90);
+ x.font='700 44px sans-serif';
+ const words=String(deck.name||deck.id).split(/\s+/),lines=[];let line='';
+ for(const w of words){const t=line?line+' '+w:w;if(x.measureText(t).width>320&&line){lines.push(line);line=w}else line=t}if(line)lines.push(line);
+ lines.slice(0,5).forEach((l,i)=>x.fillText(l,200,300-(Math.min(lines.length,5)-1)*26+i*52));
+ x.font='500 26px sans-serif';x.fillText(`${(deck.cards||[]).length} cards`,200,540);
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+ project.assets[picturePath(deck.id)]={bytes:new Uint8Array(await blob.arrayBuffer()),type:'image/jpeg',drawn:true};
+}
+// A deck without a picture of its own gets a drawn one, and a drawn one follows the name and size.
+export async function drawMissingBoxes(){
+ for(const d of project.files['starter-decks.json']?.add||[]){
+  if(!d.id)continue;const a=project.assets[picturePath(d.id)];
+  if(!a||a.drawn)await drawBox(d);
+ }
+}
+
+// The deck's cards as a picker (one copy per tap, up to 3 of a card and 60 in all), a paste box and a game deck to copy.
+function deckCards(deck,rerender,changed){
+ const cards=allCards(),name=id=>cards.get(Number(id))?.name||`card ${id}`;
+ const byName=new Map([...cards.values()].map(c=>[String(c.name).toLowerCase(),Number(c.id)]));
+ const group={label:'Cards',short:'D',max:MAX,ids:()=>deck.cards||[],
+  add:id=>{const n=(deck.cards||[]).filter(x=>Number(x)===id).length;
+   if(n>=COPIES){toast(`${name(id)}: a deck holds ${COPIES} copies at most.`,{level:'error'});return}
+   deck.cards=[...(deck.cards||[]),id];changed()},
+  remove:id=>{const l=[...(deck.cards||[])],i=l.map(Number).lastIndexOf(id);if(i>=0)l.splice(i,1);deck.cards=l;changed()}};
+ const n=(deck.cards||[]).length;
+ const paste=el('textarea',{rows:3,placeholder:'Paste a .ydk file or a card list ("3x Dark Magician [46986414]") to use as the cards','aria-label':'Deck text'});
+ const usePaste=()=>{const {deck:d,missing}=readDeckText(paste.value,byName);const list=[...d.main,...d.extra];
+  if(!list.length){toast('No cards found in the text.',{level:'error'});return}
+  deck.cards=list.slice(0,MAX);changed();rerender();
+  if(missing.length)toast(`Not found: ${missing.slice(0,5).join(', ')}${missing.length>5?'…':''}.`,{level:'warning',seconds:8})};
+ const from=el('select',{'aria-label':'Game starter deck'},el('option',{value:'',text:"Copy the cards of a game deck…"}),...gameDecks().map(d=>el('option',{value:d.id,text:d.name})));
+ from.onchange=()=>{const g=gameDecks().find(d=>d.id===from.value);if(!g)return;deck.cards=[...g.cards];changed();rerender()};
+ return el('div',{class:'field wide'},el('label',{text:'Cards'}),
+  el('small',{class:n>=MIN&&n<=MAX?'hint':'hint error',text:`${n} cards (${MIN}-${MAX}, at most ${COPIES} of a card). Taking the deck replaces every card the player owns.`}),
+  cardPicker({groups:[group],onChange:()=>{changed();rerender()},empty:'No cards yet: add some from All cards, paste a list or copy a game deck.'}),
+  el('div',{class:'row wrap'},from,el('button',{type:'button',class:'add',onclick:usePaste},icon('paste'),el('span',{text:'Use the pasted list'}))),paste);
+}
+
+export function starterDeckFields({gameStarterDecks,changed}){
+ gameDecks=gameStarterDecks;
+ // A drawn box follows the deck's name and size: redrawn after each change, then shown (rerender).
+ const changedSoon=(rerender=null)=>{changed();drawMissingBoxes().then(()=>{changed();rerender?.()}).catch(()=>{})};
+ return [
+  {key:'add',label:'New starter decks',icon:'deck',type:'list',itemLabel:'Starter deck',addLabel:'Add a starter deck',itemIcon:'deck',
+   thumb:d=>d.id?assetURL(picturePath(d.id)):null,title:d=>`${d.name||'New starter deck'} · ${d.id||'no ID'}`,fields:[
+   {key:'name',label:'Name',type:'text',placeholder:'Starter Deck: Storm',after:()=>changedSoon()},
+   {key:'id',label:'Deck ID',type:'text',placeholder:'MOD-SD-STORM',after:(d,old)=>{if(old&&old!==d.id){moveAsset(picturePath(old),picturePath(d.id));changedSoon()}}},
+   {key:'_pic',label:'Box picture',type:'asset',kind:'image',own:true,fixed:d=>picturePath(d.id||'?'),suggest:d=>d.id?picturePath(d.id):null,need:'Give the deck an ID first.',
+    hint:'200 × 300 like the game\'s decks. Without one, the Maker draws a box with the deck\'s name.'},
+   {key:'_cards',label:'Cards',type:'custom',render:(d,rerender)=>deckCards(d,rerender,()=>changedSoon(rerender))}]},
+  {key:'change',label:'Changed game starter decks',icon:'rule',type:'map',keyLabel:'Deck',keyOptions:()=>gameDecks().map(d=>[d.id,d.name]),addLabel:'Change a game starter deck',title:()=>'',fields:key=>{
+   const base=gameDecks().find(d=>d.id===key)||{cards:[]};
+   return [{key:'name',label:'Name',type:'text',placeholder:base.name||''},
+    {key:'_cards',label:'Cards',type:'custom',render:(d,rerender)=>{
+     // Shown from the game's list; the mod keeps the whole list once a card changes.
+     const view={get cards(){return d.cards||base.cards},set cards(v){if(JSON.stringify(v)===JSON.stringify(base.cards))delete d.cards;else d.cards=v}};
+     return deckCards(view,rerender,changed)}}]}},
+  {key:'remove',label:'Game starter decks taken out',type:'custom',render:(obj,rerender)=>{
+   const out=new Set(obj.remove||[]);
+   return el('fieldset',{class:'list'},el('div',{class:'list-head'},el('strong',{text:'Game starter decks taken out'})),
+    el('div',{class:'row wrap'},...gameDecks().map(d=>{const box=el('input',{type:'checkbox'});box.checked=out.has(d.id);
+     box.onchange=()=>{if(box.checked)out.add(d.id);else out.delete(d.id);if(out.size)obj.remove=[...out];else delete obj.remove;changed()};
+     return el('label',{class:'chip'},box,el('span',{text:d.name}))})),
+    el('small',{class:'hint',text:'The shop stops offering them, and they leave the Collection. Keep at least one deck in the game.'}))}}];
+}
+
+CHECKS.push((files,err,warn)=>{
+ const data=project.files['starter-decks.json'];if(!data)return;
+ const ids=new Set();
+ for(const d of data.add||[]){
+  const what=d.name||d.id||'A new starter deck';
+  if(!d.id||!d.name)err(`${what}: a starter deck needs a name and an ID.`);
+  if(d.id&&ids.has(d.id))err(`Two starter decks have the ID ${d.id}.`);ids.add(d.id);
+  const n=(d.cards||[]).length;if(n<MIN||n>MAX)err(`${what}: ${n} cards; a starter deck has ${MIN}-${MAX}.`);
+ }
+ for(const [id,c] of Object.entries(data.change||{}))if(c.cards&&(c.cards.length<MIN||c.cards.length>MAX))err(`The changed starter deck ${id}: ${c.cards.length} cards; it needs ${MIN}-${MAX}.`);
+});
