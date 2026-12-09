@@ -53,7 +53,7 @@ async function render(){
    ${m.manifest.options?.length?button('Options…','options',m.id):''}${button('Export','export',m.id)}${button('Remove','remove',m.id,'danger')}</div></li>`;
  }).join('');
  ui.dialog('Mods',`<div class="mod-manager">${notes.join('')}
-  <p class="muted">Mods change cards, packs, characters, pictures, sounds and more. Mods lower in the list win when two change the same thing. While a mod is on, online rooms only match players with the same mods, and only global stats are uploaded.</p>
+  <p class="muted">Mods lower in the list win when two change the same thing. While a mod is on, online rooms only match players with the same mods, and only global stats are uploaded.</p>
   ${folder?`<p class="muted">Mods folder: <code class="mod-path">${esc(folder)}</code><br>ZIPs put there are installed when the game starts. Deleting a ZIP does not remove its mod; use Remove below.</p>`:''}
   <div class="actions">${button('Install a mod…','import','','primary')}${canOpenModsFolder()?button('Open mods folder','folder'):''}${mods.some(m=>m.manifest.updateUrl)?button('Check for updates','check-updates'):''}${button('Make a mod','maker')}${button('Restart game','restart')}</div>
   <input id="mod-file" type="file" accept=".zip,.ygomod,application/zip" hidden>
