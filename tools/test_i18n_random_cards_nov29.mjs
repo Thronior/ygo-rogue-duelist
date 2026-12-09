@@ -1,5 +1,5 @@
 // Randomized cards in every language (2026-11-29). Builds randomized cards with fixed seeds (tools/i18n/random_corpus.py)
-// and shows them through android/web/i18n.js in each of the 8 languages, as the card window does.
+// and shows them through android/web/i18n.js in every language, as the card window does.
 //   runtime/ai/node.exe tools/test_i18n_random_cards_nov29.mjs
 // Fails on:
 //  - a clause of data/i18n/random/units.json that a language's table lacks, or whose placeholders differ;
@@ -30,7 +30,7 @@ const {clauses, placeholders} = await import(pathToFileURL(path.join(WEB, 'rando
 const content = JSON.parse(fs.readFileSync(path.join(WEB, 'content.json'), 'utf8'));
 i18n.attachContent(content);
 
-const python = path.join(ROOT, 'python', 'python.exe');
+const python = process.env.PYTHON || path.join(ROOT, 'python', 'python.exe');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'random-i18n-'));
 const sample = (count, seed) => {
   const out = path.join(tmp, `${seed}.json`);
@@ -95,4 +95,4 @@ for (const [code] of i18n.LANGUAGES) {
 }
 fs.rmSync(tmp, {recursive: true, force: true});
 if (failed) { console.log(`${failed} problems`); process.exit(1); }
-console.log(`PASS: ${units.length} clauses in 8 languages; ${fixed.length} fixed-seed cards fully translated; other seeds: ${summary.join(', ')}`);
+console.log(`PASS: ${units.length} clauses in ${summary.length} languages; ${fixed.length} fixed-seed cards fully translated; other seeds: ${summary.join(', ')}`);

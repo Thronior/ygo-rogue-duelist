@@ -33,6 +33,17 @@ PLAN = {
 }
 
 
+# The illustrations are the original moths' art with their hues turned 120 degrees, so the custom cards don't look like
+# the real ones at a glance (user, 2026-12-07).
+HUE_SHIFT = 120
+
+
+def shift_hue(im, degrees=HUE_SHIFT):
+    h, s, v = im.convert('HSV').split()
+    offset = round(degrees / 360 * 256)
+    return Image.merge('HSV', (h.point(lambda x: (x + offset) % 256), s, v)).convert('RGB')
+
+
 def box(W, H, frac):
     x0, y0, x1, y1 = frac
     return round(x0 * W), round(y0 * H), round(x1 * W), round(y1 * H)
@@ -87,7 +98,7 @@ def make(cid, card):
     inset, bottom = 0.006, 0.014
     crop = (round((ART[0] + inset) * aw), round((ART[1] + inset) * ah), round((ART[2] - inset) * aw), round((ART[3] - bottom) * ah))
     b = box(W, H, ART)
-    im.paste(art.crop(crop).resize((b[2] - b[0], b[3] - b[1]), Image.Resampling.LANCZOS), b[:2])
+    im.paste(shift_hue(art.crop(crop).resize((b[2] - b[0], b[3] - b[1]), Image.Resampling.LANCZOS)), b[:2])
     # Text box: type line for monsters, then the text, shrunk until it fits.
     frac = TEXT if type_line else TEXT_ST
     paper = median(im, frac)

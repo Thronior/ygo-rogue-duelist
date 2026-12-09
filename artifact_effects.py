@@ -165,9 +165,15 @@ end'''
  end
  install(EFFECT_DECREASE_TRIBUTE) install(EFFECT_DECREASE_TRIBUTE_SET)
  -- The Egyptian and Wicked Gods and Victory Dragon bring their own 3-Tribute procedure, which the engine's Tribute
- -- decrease never reaches (Discord 2026-11-22). Give each one you own a second, 2-Tribute procedure to choose from.
+ -- decrease never reaches (Discord 2026-11-22). Turn that procedure of each one you own into a 2-Tribute one. A second
+ -- procedure next to the 3-Tribute one made the game ask which to use (user, 2026-12-08: just summon with 2 Tributes).
  local three={[10000000]=true,[10000010]=true,[10000020]=true,[21208154]=true,[57793869]=true,[62180201]=true,[44910027]=true}
- local function give(c) if not three[c:GetOriginalCode()] or c:GetFlagEffect(10000001)>0 then return end c:RegisterFlagEffect(10000001,0,0,1) aux.AddNormalSummonProcedure(c,true,false,2,2) end
+ local function give(c) if not three[c:GetOriginalCode()] or c:GetFlagEffect(10000001)>0 then return end c:RegisterFlagEffect(10000001,0,0,1)
+  local procs={c:GetCardEffect(EFFECT_LIMIT_SUMMON_PROC)}
+  if #procs==0 then aux.AddNormalSummonProcedure(c,true,false,2,2) return end
+  for _,te in ipairs(procs) do te:SetCondition(aux.NormalSummonCondition1(2,2,nil,false)) te:SetTarget(aux.NormalSummonTarget(2,2,nil)) te:SetOperation(aux.NormalSummonOperation(2,2,nil)) end
+  local mt=c:GetMetatable() if mt and (mt.min_tribute_req==nil or mt.min_tribute_req>2) then mt.min_tribute_req=2 end
+ end
  local function on(code,f) local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(code) e:SetOperation(f) Duel.RegisterEffect(e,0) end
  on(EVENT_STARTUP,function() for c in Duel.GetMatchingGroup(Card.IsMonster,0,LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE|LOCATION_REMOVED,0,nil):Iter() do give(c) end end)
  on(EVENT_TO_HAND,function(e,tp,eg) for c in eg:Filter(Card.IsControler,nil,0):Iter() do give(c) end end)
@@ -388,3 +394,18 @@ end'''
  end
 end'''
  return None
+
+# flag Dec 7 (a57afe9d0b, Tag): a Tag team shares its relics, but each duelist has their own Deck and starting hand, and
+# EVENT_STARTUP runs once with the first duelist active. Ten-thousand Hands only searched the first duelist's Deck (no
+# Ritual cards there), so the partner holding Black Illusion Ritual got nothing. The "to your starting hand" relics now run
+# once per team member (Duel.TagSwap); a 1-duelist side has GetPlayersCount 1 and nothing changes.
+TEAM_HAND_KINDS={'starting_field_spell','starting_low_level','starting_union','starting_ritual','starting_level_up'}
+def each_team_member(lua):
+ head='e:SetOperation(function(e) e:Reset() ';tail=' end) Duel.RegisterEffect(e,0) end'
+ if not lua or head not in lua or not lua.endswith(tail):return lua
+ at=lua.index(head)+len(head)
+ return lua[:at]+'local function add() '+lua[at:-len(tail)]+' end local n=Duel.GetPlayersCount(0) for i=1,n do add() if n>1 then Duel.TagSwap(0) end end'+tail
+_single_effect=effect
+def effect(kind,amount,attribute=''):
+ lua=_single_effect(kind,amount,attribute)
+ return each_team_member(lua) if kind in TEAM_HAND_KINDS else lua

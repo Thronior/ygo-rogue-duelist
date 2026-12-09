@@ -48,7 +48,7 @@ if(fs.existsSync(launcher+'Program.cs')){
  const program=fs.readFileSync(launcher+'Program.cs','utf8'),update=fs.readFileSync(launcher+'LauncherUpdate.cs','utf8');
  const has=(re,what)=>assert.ok(re.test(program),what);
  has(/core\.NewWindowRequested \+= \(_, args\) =>\s*\{\s*args\.Handled = true;\s*if \(args\.IsUserInitiated\) OpenExternal\(args\.Uri\);/,'new windows open in the browser');
- has(/if \(GameFiles\.LocalPage\(args\.Uri\)\) return;\s*args\.Cancel = true;\s*if \(args\.IsUserInitiated\) OpenExternal\(args\.Uri\);/,'navigations open in the browser');
+ has(/if \(GameFiles\.LocalPage\(args\.Uri\)\) (?:return;|\{ pageGeneration\+\+; return; \})\s*args\.Cancel = true;\s*if \(args\.IsUserInitiated\) OpenExternal\(args\.Uri\);/,'navigations open in the browser');
  has(/link\.Scheme != Uri\.UriSchemeHttps[\s\S]{0,120}link\.UserInfo\.Length > 0[\s\S]{0,600}UseShellExecute = true/,'OpenExternal: https only, shell open');
  const build=+update.match(/public const int Build = (\d+);/)[1];assert.ok(build>=5,'raise LauncherUpdate.Build for the link fix');
 }else console.log('SKIP launcher source not on this machine');

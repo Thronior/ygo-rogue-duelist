@@ -1,5 +1,5 @@
 {
- "_note": "Big randomizer blocks rebuilt from smaller ones, per real card (user, Nov 19). Read by tools/build_randomizer_templates.py. Nov 30: gamble blocks (coin wrapper + ordinary action) and Standby Phase LP-cost auras (timing + cost + action); \"keep\" takes those pieces from the replaced effect.",
+ "_note": "Big randomizer blocks rebuilt from smaller ones, per real card (user, Nov 19). Read by tools/build_randomizer_templates.py. Nov 30: gamble blocks (coin wrapper + ordinary action) and Standby Phase LP-cost auras (timing + cost + action); \"keep\" takes those pieces from the replaced effect. Dec 7: the remaining whole-card blocks (and the 11 one-card gamble blocks) cut into new small blocks (temp/splits/dec7).",
  "splits": {
   "coach_goblin": {
    "Coach Goblin": [
@@ -1338,6 +1338,8364 @@
        "n": 1,
        "to": "deck",
        "filter": "1 Spell/Trap in your GY"
+      }
+     ]
+    }
+   ]
+  },
+  "coin_destroy_battling": {
+   "Sasuke Samurai #4": [
+    {
+     "kind": "activated",
+     "keep": [
+      "conds",
+      "costs",
+      "limits"
+     ],
+     "acts": [
+      {
+       "k": "destroy_battling_monster"
+      }
+     ],
+     "others": [
+      {
+       "k": "call",
+       "tails": "none"
+      }
+     ]
+    }
+   ]
+  },
+  "dicephoon": {
+   "Dicephoon": [
+    {
+     "kind": "activated",
+     "keep": [
+      "conds",
+      "costs",
+      "limits"
+     ],
+     "acts": [
+      {
+       "k": "move_select",
+       "side": "both",
+       "zone": "field",
+       "kind": "st",
+       "n": 1,
+       "to": "destroy",
+       "filter": "1 Spell/Trap on the field"
+      },
+      {
+       "k": "move_select",
+       "side": "both",
+       "zone": "field",
+       "kind": "st",
+       "n": 2,
+       "to": "destroy",
+       "filter": "2 Spells/Traps on the field"
+      },
+      {
+       "k": "damage_self",
+       "n": 1000
+      }
+     ],
+     "others": [
+      {
+       "k": "dice_branch",
+       "bands": [
+        {
+         "lo": 1,
+         "hi": 1,
+         "acts": [
+          {
+           "k": "damage_self",
+           "n": 1000
+          }
+         ]
+        },
+        {
+         "lo": 2,
+         "hi": 4,
+         "acts": [
+          {
+           "k": "move_select",
+           "side": "both",
+           "zone": "field",
+           "kind": "st",
+           "n": 1,
+           "to": "destroy",
+           "filter": "1 Spell/Trap on the field"
+          }
+         ]
+        },
+        {
+         "lo": 5,
+         "hi": 5,
+         "acts": [
+          {
+           "k": "move_select",
+           "side": "both",
+           "zone": "field",
+           "kind": "st",
+           "n": 2,
+           "to": "destroy",
+           "filter": "2 Spells/Traps on the field"
+          }
+         ]
+        },
+        {
+         "lo": 6,
+         "hi": 6,
+         "acts": [
+          {
+           "k": "damage_self",
+           "n": 1000
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "goddess_of_whim_coin": {
+   "Goddess of Whim": [
+    {
+     "kind": "activated",
+     "keep": [
+      "conds",
+      "costs",
+      "limits"
+     ],
+     "acts": [
+      {
+       "k": "self_atk_double"
+      }
+     ],
+     "others": [
+      {
+       "k": "call",
+       "tails": "none",
+       "tails_acts": [
+        {
+         "k": "self_atk_halve"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "graceful_dice": {
+   "Graceful Dice": [
+    {
+     "kind": "activated",
+     "keep": [
+      "conds",
+      "costs",
+      "limits"
+     ],
+     "acts": [
+      {
+       "k": "stat_mod_all",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "n": 100,
+       "sign": "plus",
+       "stats": [
+        "ATK",
+        "DEF"
+       ],
+       "filter": "all face-up monsters you control"
+      }
+     ],
+     "others": [
+      {
+       "k": "dice_mult"
+      }
+     ]
+    }
+   ]
+  },
+  "snipe_hunter_dice_destroy": {
+   "Snipe Hunter": [
+    {
+     "kind": "activated",
+     "keep": [
+      "conds",
+      "costs",
+      "limits"
+     ],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "both",
+       "zone": "field",
+       "n": 1,
+       "to": "destroy",
+       "filter": "card on the field"
+      }
+     ],
+     "others": [
+      {
+       "k": "dice_branch",
+       "bands": [
+        {
+         "lo": 1,
+         "hi": 1,
+         "acts": []
+        },
+        {
+         "lo": 2,
+         "hi": 5,
+         "acts": [
+          {
+           "k": "move_target",
+           "side": "both",
+           "zone": "field",
+           "n": 1,
+           "to": "destroy",
+           "filter": "card on the field"
+          }
+         ]
+        },
+        {
+         "lo": 6,
+         "hi": 6,
+         "acts": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "dangerous_machine_type6": {
+   "Dangerous Machine Type-6": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_forced"
+      }
+     ],
+     "acts": [
+      {
+       "k": "draw",
+       "n": 1
+      },
+      {
+       "k": "discard_hand",
+       "n": 1
+      },
+      {
+       "k": "opp_discard",
+       "n": 1
+      },
+      {
+       "k": "opp_draw",
+       "n": 1
+      },
+      {
+       "k": "move_select",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "n": 1,
+       "to": "destroy",
+       "filter": "1 monster your opponent controls"
+      },
+      {
+       "k": "destroy_self"
+      }
+     ],
+     "others": [
+      {
+       "k": "dice_branch",
+       "bands": [
+        {
+         "lo": 1,
+         "hi": 1,
+         "acts": [
+          {
+           "k": "discard_hand",
+           "n": 1
+          }
+         ]
+        },
+        {
+         "lo": 2,
+         "hi": 2,
+         "acts": [
+          {
+           "k": "opp_discard",
+           "n": 1
+          }
+         ]
+        },
+        {
+         "lo": 3,
+         "hi": 3,
+         "acts": [
+          {
+           "k": "draw",
+           "n": 1
+          }
+         ]
+        },
+        {
+         "lo": 4,
+         "hi": 4,
+         "acts": [
+          {
+           "k": "opp_draw",
+           "n": 1
+          }
+         ]
+        },
+        {
+         "lo": 5,
+         "hi": 5,
+         "acts": [
+          {
+           "k": "move_select",
+           "side": "opp",
+           "zone": "mzone",
+           "kind": "monster",
+           "n": 1,
+           "to": "destroy",
+           "filter": "1 monster your opponent controls"
+          }
+         ]
+        },
+        {
+         "lo": 6,
+         "hi": 6,
+         "acts": [
+          {
+           "k": "destroy_self"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "agent_of_judgment_saturn": {
+   "The Agent of Judgment - Saturn": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "lp_higher"
+      },
+      {
+       "k": "field_named",
+       "name": "The Sanctuary in the Sky",
+       "code": 56433456
+      }
+     ],
+     "costs": [
+      {
+       "k": "tribute_self"
+      }
+     ],
+     "acts": [
+      {
+       "k": "damage_lp_difference"
+      }
+     ],
+     "limits": [
+      {
+       "k": "no_bp"
+      }
+     ]
+    }
+   ]
+  },
+  "amazoness_tiger": {
+   "Amazoness Tiger": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "unique_on_field"
+      },
+      {
+       "k": "self_atk_def_per_selector",
+       "n": 400,
+       "def_n": 0,
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "setcode": 4,
+       "filter": "face-up \"Amazoness\" monster you control"
+      },
+      {
+       "k": "protect_other_sel_from_attack",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "setcode": 4,
+       "filter": "face-up \"Amazoness\" monsters"
+      }
+     ]
+    }
+   ]
+  },
+  "amplifier": {
+   "Amplifier": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "equip_traps_unaffected_by_equipped"
+      },
+      {
+       "k": "equip_leave_destroy_equipped"
+      },
+      {
+       "k": "self_effects_unnegatable"
+      }
+     ],
+     "limits": [
+      {
+       "k": "equip_only",
+       "filter": "\"Jinzo\"",
+       "kind": "monster",
+       "names": [
+        "Jinzo"
+       ],
+       "codes": [
+        77585513
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "aqua_spirit_position": {
+   "Aqua Spirit": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_standby"
+      }
+     ],
+     "acts": [
+      {
+       "k": "pos_toggle_target_lock",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "n": 1,
+       "filter": "face-up monster your opponent controls"
+      }
+     ]
+    }
+   ]
+  },
+  "archfiend_standby_boost": {
+   "Infernalqueen Archfiend": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "standby_pay_lp_mandatory",
+       "n": 500
+      },
+      {
+       "k": "targeted_die_negate_destroy",
+       "dice": [
+        2,
+        5
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_standby"
+      }
+     ],
+     "acts": [
+      {
+       "k": "stat_gain_target_sel",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "setcode": 69,
+       "n": 1000,
+       "filter": "\"Archfiend\" monster on the field"
+      }
+     ]
+    }
+   ]
+  },
+  "armor_exe": {
+   "Armor Exe": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "remove_counter_or_destroy_self",
+       "n": 1,
+       "from": "field",
+       "filter": "1 Spell Counter from your side of the field"
+      }
+     ]
+    }
+   ]
+  },
+  "axe_of_despair": {
+   "Axe of Despair": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "equip_atk",
+       "n": 1000
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "sent_from_field_to_gy"
+      }
+     ],
+     "costs": [
+      {
+       "k": "tribute_one"
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_to_deck_top"
+      }
+     ]
+    }
+   ]
+  },
+  "bes_big_core": {
+   "B.E.S. Big Core": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_indes"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "normal_summon_forced"
+      }
+     ],
+     "acts": [
+      {
+       "k": "place_counter_self",
+       "n": 3,
+       "counter": 31
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "battled_damage_step_end"
+      }
+     ],
+     "acts": [
+      {
+       "k": "remove_counter_or_destroy_self",
+       "n": 1,
+       "counter": 31,
+       "from": "self",
+       "filter": "1 counter from this card"
+      }
+     ]
+    }
+   ]
+  },
+  "blade_knight": {
+   "Blade Knight": [
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "hand_at_most",
+       "n": 1
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_atk_aura",
+       "n": 400
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "only_your_monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_battled_flip_monster"
+      }
+     ]
+    }
+   ]
+  },
+  "blast_sphere": {
+   "Blast Sphere": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "attacked_facedown_forced"
+      }
+     ],
+     "acts": [
+      {
+       "k": "equip_self_to_attacker"
+      },
+      {
+       "k": "destroy_equipped_burn_next_opp_standby",
+       "link": "if_done"
+      }
+     ]
+    }
+   ]
+  },
+  "brain_jacker": {
+   "Brain Jacker": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "flip"
+      }
+     ],
+     "acts": [
+      {
+       "k": "steal_equip_self"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "equip_opp_standby_recover_opp",
+       "n": 500
+      }
+     ]
+    }
+   ]
+  },
+  "ceasefire": {
+   "Ceasefire": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "field_any_sel",
+       "filter": "a face-down Defense Position monster or a face-up Effect Monster",
+       "sels": [
+        {
+         "side": "both",
+         "zone": "mzone",
+         "kind": "monster",
+         "facedown": true,
+         "pos": "defense"
+        },
+        {
+         "side": "both",
+         "zone": "mzone",
+         "kind": "monster",
+         "faceup": true,
+         "frame": "effect"
+        }
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "flip_all_facedown_def_no_flip"
+      },
+      {
+       "k": "damage_per_sel",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "effect",
+       "n": 500,
+       "filter": "face-up Effect Monster on the field"
+      }
+     ]
+    }
+   ]
+  },
+  "chaos_emperor_envoy": {
+   "Chaos Emperor Dragon - Envoy of the End": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "ss_chaos_light_dark"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "costs": [
+      {
+       "k": "lp",
+       "n": 1000
+      },
+      {
+       "k": "oath_no_other_activations"
+      }
+     ],
+     "acts": [
+      {
+       "k": "send_all_hands_field_burn",
+       "n": 300
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ]
+    }
+   ]
+  },
+  "combination_attack": {
+   "Combination Attack": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "during_battle_phase"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_target_unions_attack_again"
+      }
+     ]
+    }
+   ]
+  },
+  "cross_counter": {
+   "Cross Counter": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "cross_counter_window"
+      }
+     ],
+     "acts": [
+      {
+       "k": "double_battle_damage_this_battle"
+      },
+      {
+       "k": "destroy_attacker_end_damage_step"
+      }
+     ]
+    }
+   ]
+  },
+  "cyber_archfiend": {
+   "Cyber Archfiend": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "draw_phase_start"
+      },
+      {
+       "k": "hand_empty"
+      }
+     ],
+     "acts": [
+      {
+       "k": "draw",
+       "n": 1
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_mandatory"
+      },
+      {
+       "k": "hand_not_empty"
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_self_battle"
+      }
+     ]
+    }
+   ]
+  },
+  "cybernetic_zone": {
+   "Cybernetic Zone": [
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "banish_target_until_end_phase",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "race": "Machine",
+       "frame": "fusion",
+       "faceup": true,
+       "n": 1,
+       "filter": "face-up Machine Fusion Monster you control"
+      },
+      {
+       "k": "returned_atk_double",
+       "link": "if_done"
+      },
+      {
+       "k": "returned_destroy_next_standby",
+       "link": "if_done"
+      }
+     ]
+    }
+   ]
+  },
+  "dark_paladin": {
+   "Dark Paladin": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "must_be_fusion_summoned"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "activate_type_any",
+       "card_type": "spell"
+      }
+     ],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 1
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_effect"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_atk_per_race_field_gy",
+       "race": "Dragon",
+       "n": 500
+      }
+     ]
+    }
+   ]
+  },
+  "dark_spirit_silent_redirect": {
+   "Dark Spirit of the Silent": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_attack"
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_attack"
+      },
+      {
+       "k": "attacker_battles_target_sel",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "n": 1,
+       "filter": "face-up monster your opponent controls",
+       "link": "if_done"
+      }
+     ]
+    }
+   ]
+  },
+  "deck_devastation_virus": {
+   "Deck Devastation Virus": [
+    {
+     "kind": "activated",
+     "costs": [
+      {
+       "k": "tribute_sel",
+       "n": 1,
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "attr": "DARK",
+       "atk_min": 2000,
+       "filter": "DARK monster with 2000 or more ATK"
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_opp_hand_field_atk_max",
+       "n": 1500
+      },
+      {
+       "k": "destroy_opp_draws_atk_max",
+       "n": 1500,
+       "l": 3
+      }
+     ]
+    }
+   ]
+  },
+  "different_dimension_gate": {
+   "Different Dimension Gate": [
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "banish_target_each_side"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "return_banished_if_destroyed"
+      }
+     ]
+    }
+   ]
+  },
+  "dora_of_fate": {
+   "Dora of Fate": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_turn"
+      }
+     ],
+     "acts": [
+      {
+       "k": "next_turn_summon_level_below_burn",
+       "n": 500
+      }
+     ]
+    }
+   ]
+  },
+  "ekibyo_drakmord": {
+   "Ekibyo Drakmord": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "equip_cannot_attack"
+      },
+      {
+       "k": "equip_destroy_after_turns",
+       "n": 2
+      }
+     ]
+    }
+   ]
+  },
+  "element_dragon_fire_wind": {
+   "Element Dragon": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_atk_if_attr",
+       "attr": "FIRE",
+       "n": 500
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "battle_destroying"
+      },
+      {
+       "k": "field_attr",
+       "attr": "WIND"
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_chain_attack"
+      }
+     ]
+    }
+   ]
+  },
+  "element_soldier": {
+   "Element Soldier": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_no_control_change_if_attr",
+       "attr": "WATER"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "field_attr",
+       "attr": "EARTH"
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_battled_effect_monster"
+      }
+     ]
+    }
+   ]
+  },
+  "equip_revive": {
+   "Fulfillment of the Contract": [
+    {
+     "kind": "activated",
+     "costs": [
+      {
+       "k": "equip_lp",
+       "n": 800
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_target",
+       "side": "you",
+       "zone": "gy",
+       "kind": "monster",
+       "frame": "ritual",
+       "n": 1,
+       "filter": "1 Ritual Monster in your GY"
+      },
+      {
+       "k": "equip_self_to_target"
+      },
+      {
+       "k": "banish_target_if_this_destroyed",
+       "link": "if_done"
+      }
+     ]
+    }
+   ],
+   "Re-Fusion": [
+    {
+     "kind": "activated",
+     "costs": [
+      {
+       "k": "equip_lp",
+       "n": 800
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_target",
+       "side": "you",
+       "zone": "gy",
+       "kind": "monster",
+       "frame": "fusion",
+       "n": 1,
+       "filter": "1 Fusion Monster in your GY"
+      },
+      {
+       "k": "equip_self_to_target"
+      },
+      {
+       "k": "banish_target_if_this_destroyed",
+       "link": "if_done"
+      }
+     ]
+    }
+   ]
+  },
+  "exodia_necross": {
+   "Exodia Necross": [
+    {
+     "kind": "rule",
+     "limits": [
+      {
+       "k": "summon_by",
+       "board": 33244944,
+       "board_name": "Contract with Exodia"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_indes"
+      },
+      {
+       "k": "self_indes_spell_trap"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_atk_permanent",
+       "n": 500
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_destroy_unless_gy_named",
+       "codes": [
+        33396948,
+        7902349,
+        70903634,
+        44519536,
+        8124921
+       ],
+       "names": [
+        "Exodia the Forbidden One",
+        "Left Arm of the Forbidden One",
+        "Right Arm of the Forbidden One",
+        "Left Leg of the Forbidden One",
+        "Right Leg of the Forbidden One"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "fiends_sanctuary": {
+   "Fiend's Sanctuary": [
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "token_ss",
+       "tcode": 24874631,
+       "race": "Fiend",
+       "attr": "DARK",
+       "level": 1,
+       "n": 0,
+       "def_n": 0,
+       "position": "faceup",
+       "filter": "\"Metal Fiend Token\" (Fiend/DARK/Level 1/ATK 0/DEF 0)"
+      },
+      {
+       "k": "token_cannot_attack",
+       "link": "if_done"
+      },
+      {
+       "k": "token_reflect_battle_damage"
+      },
+      {
+       "k": "token_upkeep_lp",
+       "n": 1000
+      }
+     ]
+    }
+   ]
+  },
+  "fox_fire": {
+   "Fox Fire": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "cannot_be_tributed"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_battle_destroyed_turn"
+      }
+     ],
+     "acts": [
+      {
+       "k": "manticore_revive"
+      }
+     ]
+    }
+   ]
+  },
+  "gandora_dragon_destruction": {
+   "Gandora the Dragon of Destruction": [
+    {
+     "kind": "rule",
+     "limits": [
+      {
+       "k": "cannot_ss"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_normal_flip_summoned_turn"
+      }
+     ],
+     "acts": [
+      {
+       "k": "send_self_gy"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "costs": [
+      {
+       "k": "lp_half"
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_all_sel_banish",
+       "side": "both",
+       "zone": "field",
+       "filter": "cards on the field"
+      },
+      {
+       "k": "self_atk_per_destroyed",
+       "n": 300,
+       "link": "if_done"
+      }
+     ]
+    }
+   ]
+  },
+  "gradius_option": {
+   "Gradius' Option": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "ss_proc_while_control_named",
+       "codes": [
+        10992251
+       ],
+       "names": [
+        "Gradius"
+       ]
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "ss_link_named_faceup",
+       "codes": [
+        10992251
+       ],
+       "names": [
+        "Gradius"
+       ]
+      },
+      {
+       "k": "self_stats_equal_card_target"
+      },
+      {
+       "k": "self_destroy_card_target_gone"
+      }
+     ]
+    }
+   ]
+  },
+  "guardian_baou": {
+   "Guardian Baou": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "summon_only_if_named_faceup",
+       "codes": [
+        68427465
+       ],
+       "names": [
+        "Wicked-Breaking Flamberge - Baou"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "negate_battled_effect_monster"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroyed_opp_by_battle_sent_gy"
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_atk_permanent",
+       "n": 1000
+      }
+     ]
+    }
+   ]
+  },
+  "guardian_tryce": {
+   "Guardian Tryce": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "summon_only_if_named_faceup",
+       "codes": [
+        21900719
+       ],
+       "names": [
+        "Twin Swords of Flashing Light - Tryce"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroyed_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_tribute_materials"
+      }
+     ]
+    }
+   ]
+  },
+  "hex_sealed_fusion": {
+   "The Light - Hex-Sealed Fusion": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "fusion_material_substitute"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "tribute_fusion_attr",
+       "attr": "LIGHT"
+      }
+     ]
+    }
+   ],
+   "The Dark - Hex-Sealed Fusion": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "fusion_material_substitute"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "tribute_fusion_attr",
+       "attr": "DARK"
+      }
+     ]
+    }
+   ],
+   "The Earth - Hex-Sealed Fusion": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "fusion_material_substitute"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "tribute_fusion_attr",
+       "attr": "EARTH"
+      }
+     ]
+    }
+   ]
+  },
+  "imperial_order": {
+   "Imperial Order": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "negate_spells_field"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_standby_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "pay_lp_or_destroy_self",
+       "n": 700
+      }
+     ]
+    }
+   ]
+  },
+  "jam_breeding_machine": {
+   "Jam Breeding Machine": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "token_ss",
+       "tcode": 21770261,
+       "race": "Aqua",
+       "attr": "WATER",
+       "level": 1,
+       "n": 500,
+       "def_n": 500,
+       "position": "attack",
+       "filter": "\"Slime Token\" (Aqua/WATER/Level 1/ATK 500/DEF 500)"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "summon_lock_except_named",
+       "codes": [
+        21770261
+       ],
+       "names": [
+        "Slime Token"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "judgment_of_anubis": {
+   "Judgment of Anubis": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_spell_would_destroy_st"
+      }
+     ],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 1
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_activation"
+      },
+      {
+       "k": "destroy_opp_faceup_burn_atk"
+      }
+     ]
+    }
+   ]
+  },
+  "kiseitai": {
+   "Kiseitai": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "attacked_facedown_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "equip_self_to_attacker"
+      },
+      {
+       "k": "equipped_drain_half_atk_opp_standby",
+       "link": "if_done"
+      }
+     ]
+    }
+   ]
+  },
+  "law_wipe": {
+   "The Law of the Normal": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "control_normals",
+       "n": 5
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_all",
+       "side": "both",
+       "zone": "hand",
+       "to": "grave",
+       "filter": "cards in both players' hands"
+      },
+      {
+       "k": "destroy_all_except_sel",
+       "kind": "monster",
+       "faceup": true,
+       "normal": true,
+       "level_max": 2,
+       "filter": "face-up Level 2 or lower Normal Monsters"
+      }
+     ]
+    }
+   ]
+  },
+  "legion_fiend_jester": {
+   "Legion the Fiend Jester": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "extra_tribute_summon_race",
+       "race": "Spellcaster"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "sent_field_gy"
+      }
+     ],
+     "acts": [
+      {
+       "k": "search_sel",
+       "zone": "deck_gy",
+       "kind": "monster",
+       "race": "Spellcaster",
+       "normal": true,
+       "n": 1,
+       "filter": "Spellcaster Normal Monster"
+      }
+     ],
+     "limits": [
+      {
+       "k": "hopt"
+      }
+     ]
+    }
+   ]
+  },
+  "magical_marionette_counters": {
+   "Magical Marionette": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "spell_counter_per_spell_activation"
+      },
+      {
+       "k": "self_atk_per_spell_counter",
+       "n": 200
+      }
+     ]
+    }
+   ]
+  },
+  "masked_beast_des_gardius": {
+   "Masked Beast Des Gardius": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "ss_proc_tribute_incl_named",
+       "n": 2,
+       "codes": [
+        13676474,
+        86569121
+       ],
+       "names": [
+        "Grand Tiki Elder",
+        "Melchid the Four-Face Beast"
+       ]
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "sangan_sent_field_gy"
+      }
+     ],
+     "acts": [
+      {
+       "k": "equip_from_deck_to_target",
+       "codes": [
+        22610082
+       ],
+       "names": [
+        "The Mask of Remnants"
+       ]
+      },
+      {
+       "k": "control_while_equipped_this_effect",
+       "link": "if_done"
+      }
+     ]
+    }
+   ]
+  },
+  "mind_control": {
+   "Mind Control": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "take_control_target",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "n": 1,
+       "filter": "monster your opponent controls"
+      },
+      {
+       "k": "target_no_attack_no_tribute_turn",
+       "yours": true
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mirage": {
+   "Mirage of Nightmare": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_standby_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "draw_until",
+       "n": 4
+      },
+      {
+       "k": "discard_drawn_random_next_standby"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mist_archfiend": {
+   "Mist Archfiend": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "normal_summon_no_tribute"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_no_tribute_summoned"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "destroy_self"
+      },
+      {
+       "k": "damage_self",
+       "n": 1000,
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "morale_boost": {
+   "Morale Boost": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "equip_spell_equipped"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "event_card_controller_recover",
+       "n": 1000,
+       "kind": "spell",
+       "stype": "equip"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "equip_spell_leaves_field"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "event_card_controller_damage",
+       "n": 1000,
+       "kind": "spell",
+       "stype": "equip"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mystical_beast_serket": {
+   "Mystical Beast of Serket": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_destroy_unless_control_named",
+       "names": [
+        "Temple of the Kings"
+       ],
+       "codes": [
+        29762407
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "banish_battle_destroyed_monsters"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroyed_opp_by_battle"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_permanent",
+       "n": 500
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "orb_of_yasaka": {
+   "Orb of Yasaka": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "equipped_destroys_battle_gy"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "recover_battle_destroyed_base_atk"
+      }
+     ],
+     "limits": [
+      {
+       "k": "equip_only",
+       "kind": "monster",
+       "frame": "spirit",
+       "filter": "a Spirit monster"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "sent_gy_equipped_returned_hand"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_gy_to_hand"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "poisonous_snake_token": {
+   "Cobra Jar": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "flip"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "token_ss",
+       "tcode": 86801872,
+       "race": "Reptile",
+       "attr": "EARTH",
+       "level": 3,
+       "n": 1200,
+       "def_n": 1200,
+       "position": "faceup",
+       "filter": "\"Poisonous Snake Token\" (Reptile/EARTH/Level 3/ATK 1200/DEF 1200)"
+      },
+      {
+       "k": "token_battle_destroyed_burn",
+       "n": 500
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "rare_metalmorph": {
+   "Rare Metalmorph": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "activate_equip_target",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "race": "Machine",
+       "faceup": true,
+       "filter": "1 face-up Machine monster on the field"
+      },
+      {
+       "k": "card_target_atk",
+       "n": 500
+      },
+      {
+       "k": "card_target_negate_first_spell"
+      },
+      {
+       "k": "self_destroy_when_card_target_leaves"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "reflect_attacker_atk": {
+   "Reflect Bounder": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "bounder_attacked_faceup"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "damage_opp_attacker_atk"
+      },
+      {
+       "k": "destroy_self_after_damage_calc",
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "relinquished_absorb": {
+   "Relinquished": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "no_equipped_monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "absorb"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "equipped_monster_battle_substitute"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "battle_damage_mirror_while_equipped"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "revive_linked": {
+   "Soul Resurrection": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "activate_ss_target",
+       "side": "you",
+       "zone": "gy",
+       "kind": "monster",
+       "position": "defense",
+       "filter": "1 Normal Monster in your GY",
+       "normal": true
+      },
+      {
+       "k": "destroy_card_target_on_leave"
+      },
+      {
+       "k": "self_destroy_when_card_target_destroyed"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Call of the Haunted": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "activate_ss_target",
+       "side": "you",
+       "zone": "gy",
+       "kind": "monster",
+       "position": "attack",
+       "filter": "1 monster in your GY"
+      },
+      {
+       "k": "destroy_card_target_on_leave"
+      },
+      {
+       "k": "self_destroy_when_card_target_destroyed"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "satellite_cannon": {
+   "Satellite Cannon": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_indes_battle_level_max",
+       "l": 7
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_up_until_attack",
+       "n": 1000
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "seven_trio": {
+   "7": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "control_sel",
+       "side": "you",
+       "zone": "st",
+       "faceup": true,
+       "codes": [
+        67048711
+       ],
+       "n": 3,
+       "filter": "3 face-up \"7\" cards"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "draw",
+       "n": 3
+      },
+      {
+       "k": "move_all",
+       "side": "both",
+       "zone": "field",
+       "faceup": true,
+       "codes": [
+        67048711
+       ],
+       "to": "destroy",
+       "filter": "\"7\" cards on the field"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "sent_gy_from_field_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "recover",
+       "n": 700
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "sorcerer_dark_magic": {
+   "Sorcerer of Dark Magic": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_proc_tribute_sel",
+       "n": 2,
+       "kind": "monster",
+       "race": "Spellcaster",
+       "level_min": 6,
+       "filter": "2 Level 6 or higher Spellcaster monsters"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_trap_activation"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_trap_activation_destroy"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "spatial_collapse": {
+   "Spatial Collapse": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "activate_only_if_field_count_max",
+       "n": 5
+      },
+      {
+       "k": "field_card_cap",
+       "n": 5
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "spell_vanishing": {
+   "Spell Vanishing": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "spell_activate_negatable"
+      }
+     ],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 2
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_activation"
+      },
+      {
+       "k": "send_activated_name_opp_hand_deck"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "spiral_spear_strike": {
+   "Spiral Spear Strike": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "pierce_sel",
+       "codes": [
+        6368038,
+        16589042,
+        66889139
+       ],
+       "filter": "\"Gaia The Fierce Knight\", \"Swift Gaia the Fierce Knight\", or \"Gaia the Dragon Champion\""
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "named_inflicts_piercing",
+       "names": [
+        "Gaia the Dragon Champion"
+       ],
+       "codes": [
+        66889139
+       ]
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "draw",
+       "n": 2
+      },
+      {
+       "k": "discard_hand",
+       "n": 1
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "spiritual_energy_settle": {
+   "Spiritual Energy Settle Machine": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "spirits_do_not_return"
+      },
+      {
+       "k": "end_phase_discard_or_destroy_self",
+       "n": 1
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "ss_self_gy_swap_base": {
+   "Sand Moth": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroyed_face_down_monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_self_gy"
+      },
+      {
+       "k": "self_swap_base_atk_def",
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "swords_revealing": {
+   "Swords of Revealing Light": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "stay_until_opp_nth_end_phase",
+       "n": 3,
+       "nth": "3rd"
+      },
+      {
+       "k": "move_all",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "facedown": true,
+       "to": "attack",
+       "filter": "face-down monsters your opponent controls"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "opp_monsters_cannot_attack"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "temple_of_the_kings": {
+   "Temple of the Kings": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "trap_activate_set_turn_once"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "send_self"
+      },
+      {
+       "k": "send_sel_cost",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "codes": [
+        89194033
+       ],
+       "names": [
+        "Mystical Beast of Serket"
+       ],
+       "filter": "1 face-up \"Mystical Beast of Serket\""
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_hand_deck_or_extra_fusion"
+      }
+     ],
+     "limits": [
+      {
+       "k": "hopt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "thousand_energy": {
+   "Thousand Energy": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "base_stats_up_sel_turn",
+       "n": 1000,
+       "filter": "face-up Level 2 Normal Monsters you control",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "normal": true,
+       "not_token": true,
+       "level_eq": 2
+      },
+      {
+       "k": "destroy_sel_end_phase",
+       "filter": "face-up Level 2 Normal Monsters you control",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "normal": true,
+       "level_eq": 2
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Triangle Power": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "base_stats_up_sel_turn",
+       "n": 2000,
+       "filter": "face-up Level 1 Normal Monsters you control",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "normal": true,
+       "not_token": true,
+       "level_eq": 1
+      },
+      {
+       "k": "destroy_sel_end_phase",
+       "filter": "face-up Level 1 Normal Monsters you control",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "normal": true,
+       "level_eq": 1
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "tornado_wall": {
+   "Tornado Wall": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "activate_only_if_env",
+       "names": [
+        "Umi"
+       ],
+       "codes": [
+        22702055
+       ]
+      },
+      {
+       "k": "no_battle_damage_while_env",
+       "names": [
+        "Umi"
+       ],
+       "codes": [
+        22702055
+       ]
+      },
+      {
+       "k": "self_destroy_unless_env",
+       "names": [
+        "Umi"
+       ],
+       "codes": [
+        22702055
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "tricky_spell_4": {
+   "Tricky Spell 4": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "send_sel_cost",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "codes": [
+        14778250
+       ],
+       "names": [
+        "The Tricky"
+       ],
+       "filter": "1 face-up \"The Tricky\""
+      }
+     ],
+     "acts": [
+      {
+       "k": "tokens_ss_per_opp_monster",
+       "tcode": 75622825,
+       "race": "Spellcaster",
+       "attr": "WIND",
+       "level": 5,
+       "n": 2000,
+       "def_n": 1200,
+       "position": "defense",
+       "filter": "\"Tricky Tokens\" (Spellcaster/WIND/Level 5/ATK 2000/DEF 1200) in Defense Position, equal to the number of monsters your opponent controls"
+      },
+      {
+       "k": "tokens_cannot_attack"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "ultimate_insect_lv": {
+   "Ultimate Insect LV3": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "opp_atk_down_if_ss_by_named",
+       "n": 300,
+       "names": [
+        "Ultimate Insect LV1"
+       ],
+       "codes": [
+        49441499
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby"
+      },
+      {
+       "k": "not_summoned_this_turn"
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_self_mzone"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_filtered_proc",
+       "zone": "deck_hand",
+       "kind": "monster",
+       "names": [
+        "Ultimate Insect LV5"
+       ],
+       "codes": [
+        34830502
+       ],
+       "ignore_condition": true,
+       "procedure": true,
+       "complete": true,
+       "filter": "1 \"Ultimate Insect LV5\" from your hand or Deck"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Ultimate Insect LV5": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "opp_atk_down_if_ss_by_named",
+       "n": 500,
+       "names": [
+        "Ultimate Insect LV3"
+       ],
+       "codes": [
+        34088136
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby"
+      },
+      {
+       "k": "not_summoned_this_turn"
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_self_mzone"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_filtered_proc",
+       "zone": "deck_hand",
+       "kind": "monster",
+       "names": [
+        "Ultimate Insect LV7"
+       ],
+       "codes": [
+        19877898
+       ],
+       "ignore_condition": true,
+       "procedure": true,
+       "complete": true,
+       "filter": "1 \"Ultimate Insect LV7\" from your hand or Deck"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "unhappy_girl_battle_lock": {
+   "The Unhappy Girl": [
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "self_faceup_attack"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_indes"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "self_faceup_attack"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "battled_monsters_cannot_attack_or_change_pos"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "weapon_change": {
+   "Weapon Change": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby"
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 700
+      }
+     ],
+     "acts": [
+      {
+       "k": "swap_target_atk_def_opp_turn",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "races": [
+        "Warrior",
+        "Machine"
+       ],
+       "filter": "1 Warrior or Machine monster you control"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "wild_nature_release": {
+   "Wild Nature's Release": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "target_gain_atk_equal_def",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "races": [
+        "Beast",
+        "Beast-Warrior"
+       ],
+       "filter": "1 face-up Beast or Beast-Warrior monster"
+      },
+      {
+       "k": "destroy_target_end_phase"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "good_goblin_housekeeping": {
+   "Good Goblin Housekeeping": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "draw_per_gy_copy_plus",
+       "n": 1
+      },
+      {
+       "k": "hand_to_deck_bottom",
+       "n": 1
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "amazoness_trainee": {
+   "Amazoness Trainee": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "battle_destroyed_to_deck_bottom"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "battle_destroying_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_permanent",
+       "n": 200
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "arcana_knight_joker": {
+   "Arcana Knight Joker": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "targeted_by_card_effect",
+       "activations_only": true
+      }
+     ],
+     "costs": [
+      {
+       "k": "discard_same_type_as_chain"
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_effect_only"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "archfiend_warden": {
+   "Infernalqueen Archfiend": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "standby_pay_lp_mandatory",
+       "n": 500
+      },
+      {
+       "k": "targeted_die_negate_destroy",
+       "dice": [
+        2,
+        5
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_standby_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "stat_gain_target_sel",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "setcode": 69,
+       "n": 1000,
+       "filter": "\"Archfiend\" monster on the field"
+      }
+     ]
+    }
+   ],
+   "Shadowknight Archfiend": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "standby_pay_lp_mandatory",
+       "n": 900
+      },
+      {
+       "k": "targeted_die_negate_destroy",
+       "dice": [
+        3
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_half_battle_damage"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Terrorking Archfiend": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "standby_pay_lp_mandatory",
+       "n": 800
+      },
+      {
+       "k": "targeted_die_negate_destroy",
+       "dice": [
+        2,
+        5
+       ]
+      },
+      {
+       "k": "archfiend_required_summon"
+      },
+      {
+       "k": "dark_ruler_hades_fiend_battle_negate"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Skull Archfiend of Lightning": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "standby_pay_lp_mandatory",
+       "n": 500
+      },
+      {
+       "k": "targeted_die_negate_destroy",
+       "dice": [
+        1,
+        3,
+        6
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Desrook Archfiend": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "standby_pay_lp_mandatory",
+       "n": 500
+      },
+      {
+       "k": "targeted_die_negate_destroy",
+       "dice": [
+        3
+       ]
+      },
+      {
+       "k": "desrook_terorking_revive"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Vilepawn Archfiend": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "standby_pay_lp_mandatory",
+       "n": 500
+      },
+      {
+       "k": "targeted_die_negate_destroy",
+       "dice": [
+        3
+       ]
+      },
+      {
+       "k": "vilepawn_archfiend_guard"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "armed_dragon_lv5": {
+   "Armed Dragon LV5": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "send_hand_monster_save_atk",
+       "need_target": true
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_target_atk_up_to_sent"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_end_phase"
+      },
+      {
+       "k": "kills",
+       "n": 1
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_self_mzone"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_filtered_proc",
+       "zone": "deck_hand",
+       "kind": "monster",
+       "names": [
+        "Armed Dragon LV7"
+       ],
+       "ignore_condition": true,
+       "procedure": true,
+       "complete": true,
+       "filter": "1 \"Armed Dragon LV7\" from your hand or Deck",
+       "codes": [
+        73879377
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "baou": {
+   "Wicked-Breaking Flamberge - Baou": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "equip_activation_discard",
+       "n": 1
+      },
+      {
+       "k": "equip_atk",
+       "n": 500
+      },
+      {
+       "k": "equip_battle_destroyed_negated"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "beast_soul_swap": {
+   "Beast Soul Swap": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "race": "Beast",
+       "faceup": true,
+       "n": 1,
+       "to": "hand",
+       "filter": "1 face-up Beast monster you control"
+      },
+      {
+       "k": "ss_hand_same_level_as_target",
+       "kind": "monster",
+       "race": "Beast",
+       "filter": "Beast monster"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "behemoth_king_of_animals": {
+   "Behemoth the King of All Animals": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "tribute_summon_one_lower_atk",
+       "n": 2000
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "tribute_summoned"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "gy_to_hand_per_tribute",
+       "kind": "monster",
+       "race": "Beast",
+       "filter": "Beast monsters"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "big_wave_small_wave": {
+   "Big Wave Small Wave": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_all",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "attr": "WATER",
+       "faceup": true,
+       "to": "destroy",
+       "filter": "face-up WATER monsters you control"
+      },
+      {
+       "k": "ss_hand_up_to_destroyed",
+       "kind": "monster",
+       "attr": "WATER",
+       "filter": "WATER monsters"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "blue_eyes_shining_dragon": {
+   "Blue-Eyes Shining Dragon": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_tribute_named_hand",
+       "names": [
+        "Blue-Eyes Ultimate Dragon"
+       ],
+       "codes": [
+        23995346
+       ]
+      },
+      {
+       "k": "cannot_ss_other_ways"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "red_eyes_darkness_dragon_atk"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "targeted_by_card_effect"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_effect_only"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "call_of_darkness": {
+   "Call of Darkness": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "send_monster_reborn_summons_to_gy"
+      },
+      {
+       "k": "opp_cannot_set_activate_named",
+       "names": [
+        "Monster Reborn"
+       ],
+       "codes": [
+        83764718
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "castle_gate": {
+   "Castle Gate": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_indes"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "self_attack_position"
+      }
+     ],
+     "costs": [
+      {
+       "k": "tribute_save_original_atk",
+       "n": 1,
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "level_max": 5,
+       "filter": "1 Level 5 or lower monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "damage_saved_atk"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "chain_disappearance": {
+   "Chain Disappearance": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "summon_event",
+       "side": "any",
+       "methods": [
+        "normal",
+        "flip",
+        "special"
+       ],
+       "kind": "monster",
+       "faceup": true,
+       "atk_max": 1000
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_summoned_nontarget",
+       "kind": "monster",
+       "faceup": true,
+       "atk_max": 1000,
+       "to": "banish"
+      },
+      {
+       "k": "banish_same_name_opp_hand_deck"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "contact_cannon": {
+   "XY-Dragon Cannon": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "contact_fusion_banish"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss_gy"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 1
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "opp",
+       "n": 1,
+       "to": "destroy",
+       "zone": "st",
+       "kind": "st",
+       "faceup": true,
+       "filter": "1 face-up Spell/Trap your opponent controls"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "YZ-Tank Dragon": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "contact_fusion_banish"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss_gy"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 1
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "opp",
+       "n": 1,
+       "to": "destroy",
+       "zone": "mzone",
+       "kind": "monster",
+       "facedown": true,
+       "filter": "1 face-down monster your opponent controls"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "XYZ-Dragon Cannon": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "contact_fusion_banish"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss_gy"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 1
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "opp",
+       "n": 1,
+       "to": "destroy",
+       "zone": "field",
+       "filter": "1 card your opponent controls"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "XZ-Tank Cannon": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "contact_fusion_banish"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss_gy"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 1
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "opp",
+       "n": 1,
+       "to": "destroy",
+       "zone": "st",
+       "kind": "st",
+       "facedown": true,
+       "filter": "1 face-down Spell/Trap your opponent controls"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "crush_card_virus": {
+   "Crush Card Virus": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "tribute_sel",
+       "n": 1,
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "attr": "DARK",
+       "atk_max": 1000,
+       "filter": "1 DARK monster with 1000 or less ATK"
+      }
+     ],
+     "acts": [
+      {
+       "k": "opp_no_damage_next_turn"
+      },
+      {
+       "k": "destroy_opp_hand_field_atk_min",
+       "n": 1500
+      },
+      {
+       "k": "opp_destroys_deck_atk_min",
+       "n": 1500,
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "cyber_jar": {
+   "Cyber Jar": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "flip"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_all",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "to": "destroy",
+       "filter": "monsters on the field"
+      },
+      {
+       "k": "each_reveal_top_ss_rest_hand",
+       "n": 5,
+       "level_max": 4,
+       "filter": "Level 4 or lower monsters"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "damage_attacker_atk": {
+   "Magic Cylinder": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_attack"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_targeted_attack"
+      },
+      {
+       "k": "damage_target_atk_opp",
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "dark_magician_of_chaos": {
+   "Dark Magician of Chaos": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_end_phase"
+      },
+      {
+       "k": "summoned_this_turn"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "you",
+       "zone": "gy",
+       "kind": "spell",
+       "n": 1,
+       "to": "hand",
+       "filter": "1 Spell in your GY"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "banish_battle_destroyed_monsters"
+      },
+      {
+       "k": "self_banish_if_leaves"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "dark_renewal": {
+   "Dark Renewal": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_summon"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "send_summoned_and_own_to_gy",
+       "kind": "monster",
+       "race": "Spellcaster",
+       "filter": "Spellcaster monster"
+      },
+      {
+       "k": "ss_optional",
+       "zone": "deck_gy",
+       "kind": "monster",
+       "race": "Spellcaster",
+       "attr": "DARK",
+       "filter": "DARK Spellcaster monster",
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "dark_zebra_change_def": {
+   "Dark Zebra": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby"
+      },
+      {
+       "k": "only_your_monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_change_defense"
+      },
+      {
+       "k": "self_no_position_change_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "declare_race_destroy": {
+   "Tribe-Infecting Virus": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "discard",
+       "n": 1
+      },
+      {
+       "k": "declare_race"
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_declared_race"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "des_dendle_union": {
+   "Des Dendle": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_to_named",
+       "names": [
+        "Vampiric Orchis"
+       ],
+       "codes": [
+        46571052
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_equipped_kill_token",
+       "code": 12965762,
+       "race": "Plant",
+       "attr": "EARTH",
+       "level": 1,
+       "atk": 800,
+       "def": 800,
+       "filter": "\"Wicked Plant Token\" (Plant/EARTH/Level 1/ATK 800/DEF 800)"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "destroy_all_lock_named": {
+   "Burst Stream of Destruction": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Blue-Eyes White Dragon"
+       ],
+       "codes": [
+        89631139
+       ]
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_all",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "to": "destroy",
+       "filter": "monsters your opponent controls"
+      },
+      {
+       "k": "named_cannot_attack_turn",
+       "names": [
+        "Blue-Eyes White Dragon"
+       ],
+       "codes": [
+        89631139
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "diffusion_wave_motion": {
+   "Diffusion Wave-Motion": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "can_enter_bp"
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 1000
+      }
+     ],
+     "acts": [
+      {
+       "k": "target_attack_all_turn",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "race": "Spellcaster",
+       "level_min": 7,
+       "n": 1,
+       "filter": "1 Level 7 or higher Spellcaster monster you control"
+      },
+      {
+       "k": "others_cannot_attack_turn"
+      },
+      {
+       "k": "target_must_attack_turn"
+      },
+      {
+       "k": "target_negate_battle_destroyed_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "double_spell": {
+   "Double Spell": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "discard_spell"
+      }
+     ],
+     "acts": [
+      {
+       "k": "apply_opp_gy_spell"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "draw_then_bottomdeck_one": {
+   "Helping Robo for Combat": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroyed_opp_by_battle"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "draw",
+       "n": 1
+      },
+      {
+       "k": "hand_to_deck_bottom",
+       "n": 1
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "dust_barrier": {
+   "Dust Barrier": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "sel_unaffected_opp_spells",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "normal": true,
+       "faceup": true,
+       "filter": "Face-up Normal Monsters"
+      },
+      {
+       "k": "self_destroy_nth_standby",
+       "n": 2
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "element_magician": {
+   "Element Magician": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_no_control_change_if_attr",
+       "attr": "WATER"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "battle_destroying"
+      },
+      {
+       "k": "attr_on_field",
+       "attr": "WIND"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_chain_attack"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "emissary_of_oasis": {
+   "Emissary of the Oasis": [
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_sel",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "normal": true,
+       "faceup": true,
+       "level_max": 3,
+       "filter": "a face-up Level 3 or lower Normal Monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_cannot_be_battle_target"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "avoid_battle_damage_sel",
+       "side": "both",
+       "kind": "monster",
+       "normal": true,
+       "level_max": 3,
+       "filter": "Level 3 or lower Normal Monster"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "eye_of_truth": {
+   "The Eye of Truth": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "reveal_opp_hand"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_standby_mandatory"
+      },
+      {
+       "k": "opp_hand_has",
+       "kind": "spell",
+       "filter": "a Spell"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "recover_opp",
+       "n": 1000
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "falling_down": {
+   "Falling Down": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "snatch_steal_control"
+      },
+      {
+       "k": "selfdes_unless_control_sel",
+       "side": "you",
+       "zone": "field",
+       "faceup": true,
+       "setcode": 69,
+       "filter": "face-up \"Archfiend\" card"
+      },
+      {
+       "k": "standby_damage",
+       "side": "opp",
+       "who": "you",
+       "n": 800,
+       "filter": "you"
+      }
+     ],
+     "limits": [
+      {
+       "k": "equip_only",
+       "filter": "a monster your opponent controls",
+       "kind": "monster",
+       "side": "opp"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "fiend_skull_dragon": {
+   "Fiend Skull Dragon": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_sel_monster_effects",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "frame": "flip",
+       "filter": "Flip monsters"
+      },
+      {
+       "k": "negate_type_targeting_self",
+       "kind": "trap"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "freed_matchless_general": {
+   "Freed the Matchless General": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_destroy_type_targeting_self",
+       "kind": "spell"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "your_predraw"
+      }
+     ],
+     "costs": [
+      {
+       "k": "skip_normal_draw"
+      }
+     ],
+     "acts": [
+      {
+       "k": "search_sel",
+       "zone": "deck",
+       "kind": "monster",
+       "race": "Warrior",
+       "level_max": 4,
+       "n": 1,
+       "filter": "1 Level 4 or lower Warrior monster"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "gaia_soul_combustible_collective": {
+   "Gaia Soul the Combustible Collective": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "tribute_sel_up_to",
+       "n": 2,
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "race": "Pyro",
+       "exclude_self": true,
+       "filter": "Pyro monsters"
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_atk_per_tributed",
+       "n": 1000
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_pierce_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_end_phase_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "destroy_self_battle"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "gravekeepers_chief": {
+   "Gravekeeper's Chief": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "unique_on_field"
+      },
+      {
+       "k": "necro_valley_immune_gy"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "tribute_summoned_optional"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_target",
+       "side": "you",
+       "zone": "gy",
+       "kind": "monster",
+       "setcode": 46,
+       "n": 1,
+       "filter": "1 \"Gravekeeper's\" monster in your GY"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "helpoemer": {
+   "Helpoemer": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "gy_battle_destroyed_opp_bp_discard",
+       "n": 1
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss_gy"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "inferno_fire_blast": {
+   "Inferno Fire Blast": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "target_damage_original_atk",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "codes": [
+        74677422
+       ],
+       "names": [
+        "Red-Eyes Black Dragon"
+       ],
+       "n": 1,
+       "filter": "1 face-up \"Red-Eyes Black Dragon\" you control"
+      },
+      {
+       "k": "target_cannot_attack_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "judgment_pharaoh": {
+   "Judgment of the Pharaoh": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "gy_named",
+       "codes": [
+        81332143
+       ],
+       "names": [
+        "Yu-Jo Friendship"
+       ]
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp_half"
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_opp_kind_turn",
+       "kind": "Monster"
+      },
+      {
+       "k": "opp_cannot_summon_turn"
+      },
+      {
+       "k": "opp_cannot_activate_kind_turn",
+       "kind": "Monster"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "gy_named",
+       "codes": [
+        14731897
+       ],
+       "names": [
+        "Unity"
+       ]
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp_half"
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_opp_kind_turn"
+      },
+      {
+       "k": "opp_cannot_set_st_turn"
+      },
+      {
+       "k": "opp_cannot_activate_kind_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "koitsu_union": {
+   "Koitsu": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_procedure",
+       "codes": [
+        48202661
+       ],
+       "names": [
+        "Aitsu"
+       ],
+       "filter": "\"Aitsu\""
+      },
+      {
+       "k": "union_equip_atk",
+       "n": 3000
+      },
+      {
+       "k": "union_equip_pierce"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "metallizing_parasite_lunatite": {
+   "Metallizing Parasite - Lunatite": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_procedure",
+       "filter": "monster"
+      },
+      {
+       "k": "union_equip_unaffected_opp_spells"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "light_of_judgment": {
+   "Light of Judgment": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "env_active",
+       "codes": [
+        56433456
+       ],
+       "names": [
+        "The Sanctuary in the Sky"
+       ]
+      }
+     ],
+     "costs": [
+      {
+       "k": "discard_sel",
+       "n": 1,
+       "side": "you",
+       "zone": "hand",
+       "kind": "monster",
+       "attr": "LIGHT",
+       "filter": "LIGHT monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_select",
+       "side": "opp",
+       "zone": "field",
+       "n": 1,
+       "to": "grave",
+       "filter": "1 card your opponent controls"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "env_active",
+       "codes": [
+        56433456
+       ],
+       "names": [
+        "The Sanctuary in the Sky"
+       ]
+      }
+     ],
+     "costs": [
+      {
+       "k": "discard_sel",
+       "n": 1,
+       "side": "you",
+       "zone": "hand",
+       "kind": "monster",
+       "attr": "LIGHT",
+       "filter": "LIGHT monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_select",
+       "side": "opp",
+       "zone": "hand",
+       "n": 1,
+       "to": "grave",
+       "filter": "1 card in your opponent's hand"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mask_of_accursed": {
+   "Mask of the Accursed": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "equip_cannot_attack"
+      },
+      {
+       "k": "standby_damage",
+       "side": "you",
+       "who": "equipped_controller",
+       "n": 500,
+       "filter": "the equipped monster's controller"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mazera_deville": {
+   "Mazera DeVille": [
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "field_named",
+       "name": "Pandemonium",
+       "code": 94585852
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_proc_tribute_sel",
+       "n": 1,
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "codes": [
+        66073051
+       ],
+       "names": [
+        "Zera the Mant"
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "any_special_summoned"
+      },
+      {
+       "k": "env_active",
+       "codes": [
+        94585852
+       ],
+       "names": [
+        "Pandemonium"
+       ]
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "discard_opp_n",
+       "n": 3
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mirage_knight": {
+   "Mirage Knight": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_gain_battle_target_base_atk"
+      }
+     ],
+     "limits": [
+      {
+       "k": "summon_by",
+       "board": 13722870,
+       "board_name": "Dark Flare Knight"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_end_phase_mandatory"
+      },
+      {
+       "k": "self_battled_turn"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "banish_self_act"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mystic_box": {
+   "Mystic Box": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_target_matching",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "n": 1,
+       "to": "destroy",
+       "filter": "1 monster your opponent controls"
+      },
+      {
+       "k": "give_control_target",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "n": 1,
+       "filter": "1 monster you control",
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "narrow_pass": {
+   "Narrow Pass": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "act_cond_monster_cap",
+       "n": 2
+      },
+      {
+       "k": "normal_summon_cap",
+       "n": 2
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "obelisk_divine_beast": {
+   "Obelisk the Tormentor": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "summon_tributes_n",
+       "n": 3
+      },
+      {
+       "k": "summon_cannot_be_negated"
+      },
+      {
+       "k": "summon_no_response"
+      },
+      {
+       "k": "self_untargetable"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_end_phase_mandatory"
+      },
+      {
+       "k": "self_special_summoned"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "send_self_gy"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "tribute_sel",
+       "n": 2,
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "exclude_self": true,
+       "filter": "2 monsters"
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_all",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "to": "destroy",
+       "filter": "monsters your opponent controls"
+      }
+     ],
+     "limits": [
+      {
+       "k": "self_no_attack"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "pole_position": {
+   "Pole Position": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "extreme_stat_unaffected_spells",
+       "extreme": "high",
+       "stat": "ATK",
+       "filter": "monster(s)"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "self_leaves_field_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "destroy_extreme_all",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "extreme": "high",
+       "stat": "ATK",
+       "filter": "face-up monster(s) on the field"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "reaper_on_nightmare": {
+   "Reaper on the Nightmare": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_indes"
+      },
+      {
+       "k": "self_destroy_when_targeted"
+      },
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "direct_damage_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "discard_opp"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "regulation_of_tribe": {
+   "The Regulation of Tribe": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "declared_race_no_attack"
+      },
+      {
+       "k": "standby_tribute_or_destroy"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "serial_spell": {
+   "Serial Spell": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "you_activate_normal_spell"
+      }
+     ],
+     "costs": [
+      {
+       "k": "discard_hand_all"
+      }
+     ],
+     "acts": [
+      {
+       "k": "apply_chained_spell_effect"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "shadow_spell": {
+   "Shadow Spell": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "persistent_target",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "filter": "face-up monster your opponent controls"
+      },
+      {
+       "k": "persistent_target_stat",
+       "n": 700,
+       "sign": "minus",
+       "stat": "ATK"
+      },
+      {
+       "k": "persistent_target_lock"
+      },
+      {
+       "k": "destroy_self_target_leaves"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "silent_swordsman_lv5": {
+   "Silent Swordsman LV5": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "silent_magician_lv8_spell_immune"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_after_direct_damage"
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_self_mzone"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_filtered_proc",
+       "zone": "deck_hand",
+       "kind": "monster",
+       "names": [
+        "Silent Swordsman LV7"
+       ],
+       "ignore_condition": true,
+       "procedure": true,
+       "complete": true,
+       "filter": "1 \"Silent Swordsman LV7\" from your hand or Deck",
+       "codes": [
+        37267041
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "soul_demolition": {
+   "Soul Demolition": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "control_race",
+       "race": "Fiend"
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 500
+      }
+     ],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "opp",
+       "zone": "gy",
+       "kind": "monster",
+       "n": 1,
+       "to": "banish",
+       "filter": "1 monster in your opponent's GY"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "spell_absorbing_life": {
+   "The Spell Absorbing Life": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "position_all_noflip",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "facedown": true,
+       "to": "faceup",
+       "position": "face-up Defense Position",
+       "filter": "face-down monsters on the field"
+      },
+      {
+       "k": "recover_per_sel",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "effect",
+       "n": 400,
+       "filter": "face-up Effect Monster on the field"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "super_robo_pair": {
+   "Super Roboyarou": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_damage_step_battling",
+       "n": 1000
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "not_summoned_this_turn"
+      }
+     ],
+     "costs": [
+      {
+       "k": "return_self_extra"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_extra_sel",
+       "kind": "monster",
+       "names": [
+        "Super Robolady"
+       ],
+       "codes": [
+        75923050
+       ],
+       "ignore_condition": true,
+       "filter": "\"Super Robolady\""
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Super Robolady": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_damage_step_direct",
+       "n": 1000
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "not_summoned_this_turn"
+      }
+     ],
+     "costs": [
+      {
+       "k": "return_self_extra"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_extra_sel",
+       "kind": "monster",
+       "names": [
+        "Super Roboyarou"
+       ],
+       "codes": [
+        1412158
+       ],
+       "ignore_condition": true,
+       "filter": "\"Super Roboyarou\""
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "theinen_great_sphinx": {
+   "Theinen the Great Sphinx": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "named_pair_destroyed",
+       "names": [
+        "Andro Sphinx",
+        "Sphinx Teleia"
+       ],
+       "codes": [
+        15013468,
+        51402177
+       ]
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 500
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_self"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 500
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_atk",
+       "n": 3000
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "thousand_eyes_restrict": {
+   "Thousand-Eyes Restrict": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "freeze_others"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "no_monster_equipped"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "absorb"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "equipped_monster_battle_substitute"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "toon_direct_summon_lock": {
+   "Toon Goblin Attack Force": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Toon Masked Sorcerer": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Manga Ryu-Ran": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "toon_world_destroyed"
+      },
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Toon Gemini Elf": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "toon_world_destroyed"
+      },
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Blue-Eyes Toon Dragon": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "toon_world_destroyed"
+      },
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Toon Mermaid": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "toon_world_destroyed"
+      },
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Toon Dark Magician Girl": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "toon_world_destroyed"
+      },
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Toon Summoned Skull": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "toon_world_destroyed"
+      },
+      {
+       "k": "cannot_attack_summon_turn"
+      },
+      {
+       "k": "archfiend_setcode"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Toon Cannon Soldier": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "cannot_attack_summon_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      },
+      {
+       "k": "opp_controls_none",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_direct_always"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "trap_of_darkness": {
+   "Trap of Darkness": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "lp_max",
+       "n": 3000
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 1000
+      }
+     ],
+     "acts": [
+      {
+       "k": "copy_gy_normal_trap"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "twin_headed_behemoth": {
+   "Twin-Headed Behemoth": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_destroyed_this_turn"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_self_gy"
+      },
+      {
+       "k": "self_set_atk_def",
+       "n": 1000,
+       "link": "if_done"
+      }
+     ],
+     "limits": [
+      {
+       "k": "once_duel"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "union_attack": {
+   "Union Attack": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "main1"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "target_gain_others_atk"
+      },
+      {
+       "k": "target_no_battle_damage_turn"
+      },
+      {
+       "k": "others_cannot_attack_turn"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "wandering_mummy": {
+   "Wandering Mummy": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_set"
+      },
+      {
+       "k": "shuffle_facedown_monsters"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "weather_report": {
+   "Weather Report": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "flip"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_all",
+       "side": "both",
+       "zone": "st",
+       "faceup": true,
+       "names": [
+        "Swords of Revealing Light"
+       ],
+       "codes": [
+        72302403
+       ],
+       "to": "destroy",
+       "filter": "face-up \"Swords of Revealing Light\" on the field"
+      },
+      {
+       "k": "extra_battle_phase",
+       "link": "if_done"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "agent_of_force_mars": {
+   "The Agent of Force - Mars": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_unaffected_by",
+       "kind": "spell"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "field_named",
+       "name": "The Sanctuary in the Sky",
+       "code": 56433456
+      },
+      {
+       "k": "lp_higher"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_stat_lp_difference"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "amazoness_archers_effect": {
+   "Amazoness Archers": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "amazoness_archers_attack"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "position_all_noflip",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "to": "attack",
+       "position": "face-up Attack Position",
+       "filter": "monsters your opponent controls"
+      },
+      {
+       "k": "stat_mod_all_perm",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "n": 500,
+       "sign": "minus",
+       "stat": "ATK",
+       "filter": "all face-up monsters your opponent controls"
+      },
+      {
+       "k": "must_attack_all_turn",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "filter": "all face-up monsters your opponent controls"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "amazoness_village": {
+   "Amazoness Village": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "stat_mod_aura",
+       "setcode": 4,
+       "stat": "ATK",
+       "n": 200,
+       "sign": "plus",
+       "filter": "\"Amazoness\" monsters"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "sel_destroyed_to_gy",
+       "kind": "monster",
+       "setcode": 4,
+       "filter": "\"Amazoness\" monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_deck_level_le_destroyed",
+       "kind": "monster",
+       "setcode": 4,
+       "filter": "\"Amazoness\" monster"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "archlord_zerato": {
+   "Archlord Zerato": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "field_named",
+       "name": "The Sanctuary in the Sky",
+       "code": 56433456
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_tribute_named_hand_if",
+       "names": [
+        "Zera the Mant"
+       ],
+       "codes": [
+        66073051
+       ]
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "field_named",
+       "name": "The Sanctuary in the Sky",
+       "code": 56433456
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_hand",
+       "n": 1,
+       "kind": "monster",
+       "attr": "LIGHT",
+       "filter": "1 LIGHT monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_all_monsters",
+       "side": "opp"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "armed_dragon_lv7": {
+   "Armed Dragon LV7": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [],
+     "limits": [
+      {
+       "k": "summon_by",
+       "board": 46384672,
+       "board_name": "Armed Dragon LV5"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "send_hand_monster_atk"
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_opp_atk_le_sent"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "autonomous_action_unit": {
+   "Autonomous Action Unit": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "equip_lp",
+       "n": 1500
+      }
+     ],
+     "acts": [
+      {
+       "k": "equip_revive_gy",
+       "side": "opp",
+       "zone": "gy",
+       "kind": "monster",
+       "position": "attack",
+       "filter": "monster in your opponent's GY"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "balloon_lizard": {
+   "Balloon Lizard": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "place_counter_self",
+       "n": 1
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroyed_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "damage_destroyer_per_counter",
+       "n": 400
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "bark_of_dark_ruler": {
+   "Bark of Dark Ruler": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "bark_damage_window"
+      }
+     ],
+     "costs": [
+      {
+       "k": "pay_lp_multiple",
+       "n": 100
+      }
+     ],
+     "acts": [
+      {
+       "k": "battling_opp_stat_down_paid"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "beast_union_damage": {
+   "Burning Beast": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_equip_proc",
+       "codes": [
+        85359414
+       ],
+       "names": [
+        "Freezing Beast"
+       ],
+       "old_rule": true,
+       "filter": "\"Freezing Beast\""
+      },
+      {
+       "k": "union_equipped_damage_destroy",
+       "kind": "st",
+       "faceup": true,
+       "filter": "face-up Spell/Trap"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ],
+   "Freezing Beast": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_equip_proc",
+       "codes": [
+        59364406
+       ],
+       "names": [
+        "Burning Beast"
+       ],
+       "old_rule": true,
+       "filter": "\"Burning Beast\""
+      },
+      {
+       "k": "union_equipped_damage_destroy",
+       "kind": "st",
+       "facedown": true,
+       "filter": "face-down Spell/Trap"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "berserk_gorilla_rules": {
+   "Berserk Gorilla": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_destroy_defense_pos"
+      },
+      {
+       "k": "self_must_attack"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "black_luster_soldier_envoy": {
+   "Black Luster Soldier - Envoy of the Beginning": [
+    {
+     "kind": "rule",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_chaos_light_dark"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "move_target",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "n": 1,
+       "to": "banish",
+       "filter": "1 monster on the field"
+      }
+     ],
+     "limits": [
+      {
+       "k": "self_no_attack"
+      },
+      {
+       "k": "hopt"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "battle_destroying"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "chain_attack_self"
+      }
+     ],
+     "limits": [
+      {
+       "k": "hopt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "blast_magician": {
+   "Blast Magician": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "spell_counter_per_spell_activation"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "remove_self_counters_destroy_atk",
+       "n": 700
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "bottomless_shifting_sand": {
+   "Bottomless Shifting Sand": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_end_phase_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "destroy_extreme_all",
+       "side": "both",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "extreme": "high",
+       "stat": "ATK",
+       "filter": "face-up monster(s)"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_mandatory"
+      },
+      {
+       "k": "hand_count",
+       "mode": "max",
+       "n": 4
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "destroy_self_battle"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "card_of_demise_draw": {
+   "Card of Demise": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "draw_until",
+       "n": 3
+      },
+      {
+       "k": "opp_no_damage_turn"
+      },
+      {
+       "k": "send_hand_end_phase"
+      }
+     ],
+     "limits": [
+      {
+       "k": "hopt"
+      },
+      {
+       "k": "no_ss"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "cave_dragon_rules": {
+   "Cave Dragon": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "cannot_normal_summon_if_control_monster"
+      },
+      {
+       "k": "self_cannot_attack_unless_other_race",
+       "race": "Dragon"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "cloning_token": {
+   "Cloning": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "summon_event",
+       "side": "opp",
+       "methods": [
+        "normal",
+        "flip"
+       ],
+       "kind": "monster",
+       "faceup": true,
+       "level_min": 1,
+       "filter": "a monster that has a Level"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "token_copy_summoned",
+       "token": 86871615
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "cybernetic_fusion_support": {
+   "Cybernetic Fusion Support": [
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [
+      {
+       "k": "lp_half"
+      }
+     ],
+     "acts": [
+      {
+       "k": "fusion_banish_materials_turn",
+       "race": "Machine"
+      }
+     ],
+     "limits": [
+      {
+       "k": "hopt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "dark_balter": {
+   "Dark Balter the Terrible": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "normal_spell_activated"
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 1000
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_effect_only"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_battle_destroyed_effects"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "dark_necrofear": {
+   "Dark Necrofear": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_proc_banish_sel_gy",
+       "n": 3,
+       "kind": "monster",
+       "race": "Fiend",
+       "filter": "Fiend monsters"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_gy_destroyed_by_opp"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "steal_equip_self_gy"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "dark_sage": {
+   "Dark Sage": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "must_be_ss_by_own_effect"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "time_wizard_called_right"
+      }
+     ],
+     "costs": [
+      {
+       "k": "tribute_sel",
+       "n": 1,
+       "codes": [
+        46986414
+       ],
+       "names": [
+        "Dark Magician"
+       ],
+       "filter": "\"Dark Magician\""
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_self_hand_deck_proper"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "ss_by_own_effect"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "search_spell"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "darkbishop_archfiend": {
+   "Darkbishop Archfiend": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "upkeep_lp_mandatory",
+       "n": 500
+      },
+      {
+       "k": "faceup_sel_targeted_dice_negate",
+       "kind": "monster",
+       "setcode": 69,
+       "filter": "an \"Archfiend\" monster",
+       "dice": [
+        1,
+        3,
+        6
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "desrook_terorking_revive": {
+   "Desrook Archfiend": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "archfiend_warden",
+       "n": 500,
+       "dice": [
+        3
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "own_sel_destroyed_to_gy",
+       "codes": [
+        35975813
+       ],
+       "names": [
+        "Terrorking Archfiend"
+       ],
+       "filter": "\"Terrorking Archfiend\""
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_self_hand_cost"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_event_monster",
+       "codes": [
+        35975813
+       ],
+       "names": [
+        "Terrorking Archfiend"
+       ],
+       "filter": "\"Terrorking Archfiend\""
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "element_doom": {
+   "Element Doom": [
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "field_monster_sel",
+       "kind": "monster",
+       "faceup": true,
+       "attr": "EARTH",
+       "filter": "a face-up EARTH monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_battle_destroyed_effects"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "battle_destroying"
+      },
+      {
+       "k": "field_monster_sel",
+       "kind": "monster",
+       "faceup": true,
+       "attr": "WIND",
+       "filter": "a face-up WIND monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_chain_attack"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "element_saurus": {
+   "Element Saurus": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_if_attr",
+       "attr": "FIRE",
+       "n": 500
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "field_monster_sel",
+       "kind": "monster",
+       "faceup": true,
+       "attr": "EARTH",
+       "filter": "a face-up EARTH monster"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "negate_battle_destroyed_effects"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "fiendish_engine_omega": {
+   "Fiendish Engine Ω": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "token_summon_attack",
+       "token": 82556059,
+       "filter": "Engine Token",
+       "race": "Machine",
+       "attr": "EARTH",
+       "l": 1,
+       "n": 200,
+       "d": 200
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk",
+       "n": 1000
+      },
+      {
+       "k": "destroy_self_end_phase"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "flint": {
+   "Flint": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "equip_atk_down",
+       "n": 300
+      },
+      {
+       "k": "equip_no_attack_no_position"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "equip_lost_target_destroyed"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "equip_self_target_sel"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "forgotten_temple": {
+   "Forgotten Temple of the Deep": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "name_always_treated_as",
+       "codes": [
+        22702055
+       ],
+       "names": [
+        "Umi"
+       ]
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "banish_target_return_end_phase",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "level_max": 4,
+       "races": [
+        "Fish",
+        "Sea Serpent",
+        "Aqua"
+       ],
+       "filter": "Level 4 or lower Fish, Sea Serpent, or Aqua monster"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "gemini_imps": {
+   "Gemini Imps": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_effect_makes_you_discard"
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_self_hand_cost"
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_effect"
+      },
+      {
+       "k": "draw",
+       "n": 1
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "guardian_kayest": {
+   "Guardian Kay'est": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "summon_needs_faceup_named",
+       "codes": [
+        95515060
+       ],
+       "names": [
+        "Rod of Silence - Kay'est"
+       ]
+      },
+      {
+       "k": "self_spell_immune"
+      },
+      {
+       "k": "self_ignore_battle_target"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "illusionist_fusion": {
+   "Summoner of Illusions": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "flip"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "tribute_other_effect"
+      },
+      {
+       "k": "ss_fusion_from_extra",
+       "link": "if_done"
+      },
+      {
+       "k": "destroy_moved_end_phase"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "insect_queen": {
+   "Insect Queen": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_per_field_race",
+       "race": "Insect",
+       "n": 200,
+       "include_self": true
+      },
+      {
+       "k": "tribute_monster_to_attack"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "end_phase_destroyed_battle_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "token_summon_attack",
+       "token": 91512836,
+       "filter": "Insect Monster Token",
+       "race": "Insect",
+       "attr": "EARTH",
+       "l": 1,
+       "n": 100,
+       "d": 100
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "juragedo": {
+   "Juragedo": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "quick"
+      },
+      {
+       "k": "battle_step"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "ss_self_from_hand"
+      },
+      {
+       "k": "recover",
+       "n": 1000,
+       "link": "if_done"
+      }
+     ],
+     "limits": [
+      {
+       "k": "hopt"
+      }
+     ],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "quick"
+      }
+     ],
+     "costs": [
+      {
+       "k": "tribute_self"
+      }
+     ],
+     "acts": [
+      {
+       "k": "atk_gain_other_target_opp_turn",
+       "n": 1000
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "kiryu_union": {
+   "Kiryu": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_generic",
+       "n": 900,
+       "codes": [
+        11321183
+       ],
+       "names": [
+        "Dark Blade"
+       ],
+       "filter": "\"Dark Blade\""
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "union_tribute_equipped_direct"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "legendary_ocean": {
+   "A Legendary Ocean": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "name_always_treated_as",
+       "codes": [
+        22702055
+       ],
+       "names": [
+        "Umi"
+       ]
+      },
+      {
+       "k": "stat_mod_aura",
+       "kind": "monster",
+       "attr": "WATER",
+       "stat": "ATK",
+       "n": 200,
+       "filter": "WATER monsters",
+       "sign": "plus"
+      },
+      {
+       "k": "stat_mod_aura",
+       "kind": "monster",
+       "attr": "WATER",
+       "stat": "DEF",
+       "n": 200,
+       "filter": "WATER monsters",
+       "sign": "plus"
+      },
+      {
+       "k": "level_down_aura",
+       "kind": "monster",
+       "attr": "WATER",
+       "n": 1,
+       "filter": "WATER monsters"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "minor_goblin_official": {
+   "Minor Goblin Official": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "activate_only_if_opp_lp_max",
+       "n": 3000
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_standby_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "damage",
+       "n": 500
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "mirror_of_yata": {
+   "Mirror of Yata": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "equip_spirit_may_not_return"
+      },
+      {
+       "k": "equip_destroy_substitute_battle"
+      }
+     ],
+     "limits": [
+      {
+       "k": "equip_only",
+       "filter": "a Spirit monster",
+       "kind": "monster",
+       "frame": "spirit"
+      }
+     ],
+     "others": []
+    }
+   ]
+  },
+  "necrovalley": {
+   "Necrovalley": [
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "stat_mod_aura",
+       "kind": "monster",
+       "setcode": 46,
+       "stat": "ATK",
+       "n": 500,
+       "filter": "\"Gravekeeper's\" monsters",
+       "sign": "plus"
+      },
+      {
+       "k": "stat_mod_aura",
+       "kind": "monster",
+       "setcode": 46,
+       "stat": "DEF",
+       "n": 500,
+       "filter": "\"Gravekeeper's\" monsters",
+       "sign": "plus"
+      },
+      {
+       "k": "gy_cannot_be_banished"
+      },
+      {
+       "k": "gy_effects_locked"
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "nuvia_the_wicked": {
+   "Nuvia the Wicked": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "normal_summoned_mandatory"
+      }
+     ],
+     "costs": [],
+     "acts": [
+      {
+       "k": "destroy_self_battle"
+      }
+     ],
+     "limits": [],
+     "others": []
+    },
+    {
+     "kind": "continuous",
+     "conds": [],
+     "costs": [],
+     "acts": [
+      {
+       "k": "self_atk_down_per_opp_monster",
+       "n": 200
+      }
+     ],
+     "limits": [],
+     "others": []
+    }
+   ]
+  },
+  "physical_double_token": {
+   "Physical Double": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "opp_turn"
+      }
+     ],
+     "acts": [
+      {
+       "k": "token_copy_target",
+       "token": 63442605
+      }
+     ]
+    }
+   ]
+  },
+  "pitch_dark_dragon": {
+   "Pitch-Dark Dragon": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "union_generic",
+       "n": 400,
+       "names": [
+        "Dark Blade"
+       ],
+       "codes": [
+        11321183
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "union_equip_pierce"
+      }
+     ]
+    }
+   ]
+  },
+  "ra_divine_beast": {
+   "The Winged Dragon of Ra": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "tribute_n_no_set",
+       "n": 3
+      },
+      {
+       "k": "summon_cannot_be_negated"
+      },
+      {
+       "k": "summon_no_response"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "summoned"
+      }
+     ],
+     "costs": [
+      {
+       "k": "pay_lp_down_to",
+       "n": 100
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_atk_def_lp_paid"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "costs": [
+      {
+       "k": "lp",
+       "n": 1000
+      }
+     ],
+     "acts": [
+      {
+       "k": "destroy_any_mon"
+      }
+     ]
+    }
+   ]
+  },
+  "revival_jam_revive": {
+   "Revival Jam": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby_mandatory"
+      },
+      {
+       "k": "marked_for_revival"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_self_gy_position",
+       "position": "defense"
+      }
+     ]
+    }
+   ]
+  },
+  "ryu_senshi": {
+   "Ryu Senshi": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "card_type_activated",
+       "card_type": "trap"
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 1000
+      }
+     ],
+     "acts": [
+      {
+       "k": "negate_effect"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "negate_targeting_card_type",
+       "card_type": "spell"
+      }
+     ]
+    }
+   ]
+  },
+  "second_goblin_union": {
+   "Second Goblin": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "union_generic",
+       "n": 0,
+       "names": [
+        "Giant Orc"
+       ],
+       "codes": [
+        73698349
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "union_equipped_change_position"
+      }
+     ]
+    }
+   ]
+  },
+  "silent_magician_lv4": {
+   "Silent Magician LV4": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "spell_counter_on_opp_draw",
+       "n": 5
+      },
+      {
+       "k": "self_atk_per_spell_counter",
+       "n": 500
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "standby"
+      },
+      {
+       "k": "self_spell_counters",
+       "n": 5
+      }
+     ],
+     "costs": [
+      {
+       "k": "send_self_mzone"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_filtered_proc",
+       "zone": "deck_hand",
+       "kind": "monster",
+       "names": [
+        "Silent Magician LV8"
+       ],
+       "ignore_condition": true,
+       "procedure": true,
+       "complete": true,
+       "filter": "1 \"Silent Magician LV8\" from your hand or Deck",
+       "codes": [
+        72443568
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "slifer_divine_beast": {
+   "Slifer the Sky Dragon": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "tribute_n_no_set",
+       "n": 3
+      },
+      {
+       "k": "summon_cannot_be_negated"
+      },
+      {
+       "k": "summon_no_response"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "any_special_summoned"
+      }
+     ],
+     "acts": [
+      {
+       "k": "send_self_gy_end_phase"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_atk_def_per_hand",
+       "n": 1000
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "summon_event",
+       "side": "opp",
+       "methods": [
+        "normal",
+        "special"
+       ],
+       "kind": "monster",
+       "faceup": true,
+       "pos": "attack",
+       "mandatory": true,
+       "filter": "a monster(s) in Attack Position"
+      }
+     ],
+     "acts": [
+      {
+       "k": "summoned_lose_atk_destroy_zero",
+       "n": 2000,
+       "side": "opp",
+       "pos": "attack"
+      }
+     ]
+    }
+   ]
+  },
+  "soul_exchange": {
+   "Soul Exchange": [
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "tribute_opp_target_turn"
+      }
+     ],
+     "limits": [
+      {
+       "k": "no_bp"
+      }
+     ]
+    }
+   ]
+  },
+  "sphinx_pyramid_summon": {
+   "Andro Sphinx": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Pyramid of Light"
+       ],
+       "codes": [
+        53569894
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_proc_pay_lp",
+       "n": 500
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss_gy"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "cannot_attack_special_summon_turn"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroys_defense_by_battle"
+      }
+     ],
+     "acts": [
+      {
+       "k": "damage_battle_target_half_stat",
+       "stat": "ATK"
+      }
+     ]
+    }
+   ],
+   "Sphinx Teleia": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Pyramid of Light"
+       ],
+       "codes": [
+        53569894
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_proc_pay_lp",
+       "n": 500
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_ss_gy"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "cannot_attack_special_summon_turn"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "destroys_defense_by_battle"
+      }
+     ],
+     "acts": [
+      {
+       "k": "damage_battle_target_half_stat",
+       "stat": "DEF"
+      }
+     ]
+    }
+   ]
+  },
+  "spirits_invitation": {
+   "Spirit's Invitation": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "returned_to_hand_sel",
+       "kind": "monster",
+       "frame": "spirit",
+       "mandatory": true,
+       "filter": "Spirit monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "opp_returns_own_monster"
+      }
+     ],
+     "others": [
+      {
+       "k": "upkeep",
+       "n": 500
+      }
+     ]
+    }
+   ]
+  },
+  "swords_concealing": {
+   "Swords of Concealing Light": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "activation_move_all",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "to": "facedown",
+       "verb": "change to face-down Defense Position",
+       "filter": "monsters your opponent controls"
+      },
+      {
+       "k": "lock_opp_positions"
+      },
+      {
+       "k": "destroy_self_nth_standby",
+       "n": 2
+      }
+     ]
+    }
+   ]
+  },
+  "tiki_curse": {
+   "Tiki Curse": [
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "trap_monster_effect",
+       "n": 1800,
+       "d": 1000,
+       "l": 4,
+       "race": "Rock",
+       "attr": "DARK"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "trap_monster_battle_destroy"
+      }
+     ]
+    }
+   ]
+  },
+  "toon_mermaid_extra": {
+   "Manga Ryu-Ran": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "must_ss_tribute",
+       "n": 2
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "opp_controls_sel",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "a face-up Toon monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "cannot_direct_attack"
+      },
+      {
+       "k": "attack_only_sel",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ]
+    }
+   ],
+   "Blue-Eyes Toon Dragon": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "must_ss_tribute",
+       "n": 2
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "opp_controls_sel",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "a face-up Toon monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "cannot_direct_attack"
+      },
+      {
+       "k": "attack_only_sel",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ]
+    }
+   ],
+   "Toon Mermaid": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "must_ss_from_hand"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "opp_controls_sel",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "a face-up Toon monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "cannot_direct_attack"
+      },
+      {
+       "k": "attack_only_sel",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ]
+    }
+   ],
+   "Toon Dark Magician Girl": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "must_ss_tribute",
+       "n": 1
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "opp_controls_sel",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "a face-up Toon monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "cannot_direct_attack"
+      },
+      {
+       "k": "attack_only_sel",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ]
+    }
+   ],
+   "Toon Summoned Skull": [
+    {
+     "kind": "rule",
+     "conds": [
+      {
+       "k": "control_named",
+       "names": [
+        "Toon World"
+       ],
+       "codes": [
+        15259703
+       ]
+      }
+     ],
+     "acts": [
+      {
+       "k": "must_ss_tribute",
+       "n": 1
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "opp_controls_sel",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "a face-up Toon monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "cannot_direct_attack"
+      },
+      {
+       "k": "attack_only_sel",
+       "kind": "monster",
+       "faceup": true,
+       "frame": "toon",
+       "filter": "face-up Toon monsters"
+      }
+     ]
+    }
+   ]
+  },
+  "tower_of_babel": {
+   "Tower of Babel": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "spell_counter_on_spell_resolve",
+       "n": 4
+      },
+      {
+       "k": "destroy_self_at_spell_counters_damage",
+       "n": 4,
+       "d": 3000
+      }
+     ]
+    }
+   ]
+  },
+  "triangle_ecstasy_spark": {
+   "Triangle Ecstasy Spark": [
+    {
+     "kind": "activated",
+     "acts": [
+      {
+       "k": "set_atk_all_turn",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "names": [
+        "Harpie Lady Sisters"
+       ],
+       "codes": [
+        12206212
+       ],
+       "n": 2700,
+       "filter": "face-up \"Harpie Lady Sisters\" you control"
+      },
+      {
+       "k": "opp_cannot_activate_traps_turn"
+      },
+      {
+       "k": "negate_opp_trap_effects_turn"
+      }
+     ]
+    }
+   ]
+  },
+  "tyrant_dragon": {
+   "Tyrant Dragon": [
+    {
+     "kind": "continuous",
+     "conds": [
+      {
+       "k": "opp_controls_sel",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "filter": "a monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "self_extra_attack_one"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "negate_targeting_card_type",
+       "card_type": "trap"
+      }
+     ]
+    },
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "gy_ss_extra_tribute",
+       "race": "Dragon",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  "ultimate_obedient_fiend": {
+   "Ultimate Obedient Fiend": [
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_cannot_attack_unless_alone"
+      },
+      {
+       "k": "negate_effects_destroyed_by_battle"
+      }
+     ]
+    }
+   ]
+  },
+  "vampire_genesis": {
+   "Vampire Genesis": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "must_ss_banish_sel",
+       "side": "you",
+       "zone": "mzone",
+       "kind": "monster",
+       "faceup": true,
+       "names": [
+        "Vampire Lord"
+       ],
+       "codes": [
+        53839837
+       ],
+       "n": 1,
+       "filter": "1 face-up \"Vampire Lord\" you control"
+      }
+     ],
+     "limits": [
+      {
+       "k": "cannot_normal"
+      }
+     ]
+    },
+    {
+     "kind": "activated",
+     "costs": [
+      {
+       "k": "discard_sel",
+       "kind": "monster",
+       "race": "Zombie",
+       "n": 1,
+       "filter": "Zombie monster"
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_gy_lower_level_than_discard",
+       "kind": "monster",
+       "race": "Zombie",
+       "filter": "Zombie monster"
+      }
+     ],
+     "limits": [
+      {
+       "k": "opt"
+      }
+     ]
+    }
+   ]
+  },
+  "vampires_curse": {
+   "Vampire's Curse": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "each_standby"
+      },
+      {
+       "k": "battle_destroyed_last_turn"
+      }
+     ],
+     "costs": [
+      {
+       "k": "lp",
+       "n": 500
+      }
+     ],
+     "acts": [
+      {
+       "k": "ss_self_gy_gain_atk",
+       "n": 500
+      }
+     ]
+    }
+   ]
+  },
+  "viser_des": {
+   "Viser Des": [
+    {
+     "kind": "activated",
+     "conds": [
+      {
+       "k": "normal_summoned_mandatory"
+      }
+     ],
+     "acts": [
+      {
+       "k": "set_card_target",
+       "side": "opp",
+       "zone": "mzone",
+       "kind": "monster",
+       "filter": "1 monster your opponent controls"
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "self_indes_while_card_target"
+      },
+      {
+       "k": "destroy_card_target_nth_standby",
+       "n": 3
+      }
+     ]
+    }
+   ]
+  },
+  "zombie_tiger_union": {
+   "Zombie Tiger": [
+    {
+     "kind": "rule",
+     "acts": [
+      {
+       "k": "union_generic",
+       "n": 500,
+       "names": [
+        "Decayed Commander"
+       ],
+       "codes": [
+        10209545
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "continuous",
+     "acts": [
+      {
+       "k": "union_equipped_destroys_random_discard"
       }
      ]
     }

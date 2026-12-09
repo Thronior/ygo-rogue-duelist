@@ -17,6 +17,21 @@ export function cleanChat(value,max=CHAT_MAX){
 }
 export const cleanName=value=>cleanChat(value,CHAT_NAME_MAX);
 export const validChatId=id=>typeof id==='string'&&ID.test(id);
+// Spectator chat (user, 2026-12-08). A room hub numbers its spectators 1..WATCH_MAX (multiplayer/cloudflare/hub.mjs)
+// and sends a spectator's line with `watch: number` instead of `seat`. Inside the chat a spectator is the sender
+// SPECTATOR_SEAT + number (101..108), so player seats (0-3) and spectators never collide; mute and dedupe work alike.
+export const SPECTATOR_SEAT=100,WATCH_MAX=8;
+export const spectatorSeat=n=>Number.isInteger(n)&&n>=1&&n<=WATCH_MAX?SPECTATOR_SEAT+n:null;
+export const isSpectatorSeat=seat=>Number.isInteger(seat)&&seat>SPECTATOR_SEAT&&seat<=SPECTATOR_SEAT+WATCH_MAX;
+export const spectatorNumber=seat=>isSpectatorSeat(seat)?seat-SPECTATOR_SEAT:null;
+export const validSender=seat=>Number.isInteger(seat)&&seat>=0&&seat<=3||isSpectatorSeat(seat);
+// The sender of a line from a room hub: a player's seat, or a spectator (never both). The hub sets these from the
+// socket; anything else is no sender at all.
+export function hubChatSender(m){
+ if(!m||typeof m!=='object'||Array.isArray(m))return null;
+ if(m.watch===undefined)return Number.isInteger(m.seat)&&m.seat>=0&&m.seat<=3?m.seat:null;
+ return m.seat===undefined?spectatorSeat(m.watch):null;
+}
 let counter=0;
 export function newChatId(){counter=(counter+1)%1e6;return (Date.now().toString(36)+counter.toString(36)+Math.random().toString(36).slice(2,6)).slice(0,24).replace(/[^A-Za-z0-9]/g,'x');}
 // A chat frame from the partner (Tag) or the hub (Draft, Collector). Anything that is not exactly this shape is dropped:
@@ -39,18 +54,19 @@ export class ChatRate {
  take(now=Date.now()){if(this.at)this.tokens=Math.min(this.burst,this.tokens+(now-this.at)/this.every);this.at=now;if(this.tokens<1)return false;this.tokens-=1;return true}
  wait(now=Date.now()){const tokens=this.at?Math.min(this.burst,this.tokens+(now-this.at)/this.every):this.tokens;return tokens>=1?0:Math.ceil((1-tokens)*this.every)}
 }
-// One room's messages: newest last, at most CHAT_LOG, each {id, seat, mine, text, at, pending}. Seats are whole numbers
-// from the server or the room (never from a message), names are looked up from the room when drawn.
+// One room's messages: newest last, at most CHAT_LOG, each {id, seat, mine, text, at, pending, team}. Seats are whole
+// numbers from the server or the room (never from a message): 0-3 for players, SPECTATOR_SEAT + n for spectators.
+// Names are looked up from the room when drawn. team: a 2v2 team line (only the sender's team got it).
 export class ChatLog {
  constructor(limit=CHAT_LOG){this.limit=limit;this.items=[];this.muted=new Set()}
  has(id,seat){return this.items.some(m=>m.id===id&&m.seat===seat)}
- add({id,seat,text,at=Date.now(),mine=false,pending=false}){
-  if(!validChatId(id)||!Number.isInteger(seat)||seat<0||seat>3)return null;
+ add({id,seat,text,at=Date.now(),mine=false,pending=false,team=false}){
+  if(!validChatId(id)||!validSender(seat))return null;
   const clean=cleanChat(text);if(!clean)return null;
   const known=this.items.find(m=>m.id===id&&m.seat===seat);
   if(known){if(known.pending&&!pending)known.pending=false;return null}
   if(!mine&&this.muted.has(seat))return null;
-  const item={id,seat,mine:!!mine,text:clean,at:Number.isFinite(at)?at:Date.now(),pending:!!pending};
+  const item={id,seat,mine:!!mine,text:clean,at:Number.isFinite(at)?at:Date.now(),pending:!!pending,...(team===true?{team:true}:{})};
   this.items.push(item);this.items.sort((a,b)=>a.at-b.at);if(this.items.length>this.limit)this.items.splice(0,this.items.length-this.limit);
   return item;
  }

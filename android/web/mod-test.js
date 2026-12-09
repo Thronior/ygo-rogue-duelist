@@ -1,0 +1,118 @@
+// Testing a mod from the Mod Maker (docs/modding/DESIGN.md, Dec 7 2026). "Test in game" in the Maker opens the game with
+// "?modtest" and sends the mod's ZIP by postMessage. After the player agrees, the game restarts with only that mod (and
+// installed mods it needs), on a test save of its own, uploading nothing. "Test in game" again sends the new version and
+// the game restarts with it; the game sends its start and its errors back to the Maker.
+// The test lives in IndexedDB "ygo-mod-test" under a token kept in sessionStorage, so it belongs to this tab only.
+import {readZip} from './mod-zip.js';
+import {inspectMod,describeMod,modIcon} from './mod-format.js';
+
+const DB='ygo-mod-test',TOKEN='ygo-mod-test',KEEP=7*864e5,MAX_LOGS=60;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const testRequested=()=>new URLSearchParams(globalThis.location?.search||'').has('modtest');
+
+function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{r.result.createObjectStore('tests');r.result.createObjectStore('saves')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function op(store,mode,fn){const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction(store,mode),q=fn(tx.objectStore(store));tx.oncomplete=()=>{d.close();resolve(q?.result)};tx.onerror=()=>{d.close();reject(tx.error)}})}
+const token=()=>{try{return sessionStorage.getItem(TOKEN)}catch{return null}};
+
+// The test this tab runs, or null.
+export async function currentTest(){const t=token();return t?(await op('tests','readonly',s=>s.get(t)))||null:null}
+
+// The test's own save. Its first start reads a copy of the normal save (never writes it), or starts a new save.
+export const testSave={
+ async load(test){
+  const saved=await op('saves','readonly',s=>s.get(test.token));if(saved!==undefined)return saved;
+  if(test.fresh)return '{}';
+  return globalThis.ShadowNative?await ShadowNative.load():localStorage.getItem('shadow-run-mobile')||'{}';
+ },
+ store:(test,data)=>op('saves','readwrite',s=>s.put(data,test.token)).then(()=>true),
+};
+
+// ---- Asking the player -----------------------------------------------------------------------------------------------
+function overlay(html){
+ let el=document.querySelector('.mod-test-wait');
+ if(!el){el=document.createElement('div');el.className='mod-test-wait';document.body.append(el)}
+ el.innerHTML=`<div class="mod-test-box mod-manager">${html}</div>`;return el;
+}
+const closeOverlay=()=>document.querySelector('.mod-test-wait')?.remove();
+const reply=(origin,message)=>{try{window.opener?.postMessage(message,origin)}catch{}};
+function leaveTest(){
+ try{sessionStorage.removeItem(TOKEN)}catch{}
+ const url=new URL(location.href);url.searchParams.delete('modtest');location.replace(url.href);
+}
+async function forgetOld(keep){
+ const now=Date.now(),tests=await op('tests','readonly',s=>s.getAll()),old=tests.filter(t=>t.token!==keep&&now-t.at>KEEP).map(t=>t.token);
+ for(const t of old){await op('tests','readwrite',s=>s.delete(t));await op('saves','readwrite',s=>s.delete(t))}
+}
+// scenario: the Maker's "Test in a duel" setup (mod-test-duel.js), or null for a plain test. Kept as plain JSON, 64 KB at most.
+const cleanScenario=s=>{try{const text=JSON.stringify(s??null);return text.length<65536&&s&&typeof s==='object'?JSON.parse(text):null}catch{return null}};
+async function startTest(info,files,origin,test,fresh=false,scenario=null){
+ const t=test?.token||(crypto.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`);
+ const record={id:info.manifest.id,manifest:info.manifest,files,code:info.code,hash:info.hash,size:info.size,enabled:true,trusted:true,order:1e6,installedAt:Date.now()};
+ await op('tests','readwrite',s=>s.put({token:t,origin,fresh:test?test.fresh:fresh,at:Date.now(),record,scenario:cleanScenario(scenario)},t));
+ try{sessionStorage.setItem(TOKEN,t)}catch{}
+ await forgetOld(t).catch(()=>{});
+ location.reload();
+}
+const iconTag=(files,manifest)=>{const blob=modIcon(files,manifest);return blob?`<img class="mod-icon" src="${URL.createObjectURL(blob)}" alt="">`:''};
+// test: the running test when a new version arrives (keeps its save), or null for the first start.
+function ask(info,files,origin,test,scenario=null){
+ const {manifest,code}=info;
+ const box=overlay(`<h2>Test a mod</h2>
+  <p class="mod-head">${iconTag(files,manifest)}<span>The Mod Maker at <b>${esc(origin)}</b> wants to test <b>${esc(manifest.name)}</b> v${esc(manifest.version)}${manifest.author?' by '+esc(manifest.author):''}.</span></p>
+  <p class="muted">${esc(describeMod(files).join(' · ')||'No changes found.')}</p>
+  ${code.length?`<div class="mod-warning"><b>This mod contains code.</b><p>Code can do anything the game can do on this device, including reading and changing your save. Only test it if you trust where it comes from.</p><p class="muted">${esc(code.slice(0,8).join(', '))}${code.length>8?'…':''}</p></div>`:''}
+  <p>The test uses a save of its own and uploads nothing. Your normal save is not changed, and installed mods are off during the test.</p>
+  ${test?'':`<label class="mod-test-choice"><input type="radio" name="mod-test-save" value="copy" checked> Start from a copy of my save</label>
+  <label class="mod-test-choice"><input type="radio" name="mod-test-save" value="fresh"> Start from a new save</label>`}
+  <div class="actions"><button class="primary" data-test="start">${test?'Restart with this version':'Start the test'}</button><button data-test="leave">${test?'Keep the current version':'Play without it'}</button></div>`);
+ box.querySelector('[data-test=start]').onclick=async e=>{
+  e.currentTarget.disabled=true;
+  try{await startTest(info,files,origin,test,box.querySelector('[name=mod-test-save]:checked')?.value==='fresh',scenario)}
+  catch(error){e.currentTarget.disabled=false;reply(origin,{type:'ygo-mod-test-error',message:error.message});alert(error.message)}
+ };
+ box.querySelector('[data-test=leave]').onclick=()=>test?closeOverlay():leaveTest();
+}
+async function received(e,test){
+ try{
+  const files=await readZip(e.data.zip),info=await inspectMod(files);
+  // A new version of the same mod with no new code file restarts at once; anything else is asked again.
+  const known=new Set(test?.record.code||[]);
+  if(test&&info.manifest.id===test.record.id&&info.code.every(p=>known.has(p)))await startTest(info,files,test.origin,test,false,e.data.scenario);
+  else ask(info,files,e.origin,test,e.data.scenario);
+ }catch(error){
+  reply(e.origin,{type:'ygo-mod-test-error',message:error.message});
+  if(!test)overlay(`<h2>Mod test</h2><p class="mod-note warn">${esc(error.message)}</p><p>Waiting for the Mod Maker…</p><div class="actions"><button data-test="leave">Play without it</button></div>`).querySelector('[data-test=leave]').onclick=leaveTest;
+ }
+}
+const whenReady=fn=>document.body?fn():document.addEventListener('DOMContentLoaded',fn,{once:true});
+
+// No test yet: wait for the Maker's mod. Never resolves (the game restarts with the test, or without "?modtest").
+export function waitForTest(){
+ return new Promise(()=>whenReady(()=>{
+  const opener=window.opener;
+  const box=overlay(`<h2>Mod test</h2><p>${opener?'Waiting for the Mod Maker…':'Open this page with "Test in game" in the Mod Maker.'}</p><div class="actions"><button data-test="leave">Play without it</button></div>`);
+  box.querySelector('[data-test=leave]').onclick=leaveTest;
+  if(!opener)return;
+  const hello=()=>{try{opener.postMessage({type:'ygo-mod-test-ready',protocol:1},'*')}catch{}};
+  hello();const timer=setInterval(hello,1000);setTimeout(()=>clearInterval(timer),60000);
+  addEventListener('message',e=>{if(e.source===opener&&e.data?.type==='ygo-mod-test'){clearInterval(timer);received(e,null)}});
+ }));
+}
+
+// A test is running: show it, take new versions from the same Maker, and send the Maker what happens.
+export function watchTest(test){
+ let logs=0;
+ const log=message=>{if(logs++<MAX_LOGS)reply(test.origin,{type:'ygo-mod-test-log',message:String(message).slice(0,800)})};
+ addEventListener('error',e=>log(e.message||'An error happened.'));
+ addEventListener('unhandledrejection',e=>log(e.reason?.message||String(e.reason)));
+ addEventListener('message',e=>{if(e.source===window.opener&&e.origin===test.origin&&e.data?.type==='ygo-mod-test')received(e,test)});
+ whenReady(()=>{
+  const el=document.createElement('div');el.className='mod-test-banner';
+  el.textContent=`Testing ${test.record.manifest.name} v${test.record.manifest.version} · test save · nothing uploaded`;
+  document.body.append(el);
+ });
+}
+// The game finished starting: tell the Maker, with any problem the mod has.
+export function reportTest(test,problems){
+ reply(test.origin,{type:'ygo-mod-test-started',name:test.record.manifest.name,version:test.record.manifest.version,problems});
+}

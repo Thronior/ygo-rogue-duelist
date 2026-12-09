@@ -66,7 +66,7 @@ async function route(request,env){
  if(path.startsWith('/v2/draft/')&&request.method==='POST')return env.DRAFT.get(env.DRAFT.idFromName('draft-v1')).fetch(request);
  if(path.startsWith('/v2/collector/')&&request.method==='POST')return env.COLLECTOR.get(env.COLLECTOR.idFromName('collectors-v1')).fetch(request);
  if(path==='/v2/relay'&&request.headers.get('Upgrade')?.toLowerCase()==='websocket')return env.ROOMS.get(env.ROOMS.idFromName('rooms-v1')).fetch(request);
- if(request.method!=='POST'||!/^\/v2\/(create|join|list|started|poll|signal|leave|fallback)$/.test(path))return reply(404,{error:'Unknown room operation.'});
+ if(request.method!=='POST'||!/^\/v2\/(create|join|list|started|poll|signal|leave|fallback|watch)$/.test(path))return reply(404,{error:'Unknown room operation.'});
  return env.ROOMS.get(env.ROOMS.idFromName('rooms-v1')).fetch(request);
 }
 export class RoomRegistry {
@@ -111,11 +111,14 @@ export class RoomRegistry {
    }
    if(new URL(request.url).pathname==='/v3/hub'){
     const parts=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(x=>x.trim());
-    const code=parts.find(x=>x.startsWith('room.'))?.slice(5),token=parts.find(x=>x.startsWith('auth.'))?.slice(5);
-    const room=this.registry.rooms.get(code),seat=room?.tokens.indexOf(token);
+    const code=parts.find(x=>x.startsWith('room.'))?.slice(5),token=parts.find(x=>x.startsWith('auth.'))?.slice(5),watch=parts.find(x=>x.startsWith('watch.'))?.slice(6);
+    const room=this.registry.rooms.get(code),headers=new Headers(request.headers);headers.delete('X-Seat');headers.delete('X-Watch');
+    // A spectator holds the room's watch key (registry.mjs watchTicket), never a seat token, and does not keep the room alive.
+    if(watch&&!token){if(!room?.watch||watch!==room.watch||Date.now()-room.touched>=86400000)return reply(403,{error:'Invalid hub session.'});headers.set('X-Watch','1');return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request,{headers}))}
+    const seat=room?.tokens.indexOf(token);
     if(!token||!room||seat<0||Date.now()-room.touched>=86400000)return reply(403,{error:'Invalid hub session.'});
-    room.touched=Date.now();
-    return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request,{headers:{...Object.fromEntries(request.headers),'X-Seat':String(seat)}}));
+    room.touched=Date.now();headers.set('X-Seat',String(seat));
+    return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request,{headers}));
    }
    if(new URL(request.url).pathname.endsWith('/relay')){
     const parts=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(x=>x.trim());

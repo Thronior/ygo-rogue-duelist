@@ -24,8 +24,11 @@ export class TagPeer {
   if(saved)try{return await this.open(await this.request('join',{code:room,resumeToken:saved}))}catch(error){if(error.status!==400||!/cannot resume/i.test(error.message))throw error;localStorage.removeItem(key)}
   // The join id stays until a join is answered, so a retry after a lost answer gets the same seat back.
   const idKey=this.endpoint+':tag-join:'+room,joinId=localStorage.getItem(idKey)||crypto.randomUUID();localStorage.setItem(idKey,joinId);
-  let session;try{session=await this.request('join',{code:room,joinId})}catch(error){if(error.status&&error.status<500)localStorage.removeItem(idKey);throw error}
-  localStorage.removeItem(idKey);return this.open(session);
+  // watch:true (user, 2026-12-07): a full room answers with a spectator ticket instead of an error (spectate-ui.js).
+  let session;try{session=await this.request('join',{code:room,joinId,watch:true})}catch(error){if(error.status&&error.status<500)localStorage.removeItem(idKey);throw error}
+  localStorage.removeItem(idKey);
+  if(session.spectate){const error=Error('This room is full. Watching it instead.');error.spectate={kind:'tag',code:session.code,key:session.watch,endpoint:this.endpoint};throw error}
+  return this.open(session);
  }
  async open(session){
   this.closed=false;Object.assign(this,session);localStorage.setItem(this.endpoint+':tag:'+this.code,this.token);await globalThis.flushDesktopStorage?.();
@@ -49,12 +52,22 @@ export class TagPeer {
   // A partner's frames pass through the hub as they were sent: parsed without prototype keys, and only objects.
   let packet;try{packet=parseRemote(text)}catch{return}
   if(!packet||typeof packet!=='object'||Array.isArray(packet))return;
-  if(packet.hub==='welcome'){if(packet.peer)this.announce();else if(!this.directUp)this.linkDown();return}
+  // chat:1: the hub carries spectator chat (user, 2026-12-08); chatLog: what spectators said before this connect.
+  if(packet.hub==='welcome'){this.hubChat=packet.chat===1;if(this.hubChat&&Array.isArray(packet.chatLog))this.onHubChat?.(packet.chatLog,true);if(packet.watchers)this.onWatchers?.({count:packet.watchers,need:true});if(packet.peer)this.announce();else if(!this.directUp)this.linkDown();return}
+  // A spectator's chat line (hub.mjs TagHub.chat). The hub drops partner frames that carry a "hub" key, so this is the hub's.
+  if(packet.hub==='chat'){this.onHubChat?.([packet],false);return}
+  // Spectators on the room hub (hub.mjs TagHub): how many, and whether they need everything again (tag-session.js).
+  if(packet.hub==='watchers'){this.onWatchers?.(packet);return}
   if(packet.hub==='peer'){if(packet.online)this.announce();else if(!this.directUp)this.linkDown();return}
   if(packet.sig){this.signal(packet.sig);return}
   if(packet.hub==='admin'){this.onAdmin?.(packet.action);return}
   this.frame(packet);
  }
+ // What spectators see, from the host only: the hub passes {"watch":...} frames to spectator sockets and nobody else.
+ // Best effort: a spectator that misses one asks for everything again.
+ watchSend(data){try{return !!this.hub?.send(JSON.stringify({watch:data}))}catch{return false}}
+ // This player's own chat line, copied to the room hub for spectators (only a hub that said chat:1 takes it).
+ chatSend(frame){try{return !!(this.hubChat&&this.hub?.send(JSON.stringify({t:'chat',id:frame.id,seq:frame.seq,text:frame.text})))}catch{return false}}
  // The host's answer to the room tool; the hub keeps it and never forwards it.
  adminReport(report){try{this.hub?.send(JSON.stringify({adminReport:report}))}catch{}}
  announce(){this.hub?.send(JSON.stringify({l:this.sid,to:this.peerSid}))}

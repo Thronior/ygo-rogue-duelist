@@ -11,7 +11,7 @@ const ox=Array(40).fill(id('Battle Ox')),bug=Array(40).fill(id('Man-Eater Bug'))
 // Plays on with the policy, keeping every cue, until the relic asks or the turn limit passes.
 const play=relics=>{e.start(ox,bug,8000,8000,5,3,[],[],script(relics));const seen=[];for(let i=0;i<300&&e.pending&&e.turn<=6;i++){const asked=e.visuals.splice(0).filter(c=>c.kind==='relic-ask');seen.push(...asked);if(asked.length)return {seen,prompt:e.pending};e.respond(e.auto())}return {seen,prompt:null}};
 const {seen,prompt}=play(['mind_reader']);
-assert.deepEqual(seen,[{kind:'relic-ask',relic:'mind_reader'}],'Mind Reader sends one cue');
+assert.deepEqual(seen,[{kind:'relic-ask',relic:'mind_reader',player:0}],'Mind Reader sends one cue');
 assert.equal(prompt?.player,0,'the prompt is yours');assert.equal(prompt?.type,M.SELECT_CARD,'and it is waiting right after the cue');
 assert.deepEqual(play(['scarab']).seen,[],'a relic with no prompt sends none');
 // The prompt names its relic itself, whatever the motion settings (Discord, Deds, 2026-11-21).

@@ -1,4 +1,5 @@
 import {rewardIcon} from './reward-icons.js';
+import {loadoutCharacter,loadoutUnlocked,loadoutSelector} from './loadouts.js';
 import {RANDOM_PACK} from './random-cards.js';
 import {relicEyeIcon} from './relic-eye-icon.js';
 import {floppyIcon,deckSlots,slotFromDeck,deckFromSlot,withSlot,deckSlotsMarkup,saveOverMarkup} from './deck-slots.js';
@@ -45,6 +46,7 @@ import {relicCard,relicLedger,permanentCurseEntries,fusionHint} from './relic-in
 import {TagSession} from './tag-session.js';
 import {listingFields,listingBody,RoomBrowser,LIST_REFRESH} from './room-list.js';
 import {replayVersion} from './replay-version.js';
+import {roomVersion} from './mod-loader.js';
 import * as juice from './juice.js';
 import * as keeperTalk from './shopkeeper-talk.js';
 import {ownedBadge} from './shop-badges.js';
@@ -89,9 +91,9 @@ export class TagUI {
  // Card records by id: deck and trade views look cards up inside filters and sorts.
  cardById(id){if(this.cardIndex?.source!==this.content.cards)this.cardIndex={source:this.content.cards,byId:new Map(this.content.cards.map(c=>[c.id,c]))};return this.cardIndex.byId.get(id)}
 
- constructor({spinOff=()=>false,sound=()=>{},tickSound=()=>{},stopTick=()=>{},root,content,profile,backend,image,inspect,inspectPack,dialog,showRewards,showScorecard,openPacks,onGoldenCards=()=>{},onDuel,onExit,onBack=async()=>{},onView=()=>{},onStatus=()=>{},sleeve=()=>null,randomCards=null,onRunMark=()=>{}}){
+ constructor({spinOff=()=>false,sound=()=>{},tickSound=()=>{},stopTick=()=>{},root,content,profile,backend,image,inspect,inspectPack,dialog,showRewards,showScorecard,openPacks,onGoldenCards=()=>{},onDuel,onExit,onBack=async()=>{},onView=()=>{},onStatus=()=>{},sleeve=()=>null,randomCards=null,onRunMark=()=>{},onSpectate=()=>{}}){
 
-  Object.assign(this,{spinOff,sound,tickSound,stopTick,root,content,profile,backend,image,inspect,inspectPack,dialog,showRewards,showScorecard,openPacks,onGoldenCards,onDuel,onExit,onBack,onView,onStatus,sleeve,randomCards,onRunMark});this.desktop=!!new URLSearchParams(location.search).get('desktop');this.screen='select';this.joinCode='';this.character=profile.unlocked[0]??0;this.level=rememberedLevel(profile,this.character);this.tab='deck';this.deckFilter='All';this.deckSort=savedDeckSort(TAG_DECK_SORTS);this.deckStatus=savedDeckStatus();this.packQueue=Promise.resolve();this.selection=new Set();this.status='';this.working=false;this.alive=true;
+  Object.assign(this,{spinOff,sound,tickSound,stopTick,root,content,profile,backend,image,inspect,inspectPack,dialog,showRewards,showScorecard,openPacks,onGoldenCards,onDuel,onExit,onBack,onView,onStatus,sleeve,randomCards,onRunMark,onSpectate});this.desktop=!!new URLSearchParams(location.search).get('desktop');this.screen='select';this.joinCode='';this.character=profile.unlocked[0]??0;this.level=rememberedLevel(profile,this.character);this.tab='deck';this.deckFilter='All';this.deckSort=savedDeckSort(TAG_DECK_SORTS);this.deckStatus=savedDeckStatus();this.packQueue=Promise.resolve();this.selection=new Set();this.status='';this.working=false;this.alive=true;
 
   this.click=e=>{const el=e.target.closest('[data-tag]');if(!el||!this.alive)return;e.stopImmediatePropagation();if(this.dragged)return;if(el.dataset.tag==='character')this.sound('flip',.25);else if(el.dataset.tag==='start')this.sound('activate',.4);this.action(el.dataset.tag,el).catch(error=>this.error(error))};
 
@@ -333,7 +335,7 @@ export class TagUI {
  redrawRooms(){const list=this.root.querySelector('.room-list');if(list&&this.roomBrowser)list.outerHTML=this.roomBrowser.markup(this.content,'data-tag')}
  async loadRooms(){
   if(this.roomsLoading)return;this.roomsLoading=true;clearTimeout(this.roomsTimer);
-  try{const endpoint=(await this.endpoint()).replace(/\/$/,''),response=await fetch(endpoint+'/v2/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:replayVersion}),signal:AbortSignal.timeout(10000)}),data=await response.json();if(!response.ok)throw Error(data.error||'Room list unavailable.');(this.roomBrowser??=new RoomBrowser()).update(Array.isArray(data.rooms)?data.rooms:[])}
+  try{const endpoint=(await this.endpoint()).replace(/\/$/,''),response=await fetch(endpoint+'/v2/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:roomVersion(replayVersion),watch:true}),signal:AbortSignal.timeout(10000)}),data=await response.json();if(!response.ok)throw Error(data.error||'Room list unavailable.');(this.roomBrowser??=new RoomBrowser()).update(Array.isArray(data.rooms)?data.rooms:[])}
   catch(error){(this.roomBrowser??=new RoomBrowser()).update(error instanceof Error?error:Error(String(error)))}
   finally{this.roomsLoading=false}
   if(this.screen!=='join'||this.session)return;
@@ -356,7 +358,7 @@ export class TagUI {
 
  }
 
- chosenVariant(){const alternate=this.content.characters[this.character]?.alternate;return alternate&&!alternate.randomized&&alternateUnlocked(this.profile,this.character)?this.variants?.[this.character]||0:0}
+ chosenVariant(){const base=this.content.characters[this.character],v=this.variants?.[this.character]||0;return v===1&&base?.alternate?.randomized?0:loadoutUnlocked(this.profile,this.character,v,base)?v:0}
  portrait(id,label=''){
 
   const c=this.content.characters[id];return `<div class="tag-player-portrait" style="background-image:url('assets/${c.background||'character-backgrounds/'+id+'.jpg'}')"><img src="assets/${esc(c.sprite)}" alt="${esc(c.name)}"><strong>${esc(c.name)}</strong>${label?`<small>${esc(label)}</small>`:''}</div>`;
@@ -383,13 +385,13 @@ export class TagUI {
 
   }
 
-  const base=this.content.characters[this.character],unlocked=alternateUnlocked(this.profile,this.character),variant=this.chosenVariant(),c=variant?{...base,...base.alternate,name:base.name}:base,packs=c.copycat||c.engine_deck||c.random_packs?[]:c.starting_packs||[c.pack,c.pack,c.pack,c.pack];
+  const base=this.content.characters[this.character],unlocked=alternateUnlocked(this.profile,this.character),variant=this.chosenVariant(),c=loadoutCharacter(base,variant),packs=c.copycat||c.engine_deck||c.random_packs?[]:c.starting_packs||[c.pack,c.pack,c.pack,c.pack];
 
   const relic=c.starting_relic,info=this.content.artifactInfo[relic],relicName=relic==='none'?'No relic':relic==='random'?'Random relic':relic==='random_archetype'||relic==='random_pack_archetype'?'Random archetype relic':this.content.artifacts[relic]?.[0]||'',relicText=relic==='none'?'The Dueling Engine starts with no relic.':relic==='random'?'A different relic is rolled for each new run.':relic==='random_archetype'?'Start with a random relic that adds cards from an archetype to shop stock.':relic==='random_pack_archetype'?'Start with 4 copies of one random character pack and a relic for an archetype in that pack.':this.content.artifacts[relic]?.[2]||'';
 
   const packArt=packs.length?packs.map((id,n)=>`<img data-tag="pack" data-pack="${id}" src="assets/packs/${id}.jpg" style="--n:${n}" alt="Starting pack">`).join(''):`<img src="assets/card-back.jpg" style="--n:1"><span>${c.copycat?'Borrowed deck':c.engine_deck?'Victory deck choices':'4 random packs'}</span>`;
 
-  this.root.innerHTML=this.header(`<div class="char-layout"><div class="roster tag-character-grid" style="--roster-rows:${Math.ceil(this.content.playable.length/6)}">${this.content.playable.map(i=>{const x=this.content.characters[i];return `<button class="portrait ${i===this.character?'selected':''} ${(this.profile.character_levels?.[i]??-1)>=5?'golden-complete':''} ${this.profile.unlocked.includes(i)?'':'locked'}" data-tag="character" data-id="${i}" data-completed-level="${this.profile.character_levels?.[i]??-1}" data-unlocked-level="${Math.min(6,(this.profile.character_levels?.[i]??-1)+1)}" aria-label="${esc(x.name)}" ${this.profile.unlocked.includes(i)?'':'disabled'}><img src="assets/${x.sprite}"><span>${esc(x.name)}</span></button>`}).join('')}</div><div class="duelist-selection"><aside class="char-details"><div class="duelist-hero" style="background-image:url('assets/${c.background||`character-backgrounds/${this.character}.jpg`}')"><img src="assets/${c.sprite}"><h2>${esc(c.name)}</h2></div>${base.alternate&&!base.alternate.randomized?`<div class="variant-selector"><button data-tag="variant" data-id="0" class="${variant?'':'active'}">${esc(base.loadout_name||'Standard')}</button><button data-tag="variant" data-id="1" class="${variant?'active':''}" ${unlocked?'':'disabled'}>${esc(base.alternate.name)}</button>${unlocked?'':'<small>Beat Challenge LVL 2 or LVL -1</small>'}</div>`:''}<h3 class="loadout-heading">${c.copycat?'BORROWED DECK':c.engine_deck?'VICTORY DECK CHOICES':'GUARANTEED CARDS'}</h3><div class="duelist-loadout"><div class="draft-pack-fan">${packArt}</div><div class="signature-cards">${(c.cards||[]).map(name=>{const id=this.content.cards.find(x=>x.name===name)?.id;return `<button data-tag="inspect" data-id="${id}" aria-label="Inspect ${esc(name)}"><img src="${this.image(id)}"></button>`}).join('')}</div></div><div class="starting-relic"><div class="starting-relic-art">${info?relicArtwork(relicImage(info.art)):relic==='none'?'':'<img class="random-relic" src="assets/card-back.jpg">'}</div><div><h3>${esc(relicName)}</h3><p>${esc(relicText)}</p></div></div></aside><label class="tag-level-label">Host LVL <select id="tag-level"><option value="easy" ${this.easy?'selected':''}>Easy</option>${this.profile.relicless_unlocked?`<option value="-1" ${!this.easy&&this.level===-1?'selected':''}>-1 · Disable all relics or curses</option>`:''}${Array.from({length:Math.min(6,(this.profile.character_levels?.[this.character]??-1)+1)+1},(_,i)=>`<option value="${i}" ${!this.easy&&i===this.level?'selected':''}>${i}</option>`).join('')}</select></label>${listingFields()}<div class="tag-connect-buttons">${button(this.working?'Creating…':'Host','host-pick',`class="start-run" ${this.working?'disabled':''}`)}${button('Join','join',`class="start-run" ${this.working?'disabled':''}`)}</div></div></div>`,this.session?'':randomCharacterButton('data-tag="random-character"'),'character-select-page tag-offline-select');
+  this.root.innerHTML=this.header(`<div class="char-layout"><div class="roster tag-character-grid${this.content.playable.length>36?' roster-many':''}" style="--roster-rows:${Math.min(6,Math.ceil(this.content.playable.length/6))}">${this.content.playable.map(i=>{const x=this.content.characters[i];return `<button class="portrait ${i===this.character?'selected':''} ${(this.profile.character_levels?.[i]??-1)>=5?'golden-complete':''} ${this.profile.unlocked.includes(i)?'':'locked'}" data-tag="character" data-id="${i}" data-completed-level="${this.profile.character_levels?.[i]??-1}" data-unlocked-level="${Math.min(6,(this.profile.character_levels?.[i]??-1)+1)}" aria-label="${esc(x.name)}" ${this.profile.unlocked.includes(i)?'':'disabled'}><img src="assets/${x.sprite}"><span>${esc(x.name)}</span></button>`}).join('')}</div><div class="duelist-selection"><aside class="char-details"><div class="duelist-hero" style="background-image:url('assets/${c.background||`character-backgrounds/${this.character}.jpg`}')"><img src="assets/${c.sprite}"><h2>${esc(c.name)}</h2></div>${loadoutSelector({profile:this.profile,character:this.character,base,variant,esc,attr:v=>`data-tag="variant" data-id="${v}"`,skip:l=>l.alternate&&base.alternate?.randomized})}<h3 class="loadout-heading">${c.copycat?'BORROWED DECK':c.engine_deck?'VICTORY DECK CHOICES':'GUARANTEED CARDS'}</h3><div class="duelist-loadout"><div class="draft-pack-fan">${packArt}</div><div class="signature-cards">${(c.cards||[]).map(name=>{const id=this.content.cards.find(x=>x.name===name)?.id;return `<button data-tag="inspect" data-id="${id}" aria-label="Inspect ${esc(name)}"><img src="${this.image(id)}"></button>`}).join('')}</div></div><div class="starting-relic"><div class="starting-relic-art">${info?relicArtwork(relicImage(info.art)):relic==='none'?'':'<img class="random-relic" src="assets/card-back.jpg">'}</div><div><h3>${esc(relicName)}</h3><p>${esc(relicText)}</p></div></div></aside><label class="tag-level-label">Host LVL <select id="tag-level"><option value="easy" ${this.easy?'selected':''}>Easy</option>${this.profile.relicless_unlocked?`<option value="-1" ${!this.easy&&this.level===-1?'selected':''}>-1 · Disable all relics or curses</option>`:''}${Array.from({length:Math.min(6,(this.profile.character_levels?.[this.character]??-1)+1)+1},(_,i)=>`<option value="${i}" ${!this.easy&&i===this.level?'selected':''}>${i}</option>`).join('')}</select></label>${listingFields()}<div class="tag-connect-buttons">${button(this.working?'Creating…':'Host','host-pick',`class="start-run" ${this.working?'disabled':''}`)}${button('Join','join',`class="start-run" ${this.working?'disabled':''}`)}</div></div></div>`,this.session?'':randomCharacterButton('data-tag="random-character"'),'character-select-page tag-offline-select');
 
   this.root.querySelector('#tag-level').addEventListener('change',async e=>{
    // Easy (user, 2026-11-25) is a run option, not a level: it is not remembered as the duelist's level (easy_mode.py).
@@ -618,6 +620,8 @@ export class TagUI {
   // Room list (room-list.js): a listed room joins like a typed code.
   if(action==='room-refresh'){this.loadRooms();return}
   if(action==='room-page'){this.roomBrowser?.setPage(el.dataset.page);this.redrawRooms();return}
+  // Full and running rooms are listed to watch (spectate-ui.js); a join answered with a watch ticket opens it too.
+  if(action==='watch-listed'){if(this.working||!/^[A-Z2-9]{5}$/.test(el.dataset.code||''))return;const endpoint=await this.endpoint();this.onSpectate({kind:'tag',code:el.dataset.code,endpoint});return}
   if(action==='join-listed'){if(this.working||!/^[A-Z2-9]{5}$/.test(el.dataset.code||''))return;this.joinCode=el.dataset.code;return this.action('join-room',el)}
 
   if(action==='finale-mode'||action==='finale-pick'){this.working=true;try{await this.session.request(action,action==='finale-mode'?el.dataset.mode:Number(el.dataset.index))}finally{this.working=false;this.render()}return}
@@ -666,10 +670,10 @@ export class TagUI {
    // A resumed run is listed under its own host duelist and level, not the one picked on this screen.
    const resumed=action==='host'&&this.resumeSlot?this.resumeRun:null,listCharacter=resumed?.characters?.[0]??this.character,listEasy=resumed?resumed.easy:!!this.easy,listLevel=resumed?resumed.challenge_level:this.level;
    const listing=action==='host'?listingBody(this.content.characters[listCharacter]?.name):{};
-   const room=await this.session[action==='host'?'host':'join'](...(action==='join-room'||action==='rejoin'?[code]:[listing.listed?{...listing,version:replayVersion,character:listCharacter,level:listEasy?0:listLevel,...(listEasy?{easy:true}:{})}:{}]));localStorage.setItem('tag-last-code',room.code);
+   const room=await this.session[action==='host'?'host':'join'](...(action==='join-room'||action==='rejoin'?[code]:[listing.listed?{...listing,version:roomVersion(replayVersion),character:listCharacter,level:listEasy?0:listLevel,...(listEasy?{easy:true}:{})}:{}]));localStorage.setItem('tag-last-code',room.code);
    if(action!=='rejoin')rememberRoom({code:room.code,character:this.character,variant:this.chosenVariant(),level:this.level,easy:!!this.easy,started:false,...(action==='host'?{slot:this.resumeSlot?null:this.hostSlot??null,resumeSlot:this.resumeSlot??null,resumeRun:this.resumeRun??null}:{})});
 
-   }catch(error){this.session?.peer.suspend();this.session=null;throw error}finally{this.working=false;this.render();this.sceneChanged()}return;
+   }catch(error){this.session?.peer.suspend();this.session=null;if(error.spectate){const spec={...error.spectate,ticket:{watch:error.spectate.key},notice:error.message};setTimeout(()=>this.onSpectate(spec),0);return}throw error}finally{this.working=false;this.render();this.sceneChanged()}return;
 
   }
 

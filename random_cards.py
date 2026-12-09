@@ -25,15 +25,18 @@ RANDOMIZER_POOL=1000
 SHOP_CHANCE=.05  # 1 in 20 normal shops (user, 2026-11-15; was 1 in 5)
 VERSION=1
 
-# Challenge levels above OPEN_LEVEL, so from Level 3 (user, 2026-11-18): the shop's Random Pack and the Absolute Random relic
-# stay away until this character has beaten that level once. The Randomizer loadout's own randomized cards are not affected.
-OPEN_LEVEL=2
-def allowed(run):
- try:level=int(run.get('challenge_level') or 0)
- except (TypeError,ValueError):level=0
- if level<=OPEN_LEVEL:return True
- import storage,challenge_levels
- return challenge_levels.highest(storage.profile(),run.get('character'))>=level
+# The shop's Random Pack and the Absolute Random relic are open at every challenge level again (user, 2026-12-07: "undo the
+# thing that makes randomized cards not appear until you beat a challenge level, they are not as op as they used to be";
+# Eriko: they vanished when levels were skipped). From 2026-11-18 they waited above Level 2 until the character had beaten
+# that level. allowed() and team_allowed() stay so the callers keep one place to change this.
+def allowed(run,profile=None):
+ return True
+def team_allowed(run):
+ """allowed() for the run, or in Tag for either player with their own profile (user, 2026-12-07)."""
+ if allowed(run):return True
+ import relic_affinity
+ other,profile=relic_affinity.tag_partner(run),relic_affinity.TAG_PARTNER_PROFILE
+ return other is not None and profile is not None and allowed(other,profile)
 
 _cards={}        # id -> randomizer card dict for the run in memory
 _key=None        # run['random_cards']['key'] of the cards in _cards

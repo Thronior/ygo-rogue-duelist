@@ -4,7 +4,9 @@ const states=new WeakMap();
 export function clearDuelDOM(container){states.delete(container)}
 const key=node=>{
  if(node.nodeType!==1)return '#'+node.nodeType;
- for(const attr of ['id','data-zone','data-pile','data-hand','data-phase','data-stat'])if(node.hasAttribute(attr))return node.tagName+':'+attr+':'+node.getAttribute(attr);
+ // data-response: a prompt choice keeps its node when another choice is staged (class "selected" moves), so the
+ // controller's selection stays on the call it pressed (Heads/Tails swapped nodes, 2026-12-07).
+ for(const attr of ['id','data-zone','data-pile','data-hand','data-phase','data-stat','data-response'])if(node.hasAttribute(attr))return node.tagName+':'+attr+':'+node.getAttribute(attr);
  return node.tagName+':'+(node.getAttribute('class')||'').split(' ')[0];
 };
 export function renderDuelDOM(container,html){

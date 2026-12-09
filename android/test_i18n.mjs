@@ -8,7 +8,7 @@ const {resolve,dirname}=path;
 const {fileURLToPath}=url;
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const langs=['de','es','fr','it','pt','ja','ko','zh'];
+const langs=['de','es','fr','it','pt','ja','ko','zh','ar'];
 const catalog=JSON.parse(readFileSync(resolve(root,'data/i18n/catalog.json'),'utf8'));
 const catalogKeys=[...new Set(catalog.map(row=>row.en))];
 const slots=value=>(String(value).match(/\{\d+\}/g)||[]).sort();
@@ -34,7 +34,7 @@ globalThis.MutationObserver=MockMutationObserver;
 globalThis.NodeFilter={SHOW_TEXT:4};
 const body={nodeType:1,tagName:'BODY',closest(){return null},getAttribute(){return null},querySelectorAll(){return []}};
 globalThis.document={
- documentElement:{lang:''},body,title:'Test title',
+ documentElement:{lang:'',dir:'ltr'},body,title:'Test title',
  createTreeWalker(){return {nextNode(){return null}}},
 };
 globalThis.window={alert(){},confirm(){return true}};
@@ -111,6 +111,18 @@ assert.equal(counter.attrs.title,french.ui['{0} Spell Counters'].replace('{0}','
 await i18n.setLanguage('en',{remember:false});
 assert.equal(observers.length,1,'switching to English must not create an observer');
 assert.equal(observers[0].observed,false,'English should disconnect the active observer');
+assert.equal(document.documentElement.dir,'ltr','English restores left-to-right layout');
+await i18n.setLanguage('ar',{remember:false});
+assert.equal(document.documentElement.dir,'ltr','The layout stays left-to-right in Arabic; only the text is RTL');
+assert.equal(document.documentElement.lang,'ar','Arabic uses the correct document language');
+assert.equal(i18n.t('Settings'),'الإعدادات','Arabic UI translation');
+// Card names, card text and duel option strings come from the Arabic card table and must win over the UI seed.
+i18n.attachContent({cards:[{id:7089711,name:'Hane-Hane',desc:"FLIP: Select 1 monster on the field and return it to its owner's hand.",strings:['Special Summon this card from your hand']}],tokenCards:[],archetypes:[]});
+assert.equal(i18n.t('Hane-Hane'),'هين-هين','Arabic card name');
+assert.equal(i18n.t("FLIP: Select 1 monster on the field and return it to its owner's hand."),'قلب: استهدف وحش 1 في الملعب وأعده إلى يد مالكه.','Arabic card text');
+assert.notEqual(i18n.t('Special Summon this card from your hand'),'Special Summon this card from your hand','Arabic duel option string');
+assert.equal(i18n.t('All your pulls'),'كل سحباتك','Arabic pack screen label');
+await i18n.setLanguage('en',{remember:false});
 // Every reachable option string and hover text has a translation in every language (tools/i18n/check_coverage.mjs).
 const {execFileSync}=await import('child_process');
 const coverage=execFileSync(process.execPath,[resolve(root,'tools/i18n/check_coverage.mjs')],{encoding:'utf8',timeout:240000});

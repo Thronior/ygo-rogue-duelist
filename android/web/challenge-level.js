@@ -4,4 +4,4 @@ export const levelText=['No modifiers','All enemies start with 8000 LP','Amplifi
 export const relicFreeText='Disable all relics or curses';
 export const levelDescription=level=>level===-1?relicFreeText:levelText[level]||'';
 // colored: the level's own colour (mobile.css .level-badge[data-challenge-level]), as on completed levels.
-export const levelBadge=(level,{colored=false}={})=>`<span class="level-badge challenge-level-badge"${colored?` data-challenge-level="${level}"`:''} aria-label="Level ${level}"><span>LVL</span><strong>${level}</strong></span>`;
+export const levelBadge=(level,{colored=false}={})=>`<span class="level-badge challenge-level-badge"${colored?` data-challenge-level="${Math.min(level,6)}"`:''} aria-label="Level ${level}"><span>LVL</span><strong>${level}</strong></span>`;

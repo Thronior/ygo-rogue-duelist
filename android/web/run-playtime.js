@@ -1,0 +1,31 @@
+// Active playtime of the run in progress (Discord 2026-12-08, thewildlink: the run card said 119 hours, because "Run time"
+// was the wall clock from the run's start to its end, nights and work days included). It counts like the device's
+// "Active hours played" (global-stats.js): only while the page is visible and the player touched, clicked or typed in the
+// last 2 minutes (a controller press counts too). The seconds wait in localStorage under the run's id and go to the campaign with each finished duel
+// (mobile.js 'finish'), which adds them to run.active_seconds; the run card shows that. One timer every 15 seconds.
+const KEY='ygo-run-active-seconds-v1',TICK=15000,IDLE=120000;
+const read=storage=>{try{const v=JSON.parse(storage.getItem(KEY)||'null');return v&&typeof v.id==='string'&&Number.isFinite(v.seconds)?v:null}catch{return null}};
+// The run's id: when it started, and its save slot.
+export const runPlayId=r=>r?.started_at?`${r.started_at}:${r._save_slot??''}`:null;
+// Seconds one tick adds: the time since the previous tick (at most one tick and a little), only while visible and recently used.
+export function tickSeconds({now,previous,input,hidden}){if(hidden||now-input>=IDLE)return 0;return Math.max(0,Math.min(TICK*2/1000,Math.floor((now-previous)/1000)))}
+export function addRunSeconds(id,seconds,storage=localStorage){
+ if(!id||!(seconds>0))return;const v=read(storage);
+ try{storage.setItem(KEY,JSON.stringify({id,seconds:(v?.id===id?v.seconds:0)+seconds}))}catch{}
+}
+export function pendingRunSeconds(id,storage=localStorage){const v=read(storage);return id&&v?.id===id?Math.floor(v.seconds):0}
+// After the campaign took `seconds`, only what was counted since stays waiting.
+export function clearRunSeconds(id,seconds,storage=localStorage){
+ const v=read(storage);if(!id||v?.id!==id)return;
+ try{storage.setItem(KEY,JSON.stringify({id,seconds:Math.max(0,v.seconds-seconds)}))}catch{}
+}
+// currentRun() gives the id of the run being played, or null (title screen, finished run, tutorial, sandbox).
+let started=false;
+export function startRunPlaytime(currentRun){
+ if(started||typeof document==='undefined')return;started=true;
+ let last=Date.now(),input=Date.now();
+ document.addEventListener('visibilitychange',()=>{last=Date.now();if(!document.hidden)input=Date.now()});
+ // click also catches controller presses (gamepad.js clicks the focused button).
+ for(const event of ['pointerdown','keydown','touchstart','click'])document.addEventListener(event,()=>{input=Date.now()},{passive:true,capture:true});
+ setInterval(()=>{const now=Date.now(),previous=last;last=now;let id=null;try{id=currentRun()}catch{}if(!id)return;addRunSeconds(id,tickSeconds({now,previous,input,hidden:document.hidden}))},TICK);
+}

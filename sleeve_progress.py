@@ -17,6 +17,8 @@ DUEL_TOTALS = ('graveSpecials', 'dragonsByBattle', 'timeWizardWins', 'lightBanis
 MARKS = ('tutorial', 'draft', 'solomon')
 # "Win N duels while you control a <Type> monster" (lifetime key 'wins:race:<Type>'): the core's race bits.
 RACES = {'Warrior': 0x1, 'Zombie': 0x10, 'Machine': 0x20, 'Thunder': 0x1000, 'Reptile': 0x80000}
+# "Win/Lose N duels against <duelist>" (Deds' second batch, 2026-12-07): the lifetime keys the sleeves ask for.
+OPPONENT_KEYS = frozenset(s['rule']['key'] for s in SLEEVES if s['rule']['kind'] == 'lifetime' and s['rule']['key'].startswith(('oppWin:', 'oppLoss:')))
 
 
 def _met(rule, value):
@@ -48,7 +50,27 @@ def _won_counter(key, m, opponent):
             'bigFinish': bool(m.get('bigFinish')), 'turns20': int(m.get('turn') or 0) >= 20}[what]
 
 
+def _run_counters(run, won, boss, opponent):
+    """Deds' second batch (2026-12-07), new keys that start at that update: a duel won or lost against an opponent
+    ('oppWin:' / 'oppLoss:' + name, only names a sleeve asks for), a boss beaten ('boss1'..'boss3': rounds 2, 5 and 8 of
+    every loop) and a run lost before its first boss was beaten ('lostEarly'). The World Champion encore is none of
+    them. A lost duel always ends the run (campaign_expansion.finish_duel), so each early loss is one lost run."""
+    if run.get('encore_active'):
+        return
+    totals = run.setdefault('sleeve_totals', {})
+    key = ('oppWin:' if won else 'oppLoss:') + str(opponent)
+    if opponent and key in OPPONENT_KEYS:
+        totals[key] = totals.get(key, 0) + 1
+    round_ = int(run.get('round', 0) or 0)
+    if won and boss:
+        key = f'boss{min(2, round_ // 3) + 1}'
+        totals[key] = totals.get(key, 0) + 1
+    if not won and not int(run.get('loop', 0) or 0) and round_ <= 2:
+        totals['lostEarly'] = totals.get('lostEarly', 0) + 1
+
+
 def duel(run, result, won, metrics, cards=(), boss=False, opponent=None):
+    _run_counters(run, won, boss, opponent)
     events = result.get('events', [])
     m = next((e for e in events if e.get('kind') == 'sleeve_metrics'), None)
     if m is None:

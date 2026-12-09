@@ -32,9 +32,12 @@ def generate():
     # 45-49 (user, 2026-11-30): The Big March of Animals for Animal March, Hungry Burger for The Chef, Kaiser Colosseum
     # for Mushroom Man, Black Illusion Ritual for Relinquished, Owner's Seal for Lava Golem.
     # 50 (user, 2026-12-01): A Legendary Ocean for the Daedalus duelist.
+    # 52-55 (new opponents 2026-12-08): The World Tree for Dandylion, Sacred Phoenix of Nephthys for Cats Chasing a Bird,
+    # Dimension Fusion for D.D. Warrior Lady, The Creator Incarnate for The Creator. 51 is free (Soul Hunter, unplaced).
     for slot,cid in [(7,campaign.BY_NAME['Relinquished']['id']),(31,40659562),(32,32012841),(33,62121),(39,12600382),
                      (40,99721536),(41,73698349),(42,10809984),(43,25343280),
-                     (45,1689516),(46,30243636),(47,35059553),(48,41426869),(49,9720537),(50,295517)]:
+                     (45,1689516),(46,30243636),(47,35059553),(48,41426869),(49,9720537),(50,295517),
+                     (52,5973663),(53,61441708),(54,23557835),(55,97093037)]:
         with Image.open(ROOT/'assets/cards'/f'{cid}.jpg') as im:
             w,h=im.size
             save_if_changed(im.crop((round(w*.12),round(h*.192),round(w*.88),round(h*.70))).convert('RGB'),ROOT/'assets/character-backgrounds'/f'{slot}.jpg',quality=94)

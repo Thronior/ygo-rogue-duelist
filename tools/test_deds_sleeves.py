@@ -9,7 +9,7 @@ import sleeve_progress as sp
 ids = [s['id'] for s in sp.SLEEVES]
 # 146 card sleeves plus the Rogue Duelist and Millennium Trials sleeves everyone starts with (2026-11-30) and Solid Gold
 # (100T earned in Shadow Betting, 2026-12-01).
-assert len(ids) == len(set(ids)) == 149 and ids[:2] == ['rogue-duelist', 'millennium-trials'] and ids[-2:] == ['solid-gold', 'rainbow']
+assert len(ids) == len(set(ids)) == 270 and ids[:2] == ['rogue-duelist', 'millennium-trials'] and ids[-2:] == ['solid-gold', 'rainbow']
 for s in sp.SLEEVES:
     assert (ROOT / f"assets/sleeves/cards/{s['id']}.jpg").exists(), s['id']
     assert (ROOT / f"android/web/assets/sleeves/cards/{s['id']}.jpg").exists(), s['id']

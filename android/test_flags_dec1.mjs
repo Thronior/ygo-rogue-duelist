@@ -16,7 +16,7 @@ const python=fs.existsSync(root+'python/python.exe')?root+'python/python.exe':'p
 const runLua=run=>execFileSync(python,['-B','-c','import sys,json;sys.path.insert(0,".");import passives;print(passives.script(json.loads(sys.argv[1]),telemetry=False))',JSON.stringify({curses:[],round:1,character:0,lp:8000,...run})],{cwd:root,encoding:'utf8'});
 let checks=0;const ok=(value,why)=>{assert(value,why);checks++};
 const duel=await new MobileDuel(allCards).init([data,scripts]);
-const ui=fs.readFileSync(root+'android/web/mobile.js','utf8');
+const ui=fs.readFileSync(root+'android/web/mobile.js','utf8').replace(/\r\n/g,'\n');
 const add=(n,p,loc,pos,seq=0)=>`Debug.AddCard(${id(n)},${p},${p},LOCATION_${loc},${seq},POS_${pos})\n`;
 const field=(body,deck='Kuriboh')=>{let s='Debug.ReloadFieldBegin(DUEL_MODE_MR1,1)\nDebug.SetPlayerInfo(0,8000,0,0)\nDebug.SetPlayerInfo(1,8000,0,0)\n';for(const p of [0,1])for(let i=0;i<10;i++)s+=add(deck,p,'DECK','FACEDOWN');return s+body+'Debug.ReloadFieldEnd()\n'};
 const begin=(body,lua='',deck)=>{duel.start([],[],8000,8000,0,7,[],[],field(body,deck)+lua,0);duel.core.startDuel(duel.h);duel.advance()};

@@ -2,7 +2,7 @@
 RACE_VALUES=dict(zip(['Warrior','Spellcaster','Fairy','Fiend','Zombie','Machine','Aqua','Pyro','Rock','Winged Beast','Plant','Insect','Thunder','Dragon','Beast','Beast-Warrior','Dinosaur','Fish','Sea Serpent','Reptile','Psychic','Divine-Beast','Creator God','Wyrm','Cyberse','Illusion'],[1<<i for i in range(26)]))
 ATTRIBUTE_VALUES={'EARTH':1,'WATER':2,'FIRE':4,'WIND':8,'LIGHT':16,'DARK':32,'DIVINE':64}
 def nonstackable_curses(challenge_level=0):
- keys={'relic_seal','mirror_stats','effect_reverser','shield_breaker','relic_mirror','no_specials','miller'}
+ keys={'relic_seal','mirror_stats','effect_reverser','shield_breaker','relic_mirror','no_specials','miller','time_limit'}
  if challenge_level>=2:keys|={'no_recovery','fireproof_vest'}
  return keys
 
@@ -25,18 +25,25 @@ def ritual_curse_block(deck,challenge_level=0):
  ritual_spell=lambda cid:campaign.BY_ID.get(cid,{}).get('data',{}).get('type',0)&0x82==0x82
  return {'no_specials'} if any(ritual_spell(cid) for cid in deck) else set()
 
+# Rare curses roll half as often as the others: Relic Seal, and Time Limit the same way (user, 2026-12-08).
+RARE_CURSES=frozenset({'relic_seal','time_limit'})
+RARE_CURSE_WEIGHT=0.5
+
 # Curses that never roll together: Effect Reverser would turn Rain of Mercy's healing into damage (2026-11-13).
 CLASHES={'rain_of_mercy':'effect_reverser','effect_reverser':'rain_of_mercy'}
 
 def draw_curses(rng,count,challenge_level=0,existing=(),distinct=False,excluded=()):
  from content import CURSES
+ # Curses a mod removes are never drawn (mod_hooks.REMOVED_CURSES); mod curses are in CURSES like the game's.
+ import mod_hooks
+ if mod_hooks.REMOVED_CURSES:excluded=set(excluded)|mod_hooks.REMOVED_CURSES
  unique=nonstackable_curses(challenge_level);encounter_unique=unique|{'mercy'};blocked=set(existing) if distinct else set(existing)&unique;out=[]
  for _ in range(count):
   held=set(existing)|set(out)
   pool=[k for k in CURSES if k not in excluded and (k not in encounter_unique or k not in blocked) and (not distinct or k not in blocked) and CLASHES.get(k) not in held]
   if not pool and not distinct:pool=[k for k in CURSES if k not in unique and k not in excluded and CLASHES.get(k) not in held]
   if not pool:break
-  key=rng.choices(pool,weights=[0.5 if k=='relic_seal' else 1 for k in pool],k=1)[0]
+  key=rng.choices(pool,weights=[RARE_CURSE_WEIGHT if k in RARE_CURSES else 1 for k in pool],k=1)[0]
   out.append(key)
   if distinct or key in encounter_unique:blocked.add(key)
  return out

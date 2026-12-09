@@ -3,247 +3,302 @@
   {
    "setcode": 117,
    "name": "Abyss-",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 4,
    "name": "Amazoness",
-   "monsters": 10
+   "monsters": 10,
+   "name_changer": true
   },
   {
    "setcode": 205,
    "name": "Aqua",
-   "monsters": 4
+   "monsters": 4,
+   "name_changer": false
   },
   {
    "setcode": 69,
    "name": "Archfiend",
-   "monsters": 21
+   "monsters": 21,
+   "name_changer": true
   },
   {
    "setcode": 273,
    "name": "Armed Dragon",
-   "monsters": 3
+   "monsters": 3,
+   "name_changer": false
   },
   {
    "setcode": 40,
    "name": "Batteryman",
-   "monsters": 3
+   "monsters": 5,
+   "name_changer": true
   },
   {
    "setcode": 8568,
    "name": "Battleguard",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 4303,
    "name": "Black Luster Soldier",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 221,
    "name": "Blue-Eyes",
-   "monsters": 4
+   "monsters": 4,
+   "name_changer": true
   },
   {
    "setcode": 228,
    "name": "Celtic Guard",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 207,
    "name": "Chaos",
-   "monsters": 8
+   "monsters": 8,
+   "name_changer": false
   },
   {
    "setcode": 147,
    "name": "Cyber",
-   "monsters": 5
+   "monsters": 5,
+   "name_changer": false
   },
   {
    "setcode": 4258,
    "name": "Dark Magician",
-   "monsters": 2
+   "monsters": 4,
+   "name_changer": true
   },
   {
    "setcode": 12450,
    "name": "Dark Magician Girl",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": true
   },
   {
    "setcode": 94,
    "name": "Dark Mimic",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 26,
    "name": "Dark Scorpion",
-   "monsters": 5
+   "monsters": 5,
+   "name_changer": true
   },
   {
    "setcode": 109,
    "name": "Djinn",
-   "monsters": 10
+   "monsters": 10,
+   "name_changer": false
   },
   {
    "setcode": 222,
    "name": "Exodia",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 64,
    "name": "Forbidden One",
-   "monsters": 5
+   "monsters": 5,
+   "name_changer": false
   },
   {
    "setcode": 81,
    "name": "Gadget",
-   "monsters": 4
+   "monsters": 4,
+   "name_changer": true
   },
   {
    "setcode": 189,
    "name": "Gaia The Fierce Knight",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 4178,
    "name": "Gate Guardian",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": true
   },
   {
    "setcode": 172,
    "name": "Goblin",
-   "monsters": 9
+   "monsters": 9,
+   "name_changer": false
   },
   {
    "setcode": 46,
    "name": "Gravekeeper's",
-   "monsters": 9
+   "monsters": 9,
+   "name_changer": true
   },
   {
    "setcode": 82,
    "name": "Guardian",
-   "monsters": 12
+   "monsters": 12,
+   "name_changer": true
   },
   {
    "setcode": 100,
    "name": "Harpie",
-   "monsters": 8
+   "monsters": 8,
+   "name_changer": true
   },
   {
    "setcode": 4099,
    "name": "Horus the Black Flame Dragon",
-   "monsters": 3
+   "monsters": 3,
+   "name_changer": false
   },
   {
    "setcode": 188,
    "name": "Jinzo",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 103,
    "name": "Koala",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 65,
    "name": "LV",
-   "monsters": 20
+   "monsters": 24,
+   "name_changer": true
   },
   {
    "setcode": 8294,
    "name": "Magnet Warrior",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": true
   },
   {
    "setcode": 422,
    "name": "Millennium",
-   "monsters": 3
+   "monsters": 3,
+   "name_changer": false
   },
   {
    "setcode": 388,
    "name": "Mokey Mokey",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 95,
    "name": "Mystic Swordsman",
-   "monsters": 3
+   "monsters": 3,
+   "name_changer": false
   },
   {
    "setcode": 287,
    "name": "Nephthys",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 43,
    "name": "Ninja",
-   "monsters": 5
+   "monsters": 5,
+   "name_changer": true
   },
   {
    "setcode": 15,
    "name": "Ojama",
-   "monsters": 4
+   "monsters": 4,
+   "name_changer": true
   },
   {
    "setcode": 90,
    "name": "Penguin",
-   "monsters": 5
+   "monsters": 5,
+   "name_changer": false
   },
   {
    "setcode": 27,
    "name": "Phantom Beast",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 110,
    "name": "Prophecy",
-   "monsters": 12
+   "monsters": 12,
+   "name_changer": false
+  },
+  {
+   "setcode": 59,
+   "name": "Red-Eyes",
+   "monsters": 4,
+   "name_changer": true
   },
   {
    "setcode": 232,
    "name": "Silent Magician",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 231,
    "name": "Silent Swordsman",
-   "monsters": 3
+   "monsters": 3,
+   "name_changer": false
   },
   {
    "setcode": 92,
    "name": "Sphinx",
-   "monsters": 6
+   "monsters": 6,
+   "name_changer": true
   },
   {
    "setcode": 68,
    "name": "The Agent",
-   "monsters": 4
+   "monsters": 4,
+   "name_changer": false
   },
   {
    "setcode": 284,
    "name": "Thunder Dragon",
-   "monsters": 2
+   "monsters": 2,
+   "name_changer": false
   },
   {
    "setcode": 98,
    "name": "Toon",
-   "monsters": 10
+   "monsters": 11,
+   "name_changer": true
   },
   {
    "setcode": 93,
    "name": "Ultimate Insect",
-   "monsters": 4
+   "monsters": 4,
+   "name_changer": false
   },
   {
    "setcode": 142,
    "name": "Vampire",
-   "monsters": 5
+   "monsters": 5,
+   "name_changer": false
   },
   {
    "setcode": 62,
    "name": "Worm",
-   "monsters": 6
+   "monsters": 6,
+   "name_changer": false
   }
  ]
 }

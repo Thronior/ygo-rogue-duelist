@@ -4,6 +4,7 @@ A single-player roguelike deckbuilder built on Yu-Gi-Oh! duels: pick a duelist, 
 
 - **Webapp:** [itch.io](https://thronior.itch.io/ygo-rogue). It also runs in desktop browsers.
 - **Android:** install `YGO-Rogue-Android.apk` from the latest [GitHub release](https://github.com/Thronior/ygo-rogue-duelist/releases) on Android 10 or newer. See [android/README.md](android/README.md) for controls and save behavior.
+- **Arabic:** the interface and card text also ship in Arabic; see [docs/ARABIC.md](docs/ARABIC.md).
 
 Making your own version? Online play needs its own servers: see [SELF-HOSTING.md](SELF-HOSTING.md).
 
@@ -79,6 +80,13 @@ Saves (`saves/`), signing keys, service credentials, toolchains (`python/`, `dep
 Some generated client files (`android/web/assets/`, `content.json`, `campaign-files.json` and others listed in `.gitignore`) are recreated by the build. The vendored engine and Pyodide files under `android/web/` are tracked because builds rely on them.
 
 The EDOPro source tree (`edopro-source/`) and `tools/core/` are separate repositories and are not part of this one. `local/` holds ignored personal experiments and source artwork.
+
+## Contributors
+
+Thank you to everyone who sent a pull request:
+
+- [yahyaayman111](https://github.com/yahyaayman111): the Arabic language (interface, card text drawn on the cards, fonts and patch notes), [#6](https://github.com/Thronior/ygo-rogue-duelist/pull/6). Card names and effect text come from [Arab-Duelists](https://arab-duelists.com/).
+- [gonferzika](https://github.com/gonferzika): fixed the What's new window shaking at some window sizes, [#3](https://github.com/Thronior/ygo-rogue-duelist/pull/3).
 
 ## License
 

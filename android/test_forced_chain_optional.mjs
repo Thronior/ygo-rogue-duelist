@@ -68,6 +68,10 @@ console.log('PASS relic triggers activate first');
    if(m.player===0&&m.type===M.SELECT_IDLECMD){const mon=e.query(0,L.MZONE).some(c=>c),act=m.activates.findIndex(c=>c.code===ELMA);
     r=!mon&&m.summons.length?{type:R.SELECT_IDLECMD,action:I.SELECT_SUMMON,index:0}:mon&&act>=0&&e.query(0,L.SZONE).filter(c=>c?.code===ELMA).length<2?{type:R.SELECT_IDLECMD,action:I.SELECT_ACTIVATE,index:act}:{type:R.SELECT_IDLECMD,action:I.TO_EP,index:null}}
    else if(m.player===0&&m.type===M.SELECT_BATTLECMD)r={type:R.SELECT_BATTLECMD,action:3,index:null};
+   // The opponent fires its removal at Elma itself: the CPU now rightly keeps its removal off a card that only
+   // returns to the hand (flag 3bb0bea125, Dec 7), and this test is about the player's Elma prompt, not that choice.
+   else if(m.player===1&&m.type===M.SELECT_IDLECMD&&e.query(0,L.SZONE).some(c=>c?.code===ELMA)&&m.activates.some(c=>c.code===id(removal)))r={type:R.SELECT_IDLECMD,action:I.SELECT_ACTIVATE,index:m.activates.findIndex(c=>c.code===id(removal))};
+   else if(m.player===1&&m.type===M.SELECT_CARD&&m.selects.some(c=>c.code===ELMA))r={type:R.SELECT_CARD,indicies:[m.selects.findIndex(c=>c.code===ELMA)]};
    else if(m.player===0&&m.type===M.SELECT_EFFECTYN&&m.code===ELMA){asked++;offered++;const before=e.query(0,L.HAND).filter(c=>c?.code===ELMA).length;s=e.respond({type:R.SELECT_EFFECTYN,yes:true});
     for(let j=0;j<20&&e.pending&&e.pending.player===0&&e.pending.type!==M.SELECT_IDLECMD;j++)s=e.respond(e.auto());if(e.query(0,L.HAND).filter(c=>c?.code===ELMA).length>before)returned++;continue}
    else if(m.player===0&&m.type===M.SELECT_CHAIN&&m.selects.some(c=>c.code===ELMA&&c.location===0x10)){asked++;

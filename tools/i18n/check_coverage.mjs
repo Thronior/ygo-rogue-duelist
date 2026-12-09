@@ -1,4 +1,4 @@
-// Fails when a duel option string or a hover text has no translation in one of the 8 languages (2026-11-18: a Chinese
+// Fails when a duel option string or a hover text has no translation in one of the game languages (2026-11-18: a Chinese
 // player on itch.io saw Yu-Jo Friendship's and Poison of the Old Man's options in English).
 // Option strings: every effect string of every card in the game (content.json cards and tokens: SELECT_OPTION buttons,
 // Yes/No questions, selection hints), the engine's fixed choice labels (engine.js is not scanned by the extractor) and
@@ -10,7 +10,7 @@
 // Usage: runtime/ai/node.exe tools/i18n/check_coverage.mjs [--list]   (--list prints every checked string)
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),web=path.join(root,'android/web');
-const LANGS=['de','es','fr','it','ja','ko','pt','zh'];
+const LANGS=['de','es','fr','it','ja','ko','pt','zh','ar'];
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const norm=s=>String(s).replace(/\s+/g,' ').trim();
 const LETTER=/[A-Za-z]/;
@@ -253,7 +253,7 @@ const counts=Object.fromEntries(Object.entries(groups).map(([g,m])=>[g,m.size]))
 for(const p of luaProblems)console.log('RANDOMIZER PROMPT	'+p);
 if(problems.length||luaProblems.length){
  const byString=new Map();for(const p of problems){const k=`${p.group}\t${p.s}\t${p.where}`;byString.set(k,[...(byString.get(k)||[]),p.lang])}
- for(const [k,langs] of byString)console.log(`MISSING [${langs.length===8?'all':langs.join(',')}]\t${k}`);
+ for(const [k,langs] of byString)console.log(`MISSING [${langs.length===LANGS.length?'all':langs.join(',')}]\t${k}`);
  console.log(`${byString.size} strings lack a translation (${problems.length} language entries), ${luaProblems.length} randomizer prompts have no text. Checked:`,counts);
  process.exit(1);
 }

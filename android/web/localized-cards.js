@@ -6,7 +6,7 @@
 import {drawLocalizedCard} from './localized-card-art.js';
 import {currentLanguage,currentLocale,localCardText,t} from './i18n.js';
 
-const RENDER=1;                    // raise when the drawing changes, so cached pictures are drawn again
+const RENDER=2;                    // raise when the drawing changes, so cached pictures are drawn again
 const SCALE=1.5;                   // 432x630 from the 288x420 scans: sharper text than the scan's, half the bytes of 2x
 const QUALITY=.85;
 const CACHE_PREFIX='ygo-card-text-';
@@ -26,7 +26,7 @@ export function resetLocalizedCards(){
  if(next===lang&&generation)return;
  generation++;lang=next;
  for(const [id,url] of urls)release(url,id);
- urls.clear();failed.clear();urgent.clear();later.clear();cache=null;
+ urls.clear();failed.clear();urgent.clear();later.clear();cache=null;fontsReady=null;priority=0;
  cacheReady=globalThis.caches?caches.keys().then(async names=>{
   for(const name of names)if(name.startsWith(CACHE_PREFIX)&&name!==CACHE_PREFIX+lang)await caches.delete(name).catch(()=>{});
   if(lang!=='en')cache=await caches.open(CACHE_PREFIX+lang);
@@ -34,6 +34,7 @@ export function resetLocalizedCards(){
 }
 
 let busy=0;                        // the card being drawn now, so a screen asking again does not queue it twice
+let priority=0;                    // the card the player just inspected: draw it before the collection's queue
 const eligible=id=>lang!=='en'&&id>0&&id<100000000&&!failed.has(id)&&id!==busy;
 
 // The picture for a card, or undefined (the caller shows the English scan); schedules the picture when it is missing.
@@ -42,6 +43,11 @@ export function localizedImage(id){
  const url=urls.get(id);if(url)return url;
  if(eligible(id)&&!urgent.has(id)){later.delete(id);urgent.add(id);schedule()}
  return undefined;
+}
+// The inspect window just opened this card: draw it before the collection queue, even if many cards are waiting.
+export function prioritizeLocalizedCard(id){
+ id=Number(id);if(lang==='en'||!eligible(id)||urls.has(id))return;
+ later.delete(id);urgent.add(id);priority=id;schedule();
 }
 // The run's cards, drawn in spare time so the deck editor and the duel find them ready.
 export function warmLocalizedCards(ids){
@@ -53,10 +59,10 @@ export function warmLocalizedCards(ids){
 // Cards a screen shows wait at most 1.2 s for idle time; the deck's warm-up waits for true idle time (a phone takes
 // up to ~150 ms per card, which must not land on a duel animation).
 const idle=globalThis.requestIdleCallback?(fn,timeout)=>requestIdleCallback(fn,timeout?{timeout}:undefined):fn=>setTimeout(fn,60);
-function schedule(){if(scheduled||running)return;scheduled=true;idle(step,urgent.size?1200:0)}
+function schedule(){if(scheduled||running)return;scheduled=true;idle(step,priority?0:urgent.size?1200:0)}
 async function step(){
  scheduled=false;if(running)return;
- const from=urgent.size?urgent:later;const id=from.values().next().value;if(id===undefined)return;
+ const from=urgent.size?urgent:later;const id=priority||from.values().next().value;priority=0;if(id===undefined)return;
  from.delete(id);running=true;busy=id;
  try{await make(id)}catch(error){failed.add(id);console.warn('Card picture',id,error?.message||error)}
  finally{running=false;busy=0;if(urgent.size||later.size)schedule()}
@@ -89,7 +95,14 @@ async function make(id){
  let blob=null;
  if(cache)blob=await cache.match(key).then(r=>r?.blob()).catch(()=>null);
  if(!blob){
-  fontsReady??=Promise.all([document.fonts.load('600 20px "YGO Card Name"'),document.fonts.load('500 20px "YGO Card Text"')]).catch(()=>{});
+  fontsReady??=(async()=>{
+   if(!document.fonts)return;
+   const load=spec=>document.fonts.load(spec).catch(()=>{});
+   await Promise.all([load('600 20px "YGO Card Name"'),load('500 20px "YGO Card Text"')]);
+   // Arabic cards are drawn with the bundled Naskh font; load it before the first canvas draw.
+   if(lang==='ar')await Promise.all([load('700 20px "Noto Naskh Arabic"'),load('500 20px "Noto Naskh Arabic"')]);
+   try{await document.fonts.ready}catch{}
+  })().catch(()=>{});
   await fontsReady;
   const scan=await loadImage(`assets/cards/${id}.jpg`);
   if(started!==generation)return;

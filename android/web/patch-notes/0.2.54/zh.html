@@ -1,0 +1,164 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_54,.patch-notes-sheet.pn0_2_54 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_54{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_54 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_54 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_54 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_54 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_54 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_54 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_54 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big .pn0_2_54-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big>*{position:relative}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big p.pn0_2_54-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-way img,.patch-notes-sheet.pn0_2_54 .pn0_2_54-way .pn0_2_54-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-way .pn0_2_54-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-way .pn0_2_54-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-relics .pn0_2_54-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-packs .pn0_2_54-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-mark.pn0_2_54-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-mark.pn0_2_54-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_54 h1,.patch-notes-sheet.pn0_2_54 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_54 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_54 b{color:#fff}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big,.patch-notes-sheet.pn0_2_54 .pn0_2_54-way,.patch-notes-sheet.pn0_2_54 .pn0_2_54-way img,.patch-notes-sheet.pn0_2_54 .pn0_2_54-way .pn0_2_54-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-row2 .pn0_2_54-big{margin:0}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-joey{position:relative;overflow:hidden;background:linear-gradient(90deg,#071820f2 0%,#0a1e27d9 52%,#0a1e2766 100%),url('assets/character-backgrounds/3.jpg') center/cover}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-joey .pn0_2_54-wrap{display:grid;grid-template-columns:200px 1fr;gap:26px;align-items:center;margin-top:10px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-joey .pn0_2_54-pack{width:200px;border-radius:8px;box-shadow:0 10px 30px #000a;transform:rotate(-4deg)}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cards{display:flex;gap:16px;align-items:flex-end}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cards figure{margin:0;text-align:center;flex:1}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cards img{width:100%;border-radius:6px;box-shadow:0 8px 22px #000b}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cards figcaption{font:400 19px Bebas;letter-spacing:1.3px;color:#bcdff6;margin-top:7px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cards .pn0_2_54-new{display:inline-block;padding:0 8px;border-radius:8px;background:#bcdff6;color:#0c2230;font:400 15px Bebas;letter-spacing:1px;margin-right:6px;vertical-align:1px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cards .pn0_2_54-more{opacity:.92}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cards .pn0_2_54-more figcaption{color:#cfd9dc}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-note{font-size:16px;color:#b9c8cc;margin:14px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-rooms{margin-top:14px;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-room{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;background:#ffffff0d;border-radius:10px;padding:9px 12px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-room .pn0_2_54-ic{width:44px;height:44px;border-radius:8px;object-fit:cover}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-room b{display:block;font-size:17px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-room small{color:#9fb3b9;font-size:14px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-tag{display:inline-block;padding:3px 12px;border-radius:9px;background:#bcdff6;color:#0c2230;font:400 18px Bebas;letter-spacing:1.2px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-tag.pn0_2_54-full{background:#ffffff1a;color:#cfd9dc}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-ba{display:grid;grid-template-columns:1fr 34px 1fr;gap:8px;align-items:center;margin-top:14px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-ba .pn0_2_54-pair{display:flex;gap:8px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-ba img{width:50%;border-radius:5px;box-shadow:0 6px 16px #000a}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-ba .pn0_2_54-arrow{font:700 54px Arial;color:#bcdff6;text-align:center}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-ba .pn0_2_54-lbl{display:flex;justify-content:space-between;font:400 18px Bebas;letter-spacing:1.3px;color:#9fb3b9;margin-top:6px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-shots{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;margin-top:14px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-shot{margin:0;background:#ffffff0a;border-radius:12px;overflow:hidden}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-shot img{display:block;width:100%}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-shot figcaption{padding:10px 14px;font-size:17px;line-height:1.35}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-shot figcaption b:first-child{display:block;font:400 24px Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:2px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-tabs{display:flex;gap:8px;padding:22px 16px 8px;flex-wrap:wrap}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-tabs span{padding:8px 14px;border-radius:7px;background:#17323d;color:#e8f2f6;font:700 16px Arial}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-tabs span.pn0_2_54-on{background:#2f6f93}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-disc{padding:0 16px 14px;font:13px Arial;color:#7fc7c0}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-relicrow{display:flex;gap:8px;padding:0 16px 4px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-relicrow img{width:62px;height:62px;border-radius:8px;object-fit:cover;box-shadow:0 4px 10px #0008}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-side{display:flex;flex-direction:column;gap:18px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bosses{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 14px 0}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bosses span{display:block;border-radius:8px;overflow:hidden;background:center/cover;aspect-ratio:1.25}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-bosses img{width:100%;height:100%;object-fit:contain;object-position:bottom}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cpu{display:grid;grid-template-columns:repeat(3,96px) 1fr;gap:14px;align-items:center;margin-top:12px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cpu img{width:96px;border-radius:5px;box-shadow:0 6px 16px #000a}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-cpu p{margin:0 0 0 10px;font-size:17px;line-height:1.4}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-secret{position:relative;background:linear-gradient(100deg,#1c0507f5 0%,#2a080ce6 55%,#4a0d14b8 100%),url('assets/menu/83241722.jpg') center 40%/cover;border-radius:12px;padding:18px 26px;display:flex;align-items:center;gap:22px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-secret em{color:#ff9d9d;white-space:nowrap;margin:0}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-secret h3{color:#ffe6e6;text-shadow:0 0 18px #ff3b4f;margin:0;font:400 40px Bebas;letter-spacing:1.5px}
+.patch-notes-sheet.pn0_2_54 .pn0_2_54-secret p{margin:0;font-size:18px;color:#f2dede}</style><div class="patch-notes-sheet pn0_2_54"><div class="pn0_2_54-kick">YGO Rogue Duelist</div><h1>更新 0.2.54</h1>
+
+<section class="pn0_2_54-big pn0_2_54-joey"><em>补充包</em><h3>城之内的卡包迎来他的龙</h3>
+<div class="pn0_2_54-wrap"><img class="pn0_2_54-pack" src="assets/packs/DRAFT-JOEY-WHEELER.jpg" alt="">
+<div><div class="pn0_2_54-cards">
+<figure class=""><img src="assets/cards/11901678.jpg" alt=""><figcaption><span class="pn0_2_54-new">新</span>暗黑魔龙</figcaption></figure>
+<figure class=""><img src="assets/cards/90660762.jpg" alt=""><figcaption><span class="pn0_2_54-new">新</span>流星黑龙</figcaption></figure>
+<figure class=""><img src="assets/cards/64271667.jpg" alt=""><figcaption><span class="pn0_2_54-new">新</span>流星之龙</figcaption></figure>
+<figure class="pn0_2_54-more"><img src="assets/cards/70781052.jpg" alt=""><figcaption>恶魔召唤 · 更常出现</figcaption></figure>
+</div>
+<p class="pn0_2_54-note">附火器的机甲铠从恐龙龙崎的卡包中移除。</p></div></div></section>
+
+<div class="pn0_2_54-row2">
+<section class="pn0_2_54-big"><em>在线</em><h3>观战任意房间</h3>
+<p class="pn0_2_54-lead">加入已满或进行中的<b>双打</b>、<b>轮抽</b>或<b>终极收藏家</b>房间时，你会进入观战，而不是收到错误。观战者永远看不到任何一方的手牌。</p>
+<div class="pn0_2_54-rooms">
+<div class="pn0_2_54-room"><img class="pn0_2_54-ic" src="assets/packs/DRAFT-SETO-KAIBA.jpg" alt=""><span><b>轮抽决斗</b><small>2 / 2 名玩家 · 第3轮</small></span><span class="pn0_2_54-tag">观战</span></div>
+<div class="pn0_2_54-room"><img class="pn0_2_54-ic" src="assets/packs/DRAFT-YAMI-YUGI.jpg" alt=""><span><b>双打决斗</b><small>2 / 2 名玩家 · 第5场决斗</small></span><span class="pn0_2_54-tag">观战</span></div>
+<div class="pn0_2_54-room"><img class="pn0_2_54-ic" src="assets/packs/DRAFT-MAI-VALENTINE.jpg" alt=""><span><b>终极收藏家</b><small>1 / 2 名玩家</small></span><span class="pn0_2_54-tag pn0_2_54-full">加入</span></div>
+</div>
+<p class="pn0_2_54-note">新房间默认<b>公开</b>。取消勾选<b>显示在房间列表中</b>即可设为私密。</p></section>
+
+<section class="pn0_2_54-big"><em>卡片</em><h3>Moth LV换上新颜色</h3>
+<p class="pn0_2_54-lead">Moth LV卡片现在有了自己的颜色，不会再和原版卡片混淆。</p>
+<div class="pn0_2_54-ba">
+<div><div class="pn0_2_54-pair"><img src="assets/patch-notes/0.2.54/moth-lv1-before.jpg" alt=""><img src="assets/patch-notes/0.2.54/moth-lv6-before.jpg" alt=""></div></div>
+<div class="pn0_2_54-arrow">›</div>
+<div><div class="pn0_2_54-pair"><img src="assets/cards/190000052.jpg" alt=""><img src="assets/cards/190000054.jpg" alt=""></div></div>
+</div>
+<div class="pn0_2_54-ba" style="margin-top:0"><div class="pn0_2_54-lbl"><span>之前</span></div><div></div><div class="pn0_2_54-lbl"><span>当前</span></div></div>
+</section>
+</div>
+
+<section class="pn0_2_54-big"><em>菜单</em><h3>更容易找到方向</h3>
+<div class="pn0_2_54-shots">
+<figure class="pn0_2_54-shot"><img src="assets/patch-notes/0.2.54/new-run.jpg" alt=""><figcaption><b>新冒险</b><b>开始普通冒险</b>就在挑战等级旁边，简单模式开始前会先确认。</figcaption></figure>
+<div class="pn0_2_54-side"><figure class="pn0_2_54-shot"><div class="pn0_2_54-tabs"><span>卡片</span><span>补充包</span><span class="pn0_2_54-on">遗物</span></div>
+<div class="pn0_2_54-tabs" style="padding-top:4px"><span class="pn0_2_54-on">普通遗物</span><span>融合遗物</span><span>暗影遗物</span></div>
+<figcaption><b>遗物标签页</b>收藏 › 遗物分为普通遗物、融合遗物和暗影遗物。融合标签页会显示你已发现的数量。</figcaption></figure>
+<figure class="pn0_2_54-shot pn0_2_54-fair"><div class="pn0_2_54-bosses"><span style="background-image:url('assets/character-backgrounds/50.jpg')"><img src="assets/opponents/daedalus.png" alt=""></span><span style="background-image:url('assets/character-backgrounds/25.jpg')"><img src="assets/dm40.png" alt=""></span><span style="background-image:url('assets/character-backgrounds/31.jpg')"><img src="assets/anubis.png" alt=""></span></div>
+<figcaption><b>公平的首领</b>同一档位的所有决斗者现在出现几率相同，首领也不例外。</figcaption></figure></div>
+</div></section>
+
+<section class="pn0_2_54-big pn0_2_54-secret"><em>暗影赌局</em><h3>命运自动驾驶</h3><p>命运决斗现在可以自动进行。</p></section>
+
+<section class="pn0_2_54-cols">
+<div><h2>改动</h2><ul class="pn0_2_54-small">
+<li><span>🎲</span><span><b>随机卡</b>无需挑战等级即可从一开始出现。卡片文本现在会写明等级和攻击力限制，两个之前无效的效果也能正常生效了。</span></li>
+<li><span>🏷️</span><span><b>名称变更器</b>现在也会提供遗物所指定的字段，<b>龙血融合</b>也接受改名后的“青眼”和“真红眼”怪兽。针对某一张特定卡的遗物仍需要那张卡。</span></li>
+<li><span>🤝</span><span><b>双打</b>：遗物和卡片的出现几率会计入双方玩家的卡组，<b>Ten Thousand Hands</b>等起手遗物对双方玩家都有效。</span></li>
+<li><span>😈</span><span><b>恐怖王 马格努斯</b>还会额外回复万魔殿-恶魔的巢窟-为你省下的LP的两倍。</span></li>
+<li><span>🔥</span><span><b>灼热连击</b>的伤害属于效果伤害，守备精通和战斗精通不再改变它。</span></li>
+<li><span>⛓️</span><span>新的决斗默认使用<b>有时连锁</b>，它也会在对手的结束阶段提示强欲之瓶等盖放的抽卡卡。</span></li>
+<li><span>🚪</span><span><b>究极门之组合</b>会从卡组各加入1张组件，绝不加入已在手牌中的。</span></li>
+<li><span>🧠</span><span>CPU更聪明了：它会把应对手段留给更大的威胁，不再复活必须攻击更强怪兽的怪兽，并会顾及王家长眠之谷和你的保护遗物。它还会复活融合素材来融合，在有帮助时于自己的回合翻开<b>电子壶</b>，并对你盖放的怪兽使用<b>太阳之书</b>。</span></li>
+<li><span>⭐</span><span>角色的收藏的卡包新增<b>清除</b>按钮，“默认”排序现在叫<b>卡框</b>。</span></li>
+</ul></div>
+<div><h2>修复</h2><ul class="pn0_2_54-small">
+<li><span>🪄</span><span><b>魔力抽取</b>不再卡住决斗：点一下即可应答。</span></li>
+<li><span>🌀</span><span><b>融合之门</b>遵守召唤条件，因此无法召出XYZ-神龙炮。</span></li>
+<li><span>🪞</span><span>CPU复制的遗物现在会在它那一侧闪烁，而不是你这侧。</span></li>
+<li><span>👹</span><span><b>万魔殿-恶魔的巢窟-</b>不再在每个准备阶段要求你支付。</span></li>
+<li><span>👻</span><span><b>沉默的邪恶灵</b>只会阻止阿修罗的一次攻击。</span></li>
+<li><span>📊</span><span>攻击力预测会计入山铜结界、侏罗纪世界、名称变更器和改变种族的遗物。</span></li>
+<li><span>🔭</span><span><b>卡组望远镜</b>：挑战首领按钮不再跑出屏幕。</span></li>
+<li><span>🌑</span><span>暗影界外观的阶段按钮重新有了边框。</span></li>
+<li><span>🌐</span><span>更多文本已翻译：千手神的展示、双属性标签、卡包几率和随机卡。</span></li>
+<li><span>📦</span><span>卡包图片更小，下载更轻。</span></li>
+</ul></div>
+</section></div>

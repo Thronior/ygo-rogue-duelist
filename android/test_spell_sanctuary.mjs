@@ -127,6 +127,6 @@ function human(log){
  // Chain Sometimes: at the opponent's End Phase it asks for a Set Spell that clears Spells and Traps, like Mystical Space Typhoon.
  const DUSTER=id("Harpie's Feather Duster"),card=code=>meta.cards.find(c=>c.id===code);
  ok(chainWindowAllowed({player:0,selects:[{code:DUSTER,location:L.SZONE,position:8}],hint_timing:0,hint_timing_other:0},'sometimes',[],{turnPlayer:1,phase:512,card,script:()=>''}),"Harpie's Feather Duster asks at the opponent's End Phase");
- ok(!chainWindowAllowed({player:0,selects:[{code:POT,location:L.SZONE,position:8}],hint_timing:0,hint_timing_other:0},'sometimes',[],{turnPlayer:1,phase:512,card,script:()=>''}),'Pot of Greed does not');
+ ok(chainWindowAllowed({player:0,selects:[{code:POT,location:L.SZONE,position:8}],hint_timing:0,hint_timing_other:0},'sometimes',[],{turnPlayer:1,phase:512,card,script:()=>''}),'a Set Pot of Greed (Quick-Play timing under the relic) asks like Jar of Greed (flag Dec 7)');
 }
 console.log(`PASS Spell Sanctuary: ${checks} checks`);

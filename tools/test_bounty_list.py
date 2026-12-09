@@ -8,7 +8,7 @@ import campaign as g,storage
 from content import ARTIFACTS,ART_INFO,PLAYABLE_IDS
 
 assert ARTIFACTS['bounty_list'][0]=='Bounty List'
-assert ARTIFACTS['bounty_list'][1]==100
+assert ARTIFACTS['bounty_list'][1]==50  # Work Dec 8: price 100 -> 50
 assert ART_INFO['bounty_list']['amount']==0
 assert ART_INFO['bounty_list']['art']=='WANTED: Seeker of Sinful Spoils'
 custom_art=json.loads((ROOT/'data/relic-custom-art.json').read_text(encoding='utf8'))

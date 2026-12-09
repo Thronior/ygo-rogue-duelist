@@ -10,8 +10,9 @@ expected={f'{i}:0' for i in PLAYABLE_IDS}|{f'{i}:1' for i in PLAYABLE_IDS if str
 assert set(data)==expected,(expected^set(data))
 for k,v in data.items():
  # Yami Yugi's two loadouts also hold the three Dark Magician relics of 2026-11-15 (user): 8.
- assert len(v)==len(set(v))==(8 if k in ('0:0','0:1') else 5),k
- assert all(r in ARTIFACTS and r not in relic_fusions.KEYS and r not in cursed_relics.approved() for r in v),k
+ # Rebecca's Golden Grave holds every shop relic that works with the GY, shadow relics included (user, 2026-12-08): 10.
+ assert len(v)==len(set(v))==(8 if k in ('0:0','0:1') else 10 if k=='28:0' else 5),k
+ assert all(r in ARTIFACTS and r not in relic_fusions.KEYS and (k=='28:0' or r not in cursed_relics.approved()) for r in v),k
 # Yami Yugi standard: Tribute Power with no high-Level cards in the Deck still counts x2 (not x0.4); a matching one doubles.
 run=g.new_run(0,random.Random(1));g.auto_deck(run)
 w=a.offer_weights(['tribute','fang','urn'],dict(run,pool=[g.BY_NAME['Celtic Guardian']['id']]*20,selected=list(range(20))))

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh')
+LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'ar')
 
 
 def build():

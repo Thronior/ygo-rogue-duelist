@@ -27,6 +27,7 @@ end
 function s.activate(e,tp,eg,ep,ev,re,r,rp)
 	local tc=e:GetLabelObject()
 	local attacker=Duel.GetAttacker()
+	local target=Duel.GetAttackTarget()
 	if Duel.NegateAttack() and tc:IsRelateToEffect(e) and tc:IsFaceup() then
 		if tc:IsDefensePos() then
 			Duel.ChangePosition(tc,POS_FACEUP_ATTACK)
@@ -40,7 +41,14 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
 				local stop=Effect.CreateEffect(e:GetHandler())
 				stop:SetType(EFFECT_TYPE_SINGLE)
 				stop:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_IGNORE_IMMUNE)
-				stop:SetCode(EFFECT_CANNOT_ATTACK)
+				-- flag Dec 7 (b050c8f311): a monster that attacks every opponent's monster once each (Asura Priest) only
+				-- used its attack on that target; it can still attack the others, so only that target is closed to it.
+				if target and attacker:IsHasEffect(EFFECT_ATTACK_ALL) then
+					stop:SetCode(EFFECT_CANNOT_SELECT_BATTLE_TARGET)
+					stop:SetValue(function(_,c) return c==target end)
+				else
+					stop:SetCode(EFFECT_CANNOT_ATTACK)
+				end
 				stop:SetReset(RESET_EVENT+RESETS_STANDARD+RESET_PHASE+PHASE_END)
 				attacker:RegisterEffect(stop)
 			end

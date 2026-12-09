@@ -14,6 +14,28 @@ const CODE='ygo-cloud-save-code-v1',STATE='ygo-cloud-save-state-v1',NOTICE='ygo-
 // device's save last changed (mobile.js persist).
 const PENDING='ygo-cloud-save-pending-v1',REPLACED='ygo-cloud-save-replaced-v1',LOCAL_AT='ygo-save-changed-at';
 export function noteLocalSave(storage=localStorage,now=Date.now()){try{storage.setItem(LOCAL_AT,String(now))}catch{}}
+// The replaced save is a safety net, bounded (2026-12-08: a desktop player's freezes; a full save copy that never left
+// could fill the browser's storage): one copy (the newest choice overwrites it), kept 7 days from `at`, the time it was
+// replaced. A copy without a usable `at` ages from REPLACED_SEEN, the first start that saw it. A copy that cannot be
+// written (storage full) is dropped, and the real save always comes first: storeWithRoom drops the copy to make room.
+export const REPLACED_KEEP_MS=7*24*3600*1000;
+const REPLACED_SEEN='ygo-cloud-save-replaced-seen-v1';
+export function dropReplacedSave(storage=localStorage){try{const had=storage.getItem(REPLACED)!==null;storage.removeItem(REPLACED);storage.removeItem(REPLACED_SEEN);return had}catch{return false}}
+// The kept copy if it is still due ({...copy, at}), or null after removing an expired or unreadable one.
+export function pruneReplacedSave(storage=localStorage,now=Date.now()){
+ try{
+  const raw=storage.getItem(REPLACED);if(raw===null){storage.removeItem(REPLACED_SEEN);return null}
+  let r=null;try{r=JSON.parse(raw)}catch{}
+  if(!r?.blob){dropReplacedSave(storage);return null}
+  let at=Number(r.at)||0;
+  // No time of its own (or one in the future from a wrong clock): count from the first start that saw it.
+  if(!(at>0&&at<=now+86400000)){at=Number(storage.getItem(REPLACED_SEEN))||0;if(!at){at=now;try{storage.setItem(REPLACED_SEEN,String(now))}catch{}}}
+  if(now-at>REPLACED_KEEP_MS){dropReplacedSave(storage);return null}
+  return {...r,at};
+ }catch{return null}
+}
+// The real save's own write: if storage is full and a replaced save is kept, that copy goes and the write is tried again.
+export function storeWithRoom(storage,key,text){try{storage.setItem(key,text)}catch(error){if(!dropReplacedSave(storage))throw error;storage.setItem(key,text)}}
 // What decides whether a save is worth re-sending (2026-11-11): the save files and extras, minus the play-time
 // counter that ticks every minute. Kept on the device, so restarting the app does not force an upload.
 export function backupFingerprint(backup){
@@ -82,13 +104,15 @@ export function validateRecovery(value){
 }
 export function createBackupClient({storage=localStorage,online=()=>navigator.onLine,visible=()=>!document.hidden,request=fetch,version=replayVersion,platform=()=>window.ShadowDesktop?.platform==='linux'?'Linux app':window.ShadowDesktop?'Windows app':window.ShadowNative?'Android':navigator.standalone?'Home Screen':'Web',enabled=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname),now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout}={}){
  let uploadGuard=()=>true;const optedIn=()=>storage.getItem(OPT_IN)==='true';
- let latest=null,timer=null,busy=false,closed=false,last=0,failures=0,base,lastError='',rateLimited=false;
+ let latest=null,timer=null,busy=false,closed=false,last=0,failures=0,base,lastError='',rateLimited=false,uploading=Promise.resolve();
  // checked: this session compared this device's save with the cloud save (or there was nothing to compare). Until then no
  // upload goes out. decision: the two saves differ and only the player (or a silent download) may settle it; held until then.
  let checked=false,checking=null,decision=null,onSync=null;
+ // On load: an expired replaced save goes, and an old copy without a time starts its 7 days now.
+ pruneReplacedSave(storage,now());
  const sent=()=>{try{return JSON.parse(storage.getItem(SENT)||'null')}catch{return null}};
  const readJSON=key=>{try{return JSON.parse(storage.getItem(key)||'null')}catch{return null}};
- const replacedInfo=()=>{const r=readJSON(REPLACED);return r?.blob?{side:r.side,at:Number(r.at)||0,savedAt:Number(r.savedAt)||0}:null};
+ const replacedInfo=()=>{const r=pruneReplacedSave(storage,now());return r?{side:r.side,at:r.at,savedAt:Number(r.savedAt)||0}:null};
  const forgetSent=()=>storage.removeItem(SENT);
  const digest=async text=>hexOf(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))));
  const code=()=>normalizeCloudCode(storage.getItem(CODE));
@@ -102,7 +126,8 @@ export function createBackupClient({storage=localStorage,online=()=>navigator.on
   return request(base+op,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body),signal:AbortSignal.timeout(op==='save'||op==='load'?30000:15000)});
  }
  async function forgetLegacy(){const old=legacy();if(!old)return;const r=await post('forget',{code:old.code,token:old.token});if(r.ok||r.status===404)storage.removeItem(LEGACY)}
- function schedule(delay=30000){if(!enabled||!optedIn()||closed||!latest||timer!==null||decision)return;timer=setTimer(()=>{timer=null;void flush()},delay)}
+ const GAP=60000;   // at most one cloud upload a minute (user, 2026-12-08)
+ function schedule(delay=GAP){if(!enabled||!optedIn()||closed||!latest||timer!==null||decision)return;timer=setTimer(()=>{timer=null;void flush()},delay)}
  function collect(text=latest){const extras={};for(const k of EXTRAS){const v=storage.getItem(k);if(v!==null){JSON.parse(v);extras[k]=v}}return {schema:1,files:backupFiles(JSON.parse(text)),extras,version,platform:platform()}}
  function markSynced(current,hash,savedAt){storage.setItem(SENT,JSON.stringify({code:current,hash}));storage.removeItem(PENDING);if(savedAt)storage.setItem(STATE,JSON.stringify({updatedAt:savedAt}))}
  // Out of sync (2026-12-01): one load at the start compares this device's save with the cloud save by content (the same
@@ -141,10 +166,17 @@ export function createBackupClient({storage=localStorage,online=()=>navigator.on
   return checking;
  }
  // The replaced save stays on this device, encrypted with its code (a cloud copy as downloaded, this device's sealed).
+ // One copy, the newest (pruneReplacedSave): a write refused for space is tried once more without the older copy, then
+ // dropped. It never throws, so the choice and the real save go on either way.
  async function keepReplaced(side,found){
-  try{const blob=side==='cloud'?found.blob:await sealSave(found.code,found.local);storage.setItem(REPLACED,JSON.stringify({side,at:now(),savedAt:side==='cloud'?found.savedAt:found.device.savedAt,code:found.code,blob}))}catch(error){console.warn('Cloud save: replaced save not kept:',error.message)}
+  let text;try{const blob=side==='cloud'?found.blob:await sealSave(found.code,found.local);text=JSON.stringify({side,at:now(),savedAt:side==='cloud'?found.savedAt:found.device.savedAt,code:found.code,blob})}catch(error){console.warn('Cloud save: replaced save not kept:',error.message);return}
+  try{storage.setItem(REPLACED,text);storage.removeItem(REPLACED_SEEN)}
+  catch(error){dropReplacedSave(storage);try{storage.setItem(REPLACED,text)}catch{dropReplacedSave(storage);console.warn('Cloud save: replaced save not kept:',error.message)}}
  }
- async function flush(){if(!enabled||!optedIn()||closed||busy||!latest||decision)return;const paused=quotaPausedUntil('backup',{storage,now:now()});if(paused){schedule(Math.min(paused-now(),3600000));return}if(!online()||!visible()||!uploadGuard()){schedule(30000);return;}const elapsed=now()-last;if(last&&elapsed<30000){schedule(30000-elapsed);return}busy=true;const queued=latest;try{
+ // hidden: the page is going away (Discord 2026-12-08, Stylish Alastor): upload even though it is no longer visible. An
+ // upload already on its way is returned, so a caller can wait for it.
+ async function flush(hidden=false){if(busy)return uploading;if(!enabled||!optedIn()||closed||!latest||decision)return;const paused=quotaPausedUntil('backup',{storage,now:now()});if(paused){schedule(Math.min(paused-now(),3600000));return}if(!online()||!hidden&&!visible()||!uploadGuard()){schedule(30000);return;}const elapsed=now()-last;if(last&&elapsed<GAP){schedule(GAP-elapsed);return}busy=true;return uploading=upload();}
+ async function upload(){const queued=latest;try{
   const backup=collect();if(!worthSaving(backup.files))return;
   if(!checked){await syncCheck();if(!checked)return}
   const text=JSON.stringify(backup),current=migrate(),hash=await digest(backupFingerprint(backup)),previous=sent();if(previous?.code===current&&previous.hash===hash){if(latest===queued)latest=null;return;}if(new TextEncoder().encode(text).length>15*1024*1024)throw Error('Backup too large');
@@ -177,13 +209,16 @@ export function createBackupClient({storage=localStorage,online=()=>navigator.on
   syncPending(){return decision},
   replaced:replacedInfo,
   async openReplaced(){
-   const r=readJSON(REPLACED);if(!r?.blob)throw Error('No replaced save is kept on this device.');
+   const r=pruneReplacedSave(storage,now());if(!r)throw Error('No replaced save is kept on this device.');
    const backup=await openSave(r.code,r.blob),recovery={format:'ygo-device-recovery-v1',backup};validateRecovery(recovery);
    return {code:r.code,savedAt:Number(r.savedAt)||Number(r.at)||0,recovery,summary:saveSummary(backup),replaced:true};
   },
   notice(){return optedIn()&&code()?storage.getItem(NOTICE)||'':''},clearNotice(){storage.removeItem(NOTICE)},
   setUploadGuard(fn){uploadGuard=fn;},
-  queue(text){if(!optedIn())return;if(!worthSaving(JSON.parse(text)))return;latest=text;schedule(last?30000:2000)},
+  // Every local save queues an upload since Discord 2026-12-08 (Stylish Alastor; before, only finished duels did): a
+  // change goes up 2 seconds after the session's first upload chance, then at most once every 60 seconds (user, 2026-12-08; was 30), and only when the
+  // save's content differs from the last upload. While an upload is already waiting, the save is not parsed again.
+  queue(text){if(!optedIn())return;if(latest===null&&!worthSaving(JSON.parse(text)))return;latest=text;schedule(last?GAP:2000)},
   wake(){clearTimer(timer);timer=null;schedule(1000)},flush,
   // A finished duel uploads at once (user, 2026-11-11 for won runs; every duel since 2026-11-29): no waiting for the timer or the 30 seconds between uploads, so the
   // result is in the cloud even if the player goes straight on or closes the game. A failed try keeps the
@@ -191,6 +226,19 @@ export function createBackupClient({storage=localStorage,online=()=>navigator.on
   // The server refuses a second save of one code within 20 seconds, so a duel that ends sooner after the last upload
   // waits out that gap instead (Discord 2026-11-30).
   saveNow(){clearTimer(timer);timer=null;const gap=last?SERVER_GAP-(now()-last):0;if(gap>0){if(enabled&&!closed)timer=setTimer(()=>{timer=null;last=0;void flush()},gap);return Promise.resolve()}last=0;return flush()},
+  // "Your progress is saved. Close this tab" (Discord 2026-12-08, Stylish Alastor on iOS Safari, where the browser later
+  // deleted itch.io's local data: his cloud save was 3 duels behind). Uploads what is waiting now, waiting out the server's
+  // 20-second gap if needed, and says whether the cloud copy matches this device afterwards: {enabled, ok, error}.
+  async uploadNow(){
+   if(!enabled||!optedIn())return {enabled:false,ok:false,error:''};
+   await uploading;clearTimer(timer);timer=null;
+   const gap=last?SERVER_GAP-(now()-last):0;if(gap>0&&latest)await new Promise(done=>setTimer(done,gap));
+   if(latest){last=0;await flush(true)}
+   return {enabled:true,ok:!latest&&!lastError&&!decision,error:lastError};
+  },
+  // The page is being hidden or closed (iOS gives a few seconds): a waiting change goes up now if the server's gap allows.
+  // Nothing is sent when nothing changed, so switching apps does not add requests.
+  pageHidden(){if(!latest||busy||decision)return;const gap=last?SERVER_GAP-(now()-last):0;if(gap>0){clearTimer(timer);timer=null;schedule(gap);return}clearTimer(timer);timer=null;last=0;void flush(true)},
   status(){return {code:optedIn()?code():null,updatedAt:state().updatedAt,error:lastError,replaced:replacedInfo()}},
   // Download and decrypt the save for a code; nothing on this device changes until the player confirms.
   async fetchSave(text){
@@ -215,7 +263,8 @@ export function createBackupClient({storage=localStorage,online=()=>navigator.on
 }
 export const deviceBackup=createBackupClient();
 window.addEventListener('online',()=>deviceBackup.wake());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)deviceBackup.wake()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)deviceBackup.wake();else deviceBackup.pageHidden()});
+window.addEventListener('pagehide',()=>deviceBackup.pageHidden());
 
 // Players' own save files (2026-11-14): the browser's "Export save" backup is a plain map of save files. It is wrapped
 // as a recovery that leaves this device's stats alone; admin recovery files pass through unchanged.

@@ -52,7 +52,7 @@ for(const side of [0,1]){
  // Level Bonus (Yugi Muto's Silent Resolve): LV monsters +400.
  begin([side,other].map(both('Silent Swordsman LV3')).join(''),['swordsman_oath'],side);toOwner(side);
  ok(atk(side)===1400&&atk(other)===1000,`${who}: Level Bonus ${atk(side)} vs ${atk(other)}`);
- // Prismatic Menagerie (Rebecca, Ryou Bakura): two Types, +200.
+ // Prismatic Menagerie (Ryou Bakura): two Types, +200.
  begin([side,other].map(p=>add('Celtic Guardian',p,'MZONE','FACEUP_ATTACK',0)+add('Mystical Elf',p,'MZONE','FACEUP_ATTACK',1)).join(''),['menagerie'],side);toOwner(side);
  ok(atk(side)===1600&&atk(other)===1400,`${who}: Prismatic Menagerie ${atk(side)} vs ${atk(other)}`);
  // Toon Premiere (Pegasus's Toon Creator): Toon World from the owner's Deck, face-up at the start.
@@ -62,6 +62,9 @@ for(const side of [0,1]){
  // Ritual Vestment (Lumis and Umbra's Masked Ritual, outside the Draft offers): Ritual Monsters +300.
  begin([side,other].map(both('Black Luster Soldier')).join(''),['ritual_vestment'],side);toOwner(side);
  ok(atk(side)===3300&&atk(other)===3000,`${who}: Ritual Vestment ${atk(side)} vs ${atk(other)}`);
+ // Grave Lantern (Rebecca's Golden Grave, outside the Draft offers): +100 DEF for each monster in the owner's GY.
+ begin([side,other].map(p=>add('Celtic Guardian',p,'MZONE','FACEUP_ATTACK',0)).join('')+add('Battle Ox',side,'GRAVE','FACEUP')+add('Battle Ox',side,'GRAVE','FACEUP',1),['grave_lantern'],side);toOwner(side);
+ {const def=(p)=>e.query(p,L.MZONE)[0]?.defense;ok(def(side)===1400&&def(other)===1200,`${who}: Grave Lantern DEF ${def(side)} vs ${def(other)}`);}
  // Patient Guardian (Anubis's Patient Sphinx): no Attack Position monsters at the Standby Phase, +300 LP.
  begin('',['patient_guardian'],side);toOwner(side);
  ok(e.lp[side]===8300&&e.lp[other]===8000,`${who}: Patient Guardian LP ${e.lp}`);

@@ -6,11 +6,13 @@ import {inSet} from './related-cards.js';
 import {GENRES,CARD_GENRES} from './card-genres.js';
 
 // Archetypes by name and text. 'Spirit' and 'Toon' also come from the card type, some from their setcode.
-// The custom Moth LV line (2026-11-23) is not Horus LV: its LV numbers used to label seven packs "Horus LV".
+// The custom Moth LV line (2026-11-23) is not an LV monster: its LV numbers used to label seven packs as LV.
+// Discord 2026-12-08 (The D): the LV group (Mystic Swordsman LV6, Silent Swordsman LV3, Horus LV...) is named
+// "LV Monsters", not "Horus LV", in the summary, its filter chip and every list built from these names.
 export const PACK_SERIES=[
  ['Chaos',/\bChaos\b/i],['Amazoness',/\bAmazoness\b/i],['Archfiend',/\bArchfiend\b/i],['Blue-Eyes',/Blue-Eyes/i],['Buster Blader',/Buster Blader/i],
  ['Dark Magician',/Dark Magician/i],['Dark Scorpion',/Dark Scorpion/i],['Destiny Board',/Destiny Board|Spirit Message/i],['Exodia',/Exodia|Forbidden One/i],
- ['Gravekeeper',/Gravekeeper|Necrovalley/i],['Harpie',/Harpie/i],['Horus LV',/Horus.*LV|^(?![^]*Moth)[^]*LV[0-9]/i],['Magnet Warrior',/Magnet Warrior/i],
+ ['Gravekeeper',/Gravekeeper|Necrovalley/i],['Harpie',/Harpie/i],['LV Monsters',/Horus.*LV|^(?![^]*Moth)[^]*LV[0-9]/i],['Magnet Warrior',/Magnet Warrior/i],
  ['Ninja',/Ninja|Ninjitsu/i],['Ojama',/Ojama/i],['Red-Eyes',/Red-Eyes/i],['Relinquished',/Relinquished|Black Illusion Ritual/i],['Spirit',null],['Toon',/Toon/i],
  ['Union',/\bUnion\b|X-Head Cannon|XY-Dragon|XYZ-Dragon|XZ-Tank|YZ-Tank/i],['Umi',/\bUmi\b|Legendary Fisherman/i]
 ];

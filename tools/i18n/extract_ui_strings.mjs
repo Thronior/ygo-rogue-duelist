@@ -65,7 +65,7 @@ const markupExpr=e=>/`[^`]*</.test(e)||/<[a-z]/i.test(e)||/\b(btn|button|icon|Ic
 function prose(t){
  const s=t.replace(/\{\d+\}/g,'').trim();
  if(!/[A-Za-z]/.test(s)||s.length<2)return false;
- if(/^(https?:|data:|\.{0,2}\/|assets\/)/.test(s)||/\.(png|jpe?g|webp|svg|mp3|ogg|json|js|css|lua|ydk|cdb|wasm|zip)\b/.test(s))return false;
+ if(/^(https?:|data:|\.{0,2}\/(?! )|assets\/)/.test(s)||/\.(png|jpe?g|webp|svg|mp3|ogg|json|js|css|lua|ydk|cdb|wasm|zip)\b/.test(s))return false;
  if(/[{};]/.test(s)&&/:/.test(s))return false; // CSS
  if(/^[a-z0-9_$\-.:#\[\]=>*~+(),"' ]+$/.test(s)&&!/ [a-z]+ /.test(` ${s} `.replace(/-/g,'#'))&&!/\s/.test(s))return false; // key/class
  if(/^[a-z][a-z0-9]*([-_][a-z0-9]+)+( [a-z][a-z0-9]*([-_][a-z0-9]+)*)*$/.test(s))return false; // class lists

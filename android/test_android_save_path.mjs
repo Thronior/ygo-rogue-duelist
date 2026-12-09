@@ -11,7 +11,12 @@ function sandbox({native}={}){
  const ctx={JSON,Error,stored:[],queued:[],local:new Map(),files,
   py:{FS:{readdir:()=>Object.keys(files),readFile:name=>files[name.split('/').at(-1)]}},
   deviceBackup:{queue:data=>ctx.queued.push(data)},
-  localStorage:{setItem:(k,v)=>ctx.local.set(k,v)}};
+  localStorage:{setItem:(k,v)=>ctx.local.set(k,v)},
+  // What persist has called since (mods, upload guard, local save time; storeWithRoom since 2026-12-08, here without a
+  // kept replaced save, so a refused write still throws).
+  modSave:{active:()=>false},uploadAllowed:()=>true,noteLocalSave(){},storeWithRoom:(storage,key,text)=>storage.setItem(key,text),
+  // The message is shared with the duel's save warning since 2026-12-08 (test_save_failure_duel_dec8.mjs).
+  SAVE_FAILED:source.match(/const SAVE_FAILED='([^']+)'/)[1]};
  ctx.window=native?{ShadowNative:native}:{};if(native)ctx.ShadowNative=native;
  vm.createContext(ctx);vm.runInContext(`let lastPersistedData='';${persist}`,ctx);return ctx;
 }
@@ -21,8 +26,10 @@ function sandbox({native}={}){
  await ctx.persist();assert.equal(writes.length,1);
  assert.deepEqual(Object.keys(JSON.parse(writes[0])).sort(),['profile.bak','profile.json','run.json'],'only .json and .bak save files');
  await ctx.persist();assert.equal(writes.length,1,'an unchanged save is not rewritten');
- await ctx.persist(true);assert.equal(writes.length,1);assert.equal(ctx.queued.length,1,'a cloud checkpoint still queues the unchanged save');
- ctx.files['run.json']='{"gold":55}';await ctx.persist(true);assert.equal(writes.length,2);assert.equal(JSON.parse(writes[1])['run.json'],'{"gold":55}');assert.equal(ctx.queued.length,2);
+ // Every written save queues a cloud upload since Discord 2026-12-08 (Stylish Alastor), so the first write queued one.
+ assert.equal(ctx.queued.length,1,'a written save queues an upload');
+ await ctx.persist(true);assert.equal(writes.length,1);assert.equal(ctx.queued.length,2,'a cloud checkpoint still queues the unchanged save');
+ ctx.files['run.json']='{"gold":55}';await ctx.persist(true);assert.equal(writes.length,2);assert.equal(JSON.parse(writes[1])['run.json'],'{"gold":55}');assert.equal(ctx.queued.length,3);
  assert.equal(ctx.local.size,0,'Android never falls back to browser storage');
 }
 // A failed native write is an error, and the next persist tries again rather than assuming it was saved.

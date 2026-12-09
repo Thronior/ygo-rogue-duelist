@@ -339,7 +339,16 @@ export function drawRunCard(canvas,d){
 }
 
 const count=n=>Number(n||0).toLocaleString('en-US');
-function runTime(r){const start=+r.started_at||0,end=+r.finished_at||0;if(!start||end<=start)return '';const minutes=Math.max(1,Math.round((end-start)/60));return minutes<60?`${minutes} min`:`${Math.floor(minutes/60)} h ${minutes%60} min`}
+// Discord 2026-12-08 (thewildlink: "119 hours"): Run time is the run's active playtime (run.active_seconds, counted by
+// run-playtime.js like the device's active hours; android/mobile_backend.py 'finish'). Runs saved before it have only
+// their start and end: the wall clock is shown only when it could be one sitting (at most 4 hours); a longer one spans
+// sessions and is left out, as there is no record of how long was actually played.
+export const LEGACY_RUN_TIME_MAX=4*3600;
+export function runTime(r){
+ let seconds=Number(r.active_seconds);
+ if(r.active_seconds==null||!Number.isFinite(seconds)){const start=+r.started_at||0,end=+r.finished_at||0;if(!start||end<=start||end-start>LEGACY_RUN_TIME_MAX)return '';seconds=end-start}
+ const minutes=Math.max(1,Math.round(seconds/60));return minutes<60?`${minutes} min`:`${Math.floor(minutes/60)} h ${minutes%60} min`;
+}
 // Monsters by ATK (highest first), then spells, then traps, as in deck-image.js.
 function deckOrder(ids,card){const kind=id=>{const c=card(id);return c.data.type&1?[0,-(c.atk||0)]:c.data.type&2?[1,0]:[2,0]};return [...ids].sort((a,b)=>{const x=kind(a),y=kind(b);return x[0]-y[0]||x[1]-y[1]||String(card(a).name).localeCompare(String(card(b).name))||a-b})}
 // Copies of a card sit together (user, 2026-11-18: Spell and Trap copies were scattered in pool order): ties go by name, then id.

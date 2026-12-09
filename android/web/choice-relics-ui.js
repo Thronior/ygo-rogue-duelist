@@ -40,6 +40,8 @@ export function namePickMarkup(btn){
  return `<div class="name-pick"><p>Choose an archetype. Your monsters are also treated as it for the rest of the run.</p><div class="pick-tools"><input id="name-pick-search" type="search" placeholder="Search archetypes" autocomplete="off" value="${safe(namePick.q)}"></div><div class="name-pick-results"></div><div class="pick-confirm">${btn('Choose an archetype','name-pick-confirm','disabled','primary')}</div></div>`;
 }
 export function namePickResults(content){
- const q=namePick.q.toLowerCase(),list=(content.archetypes||[]).filter(a=>!q||a.name.toLowerCase().includes(q));
+ // Only archetypes something in the game checks for (data/archetypes.json name_changer, tools/generate_archetypes.py;
+ // Voidmaster94 on itch, user 2026-12-07).
+ const q=namePick.q.toLowerCase(),list=(content.archetypes||[]).filter(a=>a.name_changer!==false&&(!q||a.name.toLowerCase().includes(q)));
  return list.length?`<div class="name-pick-list">${list.map(a=>`<button type="button" class="${a.setcode===namePick.selected?'selected':''}" data-do="name-pick-select" data-setcode="${a.setcode}"><b>${safe(a.name)}</b><small>${a.monsters} monsters</small></button>`).join('')}</div>`:'<p class="pick-empty">No archetype matches.</p>';
 }

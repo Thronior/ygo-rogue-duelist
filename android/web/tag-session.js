@@ -6,8 +6,9 @@ import {TagPeer} from './tag-peer.js';
 import {TagDuel} from './tag-duel.js';
 import {M} from './duel.js';
 import {replayVersion} from './replay-version.js';
+import {modsInfo} from './mod-loader.js';
 import {isDuelAdmin,isRunAdmin,showAdminText} from './room-admin.js';
-import {CHAT_HISTORY,CHAT_FRAME_MAX,frameTooLarge,readChatFrame} from './chat-core.js';
+import {CHAT_HISTORY,CHAT_FRAME_MAX,frameTooLarge,readChatFrame,hubChatSender,isSpectatorSeat} from './chat-core.js';
 import {receiveChatFrame,chatHistoryFrames} from './online-chat.js';
 import {UNSAFE_KEYS} from './safe-json.js';
 const isChatKind=m=>!!m&&typeof m==='object'&&(m.kind==='chat'||m.kind==='chat-history');
@@ -28,6 +29,12 @@ const contentHash=content=>{
  return contentHashes.get(content);
 };
 const hex=bytes=>Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+// Spectators (spectate-ui.js) check the host's protocol, card data and mods the way a partner's hello is checked.
+export const TAG_PROTOCOL=PROTOCOL,tagContentHash=content=>contentHash(content);
+// The hub closes any socket that sends more than 1 MB, so a spectator frame stays well below it.
+const WATCH_FRAME_MAX=900000;
+// What spectators get of the host's view: no profile, trade or shop, and no collection or deck list (only the duel's public state).
+const watchView=v=>{const {profile,trade,shopping,...rest}=v;return {...rest,run:rest.run?{...rest.run,pool:[],selected:[]}:rest.run}};
 // The hello carries the game version (replay-version.js) since 2026-11-16, so a refused partner learns which side is out
 // of date. A hello without one comes from v0.2.35 or older.
 const versionParts=v=>String(v||'').split('.').map(n=>parseInt(n,10)||0);
@@ -38,6 +45,13 @@ export function mismatchMessage(partnerBuild,ownBuild=replayVersion){
  if(order<0)return `Your partner's game is out of date (v${partnerBuild}). They need to update to v${ownBuild}: reload the page, or install the latest app.`;
  if(order>0)return `Your game is out of date (v${ownBuild}). Your partner has v${partnerBuild}: reload the page, or install the latest app.`;
  return `You both have v${ownBuild}, but your card data does not match. Both players: reload the game, then try again.`;
+}
+
+// Rooms pair only players with the same mods (developer, 2026-12-01): the hello names each side's mods, so a refused
+// player learns which ones to turn on or off.
+export function modMismatchMessage(partnerMods=[],ownMods=modsInfo().mods.map(m=>`${m.name} v${m.version}`)){
+ const list=a=>a.length?a.join(', '):'no mods';
+ return `You and your partner need the same mods. You have ${list(ownMods)}; your partner has ${list(partnerMods)}. Change them in Mods on the main menu, restart, then try again.`;
 }
 
 // Both clients run the duel from one shared response log. Only the seat the engine is waiting for can extend it, so
@@ -54,6 +68,7 @@ export class TagSession {
   this.onChat=receiveChatFrame;
   this.peer=new TagPeer(endpoint,{onState:(s,detail)=>this.status(s,detail),onMessage:m=>{if(isChatKind(m)){this.chat(m);return}this.enqueue(()=>this.receive(decode(m)))}});
   this.peer.onAdmin=action=>this.enqueue(()=>this.admin(action));
+  this.watchers=0;this.peer.onWatchers=w=>this.onWatchers(w);this.peer.onHubChat=(lines,history)=>this.spectatorChat(lines,history);
   // The CPU never stops to think, so a quiet link during its turn means something is wrong. A partner's turn can be
   // silent for minutes, and pinging through those would spend requests.
   this.peer.expecting=()=>{const e=this.engine;return !!e&&!e.pvp&&!e.finished&&e.player===1&&e.respondingSeat!==this.seat};
@@ -98,7 +113,7 @@ export class TagSession {
    this.onStatus(state,detail);
   }
  }
- async greeting(answer=false){return {kind:'hello',answer,sleeve:this.sleeve,character:this.character,variant:this.variant,profile:this.profile,version:PROTOCOL,build:replayVersion,contentHash:await this.contentHash,duel:{key:this.duelKey,applied:this.log.length}}}
+ async greeting(answer=false){return {kind:'hello',answer,sleeve:this.sleeve,character:this.character,variant:this.variant,profile:this.profile,version:PROTOCOL,build:replayVersion,contentHash:await this.contentHash,modHash:modsInfo().hash,mods:modsInfo().mods.map(m=>`${m.name} v${m.version}`),duel:{key:this.duelKey,applied:this.log.length}}}
  // Online chat from the partner (user, 2026-11-30). The sender is always the partner's seat; a frame's own fields never
  // name a sender. Oversized frames and lists are dropped; online-chat.js checks every field again.
  chat(m){
@@ -110,7 +125,26 @@ export class TagSession {
    for(const item of items){const frame=readChatFrame(item);if(frame)this.onChat({via:'tag',room,seat,frame,at:Number(item.at),history:true})}
   }catch(error){console.warn('Chat frame dropped:',error?.message)}
  }
+ // Spectators (user, 2026-12-07). Only the host's engine is the reference, so the host tells spectators what to replay:
+ // its view with the duel's start and log ('view'), then every step ('step'), through the room hub. Nothing is sent
+ // while nobody watches; a spectator that misses a frame asks again (hub "need"), and gets the whole picture.
+ onWatchers({count,need}){this.watchers=Math.max(0,Number(count)||0);if(need&&this.watchers&&this.seat===0&&this.active)this.enqueue(()=>this.watchFull())}
+ async watchFull(){
+  if(this.seat!==0||!this.watchers||!this.view)return;
+  const duel=this.view.phase==='duel'&&this.engine&&this.view.duel?{...this.view.duel,responses:this.log}:null,base={kind:'view',protocol:PROTOCOL,build:replayVersion,contentHash:await this.contentHash,modHash:modsInfo().hash,key:this.duelKey};
+  let frame=encode({...base,view:watchView(this.view),duel});
+  if(JSON.stringify(frame).length>WATCH_FRAME_MAX){const v=this.view;frame=encode({...base,view:{phase:v.phase,characters:v.characters,opponents:v.opponents,revision:v.revision,run:{character:v.run?.character,opponent:v.run?.opponent,round:v.run?.round,loop:v.run?.loop,lp:v.run?.lp}},duel})}
+  if(JSON.stringify(frame).length<=WATCH_FRAME_MAX)this.peer.watchSend(frame);
+ }
+ watchStep(i,entry){if(this.seat===0&&this.watchers)this.peer.watchSend({kind:'step',i,entry,key:this.duelKey})}
  sendChatHistory(){const items=chatHistoryFrames('tag',this.code);if(items.length)this.tell({kind:'chat-history',items})}
+ // Spectator chat (user, 2026-12-08). Spectators' lines come from the room hub, which names the spectator; a player
+ // takes only spectator lines from the hub (the partner's come over the partner link). Own lines go to the hub too.
+ spectatorChat(lines,history=false){
+  if(!Array.isArray(lines)||lines.length>CHAT_HISTORY)return;
+  for(const m of lines){try{const seat=hubChatSender(m);if(!isSpectatorSeat(seat)||frameTooLarge(m))continue;const frame=readChatFrame(m);if(frame)this.onChat({via:'tag',room:this.code,seat,frame,at:Number(m.at),history})}catch(error){console.warn('Chat frame dropped:',error?.message)}}
+ }
+ chatToSpectators(frame){return this.peer?.chatSend?.(frame)}
  async receive(message){
   if(isChatKind(message))return;
   if(message.kind==='partner-left-ack'){if(message.id===this.exitNotice?.id)this.exitNotice.resolve();return}
@@ -123,6 +157,7 @@ export class TagSession {
   if(message.kind==='hello'){
    // The partner's card sleeve (sleeves.js), checked against the profile they sent; a cosmetic, never stored.
    this.partnerSleeve=partnerSleeve(this.content,message);
+   if(message.version===PROTOCOL&&String(message.modHash||'')!==modsInfo().hash)throw Error(modMismatchMessage(Array.isArray(message.mods)?message.mods.map(String).slice(0,20):[]));
    if(message.version!==PROTOCOL||message.contentHash!==await this.contentHash)throw Error(mismatchMessage(message.build));
    // A socket can die without the hub or the partner noticing, so only the returning side says hello. The answer goes
    // first: this client's view must not overtake the handshake it is waiting for.
@@ -200,6 +235,7 @@ export class TagSession {
    if(this.view.phase==='duel'){packet.duel=this.view.duel;if(rebuild)packet.rebuild=true}
    this.tell(packet);
   }
+  if(this.watchers)await this.watchFull();
  }
  request(action,value){
   if(action==='emote'){if(!this.connected||this.view?.phase!=='duel'||!validEmote(value))return Promise.reject(Error('Emotes are available during a connected duel.'));if(Date.now()-(this.lastEmote||0)<1500)return Promise.resolve();this.lastEmote=Date.now();this.tell({kind:'emote',emoji:value});showDuelEmote(value,true,{ally:this.view?.duel?.mode!=='pvp'});return Promise.resolve();}
@@ -239,7 +275,7 @@ export class TagSession {
  // The engine has already moved, so nothing here may stop the duel. Decoded messages hold BigInts, which only the
  // engine accepts: the log and the JSON journal keep the encoded form.
  async commit(step,before,remote=false){
-  const e=this.engine,entry=encode(step);this.log.push(entry);
+  const e=this.engine,entry=encode(step);this.log.push(entry);this.watchStep(this.log.length-1,entry);
   if(this.seat===0)try{await this.backend('tag-journal',{...entry,checkpoint:phaseCheckpoint(before,e)})}catch(error){console.warn('Duel journal:',error.message);this.onStatus('error',error.message)}
   if(!remote)this.tell({kind:'step',i:this.log.length-1,entry,h:e.checksum()});
   this.present();

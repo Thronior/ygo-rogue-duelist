@@ -3,14 +3,22 @@ import hashlib, json, os, shutil, uuid
 from pathlib import Path
 ROOT=Path(__file__).parent/'saves'
 def encoded(value): return json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode('utf8')
+# The same bytes as encoded({'schema':1,'sha256':...,'payload':value}) from the payload's encoded bytes (sort_keys puts
+# "payload" first), so a save encodes its data once instead of three times (perf, 2026-12-08).
+def _envelope(data): return b'{"payload":'+data+b',"schema":1,"sha256":"'+hashlib.sha256(data).hexdigest().encode()+b'"}'
+# Envelope text already checked (or written) here, by path: the same text again skips the re-encode and hash check, and
+# _written lets a save back up the file it wrote last byte for byte (what re-encoding its payload gives).
+_checked={};_written={}
 def read(path,default=None,validate=None):
  path=Path(path)
  for candidate in (path,path.with_suffix('.bak')):
   try:
    if candidate.stat().st_size>8_000_000: continue
-   obj=json.loads(candidate.read_text(encoding='utf-8-sig'))
+   text=candidate.read_text(encoding='utf-8-sig');obj=json.loads(text)
    if 'payload' in obj:
-    if obj.get('schema')!=1 or hashlib.sha256(encoded(obj['payload'])).hexdigest()!=obj.get('sha256'): continue
+    if _checked.get(str(candidate))!=text:
+     if obj.get('schema')!=1 or hashlib.sha256(encoded(obj['payload'])).hexdigest()!=obj.get('sha256'): continue
+     _checked[str(candidate)]=text
     obj=obj['payload']
    if validate and not validate(obj): continue
    return obj
@@ -20,16 +28,20 @@ def write(path,value):
  path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
  if path.parent==ROOT and path.name in ('run.json','run-2.json','run-3.json','collector.json'):
   register_collection(value)
- envelope={'schema':1,'sha256':hashlib.sha256(encoded(value)).hexdigest(),'payload':value}
+ body=_envelope(encoded(value))
  tmp=path.with_name(path.name+'.'+uuid.uuid4().hex+'.tmp')
  try:
-  with tmp.open('wb') as f: f.write(encoded(envelope));f.flush();os.fsync(f.fileno())
-  previous=read(path) if path.exists() else None
+  with tmp.open('wb') as f: f.write(body);f.flush();os.fsync(f.fileno())
+  last=_written.get(str(path))
+  if last is not None and path.exists() and path.read_bytes()==last:previous=last
+  else:
+   previous=read(path) if path.exists() else None
+   if previous is not None:previous=_envelope(encoded(previous))
   if previous is not None:
    # Back up validated data, never replace a good backup with corrupt bytes.
    backup=path.with_suffix('.bak');bt=backup.with_suffix('.tmp')
-   bt.write_bytes(encoded({'schema':1,'sha256':hashlib.sha256(encoded(previous)).hexdigest(),'payload':previous}));os.replace(bt,backup)
-  os.replace(tmp,path)
+   bt.write_bytes(previous);os.replace(bt,backup);_written[str(backup)]=previous
+  os.replace(tmp,path);_written[str(path)]=body
  finally: tmp.unlink(missing_ok=True)
 def profile():
  p=read(ROOT/'profile.json',{})
@@ -37,6 +49,9 @@ def profile():
  for k,v in {'unlocked':[0,1],'wins':0,'runs':0,'victories':0,'won_as':[],'max_gold':0,'max_bought':0,'max_artifacts':0,'decks_bought':0}.items():p.setdefault(k,v)
  import challenge_levels
  challenge_levels.sync_engine_unlock(p)
+ # Characters a mod adds unlocked from the start (mod_hooks.py), like the Dueling Engine above.
+ import mod_hooks
+ mod_hooks.profile_loaded(p)
  if 'achievement_notices' in p:p['achievement_notices']=[n for n in p['achievement_notices'] if not str(n.get('id','')).startswith(('card:','pack:'))]
  return p
 def record_run_start(run):
@@ -214,7 +229,7 @@ def archive_run(run):
  if returned_secret(run):return
  stable=run.get('history_id') or hashlib.sha256(encoded([run.get('started_at'),run.get('character'),run.get('_save_slot'),run.get('packs',[])])).hexdigest()[:24]
  run['history_id']=stable;key=stable+':'+str(run.get('loop',0))
- row={k:run.get(k) for k in ('character','challenge_level','round','loop','lp','gold','started_at','finished_at','stats','loss','artifacts','encore_won','unlocks_earned','content_unlocks_earned')}
+ row={k:run.get(k) for k in ('character','challenge_level','round','loop','lp','gold','started_at','finished_at','active_seconds','stats','loss','artifacts','encore_won','unlocks_earned','content_unlocks_earned')}
  row.update(id=key,cursed_artifacts=run.get('cursed_artifacts'),secret_challenge=run.get('secret_challenge'),deck=[cid for cid in (run['pool'][i] for i in run.get('selected',[]) if 0<=i<len(run.get('pool',[]))) if not 191_000_000<=cid<201_000_000],mode=run.get('history_mode','solo'),partner=run.get('history_partner'),result='complete' if run.get('round',0)>=9 or run.get('stage')=='complete' else 'lost',timeline=[x for x in run.get('timeline',[]) if x.get('loop',1)==run.get('loop',0)+1])
  if run.get('easy'):row['easy']=True
  if run.get('alternate_rules'):row['alternate_rules']=run['alternate_rules'];row['duels_lost']=run.get('duels_lost',0)
@@ -306,7 +321,7 @@ def merge_desktop_profile(raw, metrics=()):
  for row in rows:
   if not isinstance(row,dict) or type(row.get('character'))!=int or row.get('result') not in ('complete','lost'):raise ValueError('Invalid run history entry.')
   if 'id' in row and not isinstance(row['id'],str):raise ValueError('Invalid run history ID.')
-  for key in ('finished_at','started_at','round','loop','lp','gold','challenge_level'):
+  for key in ('finished_at','started_at','active_seconds','round','loop','lp','gold','challenge_level'):
    if row.get(key) is not None and (type(row[key]) not in (int,float) or not -1<=row[key]<=10**12):raise ValueError('Invalid run history value.')
   for key in ('artifacts','timeline'):
    if key in row and not isinstance(row[key],list):raise ValueError('Invalid run history details.')
@@ -328,13 +343,14 @@ def register_collection(value):
  def collect(row):
   if not isinstance(row,dict):return
   for key in ('pool','guaranteed'):
-   # Randomized cards (191000000+, random_cards.py) last for their run only and never join the collection.
-   ids.update(x for x in row.get(key,[]) if type(x)==int and 0<x<191000000)
+   # Randomized cards (191000000-200999999, random_cards.py) last for their run only and never join the collection;
+   # mod cards (201000000+) do.
+   ids.update(x for x in row.get(key,[]) if type(x)==int and x>0 and not 191000000<=x<201000000)
   for key in ('deck','draftDeck','defeatedDeck'):
    deck=row.get(key)
    if isinstance(deck,dict):
     for zone in ('main','side','extra'):
-     ids.update(x for x in deck.get(zone,[]) if type(x)==int and 0<x<191000000)
+     ids.update(x for x in deck.get(zone,[]) if type(x)==int and x>0 and not 191000000<=x<201000000)
  collect(value)
  for row in value.get('duelists',[]):collect(row)
  ids.update(_collection_aliases.get(x,x) for x in list(ids))

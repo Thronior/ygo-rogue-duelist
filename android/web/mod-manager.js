@@ -1,0 +1,108 @@
+// Mod Manager (docs/modding/DESIGN.md, 2026-12-01): opened from the Mods icon under the Discord icon on the main menu.
+// Install (ZIP), turn on/off, load order, export, remove. Changes apply after a restart, because mods are merged into
+// the game's files while it starts (mod-loader.js).
+import {readZip,writeZip} from './mod-zip.js';
+import {inspectMod,describeMod,modIcon} from './mod-format.js';
+import {listMods,installMod,updateMod,deleteMod,moveMod,getMod} from './mod-store.js';
+import {modsInfo} from './mod-loader.js';
+import {hasModsFolder,canOpenModsFolder,openModsFolder,modsFolderPath} from './mod-folder.js';
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const button=(label,act,id='',cls='')=>`<button class="${cls}" data-mod-do="${act}"${id?` data-mod="${esc(id)}"`:''}>${esc(label)}</button>`;
+const size=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' kB';
+let ui=null,pending=null,changed=false,iconURLs=[];
+// The mod's icon on the left of its row (the Mods button's plus when it has none). URLs are freed at the next render.
+const PIECE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg>';
+function icon(files,manifest){
+ const blob=modIcon(files,manifest);if(!blob)return `<span class="mod-icon none">${PIECE}</span>`;
+ const url=URL.createObjectURL(blob);iconURLs.push(url);return `<img class="mod-icon" src="${url}" alt="">`;
+}
+function freeIcons(){for(const url of iconURLs)URL.revokeObjectURL(url);iconURLs=[]}
+
+// game: {dialog(title, html), toast(text), close()}
+export async function openModManager(game){ui=game;await render()}
+
+async function render(){
+ freeIcons();
+ const info=modsInfo(),mods=await listMods().catch(error=>{ui.toast(error.message);return []});
+ const loaded=new Set(info.mods.map(m=>m.id)),folder=hasModsFolder()?await modsFolderPath():'';
+ const notes=[];
+ if(info.skipped)notes.push(`<p class="mod-note warn">The last start did not finish, so mods were skipped this time: ${esc(info.skipped.join(', '))}. Restart to try them again, or turn off the mod that broke the game.</p>`);
+ for(const p of info.problems)notes.push(`<p class="mod-note warn">${esc(p)}</p>`);
+ if(changed)notes.push(`<p class="mod-note">Restart the game to apply your changes.</p>`);
+ if(info.folder.length)notes.push(`<p class="mod-note">Installed from the mods folder at this start: ${esc(info.folder.join(', '))}.</p>`);
+ if(info.test)notes.push(`<p class="mod-note">Testing ${esc(info.test.name)} from the Mod Maker (${esc(info.test.origin)}). Installed mods are off and nothing is uploaded until you close this tab. Changes here apply to normal play.</p>`);
+ const rows=mods.map((m,i)=>{
+  const off=!m.enabled,blocked=m.code.length&&!m.trusted,status=blocked?'Needs your trust':off?'Off':loaded.has(m.id)?'On':'On after restart';
+  return `<li class="mod-row${off?' off':''}">${icon(m.files,m.manifest)}<div class="mod-main"><b>${esc(m.manifest.name)}</b> <small>v${esc(m.manifest.version)}${m.manifest.author?' · '+esc(m.manifest.author):''} · ${size(m.size)}</small>
+   ${m.manifest.description?`<p>${esc(m.manifest.description)}</p>`:''}
+   <p class="muted">${esc(describeMod(m.files).join(' · ')||'No changes found.')}</p>
+   ${m.code.length?`<p class="mod-code">Contains code (${m.code.length} file${m.code.length>1?'s':''}).</p>`:''}
+   ${m.manifest.separateSave?'<p class="muted">Uses its own save while it is on.</p>':''}
+   <small class="mod-status">${esc(status)}</small></div>
+   <div class="mod-actions">${blocked?button('Trust…','trust',m.id):button(off?'Turn on':'Turn off','toggle',m.id)}
+   ${button('▲','up',m.id,i===0?'hidden':'')}${button('▼','down',m.id,i===mods.length-1?'hidden':'')}
+   ${button('Export','export',m.id)}${button('Remove','remove',m.id,'danger')}</div></li>`;
+ }).join('');
+ ui.dialog('Mods',`<div class="mod-manager">${notes.join('')}
+  <p class="muted">Mods change cards, packs, characters, pictures, sounds and more. Mods lower in the list win when two change the same thing. While a mod is on, online rooms only match players with the same mods, and only global stats are uploaded.</p>
+  ${folder?`<p class="muted">Mods folder: <code class="mod-path">${esc(folder)}</code><br>ZIPs put there are installed when the game starts. Deleting a ZIP does not remove its mod; use Remove below.</p>`:''}
+  <div class="actions">${button('Install a mod…','import','','primary')}${canOpenModsFolder()?button('Open mods folder','folder'):''}${button('Restart game','restart')}</div>
+  <input id="mod-file" type="file" accept=".zip,.ygomod,.rar,application/zip" hidden>
+  ${mods.length?`<ol class="mod-list">${rows}</ol>`:'<p class="muted">No mods installed yet.</p>'}</div>`);
+}
+
+function confirmInstall({manifest,code,size:bytes},files,old){
+ const changes=describeMod(files);freeIcons();
+ ui.dialog('Install mod',`<div class="mod-manager"><p class="mod-head">${icon(files,manifest)}<span><b>${esc(manifest.name)}</b> v${esc(manifest.version)}${manifest.author?' by '+esc(manifest.author):''} · ${size(bytes)}</span></p>
+  ${old?`<p class="muted">Replaces the installed v${esc(old.manifest.version)}.</p>`:''}
+  ${manifest.description?`<p>${esc(manifest.description)}</p>`:''}
+  <p class="muted">${esc(changes.join(' · ')||'No changes found.')}</p>
+  ${code.length?`<div class="mod-warning"><b>This mod contains code.</b><p>Code can do anything the game can do on this device, including reading and changing your save. Only install it if you trust the person who made it.</p><p class="muted">${esc(code.slice(0,8).join(', '))}${code.length>8?'…':''}</p></div>`:''}
+  ${manifest.separateSave?'<p>This mod uses its own save while it is on. Your normal save is not changed.</p>':''}
+  <div class="actions">${button(code.length?'Trust and install':'Install','install-confirm','','primary')}${button('Cancel','back')}</div></div>`);
+}
+
+async function importFile(file){
+ if(/\.rar$/i.test(file.name))throw Error('RAR mods cannot be read yet. Ask the mod maker for the ZIP version.');
+ const files=await readZip(file),info=await inspectMod(files);
+ pending={files,info};confirmInstall(info,files,await getMod(info.manifest.id));
+}
+
+async function exportMod(id){
+ const mod=await getMod(id);if(!mod)return;
+ const blob=await writeZip(mod.files),name=`${mod.manifest.id}-${mod.manifest.version}.zip`;
+ if(globalThis.ShadowNative?.saveModFile){
+  const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(Error('Could not prepare the mod file.'));r.readAsDataURL(blob)});
+  if(!ShadowNative.saveModFile(name,data))throw Error('Could not open the save window. Finish any open save window and try again.');
+  return;
+ }
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ ui.toast('Mod download started.');
+}
+
+document.addEventListener('click',async e=>{
+ const el=e.target?.closest?.('[data-mod-do]');if(!el||!ui)return;
+ e.preventDefault();e.stopPropagation();
+ const act=el.dataset.modDo,id=el.dataset.mod;
+ try{
+  if(act==='import'){document.querySelector('#mod-file')?.click();return}
+  if(act==='restart'){location.reload();return}
+  if(act==='folder'){if(!await openModsFolder())ui.toast('Could not open the mods folder.');return}
+  if(act==='back'){pending=null;await render();return}
+  if(act==='install-confirm'&&pending){const {files,info}=pending;pending=null;await installMod({files,...info},{trusted:info.code.length>0});changed=true;ui.toast(`${info.manifest.name} installed.`);await render();return}
+  if(act==='toggle'){const mod=await getMod(id);await updateMod(id,{enabled:!mod.enabled});changed=true;await render();return}
+  if(act==='trust'){const mod=await getMod(id);confirmInstall({manifest:mod.manifest,code:mod.code,size:mod.size},mod.files,null);pending={files:mod.files,info:{manifest:mod.manifest,code:mod.code,hash:mod.hash,size:mod.size}};return}
+  if(act==='up'||act==='down'){await moveMod(id,act==='up'?-1:1);changed=true;await render();return}
+  if(act==='export'){await exportMod(id);return}
+  // Asked in the game's own window: native confirm() is blocked in some WebViews and browsers.
+  if(act==='remove'){const mod=await getMod(id);if(!mod)return;freeIcons();ui.dialog('Remove mod',`<div class="mod-manager"><p class="mod-head">${icon(mod.files,mod.manifest)}<span>Remove <b>${esc(mod.manifest.name)}</b> v${esc(mod.manifest.version)}?</span></p><p class="muted">Your save is not changed. You can install the mod again from its ZIP.</p><div class="actions">${button('Remove','remove-confirm',mod.id,'danger')}${button('Cancel','back')}</div></div>`);return}
+  if(act==='remove-confirm'){await deleteMod(id);changed=true;await render();return}
+ }catch(error){console.error(error);ui.toast(error.message||String(error))}
+},true);
+
+document.addEventListener('change',async e=>{
+ if(e.target?.id!=='mod-file'||!ui)return;
+ const file=e.target.files?.[0];e.target.value='';if(!file)return;
+ try{await importFile(file)}catch(error){console.error(error);ui.toast(error.message||String(error))}
+});

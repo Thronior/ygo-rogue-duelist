@@ -10,11 +10,18 @@
 // Security: messages, names and the room code reach the page only through textContent / createTextNode, and
 // attributes only through setAttribute with our own strings. innerHTML is used for the fixed icons alone. Player text
 // carries data-no-i18n, so the translator never rewrites it or reads {0} in it. No links, no emoji or image markup.
-import {CHAT_MAX,CHAT_HISTORY,cleanChat,cleanName,readChatFrame,frameTooLarge,newChatId,ChatRate,ChatLog,ChatUnread} from './chat-core.js';
+//
+// Team chat (POKE2950 on Discord, user 2026-12-08): in a 2v2 Draft room a Team/All switch beside the text box sends a
+// line to the partner only (hub.mjs routes it by the registry's teams); team lines show a [Team] tag. Spectators
+// (user, 2026-12-08) read and write the room's chat from spectate-ui.js; their lines show as [Spectator] #n, the number
+// the room hub gave their socket.
+import {CHAT_MAX,CHAT_HISTORY,cleanChat,cleanName,readChatFrame,frameTooLarge,newChatId,ChatRate,ChatLog,ChatUnread,isSpectatorSeat,spectatorNumber,spectatorSeat,validSender} from './chat-core.js';
 const ICON='<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v8a2.5 2.5 0 0 1-2.5 2.5h-7.5L6.5 21.5v-4H5A2.5 2.5 0 0 1 2.5 15V7A2.5 2.5 0 0 1 5 4.5Z"/><path d="M7.5 9.5h9M7.5 13h6"/></svg>';
 const CLOSE='<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 export const CHAT_MAX_LENGTH=CHAT_MAX;
 let button=null,panel=null,place=null,installed=false,note=null,confirmReport=false;
+// Team/All switch of a 2v2 Draft room: 'all' (every seat and spectator) or 'team' (the partner only). A new room starts on All.
+let channel='all';
 const log=new ChatLog(),unread=new ChatUnread();let rate=new ChatRate(),seq=0,link=null,linkKey=null;
 // Receiving side of the Tag link: an honest partner sends at most CHAT_BURST at once, but frames held during a drop
 // arrive together, so the guard is looser than the sender's.
@@ -29,6 +36,8 @@ const badgeMarkup=()=>`<span class="online-chat-badge" ${unread.count?'':'hidden
 // Join screen, the Collector roster): there is nobody to talk to there. Draft and Collector rooms need their hub.
 export function chatPlace(ui){
  if(!ui||ui.alive===false)return null;
+ // Spectators (spectate-ui.js): the duel's button while a duel shows, else the watching screen's header.
+ if(ui.spectating)return ui.code?(ui.mode==='duel'?'duel':'lobby'):null;
  if(ui.isCollector){
   const r=ui.room,m=ui.mode;if(!r?.code||!ui.hub)return null;
   if(m==='duel')return 'duel';
@@ -51,21 +60,30 @@ export function chatPlace(ui){
 
 // The room's chat link. Seats and names come from the room (the hub's own seat record, the Tag seat), never from a
 // message. `ready` is false while the partner is away, or for a hub that predates chat (it never says chat:1).
+// teams: a 2v2 Draft player's link, which offers the Team/All switch once the hub said it routes team lines (teamChat:1). spectator: a spectator's own link; its seat is
+// SPECTATOR_SEAT + the number the hub gave it (spectate-ui.js chatMe), and it is ready once the hub said chat:1.
 function linkFor(ui){
+ if(ui.spectating){
+  const names=ui.chatNames?.()||[],me=spectatorSeat(ui.chatMe);
+  return {via:ui.kind==='tag'?'tag':'hub',room:String(ui.code||''),seat:me??-1,size:Math.min(4,Math.max(names.length,2)),spectator:true,teams:false,
+   ready:ui.chatReady===true&&me!==null&&!!ui.hub?.isOpen,old:ui.chatReady===false,send:frame=>!!ui.chatSend?.(frame),
+   name:seat=>cleanName(names[seat])||`Player ${seat+1}`};
+ }
  if(ui.isCollector){
   const r=ui.room,players=r?.players||[];
-  return {via:'hub',room:String(r?.code||''),seat:ui.seat,size:players.length||2,ready:ui.hubChat===true&&!!ui.hub?.isOpen,old:ui.hubChat===false,
-   send:frame=>!!ui.hubSend?.({t:'chat',id:frame.id,seq:frame.seq,text:frame.text}),
+  return {via:'hub',room:String(r?.code||''),seat:ui.seat,size:players.length||2,teams:!!ui.isDraft&&r?.size===4&&ui.hubTeamChat===true,ready:ui.hubChat===true&&!!ui.hub?.isOpen,old:ui.hubChat===false,
+   send:frame=>!!ui.hubSend?.({t:'chat',id:frame.id,seq:frame.seq,text:frame.text,...(frame.team?{team:true}:{})}),
    name:seat=>cleanName(players[seat]?.name)||`Player ${seat+1}`};
  }
  const s=ui.session,seat=s?.seat??s?.peer?.seat??0,chars=ui.view?.characters||[];
- return {via:'tag',room:String(s?.code||''),seat,size:2,ready:!!s?.connected,old:false,
-  send:frame=>{try{s.send({kind:'chat',id:frame.id,seq:frame.seq,text:frame.text});return true}catch{return false}},
+ // A Tag line goes to the partner over the partner link, and a copy goes to the room hub for spectators.
+ return {via:'tag',room:String(s?.code||''),seat,size:2,teams:false,ready:!!s?.connected,old:false,
+  send:frame=>{try{s.send({kind:'chat',id:frame.id,seq:frame.seq,text:frame.text});s.chatToSpectators?.(frame);return true}catch{return false}},
   name:i=>cleanName(ui.content?.characters?.[chars[i]]?.name)||(i===seat?'You':'Teammate')};
 }
 function setLink(next){
- const key=next?next.via+':'+next.room:null;
- if(key!==linkKey){log.clear();unread.clear();rate=new ChatRate();inbound=new ChatRate(1000,15);seq=0;note=null;confirmReport=false;linkKey=key;updateBadges();}
+ const key=next?next.via+':'+next.room+(next.spectator?':watch':''):null;
+ if(key!==linkKey){log.clear();unread.clear();rate=new ChatRate();inbound=new ChatRate(1000,15);seq=0;note=null;confirmReport=false;channel='all';linkKey=key;updateBadges();}
  link=next;if(panel)drawState();
 }
 
@@ -89,7 +107,7 @@ const ROOMY=new Set(['lobby','end']);
 // one that fits the current orientation wins, so a screen's own slot overrides its header. data-orient="portrait"
 // slots are used in portrait only.
 const slotFits=slot=>{const o=slot.dataset.orient,portraitNow=isPortrait();return o==='portrait'?portraitNow:o!=='landscape'||ROOMY.has(place)||!portraitNow;};
-const slotFor=()=>{if(!root||!place||place==='duel')return null;const slots=root.querySelectorAll('.online-chat-slot');for(let i=slots.length-1;i>=0;i--)if(slotFits(slots[i]))return slots[i];return null;};
+const slotFor=()=>{if(!root||!place||place==='duel')return null;const slots=root.querySelectorAll?.('.online-chat-slot')||[];for(let i=slots.length-1;i>=0;i--)if(slotFits(slots[i]))return slots[i];return null;};
 
 export function setChatPlace(next){
  if(next===place)return;place=next;
@@ -148,7 +166,8 @@ function install(){
   else if(act==='report'){confirmReport=true;note=null;drawState();}
   else if(act==='report-cancel'){confirmReport=false;drawState();}
   else if(act==='report-send')void sendReport();
-  else if(act==='mute'){const seat=Number(el.dataset.seat);if(Number.isInteger(seat)&&seat>=0&&seat<4&&seat!==link?.seat){if(log.muted.has(seat))log.unmute(seat);else log.mute(seat);drawPanel();}}
+  else if(act==='channel'){channel=channel==='team'?'all':'team';drawState();panel?.querySelector('.online-chat-form input')?.focus({preventScroll:true});}
+  else if(act==='mute'){const seat=Number(el.dataset.seat);if(validSender(seat)&&seat!==link?.seat){if(log.muted.has(seat))log.unmute(seat);else log.mute(seat);drawPanel();}}
  },true);
 }
 
@@ -166,7 +185,10 @@ export function openChat(){
   list.setAttribute('aria-live','polite');status.setAttribute('role','status');
   const input=el('input');input.type='text';input.maxLength=CHAT_MAX;input.setAttribute('enterkeyhint','send');input.autocomplete='off';input.setAttribute('autocapitalize','sentences');input.spellcheck=true;input.setAttribute('placeholder','Type a message');input.setAttribute('aria-label','Message');
   const sendButton=el('button','primary','Send');sendButton.type='submit';sendButton.dataset.onlineChat='send';
-  form.append(input,sendButton);panel.append(head,people,list,status,form);
+  // The Team/All switch (2v2 Draft only; drawState shows it): a plain button, so touch, mouse, Tab and the gamepad reach it.
+  const switcher=el('button','online-chat-channel','All');switcher.type='button';switcher.dataset.onlineChat='channel';switcher.hidden=true;
+  switcher.setAttribute('title','Who sees your message: everyone (All) or only your partner (Team)');
+  form.append(switcher,input,sendButton);panel.append(head,people,list,status,form);
   form.addEventListener('submit',e=>{e.preventDefault();send();});
   panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeChat();}});
   const host=overlayHost();(host||document.body).append(panel);panel.dataset.host=host?'overlay':'page';
@@ -177,29 +199,45 @@ export function openChat(){
 export function closeChat(){if(!panel)return;panel.remove();panel=null;confirmReport=false;}
 function drawPanel(){drawPeople();drawMessages();drawState();}
 
-// Mute buttons, one per other player: the label word and the name are separate nodes, so a name is never formatted.
+// A sender's name as nodes: a player's name (never translated), or a spectator's [Spectator] tag (translated) and the
+// hub's number for them.
+const tagNode=word=>el('span','online-chat-tag',word);
+function nameNodes(seat){
+ if(isSpectatorSeat(seat)){const n=el('span','online-chat-name','#'+spectatorNumber(seat));n.dataset.noI18n='';return [tagNode('Spectator'),document.createTextNode(' '),n];}
+ const n=el('span','online-chat-name',link?.name(seat)||'');n.dataset.noI18n='';return [n];
+}
+// Mute buttons, one per other player and per spectator who spoke (or is muted): the label word and the name are
+// separate nodes, so a name is never formatted.
 function drawPeople(){
  const box=panel?.querySelector('.online-chat-people');if(!box)return;
- const others=link?Array.from({length:link.size},(_,i)=>i).filter(i=>i!==link.seat):[];
+ const players=link?Array.from({length:link.size},(_,i)=>i).filter(i=>i!==link.seat):[];
+ const watchers=link?[...new Set([...log.items.map(m=>m.seat),...log.muted])].filter(seat=>isSpectatorSeat(seat)&&seat!==link.seat).sort((a,b)=>a-b):[];
+ const others=[...players,...watchers];
  box.replaceChildren(...others.map(seat=>{
   const muted=log.muted.has(seat),b=el('button','online-chat-mute');b.type='button';b.dataset.onlineChat='mute';b.dataset.seat=String(seat);b.setAttribute('aria-pressed',String(muted));
-  const word=el('span',null,muted?'Unmute':'Mute'),who=el('span','online-chat-name',link.name(seat));who.dataset.noI18n='';b.append(word,document.createTextNode(' '),who);return b;}));
+  b.append(el('span',null,muted?'Unmute':'Mute'),document.createTextNode(' '),...nameNodes(seat));return b;}));
  box.hidden=!others.length;
 }
 // Plain text only: each name and message is a text node in its own element marked data-no-i18n. Links stay text.
+// A team line starts with a [Team] tag; a spectator's line is marked [Spectator] (nameNodes).
 function drawMessages(){
  const list=panel?.querySelector('.online-chat-messages');if(!list)return;
  list.replaceChildren(...log.items.map(m=>{
-  const li=el('li',m.mine?'mine':'theirs');if(m.pending)li.classList.add('pending');
-  const who=el('b',null,m.mine?'You':link?.name(m.seat)||'');if(!m.mine)who.dataset.noI18n='';
+  const li=el('li',m.mine?'mine':'theirs');if(m.pending)li.classList.add('pending');if(m.team)li.classList.add('team');if(isSpectatorSeat(m.seat))li.classList.add('spectator');
+  const who=el('b'),plain=!m.team&&!isSpectatorSeat(m.seat);
+  if(plain){who.textContent=m.mine?'You':link?.name(m.seat)||'';if(!m.mine)who.dataset.noI18n='';}
+  else{if(m.team)who.append(tagNode('Team'),document.createTextNode(' '));who.append(...(m.mine?[el('span',null,'You')]:nameNodes(m.seat)));}
   const text=el('span','online-chat-text');text.dataset.noI18n='';text.append(document.createTextNode(m.text));
   li.append(who,text);return li;}));
  list.scrollTop=list.scrollHeight;
 }
 // The line under the messages: report confirmation, a passing note, or why sending is off.
 function drawState(){
- const box=panel?.querySelector('.online-chat-note'),input=panel?.querySelector('.online-chat-form input'),sendButton=panel?.querySelector('.online-chat-form button'),report=panel?.querySelector('.online-chat-report');if(!box)return;
+ const box=panel?.querySelector('.online-chat-note'),input=panel?.querySelector('.online-chat-form input'),sendButton=panel?.querySelector('.online-chat-form button.primary'),report=panel?.querySelector('.online-chat-report');if(!box)return;
  const ready=!!link?.ready;if(input)input.disabled=!ready;if(sendButton)sendButton.disabled=!ready;if(report)report.disabled=!log.items.some(m=>!m.mine)||!config.report;
+ const switcher=panel.querySelector('.online-chat-channel'),team=!!link?.teams&&channel==='team';
+ if(switcher){switcher.hidden=!link?.teams;switcher.disabled=!ready;switcher.textContent=team?'Team':'All';switcher.setAttribute('aria-pressed',String(team));}
+ if(input)input.setAttribute('placeholder',team?'Message your team':'Type a message');
  if(confirmReport){
   const ask=el('span',null,'Send the last messages of this chat to the developer as a report?'),yes=el('button','primary','Send report'),no=el('button',null,'Cancel');
   yes.type=no.type='button';yes.dataset.onlineChat='report-send';no.dataset.onlineChat='report-cancel';box.replaceChildren(ask,yes,no);box.hidden=false;return;
@@ -214,23 +252,28 @@ function send(){
  const input=panel?.querySelector('.online-chat-form input');if(!input||!link?.ready)return;
  const text=cleanChat(input.value);if(!text){input.value='';return;}
  if(!rate.take()){flash('Slow down: wait a moment before the next message.');return;}
- const frame={id:newChatId(),seq:++seq,text};
+ const team=!!link.teams&&channel==='team',frame={id:newChatId(),seq:++seq,text,...(team?{team:true}:{})};
  if(!link.send(frame)){flash('Not connected. Your message was not sent.');return;}
- log.add({id:frame.id,seat:link.seat,text,mine:true,pending:link.via==='hub'});input.value='';drawMessages();drawState();
+ // A line through a room hub stays pending until the hub echoes it (a spectator's Tag line comes back the same way).
+ log.add({id:frame.id,seat:link.seat,text,mine:true,pending:link.via==='hub'||!!link.spectator,team});input.value='';drawMessages();drawState();
 }
 
-// A message from the room. `seat` is the hub's record of the sender's socket (Draft, Collector) or the partner's seat
-// (Tag), never a field of the message. The frame is checked again here even though the carrier already checked it.
-// history: a returning player's catch-up list (kept times, no sound).
-export function receiveChatFrame({via,room,seat,frame,at,history=false}){
+// A message from the room. `seat` is the hub's record of the sender's socket (Draft, Collector, spectators: chat-core.js
+// hubChatSender) or the partner's seat (Tag), never a field of the message. The frame is checked again here even though
+// the carrier already checked it. history: a returning player's catch-up list (kept times, no sound). team: the hub
+// marked it a 2v2 team line (shown only on a 2v2 link).
+export function receiveChatFrame({via,room,seat,frame,at,history=false,team=false}){
  if(!config.enabled()||!link||link.via!==via||link.room!==String(room??''))return false;
  if(frameTooLarge(frame))return false;
  const f=readChatFrame(frame);if(!f)return false;
- if(!Number.isInteger(seat)||seat<0||seat>=Math.max(link.size,2))return false;
- if(via==='tag'&&!history&&!inbound.take())return false;
+ const spectator=isSpectatorSeat(seat);
+ if(!spectator&&(!Number.isInteger(seat)||seat<0||seat>=Math.max(link.size,2)))return false;
+ // The partner link's own guard; lines through a room hub were already rate-limited there.
+ if(via==='tag'&&!history&&!spectator&&!link.spectator&&!inbound.take())return false;
  const now=Date.now(),when=history&&Number.isFinite(at)&&at<=now&&at>now-86400000?at:now;
- const mine=seat===link.seat,item=log.add({id:f.id,seat,text:f.text,at:when,mine});
+ const mine=seat===link.seat,item=log.add({id:f.id,seat,text:f.text,at:when,mine,team:team===true&&!!link.teams});
  if(!item){if(panel)drawMessages();return false;}
+ if(spectator&&panel)drawPeople();
  if(!mine&&!panel&&!history){const alert=unread.arrive(now);updateBadges(alert);if(alert)try{config.sound()}catch{}}
  else if(!mine&&!panel){unread.count++;updateBadges();}
  if(panel){drawMessages();drawState();}
@@ -246,7 +289,7 @@ export function chatHistoryFrames(via,room){
 export function chatReportPayload(){
  if(!link)return null;
  return {kind:'chat-report',via:link.via,room:link.room,reporter:link.seat,muted:[...log.muted],
-  messages:log.items.slice(-50).map(m=>({seat:m.seat,name:m.mine?'(reporter)':link.name(m.seat),mine:m.mine,text:m.text,at:m.at}))};
+  messages:log.items.slice(-50).map(m=>({seat:m.seat,name:m.mine?'(reporter)':isSpectatorSeat(m.seat)?'Spectator #'+spectatorNumber(m.seat):link.name(m.seat),mine:m.mine,text:m.text,at:m.at,...(m.team?{team:true}:{})}))};
 }
 async function sendReport(){
  confirmReport=false;const payload=chatReportPayload();if(!payload||!config.report){drawState();return;}

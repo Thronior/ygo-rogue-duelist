@@ -1364,7 +1364,10 @@ AURAS['dragons_untargetable']=dict(fits={'m_fusion'},text='Dragon monsters on th
 ACTS['ss_mokey_any_gy']=dict(fits={'m_fusion'},text='Special Summon as many "Mokey Mokey" as possible from your GY',real_only=True)
 ACTS['damage_per_sel']=dict(fits=ACTIVATED,text='inflict {n} damage to your opponent for each {filter}',real_only=True)
 ACTS['recover_per_sel']=dict(fits=ACTIVATED,text='gain {n} LP for each {filter}',real_only=True)
-ACTS['stat_mod_all']=dict(fits=ACTIVATED,text='{change_verb} the {stats} of {filter} by {n}',real_only=True)
+ACTS['stat_mod_all']=dict(fits=ACTIVATED,text='{change_verb} the {stats} of {filter} by {n}{duration_text}',real_only=True)
+# How long stat_mod_all lasts (user Dec 8: "make it a modifiable variable"); dealt cards roll it (STAT_DURATION_WEIGHTS).
+STAT_DURATIONS={'end_phase':' until the End Phase','opp_turn':" until the end of your opponent's turn",'battle_phase':' until the end of the Battle Phase','permanent':''}
+STAT_DURATION_WEIGHTS=(6,2,1,1)   # end_phase, opp_turn, battle_phase, permanent
 ACTS['skip_phase']=dict(fits=ACTIVATED,text='{skip_phrase}',real_only=True)
 ACTS['direct_attack_turn']=dict(fits=ACTIVATED,text='your opponent\'s monsters can attack directly this turn',real_only=True)
 ACTS['no_damage_turn']=dict(fits=ACTIVATED,text='{damage_turn_text}',real_only=True)
@@ -1657,6 +1660,398 @@ CONDS['sinister_serpent_standby']=dict(kind='event',fits={'m_main'},text='During
 ACTS['sinister_serpent_recycle']=dict(fits={'m_main'},grave=True,text='add this card to your hand, then banish one copy from your GY during the opponent\'s next End Phase',real_only=True)
 
 ACTS['ss_banish_attr_gy'].update(n=1,text='You can Special Summon this card from your hand by banishing {n} {attr} monsters from your GY')
+# ---- Dec 7 splits: small blocks cut from whole-card blocks (temp/splits/dec7/merge.py) ----
+ACTS['destroy_battling_monster']=dict(fits=MONSTER_SLOTS,text='destroy the monster this card is battling',real_only=True)
+ACTS['self_atk_double']=dict(fits=MONSTER_SLOTS,text='double this card\'s ATK until the end of this turn',real_only=True)
+ACTS['self_atk_halve']=dict(fits=MONSTER_SLOTS,text='halve this card\'s ATK until the end of this turn',real_only=True)
+ACTS['opp_discard']=dict(fits=ACTIVATED,text='your opponent discards {n} card{s}',n=R(1,2),real_only=True)
+ACTS['destroy_self']=dict(fits=ACTIVATED,text='destroy this card',real_only=True)
+CONDS['standby_forced']=dict(kind='event',fits=STAY,text='During your Standby Phase',real_only=True,forced=True)
+ACTS['damage_lp_difference']=dict(fits=ACTIVATED,text='inflict damage to your opponent equal to the difference between both players\' LP',real_only=True)
+AURAS['protect_other_sel_from_attack']=dict(fits=MONSTER_SLOTS,text='Your opponent cannot target your other {filter} for attacks.',real_only=True)
+AURAS['equip_traps_unaffected_by_equipped']=dict(fits={'s_equip'},text='Trap Cards you control are unaffected by the equipped monster\'s effects.',real_only=True)
+AURAS['equip_leave_destroy_equipped']=dict(fits={'s_equip'},text='If this card leaves the field, destroy the equipped monster.',real_only=True)
+AURAS['self_effects_unnegatable']=dict(fits=ALL,text='This card\'s effects cannot be negated.',real_only=True)
+CONDS['opp_standby']=dict(kind='event',fits=STAY,text='During your opponent\'s Standby Phase',real_only=True)
+ACTS['pos_toggle_target_lock']=dict(fits=ACTIVATED,target=True,tclause='target {n} {filter}',text='change its battle position, and if you do, it cannot change its battle position this turn',real_only=True)
+ACTS['stat_gain_target_sel']=dict(fits=ACTIVATED,target=True,tclause='target 1 {filter}',text='it gains {n} ATK until the end of this turn',n=R(100,1500,100),real_only=True)
+ACTS['remove_counter_or_destroy_self']=dict(fits=MONSTER_SLOTS|{'s_cont','t_cont'},text='remove {filter}, or if you cannot, destroy this card',real_only=True)
+CONDS['battled_damage_step_end']=dict(kind='event',fits=MONSTER_SLOTS,text='At the end of the Damage Step, if this card battled',real_only=True,forced=True)
+CONDS['sent_from_field_to_gy']=dict(kind='event',fits=MONSTER_SLOTS|{'s_cont','t_cont','s_field','s_equip'},text='When this card is sent from the field to the GY',real_only=True)
+COSTS['tribute_one']=dict(fits=ALL,spends=True,text='Tribute 1 monster',real_only=True)
+ACTS['self_to_deck_top']=dict(fits=ALL,text='place this card on top of your Deck',real_only=True)
+CONDS['hand_at_most']=dict(kind='state',fits=ALL,text='you have {n} or fewer cards in your hand',n=R(0,2),real_only=True)
+AURAS['self_atk_aura']=dict(fits=MONSTER_SLOTS,text='This card gains {n} ATK.',n=R(100,1000,100),real_only=True)
+CONDS['attacked_facedown_forced']=dict(kind='event',fits={'m_main'},text='If this face-down Defense Position card is attacked',real_only=True,forced=True)
+ACTS['destroy_equipped_burn_next_opp_standby']=dict(fits={'m_main','s_equip'},text='during your opponent\'s next Standby Phase, destroy the monster this card is equipped to, and if you do, inflict damage to your opponent equal to its ATK',real_only=True)
+AURAS['equip_opp_standby_recover_opp']=dict(fits={'m_main','s_equip'},text='During each of your opponent\'s Standby Phases while this card is equipped to a monster, your opponent gains {n} LP.',n=R(500,1500,100),real_only=True)
+CONDS['field_any_sel']=dict(kind='state',fits=ALL,text='there is {filter} on the field',real_only=True)
+ACTS['flip_all_facedown_def_no_flip']=dict(fits=ACTIVATED,text='change all face-down Defense Position monsters on the field to face-up Defense Position (Flip effects are not activated)',real_only=True)
+COSTS['oath_no_other_activations']=dict(fits=ACTIVATED,spends=True,text='you cannot activate other cards or effects for the rest of this turn',real_only=True)
+ACTS['send_all_hands_field_burn']=dict(fits=ACTIVATED,text='send as many cards in both players\' hands and on the field to the GY as possible, then inflict {n} damage to your opponent for each card sent to their GY by this effect',n=R(100,500,100),real_only=True)
+CONDS['during_battle_phase']=dict(kind='state',fits=ALL,text='it is the Battle Phase',real_only=True)
+ACTS['ss_target_unions_attack_again']=dict(fits=ACTIVATED,target=True,tclause='target 1 monster that has attacked and is equipped with a Union Monster',text='Special Summon the Union Monsters equipped to it, and if you do, it can attack again this turn',real_only=True)
+ACTS['double_battle_damage_this_battle']=dict(fits=ACTIVATED,text='double any battle damage your opponent takes from this battle',real_only=True)
+ACTS['destroy_attacker_end_damage_step']=dict(fits=ACTIVATED,text='destroy the attacking monster at the end of the Damage Step',real_only=True)
+CONDS['draw_phase_start']=dict(kind='event',fits=STAY,text='At the start of your Draw Phase',real_only=True)
+CONDS['hand_empty']=dict(kind='state',fits=ALL,text='you have no cards in your hand',real_only=True)
+CONDS['hand_not_empty']=dict(kind='state',fits=ALL,text='you have a card in your hand',real_only=True)
+ACTS['banish_target_until_end_phase']=dict(fits=ACTIVATED,target=True,tclause='target {n} {filter}',text='banish it until the End Phase',real_only=True)
+ACTS['returned_atk_double']=dict(fits=ACTIVATED,text='when it returns, its ATK becomes double its original ATK',real_only=True)
+ACTS['returned_destroy_next_standby']=dict(fits=ACTIVATED,text='destroy it during your next Standby Phase after it returns',real_only=True)
+AURAS['must_be_fusion_summoned']=dict(fits={'m_fusion'},text='Must be Fusion Summoned.',real_only=True)
+AURAS['self_atk_per_race_field_gy']=dict(fits=MONSTER_SLOTS,text='This card gains {n} ATK for each {race} monster on the field and in the GYs.',race=True,n=R(100,1000,100),real_only=True)
+ACTS['attacker_battles_target_sel']=dict(fits=ACTIVATED,target=True,ctx='opp_attack',tclause='target 1 other {filter}',text='it battles the attacking monster',real_only=True)
+ACTS['destroy_opp_hand_field_atk_max']=dict(fits=ACTIVATED,text="look at your opponent's hand and all monsters they control, and destroy all those monsters with {n} or less ATK",n=R(500,2000,100),real_only=True)
+ACTS['destroy_opp_draws_atk_max']=dict(fits=ACTIVATED,text="look at each card your opponent draws during their next {l} turns, and destroy it if it is a monster with {n} or less ATK",n=R(500,2000,100),real_only=True)
+ACTS['banish_target_each_side']=dict(fits=ACTIVATED,target=True,tclause='target 1 monster you control and 1 monster your opponent controls',text='banish them',real_only=True)
+AURAS['return_banished_if_destroyed']=dict(fits=STAY,text='If this card is destroyed and sent to the GY, return the monsters banished by its effect to the field in the same battle positions.',real_only=True)
+ACTS['next_turn_summon_level_below_burn']=dict(fits=ACTIVATED,target=True,tclause='target 1 face-up Level 2 or higher monster your opponent controls',text="during your next turn, if you Normal Summon a monster whose Level is exactly 1 lower than that target's, inflict damage to your opponent equal to that target's Level x {n}",n=R(300,800,100),real_only=True)
+AURAS['equip_cannot_attack']=dict(fits={'s_equip'},text='The equipped monster cannot attack.',real_only=True)
+AURAS['equip_destroy_after_turns']=dict(fits={'s_equip'},text="At the end of the equipped monster's controller's {nth} turn after this card was equipped, destroy the equipped monster, then return this card to your hand.",n=R(1,3),real_only=True)
+CONDS['field_attr']=dict(kind='state',fits=ALL,text='a face-up {attr} monster is on the field',attr=True,real_only=True)
+ACTS['self_chain_attack']=dict(fits=MONSTER_SLOTS,ctx='battle_destroying',text='this card can make a second attack in a row',real_only=True)
+AURAS['negate_battled_effect_monster']=dict(fits=MONSTER_SLOTS,text='Negate the effects of Effect Monsters destroyed by battle with this card.',real_only=True)
+ACTS['equip_self_to_target']=dict(fits={'s_equip'},text='equip this card to it',real_only=True)
+ACTS['banish_target_if_this_destroyed']=dict(fits=FIELD_SLOTS,text='if this card is destroyed, banish that monster',real_only=True)
+AURAS['self_indes_spell_trap']=dict(fits=MONSTER_SLOTS,text='This card cannot be destroyed by Spell/Trap effects.',real_only=True)
+AURAS['self_destroy_unless_gy_named']=dict(fits=MONSTER_SLOTS,text='If {names} are not all in your GY, destroy this card.',real_only=True)
+ACTS['token_ss']=dict(fits=ACTIVATED,ss=True,text='Special Summon 1 {filter}{position}',real_only=True)
+ACTS['token_cannot_attack']=dict(fits=ACTIVATED,text='it cannot attack',real_only=True)
+ACTS['token_reflect_battle_damage']=dict(fits=ACTIVATED,text='any battle damage its controller takes from battles involving it is inflicted to their opponent instead',real_only=True)
+ACTS['token_upkeep_lp']=dict(fits=ACTIVATED,text='during each of its controller\'s Standby Phases, they pay {n} LP or destroy it',n=R(500,1500,100),real_only=True)
+CONDS['end_phase_battle_destroyed_turn']=dict(kind='event',fits=MONSTER_SLOTS,gy=True,text='During the End Phase of the turn this face-up card was destroyed by battle',real_only=True,forced=True)
+CONDS['end_phase_normal_flip_summoned_turn']=dict(kind='event',fits={'m_main'},text='During the End Phase of the turn this card was Normal or Flip Summoned',real_only=True,forced=True)
+ACTS['send_self_gy']=dict(fits=MONSTER_SLOTS|{'s_cont','t_cont'},text='send this card to the GY',real_only=True)
+ACTS['destroy_all_sel_banish']=dict(fits=ACTIVATED,text='destroy all other {filter} and banish them',real_only=True)
+ACTS['self_atk_per_destroyed']=dict(fits=MONSTER_SLOTS,text='this card gains {n} ATK for each card destroyed by this effect',n=R(100,500,100),real_only=True)
+AURAS['ss_proc_while_control_named']=dict(fits={'m_main'},text='Must be Special Summoned from your hand while you control a face-up {names_or}.',real_only=True)
+AURAS['ss_link_named_faceup']=dict(fits=MONSTER_SLOTS,text='When this card is Special Summoned, it targets 1 face-up {names_or} you control.',real_only=True)
+AURAS['self_stats_equal_card_target']=dict(fits=MONSTER_SLOTS,text="This card's ATK and DEF are equal to those of the monster it targets.",real_only=True)
+AURAS['self_destroy_card_target_gone']=dict(fits=MONSTER_SLOTS,text='If the monster this card targets leaves the field, destroy this card.',real_only=True)
+AURAS['summon_only_if_named_faceup']=dict(fits={'m_main'},text='Cannot be Summoned unless you control a face-up {names_or}.',real_only=True)
+ACTS['ss_tribute_materials']=dict(fits={'m_main'},ss=True,text='Special Summon the monster Tributed for the Tribute Summon of this card from your GY',real_only=True)
+ACTS['tribute_fusion_attr']=dict(fits={'m_main'},ss=True,text='Tribute this card and other monsters you control that are listed as Fusion Material on 1 {attr} Fusion Monster in your Extra Deck, and Special Summon that Fusion Monster',attr=True,real_only=True)
+AURAS['negate_spells_field']=dict(fits=STAY,text='Negate all Spell effects on the field.',real_only=True)
+CONDS['each_standby_mandatory']=dict(kind='event',fits=STAY,text='During each Standby Phase',real_only=True,forced=True)
+ACTS['pay_lp_or_destroy_self']=dict(fits=FIELD_SLOTS&ACTIVATED,text='pay {n} LP (this is not optional), or this card is destroyed',n=R(100,1000,100),real_only=True)
+AURAS['summon_lock_except_named']=dict(fits=STAY,text='You cannot Summon monsters, except {names_or}.',real_only=True)
+ACTS['destroy_opp_faceup_burn_atk']=dict(fits=ACTIVATED,text='you can destroy 1 face-up monster your opponent controls, and if you do, inflict damage to your opponent equal to its ATK',real_only=True)
+CONDS['attacked_facedown_mandatory']=dict(kind='event',fits={'m_main'},text="When this face-down Defense Position card is attacked by an opponent's monster",real_only=True,forced=True)
+ACTS['equip_self_to_attacker']=dict(fits={'m_main'},text='equip this card to the attacking monster (do not apply damage calculation)',real_only=True)
+ACTS['equipped_drain_half_atk_opp_standby']=dict(fits={'m_main'},text="during each of your opponent's Standby Phases, gain LP equal to half the ATK of the monster equipped with this card",real_only=True)
+ACTS['destroy_all_except_sel']=dict(fits=ACTIVATED,text='destroy all cards on the field, except {filter}',real_only=True)
+AURAS['extra_tribute_summon_race']=dict(fits=STAY,text='You can Tribute Summon 1 {race} monster in addition to your Normal Summon or Set.',race=True,real_only=True)
+CONDS['sent_field_gy']=dict(kind='event',fits=MONSTER_SLOTS,gy=True,text='If this card is sent from the field to the GY',real_only=True)
+AURAS['self_atk_per_spell_counter']=dict(fits=MONSTER_SLOTS,text='This card gains {n} ATK for each Spell Counter on it.',n=R(100,500,100),real_only=True)
+AURAS['ss_proc_tribute_incl_named']=dict(fits={'m_main'},text='Must be Special Summoned from your hand by Tributing {n} monsters, including {names_or}.',real_only=True)
+ACTS['equip_from_deck_to_target']=dict(fits=ACTIVATED,target=True,tclause='target 1 face-up monster your opponent controls',text='equip 1 {names_or} from your Deck to that target',real_only=True)
+ACTS['control_while_equipped_this_effect']=dict(fits=ACTIVATED,text='take control of that monster while it is equipped with that card',real_only=True)
+ACTS['target_no_attack_no_tribute_turn']=dict(fits=ACTIVATED,text='it cannot declare an attack or be Tributed this turn',real_only=True)
+CONDS['opp_standby_mandatory']=dict(kind='event',fits=STAY,text="During your opponent's Standby Phase",real_only=True,forced=True)
+ACTS['discard_drawn_random_next_standby']=dict(fits=FIELD_SLOTS&ACTIVATED,text='during your next Standby Phase, discard cards from your hand at random equal to the number of cards you drew by this effect',real_only=True)
+AURAS['normal_summon_no_tribute']=dict(fits={'m_main'},text='You can Normal Summon this card without Tributing.',real_only=True)
+CONDS['end_phase_no_tribute_summoned']=dict(kind='event',fits={'m_main'},text='During the End Phase, if this card was Normal Summoned without Tributing',forced=True,real_only=True)
+CONDS['equip_spell_equipped']=dict(kind='event',fits=STAY,text='Each time an Equip Spell Card is equipped',forced=True,real_only=True)
+CONDS['equip_spell_leaves_field']=dict(kind='event',fits=STAY,text='Each time an equipped Equip Spell Card leaves the field',forced=True,real_only=True)
+ACTS['event_card_controller_recover']=dict(fits=ACTIVATED,text='the controller of that card gains {n} LP',real_only=True)
+ACTS['event_card_controller_damage']=dict(fits=ACTIVATED,text='the controller of that card takes {n} damage',real_only=True)
+AURAS['self_destroy_unless_control_named']=dict(fits=STAY,text='If you do not control a face-up {names_or}, destroy this card.',real_only=True)
+CONDS['equipped_destroys_battle_gy']=dict(kind='event',fits={'s_equip'},text='When the equipped monster destroys an opponent\'s monster by battle and sends it to the GY',forced=True,real_only=True)
+ACTS['recover_battle_destroyed_base_atk']=dict(fits=ACTIVATED|{'s_equip'},text='gain LP equal to the original ATK of the destroyed monster',real_only=True)
+CONDS['sent_gy_equipped_returned_hand']=dict(kind='event',fits={'s_equip'},text='If this card is sent to the GY because the equipped monster returned to the hand',forced=True,gy=True,real_only=True)
+ACTS['self_gy_to_hand']=dict(fits=ACTIVATED|{'s_equip'},text='return this card to your hand',grave=True,real_only=True)
+ACTS['tokens_ss_per_opp_monster']=dict(fits=ACTIVATED,text='Special Summon {filter}',ss=True,real_only=True)
+ACTS['token_battle_destroyed_burn']=dict(fits=ACTIVATED,text='when it is destroyed by battle, inflict {n} damage to your opponent',real_only=True)
+ACTS['tokens_cannot_attack']=dict(fits=ACTIVATED,text='they cannot declare an attack',real_only=True)
+AURAS['activate_equip_target']=dict(fits={'s_cont','t_cont'},text='Activate this card by targeting {filter}; equip this card to that target.',real_only=True)
+AURAS['card_target_atk']=dict(fits={'s_cont','t_cont'},text='The monster this card targets gains {n} ATK.',real_only=True)
+AURAS['card_target_negate_first_spell']=dict(fits={'s_cont','t_cont'},text='Negate the first Spell Card or effect that targets the monster this card targets.',real_only=True)
+AURAS['self_destroy_when_card_target_leaves']=dict(fits={'s_cont','t_cont'},text='When the monster this card targets leaves the field, destroy this card.',real_only=True)
+ACTS['damage_opp_attacker_atk']=dict(fits=ACTIVATED,text="inflict damage to your opponent equal to the attacking monster's ATK",real_only=True)
+ACTS['destroy_self_after_damage_calc']=dict(fits=MONSTER_SLOTS,text='destroy this card after damage calculation',self=True,real_only=True)
+CONDS['no_equipped_monster']=dict(kind='state',fits=MONSTER_SLOTS,text='this card is not equipped with a monster',real_only=True)
+AURAS['equipped_monster_battle_substitute']=dict(fits=MONSTER_SLOTS,text='If this card would be destroyed by battle, destroy a monster equipped to it instead',real_only=True)
+AURAS['battle_damage_mirror_while_equipped']=dict(fits=MONSTER_SLOTS,text='While this card is equipped with a monster, any battle damage you take from battles involving this card is also inflicted to your opponent.',real_only=True)
+AURAS['activate_ss_target']=dict(fits={'s_cont','t_cont'},text='Activate this card by targeting {filter}; Special Summon that target{position}.',ss=True,real_only=True)
+AURAS['destroy_card_target_on_leave']=dict(fits={'s_cont','t_cont'},text='When this card leaves the field, destroy the monster it targets.',real_only=True)
+AURAS['self_destroy_when_card_target_destroyed']=dict(fits={'s_cont','t_cont'},text='When the monster this card targets is destroyed, destroy this card.',real_only=True)
+AURAS['self_indes_battle_level_max']=dict(fits=MONSTER_SLOTS,text='Cannot be destroyed by battle with a Level {l} or lower monster.',real_only=True)
+ACTS['self_atk_up_until_attack']=dict(fits=MONSTER_SLOTS,text='this card gains {n} ATK (it loses the ATK gained by this effect after it attacks)',self=True,real_only=True)
+CONDS['sent_gy_from_field_mandatory']=dict(kind='event',fits=STAY,text='If this card is sent from the field to the GY',forced=True,gy=True,real_only=True)
+AURAS['ss_proc_tribute_sel']=dict(fits={'m_main'},text='This card can only be Special Summoned by Tributing {filter}',real_only=True)
+AURAS['activate_only_if_field_count_max']=dict(fits={'s_cont','t_cont','s_field'},text='Activate this card only if each player has {n} or fewer cards on the field.',real_only=True)
+AURAS['field_card_cap']=dict(fits={'s_cont','t_cont','s_field'},text='Each player can only control up to {n} cards on the field.',real_only=True)
+ACTS['send_activated_name_opp_hand_deck']=dict(fits=ACTIVATED,text="look at your opponent's hand and Deck, send all cards with that card's name from them to the GY, then your opponent shuffles their Deck",real_only=True)
+AURAS['pierce_sel']=dict(fits=STAY,text='If {filter} you control attacks a Defense Position monster, inflict piercing battle damage.',real_only=True)
+CONDS['named_inflicts_piercing']=dict(kind='event',fits=STAY,text='When {names_or} you control inflicts piercing battle damage',forced=True,real_only=True)
+AURAS['spirits_do_not_return']=dict(fits=STAY,text='Spirit monsters on the field do not have to return to the hand.',real_only=True)
+AURAS['on_leave_move_all']=dict(fits=STAY,text='When this card leaves the field, {verb} all {filter}.',real_only=True)
+AURAS['end_phase_discard_or_destroy_self']=dict(fits={'s_cont','t_cont','s_field'},text='During each of your End Phases, discard {n} card or destroy this card.',real_only=True)
+ACTS['self_swap_base_atk_def']=dict(fits=MONSTER_SLOTS,text="this card's original ATK and DEF are switched",real_only=True)
+ACTS['stay_until_opp_nth_end_phase']=dict(fits={'s_normal','s_quick','t_normal'},text="this card remains on the field until your opponent's {nth} End Phase after activation",real_only=True)
+AURAS['opp_monsters_cannot_attack']=dict(fits=STAY|{'s_normal','s_quick','t_normal'},text='Monsters your opponent controls cannot declare an attack.',real_only=True)
+AURAS['trap_activate_set_turn_once']=dict(fits=STAY,text='Once per turn, you can activate 1 Trap Card the turn it was Set.',real_only=True)
+COSTS['send_sel_cost']=dict(fits=ACTIVATED,spends=True,text='send {filter} you control to the GY',real_only=True)
+ACTS['ss_hand_deck_or_extra_fusion']=dict(fits=ACTIVATED,text='Special Summon 1 monster from your hand or Deck, or 1 Fusion Monster from your Extra Deck',ss=True,real_only=True)
+ACTS['base_stats_up_sel_turn']=dict(fits=ACTIVATED,text='the original ATK and DEF of all {filter} become {n} higher until the end of this turn',real_only=True)
+ACTS['destroy_sel_end_phase']=dict(fits=ACTIVATED,text='during the End Phase of this turn, destroy all {filter}',real_only=True)
+AURAS['activate_only_if_env']=dict(fits={'s_cont','t_cont'},text='Activate this card only while {names_or} is on the field.',real_only=True)
+AURAS['no_battle_damage_while_env']=dict(fits=STAY,text='While {names_or} is on the field, you take no battle damage from your opponent\'s attacking monsters.',real_only=True)
+AURAS['self_destroy_unless_env']=dict(fits=STAY,text='If {names_or} is not on the field, destroy this card.',real_only=True)
+AURAS['opp_atk_down_if_ss_by_named']=dict(fits=MONSTER_SLOTS,text='If this card was Special Summoned by the effect of {names_or}, all monsters your opponent controls lose {n} ATK.',real_only=True)
+CONDS['not_summoned_this_turn']=dict(kind='state',fits=MONSTER_SLOTS,text='this card was not Summoned this turn',real_only=True)
+CONDS['self_faceup_attack']=dict(kind='state',fits=MONSTER_SLOTS,text='this card is in face-up Attack Position',real_only=True)
+AURAS['battled_monsters_cannot_attack_or_change_pos']=dict(fits=MONSTER_SLOTS,text='Monsters that battle this card cannot attack or change their battle positions while this card remains face-up on the field.',real_only=True)
+CONDS['self_attack_position']=dict(kind='state',fits=MONSTER_SLOTS,text='this card is in face-up Attack Position',real_only=True)
+CONDS['summoned_this_turn']=dict(kind='state',fits=MONSTER_SLOTS,text='this card was Normal or Special Summoned this turn',real_only=True)
+CONDS['each_end_phase']=dict(kind='event',fits=STAY,text='During the End Phase',real_only=True)
+CONDS['targeted_by_card_effect']=dict(kind='event',fits=MONSTER_SLOTS,text='When a card or effect is activated that targets this face-up card',repeat=True,real_only=True)
+COSTS['discard_same_type_as_chain']=dict(fits=MONSTER_SLOTS,spends=True,text='discard 1 card of the same type (Monster, Spell, or Trap) as that card',real_only=True)
+COSTS['send_hand_monster_save_atk']=dict(fits=ACTIVATED,spends=True,text='send 1 monster from your hand to the GY',real_only=True)
+COSTS['tribute_save_original_atk']=dict(fits=ACTIVATED,spends=True,text='Tribute {n} {filter}',real_only=True)
+COSTS['declare_race']=dict(fits=ACTIVATED,text='declare 1 Monster Type',real_only=True)
+ACTS['destroy_target_atk_up_to_sent']=dict(fits=ACTIVATED,target=True,needs=('send_hand_monster_save_atk',),tclause='target 1 face-up monster your opponent controls with ATK less than or equal to the sent monster\'s ATK',text='destroy it',real_only=True)
+ACTS['target_gain_atk_equal_def']=dict(fits=ACTIVATED,target=True,tclause='target {filter}',text='it gains ATK equal to its current DEF until the end of this turn',real_only=True)
+ACTS['destroy_target_end_phase']=dict(fits=ACTIVATED,text='during the End Phase of this turn, destroy it',real_only=True)
+ACTS['draw_per_gy_copy_plus']=dict(fits=ACTIVATED,player_target=True,text='draw 1 card for each card with this card\'s name in your GY, plus {n} more card{s}',real_only=True)
+ACTS['hand_to_deck_bottom']=dict(fits=ACTIVATED,text='place {n} card{s} from your hand on the bottom of your Deck',n=R(1,2),real_only=True)
+ACTS['ss_hand_same_level_as_target']=dict(fits=ACTIVATED,ss=True,text='Special Summon 1 {filter} from your hand with the same Level as that monster',real_only=True)
+ACTS['ss_hand_up_to_destroyed']=dict(fits=ACTIVATED,ss=True,text='you can Special Summon {filter} from your hand, up to the number of monsters destroyed',real_only=True)
+ACTS['send_summoned_and_own_to_gy']=dict(fits=ACTIVATED,ctx='opp_summon',target=True,tclause='target that Summoned monster and 1 face-up {filter} you control',text='send them to the GY',real_only=True)
+ACTS['ss_optional']=dict(fits=ACTIVATED,ss=True,text='you can Special Summon 1 {filter} from your {zone}',real_only=True)
+ACTS['self_no_position_change_turn']=dict(fits=MONSTER_SLOTS,self=True,text='this card cannot change its battle position this turn',real_only=True)
+ACTS['destroy_declared_race']=dict(fits=ACTIVATED,needs=('declare_race',),text='destroy all face-up monsters of the declared Type on the field',real_only=True)
+ACTS['named_cannot_attack_turn']=dict(fits=ACTIVATED,text='{names} you control cannot attack this turn',real_only=True)
+ACTS['damage_saved_atk']=dict(fits=ACTIVATED,player_target=True,needs=('tribute_save_original_atk',),text='inflict damage to your opponent equal to the Tributed monster\'s original ATK',real_only=True)
+ACTS['move_summoned_nontarget']=dict(fits=ACTIVATED,target=True,notarget=True,text='{verb} {summoned_ref}',real_only=True)
+ACTS['banish_same_name_opp_hand_deck']=dict(fits=ACTIVATED,text='banish all cards with the same name as the banished monster(s) from your opponent\'s hand and Deck',real_only=True)
+ACTS['destroy_opp_hand_field_atk_min']=dict(fits=ACTIVATED,text='look at your opponent\'s hand and all monsters they control, and destroy those monsters with {n} or more ATK',real_only=True)
+ACTS['opp_destroys_deck_atk_min']=dict(fits=ACTIVATED,text='your opponent can destroy up to 3 monsters with {n} or more ATK in their Deck',real_only=True)
+ACTS['opp_no_damage_next_turn']=dict(fits=ACTIVATED,text='your opponent takes no damage until the end of their next turn',real_only=True)
+ACTS['each_reveal_top_ss_rest_hand']=dict(fits=ACTIVATED,ss=True,text='each player reveals the top {n} cards of their Deck, Special Summons all revealed {filter} in face-up Attack Position or face-down Defense Position, and adds the other revealed cards to their hand',real_only=True)
+ACTS['negate_targeted_attack']=dict(fits=ACTIVATED,ctx='opp_attack',target=True,tclause='target the attacking monster',text='negate the attack',real_only=True)
+ACTS['damage_target_atk_opp']=dict(fits=ACTIVATED,text='inflict damage to your opponent equal to its ATK',real_only=True)
+ACTS['swap_target_atk_def_opp_turn']=dict(fits=ACTIVATED,target=True,tclause='target {filter}',text='switch its ATK and DEF until the end of your opponent\'s next turn',real_only=True)
+ACTS['gy_to_hand_per_tribute']=dict(fits={'m_main'},target=True,tclause='target {filter} in your GY, up to the number of monsters Tributed for this card\'s Tribute Summon',text='add them to your hand',real_only=True)
+AURAS['targeted_die_negate_destroy']=dict(fits=MONSTER_SLOTS,text='When this card is targeted by your opponent\'s card effect, roll a six-sided die; if the result is {dice}, negate that effect, and if you do, destroy that card',real_only=True)
+AURAS['standby_pay_lp_mandatory']=dict(fits=STAY|{'s_equip'},text='During each of your Standby Phases, pay {n} LP; if you cannot, destroy this card',n=R(100,2000,100),real_only=True)
+AURAS['battle_destroyed_to_deck_bottom']=dict(fits=MONSTER_SLOTS,text='Monsters destroyed by battle with this card are placed on the bottom of their owner\'s Deck instead of going to the GY',real_only=True)
+AURAS['self_banish_if_leaves']=dict(fits=MONSTER_SLOTS,text='If this face-up card would leave the field, banish it instead',real_only=True)
+AURAS['equip_battle_destroyed_negated']=dict(fits={'s_equip'},text='Negate the effects of Effect Monsters destroyed by battle with the equipped monster',real_only=True)
+AURAS['send_monster_reborn_summons_to_gy']=dict(fits=STAY,text='Monsters Special Summoned by "Monster Reborn" are sent to the GY',real_only=True)
+AURAS['opp_cannot_set_activate_named']=dict(fits=STAY,text='Your opponent cannot Set or activate {names}',real_only=True)
+AURAS['union_to_named']=dict(fits={'m_main'},text='Once per turn, you can either equip this card to 1 {names_or} you control as an Equip Spell, or unequip it and Special Summon it. If the equipped monster would be destroyed by battle, destroy this card instead',real_only=True)
+AURAS['union_equipped_kill_token']=dict(fits={'m_main'},text='While this card is equipped to a monster by its Union effect, each time the equipped monster destroys a monster by battle, Special Summon 1 {filter}',real_only=True)
+AURAS['contact_fusion_banish']=dict(fits={'m_fusion'},text='Must first be Special Summoned from your Extra Deck by banishing the above cards you control (you do not use "Polymerization")',real_only=True)
+AURAS['equip_activation_discard']=dict(fits={'s_equip'},text='Activate this card by discarding {n} card{s}',real_only=True)
+AURAS['tribute_summon_one_lower_atk']=dict(fits={'m_main'},text='You can Tribute Summon this card by Tributing 1 monster, but its original ATK becomes {n}',real_only=True)
+AURAS['cannot_ss_other_ways']=dict(fits=MONSTER_SLOTS,text='Cannot be Special Summoned by other ways',real_only=True)
+CONDS['attr_on_field']=dict(kind='state',fits=ALL,text='a face-up {attr} monster is on the field',real_only=True)
+CONDS['gy_named']=dict(kind='state',fits=ALL,text='{names} is in your GY',real_only=True)
+CONDS['env_active']=dict(kind='state',fits=ALL,text='{names_or} is on the field',real_only=True)
+CONDS['opp_hand_has']=dict(kind='state',fits=ALL,text='your opponent has {filter} in their hand',real_only=True)
+CONDS['self_special_summoned']=dict(kind='state',fits=MONSTER_SLOTS,text='this card was Special Summoned',real_only=True)
+CONDS['self_battled_turn']=dict(kind='state',fits=MONSTER_SLOTS,text='this card battled this turn',real_only=True)
+CONDS['each_end_phase_mandatory']=dict(kind='event',fits=STAY,text='During the End Phase',real_only=True,forced=True)
+CONDS['your_predraw']=dict(kind='event',fits=MONSTER_SLOTS|{'s_cont','t_cont'},text='During your Draw Phase',real_only=True)
+CONDS['direct_damage_mandatory']=dict(kind='event',fits=MONSTER_SLOTS,text='When this card inflicts battle damage to your opponent by a direct attack',real_only=True,forced=True)
+CONDS['self_leaves_field_mandatory']=dict(kind='event',fits=STAY,text='When this face-up card leaves the field',real_only=True,forced=True)
+CONDS['tribute_summoned_optional']=dict(kind='event',fits={'m_main'},text='If this card is Tribute Summoned',real_only=True)
+COSTS['discard_sel']=dict(fits=ACTIVATED,spends=True,text='discard {n} {filter}',real_only=True)
+COSTS['tribute_sel_up_to']=dict(fits=ACTIVATED,spends=True,text='Tribute up to {n} {filter}',real_only=True)
+COSTS['skip_normal_draw']=dict(fits=ACTIVATED,text='skip your normal draw',real_only=True)
+ACTS['target_attack_all_turn']=dict(fits=ACTIVATED,target=True,tclause='target {filter}',text='this turn, it can attack all monsters your opponent controls once each',real_only=True)
+ACTS['target_must_attack_turn']=dict(fits=ACTIVATED,text='it must attack this turn',real_only=True)
+ACTS['others_cannot_attack_turn']=dict(fits=ACTIVATED,text='your other monsters cannot attack this turn',real_only=True)
+ACTS['target_negate_battle_destroyed_turn']=dict(fits=ACTIVATED,text='negate the effects of monsters it destroys by battle this turn',real_only=True)
+ACTS['apply_opp_gy_spell']=dict(fits={'s_normal','s_quick'},alone=True,target=True,tclause="target 1 Spell in your opponent's GY",text='use it as your own card and apply its effect',real_only=True)
+ACTS['self_atk_per_tributed']=dict(fits=MONSTER_SLOTS,text='this card gains {n} ATK for each monster Tributed',n=R(500,1000,100),real_only=True)
+ACTS['target_damage_original_atk']=dict(fits=ACTIVATED,target=True,tclause='target {filter}',text='inflict damage to your opponent equal to its original ATK',real_only=True)
+ACTS['target_cannot_attack_turn']=dict(fits=ACTIVATED,text='it cannot attack this turn',real_only=True)
+ACTS['opp_cannot_summon_turn']=dict(fits=ACTIVATED,text='your opponent cannot Summon monsters for the rest of this turn',real_only=True)
+ACTS['opp_cannot_activate_kind_turn']=dict(fits=ACTIVATED,text='your opponent cannot activate {kind} effects for the rest of this turn',real_only=True)
+ACTS['negate_opp_kind_turn']=dict(fits=ACTIVATED,text='negate the effects of all {kind} Cards your opponent controls for the rest of this turn',real_only=True)
+ACTS['opp_cannot_set_st_turn']=dict(fits=ACTIVATED,text='your opponent cannot Set Spell/Trap Cards for the rest of this turn',real_only=True)
+ACTS['discard_opp_n']=dict(fits=ACTIVATED,text='your opponent discards {n} random card{s}',n=R(1,3),real_only=True)
+ACTS['move_target_matching']=dict(fits=ACTIVATED,target=True,tclause='target {filter}',text='{verb} it',real_only=True)
+ACTS['give_control_target']=dict(fits=ACTIVATED,target=True,tclause='target {filter}',text='give control of it to your opponent',real_only=True)
+ACTS['banish_self_act']=dict(fits=MONSTER_SLOTS|{'s_cont','t_cont'},text='banish this card',real_only=True)
+ACTS['destroy_extreme_all']=dict(fits=ACTIVATED,text='destroy the {filter} with the {extreme} {stat} on the field',real_only=True)
+AURAS['sel_unaffected_opp_spells']=dict(fits=STAY,text="{filter} are unaffected by your opponent's Spell effects",real_only=True)
+AURAS['self_destroy_nth_standby']=dict(fits={'s_cont','t_cont'},text='Destroy this card during your {nth} Standby Phase after activation',n=R(2,3),real_only=True)
+AURAS['avoid_battle_damage_sel']=dict(fits=STAY,text='Battle damage to the controller of a {filter} from a battle involving that monster becomes 0',real_only=True)
+AURAS['standby_damage']=dict(fits=STAY|{'s_equip'},text='During {deck_owner} Standby Phase, inflict {n} damage to {filter}',n=R(300,1000,100),real_only=True)
+AURAS['selfdes_unless_control_sel']=dict(fits=STAY|{'s_equip'},text='Destroy this card if you control no {filter}',real_only=True)
+AURAS['negate_type_targeting_self']=dict(fits=MONSTER_SLOTS,text='Negate the effects of {kind} Cards that target this card',real_only=True)
+AURAS['negate_destroy_type_targeting_self']=dict(fits=MONSTER_SLOTS,text='Negate the effects of {kind} Cards that target this card, and destroy those cards',real_only=True)
+AURAS['negate_sel_monster_effects']=dict(fits=STAY,text='Negate the effects of {filter} on the field',real_only=True)
+AURAS['unique_on_field']=dict(fits=MONSTER_SLOTS,text='You can only control 1 face-up copy of this card',real_only=True)
+AURAS['necro_valley_immune_gy']=dict(fits=STAY,text='Your GY is unaffected by "Necrovalley"',real_only=True)
+AURAS['union_procedure']=dict(fits={'m_main'},text='Once per turn, you can either: target 1 {filter} you control; equip this card to that target, or: unequip this card and Special Summon it in face-up Attack Position. If the equipped monster would be destroyed by battle, destroy this card instead',real_only=True)
+AURAS['union_equip_atk']=dict(fits={'m_main'},text='While this card is equipped to a monster by its effect, that monster gains {n} ATK',n=R(300,3000,100),real_only=True)
+AURAS['union_equip_pierce']=dict(fits={'m_main'},text='While this card is equipped to a monster by its own effect, if the equipped monster attacks a Defense Position monster, inflict piercing battle damage.',real_only=True)
+AURAS['union_equip_unaffected_opp_spells']=dict(fits={'m_main'},text="While this card is equipped to a monster by its effect, that monster is unaffected by your opponent's Spell effects",real_only=True)
+AURAS['self_gain_battle_target_base_atk']=dict(fits=MONSTER_SLOTS,text='During damage calculation only, this card gains ATK equal to the original ATK of the monster it is battling',real_only=True)
+AURAS['act_cond_monster_cap']=dict(fits={'s_cont','t_cont'},text='Activate only if each player controls {n} or fewer monsters',n=R(1,3),real_only=True)
+AURAS['normal_summon_cap']=dict(fits=STAY,text='Neither player can Normal Summon while they control {n} or more monsters',n=R(2,3),real_only=True)
+AURAS['summon_tributes_n']=dict(fits={'m_main'},text='Requires {n} Tributes to Normal Summon (cannot be Normal Set)',n=R(2,3),real_only=True)
+AURAS['summon_cannot_be_negated']=dict(fits={'m_main'},text="This card's Normal Summon cannot be negated.",real_only=True)
+AURAS['summon_no_response']=dict(fits={'m_main'},text='When this card is Normal Summoned, cards and effects cannot be activated.',real_only=True)
+AURAS['self_untargetable']=dict(fits=MONSTER_SLOTS,text='This card cannot be targeted by card effects',real_only=True)
+AURAS['extreme_stat_unaffected_spells']=dict(fits=STAY,text='The face-up {filter} with the {extreme} {stat} on the field are unaffected by Spell effects',real_only=True)
+AURAS['self_destroy_when_targeted']=dict(fits=MONSTER_SLOTS,text='If this card is targeted by a card effect, destroy this card',real_only=True)
+AURAS['gy_battle_destroyed_opp_bp_discard']=dict(fits={'m_main'},text='If this card is in your GY because it was destroyed by battle, your opponent discards {n} random card{s} at the end of each of their Battle Phases',n=R(1,2),real_only=True)
+AURAS['declared_race_no_attack']=dict(fits={'s_cont','t_cont','s_field'},text='Declare 1 Monster Type when this card is activated. Monsters of the declared Type cannot attack',real_only=True)
+AURAS['standby_tribute_or_destroy']=dict(fits={'s_cont','t_cont','s_field','s_equip'},text='During each of your Standby Phases, Tribute 1 monster or destroy this card',real_only=True)
+CONDS['you_activate_normal_spell']=dict(kind='event',fits={'s_quick','t_normal'},text='When you activate a Normal Spell Card',real_only=True)
+COSTS['discard_hand_all']=dict(fits=ACTIVATED,spends=True,text='discard your entire hand',real_only=True)
+ACTS['apply_chained_spell_effect']=dict(fits={'s_quick','t_normal'},ctx='you_activate_normal_spell',text='this effect becomes that Normal Spell Card\'s effect',real_only=True)
+AURAS['persistent_target']=dict(fits={'s_cont','t_cont'},text='Activate this card by targeting 1 {filter}',real_only=True)
+AURAS['persistent_target_stat']=dict(fits={'s_cont','t_cont'},text='That target {attr_change_verb}s {n} {stat}',real_only=True)
+AURAS['persistent_target_lock']=dict(fits={'s_cont','t_cont'},text='That target cannot attack or change its battle position',real_only=True)
+AURAS['destroy_self_target_leaves']=dict(fits={'s_cont','t_cont'},text='When that target leaves the field, destroy this card',real_only=True)
+CONDS['standby_after_direct_damage']=dict(kind='event',fits=MONSTER_SLOTS,text='During your Standby Phase, if this card inflicted battle damage to your opponent by a direct attack during your last turn',real_only=True)
+ACTS['position_all_noflip']=dict(fits=ACTIVATED,text='change all {filter} to {position} without activating their Flip effects',real_only=True)
+ACTS['stat_mod_all_perm']=dict(fits=ACTIVATED,text='{filter} {attr_change_verb} {n} {stat}',real_only=True)
+ACTS['must_attack_all_turn']=dict(fits=ACTIVATED,text='{filter} must attack this turn, if able',real_only=True)
+AURAS['self_atk_damage_step_battling']=dict(fits=MONSTER_SLOTS,text='During the Damage Step only, this card gains {n} ATK while it battles a monster',real_only=True)
+AURAS['self_atk_damage_step_direct']=dict(fits=MONSTER_SLOTS,text='During the Damage Step only, this card gains {n} ATK if it attacks directly',real_only=True)
+COSTS['return_self_extra']=dict(fits={'m_fusion'},spends=True,leaves=True,field=True,text='return this card from the field to the Extra Deck',real_only=True)
+ACTS['ss_extra_sel']=dict(fits=ACTIVATED,ss=True,text='Special Summon 1 {filter} from your Extra Deck',real_only=True)
+CONDS['named_pair_destroyed']=dict(kind='event',fits=MONSTER_SLOTS|{'t_normal'},text='When {names} you control are destroyed at the same time',real_only=True)
+CONDS['no_monster_equipped']=dict(kind='state',fits=MONSTER_SLOTS,text='no monster is equipped to this card',real_only=True)
+CONDS['opp_controls_none']=dict(kind='state',fits=ALL,text='your opponent controls no {filter}',real_only=True)
+AURAS['cannot_attack_summon_turn']=dict(fits=MONSTER_SLOTS,text='This card cannot attack the turn it is Summoned',real_only=True)
+ACTS['copy_gy_normal_trap']=dict(fits={'t_normal'},target=True,tclause='target 1 Normal Trap in your GY with a different name',text='this effect becomes that card\'s effect, then banish it',real_only=True)
+CONDS['end_phase_destroyed_this_turn']=dict(kind='event',fits=MONSTER_SLOTS,gy=True,text='During the End Phase of the turn this card was destroyed and sent to the GY',real_only=True)
+ACTS['self_set_atk_def']=dict(fits=MONSTER_SLOTS,text='this card\'s ATK and DEF become {n}',real_only=True)
+ACTS['target_gain_others_atk']=dict(fits=ACTIVATED,target=True,tclause='target 1 face-up Attack Position monster you control',text='it gains ATK equal to the combined ATK of all other face-up Attack Position monsters you control until the end of this turn',real_only=True)
+ACTS['target_no_battle_damage_turn']=dict(fits=ACTIVATED,ctx_target=True,text='it cannot inflict battle damage to your opponent this turn',real_only=True)
+ACTS['shuffle_facedown_monsters']=dict(fits=ACTIVATED,text='shuffle all face-down monsters you control in your Main Monster Zones',real_only=True)
+ACTS['extra_battle_phase']=dict(fits=ACTIVATED,text='you can conduct 2 Battle Phases during your next Battle Phase',real_only=True)
+CONDS['lp_higher']=dict(kind='state',fits=MONSTER_SLOTS|{'s_normal'},text='your LP are higher than your opponent\'s',real_only=True)
+AURAS['self_unaffected_by']=dict(fits=MONSTER_SLOTS,text='This card is unaffected by {card_type_name} effects',real_only=True)
+AURAS['self_stat_lp_difference']=dict(fits=MONSTER_SLOTS,text='This card gains ATK and DEF equal to the difference between both players\' LP',real_only=True)
+CONDS['sel_destroyed_to_gy']=dict(kind='event',fits=MONSTER_SLOTS|{'s_cont','t_cont','s_field'},text='When a {filter} is destroyed and sent to the GY',real_only=True)
+ACTS['ss_deck_level_le_destroyed']=dict(fits=ACTIVATED|{'s_field'},ss=True,ctx='sel_destroyed_to_gy',text='Special Summon 1 {filter} from your Deck whose Level is less than or equal to the destroyed monster\'s',real_only=True)
+ACTS['ss_tribute_named_hand_if']=dict(fits={'m_main'},text='Special Summon this card from your hand by Tributing 1 {names}',real_only=True)
+COSTS['send_hand_monster_atk']=dict(fits=ACTIVATED,spends=True,text='send 1 monster from your hand to the GY',real_only=True)
+ACTS['destroy_opp_atk_le_sent']=dict(fits=ACTIVATED,text='destroy all face-up monsters your opponent controls with ATK less than or equal to the sent monster\'s ATK',real_only=True)
+ACTS['equip_revive_gy']=dict(fits={'s_equip'},target=True,ss=True,tclause='target 1 {filter}',text='Special Summon it{position} to your field and equip it with this card. When this card is destroyed, destroy that monster',real_only=True)
+ACTS['place_counter_self']=dict(fits=MONSTER_SLOTS|{'s_cont','t_cont','s_field'},self=True,text='place {n} counter{s} on this card',real_only=True)
+ACTS['damage_destroyer_per_counter']=dict(fits=MONSTER_SLOTS|{'s_cont','t_cont','s_field'},ctx='destroyed_mandatory',text='the controller of the card that destroyed it takes {n} damage for each counter that was on this card',real_only=True)
+COSTS['pay_lp_multiple']=dict(fits=ACTIVATED,text='pay LP in multiples of {n}',real_only=True)
+ACTS['battling_opp_stat_down_paid']=dict(fits=ACTIVATED,damage_step=True,text='the opponent\'s monster battling your monster loses ATK and DEF equal to the LP paid for this effect, until the end of this turn',real_only=True)
+ACTS['union_equip_proc']=dict(fits={'m_main'},text='Once per turn, you can either: equip this card to a face-up {filter} you control as an Equip Spell, or unequip it and Special Summon it in face-up Attack Position. While equipped, if the equipped monster would be destroyed, destroy this card instead',real_only=True)
+ACTS['union_equipped_damage_destroy']=dict(fits={'m_main'},text='If the monster equipped with this card inflicts battle damage to your opponent, target 1 {filter} on the field; destroy it',real_only=True)
+AURAS['self_destroy_defense_pos']=dict(fits=MONSTER_SLOTS,text='If this card is in face-up Defense Position, destroy it',real_only=True)
+AURAS['self_must_attack']=dict(fits=MONSTER_SLOTS,text='This card must attack, if able',real_only=True)
+ACTS['chain_attack_self']=dict(fits=MONSTER_SLOTS,self=True,ctx='battle_destroying',text='this card can make a second attack in a row',real_only=True)
+CONDS['opp_end_phase_mandatory']=dict(kind='event',fits=STAY,text="At the end of your opponent's turn",real_only=True,forced=True)
+CONDS['end_phase_destroyed_battle_mandatory']=dict(kind='event',fits=MONSTER_SLOTS,text="During the End Phase, if this card destroyed an opponent's monster by battle this turn",real_only=True,forced=True)
+CONDS['normal_spell_activated']=dict(kind='event',fits=MONSTER_SLOTS|{'t_normal','t_counter','t_cont'},text='When a Normal Spell Card is activated',real_only=True)
+CONDS['own_sel_destroyed_to_gy']=dict(kind='event',fits=MONSTER_SLOTS|{'t_normal','t_cont','s_quick'},text='When {filter} you control is destroyed and sent to the GY',real_only=True)
+CONDS['time_wizard_called_right']=dict(kind='event',fits=MONSTER_SLOTS,text='Immediately after the effect of "Time Wizard" in which you called the coin toss right resolves',real_only=True)
+CONDS['ss_by_own_effect']=dict(kind='event',fits=MONSTER_SLOTS,text='When this card is Special Summoned by its own effect',real_only=True,forced=True)
+CONDS['equip_lost_target_destroyed']=dict(kind='event',fits={'s_equip'},text='If this card is destroyed because the equipped monster is destroyed',real_only=True,forced=True)
+CONDS['end_phase_gy_destroyed_by_opp']=dict(kind='event',fits=MONSTER_SLOTS,text="During the End Phase, if this card is in your GY because it was destroyed in your Monster Zone by an opponent's card and sent there this turn",real_only=True,forced=True)
+CONDS['field_monster_sel']=dict(kind='state',fits=ALL,text='{filter} is on the field',real_only=True)
+CONDS['battle_step']=dict(kind='state',fits=ALL,text='during the Battle Step',real_only=True)
+CONDS['opp_effect_makes_you_discard']=dict(kind='event',fits=MONSTER_SLOTS|{'t_normal','t_counter','t_cont','s_quick'},text='When your opponent activates a Spell Card, Trap Card, or monster effect that could make you discard when it resolves',real_only=True)
+ACTS['remove_self_counters_destroy_atk']=dict(fits=MONSTER_SLOTS,target=True,tclause='remove any number of Spell Counters from this card, then target 1 face-up monster on the field with ATK less than or equal to the number of Spell Counters removed x {n}',text='destroy that target',real_only=True)
+ACTS['opp_no_damage_turn']=dict(fits=ACTIVATED,text='for the rest of this turn after this card resolves, your opponent takes no damage',real_only=True)
+ACTS['send_hand_end_phase']=dict(fits=ACTIVATED,text='during the End Phase of this turn, send your entire hand to the GY',real_only=True)
+ACTS['token_copy_summoned']=dict(fits={'t_normal','m_main'},ctx='summon_event',target=True,tclause='target that face-up monster',text='Special Summon 1 "Clone Token", with the same original Type, Attribute, Level, ATK, and DEF as that target. When that target is destroyed and sent to the GY, destroy this Token',real_only=True)
+ACTS['fusion_banish_materials_turn']=dict(fits=ACTIVATED,text='this turn, when you Fusion Summon a {race} Fusion Monster once by a card effect, you can banish monsters from your hand, field, and/or GY as Fusion Material',real_only=True)
+ACTS['token_summon_attack']=dict(fits=ACTIVATED,ss=True,text='Special Summon 1 "{filter}" ({race}/{attr}/Level {l}/ATK {n}/DEF {d}) in Attack Position',real_only=True)
+ACTS['destroy_self_end_phase']=dict(fits=STAY,text='destroy this card during the End Phase',real_only=True)
+ACTS['tribute_other_effect']=dict(fits=MONSTER_SLOTS,text='Tribute 1 other monster',real_only=True)
+ACTS['destroy_moved_end_phase']=dict(fits=ACTIVATED,text='destroy it during the End Phase of this turn',real_only=True)
+ACTS['steal_equip_self_gy']=dict(fits=MONSTER_SLOTS,grave=True,target=True,tclause='target 1 face-up monster your opponent controls',text='equip this card to that target. While this card is equipped to a monster by this effect, take control of that monster',real_only=True)
+ACTS['ss_self_from_hand']=dict(fits=MONSTER_SLOTS,ss=True,hand=True,text='Special Summon this card from your hand',real_only=True)
+ACTS['ss_self_hand_deck_proper']=dict(fits=MONSTER_SLOTS,ss=True,hand=True,text='Special Summon this card from your hand or Deck',real_only=True)
+ACTS['ss_event_monster']=dict(fits=MONSTER_SLOTS|{'t_normal','t_cont','s_quick'},ctx='own_sel_destroyed_to_gy',target=True,tclause='target that {filter} in your GY',text='Special Summon it',real_only=True)
+ACTS['atk_gain_other_target_opp_turn']=dict(fits=ACTIVATED,target=True,tclause='target 1 other face-up monster you control',text="it gains {n} ATK until the end of your opponent's turn",real_only=True)
+ACTS['banish_target_return_end_phase']=dict(fits=ACTIVATED,target=True,tclause='target 1 {filter} you control',text='banish it, and if you do, Special Summon it during your End Phase',real_only=True)
+ACTS['equip_self_target_sel']=dict(fits={'s_equip'},target=True,tclause='target 1 monster on the field',text='equip this card to that monster',real_only=True)
+AURAS['cannot_normal_summon_if_control_monster']=dict(fits=MONSTER_SLOTS,text='Cannot be Normal Summoned while you control a monster.',real_only=True)
+AURAS['self_cannot_attack_unless_other_race']=dict(fits=MONSTER_SLOTS,text='This card cannot declare an attack unless you control another {race} monster.',real_only=True)
+AURAS['summon_needs_faceup_named']=dict(fits=MONSTER_SLOTS,text='Cannot be Summoned unless you control a face-up {names_or}.',real_only=True)
+AURAS['self_spell_immune']=dict(fits=MONSTER_SLOTS,text='This card is unaffected by Spell effects.',real_only=True)
+AURAS['self_ignore_battle_target']=dict(fits=MONSTER_SLOTS,text='This card cannot be targeted for attacks, but does not prevent your opponent from attacking you directly.',real_only=True)
+AURAS['equip_no_attack_no_position']=dict(fits={'s_equip'},text='The equipped monster cannot change its battle position or declare an attack.',real_only=True)
+AURAS['equip_spirit_may_not_return']=dict(fits={'s_equip'},text='The equipped monster does not have to return to the hand.',real_only=True)
+AURAS['equip_destroy_substitute_battle']=dict(fits={'s_equip'},text='If the equipped monster would be destroyed by battle, destroy this card instead.',real_only=True)
+AURAS['name_always_treated_as']=dict(fits=ALL,text='This card’s name is always treated as {names_or}.',real_only=True)
+AURAS['level_down_aura']=dict(fits=STAY,text="Reduce the Level of all {filter} in both players' hands and on the field by {n}.",real_only=True)
+AURAS['activate_only_if_opp_lp_max']=dict(fits={'s_cont','t_cont','s_field','s_equip'},text="You can only activate this card when your opponent's LP are {n} or less.",real_only=True)
+AURAS['upkeep_lp_mandatory']=dict(fits=STAY,text='During each of your Standby Phases, pay {n} LP (this is not optional). If you cannot, destroy this card.',real_only=True)
+AURAS['faceup_sel_targeted_dice_negate']=dict(fits=STAY,text="When {filter} you control is targeted by the effect of a card your opponent controls, roll a six-sided die when that effect resolves. If the result is {dice}, negate that effect and destroy that card.",real_only=True)
+AURAS['ss_proc_banish_sel_gy']=dict(fits=MONSTER_SLOTS,text='Must first be Special Summoned (from your hand) by banishing {n} {filter} from your GY.',real_only=True)
+AURAS['must_be_ss_by_own_effect']=dict(fits=MONSTER_SLOTS,text='Must first be Special Summoned by its own effect.',real_only=True)
+AURAS['gy_cannot_be_banished']=dict(fits=STAY,text='Cards in the GY cannot be banished.',real_only=True)
+AURAS['gy_effects_locked']=dict(fits=STAY,text='Negate any card effect that would move a card in the GY to a different place. Negate any card effect that changes Types or Attributes in the GY.',real_only=True)
+AURAS['union_tribute_equipped_direct']=dict(fits={'m_main'},text='While this card is equipped to a monster by its own effect, you can Tribute this card to allow the equipped monster to attack your opponent directly this turn.',real_only=True)
+AURAS['negate_battle_destroyed_effects']=dict(fits=MONSTER_SLOTS,text='Negate the effects of Effect Monsters destroyed by battle with this card.',real_only=True)
+AURAS['self_atk_down_per_opp_monster']=dict(fits=MONSTER_SLOTS,text='This card loses {n} ATK for each monster your opponent controls.',real_only=True)
+AURAS['tribute_n_no_set']=dict(fits={'m_main'},text='Requires {n} Tributes to Normal Summon (cannot be Normal Set).',n=R(3,3),real_only=True)
+AURAS['negate_targeting_card_type']=dict(fits=MONSTER_SLOTS,text='Negate the effects of {card_type_name} Cards that target this card, and if you do, destroy them.',real_only=True)
+CONDS['opp_controls_sel']=dict(kind='state',fits=ALL,text='your opponent controls {filter}',real_only=True)
+ACTS['token_copy_target']=dict(fits=ACTIVATED,ss=True,target=True,tclause='target 1 face-up monster your opponent controls that has a Level',text='Special Summon 1 Token with the same Level, Type, Attribute, ATK, and DEF as that monster. Destroy that Token during the End Phase',real_only=True)
+AURAS['union_equipped_change_position']=dict(fits={'m_main'},text='Once per turn, while this card is equipped to a monster by its own effect: You can change the battle position of the equipped monster.',real_only=True)
+AURAS['union_equipped_destroys_random_discard']=dict(fits={'m_main'},text='If the monster equipped with this card by its own effect destroys a monster by battle, your opponent discards 1 random card.',real_only=True)
+COSTS['pay_lp_down_to']=dict(fits=ACTIVATED,text='pay LP so that you only have {n} left',n=R(100,100),real_only=True)
+ACTS['self_atk_def_lp_paid']=dict(fits=MONSTER_SLOTS,self=True,needs=('pay_lp_down_to',),text='this card gains ATK/DEF equal to the LP paid',real_only=True)
+CONDS['marked_for_revival']=dict(kind='state',fits={'m_main'},text='this card was marked to be Special Summoned from the GY',real_only=True)
+ACTS['ss_self_gy_position']=dict(fits=MONSTER_SLOTS,grave=True,ss=True,text='Special Summon this card from your GY{position}',real_only=True)
+CONDS['each_standby']=dict(kind='event',fits=MONSTER_SLOTS,text='During each Standby Phase',real_only=True)
+CONDS['battle_destroyed_last_turn']=dict(kind='state',fits=MONSTER_SLOTS,text='this card was destroyed by battle and sent to the GY during the previous turn',real_only=True)
+ACTS['ss_self_gy_gain_atk']=dict(fits=MONSTER_SLOTS,grave=True,ss=True,text='Special Summon this card from your GY, and if you do, it gains {n} ATK',n=R(100,1000,100),real_only=True)
+CONDS['card_type_activated']=dict(kind='event',fits=MONSTER_SLOTS|{'t_cont'},text='{type_activated}',real_only=True)
+AURAS['spell_counter_on_opp_draw']=dict(fits=STAY,text='Each time your opponent draws a card(s), place 1 Spell Counter on this card (max. {n}).',n=R(5,5),real_only=True)
+CONDS['self_spell_counters']=dict(kind='state',fits=FIELD_SLOTS,text='this card has {n} or more Spell Counters',n=R(1,5),real_only=True)
+AURAS['spell_counter_on_spell_resolve']=dict(fits=STAY,text='Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell Card resolves (max. {n}).',n=R(3,5),real_only=True)
+AURAS['destroy_self_at_spell_counters_damage']=dict(fits=STAY,text='When the {nth} Spell Counter is placed on this card, destroy this card and inflict {d} damage to the player who activated the Spell Card that placed it.',n=R(4,4),d=R(3000,3000),real_only=True)
+ACTS['send_self_gy_end_phase']=dict(fits=MONSTER_SLOTS,self=True,text='send this card to the GY during the End Phase',real_only=True)
+ACTS['summoned_lose_atk_destroy_zero']=dict(fits=FIELD_SLOTS&ACTIVATED,ctx='summon_event',text='that monster(s) loses {n} ATK, then if its ATK has been reduced to 0 as a result, destroy it',n=R(500,3000,100),real_only=True)
+ACTS['tribute_opp_target_turn']=dict(fits=ACTIVATED,target=True,tclause='target 1 monster your opponent controls',text='this turn, if you Tribute a monster, you must Tribute that monster, as if you controlled it',real_only=True)
+AURAS['ss_proc_pay_lp']=dict(fits={'m_main'},text='You can Special Summon this card (from your hand) by paying {n} LP.',n=R(500,2000,500),real_only=True)
+CONDS['destroys_defense_by_battle']=dict(kind='event',fits=MONSTER_SLOTS,text='If this card destroys a Defense Position monster by battle',real_only=True,forced=True)
+ACTS['damage_battle_target_half_stat']=dict(fits=MONSTER_SLOTS,ctx='destroys_defense_by_battle',text='inflict damage to your opponent equal to half the original {stat} of the destroyed monster',real_only=True)
+CONDS['returned_to_hand_sel']=dict(kind='event',fits=STAY,text='When a face-up {filter} you control returns from the field to your hand',real_only=True)
+ACTS['opp_returns_own_monster']=dict(fits=ACTIVATED,text='your opponent chooses 1 monster they control and returns it to the hand',real_only=True)
+AURAS['activation_move_all']=dict(fits={'s_cont','t_cont','s_field'},text='When this card is activated, {verb} all {filter}.',real_only=True)
+AURAS['lock_opp_positions']=dict(fits=STAY,text='Monsters your opponent controls cannot change their battle positions.',real_only=True)
+AURAS['destroy_self_nth_standby']=dict(fits=STAY,text='Destroy this card during your {nth} Standby Phase after its activation.',n=R(1,3),real_only=True)
+AURAS['trap_monster_battle_destroy']=dict(fits={'t_cont','m_main'},text="If another Trap Monster you control battles an opponent's monster, destroy that opponent's monster after damage calculation.",real_only=True)
+AURAS['must_ss_tribute']=dict(fits={'m_main'},text='Must be Special Summoned (from your hand) by Tributing {n} monster{s}.',n=R(1,3),real_only=True)
+AURAS['must_ss_from_hand']=dict(fits={'m_main'},text='Must be Special Summoned (from your hand).',real_only=True)
+AURAS['attack_only_sel']=dict(fits=MONSTER_SLOTS,text='This card can only attack {filter}.',real_only=True)
+AURAS['must_ss_banish_sel']=dict(fits={'m_main'},text='Must be Special Summoned (from your hand) by banishing {filter}.',real_only=True)
+ACTS['ss_gy_lower_level_than_discard']=dict(fits=ACTIVATED,ss=True,target=True,needs=('discard_sel',),tclause='target 1 {filter} in your GY with a lower Level than the discarded monster',text='Special Summon it',real_only=True)
+ACTS['set_atk_all_turn']=dict(fits=ACTIVATED,text='the ATK of all {filter} becomes {n} until the end of this turn',n=R(500,3000,100),real_only=True)
+ACTS['opp_cannot_activate_traps_turn']=dict(fits=ACTIVATED,text='your opponent cannot activate Trap Cards this turn',real_only=True)
+ACTS['negate_opp_trap_effects_turn']=dict(fits=ACTIVATED,text="negate the effects of all Trap Cards on your opponent's field this turn",real_only=True)
+AURAS['gy_ss_extra_tribute']=dict(fits=MONSTER_SLOTS,text='To Special Summon this card from your GY, you must also Tribute {n} {race} monster{s}.',race=True,n=R(1,1),real_only=True)
+AURAS['self_cannot_attack_unless_alone']=dict(fits=MONSTER_SLOTS,text='This card cannot declare an attack unless it is the only card you control and you have no cards in your hand.',real_only=True)
+AURAS['negate_effects_destroyed_by_battle']=dict(fits=MONSTER_SLOTS,text='Negate the effects of Effect Monsters destroyed by battle with this card.',real_only=True)
+ACTS['set_card_target']=dict(fits=STAY&ACTIVATED,target=True,tclause='target {filter}',text='this card keeps that monster as its target',real_only=True)
+AURAS['self_indes_while_card_target']=dict(fits=MONSTER_SLOTS,text='While this card has a target on the field, it cannot be destroyed by battle.',real_only=True)
+AURAS['destroy_card_target_nth_standby']=dict(fits=STAY,text="During your {nth} Standby Phase after this card targeted a monster, destroy this card's target.",n=R(1,3),real_only=True)
+CONDS['activate_type_any']['fits']=set(CONDS['activate_type_any']['fits'])|MONSTER_SLOTS
+ACTS['ss_target']['fits']=set(ACTS['ss_target']['fits'])|{'s_equip'}
+CONDS['standby_mandatory']['fits']=set(CONDS['standby_mandatory']['fits'])|{'s_cont','t_cont','s_field'}
+CONDS['standby_mandatory']['fits']=CONDS['standby_mandatory']['fits']|STAY
+AURAS['spell_counter_per_spell_activation']['fits']=set(AURAS['spell_counter_per_spell_activation']['fits'])|MONSTER_SLOTS
+AURAS['spell_counter_per_spell_activation']['fits']=AURAS['spell_counter_per_spell_activation']['fits']|MONSTER_SLOTS
+ACTS['negate_effect_only']['fits']=ACTS['negate_effect_only']['fits']|MONSTER_SLOTS
+ACTS['negate_effect_only']['fits']=ACTS['negate_effect_only']['fits']|MONSTER_SLOTS|{'t_counter','t_cont','s_quick'}
+LIMITS['cannot_ss_gy']['fits']=LIMITS['cannot_ss_gy']['fits']|{'m_fusion'}
+CONDS['hand_count']['fits']=CONDS['hand_count']['fits']|ALL
+ACTS['destroy_self_battle']['fits']=ACTS['destroy_self_battle']['fits']|STAY
+AURAS['reveal_opp_hand']['fits']=set(AURAS['reveal_opp_hand']['fits'])|{'t_cont'}
+# ---- end of Dec 7 splits ----
 CATEGORIES={'conds':CONDS,'costs':COSTS,'acts':{**ACTS,**AURAS},'limits':LIMITS,'others':OTHERS}
 # Rare mechanics keep a minimum weight so they still turn up (user: coin tosses, dice "should still be possible").
 # How often each block is rolled (user, Nov 15: some conditions, timings and effects rarer than others). Rough
@@ -2001,6 +2396,8 @@ def _roll_block(rng,cat,key,card):
   else:use=rng.choice(uses)
   spec.update(json.loads(json.dumps(use[1])))
   if key in ('move_target','move_all','move_select'):_vary_side(rng,spec)
+  # How long a dealt ATK/DEF change lasts is rolled too (user Dec 8: "it should be randomized"): mostly the End Phase.
+  if key=='stat_mod_all' and 'duration' not in spec:spec['duration']=rng.choices(list(STAT_DURATIONS),STAT_DURATION_WEIGHTS)[0]
   return spec
  if 'n' in meta:spec['n']=rng.choice(meta['n']) if meta.get('win') else _pick_amount(rng,meta['n'])
  if meta.get('race'):spec['race']=pick(rng,RACE_WEIGHTS)
@@ -2277,7 +2674,10 @@ def _text_problem(parts,slot):
  # off the field (or out of the hand), so an action on this card on the field cannot happen
  if any(p['k'] in SELF_GONE_COSTS for p in parts.get('costs',[])):
   after=(body.split(';',1)[1] if ';' in body else '').strip()
-  if ON_FIELD_ACT.search(after) or re.search(r'(?i)this face-up card|this card (?:permanently )?(?:gains|loses|cannot|can attack)|\b(?:destroy|return|banish|shuffle|Tribute|send) this card\b(?! from (?:your |the )?(?:GY|hand))|switch control of [^.;]*this card',after):return 'the cost removed this card, but the effect needs it on the field'
+  # "You can Tribute this card; Special Summon this card from your hand" (Dec 7 engine test stall): the cost needs this
+  # card on the field, the action needs it in the hand
+  if any(p['k'] in FIELD_SELF_COSTS for p in parts.get('costs',[])) and re.search(r'(?i)\bthis card from your hand\b',after):return 'the cost needs this card on the field, but the effect needs it in the hand'
+  if ON_FIELD_ACT.search(after) or re.search(r'(?i)this face-up card|this card (?:permanently )?(?:gains|loses|cannot|can attack)|(?:double|halve) this card.s ATK|\b(?:destroy|return|banish|shuffle|Tribute|send) this card\b(?! from (?:your |the )?(?:GY|hand))|switch control of [^.;]*this card',after):return 'the cost removed this card, but the effect needs it on the field'
  # "FLIP: ... Special Summon this banished card" (Nov 20): the timing has this card on the field
  if ev and (ev.startswith('flip') or FIELD_EVENT.search(et)) and AWAY_ACT.search(body):return 'this card is on the field, but the effect needs it in the GY or banished'
  return _self_defeating(parts,slot,body,et)
@@ -2839,7 +3239,11 @@ def _type_filter(p):
  race=next((k for k,b in RACES.items() if b==race),'') if isinstance(race,int) else (race or '')
  attr=next((k for k,b in ATTRIBUTES.items() if b==attr),'') if isinstance(attr,int) else (attr or '')
  words=' '.join(x for x in (attr,race) if x)
- return (words+' ' if words else '')+('monsters' if (p.get('n') or 1)>1 else 'monster')
+ # flag Dec 7 (17b689cb43): the Level and ATK limits the Lua checks (real_sel) are said too. Apprentice Magician's piece
+ # read "Special Summon 1 Spellcaster monster from your Deck" but only took a Level 2 or lower one.
+ level=f"Level {p['level_max']} or lower " if p.get('level_max') else f"Level {p['level_min']} or higher " if p.get('level_min') else ''
+ atk=f" with {p['atk_max']} or less ATK" if p.get('atk_max') else ''
+ return level+(words+' ' if words else '')+('monsters' if (p.get('n') or 1)>1 else 'monster')+atk
 
 def _stat_effect_text(p):
  """What a targeted stat change does: "it gains 500 ATK", "it loses 500 DEF" (mode sub, or a negative gain), "its DEF
@@ -2852,7 +3256,32 @@ def _stat_effect_text(p):
  if mode=='half':return 'its original ATK becomes half its original ATK'
  return f'it gains {n} {stat}' if n>0 else f'it loses {abs(n)} {stat}' if n<0 else 'changes its stats'
 
+# Blocks that make a token, and how a mod picks another one (Mod Maker token picker, user 2026-12-07). "keys": where the
+# token's code and stats go in the block. Blocks with a fixed token ("text": the words naming it) take p['tk'].
+TOKEN_BLOCKS={
+ 'token_ss':dict(keys=dict(code='tcode',atk='n',defense='def_n',level='level',race='race',attr='attr'),filter='"{name}" ({race}/{attr}/Level {level}/ATK {atk}/DEF {defense})'),
+ 'tokens_ss_per_opp_monster':dict(keys=dict(code='tcode',atk='n',defense='def_n',level='level',race='race',attr='attr'),filter='"{name}" ({race}/{attr}/Level {level}/ATK {atk}/DEF {defense}){position}, equal to the number of monsters your opponent controls'),
+ 'token_summon_attack':dict(keys=dict(code='token',atk='n',defense='d',level='l',race='race',attr='attr'),filter='{name}'),
+ 'union_equipped_kill_token':dict(keys=dict(code='code',atk='atk',defense='def',level='level',race='race',attr='attr'),filter='"{name}" ({race}/{attr}/Level {level}/ATK {atk}/DEF {defense})'),
+}
+_TK=dict(code='tk',atk='tk_atk',defense='tk_def',level='tk_level',race='tk_race',attr='tk_attr',name='tk_name')
+for _k,_t in {'multiplication_of_ants_tokens':r'Insect/EARTH Level 4 Army Ant Tokens \([^)]*\)','lekunga_token':r'Lekunga Token \([^)]*\)',
+  'poisonous_snake_token':r'Poisonous Snake Token \([^)]*\)','wicked_token':r'Wicked Token \([^)]*\)','kuriboh_tokens':r'Kuriboh Tokens \([^)]*\)',
+  'stray_lambs_tokens':r'Lamb Tokens','scapegoat_tokens':r'Sheep Tokens \([^)]*\)','ojama_tokens':r'Ojama Tokens? \([^)]*\)'}.items():
+ TOKEN_BLOCKS[_k]=dict(keys=_TK,text=_t)
+
+def _token_text(out,p):
+ """A fixed-token block's text naming the token a mod picked instead ("Wicked Token (...)" -> its name and stats)."""
+ spec=TOKEN_BLOCKS.get(p.get('k'))
+ if not spec or 'text' not in spec or not p.get('tk') or not p.get('tk_name'):return out
+ rname=lambda v,table:next((k for k,x in table.items() if x==v),v) if isinstance(v,int) else v
+ stats=f"{rname(p.get('tk_race',''),RACES)}/{rname(p.get('tk_attr',''),ATTRIBUTES)}/Level {p.get('tk_level',1)}/ATK {p.get('tk_atk',0)}/DEF {p.get('tk_def',0)}"
+ return re.sub(spec['text'],lambda m:f'"{p["tk_name"]}" ({stats})',out,count=1)
+
 def _fmt(text,p,card):
+ return _token_text(_fmt_base(text,p,card),p)
+
+def _fmt_base(text,p,card):
  n=p.get('n');how={'m_fusion':'Fusion','m_ritual':'Ritual'}.get(card['slot'],'')
  if n is None and '{n}' in text:n=1   # real blocks leave a count of 1 out ("by banishing 1 WIND monster")
  names=_join([f'"{x}"' for x in p['names']]) if p.get('names') else ''
@@ -2865,7 +3294,7 @@ def _fmt(text,p,card):
  else:
   hand_condition=(f"you have at least {p.get('n')} cards in your hand" if hand_mode=='min' else ('you have no cards in your hand' if p.get('n')==0 else f"you have {p.get('n')} or fewer cards in your hand"))
  return text.format(**_fmt_extra(p),n=n,def_n=p.get('def_n',n),s='' if n==1 else 's',race=p.get('race',''),attr=p.get('attr',''),how=how,level=p.get('level',2),l=p.get('l'),d=p.get('d'),
-  six=(n or 0)*12,nth=_ordinal(n),name=p.get('name',''),names=names,side={'opp':'monsters your opponent controls','you':'monsters you control','all':'monsters on the field'}.get(p.get('side'),'monsters your opponent controls'),deck_owner={'opp':"your opponent's",'you':'your'}.get(p.get('side'),"your opponent's"),summon_side={'opp':'your opponent','any':'either player'}.get(p.get('side'),'your opponent'),methods=methods,stats=stats,change_verb={'minus':'decrease','plus':'increase'}.get(p.get('sign'),'change'),attr_change_verb={'minus':'lose','plus':'gain'}.get(p.get('sign'),'change'),skip_phrase=({'battle':'skip your opponent\'s next Battle Phase','standby':'skip your next Standby Phase'}.get(p.get('phase'),'skip the next phase')),hand_condition_text=hand_condition,damage_turn_text=({'battle':'you take no battle damage this turn','all':'you take no damage from your opponent\'s cards this turn'}.get(p.get('kind'),'you take no damage this turn')),attacker_recover_text=('negate that attack, and if you do, gain LP equal to the attacking monster\'s ATK' if p.get('negate') else 'gain LP equal to the attacking monster\'s ATK'),extreme={'high':'highest','low':'lowest'}.get(p.get('extreme'),'highest'),stat=p.get('stat','ATK'),constraint=p.get('constraint',''),filter=p.get('filter') or _type_filter(p),verb=p.get('verb') or {'destroy':'destroy','hand':'return','grave':'send','banish':'banish','deck':'shuffle','decktop':'place','facedown':'turn face-down','defense':'change to Defense Position','attack':'change to Attack Position'}.get(p.get('to'),'destroy'),zone={'deck':'Deck','hand':'hand','gy':'GY','banished':'banished cards','deck_gy':'Deck or GY','deck_hand':'hand or Deck','deck_hand_gy':'hand, Deck, or GY'}.get(p.get('zone'),'Deck'),position={'attack':' in face-up Attack Position','defense':' in Defense Position','faceup':'','facedown':' in face-down Defense Position','any':''}.get(p.get('position'),p.get('position','')),board=p.get('board_name',''),payoff=p.get('payoff_name',''),effect=_stat_effect_text(p)
+  six=(n or 0)*12,nth=_ordinal(n),name=p.get('name',''),names=names,side={'opp':'monsters your opponent controls','you':'monsters you control','all':'monsters on the field'}.get(p.get('side'),'monsters your opponent controls'),deck_owner={'opp':"your opponent's",'you':'your'}.get(p.get('side'),"your opponent's"),summon_side={'opp':'your opponent','any':'either player'}.get(p.get('side'),'your opponent'),methods=methods,stats=stats,change_verb={'minus':'decrease','plus':'increase'}.get(p.get('sign'),'change'),attr_change_verb={'minus':'lose','plus':'gain'}.get(p.get('sign'),'change'),skip_phrase=({'battle':'skip your opponent\'s next Battle Phase','standby':'skip your next Standby Phase'}.get(p.get('phase'),'skip the next phase')),hand_condition_text=hand_condition,damage_turn_text=({'battle':'you take no battle damage this turn','all':'you take no damage from your opponent\'s cards this turn'}.get(p.get('kind'),'you take no damage this turn')),attacker_recover_text=('negate that attack, and if you do, gain LP equal to the attacking monster\'s ATK' if p.get('negate') else 'gain LP equal to the attacking monster\'s ATK'),extreme={'high':'highest','low':'lowest'}.get(p.get('extreme'),'highest'),stat=p.get('stat','ATK'),duration_text=STAT_DURATIONS.get(p.get('duration'),STAT_DURATIONS['end_phase']),constraint=p.get('constraint',''),filter=p.get('filter') or _type_filter(p),verb=p.get('verb') or {'destroy':'destroy','hand':'return','grave':'send','banish':'banish','deck':'shuffle','decktop':'place','facedown':'turn face-down','defense':'change to Defense Position','attack':'change to Attack Position'}.get(p.get('to'),'destroy'),zone={'deck':'Deck','hand':'hand','gy':'GY','banished':'banished cards','deck_gy':'Deck or GY','deck_hand':'hand or Deck','deck_hand_gy':'hand, Deck, or GY'}.get(p.get('zone'),'Deck'),position={'attack':' in face-up Attack Position','defense':' in Defense Position','faceup':'','facedown':' in face-down Defense Position','any':''}.get(p.get('position'),p.get('position','')),board=p.get('board_name',''),payoff=p.get('payoff_name',''),effect=_stat_effect_text(p)
   ).replace('the top 1 card ','the top card ').replace('During your next Standby Phase after this','During your next Standby Phase')
 
 # What a lost coin toss or a wrong call does.
@@ -2893,6 +3322,22 @@ def _wrap_text(w,effects,card=None):
  if w['k']=='dice_branch':return f'roll a six-sided die. {effects}'
  return effects
 
+# A die range's own costs and limits (mods, Dec 8): the costs are paid when that result comes up ("1: Pay 500 LP, and if
+# you do, draw 2 cards"), and nothing happens if they cannot be. Only costs that work while the effect resolves.
+BAND_COSTS=('lp','lp_half','discard','discard_one_cost','discard_random_cost','discard_monster_cost','discard_sel','send_hand',
+ 'banish_gy','mill_self','banish_top_deck','banish_hand_random','tribute_other','tribute_one','tribute_sel')
+BAND_ONCE={'opt':'once per turn','hopt':'once per turn','once_duel':'once per Duel'}
+BAND_LOCKS={'no_bp':'you cannot conduct your Battle Phase this turn','no_ss':'you cannot Special Summon for the rest of this turn',
+ 'self_no_attack':'this card cannot attack this turn'}
+
+def _band_text(b,what,card):
+ lim=[p.get('k') for p in b.get('limits') or [] if isinstance(p,dict)]
+ locks=[t for k,t in BAND_LOCKS.items() if k in lim]
+ if locks:what=what+', and '+_join(locks)
+ if b.get('costs'):what=_join([_fmt(COSTS[p['k']]['text'],p,card) for p in b['costs']])+', and if you do, '+what
+ once=next((t for k,t in BAND_ONCE.items() if k in lim),None)
+ return what,(f' ({once})' if once else '')
+
 def _dice_text(w,acts,card):
  cap=lambda t:t[:1].upper()+t[1:]
  if not w.get('bands'):return f'1-3: {cap(_act_text(acts[0],card))}. 4-6: {cap(_act_text(acts[1],card))}'
@@ -2900,7 +3345,8 @@ def _dice_text(w,acts,card):
  for b in w['bands']:
   what=_join([_act_text(p,card) for p in b['acts']],', then ') if b['acts'] else 'nothing happens'
   if w.get('tails')=='skip_turn' and b['lo']==1:what='you skip your next turn'
-  out.append(f"{b['lo']}{'' if b['lo']==b['hi'] else '-'+str(b['hi'])}: {cap(what)}")
+  what,once=_band_text(b,what,card)
+  out.append(f"{b['lo']}{'' if b['lo']==b['hi'] else '-'+str(b['hi'])}{once}: {cap(what)}")
  return '. '.join(out)
 
 def _wrap(others):
@@ -3330,8 +3776,23 @@ def rename_win_pieces(cards):
    if k in c:c[k]=fix(c[k])
  return True
 
+# Discord 2026-12-08 (RegalSeraph): a card is part of the archetypes its name includes, so a randomized card that keeps a
+# real card's name (name_from) keeps that card's archetype codes: a randomized "Red-Eyes Wyvern" is a "Red-Eyes" monster
+# for Twin Eyes and Red-Eyes support. Codes the real card has only from its text ("This card is always treated as an
+# "Archfiend" card.") are not part of the name and stay behind. Old saves get them too: the engine row is rebuilt on load.
+_POOL_BY_ID={c['id']:c for c in POOL}
+def _arch_names():
+ try:return {a['setcode']:a['name'] for a in json.loads((ROOT/'data/archetypes.json').read_text(encoding='utf8'))['archetypes']}
+ except Exception:return {}
+_ARCH_NAMES=_arch_names()
+def name_setcodes(card):
+ real=_POOL_BY_ID.get(card.get('name_from'))
+ if not real or real['name'] not in str(card.get('name','')):return []
+ treated=set(re.findall(r'always treated as an? "([^"]+)"',real.get('desc') or ''))
+ return [code for code in real['data'].get('setcodes',[]) if _ARCH_NAMES.get(code) not in treated]
+
 def _engine_data(card):
- data={'code':card['id'],'alias':0,'setcodes':list(card.get('setcodes',[])),'type':card['data_type'],'level':card.get('level',0),'attribute':ATTRIBUTES.get(card.get('attribute'),0),
+ data={'code':card['id'],'alias':0,'setcodes':list(dict.fromkeys([*card.get('setcodes',[]),*name_setcodes(card)])),'type':card['data_type'],'level':card.get('level',0),'attribute':ATTRIBUTES.get(card.get('attribute'),0),
   'race':str(RACES.get(card.get('race'),0)),'attack':card.get('atk',0),'defense':card.get('defense',0),'lscale':0,'rscale':0,'link_marker':0}
  tm=_trap_monster_stats(card)
  if tm:data.update(level=tm[0],attack=tm[1],defense=tm[2],race=str(tm[3]),attribute=tm[4])
@@ -3374,6 +3835,8 @@ def _deal_script(card):
    if isinstance(p.get('exclude_race'),str):p['exclude_race']=RACES.get(p['exclude_race'],0)
    if isinstance(p.get('races'),list):p['race']=sum(RACES.get(x,0) for x in p.pop('races'))
    if isinstance(p.get('attr'),str):p['attr']=ATTRIBUTES.get(p['attr'],0)
+   if isinstance(p.get('tk_race'),str):p['tk_race']=RACES.get(p['tk_race'],0)
+   if isinstance(p.get('tk_attr'),str):p['tk_attr']=ATTRIBUTES.get(p['tk_attr'],0)
    if isinstance(p.get('attrs'),list):p['attr']=sum(ATTRIBUTES.get(x,0) for x in p.pop('attrs'))
   rand['effects'].append(ne)
  if card.get('materials'):rand['mats']=[{k:v for k,v in m.items() if k!='text'} for m in card['materials']]
@@ -3834,6 +4297,12 @@ def forget(cards,used):
 def _clean_piece(q):
  return {x:v for x,v in q.items() if not x.startswith('_')}
 
+def _roll_duration(rng,q):
+ """How long a dealt ATK/DEF change lasts (user Dec 8: "it should be randomized"; STAT_DURATION_WEIGHTS). The bags'
+ real pieces carry none, so every dealt one read "until the End Phase"."""
+ if q.get('k')=='stat_mod_all' and 'duration' not in q:q['duration']=rng.choices(list(STAT_DURATIONS),STAT_DURATION_WEIGHTS)[0]
+ return q
+
 def _swap_names(d,q,card_id):
  """A piece naming real cards names randomized cards dealt before it, of the same kind (user, Nov 19)."""
  kinds=q.get('_nk')
@@ -4045,7 +4514,7 @@ def _deal_effect(d,slot,sk,card_id,no_self_ss=False,used_sigs=(),genres=None):
   if parts['acts']:parts['acts'][0].pop('link',None)   # "and if you do" needs a step before it
   pieces=[q for cat in CATEGORIES for q in parts[cat]]
   if not all(_swap_names(d,q,card_id) for q in pieces if q.get('_nk')):undo();DEAL_WHY['no card to name']+=1;continue
-  clean={cat:[_clean_piece(q) for q in parts[cat]] for cat in CATEGORIES}
+  clean={cat:[_roll_duration(d.rng,_clean_piece(q)) for q in parts[cat]] for cat in CATEGORIES}
   # An effect used again and again (no timing, no once-per-turn) on a card that stays on the field: real ones pay
   # for each use with the card itself; a dealt one is once per turn, or the CPU repeats it forever (engine stalls).
   ev_k=_event(clean)
@@ -4124,7 +4593,7 @@ def _whimsy(d,slot,kind,clean,card_id,used_sigs,budget,sk,act_ok,with_,genres=No
    if took is None:continue
    q=json.loads(json.dumps(took))
    if q.get('_nk') and not _swap_names(d,q,card_id):d.give_back(key,took);continue
-   q=_clean_piece(q);q.pop('link',None)
+   q=_roll_duration(d.rng,_clean_piece(q));q.pop('link',None)
    new[{'act':'acts','cost':'costs','cond':'conds'}[twist]].append(q)
   WHIMSY_STATS['tried '+twist]+=1
   # the twist can bring the pair _deal_effect makes once per turn by name: a cost that puts this card in the GY and an
@@ -4213,9 +4682,12 @@ def _hand_summon_requirement(d,e,slot,log,card_id=None,force=False):
 def _rule_text(e,card):
  out=[]
  states=[_fmt(CONDS[p['k']]['text'],p,card) for p in _hand_conds(e.get('conds',[])) if CONDS.get(p['k'],{}).get('kind')=='state' and CONDS[p['k']].get('text')]
- if states and any(HAND_SUMMON.search(CATEGORIES['acts'].get(p['k'],{}).get('text','')) for p in e.get('acts',[])):
-  # "If your LP are 2000 or less, you can Special Summon this card from your hand."
-  return f'If {_join(states)}, you can Special Summon this card from your hand.'
+ hand=next((p for p in e.get('acts',[]) if HAND_SUMMON.search(CATEGORIES['acts'].get(p['k'],{}).get('text',''))),None)
+ if states and hand:
+  # "If your LP are 2000 or less, you can Special Summon this card from your hand." The procedure's own words stay
+  # (split Dec 7: Archlord Zerato's "... by Tributing 1 "Zera the Mant"" was dropped, so a dealt card named nothing)
+  meta=CATEGORIES['acts'][hand['k']];t=re.sub(r'^You can ','',_fmt(meta.get('gen_text',meta['text']),hand,card).strip()).rstrip('.')
+  return f'If {_join(states)}, you can {t if t.startswith("Special Summon this card from your hand") and len(t)<160 else "Special Summon this card from your hand"}.'
  for p in e.get('limits',[]):
   t=LIMITS.get(p['k'],{}).get('text')
   if t:out.append(_fmt(t.replace('{what}','card'),p,card).rstrip('.')+'.')
@@ -4228,6 +4700,11 @@ def _rule_text(e,card):
    if meta.get('tclause') and not re.search(r'(?i)\btarget',t):
     t='Activate this card by '+re.sub(r'^target\b','targeting',_fmt(meta['tclause'],p,card).strip())+'; '+(t if t.split(' ')[0] in _CAPITAL_WORDS else t[:1].lower()+t[1:])
    out.append(t[:1].upper()+t[1:].rstrip('.')+'.')
+ # a summoning rule's state is part of its text (split Dec 7: "Must be Special Summoned (from your hand) by Tributing 2
+ # monsters" whose Lua also needs "Toon World", which a deal swaps for another card): "... while you control face-up X."
+ if states:
+  i=next((j for j,t in enumerate(out) if re.search(r'(?i)\bsummon',t) and not re.match(r'(?i)cannot be ',t)),None)
+  if i is not None and not any(s.lower() in out[i].lower() for s in states):out[i]=out[i].rstrip('.')+' while '+_join(states)+'.'
  # its timing is part of the text: "During your Standby Phase, if this card is in your GY, gain 200 LP" read only "If
  # this card is in your GY, gain 200 LP" (review of 200 cards, Nov 23)
  ev=next((p for p in e.get('conds',[]) if CONDS.get(p['k'],{}).get('kind')=='event'),None)
@@ -4364,8 +4841,8 @@ def _deal_card(d,rng,next_id,used,kind=None,frame=None,sub=None,log=None):
   # Nov 23): swap with a dealt stat line of that frame that fits, so the Level counts stay exact
   need=_level_needed(effects)
   pool=d.st.get(sh['f']) or []
-  if st and level<need:
-   i=next((i for i,x in enumerate(pool) if x[0]>=need),None)
+  if level<need:   # also when the stat line is the shell's own (Dec 7: Ra's split "Tributing 3" timing on a Level 4)
+   i=next((i for i,x in enumerate(pool) if x[0]>=need),None) if st else None
    if i is not None:pool[i],st=st,pool[i];level,atk,dfn=st;log.append(f'Level {level} for its Tribute Summon timing')
    else:level=need;log.append(f'Level {need} for its Tribute Summon rule (no dealt stat line fits)')   # dropping it left a card with no text (Nov 24)
   ra=d.ra.pop() if d.ra else (sh.get('ra') or ['Warrior','EARTH'])

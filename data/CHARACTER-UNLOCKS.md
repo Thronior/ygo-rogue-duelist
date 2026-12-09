@@ -30,7 +30,7 @@ Paradox Brothers require six Level 5+ monsters; "6 or 7" is the displayed joke.
 | Tea Gardner | Win a duel with 10,000 or more LP | Healing Spring |
 | Solomon Muto | Buy 50 single cards across runs | Merchant Sigil |
 | Mokuba Kaiba | Hold 300 coins at once | Travel Satchel |
-| Rebecca Hawkins | Win a duel with no duplicate cards in your Main Deck | Golden Scale |
+| Rebecca Hawkins | Win a duel with no duplicate cards in your Main Deck | Grave Lantern |
 | Serenity Wheeler | Beat a boss with 500 LP or less remaining before healing | Restorative Cloth |
 | Marik Ishtar | Summon 2 or more Ritual Monsters in one duel | Ritual Dagger |
 | Aigami | Win a duel with 5 or more banished cards | Royal Sword |

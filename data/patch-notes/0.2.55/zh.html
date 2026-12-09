@@ -1,0 +1,160 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_55,.patch-notes-sheet.pn0_2_55 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_55{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_55 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_55 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_55 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_55 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_55 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_55 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_55 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big .pn0_2_55-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big>*{position:relative}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big p.pn0_2_55-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-way img,.patch-notes-sheet.pn0_2_55 .pn0_2_55-way .pn0_2_55-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-way .pn0_2_55-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-way .pn0_2_55-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-relics .pn0_2_55-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-packs .pn0_2_55-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-mark.pn0_2_55-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-mark.pn0_2_55-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_55 h1,.patch-notes-sheet.pn0_2_55 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_55 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_55 b{color:#fff}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big,.patch-notes-sheet.pn0_2_55 .pn0_2_55-way,.patch-notes-sheet.pn0_2_55 .pn0_2_55-way img,.patch-notes-sheet.pn0_2_55 .pn0_2_55-way .pn0_2_55-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-row2 .pn0_2_55-big{margin:0}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-note{font-size:16px;color:#b9c8cc;margin:12px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-reworks{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-rw{position:relative;border-radius:12px;overflow:hidden;padding:16px 18px 16px 150px;min-height:250px;background:#0a222a}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-rw .pn0_2_55-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-rw .pn0_2_55-who{position:absolute;left:0;bottom:0;width:150px;height:100%;object-fit:contain;object-position:bottom}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-rw > *:not(.pn0_2_55-bg):not(.pn0_2_55-who){position:relative}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-rw h4{margin:0;font:400 30px Bebas;letter-spacing:1.5px;color:#fff}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-rw h4 i{font-style:normal;color:#bcdff6;font-size:21px;margin-left:8px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-rw p{margin:4px 0 10px;font-size:16px;line-height:1.38;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thumbs{display:flex;gap:8px;align-items:flex-end}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thumbs figure{margin:0;text-align:center;width:78px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thumbs img{width:78px;border-radius:5px;box-shadow:0 6px 14px #000b}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thumbs .pn0_2_55-relic img{height:78px;object-fit:cover;border-radius:10px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thumbs figcaption{font:400 15px Bebas;letter-spacing:1px;color:#bcdff6;margin-top:4px;line-height:1.05}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thumbs .pn0_2_55-pack img{width:70px;transform:rotate(-4deg)}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foes{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:14px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe{position:relative;border-radius:12px;overflow:hidden;margin:0;background:#0a222a}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe .pn0_2_55-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe .pn0_2_55-pic{position:relative;display:block;width:100%;aspect-ratio:1/1.05;object-fit:contain;object-position:bottom;filter:drop-shadow(0 6px 14px #000c)}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe figcaption{position:relative}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe figcaption{padding:8px 11px;background:#000000b0}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe b{display:block;font:400 24px Bebas;letter-spacing:1.4px;color:#fff;line-height:1.05}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe i{font:400 18px Bebas;letter-spacing:1.3px;color:#bcdff6;font-style:normal}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-foe small{display:block;font-size:13px;color:#b9c8cc;margin-top:2px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-sleeves{display:flex;gap:10px;margin-top:14px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-sleeves img{flex:1;min-width:0;aspect-ratio:214/307;object-fit:cover;border-radius:8px;box-shadow:0 8px 20px #000c}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-curses{display:grid;gap:9px;margin-top:12px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-curse{background:#ffffff0d;border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:52px 1fr;gap:4px 14px;align-items:center}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-curse .pn0_2_55-ci{grid-row:span 2;width:52px;height:52px;padding:7px;background:#49192bd9;border-radius:9px;box-sizing:border-box}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-curse .pn0_2_55-ci img{width:100%;height:100%;image-rendering:pixelated}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-curse b{display:block;font:400 24px Bebas;letter-spacing:1.3px;color:#ffb3b3}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-curse span{font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-ar{font:700 44px 'Segoe UI',Tahoma,Arial;color:#bcdff6;margin:6px 0 2px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thanks{display:grid;gap:8px;margin-top:10px}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thanks div{background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16px;line-height:1.35}
+.patch-notes-sheet.pn0_2_55 .pn0_2_55-thanks b{color:#bcdff6}</style><div class="patch-notes-sheet pn0_2_55"><div class="pn0_2_55-kick">YGO Rogue Duelist</div><h1>更新 0.2.55</h1>
+
+<section class="pn0_2_55-big"><em>角色</em><h3>四位决斗者重做</h3>
+<div class="pn0_2_55-reworks">
+<div class="pn0_2_55-rw"><img class="pn0_2_55-bg" src="assets/character-backgrounds/8.jpg" alt=""><img class="pn0_2_55-who" src="assets/dm08.png" alt=""><h4>恐龙龙崎<i>冷血幸存者</i></h4><p>新的<b>爬虫类族</b>流派，开局拥有<b>拟态</b>。他的卡包现在全是<b>恐龙族和爬虫类族</b>，并加入少量除去卡。</p><div class="pn0_2_55-thumbs"><figure class="pn0_2_55-pack"><img src="assets/packs/DRAFT-REX-RAPTOR.jpg" alt=""><figcaption>新卡包</figcaption></figure><figure class="pn0_2_55-relic"><img src="assets/relics/38670435.jpg" alt=""><figcaption>狂奔</figcaption></figure><figure class="pn0_2_55-relic"><img src="assets/relics/94412545.jpg" alt=""><figcaption>拟态</figcaption></figure><figure class="pn0_2_55-relic"><img src="assets/relics/43793530.jpg" alt=""><figcaption>冷血</figcaption></figure><figure><img src="assets/cards/39674352.jpg" alt=""><figcaption>巨歧蜥·魔蜥义豪</figcaption></figure></div></div>
+<div class="pn0_2_55-rw"><img class="pn0_2_55-bg" src="assets/character-backgrounds/33.jpg" alt=""><img class="pn0_2_55-who" src="assets/panik.png" alt=""><h4>暗之玩家杀手<i>黑暗幻影</i></h4><p>以场地魔法为核心：开局拥有<b>场地增幅器</b>和更精简的恶魔族 / 暗卡包。恶魔统治不变。</p><div class="pn0_2_55-thumbs"><figure class="pn0_2_55-pack"><img src="assets/packs/DRAFT-PANIK.jpg" alt=""><figcaption>新卡包</figcaption></figure><figure class="pn0_2_55-relic"><img src="assets/relics/Field%20Amplifier.png" alt=""><figcaption>场地增幅器</figcaption></figure><figure><img src="assets/cards/62121.jpg" alt=""><figcaption>暗晦之城</figcaption></figure><figure><img src="assets/cards/59197169.jpg" alt=""><figcaption>暗</figcaption></figure><figure><img src="assets/cards/18161786.jpg" alt=""><figcaption>暗黑地带</figcaption></figure></div></div>
+<div class="pn0_2_55-rw"><img class="pn0_2_55-bg" src="assets/character-backgrounds/28.jpg" alt=""><img class="pn0_2_55-who" src="assets/dm40.png" alt=""><h4>蕾贝卡·霍普金斯<i>黄金墓地</i></h4><p><b>影之食尸鬼</b>与龙族的卡包，充满丢弃、手卡破坏和卡组破坏。她开局拥有<b>墓地提灯</b>。</p><div class="pn0_2_55-thumbs"><figure class="pn0_2_55-pack"><img src="assets/packs/DRAFT-REBECCA-HAWKINS.jpg" alt=""><figcaption>新卡包</figcaption></figure><figure class="pn0_2_55-relic"><img src="assets/relics/Grave%20Lantern.png" alt=""><figcaption>墓地提灯</figcaption></figure><figure><img src="assets/cards/30778711.jpg" alt=""><figcaption>影之食尸鬼</figcaption></figure><figure><img src="assets/cards/78010363.jpg" alt=""><figcaption>黑森林的魔女</figcaption></figure><figure><img src="assets/cards/26202165.jpg" alt=""><figcaption>三眼怪</figcaption></figure></div></div>
+<div class="pn0_2_55-rw"><img class="pn0_2_55-bg" src="assets/character-backgrounds/5.jpg" alt=""><img class="pn0_2_55-who" src="assets/dm31.png" alt=""><h4>光与暗之假面<i>新卡包</i></h4><p>凑数卡没有了。他们的卡包现在有常用除去卡、夺取控制权的卡、三只新的仪式怪兽，以及围绕假面的更强恶魔族。</p><div class="pn0_2_55-thumbs"><figure class="pn0_2_55-pack"><img src="assets/packs/DRAFT-LUMIS-AND-UMBRA.jpg" alt=""><figcaption>新卡包</figcaption></figure><figure><img src="assets/cards/48948935.jpg" alt=""><figcaption>假面魔兽 死亡护法师</figcaption></figure><figure><img src="assets/cards/87910978.jpg" alt=""><figcaption>洗脑</figcaption></figure><figure><img src="assets/cards/45986603.jpg" alt=""><figcaption>强夺</figcaption></figure><figure><img src="assets/cards/50287060.jpg" alt=""><figcaption>暗黑魔族 基尔法恶魔</figcaption></figure></div></div>
+</div></section>
+
+<section class="pn0_2_55-big"><em>新对手</em><h3>更多来自你们的卡组</h3>
+<p class="pn0_2_55-lead">四位新决斗者来自大家在Discord上投稿的卡组，<b>Sergei Ivanoff</b>也有了新的阶级3卡组（由Xaddgx制作）。谢谢大家！</p>
+<div class="pn0_2_55-foes">
+<figure class="pn0_2_55-foe"><img class="pn0_2_55-bg" src="assets/character-backgrounds/53.jpg" alt=""><img class="pn0_2_55-pic" src="assets/opponents/cats-chasing-a-bird.png" alt=""><figcaption><b>追鸟的猫群</b><i>阶级2</i><small>卡组作者：Xaddgx</small></figcaption></figure>
+<figure class="pn0_2_55-foe"><img class="pn0_2_55-bg" src="assets/character-backgrounds/52.jpg" alt=""><img class="pn0_2_55-pic" src="assets/opponents/dandylion.png" alt=""><figcaption><b>蒲公英狮</b><i>阶级3</i><small>卡组作者：Xaddgx</small></figcaption></figure>
+<figure class="pn0_2_55-foe"><img class="pn0_2_55-bg" src="assets/character-backgrounds/54.jpg" alt=""><img class="pn0_2_55-pic" src="assets/opponents/dd-warrior-lady.png" alt=""><figcaption><b>异次元的女战士</b><i>阶级3</i><small>卡组作者：Xaddgx</small></figcaption></figure>
+<figure class="pn0_2_55-foe"><img class="pn0_2_55-bg" src="assets/character-backgrounds/55.jpg" alt=""><img class="pn0_2_55-pic" src="assets/opponents/the-creator.png" alt=""><figcaption><b>创世神</b><i>无尽</i><small>卡组作者：AngelSad</small></figcaption></figure>
+<figure class="pn0_2_55-foe"><img class="pn0_2_55-bg" src="assets/character-backgrounds/41.jpg" alt=""><img class="pn0_2_55-pic" src="assets/opponents/sergei-ivanoff.png" alt=""><figcaption><b>Sergei Ivanoff</b><i>新阶级3卡组</i><small>卡组作者：Xaddgx</small></figcaption></figure>
+</div></section>
+
+<div class="pn0_2_55-row2">
+<section class="pn0_2_55-big"><em>外观</em><h3>Deds绘制的121款新卡套</h3>
+<p class="pn0_2_55-lead">其中5款一开始就能使用。其余的会在你击败对手和首领或输给他们时解锁，大多数早期冒险后约能解锁一两款。</p>
+<div class="pn0_2_55-sleeves"><img src="assets/sleeves/cards/rogue-duelist-logo.jpg" alt=""><img src="assets/sleeves/cards/rogue-duelist-checkered.jpg" alt=""><img src="assets/sleeves/cards/armed-dragon-lv7.jpg" alt=""><img src="assets/sleeves/cards/reshef-the-dark-being.jpg" alt=""><img src="assets/sleeves/cards/cosmos-channeling.jpg" alt=""><img src="assets/sleeves/cards/book-of-eclipse.jpg" alt=""></div></section>
+
+<section class="pn0_2_55-big"><em>诅咒</em><h3>三个新诅咒</h3>
+<div class="pn0_2_55-curses">
+<div class="pn0_2_55-curse"><span class="pn0_2_55-ci"><img src="assets/icons/yugipedia/genres-spell-counter.png" style="filter:hue-rotate(185deg) saturate(1.3)" alt=""></span><b>时间限制</b><span>对手开局时已有终焉的倒计时在进行。稀有。</span></div>
+<div class="pn0_2_55-curse"><span class="pn0_2_55-ci"><img src="assets/icons/yugipedia/genres-return-card.png" style="filter:hue-rotate(95deg) saturate(1.25)" alt=""></span><b>垃圾</b><span>随机5张烂卡会在本次决斗中洗入你的卡组。</span></div>
+<div class="pn0_2_55-curse"><span class="pn0_2_55-ci"><img src="assets/icons/yugipedia/genres-cannot-perform-normal-summon.png" style="filter:hue-rotate(275deg) saturate(1.25)" alt=""></span><b>解放的代价</b><span>上级召唤和上级盖放需要多解放1只怪兽。</span></div>
+</div></section>
+</div>
+
+<div class="pn0_2_55-row2">
+<section class="pn0_2_55-big"><em>在线</em><h3>和队友交流</h3>
+<ul class="pn0_2_55-bul">
+<li><b>2v2轮抽</b>聊天新增<b>队伍 / 全部</b>切换。队伍消息只会发给你的队友。</li>
+<li><b>观众</b>可以在所观战房间的聊天中读写消息，但永远看不到队伍消息。</li>
+<li>观战<b>双打</b>决斗时可以看到玩家的手卡。</li>
+</ul></section>
+
+<section class="pn0_2_55-big"><em>社区</em><h3>阿拉伯语来了</h3>
+<div class="pn0_2_55-ar">العربية</div>
+<div class="pn0_2_55-thanks">
+<div>游戏现已支持<b>阿拉伯语</b>，卡片也使用阿拉伯语字体。感谢<b>yahyaayman111</b>！</div>
+<div><b>更新内容</b>窗口在某些窗口尺寸下不再抖动。感谢<b>gonferzika</b>！</div>
+</div></section>
+</div>
+
+<section class="pn0_2_55-cols">
+<div><h2>改动</h2><ul class="pn0_2_55-small">
+<li><span>✨</span><span><b>当前</b>可以发动的遗物会在遗物栏中发光。</span></li>
+<li><span>⚖️</span><span><b>利希德</b>和<b>海马乃亚</b>（阶级1）、<b>默剧演员</b>和<b>暗马利克</b>（阶级2和3）的卡组变得更简单。</span></li>
+<li><span>💰</span><span><b>孤高的勇者</b>售价<span class="pn0_2_55-gold">70</span>（原为100），<b>悬赏名单</b>售价<span class="pn0_2_55-gold">50</span>（原为100）。</span></li>
+<li><span>🎮</span><span>现在可以用<b>手柄</b>开始掷硬币和掷骰子，并进行选择。</span></li>
+<li><span>🤝</span><span><b>双打</b>：双眼、调度之约和暗黑莲花每支队伍只生效一次。</span></li>
+<li><span>🎨</span><span>28张<b>勘误前卡片</b>会显示实际使用的文本和数值。</span></li>
+<li><span>🎲</span><span>随机卡会保留原卡的字段，因此随机化的“青眼”仍能配合<b>双眼</b>使用。</span></li>
+<li><span>📊</span><span><b>CPU统计</b>只会在你能遇到该对手的阶级中列出它。</span></li>
+<li><span>🧠</span><span>CPU更会使用<b>异次元的战士</b>、<b>强制转移</b>、光之护封剑、噩梦之铁栏、装备卡和夺取控制权的卡，也不会再对同一只怪兽用两张落穴。</span></li>
+<li><span>☁️</span><span>游戏过程中，云存档最多每分钟上传一次。</span></li>
+</ul></div>
+<div><h2>修复</h2><ul class="pn0_2_55-small">
+<li><span>🖥️</span><span><b>Windows 应用</b>：磁盘较慢时保存不会再让游戏卡住，应用崩溃后也会自动重新加载。</span></li>
+<li><span>💾</span><span>保存失败时决斗会继续，下次保存时会再次尝试。</span></li>
+<li><span>🐧</span><span><b>Linux 应用</b>：修复了声音和崩溃问题。</span></li>
+<li><span>👑</span><span><b>无需解放</b>遇到神时不再询问使用哪种召唤：需要解放2只怪兽。</span></li>
+<li><span>🔍</span><span>你盖放的怪兽会显示遗物赋予的属性。</span></li>
+<li><span>🪞</span><span><b>回响之镜</b>可以配合替罪羊使用，骰子壶的两颗骰子也会标明属于谁。</span></li>
+<li><span>📱</span><span>新冒险窗口适配手机屏幕，路线界面也会显示诅咒图标。</span></li>
+<li><span>🏷️</span><span>“Horus LV”标签现在叫<b>LV怪兽</b>。</span></li>
+</ul></div>
+</section></div>

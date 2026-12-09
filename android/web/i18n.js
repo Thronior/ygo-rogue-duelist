@@ -5,8 +5,17 @@
 // English installs no observer and costs nothing.
 export const LANGUAGES=[
  ['en','English','en-US'],['de','Deutsch','de-DE'],['es','Español','es-ES'],['fr','Français','fr-FR'],['it','Italiano','it-IT'],
- ['pt','Português','pt-BR'],['ja','日本語','ja-JP'],['ko','한국어','ko-KR'],['zh','简体中文','zh-CN']];
+ ['pt','Português','pt-BR'],['ja','日本語','ja-JP'],['ko','한국어','ko-KR'],['zh','简体中文','zh-CN'],['ar','العربية','ar']];
 const KEY='ygo-language',codes=new Set(LANGUAGES.map(l=>l[0]));
+// Languages a mod adds (user 2026-12-07; mod-loader.js, i18n/<code>.json with "language": {"name", "locale", "flag"}).
+// They have no official card database: cards stay English unless the mod translates them. Their flag is the mod's
+// picture or a badge with the code.
+const BUILT_IN=new Set(codes),modFlags=new Map();
+export function addLanguage(code,name,locale,flag){
+ code=String(code||'').toLowerCase();if(!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(code)||codes.has(code))return false;
+ LANGUAGES.push([code,String(name||code.toUpperCase()),String(locale||code)]);codes.add(code);if(flag)modFlags.set(code,flag);return true;
+}
+export const isModLanguage=code=>codes.has(code)&&!BUILT_IN.has(code);
 export function savedLanguage(){try{const v=localStorage.getItem(KEY);return codes.has(v)?v:null}catch{return null}}
 // The browser's preferred languages pick the default; Chinese variants all use Simplified Chinese.
 export function browserLanguage(){
@@ -15,6 +24,17 @@ export function browserLanguage(){
 }
 let lang='en',locale='en-US',ui=new Map(),patterns=[],cards=null,cardMaps=null,memo=new Map(),observer=null,content=null,cleanText=s=>s;
 export const currentLanguage=()=>lang;
+let arabicStylesheet=null;
+function setDocumentLanguage(code){
+ document.documentElement.lang=LANGUAGES.find(l=>l[0]===code)[2];
+ // The layout stays left-to-right in every language, including Arabic; arabic.css turns the text itself RTL.
+ document.documentElement.dir='ltr';
+ if(code==='ar'&&!arabicStylesheet&&typeof document.createElement==='function'&&document.head?.appendChild){
+  arabicStylesheet=document.createElement('link');arabicStylesheet.rel='stylesheet';arabicStylesheet.href='arabic.css';
+  arabicStylesheet.id='i18n-arabic-stylesheet';document.head.appendChild(arabicStylesheet);
+ }
+ if(arabicStylesheet)arabicStylesheet.disabled=code!=='ar';
+}
 // Original Japanese duelist names (character-names.js): checked before the dictionary while the setting is on. In
 // English the observer then runs for them alone; with the setting off English still installs nothing.
 let japanese=false,names=new Map(),namesFor=()=>new Map();
@@ -95,6 +115,10 @@ function lookup(s){
  }
  if(memo.has(s))return memo.get(s);
  let out=exact(s);
+ // "Senju of the Thousand Hands — revealed cards": the tail has its own entry, so the generic "{0} cards" pattern must
+ // not take the title first ("千手神 — revealed 张卡", Discord 2026-12-02, joelyusj).
+ const dash=out===undefined?s.indexOf(' — '):-1;
+ if(dash>0){const tail=exact(s.slice(dash+1));if(tail!==undefined){const head=s.slice(0,dash);out=(lookup(head)??head)+' '+tail}}
  if(out===undefined){
   for(const p of patterns){
    if(p.anchor&&!s.includes(p.anchor))continue;
@@ -116,6 +140,12 @@ function fallback(s){
   let changed=false;
   const out=s.split(SEPARATOR).map((part,i)=>{if(i%2||!LETTER.test(part))return part;const v=lookup(part.trim());if(v===undefined||v===part.trim())return part;changed=true;return v}).join('');
   return changed?out:undefined;
+ }
+ // A list of labels joined by " / " where every label has an entry, like two Attributes after Light and Earth Surgery
+ // ("LIGHT / EARTH", Discord 2026-12-03, joelyusj). Anything with a part the dictionary lacks stays as it is.
+ if(s.includes(' / ')){
+  const parts=s.split(' / ');
+  if(parts.every(p=>LETTER.test(p))){const out=parts.map(p=>exact(p.trim()));if(out.every(v=>v!==undefined))return out.join(' / ')}
  }
  // A numbered effect option ("1: Gain 1200 Life Points.") keeps its number and translates the card's own string
  // (itch.io, a Chinese player, 2026-11-18: Yu-Jo Friendship and Poison of the Old Man options stayed English).
@@ -228,7 +258,7 @@ export function attachContent(c,displayCardText){content=c;if(displayCardText)cl
 export async function setLanguage(code,{remember=true}={}){
  if(!codes.has(code))code='en';
  if(remember){try{localStorage.setItem(KEY,code)}catch{}}
- document.documentElement.lang=LANGUAGES.find(l=>l[0]===code)[2];
+ setDocumentLanguage(code);
  randomTable=null;randomLoading=null;
  if(code==='en'){lang='en';locale='en-US';ui=new Map();patterns=[];cards=null;cardMaps=null;names=japanese?namesFor('en'):new Map();memo.clear();searchMemo.clear();observe();randomChanged();return}
  const bundle=await fetch(`i18n/${code}.json`).then(r=>{if(!r.ok)throw Error(`Language file missing (${r.status})`);return r.json()});
@@ -245,4 +275,8 @@ if(globalThis.window)for(const name of ['alert','confirm']){const native=window[
 
 // Language flags (2026-11-10): one bundled SVG per language in assets/i18n/flags, from lipis/flag-icons (MIT; see
 // its README). English and Portuguese are split composites (UK/US, Portugal/Brazil).
-export const flagSvg=code=>`<img class="language-flag" src="assets/i18n/flags/${codes.has(code)?code:'en'}.svg" alt="" aria-hidden="true" draggable="false">`;
+export const flagSvg=code=>{
+ if(modFlags.has(code))return `<img class="language-flag" src="${modFlags.get(code)}" alt="" aria-hidden="true" draggable="false">`;
+ if(codes.has(code)&&!BUILT_IN.has(code))return `<svg class="language-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#bcdff6"/><text x="15" y="14" text-anchor="middle" font-size="${code.length>2?8:10}" font-weight="700" font-family="sans-serif" fill="#10243a">${code.toUpperCase().slice(0,5)}</text></svg>`;
+ return `<img class="language-flag" src="assets/i18n/flags/${codes.has(code)?code:'en'}.svg" alt="" aria-hidden="true" draggable="false">`;
+};

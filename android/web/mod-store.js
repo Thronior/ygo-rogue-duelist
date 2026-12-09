@@ -1,0 +1,38 @@
+// Installed mods (docs/modding/DESIGN.md, 2026-12-01): IndexedDB "ygo-mods", one record per mod with its files.
+// IndexedDB works on every platform the game runs on (webapp, Android WebView, Windows WebView2, Linux WebKitGTK).
+// Record: {id, manifest, files: Map(path -> Uint8Array), code: [paths], hash, size, enabled, trusted, order, installedAt}.
+let database;
+function open(){
+ if(database)return database;
+ const current=database=new Promise((resolve,reject)=>{
+  if(!globalThis.indexedDB){reject(Error('This browser cannot store mods.'));return}
+  const request=indexedDB.open('ygo-mods',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('mods',{keyPath:'id'});
+  request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();if(database===current)database=undefined};db.onclose=()=>{if(database===current)database=undefined};resolve(db)};
+  request.onerror=()=>{if(database===current)database=undefined;reject(request.error)};
+ });
+ return current;
+}
+function run(mode,operation){return open().then(db=>new Promise((resolve,reject)=>{
+ const tx=db.transaction('mods',mode),request=operation(tx.objectStore('mods'));
+ tx.oncomplete=()=>resolve(request?.result);tx.onerror=()=>reject(tx.error||request?.error||Error('Could not read the installed mods.'));tx.onabort=()=>reject(tx.error||Error('Saving the mod was interrupted.'));
+}))}
+
+export const listMods=async()=>((await run('readonly',s=>s.getAll()))||[]).sort((a,b)=>a.order-b.order||a.installedAt-b.installedAt);
+export const getMod=id=>run('readonly',s=>s.get(id));
+export const putMod=record=>run('readwrite',s=>s.put(record));
+export const deleteMod=id=>run('readwrite',s=>s.delete(id));
+export async function updateMod(id,change){const mod=await getMod(id);if(!mod)return null;Object.assign(mod,change);await putMod(mod);return mod}
+// Moves one mod up (-1) or down (+1) in the load order; later mods win.
+export async function moveMod(id,step){
+ const mods=await listMods(),i=mods.findIndex(m=>m.id===id),j=i+step;if(i<0||j<0||j>=mods.length)return;
+ [mods[i],mods[j]]=[mods[j],mods[i]];
+ await run('readwrite',s=>{mods.forEach((m,n)=>{m.order=n;s.put(m)})});
+}
+export async function installMod({files,manifest,code,hash,size},{trusted=false}={}){
+ const old=await getMod(manifest.id),mods=await listMods();
+ const record={id:manifest.id,manifest,files,code,hash,size,enabled:old?old.enabled:true,
+  // An update that adds code is asked about again (DESIGN.md: safety rules).
+  trusted:code.length?trusted:false,order:old?old.order:mods.length,installedAt:old?.installedAt||Date.now(),updatedAt:Date.now()};
+ await putMod(record);return record;
+}

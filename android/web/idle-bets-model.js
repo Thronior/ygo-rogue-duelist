@@ -213,7 +213,7 @@ export function sanitize(raw){const s=newState();if(!raw||typeof raw!=='object')
  if(s.boards<BOARD_MAX)s.brackets=0;else s.brackets=Math.max(1,s.brackets);
  for(const k of ['bets','correct','exodia','destiny','champions'])s.stats[k]=Math.max(0,Math.floor(num(raw.stats?.[k])));
  for(const [k,v] of Object.entries(raw.stats?.slots||{}))if(/^\d$/.test(k))s.stats.slots[k]=Math.max(0,Math.floor(num(v)));
- if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=debugAllowed&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet','destiny','fairfight','champstage'])if(raw.settings?.off?.[k])s.settings.off[k]=true;if(raw.settings?.noCoins)s.settings.noCoins=true;if(raw.settings?.noCheerMusic)s.settings.noCheerMusic=true;if(raw.settings?.perf)s.settings.perf=true;{const f=Math.round(Number(raw.settings?.fps)/10)*10;if(f>=30&&f<120)s.settings.fps=f}// Performance mode (idle-bets.js perf()); FPS Cap (fps(), none = 120)
+ if(['full','light','off'].includes(raw.settings?.fx))s.settings.fx=raw.settings.fx;if(raw.settings?.bgRun)s.settings.bgRun=true;s.settings.infinite=debugAllowed&&!!raw.settings?.infinite;for(const k of ['scout','betpay','betfav','autochamp','autobet','destiny','fairfight','champstage'])if(raw.settings?.off?.[k])s.settings.off[k]=true;if(raw.settings?.noCoins)s.settings.noCoins=true;if(raw.settings?.noCheerMusic)s.settings.noCheerMusic=true;if(raw.settings?.destinyAuto===true)s.settings.destinyAuto=true;if(raw.settings?.perf)s.settings.perf=true;{const f=Math.round(Number(raw.settings?.fps)/10)*10;if(f>=30&&f<120)s.settings.fps=f}// Performance mode (idle-bets.js perf()); FPS Cap (fps(), none = 120)
  if(raw.deckStats&&typeof raw.deckStats==='object')for(const [k,v] of Object.entries(raw.deckStats))if(/^\d+:\d+$/.test(k)&&Array.isArray(v)&&v.length===4)s.deckStats[k]=v.map(x=>Math.max(0,Math.floor(num(x))));
  // Character wins come from the deck stats (older saves had no separate count).
  s.charWins={};for(const [k,v] of Object.entries(s.deckStats))addCharWin(s,Number(k.split(':')[0]),v[1]);
@@ -283,7 +283,7 @@ export function rosterWin(s,t,id){if(rosterPickTier(s)!==t)return false;s.roster
 // tier k costs 10^(6+k), log-even from 1M (tier 0) to 1Qa (tier 9). Bought sleeves and the choices are permanent unlocks,
 // like the roster: they survive Regress (startRun keeps them); only Reset clears them. No Haggler discount.
 export const SLEEVE_MIN=1e6,SLEEVE_MAX=1e15;
-export const SLEEVE_FREE=['rogue-duelist','millennium-trials'];// everyone's from the start in the main game: free here too
+export const SLEEVE_FREE=['rogue-duelist','millennium-trials','rogue-duelist-purple','rogue-duelist-logo','rogue-duelist-logo-pikeru','rogue-duelist-red','rogue-duelist-checkered'];// everyone's from the start in the main game: free here too
 const SLEEVE_TIERS=[
  // 0 · 1M: one ordinary duel or the tutorial
  ['kuriboh','blue-eyes-white-dragon','thousand-dragon','petit-dragon','ojama-yellow','dark-magician','harpie-lady-1','red-eyes-black-dragon','flame-swordsman'],
@@ -312,7 +312,11 @@ const SLEEVE_EARNED=new Map([['solid-gold',s=>sleeveLifetime(s)>=SLEEVE_LIFETIME
 export const sleeveEarnedOnly=key=>SLEEVE_EARNED.has(String(key??''));
 export function earnSleeves(s){const added=[];for(const [k,ok] of SLEEVE_EARNED)if(ok(s)&&!(s.sleeves||[]).includes(k)){(s.sleeves??=[]).push(k);added.push(k)}return added}
 export const SLEEVE_DUELIST_TIER=7,SLEEVE_TIER_COUNT=SLEEVE_TIERS.length;
-const SLEEVE_TIER_OF=new Map(SLEEVE_TIERS.flatMap((ids,t)=>ids.map(id=>[id,t])));
+// Deds' second batch (2026-12-07), tiers 0-5 by count: runs lost before the first boss 1/2-3/5-7/10, first boss 1/3/5-7/
+// 10-16/20-30/40-50, second boss 1/2/5 from tier 1, final boss 1/2/5 from tier 2, a loss to a duelist tier 1, wins against
+// a duelist 1/2-3/5/10 in tiers 1/2/3/4.
+const SLEEVE_TIERS_DEC7=[['manga-back-blue','book-of-eclipse'],['manga-back-magenta','manga-back-yellow','book-of-lunar-eclipse','armed-dragon-lv3','stray-lambs','garnecia-elefantis','dark-attribute','penguin-soljersey','cannon-soljersey','heart-of-gaia','gyakutenno-megami','harpie-lady-sisters-2','mystical-shine-ball','fire-attribute','bean-soldier','light-of-judgment','wind-attribute','water-attribute','dark-hole','crush-card-virus','perfect-machine-king','barox','yami','drop-off','earth-attribute','light-attribute','thestalos-the-firestorm-monarch','battle-footballer','gagagigo','gadget-trio'],['manga-back-grey','manga-back-brown','doitsu','soitsu','armed-dragon-lv5','obelisk-card-back','vorse-raider','chu-ske-the-mouse-fighter','chu-ske-the-mouse-fighter-2','knights-title','graverobber','book-of-life','penguin-knight','maju-garzett','foolish-burial','masaki-the-legendary-swordsman','blade-knight','shapesnatch','bean-soljersey','rain-of-mercy','magical-labyrinth','magician-of-black-chaos','the-legendary-fisherman','blue-eyes-toon-dragon','deck-devastation-virus','master-of-oz','ojama-king','reaper-of-the-cards','chaos-sorcerer','comrade-swordsman-of-landstar','gravity-bind','graceful-charity','graceful-charity-2','space-mambo','tiger-axe','gaia-the-fierce-knight-2','mystic-swordsman-lv2','mystic-swordsman-lv4','reshef-the-dark-being'],['anime-back','treaty-on-uniform-nomenclature','triggered-summon','cosmos-channeling','armed-dragon-lv7','slifer-card-back','vorse-raider-2','doriado','great-maju-garzett','jinzo-2','blade-knight-2','monster-reborn-2','mind-control','harpies-feather-duster','ryu-ran','horus-the-black-flame-dragon-lv6','soul-release','destroyer-golem','the-creator','aqua-madoor','thunder-nyan-nyan','nobleman-eater-bug','possessed-dark-soul','final-flame','gaia-the-fierce-knight-3','silent-swordsman-lv3'],['law-of-the-cosmos','eye-of-illusion','witness-of-the-dragon-destroyer','ra-card-back','gren-maju-da-eiza','launcher-spider','rocket-warrior','triangle-power','makiu-the-magical-mist','wild-natures-release','granmarg-the-rock-monarch','neo-aqua-madoor','thunder-nyan-nyan-2','petit-moth-2','zaborg-the-thunder-monarch','emblem-of-dragon-destroyer','silent-swordsman-lv5'],['sentence-of-doom','book-of-taiyou']];
+const SLEEVE_TIER_OF=new Map(SLEEVE_TIERS.flatMap((ids,t)=>ids.map(id=>[id,t])).concat(SLEEVE_TIERS_DEC7.flatMap((ids,t)=>ids.map(id=>[id,t]))));
 export const sleeveKeyOk=k=>typeof k==='string'&&/^(\d{1,4}|[a-z0-9-]{1,64})$/.test(k);
 const isDuelistSleeve=k=>/^\d+$/.test(k);
 // -1 free, 0-9 a price tier, null unknown (a sleeve added to the game later and not ranked here: not sold).
@@ -374,6 +378,10 @@ export const destinyMilestone=k=>k<DESTINY_FIRST?0:k<=8?k-k%2:8+3*Math.floor((k-
 // on by default; off, none starts and betting goes on. Milestones passed meanwhile are not played, so turning them back on
 // starts the one the coins have reached.
 export const destinyOn=s=>!s.settings?.off?.destiny;
+// Settings › Gameplay › Auto-play Destiny Duels (itch.io request, 2026-12-07: "make Destiny Duels automatic again"): off by
+// default (you play them yourself). On, the CPU plays your duelist too: a recorded CPU vs CPU duel, same decks, seed and
+// upgrades as the one you would play (idle-bets.js DestinyDuel.autoPlay), settled the same way. Only in this save.
+export const destinyAuto=s=>!!s.settings?.destinyAuto;
 export const destinyDue=s=>{if(s.settings?.infinite||!destinyOn(s)||!(s.coins>=10**DESTINY_FIRST))return 0;const m=destinyMilestone(Math.floor(Math.log10(s.coins)+1e-9));return m>(s.destiny||DESTINY_FIRST-1)?m:0};
 // Debug Infinite money: this run's earnings still grow (the shop reveals and Regress work for testing), lifetime does not.
 export function earn(s,amount){if(!(amount>0))return 0;s.coins+=amount;s.earned+=amount;if(s.settings?.infinite){s.debugUsed=true;return amount}s.lifetime=(s.lifetime||0)+amount;return amount}

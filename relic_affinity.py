@@ -36,6 +36,20 @@ def tag_partner(run):
  other=TAG_PARTNER
  if other is None or other is run or run.get('history_mode')!='tag':return None
  return dict(other,artifacts=run.get('artifacts',[]),round=run.get('round',0),loop=run.get('loop',0),history_mode='tag')
+# Tag relic weights for both players (DwayneHardt on itch, user 2026-12-07: a Yugi + Seto team never saw a Blue-Eyes
+# relic). Code that rolls relics outside tag_campaign.scope (the encounter screen's guaranteed relics) sets the partner here.
+from contextlib import contextmanager
+TAG_PARTNER_PROFILE=None
+def team(run):
+ """[run] alone, or [run, teammate] in Tag: everything the shared shop offers counts both players (user, 2026-12-07)."""
+ other=tag_partner(run)
+ return [run] if other is None else [run,other]
+@contextmanager
+def partnered(other):
+ global TAG_PARTNER
+ old=TAG_PARTNER;TAG_PARTNER=other if other is not None else old
+ try:yield
+ finally:TAG_PARTNER=old
 # Card marks (user, 2026-11-16; changed 2026-11-17): for weighting only, a card marked Yes that is not in the Deck counts
 # as MARK_YES_COPIES copies of it; a Yes card already in the Deck counts as its usual copies, and No changes nothing
 # (it only greys the card out and sorts it last). run['card_marks'] = {id: 1 or -1}.
@@ -64,7 +78,7 @@ RULES={
  'wing':(_races('Winged Beast'),BROAD),'gear':(_races('Machine'),BROAD),'shell':(_races('Aqua','Fish','Sea Serpent'),BROAD),
  'fossil':(_races('Dinosaur','Reptile'),BROAD),'hive':(_races('Insect','Plant'),BROAD),'bone':(_races('Zombie'),BROAD),
  'halo':(_races('Fairy'),BROAD),'fang':(_races('Beast','Beast-Warrior'),BROAD),'horn':(_races('Fiend'),BROAD),
- 'storm_core':(_races('Pyro','Thunder'),BROAD),'chitin_carapace':(_races('Insect'),BROAD),'moth_brood':(_races('Insect'),BROAD),'photosynthesis':(_races('Plant'),BROAD),'sanctuary_hymn':(_races('Fairy'),COMMON),'parasite_infestation':(_races('Insect'),COMMON),'spring_growth':(_races('Plant'),BROAD),'pollinator':(_races('Plant'),BROAD),'dragon_triumph':(_races('Dragon'),BROAD),
+ 'storm_core':(_races('Pyro','Thunder'),BROAD),'chitin_carapace':(_races('Insect'),BROAD),'moth_brood':(_races('Insect'),BROAD),'photosynthesis':(_races('Plant'),BROAD),'sanctuary_hymn':(_races('Fairy'),COMMON),'parasite_infestation':(_races('Insect'),COMMON),'spring_growth':(_races('Plant'),BROAD),'pollinator':(_races('Plant'),BROAD),'dragon_triumph':(_races('Dragon'),BROAD),'stampede':(_races('Dinosaur'),BROAD),'mimicry':(_races('Reptile'),BROAD),'cold_blood':(_races('Reptile'),BROAD),
  'stone':(_races('Rock'),BROAD),'restless_stone':(_races('Rock'),COMMON),
  'overcharge':(_races('Thunder'),COMMON),'restless_dead':(_races('Zombie'),COMMON),'divine_might':(_races('Divine-Beast'),NARROW),'desert_sunlight':(_races('Divine-Beast'),NARROW),'seal_of_the_sun':(_races('Divine-Beast'),NARROW),
  'ember':(('attr:FIRE',),BROAD),'tide':(('attr:WATER',),BROAD),'gale':(('attr:WIND',),BROAD),'earth':(('attr:EARTH',),BROAD),
@@ -188,6 +202,7 @@ def card_tags(c):
   if re.search(r'\bTokens?\b',desc):tags.add('token')
   if re.search(r'\bcoin\b',desc,re.I):tags.add('coin')
   if re.search(r'\bsix-sided\b|\bdice\b|\ba die\b',desc,re.I):tags.add('dice')
+ if _mods:_mod_weights.adjust_tags(c,tags)
  result=frozenset(tags);_tags[c['id']]=result
  return result
 
@@ -203,7 +218,7 @@ def details(keys,run):
  def count(wanted):
   return tags[wanted[0]] if len(wanted)==1 else sum(copies for cid,copies in pool.items() if card_tags(g.BY_ID[cid]).intersection(wanted))
  def one(key):
-  test=archetype_relics.member_test(key,run)
+  test=archetype_relics.weight_test(key,run)
   # Name Changer already makes every monster a member.
   if test is True:return (True,sum(pool.values()))
   counts=[]
@@ -228,13 +243,27 @@ try:_card_ceilings={k:float(v) for k,v in json.loads(CARD_CEILINGS_FILE.read_tex
 except (OSError,ValueError):_card_ceilings=None
 # Support cards that weigh with an archetype they don't belong to: Limiter Removal follows Harpie Decks, so Mai
 # Valentine's Harpie loadout finds it more easily (user, Discord 2026-11-15).
-CARD_EXTRA_SETS={23171610:(100,)}
-def card_weight_tags(c):
- tags=[t for t in card_tags(c) if not t.startswith(CARD_TAG_SKIP)]
- tags+=['set:'+str(int(x)&0xfff) for x in c.get('data',{}).get('setcodes',[]) if int(x)&0xfff]
+# Red-Eyes (user, 2026-12-07): every Red-Eyes monster weighs with the Red-Eyes archetype (0x3b), including Red-Eyes Black
+# Dragon, Red-Eyes Black Metal Dragon and its Fusions (Black Skull Dragon, Meteor Black Dragon), which this card data
+# gives no Red-Eyes set code.
+RED_EYES=0x3b
+CARD_EXTRA_SETS={23171610:(100,),74677422:(RED_EYES,),64335804:(RED_EYES,),11901678:(RED_EYES,),90660762:(RED_EYES,)}
+_wtags={}
+def card_weight_tags(c,raw=False):
+ """The tags a shop single gains weight from (raw: every tag, before CARD_TAG_SKIP and the mods' "boost_cards")."""
+ key=(c['id'],raw);cached=_wtags.get(key)
+ if cached is not None:return cached
+ tags=[t for t in card_tags(c) if raw or _mods or not t.startswith(CARD_TAG_SKIP)]
+ tags+=['set:'+str(int(x)&0xfff) for x in c.get('data',{}).get('setcodes',[]) if int(x)&0xfff and 'set:'+str(int(x)&0xfff) not in tags]
  tags+=['set:'+str(s) for s in CARD_EXTRA_SETS.get(c.get('id'),()) if 'set:'+str(s) not in tags]
- return tags
+ # Mods (mod_weights.py) may change archetype membership and which categories boost singles.
+ if _mods:
+  tags=_mod_weights.adjust_set_tags(c,tags)
+  if not raw:tags=[t for t in tags if _mod_weights.boosts_cards(t,not t.startswith(CARD_TAG_SKIP))]
+ _wtags[key]=tags;return tags
 def _tag_threshold(tag):
+ kind=_mod_weights.kind_of(tag) if _mods else None
+ if kind:return BROAD if kind=='broad' else COMMON if kind=='common' else NARROW
  if tag.startswith('set:'):return NARROW
  if tag.startswith(('race:','attr:')):return BROAD
  return NARROW
@@ -259,9 +288,15 @@ def card_multipliers(cards,run):
  theirs=_card_multipliers_one(cards,other)
  return {k:1+.5*(mine[k]-1)+.5*(theirs[k]-1) for k in mine}
 def _card_multipliers_one(cards,run):
- global _card_ceilings
+ global _card_ceilings,_mod_ceilings
  import campaign as g
  if _card_ceilings is None:_card_ceilings=compute_card_ceilings()
+ # Mods that change card categories: their ceilings follow the new membership once (or their own "ceiling").
+ if _mods and not _mod_ceilings:
+  _card_ceilings=dict(compute_card_ceilings() if _mod_weights.card_category_specs() else _card_ceilings)
+  for t in _mod_weights.card_category_specs():
+   if _mod_weights.ceiling_of(t) is not None:_card_ceilings[t]=_mod_weights.ceiling_of(t)
+  _mod_ceilings=True
  pool=deck_cards(run)
  total=sum(pool.values())
  if not total:return {c['id']:1.0 for c in cards}
@@ -373,6 +408,8 @@ def category_multipliers(keys,run):
 # Owning a relic only takes that relic out of its group (user, 2026-11-17); the group keeps its chance for the rest. The shop category picked after a Duel lifts a group it shares a
 # relic with to almost 90% for that stock, when the Deck fits the theme (archetype_relics.themed_picks).
 THEME_START,THEME_TOP,THEME_CATEGORY=.25,.48,.88
+# A shop category's medium relics (shop_rewards.CATEGORY_TIERS, user 2026-12-07) lift their theme less; light ones not at all.
+THEME_CATEGORY_MEDIUM=.70
 # Specific themes come first (user, 2026-11-14): archetypes, then card-count themes (gambling, burn...), then the broad ones
 # (Attributes, Types, Levels, walls, GY). When a stock's relic slots run short, Archfiend beats DARK and Fiend.
 THEME_RANK={'set':0,'narrow':1,'common':2,'broad':2}
@@ -437,8 +474,50 @@ def compute_theme_card_lists():
    if ids:out[key]=ids
  return out
 def theme_card_lists():
- try:return {k:frozenset(v) for k,v in json.loads(THEMES_FILE.read_text(encoding='utf8')).items()}
- except (OSError,ValueError):return {k:frozenset(v) for k,v in compute_theme_card_lists().items()}
+ global _lists
+ if _lists is not None:return _lists
+ global _families
+ try:base={k:frozenset(v) for k,v in json.loads(THEMES_FILE.read_text(encoding='utf8')).items()}
+ except (OSError,ValueError):base={k:frozenset(v) for k,v in compute_theme_card_lists().items()}
+ # All the relics of one archetype weigh with one list of cards (user, 2026-12-07): the relics whose own lists share at least
+ # half of the smaller one (the theme_groups rule: Dark Magician x3, Blue-Eyes/Red-Eyes x3, Sphinx x3, Harpie x3, LV x4,
+ # Archfiend x3, Amazoness, Dark Scorpion, Gravekeeper) each get the union, Harpie's Call all Harpie cards and not only
+ # "Harpie Lady". Whether a relic is offered at all still needs a card it helps (archetype_relics.has_member).
+ keys=sorted(base);parent={k:k for k in keys}
+ def root(x):
+  while parent[x]!=x:parent[x]=parent[parent[x]];x=parent[x]
+  return x
+ for i,a in enumerate(keys):
+  for b in keys[i+1:]:
+   if len(base[a]&base[b])*2>=min(len(base[a]),len(base[b])):parent[root(a)]=root(b)
+ fams={}
+ for k in keys:fams.setdefault(root(k),[]).append(k)
+ _families={k:tuple(f) for f in fams.values() for k in f}
+ stacked={k:frozenset().union(*(base[m] for m in _families[k])) for k in keys}
+ # Mods (mod_weights.py) may edit an archetype list ("relic:<key>", any relic of the archetype) or give a relic "set"
+ # themes. An edited list goes to the whole archetype.
+ if _mods:
+  edited=_mod_weights.theme_lists(stacked)
+  for fam in set(_families.values()):
+   changed=[k for k in fam if edited.get(k)!=stacked.get(k)]
+   if changed:
+    for k in fam:
+     if edited.get(changed[0]):edited[k]=edited[changed[0]]
+     else:edited.pop(k,None)
+  stacked=edited
+ _lists=stacked
+ return _lists
+_lists=None
+_families=None
+def relic_families():
+ """{relic key: the archetype relics it shares its card list with, itself included}."""
+ theme_card_lists()
+ return _families
+def mod_theme_test(key):
+ """The card test of a relic whose themes or list a mod changed (None: no list), or False when no mod touched it."""
+ if not _mods or not (_mod_weights.has_relic_theme(key) or 'relic:'+key in _mod_weights.card_category_specs()):return False
+ ids=theme_card_lists().get(key)
+ return (lambda c:c['id'] in ids) if ids else None
 
 def theme_chances(run):
  """{theme id: (chance, [relic keys], strength, rank)} for the run's current Deck (rank: THEME_RANK, lower is more specific);
@@ -473,3 +552,9 @@ def theme_chances(run):
   p=theme_chance(x)
   if p>0:out[gid]=(p,members,x,min(THEME_RANK[kind] for kind,_ in parts.values()))
  return out
+
+# Mods (weights.json, mod_weights.py): tuning, relic themes and card categories. With no mods nothing changes.
+import mod_weights as _mod_weights
+_mods=_mod_weights.active()
+_mod_ceilings=False
+_mod_weights.install_affinity(__import__(__name__))

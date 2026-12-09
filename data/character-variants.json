@@ -152,7 +152,6 @@
         "Senju of the Thousand Hands",
         "Sonic Bird",
         "Contract with the Abyss",
-        "Ritual Weapon",
         "Fulfillment of the Contract"
       ],
       "background_card": "The Masked Beast",
@@ -212,27 +211,28 @@
       "background": "character-backgrounds/variant-7.jpg"
     },
     "8": {
-      "name": "Fossil Graveyard",
-      "starting_relic": "epitaph",
+      "name": "Cold-Blooded Survivors",
+      "starting_relic": "mimicry",
       "supporting_packs": [
-        "EN-MRD",
-        "EN-AST"
+        "JP-EE2",
+        "CUSTOM-STORM-TIDE"
       ],
       "cards": [
-        "Two-Headed King Rex",
-        "Crawling Dragon #2",
-        "Soul Resurrection"
+        "Ultra Evolution Pill",
+        "Sinister Serpent",
+        "Gogiga Gagagigo"
       ],
       "pack_additions": [
-        "Two-Headed King Rex",
-        "Crawling Dragon #2",
-        "Soul Resurrection",
-        "Dark Factory of Mass Production",
-        "Order to Charge",
-        "Megazowler",
-        "Uraby"
+        "Ultra Evolution Pill",
+        "Sinister Serpent",
+        "Gogiga Gagagigo",
+        "Giga Gagagigo",
+        "Gagagigo",
+        "Mechaleon",
+        "Granadora",
+        "Embodiment of Apophis"
       ],
-      "background_card": "Crawling Dragon #2",
+      "background_card": "Gogiga Gagagigo",
       "background": "character-backgrounds/variant-8.jpg"
     },
     "9": {

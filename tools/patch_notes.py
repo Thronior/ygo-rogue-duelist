@@ -27,7 +27,7 @@ from urllib.parse import quote, unquote
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'data/patch-notes'
 OUT = ROOT / 'android/web/patch-notes'
-LANGS = ('en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh')
+LANGS = ('en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh', 'ar')
 SCOPE = '.patch-notes-sheet'
 
 

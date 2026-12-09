@@ -24,7 +24,8 @@ def read(name,fallback):
    result[section].append(int(line))
  if len(result['main'])<20:raise ValueError(str(p)+' needs at least 20 main-deck cards.')
  # Invalid edits should stop before launching the core, rather than strand a run.
- cards=_era_cards(ROOT.parent/'era-cards.json')
+ # Custom cards (data/custom-cards.json, including cards a mod adds) may be in opponent decks too (2026-12-01).
+ cards={**_era_cards(ROOT.parent/'era-cards.json'),**_era_cards(ROOT.parent/'custom-cards.json')}
  aliases={int(k):v for k,v in json.loads((ROOT.parent/'card-aliases.json').read_text(encoding='utf8')).items()}
  all_cards=result['main']+result['extra']+result['side']
  missing=[c for c in all_cards if aliases.get(c,c) not in cards]

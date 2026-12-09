@@ -8,7 +8,8 @@ export function cloudSettingsMarkup({enabled,code,updatedAt,error,replaced},btn,
  const last=updatedAt?`Last backup: ${esc(new Date(updatedAt).toLocaleString())}`:'Your progress is backed up after your next duel while online.';
  const on=enabled&&code?`<p>Cloud save is on. Your code: <strong class="cloud-code-inline">${esc(code)}</strong></p><p class="muted">${last}${error?' The last upload failed and will be retried.':''}</p><div class="settings-actions">${btn('Show my code','cloud-code-show')}</div>`
   :'';
- // The save a "saves are different" choice replaced (2026-12-01) stays on this device until the next such choice.
+ // The save a "saves are different" choice replaced (2026-12-01) stays on this device until the next such choice, for at
+ // most 7 days (device-backup.js pruneReplacedSave, 2026-12-08).
  const kept=replaced?`<p class="muted">${esc(`Replaced save kept on this device: ${new Date(replaced.at).toLocaleString()}`)}</p><div class="settings-actions">${btn('Bring back the replaced save','cloud-replaced-open')}</div>`:'';
  const desc=enabled&&code?'On: backed up after each duel while online.':'Backs up after each duel; a code restores it on any device.';
  return `<label class="set-row"><span class="set-text"><b>Cloud Save</b><small>${desc}</small></span><input type="checkbox" class="switch" id="cloud-saves-enabled" ${enabled?'checked':''}></label>${on}<div class="settings-actions">${btn('Restore from code','cloud-restore-open')}</div>${kept}<details><summary>How cloud save works</summary>${PRIVACY}</details>`;

@@ -93,14 +93,16 @@ const fusedNegate=await negate(['ultimate_gate_combination'],[KAZEJIN]);console.
 same(fusedNegate.used,1,'the fusion: Kazejin alone negates once');
 
 // The fusion's opening: Sanga, Kazejin and Suijin are in the hand at the start of the Duel.
-async function opening(artifacts){
+async function opening(artifacts,trio=[SANGA,KAZEJIN,SUIJIN]){
  let hand=null;
- const e=await duel({script:runScript(artifacts),deck:[SANGA,KAZEJIN,SUIJIN,...fill(OX).slice(3)],enemy:fill(HORSE),turns:1,drive(e,m){
+ const e=await duel({script:runScript(artifacts),deck:[...trio,...fill(OX).slice(trio.length)],enemy:fill(HORSE),turns:1,drive(e,m){
   if(m.player===0&&m.type===M.SELECT_IDLECMD&&!hand)hand=[SANGA,KAZEJIN,SUIJIN].map(c=>count(e,0,L.HAND,c));
   if(m.player===0&&m.type===M.SELECT_IDLECMD)return {type:R.SELECT_IDLECMD,action:I.TO_EP,index:null};
   return null}});
  e.destroy();return hand;
 }
 same(await opening(['ultimate_gate_combination']),[1,1,1],'the fusion adds Sanga, Kazejin and Suijin to the starting hand');
+// Only from the Deck (user, 2026-12-07): a Deck with Sanga alone gets Sanga alone, never Kazejin or Suijin from outside it.
+same(await opening(['ultimate_gate_combination'],[SANGA]),[1,0,0],'the fusion takes only the trio cards the Deck holds');
 console.log('PASS Jin Trio and Ultimate Gate Combination,',checks,'checks');
 process.exit(0);

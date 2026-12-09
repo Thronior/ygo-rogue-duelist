@@ -56,7 +56,7 @@ for cid in (141, 142):
     ok(tier4[str(cid)]['deck'] == f'opponent-{cid}-tier-4', f'{cid} is in the Endless pool')
 # Tier 4 decks for existing characters: id, deck file, (card, copies) of the submitted list, lower tiers kept
 for cid, deck, (card, copies), kept in ((143, 'shadi-tier-4', (2326738, 3), set()), (59, 'zorc-necrophades-tier-4', (97642679, 3), {'2', '3'}),
-                                       (123, 'sergei-ivanoff-tier-4', (73698349, 3), {'2'})):
+                                       (123, 'sergei-ivanoff-tier-4', (73698349, 3), {'2', '3'})):  # Tier 3 added 2026-12-08 (test_new_opponents_dec8.py)
     row = rows[cid]
     ok(row['tier'] == 4 and row['tier_decks']['4'] == f'opponent-{cid}-tier-4' and index[f'opponent-{cid}-tier-4'] == deck, f'{cid} Tier 4 deck {deck}')
     ok(set(row['tier_decks']) == kept | {'4'}, f'{cid} keeps its other tiers')

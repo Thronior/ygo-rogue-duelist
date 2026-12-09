@@ -131,7 +131,7 @@ CURSED=[
 # Iceman's "Duelist Kingdom Format" with the user's downside, and Kzulu's cursed reroll relic as the user reworded it
 # (Discord, 2026-11-12). Anime Rule #3's art is mine; none was given.
 (64,'anime_rule_3','Anime Rule #3','You can Normal Summon or Set Level 5 or higher monsters without Tributing. Monsters you control lose 1000 ATK and DEF unless you control a face-up Field Spell.','Mountain'),
-(65,'cursed_restock','Cursed Restock','You get 2 free rerolls per shop. You can only buy one item per reroll.','Card Shuffle'),
+(65,'cursed_restock','Cursed Restock','You get 2 free rerolls per shop. You can only buy 1 item from each shop stock: the first stock, and each new stock after a reroll.','Card Shuffle'),
 # TRUANT's shadow relic (Discord, 2026-11-13), added as posted.
 (66,'vampiric_contact','Vampiric Contact','Each time you destroy a monster by battle, gain 500 LP. Each time a monster you control is destroyed by battle, you lose LP equal to its ATK.',"Vampire's Domain"),
 # The user's shadow relic (Discord review, 2026-11-15), text as the user wrote it.
@@ -165,6 +165,8 @@ CURSED_PARTS={
  'cursed_mulligans_offer':("Once per Duel, at the start of your first Standby Phase: you can return any number of cards from your hand to the Deck, shuffle it, then draw that many cards.","You cannot add cards from your Deck to your hand except by drawing them."),
  'cursed_graceful_skull_dice':("The first time you roll a die each turn: gain LP equal to the result x100.","Your face-up monsters lose ATK equal to the result x100 until the end of this turn."),
  'cursed_spell_sanctuary':("You can activate Spell Cards during your opponent's turn.","You cannot activate Spell Cards unless they are Set first. You cannot activate a Set Spell Card the turn it was Set."),
+ # "One item per reroll" read as "only after you reroll" (crimsonvarkid on itch, 2026-12-07): the first stock counts too.
+ 'cursed_cursed_restock':('You get 2 free rerolls per shop.','You can only buy 1 item from each shop stock: the first stock, and each new stock after a reroll.'),
 }
 
 def install(artifact):
@@ -181,8 +183,10 @@ def drop_removed(run):
  if run.get('mirror_copy') in REMOVED:run.pop('mirror_copy',None)
  if run.get('starting_relic') in REMOVED:run['starting_relic']='none'
 
+# Game relics whose effect a mod replaced (mod_hooks.REPLACED_RELICS): the game's own code no longer sees them.
+REPLACED=set()
 def has(run,key):
- if run.get('challenge_level')==-1:return False
+ if run.get('challenge_level')==-1 or key in REPLACED:return False
  if key in run.get('artifacts',[]) or run.get('mirror_copy')==key:return True
  from relic_fusions import includes
  return includes(run,key)
@@ -211,7 +215,7 @@ def self_lp_lost(run,events):
  if not copies(run,'ring_of_defense'):return 0
  return sum(max(0,int(e.get('amount',0) or 0)) for e in events if e.get('kind')=='self_lp_loss')
 
-def copies(run,key):return 0 if run.get('challenge_level')==-1 else run.get('artifacts',[]).count(key)+int(run.get('mirror_copy')==key)
+def copies(run,key):return 0 if run.get('challenge_level')==-1 or key in REPLACED else run.get('artifacts',[]).count(key)+int(run.get('mirror_copy')==key)
 
 def minimum(run):
  from content import BOSS_EVERY, fixed_deck

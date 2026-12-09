@@ -1075,6 +1075,7 @@
       "deck": "opponent-123-tier-2",
       "tier_decks": {
         "2": "opponent-123-tier-2",
+        "3": "opponent-123-tier-3",
         "4": "opponent-123-tier-4"
       },
       "sprite": "opponents/sergei-ivanoff.png",
@@ -1088,7 +1089,7 @@
         "battle",
         "normal"
       ],
-      "source": "Player decklist (Kyky, Discord #Sergei Ivanoff, 2026-11-28; revised list 2026-11-29; CPU deck review 2026-11-28/29), placed by the user as Sergei Ivanoff Tier 2, 2026-11-29; Tier 4 list: Kyky's Skill Drain list (Discord, submitted as Tier 3, 2026-11-29; CPU deck review 2026-11-30; deck sim 94.1% T1 / 88.3% T2 / 62.2% T3, too strong for Tier 3), placed by the user as Sergei Ivanoff Tier 4 (Endless), 2026-12-01",
+      "source": "Player decklist (Kyky, Discord #Sergei Ivanoff, 2026-11-28; revised list 2026-11-29; CPU deck review 2026-11-28/29), placed by the user as Sergei Ivanoff Tier 2, 2026-11-29; Tier 4 list: Kyky's Skill Drain list (Discord, submitted as Tier 3, 2026-11-29; CPU deck review 2026-11-30; deck sim 94.1% T1 / 88.3% T2 / 62.2% T3, too strong for Tier 3), placed by the user as Sergei Ivanoff Tier 4 (Endless), 2026-12-01; Tier 3 list: Xaddgx's \"Endless (Nerfed for T3)\" edit of Kyky's list (Discord #Sergei Ivanoff T1-T3, 2026-12-07; CPU deck review 2026-12-08; deck sim 2026-12-08: 87.3% T1 / 75.0% T2 / 44.6% T3, rated Tier 3), placed as Sergei Ivanoff Tier 3, 2026-12-08",
       "fixed": true,
       "reward_pack": "WC4-23"
     },
@@ -1374,6 +1375,111 @@
         "LIGHT"
       ],
       "source": "Player decklist (Araw, Discord \"Anubis copeium\", 2026-11-30; CPU deck review 2026-11-30; deck sim 2026-11-30: 83.0% T1 / 72.3% T2 / 46.9% T3, rated Tier 3), placed by the user as Anubis Tier 3, 2026-12-01; the playable Anubis' portrait and Guardian Sphinx background, as Shadi's opponent identity 143 does",
+      "fixed": true,
+      "reward_pack": "WC4-23"
+    },
+    {
+      "character": 161,
+      "name": "Soul Hunter",
+      "tier": 1,
+      "deck": "",
+      "tier_decks": {},
+      "sprite": "opponents/soul-hunter.png",
+      "background": "character-backgrounds/0.jpg",
+      "theme": "",
+      "source": "RESERVED identity, no decks (user, 2026-12-08): Soul Hunter is taken out of the opponent list until the CPU is trained on Xaddgx's Soul Hunter lists (Discord \"Soul Hunter (T1 | T2 | T3)\", 2026-12-07). Empty tier_decks keep him out of every duel and Watch CPU Duel; the id stays so 162+ remain append-only. Prepared decks: data/decks/soul-hunter-tier-1.ydk (his \"T2\" list, sim 33.6% T1 / 16.4% T2 / 6.8% T3, rated Tier 1) and soul-hunter-tier-2.ydk (his \"T3\" list with the Extra Deck cut from 18 to 15: 2 Black Skull Dragon and 1 Dark Balter out; 81.7% T1 / 68.0% T2 / 30.8% T3, nearest Tier 2); portrait assets/opponents/soul-hunter.png is a placeholder until the user's art",
+      "fixed": true,
+      "reward_pack": "WC4-23"
+    },
+    {
+      "character": 162,
+      "name": "Dandylion",
+      "tier": 3,
+      "deck": "opponent-162-tier-3",
+      "tier_decks": {
+        "3": "opponent-162-tier-3"
+      },
+      "sprite": "opponents/dandylion.png",
+      "background": "character-backgrounds/52.jpg",
+      "theme": "A Plant deck whose Dandylion and Scapegoat Tokens feed Horn of Heaven, Share the Pain and Creature Swap, while The World Tree grows.",
+      "reward_themes": [
+        "Plant",
+        "summon",
+        "stall",
+        "control",
+        "graveyard",
+        "WIND"
+      ],
+      "source": "Player decklist (Xaddgx, Discord \"Dandylion (T2 | T3)\", list submitted as \"Dandylion T3\", 2026-12-07; CPU deck review 2026-12-08; deck sim 2026-12-08: 81.9% T1 / 79.3% T2 / 55.6% T3, rated Tier 3; the \"Dandylion T2\" list also rated Tier 3 (89.9% / 77.3% / 40.4%), further from 50%, not placed), placed as Dandylion Tier 3, 2026-12-08; portrait: placeholder until the user's art",
+      "fixed": true,
+      "reward_pack": "WC4-23"
+    },
+    {
+      "character": 163,
+      "name": "Cats Chasing a Bird",
+      "tier": 2,
+      "deck": "opponent-163-tier-2",
+      "tier_decks": {
+        "2": "opponent-163-tier-2"
+      },
+      "sprite": "opponents/cats-chasing-a-bird.png",
+      "background": "character-backgrounds/53.jpg",
+      "theme": "Rescue Cat and Last Will fetch Hand of Nephthys to call Sacred Phoenix of Nephthys, while The Seal of Orichalcos clears the field around it.",
+      "reward_themes": [
+        "Beast",
+        "Winged Beast",
+        "FIRE",
+        "graveyard",
+        "destruction",
+        "draw"
+      ],
+      "source": "Player decklist (Xaddgx, Discord \"Cats Chasing a Bird\", 2026-12-08, no tier given; CPU deck review 2026-12-08; deck sim 2026-12-08: 58.6% T1 / 55.0% T2 / 39.7% T3, rated Tier 2), placed as Cats Chasing a Bird Tier 2, 2026-12-08; portrait: placeholder until the user's art",
+      "fixed": true,
+      "reward_pack": "WC4-23"
+    },
+    {
+      "character": 164,
+      "name": "D.D. Warrior Lady",
+      "tier": 3,
+      "deck": "opponent-164-tier-3",
+      "tier_decks": {
+        "3": "opponent-164-tier-3"
+      },
+      "sprite": "opponents/dd-warrior-lady.png",
+      "background": "character-backgrounds/54.jpg",
+      "theme": "A banishing deck: D.D. Warrior Lady, Bottomless Trap Hole and Nobleman of Crossout remove monsters, Soul Absorption gains LP from it, and Dimension Fusion brings the banished back.",
+      "reward_themes": [
+        "banish",
+        "Warrior",
+        "LIGHT",
+        "DARK",
+        "control",
+        "destruction"
+      ],
+      "source": "Player decklist (Xaddgx, Discord \"D.D. Warrior Lady\", 2026-12-07, no tier given; CPU deck review 2026-12-08; deck sim 2026-12-08: 84.1% T1 / 78.0% T2 / 56.9% T3, rated Tier 3), placed as D.D. Warrior Lady Tier 3, 2026-12-08; portrait: placeholder until the user's art",
+      "fixed": true,
+      "reward_pack": "WC4-23"
+    },
+    {
+      "character": 165,
+      "name": "The Creator",
+      "tier": 4,
+      "deck": "opponent-165-tier-4",
+      "tier_decks": {
+        "4": "opponent-165-tier-4"
+      },
+      "sprite": "opponents/the-creator.png",
+      "background": "character-backgrounds/55.jpg",
+      "theme": "The Creator and The Creator Incarnate bring fallen monsters back, while Metamorphosis turns Fusilier Dragon into Twin-Headed Thunder Dragon.",
+      "reward_themes": [
+        "Dragon",
+        "LIGHT",
+        "graveyard",
+        "summon",
+        "fusion",
+        "highlevel"
+      ],
+      "source": "Player decklist (AngelSad, Discord \"The Creator of Chaos\", 2026-12-07, no tier given; CPU deck review 2026-12-08; deck sim 2026-12-08: 93.3% T1 / 88.8% T2 / 70.5% T3, too strong for Tier 3), placed as The Creator Tier 4 (Endless), 2026-12-08; portrait: placeholder until the user's art",
       "fixed": true,
       "reward_pack": "WC4-23"
     }

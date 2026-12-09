@@ -14,10 +14,11 @@ import {decode} from './tag-session.js';
 import {showAdminText} from './room-admin.js';
 import {TagDuel} from './tag-duel.js';
 import {replayVersion} from './replay-version.js';
+import {roomVersion} from './mod-loader.js';
 import {HubSocket} from './hub-socket.js';
 import {partnerSleeve} from './sleeves.js';
 import {syncOnlineChat,setChatPlace,chatSlot,receiveChatFrame} from './online-chat.js';
-import {CHAT_FRAME_MAX,CHAT_HISTORY} from './chat-core.js';
+import {CHAT_FRAME_MAX,CHAT_HISTORY,hubChatSender} from './chat-core.js';
 import {parseRemote} from './safe-json.js';
 import {deckOrder,deckToolbar,deckCardsArea,deckCardButton,wireDeckToolbar,resetDeckFilters,updateDeckSplit} from './deck-editor-view.js';
 import {savedDeckSort,savedDeckStatus} from './deck-sort-preference.js';
@@ -66,14 +67,17 @@ export class CollectorUI {
  }
 
  // text/plain keeps this a CORS simple request (no OPTIONS preflight); the service parses the raw body.
- async api(op,body={},d=this.duelist){const response=await fetch(`${this.endpoint}/v2/collector/${op}`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:d.id,token:d.token,version:replayVersion,net:3,...(this.sleeve?{sleeve:this.sleeve()}:{}),...body},(_,v)=>typeof v==='bigint'?{__bigint:String(v)}:v),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok){const error=Error(result.error||'Collector service unavailable.');error.status=response.status;throw error;}return result;}
+ async api(op,body={},d=this.duelist){const response=await fetch(`${this.endpoint}/v2/collector/${op}`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:d.id,token:d.token,version:roomVersion(replayVersion),net:3,...(this.sleeve?{sleeve:this.sleeve()}:{}),...body},(_,v)=>typeof v==='bigint'?{__bigint:String(v)}:v),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok){const error=Error(result.error||'Collector service unavailable.');error.status=response.status;throw error;}return result;}
  // The opponent's card sleeve from the room (rooms Worker, collector.mjs sleeveOf), checked like a Tag partner's.
  opponentSleeve(){if(this.room?.size===4)return null;const other=this.room?.players?.[1-this.seat]?.sleeve;return other?partnerSleeve(this.content,{sleeve:other.key,profile:other.proof}):null}
  // Open listed rooms for the Join screen (room-list.js); only the list is redrawn, so a half-typed code stays.
  redrawRooms(){const list=this.root.querySelector('.room-list');if(list&&this.roomBrowser)list.outerHTML=this.roomBrowser.markup(this.content,'data-collector');}
+ // Spectating (user, 2026-12-07): a full or running room answers a join with a watch ticket, and the room list's Watch asks
+ // for one; mobile.js then replaces this screen with a read-only SpectateUI (spectate-ui.js).
+ spectate(ticket,joined){if(!ticket?.code||!this.onSpectate)return false;const spec={kind:this.isDraft?'draft':'collector',code:ticket.code,endpoint:this.endpoint,ticket:ticket.key?ticket:null,notice:joined?'This room is full. Watching it instead.':''};setTimeout(()=>this.onSpectate(spec),0);return true;}
  async loadRooms(){
   if(this.roomsLoading)return;this.roomsLoading=true;clearTimeout(this.roomsTimer);
-  try{const data=await this.api('rooms');(this.roomBrowser??=new RoomBrowser()).update(Array.isArray(data.rooms)?data.rooms:[]);}
+  try{const data=await this.api('rooms',{watch:true});(this.roomBrowser??=new RoomBrowser()).update(Array.isArray(data.rooms)?data.rooms:[]);}
   catch(error){(this.roomBrowser??=new RoomBrowser()).update(error instanceof Error?error:Error(String(error)));}
   finally{this.roomsLoading=false;}
   if(!this.alive||this.mode!=='join')return;
@@ -125,8 +129,9 @@ export class CollectorUI {
  if(!this.alive||!m||typeof m!=='object')return;
  // The sender's seat is the hub's record of that socket. Hubs from before chat never send chat:1 with their sync,
  // so the chat window says chat is not available there instead of sending into the void.
- if(m.t==='chat'){receiveChatFrame({via:'hub',room:this.room?.code,seat:m.seat,frame:m,at:m.at});return;}
- if(m.t==='sync'){this.hubChat=m.chat===1;syncOnlineChat(this);if(this.hubChat&&Array.isArray(m.chatLog))for(const x of m.chatLog.slice(-CHAT_HISTORY))receiveChatFrame({via:'hub',room:this.room?.code,seat:x?.seat,frame:x,at:x?.at,history:true});}
+ // A spectator's line carries the hub's spectator number instead of a seat; team: a 2v2 team line (user, 2026-12-08).
+ if(m.t==='chat'){receiveChatFrame({via:'hub',room:this.room?.code,seat:hubChatSender(m),frame:m,at:m.at,team:m.team===true});return;}
+ if(m.t==='sync'){this.hubChat=m.chat===1;this.hubTeamChat=m.teamChat===1;syncOnlineChat(this);if(this.hubChat&&Array.isArray(m.chatLog))for(const x of m.chatLog.slice(-CHAT_HISTORY))receiveChatFrame({via:'hub',room:this.room?.code,seat:hubChatSender(x),frame:x,at:x?.at,history:true,team:x?.team===true});}
  this.session.connected=true;
  if(m.t==='presence'){
   const before=this.paired?.();this.hubClock(m);
@@ -351,11 +356,12 @@ export class CollectorUI {
  if(action==='toggle'&&(this.mode==='editor'||this.mode==='siding')&&this.editorView){this.tapCard(el);playUISound('deck-select');}
  if(this.mode==='editor'&&['toggle','deselect-all-confirm'].includes(action)){this.data=await this.backend('collector-draft',{id:this.duelist.id,deck:this.draft});this.duelist=this.data.duelists.find(d=>d.id===this.duelist.id);}
  if(action==='history')this.mode='history';
- if(action==='host'||action==='join-room'){await this.sync(await this.api('deck',{deck:this.duelist.draftDeck||this.duelist.deck}));await this.accept(await this.api(action==='host'?'host':'join',action==='host'?listingBody(this.duelist.name):{code:document.getElementById('collector-code')?.value}));this.schedule();return;}
+ if(action==='host'||action==='join-room'){await this.sync(await this.api('deck',{deck:this.duelist.draftDeck||this.duelist.deck}));const result=await this.api(action==='host'?'host':'join',action==='host'?listingBody(this.duelist.name):{code:document.getElementById('collector-code')?.value,watch:true});if(this.spectate(result.spectate,true))return;await this.accept(result);this.schedule();return;}
  if(action==='join'){this.mode='join';(this.roomBrowser??=new RoomBrowser()).reset();queueMicrotask(()=>this.loadRooms());}
  // Room list (room-list.js): a listed room joins like a typed code; Draft Duels shares this.
  if(action==='room-refresh'){this.loadRooms();return;}
  if(action==='room-page'){this.roomBrowser?.setPage(x.page);this.redrawRooms();return;}
+ if(action==='watch-listed'){const code=el.dataset.code||'';if(/^[A-Z2-9]{5}$/.test(code))this.spectate({code},false);return;}
  if(action==='join-listed'){const input=document.getElementById('collector-code'),code=el.dataset.code||'';if(!input||!/^[A-Z2-9]{5}$/.test(code))return;input.value=code;return this.action('join-room',el);}
  if(action==='leave'){await this.accept(await this.api('leave'));return;}
  if(action==='ready'){this.status='';await this.accept(await this.api('side',{deck:this.draft}));this.schedule();return;}

@@ -144,7 +144,10 @@ document.addEventListener('game-startup-ready',({detail})=>{
  const key='ygo-offline-offer-seen';
  try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{/* The initialized save also prevents repeat offers. */}
  const offer=document.createElement('dialog');offer.id='web-offline-offer';
- offer.innerHTML='<h2>Download game data?</h2><p>Would you like to download data for a smoother experience and offline play?</p><p>Save game files on this device for faster future loading and fewer interruptions. Online modes still need an internet connection.</p><p>You can also download later from Settings.</p><div class="web-actions"><button data-download>Download</button><button data-later>Not now</button></div>';
+ const arabic=(()=>{try{return String(localStorage.getItem('ygo-language')||navigator.language||'').toLowerCase().startsWith('ar')}catch{return false}})();
+ offer.innerHTML=arabic
+  ?'<h2>تحميل بيانات اللعبة؟</h2><p>هل تريد تنزيل البيانات لتجربة أكثر سلاسة واللعب دون اتصال؟</p><p>احفظ ملفات اللعبة على هذا الجهاز لتحميل أسرع في المستقبل وتقليل الانقطاعات. لا تزال الأوضاع عبر الإنترنت تحتاج إلى اتصال بالإنترنت.</p><p>يمكنك أيضًا التنزيل لاحقًا من الإعدادات.</p><div class="web-actions"><button data-download>تحميل</button><button data-later>ليس الآن</button></div>'
+  :'<h2>Download game data?</h2><p>Would you like to download data for a smoother experience and offline play?</p><p>Save game files on this device for faster future loading and fewer interruptions. Online modes still need an internet connection.</p><p>You can also download later from Settings.</p><div class="web-actions"><button data-download>Download</button><button data-later>Not now</button></div>';
  document.body.append(offer);
  offer.addEventListener('close',()=>offer.remove(),{once:true});
  offer.querySelector('[data-later]').onclick=()=>offer.close();

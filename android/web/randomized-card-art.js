@@ -7,7 +7,7 @@
 const ART = [0.1148, 0.1822, 0.8803, 0.707];  // reaches the bottom border on every scan (some art boxes sit lower)
 const NAME = [0.062, 0.043, 0.828, 0.1068];
 const ORB = [0.8915, 0.0745, 0.0445];            // centre x, centre y, radius (fraction of width)
-const STAR = [0.8615, 0.144, 0.0328, 0.0235];    // rightmost star: centre x, centre y, half width, half height
+const STAR = [0.8715, 0.142, 0.0285];           // rightmost star: centre x, centre y, radius (fraction of width)
 const STAR_STEP = 0.0656;
 const STAR_ROW = [0.07, 0.118, 0.93, 0.168];
 const TEXT = [0.072, 0.752, 0.928, 0.905];       // monster text area, above the ATK/DEF line
@@ -100,11 +100,16 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
     }
     // Stars: the donor's are right when its Level matches; otherwise keep one star, clear the row, redraw.
     if (!keepStars) {
-    const [sx, sy, hw, hh] = STAR, star = document.createElement('canvas');
-    star.width = Math.ceil(hw * 2 * W); star.height = Math.ceil(hh * 2 * H);
-    star.getContext('2d').drawImage(canvas, (sx - hw) * W, (sy - hh) * H, star.width, star.height, 0, 0, star.width, star.height);
+    // Each star is cut out round (user 2026-12-07: square cut-outs looked cropped against the cleared row).
+    const [sx, sy, sr] = STAR, r = sr * W, size = Math.ceil(r * 2) + 2, star = document.createElement('canvas');
+    star.width = star.height = size;
+    star.getContext('2d').drawImage(canvas, sx * W - size / 2, sy * H - size / 2, size, size, 0, 0, size, size);
     fill(ctx, W, H, STAR_ROW);
-    for (let i = 0; i < card.level; i++) ctx.drawImage(star, (sx - hw - i * STAR_STEP) * W, (sy - hh) * H);
+    for (let i = 0; i < card.level; i++) {
+      const x = (sx - i * STAR_STEP) * W, y = sy * H;
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(star, x - size / 2, y - size / 2); ctx.restore();
+    }
     }
   }
 

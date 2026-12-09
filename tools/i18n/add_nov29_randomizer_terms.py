@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from safe_write import write_bytes
 
-LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh')
+LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'ar')
 SOURCE = ROOT / 'data/i18n/random'
 RACES = ['Beast-Warrior', 'Winged Beast', 'Sea Serpent', 'Spellcaster', 'Warrior', 'Fairy', 'Fiend', 'Zombie', 'Machine', 'Aqua', 'Pyro',
          'Rock', 'Plant', 'Insect', 'Thunder', 'Dragon', 'Beast', 'Dinosaur', 'Fish', 'Reptile']   # random-text.js RACES

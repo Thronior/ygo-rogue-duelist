@@ -222,7 +222,11 @@ export function deckPolicy(x){
    if(reaper&&(reaper.attack_count>0||attackBlocked(reaper,p))||enemy.some(t=>face(t)&&guard(t)<atk(hex)))return -1;
    return 1400;
   }
-  return -1;
+  // Soul Hunter deck review, 2026-12-08 (Xaddgx: "it doesn't seem to know it has a fusion effect"): any other DARK Fusion
+  // (Soul Hunter from Lord of the Lamp or Invader from Another Dimension, Dark Balter the Terrible) when it, Fusion Weapon in
+  // hand included, beats their strongest monster that no material beats, as Polymerization's own rule asks (fusionChoices).
+  const made=atk(f)+weaponBoost(f),top=Math.max(atk(hex),...plan.used.map(atk));
+  return made>threat&&top<=threat&&made>top?made-top:-1;
  }
  const hexBest=hex=>hex?hexPlans().map(plan=>({...plan,score:hexScore(plan,hex)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)[0]||null:null;
  // A Hex would fuse with what is here: a material of a Hex plan face-up on our field or in hand, and no face-up Hex yet.
@@ -252,7 +256,9 @@ export function deckPolicy(x){
   // Crush Card Virus (never activated before: no rule) Tributes a DARK monster with 1000 or less ATK (Sangan first, by
   // expendable) and destroys their face-up 1500+ ATK monsters, their hand's and their draws' for 3 turns.
   if(n==='Crush Card Virus'){
-   const fodder=own.filter(x=>hasAttribute(x,'DARK')&&(data(x).attack??0)<=1000&&(data(x).attack??0)>=0);
+   // Soul Hunter deck review, 2026-12-08 (Xaddgx): never a Set Flip monster still to flip (Cyber Jar was Tributed face-down
+   // twice in 60 duels, its board wipe lost).
+   const fodder=own.filter(x=>hasAttribute(x,'DARK')&&(data(x).attack??0)<=1000&&(data(x).attack??0)>=0&&!(!face(x)&&(data(x).type&0x200000)));
    if(!fodder.length||[...back,...theirBack].some(x=>face(x)&&name(x)==='Mask of Restrict'))return -1;
    if(live(enemy).some(x=>atk(x)>=1500))return 90;
    // Unseen: at the start of their turn they hold the most cards. Only for Sangan, whose search pays the Tribute back.
@@ -383,6 +389,9 @@ export function deckPolicy(x){
    return moths.length&&insects.length&&Math.max(...insects.map(x=>atk(x)))-Math.min(...moths.map(x=>atk(x)))>=800?95:-1;
   }
   if(n==='Kaibaman')return name(c)==='Kaibaman'&&hand.some(x=>name(x)==='Blue-Eyes White Dragon')?100:-1;
+  // The Creator Incarnate Tributes itself for The Creator from the hand, like Kaibaman: with no rule it was summoned 55
+  // times in 60 duels and never used (Creator of Chaos deck review, 2026-12-08).
+  if(n==='The Creator Incarnate')return !chain&&name(c)===n&&c.location===L.MZONE&&hand.some(x=>name(x)==='The Creator')?100:-1;
   // Ancient Lamp (Lamp deck review, 2026-11-22). Its battle trigger (their attack on it while Set) is always worth it:
   // their attacker fights one of their own monsters. Its Main Phase effect Special Summons La Jinn from the hand for
   // free and is not once per turn; with no rule the generic guess refused it every time (7 of 7 offers).
@@ -460,7 +469,9 @@ export function deckPolicy(x){
   if(n==='Proton Blast')return spent?chain&&['Barrel Dragon','Blowback Dragon','Gatling Dragon'].includes(e.name(e.effect?.code))?110:-1:[...own,...hand].some(t=>['Barrel Dragon','Blowback Dragon','Gatling Dragon','Time Wizard'].includes(name(t)))?60:-1;
   // Zorc deck review, 2026-11-30: discarded before a Ritual Spell in hand (95), so the Thunder Dragons it adds can pay the
   // Levels; the Ritual first paid the Thunder Dragon itself and lost the search.
-  if(n==='Thunder Dragon')return q(p,L.DECK).filter(t=>name(t)===n).length>=1?(hand.some(x=>(data(x).type&0x82)===0x82)?96:90):-1;
+  // Soul Hunter deck review, 2026-12-08 (Xaddgx): also before the draw Spells (95), so a draw or Graceful Charity's discard
+  // never meets the Thunder Dragon whose search thins the Deck first.
+  if(n==='Thunder Dragon')return q(p,L.DECK).filter(t=>name(t)===n).length>=1?(hand.some(x=>(data(x).type&0x82)===0x82)?96:hand.some(x=>['Pot of Greed','Graceful Charity','Upstart Goblin','Card Destruction','Card of Safe Return'].includes(name(x)))?97:90):-1;
   if(n==='Skilled Dark Magician')return [...hand,...grave,...q(p,L.DECK)].some(t=>name(t)==='Dark Magician')?90:-1;
   // These triggers were passed (null in a chain) whenever another card triggered with them, e.g. Coffin Seller (deck trace, 2026-11-06).
   // Legion the Fiend Jester, sent from the field to the GY, adds a Spellcaster Normal Monster from the Deck or GY.
@@ -581,7 +592,17 @@ export function deckPolicy(x){
   if(n==='Forgotten Temple of the Deep')return c.location!==L.SZONE?has(own,'The Legendary Fisherman')||has(back,'Tornado Wall')?60:-1:live(own).some(t=>sea(t)&&lvl(t)<=4&&threatened(t))?100:-1;
   if(n==='Aegis of the Ocean Dragon Lord')return chain&&live(own).some(t=>water(t)&&lvl(t)<=3&&threatened(t))?100:-1;
   if(n==='Muko')return chain&&e.effect?.player===1-p&&/draw/i.test(e.cards.get(e.effect.code)?.desc||'')?100:-1;
-  if(n==='Soul Charge')return e.lp[p]>2500&&free>0&&!lethal&&grave.some(t=>monster(t)&&atk(t)>=1500)?90:-1;
+  // Soul Hunter deck review, 2026-12-08: Soul Charge costs this turn's Battle Phase, and it went off beside ready attackers
+  // that beat their monsters (game 52: two Twin-Headed Thunder Dragons stayed home beside a lone 800 ATK Humanoid Slime; 7 of
+  // 16 traced losses). Not while one of ours wins a battle, unless the Battle Phase is gone anyway (Xaddgx: "Soul Charge if
+  // Soul Exchange has already been used").
+  if(n==='Soul Charge'){
+   if(!(e.lp[p]>2500&&free>0&&!lethal&&grave.some(t=>monster(t)&&atk(t)>=1500)))return -1;
+   const wins=a=>!(a.attack_count>0)&&(!enemy.length?atk(a)>=1000:enemy.some(t=>face(t)?atk(a)>((t.position&1)?atk(t):(t.defense??0)):atk(a)>=1900));
+   // With Card of Safe Return face-up each revived monster draws a card (Xaddgx's pairing): two or more are worth the battle.
+   const drawn=back.some(x=>face(x)&&!x.is_disabled&&name(x)==='Card of Safe Return')&&grave.filter(t=>monster(t)&&atk(t)>=1000).length>=2;
+   return prompt?.to_bp!==false&&e.turn>1&&!drawn&&attacks.some(wins)?-1:90;
+  }
   // Spirit Reaper and Reaper on the Nightmare are destroyed when targeted: our own Overpowering Eye killed the Fusion (deck trace, 2026-11-06).
   if(n==='Overpowering Eye')return e.player===p&&enemy.length&&attacks.some(t=>race(t)==='Zombie'&&atk(t)<=2000&&atk(t)>0&&!targetDies(t))?85:-1;
   if(n==='Zoma the Spirit')return free>0&&(incoming||own.length<2)?80:-1;
@@ -838,7 +859,8 @@ export function deckPolicy(x){
   if(n==='King Dragun')return mainPhase&&free>0&&hand.some(x=>monster(x)&&race(x)==='Dragon')?88:-1;
   if(n==='Blue-Eyes Shining Dragon')return chain&&e.effect?.player===1-p?100:-1;
   if(n==='Amazoness Scouts')return chain&&(e.activeChain||[]).some(link=>!link.inactive&&link.player!==p&&(link.targets||[]).some(t=>t.controller===p&&!same(t,c)&&/Amazoness/.test(name(t))))?95:-1;
-  if(n==='Hand of Nephthys')return mainPhase&&[...hand,...deck].some(x=>name(x)==='Sacred Phoenix of Nephthys')&&own.some(x=>!same(x,c)&&face(x)&&value(x)<=1400)?85:-1;
+  // A Set monster of ours is a fine Tribute too, never a Sacred Phoenix (Cats deck review, 2026-12-08).
+  if(n==='Hand of Nephthys')return mainPhase&&[...hand,...deck].some(x=>name(x)==='Sacred Phoenix of Nephthys')&&own.some(x=>!same(x,c)&&name(x)!=='Sacred Phoenix of Nephthys'&&(!face(x)||value(x)<2000))?85:-1;
   if(n==='Gandora the Dragon of Destruction'){
    if(!mainPhase||e.lp[p]<2000)return -1;
    const loss=[...others(own),...back].reduce((s,x)=>s+value(x),0),gain=enemyCards.reduce((s,x)=>s+value(x),0);
@@ -1064,6 +1086,7 @@ export function deckPolicy(x){
    return c.location===L.HAND&&race(c)==='Insect'?50000+projectedAttack(c):-100000;
   }
   if(n==='Kaibaman')return ownCard&&c.location===L.HAND&&name(c)==='Blue-Eyes White Dragon'?50000+projectedAttack(c):-100000;
+  if(n==='The Creator Incarnate')return ownCard&&c.location===L.HAND&&name(c)==='The Creator'?50000+projectedAttack(c):-100000;
   if(n==='Riryoku'){
    const cands=(info.cands||[]).filter(x=>x.location===L.MZONE&&face(x)),friends=cands.filter(x=>x.controller===p).sort((a,b)=>atk(b)-atk(a)),foes=cands.filter(x=>x.controller!==p).sort((a,b)=>atk(b)-atk(a));
    const attacker=friends.filter(x=>battleReady(x)&&!(x.attack_count>0)).sort((a,b)=>atk(b)-atk(a))[0];
@@ -1078,7 +1101,10 @@ export function deckPolicy(x){
   if(n==='Cestus of Dagla')return ownCard&&race(c)==='Fairy'&&battleReady(own.find(x=>same(x,c))||c)?20000+atk(c):-100000;
   if(['Polymerization','Cybernetic Fusion Support'].includes(n)){
    if(c.location===L.EXTRA){const plan=fusionPlan(c,n==='Cybernetic Fusion Support'||e.fusionSupport?.[p]===e.turn);return plan?20000+plan.score:-100000;}
-   if(ownCard&&[L.MZONE,L.HAND,L.GRAVE].includes(c.location))return -Math.max(0,atk(c))+(c.location===L.GRAVE?4000:0);
+   // Soul Hunter deck review, 2026-12-08: while our Crush Card Virus is unused, its Tribute (a DARK monster with 1000 or less
+   // ATK, no Flip monster) goes last (game 45: Invader and Hex were fused, Lord of the Lamp kept, three 1500+ monsters left).
+   const virusKept=[...hand,...back].some(x=>name(x)==='Crush Card Virus'&&!face(x))&&hasAttribute(c,'DARK')&&(data(c).attack??0)<=1000&&!(data(c).type&0x200000);
+   if(ownCard&&[L.MZONE,L.HAND,L.GRAVE].includes(c.location))return -Math.max(0,atk(c))+(c.location===L.GRAVE?4000:0)-(virusKept?2000:0);
   }
   // A Cat of Ill Omen puts a Trap from the Deck on top of it (Anubis deck review, 2026-11-30): every Trap scored 1000, so it
   // never chose Pyramid of Light on purpose. Pyramid while we hold none and an Andro Sphinx or Sphinx Teleia waits in hand
@@ -1089,7 +1115,14 @@ export function deckPolicy(x){
    if(name(c)==='Skill Drain'&&held('Pyramid of Light')&&!held(name(c)))return 150000;
   }
   if(['Magician of Faith','Mask of Darkness','A Cat of Ill Omen','Senju of the Thousand Hands','Manju of the Ten Thousand Hands','Fusion Sage'].includes(n)&&ownCard&&[L.DECK,L.GRAVE].includes(c.location)){if(n==='Fusion Sage')return name(c)==='Polymerization'?100000:-100000;if(n==='Senju of the Thousand Hands'||n==='Manju of the Ten Thousand Hands'){const counterpart=(e.cards.get(c.code)?.desc||'');return hand.some(t=>counterpart.includes(name(t))||(e.cards.get(t.code)?.desc||'').includes(name(c)))?50000+atk(c):atk(c);}return name(c)==='Destiny Board'&&boardPlan?100000:spellValue(c);}
-  if(n==='Soul Charge')return ownCard&&c.location===L.GRAVE?atk(c)+(['Jinzo','Pyramid Turtle'].includes(name(c))?800:0):-100000;
+  // Soul Hunter deck review, 2026-12-08 (Xaddgx: "utilize The Dark - Hex-Sealed Fusion as a Polymerization when grabbing Soul
+  // Charge targets"): Hex and the rest of a DARK Fusion's materials come back together when that Fusion beats their best.
+  if(n==='Soul Charge'&&ownCard&&c.location===L.GRAVE){
+   const hex=grave.find(x=>name(x)===HEX),plan=hex&&effectsEnabled(p)?hexPlans(grave.filter(x=>monster(x)&&name(x)!==HEX)).filter(pl=>atk(pl.fusion)+weaponBoost(pl.fusion)>threat&&atk(pl.fusion)>Math.max(...pl.used.map(atk))).sort((a,b)=>atk(b.fusion)-atk(a.fusion))[0]:null;
+   const pair=!!plan&&(same(c,hex)||plan.used.some(u=>same(u,c)));
+   return atk(c)+(['Jinzo','Pyramid Turtle'].includes(name(c))?800:0)+(pair?2000:0);
+  }
+  if(n==='Soul Charge')return -100000;
   if(['Magical Stone Excavation','Spell Reproduction'].includes(n)&&c.location===L.GRAVE)return spellValue(c);
   if(['Night Assailant','Electromagnetic Bagworm','Dark Jeroid','Otohime','Bait Doll','Nobleman of Extermination','Double Snare'].includes(n)&&[L.MZONE,L.SZONE].includes(c.location))return ownCard?-100000:20000+value(c);
   // Gatling Dragon destroys one monster per head, ours once theirs run out: then the cheapest of ours (a Sheep Token before a

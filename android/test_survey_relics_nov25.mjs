@@ -52,7 +52,9 @@ try{
  assert.equal(direct([]),6300,'no relic: 1700 battle damage');
  assert.equal(direct(['cursed_scorching_strikes']),7150,'halved: 850');
  assert.equal(direct(['cursed_scorching_strikes','burn_proficiency']),8000-1275,'Burn Proficiency applies, as it is effect damage: 850 x1.5 = 1275');
- assert.equal(direct(['cursed_scorching_strikes','battle_proficiency']),8000-1275,'Battle Proficiency first (2550), then halved');
+ // itch.io 2026-12-07 (android/test_itch_dec7.mjs): the opponent takes effect damage instead, so changes to the battle damage
+ // they take (Battle Proficiency, Defense Proficiency, Duelist's Wager) no longer apply to it. Was 1275 (2550 halved).
+ assert.equal(direct(['cursed_scorching_strikes','battle_proficiency']),7150,'Battle Proficiency does not boost the converted damage');
  // The opponent's Battle Ox attacks you directly on turn 2: you take the full 1700, as battle damage.
  assert.equal(play(['cursed_scorching_strikes'],{parts:[place(1,OX)],turns:2,attackOn:[2]}).end[0],6300,'damage you take is unchanged');
 

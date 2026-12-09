@@ -66,7 +66,7 @@ const line=start=>{const i=src.indexOf(start);assert.ok(i>=0,start);return src.s
 const names=['legalCardActions','reactionChoices','isActivationChoice','activationDescription','chooserContext','effectChooserEntries','procedureOptions','openEffectChooser','showCardActions'];
 // realStage: mobile.js's own stageChoice (it remembers a Special Summon's card for the procedure question).
 const makeUI=(realStage=false)=>{const e={...env};if(realStage)delete e.stageChoice;const all=realStage?[...names,'stageChoice']:names;
- return new Function(...Object.keys(e),`let summonProcedure=null,stagedChoice=null,reactionGroup=null;${line('const procedureLabel=')}\n${all.map(fn).join('\n')}\nreturn {${all.join(',')},procedureLabel};`)(...Object.values(e))};
+ return new Function(...Object.keys(e),`let summonProcedure=null,stagedChoice=null,reactionGroup=null;${line('const procedureLabel=')}\n${line('const yesNoOption=')}\n${all.map(fn).join('\n')}\nreturn {${all.join(',')},procedureLabel};`)(...Object.values(e))};
 const ui=makeUI();
 const click=b=>b.onclick({stopPropagation(){}});
 const buttons=pop=>pop.children.filter(c=>c.tagName==='BUTTON');

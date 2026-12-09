@@ -4,7 +4,7 @@ const read=n=>JSON.parse(fs.readFileSync(new URL('./web/'+n+'.json',import.meta.
 const meta=read('content'),data=read('engine-data'),id=n=>meta.cards.find(c=>c.name===n).id;
 let checks=0;
 for(const p of [0,1]){
- const e=new MobileDuel(meta.cards);e.data=data;e.lp=[8000,8000];e.player=1-p;e.activeChain=[];e.events=[];e.visuals=[];e.peak={};let back=[];
+ const e=new MobileDuel(meta.cards);e.data=data;e.lp=[8000,8000];e.player=1-p;/* Their End Phase: a Set Jar of Greed is kept as bait earlier in their turn (Cats deck review, 2026-12-08). */e.phase=512;e.activeChain=[];e.events=[];e.visuals=[];e.peak={};let back=[];
  e.query=(side,loc)=>loc===L.SZONE&&side===p?back:loc===L.DECK?Array(10).fill({code:id('Battle Ox')}):[];
  const jar={code:id('Jar of Greed'),controller:p,location:L.SZONE,sequence:0,position:8};
  const chain=code=>e.onMessage({type:M.CHAINING,code,controller:p,triggering_controller:p,chain_size:e.activeChain.length+1});

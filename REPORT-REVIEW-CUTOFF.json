@@ -1,9 +1,9 @@
 {
-  "exclusiveAfter": "2026-12-01T14:07:00Z",
+  "exclusiveAfter": "2026-12-08T11:57:00Z",
   "scope": "YGO Rogue Duelist Discord messages, Flag behaviour reports and replay submission timestamps",
   "policy": "Review submissions strictly after this successful release cutoff. Refresh after every published update; older reports may reproduce approved fixes.",
-  "previous": "2026-11-30T18:55:00Z",
-  "release": "0.2.52",
+  "previous": "2026-12-07T11:28:00Z",
+  "release": "0.2.55",
   "ucRosterUpdatedAt": "2026-11-27T01:16:18.243721+00:00",
-  "note": "v0.2.52 published 2026-12-01 ~19:15 UTC. Cutoff = the last full Discord, behaviour-flag and itch.io review (Discord sync 2026-12-01 14:07Z; flags and itch comments read the same afternoon). Later messages were only skimmed (stacked cards, 16:31Z), so they get re-read."
+  "note": "v0.2.55 published 2026-12-08 ~21:00 UTC. Cutoff = the last full Discord review (export 20261208T115738, 1,889 msgs); behaviour flags (flags-20261208) and itch.io comments were read the same hour, so anything later gets re-read."
 }

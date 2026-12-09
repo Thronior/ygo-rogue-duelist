@@ -17,8 +17,15 @@ async function loadIndex(){
  if(!Array.isArray(index.versions))index={versions:[]};
  return index;
 }
+// itch.io builds pack every sheet into patch-notes/sheets.json ({"0.2.55/en": html}, index.bundled): itch refuses ZIPs
+// with 1,000+ entries and each version's 10 sheets plus folder counted (user, 2026-12-08: "keep the itch apps under 1000 files").
+let bundled=null;
 async function sheet(entry){
  const lang=entry.languages?.includes(currentLanguage())?currentLanguage():'en';
+ if(index?.bundled){
+  bundled??=fetch('patch-notes/sheets.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+  return (await bundled)[`${entry.version}/${lang}`]||'';
+ }
  try{const r=await fetch(`patch-notes/${entry.version}/${lang}.html`);if(r.ok)return r.text()}catch{}
  return '';
 }
@@ -45,7 +52,11 @@ async function show(dialog,entries,title,onClosed=null,{survey=false}={}){
 
 export async function openPatchNotes(dialog){
  const {versions}=await loadIndex();
- await show(dialog,versions,'Patch notes',null,{survey:true});
+ // The Arabic edition translates the sheets it has; older sheets stay English upstream, and the
+ // survey card is English-only, so Arabic shows just the translated release notes.
+ const arabic=currentLanguage()==='ar';
+ const entries=arabic?versions.filter(v=>v.languages?.includes('ar')):[];
+ await show(dialog,entries.length?entries:versions,'Patch notes',null,{survey:!arabic});
 }
 
 // On the main menu, when this version has notes and nothing else is open. It counts as seen only once the player

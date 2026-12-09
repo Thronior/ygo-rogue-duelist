@@ -94,6 +94,31 @@ export class TagDuel extends MobileDuel {
   state.tag.activeSeats=team===1?[this.activeSeats[1],this.activeSeats[0]]:[...this.activeSeats];
   return state;
  }
+ // Spectators (spectate-ui.js, user 2026-12-07) watch from engine side 0 and see only what is public to everyone: neither
+ // hand (card backs, counts kept), no face-down card or banished card, no Deck or Extra Deck list, no prompt, and no
+ // reward events (a spectator earns nothing). The same for Tag, PvP and 2v2 duels.
+ // hands:true (Tag rooms only; user 2026-12-08: "Spectators in tag mode should also be able to see the player hand
+ // cards") keeps the humans' hands face up: in a Tag duel the partners' hand (side 0; the CPU's stays hidden), in Tag's
+ // final 1v1 both partners' hands. The spectator's own engine replays every card already, so nothing more is sent and
+ // the players' views are unchanged. Draft, Ultimate Collector and 2v2 never pass it: a human opponent could be told.
+ spectatorSnapshot({hands=false}={}){
+  const state=this.team?this.teamSnapshot(0):this.pvp?this.pvpSnapshot(0,false):this.snapshotFor(0);
+  const hidden=c=>c&&!(c.position&5),shown=hands&&!this.team?this.humanSeats||[0]:[],reveals={};
+  for(const [p,side] of state.players.entries()){
+   // Side 1's hand shows through revealedHands, the way the duel screen draws a revealed opponent card.
+   if(shown.includes(p)){side.hand=this.query(p,L.HAND).map(c=>c&&{...c});if(p===1)for(const c of side.hand)if(c?.code)reveals['1:'+c.sequence]=c.code}
+   else side.hand=(side.hand||[]).map(c=>c?{code:0}:c);
+   for(const zone of ['monsters','spells'])side[zone]=(side[zone]||[]).map(c=>hidden(c)?{controller:c.controller,location:c.location,sequence:c.sequence,position:c.position,code:0}:c);
+   side.banished=(side.banished||[]).map(c=>hidden(c)?{code:0,position:c.position}:c);
+   delete side.extraCards;delete side.deckCards;
+  }
+  state.pending=null;delete state.tag.rewardEvents;
+  Object.assign(state.tag,{spectator:true,canRespond:false,waitingForPartner:false,waitingForOpponent:false});
+  if(state.tag.ui)state.tag.ui={...state.tag.ui,revealedHands:[reveals,{}],selectionHint:null,materialSubject:null,aiModifiers:null};
+  return state;
+ }
+ // A spectator's cues: like the opponent's in PvP, a card's identity shows only when it is public.
+ spectatorCues(cues){return cues.filter(c=>c.kind!=='reveal'||c.public===true).map(c=>c.kind==='move'?{...c,code:0}:c)}
  cuesFor(seat,cues){
   if(this.team)seat=seat>>1;
   if(!this.pvp)return cues;

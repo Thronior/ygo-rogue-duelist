@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40" role="img" aria-label="العربية">
+  <rect width="60" height="40" rx="6" fill="#176b4d"/>
+  <path d="M7 30h46" stroke="#fff" stroke-width="2" opacity=".8"/>
+  <text x="30" y="27" text-anchor="middle" fill="#fff" font-size="24" font-family="Tahoma,Arial,sans-serif">ع</text>
+</svg>

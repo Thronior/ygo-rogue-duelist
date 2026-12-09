@@ -456,7 +456,7 @@
     },
     "solo": {
       "name": "Lone Champion",
-      "price": 100,
+      "price": 70,
       "description": "While you control exactly 1 monster, it gains 200 ATK.",
       "art": "The A. Forces",
       "effect": "solo",

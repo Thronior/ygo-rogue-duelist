@@ -50,7 +50,11 @@ export function translateLine(line,table,name=()=>undefined,miss=()=>{}){
  const join=table.join??' ',parts=[];let sentence=[],ok=true,any=false;
  const flush=()=>{if(!sentence.length)return;parts.push(ok?sentence.map(s=>s.local).join(join):sentence.map(s=>s.text).join(' '));any||=ok;sentence=[];ok=true};
  for(const c of clauses(line)){
-  const local=units[c.key];
+  let local=units[c.key];
+  // A lead-in ending "," ("if you control 3 face-up "X", during your next Draw Phase: …") reads like the same clause ending
+  // ":", which the table has more often: its translation with the closing ":" made a "," (Discord 2026-12-05, Teq: a
+  // German randomized Batteryman Micro-Cell stayed English).
+  if(local===undefined&&c.key.endsWith(',')){const colon=units[c.key.slice(0,-1)+':'];if(colon!==undefined)local=colon.replace(/:$/,',').replace(/：$/,'，')}
   if(local===undefined){ok=false;miss(c.key)}
   sentence.push({text:c.text,local:local===undefined?'':fill(local,c.values,table,name)});
   if(c.end)flush();

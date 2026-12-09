@@ -11,8 +11,13 @@ def refresh(rows=None):
  if rows is None:
   config=json.loads((ROOT/'android/web/multiplayer-config.json').read_text())
   # /v2 is the current path; the legacy path still answers on a service deployed before it.
+  # The rooms Worker only answers signed official builds (multiplayer/shared/official-build.mjs; the unsigned grace
+  # period ended 2026-12-01 23:00 UTC), so send the build ID and signature the game sends (android/web/servers.js).
+  import re,urllib.parse
+  signed=re.search(r'officialBuild=\{id:"([^"]*)",sig:"([^"]*)"\}',(ROOT/'android/web/official-build.js').read_text(encoding='utf8'))
+  query='?'+urllib.parse.urlencode({'b':signed.group(1),'s':signed.group(2)}) if signed and signed.group(2) else ''
   for path in ('/v2/collector/fallen','/collector/fallen'):
-   req=urllib.request.Request(config['signalingUrl'].rstrip('/')+path,data=b'{}',headers={'Content-Type':'application/json','User-Agent':'YGO-release'})
+   req=urllib.request.Request(config['signalingUrl'].rstrip('/')+path+query,data=b'{}',headers={'Content-Type':'application/json','User-Agent':'YGO-release'})
    try:
     with urllib.request.urlopen(req,timeout=60) as response:data=json.load(response)
     break

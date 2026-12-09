@@ -25411,7 +25411,7 @@
  },
  {
   "group": "relic",
-  "en": "At the start of each Duel, add \"Sanga of the Thunder\", \"Kazejin\" and \"Suijin\" to your hand. Your \"Gate Guardian\", \"Sanga of the Thunder\", \"Kazejin\" and \"Suijin\" gain these effects, whatever else you control: When it attacks an opponent's monster, that monster's ATK becomes 0 in the Damage Step, until the End Phase. Once per turn each, during your opponent's turn, when your opponent activates a monster effect or a Spell, you can negate that effect, then return that card to the hand. Once per turn, you can Special Summon \"Gate Guardian\" from your Deck, ignoring its Summoning conditions.",
+  "en": "At the start of each Duel, add 1 \"Sanga of the Thunder\", 1 \"Kazejin\" and 1 \"Suijin\" from your Deck to your hand, except any already in your hand. Your \"Gate Guardian\", \"Sanga of the Thunder\", \"Kazejin\" and \"Suijin\" gain these effects, whatever else you control: When it attacks an opponent's monster, that monster's ATK becomes 0 in the Damage Step, until the End Phase. Once per turn each, during your opponent's turn, when your opponent activates a monster effect or a Spell, you can negate that effect, then return that card to the hand. Once per turn, you can Special Summon \"Gate Guardian\" from your Deck, ignoring its Summoning conditions.",
   "kind": "exact",
   "ctx": "text added 2026-11-18 (Jin Trio, Ultimate Gate Combination)"
  },
@@ -30844,6 +30844,1398 @@
   "en": "Replaced save kept on this device: {0}",
   "kind": "pattern",
   "ctx": "cloud-save-ui.js cloud save and this device differ (2026-12-01)"
+ },
+ {
+  "group": "ui",
+  "en": "Auto-play Destiny Duels",
+  "kind": "exact",
+  "ctx": "idle-bets.js Shadow Betting Settings › Gameplay › Auto-play Destiny Duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The CPU plays the duel for you. You still choose who your coins ride on.",
+  "kind": "exact",
+  "ctx": "idle-bets.js Shadow Betting Settings › Gameplay › Auto-play Destiny Duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The CPU duels as them, with all {0} coins you hold riding on it.",
+  "kind": "pattern",
+  "ctx": "idle-bets.js Shadow Betting Settings › Gameplay › Auto-play Destiny Duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Everything stops for one duel: you bet all the coins you hold on one of the two duelists, and the CPU plays the duel for you.",
+  "kind": "exact",
+  "ctx": "idle-bets.js Shadow Betting Settings › Gameplay › Auto-play Destiny Duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Tap the duelist you want to bet on. The CPU plays the duel.",
+  "kind": "exact",
+  "ctx": "idle-bets.js Shadow Betting Settings › Gameplay › Auto-play Destiny Duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "CPU plays {0}",
+  "kind": "pattern",
+  "ctx": "idle-bets.js Shadow Betting Settings › Gameplay › Auto-play Destiny Duels (2026-12-07)"
+ },
+ {
+  "group": "relic",
+  "en": "You can only buy 1 item from each shop stock: the first stock, and each new stock after a reroll.",
+  "kind": "exact",
+  "ctx": "Cursed Restock drawback (approved_relics.CURSED_PARTS), 2026-12-07"
+ },
+ {
+  "group": "relic",
+  "en": "You get 2 free rerolls per shop. You can only buy 1 item from each shop stock: the first stock, and each new stock after a reroll.",
+  "kind": "exact",
+  "ctx": "relic text (approved_relics.py cursed_restock), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Cursed Restock: you can only buy 1 item from each shop stock.",
+  "kind": "exact",
+  "ctx": "shop refusal (campaign_expansion.buy, mobile.js select-purchase), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "{0} / {1} cards unregistered",
+  "kind": "pattern",
+  "ctx": "mobile.js inspectPack registration line (Discord 2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Odds per 9-card pack, rounded",
+  "kind": "exact",
+  "ctx": "mobile.js inspectPack registration line (Discord 2026-12-07)"
+ },
+ {
+  "group": "relic",
+  "en": "Whenever you pay LP for an Archfiend card, recover twice the amount paid. If \"Pandemonium\" prevents an Archfiend monster’s Standby Phase cost, recover twice the prevented amount. Each Archfiend monster you control gains 400 ATK for each Archfiend monster you control, including itself.",
+  "kind": "exact",
+  "ctx": "fused relic effect (terrorking_magnus), Pandemonium refund 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "{0} / {1} discovered",
+  "kind": "pattern",
+  "ctx": "mobile.js Collection › Relics fused relic count (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Not discovered yet",
+  "kind": "exact",
+  "ctx": "mobile.js Collection › Relics undiscovered fused relic (title) (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "New run",
+  "kind": "exact",
+  "ctx": "mobile.js new-run dialog title (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "or",
+  "kind": "exact",
+  "ctx": "mobile.js new-run dialog divider between Easy mode and a normal run (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Start a normal run",
+  "kind": "exact",
+  "ctx": "mobile.js new-run dialog main button (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Disables all unlocks and achievements",
+  "kind": "exact",
+  "ctx": "mobile.js new-run dialog line under Easy mode (shown in capitals) (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "You're about to play on Easy mode. All unlocks and achievements are disabled on Easy mode. Continue?",
+  "kind": "exact",
+  "ctx": "mobile.js Easy mode confirmation (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Watch",
+  "kind": "exact",
+  "ctx": "room-list.js tag on a full or running room (spectate it) (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Watching",
+  "kind": "exact",
+  "ctx": "spectate-ui.js spectator screen heading and the duel tag (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Leave",
+  "kind": "exact",
+  "ctx": "spectate-ui.js button that stops spectating (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "VS",
+  "kind": "exact",
+  "ctx": "spectate-ui.js between the two sides (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Room {0}",
+  "kind": "pattern",
+  "ctx": "spectate-ui.js header: the room code being watched (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "This room is full. Watching it instead.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js a join of a full or running room became spectating (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "You are watching this match.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js refusal when a spectator tries a player action (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Spectators see the field, not the players' hands.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js note on the spectator screen (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "This room already has the most spectators it can take. Try again later.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js spectator cap reached (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "This room runs a different version of the game or different mods, so it cannot be watched here. Update or refresh the game, then try again.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js the host plays another build or other mods (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "This match has ended.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js and rooms Worker: the watched match is over (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "This duel cannot be shown here.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js the duel could not be replayed (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Room unavailable.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js and rooms Worker: the room is gone (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Connecting to the room…",
+  "kind": "exact",
+  "ctx": "spectate-ui.js status while the spectator connects (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Waiting for the host to connect…",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Tag status while the host is away (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are in the lobby.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Tag status between duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are in the shop.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Tag status between duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are choosing their next opponent.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Tag status between duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The run is over.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Tag status at the end of the run (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are between duels. The next duel will appear here.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Tag status between duels (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are getting ready.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Draft/Collector status in the lobby (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are building their decks.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Draft status while drafting (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are choosing relics and packs.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Draft status while picking (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The players are getting ready for the next duel.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Draft/Collector status while siding (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "The match is decided. The players are choosing whether to go on.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js Draft/Collector status after a decided match (2026-12-07)"
+ },
+ {
+  "group": "ui",
+  "en": "Rogue Duelist Logo",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Rogue Duelist Logo (Pikeru)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Anime Back",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Obelisk Card Back",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Slifer Card Back",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Ra Card Back",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "DARK Attribute",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "LIGHT Attribute",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "EARTH Attribute",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "WATER Attribute",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "FIRE Attribute",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "WIND Attribute",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Book of Eclipse",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Book of Lunar Eclipse",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Doitsu",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Soitsu",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Treaty on Uniform Nomenclature",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Triggered Summon",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Cosmos Channeling",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Law of the Cosmos",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Eye of Illusion",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Witness of the Dragon Destroyer",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Sentence of Doom",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Penguin Soljersey",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Cannon Soljersey",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Bean Soljersey",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Heart of Gaia",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Comrade Swordsman of Landstar",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Gadget Trio",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Reshef the Dark Being",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Unlocked from the start.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Rogue Duelist (Purple)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Rogue Duelist (Red)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Rogue Duelist (Checkered)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Manga Back (Blue)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Manga Back (Magenta)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Manga Back (Yellow)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Manga Back (Grey)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Manga Back (Brown)",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 run before beating the first boss.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 2 runs before beating the first boss.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 3 runs before beating the first boss.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 5 runs before beating the first boss.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 7 runs before beating the first boss.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 10 runs before beating the first boss.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss once.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 3 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 5 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 7 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 10 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 13 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 16 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 20 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 25 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 30 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 40 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the first boss 50 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the second boss once.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the second boss twice.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the second boss 5 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the final boss once.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the final boss twice.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Beat the final boss 5 times.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Alister.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Alister.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Animal March.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Animal March.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Animal March.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Animal March.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Arkana.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Arkana.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Bandit Keith.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Bonz.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Bonz.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Crump.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Crump.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Dark Magician.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Darkbishop Archfiend.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Darkbishop Archfiend.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Darkbishop Archfiend.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Espa Roba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Espa Roba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Espa Roba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Gozaburo Kaiba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Guardian Angel Joan.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Harpie Lady Sisters.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Ishizu Ishtar.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Joey Wheeler.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Joey Wheeler.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Joey Wheeler.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Joey Wheeler.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Joey Wheeler.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Johnny Steps.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Johnson.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Kemo.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Kemo.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Kisara.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Kisara.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Lumis and Umbra.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Lumis and Umbra.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Mahad.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Mai Valentine.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Mai Valentine.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Mai Valentine.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Mako Tsunami.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Mako Tsunami.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Mako Tsunami.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Maximillion Pegasus.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Maximillion Pegasus.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Maximillion Pegasus.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Mokuba Kaiba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Mushroom Man.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Mushroom Man.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Nezbitt.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Noah Kaiba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Ojama King.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against PaniK.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against PaniK.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against PaniK.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Paul McGregor.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Rex Raptor.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Rex Raptor.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Rex Raptor.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Seeker.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Seeker.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Seto Kaiba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Seto Kaiba.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Shimon Muran / Simon.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Shimon Muran / Simon.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Siegfried von Schroeder.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Strings.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Tea Gardner.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Tea Gardner.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Tea Gardner.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Tea Gardner.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Tea Gardner.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against The Vagabond.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Thestalos.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Tristan Taylor.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 1 duel against Tristan Taylor.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Valon.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Weevil Underwood.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Weevil Underwood.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Yami Bakura.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Yami Bakura.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Yami Marik.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Yami Yugi.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Yami Yugi.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Yami Yugi.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Lose 1 duel against Yugi Muto.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 2 duels against Yugi Muto.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Yugi Muto.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 5 duels against Yugi Muto.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 10 duels against Yugi Muto.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "Win 3 duels against Zorc Necrophades.",
+  "kind": "exact",
+  "ctx": "Deds' card sleeve name or unlock condition (Cosmetics, Achievements), 2026-12-07"
+ },
+ {
+  "group": "ui",
+  "en": "LV Monsters",
+  "kind": "exact",
+  "ctx": "pack-summary.js archetype name for the LV monsters (pack summary, \"Showing only\" chip) (2026-12-08)"
+ },
+ {
+  "group": "ui",
+  "en": "Saving your progress to the cloud…",
+  "kind": "exact",
+  "ctx": "mobile.js closeGame toast while the cloud save uploads before closing (2026-12-08)"
+ },
+ {
+  "group": "ui",
+  "en": "Your progress is saved on this device, but cloud save could not upload it yet. Stay online and press ✕ again before you close this tab.",
+  "kind": "exact",
+  "ctx": "mobile.js closeGame toast when the cloud upload failed (2026-12-08)"
+ },
+ {
+  "group": "relic",
+  "en": "Stampede",
+  "kind": "exact",
+  "ctx": "relic name (stampede)"
+ },
+ {
+  "group": "relic",
+  "en": "Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.",
+  "kind": "exact",
+  "ctx": "relic effect (stampede)"
+ },
+ {
+  "group": "relic",
+  "en": "Mimicry",
+  "kind": "exact",
+  "ctx": "relic name (mimicry)"
+ },
+ {
+  "group": "relic",
+  "en": "Once per turn: You can target 1 Reptile monster you control and 1 monster in either GY; until the end of this turn, that Reptile monster's name and original ATK/DEF become the same as that monster's.",
+  "kind": "exact",
+  "ctx": "relic effect (mimicry)"
+ },
+ {
+  "group": "relic",
+  "en": "Cold Blood",
+  "kind": "exact",
+  "ctx": "relic name (cold_blood)"
+ },
+ {
+  "group": "relic",
+  "en": "While a Field Spell is face-up on the field, Reptile monsters you control are also treated as each Type that Field Spell gives ATK/DEF to, and gain 300 ATK/DEF.",
+  "kind": "exact",
+  "ctx": "relic effect (cold_blood)"
+ },
+ {
+  "group": "relic",
+  "en": "Pack of Tyrants",
+  "kind": "exact",
+  "ctx": "relic name (pack_of_tyrants)"
+ },
+ {
+  "group": "relic",
+  "en": "Dinosaur monsters you control gain 600 ATK. If a Dinosaur monster you control destroys an opponent's monster by battle: You can Special Summon 1 Level 4 or lower Dinosaur monster from your hand. Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.",
+  "kind": "exact",
+  "ctx": "relic effect (pack_of_tyrants)"
+ },
+ {
+  "group": "relic",
+  "en": "Perfect Adaptation",
+  "kind": "exact",
+  "ctx": "relic name (perfect_adaptation)"
+ },
+ {
+  "group": "relic",
+  "en": "Reptile monsters you control gain 600 ATK, and are also treated as every Type and Attribute. Once per turn: You can target 1 monster in either GY; the names, Levels, and original ATK/DEF of all Reptile monsters you control become the same as that monster's.",
+  "kind": "exact",
+  "ctx": "relic effect (perfect_adaptation)"
+ },
+ {
+  "group": "character",
+  "en": "Cold-Blooded Survivors",
+  "kind": "exact",
+  "ctx": "variant title of Rex Raptor"
+ },
+ {
+  "group": "ui",
+  "en": "Spectators see the field and the players' hands.",
+  "kind": "exact",
+  "ctx": "spectate-ui.js note on the Tag spectator screen (2026-12-08)"
+ },
+ {
+  "group": "ui",
+  "en": "Team",
+  "kind": "exact",
+  "ctx": "online-chat.js: the Team/All switch label in 2v2 Draft chat, and the [Team] tag on a team-only line (2026-12-08)"
+ },
+ {
+  "group": "ui",
+  "en": "Spectator",
+  "kind": "exact",
+  "ctx": "online-chat.js: the [Spectator] tag before a spectator's number on a chat line and on its Mute button (2026-12-08)"
+ },
+ {
+  "group": "ui",
+  "en": "Message your team",
+  "kind": "exact",
+  "ctx": "online-chat.js: chat text box placeholder while the Team switch is on (2v2 Draft) (2026-12-08)"
+ },
+ {
+  "group": "ui",
+  "en": "Who sees your message: everyone (All) or only your partner (Team)",
+  "kind": "exact",
+  "ctx": "online-chat.js: tooltip of the Team/All switch; the words in brackets match the switch labels (2026-12-08)"
+ },
+ {
+  "group": "ui",
+  "en": "Can be activated now",
+  "kind": "exact",
+  "ctx": "mobile.js duel relic bar: tooltip and label of a relic the player can activate now (2026-12-08)"
+ },
+ {
+  "group": "curse",
+  "en": "Time Limit",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "curse",
+  "en": "Junk",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "curse",
+  "en": "Tribute Payment",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "curse",
+  "en": "You must Tribute 1 additional monster to Tribute Summon or Tribute Set a monster.",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "curse",
+  "en": "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 20 turns have passed (counting that turn as the 1st turn), they win the Duel.",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "curse",
+  "en": "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 20 turns have passed (counting that turn as the 6th turn), they win the Duel.",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "curse",
+  "en": "At the start of the Duel, shuffle 5 random cards from the Stinkers pack into your Deck. They are only in your Deck for this Duel.",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "curse",
+  "en": "At the start of the Duel, shuffle 10 random cards from the Stinkers pack into your Deck. They are only in your Deck for this Duel.",
+  "kind": "exact",
+  "ctx": "boss curse text added 2026-12-08"
+ },
+ {
+  "group": "ui",
+  "en": "A Plant deck whose Dandylion and Scapegoat Tokens feed Horn of Heaven, Share the Pain and Creature Swap, while The World Tree grows.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-08 (new opponents)"
+ },
+ {
+  "group": "ui",
+  "en": "Rescue Cat and Last Will fetch Hand of Nephthys to call Sacred Phoenix of Nephthys, while The Seal of Orichalcos clears the field around it.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-08 (new opponents)"
+ },
+ {
+  "group": "ui",
+  "en": "A banishing deck: D.D. Warrior Lady, Bottomless Trap Hole and Nobleman of Crossout remove monsters, Soul Absorption gains LP from it, and Dimension Fusion brings the banished back.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-08 (new opponents)"
+ },
+ {
+  "group": "ui",
+  "en": "The Creator and The Creator Incarnate bring fallen monsters back, while Metamorphosis turns Fusilier Dragon into Twin-Headed Thunder Dragon.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-08 (new opponents)"
+ },
+ {
+  "group": "ui",
+  "en": "Cats Chasing a Bird",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-08 (new opponents)"
  },
  {
   "group": "ui",

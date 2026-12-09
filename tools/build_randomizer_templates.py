@@ -64,7 +64,12 @@ SETUP_ONLY={'wave_motion_counter','breaker_place_counter','hannibal_counter_setu
  'blast_with_chain_destroyed',
  # "When this card leaves the field, destroy the monster it Special Summoned" without the effect that Special Summons
  # it (500-card review, Nov 24)
- 'ninjitsu_transform_leave_destroy'}
+ 'ninjitsu_transform_leave_destroy',
+ # Dec 7 splits: Tiki Curse's "If another Trap Monster battles" stays with its Trap Monster Summon; counters and
+ # marks only its own card places (Spell Counters on a draw or a resolved Spell, "place 1 counter on this card",
+ # Revival Jam's mark) and the conditions that read them
+ 'trap_monster_battle_destroy','place_counter_self','spell_counter_on_opp_draw','spell_counter_on_spell_resolve',
+ 'marked_for_revival','self_spell_counters'}
 READS_COST=re.compile(r'for this effect|for the cost|that many|the (?:discarded|Tributed|banished|sent|paid)\b|as many',re.I)
 DCATS=('conds','costs','acts','limits','others')
 # Archetypes (user, Nov 19): a piece that names an archetype ("Archfiend monster", "'Gravekeeper's' monster", or an
@@ -174,6 +179,12 @@ def build_deck(cards,named):
    if pinned:
     if all(ok(cat,p) for cat in DCATS for p in e.get(cat,[])):sh['an'].append({x:[markar(x,mark(p)) for p in e.get(x,[])] for x in DCATS}|{'kind':e['kind'],'whole':True})
     else:excluded['effect of a card with a setup piece, naming a real card']+=1
+    continue
+   # a die whose results name its card's own actions (Dec 7 splits: Dicephoon's "1: You take 1000 damage. 2-4: ...")
+   # stays whole with them: dealt alone its bands named actions the card was not dealt
+   if any(p.get('k')=='dice_branch' and p.get('bands') for p in e.get('others',[])):
+    if all(ok(cat,p) for cat in DCATS for p in e.get(cat,[])):sh['an'].append({x:[markar(x,mark(p)) for p in e.get(x,[])] for x in DCATS}|{'kind':e['kind'],'whole':True})
+    else:excluded['whole effect naming a real card or turned off']+=1
     continue
    if any(p['k'] not in SHUFFLED_RULES and (p['k'] in LUA_RULES or SENTENCE.match(R.ACTS.get(p['k'],R.AURAS.get(p['k'],{})).get('text',''))) for p in e['acts']):
     if all(ok(cat,p) for cat in DCATS for p in e.get(cat,[])):

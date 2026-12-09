@@ -36,7 +36,7 @@ ok(not campaign_expansion.shop_relic_eligible(run,'jin_trio'),'no trio card in t
 run['pool'].append(trio[1]);run['selected'].append(len(run['pool'])-1)
 ok(campaign_expansion.shop_relic_eligible(run,'jin_trio'),'Kazejin in the Deck: offered')
 
-# The fused relic adds a missing trio card to the Duel's Deck, so its opening can hand all three over.
+# The fused relic takes only the Deck's own trio cards: none is added to the Duel's Deck (user, 2026-12-07).
 def duel_lua(artifacts):
  run=g.new_run(0,random.Random(2));run['artifacts']+=artifacts
  run['pool']=[c for c in run['pool'] if c not in trio]
@@ -46,7 +46,7 @@ def duel_lua(artifacts):
  g.prepare_duel(run,random.Random(4))
  return (g.RUNTIME/'puzzles/shadow-run.lua').read_text(encoding='utf8')
 lua=duel_lua(['ultimate_gate_combination'])
-ok(all(f'Debug.AddCard({cid},0,0,LOCATION_DECK' in lua for cid in trio),'the fusion puts Sanga, Kazejin and Suijin in the Deck')
+ok(not any(f'Debug.AddCard({cid},0,0,LOCATION_DECK' in lua for cid in trio),'the fusion adds no Sanga, Kazejin or Suijin to a Deck without them')
 ok(not any(f'Debug.AddCard({cid},0,0,LOCATION_DECK' in duel_lua(['jin_trio']) for cid in trio),'Jin Trio adds no cards')
 
 # Translations.

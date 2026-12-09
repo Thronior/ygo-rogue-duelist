@@ -29,4 +29,6 @@ def entries(profile=None):
   kind,key=row['id'].split(':',1)
   if kind in ('sleeve','feature'):continue
   row['image']=CHARACTERS[int(key)]['sprite'] if kind=='character' else 'packs/'+key+'.jpg' if kind=='pack' else 'cards/'+str(game.BY_NAME[key]['id'] if key in game.BY_NAME else key)+'.jpg'
+ import mod_hooks
+ rows+=mod_hooks.achievements(p)
  return rows

@@ -6,6 +6,7 @@ import {CollectorUI} from './collector-ui.js';
 import {ownedBefore} from './pack-opening.js';
 import {validateDraftDeck,randomAllowance,isRandomId,roomSize,teamOf,teamSeats,duelOrder} from './collector-rules.js';
 import {replayVersion} from './replay-version.js';
+import {roomVersion} from './mod-loader.js';
 import {relicImage,relicArtwork} from './ui-art.js';
 import {relicCard} from './relic-inspect.js';
 import {deckKindsMarkup,extraDeckMarkup} from './deck-counts.js';
@@ -80,7 +81,7 @@ export class DraftUI extends CollectorUI {
  // How a seat reads from here: you, your partner, or an opponent (by name in 2v2).
  who(i,r=this.room){if(i===this.seat)return 'You';if(r?.size!==4)return 'Your opponent';return (teamOf(r,i)===this.myTeam(r)?'Your partner':r.players[i]?.name)||'An opponent';}
  async initialize(){const config=await fetch('./multiplayer-config.json').then(r=>r.json());this.endpoint=config.signalingUrl.replace(/\/$/,'');const raw=localStorage.getItem(this.storageKey);if(!raw){this.resetSelection();return;}try{this.duelist=JSON.parse(raw);}catch{this.resetSelection();return;}this.restoring=true;try{const result=await this.api('poll');if(!result.room||result.room.phase==='complete'||result.room.cancelled){this.resetSelection();return;}await this.accept(result);this.schedule();}catch(error){if(error.status===400){this.resetSelection();return;}this.mode='reconnect';this.status=error.status===426?error.message:'Unable to check your saved room. Retry when connected.';this.render();}finally{this.restoring=false;}}
- async api(op,body={}){const response=await fetch(`${this.endpoint}/v2/draft/${op}`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:this.duelist.id,token:this.duelist.token,version:replayVersion,net:3,draft:DRAFT_PROTOCOL,...(this.sleeve?{sleeve:this.sleeve()}:{}),...body},(_,v)=>typeof v==='bigint'?{__bigint:String(v)}:v),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok){const error=Error(result.error||'Draft service unavailable.');error.status=response.status;throw error;}return result;}
+ async api(op,body={}){const response=await fetch(`${this.endpoint}/v2/draft/${op}`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:this.duelist.id,token:this.duelist.token,version:roomVersion(replayVersion),net:3,draft:DRAFT_PROTOCOL,...(this.sleeve?{sleeve:this.sleeve()}:{}),...body},(_,v)=>typeof v==='bigint'?{__bigint:String(v)}:v),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok){const error=Error(result.error||'Draft service unavailable.');error.status=response.status;throw error;}return result;}
  async sync(result){this.duelist={...this.duelist,...result.record};await this.addRandomCards(result);this.data={duelists:[this.duelist]};this.save();}
  // Random Pack boosters (2026-11-16): the Worker sends seeds only. Both players' cards are built here from the room's
  // seeds (random_cards.draft_cards), the same way on both devices, then join this player's pool and packs.
@@ -241,7 +242,7 @@ export class DraftUI extends CollectorUI {
    this.starterMissing=starters&&this.room&&!this.room.starterRelics?this.room.code:null;if(this.starterMissing)this.render();
    this.schedule();return;
   }
-  if(action==='join-room'){await this.accept(await this.api('join',{code:document.getElementById('collector-code').value}));this.schedule();return;}
+  if(action==='join-room'){const result=await this.api('join',{code:document.getElementById('collector-code').value,watch:true});if(this.spectate(result.spectate,true))return;await this.accept(result);this.schedule();return;}
   if(action==='packs'){const key=this.packsKey(),packs=(this.duelist.packs||[]).map((cards,i)=>({id:this.duelist.packIds[i],cards}));this.closePacks?.();this.closePacks=this.packCloser(this.openPacks(packs,()=>{this.closePacks=null;if(!this.alive||this.room?.phase!=='drafting')return;this.duelist.packsFinishedRoom=key;this.save();this.enqueue(()=>this.action('edit'));},ownedBefore(this.duelist.pool,packs)));return;}
   if(action==='choose-relic'||action==='choose-pack'){if(this.mode!=='picking'||Date.now()-(this.heldAt||0)<700)return;this.choice??={};this.choice[action==='choose-relic'?'relic':'pack']=+el.dataset.index;this.render();return;}
   if(action==='inspect-relic'){this.inspectRelic(el.dataset.relic);return;}

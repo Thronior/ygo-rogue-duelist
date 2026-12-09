@@ -1,4 +1,17 @@
 export const cardImages=new Map();
+// A fresh download that is plainly a whole image needs no decode (perf, 2026-12-08: decoding each of ~2,200 images was a
+// large part of a first web visit's art step). True only when the bytes prove a complete file: a WebP whose RIFF size
+// matches, a JPEG that ends with its end-of-image marker, a PNG that ends with its IEND chunk. Anything else (an HTML
+// error page, a cut-off file, an unknown format) gets the full decode as before.
+export async function completeImage(blob){
+ if(!blob?.slice||blob.size<16)return false;
+ const head=new Uint8Array(await blob.slice(0,12).arrayBuffer()),tail=new Uint8Array(await blob.slice(blob.size-12).arrayBuffer());
+ const text=(a,from,to)=>String.fromCharCode(...a.subarray(from,to));
+ if(text(head,0,4)==='RIFF'&&text(head,8,12)==='WEBP')return (head[4]|head[5]<<8|head[6]<<16|head[7]<<24)>>>0===blob.size-8;
+ if(head[0]===0xff&&head[1]===0xd8&&head[2]===0xff)return tail[10]===0xff&&tail[11]===0xd9;
+ if(head[0]===0x89&&text(head,1,4)==='PNG')return text(tail,4,8)==='IEND';
+ return false;
+}
 // Keep stable URLs, not a second in-memory copy of every card's artwork.
 // Installed web builds serve these URLs from the offline service-worker cache.
 export async function preloadCards(cards,onProgress,{fetchImage=fetch,validateImage=async url=>{
@@ -41,7 +54,7 @@ export async function preloadCards(cards,onProgress,{fetchImage=fetch,validateIm
    const retained=!cached&&cache?response.clone():null;
    const blob=await response.blob();bytes+=blob.size;
    // Only previously decoded, validated artwork enters the persistent cache.
-   if(!cached&&!trusted){url=makeURL(blob);await validateImage(url);revokeURL(url);url=null;}
+   if(!cached&&!trusted&&!await completeImage(blob)){url=makeURL(blob);await validateImage(url);revokeURL(url);url=null;}
    if(retained)await cache.put(path,retained).catch(()=>{});
   }
   cardImages.set(id,path);loaded++;

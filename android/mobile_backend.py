@@ -248,6 +248,9 @@ def dispatch(raw):
   for cid,player,location in re.findall(r'Debug.AddCard\((\d+),(\d),\d,(LOCATION_\w+),',lua):groups.setdefault((int(player),location),[]).append(int(cid))
   info=re.findall(r'Debug.SetPlayerInfo\((\d),(\d+),(\d+),1\)',lua)
   run['mobile_duel']=dict(deck=groups.get((0,'LOCATION_DECK'),[]),enemy=groups.get((1,'LOCATION_DECK'),[]),extra=groups.get((0,'LOCATION_EXTRA'),[]),enemyExtra=groups.get((1,'LOCATION_EXTRA'),[]),lp=int(info[0][1]),enemyLP=int(info[1][1]),draw=int(info[0][2]),enemyDraw=int(info[1][2]),seed=random.randrange(1,2**31),responses=[],passives=passives.script(run))
+  # A mod's duel rules may pick Master Rule 2 (mod_hooks.master_rule); the client passes it to the engine.
+  import mod_hooks
+  if mod_hooks.master_rule(run):run['mobile_duel']['rules']=mod_hooks.master_rule(run)
  elif action=='response':
   wrapped=isinstance(value,dict) and 'response' in value
   response=value['response'] if wrapped else value
@@ -260,6 +263,11 @@ def dispatch(raw):
   return partial(persist=True)
  elif action=='finish':
   result=dict(protocol=1,id=run['duel']['id'],winner=value['winner'],lp=value['lp'],reason=value.get('reason',0),events=value.get('events',[]))
+  # Run card "Run time" (Discord 2026-12-08, thewildlink): the client's active playtime since the last finished duel
+  # (android/web/run-playtime.js), not the wall clock between the run's start and end. At most a day per duel. A run that
+  # had finished duels before this existed is not counted (it would show only part of its time).
+  played=value.get('active_seconds');played=int(played) if type(played) in (int,float) and 0<played<=86400 else 0
+  if 'active_seconds' in run or not run.get('timeline'):run['active_seconds']=int(run.get('active_seconds') or 0)+played
   g.finish_duel(run,result);run.pop('mobile_duel',None)
   if run.get('secret_challenge')=='relicless':
    import secret_challenge

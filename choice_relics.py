@@ -65,7 +65,8 @@ def pick_card(run,cid):
 def change_name(run,setcode):
  setcode=int(setcode)
  if run.get('name_change_picks',0)<=0:raise ValueError('No Name Changer choice is waiting.')
- if setcode not in {a['setcode'] for a in archetypes()}:raise ValueError('Unknown archetype.')
+ # Only archetypes with support in the game (tools/generate_archetypes.py; Voidmaster94 on itch, user 2026-12-07).
+ if setcode not in {a['setcode'] for a in archetypes() if a.get('name_changer',True)}:raise ValueError('Unknown archetype.')
  run['name_change_picks']-=1;run.setdefault('name_changes',[]).append(setcode)
  return setcode
 

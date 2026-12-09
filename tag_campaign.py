@@ -99,10 +99,12 @@ class TagCampaign:
   # The shared shop weighs relics and singles by both Decks (user, 2026-11-13): the teammate's live run rides along.
   import relic_affinity
   old_partner=relic_affinity.TAG_PARTNER;players=getattr(self,'players',[]);relic_affinity.TAG_PARTNER=players[1-seat] if len(players)==2 else None
+  # The teammate's profile too, for checks keyed to what their character has beaten (random_cards.allowed; user 2026-12-07).
+  old_partner_profile=relic_affinity.TAG_PARTNER_PROFILE;relic_affinity.TAG_PARTNER_PROFILE=self.profiles[1-seat] if len(players)==2 else None
 
   try:yield
 
-  finally:storage.profile,storage.write,game.RUNTIME=old_profile,old_write,old_runtime;relic_affinity.TAG_PARTNER=old_partner
+  finally:storage.profile,storage.write,game.RUNTIME=old_profile,old_write,old_runtime;relic_affinity.TAG_PARTNER=old_partner;relic_affinity.TAG_PARTNER_PROFILE=old_partner_profile
 
  def leave_shop(self):
 
@@ -627,7 +629,8 @@ class TagCampaign:
 
   if offer and any(k in ar.REMOVED for k in offer['options']):
 
-   cursed_relics.create_offer(self.players[0],self.rng);self.shared['cursed_offer']=deepcopy(self.players[0].get('cursed_offer'));self.sync()
+   with self.scope(0):cursed_relics.create_offer(self.players[0],self.rng)
+   self.shared['cursed_offer']=deepcopy(self.players[0].get('cursed_offer'));self.sync()
 
   # Saves from before the shared opponent screen hold a different list per player: draw one shared list again.
   if self.phase=='draft' and self.players[0].get('routes')!=self.players[1].get('routes'):self.ready=[False,False];self.routes()

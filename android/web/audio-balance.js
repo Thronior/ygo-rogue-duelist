@@ -1,4 +1,4 @@
-import {assetURL,originalAssetPath} from './startup-assets.js';
+import {assetURL,originalAssetPath,fetchedMediaURL} from './startup-assets.js';
 import {audioGains} from './audio-gains.js';
 // Master Volume (Settings › Sound, user 2026-11-14) scales everything after the compressor, so every slider below it
 // keeps its own balance. Without Web Audio it scales the element volume instead.
@@ -12,8 +12,48 @@ export function setMasterVolume(percent){const n=Number(percent);masterLevel=Num
 try{if(globalThis.navigator?.audioSession)navigator.audioSession.type='ambient'}catch{}
 export function setAudioSilent(on){silent=!!on;if(silent)context?.suspend().catch(()=>{});else resume();}
 const quiet=new WeakSet();
+// WebKitGTK: the Linux app (ygo://, ShadowDesktop.platform 'linux') and Linux WebKit browsers. GitHub #2 (Linux app):
+// - play() right after load() (readyState 0) started a reused sound element with a harsh beep; waiting for
+//   canplaythrough removed it (confirmed by the reporter). An element that is already loaded still starts at once.
+// - <audio> cannot load from the app's ygo:// scheme at all (music never played), so the file is fetched and played
+//   from a blob: URL (startup-assets.js fetchedMediaURL).
+// Android, Windows and other browsers keep the direct play().
+const ua=String(globalThis.navigator?.userAgent||''),linuxApp=globalThis.location?.protocol==='ygo:';
+const webkitGtk=linuxApp||globalThis.ShadowDesktop?.platform==='linux'||/\bLinux\b/.test(ua)&&/AppleWebKit/.test(ua)&&!/Android|Chrom|Edg\//.test(ua);
+const waiting=new WeakMap(),fetchedUsers=new Set(),fetchTracked=new WeakSet(),LOAD_WAIT_MS=1500;
+const fetchedInUse=url=>{for(const ref of fetchedUsers){const el=ref.deref();if(!el)fetchedUsers.delete(ref);else if(el.src===url)return true}return false};
+// Resolves on canplaythrough, or after LOAD_WAIT_MS (then play() starts as it used to).
+function canPlayThrough(el){return new Promise((resolve,reject)=>{
+ const done=error=>{clearTimeout(timer);el.removeEventListener('canplaythrough',ok);el.removeEventListener('error',fail);if(error)reject(error);else resolve()};
+ const ok=()=>done(),fail=()=>done(el.error||Error('Audio could not load')),timer=setTimeout(ok,LOAD_WAIT_MS);
+ el.addEventListener('canplaythrough',ok);el.addEventListener('error',fail);
+})}
+// A pause() or a newer play() of another source drops the wait (waiting no longer holds this entry).
+async function playWhenLoaded(el,entry,start){
+ const current=()=>waiting.get(el)===entry;
+ try{
+  if(linuxApp&&/^ygo:/i.test(el.src)){
+   const url=await fetchedMediaURL(el.src,originalPathsKey(new URL(el.src).pathname),fetchedInUse);if(!current())return;
+   if(!fetchTracked.has(el)){fetchTracked.add(el);fetchedUsers.add(new WeakRef(el))}
+   entry.url=url;el.src=url;el.load();
+  }
+  if(el.readyState<4)await canPlayThrough(el);
+ }catch(error){if(current())waiting.delete(el);throw error}
+ if(!current())return;waiting.delete(el);return start();
+}
 // Sound elements set to 0 (by their slider or Master Volume) never start; videos are muted and unaffected.
-if(globalThis.HTMLMediaElement){const elementPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(silent&&!(this instanceof HTMLVideoElement)||quiet.has(this)){this.pause();return Promise.resolve()}return elementPlay.call(this)}}
+if(globalThis.HTMLMediaElement){
+ const elementPlay=HTMLMediaElement.prototype.play,elementPause=HTMLMediaElement.prototype.pause;
+ const blocked=el=>silent&&!(el instanceof HTMLVideoElement)||quiet.has(el);
+ HTMLMediaElement.prototype.play=function(){if(silent&&!(this instanceof HTMLVideoElement)||quiet.has(this)){this.pause();return Promise.resolve()}
+  if(!webkitGtk||this instanceof HTMLVideoElement)return elementPlay.call(this);
+  const pending=waiting.get(this);if(pending&&(pending.src===this.src||pending.url===this.src))return pending.promise;
+  if(this.readyState>=4&&!(linuxApp&&/^ygo:/i.test(this.src)))return elementPlay.call(this);
+  const entry={src:this.src};waiting.set(this,entry);
+  return entry.promise=playWhenLoaded(this,entry,()=>blocked(this)?Promise.resolve():elementPlay.call(this));
+ };
+ if(webkitGtk)HTMLMediaElement.prototype.pause=function(){waiting.delete(this);return elementPause.call(this)};
+}
 export function masterOutputLevel(){return out?out.gain.value:masterLevel}
 export function audioEngineState(){return context?.state||'none'}
 const voices=new WeakMap();
@@ -42,7 +82,12 @@ export function balancedVolume(audio,slider,emphasis=1){
  if(volume*masterLevel<=0){quiet.add(audio);if(!audio.paused)audio.pause();return}
  quiet.delete(audio);
  try{
-  const ctx=graph();if(!ctx)throw Error('Web Audio unavailable');
+  // GitHub #5 (Linux app): WebKitGTK aborted in its Web Audio thread ("The game page crashed", Bluetooth output; not
+  // with Master Volume 0, which suspends Web Audio). Its riskiest part is the GStreamer-to-Web-Audio bridge of
+  // createMediaElementSource, which the audio thread reads while each pause or new source tears a pipeline down. On
+  // WebKitGTK sound elements play on their own at element volume (Master Volume included); decoded effects still
+  // use Web Audio.
+  const ctx=webkitGtk?null:graph();if(!ctx)throw Error('Web Audio unavailable');
   let voice=voices.get(audio);
   if(!voice){
    const source=ctx.createMediaElementSource(audio),gain=ctx.createGain();voice={source,gain,connected:false};voices.set(audio,voice);

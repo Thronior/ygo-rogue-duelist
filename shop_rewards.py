@@ -281,7 +281,14 @@ CORE_WORDS={'harpie':('Harpie',),'darkscorpion':('Dark Scorpion',),'amazoness':(
  'toon':('Toon',),'jar':('Jar','Pot'),'blueeyes':('Blue-Eyes',),'chaos':('Chaos','Black Luster'),'ojama':('Ojama',)}
 CORE_PATTERNS={key:re.compile(r'\b(?:'+'|'.join(re.escape(w) for w in words)+r')\b') for key,words in CORE_WORDS.items()}
 CORE_QUOTED={key:re.compile(r'"(?:'+'|'.join(re.escape(w) for w in words)+r')\b') for key,words in CORE_WORDS.items()}
-CORE_EXTRA={'darkscorpion':{'Don Zaloog'},'exodia':EXODIA_SET|{'Exxod, Master of The Guard'},'toon':{'Comic Hand'},'guardian':GUARDIAN_ARCHETYPE}
+# Arsenal Summoner searches the Guardians (relic audit, user 2026-12-07); Guardian Arsenal already counted it.
+CORE_EXTRA={'darkscorpion':{'Don Zaloog'},'exodia':EXODIA_SET|{'Exxod, Master of The Guard'},'toon':{'Comic Hand'},'guardian':GUARDIAN_ARCHETYPE|{'Arsenal Summoner'}}
+# Official archetype set codes that add members whose English names lack the word (relic audit, user 2026-12-07): the "Chaos"
+# archetype (0xcf) also holds Kamionwizard, Morphing Jar #2, Yellow Luster Shield, Black Magic Ritual and Chaosrider Gustaph
+# by their OCG names.
+CORE_SETS={'chaos':(0xcf,)}
+def _in_core_set(card,key):
+ return any((int(x)&0xfff)==(code&0xfff) and (int(x)&code)==code for code in CORE_SETS.get(key,()) for x in card.get('data',{}).get('setcodes',[]))
 # Gryphon Wing names "Harpie's Feather Duster" only to stop it.
 CORE_EXCLUDE={'harpie':{'Gryphon Wing'}}
 CORE_KEYS=frozenset(CORE_WORDS)|frozenset(CORE_EXTRA)
@@ -297,7 +304,7 @@ def is_core(card,key):
   from archetype_relics import GUARDIAN_EQUIPS
   out=name in GUARDIAN_EQUIPS
  elif key=='toon' and card['data']['type']&1 and card['data']['type']&0x400000:out=True
- elif key in CORE_PATTERNS:out=bool(CORE_PATTERNS[key].search(name) or CORE_QUOTED[key].search(card.get('desc') or ''))
+ elif key in CORE_PATTERNS:out=bool(CORE_PATTERNS[key].search(name) or CORE_QUOTED[key].search(card.get('desc') or '') or _in_core_set(card,key))
  else:out=False
  _core_cache[memo]=out
  return out
@@ -425,56 +432,110 @@ def matches(card,key):
   return 'six-sided die' in d or 'toss a coin' in d or 'coin toss' in d or 'roll a die' in d or 'die roll' in d or 'heads or tails' in d
  return (bool(t&1) and card.get('race','').casefold()==key.casefold()) or key in supported(card.get('desc'))
 
-# Relics that suit each reward category. After a duel the chosen category makes
-# these 5 times as likely in that shop's relic slots; rerolls use normal weights.
+# Relics that suit each reward category. After a duel the chosen category makes them more likely in that shop's weighted
+# relic slots and its guaranteed encounter-screen relic; rerolls use normal weights. SECRET: never in patch notes or in-game.
 CATEGORY_RELIC_BOOST=5
+# Category tiers (user, 2026-12-07: "more categories that affect the same relics in different severities"): a relic can sit in
+# many categories, strong where it is about exactly that category, medium where it fits closely from another angle (an
+# archetype relic in its Type, an Attribute relic in a Type mostly of it), light where it fits loosely. Strong relics take
+# CATEGORY_RELIC_BOOST (x5), medium and light take that share of its gain (x3, x2); see archetype_relics.tier_boost.
+CATEGORY_TIERS_SHARE={'strong':1.0,'medium':.5,'light':.25}
 # Shop relics (archetype_relics.SHOP_RELICS: Dice Jar, Morphing Jar #2...) are in no category: nothing about the Deck may
-# change their weight (user, 2026-11-29).
+# change their weight (user, 2026-11-29). Fused relics are never offered, so no category lists them.
+# Every relic below is strong in its category; CATEGORY_TIERS (strong, medium, light) covers the Type, Attribute, archetype and
+# subtype categories. tools/test_relic_category_tiers.py checks every Type/Attribute/archetype/subtype relic has a category.
 CATEGORY_RELICS={
- 'Aqua':('shell','ocean_relic','tide'),'Beast':('fang','kindred_bond'),'Beast-Warrior':('blade','fang'),
- 'Dinosaur':('fossil','earth'),'Dragon':('dragon','dragon_triumph','dragon_lords_decree','twin_eyes','dragon_blood_fusion','blue_eyes_radiance'),'Fairy':('halo','light','sanctuary_hymn'),
- 'Fiend':('horn','dark'),'Fish':('shell','ocean_relic','tide'),'Insect':('hive','chitin_carapace','moth_brood','parasite_infestation'),
- 'Machine':('gear','union_dock','union_hangar'),'Plant':('hive','earth','photosynthesis','spring_growth','pollinator'),'Pyro':('storm_core','ember'),
- 'Reptile':('fossil','kindred_bond'),'Rock':('stone','restless_stone'),'Sea Serpent':('shell','ocean_relic','tide'),
- 'Spellcaster':('mage','counterweight'),'Thunder':('storm_core','overcharge'),'Warrior':('blade','armory_crest'),
- 'Winged Beast':('wing','gale'),'Zombie':('bone','restless_dead'),
- 'DARK':('dark','attribute_dark','eclipse'),'LIGHT':('light','attribute_light','eclipse'),
- 'EARTH':('earth','attribute_earth'),'FIRE':('ember','attribute_fire'),'WATER':('tide','attribute_water','ocean_relic'),
- 'WIND':('gale','attribute_wind'),'DIVINE':('divine_might','tribute_free','boss_monster','sun_judgment','desert_sunlight','seal_of_the_sun'),
- 'amazoness':('amazoness_standard','amazoness_hunters'),'archfiend':('archfiend_contract','demonic_pact','all_for_one_terrorking'),
- 'darkmagician':('mage','counterweight','magicians_bond','master_and_apprentice','black_chaos_rite'),'darkscorpion':('scorpion_emblem','dark_scorpion_squad'),
- 'exodia':('legendary_shackles','deep_pockets','eye'),'gravekeeper':('necrovalley_tablet','gravekeepers_union'),
- 'guardian':('guardian_arsenal','armory_crest','guardians_call'),'harpie':('harpie_feather','harpies_of_a_feather','harpies_call','wing'),
- 'toon':('toon_world','toon_premiere','this_life_mine'),'union':('union_dock','union_hangar'),
- 'fusion':('fusion_chamber','fusion_insignia','fusion_time','machine_foundry','soul_fusion','dragon_blood_fusion'),
- 'ritual':('ritual_dagger','ritual_vestment','ritual_incense','ten_thousand_hands','corpse_ritual'),
- 'spirit':('good_spirits','deep_pockets','spiritual_retribution'),'flip':('jar_of_echoes','buckler','disturbed_sleep'),
- 'normal':('normal','epitaph','normal_barrier','tenacity_of_the_weak'),'effect':('menagerie','kindred_bond'),
+ 'effect':('menagerie','kindred_bond'),
  'lowlevel':('small','underdog_clause','tenacity_of_the_weak','protect_the_weak'),'midlevel':('village_banner','echo_glass','stars_aligned'),
- 'highlevel':('tribute','tribute_dividend','gate_calling','jin_trio'),'toplevel':('tribute_free','boss_monster','tribute','dark_lotus','gate_calling','solo','titans_charge','dragon_lords_decree'),
  'burn':('flame','burn_proficiency','static_coil'),'heal':('healing_echo','spring','quiet_library','ring_of_defense'),
  'stall':('patient_guardian','quiet_library','buckler','straw_doll','sword_and_shield'),
  'direct':('pierce','battle_proficiency','seal'),'draw':('eye','second_wind','deep_pockets'),
  'discard':('last_word','second_wind','inkwell'),'gambling':('lets_go_gambling','weighted_coins','weighted_dice'),
  'jar':('cyber_jar','jar_of_echoes'),'negation':('solemn_relic','boss_monster'),
- 'quick_counter':('solemn_relic','this_life_mine'),'continuous':('arcane_resonance','trap_weaver'),
- 'trap':('returning_tide','trap_weaver'),'staple_trap':('returning_tide','patient_guardian','trap_weaver'),
- 'spell':('final_hour','level_up_relic','eye'),'field':('terraforming_relic','field_amplifier','ocean_relic'),
+ 'quick_counter':('solemn_relic','this_life_mine'),'staple_trap':('returning_tide','patient_guardian','trap_weaver'),
+ 'spell':('final_hour','level_up_relic','eye'),
  'staple_spell':('final_hour','eye','second_wind'),'staple_monster':('menagerie','last_word','second_wind'),
- 'lv':('swordsman_oath','evolution_tablet','level_one','level_up_relic','level_up_chain'),
  'tribute':('tribute','tribute_dividend','tribute_free','illusionary_tribute'),
- 'spell_counter':('counterweight','spell_provider','spell_counter_engine','mage'),
- 'token':('token_regiment','token_resonance','token_martyrs','token_defender'),'search':('eye','deep_pockets','second_wind'),
- 'blueeyes':('blue_eyes_radiance','twin_eyes','dragon_blood_fusion','dragon'),'ninja':('ninja_scroll','blade'),
- 'chaos':('chaos_orb','eclipse','exile_standard','third_gate'),'ojama':('ojama_gang','normal','tenacity_of_the_weak','underdog_clause'),
- 'equip':('armory_crest','guardian_arsenal','armory_aid','ultimate_armory'),'banish':('third_gate','exile_standard'),
+ 'spell_counter':('counterweight','spell_provider','mage'),
+ 'search':('eye','deep_pockets','second_wind'),
+ 'banish':('third_gate','exile_standard'),
  'graveyard':('grave_lantern','the_creator','epitaph'),'destruction':('grave_lantern','the_creator'),
  'summon':('the_creator','tribute_free','dark_lotus','soul_fusion','guardians_call','twin_eyes','black_chaos_rite'),'control':('loyalty','tribute_dividend'),
  'bounce':('returning_tide','jar_of_echoes'),
  'monster_removal':('grave_lantern','exile_standard','returning_tide'),'spelltrap_removal':('typhoon','returning_tide'),
 }
+CATEGORY_TIERS={
+ 'Aqua':(('shell','ocean_relic'),('tide','attribute_water'),('kindred_bond','terraforming_relic','field_amplifier')),
+ 'Fish':(('shell','ocean_relic'),('tide','attribute_water'),('kindred_bond','terraforming_relic','field_amplifier')),
+ 'Sea Serpent':(('shell','ocean_relic'),('tide','attribute_water'),('kindred_bond','terraforming_relic','field_amplifier')),
+ 'Beast':(('fang',),('kindred_bond','bond_of_egypt','shadow_of_anubis','pyramid_of_lightning','token_defender'),('earth','attribute_earth')),
+ 'Beast-Warrior':(('blade','fang'),('kindred_bond',),('earth','attribute_earth')),
+ 'Dinosaur':(('fossil','stampede'),('kindred_bond','earth'),('attribute_earth','tribute','titans_charge')),
+ 'Dragon':(('dragon','dragon_triumph','dragon_lords_decree'),('twin_eyes','blue_eyes_radiance','dragon_blood_fusion'),('tribute','boss_monster','tribute_free','titans_charge')),
+ 'Fairy':(('halo','sanctuary_hymn','herald_of_heaven'),('light','attribute_light'),('healing_echo','spring')),
+ 'Fiend':(('horn',),('archfiend_contract','demonic_pact','all_for_one_terrorking','dark','attribute_dark'),('this_life_mine',)),
+ 'Insect':(('hive','chitin_carapace','moth_brood','parasite_infestation'),(),('token_regiment','token_resonance','earth','gale')),
+ 'Machine':(('gear','machine_duplication','gadget_call','gadget_stronghold'),('union_dock','union_hangar','unionize','metal_coating'),('token_regiment','token_resonance')),
+ 'Plant':(('hive','photosynthesis','spring_growth','pollinator'),('earth','attribute_earth'),('token_regiment','token_resonance','healing_echo')),
+ 'Pyro':(('storm_core',),('ember','attribute_fire'),('burn_proficiency','static_coil','flame')),
+ 'Reptile':(('fossil','mimicry','cold_blood'),('kindred_bond',),('tide','earth')),
+ 'Rock':(('stone','restless_stone'),('field_of_attraction','bond_of_egypt','shadow_of_anubis','pyramid_of_lightning','earth','attribute_earth'),('buckler','sword_and_shield','patient_guardian')),
+ 'Spellcaster':(('mage',),('magicians_bond','master_and_apprentice','black_chaos_rite','counterweight','spell_provider'),('dark','light')),
+ 'Thunder':(('storm_core','overcharge'),('gate_calling','jin_trio'),('light','attribute_light')),
+ 'Warrior':(('blade',),('armory_crest','amazoness_standard','amazoness_hunters','scorpion_emblem','dark_scorpion_squad','ninja_scroll'),('armory_aid','ultimate_armory','earth')),
+ 'Winged Beast':(('wing',),('gale','attribute_wind','harpie_feather','harpies_of_a_feather','harpies_call'),('gate_calling','jin_trio')),
+ 'Zombie':(('bone','restless_dead'),('grave_lantern','the_creator','dark'),('attribute_dark','epitaph')),
+ 'DARK':(('dark','attribute_dark'),('eclipse',),('horn','bone')),
+ 'LIGHT':(('light','attribute_light'),('eclipse',),('halo',)),
+ 'EARTH':(('earth','attribute_earth'),(),('hive','stone','fossil')),
+ 'FIRE':(('ember','attribute_fire'),(),('storm_core','flame')),
+ 'WATER':(('tide','attribute_water','ocean_relic'),(),('shell',)),
+ 'WIND':(('gale','attribute_wind'),(),('wing',)),
+ 'DIVINE':(('divine_might','desert_sunlight','seal_of_the_sun'),('tribute_free','boss_monster'),('sun_judgment','titans_charge')),
+ 'amazoness':(('amazoness_standard','amazoness_hunters'),(),('blade',)),
+ 'archfiend':(('archfiend_contract','demonic_pact','all_for_one_terrorking'),('horn',),('this_life_mine','sun_judgment','no_pain_no_gain')),
+ 'blueeyes':(('blue_eyes_radiance','twin_eyes','dragon_blood_fusion'),('dragon','dragon_lords_decree'),('light','attribute_light')),
+ 'chaos':(('eclipse','exile_standard','third_gate'),('light','dark'),()),
+ 'darkmagician':(('mage','magicians_bond','master_and_apprentice','black_chaos_rite'),('counterweight',),('dark',)),
+ 'darkscorpion':(('scorpion_emblem','dark_scorpion_squad'),(),('blade','dark')),
+ 'exodia':(('legendary_shackles',),('deep_pockets','eye'),('second_wind','normal','epitaph')),
+ 'gravekeeper':(('necrovalley_tablet','gravekeepers_union'),('field_amplifier','terraforming_relic'),('dark',)),
+ 'guardian':(('guardian_arsenal','guardians_call'),('armory_crest','armory_aid','ultimate_armory'),()),
+ 'harpie':(('harpie_feather','harpies_of_a_feather','harpies_call'),('wing',),('gale','attribute_wind')),
+ 'ninja':(('ninja_scroll',),('blade',),()),
+ 'ojama':(('ojama_gang',),('normal','tenacity_of_the_weak','underdog_clause'),('small','normal_barrier')),
+ 'lv':(('swordsman_oath','evolution_tablet','level_one','level_up_relic'),(),()),
+ 'toon':(('toon_world','toon_premiere'),('this_life_mine',),()),
+ 'spirit':(('good_spirits','spiritual_retribution'),('deep_pockets',),()),
+ 'union':(('union_dock','union_hangar','unionize'),('gear',),('armory_crest',)),
+ 'fusion':(('fusion_chamber','fusion_insignia','fusion_time','machine_foundry','soul_fusion'),('dragon_blood_fusion','dark_lotus'),()),
+ 'ritual':(('ritual_dagger','ritual_vestment','ritual_incense','ten_thousand_hands','corpse_ritual'),(),()),
+ 'flip':(('jar_of_echoes','disturbed_sleep'),('buckler',),()),
+ 'normal':(('normal','epitaph','normal_barrier','tenacity_of_the_weak'),('ojama_gang',),()),
+ 'token':(('token_regiment','token_resonance','token_martyrs','token_defender'),('moth_brood','pollinator','machine_duplication'),()),
+ 'equip':(('armory_crest','armory_aid','ultimate_armory'),('guardian_arsenal','metal_coating','unionize','guardians_call'),()),
+ 'field':(('terraforming_relic','field_amplifier'),('ocean_relic',),('necrovalley_tablet','cold_blood')),
+ 'continuous':(('arcane_resonance','trap_weaver'),('destiny_hourglass','sealed_fate'),()),
+ 'trap':(('returning_tide','trap_weaver'),('destiny_hourglass','sealed_fate','metal_coating'),()),
+ 'highlevel':(('tribute','tribute_dividend'),('gate_calling','jin_trio'),()),
+ 'toplevel':(('tribute_free','boss_monster','tribute','dark_lotus','solo','titans_charge'),('gate_calling','dragon_lords_decree'),()),
+}
+# {category: {relic: tier}}; CATEGORY_RELICS keeps every relic of a category (mods, the Mod Maker and tools read it).
+CATEGORY_RELIC_TIERS={key:{r:'strong' for r in relics} for key,relics in CATEGORY_RELICS.items()}
+for _key,_tiers in CATEGORY_TIERS.items():
+ CATEGORY_RELICS[_key]=tuple(dict.fromkeys(r for tier in _tiers for r in tier))
+ CATEGORY_RELIC_TIERS[_key]={r:name for name,tier in zip(('light','medium','strong'),_tiers[::-1]) for r in tier}
 
 def category_relics(key):return frozenset(CATEGORY_RELICS.get(RETIRED_THEMES.get(key,key),()))
+def category_tiers(*keys):
+ """{relic: tier} for one or more categories (Tag's two shop categories); a relic in several takes its strongest tier."""
+ out={}
+ for key in keys:
+  key=RETIRED_THEMES.get(key,key);tiers=CATEGORY_RELIC_TIERS.get(key,{})
+  for r in CATEGORY_RELICS.get(key,()):
+   tier=tiers.get(r,'strong')
+   if r not in out or CATEGORY_TIERS_SHARE[tier]>CATEGORY_TIERS_SHARE[out[r]]:out[r]=tier
+ return out
 
 def description(index,reward=None):
  reward=reward or reward_for(index)
@@ -587,6 +648,10 @@ def route_rewards(routes,rng,profile=None,runs=None):
 def route_relics(keys,weighted,runs,rng):
  runs=[r for r in ([runs] if isinstance(runs,dict) else runs or []) if r]
  if not runs or 'artifacts' not in runs[0] or 'character' not in runs[0]:return [None]*len(keys)
+ # Tag: the teammate's run weighs in, as in the shared shop (user, 2026-12-07: these rolled from the host's alone).
+ import relic_affinity
+ with relic_affinity.partnered(runs[1] if len(runs)>1 else None):return _route_relics(keys,weighted,runs,rng)
+def _route_relics(keys,weighted,runs,rng):
  import campaign as g,archetype_relics
  if not hasattr(g,'shop_relic_pool'):return [None]*len(keys)
  run=runs[0];locked={k for x in runs for k in (x.get('relic_locks') or [])}
@@ -599,7 +664,7 @@ def route_relics(keys,weighted,runs,rng):
   left=[a for a in pool if a not in out]
   if not left:out.append(None);continue
   if deck_weighted:
-   pick=archetype_relics.shop_sample(left,1,run,rng,category_relics(key),CATEGORY_RELIC_BOOST)
+   pick=archetype_relics.shop_sample(left,1,run,rng,category_tiers(key),CATEGORY_RELIC_BOOST)
    out.append(pick[0] if pick else None)
   else:
    w=[base.get(a,1.0) for a in left]
@@ -644,3 +709,41 @@ def guarantee_exodia(offers,pool,rng,slots=None):
  pick=rng.choice(available)
  if slots:offers[slots[0]]=pick
  return offers
+
+# Shop categories from mods (weights.json "shop_categories", user 2026-12-07): a mod may rename a category, add or remove
+# cards, replace or extend its relics (the ones CATEGORY_RELIC_BOOST favours after a Duel) and make new categories
+# ("only_cards": its cards are exactly the ones listed). "shop_category_boost" replaces CATEGORY_RELIC_BOOST.
+_MOD_ADD,_MOD_REMOVE,_MOD_ONLY={},{},set()
+_base_matches=matches
+def matches(card,key):
+ if key in _MOD_ADD or key in _MOD_REMOVE or key in _MOD_ONLY:
+  cid=card.get('id')
+  if cid in _MOD_REMOVE.get(key,()):return False
+  if cid in _MOD_ADD.get(key,()):return True
+  if key in _MOD_ONLY:return False
+ return _base_matches(card,key)
+def apply_mod_categories(spec,boost=None):
+ global CATEGORY_RELIC_BOOST
+ for key,cat in (spec or {}).items():
+  if str(key).startswith('_') or not isinstance(cat,dict):continue
+  key=RETIRED_THEMES.get(key,key)
+  if cat.get('name'):LABELS[key]=str(cat['name'])[:60]
+  elif key not in LABELS:LABELS[key]=key
+  _MOD_ADD.setdefault(key,set()).update(int(c) for c in cat.get('add_cards',[]))
+  _MOD_REMOVE.setdefault(key,set()).update(int(c) for c in cat.get('remove_cards',[]))
+  if cat.get('only_cards'):_MOD_ONLY.add(key)
+  relics=list(cat['relics']) if 'relics' in cat else list(CATEGORY_RELICS.get(key,()))
+  relics+=[r for r in cat.get('add_relics',[]) if r not in relics]
+  CATEGORY_RELICS[key]=tuple(r for r in relics if r not in set(cat.get('remove_relics',[])))
+  # A relic new to the category is strong; one already in it keeps its tier (the Mod Maker writes the whole "relics" list
+  # whenever one relic changes). "relic_tiers" ({relic: strong, medium or light}) sets tiers outright.
+  tiers=CATEGORY_RELIC_TIERS.setdefault(key,{})
+  for r in CATEGORY_RELICS[key]:tiers.setdefault(r,'strong')
+  for r,tier in (cat.get('relic_tiers') or {}).items():
+   if tier in CATEGORY_TIERS_SHARE:tiers[r]=tier
+ if boost is not None:CATEGORY_RELIC_BOOST=max(0.0,float(boost))
+import mod_hooks as _mod_hooks
+_mod_hooks.shop_categories(apply_mod_categories)
+# Shop weighting numbers from mods (weights.json tuning, mod_weights.py).
+import mod_weights as _mod_weights
+_mod_weights.install_shop(__import__(__name__))

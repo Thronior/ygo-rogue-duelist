@@ -15,6 +15,8 @@ public final class MainActivity extends Activity {
     private WebView web;
     private static final int SAVE_DECK_IMAGE = 4102;
     private byte[] pendingDeckImage;
+    // What the save window was for: a deck image, or a mod ZIP from the Mod Manager (2026-12-01).
+    private boolean pendingIsMod;
     private static final int PICK_FILE = 4103;
     private ValueCallback<Uri[]> pendingFiles;
     private void exportNotice(String text) { runOnUiThread(() -> android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show()); }
@@ -27,15 +29,15 @@ public final class MainActivity extends Activity {
             return;
         }
         if(request!=SAVE_DECK_IMAGE)return;
-        final byte[] bytes;
-        synchronized(this){bytes=pendingDeckImage;pendingDeckImage=null;}
+        final byte[] bytes;final boolean mod;
+        synchronized(this){bytes=pendingDeckImage;pendingDeckImage=null;mod=pendingIsMod;pendingIsMod=false;}
         if(result!=RESULT_OK || data==null || data.getData()==null || bytes==null)return;
         final Uri uri=data.getData();
         new Thread(() -> {
             try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
                 if(out==null)throw new IOException("No output stream");
-                out.write(bytes);out.flush();exportNotice("Image saved.");
-            }catch(IOException | SecurityException e){exportNotice("Could not save the image. Please try again.");}
+                out.write(bytes);out.flush();exportNotice(mod?"Mod saved.":"Image saved.");
+            }catch(IOException | SecurityException e){exportNotice(mod?"Could not save the mod. Please try again.":"Could not save the image. Please try again.");}
         },"Deck-image-export").start();
     }
     @Override protected void onDestroy(){synchronized(this){pendingDeckImage=null;}if(web!=null){web.removeJavascriptInterface("ShadowNative");web.stopLoading();web.destroy();web=null;}super.onDestroy();}
@@ -107,7 +109,68 @@ public final class MainActivity extends Activity {
         try{bytes=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);}catch(IllegalArgumentException e){return null;}
         return bytes.length<8 || bytes[0]!=(byte)137 || bytes[1]!=80 || bytes[2]!=78 || bytes[3]!=71 ? null : bytes;
     }
+    // Mod ZIPs exported from the Mod Manager (android/web/mod-manager.js): up to about 96 MB, must start with "PK".
+    private static byte[] zip(String base64) {
+        if(base64==null || base64.length()>128000000)return null;
+        final byte[] bytes;
+        try{bytes=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);}catch(IllegalArgumentException e){return null;}
+        return bytes.length<22 || bytes[0]!=80 || bytes[1]!=75 ? null : bytes;
+    }
     public final class SaveStore {
+        // The mods folder (user, 2026-12-07; the game's mod-folder.js): Android/data/com.shadowrun.game/files/Mods,
+        // reachable from a PC over USB and from file managers that open Android/data. The game lists it at start and
+        // installs each new ZIP once. Same README as the Windows and Linux apps' ModsFolder.cs.
+        private final java.util.regex.Pattern modName=java.util.regex.Pattern.compile("^[^\\\\/:*?\"<>|\\x00-\\x1f]{1,120}\\.(zip|ygomod)$",java.util.regex.Pattern.CASE_INSENSITIVE);
+        private static final String MODS_README="Yu-Gi-Oh! Rogue Duelist - mods folder\n\n"
+            +"Put mod ZIP files (.zip) in this folder. The game installs new and changed ones the next time it starts, and\n"
+            +"they show in the Mods window (the Mods icon under the Discord icon on the main menu).\n\n"
+            +"- Mods with code (JavaScript, Python or Lua) are installed but stay off until you trust them in the Mods window.\n"
+            +"- Removing a mod in the Mods window keeps it removed, even if its ZIP is still here. Put a newer ZIP here to\n"
+            +"  install an update.\n"
+            +"- Deleting a ZIP from this folder does not uninstall its mod: use Remove in the Mods window.\n"
+            +"- ZIPs larger than 64 MB are not installed from here: use \"Install a mod...\" in the Mods window.\n"
+            +"- While a mod is on, online rooms only match players with the same mods, and only global statistics are\n"
+            +"  uploaded.\n\n"
+            +"This folder is Android/data/com.shadowrun.game/files/Mods: connect the phone to a PC with USB to copy ZIPs\n"
+            +"here, or use \"Install a mod...\" in the Mods window to pick a ZIP on the phone.\n\n"
+            +"Make mods without code with the Mod Maker: https://mod-maker.ygo-rogue.pages.dev\n"
+            +"How mods work: https://github.com/Thronior/ygo-rogue-duelist/tree/mod-maker/docs/modding\n";
+        private File modsFolder() {
+            File base=getExternalFilesDir(null);
+            if(base==null)base=getFilesDir();
+            final File dir=new File(base,"Mods");
+            if(!dir.isDirectory() && !dir.mkdirs())return dir;
+            final File readme=new File(dir,"README.txt");
+            final byte[] text=MODS_README.getBytes(StandardCharsets.UTF_8);
+            try{
+                if(!readme.isFile() || readme.length()!=text.length || !Arrays.equals(java.nio.file.Files.readAllBytes(readme.toPath()),text))
+                    try(FileOutputStream out=new FileOutputStream(readme)){out.write(text);}
+            }catch(IOException ignored){}
+            return dir;
+        }
+        @JavascriptInterface public String modsFolderList() {
+            try{
+                final File dir=modsFolder();
+                final org.json.JSONArray files=new org.json.JSONArray();
+                final File[] list=dir.listFiles();
+                if(list!=null){
+                    Arrays.sort(list,(a,b)->a.getName().compareToIgnoreCase(b.getName()));
+                    for(File f:list){
+                        if(!f.isFile() || !modName.matcher(f.getName()).matches())continue;
+                        files.put(new org.json.JSONObject().put("name",f.getName()).put("size",f.length()).put("modified",f.lastModified()));
+                        if(files.length()>=200)break;
+                    }
+                }
+                return new org.json.JSONObject().put("path",dir.getAbsolutePath()).put("files",files).toString();
+            }catch(org.json.JSONException | SecurityException e){return "null";}
+        }
+        @JavascriptInterface public String readModFile(String name) {
+            if(name==null || !modName.matcher(name).matches())return "";
+            final File f=new File(modsFolder(),name);
+            if(!f.isFile() || f.length()>64L*1024*1024)return "";
+            try{return android.util.Base64.encodeToString(java.nio.file.Files.readAllBytes(f.toPath()),android.util.Base64.NO_WRAP);}
+            catch(IOException | SecurityException e){return "";}
+        }
         /** Writes the PNG where ShareImageProvider serves it; only the latest image is kept. */
         private Uri shareableImage(String name,String base64) {
             final byte[] bytes=png(base64);
@@ -154,7 +217,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public boolean saveDeckImage(String name,String base64) {
             final byte[] bytes=png(base64);
             if(bytes==null)return false;
-            synchronized(MainActivity.this){if(pendingDeckImage!=null)return false;pendingDeckImage=bytes;}
+            synchronized(MainActivity.this){if(pendingDeckImage!=null)return false;pendingDeckImage=bytes;pendingIsMod=false;}
             final String filename=(name==null?"Deck.png":name.replaceAll("[^a-zA-Z0-9 _.()-]","_")).substring(0,Math.min(100,name==null?8:name.length()));
             runOnUiThread(() -> {
                 try{
@@ -162,6 +225,22 @@ public final class MainActivity extends Activity {
                     intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);intent.setType("image/png");
                     intent.putExtra(android.content.Intent.EXTRA_TITLE,filename);startActivityForResult(intent,SAVE_DECK_IMAGE);
                 }catch(android.content.ActivityNotFoundException | SecurityException e){synchronized(MainActivity.this){pendingDeckImage=null;}exportNotice("No app is available to save this image.");}
+            });
+            return true;
+        }
+
+        @JavascriptInterface public boolean saveModFile(String name,String base64) {
+            final byte[] bytes=zip(base64);
+            if(bytes==null)return false;
+            synchronized(MainActivity.this){if(pendingDeckImage!=null)return false;pendingDeckImage=bytes;pendingIsMod=true;}
+            final String clean=name==null?"Mod.zip":name.replaceAll("[^a-zA-Z0-9 _.()-]","_");
+            final String filename=clean.substring(0,Math.min(100,clean.length()));
+            runOnUiThread(() -> {
+                try{
+                    android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);intent.setType("application/zip");
+                    intent.putExtra(android.content.Intent.EXTRA_TITLE,filename);startActivityForResult(intent,SAVE_DECK_IMAGE);
+                }catch(android.content.ActivityNotFoundException | SecurityException e){synchronized(MainActivity.this){pendingDeckImage=null;pendingIsMod=false;}exportNotice("No app is available to save this mod.");}
             });
             return true;
         }

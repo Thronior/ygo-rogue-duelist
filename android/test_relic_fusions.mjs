@@ -78,6 +78,9 @@ assert.equal(named('Amazoness Swords Woman')?.attack,2300,'Amazoness Village: +8
 
 duel('fusion_gate',fill('Pot of Greed'),WALL,{extra:[id('King Dragun')],summon:[]});
 assert.ok(named('King Dragun'),'Fusion Gate: an empty field Special Summons from the Fusion Deck');
+// Summoning conditions still apply (Discord 2026-12-06, Syn): XYZ-Dragon Cannon comes out only by its own procedure.
+duel('fusion_gate',fill('Pot of Greed'),WALL,{extra:[id('XYZ-Dragon Cannon')],summon:[]});
+assert.ok(!named('XYZ-Dragon Cannon'),'Fusion Gate: a monster that must be Special Summoned by its own procedure is not offered');
 
 for(const key of ['','jar_of_greed']){duel(key,fill('Pot of Greed'),WALL,{summon:[],step:m=>m.type===M.SELECT_IDLECMD&&e.turn===1?(globalThis.hand=e.query(0,L.HAND).length,null):null});globalThis[key||'base']=globalThis.hand}
 assert.equal(globalThis.jar_of_greed,globalThis.base+1,'Jar of Greed: 1 extra card on the first turn');

@@ -34,7 +34,7 @@ def sync():
  system_strings.update({k:v for k,v in json.loads((ROOT/'data/randomizer/prompt-strings.json').read_text(encoding='utf8')).items() if not k.startswith('_')})
  (WEB/'system-strings.js').write_text('export const systemStrings='+json.dumps(system_strings,ensure_ascii=False)+';\n',encoding='utf8')
  shared=['debug_codes.py','feedback_update.py','campaign_catalog.py','character_variants.py','variant_relics.py','archetype_relics.py','pack_odds.py','fallen_collectors.py','collector.py','approved_relics.py','relic_fusions.py','approved_relic_effects.py','choice_relics.py','payment.py','cursed_relics.py','artifact_effects.py','artifact_text.py','artifact_expansion.py','tag_campaign.py','draft_relics.py','secret_challenge.py','deck_view.py','character_progression.py','challenge_levels.py','loss_reason.py','campaign.py','campaign_expansion.py','content.py','storage.py','shop_rewards.py','unlocks.py','passives.py','duel_rewards.py','achievement_model.py','encounters.py','endless.py','deck_files.py']
- shared.extend(['randomizer.py','random_cards.py','reward_slots.py','boss_selection.py','boss_preview.py','progress_sync.py','golden_cards.py','relic_affinity.py','card_rarity.py','custom_cards.py','pack_merges.py','sleeve_progress.py','easy_mode.py','alternate_rules.py','sandbox.py','deck_slots.py'])
+ shared.extend(['randomizer.py','random_cards.py','reward_slots.py','boss_selection.py','boss_preview.py','progress_sync.py','golden_cards.py','relic_affinity.py','card_rarity.py','custom_cards.py','pack_merges.py','sleeve_progress.py','easy_mode.py','alternate_rules.py','sandbox.py','deck_slots.py','mod_hooks.py','mod_relic_blocks.py','mod_weights.py'])
  files={name:(ROOT/name).read_text(encoding='utf8') for name in shared}
  files['mobile_backend.py']=(A/'mobile_backend.py').read_text(encoding='utf8')
  # data/cards.json is not read by the game: campaign_expansion loads the pool from data/era-cards.json.
@@ -71,6 +71,9 @@ def sync():
  meta['cardSleeves']=[{k:s[k] for k in ('id','art','text','tier') if k in s} for s in json.loads((ROOT/'data/card-sleeves.json').read_text(encoding='utf8'))['sleeves']]
  voices=ROOT/'assets/sfx/boss'
  meta['ultimateCollectors']=sorted(content.UC_OPPONENTS)
+ # CPU Stats tabs (user, 2026-12-08): who this game can meet in each tab's tier (campaign_expansion.py cpu_tier: 0 the
+ # opening duel, 1-3 the run tiers, 4 any loop), so rows sent under the same numbers by another roster stay hidden.
+ meta['cpuTiers']={'0':sorted(content.eligible_opponents(0)),**{str(t):sorted(content.eligible_opponents(t*3-2)) for t in (1,2,3)},'4':sorted(content.eligible_opponents(3,loop=1))}
  # boss-19.mp3 is not Duke Devlin (19): Duke joined after the names were recorded and that file says "Noah Kaiba"
  # (dev, Discord 2026-11-27), so Duke plays no name line and the Gallery leaves it out.
  UNMAPPED_VOICES={'boss-19.mp3'}
@@ -158,14 +161,18 @@ def sync():
   # Card sleeves only cover small face-down cards: shipped at half size, 307 px tall (user, 2026-11-20). The Rainbow
   # strip keeps its three-sleeve width. Sources in assets/sleeves stay full size for the generators.
   sleeve=relative.parts[0]=='sleeves'
+  # Booster art is drawn at most 330 px tall, so packs ship at 300x600; the meerkat ships on an exact 512x512 canvas (user, 2026-12-07).
+  pack=relative.parts[0]=='packs';meerkat=relative.as_posix()=='Meerkat.png'
   if dest.exists() and dest.stat().st_mtime>=source.stat().st_mtime:
-   if not variant_icon and not sleeve:continue
+   if not variant_icon and not sleeve and not pack and not meerkat:continue
    with Image.open(dest) as current:
-    if max(current.size)<=512 and not sleeve or sleeve and current.size[1]<=SLEEVE_HEIGHT:continue
+    if meerkat and current.size==(512,512) or pack and current.width<=300 and current.height<=600:continue
+    if not pack and not meerkat and (max(current.size)<=512 and not sleeve or sleeve and current.size[1]<=SLEEVE_HEIGHT):continue
   if source.suffix.lower() in ('.jpg','.png'):
    with Image.open(source) as im:
     if sleeve:im=im.resize((round(im.width*SLEEVE_HEIGHT/im.height),SLEEVE_HEIGHT),Image.Resampling.LANCZOS) if im.height>SLEEVE_HEIGHT else im
-    else:im.thumbnail((288,420) if relative.parts[0]=='cards' else (512,512) if variant_icon else (1280,900),Image.Resampling.LANCZOS)
+    else:im.thumbnail((288,420) if relative.parts[0]=='cards' else (512,512) if variant_icon or meerkat else (300,600) if pack else (1280,900),Image.Resampling.LANCZOS)
+    if meerkat:canvas=Image.new('RGBA',(512,512),(0,0,0,0));canvas.paste(im,((512-im.width)//2,512-im.height));im=canvas
     if source.suffix.lower()=='.jpg':im=im.convert('RGB')
     im.save(dest,quality=85,optimize=True)
   else:copy(source,dest)

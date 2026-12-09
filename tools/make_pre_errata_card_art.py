@@ -1,0 +1,244 @@
+"""Card pictures for pre-errata cards whose scan prints the errata'd text (Discord 2026-12-08, Eriko: Ultimate Offering
+plays its original "pay 500 LP" effect, activated whenever, but its picture said "During your Main Phase or your
+opponent's Battle Phase"; user, 2026-12-08: repaint all of them, monsters included). The effect text is lifted off the
+scan and written again with the text the game plays (data/pre-errata.json). Other languages redraw the text box from
+this picture with their translation (android/web/localized-cards.js), so they need nothing here.
+
+The scan's look is kept: only the dark text pixels are removed and filled from the surrounding paper (its mottled
+texture stays), and the new text is set like the printed card: Spectral (old-style figures, as on the scans) squeezed
+to the scan font's width, justified, with the scan's size and line spacing; it is condensed, then shrunk, only when it
+doesn't fit. Monsters keep their scan's type line and ATK/DEF; a pre-errata.json entry with "typeLine" (e.g.
+"[Machine/Union]") or "atk"/"def" has those redrawn as well. Every type line and ATK/DEF of the current entries
+matches its scan, so none is redrawn today.
+
+Relic pictures (assets/relics) are crops of the illustration only, so they need nothing either. Running it again
+repaints the same text. tools/build_android.py --sync-only then ships the new pictures (its scans are copied when
+newer).
+
+Usage: python tools/make_pre_errata_card_art.py [card id ...]   (no ids: every listed card)
+"""
+import io
+import json
+import struct
+import sys
+from pathlib import Path
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+ROOT = Path(__file__).resolve().parents[1]
+CARDS = ROOT / 'assets/cards'
+THUMBS = ROOT / 'assets/cards-thumb'
+TEXT_FONT = ROOT / 'assets/fonts/Spectral-Medium.ttf'
+CAPS_FONT = ROOT / 'assets/fonts/SpectralSC-SemiBold.ttf'
+INK = (22, 17, 12)
+
+# Pre-errata cards whose scan already prints the text the game plays: nothing to repaint.
+SCAN_MATCHES = {
+    23289281,  # Karate Man
+    73414375,  # Dimension Jar
+}
+
+# Card layout as fractions of the scan (measured on the 610x889, 600x875, 288x420 and 813x1185 scans; all agree).
+LEFT, RIGHT = 0.0754, 0.918          # text column
+CLEAN_X = (0.071, 0.924)             # paper inside the text box border
+SPELL_CLEAN_Y = (0.7485, 0.9385)     # Spell/Trap: the whole box
+SPELL_BASE = 0.7715                  # first baseline
+MONSTER_CLEAN_Y = (0.7772, 0.9058)   # Monster: between the type line and the ATK/DEF rule
+MONSTER_BASE = 0.7975
+TYPE_CLEAN_Y = (0.7505, 0.7768)
+TYPE_BASE = 0.7739
+STATS_CLEAN = (0.40, 0.9125, 0.924, 0.9395)
+STATS_BASE = 0.9338
+SIZE, LEAD, SQUEEZE = 0.0207, 0.0225, 0.87   # scan font: size and line spacing (of H), width against Spectral
+BOLD = 1   # stroke in supersampled pixels: the scan font is a little heavier than Spectral (the small, soft scans
+           # print lighter, so they get none)
+
+
+def supersample(H):
+    """4x on the 889-high scans, more on smaller ones, so the 1-pixel stroke adds the same weight on every scan."""
+    return max(4, round(4 * 889 / H))
+
+
+def oldstyle(path):
+    """The font with its digits mapped to the old-style figures (zero.OP...) the scans print. Spectral's cmap has
+    the digits in a segment of their own, so only that segment's idDelta changes; without libraqm Pillow can't
+    switch on the onum feature itself."""
+    b = bytearray(Path(path).read_bytes())
+    tables = {bytes(b[12 + 16 * i:16 + 16 * i]): struct.unpack('>I', b[20 + 16 * i:24 + 16 * i])[0]
+              for i in range(struct.unpack('>H', b[4:6])[0])}
+    post, cmap = tables[b'post'], tables[b'cmap']
+    count = struct.unpack('>H', b[post + 32:post + 34])[0]
+    index = struct.unpack(f'>{count}H', b[post + 34:post + 34 + 2 * count])
+    names, q = [], post + 34 + 2 * count
+    while len(names) < max(index) - 257:
+        names.append(b[q + 1:q + 1 + b[q]].decode('latin1'))
+        q += 1 + b[q]
+    zero_op = next(g for g, i in enumerate(index) if i >= 258 and names[i - 258] == 'zero.OP')
+    for i in range(struct.unpack('>H', b[cmap + 2:cmap + 4])[0]):
+        t = cmap + struct.unpack('>I', b[cmap + 8 + 8 * i:cmap + 12 + 8 * i])[0]
+        if struct.unpack('>H', b[t:t + 2])[0] != 4:
+            continue
+        seg2 = struct.unpack('>H', b[t + 6:t + 8])[0]
+        for s in range(seg2 // 2):
+            end = struct.unpack('>H', b[t + 14 + 2 * s:t + 16 + 2 * s])[0]
+            start = struct.unpack('>H', b[t + 16 + seg2 + 2 * s:t + 18 + seg2 + 2 * s])[0]
+            if (start, end) == (0x30, 0x39):
+                b[t + 16 + 2 * seg2 + 2 * s:t + 18 + 2 * seg2 + 2 * s] = struct.pack('>h', zero_op - 0x30)
+    return bytes(b)
+
+
+TEXT_BYTES = oldstyle(TEXT_FONT)
+
+
+def font(size, caps=False):
+    return ImageFont.truetype(str(CAPS_FONT) if caps else io.BytesIO(TEXT_BYTES), max(1, round(size)))
+
+
+def px(W, H, frac):
+    x0, y0, x1, y1 = frac
+    return round(x0 * W), round(y0 * H), round(x1 * W), round(y1 * H)
+
+
+def odd(n):
+    n = max(3, round(n))
+    return n if n % 2 else n + 1
+
+
+def lift_text(im, frac):
+    """Remove the dark print in a region and fill it from the paper around it, keeping the paper's texture."""
+    W, H = im.size
+    b = px(W, H, frac)
+    crop = im.crop(b)
+    g = crop.convert('L')
+    paper = g.filter(ImageFilter.MedianFilter(odd(H * 0.02)))
+    mask = ImageChops.subtract(paper, g).point(lambda v: 255 if v > 16 else 0)
+    mask = ImageChops.lighter(mask, g.point(lambda v: 255 if v < 120 else 0))
+    for _ in range(max(1, round(H / 400))):
+        mask = mask.filter(ImageFilter.MaxFilter(3))
+    keep = mask.point(lambda v: 255 - v)
+    base = ImageChops.multiply(crop, Image.merge('RGB', [keep] * 3))
+    out = list(crop.get_flattened_data())
+    holes = [i for i, m in enumerate(mask.get_flattened_data()) if m]
+    for radius in (H * 0.006, H * 0.015, H * 0.04):
+        if not holes:
+            break
+        weight = list(keep.filter(ImageFilter.GaussianBlur(radius)).get_flattened_data())
+        colour = list(base.filter(ImageFilter.GaussianBlur(radius)).get_flattened_data())
+        left = []
+        for i in holes:
+            w = weight[i]
+            if w < 12:
+                left.append(i)
+            else:
+                r, gg, bb = colour[i]
+                out[i] = (min(255, r * 255 // w), min(255, gg * 255 // w), min(255, bb * 255 // w))
+        holes = left
+    filled = Image.new('RGB', crop.size)
+    filled.putdata(out)
+    im.paste(filled, b[:2])
+
+
+def wrap(text, fnt, width):
+    """Paragraphs of lines; each line is a list of words, flagged True when it ends its paragraph."""
+    lines = []
+    for para in text.split('\n'):
+        words, line = para.split(), []
+        for word in words:
+            if line and fnt.getlength(' '.join(line + [word])) > width:
+                lines.append((line, False))
+                line = [word]
+            else:
+                line.append(word)
+        lines.append((line, True))
+    return lines
+
+
+def ink(im, layer, box):
+    """Shrink a supersampled white-on-black text layer into box and print it in ink."""
+    mask = layer.resize((box[2] - box[0], box[3] - box[1]), Image.Resampling.LANCZOS)
+    im.paste(INK, box, mask)
+
+
+def write_text(im, text, clean_y, base_y):
+    W, H = im.size
+    SS = supersample(H)
+    x0, x1 = round(LEFT * W), round(RIGHT * W)
+    y0, y1 = round(clean_y[0] * H), round(clean_y[1] * H)
+    room = y1 - y0
+    tries = [(1, SQUEEZE), (1, 0.82), (1, 0.78)] + [(0.96 ** k, 0.78) for k in range(1, 25)]
+    for scale, squeeze in tries:
+        size, lead = SIZE * H * scale, LEAD * H * scale
+        fnt = font(size * SS)
+        width = (x1 - x0) * SS / squeeze
+        lines = wrap(text, fnt, width)
+        first = base_y * H - y0 - (1 - scale) * SIZE * H * 0.75   # keep the cap height's top where the scan's is
+        descent = fnt.getbbox('gjpqy', anchor='ls')[3] / SS
+        if first + (len(lines) - 1) * lead + descent <= room:
+            break
+    layer = Image.new('L', (round(width), room * SS), 0)
+    d = ImageDraw.Draw(layer)
+    space = fnt.getlength(' ')
+    for n, (words, last) in enumerate(lines):
+        y = (first + n * lead) * SS
+        sizes = [fnt.getlength(w) for w in words]
+        gap = space if last or len(words) < 2 else (width - sum(sizes)) / (len(words) - 1)
+        x = 0.0
+        for word, w in zip(words, sizes):
+            d.text((x, y), word, font=fnt, fill=255, anchor='ls', stroke_width=BOLD if H >= 800 else 0, stroke_fill=255)
+            x += w + gap
+    ink(im, layer, (x0, y0, x1, y1))
+    return scale, squeeze, len(lines)
+
+
+def write_line(im, text, clean, base_y, size, caps, right=False):
+    W, H = im.size
+    SS = supersample(H)
+    box = px(W, H, clean)
+    fnt = font(size * H * SS, caps)
+    layer = Image.new('L', ((box[2] - box[0]) * SS * 2, (box[3] - box[1]) * SS), 0)
+    tw = fnt.getlength(text)
+    xs = (RIGHT * W - box[0]) * SS / SQUEEZE - tw if right else (LEFT * W - box[0]) * SS / SQUEEZE
+    ImageDraw.Draw(layer).text((xs, (base_y * H - box[1]) * SS), text, font=fnt, fill=255, anchor='ls')
+    wide = round((box[2] - box[0]) * SS / SQUEEZE)
+    ink(im, layer.crop((0, 0, wide, layer.size[1])), box)
+
+
+def repaint(cid, entry, monster):
+    path = CARDS / f'{cid}.jpg'
+    im = Image.open(path).convert('RGB')
+    if monster:
+        lift_text(im, (CLEAN_X[0], MONSTER_CLEAN_Y[0], CLEAN_X[1], MONSTER_CLEAN_Y[1]))
+        fit = write_text(im, entry['desc'], MONSTER_CLEAN_Y, MONSTER_BASE)
+        if entry.get('typeLine'):
+            lift_text(im, (CLEAN_X[0], TYPE_CLEAN_Y[0], CLEAN_X[1], TYPE_CLEAN_Y[1]))
+            write_line(im, entry['typeLine'], (CLEAN_X[0], TYPE_CLEAN_Y[0], CLEAN_X[1], TYPE_CLEAN_Y[1]), TYPE_BASE, 0.0185, True)
+        if 'atk' in entry or 'def' in entry:
+            lift_text(im, STATS_CLEAN)
+            stat = lambda v: '?' if v is None or v < 0 else str(v)
+            text = f"ATK/{stat(entry.get('atk')):>4}  DEF/{stat(entry.get('def')):>4}".replace(' ', ' ')
+            write_line(im, text, STATS_CLEAN, STATS_BASE, 0.0255, True, right=True)
+    else:
+        lift_text(im, (CLEAN_X[0], SPELL_CLEAN_Y[0], CLEAN_X[1], SPELL_CLEAN_Y[1]))
+        fit = write_text(im, entry['desc'], SPELL_CLEAN_Y, SPELL_BASE)
+    im.save(path, format='JPEG', quality=92, optimize=True)
+    thumb = THUMBS / f'{cid}.jpg'
+    if thumb.exists():
+        with Image.open(thumb) as old:
+            size = old.size
+        im.resize(size, Image.Resampling.LANCZOS).save(thumb, format='JPEG', quality=88, optimize=True)
+    print(f'Wrote {cid} {entry["name"]} (size x{fit[0]:.2f}, width x{fit[1]:.2f}, {fit[2]} lines)')
+
+
+def main(ids):
+    cards = json.loads((ROOT / 'data/pre-errata.json').read_text(encoding='utf8'))['cards']
+    kinds = {}
+    for name in ('era-cards.json', 'cards.json'):
+        kinds.update({str(c['id']): c['type'] for c in json.loads((ROOT / 'data' / name).read_text(encoding='utf8'))})
+    for cid in ids or [k for k in cards if int(k) not in SCAN_MATCHES]:
+        kind = kinds.get(str(cid))
+        if kind is None:
+            raise SystemExit(f'{cid}: card type unknown')
+        repaint(cid, cards[str(cid)], 'Monster' in kind)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

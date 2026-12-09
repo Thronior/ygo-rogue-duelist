@@ -21,7 +21,6 @@ export const STARTER_REPLACEMENTS={
  '16:0':['traps_no_more','scarab','Jinzo\'s effect as a relic, for the Psychic Units Jinzo deck.'],
  '23:0':['token_defender','bargain','The Exodia deck stalls: a Lamb Token on an empty field buys turns to draw the pieces.'],
  '24:0':['echo_glass','satchel','The Thunder Thief takes a copy of an opponent\'s monster, like his Snatch Steal.'],
- '28:0':['menagerie','interest','Her pack mixes Spellcasters, Fairies, Dragons and Zombies (Shadow Ghoul).'],
  '29:0':['kindred_bond','fusion_chamber','Her Fairies (St. Joan, The Forgiving Maiden, Darklord Marie) share one Type.'],
  '33:1':['sun_judgment','archfiend_contract','Archfiends pay LP to stay on the field; each payment burns the opponent.'],
  '36:0':['menagerie','duelist_catalogue','Random packs bring many different Types.'],
@@ -30,7 +29,7 @@ export const STARTER_REPLACEMENTS={
 };
 // Duel starters outside the Draft offer list only because their shop tag is "economy"; they act in the duel and are
 // checked on both seats in android/test_draft_starter_relics_dec1.mjs.
-export const DUEL_STARTERS_OUTSIDE_DRAFT_POOL=['ritual_vestment','trap_weaver','burn_proficiency','patient_guardian'];
+export const DUEL_STARTERS_OUTSIDE_DRAFT_POOL=['ritual_vestment','trap_weaver','burn_proficiency','patient_guardian','grave_lantern'];
 // The relic this loadout brings to a Starter relics room: a relic key, STARTER_RANDOM, or null (no starter).
 // startingRelic: the loadout's own starting_relic (alternate loadout's for variant 1).
 export function draftStarter(character,variant,startingRelic){

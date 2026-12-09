@@ -20,6 +20,54 @@
    "prebuilt": true
   },
   {
+   "id": "rogue-duelist-purple",
+   "art": "Rogue Duelist (Purple)",
+   "text": "Unlocked from the start.",
+   "rule": {
+    "kind": "default"
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "rogue-duelist-logo",
+   "art": "Rogue Duelist Logo",
+   "text": "Unlocked from the start.",
+   "rule": {
+    "kind": "default"
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "rogue-duelist-logo-pikeru",
+   "art": "Rogue Duelist Logo (Pikeru)",
+   "text": "Unlocked from the start.",
+   "rule": {
+    "kind": "default"
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "rogue-duelist-red",
+   "art": "Rogue Duelist (Red)",
+   "text": "Unlocked from the start.",
+   "rule": {
+    "kind": "default"
+   },
+   "card": null
+  },
+  {
+   "id": "rogue-duelist-checkered",
+   "art": "Rogue Duelist (Checkered)",
+   "text": "Unlocked from the start.",
+   "rule": {
+    "kind": "default"
+   },
+   "card": null
+  },
+  {
    "id": "blue-eyes-ultimate-dragon",
    "art": "Blue-Eyes Ultimate Dragon",
    "text": "Win a duel while you control Blue-Eyes Ultimate Dragon.",
@@ -1606,6 +1654,1291 @@
     ]
    },
    "card": 22056710
+  },
+  {
+   "id": "manga-back-blue",
+   "art": "Manga Back (Blue)",
+   "text": "Lose 1 run before beating the first boss.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "lostEarly",
+    "min": 1
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "manga-back-magenta",
+   "art": "Manga Back (Magenta)",
+   "text": "Lose 2 runs before beating the first boss.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "lostEarly",
+    "min": 2
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "manga-back-yellow",
+   "art": "Manga Back (Yellow)",
+   "text": "Lose 3 runs before beating the first boss.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "lostEarly",
+    "min": 3
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "manga-back-grey",
+   "art": "Manga Back (Grey)",
+   "text": "Lose 5 runs before beating the first boss.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "lostEarly",
+    "min": 5
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "manga-back-brown",
+   "art": "Manga Back (Brown)",
+   "text": "Lose 7 runs before beating the first boss.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "lostEarly",
+    "min": 7
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "anime-back",
+   "art": "Anime Back",
+   "text": "Lose 10 runs before beating the first boss.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "lostEarly",
+    "min": 10
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "book-of-eclipse",
+   "art": "Book of Eclipse",
+   "text": "Beat the first boss once.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "book-of-lunar-eclipse",
+   "art": "Book of Lunar Eclipse",
+   "text": "Beat the first boss 3 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 3
+   },
+   "card": null
+  },
+  {
+   "id": "doitsu",
+   "art": "Doitsu",
+   "text": "Beat the first boss 5 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 5
+   },
+   "card": null
+  },
+  {
+   "id": "soitsu",
+   "art": "Soitsu",
+   "text": "Beat the first boss 7 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 7
+   },
+   "card": null
+  },
+  {
+   "id": "treaty-on-uniform-nomenclature",
+   "art": "Treaty on Uniform Nomenclature",
+   "text": "Beat the first boss 10 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 10
+   },
+   "card": null
+  },
+  {
+   "id": "triggered-summon",
+   "art": "Triggered Summon",
+   "text": "Beat the first boss 13 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 13
+   },
+   "card": null
+  },
+  {
+   "id": "cosmos-channeling",
+   "art": "Cosmos Channeling",
+   "text": "Beat the first boss 16 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 16
+   },
+   "card": null
+  },
+  {
+   "id": "law-of-the-cosmos",
+   "art": "Law of the Cosmos",
+   "text": "Beat the first boss 20 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 20
+   },
+   "card": null
+  },
+  {
+   "id": "eye-of-illusion",
+   "art": "Eye of Illusion",
+   "text": "Beat the first boss 25 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 25
+   },
+   "card": null
+  },
+  {
+   "id": "witness-of-the-dragon-destroyer",
+   "art": "Witness of the Dragon Destroyer",
+   "text": "Beat the first boss 30 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 30
+   },
+   "card": null
+  },
+  {
+   "id": "sentence-of-doom",
+   "art": "Sentence of Doom",
+   "text": "Beat the first boss 40 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 40
+   },
+   "card": null
+  },
+  {
+   "id": "book-of-taiyou",
+   "art": "Book of Taiyou",
+   "text": "Beat the first boss 50 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss1",
+    "min": 50
+   },
+   "card": 38699854
+  },
+  {
+   "id": "armed-dragon-lv3",
+   "art": "Armed Dragon LV3",
+   "text": "Beat the second boss once.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss2",
+    "min": 1
+   },
+   "card": 980973
+  },
+  {
+   "id": "armed-dragon-lv5",
+   "art": "Armed Dragon LV5",
+   "text": "Beat the second boss twice.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss2",
+    "min": 2
+   },
+   "card": 46384672
+  },
+  {
+   "id": "armed-dragon-lv7",
+   "art": "Armed Dragon LV7",
+   "text": "Beat the second boss 5 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss2",
+    "min": 5
+   },
+   "card": 73879377
+  },
+  {
+   "id": "obelisk-card-back",
+   "art": "Obelisk Card Back",
+   "text": "Beat the final boss once.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss3",
+    "min": 1
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "slifer-card-back",
+   "art": "Slifer Card Back",
+   "text": "Beat the final boss twice.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss3",
+    "min": 2
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "ra-card-back",
+   "art": "Ra Card Back",
+   "text": "Beat the final boss 5 times.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "boss3",
+    "min": 5
+   },
+   "prebuilt": true,
+   "card": null
+  },
+  {
+   "id": "vorse-raider",
+   "art": "Vorse Raider",
+   "text": "Win 3 duels against Alister.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Alister",
+    "min": 3
+   },
+   "card": 14898066
+  },
+  {
+   "id": "vorse-raider-2",
+   "art": "Vorse Raider",
+   "text": "Win 5 duels against Alister.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Alister",
+    "min": 5
+   },
+   "card": 14898066
+  },
+  {
+   "id": "stray-lambs",
+   "art": "Stray Lambs",
+   "text": "Win 1 duel against Animal March.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Animal March",
+    "min": 1
+   },
+   "card": 60764581
+  },
+  {
+   "id": "garnecia-elefantis",
+   "art": "Garnecia Elefantis",
+   "text": "Lose 1 duel against Animal March.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Animal March",
+    "min": 1
+   },
+   "card": 49888191
+  },
+  {
+   "id": "chu-ske-the-mouse-fighter",
+   "art": "Chu-Ske the Mouse Fighter",
+   "text": "Win 2 duels against Animal March.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Animal March",
+    "min": 2
+   },
+   "card": 8508055
+  },
+  {
+   "id": "chu-ske-the-mouse-fighter-2",
+   "art": "Chu-Ske the Mouse Fighter",
+   "text": "Win 3 duels against Animal March.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Animal March",
+    "min": 3
+   },
+   "card": 8508055
+  },
+  {
+   "id": "knights-title",
+   "art": "Knight's Title",
+   "text": "Win 3 duels against Arkana.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Arkana",
+    "min": 3
+   },
+   "card": 87210505
+  },
+  {
+   "id": "doriado",
+   "art": "Doriado",
+   "text": "Win 5 duels against Arkana.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Arkana",
+    "min": 5
+   },
+   "card": 84916669
+  },
+  {
+   "id": "graverobber",
+   "art": "Graverobber",
+   "text": "Win 3 duels against Bandit Keith.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Bandit Keith",
+    "min": 3
+   },
+   "card": 61705417
+  },
+  {
+   "id": "dark-attribute",
+   "art": "DARK Attribute",
+   "text": "Lose 1 duel against Bonz.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Bonz",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "book-of-life",
+   "art": "Book of Life",
+   "text": "Win 2 duels against Bonz.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Bonz",
+    "min": 2
+   },
+   "card": 2204140
+  },
+  {
+   "id": "penguin-soljersey",
+   "art": "Penguin Soljersey",
+   "text": "Win 1 duel against Crump.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Crump",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "penguin-knight",
+   "art": "Penguin Knight",
+   "text": "Win 3 duels against Crump.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Crump",
+    "min": 3
+   },
+   "card": 36039163
+  },
+  {
+   "id": "cannon-soljersey",
+   "art": "Cannon Soljersey",
+   "text": "Win 1 duel against Dark Magician.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Dark Magician",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "maju-garzett",
+   "art": "Maju Garzett",
+   "text": "Win 3 duels against Darkbishop Archfiend.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Darkbishop Archfiend",
+    "min": 3
+   },
+   "card": 8794435
+  },
+  {
+   "id": "great-maju-garzett",
+   "art": "Great Maju Garzett",
+   "text": "Win 5 duels against Darkbishop Archfiend.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Darkbishop Archfiend",
+    "min": 5
+   },
+   "card": 47942531
+  },
+  {
+   "id": "gren-maju-da-eiza",
+   "art": "Gren Maju Da Eiza",
+   "text": "Win 10 duels against Darkbishop Archfiend.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Darkbishop Archfiend",
+    "min": 10
+   },
+   "card": 36584821
+  },
+  {
+   "id": "heart-of-gaia",
+   "art": "Heart of Gaia",
+   "text": "Lose 1 duel against Espa Roba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Espa Roba",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "jinzo-2",
+   "art": "Jinzo",
+   "text": "Win 5 duels against Espa Roba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Espa Roba",
+    "min": 5
+   },
+   "card": 77585513
+  },
+  {
+   "id": "launcher-spider",
+   "art": "Launcher Spider",
+   "text": "Win 10 duels against Espa Roba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Espa Roba",
+    "min": 10
+   },
+   "card": 87322377
+  },
+  {
+   "id": "foolish-burial",
+   "art": "Foolish Burial",
+   "text": "Win 2 duels against Gozaburo Kaiba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Gozaburo Kaiba",
+    "min": 2
+   },
+   "card": 81439173
+  },
+  {
+   "id": "gyakutenno-megami",
+   "art": "Gyakutenno Megami",
+   "text": "Win 1 duel against Guardian Angel Joan.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Guardian Angel Joan",
+    "min": 1
+   },
+   "card": 31122090
+  },
+  {
+   "id": "harpie-lady-sisters-2",
+   "art": "Harpie Lady Sisters",
+   "text": "Win 1 duel against Harpie Lady Sisters.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Harpie Lady Sisters",
+    "min": 1
+   },
+   "card": 12206212
+  },
+  {
+   "id": "mystical-shine-ball",
+   "art": "Mystical Shine Ball",
+   "text": "Lose 1 duel against Ishizu Ishtar.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Ishizu Ishtar",
+    "min": 1
+   },
+   "card": 39552864
+  },
+  {
+   "id": "fire-attribute",
+   "art": "FIRE Attribute",
+   "text": "Lose 1 duel against Joey Wheeler.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Joey Wheeler",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "masaki-the-legendary-swordsman",
+   "art": "Masaki the Legendary Swordsman",
+   "text": "Win 2 duels against Joey Wheeler.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Joey Wheeler",
+    "min": 2
+   },
+   "card": 44287299
+  },
+  {
+   "id": "blade-knight",
+   "art": "Blade Knight",
+   "text": "Win 3 duels against Joey Wheeler.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Joey Wheeler",
+    "min": 3
+   },
+   "card": 39507162
+  },
+  {
+   "id": "blade-knight-2",
+   "art": "Blade Knight",
+   "text": "Win 5 duels against Joey Wheeler.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Joey Wheeler",
+    "min": 5
+   },
+   "card": 39507162
+  },
+  {
+   "id": "rocket-warrior",
+   "art": "Rocket Warrior",
+   "text": "Win 10 duels against Joey Wheeler.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Joey Wheeler",
+    "min": 10
+   },
+   "card": 30860696
+  },
+  {
+   "id": "shapesnatch",
+   "art": "Shapesnatch",
+   "text": "Win 2 duels against Johnny Steps.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Johnny Steps",
+    "min": 2
+   },
+   "card": 4035199
+  },
+  {
+   "id": "monster-reborn-2",
+   "art": "Monster Reborn",
+   "text": "Win 5 duels against Johnson.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Johnson",
+    "min": 5
+   },
+   "card": 83764718
+  },
+  {
+   "id": "bean-soldier",
+   "art": "Bean Soldier",
+   "text": "Win 1 duel against Kemo.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Kemo",
+    "min": 1
+   },
+   "card": 84990171
+  },
+  {
+   "id": "bean-soljersey",
+   "art": "Bean Soljersey",
+   "text": "Win 2 duels against Kemo.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Kemo",
+    "min": 2
+   },
+   "card": null
+  },
+  {
+   "id": "light-of-judgment",
+   "art": "Light of Judgment",
+   "text": "Win 1 duel against Kisara.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Kisara",
+    "min": 1
+   },
+   "card": 44595286
+  },
+  {
+   "id": "rain-of-mercy",
+   "art": "Rain of Mercy",
+   "text": "Win 2 duels against Kisara.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Kisara",
+    "min": 2
+   },
+   "card": 66719324
+  },
+  {
+   "id": "magical-labyrinth",
+   "art": "Magical Labyrinth",
+   "text": "Win 3 duels against Lumis and Umbra.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Lumis and Umbra",
+    "min": 3
+   },
+   "card": 64389297
+  },
+  {
+   "id": "mind-control",
+   "art": "Mind Control",
+   "text": "Win 5 duels against Lumis and Umbra.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Lumis and Umbra",
+    "min": 5
+   },
+   "card": 37520316
+  },
+  {
+   "id": "magician-of-black-chaos",
+   "art": "Magician of Black Chaos",
+   "text": "Win 2 duels against Mahad.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mahad",
+    "min": 2
+   },
+   "card": 30208479
+  },
+  {
+   "id": "wind-attribute",
+   "art": "WIND Attribute",
+   "text": "Lose 1 duel against Mai Valentine.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Mai Valentine",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "harpies-feather-duster",
+   "art": "Harpie's Feather Duster",
+   "text": "Win 5 duels against Mai Valentine.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mai Valentine",
+    "min": 5
+   },
+   "card": 18144506
+  },
+  {
+   "id": "triangle-power",
+   "art": "Triangle Power",
+   "text": "Win 10 duels against Mai Valentine.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mai Valentine",
+    "min": 10
+   },
+   "card": 32298781
+  },
+  {
+   "id": "water-attribute",
+   "art": "WATER Attribute",
+   "text": "Lose 1 duel against Mako Tsunami.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Mako Tsunami",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "the-legendary-fisherman",
+   "art": "The Legendary Fisherman",
+   "text": "Win 3 duels against Mako Tsunami.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mako Tsunami",
+    "min": 3
+   },
+   "card": 3643300
+  },
+  {
+   "id": "makiu-the-magical-mist",
+   "art": "Makiu, the Magical Mist",
+   "text": "Win 10 duels against Mako Tsunami.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mako Tsunami",
+    "min": 10
+   },
+   "card": 27827272
+  },
+  {
+   "id": "dark-hole",
+   "art": "Dark Hole",
+   "text": "Lose 1 duel against Maximillion Pegasus.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Maximillion Pegasus",
+    "min": 1
+   },
+   "card": 53129443
+  },
+  {
+   "id": "blue-eyes-toon-dragon",
+   "art": "Blue-Eyes Toon Dragon",
+   "text": "Win 3 duels against Maximillion Pegasus.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Maximillion Pegasus",
+    "min": 3
+   },
+   "card": 53183600
+  },
+  {
+   "id": "ryu-ran",
+   "art": "Ryu-Ran",
+   "text": "Win 5 duels against Maximillion Pegasus.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Maximillion Pegasus",
+    "min": 5
+   },
+   "card": 2964201
+  },
+  {
+   "id": "horus-the-black-flame-dragon-lv6",
+   "art": "Horus the Black Flame Dragon LV6",
+   "text": "Win 5 duels against Mokuba Kaiba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mokuba Kaiba",
+    "min": 5
+   },
+   "card": 11224103
+  },
+  {
+   "id": "crush-card-virus",
+   "art": "Crush Card Virus",
+   "text": "Win 1 duel against Mushroom Man.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mushroom Man",
+    "min": 1
+   },
+   "card": 57728570
+  },
+  {
+   "id": "deck-devastation-virus",
+   "art": "Deck Devastation Virus",
+   "text": "Win 2 duels against Mushroom Man.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Mushroom Man",
+    "min": 2
+   },
+   "card": 35027493
+  },
+  {
+   "id": "perfect-machine-king",
+   "art": "Perfect Machine King",
+   "text": "Win 1 duel against Nezbitt.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Nezbitt",
+    "min": 1
+   },
+   "card": 18891691
+  },
+  {
+   "id": "master-of-oz",
+   "art": "Master of Oz",
+   "text": "Win 3 duels against Noah Kaiba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Noah Kaiba",
+    "min": 3
+   },
+   "card": 27134689
+  },
+  {
+   "id": "ojama-king",
+   "art": "Ojama King",
+   "text": "Win 2 duels against Ojama King.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Ojama King",
+    "min": 2
+   },
+   "card": 90140980
+  },
+  {
+   "id": "barox",
+   "art": "Barox",
+   "text": "Win 1 duel against PaniK.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:PaniK",
+    "min": 1
+   },
+   "card": 6840573
+  },
+  {
+   "id": "yami",
+   "art": "Yami",
+   "text": "Lose 1 duel against PaniK.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:PaniK",
+    "min": 1
+   },
+   "card": 59197169
+  },
+  {
+   "id": "reaper-of-the-cards",
+   "art": "Reaper of the Cards",
+   "text": "Win 2 duels against PaniK.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:PaniK",
+    "min": 2
+   },
+   "card": 33066139
+  },
+  {
+   "id": "drop-off",
+   "art": "Drop Off",
+   "text": "Win 1 duel against Paul McGregor.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Paul McGregor",
+    "min": 1
+   },
+   "card": 55773067
+  },
+  {
+   "id": "earth-attribute",
+   "art": "EARTH Attribute",
+   "text": "Lose 1 duel against Rex Raptor.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Rex Raptor",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "soul-release",
+   "art": "Soul Release",
+   "text": "Win 5 duels against Rex Raptor.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Rex Raptor",
+    "min": 5
+   },
+   "card": 5758500
+  },
+  {
+   "id": "wild-natures-release",
+   "art": "Wild Nature's Release",
+   "text": "Win 10 duels against Rex Raptor.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Rex Raptor",
+    "min": 10
+   },
+   "card": 61166988
+  },
+  {
+   "id": "destroyer-golem",
+   "art": "Destroyer Golem",
+   "text": "Win 5 duels against Seeker.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Seeker",
+    "min": 5
+   },
+   "card": 73481154
+  },
+  {
+   "id": "granmarg-the-rock-monarch",
+   "art": "Granmarg the Rock Monarch",
+   "text": "Win 10 duels against Seeker.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Seeker",
+    "min": 10
+   },
+   "card": 60229110
+  },
+  {
+   "id": "chaos-sorcerer",
+   "art": "Chaos Sorcerer",
+   "text": "Win 2 duels against Seto Kaiba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Seto Kaiba",
+    "min": 2
+   },
+   "card": 9596126
+  },
+  {
+   "id": "the-creator",
+   "art": "The Creator",
+   "text": "Win 5 duels against Seto Kaiba.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Seto Kaiba",
+    "min": 5
+   },
+   "card": 61505339
+  },
+  {
+   "id": "aqua-madoor",
+   "art": "Aqua Madoor",
+   "text": "Win 5 duels against Shimon Muran / Simon.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Shimon Muran / Simon",
+    "min": 5
+   },
+   "card": 85639257
+  },
+  {
+   "id": "neo-aqua-madoor",
+   "art": "Neo Aqua Madoor",
+   "text": "Win 10 duels against Shimon Muran / Simon.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Shimon Muran / Simon",
+    "min": 10
+   },
+   "card": 49563947
+  },
+  {
+   "id": "comrade-swordsman-of-landstar",
+   "art": "Comrade Swordsman of Landstar",
+   "text": "Win 3 duels against Siegfried von Schroeder.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Siegfried von Schroeder",
+    "min": 3
+   },
+   "card": null
+  },
+  {
+   "id": "gravity-bind",
+   "art": "Gravity Bind",
+   "text": "Win 2 duels against Strings.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Strings",
+    "min": 2
+   },
+   "card": 85742772
+  },
+  {
+   "id": "light-attribute",
+   "art": "LIGHT Attribute",
+   "text": "Lose 1 duel against Tea Gardner.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Tea Gardner",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "graceful-charity",
+   "art": "Graceful Charity",
+   "text": "Win 2 duels against Tea Gardner.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Tea Gardner",
+    "min": 2
+   },
+   "card": 79571449
+  },
+  {
+   "id": "graceful-charity-2",
+   "art": "Graceful Charity",
+   "text": "Win 3 duels against Tea Gardner.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Tea Gardner",
+    "min": 3
+   },
+   "card": 79571449
+  },
+  {
+   "id": "thunder-nyan-nyan",
+   "art": "Thunder Nyan Nyan",
+   "text": "Win 5 duels against Tea Gardner.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Tea Gardner",
+    "min": 5
+   },
+   "card": 70797118
+  },
+  {
+   "id": "thunder-nyan-nyan-2",
+   "art": "Thunder Nyan Nyan",
+   "text": "Win 10 duels against Tea Gardner.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Tea Gardner",
+    "min": 10
+   },
+   "card": 70797118
+  },
+  {
+   "id": "space-mambo",
+   "art": "Space Mambo",
+   "text": "Win 2 duels against The Vagabond.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:The Vagabond",
+    "min": 2
+   },
+   "card": 36119641
+  },
+  {
+   "id": "thestalos-the-firestorm-monarch",
+   "art": "Thestalos the Firestorm Monarch",
+   "text": "Win 1 duel against Thestalos.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Thestalos",
+    "min": 1
+   },
+   "card": 26205777
+  },
+  {
+   "id": "battle-footballer",
+   "art": "Battle Footballer",
+   "text": "Lose 1 duel against Tristan Taylor.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Tristan Taylor",
+    "min": 1
+   },
+   "card": 48094997
+  },
+  {
+   "id": "gagagigo",
+   "art": "Gagagigo",
+   "text": "Win 1 duel against Tristan Taylor.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Tristan Taylor",
+    "min": 1
+   },
+   "card": 49003308
+  },
+  {
+   "id": "tiger-axe",
+   "art": "Tiger Axe",
+   "text": "Win 3 duels against Valon.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Valon",
+    "min": 3
+   },
+   "card": 49791927
+  },
+  {
+   "id": "nobleman-eater-bug",
+   "art": "Nobleman-Eater Bug",
+   "text": "Win 5 duels against Weevil Underwood.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Weevil Underwood",
+    "min": 5
+   },
+   "card": 65878864
+  },
+  {
+   "id": "petit-moth-2",
+   "art": "Petit Moth",
+   "text": "Win 10 duels against Weevil Underwood.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Weevil Underwood",
+    "min": 10
+   },
+   "card": 58192742
+  },
+  {
+   "id": "possessed-dark-soul",
+   "art": "Possessed Dark Soul",
+   "text": "Win 5 duels against Yami Bakura.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yami Bakura",
+    "min": 5
+   },
+   "card": 52860176
+  },
+  {
+   "id": "zaborg-the-thunder-monarch",
+   "art": "Zaborg the Thunder Monarch",
+   "text": "Win 10 duels against Yami Bakura.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yami Bakura",
+    "min": 10
+   },
+   "card": 51945556
+  },
+  {
+   "id": "final-flame",
+   "art": "Final Flame",
+   "text": "Win 5 duels against Yami Marik.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yami Marik",
+    "min": 5
+   },
+   "card": 73134081
+  },
+  {
+   "id": "gaia-the-fierce-knight-2",
+   "art": "Gaia The Fierce Knight",
+   "text": "Win 3 duels against Yami Yugi.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yami Yugi",
+    "min": 3
+   },
+   "card": 6368038
+  },
+  {
+   "id": "gaia-the-fierce-knight-3",
+   "art": "Gaia The Fierce Knight",
+   "text": "Win 5 duels against Yami Yugi.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yami Yugi",
+    "min": 5
+   },
+   "card": 6368038
+  },
+  {
+   "id": "emblem-of-dragon-destroyer",
+   "art": "Emblem of Dragon Destroyer",
+   "text": "Win 10 duels against Yami Yugi.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yami Yugi",
+    "min": 10
+   },
+   "card": 6390406
+  },
+  {
+   "id": "gadget-trio",
+   "art": "Gadget Trio",
+   "text": "Lose 1 duel against Yugi Muto.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppLoss:Yugi Muto",
+    "min": 1
+   },
+   "card": null
+  },
+  {
+   "id": "mystic-swordsman-lv2",
+   "art": "Mystic Swordsman LV2",
+   "text": "Win 2 duels against Yugi Muto.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yugi Muto",
+    "min": 2
+   },
+   "card": 47507260
+  },
+  {
+   "id": "mystic-swordsman-lv4",
+   "art": "Mystic Swordsman LV4",
+   "text": "Win 3 duels against Yugi Muto.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yugi Muto",
+    "min": 3
+   },
+   "card": 74591968
+  },
+  {
+   "id": "silent-swordsman-lv3",
+   "art": "Silent Swordsman LV3",
+   "text": "Win 5 duels against Yugi Muto.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yugi Muto",
+    "min": 5
+   },
+   "card": 1995985
+  },
+  {
+   "id": "silent-swordsman-lv5",
+   "art": "Silent Swordsman LV5",
+   "text": "Win 10 duels against Yugi Muto.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Yugi Muto",
+    "min": 10
+   },
+   "card": 74388798
+  },
+  {
+   "id": "reshef-the-dark-being",
+   "art": "Reshef the Dark Being",
+   "text": "Win 3 duels against Zorc Necrophades.",
+   "rule": {
+    "kind": "lifetime",
+    "key": "oppWin:Zorc Necrophades",
+    "min": 3
+   },
+   "card": null
   },
   {
    "id": "solid-gold",

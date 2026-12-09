@@ -9,7 +9,7 @@ const HEALS=new Set(['Dian Keto the Cure Master','Poison of the Old Man','Gift o
 const LOCKS=new Set(['Gravity Bind','Level Limit - Area B','Messenger of Peace','Swords of Revealing Light',"Nightmare's Steelcage"]);
 const LIGHT=0x10,WATER=0x2,DARK=0x20;
 export function comboPlanner(x){
- const {lethalCost=()=>false,e,p,L,q,name,data,atk,face,own,enemy,hand,back,theirBack,lvl,race,same,prompt,targetValue,effectsEnabled,spellsOk,exodiaPieces,specialOk,projectedAttack,planDamage,contactMaterials,contactUseful,fusionPlan,matchesRitual,ritualMaterialReady,removalAffects=()=>true}=x;
+ const {threat=0,lethalCost=()=>false,e,p,L,q,name,data,atk,face,own,enemy,hand,back,theirBack,lvl,race,same,prompt,targetValue,effectsEnabled,spellsOk,exodiaPieces,specialOk,projectedAttack,planDamage,contactMaterials,contactUseful,fusionPlan,matchesRitual,ritualMaterialReady,removalAffects=()=>true}=x;
  const has=(a,n)=>a.some(c=>name(c)===n),monster=c=>!!(data(c).type&1);
  const list=key=>prompt?.[key]||[],free=5-own.length;
  const fromPrompt=(key,n)=>list(key).findIndex(c=>name(c)===n);
@@ -35,6 +35,13 @@ export function comboPlanner(x){
   const dragon=hand.find(c=>name(c)==='Blue-Eyes White Dragon');if(!dragon)return [];
   const start=up('Kaibaman')?useStep('Kaibaman'):reveal('Kaibaman');
   return start?[{id:'kaibaman',start,payoff:[dragon],normal:start.kind==='summon',lost:up('Kaibaman')?[up('Kaibaman')]:[]}]:[];
+ }
+ // The Creator Incarnate Tributes itself for The Creator from the hand, the same play as Kaibaman (Creator of Chaos deck
+ // review, 2026-12-08): a 2300 ATK line for the Normal Summon, not a 1600 one.
+ function creatorIncarnateLine(){
+  const creator=hand.find(c=>name(c)==='The Creator');if(!creator)return [];
+  const start=up('The Creator Incarnate')?useStep('The Creator Incarnate'):reveal('The Creator Incarnate');
+  return start?[{id:'creator-incarnate',start,payoff:[creator],normal:start.kind==='summon',lost:up('The Creator Incarnate')?[up('The Creator Incarnate')]:[]}]:[];
  }
  // A face-up Ancient Lamp Special Summons La Jinn from the hand, as often as the zones allow (no once per turn), and
  // keeps the Normal Summon free. Only a Lamp already face-up (its redirect flips it): Normal Summoning or flipping it for
@@ -133,7 +140,18 @@ export function comboPlanner(x){
  // from the field (deck_policy hexScore judges the Fusion). It was Set 33 times in 50 duels, where it cannot fuse: beside
  // its partner, Normal Summon it face-up or flip a Set one. Not while a partner Blowback Dragon still has its coins to fire.
  function hexLine(){
-  const HEX='The Dark - Hex-Sealed Fusion';if(!x.hexPlans||!x.hexScore||up(HEX))return [];
+  const HEX='The Dark - Hex-Sealed Fusion';if(!x.hexPlans||!x.hexScore)return [];
+  // Soul Hunter deck review, 2026-12-08 (Xaddgx: "Normal Summon fusion material face-up instead of setting"): beside a
+  // face-up Hex, the missing material from the hand is Normal Summoned face-up (Invader from Another Dimension was Set 37
+  // times), and Hex fuses next.
+  const hexUp=up(HEX);
+  if(hexUp){
+   if(free<1)return [];
+   const pool=[...own,...hand.filter(c=>normalSummonable(c)&&!tributes(c))].filter(c=>monster(c)&&name(c)!==HEX);
+   const plan=x.hexPlans(pool).filter(pl=>pl.used.filter(c=>c.location===L.HAND).length===1).map(pl=>({...pl,score:x.hexScore(pl,hexUp)})).filter(pl=>pl.score>0).sort((a,b)=>b.score-a.score)[0];
+   const start=plan&&summonStep(name(plan.used.find(c=>c.location===L.HAND)));
+   return start?[{id:'hex',start,payoff:[plan.fusion],normal:true,lost:[hexUp,...plan.used.filter(c=>c.location===L.MZONE)],bonus:Math.round(plan.score)}]:[];
+  }
   const down=set(HEX),body=down||hand.find(c=>name(c)===HEX);if(!body||!down&&free<1)return [];
   const fake={...body,controller:p,location:L.MZONE,position:1};
   const plan=x.hexPlans().map(pl=>({...pl,score:x.hexScore(pl,fake)})).filter(pl=>pl.score>0).sort((a,b)=>b.score-a.score)[0];
@@ -205,6 +223,25 @@ export function comboPlanner(x){
   const start=reveal('Second Goblin');
   return start?[{id:'goblin-equip',start,payoff:[],normal:start.kind==='summon',lost:[],bonus:1200}]:[];
  }
+ // Summoner Monk (Xaddgx's Sergei Ivanoff list, Discord 2026-12-07; deck review 2026-12-08). Normal Summoned or flipped, it
+ // turns itself to Defense Position, then discards a Spell to Special Summon a Level 4 monster from the Deck (that monster
+ // cannot attack this turn). It was Set in 28 of 36 plays and its effect never used. Two bodies for a dead Spell: summon
+ // (or flip) it while a Spell in hand is a cheap discard (smart_policy monkSpellLoss) and no other Normal Summon attacks
+ // profitably this turn. Never under a face-up Skill Drain: both effects are negated and an 800 ATK Monk stays in Attack
+ // Position (Xaddgx: teach the AI not to attempt Summoner Monk while Skill Drain is active).
+ function monkLine(){
+  if(!x.monkSpellLoss||free<2||up('Summoner Monk')||e.cpuReviewRules?.sergeiMonk?.[p]===false)return [];
+  if([...back,...theirBack].some(c=>face(c)&&name(c)==='Skill Drain'&&!c.is_disabled&&!((c.status||0)&1)))return [];
+  const spells=hand.filter(c=>data(c).type&2);
+  if(!spells.length||Math.min(...spells.map(c=>x.monkSpellLoss(c)))>1600)return [];
+  const payoff=bestOf(deck().filter(c=>monster(c)&&lvl(c)===4&&specialOk(c)!==false))[0];if(!payoff)return [];
+  const start=reveal('Summoner Monk');if(!start)return [];
+  if(start.kind==='summon'){
+   const battle=e.phase===4&&prompt?.to_bp!==false&&!(e.turn<=1||e.aiModifiers?.firstPlayer===1&&e.turn===2);
+   if(battle&&list('summons').some(c=>name(c)!=='Summoner Monk'&&tributes(c)===0&&power(c)>0&&(!enemy.length||enemy.some(t=>face(t)&&power(c)>guard(t)))))return [];
+  }
+  return [{id:'summoner-monk',start,payoff:[payoff],strikers:[],normal:start.kind==='summon',lost:[],bonus:Math.round(power(payoff)/2)}];
+ }
  // Rescue Cat OTK (Araw's "Rescue Rabbits OTK" deck, Discord 2026-11-30; Rescue Cat OTK deck review, 2026-11-30). Rescue Cat
  // sends itself to the GY to Special Summon 2 Level 3 or lower Beasts from the Deck (destroyed in the End Phase). That turns
  // on Last Will, which Special Summons a second Rescue Cat from the Deck for two more: 3 Milus Radiant (+500 ATK to every
@@ -249,7 +286,9 @@ export function comboPlanner(x){
   return {board:best.board,strikers,spent,dmg,burn,lethal:dmg>=lp||dmg+burn>=lp,near:!enemy.length&&dmg+burn>=Math.min(lp-1000,6000)};
  }
  function rescueCatLine(){
-  if(e.phase!==4||e.turn<=1||prompt?.to_bp===false)return [];
+  // flag Dec 7 (6a8207910d): the duel's opening turn has no Battle Phase even when it is turn 2 (the CPU starts, as smart_policy
+  // openingTurn reads it): the two Beasts were summoned for an attack that could not happen and destroyed at the End Phase.
+  if(e.phase!==4||e.turn<=1||e.aiModifiers?.firstPlayer===1&&e.turn===2||prompt?.to_bp===false)return [];
   const pool=catPool();if(pool.length<2)return [];
   const field=own.find(c=>catName(c)&&!c.is_disabled&&(face(c)?useStep('Rescue Cat'):flip(c)>=0));
   const will=spellsOk&&has(hand,'Last Will')&&back.filter(c=>c.sequence<5).length<(e.aiModifiers?.spellTrapZones??5)&&deck().some(catName)?useStep('Last Will'):null;
@@ -278,7 +317,7 @@ export function comboPlanner(x){
  // (Main Phase 1, a zone for it and one besides). Otherwise its other picks (it took Rescue Cat for a 2200
  // trade into two monsters and lost the board, sim 2026-11-30).
  function rescueCatFinish(){
-  if(e.player!==p||e.phase!==4||e.turn<=1||own.length>3||catPool().length<2)return false;
+  if(e.player!==p||e.phase!==4||e.turn<=1||e.aiModifiers?.firstPlayer===1&&e.turn===2||own.length>3||catPool().length<2)return false;
   const plan=rescueCatBoard(1,null);return !!plan&&(plan.lethal||plan.near);
  }
  // Rescue Cat and Last Will both in hand with Milus Radiant in the Deck, and the line not lethal yet: keep the pair for the OTK
@@ -288,6 +327,25 @@ export function comboPlanner(x){
   if(deck().filter(c=>name(c)==='Milus Radiant').length<2||!deck().some(catName))return false;
   return !rescueCatLine().length;
  }
+ // Cats Chasing a Bird (Xaddgx, Discord 2026-12-08; Cats deck review, 2026-12-08): Rescue Cat sends itself to the GY for 2
+ // Beasts, which turns on Last Will for Hand of Nephthys from the Deck (smart_policy targetScore); Hand Tributes itself and a
+ // Beast (they die in the End Phase anyway) for Sacred Phoenix of Nephthys from the hand or Deck. Rescue Cat was Set 66 times
+ // and used once in 50 duels. Main Phase only, with room for the Cat's 2 Beasts and Hand beside what we have; only the first
+ // step is planned here, the next ones are the cards' own rules.
+ const phoenixName='Sacred Phoenix of Nephthys';
+ function phoenixCatPlan(){
+  if(e.cpuReviewRules?.phoenixCat?.[p]===false||!effectsEnabled(p)||!spellsOk||e.player!==p||!(e.phase===4||e.phase===256)||e.fieldToGraveTurn?.[p]===e.turn)return null;
+  if(!has(hand,'Last Will')||!deck().some(c=>name(c)==='Hand of Nephthys')||catPool().length<2)return null;
+  const bird=[...hand,...deck()].find(c=>name(c)===phoenixName&&specialOk(c));if(!bird)return null;
+  if(back.filter(c=>c.sequence<5).length>=(e.aiModifiers?.spellTrapZones??5))return null;
+  const field=own.find(c=>catName(c)&&!c.is_disabled&&(face(c)?useStep('Rescue Cat'):flip(c)>=0));
+  const start=field?(face(field)?useStep('Rescue Cat'):flipStep(field)):summonStep('Rescue Cat');
+  // Cat out, 2 Beasts in, then Hand of Nephthys: own + 2 zones (the Cat from the hand takes one first).
+  if(!start||own.length+(field?0:1)+2>5)return null;
+  return {start,field,bird};
+ }
+ function phoenixCatLine(){const plan=phoenixCatPlan();return plan?[{id:'phoenix-cat',start:plan.start,payoff:[plan.bird],normal:plan.start.kind==='summon',lost:plan.field?[plan.field]:[]}]:[];}
+ const phoenixCatReady=()=>!!phoenixCatPlan();
  // Legion the Fiend Jester allows an extra Tribute Summon of a Spellcaster and searches a Spellcaster Normal
  // Monster when it leaves the field: summon it face-up, then Tribute it. It was Set or skipped (deck trace, 2026-11-06).
  function legionLine(){
@@ -367,14 +425,47 @@ export function comboPlanner(x){
   // WATER monster that A Legendary Ocean lowers to 6 looked like a two-Tribute summon paid by Soul Exchange, and its one
   // real Tribute was our only monster: Levia-Dragon - Daedalus Tributed for Daedalus, Dark Magician of Chaos for Daedalus.
   const live=c=>hand.find(x=>same(x,c))||c;
+  // Soul Hunter deck review, 2026-12-08 (Xaddgx): Thunder Dragon's discard (2 more copies) goes before Soul Exchange.
+  if(useStep('Thunder Dragon')&&deck().some(c=>name(c)==='Thunder Dragon'))return [];
+  // Once Soul Exchange has resolved this turn, its Tribute is paid for: the summon it was for is justified by itself
+  // (the useful-attacker check still saw their 1700 Neo beside a 1600 Thunder Dragon about to Tribute it away).
   const paid=list('summons').map((c,index)=>({c,index})).filter(({c})=>tributes(live(c))>own.length&&tributes(live(c))<=own.length+1);
-  if(paid.length){const {c,index}=bestOf(paid.map(x=>x.c)).map(y=>paid.find(x=>x.c===y))[0];return [{id:'soul-exchange',start:{kind:'summon',index,code:name(c)},payoff:[c],normal:true,tribute:true,lost:[]}]}
+  if(paid.length){const {c,index}=bestOf(paid.map(x=>x.c)).map(y=>paid.find(x=>x.c===y))[0];return [{id:'soul-exchange',start:{kind:'summon',index,code:name(c)},payoff:[c],normal:true,tribute:true,lost:[],justified:!!exchanged()}]}
   // Only their monsters it can affect (Silent Magician LV8 is unaffected by Spells: both copies were wasted on it, 2026-11-21).
   const start=spellsOk&&useStep('Soul Exchange'),takers=start?enemy.filter(t=>removalAffects(list('activates')[start.index],t,'Soul Exchange',{destroy:false,targeting:true})):[];
-  if(!start||!takers.length||!normalLeft())return [];
-  if(own.some(c=>face(c)&&(c.position&1)&&(!enemy.length||enemy.some(t=>!face(t)||atk(c)>(t.position&1?atk(t):t.defense??data(t).defense??0)))))return [];
+  if(!start||!takers.length)return [];
+  // The Battle Phase it costs is already gone after Soul Charge (to_bp false): nothing to weigh then (Xaddgx).
+  const fights=prompt?.to_bp!==false&&own.some(c=>face(c)&&(c.position&1)&&(!enemy.length||enemy.some(t=>!face(t)||atk(c)>(t.position&1?atk(t):t.defense??data(t).defense??0))));
+  const lines=[];
+  // Soul Exchange then Metamorphosis Tributes their face-up monster for our Fusion of its Level (Soul Hunter deck review,
+  // 2026-12-08: "it'll only ever do Soul Exchange for Thunder Dragon"; 2 Metamorphosis in 647 offers). Removal plus a summon.
+  const meta=soulMetaPick(takers);
+  if(meta&&(!fights||meta.gain>planDamage()+1000))lines.push({id:'soul-meta',start,payoff:[meta.fusion],normal:false,lost:[],removed:[meta.taker],bonus:meta.bonus});
+  if(!normalLeft()||fights)return lines;
   const target=bestOf(hand.filter(c=>normalSummonable(c)&&tributes(c)>own.length&&tributes(c)<=own.length+1))[0];
-  return target?[{id:'soul-exchange',start,payoff:[target],normal:true,tribute:true,lost:[],bonus:Math.max(...takers.map(targetValue))}]:[];
+  if(!target)return lines;
+  // Their monster it Tributes leaves: the summon only has to beat what stays (game 00: Thunder Dragon was kept in hand
+  // in front of a lone 1700 Neo the Magic Swordsman that Soul Exchange would have Tributed for it).
+  const taker=soulExchangeTarget(takers),rest=enemy.filter(t=>!same(t,taker));
+  const beats=!rest.some(t=>face(t)?(t.position&1?atk(t):t.defense??data(t).defense??0)>=power(target):true);
+  lines.push({id:'soul-exchange',start,payoff:[target],normal:true,tribute:true,lost:[],removed:[taker],bonus:Math.max(...takers.map(targetValue)),justified:beats});
+  return lines;
+ }
+ // The monster Soul Exchange takes (smart targetScore asks the same): the most valuable, plus what Metamorphosis makes of it.
+ function soulExchangeTarget(cands){return [...cands].sort((a,b)=>targetValue(b)+soulMetaWorth(b)-targetValue(a)-soulMetaWorth(a))[0]||null}
+ // What Metamorphosis in hand makes of their face-up monster under Soul Exchange: the best Fusion of its Level, or 0.
+ function soulMetaWorth(t){
+  if(!spellsOk||!has(hand,'Metamorphosis')||!face(t)||!(data(t).type&1)||data(t).type&0x4000)return 0;
+  return Math.max(0,...extra().filter(f=>lvl(f)===lvl(t)&&specialOk(f)&&!(name(f)==='Thousand-Eyes Restrict'&&terUp(null))).map(metaWorth));
+ }
+ function soulMetaPick(takers){
+  let best=null;
+  for(const t of takers){const worth=soulMetaWorth(t);if(!worth)continue;
+   const fusion=extra().filter(f=>lvl(f)===lvl(t)&&specialOk(f)).sort((a,b)=>metaWorth(b)-metaWorth(a))[0];
+   const gain=worth+targetValue(t);
+   if(!best||gain>best.gain)best={taker:t,fusion,gain,bonus:targetValue(t)+weaponUp(fusion)+(name(fusion)==='Thousand-Eyes Restrict'?Math.max(0,...enemy.filter(face).map(atk)):0)};
+  }
+  return best;
  }
  // Kaiser Sea Horse pays both Tributes of a LIGHT monster alone.
  function kaiserLine(){
@@ -444,26 +535,66 @@ export function comboPlanner(x){
  function metamorphosisLine(){
   const start=spellsOk&&useStep('Metamorphosis');if(!start)return [];
   const line=metamorphosisPick();
-  return line?[{id:'metamorphosis',start,payoff:[line.fusion],normal:false,lost:[line.body],bonus:line.bonus}]:[];
+  return line?[{id:'metamorphosis',start,payoff:[line.fusion],normal:false,lost:line.body.controller===p?[line.body]:[],removed:line.body.controller===p?[]:[line.body],bonus:line.bonus}]:[];
  }
+ // Thousand-Eyes Restrict also takes one of their monsters: that removal counts, so Metamorphosis on our own TER (a new
+ // TER takes a second monster) is a fair trade. The baseline only made it by paying the first card listed (game 43,
+ // Relinquished deck review, 2026-11-30).
+ const enemyBest=()=>Math.max(0,...enemy.filter(face).map(atk));
+ const terPrey=f=>Math.max(0,...enemy.filter(t=>!t.is_immune&&removalAffects(f,t,'Thousand-Eyes Restrict',{destroy:false,targeting:true})).map(targetValue));
+ // Soul Hunter deck review, 2026-12-08 (Xaddgx): a Fusion Weapon in hand makes a Level 6 or lower Fusion 1500 stronger, so
+ // Thunder Dragon (1600) into Dark Balter (2000 -> 3500) is worth a Metamorphosis (deck_policy weaponBoost judges Fusions alike).
+ const weaponUp=f=>spellsOk&&(data(f).type&0x40)&&lvl(f)<=6&&has(hand,'Fusion Weapon')?1500:0;
+ const metaWorth=f=>(name(f)==='Thousand-Eyes Restrict'?enemyBest()+terPrey(f):power(f))+weaponUp(f);
+ // Two Thousand-Eyes Restricts stop each other attacking, and everything else: a second one beside ours left a 3000 Black
+ // Luster Soldier and both TERs idle for 25 turns against an empty field, and the duel was lost on deck-out at 7400 LP
+ // (Relinquished deck review, 2026-11-30). Only the TER itself may become a new one.
+ const terUp=body=>own.some(x=>!(body&&same(x,body))&&face(x)&&name(x)==='Thousand-Eyes Restrict'&&!x.is_disabled);
+ // Thousand-Eyes Restrict stops every other monster attacking, ours too. While our best other face-up monster beats
+ // their best face-up one, the lock helps them: it costs the ATK of our other face-up monsters. Against Simon's walls a
+ // TER made beside a 2800 Dark Magician of Chaos (or two Creator Incarnates and a Dekoichi) kept them idle for 20-30
+ // turns until we decked out (Creator of Chaos deck review, 2026-12-08, games 04 and 35).
+ const terLock=(f,body)=>{
+  if(name(f)!=='Thousand-Eyes Restrict')return 0;
+  // Our own face-up TER as the Tribute: its lock is already there, the new TER adds none (Dandylion deck review,
+  // 2026-12-08, T3 game 19: a 700 ATK TER under Dark Jeroid stayed instead of becoming a 1200 one that took it).
+  if(body&&face(body)&&name(body)==='Thousand-Eyes Restrict'&&!body.is_disabled)return 0;
+  const ours=own.filter(x=>!(body&&same(x,body))&&face(x)).map(x=>Math.max(0,atk(x)));
+  return Math.max(0,...ours)>Math.max(0,...enemy.filter(face).map(atk))?ours.reduce((s,v)=>s+v,0):0;
+ };
+ // A body Normal Summoned from the hand for Metamorphosis (Creator of Chaos deck review, 2026-12-08): Fusilier Dragon
+ // summoned without Tributes is a 1400 ATK Level 7, so it becomes a 2800 Twin-Headed Thunder Dragon; a Level 1 becomes
+ // Thousand-Eyes Restrict. Metamorphosis is not offered before a body is on the field, so the CPU Set Fusilier in front
+ // of a 1900 Vorse Raider with two Metamorphosis in hand (game 57). Once it is summoned, metamorphosisLine takes over.
+ function metamorphosisSummonLine(){
+  if(!spellsOk||!has(hand,'Metamorphosis')||free<1||useStep('Metamorphosis'))return [];
+  let best=null;
+  for(const c of hand){
+   const start=monster(c)&&summonStep(name(c));if(!start)continue;
+   const body=name(c)==='Fusilier Dragon, the Dual-Mode Beast'&&own.length<2?1400:tributes(c)===0?power(c):null;if(body===null)continue;
+   for(const f of extra())if(lvl(f)===lvl(c)&&specialOk(f)&&name(f)!=='The Last Warrior from Another Planet'&&!(name(f)==='Thousand-Eyes Restrict'&&terUp(null))){
+    const gain=metaWorth(f)-body-terLock(f,null);
+    if(gain>=1000&&(!best||gain>best.gain))best={start,c,f,gain};
+   }
+  }
+  return best?[{id:'metamorphosis-summon',start:best.start,payoff:[best.f],normal:true,lost:[best.c],bonus:(name(best.f)==='Thousand-Eyes Restrict'?enemyBest():0)+weaponUp(best.f)}]:[];
+ }
+ // Their monster under our Soul Exchange this turn (smart_policy soulExchanged): every Tribute we pay must be that one.
+ const exchanged=()=>x.soulExchanged?.()||null;
  function metamorphosisPick(){
-  const enemyBest=Math.max(0,...enemy.filter(face).map(atk));let best=null;
-  // Thousand-Eyes Restrict also takes one of their monsters: that removal counts, so Metamorphosis on our own TER (a new
-  // TER takes a second monster) is a fair trade. The baseline only made it by paying the first card listed (game 43,
-  // Relinquished deck review, 2026-11-30).
-  const terPrey=f=>Math.max(0,...enemy.filter(t=>!t.is_immune&&removalAffects(f,t,'Thousand-Eyes Restrict',{destroy:false,targeting:true})).map(targetValue));
-  const worth=f=>name(f)==='Thousand-Eyes Restrict'?enemyBest+terPrey(f):power(f);
+  let best=null;
   // A monster borrowed with Change of Heart or Snatch Steal costs nothing to Tribute: Metamorphosis keeps its Fusion for good.
   // PaniK's Zombie decks never cast it in 150 duels (deck trace, 2026-11-17).
   const lent=c=>c.owner!==undefined&&c.owner!==p;
-  // Two Thousand-Eyes Restricts stop each other attacking, and everything else: a second one beside ours left a 3000 Black
-  // Luster Soldier and both TERs idle for 25 turns against an empty field, and the duel was lost on deck-out at 7400 LP
-  // (Relinquished deck review, 2026-11-30). Only the TER itself may become a new one.
-  const terUp=body=>own.some(x=>!same(x,body)&&face(x)&&name(x)==='Thousand-Eyes Restrict'&&!x.is_disabled);
-  for(const body of own)for(const f of extra())if(lvl(f)===lvl(body)&&specialOk(f)&&!(name(f)==='Thousand-Eyes Restrict'&&terUp(body))){
-   const gain=worth(f)-(lent(body)?0:Math.max(0,atk(body)));
+  // Under Soul Exchange their monster is the only Tribute, and it is removal too (Soul Hunter deck review, 2026-12-08).
+  const taken=exchanged(),bodies=taken?[taken]:own;
+  // The Last Warrior from Another Planet destroys every other monster we control when it arrives: only as our last
+  // monster (Creator of Chaos deck review, 2026-12-08).
+  const lonely=(f,body)=>name(f)!=='The Last Warrior from Another Planet'||!own.some(x=>!same(x,body));
+  for(const body of bodies)for(const f of extra())if(lvl(f)===lvl(body)&&specialOk(f)&&lonely(f,body)&&!(name(f)==='Thousand-Eyes Restrict'&&terUp(body))){
+   const removal=taken?targetValue(body):0,gain=metaWorth(f)+removal-(taken||lent(body)?0:Math.max(0,atk(body)))-terLock(f,body);
    // On a tie a Token goes first: a 0/0 Relinquished was paid beside Sheep Tokens (Relinquished deck review, 2026-11-30).
-   if(!best||gain>best.gain||gain===best.gain&&(data(body).type&0x4000)&&!(data(best.body).type&0x4000))best={body,fusion:f,gain,bonus:name(f)==='Thousand-Eyes Restrict'?enemyBest:0};
+   if(!best||gain>best.gain||gain===best.gain&&(data(body).type&0x4000)&&!(data(best.body).type&0x4000))best={body,fusion:f,gain,bonus:(name(f)==='Thousand-Eyes Restrict'?enemyBest():0)+weaponUp(f)+removal};
   }
   return best&&best.gain>=1000?best:null;
  }
@@ -511,6 +642,29 @@ export function comboPlanner(x){
    if(target)lines.push({id:'revive-tribute',start,payoff:[target],normal:true,tribute:true,lost:[]});
   }
   return lines.slice(0,1);
+ }
+ // flag Dec 7 (b24f411497, developer: "yes"): Call of the Haunted stayed Set while Flame Manipulator, a Fusion Material, lay
+ // in our GY beside Masaki on the field and Polymerization in hand. Revive the material (Call of the Haunted, Premature
+ // Burial, Monster Reborn), then Polymerization. Judged by the board it ends on: a Fusion stronger than the revived monster
+ // alone that beats their strongest monster (which Polymerization's own rule needs to play it). Self-justified like the plain
+ // fusion line: the materials it spends can add up to more ATK (Masaki 1100 + Flame Manipulator 900) while neither beats
+ // the 1400 Toon Mermaid that the 1800 Flame Swordsman does.
+ function reviveFusionLine(){
+  if(!spellsOk||free<1||!has(hand,'Polymerization'))return [];
+  for(const n of REVIVALS){
+   const start=useStep(n);if(!start||n==='Premature Burial'&&e.lp[p]<=800)continue;
+   const pool=[...q(p,L.GRAVE),...(n==='Monster Reborn'?q(1-p,L.GRAVE):[])].filter(c=>monster(c)&&!exodiaPieces.has(c.code)&&specialOk(c));
+   let best=null;
+   for(const g of pool){
+    const body={...g,controller:p,location:L.MZONE,position:1,sequence:9};
+    for(const f of extra()){
+     const plan=fusionPlan(f,false,[body]);if(!plan||!plan.used.includes(body)||power(f)<=power(g)||power(f)<=threat)continue;
+     if(!best||power(f)>power(best.f))best={f,lost:[g,...plan.used.filter(u=>u!==body&&u.location===L.MZONE)]};
+    }
+   }
+   if(best)return [{id:'revive-fusion',start,payoff:[best.f],normal:false,lost:best.lost}];
+  }
+  return [];
  }
  // Lava Golem takes two of their monsters and burns its new owner, with a lock to stop it swinging back.
  function lavaGolemLine(){
@@ -624,21 +778,23 @@ export function comboPlanner(x){
  function lines(){
   if(cached)return cached;cached=[];
   if(!prompt||!Array.isArray(prompt.summons)||e.player!==p||!(e.phase===4||e.phase===256))return cached;
-  const main=e.phase===4,spells=[waveMotionLine,metamorphosisLine,fluteLine,levelUpLine,egotistLine,arcanaLine,fusionLine,dimensionLine,burstLine,mirrorLine,mummyLine,oceanLine,soulExchangeLine,reviveTributeLine];
-  const monsters=effectsEnabled(p)?[kaibamanLine,ancientLampLine,gradiusLine,contactLine,hexLine,fodderLine,captainLine,kaiserLine,firePrincessLine,lavaGolemLine,gadgetLine,valkyrionLine,saturnLine,burnLine,legionLine,boarWillLine,goblinEquipLine,rescueCatLine,ritualSearchLine,zorcFodderLine,...(main?[snipeLine,scientistSwapLine]:[])]:[contactLine,gradiusLine];
+  const main=e.phase===4,spells=[waveMotionLine,metamorphosisLine,metamorphosisSummonLine,fluteLine,levelUpLine,egotistLine,arcanaLine,fusionLine,dimensionLine,burstLine,mirrorLine,mummyLine,oceanLine,soulExchangeLine,reviveTributeLine,reviveFusionLine];
+  const monsters=effectsEnabled(p)?[kaibamanLine,creatorIncarnateLine,ancientLampLine,gradiusLine,contactLine,hexLine,fodderLine,captainLine,kaiserLine,firePrincessLine,lavaGolemLine,gadgetLine,valkyrionLine,saturnLine,burnLine,legionLine,boarWillLine,goblinEquipLine,monkLine,rescueCatLine,phoenixCatLine,ritualSearchLine,zorcFodderLine,...(main?[snipeLine,scientistSwapLine]:[])]:[contactLine,gradiusLine];
   for(const build of [...spells,...monsters,...(main?[spiritSwapLine]:[])])cached.push(...build());
   for(const line of cached){line.kept??=[];line.lost??=[];line.strikers??=[...line.payoff.map(power),...line.kept.map(power)].filter(v=>v>0);line.gain=line.strikers.reduce((a,b)=>a+b,0)-line.lost.reduce((a,c)=>a+Math.max(0,atk(c)),0)+(line.bonus||0)+(line.burn||0)}
   return cached;
  }
  // Lethal first, then the line ending on the biggest board. These lines are justified by what they do,
  // not by the size of the monster they leave behind.
- const selfJustified=new Set(['hex','gradius','gradius-option','fire-princess','lava-golem','metamorphosis','spirit-swap','contact','fusion','arcana-setup','burst','gadget','ritual-search','zorc-fodder','snipe','scientist-swap','boar-will','goblin-equip']);
+ const selfJustified=new Set(['revive-fusion','hex','gradius','gradius-option','fire-princess','lava-golem','metamorphosis','metamorphosis-summon','spirit-swap','contact','fusion','arcana-setup','burst','gadget','ritual-search','zorc-fodder','snipe','scientist-swap','boar-will','goblin-equip','summoner-monk','phoenix-cat','soul-meta']);
+ // Soul Exchange lines give up the Battle Phase: never lethal by attacks (Soul Hunter deck review, 2026-12-08).
+ const noBattle=line=>line.id==='soul-exchange'||line.id==='soul-meta'||prompt?.to_bp===false&&e.phase===4;
  function choose(useful){
   const direct=Math.max(0,...list('summons').filter(c=>tributes(c)===0).map(power));
-  const candidates=lines().map(line=>({...line,lethal:line.lethal===true||(line.burn||0)>=e.lp[1-p]||line.strikers.length>0&&planDamage(line.strikers,line.removed||[],line.lost)>=e.lp[1-p]})).filter(line=>{
+  const candidates=lines().map(line=>({...line,lethal:line.lethal===true||(line.burn||0)>=e.lp[1-p]||!noBattle(line)&&line.strikers.length>0&&planDamage(line.strikers,line.removed||[],line.lost)>=e.lp[1-p]})).filter(line=>{
    if(line.lethal)return true;
    if(line.onlyLethal)return false;
-   if(selfJustified.has(line.id))return true;
+   if(selfJustified.has(line.id)||line.justified)return true;
    if(line.gain<=0||!line.payoff.concat(line.kept).some(c=>useful(asSummoned(c))))return false;
    // A plain summon that hits as hard keeps every other card in hand.
    return !line.normal||line.sameAsSummon||line.strikers.reduce((a,b)=>a+b,0)>direct;
@@ -647,5 +803,5 @@ export function comboPlanner(x){
  }
  // The attackers a Normal Summon of `c` really adds, follow-ups included; null when it starts nothing.
  const strikersFor=c=>lines().find(l=>l.start.kind==='summon'&&l.start.code===name(c))?.strikers||null;
- return {lines,choose,strikersFor,metamorphosisPick,burnPlan,battleLine,rescueCatFinish,rescueCatHold};
+ return {lines,choose,strikersFor,metamorphosisPick,soulMetaWorth,burnPlan,battleLine,rescueCatFinish,rescueCatHold,phoenixCatReady};
 }

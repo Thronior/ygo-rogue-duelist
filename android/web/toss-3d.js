@@ -16,6 +16,7 @@ function ensureStyles(){
 .toss3d-coin .toss3d-face.back{transform:rotateY(180deg) translateZ(5px)}
 .toss3d-coin svg{width:100%;height:100%;display:block;fill:none;stroke:#eddaa7;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .toss3d-rim{position:absolute;inset:0;border-radius:50%;border:1.5px solid #a58b58;background:transparent;transform:translateZ(var(--depth))}
+.toss3d-owner{font-size:13px;color:#bcdff6;font-weight:bold;line-height:1.1;text-transform:uppercase;letter-spacing:.04em}
 .toss3d-label{font-size:15px;color:#fff0c2;font-weight:bold;line-height:1.2}
 .toss3d-row.rolling .toss3d-label,.toss3d-row.settling .toss3d-label{visibility:hidden}
 .toss3d-row.rolling .toss3d-die{animation:toss3d-roll .65s linear infinite}
@@ -27,18 +28,19 @@ function ensureStyles(){
 @media(prefers-reduced-motion:reduce){.toss3d-row *{animation:none!important;transition:none!important}}
 `;document.head.append(style);
 }
-export function toss3DMarkup(kind,results,{rolling=false}={}){
+// owners (flag Dec 8): one caption per die/coin saying whose toss it is (Dice Jar rolls one die per player).
+export function toss3DMarkup(kind,results,{rolling=false,owners=null}={}){
  ensureStyles();
- return `<div class="toss3d-row ${rolling?'rolling':''}" role="status" aria-label="${rolling?(kind==='coin'?'Flipping coins':'Rolling dice'):'Results'}">${results.map(raw=>{
+ return `<div class="toss3d-row ${rolling?'rolling':''}" role="status" aria-label="${rolling?(kind==='coin'?'Flipping coins':'Rolling dice'):'Results'}">${results.map((raw,index)=>{
  const value=kind==='coin'?(raw?1:0):Math.max(1,Math.min(6,Number(raw)||1));
  const label=kind==='coin'?(value?'HEADS':'TAILS'):String(value);
  const faces=kind==='coin'?`${[-4,-3,-2,-1,0,1,2,3,4].map(z=>`<span class="toss3d-rim" style="--depth:${z}px"></span>`).join('')}<span class="toss3d-face"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33"/><path d="M25 59H54L47 52V46L52 43V38L57 36L52 29C53 16 32 13 27 26C22 34 28 43 32 47V52Z"/></svg></span><span class="toss3d-face back"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33"/><path d="M40 18L46 33L63 34L50 45L54 62L40 53L26 62L30 45L17 34L34 33Z"/></svg></span>`:pips.map((dots,i)=>`<span class="toss3d-face" style="--face:${faceAngles[i]}">${dots.map(n=>`<i class="toss3d-pip" style="grid-area:${Math.ceil(n/3)}/${(n-1)%3+1}"></i>`).join('')}</span>`).join('');
- return `<span class="toss3d-item"><span class="toss3d-stage" aria-hidden="true"><span class="toss3d-object toss3d-${kind==='coin'?'coin':'die'}" style="--result:${kind==='coin'?`rotateY(${value?0:180}deg)`:resultAngles[value-1]}">${faces}</span></span><b class="toss3d-label">${rolling?'':label}</b></span>`;
+ return `<span class="toss3d-item">${owners?.[index]?`<small class="toss3d-owner">${owners[index]}</small>`:''}<span class="toss3d-stage" aria-hidden="true"><span class="toss3d-object toss3d-${kind==='coin'?'coin':'die'}" style="--result:${kind==='coin'?`rotateY(${value?0:180}deg)`:resultAngles[value-1]}">${faces}</span></span><b class="toss3d-label">${rolling?'':label}</b></span>`;
  }).join('')}</div>`;
 }
-export async function play3DToss(field,kind,results,{wait=ms=>new Promise(r=>setTimeout(r,ms)),active=()=>true,sound=()=>{}}={}){
+export async function play3DToss(field,kind,results,{wait=ms=>new Promise(r=>setTimeout(r,ms)),active=()=>true,sound=()=>{},owners=null}={}){
  const overlay=document.createElement('div');overlay.className=kind==='coin'?'coin-toss':'dice-toss';
- overlay.innerHTML=toss3DMarkup(kind,results,{rolling:true});field.append(overlay);
+ overlay.innerHTML=toss3DMarkup(kind,results,{rolling:true,owners});field.append(overlay);
  const settling=[],spins=[];
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  // Cosmetic randomness only; neither values nor their order are changed.
@@ -65,3 +67,9 @@ export async function play3DToss(field,kind,results,{wait=ms=>new Promise(r=>set
   await wait(kind==='coin'?850:1100);
  }finally{spins.forEach(animation=>animation.cancel());settling.forEach(animation=>animation.cancel());overlay.remove()}
 }
+// flag Dec 8: whose die it is. A card that rolls one die per player (Dice Jar) sends two tosses back to back; the second
+// one is drawn with the first (pair) so both land together. Player 0 is always the viewer's side.
+export const tossOwner=player=>player===0?'You':player===1?'Opponent':'';
+export function tossPair(cue,next=[]){const n=next[0];return cue?.kind==='dice'&&n?.kind==='dice'&&!cue.relic&&!n.relic&&n.player!==cue.player&&n.results?.length?n:null}
+// Each die of a dice cue (and of its pair) gets its owner's caption; coins and the Time Wizard wheel stay as they were.
+export function diceOwners(cue,pair=null){if(cue?.kind!=='dice')return cue;const own=c=>(c.results||[]).map(()=>tossOwner(c.player));return pair?{...cue,results:[...cue.results,...pair.results],owners:[...own(cue),...own(pair)]}:{...cue,owners:own(cue)}}

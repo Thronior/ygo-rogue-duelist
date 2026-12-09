@@ -84,7 +84,10 @@ export function chainWindowAllowed(m,mode,activeChain=[],context={}){
   // gives Set Spells Quick-Play timing: Harpie's Feather Duster or Heavy Storm then ask like Mystical Space Typhoon.
   const setSpell=!!(type&2)&&choice.location===0x08&&!(Number(choice.position)&5);
   const removal=(type&4||type&2&&type&0x10000||setSpell)&&/(destroy|banish|return)/i.test(text)&&/(spell|trap|cards? on the field)/i.test(text);
-  return continuousTrap||removal;
+  // flag Dec 7 (167750dc18, Tag): Jar of Greed ("Draw 1 card.") was never offered on the opponent's turn, so it could only
+  // be used on your own. A Set card that just draws (Jar of Greed, Reckless Greed, Legacy of Yata-Garasu) asks in their End Phase.
+  const draw=(type&4||type&2&&type&0x10000||setSpell)&&/(?:^|●\s*)draw \d+ cards?\b/i.test(text);
+  return continuousTrap||removal||draw;
  }))return true;
  return !!(timing&(Timing.SUMMON|Timing.SPSUMMON|Timing.FLIPSUMMON|Timing.ATTACK))||activeChain.length>0;
 }

@@ -17,7 +17,7 @@ export function compactLifeBursts(cues,limit=LP_BURST_LIMIT){
   if(run.filter(c=>c.kind==='lp').length<=limit){out.push(...run);continue}
   const relics=new Set(),players=new Map();
   for(const c of run){
-   if(c.kind==='relic'){if(!relics.has(c.relic)){relics.add(c.relic);out.push(c)}continue}
+   if(c.kind==='relic'){const key=c.relic+':'+(c.player??0);if(!relics.has(key)){relics.add(key);out.push(c)}continue}
    let p=players.get(c.player);
    if(!p)players.set(c.player,p={start:Number(c.before)||0,gain:0,loss:0,gains:0,losses:0,costOnly:true,direct:false});
    const amount=Number(c.amount)||0;

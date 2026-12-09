@@ -1,16 +1,21 @@
 // Room list (user, 2026-11-26; built 2026-11-27 for the release after v0.2.47). A host may list a lobby under a name
 // ("Show in room list" next to Host); each Join screen shows the listed rooms still waiting for players, on this game
-// version. Private rooms (the default) work as before: code only. Tag, Draft Duels and Ultimate Collector share this.
+// version. Tag, Draft Duels and Ultimate Collector share this. Listed is the default (user, 2026-12-07: a live test
+// showed the list works but stays empty because few hosts ticked the box); unticking it, which is remembered, makes a
+// private room: code only.
 // The list is fetched when a Join screen opens, on Refresh, and every LIST_REFRESH while that screen stays open.
 // Layout (user, 2026-11-27): a 3×3 grid, PAGE_SIZE rooms per page with page buttons, sorted by connection quality. The
 // rooms Worker estimates each room's ping from distance (registry.mjs estimatePing); a room keeps the estimate it had
 // when this search first saw it, so the order never jumps between refreshes. Players see signal bars, never a number.
+// Spectating (user, 2026-12-07): every Join screen asks with watch:true, so full or playing rooms come too, marked
+// `watch`. They are listed after the open rooms with a Watch tag, and their button sends "watch-listed" instead of
+// "join-listed" (spectate-ui.js), so a room that fills up between refreshes is watched, never joined.
 const KEY='ygo-room-listing',NAME_MAX=24;
 export const LIST_REFRESH=20000,PAGE_SIZE=9;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const cleanRoomName=x=>String(x??'').replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX);
 export function listingChoice(){
- try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {listed:v.listed===true,name:typeof v.name==='string'?v.name.slice(0,NAME_MAX):''}}catch{return {listed:false,name:''}}
+ try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {listed:v.listed!==false,name:typeof v.name==='string'?v.name.slice(0,NAME_MAX):''}}catch{return {listed:true,name:''}}
 }
 function saveChoice(choice){try{localStorage.setItem(KEY,JSON.stringify(choice))}catch{}}
 // The host's choice, sent with host/create. An empty name falls back to `fallback` (the host's duelist name).
@@ -57,7 +62,7 @@ export class RoomBrowser {
   if(rooms instanceof Error||!Array.isArray(rooms)){this.rooms=rooms instanceof Error?rooms:Error('Room list unavailable.');return}
   for(const room of rooms)if(!this.pings.has(room.code))this.pings.set(room.code,Number.isFinite(room.ping)?room.ping:null);
   const ping=room=>this.pings.get(room.code)??Infinity;
-  this.rooms=rooms.slice().sort((a,b)=>ping(a)-ping(b)||String(a.name).localeCompare(String(b.name)));
+  this.rooms=rooms.slice().sort((a,b)=>(a.watch?1:0)-(b.watch?1:0)||ping(a)-ping(b)||String(a.name).localeCompare(String(b.name)));
   this.page=Math.min(this.page,this.pages()-1);
  }
  pages(){return Array.isArray(this.rooms)?Math.max(1,Math.ceil(this.rooms.length/PAGE_SIZE)):1}
@@ -69,7 +74,7 @@ export class RoomBrowser {
   else if(!rooms.length)body='<p class="room-list-note">No open rooms right now. Host one, or enter a code below.</p>';
   else{
    const shown=rooms.slice(this.page*PAGE_SIZE,(this.page+1)*PAGE_SIZE),pages=this.pages();
-   body=`<ul>${shown.map(room=>{const c=content?.characters?.[room.character];return `<li><button ${attr}="join-listed" data-code="${esc(room.code)}">${signalBars(this.pings.get(room.code))}${c?`<img src="assets/${esc(c.sprite)}" alt="">`:''}<strong>${esc(room.name)}</strong><small>${roomDetails(room,content)}</small></button></li>`}).join('')}</ul>`
+   body=`<ul>${shown.map(room=>{const c=content?.characters?.[room.character],watch=room.watch===true;return `<li${watch?' class="room-watch"':''}><button ${attr}="${watch?'watch-listed':'join-listed'}" data-code="${esc(room.code)}">${signalBars(this.pings.get(room.code))}${watch?'<span class="room-watch-tag">Watch</span>':''}${c?`<img src="assets/${esc(c.sprite)}" alt="">`:''}<strong>${esc(room.name)}</strong><small>${roomDetails(room,content)}</small></button></li>`}).join('')}</ul>`
     +(pages>1?`<nav class="room-pages"><button ${attr}="room-page" data-page="${this.page-1}" aria-label="Previous page" ${this.page?'':'disabled'}>‹</button><span>${this.page+1} / ${pages}</span><button ${attr}="room-page" data-page="${this.page+1}" aria-label="Next page" ${this.page<pages-1?'':'disabled'}>›</button></nav>`:'');
   }
   return `<section class="room-list"><header><h3>Open rooms</h3><button ${attr}="room-refresh" aria-label="Refresh">Refresh</button></header>${body}</section>`;

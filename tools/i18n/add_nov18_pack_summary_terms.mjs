@@ -8,7 +8,8 @@
 // Usage: runtime/ai/node.exe tools/i18n/add_nov18_pack_summary_terms.mjs  (after build_bundles.py), then build_bundles.py again.
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),web=path.join(root,'android/web');
-const LANGS=['de','es','fr','it','ja','ko','pt','zh'],CJK=new Set(['ja','zh']);
+const only=(process.argv.find(a=>a.startsWith('--lang='))||'').split('=')[1];
+const LANGS=only?[only]:['de','es','fr','it','ja','ko','pt','zh','ar'],CJK=new Set(['ja','zh']);
 const content=JSON.parse(fs.readFileSync(path.join(web,'content.json'),'utf8'));
 const {packSummary}=await import(pathToFileURL(path.join(web,'experience-ui.js')).href);
 const {allCardsPackDescription}=await import(pathToFileURL(path.join(web,'pack-inspection.js')).href);
@@ -30,7 +31,7 @@ for(const lang of LANGS){
  await i18n.setLanguage(lang,{remember:false});i18n.attachContent(content);
  const ui=JSON.parse(fs.readFileSync(path.join(root,`data/i18n/ui/${lang}.json`),'utf8'));
  const t=s=>{const v=i18n.t(s);if(v===s&&/[A-Za-z]/.test(s))untranslated.set(s,(untranslated.get(s)||new Set()).add(lang));return v};
- const list=items=>items.split(', ').map(t).join(CJK.has(lang)?'、':', ');
+ const list=items=>items.split(', ').map(t).join(lang==='ar'?'، ':CJK.has(lang)?'、':', ');
  const label=en=>{const v=t(en);return v.endsWith('：')?v:v+' '};
  const end=CJK.has(lang)?'。':'. ';
  const out={};

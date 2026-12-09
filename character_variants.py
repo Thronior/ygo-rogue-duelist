@@ -22,10 +22,29 @@ def unlocked(profile,index):
  if profile.get('variants_unlocked'):return True
  if int(profile.get('character_levels',{}).get(str(index),-1))>=DATA['unlock_level']:return True
  return any(row.get('character')==int(index) and row.get('challenge_level')==-1 and not row.get('secret_challenge') and row.get('result')=='complete' and (row.get('round') or 0)>=9 for row in profile.get('run_history',[]))
+# Loadouts 3 and 4 (mods, 2026-12-07): c['extra_loadouts'] holds them as variants 2 and 3, after the main loadout (0) and
+# the alternate (1). Each one unlocks at its own Challenge Level ("unlock_level", 0 = from the start).
+MAX_LOADOUTS=4
+def loadout_count(c):
+ # Variant numbers stay fixed: extra loadouts are 2 and 3 even for a character without an alternate (variant 1).
+ extra=len(c.get('extra_loadouts') or [])
+ return (2 if c.get('alternate') or extra else 1)+extra
+def extra_unlocked(profile,index,row):
+ need=int(row.get('unlock_level',DATA['unlock_level']))
+ return bool(profile.get('variants_unlocked')) or need<=0 or int(profile.get('character_levels',{}).get(str(index),-1))>=need
+def loadout_name(c,variant):
+ if not variant:return c.get('loadout_name','Standard')
+ if variant==1:return (c.get('alternate') or {}).get('name')
+ rows=c.get('extra_loadouts') or []
+ return rows[variant-2].get('name') if variant-2<len(rows) else None
 def loadout(characters,index,variant,profile):
- if variant not in (0,1):raise ValueError('Unknown character variant.')
  c=characters[index]
+ if not isinstance(variant,int) or isinstance(variant,bool) or not 0<=variant<loadout_count(c):raise ValueError('Unknown character variant.')
  if not variant:return c
- if str(index) not in VARIANTS:raise ValueError('This character has no alternate variant.')
- if not unlocked(profile,index):raise ValueError('Beat Challenge LVL 2 or LVL -1 with this character to unlock the alternate variant.')
- return {**c, **c['alternate'], 'name': c['name']}
+ if variant==1:
+  if not c.get('alternate'):raise ValueError('This character has no alternate variant.')
+  if not unlocked(profile,index):raise ValueError('Beat Challenge LVL 2 or LVL -1 with this character to unlock the alternate variant.')
+  return {**c, **c['alternate'], 'name': c['name']}
+ row=c['extra_loadouts'][variant-2]
+ if not extra_unlocked(profile,index,row):raise ValueError(f"Beat Challenge LVL {row.get('unlock_level',DATA['unlock_level'])} with this character to unlock this loadout.")
+ return {**c, **row, 'name': c['name']}

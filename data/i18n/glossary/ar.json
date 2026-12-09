@@ -1,0 +1,38 @@
+[
+ {
+  "term": "Monster",
+  "translation": "وحش"
+ },
+ {
+  "term": "Spell",
+  "translation": "سحر"
+ },
+ {
+  "term": "Trap",
+  "translation": "فخ"
+ },
+ {
+  "term": "Normal Summon",
+  "translation": "استدعاء عادي"
+ },
+ {
+  "term": "Special Summon",
+  "translation": "استدعاء خاص"
+ },
+ {
+  "term": "Tribute",
+  "translation": "تضحية"
+ },
+ {
+  "term": "Graveyard",
+  "translation": "المقبرة"
+ },
+ {
+  "term": "banish",
+  "translation": "ينفي"
+ },
+ {
+  "term": "once per turn",
+  "translation": "مرة واحدة كل دور"
+ }
+]
