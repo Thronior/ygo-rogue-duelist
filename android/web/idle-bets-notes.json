@@ -2,6 +2,48 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.7",
+   "date": "2026-12-09",
+   "notes": {
+    "en": [
+     "Character upgrades for 56 more duelists, now with the newest relics, shadow relics and the Ashen Droll and Ojamagic curses.",
+     "Updated to YGO Rogue Duelist 0.2.56: smoother play (no more freezes while the game thinks), pack changes and 41 new relics."
+    ],
+    "de": [
+     "Charakter-Upgrades für 56 weitere Duellanten, jetzt mit den neuesten Relikten, Schattenrelikten und den Flüchen Aschen-Droll und Ojamagie.",
+     "Aktualisiert auf YGO Rogue Duelist 0.2.56: flüssigeres Spiel (kein Einfrieren mehr, während das Spiel rechnet), Pack-Änderungen und 41 neue Relikte."
+    ],
+    "es": [
+     "Mejoras de personaje para 56 duelistas más, ahora con las reliquias más nuevas, reliquias sombrías y las maldiciones Ashen Droll y Ojamagic.",
+     "Actualizado a YGO Rogue Duelist 0.2.56: juego más fluido (ya no se congela mientras el juego piensa), cambios en sobres y 41 reliquias nuevas."
+    ],
+    "fr": [
+     "Améliorations de personnage pour 56 duellistes de plus, avec les reliques les plus récentes, les reliques de l'ombre et les malédictions Ashen Droll et Ojamagic.",
+     "Mise à jour vers YGO Rogue Duelist 0.2.56 : jeu plus fluide (plus de blocages pendant que le jeu réfléchit), changements de boosters et 41 nouvelles reliques."
+    ],
+    "it": [
+     "Potenziamenti per 56 duellanti in più, ora con le reliquie più nuove, le reliquie ombra e le maledizioni Ashen Droll e Ojamagic.",
+     "Aggiornato a YGO Rogue Duelist 0.2.56: gioco più fluido (niente più blocchi mentre il gioco pensa), modifiche alle buste e 41 nuove reliquie."
+    ],
+    "ja": [
+     "さらに56人のデュエリストにキャラクター強化を追加。最新のレリック、シャドウレリック、呪い「灰流ドロール」「おジャマジック」も使います。",
+     "YGO Rogue Duelist 0.2.56に更新：動作がより滑らかに（処理中に固まらなくなりました）、パックの変更、41種の新レリック。"
+    ],
+    "ko": [
+     "듀얼리스트 56명에게 캐릭터 강화 추가. 최신 유물, 그림자 유물, Ashen Droll·Ojamagic 저주도 사용합니다.",
+     "YGO Rogue Duelist 0.2.56으로 업데이트: 더 부드러운 플레이(게임이 계산하는 동안 멈추지 않음), 팩 변경, 새 유물 41종."
+    ],
+    "pt": [
+     "Melhorias de personagem para mais 56 duelistas, agora com as relíquias mais novas, relíquias sombrias e as maldições Ashen Droll e Ojamagic.",
+     "Atualizado para YGO Rogue Duelist 0.2.56: jogo mais fluido (sem travar enquanto o jogo pensa), mudanças nos pacotes e 41 relíquias novas."
+    ],
+    "zh": [
+     "为另外56位决斗者加入角色强化，并使用最新的遗物、暗影遗物以及 Ashen Droll 和 Ojamagic 诅咒。",
+     "已更新至 YGO Rogue Duelist 0.2.56：运行更流畅（游戏计算时不再卡住）、卡包调整以及41个新遗物。"
+    ]
+   }
+  },
+  {
    "version": "1.6",
    "date": "2026-12-08",
    "notes": {
