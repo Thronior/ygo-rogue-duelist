@@ -1,8 +1,8 @@
 // "Test in game": opens the game with "?modtest" and sends it this mod's ZIP by postMessage (the game's mod-test.js). The
 // game asks the player, then restarts with only this mod, on a test save, uploading nothing. Clicking again sends the new
 // version to the same game tab, which restarts with it. The game sends back its start, the mod's problems and errors.
-// The live webapp has the mod loader since 0.2.56 (2026-12-09), so every Maker opens it; the mod-game test build is
-// still there for testers who type its address.
+// The live webapp has the mod loader since 0.2.56 (2026-12-09), so every Maker opens it (user, 2026-12-09: the
+// mod-game test build is no longer updated).
 const KEY='ygo-mod-maker-game-url',DEFAULT='https://ygo-rogue.pages.dev/';
 export const gameURL=()=>{try{return localStorage.getItem(KEY)||DEFAULT}catch{return DEFAULT}};
 export function setGameURL(value){

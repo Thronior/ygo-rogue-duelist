@@ -17,8 +17,7 @@ without code, and the guides for anyone making mods:
 - Every file a mod can hold: [docs/modding/MODDING.md](docs/modding/MODDING.md), with examples in
   [docs/modding/examples/](docs/modding/examples).
 
-Until the loader is in a game release, the Maker's "Test in game" opens a test build of the game at
-https://mod-game.ygo-rogue.pages.dev.
+The game has the mod loader since 0.2.56: the Maker's "Test in game" opens https://ygo-rogue.pages.dev.
 
 The game is an unofficial fan project. Yu-Gi-Oh! cards, characters, artwork and music belong to their respective owners. See [assets/CREDITS.md](assets/CREDITS.md).
 
