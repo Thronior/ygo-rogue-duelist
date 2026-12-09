@@ -12,9 +12,9 @@ Players install the exported ZIP from the Mods icon under the Discord icon on th
 ## Use it online
 
 The Maker is hosted at https://mod-maker.ygo-rogue.pages.dev. Your mod is saved in your browser (IndexedDB) after
-every change; export the ZIP to keep a copy or share it. Until the in-game mod loader is in a game release, "Test in
-game" opens a test build of the game at https://mod-game.ygo-rogue.pages.dev (its uploads are off). The game's address
-can be changed on the Check & export page.
+every change; export the ZIP to keep a copy or share it. "Test in game" opens the game at https://ygo-rogue.pages.dev
+(it has the mod loader since 0.2.56) on a test save that uploads nothing. The game's address can be changed on the
+Check & export page, for example to the test build at https://mod-game.ygo-rogue.pages.dev.
 
 How to make a mod the in-game loader accepts: [docs/modding/README.md](../docs/modding/README.md); the full format is
 in [docs/modding/MODDING.md](../docs/modding/MODDING.md).
