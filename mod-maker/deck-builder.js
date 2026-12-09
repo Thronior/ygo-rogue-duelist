@@ -12,6 +12,7 @@ import {game,cardId} from './schemas.js';
 import {cardPicker} from './card-picker.js';
 import {testInGame,gameURL} from './test-in-game.js';
 import {storeAllCardImages} from './card-studio.js';
+import {pickFiles,readDeckFiles,deckImportText} from './edopro.js';
 import {parseYdk,writeYdk,readDeckText,deckIssues,placeCard,cleanDeckName,RULES} from './deck-rules.js';
 import {cpuSection,hintedCards,hintSummary,hintOf} from './cpu-hints-editor.js';
 
@@ -105,11 +106,18 @@ function deckChooser(files,rerender){
  const pasteNew=()=>{const {deck,missing}=readDeckText(paste.value,byName());if(!deck.main.length&&!deck.extra.length){toast('No cards found in the text.',{level:'error'});return}
   const name=freeName(newName.value.trim()||'pasted-deck');write(name,sorted(deck));current=name;
   toast(missing.length?`Made ${name}; not found: ${missing.slice(0,5).join(', ')}${missing.length>5?'…':''}.`:`Made the deck ${name}.`,{level:missing.length?'warning':'ok',seconds:missing.length?8:3.5});rerender()};
+ // Many .ydk files at once (user, 2026-12-10), one deck each, named after the file; EDOPro cards the game lacks join the mod.
+ const importFiles=async()=>{const files=await pickFiles();if(!files.length)return;
+  const r=await readDeckFiles(files);let first=null;
+  for(const d of r.decks){if(!d.main.length&&!d.extra.length)continue;const name=freeName(d.name);write(name,sorted(d));first??=name}
+  if(first)current=first;
+  toast(deckImportText(r),{level:r.unknown.length||r.missing.length||r.got.failed.length?'warning':'ok',seconds:8});rerender()};
  return el('section',{class:'panel'},el('h4',{class:'section'},icon('deck'),el('span',{text:'Deck'})),
   el('div',{class:'row wrap'},which,current?el('button',{type:'button',class:'danger',onclick:()=>{const name=current,old=project.text[pathOf(name)];delete project.text[pathOf(name)];saveSoon();current=null;rerender();
    toast(`Deleted ${name}.`,{action:{label:'Undo',icon:'undo',run:()=>{project.text[pathOf(name)]=old;saveSoon();current=name;rerender()}}})}},icon('trash'),el('span',{text:games.has(current)?"Back to the game's deck":'Delete'})):null),
   el('div',{class:'row wrap'},newName,el('button',{type:'button',class:'add',onclick:make},icon('plus'),el('span',{text:'New empty deck'})),
-   el('button',{type:'button',class:'add',onclick:pasteNew},icon('paste'),el('span',{text:'New deck from the text below'}))),
+   el('button',{type:'button',class:'add',onclick:pasteNew},icon('paste'),el('span',{text:'New deck from the text below'})),
+   el('button',{type:'button',class:'add',onclick:importFiles},icon('open'),el('span',{text:'Import .ydk files (many at once)…'}))),
   el('div',{class:'row wrap'},from,el('button',{type:'button',class:'add',onclick:()=>copy(false)},icon('copy'),el('span',{text:'Copy as a new deck'})),
    el('button',{type:'button',class:'add',onclick:()=>copy(true)},icon('rule'),el('span',{text:"Change the game's deck"}))),
   paste);

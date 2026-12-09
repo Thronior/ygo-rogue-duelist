@@ -441,7 +441,9 @@ def edopro_cards():
     rows = []
     for d, t in zip(db.execute('select * from datas order by id'), db.execute('select * from texts order by id')):
         cid, ot, alias, setcode, typ, atk, defense, level, race, attr, cat = d
-        if cid != t[0] or cid in have or typ & _NOT_PLAYABLE or alias and alias in have or ot & 0x200:
+        # Alternate arts of the game's cards stay in the list: a .ydk often names them, and the Maker reads them as
+        # the game's card (edopro.js).
+        if cid != t[0] or cid in have or typ & _NOT_PLAYABLE or ot & 0x200:
             continue
         strings = list(t[3:19])
         while strings and not strings[-1]:

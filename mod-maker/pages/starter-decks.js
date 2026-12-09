@@ -66,7 +66,26 @@ export function starterDeckFields({gameStarterDecks,changed}){
  gameDecks=gameStarterDecks;
  // A drawn box follows the deck's name and size: redrawn after each change, then shown (rerender).
  const changedSoon=(rerender=null)=>{changed();drawMissingBoxes().then(()=>{changed();rerender?.()}).catch(()=>{})};
+ // Many .ydk files at once (user, 2026-12-10): one new starter deck each, named after the file (Main and Extra Deck;
+ // the Side Deck is left out). EDOPro cards the game lacks join the mod (edopro.js, loaded when used: it imports
+ // schemas.js, which imports this page).
+ const importFiles=async(obj,rerender)=>{
+  const {pickFiles,readDeckFiles,deckImportText}=await import('../edopro.js');
+  const files=await pickFiles();if(!files.length)return;
+  const r=await readDeckFiles(files);obj.add??=[];
+  const ids=new Set([...obj.add.map(d=>d.id),...gameDecks().map(d=>d.id)]),made=[];
+  for(const d of r.decks){const cards=[...d.main,...d.extra].slice(0,MAX);if(!cards.length)continue;
+   const stem='MOD-SD-'+(d.name.toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)||'DECK');
+   let id=stem,k=2;while(ids.has(id))id=`${stem}-${k++}`;ids.add(id);
+   obj.add.push({name:d.name.replace(/[_]+/g,' ').trim(),id,cards});made.push(d)}
+  const short=made.filter(d=>d.main.length+d.extra.length<MIN).length;
+  changedSoon(rerender);
+  toast([deckImportText({...r,decks:made},'starter deck'),short?`${short} ha${short===1?'s':'ve'} fewer than ${MIN} cards: add some before the mod is ready.`:''].filter(Boolean).join(' '),
+   {level:r.unknown.length||r.missing.length||r.got.failed.length||short?'warning':'ok',seconds:8})};
  return [
+  {key:'_import',type:'custom',render:(obj,rerender)=>el('div',{class:'row wrap'},
+   el('button',{type:'button',class:'add',onclick:()=>importFiles(obj,rerender).catch(e=>toast(e.message,{level:'error'}))},icon('open'),el('span',{text:'Import .ydk files as starter decks (many at once)…'})),
+   el('small',{class:'hint',text:'One deck per file, named after it. Cards the game does not have come from EDOPro, with their pictures.'}))},
   {key:'add',label:'New starter decks',icon:'deck',type:'list',itemLabel:'Starter deck',addLabel:'Add a starter deck',itemIcon:'deck',
    thumb:d=>d.id?assetURL(picturePath(d.id)):null,title:d=>`${d.name||'New starter deck'} · ${d.id||'no ID'}`,fields:[
    {key:'name',label:'Name',type:'text',placeholder:'Starter Deck: Storm',after:()=>changedSoon()},
