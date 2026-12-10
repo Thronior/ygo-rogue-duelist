@@ -6,7 +6,8 @@ import {icon,cardIcon} from './icons.js';
 import {ask,toast} from './ui.js';
 import {assetURL,moveAsset,removeAsset} from './assets.js';
 import {game,CARD_FIELDS,CHANGE_FIELDS,cardId,nextCardId,MONSTER_TYPES,openBlocks,onSchemaChange,artSourcePath,testDuelFor,RACES,ATTRIBUTES} from './schemas.js';
-import {renderCard,renderCardJPEG} from './card-art.js';
+import {renderCard,renderCardJPEG,swapCardArt} from './card-art.js';
+import {gameURL} from './test-in-game.js';
 import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
 import {chainAskBox} from './chain-ask.js';
@@ -446,7 +447,7 @@ function translations(id,rerender){
 }
 
 function preview(c,art,text,whole=null,fromCard=false,extra=null){
- const hint=whole?'Your own whole card picture.':fromCard?'A preview of your changes on the card’s own art. The game keeps showing the card’s own picture.':'Drawn with the game’s own card frames, like its randomized cards. Saved as the card’s picture.';
+ const hint=whole&&project.assets[`cards/art/${c.id}.jpg`]?.artOnly?'The card’s own picture with your artwork.':whole?'Your own whole card picture.':fromCard?'A preview of your changes on the card’s own art. The game keeps showing the card’s own picture.':'Drawn with the game’s own card frames, like its randomized cards. Saved as the card’s picture.';
  return el('aside',{class:'studio-preview'},el('div',{class:'preview-sticky'},el('small',{class:'muted',text:'The card picture'}),cardCanvas(c,{art,text,whole,fromCard}),
   el('small',{class:'hint',text:hint}),extra));
 }
@@ -493,6 +494,17 @@ function editNew(card,rerender){
  return [body,preview(card,art(),text(),whole,false,real)];
 }
 
+// A changed game card's "Only the artwork" (schemas.js cardArtOnly): its picture is the card's own picture (EDOPro's,
+// sent with CORS; else the game's) with the art in its art box. Removing the art removes that picture too.
+async function storeChangedArt(id,removed=false){
+ const drop=()=>{removeAsset(`cards/art/${id}.jpg`);removeAsset(`cards/art/${id}.png`)};
+ if(removed){if(project.assets[`cards/art/${id}.jpg`]?.artOnly)drop();return}
+ const src=artSourcePath(id);if(!src)return;
+ let blob=null;
+ for(const url of [edoproPictureURL(id),new URL(`assets/cards/${id}.jpg`,gameURL()).href])if(!blob)blob=await swapCardArt(url,assetURL(src)).catch(()=>null);
+ if(!blob)throw Error('The card\'s own picture could not be loaded (no connection?). Try again, or upload a whole card picture.');
+ drop();project.assets[`cards/art/${id}.jpg`]={bytes:new Uint8Array(await blob.arrayBuffer()),type:'image/jpeg',made:true,artOnly:true};
+}
 function editChange(id,c,rerender){
  const g=gameCard(id),base={id:Number(id),name:g?.[1],type:g?.[2],race:g?.[3],attribute:g?.[4],level:g?.[5],atk:g?.[6],defense:g?.[7],desc:g?.[8]};
  const merged=()=>({...base,...Object.fromEntries(Object.entries(c).filter(([k])=>k!=='data'))});
@@ -506,7 +518,7 @@ function editChange(id,c,rerender){
    el('button',{type:'button',title:'Opens the game in a duel set up for this test',onclick:()=>testDuelFor({card:Number(id)})},icon('play'),el('span',{text:'Test in a duel…'})),
    el('button',{type:'button',class:'danger',onclick:()=>{const data=cards();delete data.change[id];selected=null;changed();rerender();toast(`Stopped changing ${base.name||id}.`,{action:{label:'Undo',icon:'undo',run:()=>{(data.change??={})[id]=c;selected={kind:'change',id};changed();rerender()}}})}},icon('trash'),el('span',{text:'Stop changing it'}))),
   el('p',{class:'hint',text:'Only what you fill in changes; empty fields keep the game\'s value (shown in grey).'}),
-  form(CHANGE_FIELDS(base,id),c,rerender),
+  form(CHANGE_FIELDS(base,id,{onArt:removed=>storeChangedArt(id,removed).then(()=>{changed();rerender()},e=>toast(e.message,{level:'error'}))}),c,rerender),
   el('details',{class:'code-field',open:!!project.text[script]},el('summary',{},icon('code'),el('span',{text:'Replace its effect with a Lua script'}),el('span',{class:'muted',text:'optional'})),
    el('p',{class:'hint',text:'One EDOPro script replaces the card\'s whole effect.'}),codeEditor(script,{template:LUA_TEMPLATE(id,base.name)})),
   cpuSection(id,rerender));
