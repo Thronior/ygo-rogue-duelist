@@ -6468,5 +6468,6 @@
  "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "Ce navigateur a effacé les données sauvegardées du jeu pendant qu'il était ouvert. Ta progression et tes réglages de sauvegarde cloud ont été rétablis. Ajoute le jeu à ton écran d'accueil pour garder ses données en sécurité.",
  "Reveal hands": "Révéler les mains",
  "Hide hands": "Masquer les mains",
- "Turn {0} · {1}": "Tour {0} · {1}"
+ "Turn {0} · {1}": "Tour {0} · {1}",
+ "Most from feats per duel": "Maximum des exploits par duel"
 }

@@ -626,6 +626,7 @@ def install(g):
  TAG_VICTORY_BONUS=25  # percent
  def rewards(run,events,reason=None):
   tally,_=old_rewards(run,events)
+  feat_lines=set(tally)  # duel_rewards.score: the victory award, duel feats and pace lines
   tally['Artifacts']=amount(run,'gold')
   if amount(run,'interest'):tally['Interest']=min(90,int(run['gold']*amount(run,'interest')/100))
   if amount(run,'lp_loss_coins'):
@@ -660,8 +661,11 @@ def install(g):
   # their floor after every deduction (the line 'Final Countdown win' / 'Exodia win' tops the total up, below).
   card_win={0x11:('Final Countdown win',FINAL_COUNTDOWN_COINS),0x10:('Exodia win',EXODIA_COINS)}.get(reason)
   if card_win:tally.pop('Slow duel',None);tally.pop('Victory minimum',None)
+  # Only the duel feats are capped (user, 2026-12-10: "remove the payout caps from relic payouts, only keep the cap for
+  # duel feats payouts"): the lines from duel_rewards.score pay at most 400 together; relic coins add on top uncapped.
+  feats=sum(v for k,v in tally.items() if k in feat_lines)
+  if feats>400:tally['Payout cap']=400-feats
   total=sum(tally.values())
-  if total>400:tally['Payout cap']=400-total;total=400
   # How the multiplying lines were worked out, shown beside them on the payout card (Discord 2026-11-23: "+1704" from a
   # mirrored Glass Shard looked wrong without its x9). label: [multiplier text, relic that added to it].
   notes=run['last_reward_notes']={}

@@ -6523,5 +6523,6 @@
  "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "游戏打开期间，此浏览器清除了游戏的存档数据。你的进度和云存档设置已恢复。将游戏添加到主屏幕可保护其数据。",
  "Reveal hands": "显示手牌",
  "Hide hands": "隐藏手牌",
- "Turn {0} · {1}": "第{0}回合 · {1}"
+ "Turn {0} · {1}": "第{0}回合 · {1}",
+ "Most from feats per duel": "单场成就奖励上限"
 }

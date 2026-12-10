@@ -6434,5 +6434,6 @@
  "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "Dieser Browser hat die gespeicherten Daten des Spiels gelöscht, während es geöffnet war. Dein Fortschritt und deine Cloud-Speicher-Einstellungen wurden wiederhergestellt. Füge das Spiel deinem Home-Bildschirm hinzu, damit seine Daten sicher bleiben.",
  "Reveal hands": "Hände aufdecken",
  "Hide hands": "Hände verbergen",
- "Turn {0} · {1}": "Zug {0} · {1}"
+ "Turn {0} · {1}": "Zug {0} · {1}",
+ "Most from feats per duel": "Höchstens aus Boni pro Duell"
 }
