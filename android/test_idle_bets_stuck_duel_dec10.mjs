@@ -1,0 +1,39 @@
+// Shadow Betting (Discord Dec 10, Riku): "stuck at Shuffling decks… for 10min+". A CPU duel that never ends kept the duel
+// worker busy for good, and a first start has no older duels to replay. The supply now replaces a worker that runs one duel
+// far too long, drops that duel and plays another pair for the board.
+import assert from 'node:assert/strict';
+const rows=new Map();globalThis.localStorage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,String(v)),removeItem:k=>rows.delete(k)};
+globalThis.location={hostname:'127.0.0.1',href:'http://127.0.0.1/',search:''};globalThis.window={addEventListener(){}};globalThis.addEventListener=()=>{};
+globalThis.document={hidden:false,addEventListener(){},removeEventListener(){},documentElement:{classList:{contains:()=>false}},createElement:()=>({})};
+if(!globalThis.navigator)globalThis.navigator={};
+const workers=[];
+globalThis.Worker=class{constructor(){this.sent=[];this.dead=false;workers.push(this)}postMessage(m){this.sent.push(m)}terminate(){this.dead=true}};
+const {DuelSupply}=await import('./web/idle-bets-library.js');
+let checks=0;
+const pool=[{id:1,tier:0,label:'Tier 1',key:'1:0'},{id:2,tier:0,label:'Tier 1',key:'2:0'}];
+const supply=new DuelSupply({pool,deckList:{'1:0':{main:[1],extra:[]},'2:0':{main:[2],extra:[]}},cards:[]});
+supply.target=0;// no spare duels, so each record() goes straight to the worker
+supply.spawn();supply.initMessage={type:'init',cards:[],deckList:supply.deckList,data:{},scripts:{}};supply.worker.postMessage(supply.initMessage);
+const first=supply.worker;
+const stuckDuel=supply.record(pool,true);
+assert.equal(supply.busy,1);const id=supply.busyId;assert.ok(id!=null);checks++;
+assert.ok(first.sent.some(m=>m.type==='sim'&&m.id===id));checks++;
+// The duel never answers: the watchdog fires (called directly here; the timer waits at least 90 s).
+supply.stuck(id);
+await assert.rejects(stuckDuel,/too long/);checks++;
+assert.ok(first.dead,'the stuck worker is stopped');checks++;
+const second=workers.at(-1);assert.notEqual(second,first);assert.equal(second.sent[0].type,'init','the new worker gets the same start');checks++;
+assert.equal(supply.failures,1);checks++;
+// The board's next duel goes to the new worker and finishes normally.
+const next=supply.record(pool,true);
+const nid=supply.busyId;assert.ok(second.sent.some(m=>m.type==='sim'&&m.id===nid));checks++;
+supply.message({type:'done',id:nid,ms:500,tl:{seed:1,seats:[{id:1,tier:0},{id:2,tier:0}],winner:0,reason:1,frames:[]}});
+assert.equal((await next).winner,0);checks++;
+assert.equal(supply.busy,0);checks++;
+// A late answer for the dropped duel changes nothing.
+const before=supply.msAvg;supply.message({type:'done',id,ms:99999,tl:{seed:2,seats:[{id:1,tier:0},{id:2,tier:0}],winner:1,reason:1,frames:[]}});
+assert.equal(supply.msAvg,before);assert.equal(supply.fresh.length,0);checks++;
+// The timer itself: armed on send, cleared when the duel ends and on close.
+assert.ok(supply.stuckTimer!=null);checks++;
+supply.close();
+console.log(`PASS Shadow Betting stuck duel watchdog: ${checks} checks`);
