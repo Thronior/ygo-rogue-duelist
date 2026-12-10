@@ -5034,7 +5034,7 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
 .mods-button{position:absolute;top:calc(max(12px,var(--safe-top)) + 46px);left:max(12px,var(--safe-left));z-index:25;width:38px;height:38px;min-height:0;display:grid;place-items:center;padding:8px;color:#c7cbff;background:#111b2ecc;border:0;border-radius:10px}
 .mods-button svg{width:100%;height:100%}.title .mods-button:hover{background:#1d3b47}
 .mods-count{position:absolute;right:-5px;bottom:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#bcdff6;color:#0c1824;font:700 11px/17px sans-serif;text-align:center}
-.mod-manager{display:grid;gap:10px;max-width:min(720px,92vw)}.mod-manager .actions{display:flex;gap:8px;flex-wrap:wrap}
+.mod-manager{display:grid;gap:10px;max-width:min(720px,92vw);min-width:0;overflow-wrap:anywhere}.mod-manager .actions{display:flex;gap:8px;flex-wrap:wrap}
 .mod-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:min(56vh,520px);overflow:auto}
 .mod-row{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:10px;border-radius:8px;background:#0c1824cc;border:1px solid #53798466}.mod-row.off{opacity:.62}
 .mod-row p{margin:4px 0}.mod-main{min-width:0}.mod-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:46%}.mod-actions button{min-height:0;padding:5px 9px;font-size:13px}
@@ -5050,7 +5050,8 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
 .mod-test-box{background:#0f1d27;border:1px solid #bcdff655;border-radius:10px;padding:18px;color:#e8f3f7;max-width:min(560px,94vw)}.mod-test-box h2{margin:0;color:#bcdff6}.mod-test-box p{margin:0}
 .mod-test-choice{display:flex;gap:8px;align-items:center}
 .mod-test-banner{position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none;padding:2px 10px;border-radius:999px;background:#0f1d27cc;color:#bcdff6;font-size:11px;white-space:nowrap;opacity:.85}
-@media (max-width:640px){.mod-row{flex-wrap:wrap}.mod-actions{max-width:none;flex-basis:100%;justify-content:flex-start;padding-left:58px}}
+/* Phones (user, Dec 10: the Mods window must not scroll sideways): long words wrap, buttons go under the mod. */
+@media (max-width:640px){.mod-row{flex-wrap:wrap}.mod-actions{max-width:none;flex-basis:100%;justify-content:flex-start;padding-left:0}.mod-actions .hidden{display:none}.mod-actions .mod-status{flex-basis:100%}}
 /* Mods (2026-12-07): more than 36 duelists keep six rows at the usual size in landscape and scroll for the rest;
    3 or 4 loadouts sit two per row. */
 @media(orientation:landscape){.character-select-page .roster.roster-many{grid-template-rows:none;grid-auto-rows:calc((100% - 35px)/6);align-content:start;overflow-y:auto;overscroll-behavior:contain}}

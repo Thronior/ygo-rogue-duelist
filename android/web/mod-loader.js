@@ -25,7 +25,7 @@ import {testRequested,currentTest,waitForTest,watchTest,reportTest,testSave} fro
 const MODS_RELEASED=true;
 export const modsReleased=()=>MODS_RELEASED||/^mod-game\./.test(globalThis.location?.hostname||'');
 const BOOTING='ygo-mods-booting',params=new URLSearchParams(globalThis.location?.search||'');
-const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,assets:new Map(),cardArt:new Map(),js:[],menuCode:new Map(),css:[],generatedScripts:{}};
+const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,saveKey:'save',assets:new Map(),cardArt:new Map(),js:[],menuCode:new Map(),css:[],generatedScripts:{}};
 const decoder=new TextDecoder(),utf8=b=>decoder.decode(b).replace(/^﻿/,'');
 const ASSET=/^(assets|sound|textures)\//;
 const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml',m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm',json:'application/json',css:'text/css'};
@@ -73,7 +73,11 @@ async function activate(enabled){
  }
  if(!state.mods.length)return;
  state.active=true;
- state.separateSave=state.mods.some(m=>m.manifest.separateSave);
+ state.separateSave=state.mods.some(usesOwnSave);
+ // Each set of mods on their own save has its own save ("save:a+b"); the mods' order does not matter.
+ state.saveKey='save:'+state.mods.filter(usesOwnSave).map(m=>m.id).sort().join('+');
+ // Only mods whose maker asked for a separate save used the one save of before Dec 10 ("save").
+ state.oldSave=state.mods.some(m=>usesOwnSave(m)&&m.manifest.separateSave);
  // A mod's options change play (mod-options.js), so rooms pair only players who set them the same way.
  const ids=state.mods.map(m=>m.id+'@'+m.manifest.version+':'+m.hash+(m.manifest.options?.length?':'+JSON.stringify(optionValues(m)):'')).join('|');
  state.hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ids))),n=>n.toString(16).padStart(2,'0')).join('');
@@ -188,13 +192,18 @@ export const uploadAllowed=kind=>!state.test&&(!state.active||kind==='stats');
 // except mods that don't touch duelists). Looks-only mods (mod-format.js looksOnly) keep them.
 export const resultsAllowed=()=>!state.test&&(!state.active||state.mods.every(m=>looksOnly(m.files,m.manifest)));
 
-// The separate save (a mod ticks "separateSave"): its own IndexedDB database, so the normal save is never touched.
+// Which save a mod plays on (user, Dec 10: "allow player to decide if they want to make a new save for a mod or not"):
+// the player's choice in the Mods window (record.saveChoice "own" or "normal"), else the mod's own suggestion
+// (mod.json "separateSave").
+export const usesOwnSave=m=>(m?.saveChoice||(m?.manifest?.separateSave?'own':'normal'))==='own';
+// The separate save: its own IndexedDB database, so the normal save is never touched. One save per set of mods on their
+// own save (state.saveKey); before Dec 10 there was one, "save", which a set with such a mod continues until it has its own.
 function saveDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('ygo-modded-save',1);r.onupgradeneeded=()=>r.result.createObjectStore('saves');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 // A test from the Mod Maker always plays on its own test save (mod-test.js testSave).
 export const modSave={
  active:()=>!!state.test||state.active&&state.separateSave,
- async load(){if(state.test)return testSave.load(state.test);const db=await saveDB();return new Promise((resolve,reject)=>{const q=db.transaction('saves').objectStore('saves').get('save');q.onsuccess=()=>resolve(q.result||'{}');q.onerror=()=>reject(q.error)})},
- async store(data){if(state.test)return testSave.store(state.test,data);const db=await saveDB();await new Promise((resolve,reject)=>{const tx=db.transaction('saves','readwrite');tx.objectStore('saves').put(data,'save');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});return true},
+ async load(){if(state.test)return testSave.load(state.test);const db=await saveDB();return new Promise((resolve,reject)=>{const store=db.transaction('saves').objectStore('saves'),q=store.get(state.saveKey);q.onsuccess=()=>{if(q.result!=null||!state.oldSave)return resolve(q.result??'{}');const old=store.get('save');old.onsuccess=()=>resolve(old.result||'{}');old.onerror=()=>resolve('{}')};q.onerror=()=>reject(q.error)})},
+ async store(data){if(state.test)return testSave.store(state.test,data);const db=await saveDB();await new Promise((resolve,reject)=>{const tx=db.transaction('saves','readwrite');tx.objectStore('saves').put(data,state.saveKey);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});return true},
 };
 
 // Python's view of the mods: after `import mobile_backend`, the game asks mod_hooks for the parts of content.json that

@@ -32,7 +32,9 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
 - `id`: 2-40 lowercase letters, digits, `-` or `_`. Installing a mod with the same `id` replaces it (an update).
 - `icon`: a picture in the mod (PNG, JPG, WebP or GIF, up to 1 MB; square, 256 × 256 is plenty), shown on the
   left of the mod in the Mod Manager. Without one, the Mods button's plus is shown.
-- `separateSave`: `true` gives the mod its own save while it is on. The normal save is never touched.
+- `separateSave`: `true` suggests a separate save. Players choose when they turn on a mod that changes the game (Mods
+  window: "A separate save" or "My normal save", and "Change save…" later); this sets which button is suggested. A
+  separate save never touches the normal save, and each set of mods on separate saves has its own.
 - `loadAfter`: ids of mods this one must load after (it wins over them). `requires`: mods that must be on too.
 - `options` (up to 20): settings players change with the Mod Manager's "Options…" button. Each has an `id` (lowercase
   letters, digits and `_`), a `label`, a `type` (`bool`, `choice` with its `choices`, or `number` with `min` and
@@ -460,7 +462,7 @@ Example: `examples/roster-sample`.
   Yami Yugi or Seto Kaiba). More than 36 duelists scroll on the character screen.
 - New duelists are numbered after the game's own characters. A future game update that adds characters can move
   that number, so the progress of a mod's duelist (levels, unlocks) may not follow it. Mods that add duelists are
-  safest with `"separateSave": true` in `mod.json`.
+  safest on a separate save: suggest one with `"separateSave": true` in `mod.json`.
 - Draft Duels show only the first two loadouts for now.
 
 ## Relics: relics.json

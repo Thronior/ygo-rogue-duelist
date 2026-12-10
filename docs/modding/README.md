@@ -60,7 +60,7 @@ Create `mod.json` in the folder:
 - **`format`**: always `1`.
 - **`author`** and **`description`** (up to 600 characters) are shown in the install window.
 - Optional extras: `icon` (a PNG, JPG, WebP or GIF in the mod, up to 1 MB, shown next to the mod's name),
-  `separateSave` (`true` gives the mod its own save), `options` (settings players change in the Mods window),
+  `separateSave` (`true` suggests a separate save; players choose), `options` (settings players change in the Mods window),
   `changelog` and `updateUrl` (patch notes and updates from GitHub), `requires` and `loadAfter` (other mods). See
   "mod.json" in MODDING.md.
 
@@ -234,8 +234,8 @@ every ZIP put there is installed when the game starts. The Mods window shows whe
 
 Removing a mod in the Mods window keeps it removed until its ZIP changes; deleting the ZIP does not uninstall it.
 
-**Testing safely:** a mod plays on the normal save unless `mod.json` has `"separateSave": true`. Use that while you
-try things out, or test from the Mod Maker ("Open a mod ZIP…", then "Test in game"), which runs the game with only
+**Testing safely:** players choose the save a mod plays on when they turn it on (pick "A separate save" while you
+try things out; `"separateSave": true` suggests it to everyone), or test from the Mod Maker ("Open a mod ZIP…", then "Test in game"), which runs the game with only
 your mod on a test save.
 
 ## Step 8: share it and update it
