@@ -55,9 +55,13 @@ From Clean Code, applied where it helps and never at the cost of section 1:
   than two copies.
 - **Side effects in one place:** saving, network calls and DOM writes go through the existing helpers, not new
   ad-hoc ones.
-- **Comments explain why** (a rule ruling, a phone quirk, a player report), not what the next line does. Keep
-  the existing comments that record a ruling or the user's decision; delete comments that only repeat the code or
-  describe code that is gone.
+- **Comment wherever something might not be fully clear** (the user, 2026-12-10). Every file starts with a short
+  comment saying what it is for and who uses it; every exported function or class has a one-line comment saying
+  what it does or returns; and a comment goes next to anything a new reader would have to puzzle out: a game
+  ruling, an EDOPro bit flag or card id, a phone or WebView workaround, a number that was tuned, an order that
+  matters, a save field kept for old saves, or a name mods depend on. Comments explain why, not what the next line
+  obviously does. Keep the existing comments that record a ruling or the user's decision; delete comments that
+  only repeat the code or describe code that is gone. Never describe secret features in a comment.
 - **Files:** one area per file. A file over ~1,500 lines after formatting is split by area (see section 8).
 
 ## 4. JavaScript (`android/web/`, `multiplayer/`, `tools/*.mjs`)

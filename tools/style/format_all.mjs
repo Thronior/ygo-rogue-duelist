@@ -81,6 +81,45 @@ function runInBatches(command, args, files) {
   }
 }
 
+// Prettier writes `--name: value` and `var(--name, fallback)`. Whitespace is part of a custom property's value
+// (older WebViews return it from getPropertyValue), so the spacing the game had is put back: `--name:value` and
+// `var(--name,fallback)`. Everything else in the stylesheet stays as Prettier wrote it.
+function keepCustomPropertyValues(file) {
+  const fullPath = path.join(REPO_ROOT, file);
+  const css = fs.readFileSync(fullPath, 'utf8');
+  const restored = tightenVarFallbacks(
+    css.replace(/^(\s*--[A-Za-z0-9_-]+):([^;{}]*)/gm, (_, name, value) => `${name}:${tightenCommas(value.replace(/\s*\n\s*/g, ' ').trim())}`)
+  );
+  if (restored !== css) fs.writeFileSync(fullPath, restored);
+}
+
+// Removes spaces after commas outside quoted strings (Prettier writes `188, 223, 246` for `188,223,246`). The
+// same-program check catches any value that had such a space before.
+function tightenCommas(value) {
+  return value
+    .split(/("[^"]*"|'[^']*')/)
+    .map((part, index) => (index % 2 ? part : part.replace(/,[ \t]+/g, ',')))
+    .join('');
+}
+
+// Removes the spaces Prettier adds after commas inside each `var(--name, fallback)`, nested ones included.
+function tightenVarFallbacks(css) {
+  let output = '';
+  let index = 0;
+  for (let start = css.indexOf('var(--'); start >= 0; start = css.indexOf('var(--', index)) {
+    output += css.slice(index, start);
+    let depth = 0;
+    let end = start;
+    for (; end < css.length; end++) {
+      if (css[end] === '(') depth++;
+      else if (css[end] === ')' && --depth === 0) break;
+    }
+    output += css.slice(start, end + 1).replace(/,[ \t]+/g, ',');
+    index = end + 1;
+  }
+  return output + css.slice(index);
+}
+
 function writeList(files) {
   const listFile = path.join(os.tmpdir(), `format-all-${process.pid}.txt`);
   fs.writeFileSync(listFile, files.join('\n'));
@@ -95,14 +134,25 @@ function main() {
   console.log(`${webFiles.length} JS/CSS/HTML files and ${pythonFiles.length} Python files in scope`);
   if (!options.checkOnly) {
     const prettier = path.join(STYLE_DIR, 'node_modules', 'prettier', 'bin', 'prettier.cjs');
-    runInBatches(process.execPath, [prettier, '--config', path.join(STYLE_DIR, '.prettierrc.json'), '--write'], webFiles);
+    runInBatches(
+      process.execPath,
+      [prettier, '--config', path.join(STYLE_DIR, '.prettierrc.json'), '--write'],
+      webFiles
+    );
+    webFiles.filter(file => file.endsWith('.css')).forEach(keepCustomPropertyValues);
     const ruff = path.join(STYLE_DIR, '.venv', 'Scripts', 'ruff.exe');
     runInBatches(ruff, ['format', '--quiet', '--config', path.join(STYLE_DIR, 'ruff.toml')], pythonFiles);
   }
   const checked = webFiles.filter(file => !file.endsWith('.html'));
   const result = spawnSync(
     process.execPath,
-    [path.join(STYLE_DIR, 'same_program.mjs'), '--base', options.base, '--files-from', writeList([...checked, ...pythonFiles])],
+    [
+      path.join(STYLE_DIR, 'same_program.mjs'),
+      '--base',
+      options.base,
+      '--files-from',
+      writeList([...checked, ...pythonFiles])
+    ],
     { cwd: REPO_ROOT, stdio: 'inherit' }
   );
   process.exit(result.status ?? 1);

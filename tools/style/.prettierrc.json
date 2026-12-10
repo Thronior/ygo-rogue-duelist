@@ -4,9 +4,13 @@
   "useTabs": false,
   "semi": true,
   "singleQuote": true,
+  "quoteProps": "preserve",
   "trailingComma": "none",
   "arrowParens": "avoid",
   "bracketSpacing": true,
   "endOfLine": "auto",
-  "overrides": [{ "files": "*.html", "options": { "htmlWhitespaceSensitivity": "strict" } }]
+  "overrides": [
+    { "files": "*.css", "options": { "singleQuote": false } },
+    { "files": "*.html", "options": { "htmlWhitespaceSensitivity": "strict" } }
+  ]
 }
