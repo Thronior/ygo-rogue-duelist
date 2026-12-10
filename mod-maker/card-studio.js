@@ -9,6 +9,7 @@ import {game,CARD_FIELDS,CHANGE_FIELDS,cardId,nextCardId,MONSTER_TYPES,openBlock
 import {renderCard,renderCardJPEG} from './card-art.js';
 import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
+import {chainAskBox} from './chain-ask.js';
 import {edoproButtons,fetchCardPicture,isRealCard,edoproPictureURL} from './edopro.js';
 
 let selected=null;               // {kind: 'add', index} or {kind: 'change', id}
@@ -482,6 +483,7 @@ function editNew(card,rerender){
   form(fields.basics,card,rerender),
   summonBox(card,rerender),
   effectBox(card,rerender),
+  chainAskBox(card,rerender,()=>changed()),
   el('section',{class:'panel'},el('h4',{class:'section'},icon('pack'),el('span',{text:'Where it appears'})),form(fields.where,card,rerender)),
   cpuSection(card.id,rerender),
   translations(card.id,rerender));

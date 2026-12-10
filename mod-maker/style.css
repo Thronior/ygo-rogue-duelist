@@ -279,3 +279,7 @@ fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;whit
 .card-pack-row select{width:auto;flex:none;max-width:140px}.card-pack-row>button{flex:none}
 .card-pack-name{overflow-wrap:anywhere}
 .pack-rarities select{width:auto;flex:none}
+/* When "Chain sometimes" asks (chain-ask.js, Dec 10). */
+.chain-moments{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;margin:6px 0}
+.chain-moment{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:0 6px;cursor:pointer}
+.chain-moment small{grid-column:2;font-size:11px}.chain-turn{gap:8px;align-items:center}.chain-turn select{width:auto}
