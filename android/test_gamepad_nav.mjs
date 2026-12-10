@@ -23,6 +23,9 @@ const item=(el,...box)=>({el,r:rect(...box)});
  // At the end of a row nothing lies to the right: no leap to the corner button far above.
  assert.equal(nearest(at('c03'),without('c03'),1,0),null);
  assert.equal(nearest(at('c13'),without('c13'),1,0),null);
+ // Without the cone (the last resort, when nothing else is left) the corner button is found, so it is never out of reach.
+ assert.equal(nearest(at('c03'),without('c03'),1,0,Infinity),'menu');
+ assert.equal(nearest(at('c03'),without('c03'),0,1,Infinity),'c13','even then only what lies in that direction');
  // Up from the top row still reaches the corner button when it is above (within 45 degrees).
  assert.equal(nearest(at('c03'),without('c03'),0,-1),'menu');
  assert.equal(nearest(at('c00'),without('c00'),0,-1),null,'the corner button is far to the side of the first column');
@@ -36,6 +39,14 @@ const item=(el,...box)=>({el,r:rect(...box)});
  assert.equal(nearest(from,[item('far',600,110,40,40),item('near',200,120,40,40)],1,0),'near');
  // Of two targets in line, the closer one wins even if the further one is better centred.
  assert.equal(nearest(from,[item('centred',400,100,40,40),item('offset',180,125,40,40)],1,0),'offset');
+}
+// Three starting packs fanned out, each mostly covering the one before: siblings are stepped through one by one.
+{
+ const packs=[item('p1',693,352,90,128),item('p2',716,354,84,126),item('p3',740,355,78,123)],kin=packs.map(p=>({...p,kin:true}));
+ assert.equal(nearest(packs[0].r,packs.slice(1),1,0),null,'strangers lying over the selection are not next to it');
+ assert.equal(nearest(kin[0].r,kin.slice(1),1,0),'p2');
+ assert.equal(nearest(kin[1].r,[kin[0],kin[2]],1,0),'p3');
+ assert.equal(nearest(kin[2].r,kin.slice(0,2),-1,0),'p2');
 }
 // Reading order carries on between rows of siblings.
 {

@@ -3678,12 +3678,17 @@ const pressVisible=(selector,scope=app)=>{const el=[...scope.querySelectorAll(se
 // The card under the mouse: the same card a controller's X would inspect.
 function inspectHovered(){const el=[...document.querySelectorAll(':hover')].pop()?.closest?.('[data-inspect],[data-preview],[data-code],[data-id]');return !!el&&inspectElement(el)}
 // Tabs: Settings, Duel settings, Collection, Stats and the deck editor's card-kind tabs.
-function stepTab(dir){
- const area=modal.open?modal:app;
- for(const selector of ['[role="tablist"] [role="tab"]','.draft-tabs [data-draft-tab]','.collection-nav button']){
+// A controller passes its selection: on a tab it steps that row of tabs, anywhere else the screen's main tabs first
+// (in Collection > Relics the relic kinds are tabs too, and took every press, so the shoulder buttons could not leave Relics).
+function stepTab(dir,from=null){
+ const area=modal.open?modal:app,rows=['[role="tablist"] [role="tab"]','.draft-tabs [data-draft-tab]','.collection-nav button'];
+ if(from)rows.sort((a,b)=>(from.matches(b)-from.matches(a))||((b==='.collection-nav button')-(a==='.collection-nav button')));
+ for(const selector of rows){
   const tabs=[...area.querySelectorAll(selector)].filter(padUsable);if(tabs.length<2)continue;
   const at=tabs.findIndex(t=>t.getAttribute('aria-selected')==='true'||t.classList.contains('active')||t.classList.contains('primary'));
-  const next=tabs[((at<0?0:at+dir)%tabs.length+tabs.length)%tabs.length];next.click();next.focus?.({preventScroll:true});return true;
+  const index=((at<0?0:at+dir)%tabs.length+tabs.length)%tabs.length,next=tabs[index];next.click();next.focus?.({preventScroll:true});
+  // For the controller: finds the tab again after the click re-rendered it, so a selection that was on a tab follows it.
+  return Object.assign(()=>[...area.querySelectorAll(selector)].filter(padUsable)[index]||null,{list:tabs});
  }
  return false;
 }
@@ -4689,7 +4694,10 @@ const padControl=installGamepad({
  aButton:top=>top?.matches('.pack-theatre.all-revealed')?[...top.querySelectorAll('.pack-next')].find(padUsable)||null:null,
  toggleDetails:()=>{if(screen!=='draft'||modal.open)return false;padDetailsHidden=!padDetailsHidden;return true},
  // A new chain prompt or zone/target pick puts the selection on a choice: the mandatory activation, else the one nearest the middle of the board.
- snap:()=>{if(screen!=='duel')return null;if(modal.open&&(modal.dataset.duelOptionsPause||modal.querySelector('.inspect,.pile-inspection,.duel-log')))return {key:null,el:null};
+ snap:()=>{
+  // The shop tour's coach floats over the shop: the selection starts on its Next button once, and stays free to roam.
+  if(screen!=='duel'){const next=modal.open?null:document.querySelector('.lesson-coach.shop-tour [data-tour="next"]');return next&&padUsable(next)?{key:'shop-tour',el:next}:null}
+  if(modal.open&&(modal.dataset.duelOptionsPause||modal.querySelector('.inspect,.pile-inspection,.duel-log')))return {key:null,el:null};
   // Every prompt counts: field targets and zones, chain cards, and cards or choices inside a selection window.
   const inWindow=modal.open,area=inWindow?modal:app;
   let list=[...area.querySelectorAll(inWindow?'[data-target]':'.reaction-available:not(.reaction-orb),.zone.selectable,.hand [data-field-target]')].filter(padUsable);
@@ -4703,39 +4711,64 @@ const padControl=installGamepad({
  steer:(el,dx,dy,from)=>{if(screen!=='duel'||dy<=0||!el.closest('.duel .phases'))return null;const cx=from.left+from.width/2;
   return [...app.querySelectorAll('.mat [data-zone^="0,4,"]')].filter(padUsable).reduce((best,z)=>{const r=z.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-cx);return !best||d<best.d?{el:z,d}:best},null)?.el||null},
  // A duel prompt covers the board under it (the opponent's Deck sat under the Attribute choices).
- covers:()=>screen==='duel'?[...app.querySelectorAll('.duel .prompt')].filter(padUsable):[],
+ // So does a coach bubble (the shop tour, the tutorial duel): what lies under it can't be clicked either.
+ covers:()=>[...(screen==='duel'?app.querySelectorAll('.duel .prompt'):[]),...document.querySelectorAll('.lesson-coach')].filter(padUsable),
  settingsButton:()=>[...(modal.open?modal:app).querySelectorAll('[data-do="settings"]')].find(padUsable)||null,
  // Start also starts a coin toss or dice roll that waits for its tap.
  confirm:()=>(!modal.open&&padTossStart())||[...(modal.open?modal:app).querySelectorAll('button.duel-confirm,button.reaction-confirm')].find(padUsable)||null,
  // The "Press to start" toss overlay covers the board; the controller stays on it until it is pressed (duel-presentation.js waitForTossStart).
  hold:()=>padTossStart(),
  // What each button does on this screen, for the controller legend; null hides it.
- legend:top=>{
+ // "Inspect" shows only on something X can open, and the tab / page buttons only where the screen has tabs or pages.
+ legend:(top,focus)=>{
   if(!padLegendOn())return null;
-  if(top?.matches('.pack-theatre'))return top.classList.contains('all-revealed')?[['a','Next pack'],['x','Inspect'],['b','Close']]:[['a','Reveal'],['b','Close']];
-  if(top)return screen==='duel'&&!modal.dataset.duelOptionsPause?[['a','Select'],['x','Inspect'],['start','Confirm'],['b','Cancel']]:[['a','Select'],['x','Inspect'],['b','Close']];
-  if(screen==='title')return [['dpad','Browse'],['a','Open']];
+  // A names the button it presses there (Next pack, or Continue after the last one).
+  if(top?.matches('.pack-theatre'))return top.classList.contains('all-revealed')?[['a',[...top.querySelectorAll('.pack-next')].find(padUsable)?.textContent.trim()||'Next pack'],...(focus?.matches('.pack-summary-card,[data-inspect]')?[['x','Inspect']]:[]),['b','Close']]:[['a','Reveal'],['b','Close']];
+  const area=top||app,look=focus?.closest('[data-inspect],[data-preview],[data-pick],[data-hand],[data-zone],[data-pile],[data-shop-item],[data-id],[data-code],[data-relic],[data-enemy-relic],[data-curse],[data-pack],.cardbtn')?[['x','Inspect']]:[];
+  const tabs=area.querySelector('[role="tablist"] [role="tab"],.draft-tabs [data-draft-tab],.collection-nav button')?[[['lb','rb'],'Tabs']]:[],pages=area.querySelector('[data-do="collection-next"],.card-nav-next')?[[['lt','rt'],'Page']]:[];
+  if(top)return screen==='duel'&&!modal.dataset.duelOptionsPause?[['a','Select'],...look,...tabs,...pages,['start','Confirm'],['b','Cancel']]:[['a','Select'],...look,...tabs,...pages,['b','Close']];
+  if(screen==='title')return !focus||focus.matches('.menu-card')?[['dpad','Browse'],['a','Open']]:[['a','Select'],['b','Back']];
   if(screen==='characters')return [['a','Choose'],['rb','Variants'],['lb','Roster'],['start','Start run'],['select','Settings'],['b','Back']];
   if(screen==='shop')return [['a','Select'],['x','Info'],['rb','Buy'],['lb','Reroll'],['start','Next duel'],['select','Edit deck']];
-  if(screen==='draft')return [['a','Add / remove'],['x','Inspect'],['y',padDetailsHidden?'Show details':'Hide details'],['start','Next duel'],['select','Settings']];
+  if(screen==='draft')return [['a','Add / remove'],['x','Inspect'],['y',padDetailsHidden?'Show details':'Hide details'],...tabs,['start','Next duel'],['select','Settings']];
   if(screen==='routes')return [['a','Select'],['select','Settings'],['b','Back']];
   if(screen==='duel')return [['a','Select'],['b','Cancel'],['x','Inspect'],['y','Phases'],[['lb','rb'],'Chain mode'],['start','Confirm'],['select','Options']];
   if(screen==='loading')return null;
-  return [['a','Select'],['x','Inspect'],...(app.querySelector('[data-do="settings"]')?[['select','Settings']]:[]),['b','Back']];
+  return [['a','Select'],...look,...tabs,...pages,...(app.querySelector('[data-do="settings"]')?[['select','Settings']]:[]),['b','Back']];
  },
- startButton:()=>[...app.querySelectorAll(screen==='characters'?'[data-do="new"]':screen==='draft'?'.draft-next[data-do="routes"]':':not(*)')].find(padUsable)||null,
- carousel:()=>screen==='title'&&titleMotion&&!modal.open?{center:[...app.querySelectorAll('.menu-card')].reduce((best,el)=>!best||Math.abs(el.dataset.distance)<Math.abs(best.dataset.distance)?el:best,null),step:dir=>action(dir>0?'menu-next':'menu-prev')}:null,
+ // A deck that is still short offers to fill itself (deck-fill) from the same arrow; Start did nothing then.
+ startButton:()=>[...app.querySelectorAll(screen==='characters'?'[data-do="new"]':screen==='draft'?'.draft-next':':not(*)')].find(padUsable)||null,
+ carousel:()=>screen==='title'&&titleMotion&&!modal.open?{center:[...app.querySelectorAll('.menu-card')].reduce((best,el)=>!best||Math.abs(el.dataset.distance)<Math.abs(best.dataset.distance)?el:best,null),step:dir=>action(dir>0?'menu-next':'menu-prev'),owns:el=>!!el?.closest?.('.menu-card'),up:()=>app.querySelector('[data-do="patch-notes"]')}:null,
  // B steps back from the screens a main-menu card opens, from the Online submenu, and from the opponent screen.
  screenBack:()=>{if(modal.open||busy)return false;
+  const tour=document.querySelector('.lesson-coach.shop-tour [data-tour="close"]');if(tour&&padUsable(tour)){tour.click();return true}
   if(screen==='duel-bets'&&duelBets){duelBets.back();return true}
   if(screen==='title'&&menuPage!=='main'){action('main-menu');return true}
   if(screen==='routes'&&['shop','draft'].includes(previousScreen)){go(previousScreen);return true}
   if(screen==='settings'){action('settings-back');return true}
   if(screen==='cpu'&&cpuViewer){cpuViewer.back();return true}
   if(['characters','collection','stats','achievements'].includes(screen)){go('title');return true}
+  // Online lobbies and rooms (Tag, Draft, Ultimate Collector) leave like Android's Back: a room asks before it exits.
+  if(screen==='tag'&&tagUI){void tagUI.action('exit',{dataset:{}});return true}
+  // Every other menu screen (Cosmetics, the tutorial list, the gallery) leaves like Escape does.
+  const leave=escapeTarget();if(leave){leave();return true}
   return false},
  inspect:el=>inspectElement(el),
- back:d=>{if(d===modal||d.classList.contains('replay-upload-reminder')){window.androidBack();return}if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()},
+ // B closes the open window like Escape does. It went through androidBack, whose guard against Android's duplicate Back
+ // press (padBackAt) also dropped the controller's own, so B closed nothing but card windows (found 2026-12-10).
+ back:d=>{if(d.classList.contains('replay-upload-reminder')){d.close();return}if(d===modal){const leave=escapeTarget();if(leave){leave();if(screen==='duel')scheduleAI()}return}if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()},
+ // Where a screen or window seen for the first time starts: the first opponent, your hand, the open tab, a window's main button.
+ home:top=>{
+  if(top)return [...top.querySelectorAll('.primary:not([data-do="close"]),.pack-open')].find(padUsable)||null;
+  if(screen==='routes')return [...app.querySelectorAll('.routes [data-do="start"]')].find(padUsable)||null;
+  if(screen==='shop')return [...app.querySelectorAll('[data-shop-item]')].find(padUsable)||null;
+  if(screen==='duel'){const hand=[...app.querySelectorAll('.hand [data-hand]')].filter(padUsable);return hand[hand.length>>1]||null}
+  if(screen==='loading')return app.querySelector('.startup-choice button');
+  return [...app.querySelectorAll('[role="tab"][aria-selected="true"],.collection-nav button.primary')].find(padUsable)||null},
+ // RB / LB: the next and previous tab (Settings, Collection, Stats, the deck editor's card kinds, windows with tabs).
+ tabs:(dir,from)=>!busy&&stepTab(dir,from),
+ // RT / LT: the next and previous page (Collection pages, the card window's Previous / Next).
+ page:dir=>!busy&&pressVisible(dir>0?'[data-do="collection-next"],.card-nav-next':'[data-do="collection-prev"],.card-nav-prev',modal.open?modal:app),
 });
 
 installMouseDetails(app,el=>{

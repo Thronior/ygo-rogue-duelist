@@ -85,18 +85,23 @@ export function hiddenBy(el,r,cache=new Map(),rectOf=c=>c.getBoundingClientRect(
 // control right below a small one lost to a narrower one further away). A target that overlaps the selection across
 // the direction is "in line": its drift is how far the selection's centre lies outside its span, so a full-width row
 // under a button counts as straight below. Anything else must lie inside a cone around the direction: at the end of
-// a card row, Right used to leap to a corner button far above (deck editor, 2026-12-10).
+// a card row, Right used to leap to a corner button far above (deck editor, 2026-12-10). The caller looks without
+// the cone (cone=Infinity) only when nothing else is left, so no control ends up out of reach.
 export const CONE=1;
-export function nearest(from,list,dx,dy){
+export function nearest(from,list,dx,dy,cone=CONE){
  let best=null,score=Infinity;const f=center(from);
- for(const {el,r} of list){
+ for(const {el,r,kin} of list){
   const c=center(r),vx=c.x-f.x,vy=c.y-f.y,along=vx*dx+vy*dy;
   const overlap=dx?Math.min(r.bottom,from.bottom)-Math.max(r.top,from.top):Math.min(r.right,from.right)-Math.max(r.left,from.left);
   const edge=dx?(dx>0?r.left-from.right:from.left-r.right):(dy>0?r.top-from.bottom:from.top-r.bottom);
-  if(along<=1||edge<-Math.min(dx?r.width:r.height,dx?from.width:from.height)/2)continue;
+  // A target lying mostly over the selection is not "next to" it, unless the two are siblings (kin): stacked packs and a
+  // crowded hand overlap by more than half, and every other one was skipped.
+  const stacked=kin&&overlap>0&&edge<0;
+  if(along<=1||!stacked&&edge<-Math.min(dx?r.width:r.height,dx?from.width:from.height)/2)continue;
   const drift=Math.abs(vx*dy-vy*dx),side=overlap>0?Math.max((dx?r.top:r.left)-(dx?f.y:f.x),(dx?f.y:f.x)-(dx?r.bottom:r.right),0):drift;
-  if(overlap<=0&&side>along*CONE)continue;
-  const s=Math.max(edge,0)+(overlap>0?0:side*2)+side*.3+drift*.02;
+  if(overlap<=0&&side>along*cone)continue;
+  // Stacked siblings come first, in the order they are fanned out.
+  const s=(stacked?along-10000:Math.max(edge,0))+(overlap>0?0:side*2)+side*.3+drift*.02;
   if(s<score){score=s;best=el}
  }
  return best;
@@ -204,10 +209,12 @@ export function installGamepad({screen=()=>'',phaseButton=()=>null,options=()=>f
   // from outside, Down from the deck leapt onto a Collection card far below the screen (2026-12-10).
   const clips=new Map(),rects=new Map(),rectOf=c=>{let r=rects.get(c);if(!r)rects.set(c,r=c.getBoundingClientRect());return r},own=new Set();
   for(let c=clipper(focus,clips);c;c=clipper(c,clips))own.add(c);
-  const all=candidates(held()),from=focus.getBoundingClientRect(),list=all.filter(el=>el!==focus&&(!inPop||pop.contains(el))).map(el=>({el,r:el.getBoundingClientRect()})).filter(({el,r})=>{if(under(el,r))return false;const c=hiddenBy(el,r,clips,rectOf);return !c||own.has(c)});
+  const all=candidates(held()),from=focus.getBoundingClientRect(),list=all.filter(el=>el!==focus&&(!inPop||pop.contains(el))).map(el=>({el,r:el.getBoundingClientRect(),kin:el.parentElement===focus.parentElement})).filter(({el,r})=>{if(under(el,r))return false;const c=hiddenBy(el,r,clips,rectOf);return !c||own.has(c)});
   // A screen can fix where a direction leads (down from the duel phase buttons goes to your own side).
   let next=(!inPop&&steer(focus,dx,dy,from))||nearest(from,list,dx,dy);
   if(!next){const wrap=rowWrap(focus,all,dx);if(wrap&&list.some(item=>item.el===wrap))next=wrap}
+  // Last, anything at all in that direction: a control off on its own (a Sell button in a far corner) stays reachable.
+  if(!next)next=nearest(from,list,dx,dy,Infinity);
   // With nothing further up or down, the D-pad scrolls what is there to read (patch notes, long windows).
   if(!next){if(dy&&!inPop){const found=findScroller(true),box=found&&(layer()||found.contains(focus))?found:null,room=box&&(dy>0?box.scrollHeight-box.clientHeight-box.scrollTop:box.scrollTop);if(room>1)box.scrollBy({top:dy*Math.max(60,Math.round(box.clientHeight*.3))})}return false}
   setFocus(next);
@@ -323,7 +330,7 @@ export function installGamepad({screen=()=>'',phaseButton=()=>null,options=()=>f
   if(down(Y)){if(toggleDetails()){if(focus?.isConnected){leave(focus,null);hover(focus)}}else{const el=!held()&&phaseButton();if(el)setFocus(el)}}
   // RB/LB: duel chain mode, shop BUY/REROLL, and on character select the variants and back to the roster.
   // Everywhere else RB/LB are the next and previous tab, and the triggers turn pages (Collection, the card window).
-  for(const [button,way] of [[RB,1],[LB,-1]])if(down(button)){if(where==='duel'){if(!layer()||!followTab(tabs(way)))chainStep(way)}else if(shop)press(shopButton(way>0?'buy':'reroll'));else{const el=!layer()&&jump(way);if(el)setFocus(el);else followTab(tabs(way))}}
+  for(const [button,way] of [[RB,1],[LB,-1]])if(down(button)){if(where==='duel'){if(!layer()||!followTab(tabs(way,focus?.isConnected?focus:null)))chainStep(way)}else if(shop)press(shopButton(way>0?'buy':'reroll'));else{const el=!layer()&&jump(way);if(el)setFocus(el);else followTab(tabs(way,focus?.isConnected?focus:null))}}
   if(down(RT))page(1);if(down(LT))page(-1);
   // Re-renders replace elements; find the same control again, and follow layout shifts a few times a second.
   // A dialog opening or closing moves the selection into the new top layer.
