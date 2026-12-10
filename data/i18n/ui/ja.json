@@ -6517,5 +6517,6 @@
  "Easy only meets Easy. Otherwise the room plays the lower of both LVLs.": "イージーはイージー同士でのみマッチします。それ以外は、2人のうち低い方のLVLで遊びます。",
  "No relics and Starter relics are on only if every player ticked them.": "レリックなしと初期レリックは、全員がチェックした場合のみ有効になります。",
  "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.": "タッグのセーブスロットが3つとも埋まっています。あなたがホストになった場合に上書きするスロットを選んでください。",
- "Waiting for the other players…": "他のプレイヤーを待っています…"
+ "Waiting for the other players…": "他のプレイヤーを待っています…",
+ "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "ゲームを開いている間に、このブラウザーがゲームの保存データを消去しました。進行状況とクラウドセーブの設定は復元されました。データを安全に保つには、ゲームをホーム画面に追加してください。"
 }

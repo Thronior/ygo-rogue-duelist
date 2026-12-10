@@ -6480,5 +6480,6 @@
  "Easy only meets Easy. Otherwise the room plays the lower of both LVLs.": "Fácil solo se empareja con Fácil. Si no, la sala usa el NVL más bajo de los dos.",
  "No relics and Starter relics are on only if every player ticked them.": "Sin reliquias y Reliquias iniciales solo se activan si todos los jugadores las marcaron.",
  "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.": "Las tres ranuras de guardado Tag están llenas. Elige cuál sobrescribir si acabas siendo el anfitrión.",
- "Waiting for the other players…": "Esperando a los demás jugadores…"
+ "Waiting for the other players…": "Esperando a los demás jugadores…",
+ "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "Este navegador borró los datos guardados del juego mientras estaba abierto. Tu progreso y tus ajustes de guardado en la nube se han restaurado. Añade el juego a tu pantalla de inicio para mantener sus datos a salvo."
 }

@@ -64,6 +64,7 @@ import {play3DToss,tossPair,diceOwners} from './toss-3d.js';
 import {playWheelSpin,coinCallLabel,isCoinCall} from './time-wizard-wheel.js';
 
 import {deviceBackup,validateRecovery,restoreRecovery,recoveryFromFile,noteLocalSave,storeWithRoom} from './device-backup.js';
+import {createStorageWatch} from './storage-watch.js';
 import {startRunPlaytime,runPlayId,pendingRunSeconds,clearRunSeconds} from './run-playtime.js';
 // Shadow Betting's standalone app and site run this game in Shadow Betting mode (user, 2026-11-30 hotfix): straight into the
 // minigame, no main menu; Destiny Duels and the secret Free Duels use the game's own duel screen (idle-bets-standalone.js).
@@ -375,6 +376,14 @@ let toastShowing=null,toastTimer=0;
 function showToast(){if(toastBusy||!toastQueue.length)return;toastBusy=true;const el=document.querySelector('#toast');toastShowing=toastQueue.shift();el.textContent=toastShowing;el.classList.add('show');toastTimer=setTimeout(()=>{el.classList.remove('show');toastBusy=false;toastShowing=null;showToast()},toastShowing.startsWith('Could not save')?8000:toastShowing.length>60?4200:3000)}
 
 let lastPersistedData=null;
+// The browser can wipe this site's storage while the game runs (iPad, Discord Dec 10): storage-watch.js puts the settings,
+// cloud save switch and code and the save back from memory. A mod's own save and the Android app's native save are not
+// in localStorage, so only the normal web save is written back. bootSave covers a wipe before the first save.
+let bootSave=null;
+const STORAGE_WIPED='This browser cleared the game\'s saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.';
+const storageWatch=createStorageWatch({save:()=>modSave.active()||window.ShadowNative?null:lastPersistedData??bootSave,onRestored:({restored})=>{console.warn('Storage was cleared while the game was open; restored from memory.');if(restored===1)toast(STORAGE_WIPED)}});
+document.addEventListener('visibilitychange',()=>{storageWatch.check();if(document.hidden)storageWatch.refresh()});
+setInterval(()=>{if(!document.hidden)storageWatch.check()},30000);
 
 // A refused write (device storage full, or the browser's storage quota) says so; showToast keeps it up 8 seconds. On the
 // web a kept replaced cloud save is dropped first to make room (device-backup.js storeWithRoom, 2026-12-08).
@@ -388,7 +397,7 @@ const SAVE_FAILED='Could not save the game on this device, so your latest change
 // thrown before persist and still reaches the caller.
 const DUEL_SAVE_ACTIONS=new Set(['response','duel-checkpoint','finish']);let duelSaveWarned=null;
 function duelSaveFailed(error){console.warn('Duel save failed:',error?.message||error);const key=state?.run?.duel?.id??engine??'duel';if(duelSaveWarned===key)return;duelSaveWarned=key;toast(SAVE_FAILED)}
-async function persist(cloudCheckpoint=false){const data=await py.saves();if(data===lastPersistedData){if(cloudCheckpoint&&uploadAllowed('backup'))deviceBackup.queue(data);return;}if(modSave.active()){await modSave.store(data)}else if(window.ShadowNative){if(!await ShadowNative.store(data))throw Error(SAVE_FAILED)}else try{storeWithRoom(localStorage,'shadow-run-mobile',data)}catch{throw Error(SAVE_FAILED)}lastPersistedData=data;noteLocalSave();if(uploadAllowed('backup'))deviceBackup.queue(data)}
+async function persist(cloudCheckpoint=false){storageWatch.check();const data=await py.saves();if(data===lastPersistedData){if(cloudCheckpoint&&uploadAllowed('backup'))deviceBackup.queue(data);return;}if(modSave.active()){await modSave.store(data)}else if(window.ShadowNative){if(!await ShadowNative.store(data))throw Error(SAVE_FAILED)}else try{storeWithRoom(localStorage,'shadow-run-mobile',data)}catch{throw Error(SAVE_FAILED)}lastPersistedData=data;noteLocalSave();if(uploadAllowed('backup'))deviceBackup.queue(data)}
 
 let commandQueue=Promise.resolve();
 
@@ -3802,6 +3811,7 @@ async function boot(){try{
  let saved={};try{saved=JSON.parse(stored)}catch{throw Error('Saved progress could not be read. It has not been overwritten.')}
 
  await py.restoreSaves(saved);
+ if(!modSave.active()&&!window.ShadowNative&&stored!=='{}')bootSave=stored;storageWatch.arm();
 
  document.querySelector('#loading-status').textContent='Step 4 of 6 · Restoring campaign…';
 
