@@ -1,7 +1,7 @@
 // Randomized cards on the client (user, 2026-11-15): the run's cards come from random_cards.py, join the card list
 // and the duel engine, and get their picture drawn the first time it is needed (behind the hat animation, hatLoading),
 // then kept for the rest of the session so nothing is drawn twice. Until then a card shows its art donor's scan.
-import {drawRandomizedCard,donorsFor} from './randomized-card-art.js';
+import {drawRandomizedCard,donorsFor,cardFacesReady} from './randomized-card-art.js';
 import {keepEnglish,onRandomText,randomCardText,currentLanguage,currentLocale,t} from './i18n.js';
 
 export const RANDOM_PACK={id:'RANDOM-PACK',name:'Random Pack',region:'EN',code:'RANDOM',common:[],rare:[],size:9,rarities:{},rare_display:[],randomized:true};
@@ -86,7 +86,7 @@ const loadImage=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i
 async function drawOne(id){
  const x=entries.get(id),started=generation;if(!x)return;
  fontsReady??=Promise.all([document.fonts.load('600 20px "YGO Card Name"'),document.fonts.load('500 20px "YGO Card Text"')]).catch(()=>{});
- await fontsReady;
+ await fontsReady;await cardFacesReady(currentLanguage());   // the card typefaces for this language (2026-12-10)
  const d=donorsFor(x.card,realCards);
  const [frame,art,orb]=await Promise.all([loadImage(`assets/cards/${d.frame}.jpg`),loadImage(`assets/cards/${d.art}.jpg`),d.orb?loadImage(`assets/cards/${d.orb}.jpg`):null]);
  const lang=currentLanguage(),shown=inLanguage(x.card);

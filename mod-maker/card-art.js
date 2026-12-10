@@ -2,7 +2,7 @@
 // a real card scan of the same frame (Spells and Traps: of the same kind) gives the frame, the stars and the [Spell
 // Card] line, another scan gives the Attribute orb, and the name, type line, text and ATK/DEF are written on it. The art
 // box stays empty (dark) until the maker uploads the card's art. The scans and fonts are the game's (game/).
-import {drawRandomizedCard} from './lib/randomized-card-art.js';
+import {drawRandomizedCard,cardFacesReady} from './lib/randomized-card-art.js';
 import {MONSTER_TYPES} from './schemas.js';
 
 // The scans each part comes from: game/cards/<id>.jpg (288 × 420, the game's own card images).
@@ -17,7 +17,7 @@ const images=new Map();
 const load=src=>{if(!images.has(src))images.set(src,new Promise((resolve,reject)=>{const i=new Image();if(/^https?:/.test(src)&&!src.startsWith(location.origin))i.crossOrigin='anonymous';i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Could not load '+src));i.src=src}));return images.get(src)};
 const scan=id=>load(`game/cards/${id}.jpg`);
 let fonts=null;
-const fontsReady=()=>fonts??=Promise.all([document.fonts.load('600 20px "Spectral SC"'),document.fonts.load('500 20px "Spectral"')]).catch(()=>{});
+const fontsReady=()=>fonts??=Promise.all([document.fonts.load('600 20px "Spectral SC"'),document.fonts.load('500 20px "Spectral"'),cardFacesReady('en')]).catch(()=>{});
 
 const frameOf=c=>/Fusion/.test(c.type)?'fusion':/Ritual/.test(c.type)?'ritual':c.type==='Token'?'token':c.type==='Normal Monster'?'normal':'effect';
 // "[Beast/Effect]", "[Dragon/Fusion/Effect]", "[Insect/Flip/Effect]": the game's type line.

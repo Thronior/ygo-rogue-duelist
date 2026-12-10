@@ -1,0 +1,13 @@
+Card fonts (user, 2026-12-10): from the "Fonts for Yu-Gi-Oh! card making, with multilingual support!" topic on
+cardmaker.net (topic 308603), supplied by the user. Made into WOFF2 by the Dec 10 session; the Japanese and Korean
+ones keep only the characters the game's translations use (data/i18n/*/ja.json, ko.json) plus ASCII, kana, jamo and
+CJK punctuation. To refresh them after translations add new characters, subset the originals again.
+  YGO-Matrix-SmallCaps.woff2          Matrix Regular Small Caps 2   card names
+  YGO-Matrix-Book.woff2               Matrix Book                   effect text, ATK/DEF
+  YGO-StoneSerif-SmallCapsBold.woff2  ITC Stone Serif SC Bold       type line, [Spell Card]/[Trap Card]
+  YGO-StoneSerif-Italic.woff2         ITC Stone Serif LT Italic     Normal Monster flavor text
+  YGO-DFLeisho-Name.woff2             DF Leisho 4                   Japanese card names
+  YGO-Rodin-Text.woff2                FOT-Rodin Pro M               Japanese types and text
+  YGO-Yeasoche-Name.woff2             Asia Yeasoche Bold            Korean card names
+  YGO-SDBook-Type.woff2               SD Book B                     Korean types
+  YGO-SDBook-Text.woff2               SD Book L                     Korean text

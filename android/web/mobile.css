@@ -2887,6 +2887,19 @@ body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable]{
    for the cards' name and text fonts (user, 2026-11-08). */
 @font-face{font-family:"YGO Card Name";src:url(assets/fonts/SpectralSC-SemiBold.ttf);font-weight:600;font-display:swap}
 @font-face{font-family:"YGO Card Text";src:url(assets/fonts/Spectral-Medium.ttf);font-weight:500;font-display:swap}
+/* Card pictures (randomized and translated cards; user, 2026-12-10): the card typefaces from the cardmaker.net font
+   topic, listed in assets/fonts/YGO-card-fonts.txt. The card renderers put them first and keep the two Spectral
+   families above as fallback for characters they lack. Weight ranges stop the browser faking bold on them. The
+   Japanese and Korean ones only download when a card in that language is drawn. */
+@font-face{font-family:"YGO Matrix SC";src:url(assets/fonts/YGO-Matrix-SmallCaps.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"YGO Matrix Book";src:url(assets/fonts/YGO-Matrix-Book.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"YGO Stone SC";src:url(assets/fonts/YGO-StoneSerif-SmallCapsBold.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"YGO Stone Italic";src:url(assets/fonts/YGO-StoneSerif-Italic.woff2) format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:"YGO JA Name";src:url(assets/fonts/YGO-DFLeisho-Name.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"YGO JA Text";src:url(assets/fonts/YGO-Rodin-Text.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"YGO KO Name";src:url(assets/fonts/YGO-Yeasoche-Name.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"YGO KO Type";src:url(assets/fonts/YGO-SDBook-Type.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"YGO KO Text";src:url(assets/fonts/YGO-SDBook-Text.woff2) format("woff2");font-weight:100 900;font-display:swap}
 /* Coin reward text behind the window. The layer takes over the backdrop's gradient (juice.js rewardText). */
 #modal.reward-text-stage::backdrop{background:transparent;backdrop-filter:none}
 .reward-text-layer{position:fixed;inset:0;z-index:2147483000;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 100%,#493725,#142331 55%,#06101c)}

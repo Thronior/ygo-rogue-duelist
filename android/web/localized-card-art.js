@@ -19,6 +19,16 @@ const CJK_FONT={
  zh:'"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
  ko:'"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'};
 const ARABIC_FONT='"Noto Naskh Arabic","Noto Sans Arabic",Tahoma,sans-serif';
+// The card typefaces (user, 2026-12-10; @font-face in mobile.css, files in assets/fonts/YGO-card-fonts.txt), in front
+// of the fonts above, which stay as fallback for characters they lack. Chinese and Arabic keep their own lists.
+const CARD_FACES={
+ // nameScale: these name faces draw smaller than the fonts they replace (Matrix SC capitals ~70% of Spectral SC's;
+ // DF Leisho and Yeasoche ~80% of a CJK sans).
+ latin:{name:'"YGO Matrix SC"',text:'"YGO Matrix Book"',type:'"YGO Stone SC"',flavor:'"YGO Stone Italic"',nameScale:1.4},
+ ja:{name:'"YGO JA Name"',text:'"YGO JA Text"',type:'"YGO JA Text"',nameScale:1.2},
+ ko:{name:'"YGO KO Name"',text:'"YGO KO Text"',type:'"YGO KO Type"',nameScale:1.2}};
+const stack=(face,base)=>face?`${face},${base}`:base;
+const faceLoaded=family=>!!family&&[...(globalThis.document?.fonts||[])].some(f=>f.status==='loaded'&&f.family.replace(/"/g,'')===family.replace(/"/g,''));
 
 function median(ctx,x,y,w,h){
  const d=ctx.getImageData(x,y,w,h).data,ch=[[],[],[]];
@@ -121,14 +131,17 @@ export function drawLocalizedCard(canvas,scan,info,{lang,scale=1.5,fonts={name:'
  if(locale&&'lang' in ctx)ctx.lang=locale;   // picks the right CJK glyph forms where the browser supports it
  ctx.imageSmoothingQuality='high';ctx.drawImage(scan,0,0,W,H);
  const cjk=CJK_FONT[lang],charWrap=lang==='ja'||lang==='zh',isMon=info.kind==='monster',rtl=lang==='ar';
- const nameFont=rtl?ARABIC_FONT:cjk||`"${fonts.name}",sans-serif`,textFont=rtl?ARABIC_FONT:cjk||`"${fonts.text}",serif`,heavy=cjk||rtl?700:600;
+ const faces=rtl?{}:CARD_FACES[lang]||(cjk?{}:CARD_FACES.latin),baseName=rtl?ARABIC_FONT:cjk||`"${fonts.name}",sans-serif`,baseText=rtl?ARABIC_FONT:cjk||`"${fonts.text}",serif`;
+ const nameFont=stack(faces.name,baseName),textFont=stack(faces.text,baseText),typeFont=stack(faces.type,baseName),flavorFont=stack(faces.flavor,baseText);
+ const nameScale=faces.nameScale&&faceLoaded(faces.name)?faces.nameScale:1;
+ const heavy=cjk||rtl?700:600,typeStroke=faces.type?0:1;   // the bold small caps need no outline to read as bold
  ctx.textBaseline='alphabetic';
  ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left';
 
  // Name: monsters print it dark on a light box, Spells and Traps light on their coloured box.
  fill(ctx,W,H,rtl?NAME_RTL:NAME);
  ctx.fillStyle=isMon?INK:'#fdfbf4';
- const nameSize=Math.round(H*(cjk?0.042:rtl?0.043:0.046));
+ const nameSize=Math.round(H*(cjk?0.042:rtl?0.043:0.046)*nameScale);
  ctx.font=`${heavy} ${nameSize}px ${nameFont}`;
  if(!isMon){ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=H*0.004}
  if(rtl)drawRtlFitted(ctx,info.name,NAME_RTL[2]*W-W*0.012,H*0.0915,(NAME_RTL[2]-NAME_RTL[0])*W-W*0.03,nameSize,nameFont,heavy);
@@ -141,10 +154,10 @@ export function drawLocalizedCard(canvas,scan,info,{lang,scale=1.5,fonts={name:'
   if(info.icon){icon=document.createElement('canvas');icon.width=icon.height=iconSize;icon.getContext('2d').drawImage(canvas,cx*W-r*W,cy*H-r*W,iconSize,iconSize,0,0,iconSize,iconSize)}
   softFill(ctx,W,H,ST_LINE);
   const open=cjk?'【':'[',close=cjk?'】':']',base=H*0.157,right=BRACKET_RIGHT*W;
-  ctx.fillStyle=ctx.strokeStyle=INK;ctx.font=`${heavy} ${Math.round(H*0.03)}px ${nameFont}`;
-  const stroke=cjk?0:H*0.0014;
+  ctx.fillStyle=ctx.strokeStyle=INK;ctx.font=`${heavy} ${Math.round(H*0.03)}px ${typeFont}`;
+  const stroke=cjk?0:H*0.0014*typeStroke;
   if(rtl){
-   const line=drawRtlBracket(ctx,info.line,right,base,right-ST_LINE[0]*W-W*0.008,H*0.03,nameFont,heavy);
+   const line=drawRtlBracket(ctx,info.line,right,base,right-ST_LINE[0]*W-W*0.008,H*0.03,typeFont,heavy);
    if(icon){
     const x=line.left-W*0.004-2*r*W;
     ctx.save();ctx.beginPath();ctx.arc(x+r*W,cy*H,r*W,0,Math.PI*2);ctx.clip();ctx.drawImage(icon,x,cy*H-r*W);ctx.restore();
@@ -166,20 +179,20 @@ export function drawLocalizedCard(canvas,scan,info,{lang,scale=1.5,fonts={name:'
  ctx.fillStyle=ctx.strokeStyle=INK;
  let top=box[1]*H+H*0.004;const left=box[0]*W+W*0.007,right=box[2]*W-W*0.007;
  if(isMon){
-  ctx.font=`${heavy} ${Math.round(H*0.0215)}px ${nameFont}`;
-  if(rtl)drawRtlBracket(ctx,info.line,right,top+H*0.019,(box[2]-box[0])*W-W*0.014,H*0.0215,nameFont,heavy,H*0.001);
-  else squeezed(ctx,cjk?`【${info.line}】`:`[${info.line}]`,box[0]*W+W*0.006,top+H*0.019,(box[2]-box[0])*W-W*0.014,{stroke:cjk?0:H*0.001});
+  ctx.font=`${heavy} ${Math.round(H*0.0215)}px ${typeFont}`;
+  if(rtl)drawRtlBracket(ctx,info.line,right,top+H*0.019,(box[2]-box[0])*W-W*0.014,H*0.0215,typeFont,heavy,H*0.001);
+  else squeezed(ctx,cjk?`【${info.line}】`:`[${info.line}]`,box[0]*W+W*0.006,top+H*0.019,(box[2]-box[0])*W-W*0.014,{stroke:cjk?0:H*0.001*typeStroke});
   top+=H*0.026;
  }
  const width=(box[2]-box[0])*W-W*0.014,room=box[3]*H-top-(rtl?H*0.003:H*0.004),lineFactor=rtl?1.26:cjk?1.18:1.12;
- const style=`${info.flavor&&!cjk&&!rtl?'italic ':''}500`;
- ctx.font=`${style} 100px ${textFont}`;
+ const italic=info.flavor&&!cjk&&!rtl,style=`${italic?'italic ':''}500`,bodyFont=italic?flavorFont:textFont;
+ ctx.font=`${style} 100px ${bodyFont}`;
  const measured=measure(ctx,info.desc||'',charWrap);
  const fits=size=>breakLines(measured,size/100,width*.99,charWrap).length*size*lineFactor<=room;
  let lo=rtl?H*0.0065:H*0.008,hi=rtl?H*0.0225:H*0.0215;
  if(fits(hi))lo=hi;else for(let i=0;i<9;i++){const mid=(lo+hi)/2;if(fits(mid))lo=mid;else hi=mid}
  const size=lo;
- ctx.font=`${style} ${size}px ${textFont}`;
+ ctx.font=`${style} ${size}px ${bodyFont}`;
  if(rtl)drawRtlLines(ctx,breakLines(measured,size/100,width*.99,charWrap),size,right,top+size,size*lineFactor);
  else drawLines(ctx,breakLines(measured,size/100,width*.99,charWrap),size/100,left,top+size,size*lineFactor,width*.99,charWrap,measured.space);
  return canvas;
