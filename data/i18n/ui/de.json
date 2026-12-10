@@ -6467,5 +6467,8 @@
  "Quarterfinals": "Viertelfinale",
  "Round of {0}": "Runde der letzten {0}",
  "To be decided": "Noch offen",
- "Empty this slot": "Platz leeren"
+ "Empty this slot": "Platz leeren",
+ "Open mods folder": "Mod-Ordner öffnen",
+ "Change mods folder…": "Mod-Ordner ändern…",
+ "Default mods folder": "Standard-Mod-Ordner"
 }

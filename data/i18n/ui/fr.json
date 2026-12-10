@@ -6501,5 +6501,8 @@
  "Quarterfinals": "Quarts de finale",
  "Round of {0}": "Tour des {0}",
  "To be decided": "À déterminer",
- "Empty this slot": "Vider cette place"
+ "Empty this slot": "Vider cette place",
+ "Open mods folder": "Ouvrir le dossier des mods",
+ "Change mods folder…": "Changer le dossier des mods…",
+ "Default mods folder": "Dossier des mods par défaut"
 }

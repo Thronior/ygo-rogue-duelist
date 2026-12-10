@@ -6517,5 +6517,8 @@
  "Quarterfinals": "Cuartos de final",
  "Round of {0}": "Ronda de {0}",
  "To be decided": "Por decidir",
- "Empty this slot": "Vaciar este hueco"
+ "Empty this slot": "Vaciar este hueco",
+ "Open mods folder": "Abrir carpeta de mods",
+ "Change mods folder…": "Cambiar carpeta de mods…",
+ "Default mods folder": "Carpeta de mods predeterminada"
 }

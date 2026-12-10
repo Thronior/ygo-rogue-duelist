@@ -33598,5 +33598,23 @@
   "en": "Waiting for the other players…",
   "kind": "exact",
   "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Open mods folder",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: the mods folder buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Change mods folder…",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: the mods folder buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Default mods folder",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: the mods folder buttons"
  }
 ]
