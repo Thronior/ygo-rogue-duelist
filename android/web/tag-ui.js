@@ -330,7 +330,7 @@ export class TagUI {
     try{await this.action('host',{dataset:{}})}finally{this.quickHosting=false}
     const code=this.session?.code||this.session?.peer?.code;if(!code)throw Error('The room could not be opened. Try again.');return code;
    },
-   join:async code=>{this.joinCode=code;await this.action('join-room',{dataset:{}});if(!this.session)throw Error('The room could not be joined. Try again.')},
+   join:async code=>{this.joinCode=code;this.quickJoining=true;try{await this.action('join-room',{dataset:{}})}finally{this.quickJoining=false}if(!this.session)throw Error('The room could not be joined. Try again.')},
    arrived:()=>!!this.view&&!!this.session?.connected,
    // A joiner is linked once the host is live in the room (dead rooms, Dec 10).
    hostHere:()=>!!this.view&&!!this.session?.connected,
@@ -349,7 +349,7 @@ export class TagUI {
  }
  async rejoinSavedRoom(){
   const room=savedRoom();if(!room||this.session)return;
-  this.character=room.character;(this.variants??={})[room.character]=room.variant||0;this.level=room.level;this.easy=!!room.easy;this.mode=room.mode||'';this.hostSlot=room.slot??null;this.resumeSlot=room.resumeSlot??null;this.resumeRun=room.resumeRun??null;this.status='Rejoining your Tag run…';this.render();
+  this.character=room.character;(this.variants??={})[room.character]=room.variant||0;this.level=room.level;this.easy=!!room.easy;this.mode=room.mode||'';this.hostSlot=room.slot??null;this.resumeSlot=room.resumeSlot??null;this.resumeRun=room.resumeRun??null;this.quickRoom=!!room.quick;this.status='Rejoining your Tag run…';this.render();
   try{await this.action('rejoin',{code:room.code,dataset:{}})}catch(error){this.status='';if([400,404,410].includes(error.status)||/room|seat/i.test(error.message))forgetRoom();this.error(error)}
  }
 
@@ -694,6 +694,9 @@ export class TagUI {
    const endpoint=await this.endpoint();
 
    const hosting=action==='host'||action==='rejoin';
+   // Quick Match rooms (user, 2026-12-10: "disable the cheat menu in matchmaking"): mobile.js cheatVisible hides the cheat
+   // panel while this is set. A rejoin keeps the saved room's mark (rejoinSavedRoom); any other host or join clears it.
+   if(action!=='rejoin')this.quickRoom=!!(this.quickHosting||this.quickJoining);
    this.session=new TagSession({endpoint,sleeve:this.sleeve(),character:this.character,variant:this.chosenVariant(),profile:this.profile,level:this.level,easy:!!this.easy,mode:this.mode||'',slot:hosting&&!this.resumeSlot?this.hostSlot??null:null,resumeSlot:hosting?this.resumeSlot??null:null,content:this.content,backend:this.backend,onView:v=>this.update(v),onDuel:(s,c)=>this.onDuel(s,c),onAbandoned:()=>{this.status='Your tag partner abandoned you';this.dialog('Your tag partner abandoned you',`<p>Your partner left the tag room.</p>${button('Return to title','return-title','class="primary"')}`)},randomCards:this.randomCards,onPacks:event=>{this.packQueue=this.packQueue.then(async()=>{await this.onGoldenCards();return !this.alive||!this.openPacks?undefined:new Promise(resolve=>this.openPacks(event.packs,resolve,event.buyer===this.view?.seat?ownedBefore(this.view?.run?.pool,event.packs):null))}).catch(error=>this.error(error))},onStatus:(state,detail)=>{
 
     this.status=state==='connected'||state==='waiting'?'':state==='error'?friendlyError(detail):['disconnected','failed','reconnecting'].includes(state)?'':state==='signaling-error'?'Room service unavailable — retrying':'';
@@ -706,7 +709,7 @@ export class TagUI {
    const resumed=action==='host'&&this.resumeSlot?this.resumeRun:null,listCharacter=resumed?.characters?.[0]??this.character,listEasy=resumed?resumed.easy:!!this.easy,listLevel=resumed?resumed.challenge_level:this.level;
    const listing=action==='host'&&!this.quickHosting?listingBody(this.content.characters[listCharacter]?.name):{};
    const room=await this.session[action==='host'?'host':'join'](...(action==='join-room'||action==='rejoin'?[code]:[listing.listed?{...listing,version:roomVersion(replayVersion),character:listCharacter,level:listEasy?0:listLevel,...(listEasy?{easy:true}:{})}:{}]));localStorage.setItem('tag-last-code',room.code);
-   if(action!=='rejoin')rememberRoom({code:room.code,character:this.character,variant:this.chosenVariant(),level:this.level,easy:!!this.easy,mode:this.mode||'',started:false,...(action==='host'?{slot:this.resumeSlot?null:this.hostSlot??null,resumeSlot:this.resumeSlot??null,resumeRun:this.resumeRun??null}:{})});
+   if(action!=='rejoin')rememberRoom({code:room.code,character:this.character,variant:this.chosenVariant(),level:this.level,easy:!!this.easy,mode:this.mode||'',started:false,...(this.quickRoom?{quick:true}:{}),...(action==='host'?{slot:this.resumeSlot?null:this.hostSlot??null,resumeSlot:this.resumeSlot??null,resumeRun:this.resumeRun??null}:{})});
 
    }catch(error){this.session?.peer.suspend();this.session=null;if(error.spectate){const spec={...error.spectate,ticket:{watch:error.spectate.key},notice:error.message};setTimeout(()=>this.onSpectate(spec),0);return}throw error}finally{this.working=false;this.render();this.sceneChanged()}return;
 

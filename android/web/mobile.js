@@ -546,7 +546,7 @@ for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=
 // Only inside a run and its own screens (user, 2026-11-29): deck editor, shop, route choice, duel, run end; never
 // Collection, Settings, the title screen or other menus.
 const CHEAT_SCREENS=new Set(['draft','shop','routes','duel','ending','tag']);
-function cheatVisible(){if(!cheatModeOn(state?.profile)||cpuViewer||!CHEAT_SCREENS.has(screen))return false;if(snapshot?.tag||tagUI?.session)return !!tagUI?.view?.run&&(tagUI?.session?.seat??tagUI?.session?.peer?.seat??0)===0;return !!state?.run}
+function cheatVisible(){if(!cheatModeOn(state?.profile)||cpuViewer||!CHEAT_SCREENS.has(screen))return false;if(snapshot?.tag||tagUI?.session)return !tagUI?.quickRoom&&!!tagUI?.view?.run&&(tagUI?.session?.seat??tagUI?.session?.peer?.seat??0)===0;return !!state?.run}
 function openCheatPanel(){const tag=!!(snapshot?.tag||tagUI?.session),run=tag?tagUI?.view?.run:state.run,duel=screen==='duel'&&(engine||snapshot)?{lp:(snapshot?.tag?snapshot.lp:engine?.lp)||snapshot?.lp}:null;
  dialog('Cheat mode',cheatPanel({content,run,duel,tag,copiesNow:cheatCopies}));modal.classList.add('cheat-modal');wireCheatPanel(modal,()=>cheatCardNames??=[...new Set(content.cards.map(c=>c.name))]);}
 let cheatCardNames=null;
@@ -564,6 +564,8 @@ async function cheatAct(raw){
  }catch(error){toast(error?.message||String(error));return false}
 }
 function cheatRunValue(field){const tag=!!(snapshot?.tag||tagUI?.session),run=tag?tagUI?.view?.run:state.run;return Number(run?.[field])||0}
+  // No cheats in Quick Match rooms (user, 2026-12-10); the C button is hidden there too (cheatVisible).
+  if(tag&&tagUI?.quickRoom)throw Error('Cheat mode is off in Quick Match rooms.');
 modal.addEventListener('close',()=>modal.classList.remove('cheat-modal'));
 function shell(title,body,tools='',cls=''){const slots=screen==='draft'&&state.run&&!fixedDeck(state.run,character());app.innerHTML=`<div class="page ${cls}${slots?' has-deck-slots':''}"><header><h2>${title}</h2><div class="tools">${tools}${slots?btn('Saved decks','deck-slots'):''}${screen==='draft'||screen==='routes'?btn(relicEyeIcon,'relic-ledger','aria-label="Relics" title="Relics"','navigation-icon-button'):''}${cheatVisible()?cheatButton():''}${screen==='settings'?'':btn('Settings','settings')}${btn('<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>','title','aria-label="Menu" title="Menu"','navigation-icon-button')}</div></header>${body}</div>`}
 
