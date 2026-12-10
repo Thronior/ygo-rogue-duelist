@@ -17,8 +17,8 @@ import {readDeckText} from './deck-rules.js';
 import {el} from './form.js';
 import {icon} from './icons.js';
 import {ask,toast} from './ui.js';
-import {game} from './schemas.js';
-import {writeZip} from './lib/mod-zip.js';
+import {game,CARD_TYPES,nextCardId} from './schemas.js';
+import {writeZip,readZip} from './lib/mod-zip.js';
 import {addAsset,removeAsset} from './assets.js';
 import {writeCdb} from './cdb-writer.js';
 import {storeAllCardImages,splitAlwaysOn,effectText} from './card-studio.js';
@@ -71,6 +71,12 @@ async function fetchPicture(id){
  // addAsset also forgets the preview of the picture drawn before.
  await addAsset(`cards/art/${id}.jpg`,blob);project.assets[`cards/art/${id}.jpg`].fetched=true;removeAsset(`cards/art/${id}.png`);
 }
+// A card's real picture (a card typed in by hand with a real ID, or one whose picture could not be fetched before).
+export const fetchCardPicture=id=>fetchPicture(id);
+// EDOPro's picture of a card (sent with CORS, so a canvas can draw it: the preview of a changed game card).
+export const edoproPictureURL=id=>PICS(id);
+// A real card's ID: below the mods' own range (191,000,000 and up).
+export const isRealCard=id=>Number(id)>0&&Number(id)<191000000;
 async function fetchScript(id){
  for(const dir of SCRIPT_DIRS){const r=await fetch(SCRIPT(dir,id));if(r.ok){project.text[`cards/scripts/c${id}.lua`]=await r.text();return dir}}
  throw Error(`script ${id}: not found`);
@@ -277,6 +283,80 @@ export async function exportEdopro(){
  const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();
  toast(`Exported ${name}: ${cards.length} card${cards.length===1?'':'s'} for EDOPro.`,{level:'ok'});
 }
+// ---- Custom cards from a JSON list -------------------------------------------------------------------------------------
+// Shanel1997 on Discord, Dec 10: bulk import of custom cards from JSON. A JSON list of cards (this Maker's cards.json, a
+// plain list, or YGOPRODeck-style {"data": [...]}, with type as words or EDOPro's numbers), their pictures (<id>.jpg or
+// .png: whole card pictures) and scripts (c<id>.lua), as loose files or inside ZIPs, all picked at once.
+const KEEP=n=>/\.(json|jpe?g|png|lua)$/i.test(n);
+const NOT_HERE=/Synchro|XYZ|Xyz|Link|Pendulum|Skill/;
+function cardType(t){
+ if(CARD_TYPES.includes(t))return t;
+ t=String(t||'');if(NOT_HERE.test(t))return null;
+ if(/Spell/i.test(t))return 'Spell Card';if(/Trap/i.test(t))return 'Trap Card';
+ if(/Fusion/i.test(t))return 'Fusion Monster';if(/Ritual/i.test(t))return /Effect/i.test(t)?'Ritual Effect Monster':'Ritual Monster';
+ for(const k of ['Flip','Toon','Spirit','Union','Gemini','Token'])if(new RegExp(k,'i').test(t))return {Flip:'Flip Effect Monster',Toon:'Toon Monster',Spirit:'Spirit Monster',Union:'Union Effect Monster',Gemini:'Gemini Monster',Token:'Token'}[k];
+ if(/Normal/i.test(t))return 'Normal Monster';
+ return /Monster|Effect/i.test(t)?'Effect Monster':null;
+}
+// One card of the list as a mod card, or the reason it cannot be one.
+function customCard(o){
+ if(!o||typeof o!=='object')return 'not a card';
+ const id=Number(o.id??o.passcode??o.code??o.konami_id);
+ if(!o.name)return 'no name';
+ if(typeof o.type==='number'){
+  if(o.type&(0x2000|0x800000|0x1000000|0x4000000))return `${o.name}: Synchro, Xyz, Pendulum and Link cards are not in this game`;
+  return edoproCard({id,name:o.name,desc:o.desc||'',type:o.type,race:Number(o.race)||0,attribute:Number(o.attribute??o.attr)||0,level:Number(o.level)||0,atk:Number(o.atk)||0,def:Number(o.def??o.defense)||0,setcodes:o.setcodes||[],alias:o.alias||0});
+ }
+ const type=cardType(o.type);if(!type)return `${o.name}: its card type "${o.type}" is not in this game`;
+ const monster=!/Spell|Trap/.test(type);
+ // This Maker's own cards (cards.json: "defense", packs, effects...) keep everything they have; other lists (YGOPRODeck's
+ // "def", card_images, prices...) give only the card itself.
+ const own=CARD_TYPES.includes(o.type)&&('defense' in o||o.packs||o.effects||o.data)?{...o}:{};
+ return {...own,id,name:String(o.name),type,race:String(o.race||o.property||(monster?'Warrior':'Normal')),attribute:monster?String(o.attribute||'DARK').toUpperCase():'',
+  level:monster?Number(o.level??o.rank)||0:0,atk:monster?Number(o.atk)||0:0,defense:monster?Number(o.def??o.defense)||0:0,desc:String(o.desc??o.text??o.description??'')};
+}
+const listOf=j=>Array.isArray(j)?j:Array.isArray(j?.add)?j.add:Array.isArray(j?.cards)?j.cards:Array.isArray(j?.data)?j.data:j?.name&&(j.id||j.passcode)?[j]:[];
+export async function importCustomCards(files){
+ const all=new Map();
+ for(const f of files){
+  if(/\.zip$/i.test(f.name)){const z=await readZip(f,{maxFiles:65535,keep:KEEP});for(const [k,v] of z)all.set(k,v)}
+  else if(KEEP(f.name))all.set(f.name,/\.(json|lua)$/i.test(f.name)?await f.text():new Uint8Array(await f.arrayBuffer()));
+ }
+ const text=v=>typeof v==='string'?v:new TextDecoder().decode(v);
+ const data=file('cards/cards.json');data.add??=[];
+ const gameIds=new Set(game.cards.map(c=>c[0])),moved=new Map(),problems=[];let added=0,replaced=0,pics=0,scripts=0;
+ for(const [name,v] of all){if(!/\.json$/i.test(name))continue;
+  let j;try{j=JSON.parse(text(v).replace(/^\uFEFF/,''))}catch{problems.push(`${name} is not valid JSON`);continue}
+  for(const o of listOf(j)){
+   const c=customCard(o);if(typeof c==='string'){problems.push(c);continue}
+   // A game card's ID (or none) gets a free ID of this mod's own; its picture and script follow it.
+   if(!(c.id>0)||gameIds.has(c.id)){const old=c.id;c.id=nextCardId();if(old>0)moved.set(old,c.id)}
+   const i=data.add.findIndex(x=>Number(x.id)===c.id);if(i>=0){data.add[i]=c;replaced++}else{data.add.push(c);added++}
+  }
+ }
+ const ids=new Set(data.add.map(c=>Number(c.id))),target=id=>{id=Number(id);return moved.get(id)??(ids.has(id)?id:null)};
+ for(const [name,v] of all){
+  const base=name.split('/').pop();let m;
+  if((m=/^c?(\d+)\.(jpe?g|png)$/i.exec(base))){const id=target(m[1]);if(id==null)continue;const png=/png/i.test(m[2]);
+   removeAsset(`cards/art/${id}.jpg`);removeAsset(`cards/art/${id}.png`);
+   await addAsset(`cards/art/${id}.${png?'png':'jpg'}`,new Blob([v],{type:png?'image/png':'image/jpeg'}));pics++}
+  else if((m=/^c(\d+)\.lua$/i.exec(base))){const id=target(m[1]);if(id==null)continue;project.text[`cards/scripts/c${id}.lua`]=text(v);scripts++}
+ }
+ await storeAllCardImages();saveSoon();
+ return {added,replaced,pics,scripts,moved:moved.size,problems,jsonFiles:[...all.keys()].filter(k=>/\.json$/i.test(k)).length};
+}
+async function openImportCustom(rerender,changed){
+ const files=await pickFiles('.json,.zip,.jpg,.jpeg,.png,.lua,application/json,application/zip,image/*');if(!files.length)return;
+ let r;try{r=await importCustomCards(files)}catch(e){toast(e.message,{level:'error'});return}
+ changed();rerender();
+ if(!r.added&&!r.replaced){toast(r.jsonFiles?`No cards found in the JSON${r.problems.length?': '+r.problems.slice(0,3).join('; '):''}.`:'Pick a JSON list of cards (with their pictures and c<ID>.lua scripts, or a ZIP of them).',{level:'error',seconds:10});return}
+ toast([`Imported ${r.added} card${r.added===1?'':'s'}${r.replaced?` and updated ${r.replaced}`:''}.`,
+  r.pics?`${r.pics} picture${r.pics===1?'':'s'}.`:'No pictures (the Maker drew the cards).',r.scripts?`${r.scripts} script${r.scripts===1?'':'s'}.`:'',
+  r.moved?`${r.moved} had a game card's ID and got a new one.`:'',
+  r.problems.length?`Left out ${r.problems.length}: ${r.problems.slice(0,3).join('; ')}${r.problems.length>3?'…':''}.`:''].filter(Boolean).join(' '),
+  {level:r.problems.length?'warning':'ok',seconds:r.problems.length?12:6});
+}
 export const edoproButtons=(rerender,changed)=>el('div',{class:'row wrap'},
  el('button',{type:'button',class:'add',onclick:()=>openAddCards(rerender,changed)},icon('plus'),el('span',{text:'Add cards (many, or from EDOPro)…'})),
+ el('button',{type:'button',title:'A JSON list of cards, with their pictures (<ID>.jpg or .png) and scripts (c<ID>.lua), or a ZIP of them',onclick:()=>openImportCustom(rerender,changed)},icon('open'),el('span',{text:'Import custom cards (JSON)…'})),
  el('button',{type:'button',onclick:()=>exportEdopro().catch(e=>toast(e.message,{level:'error'}))},icon('export'),el('span',{text:'Export the cards for EDOPro'})));

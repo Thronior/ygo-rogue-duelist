@@ -4,12 +4,12 @@ import {project,file,LANGUAGES} from './store.js';
 import {form,el,codeEditor,reveal} from './form.js';
 import {icon,cardIcon} from './icons.js';
 import {ask,toast} from './ui.js';
-import {assetURL,moveAsset} from './assets.js';
+import {assetURL,moveAsset,removeAsset} from './assets.js';
 import {game,CARD_FIELDS,CHANGE_FIELDS,cardId,nextCardId,MONSTER_TYPES,openBlocks,onSchemaChange,artSourcePath,testDuelFor} from './schemas.js';
 import {renderCard,renderCardJPEG} from './card-art.js';
 import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
-import {edoproButtons} from './edopro.js';
+import {edoproButtons,fetchCardPicture,isRealCard,edoproPictureURL} from './edopro.js';
 
 let selected=null;               // {kind: 'add', index} or {kind: 'change', id}
 const luaChosen=new WeakSet();   // cards switched to "Lua script" before a script was written
@@ -29,14 +29,16 @@ export async function storeCardImage(card){
  if(!card.id||!card.name)return;
  if(!artSourcePath(card.id)&&artPath(card.id)&&!madeHere(card.id))return;
  const blob=await renderCardJPEG(card,{art:artSourcePath(card.id)?assetURL(artSourcePath(card.id)):null,text:card.desc||effectText(card.effects,card)});
- project.assets[`cards/art/${card.id}.jpg`]={bytes:new Uint8Array(await blob.arrayBuffer()),type:'image/jpeg',made:true};delete project.assets[`cards/art/${card.id}.png`];
+ const bytes=new Uint8Array(await blob.arrayBuffer());
+ // removeAsset also forgets the preview URL of the picture before (the list and Overview showed the old one).
+ removeAsset(`cards/art/${card.id}.jpg`);removeAsset(`cards/art/${card.id}.png`);project.assets[`cards/art/${card.id}.jpg`]={bytes,type:'image/jpeg',made:true};
 }
 export async function storeAllCardImages(){for(const c of cards().add||[])await storeCardImage(c)}
 // A card drawn on a canvas, for the preview and the Overview.
-export function cardCanvas(c,{art=null,text='',whole=null}={}){
+export function cardCanvas(c,{art=null,text='',whole=null,fromCard=false}={}){
  const canvas=el('canvas',{class:'card-canvas',role:'img','aria-label':`${c.name||'New card'}, card picture`});
  if(whole){const img=el('img',{class:'card-canvas',src:whole,alt:`${c.name||'Card'}, card picture`});return img}
- renderCard(c,{art,text,canvas}).catch(e=>canvas.replaceWith(el('p',{class:'error',text:e.message})));
+ renderCard(c,{art,text,canvas,fromCard}).catch(e=>canvas.replaceWith(el('p',{class:'error',text:e.message})));
  return canvas;
 }
 const gameCard=id=>game.cards.find(c=>c[0]===Number(id));
@@ -285,14 +287,15 @@ function translations(id,rerender){
  box.open=any;box.append(grid);return box;
 }
 
-function preview(c,art,text,whole=null){
- return el('aside',{class:'studio-preview'},el('div',{class:'preview-sticky'},el('small',{class:'muted',text:'The card picture'}),cardCanvas(c,{art,text,whole}),
-  el('small',{class:'hint',text:whole?'Your own whole card picture.':'Drawn with the game’s own card frames, like its randomized cards. Saved as the card’s picture.'})));
+function preview(c,art,text,whole=null,fromCard=false,extra=null){
+ const hint=whole?'Your own whole card picture.':fromCard?'A preview of your changes on the card’s own art. The game keeps showing the card’s own picture.':'Drawn with the game’s own card frames, like its randomized cards. Saved as the card’s picture.';
+ return el('aside',{class:'studio-preview'},el('div',{class:'preview-sticky'},el('small',{class:'muted',text:'The card picture'}),cardCanvas(c,{art,text,whole,fromCard}),
+  el('small',{class:'hint',text:hint}),extra));
 }
 // Redraws the preview a moment after the last change, and keeps the card picture of the mod up to date.
 let liveTimer=null,storeTimer=null;
-function liveRedraw(c,art,text,store){
- clearTimeout(liveTimer);liveTimer=setTimeout(()=>{const canvas=document.querySelector('.studio-preview canvas.card-canvas');if(canvas)renderCard(c(),{art:art(),text:text(),canvas}).catch(()=>{})},120);
+function liveRedraw(c,art,text,store,fromCard=false){
+ clearTimeout(liveTimer);liveTimer=setTimeout(()=>{const canvas=document.querySelector('.studio-preview canvas.card-canvas');if(canvas)renderCard(c(),{art:art(),text:text(),canvas,fromCard}).catch(()=>{})},120);
  if(store){clearTimeout(storeTimer);storeTimer=setTimeout(()=>store().then(()=>changed()).catch(()=>{}),900)}
 }
 function editNew(card,rerender){
@@ -305,7 +308,10 @@ function editNew(card,rerender){
   for(const x of ['jpg','png']){moveAsset(`cards/art/${old}.${x}`,`cards/art/${card.id}.${x}`);moveAsset(`cards/art-source/${old}.${x}`,`cards/art-source/${card.id}.${x}`)}
   if(project.text[scriptPath(old)]!=null){project.text[scriptPath(card.id)]=project.text[scriptPath(old)];delete project.text[scriptPath(old)]}
   for(const l of LANGUAGES){const c=project.files[`i18n/${l}.json`]?.cards;if(c?.[old]){c[card.id]=c[old];delete c[old]}}
-  changed();rerender()}});
+  changed();rerender();
+  // A real card's ID (a card from EDOPro typed in by hand): its real picture, unless art was uploaded (Dragunfire, Dec 10:
+  // the art of a card brought over from EDOPro by hand went black, in the Maker and in Test).
+  if(needsRealPicture(card))getRealPicture(card,rerender)}});
  const body=el('div',{class:'studio-form'},
   el('div',{class:'studio-head'},el('h3',{text:card.name||'New card'}),el('span',{class:'grow'}),
    el('button',{type:'button',title:'Opens the game in a duel set up for this test',onclick:()=>testDuelFor({card:Number(card.id)})},icon('play'),el('span',{text:'Test in a duel…'})),
@@ -319,14 +325,17 @@ function editNew(card,rerender){
   translations(card.id,rerender));
  body.addEventListener('input',live);body.addEventListener('change',live);
  if(!whole)storeCardImage(card).catch(()=>{});
- return [body,preview(card,art(),text(),whole)];
+ const real=needsRealPicture(card)?el('button',{type:'button',onclick:()=>getRealPicture(card,rerender)},icon('image'),el('span',{text:'Use the card’s real picture (from EDOPro)'})):null;
+ return [body,preview(card,art(),text(),whole,false,real)];
 }
 
 function editChange(id,c,rerender){
  const g=gameCard(id),base={id:Number(id),name:g?.[1],type:g?.[2],race:g?.[3],attribute:g?.[4],level:g?.[5],atk:g?.[6],defense:g?.[7],desc:g?.[8]};
  const merged=()=>({...base,...Object.fromEntries(Object.entries(c).filter(([k])=>k!=='data'))});
  const whole=()=>artPath(id)?assetURL(artPath(id)):null;
- const live=()=>{if(whole())return;liveRedraw(merged,()=>null,()=>merged().desc,null)};
+ // The preview of a changed card is drawn on the card's own art (EDOPro's picture of it), not an empty art box.
+ const own=edoproPictureURL(id);
+ const live=()=>{if(whole())return;liveRedraw(merged,()=>own,()=>merged().desc,null,true)};
  const script=scriptPath(id);
  const body=el('div',{class:'studio-form'},
   el('div',{class:'studio-head'},el('h3',{text:`${c.name||base.name||'Card'} `}),el('span',{class:'chip',text:'game card '+id}),el('span',{class:'grow'}),
@@ -338,6 +347,13 @@ function editChange(id,c,rerender){
    el('p',{class:'hint',text:'One EDOPro script replaces the card\'s whole effect.'}),codeEditor(script,{template:LUA_TEMPLATE(id,base.name)})),
   cpuSection(id,rerender));
  body.addEventListener('input',live);body.addEventListener('change',live);
- return [body,preview(merged(),null,merged().desc,whole())];
+ return [body,preview(merged(),own,merged().desc,whole(),true)];
+}
+// A card with a real card's ID (below the mods' own IDs) and no art of its own: its real picture can come from EDOPro.
+const needsRealPicture=card=>isRealCard(card.id)&&!artSourcePath(card.id)&&(!artPath(card.id)||madeHere(card.id));
+async function getRealPicture(card,rerender){
+ try{await fetchCardPicture(Number(card.id));toast(`Got the real picture of ${card.name||card.id}.`)}
+ catch{toast(`EDOPro has no picture for ${card.id}. Upload its art in "Card art".`,{level:'error'});return}
+ changed();rerender();
 }
 export {reveal};

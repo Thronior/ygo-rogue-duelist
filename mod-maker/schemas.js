@@ -643,7 +643,9 @@ export const EDITORS=[
    {key:'_pic',label:'Pack picture',type:'asset',kind:'image',own:true,fixed:p=>`assets/packs/${p.id||'?'}.jpg`,suggest:p=>p.id?`assets/packs/${p.id}.jpg`:null,need:'Give the pack an ID first.'},
    {key:'shop_chance',label:'Shop chance (0-1)',type:'number',min:0,max:1,step:0.05},
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,null)},
-   {key:'draft_only',label:'Character pack only (not in the shop)',type:'bool',rerender:true},
+   // Which duelist has the pack, and which packs a run starts with, are set on the duelist pages only (KooriJoufu on
+   // Discord, Dec 10: giving a game duelist a pack was spread over two screens).
+   {key:'draft_only',label:'Character pack only (not in the shop)',type:'bool',rerender:true,hint:'Only keeps the pack out of the shop. To give it to a duelist, or to make a run start with it, open the duelist on "Playable duelists" (Character pack, Loadouts).'},
    {key:'reward_pack',label:'Pack the shop gives instead',type:'select',options:packs,show:p=>p.draft_only},
    ...packShopFields],
    title:p=>`${p.name||'New pack'} · ${p.id||'no ID'}`},
