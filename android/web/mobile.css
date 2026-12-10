@@ -3414,6 +3414,19 @@ html:not([lang^="en"]) .reward-start-label{white-space:normal;font-size:12cqw;li
 @keyframes relic-restock{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 .shop-compact .relic-banish{width:20px;height:20px;right:1px;top:1px}.shop-compact .relic-banish svg{width:11px;height:11px}
 .shop-compact .relic-banish-confirm{padding:4px 8px}.shop-compact .relic-banish-confirm b{font-size:11px}.shop-compact .relic-banish-price{font-size:10px}.shop-compact .shop .product-art .relic-banish-price img,.shop-compact .product-art .relic-banish-price img{width:10px;height:10px}
+/* Tag banish requests (2026-12-10): a waiting request covers the relic's art; the teammate agrees or declines. */
+.shop-product.banish-asked .product-art{outline:2px dashed #e2604f;outline-offset:-2px;border-radius:6px}
+.shop-product.banish-asked .product-art>img.relic-artwork{filter:grayscale(.6) brightness(.5)}
+.relic-banish-request{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:stretch;gap:3px;width:max-content;max-width:94%;padding:5px 6px;border:1px solid #ffc2b8;border-radius:6px;background:#2a0805e6;color:#fff;box-shadow:0 3px 10px #000b;line-height:1.1;text-align:center}
+.relic-banish-request>b{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px}
+.shop .product-art .relic-banish-request>b img,.shop-product .relic-banish-request>b img{position:static;width:18px;height:18px;min-height:0;margin:0;border-radius:50%;object-fit:cover;object-position:top;filter:none}
+.relic-banish-request button{display:flex;flex-direction:column;align-items:center;min-height:0;margin:0;padding:3px 8px;border-radius:5px;font:inherit;font-size:11px;cursor:pointer}
+.relic-banish-request .relic-banish-yes{border:1px solid #ffc2b8;background:#e2604f;color:#2a0805}
+.relic-banish-request .relic-banish-yes b{font-size:12px;text-transform:uppercase}
+.relic-banish-request .relic-banish-yes.fx-cant-afford{background:#6b3b35;color:#ffb3a8;border-color:#a0584f}
+.relic-banish-request .relic-banish-no{border:1px solid #ffffff4d;background:#061418cc;color:#fff}
+@media(hover:hover) and (pointer:fine){.relic-banish-request .relic-banish-yes:hover{background:#ef7a69}.relic-banish-request .relic-banish-no:hover{background:#0d2a31}}
+.shop-compact .relic-banish-request{padding:3px 4px;gap:2px}.shop-compact .relic-banish-request>b{font-size:10px}.shop-compact .relic-banish-request button{padding:2px 5px;font-size:10px}.shop-compact .relic-banish-request .relic-banish-yes b{font-size:10px}
 .shop-product.favourite-pack,.collection-pack.favourite-pack>.cardbtn{border-color:transparent;box-shadow:none}
 .collection-pack{position:relative;display:grid;min-width:0}.collection-pack>.cardbtn{width:100%;height:100%}
 .fav-instock{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 8px;border:1px solid transparent;border-radius:999px;background:#ffe2a31a;color:#ffffff;font-size:.8em;font-weight:700;white-space:nowrap;vertical-align:middle;letter-spacing:0;text-transform:none}

@@ -14,10 +14,17 @@ export function relicLockButton(r,x,i,trigger='data-do="relic-lock"'){
 // Price (user, 2026-11-25): 20 coins, +10 for each relic banished this run (Tag: the team's shared list), at most 60. Mirrors
 // campaign_expansion.banish_price.
 export const relicBanishPrice=r=>Math.min(60,20+10*((r?.relic_banishes||[]).length));
-export function relicBanishButton(x,i,armed,price,affordable,attr='data-do'){
+export function relicBanishButton(x,i,armed,price,affordable,attr='data-do',label='Banish'){
  if(x.kind!=='artifact'||x.sold)return '';
  const cross=`<button type="button" class="relic-banish${armed?' armed':''}" ${attr}="relic-banish-arm" data-index="${i}" aria-pressed="${armed}" aria-label="${armed?'Keep relic':'Banish relic'}" title="${armed?'Keep this relic':'Banish: never offer this relic again this run'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>`;
- return cross+(armed?`<button type="button" class="relic-banish-confirm${affordable?'':' fx-cant-afford'}" ${attr}="relic-banish" data-index="${i}"><b>Banish</b><span class="relic-banish-price">${price}</span></button>`:'');
+ return cross+(armed?`<button type="button" class="relic-banish-confirm${affordable?'':' fx-cant-afford'}" ${attr}="relic-banish" data-index="${i}"><b>${label}</b><span class="relic-banish-price">${price}</span></button>`:'');
+}
+// Tag banish requests (Ago on Discord, user 2026-12-10): a banish spends team coins, so one player's confirm only asks
+// ("Ask to banish"). While it waits, the relic's art shows the request instead of the cross: the asker can Withdraw, the
+// teammate can Banish (agree, paying the price of that moment) or Decline. mine = this screen's player asked.
+export function relicBanishRequest(i,mine,price,affordable,asker=''){
+ if(mine)return `<div class="relic-banish-request mine" role="group"><b>Banish requested</b><button type="button" class="relic-banish-no" data-tag="relic-banish-cancel" data-index="${i}">Withdraw</button></div>`;
+ return `<div class="relic-banish-request theirs" role="group"><b>${asker}Banish?</b><button type="button" class="relic-banish-yes${affordable?'':' fx-cant-afford'}" data-tag="relic-banish" data-index="${i}"><b>Banish</b><span class="relic-banish-price">${price}</span></button><button type="button" class="relic-banish-no" data-tag="relic-banish-cancel" data-index="${i}">Decline</button></div>`;
 }
 // A relic's price in this run's shop (CodeKirin, Discord 2026-11-28: the encounter screen's relic preview shows its cost).
 // Mirrors campaign_expansion.restock: the base price less the run's discount relics, then approved_relics.price's multipliers.

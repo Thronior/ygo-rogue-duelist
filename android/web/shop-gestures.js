@@ -4,7 +4,7 @@ export function installShopGestures(root,{tap,hold,delay=500}){
  const suppressedClicks=[];
  // The relic lock (top left of a relic's art) and banish cross and confirm (top right, centre) are their own controls,
  // never a tap on the item.
- const itemFor=target=>target?.closest?.('.relic-lock,.relic-banish,.relic-banish-confirm')?null:target?.closest?.('[data-shop-item]')||null;
+ const itemFor=target=>target?.closest?.('.relic-lock,.relic-banish,.relic-banish-confirm,.relic-banish-request')?null:target?.closest?.('[data-shop-item]')||null;
  const cancel=()=>{if(gesture){clearTimeout(gesture.timer);gesture.cancelled=true}};
  const rememberClick=e=>{
   suppressedClicks.push({index:gesture.index,x:Number.isFinite(e.clientX)?e.clientX:gesture.x,y:Number.isFinite(e.clientY)?e.clientY:gesture.y,until:Date.now()+1500});
