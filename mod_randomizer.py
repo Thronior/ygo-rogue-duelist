@@ -22,9 +22,9 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-problems = []
-_data = None
-_C = 'random_cards'
+problems = []  # every message reported by this module (also copied into mod_hooks.problems for the player to see)
+_data = None  # cache of data(): the merged, checked settings
+_C = 'random_cards'  # module names used in KNOBS: which module's attribute a setting changes
 _R = 'randomizer'
 
 # ---- The settings ------------------------------------------------------------------------------------------------------
@@ -452,7 +452,8 @@ KNOBS = [
         'Of the requirements those effects get, the share that are costs (the rest are conditions).',
     ),
 ]
-KNOB = {(s, k): row for row in KNOBS for s, k in [row[:2]]}
+KNOB = {(s, k): row for row in KNOBS for s, k in [row[:2]]}  # (section, key) -> its KNOBS row
+# Card frame slots of the randomizer (the keys of randomizer.STRUCTURE) and the names the Mod Maker shows for them.
 SLOT_NAMES = {
     'm_none': 'Normal Monster',
     'm_main': 'Effect Monster',
@@ -468,6 +469,7 @@ SLOT_NAMES = {
     't_cont': 'Continuous Trap',
     't_counter': 'Counter Trap',
 }
+# The kinds of piece an effect is built from (the keys of "count_decay" and "max_pieces") and their labels in the Maker.
 PIECES = {
     'conds': 'Conditions and timings',
     'costs': 'Costs',
@@ -475,12 +477,14 @@ PIECES = {
     'limits': 'Restrictions',
     'others': 'Coins, dice and upkeep',
 }
+# What a failed coin toss or wrong call can do to the player (the keys of "coin_tails" and "call_tails").
 TAILS = ('none', 'damage', 'skip_turn', 'mill_opp_gy')
-LEVEL_FRAMES = ('normal', 'effect', 'fusion', 'ritual')
-MAX_WEIGHT = 1e6
+LEVEL_FRAMES = ('normal', 'effect', 'fusion', 'ritual')  # monster frames that have their own Level weights
+MAX_WEIGHT = 1e6  # the largest weight a mod may give; only the weights' sizes against each other matter
 
 
 def _report(text):
+    # Records a problem once, here and in the mods' problem list.
     import mod_hooks
 
     if text not in problems:
@@ -491,6 +495,7 @@ def _report(text):
 
 # ---- Reading and checking ---------------------------------------------------------------------------------------------
 def _number(value, lo, hi, integer=False):
+    # `value` as a number inside lo..hi (booleans and NaN are refused); ValueError says what is wrong, in the mod's words.
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
         raise ValueError(f'{value!r} is not a number')
     if integer and value != int(value):
@@ -501,6 +506,7 @@ def _number(value, lo, hi, integer=False):
 
 
 def _keyed(value, keys, lo, hi, integer=False):
+    # An object {name: number}; `keys` (or None for any name) lists the names allowed.
     if not isinstance(value, dict):
         raise ValueError('it must be an object of {name: number}')
     out = {}
@@ -641,7 +647,7 @@ def _check(section, key, value):
     raise ValueError('unknown setting')
 
 
-_CARDS = None
+_CARDS = None  # cache of _all_cards(): card id -> small dict of its name, text, type, race, attribute and kind
 
 
 def _all_cards():
@@ -677,6 +683,7 @@ def _all_cards():
 
 
 def _card(ref):
+    # A card from a mod's reference: its id (number or digits) or its exact name (any case); None if unknown.
     cards = _all_cards()
     if isinstance(ref, bool):
         return None
@@ -689,6 +696,7 @@ def _card(ref):
 
 
 def _entries():
+    # The rows of mods/randomizer.json ([{"mod", "data"}], load order), or none when mods are off or the file is unreadable.
     try:
         import mod_hooks
 
@@ -700,6 +708,8 @@ def _entries():
 
 
 def _merge(into, section, key, value):
+    # Adds one checked setting to the merged data: later mods win, but name lists are joined and nested objects are
+    # merged key by key.
     have = into.setdefault(section, {})
     if section == 'names' and key in ('exclude', 'exclude_art', 'extra', 'only'):
         have[key] = list(dict.fromkeys(have.get(key, []) + value))
@@ -751,6 +761,8 @@ def data():
 
 # ---- Applying ---------------------------------------------------------------------------------------------------------
 class _Undo(list):
+    # A list of ways to put things back. Every change made to randomizer.py goes through set() / item(), so run()
+    # can undo all of them if the settings together break the randomizer.
     def set(self, module, name, value):
         old = getattr(module, name)
         self.append(lambda: setattr(module, name, old))
@@ -768,6 +780,7 @@ class _Undo(list):
 
 
 def _get(section, key, default=None):
+    # One merged setting, or `default`.
     return data().get(section, {}).get(key, default)
 
 
@@ -789,6 +802,7 @@ def _apply(R, undo):
         elif kind in ('shares', 'decay', 'caps', 'factors'):
             undo.set(R, name, dict(getattr(R, name), **value))
     shapes, effects, names, dealer = (data().get(s, {}) for s in ('shapes', 'effects', 'names', 'dealer'))
+    # Below: settings that need more than copying a number. Each change is recorded in `undo`.
     if 'monster_kinds' in shapes:
         if sum(R.MONSTER_KINDS.values()) > 1:
             raise ValueError('shapes.monster_kinds: the shares add up to more than 1')
@@ -814,6 +828,8 @@ def _apply(R, undo):
         attrs = Counter(R.ATTR_WEIGHTS)
         for k, w in shapes.get('attributes', {}).items():
             attrs[k] = w
+        # A Type or Attribute weight of 0 removes every pair that uses it; the other weights scale the real-monster
+        # pair table (PAIR_WEIGHTS), so a Type and Attribute still go together as on real cards.
         fr = {k: (races[k] / R.RACE_WEIGHTS[k] if R.RACE_WEIGHTS.get(k) else 0) for k in races}
         fa = {k: (attrs[k] / R.ATTR_WEIGHTS[k] if R.ATTR_WEIGHTS.get(k) else 0) for k in attrs}
         pairs = Counter({p: w * fr.get(p[0], 0) * fa.get(p[1], 0) for p, w in R.PAIR_WEIGHTS.items()})
@@ -880,6 +896,8 @@ def _apply(R, undo):
 
 
 def _names(R, undo, names):
+    # "names" section: which real cards the randomizer may take names and art from (exclude, exclude_art, extra, only).
+    # A pool with fewer than 10 cards is refused and the game's own is kept.
     cards = _all_cards()
     no_name, no_art = set(names.get('exclude', ())), set(names.get('exclude_art', ()))
     extra = [cards[i] for i in names.get('extra', ()) if i in cards]
@@ -926,6 +944,7 @@ def _names(R, undo, names):
 
 
 def _clear_caches(R):
+    # randomizer.py caches its candidate lists and dealt cards; they must be rebuilt after any setting changes.
     for name in ('_CANDIDATES', '_WEIGHTS', '_SAMPLE_WEIGHTS', '_USE_WEIGHTS'):
         getattr(R, name).clear()
     del R._DEALERS[:]
@@ -961,6 +980,7 @@ def install_random_cards(C):
 
 # ---- The Mod Maker's data (tools/export_mod_maker_data.py) -------------------------------------------------------------
 def _plain(value):
+    # The value as plain JSON data (Counters and sets become dicts and lists, floats are rounded).
     if isinstance(value, Counter):
         value = dict(value)
     if isinstance(value, dict):

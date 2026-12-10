@@ -1,15 +1,26 @@
-"""Core effects for approved relics; all effects are persistent duel rules."""
+"""The duel scripts (Lua text for the EDOPro core) of the approved relics, shadow relics and curses; all effects are persistent duel rules.
+
+artifact_effects.py calls effect(kind) with a relic's effect kind ('approved_<id>') and passives.py joins the returned
+Lua into the duel's script; passives.py also calls the curse builders below (shield_breaker, hand_limiter, time_limit ...)
+and relic_fusions.py and the relics_dec9*.py files reuse the helpers (stat, event, phase, summon_proc, each_card).
+Everything here is a string of Lua. `Duel.RegisterEffect(e,0)` registers a global effect for player 0, the human; passives.py
+rewrites the player numbers for the opponent's copy of a relic. The markers `--[[relic-hint]]` and `--[[relic-ask]]` are
+replaced by passives.py with hints that make the client show the relic's art when it acts or asks a question.
+"""
 
 
 def stat(code, value, target='true', enemy=False):
+    """Lua for a continuous stat effect (`code` such as EFFECT_UPDATE_ATTACK) on your face-up monsters (the opponent's if `enemy`) that `target` accepts."""
     return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode({code}) e:SetTargetRange({'0,LOCATION_MZONE' if enemy else 'LOCATION_MZONE,0'}) e:SetTarget(function(e,c) return c:IsFaceup() and ({target}) end) e:SetValue({value}) Duel.RegisterEffect(e,0) end'''
 
 
 def event(code, operation, condition='true', phase=False):
+    """Lua for a continuous effect that runs `operation` when event `code` happens and `condition` holds (`phase`: once per phase)."""
     return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode({code}) {'e:SetCountLimit(1)' if phase else ''} e:SetCondition(function(e,tp,eg,ep,ev,re,r,rp) return {condition} end) e:SetOperation(function(e,tp,eg,ep,ev,re,r,rp) {operation} end) Duel.RegisterEffect(e,0) end'''
 
 
 def phase(which, op, condition='true'):
+    """Lua for 'at the start of your <which> Phase' (STANDBY, END ...), on your own turn only, once per turn."""
     return event('EVENT_PHASE_START|PHASE_' + which, op, 'Duel.GetTurnPlayer()==0 and (' + condition + ')', True)
 
 
@@ -32,12 +43,12 @@ def each_card(var, group):
     )
 
 
-# Spells and Traps that can only Special Summon in Defense Position; Berserker's Pact would leave them doing nothing.
+# Card ids of Spells and Traps that can only Special Summon in Defense Position; Berserker's Pact would leave them doing nothing.
 DEFENSE_ONLY_SUMMONS = (
     '26905245,40703222,29843091,73915051,42534368,92924317,60764581,13955608,33057951,75622824,79852326'
 )
 
-# Cards whose Special Summon effects only summon in Defense Position, Spells and Traps or not.
+# Card ids whose Special Summon effects only summon in Defense Position, Spells and Traps or not.
 DEFENSE_SUMMON_EFFECTS = '6104968,9074847,9156135,13386503,13955608,22567609,26905245,27911549,29843091,31709826,33057951,34124316,40703222,42534368,43434803,58551308,60764581,73915051,75622824,79106360,79852326,81210420,92924317'
 # A summon that could go either way goes to Attack Position.
 ATTACK_ONLY_SUMMONS = 'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_FORCE_SPSUMMON_POSITION) e:SetProperty(EFFECT_FLAG_PLAYER_TARGET) e:SetTargetRange(1,0) e:SetTarget(function(e,c,sump,sumtype,sumpos) return not sumpos or (sumpos&POS_FACEUP_ATTACK)~=0 end) e:SetValue(POS_FACEUP_ATTACK) Duel.RegisterEffect(e,0) end'
@@ -45,7 +56,7 @@ ATTACK_ONLY_SUMMONS = 'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FI
 # Berserker's Pact (user, 2026-11-18): the core takes the highest EFFECT_EXTRA_ATTACK value, so a plain +1 did nothing for
 # Mataza the Zapper. The relic's value is 1 more than the card's best other extra-attack effect. Relic copies carry a label
 # and skip each other, so two copies (Relic Mirror) never evaluate one another.
-BERSERK_LABEL = 0x42455253
+BERSERK_LABEL = 0x42455253  # 'BERS' in ASCII; marks the relic's own extra-attack effects
 # Its must-attack clause (user, 2026-12-08). The core then offers no Main Phase 2 or End Phase while a monster that must
 # attack can still declare one, the relic's second attack included, and none from Main Phase 1 while one could attack.
 BERSERK_MUST_ATTACK = 'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_MUST_ATTACK) e:SetTargetRange(LOCATION_MZONE,0) Duel.RegisterEffect(e,0) end'
@@ -54,11 +65,12 @@ BERSERK_ATTACK = f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIEL
 # Infinite Cards (Discord, 2026-11-25): "There is no limit to the hand size of each player." Every relic, shadow relic and
 # curse hand limit is written here, and none applies while a face-up Infinite Cards whose effect is not negated is on
 # either field, whichever hand limit the core happens to read. The hand warning in mobile.js (handSizeLimit) matches it.
-INFINITE_CARDS = 94163677
+INFINITE_CARDS = 94163677  # card id of Infinite Cards
 NO_INFINITE_CARDS = f'function() return not Duel.IsExistingMatchingCard(function(c) return c:IsFaceup() and c:IsCode({INFINITE_CARDS}) and not c:IsDisabled() end,0,LOCATION_ONFIELD,LOCATION_ONFIELD,1,nil) end'
 
 
 def player_rule(code, value):
+    """Lua for a player-wide rule effect (for you only) with the given EFFECT_ code and value."""
     condition = f' e:SetCondition({NO_INFINITE_CARDS})' if code == 'EFFECT_HAND_LIMIT' else ''
     return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD){condition} e:SetCode({code}) e:SetProperty(EFFECT_FLAG_PLAYER_TARGET) e:SetTargetRange(1,0) e:SetValue({value}) Duel.RegisterEffect(e,0) end'''
 
@@ -69,6 +81,7 @@ HARPIES_PET_DRAGON = 52040216  # Harpie's Pet Dragon (Harpie Lady Sisters' Nest)
 
 
 def effect(kind):
+    """The Lua script of an approved relic from its effect kind 'approved_<id>'; None for any other kind."""
     if not kind.startswith('approved_'):
         return None
     key = kind[9:]
@@ -134,7 +147,7 @@ def effect(kind):
             )
         )
     elif key == 'healing_echo':
-        # Shared label excludes every Echo instance, including Magic Mirror, from recursion.
+        # Shared label (937201) excludes every Echo instance, including Magic Mirror, from recursion.
         out.append(
             event(
                 'EVENT_RECOVER',
@@ -885,6 +898,7 @@ if not RogueAlmighty then for c in Duel.GetMatchingGroup(Card.IsFaceup,0,LOCATIO
 
 
 def codes(ids):
+    """Card ids joined with commas, ready to paste into a Lua call such as c:IsCode(...)."""
     return ','.join(map(str, ids))
 
 
@@ -1133,6 +1147,8 @@ Duel.RegisterEffect(e,0) end'''
 
 
 def ominous_clock(run, hint=''):
+    """Ominous Clock: at the start of the opponent's Standby Phase 600 damage, 100 less for every 10 turns counted over all
+    the run's duels (run['clock_turns'] plus this duel's turns); below 0 it heals them. One copy of the effect per relic copy."""
     from approved_relics import copies
 
     base = int(run.get('clock_turns', 0))
@@ -1146,6 +1162,8 @@ e:SetOperation(function() {hint}local amount=600-100*math.floor(({base}+Duel.Get
 
 
 def effect_reverser(scale):
+    """The Effect Reverser curse (scale 2 from Challenge Level 2 flips only what you do to the opponent); the Lua is run after
+    the relics so it can cancel Reversed Remedy."""
     # Reversed Remedy's method, without its LP-cost rule. Emitted after the relics, where RogueRemedyUndo means Reversed
     # Remedy is active too: two reversals cancel, so whatever both flip goes back to normal and its LP-cost rule stays.
     # At Level 2+ only what player 0 does to the opponent flips.
@@ -1177,6 +1195,7 @@ def effect_reverser(scale):
 
 
 def shield_breaker(scale):
+    """The Shield Breaker curse: you cannot Set monsters; amplified, your Special Summons also go only to Attack Position."""
     out = [player_rule('EFFECT_CANNOT_MSET', '1')]
     if scale >= 2:
         out.extend(
@@ -1196,10 +1215,12 @@ def shield_breaker(scale):
 
 
 def no_specials(scale):
+    """The No Specials Allowed curse: neither player can Special Summon; amplified, only you cannot."""
     return f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CANNOT_SPECIAL_SUMMON) e:SetProperty(EFFECT_FLAG_PLAYER_TARGET) e:SetTargetRange(1,{0 if scale >= 2 else 1}) Duel.RegisterEffect(e,0) end'
 
 
 def relic_hand_limit(run):
+    """The end-of-turn hand size limit the run's relics give (6 without relics, never below 0)."""
     from approved_relics import has, copies
 
     return max(
@@ -1214,6 +1235,7 @@ def relic_hand_limit(run):
 
 
 def hand_limiter(run, scale):
+    """The Hand Limiter curse: lowers the relics' hand limit by 2 for each Hand Limiter curse (3 amplified)."""
     # The core uses the last hand limit registered, so this one starts from any relic's limit.
     return player_rule(
         'EFFECT_HAND_LIMIT',
@@ -1222,18 +1244,19 @@ def hand_limiter(run, scale):
 
 
 def miller(scale):
+    """The Miller curse: at the start of your first Standby Phase, send cards from the top of your Deck to the GY (10, or half the Deck amplified)."""
     count = 'math.floor(Duel.GetFieldGroupCount(0,LOCATION_DECK,0)/2)' if scale >= 2 else '10'
     return f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCondition(function() return Duel.GetTurnPlayer()==0 end) e:SetOperation(function(e) e:Reset() Duel.DiscardDeck(0,{count},REASON_EFFECT) end) Duel.RegisterEffect(e,0) end'
 
 
 # Three curses from Discord (UberTrainer3000), the user's numbers (2026-12-08).
-FINAL_COUNTDOWN = 95308449
+FINAL_COUNTDOWN = 95308449  # card id of Final Countdown
 # Time Limit tells the client how many turns had already passed (duel.js shows Final Countdown's turns left).
-TIME_LIMIT_HINT = 900000200
+TIME_LIMIT_HINT = 900000200  # the client's hint code base for Time Limit; the turns already passed are added to it
 
 
 def time_limit(scale):
-    """Time Limit: at the start of the opponent's first turn their Final Countdown applies, without a chain or its 2000 LP.
+    """Time Limit (scale 2 = amplified, from Challenge Level 2): at the start of the opponent's first turn their Final Countdown applies, without a chain or its 2000 LP.
     The real card's script does the counting and the win (c95308449.lua: its player effect counts turn ends, the activation
     turn as the 1st, and Duel.Win with WIN_REASON_FINAL_COUNTDOWN at 20). A copy is created for the opponent and its
     activation operation runs as if it resolved; amplified, the count starts at 5 (that turn is the 6th). The copy is in no
@@ -1253,7 +1276,7 @@ for _,code in ipairs({{EVENT_PHASE_START|PHASE_DRAW,EVENT_PHASE_START|PHASE_STAN
 end end'''
 
 
-JUNK_PACK = 'CUSTOM-STINKERS'
+JUNK_PACK = 'CUSTOM-STINKERS'  # id of the pack the Junk curse draws its cards from
 
 
 def junk_cards(run, count):
@@ -1297,7 +1320,7 @@ e:SetOperation(function(e) e:Reset() local g=Group.CreateGroup() for _,code in i
 TRIBUTE_PROC_MARK = 0x800000
 
 
-def tribute_payment(scale, copies=1):
+def tribute_payment(scale, copies=1):  # scale 2 = amplified curse; `copies` = how many Tribute Payment curses
     """Tribute Payment. Base: each copy adds 1 Tribute to every Tribute Summon or Tribute Set of yours. Amplified: you cannot
     Tribute Summon or Tribute Set. Only the cursed player; Tributes for costs (Ritual Summons, Cannon Soldier) are not Tribute
     Summons and stay as they are; a monster that needs no Tribute (Level 4 or lower, Beast King Barbaros's no-Tribute
@@ -1424,6 +1447,7 @@ def battle_damage_scale(run, scale=1):
 
 
 def battle_rules(run, relic_hint=lambda key: ''):
+    """Lua that scales the battle damage each player takes for the damage relics and curses (see battle_damage_scale); '' if none apply."""
     from approved_relics import copies
 
     shield = 0.5 ** copies(run, 'cursed_defense_proficiency')

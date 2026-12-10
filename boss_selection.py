@@ -1,4 +1,7 @@
-"""Saved boss draws and run-wide reroll prices."""
+"""Saved boss draws and run-wide reroll prices.
+
+Before each boss duel the player sees a few boss routes; they can pay to reroll them or to reveal one boss's deck.
+Used by android/mobile_backend.py (solo) and tag_campaign.py (shared run)."""
 
 import random
 import approved_relics as ar
@@ -6,10 +9,12 @@ from copy import deepcopy
 
 
 def reveal_price(run):
+    """Coins to reveal one boss's deck: 15, or free once per encounter with Cyber Jar."""
     return 0 if ar.free_use(run, 'cyber_jar', 'reveal') else 15
 
 
 def price(run):
+    """Coins for the next boss reroll: 30, 50, then 100, 150, 200... as rerolls are used this run."""
     if ar.free_use(run, 'cyber_jar', 'boss'):
         return 0
     n = max(0, int(run.get('boss_rerolls', 0)))
@@ -26,6 +31,7 @@ def reroll_avoided_curses(run):
 
 
 def reroll(game, run, rng=random):
+    """Redraw the boss routes, pay for it and return the cost; raises ValueError when not allowed."""
     if run.get('stage') not in ('draft', 'shop') or (run['round'] + 1) % 3 or run.get('cursed_offer'):
         raise ValueError('Boss rerolls are only available before a boss duel.')
     cost = price(run)
@@ -52,6 +58,7 @@ def reroll(game, run, rng=random):
 
 
 def reveal(run, opponent):
+    """Reveal one route's deck, remember it in the run and return the coins charged (0 if no payment is needed)."""
     import approved_relics as ar
 
     opponent = int(opponent)

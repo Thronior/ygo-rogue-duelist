@@ -1,4 +1,14 @@
-"""Core-backed rules for the expanded regular artifact pool."""
+"""Core-backed rules for the expanded regular artifact pool.
+
+effect(kind, amount, attribute) returns the Lua text that makes one relic's rule real inside the EDOPro core. passives.py
+adds it to the duel's start script (as expanded_effect); approved_relic_effects.py and relic_fusions.py reuse
+effect() and each_team_member(). Every snippet registers global effects for player 0, the player who owns the relics
+(player 1 is the opponent, in Tag too: player 0 is then the whole team). `kind` is the effect name stored with each relic
+(artifact_expansion.py), `amount` its number and `attribute` an extra argument (a set code, a card id or an attribute list).
+
+Lua conventions in the snippets: EVENT_STARTUP runs once when the duel starts; Duel.RegisterEffect(e,0) with a
+GlobalEffect is a rule that belongs to no card; passives.py replaces the --[[relic-hint]] and --[[relic-ask]] markers
+with Duel.Hint calls that tell the client which relic just acted (or is asking the player a question)."""
 
 # Sphinx relics (2026-11-23): the "Sphinx" set code, and the cards outside it whose text mentions a Sphinx: "Pyramid of Light"
 # and "Exxod, Master of The Guard" (every card in the game with "sphinx" in its name or text is one of these).
@@ -9,6 +19,7 @@ SPHINX_MONSTER_MENTIONS = '55737443'
 
 
 def effect(kind, amount, attribute=''):
+    """Lua for one relic effect, or None when `kind` is not an expanded-pool kind. Other relic modules answer first."""
     from variant_relics import effect as variant_effect
 
     result = variant_effect(kind)
@@ -40,6 +51,7 @@ def effect(kind, amount, attribute=''):
     # Only monsters you own: a monster you took (Enemy Controller, Change of Heart) still goes back (flag 3080f92a, 2026-11-26).
     if kind == 'loyalty':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CANNOT_CHANGE_CONTROL) e:SetProperty(EFFECT_FLAG_SET_AVAILABLE) e:SetTargetRange(LOCATION_MZONE,0) e:SetTarget(function(e,c) return c:GetOwner()==e:GetHandlerPlayer() end) Duel.RegisterEffect(e,0) end'''
+    # Once per duel: the first LP you pay (by any cost) is paid back in full.
     if kind == 'this_life_mine':
         return '''do local used=false local e=Effect.GlobalEffect()
 e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PAY_LPCOST)
@@ -53,6 +65,7 @@ e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PAY_LPCOST)
 e:SetCondition(function(e,tp,eg,ep,ev) return ep==0 and ev>=2 end)
 e:SetOperation(function(e,tp,eg,ep,ev) Duel.Damage(1,ev//2,REASON_EFFECT) end)
 Duel.RegisterEffect(e,0) end'''
+    # Each Standby Phase: recover `amount` LP for every face-up Divine-Beast you control (only if you control one).
     if kind == 'desert_sunlight':
         from approved_relic_effects import phase
 
@@ -93,9 +106,11 @@ e:SetOperation(function(e,tp,eg,ep,ev,re) if used then return end used=true
  -- The card is destroyed while it is still where it activated (field or hand).
  if negatable and negated~=false and rc and (rc:IsRelateToEffect(re) or loc and loc&(LOCATION_ONFIELD|LOCATION_HAND)~=0 and rc:IsLocation(loc)) then Duel.Destroy(rc,REASON_EFFECT) end end)
 Duel.RegisterEffect(e,0) end'''
+    # Every monster on the field swaps its original ATK and DEF (EFFECT_SWAP_BASE_AD), both sides.
     if kind == 'swap_base_ad':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_SWAP_BASE_AD)
 e:SetTargetRange(LOCATION_MZONE,LOCATION_MZONE) Duel.RegisterEffect(e,0) end'''
+    # Your Spirit monsters no longer have to return to the hand at the End Phase.
     if kind == 'spirit_may_return':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_SPIRIT_MAYNOT_RETURN)
 e:SetTargetRange(LOCATION_MZONE,0) e:SetTarget(function(e,c) return c:IsType(TYPE_SPIRIT) end) Duel.RegisterEffect(e,0) end'''
@@ -117,6 +132,8 @@ Duel.RegisterEffect(e,0) end'''
 e:SetTarget(function(e,c) return c:IsFaceup() and c:IsCode({attribute}) end)
 e:SetValue(function(e,c) return {amount}*Duel.GetMatchingGroupCount(function(m) return m~=c and m:IsFaceup() and m:IsSetCard(SET_ARCHFIEND) end,0,LOCATION_MZONE,LOCATION_MZONE,nil) end)
 Duel.RegisterEffect(e,0) end'''
+    # Gives back half of the LP your "Archfiend" cards cost you (SET_ARCHFIEND), and each Archfiend monster's Standby Phase
+    # upkeep only once per turn however many events report it.
     if kind == 'archfiend_cost':
         return '''do
  local standby_costs={}
@@ -184,6 +201,8 @@ end'''
  local pos=Effect.GlobalEffect() pos:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) pos:SetCode(EVENT_CHANGE_POS)
  pos:SetOperation(function(e,tp,eg) if Duel.GetFlagEffect(0,used)==0 and eg:IsExists(marked,1,nil) then spend() end end) Duel.RegisterEffect(pos,0)
 end'''
+    # Once per turn the player may be asked to toss again after one of their coin or dice tosses (0x7f34a1 is the flag that
+    # marks it used for the turn).
     if kind == 'retry_toss':
         return '''do
  local id=0x7f34a1
@@ -196,6 +215,8 @@ end'''
  dice:SetOperation(function(e,tp,eg,ep,ev) if Duel.GetFlagEffect(0,id)>0 then return end --[[relic-ask]] if not Duel.SelectYesNo(0,id) then return end --[[relic-hint]] Duel.RegisterFlagEffect(0,id,RESET_PHASE|PHASE_END,0,1) Duel.TossDice(ep,ev&0xff,ev>>16) end)
  Duel.RegisterEffect(dice,0)
 end'''
+    # Level 7 or higher monsters in your hand need fewer Tributes (the Normal Summon and Set decreases). The gods and
+    # Victory Dragon have their own 3-Tribute procedure the decrease cannot reach; the second half below makes it a 2-Tribute one.
     if kind == 'tribute_free':
         return '''do
  local function install(code)
@@ -218,6 +239,7 @@ end'''
  on(EVENT_STARTUP,function() for c in Duel.GetMatchingGroup(Card.IsMonster,0,LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE|LOCATION_REMOVED,0,nil):Iter() do give(c) end end)
  on(EVENT_TO_HAND,function(e,tp,eg) for c in eg:Filter(Card.IsControler,nil,0):Iter() do give(c) end end)
 end'''
+    # Lets you Fusion Summon from the Extra Deck with no Polymerization, sending the materials from your field to the GY.
     if kind == 'fusion_time':
         # each_card: a Tag partner's Extra Deck is only reachable on their turn.
         from approved_relic_effects import each_card
@@ -286,6 +308,9 @@ e:SetOperation(function(e) e:Reset() local tc=Duel.GetFirstMatchingCard(Card.IsC
     if kind == 'destiny_untargetable':
         return '''do local t=Effect.GlobalEffect() t:SetType(EFFECT_TYPE_FIELD) t:SetCode(EFFECT_CANNOT_BE_EFFECT_TARGET) t:SetProperty(EFFECT_FLAG_SET_AVAILABLE)
 t:SetTargetRange(LOCATION_SZONE,0) t:SetTarget(function(e,c) return c:IsCode(94212438,31893528,67287533,94772232,30170981) end) t:SetValue(1) Duel.RegisterEffect(t,0) end'''
+    # starting_field_spell, starting_low_level, starting_union and starting_ritual each add one random matching card from the
+    # Deck to the opening hand (REASON_RULE: not a card effect). TEAM_HAND_KINDS below runs the starting-hand kinds once for each
+    # Tag team member.
     if kind == 'starting_field_spell':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_STARTUP)
 e:SetOperation(function(e) e:Reset() local g=Duel.GetMatchingGroup(function(c) return c:IsSpell() and c:IsType(TYPE_FIELD) and c:IsAbleToHand() end,0,LOCATION_DECK,0,nil) if #g>0 then Duel.SendtoHand(g:RandomSelect(0,1),0,REASON_RULE) end end) Duel.RegisterEffect(e,0) end'''
@@ -314,6 +339,7 @@ e:SetOperation(function(e) e:Reset() if Duel.IsExistingMatchingCard(Card.IsCode,
     if kind == 'attribute':
         value = '|'.join('ATTRIBUTE_' + a for a in attribute.split('|') if a)
         return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CHANGE_ATTRIBUTE) e:SetTargetRange(LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE|LOCATION_MZONE,0) e:SetTarget(function(e,c) return c:IsMonster() end) e:SetValue({value}) Duel.RegisterEffect(e,0) end'''
+    # Each face-up Thunder monster you control gains `amount` ATK for every other face-up Thunder monster you control.
     if kind == 'overcharge':
         return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_UPDATE_ATTACK) e:SetTargetRange(LOCATION_MZONE,0) e:SetTarget(function(e,c) return c:IsFaceup() and c:IsRace(RACE_THUNDER) end) e:SetValue(function(e,c) return {amount}*Duel.GetMatchingGroupCount(function(x) return x:IsFaceup() and x~=c and x:IsRace(RACE_THUNDER) end,0,LOCATION_MZONE,0,nil) end) Duel.RegisterEffect(e,0) end'''
     if kind == 'kindred_bond':
@@ -327,6 +353,7 @@ e:SetOperation(function(e) e:Reset() if Duel.IsExistingMatchingCard(Card.IsCode,
         # Exile Standard counts every banished monster, face-up or face-down (user, 2026-11-25).
         check = 'c:IsFaceup() and c:IsSpellTrap()' if kind == 'backrow_atk' else 'c:IsMonster()'
         return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_UPDATE_ATTACK) e:SetTargetRange(LOCATION_MZONE,0) e:SetValue(function() return {amount}*Duel.GetMatchingGroupCount(function(c) return {check} end,0,{location},{location},nil) end) Duel.RegisterEffect(e,0) end'''
+    # Each of your Standby Phases: one random monster of Level 2+ in your hand becomes 1 Level lower until the End Phase.
     if kind == 'hand_level':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCountLimit(1)
 e:SetCondition(function() return Duel.GetTurnPlayer()==0 end)
@@ -336,6 +363,7 @@ e:SetOperation(function()
  --[[relic-hint]] local c=g:RandomSelect(0,1):GetFirst()
  local d=Effect.CreateEffect(c) d:SetType(EFFECT_TYPE_SINGLE) d:SetCode(EFFECT_UPDATE_LEVEL) d:SetValue(-1) d:SetReset(RESET_EVENT|(RESETS_STANDARD&~RESET_TOFIELD)|RESET_PHASE|PHASE_END) c:RegisterEffect(d)
 end) Duel.RegisterEffect(e,0) end'''
+    # Your Normal monsters are immune to the opponent's Spell effects.
     if kind == 'normal_spell_immune':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_IMMUNE_EFFECT) e:SetTargetRange(LOCATION_MZONE,0)
 e:SetTarget(function(e,c) return c:IsType(TYPE_NORMAL) end) e:SetValue(function(e,te) return te:IsActiveType(TYPE_SPELL) and te:GetOwnerPlayer()==1 end) Duel.RegisterEffect(e,0) end'''
@@ -350,12 +378,14 @@ e:SetTarget(function(e,c) return c:IsType(TYPE_NORMAL) end) e:SetValue(function(
  return math.floor(total/2) end end
 if Duel.GetFlagEffect(0,95381720)==0 then Duel.RegisterFlagEffect(0,95381720,0,0,1)
 for _,code in ipairs({EFFECT_UPDATE_ATTACK,EFFECT_UPDATE_DEFENSE}) do local f=soften(code) readers[f]=true local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(code) e:SetTargetRange(LOCATION_MZONE,0) e:SetValue(f) Duel.RegisterEffect(e,0) end end end'''
+    # The monster with the lowest (or highest) ATK among your monsters cannot be attacked, if you control two or more.
     if kind in ('guard_weakest', 'guard_strongest'):
         better = '<' if kind == 'guard_weakest' else '>'
         # One monster only, so equal ATK can never leave a whole field that cannot be attacked.
         return f'''do local function guarded() if Duel.GetFieldGroupCount(0,LOCATION_MZONE,0)<2 then return nil end local best=nil
  for c in Duel.GetMatchingGroup(Card.IsFaceup,0,LOCATION_MZONE,0,nil):Iter() do if not best or c:GetAttack(){better}best:GetAttack() then best=c end end return best end
 local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CANNOT_BE_BATTLE_TARGET) e:SetTargetRange(LOCATION_MZONE,0) e:SetTarget(function(e,c) return c==guarded() end) e:SetValue(aux.imval1) Duel.RegisterEffect(e,0) end'''
+    # Handled elsewhere (no Lua here); the empty string marks the kind as known.
     if kind == 'protection_charm':
         return ''
     # Only an activated card effect counts: relic and curse damage comes from continuous global effects.
@@ -368,15 +398,18 @@ e:SetValue(function(e,re,val,r) if val>0 and (r&REASON_EFFECT)~=0 and re and re:
         return '''do local busy=false local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_DRAW)
 e:SetCondition(function(e,tp,eg,ep,ev) return not busy and ep==1 and (ev or 0)>0 and Duel.GetTurnCount()>0 end)
 e:SetOperation(function(e,tp,eg,ep,ev) busy=true Duel.DiscardDeck(1,ev,REASON_EFFECT) busy=false end) Duel.RegisterEffect(e,0) end'''
+    # At your End Phase, with no monster on your field, a Token is Special Summoned in Defense Position.
     if kind == 'token_defender':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_END) e:SetCountLimit(1)
 e:SetCondition(function() return Duel.GetTurnPlayer()==0 and Duel.GetFieldGroupCount(0,LOCATION_MZONE,0)==0 and Duel.GetLocationCount(0,LOCATION_MZONE)>0 end)
 e:SetOperation(function() Duel.SpecialSummon(Duel.CreateToken(0,60764582),0,0,0,false,false,POS_FACEUP_DEFENSE) end) Duel.RegisterEffect(e,0) end'''
+    # Each of your Standby Phases: choose a monster in your GY to Special Summon (once per turn).
     if kind == 'standby_revive':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCountLimit(1)
 local function can(c,e) return c:IsMonster() and c:IsCanBeSpecialSummoned(e,0,0,false,false) end
 e:SetCondition(function(e) return Duel.GetTurnPlayer()==0 and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard(can,0,LOCATION_GRAVE,0,1,nil,e) end)
 e:SetOperation(function(e) --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) Duel.SpecialSummon(Duel.SelectMatchingCard(0,can,0,LOCATION_GRAVE,0,1,1,nil,e),0,0,0,false,false,POS_FACEUP) end) Duel.RegisterEffect(e,0) end'''
+    # Your Normal monsters of Level 3 or lower cannot be destroyed by card effects.
     if kind == 'weak_normals_stand':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_INDESTRUCTABLE_EFFECT) e:SetTargetRange(LOCATION_MZONE,0)
 e:SetTarget(function(e,c) return c:IsType(TYPE_NORMAL) and c:IsLevelBelow(3) end) e:SetValue(1) Duel.RegisterEffect(e,0) end'''
@@ -384,6 +417,7 @@ e:SetTarget(function(e,c) return c:IsType(TYPE_NORMAL) and c:IsLevelBelow(3) end
     if kind == 'union_equip_atk':
         return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_UPDATE_ATTACK) e:SetTargetRange(LOCATION_MZONE,0)
 e:SetValue(function(e,c) return {amount}*c:GetEquipGroup():FilterCount(function(x) return x:GetOriginalType()&TYPE_UNION~=0 end,nil) end) Duel.RegisterEffect(e,0) end'''
+    # Your Tokens gain `amount` ATK.
     if kind == 'token_atk':
         return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_UPDATE_ATTACK) e:SetTargetRange(LOCATION_MZONE,0)
 e:SetTarget(function(e,c) return c:IsType(TYPE_TOKEN) end) e:SetValue({amount}) Duel.RegisterEffect(e,0) end'''
@@ -395,11 +429,13 @@ e:SetTarget(function(e,c) return c:IsType(TYPE_TOKEN) end) e:SetValue({amount}) 
  return total end end
 for _,code in ipairs({EFFECT_UPDATE_ATTACK,EFFECT_UPDATE_DEFENSE}) do local f=double(code) readers[f]=true local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(code) e:SetTargetRange(LOCATION_MZONE,0)
  e:SetTarget(function(e,c) return c:IsType(TYPE_TOKEN) end) e:SetValue(f) Duel.RegisterEffect(e,0) end end'''
+    # When your Tokens are destroyed, the opponent takes `amount` effect damage for each.
     if kind == 'token_burn':
         return f'''do local function lost(c) return c:IsType(TYPE_TOKEN) and c:IsReason(REASON_DESTROY) and c:IsPreviousControler(0) end
 local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_LEAVE_FIELD)
 e:SetCondition(function(e,tp,eg) return eg:IsExists(lost,1,nil) end)
 e:SetOperation(function(e,tp,eg) Duel.Damage(1,{amount}*eg:FilterCount(lost,nil),REASON_EFFECT) end) Duel.RegisterEffect(e,0) end'''
+    # Each of your Standby Phases: choose 1 Spell/Trap on either field to return to the hand.
     if kind == 'standby_bounce':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCountLimit(1) e:SetCondition(function() return Duel.GetTurnPlayer()==0 end)
 e:SetOperation(function()
@@ -414,6 +450,8 @@ end) Duel.RegisterEffect(e,0) end'''
     if kind == 'countdown':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_STARTUP)
 e:SetOperation(function(e) e:Reset() local tc=Duel.GetFirstMatchingCard(Card.IsCode,0,LOCATION_DECK,0,nil,95308449) if tc then --[[relic-hint]] Duel.SendtoHand(tc,0,REASON_RULE) end end) Duel.RegisterEffect(e,0) end'''
+    # Field Spells you control give their ATK/DEF bonus twice: this adds every positive bonus a face-up Field Spell of yours
+    # already gives each monster, on both sides of the field.
     if kind == 'field_double':
         return '''do
  for _,code in ipairs({EFFECT_UPDATE_ATTACK,EFFECT_UPDATE_DEFENSE}) do
@@ -433,6 +471,8 @@ e:SetOperation(function(e) e:Reset() local tc=Duel.GetFirstMatchingCard(Card.IsC
   Duel.RegisterEffect(e,0)
  end
 end'''
+    # Every third card sent to either player's Graveyard (tokens excepted) is banished instead; the code counts through a
+    # global state (RogueGraveGate) and wraps the engine's "is able to send as cost" checks so legality tests do not use up the count.
     if kind == 'third_banish':
         return '''do
  -- Cost-legality probes must predict redirection without advancing the counter.
@@ -497,6 +537,8 @@ TEAM_HAND_KINDS = {
 
 
 def each_team_member(lua):
+    """Wraps a starting-hand relic's Lua so it runs once per Tag team member (Duel.TagSwap between them); other Lua is
+    returned unchanged."""
     head = 'e:SetOperation(function(e) e:Reset() '
     tail = ' end) Duel.RegisterEffect(e,0) end'
     if not lua or head not in lua or not lua.endswith(tail):
@@ -511,6 +553,7 @@ def each_team_member(lua):
     )
 
 
+# The effect() above answers one relic at a time; this wrapper (the name other modules import) adds the Tag handling.
 _single_effect = effect
 
 

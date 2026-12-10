@@ -1,8 +1,18 @@
-"""Generate real core field effects for the run's artifacts and boss curses."""
+"""Generate real core field effects for the run's artifacts and boss curses.
+
+script(run) builds the Lua text that campaign_expansion appends to a solo duel's setup (draft_relics.py uses
+multiplayer_script for each human seat). It turns the run's relics, curses, Challenge Level rules, Name
+Changer picks and mod code into global effects registered for player 0, the player who owns them. The
+first lines are comments the client reads (SHADOW_RUN_RNG, SHADOW_RUN_AI). Hint messages in the Lua (Duel.Hint with
+HINT_MESSAGE and big numbers) are how the script tells the client what just happened; passives' feedback() adds the
+relic ones (1800000000 + the relic's index in ART_INFO says which relic acted).
+"""
 
 from content import ART_INFO
 from artifact_effects import effect as expanded_effect
 
+# Relic filter text (content.ART_INFO[key]['filter']) -> EDOPro race constants. Warrior and Beast also include
+# Beast-Warrior in script() below.
 RACES = {
     'Warrior': 'RACE_WARRIOR',
     'Spellcaster': 'RACE_SPELLCASTER',
@@ -28,6 +38,8 @@ RACES = {
 
 
 def ai_modifiers(run):
+    """The run's rule numbers for the client, written into the script's SHADOW_RUN_AI line (duel.js reads it for its
+    stat forecasts and relic cues). Index 0 of each pair is the player's side, 1 the opponent's."""
     from approved_relics import duel_run
 
     run = duel_run(run)
@@ -68,6 +80,8 @@ def ai_modifiers(run):
 
 
 def script(run, telemetry=True):
+    """The Lua for the run's duel as player 0. telemetry=False leaves out the extra hint reporting (used for the
+    comparison in acts_in_duel and for multiplayer seats, which add their own)."""
     from approved_relics import duel_run
 
     run = duel_run(run)
@@ -88,6 +102,8 @@ Duel.Recover=function(p,val,...) if p==0 then val=math.floor(val*{factor}) if va
         lines.append(
             '-- Coin toss: opponent starts\nDuel.SkipPhase(0,PHASE_DRAW,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(0,PHASE_STANDBY,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(0,PHASE_END,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(0,PHASE_MAIN1,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(1,PHASE_BATTLE,RESET_PHASE+PHASE_END,1)'
         )
+    # The next two blocks report what happened as hint numbers: 1400000000+n and 1500000000+n are n of the opponent's cards
+    # destroyed by battle / otherwise, 1700000000+n your Tribute Summons, 1600000000+n cards banished.
     if telemetry:
         lines.append(
             '\n-- Compact private telemetry, consumed by both clients instead of shown as hints.\ndo\n local d=Effect.GlobalEffect()\n d:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) d:SetCode(EVENT_DAMAGE)\n d:SetOperation(function(e,tp,eg,ep,ev,re,r,rp)\n  if ep~=0 then return end\n  local battle=e:GetCode()==EVENT_PRE_BATTLE_DAMAGE or (r&REASON_BATTLE)~=0\n  local c=re and re:GetHandler() or nil\n  if battle then\n   local a=Duel.GetAttacker() local t=Duel.GetAttackTarget()\n   c=(a and a:IsControler(1)) and a or t\n  end\n  Duel.Hint(HINT_MESSAGE,0,(battle and 1100000000 or 1000000000)+(c and c:GetOriginalCode() or 0))\n  Duel.Hint(HINT_MESSAGE,0,1200000000+ev)\n end)\n Duel.RegisterEffect(d,0)\n local bd=d:Clone() bd:SetCode(EVENT_PRE_BATTLE_DAMAGE) Duel.RegisterEffect(bd,0)\n local ch=Effect.GlobalEffect()\n ch:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) ch:SetCode(EVENT_CHAIN_SOLVING)\n ch:SetOperation(function(e,tp,eg,ep,ev)\n  local ce=Duel.GetChainInfo(ev,CHAININFO_TRIGGERING_EFFECT)\n  local c=ce and ce:GetHandler()\n  Duel.Hint(HINT_MESSAGE,0,1300000000+(c and c:GetOriginalCode() or 0))\n end)\n Duel.RegisterEffect(ch,0)\n local en=Effect.GlobalEffect()\n en:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) en:SetCode(EVENT_CHAIN_END)\n en:SetOperation(function() Duel.Hint(HINT_MESSAGE,0,1300000000) end)\n Duel.RegisterEffect(en,0)\nend\n'
@@ -134,10 +150,11 @@ local t=r:Clone() t:SetCode(EFFECT_CHANGE_ATTRIBUTE) t:SetValue({attribute}) if 
     lines.append(battle_rules(run, relic_hint))
     lines.append(ominous_clock(run, relic_hint('cursed_ominous_clock')))
     events = {}
-    surgery = []
-    current_relic = None
+    surgery = []  # attribute filters of Surgery relics, combined into one effect at the end
+    current_relic = None  # key of the relic whose Lua is being added, so feedback() can tag it
 
     def feedback(text):
+        # Adds the hint calls that let the client show which relic acted (see the module docstring).
         if current_relic is None:
             return text
         import re
@@ -173,6 +190,7 @@ local t=r:Clone() t:SetCode(EFFECT_CHANGE_ATTRIBUTE) t:SetValue({attribute}) if 
         return text
 
     def stat(code, value, condition='true', enemy=False):
+        # A field effect changing every monster of yours (or the opponent's) for which the Lua `condition` on c holds.
         lines.append(f'''do local e=Effect.GlobalEffect()
 e:SetType(EFFECT_TYPE_FIELD)
 e:SetCode({code})
@@ -182,6 +200,7 @@ e:SetValue({value})
 Duel.RegisterEffect(e,0) end''')
 
     def event(code, operation):
+        # Collects operations to run on a turn-start/end event of your turn; they are written out together after the loop.
         events.setdefault(code, []).append(feedback(operation))
 
     for key in run['artifacts']:
@@ -210,7 +229,7 @@ Duel.RegisterEffect(e,0) end''')
             condition = f"c:IsRace({RACES[filter] + ('|RACE_BEASTWARRIOR' if filter in ('Warrior', 'Beast') else '')})"
         elif filter:
             condition = f'c:IsAttribute(ATTRIBUTE_{filter})'
-        expanded = expanded_effect(kind, amount, filter)
+        expanded = expanded_effect(kind, amount, filter)  # None when the kind is one of the plain ones handled below
         # The core uses the last hand limit registered, so both relics write the combined limit.
         if kind in ('approved_ritual_scar', 'fused_grand_ritual_altar'):
             expanded = expanded.replace('RITUAL_SCAR_COUNT', str(run.get('ritual_scar_count', 0)))
@@ -219,6 +238,7 @@ Duel.RegisterEffect(e,0) end''')
             expanded = expanded.replace(
                 'SET_IT_UP_CODES', ','.join(str(int(c)) for c in run.get('set_it_up_cards', []))
             )
+        # Hand-size relics write their number as e:SetValue(n); it is replaced by the limit combined over all owned ones.
         limit_marker = {
             'approved_empty_hand_pact': 4,
             'approved_starving_library': 3,
@@ -510,6 +530,7 @@ Duel.RegisterEffect(e,0) end''')
 
 
 def duel_rules(source):
+    """The script's rule lines without the SHADOW_RUN comment lines."""
     return [line for line in source.split('\n') if line.strip() and not line.startswith('-- SHADOW_RUN')]
 
 
@@ -562,12 +583,15 @@ def mirror_relics(run):
 
 
 def mirrored_script(run):
+    # Lua for the relics Relic Mirror gave the opponent: written as seat 1 (see multiplayer_script).
     from approved_relics import mirror_view
 
     view = mirror_view(run)
     return '\n'.join(duel_rules(multiplayer_script(view, 1))) if view['artifacts'] else ''
 
 
+# Both helpers below walk Duel.<name>(...) calls and split their arguments at top-level commas; `slots` maps a call
+# name to the 1-based argument positions that hold a player number.
 def _flip_literal_players(src, slots):
     """Duel.<name>(...) calls whose argument in a listed slot is a literal 0 or 1 get 1-n there. Arguments are split at the
     call's own commas, so inline function(...) filters with their own commas and parentheses stay whole."""
@@ -657,7 +681,8 @@ def _keep_computed_players(src, slots):
 
 
 def multiplayer_script(run, side):
-    """Apply the same relic rules to either human, with independent once-only effects."""
+    """Apply the same relic rules to either human, with independent once-only effects. Side 1's script is the player-0
+    script with every "which player" number turned around, so the relics work for the second seat (or the opponent)."""
     if side not in (0, 1):
         raise ValueError('Invalid player.')
     source = script(run, telemetry=False)
@@ -761,6 +786,7 @@ def multiplayer_script(run, side):
     source = _keep_computed_players(
         source, {name: (index if isinstance(index, tuple) else (index,)) for name, index in positions.items()}
     )
+    # What is left is flipped when the script runs: Duel is wrapped so the listed player arguments that equal 0 or 1 swap.
     wrappers = ['do local originalDuel=Duel local Duel=setmetatable({}, {__index=originalDuel})']
     for name, index in positions.items():
         flips = ' '.join(

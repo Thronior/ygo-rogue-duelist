@@ -1,3 +1,11 @@
+"""Nine-duel progression and persistent profile integration.
+
+The heart of the solo campaign: install(g) defines the run actions (new_run, load_run, prepare_duel, finish_duel, rewards,
+restock, buy and the shop helpers) on the campaign module (campaign.py, imported everywhere as `g`). Called by
+android/mobile_backend.py for the solo game and by tag_campaign.py for Tag; a run is a plain dict saved as JSON, so
+fields are kept for old saves (see load_run).
+"""
+
 import variant_relics
 import challenge_levels
 import easy_mode
@@ -16,6 +24,7 @@ BANISH_MAX = 60
 
 
 def banish_price(run):
+    """Coins for the next relic banish: 20, +10 per banish already made this run, at most 60."""
     return min(BANISH_MAX, BANISH_PRICE + BANISH_STEP * len(run.get('relic_banishes') or []))
 
 
@@ -40,11 +49,12 @@ BOUNTY_OBJECTIVES = (
 
 
 def bounty_complete(objective, events, by_id):
+    """Whether the duel's events meet a Bounty List objective (one of BOUNTY_OBJECTIVES)."""
     if not objective:
         return False
     key = objective.get('id')
     if key in ('ritual_summon', 'fusion_summon'):
-        mask = 0x80 if key == 'ritual_summon' else 0x40
+        mask = 0x80 if key == 'ritual_summon' else 0x40  # EDOPro TYPE_RITUAL / TYPE_FUSION
         return any(
             e.get('kind') == 'summon' and (by_id.get(int(e.get('card', 0)), {}).get('data', {}).get('type', 0) & mask)
             for e in events
@@ -61,6 +71,7 @@ def bounty_complete(objective, events, by_id):
     return False
 
 
+# Shop effect names (ART_INFO[key]['effect']) of relics that do nothing for these characters.
 # These effects require buying or changing card stock, unavailable to fixed-deck characters.
 FIXED_DECK_UNUSED_SHOP_EFFECTS = frozenset(
     {
@@ -88,6 +99,7 @@ GATE_TRIO = frozenset({25955164, 62340868, 98434877})
 # Relics offered only while the current Deck holds a card they need (by name, so alternate artworks count).
 # "Dark Magician" monsters include the archetype (0x10a2), so Dark Sage counts too (data/card-archetype-rules.json, 2026-11-19).
 DECK_NEEDS = {
+    # 0xA2 is the "Dark Magician" archetype code, 0x1000 its "counts as" flag.
     'magicians_bond': lambda c: (
         bool(c['data']['type'] & 1)
         and (
@@ -100,6 +112,7 @@ DECK_NEEDS = {
 
 
 def shop_relic_eligible(run, key):
+    """Whether the shop may offer this relic to this run now (Tag: if either player could use it)."""
     # Fused relics only come from fusing, and a fused set's pieces are not offered again.
     if key in relic_fusions.KEYS or relic_fusions.absorbed(run, key):
         return False
@@ -185,6 +198,7 @@ TAG_EXTRA_PACKS = 2
 
 
 def shop_pack_count(run):
+    """How many booster packs a shop offers: 3 (4 with Booster Shelf), plus TAG_EXTRA_PACKS in Tag."""
     return (4 if ar.has(run, 'booster_shelf') else 3) + (TAG_EXTRA_PACKS if run.get('history_mode') == 'tag' else 0)
 
 
@@ -230,6 +244,7 @@ _pack_relics = {}
 
 
 def pack_archetype_relics(pack_id):
+    """Archetype relics a pack supports (at least PACK_ARCHETYPE_CARDS different cards of the archetype), cached."""
     if pack_id in _pack_relics:
         return _pack_relics[pack_id]
     import campaign as g
@@ -274,6 +289,8 @@ def pack_main_relics(pack_id):
 
 
 def install(g):
+    """Load the card data into the campaign module `g` and define the run actions (load_run, save, new_run, open_pack,
+    prepare_duel, finish_duel, restock, buy...) as functions on it. Called once by the end of campaign.py."""
     g.CARDS = json.loads((g.ROOT / 'data/era-cards.json').read_text(encoding='utf8')) + custom_cards.CARDS
     g.BY_ID = {c['id']: c for c in g.CARDS}
     g.BY_NAME = {c['name']: c for c in g.CARDS}
@@ -297,12 +314,14 @@ def install(g):
     import mod_hooks
 
     mod_hooks.cards_installed(g)
+    # Alternate-artwork / renamed passcodes -> the card id the game keeps (also applied to old saves in load_run).
     aliases = {int(k): v for k, v in json.loads((g.ROOT / 'data/card-aliases.json').read_text()).items()}
     g.CHARACTERS = CHARACTERS
     g.ARTIFACTS = ARTIFACTS
     g.OPPONENTS = ['Act I'] * 3 + ['Act II'] * 3 + ['Act III'] * 3
 
     def ensure_bounty(run, rng=random, force=False):
+        # Bounty List relic: pick (or keep) this duel's objective and its 50-120 coin reward; never the same one twice in a row.
         if 'bounty_list' not in run.get('artifacts', []):
             run.pop('bounty_objective', None)
             return None
@@ -317,6 +336,8 @@ def install(g):
         return run['bounty_objective']
 
     def load_run(slot=None):
+        # Read a save slot, drop it if invalid, and migrate old saves forward (the many setdefault / version steps below
+        # exist so saves from older releases keep working). Returns None when the slot is empty or the run is over.
         slot = storage.active_slot() if slot is None else slot
 
         def valid(r):
@@ -338,6 +359,7 @@ def install(g):
             except (KeyError, TypeError):
                 return False
 
+        # (A run needs round 0-12, a valid pool and selection, and only known relics.)
         r = storage.read(storage.run_path(slot), None, valid)
         # Older runs could outgrow the caps; bring them back in rather than refuse the save.
         if r:
@@ -382,6 +404,8 @@ def install(g):
             if r.get('stage') != 'duel' and (r['round'] + 1) % 3 == 0 and len(r.get('routes', [])) > 1:
                 r['routes'] = r['routes'][:1]
                 r['opponent'] = r['routes'][0]
+            # version / boss_rules / campaign_rules mark old rule sets; a save from before them has its shop, routes and
+            # curses redrawn so it follows the current rules.
             if r['version'] < 3:
                 r['shop'] = []
                 r['version'] = 3
@@ -469,6 +493,7 @@ def install(g):
         return r
 
     def save(run):
+        # Write the run to its slot (coins capped), archive it, and delete the file once the run is over.
         if '_save_slot' not in run:
             run['_save_slot'] = storage.active_slot()
         run['gold'] = min(run['gold'], MAX_COINS)
@@ -480,6 +505,8 @@ def install(g):
             storage.write(storage.run_path(run['_save_slot']), run)
 
     def open_pack(name, rng=random):
+        """Open a booster and return its 9 card ids: 8 draws (up to 3 of them playable starter monsters) and the premium
+        card last, drawn from the rare list. No two cards share a print. Mod packs with their own slots go to mod_shop."""
         p = PACK_BY_ID.get(name) or next((p for p in PACKS if p['name'] == name and p['region'] == 'EN'), None)
         if not p:
             raise ValueError('Unknown booster')
@@ -569,6 +596,7 @@ def install(g):
         return choices
 
     def routes(run, rng=random, exclude=(), avoid_curses=()):
+        """Draw the opponent routes for this duel (5 choices, or the single planned boss every 3rd duel) and their curses."""
         rd = run['round']
         boss = (rd + 1) % BOSS_EVERY == 0
         tutorial = deck_round(run) == 0 and not run.get('loop')
@@ -595,6 +623,7 @@ def install(g):
 
         fallen_collectors.add_route(run, rng)
         run['route_rewards'] = shop_rewards.route_rewards(run['routes'], rng, storage.profile(), run)
+        # Curses per boss: 1 for the first boss, 2 for the second, 3 after that (Challenge Level 6 and up always gives 1).
         count = min(3, (rd + 1) // BOSS_EVERY) + mod_modes.loop_curses(run)
         from feedback_update import draw_curses
 
@@ -632,6 +661,7 @@ def install(g):
         run['revealed_opponents'] = []
 
     def new_run(index, rng=random, level=0, variant=0, easy=False, mode=None):
+        """Start a run as duelist `index` (loadout `variant`, Challenge Level `level`) and return it; raises ValueError if locked."""
         # A mod mode (modes.json, mod_modes.py) picked beside Normal and Easy: "easy" is Easy; a mode may fix the level.
         modded_easy, mode = mod_modes.check_new(mode)
         easy = easy or modded_easy
@@ -687,6 +717,7 @@ def install(g):
             if not char.get('randomized'):
                 raise ValueError('This pack could not provide a legal draft. Please try another duelist.')
             packs = []
+        # A new run: 8000 LP and 40 coins; 'guaranteed' are the duelist's signature cards, always in the deck.
         r = dict(
             version=3,
             shop_rerolls=0,
@@ -719,6 +750,7 @@ def install(g):
             stats={},
             pack_ids=pack_ids,
         )
+        # Copycat and the Dueling Engine start with no cards; their deck is filled by copy_deck / engine_deck below.
         if char.get('copycat') or char.get('engine_deck'):
             r['selected'] = []
             r['guaranteed'] = []
@@ -741,6 +773,7 @@ def install(g):
                     sum(g.limit_identity(run['pool'][i]) == g.limit_identity(cid) for i in run['selected']) < 3
                 ),
             )
+        # From Challenge Level 4 the run starts at 4000 LP; level -1 starts with no relic.
         if level >= 4:
             r['lp'] = 4000
         relic = 'none' if level == -1 else char['starting_relic']
@@ -780,6 +813,7 @@ def install(g):
         else:
             r['artifacts'] = [relic]
             r['starting_relic'] = relic
+            # Ankh adds 2000 starting LP.
             if relic == 'ankh':
                 r['lp'] += 2000
             if relic in ('weighted_coins', 'weighted_dice'):
@@ -787,6 +821,7 @@ def install(g):
 
                 choice_relics.queue_weight_pick(r, relic)
         ensure_bounty(r, rng)
+        # Final Hour starts with a Final Countdown in the pool.
         if relic == 'final_hour':
             r['pool'].append(g.BY_NAME['Final Countdown']['id'])
         # Run rules from mods (mod_hooks.py run.json run_start): LP, coins, relics, cards.
@@ -812,6 +847,7 @@ def install(g):
         return r
 
     def opponent_deck(round_index, rng=random, opponent=None, tutorial_variant=0, loop=0):
+        """The shuffled main deck (card ids) an opponent plays at this round of the run."""
         # Round 0 is tier 0: the weak tutorial pool, always stupid easy.
         if round_index == 0 and not loop:
             from deck_files import read
@@ -843,6 +879,7 @@ def install(g):
         return ritual_curse_block(deck, run.get('challenge_level', 0))
 
     def copy_deck(run, rng=random):
+        # Copycat: the player's deck becomes a copy of the current opponent's (plus one Copycat, at most 3 in the main deck).
         if not copies_deck(run):
             return
         import fallen_collectors
@@ -885,6 +922,7 @@ def install(g):
         run['copied_opponent'] = run['opponent']
 
     def engine_deck(run, rng=random):
+        # Dueling Engine: the starting deck is one random premade deck (Structure Decks only for his second loadout).
         if not CHARACTERS[run['character']].get('engine_deck'):
             return
         if run.get('engine_reward_selected'):
@@ -909,9 +947,11 @@ def install(g):
             run['assembled_decks'] = [choice['id']]
 
     def owns(run, key):
+        """Whether the run owns the relic."""
         return ar.has(run, key)
 
     def amount(run, kind):
+        """Total of the run's relic amounts for one effect kind (0 at Challenge Level -1, where relics are off)."""
         if run.get('challenge_level') == -1:
             return 0
         total = sum(ART_INFO[a]['amount'] for a in run['artifacts'] if ART_INFO[a]['effect'] == kind)
@@ -924,6 +964,7 @@ def install(g):
         return total
 
     def prepare_duel(run, rng=random):
+        """Build the duel setup for the run's current opponent (deck, relic scripts, curses...) and store it in run['duel']."""
         challenge_levels.suppress(run)
         ensure_bounty(run, rng)
         if run.get('reward_slots', {}).get('kind') == 'deck' and run['reward_slots'].get('pending'):
@@ -1044,6 +1085,7 @@ def install(g):
         if owns(duel_run, 'glass_shard'):
             lp, heal = ART_INFO['glass_shard']['amount'], 0
         run['golden_hits'] = 0
+        # first_player: 0 = the player goes first, 1 = the opponent (a relic may force it).
         run['first_player'] = ar.first(duel_run, 0 if rng.random() < 0.5 else 1)
         merchant, seal, purse = (
             1000 * ar.copies(duel_run, 'cursed_wounded_merchant'),
@@ -1085,6 +1127,8 @@ def install(g):
         if (owns(duel_run, 'gadget_stronghold') or owns(duel_run, 'gadget_gadget')) and STRONGHOLD not in main:
             main.append(STRONGHOLD)
         # Ultimate Gate Combination adds no trio card to the Deck since 2026-12-07 (user): it only takes the Deck's own copies.
+        # card_mods: {pool index: [ATK change, DEF change, optional new Type, optional new Attribute]} for misprinted copies;
+        # they are keyed by pool index so only that copy changes. Below they become 'duel_modifications' for the duel script.
         mods = run.setdefault('card_mods', {})
         if run.get('faulty'):
             for i, cid in enumerate(run['pool']):
@@ -1167,6 +1211,7 @@ def install(g):
         # The shopkeeper's secret duel (user, 2026-11-18).
         if run.get('secret_challenge') == 'relicless':
             enemy_name = 'Angry Grandpa'
+        # Starting hand: 5 cards plus relic bonuses (1 with Rulebook).
         hand0 = ar.opening(duel_run, 1 if owns(duel_run, 'rulebook') else 5 + amount(duel_run, "opening"))
         hand0 = challenge_levels.curse_opening_hand(run, hand0)
         hand1 = ar.opening(mirror, 1 if owns(duel_run, 'rulebook') else 5 + amount(mirror, 'opening'))
@@ -1174,6 +1219,8 @@ def install(g):
         import mod_hooks
 
         lp, enemy_lp, hand0, hand1 = mod_hooks.duel_setup(run, lp, enemy_lp, hand0, hand1, rng)
+        # The duel is set up as an EDOPro puzzle script: Debug.SetPlayerInfo(player, LP, starting hand size, cards drawn per
+        # turn) and Debug.AddCard(code, owner, controller, location, sequence, position). MR1 = Master Rule 1 rules.
         lua = [
             '-- Shadow Run: native EDOPro campaign.',
             'Debug.SetAIName(' + json.dumps(enemy_name) + ')',
@@ -1201,16 +1248,18 @@ def install(g):
         save(run)
         return request
 
-    old_rewards = g.rewards
+    old_rewards = g.rewards  # the base payout (duel_rewards.score); rewards() below adds the relic lines to it
     FINAL_COUNTDOWN_COINS = 300
     # Exodia wins (CITYDRIVER, user 2026-11-20): handled like Final Countdown, with a lower floor ("maybe not 300").
     EXODIA_COINS = 150
     TAG_VICTORY_BONUS = 25  # percent
 
     def rewards(run, events, reason=None):
+        """The coin payout of a won duel: ({line name: coins}, total). `reason` is the EDOPro win reason (None: read it
+        from the duel events). The order matters: lines are added, then the multipliers and percentage bonuses apply."""
         tally, _ = old_rewards(run, events)
         feat_lines = set(tally)  # duel_rewards.score: the victory award, duel feats and pace lines
-        tally['Artifacts'] = amount(run, 'gold')
+        tally['Artifacts'] = amount(run, 'gold')  # coins from relics that pay a flat amount after each duel
         if amount(run, 'interest'):
             tally['Interest'] = int(
                 run['gold'] * amount(run, 'interest') / 100
@@ -1342,6 +1391,7 @@ def install(g):
         return {k: v for k, v in tally.items() if v}, total
 
     def update_profile(run, won=False):
+        # Fold a finished run into the player's profile (records, achievements, unlocks, level progress).
         import achievement_model, character_variants
 
         # Easy runs never touch the profile: no achievement progress, unlocks, levels, sleeves or records (easy_mode.py).
@@ -1420,15 +1470,19 @@ def install(g):
         storage.write(storage.ROOT / 'profile.json', p)
 
     def unlock_rule(i):
+        """(profile metric, target) that unlocks playable duelist `i` (from the progression data)."""
         rule = PROGRESSION['unlocks'][str(i)]
         return rule['metric'], rule['target']
 
     def unlock_text(i):
+        """The player-facing sentence for how duelist `i` is unlocked."""
         if i in (0, 1):
             return 'Available from the beginning'
         return PROGRESSION['unlocks'][str(i)]['description']
 
     def finish_duel(run, result, rng=random):
+        """Apply a duel result {protocol, id, winner (0 = the player), lp, events, reason} to the run: payout, reward cards,
+        next round or game over. Raises ValueError for a result that is not this run's current duel."""
         if result.get('protocol') != 1 or not run.get('duel') or result.get('id') != run['duel']['id']:
             raise ValueError('Duel result does not belong to this run.')
         if run['stage'] != 'duel':
@@ -1722,6 +1776,7 @@ def install(g):
         save(run)
 
     def ensure_shop_packs(run, rng=random):
+        # Top the shop's booster row up to shop_pack_count(run); returns whether packs could be offered (None if nothing to do).
         if run.get('stage') != 'shop' or not buys_cards(run):
             return
         current = [x['id'] for x in run.get('shop', []) if x['kind'] == 'pack']
@@ -1781,6 +1836,8 @@ def install(g):
                 it['lp_refund'] = cut
 
     def restock(run, rng=random, general_stock=False, spend=0, reroll=False):
+        """Fill run['shop'] with a new stock: the encounter's featured singles (or general stock), packs, relics and decks.
+        `spend` is a reroll's price, still to be charged, which deck offers must leave affordable; locked relics are kept."""
         import payment
 
         challenge_levels.suppress(run)
@@ -2202,6 +2259,8 @@ def install(g):
         return {'banished': key, 'replacement': None, 'price': price}
 
     def reroll_price(run):
+        """Coins for the next shop reroll: free with Dice Jar once per encounter or with free Cursed Restock rerolls, else
+        10, 20, 40, 60, 100, 150, then 200 and +50 each."""
         if ar.free_use(run, 'dice_jar', 'shop') or ar.restock_free_left(run) > 0:
             return 0
         count = max(0, int(run.get('shop_rerolls', 0) or 0))
@@ -2228,6 +2287,7 @@ def install(g):
         return {'locked': key in locks}
 
     def reroll_shop(run, rng=random):
+        """Pay for and make a new shop stock; returns the coins charged."""
         cursed_relics.require_choice(run)
         if run.get('stage') != 'shop':
             raise ValueError('Shop is closed.')
@@ -2258,6 +2318,7 @@ def install(g):
         return price
 
     def sell_relic(run, key):
+        """Sell an owned relic for half its list price. Shadow relics can never be sold."""
         cursed_relics.require_choice(run)
         if run.get('stage') != 'shop':
             raise ValueError('Relics can only be sold in the shop.')
@@ -2289,6 +2350,7 @@ def install(g):
         return dict(relic=key, coins=price, gold=run['gold'])
 
     def shackles_stock(run, cards):
+        # Returns the card list the Legendary Shackles relic stocks (see the rule below).
         # Legendary Shackles (2026-11-16 balance picks): only Forbidden One pieces the card pool does not hold yet; with all five,
         # Exodia support cards (the Exodia shop category's other cards) instead.
         # Tag: a piece counts as missing while either player's card pool lacks it (user, 2026-12-07).
@@ -2305,6 +2367,7 @@ def install(g):
         )
 
     def destiny_stock(run, cards, team=False):
+        # Returns the card list the Destiny Hourglass relic stocks: the missing pieces, else `cards`.
         # Destiny Hourglass (user, 2026-11-24): the Destiny Board and Spirit Message pieces the card pool does not hold yet; with
         # all five, its whole pool (Final Countdown too). In the Tag shop (team=True) a piece is missing while either player lacks
         # it; the card it adds when bought goes by the buyer's own pool.
@@ -2393,6 +2456,8 @@ def install(g):
     # Faulty Printer: each monster obtained has a chance to come out misprinted. `base` is the pool index of the first card.
     # Bought singles and packs, and Absolute Random's free Random Packs (Discord 2026-11-26: rainbow packs never misprinted).
     def roll_misprints(run, obtained, base, rng=random):
+        """Faulty Printer: each newly obtained monster (pool indices base, base+1...) may become a misprint with ATK/DEF
+        changed by up to 1000 and a new Type and Attribute. Stored in run['card_mods']; returns what the client shows."""
         if not owns(run, 'faulty_printer'):
             return []
         from feedback_update import RACE_VALUES, ATTRIBUTE_VALUES
@@ -2435,6 +2500,7 @@ def install(g):
         return _fresh
 
     def buy(run, index, rng=random):
+        """Buy shop item `index` and return the cards it gives; raises ValueError when it cannot be bought."""
         cursed_relics.require_choice(run)
         if run['stage'] != 'shop':
             raise ValueError('Shop is closed.')
@@ -2543,6 +2609,7 @@ def install(g):
         return obtained
 
     def buy_many(run, indices, rng=random):
+        """Buy several shop items at once (checked and paid together); returns [{kind, id, cards}] for each."""
         indices = list(dict.fromkeys(int(i) for i in indices))
         if not indices:
             return []
@@ -2576,6 +2643,7 @@ def install(g):
         run['last_misprints'] = _all_mis
         return _out
 
+    # Publish the inner functions on the campaign module, so callers use them as campaign.buy(...), campaign.save(...).
     for name in [
         'acquire_relic',
         'load_run',

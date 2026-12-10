@@ -1,8 +1,13 @@
-"""Offline campaign content. Published WCT 2004 opponent lists."""
+"""Offline campaign content. Published WCT 2004 opponent lists.
+
+The game's data hub, loaded once at start-up: booster packs (PACKS), the playable duelists (CHARACTERS, ROSTER),
+opponents and their decks, relics (ARTIFACTS, ART_INFO) and boss curses (CURSES). Almost every other Python module
+imports from here. Mods change it through mod_hooks.content_loaded at the very end of the file."""
 
 import json
 from pathlib import Path
 
+# Booster packs: a list of dicts (id, 'common' and 'rare' card-id lists, optional 'rarities' ...) from data/packs.json.
 PACKS = json.loads((Path(__file__).parent / 'data/packs.json').read_text(encoding='utf8'))
 import custom_cards
 
@@ -10,9 +15,11 @@ custom_cards.install_packs(PACKS)
 from pack_merges import merge_pack_catalog
 
 PACKS, MERGED_PACK_ALIASES = merge_pack_catalog(PACKS)
+# Opponent index (as a string) -> its decks for Tiers 1 to 3 (the tier is round // 3 + 1; see opponent_record).
 FIXED_OPPONENTS = json.loads((Path(__file__).parent / 'data/fixed-opponents.json').read_text(encoding='utf8'))[
     'opponents'
 ]
+# The same with int keys.
 GAME_DECKS = {int(k): v for k, v in FIXED_OPPONENTS.items()}
 PACK_BY_ID = {p['id']: p for p in PACKS}
 # Retired boosters resolve to their collection, but are never offered separately.
@@ -41,6 +48,7 @@ def _fill_millennium_puzzles():
     era = {c['id']: c['type'] for c in rows}
     names = {c['id']: c['name'] for c in rows}
     aliases = {int(k): v for k, v in json.loads((root / 'data/card-aliases.json').read_text(encoding='utf8')).items()}
+    # The four Millennium Puzzle pack ids -> the kind of card each holds (None = every card).
     kinds = {'WC4-20': 'Spell', 'WC4-21': 'Trap', 'WC4-22': 'Monster', 'WC4-23': None}
     puzzles = {p['id']: p for p in PACKS if p['id'] in kinds}
 
@@ -83,6 +91,7 @@ _fill_millennium_puzzles()
 
 
 def normalize_pack_references(value):
+    """Replace retired pack ids (PACK_ALIASES) with the pack that took their place, anywhere inside a nested dict/list/str; edits in place."""
     if isinstance(value, dict):
         for key, item in value.items():
             value[key] = normalize_pack_references(item)
@@ -95,6 +104,7 @@ def normalize_pack_references(value):
 
 
 # One distinct duelist per original booster release. First two are starter unlocks.
+# Row: (name, home pack id, portrait number (dmNN.png), monster Type, first signature card, second signature card).
 ROSTER = [
     ('Yami Yugi', 'EN-MFC', 1, 'Spellcaster', 'Dark Magician', 'Thousand Knives'),
     ('Seto Kaiba', 'EN-LOB', 2, 'Dragon', 'Blue-Eyes White Dragon', 'Burst Stream of Destruction'),
@@ -134,6 +144,7 @@ for name, pack, sprite, race, a, b in ROSTER:
             sprite=f'dm{sprite:02}.png',
             race=race,
             cards=[a, b],
+            # EDOPro TYPE_ bit the duelist's bonus counts: 4 = Trap, 2 = Spell.
             type=4 if name in ('Mai Valentine', 'Odion') else 2,
             bonus=f'{race} summons and ' + ('Trap' if name in ('Mai Valentine', 'Odion') else 'Spell') + ' activations',
             color='#e5c58a',
@@ -216,11 +227,14 @@ CHARACTERS.append(
 
 # Retain definitions for existing saves; exclude these from new offers and the collection.
 RETIRED_ARTIFACTS = frozenset({'feather'})
+# Relics (called artifacts in the code): ARTIFACTS maps relic id -> (name, price, description); ART_INFO maps it to the
+# effect data (art, effect, amount, tag, filter). Relic ids are kept in saves.
 ARTIFACTS = {}
 ART_INFO = {}
 
 
 def artifact(key, name, price, desc, art, effect='', amount=0, tag='economy', filter=''):
+    """Register one relic; arguments are explained in artifact_expansion.install."""
     ARTIFACTS[key] = (name, price, desc)
     ART_INFO[key] = dict(art=art, effect=effect, amount=amount, tag=tag, filter=filter)
 
@@ -549,6 +563,7 @@ CURSES = {
 }
 # Factual card themes from early WCT 2004 deck lists; shortened/rebalanced
 # for the 20-card format. Later acts add stronger staples and tribute threats.
+# Theme name (mostly a monster Type) -> its card names.
 THEMES = {
     'Warrior': [
         'Axe Raider',
@@ -641,19 +656,21 @@ THEMES = {
     ],
 }
 
-RUN_LENGTH = 9
+RUN_LENGTH = 9  # duels in one pass of a run
+# Upper limits for a run's coins and LP (campaign_expansion.py clamps saved runs to them).
 MAX_COINS = 999999
 MAX_LP = 999999
 # Sanity limit on a saved run's card pool. 10,000 refused real loop-8 runs (Discord, Nori, 2026-11-17): the run saved,
 # then "This slot has no valid saved run." A 100,000-card pool is under 1 MB, well inside storage.read's 8 MB file limit.
 MAX_POOL = 100000
-BOSS_EVERY = 3
+BOSS_EVERY = 3  # every third duel is a boss duel
 # Keep stable save/opponent IDs; the three retired TP slots are not selectable.
 PLAYABLE_IDS = [i for i in range(len(CHARACTERS)) if i not in (25, 26, 27)]
 
 
 # Mokuba follows the shared draft configuration like the other fixed starters.
 def starting_packs(index, rng=None):
+    """Pack ids duelist `index` opens at the start of a run (Copycat and the Dueling Engine open none)."""
     if CHARACTERS[index].get('copycat') or CHARACTERS[index].get('engine_deck'):
         return []
     if CHARACTERS[index].get('random_packs'):
@@ -677,6 +694,7 @@ def copies_deck(run):
 
 
 def fixed_deck(run):
+    """True when the run's deck cannot be edited by the player."""
     # Copycat and the Standard Dueling Engine play a deck they cannot edit.
     c = CHARACTERS[run.get('character', 0)]
     return bool(copies_deck(run) or (c.get('engine_deck') and not run.get('variant')))
@@ -686,6 +704,7 @@ OPPONENT_TIERS = FIXED_OPPONENTS
 
 
 def opponent_record(round_index, index, loop=0):
+    """The opponent's deck record (main/extra/side card ids plus tier) for this round; loop >= 1 means a later pass, Tier 4."""
     from deck_files import read
 
     # A deck a mod gives this opponent in this duel (mod_hooks.py run.json duels.<n>.decks).
@@ -925,6 +944,7 @@ from relic_fusions import install as install_relic_fusions
 
 install_relic_fusions(artifact)
 
+# Each duelist's starting relic id, in CHARACTERS order; data files below can override some of them.
 STARTING_RELICS = [
     'mage',
     'dragon',
@@ -977,6 +997,7 @@ _BASE_INFO = {k: dict(v) for k, v in ART_INFO.items()}
 
 
 def reload_tuning(force=False):
+    """Apply data/tuning.json (relic price, amount, text edits) over the built-in relics when the file changed; True if reloaded."""
     global _tuning_stamp
     if not _tuning_path.exists():
         return False
@@ -1087,6 +1108,7 @@ def deck_round(run):
 
 
 def eligible_opponents(round_index, loop=0):
+    """Opponent indexes that may be drawn for this round: only the tutorial opponents in the first duel, Tier 4 ones in a later loop."""
     if round_index == 0 and not loop:
         return list(TUTORIAL_OPPONENTS)
     tier = min(3, round_index // 3 + 1)
@@ -1105,7 +1127,7 @@ def eligible_opponents(round_index, loop=0):
     )
 
 
-# Each defeated Collector is a separate, permanent NPC identity, not its avatar.
+# UC = Ultimate Collector. Each defeated Collector is a separate, permanent NPC identity, not its avatar.
 UC_OPPONENTS = {
     row['opponent_id']: row
     for row in json.loads((Path(__file__).parent / 'data/fallen-collectors.json').read_text(encoding='utf8'))[

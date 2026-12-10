@@ -17,9 +17,10 @@ const STYLE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(STYLE_DIR, '..', '..');
 
 function parseArguments(argv) {
-  const options = { base: 'HEAD', files: [] };
+  const options = { base: 'HEAD', files: [], ignoreDocstrings: false };
   for (let index = 0; index < argv.length; index++) {
     if (argv[index] === '--base') options.base = argv[++index];
+    else if (argv[index] === '--ignore-docstrings') options.ignoreDocstrings = true;
     else if (argv[index] === '--files-from') options.files.push(...readList(argv[++index]));
     else options.files.push(argv[index]);
   }
@@ -86,14 +87,21 @@ function checkScriptOrStyle(base, file) {
   return before === after ? null : `program changed${firstDifference(before, after)}`;
 }
 
-function checkPython(base, files) {
+function checkPython(base, files, ignoreDocstrings) {
   if (!files.length) return 0;
   const python = path.join(STYLE_DIR, '.venv', 'Scripts', 'python.exe');
   const listFile = path.join(os.tmpdir(), `same-program-${process.pid}.txt`);
   fs.writeFileSync(listFile, files.join('\n'));
   const result = spawnSync(
     python,
-    [path.join(STYLE_DIR, 'same_program.py'), '--base', base, '--files-from', listFile],
+    [
+      path.join(STYLE_DIR, 'same_program.py'),
+      '--base',
+      base,
+      '--files-from',
+      listFile,
+      ...(ignoreDocstrings ? ['--ignore-docstrings'] : [])
+    ],
     {
       cwd: REPO_ROOT,
       stdio: 'inherit'
@@ -102,7 +110,7 @@ function checkPython(base, files) {
   return result.status ?? 1;
 }
 
-const { base, files } = parseArguments(process.argv.slice(2));
+const { base, files, ignoreDocstrings } = parseArguments(process.argv.slice(2));
 const pythonFiles = files.filter(file => file.endsWith('.py'));
 let failures = 0;
 for (const file of files.filter(name => !name.endsWith('.py'))) {
@@ -117,7 +125,7 @@ for (const file of files.filter(name => !name.endsWith('.py'))) {
     console.log(`DIFFERENT ${repoPath(file)}: ${problem}`);
   }
 }
-const pythonStatus = checkPython(base, pythonFiles);
+const pythonStatus = checkPython(base, pythonFiles, ignoreDocstrings);
 const checked = files.length - pythonFiles.length;
 console.log(`${checked - failures}/${checked} JS/CSS files are the same program`);
 process.exit(failures || pythonStatus ? 1 : 0);

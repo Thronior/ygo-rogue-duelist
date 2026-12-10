@@ -1,4 +1,9 @@
-"""Optional championship encounter and repeat-loop transitions."""
+"""Endless Mode: the loop challenger fight and the move from one loop to the next.
+
+campaign_expansion.py builds the loop challenger's duel from encore_record(); android/mobile_backend.py starts it with
+challenge(); feedback_update.py calls encore_record() and secret_challenge.py reads CHAMPION; mod_modes.py can overwrite FINAL_LOOP, LOOP and
+CURSES_PER_LOOP from a mod's modes.json. In the code the loop challenger fight is called the "encore".
+"""
 
 import json
 from copy import deepcopy
@@ -8,22 +13,27 @@ ROOT = Path(__file__).parent
 from deck_files import read
 import content
 
+# The World Championship opponent (data/champion.json), the challenger of loop 1.
 CHAMPION = read('world-champion-2004', json.loads((ROOT / 'data/champion.json').read_text(encoding='utf8')))
+# Extra strength per loop, in percent (attack, defense) and LP, from data/tuning.json; passives.py shares this dict.
 LOOP = json.loads((ROOT / 'data/tuning.json').read_text(encoding='utf8')).get(
     'loops', {'attack': 100, 'defense': 100, 'lp': 2000}
 )
+# Opponent id of Obelisk the Tormentor, the challenger from loop 2 on (None if the content has no such opponent).
 OBELISK_ID = next(
     (i for i, row in content.TIER_EXCLUSIVE_OPPONENTS.items() if row.get('name') == 'Obelisk the Tormentor'), None
 )
 
 
 def encore_record(run):
+    """The deck record of the loop challenger this run is fighting: Obelisk if chosen, else the champion."""
     if run.get('encore_opponent') == OBELISK_ID and OBELISK_ID is not None:
         return content.opponent_record(0, OBELISK_ID, loop=max(1, int(run.get('loop', 0))))
     return CHAMPION
 
 
 def challenge(g, run):
+    """Starts the loop challenger fight: the run goes back to the 'draft' stage with the challenger as its only route."""
     # A mod mode with "endless": false ends at its last duel (modes.json, mod_modes.py).
     if not __import__('mod_modes').endless_allowed(run):
         raise ValueError('This mode has no Endless Mode.')
@@ -84,6 +94,7 @@ def mark_final(run):
 
 
 def next_loop(g, run):
+    """Starts the next loop after the challenger is beaten: duel round 0, a new shop and routes, boss curses cleared."""
     if run['stage'] != 'complete' or not run.get('encore_won'):
         raise ValueError('Defeat the loop challenger to begin another loop.')
     if final_loop(run):

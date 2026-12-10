@@ -29,7 +29,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-# Every number of the shop weighting a mod may change, by module.
+# Every number of the shop weighting a mod may change, by module name (the constants of that module; tuning in
+# weights.json replaces them at load time by _tune).
 TUNING = {
     'relic_affinity': (
         'BROAD',
@@ -80,6 +81,7 @@ TUNING = {
     ),
     'card_rarity': ('ULTRA_WEIGHT',),
 }
+# Tuning numbers that must stay whole numbers (counts, not weights).
 INTEGERS = {
     'NARROW_HALF',
     'NARROW_FULL',
@@ -90,6 +92,7 @@ INTEGERS = {
     'WEIGHTED_SHOP_SLOTS',
     'CATEGORY_WEIGHTED_SLOTS',
 }
+# weights.json "relic_groups" name -> the set constant of archetype_relics.py it edits.
 GROUPS = {
     'shop_relics': 'SHOP_RELICS',
     'heal_between': 'HEAL_BETWEEN',
@@ -97,8 +100,10 @@ GROUPS = {
     'last_stand': 'LAST_STAND',
     'family': 'FAMILY',
 }
+# Relic theme kinds: broad, common and narrow are the strengths set by BROAD, COMMON and NARROW in relic_affinity.py;
+# set follows a card list instead.
 KINDS = ('broad', 'common', 'narrow', 'set')
-problems = []
+problems = []  # messages for mods whose weights.json could not be read
 _data = None
 
 
@@ -168,11 +173,13 @@ def data():
 
 
 def active():
+    """Whether any mod changes the weighting at all (so callers can skip all the mod work)."""
     d = data()
     return any(d.values())
 
 
 def _tune(module):
+    # Overwrite the module's tuned constants with the mods' numbers.
     name = module.__name__
     for key in TUNING.get(name, ()):
         if key in data()['tuning']:
@@ -205,10 +212,12 @@ def install_affinity(ra):
 
 
 def card_category_specs():
+    """The mods' card_categories entries, by category name."""
     return data()['card_categories']
 
 
 def _filter_test(f):
+    # Build a card test from a weights.json "filter"; all given parts must match (within a part, any value).
     kinds = {k.lower() for k in f.get('kinds') or []}
     races, attrs = set(f.get('races') or []), set(f.get('attributes') or [])
     names = [n.lower() for n in f.get('name_has') or []]
@@ -218,6 +227,7 @@ def _filter_test(f):
         for k in ('level_min', 'level_max', 'atk_min', 'atk_max', 'def_min', 'def_max')
         if f.get(k) is not None
     ]
+    # EDOPro TYPE_* flags by the names mods use (TYPE_MONSTER 0x1, TYPE_SPELL 0x2, TYPE_TRAP 0x4, ...).
     BITS = dict(
         monster=1,
         spell=2,
@@ -249,6 +259,7 @@ def _filter_test(f):
         if attrs and c.get('attribute') not in attrs:
             return False
         for k, v in bounds:
+            # Level, ATK and DEF only exist on monsters.
             if not t & 1:
                 return False
             field = {'level': 'level', 'atk': 'atk', 'def': 'defense'}[k.split('_')[0]]
@@ -264,7 +275,7 @@ def _filter_test(f):
     return test
 
 
-_tests = {}
+_tests = {}  # category -> its compiled filter test
 
 
 def member(cid_tag, c, game_has):
@@ -283,10 +294,11 @@ def member(cid_tag, c, game_has):
     return game_has
 
 
-_sets = {}
+_sets = {}  # (category, field) -> frozenset of ids, cached
 
 
 def _set(tag, field):
+    # Card ids of a category's "add" / "remove" / "cards" list.
     k = (tag, field)
     if k not in _sets:
         _sets[k] = frozenset(data()['card_categories'][tag].get(field) or ())
@@ -368,6 +380,7 @@ def theme_lists(lists):
 
 
 def _members_direct(tag, g):
+    # Cards in a category by the game's own tests (no "relic:" lists).
     import relic_affinity as ra
 
     if tag.startswith('set:'):
@@ -376,10 +389,12 @@ def _members_direct(tag, g):
 
 
 def kind_of(tag):
+    """The mod's "kind" for a category (broad, common or narrow), or None to keep the game's."""
     return data()['card_categories'].get(tag, {}).get('kind')
 
 
 def ceiling_of(tag):
+    """The mod's "ceiling" for a category, or None to keep the game's."""
     v = data()['card_categories'].get(tag, {}).get('ceiling')
     return None if v is None else float(v)
 
@@ -405,6 +420,7 @@ def install_relics(ar):
 
 
 def has_relic_theme(key):
+    """Whether a mod gave this relic its own themes (even an empty list)."""
     return key in data()['relic_themes']
 
 
@@ -425,11 +441,13 @@ def loadout_relics(table):
 
 # ---- shop_rewards, card_rarity ------------------------------------------------------------------------------------------
 def install_shop(sr):
+    """Called at the end of shop_rewards.py: apply the tuning numbers."""
     if active():
         _tune(sr)
 
 
 def install_rarity(cr):
+    """Called at the end of card_rarity.py: apply the tuning numbers and the mods' card weights."""
     if active():
         _tune(cr)
         cr.MOD_WEIGHTS.update(data()['card_weights'])

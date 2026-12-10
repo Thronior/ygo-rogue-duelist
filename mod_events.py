@@ -20,17 +20,24 @@ import json, random, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# Base of the duel hints a mod event sends (HINT + mod index * 1000 + event index); duel.js reads this range, so the
+# number must not change. At most 1000 events per mod fit in one mod's slice.
 HINT = 3800000000000
+# The "on" moments that run inside the duel engine (as Lua); the others are run by the client or the campaign.
 DUEL_ONS = ('turn_start', 'lp_below', 'card_played', 'monster_destroyed')
+# The keys of a "do" that give the player something (apply_rewards handles each); an action with none is only cosmetic.
 REWARD_KEYS = ('coins', 'heal', 'relic', 'relic_choice', 'cards', 'pack', 'curse', 'remove_relic', 'remove_card')
+# Keys of an in-duel action (_duel_actions): life points, ATK/DEF boost, cards drawn, and relic-block effects.
 DUEL_KEYS = ('lp', 'atk', 'def', 'draw', 'blocks')
-USES_PER_TURN = 20
+USES_PER_TURN = 20  # safety cap: one in-duel event fires at most this often per turn (stops endless trigger loops)
+# Caches of the mods' files, filled on first use (the mod list does not change while the game runs).
 _events = None
 _options = None
-_depth = 0
+_depth = 0  # how deep apply_rewards is inside a pack_opened rule (see the guard there)
 
 
 def _read(name, default):
+    """A JSON file written by the mod merger in the mods/ folder, or `default` when missing or broken."""
     path = ROOT / 'mods' / name
     try:
         return json.loads(path.read_text(encoding='utf8')) if path.exists() else default
@@ -39,6 +46,7 @@ def _read(name, default):
 
 
 def _problem(text):
+    """Adds a message (once) to the mod problem list the player sees in the Mods window."""
     import mod_hooks
 
     if text not in mod_hooks.problems:
@@ -46,6 +54,7 @@ def _problem(text):
 
 
 def events_files():
+    """All mods' event entries (mods/events.json); empty when no mod is on."""
     global _events
     if _events is None:
         import mod_hooks
@@ -56,6 +65,7 @@ def events_files():
 
 # ---- Mod options (mod.json "options") -------------------------------------------------------------------------------
 def options():
+    """{mod id: {option id: value}} as the player set them in the Mod Manager."""
     global _options
     if _options is None:
         import mod_hooks
@@ -75,11 +85,13 @@ def _mod_id(mod):
 
 
 def option_value(mod, option):
+    """One mod option's current value, or None when it was never set."""
     return options().get(_mod_id(mod), {}).get(str(option))
 
 
 # ---- Conditions (item 14) -------------------------------------------------------------------------------------------
 def _number(spec, value):
+    """Matches a number against a condition: {min, max} range, a list of allowed values, or one exact value."""
     if isinstance(spec, dict):
         return spec.get('min', value) <= value <= spec.get('max', value)
     if isinstance(spec, list):
@@ -88,11 +100,13 @@ def _number(spec, value):
 
 
 def _deck(run):
+    """Card ids of the run's deck: run['selected'] holds indexes into the card pool, run['pool']."""
     pool = run.get('pool') or []
     return [pool[i] for i in run.get('selected') or [] if 0 <= i < len(pool)]
 
 
 def _achievement_done(ref, profile):
+    """Whether the achievement with this id (or a mod's "<mod>:<id>") is done; mods' achievements are looked up first."""
     import mod_hooks
 
     ref = str(ref)
@@ -135,6 +149,7 @@ def holds(cond, run, mod=None):
         if 'counter' in cond:
             spec = cond['counter'] if isinstance(cond['counter'], dict) else {'name': cond['counter'], 'min': 1}
             name = str(spec.get('name', ''))
+            # A mod counter is the profile's lifetime count (key 'mod:<name>') plus this run's own count (run['mod_counts']).
             value = int(profile.get('mod:' + name, 0) or 0) + int((run.get('mod_counts') or {}).get(name, 0))
             if not _number({k: v for k, v in spec.items() if k in ('min', 'max')} or {'min': 1}, value):
                 return False
@@ -180,6 +195,7 @@ def _remove_card(run, cid):
 
 
 def _list(value):
+    """Mod data may give one value or a list: always a list."""
     return value if isinstance(value, list) else [value]
 
 
@@ -199,6 +215,7 @@ def apply_rewards(run, do, rng=None, skip=(), mod=''):
     if 'heal' in do and 'heal' not in skip:
         n = int(do['heal'])
         run['lp'] = int(run.get('lp') or 0) + n if n >= 0 else max(1, int(run.get('lp') or 0) + n)
+    # challenge_level -1 is Easy mode, which gives no relics, so relic rewards are skipped there.
     if run.get('challenge_level') != -1:
         import campaign as g
 
@@ -254,7 +271,8 @@ def apply_rewards(run, do, rng=None, skip=(), mod=''):
 
 
 def _find(ref):
-    """(the event or menu item, the mod's entry) for a reference from the client, or (None, None)."""
+    """(the event or menu item, the mod's entry) for a reference from the client ('event:<mod id>:<n>' or
+    'menu:<mod id>:<menu>:<item>'), or (None, None)."""
     parts = str(ref).split(':')
     for entry in events_files():
         if len(parts) >= 3 and parts[1] == entry.get('id'):
@@ -352,6 +370,7 @@ def route_moment(run, when, rng=None):
 
 # ---- In-duel events (items 12 and 13) -------------------------------------------------------------------------------
 def _side(value, default='any'):
+    """A mod's "whose" as a Lua player number text: you = '0' (the human), opponent = '1', anyone = None."""
     return {'you': '0', 'opponent': '1', 'any': None, 'each': None}.get(value or default, None)
 
 
@@ -388,6 +407,7 @@ def _triggers(e):
 
 
 def _duel_actions(actions):
+    """Lua lines for an in-duel event's actions. `p` is the player they happen to (0 = you, 1 = opponent)."""
     import mod_relic_blocks as mrb
 
     out = []
@@ -417,6 +437,7 @@ def _duel_actions(actions):
 
 
 def _turn_lua(spec):
+    """Lua condition for the "turn" condition: a {min, max} range, a list of turn numbers, or one turn number."""
     if isinstance(spec, dict):
         parts = [
             f'Duel.GetTurnCount()>={int(spec["min"])}' if 'min' in spec else '',
@@ -454,6 +475,8 @@ def event_lua(e, hint):
             f'local e{i}=Effect.GlobalEffect() e{i}:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e{i}:SetCode({code}) '
             f'e{i}:SetCondition(c{i}) e{i}:SetOperation(op) Duel.RegisterEffect(e{i},0)'
         )
+    # Lua flags: used = already fired (one-shot events); armed = lp_below may fire again after LP goes back above the
+    # limit; busy = ignores events caused by this event's own actions; uses/use_turn = count against USES_PER_TURN.
     once = 'false' if repeat else 'used'
     return (
         f'do local used,armed,busy,uses,use_turn=false,true,false,0,-1 '
@@ -523,6 +546,7 @@ _curses = None
 
 
 def curse_specs():
+    """Cached _curse_specs(): ([(level, spec)], {opponent id: [curses]})."""
     global _curses
     if _curses is None:
         _curses = _curse_specs()

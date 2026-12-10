@@ -1,12 +1,17 @@
-"""Unlock-only device sync (duelists, achievements, card sleeves, challenge levels, secret unlocks); never transfers runs, collections, or device statistics."""
+"""Unlock-only device sync (duelists, achievements, card sleeves, challenge levels, secret unlocks); never transfers runs, collections, or device statistics.
+
+The page calls dispatch() through the mobile backend (android/mobile_backend.py); the online progress Worker
+(multiplayer/cloudflare/progress.mjs) stores the exported data between devices."""
 
 import storage
 from content import PLAYABLE_IDS
 
+# Profile flags (all true/false) that sync between devices.
 FLAGS = ('gallery_unlocked', 'relicless_unlocked', 'cpu_viewer_unlocked', 'shadow_betting_unlocked', 'sleeves_all')
 
 
 def export():
+    """Return this device's syncable unlocks as characters, achievements, levels (0-6 per duelist) and flags."""
     import achievement_model
 
     p = storage.profile()
@@ -23,6 +28,7 @@ def export():
 
 
 def merge(data):
+    """Add the unlocks in data (an export() dict from another device) to this profile, never removing any; returns export()."""
     if not isinstance(data, dict):
         raise ValueError('Invalid unlock data')
     p = storage.profile()
@@ -53,6 +59,8 @@ def merge(data):
 
 
 def dispatch(action, value):
+    """Run one sync action: 'read', 'merge' (value = unlock data), 'link' (value = group and token) or 'unlink'."""
+    # device-sync.json holds the group and token that link this device to its sync group.
     path = storage.ROOT / 'device-sync.json'
     if action == 'read':
         return dict(link=storage.read(path, {}) or {}, progress=export())

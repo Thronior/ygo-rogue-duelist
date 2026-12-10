@@ -3,10 +3,14 @@
 A code is three digits, the duelist's short name, "lvl" and the level 0-6: 521joeylvl6 gives Joey Wheeler a Level 6
 clear. The digits are fixed for each duelist and level and look random, so knowing one code does not give the others.
 `python -B debug_codes.py` prints the whole list.
+
+android/mobile_backend.py runs the debug-code box: parse() and apply() for level codes, give_relic() for "relic:" codes
+and cheat_run() for the cheat menu.
 """
 
 import hashlib, re
 
+# Duelist id -> the short name used inside the codes (a duelist missing here has no code).
 NAMES = {
     0: 'yamiyugi',
     1: 'kaiba',
@@ -48,14 +52,17 @@ NAMES = {
 BY_NAME = {name: character for character, name in NAMES.items()}
 # Chosen so that Joey's Level 6 code is the user's example, 521joeylvl6.
 SALT = 'bae3997ce73adf8a'
+# <3 digits><name>lvl<0-6>, e.g. 521joeylvl6.
 PATTERN = re.compile(r'(\d{3})([a-z]+)lvl([0-6])')
 
 
 def digits(name, level):
+    """The three digits of a code: a salted hash of the duelist's name and the level."""
     return '%03d' % (int(hashlib.sha256(f'{SALT}:{name}:{level}'.encode()).hexdigest(), 16) % 1000)
 
 
 def code(character, level):
+    """The full code for a duelist id and a level 0-6."""
     return digits(NAMES[character], level) + NAMES[character] + 'lvl' + str(level)
 
 
@@ -78,7 +85,7 @@ def apply(profile, character, level):
     return levels[str(character)]
 
 
-RELIC_PREFIX = 'relic:'
+RELIC_PREFIX = 'relic:'  # a debug code that starts like this is a give_relic request
 
 
 def give_relic(run, wanted):

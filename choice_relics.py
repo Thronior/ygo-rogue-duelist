@@ -2,6 +2,10 @@
 
 Pending choices live on the run (relic_offer/relic_picks, card_picks, name_change_picks, weight_picks), so a reload
 or another device shows the same prompt until it is answered.
+
+android/mobile_backend.py calls choose_relic, reroll_relic, pick_card, change_name and choose_weight for the matching
+client actions ('relic-pick', 'relic-pick-reroll', 'card-pick', 'name-change', 'weight-pick');
+campaign_expansion and relic_fusions queue and clear the choices when the relics are gained or lost.
 """
 
 import json, random
@@ -10,8 +14,10 @@ import approved_relics as ar
 import archetype_relics
 
 ANCIENT_TREASURE = 190000050  # The 50-coin card stays exclusive to the All Spells pack.
+# Relic keys counted as very rare (not used inside this module; tests read it).
 VERY_RARE = ('almighty', 'the_creator', 'dimensional_rift')
-# relic: (run field, Lua toss kind, legal faces, how many plain faces the chosen one counts as)
+# relic: (run field the chosen face is saved in, Lua toss kind, legal faces, how many plain faces the chosen one counts
+# as: the chosen face is that many times as likely, see weight_script)
 WEIGHTED = {
     'weighted_coins': ('weighted_coin', 'coin', (0, 1), 2),
     'weighted_dice': ('weighted_die', 'dice', (1, 2, 3, 4, 5, 6), 3),
@@ -19,6 +25,7 @@ WEIGHTED = {
 
 
 def archetypes():
+    """The archetype rows (name, setcode, ...) from data/archetypes.json; Name Changer's choices are taken from it."""
     return json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
 
 
@@ -44,6 +51,7 @@ def relic_pool(run, exclude=()):
 
 
 def _offer(run, rng, exclude=()):
+    # Sets run['relic_offer'] to 3 sampled relics with one reroll; with nothing left to offer, the pending picks are dropped.
     pool = relic_pool(run, exclude)
     run['relic_offer'] = (
         {'options': archetype_relics.sample(pool, min(3, len(pool)), run, rng), 'rerolls_left': 1} if pool else None
@@ -53,12 +61,14 @@ def _offer(run, rng, exclude=()):
 
 
 def queue_relic_pick(run, rng=random):
+    """Relic Picker was gained: one more pick is owed, and an offer is made if none is showing."""
     run['relic_picks'] = run.get('relic_picks', 0) + 1
     if not run.get('relic_offer'):
         _offer(run, rng)
 
 
 def choose_relic(run, key, rng=random):
+    """The player took relic `key` from the offer; gives it and shows the next offer if more picks are owed."""
     import campaign as g
 
     offer = run.get('relic_offer')
@@ -73,6 +83,7 @@ def choose_relic(run, key, rng=random):
 
 
 def reroll_relic(run, rng=random):
+    """Replaces the current offer with new relics (each pick has one reroll)."""
     offer = run.get('relic_offer')
     if not offer or offer['rerolls_left'] <= 0:
         raise ValueError('No Relic Picker reroll remains.')
@@ -84,6 +95,7 @@ def reroll_relic(run, rng=random):
 
 
 def pick_card(run, cid):
+    """Card Picker: adds any card `cid` to the run's pool (counts as a purchase) and uses up one pick."""
     import campaign as g
 
     cid = int(cid)
@@ -101,6 +113,7 @@ def pick_card(run, cid):
 
 
 def change_name(run, setcode):
+    """Name Changer: records the chosen archetype `setcode` in run['name_changes'] and uses up one pick."""
     setcode = int(setcode)
     if run.get('name_change_picks', 0) <= 0:
         raise ValueError('No Name Changer choice is waiting.')
@@ -113,10 +126,12 @@ def change_name(run, setcode):
 
 
 def queue_weight_pick(run, key):
+    """A weighted coin or die relic (key) was gained: the player must now choose its favoured face."""
     run.setdefault('weight_picks', []).append(key)
 
 
 def choose_weight(run, face):
+    """Answers the first waiting weighted-relic prompt: coin face 0 or 1, die face 1 to 6."""
     face = int(face)
     if not run.get('weight_picks'):
         raise ValueError('No weighted relic choice is waiting.')
@@ -129,12 +144,14 @@ def choose_weight(run, face):
 
 
 def clear_weight(run, key):
+    """The weighted relic was lost: forget its chosen face and any prompt still waiting."""
     run.pop(WEIGHTED[key][0], None)
     if key in run.get('weight_picks', []):
         run['weight_picks'].remove(key)
 
 
 def weight_script(run):
+    """Lua lines for the duel start that tell the engine the chosen faces of the owned weighted relics."""
     lines = []
     for key, (field, kind, _, share) in WEIGHTED.items():
         if ar.has(run, key) and run.get(field) is not None:

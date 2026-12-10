@@ -1,6 +1,13 @@
-"""Approved September relics. Cursed IDs are never stocked as regular artifacts."""
+"""The regular relics and the shadow relics (code name: cursed) approved since September, plus the rules that read them.
 
-# id, name, price, rules text, illustration
+REGULAR and CURSED are the relic tables; install() puts them into content.py's ARTIFACTS. The functions below answer
+questions about a run's relics for the rest of the campaign: has()/copies() for ownership, minimum()/copy_limit() for
+deck-building rules, price()/rewards() for the shop and coin payouts, opening()/first() for the duel start, and eligible()
+for which shadow relics may be offered. Callers are campaign_expansion.py, tag_campaign.py, boss_selection.py,
+archetype_relics.py, passives.py and draft_relics.py. Cursed IDs are never stocked as regular artifacts.
+"""
+
+# id, name, price, rules text, illustration (the name of the card whose picture the relic uses)
 REGULAR = [
     (
         'solemn_relic',
@@ -421,6 +428,8 @@ REGULAR = [
         'Harpie Lady',
     ),
 ]
+# number, id (the relic's key is 'cursed_' + id), name, rules text, illustration (a card name); install() ignores the
+# number
 CURSED = [
     (
         1,
@@ -789,6 +798,7 @@ CURSED = [
 from relics_dec9b import CURSED as _DEC9B_CURSED, CURSED_PARTS as _DEC9B_PARTS
 
 CURSED += _DEC9B_CURSED
+# Keys of all shadow relics.
 CURSED_IDS = tuple('cursed_' + r[1] for r in CURSED)
 # How the shadow relic screen splits a relic into its upside and drawback, where the rules text alone does not
 # split cleanly. Other relics split at ", but" or after their first sentence (experience-ui.js cursedParts).
@@ -852,6 +862,7 @@ CURSED_PARTS = {
 
 
 def install(artifact):
+    """Adds every relic of REGULAR and CURSED to content.ARTIFACTS; their effect kind is 'approved_<id>'."""
     for key, name, price, text, art in REGULAR:
         artifact(key, name, price, text, art, 'approved_' + key, 0, 'economy')
     for number, key, name, text, art in CURSED:
@@ -863,6 +874,7 @@ REMOVED = frozenset({'purse', 'cursed_shared_hex', 'cursed_champions_burden', 'o
 
 
 def drop_removed(run):
+    """Takes REMOVED relics out of a loaded run: owned, in the shop, the Magic Mirror copy and the starting relic."""
     run['artifacts'] = [a for a in run.get('artifacts', []) if a not in REMOVED]
     run['cursed_artifacts'] = [a for a in run.get('cursed_artifacts', []) if a not in REMOVED]
     run['shop'] = [
@@ -879,6 +891,10 @@ REPLACED = set()
 
 
 def has(run, key):
+    """Whether the run's duels count this relic: owned, copied by Magic Mirror or carried by another owned relic.
+
+    False in Challenge Level -1 runs (no relics) and for relics a mod replaced.
+    """
     if run.get('challenge_level') == -1 or key in REPLACED:
         return False
     if key in run.get('artifacts', []) or run.get('mirror_copy') == key:
@@ -889,20 +905,24 @@ def has(run, key):
 
 
 def encounter_key(run):
+    """'<loop>:<round>': one shop visit or encounter, used to count once-per-encounter free uses."""
     return str(run.get('loop', 0)) + ':' + str(run.get('round', 0))
 
 
 def free_use(run, relic, kind):
+    """Whether `relic` (Dice Jar, Cyber Jar) still has its free `kind` use (shop, reveal, boss) this encounter."""
     return has(run, relic) and run.get('jar_' + kind + '_used') != encounter_key(run)
 
 
 def use_free(run, kind):
+    """Spends the free `kind` use for this encounter."""
     run['jar_' + kind + '_used'] = encounter_key(run)
 
 
 # Cursed Restock (2026-11-12): 2 free rerolls in each shop, counted per encounter like Dice Jar's, and one purchase per
 # stock. Greed's free relic is not a purchase.
 def restock_free_left(run):
+    """Free rerolls Cursed Restock still gives in this shop (2 per copy per encounter)."""
     if not has(run, 'cursed_cursed_restock'):
         return 0
     used = run.get('restock_rerolls') or {}
@@ -914,6 +934,7 @@ def restock_free_left(run):
 
 
 def use_restock_free(run):
+    """Counts one more Cursed Restock free reroll for this encounter."""
     used = run.get('restock_rerolls') or {}
     run['restock_rerolls'] = {
         'at': encounter_key(run),
@@ -922,6 +943,7 @@ def use_restock_free(run):
 
 
 def restock_locked(run, item):
+    """True when Cursed Restock's one-purchase limit has been used up and this shop item can no longer be bought."""
     return (
         bool(run.get('restock_bought'))
         and has(run, 'cursed_cursed_restock')
@@ -938,6 +960,7 @@ def self_lp_lost(run, events):
 
 
 def copies(run, key):
+    """How many copies of a relic count: owned copies plus 1 for Magic Mirror's copy; 0 at Challenge Level -1."""
     return (
         0
         if run.get('challenge_level') == -1 or key in REPLACED
@@ -946,6 +969,7 @@ def copies(run, key):
 
 
 def minimum(run):
+    """The smallest Main Deck the run may play: 20, +10 for every 3 duels (each boss) up to 40, then 40 in every later loop, changed by relics."""
     from content import BOSS_EVERY, fixed_deck
 
     if fixed_deck(run):
@@ -1031,10 +1055,12 @@ CONSUMED_RELICS = ('relic_picker', 'card_picker')
 # The opening hand can go down to 0 cards (user, 2026-11-11), like the hand size limit.
 # Set It Up (2026-12-09): 3 cards smaller; its chosen card comes from the Deck at the start of the Duel (relics_dec9b).
 def opening(run, normal):
+    """The opening hand size: `normal` minus relic penalties, never below 0."""
     return max(0, normal - copies(run, 'cursed_premature_triumph') - 3 * copies(run, 'cursed_set_it_up'))
 
 
 def first(run, random_first):
+    """Who goes first (0 = the player, 1 = the opponent): Blind Fortune forces 1, Premature Triumph forces 0, else the coin toss."""
     reconcile_turn_order(run)
     if has(run, 'cursed_blind_fortune'):
         return 1
@@ -1044,14 +1070,17 @@ def first(run, random_first):
 
 
 def heal_scale(run):
+    """Multiplier on after-duel healing: Undying Legion halves it for each copy."""
     return 0.5 ** copies(run, 'undying_legion')
 
 
 def can_heal(run, between=False):
+    """Whether healing is allowed; `between` is healing between duels, which Glass Treasury also stops."""
     return not has(run, 'cursed_zombies_bargain') and not (between and has(run, 'cursed_glass_treasury'))
 
 
 def price_mult(run):
+    """The shop-wide price multiplier from relics (discounts below 1, markups above 1)."""
     return (
         (0.5 ** copies(run, 'cursed_wounded_merchant'))
         * (1.15 ** copies(run, 'cursed_rusted_compass'))
@@ -1060,6 +1089,7 @@ def price_mult(run):
 
 
 def price(run, kind, value):
+    """A shop price after relics; `kind` is 'single' or 'pack' (some relics only change one of them). At least 1 coin."""
     mult = price_mult(run)
     if kind == 'single':
         mult *= 1.5 ** copies(run, 'cursed_cursed_refund') * 0.6 ** copies(run, 'cursed_black_market_seal')
@@ -1069,6 +1099,7 @@ def price(run, kind, value):
 
 
 def eligible(run, key):
+    """Whether a shadow relic may be offered to this run now (removed, locked by a mod, or unusable in this run: False)."""
     if key in REMOVED or key in run.get('blocked_cursed', []):
         return False
     # Shadow relics a mod locks behind an achievement (mod_unlocks.py) and its "never_for" duelists (mod_shop.py).
@@ -1135,6 +1166,7 @@ def eligible(run, key):
 
 
 def rewards(run, events, boss):
+    """Extra coins won by relics after a duel: {line name: coins}. `events` are the duel's client events."""
     out = {}
     for key, name in [('loaded_purse', 'Loaded Purse'), ('blind_fortune', 'Blind Fortune')]:
         if has(run, 'cursed_' + key):
@@ -1168,6 +1200,7 @@ def rewards(run, events, boss):
 
 
 def reconcile_turn_order(run):
+    """Blind Fortune and Premature Triumph cancel each other: only the newest of the two stays."""
     pair = {'cursed_blind_fortune', 'cursed_premature_triumph'}
     found = [a for a in run.get('artifacts', []) if a in pair]
     if not found:
@@ -1196,6 +1229,7 @@ def mirror_view(run):
 
 
 def _seal_hash(text):
+    """32-bit FNV-1a hash; feedback-ui.js sealPick must compute the same value."""
     h = 0x811C9DC5
     for b in text.encode('utf8'):
         h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF

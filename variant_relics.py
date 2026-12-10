@@ -1,5 +1,14 @@
-"""Distinct starting relics for alternate character playstyles."""
+"""Distinct starting relics for alternate character playstyles.
 
+ROWS lists the relics; install() registers them with content.artifact() (called from content.py) under the ids
+`variant_<key>`, and effect() turns each one into the Lua that the duel's passives script runs
+(artifact_effects.py calls it). coins() pays the Fusion Dividend relic's coins after a duel (campaign_expansion).
+Relic keys are saved in runs, so they stay even where the shown name was changed later (for example key
+`machine_foundry` is shown as "Fusion Dividend").
+"""
+
+# One row per relic: (key, shown name, shop price in coins, effect text in card wording, name of the card whose art the
+# relic uses, card-type filter the shop/offer logic uses to match it to decks: a monster Type, "LV", or '' for none).
 ROWS = [
     (
         'chitin_carapace',
@@ -153,7 +162,7 @@ ROWS = [
         'Reptile',
     ),
 ]
-METALMORPH = 68540058
+METALMORPH = 68540058  # Metalmorph (added to the Deck by campaign_expansion when Metal Coating is owned)
 MOTH_TOKEN = 190000057  # data/custom-tokens.json
 SANCTUARY = 56433456  # The Sanctuary in the Sky
 PARACIDE = 27911549  # Parasite Paracide (27911550 in data/cards.json is its alternate art)
@@ -171,6 +180,8 @@ FIELD_TYPES = {
 }  # Jurassic World
 
 
+# The Lua builders below return script text for the duel; {race}, {MOTH_TOKEN} etc. are filled in with f-strings, so
+# literal Lua braces are doubled ({{ }}) inside them.
 def second_attack(race='RACE_DINOSAUR'):
     """Stampede (and Pack of Tyrants): once per turn, the attacker that destroyed an opponent's monster by battle attacks again,
     with Duel.ChainAttack as cards that "can make a second attack in a row" do (Titan's Charge's pattern). The turn is spent
@@ -251,11 +262,13 @@ Duel.RegisterEffect(e,0) end'''
 
 
 def install(artifact):
+    """Registers every ROWS relic. The extra arguments are: effect kind 'variant_<key>', amount 0, tag 'offense'."""
     for key, name, price, text, art, filter in ROWS:
         artifact(key, name, price, text, art, 'variant_' + key, 0, 'offense', filter)
 
 
 def effect(kind):
+    """The Lua script of relic kind 'variant_<key>', or None when `kind` is not one of these relics."""
     if not kind.startswith('variant_'):
         return None
     from approved_relic_effects import stat, event
@@ -378,7 +391,8 @@ e:SetOperation(function(e) e:Reset() local tc=Duel.CreateToken(0,PARACIDE) Duel.
     if key == 'swordsman_oath':
         return stat('EFFECT_UPDATE_ATTACK', 400, 'c:IsSetCard(SET_LV)')
     if key == 'static_coil':
-        # Shared label prevents mirrored copies from triggering one another forever.
+        # Shared label prevents mirrored copies from triggering one another forever (937202 is just a unique number for
+        # this relic: the damage this relic deals carries it, and the condition ignores damage that carries it).
         return event(
             'EVENT_DAMAGE',
             'Duel.Damage(1,200,REASON_EFFECT)',
@@ -438,6 +452,7 @@ e:SetOperation(function(e) e:Reset() if Duel.IsExistingMatchingCard(Card.IsCode,
 
 
 def coins(run, events):
+    """Coins from Fusion Dividend after a duel: 30 per 'fusion_dividend' event (emitted by the relic's script)."""
     # Each owned copy emits a hint for each genuine Fusion Summon, not revival.
     import approved_relics
 

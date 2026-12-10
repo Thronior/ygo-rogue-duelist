@@ -1,11 +1,17 @@
-"""Shared, finite, small duel milestones. No character ID changes the payout."""
+"""Shared, finite, small duel milestones. No character ID changes the payout.
+
+Turns a duel's recorded events (summons, activations, damage, turns ...) into numbers (metrics) and those into the coin
+bonuses the after-duel list pays (score) and the in-duel bonus list shows (progress). campaign_expansion.py calls it
+after a duel; mod_feats.py adds the mods' own feats to the same list; build_android.py exports RULES to the page."""
 
 from collections import Counter
 
+# One row per coin bonus: (metric name, threshold the metric must reach, label shown to the player, coins).
 RULES = []
 
 
 def tiers(metric, label, steps):
+    """Add one RULES row per (threshold, coins) step, labelled '<label>: <threshold>+'."""
     for threshold, coins in steps:
         RULES.append((metric, threshold, f'{label}: {threshold:,}+', coins))
 
@@ -66,6 +72,7 @@ for metric, label, coins in [
 ]:
     RULES.append((metric, 1, label, coins))
 # Reproducible calibration from the 100-duel audit; unseen events keep a bounded reward.
+# data/reward-rarity.json can override a rule's coins by its label.
 from pathlib import Path
 import json
 
@@ -170,10 +177,14 @@ def secret_metrics(m, e, by_id, run):
 
 
 def metrics(run, events, by_id):
+    """Count what happened in a duel from its event list; returns a Counter of metric name -> number.
+
+    by_id maps card id to card record. Yes/no metrics are 1 or 0 and may be missing (Counter gives 0)."""
     m = Counter()
     summoned = set()
     races = set()
     attrs = set()
+    # True once the page sent its 'duel_metrics' summary; turn and no-damage bonuses need it.
     known = False
     spell_names = set()
     trap_names = set()
@@ -200,9 +211,11 @@ def metrics(run, events, by_id):
                 m['high_level'] += card['level'] >= 5
                 m['low_level'] += 1 <= card['level'] <= 3
                 m['level_eight'] += card['level'] >= 8
+                # EDOPro TYPE_ bits: 0x10 Normal, 0x20 Effect, 0x40 Fusion, 0x80 Ritual.
                 for key, mask in [('normal_monsters', 16), ('effect_monsters', 32), ('fusion', 64), ('ritual', 128)]:
                     m[key] += bool(typ & mask)
         elif kind == 'activate':
+            # TYPE_ bits: 1 monster, 2 spell, 4 trap.
             if typ & 1:
                 m['effects'] += 1
                 effect_names.add(card['id'])
@@ -214,6 +227,7 @@ def metrics(run, events, by_id):
                 m['traps'] += 1
                 trap_names.add(card['id'])
             if typ & 6:
+                # Spell/Trap subtypes: 0x10000 Quick-Play, 0x20000 Continuous, 0x40000 Equip, 0x80000 Field, 0x100000 Counter.
                 for key, mask in [
                     ('quick_spells', 0x10000),
                     ('equip', 0x40000),
@@ -256,6 +270,7 @@ def metrics(run, events, by_id):
         no_summons=int(m['summons'] == 0 and m['monster_sets'] == 0),
         effect_win=int(m['effect_damage'] > 0),
     )
+    # Cards of the opening hand, so 'draws' counts only cards drawn beyond it (the 'rulebook' and 'eye' relics change its size).
     opening = (1 if 'rulebook' in run.get('artifacts', []) else 5) + (1 if 'eye' in run.get('artifacts', []) else 0)
     m['draws'] = max(0, m['draw'] - opening)
     m['untouched'] = int(known and m['damage_taken'] == 0)
@@ -274,6 +289,7 @@ def metrics(run, events, by_id):
     m['destroyed_total'] = m['battle_destroy'] + m['destroy']
     m['unique_activations'] = len(spell_names | trap_names | effect_names)
     battle = max(0, m['damage'] - m['effect_damage'])
+    # Every third duel is a boss (round is counted from 0).
     boss = (run.get('round', 0) + 1) % 3 == 0
     conditions = {
         'battle_and_effect': battle > 0 and m['effect_damage'] > 0,
@@ -363,7 +379,8 @@ VICTORY_ONLY = {
 
 
 def pace_penalty(turns, turn_offset=0):
-    """Continuous brackets: 7/turn after 10, 12/turn after 20, then +3 each decade."""
+    """Continuous brackets: 7/turn after 10, 12/turn after 20, then +3 each decade. Returns coins to subtract; turn_offset is 1
+    when the player went second."""
     turns = int(turns)
     offset = int(bool(turn_offset))
     extra = max(0, turns - 10 - offset)
@@ -372,6 +389,7 @@ def pace_penalty(turns, turn_offset=0):
 
 
 def progress(run, events, by_id, victory=False):
+    """Bonuses {label: coins} reached so far; unless victory is True, bonuses that can only be judged at the end are left out."""
     m = metrics(run, events, by_id)
     out = {
         label: coins
@@ -388,6 +406,7 @@ def progress(run, events, by_id, victory=False):
         out['Victory minimum'] = -sum(out.values())
     from custom_cards import coins
 
+    # Each Ancient Treasure event in the duel pays 50 coins (custom_cards.coins).
     bonus = coins(events)
     for i in range(bonus // 50):
         out['Ancient Treasure' + (f' · {i + 1}' if i else '')] = 50
@@ -395,6 +414,7 @@ def progress(run, events, by_id, victory=False):
 
 
 def score(run, events, by_id):
+    """After a won duel: returns (tally {label: coins}, total). The total is at least the 30-coin victory award and at most 400."""
     m = metrics(run, events, by_id)
     tally = {'Victory': 30}
     for metric, threshold, label, coins in RULES:

@@ -1,5 +1,12 @@
 """Deck-based relic and card weighting: which relics a Deck can use (details), theme chances, single-card and category
-weights. Relic offer weights themselves live in archetype_relics.offer_weights."""
+weights. Relic offer weights themselves live in archetype_relics.offer_weights.
+
+How it fits together: the "Deck" here is the run's selected cards (deck_cards). Every card gets tags (card_tags: Type,
+Attribute, Level, Spirit, burn, heal...). A relic names the tags it likes (RULES, EXTRA_RULES), so the more of them the
+Deck holds, the better its chance. archetype_relics, shop_rewards and campaign_expansion call into this when they
+build shops, relic offers and the encounter screen. The ceilings come from data/*.json files written by the build
+(write_ceilings), so phones never scan every card at start.
+"""
 
 import re
 from collections import Counter
@@ -16,6 +23,7 @@ import json
 
 
 def write_ceilings():
+    """Build step: writes the card-tag ceilings, category ceilings and theme card lists to their data/*.json files."""
     CARD_CEILINGS_FILE.write_text(
         json.dumps(compute_card_ceilings(), indent=0) + chr(10), encoding='utf8', newline=chr(10)
     )
@@ -31,10 +39,12 @@ def write_ceilings():
 # a feature the Deck lacks makes its relics and singles x0.4 (archetype_relics.DEAD_RELIC).
 # Narrow themes (archetypes and effect tags) count cards rather than deck share (user, 2026-11-13): 2 cards reach half the
 # boost and 5 cards the full boost in a 20-card Deck (1 card a quarter), scaled with the run's Deck minimum (4 and 10 at 40).
+# (Counts are for a 20-card baseline Deck; narrow_progress scales them to the run's real Deck minimum.)
 NARROW_HALF, NARROW_FULL, NARROW_BASE_DECK = 2, 5, 20
 
 
 def narrow_progress(count, run):
+    """0..1 progress of a card-count theme: 0.5 at NARROW_HALF cards, 1.0 at NARROW_FULL (scaled by Deck minimum)."""
     try:
         import approved_relics
 
@@ -53,6 +63,7 @@ TAG_PARTNER = None
 
 
 def tag_partner(run):
+    """In a Tag run: a copy of the teammate's run that shares this run's relics and round; otherwise None."""
     other = TAG_PARTNER
     if other is None or other is run or run.get('history_mode') != 'tag':
         return None
@@ -80,6 +91,7 @@ def team(run):
 
 @contextmanager
 def partnered(other):
+    """Context manager: while inside, `other` is the Tag partner (None leaves the current partner unchanged)."""
     global TAG_PARTNER
     old = TAG_PARTNER
     TAG_PARTNER = other if other is not None else old
@@ -124,9 +136,12 @@ BROAD, COMMON, NARROW = 0.245, 0.175, 0.07
 
 
 def _races(*names):
+    """Tag names for monster Types (a relic's wanted tags look like 'race:Dragon')."""
     return tuple('race:' + name for name in names)
 
 
+# relic key -> (tags the Deck's cards must have, how common that kind of card is: BROAD, COMMON or NARROW). The more matching
+# cards in the Deck, the better the relic's chance (details, theme_chances). EXTRA_RULES below adds more groups.
 RULES = {
     'dragon': (_races('Dragon'), BROAD),
     'mage': (_races('Spellcaster'), BROAD),
@@ -329,7 +344,7 @@ CHAOS_NAMES = frozenset(
 GUARDIAN_NAMES = frozenset(
     {'Guardian Baou', 'Guardian Ceal', 'Guardian Elma', 'Guardian Grarl', "Guardian Kay'est", 'Guardian Tryce'}
 )
-_tags = {}
+_tags = {}  # card id -> frozenset of tags (card_tags cache; random_cards.uninstall clears the entries of randomized cards)
 
 
 def card_tags(c):
@@ -352,6 +367,8 @@ def card_tags(c):
         if level >= 7:
             tags.add('level:7+')
         # Dragon Lord's Decree: Level 7 or higher Dragons (a "level:" tag, so single-card weights skip it).
+        # (Tags also use EDOPro type bits: 0x10 Normal, 0x200 Spirit, 0x400 Union, 0x200000 Flip, 0x40 Fusion, 0x80 Ritual,
+        # 0x400000 Toon, 0x40000 Equip, 0x80000 Field, 0x20000 Continuous, 0x4000 Token; type 4 is a Trap.)
         if level >= 7 and c.get('race') == 'Dragon':
             tags.add('level:7+dragon')
         if kind & 0x10:
@@ -467,8 +484,8 @@ def details(keys, run):
 # they cover a third of all cards and would only add noise.
 CARD_TAG_SKIP = ('level:', 'normal', 'continuous', 'wall', 'high_def', 'graveyard', 'gate_trio', 'guardian', 'chaos')
 NEUTRAL_CARD_CAP = 2.0
-DEAD_CARD = 0.4
-CARD_BOOST_CAP = 10.0
+DEAD_CARD = 0.4  # multiplier for a card/category/relic none of whose features is in the Deck
+CARD_BOOST_CAP = 10.0  # a single's multiplier never exceeds this (also caps the related-cards doubling)
 CARD_CEILINGS_FILE = Path(__file__).parent / 'data/card-tag-ceilings.json'
 try:
     _card_ceilings = {k: float(v) for k, v in json.loads(CARD_CEILINGS_FILE.read_text(encoding='utf8')).items()}
@@ -487,7 +504,7 @@ CARD_EXTRA_SETS = {
     11901678: (RED_EYES,),
     90660762: (RED_EYES,),
 }
-_wtags = {}
+_wtags = {}  # (card id, raw) -> tags (card_weight_tags cache)
 
 
 def card_weight_tags(c, raw=False):
@@ -513,6 +530,7 @@ def card_weight_tags(c, raw=False):
 
 
 def _tag_threshold(tag):
+    """The Deck share (BROAD/COMMON) or card-count rule (NARROW) at which a tag earns its full multiplier."""
     kind = _mod_weights.kind_of(tag) if _mods else None
     if kind:
         return BROAD if kind == 'broad' else COMMON if kind == 'common' else NARROW
@@ -633,10 +651,12 @@ _related_index = None
 
 
 def _inset(setcode, code):
+    """Whether set code `code` belongs to archetype `setcode` (same low 12 bits, and all of its subset bits)."""
     return (code & 0xFFF) == (setcode & 0xFFF) and (code & setcode) == setcode
 
 
 def related_index():
+    """(canonical id per card id, {canonical id: related canonical ids}); built once from the quoted names in card texts."""
     global _related_index
     if _related_index is not None:
         return _related_index
@@ -689,6 +709,7 @@ def related_index():
 
 
 def canonical_id(cid):
+    """The first card id with the same name, so alternate arts count as one card."""
     return related_index()[0].get(cid, cid)
 
 
@@ -730,12 +751,14 @@ except (OSError, ValueError):
 
 
 def _broad_category(key):
+    """Type and Attribute categories are measured against the Deck's share; every other category counts cards."""
     import shop_rewards
 
     return key in shop_rewards.MONSTER_TYPES or key in shop_rewards.ATTRIBUTES
 
 
 def compute_category_ceilings():
+    """{category key: ceiling} for every reward category, from how many cards it covers (archetypes: ARCHETYPE_CEILING)."""
     import math
     import campaign as g, shop_rewards
 
@@ -799,6 +822,7 @@ THEME_DAMPEN = {'level:4': 0.3, 'normal': 0.5, 'attr:DARK+attr:LIGHT': 0.3}
 
 
 def theme_chance(x):
+    """Chance (0..THEME_TOP) for a theme of strength x: THEME_START at x = 1, rising slowly to THEME_TOP."""
     return THEME_START * x if x <= 1 else min(THEME_TOP, THEME_START + (THEME_TOP - THEME_START) * (x - 1))
 
 
@@ -865,6 +889,7 @@ THEMES_FILE = Path(__file__).parent / 'data/relic-theme-cards.json'
 
 
 def compute_theme_card_lists():
+    """{relic key: sorted card ids} for every archetype relic with a member test (the file written by write_ceilings)."""
     import archetype_relics
     import campaign as g
     from content import ARTIFACTS
@@ -881,6 +906,8 @@ def compute_theme_card_lists():
 
 
 def theme_card_lists():
+    """{relic key: frozenset of card ids}: each archetype relic's card list, merged across its archetype family and
+    adjusted by mods; cached."""
     global _lists
     if _lists is not None:
         return _lists
@@ -928,6 +955,7 @@ def theme_card_lists():
     return _lists
 
 
+# Caches of theme_card_lists() (it assigns them when it first runs).
 _lists = None
 _families = None
 

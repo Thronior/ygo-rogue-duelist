@@ -1,4 +1,7 @@
-"""Alternate loadouts share character identity, progress, and booster pools."""
+"""Alternate loadouts share character identity, progress, and booster pools.
+
+A duelist has a main loadout (variant 0), an optional alternate (variant 1) and up to two mod loadouts
+(variants 2 and 3). content.py installs them at start-up; campaign_expansion.py picks the loadout for a run."""
 
 import json
 from pathlib import Path
@@ -10,6 +13,7 @@ MAIN_NAMES = json.loads((Path(__file__).parent / 'data/loadout-names.json').read
 
 
 def install(characters):
+    """Apply loadout names and the alternate loadouts from data/character-variants.json to the characters list."""
     for index, name in MAIN_NAMES.items():
         characters[int(index)]['loadout_name'] = name
     # Pegasus's Ritual loadout is now standard; his alternate is the Toon build.
@@ -30,11 +34,13 @@ def install(characters):
 
 
 def unlocked(profile, index):
+    """True when the alternate loadout (variant 1) of duelist `index` is open for this profile."""
     # Testing Code "alteregos" (debug): every alternate variant is unlocked.
     if profile.get('variants_unlocked'):
         return True
     if int(profile.get('character_levels', {}).get(str(index), -1)) >= DATA['unlock_level']:
         return True
+    # Or: a finished (round 9 or later) Challenge Level -1 run with this duelist counts too.
     return any(
         row.get('character') == int(index)
         and row.get('challenge_level') == -1
@@ -51,12 +57,14 @@ MAX_LOADOUTS = 4
 
 
 def loadout_count(c):
+    """How many loadouts duelist record c has (main + alternate + mod loadouts)."""
     # Variant numbers stay fixed: extra loadouts are 2 and 3 even for a character without an alternate (variant 1).
     extra = len(c.get('extra_loadouts') or [])
     return (2 if c.get('alternate') or extra else 1) + extra
 
 
 def extra_unlocked(profile, index, row):
+    """True when a mod loadout (variant 2 or 3) is open for this profile."""
     # A mod loadout with "unlock" opens with an achievement instead of a Challenge Level (mod_unlocks.py).
     if row.get('unlock'):
         import mod_unlocks
@@ -73,6 +81,7 @@ def extra_unlocked(profile, index, row):
 
 
 def loadout_name(c, variant):
+    """Display name of loadout `variant` of character c, or None when it does not exist."""
     if not variant:
         return c.get('loadout_name', 'Standard')
     if variant == 1:
@@ -82,6 +91,7 @@ def loadout_name(c, variant):
 
 
 def loadout(characters, index, variant, profile):
+    """Return the character record to play for the chosen variant; raises ValueError if unknown or still locked."""
     c = characters[index]
     if not isinstance(variant, int) or isinstance(variant, bool) or not 0 <= variant < loadout_count(c):
         raise ValueError('Unknown character variant.')

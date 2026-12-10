@@ -8,9 +8,13 @@ Anything a mod can lock (duelists, loadouts, relics, packs, sleeves...) takes "u
                               an inline condition: it makes its own achievement row, id "unlock:<kind>:<key>".
 Locked things are not offered; the screens show them locked with the achievement's text (profile['mod_locks'], filled
 by mod_hooks.profile_loaded). Each achievement's reward text lists what it unlocks. API: notes/api-C.md.
+
+Called by unlocks.py (packs), campaign_expansion.py and approved_relics.py (relics in the shop and offers) through
+available(), and by mod_hooks.py and mod_shop.py (registering the locks).
 """
 
 LOCKS = {}  # (kind, key) -> dict(name, unlock, mod, id)
+# What each kind of locked thing is called in the "Unlocks ..." reward text.
 KIND_WORDS = {
     'duelist': 'the duelist',
     'loadout': 'the loadout',
@@ -21,6 +25,7 @@ KIND_WORDS = {
 
 
 def _problem(text):
+    """Records a mod's mistake once for mod_hooks to show the player."""
     import mod_hooks
 
     if text not in mod_hooks.problems:
@@ -53,6 +58,7 @@ def register(kind, key, name, unlock, mod=''):
 
 
 def _mod_rows():
+    """The achievement rows of the enabled mods (empty when mods are off)."""
     import mod_hooks
 
     return mod_hooks._rule_files()['achievements'] if mod_hooks.enabled() else []
@@ -69,11 +75,13 @@ def find_achievement(aid, mod=''):
 
 
 def full_id(aid, mod=''):
+    """The long id "mod:<mod name>:<id>" of a mod achievement; ids it cannot find (game rows) are returned unchanged."""
     row = find_achievement(aid, mod)
     return f"mod:{row['mod']}:{row.get('id', row.get('name'))}" if row else aid
 
 
 def metric_value(metric, profile):
+    """The profile's number for a metric name (0 when missing); "won_as:<duelist>" is 1 if that duelist has won a run."""
     import mod_hooks
 
     metric = str(metric)
@@ -105,6 +113,7 @@ def achievement_done(aid, profile, mod=''):
 
 
 def _text(lock):
+    """The sentence shown on a locked thing: how to unlock it."""
     u = lock['unlock']
     if u.get('metric'):
         return str(u.get('description') or f"Reach {int(u.get('target', 1))} {u['metric']}")
@@ -121,6 +130,7 @@ def _text(lock):
 
 
 def available(kind, key, profile=None):
+    """Whether a thing may be offered: not locked, already unlocked, or its achievement is done (or unknown, so never stuck)."""
     lock = LOCKS.get((str(kind), str(key)))
     if not lock:
         return True
@@ -151,11 +161,13 @@ def _profile():
 
 
 def lock_text(kind, key):
+    """The unlock sentence for a locked thing, or '' when it is not locked."""
     lock = LOCKS.get((str(kind), str(key)))
     return _text(lock) if lock else ''
 
 
 def what(kind, key, lock):
+    """The thing named for a reward line, e.g. "the relic <name>"."""
     return f"{KIND_WORDS.get(kind, kind)} {lock['name']}"
 
 

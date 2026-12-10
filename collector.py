@@ -1,12 +1,19 @@
-"""Collector local save ownership. Server receipts decide elimination and prizes."""
+"""Collector local save ownership. Server receipts decide elimination and prizes.
+
+Ultimate Collector keeps up to 9 duelists in one local file, collector.json. Each duelist is a run imported from a save
+slot, with its card pool, its deck draft and its record. Called from android/mobile_backend.py ('collector-*' actions
+from the Collector screen, collector-ui.js); the online side lives in the rooms Worker."""
 
 import copy, time, uuid
 import storage, content, random_cards
 
 
 def load():
+    """Read collector.json (finishing any interrupted import first) and return its dict {'duelists': [...]}."""
     data = storage.read(storage.ROOT / 'collector.json', {'duelists': []})
     storage.register_collection(data)
+    # An import saves the new duelist, then clears the source slot; 'pending_move' remembers the run in between so a
+    # crash cannot lose it or duplicate it.
     # Complete an interrupted move before either roster can be used again.
     pending = data.get('pending_move')
     if pending:
@@ -19,6 +26,7 @@ def load():
 
 
 def save(data):
+    """Write collector.json."""
     storage.write(storage.ROOT / 'collector.json', data)
 
 
@@ -33,6 +41,9 @@ RUN_OVER = 'This run has ended and cannot be imported. Choose a run that is stil
 
 
 def dispatch(action, value):
+    """Run one Collector action ('list', 'import', 'delete', 'mark', 'draft', 'sync') and return the updated data.
+
+    Raises ValueError with a message the player sees."""
     data = load()
     value = value or {}
     # Card marks (★/✕, card-marks.js) in Ultimate Collector (CITYDRIVER, user 2026-11-24): each duelist keeps the marks of
@@ -65,6 +76,7 @@ def dispatch(action, value):
         name = str(value.get('name', '')).strip()
         if not name or len(name) > 32:
             raise ValueError('Use a duelist name with 1–32 characters.')
+        # Collector slots are numbered 1-9; a slot is taken while its duelist is alive.
         occupied = {d['slot'] for d in data['duelists'] if d['status'] == 'alive'}
         target = int(value['slot'])
         if target not in range(1, 10) or target in occupied:
@@ -72,7 +84,7 @@ def dispatch(action, value):
         marks = {str(k): v for k, v in (source.get('card_marks') or {}).items() if v in (1, -1)}
         duelist = dict(
             id=uuid.uuid4().hex,
-            token=uuid.uuid4().hex + uuid.uuid4().hex,
+            token=uuid.uuid4().hex + uuid.uuid4().hex,  # auth secret sent to the rooms server for this duelist
             slot=target,
             name=name,
             character=source['character'],
@@ -85,6 +97,7 @@ def dispatch(action, value):
             card_marks=marks,
         )
         data['duelists'].append(duelist)
+        # Save the duelist before clearing the source slot; load() finishes the move if we stop in between.
         data['pending_move'] = {'slot': slot, 'run': source}
         save(data)
         storage.clear_run(slot)
@@ -96,6 +109,7 @@ def dispatch(action, value):
         raise ValueError('Collector not found.')
     if action == 'delete':
         if duelist.get('status') != 'deleted':
+            # Only a duelist the server already marked 'deleted' may be removed locally.
             raise ValueError('Confirm deletion with the server first.')
         data['duelists'] = [d for d in data['duelists'] if d['id'] != duelist['id']]
         save(data)
@@ -139,6 +153,7 @@ def dispatch(action, value):
         save(data)
         return data
     if action == 'sync':
+        # Copies the server's record over the local duelist (status, wins, history, pool, deck, room, defeat info).
         # Transport supplies the authenticated server record, never a local timeout.
         record = value['record']
         if record.get('id') != duelist['id']:

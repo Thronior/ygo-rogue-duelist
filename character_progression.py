@@ -1,10 +1,15 @@
-"""Shared unlock observations; reads results without modifying duel gameplay."""
+"""Shared unlock observations; reads results without modifying duel gameplay.
+
+observe() runs when the profile is refreshed from a run and copies progress counters into the profile (what character
+unlock rules and sleeve rewards read). duel() runs after each duel. Both are called from campaign_expansion.
+"""
 
 from collections import Counter
 import duel_rewards
 
 
 def observe(profile, run):
+    """Updates the profile's progress counters from this run; safe to call repeatedly (see the watermark below)."""
     profile['packs_variety'] = max(profile.get('packs_variety', 0), len(set(run.get('bought_pack_ids', []))))
     profile['relic_variety'] = max(profile.get('relic_variety', 0), len(set(run.get('artifacts', []))))
     # Per-run watermark makes repeated saves/profile refreshes idempotent.
@@ -32,8 +37,11 @@ def observe(profile, run):
 
 
 def duel(game, run, result, won, boss):
+    """Records which challenge conditions a finished duel met in run['character_challenges'] and feeds sleeve
+    progress. `result` is the duel result (lp = the player's final life points, events = the duel event log)."""
     cards = [game.BY_ID[c] for c in game.deck(run) if not game.is_extra(c)]
     metrics = duel_rewards.metrics(run, result.get('events', []), game.BY_ID)
+    # Challenge name -> met in this duel. In EDOPro, `type & 1` is TYPE_MONSTER; level 5+ monsters need a Tribute.
     conditions = {
         'six_attributes': {'LIGHT', 'DARK', 'FIRE', 'WATER', 'WIND', 'EARTH'}
         <= set(c.get('attribute') for c in cards if c['data']['type'] & 1),

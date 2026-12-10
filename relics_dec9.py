@@ -4,6 +4,11 @@ user's changes to each. Recipes and shop categories are secret: never in patch n
 
 Art: every one uses a card illustration no other relic uses (user: "even if the existing ones only use a cutout");
 tools/test_relics_dec9.py checks it.
+
+How it is used: content.py calls install() to add the relics; artifact_effects.py asks effect() and relic_fusions.py asks
+fused() for each relic's duel script, which is Lua text built by the helpers below. In those scripts the markers
+`--[[relic-hint]]` and `--[[relic-ask]]` are replaced by passives.py with hints that make the client show the relic's art
+when it acts or asks a question.
 """
 
 # key, name, price, rules text, illustration (card name), Type/Attribute filter, tag
@@ -156,16 +161,18 @@ FUSED = [
 ]
 KEYS = frozenset(k for k, *_ in ROWS)
 FUSED_KEYS = frozenset(k for k, *_ in FUSED)
-SANCTUARY = 56433456  # The Sanctuary in the Sky
+SANCTUARY = 56433456  # card id of The Sanctuary in the Sky
 # Maelstrom's Ignition Effect uses description 1150 ("Activate"; 1105 "Send to Hand" is a Spirit script's): relic-usable.js lights the relic by it.
 
 
 def install(artifact):
+    """Adds each ROWS relic to content.ARTIFACTS; its effect kind is 'dec9_<key>' (see effect())."""
     for key, name, price, text, art, filter, tag in ROWS:
         artifact(key, name, price, text, art, 'dec9_' + key, 0, tag, filter)
 
 
 # ---- shared pieces ----------------------------------------------------------------------------------------------------
+# Lua test for a face-up Fiend monster; the helpers below paste it into the scripts.
 FIEND = 'function(c) return c:IsFaceup() and c:IsRace(RACE_FIEND) end'
 
 
@@ -206,6 +213,7 @@ a:SetOperation(function(e) pending=false if {spent} or not ({ready}) then return
 
 
 def fiend_search():
+    """Infernal Recruiter: once per Duel, when a Fiend you control is destroyed and sent to your GY, search a Fiend with 1500 or less ATK."""
     gone = 'function(c) return c:IsPreviousControler(0) and c:IsPreviousLocation(LOCATION_MZONE) and c:IsReason(REASON_DESTROY) and c:IsLocation(LOCATION_GRAVE) and c:IsControler(0) and (c:GetPreviousRaceOnField()&RACE_FIEND)~=0 end'
     can = 'function(c) return c:IsMonster() and c:IsRace(RACE_FIEND) and c:IsAttackBelow(1500) and c:IsAbleToHand() end'
     return after_chain(
@@ -218,6 +226,7 @@ def fiend_search():
 
 
 def fiend_summon():
+    """Once per turn, when any Fiend is sent to your GY from anywhere: Special Summon a Fiend with 1500 or less ATK from the Deck."""
     # Any Fiend sent to your GY from anywhere: the field, the hand (discards, costs) or the Deck (user's "(from anywhere)").
     gone = 'function(c) return c:IsLocation(LOCATION_GRAVE) and c:IsControler(0) and c:IsMonster() and c:IsRace(RACE_FIEND) end'
     can = 'function(c,e) return c:IsMonster() and c:IsRace(RACE_FIEND) and c:IsAttackBelow(1500) and c:IsCanBeSpecialSummoned(e,0,0,false,false) end'
@@ -276,6 +285,7 @@ a:SetOperation(function(e) local list=waiting waiting={{}}
 
 
 def fire_destroyed(damage):
+    """Each time FIRE monsters you control are destroyed and sent to your GY: inflict `damage` per monster to the opponent."""
     from approved_relic_effects import event
 
     gone = 'function(c) return c:IsPreviousControler(0) and c:IsPreviousLocation(LOCATION_MZONE) and c:IsReason(REASON_DESTROY) and c:IsLocation(LOCATION_GRAVE) and c:IsControler(0) and (c:GetPreviousAttributeOnField()&ATTRIBUTE_FIRE)~=0 end'
@@ -328,6 +338,7 @@ def earth_double():
 
 
 def effect(kind):
+    """The Lua script of a ROWS relic from its effect kind 'dec9_<key>'; None for any other kind."""
     if not kind.startswith('dec9_'):
         return None
     key = kind[5:]

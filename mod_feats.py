@@ -11,7 +11,9 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# Metric prefixes that count one card: 'card_played:<card id>' etc.
 CARD_METRICS = ('card_played', 'card_summoned', 'card_activated')
+# Cache of feats(): None until the first call.
 _feats = None
 
 
@@ -95,6 +97,7 @@ def feats():
                         label=label,
                         metric=metric,
                         threshold=max(1, int(f.get('threshold', 1))),
+                        # Coins are kept between -1000 and 1000 and the threshold at 1 or more.
                         coins=max(-1000, min(1000, int(f.get('coins', 0)))),
                         hidden=bool(f.get('hidden')),
                     )
@@ -107,6 +110,8 @@ def feats():
 
 
 def _value(feat, m, events):
+    # m holds the duel's numbers (duel_rewards.metrics); events is the duel's list of summon/activate events, used for the
+    # per-card metrics.
     kind, _, card = feat['metric'].partition(':')
     if kind not in CARD_METRICS or not card.isdigit():
         return m.get(feat['metric'], 0)

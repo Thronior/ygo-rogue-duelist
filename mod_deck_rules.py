@@ -21,14 +21,19 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# Numbers a mod's "set" / "add" may change: Main Deck minimum and maximum, Extra Deck size, copies per card.
 FIELDS = ('min', 'max', 'extra', 'copies')
+# What an "every" step counts (see counts()).
 EVERY = ('duel', 'boss', 'level', 'loop')
+# The game's own Main Deck maximum and Extra Deck size; a mod can lower them but never raise them above these.
 MAIN_MAX, EXTRA_MAX = 60, 15
-_entries = None
+_entries = None  # [(mod name, checked data)] once loaded; None until the first use
+# (list name, list contents) -> {card identity: copies allowed}, so a list is worked out once.
 _identity_cache = {}
 
 
 def _load():
+    """The mods' checked deck-rules entries, read once from mods/deck-rules.json (empty when mods are off)."""
     global _entries
     if _entries is None:
         import mod_hooks
@@ -50,12 +55,14 @@ def _load():
 
 
 def reset():
+    """Forget the loaded rules so the next use reads mods/deck-rules.json again (after mods change)."""
     global _entries
     _entries = None
     _identity_cache.clear()
 
 
 def _whole(value, where):
+    # A JSON number that is a whole number (3 or 3.0); booleans do not count. `where` names it in the error.
     if isinstance(value, bool) or not isinstance(value, (int, float)) or int(value) != value:
         raise ValueError(f'{where} is a whole number (got {value!r})')
     return int(value)
@@ -104,16 +111,19 @@ def check(data):
 
 def counts(run):
     """What "every" counts: duels played, bosses beaten, the Challenge Level and Endless loops."""
+    # An Endless loop is 9 duels (3 bosses); 'boss' counts a boss every 3rd duel.
     loop = max(0, int(run.get('loop', 0) or 0))
     duels = max(0, int(run.get('round', 0) or 0)) + 9 * loop
     return dict(duel=duels, boss=duels // 3, level=max(0, int(run.get('challenge_level', 0) or 0)), loop=loop)
 
 
 def _holds(cond, run):
+    """Whether a change's "if" holds for this run (every named condition; no condition = always)."""
     import mod_hooks
 
     if not cond:
         return True
+    # Here 'duel' is the number of the duel being played (1 = first), unlike counts(), which counts duels already played.
     ctx = dict(
         duel=int(run.get('round', 0) or 0) + 1,
         bosses=counts(run)['boss'],
@@ -158,6 +168,7 @@ def current(run):
             for key, value in (step.get('add') or {}).items():
                 base = out.get(key, _game_default(key, run))
                 out[key] = (base if base is not None else 0) + int(value) * times
+    # Keep the numbers in a playable range.
     if 'min' in out:
         out['min'] = max(1, min(MAIN_MAX, int(out['min'])))
     if 'max' in out:
@@ -172,6 +183,7 @@ def current(run):
 
 
 def _game_default(key, run):
+    """The game's own value for a field, the base an "add" step starts from (None = no limit)."""
     if key == 'min':
         from content import BOSS_EVERY
 
@@ -180,6 +192,8 @@ def _game_default(key, run):
 
 
 def _limits(name, spec):
+    """One banlist as {card identity: copies allowed}: forbidden 0, limited 1, semi-limited 2, plus explicit "limits"."""
+    # Cards sharing a limit identity (alternate arts, treated-as names) share the lowest number.
     key = (name, json.dumps(spec, sort_keys=True))
     if key in _identity_cache:
         return _identity_cache[key]
@@ -255,10 +269,12 @@ def attach(run):
 
 
 def main_max(run):
+    """Largest Main Deck allowed: the mods' maximum, or more if relics raise the minimum above it (capped at 60)."""
     from approved_relics import minimum
 
     return max(int(current(run).get('max', MAIN_MAX)), min(MAIN_MAX, minimum(run)))
 
 
 def extra_max(run):
+    """Extra Deck size allowed (15 unless a mod sets another)."""
     return int(current(run).get('extra', EXTRA_MAX))

@@ -12,10 +12,11 @@ Tag runs can be easy too (user, 2026-11-25): "Easy" in the host's Challenge Leve
 runs with the flag (tag_campaign.TagCampaign easy=True), and the shared duel code above applies the same rules to the
 team. Draft and Ultimate Collector runs never get it."""
 
+# Card names of the four extra starting cards (looked up in campaign_expansion's new_run).
 REMOVAL = ('Mystical Space Typhoon', 'Dust Tornado', 'Fissure', 'Raigeki Break')
 HEAL = 2000
 COIN_BONUS = 25  # percent
-BONUS_LINE = 'Easy mode bonus'
+BONUS_LINE = 'Easy mode bonus'  # label of the extra payout line in the duel rewards
 NAME = 'Easy mode'
 DESCRIPTION = (
     'No boss curses. Heal 2,000 LP after every duel (up to 8,000 LP). 25% more coins. Shadow relics can be '
@@ -24,6 +25,7 @@ DESCRIPTION = (
 
 
 def active(run):
+    """True for an Easy run (run['easy'] set); safe to call with no run."""
     return bool(run) and bool(run.get('easy'))
 
 
@@ -55,8 +57,10 @@ def suppress(run):
 
 
 def coin_bonus(total):
+    """The 25% extra coins on top of a duel payout `total` (rounded down)."""
     return max(0, int(total) * COIN_BONUS // 100)
 
 
 def modifier_row():
+    """The row shown with the run's modifiers so the player sees Easy mode is on."""
     return dict(kind='easy', name=NAME, description=DESCRIPTION)

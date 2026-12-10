@@ -1,4 +1,9 @@
-"""Saved, mandatory boss reward offers (Champion Trophy adds an optional second pick). Proposed relics remain inactive until approved."""
+"""Saved, mandatory boss reward offers (Champion Trophy adds an optional second pick). Proposed relics remain inactive until approved.
+
+The "shadow relic" offer after a boss lives in run['cursed_offer'] ({options, rerolls_left, boss_round, and during a
+Champion Trophy extra pick: picked, extra_picks}). campaign_expansion creates it when a boss is beaten and blocks the
+shop until it is chosen (require_choice). Ids stay `cursed_*` (saves and mods use them); players see "shadow relics".
+"""
 
 from pathlib import Path
 import json, random
@@ -8,6 +13,7 @@ from content import ARTIFACTS
 
 
 def approved():
+    """Keys of the shadow relics that can be offered: data/cursed-relics.json's `approved` list plus mods' own."""
     path = Path(__file__).parent / 'data/cursed-relics.json'
     base = tuple(json.loads(path.read_text(encoding='utf8')).get('approved', [])) if path.exists() else ()
     # Shadow relics a mod adds (mod_hooks.SHADOW_RELICS, user 2026-12-07) are offered with the game's.
@@ -17,6 +23,7 @@ def approved():
 
 
 def pending(run):
+    """True while a shadow relic offer is waiting for a pick."""
     return bool(run and run.get('cursed_offer'))
 
 
@@ -32,6 +39,8 @@ def team_eligible(run, key):
 
 
 def create_offer(run, rng=random):
+    """Rolls 3 shadow relic options after a boss (needs at least 6 eligible, else no offer), or repairs a saved offer
+    whose options are no longer eligible. Easy mode (challenge_level -1) never offers one."""
     if run.get('challenge_level') == -1:
         run.pop('cursed_offer', None)
         return
@@ -62,6 +71,7 @@ def create_offer(run, rng=random):
 
 
 def reroll(run, rng=random):
+    """Replaces the offered options with 3 new ones (never the old ones); uses up one reroll."""
     offer = run.get('cursed_offer')
     if not offer or offer['rerolls_left'] <= 0:
         raise ValueError('No shadow-relic reroll remains.')
@@ -79,6 +89,7 @@ def reroll(run, rng=random):
 
 
 def choose(run, key, rng=random):
+    """Takes one offered relic and ends the offer, unless Champion Trophy copies allow another pick."""
     offer = run.get('cursed_offer')
     if not offer or key not in offer['options'] or key not in approved() or key not in ARTIFACTS:
         raise ValueError('Choose one of the offered shadow relics.')
@@ -113,6 +124,7 @@ def choose(run, key, rng=random):
 
 
 def finish(run, rng=random):
+    """Closes the offer and restocks the shop (campaign.restock)."""
     run.pop('cursed_offer', None)
     import campaign
 
@@ -130,5 +142,6 @@ def skip(run, rng=random):
 
 
 def require_choice(run):
+    """Raises while an offer is pending, so the run cannot enter the shop without choosing."""
     if pending(run):
         raise ValueError('Choose a shadow relic before continuing to the shop.')

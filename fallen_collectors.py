@@ -1,10 +1,17 @@
-"""Release-bundled, shared Collector opponents for later campaign loops."""
+"""Release-bundled, shared Collector opponents for later campaign loops.
+
+Reads data/fallen-collectors.json (decks shipped with each release, identical on every device). Rows are checked with
+sanitize(); add_route() puts fallen Collectors on the routes of a looped run, and opponent() is how duel setup
+(campaign_expansion, mobile_backend) asks "is there a fallen Collector for this opponent?".
+"""
 
 import copy
 from collections import Counter
 
 
 def sanitize(rows):
+    """Keeps only rows with a legal deck: playable character, 40-60 main cards, at most 15 extra cards, at most 3
+    copies per limit identity, and every card in the right zone (main vs Extra Deck)."""
     import campaign as g
     import content
 
@@ -37,6 +44,8 @@ def sanitize(rows):
 
 
 def candidates():
+    """The valid fallen Collectors. `character` becomes the opponent id the row stands in for; the deck owner's own
+    character is kept as `avatar_character`."""
     # Release data is identical on every device and never reads the player's save.
     import json
     from pathlib import Path
@@ -47,6 +56,8 @@ def candidates():
 
 
 def add_route(run, rng):
+    """Stores run['fallen_routes'] ({route character id as str: Collector row}) on looped runs, not during the
+    Encore challenge. `rng` is unused here; callers pass it for a shared signature."""
     run.pop('fallen_routes', None)
     if not run.get('loop') or run.get('encore_active'):
         return
@@ -56,6 +67,7 @@ def add_route(run, rng):
 
 
 def opponent(run, cid=None):
+    """The fallen Collector standing in for opponent `cid` (default: the run's current one), or None."""
     if not run.get('loop') or run.get('encore_active'):
         return None
     return run.get('fallen_routes', {}).get(str(run.get('opponent') if cid is None else cid))

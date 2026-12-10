@@ -1,4 +1,9 @@
-"""Campaign rules independent of Tk and the native EDOPro presentation."""
+"""Campaign rules independent of Tk and the native EDOPro presentation.
+
+The card tables (CARDS, BY_ID, BY_NAME) and deck helpers every other Python module imports as `campaign` (usually
+`g`): deck validation, auto-deck building and the card identity used by copy limits. The run actions themselves are
+installed here by campaign_expansion.install() when this module loads. Used by android/mobile_backend.py,
+tag_campaign.py and the mod modules."""
 
 from collections import Counter
 from pathlib import Path
@@ -15,14 +20,18 @@ BY_NAME = {}
 
 
 def deck(run):
+    """The card ids of the chosen deck (run['selected'] holds indices into run['pool'])."""
     return [run['pool'][i] for i in run['selected']]
 
 
 def is_extra(cid):
+    """Whether the card goes in the Extra Deck (checks only TYPE_FUSION)."""
+    # 64 = TYPE_FUSION (0x40).
     return bool(BY_ID[cid]['data']['type'] & 64)
 
 
 def card_identity(cid):
+    """Lower-cased name of the card, or of the card it is an alias of (alternate artwork shares its original's name)."""
     c = BY_ID[cid]
     return BY_ID.get(c['data'].get('alias', 0), c)['name'].casefold()
 
@@ -56,6 +65,7 @@ def legal_fixed_cards(main, extra):
 
 
 def validate(run):
+    """None if the run's deck is legal, else the sentence telling the player what is wrong."""
     cards = deck(run)
     main = sum(not is_extra(c) for c in cards)
     extra = len(cards) - main
@@ -99,6 +109,7 @@ def validate(run):
 
 
 def auto_deck(run):
+    """Fill run['selected'] with the best-scoring cards up to the Main Deck minimum, within the copy limits."""
     from content import fixed_deck
 
     if fixed_deck(run):
@@ -156,6 +167,7 @@ def fill_picks(run):
 
 
 def rewards(run, events):
+    """Coin and reward score for a finished duel's events (duel_rewards.score)."""
     from duel_rewards import score
 
     return score(run, events, BY_ID)
@@ -168,6 +180,8 @@ install(sys.modules[__name__])
 
 
 def normal_starter(cid):
+    """Whether the card is a plain Normal-Summonable monster of level 1-4 (what a starting deck needs)."""
+    # 0x40 fusion, 0x80 ritual, 0x2000000 TYPE_SPSUMMON (monsters that need a Special Summon).
     c = BY_ID[cid]
     t = c['data']['type']
     return (

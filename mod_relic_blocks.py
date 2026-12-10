@@ -10,6 +10,7 @@ a campaign moment (CAMPAIGN_WHENS: after a duel) have no Lua; mod_hooks.py appli
 "when" block is always active ("always": during every duel, and its shop blocks for the whole run; user, 2026-12-07).
 """
 
+# Monster Type name (as the card data and the Mod Maker spell it) -> the EDOPro Lua constant.
 RACE_CONST = {
     'Warrior': 'RACE_WARRIOR',
     'Spellcaster': 'RACE_SPELLCASTER',
@@ -34,7 +35,9 @@ RACE_CONST = {
     'Psychic': 'RACE_PSYCHIC',
     'Divine-Beast': 'RACE_DIVINE',
 }
+# Attribute names; the Lua constant is ATTRIBUTE_<name> (see _monster_filter).
 ATTRIBUTES = ['DARK', 'LIGHT', 'EARTH', 'WATER', 'FIRE', 'WIND', 'DIVINE']
+# "whose" parameter -> the word used in the relic's English text.
 WHOSE_TEXT = {'you': 'your', 'opponent': "your opponent's", 'each': 'each'}
 
 
@@ -42,6 +45,7 @@ WHOSE_TEXT = {'you': 'your', 'opponent': "your opponent's", 'each': 'each'}
 # a monster parameter may be "set:<name>" with a name from data/archetypes.json; the Lua checks the card's set code
 # (c:IsSetCard), as the real archetype rules do, and the text quotes the name: '"Harpie" monsters you control gain 300 ATK'.
 def archetypes():
+    """{archetype name: set code} from data/archetypes.json (empty if the file cannot be read)."""
     import json
     from pathlib import Path
 
@@ -53,11 +57,13 @@ def archetypes():
 
 
 def _monster_name(m):
+    # The monster parameter as shown in text: None for 'any', a quoted name for 'set:<name>', else the Type/Attribute.
     if not m or m == 'any':
         return None
     return f'"{m[4:]}"' if str(m).startswith('set:') else m
 
 
+# A number parameter that must lie between lo and hi (checked by _number).
 N = lambda lo, hi: ('number', lo, hi)
 # Parameter kinds: number (min, max), whose, side (you/opponent), monster (a Type, an Attribute or any).
 CATALOGUE = {
@@ -274,6 +280,7 @@ CATALOGUE = {
         ),
     },
 }
+# Blocks that change ATK/DEF; in an "always" effect they become a field effect (STATS says which side and sign).
 STAT_ACTIONS = {
     'boost_atk',
     'boost_def',
@@ -283,6 +290,7 @@ STAT_ACTIONS = {
     'opponent_boost_atk',
     'opponent_boost_def',
 }
+# Blocks that only make sense as a lasting effect ("While you own this relic"), never at a single moment.
 CONTINUOUS_ONLY = {
     'pierce',
     'halve_battle_damage',
@@ -321,11 +329,14 @@ CAMPAIGN_WHENS = {
     'single_bought',
 }
 CAMPAIGN_ACTIONS = {'gain_coins', 'lose_coins', 'heal_run', 'gain_coins_percent', 'lose_lp_run', 'reset_reroll'}
+# "if" blocks that limit how often an effect fires instead of testing the board.
 LIMITS = ('once_per_turn', 'once_per_duel', 'chance')
+# Safety cap on how many times one effect may fire in a single turn (see lua()).
 USES_PER_TURN = 20
 
 
 def _number(block, key, spec):
+    # Return block[key] as an int, or raise ValueError if it is missing, not a number or outside the allowed range.
     _, lo, hi = spec
     value = block.get(key)
     if not isinstance(value, (int, float)) or isinstance(value, bool) or not lo <= value <= hi:
@@ -341,6 +352,7 @@ def normalize(effects):
 
 
 def _check(block, part):
+    # Validate one block of the given part ('when', 'if' or 'do') against CATALOGUE; return its catalogue entry.
     if not isinstance(block, dict) or block.get('k') not in CATALOGUE[part]:
         raise ValueError(f'unknown {part} block {block.get("k") if isinstance(block, dict) else block!r}')
     spec = CATALOGUE[part][block['k']]
@@ -362,6 +374,7 @@ def _check(block, part):
 
 
 def _monster_filter(m):
+    # Lua test on a card `c` for a monster parameter: any / a Type / an archetype (set code) / an Attribute.
     if not m or m == 'any':
         return 'true'
     if m in RACE_CONST:
@@ -417,6 +430,8 @@ def text(effects):
 # ---- Lua ------------------------------------------------------------------------------------------------------------
 # me: the player the effect works for (the relic's owner), op: the other one.
 def _condition(block, me, op):
+    # Lua expression for one "if" block, or None for blocks with no board test (chance is rolled in lua()).
+    # me / op are the player numbers (0 or 1) passed to the Duel.* functions.
     k, n = block['k'], block.get('n')
     count = lambda who, where: f'Duel.GetFieldGroupCount({who},{where},0)'
     return {
@@ -455,6 +470,7 @@ def _condition(block, me, op):
 
 
 def _stat(code, value, who, flt):
+    # Lua that changes ATK/DEF of every face-up monster `who` controls now (and matching flt), until it leaves the field.
     return (
         f'local g=Duel.GetMatchingGroup(function(c) return c:IsFaceup() and {flt} end,{who},LOCATION_MZONE,0,nil) '
         f'for tc in g:Iter() do local x=Effect.CreateEffect(tc) x:SetType(EFFECT_TYPE_SINGLE) x:SetCode({code}) '
@@ -483,6 +499,8 @@ def _random(where_from, who, flt, then):
 
 
 def _action(block, me, op):
+    # Lua for one "do" block. Random picks use g:RandomSelect, so the player is never asked to choose (except
+    # search_deck_choose); revive and summon blocks check there is a free Monster Zone first.
     k, n = block['k'], block.get('n')
     flt = _monster_filter(block.get('monster'))
     if k == 'gain_lp':
@@ -601,6 +619,8 @@ def _action(block, me, op):
 
 
 def _event_lines(when, me, op):
+    # For a "when" block: (EDOPro event codes to listen to, Lua condition on that event). eg/ep/re/rp are the usual
+    # EDOPro event arguments (cards, player, effect, effect's player); p is the player whose cards count.
     k, side = when['k'], when.get('side', 'you')
     p = me if side == 'you' else op
     whose = {'you': f'Duel.GetTurnPlayer()=={me}', 'opponent': f'Duel.GetTurnPlayer()=={op}', 'each': 'true'}[
@@ -673,6 +693,7 @@ def _event_lines(when, me, op):
 
 
 def check(effects):
+    # (Also rules out blocks that cannot work at a moment, e.g. a shop block in a duel trigger.)
     """Raises ValueError on a block that does not exist or has a wrong parameter."""
     effects = normalize(effects)
     if not isinstance(effects, list) or not effects:
@@ -713,6 +734,7 @@ def check(effects):
 
 
 def _always(b, conds, me, op):
+    # Lua for one lasting action: a global field effect that stays registered for the whole duel while the conditions hold.
     k = b['k']
     cond = f"e:SetCondition(function() return {' and '.join(conds) or 'true'} end) "
     flt = _monster_filter(b.get('monster'))

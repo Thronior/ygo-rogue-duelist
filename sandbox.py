@@ -47,6 +47,7 @@ def relics():
 
 
 def _relics(value, allowed):
+    """Client-sent relic keys: only allowed ones, no duplicates, at most LIMIT."""
     out = []
     for key in value or []:
         if isinstance(key, str) and key in allowed and key not in out:
@@ -55,6 +56,7 @@ def _relics(value, allowed):
 
 
 def _deck(value):
+    """Client-sent deck as {main, extra}: only card ids the game knows, at most 200 per zone."""
     import campaign as g
 
     deck = value if isinstance(value, dict) else {}
@@ -67,6 +69,7 @@ def _deck(value):
 def duel_setup(value):
     """value: relics (two lists of keys, [player, CPU]), characters, decks ({main, extra}), seed and first (0: the
     player starts, 1: the CPU starts). Returns the passives script and both opening-hand sizes."""
+    # `allowed` lets the caller narrow the offer; by default every relic from relics() is allowed.
     allowed = set(value.get('allowed') or relics())
     picked = [_relics(value['relics'][side], allowed) for side in (0, 1)]
     decks = [_deck(value['decks'][side]) for side in (0, 1)]

@@ -1,12 +1,20 @@
-"""Game-deck adaptations: readable NPC themes without a pile of power staples."""
+"""Early-duel tables and the NPC deck lookup for the campaign.
+
+campaign_expansion.py reads TUTORIALS (the opening-duel decks) and LP (the opponent's starting LP by round);
+tag_campaign.py and tools/cpu_stats_seed.py use TUTORIALS too. tools/test_beginner_update.py reads EARLY_IDS.
+"""
 
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# The opening-duel decks (data/tutorial-decks.json); a run picks one by its tutorial variant number.
 TUTORIALS = json.loads((ROOT / 'data/tutorial-decks.json').read_text())
+# Opponent ids (the values look like an early-duel order, unconfirmed); only tools/test_beginner_update.py reads it.
 EARLY_IDS = {22: 0, 12: 1, 13: 3, 9: 2, 16: 4}
+# The opponent's starting LP for each campaign round (round 0 is the first duel); Endless and Challenge Levels use 8000.
 LP = [3000, 4000, 4500, 6000, 6000, 6500, 7500, 7500, 8000]
+# Power staple -> weaker stand-in cards. Nothing reads it any more: adapt() below returns each deck unchanged.
 REPLACEMENTS = {
     'Raigeki': ['Fissure', 'Raigeki Break'],
     'Dark Hole': ['Fissure', 'Two-Pronged Attack'],
@@ -30,6 +38,7 @@ REPLACEMENTS = {
 
 
 def adapt(record, round_index, byid, byname):
+    """The main deck to use for an NPC: a copy of the record's own main deck (the arguments are unused)."""
     # Tier-specific YDK files are authoritative. Runtime substitution homogenized
     # otherwise distinct NPC decks and could break ritual/fusion combinations.
     return record['main'][:]

@@ -1,11 +1,18 @@
-"""Current campaign decks and collection sources; never read retired deck files."""
+"""Lists of the campaign's current decks and where each card can be found.
+
+android/mobile_backend.py serves these for the 'cpu-catalog' and 'card-sources' commands (the CPU-watch screen and the
+collection's card panel), and tools/build_android.py writes watch_catalog() into the build's metadata. Decks come only
+from the current content, never from retired deck files.
+"""
 
 import content, random
 
 
 def watch_catalog():
+    """Every opponent's decks (one row per distinct deck, with its label) and the opponents' names and sprites."""
     import campaign as g, endless
 
+    # opponent id (as a string) -> list of {main, extra, label}; identical decks are merged and their labels joined.
     decks = {}
 
     def add(i, record, label):
@@ -28,6 +35,7 @@ def watch_catalog():
             add(i, content.opponent_record(tier * 3 + 1, i), 'Tier ' + str(tier + 1))
     for i in content.eligible_opponents(0, loop=1):
         add(i, content.opponent_record(0, i, loop=1), 'Endless')
+    # Id -1 stands for the World Championship champion, who has no opponent id of his own.
     add(-1, endless.CHAMPION, 'World Championship')
     opponents = {'-1': dict(name=endless.CHAMPION['name'], sprite='dm01.png', background='character-backgrounds/0.jpg')}
     for i, row in content.UC_OPPONENTS.items():
@@ -36,11 +44,13 @@ def watch_catalog():
 
 
 def card_sources(cid):
+    """The packs and opponent decks that contain this card or another print of it, for the collection's card panel."""
     import campaign as g
 
     cid = int(cid)
     if cid not in g.BY_ID:
         return dict(packs=[], opponents=[])
+    # Other prints of the same card count as the same card.
     identity = g.print_identity(cid)
 
     def includes(ids):

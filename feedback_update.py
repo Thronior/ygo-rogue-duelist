@@ -1,5 +1,10 @@
-"""Shared rules for the desktop usability and challenge-six update."""
+"""Shared rules for the desktop usability and challenge-six update.
 
+Despite the name this is the curse and opponent-relic rulebook: which boss curses may be drawn together
+(draw_curses, dedupe_curses), the monster Type chosen for DNA Rewrite, and the combat relic opponents get from
+Challenge Level 5. campaign_expansion.py, boss_preview.py and challenge_levels.py call into it."""
+
+# EDOPro RACE_ bit flags: the n-th race in this list is 1 << n (RACE_WARRIOR = 0x1, RACE_SPELLCASTER = 0x2, ...).
 RACE_VALUES = dict(
     zip(
         [
@@ -33,10 +38,12 @@ RACE_VALUES = dict(
         [1 << i for i in range(26)],
     )
 )
+# EDOPro ATTRIBUTE_ bit flags.
 ATTRIBUTE_VALUES = {'EARTH': 1, 'WATER': 2, 'FIRE': 4, 'WIND': 8, 'LIGHT': 16, 'DARK': 32, 'DIVINE': 64}
 
 
 def nonstackable_curses(challenge_level=0):
+    """Curse keys that may be held only once; two more join the set from Challenge Level 2."""
     keys = {
         'relic_seal',
         'mirror_stats',
@@ -54,6 +61,7 @@ def nonstackable_curses(challenge_level=0):
 
 
 def dedupe_curses(curses, challenge_level=0, per_encounter=False):
+    """Return curses without repeats of the non-stackable ones (per_encounter also treats 'mercy' as one-only)."""
     unique = nonstackable_curses(challenge_level)
     if per_encounter:
         unique.add('mercy')
@@ -133,6 +141,7 @@ def draw_curses(rng, count, challenge_level=0, existing=(), distinct=False, excl
 
 
 def require_type_choice(run):
+    """Raise ValueError while DNA Rewrite is owned (outside Level -1) but its monster Type is not chosen yet."""
     if (
         run.get('challenge_level') != -1
         and 'dna_rewrite' in run.get('artifacts', [])
@@ -142,6 +151,7 @@ def require_type_choice(run):
 
 
 def choose_type(run, value):
+    """Store the monster Type (a RACE_VALUES name) picked for DNA Rewrite; raises ValueError if none is pending or it is invalid."""
     if 'dna_rewrite' not in run.get('artifacts', []) or run.get('monster_type') in RACE_VALUES:
         raise ValueError('No Type choice is pending.')
     if value not in RACE_VALUES:
@@ -150,6 +160,7 @@ def choose_type(run, value):
 
 
 def type_script(run):
+    """Lua for the duel: makes the player's monsters in every location the chosen Type (EFFECT_CHANGE_RACE); '' if unused."""
     if 'dna_rewrite' not in run.get('artifacts', []) or run.get('monster_type') not in RACE_VALUES:
         return ''
     return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CHANGE_RACE)
@@ -158,6 +169,8 @@ e:SetValue({RACE_VALUES[run['monster_type']]}) Duel.RegisterEffect(e,0) end'''
 
 
 def opponent_relic(run):
+    """Key of the combat relic this run's opponent has (Challenge Level 5 and up), picked from their deck's most common
+    monster Type; None below Level 5 or when no opponent is chosen yet."""
     if run.get('challenge_level', 0) < 5:
         return None
     if run.get('opponent_relic') and 'opponent_cards' not in run:
@@ -187,6 +200,7 @@ def opponent_relic(run):
         )
     except (KeyError, IndexError, TypeError):
         races = Counter({CHARACTERS[run.get('opponent', 0)].get('race', 'Spellcaster'): 1})
+    # Monster Type -> relic key (ART_INFO in content.py); the most common Type in the opponent's deck decides.
     mapping = {
         'Warrior': 'blade',
         'Beast-Warrior': 'blade',
@@ -213,6 +227,7 @@ def opponent_relic(run):
 
 
 def opponent_script(run):
+    """Lua for the duel: the opponent's matching Types gain the relic's ATK (registered for player 1); '' if no relic."""
     key = opponent_relic(run)
     if not key:
         return ''

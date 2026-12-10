@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { hasCode } from './source-text.mjs';
 const { MobileDuel, L } = await import('./web/duel.js');
 const { watchSnapshot, watchCues, watchDelay, watchFast, watchBarMarkup } = await import('./web/watch-duel.js');
 const root = fileURLToPath(new URL('../', import.meta.url)),
@@ -119,32 +120,31 @@ const viewerSrc = text('android/web/cpu-viewer.js'),
   replaySrc = text('android/web/duel-replay-viewer.js'),
   mobile = text('android/web/mobile.js');
 ok(
-  /schedule\(\)\{[\s\S]{0,700}Promise\.resolve\(this\.presenting\)\.then\(go,go\)/.test(viewerSrc),
+  /schedule\(\)\s*\{[\s\S]{0,1000}Promise\.resolve\(this\.presenting\)\.then\(go,\s*go\)/.test(viewerSrc),
   'schedule waits for the presented step'
 );
 ok(
-  /render\(\)\{if\(!this\.state\)return;if\(this\.options\?\.presenter\)\{this\.presenting=this\.options\?\.presenter\.show\(this,/.test(
-    viewerSrc
+  hasCode(
+    viewerSrc,
+    'render(){if(!this.state)return;if(this.options?.presenter){this.presenting=this.options?.presenter.show(this,'
   ),
   'render hands the step to the presenter'
 );
-ok(/\(this\.cues\?\?=\[\]\)\.push\(\.\.\.raw\)/.test(viewerSrc), 'capture keeps the cues for the screen');
+ok(hasCode(viewerSrc, '(this.cues??=[]).push(...raw)'), 'capture keeps the cues for the screen');
 ok(
-  /canContinue\(\)\{return !this\.paused&&!this\.done\(\)/.test(replaySrc) &&
-    /super\.render\(\);if\(this\.options\?\.presenter\)return;/.test(replaySrc),
+  hasCode(replaySrc, 'canContinue(){return !this.paused&&!this.done()') &&
+    hasCode(replaySrc, 'super.render();if(this.options?.presenter)return;'),
   'replays use the same schedule'
 );
 ok(
-  /new CPUViewer\(\{root:app,content:\{\.\.\.content,\.\.\.catalog\},inspect,dialog,presenter:watchPresenter,/.test(
-    mobile
-  ),
+  hasCode(mobile, 'new CPUViewer({root:app,content:{...content,...catalog},inspect,dialog,presenter:watchPresenter,'),
   'Watch CPU duel uses the duel screen'
 );
 ok(
-  /new ReplayViewer\(\{root:app,content,inspect,dialog,presenter:watchPresenter,/.test(mobile),
+  hasCode(mobile, 'new ReplayViewer({root:app,content,inspect,dialog,presenter:watchPresenter,'),
   'replays use the duel screen'
 );
-ok(/return showTagDuel\(s,shown,o\)/.test(mobile), 'steps go through the spectated-duel presenter');
+ok(hasCode(mobile, 'return showTagDuel(s,shown,o)'), 'steps go through the spectated-duel presenter');
 for (const lang of ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh']) {
   const c = json(`data/i18n/ui/${lang}.json`);
   for (const k of ['Reveal hands', 'Hide hands', 'Turn {0} · {1}']) ok(c[k], lang + ' ' + k);

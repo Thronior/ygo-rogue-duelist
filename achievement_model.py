@@ -1,7 +1,13 @@
+"""Builds the achievements list for the Achievements screen.
+
+entries() is sent to the client with every state (android/mobile_backend.py) and compared before and after a duel by
+campaign_expansion to find what a duel newly completed. Rows come from duelist unlocks, sleeve progress
+(sleeve_progress.py), the Shadow Betting unlock and mods (mod_hooks.achievements)."""
+
 import campaign as game, storage, unlocks
 from content import CHARACTERS, PLAYABLE_IDS
 
-SHADOW_BETTING = 'feature:shadow-betting'
+SHADOW_BETTING = 'feature:shadow-betting'  # row id; also pushed into run['content_unlocks_earned'] when earned
 
 
 def opening_duel_loss(run, won):
@@ -17,6 +23,8 @@ def opening_duel_loss(run, won):
 
 
 def entries(profile=None):
+    """Every achievement row for `profile` (default: the saved one): id, name, reward, description, value/target,
+    done, cumulative (progress adds up over runs), testing (unlocked while the target is not met) and image."""
     p = profile or storage.profile()
     rows = []
     import content
@@ -26,6 +34,7 @@ def entries(profile=None):
         if content.PROGRESSION['unlocks'].get(str(i), {}).get('achievement'):
             continue
         metric, target = game.unlock_rule(i)
+        # won_as:<id> metrics are yes/no (has the player won as that duelist); the rest are counters in the profile.
         value = int(int(metric.split(':')[1]) in p['won_as']) if metric.startswith('won_as:') else p.get(metric, 0)
         if 'character:' + str(i) in p.get('synced_achievements', []):
             value = max(value, target)
@@ -64,6 +73,7 @@ def entries(profile=None):
     )
     for row in rows:
         kind, key = row['id'].split(':', 1)
+        # Sleeve and feature rows bring their own image.
         if kind in ('sleeve', 'feature'):
             continue
         row['image'] = (

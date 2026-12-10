@@ -1,4 +1,9 @@
-"""Exact per-pack inclusion odds, grouped by identical draw eligibility/weight."""
+"""Exact per-pack inclusion odds, grouped by identical draw eligibility/weight.
+
+Used by the pack odds list (the 'pack-inspect' action in android/mobile_backend.py; inspect_pack returns one chance per
+card). group_odds follows how campaign_expansion.open_pack draws a booster: 9 cards, the premium card (from the rare
+list, else the common list) first, then up to 3 Normal Monster starters, then the rest from the common list. Keep the two
+in step: a change to the draw there needs the same change here."""
 
 from collections import defaultdict
 from functools import lru_cache
@@ -6,7 +11,10 @@ from functools import lru_cache
 
 @lru_cache(maxsize=128)
 def group_odds(groups):
-    # group = (population, common weight, premium weight, starter weight, normal)
+    """Chance that one card of each group is in a pack (a tuple in the same order as `groups`)."""
+    # group = (population, common weight, premium weight, starter weight, normal): cards that are drawn alike are one
+    # group. normal is 1 when the group's premium card is itself a starter (it then counts toward the 3 starters).
+    # The state is (cards used per group, starters still owed); left == -1 is the premium draw, 0 the common draws.
     n = len(groups)
     zero = (0,) * n
     states = {(zero, -1): 1.0}
@@ -37,6 +45,7 @@ def group_odds(groups):
 
 
 def inspect_pack(pid, profile):
+    """Rows {'id', 'chance'} (plus 'locked': True for cards the profile has not unlocked) for pack `pid`."""
     import campaign as g, content, unlocks, card_rarity
 
     p = content.PACK_BY_ID[pid]

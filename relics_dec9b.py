@@ -215,9 +215,10 @@ KEYS = frozenset(k for k, *_ in ROWS)
 CURSED_KEYS = frozenset('cursed_' + r[1] for r in CURSED)
 FUSED_KEYS = frozenset(k for k, *_ in FUSED)
 SANCTUARY = 56433456  # The Sanctuary in the Sky
+# Archetype set codes (the low 12 bits of a card's setcodes): "Ninja" and "Agent".
 NINJA, AGENT = 0x2B, 0x44
 KNIGHTS = (25652259, 64788463, 90876561)  # Queen's Knight, King's Knight, Jack's Knight
-JACK = 90876561
+JACK = 90876561  # Jack's Knight
 # Shop offers: an archetype relic only once the card pool holds one of its cards (archetype_relics.CARD_THEMES).
 THEMES = {
     'substitution_jutsu': lambda c: (
@@ -237,11 +238,14 @@ NOT_IN_DUEL = ('cursed_set_it_up', 'cursed_speed_duelist')
 
 
 def install(artifact):
+    """Register the 12 relics of ROWS with the relic table (artifact is the relic builder it is given)."""
+    # 'dec9b_<key>' is the effect kind effect() below recognises.
     for key, name, price, text, art, filter, tag in ROWS:
         artifact(key, name, price, text, art, 'dec9b_' + key, 0, tag, filter)
 
 
 # ---- shared pieces ----------------------------------------------------------------------------------------------------
+# Lua: the Beast, Beast-Warrior and Winged Beast Types (EDOPro RACE_* flags OR-ed together).
 BEAST3 = 'RACE_BEAST|RACE_BEASTWARRIOR|RACE_WINGEDBEAST'
 
 
@@ -254,6 +258,7 @@ def _boost(group, value, defense=True, until_end=False):
     return out + ' end'
 
 
+# Lua: the face-up monsters player 0 (the relic's owner) controls.
 MINE = 'Duel.GetMatchingGroup(Card.IsFaceup,0,LOCATION_MZONE,0,nil)'
 
 
@@ -275,6 +280,7 @@ Duel.RegisterEffect(e,0) end'''
 
 
 def feral_instinct():
+    # Piercing for Beast, Beast-Warrior and Winged Beast monsters, plus +300 ATK on the owner's own Battle Phase.
     from approved_relic_effects import stat
 
     beast = f'c:IsRace({BEAST3})'
@@ -457,12 +463,14 @@ def agent_immunity(opponent_only):
 
 # ---- shadow relics -----------------------------------------------------------------------------------------------------
 def sands_of_time():
+    # Each End Phase the turn player sends the top 2 cards of their Deck to the GY (if they have any).
     return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_END) e:SetCountLimit(1)
 e:SetOperation(function(e) local p=Duel.GetTurnPlayer() if Duel.GetFieldGroupCount(p,LOCATION_DECK,0)==0 then return end --[[relic-hint]] Duel.DiscardDeck(p,2,REASON_EFFECT) end)
 Duel.RegisterEffect(e,0) end'''
 
 
 def barbarians_rage():
+    # EFFECT_MUST_ATTACK on every Attack Position monster on both sides.
     return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_MUST_ATTACK) e:SetTargetRange(LOCATION_MZONE,LOCATION_MZONE)
 e:SetTarget(function(e,c) return c:IsAttackPos() end) Duel.RegisterEffect(e,0) end'''
 
@@ -497,6 +505,8 @@ e:SetOperation(function(e) e:Reset() if Duel.GetFlagEffect(0,190090075)>0 then r
 
 
 def effect(kind):
+    """Lua for the relic whose effect kind is given ('approved_<key>' for shadow relics, 'dec9b_<key>' for the others),
+    '' when the relic has no duel script, None when the kind is not one of this file's."""
     if kind.startswith('approved_') and 'cursed_' + kind[9:] in CURSED_KEYS:
         key = kind[9:]
         if key == 'sands_of_time':
@@ -653,10 +663,11 @@ Duel.RegisterEffect(e,0) end'''
 
 
 # ---- campaign choices (Set It Up, Lucky Loot) -------------------------------------------------------------------------
-LUCKY_COPIES = 3
+LUCKY_COPIES = 3  # copies added to the pool per Lucky Loot choice
 
 
 def set_it_up_cards(run):
+    """The card ids already chosen for Set It Up (stored in the run)."""
     return run.setdefault('set_it_up_cards', [])
 
 
@@ -682,7 +693,7 @@ def pending_choice(run):
 
 
 def choose(run, value):
-    """value: {'kind': 'set_it_up' or 'lucky_loot', 'card': id}."""
+    """Apply the player's pick for the waiting choice (Lucky Loot adds LUCKY_COPIES copies to the pool). value: {'kind': 'set_it_up' or 'lucky_loot', 'card': id}."""
     kind = (value or {}).get('kind')
     card = int((value or {}).get('card', 0))
     waiting = pending_choice(run)

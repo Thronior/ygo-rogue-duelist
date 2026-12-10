@@ -13,12 +13,15 @@ import importlib, json, re, sys, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# Caches: the mods/enabled.json list ([{name, package, trusted, ...}]) and the loaded hooks modules.
 _enabled = None
 _modules = None
+# Texts of everything that went wrong while reading mods; shown in the Mods window (ui_content_json: modProblems).
 problems = []
 
 
 def enabled():
+    """The enabled mods (mods/enabled.json), read once; an empty list when there are none."""
     global _enabled
     if _enabled is None:
         path = ROOT / 'mods/enabled.json'
@@ -27,6 +30,7 @@ def enabled():
 
 
 def _hook_modules():
+    """[(mod entry, imported hooks module)] for every trusted mod that has a hooks.py; imported once."""
     global _modules
     if _modules is None:
         _modules = []
@@ -58,11 +62,16 @@ def run(point, **context):
 # mod-merge.js writes mods/characters.json: [{"mod": name, "data": {add, change, loadouts, roster}}] in load order. New
 # characters come after every character and opponent of the game (ids follow CHARACTERS, as content.py requires), so
 # mods name them by "key". Loadouts 3 and 4 go in c['extra_loadouts'] (character_variants.py).
+# Mod characters with no unlock rule (open from the start), the "key" a mod gave each new character -> its id, and the
+# character order a mod asked for (see display_order).
 ALWAYS_UNLOCKED = set()
 CHARACTER_KEYS = {}
 roster_order = None
+# Values a starting_relic may take besides a relic id.
 SPECIAL_RELICS = ('random', 'random_archetype', 'random_pack_archetype', 'none')
+# Fields of a character entry the mod loader reads itself and does not copy onto the character record.
 NOT_STORED = ('key', 'unlock', 'playable', 'loadouts')
+# Fields a mod may change in an existing loadout.
 LOADOUT_FIELDS = ('name', 'cards', 'starting_relic', 'supporting_packs', 'starting_packs', 'background_card')
 
 
@@ -77,6 +86,7 @@ def _character_ref(content, ref):
 
 
 def _check_packs(content, packs, where):
+    """Raise ValueError if any pack id is not a pack of the game (or a mod's)."""
     missing = [p for p in packs if p not in content.PACK_BY_ID]
     if missing:
         raise ValueError(f'{where} names packs that do not exist: {", ".join(missing)}')
@@ -89,11 +99,13 @@ def _own_pack(packs, pack):
 
 
 def _check_relic(content, relic, where):
+    """Raise ValueError unless relic is a known relic id or one of SPECIAL_RELICS."""
     if relic not in SPECIAL_RELICS and relic not in content.ART_INFO:
         raise ValueError(f'{where} starts with the relic "{relic}", which does not exist')
 
 
 def _add_character(content, raw):
+    """Add one new character from a mod's characters.json "add" entry; returns its id (the next free index after CHARACTERS)."""
     key = str(raw.get('key') or '')
     if not key or key in CHARACTER_KEYS:
         raise ValueError(f'a new character needs a "key" no other character uses (got "{key}")')
@@ -160,6 +172,7 @@ def _add_character(content, raw):
 
 
 def _add_loadouts(content, cid, rows):
+    """Add extra loadouts (variants 2 and 3) to character cid; at most character_variants.MAX_LOADOUTS in all."""
     import character_variants
 
     c = content.CHARACTERS[cid]
@@ -182,6 +195,7 @@ def _add_loadouts(content, cid, rows):
         extra.append(row)
 
 
+# Names of every card in the card database, read once by _check_cards.
 _card_names = None
 
 
@@ -239,6 +253,8 @@ def _change_loadout(content, c, variant, row):
 
 
 def apply_characters(content):
+    """Apply mods/characters.json in load order: new characters, changes to existing ones, extra loadouts and roster hiding/order.
+    A bad entry is added to `problems` and skipped."""
     global roster_order
     path = ROOT / 'mods/characters.json'
     if not path.exists():
@@ -444,6 +460,7 @@ def install_fusions(content):
 
 
 def _relic_files():
+    """The merged mods/relics.json entries, read once."""
     global _relic_entries
     if _relic_entries is None:
         path = ROOT / 'mods/relics.json'
@@ -576,6 +593,7 @@ def relics_reloaded(content):
 
 
 def relic_lua(key):
+    """The mod's Lua code for relic `key`, or '' when it has none."""
     return RELIC_LUA.get(key, '')
 
 
@@ -594,6 +612,7 @@ CURSE_ICON = re.compile(r'^[A-Za-z0-9_-]{1,60}(\.(png|jpe?g|webp|svg))?$')
 
 
 def _curse_icon(key, icon):
+    """Check and remember a mod curse's icon (a picture file name or a game icon name); ValueError if the name is not valid."""
     if icon in (None, ''):
         return
     if not isinstance(icon, str) or not CURSE_ICON.match(icon):
@@ -601,11 +620,13 @@ def _curse_icon(key, icon):
     CURSE_ICONS[key] = icon
 
 
+# Curses a mod removes (never drawn: feedback_update.draw_curses).
 REMOVED_CURSES = set()
 CURSE_KEY = RELIC_KEY
 
 
 def _curse_lua(key, blocks, code=''):
+    """The Lua of a mod curse: its own code plus the Lua made from its blocks; ValueError if the blocks need the shop or after-duel."""
     import mod_relic_blocks
 
     if blocks:
@@ -679,6 +700,7 @@ def curse_lua(run):
 
 
 def _keep_blocks(key, blocks):
+    """Remember a relic's blocks and the run-wide amounts (passives) they give."""
     import mod_relic_blocks
 
     RELIC_BLOCKS[key] = blocks
@@ -732,6 +754,7 @@ def relic_amount(run, kind):
 
 
 def _relic_py_failed(key, name):
+    """Report that function `name` of relics/<key>.py raised (once per distinct message)."""
     msg = f'{MOD_RELICS.get(key) or "A mod"}: {name} of relics/{key}.py failed.\n{traceback.format_exc(limit=3)}'
     if msg not in problems:
         problems.append(msg)
@@ -802,11 +825,14 @@ def relic_ui():
 # The deck weighting itself (card categories, relic themes, loadout relics, numbers) is mod_weights.py.
 # The factor multiplies each relic's base weight at the end of archetype_relics.offer_weights. "deck": false drops the
 # game's own boosts for that relic. A weight of 0 means (almost) never.
+# Smallest weight a rule can give a relic: 0 would remove it from the draw entirely.
 WEIGHT_FLOOR = 1e-6
+# Cache of weight_rules().
 _weights = None
 
 
 def weight_rules():
+    """All mods' weights.json merged: {'categories': {...}, 'relics': {key: spec}, 'rules': [...]}; read once."""
     global _weights
     if _weights is None:
         _weights = dict(categories={}, relics={}, rules=[])
@@ -839,6 +865,7 @@ def shop_categories(apply):
 
 
 def _rule_matches(rule, key, run, rules):
+    """True when a weights.json rule names relic `key` (directly or through its category) and its conditions fit the run."""
     if 'relic' in rule and rule['relic'] != key:
         return False
     if 'category' in rule and key not in rules['categories'].get(rule['category'], {}).get('relics', []):
@@ -849,6 +876,7 @@ def _rule_matches(rule, key, run, rules):
 
 
 def _rule_conditions(rule, run):
+    """Check the rule's optional "character" and "loadout" conditions against the run."""
     if 'character' in rule:
         ref = str(rule['character'])
         if CHARACTER_KEYS.get(ref, int(ref) if ref.isdigit() else -1) != run.get('character'):
@@ -871,6 +899,7 @@ def _rule_multiplier(rule, run):
 
 
 def relic_factor(key, run):
+    """The factor mods' weights.json put on relic `key`'s weight for this run (1 when no rule applies)."""
     rules = weight_rules()
     spec = rules['relics'].get(key, {})
     factor = float(spec.get('weight', 1))
@@ -944,11 +973,13 @@ MOMENTS = (
     'shop_left',
     'opponent_chosen',
 )
+# Triggers a rule's "when" may name (rules.json); the first ones are duel and run events, then MOMENTS.
 WHENS = ('run_start', 'duel_start', 'duel_won', 'duel_lost', 'boss_won', 'run_won', 'run_lost') + MOMENTS
 _rules = None
 
 
 def _rule_files():
+    """All mods' rules.json merged and checked: {rules, duels, decks, achievements, levels, level_blocks}; read once."""
     global _rules, LEVEL_PASSIVES
     if _rules is not None:
         return _rules
@@ -1023,6 +1054,7 @@ def _rule_files():
 
 
 def _match_number(spec, value):
+    """Match a number against a condition: {min, max}, a list of allowed values, or one exact value."""
     if isinstance(spec, dict):
         return spec.get('min', value) <= value <= spec.get('max', value)
     if isinstance(spec, list):
@@ -1031,11 +1063,13 @@ def _match_number(spec, value):
 
 
 def _ref_id(ref):
+    """A character reference (id or mod key) as an id; None when unknown."""
     ref = str(ref)
     return CHARACTER_KEYS.get(ref, int(ref) if ref.lstrip('-').isdigit() else None)
 
 
 def _holds(rule, run, ctx, rng):
+    """True when every condition in the rule's "if" fits this run (ctx holds what the trigger knows: opponent, duel, boss)."""
     cond = rule.get('if') or {}
     if 'character' in cond:
         refs = cond['character'] if isinstance(cond['character'], list) else [cond['character']]
@@ -1074,6 +1108,7 @@ def _holds(rule, run, ctx, rng):
 
 
 def _apply(value, spec):
+    """Change a number as a rule asks: {set}, {multiply}, {add}, or a plain number to add."""
     if isinstance(spec, dict):
         if 'set' in spec:
             return spec['set']
@@ -1083,6 +1118,7 @@ def _apply(value, spec):
     return value + spec
 
 
+# Compiled rule Python: {(mod, file): its apply function (or None)}.
 _compiled = {}
 
 
@@ -1106,6 +1142,7 @@ def _code(rule, run, info):
 
 
 def _matching(when, run, ctx=None, rng=None):
+    """The rules for trigger `when` whose conditions hold for this run."""
     import random
 
     rules = _rule_files()['rules'] if enabled() else []
@@ -1162,10 +1199,12 @@ def duel_setup(run, lp, enemy_lp, hand0, hand1, rng=None):
 
 
 def rules_index(rule):
+    """Position of a rule in the merged rule list; saved in run["mod_duel_rules"] so the duel can find the rules that started it."""
     return _rule_files()['rules'].index(rule)
 
 
 def _stat_lua(code, amount, mine):
+    """Lua for a field effect with EDOPro effect code `code` (ATK or DEF update) adding `amount` to the player's (mine) or the opponent's monsters."""
     rng = 'LOCATION_MZONE,0' if mine else '0,LOCATION_MZONE'
     return (
         f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode({code}) e:SetTargetRange({rng}) '
@@ -1281,6 +1320,7 @@ def route_override(run, choices, boss):
 
 
 def _route_spec(spec, choices):
+    """Apply a route rule's "opponents", "add" and "remove" to the list of opponent ids offered."""
     if 'opponents' in spec:
         choices = [i for i in (_ref_id(r) for r in spec['opponents']) if i is not None]
     choices = choices + [i for i in (_ref_id(r) for r in spec.get('add', [])) if i is not None and i not in choices]
@@ -1301,6 +1341,7 @@ def deck_override(round_index, opponent):
 
 
 def level_texts():
+    """{Challenge Level: text} that mods rewrite or add (challenges.json)."""
     return _rule_files()['levels'] if enabled() else {}
 
 
@@ -1337,6 +1378,7 @@ def achievements(profile):
 # A mod card with "effects" (the randomizer's block lists, data/randomizer/BLOCKS.md; the same shape as the game's
 # real-card recreations) gets its Lua from randomizer._deal_script and, when it has no text, its English text from
 # randomizer._deal_text. No code from the mod runs: the blocks are data, the Lua is the game's own block library.
+# Block cards: card kind -> the slot name the randomizer's block library uses for it.
 SPELL_SLOTS = {
     'Normal': 's_normal',
     'Quick-Play': 's_quick',
@@ -1346,11 +1388,14 @@ SPELL_SLOTS = {
     'Ritual': 's_ritual',
 }
 TRAP_SLOTS = {'Normal': 't_normal', 'Continuous': 't_cont', 'Counter': 't_counter'}
+# Block lists an effect holds: conditions, costs, actions, limits and other blocks.
 EFFECT_KEYS = ('conds', 'costs', 'acts', 'limits', 'others')
+# Built block cards: {card id (str): {script: Lua, desc: text}}, sent to the page (blockCards).
 block_results = {}
 
 
 def card_slot(card):
+    """The randomizer slot of a card record: its Spell/Trap kind, or the monster slot (fusion, ritual or main)."""
     if card['type'] == 'Spell Card':
         return SPELL_SLOTS.get(card.get('race'), 's_normal')
     if card['type'] == 'Trap Card':
@@ -1377,10 +1422,12 @@ def block_problem(card, randomizer):
 # block"): the randomizer's wrap pieces in "others". The effect's actions are what Heads (or a right call) does;
 # "tails_acts" are what Tails (or a wrong call) does; a die's "bands" each run their own actions on a range of results
 # ({"lo": 1, "hi": 3, "acts": [...]}). randomizer.lua runs them all; these checks keep a mod's card from breaking.
+# Blocks that toss a coin or roll a die around an effect's actions.
 WRAPS = ('coin', 'call', 'dice_mult', 'dice_branch')
 
 
 def wrap_problem(effect, randomizer):
+    """Why an effect's coin/die wrapper cannot be built, or None when it is fine or there is none."""
     wraps = [p for p in effect.get('others', []) if isinstance(p, dict) and p.get('k') in WRAPS]
     if not wraps:
         return None
@@ -1578,6 +1625,8 @@ def block_card_text(card, spec, randomizer):
 
 
 def build_block_cards(game):
+    """Give every mod card listed in mods/block-cards.json its Lua and text from its effect blocks (no mod code runs);
+    a card that cannot be built is reported in `problems` and gets no effect."""
     path = ROOT / 'mods/block-cards.json'
     ids = json.loads(path.read_text(encoding='utf8')) if path.exists() else []
     if not ids:

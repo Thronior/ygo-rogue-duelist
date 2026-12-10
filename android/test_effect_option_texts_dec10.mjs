@@ -18,6 +18,7 @@ import { MobileDuel, M, R, I, L } from './web/duel.js';
 import { optionChoices, bulletParts } from './web/effect-chooser.js';
 import { systemStrings } from './web/system-strings.js';
 import { isCoinCall } from './web/time-wizard-wheel.js';
+import { declarationSource, functionSource } from './source-text.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   WEB = path.join(ROOT, 'android', 'web');
@@ -32,20 +33,8 @@ const engine = await new MobileDuel(all).init([data, { ...scripts }]);
 
 // ---- mobile.js's own prompt functions, on the engine above
 const src = fs.readFileSync(path.join(WEB, 'mobile.js'), 'utf8');
-function fn(name) {
-  const start = src.indexOf(`function ${name}(`);
-  assert.ok(start >= 0, name);
-  let depth = 0;
-  for (let i = src.indexOf('{', src.indexOf(')', start)); i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}' && !--depth) return src.slice(start, i + 1);
-  }
-}
-const line = start => {
-  const i = src.indexOf(start);
-  assert.ok(i >= 0, start);
-  return src.slice(i, src.indexOf('\n', i));
-};
+const fn = name => functionSource(src, name);
+const line = start => declarationSource(src, start.replace(/^(?:const|let)\s+|=$/g, ''));
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,

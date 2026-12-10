@@ -1,12 +1,20 @@
-"""Explicitly requested additions to the regular artifact pool."""
+"""Explicitly requested additions to the regular artifact (relic) pool.
+
+content.py calls install() once at start-up with its artifact() function. Each call adds one relic: the shop and
+offer text lives here, the duel effect is coded in artifact_effects.py / approved_relic_effects.py under the effect key."""
 
 
 def install(artifact):
+    """Register these relics. artifact(key, name, price, text, art, effect, amount, category, filter) takes: the id saves
+    keep, the shown name, the shop price in coins, the player text, the card whose art is used, the effect key the duel
+    code looks up, a number that effect uses, a broad category (economy, healing, offense, defense, draw, other) and
+    an optional filter (an attribute, a monster Type or an archetype setcode, depending on the effect)."""
     from approved_relics import install as approved_install
 
     approved_install(artifact)
     # Named after DNA Transplant, the card that changes Attributes (Sigma, Discord 2026-11-29; DNA Surgery changes Types).
     # Their ids stay attribute_<attr>, so saves keep them; code comments still call them "Surgery relics".
+    # One relic per Attribute; the sixth argument 'attribute' is the effect key and the attribute is its filter.
     for attr, name, art in [
         ('LIGHT', 'Light Transplant', 'Luminous Spark'),
         ('DARK', 'Dark Transplant', 'Mystic Plasma Zone'),
@@ -360,6 +368,7 @@ def install(artifact):
         0,
         'defense',
     )
+    # Four archetype relics; series is the archetype's EDOPro setcode (hex), which the effect matches monsters against.
     for key, name, art, series, series_name in [
         ('dark_scorpion_squad', 'Dark Scorpion Squad', 'Mustering of the Dark Scorpions', '0x1a', 'Dark Scorpion'),
         ('gravekeepers_union', "Gravekeeper's Union", "Gravekeeper's Spy", '0x2e', "Gravekeeper's"),

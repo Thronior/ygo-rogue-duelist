@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { hasCode } from './source-text.mjs';
 const T = await import('./web/cpu-tournament.js');
 const { MobileDuel } = await import('./web/duel.js');
 const root = fileURLToPath(new URL('../', import.meta.url)),
@@ -116,23 +117,25 @@ ok(
 const viewer = text('android/web/cpu-viewer.js'),
   bar = text('android/web/watch-duel.js');
 ok(
-  /presenter\?'<button data-cpu="tournament">Tournament<\/button>'/.test(viewer),
+  hasCode(viewer, `presenter?'<button data-cpu="tournament">Tournament</button>'`),
   'Tournament button next to Deck editor when watching'
 );
 ok(
-  viewer.includes('if(this.state.finished&&this.match)this.tournamentDuelOver()'),
+  hasCode(viewer, 'if(this.state.finished&&this.match)this.tournamentDuelOver()'),
   'a finished duel reports to the bracket'
 );
 ok(
-  /playbackExit\(\)\{return this\.match\|\|this\.tournament\?\.started\?this\.showTournament\(\)/.test(viewer),
+  hasCode(viewer, 'playbackExit(){return this.match||this.tournament?.started?this.showTournament()'),
   'leaving a tournament duel shows the bracket'
 );
-ok(bar.includes("bracket?'Bracket':'Matchup'"), 'Matchup reads Bracket in a tournament');
+ok(hasCode(bar, "bracket?'Bracket':'Matchup'"), 'Matchup reads Bracket in a tournament');
 ok(
-  /page\.matches\('\.boss,\.cpu-tournament'\)[^\n]*kind='embers'/.test(text('android/web/vector-backgrounds.js')),
+  /page\.matches\(['"]\.boss,\.cpu-tournament['"]\)[\s\S]{0,80}kind\s*=\s*['"]embers['"]/.test(
+    text('android/web/vector-backgrounds.js')
+  ),
   'fire background'
 );
-ok(/showTournament\('',\{intro:n\}\)/.test(viewer), 'VS intro plays before each watched duel');
+ok(hasCode(viewer, "showTournament('',{intro:n})"), 'VS intro plays before each watched duel');
 
 // A real 4-deck tournament played out like "Skip duel".
 const data = json('android/web/engine-data.json'),

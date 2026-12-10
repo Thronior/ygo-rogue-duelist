@@ -20,11 +20,13 @@ import random
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# Shop sections a mod's "prices" can scale (a mod's "artifact" is the old name for "relic").
 KINDS = ('single', 'pack', 'deck', 'relic', 'reroll')
-_loaded = None
+_loaded = None  # cache of _load(): read mods/shop.json once per session
 
 
 def _problem(text):
+    # Reports a mod mistake once, in the mod problems list shown to the player.
     import mod_hooks
 
     if text not in mod_hooks.problems:
@@ -62,6 +64,7 @@ def _load():
             if not isinstance(raw, dict) or not raw.get('id') or not raw.get('name'):
                 _problem(f'{name}: a shop item needs an "id" and a "name"')
                 continue
+            # key is unique across mods: the mod's id and the item's id; it is the shop item's id and the key of run['mod_shop_bought'].
             item = dict(raw, key=f'{mid}:{raw["id"]}', mod=name)
             try:
                 item['price'] = max(0, int(raw.get('price', 30)))
@@ -78,6 +81,7 @@ def _load():
 
 
 def price_factor(kind):
+    """All mods' price multipliers for one shop section multiplied together (1 when none)."""
     return _load()['prices'].get('relic' if kind == 'artifact' else kind, 1)
 
 
@@ -88,6 +92,7 @@ def reroll_price(price):
 
 
 def _offered(run, item, rng):
+    # Whether this stock includes the mod item: right duelist, under its buy limit, unlocked, and its chance came up.
     import mod_unlocks
 
     if item.get('only') and run.get('character') not in item['only']:
@@ -110,6 +115,7 @@ def stock(run, items, rng=random, modifier=1.0):
         run['mod_reroll_factor'] = price_factor('reroll')
     else:
         run.pop('mod_reroll_factor', None)
+    # Price multipliers apply to the game's own items; a price never drops below 1 coin.
     for item in items:
         factor = price_factor(item.get('kind'))
         if factor != 1:
@@ -163,6 +169,7 @@ def buy(run, item, rng=random):
 
 
 def bought(run, item, rng, obtained):
+    """Tells the mods' on_shop_item_bought hooks that any shop item was bought."""
     import mod_hooks
 
     if mod_hooks.enabled():

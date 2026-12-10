@@ -14,15 +14,18 @@ from content import BOSS_EVERY, CURSES, RUN_LENGTH, eligible_opponents
 
 
 def boss_round(rd):
+    """The (0-based) round of the boss that ends round `rd`'s stretch: every BOSS_EVERY-th duel, so 2, 5, 8."""
     return rd - rd % BOSS_EVERY + BOSS_EVERY - 1
 
 
 # Tag runs plan too (Teq, Discord 2026-11-27): each seat's run keeps its own next boss, like its own boss route.
 def active(run):
+    """Whether this run keeps a boss plan; the Encore and secret challenge runs do not."""
     return not run.get('encore_active') and not run.get('secret_challenge')
 
 
 def curse_count(run, rd):
+    """How many curses the boss of round `rd` gets: 1 at LVL 6+, else grows by 1 per boss up to 3, plus loop curses."""
     # Easy mode (2026-11-24): bosses have no curses.
     # Tag Easy too, like campaign_expansion's routes (count=0 for every easy run).
     # Easy's count and mod modes' own (modes.json) come from mod_modes.curse_count.
@@ -107,7 +110,7 @@ def ensure_curses(run, rng, block):
     plan = planned(run)
     if not plan:
         return
-    if run.get('challenge_level') == -1:
+    if run.get('challenge_level') == -1:  # Easy mode: no curses
         plan.update(curses=[])
         plan.pop('variants', None)
         return
@@ -157,6 +160,7 @@ def ensure(run, rng, choose, block):
     if not active(run) or run.get('stage') not in ('draft', 'shop') or run.get('round', 0) >= RUN_LENGTH:
         return False
     plan = planned(run)
+    # Compared as text below: the return value tells the caller whether the plan changed and the run must be saved.
     before = repr(run.get('next_boss'))
     if (run['round'] + 1) % BOSS_EVERY == 0:
         if not (plan and run.get('routes') and plan['opponent'] == run['routes'][0] and plan.get('curses') is not None):

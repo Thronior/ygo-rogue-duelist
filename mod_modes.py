@@ -15,14 +15,21 @@ is loaded, so every place that reads them follows. A new mode is picked beside N
 saved as run['mode'] (the game's Easy keeps run['easy']). mode_of(run) is "normal", "easy" or a mod mode's id; rules,
 events and achievements read it with the condition {"mode": "..."}. With no mod on, every function here returns the
 game's own behaviour.
+
+Used by mod_hooks.py (loading, rules, routes, the interface), campaign_expansion.py and challenge_levels.py (a run's
+heal, curses and coin bonus), and tools/export_mod_maker_data.py (the Mod Maker's Modes page).
 """
 
 import json, re
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# A mod mode's id: 2-40 characters, lowercase letters, digits, '-' or '_', starting with a letter or digit.
 MODE_ID = re.compile(r'^[a-z0-9][a-z0-9_-]{1,39}$')
+# Ids a mod mode may not use: they already mean one of the game's own modes or run types.
 RESERVED = ('normal', 'easy', 'endless', 'tag', 'solo', 'draft', 'sandbox')
+# The fields a mod may set in modes.json for "easy", "endless" and each entry of "modes" (anything else is refused,
+# except keys starting with '_', which are free for notes).
 EASY_KEYS = (
     'name',
     'description',
@@ -59,13 +66,14 @@ MODE_KEYS = (
     'opponent_blocks',
     'achievements',
 )
-BOSS_HEAL = 2000
+BOSS_HEAL = 2000  # LP healed after beating a boss unless the mode says otherwise
 # What a run without a mode does (the game's own rules); Easy's defaults come from easy_mode.py.
 NORMAL = dict(heal=0, boss_heal=BOSS_HEAL, coin_bonus=0, curses=None, skip_shadow=False, unlocks=True, endless=True)
-_data = None
+_data = None  # cache of data(): the checked modes.json of all enabled mods, filled on the first call
 
 
 def _problem(text):
+    """Records a mod's mistake once; mod_hooks shows the list to the player instead of crashing the run."""
     import mod_hooks
 
     if text not in mod_hooks.problems:
@@ -73,6 +81,7 @@ def _problem(text):
 
 
 def _int(value, where, lo=None, hi=None):
+    """A whole number within lo..hi, else a ValueError naming `where`; true/false and fractions are refused."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or int(value) != value:
         raise ValueError(f'{where} must be a whole number')
     value = int(value)
@@ -96,6 +105,7 @@ def _number_spec(value, where):
 
 
 def _curses(value, where):
+    """A curse count (0-10) or a list of counts, one for each boss; None keeps the game's own count."""
     if value is None:
         return None
     if isinstance(value, list):
@@ -127,6 +137,7 @@ def _check_common(spec, where, out):
 
 
 def _check_mode(raw, mod, lua):
+    """Checks one entry of "modes" and returns the cleaned mode; raises ValueError with a message for the mod author."""
     import mod_hooks, mod_relic_blocks
 
     mid = str(raw.get('id', ''))
@@ -167,6 +178,7 @@ def _check_mode(raw, mod, lua):
         whens = {e['when']['k'] for e in mod_relic_blocks.normalize(out['opponent_blocks'])}
         if whens & mod_relic_blocks.CAMPAIGN_WHENS or mod_relic_blocks.passives(out['opponent_blocks']):
             raise ValueError(f'{where} "opponent_blocks" take duel blocks only')
+    # Each rule only fires in this mode: its condition gets {"mode": id} added below.
     rules = []
     for rule in out.get('rules', []):
         if not isinstance(rule, dict) or rule.get('when') not in mod_hooks.WHENS:
@@ -316,15 +328,18 @@ def content_loaded():
 
 # ---- The run's mode ---------------------------------------------------------------------------------------------------
 def mode_of(run):
+    """ "normal", "easy" or a mod mode's id for this run (the game's Easy keeps run['easy'] instead of run['mode'])."""
     return (run or {}).get('mode') or ('easy' if (run or {}).get('easy') else 'normal')
 
 
 def spec(run_or_id):
+    """The checked spec of a mod mode given a run or a mode id; None for Normal, Easy or an unknown id."""
     mid = run_or_id if isinstance(run_or_id, str) else (run_or_id or {}).get('mode')
     return data()['modes'].get(mid) if mid else None
 
 
 def modes():
+    """All mod modes by id."""
     return data()['modes']
 
 
@@ -367,11 +382,13 @@ def check_new(mode):
 
 
 def fixed_level(mode, level):
+    """The Challenge Level a mode forces ("challenge_level"), or `level` when it sets none."""
     m = spec(mode)
     return m['challenge_level'] if m and m.get('challenge_level') is not None else level
 
 
 def _resolve_card(g, ref, where):
+    """A card id from a mod's reference (id number or card name); ValueError if the card does not exist."""
     card = g.BY_ID.get(int(ref)) if isinstance(ref, int) or str(ref).isdigit() else g.BY_NAME.get(str(ref))
     if not card:
         raise ValueError(f'{where} names the card {ref}, which does not exist')
@@ -458,6 +475,7 @@ def suppress(run):
 
 
 def skip_shadow(run):
+    """Whether the player may skip the shadow relic offered after a boss."""
     return bool(setting(run, 'skip_shadow'))
 
 
@@ -467,6 +485,7 @@ def no_progress(run):
 
 
 def endless_allowed(run):
+    """Whether the run may start Endless Mode (endless.challenge refuses it otherwise)."""
     return bool(setting(run, 'endless'))
 
 
@@ -539,11 +558,13 @@ def add_rules(rules):
 
 
 def player_blocks(run):
+    """The mode's "blocks" (effect blocks for the player) as a list for the duel setup, empty without a mode."""
     m = spec(run)
     return [m['blocks']] if m and m.get('blocks') else []
 
 
 def duel_lua(run):
+    """Lua text for the mode's player and opponent blocks (owner 0 = player, 1 = opponent) added to the duel."""
     m = spec(run)
     if not m:
         return []

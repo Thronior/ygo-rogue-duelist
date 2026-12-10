@@ -1,13 +1,19 @@
-"""Combine duplicate booster pools while retaining retired-ID compatibility."""
+"""Combine duplicate booster pools while retaining retired-ID compatibility.
+
+data/pack-merges.json lists groups {canonical, merge: [...]}: the merged-in packs disappear from the catalog and their
+ids become aliases of the canonical pack, so old saves and mods that name a retired id still resolve. Used by
+content.py and tools/build_content.py when they build the pack catalog."""
 
 from copy import deepcopy
 import json
 from pathlib import Path
 
 _MANIFEST = Path(__file__).resolve().parent / 'data' / 'pack-merges.json'
+# [{'canonical': pack id, 'merge': [pack ids folded into it]}, ...]
 MERGE_GROUPS = json.loads(_MANIFEST.read_text(encoding='utf8'))
 
 
+# Append values not already in target, keeping first-seen order.
 def _append_unique(target, values):
     seen = set(target)
     for value in values:
@@ -17,6 +23,7 @@ def _append_unique(target, values):
 
 
 def _merge_group(canonical, members):
+    # Fold every member's card lists, rarities and flags into the canonical pack (members[0]) in place.
     # Preserve curated ordering from the canonical pack, then append only new
     # entries in the original source-pack order.
     for field in ('common', 'rare', 'rare_display', 'starter_support', 'super_rare_display'):

@@ -19,20 +19,24 @@ Relics (relics.json add / change):
   "unlock": {...}                not offered until its achievement is done
   "levels": 3                    buying it again levels it up, up to Level 3: each level adds its effect once more
   "level_up": {"when": "boss_won", "every": 1}   also levels up after this many duel_won / boss_won / duel_lost
+
+Callers: campaign_expansion (open_pack, shop stock), pack_odds.py (pack_odds), mod_hooks (packs_loaded, relics_loaded,
+level_moment), mod_shop_items.py (_refs). A relic's level is the number of copies in run['artifacts'].
 """
 
 import random
 
-DEFAULT_PRICE = 35
-DEFAULT_SIZE = 9
+DEFAULT_PRICE = 35  # coins for a pack whose mod gives no "price"
+DEFAULT_SIZE = 9  # cards in a pack with no "cards_per_pack" (as the game's packs; not read in this file)
 RARITY_TIERS = {'common': 1.0, 'uncommon': 0.5, 'rare': 0.25, 'very_rare': 0.1, 'legendary': 0.05}
 NEVER_FOR = {}  # relic key -> {character ids}
 LEVELS = {}  # relic key -> (max level, level_up spec or None)
 LEVEL_WHENS = ('duel_won', 'boss_won', 'duel_lost')
-PACK_CHARACTERS = {}  # pack id -> {character ids}
+PACK_CHARACTERS = {}  # pack id -> {character ids}; filled by packs_loaded, read by pack_for
 
 
 def _problem(text):
+    # Reports a mod mistake once, in the mod problems list shown to the player.
     import mod_hooks
 
     if text not in mod_hooks.problems:
@@ -40,6 +44,7 @@ def _problem(text):
 
 
 def _refs(refs, where):
+    # Turns duelist references (an id or a name like "aria") into a set of character ids; unknown ones are reported.
     import mod_hooks
 
     out = set()
@@ -81,10 +86,12 @@ def packs_loaded(content):
 
 
 def custom(p):
+    """True for a pack that must be drawn by open_pack here instead of the game's normal draw."""
     return bool(p.get('slots') or p.get('cards_per_pack'))
 
 
 def pack_price(p):
+    """Coins before discounts for pack `p`."""
     return int(p.get('price', DEFAULT_PRICE)) if p else DEFAULT_PRICE
 
 
@@ -103,6 +110,7 @@ def pack_for(runs, p):
 
 
 def _rarity(p, cid):
+    # The rarity name printed for card cid in this pack (first of p['rarities'][cid]), else Rare/Common by its list.
     names = (p.get('rarities') or {}).get(str(cid)) or []
     if isinstance(names, str):
         names = [names]
@@ -116,7 +124,7 @@ def open_pack(p, rng=random, profile=None):
     allowed = lambda cid: cid in g.BY_ID and unlocks.card_allowed(g.BY_ID[cid], profile)
     common = [c for c in p.get('common', []) if allowed(c)]
     rare = [c for c in p.get('rare', []) if allowed(c)]
-    used, out = set(), []
+    used, out = set(), []  # used: print identities already in this pack (no card twice); out: the cards drawn
 
     def fresh(pool):
         seen, keep = set(), []
@@ -128,6 +136,7 @@ def open_pack(p, rng=random, profile=None):
         return keep
 
     def draw(pool, rarity=None):
+        # Draws one card not yet in the pack (a slot's "rarity" first picks the rarity by weight); None if the pool is empty.
         pool = fresh(pool)
         if rarity:
             have = {}
@@ -157,7 +166,7 @@ def open_pack(p, rng=random, profile=None):
             )
             for _ in range(int(slot.get('count', 1))):
                 if draw(pool, slot.get('rarity')) is None:
-                    draw(common + rare)
+                    draw(common + rare)  # the slot's pool ran dry: fill it from anything left
         if not out:
             raise ValueError('This pack has no cards to give.')
         return out
@@ -183,7 +192,7 @@ def open_pack(p, rng=random, profile=None):
     return out
 
 
-_odds = {}
+_odds = {}  # cache for pack_odds, keyed by the pack's id and draw settings
 
 
 def pack_odds(p, profile, trials=1200):
@@ -251,6 +260,7 @@ def relics_loaded(content, entries):
 
 
 def _level_text(spec):
+    # The phrase added to a relic's text, e.g. "beat 2 bosses" (n = spec['every']).
     n = max(1, int(spec.get('every', 1)))
     what = {
         'duel_won': ('win a duel', 'win {n} duels'),
@@ -261,6 +271,7 @@ def _level_text(spec):
 
 
 def level(run, key):
+    """The relic's level: how many copies the run owns."""
     return run.get('artifacts', []).count(key)
 
 
@@ -285,5 +296,5 @@ def level_moment(run, when):
         counts[key] = counts.get(key, 0) + 1
         if counts[key] >= max(1, int(spec.get('every', 1))):
             counts[key] = 0
-            run['artifacts'].append(key)
+            run['artifacts'].append(key)  # one more copy is one more level
             run.setdefault('relic_level_ups', []).append(key)

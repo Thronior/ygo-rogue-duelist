@@ -2,6 +2,14 @@
 
 Transport messages carry commands, never client-supplied prices, card pools or rewards.
 
+One TagCampaign is a whole two-player (Tag) run: two solo-style runs, one per seat (self.players), plus the state the
+team shares (self.shared: coins, LP, relics, shop, curses). The host's device runs it (android/mobile_backend.py,
+the 'tag-*' actions); the guest sends commands through the room and gets view(seat) back. Seat 0 is the host, seat 1 the
+guest. Everything is checkpointed with checkpoint() and rebuilt with restore(), so a reload or reconnect continues the
+same run. It reuses the solo rules (campaign.py and its helpers) by running them on one seat's run inside scope().
+
+phase: 'lobby' (waiting for the guest), 'draft' (deck editing and opponent choice), 'shop', 'duel', then 'complete'
+or 'gameover'. revision goes up with every command, so a screen working from old state is refused.
 """
 
 from contextlib import contextmanager
@@ -22,6 +30,8 @@ import cursed_relics, approved_relics as ar
 
 
 class TagCampaign:
+    """The state and rules of one Tag run (see the module docstring). Rules raise ValueError with a player-facing message."""
+
     def __init__(self, characters, profiles, level=0, seed=None, lobby=False, variants=(0, 0), easy=False, mode=None):
 
         if len(characters) != 2 or len(profiles) != 2:
@@ -89,6 +99,7 @@ class TagCampaign:
 
             self.players.append(run)
 
+        # self.shared holds what both players own together; sync() copies it into both runs after every change.
         # The team starts with the host's coins (40, or what a mod's run_start rules or mode give, like solo runs).
         self.shared = {
             'boss_rerolls': 0,
@@ -127,6 +138,8 @@ class TagCampaign:
 
     @contextmanager
     def scope(self, seat):
+        """Run the solo game's code for one seat: its profile is that seat's copy, writes stay in memory and the
+        teammate's run and profile are made available to the shop's weighting. Everything is restored on exit."""
 
         # Call the exact single-player rules without writing its run or profile.
 
@@ -161,6 +174,7 @@ class TagCampaign:
             relic_affinity.TAG_PARTNER_PROFILE = old_partner_profile
 
     def leave_shop(self):
+        # Both players pressed Next duel: back to the draft phase (deck and opponent choice) with fresh routes.
 
         self.shopping = self.new_shopping()
 
@@ -221,6 +235,7 @@ class TagCampaign:
         return any(r['index'] == index for r in self.banish_requests())
 
     def choice_waiting(self, seat):
+        # True while this seat still owes a choice that holds the team in the shop (golden card, DNA Rewrite Type, a Dec 9 relic pick).
 
         from golden_cards import pending
 
@@ -255,6 +270,7 @@ class TagCampaign:
         return sum(shop[i]['price'] for cart in carts for i in cart if 0 <= i < len(shop))
 
     def valid_cart(self, seat, value):
+        # Checks the shop items one player wants (indices into the shared shop); the two carts must not overlap or cost more than the team's coins.
 
         items = value.get('items') if isinstance(value, dict) else None
 
@@ -289,6 +305,7 @@ class TagCampaign:
         return items
 
     def shop_lock(self, seat, value):
+        # A player's Buy / Reroll / Next duel press. The action happens only once both players have the same intent locked.
 
         run = self.players[seat]
         self.require_shop(run)
@@ -347,6 +364,7 @@ class TagCampaign:
         return False
 
     def buy_carts(self):
+        # Buys both carts through the solo shop code, one seat at a time, and copies the result into the shared state.
 
         carts = deepcopy(self.shopping['carts'])
         shop = self.shared['shop']
@@ -403,6 +421,7 @@ class TagCampaign:
         return deepcopy(event)
 
     def sync(self):
+        # Makes both runs agree with self.shared (coins, LP, relics, shop, curses...). Call after changing either.
 
         self.shared['gold'] = min(self.shared['gold'], content.MAX_COINS)
 
@@ -431,6 +450,7 @@ class TagCampaign:
                     run.pop(key, None)
 
     def routes(self, avoid_curses=None):
+        # Draws the opponent choices both players see: 5 ordinary opponents, or one boss per seat every third duel.
         # avoid_curses: per seat, curses a boss reroll must not bring back (boss_selection.reroll_avoided_curses).
         avoid_curses = avoid_curses or [set(), set()]
 
@@ -449,7 +469,7 @@ class TagCampaign:
             | set(self.players[1].get('defeated_opponents', []))
         )
 
-        boss = (self.shared['round'] + 1) % 3 == 0
+        boss = (self.shared['round'] + 1) % 3 == 0  # every third duel is a boss duel (duel numbers 3, 6, 9)
         count = 1 if boss else 5
 
         # Both players share one opponent screen (user, 2026-11-08): five ordinary opponents drawn once, or one boss drawn
@@ -635,6 +655,7 @@ class TagCampaign:
         return new
 
     def view(self, seat):
+        # What one player's screen gets: their own run and profile, the shared shop, trade, finale and room state.
 
         run = deepcopy(self.players[seat])
 
@@ -674,6 +695,8 @@ class TagCampaign:
         )
 
     def checkpoint(self):
+        # A copy of everything needed to rebuild this run with restore(), including the random generator's state.
+        # Field names are the save format of Tag slots and rooms.
 
         return deepcopy(
             dict(
@@ -746,6 +769,8 @@ class TagCampaign:
         return self.trade.setdefault('requests', [[], []])
 
     def trade_command(self, seat, action, value):
+        # The card trade between the two players: both vote, each sends cards, both get the other's, both acknowledge.
+        # t['status'] goes idle -> select -> received -> idle; trade-cancel is only possible while selecting.
 
         # Trading opens in the shop's deck editor too (user, 2026-11-23), from the first shop on. While a trade runs, shopping
         # waits (apply refuses every other action), so a purchase never renumbers a collection mid-trade.
@@ -829,6 +854,7 @@ class TagCampaign:
         raise ValueError('Unknown trade operation.')
 
     def complete_trade(self):
+        # Swaps the offered pool copies between the players; deck selection and per-copy card mods follow the cards.
 
         # Transfer physical pool copies atomically; preserve per-copy modifications and deck indices.
 
@@ -873,6 +899,7 @@ class TagCampaign:
         t['status'] = 'received'
 
     def receipt(self, seat, key):
+        # The stored answer to a command id already handled (so a retry after reconnecting never repeats it), or None.
 
         if seat not in (0, 1) or not isinstance(key, str):
             raise ValueError('Invalid receipt.')
@@ -880,6 +907,7 @@ class TagCampaign:
         return deepcopy(self.receipts.get(str(seat) + ':' + key))
 
     def trim_journal(self, count):
+        # Keeps only the first `count` recorded duel responses (the duel's journal is replayed from them on reconnect).
 
         if self.phase != 'duel' or self.duel is None:
             raise ValueError('No active tag duel.')
@@ -887,6 +915,7 @@ class TagCampaign:
         self.duel['responses'] = self.duel['responses'][: int(count)]
 
     def journal(self, entry):
+        # Records one player's duel response so the duel can be replayed to a reconnecting player; a repeated id is ignored.
 
         if self.phase != 'duel' or self.duel is None:
             raise ValueError('No active tag duel.')
@@ -905,6 +934,8 @@ class TagCampaign:
 
     @classmethod
     def restore(cls, data):
+        # Rebuilds a TagCampaign from checkpoint() data, and repairs saves from older versions (removed relics, an old
+        # opponent screen, old reward rules).
 
         if data.get('protocol') != 1:
             raise ValueError('Unsupported tag save.')
@@ -991,6 +1022,8 @@ class TagCampaign:
         return self
 
     def command(self, seat, request):
+        """Handles one player's request {id, revision, action, value}. Returns the receipt {revision, result}; a repeated id
+        returns the earlier receipt. A failed command leaves the run exactly as it was."""
 
         if seat not in (0, 1):
             raise ValueError('Invalid seat.')
@@ -1008,6 +1041,8 @@ class TagCampaign:
 
         revision = request.get('revision')
 
+        # independent: actions that may arrive with an older revision, because they only touch the sender's own run or
+        # check their own state (the other actions must come from the current revision).
         # Each player's own victory rewards and opponent reveals don't depend on the teammate's; both screens are open at once.
         # The shop and the boss screen are shared too: carts, shop locks, boss rerolls and relic sales check their own state.
         independent = request.get('action') in (
@@ -1066,6 +1101,7 @@ class TagCampaign:
             raise
 
     def apply(self, seat, action, value):
+        # Does the action for this seat; one branch per action name sent by the client (tag-ui.js).
 
         run = self.players[seat]
 
@@ -1560,6 +1596,8 @@ class TagCampaign:
         raise ValueError('Unknown tag action.')
 
     def prepare(self):
+        # Starts a normal team duel: prepares each seat's duel with the solo code, then merges the two into one duel
+        # setup (the lower LP and the higher opponent LP and draws, both seats' curses together) for the host's engine.
 
         if self.shared['round'] >= content.RUN_LENGTH:
             raise ValueError('The multiplayer campaign is complete.')
@@ -1579,6 +1617,7 @@ class TagCampaign:
 
             groups = {}
 
+            # Reads the solo duel's generated Lua puzzle back into card lists: Debug.AddCard(code, owner, ..., location, ...).
             for code, team, location in re.findall(r'Debug.AddCard\((\d+),(\d),\d,(LOCATION_\w+),', lua):
                 groups.setdefault((int(team), location), []).append(int(code))
 
@@ -1636,6 +1675,7 @@ class TagCampaign:
         self.phase = 'duel'
 
     def choose_finale_mode(self, mode):
+        # The optional final duel between the two players: they choose how relics are shared ('all' or 'draft' picks).
 
         pool = self.shared['artifacts'][:]
 
@@ -1685,6 +1725,7 @@ class TagCampaign:
         self.loop_votes = [False, False]
 
     def prepare_finale(self):
+        # Sets up the player-versus-player final duel (self.duel['mode'] == 'pvp') from both players' chosen decks and relics.
 
         decks = []
         runs = deepcopy(self.players)

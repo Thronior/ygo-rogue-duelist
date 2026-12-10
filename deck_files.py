@@ -1,4 +1,7 @@
-"""EDOPro-editable authoritative opponent deck files. Re-read before each duel."""
+"""EDOPro-editable authoritative opponent deck files. Re-read before each duel.
+
+Reads data/decks/<name>.ydk (the format EDOPro's deck editor saves) for opponent decks and checks them. Used by
+content.py, campaign_expansion.py and endless.py when they build an opponent."""
 
 from pathlib import Path
 import json
@@ -17,12 +20,17 @@ def _era_cards(path):
 
 
 def read(name, fallback):
+    """Load deck `name` (looked up in data/decks/index.json) as main/extra/side id lists on top of a copy of fallback.
+
+    Raises ValueError for a missing file, bad id, unknown card, too few cards or too many copies."""
+
     mapping = json.loads((ROOT / 'index.json').read_text(encoding='utf8')) if (ROOT / 'index.json').exists() else {}
     p = ROOT / (mapping.get(name, name) + '.ydk')
     if not p.exists():
         raise ValueError('Missing opponent deck: ' + str(p))
     result = dict(fallback)
     result.update(main=[], extra=[], side=[])
+    # .ydk layout: '#main', '#extra' and '!side' mark sections; other '#' lines are comments; the rest are card ids.
     section = 'main'
     for line in p.read_text(encoding='utf-8-sig').splitlines():
         line = line.strip()
@@ -42,6 +50,7 @@ def read(name, fallback):
     # Custom cards (data/custom-cards.json, including cards a mod adds) may be in opponent decks too (2026-12-01).
     cards = {**_era_cards(ROOT.parent / 'era-cards.json'), **_era_cards(ROOT.parent / 'custom-cards.json')}
     aliases = {int(k): v for k, v in json.loads((ROOT.parent / 'card-aliases.json').read_text(encoding='utf8')).items()}
+    # card-aliases.json maps an id written in a deck file to the id of the card in the card list.
     all_cards = result['main'] + result['extra'] + result['side']
     missing = [c for c in all_cards if aliases.get(c, c) not in cards]
     if missing:

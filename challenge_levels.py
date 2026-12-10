@@ -1,7 +1,12 @@
-"""Shared per-character challenge progression; missing levels remain level zero."""
+"""Shared per-character challenge progression; missing levels remain level zero.
+
+Challenge Level (LVL) 0 to 6 sets a run's difficulty; LVL -1 is the relicless run (no relics or curses). The profile
+keeps each duelist's best cleared level in profile['character_levels'] (string duelist index -> level).
+campaign_expansion.py checks and awards levels, android/mobile_backend.py serves the pickers and the modifier list."""
 
 import storage
 
+# Player-facing text of each level, indexed by level number.
 DESCRIPTIONS = [
     "No modifiers",
     "All enemies start with 8000 LP",
@@ -16,10 +21,12 @@ DESCRIPTIONS = [
 # Mods may add levels after 6 (challenges.json, mod_hooks.content_loaded appends their texts; user 2026-12-07): the top
 # level is the last text. Level 6 keeps its own rewards (the sleeve) and sharing stops at SHARED_CAP as before.
 def top():
+    """The highest level there is (6, or more when a mod adds levels)."""
     return len(DESCRIPTIONS) - 1
 
 
 def highest(profile, character):
+    """Best level this duelist has cleared; -1 when none."""
     return max(-1, min(top(), int(profile.get('character_levels', {}).get(str(character), -1))))
 
 
@@ -31,6 +38,7 @@ SHARED_CHARACTERS, SHARED_CAP = 3, 5
 
 
 def shared_start(profile):
+    """The highest level every duelist may start at because enough different duelists cleared the one before."""
     levels = []
     for value in (profile.get('character_levels') or {}).values():
         try:
@@ -46,10 +54,12 @@ def shared_start(profile):
 
 
 def unlocked(profile, character):
+    """Highest level this duelist may start now: one above their own best, or the shared start if that is higher."""
     return min(top(), max(highest(profile, character) + 1, shared_start(profile)))
 
 
 def validate(character, level):
+    """Return the chosen level as an int, or raise ValueError when it is not open to this duelist yet."""
     level = int(level)
     if level == -1 and storage.profile().get('relicless_unlocked'):
         return -1
@@ -59,6 +69,7 @@ def validate(character, level):
 
 
 def award(profile, run):
+    """After a cleared run: record its level as the duelist's best and flag what it unlocked on the run (level_unlocked, sleeve_unlocked)."""
     level = int(run.get('challenge_level', 0))
     if level < 0:
         return
@@ -75,15 +86,18 @@ def award(profile, run):
 
 
 def curse_scale(run):
+    """Curse strength multiplier: 2 from Level 2 up (Amplified Boss Curses), else 1."""
     return 2 if run.get('challenge_level', 0) >= 2 else 1
 
 
 def curse_opening_hand(run, hand):
+    """Opening hand size after the 'short_handed' curse (2 fewer cards per copy, 3 from Level 2)."""
     penalty = 3 if run.get('challenge_level', 0) >= 2 else 2
     return max(0, int(hand) - penalty * run.get('curses', []).count('short_handed'))
 
 
 def curse_description(run, key, default):
+    """Text of curse `key` for this run: the amplified wording from Level 2 up, else `default`."""
     if run.get('challenge_level', 0) < 2:
         return default
     # Discord Dec 9 (Nori): amplified Time Limit reads "after 15 turns ... (counting that turn as the 1st turn)", not "20 turns
@@ -120,6 +134,7 @@ def curse_description(run, key, default):
 
 
 def active_modifiers(run):
+    """Rows ({kind, name, description, ...}) the run's modifier list shows: mode, curses, levels, opponent relics."""
     from content import CURSES
 
     if run.get('challenge_level') == -1:

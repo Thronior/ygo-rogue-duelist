@@ -1,3 +1,9 @@
+# Shop and encounter-screen "categories" (what the game calls a reward theme, for example "Dragon cards" or "Burn"): which
+# category each opponent's shop features, which cards belong to a category (matches), how likely a card is to be
+# featured (focus_weight), and the guaranteed pack. campaign_expansion calls into this when a run's encounter screen
+# and shop are built; mods add or change categories through weights.json (apply_mod_categories at the end).
+# A category is a short key string ('harpie', 'DIVINE', 'Dragon', 'monster_removal'...) that saved runs keep, so keys
+# never change; only their labels (LABELS) can. Most categories are lists of card NAMES below, reviewed by hand.
 import card_rarity, functools, random, re
 
 """Opponent rewards specify card properties, not just monster races.
@@ -86,9 +92,12 @@ BACKROW_REMOVAL |= {
 
 
 def removes_backrow(card):
+    """Whether a card can remove the opponent's Spells/Traps (a reviewed name list; generated cards are read by text)."""
     return random_removal(card.get('desc'))[1] if is_randomized(card) else card['name'] in BACKROW_REMOVAL
 
 
+# Name lists for the effect categories (draw, burn, heal, stall, ...): each is the set of real card names that count.
+# Some are trimmed or extended again further down (the `-=` and `|=` lines) after the pools were curated from card text.
 NEGATION = {'Magic Jammer', 'Seven Tools of the Bandit', 'Solemn Judgment'}
 DRAW = {
     'Pot of Greed',
@@ -677,6 +686,7 @@ EXODIA_SET = {
 CONTROL_EXTRA = {'Autonomous Action Unit', 'Lava Golem', 'Soul Exchange'}
 # One shared theme list is rolled for every opponent on the encounter screen.
 
+# Category key -> the name the player sees. Mods can rename entries (apply_mod_categories); saved runs store the key.
 LABELS = {
     'lowlevel': 'Level 2 and lower monsters',
     'midlevel': 'Level 3-4 monsters',
@@ -782,6 +792,7 @@ _MENTION_PATTERN = re.compile(
 
 @functools.lru_cache(maxsize=4096)
 def mentioned(text):
+    """The Types and Attributes named anywhere in a card text (as a frozenset of category keys)."""
     return frozenset(match.group(1) for match in _MENTION_PATTERN.finditer(text or ''))
 
 
@@ -796,6 +807,7 @@ _HARM = re.compile(
 
 @functools.lru_cache(maxsize=4096)
 def supported(text):
+    """Like mentioned(), but skips Types/Attributes the card only names to hurt them (see _HARM)."""
     good = set()
     for clause in _CLAUSES.split(text or ''):
         if not _HARM.search(clause) or re.search(
@@ -807,7 +819,7 @@ def supported(text):
 
 # DIVINE is deliberately scarce and carries two iconic supporting Spell Cards.
 DIVINE_SUPPORT = {'Solemn Judgment', 'Swords of Revealing Light'}
-DIVINE_WEIGHT = 0.12
+DIVINE_WEIGHT = 0.12  # chance weight of the DIVINE category against 1.0 for every other one (see reward_weights)
 FIELD_SUPPORT = {
     'Terraforming',
     'An Owl of Luck',
@@ -903,6 +915,8 @@ LABELS.update(
     }
 )
 # Retire arbitrary word buckets; old saves keep their pack and gain a useful theme.
+# {old category key: the key it becomes}; normalize_reward/normalize_run apply it to saved runs, and matches() and
+# focus_weight() map old keys the same way.
 RETIRED_THEMES = {
     'sword': 'equip',
     'shield': 'stall',
@@ -928,6 +942,7 @@ NON_REWARD_KEYS = frozenset({'Divine-Beast'})
 
 
 def normalize_reward(reward):
+    """A saved reward {key, label, pack} with a retired key replaced and its label refreshed."""
     result = dict(reward)
     if result.get('key') in RETIRED_THEMES:
         result['key'] = RETIRED_THEMES[result['key']]
@@ -937,6 +952,7 @@ def normalize_reward(reward):
 
 
 def normalize_run(run):
+    """Upgrades the categories stored in a loaded run (bias, shop reward, encounter rewards, Tag shop rewards)."""
     run['bias'] = RETIRED_THEMES.get(run.get('bias', ''), run.get('bias', ''))
     if run.get('shop_reward'):
         run['shop_reward'] = normalize_reward(run['shop_reward'])
@@ -947,15 +963,17 @@ def normalize_run(run):
 
 
 def tag_featured(cards, rewards, rng, boost=None):
-    """Three A offers, then two B offers; reserve scarce matches before overlaps. `boost` is the Decks' card weighting
+    """Tag shop: 5 featured cards for the team's two categories. Three A offers, then two B offers; reserve scarce matches before overlaps. `boost` is the Decks' card weighting
     ({card id: multiplier}); broad categories use it on their deck-weighted slots (deck_weighted_slots)."""
     pools = [[c for c in cards if matches(c, r['key'])] for r in rewards]
+    # Five shelf slots: slots 0-2 draw from the first category's pool, slots 3-4 from the second's.
     slots = [pools[0]] * 3 + [pools[1]] * 2
     keys = [rewards[0]['key']] * 3 + [rewards[1]['key']] * 2
     weighted = [i < deck_weighted_slots(keys[0], 3) for i in range(3)] + [
         i < deck_weighted_slots(keys[1], 2) for i in range(2)
     ]
     boost = boost or {}
+    # Fill the slot with the fewest candidates first, so a scarce category is not left with nothing (backtracking below).
     order = sorted(range(5), key=lambda i: len(slots[i]))
     chosen = [None] * 5
     used = set()
@@ -967,6 +985,7 @@ def tag_featured(cards, rewards, rng, boost=None):
         available = [c for c in slots[i] if c['id'] not in used]
         available.sort(
             key=lambda c: (
+                # Weighted random order without replacement: random() ** (1 / weight) sorted high-first.
                 rng.random()
                 ** (
                     1
@@ -1001,10 +1020,12 @@ def tag_featured(cards, rewards, rng, boost=None):
 
 
 def reward_keys():
+    """Every category that can be rolled as a reward."""
     return [key for key in sorted(LABELS) if key not in NON_REWARD_KEYS]
 
 
 def reward_weights(keys):
+    """How likely each key is to be rolled: DIVINE rarely, the rest equally."""
     return [DIVINE_WEIGHT if key == 'DIVINE' else 1.0 for key in keys]
 
 
@@ -1023,6 +1044,8 @@ def reward_pack(index):
 
 
 def reward_for(index, rng=None):
+    """The default reward of opponent `index`: a rolled category plus that opponent's guaranteed pack. The seed is the
+    index, so it is the same every time unless a caller passes its own rng."""
     # One shared list for every opponent; the opponent only fixes the guaranteed pack.
     rng = rng or random.Random(index)
     keys = reward_keys()
@@ -1119,6 +1142,7 @@ SUMMON |= {
     'Armed Dragon LV5',
     "Van'Dalgyon the Dark Dragon Lord",
 }
+# Replaces the first PIERCE list near the top of the file; only this later list is in use (see matches, key 'direct').
 PIERCE = {
     'Fairy Meteor Crush',
     'Spear Dragon',
@@ -1447,6 +1471,8 @@ CORE_SETS = {'chaos': (0xCF,)}
 
 
 def _in_core_set(card, key):
+    """Whether the card belongs to an official archetype by set code. A set code is a 16-bit archetype id (low 12 bits)
+    plus subset bits above it, so both parts are compared."""
     return any(
         (int(x) & 0xFFF) == (code & 0xFFF) and (int(x) & code) == code
         for code in CORE_SETS.get(key, ())
@@ -1461,6 +1487,7 @@ _core_cache = {}
 
 
 def is_core(card, key):
+    """Whether the card is a core member of an archetype category (see FOCUS_WEIGHT); results are cached per card."""
     key = RETIRED_THEMES.get(key, key)
     if key not in CORE_KEYS or is_randomized(card):
         return False
@@ -1496,6 +1523,7 @@ SUPPORT_WEIGHT = 1.5
 
 
 def supports(card, key):
+    """Whether a card supports a Type or Attribute category (its text, or a reviewed name list, names it as a helper)."""
     if key not in MONSTER_TYPES and key not in ATTRIBUTES:
         return False
     name = '' if is_randomized(card) else card['name']
@@ -1515,6 +1543,7 @@ _weak_normals = None
 
 
 def weak_normal(card):
+    """True for a Normal Monster that is in the Stinkers pack (type & 1 = monster, type & 16 = Normal in EDOPro)."""
     global _weak_normals
     if _weak_normals is None:
         pack = PACK_BY_ID.get(STINKERS_PACK) or {}
@@ -1524,6 +1553,8 @@ def weak_normal(card):
 
 
 def focus_weight(card, key):
+    """How much more (or less) likely a card is to be featured on a `key` shelf: archetype cores, supporters and weak
+    Normal Monsters change it; 1.0 for an ordinary card. campaign_expansion multiplies it into the shop draw."""
     key = RETIRED_THEMES.get(key, key)
     weight = FOCUS_WEIGHTS.get(key, FOCUS_WEIGHT) if is_core(card, key) else 1.0
     if supports(card, key):
@@ -1577,6 +1608,7 @@ def deck_weighted_slots(key, count=5):
 # category by its generated card type, Type, Attribute, Level and effect text instead. It has no archetype (no set codes),
 # so the archetype and staple categories hold no randomized cards; Harpie still takes Winged Beast monsters.
 def is_randomized(card):
+    """True for a card made by randomizer.py (its card dict has a 'randomized' entry)."""
     return card.get('randomized') is not None
 
 
@@ -1623,6 +1655,9 @@ def random_removal(text):
 
 
 # Categories that are a list of real cards' effects read the generated text instead.
+# Card type bits used by random_matches and matches (EDOPro TYPE_*): 1 monster, 2 Spell, 4 Trap, 0x10 Normal, 0x20 Effect,
+# 0x40 Fusion, 0x80 Ritual, 0x200 Spirit, 0x400 Union, 0x10000 Quick-Play, 0x20000 Continuous, 0x40000 Equip,
+# 0x80000 Field, 0x100000 Counter, 0x200000 Flip, 0x400000 Toon.
 _R_TEXT = {
     k: re.compile(v, re.I)
     for k, v in {
@@ -1771,6 +1806,9 @@ def random_matches(card, key):
 
 
 def matches(card, key):
+    """Whether a card belongs to category `key`: by name list, card type bits or effect text, depending on the category.
+    (The mod-aware version defined near the end of the file replaces this one.)"""
+    # 190000050 is Ancient Treasure (data/custom-cards.json): a custom card that no category may feature.
     if card.get('id') == 190000050:
         return False
     if is_randomized(card):
@@ -2247,11 +2285,14 @@ def category_tiers(*keys):
 
 
 def description(index, reward=None):
+    """The text under an opponent on the encounter screen: the category and the guaranteed pack."""
     reward = reward or reward_for(index)
     return reward['label'] + ' appear more often\nGuaranteed pack: ' + PACK_BY_ID[reward['pack']]['name']
 
 
 def _tied_pack(deck, rng=None):
+    """The pack that best fits a Deck (card ids): picked by chance, weighted by how many of the Deck's cards it holds.
+    Without rng, the single best fit."""
     from collections import Counter
     from content import PACKS
 
@@ -2273,6 +2314,8 @@ def _tied_pack(deck, rng=None):
 
 
 def reward_from_deck(deck, byid, rng, options=None):
+    """A reward for an opponent built from its own deck: a category the deck holds at least 2 cards of (top 4 ranked),
+    or one of `options` (the opponent's own theme list), plus the pack that fits the deck."""
     # Choose a real concentration in the opponent list, including spells and effects.
     from collections import Counter
     from content import PACKS
@@ -2347,6 +2390,7 @@ REMOVAL_WEIGHT = 2.0
 
 
 def category_weights(keys, runs):
+    """{category key: weight multiplier} from the Deck(s) of `runs` (one run, or both Tag players, who average)."""
     import relic_affinity
 
     runs = [r for r in ([runs] if isinstance(runs, dict) else runs or []) if r]
@@ -2509,11 +2553,14 @@ def guarantee_exodia(offers, pool, rng, slots=None):
 # Shop categories from mods (weights.json "shop_categories", user 2026-12-07): a mod may rename a category, add or remove
 # cards, replace or extend its relics (the ones CATEGORY_RELIC_BOOST favours after a Duel) and make new categories
 # ("only_cards": its cards are exactly the ones listed). "shop_category_boost" replaces CATEGORY_RELIC_BOOST.
+# Filled by apply_mod_categories: {category key: set of card ids a mod adds / removes}, and the keys whose cards are
+# exactly the mod's own list. The matches() below wraps the game's own matches() (kept as _base_matches) with them.
 _MOD_ADD, _MOD_REMOVE, _MOD_ONLY = {}, {}, set()
 _base_matches = matches
 
 
 def matches(card, key):
+    """matches() with mod categories applied: a mod's removals and additions win, then the game's own rules."""
     if key in _MOD_ADD or key in _MOD_REMOVE or key in _MOD_ONLY:
         cid = card.get('id')
         if cid in _MOD_REMOVE.get(key, ()):

@@ -17,7 +17,9 @@ import base64, json, random, uuid, zlib
 import campaign as g
 import randomizer
 
+# Pack id of the Random Pack; shop_only, so it only appears in shops and relic rewards, never in the pack list.
 RANDOM_PACK = 'RANDOM-PACK'
+# Shaped like a normal pack entry (data/packs.json) so the shop and pack-opening code can treat it as one.
 PACK_INFO = dict(
     id=RANDOM_PACK,
     name='Random Pack',
@@ -33,11 +35,11 @@ PACK_INFO = dict(
     shop_only=True,
     randomized=True,
 )
-PACK_SIZE = 9
-RANDOMIZER_POOL = 1000
+PACK_SIZE = 9  # cards in one Random Pack
+RANDOMIZER_POOL = 1000  # cards Copycat's Randomizer makes at run start (mods can change it, see the end of the file)
 # How often a normal shop puts a Random Pack in one of its random pack slots (not in Tag).
 SHOP_CHANCE = 0.05  # 1 in 20 normal shops (user, 2026-11-15; was 1 in 5)
-VERSION = 1
+VERSION = 1  # format version stored in run['random_cards']['version']
 
 
 # The shop's Random Pack and the Absolute Random relic are open at every challenge level again (user, 2026-12-07: "undo the
@@ -64,14 +66,17 @@ _client = None  # cached client_cards() result
 
 
 def is_random(cid):
+    """True for a randomized card id (they are numbered from randomizer.FIRST_ID, above every real card id)."""
     return isinstance(cid, int) and randomizer.FIRST_ID <= cid < randomizer.FIRST_ID + 10_000_000
 
 
 def _encode(cards):
+    """Cards -> compact text (JSON, zlib, base64) so a run's save stays small."""
     return base64.b64encode(zlib.compress(json.dumps(cards, separators=(',', ':')).encode('utf8'), 6)).decode('ascii')
 
 
 def _decode(blob):
+    """Reverse of _encode; an empty blob means no cards."""
     return json.loads(zlib.decompress(base64.b64decode(blob)).decode('utf8')) if blob else []
 
 
@@ -81,6 +86,7 @@ def _clean(card):
 
 
 def _register(cards):
+    """Puts randomized cards into g.BY_ID (not g.CARDS) and the in-memory cache; clears the client-cards cache."""
     global _client
     randomizer.add_missing_upkeep(
         cards
@@ -93,6 +99,7 @@ def _register(cards):
 
 
 def uninstall():
+    """Removes every registered randomized card from g.BY_ID and the caches (when a different run is loaded)."""
     global _key, _client
     # Every run numbers its cards from randomizer.FIRST_ID: the shop's per-card tag caches must not carry one run's cards
     # into the next (the Randomizer shop weighs its pool with them since 2026-12-10).
@@ -146,6 +153,7 @@ def _store(run, rng=random):
 
 
 def _save_cards(run):
+    """Writes all in-memory cards back into the run's compressed store."""
     store = run['random_cards']
     store['blob'] = _encode([_clean(c) for c in sorted(_cards.values(), key=lambda c: c['id'])])
     store['count'] = len(_cards)
@@ -154,7 +162,9 @@ def _save_cards(run):
 def _make_bundles(run, count_cards, rng):
     """New bundles totalling exactly count_cards cards, registered and saved in the run."""
     store = _store(run, rng)
+    # Ids count up from store['next'], so a run never reuses an id even when a made card is thrown away below.
     counter = iter(range(store['next'], store['next'] + 10_000_000))
+    # Names and art already taken by this run's cards: a new card must borrow a different real card's name and art.
     used = set(c['name_from'] for c in _cards.values()) | set(c['art_from'] for c in _cards.values())
     bundles = []
     made = 0
@@ -189,6 +199,7 @@ def start_pool(run, rng=random, size=None):
 
 
 def has_pool(run):
+    """True when the run has Copycat's Randomizer pool (run['random_cards']['bundles'])."""
     return bool((run.get('random_cards') or {}).get('bundles'))
 
 
@@ -230,6 +241,7 @@ def bundle_map(run):
 
 
 def bundle_of(run, cid):
+    """The bundle whose main card is `cid` (all its cards), or just [cid] when it is not a pool card."""
     store = run.get('random_cards') or {}
     for bundle in store.get('bundles') or ():
         if bundle[0] == cid:
@@ -238,6 +250,7 @@ def bundle_of(run, cid):
 
 
 def client_key(run):
+    """Changes whenever the run's randomized cards change; the client reloads its copies when it differs."""
     store = (run or {}).get('random_cards')
     return f"{store['key']}:{store.get('count', 0)}" if store else ''
 
@@ -266,6 +279,7 @@ DRAFT_MAX = DRAFT_HALF // DRAFT_BLOCK
 
 
 def draft_first(seat, k):
+    """First card id of booster `k` for table seat `seat` (0-3); see the id layout above."""
     return DRAFT_FIRST + (seat % 2) * DRAFT_SEAT + (seat // 2) * DRAFT_HALF + k * DRAFT_BLOCK
 
 
@@ -312,11 +326,13 @@ def draft_cards(value):
 # Draft Duels (run['tag_seat']). The cards are registered in g.BY_ID only, never in a run's own store, and are rebuilt
 # from the seeds whenever a Tag campaign is restored (install_tag).
 def _register_shared(cards):
+    """Adds Tag/Draft boosters' cards to g.BY_ID only (not stored in the run, not in the cache)."""
     for card in cards:
         g.BY_ID[card['id']] = randomizer.as_game_card(card)['card']
 
 
 def tag_pack(run, rng=random):
+    """A Random Pack in a Tag run: stores a new seed in run['random_boosters'] and returns the 9 card ids it makes."""
     seeds = run.setdefault('random_boosters', [])
     seat = int(run.get('tag_seat', 0))
     k = len(seeds)

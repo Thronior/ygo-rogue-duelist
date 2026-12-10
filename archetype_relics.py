@@ -1,7 +1,13 @@
-"""Curated bonus-stock relics; weights are relative to an ordinary relic."""
+"""Curated bonus-stock relics; weights are relative to an ordinary relic.
+
+Two jobs. (1) Defines the archetype relics (Fusion Chamber, Ninja Scroll ...) that add one extra card from their pool to
+every shop. (2) Holds how likely each relic is to be offered: offer_weights / sample / shop_sample are used by the shop and
+every other relic offer (campaign_expansion.py, shop_rewards.py, draft_relics.py); relic_affinity.py supplies the Deck
+matching they read. Mods change the numbers through mod_weights.py (last lines of this file)."""
 
 import re
 
+# One row per archetype relic: (relic id, name, what its extra card pool holds (shown in the text), card name whose art it uses).
 DEFINITIONS = [
     (
         'fusion_chamber',
@@ -40,7 +46,9 @@ GUARDIAN_ARSENAL = {
     "Guardian Kay'est",
     'Guardian Tryce',
 } | GUARDIAN_EQUIPS
+# Metalmorph and the monsters it is played with (Metal Coating, Bandit Keith's loadout).
 METALMORPH_CARDS = {'Metalmorph', 'Zoa', 'Metalzoa', 'Red-Eyes Black Dragon', 'Red-Eyes Black Metal Dragon'}
+# Relics whose weight follows how many matching cards are in the Deck (see family_weight).
 FAMILY = NEW_IDS | {'toon_world', 'legendary_shackles', 'archfiend_contract'}
 # Rarely bought archetype relics (2026-11-16 balance picks): 60 coins, and buying one adds 1 random card from its pool
 # to the card pool (campaign_expansion.acquire_relic). A starting relic does not add one.
@@ -58,6 +66,7 @@ PRICES = {'fusion_chamber': 80, 'ritual_dagger': 80} | {key: 60 for key in START
 
 
 def install(artifact):
+    """Register the DEFINITIONS relics with content.artifact(); their effect key 'archetype_stock' adds the extra card."""
     for key, name, label, art in DEFINITIONS:
         text = f'Every shop and reroll offers one additional random card from this pool: {label}.'
         if key in STARTER_CARD:
@@ -91,6 +100,7 @@ FUSED_STOCK_BOOST, FUSED_STOCK_CAP = 4.0, 30.0
 
 
 def is_archfiend(c):
+    # Setcode 0x45 is the Archfiend archetype.
     return 'archfiend' in c['name'].lower() or _setcode(c, 0x45)
 
 
@@ -143,6 +153,7 @@ def fused_stock_boost(boost, cards, run):
 
 
 def family_weight(matches):
+    """Weight of a family relic with `matches` matching Deck cards: 0.25 with none, +1 per card, at most 10."""
     return min(FAMILY_CAP, FAMILY_BASE + FAMILY_PER_CARD * max(0, matches))
 
 
@@ -166,6 +177,7 @@ def weight(key, run):
 # Bad Reaction to Simochi (cursed_reversed_remedy): x.5 and in no theme since 2026-11-23 (user; Discord called it broken
 # with burn and LP costs). Its weight no longer follows the Deck: the burn/LP-cost theme chance used to push it to those decks.
 # Berserker's Pact: x.5, about half as likely to appear (user, 2026-12-01).
+# Multiplier on a relic's weight; below 1 = appears less often by design.
 RARITY = {
     'traps_no_more': 0.25,
     'spells_no_more': 0.25,
@@ -198,6 +210,7 @@ SPECIFIC_CARDS = {
     'sanctuary_hymn': (('The Sanctuary in the Sky',), 1),
 }
 NOT_OWNED = 0.3
+# SPECIFIC_CARDS entries whose card list is really an archetype (see owns_named_cards).
 ARCHETYPE_NAMED = frozenset({'bond_of_egypt'})
 
 
@@ -220,6 +233,7 @@ def owns_named_cards(key, run):
     return len(owned.intersection(names)) >= count
 
 
+# Multiplier for a relic whose Deck cards are all missing (it would do nothing).
 DEAD_RELIC = 0.4
 # LP-recovery relics (Thronior, Discord 2026-11-20; curve and list picked 2026-11-21): in every relic offer they weigh
 # 1 + LOW_LP_SLOPE x the share of the healing limit the player is missing (x1 at full LP, x2 at half, x3 at 0). Relics that
@@ -232,6 +246,7 @@ LP_RECOVERY = HEAL_BETWEEN | HEAL_IN_DUEL | LAST_STAND
 
 
 def healing_limit(run):
+    """The most LP the run can heal up to between duels: 8000 (4000 from Challenge Level 4), +2000 per Diamond Ankh."""
     import approved_relics as ar
 
     return (4000 if int(run.get('challenge_level', 0) or 0) >= 4 else 8000) + 2000 * ar.copies(run, 'ankh')
@@ -271,6 +286,8 @@ def copies_factor(key, run):
     return 1.0 if most < 4 else min(BOOST_CAP, float(most - 2))
 
 
+# Shop only: weight x0.5 for 2 shop visits after a relic was offered and not bought; x0.5 in the first 3 shops for a relic
+# priced over the player's coins + 50.
 SKIPPED, SKIP_VISITS = 0.5, 2
 PRICEY, EARLY_SHOPS, EARLY_SLACK = 0.5, 3, 50
 
@@ -497,12 +514,14 @@ def themed_picks(remaining, count, run, rng, w, favored=()):
 
 
 def _place(picks, result, rng):
+    """Insert the theme picks at random positions in result, so they are not always first."""
     for key in picks:
         result.insert(rng.randrange(len(result) + 1), key)
     return result
 
 
 def sample(options, count, run, rng, favored=(), favor=1):
+    """Pick `count` different relic keys from options by weight (theme picks first), for any non-shop offer."""
     remaining = list(options)
     result = []
     w = offer_weights(remaining, run, favored, favor)
@@ -525,6 +544,7 @@ RANDOM_SLOT_BOOSTED = 0.8
 # (campaign_expansion.restock) takes a weighted slot, so a 3-relic shop still has its random one (CITYDRIVER, Discord
 # 2026-11-27: since v0.2.47 the guaranteed relic pushed the random slot out and every offer was weighted).
 def shop_sample(options, count, run, rng, favored=(), favor=1, prices=None, weighted_taken=0):
+    """Pick the shop's relic stock: like sample(), but only the first WEIGHTED_SHOP_SLOTS slots use the full weights."""
     remaining = list(options)
     result = []
     w = offer_weights(remaining, run, favored, favor, prices, shop=True)
@@ -556,12 +576,15 @@ def note_skipped(run, previous_stock):
 
 
 def matches(key, c):
+    """True when card record c belongs to archetype relic `key`'s pool (c['data']['type'] holds EDOPro TYPE_ bits)."""
     n = c['name']
     t = c.get('desc', '')
     typ = c['data']['type']
     if key == 'ritual_dagger':
+        # TYPE_RITUAL (0x80) on a monster (1) or a Spell (2).
         return bool(typ & 0x80 and typ & 3)
     if key == 'fusion_chamber':
+        # TYPE_FUSION (0x40), or support cards and Fusion-related monsters listed by name.
         return bool(typ & 0x40) or n in {
             'Polymerization',
             'Fusion Sage',
@@ -597,6 +620,7 @@ def matches(key, c):
     if key == 'guardian_arsenal':
         return n in GUARDIAN_ARSENAL
     if key == 'union_dock':
+        # TYPE_UNION (0x400), or the XYZ Fusion Monsters, their Spells and Union Rider by name.
         return bool(typ & 0x400) or n in {
             'X-Head Cannon',
             'XY-Dragon Cannon',
@@ -625,6 +649,7 @@ def matches(key, c):
 # Materials: a monster named in its material line, or for a line like "5 Dragon monsters" a monster of that Type.
 # Fusion support cards (Spells, Fusion Substitutes) are always offered.
 def fusion_materials(c):
+    """(card names, monster Types) written in the first line of Fusion Monster c's text as its Fusion Materials."""
     line = (c.get('desc') or '').split('\n')[0]
     return set(re.findall(r'"([^"]+)"', line)), set(
         re.findall(r'\b([A-Z][A-Za-z-]+?)(?:-Type)? monsters?\b', re.sub(r'"[^"]*"', '', line))
@@ -632,6 +657,7 @@ def fusion_materials(c):
 
 
 def fusion_offerable(c, owned):
+    """True for any non-Fusion card, and for a Fusion Monster when one of its materials is among the `owned` card records."""
     if not c['data']['type'] & 0x40:
         return True
     names, races = fusion_materials(c)
@@ -639,6 +665,7 @@ def fusion_offerable(c, owned):
 
 
 # Archetype relics only appear once your card pool holds a card they help (Thronior, 2026-10-28).
+# The five Exodia pieces.
 EXODIA = {
     'Exodia the Forbidden One',
     'Right Arm of the Forbidden One',
@@ -649,6 +676,7 @@ EXODIA = {
 
 
 def _setcode(c, code):
+    # EDOPro setcode: the low 12 bits name the archetype, higher bits a sub-archetype; this matches the whole archetype.
     return any(int(x) & 0xFFF == code for x in c.get('data', {}).get('setcodes', []))
 
 
@@ -705,6 +733,7 @@ NAME_CHANGER_MEMBERS = {
 
 
 def _in_set(check, code):
+    # True when setcode `code` is `check` itself or a sub-archetype of it (same low 12 bits, and it contains check's higher bits).
     return (code & 0xFFF) == (check & 0xFFF) and (code & check) == check
 
 

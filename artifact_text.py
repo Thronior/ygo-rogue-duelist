@@ -1,14 +1,19 @@
-"""PSCT terminology for duel rules; plain rules text for campaign-only rewards.
+"""Writes the description text of each relic (an "artifact" in the code) from its effect kind and numbers.
+
+content.py and mod_hooks.py call description() when they build the relic list; tools/export_mod_maker_data.py uses it
+too. Duel rules use Yu-Gi-Oh! card-text wording (PSCT); campaign-only rewards use plain rules text.
 Artifact phase effects are continuous rules and do not start a Chain: no colon.
 """
 
 
 def description(key, info, previous):
+    """The text for relic `key`; `info` holds its effect, filter, amount and parameters. `previous` (the text it had) is kept when no pattern applies."""
     a = info['amount']
     f = info['filter']
     p = info.get('parameters', {})
     kind = info['effect']
     n = lambda x: f'{x:,}'
+    # `filter` is a '/'-separated list of monster Types, e.g. 'Warrior/Spellcaster'.
     types = f.split('/') if f else []
     if f in ('Warrior', 'Beast'):
         types.append('Beast-Warrior')
@@ -16,6 +21,7 @@ def description(key, info, previous):
     subject = (label + ' monsters' if label else 'Monsters') + ' you control'
     # Glass Shard's coin multiplier (tripled since 2026-11-16).
     coins = {2: 'Double', 3: 'Triple'}.get(int(p.get('coins', 3)), f"Multiply by {p.get('coins')}")
+    # effect kind (info['effect']) -> text. Kinds missing here keep `previous`.
     patterns = {
         'atk': f'{subject} gain {n(a)} ATK.',
         'def': f'Monsters you control gain {n(a)} DEF.',

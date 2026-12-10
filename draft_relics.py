@@ -2,7 +2,8 @@
 
 The rooms Worker offers relics from eligible() (exported to multiplayer/cloudflare/draft-relics.json by
 tools/generate_collector_catalog.py). Both clients build the duel's relic scripts with duel_setup() from the same
-room data, so their engines stay identical. The rules follow the Tag final duel (tag_campaign.prepare_finale)."""
+room data, so their engines stay identical. The rules follow the Tag final duel (tag_campaign.prepare_finale). sandbox.py (Free Duels) reuses eligible(), _base() and
+duel_setup()."""
 
 import random
 import campaign as g, content, passives, approved_relics as ar, relic_fusions
@@ -12,6 +13,7 @@ OPENING = ('rulebook',)
 
 
 def _base(character):
+    """A bare run for a duelist (unknown ids fall back to duelist 0) with no relics or curses, for building duel scripts."""
     try:
         run = g.new_run(int(character))
     except Exception:
@@ -77,11 +79,13 @@ def eligible():
 # Rarity (user, 2026-11-15): offers stay random, but stronger relics come up less often. The tier follows the shop
 # price; shadow relics cost nothing in the shop and count as Uncommon. archetype_relics.RARITY (relics rare by design)
 # multiplies on top. No rarity label is shown to players.
+# (shop price below which the tier applies, draw weight, name), cheapest first; dearer relics are VERY_RARE.
 TIERS = ((95, 1.0, 'Common'), (150, 0.6, 'Uncommon'), (250, 0.3, 'Rare'))
 VERY_RARE = (0.1, 'Very rare')
 
 
 def tier(key):
+    """(draw weight, name) of a relic's rarity tier; see TIERS."""
     price = content.ARTIFACTS[key][1]
     if key in ar.CURSED_IDS and not price:
         return TIERS[1][1:]
@@ -89,6 +93,7 @@ def tier(key):
 
 
 def weight(key):
+    """The relic's draw weight in the Worker's offers: its tier's weight times its archetype rarity."""
     import archetype_relics
 
     return round(tier(key)[0] * archetype_relics.RARITY.get(key, 1.0), 4)

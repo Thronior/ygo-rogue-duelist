@@ -1,4 +1,11 @@
-"""Versioned JSON, atomic replacement, fsync and last-known-good backup."""
+"""The save files: versioned JSON, atomic replacement, fsync and a last-known-good backup.
+
+Everything the player keeps lives under saves/ (ROOT): profile.json (unlocks, stats, run history), settings.json,
+run.json / run-2.json / run-3.json (the three solo run slots), run-slots.json (which slot is active), tag-run-N.json
+(Tag slots) and registered-cards.json (the card collection). Each has a .bak copy of the previous good version.
+android/mobile_backend.py and the campaign modules (campaign.py, tag_campaign.py ...) read and write through here.
+File names, keys and the envelope format must never change: old saves have to keep loading.
+"""
 
 import hashlib, json, os, shutil, uuid
 from pathlib import Path
@@ -7,12 +14,14 @@ ROOT = Path(__file__).parent / 'saves'
 
 
 def encoded(value):
+    """The canonical bytes of a value (sorted keys, no spaces); the save's checksum is taken over these."""
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf8')
 
 
 # The same bytes as encoded({'schema':1,'sha256':...,'payload':value}) from the payload's encoded bytes (sort_keys puts
 # "payload" first), so a save encodes its data once instead of three times (perf, 2026-12-08).
 def _envelope(data):
+    """The file's bytes: {"payload": ..., "schema": 1, "sha256": checksum of the payload}."""
     return b'{"payload":' + data + b',"schema":1,"sha256":"' + hashlib.sha256(data).hexdigest().encode() + b'"}'
 
 
@@ -23,6 +32,11 @@ _written = {}
 
 
 def read(path, default=None, validate=None):
+    """The payload of a save file, else of its .bak copy, else `default`.
+
+    A file is skipped when it is over 8 MB, unreadable, fails its checksum, or `validate(payload)` is false. Files
+    without the envelope (older plain JSON) are accepted as they are.
+    """
     path = Path(path)
     for candidate in (path, path.with_suffix('.bak')):
         try:
@@ -47,10 +61,11 @@ def read(path, default=None, validate=None):
 
 
 def write(path, value):
+    """Saves a value safely: written to a temp file and fsynced, the current good file copied to .bak, then swapped in."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.parent == ROOT and path.name in ('run.json', 'run-2.json', 'run-3.json', 'collector.json'):
-        register_collection(value)
+        register_collection(value)  # owned cards join the collection whenever a run is saved
     body = _envelope(encoded(value))
     tmp = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
     try:
@@ -79,6 +94,7 @@ def write(path, value):
 
 
 def profile():
+    """The player's profile with defaults filled in; mod duelists and the Dueling Engine unlock are applied on top."""
     p = read(ROOT / 'profile.json', {})
     if not isinstance(p, dict):
         p = {}
@@ -109,6 +125,7 @@ def profile():
 
 
 def record_run_start(run):
+    """Counts a new run once in profile['runs']; the same run (started_at and duelist) is never counted twice."""
     p = profile()
     ident = str(run.get('started_at')) + ':' + str(run.get('character'))
     if p.get('last_counted_run') != ident:
@@ -121,6 +138,7 @@ def record_run_start(run):
 # Character settings (itch.io request, user 2026-11-18): per character, saved card marks ({card id: 1 or -1}) that every
 # new run of that character starts with, and whether marks set during a run are saved back here (keepRunMarks).
 def character_settings(raw):
+    """Cleans the per-duelist settings from settings.json: at most 200 duelists, valid card marks and pack favourites."""
     out = {}
     if not isinstance(raw, dict):
         return out
@@ -160,6 +178,7 @@ def character_settings(raw):
 # changed. android/web/hotkeys.js owns the action list and drops unknown ids and reserved keys itself; this keeps the
 # shape and the size bounded. '' is an empty slot.
 def hotkeys_setting(raw):
+    """Cleans the rebound hotkeys: {action id: [key, key]} with each action's two slots always present."""
     import re
 
     out = {}
@@ -177,6 +196,7 @@ def hotkeys_setting(raw):
 
 
 def saved_marks(character):
+    """The card marks ({card id: 1 or -1}) every new run of this duelist starts with."""
     return dict(settings().get('characterSettings', {}).get(str(character), {}).get('marks') or {})
 
 
@@ -191,6 +211,7 @@ SCREEN_MUSIC_KEYS = ('title', 'characters', 'draft', 'shop', 'duel', 'boss', 'pa
 
 
 def _screen_music(value):
+    """Cleans screenMusic: only known screens, track ids of letters, digits and '-', no repeats."""
     if not isinstance(value, dict):
         return {}
     out = {}
@@ -206,6 +227,7 @@ def _screen_music(value):
 
 
 def settings():
+    """The player's settings with every value checked and bounded; bad or missing values fall back to the defaults."""
     p = read(ROOT / 'settings.json', {})
     if not isinstance(p, dict):
         p = {}
@@ -394,6 +416,7 @@ def reset_progress():
 
 
 def run_path(slot=None):
+    """The file of a solo run slot (1-3; the active slot by default)."""
     slot = active_slot() if slot is None else slot
     if type(slot) is not int or slot not in (1, 2, 3):
         raise ValueError('Choose save slot 1, 2 or 3.')
@@ -402,17 +425,20 @@ def run_path(slot=None):
 
 
 def active_slot():
+    """The solo slot the player last selected (slot 1 when nothing is stored)."""
     value = read(ROOT / 'run-slots.json', {})
     slot = value.get('active', 1) if isinstance(value, dict) else 1
     return slot if type(slot) is int and slot in (1, 2, 3) else 1
 
 
 def select_slot(slot):
+    """Makes a slot (1-3) the active one."""
     run_path(slot)
     write(ROOT / 'run-slots.json', {'active': slot})
 
 
 def clear_run(slot=None):
+    """Empties a run slot, backup included."""
     # Replace both copies so recovery can never resurrect a lost run.
     path = run_path(slot)
     write(path, None)
@@ -420,6 +446,7 @@ def clear_run(slot=None):
 
 
 def run_slots():
+    """A short summary of each of the 3 solo slots for the slot picker; a lost run is archived to the history and cleared."""
     slots = []
     for slot in (1, 2, 3):
         run = read(run_path(slot))
@@ -454,12 +481,14 @@ def run_slots():
 # the whole shared run as TagCampaign.checkpoint() gives it: both players' pools, decks, relics, the team's coins and LP,
 # the shop and any duel in progress. Hosting "Resume" loads it into a new room, and whoever joins plays seat 2.
 def tag_slot_path(slot):
+    """The file of a Tag save slot (1-3)."""
     if type(slot) is not int or slot not in (1, 2, 3):
         raise ValueError('Choose save slot 1, 2 or 3.')
     return ROOT / f'tag-run-{slot}.json'
 
 
 def tag_run_over(data):
+    """True for a Tag save that cannot continue: empty, lost, or its final duel was played."""
     # A lost run (gameover) or a played final duel cannot continue. A won run ('complete') can still loop.
     return (
         not isinstance(data, dict)
@@ -469,17 +498,20 @@ def tag_run_over(data):
 
 
 def clear_tag_slot(slot):
+    """Empties a Tag slot, backup included."""
     path = tag_slot_path(slot)
     write(path, None)
     write(path.with_suffix('.bak'), None)
 
 
 def tag_slot_data(slot):
+    """The saved Tag run of a slot, or None if it is empty or over."""
     data = read(tag_slot_path(slot))
     return None if tag_run_over(data) else data
 
 
 def tag_slots():
+    """A short summary of each Tag slot (both duelists, round, loop, LP) for the host's slot picker; finished ones are cleared."""
     slots = []
     for slot in (1, 2, 3):
         data = read(tag_slot_path(slot))
@@ -512,6 +544,7 @@ def archive_run(run):
     # Beating Angry Grandpa hands the run back (secret_challenge.return_after_win); it is not a finished run (Discord, 2026-11-24).
     if returned_secret(run):
         return
+    # history_id identifies the run across saves; each loop of a run is its own history row (key = id:loop).
     stable = (
         run.get('history_id')
         or hashlib.sha256(
@@ -551,6 +584,7 @@ def archive_run(run):
         ],
         mode=run.get('history_mode', 'solo'),
         partner=run.get('history_partner'),
+        # A run past the 9th duel or at stage 'complete' counts as completed, anything else as lost.
         result='complete' if run.get('round', 0) >= 9 or run.get('stage') == 'complete' else 'lost',
         timeline=[x for x in run.get('timeline', []) if x.get('loop', 1) == run.get('loop', 0) + 1],
     )
@@ -578,6 +612,7 @@ def returned_secret(row):
 
 
 def run_history():
+    """All finished runs, newest first; finished runs still sitting in a save slot are archived first."""
     # Recover summaries from any terminal legacy saves still present on this device.
     for slot in (1, 2, 3):
         run = read(run_path(slot))
@@ -592,8 +627,9 @@ def run_history():
     return sorted(rows, key=lambda row: row.get('finished_at') or row.get('started_at') or 0, reverse=True)
 
 
+# Online modes whose wins and losses are tallied in profile['online_record']; other mode names are ignored.
 ONLINE_MODES = ('tag', 'tag-finale', 'draft', 'draft-2v2', 'collector')
-ONLINE_SEEN_MAX = 500
+ONLINE_SEEN_MAX = 500  # how many duel keys are remembered to avoid counting a duel twice
 
 
 def add_online_results(p, entries):
@@ -687,7 +723,12 @@ def merge_room_profile(incoming, current=None):
 
 
 def merge_desktop_profile(raw, metrics=()):
-    """Validate a desktop profile and merge monotonically; never import save slots."""
+    """Validate a desktop profile and merge monotonically; never import save slots.
+
+    This is the Settings importer for progress from the old desktop version (mobile_backend 'import-profile'). `metrics`
+    are the achievement counters to merge. Nothing is written unless every check passes. Returns how many history rows
+    and unlocks were added.
+    """
     if not isinstance(raw, str) or len(raw.encode('utf8')) > 8_000_000:
         raise ValueError('Choose a profile.json file smaller than 8 MB.')
     try:
@@ -789,7 +830,8 @@ def merge_desktop_profile(raw, metrics=()):
     return dict(historyAdded=added, unlocksAdded=len(set(merged['unlocked']) - set(current.get('unlocked', []))))
 
 
-_registration_migrated = None
+_registration_migrated = None  # the saves folder whose runs have already been added to the collection
+# Card id -> the id the collection records instead (data/card-aliases.json), so alternate prints count as one card.
 _collection_aliases = {
     int(k): v
     for k, v in json.loads((Path(__file__).parent / 'data/card-aliases.json').read_text(encoding='utf8')).items()
@@ -832,6 +874,7 @@ def register_collection(value):
 
 
 def registered_cards():
+    """The ids of every card the player has owned (the collection); the first call also adds cards of runs saved earlier."""
     global _registration_migrated
     if _registration_migrated != ROOT:
         register_collection({'pool': read(ROOT / 'registered-cards.json', {}).get('cards', [])})
