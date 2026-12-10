@@ -120,7 +120,7 @@ function render(){
   const q=questions()[s-2],picked=state.answers[q.id]?.key;
   body=`<div class="survey survey-50k">${counter(s-1)}<h3>${esc(q.q)}</h3>${q.search?'<input class="survey-search" type="search" placeholder="Search" aria-label="Search">':''}<div class="survey-grid ${q.wide?'wide':''}">${q.items.map(x=>`<button class="survey-tile ${x.face?'face':''} ${x.key===picked?'picked':''}" data-survey="pick" data-key="${esc(x.key)}" aria-pressed="${x.key===picked}"><img loading="lazy" decoding="async" src="${esc(x.src)}" alt=""><span>${esc(x.name)}</span></button>`).join('')}</div>${footer({nextOn:!!picked})}</div>`;
  }else if(s===WISH){
-  body=`<div class="survey survey-50k">${counter(9)}<h3>What would you like to see added to the game?</h3><textarea class="survey-wish" maxlength="1000" rows="6" placeholder="Your ideas"></textarea>${footer({next:'Send',nextOn:true})}</div>`;
+  body=`<div class="survey survey-50k">${counter(9)}<h3>What would you like to see added to the game?</h3><p class="muted">GX and later cards will come in a sequel, which I&#39;ll make once this game reaches version 1.0. The sequel will keep all the cards from this game and add lots of new characters, game modes and more.</p><textarea class="survey-wish" maxlength="1000" rows="6" placeholder="Your ideas"></textarea>${footer({next:'Send',nextOn:true})}</div>`;
  }else{
   body=`<div class="survey survey-50k survey-thanks"><h3>Thank you for taking the survey!</h3><p>I'll share what everyone picked once the survey closes.</p><div class="survey-actions"><span class="survey-spacer"></span><button class="primary" data-do="close">Close</button></div></div>`;
  }
