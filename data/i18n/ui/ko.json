@@ -6556,5 +6556,10 @@
  "Quarterfinals": "8강",
  "Round of {0}": "{0}강",
  "To be decided": "미정",
- "Empty this slot": "이 자리 비우기"
+ "Empty this slot": "이 자리 비우기",
+ "Open mods folder": "모드 폴더 열기",
+ "Change mods folder…": "모드 폴더 변경…",
+ "Default mods folder": "기본 모드 폴더",
+ "Tournament Champion": "토너먼트 챔피언",
+ "View bracket": "대진표 보기"
 }

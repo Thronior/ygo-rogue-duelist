@@ -3,6 +3,10 @@
 // app (Windows/Linux launcher: ShadowDesktop.modsFolder/readModFile/openModsFolder; Android: ShadowNative.modsFolderList
 // and readModFile). Each ZIP is installed once per name, size and date: removing the mod in the Mods window keeps it
 // removed until the ZIP changes, and deleting the ZIP does not uninstall the mod. The webapp has no folder.
+// Players choose the folder (user, Dec 10: "allow players to choose in which directory their mods are installed"):
+// "Change mods folder…" in the Mods window opens the app's folder picker (Windows launcher build 8, Linux build 4:
+// ShadowDesktop.chooseModsFolder/resetModsFolder; Android: ShadowNative.modsFolderChoose/modsFolderReset, which answers
+// through globalThis.__modsFolderPicked as its system picker returns later). The list says {custom: true} then.
 import { readZip } from './mod-zip.js';
 import { inspectMod } from './mod-format.js';
 import { getMod, installMod } from './mod-store.js';
@@ -10,6 +14,13 @@ import { getMod, installMod } from './mod-store.js';
 const SEEN = 'ygo-mods-folder-v1',
   MAX_BYTES = 64 * 1024 * 1024;
 
+// Android's picker answers later, through this callback (MainActivity onActivityResult): {path} or null.
+let androidPick = null;
+globalThis.__modsFolderPicked = value => {
+  const done = androidPick;
+  androidPick = null;
+  done?.(value && typeof value === 'object' ? value : null);
+};
 function bridge() {
   const desktop = globalThis.ShadowDesktop,
     android = globalThis.ShadowNative;
@@ -17,13 +28,31 @@ function bridge() {
     return {
       list: () => desktop.modsFolder(),
       read: name => desktop.readModFile(name),
-      open: typeof desktop.openModsFolder === 'function' ? () => desktop.openModsFolder() : null
+      open: typeof desktop.openModsFolder === 'function' ? () => desktop.openModsFolder() : null,
+      choose: typeof desktop.chooseModsFolder === 'function' ? () => desktop.chooseModsFolder() : null,
+      reset: typeof desktop.resetModsFolder === 'function' ? () => desktop.resetModsFolder() : null
     };
   if (typeof android?.modsFolderList === 'function')
     return {
       list: async () => JSON.parse(android.modsFolderList() || 'null'),
       read: async name => android.readModFile(name),
-      open: null
+      open: null,
+      choose:
+        typeof android.modsFolderChoose === 'function'
+          ? () =>
+              new Promise(resolve => {
+                androidPick?.(null);
+                androidPick = resolve;
+                if (!android.modsFolderChoose()) {
+                  androidPick = null;
+                  resolve(null);
+                }
+              })
+          : null,
+      reset:
+        typeof android.modsFolderReset === 'function'
+          ? async () => JSON.parse(android.modsFolderReset() || 'null')
+          : null
     };
   return null;
 }
@@ -40,6 +69,30 @@ export async function modsFolderPath() {
   } catch {
     return '';
   }
+}
+export const canChooseModsFolder = () => !!bridge()?.choose;
+// {path, custom} of the folder in use, or null when it can't be read.
+export async function modsFolderInfo() {
+  try {
+    const f = await bridge()?.list();
+    return f ? { path: String(f.path || ''), custom: !!f.custom } : null;
+  } catch {
+    return null;
+  }
+}
+// The app's folder picker: the chosen folder's path, or '' when cancelled. Its ZIPs are installed by the caller (syncModsFolder).
+export async function chooseModsFolder() {
+  const b = bridge();
+  if (!b?.choose) return '';
+  const r = await b.choose();
+  return r?.path ? String(r.path) : '';
+}
+// Back to the app's own folder: its path.
+export async function resetModsFolder() {
+  const b = bridge();
+  if (!b?.reset) return '';
+  const r = await b.reset();
+  return r?.path ? String(r.path) : '';
 }
 
 function bytesOf(base64) {

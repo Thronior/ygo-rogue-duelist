@@ -221,7 +221,8 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
       else if (page.querySelector('.tag-join-screen')) kind = 'duel-summoning';
       else if (page.matches('.duel')) kind = settings().duelScene || 'duel';
       else if (page.matches('.title')) kind = 'hex';
-      else if (page.matches('.boss') || page.querySelector('.boss-banner')) kind = 'embers';
+      // Watch CPU duel tournaments burn on the fire background (user, Dec 10).
+      else if (page.matches('.boss,.cpu-tournament') || page.querySelector('.boss-banner')) kind = 'embers';
       else if (page.matches('.character-select-page') || page.querySelector('.char-layout')) kind = 'crystals';
       else if (page.matches('.tutorial-page') || page.querySelector('.collection-nav')) kind = 'jade';
       else if (page.matches('.collector-page')) kind = 'rings';

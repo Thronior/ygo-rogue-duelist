@@ -1,4 +1,6 @@
-import { forcedUltra as ULTRA_RARE } from './ultra-rarity.js';
+import { forcedUltra as ULTRA_RARE, shineOf } from './ultra-rarity.js';
+const shineClass = s =>
+  `${s.rare ? 'rare' : ''} ${s.superRare ? 'super-rare' : ''} ${s.ultra ? 'ultra' : ''} ${s.secret ? 'secret' : ''}`;
 import { buzz } from './juice.js';
 let active = null,
   rainReady = null;
@@ -66,7 +68,10 @@ export function openPacks({
   if (
     !rainReady &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-    packs.some(p => p.cards.some(id => ULTRA_RARE.has(id)))
+    packs.some(p => {
+      const pack = content.packs.find(x => x.id === p.id);
+      return p.cards.some(id => ULTRA_RARE.has(id) || (!!pack?.mod_rarity && shineOf(pack, id).ultra));
+    })
   ) {
     rainReady = new Image();
     rainReady.src = 'assets/effects/money-rain.gif';
@@ -119,11 +124,8 @@ export function openPacks({
   const info = () => content.packs.find(p => p.id === packs[index].id);
   const ids = () => packs[index].cards || [];
   function cardMarkup(id, n) {
-    const c = cardsById.get(id),
-      superRare = info()?.super_rare_display?.includes(id),
-      rare = superRare || info()?.rare_display?.includes(id),
-      ultra = ULTRA_RARE.has(id) && !superRare;
-    return `<button class="pack-pull ${rare ? 'rare' : ''} ${superRare ? 'super-rare' : ''} ${ultra ? 'ultra' : ''}" data-reveal="${n}" aria-label="Reveal card ${n + 1}"><img src="assets/card-back.jpg" alt="Face-down card"><span>?</span></button>`;
+    const s = shineOf(info(), id);
+    return `<button class="pack-pull ${shineClass(s)}" data-reveal="${n}" data-label="${esc(s.label)}" aria-label="Reveal card ${n + 1}"><img src="assets/card-back.jpg" alt="Face-down card"><span>?</span></button>`;
   }
   function revealOne() {
     if (revealed >= ids().length) return;
@@ -134,7 +136,7 @@ export function openPacks({
     el.classList.add('turned');
     el.dataset.inspect = id;
     el.setAttribute('aria-label', 'Inspect ' + (c?.name || 'card'));
-    el.innerHTML = `<img src="${image(id)}" alt="${esc(c?.name)}"><span>${esc(c?.name)}</span>${el.classList.contains('ultra') ? '<b>ULTRA RARE</b>' : el.classList.contains('super-rare') ? '<b>SUPER RARE</b>' : el.classList.contains('rare') ? '<b>RARE</b>' : ''}`;
+    el.innerHTML = `<img src="${image(id)}" alt="${esc(c?.name)}"><span>${esc(c?.name)}</span>${el.dataset.label ? `<b>${esc(el.dataset.label)}</b>` : ''}`;
     if (el.classList.contains('ultra')) {
       el.insertAdjacentHTML(
         'beforeend',
@@ -189,16 +191,15 @@ export function openPacks({
       )
         .map(id => {
           const c = cardsById.get(id),
-            superRare = p?.super_rare_display?.includes(id),
-            rare = superRare || p?.rare_display?.includes(id),
-            ultra = ULTRA_RARE.has(id) && !superRare,
+            s = shineOf(p, id),
+            { rare, ultra } = s,
             isNew = !!owned && !owned.has(id) && !seen.has(id);
           seen.add(id);
           total++;
           if (isNew) fresh++;
           if (ultra) tiers.ultra = true;
           else if (rare) tiers.rare = true;
-          return `<button class="pack-summary-card ${rare ? 'rare' : ''} ${superRare ? 'super-rare' : ''} ${ultra ? 'ultra' : ''}" data-inspect="${id}" aria-label="Inspect ${esc(c?.name || 'card')}"><img src="${image(id)}" alt="${esc(c?.name)}" loading="lazy" decoding="async"><span>${esc(c?.name)}</span>${ultra ? '<b class="pack-summary-rarity">ULTRA RARE</b>' : superRare ? '<b class="pack-summary-rarity">SUPER RARE</b>' : rare ? '<b class="pack-summary-rarity">RARE</b>' : ''}${isNew ? '<b class="new-card-marker">NEW</b>' : ''}</button>`;
+          return `<button class="pack-summary-card ${shineClass(s)}" data-inspect="${id}" aria-label="Inspect ${esc(c?.name || 'card')}"><img src="${image(id)}" alt="${esc(c?.name)}" loading="lazy" decoding="async"><span>${esc(c?.name)}</span>${s.label ? `<b class="pack-summary-rarity">${esc(s.label)}</b>` : ''}${isNew ? '<b class="new-card-marker">NEW</b>' : ''}</button>`;
         })
         .join('')}</div></section>`;
     };

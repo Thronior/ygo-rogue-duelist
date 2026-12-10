@@ -6,7 +6,15 @@ import { inspectMod, describeMod, modIcon, looksOnly } from './mod-format.js';
 import { listMods, installMod, updateMod, deleteMod, moveMod, getMod } from './mod-store.js';
 import { modsInfo, usesOwnSave } from './mod-loader.js';
 import { optionsMarkup, readOptionInputs } from './mod-options.js';
-import { canOpenModsFolder, openModsFolder } from './mod-folder.js';
+import {
+  canOpenModsFolder,
+  openModsFolder,
+  canChooseModsFolder,
+  chooseModsFolder,
+  resetModsFolder,
+  modsFolderInfo,
+  syncModsFolder
+} from './mod-folder.js';
 import {
   updateRowMarkup,
   updateNotesMarkup,
@@ -73,6 +81,7 @@ async function render() {
       return [];
     });
   const loaded = new Set(info.mods.map(m => m.id));
+  const folderInfo = canChooseModsFolder() ? await modsFolderInfo() : null; // a chosen folder adds "Default mods folder"
   const notes = [];
   if (info.skipped)
     notes.push(`<p class="mod-note warn">Skipped after a failed start: ${esc(info.skipped.join(', '))}.</p>`);
@@ -99,7 +108,7 @@ async function render() {
     'Mods',
     `<div class="mod-manager">${notes.join('')}
   <p class="muted">Select a mod's .zip file to install it.</p>
-  <div class="actions">${button('Install a mod…', 'import', '', 'primary')}${canOpenModsFolder() ? button('Open mods folder', 'folder') : ''}${mods.some(m => m.manifest.updateUrl) ? button('Check for updates', 'check-updates') : ''}${button('Make a mod', 'maker')}${button('Restart game', 'restart')}</div>
+  <div class="actions">${button('Install a mod…', 'import', '', 'primary')}${canOpenModsFolder() ? button('Open mods folder', 'folder') : ''}${canChooseModsFolder() ? button('Change mods folder…', 'folder-choose') : ''}${folderInfo?.custom ? button('Default mods folder', 'folder-reset') : ''}${mods.some(m => m.manifest.updateUrl) ? button('Check for updates', 'check-updates') : ''}${button('Make a mod', 'maker')}${button('Restart game', 'restart')}</div>
   <input id="mod-file" type="file" accept=".zip,.ygomod,application/zip" hidden>
   ${mods.length ? `<ol class="mod-list">${rows}</ol>` : '<p class="muted">No mods installed yet.</p>'}</div>`
   );
@@ -195,6 +204,17 @@ document.addEventListener(
       }
       if (act === 'folder') {
         if (!(await openModsFolder())) ui.toast('Could not open the mods folder.');
+        return;
+      }
+      // A chosen folder (user, Dec 10): its ZIPs are installed now, as at a start.
+      if (act === 'folder-choose' || act === 'folder-reset') {
+        const path = act === 'folder-choose' ? await chooseModsFolder() : await resetModsFolder();
+        if (!path) return;
+        const got = await syncModsFolder();
+        if (got.installed.length) changed = true;
+        ui.toast(`Mods folder: ${path}${got.installed.length ? ` · installed ${got.installed.join(', ')}` : ''}`);
+        for (const p of got.problems) ui.toast(p);
+        await render();
         return;
       }
       if (act === 'back') {

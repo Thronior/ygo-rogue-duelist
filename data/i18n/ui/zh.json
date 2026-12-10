@@ -6556,5 +6556,10 @@
  "Quarterfinals": "四分之一决赛",
  "Round of {0}": "{0}强赛",
  "To be decided": "待定",
- "Empty this slot": "清空此位"
+ "Empty this slot": "清空此位",
+ "Open mods folder": "打开模组文件夹",
+ "Change mods folder…": "更改模组文件夹…",
+ "Default mods folder": "默认模组文件夹",
+ "Tournament Champion": "锦标赛冠军",
+ "View bracket": "查看对阵表"
 }

@@ -18,10 +18,49 @@ public final class MainActivity extends Activity {
     // What the save window was for: a deck image, or a mod ZIP from the Mod Manager (2026-12-01).
     private boolean pendingIsMod;
     private static final int PICK_FILE = 4103;
+    // The player's own mods folder (user, 2026-12-10: "allow players to choose in which directory their mods are
+    // installed"): the system folder picker (ACTION_OPEN_DOCUMENT_TREE) grants lasting read access to that folder; its
+    // tree URI is kept in the "mods-folder" preferences and the game's mod-folder.js lists and reads it through the same
+    // bridge calls as the app's own Mods folder. The answer goes to globalThis.__modsFolderPicked.
+    private static final int PICK_MODS_FOLDER = 4104;
+    private android.content.SharedPreferences modPrefs() { return getSharedPreferences("mods-folder",MODE_PRIVATE); }
+    /** The chosen folder's tree URI while its read permission lasts, else null (the app's own folder is used). */
+    private Uri modsTree() {
+        final String saved=modPrefs().getString("tree",null);
+        if(saved==null)return null;
+        final Uri tree=Uri.parse(saved);
+        for(android.content.UriPermission p:getContentResolver().getPersistedUriPermissions())
+            if(p.getUri().equals(tree) && p.isReadPermission())return tree;
+        return null;
+    }
+    /** A readable name for a chosen folder ("primary:Download/Mods" -> "Internal storage/Download/Mods"). */
+    private static String treeName(Uri tree) {
+        String id;
+        try{id=android.provider.DocumentsContract.getTreeDocumentId(tree);}catch(IllegalArgumentException e){return tree.toString();}
+        final int colon=id.indexOf(':');
+        if(colon<0)return id;
+        final String volume=id.substring(0,colon),rest=id.substring(colon+1);
+        return ("primary".equals(volume)?"Internal storage":volume)+(rest.isEmpty()?"":"/"+rest);
+    }
+    private void modsFolderAnswer(String json) {
+        runOnUiThread(() -> { if(web!=null)web.evaluateJavascript("globalThis.__modsFolderPicked&&globalThis.__modsFolderPicked("+json+")",null); });
+    }
     private ValueCallback<Uri[]> pendingFiles;
     private void exportNotice(String text) { runOnUiThread(() -> android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show()); }
     @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==PICK_MODS_FOLDER){
+            if(result!=RESULT_OK || data==null || data.getData()==null){modsFolderAnswer("null");return;}
+            final Uri tree=data.getData();
+            try{
+                getContentResolver().takePersistableUriPermission(tree,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final Uri old=modsTree();
+                if(old!=null && !old.equals(tree))try{getContentResolver().releasePersistableUriPermission(old,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
+                modPrefs().edit().putString("tree",tree.toString()).apply();
+                modsFolderAnswer(new org.json.JSONObject().put("path",treeName(tree)).toString());
+            }catch(SecurityException | org.json.JSONException e){modsFolderAnswer("null");}
+            return;
+        }
         if(request==PICK_FILE){
             final ValueCallback<Uri[]> callback;
             synchronized(this){callback=pendingFiles;pendingFiles=null;}
@@ -150,7 +189,34 @@ public final class MainActivity extends Activity {
             }catch(IOException ignored){}
             return dir;
         }
+        /** The ZIPs of a chosen folder: {name, size, modified, id} (id: the document to read). */
+        private List<String[]> treeFiles(Uri tree) {
+            final List<String[]> out=new ArrayList<>();
+            final Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,android.provider.DocumentsContract.getTreeDocumentId(tree));
+            final String[] columns={android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_SIZE,android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED,android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE};
+            try(android.database.Cursor c=getContentResolver().query(children,columns,null,null,null)){
+                while(c!=null && c.moveToNext()){
+                    final String name=c.getString(1);
+                    if(name==null || android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(4)) || !modName.matcher(name).matches())continue;
+                    out.add(new String[]{name,String.valueOf(c.isNull(2)?0:c.getLong(2)),String.valueOf(c.isNull(3)?0:c.getLong(3)),c.getString(0)});
+                }
+            }
+            Collections.sort(out,(a,b)->a[0].compareToIgnoreCase(b[0]));
+            return out;
+        }
         @JavascriptInterface public String modsFolderList() {
+            final Uri tree=modsTree();
+            if(tree!=null){
+                try{
+                    final org.json.JSONArray files=new org.json.JSONArray();
+                    for(String[] f:treeFiles(tree)){
+                        files.put(new org.json.JSONObject().put("name",f[0]).put("size",Long.parseLong(f[1])).put("modified",Long.parseLong(f[2])));
+                        if(files.length()>=200)break;
+                    }
+                    return new org.json.JSONObject().put("path",treeName(tree)).put("custom",true).put("files",files).toString();
+                }catch(org.json.JSONException | RuntimeException e){/* the folder is gone: the app's own one is listed */}
+            }
             try{
                 final File dir=modsFolder();
                 final org.json.JSONArray files=new org.json.JSONArray();
@@ -168,10 +234,44 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public String readModFile(String name) {
             if(name==null || !modName.matcher(name).matches())return "";
+            final Uri tree=modsTree();
+            if(tree!=null){
+                try{
+                    for(String[] f:treeFiles(tree)){
+                        if(!f[0].equals(name))continue;
+                        if(Long.parseLong(f[1])>64L*1024*1024)return "";
+                        final Uri doc=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,f[3]);
+                        try(InputStream in=getContentResolver().openInputStream(doc);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                            if(in==null)return "";
+                            final byte[] buffer=new byte[65536];int n;long total=0;
+                            while((n=in.read(buffer))>0){total+=n;if(total>64L*1024*1024)return "";out.write(buffer,0,n);}
+                            return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+                        }
+                    }
+                    return "";
+                }catch(IOException | RuntimeException e){return "";}
+            }
             final File f=new File(modsFolder(),name);
             if(!f.isFile() || f.length()>64L*1024*1024)return "";
             try{return android.util.Base64.encodeToString(java.nio.file.Files.readAllBytes(f.toPath()),android.util.Base64.NO_WRAP);}
             catch(IOException | SecurityException e){return "";}
+        }
+        /** "Change mods folder..." in the Mods window: the system folder picker; the answer comes through modsFolderAnswer. */
+        @JavascriptInterface public boolean modsFolderChoose() {
+            runOnUiThread(() -> {
+                final android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+                intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION|android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try{startActivityForResult(intent,PICK_MODS_FOLDER);}
+                catch(android.content.ActivityNotFoundException e){modsFolderAnswer("null");exportNotice("This device has no folder picker.");}
+            });
+            return true;
+        }
+        /** "Default mods folder": forgets the chosen folder; answers {path} of the app's own one. */
+        @JavascriptInterface public String modsFolderReset() {
+            final Uri tree=modsTree();
+            if(tree!=null)try{getContentResolver().releasePersistableUriPermission(tree,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
+            modPrefs().edit().remove("tree").apply();
+            try{return new org.json.JSONObject().put("path",modsFolder().getAbsolutePath()).toString();}catch(org.json.JSONException e){return "null";}
         }
         /** Writes the PNG where ShareImageProvider serves it; only the latest image is kept. */
         private Uri shareableImage(String name,String base64) {

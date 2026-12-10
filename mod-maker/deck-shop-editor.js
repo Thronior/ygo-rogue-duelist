@@ -7,6 +7,7 @@ import { cardPicker } from './card-picker.js';
 import { game } from './schemas.js';
 import { loadoutOptions } from './pickers.js';
 import { duelistsField } from './duelist-grid.js';
+import { RARITIES as RARITY_NAMES } from './pack-pick.js';
 
 let changed = () => {};
 export function setDeckShopChange(fn) {
@@ -326,7 +327,6 @@ export const deckRulesEditor = {
 };
 
 // ---- Packs (packs.json) ----------------------------------------------------------------------------------------------------
-const RARITY_NAMES = ['Common', 'Rare', 'Super Rare', 'Ultra Rare', 'Secret Rare'];
 const slotFrom = {
   key: 'from',
   label: 'Draws from',

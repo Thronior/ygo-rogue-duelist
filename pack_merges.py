@@ -40,6 +40,13 @@ def _merge_group(canonical, members):
     if rarity_map:
         canonical['rarities'] = rarity_map
 
+    # Rarities mods name beyond Common/Rare (android/web/mod-merge.js markRarity, Dec 10): the pack opening's labels.
+    mod_rarity = {}
+    for pack in members:
+        mod_rarity.update(pack.get('mod_rarity') or {})
+    if mod_rarity:
+        canonical['mod_rarity'] = mod_rarity
+
     sources = []
     for pack in members:
         source = pack.get('rarity_source')

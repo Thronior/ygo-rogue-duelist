@@ -86,10 +86,31 @@ assert.throws(() => T.recordResult(t, '0:0', null));
 checks++;
 html = T.tournamentMarkup(t, { ...content, watchIds: ids });
 ok(
-  html.includes('wins the tournament') && html.includes('data-cpu="t-new"') && !html.includes('data-cpu="t-slot"'),
+  html.includes('wins the tournament') &&
+    html.includes('data-cpu="t-new"') &&
+    !html.includes('data-cpu="t-slot"') &&
+    html.includes('t-crown has-champion'),
   'champion shown, slots locked'
 );
-ok((html.match(/t-slot[^"]*lost/g) || []).length === 7, 'every loser greyed');
+ok((html.match(/t-face[^"]*\blost\b/g) || []).length === 7, 'every loser greyed');
+ok(!/<strong>|<span>/.test(html.split('t-champion-screen')[0]), 'portraits only in the bracket, no name labels');
+ok(
+  html.includes('data-place="l"') && html.includes('data-place="r"') && /t-center[\s\S]*t-final/.test(html),
+  'two-sided bracket, Final in the centre'
+);
+t.celebrate = true;
+ok(T.tournamentMarkup(t, { ...content, watchIds: ids }).includes('t-champion-screen'), 'champion screen');
+t.fresh = { key: '2:0', side: 0 };
+const fx = T.tournamentMarkup(t, { ...content, watchIds: ids });
+ok(/fresh-won/.test(fx) && /\bfall\b/.test(fx) && /arrive/.test(fx), 'win animation classes');
+ok(
+  T.tournamentMarkup(
+    { ...T.newTournament(4), slots: tabs[0].entries.slice(0, 4), started: true },
+    { ...content, watchIds: ids },
+    { intro: { r: 0, m: 0, a: tabs[0].entries[0], b: tabs[0].entries[1] } }
+  ).includes('t-intro-vs'),
+  'VS intro before a duel'
+);
 
 // Viewer wiring.
 const viewer = text('android/web/cpu-viewer.js'),
@@ -107,6 +128,11 @@ ok(
   'leaving a tournament duel shows the bracket'
 );
 ok(bar.includes("bracket?'Bracket':'Matchup'"), 'Matchup reads Bracket in a tournament');
+ok(
+  /page\.matches\('\.boss,\.cpu-tournament'\)[^\n]*kind='embers'/.test(text('android/web/vector-backgrounds.js')),
+  'fire background'
+);
+ok(/showTournament\('',\{intro:n\}\)/.test(viewer), 'VS intro plays before each watched duel');
 
 // A real 4-deck tournament played out like "Skip duel".
 const data = json('android/web/engine-data.json'),

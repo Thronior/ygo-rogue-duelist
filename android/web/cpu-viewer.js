@@ -13,7 +13,8 @@ import {
   filled,
   recordResult,
   fillRandom,
-  tournamentMarkup
+  tournamentMarkup,
+  drawBracketLines
 } from './cpu-tournament.js';
 export { shuffleCPUDeck } from './cpu-deck-model.js';
 const PASSIVES = '-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
@@ -64,6 +65,8 @@ export class CPUViewer {
     this.setup();
   }
   setup() {
+    this.lineObserver?.disconnect();
+    this.lineObserver = null;
     this.tournamentOpen = false;
     this.match = null;
     clearTimeout(this.returnTimer);
@@ -653,6 +656,7 @@ export class CPUViewer {
   // the bracket by itself and the next duel starts a few seconds later unless a bracket button is used first.
   async tournamentAction(action, button) {
     const t = this.tournament;
+    if (t) t.fresh = null;
     if (action === 'tournament') {
       this.savedPick ??= {
         characters: [...this.characters],
@@ -707,8 +711,16 @@ export class CPUViewer {
     if (action === 't-next') return this.playMatch();
     if (action === 't-skip') return this.skipMatch();
     if (action === 't-stay') return this.showTournament();
+    if (action === 't-celebrate' && champion(t)) {
+      t.celebrate = 'again';
+      return this.showTournament();
+    }
+    if (action === 't-view') {
+      t.celebrate = false;
+      return this.showTournament();
+    }
   }
-  showTournament(busy = '', { advancing = false } = {}) {
+  showTournament(busy = '', { advancing = false, intro = null } = {}) {
     const keep = this.root.querySelector('.t-bracket'),
       scroll = keep ? [keep.scrollLeft, keep.scrollTop] : null,
       grid = this.root.querySelector('.t-picker-grid')?.scrollTop;
@@ -727,8 +739,19 @@ export class CPUViewer {
     this.root.innerHTML = tournamentMarkup(
       this.tournament,
       { ...this.content, watchIds: this.ids },
-      { busy, advancing }
+      { busy, advancing, intro }
     );
+    const tree = this.root.querySelector('.t-tree'),
+      t = this.tournament;
+    this.lineObserver?.disconnect();
+    this.lineObserver = null;
+    if (tree) {
+      drawBracketLines(tree, t);
+      this.lineObserver = new ResizeObserver(() => {
+        if (tree.isConnected) drawBracketLines(tree, t);
+      });
+      this.lineObserver.observe(tree);
+    }
     const bracket = this.root.querySelector('.t-bracket');
     if (bracket && scroll) {
       bracket.scrollLeft = scroll[0];
@@ -749,11 +772,25 @@ export class CPUViewer {
     }
     return this.setup();
   }
+  // A result: the winner moves on with an animation, and the last one opens the champion screen.
+  tournamentResult(key, side) {
+    const t = this.tournament;
+    recordResult(t, key, side);
+    t.note = '';
+    t.fresh = { key, side };
+    if (champion(t)) t.celebrate = true;
+  }
   async playMatch() {
     const t = this.tournament,
       n = t && nextMatch(t);
     if (!n) return this.showTournament();
     t.note = '';
+    t.fresh = null;
+    // The VS intro plays on the bracket first.
+    this.showTournament('', { intro: n });
+    const token = this.generation;
+    await new Promise(r => setTimeout(r, 2300));
+    if (token !== this.generation || !this.tournamentOpen) return;
     this.tournamentOpen = false;
     this.match = { ...n };
     this.characters = [n.a.id, n.b.id];
@@ -769,7 +806,7 @@ export class CPUViewer {
     if (!m || !t || !f) return;
     if (!m.recorded) {
       m.recorded = true;
-      if (f.player === 0 || f.player === 1) recordResult(t, m.key, f.player);
+      if (f.player === 0 || f.player === 1) this.tournamentResult(m.key, f.player);
       else t.note = 'That duel was a draw, so it is played again.';
     }
     const token = this.generation;
@@ -821,8 +858,7 @@ export class CPUViewer {
           }
         }
         if (s.finished?.player === 0 || s.finished?.player === 1) {
-          recordResult(t, n.key, s.finished.player);
-          t.note = '';
+          this.tournamentResult(n.key, s.finished.player);
           break;
         }
         t.note = 'That duel was a draw, so it is played again.';
@@ -851,6 +887,7 @@ export class CPUViewer {
     return this.exitToMenu();
   }
   destroy() {
+    this.lineObserver?.disconnect();
     clearTimeout(this.returnTimer);
     clearTimeout(this.advanceTimer);
     this.testPicker?.close();

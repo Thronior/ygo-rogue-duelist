@@ -168,10 +168,34 @@ export const blockCards = mods =>
 
 // ---- Packs ---------------------------------------------------------------------------------------------------------
 const RARITY_SLOT = rarity => (/^common$/i.test(rarity || 'Common') ? 'common' : 'rare');
+// Rarities a mod names beyond Common and Rare (Super, Ultra, Secret, Starlight...): "mod_rarity" {id: name} gives the
+// pack opening its label and look (pack-opening.js shineOf). Rare-slot cards a mod adds also shine as Rare
+// (rare_display), which mod cards never did (user, Dec 10: "add more rarity options to packs").
+const markRarity = (pack, id, rarity) => {
+  if (rarity && !/^(common|rare)$/i.test(rarity))
+    pack.mod_rarity = { ...(pack.mod_rarity || {}), [String(id)]: String(rarity) };
+};
+const showRare = (pack, id) => {
+  pack.rare_display = pack.rare_display || [];
+  if (!pack.rare_display.includes(id)) pack.rare_display.push(id);
+};
 function addToPack(pack, id, rarity = 'Common') {
   const slot = RARITY_SLOT(rarity);
   if (!pack[slot].includes(id)) pack[slot].push(id);
   pack.rarities = { ...(pack.rarities || {}), [String(id)]: [rarity] };
+  if (slot === 'rare') showRare(pack, id);
+  markRarity(pack, id, rarity);
+}
+// After a packs.json patch: the rare cards it put in game packs shine as Rare, and the rarities it names are marked.
+function markPackPatch(packs, patch, before) {
+  for (const [id, change] of Object.entries(patch.change || {})) {
+    const pack = packs.find(p => p.id === id);
+    if (!pack) continue;
+    const old = before.get(id) || new Set();
+    for (const cid of Array.isArray(pack.rare) ? pack.rare : []) if (!old.has(cid)) showRare(pack, cid);
+    for (const [cid, r] of Object.entries(change?.rarities || {})) markRarity(pack, cid, Array.isArray(r) ? r[0] : r);
+  }
+  return packs;
 }
 // A new pack only needs id, name and cards; the rest takes the game's defaults.
 export function normalizePack(pack) {
@@ -190,6 +214,8 @@ export function normalizePack(pack) {
   for (const slot of ['common', 'rare'])
     for (const id of out[slot])
       if (!out.rarities[String(id)]) out.rarities[String(id)] = [slot === 'common' ? 'Common' : 'Rare'];
+  if (!Array.isArray(out.rare_display)) out.rare_display = [...out.rare];
+  for (const [id, r] of Object.entries(out.rarities)) markRarity(out, id, Array.isArray(r) ? r[0] : r);
   delete out.starting;
   return out;
 }
@@ -221,7 +247,10 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
     const patch = readJSON(mod.files, 'packs.json');
     if (!patch) continue;
     const starting = (patch.add || []).flatMap(p => (p.starting || []).map(s => ({ pack: p.id, ...s })));
-    edit('data/packs.json', packs => applyPatch(packs, { ...patch, add: (patch.add || []).map(normalizePack) }));
+    const before = new Map((read('data/packs.json') || []).map(p => [p.id, new Set(p.rare || [])]));
+    edit('data/packs.json', packs =>
+      markPackPatch(applyPatch(packs, { ...patch, add: (patch.add || []).map(normalizePack) }), patch, before)
+    );
     for (const s of starting) giveStartingPack(files, s, problems, mod);
   }
   // Starter and Structure Decks (starter-decks.json; user, 2026-12-09): the shop's deck offers, the Collection's

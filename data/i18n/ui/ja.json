@@ -6554,5 +6554,10 @@
  "Quarterfinals": "準々決勝",
  "Round of {0}": "ベスト{0}",
  "To be decided": "未定",
- "Empty this slot": "この枠を空にする"
+ "Empty this slot": "この枠を空にする",
+ "Open mods folder": "MODフォルダーを開く",
+ "Change mods folder…": "MODフォルダーを変更…",
+ "Default mods folder": "標準のMODフォルダー",
+ "Tournament Champion": "トーナメント優勝者",
+ "View bracket": "トーナメント表を見る"
 }

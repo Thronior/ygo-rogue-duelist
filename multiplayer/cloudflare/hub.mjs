@@ -726,13 +726,11 @@ export class MatchHub extends Hub {
       name = kind === 'draft' ? 'draft-v1' : 'collectors-v1',
       binding = kind === 'draft' ? this.env.DRAFT : this.env.COLLECTOR;
     try {
-      const response = await binding
-        .get(binding.idFromName(name))
-        .fetch('https://internal/hub-report', {
-          method: 'POST',
-          headers: { 'X-Hub-Report': '1' },
-          body: JSON.stringify({ ...data, code: m.code, game: m.game, turns: m.turn })
-        });
+      const response = await binding.get(binding.idFromName(name)).fetch('https://internal/hub-report', {
+        method: 'POST',
+        headers: { 'X-Hub-Report': '1' },
+        body: JSON.stringify({ ...data, code: m.code, game: m.game, turns: m.turn })
+      });
       if (!response.ok) throw Error('Report refused.');
     } catch {
       if (this.meta) {
