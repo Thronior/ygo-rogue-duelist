@@ -4,87 +4,190 @@
 // Security (user: "make sure the chat can't be used for injecting code"): chat text is only ever data. Every field is
 // checked for type and length, only known fields are copied out of a frame, and nothing from a frame becomes an object
 // key, class, id, attribute name or URL. The text is drawn as a text node (online-chat.js).
-export const CHAT_MAX=200,CHAT_NAME_MAX=24,CHAT_LOG=50,CHAT_HISTORY=30,CHAT_EVERY=1500,CHAT_BURST=5,CHAT_FRAME_MAX=2048;
-const ID=/^[A-Za-z0-9_-]{1,24}$/;
+export const CHAT_MAX = 200,
+  CHAT_NAME_MAX = 24,
+  CHAT_LOG = 50,
+  CHAT_HISTORY = 30,
+  CHAT_EVERY = 1500,
+  CHAT_BURST = 5,
+  CHAT_FRAME_MAX = 2048;
+const ID = /^[A-Za-z0-9_-]{1,24}$/;
 // Control characters (C0, DEL, C1), zero-width and invisible format characters, line and paragraph separators, and
 // every bidirectional override, embedding and isolate (U+202A-202E, U+2066-2069, U+200E/200F, U+061C), so text and
 // names cannot be spoofed visually. Newlines become spaces: chat is one line per message.
-const HIDDEN=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
-export function cleanChat(value,max=CHAT_MAX){
- if(typeof value!=='string')return '';
- const text=value.slice(0,max*8).replace(/[\t\r\n]+/g,' ').replace(HIDDEN,'').replace(/\s+/g,' ').trim();
- return Array.from(text).slice(0,max).join('').trim();
+const HIDDEN =
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
+export function cleanChat(value, max = CHAT_MAX) {
+  if (typeof value !== 'string') return '';
+  const text = value
+    .slice(0, max * 8)
+    .replace(/[\t\r\n]+/g, ' ')
+    .replace(HIDDEN, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return Array.from(text).slice(0, max).join('').trim();
 }
-export const cleanName=value=>cleanChat(value,CHAT_NAME_MAX);
-export const validChatId=id=>typeof id==='string'&&ID.test(id);
+export const cleanName = (value) => cleanChat(value, CHAT_NAME_MAX);
+export const validChatId = (id) => typeof id === 'string' && ID.test(id);
 // Spectator chat (user, 2026-12-08). A room hub numbers its spectators 1..WATCH_MAX (multiplayer/cloudflare/hub.mjs)
 // and sends a spectator's line with `watch: number` instead of `seat`. Inside the chat a spectator is the sender
 // SPECTATOR_SEAT + number (101..108), so player seats (0-3) and spectators never collide; mute and dedupe work alike.
-export const SPECTATOR_SEAT=100,WATCH_MAX=8;
-export const spectatorSeat=n=>Number.isInteger(n)&&n>=1&&n<=WATCH_MAX?SPECTATOR_SEAT+n:null;
-export const isSpectatorSeat=seat=>Number.isInteger(seat)&&seat>SPECTATOR_SEAT&&seat<=SPECTATOR_SEAT+WATCH_MAX;
-export const spectatorNumber=seat=>isSpectatorSeat(seat)?seat-SPECTATOR_SEAT:null;
-export const validSender=seat=>Number.isInteger(seat)&&seat>=0&&seat<=3||isSpectatorSeat(seat);
+export const SPECTATOR_SEAT = 100,
+  WATCH_MAX = 8;
+export const spectatorSeat = (n) => (Number.isInteger(n) && n >= 1 && n <= WATCH_MAX ? SPECTATOR_SEAT + n : null);
+export const isSpectatorSeat = (seat) =>
+  Number.isInteger(seat) && seat > SPECTATOR_SEAT && seat <= SPECTATOR_SEAT + WATCH_MAX;
+export const spectatorNumber = (seat) => (isSpectatorSeat(seat) ? seat - SPECTATOR_SEAT : null);
+export const validSender = (seat) => (Number.isInteger(seat) && seat >= 0 && seat <= 3) || isSpectatorSeat(seat);
 // The sender of a line from a room hub: a player's seat, or a spectator (never both). The hub sets these from the
 // socket; anything else is no sender at all.
-export function hubChatSender(m){
- if(!m||typeof m!=='object'||Array.isArray(m))return null;
- if(m.watch===undefined)return Number.isInteger(m.seat)&&m.seat>=0&&m.seat<=3?m.seat:null;
- return m.seat===undefined?spectatorSeat(m.watch):null;
+export function hubChatSender(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  if (m.watch === undefined) return Number.isInteger(m.seat) && m.seat >= 0 && m.seat <= 3 ? m.seat : null;
+  return m.seat === undefined ? spectatorSeat(m.watch) : null;
 }
-let counter=0;
-export function newChatId(){counter=(counter+1)%1e6;return (Date.now().toString(36)+counter.toString(36)+Math.random().toString(36).slice(2,6)).slice(0,24).replace(/[^A-Za-z0-9]/g,'x');}
+let counter = 0;
+export function newChatId() {
+  counter = (counter + 1) % 1e6;
+  return (Date.now().toString(36) + counter.toString(36) + Math.random().toString(36).slice(2, 6))
+    .slice(0, 24)
+    .replace(/[^A-Za-z0-9]/g, 'x');
+}
 // A chat frame from the partner (Tag) or the hub (Draft, Collector). Anything that is not exactly this shape is dropped:
 // an object (not an array), a valid id, a whole-number seq, and string text of a sane size that is not empty once
 // cleaned. Text over 4 x CHAT_MAX is dropped rather than cut, since no honest client sends it.
-export function readChatFrame(frame){
- if(!frame||typeof frame!=='object'||Array.isArray(frame))return null;
- const id=frame.id,seq=frame.seq,text=frame.text;
- if(!validChatId(id)||!Number.isSafeInteger(seq)||seq<0||typeof text!=='string'||text.length>CHAT_MAX*4)return null;
- const clean=cleanChat(text);return clean?{id,seq,text:clean}:null;
+export function readChatFrame(frame) {
+  if (!frame || typeof frame !== 'object' || Array.isArray(frame)) return null;
+  const id = frame.id,
+    seq = frame.seq,
+    text = frame.text;
+  if (
+    !validChatId(id) ||
+    !Number.isSafeInteger(seq) ||
+    seq < 0 ||
+    typeof text !== 'string' ||
+    text.length > CHAT_MAX * 4
+  )
+    return null;
+  const clean = cleanChat(text);
+  return clean ? { id, seq, text: clean } : null;
 }
 // The size of a frame before anything reads it (text from the network, or a frame object a peer delivered).
-export function frameTooLarge(raw){
- if(typeof raw==='string')return raw.length>CHAT_FRAME_MAX;
- try{return JSON.stringify(raw).length>CHAT_FRAME_MAX}catch{return true}
+export function frameTooLarge(raw) {
+  if (typeof raw === 'string') return raw.length > CHAT_FRAME_MAX;
+  try {
+    return JSON.stringify(raw).length > CHAT_FRAME_MAX;
+  } catch {
+    return true;
+  }
 }
 // Token bucket: CHAT_BURST messages at once, then one per CHAT_EVERY ms. The hub runs the same bucket per seat.
 export class ChatRate {
- constructor(every=CHAT_EVERY,burst=CHAT_BURST){this.every=every;this.burst=burst;this.tokens=burst;this.at=0}
- take(now=Date.now()){if(this.at)this.tokens=Math.min(this.burst,this.tokens+(now-this.at)/this.every);this.at=now;if(this.tokens<1)return false;this.tokens-=1;return true}
- wait(now=Date.now()){const tokens=this.at?Math.min(this.burst,this.tokens+(now-this.at)/this.every):this.tokens;return tokens>=1?0:Math.ceil((1-tokens)*this.every)}
+  constructor(every = CHAT_EVERY, burst = CHAT_BURST) {
+    this.every = every;
+    this.burst = burst;
+    this.tokens = burst;
+    this.at = 0;
+  }
+  take(now = Date.now()) {
+    if (this.at) this.tokens = Math.min(this.burst, this.tokens + (now - this.at) / this.every);
+    this.at = now;
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+  wait(now = Date.now()) {
+    const tokens = this.at ? Math.min(this.burst, this.tokens + (now - this.at) / this.every) : this.tokens;
+    return tokens >= 1 ? 0 : Math.ceil((1 - tokens) * this.every);
+  }
 }
 // One room's messages: newest last, at most CHAT_LOG, each {id, seat, mine, text, at, pending, team}. Seats are whole
 // numbers from the server or the room (never from a message): 0-3 for players, SPECTATOR_SEAT + n for spectators.
 // Names are looked up from the room when drawn. team: a 2v2 team line (only the sender's team got it).
 export class ChatLog {
- constructor(limit=CHAT_LOG){this.limit=limit;this.items=[];this.muted=new Set()}
- has(id,seat){return this.items.some(m=>m.id===id&&m.seat===seat)}
- add({id,seat,text,at=Date.now(),mine=false,pending=false,team=false}){
-  if(!validChatId(id)||!validSender(seat))return null;
-  const clean=cleanChat(text);if(!clean)return null;
-  const known=this.items.find(m=>m.id===id&&m.seat===seat);
-  if(known){if(known.pending&&!pending)known.pending=false;return null}
-  if(!mine&&this.muted.has(seat))return null;
-  const item={id,seat,mine:!!mine,text:clean,at:Number.isFinite(at)?at:Date.now(),pending:!!pending,...(team===true?{team:true}:{})};
-  this.items.push(item);this.items.sort((a,b)=>a.at-b.at);if(this.items.length>this.limit)this.items.splice(0,this.items.length-this.limit);
-  return item;
- }
- mute(seat){if(Number.isInteger(seat)){this.muted.add(seat);this.items=this.items.filter(m=>m.mine||m.seat!==seat)}}
- unmute(seat){this.muted.delete(seat)}
- clear(){this.items=[];this.muted.clear()}
- recent(n=CHAT_HISTORY){return this.items.slice(-n)}
+  constructor(limit = CHAT_LOG) {
+    this.limit = limit;
+    this.items = [];
+    this.muted = new Set();
+  }
+  has(id, seat) {
+    return this.items.some((m) => m.id === id && m.seat === seat);
+  }
+  add({ id, seat, text, at = Date.now(), mine = false, pending = false, team = false }) {
+    if (!validChatId(id) || !validSender(seat)) return null;
+    const clean = cleanChat(text);
+    if (!clean) return null;
+    const known = this.items.find((m) => m.id === id && m.seat === seat);
+    if (known) {
+      if (known.pending && !pending) known.pending = false;
+      return null;
+    }
+    if (!mine && this.muted.has(seat)) return null;
+    const item = {
+      id,
+      seat,
+      mine: !!mine,
+      text: clean,
+      at: Number.isFinite(at) ? at : Date.now(),
+      pending: !!pending,
+      ...(team === true ? { team: true } : {}),
+    };
+    this.items.push(item);
+    this.items.sort((a, b) => a.at - b.at);
+    if (this.items.length > this.limit) this.items.splice(0, this.items.length - this.limit);
+    return item;
+  }
+  mute(seat) {
+    if (Number.isInteger(seat)) {
+      this.muted.add(seat);
+      this.items = this.items.filter((m) => m.mine || m.seat !== seat);
+    }
+  }
+  unmute(seat) {
+    this.muted.delete(seat);
+  }
+  clear() {
+    this.items = [];
+    this.muted.clear();
+  }
+  recent(n = CHAT_HISTORY) {
+    return this.items.slice(-n);
+  }
 }
 // Unread count and the once-per-10-seconds alert (a short sound and a badge pulse).
 export class ChatUnread {
- constructor(quiet=10000){this.quiet=quiet;this.count=0;this.alertAt=-Infinity}
- arrive(now=Date.now()){this.count++;if(now-this.alertAt<this.quiet)return false;this.alertAt=now;return true}
- clear(){this.count=0}
+  constructor(quiet = 10000) {
+    this.quiet = quiet;
+    this.count = 0;
+    this.alertAt = -Infinity;
+  }
+  arrive(now = Date.now()) {
+    this.count++;
+    if (now - this.alertAt < this.quiet) return false;
+    this.alertAt = now;
+    return true;
+  }
+  clear() {
+    this.count = 0;
+  }
 }
 // A chat report rides the behaviour-flag channel (replays.js uploadBehaviour → replays Worker /v1/replays). That
 // channel takes replay records only, so the report is an empty replay (no decks, no responses) whose behaviourReport
 // holds the payload: {kind:'chat-report', via, room, reporter, muted, messages:[{seat,name,mine,text,at}]} as plain
 // JSON strings. multiplayer/replays/worker.mjs validate() accepts it (android/test_online_chat_nov30.mjs).
-export function chatReportRecord(build=''){
- return {record:{format:'ygo-replay',version:1,core:'ocgcore-wasm-0.1.2',build:String(build).slice(0,32),at:Date.now(),start:[[],[],0,0,0,0,[],[],'',0,0],responses:[],ended:false,chatReport:true},description:'Online chat report'};
+export function chatReportRecord(build = '') {
+  return {
+    record: {
+      format: 'ygo-replay',
+      version: 1,
+      core: 'ocgcore-wasm-0.1.2',
+      build: String(build).slice(0, 32),
+      at: Date.now(),
+      start: [[], [], 0, 0, 0, 0, [], [], '', 0, 0],
+      responses: [],
+      ended: false,
+      chatReport: true,
+    },
+    description: 'Online chat report',
+  };
 }

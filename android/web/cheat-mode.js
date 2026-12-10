@@ -2,91 +2,180 @@
 // every screen. It opens this panel, which does to your own run what the developer room tool does to a live room
 // (tools/room-admin): coins, run LP, duel LP, cards to hand or deck, relics and curses. No messages or emotes.
 // Solo runs, and the host in Tag Duels. The panel is built only when opened, so it costs nothing otherwise.
-import {relicImage} from './ui-art.js';
-import {curseIconFile} from './experience-ui.js';
+import { relicImage } from './ui-art.js';
+import { curseIconFile } from './experience-ui.js';
 
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const CHEAT_TABS=[['run','Run'],['duel','Duel'],['relics','Relics'],['curses','Curses'],['cards','Cards']];
-let tab='run',relicFilter='all';
+const esc = (v) =>
+  String(v ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
+export const CHEAT_TABS = [
+  ['run', 'Run'],
+  ['duel', 'Duel'],
+  ['relics', 'Relics'],
+  ['curses', 'Curses'],
+  ['cards', 'Cards'],
+];
+let tab = 'run',
+  relicFilter = 'all';
 
-export const cheatModeOn=profile=>!!profile?.cheat_mode;
-export function cheatButton(){
- return '<button type="button" class="cheat-button" data-do="cheat-panel" aria-label="Cheat mode" title="Cheat mode"><b>C</b></button>';
+export const cheatModeOn = (profile) => !!profile?.cheat_mode;
+export function cheatButton() {
+  return '<button type="button" class="cheat-button" data-do="cheat-panel" aria-label="Cheat mode" title="Cheat mode"><b>C</b></button>';
 }
 
-const stepper=(field,value,steps)=>`<div class="cheat-stepper" data-field="${field}">
- ${steps.filter(s=>s<0).map(s=>`<button type="button" data-do="cheat-step" data-field="${field}" data-step="${s}">${s.toLocaleString('en-US')}</button>`).join('')}
+const stepper = (field, value, steps) => `<div class="cheat-stepper" data-field="${field}">
+ ${steps
+   .filter((s) => s < 0)
+   .map(
+     (s) =>
+       `<button type="button" data-do="cheat-step" data-field="${field}" data-step="${s}">${s.toLocaleString('en-US')}</button>`
+   )
+   .join('')}
  <input type="number" inputmode="numeric" class="cheat-number" data-field="${field}" value="${esc(value)}" aria-label="Value">
- ${steps.filter(s=>s>0).map(s=>`<button type="button" data-do="cheat-step" data-field="${field}" data-step="${s}">+${s.toLocaleString('en-US')}</button>`).join('')}
+ ${steps
+   .filter((s) => s > 0)
+   .map(
+     (s) =>
+       `<button type="button" data-do="cheat-step" data-field="${field}" data-step="${s}">+${s.toLocaleString('en-US')}</button>`
+   )
+   .join('')}
  <button type="button" class="cheat-set" data-do="cheat-set" data-field="${field}">Set</button></div>`;
 
-function runTab(run){
- return `<section class="cheat-block"><h4>Coins <span class="cheat-now">${esc(run?.gold??0)}</span></h4>${stepper('gold',run?.gold??0,[-100,-10,10,100])}</section>
- <section class="cheat-block"><h4>Run LP <span class="cheat-now">${esc(run?.lp??8000)}</span></h4>${stepper('lp',run?.lp??8000,[-1000,-100,100,1000])}<small class="muted">Your LP between duels. Never below 1.</small></section>`;
+function runTab(run) {
+  return `<section class="cheat-block"><h4>Coins <span class="cheat-now">${esc(run?.gold ?? 0)}</span></h4>${stepper('gold', run?.gold ?? 0, [-100, -10, 10, 100])}</section>
+ <section class="cheat-block"><h4>Run LP <span class="cheat-now">${esc(run?.lp ?? 8000)}</span></h4>${stepper('lp', run?.lp ?? 8000, [-1000, -100, 100, 1000])}<small class="muted">Your LP between duels. Never below 1.</small></section>`;
 }
 
-function duelSide(side,label,lp){
- return `<div class="cheat-side"><h4>${label} <span class="cheat-now">${esc(lp??'—')} LP</span></h4>
+function duelSide(side, label, lp) {
+  return `<div class="cheat-side"><h4>${label} <span class="cheat-now">${esc(lp ?? '—')} LP</span></h4>
  <input type="number" inputmode="numeric" class="cheat-number" data-side="${side}" value="1000" aria-label="Amount">
  <div class="cheat-row"><button type="button" data-do="cheat-lp" data-side="${side}" data-op="damage">Damage</button><button type="button" data-do="cheat-lp" data-side="${side}" data-op="heal">Heal</button><button type="button" data-do="cheat-lp" data-side="${side}" data-op="set">Set LP</button></div></div>`;
 }
-function duelTab(duel){
- if(!duel)return '<p class="muted cheat-empty">Start a duel to change Life Points or add cards to a hand.</p>';
- return `<div class="cheat-sides">${duelSide(0,'You',duel.lp?.[0])}${duelSide(1,'Opponent',duel.lp?.[1])}</div>
+function duelTab(duel) {
+  if (!duel) return '<p class="muted cheat-empty">Start a duel to change Life Points or add cards to a hand.</p>';
+  return `<div class="cheat-sides">${duelSide(0, 'You', duel.lp?.[0])}${duelSide(1, 'Opponent', duel.lp?.[1])}</div>
  <section class="cheat-block"><h4>Add to hand</h4>${cardPicker('hand')}
  <div class="cheat-row"><label class="cheat-select">Hand <select class="cheat-hand-side"><option value="0">Yours</option><option value="1">Opponent's</option></select></label><button type="button" data-do="cheat-add-hand">Add to hand</button></div>
  <small class="muted">The card can be used from the next prompt on.</small></section>`;
 }
 
 // Relics in three groups (user, 2026-11-29): normal, shadow (cursed_* ids) and fused relics.
-const relicKind=(content,id)=>(content.fusedRelics||[]).includes(id)?'fusion':/^cursed_/.test(id)||content.artifactInfo?.[id]?.parts?.length?'shadow':'normal';
-const RELIC_GROUPS=[['normal','Relics'],['shadow','Shadow relics'],['fusion','Fused relics']];
-function relicsTab(content,run){
- const owned=new Set(run?.artifacts||[]),q='';
- const ids=Object.keys(content.artifacts||{}).filter(id=>content.artifactInfo?.[id]?.art);
- ids.sort((a,b)=>(owned.has(b)-owned.has(a))||content.artifacts[a][0].localeCompare(content.artifacts[b][0]));
- const tile=id=>{const [name]=content.artifacts[id],has=owned.has(id);
-  return `<button type="button" class="cheat-tile${has?' owned':''}" data-do="cheat-relic" data-relic="${esc(id)}" data-name="${esc(name.toLowerCase())}" aria-pressed="${has}" title="${esc(name)}"><img loading="lazy" src="${relicImage(content.artifactInfo[id].art)}" alt=""><span>${esc(name)}</span>${has?'<b class="cheat-mark" aria-label="Owned">✓</b>':''}</button>`};
- return `<div class="cheat-filter"><input type="search" class="cheat-search" data-grid="relics" placeholder="Search relics" value="${esc(q)}" aria-label="Search relics">
- <div class="cheat-chips">${[['all','All'],['owned',`Owned · ${owned.size}`]].map(([k,l])=>`<button type="button" data-do="cheat-relic-filter" data-filter="${k}" class="${relicFilter===k?'active':''}">${esc(l)}</button>`).join('')}</div></div>
- <div class="cheat-relics" data-filter="${relicFilter}">${RELIC_GROUPS.map(([kind,label])=>{const group=ids.filter(id=>relicKind(content,id)===kind);
-  return group.length?`<section class="cheat-relic-group" data-kind="${kind}"><h4>${label} <span class="cheat-now">${group.length}</span></h4><div class="cheat-grid">${group.map(tile).join('')}</div></section>`:''}).join('')}</div>
+const relicKind = (content, id) =>
+  (content.fusedRelics || []).includes(id)
+    ? 'fusion'
+    : /^cursed_/.test(id) || content.artifactInfo?.[id]?.parts?.length
+      ? 'shadow'
+      : 'normal';
+const RELIC_GROUPS = [
+  ['normal', 'Relics'],
+  ['shadow', 'Shadow relics'],
+  ['fusion', 'Fused relics'],
+];
+function relicsTab(content, run) {
+  const owned = new Set(run?.artifacts || []),
+    q = '';
+  const ids = Object.keys(content.artifacts || {}).filter((id) => content.artifactInfo?.[id]?.art);
+  ids.sort((a, b) => owned.has(b) - owned.has(a) || content.artifacts[a][0].localeCompare(content.artifacts[b][0]));
+  const tile = (id) => {
+    const [name] = content.artifacts[id],
+      has = owned.has(id);
+    return `<button type="button" class="cheat-tile${has ? ' owned' : ''}" data-do="cheat-relic" data-relic="${esc(id)}" data-name="${esc(name.toLowerCase())}" aria-pressed="${has}" title="${esc(name)}"><img loading="lazy" src="${relicImage(content.artifactInfo[id].art)}" alt=""><span>${esc(name)}</span>${has ? '<b class="cheat-mark" aria-label="Owned">✓</b>' : ''}</button>`;
+  };
+  return `<div class="cheat-filter"><input type="search" class="cheat-search" data-grid="relics" placeholder="Search relics" value="${esc(q)}" aria-label="Search relics">
+ <div class="cheat-chips">${[
+   ['all', 'All'],
+   ['owned', `Owned · ${owned.size}`],
+ ]
+   .map(
+     ([k, l]) =>
+       `<button type="button" data-do="cheat-relic-filter" data-filter="${k}" class="${relicFilter === k ? 'active' : ''}">${esc(l)}</button>`
+   )
+   .join('')}</div></div>
+ <div class="cheat-relics" data-filter="${relicFilter}">${RELIC_GROUPS.map(([kind, label]) => {
+   const group = ids.filter((id) => relicKind(content, id) === kind);
+   return group.length
+     ? `<section class="cheat-relic-group" data-kind="${kind}"><h4>${label} <span class="cheat-now">${group.length}</span></h4><div class="cheat-grid">${group.map(tile).join('')}</div></section>`
+     : '';
+ }).join('')}</div>
  <small class="muted">Tap a relic to add it, tap an owned one to remove it. Sets that complete a fusion fuse as usual.</small>`;
 }
 
-function cursesTab(content,run){
- const active=new Set(run?.curses||[]);
- return `<div class="cheat-grid cheat-curses">${Object.entries(content.curses||{}).map(([key,[name]])=>`<button type="button" class="cheat-tile${active.has(key)?' owned':''}" data-do="cheat-curse" data-curse-key="${esc(key)}" aria-pressed="${active.has(key)}" title="${esc(name)}"><span class="curse-icon curse-${esc(key)} cheat-curse-art"><img loading="lazy" src="${curseIconFile(key)}" alt=""></span><span>${esc(name)}</span>${active.has(key)?'<b class="cheat-mark" aria-label="Active">✓</b>':''}</button>`).join('')}</div>
+function cursesTab(content, run) {
+  const active = new Set(run?.curses || []);
+  return `<div class="cheat-grid cheat-curses">${Object.entries(content.curses || {})
+    .map(
+      ([key, [name]]) =>
+        `<button type="button" class="cheat-tile${active.has(key) ? ' owned' : ''}" data-do="cheat-curse" data-curse-key="${esc(key)}" aria-pressed="${active.has(key)}" title="${esc(name)}"><span class="curse-icon curse-${esc(key)} cheat-curse-art"><img loading="lazy" src="${curseIconFile(key)}" alt=""></span><span>${esc(name)}</span>${active.has(key) ? '<b class="cheat-mark" aria-label="Active">✓</b>' : ''}</button>`
+    )
+    .join('')}</div>
  <small class="muted">Curses take effect from the next duel.</small>`;
 }
 
-const cardPicker=kind=>`<div class="cheat-card-picker"><input type="text" class="cheat-card-name" data-kind="${kind}" placeholder="Card name" autocomplete="off" aria-label="Card name"><div class="cheat-suggest" role="listbox"></div></div>`;
-function cardsTab(copies=1){
- return `<section class="cheat-block"><h4>Add to your cards</h4>${cardPicker('deck')}
- <div class="cheat-row"><span class="cheat-copies" role="radiogroup" aria-label="Copies">${[1,2,3].map(n=>`<button type="button" data-do="cheat-copies" data-copies="${n}" class="${n===copies?'active':''}" aria-pressed="${n===copies}">${n}×</button>`).join('')}</span><button type="button" data-do="cheat-add-cards">Add</button></div>
+const cardPicker = (kind) =>
+  `<div class="cheat-card-picker"><input type="text" class="cheat-card-name" data-kind="${kind}" placeholder="Card name" autocomplete="off" aria-label="Card name"><div class="cheat-suggest" role="listbox"></div></div>`;
+function cardsTab(copies = 1) {
+  return `<section class="cheat-block"><h4>Add to your cards</h4>${cardPicker('deck')}
+ <div class="cheat-row"><span class="cheat-copies" role="radiogroup" aria-label="Copies">${[1, 2, 3].map((n) => `<button type="button" data-do="cheat-copies" data-copies="${n}" class="${n === copies ? 'active' : ''}" aria-pressed="${n === copies}">${n}×</button>`).join('')}</span><button type="button" data-do="cheat-add-cards">Add</button></div>
  <small class="muted">Goes to your card pool for the deck editor.</small></section>`;
 }
 
-export function cheatPanel({content,run,duel,tag=false,copiesNow=1}){
- const body={run:()=>runTab(run),duel:()=>duelTab(duel),relics:()=>relicsTab(content,run),curses:()=>cursesTab(content,run),cards:()=>cardsTab(copiesNow)}[tab]();
- return `<div class="cheat-panel"><nav class="cheat-tabs" role="tablist">${CHEAT_TABS.map(([k,l])=>`<button type="button" role="tab" data-do="cheat-tab" data-tab="${k}" aria-selected="${k===tab}" class="${k===tab?'active':''}">${l}</button>`).join('')}</nav>
- <div class="cheat-body">${body}</div><p class="cheat-foot muted">${tag?'Tag Duel: you are the host, changes apply to the team.':'Changes apply to this run only.'}</p></div>`;
+export function cheatPanel({ content, run, duel, tag = false, copiesNow = 1 }) {
+  const body = {
+    run: () => runTab(run),
+    duel: () => duelTab(duel),
+    relics: () => relicsTab(content, run),
+    curses: () => cursesTab(content, run),
+    cards: () => cardsTab(copiesNow),
+  }[tab]();
+  return `<div class="cheat-panel"><nav class="cheat-tabs" role="tablist">${CHEAT_TABS.map(([k, l]) => `<button type="button" role="tab" data-do="cheat-tab" data-tab="${k}" aria-selected="${k === tab}" class="${k === tab ? 'active' : ''}">${l}</button>`).join('')}</nav>
+ <div class="cheat-body">${body}</div><p class="cheat-foot muted">${tag ? 'Tag Duel: you are the host, changes apply to the team.' : 'Changes apply to this run only.'}</p></div>`;
 }
 
-export const setCheatTab=k=>{if(CHEAT_TABS.some(([t])=>t===k))tab=k};
+export const setCheatTab = (k) => {
+  if (CHEAT_TABS.some(([t]) => t === k)) tab = k;
+};
 // A group with nothing left to show (search, or the Owned filter) hides its heading too.
-export function syncRelicGroups(root){const owned=root.querySelector('.cheat-relics')?.dataset.filter==='owned';
- for(const g of root.querySelectorAll('.cheat-relic-group'))g.hidden=![...g.querySelectorAll('.cheat-tile')].some(t=>!t.hidden&&(!owned||t.classList.contains('owned')))}
-export const setRelicFilter=k=>{relicFilter=k==='owned'?'owned':'all'};
+export function syncRelicGroups(root) {
+  const owned = root.querySelector('.cheat-relics')?.dataset.filter === 'owned';
+  for (const g of root.querySelectorAll('.cheat-relic-group'))
+    g.hidden = ![...g.querySelectorAll('.cheat-tile')].some(
+      (t) => !t.hidden && (!owned || t.classList.contains('owned'))
+    );
+}
+export const setRelicFilter = (k) => {
+  relicFilter = k === 'owned' ? 'owned' : 'all';
+};
 
 // Search and suggestions run in the open panel only (no re-render): relic search hides tiles, card names suggest up to 8.
-export function wireCheatPanel(root,cardNames){
- root.querySelector('.cheat-search')?.addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();for(const t of root.querySelectorAll('.cheat-relics .cheat-tile'))t.hidden=!!q&&!t.dataset.name.includes(q);syncRelicGroups(root)});
- syncRelicGroups(root);
- for(const input of root.querySelectorAll('.cheat-card-name'))input.addEventListener('input',()=>{
-  const q=input.value.trim().toLowerCase(),box=input.nextElementSibling;
-  const hits=q.length<2?[]:cardNames().filter(n=>n.toLowerCase().includes(q)).sort((a,b)=>a.toLowerCase().indexOf(q)-b.toLowerCase().indexOf(q)||a.length-b.length).slice(0,8);
-  box.innerHTML=hits.map(n=>`<button type="button" role="option" data-pick="${esc(n)}">${esc(n)}</button>`).join('');
- });
- root.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const input=b.parentElement.previousElementSibling;input.value=b.dataset.pick;b.parentElement.innerHTML=''});
+export function wireCheatPanel(root, cardNames) {
+  root.querySelector('.cheat-search')?.addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const t of root.querySelectorAll('.cheat-relics .cheat-tile')) t.hidden = !!q && !t.dataset.name.includes(q);
+    syncRelicGroups(root);
+  });
+  syncRelicGroups(root);
+  for (const input of root.querySelectorAll('.cheat-card-name'))
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase(),
+        box = input.nextElementSibling;
+      const hits =
+        q.length < 2
+          ? []
+          : cardNames()
+              .filter((n) => n.toLowerCase().includes(q))
+              .sort((a, b) => a.toLowerCase().indexOf(q) - b.toLowerCase().indexOf(q) || a.length - b.length)
+              .slice(0, 8);
+      box.innerHTML = hits
+        .map((n) => `<button type="button" role="option" data-pick="${esc(n)}">${esc(n)}</button>`)
+        .join('');
+    });
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    const input = b.parentElement.previousElementSibling;
+    input.value = b.dataset.pick;
+    b.parentElement.innerHTML = '';
+  });
 }
