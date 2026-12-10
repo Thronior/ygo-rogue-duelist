@@ -120,6 +120,11 @@ Every JSON file a mod ships uses the same shape:
 - **Export for EDOPro:** the Maker's **Export the cards for EDOPro** button writes the mod's own cards (201,000,000 to
   299,999,999) as an EDOPro card pack to unzip in an EDOPro folder: `expansions/<mod>.cdb`, `expansions/pics/` and
   `expansions/script/` (cards made from blocks load `randomizer.lua`, which comes with them).
+- **Custom cards from JSON:** the Maker's **Import custom cards (JSON)** button takes a JSON list of cards (a
+  `cards.json`, a plain list, or YGOPRODeck-style `{"data": [...]}`, with `type` as words or EDOPro's numbers), their
+  pictures (`<id>.jpg` or `.png`, whole card pictures) and scripts (`c<id>.lua`), picked together or inside ZIPs. A card
+  with a game card's ID gets a free ID of the mod's own (its picture and script follow it); Synchro, Xyz, Pendulum and
+  Link cards are left out.
 - **type:** `Normal Monster`, `Effect Monster`, `Flip Effect Monster`, `Fusion Monster`, `Ritual Monster`,
   `Ritual Effect Monster`, `Spirit Monster`, `Toon Monster`, `Union Effect Monster`, `Gemini Monster`, `Token`,
   `Spell Card`, `Trap Card`.
@@ -494,7 +499,7 @@ Example: `examples/relic-sample`.
   ```
 
   - `when` (one): `duel_start`, `turn_start`, `standby`, `battle_phase`, `end_phase` (`whose`); `summon`,
-    `special_summon` (`side`, `monster`); `tribute_summon`, `fusion_summon`, `ritual_summon`, `flipped`, `card_set`,
+    `normal_summon`, `special_summon` (`side`, `monster`); `tribute_summon`, `fusion_summon`, `ritual_summon`, `flipped`, `card_set`,
     `attack_declared`, `battle_damage`, `battle_destroyed`, `destroyed`, `sent_to_gy`, `banished`, `drawn`,
     `spell_activated`, `trap_activated`, `monster_effect` (`side`); `damage_taken`, `opponent_damaged`, `lp_gained`;
     `always` (while the relic is owned). Leave `when` out (or the Mod Maker's "when" slot empty) and the effect is
@@ -509,7 +514,8 @@ Example: `examples/relic-sample`.
   - `do` (in order): `gain_lp`, `lose_lp`, `set_lp`, `damage`, `damage_both`, `opponent_gain_lp`, `draw`,
     `opponent_draw`, `mill_opponent`, `mill_self`, `gy_to_deck` (`n`); `discard_random`, `opponent_discard_random`;
     `search_deck`, `recover_gy`, `revive`, `summon_from_deck` (`monster`); `search_spell`, `search_trap`,
-    `recover_spell`, `set_spell_trap`; `boost_atk`, `boost_def`, `lower_atk` (`monster`, `n`); `weaken_atk`,
+    `recover_spell`, `set_spell_trap`; `boost_atk`, `boost_def`, `lower_atk`, `search_deck_choose` (the player picks a
+    Level `n` or lower monster) (`monster`, `n`); `weaken_atk`,
     `weaken_def`, `opponent_boost_atk`, `opponent_boost_def` (`n`); `destroy_random`, `destroy_random_spell_trap`,
     `destroy_opponent_spell_traps`, `destroy_own_random`, `banish_random`, `banish_opponent_gy`, `bounce_random`,
     `opponent_defense`, `opponent_attack_position`.

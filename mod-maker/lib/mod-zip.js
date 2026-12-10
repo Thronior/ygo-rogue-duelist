@@ -42,7 +42,8 @@ function tidy(files){
  for(const [k,v] of files)if(TEXT.test(k))files.set(k,plainText(v));
  return files;
 }
-export async function readZip(input){
+// options (the Mod Maker's card import, Dec 10): maxFiles, and keep(name) to skip files it has no use for.
+export async function readZip(input,{maxFiles=MAX_MOD_FILES,keep=null}={}){
  const bytes=input instanceof Uint8Array?input:new Uint8Array(input instanceof Blob?await input.arrayBuffer():input);
  if(bytes.length>MAX_MOD_BYTES)throw Error('This mod is larger than 256 MB.');
  for(const [magic,what] of NOT_ZIP)if(magic.every((b,i)=>bytes[i]===b))throw Error(`This file is ${what}, not a ZIP. Unpack it and zip the mod's files again as a .zip (Deflate compression).`);
@@ -50,8 +51,15 @@ export async function readZip(input){
  let end=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(view.getUint32(i,true)===0x06054b50){end=i;break}
  if(end<0)throw Error('This file is not a ZIP archive.');
  const count=view.getUint16(end+10,true),dirOffset=view.getUint32(end+16,true);
- if(count>MAX_MOD_FILES)throw Error('This mod has too many files.');
  const utf8=new TextDecoder(),files=new Map();let p=dirOffset,total=0;
+ // Too many files: say how many, and whether it is a mod for this loader at all (Shanel1997 on Discord, Dec 10: an old
+ // community card pack, made before the loader, only said "too many files").
+ if(count>maxFiles){
+  let q=dirOffset,hasMod=false;
+  for(let n=0;n<count&&q+46<=bytes.length&&view.getUint32(q,true)===0x02014b50;n++){const len=view.getUint16(q+28,true);if(utf8.decode(bytes.subarray(q+46,q+46+len))==='mod.json'){hasMod=true;break}q+=46+len+view.getUint16(q+30,true)+view.getUint16(q+32,true)}
+  const many=`This ZIP has ${count.toLocaleString('en')} files; a mod can have at most ${maxFiles.toLocaleString('en')}.`;
+  throw Error(hasMod?many:`${many} It has no mod.json either, so it is not a mod for this game's mod loader (packs made for other tools or older versions of the game are not). Make a mod with the Mod Maker, or see the modding guide.`);
+ }
  for(let n=0;n<count;n++){
   if(view.getUint32(p,true)!==0x02014b50)throw Error('The ZIP archive is damaged.');
   const flags=view.getUint16(p+8,true),method=view.getUint16(p+10,true),crc=view.getUint32(p+16,true),size=view.getUint32(p+20,true),plain=view.getUint32(p+24,true),nameLength=view.getUint16(p+28,true),extraLength=view.getUint16(p+30,true),commentLength=view.getUint16(p+32,true),local=view.getUint32(p+42,true);
@@ -59,6 +67,7 @@ export async function readZip(input){
   if(/[\/\\]$/.test(rawName))continue;
   if(flags&1)throw Error('Encrypted ZIP archives are not supported.');
   const name=cleanPath(rawName);if(!name)throw Error('The mod contains an unsafe file path: '+rawName);
+  if(keep&&!keep(name))continue;
   if(view.getUint32(local,true)!==0x04034b50)throw Error('The ZIP archive is damaged.');
   const start=local+30+view.getUint16(local+26,true)+view.getUint16(local+28,true),packed=bytes.subarray(start,start+size);
   total+=plain;if(total>MAX_MOD_BYTES)throw Error('This mod unpacks to more than 256 MB.');

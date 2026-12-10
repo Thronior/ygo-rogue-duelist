@@ -29,6 +29,8 @@ CATALOGUE = {
         'end_phase': dict(text="At the end of {whose} turn", params={'whose': 'whose'}),
         'summon': dict(text='When {side} {monster} monster is Summoned', params={'side': 'side', 'monster': 'monster'}),
         'tribute_summon': dict(text='When {side} monster is Tribute Summoned', params={'side': 'side'}),
+        # Normal Summons only (Tribute Summons too), not Special or Flip Summons (Dragunfire on Discord, Dec 9).
+        'normal_summon': dict(text='When {side} {monster} monster is Normal Summoned', params={'side': 'side', 'monster': 'monster'}),
         'flipped': dict(text='When {side} monster is flipped face-up', params={'side': 'side'}),
         'attack_declared': dict(text='When {side} monster declares an attack', params={'side': 'side'}),
         'battle_damage': dict(text='When {side} monster inflicts battle damage', params={'side': 'side'}),
@@ -108,6 +110,8 @@ CATALOGUE = {
         'search_deck': dict(text='add 1 random {monster} monster from your Deck to your hand', params={'monster': 'monster'}),
         'search_spell': dict(text='add 1 random Spell from your Deck to your hand', params={}),
         'search_trap': dict(text='add 1 random Trap from your Deck to your hand', params={}),
+        # The player picks the card (Dragunfire, Dec 9: "I only see options to get a random one, how can I specify?").
+        'search_deck_choose': dict(text='add 1 Level {n} or lower {monster} monster from your Deck to your hand', params={'n': N(1, 12), 'monster': 'monster'}),
         'recover_gy': dict(text='add 1 random {monster} monster from your Graveyard to your hand', params={'monster': 'monster'}),
         'revive': dict(text='Special Summon 1 random {monster} monster from your Graveyard', params={'monster': 'monster'}),
         'boost_atk': dict(text='{monster} monsters you control gain {n} ATK', params={'monster': 'monster', 'n': N(1, 10000)}),
@@ -329,6 +333,10 @@ def _action(block, me, op):
         where = 'LOCATION_GRAVE' if k == 'recover_gy' else 'LOCATION_DECK'
         kind = {'search_spell': 'c:IsType(TYPE_SPELL)', 'search_trap': 'c:IsType(TYPE_TRAP)'}.get(k, f'c:IsType(TYPE_MONSTER) and {flt}')
         return _random(where, me, f'{kind} and c:IsAbleToHand()', f'Duel.SendtoHand(sel,nil,REASON_EFFECT) Duel.ConfirmCards({op},sel)')
+    if k == 'search_deck_choose':
+        return (f'Duel.Hint(HINT_SELECTMSG,{me},HINTMSG_ATOHAND) '
+                f'local g=Duel.SelectMatchingCard({me},function(c) return c:IsType(TYPE_MONSTER) and c:IsLevelBelow({n}) and {flt} and c:IsAbleToHand() end,{me},LOCATION_DECK,0,1,1,nil) '
+                f'if #g>0 then Duel.SendtoHand(g,nil,REASON_EFFECT) Duel.ConfirmCards({op},g) end')
     if k == 'revive':
         return (f'if Duel.GetLocationCount({me},LOCATION_MZONE)>0 then '
                 + _random('LOCATION_GRAVE', me, f'c:IsType(TYPE_MONSTER) and {flt} and c:IsCanBeSpecialSummoned(e,0,{me},false,false)',
@@ -396,6 +404,9 @@ def _event_lines(when, me, op):
         flt = _monster_filter(when.get('monster'))
         return (['EVENT_SUMMON_SUCCESS', 'EVENT_SPSUMMON_SUCCESS', 'EVENT_FLIP_SUMMON_SUCCESS'],
                 f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsFaceup() and {flt} end,1,nil)')
+    if k == 'normal_summon':
+        flt = _monster_filter(when.get('monster'))
+        return ['EVENT_SUMMON_SUCCESS'], f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsFaceup() and {flt} end,1,nil)'
     if k == 'tribute_summon':
         return ['EVENT_SUMMON_SUCCESS'], f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsSummonType(SUMMON_TYPE_TRIBUTE) end,1,nil)'
     if k == 'flipped':

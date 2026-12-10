@@ -4,9 +4,12 @@
 // random Level 4 Normal Monsters plus the cards the scenario places; those go to the hand or the field at start-up.
 //   scenario: {you: {hand, monsters, spells, relics, lp}, opponent: {...}, fill: bool, characters: [you, opponent]}
 //   hand/monsters/spells: card IDs (monsters face-up in Attack Position, Spells/Traps Set, Field Spells face-up);
+//   deck: card IDs that stay in the Deck (Extra Deck monsters in the Extra Deck), for search effects (Dragunfire on
+//   Discord, Dec 10: "an option to put a card you want in the deck to check search effects"); the random monsters
+//   make up the rest of 40;
 //   fill: hands get random Level 4 monsters up to 5 cards ("Skip setup" in the Maker).
 const EXTRA=0x40|0x2000|0x800000|0x4000000;  // Fusion, Synchro, Xyz, Link
-const LIMITS={hand:10,monsters:5,spells:5},TOKEN=0x4000;
+const LIMITS={hand:10,monsters:5,spells:5,deck:30},TOKEN=0x4000;
 
 function random(seed){let s=seed>>>0||1;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 
@@ -20,8 +23,10 @@ export function testDuelSetup(scenario,cards,seed=1){
   // Tokens (type 0x4000) are made on the field (Duel.CreateToken), never drawn: no hand, no Deck.
   const hand=ids('hand').filter(id=>!(type(id)&(EXTRA|TOKEN))),monsters=ids('monsters').filter(id=>type(id)&1),spells=ids('spells').filter(id=>type(id)&6);
   if(fill&&fillers.length)while(hand.length<5)hand.push(filler());
-  const placed=[...hand,...monsters.filter(id=>!(type(id)&TOKEN)),...spells],main=placed.filter(id=>!(type(id)&EXTRA)),extra=placed.filter(id=>type(id)&EXTRA).slice(0,15);
-  for(let i=0;i<40&&fillers.length;i++)main.push(filler());
+  const inDeck=ids('deck').filter(id=>!(type(id)&TOKEN));
+  const placed=[...hand,...monsters.filter(id=>!(type(id)&TOKEN)),...spells,...inDeck],main=placed.filter(id=>!(type(id)&EXTRA)),extra=placed.filter(id=>type(id)&EXTRA).slice(0,15);
+  const deckMain=inDeck.filter(id=>!(type(id)&EXTRA)).length;
+  for(let i=0;i<Math.max(10,40-deckMain)&&fillers.length;i++)main.push(filler());
   const relics=(Array.isArray(s.relics)?s.relics:[]).filter(k=>typeof k==='string'&&/^[a-z0-9_]{2,40}$/.test(k)).slice(0,30);
   const lp=Math.max(1,Math.min(1000000,Math.round(Number(s.lp)||8000)));
   return {hand,monsters,spells,deck:{main,extra},relics,lp,tokens:new Set(monsters.filter(id=>type(id)&TOKEN))};
