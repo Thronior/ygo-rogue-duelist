@@ -630,7 +630,7 @@ export const EDITORS=[
   ...PLUS.optionFields,
   ...updateFields({changed:()=>changed()}),
   {type:'section',label:'Saves and other mods',icon:'save'},
-  {key:'separateSave',label:'Use its own save (the normal save is not touched while it is on)',type:'bool',wide:true},
+  {key:'separateSave',label:'Suggest a separate save (players choose when they turn the mod on)',type:'bool',wide:true},
   {key:'requires',label:'Needs these mods on (IDs)',type:'strings'},{key:'loadAfter',label:'Loads after these mods (IDs)',type:'strings'},
   {type:'section',label:'Code for the whole mod (optional)',icon:'code'},
   fixedCode('code/main.js','JavaScript: runs when the game starts','Can show texts, play sounds and react to events (MODDING.md, "Code").'),
