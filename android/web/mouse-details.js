@@ -1,7 +1,11 @@
+// Hover tooltips and card grow-on-hover for desktop mouse users.
 import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 // Delegated pointer events keep touch taps/dragging and existing click handlers unchanged.
 // showTip can turn the tooltip off while the hovered card still grows.
+// `root` is the screen container, `describe(el)` returns the tooltip HTML for a hovered element (or nothing), and
+// `showTip(el)` can veto the tooltip. Mouse only (pointerType "mouse"); returns the clear function. Imported by mobile.js.
 export function installMouseDetails(root, describe, showTip = () => true) {
+  // growSelector: cards that also grow on hover (.mouse-card-hover); selector adds packs, curses and relics that only get a tooltip.
   const growSelector =
     '.draft-scroll .cardbtn,.cde-card>button[data-id],.cardbtn[data-collector="toggle"],.shop-product .product-art';
   const selector =
@@ -28,6 +32,7 @@ export function installMouseDetails(root, describe, showTip = () => true) {
     active = el;
     observer.observe(root, { childList: true, subtree: true });
     if (el.matches(growSelector)) el.classList.add('mouse-card-hover');
+    // The tooltip appears after 160 ms of steady hover.
     timer = setTimeout(() => {
       if (active !== el || !el.isConnected) return clear();
       if (!showTip(el)) return;

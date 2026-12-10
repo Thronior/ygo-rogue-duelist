@@ -1,5 +1,9 @@
+// The small on-field popups that explain effects: "Card selected", "Equipped", "+2 counters", "Deck shuffled", a
+// declared number/Attribute/Type, and the break/tribute animation when a card leaves the field. Used by duel.js
+// (builds the cues from engine messages) and mobile.js (plays them).
 import { shatterCard, tributeRise, targetLock, landingPulse, linkBeam } from './duel-motion.js';
 // Core-driven feedback: never reveal the identity of a private card selection.
+// Maps an engine move reason to an animation kind. The reason is a bit mask: 1 is REASON_DESTROY, 2 is REASON_RELEASE.
 export function removalKind(reason = 0) {
   // Core REASON_DESTROY / REASON_RELEASE; ordinary sends, discards and costs do not qualify.
   return reason & 2 ? 'tribute' : reason & 1 ? 'destroy' : null;
@@ -13,6 +17,10 @@ export function playRemovalFeedback(kind, source, { reduced = false, lite = fals
   return kind === 'destroy' ? shatterCard(source, { reduced, lite }) : tributeRise(source, { reduced, lite });
 }
 
+// Turns one engine message into a cue { kind: 'effect-action', text, cards, ... } or null when it has none.
+// e is the duel, m the message, M the message type enum, L the location enum. publicCard hides a card's code (0 shows
+// the card back) unless the card is in the Graveyard, public, or face-up on the field (position bits 5 = face-up
+// Attack or Defense).
 export function effectMessageCue(e, m, M, L) {
   const cue = (text, cards = [], extra = {}) => ({ kind: 'effect-action', text, cards, ...extra });
   const publicCard = c => {
@@ -71,6 +79,8 @@ export function effectMessageCue(e, m, M, L) {
   return null;
 }
 
+// The cue for a player's declaration or choice (a number, card, option, Attribute or Type). Not for private picks.
+// The Attribute table is the engine's bit order (EARTH is bit 0); the Type table below is bit 0 upward too.
 export function effectChoiceCue(e, m, r, M) {
   // No card behind the prompt (an order prompt, Discord Nov 15) means no "Card undefined —" prefix.
   const code = m.type === M.SORT_CARD || m.type === M.SORT_CHAIN ? 0 : e.effect?.code || m.code,
@@ -122,6 +132,8 @@ export function effectChoiceCue(e, m, r, M) {
   return { kind: 'effect-action', text: prefix + text, player: m.player, cards: [], choice: true };
 }
 
+// Shows the cue inside `field` and resolves when it is gone. Cards in a cue animate in one by one (an excavation
+// shows up to 6 at once and paces itself); wait() is slower for normal speed and faster when `fast`.
 export async function playEffectFeedback(cue, { field, image, esc, reduced = false, fast = false }) {
   if (cue.statChange) field.querySelectorAll('.stat-feedback').forEach(el => el.remove());
   const el = document.createElement('div');

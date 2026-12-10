@@ -9,6 +9,9 @@
 // exactly as it did. With Reveal off, side 1's hand and face-down cards stay hidden, as in a solo duel; Reveal shows them.
 import { L } from './duel.js';
 
+// Builds the duel state the spectator presenter draws, from side 0's point of view. `engine` is the viewer's engine,
+// `state` its public state, `key` names this duel for the presenter, `names` the two duelists' names.
+// Position bit 5 below is POS_FACEUP (face-up Attack | Defense): a card without it is face-down.
 export function watchSnapshot(
   engine,
   state,
@@ -82,6 +85,8 @@ export function watchSnapshot(
 }
 
 // What side 0 may see move: a card of side 1 that is not shown face up keeps its back while it travels, unless revealed.
+// Filters the animation cues like watchSnapshot hides cards: unless Reveal is on, a side-1 card moving to a place where it is
+// not face up is drawn as a card back (code 0), and private reveal cues are dropped.
 export function watchCues(cues, reveal = false) {
   if (reveal) return cues;
   const foe = c => c?.controller === 1;
@@ -94,8 +99,10 @@ export function watchCues(cues, reveal = false) {
 // animations themselves (watchFast), so a long duel can still be skimmed.
 export const watchDelay = speed =>
   speed >= 1400 ? 900 : speed >= 700 ? 350 : speed >= 400 ? 180 : speed >= 250 ? 80 : 0;
+// At 10x (step gap 60 ms) the animations are skipped.
 export const watchFast = speed => speed < 250;
 
+// Escapes text for HTML.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -105,6 +112,7 @@ const esc = s =>
 // they were literally just change the animations"). Its buttons carry the viewers' data-cpu actions; extra is the
 // replay's relic and curse buttons (duel-replay-viewer.js modifiersMarkup). replay: no Matchup, Restart for Replay seed.
 // bracket: a tournament duel (cpu-tournament.js), whose Matchup button goes back to the bracket.
+// HTML of the playback bar from the viewer's current state.
 export function watchBarMarkup({
   paused,
   finished,
@@ -117,6 +125,7 @@ export function watchBarMarkup({
   extra = '',
   bracket = false
 }) {
+  // [step gap in ms, label]: a smaller gap is faster.
   const speeds = [
     [1400, '0.5×'],
     [700, '1×'],

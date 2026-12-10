@@ -1,3 +1,5 @@
+// HTML for the cloud save screens in Settings and the first-start prompt. Imported by mobile.js. `btn(label, action)` makes a
+// button with that data-do action, `esc` escapes text for HTML (both passed in by mobile.js).
 // Cloud save screens (2026-10-29): one code to save on your PC, restore by typing it in. The save is encrypted on
 // the device with that code (device-backup.js), so the wording promises only what the design guarantees.
 import { saveDeckImage } from './save-deck-image.js';
@@ -5,6 +7,7 @@ import { saveDeckImage } from './save-deck-image.js';
 const PRIVACY =
   '<p>Cloud save is off unless you turn it on.</p><p>Your save is encrypted on this device with your code before it is uploaded. The server only keeps that encrypted file and when it was last updated: no name, email or account. It cannot read your save or work out your code.</p><p>Only someone with your code can open your save, so keep it private. If you lose it, nobody can recover your cloud save for you, not even the developer.</p><p>A cloud save that has not been updated for a year is deleted. You can delete yours at any time under Reset Progress.</p>';
 
+// The Cloud Save row in Settings: on/off switch, the code, the last backup time, and the replaced-save restore button.
 export function cloudSettingsMarkup({ enabled, code, updatedAt, error, replaced }, btn, esc) {
   const last = updatedAt
     ? `Last backup: ${esc(new Date(updatedAt).toLocaleString())}`
@@ -25,15 +28,18 @@ export function cloudSettingsMarkup({ enabled, code, updatedAt, error, replaced 
   return `<label class="set-row"><span class="set-text"><b>Cloud Save</b><small>${desc}</small></span><input type="checkbox" class="switch" id="cloud-saves-enabled" ${enabled ? 'checked' : ''}></label>${on}<div class="settings-actions">${btn('Restore from code', 'cloud-restore-open')}</div>${kept}<details><summary>How cloud save works</summary>${PRIVACY}</details>`;
 }
 
+// Shows a new cloud code, with copy and save buttons (the save button saves an image in the Android app).
 export function cloudCodeMarkup(code, intro, btn, esc) {
   const native = !!globalThis.ShadowNative?.saveDeckImage;
   return `<p>${intro}</p><p class="cloud-code" aria-label="Your cloud save code">${esc(code)}</p><p><strong>Save this code somewhere on your PC</strong>, like a text file or a note. It is the only way to get your save back: on any device, open Settings, Saved Data, Restore from code and type it in.</p><p class="muted">Nobody else can see your save. It is encrypted with this code before it leaves this device.</p><p class="cloud-code-status muted" role="status"></p><div class="settings-actions cloud-code-actions">${btn('Copy code', 'cloud-copy-code')}${btn(native ? 'Save as image' : 'Save as text file', 'cloud-save-code-file')}${btn('Done', 'close')}</div>`;
 }
 
+// Form to type a cloud save code and restore it. `message` is an error or status line.
 export function cloudRestoreMarkup(btn, message = '') {
   return `<p>Type your cloud save code to bring your progress to this device.</p><label class="cloud-restore-field">Cloud save code <input id="cloud-restore-code" maxlength="13" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="K7QXM-4TB9R"></label><p class="cloud-restore-status ${message ? '' : 'muted'}" role="status">${message}</p><div class="settings-actions">${btn('Find my save', 'cloud-restore-find')}</div>`;
 }
 
+// Summary of a save found for the typed code (wins, runs, characters, run in progress), with the confirm button.
 export function cloudFoundMarkup(found, btn, esc) {
   const s = found.summary,
     when = found.savedAt ? new Date(found.savedAt).toLocaleString() : 'an unknown time';
@@ -60,6 +66,7 @@ const coins = n => {
   }
   return i ? (Math.floor(v * 100) / 100).toLocaleString('en-US') + units[i] : Math.floor(v).toLocaleString('en-US');
 };
+// One side (this device or the cloud) of the "saves are different" choice, listing what that save has.
 export function cloudSyncSideMarkup(title, side, esc) {
   const when = side.savedAt ? new Date(side.savedAt).toLocaleString() : '';
   const rows = [
@@ -72,14 +79,17 @@ export function cloudSyncSideMarkup(title, side, esc) {
   ].filter(Boolean);
   return `<section class="cloud-sync-side"><h3>${esc(title)}</h3>${side.platform && title === 'Cloud save' ? `<p class="muted">${esc(`Saved from: ${side.platform}`)}</p>` : ''}<ul>${rows.map(r => `<li>${esc(r)}</li>`).join('')}</ul></section>`;
 }
+// The "saves are different" choice (see the comment above): keep the cloud save or the one on this device.
 export function cloudSyncMarkup(found, esc) {
   return `<p>Your cloud save and this device's save are different.</p><p class="muted">Both changed since they last matched. Choose the save to keep; the other one is kept on this device as a backup.</p><div class="cloud-sync-sides">${cloudSyncSideMarkup('Cloud save', found.cloud, esc)}${cloudSyncSideMarkup('This device', found.device, esc)}</div><div class="settings-actions cloud-sync-actions"><button type="button" data-cloud-sync="cloud">Use cloud save</button><button type="button" data-cloud-sync="device">Keep this device's save</button></div>`;
 }
 
+// The first-start offer to turn on cloud save.
 export function cloudFirstBootMarkup(btn) {
   return `<p>Turn on cloud save to keep a copy of your progress online. You get a code to save on your PC, and that code brings your save back on any device or browser.</p><p class="muted">Your save is encrypted on this device, so nobody without your code can read it. You can change this later in Settings.</p><div class="settings-actions">${btn('Turn on cloud save', 'cloud-first-on')}${btn('I have a code', 'cloud-restore-open')}${btn('Not now', 'cloud-first-later')}</div>`;
 }
 
+// Copies the code to the clipboard; returns the message to show.
 export async function copyCloudCode(code) {
   try {
     await navigator.clipboard.writeText(code);
@@ -90,6 +100,7 @@ export async function copyCloudCode(code) {
 }
 
 // A text file on PC, an image on Android (the app can save images, not text files).
+// Saves the code for the player; returns the message to show. 1000x420 image on Android, .txt download elsewhere.
 export async function saveCloudCode(code) {
   if (globalThis.ShadowNative?.saveDeckImage) {
     const canvas = document.createElement('canvas');

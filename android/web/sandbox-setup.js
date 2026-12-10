@@ -5,6 +5,7 @@ import { CPUViewer } from './cpu-viewer.js';
 import { relicImage, relicArtwork } from './ui-art.js';
 import { relicCard } from './relic-inspect.js';
 import { randomSeat } from './free-tag-duel.js';
+// Escapes text for HTML.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -12,12 +13,14 @@ const esc = s =>
   );
 // Relics per side (sandbox.py LIMIT).
 export const SANDBOX_LIMIT = 30;
+// localStorage key for the last setup (name must stay).
 const STORE = 'ygo-sandbox-setup-v1';
 // Seats: 0 you, 1 opponent (opponent 1 in a Tag Duel), 2 your CPU partner, 3 opponent 2. Tabs show in this order.
 const DUEL_SEATS = [0, 1],
   TAG_SEATS = [0, 2, 1, 3];
 // The last setup (seats, tiers, saved deck keys and relics) is remembered on this device; the decks themselves stay in
 // the Deck editor's saved drafts (cpu-deck-editor.js).
+// The remembered setup object (see remember()) or null; mobile.js passes it back as options.initial.
 export function loadSandboxSetup() {
   try {
     return JSON.parse(localStorage.getItem(STORE) || 'null');
@@ -25,7 +28,10 @@ export function loadSandboxSetup() {
     return null;
   }
 }
+// The Free Duel setup screen: CPUViewer with seat labels, a relic picker per side and a Tag Duel switch.
+// options.onDuel(setup) starts the duel: {tag?, characters[], decks[{main, extra}], relics[][]} in seat order.
 export class SandboxSetup extends CPUViewer {
+  // Screen texts that the base viewer shows.
   get text() {
     return this.tag
       ? {
@@ -45,6 +51,7 @@ export class SandboxSetup extends CPUViewer {
           ownDeck: 'Saved deck'
         };
   }
+  // Name shown on a seat's tab.
   seatLabel(p) {
     return this.tag ? ['You', 'Opponent 1', 'Partner', 'Opponent 2'][p] : p === 1 ? 'Opponent' : 'You';
   }
@@ -54,15 +61,18 @@ export class SandboxSetup extends CPUViewer {
   seats() {
     return this.tag ? TAG_SEATS : DUEL_SEATS;
   }
+  // The Tag Duel switch and the Random button beside Exit and Deck editor.
   headerExtra() {
     return `<button class="sandbox-tag-toggle" data-cpu="tag" role="switch" aria-checked="${!!this.tag}"><span class="sandbox-switch" aria-hidden="true"></span><span>Tag Duel</span></button><button class="sandbox-random" data-cpu="random" title="Random opponents"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg><span>Random</span></button>`;
   }
+  // Gives a seat a random character and tier (randomSeat in free-tag-duel.js); drops its saved deck.
   randomize(seat) {
     const { id, tier } = randomSeat(this.ids, this.content.cpuDecks);
     this.characters[seat] = id;
     this.tiers[seat] = tier;
     this.ownDecks[seat] = null;
   }
+  // Which deck list tab the seat's deck belongs on: 'mine' (a saved deck), 'uc' (Ultimate Collector) or 'regular'.
   categoryFor(seat) {
     return this.ownDecks[seat]
       ? 'mine'
@@ -70,6 +80,7 @@ export class SandboxSetup extends CPUViewer {
         ? 'uc'
         : 'regular';
   }
+  // Relic keys the player may give a side (content.sandboxRelics, as set by sandbox.py), skipping unknown ones.
   allowed() {
     return (this.content.sandboxRelics || []).filter(k => this.content.artifacts?.[k]);
   }
@@ -91,6 +102,7 @@ export class SandboxSetup extends CPUViewer {
     super.setup();
     this.remember();
   }
+  // Reads a remembered setup, ignoring anything that no longer exists (characters, tiers, saved decks, relics).
   restore(v) {
     if (!v || typeof v !== 'object') return;
     const allowed = new Set(this.allowed());
@@ -127,6 +139,7 @@ export class SandboxSetup extends CPUViewer {
         ? 'uc'
         : 'regular';
   }
+  // Saves the setup to localStorage: characters, tiers, saved-deck keys, relics per side, the seat being edited, tag.
   remember() {
     try {
       localStorage.setItem(
@@ -142,11 +155,13 @@ export class SandboxSetup extends CPUViewer {
       );
     } catch {}
   }
+  // Small relic picture for the relic button.
   relicIcon(key) {
     const a = this.content.artifacts[key],
       info = this.content.artifactInfo?.[key];
     return `<span class="sandbox-relic-icon" title="${esc(a?.[0] || key)}">${relicArtwork(relicImage(info?.art), 'loading="lazy" decoding="async"')}</span>`;
   }
+  // The relic button under a seat; relics belong to a team (side & 1), so partners share them.
   seatExtra(side) {
     // In a Tag Duel the relics are the team's: yours count for your partner too.
     const team = side & 1,
@@ -182,6 +197,7 @@ export class SandboxSetup extends CPUViewer {
     this.category = this.content.characters[this.characters[1]].ultimate_collector ? 'uc' : 'regular';
     this.setup();
   }
+  // Handles the data-cpu buttons of this screen (relics, tag, random, start, character, own); others go to CPUViewer.
   async action(action, button) {
     if (action === 'relics') return this.chooseRelics(this.editSide & 1);
     if (action === 'tag') {
@@ -228,6 +244,7 @@ export class SandboxSetup extends CPUViewer {
     }
     return super.action(action, button);
   }
+  // Checks every deck has Main Deck cards, remembers the setup and starts the duel through options.onDuel.
   begin() {
     // A Tag Duel sends four seats in seat order: you, opponent 1, partner, opponent 2.
     const seats = this.tag ? [0, 1, 2, 3] : [0, 1],
@@ -357,13 +374,16 @@ export class SandboxSetup extends CPUViewer {
     status();
     d.showModal();
   }
+  // Hover text: relic name and effect.
   relicTip(key) {
     const a = this.content.artifacts[key];
     return a ? `${a[0]}: ${a[2] || ''}` : key;
   }
+  // Opens the relic's full card in a dialog.
   inspectRelic(key) {
     if (this.content.artifacts[key]) this.dialog('', relicCard(this.content, key));
   }
+  // Back closes the relic picker first if it is open.
   back() {
     if (this.relicPicker?.open) {
       this.relicPicker.close();

@@ -6,11 +6,13 @@ import { patchEventFiles } from './mod-events-merge.js';
 import { attachCpuHints, cpuHintProblems } from './mod-cpu.js';
 import { patchSleeveFile, patchCosmeticsContent } from './mod-cosmetics.js';
 
+// utf8: bytes to text, without a leading BOM
 const decoder = new TextDecoder(),
   utf8 = b => decoder.decode(b).replace(/^﻿/, '');
 
 // ---- Cards ---------------------------------------------------------------------------------------------------------
 // EDOPro bits, so a mod can write "race": "Dragon" instead of "race": "8192".
+// Monster Type name -> EDOPro race bit
 export const RACES = {
   Warrior: 0x1,
   Spellcaster: 0x2,
@@ -39,10 +41,13 @@ export const RACES = {
   Cyberse: 0x1000000,
   Illusion: 0x2000000
 };
+// Attribute name -> EDOPro attribute bit
 export const ATTRIBUTES = { EARTH: 0x1, WATER: 0x2, FIRE: 0x4, WIND: 0x8, LIGHT: 0x10, DARK: 0x20, DIVINE: 0x40 };
 // "Token": a card only effects make (Duel.CreateToken); it lives in the duel data and the duel screen, never in packs,
 // decks or the Collection, like the game's own tokens (content.tokenCards).
+// true for a Token card
 export const isToken = card => card?.type === 'Token';
+// Card type name -> EDOPro type bits (0x1 monster, 0x10 Normal, 0x20 Effect, 0x40 Fusion, 0x80 Ritual, 0x200 Spirit, 0x400 Union, 0x800 Gemini, 0x4000 Token, 0x200000 Flip, 0x400000 Toon)
 const MONSTER_TYPES = {
   Token: 0x4011,
   'Normal Monster': 0x11,
@@ -56,6 +61,7 @@ const MONSTER_TYPES = {
   'Union Effect Monster': 0x421,
   'Gemini Monster': 0x821
 };
+// Spell kind -> extra type bits on top of 0x2 (Spell): 0x10000 Quick-Play, 0x20000 Continuous, 0x40000 Equip, 0x80000 Field, 0x80 Ritual
 const SPELL_KINDS = {
   Normal: 0,
   'Quick-Play': 0x10000,
@@ -64,10 +70,12 @@ const SPELL_KINDS = {
   Field: 0x80000,
   Ritual: 0x80
 };
+// Trap kind -> extra type bits on top of 0x4 (Trap)
 const TRAP_KINDS = { Normal: 0, Continuous: 0x20000, Counter: 0x100000 };
 // Keys that only say where a card goes; they are not stored with the card.
 const PLACEMENT = ['packs', 'decks'];
 
+// EDOPro type bit mask for a mod card from its readable type and race (kind).
 export function typeBits(card) {
   if (card.type === 'Spell Card') return 0x2 | (SPELL_KINDS[card.race] ?? 0);
   if (card.type === 'Trap Card') return 0x4 | (TRAP_KINDS[card.race] ?? 0);
@@ -79,6 +87,8 @@ export function typeBits(card) {
 
 // A card as the game stores it (data/custom-cards.json shape), with its engine data filled in from the readable fields
 // when the mod leaves it out. Returns {card, placement}.
+// Validates a mod card and fills in the fields the game needs; the engine data (card.data) is built from the readable fields unless the mod gave its own.
+// Spells and Traps get zero stats and the kind in `race`.
 export function normalizeCard(input) {
   const id = Number(input.id);
   if (!Number.isInteger(id) || id <= 0) throw Error(`a card needs a whole-number "id" (got ${input.id})`);
@@ -135,6 +145,7 @@ export function normalizeCard(input) {
 }
 
 // Every card a mod adds or changes, in load order: {mod, card, placement} and {mod, id, change}.
+// Collects every card the mods add or change, in load order.
 export function modCards(mods, problems = []) {
   const added = [],
     changed = [];
@@ -155,18 +166,21 @@ export function modCards(mods, problems = []) {
 // The cards made from effect blocks (code-free): Python writes their script and text at start (mod_hooks.py).
 // Also Fusion Monsters with Fusion Materials, Ritual Spells that name their monster and Ritual Monsters (mod_hooks.card_frame),
 // which need a script to be summoned properly even without an effect (Mod Maker, Dec 10).
+// true for cards whose script Python writes at start-up from the Mod Maker's effect blocks
 export const builtFromBlocks = card =>
   !isToken(card) &&
   ((Array.isArray(card.effects) && card.effects.length > 0) ||
     (/Fusion/.test(card.type || '') && card.materials?.length > 0) ||
     (card.type === 'Spell Card' && card.race === 'Ritual' && !!card.ritual_for) ||
     (/Ritual/.test(card.type || '') && card.type !== 'Spell Card'));
+// Ids of the cards built from blocks
 export const blockCards = mods =>
   modCards(mods)
     .added.filter(({ card }) => builtFromBlocks(card))
     .map(({ card }) => card.id);
 
 // ---- Packs ---------------------------------------------------------------------------------------------------------
+// Pack slot a rarity belongs to: Common goes to "common"; every other rarity to "rare"
 const RARITY_SLOT = rarity => (/^common$/i.test(rarity || 'Common') ? 'common' : 'rare');
 // Rarities a mod names beyond Common and Rare (Super, Ultra, Secret, Starlight...): "mod_rarity" {id: name} gives the
 // pack opening its label and look (pack-opening.js shineOf). Rare-slot cards a mod adds also shine as Rare
@@ -179,6 +193,7 @@ const showRare = (pack, id) => {
   pack.rare_display = pack.rare_display || [];
   if (!pack.rare_display.includes(id)) pack.rare_display.push(id);
 };
+// Puts a card in a pack in the slot its rarity needs and records its rarity.
 function addToPack(pack, id, rarity = 'Common') {
   const slot = RARITY_SLOT(rarity);
   if (!pack[slot].includes(id)) pack[slot].push(id);
@@ -198,6 +213,7 @@ function markPackPatch(packs, patch, before) {
   return packs;
 }
 // A new pack only needs id, name and cards; the rest takes the game's defaults.
+// Fills a mod's new pack with the game's defaults (EN, 9 cards per pack, ...).
 export function normalizePack(pack) {
   const out = {
     region: 'EN',
@@ -221,6 +237,8 @@ export function normalizePack(pack) {
 }
 
 // ---- The campaign files (campaign-files.json: {path: text}) -----------------------------------------------------------
+// Applies all mod files to the campaign data files (files = {path: text}) and writes the mods/*.json files Python reads at start-up.
+// `trusted(mod)` decides whether a mod's code (Lua, Python) is passed on. Problems are collected for the Mods window.
 export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.trusted } = {}) {
   const read = name => (name in files ? JSON.parse(files[name]) : undefined);
   const write = (name, value) => {
@@ -447,11 +465,13 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
   patchEventFiles(files, mods);
   return files;
 }
+// Python package name for a mod's code, from its id
 export const pythonPackage = id => 'm_' + id.replace(/-/g, '_');
 
 // starter-decks.json: {"add": [{"id", "name", "cards": [ids, 40-60]}], "change": {"<id>": {...}}, "remove": [ids]}. A new
 // deck's box picture is assets/decks/<id>.jpg ("art" names another). A deck under 40 cards would leave the player who
 // takes it unable to duel, so it is left out and named.
+// Merges the mods' starter-decks.json into the list of preconstructed decks; decks under 40 cards are skipped with a message.
 export function starterDecks(decks, mods, problems = []) {
   let out = decks;
   for (const mod of mods) {
@@ -483,6 +503,7 @@ export function starterDecks(decks, mods, problems = []) {
   return out;
 }
 
+// Adds a pack to a duelist's starting packs (loadout 0 = character-drafts.json) or to the second loadout's supporting packs (loadout 1).
 function giveStartingPack(files, { pack, character, loadout = 0, copies = 1 }, problems, mod) {
   const n = Math.max(1, Math.min(4, Number(copies) || 1)),
     key = String(character);
@@ -509,6 +530,7 @@ function giveStartingPack(files, { pack, character, loadout = 0, copies = 1 }, p
       `${mod.manifest.name}: loadout ${loadout} does not exist yet (loadouts 3 and 4 come with the roster step).`
     );
 }
+// Adds `copies` lines of a card id to the "#main" or "#extra" section of a .ydk deck text, creating the section if needed.
 export function addToDeck(text, id, copies, section) {
   const lines = text.replace(/\r\n/g, '\n').split('\n'),
     marker = section === 'extra' ? '#extra' : '#main';
@@ -526,6 +548,7 @@ export function addToDeck(text, id, copies, section) {
 // ---- The interface's content.json ------------------------------------------------------------------------------------
 // The shop screen's looks of every mod's shop.json "ui" (android/web/mod-shop-ui.js draws them): later mods' values win,
 // "hide" lists add up.
+// Shop parts a mod may hide
 const SHOP_HIDE = [
   'reroll',
   'buy_all',
@@ -538,6 +561,7 @@ const SHOP_HIDE = [
   'tour',
   'keeper'
 ];
+// Merges the shop screen settings of all mods: later mods win, hide lists add up.
 export function mergeShopLooks(list) {
   const out = { labels: {}, hide: [] };
   for (const ui of list)
@@ -550,6 +574,7 @@ export function mergeShopLooks(list) {
   out.hide = [...new Set(out.hide)];
   return out;
 }
+// Applies mod cards, tokens, starter decks, shop looks, sleeves and music to content.json; `cardArt` = ids of cards with a picture in the mod.
 export function patchContent(content, mods, problems = [], cardArt = new Set()) {
   const known = new Set(content.cards.map(c => Number(c.id)));
   const { added, changed } = modCards(mods);
@@ -581,6 +606,7 @@ export function patchContent(content, mods, problems = [], cardArt = new Set()) 
 }
 
 // ---- Duels ----------------------------------------------------------------------------------------------------------
+// Adds the mods' card data to the engine data (data[id]), plus CPU hints.
 export function patchEngineData(data, mods) {
   const { added, changed } = modCards(mods);
   for (const { card } of added) data[String(card.id)] = card.data;
@@ -590,6 +616,8 @@ export function patchEngineData(data, mods) {
   return data;
 }
 // generated: {"c<id>.lua": text} written by Python for cards made from blocks.
+// Adds Lua scripts to the card scripts map: the generated block scripts, and trusted mods' own card scripts and global rules.
+// Global rules are loaded by an extra Duel.LoadScript line appended to utility.lua (only in the chunk that has it).
 export function patchScripts(scripts, mods, generated = {}, { trusted = m => !!m.trusted } = {}) {
   Object.assign(scripts, generated);
   const global = [];
@@ -614,6 +642,7 @@ export function patchScripts(scripts, mods, generated = {}, { trusted = m => !!m
 
 // ---- Texts ----------------------------------------------------------------------------------------------------------
 // i18n/<lang>.json in a mod: {"ui": {"English": "translation"}, "cards": {"<id>": [name, text]}}.
+// Adds a mod's translations (i18n/<lang>.json) to a language bundle.
 export function patchLanguage(bundle, lang, mods) {
   for (const mod of mods) {
     const add = readJSON(mod.files, `i18n/${lang}.json`);

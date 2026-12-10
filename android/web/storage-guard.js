@@ -1,3 +1,4 @@
+// Imported first by mobile.js for its side effect (it also runs itself at load); returns { available, storage }.
 // Discord Dec 9 (Chris, iPhone 14 Pro, iOS 26, Safari / Chrome / home-screen app): opening Settings showed
 // "null is not an object (evaluating 'localStorage.getItem')". WebKit's window.localStorage can return null (storage
 // switched off for the page, or the document no longer current for it), and dozens of reads in the game assume an object.

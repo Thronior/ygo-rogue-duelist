@@ -2,13 +2,18 @@
 // IndexedDB (up to LIBRARY_CAP) so a phone that can't record as fast as nine boards play reuses older duels,
 // and every recorded result feeds the per-deck stats that settle unwatched bracket duels.
 import { loadDuelResources } from './engine.js';
+// Most recorded duels kept in IndexedDB; the oldest are deleted first.
 export const LIBRARY_CAP = 300;
+// Identity of a recorded duel (seed plus both decks), used so one duel never plays on two boards at once.
 const sig = tl => tl.seed + ':' + tl.seats.map(s => s.id + '.' + s.tier).join(':');
+// IndexedDB 'ygo-duel-bets' (save data, keep the name): store 'timelines' = recorded duels {tl, at}; store 'meta' key 'stats'
+// = per-deck results {deck key: {g games, w wins, ex, de}}.
 const DB = 'ygo-duel-bets',
   STORE = 'timelines',
   META = 'meta';
 // Each version bump drops the stored duels: 2 added the top Graveyard card and Extra/banished counts,
 // 3 removed the 40-turn limit (older duels could end as turn-limit draws), 4 records phases, 5 the events behind Duel Feats.
+// Opens the database (version 5, see the note above).
 function open() {
   return new Promise((resolve, reject) => {
     const r = indexedDB.open(DB, 5);
@@ -22,12 +27,15 @@ function open() {
     r.onerror = () => reject(r.error);
   });
 }
+// Promise wrapper for an IndexedDB request.
 const done = req =>
   new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 
+// Keeps Duel Bets supplied with recorded CPU duels (timelines): a Worker plays them, fresh ones go to boards first,
+// the stored library fills in when the phone is too slow. Used by idle-bets.js.
 export class DuelSupply {
   // pool: [{id,tier,label,key}] · deckList: {key: {main,extra}} · cards: content cards (+ tokens)
   // modsFor(seats [{id,tier}],ctx): the character upgrades a duel between these decks is played with ({lp,passives,sig}; sig '' = none).
@@ -50,6 +58,7 @@ export class DuelSupply {
     this.queue = [];
     this.active = new Set();
   }
+  // Opens the database, starts the recording worker and sends it the card data and the scripts the decks need.
   async start() {
     try {
       this.db = await open();
@@ -92,6 +101,7 @@ export class DuelSupply {
     }, 3000);
     this.initTimer?.unref?.();
   }
+  // Starts (or restarts) the recording Worker.
   spawn() {
     this.workerLoaded = false;
     this.worker = new Worker(new URL('./idle-bets-worker.js', import.meta.url), { type: 'module' });
@@ -121,10 +131,12 @@ export class DuelSupply {
     job?.reject?.(Error('Duel took too long'));
     this.pump();
   }
+  // How many spare finished duels to keep ready ahead of the boards.
   setTarget(n) {
     this.target = Math.max(0, n);
     this.pump();
   }
+  // A random deck from the pool, weighted by weight(entry).
   randomSeat() {
     let total = 0;
     for (const d of this.pool) total += this.weight(d);
@@ -135,6 +147,7 @@ export class DuelSupply {
     }
     return this.pool[this.pool.length - 1];
   }
+  // A stored duel still fits when it was played with the upgrades these two characters have now.
   // A stored duel still fits when it was played with the upgrades these two characters have now.
   fits(tl) {
     return (tl.mods || '') === this.modsFor(tl.seats, tl.ctx).sig;
@@ -221,6 +234,7 @@ export class DuelSupply {
       return null;
     }
   }
+  // Gives the worker its next job: a queued request first, else a spare duel while fewer than `target` are ready.
   pump() {
     if (this.closed || !this.worker || this.busy) return;
     while (this.queue.length) {
@@ -241,6 +255,7 @@ export class DuelSupply {
       this.send(id, this.jobs.get(id).pair);
     }
   }
+  // Posts a 'sim' job to the worker. A watchdog (at least 90 s) replaces the worker if it never answers (see stuck()).
   send(id, pair) {
     this.busy = 1;
     this.busyId = id;
@@ -280,6 +295,7 @@ export class DuelSupply {
       this.pump();
     });
   }
+  // A duel can be replayed with cheats only if its seed is known and it still fits the current upgrades.
   canCheat(tl) {
     return tl && tl.seed != null && this.fits(tl);
   }
@@ -296,6 +312,7 @@ export class DuelSupply {
   fitsCtx(tl, ctx) {
     return !!tl && (tl.mods || '') === this.modsFor(tl.seats, ctx || null).sig;
   }
+  // Worker replies: 'loaded' (it listens), 'ready', 'missing' (it needs a script), 'done' {tl, ms} or an error.
   message(m) {
     // The worker says it is listening ('loaded'); only then does it get the start data, once (a message posted before its
     // onmessage was set was dropped on slow loads: the worker never got ready, found by the incremental-minigame session).
@@ -346,11 +363,13 @@ export class DuelSupply {
     const rest = this.closed || this.queue.length ? 0 : Math.min(1500, Math.max(30, this.msAvg * 0.5));
     setTimeout(() => this.pump(), rest);
   }
+  // Fails every waiting board and job (the worker crashed).
   flushWaiting() {
     for (const w of this.waiting.splice(0)) w.reject(Error(this.failed || 'No duels'));
     for (const [, j] of this.jobs) j.reject?.(Error(this.failed || 'No duels'));
     this.jobs.clear();
   }
+  // Adds a finished duel to the per-deck stats (games, wins, and wins by two special win reasons) and saves them after 2 s.
   learn(tl) {
     for (const p of [0, 1]) {
       const k = tl.seats[p].id + ':' + tl.seats[p].tier,
@@ -369,6 +388,7 @@ export class DuelSupply {
       } catch {}
     }, 2000);
   }
+  // Saves a duel in the library, trimming it to LIBRARY_CAP.
   async store(tl) {
     if (!this.db) return;
     try {
@@ -380,6 +400,7 @@ export class DuelSupply {
       }
     } catch {}
   }
+  // Stops everything and releases the database.
   close() {
     this.closed = true;
     clearTimeout(this.stuckTimer);

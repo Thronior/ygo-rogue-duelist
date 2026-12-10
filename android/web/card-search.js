@@ -1,3 +1,6 @@
+// The card search window ("effect search") and the deck editors' shared layout helpers: effect/Type/Level/card-kind
+// filters, the split Deck / Extra Deck / Collection panes and their scroll memory. Used by mobile.js, tag-ui.js,
+// draft-ui.js, collector-ui.js, deck-editor-view.js, cpu-deck-editor.js, cpu-viewer.js and card-inspection.js.
 import { GENRES, TYPES, CARD_GENRES } from './card-genres.js';
 import { pagedGrid } from './deck-paging.js';
 import { isRandomId } from './collector-rules.js';
@@ -5,6 +8,7 @@ import { cardMark } from './card-marks.js';
 import { cardMatchesQuery } from './i18n.js';
 // Every monster Type in the game's card pool (50K survey, Dec 10: Plant and Reptile looked missing because the list only
 // held Types the player already owned). Types a mod adds still join from the cards given.
+// Engine Type names; a Type outside this list (a mod's) is added from the cards when the window opens.
 const MONSTER_RACES = [
   'Aqua',
   'Beast',
@@ -37,9 +41,12 @@ const escape = s =>
 const tests = GENRES.map(g => [g, g.pattern ? new RegExp(g.pattern, 'i') : null]);
 // Every Fusion Monster is tagged Fusion support and every Equip Spell Equip cards from its type bits (user, 2026-11-24),
 // whatever the hand list or the (maybe translated) text says, so custom and randomized cards can't miss them.
+// Type bits: 0x40 Fusion, 0x40000 Equip (plus Spell 2); 17 is Monster 1 + Normal 0x10.
 const FUSION = 1 | 0x40,
   EQUIP = 2 | 0x40000,
   byType = t => ((t & FUSION) === FUSION ? 'fusion-material' : (t & EQUIP) === EQUIP ? 'equip' : '');
+// The effect categories ("genres", from card-genres.js) a card has: from the hand-made CARD_GENRES list when the card
+// is in it, else from its type flag or by matching its text. Normal Monsters (type bits 1 + 16) have none.
 export function genres(c) {
   if (!c || (c.data?.type & 17) === 17) return [];
   const t = c.data?.type | 0,
@@ -74,6 +81,7 @@ export const LEVEL_FILTERS = [
   ...LEVEL_RANGES.map(([a, b]) => [`${a}-${b}`, `Levels ${a}-${b}`]),
   ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `Level ${i + 1}`])
 ];
+// Cache of "lo-hi" strings already split into numbers.
 const levelBounds = new Map();
 export function inLevel(c, value) {
   if (!(c.data.type & 1)) return false;
@@ -87,6 +95,8 @@ export function inLevel(c, value) {
 // Card type filter (Discord Dec 10, Sigma: Field Spells, Quick-Play, Continuous, only Effect or only Normal Monsters):
 // one value per printed card type, read from the type bits. Effect Monster means a Main Deck one (no Fusion or Ritual
 // Monsters); Normal Spell and Normal Trap have no other Spell or Trap type. Labels are existing translated terms.
+// Engine TYPE_* bits: MON 1, SPELL 2, TRAP 4, NORMAL 0x10, EFFECT 0x20, RITUAL 0x80, TOKEN 0x4000, QUICK 0x10000,
+// CONT 0x20000, EQUIP 0x40000, FIELD 0x80000, COUNTER 0x100000.
 const MON = 1,
   SPELL = 2,
   TRAP = 4,
@@ -101,6 +111,7 @@ const MON = 1,
   FIELD = 0x80000,
   COUNTER = 0x100000,
   EXTRA_T = 0x40 | 0x2000 | 0x800000 | 0x4000000;
+// True when every bit of `whole` is set, (if `bits` is given) one of them is, and none of `none`.
 const kindOf = (t, whole, bits, none = 0) => (t & whole) === whole && (!bits || !!(t & bits)) && !(t & none);
 export const CARD_KINDS = [
   ['monster', 'Monster', t => kindOf(t, MON, 0, TOKEN)],
@@ -122,6 +133,7 @@ export const CARD_KINDS = [
 ];
 const KIND_TESTS = new Map(CARD_KINDS.map(([v, , test]) => [v, test]));
 export const isCardKind = (c, value) => !!KIND_TESTS.get(value)?.(c?.data?.type | 0);
+// Active filters per search key (one per deck editor): { q, race, attribute, level, kind, effects[], all, marked, random }.
 export const searches = {};
 // ★ and ? in the search window (user, 2026-11-20, for CITYDRIVER's Favourites and Nori's randomized-cards asks): cards
 // marked ★ Yes, and randomized (rainbow) cards. Marks live in a run, so a deck editor names its run with searchMarks.
@@ -129,10 +141,12 @@ const markRuns = {};
 export function searchMarks(key, run) {
   markRuns[key] = run;
 }
+// [flag, symbol, label] of the ★ and ? toggle buttons in the search window.
 const FLAGS = [
   ['marked', '★', 'Marked Yes'],
   ['random', '?', 'Randomized only']
 ];
+// True when card `c` passes every active filter of search `key` (effects: all of them when s.all, otherwise any).
 export function matchesSearch(c, key) {
   const s = searches[key] || {};
   if (!c) return false;
@@ -148,6 +162,7 @@ export function matchesSearch(c, key) {
   return s.all ? s.effects.every(id => tags.includes(id)) : s.effects.some(id => tags.includes(id));
 }
 // While filters are on, a clear button sits next to the search button so one tap resets them.
+// n counts the active filters for the button's label.
 export function searchButton(key) {
   const s = searches[key],
     n = s
@@ -214,6 +229,7 @@ export function splitStyle(total) {
 // Discord Dec 1 (firehills; user: "only toggle on if your screen can show 3 or more columns"): the Extra Deck pane folds
 // to its heading so a phone sees another row of the Deck. Remembered per device. The Hide/Show button shows only while
 // the Deck side has 3 or more columns (data-split-deck from splitStyle; CSS hides it, and the fold, below that).
+// localStorage key (save data, keep the name): '1' when the Extra Deck pane is folded.
 const EXTRA_HIDDEN_KEY = 'ygo-deck-extra-hidden';
 export function extraPaneHidden() {
   try {
@@ -247,6 +263,8 @@ if (typeof document !== 'undefined' && document.addEventListener)
     },
     true
   );
+// deck / rest are the card lists of the two sides; extraTab is true while the Extra Deck tab is open; page, counts and
+// isExtra are optional (paging, real counts for folded stacks, a test for Extra Deck cards).
 export function splitDeckMarkup(deck, rest, cardMarkup, extraTab, page = null, counts = null, isExtra = null) {
   const tiles = (kind, list) =>
     page ? pagedGrid(`${page.id}-${kind}`, page.key, list, cardMarkup, page.after) : list.map(cardMarkup).join('');
@@ -274,6 +292,7 @@ export function splitDeckMarkup(deck, rest, cardMarkup, extraTab, page = null, c
   );
 }
 // Fusion, Synchro, Xyz and Link: the cards the split's Extra Deck pane holds.
+// EXTRA_T above is the same mask (Fusion 0x40, Synchro 0x2000, Xyz 0x800000, Link 0x4000000).
 export const EXTRA_DECK_TYPES = 0x40 | 0x2000 | 0x800000 | 0x4000000;
 export const isExtraDeckCard = c => !!((c?.data?.type | 0) & EXTRA_DECK_TYPES);
 // Real counts per pane when stacks fold copies into one tile; `deck` and `rest` are the unfolded lists.
@@ -319,7 +338,9 @@ export function deckSearchButtons(key, filtered) {
     : search +
         `<button type="button" class="effect-search-clear" data-effect-search-clear="${key}" title="Reset filters" aria-label="Reset filters">×</button>`;
 }
+// Delay before the cards behind the open window follow what is typed.
 export const LIVE_SEARCH_MS = 300;
+// Opens the search window for `key` over `cards`; onApply() redraws the editor when the filters change.
 export function openSearch(key, cards, onApply) {
   const s = structuredClone(searches[key] || { effects: [] }),
     d = document.createElement('dialog');

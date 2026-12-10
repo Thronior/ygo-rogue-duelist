@@ -1,4 +1,8 @@
+// Which Challenge Levels and alternate loadouts a profile has unlocked, and which level the menu remembers.
+// Imported by mobile.js, draft-ui.js, tag-ui.js, loadouts.js and draft-character-select.js. profile is the campaign
+// profile: character_levels {character: highest level beaten}, character_last_levels, run_history entries.
 import { levelText } from './challenge-level.js';
+// True when the alternate loadout of `character` is open: the debug code, level 2 beaten, or a Level -1 (no relics) win.
 export function alternateUnlocked(profile, character) {
   // Testing Code "alteregos" (debug) unlocks every alternate variant.
   return (
@@ -36,6 +40,8 @@ export const unlockedLevel = (profile, character) =>
     levelText.length - 1,
     Math.max(Number(profile?.character_levels?.[character] ?? -1) + 1, sharedStart(profile))
   );
+// The level the character screen preselects: the last one played if still allowed, else 0.
+// -1 is the no-relics level and needs relicless_unlocked.
 export function rememberedLevel(profile, character) {
   const level = Number(profile.character_last_levels?.[character] ?? 0),
     max = unlockedLevel(profile, character);
@@ -44,6 +50,7 @@ export function rememberedLevel(profile, character) {
     : 0;
 }
 
+// True when the character beat a Level -1 run (or the debug code testing_all_clears is on).
 export function hasReliclessClear(profile, character) {
   if (profile.testing_all_clears) return true;
   return (profile.run_history || []).some(

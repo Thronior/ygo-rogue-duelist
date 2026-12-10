@@ -6,6 +6,8 @@
 // run(code, globals) -> the result (the game's calls return JSON text).
 import { pythonCore } from './python-core.js';
 
+// localStorage flag "the Python standard library is already unpacked on this device". Workers have no localStorage, so the page
+// reads it and passes it in as `remembered`, and the worker sends "remember" messages back to store it.
 const UNPACKED_KEY = 'ygo-stdlib-unpacked';
 // A worker module that has not loaded by then never will (an old WebView without module workers): Python starts on the page.
 const READY_MS = 20000;
@@ -22,6 +24,8 @@ function remember(key, value) {
   } catch {}
 }
 
+// Runs Python in python-worker.js. Messages to the worker: { id, op, args }. From it: { type: "ready" | "stderr" | "remember" },
+// or a reply { id, result } / { id, error: { message, name, report } }. Any failure rejects every call still waiting.
 function workerPython(stderr) {
   const worker = new Worker(new URL('./python-worker.js', import.meta.url), { type: 'module' });
   const calls = new Map();
@@ -87,6 +91,7 @@ function workerPython(stderr) {
   };
 }
 
+// Same interface with Python running on the page itself (fallback when the worker cannot start).
 function pagePython(stderr) {
   const core = pythonCore({ stderr, remember });
   return {

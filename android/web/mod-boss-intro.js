@@ -4,9 +4,12 @@
 import { modAssetURL } from './mod-loader.js';
 import * as juice from './juice.js';
 
+// Extra ms encounter-reveal.js adds to the reveal while the intro is shown.
 export const INTRO_MS = 2200;
+// Mod asset path to a loadable URL ('' when the mod file is missing).
 const url = path => modAssetURL(path) || '';
 
+// The mod intro {image, line, sound} for this opponent id, or null.
 export const modBossIntro = (content, opponent) => content?.modBossIntros?.[String(opponent)] || null;
 
 // Adds the intro to the reveal after `delay` ms. Returns the timer, cleared with the overlay.

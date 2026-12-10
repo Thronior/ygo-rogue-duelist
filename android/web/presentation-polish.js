@@ -5,13 +5,18 @@ import { lpDanger, lpGhost, statPop, defeatVoice } from './juice.js';
 import { lpText } from './lp-cap.js';
 // ATK and DEF show ∞ at the 1,000,000 cap (stat-cap.js, 2026-12-01).
 import { statText, STAT_CAP } from './stat-cap.js';
+// Smooth counting for the LP numbers and bars, monster ATK/DEF and the shop's coin balance. Imported by mobile.js and
+// tag-ui.js.
 // Finite, shared animation scheduler; detached nodes never retain a frame loop.
+// jobs: element -> running count-up {state, from, to, paint, start, duration, sound}; duels: duel screen -> the numbers
+// last shown (so a number counts from what the player saw, not from zero).
 const jobs = new Map(),
   duels = new WeakMap();
 let frame = 0,
   shopKey,
   shopValue;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// One animation frame for all jobs: eased (cubic) count at most every 32 ms, with a counter tick sound per whole step.
 function tick(now) {
   frame = 0;
   for (const [el, j] of jobs) {
@@ -31,6 +36,8 @@ function tick(now) {
   if (jobs.size) frame = requestAnimationFrame(tick);
   else stopCounterAudio();
 }
+// Counts `state.value` to `target` in `duration` ms, calling paint(value) each frame. Jumps straight there when the
+// page is hidden, motion is reduced or nothing changes. A repeat call for the same target keeps the running timing.
 function count(el, state, target, paint, duration = 440, sound) {
   if (!el) return;
   let previous;
@@ -54,6 +61,7 @@ function count(el, state, target, paint, duration = 440, sound) {
   );
   if (!frame) frame = requestAnimationFrame(tick);
 }
+// Counts the shop's coin balance to `gold`; `key` identifies the shop visit so a new visit starts from the new value.
 export function polishShop(root, key, gold) {
   if (key !== shopKey) {
     shopKey = key;
@@ -71,7 +79,11 @@ export function polishShop(root, key, gold) {
     'coins'
   );
 }
+// The LP bar is full at 8,000 LP; the extra bar shows LP above that (full at 16,000).
 const LP_BAR = 8000;
+// Called on each duel render. `owner` holds presentationDuel (which duel this is), `s` is the duel state (s.lp = both
+// players' LP) and lookup(code) gives card data. Counts the LP and stat numbers, animates the LP bars and marks
+// boosted or reduced ATK/DEF (stat-up / stat-down classes).
 export function polishDuel(root, owner, s, lookup) {
   let d = duels.get(owner);
   const fresh = !d || d.duel !== owner.presentationDuel;
@@ -168,6 +180,7 @@ export function polishDuel(root, owner, s, lookup) {
       stat = el.dataset.stat,
       key = zone.dataset.zone + ':' + code + ':' + stat,
       target = Number(el.dataset.value);
+    // ATK/DEF printed on the card, to tell whether the shown value is boosted or lowered.
     const base = Number(lookup(code)?.[stat === 'attack' ? 'atk' : 'defense']),
       knownBase = Number.isFinite(base) && base >= 0;
     el.classList.toggle('stat-up', knownBase && target > base);
@@ -195,7 +208,10 @@ export function polishDuel(root, owner, s, lookup) {
   });
   for (const key of d.stats.keys()) if (!live.has(key)) d.stats.delete(key);
 }
+// The defeat overlay promise while it plays, so a second call shares it.
 let defeatPresentation = null;
+// Plays the "DEFEAT" overlay when the CPU/opponent (winner 1) wins; nothing when the player wins. `settled` is a promise
+// to wait for first (other end-of-duel animations). The overlay uses the .duel-defeat-transition classes in mobile.css.
 export async function duelFinish(winner, reason = 0, settled = Promise.resolve()) {
   await settled;
   if (winner !== 1) return;

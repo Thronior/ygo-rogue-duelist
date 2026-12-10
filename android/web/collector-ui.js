@@ -1,3 +1,8 @@
+// Online Ultimate Collector screens and Draft Duels (the same class, `isDraft` tells them apart): room list, host / join, deck editor, siding, prizes and
+// the duel itself over the rooms Worker. Imported by draft-ui.js and mobile.js. The duel is replayed locally from a log of
+// everyone's answers (this.duelLog) that the room hub confirms; the hub also keeps the turn clock, pauses and chat.
+// Every clickable thing carries data-collector="<action>" (handled in action()). Online messages: the hub socket sends JSON with a "t" field
+// (hello, r / rs = answers, clock, result, pause, emote, chat); the Worker sends sync, ev, presence, room, desync, reject, emote, admin and chat.
 import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 import { explainOnlineError, campaignMessage } from './online-status.js';
 import { isRandomCard } from './random-cards.js';
@@ -51,11 +56,15 @@ import { QuickMatch } from './quick-match.js';
 // Same sorts as Draft Duels; the saved Sort and Deck status are shared with solo and Tag (deck-sort-preference.js).
 const COLLECTOR_DECK_SORTS = ['Newest', 'Default', 'Name', 'Type', 'Attribute', 'ATK', 'DEF', 'Level', 'Oldest'],
   COLLECTOR_SEARCH = 'collector-deck';
+// Timers in ms: SAFETY_POLL = poll interval while the hub socket is open (it only guards against a missed nudge); OFFLINE_POLL = without the hub;
+// PARTNER_CHECK = at most how often a {t:'check'} is sent to the hub while the opponent is the actor; PROBE_AFTER = ping the hub if an answer is not confirmed in this time;
+// MOVE_BUNDLE_MS = how long quick answers wait to be sent together
 const SAFETY_POLL = 120000,
   OFFLINE_POLL = 30000,
   PARTNER_CHECK = 20000,
   PROBE_AFTER = 4000,
   MOVE_BUNDLE_MS = 200;
+// Copy of a value that can go through JSON; BigInt values become {__bigint: "123"} (the engine's ids and flags are BigInt)
 const wire = value =>
   JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? { __bigint: String(v) } : v)));
 const esc = s =>
@@ -63,6 +72,7 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Markup for a [data-collector] button
 const button = (text, action, extra = '') => `<button data-collector="${action}" ${extra}>${text}</button>`;
 // Same sentence as collector.py BETWEEN_DUELS (Discord, 2026-11-25: importing a run mid-duel showed a traceback).
 // Discord Dec 9: an answer held while the hub still names the other player as the actor (request, duel-response).
@@ -70,6 +80,7 @@ const HUB_HANDOVER_WAIT = 'Waiting for your opponent’s game to catch up. Try a
 const BETWEEN_DUELS =
   'You can only import a run between duels, not during a duel. Finish the duel first, then import the run.';
 // Monster / Spell / Trap counts of the Main Deck, as in the Free Duels deck editor (CITYDRIVER, 2026-11-26).
+// Monster / Spell / Trap counts as a small HTML strip (type bits 1, 2, 4)
 const typeBreakdown = (ids, lookup) => {
   const n = bit => ids.filter(id => (lookup(id)?.data?.type ?? 0) & bit).length;
   return `<p class="cde-breakdown collector-breakdown">${[
@@ -80,10 +91,13 @@ const typeBreakdown = (ids, lookup) => {
     .map(([k, bit, label]) => `<span class="cde-type cde-${k}"><span>${label}</span><b>${n(bit)}</b></span>`)
     .join('')}</p>`;
 };
+// Icon for a card limited to 1 or 2 copies across all decks (nothing for 3)
 const collectorLimitIcon = limit =>
   limit < 3
     ? `<i class="collector-limit-icon limit-${limit}" title="${limit === 1 ? 'Limited' : 'Semi-limited'}: maximum ${limit} across all decks" aria-label="${limit === 1 ? 'Limited' : 'Semi-limited'}, maximum ${limit} copies">${limit}</i>`
     : '';
+// options: {backend, content, dialog, image, root, onView, onDuel, onResult, ...} from mobile.js / draft-ui.js (see the callers).
+// mode = the screen shown: roster, home, join, waiting, editor, siding, duel, victory, prizes, shadow (lost duelist).
 export class CollectorUI {
   constructor(options) {
     Object.assign(this, { validateDeck }, options);
@@ -144,6 +158,7 @@ export class CollectorUI {
       }).then(() => reject(Error('Left the screen.')));
     });
   }
+  // Runs fn after all earlier actions (one at a time, so server answers never interleave). Failures become a dialog.
   enqueue(fn) {
     const next = this.queue.then(() => (this.alive ? fn() : undefined));
     this.queue = next.catch(async e => {
@@ -155,11 +170,13 @@ export class CollectorUI {
     });
     return this.queue;
   }
+  // Called once by the owner; resolves when the duelist list has loaded.
   init() {
     const pending = this.queue.then(() => this.initialize());
     this.queue = pending.catch(() => {});
     return pending;
   }
+  // Loads the duelists from the save and registers each living one with the service in the background; a duelist that is mid-room is restored into its room.
   async initialize() {
     const configPromise = fetch('./multiplayer-config.json').then(r => r.json());
     this.data = await this.backend('collector-list');
@@ -249,6 +266,7 @@ export class CollectorUI {
     setTimeout(() => this.onSpectate(spec), 0);
     return true;
   }
+  // Fetches the open rooms for the Join screen and keeps refreshing while that screen is open.
   async loadRooms() {
     if (this.roomsLoading) return;
     this.roomsLoading = true;
@@ -267,10 +285,12 @@ export class CollectorUI {
       if (this.alive && this.mode === 'join') this.loadRooms();
     }, LIST_REFRESH);
   }
+  // Stores the service's record of this duelist in the save and refreshes this.duelist.
   async sync(result) {
     this.data = await this.backend('collector-sync', { id: this.duelist.id, record: result.record });
     this.duelist = this.data.duelists.find(d => d.id === this.duelist.id);
   }
+  // Polls the room again after pollDelay(); a 426 answer sets updateRequired and stops polling.
   schedule() {
     clearTimeout(this.timer);
     if (!this.alive || !this.room || this.room.phase === 'complete') return;
@@ -317,6 +337,7 @@ export class CollectorUI {
     }
     this.overlay(r);
   }
+  // Copies the hub's live info (who is online, turn clock, actor) onto the room object `r`; r.seen[seat] = time a player went offline (Infinity = online).
   overlay(r) {
     const h = this.hubInfo;
     if (!r) return;
@@ -336,6 +357,7 @@ export class CollectorUI {
       r.clockAt = h.clockAt;
     }
   }
+  // Opens the hub WebSocket for the current room (sub-protocols carry the id and token); does nothing when it is already open for this room.
   connectHub() {
     const r = this.room;
     if (!r?.hub || r.phase === 'complete') {
@@ -366,17 +388,21 @@ export class CollectorUI {
     );
     this.hub.start();
   }
+  // Closes the hub socket
   closeHub() {
     this.hub?.stop();
     this.hub = null;
     this.hubCode = null;
   }
+  // Sends a JSON message to the hub; false when the socket is not open
   hubSend(data) {
     return !!this.hub?.send(JSON.stringify(data));
   }
+  // Tells the hub which game this is and how many log entries were confirmed, so it sends what is missing.
   hubHello() {
     if (this.hubSend({ t: 'hello', game: this.room?.game, after: this.duelLog?.confirmed || 0 })) this.helloDue = false;
   }
+  // Stores the clock / presence fields from a hub message in this.hubInfo and offsets the local clock to the server's.
   hubClock(m) {
     this.hubInfo = { ...this.hubInfo, code: this.room?.code, game: m.game ?? this.hubInfo?.game ?? this.room?.game };
     for (const key of [
@@ -395,6 +421,7 @@ export class CollectorUI {
     if (m.now) this.serverOffset = m.now - Date.now();
     this.overlay(this.room);
   }
+  // Fetches the room state once (a hub "room" or "presence" message says it changed).
   nudge() {
     if (this.nudging) return;
     this.nudging = true;
@@ -406,6 +433,7 @@ export class CollectorUI {
       }
     });
   }
+  // Handles one hub message (text frame). "sync" and "ev" carry duel log entries ({n, seat, response, h = checksum}); "reject" and "desync" rebuild the duel.
   hubMessage(text) {
     // Online chat (online-chat.js): an oversized chat frame is dropped before it is parsed.
     if (typeof text !== 'string' || (text.length > CHAT_FRAME_MAX && text.startsWith('{"t":"chat"'))) return;
@@ -531,7 +559,6 @@ export class CollectorUI {
       else this.nudge();
     }
   }
-  // Replays the confirmed log into a fresh engine. Anything the hub refused is dropped and its prompt returns.
   // Quick answers in a row (Chain Sometimes passes, forced picks) reach the hub as one bundle, which it stores in one
   // write instead of one per answer (Cloudflare's daily row limit, user 2026-11-14). An answer that hands the next
   // prompt to the opponent goes at once, with anything waiting. Unconfirmed answers stay in the outbox as before.
@@ -541,6 +568,7 @@ export class CollectorUI {
     if (packet.nextActor !== this.seat || this.moveQueue.length >= 24) return this.flushMoves();
     this.moveTimer = setTimeout(() => this.flushMoves(), MOVE_BUNDLE_MS);
   }
+  // Sends the queued answers: one message, or one "rs" bundle (the bundle stays under 60000 characters, otherwise they go one by one).
   flushMoves() {
     clearTimeout(this.moveTimer);
     const q = this.moveQueue || [];
@@ -562,6 +590,7 @@ export class CollectorUI {
     }
     this.hubSend(bundle);
   }
+  // Replays the confirmed log into a fresh engine. Anything the hub refused is dropped and its prompt returns.
   rebuild() {
     clearTimeout(this.moveTimer);
     this.moveQueue = [];
@@ -575,6 +604,7 @@ export class CollectorUI {
     this.hubHello();
     this.enqueue(() => this.updateDuel(this.room));
   }
+  // Connection info shown in the duel's network indicator.
   netStatus() {
     const online = this.hubInfo?.online;
     return {
@@ -585,6 +615,8 @@ export class CollectorUI {
       partner: 'Opponent'
     };
   }
+  // Takes a service reply ({room, record, seat, now}): updates state, then picks the screen from the room phase (duel, siding, waiting, victory, ...).
+  // Entering game 1 plays the coin toss for the first player once per room.
   async accept(result) {
     if (!this.alive) return;
     this.hydrate(result);
@@ -729,6 +761,7 @@ export class CollectorUI {
     }
     this.render();
   }
+  // Draws the "opponent disconnected" countdown for the player who has been away longest.
   updateReconnectTimer() {
     clearInterval(this.countdown);
     if (!this.alive) return;
@@ -795,6 +828,7 @@ export class CollectorUI {
     update();
     this.countdown = setInterval(update, 1000);
   }
+  // Draws the turn clock next to the acting duelist's portrait; it stops counting while connection is lost or a pause is on.
   drawTurnTimer() {
     document.getElementById('collector-turn-timer')?.remove();
     const r = this.room,
@@ -880,6 +914,7 @@ export class CollectorUI {
     if (!info) return '';
     return `<button type="button" data-collector="request-pause" ${info.canAsk ? '' : 'disabled'}>Request pause (${info.left} left)</button>`;
   }
+  // Sends a pause request or answer to the hub and updates the local pause state straight away.
   pauseSend(data) {
     const r = this.room;
     if (r?.phase === 'duel' && this.hubSend({ t: 'pause', game: r.game, ...data })) {
@@ -889,6 +924,8 @@ export class CollectorUI {
       this.drawPause();
     }
   }
+  // Brings the local engine up to date with the confirmed duel log: creates the TagDuel when a new game starts, applies each logged answer, then draws.
+  // A step the engine refuses or a state checksum (event.h) that differs means the players split, so the duel is rebuilt. Also sends the clock vote and the result.
   async updateDuel(r) {
     if (!this.alive || r?.phase !== 'duel' || r !== this.room) return;
     if (!r.hub) {
@@ -1004,6 +1041,7 @@ export class CollectorUI {
         this.resultSent = [...(this.resultSent || []), key];
     }
   }
+  // Requests from the duel screen: "emote", "duel-response" (the player's answer, applied at once and sent to the hub) and "surrender".
   async request(action, value) {
     if (action === 'emote') {
       if (this.room?.phase !== 'duel' || !validEmote(value)) return;
@@ -1070,6 +1108,7 @@ export class CollectorUI {
     }
     this.schedule();
   }
+  // Draws the screen for this.mode.
   render() {
     syncOnlineChat(this);
     if (!this.alive || this.mode === 'duel') return;
@@ -1185,22 +1224,23 @@ export class CollectorUI {
       if (grid) grid.scrollTop = oldCards;
     }
   }
+  // Victory or defeat panel
   resultMarkup(won) {
     const d = this.duelist,
       c = this.content.characters[d.character];
     return `<section class="collector-result ${won ? 'triumph' : 'shadow-realm'}">${won ? '<div class="collector-result-aura" aria-hidden="true"></div>' : `<div class="collector-defeat-particles" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--y:${(i * 53 + 7) % 100}%;--size:${2 + (i % 4)}px;--drift:${(i % 2 ? 1 : -1) * (12 + (i % 23))}px;--duration:${8 + (i % 7)}s;--delay:-${i * 0.73}s"></i>`).join('')}</div>`}<img class="collector-result-portrait" src="assets/${esc(c.sprite)}" alt="${esc(c.name)}"><p class="collector-result-kicker">${won ? 'The Gods favored you' : 'THE SHADOWS HAVE CLAIMED YOU'}</p><h2>${won ? 'VICTORY' : 'YOUR DUELIST WAS SENT TO THE SHADOW REALM'}</h2><p class="collector-result-name">${esc(d.name)}</p><p>${won ? `${rankFor(d.wins)} · Your collection lives on.` : 'This duelist and their collection are lost forever.'}</p>${button(won ? 'Claim your five prize cards' : 'Return to Ultimate Collector', won ? 'open-prizes' : 'roster')}</section>`;
   }
+  // One card button (data-collector=<action>, data-index, data-id)
   cardTile(id, action, index = id, selected = false) {
     const c = this.content.cards.find(c => c.id === id);
     return `<div class="collector-card ${selected ? 'selected' : ''}">${button(`<img src="${this.image(id)}" alt="${esc(c?.name)}"><span>${esc(c?.name)}</span>`, action, `data-index="${index}" data-id="${id}"`)}${action === 'inspect' ? '' : button('Inspect', 'inspect', `data-id="${id}"`)}</div>`;
   }
-  // The deck editor works like solo, Tag and Draft Duels (user, 2026-11-21): search window, type tabs, Deck status, Sort,
-  // Deselect, stacks, paging and the wide-screen split (deck-editor-view.js). Sections are Deck (Main + Fusion, the Extra
-  // Deck tab shows the Fusion Monsters) and Side Deck; siding shows every match card, selected = in the Deck.
+  // Card from the content, via a cached Map
   cardById(id) {
     this.cardIndex ??= new Map(this.content.cards.map(c => [c.id, c]));
     return this.cardIndex.get(id);
   }
+  // Copies of a card name allowed across decks (the lowest limit of any printing)
   nameLimit(name) {
     if (!this.nameLimits) {
       this.nameLimits = new Map();
@@ -1209,6 +1249,9 @@ export class CollectorUI {
     }
     return this.nameLimits.get(name) ?? 3;
   }
+  // The deck editor works like solo, Tag and Draft Duels (user, 2026-11-21): search window, type tabs, Deck status, Sort,
+  // Deselect, stacks, paging and the wide-screen split (deck-editor-view.js). Sections are Deck (Main + Fusion, the Extra
+  // Deck tab shows the Fusion Monsters) and Side Deck; siding shows every match card, selected = in the Deck.
   editorPage() {
     const siding = this.mode === 'siding',
       r = this.room,
@@ -1293,6 +1336,7 @@ export class CollectorUI {
     const action = (label, name, attrs) => (siding && name === 'deselect-all' ? '' : button(label, name, attrs));
     return `<div class="page draft-deck-page collector-deck-editor${siding ? ' collector-siding' : ''}"><header><h2>Ultimate Collector</h2>${chatSlot()}<div class="tools">${button('Help', 'help')}${button('Back', 'back')}</div></header><div class="scroll draft-scroll collector-deck-scroll">${this.status ? `<p role="status">${esc(this.status)}</p>` : ''}${siding && this.notice ? `<p role="status" class="collector-timeout-notice">${esc(this.notice)}</p>` : ''}<div class="draft-summary"><div><p class="draft-count">${d.main.length} / ${siding ? target : '40–60'} main · ${d.side.length} / 15 side · ${d.extra.length} / 15 Fusion</p>${typeBreakdown(d.main, lookup)}<p class="draft-inspect-help">${siding ? 'Tap a card to move it between Main and Side (Fusion cards use Fusion).' : 'Tap to select'} · Hold a card to inspect · Drag to scroll</p></div>${arrow}</div>${deckToolbar(this, { searchKey: COLLECTOR_SEARCH, sorts: COLLECTOR_DECK_SORTS, idPrefix: 'collector', action }).replace('<div class="draft-tabs deck-filter-row">', '<div class="draft-tabs deck-filter-row">' + sections)}${deckCardsArea(this, order, view.selected, cardMarkup, stack)}</div>${footer}</div>`;
   }
+  // Draws the deck editor / siding screen.
   renderDeckEditor() {
     const r = this.room,
       keep = saveDeckScroll(this.root.querySelector('.collector-deck-scroll'));
@@ -1326,6 +1370,7 @@ export class CollectorUI {
     this.checkCollectorSplit();
   }
   // A tile's ★/✕ (card-marks.js; mobile.js routes the tap here). Shown at once, then kept in collector.json.
+  // Cycles a card's mark (card-marks.js) and saves it; not available in Draft rooms.
   cycleMark(el) {
     const v = this.editorView;
     if (this.isDraft || !this.duelist || !v?.run?.card_marks || !['editor', 'siding'].includes(this.mode)) return;
@@ -1348,6 +1393,7 @@ export class CollectorUI {
       }
     });
   }
+  // Re-draws the editor when the window width crosses the wide-screen split
   checkCollectorSplit() {
     if (updateDeckSplit(this, this.root.querySelector('.collector-deck-scroll'))) this.renderDeckEditor();
   }
@@ -1363,6 +1409,7 @@ export class CollectorUI {
     }
     this.draft = deckFromZones(v.pool, this.zones);
   }
+  // Handles every data-collector action of every screen (a long switch).
   async action(action, el = { dataset: {} }) {
     const x = el.dataset;
     if (action === 'delete-collector') {
@@ -1632,6 +1679,7 @@ export class CollectorUI {
     this.render();
   }
   // Quick Match driver for an Ultimate Collector duelist: host and join are the Host and Join buttons' calls, unlisted.
+  // Starts matchmaking (quick-match.js): it hosts or joins a room through the same calls the buttons use.
   startQuickMatch() {
     this.quick?.cancel();
     const d = this.duelist;
@@ -1667,6 +1715,7 @@ export class CollectorUI {
     });
     this.quick.start();
   }
+  // Stops everything this screen started (timers, socket, listeners, the running duel).
   destroy() {
     this.quick?.cancel();
     this.alive = false;

@@ -1,3 +1,4 @@
+// Used by mobile.js, choice-relics-ui.js, draft-ui.js, sandbox-setup.js and tag-ui.js.
 // Relic inspection (user request, 2026-11-11). One look for a single relic wherever it is opened (shop, duel,
 // Collection, stats), and the Run relics window as a grid of icons beside one detail panel (the user's option B):
 // every owned relic is visible at once and tapping an icon shows that relic.
@@ -17,6 +18,7 @@ const relicBadge = (info, count) =>
     ? `<span class="relic-count relic-level" aria-label="Level ${count} of ${info.levels}">Lv ${count}/${info.levels}</span>`
     : countBadge(count);
 // Shadow relics show their benefit and drawback apart, as on the shadow relic choice.
+// CSS class for a relic card: 'cursed' (id starts with cursed_, or the relic has exactly two parts), 'fused' or ''.
 const relicKind = (content, id) =>
   /^cursed_/.test(id) || content.artifactInfo?.[id]?.parts?.length === 2
     ? 'cursed'
@@ -27,6 +29,7 @@ const relicKind = (content, id) =>
 // and how many of its pieces this run owns. Undiscovered fusions (user 2026-11-23) show too, as a silhouette named "???",
 // so the player knows a fusion exists and how close they are, but not what it is. The app sets the state getter:
 // {found: profile.fused_relics, owned: the run's relics, or null outside a run}.
+// Replaced by setFusionState; until then no fusion hints show state.
 let fusionState = () => null;
 export function setFusionState(get) {
   fusionState = get;
@@ -63,6 +66,8 @@ export function fusionHint(content, id) {
     .join('');
 }
 // status: a short line under the name. price: markup for a price. extra: more markup under the text. action: a button.
+// An <article class="relic-card" data-relic-card=id> for one relic. `negated` adds the "negated" class; `content` is the game
+// data (content.artifacts[id] = [name, price, text], content.artifactInfo[id].art = picture).
 export function relicCard(
   content,
   id,
@@ -86,11 +91,13 @@ export function permanentCurseEntries(content, keys, describe) {
     text: describe(key)
   }));
 }
+// Same card shape for a permanent curse; its data-relic-card is "curse:<key>".
 const curseCard = c =>
   `<article class="relic-card permanent-curse" data-relic-card="curse:${esc(c.key)}"><div class="relic-card-art"><img class="relic-artwork curse-artwork" src="${esc(curseIconFile(c.key))}" alt="">${countBadge(c.count)}</div><h3>${esc(c.name)}</h3><b class="relic-card-status">PERMANENT CURSE</b><div class="relic-card-text"><p>${esc(c.text)}</p></div></article>`;
 // The run's challenge level above the relics (2026-11-16), with the badges (in each level's colour) and texts of the
 // level select. It folds to the badge and "Challenge level"; opened, it lists every modifier in effect, highest
 // first. Open or folded is remembered on this device.
+// localStorage key (save data, keep the name): '1' when the challenge level list is left open.
 const LEVEL_OPEN_KEY = 'ygo-relic-level-open';
 const levelOpen = () => {
   try {
@@ -99,6 +106,7 @@ const levelOpen = () => {
     return false;
   }
 };
+// level is -1 or 0 and up. Returns '' for a number that is not a known level.
 export function challengeLevelStrip(level) {
   level = Number(level);
   if (!Number.isInteger(level) || level < -1 || level >= levelText.length) return '';
@@ -122,6 +130,7 @@ document.addEventListener(
   true
 );
 // The icon picked last stays picked when the window is drawn again (after selling another relic).
+// The relic ledger buttons carry data-relic-pick (an id or "curse:<key>"); the click handler below swaps cards.
 let lastPick = '';
 // cards: id -> relicCard markup. counts: id -> copies owned. curses: permanentCurseEntries rows, listed after the relics.
 // level: the run's challenge level, shown above the relics; omitted where the window has no run.

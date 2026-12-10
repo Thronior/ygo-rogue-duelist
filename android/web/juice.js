@@ -12,7 +12,10 @@ import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 // ATK and damage numbers show ∞ at the 1,000,000 cap (stat-cap.js, 2026-12-01).
 import { statText } from './stat-cap.js';
 
+// Used by mobile.js, mod-boss-intro.js, mod-cosmetics-ui.js, pack-opening.js, presentation-polish.js, survey-results.js and tag-ui.js.
+// html = the <html> element; its classes compatibility-mode and performance-mode switch effects off.
 const html = document.documentElement;
+// Current motion settings: reduced (OS Reduce Motion), lite (Performance or Compatibility mode), compat (Compatibility mode).
 const prefs = () => {
   const compat = html.classList.contains('compatibility-mode');
   return {
@@ -21,12 +24,15 @@ const prefs = () => {
     compat
   };
 };
+// limits v to the range a..b
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Style pixels: UI Scale zooms the page, so every measured rect goes through pageRect (ui-zoom.js).
+// Centre of an element in page pixels, plus its rect
 const center = el => {
   const r = pageRect(el);
   return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
 };
+// Adds a throw-away decorative <div>/<span> (hidden from screen readers) to the page; play() removes it when its animation ends.
 function temp(tag, cls, parent = document.body) {
   const el = document.createElement(tag);
   el.className = cls;
@@ -34,11 +40,13 @@ function temp(tag, cls, parent = document.body) {
   parent.append(el);
   return el;
 }
+// Runs a Web Animation on a temporary element and removes the element afterwards, even if the animation is cancelled.
 function play(el, frames, options) {
   const a = el.animate(frames, options);
   a.finished.catch(() => {}).finally(() => el.remove());
   return a;
 }
+// Promise that resolves after `ms` milliseconds (real time)
 const later = ms => new Promise(resolve => setTimeout(resolve, ms));
 // The game supplies its player: (path,{loop,gain}) => voice or null. The blade is the negation slash;
 // finisher voice lines are assets/sfx/kill-<word>.wav.
@@ -49,6 +57,7 @@ const SOUNDS = {
   'reroll-loop': 'assets/sfx/reward-reel.wav'
 };
 let player = () => null;
+// mobile.js gives the effects player here; sounds stay silent until then.
 export function setJuiceSound(play) {
   player = play;
 }
@@ -57,11 +66,13 @@ export function effectSound(path, gain = 1) {
   return player(path, { gain });
 }
 // Finisher voices sit 3 dB above the other effects so they carry over the hit and the coin pickups.
+// Plays a named effect or finisher voice through the game's player; loops play quieter (gain 0.55).
 function sound(name, { loop = false } = {}) {
   const voice = name.startsWith('kill-') || name === 'you-lose',
     path = SOUNDS[name] || (voice ? `assets/sfx/${name}.wav` : null);
   return path ? player(path, { loop, gain: loop ? 0.55 : voice ? 1.4 : 1, voice }) : null;
 }
+// Fades a playing sound to silence over `ms`, then pauses it.
 function fadeOut(voice, ms = 90) {
   if (!voice?.pause) return;
   const from = voice.volume,
@@ -77,6 +88,7 @@ function fadeOut(voice, ms = 90) {
 
 // LP danger: each side of the field reddens as that player's LP drains; under 1000 it beats like a heart.
 // Static gradients whose opacity changes only when LP does.
+// `lp` and `max` are [yours, opponent's] LP and starting LP.
 export function lpDanger(main, lp, max) {
   if (!main) return;
   if (!effectOn('lp')) {
@@ -110,6 +122,7 @@ export function lpDanger(main, lp, max) {
   }
 }
 // A pale "ghost" holds the old LP length and drains a beat after the bar.
+// `from` and `to` are the bar fill (0..1) before and after the hit.
 export function lpGhost(life, from, to) {
   if (!life || to >= from || prefs().reduced) return;
   life.querySelectorAll(':scope>.fx-ghost').forEach(g => g.remove());
@@ -126,11 +139,14 @@ export function lpGhost(life, from, to) {
 
 // Portraits: the turn player's rim turns gold; a hit makes it flinch, a heal makes it bob, a lethal blow
 // tips it over. Same element as the emotes anchor to, and only transforms move.
+// The duel screen's portrait element for a player (0 = you)
 const portraitOf = player =>
   document.querySelector(player ? '.duel .field-character:not(.own)' : '.duel .field-character.own');
+// Marks whose turn it is (class fx-turn)
 function portraitTurn(player) {
   for (const p of [0, 1]) portraitOf(p)?.classList.toggle('fx-turn', p === player);
 }
+// Short flinch; the tier (1-5) sets the size. Added on top of any running animation (composite: add)
 function portraitHit(player, tier) {
   const el = portraitOf(player),
     { reduced } = prefs();
@@ -174,13 +190,16 @@ function portraitKO(player) {
 // 8000; from 5000 it burns blue. All flames live in one layer behind every card on the mat, so they never
 // cover a card or its numbers. They are animated WebP images: no CSS animation, and the browser repaints
 // only each flame's box at about 9 fps. Three phase-shifted copies keep neighbours out of step.
+// BLUE_AT = ATK from which a flame is blue; MAX_AT = ATK where the flame stops growing; growth() = 0..1 size factor from 2000 ATK
 const BLUE_AT = 5000,
   MAX_AT = 8000,
   growth = atk => clamp((atk - 2000) / (MAX_AT - 2000), 0, 1);
+// Flame picture: still PNG for reduced motion / lite modes, otherwise one of three animated WebP variants at random
 const flameSrc = (blue, still) =>
   assetURL(
     `assets/effects/${blue ? 'flame-hot' : 'flame'}-${still ? 'still.png' : 'abc'[Math.floor(Math.random() * 3)] + '.webp'}`
   );
+// Creates, updates or removes the flame behind one monster zone for the given ATK (0 removes it); `zone` is the .zone element.
 function powerFlame(zone, atk) {
   const mat = zone.closest('.mat'),
     img = zone.querySelector(':scope>img'),
@@ -227,6 +246,7 @@ function powerFlame(zone, atk) {
 }
 // Layout boxes only (no transforms involved), so the field's 3D tilt is fine. Whole pixels; the flame keeps
 // the image's proportions, its rounded base hides behind the card and its tongues rise around it.
+// Positions and sizes a flame (width grows with ATK) from the card image's layout box.
 function placeBlaze(blaze, zone, img) {
   const g = growth(Number(blaze.dataset.atk)),
     w = img.offsetWidth,
@@ -258,6 +278,7 @@ addEventListener('resize', () => {
 
 // Hand over the limit: the whole hand row shakes (one animation, not one per card), harder the more cards
 // are over; the extra cards get a red rim.
+// `limit` = cards you may keep in hand at end of turn
 function handLimit(hand, limit) {
   if (!hand) return;
   const cards = [...hand.querySelectorAll(':scope>button')],
@@ -269,6 +290,7 @@ function handLimit(hand, limit) {
 }
 
 // Deck-out warning on your deck pile: amber at 10, a red pulse at 5, faster at 2.
+// `count` = cards left in your deck
 function deckWarning(pile, count) {
   if (!pile) return;
   const level = count <= 2 ? 'critical' : count <= 5 ? 'danger' : count <= 10 ? 'warn' : '';
@@ -287,6 +309,7 @@ function deckWarning(pile, count) {
 }
 
 // Once per duel render: flames, hand limit, deck warning and the turn rim.
+// Called after each duel render with the duel root element: turnPlayer is 0 or 1, deck = your deck size, handLimit = hand size limit.
 export function syncDuel(root, { turnPlayer, deck, handLimit: limit = 6 } = {}) {
   const main = root.querySelector('.duel-main');
   if (!main) return;
@@ -305,10 +328,13 @@ export function syncDuel(root, { turnPlayer, deck, handLimit: limit = 6 } = {}) 
 
 // Damage. The number grows with the amount; 1000+ adds a flash, 2000+ a shockwave; the portrait flinches.
 // Shaking the board stays with the caller (it owns the duel's shake rules).
+// Phone vibration for `ms` milliseconds through the Android app's bridge (if the vibration effect is on).
 export const buzz = ms => {
   if (effectOn('vibration')) globalThis.ShadowNative?.vibrate?.(ms);
 };
+// 1-5 size class of a damage amount (500, 1000, 2000 and 4000 are the steps)
 export const damageTier = n => (n >= 4000 ? 5 : n >= 2000 ? 4 : n >= 1000 ? 3 : n >= 500 ? 2 : 1);
+// Sizes a floating damage / heal number by its amount (log scale); heals are smaller.
 export function scaleNumber(el, amount, heal = false) {
   if (!effectOn('impact')) return;
   const tier = damageTier(amount);
@@ -320,6 +346,8 @@ export function scaleNumber(el, amount, heal = false) {
   );
 }
 // survived: the blow took that player to 0 LP but the duel goes on (duel.js zeroBlows): no KO pose and no finisher.
+// Effects for LP loss: vibration, portrait flinch / KO, flash and shockwave. `before` = LP before the hit. Returns the finisher's promise when the hit
+// kills the opponent, else null.
 export function hit(player, amount, before, survived = false) {
   const { reduced, lite, compat } = prefs(),
     tier = damageTier(amount),
@@ -360,6 +388,7 @@ export function hit(player, amount, before, survived = false) {
 // Finishers. PERFECT is a blade cut with no shake; every 1000 overkill changes the word and its show:
 // letters slam in from DEVASTATING, a flash from ANNIHILATION, shockwave rings from CATACLYSM, and each
 // word has its own voice line. Resolves when the banner is gone, so the victory screens wait for it.
+// The finisher banner words; the word is picked by overkill / 1000 (bigger overkill = later word).
 export const KILL_WORDS = [
   'OVERKILL',
   'BRUTAL',
@@ -370,7 +399,9 @@ export const KILL_WORDS = [
   'APOCALYPSE',
   'GODLIKE'
 ];
+// finishing = the running finisher's promise (null when none)
 let finishing = null;
+// Resolves when the current finisher banner is gone (immediately when none).
 export const finisherDone = () => finishing || Promise.resolve();
 export const finisherPlaying = () => !!finishing;
 // Voice lines start 200 ms after the blow, clear of the hit and coin sounds that land with it.
@@ -380,18 +411,22 @@ const VOICE_DELAY = 200;
 // tools/build_android.py), never the same one twice in a row. They are levelled to the original, so all share its gain.
 let defeatLines = ['assets/sfx/you-lose.wav'],
   lastDefeat = -1;
+// `files` = names inside assets/sfx/lose (from content.loseVoices).
 export function setDefeatVoices(files = []) {
   defeatLines = ['assets/sfx/you-lose.wav', ...files.map(f => 'assets/sfx/lose/' + f)];
   lastDefeat = -1;
 }
 // A mod opponent's own line when they win (lines.json, mod-cosmetics-ui.js) plays instead of the next defeat voice.
 let defeatOverride = null;
+// A mod opponent's win line; used once for the next defeat.
 export function overrideDefeatVoice(path) {
   defeatOverride = path || null;
 }
+// Plays a voice file after `delay` ms
 export function voiceLine(path, delay = 0) {
   return later(delay).then(() => player(path, { gain: 1.4, voice: true }));
 }
+// Plays one of the defeat voice lines (random, never the same twice in a row), or the mod override once.
 export function defeatVoice() {
   if (defeatOverride) {
     const path = defeatOverride;
@@ -406,12 +441,16 @@ export function defeatVoice() {
   later(VOICE_DELAY).then(() => player(path, { gain: 1.4, voice: true }));
 }
 // Boss monsters announce themselves during their summon animation (legendary-summon.js).
+// Summon voice assets/sfx/summon-<card id>.mp3
 export function summonVoice(code) {
   return player(`assets/sfx/summon-${code}.mp3`, { gain: 1.4, voice: true });
 }
+// Plays a boss's name voice file from assets/sfx/boss
 export function bossNameVoice(file) {
   return player(`assets/sfx/boss/${file}`, { gain: 1.4, voice: true });
 }
+// Shows the KILL_WORDS banner (or PERFECT for exact lethal); `overkill` = damage beyond the LP left. Returns a promise that resolves when it is gone.
+// With the finisher effect off only the voice line plays.
 function finisher(overkill) {
   const { reduced, lite } = prefs();
   if (!effectOn('finisher')) {
@@ -489,6 +528,7 @@ function finisher(overkill) {
       finishing = null;
     }));
 }
+// The PERFECT banner: two halves slide apart over the word, with a chime and voice line.
 function perfect(reduced, lite) {
   const banner = temp('div', 'fx-banner fx-perfect');
   banner.setAttribute('role', 'status');
@@ -559,6 +599,7 @@ function perfect(reduced, lite) {
 }
 
 // Heal: green sparkles rise from the LP bar (more for bigger heals), a green edge, and the portrait bobs.
+// Effects for LP gain.
 export function heal(player, amount) {
   portraitRevive(player);
   const { reduced, lite, compat } = prefs(),
@@ -602,6 +643,7 @@ export function heal(player, amount) {
 }
 
 // Stat change: "▲ +500 ATK" over the card, sized by the change (the counter already plays its sound).
+// Floating "+500 ATK" style text over a zone.
 export function statPop(zone, delta) {
   if (!zone?.isConnected || !delta || !effectOn('stat')) return;
   const { reduced, compat } = prefs(),
@@ -634,6 +676,7 @@ export function statPop(zone, delta) {
 }
 
 // Chain escalation: each link's badge is bigger and the field darkens toward violet; links 4+ rattle it.
+// Scales chain link `link`'s badge (inside `anchor`) and darkens the field toward violet as the chain grows.
 export function chainLink(anchor, link) {
   if (!effectOn('chain')) return;
   const { reduced, lite, compat } = prefs(),
@@ -652,6 +695,7 @@ export function chainLink(anchor, link) {
   if (link >= 4 && !reduced && !lite && !compat)
     shake(document.querySelector('.duel'), { strength: Math.min(6, link), duration: wall(200) });
 }
+// Removes the chain badges and the darkening.
 export function clearChain() {
   const tint = document.querySelector('.duel-main>.fx-chain-tint');
   if (tint) {
@@ -661,6 +705,7 @@ export function clearChain() {
 }
 
 // Summon weight: higher Levels land heavier, with dust rings, a board shake from 7 and a flash from 10.
+// Dust and shake effects for a Summon; `level` = the monster's Level.
 export function summonWeight(zone, level) {
   if (!zone || !(level >= 5) || !effectOn('summon')) return;
   const { reduced, lite, compat } = prefs(),
@@ -700,14 +745,17 @@ export function summonWeight(zone, level) {
 // Coin tally: the total counts up, then the window itself celebrates by tier, all inside the window (it
 // clips its overflow). 0-59 count and pop; 60+ a gold total and a coin burst; 150+ a glow ring and each
 // line lights up in turn; 300+ a light runs around the frame, the total turns radiant and coins cascade.
+// Size class 1-4 of a coin reward (60, 150 and 300 coins are the steps)
 export const coinTier = n => (n >= 300 ? 4 : n >= 150 ? 3 : n >= 60 ? 2 : 1);
 // Coin reward text: every reward pops up behind the window, smallest first. The window's backdrop can't sit under other
 // content, so while this runs the layer draws the same gradient and the backdrop goes clear (.reward-text-stage).
 let stopText = null;
+// Stops the coin reward text animation.
 export function stopRewardText() {
   stopText?.();
   stopText = null;
 }
+// Pops each reward line ({label: coins}) as floating text behind the window `box`, smallest first; onPop(weight) is called as each line appears.
 export function rewardText(box, rewards, onPop = () => {}) {
   stopRewardText();
   const { reduced, lite } = prefs();
@@ -783,6 +831,7 @@ export function rewardText(box, rewards, onPop = () => {}) {
     );
   });
 }
+// Celebration for the coin tally window by tier; `tally` = the tally element, `amount` = total coins.
 export function coinTally(tally, amount) {
   const total = tally?.querySelector('.reward-tally-total');
   if (!total) return;
@@ -864,6 +913,7 @@ export function coinTally(tally, amount) {
     }
   }
 }
+// Adds `n` animated coin pictures inside the window `box`, starting at the element `from`.
 function coinsInside(box, from, n, cascade) {
   const b = pageRect(box),
     f = pageRect(from),
@@ -914,6 +964,7 @@ function coinsInside(box, from, n, cascade) {
 
 // Buying: coins stream from the balance into each bought item, which lifts while a SOLD stamp slams down
 // and then fades into the shop's own sold look. Called after the shop re-renders.
+// `products` = the bought shop product elements, `balance` = the coin counter element, `prices` = what each cost.
 export function buy(products, balance, prices) {
   const { reduced } = prefs(),
     lite = prefs().lite || !effectOn('coins'),
@@ -1002,11 +1053,13 @@ export function buy(products, balance, prices) {
 const kindOf = src => (/\/relics\//.test(src) ? 'relic' : /\/(packs|decks)\//.test(src) ? 'pack' : 'card');
 let spinToken = 0,
   reelVoice = null;
+// The picture src of every shop product, in order (read before a reroll, passed to reroll() after).
 export function shopArt(root) {
   return [...root.querySelectorAll('.shop-product .product-art')].map(
     a => a.querySelector(':scope>img')?.getAttribute('src') || null
   );
 }
+// Slot-machine effect on the shop products after a reroll; `previous` = shopArt() from before the reroll.
 export function reroll(root, previous) {
   const { reduced, lite } = prefs(),
     token = ++spinToken,

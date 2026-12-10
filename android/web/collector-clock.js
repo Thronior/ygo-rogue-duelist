@@ -10,12 +10,16 @@ const esc = s =>
 export const LOW_TIME = 60000;
 // Mirrors PAUSE_RETRY in hub.mjs: how long a declined asker waits before asking again.
 export const PAUSE_RETRY = 60000;
+// m:ss for a number of ms, counting up to the next full second
 export const clockText = ms => {
   const sec = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 };
+// true once the clock is at or below LOW_TIME (compared in whole seconds so it matches the display)
 export const isLow = ms => Math.ceil(ms / 1000) * 1000 <= LOW_TIME;
 // The pause as one player sees it, or null when the server has no pauses (older Worker, Draft rooms).
+// `p` is the Worker's pause record: left[seat] pauses left, until = pause end time, ask = pending request {seat, until},
+// retryAt[seat], asks[seat], from, by = who paused, time = allowance in ms; `seat` is this player's seat.
 export function pauseInfo(p, now, seat) {
   if (!p || !Array.isArray(p.left)) return null;
   const paused = p.until != null && p.until > now,
@@ -70,6 +74,7 @@ export function pauseBar(info) {
   if (info.declined) return { key: 'declined', text: 'Your opponent declined the pause.', buttons: [] };
   return null;
 }
+// Inner HTML of the pause bar; buttons carry data-collector actions handled in collector-ui.js.
 export function pauseBarMarkup(bar) {
   return `<span class="collector-pause-text">${esc(bar.text)}</span>${bar.clock ? ` <b class="collector-pause-clock">${bar.clock}</b>` : ''}${bar.buttons.map(([label, action]) => `<button type="button" data-collector="${action}">${esc(label)}</button>`).join('')}`;
 }

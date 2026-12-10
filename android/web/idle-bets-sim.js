@@ -12,16 +12,25 @@
 //   activation (kind 1 monster, 2 spell, 4 trap) · ['p',phase] new phase (1 DP, 2 SP, 4 MP1, 8-128 BP, 256 MP2, 512 EP)
 //   · ['d',p,[values]] dice roll · ['o',p,[1 heads / 0 tails, …]] coin toss
 import { shuffleCPUDeck as shuffle } from './cpu-deck-model.js';
+// Shape version of the timeline; bump it when frames change so old recorded timelines are not replayed wrongly.
 export const TIMELINE_VERSION = 4;
+// Lua run at every start. The "SHADOW_RUN_RNG 2" line is a marker engine.js looks for to use the full expanded seed;
+// the second line switches on the anti-streak helper when the core has it.
 const NEUTRAL_PASSIVES = '-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
+// EDOPro LOCATION_MZONE, LOCATION_SZONE, LOCATION_GRAVE, LOCATION_REMOVED.
 const MZONE = 4,
   SZONE = 8,
   GRAVE = 0x10,
   REMOVED = 0x20;
 
+// Compact cells of a board row: monster [code, atk, def, position]; Spell/Trap [code, faceUp] with the code hidden (0)
+// while it is face-down; 0 for an empty zone. Position bits: 1 face-up ATK, 4 face-up DEF (so `& 5` is face-up).
 const monster = c => (c ? [c.code, c.attack | 0, c.defense | 0, c.position | 0] : 0);
 const spell = c => (c ? [c.position & 5 ? c.code : 0, c.position & 5 ? 1 : 0] : 0);
+// A card list or a plain count, as a count.
 const count = x => (Array.isArray(x) ? x.filter(Boolean).length : x | 0);
+// One player's row of a frame's board: [lp, hand, deck, grave, 5 monsters, 6 spell/trap zones, top grave card,
+// extra, banished] as described in the file header.
 export function boardRow(p, s) {
   const pl = s.players[p],
     grave = Array.isArray(pl.grave) ? pl.grave.filter(Boolean) : [];
@@ -38,6 +47,7 @@ export function boardRow(p, s) {
   ];
 }
 
+// 4 trap, 2 spell, 1 monster, from the card's TYPE bits.
 function cardKind(engine, code) {
   const t = Number(engine.data?.[Number(code)]?.type) || 0;
   return t & 4 ? 4 : t & 2 ? 2 : 1;
@@ -45,6 +55,8 @@ function cardKind(engine, code) {
 export function frameEvents(engine, visuals) {
   return events(engine, visuals);
 }
+// Turns the engine's visual events since the last step into the compact events of the header. For destruction events
+// reason bit 1 is REASON_DESTROY and 0x20 is REASON_BATTLE.
 function events(engine, visuals) {
   const out = [];
   for (const v of visuals) {
@@ -75,6 +87,7 @@ function events(engine, visuals) {
   }
   return out;
 }
+// Deep equality for two board rows (JSON compare is enough: they hold only numbers and arrays).
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // decks: [{main,extra}, {main,extra}] · seats: [{id,tier},{id,tier}] (kept for the board's labels).
@@ -100,6 +113,8 @@ export function startDuel(engine, decks, seed, { lp = [8000, 8000], passives = '
   clearTimeout(engine.replaySaveTimer);
   return state;
 }
+// Plays the whole duel with the CPU choosing every answer (engine.auto) and returns the timeline. The engine is
+// destroyed at the end; a duel that hits maxDecisions counts as a draw (winner 2, reason 3).
 export function recordDuel(
   engine,
   decks,
@@ -147,6 +162,7 @@ export function recordDuel(
 }
 
 // Win reasons worth a jackpot. 16/20/31/33 are the Exodia family, 21 Destiny Board.
+// The "kind" of a win for payouts: exodia, destiny, deckout (reason 2), special (any other card-effect win), lp.
 export const EXODIA_REASONS = [16, 20, 31, 33],
   DESTINY_REASONS = [21];
 export const winKind = t =>

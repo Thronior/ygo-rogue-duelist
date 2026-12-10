@@ -3,6 +3,7 @@
 // draws a card once per language. Until a card's picture is ready the English scan shows, and the picture replaces it
 // on screen when it lands. English does nothing here: localizedImage returns undefined at once.
 // Cost: drawing waits for idle time, one card at a time; cards asked for by a screen come before the run's deck.
+// Imported by mobile.js, which asks localizedImage(id) wherever a card picture is drawn.
 import { drawLocalizedCard } from './localized-card-art.js';
 import { cardFacesReady } from './randomized-card-art.js';
 import { currentLanguage, currentLocale, localCardText, t } from './i18n.js';
@@ -14,6 +15,8 @@ const CACHE_PREFIX = 'ygo-card-text-';
 const MAX_CACHED = 900; // pictures kept per language (~45 MB at most)
 const MAX_URLS = 300; // blob URLs held in memory
 
+// lang: language of the pictures held; generation: bumps on each language change so a picture drawn for the old
+// language is thrown away; cardOf(id): card data lookup; cache: Cache Storage for this language ('ygo-card-text-<lang>').
 let lang = 'en',
   generation = 0,
   cardOf = () => null,
@@ -22,12 +25,15 @@ let lang = 'en',
   puts = 0,
   fontsReady = null;
 const urls = new Map(); // id -> blob URL for the current language (insertion order = age)
+// failed: cards that cannot be drawn (not retried). urgent: wanted by a screen. later: the run's deck, drawn in idle time.
 const failed = new Set(),
   urgent = new Set(),
   later = new Set();
+// running: a card is being drawn; scheduled: an idle callback is already waiting.
 let running = false,
   scheduled = false;
 
+// mobile.js passes {card}: a function that returns a card's data by id.
 export function setupLocalizedCards({ card }) {
   cardOf = card;
 }
@@ -63,6 +69,7 @@ export function resetLocalizedCards() {
 
 let busy = 0; // the card being drawn now, so a screen asking again does not queue it twice
 let priority = 0; // the card the player just inspected: draw it before the collection's queue
+// Real cards only (ids under 100000000), not English, not failed, not the one being drawn now.
 const eligible = id => lang !== 'en' && id > 0 && id < 100000000 && !failed.has(id) && id !== busy;
 
 // The picture for a card, or undefined (the caller shows the English scan); schedules the picture when it is missing.
@@ -101,11 +108,13 @@ export function warmLocalizedCards(ids) {
 const idle = globalThis.requestIdleCallback
   ? (fn, timeout) => requestIdleCallback(fn, timeout ? { timeout } : undefined)
   : fn => setTimeout(fn, 60);
+// Starts the draw loop when idle. A card the player is inspecting runs at once; screen cards within 1.2 s.
 function schedule() {
   if (scheduled || running) return;
   scheduled = true;
   idle(step, priority ? 0 : urgent.size ? 1200 : 0);
 }
+// Draws one card: the inspected one, else the next urgent one, else the next of the run's deck.
 async function step() {
   scheduled = false;
   if (running) return;
@@ -129,6 +138,8 @@ async function step() {
 }
 
 // What goes on the card: translated name and text, and the type line in the same language.
+// Card type flags below are the engine's TYPE_* values: 0x1 monster, 0x20 Effect, 0x40 Fusion, 0x80 Ritual, 0x200 Spirit,
+// 0x400 Union, 0x4000 Token, 0x200000 Flip, 0x400000 Toon.
 function infoFor(c) {
   const local = localCardText(c);
   if (!local) return null;
@@ -154,12 +165,14 @@ function infoFor(c) {
     if (type & bit) parts.push(t(word));
   if (type & 0x20) parts.push(t('Effect'));
   else if (parts.length === 1) parts.push(t('Normal'));
+  // Japanese and Chinese join the type words with a full-width slash.
   const cjk = ['ja', 'zh'].includes(lang);
   return {
     kind: 'monster',
     name: local.name,
     desc: local.desc,
     line: parts.join(cjk ? '／' : '/'),
+    // Normal monsters (no effect, not Fusion/Ritual) print their text as italic flavor text.
     flavor: !(type & 0x20) && parts.length === 2 && !(type & 0xc0)
   };
 }
@@ -173,6 +186,7 @@ function hash(text) {
   return (h >>> 0).toString(36);
 }
 
+// Loads an image and resolves with it once decoded.
 const loadImage = src =>
   new Promise((ok, no) => {
     const i = new Image();
@@ -182,6 +196,8 @@ const loadImage = src =>
     i.src = src;
   });
 
+// Produces the picture for one card: from Cache Storage when present, else drawn on a canvas over the English scan
+// (assets/cards/<id>.jpg), saved to the cache and swapped into every <img> already showing the scan.
 async function make(id) {
   if (urls.has(id)) return;
   const started = generation,
@@ -192,6 +208,7 @@ async function make(id) {
     return;
   }
   await cacheReady;
+  // The key includes a hash of the text, so a corrected translation is drawn again.
   const key = `card-text/${lang}/${id}-${hash([RENDER, SCALE, info.name, info.desc, info.line].join('|'))}.jpg`;
   let blob = null;
   if (cache)
@@ -236,6 +253,7 @@ async function make(id) {
 }
 
 // Oldest cache entries go once a language holds more than MAX_CACHED pictures (keys come back oldest first).
+// Every 50 new pictures the cache is trimmed (see `puts`).
 async function trim(store) {
   const keys = await store.keys().catch(() => []);
   for (const request of keys.slice(0, Math.max(0, keys.length - MAX_CACHED)))
@@ -260,7 +278,9 @@ function forget(keep) {
 }
 // A released URL that still reaches a picture (a window drawn before a language change, say) shows the scan instead
 // of a broken image. Only image errors run this.
+// Revoked blob URL -> card id (at most 2000 are remembered).
 const released = new Map();
+// Revokes a blob URL and remembers it for the error listener below.
 function release(url, id) {
   URL.revokeObjectURL(url);
   if (released.size > 2000) released.clear();

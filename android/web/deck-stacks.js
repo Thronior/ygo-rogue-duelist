@@ -10,6 +10,7 @@ const ON_KEY = 'ygo-deck-stacks';
 // and copied over the first time.
 let settingsOf = () => null,
   saveSettings = () => {};
+// mobile.js passes the settings object getter and its save function so the choice persists in settings.json.
 export function bindStackSettings(get, save) {
   settingsOf = get;
   saveSettings = save;
@@ -21,6 +22,7 @@ const browserValue = () => {
     return false;
   }
 };
+// Whether stacking is switched on (Settings > Gameplay).
 export function stacksOn() {
   const s = settingsOf();
   if (typeof s?.deckStacks === 'boolean') return s.deckStacks;
@@ -42,6 +44,7 @@ export function setStacks(on) {
   }
 }
 
+// Stack identity: pool cards with the same id stack together, but a card with card_mods (a misprint) is its own stack.
 const keyOf = (run, i) =>
   run.card_mods && run.card_mods[i] !== undefined ? `${run.pool[i]}#${i}` : String(run.pool[i]);
 
@@ -182,6 +185,7 @@ export function applyTaps(run, selected, taps, limit = null) {
 // on every take-out, so a pause of STEADY_MS ends it; a slower tap adds as usual.
 export const STEADY_MS = 350;
 let lastOut = null;
+// Turns a quick add after a take-out into another take-out (see the note above). Returns the tap to use.
 export function steadyTap(run, tap, now = Date.now()) {
   const i = tap.index;
   if (!run?.pool || !(i >= 0 && i < run.pool.length) || tap.op === 'toggle') return tap;

@@ -4,6 +4,8 @@
 // Security (user: "make sure the chat can't be used for injecting code"): chat text is only ever data. Every field is
 // checked for type and length, only known fields are copied out of a frame, and nothing from a frame becomes an object
 // key, class, id, attribute name or URL. The text is drawn as a text node (online-chat.js).
+// Limits: CHAT_MAX/CHAT_NAME_MAX characters, CHAT_LOG messages kept, CHAT_HISTORY shown at once, CHAT_EVERY ms per message after a
+// CHAT_BURST, CHAT_FRAME_MAX characters per network frame. The rooms Worker uses the same numbers.
 export const CHAT_MAX = 200,
   CHAT_NAME_MAX = 24,
   CHAT_LOG = 50,
@@ -17,6 +19,7 @@ const ID = /^[A-Za-z0-9_-]{1,24}$/;
 // names cannot be spoofed visually. Newlines become spaces: chat is one line per message.
 const HIDDEN =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
+// Returns the text with hidden characters and extra spaces removed, cut to `max` characters; non-strings become "".
 export function cleanChat(value, max = CHAT_MAX) {
   if (typeof value !== 'string') return '';
   const text = value
@@ -47,6 +50,7 @@ export function hubChatSender(m) {
   return m.seat === undefined ? spectatorSeat(m.watch) : null;
 }
 let counter = 0;
+// Short random id (24 characters at most) for a new message; with the seat it identifies a message for de-duplication.
 export function newChatId() {
   counter = (counter + 1) % 1e6;
   return (Date.now().toString(36) + counter.toString(36) + Math.random().toString(36).slice(2, 6))
@@ -82,6 +86,7 @@ export function frameTooLarge(raw) {
   }
 }
 // Token bucket: CHAT_BURST messages at once, then one per CHAT_EVERY ms. The hub runs the same bucket per seat.
+// take() spends a token and says whether the send is allowed; wait() says how many ms until one is.
 export class ChatRate {
   constructor(every = CHAT_EVERY, burst = CHAT_BURST) {
     this.every = every;
@@ -110,9 +115,11 @@ export class ChatLog {
     this.items = [];
     this.muted = new Set();
   }
+  // True when this message was already added (retransmits are ignored).
   has(id, seat) {
     return this.items.some(m => m.id === id && m.seat === seat);
   }
+  // Adds a message and returns it, or null when it is invalid, empty, a duplicate (a pending one is then marked sent) or from a muted seat.
   add({ id, seat, text, at = Date.now(), mine = false, pending = false, team = false }) {
     if (!validChatId(id) || !validSender(seat)) return null;
     const clean = cleanChat(text);
@@ -137,6 +144,7 @@ export class ChatLog {
     if (this.items.length > this.limit) this.items.splice(0, this.items.length - this.limit);
     return item;
   }
+  // Hides this seat's messages and ignores new ones until unmuted (your own messages stay).
   mute(seat) {
     if (Number.isInteger(seat)) {
       this.muted.add(seat);
@@ -155,6 +163,7 @@ export class ChatLog {
   }
 }
 // Unread count and the once-per-10-seconds alert (a short sound and a badge pulse).
+// arrive() returns true when an alert should play (at most once per `quiet` ms).
 export class ChatUnread {
   constructor(quiet = 10000) {
     this.quiet = quiet;
@@ -175,6 +184,7 @@ export class ChatUnread {
 // channel takes replay records only, so the report is an empty replay (no decks, no responses) whose behaviourReport
 // holds the payload: {kind:'chat-report', via, room, reporter, muted, messages:[{seat,name,mine,text,at}]} as plain
 // JSON strings. multiplayer/replays/worker.mjs validate() accepts it (android/test_online_chat_nov30.mjs).
+// Builds the empty replay record that carries a chat report; the caller fills record.behaviourReport.
 export function chatReportRecord(build = '') {
   return {
     record: {

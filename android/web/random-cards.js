@@ -1,9 +1,11 @@
 // Randomized cards on the client (user, 2026-11-15): the run's cards come from random_cards.py, join the card list
 // and the duel engine, and get their picture drawn the first time it is needed (behind the hat animation, hatLoading),
 // then kept for the rest of the session so nothing is drawn twice. Until then a card shows its art donor's scan.
+// Used by mobile.js, collector-ui.js, draft-ui.js and tag-ui.js.
 import { drawRandomizedCard, donorsFor, cardFacesReady } from './randomized-card-art.js';
 import { keepEnglish, onRandomText, randomCardText, currentLanguage, currentLocale, t } from './i18n.js';
 
+// The pseudo pack the shop and packs window show for Random Pack; its cards are not in data/packs.json (they are made per run).
 export const RANDOM_PACK = {
   id: 'RANDOM-PACK',
   name: 'Random Pack',
@@ -18,6 +20,7 @@ export const RANDOM_PACK = {
 };
 export const RANDOM_PACK_TEXT =
   'Nine randomized cards: new names, art, stats and effects, made for you when you open it. Randomized cards last for this run only.';
+// Randomized card ids live in 191,000,000-200,999,999 (random_cards.py): run cards below 199,000,000, Draft Duels cards above.
 export const isRandomCard = id => {
   const n = Number(id);
   return n >= 191000000 && n < 201000000;
@@ -78,6 +81,7 @@ function clearRandomCards() {
   runKey = '';
 }
 
+// Swaps the run's randomized cards into content.cards, cardsById and cardImages (donor art until drawn).
 function installRandomCards(list) {
   const { content, cardsById, cardImages } = ctx;
   realCards ??= content.cards.filter(c => c.id < 100000000);
@@ -129,6 +133,7 @@ export function addDraftRandomCards(list) {
 }
 
 // Before a duel starts: the engine learns the randomized cards' data and scripts (randomizer.lua is in scripts.json).
+// Extra: card.data.race is a BigInt in the engine, and each card's Lua is stored as c<id>.lua.
 export function prepareEngine(engine) {
   for (const [id, { card, script }] of entries) {
     engine.cards.set(id, card);
@@ -145,6 +150,8 @@ const loadImage = src =>
     i.src = src;
   });
 
+// Draws one card's picture on a canvas from a donor frame, art and orb picture plus the card text, and stores it as a
+// blob URL. Skips the result if the run changed meanwhile (generation).
 async function drawOne(id) {
   const x = entries.get(id),
     started = generation;
@@ -229,6 +236,7 @@ export function drawRandomCards(ids) {
   return Promise.all(jobs);
 }
 
+// True when some of these ids are randomized cards without a picture yet (callers then show the hat loader).
 export const needsDrawing = ids =>
   ids.some(id => isRandomCard(id) && entries.has(Number(id)) && !drawn.has(Number(id)));
 
@@ -283,6 +291,7 @@ export async function hatLoading(work, { minimum = 1000, title = '' } = {}) {
     }, 220);
   }
 }
+// Styles of the hat loader, added to <head> once; class names rh-* belong to it alone.
 const HAT_CSS = `.random-hat-loader{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;color:inherit;background:radial-gradient(circle at 50% 46%,#2a1a6ef2,#07051afa 70%);animation:rh-in .18s ease-out}
 .random-hat-loader[open]{display:grid;place-items:center}
 .random-hat-loader::backdrop{background:transparent}

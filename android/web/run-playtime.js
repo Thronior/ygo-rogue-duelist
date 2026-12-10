@@ -3,6 +3,7 @@
 // "Active hours played" (global-stats.js): only while the page is visible and the player touched, clicked or typed in the
 // last 2 minutes (a controller press counts too). The seconds wait in localStorage under the run's id and go to the campaign with each finished duel
 // (mobile.js 'finish'), which adds them to run.active_seconds; the run card shows that. One timer every 15 seconds.
+// KEY is localStorage {id, seconds}: the run's waiting seconds (save data, keep the name). TICK = timer period in ms; IDLE = ms without input before time stops counting.
 const KEY = 'ygo-run-active-seconds-v1',
   TICK = 15000,
   IDLE = 120000;
@@ -21,6 +22,7 @@ export function tickSeconds({ now, previous, input, hidden }) {
   if (hidden || now - input >= IDLE) return 0;
   return Math.max(0, Math.min((TICK * 2) / 1000, Math.floor((now - previous) / 1000)));
 }
+// Adds seconds to the waiting total of run `id` (starts over when the stored id is another run).
 export function addRunSeconds(id, seconds, storage = localStorage) {
   if (!id || !(seconds > 0)) return;
   const v = read(storage);
@@ -28,6 +30,7 @@ export function addRunSeconds(id, seconds, storage = localStorage) {
     storage.setItem(KEY, JSON.stringify({ id, seconds: (v?.id === id ? v.seconds : 0) + seconds }));
   } catch {}
 }
+// Whole seconds waiting for run `id` (0 for another run).
 export function pendingRunSeconds(id, storage = localStorage) {
   const v = read(storage);
   return id && v?.id === id ? Math.floor(v.seconds) : 0;
@@ -42,6 +45,7 @@ export function clearRunSeconds(id, seconds, storage = localStorage) {
 }
 // currentRun() gives the id of the run being played, or null (title screen, finished run, tutorial, sandbox).
 let started = false;
+// Starts the counter once; called by mobile.js at startup.
 export function startRunPlaytime(currentRun) {
   if (started || typeof document === 'undefined') return;
   started = true;

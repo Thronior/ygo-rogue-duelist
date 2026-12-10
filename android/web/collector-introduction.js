@@ -1,3 +1,4 @@
+// Introduction text for Ultimate Collector. Imported by collector-ui.js and mobile.js.
 /** Shared introduction for the empty Collector roster and the tutorial. */
 export const collectorIntroduction = Object.freeze({
   title: 'Ultimate Collector',
@@ -33,6 +34,7 @@ export const collectorIntroduction = Object.freeze({
     ]
   ]
 });
+// Collapsible panels, the first open. The 4th panel gets the reward style, the 5th the danger style (classes in mobile.css).
 export function collectorIntroductionMarkup() {
   return `<div class="collector-introduction">${collectorIntroduction.sections.map(([title, text], index) => `<details class="collector-guide-panel ${index === 4 ? 'collector-guide-danger' : index === 3 ? 'collector-guide-reward' : ''}" ${index === 0 ? 'open' : ''}><summary><span class="collector-guide-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><span class="collector-guide-title">${title}</span><svg class="collector-guide-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="collector-guide-body"><p>${text}</p></div></details>`).join('')}</div>`;
 }
@@ -40,6 +42,7 @@ export function collectorIntroductionMarkup() {
 export function hasSurvivingCollectors(duelists = []) {
   return duelists.some(duelist => duelist && duelist.status === 'alive');
 }
+// "roster" while any duelist is alive, otherwise "introduction".
 export function collectorLanding(duelists = []) {
   return hasSurvivingCollectors(duelists) ? 'roster' : 'introduction';
 }

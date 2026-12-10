@@ -1,6 +1,7 @@
 // ZIP files for mods (docs/modding/DESIGN.md, 2026-12-01). Read and written with the browser's own
 // (De)CompressionStream, so the game ships no archive library. Only what mods need: stored and deflated entries, no
 // ZIP64, no encryption.
+// Lookup table for the CRC-32 (polynomial 0xEDB88320) that every ZIP entry stores
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -10,17 +11,21 @@ const CRC_TABLE = (() => {
   }
   return t;
 })();
+// CRC-32 of the bytes, as an unsigned number
 export function crc32(bytes) {
   let c = 0xffffffff;
   for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
+// Runs bytes through a (De)CompressionStream and returns the result
 const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+// Limits for one mod ZIP: 256 MB unpacked, 20000 files
 export const MAX_MOD_BYTES = 256 * 1024 * 1024,
   MAX_MOD_FILES = 20000;
 
 // A path inside a mod: forward slashes, no leading slash, no "." or ".." parts, no drive letters.
+// Normalises a ZIP entry name; returns null for a path that tries to leave the mod folder or has characters Windows forbids.
 export function cleanPath(name) {
   const parts = String(name)
     .replace(/\\/g, '/')
@@ -38,11 +43,13 @@ export function cleanPath(name) {
 // - text files saved as UTF-16 ("Unicode" in Notepad) or with a UTF-8 BOM are turned into plain UTF-8.
 const JUNK = /(^|\/)(__MACOSX\/|\.DS_Store$|\._[^/]*$|Thumbs\.db$|desktop\.ini$|\.git\/)/i,
   TEXT = /\.(json|ydk|lua|js|mjs|py|css|md|txt)$/i;
+// Starting bytes of archives players mistake for a ZIP, to give a clear error
 const NOT_ZIP = [
   [[0x52, 0x61, 0x72, 0x21], 'a RAR archive'],
   [[0x37, 0x7a, 0xbc, 0xaf], 'a 7z archive'],
   [[0x1f, 0x8b], 'a .gz/.tar.gz archive']
 ];
+// Turns UTF-8 with a BOM, or UTF-16 text, into plain UTF-8 bytes
 function plainText(data) {
   if (data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf) return data.slice(3);
   const le = data[0] === 0xff && data[1] === 0xfe,
@@ -50,6 +57,7 @@ function plainText(data) {
   if (!le && !be) return data;
   return new TextEncoder().encode(new TextDecoder(le ? 'utf-16le' : 'utf-16be').decode(data.subarray(2)));
 }
+// Cleans a hand-made ZIP as described above and returns the file map: removes junk files, finds mod.json inside a folder, fixes text encodings.
 function tidy(files) {
   for (const k of [...files.keys()]) if (JUNK.test(k)) files.delete(k);
   const top = k => {
@@ -81,6 +89,8 @@ function tidy(files) {
   return files;
 }
 // options (the Mod Maker's card import, Dec 10): maxFiles, and keep(name) to skip files it has no use for.
+// Reads the central directory (EOCD signature 0x06054b50, entry 0x02014b50, local header 0x04034b50), checks size limits and the CRC of each file,
+// and inflates deflated entries (method 8; method 0 = stored).
 export async function readZip(input, { maxFiles = MAX_MOD_FILES, keep = null } = {}) {
   const bytes =
     input instanceof Uint8Array ? input : new Uint8Array(input instanceof Blob ? await input.arrayBuffer() : input);
@@ -162,8 +172,10 @@ export async function readZip(input, { maxFiles = MAX_MOD_FILES, keep = null } =
   return tidy(files);
 }
 
+// File types that are already compressed, so they are stored without deflating
 const STORED = /\.(jpe?g|png|webp|gif|m4a|mp3|ogg|mp4|webm|zip|gz)$/i;
 // entries: Map or object of path -> Uint8Array | string. Returns a Blob (application/zip).
+// Builds a ZIP Blob. Names are written as UTF-8 (flag 0x800); small and already-compressed files are stored.
 export async function writeZip(entries) {
   const list = entries instanceof Map ? [...entries] : Object.entries(entries),
     encoder = new TextEncoder(),

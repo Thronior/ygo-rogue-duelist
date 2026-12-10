@@ -1,6 +1,7 @@
 // "★ All" (itch.io request; user 2026-11-22): one small menu that marks every card the editor currently shows, all pages,
 // Yes, No or none, after an inline confirm with the count. Used by the Character settings marks editor and the solo deck
 // editor. A <details> menu: opening it needs no handler, and nothing runs until a choice is confirmed.
+// Rows of [mark value, symbol, button label, confirm text]. Mark values are the card mark codes: 1 = Yes, -1 = No, 0 = cleared.
 const CHOICES = [
   [1, '★', 'Mark Yes', 'Mark {0} cards Yes?'],
   [-1, '✕', 'Mark No', 'Mark {0} cards No?'],

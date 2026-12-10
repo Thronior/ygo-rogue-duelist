@@ -5,6 +5,7 @@
 // opened, with the frozen tallies in survey-results.json). The bell window keeps a card for it.
 import { currentLocale } from './i18n.js';
 export const SURVEY_ID = '10k-2026';
+// localStorage keys: SEEN = results popup shown once (value 1), QUIZ = the saved quiz result {score, ...}. Save data: keep the names.
 const SEEN = 'ygo-survey-10k-results-seen',
   QUIZ = 'ygo-survey-10k-quiz';
 // The old survey's keys: an unsent answer or a half-done draft can never be sent now.
@@ -44,6 +45,7 @@ export function initSurvey(dialog, content, gameHooks = {}) {
     for (const k of OLD) write(k, null);
   }
 }
+// The saved quiz result, or null.
 export const quizResult = () => read(QUIZ);
 // The card at the top of the bell window.
 export function surveyBanner() {
@@ -54,9 +56,11 @@ export function surveyBanner() {
 // Once per player, on the main menu when nothing else is open. It counts as seen only when the player closes it or
 // presses a button, so the new version's patch notes (or a notice queued behind them) never push it away for good.
 let retryCanShow = null;
+// Remembers the "can the popup show now?" check so it can be tried again after another window closes.
 export function queueSurvey(canShow) {
   retryCanShow = canShow;
 }
+// Opens the thank-you popup if it was never seen and canShow() allows it; returns whether it opened.
 export function maybeShowSurvey(canShow) {
   retryCanShow = canShow;
   if (!dialogFn || !contentRef || read(SEEN) || !canShow()) return false;
@@ -78,6 +82,7 @@ function onClose() {
     }, 450);
 }
 let loading = null;
+// Handles the [data-survey] buttons: loads survey-results.js on first use and opens the quiz or the full results.
 function onClick(e) {
   const el = e.target.closest?.('[data-survey]');
   if (!el || !modal.contains(el)) return;

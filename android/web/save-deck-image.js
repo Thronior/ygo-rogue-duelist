@@ -1,3 +1,7 @@
+// Saves a rendered deck picture (a PNG blob) for the player. Imported by cloud-save-ui.js, cpu-deck-editor.js and
+// run-card.js.
+// Returns a message to show the player. Android: hands the PNG (as base64) to the native ShadowNative.saveDeckImage,
+// which opens the system save window. Browser: starts an ordinary file download. The file name keeps only safe characters.
 export async function saveDeckImage(blob, title) {
   const name = (title || 'Deck').replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 80) + '.png';
   if (globalThis.ShadowNative?.saveDeckImage) {
@@ -18,6 +22,7 @@ export async function saveDeckImage(blob, title) {
   document.body.append(a);
   a.click();
   a.remove();
+  // Free the blob URL once the download has had time to start.
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   return 'Image download started.';
 }

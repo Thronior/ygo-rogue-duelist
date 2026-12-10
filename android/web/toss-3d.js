@@ -1,5 +1,8 @@
+// The 3D coin and dice toss animation. Imported by collector-ui.js, duel-presentation.js and mobile.js (and a test).
 // Presentation only: results always come from the duel/room, never from this module.
+// Pip positions of each die face (1-6) on a 3x3 grid, numbered 1-9 left to right, top to bottom.
 const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
+// faceAngles[i]: where face i sits on the cube. resultAngles[i]: the opposite turn, which brings that face to the front.
 const faceAngles = [
   'rotateY(0deg)',
   'rotateY(90deg)',
@@ -16,6 +19,7 @@ const resultAngles = [
   'rotateY(90deg)',
   'rotateY(180deg)'
 ];
+// The toss CSS is injected once, on first use.
 function ensureStyles() {
   if (document.getElementById('toss-3d-styles')) return;
   const style = document.createElement('style');
@@ -46,6 +50,8 @@ function ensureStyles() {
   document.head.append(style);
 }
 // owners (flag Dec 8): one caption per die/coin saying whose toss it is (Dice Jar rolls one die per player).
+// HTML for a row of dice or coins. kind is "coin" (results are true for heads) or "dice" (1-6). Without `rolling` the
+// objects rest showing their result.
 export function toss3DMarkup(kind, results, { rolling = false, owners = null } = {}) {
   ensureStyles();
   return `<div class="toss3d-row ${rolling ? 'rolling' : ''}" role="status" aria-label="${rolling ? (kind === 'coin' ? 'Flipping coins' : 'Rolling dice') : 'Results'}">${results
@@ -65,6 +71,8 @@ export function toss3DMarkup(kind, results, { rolling = false, owners = null } =
     })
     .join('')}</div>`;
 }
+// Shows the toss over `field`, spins, settles on the results, holds a moment, then removes itself. Resolves early if
+// active() turns false. `wait` and `sound` can be replaced by tests. With reduced motion the spin is skipped.
 export async function play3DToss(
   field,
   kind,
@@ -141,7 +149,9 @@ export async function play3DToss(
 }
 // flag Dec 8: whose die it is. A card that rolls one die per player (Dice Jar) sends two tosses back to back; the second
 // one is drawn with the first (pair) so both land together. Player 0 is always the viewer's side.
+// Caption for who the toss belongs to (player 0 is the viewer).
 export const tossOwner = player => (player === 0 ? 'You' : player === 1 ? 'Opponent' : '');
+// The next queued toss if it is the other player's die from the same card, else null.
 export function tossPair(cue, next = []) {
   const n = next[0];
   return cue?.kind === 'dice' &&

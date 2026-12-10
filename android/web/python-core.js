@@ -5,8 +5,10 @@ import { loadPyodide } from './pyodide/pyodide.mjs';
 import { asciiTimeZoneNames, prepareStdlib } from './boot-diagnostics.js';
 import { installMemfsRenameCleanup } from './memfs-cleanup.js';
 
+// Save files live in the in-memory file system here; the page copies them to localStorage / the cloud.
 const SAVES = '/game/saves';
 // The Linux app's ygo:// responses have no Content-Type, which WebAssembly.instantiateStreaming refuses (see mobile.js).
+// Makes WebAssembly.instantiate/compileStreaming read the bytes first, once.
 function wasmFromBytes() {
   const W = globalThis.WebAssembly;
   if (!W || W.__fromBytes) return;
@@ -18,9 +20,12 @@ function wasmFromBytes() {
 
 // stderr(line): Python's own output lines (the boot error screen shows the last ones). remember(key,value): what
 // prepareStdlib stores in localStorage, which a worker does not have.
+// Builds the Python runner. Used by python-worker.js (normal) and python-host.js (fallback on the page).
 export function pythonCore({ stderr = line => console.warn(line), remember = () => {} } = {}) {
+  // warmStep: next warm-up slice; -1 once warm-up is finished or not available.
   let py = null,
     warmStep = 0;
+  // Writes a file into Pyodide's file system, creating the folders.
   const write = (path, text) => {
     if (path.includes('/')) py.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
     py.FS.writeFile(path, text);
@@ -52,6 +57,7 @@ export function pythonCore({ stderr = line => console.warn(line), remember = () 
     files(files) {
       for (const [name, text] of Object.entries(files)) write('/game/' + name, text);
     },
+    // Puts stored save files back (only safe file names ending in .json or .bak).
     restoreSaves(saved) {
       for (const [name, text] of Object.entries(saved))
         if (/^[\w-]+\.(json|bak)$/.test(name)) py.FS.writeFile(SAVES + '/' + name, text);

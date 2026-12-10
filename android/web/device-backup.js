@@ -1,7 +1,14 @@
+// Cloud save: the encrypted backup of the player's save files (and a few extra localStorage items) on the rooms Worker's
+// /backup/ route, plus the recovery-file import. Used by mobile.js, idle-bets-cloud.js (shares the code and
+// encryption) and idle-bets-link.js. Every localStorage key named below is save data: the names must stay.
 import { replayVersion } from './replay-version.js';
 import { quotaExhausted, retryLater, pauseForQuota, quotaPausedUntil, clearQuotaPause } from './quota-pause.js';
+// The Worker refuses a second save of one code within 20 seconds, so 21 s is the shortest gap used after an upload.
 const SERVER_GAP = 21000;
+// localStorage key; 'true' once the player has turned cloud saves on.
 const OPT_IN = 'ygo-cloud-saves-enabled';
+// True when the profile holds progress a player would miss (an unlocked id other than 0 and 1, a completed challenge
+// level, or one of the unlock flags).
 export function hasEarnedUnlock(profile) {
   return (
     (profile.unlocked || []).some(id => Number(id) !== 0 && Number(id) !== 1) ||
@@ -14,11 +21,14 @@ export function hasEarnedUnlock(profile) {
 // LEGACY is the pre-v0.2.10 unencrypted backup identity; it is only read to delete that backup after migrating.
 // Shadow Betting's save (idle-bets-model.js SAVE_KEY) rides along in the cloud save (user, 2026-11-29). A backup without it
 // leaves this device's minigame progress alone when restored.
+// EXTRAS: the extra localStorage items stored beside the save files (global stats, CPU deck suggestions and Shadow Betting).
 const LEGACY = 'ygo-device-backup-v1',
   DUEL_BETS_SAVE = 'ygo-duel-bets-v1',
   EXTRAS = ['ygo-global-stats-v1', 'cpu-deck-suggestions-v1', DUEL_BETS_SAVE];
 export const NOT_UPLOADED =
   "This is this device's own code, and its save has not reached the cloud yet. Stay online for a minute, then try again.";
+// This device's cloud code, the last sync state ({updatedAt}), a "show the code" notice and the hash of the last save
+// both sides agreed on (SENT).
 const CODE = 'ygo-cloud-save-code-v1',
   STATE = 'ygo-cloud-save-state-v1',
   NOTICE = 'ygo-cloud-save-code-notice',
@@ -29,6 +39,7 @@ const CODE = 'ygo-cloud-save-code-v1',
 const PENDING = 'ygo-cloud-save-pending-v1',
   REPLACED = 'ygo-cloud-save-replaced-v1',
   LOCAL_AT = 'ygo-save-changed-at';
+// Records when this device's save last changed (the time used to say which save is newer in the sync window).
 export function noteLocalSave(storage = localStorage, now = Date.now()) {
   try {
     storage.setItem(LOCAL_AT, String(now));
@@ -97,6 +108,7 @@ export function storeWithRoom(storage, key, text) {
 }
 // What decides whether a save is worth re-sending (2026-11-11): the save files and extras, minus the play-time
 // counter that ticks every minute. Kept on the device, so restarting the app does not force an upload.
+// Decides whether a save changed: the files and extras as one string, without the play-time counters.
 export function backupFingerprint(backup) {
   const extras = { ...backup.extras };
   if (extras['ygo-global-stats-v1']) {
@@ -115,20 +127,24 @@ export function backupFingerprint(backup) {
 // files and the game makes new .bak copies on its next save, so they are not uploaded (about half the size).
 // The device link (device-sync.json) belongs to this device: a backup restored elsewhere must not move that device to this
 // one's link, or unlink it (Sir Renity, 2026-11-26).
+// The files that go into a backup (see the note above).
 export const backupFiles = files =>
   Object.fromEntries(Object.entries(files).filter(([name]) => !name.endsWith('.bak') && name !== 'device-sync.json'));
 
 // Cloud save code (2026-10-29): 10 characters without look-alikes (no 0/O, 1/I/L), shown as K7QXM-4TB9R.
 // PBKDF2 turns it into an AES-GCM key, a lookup id and a write password. The save is encrypted on the device,
 // so the server only ever holds the id, a hash of the password and ciphertext.
+// 31 characters, so a random byte below 248 (31 x 8) maps without bias; SALT and ROUNDS are for PBKDF2.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   SALT = 'ygo-rogue-cloud-save-v1',
   ROUNDS = 200000;
+// A random code in the form XXXXX-XXXXX.
 export function newCloudCode(random = n => crypto.getRandomValues(new Uint8Array(n))) {
   let out = '';
   while (out.length < 10) for (const b of random(16)) if (b < 248 && out.length < 10) out += ALPHABET[b % 31];
   return out.slice(0, 5) + '-' + out.slice(5);
 }
+// The code in its XXXXX-XXXXX form, or null when the text is not a valid code.
 export function normalizeCloudCode(text) {
   const raw = String(text ?? '')
     .toUpperCase()
@@ -136,6 +152,7 @@ export function normalizeCloudCode(text) {
   return raw.length === 10 && [...raw].every(c => ALPHABET.includes(c)) ? raw.slice(0, 5) + '-' + raw.slice(5) : null;
 }
 const hexOf = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+// Chunks of 32768 bytes keep String.fromCharCode within the argument limit.
 const toBase64 = bytes => {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -146,6 +163,7 @@ const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 // Key stretching runs once per code per session (about a tenth of a second on a phone).
 const keyCache = new Map();
+// Cached per code. Returns { key, id, auth }: the AES-GCM key, the lookup id and the write password (hex).
 export function cloudKeys(code) {
   const normal = normalizeCloudCode(code);
   if (!normal) return Promise.reject(Error('Enter your 10-character cloud save code, like K7QXM-4TB9R.'));
@@ -179,6 +197,7 @@ export function cloudKeys(code) {
     );
   return keyCache.get(normal);
 }
+// Blob format: "ygo1" + 'g' (gzip) or 'n' (none) + "." + base64 iv + "." + base64 ciphertext. openSave only accepts this shape.
 export async function sealSave(code, backup) {
   const { key } = await cloudKeys(code);
   let data = new TextEncoder().encode(JSON.stringify(backup)),
@@ -191,6 +210,7 @@ export async function sealSave(code, backup) {
     sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
   return `ygo1${flag}.${toBase64(iv)}.${toBase64(sealed)}`;
 }
+// Reverses sealSave. A wrong code fails the decryption and gives "This code does not open that cloud save."
 export async function openSave(code, blob) {
   const m = /^ygo1([gn])\.([A-Za-z0-9+/]+=*)\.([A-Za-z0-9+/]+=*)$/.exec(blob || '');
   if (!m) throw Error('This cloud save could not be read.');
@@ -210,6 +230,7 @@ export async function openSave(code, blob) {
   }
   return JSON.parse(new TextDecoder().decode(data));
 }
+// profile.json may be wrapped as { payload }; this returns the profile itself, or {} when unreadable.
 const unwrap = text => {
   try {
     const v = JSON.parse(text || '{}');
@@ -250,6 +271,7 @@ const worthSaving = files =>
     hasEarnedUnlock(unwrap(files['profile.json'])) ||
     Number(unwrap(files['profile.json']).runs) > 0);
 
+// Checks a recovery file ({format, backup: {schema 1, files, extras}}) before anything is written; only known extras.
 export function validateRecovery(value) {
   if (value?.format !== 'ygo-device-recovery-v1' || value.backup?.schema !== 1)
     throw Error('Choose a save file exported from the game.');
@@ -274,6 +296,9 @@ export function validateRecovery(value) {
   }
   return { files, extras };
 }
+// Builds the cloud save client; everything it touches (storage, network, clock, timers) can be replaced for tests.
+// `enabled` is false on localhost. Methods: queue(text) (a save is waiting), uploadNow, saveNow, pageHidden, status,
+// fetchSave, adopt, setSyncHandler, replaced/openReplaced (the kept copy of a replaced save), deleteCloud, destroy.
 export function createBackupClient({
   storage = localStorage,
   online = () => navigator.onLine,
@@ -828,6 +853,7 @@ export function createBackupClient({
     }
   };
 }
+// The one client the game uses.
 export const deviceBackup = createBackupClient();
 window.addEventListener('online', () => deviceBackup.wake());
 document.addEventListener('visibilitychange', () => {
@@ -838,6 +864,7 @@ window.addEventListener('pagehide', () => deviceBackup.pageHidden());
 
 // Players' own save files (2026-11-14): the browser's "Export save" backup is a plain map of save files. It is wrapped
 // as a recovery that leaves this device's stats alone; admin recovery files pass through unchanged.
+// Accepts a recovery file as is, or wraps a plain exported save map ("Export save") as one.
 export function recoveryFromFile(value) {
   if (value?.format) return value;
   if (!value || typeof value !== 'object' || Array.isArray(value) || !value['profile.json'])

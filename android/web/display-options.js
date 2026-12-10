@@ -1,3 +1,6 @@
+// The Display settings applied to the page: Reduce Motion, Text Size, UI Scale, deck grid columns, duel theme (Look),
+// FPS cap and notch space. Imported by mobile.js (applyDisplayOptions on every settings change) and mod-cosmetics-ui.js
+// (registers mod Looks); index.html loads it early because it replaces window.matchMedia on import.
 import { setPixelArt } from './pixel-art.js';
 // Settings → Display. Must load before any module that asks about reduced motion.
 // Reduce Motion stands in for the device setting, so the existing motion checks in code and CSS need no second path.
@@ -7,6 +10,8 @@ const REDUCED = /prefers-reduced-motion:\s*reduce/,
   deviceMatchMedia = window.matchMedia.bind(window),
   original = new WeakMap();
 let reduceMotion = false;
+// Replaces matchMedia so any "prefers-reduced-motion: reduce" query reports the game's own setting instead of the
+// device's. Other queries pass through.
 window.matchMedia = query => {
   const device = deviceMatchMedia(query);
   if (!REDUCED.test(query)) return device;
@@ -82,6 +87,7 @@ function findTextRules(rules, out) {
   }
   return out;
 }
+// Walks every stylesheet once and returns all scalable font sizes (see findTextRules).
 function collectText() {
   const out = [];
   for (const sheet of document.styleSheets) {
@@ -91,6 +97,7 @@ function collectText() {
   }
   return out;
 }
+// Switches Text Size scaling on or off by rewriting the collected rules.
 function scaleText(on) {
   if (on === textScaled) return;
   textScaled = on;
@@ -102,12 +109,15 @@ function scaleText(on) {
 // scale leaves 100% (and a probe shows the browser does that), every vh/vw/dvh/vmin... in the stylesheets becomes
 // calc(value / --ui-scale), the same one-time walk as Text Size. Auto keeps 100% up to a 2600-pixel-wide window and
 // grows with wider ones (a 4K screen at 100% Windows scaling gets 200%).
+// UI Scale setting range in percent (0 stored = Auto).
 export const UI_SCALE_MIN = 50,
   UI_SCALE_MAX = 200;
+// Auto UI Scale: 100% up to 2600 px wide (or 1300 px high), above that grows in 5% steps relative to a 1920x1080 window.
 export const autoUiScale = () =>
   innerWidth <= 2600 || innerHeight <= 1300
     ? 100
     : Math.min(UI_SCALE_MAX, Math.max(100, Math.floor(Math.min(innerWidth / 1920, innerHeight / 1080) * 20) * 5));
+// A saved UI Scale as 50-200 in steps of 5, or 0 for Auto (also for a missing or too small value).
 export const uiScaleValue = value =>
   Number(value) >= UI_SCALE_MIN ? Math.min(UI_SCALE_MAX, Math.round(Number(value) / 5) * 5) : 0;
 const VIEWPORT = /(-?\d*\.?\d+)(dvh|svh|lvh|vh|dvw|svw|lvw|vw|vmin|vmax)\b/g,
@@ -117,6 +127,7 @@ let viewportFixed = false,
   zoomsViewport = null,
   uiAuto = false,
   appliedScale = 1;
+// Divides vh/vw units by --ui-scale once the page is zoomed (see the UI Scale note above).
 const fitViewport = value => (viewportFixed ? value.replace(VIEWPORT, 'calc($1$2 / var(--ui-scale,1))') : value);
 // Every other declaration with a viewport unit; font sizes that Text Size scales are already in textRules.
 function findViewportRules(rules, out, skip) {
@@ -133,6 +144,7 @@ function findViewportRules(rules, out, skip) {
   }
   return out;
 }
+// Rewrites every collected rule from its original value with the current Text Size and viewport fix.
 function restyle() {
   for (const [style, prop, value, priority] of textRules || []) {
     const v = fitViewport(value);
@@ -141,6 +153,7 @@ function restyle() {
   for (const [style, prop, value, priority] of viewportRules || [])
     style.setProperty(prop, fitViewport(value), priority);
 }
+// Collects and rewrites viewport-unit declarations the first time the UI is zoomed.
 function fixViewport(on) {
   if (on === viewportFixed) return;
   viewportFixed = on;
@@ -177,6 +190,7 @@ function zoomStretchesViewport() {
   probe.remove();
   return (zoomsViewport = plain > 0 && zoomed > plain * 1.5);
 }
+// Sets --ui-scale and the CSS zoom. 0 means Auto, which also follows window resizes.
 function applyUiScale(setting) {
   const value = uiScaleValue(setting);
   uiAuto = !value;
@@ -194,6 +208,7 @@ function applyUiScale(setting) {
 addEventListener('resize', () => {
   if (uiAuto) applyUiScale(0);
 });
+// Deck grid column range; below the minimum the automatic grid is used.
 export const DECK_COLUMNS_MIN = 3,
   DECK_COLUMNS_MAX = 20;
 // '' is the default look; storage.py keeps the same list.
@@ -210,6 +225,7 @@ export const DUEL_THEMES = [
 // the game's Looks (base) and sets its own colours and pictures when chosen (apply) and takes them off again (remove).
 const MOD_LOOKS = new Map();
 let modLookOn = null;
+// Adds a mod Look to the theme list (ignored if the id exists). `look` = {base, apply(), remove(), preview?}.
 export function registerDuelLook(id, name, look) {
   if (MOD_LOOKS.has(id)) return;
   MOD_LOOKS.set(id, look);
@@ -220,6 +236,8 @@ export const duelLookPreview = id => {
   const look = MOD_LOOKS.get(id);
   return look?.preview || `assets/ui/duel-looks/${(look ? look.base : id) || 'default'}.webp`;
 };
+// Applies the display settings from state.settings. Safe to call repeatedly: only changes are rewritten. `fpsCap` goes
+// to globalThis.frameCap (the frame limiter); the duel theme becomes <html data-duel-theme>.
 export function applyDisplayOptions({
   reduceMotion: reduce = false,
   textSize = 100,

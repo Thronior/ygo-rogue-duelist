@@ -1,17 +1,23 @@
+// The CPU deck editor ("Deck editor" in Watch CPU duel / Free Duels): edit a CPU opponent's deck or build a custom one,
+// export it as picture and text, and use it for a test duel. Created by cpu-viewer.js; tests: test_cpu_deck_editor_open.mjs,
+// test_deck_editor_scroll.mjs, test_discord_dec1.mjs. Drafts are local to this device and never change the game's decks.
 import { playUISound } from './ui-sounds.js';
 import { isRandomId } from './collector-rules.js';
 import { cloneDeck, fingerprint, deckIssues, textDeck, compareCards } from './cpu-deck-model.js';
 import { saveDeckImage } from './save-deck-image.js';
 import { renderDeckImage } from './deck-image.js';
 import { openSearch, matchesSearch } from './card-search.js';
+// Escapes text for the HTML strings below.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// localStorage key (saved data, the name must stay) holding {<row key>: {title, source, deck: {main, extra}}}.
 const KEY = 'cpu-deck-suggestions-v1';
 // Saved drafts (local only): custom decks under 'custom:<time>', edited character decks under '<character id>:<label>'.
 // Also read by the Watch CPU duel screen's "My decks" tab (Discord, Nori, 2026-11-22). Throws when storage is unreadable.
+// (Returns only entries whose shape is valid: a title and main/extra card-id lists.)
 export function loadSavedCPUDecks() {
   const saved = {},
     raw = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -36,7 +42,11 @@ export function deleteSavedCPUDeck(key) {
   localStorage.setItem(KEY, JSON.stringify(raw));
   return true;
 }
+// Longest deck name in characters.
 const NAME_LIMIT = 40;
+// root: the element to render into. content: the game content (cards, cpuDecks, characters). inspect(id): opens a card
+// window. onBack/onExit: leave the editor (back one step / to the menu). onTestDeck(deck, title, label): starts a test
+// duel with this deck; testLabel overrides the button text, false hides it. Call destroy() when leaving.
 export class CPUDeckEditor {
   constructor({ root, content, inspect, onBack, onExit, onTestDeck, testLabel }) {
     // CPU decks use real cards only (Discord, 2026-11-17). Keep this comment on its own line: in v0.2.37 it shared the line
@@ -44,6 +54,7 @@ export class CPUDeckEditor {
     Object.assign(this, { root, content, inspect, onBack, onExit, onTestDeck, testLabel });
     this.cards = content.cards.filter(c => !isRandomId(c.id));
     this.by = new Map(this.cards.map(c => [c.id, c]));
+    // rows: one per editable deck {key, title, label, original}: CPU decks have key "<character id>:<label>", custom decks "custom:<time>".
     this.rows = [];
     for (const [id, decks] of Object.entries(content.cpuDecks))
       for (const d of decks)
@@ -84,6 +95,8 @@ export class CPUDeckEditor {
       clearTimeout(this.hold?.timer);
       this.hold = null;
     };
+    // Press and hold (500 ms) on a deck card, or right-click, opens its details instead of removing it; moving more than
+    // 10 px cancels the hold. suppressDeckClick swallows the click that follows.
     this.deckDown = e => {
       this.cancelHold();
       this.suppressDeckClick = null;
@@ -135,6 +148,7 @@ export class CPUDeckEditor {
     this.direction = 1;
     this.select(this.rows[0].key);
   }
+  // Opens the deck of row `key`: the saved draft if any, else the original.
   select(key) {
     this.row = this.rows.find(r => r.key === key);
     this.deck = cloneDeck(this.saved[key]?.deck || this.row.original);
@@ -145,6 +159,7 @@ export class CPUDeckEditor {
     this.pane = 'deck';
     this.render();
   }
+  // Stores the current deck as a draft. `source` remembers the fingerprint of the original deck it was made from.
   save() {
     this.saved[this.row.key] = {
       title: this.row.title,
@@ -159,10 +174,12 @@ export class CPUDeckEditor {
       this.notice = 'Storage is full or unavailable. Export before leaving.';
     }
   }
+  // Copies of this card name in the deck (any print counts, 3 is the limit).
   count(id) {
     const name = this.by.get(id)?.name;
     return [...this.deck.main, ...this.deck.extra].filter(i => this.by.get(i)?.name === name).length;
   }
+  // Adds (+1) or removes (-1) one copy; Fusion/Extra-type cards (type bit 64) go to the Extra Deck. Keeps 20 undo steps.
   change(id, delta) {
     const c = this.by.get(id);
     if (!c) return;
@@ -193,6 +210,7 @@ export class CPUDeckEditor {
       return `<article class="cde-card cde-deck-copy"><button data-edit="minus" data-id="${id}" title="Tap to remove; hold for details: ${esc(c.name)}" aria-label="Remove ${esc(c.name)}"><img draggable="false" loading="lazy" src="assets/cards/${id}.jpg" alt="${esc(c.name)}"></button>${copies > 1 ? `<b class="cde-copies">×${copies}</b>` : ''}</article>`;
     return `<article class="cde-card"><button data-edit="inspect" data-id="${id}" title="Inspect ${esc(c.name)}"><img draggable="false" loading="lazy" src="assets/cards/${id}.jpg" alt="${esc(c.name)}"></button><div><button data-edit="minus" data-id="${id}" aria-label="Remove ${esc(c.name)}" ${!actual ? 'disabled' : ''}>−</button><b>${n}/3</b><button data-edit="plus" data-id="${id}" aria-label="Add ${esc(c.name)}" ${n >= 3 ? 'disabled' : ''}>+</button></div></article>`;
   }
+  // The zone's card ids in frame order, unknown cards last.
   sortedDeck(zone) {
     return [...this.deck[zone]].sort((a, b) => {
       const x = this.by.get(a),
@@ -317,6 +335,7 @@ export class CPUDeckEditor {
       this.render();
     };
   }
+  // The "Choose a character" window: tabs for regular, Ultimate Collector and custom decks.
   chooseDeck() {
     const d = document.createElement('dialog');
     d.className = 'cde-picker';
@@ -394,6 +413,7 @@ export class CPUDeckEditor {
     paint();
     d.showModal();
   }
+  // Asks for a deck name (up to NAME_LIMIT characters) and calls fn(title).
   nameDeck(initial, verb, fn) {
     const d = document.createElement('dialog');
     d.className = 'cde-name';
@@ -416,6 +436,7 @@ export class CPUDeckEditor {
     input.focus();
     input.select();
   }
+  // A small Cancel / Continue dialog.
   confirm(message, fn) {
     const d = document.createElement('dialog');
     d.innerHTML = `<p>${esc(message)}</p><button data-no>Cancel</button><button data-yes>Continue</button>`;
@@ -432,6 +453,7 @@ export class CPUDeckEditor {
     };
     d.showModal();
   }
+  // Back button: closes an open dialog first, then leaves (asking first when the draft could not be saved).
   back() {
     for (const d of [this.picker, this.exportDialog, this.prompt, this.searchDialog])
       if (d?.open) {
@@ -452,6 +474,7 @@ export class CPUDeckEditor {
       return this.confirm('This draft could not be saved. Leave without saving?', () => this.onExit());
     this.onExit();
   }
+  // Handles every [data-edit] button by its name; `b` is the pressed button.
   async action(a, b) {
     if (a === 'test') return this.onTestDeck?.(cloneDeck(this.deck), this.row.title, this.row.label);
     if (this.busy) return;
@@ -605,6 +628,7 @@ export class CPUDeckEditor {
       }
     }
   }
+  // Removes every listener and dialog this editor added.
   destroy() {
     this.dead = true;
     clearTimeout(this.savedTimer);

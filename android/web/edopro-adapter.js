@@ -9,6 +9,7 @@ export const QUERY_LOCATIONS = [1, 2, 4, 8, 16, 32, 64]; // deck, hand, monster 
 // QUERY_CODE|POSITION|LEVEL|ATTRIBUTE|RACE|ATTACK|DEFENSE|EQUIP_CARD|COUNTERS|STATUS|IS_PUBLIC
 export const QUERY_FLAGS = 0x1 | 0x2 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200 | 0x4000 | 0x20000 | 0x80000 | 0x100000;
 
+// Wraps MobileDuel so the Dueling AI can play a duel the host runs: core messages go in, response bytes come out.
 export class EdoproAI {
   /**
    * cards: card details (see data/cards.json). engineData: engine card data keyed by code (engine-data.json).
@@ -17,6 +18,7 @@ export class EdoproAI {
    */
   constructor({ cards, engineData, seat = 1, deck = { main: [], extra: [] }, lp = [8000, 8000], seed = 0, rules = 1 }) {
     this.seat = seat;
+    // `queue` holds the messages for the next engine step; `process` is the status the stand-in core reports for it.
     this.queue = null;
     this.process = 0;
     this.zones = new Map();
@@ -26,6 +28,7 @@ export class EdoproAI {
     for (const c of Object.values(engineData)) if (typeof c.race !== 'bigint') c.race = BigInt(c.race);
     const zone = (p, location) => this.zones.get(p + ',' + location) || [];
     // A stand-in for the rules engine: it replays the host's messages and board, and keeps the AI's answer.
+    // Only the calls MobileDuel makes are stubbed; the duelQuery* ones answer from the board the host last sent.
     duel.core = {
       createDuel: () => 1,
       destroyDuel() {},
@@ -46,6 +49,7 @@ export class EdoproAI {
       duelQueryCount: (_, p, location) => zone(p, location).length
     };
     duel.scripts = {};
+    // Only the AI's own seat gets a deck; the other player's cards arrive through the host's messages.
     const own = seat => (seat === this.seat ? deck : { main: [], extra: [] });
     duel.start(own(0).main, own(1).main, lp[0], lp[1], 5, seed, own(0).extra, own(1).extra, '', 5, null, rules);
   }

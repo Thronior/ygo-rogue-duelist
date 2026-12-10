@@ -21,20 +21,25 @@
 // resetHandDrag() (every screen change away from the duel) drops all drag state, the hand order, copies and classes.
 // Like attack-drag.js: a drop never invents a response, it replays the taps. While dragging, only transforms move (and
 // CSS transitions slide the hand), and every rect is read once at the start.
+// Imported by mobile.js (installHandDrag, resetHandDrag and the pure helpers below, which tests also use).
 import { DRAG_START_PX } from './attack-drag.js';
 import { pageZoom } from './ui-zoom.js';
 
+// Geometry helpers: point inside a rect, a rect's centre, and number clamping.
 const inside = (r, x, y) => !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 const centre = r => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Card type flags (the engine's TYPE_*): 0x80000 Field Spell, 0x1000000 Pendulum.
 const TYPE_MONSTER = 1,
   TYPE_SPELL = 2,
   TYPE_TRAP = 4,
   TYPE_FIELD = 0x80000,
   TYPE_PENDULUM = 0x1000000;
+// CSS classes: the card being dragged (fades in the hand) and the zone it was dropped on.
 const SOURCE = 'hand-drag-source',
   DEST = 'hand-drag-dest';
+// The installed drag controller (one per page).
 let instance = null;
 // Drops every drag, waiting card, the hand order and leftover classes. Safe before the drag is installed.
 export function resetHandDrag() {
@@ -42,6 +47,7 @@ export function resetHandDrag() {
 }
 
 // The hand actions that put the card itself on the field: Summons, Sets, and a Spell's activation.
+// `I` is the engine's action ids (SELECT_SUMMON ...) and `type` the card's type flags.
 export function fieldChoices(choices, type, { I }) {
   return choices.filter(a => {
     const x = a.response?.action;
@@ -135,6 +141,7 @@ export function shiftedSlot(k, from, to) {
 // api: {M,L,I,root(), owner() (the duel the hand order belongs to), idle() (a duel is on screen with no window over it),
 // active() (the player may act now), pending(), actionsFor(seq,code) -> choices, cardInfo(code) -> {type,level},
 // play(choice,seq,code), showActions(el,seq,code,x,y) -> the action pop, choices(m), onStart()}
+// Installs the pointer handlers on the duel screen and returns nothing; the controller is kept in `instance`.
 export function installHandDrag(api) {
   let press = null,
     drag = null,
@@ -145,6 +152,7 @@ export function installHandDrag(api) {
     settleTimer = 0,
     order = null;
   const doc = document;
+  // Zone element of the local player (controller 0). Sequence 5 in the Spell/Trap row is the Field Zone.
   const zoneEl = (location, sequence) => api.root().querySelector(`.zone[data-zone="0,${location},${sequence}"]`);
   const handEl = () => api.root().querySelector('.duel .hand');
   const handCards = hand => (hand ? [...hand.querySelectorAll(':scope>[data-hand]')] : []);

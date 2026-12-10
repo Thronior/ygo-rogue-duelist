@@ -1,3 +1,5 @@
+// Mounted once by mobile.js; `app` is the element that holds the current screen and screenKey(el) names a screen, so
+// a re-render of the same screen does not replay the entrance.
 // Menu screen entrances and button press depth, shared by solo and online screens.
 // Opacity and translate only, input is never blocked, and the duel board keeps its own presentation.
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,6 +27,8 @@ function enter(root, progress) {
   if (progress) for (const animation of list) animation.currentTime = progress;
   return list;
 }
+// Starts the screen-entrance animation (skipped on the duel and loading screens, or while the page is hidden) and the
+// button press depth: the --press CSS variable, which mobile.css uses to scale a pressed button.
 export function mountMenuFeel(app, screenKey) {
   let root = null,
     key = null,

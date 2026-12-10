@@ -1,3 +1,4 @@
+// Imported by mobile.js, which creates one LessonCoach for the tutorial duel.
 // The tutorial's on-screen coach (2026-11-11): one bubble with the current instruction and a glow on the thing to tap.
 // tutorial-duel.js holds the script and the text; this file only draws. Cheap by design: the bubble is one fixed
 // element updated when the duel screen redraws, and the glow is a two-step CSS animation (two repaints a second).
@@ -9,8 +10,10 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// CSS class (styled in mobile.css) put on whatever the player should tap next.
 const GLOW = 'lesson-target';
 
+// The bubble element is .lesson-coach; the exit and Next buttons carry data-lesson="exit" / "next".
 export class LessonCoach {
   // host: {setPreview(code,element), exit()} from mobile.js.
   constructor(host) {
@@ -33,6 +36,7 @@ export class LessonCoach {
     });
     document.body.append(el);
   }
+  // Removes the bubble and releases any waiting card() promise so the tutorial script can finish.
   destroy() {
     this.clearGlow();
     this.waiting?.resolve();
@@ -42,10 +46,13 @@ export class LessonCoach {
   clearGlow() {
     for (const x of document.querySelectorAll('.' + GLOW)) x.classList.remove(GLOW);
   }
+  // Glows the given elements (arrays and nulls are fine) and clears the previous glow.
   glow(...targets) {
     this.clearGlow();
     for (const t of targets.flat()) if (t) t.classList.add(GLOW);
   }
+  // Fills the bubble. Skips the DOM rewrite when nothing changed (this runs after every duel redraw).
+  // next = true shows a Next button and blocks play until it is pressed.
   draw({ title = '', text = '', why = '', next = false, count = '', note = '' }) {
     const key = [title, text, why, next, count, note].join('|');
     if (this.drawn !== key) {
@@ -102,10 +109,12 @@ export class LessonCoach {
       this.sync();
     });
   }
+  // Next was pressed: finishes the card being shown.
   advance() {
     this.waiting?.resolve();
     this.sync();
   }
+  // The opening pages (INTRO in tutorial-duel.js); the third page lights the phase strip.
   async intro() {
     for (const [i, page] of INTRO.entries())
       await this.card({ ...page, count: `${i + 1} / ${INTRO.length}` }, () =>
@@ -159,6 +168,7 @@ export class LessonCoach {
     this.caption = { text };
     this.sync();
   }
+  // Shakes the bubble and adds the NUDGE hint when the player's move does not match the current tutorial step.
   nudge() {
     this.note = NUDGE;
     this.sync();
@@ -224,4 +234,5 @@ export class LessonCoach {
     return [];
   }
 }
+// Re-export of CARD from tutorial-duel.js (the tutorial's card ids by name).
 export const LESSON_CARD = CARD;

@@ -9,10 +9,14 @@
 // above, so the scroll position and the cards on screen don't move; rows are added and released whole (a multiple of
 // the grid's columns), so no card on screen changes column. The selected card (keyboard or gamepad) is never released.
 // One rAF-batched pass per scroll; nothing runs without a big grid on the page.
+// Tiles drawn per page; a grid with more items than this gets the spacer/marker windowing described above.
 export const PAGE = 300;
+// NEAR, FAR: pixel distances from the view for drawing and releasing rows; CHUNK: rows drawn per step.
 const NEAR = 900,
   FAR = 2400,
   CHUNK = 6;
+// Per grid id: { key, start, count, gap, items, markup, after }. start is the first drawn item, count the end (not
+// included), gap the pixel height of the released rows above, after(nodes) a hook run on newly drawn tiles.
 const grids = new Map();
 
 // Markup for the shown tiles of `items`, plus a spacer for released rows and an end marker. `id` names the grid, `key`
@@ -42,6 +46,7 @@ const gapMarkup = (id, h) =>
 const marker = (id, rest) =>
   `<div class="deck-more" data-deck-more="${id}" aria-hidden="true"${rest > 0 ? '' : ' hidden'}>+${Math.max(0, rest)}</div>`;
 
+// The nearest ancestor that really scrolls, or null when the page itself scrolls.
 function scroller(el) {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const y = getComputedStyle(p).overflowY;
@@ -81,6 +86,8 @@ function fill() {
   }
 }
 
+// One windowing pass for one grid: fixes a mid-row start, jumps for a dragged scrollbar, then draws rows near the view
+// and releases rows far from it, keeping the cards on screen where they were (keep()).
 function windowGrid(g, grid, end) {
   const box = scroller(grid),
     css = getComputedStyle(grid);
@@ -228,6 +235,7 @@ function windowGrid(g, grid, end) {
     }
   }
 }
+// True while a requestAnimationFrame pass is waiting.
 let queued = false;
 function schedule() {
   if (queued || typeof requestAnimationFrame !== 'function') return;

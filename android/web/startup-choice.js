@@ -1,4 +1,8 @@
+// First-launch question on the web build: preload music and artwork now, or load them as needed (imported by mobile.js).
+// The choice is saved under localStorage 'ygo-preload-visuals' ('all' or 'sounds'); the name must stay. The Settings screen
+// reads it too (Preload Game Assets).
 const KEY = 'ygo-preload-visuals';
+// Saved choice: 'all', 'sounds' or null when never asked.
 export function preloadVisualPreference() {
   try {
     return localStorage.getItem(KEY);
@@ -6,6 +10,7 @@ export function preloadVisualPreference() {
     return null;
   }
 }
+// true saves 'all' (preload everything), false saves 'sounds' (sound effects only).
 export function setPreloadVisualPreference(value) {
   try {
     localStorage.setItem(KEY, value ? 'all' : 'sounds');
@@ -20,6 +25,7 @@ export async function assetsAreLocal() {
   // Standalone workers activate only after completing their offline cache.
   return !!reg?.active;
 }
+// Resolves true to preload everything. Asks with a small dialog only when files are not local and no choice is saved.
 export async function chooseStartupPreload(root) {
   if (await assetsAreLocal()) return true;
   const preference = preloadVisualPreference();

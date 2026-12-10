@@ -1,3 +1,7 @@
+// The online co-op screens (Tag duels, 2 players): lobby and room list, character and save slot choice,
+// draft, shop, trades, finale and ending, all driven by views the room host sends. Imported by mobile.js, which creates one TagUI
+// per visit. Every button is a [data-tag="action"] element handled in TagUI.action(); the room session (tag-session.js)
+// carries requests such as 'shop-cart', 'deck', 'trade-ack' to the host and returns the new view.
 import { rewardIcon } from './reward-icons.js';
 import { loadoutCharacter, loadoutUnlocked, loadoutSelector } from './loadouts.js';
 import { RANDOM_PACK } from './random-cards.js';
@@ -118,7 +122,9 @@ import { explainOnlineError } from './online-status.js';
 import { syncOnlineChat, setChatPlace, chatSlot } from './online-chat.js';
 
 // Every deck scroller in the Tag deck tab: one grid, or both panes of the wide split (card-search.js).
+// The sort choices of the deck tab (the same list as solo; see deck-sort-preference.js).
 const TAG_DECK_SORTS = ['Newest', 'Default', 'Name', 'Type', 'Attribute', 'ATK', 'DEF', 'Level', 'Oldest'];
+// The scrolling deck area (see the note above).
 const tagDeckArea = root => root?.querySelector('.tag-deck-scroll');
 // The trade grid scrolls in .tag-deck-scroll itself, which the deck scrollers skip, so a tap sent it to the top
 // (Mugen101, Discord 2026-11-08). Every redraw keeps its place; a filter change starts at the top.
@@ -130,12 +136,14 @@ const esc = s =>
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 // Too many copies of a card (Discord 2026-11-15: the status line was easy to miss): a pop-up naming each card.
+// Title and body of the 'too many copies' pop-up; `over` is the list of cards over their limit, each with its own `limit`.
 const copyLimitTitle = over => (over[0].limit === 1 ? 'Only 1 copy of each card' : 'Too many copies');
 const copyLimitBody = over =>
   `<p>${over.some(x => x.limit !== over[0].limit) || over[0].limit === 0 || over[0].limit === 2 ? 'Your Deck rules allow fewer copies of these cards.' : over[0].limit === 1 ? 'Singleton Pact: your Deck can contain only 1 copy of each card.' : `Your Deck can contain at most ${over[0].limit} copies of a card.`}</p><ul class="copy-limit-list">${over.map(x => `<li><b>${x.count} ×</b> ${esc(x.name)}${x.limit !== 3 ? ` (at most ${x.limit})` : ''}</li>`).join('')}</ul><p>Remove the extra copies, then press the swords again.</p>`;
 
 // An unexpected Python failure leads with its last line and the deepest place it happened (Discord, Nov 15: a
 // screenshot showed only the top of a long traceback, so the cause stayed unknown), then the full trace.
+// Picks the last readable error line from a Python traceback.
 const friendlyError = error => {
   const text = error?.message || String(error),
     matches = [...text.matchAll(/(?:ValueError|RuntimeError|Error):\s*([^\n]+)/g)];
@@ -150,10 +158,13 @@ const friendlyError = error => {
   return `${lines.at(-1)}${deep ? ` (${deep[1].split('/').pop()} line ${deep[2]}, ${deep[3]})` : ''}\n\n${text}`;
 };
 
+// Markup of a [data-tag] button; `extra` is more attributes.
 const button = (text, action, extra = '') => `<button data-tag="${action}" ${extra}>${text}</button>`;
 const exitIcon =
   '<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
+// localStorage 'tag-active-room' (the name must stay): the room the player is in (code, character, variant, level, mode,
+// started, plus `at` = when saved), kept ROOM_MEMORY = 24 hours so the game can offer to rejoin it after a restart.
 const ROOM_KEY = 'tag-active-room',
   ROOM_MEMORY = 86400000;
 const savedRoom = () => {
@@ -173,7 +184,11 @@ const forgetRoom = () => {
     localStorage.removeItem(ROOM_KEY);
   } catch {}
 };
+// `content`, `profile` and the callbacks (dialog, inspect, showRewards, onDuel, onExit ...) come from mobile.js; `backend` is
+// the Python bridge. State: screen, view (the last room view from the host), session (the connection), selection (ticked
+// shop items), working (a request is in flight).
 export class TagUI {
+  // Card records by id: deck and trade views look cards up inside filters and sorts.
   // Card records by id: deck and trade views look cards up inside filters and sorts.
   cardById(id) {
     if (this.cardIndex?.source !== this.content.cards)
@@ -310,6 +325,7 @@ export class TagUI {
     this.render();
   }
 
+  // Connection stats for net-status.js (null when there is no session).
   netStatus() {
     const stats = this.session?.stats();
     return stats
@@ -322,6 +338,7 @@ export class TagUI {
         }
       : null;
   }
+  // Shows an error as the status line and reports it to mobile.js; a server-trouble reason replaces it once known.
   error(error) {
     this.status = friendlyError(error);
     this.onStatus('error', this.status);
@@ -338,6 +355,7 @@ export class TagUI {
     });
   }
 
+  // The page frame (title with room code, tools, exit button) around `body`.
   header(body, tools = '', classes = '') {
     return `<div class="page tag-page ${classes}"><header><h2>Tag duels${this.session?.code ? ' · ' + this.session.code : ''}</h2><div class="tools">${chatSlot('landscape')}${tools} ${button(exitIcon, 'exit', 'class="navigation-icon-button" aria-label="Exit" title="Exit"')}</div></header>${this.status ? `<div class="tag-status" role="status">${esc(this.status)}</div>` : ''}${body}${this.session && (this.session.seat ?? this.session.peer.seat) === 0 && (!this.view || this.view.phase === 'lobby') ? `<footer class="settings-footer">${button('Back', 'back')}</footer>` : ''}</div>`;
   }
@@ -377,6 +395,7 @@ export class TagUI {
     this.renderFrame = requestAnimationFrame(run);
     this.renderTimer = setTimeout(run, 100);
   }
+  // Redraws the whole Tag screen now (cancels a pending renderSoon).
   render() {
     if (this.renderFrame) {
       cancelAnimationFrame(this.renderFrame);
@@ -399,6 +418,7 @@ export class TagUI {
     this.checkDeckSplit();
   }
 
+  // The boss-reward screen where the players pick a shadow relic.
   cursed() {
     const v = this.view,
       offer = v.run.cursed_offer,
@@ -419,6 +439,7 @@ export class TagUI {
     });
   }
 
+  // Tells the host this player has seen a received trade.
   async acknowledgeTrade() {
     const t = this.view?.trade;
     if (this.tradeAckPending || t?.status !== 'received' || t.ack[this.view.seat]) return;
@@ -459,6 +480,7 @@ export class TagUI {
     Promise.resolve(this.backend('tag-profile', profile)).catch(() => {});
   }
 
+  // The small room-code badge shown while in a room.
   updateRoomBadge() {
     const code = this.session?.code;
     if (!code) {
@@ -477,6 +499,7 @@ export class TagUI {
     this.roomBadge.setAttribute('aria-label', 'Room code ' + code);
   }
 
+  // The finale setup screen: chooses how relics work in the final duel (none, draft, ...).
   renderFinale() {
     const v = this.view,
       f = v.finale,
@@ -517,6 +540,7 @@ export class TagUI {
     this.root.innerHTML = this.header(`<section class="tag-ending finale-setup">${body}</section>`);
   }
 
+  // Chooses what to draw for the current phase of the view (lobby, draft, shop, trade, duel results ...).
   renderContent(skipTrade = false) {
     if (!this.view || this.view.phase === 'lobby') {
       this.renderLobby();
@@ -789,6 +813,7 @@ export class TagUI {
         `<div class="save-slot-grid">${slots.map(card).join('')}</div><p>Your Tag run is saved on your device in this slot. Only the host keeps the save.</p>`
       );
   }
+  // Asks to continue or overwrite a full save slot.
   slotChoiceWindow(slot) {
     const r = this.tagSlotList?.find(s => s.slot === slot)?.run;
     if (!r) return;
@@ -856,6 +881,7 @@ export class TagUI {
     });
     this.quick.start();
   }
+  // On start: reopens the saved room if it had begun and is under 24 hours old.
   async autoRejoin() {
     const room = savedRoom();
     if (!room?.started || this.session || Date.now() - room.at > ROOM_MEMORY) return;
@@ -878,6 +904,7 @@ export class TagUI {
       `<p>You left this Tag room before the run was over. Rejoin it, or leave it and start something new?</p><p class="tag-rejoin-room"><b>${esc(room.code)}${name ? ' · ' + esc(name) : ''}</b></p><div class="tag-slot-choice">${button('Leave it', 'forget-saved-room')}${button('Rejoin', 'rejoin-saved-room', 'class="primary"')}</div>`
     );
   }
+  // Rejoins the room remembered in 'tag-active-room' with the same character and settings.
   async rejoinSavedRoom() {
     const room = savedRoom();
     if (!room || this.session) return;
@@ -907,10 +934,12 @@ export class TagUI {
   sceneChanged() {
     document.dispatchEvent(new Event('duel-background-change'));
   }
+  // Refreshes only the room list markup.
   redrawRooms() {
     const list = this.root.querySelector('.room-list');
     if (list && this.roomBrowser) list.outerHTML = this.roomBrowser.markup(this.content, 'data-tag');
   }
+  // Fetches the open rooms from the rooms Worker (POST /v2/list) and schedules the next refresh.
   async loadRooms() {
     if (this.roomsLoading) return;
     this.roomsLoading = true;
@@ -937,6 +966,7 @@ export class TagUI {
       if (this.screen === 'join' && !this.session && this.root.isConnected) this.loadRooms();
     }, LIST_REFRESH);
   }
+  // The rooms server address from multiplayer-config.json (read fresh each time).
   async endpoint() {
     let config = {};
     try {
@@ -962,16 +992,19 @@ export class TagUI {
     throw Error('Online rooms are not available in this build yet. The room service needs to be configured.');
   }
 
+  // The loadout the player picked, or 0 when it is locked or not valid for that character.
   chosenVariant() {
     const base = this.content.characters[this.character],
       v = this.variants?.[this.character] || 0;
     return v === 1 && base?.alternate?.randomized ? 0 : loadoutUnlocked(this.profile, this.character, v, base) ? v : 0;
   }
+  // A character portrait tile for the lobby.
   portrait(id, label = '') {
     const c = this.content.characters[id];
     return `<div class="tag-player-portrait" style="background-image:url('assets/${c.background || 'character-backgrounds/' + id + '.jpg'}')"><img src="assets/${esc(c.sprite)}" alt="${esc(c.name)}"><strong>${esc(c.name)}</strong>${label ? `<small>${esc(label)}</small>` : ''}</div>`;
   }
 
+  // The lobby: character choice, Host/Join, then the waiting room once a session exists.
   renderLobby() {
     if (this.session) {
       const joined = !!this.view && this.session.connected,
@@ -1276,6 +1309,7 @@ export class TagUI {
     clearTimeout(this.cartTimer);
     this.cartTimer = setTimeout(() => this.flushCart().catch(error => this.error(error)), 250);
   }
+  // Sends the ticked shop items to the host ('shop-cart') unless a newer edit happened meanwhile.
   async flushCart() {
     clearTimeout(this.cartTimer);
     this.cartTimer = null;
@@ -1305,6 +1339,7 @@ export class TagUI {
       throw error;
     }
   }
+  // The deck editor changed the deck: in the shop it is sent when the player returns to the shop, else saved as a local draft.
   editDeck(selected) {
     const v = this.view;
     v.run.selected = selected;
@@ -1384,6 +1419,7 @@ export class TagUI {
     );
   }
 
+  // The card trade screen between the two players.
   renderTrade() {
     const v = this.view,
       t = v.trade,
@@ -1507,6 +1543,7 @@ export class TagUI {
     );
   }
 
+  // All [data-tag] button actions (a very long switch; the action name is the data-tag value).
   async action(action, el) {
     // No await before copying: Safari only allows the clipboard write inside the tap.
     if (action === 'copy-run-card' || action === 'save-run-card') {
@@ -2415,6 +2452,7 @@ export class TagUI {
       this.marking = false;
     }
   }
+  // The saved deck slots window for this run's deck.
   deckSlotsWindow() {
     const r = this.view.run;
     return deckSlotsMarkup({
@@ -2426,6 +2464,7 @@ export class TagUI {
       action: button
     });
   }
+  // Unlocks (un-readies) this player so the deck can be edited again.
   async unlockForEdit() {
     this.working = true;
     try {
@@ -2435,6 +2474,7 @@ export class TagUI {
     }
   }
 
+  // Keeps the draft deck choice in localStorage (draftKey) so a reload does not lose it.
   saveDraft() {
     if (!this.draftKey || this.view?.phase !== 'draft') return;
 
@@ -2443,6 +2483,7 @@ export class TagUI {
     localStorage.setItem(this.draftKey, JSON.stringify(this.localDraft));
   }
 
+  // Takes each new room view from the host, keeps the 'tag-active-room' note current, and redraws what changed.
   update(view) {
     const room = savedRoom();
     if (room && room.code === this.session?.code) {
@@ -2706,6 +2747,7 @@ export class TagUI {
       .catch(error => this.error(error));
   }
 
+  // Removes listeners and timers when the player leaves Tag.
   destroy() {
     this.quick?.cancel();
     setChatPlace(null);

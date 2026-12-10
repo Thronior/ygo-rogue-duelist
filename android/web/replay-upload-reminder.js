@@ -1,5 +1,8 @@
+// Reminder to upload saved duel replays. Imported by mobile.js, which calls remindReplayUpload when the main menu shows.
 import { replayRows, uploadReplays } from './replays.js';
+// localStorage: time (ms) of the newest replay when the reminder was last shown. Part of the save data, keep the name.
 const KEY = 'replay-upload-reminder-at-v1';
+// checking: a check is running. dialog: the reminder is on screen. sessionAt: same as KEY, kept in memory in case storage is blocked.
 let checking = false,
   dialog = null,
   sessionAt = 0;

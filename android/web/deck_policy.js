@@ -1,4 +1,12 @@
+// Card-by-card CPU rules, a long list of "if this card, then ..." blocks that each came from a deck review, a replay or
+// a flag (the dated notes inside say which). smart_policy.js calls deckPolicy(x) while it builds its decision context
+// and then asks the returned functions (activation, targetScore, setAllowed, specialOk, setScore, fusion and Hex
+// helpers). tools/deck-sim/cpu-review/coverage.mjs reads this file to see which cards have a rule. Hot code (runs for
+// every CPU decision): comments only, no code changes.
 // Shared card-specific CPU policy; opposing hidden cards remain opaque.
+// x is the context from smartContext: e the duel, p the CPU's player number, L location constants, q(player, location)
+// a card query, helpers (name, data, atk, face, lvl, race ...) and the sides of the board: own / enemy (monster
+// zones), back / theirBack (Spell and Trap zones), hand, grave. Facts about the opponent's face-down cards are never read.
 export function deckPolicy(x) {
   const {
     e,
@@ -38,6 +46,7 @@ export function deckPolicy(x) {
     reservedForRemoval = () => false,
     battleProof = c => /cannot be destroyed by battle/i.test(e.cards.get(c.code)?.desc || '')
   } = x;
+  // True for a face-up, working Spirit Reaper / Reaper on the Nightmare (it dies to being targeted).
   const targetDies = c =>
     face(c) &&
     !c.is_disabled &&
@@ -53,12 +62,15 @@ export function deckPolicy(x) {
     value = c => (c.location === L.SZONE ? backValue(c) : targetValue(c)),
     best = a => Math.max(0, ...a.map(value)),
     free = 5 - own.length;
+  // Cards that survive attacks or removal: a few named cards, or anything with "cannot be destroyed by battle".
   const resilient = c =>
     !c.is_disabled &&
     effectsEnabled(c.controller ?? 1 - p) &&
     (['Marshmallon', 'Spirit Reaper', 'Relinquished', 'Thousand-Eyes Restrict'].includes(name(c)) || battleProof(c));
+  // True when the hand still holds n other cards that may be discarded (Exodia pieces are never offered).
   const handCost = (source, n, filter = () => true) =>
     hand.filter(c => !same(c, source) && !exodiaPieces.has(c.code) && filter(c)).length >= n;
+  // Rough worth of a Spell in hand (named staples) for deciding what is safe to throw away.
   const spellValue = c =>
     ({
       'Raigeki': 4000,
@@ -151,7 +163,9 @@ export function deckPolicy(x) {
     if (['Dark Magic Curtain', 'Dedication through Light and Darkness'].includes(n)) return 100;
     return spellValue(c);
   };
+  // Face-up Attack Position, allowed to attack now.
   const battleReady = c => face(c) && c.position & 1 && !attackBlocked(c, p) && !c.attack_disabled;
+  // Cards that hurt the player: if any are in play, paying LP for The Winged Dragon of Ra is not safe (raBurnRisk).
   const raBurnCards = new Set([
     'Bowganian',
     'Coffin Seller',
@@ -255,6 +269,7 @@ export function deckPolicy(x) {
       ? 70
       : -1;
   };
+  // Which Spell/Trap to Set first: a higher score is Set sooner; -1 is Set after the other cards.
   function setScore(c) {
     const n = name(c);
     if (n === 'Blind Destruction') return blindDestructionValue();
@@ -275,6 +290,7 @@ export function deckPolicy(x) {
       return -1;
     return 0;
   }
+  // incoming: the opponent has declared an attack; incomingTarget: our monster it targets (if any).
   const incoming = e.attackCard?.controller === 1 - p;
   const incomingTarget = own.find(c => same(c, e.attackTarget));
   const threatened = c =>
@@ -284,6 +300,7 @@ export function deckPolicy(x) {
   const lethal = attacks.reduce((s, c) => s + Math.max(0, atk(c)), 0) >= e.lp[1 - p] && !enemy.length;
   const board = back.some(c => face(c) && name(c) === 'Destiny Board');
   const boardPlan = board || has(hand, 'Destiny Board') || has(back, 'Destiny Board');
+  // Cards that can stand in for one named Fusion Material (used by fusionPlan, once per Fusion).
   const substitutes = new Set([
     'Beastking of the Swamps',
     'King of the Swamp',
@@ -422,6 +439,8 @@ export function deckPolicy(x) {
     );
   const archfiendDeck = () => q(p, L.DECK).some(c => monster(c) && name(c).includes('Archfiend'));
   const archfiendBody = [...hand, ...own].some(c => monster(c) && name(c).includes('Archfiend'));
+  // Works out whether Fusion Monster f can be made from the hand, field (and Graveyard when includeGrave, or `borrowed`
+  // cards): returns { used, score } or null. The materials are read from the first line of the card text.
   function fusionPlan(f, includeGrave = false, borrowed = []) {
     const line = (e.cards.get(f.code)?.desc || '').split('\n')[0],
       materials = [];
@@ -450,6 +469,7 @@ export function deckPolicy(x) {
   // A Fusion Weapon in hand adds 1500 to a Level 6 or lower Fusion (Johnny Steps deck review, 2026-11-23; smart_policy weaponBoost).
   const weaponBoost = f =>
     data(f).type & 0x40 && lvl(f) <= 6 && hand.some(h => name(h) === 'Fusion Weapon') ? 1500 : 0;
+  // The Extra Deck Fusions worth making now (stronger than the best threat, or one of the named special cases).
   const fusionChoices = (graveOK = false) =>
     q(p, L.EXTRA)
       .map(c => ({ c, plan: fusionPlan(c, graveOK && race(c) === 'Machine') }))
@@ -659,6 +679,8 @@ export function deckPolicy(x) {
     }
     return null;
   }
+  // The worth of activating card c now (higher is better, -1 is never), or null when this file has no rule for it so the
+  // general policy in smart_policy.js decides. `chain` is true when answering a chain window.
   function activation(c, chain) {
     const n = name(c),
       d = data(c),
@@ -1547,6 +1569,8 @@ export function deckPolicy(x) {
       effect = contactEffectTarget[name(fusion)];
     return (toBeat >= strongest && fusionAttack > toBeat) || (!!effect && effect() && hand.length > missing.length);
   }
+  // Rules for cards that had no CPU rule at all before 2026-10-26 (see the note above); falls through to
+  // existingDeckCardValue and then importedCardValue.
   function unusedCardValue(c, chain, n) {
     const text = e.cards.get(c.code)?.desc || '',
       deck = () => q(p, L.DECK),
@@ -1957,6 +1981,7 @@ export function deckPolicy(x) {
     'Theinen the Great Sphinx'
   ]);
   const sphinxes = new Set(['Andro Sphinx', 'Sphinx Teleia', 'Theinen the Great Sphinx']);
+  // Last tier of activation rules: cards imported from other decks (data/opponent-card-exceptions.json).
   function importedCardValue(c, chain, n, mainPhase, attacker, defense) {
     const deck = q(p, L.DECK),
       others = a => a.filter(x => !same(x, c));
@@ -2246,6 +2271,8 @@ export function deckPolicy(x) {
     if (n === 'Magical Mallet' || n === 'Shifting Shadows') return -1;
     return null;
   }
+  // The worth of picking card c as the target of effect n (the effect's card name): higher is chosen; -100000 means
+  // never; null means no rule here.
   function targetScore(n, c, info) {
     const ownCard = c.controller === p;
     // Legion takes Dark Magician from the Deck: GY copies keep Dark Magician Girl's ATK and stay revival targets (2026-11-06).
@@ -2746,9 +2773,11 @@ export function deckPolicy(x) {
         : -100000;
     return null;
   }
+  // False for cards the CPU must never Special Summon by choice.
   function specialOk(c) {
     return !['The Winged Dragon of Ra', 'The Wicked Eraser', 'Doomcaliber Knight'].includes(name(c));
   }
+  // False when Setting this card now would waste a zone (a second copy of a card that does nothing twice).
   function setAllowed(c) {
     if (board && name(c) !== 'Destiny Board') return false;
     // Pharaoh deck (Badaaron, 2026-11-28): a second First Sarcophagus or Human-Wave Tactics does nothing but fill a zone.

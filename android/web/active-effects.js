@@ -2,12 +2,16 @@
 // Cards don't report which effects touch a monster, so a face-up card only counts when the monster's stats differ from
 // what relics, curses and equips explain, and its own text says it changes this monster's stats.
 import { statText } from './stat-cap.js';
+// "+500" / "−300" with the minus sign, capped numbers shown as ∞ (stat-cap.js).
 const signed = n => `${n > 0 ? '+' : '−'}${statText(Math.abs(n))}`;
+// "+500 ATK/DEF" when both change equally, else "+500 ATK −300 DEF"; empty when neither changes.
 export const amountLabel = (atk = 0, def = 0) =>
   atk && atk === def
     ? `${signed(atk)} ATK/DEF`
     : [atk ? `${signed(atk)} ATK` : '', def ? `${signed(def)} DEF` : ''].filter(Boolean).join(' ');
 
+// True when a card text says it raises or lowers ATK/DEF of several monsters (all/each/your/their monsters, or the
+// given Race/Attribute), i.e. it could be what is changing the inspected monster.
 export function changesStats(desc, { race = '', attribute = '' } = {}) {
   const text = String(desc || '');
   if (!/\b(gain|gains|lose|loses|increase|increases|decrease|decreases)\b[^.]*\b(ATK|DEF)\b/i.test(text)) return false;

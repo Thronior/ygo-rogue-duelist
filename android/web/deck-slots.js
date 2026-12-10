@@ -3,7 +3,9 @@
 // deck_slots.py) and end with it. A slot is a list of [pool index, card id] pairs, so a misprinted copy loads as the same
 // copy; a card whose index moved (a Tag trade renumbers the pool) is found again by its id. Nothing runs while the window
 // is closed. Solo: mobile.js; Tag: tag-ui.js.
+// How many saved deck slots a run has.
 export const DECK_SLOTS = 3;
+// SVG path data for the floppy icon beside the relics icon on the deck screen.
 export const floppyIcon =
   '<path d="M5.5 4h10.5l3.5 3.5v11a1.5 1.5 0 0 1-1.5 1.5h-12a1.5 1.5 0 0 1-1.5-1.5v-13a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 4v4.5h7V4"/><path d="M8 20v-6h8v6"/>';
 const esc = s =>
@@ -12,11 +14,13 @@ const esc = s =>
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 
+// The run's slots as exactly DECK_SLOTS entries, null for an empty or malformed one.
 export function deckSlots(run) {
   const s = Array.isArray(run?.deck_slots) ? run.deck_slots : [];
   return Array.from({ length: DECK_SLOTS }, (_, i) => (Array.isArray(s[i]) && s[i].length ? s[i] : null));
 }
 
+// A slot from the selected pool indices: [pool index, card id] pairs.
 export function slotFromDeck(pool, selected) {
   return selected.filter(i => i >= 0 && i < pool.length).map(i => [i, pool[i]]);
 }
@@ -43,6 +47,7 @@ export function deckFromSlot(pool, slot) {
   return out;
 }
 
+// True when the slot, once loaded, is the very deck now selected (ignores order).
 export function sameDeck(pool, slot, selected) {
   if (!slot) return false;
   const a = deckFromSlot(pool, slot);
@@ -73,6 +78,7 @@ export function deckSlotsMarkup({ run, pool, selected, lookup, image, action }) 
   return `<div class="deck-slots"><p class="deck-slots-help">For this run only. A new run starts with empty slots.</p>${rows.join('')}</div>`;
 }
 
+// The "replace this slot?" confirmation shown when saving into a slot that already has a deck.
 export function saveOverMarkup(n, action) {
   return `<p>Deck ${n + 1} will be replaced by the deck you are editing.</p><div class="deck-slots-confirm">${action('Cancel', 'deck-slots')}${action('Save over', 'deck-slot-overwrite', `data-slot="${n}" class="primary"`)}</div>`;
 }

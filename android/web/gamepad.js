@@ -2,6 +2,9 @@
 // when the last one leaves. Every button replays an input the game already handles (click, hover, long press,
 // right click), so no screen needs controller-specific code.
 // Button order is the standard (XInput) layout: 0 A/Cross, 1 B/Circle, 2 X/Square, 3 Y/Triangle, 4 LB, 5 RB, 8 Back/Share, 9 Start/Options.
+// Imported by mobile.js (installGamepad, padKind) and tested by test_gamepad_nav.mjs, test_gamepad_settle.mjs and others.
+// The selection is a fake "hover": setFocus moves a .pad-cursor element and fires the pointer events a mouse would.
+// Standard-layout button indexes (UP..RIGHT are the D-pad). The B button is BTN_B because B is used elsewhere as a name.
 const A = 0,
   BTN_B = 1,
   X = 2,
@@ -18,7 +21,9 @@ const A = 0,
   RIGHT = 15;
 // Sony pads on a non-standard mapping (DirectInput order): Square, Cross, Circle, Triangle, L1, R1, L2, R2, Share, Options.
 const SONY = /054c|sony|dualshock|dualsense|wireless controller/i;
+// Index in the raw Sony button array for each standard button, same order as the standard layout.
 const SONY_ORDER = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+// CSS selector of everything the selection may land on: native controls plus the game's own data-* click targets.
 const TARGETS =
   'button,a[href],input,select,textarea,summary,[role="button"],[data-do],[data-inspect],[data-pick],[data-shop-item],[data-zone],[data-hand],[data-preview],[data-pile],[data-reveal],[data-tag],[data-relic],[data-enemy-relic],[data-curse],[data-pack],[tabindex]:not([tabindex="-1"])';
 // A stop of its own inside a larger one: the relic on an opponent's SHOP BOOST row. Since v0.2.56 the row is a target too
@@ -29,7 +34,10 @@ const LABELS = 'label:has(input[type="radio"]),label:has(input[type="checkbox"])
 // Where a new window never starts: its Close button and the header's corner buttons.
 const CORNER =
   '[data-do="close"],[data-do="title"],[data-do="settings"],.pack-close,.navigation-icon-button,header button';
+// What a new view starts on when it has one: the front menu card, the selected or pressed item, an autofocus control.
 const PREFERRED = '.menu-card[data-distance="0"],.selected,[aria-pressed="true"],[autofocus]';
+// DEAD: stick dead zone (0-1). MENU_EVERY: ms between steps while the stick turns the main-menu carousel.
+// REPEAT_DELAY / REPEAT_EVERY: D-pad auto-repeat start and rate (ms). HOLD_MS: how long X is held to count as a long press.
 const MENU_EVERY = 260,
   DEAD = 0.5,
   REPEAT_DELAY = 320,
@@ -39,6 +47,7 @@ const MENU_EVERY = 260,
 // "Xbox Wireless Controller" matched the Sony test and showed PlayStation glyphs (found 2026-11-15).
 const sony = id => SONY.test(id) && !/xbox|045e/i.test(id);
 import { pageZoom } from './ui-zoom.js';
+// "dualsense", "dualshock" or "xinput" from the pad's id string, for the right button pictures in the legend.
 export function padKind(id = '') {
   return sony(id) ? (/0ce6|0df2|dualsense/i.test(id) ? 'dualsense' : 'dualshock') : 'xinput';
 }
@@ -47,6 +56,7 @@ export function padKind(id = '') {
 // Some phones list built-in sensors (fingerprint readers and the like) as gamepads, and one with an axis or button stuck
 // away from rest kept waking pad mode and pushing focus to the right edge, so a deck editor card looked hovered for good
 // (player report, 2026-11-13). An input only counts once it has been seen at rest since the pad appeared.
+// `rest` remembers per pad which inputs have been seen at rest; returns the sample `s` with unsettled inputs zeroed.
 export function settle(rest, key, s) {
   let r = rest.get(key);
   if (!r) rest.set(key, (r = { b: new Array(16).fill(false), a: [false, false, false, false] }));
@@ -60,6 +70,7 @@ export function settle(rest, key, s) {
   });
   return s;
 }
+// Pad -> {pressed: 16 booleans in standard order, lx, ly, rx, ry}. Pressed means the button is down or past half way.
 export function readPad(pad) {
   const pressed = new Array(16).fill(false),
     b = pad.buttons,
@@ -101,7 +112,10 @@ const visible = el => {
     getComputedStyle(el).pointerEvents !== 'none'
   );
 };
+// Centre point of a rectangle.
 const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+// A text that identifies a control across re-renders (its tag, data-* attributes, or its start of text) so the
+// selection can find "the same" control after the screen is rebuilt.
 const signature = el =>
   el.tagName +
   [...el.attributes]
@@ -122,6 +136,7 @@ if (typeof HTMLDialogElement !== 'undefined')
       return original.apply(this, args);
     };
   }
+// The open dialog that opened last, or null when none is open.
 function layer() {
   let top = null,
     best = -1;
@@ -134,11 +149,13 @@ function layer() {
   }
   return top;
 }
+// True when the element belongs to the active layer.
 const inLayer = el => {
   const top = layer();
   return top ? top.contains(el) : !el.closest('dialog');
 };
 // A held control (the duel's "Press to start" coin/dice overlay) is the only target until it goes away.
+// All visible controls the selection may move to in the active layer.
 function candidates(held = null) {
   if (held) return visible(held) ? [held] : [];
   const top = layer(),
@@ -160,6 +177,7 @@ function candidates(held = null) {
   // a target inside one that ignores clicks (the shopkeeper's hit area) stands on its own.
   return outermost(all.filter(visible), scope);
 }
+// Keeps only the outermost controls, so a button that contains other targets counts as one stop (NESTED ones excepted).
 export function outermost(shown, scope) {
   const set = new Set(shown);
   return shown.filter(el => {
@@ -185,6 +203,7 @@ function clipper(el, cache) {
   return found;
 }
 // The container that hides this target, or null when at least a sliver of it shows.
+// The scroll container that hides this target (`r` is its rectangle), or null when at least a sliver shows.
 export function hiddenBy(el, r, cache = new Map(), rectOf = c => c.getBoundingClientRect()) {
   for (let c = clipper(el, cache); c; c = clipper(c, cache)) {
     const b = rectOf(c);
@@ -200,6 +219,8 @@ export function hiddenBy(el, r, cache = new Map(), rectOf = c => c.getBoundingCl
 // a card row, Right used to leap to a corner button far above (deck editor, 2026-12-10). The caller looks without
 // the cone (cone=Infinity) only when nothing else is left, so no control ends up out of reach.
 export const CONE = 1;
+// Returns the element of `list` ({el, r, kin}) to move to from rectangle `from`, in direction (dx, dy), or null.
+// `kin` marks siblings of the current selection.
 export function nearest(from, list, dx, dy, cone = CONE) {
   let best = null,
     score = Infinity;
@@ -241,6 +262,7 @@ export function nearest(from, list, dx, dy, cone = CONE) {
 }
 // With nothing left or right of the selection, a row of siblings (a card grid, a list of tabs) carries on in reading
 // order: Right at the end of a row goes to the start of the next one, Left at its start to the end of the row before.
+// The sibling to continue to when the D-pad runs off the end of a row: dx +1 gives the next, -1 the previous.
 export function rowWrap(el, list, dx) {
   if (!dx || !el) return null;
   const row = list.filter(item => item.parentElement === el.parentElement),
@@ -248,6 +270,13 @@ export function rowWrap(el, list, dx) {
   return at < 0 ? null : row[at + dx] || null;
 }
 
+// Starts controller support and returns stop(), which removes it again (stop.restart() starts polling again). Every option is a callback the host (mobile.js)
+// supplies so this module needs no knowledge of the screens: enabled() whether the setting is on; screen() current
+// screen name; phaseButton/options/chainStep duel helpers; shopButton(name) shop buttons buy|reroll|next|deck; carousel()
+// the main-menu carousel; autoPress/cursorClass/cursorAnchor/jump/confirmJump/aButton/startButton/settingsButton/steer/snap
+// per-screen overrides for where the selection starts or goes; toggleDetails (Y in the deck editor); legend(top, focus)
+// the button hints to show; covers() panels that hide what lies under them; hold() a control that takes all input;
+// screenBack/back/inspect handle B and X; home() the start spot of a view; tabs()/page() RB/LB and LT/RT.
 export function installGamepad({
   screen = () => '',
   phaseButton = () => null,

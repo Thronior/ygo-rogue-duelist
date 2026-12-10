@@ -1,6 +1,7 @@
 // A stand-in picture for a card a mod adds without one (cards/art/<id>.jpg is optional, docs/modding/README.md step 4).
 // Without it the card preloader stops the game with "N card images could not load" (2026-12-09). The picture is a small
 // SVG card in the card's frame colour with its name, type line, text and ATK/DEF, made at once (no canvas, no worker).
+// [EDOPro TYPE_* bit, frame colour]. The first bit the card has wins, so the order matters.
 const FRAMES = [
   [0x4000, '#ffffff'],
   [0x40, '#8b5fb3'],
@@ -32,6 +33,7 @@ function wrap(text, width, rows) {
     out[rows - 1] = out[rows - 1].slice(0, width - 1) + '…';
   return out;
 }
+// Returns a data: URL of the stand-in SVG (421x614, like the real card pictures) for a mod card.
 export function modCardPicture(card) {
   const type = Number(card?.data?.type) || 0,
     frame = (FRAMES.find(([bit]) => type & bit) || [0, '#9a9a9a'])[1],

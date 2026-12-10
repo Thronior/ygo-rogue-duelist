@@ -1,3 +1,5 @@
+// Imported by mobile.js. Builds the HTML for linked effect text (cardTextHtml) and for the pack summary (packSummaryHtml);
+// the click handling for a.card-link (data-card-link / data-pack-term) lives in mobile.js.
 // Clickable card text (user's idea, 2026-11-16). In the inspection window, the effect text's monster Types, Attributes,
 // "Level N" and quoted names become links while a deck editor or the Collection is behind the window. A tap closes the
 // window and sets that screen's search (card-search.js) to the link. Links only get a dotted underline: keyword
@@ -10,6 +12,7 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Escapes a string for use inside a RegExp.
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const ATTRIBUTES = ['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK', 'DIVINE'];
 // Quote pairs used by the 9 languages' card texts.
@@ -23,6 +26,10 @@ const QUOTES = [
 ];
 let cache = null;
 
+// Builds (and caches per language and content) one big regex over quoted names, "Level N" and the Type/Attribute words,
+// plus the maps from shown words back to the English values the search filters by. The regex groups are: 1 = a quoted
+// name (with one inner group per quote style), then the Level number, then the Type/Attribute word, which is why
+// cardTextHtml reads m[2 + quotes] and m[3 + quotes].
 function build(content) {
   const lang = currentLanguage();
   if (cache?.lang === lang && cache.content === content) return cache;

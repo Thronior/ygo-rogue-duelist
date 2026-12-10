@@ -15,7 +15,9 @@
 //   deck_mode "only": the Deck is only the placed cards and "deck", no random monsters (drawing from an empty Deck
 //   still loses); deck_full {main, extra}: a whole Deck (a deck of the mod or of the game, chosen in the Maker), the
 //   placed cards on top of it.
+// Type bits of Extra Deck cards: Fusion 0x40, Synchro 0x2000, Xyz 0x800000, Link 0x4000000
 const EXTRA = 0x40 | 0x2000 | 0x800000 | 0x4000000; // Fusion, Synchro, Xyz, Link
+// Most cards the Maker may place per area. TOKEN = type bit 0x4000.
 const LIMITS = {
     hand: 10,
     monsters: 5,
@@ -29,6 +31,7 @@ const LIMITS = {
   },
   TOKEN = 0x4000;
 
+// Small seeded random number generator (mulberry32), so the same seed gives the same filler monsters
 function random(seed) {
   let s = seed >>> 0 || 1;
   return () => {
@@ -40,6 +43,8 @@ function random(seed) {
   };
 }
 
+// Turns the Maker's scenario into {you, opponent, lua}: per side, the cards for each area, the two decks and the starting LP, plus the Lua that places them.
+// Filler monsters are Normal Monsters (type 0x11) of Level 4.
 export function testDuelSetup(scenario, cards, seed = 1) {
   const byId = new Map(cards.map(c => [Number(c.id), c])),
     type = id => Number(byId.get(id)?.data?.type) || 0,
@@ -110,6 +115,7 @@ export function testDuelSetup(scenario, cards, seed = 1) {
 }
 
 // The Lua: places the cards at start-up, then skips every phase of turns 1 and 2 after their Draw Phase.
+// Builds the Lua script run at duel start.
 function setupLua(sides) {
   const lines = [];
   sides.forEach((s, p) => {

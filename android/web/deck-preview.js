@@ -1,3 +1,5 @@
+// Read-only deck viewer opened from the deck lists in mobile.js: a card grid, and tapping a card shows its details.
+// Main deck then Extra Deck, ordered Monsters (TYPE_MONSTER 1), Spells (2), Traps (4), then anything else.
 export function deckPreviewCards(deck, card) {
   const group = id => {
     const t = Number(card(id)?.data?.type || 0);
@@ -5,6 +7,9 @@ export function deckPreviewCards(deck, card) {
   };
   return [...deck.main, ...(deck.extra || [])].sort((a, b) => group(a) - group(b));
 }
+// Overlays the modal with the preview and makes the modal's other children inert (not focusable) meanwhile.
+// card(id) -> card data, cardButton(id, attrs) -> markup, details(card) -> detail markup. The returned overlay has
+// closePreview(), which closeDialog() in mobile.js calls: first it leaves the card detail, then closes.
 export function openDeckPreview(modal, deck, { card, cardButton, esc, details, sound = () => {} }) {
   const focus = document.activeElement,
     background = [...modal.children];

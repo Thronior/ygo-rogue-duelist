@@ -1,10 +1,15 @@
+// Duel and menu background videos: which file each scene uses, and the cache of preloaded copies. Imported by mobile.js
+// and vector-backgrounds.js.
 import { downloadBlob } from './asset-download.js';
 import { duelScenes } from './opponent-backgrounds.js';
 // Fixed set of compressed background files, preloaded once at startup.
 // Only the visible scene creates a video decoder; no hidden players are retained.
+// loaded: spec key -> blob URL (insertion order = least recently used first). pending: downloads in flight.
 const loaded = new Map(),
   pending = new Map();
 let activeKey = null;
+// File description { key, path, poster, type } for a scene, or null for an unknown scene. "duel"/"spiral" is the shared duel
+// spiral; "duel-<name>" are opponent backgrounds; the menu scenes have a portrait and a landscape video.
 export function backgroundSpec(scene, portrait = false) {
   if (scene === 'duel' || scene === 'spiral')
     return {
@@ -33,6 +38,7 @@ export function backgroundSpec(scene, portrait = false) {
     loopStart: 0
   };
 }
+// Keeps at most 24 blob URLs in memory, dropping the oldest and never the active one.
 function trim() {
   while (loaded.size > 24) {
     const key = [...loaded.keys()].find(k => k !== activeKey);
@@ -41,10 +47,13 @@ function trim() {
     loaded.delete(key);
   }
 }
+// Marks the scene on screen so trim() never frees it.
 export function setActiveBackground(key) {
   activeKey = key;
   trim();
 }
+// Returns the blob URL for a spec, downloading it once. Checks the file signature (MP4 "ftyp" or WebM header)
+// so a broken download is rejected.
 export function preloadBackground(spec) {
   if (!spec) return Promise.resolve(null);
   if (loaded.has(spec.key)) {
@@ -71,6 +80,7 @@ export function preloadBackground(spec) {
   return task;
 }
 
+// Preloads every background at startup, reporting progress as { loaded, total }.
 export async function preloadAllBackgrounds(onProgress = () => {}) {
   const scenes = ['hex', 'rings', 'crystals', 'gold', 'jade', 'embers', 'vortex-victory', 'vortex-defeat'];
   const queue = [

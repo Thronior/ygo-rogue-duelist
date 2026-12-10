@@ -1,5 +1,9 @@
 // Bounded public-board search for the optional World Champion.
 // Unknown set cards are never inspected; their tactical effects remain uncertain.
+// Searches attack orders for the CPU. e = engine state, p = CPU player, L = location constants, prompt = the attack
+// prompt ({attacks:[...]}), smart = the CPU policy helpers (damage, protection and hidden-DEF guesses). Returns the first attack
+// of the best line ({index, target (sequence or null for direct), attacker, lethal}) or null when there is no line
+// worth changing the plain choice for (needs at least two attackers). Called from duel.js.
 export function planBattle(e, p, L, prompt, smart) {
   if (e.battleProtected?.[1 - p]) return null;
   const own = e.query(p, L.MZONE).filter(Boolean),
@@ -18,9 +22,12 @@ export function planBattle(e, p, L, prompt, smart) {
           ? [a, { ...a }]
           : [a]
     );
+  // The search stops after maxNodes positions so a wide board cannot freeze the CPU's turn; memo caches positions.
   let visited = 0,
     memo = new Map();
   const maxNodes = 14000;
+  // The number an attacker must beat: ATK for an Attack Position monster (position bit 1), a guess for a face-down
+  // one, otherwise DEF.
   const defense = t => {
     if (t.position & 1) return t.attack;
     if (!(t.position & 5)) return smart.hiddenDefense(t);
@@ -34,6 +41,8 @@ export function planBattle(e, p, L, prompt, smart) {
   // monster kept back gets through. On the 83 replay turns where the order mattered this won 54, the old order 42.
   const lethalScore = (left, margin, damage) =>
     1000000 + left * 10000 + Math.min(margin, damage - e.lp[1 - p] + 500, 4999) + damage / 100000;
+  // Depth-first over attack orders: `left` = attackers still to swing, `targets` = opposing monsters still standing,
+  // `damage` = battle damage so far. Returns the best {score, line, lethal, margin}; a score of 1,000,000+ means lethal.
   function walk(left, targets, damage) {
     if (damage >= e.lp[1 - p])
       return {
@@ -81,6 +90,7 @@ export function planBattle(e, p, L, prompt, smart) {
     memo.set(key, best);
     return best;
   }
+  // An attacker that hits every monster (sweep) is searched both ways: sweeping and as one ordinary attack.
   let result = null;
   for (const sweep of base.some(a => smart.attacksAll?.(a.c) && !(a.c.attack_count > 0)) && enemy.length > 1
     ? [false, true]

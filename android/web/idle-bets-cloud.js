@@ -1,3 +1,4 @@
+// Used by idle-bets-standalone.js.
 // Shadow Betting cloud save for the standalone page and app (user, 2026-11-29: "add cloud saving to shadow betting, make it
 // save after every minute of runtime"). It uses the main game's cloud save as is (device-backup.js): the same /backup
 // Worker, the same 10-character code and the same encryption on the device, so the server only ever holds an id, a hash
@@ -7,6 +8,8 @@
 import { newCloudCode, normalizeCloudCode, cloudKeys, sealSave, openSave } from './device-backup.js';
 import { SAVE_KEY } from './idle-bets-model.js';
 
+// localStorage keys of this device's cloud-save settings (on/off, code, hash of the last upload, "already asked" and
+// the time of the last upload). They are save data: the names must stay.
 export const CLOUD_KEYS = {
   on: 'sb-cloud-enabled',
   code: 'sb-cloud-code',
@@ -14,7 +17,9 @@ export const CLOUD_KEYS = {
   asked: 'sb-cloud-asked',
   at: 'sb-cloud-updated'
 };
+// Written into every uploaded blob, so a code from another game is refused when it is restored.
 export const SAVE_FORMAT = 'shadow-betting-save-v1';
+// Hex string of a byte buffer, for the SHA-256 digest used to tell whether the save changed.
 const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async text => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 
@@ -28,6 +33,7 @@ export const hasProgress = state =>
 // The opt-in question: once, after some progress, never again once answered or turned on.
 export const cloudPromptDue = (state, cloud) => !!cloud && !cloud.isEnabled() && !cloud.asked() && hasProgress(state);
 
+// Builds the cloud-save object. Every outside thing (storage, fetch, clock, online check) can be swapped for tests.
 export function createSbCloud({
   storage = localStorage,
   request = fetch,
@@ -41,6 +47,7 @@ export function createSbCloud({
     lastError = '';
   const isEnabled = () => storage.getItem(CLOUD_KEYS.on) === 'true';
   const code = () => normalizeCloudCode(storage.getItem(CLOUD_KEYS.code));
+  // POST to the rooms Worker's /backup/ route (the address comes from multiplayer-config.json, signalingUrl).
   async function post(op, body) {
     if (!base) {
       const config = await request(configUrl).then(r => {
@@ -56,6 +63,7 @@ export function createSbCloud({
       body: JSON.stringify(body)
     });
   }
+  // Methods: isEnabled/code/status read state; setEnabled, upload, fetchSave, restore change it.
   const cloud = {
     isEnabled,
     code,

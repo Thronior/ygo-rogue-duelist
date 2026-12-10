@@ -3,9 +3,13 @@
 // this run. No tiles are greyed and sort last. The marks live in run.card_marks ({id: 1 or -1}) and only feed the
 // weighting (relic_affinity.deck_cards: Yes = 2 more copies, No = none). A tile keeps its place until the order next
 // refreshes, like a tap.
+// mark value -> [CSS class, symbol, label]: 1 = Yes, -1 = No, 0 = unmarked.
 export const MARKS = { 1: ['yes', '★', 'Marked Yes'], '-1': ['no', '✕', 'Marked No'], 0: ['', '☆', 'Mark this card'] };
+// 1, -1 or 0 for the card id in this run.
 export const cardMark = (run, id) => Number(run?.card_marks?.[id] || 0);
+// Tap order: unmarked -> Yes -> No -> unmarked.
 export const nextMark = m => (m === 0 ? 1 : m === 1 ? -1 : 0);
+// A string that changes when any mark changes (lets editors skip redraws when nothing changed).
 export const cardMarkVersion = run =>
   Object.entries(run?.card_marks || {})
     .sort()
@@ -47,6 +51,7 @@ export function yesMarksFirst(order, run, idOf) {
 }
 // The mark sits inside the card's button: its taps are caught before the deck editors' own handlers see them.
 let onTap = null;
+// The deck editors register one handler here; it receives the tapped [data-card-mark] element.
 export function onMarkTap(fn) {
   onTap = fn;
 }

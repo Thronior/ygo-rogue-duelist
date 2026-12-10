@@ -6,6 +6,7 @@
 import { MobileDuel, M, R, L } from './duel.js';
 import { TagDuel, flipPerspective } from './tag-duel.js';
 
+// Engine location -> the key of that pile in a player's snapshot (view.players[p]).
 const ZONES = {
   [L.HAND]: 'hand',
   [L.MZONE]: 'monsters',
@@ -14,6 +15,8 @@ const ZONES = {
   [L.REMOVED]: 'banished'
 };
 
+// Returns { engine, real }: engine is the stand-in the duel screen draws (it copies MobileDuel's prototype), real
+// is the PvP TagDuel that holds the actual duel. onTurn(seat) is called when the shown side changes.
 export async function hotseatEngine(cards, onTurn) {
   const real = await new TagDuel(cards).init();
   const f = Object.create(MobileDuel.prototype);
@@ -28,14 +31,17 @@ export async function hotseatEngine(cards, onTurn) {
     visuals: [],
     view: null
   });
+  // The screen's card lookup, answered from the current snapshot (the extra deck is side.extraCards).
   f.query = (p, loc) => {
     const side = f.view.players[p];
     return loc === L.EXTRA ? side.extraCards || [] : side[ZONES[loc]] || [];
   };
+  // Only the pile-size call the screen makes on its engine.
   f.core = {
     duelQueryCount: (_, p, loc) =>
       loc === L.DECK ? f.view.players[p].deck : loc === L.EXTRA ? f.view.players[p].extra : f.query(p, loc).length
   };
+  // Closing the screen frees the real duel.
   f.destroy = () => real.destroy();
   // The screen's automatic answers (zone placement: mobile.js autoPlacement) for the side shown now; no CPU turn uses it,
   // as the shown side always holds the prompt.
@@ -80,6 +86,7 @@ export async function hotseatEngine(cards, onTurn) {
     return s;
   };
   // args: as MobileDuel.start, for the PvP Tag engine.
+  // Starts a one-player-per-team Tag duel in 'pvp' mode; the duel is never stored as a replay (noStore).
   f.begin = ({ main, extra, lp, enemyLP, draw, enemyDraw, seed, passives, names }) => {
     real.startTag({
       teams: [[{ main: main[0], extra: extra[0] }], [{ main: main[1], extra: extra[1] }]],

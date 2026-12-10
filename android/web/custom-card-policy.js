@@ -1,9 +1,16 @@
+// CPU rule for the custom card Ancient Treasure (190000050, "Receive 50 Coins", a Spell). Used by smart_policy.js
+// (activationValue). Tested by tools/test_ancient_treasure.mjs. COIN_HINT is not used by any module at present.
 export const CARD = 190000050,
   COIN_HINT = 1900000050;
+// How much the CPU wants to play Ancient Treasure: -1 = do not, 60 = play it. `e` is the policy's engine view, `p` the
+// CPU's seat, `L` the LOCATION_* constants. It plays only when one of its face-up cards pays off for a Spell activation
+// (Spell Counter users, burn on Spell, Spell Absorption) and nothing negates Spells or kills it.
 export function coinSpellValue(e, p, L) {
   const zone = (side, loc) => e.query(side, loc).filter(Boolean);
   const own = [...zone(p, L.MZONE), ...zone(p, L.SZONE)];
+  // Face-up (position bits 1|4 = face-up ATK or DEF) and not negated.
   const enabled = c => c.position & 5 && !c.is_disabled;
+  // Number of Spell Counters (counter type 0x1) on the card, whether the engine reports a list or a map.
   const counters = c => {
     const raw = c.counters || {};
     return Array.isArray(raw)

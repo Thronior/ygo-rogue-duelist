@@ -78,6 +78,7 @@ export function optionsMarkup(mod, esc) {
   };
   return `<div class="mod-options">${spec.map(field).join('')}</div><p class="muted">Changes apply after the game restarts. Online rooms pair only players with the same mod options.</p>`;
 }
+// Reads the values the player set in the options window; invalid input falls back (numbers are clamped, others use the default).
 export function readOptionInputs(root, mod) {
   const out = {};
   for (const o of cleanOptions(mod?.manifest?.options)) {

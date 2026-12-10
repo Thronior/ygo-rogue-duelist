@@ -4,18 +4,22 @@
 // cloud save (idle-bets-cloud.js), the Language choice, and its update notes popping up once (the bell, idle-bets-notes.js).
 import { createSbCloud } from './idle-bets-cloud.js';
 
+// Global set by the standalone build's page (true = run as the Shadow Betting app).
 export const SB_MODE_FLAG = 'SHADOW_BETTING_APP';
 // The standalone build sets window.SHADOW_BETTING_APP (tools/build_shadow_betting.py); ?shadow-betting tries it in the game.
 export const isStandalone = () =>
   globalThis[SB_MODE_FLAG] === true || new URLSearchParams(globalThis.location?.search || '').has('shadow-betting');
 
+// Public invites and release locations; the main game's Discord and the GitHub 'shadow-betting' release holding the APK.
 const DISCORD = 'https://discord.gg/QD36Q3VG7F'; // the main game's invite
 const RELEASE = 'https://github.com/Thronior/ygo-rogue-duelist/releases/download/shadow-betting/';
 // Update numbers 3000.<major>.<minor> are shown as v<major>.<minor> (tools/shadow_betting_version.py).
+// Display form of an update number: 3000.1.2 -> v1.2.
 export const label = v => {
   const m = /^v?3000\.(\d+)\.(\d+)$/.exec(String(v || ''));
   return m ? `v${m[1]}.${m[2]}` : String(v || '');
 };
+// True when version a is higher than b (both major.minor.patch); malformed input is never newer.
 export const newer = (a, b) => {
   const p = v =>
     String(v || '')
@@ -44,6 +48,7 @@ async function installed() {
   const r = await fetch('build.json', { cache: 'no-store' });
   return r.ok ? (await r.json()).version : null;
 }
+// A one-line bar at the bottom of the open window: tap-to-update when `onClick` is given, else a note for 3.5 s.
 function bar(text, onClick = null) {
   const el = document.createElement('button');
   el.className = 'sb-update' + (onClick ? '' : ' sb-note');
@@ -56,6 +61,7 @@ function bar(text, onClick = null) {
   (document.querySelector('dialog[open]') || document.body).append(el);
   if (!onClick) setTimeout(() => el.remove(), 3500);
 }
+// Compares the installed build with the GitHub release; `manual` also reports 'up to date' and errors.
 export async function checkAppUpdate(manual = false) {
   try {
     const [latest, mine] = await Promise.all([latestRelease(), installed()]);
@@ -71,6 +77,7 @@ export async function checkAppUpdate(manual = false) {
 let cloud = null,
   checked = false;
 // DuelBets options for the standalone (mobile.js openDuelBets in Shadow Betting mode).
+// Settings extras for the standalone, passed to DuelBets: links, cloud save, language list.
 export function standaloneOptions({ LANGUAGES, setLanguage, currentLanguage }) {
   cloud ??= createSbCloud();
   if (app() && !checked) {

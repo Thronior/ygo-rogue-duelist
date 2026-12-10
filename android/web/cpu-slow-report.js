@@ -1,11 +1,14 @@
+// Used by mobile.js (scheduleAI) to record slow CPU decisions on the duel's replay record.
 // Slow CPU decision report (2026-12-08). A player reported desktop "freezes": a long CPU decision blocks the main thread
 // and looks like one, and nobody could tell. mobile.js scheduleAI times each engine.auto() call (one performance.now()
 // pair per CPU answer, nothing per frame or inside the policy). Decisions over SLOW_MS go into a tiny per-duel record on
 // the replay (record.cpuSlow, beside record.admin), so the replays and behaviour flags the player sends carry it.
 // Nothing is uploaded on its own (user, 2026-12-08: "No flag, replay only"). Everything here runs only for a slow decision.
+// A CPU answer slower than this many milliseconds is recorded; MAX_SLOWEST is how many of the slowest are kept.
 export const SLOW_MS = 500,
   MAX_SLOWEST = 5;
 
+// For a main-phase prompt: the action constant's name and the field of the message that lists its choices.
 const IDLE_LISTS = [
   'SELECT_SUMMON:summons',
   'SELECT_SPECIAL_SUMMON:special_summons',
@@ -22,6 +25,8 @@ export function promptKind(M, type) {
 }
 
 // The card the prompt is about, or the card the CPU picked when the prompt itself names none.
+// M, I and B are the engine's enums for messages, idle commands and battle commands; r.index points into the list
+// the chosen action came from. Returns a card code, or 0 when unknown.
 export function decisionCard(m, r, { M, I, B } = {}) {
   if (!m) return 0;
   const own = Number(m.code || m.card?.code) || 0;

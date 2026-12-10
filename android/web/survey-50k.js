@@ -10,11 +10,15 @@
 // Every list is built from the shipped content, so it always has the current characters, opponents and relics. While
 // mods that change the game are on, the survey waits (its lists would hold the mods' cards and relics).
 // Grids stay cheap on low-end phones: one grid in the DOM at a time, lazy images, and a tap only touches two tiles.
+// Imported by mobile.js (main menu and bell window) and patch-notes.js. The receiving side is multiplayer/global-stats/survey.mjs.
 import { currentLanguage, t as translate, foldSearch } from './i18n.js';
 import { servers } from './servers.js';
 import { relicImage } from './ui-art.js';
 import { COLLECTOR_MENU_CARD } from './collector-roster.js';
+// Sent with every answer row so the Worker keeps this survey apart from the 10K one.
 export const SURVEY_ID = '50k-2026';
+// localStorage keys (save data, keep the names). SEEN: the intro was shown. DRAFT: { step, answers, country, wish } of an unfinished
+// survey. OUTBOX: the finished row waiting for the server to confirm. DONE: the survey was completed on this device.
 const SEEN = 'ygo-survey-50k-seen',
   DRAFT = 'ygo-survey-50k-draft',
   OUTBOX = 'ygo-survey-50k-outbox',
@@ -24,6 +28,7 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// JSON read and write on localStorage; a blocked or broken entry reads as null, and writing null removes the key.
 const read = k => {
   try {
     return JSON.parse(localStorage.getItem(k) || 'null');
@@ -43,6 +48,7 @@ const COUNTRIES =
   'AF AX AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BQ BA BW BR IO BN BG BF BI CV KH CM CA KY CF TD CL CN CX CC CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FK FO FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT VA HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI KP KR XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG NU NF MK MP NO OM PK PW PS PA PG PY PE PH PN PL PT PR QA RE RO RU RW BL SH KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA GS SS ES LK SD SR SJ SE CH SY TW TJ TZ TH TL TG TK TO TT TN TR TM TC TV UG UA AE GB US UM UY UZ VU VE VN VG VI WF EH YE ZM ZW'.split(
     ' '
   );
+// Intl.DisplayNames for country names in the given language, or null where the browser lacks it.
 const regionNames = lang => {
   try {
     return new Intl.DisplayNames([lang], { type: 'region' });
@@ -58,6 +64,8 @@ const countryName = (code, lang = 'en') => {
   }
 };
 
+// dialogFn: mobile.js's window opener. contentRef: the game content the lists are built from. modal: the shared #modal <dialog>.
+// state: the survey in progress { step, answers, country, wish }. bound: listeners attached. sending: an upload is running.
 let dialogFn = null,
   contentRef = null,
   modal = null,
@@ -80,8 +88,10 @@ export function initSurvey50k(dialog, content, { unmodded: check } = {}) {
   }
   syncSurveyBell50k();
 }
+// True once the survey was completed on this device.
 export const surveyDone = () => !!read(DONE);
 let unmoddedFn = null;
+// True unless the mods check says game-changing mods are on (a failing check counts as no mods).
 const unmodded = () => {
   try {
     return unmoddedFn ? unmoddedFn() !== false : true;
@@ -102,6 +112,7 @@ export function syncSurveyBell50k() {
   document.querySelector?.('.title .patch-notes-button')?.classList.toggle('has-survey', surveyOpen50k());
 }
 // The card at the top of the bell window, until the survey is sent.
+// HTML of the survey card at the top of the bell window, or "" when the survey is not offered.
 export function surveyBanner50k() {
   if (!surveyOpen50k()) return '';
   const started = read(DRAFT)?.step > 1;
@@ -111,17 +122,21 @@ export function surveyBanner50k() {
 // "No thank you" or starts it (user, 2026-11-24: "make sure it doesn't disappear because of the new update patch
 // notes"). It waits for the new version's notes to close, and if another window (the notes, a notice queued behind
 // them) takes its place, it comes back when that window closes, or at the next start.
+// retryCanShow: the last canShow() check mobile.js gave, kept so onClose can try again when another window closes.
 let retryCanShow = null;
 // Patch notes are showing: the survey opens after they (and anything queued behind them) are closed.
+// Patch notes are showing: remember canShow so the survey opens after they close.
 export function queueSurvey50k(canShow) {
   retryCanShow = canShow;
 }
+// Opens the intro once per player when canShow() allows it. Returns true if it opened.
 export function maybeShowSurvey50k(canShow) {
   retryCanShow = canShow;
   if (!dialogFn || read(SEEN) || !surveyOpen50k() || !canShow()) return false;
   open(0);
   return true;
 }
+// When the survey window closes: marks the survey seen, drops its styling, and retries a pending popup.
 function onClose() {
   if (modal.querySelector('.survey-50k')) {
     modal.classList.remove('survey-modal');
@@ -135,7 +150,11 @@ function onClose() {
 }
 
 // The questions. Each grid is built from the shipped content, so new characters and relics join on their own.
+// asked: cache of the question list for one (content, language).
 let asked = null;
+// The eight grid questions, in order: { id, q, items: [{ key, name, src }], search?, wide? }. The ids and the English item
+// names are what the Worker stores, so keep them. Items: playable characters; opponents (anyone with a CPU deck, boss deck or tier,
+// except Ultimate Collector duelists and Copycats); normal, shadow and fused relics (not retired ones); the four online modes.
 function questions() {
   const lang = currentLanguage();
   if (asked?.content === contentRef && asked.lang === lang) return asked.list;
@@ -206,25 +225,30 @@ function questions() {
   return list;
 }
 // Steps: 0 intro, 1 country, 2..9 the eight grids, 10 the wish box, 11 thanks.
+// LAST_GRID: step of the last grid question. WISH: step of the free-text box. THANKS: final step (no close button).
 const LAST_GRID = 9,
   WISH = 10,
   THANKS = 11;
 // Step 0 is the intro; the bell's button resumes an unfinished survey where it stopped.
+// Opens at `step`. Step 0 starts fresh; any other step resumes the saved draft if there is one.
 function open(step) {
   if (step) write(SEEN, 1);
   const saved = read(DRAFT);
   state = step === 0 || !saved ? { step, answers: {}, country: '' } : saved;
   render();
 }
+// Stores the current state as the draft.
 function save() {
   write(DRAFT, state);
 }
+// Back / Skip / Next buttons (data-survey="back", "skip", "next"). nextOn false disables Next until an answer is chosen.
 function footer({ back = true, skip = true, next = 'Next', nextOn = true } = {}) {
   return `<div class="survey-actions">${back ? '<button data-survey="back">Back</button>' : '<span></span>'}<span class="survey-spacer"></span>${skip ? '<button data-survey="skip">Skip</button>' : ''}<button class="primary" data-survey="next" ${nextOn ? '' : 'disabled'}>${next}</button></div>`;
 }
 const counter = n => `<p class="survey-count">Question ${n} of 9</p>`;
 // The first question asks "Where are you from?", not "Which country": the list has regions such as Hong Kong and
 // Taiwan, and the wording should take no stance on any of them (Discord, 2026-11-25; user). Answers are unchanged.
+// Draws the current step into the shared window.
 function render() {
   const s = state.step;
   let title = '50K player survey',
@@ -254,12 +278,14 @@ function render() {
   const wish = modal?.querySelector('.survey-wish');
   if (wish) wish.value = state.wish || '';
 }
+// Moves to another step and scrolls the survey back to its top.
 function go(step) {
   state.step = step;
   save();
   render();
   modal?.querySelector('.survey')?.scrollIntoView?.({ block: 'start' });
 }
+// Keeps the country, the search filter and the wish text in step with the fields.
 function onInput(e) {
   const t = e.target;
   if (t.matches?.('.survey-country')) {
@@ -276,6 +302,7 @@ function onInput(e) {
     save();
   }
 }
+// One delegated handler for every data-survey button and grid tile (data-survey="pick" with data-key).
 function onClick(e) {
   const el = e.target.closest?.('[data-survey]');
   if (!el || !modal.contains(el)) return;
@@ -334,6 +361,7 @@ function onClick(e) {
   }
 }
 // One row per player. The draft is replaced by the outbox, which waits until the server confirms it.
+// Builds the answer row (names in English, "" for skipped questions), moves it to the outbox and starts sending.
 function submit() {
   const answers = Object.fromEntries(questions().map(q => [q.id, state.answers[q.id]?.name || '']));
   const row = {
@@ -352,6 +380,8 @@ function submit() {
   render();
   void flush();
 }
+// Sends the outbox row. It is dropped once the server accepted it or refused it for good (400, 409, 410);
+// any other failure keeps it for the next start.
 async function flush() {
   const row = read(OUTBOX);
   if (!row || sending) return;

@@ -1,7 +1,13 @@
+// Small visual cues in the duel and deck screens: target frames, relic pulses, negation, deck-ready pulse.
+// Imported by collector-ui.js, draft-ui.js, duel.js, mobile.js and tag-ui.js.
 import { wallMs } from './duel-motion.js';
 // Track public locations only; target frames must never expose hidden card identities.
+// Position key of a card: controller (0 = local side), location and sequence.
 const address = c => c && { controller: c.controller, location: c.location, sequence: c.sequence };
 const same = (a, b) => !!b && a.controller === b.controller && a.location === b.location && a.sequence === b.sequence;
+// Keeps e.effectTargets up to date from the duel messages (m, with M the message type constants): cards that became
+// targets or were selected, tagged with the chain link; dropped when the link resolves, the card moves or the phase ends.
+// Locations 2, 4 and 8 are LOCATION_HAND, MZONE and SZONE.
 export function trackEffectTargets(e, m, M) {
   e.effectTargets ??= [];
   if ([M.BECOME_TARGET, M.CARD_SELECTED, M.RANDOM_SELECTED].includes(m.type)) {
@@ -18,6 +24,7 @@ export function trackEffectTargets(e, m, M) {
   if (m.type === M.SHUFFLE_HAND)
     e.effectTargets = e.effectTargets.filter(t => t.location !== 2 || t.controller !== m.player);
 }
+// Draws a "Selected" frame on each targeted card; only the player's own hand cards and cards on the field.
 export function decorateEffectTargets(root, targets = []) {
   root.querySelectorAll('.effect-target-frame').forEach(el => el.remove());
   for (const t of targets) {
@@ -35,11 +42,13 @@ export function decorateEffectTargets(root, targets = []) {
   }
 }
 // Controller 0 is always the local side: Tag flips seats before a prompt reaches the client.
+// Places the opponent must not learn details about, and shared (public) places; L is the location constants.
 const privatePlace = (c, L) => ({ [L.DECK]: 'Deck', [L.HAND]: 'Hand', [L.EXTRA]: 'Extra' })[c.location];
 const sharedPlace = (c, L) =>
   c.location & L.OVERLAY
     ? 'Material'
     : { [L.MZONE]: 'Field', [L.SZONE]: 'Field', [L.GRAVE]: 'GY', [L.REMOVED]: 'Banished' }[c.location];
+// Short label for where a card is ("Your Hand", "Opp GY", "Field"...) or null; own is true for the local player.
 export function cardPlace(c, L) {
   const own = (c?.controller ?? c?.player) === 0,
     name = c && (privatePlace(c, L) || sharedPlace(c, L));
@@ -48,6 +57,7 @@ export function cardPlace(c, L) {
 }
 // Compatibility mode avoids CSS filters: some GPU/browser stacks flicker when a filter starts.
 const compatibility = () => document.documentElement.classList.contains('compatibility-mode');
+// One running animation per element, so a new pulse replaces the old one instead of stacking.
 const feedbackAnimations = new WeakMap();
 function feedbackAnimation(el, frames, options) {
   feedbackAnimations.get(el)?.cancel();
@@ -61,6 +71,7 @@ function feedbackAnimation(el, frames, options) {
   return a;
 }
 // enemy: the opponent's copy acted (flag Dec 7): its icon in the opponent's strip flashes, never the player's own.
+// Briefly flashes a relic's icon in the duel's relic strip.
 export function pulseRelic(root, id, enemy = false) {
   for (const el of root.querySelectorAll(enemy ? '[data-enemy-relic]' : '[data-relic]'))
     if ((enemy ? el.dataset.enemyRelic : el.dataset.relic) === id)
@@ -77,6 +88,7 @@ export function pulseRelic(root, id, enemy = false) {
       );
 }
 // A relic that needs an answer shows its art over the board first, so the prompt has a visible cause.
+// Shows a relic's art over the board for half a second (before it asks the player something).
 export async function relicAskArt(field, { src, name, reduced = false }) {
   const el = document.createElement('div');
   el.className = 'relic-ask';
@@ -111,6 +123,7 @@ export async function relicAskArt(field, { src, name, reduced = false }) {
 // mandatory triggers only). Never in the way: no pointer events, the prompt under it stays usable, and it goes away on
 // its own. Reduced motion shows it without animation, still briefly.
 let forcedPopup = null;
+// Shows a card's art for `duration` ms (see the note above); a new popup replaces the previous one. Returns the element.
 export function forcedSourceArt({ field, src, name, reduced = false, duration = 1000 }) {
   forcedPopup?.remove();
   const host = field || document.querySelector('.field-wrap') || document.body;
@@ -143,6 +156,7 @@ export function forcedSourceArt({ field, src, name, reduced = false, duration = 
   }, duration);
   return el;
 }
+// Greys out and shakes a card image to show its effect was negated; resolves when the animation ends.
 export function negateCard(el, reduced = false) {
   if (!el) return Promise.resolve();
   const img = el.matches('img') ? el : el.querySelector('img');
@@ -164,7 +178,9 @@ export function negateCard(el, reduced = false) {
     { duration: 480 }
   ).finished.catch(() => {});
 }
+// Last deck size seen per screen, to detect the moment the deck becomes big enough.
 const deckCounts = new WeakMap();
+// Pulses the deck counter once, when the deck first reaches `minimum` cards (not above 60).
 export function deckReadyFeedback(root, count, minimum, owner = root) {
   const was = deckCounts.get(owner);
   deckCounts.set(owner, count);

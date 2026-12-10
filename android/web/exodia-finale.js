@@ -1,5 +1,11 @@
+// ms the Exodia / Destiny Board animation runs
+// Full-screen win animations for the "win by a card" results (imported by mobile.js): Exodia, Destiny Board and Final Countdown.
+// The engine reports why a duel ended in result.reason (EDOPro win reasons 0x10 Exodia, 0x11 Final Countdown, 0x15 Destiny Board);
+// result.player is the winner (0 = you, 1 = the opponent, anything else = tie).
 export const EXODIA_DURATION = 5000;
+// true for the Exodia win reason
 export const isExodiaWin = result => Number(result?.reason) === 0x10;
+// true for any of the three card wins
 export const isCardWin = result => [0x10, 0x11, 0x15].includes(Number(result?.reason));
 // Final Countdown (0x11; CITYDRIVER on Discord, design picked by the user 2026-11-18, "Orbit of flames"): 20 flames circle the
 // card and catch fire one turn at a time, the last three slowly; they rush into the card, the screen goes dark for a beat
@@ -7,8 +13,11 @@ export const isCardWin = result => [0x10, 0x11, 0x15].includes(Number(result?.re
 // Performance: only transform and opacity animate; unlit flames are a still image and a flame animates only once lit; every
 // flame shares the game's two flame files per colour (one decode each, done before the finale starts); the burn is 9 large
 // flames. Reduce Motion, Performance Mode and Compatibility Mode get the card, a lit still ring and the result, no movement.
+// FLAMES = flames in the countdown ring, numbered 20 down to 1; SLOW = how many of the last ones light slowly
 const FLAMES = 20,
   SLOW = 3;
+// Final Countdown finale: builds a <dialog>, runs the timeline described above and always removes it (finally).
+// `still` = reduced motion / performance / compatibility mode: no movement, only fades.
 async function playCountdown(result) {
   const { assetURL } = await import('./startup-assets.js');
   const html = document.documentElement,
@@ -63,6 +72,7 @@ async function playCountdown(result) {
   document.body.append(panel);
   const animations = [],
     wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // Starts a Web Animation (kept in `animations` so they are all cancelled at the end)
   const anim = (node, frames, options) => {
     const a = node.animate(frames, { fill: 'both', easing: 'cubic-bezier(.2,.8,.2,1)', ...options });
     animations.push(a);
@@ -224,11 +234,13 @@ async function playCountdown(result) {
     panel.remove();
   }
 }
+// Cards shown per win reason (card ids): 16 = the five Exodia pieces (33396948 is Exodia the Forbidden One), 21 = the five Destiny Board letters F-I-N-A-L
 const layouts = {
   16: [70903634, 8124921, 33396948, 44519536, 7902349],
   21: [94212438, 31893528, 67287533, 94772232, 30170981]
 };
 let playing = null;
+// Plays the finale for a card win and resolves when it ends; a second call while one is playing returns the same promise. Other results resolve at once.
 export function playCardWin(result) {
   if (!isCardWin(result)) return Promise.resolve();
   if (playing) return playing;
@@ -298,4 +310,5 @@ export function playCardWin(result) {
   return playing;
 }
 
+// Old name for playCardWin (nothing imports it now)
 export const playExodiaFinale = playCardWin;

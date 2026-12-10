@@ -1,3 +1,5 @@
+// Switched on and off by display-options.js (the Pixel Art setting) through setPixelArt; mobile.css styles the classes
+// it adds (pix, pix-bg, pix-video). Also exposed as window.pixelArt for the debug console.
 // Pixel Art look (2026-11-12). While it is on, every picture and icon is redrawn once at a low resolution and shown with
 // image-rendering:pixelated, so the browser only scales a small bitmap: no per-frame or SVG filters.
 // - Pictures (card art, relics, portraits, packs, flags) are measured when they come near the screen
@@ -10,6 +12,7 @@
 // - Background videos are copied into a half-resolution canvas eight times a second (the clip itself runs underneath).
 // One block size for pictures, icons and clips (user, 2026-11-19: a finer grid, the same everywhere; it was 3 for
 // pictures and 6 for clips, so backgrounds looked far coarser than cards).
+// MIN_BOX: pictures smaller than this (CSS px) are not worth redrawing; MAX_CACHE: how many small copies are kept.
 const BLOCK = 2,
   ICON_BLOCK = 2,
   VIDEO_BLOCK = 2,
@@ -18,6 +21,7 @@ const BLOCK = 2,
   MAX_CACHE = 900;
 // Card pictures in the deck editor (solo, Tag and Draft share .draft-card-scroll) are left smooth.
 const SMOOTH = '.draft-card-scroll';
+// The widths (pixels) a small copy may have; the copy's width is rounded up to the next entry so many places share one.
 const SIZES = [
   6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 640
 ];
@@ -25,6 +29,8 @@ let on = false,
   mutations = null,
   visible = null,
   running = 0;
+// cache: "source|size" -> blob URL of the small copy; pending: copies being made; ours: blob URL -> original source;
+// lastSize: source -> its last cache key; queue: waiting shrink jobs; videos: video -> its stop function.
 const cache = new Map(),
   pending = new Map(),
   ours = new Map(),
@@ -33,10 +39,13 @@ const cache = new Map(),
   videos = new Map();
 // Pictures already drawn as pixel art (assets/icons/pixel) are left alone, and so are the language flags
 // (assets/i18n/flags, user 2026-11-19: flags stay smooth everywhere).
+// True for pictures that must keep their own look: empty, already ours, assets/icons/pixel and language flags.
 const skip = src => !src || ours.has(src) || /\/pixel\/|\/flags\//.test(src);
+// Smallest SIZES entry that is at least px.
 const bucket = px => SIZES.find(s => s >= px) || SIZES.at(-1);
 const blockFor = box => (Math.max(box.width, box.height) <= 48 ? ICON_BLOCK : BLOCK);
 const urlsIn = text => [...String(text).matchAll(/url\((['"]?)([^'")]+)\1\)/g)].map(m => m[2]);
+// Stores a copy and drops the oldest ones past MAX_CACHE, unless something on the page still uses their URL.
 function remember(key, url) {
   cache.set(key, url);
   ours.set(url, key.slice(0, key.lastIndexOf('|')));
@@ -53,6 +62,7 @@ const encode = canvas =>
   new Promise((resolve, reject) =>
     canvas.toBlob(blob => (blob ? resolve(URL.createObjectURL(blob)) : reject(Error('encode'))), 'image/png')
   );
+// Draws the picture at about one source pixel per block and returns { url, w } (a PNG blob URL).
 async function shrink(src, box) {
   const image = new Image();
   image.decoding = 'async';
@@ -119,6 +129,7 @@ const idle = globalThis.requestIdleCallback
   ? (fn, timeout = 700) => requestIdleCallback(fn, { timeout })
   : fn => setTimeout(fn, 16);
 let waiting = false;
+// Runs at most two shrink jobs at once, started from idle time.
 function pump() {
   if (waiting || running >= 2 || !queue.length) return;
   waiting = true;
@@ -291,6 +302,8 @@ function trackIcon(svg) {
 // Rules are listed once; the ones not yet matched are checked in idle time at most once a second after the page changes.
 let sheetRules = null,
   sheetCheck = 0;
+// State and pseudo-element parts of a selector (hover, ::before ...) are removed to make the 'probe' selector that finds
+// the element the rule styles.
 const DYNAMIC =
   /:(hover|active|focus|focus-visible|focus-within)\b|::?(before|after|backdrop|placeholder|marker|selection|first-line|first-letter|-webkit-[a-z-]+)/g;
 function listSheetRules() {
@@ -560,6 +573,7 @@ function restore() {
   }
   for (const stop of [...videos.values()]) stop();
 }
+// Turns the look on or off. Turning it off puts every original picture back (restore()).
 export function setPixelArt(enable) {
   enable = !!enable;
   if (!document.body) {

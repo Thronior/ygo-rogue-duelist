@@ -1,9 +1,11 @@
+// Imported by duel.js, which feeds every engine message to observeSleeveMessage and sends sleeveMetricsEvent at the end.
 // Card sleeve feats (2026-11-12): what one duel did for the card-art sleeves in data/card-sleeves.json.
 // Only the player's side (seat 0, the whole team in Tag) is observed. The duel reports one 'sleeve_metrics' event;
 // sleeve_progress.py turns it into unlocks and lifetime counters. Cheap: plain counters, and the field is read only
 // when a monster arrives on it or changes position.
 import { M, L } from './engine.js';
 
+// EDOPro flag values (same as the core's constants): card types, races, attributes and move reasons.
 const TYPE_MONSTER = 0x1,
   TYPE_SPELL = 0x2,
   TYPE_TRAP = 0x4,
@@ -23,6 +25,8 @@ const REASON_DESTROY = 0x1,
 const bits = value => Number(value || 0);
 const onField = location => location === L.MZONE || location === L.SZONE;
 
+// The counters for this duel, created on first use and kept on the duel object. sleeveMetricsEvent() sends them, minus the
+// per-turn and per-chain scratch values (link, releases, coinStreak, turnMonsters, turnSpells and a few more), as the event.
 export function sleeveMetrics(duel) {
   return (duel.sleeveMetrics ??= {
     draws: 0,
@@ -111,6 +115,8 @@ function observeFeatMessage(duel, s, m) {
   }
 }
 
+// Peaks of what the player's field holds right now (same-name copies, Divine-Beasts, Toons, Tokens). Face-up means
+// position bits 1 (face-up Attack) or 4 (face-up Defense).
 function readField(duel, s) {
   const mine = duel.query(0, L.MZONE).filter(c => c && c.position & 5);
   const names = new Map();
@@ -131,6 +137,7 @@ function readField(duel, s) {
 }
 
 // Called from MobileDuel.onMessage before the core's LP change is applied (duel.lp is the LP before the damage).
+// Updates the counters from one engine message `m` (types in M from engine.js).
 export function observeSleeveMessage(duel, m) {
   const s = sleeveMetrics(duel);
   observeFeatMessage(duel, s, m);
@@ -138,6 +145,7 @@ export function observeSleeveMessage(duel, m) {
     s.turnMonsters = 0;
     s.turnSpells = 0;
   }
+  // releases counts monsters Tributed for the next Summon; a new phase, chain or Special Summon resets it.
   if (m.type === M.NEW_PHASE) s.releases = 0;
   if (m.type === M.DRAW && m.player === 0) s.draws += m.drawn?.length || 0;
   if (m.type === M.DAMAGE && m.player === 0) s.damageTaken += m.amount || 0;
@@ -194,6 +202,7 @@ export function observeSleeveMessage(duel, m) {
       s.equipActivated = true;
     if (player === 0 && bits(duel.data[m.code]?.type) & TYPE_SPELL) s.spellActivated = true;
   }
+  // s.link is the chain link now resolving: { player, trap (it is a Trap), cards and monsters it destroyed, coin (it tossed a coin) }.
   if (m.type === M.CHAIN_SOLVING) {
     const link = duel.activeChain?.find(c => c.link === m.chain_size);
     s.link = link
@@ -229,6 +238,7 @@ export function observeSleeveMessage(duel, m) {
   if (m.type === M.ATTACK && m.card?.controller === 0 && !m.target) s.directAttacks++;
   if (m.type === M.SPSUMMONING) s.releases = 0;
   if (m.type === M.MOVE && m.from) {
+    // Move reason bits (REASON_*). When the message was not decoded with a reason, it is read from the raw bytes (offset 25).
     const reason = bits(
         m.reason ?? (m.wire?.length >= 29 ? new DataView(Uint8Array.from(m.wire).buffer).getUint32(25, true) : 0)
       ),
@@ -280,6 +290,7 @@ export function observeSleeveMessage(duel, m) {
         }
         if (from.location === L.MZONE && reason & REASON_BATTLE && bits(data.race) & RACE_DRAGON) s.dragonsByBattle++;
       }
+      // Spell/Trap Zone sequence 5 is the Field Zone; Field Spells are not counted here.
       if (from.location === L.SZONE && !(from.sequence === 5)) {
         s.turnSpells++;
         s.bestTurnSpells = Math.max(s.bestTurnSpells, s.turnSpells);
@@ -291,11 +302,14 @@ export function observeSleeveMessage(duel, m) {
     readField(duel, s);
 }
 
+// Card count of a location; uses the core's count query when the core has it, otherwise queries the cards.
 const count = (duel, location, player = 0) =>
   duel.core?.duelQueryCount
     ? duel.core.duelQueryCount(duel.h, player, location)
     : duel.query(player, location).filter(Boolean).length;
 // The end-of-duel half: what the player controls, holds and has left when the duel is decided.
+// The end-of-duel event sent to sleeve_progress.py: the counters plus the final board.
+// fieldRaces is a bitmask of the Types of the monsters the player controls.
 export function sleeveMetricsEvent(duel) {
   // "Win while you control X" counts face-down monsters too: a Set monster is still yours (Nori, Discord 2026-11-20:
   // a face-down Blue-Eyes Ultimate Dragon did not count). Only zeroAtk below needs the monster face-up.

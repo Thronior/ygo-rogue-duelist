@@ -2,9 +2,21 @@
 // summoned directly, so Kaibaman with Blue-Eyes in hand counts as a 3000 ATK play and not a 1200 one.
 // Nothing is remembered between prompts: each prompt finds the next step again, so a line that gets
 // interrupted simply stops being offered. Only the CPU's own hand, Deck and Extra Deck are read.
+// Used by smart_policy.js (smartContext builds `combos` for each decision) and read by
+// tools/deck-sim/cpu-review/coverage.mjs.
+//
+// A "line" is {id, start, payoff, kept, lost, normal, strikers, ...}:
+//  - start: the first step to take now, {kind: summon|set|flip|activate|special, index (into the prompt's list), code (card name)};
+//  - payoff: cards that end up on the field (judged as if summoned directly); kept: cards in hand that stay in the line (they
+//    still count); lost: our field cards the line gives up;
+//  - normal: the line spends this turn's Normal Summon; strikers: the ATK of each monster that can attack afterwards (computed
+//    from payoff and kept when missing); burn: direct damage the line deals; bonus: extra worth;
+//  - onlyLethal: offered only when it wins the duel; justified/sameAsSummon: offered even when a plain summon hits as hard.
+// Card names are matched as text on purpose: the lines are written for particular decks, see the comments on each.
 import { ritualLevelsReady } from './cpu-card-plans.js';
 // Every card treated as "Harpie Lady" (Harpie Lady 2 and 3 were missing, 2026-11-29).
 const HARPIES = new Set(['Harpie Lady', 'Harpie Lady 1', 'Harpie Lady 2', 'Harpie Lady 3', 'Cyber Harpie Lady']);
+// Cards that gain Life Points; Fire Princess burns 500 for each one it can see.
 const HEALS = new Set([
   'Dian Keto the Cure Master',
   'Poison of the Old Man',
@@ -16,6 +28,7 @@ const HEALS = new Set([
   'Red Medicine',
   'Blue Medicine'
 ]);
+// Cards that lock battle or the Battle Phase. Not used by any line at present.
 const LOCKS = new Set([
   'Gravity Bind',
   'Level Limit - Area B',
@@ -23,9 +36,15 @@ const LOCKS = new Set([
   'Swords of Revealing Light',
   "Nightmare's Steelcage"
 ]);
+// EDOPro ATTRIBUTE bits: LIGHT 0x10, WATER 0x2, DARK 0x20.
 const LIGHT = 0x10,
   WATER = 0x2,
   DARK = 0x20;
+// Builds the planner for one decision. `x` is the policy's view: e (engine state), p (our seat), L (LOCATION_* constants),
+// q(seat, location) card query, name/data/atk/lvl/race/face helpers, own/enemy/hand/back/theirBack (our field, theirs, our hand,
+// our Spell/Trap zone, theirs), prompt (the lists of options the engine offers now: summons, activates, special_summons,
+// monster_sets, pos_changes...) and many policy helpers. Returns {lines, choose, strikersFor, ...} used by smart_policy.js.
+// Nothing is remembered between prompts, except that lines() caches its answer for the current one.
 export function comboPlanner(x) {
   const {
     threat = 0,
@@ -61,19 +80,26 @@ export function comboPlanner(x) {
     ritualMaterialReady,
     removalAffects = () => true
   } = x;
+  // Small helpers: has() a card named n in list a; list(key) one of the prompt's option lists; free = empty monster zones.
   const has = (a, n) => a.some(c => name(c) === n),
     monster = c => !!(data(c).type & 1);
   const list = key => prompt?.[key] || [],
     free = 5 - own.length;
+  // Index in the prompt's list `key` of the card named n, or -1.
   const fromPrompt = (key, n) => list(key).findIndex(c => name(c) === n);
+  // Our face-up, not negated card named n (up), or our face-down one (set).
   const up = n => own.find(c => face(c) && name(c) === n && !c.is_disabled),
     set = n => own.find(c => !face(c) && name(c) === n);
+  // Index of c in the prompt's position changes (a flip is offered that way), or -1.
   const flip = c => list('pos_changes').findIndex(y => y.sequence === c.sequence);
+  // A copy of the card as if it were in hand, so projectedAttack can value it as if it were just summoned.
   const asSummoned = c => ({ ...c, controller: p, location: L.HAND });
+  // The ATK a card would have once on our field.
   const power = c => Math.max(0, projectedAttack(asSummoned(c)));
   const bestOf = a => [...a].sort((b, c) => power(c) - power(b));
   const deck = () => q(p, L.DECK),
     extra = () => q(p, L.EXTRA);
+  // Step builders: each returns {kind, index, code} when the prompt offers that action for card n, else null.
   const summonStep = n => {
     const index = fromPrompt('summons', n);
     return index < 0 ? null : { kind: 'summon', index, code: name(list('summons')[index]) };
@@ -99,10 +125,13 @@ export function comboPlanner(x) {
     const index = fromPrompt('monster_sets', n);
     return index < 0 ? null : { kind: 'set', index, code: n };
   };
+  // True when this turn's Normal Summon (or Set) is still available.
   const normalLeft = () =>
     list('summons').length > 0 || list('monster_sets').length > 0 || e.normalSummonTurn?.[p] !== e.turn;
+  // A monster that can be Normal Summoned (not Fusion/Ritual-type bits 0xc0, and the text does not forbid it).
   const normalSummonable = c =>
     monster(c) && !(data(c).type & 0xc0) && !/cannot be Normal Summoned/i.test(e.cards.get(c.code)?.desc || '');
+  // Tributes a Normal Summon needs: Level 5-6 one, 7+ two, the three Egyptian Gods three.
   const tributes = c => {
     const level = lvl(c);
     return /^(?:Slifer the Sky Dragon|Obelisk the Tormentor|The Winged Dragon of Ra)$/.test(name(c))
@@ -113,8 +142,10 @@ export function comboPlanner(x) {
           ? 1
           : 0;
   };
+  // Our monsters from the weakest to the strongest, the first to be paid as Tributes.
   const cheapest = () => [...own].sort((a, b) => Math.max(0, atk(a)) - Math.max(0, atk(b)));
 
+  // Kaibaman Tributes itself for Blue-Eyes White Dragon from the hand: a 3000 ATK line for the Normal Summon.
   function kaibamanLine() {
     const dragon = hand.find(c => name(c) === 'Blue-Eyes White Dragon');
     if (!dragon) return [];
@@ -237,6 +268,7 @@ export function comboPlanner(x) {
       }
     ];
   }
+  // The Flute of Summoning Dragon: with Lord of D. out (or summoned first), Special Summon up to two Dragons (1200+ ATK).
   function fluteLine() {
     if (!spellsOk || !has(hand, 'The Flute of Summoning Dragon')) return [];
     const lord = up('Lord of D.'),
@@ -286,6 +318,8 @@ export function comboPlanner(x) {
     }
     return lines;
   }
+  // Elegant Egotist: needs a Harpie Lady on the field (either side); otherwise summon a Harpie first. Brings Harpie Lady Sisters
+  // or another Harpie from the hand or Deck.
   function egotistLine() {
     if (!spellsOk || !has(hand, 'Elegant Egotist') || free < 1) return [];
     const target = bestOf(
@@ -315,6 +349,8 @@ export function comboPlanner(x) {
     return [];
   }
   const KNIGHTS = ["Queen's Knight", "King's Knight", "Jack's Knight"];
+  // Queen's, King's and Jack's Knight: with a Queen up and King in hand, summoning the King lets Jack come from the Deck
+  // (or Arcana Knight Joker with Polymerization). Sets up the Queen first when needed.
   function arcanaLine() {
     const queen = up(KNIGHTS[0]),
       king = hand.find(c => name(c) === KNIGHTS[1]),
@@ -897,6 +933,7 @@ export function comboPlanner(x) {
       ? [{ id: 'valkyrion', start, payoff: parts, normal: false, lost: [body], onlyLethal: true }]
       : [];
   }
+  // The Agent of Judgment - Saturn with The Sanctuary in the Sky face-up: counts the LP difference as burn (only if lethal).
   function saturnLine() {
     const start =
       [...back].some(c => face(c) && name(c) === 'The Sanctuary in the Sky') &&
@@ -956,6 +993,7 @@ export function comboPlanner(x) {
     const total = turtle ? own.reduce((sum, c) => sum + Math.floor(Math.max(0, atk(c)) / 2), 0) : own.length * 500;
     return total >= e.lp[1 - p] ? { body, total } : null;
   }
+  // A lethal burn plan (burnPlan) as a line: only offered when it wins the duel.
   function burnLine() {
     const plan = burnPlan(),
       start = plan && (plan.step || useStep(name(plan.body)));
@@ -1235,6 +1273,7 @@ export function comboPlanner(x) {
     }
     return [];
   }
+  // Marauding Captain: Normal Summon it and Special Summon a Level 4 or lower monster from the hand (needs two free zones).
   function captainLine() {
     const start = summonStep('Marauding Captain');
     if (!start || free < 2) return [];
@@ -1350,6 +1389,8 @@ export function comboPlanner(x) {
   }
   // Their monster under our Soul Exchange this turn (smart_policy soulExchanged): every Tribute we pay must be that one.
   const exchanged = () => x.soulExchanged?.() || null;
+  // The best Metamorphosis choice {body, fusion, gain, ...}: which of our monsters to Tribute for which Fusion in the Extra
+  // Deck of the same Level. Null when the gain is under 1000.
   function metamorphosisPick() {
     let best = null;
     // A monster borrowed with Change of Heart or Snatch Steal costs nothing to Tribute: Metamorphosis keeps its Fusion for good.
@@ -1397,6 +1438,8 @@ export function comboPlanner(x) {
           }
     return best && best.gain >= 1000 ? best : null;
   }
+  // Fire Princess deals 500 for each LP we gain: with healing cards in hand or Set, put her face-up (only when safe or when
+  // the burn pays for it).
   function firePrincessLine() {
     const heals = [...hand.filter(c => data(c).type & 2), ...back.filter(c => !face(c))].filter(c =>
       HEALS.has(name(c))
@@ -1676,6 +1719,9 @@ export function comboPlanner(x) {
     return pick && { card: pick.card, target: pick.target };
   }
   let cached = null;
+  // All lines offered at this prompt, built once: only in our Main Phase 1 or 2 (phase 4 = Main Phase 1, 256 = Main Phase 2)
+  // with the summon list in the prompt. Without monster effects (negated), only Contact Fusion and Gradius lines exist.
+  // Each line then gets kept/lost/strikers filled in and a gain = total striker ATK minus the ATK given up, plus bonus and burn.
   function lines() {
     if (cached) return cached;
     cached = [];
@@ -1771,6 +1817,8 @@ export function comboPlanner(x) {
   // Soul Exchange lines give up the Battle Phase: never lethal by attacks (Soul Hunter deck review, 2026-12-08).
   const noBattle = line =>
     line.id === 'soul-exchange' || line.id === 'soul-meta' || (prompt?.to_bp === false && e.phase === 4);
+  // The line to start now, or null: lethal ones first, then the biggest gain. `useful(card)` says whether a card is worth
+  // bringing out. A plain Normal Summon that hits as hard keeps the hand intact, so such a line is dropped.
   function choose(useful) {
     const direct = Math.max(
       0,

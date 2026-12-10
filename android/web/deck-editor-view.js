@@ -2,6 +2,7 @@
 // (mobile.js renderDraft): type tabs, effect search, Deck status, Sort, Deselect, ATK/DEF on monsters, and the
 // wide-screen Deck + Collection split. The editor object holds its state in deckFilter, deckSort, deckStatus,
 // deckSplit, deckOrder and deckOrderKey; Sort and Deck status are remembered per device (deck-sort-preference.js).
+// Imported by collector-ui.js, draft-ui.js and tag-ui.js.
 import { frameLevelName, deckCardMarkup, deckStats, attributeOrder, statOrder, deckStatsKey } from './feedback-ui.js';
 import {
   searches,
@@ -26,9 +27,12 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Type tabs above the card grid; each is also a data-filter value on the tab buttons.
 export const DECK_TYPE_TABS = ['All', 'Monster', 'Spell', 'Trap', 'Extra'];
+// Card type bits (EDOPro TYPE_MONSTER 1, SPELL 2, TRAP 4, FUSION 0x40) matched by each tab; the Extra tab matches Fusion.
 const TYPE_BITS = { Monster: 1, Spell: 2, Trap: 4, Extra: 64 };
 
+// True when anything differs from the defaults (type tab, Sort, Deck status), so the reset button shows.
 export const deckFiltered = ed =>
   ed.deckFilter !== 'All' || ed.deckSort !== DEFAULT_DECK_SORT || ed.deckStatus !== DEFAULT_DECK_STATUS;
 // After a duel only the type tab and the search reset; the reset button (all) also restores the default Sort and Deck status.
@@ -44,6 +48,8 @@ export function resetDeckFilters(ed, searchKey, all = true) {
 
 // Pool indices in display order. A tap keeps every card in place; the order refreshes only when type, sort, status,
 // search, the pool or the split changes.
+// ed: the editor state object. pool: card ids (an index into it identifies one owned copy); selected: pool indexes in the
+// deck; lookup(id) gives the card data. The result is cached on ed (deckOrder, deckOrderKey, deckOrderContents).
 export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) {
   // Checked first, so a tap on a 9,000-card collection doesn't filter and sort it all again.
   // Card marks (card-marks.js) reorder the cards but keep the page count (deck-paging.js), so they key only the order.
@@ -123,6 +129,7 @@ export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) 
 }
 
 // Type tabs, search, Deck status, Sort and Deselect. `action(label, name, attrs)` makes a button for the host UI.
+// Returns the toolbar HTML. sorts: Sort names offered; action(...) builds each tab button; idPrefix keeps the select ids unique per screen.
 export function deckToolbar(ed, { searchKey, sorts, action, idPrefix }) {
   return `<div class="draft-tabs deck-filter-row">${deckSearchButtons(searchKey, deckFiltered(ed))}${DECK_TYPE_TABS.map(t => action(t === 'Extra' ? 'Extra Deck' : t, 'deck-filter', `data-filter="${t}" class="${ed.deckFilter === t ? 'active' : ''}"`)).join('')}<select id="${idPrefix}-deck-status" data-draft-deck aria-label="Deck status">${DECK_STATUS_OPTIONS.filter(
     ([value]) => value !== 'Marked' || !ed.isDraft
@@ -135,6 +142,7 @@ export function deckToolbar(ed, { searchKey, sorts, action, idPrefix }) {
 
 // The card area: one grid, or Deck and Collection panes when the screen is wide enough.
 // `stack` ({run, attr, extra, locked}) collapses copies when the player stacks them (deck-stacks.js).
+// Returns the card grid HTML for the editor; cardMarkup(poolIndex) draws one card.
 export function deckCardsArea(ed, order, selected, cardMarkup, stack = null) {
   // Big collections draw in pages (deck-paging.js); the page count holds while the order does.
   const inDeck = new Set(selected),
@@ -167,6 +175,7 @@ export function deckCardsArea(ed, order, selected, cardMarkup, stack = null) {
 }
 
 // One card button with its ATK/DEF (relic-aware, like solo) and NEW marker. `attrs` carries the host's tap action.
+// Markup of one card button: data-index is the pool index, data-id the card id, aria-pressed whether it is in the deck.
 export function deckCardButton({ id, index, card, run, info, image, selected, attrs, extra = '' }) {
   return deckCardMarkup(
     `<button class="cardbtn ${selected ? 'selected' : ''}" ${attrs} data-index="${index}" data-id="${id}" aria-pressed="${selected}"><img src="${image(id)}" draggable="false" loading="lazy" alt=""><span>${esc(card?.name || '')}</span>${extra}</button>`,
@@ -178,6 +187,7 @@ export function deckCardButton({ id, index, card, run, info, image, selected, at
 }
 
 // Search, reset and the two menus; render() redraws the editor.
+// Attaches the search, clear and the two select handlers inside `root`.
 export function wireDeckToolbar(root, ed, { searchKey, cards, idPrefix, render }) {
   const search = root.querySelector(`[data-effect-search="${searchKey}"]`);
   if (search) search.onclick = () => openSearch(searchKey, cards(), render);

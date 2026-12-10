@@ -1,7 +1,9 @@
 // Installed mods (docs/modding/DESIGN.md, 2026-12-01): IndexedDB "ygo-mods", one record per mod with its files.
 // IndexedDB works on every platform the game runs on (webapp, Android WebView, Windows WebView2, Linux WebKitGTK).
 // Record: {id, manifest, files: Map(path -> Uint8Array), code: [paths], hash, size, enabled, trusted, order, installedAt}.
+// Cached open connection (a promise); reset when the browser closes it or another tab upgrades the database.
 let database;
+// Opens (or reuses) the "ygo-mods" database; version 1 has one object store, "mods", keyed by mod id.
 function open() {
   if (database) return database;
   const current = (database = new Promise((resolve, reject) => {
@@ -29,6 +31,8 @@ function open() {
   }));
   return current;
 }
+// Runs one request in a transaction and resolves with its result once the transaction completes (so the write is
+// on disk); mode is 'readonly' or 'readwrite'.
 function run(mode, operation) {
   return open().then(
     db =>
@@ -42,11 +46,16 @@ function run(mode, operation) {
   );
 }
 
+// All installed mods in load order (the `order` field, then install time).
 export const listMods = async () =>
   ((await run('readonly', s => s.getAll())) || []).sort((a, b) => a.order - b.order || a.installedAt - b.installedAt);
+// One mod record by id (undefined when not installed).
 export const getMod = id => run('readonly', s => s.get(id));
+// Saves a whole record (insert or replace).
 export const putMod = record => run('readwrite', s => s.put(record));
+// Removes an installed mod.
 export const deleteMod = id => run('readwrite', s => s.delete(id));
+// Merges `change` into a mod's record (for example enabled or trusted); null when the mod is not installed.
 export async function updateMod(id, change) {
   const mod = await getMod(id);
   if (!mod) return null;
@@ -68,6 +77,8 @@ export async function moveMod(id, step) {
     });
   });
 }
+// Stores a mod that was read from a folder or file. An update of an installed mod keeps its on/off switch, load
+// order, install time, auto-update and save choice. `trusted` is the player's answer to the code-safety question.
 export async function installMod({ files, manifest, code, hash, size }, { trusted = false } = {}) {
   const old = await getMod(manifest.id),
     mods = await listMods();
@@ -93,6 +104,7 @@ export async function installMod({ files, manifest, code, hash, size }, { truste
   // Another version of an installed mod: its "What's new" window opens at the next start (mod-updates.js showModNews).
   if (old && old.manifest.version !== manifest.version)
     try {
+      // localStorage 'ygo-mod-news-v1' (name must stay): {modId: {from, to}} versions the player has not seen news for.
       const key = 'ygo-mod-news-v1',
         news = JSON.parse(localStorage.getItem(key) || '{}') || {};
       news[manifest.id] = { from: news[manifest.id]?.from ?? old.manifest.version, to: manifest.version };

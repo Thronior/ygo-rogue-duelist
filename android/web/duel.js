@@ -19,6 +19,10 @@ import { DuelEngine, M, R, I, B, L, P } from './engine.js';
 import { observeSleeveMessage, sleeveMetricsEvent } from './sleeve-metrics.js';
 import { withGrowth, GROWTH_HINT } from './time-wizard-growth.js';
 import { statText } from './stat-cap.js';
+// The engine constants (message types M, response types R, action ids I, battle ids B, locations L, positions P)
+// are re-exported so screens and tests import them from here. Imported by mobile.js, tag-duel.js, tag-session.js,
+// watch-duel.js, hotseat-duel.js, cpu-viewer.js, duel-replay-viewer.js, edopro-adapter.js, mod-deck-test(.js/-worker.js)
+// and idle-bets(.js/-worker.js).
 export { M, R, I, B, L, P };
 // Prompts a relic's own code can open (MobileDuel.trackPromptRelic). Turn flow and chain prompts are never a relic's.
 const RELIC_PROMPTS = new Set([
@@ -38,6 +42,10 @@ const RELIC_PROMPTS = new Set([
   M.ANNOUNCE_CARD,
   M.ANNOUNCE_NUMBER
 ]);
+// One duel: the engine bridge (engine.js) plus everything the client and the CPU need to know about it. onMessage reads
+// every engine message to update the memory the CPU and the screens use (what is on the field, which cards were seen,
+// effect cues), snapshot() builds the state a screen draws, respond() sends an answer, and chooseDecision() is the
+// CPU's choice for the current prompt. Fields are created in start() because the engine calls start for every duel.
 export class MobileDuel extends DuelEngine {
   // Room tool and cheat mode changes (room-admin.js, cheat-mode.js), applied between two answers at the same log step on both devices. Only direct
   // state edits are safe while a prompt waits: Duel.SetLP from a Lua chunk, and a new card in the hand. Neither starts
@@ -78,12 +86,14 @@ export class MobileDuel extends DuelEngine {
     if (this.replayRecord)
       (this.replayRecord.admin ??= []).push({ at: this.replayRecord.responses.length, op: { ...op } });
   }
+  // Fields that must exist before the first message; the rest are reset in start().
   constructor(cards) {
     super(cards);
     this.fieldKnowledge = new FieldKnowledge();
     this.rebornMonsters = new Map();
     this.resolvingChain = 0;
   }
+  // Remembers a monster that was picked or moved as a Fusion material (fusionMaterialCandidates), to show what went in.
   trackFusionMaterial(c, { selected = false, moved = false } = {}) {
     if (!c?.code || !(Number(this.data[Number(c.code)]?.type) & 1)) return;
     const key = [c.controller, c.location, c.sequence, c.code].join(':');
@@ -96,12 +106,16 @@ export class MobileDuel extends DuelEngine {
     item.selected ||= selected;
     item.moved ||= moved;
   }
+  // DEF guessed for a face-down monster: 2000 for one that was Set by Tributing (a Tribute Set monster is stronger),
+  // otherwise 1000.
   unknownDefense(c) {
     return this.tributeSets?.has(this.fieldKnowledge.key(c)) ? 2000 : 1000;
   }
+  // The code of a face-down field card `viewer` is allowed to know (seen earlier), or 0.
   knownFieldCard(viewer, c) {
     return this.fieldKnowledge?.known(viewer, c) || c?.rememberedCode || 0;
   }
+  // True for a monster Special Summoned by Monster Reborn (83764718) that has not left or changed control since.
   wasReborn(c) {
     return this.rebornMonsters.get(this.fieldKnowledge.key(c)) === c.code;
   }
@@ -113,11 +127,16 @@ export class MobileDuel extends DuelEngine {
   specialSummoned(c) {
     return !!c && this.specialMonsters?.get(this.fieldKnowledge.key(c)) === c.code;
   }
+  // True for a monster that leaves at the End Phase: Magical Scientist's Fusions (34206604, back to the Extra Deck) or
+  // Rescue Cat's Beasts (14878871, destroyed).
   returnsAtEnd(c) {
     if (!c) return false;
     const k = this.fieldKnowledge.key(c);
     return this.scientistMonsters?.get(k) === c.code || this.rescueCatMonsters?.get(k) === c.code;
   }
+  // Per engine message: updates the memories of summoned monsters by zone (rebornMonsters, scientistMonsters,
+  // rescueCatMonsters, summonedMonsters, specialMonsters); each maps a zone key to the monster's code and follows the
+  // monster when it moves or swaps. Also tracks which chain link is resolving (resolvingChain, effect).
   trackReborn(m) {
     const key = c => this.fieldKnowledge.key(c);
     if (m.type === M.CHAIN_SOLVING) {
@@ -133,6 +152,7 @@ export class MobileDuel extends DuelEngine {
     // summonedMonsters (source -1): every monster Summoned onto its zone that has not changed control since. One the
     // opponent owns is ours for good then (Monster Reborn from their GY), unlike a Brain Control or Snatch Steal one
     // (flag e21a2f1d, 2026-11-29: a revived Blue-Eyes White Dragon was Tributed as "borrowed" for a Set Jinzo).
+    // [memory, source]: source is the card code whose effect Special Summoned the monster; -1 = any Summon, -2 = any Special Summon.
     for (const [memory, source] of [
       [this.rebornMonsters, 83764718],
       [(this.scientistMonsters ??= new Map()), 34206604],
@@ -177,6 +197,8 @@ export class MobileDuel extends DuelEngine {
         }
     }
   }
+  // Starts the duel (args as in DuelEngine.start). Resets all per-duel memory first. args[8] is the Lua text with the
+  // CPU's tuning in a "-- SHADOW_RUN_AI {json}" line; args[5] seeds the CPU's reasoning (reasoningSeed).
   start(...args) {
     this.selfReturns = null;
     this.zeroBlows = null;
@@ -292,6 +314,8 @@ export class MobileDuel extends DuelEngine {
       }
     }
   }
+  // Ordeal of a Traveler: when the CPU attacks directly with several monsters, may swing the weaker one first so the
+  // revealed hand card is learned before the strong attack. Returns the (possibly changed) battle choice `r`.
   ordealProbeFirst(m, r) {
     const p = m.player,
       foe = 1 - p,
@@ -424,6 +448,7 @@ export class MobileDuel extends DuelEngine {
     hash = (hash ^ (hash >>> 15)) >>> 0;
     return allowed.get(Number(pool[hash % pool.length][0]));
   }
+  // True when `viewer` may see this hand card's code: it is public, or was revealed to them (revealedHands).
   handRevealed(viewer, c) {
     return (
       !!c?.code &&
@@ -459,9 +484,14 @@ export class MobileDuel extends DuelEngine {
     }
     this.promptRelic = null;
   }
+  // Called for every engine message `m`. Updates the duel memories and queues cues
+  // (this.visuals, this.events) for the screen. HINT messages with hint_type 2 carry game data as large numbers in
+  // m.hint: each range below belongs to one sender (passives.py, mod_events.py, prompt-sources.js).
   onMessage(m) {
     this.fusionMaterialCandidates ??= [];
     this.fusionMaterialCandidateKeys ??= new Set();
+    // Changed stats on a hand card (passives.py "misprints"): hint 1950000000 + 2 * hand position (+1 while changed) says
+    // whether a hand card's stats were changed; the next hint (2100000000000 + position * 1e10 + ATK * 1e5 + DEF) holds them.
     if (m.type === M.HINT && m.hint_type === 2) {
       const marker = Number(m.hint) - 1950000000;
       if (marker >= 0 && marker < 2000) {
@@ -515,6 +545,7 @@ export class MobileDuel extends DuelEngine {
       if (lock) this.battleLock = lock.kind ? lock : null;
     }
     this.trackReborn(m);
+    // Relic cues: hint 1800000000 + relic index = the relic acted; 1850000000 + index = it is about to ask the player something.
     // flag Dec 7 (05f83c7b2d): the cue says whose relic acted. Relic Mirror gives the CPU copies of the player's relics and their
     // hints go to player 1; the player's own Solemn relic used to flash (and count as spent) when the CPU's copy negated a card.
     if (m.type === M.HINT && m.hint_type === 2) {
@@ -526,6 +557,7 @@ export class MobileDuel extends DuelEngine {
     }
     this.trackPromptRelic(m);
     if ([M.NEW_TURN, M.NEW_PHASE].includes(m.type)) this.cancelledAttacks?.clear();
+    // releasedForSet counts Tributes paid for a Set this turn, so the Set monster can be remembered as a Tribute Set (tributeSets).
     if (m.type === M.NEW_TURN) this.releasedForSet = [0, 0];
     // Locked zones (Dragunfire, Discord 2026-11-21; user 2026-11-22: cross out every locked zone, whatever locks it). The
     // core reports zones disabled by effects (FIELD_DISABLED, bits for engine player 0 then 1 at +16); a Trap Monster keeps
@@ -554,6 +586,7 @@ export class MobileDuel extends DuelEngine {
       this.tributeSets.delete(old);
       this.tributeSets.delete(next);
       if (was && m.from.location === L.MZONE && m.to.location === L.MZONE) this.tributeSets.add(next);
+      // reason bits: 2 = REASON_RELEASE, 16 = REASON_SUMMON (Tributed for a Summon).
       if (m.from.location === L.MZONE && reason & 2 && reason & 16) this.releasedForSet[m.from.controller]++;
     }
     if (m.type === M.SWAP) {
@@ -584,6 +617,7 @@ export class MobileDuel extends DuelEngine {
         (feedback.player === 0 ? 'You · ' : feedback.player === 1 ? 'Opponent · ' : '') + feedback.text
       );
     }
+    // Per-turn memories start fresh each turn.
     if (m.type === M.NEW_TURN) {
       this.limiterDoom = new Set();
       this.piercingTurn = {};
@@ -608,6 +642,7 @@ export class MobileDuel extends DuelEngine {
       !negatedSummon
     )
       (this.fieldToGraveTurn ??= [0, 0])[m.from.controller] = this.turn;
+    // A monster leaving its zone loses its per-monster turn memories (keys are "controller:sequence").
     if (m.type === M.MOVE && m.from?.location === L.MZONE) {
       this.piercingCards?.delete(`${m.from.controller}:${m.from.sequence}`);
       this.attacksThisTurn?.delete(`${m.from.controller}:${m.from.sequence}`);
@@ -641,6 +676,7 @@ export class MobileDuel extends DuelEngine {
             : s.controller === m.from.controller && s.sequence === m.from.sequence
         )
           this.metalmorphShields.delete(k);
+    // When a chain link resolves, remember effects the CPU needs later this turn (extra attacks, attack locks, piercing damage...).
     if (m.type === M.CHAIN_SOLVED) {
       const link = this.activeChain?.find(c => c.link === m.chain_size);
       if (link && !link.inactive) {
@@ -700,6 +736,8 @@ export class MobileDuel extends DuelEngine {
       for (const [target, source] of this.attackLocks || [])
         if (source.controller === m.from.controller && source.sequence === m.from.sequence)
           this.attackLocks.delete(target);
+    // CARD_HINT card_hint 1 = turn counter shown on a card (CHINT_TURN), 3 = a declared Type (CHINT_RACE, a bit mask).
+    // Position masks: & 5 = face-up (POS_FACEUP), & 10 = face-down (POS_FACEDOWN).
     // Read the core's public turn-counter hints rather than guessing elapsed turns.
     this.cardTurnCounts ??= new Map();
     const counterKey = c => `${c.controller}:${c.location}:${c.sequence}`;
@@ -747,7 +785,9 @@ export class MobileDuel extends DuelEngine {
         controller: m.from.controller,
         graveController: m.to.controller
       });
+    // field-knowledge.js keeps which face-down cards each side has seen.
     this.fieldKnowledge.message(m, M, L);
+    // revealedHands[viewer] = {"controller:sequence": code} for hand cards that viewer was shown.
     this.revealedHands ??= [{}, {}];
     if ([M.CONFIRM_DECKTOP, M.CONFIRM_EXTRATOP].includes(m.type)) {
       const cards = (m.cards || []).filter(c => c.code).map(c => ({ ...c }));
@@ -791,6 +831,7 @@ export class MobileDuel extends DuelEngine {
         for (const key of Object.keys(known)) if (sides.includes(Number(key.split(':')[0]))) delete known[key];
     }
 
+    // Which monster is being Summoned right now, and by whom (used to ignore a negated Summon).
     if ([M.NEW_TURN, M.NEW_PHASE, M.CHAIN_END].includes(m.type)) this.lastSummoned = [];
     if ([M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(m.type)) this.summoningPlayer = m.controller;
     if ([M.SUMMONED, M.SPSUMMONED, M.FLIPSUMMONED, M.NEW_TURN, M.CHAIN_END].includes(m.type))
@@ -800,6 +841,9 @@ export class MobileDuel extends DuelEngine {
     if (m.type === M.DAMAGE_STEP_START) this.inDamageStep = true;
     if ([M.DAMAGE_STEP_END, M.NEW_TURN, M.NEW_PHASE, M.ATTACK_DISABLED].includes(m.type)) this.inDamageStep = false;
 
+    // Loss tracking for the defeat screen: hint = group * 100000000 + value. Group 10/11 = the card that caused LP loss
+    // (11 = in battle), 12 = damage amount, 13 = the card whose effect is resolving, 14-17 = counts of battle
+    // destructions, destructions, banishes and Tribute Summons, 20 = LP the player paid or lost to their own effects.
     if (m.type === M.HINT && m.hint_type === 2) {
       const v = Number(m.hint),
         group = Math.floor(v / 100000000),
@@ -823,6 +867,8 @@ export class MobileDuel extends DuelEngine {
       if (this.resolutionSource) this.events.push({ kind: 'loss_source', card: this.resolutionSource, battle: false });
     }
     if (m.type === M.NEW_PHASE) this.events.push({ kind: 'loss_source', card: 0, battle: false });
+    // Attack state: attackCard/attackTarget are the attack in progress, battleOpen is true after the local player's
+    // attack declaration until the phase changes, battleProtected[side] marks an attack-stopping effect (Waboku...).
     if (m.type === M.NEW_TURN) {
       this.battleProtected = [false, false];
       this.attackCard = null;
@@ -866,6 +912,7 @@ export class MobileDuel extends DuelEngine {
     if (m.type === M.HINT && Number(m.hint) === 900000002) this.events.push({ kind: 'tribute_dividend' });
     if (m.type === M.HINT && Number(m.hint) === 900000001)
       this.events.push({ kind: 'relic_used', relic: 'phoenix_rebirth' });
+    // activeChain is the live chain: one entry per link, with the effect's card, who activated it and its targets.
     if (m.type === M.CHAINING) {
       this.fusionMaterialCandidates = [];
       this.fusionMaterialCandidateKeys.clear();
@@ -882,6 +929,7 @@ export class MobileDuel extends DuelEngine {
     }
     if (m.type === M.BECOME_TARGET && this.activeChain?.length)
       this.activeChain[this.activeChain.length - 1].targets.push(...m.cards);
+    // Chain badge cue for the screen.
     if ([M.CHAIN_SOLVING, M.CHAIN_NEGATED, M.CHAIN_DISABLED].includes(m.type)) {
       const link = this.activeChain?.find(c => c.link === m.chain_size);
       if (link)
@@ -1067,10 +1115,13 @@ export class MobileDuel extends DuelEngine {
         card: { controller: m.controller, location: m.location, sequence: m.sequence },
         text: m.controller === 0 ? 'You set a card' : 'Opponent sets a card'
       });
+    // visuals = cues the screen animates (and the duel log); events = facts the campaign counts for coins and feats.
     if (m.type === M.MOVE && m.from.location) {
       const reason =
         m.reason ?? (m.wire?.length >= 29 ? new DataView(Uint8Array.from(m.wire).buffer).getUint32(25, true) : 0);
+      // reason bits 1 + 2 = REASON_DESTROY or REASON_RELEASE; 0x8 = REASON_MATERIAL (used as a Fusion/other material).
       // A token leaving the field has no destination; only its destruction or Tribute is shown.
+      // Location 12 = MZONE | SZONE, position & 5 = face-up: the card's code is shown only when its owner or both can see it.
       if (m.to.location || (m.from.location === L.MZONE && reason & 3)) {
         if (
           m.card &&
@@ -1191,6 +1242,7 @@ export class MobileDuel extends DuelEngine {
     }
     if (m.type === M.LPUPDATE && m.lp !== this.lp[m.player])
       this.visuals.push({ kind: 'lp', player: m.player, amount: m.lp - this.lp[m.player], before: this.lp[m.player] });
+    // From here: events for the campaign (summons, activations, damage, draws), read by the Python side after the duel.
     const add = (kind, extra = {}) => this.events.push({ kind, ...extra });
     if (m.type === M.NEW_TURN) this.peak.turns++;
     if ([M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(m.type) && m.controller === 0)
@@ -1258,6 +1310,8 @@ export class MobileDuel extends DuelEngine {
       }
     }
   }
+  // The state a screen draws: the engine's snapshot plus effect targets, locked zones, stat-change notices (shown as
+  // "ATK 1800 → 2300" lines in the log) and each card's turn counter.
   snapshot() {
     const s = super.snapshot();
     s.effectTargets = (this.effectTargets || []).map(t => ({ ...t }));
@@ -1318,6 +1372,8 @@ export class MobileDuel extends DuelEngine {
   // A cancelled legal-target prompt must not restart the same attack on an unchanged board.
   // A trigger that resolves without changing anything (e.g. a negated Sinister Serpent) is offered
   // again at once; saying yes again would loop forever, so a repeat with an unchanged board is declined.
+  // effectYesKey/effectYesBoard/effectYesRepeats: identify "the same Yes/No effect prompt on the same board" so the
+  // CPU never says yes to it twice in a row.
   effectYesKey(m) {
     return [m.code, m.player, this.turn, this.phase].join(':');
   }
@@ -1338,6 +1394,7 @@ export class MobileDuel extends DuelEngine {
   effectYesRepeats(m) {
     return this.lastEffectYes?.key === this.effectYesKey(m) && this.lastEffectYes.board === this.effectYesBoard();
   }
+  // A text fingerprint of both fields and the LP, used to tell whether anything changed since an attack was cancelled.
   attackBoardKey() {
     return JSON.stringify([
       this.turn,
@@ -1352,10 +1409,12 @@ export class MobileDuel extends DuelEngine {
       )
     ]);
   }
+  // True when the player's monster c had its attack cancelled on this very board (cancelledAttacks[player:sequence]).
   attackWasCancelled(p, c) {
     const previous = this.cancelledAttacks?.get(p + ':' + c.sequence);
     return previous !== undefined && previous === this.attackBoardKey();
   }
+  // Sends the player's or CPU's answer `r` for the pending prompt to the engine.
   respond(r) {
     const m = this.pending;
     if (m?.type === M.SELECT_IDLECMD) {
@@ -1366,6 +1425,7 @@ export class MobileDuel extends DuelEngine {
         [I.SELECT_SPECIAL_SUMMON]: m.special_summons,
         [I.SELECT_MONSTER_SET]: m.monster_sets
       };
+      // placementCode: the card whose Summon/Set/activation is being placed (read by the next zone prompt).
       this.placementCode = lists[r.action]?.[r.index]?.code || 0;
       // The Normal Summons still open when a card was activated, for target prompts that need them (Brain Control, flag c9299a1c2a).
       // Its position changes and Battle Phase too, for Equip Spell targets (flag 49546946).
@@ -1480,6 +1540,8 @@ export class MobileDuel extends DuelEngine {
     this.selectionHint = null;
     return super.respond(r);
   }
+  // Everything the campaign needs after the duel: the events list, the sleeve feats and duel metrics (peak ATK/DEF,
+  // field size, turns, Graveyard monsters, banished cards).
   summary() {
     return [
       ...this.events,
@@ -1498,7 +1560,7 @@ export class MobileDuel extends DuelEngine {
     const key = player + ':' + location;
     if (this.decisionQueries?.has(key)) return this.decisionQueries.get(key);
     const rows = super.query(player, location);
-    // Off the field the core reports a ? stat (-2) as unsigned.
+    // Off the field the core reports a ? stat (-2) as an unsigned 32-bit number; make it negative again.
     for (const c of rows)
       if (c) for (const key of ['attack', 'defense']) if (c[key] >= 0x80000000) c[key] -= 0x100000000;
     if (location === L.HAND)
@@ -1520,6 +1582,7 @@ export class MobileDuel extends DuelEngine {
   // Deck size without building ~40 card records; a replaced query() or core (tests, tag facade) answers itself.
   // flag Dec 7 (3ad8fd6c4f): the cards a face-up card targets (Call of the Haunted's revived monster), public on the field.
   // One core query for one card, asked only for the few cards whose worth depends on it; null when the core can't tell.
+  // (flags 0x8000 asks the core for the target list: QUERY_TARGET_CARD.)
   queriedTargets(c) {
     try {
       return this.core?.duelQuery
@@ -1540,6 +1603,8 @@ export class MobileDuel extends DuelEngine {
       : this.query(player, L.DECK).filter(Boolean).length;
   }
 
+  // The CPU's answer to prompt `m`: chooseDecision's pick, with a few rules that must hold whatever the policy chose
+  // (cards that must not be Normal Summoned, hold-back cards, Mushroom Man #2). Zone reads are shared until it returns.
   auto(m = this.pending) {
     const previous = this.decisionQueries;
     this.decisionQueries = new Map();
@@ -1682,13 +1747,22 @@ export class MobileDuel extends DuelEngine {
     const ours = mine.length - handed;
     return ours >= 1 && ours + 1 > theirs + handed && this.query(1 - p, L.HAND).some(Boolean);
   }
+  // Cards whose text says they destroy themselves when Normal Summoned (Nuvia the Wicked, Boar Soldier).
   destroyedOnNormalSummon(c) {
     return (
       !!c && /If this (?:card|monster) is Normal Summoned, destroy this card/i.test(this.cards.get(c.code)?.desc || '')
     );
   }
+  // The CPU policy for one prompt `m` (m.type is the engine's SELECT_* message): returns the response to send. One
+  // branch per prompt type (zone, option, race, card pick, Main Phase, Battle Phase, sum, card/tribute, chain, number,
+  // card name, Yes/No, position); card-specific rules are keyed by the card's English name. Anything not decided here
+  // falls through to DuelEngine.auto (the last line). cpuReviewRules switches individual deck-review rules off (tests and
+  // tools). Hot code: runs for every CPU decision.
   chooseDecision(m) {
     if (m.type === M.SELECT_PLACE) {
+      // Zone choice. Own side before the opponent's, Monster Zones before Spell & Trap Zones, and the middle zones first
+      // (sequence order 2, 3, 1, 4, 0). With a Destiny Board among the player's cards, Spell & Trap Zones are filled from
+      // one edge instead of the middle.
       // Prefer the center of each row without changing controller/row priority or legal zones.
       const places = this.choices(m).map(c => c.response.places[0]);
       const destiny = [L.DECK, L.HAND, L.SZONE, L.GRAVE, L.REMOVED].some(loc =>
@@ -1713,6 +1787,8 @@ export class MobileDuel extends DuelEngine {
       places.sort((a, b) => rank(a) - rank(b));
       if (places.length) return { type: R.SELECT_PLACE, places: places.slice(0, m.count || 1) };
     }
+    // From here on: shorthand for the decision's side p, the monsters on each side, and current/printed ATK and DEF
+    // (atk/def read the live card on the field, and swap the printed stats when a swap effect is on).
     this.fieldKnowledge.observe(m.player, (p, l) => this.query(p, l), L);
     const p = m.player,
       own = this.query(p, L.MZONE).filter(Boolean),
@@ -1736,6 +1812,7 @@ export class MobileDuel extends DuelEngine {
           ? (c.attack ?? stat(c).attack ?? value)
           : value;
       };
+    // smart = the CPU's rules helper for this prompt (smart_policy.js).
     const smart = smartContext(this, p, L, m);
     // Gambler of Legend's 1 head: destroy our cheapest card (smart.ownLossPick), before the generic selection below.
     if (
@@ -1755,6 +1832,8 @@ export class MobileDuel extends DuelEngine {
         ]
       };
     }
+    // visible: face-up (position & 5). strength: ATK for Attack Position, else DEF (a guess for face-down). threat: the
+    // strongest opposing monster. fodder: our monsters' ATK, weakest first (-1500 for tokens), the Tribute cost.
     const visible = c => !!(c.position & 5),
       strength = c => (visible(c) ? (c.position & 1 ? atk(c) : def(c)) : smart.hiddenDefense(c));
     const threat = Math.max(0, ...enemy.map(strength));
@@ -1805,6 +1884,7 @@ export class MobileDuel extends DuelEngine {
       enemy.length > 0 &&
       smart.effectsEnabled(1 - p) &&
       enemy.some(c => visible(c) && !c.is_disabled && this.name(c.code) === 'Patrician of Darkness');
+    // rank: the sort comparer for scored options (cpu-ranking.js).
     const rank = rankedDecision(this, m);
     if (m.type === M.SELECT_OPTION) {
       const index = smart.resourceOption(m.options);
@@ -2059,6 +2139,7 @@ export class MobileDuel extends DuelEngine {
       !smart.battleProof(t, attacker) &&
       !smart.attackLocked(t);
     const idle = (action, index = null) => ({ type: R.SELECT_IDLECMD, action, index });
+    // Main Phase / Standby Phase menu: summons, Sets, activations, position changes and going to the Battle Phase.
     if (m.type === M.SELECT_IDLECMD) {
       const usefulAttacker = c =>
         !smart.attackBlocked(c, p, true) &&
@@ -2580,6 +2661,9 @@ export class MobileDuel extends DuelEngine {
       return idle(m.to_bp ? I.TO_BP : I.TO_EP);
     }
     // Royal Decree before the attacks when it clears the set cards in front of a lethal battle.
+    // Battle Phase menu: which monster attacks (and, via expertTarget, what it should attack). The first branch lets
+    // player 1 (the opponent) chain Royal Decree; the next one handles the CPU on either side, using the bounded
+    // battle search (battle-planner.js) when it finds lethal.
     if (m.type === M.SELECT_BATTLECMD && p === 1) {
       const decree = (m.chains || []).findIndex(
         c => this.name(c.code) === 'Royal Decree' && smart.activation(c, true) >= 100
@@ -2788,6 +2872,7 @@ export class MobileDuel extends DuelEngine {
         ? { type: R.SELECT_BATTLECMD, action: B.SELECT_BATTLE, index: best.i }
         : { type: R.SELECT_BATTLECMD, action: m.to_m2 ? B.TO_M2 : B.TO_EP, index: null };
     }
+    // Choose cards whose values add up to a target (for example Ritual material): the cheapest valid set.
     if (m.type === M.SELECT_SUM) {
       // Keep engine legality checks, but try expendable materials before valuable bodies.
       // Zorc deck review, 2026-11-30 (Araw): a Ritual Spell never pays a copy of the Ritual Monster it summons that we own on the
@@ -2870,6 +2955,7 @@ export class MobileDuel extends DuelEngine {
       const best = m.selects.map((c, i) => ({ i, score: outcome(c) })).sort((x, y) => y.score - x.score)[0];
       return { type: R.SELECT_CARD, indicies: [best.i] };
     }
+    // Choose cards or Tributes: scores each candidate by what the effect is doing (cost, target, benefit) and picks the best.
     if (m.type === M.SELECT_CARD || m.type === M.SELECT_TRIBUTE) {
       const targetAttack =
         this.selectionHint === 549 &&
@@ -3180,6 +3266,7 @@ export class MobileDuel extends DuelEngine {
       }
       return { type: m.type === M.SELECT_TRIBUTE ? R.SELECT_TRIBUTE : R.SELECT_CARD, indicies };
     }
+    // Chain window: which of our effects to activate (or none); effects that would loop forever are skipped.
     if (m.type === M.SELECT_CHAIN) {
       // Relic triggers (no card: code 0, location 0) always activate first (user, 2026-11-17), as for the player.
       {
@@ -3427,6 +3514,8 @@ export class MobileDuel extends DuelEngine {
       const value = smart.activation(m, true);
       return { type: R.SELECT_EFFECTYN, yes: value === null || value >= 0 };
     }
+    // Position choice (bits: 1 face-up Attack, 2 face-down Attack, 4 face-up Defense, 8 face-down Defense). Attack when
+    // its projected ATK beats the strongest opposing monster; a FLIP monster (type 0x200000) under 1000 ATK is Set face-down.
     if (m.type === M.SELECT_POSITION) {
       const _forecast = { code: m.code, controller: p, location: L.HAND },
         _pos =
@@ -3443,6 +3532,7 @@ export class MobileDuel extends DuelEngine {
       const order = flip ? [8, 4, 1, 2] : attack ? [1, 4, 8, 2] : [4, 8, 1, 2];
       return { type: R.SELECT_POSITION, position: order.find(x => m.positions & x) };
     }
+    // Anything not decided above is answered by the engine's default.
     return super.auto(m);
   }
 }

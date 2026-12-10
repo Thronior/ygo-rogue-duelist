@@ -9,9 +9,13 @@
 // 2. Battle Phase locks: the card whose effect keeps the local player out of the Battle Phase (EFFECT_CANNOT_BP: Soul
 //    Charge, Thunder of Ruler, D.D. Borderline...) or skips it (EFFECT_SKIP_BP: Great Long Nose, Frozen Soul), sent when
 //    it changes. The client names it only when the player taps the Battle Phase button.
+// Hints are sent as HINT_MESSAGE values. These bases are far above any real message id; the card code is added to them.
+// FORCED_SOURCE_HINT + code = source of a forced effect; BATTLE_LOCK_HINT + kind*SPAN + code = Battle Phase lock.
 export const FORCED_SOURCE_HINT = 3500000000000,
   BATTLE_LOCK_HINT = 3600000000000;
+// Gap between lock kinds inside the battle-lock hint (card codes are far below this).
 const SPAN = 10000000000;
+// Card code from a forced-effect hint, or 0 when the hint is something else.
 export function forcedSourceCode(hint) {
   const v = Number(hint) - FORCED_SOURCE_HINT;
   return v > 0 && v < SPAN ? v : 0;
@@ -24,6 +28,8 @@ export function battleLockState(hint) {
   return { kind: kind === 1 ? 'cannot' : kind === 2 ? 'skip' : null, code: v % SPAN };
 }
 
+// Lua appended to the duel scripts (engine.js loads it). Wraps Effect.SetOperation/SetTarget and the card-selection
+// functions, so the first selection of a mandatory effect sends its card code once.
 export const forcedSourceRules = `
 do
  local FORCED=EFFECT_TYPE_TRIGGER_F|EFFECT_TYPE_QUICK_F|EFFECT_TYPE_CONTINUOUS
@@ -71,6 +77,8 @@ do
 end
 `;
 
+// Lua: on every EVENT_ADJUST it checks player 0's Battle Phase restrictions and sends a hint when they change.
+// kind 0 = none, 1 = cannot enter Battle Phase, 2 = skips it.
 export const battleLockRules = `
 do
  local last=-1

@@ -1,9 +1,11 @@
 // Browser counterpart of sim-balance/render_decks.py: same grid, ordering and palette.
+// Card cell size and layout of the deck picture: 8 cards per row, 150px header.
 const CW = 120,
   CH = 175,
   COLS = 8,
   PAD = 10,
   TOP = 150;
+// Loads an image, rejecting after 15 seconds so a stuck download cannot hang the export.
 const load = src =>
   new Promise((resolve, reject) => {
     const img = new Image();
@@ -22,6 +24,8 @@ const load = src =>
     };
     img.src = src;
   });
+// Draws the deck to a canvas and resolves with a PNG blob. Main Deck sorted monsters (highest ATK first), then Spells, then
+// Traps; the Extra Deck is a row of small cards below. `deck` is { main, extra } of card ids, `cards` the card data list.
 export async function renderDeckImage({ title, label, deck, cards, portrait }) {
   const by = new Map(cards.map(c => [c.id, c]));
   const kind = id => {

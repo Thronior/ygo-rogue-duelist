@@ -1,12 +1,15 @@
 // Monster / Spell / Trap counts in the deck editors' summary line (Septarium, Discord 2026-11-22; the user picked the
 // summary line, with small card-frame icons instead of words). Shared by the solo, Tag and Draft deck editors.
 import { attributeIconSrc, typeIconSrc } from './feedback-ui.js';
+// [kind, label] in display order; the kind is also the CSS class of the small frame icon (.deck-frame-icon).
 const KINDS = [
   ['monster', 'Monsters'],
   ['spell', 'Spells'],
   ['trap', 'Traps']
 ];
+// Small card-frame icon; `label` is unused (kept so callers keep working).
 export const frameIcon = (kind, label) => `<i class="deck-frame-icon ${kind}" aria-hidden="true"></i>`;
+// One count chip: icon and number, with the label as tooltip and screen-reader text.
 const chip = (kind, label, n) =>
   `<span class="deck-kind" title="${label}" aria-label="${n} ${label}">${frameIcon(kind)}<b>${n}</b></span>`;
 // types: the Main Deck cards' type bits (data.type). Monsters are type & 1, Spells & 2, Traps & 4.
@@ -19,6 +22,7 @@ export function deckKindCounts(types) {
   }
   return n;
 }
+// The Monster / Spell / Trap chips for a Main Deck.
 export function deckKindsMarkup(types) {
   const n = deckKindCounts(types);
   return `<span class="deck-kinds">${KINDS.map(([k, label]) => chip(k, label, n[k])).join('')}</span>`;

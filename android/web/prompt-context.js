@@ -1,4 +1,7 @@
 // Public timing/chain context shared by local and remote duels.
+// Short label for the duel prompt ("Main Phase 1", "Chain onto ...") shown to the player; used by mobile.js.
+// engine.phase holds EDOPro PHASE_* values (1 draw, 2 standby, 4 main 1, 8 battle start, 16 battle step, 32 damage,
+// 64 damage calculation, 128 battle end, 256 main 2, 512 end); hint_timing is the core's timing bit mask for the prompt.
 export function promptContext(engine, message = {}) {
   const chain = engine.activeChain || [];
   const link = chain[chain.length - 1];

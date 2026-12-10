@@ -13,6 +13,7 @@
 //   so a huge gain cannot overflow the 32-bit LP total.
 // Cost: one small Lua call per ATK or DEF read of a face-up monster and per damage instance; no polling.
 import { LP_CAP } from './lp-cap.js';
+// 1,000,000: the highest ATK, DEF or damage value; larger values display as ∞.
 export const STAT_CAP = 1000000;
 // One formatter for every ATK, DEF and damage number on screen: the cap and above show as ∞, the rest as before.
 // format turns a number below the cap into text (String by default, e.g. n=>n.toLocaleString()).

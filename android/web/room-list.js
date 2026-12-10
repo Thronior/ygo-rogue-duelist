@@ -10,21 +10,26 @@
 // Spectating (user, 2026-12-07): every Join screen asks with watch:true, so full or playing rooms come too, marked
 // `watch`. They are listed after the open rooms with a Watch tag, and their button sends "watch-listed" instead of
 // "join-listed" (spectate-ui.js), so a room that fills up between refreshes is watched, never joined.
+// localStorage 'ygo-room-listing' = {listed, name}: the host's "Show in room list" choice and room name (key must stay).
 const KEY = 'ygo-room-listing',
   NAME_MAX = 24;
+// Refresh interval in ms and rooms per page (the 3x3 grid).
 export const LIST_REFRESH = 20000,
   PAGE_SIZE = 9;
+// Escapes text for HTML.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Strips control characters and < >, collapses spaces and cuts to NAME_MAX characters.
 export const cleanRoomName = x =>
   String(x ?? '')
     .replace(/[\u0000-\u001f\u007f<>]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, NAME_MAX);
+// The saved choice; listed is true unless the host switched it off.
 export function listingChoice() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -33,6 +38,7 @@ export function listingChoice() {
     return { listed: true, name: '' };
   }
 }
+// Saves the choice to localStorage (ignored when storage is blocked).
 function saveChoice(choice) {
   try {
     localStorage.setItem(KEY, JSON.stringify(choice));
@@ -50,6 +56,7 @@ export function listingFields() {
   const c = listingChoice();
   return `<span class="room-listing"><label><input type="checkbox" class="room-listed-box" ${c.listed ? 'checked' : ''}> <span>Show in room list</span></label><input class="room-name-input" maxlength="${NAME_MAX}" placeholder="Room name" aria-label="Room name" value="${esc(c.name)}" ${c.listed ? '' : 'hidden'}></span>`;
 }
+// Listeners are on document (delegated) and installed once, so any screen that renders listingFields works.
 let wired = false;
 function wire() {
   if (wired || typeof document === 'undefined') return;
@@ -72,10 +79,13 @@ function wire() {
 }
 wire();
 // Signal bars (user, 2026-11-27): 3 green up to 60 ms, 2 yellow up to 150 ms, 1 red above; grey and empty when unknown.
+// 0 unknown, 1 weak, 2 fair, 3 good.
 export function signalLevel(ping) {
   return !Number.isFinite(ping) ? 0 : ping <= 60 ? 3 : ping <= 150 ? 2 : 1;
 }
+// Text for screen readers and the tooltip, indexed by signal level.
 const SIGNAL_LABEL = ['Connection unknown', 'Weak connection', 'Fair connection', 'Good connection'];
+// Three-bar icon markup for a ping in ms.
 export function signalBars(ping) {
   const level = signalLevel(ping),
     label = SIGNAL_LABEL[level];
@@ -106,6 +116,8 @@ export class RoomBrowser {
     this.pings = new Map();
     this.page = 0;
   }
+  // Takes the Worker's room list (or an Error). Keeps the first ping seen per room code so the order stays steady;
+  // open rooms come before watch-only rooms, then by ping, then by name.
   update(rooms) {
     if (rooms instanceof Error || !Array.isArray(rooms)) {
       this.rooms = rooms instanceof Error ? rooms : Error('Room list unavailable.');
@@ -128,6 +140,7 @@ export class RoomBrowser {
   setPage(n) {
     this.page = Math.max(0, Math.min(this.pages() - 1, Number(n) || 0));
   }
+  // HTML for the list; `attr` is the data attribute name the screen listens to for its actions.
   markup(content, attr) {
     const rooms = this.rooms;
     let body;

@@ -1,5 +1,7 @@
+// Used by mobile.js and background-assets.js.
 // Every opponent duels in front of one backdrop, spread evenly across the eight. Keyed by name, so alternate
 // forms of an opponent share theirs. android/test_opponent_backgrounds.mjs keeps this complete and even.
+// scene id (also the assets/backgrounds/<scene>.jpg name and the data-scene value in vector-backgrounds.css) -> opponent display names. A name missing here falls back to "duel".
 const SCENES = {
   duel: [
     'Yami Bakura',
@@ -101,6 +103,9 @@ const SCENES = {
     'Ojama King'
   ]
 };
+// name -> scene lookup.
 const byName = new Map(Object.entries(SCENES).flatMap(([scene, names]) => names.map(name => [name, scene])));
+// The scene names, in order (used by background-assets.js and the gallery in mobile.js).
 export const duelScenes = Object.keys(SCENES);
+// The backdrop scene for an opponent name.
 export const opponentScene = name => byName.get(name) || 'duel';

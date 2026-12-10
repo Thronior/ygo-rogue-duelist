@@ -7,10 +7,13 @@
 // "Change mods folder…" in the Mods window opens the app's folder picker (Windows launcher build 8, Linux build 4:
 // ShadowDesktop.chooseModsFolder/resetModsFolder; Android: ShadowNative.modsFolderChoose/modsFolderReset, which answers
 // through globalThis.__modsFolderPicked as its system picker returns later). The list says {custom: true} then.
+// Imported by mod-loader.js and mod-manager.js.
 import { readZip } from './mod-zip.js';
 import { inspectMod } from './mod-format.js';
 import { getMod, installMod } from './mod-store.js';
 
+// localStorage 'ygo-mods-folder-v1' = {zipName: "<size>:<modified>"}: the ZIPs already handled, so each is installed once
+// (key must stay). A ZIP over MAX_BYTES is left to the Mods window.
 const SEEN = 'ygo-mods-folder-v1',
   MAX_BYTES = 64 * 1024 * 1024;
 
@@ -21,6 +24,8 @@ globalThis.__modsFolderPicked = value => {
   androidPick = null;
   done?.(value && typeof value === 'object' ? value : null);
 };
+// The native side the app offers (desktop launcher ShadowDesktop or Android ShadowNative) as one shape
+// {list, read, open, choose, reset}; null in the webapp. open/choose/reset are null when the app is too old for them.
 function bridge() {
   const desktop = globalThis.ShadowDesktop,
     android = globalThis.ShadowNative;
@@ -56,13 +61,17 @@ function bridge() {
     };
   return null;
 }
+// True in the installed apps (they have a mods folder).
 export const hasModsFolder = () => !!bridge();
+// True when the app can open the folder in the file manager.
 export const canOpenModsFolder = () => !!bridge()?.open;
+// Opens the folder in the system file manager; false when not possible.
 export async function openModsFolder() {
   const b = bridge();
   if (!b?.open) return false;
   return !!(await b.open());
 }
+// The folder's path as text, or '' when unknown.
 export async function modsFolderPath() {
   try {
     return (await bridge()?.list())?.path || '';
@@ -70,6 +79,7 @@ export async function modsFolderPath() {
     return '';
   }
 }
+// True when the app has a folder picker (newer launchers).
 export const canChooseModsFolder = () => !!bridge()?.choose;
 // {path, custom} of the folder in use, or null when it can't be read.
 export async function modsFolderInfo() {
@@ -95,6 +105,7 @@ export async function resetModsFolder() {
   return r?.path ? String(r.path) : '';
 }
 
+// Decodes the base64 text the native side sends back for a file.
 function bytesOf(base64) {
   const text = atob(String(base64 || '')),
     bytes = new Uint8Array(text.length);
@@ -130,6 +141,7 @@ export async function syncModsFolder() {
       if (Number(file.size) > MAX_BYTES) throw Error('larger than 64 MB. Install it from the Mods window instead.');
       const files = await readZip(bytesOf(await b.read(name))),
         info = await inspectMod(files);
+      // `old.hash` is the mod's content hash (mod-format.js inspectMod).
       const old = await getMod(info.manifest.id);
       // The same version already installed (from the Mods window): nothing to do.
       if (!(old && old.hash === info.hash)) {

@@ -1,5 +1,8 @@
+// Deck reward screen for the Dueling Engine relic (pick one of several decks). Imported by mobile.js. It reuses reward-slots.js,
+// so this file only maps deck choices onto the card-reward data shape.
 import { rewardMarkup, mountRewardSlots } from './reward-slots.js?v=reward-persistent-1';
 // Reuse the card reward reel, timing, sounds and cleanup. Only prize images differ.
+// Reshapes the run so reward-slots.js sees the deck choices as a list of cards: source indexes stand in for the real decks.
 function presentation(run) {
   const offer = run.reward_slots,
     source = offer.source || offer.choices;
@@ -11,6 +14,7 @@ function presentation(run) {
     reward_slots: { ...offer, source: source.map((_, i) => i) }
   };
 }
+// Reward screen markup with the "engine-rewards" class and a View Deck button in each slot.
 export function deckRewardMarkup(run, { esc }) {
   // Opponent decks stay anonymous; starter and structure decks print their name.
   const named = run.reward_slots.choices.some(d => d.id) ? ' named-decks' : '';
@@ -18,6 +22,7 @@ export function deckRewardMarkup(run, { esc }) {
     .replace('class="reward-screen', 'class="reward-screen engine-rewards' + named)
     .replaceAll('</article>', '<button class="reward-view" data-reward-view disabled>View Deck</button></article>');
 }
+// Wires the screen up; returns { selected, refresh, destroy }. A deck must be selected before the reward can be confirmed (auto-selected when there is one choice).
 export function mountDeckRewards(root, { getRun, reroll, volume, reduced = false, view }) {
   let selected = getRun().reward_slots.choices.length === 1 ? 0 : null;
   const controller = mountRewardSlots(root, {

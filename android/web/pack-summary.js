@@ -1,3 +1,4 @@
+// Used by experience-ui.js (the pack details window) and mobile.js (Collection > Packs filter).
 // What a booster's summary names (experience-ui.js packSummary) and which of the pack's cards each named term stands for.
 // CITYDRIVER on Discord, 2026-11-19: in the pack details window the summary's Types, Attributes, archetypes and Support
 // themes are links that show only the pack's cards of that term. The summary and the filter share the rules below, so
@@ -32,6 +33,7 @@ export const PACK_SERIES = [
   ['Union', /\bUnion\b|X-Head Cannon|XY-Dragon|XYZ-Dragon|XZ-Tank|YZ-Tank/i],
   ['Umi', /\bUmi\b|Legendary Fisherman/i]
 ];
+// Engine setcode (only the low 12 bits count, the archetype itself) -> archetype name for PACK_SERIES.
 const SERIES_SETCODES = {
   4: 'Amazoness',
   15: 'Ojama',
@@ -43,6 +45,7 @@ const SERIES_SETCODES = {
 };
 
 // The archetype names one card adds to a pack summary.
+// Checks the name and text against PACK_SERIES, then the Spirit and Toon type bits (0x200 and 0x400000) and setcodes.
 export function cardSeries(c) {
   const present = new Set(),
     text = `${c.name} ${c.desc || ''}`;
@@ -86,6 +89,7 @@ export const MONSTER_TYPES = [
   'Wyrm',
   'Zombie'
 ];
+// Builds the patterns that find a Type used as a group of monsters in card text (hyphen in a name may be a space).
 const TYPE_NAME = `(?:${MONSTER_TYPES.map(r => r.replace('-', '[- ]'))
     .sort((a, b) => b.length - a.length)
     .join('|')})`,
@@ -100,6 +104,7 @@ const typeKey = s => s.replace('-', ' '),
 const supportMemo = new WeakMap(),
   NO_TYPES = new Set();
 // The Types a card's text supports, read once per card.
+// Cached per card object; cards that name no Type share one empty set.
 export function supportedTypes(c) {
   if (!c?.desc) return NO_TYPES;
   let out = supportMemo.get(c);
@@ -119,12 +124,14 @@ export const typeCard = (c, race) => !!c && ((!!(c.data?.type & 1) && c.race ===
 // Draw cards: the deck editor's "Draw cards" category (card-search.js genres: the hand list, else the text). Normal
 // Monsters have no effect. Equip Spells (CITYDRIVER, 2026-11-24, for a Joey Warrior Equip deck) by their type bits.
 const DRAW_RE = new RegExp(GENRES.find(g => g.id === 'increase-draw').pattern, 'i');
+// (t & 17) === 17 is TYPE_MONSTER (1) + TYPE_NORMAL (16): a Normal Monster, which has no effect.
 export const drawCard = c => {
   const t = c?.data?.type | 0;
   if (!c || (t & 17) === 17) return false;
   const ids = CARD_GENRES[c.id];
   return ids ? ids.includes('increase-draw') : DRAW_RE.test(c.desc || '');
 };
+// TYPE_SPELL (2) + TYPE_EQUIP (0x40000).
 export const equipSpell = c => ((c?.data?.type | 0) & 0x40002) === 0x40002;
 // Staples (CITYDRIVER and Voda, 2026-11-26: they open packs looking for these): a hand-picked list of cards that fit
 // almost any deck. The link and the Collection › Packs filter show the pack's copies of them.
@@ -169,6 +176,8 @@ export const PACK_THEMES = [
   { name: 'Staples', min: 1, has: stapleCard, match: stapleCard }
 ];
 
+// What the summary names for pack `pid`: top 3 Types (otherTypes are the rest), archetypes, Support themes and the
+// number of different cards. DRAFT-DARTZ is a special pack whose summary is fixed (LIGHT/DARK, Chaos).
 export function packSummaryParts(content, pid) {
   const p = content.packs.find(p => p.id === pid);
   if (!p) return null;
@@ -205,6 +214,7 @@ export function packSummaryParts(content, pid) {
 // Which cards a summary term stands for. Built on a click, never while the window opens.
 // Archetypes: the summary's own rule, or membership by setcode in content.archetypes (data/archetypes.json), the
 // list Related Cards and the relic odds read, so cards "treated as" an archetype count too.
+// kind is 'race', 'attribute', 'theme' or 'series'; returns a function card -> boolean.
 export function packTermMatcher(content, kind, value) {
   if (kind === 'race') return c => typeCard(c, value);
   if (kind === 'attribute') return c => !!(c?.data?.type & 1) && c.attribute === value;
@@ -234,6 +244,7 @@ export function packFilterOptions(content) {
   filterOptions.set(content, o);
   return o;
 }
+// "kind:value" -> { kind, value }, or null.
 export function parsePackFilter(value) {
   const at = String(value || '').indexOf(':');
   return at > 0 ? { kind: String(value).slice(0, at), value: String(value).slice(at + 1) } : null;

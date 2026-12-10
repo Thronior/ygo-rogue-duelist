@@ -3,6 +3,7 @@
 // than its button gets a smaller font; labels that fit keep the stylesheet size. One layout per pass, a few elements.
 // Only the Buy label: Reroll's translations already wrap on purpose (German breaks at a soft hyphen).
 const LABELS = '.shop-buy>b';
+// Called after screens render (mobile.js, tag-ui.js); `root` limits the search to one screen.
 export function fitButtonLabels(root = document) {
   requestAnimationFrame(() => {
     const labels = [...root.querySelectorAll(LABELS)];
@@ -19,6 +20,7 @@ export function fitButtonLabels(root = document) {
         const room = button.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2,
           wide = b.scrollWidth;
         if (!room || wide <= room) return null;
+        // Never below 7px; rounded down to 0.1px.
         return [b, Math.max(7, Math.floor(((parseFloat(getComputedStyle(b).fontSize) * room) / wide) * 10) / 10)];
       })
       .filter(Boolean);

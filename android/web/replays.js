@@ -1,3 +1,6 @@
+// Duel replays and behaviour flags: records every duel, keeps the last 100 on this device (IndexedDB "ygo-duel-replays", stores
+// "duels" and "flags"), and uploads them when the player asks. Imported by engine.js (recording), mobile.js, replay-upload-reminder.js
+// and tag-session.js; the receiving side is multiplayer/replays/worker.mjs.
 import { replayVersion } from './replay-version.js';
 // Uploads only ever start from a player's tap, so a used-up daily allowance stops the current upload, not later ones.
 import { quotaExhausted } from './quota-pause.js';
@@ -6,15 +9,19 @@ import { modsActive, uploadAllowed } from './mod-loader.js';
 // The address comes from multiplayer-config.json, through the generated official-build.js (SELF-HOSTING.md).
 import { servers } from './servers.js';
 export const REPLAY_ENDPOINT = servers.replays + '/v1/replays';
+// JSON with BigInt support: a BigInt is written as { $bigint: "123" } and read back by `parse`. The core reports some card fields as BigInt.
 export const stringify = value => JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? { $bigint: String(v) } : v));
 export const parse = text =>
   JSON.parse(text, (_, v) =>
     v && typeof v === 'object' && Object.keys(v).length === 1 && '$bigint' in v ? BigInt(v.$bigint) : v
   );
+// Deep copy through stringify/parse (keeps BigInt).
 const clone = value => parse(stringify(value));
+// database: the open IndexedDB. saveQueue: stores run one after another. uploadBusy: an upload is already running.
 let database,
   saveQueue = Promise.resolve(),
   uploadBusy = false;
+// SHA-256 of the bytes as hex. A replay's id is the hash of its start data; the Worker returns the hash of the upload as its id.
 export async function hash(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x =>
     x.toString(16).padStart(2, '0')
@@ -50,12 +57,14 @@ export function compactPassives(text) {
     }
   });
 }
+// Slims record.start[8] (the duel script) before storing or uploading.
 export function compactRecord(record) {
   if (!Array.isArray(record?.start) || typeof record.start[8] !== 'string') return record;
   const start = [...record.start];
   start[8] = compactPassives(start[8]);
   return { ...record, start };
 }
+// Record -> gzip bytes (what is stored and uploaded).
 export async function packReplay(record) {
   return new Uint8Array(
     await new Response(
@@ -64,6 +73,7 @@ export async function packReplay(record) {
   );
 }
 // Bundles of up to 10 that stay under the Worker's 280 kB bundle body (base64 adds a third), so a large replay travels alone.
+// Splits replay rows into upload bundles. A replay's cost is its base64 size (4 characters per 3 bytes).
 export function replayBundles(rows, budget = 250000) {
   const bundles = [];
   let group = [],
@@ -81,9 +91,11 @@ export function replayBundles(rows, budget = 250000) {
   if (group.length) bundles.push(group);
   return bundles;
 }
+// gzip bytes -> record.
 export async function unpackReplay(bytes) {
   return parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
 }
+// Opens the database (version 3). "duels" has an index on "at" (time); "flags" holds behaviour reports waiting to be sent.
 function db() {
   return (database ??= new Promise((resolve, reject) => {
     const r = indexedDB.open('ygo-duel-replays', 3);
@@ -100,6 +112,7 @@ function db() {
     };
   }));
 }
+// Every stored duel row, newest first.
 export async function replayRows() {
   const d = await db();
   return new Promise((resolve, reject) => {
@@ -110,6 +123,8 @@ export async function replayRows() {
 }
 // meta links a duel to its run for Run History playback; it stays on this device and is never uploaded.
 // Mods on (2026-12-01): duels are kept for Run History and the viewer, marked modded, and never uploaded.
+// Saves (or updates) a duel row: { id, at, bytes, modded, meta, steps, uploaded, ended }. A shorter version of a stored duel never
+// overwrites a longer one; a changed duel counts as not uploaded again; only the newest 100 rows are kept.
 export function storeReplay(record) {
   if (!globalThis.indexedDB) return Promise.resolve();
   const copy = clone(record),
@@ -157,6 +172,7 @@ export async function runReplayIndex() {
   await saveQueue;
   return (await replayRows()).filter(r => r.meta).map(r => ({ id: r.id, meta: r.meta, ended: r.ended }));
 }
+// The record of one stored duel, or null.
 export async function loadReplay(id) {
   const d = await db(),
     row = await new Promise((resolve, reject) => {
@@ -168,6 +184,8 @@ export async function loadReplay(id) {
 }
 // players (user, 2026-12-08, new replays only): 'pvp' when humans sit on both sides (PvP, 2v2 Draft; TagDuel sets
 // humanSeats before start), else 'pve'. The replay downloader marks PvP files with it.
+// Starts the record on the engine. format/version/core identify the file for the Worker and the replay viewer; `core` names the duel
+// engine build. start: the arguments the duel was created with; responses: every player response in order.
 export function startRecording(engine, args) {
   engine.replayRecord = {
     format: 'ygo-replay',
@@ -181,6 +199,7 @@ export function startRecording(engine, args) {
     ended: false
   };
 }
+// Appends a response; the record is saved 500 ms after the last one, and marked ended when the duel finished.
 export function recordResponse(engine, response) {
   if (!engine.replayRecord) return;
   engine.replayRecord.responses.push(clone(response));
@@ -190,12 +209,15 @@ export function recordResponse(engine, response) {
     void saveRecording(engine);
   }, 500);
 }
+// Saves now (e.g. when leaving the duel). Records with noStore are not kept.
 export function saveRecording(engine) {
   clearTimeout(engine.replaySaveTimer);
   if (!engine.replayRecord || engine.replayRecord.noStore) return Promise.resolve();
   return storeReplay(engine.replayRecord).catch(e => console.warn('Replay storage:', e.message));
 }
 // Bounded bundles reduce network round trips; each replay receives its own acknowledgement.
+// Uploads rows in one request. Returns one { ok, id?, status?, error? } per row, checked against the row's own hash.
+// A Worker without the batch route (404/405) is handled by sending the replays one at a time.
 export async function sendReplayBatch(rows, request = fetch) {
   const ids = await Promise.all(rows.map(row => hash(row.bytes)));
   const encode = bytes => {
@@ -237,6 +259,7 @@ export async function sendReplayBatch(rows, request = fetch) {
       : { ok: false, status: result.status, error: result.error || 'The service did not confirm this replay.' }
   );
 }
+// Flags rows as uploaded, unless the stored duel has moved on since.
 async function markUploaded(rows) {
   const d = await db();
   await new Promise((resolve, reject) => {
@@ -253,6 +276,8 @@ async function markUploaded(rows) {
     tx.onabort = () => reject(tx.error || Error('Could not save upload progress.'));
   });
 }
+// Uploads every stored, unmodded, not-yet-uploaded replay. `progress(text)` gets status lines. Stops on a service or daily-quota
+// error; the rest stay saved. Not allowed while mods are on.
 export async function uploadReplays(progress = () => {}) {
   if (uploadBusy) return;
   uploadBusy = true;
@@ -303,6 +328,7 @@ export async function uploadReplays(progress = () => {}) {
   }
 }
 
+// Snapshot of the duel record plus the context the player was looking at, taken when "Flag behaviour" is opened.
 export function captureBehaviour(record, context = {}) {
   if (!record) throw Error('No replay is available for this duel yet.');
   const copy = clone(record);
@@ -310,6 +336,7 @@ export function captureBehaviour(record, context = {}) {
   return { record: copy, context: clone(context), at: Date.now() };
 }
 // Flags have their own durable outbox; duel journal retention never evicts them.
+// Runs `action(store)` on the flags store in one transaction.
 async function flagTransaction(action) {
   const d = await db();
   return new Promise((resolve, reject) => {
@@ -320,6 +347,7 @@ async function flagTransaction(action) {
     tx.onabort = () => reject(tx.error || Error('Flag storage aborted.'));
   });
 }
+// Flags saved on the device and not yet sent, oldest first.
 export async function pendingBehaviourFlags() {
   const d = await db();
   return new Promise((resolve, reject) => {
@@ -328,7 +356,9 @@ export async function pendingBehaviourFlags() {
     q.onerror = () => reject(q.error);
   });
 }
+// Sends one batch at a time.
 let flagSendQueue = Promise.resolve();
+// Sends every waiting flag, deleting each once the service confirms it. Returns { ok, sent, pending, error }.
 export function sendUnsentFlags() {
   const task = flagSendQueue.then(async () => {
     if (!uploadAllowed('flags')) return { ok: true, sent: 0, pending: 0, error: null };
@@ -366,6 +396,7 @@ export function sendUnsentFlags() {
   flagSendQueue = task.catch(() => {});
   return task;
 }
+// Saves the flag to the outbox first (so it survives a failed upload), then tries to send it. `description` is 1-2,000 characters.
 export async function uploadBehaviour(capture, description) {
   if (!uploadAllowed('flags')) throw Error('Behaviour reports are off while mods are on.');
   const text = String(description || '').trim();

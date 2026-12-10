@@ -1,3 +1,4 @@
+// Imported by mobile.js, which calls installCardNav once and cardNavAttach / noteCardNavSource / closeCardArt from its card window.
 import { matches, capturing } from './hotkeys.js';
 // Previous / Next in the card window, and the card's art full screen (user, 2026-11-14).
 // The window steps through the list the card was opened from, in the order the player sees it. The list is read
@@ -17,15 +18,19 @@ const CARD_TILES = [
   ['[data-tag="inspect"][data-id]', 'id'],
   ['[data-inspect]', 'inspect'] // Collection, duel piles, pack card lists, deck lists
 ];
+// Shop step order: singles (0), then packs and decks (1), then relics (2); see the header.
 const SHOP_GROUP = { single: 0, pack: 1, deck: 1, artifact: 2 };
 const SHOP_WINDOW = { pack: '[data-pack-inspection]', artifact: '.relic-card' };
+// How long (ms) a press on a tile still counts as the source of a card window that opens afterwards.
 const SOURCE_MS = 4000;
 
+// cfg: the options given to installCardNav. source: the last pressed tile. pending: the sequence being stepped to. swipe: a touch in progress.
 let cfg = null,
   source = null,
   pending = null,
   swipe = null;
 
+// The list tile an event target belongs to (or null); relic lock/banish buttons, stack minus and the like are not tiles.
 export function tileFrom(target) {
   if (!target?.closest) return null;
   const shop = target.closest('[data-shop-item]');
@@ -50,8 +55,11 @@ export function noteCardNavSource(el) {
   source = el ? { el: tileFrom(el) || null, at: performance.now() } : null;
 }
 
+// Picture file shown in a card window; used to check the window is for the expected card.
 const srcOf = m => m.querySelector(':scope>.inspect>img')?.getAttribute('src');
 
+// One step of a card list: the tile, how to open its window, and a test that a window shows that card.
+// cfg.poolCard maps a solo deck pool index to a card id; `kind` is how the tile stores its card (see CARD_TILES).
 function cardItem(el, kind) {
   const d = el.dataset;
   let id,
@@ -67,6 +75,7 @@ function cardItem(el, kind) {
   return { el, open: () => cfg.openCard(id, pool, el), matches: m => srcOf(m) === cfg.image(id) };
 }
 
+// One step of the shop list (cfg.shop() gives the shop items; the tile's data-shop-item is an index into it).
 function shopItem(el, shop) {
   const i = Number(el.dataset.shopItem),
     x = shop?.[i];
@@ -81,6 +90,7 @@ function shopItem(el, shop) {
 }
 
 // The sequence for a tile, and where the tile sits in it.
+// { seq, index } for a tile: all the tiles of its list in screen order. Null when there is nothing to step to (fewer than 2).
 export function buildSequence(el) {
   if (!el) return null;
   let seq;
@@ -106,8 +116,10 @@ export function buildSequence(el) {
   return index < 0 || seq.length < 2 ? null : { seq, index };
 }
 
+// The Previous / Next bar inside the card window, if there is one.
 const bar = () => cfg?.modal.querySelector(':scope>.card-nav');
 
+// Draws the bar and stores the sequence on the element (el.nav).
 function renderBar(nav) {
   const { modal } = cfg,
     old = bar();
@@ -150,6 +162,8 @@ export function cardNavAttach() {
   renderBar(nav);
 }
 
+// Moves to the next (dir 1) or previous (-1) card. Keeps the player on the same tab and, if it was open, the full-size art.
+// Returns false when it cannot step.
 export function stepCardNav(dir, fromButton = false) {
   const b = bar();
   if (!b?.nav) return false;
@@ -178,6 +192,7 @@ export function stepCardNav(dir, fromButton = false) {
   return true;
 }
 
+// Full-size art overlay: the same image file scaled up with CSS.
 function openArt() {
   const { modal } = cfg,
     img = modal.querySelector(':scope>.inspect>img');
@@ -216,8 +231,11 @@ function scrollsSideways(el, stop) {
   }
   return false;
 }
+// True for fields where arrow keys and swipes belong to the control itself.
 const typing = el => !!el?.closest?.('input,select,textarea,[contenteditable="true"],[role="tab"],[role="slider"]');
 
+// Hooks everything up once. options.modal is the card window <dialog>. Swipe: one finger, within 700 ms, at least 50 px
+// sideways and clearly more sideways than vertical.
 export function installCardNav(options) {
   cfg = options;
   const { modal } = cfg;

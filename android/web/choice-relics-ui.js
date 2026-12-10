@@ -1,3 +1,5 @@
+// Used by mobile.js (the relic-choice windows), plus draft-ui.js, tag-ui.js and sandbox-setup.js through the
+// shared markup helpers.
 // Prompts for relics that ask for a choice when acquired: Relic Picker, Card Picker, Name Changer and the weighted relics.
 // The run holds the pending choice (choice_relics.py); these only draw it. Lists stay short so typing stays smooth.
 import { safe } from './experience-ui.js';
@@ -6,8 +8,10 @@ import { cardMatchesQuery, localCardText, foldSearch } from './i18n.js';
 // Randomized cards (Random Pack) are not real cards: the Card Picker never offers them (Discord, 2026-11-17).
 import { isRandomId } from './collector-rules.js';
 
+// Card id 190000050 (Ancient Treasure), never offered by the Card Picker. RESULTS is how many cards the picker lists.
 const ANCIENT_TREASURE = 190000050,
   RESULTS = 60;
+// The Card Picker's current search text, type filter and selected card id (state kept between redraws).
 export const cardPick = { q: '', type: 'all', selected: null };
 export const namePick = { q: '', selected: null };
 
@@ -26,6 +30,7 @@ export function pendingCardChoice(r) {
   if (loot?.left > 0 && loot.cards?.length) return { kind: 'lucky_loot', cards: loot.cards, left: loot.left };
   return null;
 }
+// True while the run still owes the player a choice: a relic offer, Card Picks, Name Changer picks or weight picks.
 export function pendingRelicChoice(r) {
   return (
     !!r &&
@@ -37,6 +42,7 @@ export function pendingRelicChoice(r) {
   );
 }
 
+// The face buttons for a weighted coin (Heads 1 / Tails 0) or a weighted die (1-6); data-face carries the value.
 export function weightPickMarkup(key, btn) {
   const faces =
     key === 'weighted_coins'
@@ -48,6 +54,7 @@ export function weightPickMarkup(key, btn) {
   return `<div class="weight-pick"><p>${key === 'weighted_coins' ? 'Choose the face your coins will favour.' : 'Choose the number your dice will favour.'}</p><div class="weight-pick-options">${faces.map(([label, face]) => btn(label, 'weight-pick', `data-face="${face}"`)).join('')}</div></div>`;
 }
 
+// The Relic Picker window: offer.options are relic keys, offer.rerolls_left the rerolls remaining.
 export function relicOfferMarkup(content, offer, { relicImage, relicArtwork, btn }) {
   return `<div class="relic-offer"><p>Choose 1 relic to keep for this run.</p><div class="relic-offer-options">${offer.options
     .map(key => {
@@ -65,10 +72,12 @@ const TYPES = [
   ['spell', 'Spells'],
   ['trap', 'Traps']
 ];
+// Card Picker type filter from card type bits: 1 is monster, 2 is spell, anything else is trap.
 const typeOf = c => (c.data.type & 1 ? 'monster' : c.data.type & 2 ? 'spell' : 'trap');
 export function cardPickMarkup(btn) {
   return `<div class="name-pick card-pick"><p>Choose any card in the game to add to your card pool.</p><div class="pick-tools"><input id="card-pick-search" type="search" placeholder="Search card name or text" autocomplete="off" value="${safe(cardPick.q)}"><div class="pick-chips" role="group" aria-label="Card type">${TYPES.map(([id, label]) => `<button type="button" class="${cardPick.type === id ? 'active' : ''}" data-do="card-pick-type" data-type="${id}">${label}</button>`).join('')}</div></div><div class="card-pick-results"></div><div class="pick-confirm">${btn('Choose a card', 'card-pick-confirm', 'disabled', 'primary')}</div></div>`;
 }
+// At most RESULTS cards, filtered by type and search text; the selected card is highlighted via cardButton.
 export function cardPickResults(content, { cardButton }) {
   const words = cardPick.q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = content.cards.filter(
@@ -90,6 +99,7 @@ export function cardPickResults(content, { cardButton }) {
 export function namePickMarkup(btn) {
   return `<div class="name-pick"><p>Choose an archetype. Your monsters are also treated as it for the rest of the run.</p><div class="pick-tools"><input id="name-pick-search" type="search" placeholder="Search archetypes" autocomplete="off" value="${safe(namePick.q)}"></div><div class="name-pick-results"></div><div class="pick-confirm">${btn('Choose an archetype', 'name-pick-confirm', 'disabled', 'primary')}</div></div>`;
 }
+// Archetypes by setcode (the number the engine knows an archetype by).
 export function namePickResults(content) {
   // Only archetypes something in the game checks for (data/archetypes.json name_changer, tools/generate_archetypes.py;
   // Voidmaster94 on itch, user 2026-12-07).

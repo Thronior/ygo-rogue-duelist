@@ -3,7 +3,10 @@
 // part of the normal patchnotes and be available for reading only the shadow betting stuff in shadowbetting").
 // One source: idle-bets-notes.json, newest entry first, each with its lines in all 9 languages. It is fetched only when
 // the bell is opened or, on the standalone app/site, once at start to see whether there is something new.
+// Used by idle-bets.js (the bell and its window) and tested by test_idle_bets_notes.mjs.
+// localStorage key holding the version of the newest notes the player has already seen. The name must stay.
 export const NOTES_SEEN_KEY = 'sb-notes-seen';
+// Fetches and filters the entries once; later calls reuse the same promise (resetNotesCache clears it).
 let cache = null;
 export function loadNotes(request = fetch) {
   cache ??= request('idle-bets-notes.json', { cache: 'no-cache' })
@@ -20,6 +23,7 @@ export const linesFor = (entry, lang) => {
   const l = entry.notes?.[lang];
   return Array.isArray(l) && l.length ? l : entry.notes?.en || [];
 };
+// Version string of the newest entry, or null when there are none.
 export const newest = entries => entries[0]?.version || null;
 // What the player has not seen yet: the entries newer than the last one seen (just the newest if that one is gone).
 export const unseen = (entries, seen) => {
@@ -34,6 +38,7 @@ export function popupDecision(entries, seen, { freshPlayer = false } = {}) {
   if (!hasUnread(entries, seen)) return 'none';
   return freshPlayer ? 'mark' : 'show';
 }
+// HTML for the notes window: one article per entry, with its date and lines in the player's language.
 export function notesHtml(entries, lang, esc) {
   if (!entries.length) return '<p>No update notes yet.</p>';
   const date = d => {

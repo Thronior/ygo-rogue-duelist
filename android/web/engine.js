@@ -1,3 +1,8 @@
+// The duel engine wrapper: DuelEngine runs one EDOPro duel in the WebAssembly core (vendor/package) and turns its raw messages
+// into the snapshots, prompts and logs the UI uses. Imported by duel.js (solo MobileDuel), cpu-viewer.js, duel-replay-viewer.js,
+// mod-deck-test.js, idle-bets-*.js, sleeve-metrics.js and mobile.js. Constants come from the core: L = locations (DECK, HAND,
+// MZONE, SZONE, GRAVE, REMOVED, EXTRA), P = positions, M = message types, R = response types, I/B = idle/battle command actions.
+// Player 0 is the human (or the first CPU), player 1 the opponent.
 import { trapReturnCompatibility } from './trap-return-compat.js';
 import { lpCapRules } from './lp-cap.js';
 import { forcedSourceRules, battleLockRules } from './prompt-sources.js';
@@ -25,6 +30,8 @@ const EFFECT_TEXT = {
   '19086954:2': "Change the equipped monster's battle position",
   '84814897:2': 'Tribute this card: the equipped monster can attack directly this turn'
 };
+// Turns one seed into the core's four 64-bit RNG words (SplitMix64). Used when the duel script asks for
+// '-- SHADOW_RUN_RNG 2'; otherwise the seed is padded with fixed words (see start()).
 export function expandedSeed(seed) {
   let state = BigInt.asUintN(64, BigInt(seed));
   return Array.from({ length: 4 }, () => {
@@ -37,6 +44,7 @@ export function expandedSeed(seed) {
 }
 // Every duel engine (campaign, CPU viewer, tag and collector duels) shares one parsed copy of the
 // card data and scripts and one rules core; each duel still gets its own handle in that core.
+// Wraps a loader so it runs once and every caller shares the promise; a failure clears it so the next call retries.
 const once = load => {
   let promise = null;
   return () =>
@@ -45,12 +53,14 @@ const once = load => {
       throw error;
     }));
 };
+// engine-data.json: {cardCode: {type, attack, defense, race, strings, ...}} read by the core's card reader.
 export const loadEngineData = once(() =>
   fetch('engine-data.json').then(r => {
     if (!r.ok) throw Error('Could not load duel data');
     return r.json();
   })
 );
+// scripts.json: {file name: Lua source} (the web build splits it into scripts-N.json; see tools/build_pwa.py).
 const loadScripts = once(() => fetch('scripts.json').then(r => r.json()));
 // Discord Dec 9 (Chris, iPhone 14 Pro, iOS 26): "Duel could not start: [object WebAssembly.Exception]" on every duel. The
 // core is built with Wasm exception handling, so a C++ exception it does not catch (std::bad_alloc when the browser
@@ -70,14 +80,17 @@ export function dropSharedCore() {
 // only grows: a failed grow surfaces as std::bad_alloc (a WebAssembly.Exception), and the memory grown on the way stays, so a
 // retry on the same instance gets further. Dropping the core after every exception restarted each try from the small fresh
 // heap (and kept the old instance's memory until GC). So only a trap (RuntimeError, state may be broken) drops the core.
+// A WebAssembly trap: the core may be broken mid-call, so the shared core is dropped.
 export function isCoreTrap(e) {
   const W = globalThis.WebAssembly;
   return !!W?.RuntimeError && e instanceof W.RuntimeError;
 }
+// Any Wasm failure of the core (trap or uncaught C++ exception).
 export function isCoreCrash(e) {
   const W = globalThis.WebAssembly;
   return !!W && ((W.Exception && e instanceof W.Exception) || (W.RuntimeError && e instanceof W.RuntimeError));
 }
+// A readable message for an error from the core, naming the step it was in (engine.coreStep).
 export function engineErrorText(e, engine = null) {
   const W = globalThis.WebAssembly;
   if (!(W?.Exception && e instanceof W.Exception))
@@ -86,9 +99,13 @@ export function engineErrorText(e, engine = null) {
     ocg = engine?.errors?.length ? String(engine.errors.at(-1)).slice(0, 160) : '';
   return `EDOPro core error (WebAssembly.Exception)${step ? ' while ' + step : ''}${ocg ? ' · last script error: ' + ocg : ''}`;
 }
+// Loads [engine data, scripts] for DuelEngine.init; callers can load them early and share them.
 export function loadDuelResources() {
   return Promise.all([loadEngineData(), loadScripts()]);
 }
+// One duel. Use: new DuelEngine(cards).init(resources), start(...) to begin, respond(answer) to continue.
+// Fields: pending = the prompt waiting for an answer (an EDOPro SELECT_*/ANNOUNCE_* message), finished = the WIN message,
+// logs = newest-first text log (70 lines), lp = [mine, theirs]. Subclasses/callers hook onMessage(m) and the static onScriptError.
 export class DuelEngine {
   constructor(cards) {
     this.cards = new Map(cards.map(c => [c.id, c]));
@@ -101,6 +118,7 @@ export class DuelEngine {
     this.finished = null;
     this.last = null;
   }
+  // Fetches the data, patches chain.lua for the bundled core (see below) and joins the shared core.
   async init(resources) {
     const [data, scripts] = resources || (await loadDuelResources());
     this.data = data;
@@ -121,6 +139,10 @@ export class DuelEngine {
     this.core = await sharedCore();
     return this;
   }
+  // Creates the duel: deck/enemy = Main Deck card codes, extra/enemyExtra = Extra Deck codes, lp/enemyLP = starting LP,
+  // draw/enemyDraw = opening hand sizes, seed = shuffle seed, passives = Lua text for relics and curses (loaded after the
+  // base scripts), tagTeams = [[{main, extra}...], [...]] for 2v2 (else one duelist per side), rules = 2 for Master Rule 2
+  // (else the MR1/Goat flags). All arguments are recorded for replays (startRecording). Returns the first snapshot.
   start(
     deck,
     enemy,
@@ -211,9 +233,12 @@ export class DuelEngine {
     this.core.loadScript(this.h, 'shadow-stat-cap.lua', statCapRules);
     return this.advance();
   }
+  // Card name for a code (a placeholder if the card is unknown).
   name(code) {
     return this.cards.get(code)?.name || 'Card ' + code;
   }
+  // Text for an effect description id: a system string, or card text index (id >> 20 = card code, low 20 bits = string
+  // slot; the older format used id >> 4 and a 4-bit slot). '' when unknown.
   description(v) {
     if (v === undefined || v === null) return '';
     const n = BigInt(v);
@@ -235,6 +260,8 @@ export class DuelEngine {
     const legacy = this.cards.get(Number(n >> 4n));
     return legacy?.strings?.[Number(n & 15n)] || '';
   }
+  // Runs the core until it needs an answer (up to 1000 steps), processing each message into LP, turn, phase, log and
+  // pending. An unanswerable optional chain is declined automatically. Returns the new snapshot.
   advance() {
     this.pending = null;
     this.coreStep = 'running the duel';
@@ -316,6 +343,7 @@ export class DuelEngine {
     }
     throw Error('Duel processing exceeded its safe step limit.');
   }
+  // Answers the pending prompt and advances. If the core rejects the answer, the prompt stays pending and the error is thrown.
   respond(response) {
     const prev = this.pending;
     this.core.duelSetResponse(this.h, response);
@@ -328,6 +356,8 @@ export class DuelEngine {
       throw e;
     }
   }
+  // The cards in one zone as objects (code, position, attack, defense, level, counters, status, ...) plus controller,
+  // location and sequence; empty zones are null.
   query(player, location) {
     return (
       this.core
@@ -353,6 +383,8 @@ export class DuelEngine {
         ) || []
     );
   }
+  // The state the UI draws: LP, turn, phase, pending prompt, and per player the zones (monsters = the 5 Main Monster Zones)
+  // and deck/extra counts. deckTop is the revealed top card when the deck is face-up.
   snapshot() {
     return {
       lp: this.lp,
@@ -373,6 +405,7 @@ export class DuelEngine {
       }))
     };
   }
+  // Lists every legal answer to a prompt as {label, response, code} for the plain button menu.
   choices(m = this.pending) {
     if (!m) return [];
     let out = [];
@@ -487,6 +520,8 @@ export class DuelEngine {
     }
     return out;
   }
+  // A simple built-in answer for a prompt (strongest summon, safe attacks, weakest cards as cost). Used by quick tests and the
+  // mod deck test; real CPU play is in the CPU modules.
   auto(m = this.pending) {
     const choices = this.choices(m),
       p = m.player;
@@ -568,6 +603,8 @@ export class DuelEngine {
     if (choices.length) return choices[0].response;
     throw Error('Unsupported engine prompt ' + ocgMessageTypeStrings.get(m.type));
   }
+  // For SELECT_SUM: whether the chosen cards add up to m.amount. A card's `amount` packs two values (low 16 bits and high 16 bits)
+  // for cards that count as either (such as Ritual or Fusion materials with two levels).
   sumValid(m, indices) {
     if (new Set(indices).size !== indices.length || indices.some(i => i < 0 || i >= m.selects.length)) return false;
     const chosen = [...(m.selects_must || []), ...indices.map(i => m.selects[i])];
@@ -586,6 +623,7 @@ export class DuelEngine {
       sums = [...new Set(sums.flatMap(n => options(c).map(v => n + v)))].filter(n => n <= m.amount);
     return sums.includes(m.amount);
   }
+  // Depth-first search for a valid SELECT_SUM choice (at most 200000 nodes); cards `avoid` flags are skipped unless no other way works.
   sumSelection(m, avoid = () => false) {
     let result = null,
       nodes = 0;
@@ -613,6 +651,7 @@ export class DuelEngine {
       throw Error('No valid material combination found');
     return result;
   }
+  // Saves the replay recording and frees the core's duel handle.
   destroy() {
     void saveRecording(this);
     if (this.h) {

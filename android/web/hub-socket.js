@@ -1,9 +1,14 @@
 // One long-lived WebSocket to a room hub. It reconnects by itself and finds dead links with "ping"/"pong", which the
 // Worker answers without waking anything. Each connect is one Worker request, so retries back off to 30 s.
+// Milliseconds: time between pings, how long to wait for the pong, how long a connect may take, and the longest
+// retry delay.
 const PING_EVERY = 20000,
   PONG_WAIT = 6000,
   CONNECT_WAIT = 12000,
   MAX_RETRY = 30000;
+// `url`/`protocols` go to the WebSocket. Callbacks: onOpen (the room sent its first message, so it accepted us),
+// onClose (code, 0 when the link was lost, 4001 when the room closed it for good), onMessage (text), onFailing
+// (consecutive failed connects, so the UI can say "reconnecting"). Used by collector-ui.js, spectate-ui.js, tag-peer.js.
 export class HubSocket {
   constructor(
     url,
@@ -15,6 +20,7 @@ export class HubSocket {
     this.stopped = true;
     this.socket = null;
     this.rtt = null;
+    // Back online or the tab became visible: retry at once instead of waiting out the back-off, or check a live link.
     this.wake = () => {
       if (!this.stopped && !globalThis.document?.hidden) {
         if (this.retryTimer) {
@@ -25,9 +31,11 @@ export class HubSocket {
       }
     };
   }
+  // Open and past the connect step.
   get isOpen() {
     return this.socket?.readyState === 1 && this.opened;
   }
+  // Starts connecting (no-op if already running). stop() ends it and cancels every timer.
   start() {
     if (!this.stopped) return;
     this.stopped = false;
@@ -58,6 +66,7 @@ export class HubSocket {
       } catch {}
     }
   }
+  // Opens one socket. 4001 is the room refusing us on purpose (our seat or spectator slot was taken), so no retry.
   connect() {
     if (this.stopped || this.socket) return;
     let socket;
@@ -101,6 +110,8 @@ export class HubSocket {
     };
     socket.onerror = () => {};
   }
+  // The link is gone or never came up: tell the caller once, then retry after 1, 2, 4... up to 30 s, with +/-25% random
+  // spread so many clients do not reconnect together.
   lost() {
     const wasReady = this.ready;
     this.drop();
@@ -122,6 +133,7 @@ export class HubSocket {
     clearTimeout(this.pingTimer);
     this.pingTimer = setTimeout(() => this.ping(), wait);
   }
+  // Sends "ping"; no "pong" within PONG_WAIT counts the link as dead.
   ping() {
     if (!this.isOpen || this.pongTimer) return;
     this.pingAt = Date.now();
@@ -136,6 +148,7 @@ export class HubSocket {
       this.lost();
     }, PONG_WAIT);
   }
+  // Sends text if the link is open; returns whether it did.
   send(text) {
     if (!this.isOpen) return false;
     try {

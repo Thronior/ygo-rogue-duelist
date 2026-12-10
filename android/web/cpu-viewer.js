@@ -1,3 +1,7 @@
+// Watch CPU duel: two CPU decks play each other on a board the player can watch, pause, step and rewind, plus tournament
+// brackets (cpu-tournament.js). Imported by mobile.js, sandbox-setup.js (Free Duels subclasses it) and duel-replay-viewer.js
+// (ReplayViewer extends it). Clicks on [data-cpu] elements are handled in action(). Every duel is deterministic from its seed
+// and the answers the CPU gave (this.decisions), which is how Step back and Restart work: restart and re-apply the answers.
 import { lpText } from './lp-cap.js';
 import { statText } from './stat-cap.js';
 import { displayCardText } from './card-inspection.js';
@@ -17,7 +21,9 @@ import {
   drawBracketLines
 } from './cpu-tournament.js';
 export { shuffleCPUDeck } from './cpu-deck-model.js';
+// Duel script for spectator duels: the second RNG mode and the anti-streak hook, no relics or curses. Also in mod-deck-test-core.js.
 const PASSIVES = '-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
+// A random 32-bit seed (never equal to the previous one).
 const freshSeed = previous => {
   const value = globalThis.crypto?.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Date.now() >>> 0;
   return value === previous >>> 0 ? (value + 1) >>> 0 : value;
@@ -27,6 +33,8 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// `root` is the element to draw into, `content` the game data, `inspect`/`dialog` helpers from mobile.js, `onExit` leaves
+// the screen. Options may include `presenter` (draws on the real duel screen with animations instead of this board).
 export class CPUViewer {
   constructor({ root, content, inspect, dialog, onExit, ...options }) {
     Object.assign(this, { root, content, inspect, dialog, onExit, options });
@@ -64,6 +72,7 @@ export class CPUViewer {
     root.addEventListener('click', this.listener, true);
     this.setup();
   }
+  // The setup screen (pick two duelists and decks), and a reset of every running duel and timer.
   setup() {
     this.lineObserver?.disconnect();
     this.lineObserver = null;
@@ -116,6 +125,7 @@ export class CPUViewer {
       )}</div><aside class="char-details"><div class="duelist-hero" style="background-image:url('assets/${ch.background || 'character-backgrounds/' + id + '.jpg'}')"><img src="assets/${ch.sprite}" alt="${esc(ch.name)}"><h2>${esc(ch.name)}</h2></div><div class="cpu-deck-select">${own ? `<h3>${this.text.ownDeck || 'Your deck'}</h3><p class="cpu-own-title"><strong>${esc(own.title)}</strong></p><p class="cpu-own-pilot"><small>Played by</small> ${esc(ch.name)}</p>` : ''}${own ? '' : `<h3>Choose Deck</h3><div class="cpu-tier-tabs">${this.content.cpuDecks[id].map((record, t) => `<button data-cpu="tier" data-tier="${t}" class="${this.tiers[side] === t ? 'active' : ''}" aria-pressed="${this.tiers[side] === t}">${esc(record.label || ['Tier 1', 'Tier 2', 'Tier 3', 'Endless'][t] || 'Deck')}</button>`).join('')}</div>`}<p>${deck.main.length} main deck cards${deck.extra.length ? ' · ' + deck.extra.length + ' Extra Deck' : ''}</p><button data-cpu="deck">Inspect deck</button>${own ? ' <button data-cpu="clear-own">Use campaign deck</button>' : ''}</div>${this.seatExtra(side)}</aside><p class="cpu-fair-match">${this.text.footer}</p><button class="primary cpu-start" data-cpu="start">${this.text.start}</button></div></div></section>`;
   }
   // Hooks for the Sandbox setup (sandbox-setup.js), which reuses this screen for a player-versus-CPU duel.
+  // Wording of the setup screen; subclasses override it.
   get text() {
     return {
       title: 'Watch CPU duel',
@@ -131,6 +141,8 @@ export class CPUViewer {
   seatExtra() {
     return '';
   }
+  // Seats shown, in tab order (Free Duels' Tag Duel adds a partner and a second opponent), extra header buttons, and the
+  // seat badge on a roster portrait.
   // Seats shown, in tab order (Free Duels' Tag Duel adds a partner and a second opponent), extra header buttons, and the
   // seat badge on a roster portrait.
   seats() {
@@ -265,6 +277,8 @@ export class CPUViewer {
     this.testPicker = d;
     d.showModal();
   }
+  // Builds and plays a duel from the chosen decks. `repeat` keeps the same seed (Restart, Step back); `replay` = answers to
+  // re-apply instantly (25 at a time, yielding to the browser between batches); `generation` drops a start that a newer one overtook.
   async start(repeat = false, { replay = [], paused = false } = {}) {
     if (!repeat) {
       if (this.characters[0] === this.characters[1] && !this.match) throw Error('Choose two different opponents.');
@@ -320,6 +334,7 @@ export class CPUViewer {
     this.render();
     this.schedule();
   }
+  // Moves the engine's new visual events into the text history (kept to 1500 lines) and, with a presenter, into the cue list.
   capture() {
     const raw = this.engine.visuals.splice(0);
     if (this.options?.presenter) {
@@ -341,9 +356,11 @@ export class CPUViewer {
   }
   // Watching on the duel screen (presenter, user Dec 10): the next step waits until this one's animations have played, then
   // the speed's pause. Without a presenter the board below is drawn as before.
+  // Auto-play continues while not paused and the duel is running.
   canContinue() {
     return !this.paused && !this.state?.finished && !!this.engine;
   }
+  // Queues the next CPU step after the speed delay (with a presenter: after its animations); `scheduled` is a token that cancels stale timers.
   schedule() {
     clearTimeout(this.timer);
     const token = (this.scheduled = (this.scheduled || 0) + 1);
@@ -370,6 +387,7 @@ export class CPUViewer {
   dropCues() {
     this.cues = [];
   }
+  // Stops playing and goes back to the bracket or the setup screen (playbackExit).
   leavePlayback() {
     this.paused = true;
     clearTimeout(this.timer);
@@ -387,6 +405,8 @@ export class CPUViewer {
     const replay = this.decisions.slice(0, -1);
     await this.start(true, { replay, paused: true });
   }
+  // Plays one CPU decision: the recorded answer `saved` when replaying, else the engine's own auto() choice (which also
+  // updates the CPU's bookkeeping); remembers it for Step back.
   applyDecision(saved) {
     const prompt = this.engine.pending;
     const actor = this.content.characters[this.characters[prompt.player]].name;
@@ -400,6 +420,7 @@ export class CPUViewer {
     this.state = this.engine.respond(response);
     this.capture();
   }
+  // One CPU decision, then redraw and queue the next.
   step() {
     if (!this.engine || this.state.finished) return;
     this.applyDecision();
@@ -414,11 +435,13 @@ export class CPUViewer {
       ? `<img src="assets/cards/${c.id}.jpg" alt="${esc(c.name)}"><h3>${esc(c.name)}</h3><div class="badges">${typeIcon(c)}${esc(c.type || '')} · ${esc(c.race || '')}${c.attribute ? ' · ' + esc(c.attribute) : ''}</div>${c.data.type & 1 ? `<div class="stats"><img class="genre-icon" src="assets/icons/level-star.png" alt="Level"> ${c.level}<br>ATK ${c.atk < 0 ? '?' : statText(c.atk)} / DEF ${c.defense < 0 ? '?' : statText(c.defense)}</div>` : ''}${genreIcons(c)}<div class="card-text">${esc(displayCardText(c.desc))}</div>`
       : '<p>Tap any card to inspect it. Both hands and set cards are revealed to you.</p>';
   }
+  // One card slot of the board grid; face-down cards stay hidden unless `reveal` is on.
   zone(c, p, loc, seq, col, row, label = '') {
     const visible = c && (this.reveal || !!(c.position & 5)),
       monster = loc === L.MZONE;
     return `<button class="zone ${p ? 'enemy' : ''} ${!c ? 'empty' : ''} ${monster && c && c.position & 12 ? 'defense' : ''}" style="grid-column:${col};grid-row:${row}" ${c && visible ? `data-cpu="inspect" data-code="${c.code}" aria-label="Inspect ${esc(this.engine.name(c.code))}"` : 'disabled'}>${c ? `<img src="${visible ? 'assets/cards/' + c.code + '.jpg' : 'assets/card-back.jpg'}" alt="${visible ? esc(this.engine.name(c.code)) : 'Set card'}">` : label}${c && visible && !(c.position & 5) ? '<span class="cpu-set-badge">SET</span>' : ''}${visible && monster ? `<span class="power">${statText(c.attack)} / ${statText(c.defense)}</span>` : ''}</button>`;
   }
+  // A Deck/Extra/Graveyard/Banished pile button (shows the top card or a count).
   pile(p, kind, col, row) {
     const items = this.state.players[p][kind],
       count = Array.isArray(items) ? items.filter(Boolean).length : items,
@@ -654,6 +677,7 @@ export class CPUViewer {
   // Tournament mode (cpu-tournament.js, user Dec 10). The bracket is this viewer's own screen; each duel is a normal
   // watched duel (duel screen, animations, same controls) whose Matchup button is Bracket. A finished duel goes back to
   // the bracket by itself and the next duel starts a few seconds later unless a bracket button is used first.
+  // Button handling for the tournament bracket and its slot picker.
   async tournamentAction(action, button) {
     const t = this.tournament;
     if (t) t.fresh = null;
@@ -720,6 +744,7 @@ export class CPUViewer {
       return this.showTournament();
     }
   }
+  // Draws the bracket screen (busy = status text, intro = the VS animation before a match).
   showTournament(busy = '', { advancing = false, intro = null } = {}) {
     const keep = this.root.querySelector('.t-bracket'),
       scroll = keep ? [keep.scrollLeft, keep.scrollTop] : null,
@@ -780,6 +805,7 @@ export class CPUViewer {
     t.fresh = { key, side };
     if (champion(t)) t.celebrate = true;
   }
+  // Starts the next bracket match on the duel screen.
   async playMatch() {
     const t = this.tournament,
       n = t && nextMatch(t);
@@ -799,6 +825,7 @@ export class CPUViewer {
     this.testDeck = null;
     await this.start();
   }
+  // A bracket duel ended: records the winner (a draw is replayed with a new seed) and moves on after a pause.
   tournamentDuelOver() {
     const m = this.match,
       t = this.tournament,

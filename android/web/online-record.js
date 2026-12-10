@@ -1,3 +1,4 @@
+// Used by mobile.js (it supplies the backend call), collector-ui.js and tag-session.js (they report finished duels).
 // Online wins and losses for Stats → Device stats → Online (Discord Dec 9, mango: online, Draft and Tag wins were not
 // tracked anywhere). One win or loss per finished duel for the local player's side; a 2v2 team result counts for both
 // partners. Spectating, Free Duels, solo runs and replays never come through here.
@@ -6,6 +7,7 @@
 // same room never counts a duel twice; the set below only spares the backend repeated calls in one session.
 import { teamOf, roomSize } from './collector-rules.js';
 
+// Mode key -> label for the Device stats page. The keys are saved in profile.online_record, so they must not change.
 export const ONLINE_MODES = Object.freeze([
   ['tag', 'Tag Duels'],
   ['tag-finale', 'Tag Duels: final duel'],
@@ -13,12 +15,14 @@ export const ONLINE_MODES = Object.freeze([
   ['draft-2v2', 'Draft Duels (2v2)'],
   ['collector', 'Ultimate Collector']
 ]);
+// Keys already handed to the backend in this session.
 const sent = new Set();
 let sink = null;
 // mobile.js hands in the backend call (command('online-result', entries)).
 export function setOnlineResultSink(fn) {
   sink = typeof fn === 'function' ? fn : null;
 }
+// Sends results whose key is new. Returns how many were sent; a failed call forgets the keys so a retry can send them.
 export function noteOnlineResults(entries) {
   const fresh = (entries || []).filter(e => e && typeof e.key === 'string' && !sent.has(e.key));
   if (!fresh.length || !sink) return 0;
@@ -38,6 +42,7 @@ export function noteOnlineResults(entries) {
 // (a player leaves, surrenders the match, runs out of disconnect time or, in Draft, out of turn time) counts that duel
 // for the side the server names the winner. A room cancelled before its first duel, or ended with no winner, counts
 // nothing.
+// Turns a finished Draft / Ultimate Collector room into result entries for the local seat.
 export function roomResults(draft, result) {
   const r = result?.room,
     seat = result?.seat;
@@ -71,6 +76,7 @@ export function roomResults(draft, result) {
 export const noteRoomResults = (draft, result) => noteOnlineResults(roomResults(draft, result));
 // A Tag duel (tag-session.js): winner is the engine player. Against the CPU player 0 is the team; in the final duel
 // between the partners the engine player is the seat.
+// One Tag duel result; the key (room code + seed) keeps a repeated report from counting twice.
 export function noteTagResult({ code, seed, pvp, seat, winner }) {
   if (!code || seed == null || (winner !== 0 && winner !== 1)) return 0;
   return noteOnlineResults([
@@ -78,6 +84,7 @@ export function noteTagResult({ code, seed, pvp, seat, winner }) {
   ]);
 }
 // Device stats tab. record: profile.online_record {mode: {w, l}}.
+// The Stats page block; the percent is wins over finished duels.
 export function onlineRecordMarkup(record, esc = s => String(s)) {
   const rows = ONLINE_MODES.map(([mode, label]) => {
     const t = record?.[mode] || {},

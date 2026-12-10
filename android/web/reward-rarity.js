@@ -1,5 +1,9 @@
+// Decides which deck cards show as ultra / rare / common on reward screens (imported by reward-slots.js).
 import { isUltra } from './ultra-rarity.js';
 // Classify deck copies, never roll rewards. Identical cards keep the same tier.
+// Returns Map(card id -> "ultra" | "rare" | "common"). About 1/8 of the deck's copies become ultra and 1/4 rare:
+// cards are scored (ultra pool, printed Ultra/Rare/Super rarity, attack, level), then a small knapsack picks the
+// highest-scoring set of cards whose copy count is closest to the target. Deterministic: no random rolls.
 export function deckRewardRarities(source, card = () => null) {
   const counts = new Map();
   for (const id of source || []) counts.set(Number(id), (counts.get(Number(id)) || 0) + 1);
@@ -19,6 +23,7 @@ export function deckRewardRarities(source, card = () => null) {
       };
     })
     .sort((a, b) => b.score - a.score || a.id - b.id);
+  // Knapsack over cards: best total score for each possible copy count, then the count nearest `target` wins.
   function pick(pool, target) {
     let dp = new Map([[0, { score: 0, ids: [] }]]);
     for (const e of pool) {

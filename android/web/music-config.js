@@ -1,3 +1,6 @@
+// Which music track plays on each screen and for each opponent. Imported by mobile.js and mod-cosmetics-ui.js.
+// Track ids per screen (each id is the file assets/music/<id>.m4a). mobile.js picks one at random, avoiding the
+// track that played last; mods can replace a screen's list (mod-cosmetics-ui.js).
 export const playlists = {
   'title': ['ygo-tf3-03'],
   'characters': ['ygo-tf3-05'],
@@ -10,6 +13,7 @@ export const playlists = {
   'champion': ['ygo-tf3-22'],
   'packs': ['ygo-wc11-30']
 };
+// Boss duel theme per boss name (the opponent name as the game shows it). Several bosses share a track.
 export const bossThemes = {
   'Yami Yugi': 'ygo-tf3-39',
   'Seto Kaiba': 'ygo-wc11-07',
@@ -48,6 +52,7 @@ export const bossThemes = {
   'Copycat': 'ygo-tf3-35',
   'Dueling Engine': 'ygo-tf3-08'
 };
+// Track for a boss, falling back to the shared boss track.
 export const bossTheme = name => bossThemes[name] || playlists.boss[0];
 
 // Every opponent has its own duel track (user, 2026-11-26: more variety while dueling), not only in boss duels. The 36
@@ -111,6 +116,8 @@ const DUEL_POOL = [
   'ygo-tf3-21',
   'ygo-wc11-15'
 ];
+// Track for any opponent's duel: the boss or opponent theme, otherwise a pick from DUEL_POOL that depends only on the
+// name (a simple string hash), so the same opponent always gets the same track. No name gives the 'duel' playlist.
 export function duelTheme(name) {
   if (!name) return 'duel';
   const own = bossThemes[name] || opponentThemes[name];
@@ -120,5 +127,6 @@ export function duelTheme(name) {
   return DUEL_POOL[h % DUEL_POOL.length];
 }
 
+// Extra playlists for legendary monster summon themes (the "Legendary Monster Music" effect option).
 playlists['summon-cute'] = ['ygo-tf3-35'];
 playlists['summon-epic'] = ['ygo-tf3-22'];

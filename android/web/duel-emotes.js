@@ -1,10 +1,15 @@
+// Emotes (the heart, tongue and eggplant emoji, plus mod emotes) and mod speech bubbles beside the duel portraits.
+// Imported by mobile.js, the Tag/Draft/Collector UIs, spectate-ui.js, mod-events.js and mod-cosmetics-ui.js. Bubbles are
+// plain divs on document.body positioned over the .field-character portrait, so positionDuelEmotes runs on resize.
 import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 import { bufferedEffects } from './audio-balance.js';
+// The ids the picker offers; registerModEmotes appends mod ids. The emoji ids travel in room messages, so they stay.
 export const EMOTES = ['❤️', '😜', '🍆'];
 export const validEmote = emoji => EMOTES.includes(emoji);
 // Mod emotes (events.json "emotes", mod-events.js, 2026-12-07): a short text or a picture, with an optional sound. They join
 // the picker after the three emoji; online partners have the same mods (rooms pair only equal mod sets), so the id travels.
 const MOD_EMOTES = new Map();
+// Adds the mod's emotes ({id, text|image, sound}) to the picker once; later copies of an id are ignored.
 export function registerModEmotes(list) {
   for (const e of list) {
     if (!e?.id || MOD_EMOTES.has(e.id) || !(e.text || e.image)) continue;
@@ -13,6 +18,7 @@ export function registerModEmotes(list) {
     if (e.sound) emotePaths[e.id] = e.sound;
   }
 }
+// Shows an emote id in an element: the emoji itself, or the mod's picture or text (up to 60 characters).
 function fillEmote(el, id) {
   const m = MOD_EMOTES.get(id);
   if (!m) {
@@ -30,13 +36,18 @@ function fillEmote(el, id) {
   }
 }
 const emoteLabel = id => MOD_EMOTES.get(id)?.text || id;
+// picker: the open emote picker element; bubbles: key (own: true/false, "friendly" for an ally, "speech-..." for
+// mod speech) -> the one bubble shown for that seat.
 let picker = null,
   pickerTimer = null;
 const bubbles = new Map();
+// The duel portrait element of the local player or of the other side.
 function portrait(own) {
   return document.querySelector(own ? '.field-character.own' : '.field-character:not(.own)');
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(Math.max(min, max), value));
+// Puts each bubble beside its portrait (right of a friendly one, left of an opponent's) and the picker above the
+// player's own, always inside the page.
 export function positionDuelEmotes() {
   for (const { el, own, ally } of bubbles.values()) {
     const anchor = portrait(own || ally);
@@ -64,6 +75,8 @@ export function positionDuelEmotes() {
     picker.style.top = clamp(r.top - box.height - 6, 4, pageHeight() - box.height - 4) + 'px';
   }
 }
+// Shows an emote bubble for the local player (own), the opponent, or a Tag teammate (ally). Only valid emotes, only
+// while a duel is on screen; a new bubble replaces the previous one of that seat. Mod emotes stay longer (2.4 s vs 1.4 s).
 export function showDuelEmote(emoji, own = true, { ally = false } = {}) {
   if (!validEmote(emoji) || document.hidden || !document.querySelector('.field-wrap')) return;
   const key = ally ? 'friendly' : own,
@@ -114,6 +127,7 @@ export function showSpeechBubble(text, own = true, seconds = 3) {
   positionDuelEmotes();
   return true;
 }
+// Closes the picker (it also closes itself after 8 s).
 export function closeEmotePicker() {
   clearTimeout(pickerTimer);
   picker?.remove();
@@ -150,6 +164,7 @@ export function openEmotePicker(send, { builtInOnly = false } = {}) {
   pickerTimer = setTimeout(closeEmotePicker, 8000);
   positionDuelEmotes();
 }
+// Removes every bubble and the picker and stops the sound; also runs when the tab is hidden.
 export function clearDuelEmotes() {
   closeEmotePicker();
   emoteAudio?.stopAll();
@@ -170,9 +185,11 @@ const emotePaths = {
   '😜': 'assets/sfx/emote-tongue.mp3',
   '🍆': 'assets/sfx/emote-eggplant.mp3'
 };
+// mobile.js passes a function returning the current effects volume (0 mutes emote sounds).
 export function setEmoteVolumeReader(reader) {
   soundVolume = reader;
 }
+// Phones only allow audio after a tap, so the sounds are set up when the picker opens or the first emote plays.
 function unlockEmoteSound() {
   if (!emoteAudio) emoteAudio = bufferedEffects(emotePaths, () => soundVolume());
   emoteAudio.unlock();

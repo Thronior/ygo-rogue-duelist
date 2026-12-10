@@ -9,9 +9,13 @@ import { setCardBack } from './sleeves.js';
 import { showSpeechBubble } from './duel-emotes.js';
 import { voiceLine, overrideDefeatVoice } from './juice.js';
 
+// Mods that ship the given file (music.json, lines.json, looks.json).
 const modsWith = path => modFiles(path).map(e => e.mod);
+// URL of a file inside a mod, or the path itself when it is not a mod file.
 const asset = path => (path ? modAssetURL(path) || path : '');
+// The names a mod may use for an opponent or duelist, tried in order: the index number, the key, the display name.
 const refsOf = (c, index) => [index == null ? null : String(index), c?.mod_key, c?.name];
+// First entry of `map` that matches one of the refs, or null.
 const pick = (map, refs) => {
   for (const ref of refs) if (ref != null && ref !== '' && map[ref]) return map[ref];
   return null;
@@ -25,6 +29,7 @@ const trackFiles = new Map(music.tracks.map(t => [t.id, t.file]));
 export const modTrackPath = id => trackFiles.get(id) || null;
 // A duel's track from music.json: the boss's own track in a boss duel, then the opponent's, then the player's duelist's,
 // then the mod's "duel" playlist. null keeps the game's choice (mobile.js screenMusic; the player's own picks come first).
+// `boss` says it is a boss duel; `opponent` defaults to content.characters[opponentIndex].
 export function modDuelMusic(
   content,
   opponentIndex,
@@ -47,10 +52,13 @@ export function modDuelMusic(
 // ---- Opponent lines ------------------------------------------------------------------------------------------------------
 const lines = opponentLines(modsWith('lines.json'));
 const hasLines = Object.keys(lines).length > 0;
+// A random entry of a list, or null when empty.
 const one = list => (list?.length ? list[Math.floor(Math.random() * list.length)] : null);
+// The mod's lines for this run's opponent, or null when no mod gives lines.
 const linesOf = (content, run) =>
   hasLines && run ? linesFor(lines, refsOf(content?.characters?.[run.opponent], run.opponent)) : null;
 // A duel starts (mobile.js startDuel, not on a resumed duel): the opponent's taunt beside their portrait, with its voice.
+// Boss duels are every third duel (round + 1 divisible by 3). The line shows 0.9 s after the duel starts.
 export function modDuelStartLine(content, run) {
   const l = linesOf(content, run);
   if (!l) return;
@@ -84,7 +92,9 @@ export function modDuelEndLine(content, run, winner) {
 }
 
 // ---- Duel Looks ----------------------------------------------------------------------------------------------------------
+// camelCase setting key to kebab-case for CSS names.
 const kebab = key => key.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+// Look settings that restyle through a generated stylesheet rule rather than a plain CSS variable.
 const RULES = LOOK_SETTINGS.filter(s => s.rule && s.kind !== 'picture');
 let styled = false;
 // One stylesheet, written from LOOK_SETTINGS only: each rule reads a variable the chosen Look sets, and only while that
@@ -104,6 +114,7 @@ function installRules() {
   style.textContent = css;
   document.head.append(style);
 }
+// A Look's settings with its background picture folded into the duel background and its font name resolved.
 function lookValues(look) {
   const values = { ...look.settings };
   // The background picture goes under the duel background's colour or gradient (a tint), in the same rule.
@@ -118,6 +129,8 @@ function lookValues(look) {
   if (values.font) values.font = LOOK_FONTS[values.font] || '';
   return values;
 }
+// Object the Duel Look picker (display-options.js registerDuelLook) calls: apply() sets the Look's CSS variables on <html>,
+// remove() undoes exactly what apply() set.
 function lookControl(look) {
   const html = () => document.documentElement,
     props = [],
@@ -165,6 +178,7 @@ function lookControl(look) {
     }
   };
 }
+// Look names are shown as text, so characters that could form markup are dropped.
 const plainName = text => String(text).replace(/[<>&"']/g, '');
 for (const look of duelLooks(modsWith('looks.json')))
   registerDuelLook(look.id, plainName(look.name), lookControl(look));

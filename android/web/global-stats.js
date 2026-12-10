@@ -1,12 +1,19 @@
 // Local lifetime counters are never uploaded. Network statistics contain increments only.
 // The address comes from multiplayer-config.json, through the generated official-build.js (SELF-HOSTING.md).
 import { servers } from './servers.js';
+// Imported by mobile.js (Settings, the Stats screens and the places that record runs and duels).
+// localStorage keys below are save data; the names must stay:
+//   ygo-usage-stats-enabled   the player's choice to send anonymous statistics ('false' = off)
+//   ygo-global-stats-v1       the player's own lifetime counters + ids of events already counted (never uploaded)
+//   ygo-stats-batches-v2      the upload queue: counts waiting to go out and the one batch being retried
 const endpoint = servers.stats + '/v2/stats';
 const CONSENT = 'ygo-usage-stats-enabled',
   key = 'ygo-global-stats-v1',
   queueKey = 'ygo-stats-batches-v2';
+// The plain counters the stats Worker adds up.
 const fields = ['runs', 'duels', 'wins', 'losses', 'seconds', 'firstTimePlayers'];
 const empty = () => Object.fromEntries(fields.map(k => [k, 0]));
+// Parsed JSON from localStorage, or null when missing, broken or blocked.
 const read = k => {
   try {
     return JSON.parse(localStorage.getItem(k) || 'null');
@@ -15,6 +22,7 @@ const read = k => {
   }
 };
 // Discord Dec 9 (Chris, iPhone): Settings failed with "null is not an object (evaluating 'localStorage.getItem')".
+// True unless the player switched statistics off (also true when storage is blocked).
 export const statsEnabled = () => {
   try {
     return localStorage.getItem(CONSENT) !== 'false';
@@ -22,11 +30,14 @@ export const statsEnabled = () => {
     return true;
   }
 };
+// saved = {counts, seen (the last 1000 event tokens, so an event is never counted twice), playUntil (play time
+// already counted, ms)}. controller aborts a request in flight.
 let controller = null,
   saved = read(key);
 if (!saved?.counts || !Array.isArray(saved.seen)) saved = { counts: empty(), seen: [] };
 // Preserve personal counters and event deduplication, but discard the old network identity.
 saved = { counts: saved.counts, seen: saved.seen, playUntil: saved.playUntil || 0 };
+// Re-reads the saved counters, since another tab may have changed them.
 const refreshPersonal = () => {
   const latest = read(key);
   if (latest?.counts && Array.isArray(latest.seen))
@@ -34,6 +45,7 @@ const refreshPersonal = () => {
 };
 let queue = read(queueKey) || { pending: empty(), batch: null },
   queueTail = Promise.resolve();
+// Runs a queue change one at a time, also across tabs (Web Locks when the browser has them), re-reading the queue first.
 function withQueue(task) {
   const run = () => {
     queue = read(queueKey) || { pending: empty(), batch: null };
@@ -45,12 +57,14 @@ function withQueue(task) {
   queueTail = work.catch(() => {});
   return work;
 }
+// Statistics are never recorded or sent from a local test server.
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // Modded play (user, 2026-12-08): only the worldwide counters (players, play time, runs, duels, wins, losses) may join
 // the vanilla stats; Character, CPU and relic results stay out unless every mod only changes looks (mod-loader.js
 // resultsAllowed). A Mod Maker test sends nothing. mobile.js sets the rules, so this file needs no mod imports.
 let countsAllowed = () => true,
   resultsAllowed = () => true;
+// mobile.js passes {counts(), results()}: whether mods allow counters and per-character/CPU/relic results to count.
 export function setUploadRules(rules) {
   countsAllowed = rules?.counts || countsAllowed;
   resultsAllowed = rules?.results || resultsAllowed;
@@ -60,17 +74,20 @@ export function setUploadRules(rules) {
 const syncInterval = 1800000,
   secondsOnlyWait = 3600000,
   batchLifetime = 7 * 86400000;
+// active() says whether the game is being played (for play time); nextSync is the earliest time for the next upload.
 let active = () => false,
   busy = false,
   last = Date.now(),
   input = Date.now(),
   nextSync = Date.now() + syncInterval,
   started = false;
+// Saves the player's own counters.
 const store = () => {
   try {
     localStorage.setItem(key, JSON.stringify(saved));
   } catch {}
 };
+// Saves the upload queue; false when storage refused (then nothing is sent).
 const storeQueue = () => {
   try {
     localStorage.setItem(queueKey, JSON.stringify(queue));
@@ -79,6 +96,7 @@ const storeQueue = () => {
     return false;
   }
 };
+// Saves the choice; switching off also cancels a request in flight and drops everything still waiting to be sent.
 export function setStatsEnabled(value) {
   localStorage.setItem(CONSENT, value ? 'true' : 'false');
   if (!value) {
@@ -90,6 +108,7 @@ export function setStatsEnabled(value) {
   }
 }
 
+// Counts one run, duel, win or loss. `id` identifies the event so it is counted only once.
 export function recordStat(kind, id) {
   if (local || !countsAllowed() || !['runs', 'duels', 'wins', 'losses'].includes(kind) || !id) return;
   void withQueue(() => {
@@ -109,6 +128,7 @@ export function recordStat(kind, id) {
 }
 // Character Stats: each finished run once, by character and challenge level. A run is won when its first loop is
 // cleared, and dying in a later loop keeps it a win; it is lost only when it ends inside the first loop.
+// The result token for a finished run ("<character>:<challenge level>:w|l"), or null when the run does not count.
 export function runResult(run) {
   // Easy runs (easy_mode.py) stay out of the per-duelist and relic win rates.
   if (!run || run.secret_challenge || run.easy || run.history_mode === 'tag') return null;
@@ -128,12 +148,14 @@ export function runResult(run) {
   return run.stage === 'gameover' ? `${character}:${level}:l` : null;
 }
 // Global relic stats: the same finished run once more per relic it ended with, as "r:relic:w|l" (2026-11-03).
+// One token per relic the finished run ended with.
 export function relicResults(run) {
   const result = runResult(run);
   if (!result) return [];
   const outcome = result.slice(-1);
   return [...new Set(run.artifacts || [])].filter(id => /^[a-z0-9_]{1,40}$/.test(id)).map(id => `r:${id}:${outcome}`);
 }
+// Queues a finished run's results for the Character and relic stats, once per run.
 export function recordRunResult(run) {
   const result = runResult(run),
     id = run?.started_at || run?.history_id;
@@ -157,6 +179,7 @@ export function recordRunResult(run) {
 // player won). The campaign sets duel.cpu_tier only for duels that count (campaign_expansion.py: not Tag, easy runs,
 // the shopkeeper's secret, Fallen Collectors or the loop challenge). Nothing else is sent: no player, run or device ID.
 // It rides in the next stats batch with the duel counters, so it costs no request of its own.
+// Result token for a duel; null when it must not count (bad ids, same duelist on both sides, unknown tier 0-4).
 export function cpuResult(duel, character, won) {
   const opponent = Number(duel?.opponent),
     tier = duel?.cpu_tier,
@@ -174,6 +197,7 @@ export function cpuResult(duel, character, won) {
     return null;
   return `${opponent}:${tier}:${c}:${won ? 'w' : 'l'}`;
 }
+// Queues a finished CPU duel's result, once per duel id.
 export function recordCpuResult(duel, character, won) {
   const result = cpuResult(duel, character, won);
   if (local || !result || !duel?.id || !resultsAllowed()) return;
@@ -191,9 +215,12 @@ export function recordCpuResult(duel, character, won) {
     }
   });
 }
+// Tries to upload now (it still waits for the timing rules in syncBatch).
 export function syncStats() {
   return withQueue(syncBatch);
 }
+// Moves the waiting counts into one batch and uploads it. A batch with a batchId is kept and resent until the
+// Worker accepts it (the Worker uses the id to ignore a repeat), and is dropped after batchLifetime.
 async function syncBatch() {
   if (local || !statsEnabled() || busy || Date.now() < Math.max(nextSync, queue.nextSyncAt || 0)) return;
   if (queue.batch && queue.batch.expiresAt <= Date.now()) {
@@ -262,6 +289,7 @@ async function syncBatch() {
 }
 // CPU Stats tab: per-opponent records by tier, one opponent's record per player character, or (Character Stats) one
 // player character's record per opponent. Read on demand only.
+// Reads the CPU win rates from the stats Worker.
 export async function fetchCpuStats(opponent = null, character = null) {
   const r = await fetch(
     servers.stats +
@@ -290,15 +318,18 @@ export const winLossAttrs = (wins, losses, cpu = false) => {
   const text = winLossText(wins, losses, cpu).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   return `data-do="stats-wl" data-wl="${text}" title="${text}"`;
 };
+// The player's own total play time in seconds (local only).
 export function personalPlaySeconds() {
   refreshPersonal();
   return Math.max(0, Number(saved.counts.seconds) || 0);
 }
+// Reads the worldwide totals from the stats Worker.
 export async function fetchStats() {
   const r = await fetch(endpoint, { signal: AbortSignal.timeout(10000), cache: 'no-store' });
   if (!r.ok) throw Error('Global stats are temporarily unavailable.');
   return r.json();
 }
+// Starts the play-time clock and the periodic upload. `isActive()` tells whether the game is in play. Runs once.
 export function startStats(isActive) {
   active = isActive;
   if (started) return;
@@ -325,6 +356,8 @@ export function startStats(isActive) {
   });
   for (const event of ['pointerdown', 'keydown', 'touchstart'])
     document.addEventListener(event, () => (input = Date.now()), { passive: true });
+  // Every minute: add up to 60 s of play time if the page is visible and the player touched something in the last
+  // 2 minutes, then try an upload.
   setInterval(() => {
     const now = Date.now(),
       previous = last;
@@ -347,6 +380,7 @@ export function startStats(isActive) {
   }, 60000);
   void syncStats();
 }
+// Counts a Tag room's run, duels and results from its view `v`; only seat 0 reports so a pair is counted once.
 export function observeTagStats(v) {
   if (v.seat !== 0 || v.phase === 'lobby') return;
   const id = v.run?.started_at;

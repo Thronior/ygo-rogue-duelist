@@ -1,5 +1,8 @@
+// The Ultimate Collector 3x3 roster of save slots. Imported by collector-ui.js, mobile.js, survey-50k.js and
+// survey-results.js.
 import { rankFor } from './collector-rules.js';
 export const COLLECTOR_SLOT_COUNT = 9;
+// The main-menu card for the mode: [name, card id (17375316), card kind, tagline, menu key].
 export const COLLECTOR_MENU_CARD = Object.freeze([
   'Ultimate Collector',
   17375316,
@@ -12,6 +15,7 @@ const escapeHTML = value =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Array of 9 slots, each holding the alive duelist saved there (duelist.slot is 1-based) or null. Throws on a bad or duplicate slot.
 export function collectorSlots(duelists = []) {
   const slots = Array(COLLECTOR_SLOT_COUNT).fill(null);
   for (const duelist of duelists) {
@@ -23,6 +27,7 @@ export function collectorSlots(duelists = []) {
   }
   return slots;
 }
+// HTML for the roster. Slot buttons use data-do collector-select (occupied) or collector-import (empty).
 export function collectorRosterMarkup(duelists, characters) {
   return `<div class="collector-roster" aria-label="Ultimate Collector save slots">${collectorSlots(duelists)
     .map((duelist, index) => {

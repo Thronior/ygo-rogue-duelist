@@ -1,5 +1,11 @@
+// Used by mobile.js for the main menu's card carousel (the elements marked data-menu). Position is a fractional index:
+// 0.0 is the first card centred, and the carousel wraps around. Everything here runs per frame while it moves, so the
+// code is kept cheap; only paint() touches styles.
 // Continuous, cyclic menu movement shared by touch, mouse, arrows and keyboard.
 import { snapToClock } from './ambient-clock.js';
+// root holds the [data-menu] cards; count is how many; initial the centred card; onSelect(index) is called whenever
+// the carousel settles on a card. Returns { open(card, onOpen), select(index), step(direction), destroy() }.
+// With 5 cards or fewer, inert clones (data-menu-duplicate) one lap before and after fill the empty sides.
 export function mountMenuMotion(root, count, initial, onSelect) {
   const cards = [...root.querySelectorAll('[data-menu]')];
   const duplicates =
@@ -20,6 +26,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
           })
         )
       : [];
+  // Reduced motion jumps straight to the target instead of animating.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // Compatibility mode drops the per-frame brightness filter that some GPU stacks flicker on.
   const compatibility = () => document.documentElement.classList.contains('compatibility-mode');
@@ -35,22 +42,27 @@ export function mountMenuMotion(root, count, initial, onSelect) {
     twirl = null,
     back = null,
     backAnimation = null;
+  // Wraps n into 0..count-1.
   const wrap = n => ((n % count) + count) % count;
   const portrait = () => matchMedia('(orientation:portrait)').matches;
   const cardSize = () => {
     const c = cards.find(c => !c.hidden) || cards[0];
     return portrait() ? c.offsetHeight : c.offsetWidth;
   };
+  // Spacing between cards. In portrait the cards are stacked vertically and overlap a little (negative gap).
   const gap = () => (portrait() ? -cardSize() * 0.22 : Math.max(10, root.clientWidth * 0.012));
   const spacing = () => Math.max(1, cardSize() * 0.86 + gap());
   // Battery (2026-11-07): the idle drift steps on the shared 50 ms clock (mobile.css menu-drift, ambient-clock.js).
   // A card coming into view starts on the clock by itself; a drag pauses the drift, and resuming moves it off the
   // ticks, so every card is put back on them when the carousel comes to rest.
+  // The idle drift animation (CSS keyframes 'menu-drift') steps on the shared 50 ms clock; see the battery note above.
   function alignDrift() {
     if (!document.timeline) return;
     for (const node of [...cards, ...duplicates.map(d => d.node)])
       for (const a of node.getAnimations()) if (a.animationName === 'menu-drift') snapToClock(a);
   }
+  // Lays out every card from `position`: cards more than 2.6 slots away are hidden; closer ones are placed, scaled,
+  // darkened and faded by their distance. A clone is laid out as the card one lap away.
   function paint() {
     const vertical = portrait(),
       size = cardSize(),
@@ -95,6 +107,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
     }
     if (shown) alignDrift();
   }
+  // One animation frame of a spring toward `target` (stiffness 100, damping 16); dt is capped at 32 ms.
   function tick(now) {
     const dt = Math.min((now - last) / 1000 || 1 / 60, 0.032) / 1.2;
     last = now;
@@ -112,6 +125,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
     paint();
     frame = requestAnimationFrame(tick);
   }
+  // Moves toward card `next` (any integer; wrapped for onSelect).
   function settle(next) {
     if (opening || destroyed) return;
     target = next;
@@ -160,6 +174,8 @@ export function mountMenuMotion(root, count, initial, onSelect) {
     paint();
     e.preventDefault();
   }
+  // Ends a drag. A fling is projected a little further from its release speed (at most 0.65 of a card) and rounded to a
+  // card; a drag past 0.18 of a card always moves at least one card.
   function up(e) {
     // Touch starts with implicit capture on the card. Its bubbled loss during
     // transfer to the carousel is not the end of the carousel's drag.
@@ -183,6 +199,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
       );
     } else settle(target);
   }
+  // A click right after a drag (400 ms) is swallowed so releasing a drag does not open a card.
   function click(e) {
     if (opening || performance.now() < suppressUntil) {
       e.preventDefault();
@@ -202,6 +219,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
   let wheelTotal = 0,
     wheelLast = 0,
     wheelStep = -Infinity;
+  // Mouse wheel / trackpad: needs 40 units of movement for one step, at most one step per 160 ms.
   function wheel(e) {
     if (e.ctrlKey || opening || destroyed || drag || document.querySelector('dialog[open]')) return;
     const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -234,6 +252,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
     e.preventDefault();
   }
   return {
+    // Flips the card over (280 ms, or a quick fade with reduced motion) and then runs onOpen().
     async open(card, onOpen) {
       if (opening || destroyed || !cards.includes(card)) return;
       opening = true;

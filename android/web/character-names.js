@@ -1,8 +1,10 @@
+// Used by mobile.js (the setting) and tested by test_japanese_names.mjs.
 // Original Japanese names for duelists (Settings → Display, user 2026-11-23): shown instead of the localized (dub) names
 // for player and opponent characters, never for cards. i18n.js applies them where text meets the screen, so game logic
 // keeps the English names. Japanese is already original (data/i18n/ui/ja.json) and Chinese nearly so; Latin-alphabet
 // languages get the romanized name (given name first), Korean its Hangul reading. Characters that share their name with
 // a card (Dark Magician, Harpie Lady Sisters...) are left out so a card name never changes.
+// English character name -> original (Japanese) name in Latin letters.
 const ROMAJI = {
   'Joey Wheeler': 'Katsuya Jonouchi',
   'Mai Valentine': 'Mai Kujaku',
@@ -93,6 +95,7 @@ const WORDS = {
     pt: 'Rare Hunter'
   }
 };
+// Korean (Hangul) readings of the original names.
 const KOREAN = {
   'Yami Yugi': '어둠의 유우기',
   'Yugi Muto': '무토 유우기',
@@ -122,7 +125,9 @@ const KOREAN = {
   'Gansley': '오시타 코노스케',
   'Johnson': '오오카 치쿠젠'
 };
+// Chinese already shows the original names, except for names that differ.
 const CHINESE = { 'Mokuba Kaiba': '海马木马' };
+// Languages that get the romanized names.
 const LATIN = new Set(['en', 'de', 'es', 'fr', 'it', 'pt']);
 // English character name → the original Japanese name in this language (empty when the language already shows it).
 export function japaneseNames(lang) {

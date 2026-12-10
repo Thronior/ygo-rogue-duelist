@@ -21,10 +21,13 @@ import { replayVersion } from './replay-version.js';
 // The Dark Magician Girl music (user, 2026-11-27): the playlist her Legendary summon switches the duel to
 // (legendary-summon.js, music-config.js "summon-cute").
 export const QUIZ_MUSIC = 'summon-cute';
+// DMG = Dark Magician Girl's card id (her art and voice are used in the intro); BOARD = answers shown on each round's board;
+// SEARCH_FROM = a question with at least this many choices gets a search box
 const DMG = 38033121,
   BOARD = 5,
   SEARCH_FROM = 13;
 // Quiz rounds, in survey order. `label` is the short name on the score image.
+// Quiz rounds, in survey order. id = the question key in survey-results.json (data.questions[id]), q = the question shown.
 export const ROUNDS = [
   { id: 'fav_character', q: 'Who is your favourite character to play as?', label: 'Favourite character' },
   { id: 'least_character', q: 'Who is your least favourite character to play as?', label: 'Least favourite character' },
@@ -35,16 +38,19 @@ export const ROUNDS = [
   { id: 'least_opponent', q: 'Who is your least favourite opponent?', label: 'Least favourite opponent' },
   { id: 'fav_online_mode', q: 'What is your favourite online game mode?', label: 'Favourite online mode' }
 ];
+// HTML-escape text before it goes into markup
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// number in the player's language
 const num = n => Number(n).toLocaleString(currentLocale?.() || undefined);
 // Points for an answer: the whole-number % of the players who answered that question (Family Feud style).
 export const points = (count, answered) => (answered ? Math.round((count * 100) / answered) : 0);
 // Everything the survey offered for a question, as English names (the same lists its grids showed), so the player can
 // pick any of them (user, 2026-11-27: "pick an answer out of all the characters, not just a limited list").
+// Returns every answer name the game offers for question `id` (characters, relics, modes...), from the game content.
 export function surveyOptions(content, id) {
   const c = content,
     ch = c.characters || [],
@@ -86,6 +92,8 @@ export function surveyOptions(content, id) {
 }
 // A round: its board (the top answers) and every choice, sorted by the name the player reads. An answer the survey
 // recorded but the game no longer offers still joins the choices, so every board answer can be picked.
+// Returns {board: the top BOARD answers, choices (also as `all`): every choice}; each entry is {name, count, pts}. Choices are sorted
+// by the translated name (`label`, language `lang`) when there are more than 3 names.
 export function roundOptions(question, names = [], label = x => x, lang) {
   const counts = new Map(question.counts),
     entry = name => ({ name, count: counts.get(name) || 0, pts: points(counts.get(name) || 0, question.answered) });
@@ -97,17 +105,20 @@ export function roundOptions(question, names = [], label = x => x, lang) {
 // Best possible score: the top answer of every round.
 export const bestScore = data =>
   ROUNDS.reduce((n, r) => n + (roundOptions(data.questions[r.id]).board[0]?.pts || 0), 0);
+// Title for a score: 85%, 60% or 35% of the best score give the three higher ranks.
 export function rankTitle(score, best) {
   const k = best ? score / best : 0;
   return k >= 0.85 ? 'Survey Master' : k >= 0.6 ? 'Crowd Reader' : k >= 0.35 ? 'Rising Duelist' : 'Wild Card';
 }
 
+// Module state: data = survey-results.json, ctx = what survey.js passed in, quiz = the quiz in progress, run = counter that cancels old timers
 let data = null,
   ctx = null,
   quiz = null,
   run = 0,
   bound = false,
   css = null;
+// Fetches survey-results.json once.
 const loadData = () =>
   data
     ? Promise.resolve(data)
@@ -128,6 +139,7 @@ function loadCss() {
   });
   return css;
 }
+// setTimeout that only fires if the same screen is still open (show() raises `run`)
 const later = (ms, fn) => {
   const id = run;
   setTimeout(() => {
@@ -138,6 +150,7 @@ const reduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce
 
 // English answer name -> picture, the same ones the survey's tiles showed.
 let art = null;
+// Picture for an answer name: duelist sprite, relic art or menu card; built once from the game content.
 function picture(name) {
   if (!art) {
     art = new Map();
@@ -157,6 +170,7 @@ function picture(name) {
   }
   return art.get(name) || { src: '' };
 }
+// <img> for an answer, or an empty placeholder when it has no picture
 const img = (name, cls = '') => {
   const p = picture(name);
   return p.src
@@ -164,6 +178,7 @@ const img = (name, cls = '') => {
     : `<span class="${cls}"></span>`;
 };
 
+// Entry point called by survey.js: what = "quiz" or "results". ctx = {dialog, content, modal, hooks, saveQuiz, quizResult}.
 export async function openSurveyResults(what, context) {
   ctx = context;
   if (!bound) {
@@ -176,6 +191,7 @@ export async function openSurveyResults(what, context) {
   if (what === 'results') results();
   else intro();
 }
+// Draws one screen of the quiz into the shared modal; raising `run` cancels the timers of the previous screen.
 function show(html, cls = '') {
   run++;
   ctx.dialog('', `<div class="feud ${cls}">${html}</div>`);
@@ -198,10 +214,12 @@ function intro() {
   });
 }
 
+// Starts a new quiz at round 0
 function startQuiz() {
   quiz = { round: 0, score: 0, picks: [] };
   round();
 }
+// Draws the current round: the hidden board and every choice.
 function round() {
   const r = ROUNDS[quiz.round],
     q = data.questions[r.id],
@@ -217,6 +235,8 @@ function round() {
     'feud-stage-round'
   );
 }
+// Handles the player's pick: adds the points, flips the matching board panel (or shows a strike if it is not on the board), then reveals the rest and the next button.
+// Delays are set to 0 with Reduce Motion.
 function pick(name) {
   if (quiz.picked) return;
   quiz.picked = true;
@@ -277,6 +297,7 @@ function next() {
   else finish();
 }
 
+// Saves the quiz result through ctx.saveQuiz and shows the final score with a share image.
 function finish() {
   const best = bestScore(data),
     title = rankTitle(quiz.score, best);
@@ -300,6 +321,7 @@ function finish() {
 }
 
 // ---- Score image (1080 × 1350, like the run card) ----
+// Share image: 1080 x 1350 px canvas (like the run card); colours and fonts
 const W = 1080,
   H = 1350,
   GOLD = '#bcdff6',
@@ -307,6 +329,7 @@ const W = 1080,
   SOFT = '#a9bde0',
   DISPLAY = 'Impact,"YGO Display","Arial Black",sans-serif',
   UI = 'Arial,"Helvetica Neue",sans-serif';
+// Resolves to the loaded image, or null when it cannot load (so one missing picture never breaks the share image)
 const loadImage = src =>
   new Promise(resolve => {
     if (!src) return resolve(null);
@@ -315,6 +338,7 @@ const loadImage = src =>
     i.onerror = () => resolve(null);
     i.src = src;
   });
+// Rounded rectangle path
 function rr(c, x, y, w, h, r) {
   c.beginPath();
   c.moveTo(x + r, y);
@@ -324,6 +348,7 @@ function rr(c, x, y, w, h, r) {
   c.arcTo(x, y, x + w, y, r);
   c.closePath();
 }
+// Shrinks the font size until the text fits `max` px wide; `font` has "{s}" where the size goes; returns the size used.
 function fit(c, text, max, size, font) {
   let s = size;
   do {
@@ -331,6 +356,7 @@ function fit(c, text, max, size, font) {
   } while (c.measureText(text).width > max && --s > 12);
   return s;
 }
+// Draws the score image on `canvas` from the quiz result.
 export async function drawShareImage(canvas, { score, best, title, picks }) {
   const pics = await Promise.all(picks.map(p => loadImage(picture(p.name).src)));
   const hat = await loadImage('assets/random-hat.png');
@@ -469,7 +495,9 @@ export async function drawShareImage(canvas, { score, best, title, picks }) {
 }
 
 // ---- Full results, in the style of the survey report (tools/survey_report_template.html) ----
+// percent with one decimal
 const pct = (n, total) => (total ? Math.round((n * 1000) / total) / 10 : 0);
+// Favourite vs least favourite bars for one pair of questions; shows 8 from each end unless `all`.
 function diverging(favKey, leastKey, all = false) {
   const f = data.questions[favKey],
     l = data.questions[leastKey],
@@ -503,6 +531,7 @@ function podium(key, title) {
     )
     .join('')}</div>`;
 }
+// The full results page.
 function results() {
   const q = data.questions,
     modes = q.fav_online_mode,
@@ -535,6 +564,7 @@ function results() {
 // 2026-11-27). Hover or tap shows the count. One SVG, colours set once; hovering only moves the tooltip.
 let map = null,
   regions = null;
+// Fetches survey-map.json once (a failed fetch is forgotten so it can retry).
 const loadMap = () =>
   (map ??= fetch('survey-map.json')
     .then(r => {
@@ -545,6 +575,7 @@ const loadMap = () =>
       map = null;
       throw e;
     }));
+// Country name in the player's language (falls back to the code).
 function regionName(code) {
   if (regions?.lang !== currentLanguage()) {
     let f = null;
@@ -562,12 +593,14 @@ function regionName(code) {
 // White at 0 players, bright blue from 1 player, dark blue (#08306b) at 25% or more (user, 2026-11-27: "white is 0
 // players, bright blue is 1 player and dark blue is 25% of players"). The square root spreads the many small shares
 // apart, so 2% and 8% don't look the same.
+// colour stops (r,g,b) from white to dark blue
 const RAMP = [
   [105, 195, 255],
   [40, 130, 235],
   [16, 76, 160],
   [8, 48, 107]
 ];
+// Map colour for a country's share of players (0..1).
 export function placeColor(share) {
   if (!(share > 0)) return 'rgb(255,255,255)';
   const k = Math.sqrt(Math.min(1, share / 25)) * (RAMP.length - 1),
@@ -583,6 +616,7 @@ function placeInfo(code) {
   if (p.few.includes(code)) return { n: 0, share: (1.5 * 100) / p.answered, text: t('1–2 players') };
   return { n: 0, share: 0, text: t('No players') };
 }
+// Draws the world map into .svr-map and wires hover / tap tooltips; removes the map box when it cannot load.
 async function drawMap() {
   const box = ctx.modal.querySelector('.svr-map');
   if (!box) return;
@@ -770,6 +804,7 @@ function onSearch(e) {
   const q = foldSearch(e.target.value.trim());
   for (const b of ctx.modal.querySelectorAll('.feud-choice')) b.hidden = !!q && !foldSearch(b.textContent).includes(q);
 }
+// One click handler for all [data-feud] buttons of the quiz and results.
 function onClick(e) {
   const el = e.target.closest?.('[data-feud]');
   if (!el || !ctx.modal.contains(el) || !ctx.modal.classList.contains('feud-modal')) return;

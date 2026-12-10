@@ -1,16 +1,21 @@
+// Extra condition checks for mod events, used by mod-events.js.
 // More conditions for mod events (user 2026-12-09, Mod Maker batch 2 item 14), the same as mod_events.holds in Python:
 //   relic, card (in the card pool), deck_card (in the deck), coins, lp, deck_size, easy, loop, counter, achievement,
 //   option. Numbers take a value, a list or {"min", "max"}. Cheap: only the keys an event names are read.
 import { modOptionValues } from './mod-loader.js';
 
+// Matches a number against a condition: an exact value, a list of allowed values, or {min, max} (either optional).
 export const num = (spec, value) =>
   spec && typeof spec === 'object' && !Array.isArray(spec)
     ? (spec.min ?? value) <= value && value <= (spec.max ?? value)
     : Array.isArray(spec)
       ? spec.includes(value)
       : spec === value;
+// Card ids from a condition value (one id or a list) as numbers.
 const ids = v => (Array.isArray(v) ? v : [v]).map(Number);
 
+// True when every extra condition key in `c` holds for the saved game `state` (run, profile, achievements).
+// `mod` is the id of the mod that owns the event, the default for "option" conditions.
 export function moreHolds(c, state, mod) {
   const run = state?.run || {},
     profile = state?.profile || {};
@@ -28,6 +33,7 @@ export function moreHolds(c, state, mod) {
   if ('deck_size' in c && !num(c.deck_size, (run.selected || []).length)) return false;
   if ('easy' in c && !!c.easy !== !!run.easy) return false;
   if ('loop' in c && !num(c.loop, run.loop || 0)) return false;
+  // Counters are mod-defined numbers: the profile total ("mod:<name>") plus this run's count.
   if ('counter' in c) {
     const spec = c.counter && typeof c.counter === 'object' ? c.counter : { name: c.counter, min: 1 },
       name = String(spec.name || '');
@@ -35,6 +41,7 @@ export function moreHolds(c, state, mod) {
     if (!num(spec.min !== undefined || spec.max !== undefined ? { min: spec.min, max: spec.max } : { min: 1 }, value))
       return false;
   }
+  // An achievement matches its full id or the short id after the mod prefix ("<mod>:<id>").
   if ('achievement' in c) {
     const ref = String(c.achievement);
     if (!(state?.achievements || []).some(a => (a.id === ref || String(a.id).endsWith(':' + ref)) && a.done))

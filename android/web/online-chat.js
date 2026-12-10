@@ -1,3 +1,4 @@
+// Imported by collector-ui.js, draft-ui.js, mobile.js, spectate-ui.js, tag-session.js and tag-ui.js.
 // Online text chat (user, 2026-11-30): a speech-bubble button on every online screen opens a chat window over the
 // screen. Tag rooms carry messages on the partner link (tag-session.js), Draft and Ultimate Collector rooms on the room
 // hub (collector-ui.js, multiplayer/cloudflare/hub.mjs). The rules (cleaning, limits, rate) live in chat-core.js.
@@ -31,11 +32,16 @@ import {
   spectatorSeat,
   validSender
 } from './chat-core.js';
+// ICON, CLOSE: fixed SVG icons (the only markup set through innerHTML here).
 const ICON =
   '<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v8a2.5 2.5 0 0 1-2.5 2.5h-7.5L6.5 21.5v-4H5A2.5 2.5 0 0 1 2.5 15V7A2.5 2.5 0 0 1 5 4.5Z"/><path d="M7.5 9.5h9M7.5 13h6"/></svg>';
 const CLOSE =
   '<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+// Longest message the input accepts (the limit lives in chat-core.js).
 export const CHAT_MAX_LENGTH = CHAT_MAX;
+// button: the one chat button for the room. panel: the chat window (null when closed). place: which screen the room is on
+// (see chatPlace). installed: the click handler is attached. note: a passing message under the messages. confirmReport: the
+// Report confirmation is showing.
 let button = null,
   panel = null,
   place = null,
@@ -44,8 +50,11 @@ let button = null,
   confirmReport = false;
 // Team/All switch of a 2v2 Draft room: 'all' (every seat and spectator) or 'team' (the partner only). A new room starts on All.
 let channel = 'all';
+// log: messages and muted seats. unread: unread count for the badge.
 const log = new ChatLog(),
   unread = new ChatUnread();
+// rate: limit on our own sending. seq: our frame counter (no meaning outside this module). link: the current room link (see linkFor).
+// linkKey: identifies the room; chat is cleared when it changes.
 let rate = new ChatRate(),
   seq = 0,
   link = null,
@@ -55,6 +64,7 @@ let rate = new ChatRate(),
 let inbound = new ChatRate(1000, 15);
 // mobile.js: enabled() reads the "Online chat" setting, sound() plays the arrival sound, report(payload) uploads.
 let config = { enabled: () => true, sound: () => {}, report: null };
+// Called by mobile.js once with the three hooks.
 export function configureChat({ enabled, sound, report } = {}) {
   if (typeof enabled === 'function') config.enabled = enabled;
   if (typeof sound === 'function') config.sound = sound;
@@ -65,6 +75,7 @@ const badgeMarkup = () => `<span class="online-chat-badge" ${unread.count ? '' :
 
 // Which online screen a Tag, Draft or Ultimate Collector UI shows, or null outside a room (character select, room list,
 // Join screen, the Collector roster): there is nobody to talk to there. Draft and Collector rooms need their hub.
+// Returns one of lobby, duel, pick, deck, shop, reward, trade, end (CSS positions the button per place) or null.
 export function chatPlace(ui) {
   if (!ui || ui.alive === false) return null;
   // Spectators (spectate-ui.js): the duel's button while a duel shows, else the watching screen's header.
@@ -96,6 +107,7 @@ export function chatPlace(ui) {
 // message. `ready` is false while the partner is away, or for a hub that predates chat (it never says chat:1).
 // teams: a 2v2 Draft player's link, which offers the Team/All switch once the hub said it routes team lines (teamChat:1). spectator: a spectator's own link; its seat is
 // SPECTATOR_SEAT + the number the hub gave it (spectate-ui.js chatMe), and it is ready once the hub said chat:1.
+// Builds the link object for the current screen: { via: "tag" | "hub", room, seat, size, spectator?, teams, ready, old, send(frame), name(seat) }.
 function linkFor(ui) {
   if (ui.spectating) {
     const names = ui.chatNames?.() || [],
@@ -159,6 +171,7 @@ function linkFor(ui) {
     name: i => cleanName(ui.content?.characters?.[chars[i]]?.name) || (i === seat ? 'You' : 'Teammate')
   };
 }
+// Switches to another room link; a different room clears the chat, the unread count and the rate limits.
 function setLink(next) {
   const key = next ? next.via + ':' + next.room + (next.spectator ? ':watch' : '') : null;
   if (key !== linkKey) {
@@ -181,9 +194,11 @@ function setLink(next) {
 // <span class="online-chat-slot"> places (chatSlot); the button then sits in the last one that fits the orientation
 // instead of floating. The slot is looked up after the redraw finishes (microtask, before paint).
 // Screens that redraw without render() (the Draft deck editor) still replace the root's children, which wakes rootWatch.
+// root: the screen element holding the chat slots. pending: a rehost is already queued. rootWatch: watches root for redraws.
 let root = null,
   pending = false,
   rootWatch = null;
+// Called with the active online UI on each redraw; installs, moves or removes the chat button.
 export function syncOnlineChat(ui) {
   const next = ui && config.enabled() ? chatPlace(ui) : null;
   setLink(next ? linkFor(ui) : null);
@@ -208,8 +223,10 @@ export function syncOnlineChat(ui) {
     });
   }
 }
+// Markup for a place in a screen where the chat button should sit. data-orient limits it to portrait or landscape.
 export const chatSlot = (orient = 'any') =>
   `<span class="online-chat-slot" data-orient="${orient === 'portrait' || orient === 'landscape' ? orient : 'any'}"></span>`;
+// portrait: the cached matchMedia query for orientation.
 let portrait = null;
 const isPortrait = () =>
   (portrait ??= typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : null)?.matches || false;
@@ -230,6 +247,7 @@ const slotFor = () => {
   return null;
 };
 
+// Shows the button for a place, or removes the chat entirely for null.
 export function setChatPlace(next) {
   if (next === place) return;
   place = next;
@@ -268,13 +286,16 @@ export function setChatPlace(next) {
 // deck) takes it first; a pack opening shows it beside Close (landscape) or above its footer (portrait). Only dialogs
 // opening or closing wake this (attributeFilter 'open'), and only while a room is open. A redraw of that dialog's
 // content (innerHTML) would drop the button, so the dialog's own children are watched too.
+// overlays: watches dialogs opening and closing. hostWatch: watches the dialog the button moved into. watched: that dialog.
 let overlays = null,
   hostWatch = null,
   watched = null;
+// The topmost open pack-opening or reward dialog, or null.
 const overlayHost = () =>
   [...document.querySelectorAll('dialog[open]')]
     .reverse()
     .find(d => d.classList.contains('pack-theatre') || (d.id === 'modal' && d.querySelector('.reward-screen'))) || null;
+// Where the button goes inside such a dialog.
 const overlayAnchor = host => {
   if (!host) return null;
   const row = host.querySelector('.reward-shortcuts');
@@ -286,6 +307,7 @@ const overlayAnchor = host => {
     ? { kind: 'pack-corner', parent: host, before: () => null }
     : { kind: 'pack', parent: close.parentNode, before: () => close };
 };
+// Puts the button (and the window) in the right place: an overlay dialog, a screen slot, or floating on the page.
 function rehost() {
   if (!button) return;
   const host = overlayHost(),
@@ -321,6 +343,7 @@ function rehost() {
   }
   if (panel) panel.dataset.host = host ? 'overlay' : 'page';
 }
+// Rehosts when a dialog opens or closes.
 function watchOverlays() {
   if (overlays || typeof MutationObserver !== 'function') return;
   overlays = new MutationObserver(() => rehost());
@@ -328,12 +351,14 @@ function watchOverlays() {
 }
 
 // Square duel button, drawn with the duel's Log and Options buttons. Only fixed markup and a number.
+// Square chat button for the duel screen (empty outside a room).
 export function chatDuelButton() {
   return place
     ? `<button class="duel-square-button online-chat-duel" data-online-chat="open" aria-label="Chat" title="Chat">${ICON}${badgeMarkup()}</button>`
     : '';
 }
 
+// Shows the unread count on every chat badge; `pulse` plays the arrival animation.
 function updateBadges(pulse = false) {
   if (typeof document === 'undefined') return;
   for (const badge of document.querySelectorAll('.online-chat-badge')) {
@@ -347,10 +372,12 @@ function updateBadges(pulse = false) {
     }
   }
 }
+// Number of unread messages.
 export function chatUnreadCount() {
   return unread.count;
 }
 
+// Attaches the single document click handler for every [data-online-chat] action.
 function install() {
   if (installed) return;
   installed = true;
@@ -399,6 +426,7 @@ const el = (tag, cls, text) => {
   if (text != null) node.textContent = text;
   return node;
 };
+// Builds the chat window on first use and shows it; opening clears the unread count.
 export function openChat() {
   if (!place) return;
   if (!panel) {
@@ -465,12 +493,14 @@ export function openChat() {
   drawPanel();
   panel.querySelector('input')?.focus({ preventScroll: true });
 }
+// Removes the chat window.
 export function closeChat() {
   if (!panel) return;
   panel.remove();
   panel = null;
   confirmReport = false;
 }
+// Redraws mute buttons, messages and the status line.
 function drawPanel() {
   drawPeople();
   drawMessages();
@@ -588,6 +618,7 @@ function drawState() {
   box.replaceChildren(...(text ? [el('span', null, text)] : []));
   box.hidden = !text;
 }
+// noteTimer: hides the flashed note after 4 seconds.
 let noteTimer = 0;
 function flash(text) {
   note = text;
@@ -599,6 +630,7 @@ function flash(text) {
   }, 4000);
 }
 
+// Sends the typed line: cleaned, rate-limited, then handed to the link. Team lines only in a 2v2 room with Team selected.
 function send() {
   const input = panel?.querySelector('.online-chat-form input');
   if (!input || !link?.ready) return;
@@ -628,6 +660,7 @@ function send() {
 // hubChatSender) or the partner's seat (Tag), never a field of the message. The frame is checked again here even though
 // the carrier already checked it. history: a returning player's catch-up list (kept times, no sound). team: the hub
 // marked it a 2v2 team line (shown only on a 2v2 link).
+// Returns true when the message was added.
 export function receiveChatFrame({ via, room, seat, frame, at, history = false, team = false }) {
   if (!config.enabled() || !link || link.via !== via || link.room !== String(room ?? '')) return false;
   if (frameTooLarge(frame)) return false;
@@ -664,6 +697,7 @@ export function receiveChatFrame({ via, room, seat, frame, at, history = false, 
   return true;
 }
 // This player's own recent messages, for a Tag partner who comes back (a partner's list is never taken as ours).
+// Own recent messages (up to CHAT_HISTORY) to give a returning Tag partner.
 export function chatHistoryFrames(via, room) {
   if (!link || link.via !== via || link.room !== String(room ?? '')) return [];
   return log.items
@@ -673,6 +707,7 @@ export function chatHistoryFrames(via, room) {
 }
 // The report: the room's last messages as plain strings (seat, cleaned name, text, time), for the behaviour-flag
 // channel (mobile.js uploads it with replays.js uploadBehaviour).
+// The report body: { kind: "chat-report", via, room, reporter, muted, messages: [{ seat, name, mine, text, at, team? }] }, last 50 messages.
 export function chatReportPayload() {
   if (!link) return null;
   return {
@@ -695,6 +730,7 @@ export function chatReportPayload() {
     }))
   };
 }
+// Uploads the report through the hook from mobile.js and flashes the result.
 async function sendReport() {
   confirmReport = false;
   const payload = chatReportPayload();

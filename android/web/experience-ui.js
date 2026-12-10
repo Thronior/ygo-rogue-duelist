@@ -1,12 +1,17 @@
+// Text and markup helpers shared by the solo and Tag screens: curse descriptions and icons, victory reward rows, the
+// shop reroll price, material pickers' status line and collection filters. Imported by mobile.js, tag-ui.js and several
+// window modules (cheat-mode, choice-relics-ui, coin-scorecard, collector-ui, duel-replay-viewer, relic-inspect, run-card).
 import { freeJarUse, restockFreeLeft } from './jar-relics.js';
 import { packSummaryParts } from './pack-summary.js';
 import { modCurseIcon } from './mod-loader.js';
 import { assetURL } from './startup-assets.js';
+// Escapes text for the HTML strings built in this module.
 export const safe = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Short local date and time from a save's Unix-seconds timestamp, or "Not recorded".
 export function lastPlayed(value) {
   const date = new Date(Number(value) * 1000);
   return value && Number.isFinite(+date)
@@ -14,6 +19,7 @@ export function lastPlayed(value) {
     : 'Not recorded';
 }
 // The pieces come from pack-summary.js, which also decides the cards each linked term in the pack window stands for.
+// One-line description of a pack for its window.
 export function packSummary(content, pid) {
   const parts = packSummaryParts(content, pid);
   if (!parts) return '';
@@ -25,6 +31,7 @@ export function packSummary(content, pid) {
 }
 // The split comes from the relic data (approved_relics.CURSED_PARTS, shipped as artifactInfo.parts) when the text
 // alone does not split cleanly.
+// Splits a shadow relic's text into [benefit, drawback].
 export function cursedParts(key, text, parts) {
   if (parts?.length === 2) return parts;
   let at = text.indexOf(', but ');
@@ -33,10 +40,12 @@ export function cursedParts(key, text, parts) {
   if (at >= 0) return [text.slice(0, at + 1), text.slice(at + 2)];
   return [text, 'This effect also changes your own side of the duel.'];
 }
+// HTML with the benefit and drawback boxes of a shadow relic.
 export function cursedMarkup(key, text, parts) {
   const [good, bad] = cursedParts(key, text, parts);
   return `<div class="relic-benefit" aria-label="Benefit"><p>${safe(good)}</p></div><div class="relic-drawback" aria-label="Drawback"><p>${safe(bad)}</p></div>`;
 }
+// Collection "effect" filter name -> regex over the card text (null = no filter).
 export const EFFECT_FILTERS = {
   'Any effect': null,
   'Removal': /destroy|banish|return.*(?:hand|deck)/i,
@@ -46,6 +55,7 @@ export const EFFECT_FILTERS = {
   'Summoning': /Special Summon|Ritual Summon|Fusion Summon/i,
   'ATK / DEF': /ATK|DEF/i
 };
+// True when card `c` passes the Type (Monster/Spell/Trap by the card's type bits 1/2/4), Attribute and effect filters.
 export function matchesFilters(c, type, attribute, effect) {
   return (
     (!type ||
@@ -55,8 +65,11 @@ export function matchesFilters(c, type, attribute, effect) {
     (!EFFECT_FILTERS[effect] || EFFECT_FILTERS[effect].test(c.desc || ''))
   );
 }
+// Status line for a material/tribute picker: whether the current selection is valid and what is still missing.
+// `m` is the engine's select message, `selected` the chosen indices, `M` the message-type table.
 export function materialStatus(m, selected, engine, M) {
-  const indices = [...selected]; // Fixed-count pickers (Five-Headed Dragon's 5 materials, flag dd908c58, 2026-11-27) say how many are chosen and how many
+  const indices = [...selected];
+  // Fixed-count pickers (Five-Headed Dragon's 5 materials, flag dd908c58, 2026-11-27) say how many are chosen and how many
   // are still needed: with no Cancel once a material is picked, players kept toggling the same cards.
   if (m.type === M.SELECT_UNSELECT_CARD) {
     if (m.can_finish) return { valid: true, text: 'Selection is valid.' };
@@ -138,6 +151,7 @@ export function curseDescription(content, key, level = 0) {
         ''
     : content.curses[key]?.[1] || '';
 }
+// Boss curse key -> icon name under assets/icons/yugipedia/genres-<name>.png.
 const CURSE_ICONS = {
   frailty: 'increase-decrease-atk-def',
   hunger: 'increase-decrease-atk-def',
@@ -187,6 +201,7 @@ export const curseCountBadge = count => (count > 1 ? `<span class="relic-count c
 // Body of the curse-info dialog; the ×N line only appears for stacked curses.
 export const curseInfoMarkup = (content, key, level, count = 1) =>
   `${count > 1 ? `<p class="curse-stack-count"><span class="relic-count curse-count">×${count}</span></p>` : ''}<p>${safe(curseDescription(content, key, level))}</p>`;
+// The row of boss curse icon buttons (data-tag for Tag screens, data-do for solo) that open the curse-info window.
 export function curseIcons(content, keys, tag = false) {
   return `<div class="opponent-curses" aria-label="Boss curses">${curseStacks(keys)
     .map(({ key, count }) => {
@@ -199,6 +214,7 @@ export function curseIcons(content, keys, tag = false) {
 // secretLabels: hidden coin feats (content.secretCoinRules), shown first with their own mark when earned.
 // notes: run.last_reward_notes, {label: [multiplier, relic]} for the multiplying lines (Glass Shard ×9 with Magic Mirror,
 // Challenge level penalty −25%), so the total can be followed (Discord, 2026-11-23).
+// HTML rows for the reward tally after a duel; battle bonuses go into one collapsible group with their sum.
 export function victoryRewardsMarkup(rewards, bonusLabels, secretLabels, notes = {}) {
   const labels = new Set(bonusLabels || []),
     secret = new Set(secretLabels || []),
@@ -232,6 +248,8 @@ export function victoryRewardsMarkup(rewards, bonusLabels, secretLabels, notes =
   );
 }
 
+// Coins for the next shop reroll: 10, 20, 40, 60, 100, 150, then 200 + 50 per further reroll; free while a Dice Jar
+// use or a restock is available; a mod can scale it with run.mod_reroll_factor (rounded to nearest).
 export function shopRerollPrice(run) {
   if (freeJarUse(run, 'dice_jar', 'shop') || restockFreeLeft(run) > 0) return 0;
   const n = Math.max(0, Math.trunc(run.shop_rerolls || 0)),

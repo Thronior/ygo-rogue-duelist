@@ -1,4 +1,7 @@
+// Imported by cpu-combos.js, duel.js and smart_policy.js. Pure helpers, no engine calls.
 // Small bounded planners shared by both CPU seats.
+// Picks the cheapest set of monsters to Tribute for `need` credits. candidates: {c: card, i: prompt index, score}; a lower
+// (more negative) score means the card is worth more to keep, so it costs more. Returns the chosen prompt indices, or undefined if impossible.
 export function tributeSelection(candidates, need) {
   // Tribute credit is not monster count: a double-tribute must not cost an extra body.
   let plans = new Map([[0, { cost: 0, indices: [] }]]);
@@ -17,6 +20,8 @@ export function tributeSelection(candidates, need) {
   }
   return plans.get(need)?.indices;
 }
+// True when this Ritual Spell can summon this Ritual Monster (type bits 1 = Monster, 128 = Ritual). Three Spells are
+// matched by attribute or any Ritual Monster; other Spells name the monster in quotes in their text.
 export function ritualMatches(spell, monster) {
   if (!spell || !monster || !(monster.data?.type & 1) || !(monster.data?.type & 128)) return false;
   if (spell.name === 'Contract with the Abyss') return monster.attribute === 'DARK';
@@ -24,6 +29,8 @@ export function ritualMatches(spell, monster) {
   if (spell.name === 'Advanced Ritual Art') return true;
   return (spell.desc || '').includes('"' + monster.name + '"');
 }
+// True when the chosen materials' Levels satisfy the Ritual: with `exact`, some subset must add up to the target
+// exactly ("Level N exactly"); otherwise the total just has to reach it ("Level N or more").
 export function ritualLevelsReady(levels, target, exact = false) {
   if (target <= 0) return false;
   if (!exact) return levels.reduce((a, b) => a + b, 0) >= target;

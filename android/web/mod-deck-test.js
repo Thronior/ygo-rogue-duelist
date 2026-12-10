@@ -8,6 +8,7 @@ import { loadDuelResources } from './engine.js';
 import { currentTest } from './mod-test.js';
 import { deckProblems, summarize, LIMITS, playDeckGame } from './mod-deck-test-core.js';
 
+// HTML-escape text before it goes into the panel
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -18,6 +19,7 @@ let pool = null,
 // The card list (content.cards + tokenCards) from the game's start, kept for the next test of the same mod version.
 export const deckTestReady = () => !!pool;
 
+// Posts a message to the Mod Maker window that opened this page (only to the origin the test came from).
 async function reply(message) {
   const test = await currentTest().catch(() => null);
   if (test?.origin)
@@ -25,6 +27,7 @@ async function reply(message) {
       window.opener?.postMessage({ type: 'ygo-mod-deck-test', ...message }, test.origin);
     } catch {}
 }
+// Shows the small status box at the bottom right of the game; its Close button also stops the running worker.
 function panel(html) {
   let box = document.querySelector('.mod-deck-test');
   if (!box) {
@@ -42,8 +45,11 @@ function panel(html) {
     box.remove();
   };
 }
+// Keeps only positive whole card ids
 const ids = list => (Array.isArray(list) ? list : []).map(Number).filter(n => Number.isInteger(n) && n > 0);
 
+// Runs the deck test job from the Maker: checks the decks, then plays the duels in a Web Worker (or on this page one per tick when workers are not available)
+// and reports started / progress / done / error to the Maker. `cards` (first call) is the card list kept in `pool`.
 export async function runDeckTest(raw, cards = null) {
   if (cards) pool = cards;
   const job = {

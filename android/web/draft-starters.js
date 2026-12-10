@@ -7,6 +7,7 @@
 // (draft-relics.json), never a shadow relic, a fused relic or one of the hidden loadout relics (data/loadout-relics.json).
 // Tests: android/test_draft_starter_relics_dec1.mjs (table, both seats in the engine) and
 // multiplayer/cloudflare/draft-starters.test.mjs (the room option).
+// Marker for "draw one from STARTER_RANDOM_POOL when the draft starts" (Ryou Bakura's Fortune's Favorite loadout).
 export const STARTER_RANDOM = 'random';
 // Ryou Bakura's Fortune's Favorite draws one of these when the draft starts (the Worker draws it once for the room).
 export const STARTER_RANDOM_POOL = [
@@ -81,6 +82,7 @@ export const DUEL_STARTERS_OUTSIDE_DRAFT_POOL = [
 ];
 // The relic this loadout brings to a Starter relics room: a relic key, STARTER_RANDOM, or null (no starter).
 // startingRelic: the loadout's own starting_relic (alternate loadout's for variant 1).
+// The keys in STARTER_REPLACEMENTS are "<character index>:<0 or 1>" (1 = the alternate loadout).
 export function draftStarter(character, variant, startingRelic) {
   const swap = STARTER_REPLACEMENTS[`${character}:${variant === 1 ? 1 : 0}`];
   if (swap) return swap[0];

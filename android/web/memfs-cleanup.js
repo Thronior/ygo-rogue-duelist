@@ -1,7 +1,10 @@
+// Fix for a leak in the bundled Pyodide's in-memory file system. Imported by python-core.js, which calls
+// installMemfsRenameCleanup(FS) when Python starts.
 // The bundled Pyodide MEMFS rename replaces directory entries but leaves the
 // overwritten node in FS.nameTable. Release that orphan only AFTER a successful
 // rename; never unlink the destination first (atomic saves must stay atomic).
 const installed = new WeakSet();
+// Wraps FS.rename once per FS object. Returns false when this Pyodide lacks the internals it needs or is already patched.
 export function installMemfsRenameCleanup(FS) {
   if (installed.has(FS) || !FS.nameTable || !FS.hashName || !FS.destroyNode) return false;
   const rename = FS.rename;

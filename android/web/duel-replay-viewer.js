@@ -11,6 +11,9 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Plays a stored duel (Run History, flagged replays). `record` = {start: the arguments of engine.start, responses: the
+// recorded answers, build: version it was recorded in}. Reuses CPUViewer's board; seeking works by restarting and
+// re-applying the first N answers (the engine cannot step backwards).
 export class ReplayViewer extends CPUViewer {
   constructor({ record, characters, onFlag, ...options }) {
     super(options);
@@ -21,6 +24,8 @@ export class ReplayViewer extends CPUViewer {
   setup() {
     /* No opponent picker: the CPUViewer constructor calls this before the record is set. */
   }
+  // Rebuilds the duel and applies `replay` (a list of answers) without drawing, then renders. The `generation` counter
+  // abandons a start that a newer start has overtaken while awaiting.
   async start(_repeat, { replay = [], paused = true } = {}) {
     clearTimeout(this.timer);
     this.engine?.destroy();
@@ -75,14 +80,17 @@ export class ReplayViewer extends CPUViewer {
       return { relics: [], curses: [] };
     }
   }
+  // Buttons for the relics and curses of this duel (they open an info window; see action()).
   modifiersMarkup() {
     const { relics, curses } = this.modifiers();
     if (!relics.length && !curses.length) return '';
     return `<div class="replay-modifiers" aria-label="Relics and curses in this duel">${relics.map(id => `<button data-cpu="relic" data-id="${esc(id)}" aria-label="${esc(this.content.artifacts[id][0])}">${relicArtwork(relicImage(this.content.artifactInfo[id].art))}</button>`).join('')}${curses.map(({ key, count }) => `<button class="replay-curse" data-cpu="curse" data-id="${esc(key)}" aria-label="${esc(this.content.curses[key][0])}"><img src="${curseIconFile(key)}" alt="">${curseCountBadge(count)}</button>`).join('')}</div>`;
   }
+  // True when the duel ended or every recorded answer was applied.
   done() {
     return !!this.state?.finished || this.decisions.length >= this.responses.length;
   }
+  // A replay from another game version may diverge; say so instead of showing a raw engine error.
   fail(error) {
     this.paused = true;
     this.error =
@@ -90,6 +98,7 @@ export class ReplayViewer extends CPUViewer {
         ? `This duel was recorded in v${this.record.build} and cannot be fully replayed in v${replayVersion}.`
         : 'Replay stopped: ' + error.message;
   }
+  // Feeds one recorded answer to the engine (cloned, so the record stays unchanged).
   applyDecision(saved) {
     const response = structuredClone(saved);
     this.decisions.push(response);
@@ -113,6 +122,7 @@ export class ReplayViewer extends CPUViewer {
     this.render();
     this.schedule();
   }
+  // One answer back: restart and re-apply all but the last answer.
   async stepBack() {
     if (!this.decisions?.length) return;
     clearTimeout(this.timer);
@@ -138,6 +148,7 @@ export class ReplayViewer extends CPUViewer {
         `${this.onFlag ? '<button data-cpu="flag">Flag behaviour</button>' : ''}${this.modifiersMarkup()}`
       );
   }
+  // Buttons of the replay controls; the ones not handled here go to CPUViewer.action.
   async action(action, button) {
     if (action === 'restart') {
       this.error = '';

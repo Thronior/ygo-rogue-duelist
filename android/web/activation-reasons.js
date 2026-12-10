@@ -5,15 +5,18 @@
 // the engine to try an activation, and it runs once when the menu opens.
 // Monster effects are left out: whether a monster even has an effect you could activate now is not knowable cheaply.
 
+// EDOPro card type bits (TYPE_SPELL 0x2, TYPE_TRAP 0x4, TYPE_QUICKPLAY 0x10000, TYPE_FIELD 0x80000, TYPE_COUNTER 0x100000).
 const TYPE_SPELL = 0x2,
   TYPE_TRAP = 0x4,
   TYPE_QUICKPLAY = 0x10000,
   TYPE_FIELD = 0x80000,
   TYPE_COUNTER = 0x100000;
+// STATUS_SET_TURN 0x10: the card was Set this turn. PHASE_MAIN1 0x4 / PHASE_MAIN2 0x200 are the core's phase bits.
 const STATUS_SET_TURN = 0x10,
   PHASE_MAIN1 = 0x4,
   PHASE_MAIN2 = 0x200;
 
+// The texts shown for a greyed Activate (mobile.js opens them when the player taps it).
 export const ACTIVATION_REASONS = {
   trapInHand: 'Traps must be Set before they can be activated.',
   trapSetTurn: 'Traps can’t be activated the turn they’re Set.',
@@ -34,6 +37,7 @@ const SANCTUARY = {
   hand: '{0}: Spells must be Set before they can be activated.',
   setTurn: '{0}: Spells can’t be activated the turn they’re Set.'
 };
+// Exported for the Spell Sanctuary test; {0}, {1}, {2} are filled in by the code below.
 export const SANCTUARY_PATTERNS = SANCTUARY;
 const COST = {
   spell: 'Can’t pay the cost: {0} makes activating a Spell cost {1} LP, and you have {2} LP.',
@@ -41,7 +45,9 @@ const COST = {
 };
 export const ACTIVATION_COST_PATTERNS = COST;
 
+// Card text that lets a card be activated the turn it is Set; such cards get no 'Set this turn' reason.
 export const SET_TURN_TEXT = /the turn (it|this card|they) (is|was|are|were) Set/i;
+// True when pending-message entry `c` is my card (controller 0) at this location and sequence.
 const own = (c, loc, seq) => c && (c.controller ?? c.player ?? 0) === 0 && c.location === loc && c.sequence === seq;
 
 // Returns the reason text, or '' when no greyed Activate belongs in the menu (the card is not your Spell/Trap in hand

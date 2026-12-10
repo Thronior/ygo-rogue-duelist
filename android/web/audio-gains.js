@@ -1,3 +1,6 @@
+// Per-file loudness corrections used by balancedVolume and bufferedEffects in audio-balance.js (its only importer).
+// Keys are file paths as served (matched with endsWith); the value multiplies the slider volume. 1 means no correction;
+// the music files listed at 1 are already normalised. Files not listed get 1.
 // Music files measured at -22 LUFS; SFX retain their measured corrections.
 export const audioGains = {
   'assets/sfx/pack-rare.mp3': 0.35974,

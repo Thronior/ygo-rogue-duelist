@@ -1,4 +1,7 @@
+// Full-screen "legendary summon" effect for big monsters (imported by mobile.js): the monster's art fades in over the field
+// with a colour glow, its name is spoken and a theme plays.
 import { wallMs } from './duel-motion.js';
+// Card id -> {name, color, hearts?}: the monsters that get the effect, their glow colour, and hearts floating up for Dark Magician Girl.
 export const legendarySummons = {
   77585513: { name: 'Jinzo', color: '#d85bff' },
   38033121: { name: 'Dark Magician Girl', color: '#ff72c2', hearts: true },
@@ -59,7 +62,11 @@ export const legendarySummons = {
   190000051: { 'name': 'Gate Guardian-F', 'color': '#6feda7' }
 };
 // Each monster's name is spoken as its art fades in. Long names and their echo may outlast the window.
+// ms after the start when the monster's name is spoken
 const VOICE_AT = 500;
+// Plays the effect over `field` for 3 s of game time and resolves true; false when the card has none or the duel moved on.
+// sound/voice/music are callbacks from mobile.js; paused() stops the countdown; reduced skips the screen shake and zoom.
+// Everything is removed afterwards, even when it is interrupted (page hidden, duel left).
 export async function playLegendarySummon(
   code,
   {

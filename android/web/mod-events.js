@@ -12,12 +12,14 @@ import { modFiles, modAssetURL, modMenuCodeURL, modIndex } from './mod-loader.js
 import { registerModEmotes } from './duel-emotes.js';
 import { moreHolds, num } from './mod-conditions.js';
 
+// Escapes mod text for the menu HTML built below.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 // Shop and route moments (2026-12-09) come from the game's commands (noteModCommand), the rest from screens and the run.
+// "on" values fired by noteModCommand (shop and route moments).
 export const MOMENTS = [
   'shop_rerolled',
   'item_bought',
@@ -28,7 +30,9 @@ export const MOMENTS = [
   'shop_left',
   'opponent_chosen'
 ];
+// "on" values decided inside the duel by Lua (modDuelEvent shows them).
 export const DUEL_ONS = ['turn_start', 'lp_below', 'card_played', 'monster_destroyed'];
+// Every "on" value an events.json event may use, except the duel ones above.
 export const ONS = [
   'title',
   'screen',
@@ -42,6 +46,7 @@ export const ONS = [
   'run_lost',
   ...MOMENTS
 ];
+// Action keys that give something; they are fulfilled by Python (command "mod-event"), never by this module.
 export const REWARD_KEYS = [
   'coins',
   'heal',
@@ -53,6 +58,8 @@ export const REWARD_KEYS = [
   'remove_relic',
   'remove_card'
 ];
+// game: the host api from setupModUI. events/duelEvents/menus/layout: the loaded mod data. last: what observe() saw on
+// the previous render (screen, run start time, number of finished duels, stage) to find what just changed.
 let game = null,
   events = [],
   duelEvents = new Map(),
@@ -61,6 +68,7 @@ let game = null,
   last = { screen: null, run: null, timeline: 0, stage: null };
 
 // game: {toast, dialog, go, showText, playSound, showBubble, baseMenu, command, showCards, pendingChoices, state, screen}
+// Reads every mod's events.json, menus.json and ui/layout.json once the mods are loaded. Returns the counts.
 export function setupModUI(api) {
   game = api;
   events = [];
@@ -103,6 +111,8 @@ export function setupModUI(api) {
 
 // ---- When events fire ------------------------------------------------------------------------------------------------
 // Called after every render with the screen and the game state; compares with what it saw last time.
+// Detects what changed since the last render and fires the matching events. A duel_won with entry.duel divisible by 3
+// is also boss_won (every third duel is a boss).
 export function observe(screen, state) {
   if (!game) return;
   applyLayout(screen);
@@ -144,6 +154,8 @@ export function observe(screen, state) {
     for (const e of events) if (e.on === on && (!e.screen || e.screen === screen) && holds(e, state)) fire(e, run);
 }
 
+// Checks an event's "if" conditions (character, opponent, loadout, challenge_level, duel, boss, mode, chance, plus the
+// shared ones in mod-conditions.js) against the current state.
 function holds(e, state) {
   const c = e.if || {},
     run = state?.run || {},
@@ -178,6 +190,7 @@ function holds(e, state) {
 
 // Shop and route moments (2026-12-09): mobile.js tells which command ran, with the run before it. The rewards of rules
 // at these moments are Python's (mod_events.moment); events here only show things or ask for their own rewards.
+// Fires the shop/route moment events for a command that just ran. `before` is the run before the command.
 export function noteModCommand(action, value, before, state) {
   if (!game || !events.length || !before) return;
   const fired = [];
@@ -201,6 +214,7 @@ export function noteModCommand(action, value, before, state) {
 }
 
 // In-duel events: the duel's Lua sent the hint of event `index` (mod index * 1000 + event index); the cue is shown once.
+// Runs the actions of a duel event; `index` = mod index * 1000 + the event's number in its mod (see setupModUI).
 export function modDuelEvent(index) {
   const e = duelEvents.get(Number(index));
   if (!e || !game) return false;
@@ -213,6 +227,8 @@ export function modDuelEvent(index) {
 }
 export const hasDuelEvents = () => duelEvents.size > 0;
 
+// Runs an event; "once" events remember their key (sessionStorage per run, or localStorage forever under
+// "ygo-mod-once:ever"; the key names are saved data) so they fire a single time.
 function fire(e, run) {
   if (e.once) {
     const scope = e.once === 'run' ? `ygo-mod-once:${run?.started_at || 'none'}` : 'ygo-mod-once:ever',
@@ -231,6 +247,7 @@ function fire(e, run) {
 
 // ---- What events and menu buttons do ---------------------------------------------------------------------------------
 // ref: where the actions come from ("event:<mod>:<n>" or "menu:<mod>:<menu>:<item>"); rewards are asked for by it.
+// Runs a list of actions; each may wait `delay` ms (max 30 s) first.
 export function run_actions(actions, mod, ref) {
   (Array.isArray(actions) ? actions : [actions]).forEach((a, i) => {
     if (!a || typeof a !== 'object') return;
@@ -242,6 +259,7 @@ export function run_actions(actions, mod, ref) {
 }
 const asset = path => modAssetURL(path) || path;
 const CURSE_NAME = key => game.curseName?.(key) || String(key).replace(/_/g, ' ');
+// Asks the game's Python for the reward of action `i` of event/menu `ref`, then redraws and shows what came of it.
 async function reward(a, ref, i) {
   if (!game.command) return;
   let got;
@@ -262,6 +280,7 @@ async function reward(a, ref, i) {
   if (got?.curses?.length) game.toast('The next boss duel gets: ' + got.curses.map(CURSE_NAME).join(', '));
   if (got?.relic_choice) game.pendingChoices?.();
 }
+// One action: texts, toast, bubble, sound, picture, menu or screen change; anything giving rewards is sent to Python.
 function act(a, mod, ref, i) {
   if (ref && REWARD_KEYS.some(k => k in a)) void reward(a, ref, i);
   const seconds = Math.max(1, Math.min(15, Number(a.seconds) || 4));
@@ -274,6 +293,7 @@ function act(a, mod, ref, i) {
   if (a.go && ['title', 'characters', 'collection', 'achievements', 'settings', 'gallery', 'stats'].includes(a.go))
     game.go(a.go);
 }
+// Shows a mod picture for a few seconds (click removes it).
 function showImage(url, seconds) {
   const el = document.createElement('div');
   el.className = 'mod-image';
@@ -289,6 +309,7 @@ function showImage(url, seconds) {
 
 // ---- Menus -----------------------------------------------------------------------------------------------------------
 // items: {"text"}, {"title"}, {"image"}, {"button", "do": [actions]}
+// Opens a mod menu dialog by "<mod id>:<menu id>"; false if it does not exist.
 export function openModMenu(id) {
   const menu = menus.get(id);
   if (!menu) {
@@ -353,10 +374,13 @@ document.addEventListener(
   },
   true
 );
+// True for the "mod-menu:<mod>:<menu>" action ids put on the main menu buttons.
 export const isModMenuAction = a => typeof a === 'string' && a.startsWith('mod-menu:');
 
 // ---- Screen edits ----------------------------------------------------------------------------------------------------
+// Screen edits only touch plain property names, and never url(), expression or javascript: values.
 const CSS_PROPERTY = /^[a-z-]{2,40}$/;
+// Applies the matching ui/layout.json rules to the current screen (hide, text, class, style).
 function applyLayout(screen) {
   for (const rule of layout) {
     if (rule.screen && rule.screen !== '*' && rule.screen !== screen) continue;

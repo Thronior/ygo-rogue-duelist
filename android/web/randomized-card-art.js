@@ -4,6 +4,9 @@
 // and icon come with it), the name card's name is written over the donor's, the art card's illustration goes in
 // the art box, another card of the rolled Attribute lends its orb, and the donor's star is repeated for the Level.
 // Positions are fractions of the card, so 288x420 game scans and 610x889 full scans both work.
+// Used by random-cards.js, localized-cards.js and the Mod Maker (mod-maker/card-art.js, which also keeps a copy in
+// mod-maker/lib/).
+// Layout boxes as fractions of the card: [x0, y0, x1, y1] unless noted.
 const ART = [0.1148, 0.1822, 0.8803, 0.707]; // reaches the bottom border on every scan (some art boxes sit lower)
 const NAME = [0.062, 0.043, 0.828, 0.1068];
 const ORB = [0.8915, 0.0745, 0.0445]; // centre x, centre y, radius (fraction of width)
@@ -15,6 +18,8 @@ const TEXT_ST = [0.072, 0.752, 0.928, 0.94];
 const STATS = [0.42, 0.911, 0.924, 0.942];
 
 // Which real card lends each part. Stable choices (first match in the pool) so a card always looks the same.
+// Returns {frame, art, orb, keepStars}: the donor card ids for the frame and the Attribute orb, the art card id, and
+// whether the donor's stars already show the right Level. `pool` = the real cards (ids below 100,000,000).
 export function donorsFor(card, pool) {
   const r = card.randomized,
     t = card.data.type;
@@ -26,6 +31,7 @@ export function donorsFor(card, pool) {
     const want =
       r.frame === 'normal' ? 'normal' : r.frame === 'fusion' ? 'fusion' : r.frame === 'ritual' ? 'ritual' : 'effect';
     // Best: a card of the same frame, Level and Attribute, so its stars and orb are already right.
+    // Donor frames skip Token (0x4000), Spirit (0x200) and Toon (0x400000) monsters so the frame is a plain one.
     const ok = c => isMon(c) && frameOf(c) === want && !(c.data.type & (0x4000 | 0x200 | 0x400000)) && c.id < 100000000;
     frame =
       pool.find(c => ok(c) && c.level === card.level && c.attribute === card.attribute) ||
@@ -40,17 +46,20 @@ export function donorsFor(card, pool) {
   return { frame: frame.id, art: r.art_from, orb: orb?.id, keepStars: t & 1 && frame.level === card.level };
 }
 
+// Median colour of a region (sampled every 4th pixel), used to paint over printed text with the box colour.
 function median(ctx, x, y, w, h) {
   const d = ctx.getImageData(x, y, w, h).data,
     ch = [[], [], []];
   for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) ch[k].push(d[i + k]);
   return ch.map(v => v.sort((a, b) => a - b)[v.length >> 1]);
 }
+// Paints a region with its own median colour, erasing what is printed there.
 function fill(ctx, W, H, [x0, y0, x1, y1]) {
   const [r, g, b] = median(ctx, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
   ctx.fillStyle = `rgb(${r},${g},${b})`;
   ctx.fillRect(x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
 }
+// Draws one line, squeezed horizontally when wider than maxWidth.
 function fitText(ctx, text, x, y, maxWidth) {
   const w = ctx.measureText(text).width;
   ctx.save();
@@ -61,6 +70,7 @@ function fitText(ctx, text, x, y, maxWidth) {
 }
 // Japanese and Chinese wrap between any two characters, except before closing marks (as localized-card-art.js does).
 const NO_START = '、。，．・：；？！ー）」』】〕〉》”’ぁぃぅぇぉっゃゅょァィゥェォッャュョ';
+// Splits text into lines no wider than `width`; charWrap breaks between any two characters (Japanese, Chinese).
 function wrap(ctx, text, width, charWrap = false) {
   const lines = [];
   for (const para of text.split('\n')) {
@@ -77,6 +87,7 @@ function wrap(ctx, text, width, charWrap = false) {
   return lines;
 }
 // The card fonts have Latin glyphs only (2026-11-29: randomized cards in the player's language).
+// Language -> system font stack for languages whose card fonts have no glyphs.
 const CJK_FONT = {
   ja: '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
@@ -97,8 +108,10 @@ const CARD_FACES = {
   ja: { name: '"YGO JA Name"', text: '"YGO JA Text"', type: '"YGO JA Text"', nameScale: 1.2 },
   ko: { name: '"YGO KO Name"', text: '"YGO KO Text"', type: '"YGO KO Type"', nameScale: 1.2 }
 };
+// A font stack with the card face first and the caller's fonts as fallback.
 const stack = (face, base) => (face ? `${face},${base}` : base);
 // True once a face of that family has loaded (document.fonts.check() also says true for an unknown family).
+// Whether that font family has finished loading.
 export const faceLoaded = family =>
   !!family &&
   [...(globalThis.document?.fonts || [])].some(
@@ -117,6 +130,7 @@ const FACE_SPECS = {
   ko: ['700 20px "YGO KO Name"', '500 20px "YGO KO Text"', '600 20px "YGO KO Type"']
 };
 const facesLoaded = new Map();
+// Promise that the fonts for `lang` are loaded (once per language; Arabic and CJK need none of the card faces).
 export function cardFacesReady(lang = 'en') {
   const key = FACE_SPECS[lang] ? lang : CJK_FONT[lang] || lang === 'ar' ? 'none' : 'latin';
   if (!facesLoaded.has(key))
@@ -131,6 +145,8 @@ export function cardFacesReady(lang = 'en') {
 
 // images: {frame, art, orb} as loaded <img>/ImageBitmap. fonts: CSS font families for name and text.
 // lang/locale: the language the name and text are in (random-cards.js translates them first).
+// Draws the card into `canvas` (sized from the frame picture) and returns it: name, Attribute orb, stars, art with a
+// rainbow frame, type line, text (shrunk until it fits), ATK/DEF, the "?" marker and the outer rainbow frame.
 export function drawRandomizedCard(
   canvas,
   card,
@@ -331,6 +347,7 @@ export function drawRandomizedCard(
 // One thin rainbow frame round the whole card (user, 2026-11-15), so a randomized card is recognisable at a glance in
 // the hand, on the field and in every list. It runs once round the edge, over the scan's own outer border.
 const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffe14d', '#4dff88', '#4dc3ff', '#7a5cff', '#e04dff', '#ff4d6d'];
+// Draws the outer rainbow border on a canvas context (called at the end of drawRandomizedCard).
 export function rainbowFrame(ctx, W, H) {
   // About 3% of the card's width: still a narrow frame, but it reads at shop and hand sizes (1.8% was too faint).
   const width = Math.max(3, Math.round(W * 0.03));

@@ -1,3 +1,6 @@
+// Imported by mobile.js, mod-deck-test.js and mod-loader.js. The other side of the conversation is mod-maker/test-in-game.js.
+// Messages (window.postMessage; the type names are a contract with the Maker, keep them): Maker to game "ygo-mod-test" { zip, scenario };
+// game to Maker "ygo-mod-test-ready" { protocol: 1 }, "-started" { name, version, problems }, "-error", "-duel" and "-log".
 // Testing a mod from the Mod Maker (docs/modding/DESIGN.md, Dec 7 2026). "Test in game" in the Maker opens the game with
 // "?modtest" and sends the mod's ZIP by postMessage. After the player agrees, the game restarts with only that mod (and
 // installed mods it needs), on a test save of its own, uploading nothing. "Test in game" again sends the new version and
@@ -6,6 +9,8 @@
 import { readZip } from './mod-zip.js';
 import { inspectMod, describeMod, modIcon } from './mod-format.js';
 
+// DB: the IndexedDB database (stores "tests" and "saves", keyed by test token). TOKEN: the sessionStorage key holding this tab's test token.
+// KEEP: how long (7 days, in ms) an unused old test is kept. MAX_LOGS: errors sent to the Maker per test.
 const DB = 'ygo-mod-test',
   TOKEN = 'ygo-mod-test',
   KEEP = 7 * 864e5,
@@ -17,11 +22,14 @@ const esc = s =>
   );
 // mobile.js: starts a test duel in the running game; false when it cannot now (a run duel, a lesson, an online room).
 let testDuelStarter = null;
+// Lets mobile.js register how to start a test duel in the running game.
 export function setTestDuelStarter(fn) {
   testDuelStarter = fn;
 }
+// True when the page was opened with ?modtest.
 export const testRequested = () => new URLSearchParams(globalThis.location?.search || '').has('modtest');
 
+// Opens the test database.
 function db() {
   return new Promise((resolve, reject) => {
     const r = indexedDB.open(DB, 1);
@@ -33,6 +41,7 @@ function db() {
     r.onerror = () => reject(r.error);
   });
 }
+// Runs one IndexedDB request on a store and resolves with its result once the transaction completes.
 async function op(store, mode, fn) {
   const d = await db();
   return new Promise((resolve, reject) => {
@@ -74,6 +83,7 @@ export const testSave = {
 };
 
 // ---- Asking the player -----------------------------------------------------------------------------------------------
+// The full-screen waiting / question box (.mod-test-wait); reuses it if already open.
 function overlay(html) {
   let el = document.querySelector('.mod-test-wait');
   if (!el) {
@@ -85,11 +95,13 @@ function overlay(html) {
   return el;
 }
 const closeOverlay = () => document.querySelector('.mod-test-wait')?.remove();
+// Posts to the Maker window that opened this tab, if any.
 const reply = (origin, message) => {
   try {
     window.opener?.postMessage(message, origin);
   } catch {}
 };
+// Forgets the test token and reloads the game without ?modtest.
 function leaveTest() {
   try {
     sessionStorage.removeItem(TOKEN);
@@ -98,6 +110,7 @@ function leaveTest() {
   url.searchParams.delete('modtest');
   location.replace(url.href);
 }
+// Deletes tests (and their saves) other than `keep` that are older than KEEP.
 async function forgetOld(keep) {
   const now = Date.now(),
     tests = await op('tests', 'readonly', s => s.getAll()),
@@ -116,6 +129,8 @@ const cleanScenario = s => {
     return null;
   }
 };
+// Stores the test (its mod record, save choice and duel setup) and reloads; on reload the game starts with only this mod.
+// The record is shaped like an installed mod (enabled, trusted, sorted last).
 async function startTest(info, files, origin, test, fresh = false, scenario = null) {
   const t = test?.token || crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const record = {
@@ -142,6 +157,7 @@ async function startTest(info, files, origin, test, fresh = false, scenario = nu
   await forgetOld(t).catch(() => {});
   location.reload();
 }
+// The mod's icon as an <img> (an object URL), or "".
 const iconTag = (files, manifest) => {
   const blob = modIcon(files, manifest);
   return blob ? `<img class="mod-icon" src="${URL.createObjectURL(blob)}" alt="">` : '';
@@ -180,6 +196,8 @@ function ask(info, files, origin, test, scenario = null) {
   };
   box.querySelector('[data-test=leave]').onclick = () => (test ? closeOverlay() : leaveTest());
 }
+// Handles the Maker's ZIP. In order: a deck test of the same version runs at once; a new duel setup of the same version
+// starts in the open game; the same mod with no new code files restarts silently; anything else asks the player first.
 async function received(e, test) {
   try {
     const files = await readZip(e.data.zip),
@@ -216,6 +234,7 @@ async function received(e, test) {
       ).querySelector('[data-test=leave]').onclick = leaveTest;
   }
 }
+// Runs fn once document.body exists.
 const whenReady = fn => (document.body ? fn() : document.addEventListener('DOMContentLoaded', fn, { once: true }));
 
 // No test yet: wait for the Maker's mod. Never resolves (the game restarts with the test, or without "?modtest").
@@ -247,6 +266,7 @@ export function waitForTest() {
 }
 
 // A test is running: show it, take new versions from the same Maker, and send the Maker what happens.
+// Test running: banner at the top, new versions accepted only from the Maker window that started it (same origin), errors forwarded.
 export function watchTest(test) {
   let logs = 0;
   const log = message => {

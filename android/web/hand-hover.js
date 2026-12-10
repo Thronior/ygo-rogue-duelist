@@ -1,4 +1,7 @@
+// Mouse-only hover lift for the cards in the duel hand. Installed once by mobile.js on the app root. The visual is the
+// CSS class 'mouse-hand-hover' (mobile.css); this file only adds and removes that class.
 // Pointer type, rather than :hover, excludes touch and pen on hybrid devices.
+// The hand card under the mouse gets the class; any click, scroll, blur or open dialog/action popup clears it.
 export function installHandHover(root) {
   let active = null;
   const clear = () => {

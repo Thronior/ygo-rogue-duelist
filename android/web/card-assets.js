@@ -1,3 +1,7 @@
+// Preloads every card picture at startup. Imported by mobile.js and mod-loader.js. tools/web_artwork_bundles.py rewrites the
+// `const cache` and `const ids` lines of preloadCards for the bundled web build, so keep those two declarations
+// in their present form.
+// card id -> picture path (assets/cards/<id>.jpg) for every card that finished loading.
 export const cardImages = new Map();
 // A fresh download that is plainly a whole image needs no decode (perf, 2026-12-08: decoding each of ~2,200 images was a
 // large part of a first web visit's art step). True only when the bytes prove a complete file: a WebP whose RIFF size
@@ -16,6 +20,9 @@ export async function completeImage(blob) {
 }
 // Keep stable URLs, not a second in-memory copy of every card's artwork.
 // Installed web builds serve these URLs from the offline service-worker cache.
+// Loads all card pictures, reporting { loaded, total, processed, failed, bytes } to onProgress. The options are
+// replaceable so tests can run it without a browser. Resolves with { loaded, total }; throws if any picture failed.
+// Android (window.ShadowNative) skips reading: the pictures ship inside the APK.
 export async function preloadCards(
   cards,
   onProgress,
@@ -37,6 +44,7 @@ export async function preloadCards(
 ) {
   // Card IDs identify stable artwork. Keep this cache across game releases.
   // Native Android already serves these files from its installed APK.
+  // trusted: running inside the Android app. cache: the browser Cache API store for the web build ("ygo-card-art-v1").
   const trusted = typeof window !== 'undefined' && !!window.ShadowNative;
   const cache =
     typeof window !== 'undefined' && !window.ShadowNative && globalThis.caches
@@ -77,6 +85,7 @@ export async function preloadCards(
     report();
     return { loaded, total: ids.length };
   }
+  // One of `workers` parallel loaders taking the next pending id.
   async function worker() {
     while (next < pending.length) {
       const id = pending[next++];

@@ -1,9 +1,13 @@
+// The pack-opening screen shown after a pack is won or bought (imported by mobile.js, draft-ui.js and tag-ui.js). Presentation only.
 import { forcedUltra as ULTRA_RARE, shineOf } from './ultra-rarity.js';
+// CSS classes for a card's rarity (rare / super-rare / ultra / secret); styles are in mobile.css
 const shineClass = s =>
   `${s.rare ? 'rare' : ''} ${s.superRare ? 'super-rare' : ''} ${s.ultra ? 'ultra' : ''} ${s.secret ? 'secret' : ''}`;
 import { buzz } from './juice.js';
+// active = the close function of the open screen (so a new one closes it); rainReady = the preloaded money-rain image
 let active = null,
   rainReady = null;
+// content.cards -> Map(id -> card), built once per card list
 const cardIndexes = new WeakMap();
 const esc = s =>
   String(s ?? '').replace(
@@ -12,6 +16,7 @@ const esc = s =>
   );
 // Open all (2026-11-14): the cards a pool held before these packs were added, for the summary's NEW markers. `pool` is
 // the pool after the packs were awarded; a pool missing any pulled copy is not that, so no markers are guessed.
+// Set of the cards held before these packs were added (for the NEW markers), or null when `pool` does not contain every pulled copy.
 export function ownedBefore(pool, packs) {
   if (!Array.isArray(pool)) return null;
   const left = new Map();
@@ -27,6 +32,8 @@ export function ownedBefore(pool, packs) {
 // Presentation only: every card is already awarded and saved before this opens.
 // `owned` (a Set of card ids held before these packs, or null) marks NEW cards in the Open all summary.
 // skip (Settings → Gameplay "Skip Pack Animations", itch.io request; user 2026-11-22): straight to the Open all summary.
+// Shows the packs one by one (tap to open, reveal cards, Next) or all at once; returns finish(), which closes the screen. Calls done() when it ends.
+// Cards in each pack are re-ordered so forced-Ultra cards come last (the big reveal). `image(id)` gives a card picture URL, `inspect(id)` opens the card viewer.
 export function openPacks({
   packs,
   content,
@@ -83,6 +90,7 @@ export function openPacks({
     closed = false,
     opening = false,
     jackpot = false;
+  // setTimeout that does nothing once the screen is closed; all times are stretched by 1.2
   const later = (fn, ms) =>
     timers.push(
       setTimeout(() => {
@@ -104,6 +112,7 @@ export function openPacks({
     done();
   };
   active = finish;
+  // Particle burst (CSS-animated dots, spread by the 2.39996 rad golden angle) around the pack; gold for rare pulls. Skipped with reduced motion.
   function burst(rare = false) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const fx = document.createElement('div');
@@ -127,6 +136,7 @@ export function openPacks({
     const s = shineOf(info(), id);
     return `<button class="pack-pull ${shineClass(s)}" data-reveal="${n}" data-label="${esc(s.label)}" aria-label="Reveal card ${n + 1}"><img src="assets/card-back.jpg" alt="Face-down card"><span>?</span></button>`;
   }
+  // Turns over the next card: marks it inspectable, plays the rarity sound, and the first Ultra of a pack also starts the money rain and a phone buzz.
   function revealOne() {
     if (revealed >= ids().length) return;
     const n = revealed++,
@@ -163,6 +173,7 @@ export function openPacks({
       dialog.classList.add('all-revealed');
     }
   }
+  // "Reveal all": opens the pack if needed and turns over every remaining card at once.
   function revealAll() {
     if (!opening) open(true);
     clear();
@@ -173,6 +184,7 @@ export function openPacks({
   }
   // Open all: every remaining pack at once, as one grid grouped by pack (each pack in its usual reveal order). No flips
   // or per-card effects, lazy images, one sound for the lot; the cards are the ones already awarded, as in each pack.
+  // "Open all": shows every remaining pack as one summary grid.
   function openAll() {
     clear();
     stopSound();
@@ -214,6 +226,7 @@ export function openPacks({
     } else sound(tiers.rare ? 'rare-shimmer' : 'card-reveal');
     dialog.querySelector('.pack-next')?.focus({ preventScroll: true });
   }
+  // Opens the pack: tear animation, then deals the face-down cards; instant skips the animation and the staggered reveals.
   function open(instant = false) {
     if (opening) return;
     opening = true;
@@ -231,6 +244,7 @@ export function openPacks({
     if (instant) deal();
     else later(deal, 650);
   }
+  // Draws the closed pack (booster `index`) with its Open buttons.
   function show() {
     clear();
     stopSound();

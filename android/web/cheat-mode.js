@@ -1,3 +1,4 @@
+// Used by mobile.js, which draws the panel and handles the data-do="cheat-*" buttons.
 // Cheat mode (user, 2026-11-28): the "wieniehutjunior" testing code shows a bold C button next to the Settings icon on
 // every screen. It opens this panel, which does to your own run what the developer room tool does to a live room
 // (tools/room-admin): coins, run LP, duel LP, cards to hand or deck, relics and curses. No messages or emotes.
@@ -10,6 +11,7 @@ const esc = v =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// [tab id, label]; the ids are also the keys of the table in cheatPanel.
 export const CHEAT_TABS = [
   ['run', 'Run'],
   ['duel', 'Duel'],
@@ -20,11 +22,13 @@ export const CHEAT_TABS = [
 let tab = 'run',
   relicFilter = 'all';
 
+// The mode is switched on by profile.cheat_mode.
 export const cheatModeOn = profile => !!profile?.cheat_mode;
 export function cheatButton() {
   return '<button type="button" class="cheat-button" data-do="cheat-panel" aria-label="Cheat mode" title="Cheat mode"><b>C</b></button>';
 }
 
+// A number box with -/+ step buttons and a Set button for run field `field` (gold or lp).
 const stepper = (field, value, steps) => `<div class="cheat-stepper" data-field="${field}">
  ${steps
    .filter(s => s < 0)
@@ -48,6 +52,7 @@ function runTab(run) {
  <section class="cheat-block"><h4>Run LP <span class="cheat-now">${esc(run?.lp ?? 8000)}</span></h4>${stepper('lp', run?.lp ?? 8000, [-1000, -100, 100, 1000])}<small class="muted">Your LP between duels. Never below 1.</small></section>`;
 }
 
+// The Damage / Heal / Set LP controls for one side; side 0 is the player, 1 the opponent.
 function duelSide(side, label, lp) {
   return `<div class="cheat-side"><h4>${label} <span class="cheat-now">${esc(lp ?? '—')} LP</span></h4>
  <input type="number" inputmode="numeric" class="cheat-number" data-side="${side}" value="1000" aria-label="Amount">
@@ -62,6 +67,7 @@ function duelTab(duel) {
 }
 
 // Relics in three groups (user, 2026-11-29): normal, shadow (cursed_* ids) and fused relics.
+// The three relic groups of the panel: 'fusion' (content.fusedRelics), 'shadow' (cursed_* id or has parts), 'normal'.
 const relicKind = (content, id) =>
   (content.fusedRelics || []).includes(id)
     ? 'fusion'
@@ -73,6 +79,7 @@ const RELIC_GROUPS = [
   ['shadow', 'Shadow relics'],
   ['fusion', 'Fused relics']
 ];
+// Only relics with artwork are listed; owned ones come first, then by name.
 function relicsTab(content, run) {
   const owned = new Set(run?.artifacts || []),
     q = '';
@@ -113,6 +120,7 @@ function cursesTab(content, run) {
  <small class="muted">Curses take effect from the next duel.</small>`;
 }
 
+// A name box plus a suggestion list that wireCheatPanel fills; `kind` is 'hand' or 'deck' (where the card goes).
 const cardPicker = kind =>
   `<div class="cheat-card-picker"><input type="text" class="cheat-card-name" data-kind="${kind}" placeholder="Card name" autocomplete="off" aria-label="Card name"><div class="cheat-suggest" role="listbox"></div></div>`;
 function cardsTab(copies = 1) {
@@ -121,6 +129,7 @@ function cardsTab(copies = 1) {
  <small class="muted">Goes to your card pool for the deck editor.</small></section>`;
 }
 
+// `tag` is true for a Tag Duel host. The result is markup; the open tab is remembered between redraws.
 export function cheatPanel({ content, run, duel, tag = false, copiesNow = 1 }) {
   const body = {
     run: () => runTab(run),
@@ -137,6 +146,7 @@ export const setCheatTab = k => {
   if (CHEAT_TABS.some(([t]) => t === k)) tab = k;
 };
 // A group with nothing left to show (search, or the Owned filter) hides its heading too.
+// Called after each search or filter change.
 export function syncRelicGroups(root) {
   const owned = root.querySelector('.cheat-relics')?.dataset.filter === 'owned';
   for (const g of root.querySelectorAll('.cheat-relic-group'))
@@ -149,6 +159,7 @@ export const setRelicFilter = k => {
 };
 
 // Search and suggestions run in the open panel only (no re-render): relic search hides tiles, card names suggest up to 8.
+// `cardNames()` returns every card name for the suggestions.
 export function wireCheatPanel(root, cardNames) {
   root.querySelector('.cheat-search')?.addEventListener('input', e => {
     const q = e.target.value.trim().toLowerCase();

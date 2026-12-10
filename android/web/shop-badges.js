@@ -1,3 +1,4 @@
+// Shop badge markup. Imported by mobile.js (solo shop) and tag-ui.js (Tag shop).
 // "You own N" on shop singles, shared by the solo and Tag shops; with a copy limit it reads N/limit.
 export function ownedBadge(n, limit) {
   const label = `You own ${n} ${n === 1 ? 'copy' : 'copies'}`;

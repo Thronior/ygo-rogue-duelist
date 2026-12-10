@@ -1,9 +1,14 @@
+// Keeps the duel board's DOM between snapshots (a small virtual-DOM style patcher). Used by mobile.js for the duel
+// screen. `state` per container holds the previous template tree and the live nodes made from it.
 // Retain the board DOM between snapshots. The previous template describes only
 // renderer-owned nodes; animation overlays and LP meters are owned by their effects.
 const states = new WeakMap();
+// Forget the kept tree (call when the duel screen is torn down), so the next render builds from scratch.
 export function clearDuelDOM(container) {
   states.delete(container);
 }
+// Key that decides which old node a new template node reuses: attribute-identified nodes match by that attribute,
+// others by tag and first class. Same-key siblings are matched in order.
 const key = node => {
   if (node.nodeType !== 1) return '#' + node.nodeType;
   // data-response: a prompt choice keeps its node when another choice is staged (class "selected" moves), so the
@@ -12,12 +17,16 @@ const key = node => {
     if (node.hasAttribute(attr)) return node.tagName + ':' + attr + ':' + node.getAttribute(attr);
   return node.tagName + ':' + (node.getAttribute('class') || '').split(' ')[0];
 };
+// Renders `html` into `container` by patching the live nodes instead of replacing them, so running animations and
+// effect overlays survive each snapshot. Returns counts {created, removed, attributes, text} for tests and profiling.
+// Hot path: runs on every duel update; keep it allocation-light.
 export function renderDuelDOM(container, html) {
   const template = document.createElement('template');
   template.innerHTML = html;
   const next = template.content.firstElementChild;
   let state = states.get(container);
   const stats = { created: 0, removed: 0, attributes: 0, text: 0 };
+  // template node -> live node, for this render (kept in state.refs for the next one).
   const refs = new WeakMap();
   function create(v) {
     const live = v.cloneNode(false);

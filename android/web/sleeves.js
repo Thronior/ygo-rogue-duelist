@@ -11,6 +11,7 @@ export let CARD_BACK = 'assets/card-back.jpg';
 export function setCardBack(path) {
   CARD_BACK = path || 'assets/card-back.jpg';
 }
+// The Challenge Level a character's win must reach to unlock that duelist's sleeve.
 export const SLEEVE_UNLOCK_LEVEL = 6;
 // Same rule as the duelist generator.
 const slug = name =>
@@ -35,6 +36,7 @@ export function sleeveUnlocked(profile, key) {
   if (typeof key === 'string') return (profile?.sleeves_earned || []).includes(key);
   return Number(profile?.character_levels?.[key] ?? -1) >= SLEEVE_UNLOCK_LEVEL;
 }
+// Picture path of a sleeve (the normal card back for an unknown key).
 export function sleeveImage(content, key) {
   key = sleeveKey(key);
   if (typeof key === 'string') {
@@ -44,6 +46,7 @@ export function sleeveImage(content, key) {
   const c = content?.characters?.[key];
   return c && content.playable?.includes(key) ? `assets/sleeves/${slug(c.name)}.jpg` : CARD_BACK;
 }
+// Display name: the card sleeve's art title or the duelist's name.
 export function sleeveName(content, key) {
   key = sleeveKey(key);
   return typeof key === 'string' ? cardSleeve(content, key)?.art || '' : content?.characters?.[key]?.name || '';
@@ -59,6 +62,7 @@ export function sleeveCondition(content, key) {
 export function allSleeves(content) {
   return [...(content?.playable || []), ...(content?.cardSleeves || []).map(s => s.id)];
 }
+// Rarity tier of a card sleeve ('' for duelist sleeves).
 export function sleeveTier(content, key) {
   return cardSleeve(content, sleeveKey(key))?.tier || '';
 }
@@ -69,6 +73,7 @@ export function chosenSleeve(settings, profile, content = null) {
   if (typeof key === 'string' && content && !cardSleeve(content, key)) return null;
   return key;
 }
+// Picture of the sleeve the player picked, or the normal back.
 export function chosenSleeveImage(content, settings, profile) {
   const key = chosenSleeve(settings, profile, content);
   return key == null ? CARD_BACK : sleeveImage(content, key);

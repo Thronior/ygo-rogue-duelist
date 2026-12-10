@@ -34,6 +34,7 @@ const esc = s =>
 // a new tab on the web, the default browser in the Windows app (launcher build 5+; older launchers get the link copied by
 // mobile.js) and the Linux app, and an outside app on Android (MainActivity lets this host out, like discord.gg).
 export const MOD_MAKER_URL = 'https://mod-maker.ygo-rogue.pages.dev/';
+// Opens MOD_MAKER_URL through a throwaway link click (see the note above).
 function openModMaker() {
   const a = document.createElement('a');
   a.href = MOD_MAKER_URL;
@@ -44,9 +45,14 @@ function openModMaker() {
   a.click();
   a.remove();
 }
+// Markup of a manager button; clicks are handled by the delegated listener at the bottom via data-mod-do and data-mod.
 const button = (label, act, id = '', cls = '') =>
   `<button class="${cls}" data-mod-do="${act}"${id ? ` data-mod="${esc(id)}"` : ''}>${esc(label)}</button>`;
+// Human size: kB below 1 MB, else MB.
 const size = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB');
+// ui: the game's window helpers (set by openModManager). pending: a mod ZIP read but not yet confirmed by the player
+// ({files, info, update?}). changed: something needs a restart (shows the note). iconURLs: object URLs to free on re-render.
+// saveFor: {id, then} while the 'which save' window is open (then = 'install' | 'toggle' | 'change').
 let ui = null,
   pending = null,
   changed = false,
@@ -55,6 +61,7 @@ let ui = null,
 // The mod's icon on the left of its row (the Mods button's plus when it has none). URLs are freed at the next render.
 const PIECE =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg>';
+// Markup of the mod's icon: its own picture (an object URL) or the puzzle piece.
 function icon(files, manifest) {
   const blob = modIcon(files, manifest);
   if (!blob) return `<span class="mod-icon none">${PIECE}</span>`;
@@ -73,6 +80,7 @@ export async function openModManager(game) {
   await render();
 }
 
+// Draws the Mods window: notes, install buttons and one row per installed mod, in load order.
 async function render() {
   freeIcons();
   const info = modsInfo(),
@@ -114,6 +122,7 @@ async function render() {
   );
 }
 
+// The install/update confirmation window. `old` is the installed record being replaced, if any. Mods with code ask for trust.
 function confirmInstall({ manifest, code, size: bytes }, files, old) {
   const changes = describeMod(files);
   freeIcons();
@@ -145,6 +154,7 @@ function chooseSave(mod, then) {
   );
 }
 
+// Reads a picked ZIP, checks it (inspectMod) and opens the confirmation window.
 async function importFile(file) {
   if (/\.rar$/i.test(file.name)) throw Error('RAR mods cannot be read yet. Ask the mod maker for the ZIP version.');
   const files = await readZip(file),
@@ -153,6 +163,7 @@ async function importFile(file) {
   confirmInstall(info, files, await getMod(info.manifest.id));
 }
 
+// Saves the installed mod as <id>-<version>.zip: through the Android bridge when present, else a download link.
 async function exportMod(id) {
   const mod = await getMod(id);
   if (!mod) return;
@@ -180,6 +191,7 @@ async function exportMod(id) {
   ui.toast('Mod download started.');
 }
 
+// One capturing click handler for every [data-mod-do] button in the Mods windows (capture, so other handlers never see them).
 document.addEventListener(
   'click',
   async e => {
@@ -359,6 +371,7 @@ document.addEventListener(
   true
 );
 
+// The hidden file input of the Install button: reads the chosen ZIP.
 document.addEventListener('change', async e => {
   if (e.target?.id !== 'mod-file' || !ui) return;
   const file = e.target.files?.[0];

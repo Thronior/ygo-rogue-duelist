@@ -1,3 +1,4 @@
+// Used by mobile.js (installs it on the duel screen, passing the api below) and hand-drag.js (shares DRAG_START_PX).
 // Drag to attack (user, 2026-11-21). In your Battle Phase, press a monster that can attack and drag it:
 // onto an opponent's monster to attack it; onto an empty opponent field (or their LP) for a direct attack; and when the
 // attacker can attack directly past monsters, onto the opponent's Spell & Trap Zones for that direct attack.
@@ -7,11 +8,14 @@
 
 import { pageZoom } from './ui-zoom.js';
 
+// Pointer movement (CSS pixels) before a press on a monster counts as a drag instead of a tap.
 export const DRAG_START_PX = 12;
 
+// True when point (x, y) is inside rect r (a DOMRect-like object).
 const inside = (r, x, y) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 
 // The drop target under (x, y). Monster targets win over the direct-attack areas behind them.
+// Targets are { kind: 'monster' | 'direct', rect, el, seq? }; a monster target wins where they overlap.
 export function dropTarget(targets, x, y) {
   for (const t of targets) if (t.kind === 'monster' && inside(t.rect, x, y)) return t;
   for (const t of targets) if (t.kind === 'direct' && inside(t.rect, x, y)) return t;
@@ -20,6 +24,7 @@ export function dropTarget(targets, x, y) {
 
 // Where a drag may drop, from the opponent's board. zones: [{player,loc,seq,occupied,rect,el}], extras: rects of the
 // opponent's LP / portrait. canDirect is the attack entry's can_direct; L carries the location constants.
+// Targets are only the opponent's side (player 1). The zone data attribute is "player,location,sequence".
 export function dragTargets({ zones, extras = [], canDirect, L }) {
   const enemy = zones.filter(z => z.player === 1),
     monsters = enemy.filter(z => z.loc === L.MZONE && z.occupied),
@@ -49,6 +54,8 @@ export function dragTargets({ zones, extras = [], canDirect, L }) {
 
 // The tap a drag still owes once the engine asks the next battle question, or null when the prompt is not part of
 // this attack. hint is the engine's selection hint (549 = choose the attack target); attacker is engine.attacker.
+// The selection hint 549 and yes/no description 31 are the engine's text ids for "choose the attack target" and the
+// "attack directly?" question.
 export function dragAttackStep(intent, pending, { M, L, hint, attacker }) {
   if (!intent || !pending || pending.player !== 0) return null;
   if ([M.SELECT_YESNO, M.SELECT_EFFECTYN].includes(pending.type) && Number(pending.description) === 31)
@@ -70,6 +77,7 @@ export function dragAttackStep(intent, pending, { M, L, hint, attacker }) {
 
 // DOM wiring. api: {M,L,active(), attackFor(seq) -> {choice,canDirect}|null, declare(choice,seq), answerYesNo(yes),
 // chooseTarget(index), pending(), hint(), attacker(), busy(), root}.
+// Returns { afterRender(), cancel(), dragging, owesTarget }; mobile.js calls afterRender after every duel redraw.
 export function installAttackDrag(api) {
   let press = null,
     drag = null,
@@ -81,6 +89,8 @@ export function installAttackDrag(api) {
     const [player, loc, seq] = (el.dataset.zone || '').split(',').map(Number);
     return { player, loc, seq, occupied: !el.classList.contains('empty'), rect: el.getBoundingClientRect(), el };
   }
+  // Creates the arrow and the dragged card copy, marks the possible targets with CSS classes (attack-drag-target,
+  // attack-drag-direct, attack-drag-over, attack-drag-source), and reads every rect once.
   function begin(p, e) {
     const at = api.attackFor(p.seq);
     if (!at) return cancel();
@@ -180,6 +190,7 @@ export function installAttackDrag(api) {
   function cancel() {
     cleanup();
   }
+  // Only a drop while the same prompt is still pending declares the attack, and records what it still owes in `intent`.
   function drop(e) {
     const d = drag;
     d.x = e.clientX;
@@ -262,6 +273,7 @@ export function installAttackDrag(api) {
     true
   );
   // Called on every duel render: answers the next battle question this drag owes, then stops.
+  // Called after each redraw while `intent` is set: answers the follow-up battle question, and gives up after 5 s.
   function step() {
     stepTimer = 0;
     if (!intent) return;

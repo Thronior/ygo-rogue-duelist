@@ -1,8 +1,12 @@
+// The shop's speech bubble (imported by mobile.js, tag-ui.js and mod-shop-ui.js). Call say(kind) with a LINES key; the bubble is
+// a .keeper-bubble element placed over the .secret-shopkeeper button, styled in mobile.css.
 import { pageRect, pageWidth } from './ui-zoom.js';
 // The shopkeeper talks: one line at a time in a pixel-art speech bubble above his head, for 4 seconds.
 // A new line replaces the old one. Lines wait while a dialog (receipt, purchases, pack opening) covers the
 // shop, so they are seen. Landscape only: mobile.css hides the bubble in portrait, where he is hidden too,
 // except in the relic-only shops of Copycat's first loadout and Dueling Engine.
+// Lines by kind: welcome, ultra (an Ultra Rare bought), premiumRelic, pack, relic, single, mixed (purchase mixes), poke (tapped),
+// empty (nothing to sell), reroll.
 const LINES = {
   welcome: [
     'Welcome to my shop!',
@@ -123,19 +127,23 @@ const LINES = {
 // A mod's own lines (shop.json "ui": {"lines": {"welcome": [...], "pack": [...]}}, mod-shop-ui.js, user 2026-12-10)
 // replace those kinds; the game's lines come back when no mod gives any.
 const GAME_LINES = Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k, v]));
+// Installs a mod's lines over the game's for the kinds it gives, and restores the game's lines for the others.
 export function setLines(extra) {
   for (const k of Object.keys(GAME_LINES)) LINES[k] = GAME_LINES[k];
   for (const [k, v] of Object.entries(extra || {}))
     if (k in GAME_LINES && Array.isArray(v) && v.some(x => typeof x === 'string' && x.trim()))
       LINES[k] = v.filter(x => typeof x === 'string' && x.trim()).map(String);
 }
+// The valid kinds (for mod.json validation).
 export const LINE_KINDS = Object.keys(LINES);
+// SHOW_MS: how long a bubble stays. last: the line index last used per kind (so a kind never repeats twice in a row).
 const SHOW_MS = 4000,
   last = {};
 let bubble = null,
   hideTimer = 0,
   flushTimer = 0,
   queued = null;
+// A random line of this kind, never the one used just before.
 function pick(kind) {
   const list = LINES[kind];
   let i;
@@ -153,7 +161,9 @@ export function purchaseLine(items) {
   return kinds.size === 1 ? [...kinds][0] : 'mixed';
 }
 
+// The shopkeeper's button on the open shop page, if any.
 const keeperOf = () => document.querySelector('.page.shop .secret-shopkeeper');
+// Drops any queued or visible bubble.
 export function hush() {
   queued = null;
   clearTimeout(hideTimer);
@@ -162,12 +172,14 @@ export function hush() {
   bubble = null;
 }
 // A moment's delay lets a dialog the same action opens (the victory receipt, a purchase) claim the screen first.
+// Queues a line of this kind (replacing the current one). It shows after 120 ms, or once dialogs and toasts have closed.
 export function say(kind) {
   if (!LINES[kind]) return;
   hush();
   queued = kind;
   flushTimer = setTimeout(flush, 120);
 }
+// Shows the queued line if it can be seen: waits for open dialogs and the top-corner toast, drops it when he is hidden.
 function flush() {
   if (!queued) return;
   const open = document.querySelector('dialog[open]');

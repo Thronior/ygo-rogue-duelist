@@ -1,9 +1,14 @@
+// Imported by mobile.js (run end screen and Run History), run-progress.js, survey-results.js and tag-ui.js.
+// The card is a 1080x1350 canvas: runCardData() turns a run into plain data, withImages() loads its pictures, drawRunCard() paints it.
+// The drawing helpers below are all private; they draw into the canvas context `ctx` using the colour theme `t` (winStyle or LOSS)
+// and the card data `d`. L and R are the left and right text margins.
 // Shareable end-of-run tablet, drawn on canvas so the on-screen card and the copied PNG are identical.
 // Stone and crack textures: Poly Haven "Grey Plaster 02" and "Cracked Concrete" (CC0), see assets/CREDITS.md.
 import { replayVersion } from './replay-version.js';
 import { t as tr, currentLocale } from './i18n.js';
 import { saveDeckImage } from './save-deck-image.js';
 import { curseIconFile } from './experience-ui.js';
+// Pixel size of the card (the same numbers as W and H below).
 export const RUN_CARD_SIZE = { width: 1080, height: 1350 };
 const W = 1080,
   H = 1350,
@@ -11,6 +16,7 @@ const W = 1080,
   R = 1000,
   BOSS_EVERY = 3; // BOSS_EVERY mirrors content.py.
 // Android has no Impact, so the card bundles Bebas Neue (SIL OFL 1.1, notice inside the font file) as the fallback.
+// Font stacks: DISPLAY for titles, UI for small text, SERIF for decoration.
 const DISPLAY = 'Impact,"YGO Display","Arial Black",sans-serif',
   UI = 'Arial,"Helvetica Neue",sans-serif',
   SERIF = 'Georgia,"Noto Serif",serif';
@@ -25,6 +31,8 @@ const LEVEL_COLORS = {
   5: ['#d9a441', '#8a5612', '#ffe182'],
   6: ['#b46cff', '#3a1f6e', '#ffc4f2']
 };
+// Colour theme of a lost run (a won run builds its theme with winStyle). Colours are CSS strings; frame is a list of
+// [gradient position, colour] stops, rim is the border width in pixels.
 const LOSS = {
   rim: 28,
   frame: [
@@ -46,6 +54,7 @@ const LOSS = {
   edgeDark: 'rgba(0,0,0,.6)'
 };
 
+// Colour helpers: rgb() splits "#rrggbb", rgba() adds an alpha, mix() blends two colours (k = 0 gives a, 1 gives b).
 function rgb(hex) {
   const n = parseInt(hex.slice(1), 16);
   return [n >> 16, (n >> 8) & 255, n & 255];
@@ -69,6 +78,8 @@ function mix(a, b, k) {
 }
 // A won run's tablet is polished metal in the colour of the challenge level it cleared.
 // Special clears. Flawless beats Relicless, then Level 6. (The champion frame below is no longer used.)
+// Overrides of the winning theme for the special clears named by runCardVariant ("relicless", "flawless", "shadow"; "champion" is unused).
+// flair names the extra sparkle effect drawn over the metal.
 const SPECIAL = {
   relicless: {
     frame: [
@@ -151,6 +162,7 @@ const SPECIAL = {
 };
 // Beating the optional champion (Obelisk, 2004 World Champion) keeps the challenge level's colour: a gold champion frame
 // was too easy to mistake for a Level 5 win (user, 2026-11-12). The title still names the champion.
+// Which special clear a finished run earns, or null: flawless (no damage taken), relicless (challenge level -1), shadow (level 6).
 export const runCardVariant = (r, level) =>
   r.stage !== 'complete'
     ? null
@@ -161,6 +173,7 @@ export const runCardVariant = (r, level) =>
         : level === 6
           ? 'shadow'
           : null;
+// Theme of a won run: polished metal in the colour of the challenge level (LEVEL_COLORS), plus any special override.
 function winStyle(level, variant = null) {
   const [a, b, edge] = LEVEL_COLORS[level] || LEVEL_COLORS[0],
     shine = mix(edge, '#ffffff', 0.65);
@@ -194,6 +207,7 @@ function winStyle(level, variant = null) {
   };
 }
 
+// Path helpers: add a rounded rectangle, a polygon or a circle to the current path.
 function addRR(ctx, x, y, w, h, r) {
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -211,10 +225,12 @@ function addCircle(ctx, x, y, r) {
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.closePath();
 }
+// Starts a new path and lets `add` fill it in.
 function path(ctx, add) {
   ctx.beginPath();
   add(ctx);
 }
+// Roman numeral for 1-3999; anything else comes back as plain digits.
 function roman(n) {
   if (!(n > 0) || n > 3999) return String(n);
   let s = '';
@@ -239,12 +255,14 @@ function roman(n) {
     }
   return s;
 }
+// A blank off-screen canvas the size of the card.
 function layer() {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   return c;
 }
+// Linear gradient from [position, colour] stops.
 function gradient(ctx, stops, x0, y0, x1, y1) {
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
   stops.forEach(([o, c]) => g.addColorStop(o, c));
@@ -252,6 +270,8 @@ function gradient(ctx, stops, x0, y0, x1, y1) {
 }
 
 // o.upper writes the translated text in capitals, so a name inside it (Obelisk the Tormentor) is translated first.
+// Draws one line with a dark drop shadow. Options o: size, family, weight, spacing (letter spacing), align, color, upper (capitals),
+// fit (shrink the font to this width, down to o.min), max (cut with an ellipsis at this width), glow. The text is translated with tr().
 function text(ctx, t, str, x, y, o = {}) {
   str = tr(str);
   if (o.upper) str = String(str).toLocaleUpperCase(currentLocale());
@@ -313,6 +333,7 @@ function wrap(ctx, str, max, size, weight = 'normal') {
   ctx.restore();
   return lines;
 }
+// A framed rounded panel in the theme's colours.
 function panel(ctx, t, x, y, w, h, r = 8) {
   ctx.save();
   path(ctx, c => addRR(c, x, y, w, h, r));
@@ -323,10 +344,13 @@ function panel(ctx, t, x, y, w, h, r = 8) {
   ctx.stroke();
   ctx.restore();
 }
+// A centred small caps heading above a panel.
 function heading(ctx, t, str, cx, y) {
   text(ctx, t, str, cx, y, { size: 20, spacing: 2, align: 'center', color: t.accent, fit: R - L, min: 14 });
 }
 
+// The outline of the stone tablet: a clean rounded rectangle for a win, a cracked one with a broken top-right corner for a loss
+// (the chips come from `rand`, so a run always breaks the same way).
 function slabShape(won, rand) {
   const m = 14;
   if (won) return ctx => addRR(ctx, m, m, W - 2 * m, H - 2 * m, 18);
@@ -380,6 +404,7 @@ function backdrop(ctx, img) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 }
+// The stone slab: metal frame band, stone texture and tint.
 function tablet(ctx, d, t, shape, tex) {
   const f = t.rim + 14,
     field = c => addRR(c, f, f, W - 2 * f, H - 2 * f, d.won ? 10 : 4);
@@ -452,6 +477,7 @@ function tablet(ctx, d, t, shape, tex) {
   ctx.stroke();
   ctx.restore();
 }
+// A four-point star.
 function sparkle(ctx, x, y, r) {
   ctx.beginPath();
   ctx.moveTo(x, y - r);
@@ -461,6 +487,7 @@ function sparkle(ctx, x, y, r) {
   ctx.quadraticCurveTo(x, y, x, y - r);
   ctx.fill();
 }
+// Glitter or prism sparkles over the frame (theme.flair), from a fixed seed so every card looks the same each time.
 function frameFoil(ctx, t, f) {
   let s = 0x5eed;
   const rand = () => {
@@ -523,6 +550,7 @@ function frameFoil(ctx, t, f) {
   }
   ctx.restore();
 }
+// Light effects over the picture area for the theme's flair (rays of light for glitter, a sheen for prism).
 function fieldFoil(ctx, t, field) {
   ctx.save();
   if (t.flair === 'glitter') {
@@ -567,6 +595,7 @@ function fieldFoil(ctx, t, field) {
   ctx.fill('evenodd');
   ctx.restore();
 }
+// Draws the crack texture as faint light lines across a lost run's glassy field.
 function fractures(ctx, img) {
   // The crack map as faint light lines across the glassy field, strongest by the broken corner.
   const c = layer(),
@@ -587,6 +616,7 @@ function fractures(ctx, img) {
   ctx.drawImage(c, 0, 0);
   ctx.restore();
 }
+// Outer bevel: lit along the top-left, dark along the bottom-right.
 function edges(ctx, d, t, shape) {
   // Outer bevel: lit along the top-left, dark along the bottom-right.
   ctx.save();
@@ -610,6 +640,7 @@ function edges(ctx, d, t, shape) {
   ctx.restore();
 }
 
+// Eyebrow line and big title.
 function header(ctx, d, t) {
   if (d.eyebrow)
     text(ctx, t, d.eyebrow, W / 2, 104, { size: 22, spacing: 3, align: 'center', color: d.won ? t.accent : t.bad });
@@ -627,6 +658,7 @@ function header(ctx, d, t) {
   });
 }
 
+// Path of an arched alcove (rounded top) for the character portrait.
 function niche(c, x, y, w, h) {
   const a = 64;
   c.moveTo(x, y + a);
@@ -636,6 +668,7 @@ function niche(c, x, y, w, h) {
   c.lineTo(x, y + h);
   c.closePath();
 }
+// The duelist's picture in its alcove.
 function portrait(ctx, d, t, x, y, w, h) {
   const add = c => niche(c, x, y, w, h);
   ctx.save();
@@ -677,6 +710,7 @@ function portrait(ctx, d, t, x, y, w, h) {
   ctx.restore();
 }
 
+// The row of win pips (one per duel of the run, bosses drawn bigger) and the "n / length" count.
 function victories(ctx, d, t, x, ty, w) {
   text(ctx, t, 'VICTORIES', x, ty, { size: 19, spacing: 2, color: t.soft });
   text(ctx, t, `${d.victories} / ${d.runLength}`, x + w, ty + 1, { size: 28, align: 'right' });
@@ -713,6 +747,7 @@ function victories(ctx, d, t, x, ty, w) {
     ctx.restore();
   }
 }
+// Duelist name, subtitle (mode and challenge level), the victory pips and the statistics grid.
 function identity(ctx, d, t, x, y, w) {
   text(ctx, t, d.name, x, y + 60, {
     upper: true,
@@ -892,6 +927,7 @@ function tagIdentity(ctx, d, t, x, y, w) {
   });
 }
 
+// "Cause of defeat" panel: the card that dealt the last damage, the text of the loss and the duel it happened in.
 function defeat(ctx, d, t, x, y, w, h) {
   panel(ctx, t, x, y, w, h);
   const o = d.outcome;
@@ -978,6 +1014,7 @@ function finalDeck(ctx, d, t, x, y, w, h) {
   }
 }
 
+// Panel of relic icons (and the curse strip along its bottom). Returns the icon slots for drawRelics.
 function relicGrid(ctx, d, t, x, y, w, h) {
   panel(ctx, t, x, y, w, h);
   h -= curseStrip(ctx, t, d.curses || [], x, y + h, w);
@@ -1023,6 +1060,7 @@ function relicGrid(ctx, d, t, x, y, w, h) {
 // The curses of the final duel, at the foot of the relic panel, drawn like the duel's curse buttons with the same
 // tints (mobile.css .curse-icon.curse-*), so curses sharing an icon stay apart. No labels: icons and art only.
 // Returns the height it takes.
+// Ring colours and CSS filter tints that give each curse icon its own colour (the curse pictures share one base art).
 const CURSE_EDGE = { enemy_power: '#ffd06c', drain: '#af8fff' };
 const CURSE_TINTS = {
   hand_limiter: 'hue-rotate(200deg) saturate(1.25)',
@@ -1038,6 +1076,7 @@ const CURSE_TINTS = {
   drain: 'hue-rotate(120deg) saturate(1.2)',
   exposed: 'invert(1) hue-rotate(35deg) saturate(1.15)'
 };
+// Row(s) of curse icons with counts, wrapped when there are many. Returns the height it used.
 function curseStrip(ctx, t, curses, x, bottom, w) {
   if (!curses.length) return 0;
   // Too many for one row at the smallest size (Discord, 2026-11-18: 18 curses ran past both edges): wrap onto
@@ -1102,6 +1141,7 @@ function curseStrip(ctx, t, curses, x, bottom, w) {
   });
   return strip;
 }
+// Paints the relic pictures into the slots from relicGrid, with a count badge (x2, x3...) for duplicates and a red outline on shadow relics.
 function drawRelics(ctx, d, t, slots) {
   for (const { r, x, y, s } of slots) {
     ctx.save();
@@ -1155,6 +1195,7 @@ function drawRelics(ctx, d, t, slots) {
 
 // Same rows as the in-game run timeline: dark teal with a win or loss stripe.
 const BOSS_TINT = '#ffd76e';
+// The 3-column grid of duel tiles: opponent portrait with its duel number, name, win or loss with the life points left, and Boss on boss duels.
 function duelRecord(ctx, d, t, x, y, w) {
   heading(ctx, t, d.recordTitle, x + w / 2, y);
   const gap = 10,
@@ -1253,6 +1294,8 @@ function duelRecord(ctx, d, t, x, y, w) {
   }
 }
 
+// Paints the whole card onto `canvas` from the loaded data `d` (see withImages) and returns it. d.seed (the run's start time)
+// seeds a small random generator, so the cracks and sparkles are the same every time the same run is drawn.
 export function drawRunCard(canvas, d) {
   canvas.width = W;
   canvas.height = H;
@@ -1299,12 +1342,14 @@ export function drawRunCard(canvas, d) {
   return canvas;
 }
 
+// Number with thousands separators, always the English style.
 const count = n => Number(n || 0).toLocaleString('en-US');
 // Discord 2026-12-08 (thewildlink: "119 hours"): Run time is the run's active playtime (run.active_seconds, counted by
 // run-playtime.js like the device's active hours; android/mobile_backend.py 'finish'). Runs saved before it have only
 // their start and end: the wall clock is shown only when it could be one sitting (at most 4 hours); a longer one spans
 // sessions and is left out, as there is no record of how long was actually played.
 export const LEGACY_RUN_TIME_MAX = 4 * 3600;
+// "12 min" or "2 h 5 min" for the run, or "" when unknown.
 export function runTime(r) {
   let seconds = Number(r.active_seconds);
   if (r.active_seconds == null || !Number.isFinite(seconds)) {
@@ -1330,11 +1375,13 @@ function deckOrder(ids, card) {
 }
 // Copies of a card sit together (user, 2026-11-18: Spell and Trap copies were scattered in pool order): ties go by name, then id.
 
+// True for boss duels: every BOSS_EVERY-th duel of the run (1-based).
 export const bossDuel = n => n % BOSS_EVERY === 0;
 // A Tag run's teammate: a history row keeps mode/partner, the live run history_mode/history_partner.
 // A live run's "mode" may be a mod mode's id (mod_modes.py), so its history_mode is read first; history rows keep "mode".
 export const tagPartner = r =>
   (r?.history_mode ?? r?.mode) === 'tag' ? (r.partner ?? r.history_partner ?? null) : null;
+// File and share name of the card.
 export function runCardName(r, content) {
   const name = id => content.characters[id]?.name || 'Unknown duelist',
     mate = tagPartner(r),
@@ -1345,6 +1392,8 @@ export function runCardName(r, content) {
 }
 // One entry per duel of a loop from the run timeline, null where not reached. The card and the between-duel run progress
 // strip (run-progress.js) both draw from it. The loop defaults to the latest one recorded.
+// { runLength, loop, latest, duels }. duels has one entry per duel: { name, sprite, won, lp }, { missing: true } for a played duel
+// that has no timeline record, or null if not reached.
 export function runDuels(r, { content, assetURL = p => p, loop, played }) {
   const runLength = content.runLength || 9,
     timeline = r.timeline || [],
@@ -1371,6 +1420,8 @@ export function runDuels(r, { content, assetURL = p => p, loop, played }) {
 }
 
 // Everything the card shows, as plain data with image URLs; deps come from the client (mobile.js).
+// Builds the card data `d` from a saved run `r`. Deps from mobile.js: content (the game content), character, card(id), cardImage(id),
+// relicImage(art), assetURL, finalChallengeName(r). Wins get a deck and label; losses get an outcome (cause of defeat).
 export function runCardData(
   r,
   { content, character, card, cardImage, relicImage, assetURL = p => p, finalChallengeName = () => '' }
@@ -1526,6 +1577,7 @@ export function runCardData(
   return d;
 }
 
+// Loads a picture; resolves null on failure or after 15 s so a missing picture leaves an empty slot.
 const load = src =>
   src
     ? new Promise(resolve => {
@@ -1569,6 +1621,7 @@ async function withImages(d) {
   };
 }
 
+// Cached promise of the title font.
 let displayFace = null;
 // Loaded once, only when a card is drawn; a slow or offline load falls back to the system fonts.
 export function displayFont() {
@@ -1586,6 +1639,7 @@ export function displayFont() {
   })();
   return displayFace;
 }
+// Draws the card on `canvas`, then shows the finished picture as an <img> over it. Returns the loaded data.
 export async function mountRunCard(canvas, run, deps) {
   const data = runCardData(run, deps);
   canvas.setAttribute('aria-label', data.label);
@@ -1609,6 +1663,7 @@ export async function mountRunCard(canvas, run, deps) {
   return ready;
 }
 
+// Blob to base64 text (what the Android bridge takes).
 const base64 = blob =>
   new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -1618,6 +1673,7 @@ const base64 = blob =>
   });
 // Copy puts the PNG on the clipboard. The Android app copies natively (older apps also open the share sheet); phones
 // fall back to the share sheet. Desktop browsers never open the system share window: where copying is blocked they explain "Copy image".
+// Returns the text to show the player (success, or how to copy by hand).
 export async function copyRunCard(canvas, name) {
   if (!canvas?.dataset.ready) return 'The image is still being drawn. Try again in a moment.';
   const png = new Promise((resolve, reject) =>
@@ -1666,6 +1722,7 @@ export async function copyRunCard(canvas, name) {
 }
 
 // Download saves the PNG: the Android app asks where to save it, browsers download it.
+// Returns the text to show the player.
 export async function saveRunCard(canvas, name) {
   if (!canvas?.dataset.ready) return 'The image is still being drawn. Try again in a moment.';
   const blob = await new Promise((resolve, reject) =>

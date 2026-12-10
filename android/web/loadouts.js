@@ -1,8 +1,11 @@
+// Used by mobile.js and tag-ui.js (and the mod schemas that describe extra_loadouts).
 // A character's loadouts (2026-12-07): 0 is the main loadout, 1 the alternate, 2 and 3 the extra loadouts mods add
 // (c.extra_loadouts, character_variants.py). Shared by the solo and Tag character screens.
 import { alternateUnlocked } from './difficulty-preference.js';
 
+// Default challenge level a mod loadout needs when it names no unlock_level.
 const UNLOCK_LEVEL = 2;
+// The buttons for a character: variant number, name, and for mod loadouts the unlock level.
 export function loadoutList(c) {
   if (!c) return [];
   const list = [{ variant: 0, name: c.loadout_name || 'Standard' }];
@@ -17,6 +20,7 @@ export function loadoutCharacter(base, variant) {
   const row = variant === 1 ? base?.alternate : variant >= 2 ? base?.extra_loadouts?.[variant - 2] : null;
   return row ? { ...base, ...row, name: base.name } : base;
 }
+// `base` is the character's data; `profile` the player profile. variants_unlocked in the profile opens everything.
 export function loadoutUnlocked(profile, character, variant, base) {
   if (!variant) return true;
   if (variant === 1) return !!base?.alternate && alternateUnlocked(profile, character);
@@ -30,6 +34,7 @@ export function loadoutUnlocked(profile, character, variant, base) {
   const need = row.unlock_level ?? UNLOCK_LEVEL;
   return !!profile?.variants_unlocked || need <= 0 || (profile?.character_levels?.[character] ?? -1) >= need;
 }
+// The text shown on a locked loadout button.
 export function loadoutLockText(base, variant, profile = null, character = null) {
   if (variant === 1) return 'Beat Challenge LVL 2 or LVL -1';
   const row = base?.extra_loadouts?.[variant - 2];

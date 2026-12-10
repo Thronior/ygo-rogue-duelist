@@ -1,3 +1,5 @@
+// The list of visual effects a player can switch off, and the switch state. Imported by duel-motion.js, juice.js and
+// mobile.js.
 // Visual effects each player can switch off in Settings → Effects. Stored as settings.effectsOff, so everything is
 // on by default. An effect that is off does no work at all; none of them changes duel pacing or rules.
 export const VISUAL_EFFECTS = [
@@ -22,15 +24,19 @@ export const VISUAL_EFFECTS = [
   ['coinText', 'Coin Reward Pop-ups', 'The "+15 Tribute Summon" texts.'],
   ['vibration', 'Vibration', 'On big hits and chain prompts.']
 ];
+// off = the player's choices (settings.effectsOff); forced = switched off by the game for now (Performance mode).
 let off = new Set(),
   forced = new Set();
+// True when the effect should run. Effects are also switched in CSS: paint() sets html.no-fx-<key> classes.
 export const effectOn = key => !off.has(key) && !forced.has(key);
 // The player's own choice in Settings › Effects (what its switches show), whatever is forced off for the moment.
 export const effectChosen = key => !off.has(key);
+// Mirrors both sets onto <html> as no-fx-<key> classes for the stylesheet.
 function paint() {
   for (const [key] of VISUAL_EFFECTS)
     document.documentElement.classList.toggle('no-fx-' + key, off.has(key) || forced.has(key));
 }
+// Loads the saved list from settings.effectsOff.
 export function applyEffectOptions(list) {
   off = new Set(Array.isArray(list) ? list : []);
   paint();
@@ -40,6 +46,7 @@ export function applyEffectOptions(list) {
 export const PERFORMANCE_OFF = VISUAL_EFFECTS.map(([key]) => key).filter(
   key => !['summonMusic', 'bossMusic', 'vibration'].includes(key)
 );
+// Set (or clear with []) the effects forced off without changing the player's saved choices.
 export function setForcedEffectsOff(list) {
   forced = new Set(Array.isArray(list) ? list : []);
   paint();

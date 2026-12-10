@@ -1,20 +1,27 @@
+// Card stats and sorting as the deck screens show them, with permanent relic and curse bonuses (imported by deck-counts.js, deck-editor-view.js,
+// mobile.js, tag-ui.js and type-attribute-icons.js). Duel-time effects are left to the duel engine, so these numbers are previews.
+// `run` is the run/profile object: artifacts (relic keys), curses, card_mods (misprints), challenge_level, mirror_copy and so on.
 // Ritual Scar / Grand Ritual Altar count Ritual Summons across Duels. The run's count only grows when a Duel ends, so the
 // current Duel's own summons are added while it runs (DrogarMythos, 2026-11-26: the card said -300 while it had -200).
 let liveRitualSummons = 0;
+// Set by the duel screen while a duel runs.
 export const setLiveRitualSummons = n => {
   liveRitualSummons = Number(n) || 0;
 };
+// Ritual Summons counted so far, including the current duel
 export const ritualScarCount = run => (run?.ritual_scar_count || 0) + liveRitualSummons;
 // Name Changer's archetypes (one per copy): monsters count as them for archetype relics, as in the duel (Nistua,
 // 2026-11-26: Harpie Lady Sisters' Nest showed no boost on Name Changer "Harpie" monsters).
 // Relic Seal (user, Discord 2026-11-26): below Challenge Level 2 it negates half of your relics, rounded up; from Level 2 on,
 // all of them. The same pick as approved_relics.seal_pick: relic indices ordered by an FNV-1a hash of the run start, loop,
 // round and index, so the screen marks exactly the relics the Duel negates.
+// FNV-1a hash (offset 0x811c9dc5, prime 0x01000193) of a text, as used by seal_pick in Python; the two must stay the same
 function sealHash(text) {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h;
 }
+// Indices of the relics Relic Seal negates this duel.
 export function sealPick(run) {
   const n = (run?.artifacts || []).length,
     all = [...Array(n).keys()];
@@ -27,14 +34,17 @@ export function sealPick(run) {
     .map(x => x[1])
     .sort((a, b) => a - b);
 }
+// The run's relics that are not negated by Relic Seal.
 export function unsealedArtifacts(run) {
   const sealed = new Set(sealPick(run));
   return (run?.artifacts || []).filter((_, i) => !sealed.has(i));
 }
+// Archetype ids chosen with Name Changer, one per copy owned
 export const nameChanges = run =>
   new Set(
     (run?.name_changes || []).slice(0, (run?.artifacts || []).filter(k => k === 'name_changer').length).map(Number)
   );
+// Monster Type names, in the order of the engine's race bits (bit n = index n)
 export const monsterTypes = [
   'Warrior',
   'Spellcaster',
@@ -64,8 +74,10 @@ export const monsterTypes = [
   'Illusion'
 ];
 
+// Attribute bit -> name (the engine's ATTRIBUTE_* values)
 export const attributes = { 1: 'EARTH', 2: 'WATER', 4: 'FIRE', 8: 'WIND', 16: 'LIGHT', 32: 'DARK', 64: 'DIVINE' };
 
+// The Attribute(s) of a monster after misprints and relics: an array (empty for Spells/Traps). `index` = card position in run.pool.
 export function effectiveAttributes(c, run, index) {
   if (!(c.data.type & 1)) return [];
   // Surgery relics: the first replaces the attribute, each further relic adds one.
@@ -82,6 +94,7 @@ export function effectiveAttributes(c, run, index) {
   return base ? [base] : [];
 }
 
+// Sort order: by card frame (Normal, Effect, Ritual, Fusion, then Spell, Trap), then Level high to low, then name, then id.
 export function frameLevelName(a, b) {
   const frame = c => {
     const t = c.data.type;
@@ -90,12 +103,14 @@ export function frameLevelName(a, b) {
   return frame(a) - frame(b) || (b.level || 0) - (a.level || 0) || a.name.localeCompare(b.name) || a.id - b.id;
 }
 
+// The attributes as one text, "FIRE / WATER"
 export function effectiveAttribute(c, run, index) {
   return effectiveAttributes(c, run, index).join(' / ');
 }
 // ATK and DEF sorts, the same in solo (mobile.js draftSortedFresh), Tag, Draft Duels and the Collector editor
 // (deck-editor-view.js deckOrder): monsters first, by the relic-adjusted value their tile shows (deckStats), highest
 // first; then Spells before Traps, then name. stat: 0 ATK, 1 DEF. Each card's stats are worked out once per sort.
+// Sorts `indices` in place (see above) and returns them.
 export function statOrder(indices, pool, lookup, run, info, stat) {
   const value = new Map(),
     monster = new Map(),
@@ -125,6 +140,7 @@ export function statOrder(indices, pool, lookup, run, info, stat) {
 // Relic Seal pick (it changes every Duel), Ritual Scar's count or a misprint's values left the order on the old stats
 // while the tiles showed the new ones. A short string; the misprints' fingerprint is worked out once per card_mods object.
 const modPrints = new WeakMap();
+// Short fingerprint (count and hash) of the misprint data, for cache keys
 function modsPrint(mods) {
   if (!mods || typeof mods !== 'object') return '';
   let p = modPrints.get(mods);
@@ -141,6 +157,7 @@ function modsPrint(mods) {
   modPrints.set(mods, p);
   return p;
 }
+// A string that changes whenever anything deckStats reads from the run changes; deck editors use it to know when to re-sort.
 export function deckStatsKey(run) {
   if (!run) return '';
   const list = x => (Array.isArray(x) ? x.join(',') : '');
@@ -160,6 +177,7 @@ export function deckStatsKey(run) {
     modsPrint(run.card_mods)
   ].join('|');
 }
+// Sorts monsters by Attribute (Spells and Traps last), then frame / level / name; in place.
 export function attributeOrder(indices, pool, lookup, run) {
   const values = new Map(
     indices.map(i => [i, lookup(pool[i]).data.type & 1 ? effectiveAttribute(lookup(pool[i]), run, i) : '~'])
@@ -173,6 +191,7 @@ export function attributeOrder(indices, pool, lookup, run) {
   );
 }
 
+// The card with its misprint changes applied (card_mods[index] = [ATK change, DEF change, Type bit, ...]).
 export function modifiedCard(c, run, index) {
   const m = run.card_mods?.[index];
   let race = m?.[2] ? monsterTypes[Math.log2(m[2])] : c.race;
@@ -190,7 +209,9 @@ const escapeHtml = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Attribute icon picture path
 export const attributeIconSrc = attribute => `assets/icons/pixel/attribute-${String(attribute).toLowerCase()}.png`;
+// Monster Type icon picture path
 export const typeIconSrc = race =>
   `assets/icons/yugipedia/types-${String(race)
     .toLowerCase()
@@ -251,6 +272,9 @@ export function bossCurseNote(run, icon) {
   return `<p class="deck-boss-curses"><span class="deck-boss-curse-icons" aria-hidden="true">${keys.map(k => `<img src="${icon(k)}" alt="">`).join('')}</span>Card stats include the next boss's curses.</p>`;
 }
 
+// Returns [ATK, DEF] for a card in the deck as the editor shows it. `info` maps relic key -> its definition ({effect, amount, filter, parameters}).
+// type bits (c.data.type): 1 monster, 2 Spell, 4 Trap, 16 Normal, 32 Effect, 64 Fusion, 128 Ritual. Order matters: Sword and Shield and Mirror
+// Stats swap ATK and DEF first, then relic bonuses, then curses.
 export function deckStats(card, run, index, info) {
   let c = modifiedCard(card, run, index),
     a = c.atk,
@@ -421,6 +445,7 @@ export function deckStats(card, run, index, info) {
   return [Math.max(0, a), Math.max(0, d)];
 }
 
+// Adds the NEW marker, misprint badges and the ATK / DEF line to a card tile's HTML (`html` is the tile's button markup).
 export function deckCardMarkup(html, c, r, i, info) {
   const fresh = i >= (r.new_cards_from ?? r.pool.length),
     stats = c.data.type & 1 ? deckStats(c, r, i, info).map((v, n) => ((n ? c.defense : c.atk) < 0 ? '?' : v)) : null;

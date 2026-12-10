@@ -1,10 +1,16 @@
+// Startup downloads of sound effects, music and relic artwork into blob: URLs, and the lookup that turns an asset path into the
+// right URL. Imported by audio-balance.js, exodia-finale.js, experience-ui.js, idle-bets.js, juice.js, mobile.js, tag-ui.js,
+// ui-art.js and ui-sounds.js. The file list comes from startup-assets.json (made by the build).
 import { downloadBlob } from './asset-download.js';
 import { modAssetURL } from './mod-loader.js';
 // Retain compressed audio and relic artwork; never allocate a player for every song.
+// assetURLs: asset path -> blob: URL; originalPaths: blob: URL -> asset path (so a blob URL can be traced back)
 const assetURLs = new Map(),
   originalPaths = new Map();
 // A mod's replacement (mod-loader.js) wins, also for music that plays straight from the device.
+// Returns the best URL for an asset path: a mod replacement, the preloaded blob, or the path itself.
 export const assetURL = path => modAssetURL(path) || assetURLs.get(decodeURIComponent(path)) || path;
+// Maps a blob: URL back to its asset path (other URLs come back unchanged).
 export const originalAssetPath = url => originalPaths.get(url) || url;
 // The Linux app serves files over ygo:// without a Content-Type, so their blobs had none (GitHub #2); media blobs get
 // their type from the file extension.
@@ -16,7 +22,9 @@ const MEDIA_TYPES = {
   mp4: 'video/mp4',
   webm: 'video/webm'
 };
+// MIME type from the file extension, or "" when unknown
 export const mediaType = path => MEDIA_TYPES[/\.([a-z0-9]+)(?:[?#]|$)/i.exec(String(path))?.[1].toLowerCase()] || '';
+// Gives a blob the extension's MIME type when the server sent none
 const typedBlob = (blob, path) => (blob.type || !mediaType(path) ? blob : new Blob([blob], { type: mediaType(path) }));
 // Linux app (GitHub #2): WebKitGTK plays no <audio> from the app's own ygo:// scheme (WebKit bug 146351), so music
 // never played. There a media file that was not preloaded is read with fetch() and played from a blob: URL
@@ -24,6 +32,8 @@ const typedBlob = (blob, path) => (blob.type || !mediaType(path) ? blob : new Bl
 // (inUse) is never revoked.
 const fetchedMedia = new Map(),
   FETCHED_MEDIA_BYTES = 48 * 1048576;
+// Linux app path: fetch `url` and return a blob: URL for it. Concurrent calls share one download; the cache is an LRU
+// capped at FETCHED_MEDIA_BYTES, and `inUse(url)` protects URLs an element is still playing. `makeURL` is injectable for tests.
 export function fetchedMediaURL(url, path, inUse = () => false, makeURL = b => URL.createObjectURL(b)) {
   let entry = fetchedMedia.get(url);
   if (entry) {
@@ -62,6 +72,10 @@ export function fetchedMediaURL(url, path, inUse = () => false, makeURL = b => U
     );
   return entry.pending;
 }
+// Downloads the startup files (4 at a time) and reports {loaded, total, bytes} through onProgress. options: music:false skips
+// music, images:false skips images, local = files are already on the device (only sound effects are loaded), fetchAsset,
+// makeURL, downloadOptions, onFailures(paths). Only sounds are required: a failed sound throws; failed artwork is retried
+// when its screen opens. Returns the sound paths (everything but music).
 export async function preloadStartupAssets(onProgress = () => {}, options = {}) {
   const request = options.fetchAsset || fetch,
     makeURL = options.makeURL || (b => URL.createObjectURL(b));

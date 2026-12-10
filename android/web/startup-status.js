@@ -1,3 +1,6 @@
+// Classic script loaded from index.html (not a module) before the game scripts. It shows a Retry button on the
+// ".loading" screen if a game file fails to load or boot hangs, so a player is never stuck on a blank loading screen.
+// Exposes window.startupFailed(message), which later boot code can call too.
 (() => {
   let failed = false;
   window.startupFailed = message => {
@@ -19,6 +22,7 @@
   addEventListener('unhandledrejection', e => {
     if (document.querySelector('.loading')) window.startupFailed(e.reason?.message || 'Connection interrupted.');
   });
+  // After 45 seconds on the loading screen, offer a Retry button even if no error was reported (slow or stalled connection).
   setTimeout(() => {
     const section = document.querySelector('.loading');
     if (section && !section.querySelector('button')) {

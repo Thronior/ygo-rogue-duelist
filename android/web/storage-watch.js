@@ -9,9 +9,13 @@
 // itself from memory, and the player is told once. Checks cost one getItem of the marker: before each save, when the app
 // comes back or goes to the background, and every 30 s while visible. The copy of the small keys is refreshed only when
 // the storage is known to be intact (at start and when the app goes to the background), so a wipe is never copied.
+// localStorage key whose disappearance means the browser wiped this site's storage (the name must stay)
 export const STORAGE_MARKER = 'ygo-storage-alive';
+// Largest value (characters) copied for restoring; the big save itself is written back from memory instead
 const SMALL = 256 * 1024;
 
+// Returns {arm, refresh, check, armed, restored}. mobile.js passes the real storage, a save() that returns the save text and
+// onRestored (shows the notice); tests inject fakes.
 export function createStorageWatch({
   storage = () => globalThis.localStorage,
   saveKey = 'shadow-run-mobile',
@@ -46,6 +50,7 @@ export function createStorageWatch({
       }
       return armed;
     },
+    // Updates the copy of the small keys, but only while the marker proves the storage is intact.
     refresh() {
       if (!armed) return;
       try {

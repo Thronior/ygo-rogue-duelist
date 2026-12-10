@@ -1,6 +1,9 @@
+// Markup for the character select screen of Draft Duels rooms (imported by draft-ui.js). Click handlers are
+// attached by the caller through the data-collector attributes below.
 import { alternateUnlocked } from './difficulty-preference.js';
 import { randomCharacterButton } from './random-character.js';
 import { listingFields } from './room-list.js';
+// HTML-escape text before it goes into the markup strings below.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -16,6 +19,8 @@ export const draftCharacterOpen = (c, unlocked) => !!c && !c.engine_deck && (!c.
 // teamRoom (2026-11-26): the host's "2v2 (4 players)" setting; null leaves the option out.
 // starterRelics (2026-12-01): the host's "Starter relics" setting; while it is on, `starter` (the relic icon markup from
 // draft-ui.js) shows the relic this loadout brings. No relics turns it off, so the box is disabled then.
+// Returns the whole screen as an HTML string. selected = character id, image(id) = card image url,
+// variant 0 = standard loadout, 1 = alternate loadout.
 export function draftCharacterSelect(
   content,
   selected,

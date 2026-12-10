@@ -10,6 +10,7 @@ export { M, R, I, B, L };
 export { boardRow, frameEvents } from './idle-bets-sim.js';
 
 // Prompts the player never needs to answer by hand: which free zone, card order, counters, a type or attribute to declare.
+// Engine prompts answered automatically for the player, with the engine's own default choice
 const AUTO_PROMPTS = new Set([
   M.SELECT_PLACE,
   M.SELECT_DISFIELD,
@@ -19,6 +20,7 @@ const AUTO_PROMPTS = new Set([
   M.ANNOUNCE_RACE,
   M.ANNOUNCE_ATTRIB
 ]);
+// Main Phase lists in the engine message: [message field, response action, button label]. Used by actionsFor and usable.
 const IDLE_LISTS = [
   ['summons', I.SELECT_SUMMON, 'Normal Summon'],
   ['special_summons', I.SELECT_SPECIAL_SUMMON, 'Special Summon'],
@@ -27,22 +29,27 @@ const IDLE_LISTS = [
   ['activates', I.SELECT_ACTIVATE, 'Activate'],
   ['pos_changes', I.SELECT_POS_CHANGE, 'Change position']
 ];
+// Same for the Battle Phase.
 const BATTLE_LISTS = [
   ['attacks', B.SELECT_BATTLE, 'Attack'],
   ['chains', B.SELECT_CHAIN, 'Activate']
 ];
+// Two engine card references are the same card when controller, location and sequence match
 export const sameCard = (a, b) =>
   !!a && !!b && a.controller === b.controller && a.location === b.location && a.sequence === b.sequence;
 
+// One duel the player plays; wraps the engine and exposes the current prompt.
 export class PlayDuel {
   // decks: [{main,extra}] mine first · lp: [mine, theirs] · passives: the character upgrades (idle-bets-model duelMods).
   constructor(engine, { decks, seed, lp = [8000, 8000], passives = '' }) {
     this.engine = engine;
     this.state = startDuel(engine, decks, seed, { lp, passives });
   }
+  // The engine prompt waiting for an answer, or null when the duel is over.
   get pending() {
     return this.state.finished ? null : this.state.pending;
   }
+  // true when the prompt is for the player (player 0)
   get mine() {
     const m = this.pending;
     return !!m && m.player === 0;
@@ -50,6 +57,7 @@ export class PlayDuel {
   get done() {
     return !!this.state.finished;
   }
+  // Sends an answer to the engine and keeps the new state.
   respond(response) {
     this.state = this.engine.respond(response);
     return this.state;
@@ -75,6 +83,7 @@ export class PlayDuel {
     this.respond(this.engine.auto());
     return true;
   }
+  // Whether a chain window is worth asking about (true if the check fails).
   chainAsk(m) {
     const e = this.engine;
     try {
@@ -95,6 +104,7 @@ export class PlayDuel {
     while (!this.state.finished && n++ < limit) this.respond(this.engine.auto());
     return this.result();
   }
+  // {winner: 0 | 1 | 2 (tie or unfinished), reason: engine win reason (3 while unfinished), turns}
   result() {
     const f = this.state.finished;
     return {
@@ -128,6 +138,7 @@ export class PlayDuel {
     const lists = m.type === M.SELECT_IDLECMD ? IDLE_LISTS : m.type === M.SELECT_BATTLECMD ? BATTLE_LISTS : [];
     return lists.flatMap(([key]) => m[key] || []);
   }
+  // Checks a card selection against the prompt's min / max (Tribute counts release_param, Sum uses the engine's check).
   selectValid(indices) {
     const m = this.pending;
     if (!m) return false;
@@ -135,6 +146,7 @@ export class PlayDuel {
     const n = indices.reduce((sum, i) => sum + (m.type === M.SELECT_TRIBUTE ? m.selects[i]?.release_param || 1 : 1), 0);
     return n >= m.min && indices.length <= m.max && new Set(indices).size === indices.length;
   }
+  // Builds the answer for a card selection ("indicies" is the engine's own spelling of the field).
   selectResponse(indices) {
     const m = this.pending;
     return {
@@ -142,6 +154,7 @@ export class PlayDuel {
       indicies: indices
     };
   }
+  // Builds the answer that cancels a selection.
   cancelResponse() {
     const m = this.pending;
     return m.type === M.SELECT_UNSELECT_CARD
@@ -152,6 +165,7 @@ export class PlayDuel {
 
 // What the prompt bar shows for the player's current prompt: {kind,title,text,buttons:[{label,detail,response}],select?}.
 // kind: idle · battle (tap cards, plus phase buttons) · choose (buttons only) · select (pick cards) · announce (name a card) · wait.
+// Turns the engine prompt into what the screen draws.
 export function promptModel(play) {
   const m = play.pending,
     e = play.engine;

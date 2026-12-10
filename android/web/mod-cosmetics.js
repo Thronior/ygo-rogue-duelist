@@ -9,15 +9,19 @@
 // objects ({id, manifest, files}): mod-merge.js, mod-cosmetics-ui.js, tools/tests and the Mod Maker data export use them.
 import { readJSON, applyPatch } from './mod-format.js';
 
+// plain object (not null, not an array)
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+// trimmed text cut to `max` characters
 const str = (v, max) =>
   String(v ?? '')
     .trim()
     .slice(0, max);
+// mod file path without a leading "./" or "/"
 const clean = path =>
   String(path || '')
     .trim()
     .replace(/^\.?\//, '');
+// For every mod that has `path`, returns {mod, data} with the parsed JSON; a broken JSON file adds a message to `problems` and the mod is skipped.
 export const entriesOf = (mods, path, problems = []) =>
   mods
     .map(mod => {
@@ -33,6 +37,7 @@ export const entriesOf = (mods, path, problems = []) =>
 // A picture or sound named by a mod: a file of the mod, or one of the game's files (any path under assets/).
 const AUDIO = /\.(m4a|mp3|ogg|wav)$/i,
   IMAGE = /\.(png|jpe?g|webp|gif)$/i;
+// Checks a picture or sound path: it must be under assets/ or sound/ with the right extension; otherwise adds a message to `problems` and returns "".
 function assetPath(mod, path, kind, problems, what) {
   const p = clean(path);
   if (!p) return '';
@@ -49,6 +54,7 @@ function assetPath(mod, path, kind, problems, what) {
 // Rule kinds sleeve_progress.py reads (data/card-sleeves.json) and the parameters each one needs. "mod" (a counter of a
 // mod, profile "mod:<key>"), "achievement" (any achievement done, by id) and "profile" (a number the game keeps) were
 // added for mods: every unlock condition is also an achievement (user 2026-12-09).
+// Unlock rule kinds -> the fields each needs.
 export const SLEEVE_RULES = {
   default: [],
   lifetime: ['key', 'min'],
@@ -66,10 +72,12 @@ export const SLEEVE_RULES = {
   achievement: ['id'],
   profile: ['key', 'min']
 };
+// Sleeve tiers, plain to fancy (the sleeve picker styles them)
 export const SLEEVE_TIERS = ['bronze', 'silver', 'gold', 'rainbow'];
 // A card sleeve id: sleeves.js and storage.py keep a setting of digits as a duelist sleeve, so it needs a letter.
 const SLEEVE_ID = /^(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,64}$/;
 // {"metric": "mod:wins_in_storm", "target": 3} (the achievements.json way) is the same as {"kind": "mod", ...}.
+// Cleans a sleeve unlock rule from sleeves.json; returns null when the kind is unknown or a needed field is missing.
 export function sleeveRule(raw) {
   if (!plain(raw)) return null;
   if (raw.metric !== undefined && raw.kind === undefined) {
@@ -94,6 +102,7 @@ export function sleeveRule(raw) {
   for (const key of ['key', 'id']) if (key in rule) rule[key] = String(rule[key]);
   return rule;
 }
+// Fallback unlock text for a sleeve whose mod gave none
 export function sleeveText(rule) {
   if (rule.kind === 'default') return 'Unlocked from the start.';
   if (rule.kind === 'mod') return `Reach ${rule.min} ${rule.key.replace(/_/g, ' ')}.`;
@@ -101,6 +110,7 @@ export function sleeveText(rule) {
   return 'Unlock this sleeve.';
 }
 // One mod's sleeves.json as a patch of data/card-sleeves.json's list (full rows, as sleeve_progress.py reads them).
+// Turns one mod's sleeves.json into an {add, change, remove} patch for data/card-sleeves.json; mistakes go to `problems`.
 export function sleevePatch(mod, data, problems = []) {
   const name = mod.manifest.name,
     patch = { add: [], change: {}, remove: [] };
@@ -165,6 +175,7 @@ export function sleevePatch(mod, data, problems = []) {
   return patch;
 }
 // data/card-sleeves.json in campaign-files.json (sleeve_progress.py reads it when it is imported).
+// Applies every mod's sleeve patch to data/card-sleeves.json inside the campaign files ({path: text}).
 export function patchSleeveFile(files, mods, problems = []) {
   const path = 'data/card-sleeves.json';
   if (!(path in files)) return files;
@@ -179,6 +190,7 @@ export function patchSleeveFile(files, mods, problems = []) {
   return files;
 }
 // content.cardSleeves (the picker and the duel's backs read id, art, text, tier and image).
+// Applies the mods' sleeves to content.cardSleeves (the display side); unlock rules are left out there.
 export function patchSleeveContent(content, mods) {
   const list = entriesOf(mods, 'sleeves.json');
   if (!list.length) return content;
@@ -203,6 +215,7 @@ export function patchSleeveContent(content, mods) {
 
 // ---- Music (music.json) -------------------------------------------------------------------------------------------------
 // The playlists a mod can set (music-config.js playlists): what plays on each screen.
+// Screen key -> label for the playlists a mod can set.
 export const MUSIC_SCREENS = {
   title: 'Title screen',
   characters: 'Duelist select',
@@ -216,7 +229,9 @@ export const MUSIC_SCREENS = {
   packs: 'Opening packs'
 };
 // A track id: storage.py keeps only letters, digits and "-" (up to 40) in the players' music picks.
+// A music track id: lowercase letters, digits and "-" (1-40 characters)
 export const TRACK_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// Merges every mod's music.json into {tracks, screens, opponents, bosses, characters}; later mods win for the same track id.
 export function musicConfig(mods, problems = []) {
   const out = { tracks: [], screens: {}, opponents: {}, bosses: {}, characters: {} };
   for (const { mod, data } of entriesOf(mods, 'music.json', problems)) {
@@ -256,6 +271,7 @@ export function musicConfig(mods, problems = []) {
   return out;
 }
 // content.soundtrack (the music pickers and the Gallery) with the mods' tracks; a track the game has is not repeated.
+// Adds the mods' tracks to content.soundtrack and reports names that no track has.
 export function patchMusicContent(content, mods, problems = []) {
   const { tracks, screens, opponents, bosses, characters } = musicConfig(mods, problems);
   const list = content.soundtrack || [],
@@ -278,12 +294,14 @@ export function patchMusicContent(content, mods, problems = []) {
 }
 
 // ---- Opponent lines (lines.json) ----------------------------------------------------------------------------------------
+// Moments an opponent can speak at (lines.json keys) -> label for the Mod Maker.
 export const LINE_MOMENTS = {
   start: 'When a duel against them starts',
   boss_start: 'When a boss duel against them starts (instead of start)',
   win: 'When they win the duel',
   lose: 'When they lose the duel'
 };
+// Merges every mod's lines.json into {ref: {start, boss_start, win, lose: [{text, voice}], win_picture, lose_picture}}.
 export function opponentLines(mods, problems = []) {
   const out = {};
   for (const { mod, data } of entriesOf(mods, 'lines.json', problems)) {
@@ -323,6 +341,7 @@ export function linesFor(lines, refs) {
 
 // ---- Duel Looks (looks.json) --------------------------------------------------------------------------------------------
 // The game's Looks a mod Look starts from (display-options.js DUEL_THEMES).
+// [id, name] pairs; "" is the Default look
 export const BASE_LOOKS = [
   ['', 'Default'],
   ['duel-disk', 'Duel Disk'],
@@ -389,6 +408,7 @@ export const LOOK_SETTINGS=/*json*/[
  {"key":"selectAccent","label":"Accent","group":"Duelist select (not on the Default base)","kind":"colour","var":"--cs-accent"},
  {"key":"selectText","label":"Text","group":"Duelist select (not on the Default base)","kind":"colour","var":"--cs-text"}
 ]; /*end*/
+// Font choice -> CSS font-family ("" keeps the game's font)
 export const LOOK_FONTS = {
   default: '',
   serif: 'Georgia,"Times New Roman",serif',
@@ -398,6 +418,8 @@ export const LOOK_FONTS = {
   display: '"YGO Display",Arial,sans-serif',
   pixel: '"YGO Pixel",monospace'
 };
+// Pieces of the CSS value checks below: a number, a colour (hex, rgb/hsl or a colour name), a gradient, a length. The checks only allow
+// plain values so mod text can never smuggle in url(), scripts or extra CSS.
 const NUMBER = '-?(?:\\d{1,4}(?:\\.\\d+)?|\\.\\d+)';
 const COLOUR = new RegExp(
   `^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(?:rgba?|hsla?)\\(\\s*${NUMBER}(?:deg|%)?(?:\\s*[, ]\\s*${NUMBER}%?){2}(?:\\s*[,/]\\s*${NUMBER}%?)?\\s*\\)|[a-z]{3,24})$`,
@@ -406,6 +428,7 @@ const COLOUR = new RegExp(
 // A gradient: colours, numbers, %, deg, "to right", "circle at 50% 50%"... and no url(), quotes, ";" or braces.
 const GRADIENT = /^(?:repeating-)?(?:linear|radial|conic)-gradient\((?:[#a-z0-9.,%\s/-]|\((?:[a-z0-9.,%\s/-])*\))*\)$/i;
 const LENGTH = /^(?:0|\d{1,3}(?:\.\d+)?(?:px|%|em|rem))$/;
+// Returns the cleaned value when it is valid for the setting kind (colour, paint, length, font, picture), else null.
 export function lookValue(kind, value) {
   const v = String(value ?? '').trim();
   if (!v || v.length > 300) return null;
@@ -435,6 +458,7 @@ export function lookValue(kind, value) {
   return null;
 }
 // "#rrggbb" / "#rgb" / "rgb(r, g, b)" -> "r,g,b" for --ui-accent-rgb, else null.
+// Colour as "r,g,b" text for --ui-accent-rgb, or null.
 export function rgbOf(colour) {
   let m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(colour);
   if (m) {
@@ -445,9 +469,11 @@ export function rgbOf(colour) {
   m = /^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})/i.exec(colour);
   return m ? [m[1], m[2], m[3]].join(',') : null;
 }
+// A Duel Look id: 2-40 lowercase letters, digits and "-"
 const LOOK_ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 // A mod Look's id in settings.duelTheme: "mod:<mod id>:<look id>" (storage.py accepts this shape).
 export const modLookId = (mod, id) => `mod:${mod}:${id}`;
+// Merges every mod's looks.json into a list of {id, name, base, preview, settings, mod}; invalid settings are dropped and reported in `problems`.
 export function duelLooks(mods, problems = []) {
   const out = [],
     byKey = new Map(LOOK_SETTINGS.map(s => [s.key, s]));
@@ -504,6 +530,7 @@ export function duelLooks(mods, problems = []) {
 }
 
 // content.json with the mods' sleeves and tracks; lines and Looks are checked here so their problems are shown once.
+// Applies the cosmetic mod files to content.json (see above).
 export function patchCosmeticsContent(content, mods, problems = []) {
   patchSleeveContent(content, mods);
   patchMusicContent(content, mods, problems);

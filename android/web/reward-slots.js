@@ -1,3 +1,6 @@
+// The card-reward screen after a duel: slot-machine style reels that spin to the card the backend already chose.
+// Imported by mobile.js and engine-rewards.js (both with the ?v=reward-persistent-1 cache-busting suffix; keep it in
+// step with the importers). Needs the CSS classes reward-*, reel-* and ultra-* from mobile.css.
 import { rewardAudio } from './reward-slot-audio.js';
 import { deckRewardRarities } from './reward-rarity.js';
 import { coinLabel } from './coin-label.js';
@@ -7,22 +10,32 @@ import { pageRect } from './ui-zoom.js';
 const DECK_ICON =
   '<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="2.5" width="12" height="16" rx="1.8"/><path d="M5 6v13.5A2 2 0 0 0 7 21.5h9"/><path d="m11.5 9.5 2.5-2.5 2.5 2.5-2.5 2.5Z"/></svg>';
 // Presentation never chooses a reward. Every final card comes from the backend.
+// True once the one-time effect warm-up (end of mountRewardSlots) has run.
 let warmed = false;
 // Discord Dec 10 (R.Pfunden): with Blood Toll (payment.py) a reroll costs 150 LP, not 15 coins. The button showed coins and
 // only checked coins, so a run short on LP got a backend error instead of a greyed button. Tag runs always pay coins.
 const REROLL_PRICE = 15,
   lpRun = run => !!run?.artifacts?.includes('cursed_blood_toll') && run.history_mode !== 'tag';
+// A reroll costs 15 coins, or 150 LP (15 x 10) under Blood Toll; the LP version must leave at least 1 LP.
 export const canReroll = run =>
   lpRun(run) ? Number(run.lp) - REROLL_PRICE * 10 >= 1 : Number(run.gold) >= REROLL_PRICE;
+// Price markup for the Reroll button.
 export const rerollPrice = run =>
   lpRun(run)
     ? `<b>${(REROLL_PRICE * 10).toLocaleString()} LP</b>`
     : `<img src="assets/ui/coins.png" alt="coins"><b>${REROLL_PRICE}</b>`;
+// HTML of the reward screen: one waiting slot per reward card in run.last_reward_cards (a single older card id is also
+// accepted). image/name/esc are the caller's helpers for card pictures, names and HTML escaping.
 export function rewardMarkup(run, { image, name, esc }) {
   const ids = run.last_reward_cards || (run.last_reward_card ? [run.last_reward_card] : []);
   return `<section class="reward-screen${ids.length === 1 ? ' single-reward' : ''}"><header><div><strong>+${Number(run.last_gold || 0).toLocaleString()} <img class="earned-coin" src="assets/ui/coins.png" alt="coins"></strong><small>LP ${Number(run.last_healing?.before ?? run.lp).toLocaleString()} → ${Number(run.lp).toLocaleString()}</small></div><div class="reward-wallet"><img src="assets/ui/coins.png" alt="Coins"><b>${coinLabel(run.gold)}</b></div></header><div class="reward-slot-grid">${ids.map((id, i) => `<article class="reward-slot waiting" data-slot="${i}"><div class="reward-slot-frame"><button class="reward-card" data-reward-start="${i}" aria-label="Spin reward slot ${i + 1}"><img alt="" src="assets/card-back.jpg"><span class="reward-start-label">Tap to spin</span></button><span class="reward-rarity" aria-hidden="true">ULTRA RARE</span><strong class="reward-name">Ready to spin</strong></div><button class="reward-reroll" data-reward-reroll="${i}" disabled><span>Reroll</span>${rerollPrice(run)}</button></article>`).join('')}</div><button class="primary reward-confirm" data-do="reward-accept" disabled>Confirm</button><p class="reward-status" role="status"></p><footer>${ids.length > 1 ? '<button class="reward-spin-all" data-reward-spin-all>Spin all</button>' : ''}<nav class="reward-shortcuts" aria-label="Run shortcuts"><button class="reward-shortcut" data-do="relic-ledger" aria-label="View relics" title="View relics">${relicEyeIcon}</button><button class="reward-shortcut" data-do="reward-details" aria-label="Coin breakdown" title="Coin breakdown"><img src="assets/ui/coins.png" alt=""></button><button class="reward-shortcut" data-do="reward-deck" aria-label="Deck editor" title="Deck editor">${DECK_ICON}</button></nav></footer></section>`;
 }
 
+// Makes the markup above work. getRun() returns the current run, reroll(i) asks the backend for a new card in slot i,
+// tick(progress) and land() are sound hooks (the defaults use reward-slot-audio.js); ultra(id), when given, says
+// whether a card counts as Ultra Rare (the default reads the deck's rarities).
+// onSelect/onView switch the slots to pick-one mode (portraitPrize = square prizes such as sleeves). Returns
+// {refresh, destroy}; destroy() must be called when the screen closes.
 export function mountRewardSlots(
   root,
   {
@@ -42,6 +55,7 @@ export function mountRewardSlots(
     portraitPrize = false
   }
 ) {
+  // Rarity of each card in the offered pool (ultra, rare or common); `ultra(id)` overrides it when given.
   const rarity = deckRewardRarities(getRun().reward_slots?.source || getRun().last_reward_cards || [], card);
   const audio = rewardAudio(volume);
   tick ??= progress => audio.tick(progress);
@@ -54,6 +68,7 @@ export function mountRewardSlots(
     pendingReveals = new Set();
   let disposed = false,
     lastLand = 0;
+  // Enables or disables Reroll, View, Confirm and Spin all from the current state (nothing rerolls while a slot spins).
   function controls() {
     if (disposed) return;
     const run = getRun();
@@ -72,6 +87,7 @@ export function mountRewardSlots(
     }
     if (!working.size) audio.stopSpin();
   }
+  // Lays out the cards of a reel strip and returns how far (px) it must move to put the winner under the centre pointer.
   function reelPosition(strip) {
     const button = strip.parentElement,
       w = button.clientWidth,
@@ -89,11 +105,13 @@ export function mountRewardSlots(
       jitter = Number(strip.dataset.stopBias || 0) * Math.min(room, cardWidth * 0.22);
     return Number(strip.dataset.winner) * step - jitter;
   }
+  // 41 keyframes of an ease-out (cubic) slide; a long list is used so the stop can be re-aimed after a resize.
   const reelFrames = distance =>
     Array.from({ length: 41 }, (_, n) => {
       const t = n / 40;
       return { offset: t, transform: `translateX(${-distance * (1 - (1 - t) ** 3)}px)` };
     });
+  // After a resize: re-aim finished reels and rewrite the keyframes of reels still spinning.
   function resizeReels() {
     root.querySelectorAll('.reward-reel-strip').forEach(strip => {
       const distance = reelPosition(strip);
@@ -102,6 +120,8 @@ export function mountRewardSlots(
     });
   }
   // Style pixels: UI Scale zooms the page (ui-zoom.js).
+  // Picks the number of columns that makes the slots largest (a slot is about 120x220 px, 120x160 for portrait prizes,
+  // and at least 76 px wide) and sets --reward-font.
   function layout() {
     const { width: w, height: h } = pageRect(grid);
     if (w <= 0 || h <= 0 || !slots.length) return;
@@ -145,6 +165,7 @@ export function mountRewardSlots(
   let ultraLights = null,
     ultraTimer = null,
     lastLight = -Infinity;
+  // The full-screen light show for an Ultra Rare, at most once per 0.7 s.
   function screenShine() {
     if (disposed || document.hidden || performance.now() - lastLight < 700) return;
     lastLight = performance.now();
@@ -171,6 +192,7 @@ export function mountRewardSlots(
     );
   }
 
+  // Spins slot i and lands on card `id`. The prize is decided by the backend before this runs; the strip is only show.
   async function reveal(i, id) {
     if (disposed) return;
     const el = slots[i],
@@ -204,6 +226,7 @@ export function mountRewardSlots(
       for (let tries = 0; others.length > 1 && next === passing[n - 1] && tries < 4; tries++) next = pick();
       passing.push(next);
     }
+    // 14 random cards pass by, then the prize, then one more so the next card shows beside it.
     const winnerIndex = passing.length;
     let after = pick();
     if (others.length > 1 && after === passing[winnerIndex - 1]) after = pick();
@@ -317,6 +340,7 @@ export function mountRewardSlots(
     }
   }
   controls();
+  // Starts one waiting slot.
   async function startSlot(i) {
     if (working.has(i) || !unrevealed.has(i)) return;
     if (!working.size) audio.newRoll();
@@ -330,6 +354,7 @@ export function mountRewardSlots(
       controls();
     }
   }
+  // One delegated click handler for view, select, spin all, spin and reroll buttons.
   async function click(event) {
     const view = event.target.closest('[data-reward-view]');
     if (view) {

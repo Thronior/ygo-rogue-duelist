@@ -7,11 +7,13 @@ import { currentLanguage } from './i18n.js';
 import { replayVersion } from './replay-version.js';
 import { surveyBanner } from './survey.js';
 import { surveyBanner50k, maybeShowSurvey50k, queueSurvey50k } from './survey-50k.js';
+// localStorage: the last version whose notes the player closed; the name must stay.
 const SEEN_KEY = 'ygo-patch-notes-seen';
 // The sheets are laid out 1400 px wide, like the image; the window zooms them to fit.
 const SHEET_WIDTH = 1400;
 let index = null;
 
+// patch-notes/index.json: {versions: [{version, languages}]}, newest first; cached after the first load.
 async function loadIndex() {
   if (index) return index;
   try {
@@ -26,6 +28,7 @@ async function loadIndex() {
 // itch.io builds pack every sheet into patch-notes/sheets.json ({"0.2.55/en": html}, index.bundled): itch refuses ZIPs
 // with 1,000+ entries and each version's 10 sheets plus folder counted (user, 2026-12-08: "keep the itch apps under 1000 files").
 let bundled = null;
+// The HTML fragment of one version in the player's language (English if that version lacks it), or '' if missing.
 async function sheet(entry) {
   const lang = entry.languages?.includes(currentLanguage()) ? currentLanguage() : 'en';
   if (index?.bundled) {
@@ -40,6 +43,7 @@ async function sheet(entry) {
   } catch {}
   return '';
 }
+// Zooms each sheet down to the window width (sheets are laid out at SHEET_WIDTH).
 function fit(box) {
   const width = box.clientWidth;
   if (!width) return;
@@ -85,6 +89,7 @@ async function show(dialog, entries, title, onClosed = null, { survey = false } 
   );
 }
 
+// The bell button: shows every sheet. `dialog` is mobile.js's window function.
 export async function openPatchNotes(dialog) {
   const { versions } = await loadIndex();
   // The Arabic edition translates the sheets it has; older sheets stay English upstream, and the
@@ -98,6 +103,7 @@ export async function openPatchNotes(dialog) {
 // closes it (user, 2026-11-17): if the game is quit or another window takes its place first, it opens again at the
 // next start.
 let showing = false;
+// `canShow()` says whether the main menu is free of other windows.
 export async function maybeShowNewPatchNotes(dialog, canShow) {
   let seen = null;
   try {

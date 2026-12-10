@@ -5,6 +5,8 @@
 // The data is content.sleeveSort, worked out at build time by tools/sleeve_sort_table.py (hues from the pictures, cards
 // from cards.cdb), so this only compares a few numbers and strings. A sleeve without data (a mod's) goes last in file order.
 // The chosen sort is kept per device, like the Achievements sort.
+// The sort names shown in the picker; the names are also what is saved, so they must stay. Imported by mobile.js.
+// The sort names shown in the picker; the names are also what is saved, so they must stay. Imported by mobile.js.
 export const SLEEVE_SORTS = [
   'Default',
   'Monster',
@@ -16,7 +18,11 @@ export const SLEEVE_SORTS = [
   'How to unlock',
   'Duelist'
 ];
+// localStorage key holding the chosen sort name (name must stay).
+// localStorage key holding the chosen sort name (name must stay).
 const STORE = 'ygo-sleeve-sort';
+// The saved sort, or 'Default' when missing or unknown.
+// The saved sort, or 'Default' when missing or unknown.
 export function savedSleeveSort() {
   try {
     const v = localStorage.getItem(STORE);
@@ -25,6 +31,8 @@ export function savedSleeveSort() {
     return 'Default';
   }
 }
+// Remembers the sort (ignored when the name is not one of SLEEVE_SORTS).
+// Remembers the sort (ignored when the name is not one of SLEEVE_SORTS).
 export function saveSleeveSort(v) {
   if (!SLEEVE_SORTS.includes(v)) return;
   try {
@@ -35,8 +43,16 @@ export function saveSleeveSort(v) {
 const KIND = { m: 0, s: 1, t: 2 };
 // Reds that sit just under 360 start the colour wheel with the other reds.
 const wheel = h => (h + 15) % 360;
+// Data fields per sleeve in content.sleeveSort: k kind (m/s/t), n card name, g group name, r monster type, d design
+// number, h hue (negative for grey/black/white) and l lightness, a added-in version, u unlock group, um order inside
+// the unlock group, p duelist.
+// Data fields per sleeve in content.sleeveSort: k kind (m/s/t), n card name, g group name, r monster type, d design
+// number, h hue (negative for grey/black/white) and l lightness, a added-in version, u unlock group, um order inside
+// the unlock group, p duelist.
 const OPP_GROUP = 7; // tools/sleeve_sort_table.py UNLOCK: 'opponents', ordered by duelist inside the group
 // keys: sleeve keys in file order. text: the display translation (i18n t), so Name and the groups follow the language.
+// Returns `keys` ordered by sort `mode`; the input is not changed.
+// Returns `keys` ordered by sort `mode`; the input is not changed.
 export function sortSleeves(content, keys, mode, { name = k => String(k), text = s => s, locale } = {}) {
   const list = [...keys];
   if (!SLEEVE_SORTS.includes(mode) || mode === 'Default') return list;

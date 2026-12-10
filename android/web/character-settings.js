@@ -7,13 +7,17 @@ import { MARKS } from './card-marks.js';
 import { markAllMarkup } from './mark-all.js';
 import { cardMatchesQuery } from './i18n.js';
 
+// HTML escaping for the markup built below.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Cards per page in the card marks editor.
 export const PAGE = 48;
 
+// One duelist's saved settings, always in full shape: {marks: {cardId: 1|-1}, keepRunMarks, packs: [pack ids]}.
+// `index` is the character's index; rows live in settings.characterSettings keyed by String(index).
 export function characterSettings(settings, index) {
   const row = settings?.characterSettings?.[String(index)];
   return {
@@ -22,6 +26,7 @@ export function characterSettings(settings, index) {
     packs: Array.isArray(row?.packs) ? row.packs.filter(id => typeof id === 'string') : []
   };
 }
+// Writes a row back, dropping it (and empty packs) when it holds nothing, so settings.json stays small.
 function store(settings, index, row) {
   const all = { ...(settings.characterSettings || {}) };
   if (!row.packs?.length) delete row.packs;
@@ -29,26 +34,32 @@ function store(settings, index, row) {
   else delete all[String(index)];
   settings.characterSettings = all;
 }
+// mark 1 (yes) or -1 (no) saves it; 0 removes it.
 export function setSavedMark(settings, index, id, mark) {
   const row = characterSettings(settings, index);
   if (mark) row.marks[String(id)] = mark;
   else delete row.marks[String(id)];
   store(settings, index, row);
 }
+// The 'Save marks from runs' switch.
 export function setKeepRunMarks(settings, index, on) {
   const row = characterSettings(settings, index);
   row.keepRunMarks = !!on;
   store(settings, index, row);
 }
+// Removes every saved mark of this character.
 export function clearSavedMarks(settings, index) {
   const row = characterSettings(settings, index);
   row.marks = {};
   store(settings, index, row);
 }
+// 1, -1 or 0.
 export const savedMark = (settings, index, id) => Number(characterSettings(settings, index).marks[String(id)] || 0);
 
 // Favourite packs per character (magna98, user 2026-11-21).
+// This character's favourite pack ids, oldest first (capped at 300 by setPackFavourite).
 export const packsFor = (settings, index) => characterSettings(settings, index).packs;
+// Adds or removes a favourite pack.
 export function setPackFavourite(settings, index, id, on) {
   const row = characterSettings(settings, index),
     has = row.packs.includes(id);
@@ -70,6 +81,7 @@ export function allFavouritePacks(settings) {
     for (const id of Array.isArray(row?.packs) ? row.packs : []) if (typeof id === 'string') out.add(id);
   return [...out];
 }
+// Which of the given characters starred pack `id`.
 export const favouriteCharacters = (settings, id, characters) =>
   characters.filter(i => packsFor(settings, i).includes(id));
 // Once: the old device-wide stars become every playable character's favourites. Returns true when settings changed.
@@ -105,6 +117,7 @@ export function editorCards(cards, settings, index, { query = '', filter = 'all'
     return !q || cardMatchesQuery(c, q);
   });
 }
+// One page of the editor: returns {page (clamped), pages, html}; `image(id)` gives a card picture URL.
 export function editorGrid(list, settings, index, page, image) {
   const pages = Math.max(1, Math.ceil(list.length / PAGE)),
     p = Math.min(Math.max(0, page), pages - 1);
@@ -143,6 +156,7 @@ export function packCards(pack, cardsById) {
     .filter(Boolean)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+// The editor shell: source pack select, search box, mark filter and the Back button. The body is filled by the caller.
 export function editorMarkup(
   index,
   { query = '', filter = 'all', source = 'all' } = {},

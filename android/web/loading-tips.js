@@ -1,3 +1,4 @@
+// Loading-screen tips. Imported by mobile.js.
 // One short tip for the loading screens. Keep these true: they repeat for every player.
 export const LOADING_TIPS = [
   'Winning with exact lethal damage pays bonus coins.',

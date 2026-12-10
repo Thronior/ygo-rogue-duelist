@@ -1,3 +1,7 @@
+// Downloads one game file as a Blob with retries (imported by startup-assets.js and background-assets.js).
+// Fetches `path`, up to `attempts` times. The first try may use the HTTP cache ('force-cache'), later tries bypass it
+// ('reload'). Each try aborts after `timeout` ms; retries wait 500, 1000, ... ms. `request` and `delay` are injectable
+// so tests can run without network or real waiting. Throws an Error naming the path after the last failure.
 export async function downloadBlob(
   path,
   { request = fetch, attempts = 3, timeout = 90000, delay = ms => new Promise(r => setTimeout(r, ms)) } = {}

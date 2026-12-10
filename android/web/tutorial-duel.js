@@ -4,6 +4,9 @@
 // The duel is staged with Debug.AddCard, so no deck is shuffled and it always plays the same.
 import { M, R, I, B, L } from './engine.js';
 
+// Card ids used by the tutorial: celtic = Celtic Guardian, wizard = Time Wizard, skull = Summoned Skull, cylinder = Magic Cylinder,
+// fissure = Fissure, jinn = La Jinn the Mystical Genie of the Lamp, elf = Mystical Elf, ox = Battle Ox,
+// soldier = Giant Soldier of Stone, bewd = Blue-Eyes White Dragon, reborn = Monster Reborn.
 export const CARD = {
   celtic: 91152256,
   wizard: 71625222,
@@ -18,6 +21,7 @@ export const CARD = {
   reborn: 83764718
 };
 // Yugi Muto learns from Solomon Muto.
+// Character ids: Yugi Muto (13) is taught by Solomon Muto (23). Fixed seed 271828 keeps the duel identical every time.
 export const LESSON_PLAYER = 13,
   LESSON_OPPONENT = 23,
   LESSON_LP = 8000,
@@ -33,6 +37,7 @@ const CPU_HAND = [CARD.jinn, CARD.bewd, CARD.reborn, CARD.elf, CARD.ox, CARD.ox,
 const CPU_DECK = [CARD.ox, CARD.ox, CARD.ox, CARD.ox, CARD.ox, CARD.ox, CARD.ox, CARD.ox];
 export const LESSON_POOL = [...PLAYER_HAND, ...PLAYER_DECK];
 
+// The Lua script that stages both hands and decks (Debug.AddCard; the last card added to a Deck is its top card).
 export function lessonScript() {
   const add = (code, seat, loc) => `Debug.AddCard(${code},${seat},${seat},${loc},0,POS_FACEDOWN)\n`;
   let t = `Debug.ReloadFieldBegin(DUEL_MODE_MR1,1)\nDebug.SetPlayerInfo(0,${LESSON_LP},0,1)\nDebug.SetPlayerInfo(1,${LESSON_LP},0,1)\n`;
@@ -56,6 +61,7 @@ export function startLessonDuel(engine) {
 }
 
 // ---- Text. Every string is plain English and is translated through the i18n dictionaries like any other text. ----
+// The first three intro pop-ups, shown before the duel starts.
 export const INTRO = [
   { title: 'Welcome, Duelist!', text: 'This short Duel teaches you how to play. Follow the glowing hints.' },
   { title: 'How to win', text: "Each player has Life Points (LP). Bring your opponent's LP down to 0 and you win." },
@@ -64,6 +70,7 @@ export const INTRO = [
     text: 'Duels are played in phases. Each turn has 6 phases, shown on the bar in the middle of the field.'
   }
 ];
+// Explanations by phase bit: 1 Draw, 2 Standby, 4 Main 1, 8 Battle, 256 Main 2, 512 End (the core's PHASE_* values).
 export const PHASE_TEXT = {
   1: ['Draw Phase', 'This is when you draw 1 card.'],
   2: ['Standby Phase', 'This one is skipped unless an effect mentions it.'],
@@ -152,6 +159,7 @@ export const CPU_NOTES = {
 };
 export const NUDGE = 'Not that one. Follow the glowing hint.';
 export const FREE_PLAY = 'You are on your own now. Finish the Duel!';
+// End-of-lesson message as [title, text] for a win or a loss.
 export const FINISH = {
   win: [
     'Tutorial complete!',
@@ -163,12 +171,15 @@ export const FINISH = {
   ]
 };
 
+// Condition helpers for BEATS: a prompt of this kind on this turn.
 const idle = turn => (m, e) => m.type === M.SELECT_IDLECMD && e.turn === turn;
 const battle = turn => (m, e) => m.type === M.SELECT_BATTLECMD && e.turn === turn;
+// Index of the card with this code in a prompt's list, or null.
 const pick = (list, code) => {
   const index = (list || []).findIndex(c => c.code === code);
   return index < 0 ? null : index;
 };
+// The response that does `action` (summon, set ...) with the card `code` from the prompt list `list`, or null if absent.
 const idleCard = (action, list, code) => m => {
   const index = pick(m[list], code);
   return index === null ? null : { type: R.SELECT_IDLECMD, action, index };
@@ -182,6 +193,8 @@ const attackWith = code => m => {
 // `act` is the button of the card's action menu, as "responseType:action".
 const menu = action => R.SELECT_IDLECMD + ':' + action,
   attackMenu = R.SELECT_BATTLECMD + ':' + B.SELECT_BATTLE;
+// The guided steps in order. on(prompt, engine): when the step applies; want(prompt): the one response that is taught
+// (null if impossible); show: what the coach lights up; say/why: the instruction and its explanation.
 export const BEATS = [
   {
     id: 'summon-celtic',
@@ -373,6 +386,7 @@ export const BEATS = [
   }
 ];
 
+// Whether two engine responses are the same answer (card lists compared without order).
 const same = (a, b) =>
   !!a &&
   !!b &&
@@ -383,6 +397,7 @@ const same = (a, b) =>
   JSON.stringify([...(a.indicies || [])].sort()) === JSON.stringify([...(b.indicies || [])].sort());
 const COMMANDS = () => [M.SELECT_IDLECMD, M.SELECT_BATTLECMD];
 
+// Progress through BEATS plus the scripted opponent. mobile.js asks check() before each human response and done() after.
 export class Lesson {
   constructor() {
     this.at = 0;

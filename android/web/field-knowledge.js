@@ -1,4 +1,8 @@
+// Used by duel.js. Remembers, per seat, which face-down field cards a player has legitimately seen (flipped, confirmed
+// or moved from a known place), so the CPU does not cheat by reading cards it should not know.
 // Private AI knowledge, separate from face-up status and player-facing snapshots.
+// seats[player] maps "controller:location:sequence" to the card code that player knows there. position & 5 below
+// means face-up (POS_FACEUP_ATTACK 1, POS_FACEUP_DEFENCE 4).
 export class FieldKnowledge {
   constructor() {
     this.seats = [new Map(), new Map()];
@@ -9,12 +13,14 @@ export class FieldKnowledge {
   field(c, L) {
     return !!c && [L.MZONE, L.SZONE].includes(c.location);
   }
+  // The code `viewer` may use for card c on the field (0 when it is unknown to them).
   known(viewer, c) {
     if (!c) return 0;
     if (c.position & 5) return c.code || 0;
     const code = this.seats[viewer]?.get(this.key(c)) || 0;
     return !c.code || c.code === code ? code : 0;
   }
+  // Refreshes one seat's memory from the board: forgets cards that left or changed, remembers face-up ones.
   observe(viewer, query, L) {
     const memory = this.seats[viewer],
       present = new Set();
@@ -29,6 +35,7 @@ export class FieldKnowledge {
         }
     for (const key of memory.keys()) if (!present.has(key)) memory.delete(key);
   }
+  // Updates both seats from an engine message that reveals, moves, sets or swaps cards.
   message(m, M, L) {
     const remember = (c, code = c.code) => {
       if (code && this.field(c, L)) for (const memory of this.seats) memory.set(this.key(c), code);

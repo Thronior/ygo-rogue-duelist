@@ -1,6 +1,12 @@
 // Shop pointer gestures: selecting never purchases; scrolling cancels both actions.
+// Installs the shop's pointer handling on `root` (mobile.js passes document). `tap(index)` runs for a plain tap on an
+// element with data-shop-item="<index>", `hold(index)` for a long press (after `delay` ms), a right-click, or the phone's
+// native long press (opens the item's info). Moving more than 18 px (touch) or 10 px (mouse), or scrolling the shop,
+// cancels the gesture. Listeners are in the capture phase so they run before the buttons' own handlers.
 export function installShopGestures(root, { tap, hold, delay = 500 }) {
   let gesture = null;
+  // Taps and holds are handled on pointerup, so the click the browser sends right after must not run the item's
+  // handler a second time; these tokens (item index + position, valid 1.5 s) mark such clicks to swallow.
   const suppressedClicks = [];
   // The relic lock (top left of a relic's art) and banish cross and confirm (top right, centre) are their own controls,
   // never a tap on the item.
@@ -8,6 +14,7 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
     target?.closest?.('.relic-lock,.relic-banish,.relic-banish-confirm,.relic-banish-request')
       ? null
       : target?.closest?.('[data-shop-item]') || null;
+  // Stops a pending hold and marks the gesture as no longer a tap.
   const cancel = () => {
     if (gesture) {
       clearTimeout(gesture.timer);
@@ -23,6 +30,8 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
     });
     if (suppressedClicks.length > 8) suppressedClicks.shift();
   };
+  // True (and swallows the event) when this click is the echo of a gesture already handled. e.detail 0 is a keyboard or
+  // scripted click, which always passes.
   const consumeClick = (e, item) => {
     if (e.detail === 0) return false;
     const now = Date.now();

@@ -1,3 +1,4 @@
+// Used by mobile.js (the shop's scorecard window); SCORECARD_GROUPS is the display order of the metrics.
 // The shop's coin scorecard: every way a victory pays, grouped, with last duel's earnings in gold.
 // The rules come from duel_rewards.py through content.battleCoinRules; this module only lays them out.
 import { safe } from './experience-ui.js';
@@ -11,8 +12,10 @@ const BASE_VICTORY = 30,
     [20, 12],
     [30, 15]
   ];
+// PACE matches the pace-bonus labels ("Win within N total turns"); TIER matches tiered ones ("Name: 1,000+").
 const PACE = /^Win within (\d+) total turns$/,
   TIER = /^(.*): ([\d,]+)\+$/;
+// [group id, title, metric names]. A milestone whose metric is in none of these lists is shown under "Spells & Traps".
 export const SCORECARD_GROUPS = [
   [
     'summon',

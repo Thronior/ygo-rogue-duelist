@@ -1,8 +1,10 @@
+// Used by encounter-reveal.js and tag-ui.js.
 // The icon beside a shop boost: its Type or Attribute, or the effect it is about.
 import { TYPES } from './card-genres.js';
 const pixel = name => `assets/icons/pixel/${name}.png`,
   genre = name => `assets/icons/yugipedia/genres-${name}.png`,
   type = name => `assets/icons/yugipedia/${TYPES[name]}`;
+// Shop boost key -> icon path. Keys are the boost categories the shop (Python) hands out, so they must stay.
 const ICONS = {
   amazoness: type('Warrior'),
   archfiend: type('Fiend'),
@@ -73,7 +75,9 @@ const ICONS = {
   quick_counter: pixel('type-quick-play-spell'),
   ritual: pixel('type-ritual')
 };
+// Attribute keys have their own icon names.
 const ATTRIBUTES = new Set(['DARK', 'DIVINE', 'EARTH', 'FIRE', 'LIGHT', 'WATER', 'WIND']);
+// The icon path for a boost key: an attribute, a listed category, a monster Type (Race), else the attack icon.
 export function rewardIcon(key) {
   if (ATTRIBUTES.has(key)) return pixel('attribute-' + key.toLowerCase());
   const race = String(key || '').replace(/[^a-z]/gi, '');

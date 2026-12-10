@@ -6,10 +6,14 @@ import { MobileDuel } from './duel.js';
 import { shuffleCPUDeck } from './cpu-deck-model.js';
 import { playDeckGame, summarize, LIMITS } from './mod-deck-test-core.js';
 
+// engine: the duel engine, created on the first "run" message. stop: set by a "stop" message to end the loop between games.
+// asked: card scripts already requested from the page.
 let engine = null,
   stop = false;
 const asked = new Set(),
   tick = () => new Promise(resolve => setTimeout(resolve, 0));
+// Messages from the page: script {name,text} (an answer to "missing"), stop, run {cards,data,scripts,job}. Replies: ready, missing,
+// game, done, failed.
 onmessage = async ({ data: m }) => {
   try {
     if (m.type === 'script') {
@@ -22,6 +26,7 @@ onmessage = async ({ data: m }) => {
     }
     if (m.type !== 'run') return;
     engine = await new MobileDuel(m.cards).init([m.data, m.scripts]);
+    // Asks the page (once per name) for a card script the engine reads but does not have yet (cNNN.lua).
     engine.scripts = new Proxy(engine.scripts, {
       get(target, name) {
         if (typeof name !== 'string' || name in target || !/^c\d+\.lua$/.test(name)) return target[name];
@@ -43,6 +48,7 @@ onmessage = async ({ data: m }) => {
         shuffleCPUDeck,
         job.deck,
         job.opponent,
+        // Each game gets its own seed from the job seed. g % 2 alternates the tested deck between seat 0 (starts) and seat 1.
         (base + Math.imul(g + 1, 0x9e3779b9)) >>> 0,
         g % 2,
         job

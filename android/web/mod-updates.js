@@ -16,14 +16,19 @@
 // blocks the start. A newer version is offered in the Mod Manager ("Update to v1.2.0"), or installed straight away when
 // the player turned on "Update automatically" for that mod. The ZIP goes through the normal readZip -> inspectMod ->
 // install path; an update that adds or changes code is not trusted until the player trusts it again.
+// Imported by mobile.js (startModUpdates), mod-manager.js (the update row and notes), mod-maker/schemas.js and tools/tests/test_mod_updates.mjs.
 import { readZip } from './mod-zip.js';
 import { inspectMod, readJSON, CODE_FILE } from './mod-format.js';
 import { listMods, getMod, installMod, updateMod } from './mod-store.js';
 import { modsReleased, modsInfo } from './mod-loader.js';
 
+// localStorage keys (save data, keep the names). NEWS_KEY: { modId: { from, to, notes } } updates waiting for a "What's new" window.
+// CHECKS_KEY: { modId: time of the last check }. OFFERS_KEY: { modId: { version, url, notes, sha256, notesFor, found } } newer versions found.
 export const NEWS_KEY = 'ygo-mod-news-v1',
   CHECKS_KEY = 'ygo-mod-update-checks-v1',
   OFFERS_KEY = 'ygo-mod-update-offers-v1';
+// DAY: minimum time between checks of one mod. TIMEOUT: ms to wait for an answer. MAX_ZIP: biggest accepted mod download.
+// MAX_INDEX: biggest accepted update file.
 const DAY = 86400000,
   TIMEOUT = 10000,
   MAX_ZIP = 64 * 1024 * 1024,
@@ -33,6 +38,7 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Small JSON object storage over localStorage; a blocked or damaged entry reads as {}.
 const store = {
   get(key) {
     try {
@@ -55,6 +61,7 @@ export function setFetch(fn) {
 
 // ---- Versions and patch notes ---------------------------------------------------------------------------------------
 // "1.10.0" > "1.9.2"; a missing part counts as 0; letters after a number ("1.2.0-beta") sort before the plain number.
+// Returns -1, 0 or 1.
 export function compareVersions(a, b) {
   const parts = v =>
     String(v || '0')
@@ -74,6 +81,7 @@ export function compareVersions(a, b) {
   }
   return 0;
 }
+// One changelog entry cut down to safe sizes (version 20 characters, 40 notes of 300), or null when it has no version.
 const cleanEntry = e =>
   e && typeof e === 'object' && e.version != null
     ? {
@@ -85,6 +93,7 @@ const cleanEntry = e =>
           .slice(0, 40)
       }
     : null;
+// CHANGES.md text -> [{ version, date, notes }]; a heading starts an entry, "- " lines and plain lines are its notes.
 export function parseChangesMd(text) {
   const out = [];
   let cur = null;
@@ -122,9 +131,11 @@ export function changelog(files, manifest) {
     .sort((a, b) => compareVersions(b.version, a.version));
 }
 // The notes of the versions after `from` up to `to`.
+// Entries newer than `from` (all of them if from is empty) and not newer than `to`.
 export const notesBetween = (log, from, to) =>
   log.filter(e => (!from || compareVersions(e.version, from) > 0) && compareVersions(e.version, to) <= 0);
 
+// HTML for the notes; `extra` is plain text shown when there is no structured changelog.
 export function notesMarkup(entries, extra = '') {
   const rows = entries
     .map(
@@ -135,6 +146,7 @@ export function notesMarkup(entries, extra = '') {
   return `<div class="mod-news" data-no-i18n>${rows || (extra ? '' : '<p class="muted">This update has no patch notes.</p>')}${extra ? `<p class="mod-news-extra">${esc(extra)}</p>` : ''}</div>`;
 }
 // Simple styles for the window (pastel blue headings; the game's patch notes window is the model, much simpler).
+// Injects the window's CSS once.
 function styles() {
   if (!globalThis.document || document.querySelector('style[data-mod-news]')) return;
   const s = document.createElement('style');
@@ -146,6 +158,8 @@ function styles() {
 
 // ---- "What's new" after an update ---------------------------------------------------------------------------------------
 // mod-store.js installMod writes {id: {from, to}} to NEWS_KEY when an installed mod gets another version.
+// Shows the waiting "What's new" window, once per update. `dialog(title, html)` is mobile.js's window opener.
+// Returns true when it showed something. Entries that no longer match the installed version are dropped.
 export async function showModNews({ dialog }, { wait = true } = {}) {
   const news = store.get(NEWS_KEY),
     ids = Object.keys(news);
@@ -188,6 +202,7 @@ export async function showModNews({ dialog }, { wait = true } = {}) {
 }
 
 // ---- Checking for updates ---------------------------------------------------------------------------------------------
+// The normalized address when it is https, otherwise null.
 const httpsURL = u => {
   try {
     const x = new URL(String(u));
@@ -196,6 +211,7 @@ const httpsURL = u => {
     return null;
   }
 };
+// No cookies, no referrer, no cache; aborts after `ms`.
 async function fetchWithTimeout(url, ms = TIMEOUT) {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null,
     timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
@@ -211,6 +227,7 @@ async function fetchWithTimeout(url, ms = TIMEOUT) {
     if (timer) clearTimeout(timer);
   }
 }
+// PROXY: the relay for GitHub hosts (see the header). GITHUB_HOSTS: addresses it may relay.
 const PROXY = 'https://gh-proxy.org/',
   GITHUB_HOSTS = /^(github\.com|[\w-]+\.githubusercontent\.com)$/i;
 // Where a mod's updates come from: {kind: 'release', api} for a GitHub repository (or its releases/latest API address),
@@ -284,6 +301,7 @@ export function readUpdateFile(value) {
 }
 // Checks every installed mod with an https "updateUrl" (each at most once a day unless force). Offers are kept in
 // localStorage for the Mod Manager. Mods marked "Update automatically" are installed. Returns {offers, problems, installed}.
+// `force` ignores the once-a-day limit. `now` can be replaced by tests.
 export async function checkModUpdates({ force = false, now = Date.now() } = {}) {
   const out = { offers: {}, problems: [], installed: [] };
   const mods = await listMods().catch(() => []),
@@ -334,6 +352,7 @@ export async function checkModUpdates({ force = false, now = Date.now() } = {}) 
   return out;
 }
 // The first address that answers (the API directly, then through gh-proxy.org), as JSON.
+// `limit` is the biggest accepted answer in characters.
 async function getJSON(urls, limit) {
   let last;
   for (const url of urls) {
@@ -349,9 +368,11 @@ async function getJSON(urls, limit) {
   }
   throw last;
 }
+// All waiting offers: { modId: offer }.
 export const updateOffers = () => store.get(OFFERS_KEY);
 export const updateOffer = id => store.get(OFFERS_KEY)[id] || null;
 
+// Bytes to lowercase hex, for comparing the SHA-256.
 const hex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16).padStart(2, '0')).join('');
 // Downloads and reads the offered ZIP: {files, info, old, offer}. Nothing is installed yet.
 export async function downloadUpdate(id) {
@@ -407,6 +428,7 @@ export function updateInstalled(id) {
     store.set(NEWS_KEY, news);
   }
 }
+// Turns "Update automatically" on or off for one mod.
 export const setAutoUpdate = (id, on) => updateMod(id, { autoUpdate: !!on });
 
 // The Mod Manager's row: a waiting update ("Update to v1.2.0") and the "Update automatically" switch, for mods with an
@@ -430,6 +452,7 @@ export function updateNotesMarkup(files, manifest, oldVersion) {
 
 // Called from mobile.js modStartup once the title screen is up: the "What's new" window first, then (after a pause,
 // off the start's busy moment) the daily check. Never during a Mod Maker test, never before mods are released.
+// started: startModUpdates runs once per page load.
 let started = false;
 export async function startModUpdates({ dialog, toast }, { delay = 8000 } = {}) {
   if (started || !modsReleased() || modsInfo().test) return;

@@ -1,3 +1,7 @@
+// Texts for the duel core's win-reason codes (the number the core reports when a duel ends). The game reads the same
+// kind of table from data/victory-reasons.json (loss_reason.py); nothing imports this module at the moment.
+// 0-4 are the generic reasons, 16 and up name the card or rule whose effect decided the duel (%ls is filled with the
+// card name for match wins).
 export const victoryReasons = {
   '0': 'Surrendered',
   '1': 'LP reached 0',

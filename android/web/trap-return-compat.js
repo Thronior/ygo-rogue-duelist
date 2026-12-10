@@ -1,7 +1,10 @@
+// Lua source (a string) that engine.js loads into every duel as the script 'shadow-trap-return-compat.lua'.
 // ocgcore-wasm 0.1.2 retries expired control changes forever when a returning
 // trap monster has no Spell/Trap zone. In MR1 it still occupies both zone types.
 // Apply the core's REASON_RULE destruction fallback for this otherwise
 // unresolvable return; active/permanent control effects must remain untouched.
+// The guard effect. It runs on every EVENT_ADJUST: a Trap Monster that sits under its non-owner's control with no
+// free Spell/Trap zone for its owner to get it back into is destroyed (REASON_RULE).
 export const trapReturnCompatibility = `
 local guard=Effect.GlobalEffect()
 guard:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)

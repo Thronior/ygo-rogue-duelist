@@ -1,3 +1,7 @@
+// All game audio goes through here (imported by counter-audio.js, duel-emotes.js, duel-sfx.js, idle-bets.js, mobile.js,
+// reward-slot-audio.js, ui-sounds.js). Sliders and Master Volume are applied with Web Audio gain nodes behind one
+// compressor; per-file corrections come from audio-gains.js. Also patches HTMLMediaElement.play/pause for muting and for
+// WebKitGTK (the Linux app) quirks.
 import { assetURL, originalAssetPath, fetchedMediaURL } from './startup-assets.js';
 import { audioGains } from './audio-gains.js';
 // Master Volume (Settings › Sound, user 2026-11-14) scales everything after the compressor, so every slider below it
@@ -7,6 +11,7 @@ let context,
   out,
   masterLevel = 1,
   silent = false;
+// percent 0-100 from Settings > Sound; applied after the compressor.
 export function setMasterVolume(percent) {
   const n = Number(percent);
   masterLevel = Number.isFinite(n) ? Math.max(0, Math.min(1, n / 100)) : 1;
@@ -20,11 +25,13 @@ export function setMasterVolume(percent) {
 try {
   if (globalThis.navigator?.audioSession) navigator.audioSession.type = 'ambient';
 } catch {}
+// true suspends Web Audio and blocks every non-video element from starting (see the note above).
 export function setAudioSilent(on) {
   silent = !!on;
   if (silent) context?.suspend().catch(() => {});
   else resume();
 }
+// Elements whose computed volume is 0; the play() patch below refuses to start them.
 const quiet = new WeakSet();
 // WebKitGTK: the Linux app (ygo://, ShadowDesktop.platform 'linux') and Linux WebKit browsers. GitHub #2 (Linux app):
 // - play() right after load() (readyState 0) started a reused sound element with a harsh beep; waiting for
@@ -42,6 +49,7 @@ const waiting = new WeakMap(),
   fetchedUsers = new Set(),
   fetchTracked = new WeakSet(),
   LOAD_WAIT_MS = 1500;
+// True if some live element still plays a blob: URL (so fetchedMediaURL must not free it).
 const fetchedInUse = url => {
   for (const ref of fetchedUsers) {
     const el = ref.deref();
@@ -117,13 +125,17 @@ if (globalThis.HTMLMediaElement) {
       return elementPause.call(this);
     };
 }
+// Current master gain (0-1).
 export function masterOutputLevel() {
   return out ? out.gain.value : masterLevel;
 }
+// AudioContext state ('running', 'suspended', ...) or 'none' before the first sound.
 export function audioEngineState() {
   return context?.state || 'none';
 }
+// Per media element: its Web Audio source and gain node (an element can only be wrapped once).
 const voices = new WeakMap();
+// Creates the shared AudioContext on first use: compressor (threshold -8 dB, ratio 8, 3 ms attack) -> master gain -> speakers.
 function graph() {
   if (context) return context;
   const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -141,6 +153,7 @@ function graph() {
   out.connect(context.destination);
   return context;
 }
+// Wakes the context after a tap or when the page is visible again (browsers start it suspended).
 function resume() {
   if (!silent && !document.hidden && context && context.state !== 'running' && context.state !== 'closed')
     context.resume().catch(() => {});
@@ -150,9 +163,12 @@ document.addEventListener('visibilitychange', () => {
   else resume();
 });
 for (const name of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(name, resume, { passive: true });
+// Exported wrapper of resume() for screens that start audio from their own gesture.
 export function resumeBalancedAudio() {
   resume();
 }
+// Sets one <audio> element to slider (0-1) * emphasis * the file's correction * master volume. Volume 0 marks the
+// element quiet and pauses it. Call it before every play(); the element is routed through Web Audio on first use.
 export function balancedVolume(audio, slider, emphasis = 1) {
   const original = originalAssetPath(audio.src || audio.currentSrc);
   const path = new URL(original, location.href).pathname;
@@ -219,7 +235,9 @@ export function balancedVolume(audio, slider, emphasis = 1) {
 }
 
 // Decoded effects avoid interrupted HTMLAudio play requests during rapid reel ticks.
+// path -> promise of a decoded AudioBuffer.
 const effectBuffers = new Map();
+// Page-relative path of a URL path (strips the app's base folder and leading slash).
 function originalPathsKey(path) {
   const base = new URL('./', location.href).pathname;
   return path.startsWith(base) ? path.slice(base.length) : path.replace(/^\//, '');
@@ -228,6 +246,7 @@ function originalPathsKey(path) {
 // "good" plugins (WAV, MP3) every sound fails the same way. Retrying would download and decode it again on every play.
 // Network failures are not remembered, so they retry.
 const undecodable = new Set();
+// Fetches and decodes one effect once; failures are cached only for undecodable files (see above).
 function loadEffect(path, ctx) {
   if (!effectBuffers.has(path)) {
     const pending = fetch(assetURL(path))
@@ -274,6 +293,8 @@ export async function preloadSoundEffects(paths) {
   );
   return result;
 }
+// A set of named decoded effects: `paths` maps key -> file, `volume()` returns the slider. play(key, emphasis, rate, loop,
+// {offset, duration, fade}) restarts that key's sound; stop/stopAll release with a 25 ms fade; destroy ends it for good.
 export function bufferedEffects(paths, volume) {
   const ctx = graph(),
     active = new Map(),

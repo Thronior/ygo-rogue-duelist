@@ -1,3 +1,4 @@
+// Imported by mobile.js and tag-ui.js (the solo and Tag screens both draw the strip).
 // Run progress between duels (Discord request, 2026-11-03): the run card's VICTORIES row on the opponent and shop screens,
 // solo and Tag. One marker per duel of the current loop from runDuels(), so it always matches the card: won duels filled,
 // bosses as diamonds, the next duel ringed in gold, on a track filled up to the next duel.
@@ -10,6 +11,7 @@ const esc = s =>
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 
+// One entry per duel of the current loop: n, boss flag, state (won, lost, next, ahead), the opponent's name and the LP left.
 export function runProgress(r, { content }) {
   const round = r.round || 0,
     { duels } = runDuels(r, { content, loop: (r.loop || 0) + 1, played: round });
@@ -21,6 +23,7 @@ export function runProgress(r, { content }) {
     lp: d?.lp ?? null
   }));
 }
+// Hover text of one marker, e.g. "Duel 3 · Name · Win · 4,000 LP · Boss".
 const tip = x =>
   [
     `Duel ${x.n}`,
@@ -32,6 +35,7 @@ const tip = x =>
     .filter(Boolean)
     .join(' · ');
 
+// The strip's HTML. With deps.dialog and a boss to preview it is a button that opens the boss preview.
 export function runProgressMarkup(r, deps, { compact = false } = {}) {
   const list = runProgress(r, deps),
     wins = list.filter(x => x.state === 'won').length,
@@ -72,6 +76,7 @@ export function mountRunProgress(page, r, deps, { shop = false } = {}) {
 
 // Next boss preview (Kzulu on Discord, 2026-11-15): tapping the strip shows the boss of the current stretch and its
 // curses, rolled when the stretch began (boss_preview.py keeps it in run.next_boss). Tag passes its own dialog too (Teq, Discord 2026-11-27: the strip could not be tapped in Tag).
+// The boss of the current stretch of three duels (the boss is the third duel of the stretch), or null when none is planned for it.
 export function nextBoss(r) {
   const plan = r?.next_boss,
     round = r?.round || 0;
@@ -89,6 +94,7 @@ export function nextBosses(r) {
     partner = r?.partner_next_boss ? nextBoss({ ...r, next_boss: r.partner_next_boss }) : null;
   return [own, partner].filter((b, i, list) => b && list.findIndex(x => x?.opponent === b.opponent) === i);
 }
+// HTML for the boss preview window: one block per upcoming boss with its curses.
 export function bossPreviewMarkup(r, { content }) {
   return nextBosses(r)
     .map(boss => bossMarkup(r, boss, content))
@@ -112,6 +118,7 @@ export function bossPreview(r, deps) {
   const body = bossPreviewMarkup(r, deps);
   if (body) deps.dialog(nextBosses(r).length > 1 ? 'Next bosses' : 'Next boss', body);
 }
+// Makes each strip open the boss preview by click or Enter/Space, without letting the click reach the card behind it.
 function bindBossPreview(page, r, deps) {
   if (!deps.dialog) return;
   for (const strip of page.querySelectorAll('.run-strip[data-boss-preview]')) {

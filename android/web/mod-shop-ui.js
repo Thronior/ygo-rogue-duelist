@@ -1,3 +1,4 @@
+// Mod shop looks and items. Imported by mobile.js, which calls decorateShop after drawing the shop.
 // The shop screen in mods (shop.json "ui", user 2026-12-10: "allow for modding the shop itself, adding new options to it,
 // etc. this will be mostly with code but add some code free functions especially for UI changes"). Items a mod sells
 // (kind "mod", mod_shop_items.py) and code-free looks; code mods get api.on('shop', ({root, run, addButton}) => ...)
@@ -16,6 +17,8 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// PAGE: the shop page element every look rule is scoped to. HIDE: shop.json "hide" name -> CSS selectors of the parts to hide.
+// LABELS: shop.json "labels" name -> selector of the heading or label whose text a mod replaces. Both depend on the shop markup in mobile.js.
 const PAGE = '.page.shop-compact';
 const HIDE = {
   reroll: '.shop-reroll-counter,.shop-reroll-landscape',
@@ -38,7 +41,9 @@ const LABELS = {
   buy: '.shop-buy>b',
   reroll: '.shop-reroll-counter>b,.shop-reroll-landscape>b'
 };
+// Mod file path -> URL (mod files come from the loaded mod; anything else is used as given).
 const asset = path => (path ? modAssetURL(path) || path : '');
+// Only plain colour values (hex, rgb/rgba, a colour name) pass, so a mod cannot inject other CSS through "accent".
 const cssColor = v => (/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(String(v || '')) ? String(v) : '');
 
 // One mod item for the shop's product tiles: {name, img, description}.
@@ -47,8 +52,11 @@ export function modShopItem(x) {
 }
 export const modShopInfo = x => `<h3>${esc(x.name || 'Item')}</h3>${x.text ? `<p>${esc(x.text)}</p>` : ''}`;
 
+// styled: the CSS currently in the <style id="mod-shop-looks"> element. linesFrom: the looks object whose speech lines were
+// last sent to shopkeeper-talk.js.
 let styled = '',
   linesFrom = null;
+// CSS text for the code-free looks: hidden parts, background picture and accent colour, all scoped under PAGE.
 function looksStyle(looks) {
   const rules = [];
   if (looks.hide.length)

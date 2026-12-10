@@ -6,6 +6,7 @@ import { officialBuild, servers } from './official-build.js';
 export { servers };
 
 const hosts = new Set(Object.values(servers).map(url => new URL(url).host));
+// Returns the URL with the build id and signature added, or null when the host is not one of the official servers (or is not https/wss).
 export function signedURL(url) {
   let target;
   try {
@@ -21,6 +22,7 @@ export function signedURL(url) {
   return target.href;
 }
 
+// Wraps fetch once (signedBuild marks the wrapper so a second import does not wrap twice). A failure while signing falls back to the plain request.
 if (typeof globalThis.fetch === 'function' && !globalThis.fetch.signedBuild) {
   const nativeFetch = globalThis.fetch;
   const signedFetch = function (input, init) {
@@ -38,6 +40,7 @@ if (typeof globalThis.fetch === 'function' && !globalThis.fetch.signedBuild) {
   signedFetch.signedBuild = true;
   globalThis.fetch = signedFetch;
 }
+// Same for WebSocket; the constants and prototype are copied so code that checks WebSocket.OPEN or instanceof still works.
 if (typeof globalThis.WebSocket === 'function' && !globalThis.WebSocket.signedBuild) {
   const NativeSocket = globalThis.WebSocket;
   const SignedSocket = function (url, protocols) {

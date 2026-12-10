@@ -1,5 +1,8 @@
 // DNA Surgery uses the original deck composition, never the opponent's hidden cards.
 import { OcgRace } from './vendor/package/dist/index.js';
+// Picks the Monster Type for DNA Surgery for the CPU `p` (used by duel.js). `available` = bit mask the engine offers.
+// The deck count comes from the starting deck list (so hidden cards are not peeked at), then Type-based field spells
+// on the board add or subtract points (the scores are hand-tuned guesses). Returns a bigint race or null.
 export function dnaSurgeryRace(e, p, L, available) {
   const races = [...new Set(Object.values(OcgRace).filter(r => typeof r === 'bigint' && r & BigInt(available)))];
   if (!races.length) return null;
@@ -14,6 +17,7 @@ export function dnaSurgeryRace(e, p, L, available) {
       counts.set(race, (counts.get(race) || 0) + 1);
     }
   }
+  // face-up and not negated
   const face = c => c && c.position & 5 && !c.is_disabled;
   const board = [0, 1].map(side => e.query(side, L.MZONE).filter(face));
   const spells = [0, 1].flatMap(side =>
@@ -23,6 +27,7 @@ export function dnaSurgeryRace(e, p, L, available) {
       .map(c => ({ ...c, controller: side }))
   );
   const power = c => Math.max(0, c.attack ?? e.data[c.code]?.attack ?? 0);
+  // score for choosing race r: copies in the deck plus the effect of each Type-based field spell for or against us (sign)
   const score = r => {
     let value = counts.get(r) || 0;
     for (const c of spells) {

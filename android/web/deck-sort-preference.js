@@ -1,9 +1,11 @@
+// Imported by the solo deck editor, Collector, Draft and Tag screens. Storage key 'ygo-deck-sort' is save data: keep the name.
 // Deck editor Sort and Deck status choices, remembered per device (Discord 2026-11-10).
 // Solo and Tag share them. The type tab and the search box still reset after each duel; the reset button
 // puts Sort and Deck status back to the defaults and remembers that.
 const KEY = 'ygo-deck-sort';
 export const DEFAULT_DECK_SORT = 'Newest',
   DEFAULT_DECK_STATUS = 'First';
+// Valid Deck status filter values; anything else in storage falls back to the default.
 const STATUSES = ['Any', 'In', 'Out', 'First', 'Marked'];
 let saved = null;
 function read() {

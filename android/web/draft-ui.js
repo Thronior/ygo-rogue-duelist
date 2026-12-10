@@ -1,3 +1,7 @@
+// Draft Duels (online, 2 or 4 players): the screens and the client side of the rooms Worker's DraftRegistry. Imported by mobile.js.
+// It extends CollectorUI (collector-ui.js), which supplies the room hub link, duels, the clock and the shared window helpers.
+// The screen is chosen by this.mode (characters, join, waiting, picking, decided, editor, result, siding, paused, reconnect, duel);
+// the room itself has room.phase (waiting, drafting, picking, decided, siding, duel, complete).
 import { clearDuelEmotes } from './duel-emotes.js';
 import { roomCodeControl } from './room-code.js';
 import { draftCharacterSelect, draftBlocked, draftCharacterOpen } from './draft-character-select.js';
@@ -38,6 +42,7 @@ import { syncOnlineChat, chatSlot } from './online-chat.js';
 import { draftStarter, loadoutStarter, STARTER_RANDOM, STARTER_RANDOM_POOL } from './draft-starters.js';
 import { QuickMatch } from './quick-match.js';
 // The deck editor works like solo and Tag (Discord 2026-11-13): same sorts, Deck status, split view and ATK/DEF.
+// DECK_SEARCH: the key under which the deck editor's card search is remembered (card-search.js).
 const DRAFT_DECK_SORTS = ['Newest', 'Default', 'Name', 'Type', 'Attribute', 'ATK', 'DEF', 'Level', 'Oldest'],
   DECK_SEARCH = 'online-draft-deck';
 const esc = s =>
@@ -45,6 +50,7 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Small helper for the buttons of this screen: data-collector="<action>" is routed to DraftUI.action().
 const button = (label, action, attrs = '') => `<button data-collector="${action}" ${attrs}>${label}</button>`;
 // Draft loop (rooms Worker DraftRegistry, 2026-11-13): duel → Draft Screen → boosters → deck editor → next duel.
 // `draft:2` asks the Worker for loop rules; rooms of older clients keep best of three. `draft:3` (2026-11-15) also
@@ -55,10 +61,14 @@ const button = (label, action, attrs = '') => `<button data-collector="${action}
 // last choice is kept in localStorage (TEAM_KEY).
 // `draft:6` (2026-12-01) knows "Starter relics" rooms (room.starterRelics): when the draft starts the Worker adds each
 // player's starter relic to room.relics (draft-starters.js). An older Worker ignores the option; the room then has none.
+// DRAFT_PROTOCOL is sent as `draft` with every request (see the list above). localStorage keys (kept as the player's settings, keep the names):
+// NO_RELICS_KEY and STARTER_KEY remember the host options "No relics" and "Starter relics", TEAM_KEY the "2v2" option.
 const DRAFT_PROTOCOL = 6,
   NO_RELICS_KEY = 'ygo-draft-no-relics',
   TEAM_KEY = 'ygo-draft-2v2-host',
   STARTER_KEY = 'ygo-draft-starter-relics';
+// this.duelist is this player's saved record { id, token, character, variant, name, pool, deck, draftDeck, packs, packIds, ... };
+// it is kept in localStorage under this.storageKey so a closed game can reconnect to the room.
 export class DraftUI extends CollectorUI {
   constructor(options) {
     super({ ...options, validateDeck: validateDraftDeck });
@@ -102,10 +112,12 @@ export class DraftUI extends CollectorUI {
       throw Error('Unsupported draft operation.');
     };
   }
+  // Smallest Main Deck allowed this round (the room says; 40 outside the draft loop).
   minDeck() {
     return this.room?.loop ? this.room.minDeck || 40 : 40;
   }
   // Random Packs draw their pictures first (hat), so the pack screen's closer arrives as a promise.
+  // openPacks() may return a function that closes the pack screen, or a promise of one; this keeps this.closePacks usable meanwhile.
   packCloser(result) {
     if (typeof result?.then !== 'function') return result;
     const wait = () => {};
@@ -117,6 +129,7 @@ export class DraftUI extends CollectorUI {
     return wait;
   }
   // Random Pack cards follow the Worker's rule: one copy each, from this seat's own boosters.
+  // Random Pack copies this seat may use (validateDraftDeck needs it), or null before a seat is known.
   randomOk() {
     const seat = this.seat ?? -1,
       count = this.room?.players?.[seat]?.random?.length || 0;
@@ -124,15 +137,18 @@ export class DraftUI extends CollectorUI {
   }
   // Second loadout (2026-11-16): unlocked like in solo and Tag (Challenge LVL 2 or LVL -1); Randomizer included.
   // Copycat starts on its Randomizer, the only loadout Draft allows for it.
+  // Which loadout (0 first, 1 second) the player picked for a character; 0 while the second loadout is locked.
   variantFor(character) {
     const c = this.content.characters[character];
     return c?.alternate && alternateUnlocked(this.profile, character)
       ? (this.variants?.[character] ?? (c.copycat ? 1 : 0))
       : 0;
   }
+  // Stores this.duelist in localStorage so the room can be rejoined.
   save() {
     localStorage.setItem(this.storageKey, JSON.stringify(this.duelist));
   }
+  // Leaves any room and goes back to the character select, dropping the saved session and every timer.
   resetSelection() {
     this.closeHub();
     this.duelLog = null;
@@ -159,6 +175,7 @@ export class DraftUI extends CollectorUI {
     this.onView(this.view);
     this.render();
   }
+  // True when both (all four) players are connected: all seated and each seen by the Worker within the last 15 seconds.
   paired(room = this.room, now = Date.now() + (this.serverOffset || 0)) {
     return this.session.connected && room?.players.length === roomSize(room) && room.seen?.every(t => now - t < 15000);
   }
@@ -169,6 +186,7 @@ export class DraftUI extends CollectorUI {
   partnerSeat(r = this.room) {
     return r?.size === 4 ? teamSeats(r, this.myTeam(r)).find(s => s !== this.seat) : null;
   }
+  // Relics drafted by every member of a team, without duplicates.
   teamRelics(r, team) {
     return [...new Set(teamSeats(r, team).flatMap(s => r.relics?.[s] || []))];
   }
@@ -176,9 +194,11 @@ export class DraftUI extends CollectorUI {
   // 2v2 lobby (user, 2026-11-26): four slots, the first two always Team A and the last two Team B. Until the draft starts
   // the host drags a player from one slot to another (or taps one slot, then another); whoever is there, or the open
   // seat, takes the first slot. Everyone else sees the same slots.
+  // Only the host (seat 0) of a 2v2 room can rearrange the slots, and only before the draft starts.
   canArrange(r = this.room) {
     return r?.size === 4 && r.phase === 'waiting' && this.seat === 0;
   }
+  // The four 2v2 slots: Team A is slots 0-1, Team B slots 2-3. r.slots[k] is the seat sitting in slot k (null for an open seat).
   teamSlots(r, drafting) {
     const slots = r.slots || [0, 1, 2, 3],
       host = this.canArrange(r),
@@ -199,6 +219,7 @@ export class DraftUI extends CollectorUI {
   }
   // Dragging a slot card: a copy follows the pointer and the slot under it lights up. Dropping on another slot moves
   // the player there; a press without movement is a tap (action 'slot'). One listener set on the root, like installHold.
+  // Called once per page root; the listener finds the current DraftUI through root.draftOwner so a new DraftUI reuses it.
   installSlotDrag() {
     const root = this.root;
     if (!root) return;
@@ -277,11 +298,14 @@ export class DraftUI extends CollectorUI {
     });
   }
   // How a seat reads from here: you, your partner, or an opponent (by name in 2v2).
+  // Who seat `i` is.
   who(i, r = this.room) {
     if (i === this.seat) return 'You';
     if (r?.size !== 4) return 'Your opponent';
     return (teamOf(r, i) === this.myTeam(r) ? 'Your partner' : r.players[i]?.name) || 'An opponent';
   }
+  // Starts or resumes: reads the saved duelist, asks the Worker (poll) whether the room still exists and rebuilds the screen.
+  // A 400 answer means the room is gone; other errors show the Retry screen (a 426 means the client is too old).
   async initialize() {
     const config = await fetch('./multiplayer-config.json').then(r => r.json());
     this.endpoint = config.signalingUrl.replace(/\/$/, '');
@@ -317,6 +341,8 @@ export class DraftUI extends CollectorUI {
       this.restoring = false;
     }
   }
+  // POST to <rooms Worker>/v2/draft/<op> with the duelist's id and token, the game version, net 3 and the draft protocol. BigInt values are
+  // sent as { __bigint }. Returns the JSON answer; errors carry .status.
   async api(op, body = {}) {
     const response = await fetch(`${this.endpoint}/v2/draft/${op}`, {
       method: 'POST',
@@ -343,6 +369,7 @@ export class DraftUI extends CollectorUI {
     }
     return result;
   }
+  // Merges the Worker's copy of this player's record (pool, packs, ...) into this.duelist and saves it.
   async sync(result) {
     this.duelist = { ...this.duelist, ...result.record };
     await this.addRandomCards(result);
@@ -388,6 +415,7 @@ export class DraftUI extends CollectorUI {
     this.duelist.packs = packs;
   }
   // Each draft round has its own boosters, so "already opened" is remembered per round.
+  // Key for "boosters of this round already opened".
   packsKey(r = this.room) {
     return r.loop ? `${r.code}:${r.round || 0}` : r.code;
   }
@@ -418,6 +446,7 @@ export class DraftUI extends CollectorUI {
       seed: r.seed
     });
   }
+  // This side's relics for the duel screen (a 2v2 team shares both partners').
   duelRelics(r) {
     return r.loop ? (r.size === 4 ? this.teamRelics(r, this.myTeam(r)) : [...(r.relics?.[this.seat] || [])]) : [];
   }
@@ -429,6 +458,8 @@ export class DraftUI extends CollectorUI {
         : [...(r.relics?.[1 - this.seat] || [])]
       : [];
   }
+  // Handles every Worker answer { room, seat, record, now }: stores the room, links the hub, and shows the screen that fits room.phase.
+  // result.now is the Worker clock, used (serverOffset) to judge who is connected.
   async accept(result) {
     if (!this.alive) return;
     if (
@@ -526,6 +557,7 @@ export class DraftUI extends CollectorUI {
     }
     await super.accept(result);
   }
+  // Wraps a screen body in the page frame with the Back button and chat slot.
   page(body) {
     this.root.innerHTML = `<div class="collector-page draft-pvp"><header><h1>Draft Duels</h1>${chatSlot()}${button('Back', 'back')}</header><div class="collector-content">${this.status ? `<p role="status">${esc(this.status)}</p>` : ''}${body}</div></div>`;
   }
@@ -534,9 +566,11 @@ export class DraftUI extends CollectorUI {
     const a = this.content.artifacts[key];
     return a ? `${a[0]}: ${a[2] || ''}` : key;
   }
+  // Opens the relic card window.
   inspectRelic(key) {
     if (this.content.artifacts[key]) this.dialog('', relicCard(this.content, key));
   }
+  // Opens details of a relic or pack offer.
   inspectOffer(kind, value) {
     if (kind === 'relic') this.inspectRelic(value);
     else if (this.inspectPack) this.inspectPack(value);
@@ -598,6 +632,7 @@ export class DraftUI extends CollectorUI {
       ui.inspectOffer(el.dataset.kind, el.dataset.draftInspect);
     });
   }
+  // Small relic button; tapping inspects it.
   relicIcon(k) {
     const a = this.content.artifacts[k],
       info = this.content.artifactInfo[k];
@@ -605,15 +640,18 @@ export class DraftUI extends CollectorUI {
       ? `<button class="draft-owned-relic" data-collector="inspect-relic" data-relic="${esc(k)}" title="${esc(this.relicTip(k))}" aria-label="${esc(a[0])}">${relicArtwork(relicImage(info?.art))}</button>`
       : '';
   }
+  // The relics a seat drafted so far.
   relicIcons(seat) {
     return (this.room.relics?.[seat] || []).map(k => this.relicIcon(k)).join('');
   }
   // Starter relics rooms (2026-12-01): the relic a loadout brings (draft-starters.js), shown before the draft starts; then
   // the Worker's room.starters (Ryou Bakura's random one is drawn there). A random starter shows as "?".
+  // The starter relic key for a character and loadout, or null.
   starterKey(character, variant = 0) {
     const c = this.content.characters[character];
     return c ? draftStarter(character, variant === 1 ? 1 : 0, loadoutStarter(c, variant === 1 ? 1 : 0)) : null;
   }
+  // The starter relic of a seat: the Worker's room.starters once set, else the character's own.
   seatStarter(r, i) {
     const p = r.players[i];
     return r.starters?.[i] ?? (p ? this.starterKey(p.character, p.variant) : null);
@@ -630,6 +668,7 @@ export class DraftUI extends CollectorUI {
       ? '<button class="draft-owned-relic draft-starter-random" data-collector="starter-random" title="Random starter relic" aria-label="Random starter relic"><b>?</b></button>'
       : this.relicIcon(k);
   }
+  // The seat's starter relic shown in the lobby, when the room has Starter relics.
   starterSet(r, i, still = false) {
     return r.starterRelics && r.players[i]
       ? `<span class="draft-relic-set draft-starter-set">${this.starterIcon(this.seatStarter(r, i), still)}</span>`
@@ -660,12 +699,14 @@ export class DraftUI extends CollectorUI {
     const d = this.duelist?.draftDeck || this.duelist?.deck;
     return !!(d?.main?.length || d?.extra?.length);
   }
+  // Read-only window of the current deck.
   viewDeck() {
     const d = this.duelist?.draftDeck || this.duelist?.deck || { main: [], extra: [] },
       grid = ids =>
         `<div class="cardgrid opponent-deck-grid">${ids.map(id => `<button class="cardbtn" data-inspect="${id}" aria-label="${esc(this.cardById(id)?.name || '')}"><img src="${this.image(id)}" alt="" loading="lazy"></button>`).join('')}</div>`;
     this.dialog('Your deck', `${grid(d.main || [])}${d.extra?.length ? `<h3>Extra Deck</h3>${grid(d.extra)}` : ''}`);
   }
+  // The pick screen: relic offers and pack offers (up to one of each, only the pack in a No relics room). The Worker's room.pickOrder says who picks; r.picks[seat] holds each seat's choice.
   pickingMarkup() {
     const r = this.room,
       me = this.seat,
@@ -722,6 +763,7 @@ export class DraftUI extends CollectorUI {
       noRelics = !!r.noRelics;
     return `<section class="draft-pick-screen"><div class="draft-pick-head"><h2>Draft ${r.round}</h2>${this.standing()}<span class="draft-min"><span>First to ${r.target} wins</span> · <span>Deck ${Math.min(40, 20 + 10 * r.round)}+</span>${noRelics ? ' · <span>No relics</span>' : ''}</span>${this.hasDeck() ? button('View deck', 'view-deck', 'class="draft-view-deck"') : ''}</div><div class="draft-offers">${noRelics ? '' : `<div class="draft-offer-group"><h3>Relics</h3><div class="draft-offer-row">${o.relics.map(relic).join('')}</div></div>`}<div class="draft-offer-group"><h3>Character packs</h3><div class="draft-offer-row">${o.packs.map(pack).join('')}</div></div></div>${button(label, 'confirm-pick', `class="draft-confirm start-run" ${!mine || (!noRelics && c.relic === undefined) || c.pack === undefined || !this.paired() ? 'disabled' : ''}`)}</section>`;
   }
+  // The match is decided: shows who won and the continue vote (room.continueVotes).
   decidedMarkup() {
     const r = this.room,
       won = r.winner === this.myTeam(r),
@@ -733,6 +775,7 @@ export class DraftUI extends CollectorUI {
     }
     return `<section class="collector-result draft-decided ${won ? 'triumph' : ''}"><h2>${won ? 'Match won!' : 'Match lost'}</h2>${this.standing()}<p>${won ? 'You' : 'Your opponent'} reached ${r.target} wins first.</p><p>Keep playing? If you both agree, the goal becomes ${r.target + 3} wins and the drafts go on.</p><p role="status">${voted ? 'You want to continue. Waiting for your opponent…' : votes[1 - this.seat] ? 'Your opponent wants to continue!' : ''}</p>${button(voted ? 'Waiting…' : `Continue to ${r.target + 3} wins`, 'continue-match', `class="start-run" ${voted || !this.paired() ? 'disabled' : ''}`)}${button('End match', 'end-match')}</section>`;
   }
+  // Draws the screen for this.mode. Modes not handled here (characters aside) fall through to CollectorUI.render().
   render() {
     syncOnlineChat(this);
     if (!this.alive || this.mode === 'duel') return;
@@ -899,6 +942,7 @@ export class DraftUI extends CollectorUI {
     });
     this.quick.start();
   }
+  // Closes the pack screen and the resize listener on top of CollectorUI.destroy().
   destroy() {
     super.destroy();
     this.closePacks?.();
@@ -906,6 +950,7 @@ export class DraftUI extends CollectorUI {
     if (this.onResize) window.removeEventListener('resize', this.onResize);
   }
   // Deck as pool indices (the pool can hold several copies of one card); the saved deck stays card IDs.
+  // this.picked: pool indexes in the deck.
   pickedFromDeck() {
     const deck = this.duelist.draftDeck || this.duelist.deck || { main: [], extra: [] },
       used = new Set(),
@@ -919,6 +964,7 @@ export class DraftUI extends CollectorUI {
     }
     return picked;
   }
+  // Converts this.picked into a deck object. Fusion Monsters (type bit 64, EDOPro TYPE_FUSION) go to the Extra Deck.
   deckFromPicked() {
     const pool = this.duelist.pool,
       card = id => this.cardById(id),
@@ -929,19 +975,23 @@ export class DraftUI extends CollectorUI {
       extra: ids.filter(id => card(id)?.data.type & 64)
     };
   }
+  // Card lookup by id (index built on first use).
   cardById(id) {
     this.cardIndex ??= new Map(this.content.cards.map(c => [c.id, c]));
     return this.cardIndex.get(id);
   }
+  // The "run" object the shared deck editor expects: the pool, the relics in play, and where this round's new cards start (for the NEW marker).
   deckRun() {
     const pool = this.duelist.pool,
       r = this.room,
       fresh = r?.loop && r.round > 0 ? pool.length - (this.duelist.packs || []).flat().length : pool.length;
     return { pool, artifacts: this.duelRelics(r || {}), curses: [], challenge_level: 0, new_cards_from: fresh };
   }
+  // Redraws the editor when the window width crosses the split-view threshold.
   checkDeckSplit() {
     if (updateDeckSplit(this, this.root.querySelector('.draft-online-scroll'))) this.renderEditor();
   }
+  // The deck editor between duels (shared pieces in deck-editor-view.js).
   renderEditor() {
     const pool = this.duelist.pool,
       picked = (this.picked ||= this.pickedFromDeck()),
@@ -978,6 +1028,7 @@ export class DraftUI extends CollectorUI {
     deckReadyFeedback(this.root, main, min, this);
     this.checkDeckSplit();
   }
+  // Adds or removes one pool card. Limits: three copies of a name (Random Pack cards exempt), Fusion Deck 0-15, Main Deck up to 60.
   toggleCard(i) {
     const pool = this.duelist.pool,
       lookup = id => this.cardById(id),
@@ -997,11 +1048,15 @@ export class DraftUI extends CollectorUI {
     }
     this.saveDeck();
   }
+  // Stores the edited deck as the draft deck.
   saveDeck() {
     this.draft = this.deckFromPicked();
     this.duelist.draftDeck = structuredClone(this.draft);
     this.save();
   }
+  // Every data-collector button lands here. Guards first (both players must be connected, the draft must be running), then the
+  // editor actions, the host options, character select, Quick Match, host/join, packs, picking, match end and leaving.
+  // Unknown actions go to CollectorUI.action().
   async action(action, el = { dataset: {} }) {
     if (action === 'view-deck') {
       this.viewDeck();

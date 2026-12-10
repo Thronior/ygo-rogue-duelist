@@ -1,8 +1,11 @@
+// Imported by mobile.js, which shows hotkeysPane() in Settings and passes hotkey-* button actions to hotkeyAction().
+// The key map itself (defaults, saved overrides, conflicts) lives in hotkeys.js.
 // Settings > Hotkeys (user, 2026-11-24): every action of the keymap (hotkeys.js) with its two keys. Click a key, then
 // press the new one: Esc cancels, Delete clears it, and a key another action already uses swaps over to it.
 import * as hk from './hotkeys.js';
 const esc = s =>
   String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// DEFAULTS: the built-in map, to tell which actions were changed (and enable "Reset All").
 const DEFAULTS = hk.resolve(null);
 const isDefault = (map, id) => map[id].every((k, i) => k === DEFAULTS[id][i]);
 // Single characters and arrows are never run through the translator (a "P" key is not a word).
@@ -11,6 +14,8 @@ const keyText = key => {
   return [...label].length === 1 || !key ? `<span data-no-i18n>${esc(label)}</span>` : esc(label);
 };
 
+// HTML for the Hotkeys page. Each action row has two key buttons (data-do="hotkey-bind", data-action, data-slot 0 or 1);
+// an action whose first slot is `fixed` (Back) cannot be rebound there. A key shared by two actions is flagged on both rows.
 export function hotkeysPane() {
   const map = hk.current(),
     clashes = hk.conflicts(map);
@@ -38,6 +43,8 @@ export function hotkeysPane() {
 }
 
 // Settings actions. deps: settings (the live settings object), save(), render(), toast(text).
+// Handles the data-do values hotkey-bind, hotkey-reset and hotkey-reset-all. Returns true when the action was one of these.
+// Changes are stored as overrides in settings.hotkeys (saved with the settings, keep that name).
 export function hotkeyAction(name, el, { settings, save, render, toast }) {
   const apply = map => {
     settings.hotkeys = hk.overrides(map);

@@ -1,5 +1,9 @@
+// Syncs progress between the player's linked devices through the rooms Worker (/progress/* endpoints); used by mobile.js.
+// `backend` is the Python bridge: device-sync-read / -link / -unlink / -merge commands.
 import { quotaExhausted, pauseForQuota, clearQuotaPause } from './quota-pause.js';
+// localStorage: the last sync result {at, error}, shown in Settings. Keep the name.
 const STATUS_KEY = 'ygo-device-sync-status';
+// Last sync result or null.
 export function syncStatus() {
   try {
     return JSON.parse(localStorage.getItem(STATUS_KEY) || 'null');
@@ -12,6 +16,7 @@ function saveStatus(value) {
     localStorage.setItem(STATUS_KEY, JSON.stringify(value));
   } catch {}
 }
+// op is one of create, join, sync, unlink or status; calls are queued so they never overlap.
 export class DeviceSync {
   // afterSync(link, op): runs after every successful create/join/sync with this device's link (mobile.js: Shadow Betting's save,
   // idle-bets-link.js). Its failure never fails the unlock sync. link: this device's link once known, null when not linked.
@@ -33,6 +38,7 @@ export class DeviceSync {
       );
     return job;
   }
+  // One device-sync call: reads local progress, posts it to the Worker, merges what comes back. Returns {linked, ...}.
   async request(op, code) {
     const local = await this.backend('device-sync-read');
     this.linked = !!local.link.group;

@@ -28,22 +28,28 @@ import { explainOnlineError } from './online-status.js';
 import { setChatPlace, syncOnlineChat, chatSlot, receiveChatFrame } from './online-chat.js';
 import { CHAT_HISTORY, hubChatSender } from './chat-core.js';
 // A duel's seed may be an array or hold BigInts: compared by value.
+// (Used to tell whether a duel start is the same duel as the one already being replayed.)
 const keyOf = v => (v == null ? null : JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? String(x) : x)));
+// Escapes text for the HTML below.
 const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 // The spectator understands every Draft room (draft-ui.js DRAFT_PROTOCOL).
+// NEED_EVERY: at most one "need" (ask the host for a fresh view) every 5 s. FINISH_WAIT: ms to let the last blows of a
+// finished duel play before showing the between-duels screen.
 const DRAFT_PROTOCOL = 6,
   NEED_EVERY = 5000,
   FINISH_WAIT = 15000;
+// Messages shown to a spectator who cannot watch (WATCH_FULL also when the hub closes with code 4001).
 export const WATCH_FULL = 'This room already has the most spectators it can take. Try again later.';
 export const WATCH_MISMATCH =
   'This room runs a different version of the game or different mods, so it cannot be watched here. Update or refresh the game, then try again.';
 export const WATCH_ENDED = 'This match has ended.';
 const TITLES = { tag: 'Tag Duels', draft: 'Draft Duels', collector: 'Ultimate Collector' };
 // What the players are doing between duels, by room phase.
+// Status text by room phase (shown between duels).
 const TAG_PHASES = {
   lobby: 'The players are in the lobby.',
   shop: 'The players are in the shop.',
@@ -60,6 +66,8 @@ const MATCH_PHASES = {
   complete: WATCH_ENDED
 };
 
+// Created by mobile.js when the player joins a full room or presses Watch. Tag spectators replay the host's steps;
+// Draft/Collector spectators replay the players' answers from the match hub.
 export class SpectateUI {
   // kind: 'tag', 'draft' or 'collector'. ticket: the join's answer when there was one (Tag {watch}, Draft/Collector
   // {key,room}); without it, the room list's Watch asks for one.
@@ -127,11 +135,13 @@ export class SpectateUI {
     setChatPlace(null);
   }
   // duelFactory: tests hand in their engine data; the game loads it like TagSession does.
+  // A fresh Tag duel engine for the replay.
   newDuel() {
     return this.duelFactory
       ? this.duelFactory()
       : new TagDuel([...this.content.cards, ...this.content.tokenCards]).init();
   }
+  // Runs jobs one after another (messages arrive faster than the engine can replay them); a failure shows its text as status.
   enqueue(job) {
     const next = this.queue.then(() => (this.alive ? job() : undefined));
     this.queue = next.catch(async error => {
@@ -142,9 +152,11 @@ export class SpectateUI {
     });
     return next;
   }
+  // Starts watching. Returns a promise that settles when the room connection is set up.
   init() {
     return this.enqueue(() => this.start());
   }
+  // Finds the service address, gets a watch ticket if needed, and joins the hub.
   async start() {
     if (!this.endpoint) {
       const config = await fetch('./multiplayer-config.json').then(r => r.json());
@@ -185,6 +197,7 @@ export class SpectateUI {
     if (!result.spectate) throw Error('Room unavailable.');
     return result.spectate;
   }
+  // Opens the hub socket with the ticket key as a WebSocket subprotocol ("watch.<key>"; never a seat).
   connect() {
     const path = this.kind === 'tag' ? '/v3/hub' : `/v3/${this.kind}/hub`;
     this.hub = new HubSocket(
@@ -208,10 +221,12 @@ export class SpectateUI {
     );
     this.hub.start();
   }
+  // Closes the hub socket (the screen itself stays until destroy).
   stop() {
     this.hub?.stop();
     this.hub = null;
   }
+  // One hub message: the "watch-full" notice is common, the rest is handled by the room kind.
   message(text) {
     let m;
     try {
@@ -232,6 +247,7 @@ export class SpectateUI {
   }
 
   // ---- Tag ----
+  // Tag hub messages: chat, the host's online state, and watch frames ("view" = the whole state, "step" = one answer).
   tagMessage(m) {
     if (m.hub === 'chat') {
       this.chatLine(m);
@@ -251,11 +267,14 @@ export class SpectateUI {
       this.enqueue(() => this.tagFrame(frame));
     }
   }
+  // Asks the host to send the view again (rate-limited).
   need() {
     if (Date.now() - (this.neededAt || 0) < NEED_EVERY) return;
     this.neededAt = Date.now();
     this.hub?.send('need');
   }
+  // A "view" frame starts or resyncs the replay (it is checked against our game build, mods and content first: a mismatch
+  // cannot be watched); a "step" frame i must be exactly the next one, else we ask for a fresh view.
   async tagFrame(f) {
     if (f.kind === 'view') {
       if (
@@ -306,6 +325,7 @@ export class SpectateUI {
       this.schedulePresent();
     }
   }
+  // Builds a new engine for the duel `config` ({seed, responses, ...}) and replays all steps so far.
   async startTagEngine(config) {
     this.engine?.destroy();
     this.engine = null;
@@ -323,6 +343,7 @@ export class SpectateUI {
     for (const entry of config.responses || []) this.applyEntry(entry);
     engine.visuals = [];
   }
+  // Applies one logged step: an admin action, or a player's response (seat null = the one acting by the rules).
   applyEntry(entry) {
     const e = this.engine;
     if (!entry || typeof entry !== 'object') throw Error('Invalid step.');
@@ -346,6 +367,7 @@ export class SpectateUI {
   }
 
   // ---- Draft and Ultimate Collector ----
+  // Draft/Collector hub messages: t = presence, room, emote, admin, chat, sync (the players' answers).
   matchMessage(m) {
     if (m.t === 'presence') {
       this.online = Array.isArray(m.online) ? m.online : this.online;
@@ -398,6 +420,7 @@ export class SpectateUI {
       }
     }
   }
+  // Tells a Draft/Collector hub which game we follow and how many events we already hold, so it sends only the rest.
   hello() {
     this.hub?.send(JSON.stringify({ t: 'hello', game: this.room?.game, after: this.events.length }));
   }
@@ -601,6 +624,7 @@ export class SpectateUI {
     if (this.kind === 'tag') return (this.view?.characters || []).map(id => this.content.characters?.[id]?.name || '');
     return (this.room?.players || []).map(p => p?.name || this.content.characters?.[p?.character]?.name || '');
   }
+  // True while the duel screen is shown.
   inDuel() {
     return this.view?.phase === 'duel';
   }
@@ -614,6 +638,7 @@ export class SpectateUI {
     this.badge(true);
     this.schedulePresent();
   }
+  // Queues one present() after new steps arrive, however many arrive together.
   schedulePresent() {
     if (this.presentDue) return;
     this.presentDue = true;
@@ -693,6 +718,7 @@ export class SpectateUI {
       offline: Array.isArray(this.online) && this.online[seat] === false
     }));
   }
+  // Draws the between-duels screen (players, their state, Leave); during a duel mobile.js draws the board instead.
   render() {
     syncOnlineChat(this);
     if (!this.alive || this.inDuel()) return;
@@ -724,11 +750,13 @@ export class SpectateUI {
   action(name) {
     if (name === 'exit' || name === 'back') return this.leave();
   }
+  // Leave button: stop watching and return to the menu.
   async leave() {
     if (!this.alive) return;
     this.destroy();
     await this.onExit();
   }
+  // Removes listeners and the hub socket.
   destroy() {
     this.alive = false;
     setChatPlace(null);

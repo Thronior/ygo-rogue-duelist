@@ -3,8 +3,11 @@
 // when the editor opens, so a tap lights the copy that was tapped, and the deck is rebuilt from the zones on each change.
 // Sections: 'deck' (Main + Fusion, like solo's one deck with its Extra Deck tab) and 'side'. While siding the grid shows
 // every card of the match decks: selected = in the Main or Fusion Deck, the rest is the Side Deck.
+// Main and Fusion (extra) copies count as "in the deck"; side copies do not.
 const inDeck = zone => zone === 'main' || zone === 'extra';
 
+// Gives each pool copy its zone ('main', 'extra', 'side' or null) from a saved deck of card ids; the first free copy
+// of an id takes the slot.
 export function zonesFor(pool, deck) {
   const free = new Map();
   pool.forEach((id, i) => {
@@ -21,6 +24,7 @@ export function zonesFor(pool, deck) {
   return zones;
 }
 
+// The inverse of zonesFor: the deck {main, side, extra} of card ids rebuilt from the zones.
 export function deckFromZones(pool, zones) {
   const deck = { main: [], side: [], extra: [] };
   zones.forEach((zone, i) => {

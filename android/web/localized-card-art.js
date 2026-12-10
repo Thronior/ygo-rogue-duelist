@@ -3,12 +3,15 @@
 // and written again, the way randomized-card-art.js redraws a randomized card. Art, stars, Attribute, ATK/DEF stay.
 // Positions are fractions of the card (measured on the 288x420 game scans). Text is measured once at 100px and then
 // scaled, so finding the size that fits costs arithmetic instead of a measureText pass per try.
+// Used by localized-cards.js (which caches the pictures); drawLocalizedCard is the only export.
+// Boxes are [x0, y0, x1, y1] fractions of the card unless noted.
 const NAME = [0.062, 0.043, 0.828, 0.1068];
 const NAME_RTL = [0.062, 0.043, 0.938, 0.1068]; // the Arabic name fills the whole name box, not only its left part
 const TEXT = [0.072, 0.752, 0.928, 0.905]; // monster text box, above the ATK/DEF line
 const TEXT_ST = [0.072, 0.752, 0.928, 0.94];
 const ST_LINE = [0.4, 0.122, 0.935, 0.168]; // "[Spell Card ●]" under the name
 const ICON = [0.851, 0.144, 0.0215]; // that line's sub-type icon: centre x, centre y, radius (of width)
+// Right edge of the "]" in the Spell/Trap line (fraction of width).
 const BRACKET_RIGHT = 0.903;
 const INK = '#16110c';
 
@@ -20,6 +23,7 @@ const CJK_FONT = {
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
   ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
 };
+// Arabic is drawn right-to-left with its own font list.
 const ARABIC_FONT = '"Noto Naskh Arabic","Noto Sans Arabic",Tahoma,sans-serif';
 // The card typefaces (user, 2026-12-10; @font-face in mobile.css, files in assets/fonts/YGO-card-fonts.txt), in front
 // of the fonts above, which stay as fallback for characters they lack. Chinese and Arabic keep their own lists.
@@ -36,23 +40,28 @@ const CARD_FACES = {
   ja: { name: '"YGO JA Name"', text: '"YGO JA Text"', type: '"YGO JA Text"', nameScale: 1.2 },
   ko: { name: '"YGO KO Name"', text: '"YGO KO Text"', type: '"YGO KO Type"', nameScale: 1.2 }
 };
+// A font stack with the card face first and the fallback fonts after it.
 const stack = (face, base) => (face ? `${face},${base}` : base);
+// Whether that font family has finished loading (document.fonts.check says true for unknown families).
 const faceLoaded = family =>
   !!family &&
   [...(globalThis.document?.fonts || [])].some(
     f => f.status === 'loaded' && f.family.replace(/"/g, '') === family.replace(/"/g, '')
   );
 
+// Median colour of a region (sampled every 4th pixel).
 function median(ctx, x, y, w, h) {
   const d = ctx.getImageData(x, y, w, h).data,
     ch = [[], [], []];
   for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) ch[k].push(d[i + k]);
   return ch.map(v => v.sort((a, b) => a - b)[v.length >> 1]);
 }
+// The colour a box should be painted with to hide what is printed in it: its median.
 const colourOf = (ctx, W, H, [x0, y0, x1, y1]) => {
   const [r, g, b] = median(ctx, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
   return `rgb(${r},${g},${b})`;
 };
+// Paints a box with its own median colour.
 function fill(ctx, W, H, box) {
   ctx.fillStyle = colourOf(ctx, W, H, box);
   ctx.fillRect(box[0] * W, box[1] * H, (box[2] - box[0]) * W, (box[3] - box[1]) * H);
@@ -91,6 +100,7 @@ function squeezed(ctx, text, x, y, max, { right = false, stroke = 0 } = {}) {
 }
 
 // Text broken into paragraphs of pieces (words, or characters for ja/zh) with their width at 100px.
+// Pieces are measured once at the 100px font set by the caller, then scaled by breakLines.
 function measure(ctx, text, charWrap) {
   const widths = new Map(),
     width = s => {
@@ -148,6 +158,7 @@ function breakLines({ space, paras }, k, width, charWrap) {
   }
   return lines;
 }
+// Draws wrapped lines, spreading the words to justify each line (not paragraph ends, not lines that would get huge gaps).
 function drawLines(ctx, lines, k, x, y, lh, width, charWrap, space) {
   lines.forEach((line, i) => {
     const { pieces } = line,
@@ -216,6 +227,7 @@ function drawRtlLines(ctx, lines, size, right, top, lh) {
 
 // info: {name, desc, line, kind: 'monster'|'spell'|'trap', flavor, icon}; lang: 'fr', 'ja', ...
 // fonts: {name, text} CSS families for Latin scripts. Returns the canvas.
+// Draws the localized card into `canvas` from the English `scan` picture. `scale` multiplies the scan size.
 export function drawLocalizedCard(
   canvas,
   scan,

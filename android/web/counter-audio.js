@@ -1,4 +1,6 @@
 import { balancedVolume, bufferedEffects } from './audio-balance.js';
+// Sounds for the coin, LP and stat counters that tick up and down on screen. Imported by mobile.js,
+// presentation-polish.js, tag-ui.js and ui-sounds.js.
 // One preloaded voice per sound; counter ticks never switch sources or reload decoders.
 const voices = new Map(
   ['coins', 'lp-heal', 'lp-damage', 'stat-boost', 'stat-nerf'].map(kind => {
@@ -10,6 +12,7 @@ const voices = new Map(
 const purchaseVoice = new Audio('assets/sfx/purchase.mp3');
 purchaseVoice.preload = 'auto';
 let purchaseEffects = null;
+// Plays the shop purchase sound (Web Audio when available, otherwise an <audio> element). Silent when muted or hidden.
 export function purchaseCoins() {
   const gain = volume();
   if (!gain || document.hidden) return;
@@ -22,21 +25,26 @@ export function purchaseCoins() {
   balancedVolume(purchaseVoice, gain, 0.65);
   purchaseVoice.play().catch(() => {});
 }
+// Stops the purchase sound at once.
 export function stopPurchaseCoins() {
   purchaseEffects?.stopAll();
   purchaseVoice.pause();
 }
+// Last tick time per sound kind, used to rate-limit ticks.
 const last = new Map();
 let volume = () => 0;
+// mobile.js passes a function that returns the current effects volume (0 = muted).
 export function configureCounterAudio(readVolume) {
   volume = readVolume;
   if (!purchaseEffects && (globalThis.AudioContext || globalThis.webkitAudioContext))
     purchaseEffects = bufferedEffects({ purchase: 'assets/sfx/purchase.mp3' }, () => volume());
 }
+// Silences every counter voice and forgets the tick times.
 export function stopCounterAudio() {
   for (const a of voices.values()) a.pause();
   last.clear();
 }
+// One tick of a counting number; kind is coins, lp-heal, lp-damage, stat-boost or stat-nerf. At most one every 78 ms.
 export function counterTick(kind) {
   const gain = volume();
   if (!gain || document.hidden) return;
@@ -50,6 +58,7 @@ export function counterTick(kind) {
   balancedVolume(a, gain, 0.24);
   a.play().catch(() => {});
 }
+// Stop everything when the app goes to the background.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     stopCounterAudio();

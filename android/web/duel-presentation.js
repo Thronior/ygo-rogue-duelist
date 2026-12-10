@@ -1,3 +1,6 @@
+// Duel-screen decisions that do not draw anything themselves: whether a chain window should ask the player (the
+// "Chain" setting), which chain answers are automatic, the live card stats shown for a card, the coin/dice start
+// button and the "waiting for partner" overlay. Used by mobile.js and idle-bets-play.js; several tests import it.
 import {
   OcgHintTiming as Timing,
   OcgMessageType as Message,
@@ -8,7 +11,10 @@ import { wheelMarkup } from './time-wizard-wheel.js';
 // The moments a mod card can ask in on Chain sometimes (cards/cards.json "chain_ask": ["summon", "attack", ...];
 // "chain_ask_turn": "mine" or "theirs" limits them to one player's turns). Timing bits are the core's hint timings
 // for the window; phases are OcgPhase values.
+// Timing and phase numbers are the engine's: OcgHintTiming bit flags, and OcgPhase values (1 Draw, 2 Standby, 4 Main 1,
+// 8 Battle Start, 512 End Phase).
 const ANY_SUMMON = Timing.SUMMON | Timing.SPSUMMON | Timing.FLIPSUMMON;
+// Moment name (as written in a mod card's chain_ask list) -> test (timing bits, current chain, phase, is it my turn).
 export const CHAIN_MOMENTS = {
   any: () => true,
   summon: t => !!(t & ANY_SUMMON),
@@ -30,6 +36,8 @@ export const CHAIN_MOMENTS = {
 };
 // true or false when every choice has its own moments (or one of them matches), null to use the game's rules; with
 // cards of both kinds, the game's rules decide for the others.
+// `m` is the SELECT_CHAIN message. For choices that name chain_ask moments: true if one fits now; false if all such
+// cards were checked and none fit; null if no choice names moments. Other choices fall back to the normal rules.
 function ownChainMoments(m, activeChain, context) {
   let own = 0;
   const rest = [];
@@ -51,6 +59,8 @@ function ownChainMoments(m, activeChain, context) {
   if (!own) return null;
   return rest.length ? chainWindowAllowed({ ...m, selects: rest }, 'sometimes', activeChain, context) : false;
 }
+// Should this chain window be shown to the player? mode is the Chain setting: 'always', 'never' or 'sometimes'.
+// Forced windows always show. `context` supplies card(code), script(code), phase, turnPlayer and attackers.
 export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
   if (m?.forced || mode === 'always') return true;
   if (mode === 'never') return false;
@@ -237,9 +247,11 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
 // A face-down Spell/Trap listed without an effect description is a plain card activation, which is always
 // optional. A forced window lists those beside the mandatory trigger (Cure Mermaid's Standby next to a set
 // Mirror Wall), so the player saw the Trap as forced. With exactly one other entry, that one is mandatory.
+// 0x08 is LOCATION_SZONE. A face-down card (position & 5 is 0) with description '0' is a plain card activation.
 const SZONE = 0x08;
 const optionalActivation = c =>
   c?.location === SZONE && !(Number(c.position) & 5) && String(c.description ?? '') === '0';
+// Index of the one mandatory entry in a forced window, or null when it is not exactly one of several.
 function soleMandatory(m) {
   const left = (m.selects || []).map((c, i) => ({ c, i })).filter(x => !optionalActivation(x.c));
   return left.length === 1 && m.selects.length > 1 ? left[0].i : null;
@@ -249,7 +261,9 @@ function soleMandatory(m) {
 // location 0). They have no place on the board to tap, so they always activate first; the player's own cards
 // come back in the next chain window. Before this a forced Standby relic trigger next to Unity in hand showed only
 // Unity, so the player had to activate it.
+// Index of the first relic trigger entry (no card code, no location), or -1.
 export const relicTriggerIndex = m => (m?.selects || []).findIndex(c => !Number(c?.code) && !Number(c?.location));
+// The answer to give at once when nothing is left to decide, or null when the player must choose.
 export function mandatoryChainResponse(m) {
   if (m?.type !== Message.SELECT_CHAIN) return null;
   const relic = relicTriggerIndex(m);
@@ -266,6 +280,7 @@ export function mandatoryChainResponse(m) {
 // that is not a plain card activation. The core lists a forced window by effect id, mandatory effects first (ocgcore
 // processor.cpp phase and SEGOC windows), so that entry is a mandatory one. With several mandatory triggers the core asks
 // again for the rest, so Cancel keeps resolving them one at a time.
+// What pressing Cancel does in a forced window (see the note above).
 export function forcedCancelResponse(m) {
   const known = mandatoryChainResponse(m);
   if (known) return known;
@@ -281,6 +296,7 @@ export function forcedCancelResponse(m) {
 
 // Only collapse prompts with no timing/order decision left to make. The optional activations of a forced
 // window come back in the next chain window, after the mandatory trigger starts the chain.
+// M and R are the message and response enums; skipOptional answers "no chain" for optional windows. Player 0 only.
 export function automaticChainResponse(m, skipOptional, M, R) {
   if (m?.player !== 0 || m.type !== M.SELECT_CHAIN) return null;
   const relic = relicTriggerIndex(m);
@@ -294,6 +310,7 @@ export function automaticChainResponse(m, skipOptional, M, R) {
   return null;
 }
 
+// Merges the engine's live values (attack, level, Type, Attribute bit masks) over the card's printed data.
 export function liveCardFacts(base, live, cards) {
   const attributes = { 1: 'EARTH', 2: 'WATER', 4: 'FIRE', 8: 'WIND', 16: 'LIGHT', 32: 'DARK', 64: 'DIVINE' };
   const attribute =
@@ -320,6 +337,7 @@ export function liveCardFacts(base, live, cards) {
 }
 
 // The engine already rolled; this only controls presentation, never the result. kind 'wheel' is Time Wizard's coin.
+// Resolves true when the player taps Start, false if the duel moved on (isCurrent() went false) first.
 export function waitForTossStart(field, kind, isCurrent) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -352,6 +370,7 @@ export function waitForTossStart(field, kind, isCurrent) {
   });
 }
 
+// Markup for the "waiting for teammate/opponent" notice in Tag and Ultimate Collector duels, or ''.
 export function collectorResponseOverlay(snapshot, isCollector) {
   if (snapshot?.finished || !snapshot?.tag) return '';
   const tag = snapshot.tag,
@@ -364,6 +383,7 @@ export function collectorResponseOverlay(snapshot, isCollector) {
 
 // True when a hand pick lists every card a reveal showed, so the separate reveal window can be skipped.
 // Amazoness Chain Master reveals the whole hand but picks only monsters, so its reveal is shown.
+// Cards are matched by "controller:location:sequence".
 export function revealInPick(cards, selects = []) {
   const key = c => `${c.controller}:${c.location}:${c.sequence}`,
     listed = new Set(selects.map(key));

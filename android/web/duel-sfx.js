@@ -1,7 +1,10 @@
+// Sound effects for the duel screen (imported by mobile.js): which file plays for each animation cue, where its audible part
+// starts and how long it lasts. Plays through audio-balance.js's decoded buffers, or a simple fallback without Web Audio.
 import { bufferedEffects } from './audio-balance.js';
 // Duel sounds reuse the buffers decoded during startup and may overlap one another.
 // Offsets skip each file's silent lead-in so a sound lands with its animation; caps
 // fade long tails out instead of cutting them (a 200 ms cut left Destroy nearly silent).
+// Sounds stored in assets/sfx/; all others are in sound/ (see duelSoundPath)
 const sfxAssets = new Set(['card-reveal', 'negation', 'rare-shimmer', 'shop-select']);
 const names = [
   'activate',
@@ -25,8 +28,10 @@ const names = [
   'summon',
   ...sfxAssets
 ];
+// Sound file path for a sound name
 export const duelSoundPath = name => (sfxAssets.has(name) ? 'assets/sfx/' : 'sound/') + name + '.wav';
 // Seconds. Measured lead-ins: damage 0.2, destroyed 0.16, draw 0.32, flip 0.26, addcounter 0.24.
+// Per-sound playback: offset = skip the silent lead-in, duration = cut and fade after this long, jitter = random pitch variation
 export const duelSoundProfiles = {
   activate: { duration: 1.6 },
   addcounter: { offset: 0.22, duration: 0.8 },
@@ -49,6 +54,8 @@ export const duelSoundProfiles = {
 export const duelSoundEmphasis = gain => Math.max(0.5, Math.min(1, gain / 0.3));
 
 // What each cue says aloud: [name, gain, {duration, delay, rate}] entries.
+// cue = an animation cue from the duel screen ({kind, ...}); removal = how a moved card left ("destroy", "tribute", ...).
+// Gains are tuned by ear. A move to location 32 (banished) plays flip pitched lower (rate 0.88). delay is in ms.
 export function cueSounds(cue, removal = null) {
   if (!cue) return [];
   if (cue.kind === 'turn') return [['nextturn', 0.25]];
@@ -98,6 +105,7 @@ export function cueSounds(cue, removal = null) {
 
 // volume() reads the Sound slider (0..1). fallback(name,gain,durationMs) plays one
 // sound without Web Audio, where overlap is unavailable.
+// Returns {play, stopAll, cue}. Sounds are skipped while the page is hidden or the volume is 0; stopAll runs when the page hides.
 export function createDuelSounds(volume, fallback = () => {}) {
   const paths = Object.fromEntries(names.map(name => [name, duelSoundPath(name)]));
   const webAudio = !!(globalThis.AudioContext || globalThis.webkitAudioContext),

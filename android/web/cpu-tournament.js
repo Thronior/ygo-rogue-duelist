@@ -4,7 +4,9 @@
 // After all slots have been filled a start tournament button ... view every duel ... until 1 deck wins").
 // A slot is one CPU deck: {id, tier} (tier = index in content.cpuDecks[id]). Duels are played by cpu-viewer.js on the
 // animated duel screen; a draw is played again with a new seed. Kept in memory while Watch CPU duel is open.
+// Bracket sizes offered (powers of two, because it is single elimination).
 export const TOURNAMENT_SIZES = [4, 8, 16, 32];
+// Deck labels of the normal CPU tiers, in tab order; decks with no label use these by tier index.
 const DEFAULT_TIERS = ['Tier 1', 'Tier 2', 'Tier 3', 'Endless'];
 const UC_TAB = 'Ultimate Collector';
 const esc = s =>
@@ -13,10 +15,13 @@ const esc = s =>
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 
+// State: slots (null or {id, tier}), won {'round:match': winning side 0|1}, started, picking (slot being chosen),
+// tab (picker tab), draws (replayed draws), plus fresh/note/celebrate set by cpu-viewer.js for animations.
 export function newTournament(size) {
   if (!TOURNAMENT_SIZES.includes(size)) throw Error('Choose 4, 8, 16 or 32 duelists.');
   return { size, slots: Array(size).fill(null), won: {}, started: false, picking: null, tab: null, draws: 0 };
 }
+// Number of rounds: log2 of the size (4 -> 2, 32 -> 5).
 export const roundCount = t => Math.log2(t.size);
 // The duelists in round r (0 = the filled slots); a later round holds each match's winner, or null while unplayed.
 export function roundEntries(t, r) {
@@ -30,6 +35,7 @@ export function roundEntries(t, r) {
   return out;
 }
 // Bracket order: every match of a round before the next round.
+// The first undecided match whose two duelists are known: {r (round), m (match), key 'r:m', a, b}, or null.
 export function nextMatch(t) {
   for (let r = 0; r < roundCount(t); r++) {
     const e = roundEntries(t, r);
@@ -40,16 +46,20 @@ export function nextMatch(t) {
   }
   return null;
 }
+// The winner of the final, or null.
 export function champion(t) {
   const last = roundCount(t) - 1,
     side = t.won[last + ':0'];
   return side === 0 || side === 1 ? roundEntries(t, last)[side] : null;
 }
+// Every slot has a duelist.
 export const filled = t => t.slots.every(Boolean);
+// Stores which side (0 = first duelist, 1 = second) won the match `key`.
 export function recordResult(t, key, side) {
   if (side !== 0 && side !== 1) throw Error('A tournament duel needs a winner.');
   t.won[key] = side;
 }
+// Final / Semifinals / Quarterfinals / Round of N.
 export function roundName(t, r) {
   const left = t.size >> r;
   return left === 2 ? 'Final' : left === 4 ? 'Semifinals' : left === 8 ? 'Quarterfinals' : `Round of ${left}`;
@@ -58,6 +68,7 @@ export function roundName(t, r) {
 // The picker's tabs: deck labels in tier order (Tier 1, Tier 2, Tier 3, Endless, then any other label), and the
 // Ultimate Collector duelists last as their own tier.
 export const deckLabel = (record, tier) => record?.label || DEFAULT_TIERS[tier] || 'Deck ' + (tier + 1);
+// -> [{label, entries: [{id, tier}]}]; decks without any cards are left out.
 export function tierTabs(content, ids) {
   const tabs = new Map(),
     uc = [];
@@ -243,6 +254,7 @@ export function drawBracketLines(tree, t) {
   svg.setAttribute('height', tree.scrollHeight);
   svg.innerHTML = paths.join('');
 }
+// The duelist grid window for the slot being chosen (t.picking).
 function pickerMarkup(t, content) {
   const tabs = tierTabs(content, content.watchIds || []);
   if (!tabs.length) return '';

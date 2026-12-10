@@ -1,11 +1,15 @@
 // Mod format (docs/modding/DESIGN.md, 2026-12-01): the manifest, code detection and the one merge rule every mod JSON
 // file uses. Pure functions: the loader, the Mod Manager and tests share them.
 import { cleanOptions } from './mod-options.js';
+// Mod format version this game reads; a mod.json with a higher "format" is refused.
 export const FORMAT = 1;
+// A mod id: 2-40 characters, lowercase letters, digits, "-" or "_", starting with a letter or digit.
 const ID = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 // Any of these is code that runs with the game's own rights, so the player is asked to trust the mod first.
 export const CODE_FILE = /\.(js|mjs|py|lua)$/i;
 const text = bytes => new TextDecoder().decode(bytes);
+// Parses a JSON file from the mod's file map (Map path -> bytes). Undefined when missing; throws a readable error when invalid.
+// A leading BOM is removed.
 export const readJSON = (files, path) => {
   const b = files.get(path);
   if (!b) return undefined;
@@ -16,6 +20,8 @@ export const readJSON = (files, path) => {
   }
 };
 
+// Validates mod.json and returns a cleaned copy (text cut to sane lengths, only known fields); throws a message for the player when it is unusable.
+// requires: mods that must be on; loadAfter: mods that must load before this one (see loadOrder).
 export function checkManifest(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m)) throw Error('mod.json is missing or not a JSON object.');
   if (m.format !== undefined && m.format > FORMAT) throw Error('This mod needs a newer version of the game.');
@@ -61,8 +67,10 @@ export function checkManifest(m) {
 // files: Map(path -> Uint8Array). Returns {manifest, code:[paths], hash, size}.
 // The mod's icon (mod.json "icon": a picture in the mod, e.g. "icon.png"), shown on the left of the mod in the Mod
 // Manager. Returns a Blob, or null when there is none.
+// Picture types the Mod Manager accepts for a mod icon, at most ICON_MAX_BYTES.
 const ICON_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 export const ICON_MAX_BYTES = 1048576;
+// Blob of the mod's icon picture, or null.
 export function modIcon(files, manifest) {
   const path = String(manifest?.icon || '').replace(/^\.?\//, ''),
     type = ICON_TYPES[path.split('.').pop().toLowerCase()],
@@ -70,6 +78,7 @@ export function modIcon(files, manifest) {
   return bytes && bytes.length <= ICON_MAX_BYTES ? new Blob([bytes], { type }) : null;
 }
 
+// Reads a mod's files and returns {manifest, code: [code file paths], hash, size}; throws when mod.json or any .json file is broken.
 export async function inspectMod(files) {
   if (!files.has('mod.json'))
     throw Error(
@@ -82,7 +91,9 @@ export async function inspectMod(files) {
   return { manifest, code, hash: await modHash(files), size };
 }
 
+// bytes to lowercase hex
 const hex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16).padStart(2, '0')).join('');
+// SHA-256 over every file path and its SHA-256, sorted by path: changes whenever any file changes. Used to recognise a changed mod.
 export async function modHash(files) {
   const rows = [];
   for (const path of [...files.keys()].sort())
@@ -91,6 +102,7 @@ export async function modHash(files) {
 }
 
 // Order: "loadAfter" first, then the player's order. A missing "requires" mod is reported, not guessed.
+// Returns {order: mods sorted so loadAfter mods come first, problems: [text]} for the Mod Manager and the loader.
 export function loadOrder(mods) {
   const byId = new Map(mods.map(m => [m.manifest.id, m])),
     done = new Set(),
@@ -120,12 +132,15 @@ export function loadOrder(mods) {
 // A patch is {add, change, remove} (or {replace} for a whole value). Lists of objects are matched on "id" (or the
 // key given). Inside "change", an object merges into the old value, a {"+":[...],"-":[...]} edits a list item by
 // item, and anything else replaces the old value.
+// plain object (not null, not an array)
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+// A value is a patch only if it has one of add/change/remove/replace and no other keys than those, key and the _comment/_guide notes.
 const isPatch = p =>
   plain(p) &&
   ['add', 'change', 'remove', 'replace'].some(k => k in p) &&
   Object.keys(p).every(k => ['add', 'change', 'remove', 'replace', 'key', '_comment', '_guide'].includes(k));
 const sameId = (a, b) => String(a) === String(b);
+// Applies one "change" to an old value: {"+":[],"-":[]} edits a list, an object merges key by key (null deletes a key), anything else replaces.
 export function mergeValue(old, change) {
   if (plain(change) && ('+' in change || '-' in change) && Object.keys(change).every(k => k === '+' || k === '-')) {
     const list = Array.isArray(old) ? [...old] : [];
@@ -143,6 +158,8 @@ export function mergeValue(old, change) {
   }
   return change;
 }
+// Applies a mod patch ({add, change, remove} or {replace}) to a list (items matched on `key`, default "id") or to an object keyed by id.
+// A non-patch value replaces the target; undefined leaves it alone.
 export function applyPatch(target, patch, key = 'id') {
   if (!isPatch(patch)) return patch === undefined ? target : patch;
   if ('replace' in patch) return patch.replace;
@@ -182,6 +199,7 @@ export function applyPatch(target, patch, key = 'id') {
 // Sleeves, music, opponent lines and Duel Looks (mod-cosmetics.js) change looks and sound only.
 const LOOKS_ONLY = /^(cards\/art\/|assets\/|sound\/|textures\/|ui\/|i18n\/|(sleeves|music|lines|looks)\.json$)/,
   NOTES = /\.(md|txt)$/i;
+// True when every file of the mod only changes looks or text (see LOOKS_ONLY), so its results may still count in the normal stats.
 export function looksOnly(files, manifest) {
   const icon = String(manifest?.icon || '').replace(/^\.?\//, '');
   return [...files.keys()].every(
@@ -194,6 +212,7 @@ export function looksOnly(files, manifest) {
         LOOKS_ONLY.test(p))
   );
 }
+// Returns the Mod Manager's list of short phrases ("3 new cards", "1 code file") describing what the mod's files change.
 export function describeMod(files) {
   const has = prefix => [...files.keys()].filter(p => p.startsWith(prefix));
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`,

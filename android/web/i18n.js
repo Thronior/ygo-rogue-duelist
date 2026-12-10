@@ -1,8 +1,11 @@
+// Imported by mobile.js, mod-loader.js, run-card.js, patch-notes.js, card-search.js and many other screens, and by the tools under tools/i18n.
+// It has no static imports, so tests can load it on its own.
 // Interface languages (2026-11-08). The game is written in English; another language is applied where text meets the
 // screen: a MutationObserver rewrites text nodes and title/aria-label/placeholder attributes from a dictionary, so game
 // logic keeps comparing English names and no template has to change. Card names and texts come from the official
 // database of that language (data/i18n/cards), everything else from data/i18n/ui/<lang>.json (tools/i18n/README.md).
 // English installs no observer and costs nothing.
+// [code, name shown in the language menu, BCP 47 locale]. Mods may append entries (addLanguage).
 export const LANGUAGES = [
   ['en', 'English', 'en-US'],
   ['de', 'Deutsch', 'de-DE'],
@@ -15,6 +18,7 @@ export const LANGUAGES = [
   ['zh', '简体中文', 'zh-CN'],
   ['ar', 'العربية', 'ar']
 ];
+// KEY: localStorage key holding the chosen language code (save data, keep the name). codes: every known code.
 const KEY = 'ygo-language',
   codes = new Set(LANGUAGES.map(l => l[0]));
 // Languages a mod adds (user 2026-12-07; mod-loader.js, i18n/<code>.json with "language": {"name", "locale", "flag"}).
@@ -22,6 +26,7 @@ const KEY = 'ygo-language',
 // picture or a badge with the code.
 const BUILT_IN = new Set(codes),
   modFlags = new Map();
+// Registers a language from a mod. Returns false for a bad code or one that already exists.
 export function addLanguage(code, name, locale, flag) {
   code = String(code || '').toLowerCase();
   if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(code) || codes.has(code)) return false;
@@ -30,7 +35,9 @@ export function addLanguage(code, name, locale, flag) {
   if (flag) modFlags.set(code, flag);
   return true;
 }
+// True for a language a mod added (not one of the built-in ten).
 export const isModLanguage = code => codes.has(code) && !BUILT_IN.has(code);
+// The language the player picked earlier, or null.
 export function savedLanguage() {
   try {
     const v = localStorage.getItem(KEY);
@@ -47,6 +54,9 @@ export function browserLanguage() {
   }
   return 'en';
 }
+// Module state. lang/locale: the active language. ui: exact English text -> translation. patterns: the "{0}" entries.
+// cards: this language's official card names and texts, by card id. cardMaps: English card text -> translation (see buildCardMaps).
+// memo: cache of lookups. observer: the MutationObserver. content: game content. cleanText: gives a card's displayed English text.
 let lang = 'en',
   locale = 'en-US',
   ui = new Map(),
@@ -82,8 +92,10 @@ function setDocumentLanguage(code) {
 let japanese = false,
   names = new Map(),
   namesFor = () => new Map();
+// The translator only runs for a non-English language, or while Japanese duelist names are on.
 const active = () => lang !== 'en' || names.size > 0;
 // `table(lang)` (character-names.js japaneseNames) is passed in so this module keeps no imports.
+// on: show the original Japanese duelist names; `table(lang)` returns the English -> name map.
 export function setJapaneseNames(on, table = namesFor) {
   japanese = !!on;
   namesFor = table;
@@ -93,10 +105,13 @@ export function setJapaneseNames(on, table = namesFor) {
 }
 // The BCP 47 locale of the language (en-US for English), for dates drawn on canvas (run card).
 export const currentLocale = () => locale;
+// Text runs are compared with whitespace collapsed.
 const norm = s => String(s).replace(/\s+/g, ' ').trim();
 const LETTER = /[A-Za-z]/;
 
 // Patterns ("Select {0}") match whole text runs; captured values are translated too (card names, labels).
+// Turns a "{0}" entry of the dictionary into a regular expression. `anchor` is the longest literal word (a cheap
+// check before running the regex), `weight` the literal length, so more specific patterns are tried first.
 function compile(en, local) {
   const parts = en.split(/(\{\d+\})/),
     order = [];
@@ -117,6 +132,7 @@ function compile(en, local) {
     weight: literal.length
   };
 }
+// Direct dictionary hit: Japanese names, then the ui dictionary, then card names/texts; undefined when there is none.
 function exact(s) {
   const n = names.get(s);
   if (n !== undefined) return n;
@@ -140,6 +156,7 @@ let randomTable = null,
   randomLoading = null,
   translateRandom = null;
 const randomListeners = new Set();
+// Registers a randomized card's text (and each of its lines) so it is translated as a whole, never word by word.
 export function keepEnglish(text) {
   const s = String(text ?? '');
   if (!s) return;
@@ -154,6 +171,7 @@ export function keepEnglish(text) {
     }
   if (lang !== 'en' && !randomTable) loadRandomTable();
 }
+// Loads i18n/random/<lang>.json and random-text.js once per language, then re-translates the page.
 function loadRandomTable() {
   const code = lang;
   if (randomLoading?.code === code) return;
@@ -180,6 +198,7 @@ function loadRandomTable() {
   job.code = code;
   randomLoading = job;
 }
+// Tells the listeners that the randomized-card table changed.
 const randomChanged = () => {
   for (const fn of randomListeners)
     try {
@@ -195,7 +214,9 @@ export function onRandomText(fn) {
 }
 // Resolves once the current language's table has loaded (or failed); at once when none is loading. For tests.
 export const randomTextReady = () => randomLoading ?? Promise.resolve();
+// Clauses the table lacked, logged once each (at most 500) at debug level.
 const randomMisses = new Set();
+// Clause-by-clause translation of a randomized card text, or undefined when there is no table yet.
 function randomText(s) {
   if (!randomTable || !translateRandom) return undefined;
   // A Fusion Monster's materials line and its effect are separate lines: cut at the line break, not across it.
@@ -213,6 +234,7 @@ function randomText(s) {
   );
 }
 // A randomized card's text in the current language, for code that draws it itself (the card picture).
+// Translated randomized card text (or the original).
 export function randomCardText(text) {
   if (!active() || text == null) return text;
   const s = String(text);
@@ -222,6 +244,8 @@ export function randomCardText(text) {
   return randomText(s) ?? s;
 }
 // Translates one text run; returns undefined when nothing applies.
+// The translation of one whitespace-normalized text run, or undefined. Order: exact entry, the " — " tail rule,
+// the "{0}" patterns (heaviest first), then fallback(). Results are memoized (cleared past 20,000 entries).
 function lookup(s) {
   if (keptEnglish.has(s)) {
     // a whole translation (a real card's own text), or the randomized-card table; never a partial one
@@ -263,7 +287,9 @@ function lookup(s) {
 // - a line built from parts joined by " · ", like the card info's "Effect Monster · Fiend ·" or the deck editor count,
 //   is translated part by part (also a run starting with the separator, like the subtype line's "· Effect");
 // - an ALL-CAPS label such as the shop's BUY or REROLL uses its normal-case entry, written in capitals.
+// " · " between parts, with or without surrounding spaces.
 const SEPARATOR = /((?:^| )·(?: |$))/;
+// Last-resort rules for text with no dictionary entry (see the list above).
 function fallback(s) {
   if (SEPARATOR.test(s)) {
     let changed = false;
@@ -330,12 +356,15 @@ export function t(text) {
   return lookup(s) ?? text;
 }
 
+// Elements whose text is never translated.
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'NOSCRIPT']);
+// Attributes translated along with text nodes.
 const ATTRS = ['title', 'aria-label', 'placeholder'];
 // Text this module wrote is never translated again (Discord 2026-11-16: German froze on Settings → Display). The
 // observer sees every write, and German "Auto (100 %)" matched "Auto ({0}%)" again with "100 " captured, giving a
 // different spacing each pass, so the page rewrote one label forever. A chain like Traps → Fallen → Gefallen stops too.
 const written = new WeakMap();
+// Translates one text node, keeping its leading and trailing spaces. Skips anything inside [data-no-i18n].
 function translateTextNode(node) {
   const value = node.nodeValue;
   if (!value || !LETTER.test(value) || written.get(node) === value) return;
@@ -350,6 +379,7 @@ function translateTextNode(node) {
     written.set(node, node.nodeValue);
   }
 }
+// Translates title, aria-label and placeholder of one element.
 function translateAttributes(el) {
   if (el.closest('[data-no-i18n]')) return;
   let mine = written.get(el);
@@ -365,6 +395,7 @@ function translateAttributes(el) {
     }
   }
 }
+// Translates a node and everything below it.
 export function translateTree(root) {
   if (!active() || !root) return;
   if (root.nodeType === 3) {
@@ -377,6 +408,7 @@ export function translateTree(root) {
   if (root.nodeType === 1) translateAttributes(root);
   for (const el of root.querySelectorAll?.('[title],[aria-label],[placeholder]') || []) translateAttributes(el);
 }
+// Starts (or stops, for English) the MutationObserver on the whole document and translates what is on screen.
 function observe() {
   observer?.disconnect();
   if (!active()) return;
@@ -399,6 +431,8 @@ function observe() {
 }
 
 // Card names, texts and effect labels: English (as shown) → this language, for display only.
+// Builds cardMaps from the game content and the loaded language: names, texts and effect strings of every card and token,
+// and archetype names. Entries the ui dictionary already has win.
 function buildCardMaps() {
   searchMemo.clear();
   if (!cards || !content) {
@@ -445,6 +479,7 @@ export const foldSearch = s =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+// Lowercased, accent-free search text of a card (English plus the current language), cached per card.
 export function cardSearchText(c) {
   if (!c) return '';
   const hit = searchMemo.get(c.id);
@@ -460,6 +495,7 @@ export function cardSearchText(c) {
   return text;
 }
 // Every word of the query must appear (in either language).
+// True when every word of `query` is in the card's search text.
 export function cardMatchesQuery(c, query) {
   const words = foldSearch(query).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
@@ -470,6 +506,7 @@ export function cardMatchesQuery(c, query) {
 // another language, as the UI shows them translated ("Dark Magician" finds every relic that supports it). Shadow relics
 // also match their benefit and drawback lines. Callers decide which relics may be searched (undiscovered fused relics stay
 // out of the Collection's list).
+// Search text of a relic: its name, text and parts (English plus the current language), cached per relic.
 export function relicSearchText(id) {
   const a = content?.artifacts?.[id];
   if (!a) return '';
@@ -484,12 +521,14 @@ export function relicSearchText(id) {
   searchMemo.set(key, [a, null, folded]);
   return folded;
 }
+// Same word test as cardMatchesQuery.
 export function relicMatchesQuery(id, query) {
   const words = foldSearch(query).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const text = relicSearchText(id);
   return words.every(w => text.includes(w));
 }
+// Gives the module the game content (card list) and an optional function that returns a card's displayed English text.
 export function attachContent(c, displayCardText) {
   content = c;
   if (displayCardText) cleanText = displayCardText;
@@ -497,6 +536,7 @@ export function attachContent(c, displayCardText) {
 }
 
 // Loads a language bundle (android/web/i18n/<code>.json) and starts translating the page.
+// Switches language. remember: store the choice in localStorage. Rejects when the language file cannot be fetched.
 export async function setLanguage(code, { remember = true } = {}) {
   if (!codes.has(code)) code = 'en';
   if (remember) {
@@ -554,6 +594,7 @@ if (globalThis.window)
 
 // Language flags (2026-11-10): one bundled SVG per language in assets/i18n/flags, from lipis/flag-icons (MIT; see
 // its README). English and Portuguese are split composites (UK/US, Portugal/Brazil).
+// HTML for the flag icon: a mod language's own picture, a code badge for a mod language without one, or the bundled SVG.
 export const flagSvg = code => {
   if (modFlags.has(code))
     return `<img class="language-flag" src="${modFlags.get(code)}" alt="" aria-hidden="true" draggable="false">`;

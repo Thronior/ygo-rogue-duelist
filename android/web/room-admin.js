@@ -1,16 +1,24 @@
+// Used by mobile.js, collector-ui.js, spectate-ui.js and
+// tag-session.js (applying actions), and by multiplayer/cloudflare/admin.mjs and collector.mjs (checking them).
 // Developer room tool (tools/room-admin, never shipped): the rooms Worker's /v3/admin route checks every action with
 // adminAction() before it reaches a room, and the clients apply them here. Duel changes reach both devices at the same
 // step of the duel log (TagSession.adminStep, the Draft hub's event list); text and emotes are shown on arrival.
+// The only emoji an admin emote may show.
 export const ADMIN_EMOTES = ['❤️', '😜', '🍆'];
+// Action kinds by where they act: DUEL (a duel's life points or hand), SHOW (text and emotes shown on arrival), RUN
+// (a Draft/Collector run's coins, LP, relics, curses and card pool).
 const DUEL_KINDS = new Set(['damage', 'heal', 'set-lp', 'hand']);
 const SHOW_KINDS = new Set(['text', 'emote']);
 const RUN_KINDS = new Set(['coins', 'run-lp', 'relic-add', 'relic-remove', 'curse-add', 'curse-remove', 'pool']);
 export const isDuelAdmin = a => DUEL_KINDS.has(a?.kind);
 export const isShowAdmin = a => SHOW_KINDS.has(a?.kind);
 export const isRunAdmin = a => RUN_KINDS.has(a?.kind);
+// True for an integer in min..max, inclusive.
 const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+// Relic and curse keys are lowercase letters, digits and underscores, up to 64 characters.
 const key = v => typeof v === 'string' && /^[a-z0-9_]{1,64}$/.test(v);
 // Returns a clean copy of a valid action, or throws. `id` lets the host report back which action it applied.
+// `side` is the seat (0 or 1) for duel actions; emotes, relic and curse actions also accept it as null.
 export function adminAction(a) {
   if (!a || typeof a !== 'object' || Array.isArray(a)) throw Error('Missing action.');
   const id =

@@ -6,9 +6,12 @@
 // (an AZERTY digit row types & é " ' without Shift). Ctrl, Alt and Meta presses are never hotkeys: those are the
 // browser's own shortcuts. Each action has up to two keys; scopes say where it works, and two actions may share a key
 // only when their scopes never meet.
+// Imported by card-nav.js, duel-keys.js, escape-inspection.js, hotkeys-ui.js (Settings) and mobile.js.
+// Keys per action. The action ids ("duel.confirm" ...) are save data in settings.hotkeys and must stay.
 export const SLOTS = 2;
 export const GROUPS = ['General', 'Duel', 'Choices', 'Shop and deck', 'Menus'];
 // 'any' meets every scope. 'card' is the open card window, 'dialog' any other open window, 'menu' every other screen.
+// Each action: id, Settings group, label, default keys, optional `fixed` key (always in slot 0, cannot be rebound) and scopes.
 export const ACTIONS = [
   {
     id: 'back',
@@ -78,7 +81,9 @@ export const HINTS = {
   'choice-1': 'Card menu, chain or selection choices in a duel; the opponents on the duel select screen.',
   'inspect': 'Works on every screen with cards.'
 };
+// Action lookup by id.
 const BY_ID = new Map(ACTIONS.map(a => [a.id, a]));
+// The action entry for an id, or undefined.
 export const action = id => BY_ID.get(id);
 // Keys that stay the browser's or the window's: focus moves (Tab), find, reload, full screen, developer tools.
 // Escape is always Back and cancels rebinding; Delete clears a key while rebinding.
@@ -98,6 +103,7 @@ export const RESERVED = new Set([
   'PrintScreen',
   'Pause'
 ]);
+// Key values that are modifiers or dead/composing keys, never a hotkey.
 const IGNORED = new Set([
   'Dead',
   'Unidentified',
@@ -119,8 +125,11 @@ const IGNORED = new Set([
   'SymbolLock',
   'Compose'
 ]);
+// A saved key is 1-24 printable characters with no spaces or control characters.
 const VALID = /^[^\s\x00-\x1f\x7f]{1,24}$/u;
 
+// The hotkey name of a keyboard event (see the top of the file), or null when it cannot be a hotkey. Digits use
+// e.code so the number pad and AZERTY digit row both give '1'...'9'.
 export function eventKey(e) {
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e?.code || '');
   if (digit) return digit[1];
@@ -132,6 +141,7 @@ export function eventKey(e) {
   if ([...k].length === 1) return k.toLowerCase();
   return VALID.test(k) ? k : null;
 }
+// Text for a key in Settings and hints.
 const ARROWS = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' };
 export function keyLabel(key) {
   if (!key) return '—';
@@ -140,7 +150,9 @@ export function keyLabel(key) {
   if ([...key].length === 1) return key.toUpperCase();
   return key;
 }
+// True when two scope lists can be active together (so the same key would clash).
 export const scopesMeet = (a, b) => a.includes('any') || b.includes('any') || a.some(s => b.includes(s));
+// True when the player may bind this key.
 export const bindable = key => typeof key === 'string' && VALID.test(key) && !RESERVED.has(key);
 
 // Saved overrides -> the full keymap {id: [key or '', ...]} (always SLOTS long). Unknown actions, bad keys and
@@ -224,6 +236,7 @@ export function bind(map, id, slot, key) {
   next[id][slot] = key;
   return { map: next, swapped, error: null };
 }
+// Restores one action's default keys.
 export function reset(map, id) {
   return { ...map, [id]: [...resolve(null)[id]] };
 }
@@ -232,10 +245,12 @@ export function reset(map, id) {
 let source = () => null,
   cachedFrom,
   cached = resolve(null);
+// mobile.js passes a function that returns settings.hotkeys.
 export function setSource(fn) {
   source = fn;
   cachedFrom = undefined;
 }
+// The keymap in force.
 export function current() {
   const saved = source();
   if (saved !== cachedFrom) {
@@ -244,11 +259,14 @@ export function current() {
   }
   return cached;
 }
+// The keys (up to two, '' for an empty slot) bound to an action.
 export const keysFor = id => current()[id] || [];
+// True when the keyboard event is one of the action's keys.
 export function matches(id, e) {
   const key = eventKey(e);
   return !!key && keysFor(id).includes(key);
 }
+// "E / Q" style text for an action's keys.
 export function labelFor(id) {
   return keysFor(id).filter(Boolean).map(keyLabel).join(' / ') || '—';
 }
@@ -257,15 +275,19 @@ export const typing = target =>
   !!target?.closest?.(
     'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]),textarea,select,[contenteditable]:not([contenteditable="false"])'
   );
+// A press with no Ctrl, Alt or Meta, and not part of text composition (IME).
 export const plain = e => !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing;
 
 // Rebinding: the next key press goes to onKey(key) instead of the game; Escape cancels and Delete clears the slot.
 // It listens first (registered when this module loads, before any other key handler).
 let capture = null;
+// True while Settings waits for a key to bind.
 export const capturing = () => !!capture;
+// Starts waiting for the next key press.
 export function captureKey(onKey, onCancel = () => {}) {
   capture = { onKey, onCancel };
 }
+// Ends the wait and returns its callbacks.
 export function stopCapture() {
   const c = capture;
   capture = null;
@@ -290,6 +312,8 @@ if (typeof window !== 'undefined')
 
 // The game's hotkeys outside the duel: one listener, which runs the first handler whose action uses the key and works
 // in the current scope. A handler returns true when it acted; only then is the key's own job (scrolling, typing) stopped.
+// scope() returns the current scope name ('duel', 'shop'...) or a falsy value to turn hotkeys off; handlers maps an
+// action id to a function; ids in `repeats` still fire while the key is held. Returns the function that removes the listener.
 export function installHotkeys({ scope, handlers, repeats = new Set() }) {
   const keydown = e => {
     if (capture || e.defaultPrevented || !plain(e) || typing(e.target)) return;

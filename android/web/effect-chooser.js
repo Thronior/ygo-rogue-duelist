@@ -12,20 +12,24 @@
 //    card>" with that card's matching text. A system-string effect that the card's script never registers, while one of
 //    your relics names the card ("Kazejin"), is "From <relic>" with the matching sentence of the relic text.
 
+// Common words ignored when matching an effect's name against the card text.
 const STOP = new Set(
   'a an and or the to of this that these those card cards your you can from on in for with its it is be by as at into this one 1 effect effects activate activated use used monster monsters their then also if when'.split(
     ' '
   )
 );
+// Effect names that say nothing ("Activate", "Effect"): treated as unnamed.
 const GENERIC = /^(activate|activate effect|resolve effect|effect|use effect|chain)$/i;
 // A sentence that carries on the effect before it rather than starting a new one.
 const CONTINUES =
   /^(\(|then\b|also\b|otherwise\b|after that\b|afterwards\b|if you do\b|if not\b|in that case\b|this effect\b|this is\b|these effects\b|its effect\b|that (monster|card|target)\b|they\b|it (is|gains|loses|cannot|can)\b|each of these\b|neither\b|until the end\b|destroy it\b|return it\b)/i;
 // "You can only use each effect of ... once per turn": a note for every effect of the card.
 const CARD_LIMIT = /^you can only (use|activate) (each|1|one|this)\b/i;
+// Card text that is a rule of the card, not an effect you activate.
 const RULE =
   /^(cannot be (normal|special) summoned|must (first )?be|equip only to|this card cannot be|this card is (always )?treated)/i;
 
+// Card text without the "unofficial" note some custom cards carry, and without carriage returns.
 const clean = text =>
   String(text ?? '')
     .replace(/(?:\r?\n)*\* The above text is unofficial[^\n]*/g, '')
@@ -33,6 +37,7 @@ const clean = text =>
     .trim();
 // Sentences; a bracketed note ("(1 monster can only be equipped ... . If ..., destroy this card instead.)") stays whole.
 const unclosed = s => (s.match(/\(/g) || []).length > (s.match(/\)/g) || []).length;
+// Splits one line of text into sentences (also Japanese/Chinese), keeping "(...)" notes together.
 function sentences(line) {
   const out = [];
   // Japanese and Chinese: ①② marks start effects (a marked effect keeps its sentences together); unmarked text
@@ -96,6 +101,7 @@ export function splitEffects(text, { spellTrap = false } = {}) {
   return out;
 }
 
+// Searchable word stems of an effect name: lowercase, no stop words, long words cut by two letters so "destroy" matches "destroyed".
 const stems = head => [
   ...new Set(
     String(head || '')
@@ -107,13 +113,16 @@ const stems = head => [
       .map(w => (w.length > 5 ? w.slice(0, w.length - 2) : w))
   )
 ];
+// True when the stem occurs at the start of a word; "gy" and "graveyard" count as the same word.
 const hasStem = (text, stem) =>
   new RegExp('\\b' + stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(text) ||
   (stem === 'gy' && /\bgraveyard\b/i.test(text)) ||
   (stem === 'graveya' && /\bgy\b/i.test(text));
+// How many of the name's stems appear in the text (the higher, the better the text explains the name).
 export const matchScore = (head, text) => stems(head).reduce((n, s) => n + (hasStem(text, s) ? 1 : 0), 0);
 
-// The part of `units` that best explains each head; parts are used once while unused ones remain.
+// The part of `units` that best explains each head (an index into `units`, or null when none is left); parts are used
+// once while unused ones remain.
 function assign(heads, units) {
   const pool = units.map((u, i) => ({ ...u, i })).filter(u => u.activatable),
     picked = new Array(heads.length).fill(null),
@@ -166,6 +175,7 @@ function localParts(units, local, spellTrap) {
   const parts = splitEffects(local, { spellTrap });
   return parts.length === units.length ? parts : null;
 }
+// Part i in the player's language if available, else English.
 const show = (units, local, i) => local?.[i]?.text || units[i]?.text || '';
 
 // entries: [{description}] for the activations of one card. ctx: {code, name(code), text(code), spellTrap(code),
@@ -274,6 +284,7 @@ function cardPart(owner, head, ctx) {
   const best = units.map((u, i) => ({ i, s: matchScore(head, u.text) })).sort((a, b) => b.s - a.s || a.i - b.i)[0];
   return best && best.s > 0 ? show(units, local, best.i) : clean(ctx.localText?.(owner) || ctx.text(owner));
 }
+// The sentence of a relic text that best matches `head`, in the player's language when it lines up.
 function relicPart(relic, head, ctx) {
   const units = splitEffects(relic.text, { spellTrap: true }),
     local = localParts(units, ctx.localRelic?.(relic.text), true);
@@ -342,6 +353,8 @@ export function procedureChoices(options, ctx) {
     return { own: false, source: '', text: '' };
   });
 }
+// How well a relic text (one that Special Summons) fits a card: +5 its quoted name, +2 per matching Type, +1 Attribute,
+// +2 Fusion/Ritual frame, +1 for a satisfied "Level N or higher/lower"; 0 when it cannot apply.
 export function relicFit(text, name, { race = '', attribute = '', level = 0, type = '' } = {}) {
   if (!/special summon/i.test(text || '')) return 0;
   let s = 0;
@@ -384,6 +397,7 @@ const GENERIC_OPTION =
 // joinTail: lines after the last bullet carry it on (translations often put "It gains 500 ATK." on its own line; the
 // English text has no such line then). Otherwise only a bracketed note after the bullets is kept (Mausoleum of the
 // Emperor's "(This is their one Normal Summon/Set ...)", which is about every bullet); other lines are effects of their own.
+// Splits a card text with ● bullets into {intro, bullets, note, tail}; null when there are fewer than two bullets.
 export function bulletParts(text, joinTail = false) {
   const lines = clean(text)
       .split(/\n+|(?=●)/)
@@ -415,6 +429,7 @@ export function bulletParts(text, joinTail = false) {
   });
   return bullets.length > 1 ? { intro, bullets, note, tail } : null;
 }
+// Builds the option prompt texts described above GENERIC_OPTION. options: the SELECT_OPTION description ids shown.
 export function optionChoices(options, ctx) {
   const owners = options.map(desc => descriptionOwner(desc, ctx));
   const code =

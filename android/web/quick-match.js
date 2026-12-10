@@ -17,10 +17,14 @@
 // within ARRIVE_WAIT leaves the room with abandon() and searches again instead of waiting in a dead lobby),
 // nameOf(player), portrait(player), dialog(title,html) and attr (the screen's action attribute: Cancel sends "quick-cancel", Search again
 // "quick").
+// Milliseconds. QUEUE_MAX: give up searching; SLOW_NOTE: show "nobody found yet"; ARRIVE_WAIT: how long a host (or a
+// joiner waiting for the host) waits for the room to fill; FOUND_PAUSE: how long "Match found!" stays before moving on.
 export const QUEUE_MAX = 600000,
   SLOW_NOTE = 60000,
   ARRIVE_WAIT = 45000,
   FOUND_PAUSE = 1500;
+// Connection health, in milliseconds: send "ping" this often, wait PONG_WAIT for "pong", wait CONNECT_WAIT for the
+// socket to open, back off up to MAX_RETRY between reconnects. JOIN_TRIES: joins attempted before giving up.
 const PING_EVERY = 20000,
   PONG_WAIT = 8000,
   CONNECT_WAIT = 12000,
@@ -32,12 +36,14 @@ const esc = s =>
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// One-line reminder of how matches are made, shown in the window for each mode.
 const HINT = {
   tag: 'Easy only meets Easy. Otherwise the room plays the lower of both LVLs.',
   draft: 'No relics and Starter relics are on only if every player ticked them.'
 };
 
 // The queue address for one ticket: wss:// for https endpoints, ws:// for a local http one (wrangler dev).
+// The ticket (what to match on) travels in the "q" query parameter as JSON; the mode in "mode".
 export function queueURL(endpoint, mode, ticket) {
   const url = new URL(String(endpoint).replace(/\/$/, '') + '/v3/queue');
   url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:';
@@ -46,6 +52,7 @@ export function queueURL(endpoint, mode, ticket) {
   return url.href;
 }
 // One id per device, so a second tab or a reconnect replaces this device's older ticket instead of meeting itself.
+// The id is kept in localStorage under 'ygo-quick-match-id' (the name must stay, it is only a device id).
 export function deviceQueueId(storage = globalThis.localStorage) {
   try {
     let id = storage?.getItem('ygo-quick-match-id');
@@ -63,6 +70,10 @@ export const minutes = ms => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+// State machine in this.state: idle, connecting, searching, reconnecting, busy, found, hosting, joining, arriving,
+// done, stopped. Queue messages (field t): busy, queued, requeue, host, match, room (down); room, fail (up).
+// Socket close codes from the queue: 4001 busy or replaced by another tab, 4004 queue time up, 4005 host could not
+// make the room; 4000 is what this side uses when it drops a dead link.
 export class QuickMatch {
   constructor(driver) {
     Object.assign(
@@ -211,6 +222,7 @@ export class QuickMatch {
     this.paint();
   }
 
+  // Opens the WebSocket with the 'shadowrun' sub-protocol; a failed or silent connect counts as lost().
   async connect() {
     if (!this.active) return;
     let url;
@@ -273,6 +285,7 @@ export class QuickMatch {
     }
   }
   // The link died (no close, a failed connect, a missed pong): queue again, backing off.
+  // The link died: queue again after 1, 2, 4, 8 seconds, then every 15 (MAX_RETRY).
   lost() {
     clearTimeout(this.connectTimer);
     clearTimeout(this.pingTimer);

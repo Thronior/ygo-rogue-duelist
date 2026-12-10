@@ -1,3 +1,5 @@
+// Web Worker entry. python-host.js starts it and talks to it with messages: { id, op, args } in, and
+// { type: 'reply' | 'stderr' | 'remember' | 'ready' } out.
 // The campaign's Python off the main thread (python-core.js, python-host.js). One request at a time, in order; between
 // requests, while none waits, it fills the finish caches in small slices (python-core.js warm).
 import { pythonCore } from './python-core.js';
@@ -10,6 +12,7 @@ let queue = Promise.resolve(),
   waiting = 0,
   warming = false;
 
+// Warm-up runs in a later task, and only while no request is waiting.
 function warmLater() {
   if (warming) return;
   warming = true;

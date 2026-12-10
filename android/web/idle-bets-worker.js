@@ -8,6 +8,7 @@ let engine = null,
   decks = null,
   ready = null;
 const late = {};
+// Called by the Proxy below when the engine asks for a card script that was never sent; asks the page once per card.
 function missingScript(target, name) {
   // A card an effect creates that no deck lists: ask the page for it. This duel goes on without it; later ones have it.
   if (!late[name]) {
@@ -16,6 +17,7 @@ function missingScript(target, name) {
   }
   return undefined;
 }
+// Creates the engine from the data the page sent; `deckList` maps deck key -> deck.
 async function init({ cards, deckList, data, scripts }) {
   decks = deckList;
   engine = await new MobileDuel(cards).init([data, scripts]);
@@ -26,6 +28,7 @@ async function init({ cards, deckList, data, scripts }) {
     }
   });
 }
+// Messages from the page: init -> ready, script (a late card script), sim (play one duel -> done with its timeline), failed on any error.
 onmessage = async ({ data: m }) => {
   try {
     if (m.type === 'init') {

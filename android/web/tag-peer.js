@@ -2,11 +2,17 @@ import { HubSocket } from './hub-socket.js';
 import { parseRemote } from './safe-json.js';
 // Reliable partner link. Frames start on the room hub, so play begins as soon as both players are there, and move to a
 // direct WebRTC channel when one opens. Numbered, acknowledged frames survive any change of route or a dropped socket.
+// Timing in ms. DIRECT_*: the direct channel pings every 2 s and counts as down after 5 s of silence; frames above
+// DIRECT_LIMIT characters go over the hub instead. ATTEMPT_WAIT: how long one direct connection try may take.
+// TOUCH_EVERY: refresh of the room's expiry (rooms expire a day after the last contact).
 const DIRECT_PING = 2000,
   DIRECT_SILENCE = 5000,
   DIRECT_LIMIT = 200000,
   ATTEMPT_WAIT = 15000,
   TOUCH_EVERY = 7200000;
+// ACK_*: how long a lone acknowledgement waits (direct / via hub). RESEND_*: unacknowledged frames are checked every
+// 2 s and resent after 4 s. PROBE_AFTER / QUIET_PROBE: when to ping the hub if frames or the partner go quiet.
+// PARTNER_CHECK: when to ask the hub whether the partner is still there.
 const ACK_DIRECT = 150,
   ACK_HUB = 1200,
   RESEND_CHECK = 2000,
@@ -14,6 +20,13 @@ const ACK_DIRECT = 150,
   PROBE_AFTER = 4000,
   PARTNER_CHECK = 15000,
   QUIET_PROBE = 5000;
+// Imported by tag-session.js. Wire format between the two players (JSON text, over the hub or the data channel):
+//   {s: sender sid, t: target sid, q: sequence number, a: highest sequence received, d: payload}  a data frame
+//   {l: sid, to: partner sid}  link announcement (resets numbering when the partner's sid changed)
+//   {ping: ms} / {pong: ms}  direct channel round trip
+//   {sig: {type: offer|answer|candidate, attempt, ...}}  WebRTC signalling, passed through the hub
+// Frames from the hub itself carry a "hub" key (welcome, peer, watchers, chat, admin). The names must match
+// multiplayer/cloudflare hub.mjs.
 export class TagPeer {
   constructor(endpoint, { onState = () => {}, onMessage = () => {}, iceServers = null, relayOnly = false } = {}) {
     const url = new URL(endpoint);
@@ -39,6 +52,7 @@ export class TagPeer {
       if (this.linked && !this.directUp) this.planDirect(0);
     };
   }
+  // POSTs to the rooms Worker (/v2/<action>) with the seat token; throws an Error with .status on a refused request.
   async request(action, body = {}) {
     const response = await fetch(`${this.endpoint}/v2/${action}`, {
       method: 'POST',
@@ -92,6 +106,7 @@ export class TagPeer {
     }
     return this.open(session);
   }
+  // Stores the seat token (localStorage "<endpoint>:tag:<code>"; key must stay, it is how a player reconnects) and connects.
   async open(session) {
     this.closed = false;
     Object.assign(this, session);
@@ -101,6 +116,7 @@ export class TagPeer {
     this.connectHub();
     return { code: this.code, seat: this.seat };
   }
+  // Opens the room hub WebSocket (subprotocols carry the room code and token) and starts the resend ticker.
   connectHub() {
     this.hub?.stop();
     this.hub = new HubSocket(
@@ -132,6 +148,7 @@ export class TagPeer {
       }
     }
   }
+  // Close code 4001 means the same seat connected from somewhere else.
   hubClosed(code) {
     if (code === 4001) {
       this.suspend();
@@ -140,6 +157,7 @@ export class TagPeer {
     }
     if (!this.directUp) this.linkDown();
   }
+  // One message from the hub: its own control packets, signalling, or the partner's frame.
   hubMessage(text) {
     // A partner's frames pass through the hub as they were sent: parsed without prototype keys, and only objects.
     let packet;
@@ -208,6 +226,7 @@ export class TagPeer {
       this.hub?.send(JSON.stringify({ adminReport: report }));
     } catch {}
   }
+  // Tells the partner this side's sid (the {l, to} packet).
   announce() {
     this.hub?.send(JSON.stringify({ l: this.sid, to: this.peerSid }));
   }
@@ -216,6 +235,8 @@ export class TagPeer {
     this.linked = false;
     this.onState('disconnected');
   }
+  // Handles a packet from the partner (either route): ping/pong, link announcements, then numbered data frames, which
+  // are delivered in order (later ones wait in `early`) and acknowledged.
   frame(packet) {
     this.heardAt = Date.now();
     if (packet.ping) {
@@ -266,6 +287,7 @@ export class TagPeer {
     this.inSeq = seq;
     this.onMessage(payload);
   }
+  // Drops frames the partner confirmed.
   acknowledged(ack) {
     this.ackedOut = Math.max(this.ackedOut || 0, ack);
     while (this.outbox.length && this.outbox[0].q <= ack) this.outbox.shift();
@@ -281,6 +303,7 @@ export class TagPeer {
       this.directUp ? ACK_DIRECT : ACK_HUB
     );
   }
+  // Sends over the direct channel when it is up and the text is small enough, otherwise via the hub.
   transmit(text) {
     if (this.directUp && text.length < DIRECT_LIMIT) {
       try {
@@ -292,6 +315,7 @@ export class TagPeer {
     }
     return !!this.hub?.send(text);
   }
+  // Sends every unacknowledged frame again.
   resend() {
     const now = Date.now();
     for (const item of this.outbox) {
@@ -302,6 +326,7 @@ export class TagPeer {
   encode(item) {
     return JSON.stringify({ s: this.sid, t: this.peerSid, q: item.q, a: this.inSeq, d: item.d });
   }
+  // Every RESEND_CHECK ms: pings, probes a possibly dead hub socket, resends old frames, keeps the room alive.
   tick() {
     const now = Date.now(),
       oldest = this.outbox[0];
@@ -336,9 +361,11 @@ export class TagPeer {
       if (this.channel?.readyState === 'open') this.channel.send(JSON.stringify(data));
     } catch {}
   }
+  // True while the direct channel is open and has been heard from recently.
   get directUp() {
     return this.channel?.readyState === 'open' && Date.now() - (this.directSeen || 0) < DIRECT_SILENCE;
   }
+  // Wires a WebRTC data channel; callbacks from an older attempt are ignored.
   attach(channel) {
     this.channel = channel;
     const attempt = this.attempt;
@@ -378,6 +405,7 @@ export class TagPeer {
       this.planDirect();
     }
   }
+  // Tears down the direct connection; raising `attempt` makes late callbacks of the old one do nothing.
   closeDirect() {
     this.attempt++;
     clearTimeout(this.attemptTimer);
@@ -415,6 +443,7 @@ export class TagPeer {
     this.directFailures++;
     this.planDirect();
   }
+  // New RTCPeerConnection; ICE candidates go to the partner through the hub.
   makePC() {
     this.closeDirect();
     const pc = (this.pc = new RTCPeerConnection({ iceServers: this.customIce || this.iceServers || [] })),
@@ -434,6 +463,7 @@ export class TagPeer {
     pc.ondatachannel = e => this.attach(e.channel);
     return pc;
   }
+  // Host side of the direct connection: creates the data channel and sends an offer.
   async offer() {
     if (this.closed || !this.linked) return;
     const pc = this.makePC();
@@ -446,6 +476,7 @@ export class TagPeer {
       if (this.pc === pc && !this.directUp) this.directFailed();
     }, ATTEMPT_WAIT);
   }
+  // Guest answers offers; both sides exchange ICE candidates (held until the remote description is set).
   async signal(message) {
     try {
       if (message.type === 'offer') {
@@ -477,6 +508,7 @@ export class TagPeer {
     this.candidates = [];
     for (const candidate of waiting) await this.pc?.addIceCandidate(candidate);
   }
+  // Kept so TagPeer and the other room clients share one interface; this link has no phases.
   setPhase() {}
   // Queues while the partner is away: acknowledged delivery resumes when either route returns.
   send(payload) {
@@ -491,15 +523,18 @@ export class TagPeer {
     this.ackTimer = null;
     this.transmit(text);
   }
+  // 'direct', 'relay' (via the hub) or 'connecting'.
   get route() {
     return this.directUp ? 'direct' : this.hub?.isOpen ? 'relay' : 'connecting';
   }
+  // Round trip in ms on the current route, or null when unknown.
   rtt() {
     return this.directUp ? (this.directRtt ?? null) : this.hub?.rtt == null ? null : this.hub.rtt * 2;
   }
   stats() {
     return { route: this.route, rtt: this.rtt(), linked: this.linked, backlog: this.outbox.length };
   }
+  // Reopens the hub after a suspend, or wakes an idle socket.
   async reconnect() {
     if (this.closed) {
       this.closed = false;

@@ -27,6 +27,7 @@ export const RELIC_EFFECT_DESCRIPTIONS = {
 const DECK = 1,
   HAND = 2,
   EXTRA = 64;
+// Gate Guardian equip cards
 const GUARDIANS = [73544866, 10755153, 74367458, 47150851, 9633505, 46037213]; // approved_relic_effects.GUARDIAN_EQUIPS
 const DARK_MAGICIAN_OF_CHAOS = 40737112,
   BLUE_EYES_SHINING_DRAGON = 53347303;
@@ -34,6 +35,7 @@ const raceIs = (card, race) =>
   String(card?.race || '')
     .split(/\s*\/\s*/)
     .includes(race);
+// card level; content cards have level, engine data packs extra bits above the low byte, so mask it
 const levelOf = card => Number(card?.level ?? Number(card?.data?.level) & 0xff) || 0;
 const fusion = card => /\bFusion\b/.test(String(card?.type || ''));
 // Relic -> the Special Summons its summon procedure adds: where from, and which cards.
@@ -54,6 +56,7 @@ const OWN_PROCEDURE = /special summon (?:this card|it)\b|can be special summoned
 
 // m: the pending prompt. owned: relic keys on the bar. mirrorCopy: the relic Magic Mirror copies (run.mirror_copy).
 // card(code): content card ({race, level, type, desc}). Returns the owned keys to glow.
+// M and L are the message-type and location constants from duel.js.
 export function usableRelics(m, { owned = [], mirrorCopy = null, card = () => null, M, L } = {}) {
   const out = new Set();
   if (!m || m.player !== 0 || !owned.length || !M) return out;
