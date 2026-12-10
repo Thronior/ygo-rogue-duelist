@@ -134,14 +134,18 @@ export function installGamepad({screen=()=>'',phaseButton=()=>null,options=()=>f
  function place(){
   if(!focus?.isConnected||!active||menuMode){cursor?.classList.remove('on');return}
   // The pointer can sit on a part of the selection (a save slot's portrait) rather than the whole control.
-  const r=(cursorAnchor(focus)||focus).getBoundingClientRect(),c=ensureCursor();
+  const r=(cursorAnchor(focus)||focus).getBoundingClientRect(),c=ensureCursor(),tip=c.firstChild,tall=tip.offsetHeight,wide=tip.offsetWidth;
   // A transformed dialog becomes the fixed cursor's containing block; measure where translate(0,0) lands.
   let h={left:0,top:0};if(c.parentElement!==document.body){c.style.transition='opacity 120ms';c.style.transform='none';h=c.getBoundingClientRect()}else c.style.transition=''
   if(r.width)lastRect=r;
   // Window pixels to style pixels: UI Scale zooms the page (ui-zoom.js).
   const z=pageZoom();c.style.transform=`translate(${Math.round((r.left-h.left)/z-3)}px,${Math.round((r.top-h.top)/z-3)}px)`;c.style.width=Math.round(r.width/z+6)+'px';c.style.height=Math.round(r.height/z+6)+'px';
-  // Some targets (roster portraits) take only the small pointer, set further inside, instead of the ring.
+  // Some targets (roster portraits) take the pointer further inside.
   const kind=cursorClass(focus)||'';if(kind!==cursorKind){if(cursorKind)c.classList.remove(cursorKind);if(kind)c.classList.add(kind);cursorKind=kind}
+  // The pointer hangs below and right of its tip. At the bottom or right edge of the window it turns round to stay on screen.
+  const inset=r.width*.1+7*z;
+  c.classList.toggle('pad-cursor-up',!kind&&r.bottom-12*z+tall*z>innerHeight&&r.top+9*z-tall*z>=0);
+  c.classList.toggle('pad-cursor-left',!kind&&r.right-inset+wide*z>innerWidth&&r.left+inset-wide*z>=0);
   c.classList.add('on');
  }
  // The legend names what each button does here, drawn with the connected pad's own glyphs (Kenney Input Prompts, CC0).
