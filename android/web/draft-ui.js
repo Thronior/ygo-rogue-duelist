@@ -4,7 +4,7 @@ import {draftCharacterSelect,draftBlocked,draftCharacterOpen} from './draft-char
 import {pickRandomCharacter} from './random-character.js';
 import {CollectorUI} from './collector-ui.js';
 import {ownedBefore} from './pack-opening.js';
-import {validateDraftDeck,randomAllowance,isRandomId,roomSize,teamOf,teamSeats,duelOrder} from './collector-rules.js';
+import {validateDraftDeck,randomAllowance,isRandomId,roomSize,teamOf,teamSeats,duelOrder,draftClockTurns} from './collector-rules.js';
 import {replayVersion} from './replay-version.js';
 import {roomVersion} from './mod-loader.js';
 import {relicImage,relicArtwork} from './ui-art.js';
@@ -102,11 +102,12 @@ export class DraftUI extends CollectorUI {
  }
  // Each draft round has its own boosters, so "already opened" is remembered per round.
  packsKey(r=this.room){return r.loop?`${r.code}:${r.round||0}`:r.code;}
- // Relic scripts for the duel (draft_relics.duel_setup), built the same way on both clients from the room.
+ // Relic scripts for the duel (draft_relics.duel_setup), built the same way on both clients from the room. clock: Ominous
+ // Clock's turns from the room's earlier duels (collector-rules.js draftClockTurns, Discord Dec 10).
  // A 2v2 team plays both partners' relics together (once each, as in Tag), with both decks as its cards.
  async duelSetup(r){if(!r.loop||!r.relics?.some(x=>x.length))return {};
-  if(r.size===4){const order=duelOrder(r);return await this.python('draft-duel-setup',{relics:order.map(seats=>this.teamRelics(r,teamOf(r,seats[0]))),characters:order.map(seats=>r.players[seats[0]].character),decks:order.map(seats=>({main:seats.flatMap(i=>r.decks[i].main||[]),extra:seats.flatMap(i=>r.decks[i].extra||[])})),seed:r.seed});}
-  const order=[r.first,1-r.first];return await this.python('draft-duel-setup',{relics:order.map(i=>r.relics[i]),characters:order.map(i=>r.players[i].character),decks:order.map(i=>r.decks[i]),seed:r.seed});}
+  if(r.size===4){const order=duelOrder(r);return await this.python('draft-duel-setup',{relics:order.map(seats=>this.teamRelics(r,teamOf(r,seats[0]))),characters:order.map(seats=>r.players[seats[0]].character),decks:order.map(seats=>({main:seats.flatMap(i=>r.decks[i].main||[]),extra:seats.flatMap(i=>r.decks[i].extra||[])})),clock:order.map(seats=>draftClockTurns(r,seats)),seed:r.seed});}
+  const order=[r.first,1-r.first];return await this.python('draft-duel-setup',{relics:order.map(i=>r.relics[i]),characters:order.map(i=>r.players[i].character),decks:order.map(i=>r.decks[i]),clock:order.map(i=>draftClockTurns(r,[i])),seed:r.seed});}
  duelRelics(r){return r.loop?(r.size===4?this.teamRelics(r,this.myTeam(r)):[...(r.relics?.[this.seat]||[])]):[];}
  // The opponent's drafted relics show in the duel like curses (user, 2026-11-14).
  opponentRelics(r){return r.loop?(r.size===4?this.teamRelics(r,1-this.myTeam(r)):[...(r.relics?.[1-this.seat]||[])]):[];}

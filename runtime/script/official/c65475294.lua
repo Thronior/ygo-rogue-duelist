@@ -18,7 +18,8 @@ function s.costcon(e,tp,eg,ep,ev,re,r,rp)
 end
 function s.costop(e,tp,eg,ep,ev,re,r,rp)
 	local c=e:GetHandler()
-	if Duel.CheckReleaseGroup(tp,nil,1,c) then
+	-- flag Dec 10 (798d3075): you choose whether to Tribute (official ruling, the card's own string 0); declining destroys it.
+	if Duel.CheckReleaseGroup(tp,nil,1,c) and Duel.SelectYesNo(tp,aux.Stringid(id,0)) then
 		local g=Duel.SelectReleaseGroup(tp,nil,1,1,c)
 		Duel.Release(g,REASON_COST)
 	else

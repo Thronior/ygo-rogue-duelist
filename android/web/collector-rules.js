@@ -24,6 +24,14 @@ export const teamSeats=(room,team)=>Array.from({length:roomSize(room)},(_,s)=>s)
 // The engine's duelist order: the team going first, then the other, partners in seat order. Partners take turns
 // leading off: in even-numbered games the higher seat goes first.
 export const duelOrder=room=>[room.first,1-room.first].map(t=>{const s=teamSeats(room,t);return (room.game|0)%2===0?s.reverse():s;});
+// Ominous Clock in Draft (Heartless, Discord Dec 10: "across all your duels" reset every Draft duel). The turns of the room's
+// finished duels (room.games) since one of these seats drafted it: room.relics[seat] holds the starter relic first, then
+// one pick per Draft Screen, and the Draft Screen of round k opens after duel k. Read from the room, so both clients agree.
+export function draftClockTurns(room,seats,key='cursed_ominous_clock'){
+ const from=seats.map(s=>{const i=(room.relics?.[s]||[]).indexOf(key);return i<0?Infinity:Math.max(0,i-(room.starters?.[s]?1:0)+1);});
+ const first=Math.min(Infinity,...from);
+ return Number.isFinite(first)?(room.games||[]).slice(first).reduce((n,g)=>n+Math.max(0,Number(g?.turns)||0),0):0;
+}
 // Room seats and engine duelists. A 1v1 room's engine player is seat ^ first. A 2v2 Draft room (room.size 4) plays
 // EDOPro's tag duel: duelist slot = engine team x 2 + partner, in duelOrder.
 export function duelMap(r){

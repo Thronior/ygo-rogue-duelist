@@ -187,7 +187,9 @@ e:SetOperation(function(e) e:Reset() if Duel.GetFieldCard(0,LOCATION_FZONE,0) th
  local tc=Duel.GetMatchingGroup(Card.IsCode,0,LOCATION_DECK,0,nil,{SANCTUARY}):GetFirst() if not tc then return end
  --[[relic-hint]] Duel.MoveToField(tc,0,0,LOCATION_FZONE,POS_FACEUP,true) end) Duel.RegisterEffect(e,0) end'''
   fairy='Duel.GetMatchingGroup(function(c) return c:IsFaceup() and c:IsRace(RACE_FAIRY) end,0,LOCATION_MZONE,0,nil)'
-  hymn=event('EVENT_RECOVER','--[[relic-hint]] Duel.Damage(1,ev,REASON_EFFECT) '+_gain(fairy,'ev',True),'ep==0 and ev>0')
+  # flag Dec 10 (994b8cbc): label 937203 skips LP gained from a Heavenly Court's own damage. Under Effect Reverser with
+  # Relic Mirror both players' Courts turned each other's damage into gains forever (core recursion error, Lua error).
+  hymn=event('EVENT_RECOVER','--[[relic-hint]] Duel.Damage(1,ev,REASON_EFFECT) '+_gain(fairy,'ev',True),'ep==0 and ev>0 and not (re~=nil and re:GetLabel()==937203)').replace('e:SetCode(EVENT_RECOVER)','e:SetCode(EVENT_RECOVER) e:SetLabel(937203)',1)
   # Herald of Heaven's summon procedure, once per turn instead of once per Duel.
   herald=summon_proc(None,'LOCATION_HAND|LOCATION_DECK',0,'used==Duel.GetTurnCount()',
    'local function fodder(c,tp) return c:IsRace(RACE_FAIRY) and c:IsReleasable() and D.GetMZoneCount(tp,c)>0 end',

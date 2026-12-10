@@ -116,13 +116,16 @@ def court_audience():
  from approved_relic_effects import each_card
  start,finish=each_card('c',f'Duel.GetMatchingGroup(Card.IsCode,0,LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE|LOCATION_REMOVED,0,nil,{JACK})')
  # The extra Normal Summon (EFFECT_EXTRA_SUMMON_COUNT is once per turn by its nature). Jack's Knight's no-Tribute procedure
- # only works once the turn's own Normal Summon or Set is spent, so it can only be this extra Summon.
- return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_EXTRA_SUMMON_COUNT) e:SetTargetRange(LOCATION_HAND|LOCATION_MZONE,0)
+ # works once per turn, before or after the turn's own Normal Summon (Discord Dec 10, Rel: it needed the Normal Summon
+ # spent first, while Queen's and King's Knight could take the extra Summon at any time). Flag 0x7f34c1 marks it used.
+ # Description 91 ("Use your additional Normal Summon?") names the extra Summon when the core asks which Summon to use.
+ return f'''do local e=Effect.GlobalEffect() e:SetDescription(91) e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_EXTRA_SUMMON_COUNT) e:SetTargetRange(LOCATION_HAND|LOCATION_MZONE,0)
 e:SetTarget(function(e,c) return c:IsCode({','.join(map(str,KNIGHTS))}) end) Duel.RegisterEffect(e,0)
 {start}
  local p=Effect.CreateEffect(c) p:SetDescription(90) p:SetType(EFFECT_TYPE_SINGLE) p:SetCode(EFFECT_SUMMON_PROC) p:SetProperty(EFFECT_FLAG_UNCOPYABLE)
  p:SetCondition(function(e,c,minc) if c==nil then return true end local tp=c:GetControler()
-  return minc==0 and c:IsLevelAbove(5) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.GetActivityCount(tp,ACTIVITY_NORMALSUMMON)>0 end)
+  return minc==0 and c:IsLevelAbove(5) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.GetFlagEffect(tp,0x7f34c1)==0 end)
+ p:SetOperation(function(e,tp,eg,ep,ev,re,r,rp,c) Duel.RegisterFlagEffect(tp,0x7f34c1,RESET_PHASE|PHASE_END,0,1) end)
  c:RegisterEffect(p){finish} end'''
 
 def crump_card():
