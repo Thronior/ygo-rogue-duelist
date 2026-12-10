@@ -150,7 +150,10 @@ Every JSON file a mod ships uses the same shape:
 - **Effects with code:** `cards/scripts/c<id>.lua`, an EDOPro card script. Lua is code: players are asked to trust
   the mod. A script also replaces an official card's script.
 - **packs:** pack ids, or `{"pack": id, "rarity": "Common" | "Rare" | "Super Rare" | ...}`. Common goes in the common
-  slots; every other rarity in the rare slot.
+  slots; every other rarity in the rare slot. Any rarity name works and is the card's label when the pack opens; its
+  kind sets the shine: Super (Super Rare, Super Parallel Rare), Ultra (Ultra, Ultra Parallel, Ultimate, Gold, Platinum
+  Rare) or Secret (Secret, Prismatic Secret, Ghost, Starlight, Collector's, Quarter Century Secret Rare). A pack's
+  `"rarities": {"<id>": ["Ghost Rare"]}` does the same for its own cards.
 - **decks:** opponent decks by name (`data/decks/index.json`), with `copies` (1-3) and `section` (`main`/`extra`).
 - Whole decks: `decks/<file>.ydk` adds or replaces a deck file. With a game deck's file name it changes that
   opponent's deck (the Mod Maker's "Changed game decks" starts from the game's list). The Maker's Deck builder makes

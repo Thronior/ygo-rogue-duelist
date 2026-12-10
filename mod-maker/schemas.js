@@ -4,7 +4,7 @@ import {project,followKey,renameDeck,deckUsers} from './store.js';
 import {el} from './form.js';
 import {assetURL,moveAsset} from './assets.js';
 import {cardPicker} from './card-picker.js';
-import {cardPacksField,pickPacks,packPicture} from './pack-pick.js';
+import {cardPacksField,pickPacks,packPicture,RARITIES} from './pack-pick.js';
 import {duelistsField} from './duelist-grid.js';
 import {SHOP_PAGE,setShopChange} from './pages/shop.js';
 import {icon} from './icons.js';
@@ -34,7 +34,6 @@ export const CARD_TYPES=[...MONSTER_TYPES,'Spell Card','Trap Card'];
 export const RACES=['Warrior','Spellcaster','Fairy','Fiend','Zombie','Machine','Aqua','Pyro','Rock','Winged Beast','Plant','Insect','Thunder','Dragon','Beast','Beast-Warrior','Dinosaur','Fish','Sea Serpent','Reptile','Psychic','Divine-Beast','Creator God','Wyrm','Cyberse','Illusion'];
 export const ATTRIBUTES=['DARK','LIGHT','EARTH','WATER','FIRE','WIND','DIVINE'];
 const SPELL_KINDS=['Normal','Quick-Play','Continuous','Equip','Field','Ritual'],TRAP_KINDS=['Normal','Continuous','Counter'];
-const RARITIES=['Common','Rare','Super Rare','Ultra Rare','Secret Rare'];
 const TAGS=['offense','healing','draw','economy','other'];
 const SCREENS=['title','characters','draft','routes','shop','duel','ending','collection','achievements','settings','gallery','stats','relics','cosmetics','tutorial'];
 const mine=path=>project.files[path]||{};
@@ -161,7 +160,7 @@ function rareRarities(p,base,packId,rerender){
   ...placed.map(c=>{const e=c.packs.find(x=>(x?.pack??x)===packId);return [Number(c.id),pick(e.rarity,r=>{e.rarity=r})]})];
  return el('div',{class:'field wide pack-rarities'},el('label',{text:'Rarity of the Rare cards this mod adds'}),
   ...rows.map(([id,s])=>el('div',{class:'row'},el('span',{text:names.get(id)||`Card ${id}`}),s)),
-  el('small',{class:'hint',text:'Rare, Super Rare, Ultra Rare or Secret Rare: all come from the pack\'s rare slot; the rarity sets the card\'s shine. Common cards go in the Common list above.'}));
+  el('small',{class:'hint',text:'Every rarity above Common comes from the pack\'s rare slot. The rarity is the card\'s label when the pack opens, and sets its shine: Super, Ultra (Ultimate, Gold, Platinum too) or Secret (Ghost, Starlight, Collector\'s too). Common cards go in the Common list above.'}));
 }
 const allCardNames=()=>new Map([...game.cards.map(c=>[c[0],c[1]]),...(project.files['cards/cards.json']?.add||[]).map(c=>[Number(c.id),c.name||'New card'])]);
 function packCards(p,base){

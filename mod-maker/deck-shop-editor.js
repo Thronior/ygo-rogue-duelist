@@ -7,6 +7,7 @@ import {cardPicker} from './card-picker.js';
 import {game} from './schemas.js';
 import {loadoutOptions} from './pickers.js';
 import {duelistsField} from './duelist-grid.js';
+import {RARITIES as RARITY_NAMES} from './pack-pick.js';
 
 let changed=()=>{};
 export function setDeckShopChange(fn){changed=fn}
@@ -99,7 +100,6 @@ export const deckRulesEditor={id:'deckrules',title:'Deck rules',icon:'card',file
  {key:'banlists',label:'Banlists',type:'map',keyLabel:'List name',newKey:'my-list',addLabel:'Add a banlist',title:()=>'',fields:[{key:'_cards',type:'custom',render:l=>banlistCards(l)}]}]};
 
 // ---- Packs (packs.json) ----------------------------------------------------------------------------------------------------
-const RARITY_NAMES=['Common','Rare','Super Rare','Ultra Rare','Secret Rare'];
 const slotFrom={key:'from',label:'Draws from',type:'custom',render:(slot,rerender)=>{
  const s=el('select',{'aria-label':'Draws from'},...[['common','The common cards'],['rare','The rare cards'],['any','Any card of the pack'],['list','These cards only']].map(([v,t])=>el('option',{value:v,text:t})));
  s.value=Array.isArray(slot.from)?'list':slot.from||'common';

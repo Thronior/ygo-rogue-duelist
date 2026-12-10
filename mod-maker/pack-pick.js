@@ -8,7 +8,12 @@ import {assetURL} from './assets.js';
 import {game} from './schemas.js';
 import {gameURL} from './test-in-game.js';
 
-export const RARITIES=['Common','Rare','Super Rare','Ultra Rare','Secret Rare'];
+// Every rarity a card can have in a pack (user, Dec 10: "add more rarity options to packs"). Common cards come from the
+// pack's common slot, all others from its rare slot; the name is the card's label when the pack opens, and its kind
+// the look: Super, Ultra (also Ultimate, Gold, Platinum) or Secret (also Ghost, Starlight, Collector's, Quarter
+// Century) shine (android/web/pack-opening.js shineOf).
+export const RARITIES=['Common','Rare','Super Rare','Super Parallel Rare','Ultra Rare','Ultra Parallel Rare','Ultimate Rare','Gold Rare',
+ 'Platinum Rare','Secret Rare','Prismatic Secret Rare','Ghost Rare','Starlight Rare',"Collector's Rare",'Quarter Century Secret Rare'];
 const modPacks=()=>(project.files['packs.json']?.add||[]).filter(p=>p.id);
 // Every pack a card can go in: [{id, name, mod}].
 export const packList=()=>[...game.packs.map(p=>({id:p.id,name:p.name})),...modPacks().map(p=>({id:p.id,name:p.name||p.id,mod:true}))];
