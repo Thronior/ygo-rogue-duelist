@@ -32980,5 +32980,239 @@
   "en": "Toon cards",
   "kind": "exact",
   "ctx": "Dec 10 review: Toon shop boost label (was \"Toon monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Ask to banish",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "Banish requested",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "Withdraw",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "Banish?",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} asks to banish {1}",
+  "kind": "pattern",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "That relic is waiting for a banish answer.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "You already asked to banish this relic. Your teammate decides.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "That banish request has already ended.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "The shop changed. Choose the relic again.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "curse",
+  "en": "At the start of the Duel: Special Summon 3 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 1000 damage.",
+  "kind": "exact",
+  "ctx": "Ojamagic amplified text, Dec 10: 3 Tokens once at the start of the Duel"
+ },
+ {
+  "group": "relic",
+  "en": "During your Main Phase, you can Normal Summon 1 \"Queen's Knight\", \"King's Knight\" or \"Jack's Knight\" in addition to your Normal Summon or Set. (You can only gain this effect once per turn.) Once per turn, \"Jack's Knight\" can be Normal Summoned without Tributing.",
+  "kind": "exact",
+  "ctx": "relic effect (court_audience), Dec 10: once per turn Jack's Knight without Tributing"
+ },
+ {
+  "group": "ui",
+  "en": "Aqua cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Beast cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Beast-Warrior cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Dinosaur cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Dragon cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Fairy cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Fiend cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Fish cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Insect cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Machine cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Plant cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Pyro cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Reptile cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Rock cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Sea Serpent cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Spellcaster cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Thunder cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Warrior cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Winged Beast cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Zombie cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "LIGHT cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "DARK cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "EARTH cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "WIND cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "WATER cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "FIRE cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "DIVINE cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Divine-Beast cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
  }
 ]

@@ -66,8 +66,14 @@ def _register(cards):
 
 def uninstall():
  global _key,_client
+ # Every run numbers its cards from randomizer.FIRST_ID: the shop's per-card tag caches must not carry one run's cards
+ # into the next (the Randomizer shop weighs its pool with them since 2026-12-10).
+ import sys
+ affinity=sys.modules.get('relic_affinity')
  for cid in list(_cards):
   if g.BY_ID.get(cid,{}).get('randomized') is not None:g.BY_ID.pop(cid,None)
+  if affinity:
+   affinity._tags.pop(cid,None);affinity._wtags.pop((cid,False),None);affinity._wtags.pop((cid,True),None)
  _cards.clear();_key=None;_client=None
 
 def install(run):
@@ -142,10 +148,16 @@ def open_pack(run,rng=random):
  if has_pool(run):return _from_pool(run,PACK_SIZE,rng)
  return sum(_make_bundles(run,PACK_SIZE,rng),[])
 
-def shop_singles(run,count,rng=random):
- """Shop singles for the Randomizer loadout: each is a whole bundle, sold as its main card."""
- bundles=list(run['random_cards']['bundles']) if has_pool(run) else _make_bundles(run,count*2,rng)
- return rng.sample(bundles,min(count,len(bundles)))
+def shop_cards(run):
+ """The cards the Randomizer loadout's shop sells as singles: each bundle's main card (campaign_expansion.restock picks
+ them like a normal shop's stock and sells each with its bundle, bundle_map)."""
+ if not has_pool(run):return []
+ _store(run)
+ return [g.BY_ID[b[0]] for b in run['random_cards']['bundles'] if b and b[0] in g.BY_ID]
+
+def bundle_map(run):
+ """{main card id: its bundle} for the run's pool."""
+ return {b[0]:list(b) for b in (run.get('random_cards') or {}).get('bundles') or () if b}
 
 def bundle_of(run,cid):
  store=run.get('random_cards') or {}

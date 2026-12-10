@@ -105,6 +105,29 @@ PACK_ARCHETYPE_CARDS=2
 TAG_EXTRA_PACKS=2
 def shop_pack_count(run):
  return (4 if ar.has(run,'booster_shelf') else 3)+(TAG_EXTRA_PACKS if run.get('history_mode')=='tag' else 0)
+
+# Ryou Bakura's first loadout (user, 2026-12-10): he starts from four random packs and has no character pack of his own,
+# which makes his Deck hard to build. The first shop of each round (the shop after each won Duel, run['round']; Endless
+# loops and Tag likewise) puts a random character booster in the 3rd booster slot, where other duelists' own character
+# pack goes. Rerolls keep the normal random pack. In Tag it takes the slot of the player on that loadout: the 3rd when it
+# is their round's character pack, the 4th when it is the teammate's (restock's Tag character pack slots).
+def random_pack_loadout(run):
+ """Ryou Bakura's first loadout: random starting packs (content.starting_packs), no character pack of his own."""
+ return bool(CHARACTERS[run.get('character',0)].get('random_packs')) and not run.get('variant')
+def character_booster_slots(run,count):
+ """The booster slots (0-based) of a new stock that hold a random character booster for random_pack_loadout."""
+ if run.get('history_mode')=='tag' and len(run.get('shop_pack_characters') or [])==2:
+  runs=relic_affinity.team(run);out=[]
+  for n,char in zip((2,3),run['shop_pack_characters']):
+   who=[r for r in runs if r.get('character')==char]
+   if who and n<count and random_pack_loadout(who[0] if n==2 else who[-1]):out.append(n)
+  return out
+ return [2] if count>2 and random_pack_loadout(run) else []
+def character_boosters(run,profile=None):
+ """Every character's own booster pack (draft packs) the shop may offer this run."""
+ import mod_shop
+ own={c.get('pack') for c in CHARACTERS}
+ return [p['id'] for p in PACKS if p['id'] in own and p.get('draft_only') and unlocks.available('pack',p['id'],profile) and mod_shop.pack_for(relic_affinity.team(run),p)]
 _pack_relics={}
 def pack_archetype_relics(pack_id):
  if pack_id in _pack_relics:return _pack_relics[pack_id]
@@ -905,13 +928,19 @@ def install(g):
    full=it['price']+int(it.pop('lp_refund',0) or 0);cut=pack_refund(run,full) if lp else 0
    it['price']=full-cut
    if cut:it['lp_refund']=cut
- def restock(run,rng=random,general_stock=False,spend=0):
+ def restock(run,rng=random,general_stock=False,spend=0,reroll=False):
   import payment
   challenge_levels.suppress(run)
   reload_tuning()
   shop_rewards.normalize_run(run)
-  profile=storage.profile();eligible=[c for c in g.CARDS if unlocks.card_allowed(c,profile)]
-  removal_pool=[c for c in eligible if shop_rewards.removes_backrow(c)]
+  profile=storage.profile()
+  # Copycat's Randomizer (user, 2026-11-15): every single is one of the run's randomized cards, sold with the cards it needs
+  # (a Ritual Monster comes with its Ritual Spell). Since 2026-12-10 (itch, Xer7) they go through the same steps as a
+  # normal shop: the chosen category, the Deck weighting and the shop relics' slots pick from the run's pool, whose cards
+  # fit categories by their generated type, Type, Attribute and effect (shop_rewards.random_matches).
+  randomized_shop=random_cards.has_pool(run)
+  eligible=random_cards.shop_cards(run) if randomized_shop else [c for c in g.CARDS if unlocks.card_allowed(c,profile)]
+  removal_pool=[c for c in eligible if shop_rewards.removes_backrow(c)] or (eligible if randomized_shop else [])
   removal=rng.choices(removal_pool,weights=[card_rarity.weight(c['id']) for c in removal_pool],k=1)[0]
   eligible=[c for c in eligible if c['id']!=removal['id']]
   bias=run.get('bias','');preferred=[c for c in eligible if shop_rewards.matches(c,bias)]
@@ -965,25 +994,24 @@ def install(g):
   rest.append(removal)
   singles=top+rest
   # Bonus stock is additional to the ten normal singles and refreshes on rerolls.
-  for relic,bonus in [('archfiend_contract',[c for c in eligible if 'archfiend' in c['name'].lower() or any(int(code)&0xfff==0x45 for code in c.get('data',{}).get('setcodes',[]))] if 'archfiend_contract' in _arts else []),('toon_world',[c for c in eligible if 'toon' in c['name'].lower() or c['name']=='Comic Hand'] if 'toon_world' in _arts else []),('legendary_shackles',shackles_stock(run,eligible+[removal]))]:
+  # A randomized card's name is borrowed from a real card, so in the Randomizer shop these slots take the cards of the
+  # matching category (shop_rewards.random_matches) and the archetype relics' tests skip the name.
+  def relic_stock(test,key):return [c for c in eligible if (shop_rewards.matches(c,key) if randomized_shop else test(c))]
+  for relic,bonus in [('archfiend_contract',relic_stock(lambda c:'archfiend' in c['name'].lower() or any(int(code)&0xfff==0x45 for code in c.get('data',{}).get('setcodes',[])),'archfiend') if 'archfiend_contract' in _arts else []),('toon_world',relic_stock(lambda c:'toon' in c['name'].lower() or c['name']=='Comic Hand','toon') if 'toon_world' in _arts else []),('legendary_shackles',shackles_stock(run,eligible+[removal]))]:
    if relic in _arts and bonus:singles.append(rng.choice(bonus))
   # Tag: Fusion Chamber offers a Fusion Monster either player owns a material for (user, 2026-12-07).
   owned=[g.BY_ID[cid] for cid in set().union(*(r.get('pool',[]) for r in relic_affinity.team(run))) if cid in g.BY_ID]
   # Oblivion Fusion Destruction keeps Fusion Chamber's slot (user, 2026-12-09).
   for relic in sorted(archetype_relics.NEW_IDS & (_arts|({'fusion_chamber'} if 'oblivion_fusion_destruction' in _arts else set()))):
-   bonus=[c for c in eligible+[removal] if archetype_relics.matches(relic,c) and (relic!='fusion_chamber' or archetype_relics.fusion_offerable(c,owned))]
+   bonus=[c for c in eligible+[removal] if archetype_relics.matches(relic,dict(c,name='') if randomized_shop else c) and (relic!='fusion_chamber' or archetype_relics.fusion_offerable(c,owned))]
    if relic=='destiny_hourglass':bonus=destiny_stock(run,bonus,team=True)
    if bonus:singles.append(rng.choice(bonus))
   items=[dict(kind='single',id=c['id'],price=15+(10 if c['level']>=5 else 0),sold=False) for c in singles]
-  # Copycat's Randomizer (user, 2026-11-15): every single is one of the run's randomized cards, sold with the cards
-  # it needs (a Ritual Monster comes with its Ritual Spell).
-  randomized_shop=random_cards.has_pool(run)
+  # Copycat's Randomizer: each single is sold with the rest of its bundle.
   if randomized_shop:
-   items=[]
-   for bundle in random_cards.shop_singles(run,len(singles),rng):
-    c=g.BY_ID[bundle[0]];item=dict(kind='single',id=bundle[0],price=15+(10 if c['level']>=5 else 0),sold=False)
-    if len(bundle)>1:item['bundle']=bundle
-    items.append(item)
+   bundles=random_cards.bundle_map(run)
+   for item in items:
+    if len(bundles.get(item['id'],()))>1:item['bundle']=list(bundles[item['id']])
   def usable(pid):
    # Old shops/routes can predate progression; an unlocked early pack is the fallback.
    return 'EN-LOB' if PACK_BY_ID.get(pid,{}).get('draft_only') or not unlocks.available('pack',pid,profile) else pid
@@ -1023,6 +1051,12 @@ def install(g):
    if n!=twin and pack_ids[n] in pack_ids[:n]:
     spare=[p for p in pack_pool if p not in pack_ids]
     if spare:pack_ids[n]=rng.choice(spare)
+  # Ryou Bakura's first loadout: a random character booster in his character pack's slot (character_booster_slots).
+  if not reroll and not general_stock and not randomized_shop and buys_cards(run):
+   for n in character_booster_slots(run,len(pack_ids)):
+    boosters=character_boosters(run,profile)
+    boosters=[p for p in boosters if p not in pack_ids] or boosters
+    if boosters:pack_ids[n]=rng.choice(boosters)
   if randomized_shop:pack_ids=[random_cards.RANDOM_PACK]*len(pack_ids)
   # Elsewhere a Random Pack sometimes takes one of the random pack slots. Tag too since 2026-11-16: its cards come from
   # seeds both devices share (random_cards.tag_pack).
@@ -1128,7 +1162,7 @@ def install(g):
   # Rerolls replace the encounter's featured singles with general stock.
   # Generate first so a failed restock cannot charge the player.
   # Resupply (2026-12-09): the boosted category stays on reroll.
-  restock(run,rng,general_stock=not owns(run,'resupply'),spend=price)
+  restock(run,rng,general_stock=not owns(run,'resupply'),spend=price,reroll=True)
   payment.pay(run,price,'a reroll')
   mod_hooks.relic_moment(run,'shop_rerolled',rng)
   run['sleeve_rerolls']=int(run.get('sleeve_rerolls',0) or 0)+1  # Morphing Jar sleeve (sleeve_progress.py)
