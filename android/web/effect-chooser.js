@@ -207,19 +207,21 @@ export function relicFit(text,name,{race='',attribute='',level=0,type=''}={}){
 // ctx as for effectChoices; ctx.code is the resolving card (0 when unknown: the first option's card stands in).
 // Returns {items:[{head,source,text}],context}; head is '' when the option has no name of its own.
 const GENERIC_OPTION=/^(activate|activate effect|resolve effect|effect|use effect|chain|(select|choose) (an? )?effect)$/i;
-export function bulletParts(text){
+// joinTail: lines after the last bullet carry it on (translations often put "It gains 500 ATK." on its own line; the
+// English text has no such line then). Otherwise only a bracketed note after the bullets is kept (Mausoleum of the
+// Emperor's "(This is their one Normal Summon/Set ...)", which is about every bullet); other lines are effects of their own.
+export function bulletParts(text,joinTail=false){
  const lines=clean(text).split(/\n+|(?=●)/).map(s=>s.trim()).filter(Boolean),first=lines.findIndex(s=>s.startsWith('●'));
  if(first<0)return null;
- const intro=lines.slice(0,first).join(' '),bullets=[];let note='';
- for(const s of lines.slice(first)){
+ const last=lines.map(s=>s.startsWith('●')).lastIndexOf(true),intro=lines.slice(0,first).join(' '),bullets=[];let note='',tail=false;
+ lines.slice(first).forEach((s,k)=>{
   // Necklace of Command's older text ends its first bullet with "OR".
-  if(s.startsWith('●')){bullets.push(s.replace(/^●\s*/,'').replace(/,?\s+OR:?$/,''));continue}
-  // A bracketed line after the bullets is about all of them (Mausoleum of the Emperor's "(This is their one Normal
-  // Summon/Set ...)"); any other line is an effect of its own and stays out.
-  if(/^[(（]/.test(s)){note=note?note+' '+s:s;continue}
-  if(bullets.length&&!note&&!/[.。!?]$/.test(bullets[bullets.length-1]))bullets[bullets.length-1]+=' '+s;
- }
- return bullets.length>1?{intro,bullets,note}:null;
+  if(s.startsWith('●')){bullets.push(s.replace(/^●\s*/,'').replace(/,?\s+OR:?$/,''));return}
+  if(/^[(（]/.test(s)){note=note?note+' '+s:s;return}
+  if(first+k<last){bullets[bullets.length-1]+=' '+s;return}
+  tail=true;if(joinTail&&!/^[\u2460-\u2473]/.test(s))bullets[bullets.length-1]+=' '+s;
+ });
+ return bullets.length>1?{intro,bullets,note,tail}:null;
 }
 export function optionChoices(options,ctx){
  const owners=options.map(desc=>descriptionOwner(desc,ctx));
@@ -230,13 +232,14 @@ export function optionChoices(options,ctx){
  options.forEach((desc,i)=>{
   const said=String(ctx.describe(desc)||'').trim().replace(/^●\s*/,''),head=GENERIC_OPTION.test(said)?'':said,where=owners[i];
   if(where.owner&&code&&!ownCode(where.owner)&&!randomized&&ctx.hasCard(where.owner)&&!script.includes(String(where.owner))){
-   items[i]={head,source:ctx.name(where.owner),text:cardPart(where.owner,head,ctx)};return}
+   // Without a string of its own the option is named after that card (Lightforce Sword's turn count has none).
+   items[i]={head:head||ctx.name(where.owner),source:head?ctx.name(where.owner):'',text:cardPart(where.owner,head,ctx)};return}
   own.push({i,head});
  });
  let context='';
  if(own.length){
   const english=code?clean(ctx.text(code)):'',localWhole=code?clean(ctx.localText?.(code)||''):'',whole=localWhole||english;
-  const parts=bulletParts(english),localParts=parts&&localWhole?bulletParts(localWhole):null;
+  const parts=bulletParts(english),localParts=parts&&localWhole?bulletParts(localWhole,!parts.tail):null;
   const local=localParts&&localParts.bullets.length===parts.bullets.length?localParts:null,shown=local||parts;
   const withNote=k=>shown.bullets[k]+(shown.note?' '+shown.note:'');
   let done=false;

@@ -202,7 +202,7 @@ import {playRelicFusion} from './relic-fusion-fx.js';
 import {typeIcon,genreIcons,searchButton,matchesSearch,openSearch,clearSearch,DECK_STATUS_OPTIONS,deselectIcon,deckSearchButtons,autoColumnsAcross,splitDeckMarkup,saveDeckScroll,restoreDeckScroll,deckSplitColumns,splitStyle,isExtraDeckCard,splitCounts} from './card-search.js';
 
 import {cardFacts,displayCardText} from './card-inspection.js';
-import {effectChoices,procedureChoices} from './effect-chooser.js';
+import {effectChoices,procedureChoices,optionChoices} from './effect-chooser.js';
 import {systemStrings} from './system-strings.js';
 
 import {installShopGestures} from './shop-gestures.js';
@@ -2085,6 +2085,18 @@ function procedureOptions(m){
  if(!p.prompt)p.prompt=m;if(p.prompt!==m)return null;
  return p.info||=procedureChoices(m.options,chooserContext(p.code));
 }
+// The core's option question while a card resolves ("Activate 1 of these effects", Mooyan Curry's player, a Monster/
+// Spell/Trap call): each option with the card text it stands for, word for word (optionChoices; user 2026-12-10: "make
+// sure that effects that activate and let you choose between two or more effects actually also show what the effects are
+// you are choosing between"). Yes/No, Normal-or-Tribute and coin calls explain themselves and keep their own buttons.
+// Worked out once per question, when the prompt is drawn.
+let optionMemo=null;
+function optionInfo(m){
+ if(m?.type!==M.SELECT_OPTION||!m.options?.length||yesNoOption(m)||summonWayChoice(m)||isCoinCall(m.options.map(v=>engine.description(v))))return null;
+ if(optionMemo?.m!==m){const code=Number(engine.resolvingChain||engine.effect?.code)||0;optionMemo={m,code,info:optionChoices(m.options,chooserContext(code))}}
+ return optionMemo.info;
+}
+const optionLabel=(x,i)=>`<b>${esc(x.head||`Effect ${i+1}`)}</b>${x.source?`<small>${esc(`From ${x.source}`)}</small>`:''}${x.text?`<span>${esc(x.text)}</span>`:''}`;
 const procedureLabel=x=>`<b>Special Summon</b><small>${x.own?'Its own condition':x.source?esc(`From ${x.source}`):'Granted by another card or relic'}</small>${x.text?`<span>${esc(x.text)}</span>`:''}`;
 function openEffectChooser(acts,code,where){
  removeActions();const key=promptKey(),info=effectChooserEntries(acts,code),numbers=info.map(x=>x.number),unique=new Set(numbers).size===numbers.length;
@@ -2866,13 +2878,13 @@ function promptMarkup(m){if(promptHidden&&hiddenPrompt!==m){promptHidden=false;h
  else if([M.ANNOUNCE_RACE,M.ANNOUNCE_ATTRIB,M.SELECT_COUNTER].includes(m.type)){body=`<p>${m.type===M.SELECT_COUNTER?'Select a legal response.':`Choose ${m.count} ${m.type===M.ANNOUNCE_RACE?'Type':'Attribute'}${m.count>1?'s':''}.`}</p>${advancedMarkup(m)}`;controls=m.type===M.SELECT_COUNTER?duelConfirm('Confirm counters','counters'):duelConfirm('Confirm announcement','announce');}
 
  // Summoning procedures name their source and conditions (procedureOptions, 2026-11-29).
- else{const procs=procedureOptions(m);body=`${m.type===M.ANNOUNCE_CARD?'<input id="announce-search" placeholder="Search card name">':''}<div class="choices${coinCall?' coin-call':''}${wizardCall?' tw-calls':''}${procs?' effect-chooser procedure-choices':''}">${engine.choices(m).map((a,i)=>confirmation&&typeof a.response.yes==='boolean'?duelDecision(a.label,'response',`data-response="${i}"`,!a.response.yes):btn(wizardCall?coinCallLabel(engine.description(m.options[i])):(a.code&&!confirmation?`<img class="choice-art" src="${image(a.code)}" alt="" loading="lazy" decoding="async">`:'')+(procs?.[i]?procedureLabel(procs[i]):esc(a.label)),'response',`data-response="${i}" aria-pressed="${!!(stagedChoice&&a.response.index===stagedChoice.response.index)}"`,(stagedChoice&&a.response.index===stagedChoice.response.index?'selected':'')+(procs?' effect-choice':''))).join('')}</div>`}
+ else{const procs=procedureOptions(m),opts=procs?null:optionInfo(m);body=`${m.type===M.ANNOUNCE_CARD?'<input id="announce-search" placeholder="Search card name">':''}${opts?.context?`<p class="option-context">${esc(opts.context)}</p>`:''}<div class="choices${coinCall?' coin-call':''}${wizardCall?' tw-calls':''}${procs?' effect-chooser procedure-choices':''}${opts?' effect-chooser option-choices':''}">${engine.choices(m).map((a,i)=>confirmation&&typeof a.response.yes==='boolean'?duelDecision(a.label,'response',`data-response="${i}"`,!a.response.yes):btn(wizardCall?coinCallLabel(engine.description(m.options[i])):(a.code&&!confirmation?`<img class="choice-art" src="${image(a.code)}" alt="" loading="lazy" decoding="async">`:'')+(procs?.[i]?procedureLabel(procs[i]):opts?.items[i]?optionLabel(opts.items[i],i):esc(a.label)),'response',`data-response="${i}" aria-pressed="${!!(stagedChoice&&a.response.index===stagedChoice.response.index)}"`,(stagedChoice&&a.response.index===stagedChoice.response.index?'selected':'')+(procs||opts?' effect-choice':''))).join('')}</div>`}
 
  if([M.SELECT_CARD,M.SELECT_TRIBUTE,M.SELECT_SUM,M.SELECT_UNSELECT_CARD].includes(m.type))controls=selectionControls(m);
 
  if(m.type===M.SELECT_CHAIN||m.type===M.SELECT_OPTION&&m.options.length>1&&!summonWayChoice(m)&&!yesNoOption(m))controls=duelConfirm('Confirm effect','choice-confirm',stagedChoice?'':'disabled');
 
- const material=[M.SELECT_SUM,M.SELECT_UNSELECT_CARD,M.SELECT_TRIBUTE].includes(m.type);const subject=m.code||m.card?.code||(material?engine.materialSubject:0)||(yesNoOption(m)?Number(engine.resolvingChain)||0:0);
+ const material=[M.SELECT_SUM,M.SELECT_UNSELECT_CARD,M.SELECT_TRIBUTE].includes(m.type);const subject=m.code||m.card?.code||(material?engine.materialSubject:0)||(yesNoOption(m)?Number(engine.resolvingChain)||0:0)||(optionInfo(m)?optionMemo.code:0);
 
  const panel=`<section class="prompt">${btn('View field','view-field','','view-field-button')}${relicTag(m)}<h3>${wizardCall?'Call heads or tails':names[m.type]||'Resolve effect'}</h3>${[M.SELECT_CHAIN,M.SELECT_EFFECTYN].includes(m.type)?`<p class="prompt-context">${esc(promptContext(engine,m))}</p>`:''}${subject&&!confirmation?`<img class="prompt-card" data-preview="${subject}" src="${image(subject)}" alt="${esc(card(subject)?.name||'Card')}">`:''}<p class="notice">${esc(promptNotice(m))}</p>${body}</section>`;
 

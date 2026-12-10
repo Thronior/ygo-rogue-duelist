@@ -33454,5 +33454,17 @@
   "en": "Every screen plays the game's music again.",
   "kind": "exact",
   "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Tabs",
+  "kind": "exact",
+  "ctx": "Controller button legend (a short label next to the button icons)"
+ },
+ {
+  "group": "ui",
+  "en": "Page",
+  "kind": "exact",
+  "ctx": "Controller button legend (a short label next to the button icons)"
  }
 ]

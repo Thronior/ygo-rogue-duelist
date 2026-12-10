@@ -3178,6 +3178,16 @@ h3.with-run-strip{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .pad-legend[data-screen="title"]{left:auto;right:10px}
 .pad-legend[data-screen="duel"]{max-width:262px;border-radius:12px}
 .pad-cursor.pad-cursor-center i{left:58%;top:58%;right:auto;bottom:auto;margin-left:-10px}
+/* Controller drop-down list (gamepad.js openPicker, 2026-12-10): a drop-down's choices as buttons the D-pad can walk. */
+.pad-picker{margin:auto;padding:14px;max-width:min(92vw,720px);max-height:86vh;border:1px solid #628994;border-radius:12px;background:#0b1e27f5;color:#ffffff;box-shadow:0 12px 40px rgba(0,0,0,.6);overflow:hidden;flex-direction:column}
+.pad-picker[open]{display:flex}
+.pad-picker::backdrop{background:rgba(2,8,12,.6)}
+.pad-picker h2{margin:0 0 10px;font-size:16px;line-height:1.2}
+.pad-picker-list{display:grid;grid-template-columns:1fr;gap:6px;overflow-y:auto;min-width:min(80vw,240px);padding:2px}
+.pad-picker-wide .pad-picker-list{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));min-width:min(86vw,660px)}
+.pad-picker-list button{min-height:38px;margin:0;padding:6px 10px;text-align:start;border:1px solid #3d6170;border-radius:8px;background:#12303c;color:#ffffff;font:inherit;font-size:14px;line-height:1.2;box-shadow:none;transform:none}
+.pad-picker-list button[data-pad-focus]{background:#21495a;border-color:#bcdff6}
+.pad-picker-list button[aria-pressed="true"]{background:#bcdff6;border-color:#bcdff6;color:#142735;font-weight:700}
 /* Keep the coin balance clear of the Settings and close buttons above it (2026-11-05). */
 .page.shop .shop-counter>.shop-balance{margin-top:12px}
 .deck-columns-auto{display:flex;align-items:center;gap:8px;flex:none;cursor:pointer;color:#cfe0e6;font-size:.9em}.set-control input[type=range]:disabled{filter:grayscale(1);opacity:.45;cursor:not-allowed}
