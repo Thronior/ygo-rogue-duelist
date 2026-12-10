@@ -250,3 +250,9 @@ fieldset{min-width:0}.list-head{flex-wrap:wrap;min-width:0}.list-search{min-widt
 details.item>summary{min-width:0}.item-tools{flex:none}
 fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;white-space:normal}
 .row.wide{flex-wrap:wrap}.row>.hint{flex:1 1 160px;min-width:0}
+/* Game starter decks taken out: picture tiles (Dec 10). */
+.deck-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.deck-tile{display:grid;gap:4px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;min-width:0}
+.deck-tile img,.deck-tile-blank{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:4px;display:grid;place-items:center;color:var(--muted)}
+.deck-tile-name{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.25}.deck-tile-name input{margin:1px 0 0;flex:none;width:auto}.deck-tile-name>span{min-width:0;overflow-wrap:anywhere}
+.deck-tile.out{border-color:#a04848;background:#2a1a1f}.deck-tile.out img{opacity:.35;filter:grayscale(1)}.deck-tile.out .deck-tile-name>span{text-decoration:line-through;color:var(--muted)}

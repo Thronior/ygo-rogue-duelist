@@ -10,6 +10,7 @@ import {allCards,cardPicker} from '../card-picker.js';
 import {readDeckText} from '../deck-rules.js';
 import {icon} from '../icons.js';
 import {toast} from '../ui.js';
+import {gameURL} from '../test-in-game.js';
 
 const MIN=40,MAX=60,COPIES=3;
 const picturePath=id=>`assets/decks/${id}.jpg`;
@@ -103,9 +104,13 @@ export function starterDeckFields({gameStarterDecks,changed}){
   {key:'remove',label:'Game starter decks taken out',type:'custom',render:(obj,rerender)=>{
    const out=new Set(obj.remove||[]);
    return el('fieldset',{class:'list'},el('div',{class:'list-head'},el('strong',{text:'Game starter decks taken out'})),
-    el('div',{class:'row wrap'},...gameDecks().map(d=>{const box=el('input',{type:'checkbox'});box.checked=out.has(d.id);
-     box.onchange=()=>{if(box.checked)out.add(d.id);else out.delete(d.id);if(out.size)obj.remove=[...out];else delete obj.remove;changed()};
-     return el('label',{class:'chip'},box,el('span',{text:d.name}))})),
+    // Picture tiles (user, Dec 10: "use images here"): each game deck's box art; a ticked deck is greyed out and crossed.
+    el('div',{class:'deck-tiles'},...gameDecks().map(d=>{const box=el('input',{type:'checkbox','aria-label':`Take ${d.name} out`});box.checked=out.has(d.id);
+     const tile=el('label',{class:'deck-tile'+(box.checked?' out':''),title:d.name},
+      el('img',{src:new URL(`assets/decks/${d.art||d.id}.jpg`,gameURL()).href,alt:'',loading:'lazy',onerror:e=>e.target.replaceWith(el('span',{class:'deck-tile-blank'},icon('deck')))}),
+      el('span',{class:'deck-tile-name'},box,el('span',{text:d.name})));
+     box.onchange=()=>{if(box.checked)out.add(d.id);else out.delete(d.id);tile.classList.toggle('out',box.checked);if(out.size)obj.remove=[...out];else delete obj.remove;changed()};
+     return tile})),
     el('small',{class:'hint',text:'The shop stops offering them, and they leave the Collection. Keep at least one deck in the game.'}))}}];
 }
 
