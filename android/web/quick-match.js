@@ -48,10 +48,12 @@ export class QuickMatch {
  dropSocket(code=1000){const ws=this.ws;this.ws=null;if(!ws)return;ws.onopen=ws.onclose=ws.onmessage=ws.onerror=null;try{ws.close(code,'Left the queue')}catch{}}
 
  // The window. Its parts are updated in place, so the focused button (touch, mouse or controller) never jumps.
+ // The dialog's close event comes a moment after close(): by then a window opened again (Search again, a room left
+ // and the search resumed) is open, and that close is not the player's.
  open(){
   const modal=document.querySelector('#modal');this.modal=modal;
   this.dialog('Quick Match',`<div class="quick-match" role="status" aria-live="polite"><div class="quick-match-spinner" aria-hidden="true"><i></i><i></i><i></i></div><p class="quick-match-status"></p><p class="quick-match-time"></p><p class="quick-match-note"></p><ul class="quick-match-players"></ul>${HINT[this.mode]?`<p class="quick-match-hint">${HINT[this.mode]}</p>`:''}<div class="quick-match-buttons"><button ${this.attr}="quick-cancel" class="quick-match-cancel">Cancel</button><button ${this.attr}="quick" class="primary quick-match-again" hidden>Search again</button></div></div>`);
-  if(modal&&!this.closeWatch){this.closeWatch=()=>{if(this.ignoreClose||!this.active)return;this.cancel()};modal.addEventListener('close',this.closeWatch)}
+  if(modal&&!this.closeWatch){this.closeWatch=()=>{if(this.ignoreClose||!this.active||modal.open)return;this.cancel()};modal.addEventListener('close',this.closeWatch)}
   this.paint();
  }
  closeWindow(){if(this.modal&&this.closeWatch)this.modal.removeEventListener('close',this.closeWatch);this.closeWatch=null;const root=this.root();if(root&&this.modal?.open)this.modal.close()}
