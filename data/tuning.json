@@ -413,7 +413,7 @@
     "interest": {
       "name": "Golden Scale",
       "price": 90,
-      "description": "After each victory, earn additional coins equal to 30% of your held coins, rounded down (max. 90).",
+      "description": "After each victory, earn additional coins equal to 30% of your held coins, rounded down.",
       "art": "Multiply",
       "effect": "interest",
       "amount": 30,
@@ -595,7 +595,7 @@
     "golden_sleeve": {
       "name": "Golden Card Sleeve",
       "price": 90,
-      "description": "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel (max. 5 times).",
+      "description": "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.",
       "art": "Goddess with the Third Eye",
       "effect": "golden",
       "amount": 10,

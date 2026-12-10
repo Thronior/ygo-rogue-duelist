@@ -29,6 +29,15 @@ with tempfile.TemporaryDirectory(prefix='paycap-',dir=ROOT/'temp') as tmp:
   tally,total=g.rewards(run,[])
   hoard=tally["Pharaoh's Hoard"]
   assert tally['Payout cap']==-20 and total==400+hoard and total>400,(total,tally)
+  # The relics' own limits are gone too (user, 2026-12-10: "Yes, remove those too"): Golden Scale (was max. 90),
+  # Golden Grave (was max. 90) and Golden Card Sleeve (was max. 5 times per card).
+  feats={'Victory':30}
+  run.update(artifacts=['interest','cursed_golden_grave','golden_sleeve'],gold=1000,golden_cards=[46986414])
+  events=[{'kind':'duel_metrics','grave_monsters':25}]+[{'kind':'summon','card':46986414}]*8
+  tally,total=g.rewards(run,events)
+  assert tally['Interest']==300,tally
+  assert tally['Golden Grave']==150,tally
+  assert tally['Golden Card']==80,tally
  finally:
   duel_rewards.score=real_score
-print(f'PASS payout: duel feats capped at 400, relic coins on top ({total} with {hoard} from relics)')
+print(f'PASS payout: duel feats capped at 400, relic coins on top; Golden Scale, Golden Grave and Golden Card Sleeve have no limit')

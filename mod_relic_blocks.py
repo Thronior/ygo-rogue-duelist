@@ -178,7 +178,7 @@ CATALOGUE = {
         'shop_discount': dict(text='shop prices are {n}% lower', params={'n': N(1, 90)}),
         'extra_relic_slot': dict(text='shops offer {n} additional relic{s}', params={'n': N(1, 5)}),
         'duel_coins': dict(text='earn {n} additional coins after each victory', params={'n': N(1, 10000)}),
-        'interest': dict(text='after each victory, earn coins equal to {n}% of your held coins (max. 90 in all)', params={'n': N(1, 100)}),
+        'interest': dict(text='after each victory, earn coins equal to {n}% of your held coins', params={'n': N(1, 100)}),
         'victory_heal': dict(text='after each victory, gain {n} LP, up to your healing limit', params={'n': N(1, 100000)}),
         'extra_reward_card': dict(text="after each victory, add {n} additional random card{s} from your opponent's decklist to your card pool", params={'n': N(1, 5)}),
         'pack_refund': dict(text='after buying a booster pack, receive a refund of {n} coins (up to the price paid minus 1)', params={'n': N(1, 1000)}),

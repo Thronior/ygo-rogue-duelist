@@ -5898,5 +5898,9 @@
  "No relics and Starter relics are on only if every player ticked them.": "لا الآثار وآثار البداية تُفعَّل فقط إذا حددها جميع اللاعبين.",
  "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.": "جميع خانات حفظ الزوجي الثلاث ممتلئة. اختر الخانة التي ستُستبدل إن أصبحت أنت المضيف.",
  "Waiting for the other players…": "بانتظار اللاعبين الآخرين…",
- "Most from feats per duel": "الحد الأقصى من الإنجازات لكل مبارزة"
+ "Most from feats per duel": "الحد الأقصى من الإنجازات لكل مبارزة",
+ "After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.": "بعد كل انتصار، اربح 6 عملات معدنية إضافية لكل وحش في مقبرتك. الوحوش التي تتحكم فيها تخسر 400 دفاع.",
+ "After each victory, earn additional coins equal to 30% of your held coins, rounded down.": "بعد كل انتصار، اربح عملات معدنية إضافية تعادل 30% من العملات المعدنية التي تحتفظ بها، مع تقريبها للأسفل.",
+ "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.": "قم بتعيين بطاقة واحدة في محرر المجموعة. إذا فزت في مبارزة، فاربح 10 عملات معدنية إضافية في كل مرة تقوم فيها باستدعاء أو تعيين أو تنشيط بطاقة بهذا الاسم خلال تلك المبارزة.",
+ "After each victory, earn 6 additional coins for each monster in your GY.": "بعد كل انتصار، اربح 6 عملات معدنية إضافية لكل وحش في مقبرتك."
 }

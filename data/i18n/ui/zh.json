@@ -6526,5 +6526,9 @@
  "Turn {0} · {1}": "第{0}回合 · {1}",
  "Most from feats per duel": "单场成就奖励上限",
  "Reveal hands / sets": "显示手牌 / 盖放卡",
- "Hide hands / sets": "隐藏手牌 / 盖放卡"
+ "Hide hands / sets": "隐藏手牌 / 盖放卡",
+ "After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.": "①：每次胜利后，自己墓地每有1只怪兽，额外获得6金币。②：自己场上的怪兽的守备力下降400。",
+ "After each victory, earn additional coins equal to 30% of your held coins, rounded down.": "每次胜利后，额外获得相当于持有金币30%的金币（向下取整）。",
+ "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.": "在卡组编辑器中指定1张卡。赢得决斗的场合，那场决斗中自己每把那个卡名的卡召唤·盖放·发动1次，额外获得10金币。",
+ "After each victory, earn 6 additional coins for each monster in your GY.": "每次胜利后，自己墓地每有1只怪兽，额外获得6金币。"
 }

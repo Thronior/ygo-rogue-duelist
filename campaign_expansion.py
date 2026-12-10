@@ -628,7 +628,7 @@ def install(g):
   tally,_=old_rewards(run,events)
   feat_lines=set(tally)  # duel_rewards.score: the victory award, duel feats and pace lines
   tally['Artifacts']=amount(run,'gold')
-  if amount(run,'interest'):tally['Interest']=min(90,int(run['gold']*amount(run,'interest')/100))
+  if amount(run,'interest'):tally['Interest']=int(run['gold']*amount(run,'interest')/100)  # no limit since 2026-12-10 (user: relic payouts uncapped)
   if amount(run,'lp_loss_coins'):
    losses=sum(1 for e in events if e.get('kind')=='lp_lost')
    if losses:tally['No Pain No Gain']=losses*amount(run,'lp_loss_coins')
@@ -639,7 +639,7 @@ def install(g):
   if owns(run,'sacred_phoenix') and any(e.get('kind')=='relic_used' and e.get('relic')=='phoenix_rebirth' for e in events):tally['Sacred Phoenix']=40
   if owns(run,'golden_sleeve'):
    from golden_cards import choices
-   hits=sum(min(5,sum(1 for e in events if e.get('kind') in ('summon','set','activate') and e.get('card')==cid)) for cid in choices(run))
+   hits=sum(sum(1 for e in events if e.get('kind') in ('summon','set','activate') and e.get('card')==cid) for cid in choices(run))  # no 5-per-card limit since 2026-12-10
    if hits:tally['Golden Card']=hits*10
   if owns(run,'underdog_clause'):
    pups=0

@@ -6526,5 +6526,9 @@
  "Turn {0} · {1}": "턴 {0} · {1}",
  "Most from feats per duel": "듀얼당 업적 보상 최대",
  "Reveal hands / sets": "패 / 세트 카드 공개",
- "Hide hands / sets": "패 / 세트 카드 숨기기"
+ "Hide hands / sets": "패 / 세트 카드 숨기기",
+ "After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.": "승리할 때마다, 자신 묘지의 몬스터 1장당 코인을 6 추가로 얻는다. 자신 필드의 몬스터의 수비력은 400 내린다.",
+ "After each victory, earn additional coins equal to 30% of your held coins, rounded down.": "승리할 때마다, 보유 코인의 30%(소수점 이하 버림)만큼 코인을 추가로 얻는다.",
+ "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.": "덱 편집기에서 카드 1장을 지정한다. 듀얼에서 승리했을 경우, 그 듀얼 중에 그 카드명의 카드를 소환 / 세트 / 발동한 횟수 1번당 코인을 10 추가로 얻는다.",
+ "After each victory, earn 6 additional coins for each monster in your GY.": "승리할 때마다, 자신 묘지의 몬스터 1장당 코인을 6 추가로 얻는다."
 }

@@ -6524,5 +6524,9 @@
  "Turn {0} · {1}": "ターン{0} · {1}",
  "Most from feats per duel": "1デュエルの実績報酬の上限",
  "Reveal hands / sets": "手札・セットを公開",
- "Hide hands / sets": "手札・セットを隠す"
+ "Hide hands / sets": "手札・セットを隠す",
+ "After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.": "勝利するたびに、自分の墓地のモンスターの数×6コインを追加で得る。自分フィールドのモンスターの守備力は400ダウンする。",
+ "After each victory, earn additional coins equal to 30% of your held coins, rounded down.": "勝利するたびに、所持コインの30%（端数切り捨て）の追加コインを得る。",
+ "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.": "デッキ編集でカード1枚を指定する。デュエルに勝利した場合、そのデュエル中にその同名カードを召喚・セット・発動した回数×10コインを追加で得る。",
+ "After each victory, earn 6 additional coins for each monster in your GY.": "勝利するたびに、自分の墓地のモンスターの数×6コインを追加で得る。"
 }

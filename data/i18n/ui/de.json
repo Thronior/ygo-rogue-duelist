@@ -6437,5 +6437,9 @@
  "Turn {0} · {1}": "Zug {0} · {1}",
  "Most from feats per duel": "Höchstens aus Boni pro Duell",
  "Reveal hands / sets": "Hände / gesetzte Karten aufdecken",
- "Hide hands / sets": "Hände / gesetzte Karten verbergen"
+ "Hide hands / sets": "Hände / gesetzte Karten verbergen",
+ "After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.": "Nach jedem Sieg erhältst du 6 zusätzliche Münzen für jedes Monster in deinem Friedhof. Alle Monster, die du kontrollierst, verlieren 400 DEF.",
+ "After each victory, earn additional coins equal to 30% of your held coins, rounded down.": "Nach jedem Sieg erhältst du zusätzliche Münzen in Höhe von 30 % deiner gehaltenen Münzen, abgerundet.",
+ "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.": "Bestimme im Deck-Editor 1 Karte. Falls du ein Duell gewinnst, erhältst du 10 zusätzliche Münzen für jedes Mal, das du in diesem Duell eine Karte mit diesem Namen beschworen, gesetzt oder aktiviert hast.",
+ "After each victory, earn 6 additional coins for each monster in your GY.": "Nach jedem Sieg erhältst du 6 zusätzliche Münzen für jedes Monster in deinem Friedhof."
 }

@@ -6487,5 +6487,9 @@
  "Turn {0} · {1}": "Turno {0} · {1}",
  "Most from feats per duel": "Máximo de logros por duelo",
  "Reveal hands / sets": "Revelar manos / cartas colocadas",
- "Hide hands / sets": "Ocultar manos / cartas colocadas"
+ "Hide hands / sets": "Ocultar manos / cartas colocadas",
+ "After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.": "Después de cada victoria, gana 6 monedas adicionales por cada monstruo en tu Cementerio. Los monstruos que controles pierden 400 DEF.",
+ "After each victory, earn additional coins equal to 30% of your held coins, rounded down.": "Después de cada victoria, gana monedas adicionales iguales al 30% de las monedas que tengas, redondeando hacia abajo.",
+ "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.": "Designa 1 carta en el editor de decks. Si ganas un Duelo, gana 10 monedas adicionales por cada vez que Invocaste, Colocaste o activaste una carta con ese nombre durante ese Duelo.",
+ "After each victory, earn 6 additional coins for each monster in your GY.": "Después de cada victoria, gana 6 monedas adicionales por cada monstruo en tu Cementerio."
 }

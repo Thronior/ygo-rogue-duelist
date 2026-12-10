@@ -105,7 +105,7 @@ CURSED=[
 (25,'rusted_compass','Rusted Compass','Each shop offers 2 additional regular relics. All shop prices are increased by 15%.','Different Dimension Capsule'),
 (26,'cursed_refund','Cursed Refund','After buying a booster pack, receive a refund of 20 coins (up to its price minus 1). Single-card prices are increased by 50%.','Jar of Greed'),
 (28,'collectors_burden',"Collector's Burden",'After each victory, add 2 additional random cards from the defeated opponent\'s Deck to your card pool. Your Main Deck minimum is 10 cards higher.','Card Destruction'),
-(29,'golden_grave','Golden Grave','After each victory, earn 6 additional coins for each monster in your GY (max. 90). Monsters you control lose 400 DEF.','Foolish Burial'),
+(29,'golden_grave','Golden Grave','After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.','Foolish Burial'),
 (33,'scorched_clock','Scorched Clock','Once per turn, at the start of your Standby Phase, inflict 400 damage to your opponent. Once per turn, at the start of your End Phase, take 300 damage.','Ookazi'),
 (35,'duelists_wager',"Duelist's Wager",'Increase battle damage either player takes by 50% (rounded down).','Gamble'),
 (37,'reckless_spear','Reckless Spear','Monsters you control can attack directly. They lose 700 ATK.','Fairy Meteor Crush'),
@@ -354,7 +354,7 @@ def rewards(run,events,boss):
   if excess>=1000:out['XxOverkillstreak420xX']=sum(random.randint(20,100) for _ in range((excess//1000)*copies(run,'overkill_streak')))
  if has(run,'cursed_golden_grave'):
   n=next((e.get('grave_monsters',0) for e in reversed(events) if e.get('kind')=='duel_metrics'),0)
-  out['Golden Grave']=min(90,6*n)*copies(run,'cursed_golden_grave')
+  out['Golden Grave']=6*n*copies(run,'cursed_golden_grave')  # no 90 limit since 2026-12-10 (user)
  return out
 
 
