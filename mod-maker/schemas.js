@@ -5,6 +5,7 @@ import {el} from './form.js';
 import {assetURL,moveAsset} from './assets.js';
 import {cardPicker} from './card-picker.js';
 import {cardPacksField,pickPacks,packPicture} from './pack-pick.js';
+import {duelistsField} from './duelist-grid.js';
 import {icon} from './icons.js';
 import {relicChips,duelistOptions,loadoutOptions,namePicker,relicList,relicOptions,relicKind} from './pickers.js';
 import {ask,toast as say} from './ui.js';
@@ -711,7 +712,7 @@ export const EDITORS=[
    const who=el('select',{'aria-label':'Duelist'},...characters().map(([v,l])=>el('option',{value:v,text:l})));
    box.append(el('div',{class:'row'},who,el('button',{type:'button',class:'add',text:'+ Add loadouts for this duelist',onclick:()=>{obj.loadouts[who.value]??=[{name:'New loadout',unlock_level:2}];changed();rerender()}})));
    return box}},
-  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first',type:'chips',options:duelistOptions,addLabel:'Add a duelist…'},{key:'hide',label:'Hidden from the roster',type:'chips',options:()=>duelistOptions().filter(([v])=>v!=='0'&&v!=='1'),addLabel:'Hide a duelist…',hint:'Takes the whole duelist off the character screen. Yami Yugi and Seto Kaiba always stay.'}])(obj,rerender,'roster')}]},
+  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first',type:'chips',options:duelistOptions,addLabel:'Add a duelist…'},duelistsField({key:'hide',label:'Hidden from the roster',empty:'Nobody hidden',filter:t=>t.ref!=='0'&&t.ref!=='1',changed:()=>changed(),hint:'Takes the whole duelist off the character screen. Yami Yugi and Seto Kaiba always stay.'})])(obj,rerender,'roster')}]},
  {id:'opponents',title:'Opponents & decks',icon:'boss',file:'characters.json',fields:[
   {key:'add',label:'New opponents',icon:'boss',type:'list',itemLabel:'Opponent',addLabel:'Add an opponent',itemIcon:'boss',filter:c=>c.playable===false,make:()=>({playable:false}),empty:'No opponents yet.',thumb:c=>c.sprite?thumbOf('assets/'+c.sprite):null,fields:opponentFields,title:c=>`${c.name||'New opponent'} · ${c.key||'no key'}`},
   decksField,changedDecksField,playableAsOpponents]},
