@@ -220,6 +220,9 @@ every ZIP put there is installed when the game starts. The Mods window shows whe
 - Linux: `~/.local/share/ygo-rogue-duelist/Mods`
 - Android: `Android/data/com.shadowrun.game/files/Mods` (copy the ZIP there from a PC over USB)
 
+"Change mods folder…" in the Mods window picks another folder instead (on Android, any folder the system's folder picker
+offers, such as Download); its ZIPs are installed right away, and "Default mods folder" goes back.
+
 Removing a mod in the Mods window keeps it removed until its ZIP changes; deleting the ZIP does not uninstall it.
 
 **Testing safely:** a mod plays on the normal save unless `mod.json` has `"separateSave": true`. Use that while you
