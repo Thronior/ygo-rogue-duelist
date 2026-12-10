@@ -104,6 +104,9 @@ FUSED+=_DEC9_FUSED
 # The user's second batch of 2026-12-09 picks (Beasts, Fusion, Ritual, Level 7+, Lucky Loot, Agents): relics_dec9b.py.
 from relics_dec9b import FUSED as _DEC9B_FUSED,FUSED_KEYS as DEC9B_KEYS
 FUSED+=_DEC9B_FUSED
+# The user's picks from the Dec 10 fused relic idea sheet (Doomsday Clock): relics_dec10.py.
+from relics_dec10 import FUSED as _DEC10_FUSED,FUSED_KEYS as DEC10_KEYS
+FUSED+=_DEC10_FUSED
 RECIPES={key:pieces for key,_,_,_,pieces in FUSED}
 KEYS=frozenset(RECIPES)
 # Sets that fuse once this many of their pieces are owned (2026-11-04: any 3 of the 6 Surgery relics), instead of all of them.
@@ -126,7 +129,7 @@ NEW_KEYS=frozenset({'spell_counter_engine','level_up_chain','terrorking_magnus',
                     'sun_gods_ascension','solar_covenant',
                     'grimoire_of_greed','machine_kings_coating','living_monolith','storm_conduit','eye_of_the_typhoon',
                     'rallying_banner','overkill_streak','duelist_kingdom_rules','ocean_dominion','labyrinth_bastion','vampires_feast',
-                    'pack_of_tyrants','perfect_adaptation'})|DEC9_KEYS|DEC9B_KEYS
+                    'pack_of_tyrants','perfect_adaptation'})|DEC9_KEYS|DEC9B_KEYS|DEC10_KEYS
 CLONE_TOKEN=86871615  # Machine Duplication's token (approved_relic_effects.py)
 UMI,LEGENDARY_OCEAN=22702055,295517
 
@@ -327,6 +330,9 @@ e:SetTargetRange(LOCATION_HAND|LOCATION_DECK|LOCATION_EXTRA|LOCATION_GRAVE|LOCAT
   return fused(key)
  if key in DEC9B_KEYS:
   from relics_dec9b import fused
+  return fused(key)
+ if key in DEC10_KEYS:
+  from relics_dec10 import fused
   return fused(key)
  fused=nov29(key)
  if fused is not None:return fused

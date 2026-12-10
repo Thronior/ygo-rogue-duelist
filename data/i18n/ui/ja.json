@@ -6560,5 +6560,7 @@
  "Default mods folder": "標準のMODフォルダー",
  "Tournament Champion": "トーナメント優勝者",
  "View bracket": "トーナメント表を見る",
- "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.": "自分フィールドの地属性モンスターの攻撃力・守備力は400アップする。自分フィールドの守備表示の地属性モンスターが関わる戦闘で相手が受ける戦闘ダメージは倍になる。相手フィールドの攻撃表示モンスターは可能なら攻撃しなければならない。1ターンに1度、相手バトルフェイズ開始時に、相手フィールドの守備表示モンスター1体を表側攻撃表示にできる。"
+ "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.": "自分フィールドの地属性モンスターの攻撃力・守備力は400アップする。自分フィールドの守備表示の地属性モンスターが関わる戦闘で相手が受ける戦闘ダメージは倍になる。相手フィールドの攻撃表示モンスターは可能なら攻撃しなければならない。1ターンに1度、相手バトルフェイズ開始時に、相手フィールドの守備表示モンスター1体を表側攻撃表示にできる。",
+ "Doomsday Clock": "終末の時計",
+ "At the start of your opponent's Standby Phase, inflict 300 damage to them. Each time this effect inflicts damage, the damage it inflicts during this Duel increases by 100. Once per turn, the first time you would take effect damage, you take no damage instead, and the next damage this effect inflicts is increased by that amount.": "相手スタンバイフェイズ開始時に、相手に300ダメージを与える。この効果でダメージを与える度に、このデュエル中にこの効果で与えるダメージは100アップする。1ターンに1度、自分が効果ダメージを受ける最初の場合、代わりにダメージを受けず、次にこの効果で与えるダメージはその数値分アップする。"
 }
