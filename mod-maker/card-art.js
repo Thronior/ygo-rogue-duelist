@@ -6,11 +6,12 @@ import {drawRandomizedCard} from './lib/randomized-card-art.js';
 import {MONSTER_TYPES} from './schemas.js';
 
 // The scans each part comes from: game/cards/<id>.jpg (288 × 420, the game's own card images).
-const FRAMES={normal:[11714098,5],effect:[86988864,3],fusion:[3366982,5],ritual:[5405694,8]};   // [id, its Level]
+// token: Army Ant Token's grey Token frame (report, Dec 10: a Token card showed the Normal Monster frame).
+const FRAMES={normal:[11714098,5],effect:[86988864,3],fusion:[3366982,5],ritual:[5405694,8],token:[22493812,4]};   // [id, its Level]
 const SPELLS={Normal:49140998,'Quick-Play':6850209,Continuous:67048711,Equip:86198326,Field:295517,Ritual:81933259};
 const TRAPS={Normal:68170903,Continuous:58921041,Counter:53112492};
 const ORBS={DARK:14261867,LIGHT:49771608,EARTH:86988864,WATER:11714098,FIRE:13026402,WIND:83994646,DIVINE:10000000};
-const FRAME_ATTR={normal:'WATER',effect:'EARTH',fusion:'WIND',ritual:'EARTH'};
+const FRAME_ATTR={normal:'WATER',effect:'EARTH',fusion:'WIND',ritual:'EARTH',token:'EARTH'};
 
 const images=new Map();
 const load=src=>{if(!images.has(src))images.set(src,new Promise((resolve,reject)=>{const i=new Image();if(/^https?:/.test(src)&&!src.startsWith(location.origin))i.crossOrigin='anonymous';i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Could not load '+src));i.src=src}));return images.get(src)};
@@ -18,15 +19,15 @@ const scan=id=>load(`game/cards/${id}.jpg`);
 let fonts=null;
 const fontsReady=()=>fonts??=Promise.all([document.fonts.load('600 20px "Spectral SC"'),document.fonts.load('500 20px "Spectral"')]).catch(()=>{});
 
-const frameOf=c=>/Fusion/.test(c.type)?'fusion':/Ritual/.test(c.type)?'ritual':c.type==='Normal Monster'||c.type==='Token'?'normal':'effect';
+const frameOf=c=>/Fusion/.test(c.type)?'fusion':/Ritual/.test(c.type)?'ritual':c.type==='Token'?'token':c.type==='Normal Monster'?'normal':'effect';
 // "[Beast/Effect]", "[Dragon/Fusion/Effect]", "[Insect/Flip/Effect]": the game's type line.
 export function typeLine(c){
  const kind={'Normal Monster':[],'Effect Monster':['Effect'],'Flip Effect Monster':['Flip','Effect'],'Fusion Monster':['Fusion'],'Ritual Monster':['Ritual'],'Ritual Effect Monster':['Ritual','Effect'],
-  'Spirit Monster':['Spirit','Effect'],'Toon Monster':['Toon','Effect'],'Union Effect Monster':['Union','Effect'],'Gemini Monster':['Gemini','Effect']}[c.type]||['Effect'];
+  'Token':['Token'],'Spirit Monster':['Spirit','Effect'],'Toon Monster':['Toon','Effect'],'Union Effect Monster':['Union','Effect'],'Gemini Monster':['Gemini','Effect']}[c.type]||['Effect'];
  if(c.type==='Fusion Monster'&&c.effects?.length)kind.push('Effect');
  return `[${[c.race||'Warrior',...kind].join('/')}]`;
 }
-const TYPE_BITS=c=>c.type==='Spell Card'?2:c.type==='Trap Card'?4:1|(c.type!=='Normal Monster'?0x20:0)|(/Fusion/.test(c.type)?0x40:0)|(/Ritual/.test(c.type)?0x80:0);
+const TYPE_BITS=c=>c.type==='Spell Card'?2:c.type==='Trap Card'?4:c.type==='Token'?0x4011:1|(c.type!=='Normal Monster'?0x20:0)|(/Fusion/.test(c.type)?0x40:0)|(/Ritual/.test(c.type)?0x80:0);
 
 // The art: the uploaded picture drawn into the art box of a canvas the size of a scan (the renderer cuts the box out
 // of an "art card"), or nothing (a dark box) before one is uploaded. fromCard: the picture is a whole card (a game
