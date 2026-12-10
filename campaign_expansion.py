@@ -1109,6 +1109,8 @@ def install(g):
   for item in items:
    item['price']=max(1,round(item['price']*modifier))
   for item in items:item['price']=ar.price(run,item['kind'],item['price'])
+  # Mods' shop items, price changes and on_shop_stocked (mod_shop_items.py, user 2026-12-10).
+  import mod_shop_items;mod_shop_items.stock(run,items,rng,modifier)
   run['shop']=items
   settle_lp_refunds(run)
   # Cursed Restock: one purchase per stock, so a new stock opens the shop again.
@@ -1140,7 +1142,8 @@ def install(g):
  def reroll_price(run):
   if ar.free_use(run,'dice_jar','shop') or ar.restock_free_left(run)>0:return 0
   count=max(0,int(run.get('shop_rerolls',0) or 0))
-  return [10,20,40,60,100,150][count] if count<6 else 200+50*(count-6)
+  import mod_shop_items
+  return mod_shop_items.reroll_price([10,20,40,60,100,150][count] if count<6 else 200+50*(count-6))
  def lock_relic(run,index):
   """Toggle the lock on a relic in stock: locked relics survive rerolls and carry into the next shop (2026-11-13)."""
   if run.get('stage')!='shop':raise ValueError('Shop is closed.')
@@ -1276,8 +1279,8 @@ def install(g):
   settle_lp_refunds(run)  # no-op unless a save from before 2026-12-01 holds Blood Toll pack prices without their refund
   item=run['shop'][index]
   if run.get('challenge_level')==-1 and item['kind']=='artifact':raise ValueError('Relics are disabled at LVL -1.')
-  if copies_deck(run) and item['kind']!='artifact':raise ValueError('Copycat borrows the opponent deck and can only buy relics.')
-  if CHARACTERS[run['character']].get('engine_deck') and item['kind']!='artifact':raise ValueError('The Dueling Engine uses reward decks and can only buy relics.')
+  if copies_deck(run) and item['kind'] not in ('artifact','mod'):raise ValueError('Copycat borrows the opponent deck and can only buy relics.')
+  if CHARACTERS[run['character']].get('engine_deck') and item['kind'] not in ('artifact','mod'):raise ValueError('The Dueling Engine uses reward decks and can only buy relics.')
   import payment
   if item['sold']:raise ValueError('Item unavailable.')
   if ar.restock_locked(run,item):raise ValueError('Cursed Restock: you can only buy 1 item from each shop stock.')
@@ -1300,6 +1303,8 @@ def install(g):
   if item['kind']=='deck':
    _prof=storage.profile();_prof['decks_bought']=_prof.get('decks_bought',0)+1;storage.write(storage.ROOT/'profile.json',_prof)
   elif item['kind']=='artifact':obtained+=acquire_relic(run,item['id'],rng)
+  elif item['kind']=='mod':
+   import mod_shop_items;obtained+=mod_shop_items.buy(run,item,rng)
   if item['kind'] in ('single','pack') and amount(run,'purchase_clone'):
    obtained+= [cid for cid in obtained[:] if rng.random()<amount(run,'purchase_clone')/100]
   run['last_misprints']=roll_misprints(run,obtained,len(run['pool']),rng) if item['kind'] in ('single','pack') else []
@@ -1322,6 +1327,7 @@ def install(g):
   if item['kind']=='pack' and not payment.in_lp(run) and (amount(run,'pack_refund') or ar.has(run,'cursed_cursed_refund')):
    refund=pack_refund(run,item['price']);run['gold']+=refund;stats=run.setdefault('stats',{});stats['coins_earned']=stats.get('coins_earned',0)+refund
   mod_hooks.item_bought(run,item,rng)
+  import mod_shop_items;mod_shop_items.bought(run,item,rng,obtained)
   update_profile(run);save(run);return obtained
  def buy_many(run,indices,rng=random):
   indices=list(dict.fromkeys(int(i) for i in indices))

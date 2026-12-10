@@ -17,6 +17,14 @@ const LINES={
  empty:['Why are you even here?','There’s nothing for you here.','Get the hell outta my store!','Did you get lost?','Nothing to buy. Move along.'],
  reroll:['Let me show you my other wares.','Not your style? Try these!','Fresh stock, coming up!','Maybe you’ll like these better.','I have plenty more in the back.','Picky, picky! How about these?','Okay, okay. Feast your eyes on this.','One moment... there we go!','These just came in.','Something here should catch your eye.'],
 };
+// A mod's own lines (shop.json "ui": {"lines": {"welcome": [...], "pack": [...]}}, mod-shop-ui.js, user 2026-12-10)
+// replace those kinds; the game's lines come back when no mod gives any.
+const GAME_LINES=Object.fromEntries(Object.entries(LINES).map(([k,v])=>[k,v]));
+export function setLines(extra){
+ for(const k of Object.keys(GAME_LINES))LINES[k]=GAME_LINES[k];
+ for(const [k,v] of Object.entries(extra||{}))if(k in GAME_LINES&&Array.isArray(v)&&v.some(x=>typeof x==='string'&&x.trim()))LINES[k]=v.filter(x=>typeof x==='string'&&x.trim()).map(String);
+}
+export const LINE_KINDS=Object.keys(LINES);
 const SHOW_MS=4000,last={};
 let bubble=null,hideTimer=0,flushTimer=0,queued=null;
 function pick(kind){const list=LINES[kind];let i;do i=Math.floor(Math.random()*list.length);while(list.length>1&&i===last[kind]);last[kind]=i;return list[i]}

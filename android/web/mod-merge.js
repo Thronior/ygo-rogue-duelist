@@ -171,6 +171,8 @@ export function patchCampaign(files,mods,problems=[],{trusted=m=>!!m.trusted}={}
  for(const mod of mods)if(trusted(mod))for(const [path,bytes] of mod.files)if(/^code\/python\/[\w-]+\.py$/.test(path))files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`]=utf8(bytes);
  files['mods/enabled.json']=JSON.stringify(mods.map(m=>({id:m.id,package:pythonPackage(m.id),name:m.manifest.name,version:m.manifest.version,trusted:trusted(m)})));
  files['mods/block-cards.json']=JSON.stringify(blockCards(mods));
+ // The shop (shop.json, user 2026-12-10): items, prices and hooks in mod_shop_items.py; its "ui" in patchContent.
+ files['mods/shop.json']=JSON.stringify(mods.map(mod=>({mod:mod.manifest.name,id:mod.id,data:readJSON(mod.files,'shop.json')})).filter(e=>e.data));
  // Events and menus (their rewards and in-duel events), duel feats and the players' mod options (mod-events-merge.js).
  patchEventFiles(files,mods);
  return files;
@@ -219,6 +221,18 @@ export function addToDeck(text,id,copies,section){
 }
 
 // ---- The interface's content.json ------------------------------------------------------------------------------------
+// The shop screen's looks of every mod's shop.json "ui" (android/web/mod-shop-ui.js draws them): later mods' values win,
+// "hide" lists add up.
+const SHOP_HIDE=['reroll','buy_all','singles','packs','relics','balance','scorecard','relic_ledger','tour','keeper'];
+export function mergeShopLooks(list){
+ const out={labels:{},hide:[]};
+ for(const ui of list)if(ui&&typeof ui==='object'){
+  for(const k of ['keeper','keeper_name','background','accent'])if(ui[k]!=null)out[k]=String(ui[k]);
+  Object.assign(out.labels,ui.labels||{});if(ui.lines&&typeof ui.lines==='object')out.lines={...(out.lines||{}),...ui.lines};out.hide.push(...(Array.isArray(ui.hide)?ui.hide:[]).filter(h=>SHOP_HIDE.includes(h)));
+ }
+ out.hide=[...new Set(out.hide)];
+ return out;
+}
 export function patchContent(content,mods,problems=[],cardArt=new Set()){
  const known=new Set(content.cards.map(c=>Number(c.id)));
  const {added,changed}=modCards(mods);
@@ -228,6 +242,9 @@ export function patchContent(content,mods,problems=[],cardArt=new Set()){
  const tokens=fresh.filter(isToken);if(tokens.length)content.tokenCards=[...(content.tokenCards||[]),...tokens];
  for(const {id,change} of changed)content.cards=applyPatch(content.cards,{change:{[id]:change}});
  if(content.preconstructedDecks)content.preconstructedDecks=starterDecks(content.preconstructedDecks,mods);
+ // The shop screen's looks (shop.json "ui", mod-shop-ui.js).
+ const shopLooks=mods.map(mod=>readJSON(mod.files,'shop.json')?.ui).filter(Boolean);
+ if(shopLooks.length)content.modShop=mergeShopLooks(shopLooks);
  for(const card of [...content.cards,...(content.tokenCards||[])])if(cardArt.has(Number(card.id)))card.image=`assets/cards/${card.id}.jpg`;
  // Sleeves and music tracks from mods (mod-cosmetics.js): the sleeve picker and the music pickers list them.
  patchCosmeticsContent(content,mods,problems);

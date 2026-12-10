@@ -47,4 +47,4 @@ export function victoryRewardsMarkup(rewards,bonusLabels,secretLabels,notes={}){
  return hidden+ordinary+(bonuses.length?`<details class="battle-bonuses" open><summary><span>Battle bonuses</span><b>+${bonuses.reduce((sum,[,value])=>sum+value,0)}</b></summary><div class="battle-bonus-list" tabindex="0" role="region" aria-label="Earned battle bonuses">${bonuses.map(row).join('')}</div></details>`:'');
 }
 
-export function shopRerollPrice(run){if(freeJarUse(run,'dice_jar','shop')||restockFreeLeft(run)>0)return 0;const n=Math.max(0,Math.trunc(run.shop_rerolls||0));return n<6?[10,20,40,60,100,150][n]:200+50*(n-6)}
+export function shopRerollPrice(run){if(freeJarUse(run,'dice_jar','shop')||restockFreeLeft(run)>0)return 0;const n=Math.max(0,Math.trunc(run.shop_rerolls||0)),price=n<6?[10,20,40,60,100,150][n]:200+50*(n-6);/* a mod's reroll price (mod_shop_items.py) */const f=Number(run.mod_reroll_factor);return f>=0&&run.mod_reroll_factor!=null?Math.max(0,Math.floor(price*f+.5)):price}
