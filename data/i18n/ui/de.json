@@ -6431,5 +6431,8 @@
  "No relics and Starter relics are on only if every player ticked them.": "Keine Relikte und Startrelikte gelten nur, wenn jeder Spieler sie angehakt hat.",
  "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.": "Alle drei Tag-Speicherplätze sind belegt. Wähle den, der überschrieben wird, falls du hostest.",
  "Waiting for the other players…": "Warte auf die anderen Spieler…",
- "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "Dieser Browser hat die gespeicherten Daten des Spiels gelöscht, während es geöffnet war. Dein Fortschritt und deine Cloud-Speicher-Einstellungen wurden wiederhergestellt. Füge das Spiel deinem Home-Bildschirm hinzu, damit seine Daten sicher bleiben."
+ "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "Dieser Browser hat die gespeicherten Daten des Spiels gelöscht, während es geöffnet war. Dein Fortschritt und deine Cloud-Speicher-Einstellungen wurden wiederhergestellt. Füge das Spiel deinem Home-Bildschirm hinzu, damit seine Daten sicher bleiben.",
+ "Reveal hands": "Hände aufdecken",
+ "Hide hands": "Hände verbergen",
+ "Turn {0} · {1}": "Zug {0} · {1}"
 }

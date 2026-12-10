@@ -6520,5 +6520,8 @@
  "No relics and Starter relics are on only if every player ticked them.": "只有所有玩家都勾选时，无遗物和初始遗物才会生效。",
  "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.": "三个双打存档位都已占用。请选择当你成为主机时要覆盖的存档位。",
  "Waiting for the other players…": "正在等待其他玩家…",
- "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "游戏打开期间，此浏览器清除了游戏的存档数据。你的进度和云存档设置已恢复。将游戏添加到主屏幕可保护其数据。"
+ "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "游戏打开期间，此浏览器清除了游戏的存档数据。你的进度和云存档设置已恢复。将游戏添加到主屏幕可保护其数据。",
+ "Reveal hands": "显示手牌",
+ "Hide hands": "隐藏手牌",
+ "Turn {0} · {1}": "第{0}回合 · {1}"
 }

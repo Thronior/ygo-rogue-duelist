@@ -81,7 +81,7 @@ export class CPUViewer {
  async start(repeat=false,{replay=[],paused=false}={}){
   if(!repeat){if(this.characters[0]===this.characters[1])throw Error('Choose two different opponents.');this.seed=freshSeed(this.seed);}
   clearTimeout(this.timer);this.engine?.destroy();this.engine=null;const generation=++this.generation;this.history=[];this.decisions=[];this.paused=true;this.state=null;this.error='';this.preview=null;
-  this.root.innerHTML='<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing CPU duel…</h2><progress></progress></section>';
+  if(!this.options?.presenter?.active(this))this.root.innerHTML='<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing CPU duel…</h2><progress></progress></section>';
   const resources=await loadDuelResources();
   if(generation!==this.generation)return;
   const created=await new MobileDuel([...this.content.cards,...(this.content.tokenCards||[])]).init(resources);
@@ -94,10 +94,19 @@ export class CPUViewer {
    this.applyDecision(replay[i]);
    if(i%25===24){await new Promise(resolve=>setTimeout(resolve,0));if(generation!==this.generation)return;}
   }
-  this.paused=paused||!!this.state.finished;this.render();this.schedule();
+  if(replay.length)this.dropCues();this.paused=paused||!!this.state.finished;this.render();this.schedule();
  }
- capture(){const events=this.engine.visuals.splice(0).filter(x=>x.kind!=='move'&&x.kind!=='draw');for(const e of events){const actor=this.content.characters[this.characters[e.player??e.card?.controller??this.state.player]].name;this.history.push(e.kind==='lp'?`${actor}: ${e.amount>0?'+'+e.amount:e.amount<0?'-'+statText(-e.amount):e.amount} LP`:e.kind==='turn'?`${actor}'s turn`:e.text||e.kind)}if(this.history.length>1500)this.history.splice(0,this.history.length-1500);}
- schedule(){clearTimeout(this.timer);if(!this.paused&&!this.state?.finished&&this.engine)this.timer=setTimeout(()=>{try{this.step()}catch(error){this.paused=true;this.error=error.message;this.render()}},this.speed);}
+ capture(){const raw=this.engine.visuals.splice(0);if(this.options?.presenter){(this.cues??=[]).push(...raw);if(this.cues.length>400)this.cues.splice(0,this.cues.length-400)}const events=raw.filter(x=>x.kind!=='move'&&x.kind!=='draw');for(const e of events){const actor=this.content.characters[this.characters[e.player??e.card?.controller??this.state.player]].name;this.history.push(e.kind==='lp'?`${actor}: ${e.amount>0?'+'+e.amount:e.amount<0?'-'+statText(-e.amount):e.amount} LP`:e.kind==='turn'?`${actor}'s turn`:e.text||e.kind)}if(this.history.length>1500)this.history.splice(0,this.history.length-1500);}
+ // Watching on the duel screen (presenter, user Dec 10): the next step waits until this one's animations have played, then
+ // the speed's pause. Without a presenter the board below is drawn as before.
+ canContinue(){return !this.paused&&!this.state?.finished&&!!this.engine}
+ schedule(){clearTimeout(this.timer);const token=this.scheduled=(this.scheduled||0)+1;if(!this.canContinue())return;
+  const go=()=>{if(token!==this.scheduled||!this.canContinue())return;this.timer=setTimeout(()=>{try{this.step()}catch(error){this.paused=true;this.error=error.message;this.render()}},this.options?.presenter?this.options?.presenter.delay(this.speed):this.speed)};
+  if(this.options?.presenter)Promise.resolve(this.presenting).then(go,go);else go();}
+ // Fast-forwarded steps (a restart, Step back) are not animated again.
+ dropCues(){this.cues=[]}
+ leavePlayback(){this.paused=true;clearTimeout(this.timer);this.scheduled=(this.scheduled||0)+1;this.options?.presenter?.leave();return this.playbackExit()}
+ playbackExit(){return this.setup()}
  async stepBack(){if(!this.decisions?.length)return;this.paused=true;clearTimeout(this.timer);const replay=this.decisions.slice(0,-1);await this.start(true,{replay,paused:true});}
  applyDecision(saved){const prompt=this.engine.pending;const actor=this.content.characters[this.characters[prompt.player]].name;
   // Re-run policy bookkeeping, but replay the exact recorded core response.
@@ -109,7 +118,7 @@ export class CPUViewer {
   return `<button class="zone ${p?'enemy':''} ${!c?'empty':''} ${monster&&c&&(c.position&12)?'defense':''}" style="grid-column:${col};grid-row:${row}" ${c&&visible?`data-cpu="inspect" data-code="${c.code}" aria-label="Inspect ${esc(this.engine.name(c.code))}"`:'disabled'}>${c?`<img src="${visible?'assets/cards/'+c.code+'.jpg':'assets/card-back.jpg'}" alt="${visible?esc(this.engine.name(c.code)):'Set card'}">`:label}${c&&visible&&!(c.position&5)?'<span class="cpu-set-badge">SET</span>':''}${visible&&monster?`<span class="power">${statText(c.attack)} / ${statText(c.defense)}</span>`:''}</button>`;
  }
  pile(p,kind,col,row){const items=this.state.players[p][kind],count=Array.isArray(items)?items.filter(Boolean).length:items,top=Array.isArray(items)?items.filter(Boolean).at(-1):null;const visible=top&&(this.reveal||top.position&5),label={deck:'Deck',extra:'Extra',grave:'Graveyard',banished:'Banished'}[kind];return `<button class="zone pile" style="grid-column:${col};grid-row:${row}" data-cpu="pile" data-player="${p}" data-kind="${kind}" aria-label="CPU ${p+1} ${label}">${count?`<img src="${visible?'assets/cards/'+top.code+'.jpg':'assets/card-back.jpg'}" alt="">`:''}<span class="count">${count||0}</span><span class="zone-name">${label}</span></button>`;}
- render(){if(!this.state)return;const s=this.state,chars=this.characters.map(i=>this.content.characters[i]),rows=[];
+ render(){if(!this.state)return;if(this.options?.presenter){this.presenting=this.options?.presenter.show(this,this.cues?.splice(0)||[]);return}const s=this.state,chars=this.characters.map(i=>this.content.characters[i]),rows=[];
   this.preview??=s.players[0].hand.find(Boolean)?.code;
   rows.push(this.pile(1,'deck',2,1),this.pile(1,'extra',8,1),this.pile(1,'grave',2,2),this.pile(1,'banished',1,2),this.zone(s.players[1].spells[5],1,L.SZONE,5,8,2,'Field'));
   for(let i=0;i<5;i++){rows.push(this.zone(s.players[1].spells[i],1,L.SZONE,i,7-i,1),this.zone(s.players[1].monsters[i],1,L.MZONE,i,7-i,2),this.zone(s.players[0].monsters[i],0,L.MZONE,i,i+3,4),this.zone(s.players[0].spells[i],0,L.SZONE,i,i+3,5))}
@@ -138,6 +147,7 @@ export class CPUViewer {
   if(action==='pile'){this.paused=true;clearTimeout(this.timer);const p=Number(button.dataset.player),kind=button.dataset.kind,cards=this.engine.query(p,{deck:L.DECK,extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind]).filter(Boolean);this.render();return this.dialog('CPU '+(p+1)+' · '+kind,`<div class="cardgrid">${cards.map(c=>`<button class="cardbtn" data-inspect="${c.code}"><img src="assets/cards/${c.code}.jpg" alt="${esc(this.engine.name(c.code))}"></button>`).join('')}</div>`)}
   if(action==='start')return this.start();if(action==='setup')return this.setup();if(action==='restart')return this.start(true);
   if(action==='pause'){this.paused=!this.paused;this.render();this.schedule()}
+  if(action==='leave')return this.leavePlayback();
   if(action==='back')return this.stepBack();
   if(action==='step'){clearTimeout(this.timer);this.paused=true;this.step()}
   if(action==='reveal'){this.reveal=!this.reveal;this.render()}
@@ -146,7 +156,7 @@ export class CPUViewer {
   if(action==='flag'){this.paused=true;clearTimeout(this.timer);this.render();return this.options.flag?.(this.engine?.replayRecord,{mode:'cpu-watch',seat:0,turn:this.state?.turn,phase:this.state?.phase,seed:this.seed})}
   if(action==='log'){this.paused=true;clearTimeout(this.timer);this.render();this.dialog('CPU duel log',`<p>Seed ${this.seed}</p><pre class="cpu-log">${esc(this.history.join('\n'))}</pre>`)}
  }
- exitToMenu(){this.destroy();return this.onExit()}
- back(){if(this.editor)return this.editor.back();return this.exitToMenu()}
+ exitToMenu(){this.options?.presenter?.leave();this.destroy();return this.onExit()}
+ back(){if(this.editor)return this.editor.back();if(this.options?.presenter?.active(this))return this.leavePlayback();return this.exitToMenu()}
  destroy(){this.testPicker?.close();this.testPicker?.remove();this.editor?.destroy();this.editor=null;this.generation++;clearTimeout(this.timer);this.engine?.destroy();this.engine=null;this.root.removeEventListener('click',this.listener,true);}
 }

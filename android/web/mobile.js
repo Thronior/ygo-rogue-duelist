@@ -233,6 +233,7 @@ import {promptContext} from './prompt-context.js';
 import {TagUI} from './tag-ui.js';
 import {FreeTagDuel,freeTagTeams,freeTagActive} from './free-tag-duel.js';
 import {SpectateUI} from './spectate-ui.js';
+import {watchSnapshot,watchCues,watchDelay,watchFast,watchBarMarkup} from './watch-duel.js';
 
 import {cardImages,preloadCards} from './card-assets.js';
 import {setupLocalizedCards,resetLocalizedCards,localizedImage,warmLocalizedCards,prioritizeLocalizedCard} from './localized-cards.js';
@@ -2547,7 +2548,7 @@ async function playDuelCue(cue,{field,playerAction,quick=false,owner,legendarySh
  }
  // The hand pick already shows the revealed cards; when it lists only some (Amazoness Chain Master picks monsters), show the whole hand first (Discord 2026-11-10).
  if(cue.kind==='reveal'&&!cue.public&&engine.pending?.type===M.SELECT_CARD&&engine.pending.selects?.some(c=>c.controller!==0&&c.location===L.HAND)&&revealInPick(cue.cards,engine.pending.selects))return true;
- if(cue.kind==='reveal'){duelSfx.cue(cue);dialog(cue.text,`<div class="cardgrid">${cue.cards.map(c=>cardButton(c.code,`data-inspect="${c.code}"`)).join('')}</div>`);await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));return true}
+ if(cue.kind==='reveal'){duelSfx.cue(cue);dialog(cue.text,`<div class="cardgrid">${cue.cards.map(c=>cardButton(c.code,`data-inspect="${c.code}"`)).join('')}</div>`);const hold=tagUI?.watching?tagUI.revealHold():null,shut=hold==null?0:setTimeout(()=>{if(modal.open)modal.close()},hold);await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));clearTimeout(shut);return true} // Watching (watch-duel.js): the revealed cards close by themselves while playing
  if(cue.kind==='dice'||cue.kind==='coin'){
   // Nothing competes with a toss: the prompt that called it, other prompts, banners and the
   // chain panel stay hidden until it lands (mobile.css: body.toss-animating).
@@ -3972,6 +3973,69 @@ async function showTagDuel(s,cues,owner=tagUI){
 function tagConnectionBanner(){if(screen==='duel'&&tagUI?.netStatus)showNetStatus(()=>screen==='duel'&&tagUI?.netStatus?tagUI.netStatus():null);else hideNetStatus()}
 
 
+// Watch CPU duel and Run History replays on the duel screen (watch-duel.js; user, 2026-12-10: "make it look like a normal
+// singleplayer game when it comes to the animations and movements of things"). The viewer keeps its engine and playback.
+// While it plays, a stand-in for the room screen (tagUI, read-only like a spectator's) lets showTagDuel draw each step
+// and play its cues: summons, attacks, card moves, LP bursts and chains, as in a solo duel. A playback bar sits on top.
+const watchPresenter=(()=>{
+ let owner=null,added=[],savedRun=null,bar=null;
+ const names=ids=>ids.map(id=>content.characters[id]?.name||'CPU');
+ function enter(viewer){
+  const ids=[...viewer.characters];
+  // Watch CPU duel opponents (cpuWatchOpponents) may be missing from the roster; the duel screen looks duelists up there.
+  for(const id of ids)if(!content.characters[id]&&viewer.content.characters[id]){content.characters[id]=viewer.content.characters[id];added.push(id)}
+  if(ids.some(id=>!content.characters[id]))return false;
+  clearTimeout(aiTimer);if(modal.open)modal.close();savedRun=state.run;
+  const run={character:ids[0],opponent:ids[1],pool:[],selected:[],artifacts:[],opponent_relics:[],curses:[],challenge_level:0,lp:8000,gold:0,round:1,stats:{},duel:{id:'watch'}};
+  owner={viewer,watching:true,spectating:true,isCollector:true,alive:true,key:'watch-'+Date.now(),view:{phase:'duel',spectating:true,characters:ids,modifiers:[],run},
+   session:{connected:false,code:'',seat:-1,request:async()=>{throw Error('You are watching this duel.')},get duelReady(){return false}},
+   action:name=>name==='exit'||name==='back'?viewer.leavePlayback():undefined,render(){},destroy(){},
+   revealHold:()=>viewer.paused?null:watchDelay(viewer.speed)*2+1200};
+  tagUI=owner;state={...state,run};engine=null;snapshot=null;tagDuelQueue=Promise.resolve();
+  return true;
+ }
+ function status(viewer){
+  const s=viewer.state,who=names(viewer.characters);
+  if(viewer.error)return viewer.error;
+  if(s.finished)return s.finished.player<2?who[s.finished.player]+' wins':'Tie';
+  if(viewer.done?.())return 'End of recording';
+  return `Turn ${s.turn} · ${who[s.player]??''}`;
+ }
+ function drawBar(viewer){
+  if(!owner||owner.viewer!==viewer)return;
+  if(!bar){bar=document.createElement('div');bar.id='watch-bar';bar.className='watch-bar';
+   bar.addEventListener('click',e=>{const b=e.target.closest('[data-cpu]');if(!b||!owner)return;e.preventDefault();e.stopPropagation();const v=owner.viewer;Promise.resolve(v.action(b.dataset.cpu,b)).catch(error=>{v.paused=true;v.error=error.message;v.render()})});
+   bar.addEventListener('pointerdown',e=>{if(e.target.matches('select'))clearTimeout(owner?.viewer.timer)});
+   bar.addEventListener('change',e=>{if(!e.target.matches('[data-watch-speed]')||!owner)return;const v=owner.viewer;v.speed=Number(e.target.value);v.schedule()});
+   document.body.append(bar)}
+  // Wide screens: in the side panel's free lower part, clear of the LP bars; phones: over the board's top.
+  const side=document.querySelector('.duel .inspection'),rect=side?.offsetParent?side.getBoundingClientRect():null,docked=!!rect&&rect.width>=150&&rect.height>=300;
+  bar.classList.toggle('docked',docked);bar.style.setProperty('--watch-left',docked?rect.left+'px':'');bar.style.setProperty('--watch-width',docked?rect.width+'px':'');
+  const s=viewer.state,replay=typeof viewer.done==='function',finished=!!s.finished||!!viewer.done?.()||!!viewer.error;
+  bar.innerHTML=watchBarMarkup({paused:viewer.paused,finished,status:status(viewer),speed:viewer.speed,reveal:!!viewer.reveal,canBack:!!viewer.decisions?.length,canFlag:replay?!!viewer.onFlag:!!viewer.options.flag,replay,extra:viewer.modifiersMarkup?.()||''});
+ }
+ return {
+  delay:watchDelay,
+  active:viewer=>!!owner&&owner.viewer===viewer&&tagUI===owner,
+  show(viewer,cues){
+   if(!viewer.state||!viewer.engine)return Promise.resolve();
+   if(!(owner&&owner.viewer===viewer&&tagUI===owner)&&!enter(viewer))return Promise.resolve();
+   const o=owner,s=watchSnapshot(viewer.engine,viewer.state,{reveal:!!viewer.reveal,key:o.key,responseNumber:viewer.decisions?.length||0,names:names(viewer.characters)});
+   // 10x skims: the board jumps to each step without its animations.
+   const shown=watchFast(viewer.speed)?[]:watchCues(cues,!!viewer.reveal);
+   tagDuelQueue=tagDuelQueue.catch(()=>{}).then(()=>{if(tagUI===o&&o.alive)return showTagDuel(s,shown,o)}).catch(error=>console.warn('Watched duel:',error.message)).then(()=>{if(tagUI===o)drawBar(viewer)});
+   drawBar(viewer);return tagDuelQueue;
+  },
+  leave(){
+   const o=owner;if(!o)return;owner=null;o.alive=false;if(tagUI===o)tagUI=null;
+   bar?.remove();bar=null;if(modal.open)modal.close();
+   document.querySelectorAll('.float-lp,.float-coins,.moving-card,.attack-beam,.duel-cue,.coin-toss,.dice-toss').forEach(el=>el.remove());
+   clearTimeout(aiTimer);engine=null;snapshot=null;tagDuelQueue=Promise.resolve();
+   for(const id of added)delete content.characters[id];added=[];
+   state={...state,run:savedRun};savedRun=null;screen='cpu';
+  }
+ };
+})();
 
 let cpuViewer=null;
 
@@ -4022,7 +4086,7 @@ async function openCPU(){
 
  const hasBundledCPUDecks=Object.keys(content.cpuWatchDecks||{}).length>0&&Object.keys(content.cpuWatchOpponents||{}).length>0;const catalog=hasBundledCPUDecks?{cpuWatchDecks:content.cpuWatchDecks,cpuWatchOpponents:content.cpuWatchOpponents}:await command('cpu-catalog');if(screen!=='cpu')return;
 
- cpuViewer=new CPUViewer({root:app,content:{...content,...catalog},inspect,dialog,flag:(record,context)=>{try{return openBehaviourReport(captureBehaviour(record,context))}catch(e){dialog('Flag behaviour',`<p>${esc(e.message)}</p>`)}},onExit:async()=>{cpuViewer=null;if(desktopToken){window.suspendAudio();await desktopRPC('desktop-exit')}else go('title')}});
+ cpuViewer=new CPUViewer({root:app,content:{...content,...catalog},inspect,dialog,presenter:watchPresenter,flag:(record,context)=>{try{return openBehaviourReport(captureBehaviour(record,context))}catch(e){dialog('Flag behaviour',`<p>${esc(e.message)}</p>`)}},onExit:async()=>{cpuViewer=null;if(desktopToken){window.suspendAudio();await desktopRPC('desktop-exit')}else go('title')}});
 
 }
 
@@ -4149,7 +4213,7 @@ const replayKey=(started,character,loop,duel)=>[started,character,loop,duel].joi
 function runReplayStrip(r){if(r.mode==='tag'||!r.timeline?.length)return '';return `<div class="run-replays" data-run-started="${esc(r.started_at)}" data-run-character="${r.character}">${r.timeline.map(x=>{const c=content.characters[x.opponent];return `<button class="run-replay ${x.won?'won':'lost'}" data-do="watch-replay" data-key="${esc(replayKey(r.started_at,r.character,x.loop,x.duel))}" disabled aria-label="${esc(c?.name||'Opponent')}, duel ${x.duel}: no replay"><img loading="lazy" src="assets/${esc(c?.sprite)}" alt=""><span>${x.loop>1?'L'+x.loop+' · ':''}${x.duel}</span></button>`}).join('')}<small class="run-replay-note">Replays of your last 100 duels can be watched. Older ones are deleted automatically.</small></div>`}
 async function markRunReplays(){let rows;try{rows=await runReplayIndex()}catch{return}const keys=new Map(rows.map(x=>[replayKey(x.meta.started_at,x.meta.character,x.meta.loop,x.meta.duel),x.id]));for(const b of document.querySelectorAll('.run-replay[data-key]')){const id=keys.get(b.dataset.key);if(!id)continue;b.disabled=false;b.dataset.replay=id;b.classList.add('available');b.setAttribute('aria-label',b.getAttribute('aria-label').replace(': no replay',': watch replay'))}}
 async function watchReplay(id){const record=await loadReplay(id).catch(()=>null),meta=(await runReplayIndex()).find(x=>x.id===id)?.meta;if(!record||!meta){toast('This replay is no longer available.');return}
- screen='cpu';clearTimeout(aiTimer);track('duel');cpuViewer=new ReplayViewer({root:app,content,inspect,dialog,record,characters:[meta.character,meta.opponent],onFlag:(duel,context)=>openBehaviourReport(captureBehaviour(duel,context)),onExit:async()=>{cpuViewer=null;collectionKind='history';go('collection')}});}
+ screen='cpu';clearTimeout(aiTimer);track('duel');cpuViewer=new ReplayViewer({root:app,content,inspect,dialog,presenter:watchPresenter,record,characters:[meta.character,meta.opponent],onFlag:(duel,context)=>openBehaviourReport(captureBehaviour(duel,context)),onExit:async()=>{cpuViewer=null;collectionKind='history';go('collection')}});}
 // Run progress (run-progress.js) on the opponent and shop screens between duels.
 function mountRunStrip(){mountRunProgress(app.querySelector('.page'),state.run,{content,dialog},{shop:screen==='shop'})}
 function runTimelineMarkup(r){return `<section class="run-timeline"><h3>Run timeline</h3>${(r.timeline||[]).map(x=>`<span class="${x.won?'won':'lost'}">${x.loop>1?'Loop '+x.loop+' · ':''}Duel ${x.duel}: ${esc(content.characters[x.opponent]?.name)} — ${x.won?'Win':'Loss'} · ${x.lp_after_healing.toLocaleString()} LP</span>`).join('')||'<p>Detailed timeline is available for duels played after this update.</p>'}</section>`}

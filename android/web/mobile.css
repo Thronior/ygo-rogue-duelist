@@ -5113,3 +5113,14 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
 .quick-match[data-state="found"] .quick-match-players li{animation:quick-match-in .35s ease-out both}@keyframes quick-match-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
 .quick-match-buttons{display:flex;gap:10px;justify-content:center}.quick-match-buttons button{min-width:120px;min-height:40px}
 .collector-home .quick-match-button{grid-column:1/-1}
+/* Watch CPU duel and Run History replays on the duel screen (watch-duel.js, user Dec 10): the playback bar. */
+#watch-bar{position:fixed;top:calc(var(--safe-top) + 4px);left:50%;transform:translateX(-50%);z-index:40;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 6px;max-width:calc(100vw - 12px);padding:4px 6px;border-radius:12px;background:#0c1c2ad9;color:#fff;font-size:11px;font-weight:700}
+#watch-bar .watch-status{color:var(--ui-accent);padding:0 4px;white-space:nowrap}
+#watch-bar .watch-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#watch-bar button,#watch-bar select{border:0;border-radius:9px;padding:3px 8px;background:#ffffff24;color:#fff;font:inherit;min-height:22px}
+#watch-bar button:disabled{opacity:.45}
+#watch-bar .replay-modifiers{display:flex;gap:3px;max-width:100%;overflow-x:auto}
+#watch-bar .replay-modifiers button{padding:0;width:26px;height:26px;background:none}
+#watch-bar .replay-modifiers img{width:100%;height:100%;object-fit:contain}
+.duel-room-code:empty{display:none}
+#watch-bar.docked{top:auto;bottom:calc(var(--safe-bottom,0px) + 10px);left:var(--watch-left);transform:none;width:var(--watch-width);max-width:none;box-sizing:border-box}

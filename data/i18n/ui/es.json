@@ -6481,5 +6481,8 @@
  "No relics and Starter relics are on only if every player ticked them.": "Sin reliquias y Reliquias iniciales solo se activan si todos los jugadores las marcaron.",
  "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.": "Las tres ranuras de guardado Tag están llenas. Elige cuál sobrescribir si acabas siendo el anfitrión.",
  "Waiting for the other players…": "Esperando a los demás jugadores…",
- "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "Este navegador borró los datos guardados del juego mientras estaba abierto. Tu progreso y tus ajustes de guardado en la nube se han restaurado. Añade el juego a tu pantalla de inicio para mantener sus datos a salvo."
+ "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.": "Este navegador borró los datos guardados del juego mientras estaba abierto. Tu progreso y tus ajustes de guardado en la nube se han restaurado. Añade el juego a tu pantalla de inicio para mantener sus datos a salvo.",
+ "Reveal hands": "Revelar manos",
+ "Hide hands": "Ocultar manos",
+ "Turn {0} · {1}": "Turno {0} · {1}"
 }
