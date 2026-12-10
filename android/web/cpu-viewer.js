@@ -6,7 +6,7 @@ import {cpuMatchDecks,shuffleCPUMainDecks} from './cpu-deck-model.js';
 import {genreIcons,typeIcon} from './card-search.js';
 import {loadDuelResources} from './engine.js';
 import {MobileDuel,L} from './duel.js';
-import {newTournament,nextMatch,champion,filled,recordResult,fillRandom,tournamentMarkup} from './cpu-tournament.js';
+import {newTournament,nextMatch,champion,filled,recordResult,fillRandom,tournamentMarkup,drawBracketLines} from './cpu-tournament.js';
 export {shuffleCPUDeck} from './cpu-deck-model.js';
 const PASSIVES='-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
 const freshSeed=previous=>{const value=globalThis.crypto?.getRandomValues?crypto.getRandomValues(new Uint32Array(1))[0]:Date.now()>>>0;return value===(previous>>>0)?(value+1)>>>0:value};
@@ -16,7 +16,7 @@ export class CPUViewer {
   Object.assign(this,{root,content,inspect,dialog,onExit,options});this.content={...content,characters:{...content.characters,...content.cpuWatchOpponents},cpuDecks:content.cpuWatchDecks||content.cpuDecks};this.ids=Object.keys(this.content.cpuDecks||{}).map(Number).filter(id=>this.content.cpuDecks[id]?.length&&this.content.characters[id]);this.characters=this.ids.slice(0,2);this.tiers=[0,0];this.testDeck=null;this.seed=Date.now()%2147483647;this.speed=700;this.paused=true;this.reveal=true;this.history=[];this.generation=0;
   this.listener=e=>{const b=e.target.closest('[data-cpu]');if(!b)return;e.stopImmediatePropagation();this.action(b.dataset.cpu,b).catch(error=>{this.paused=true;this.error=error.message;if(this.state)this.render();else{this.setup();this.dialog('CPU duel',`<p>${esc(error.message)}</p>`)}})};root.addEventListener('click',this.listener,true);this.setup();
  }
- setup(){this.tournamentOpen=false;this.match=null;clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.editor?.destroy();this.editor=null;this.testDeck=null;clearTimeout(this.timer);this.paused=true;this.engine?.destroy();this.engine=null;this.generation++;this.state=null;this.editSide??=0;
+ setup(){this.lineObserver?.disconnect();this.lineObserver=null;this.tournamentOpen=false;this.match=null;clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.editor?.destroy();this.editor=null;this.testDeck=null;clearTimeout(this.timer);this.paused=true;this.engine?.destroy();this.engine=null;this.generation++;this.state=null;this.editSide??=0;
   for(const side of this.seats())this.tiers[side]=Math.min(this.tiers[side],this.content.cpuDecks[this.characters[side]].length-1);
   this.ownDecks??=[null,null];
   const side=this.editSide,id=this.characters[side],ch=this.content.characters[id],own=this.ownDecks[side],deck=own?.deck||this.content.cpuDecks[id][this.tiers[side]];
@@ -165,7 +165,7 @@ export class CPUViewer {
  // watched duel (duel screen, animations, same controls) whose Matchup button is Bracket. A finished duel goes back to
  // the bracket by itself and the next duel starts a few seconds later unless a bracket button is used first.
  async tournamentAction(action,button){
-  const t=this.tournament;
+  const t=this.tournament;if(t)t.fresh=null;
   if(action==='tournament'){this.savedPick??={characters:[...this.characters],tiers:[...this.tiers],ownDecks:[...(this.ownDecks||[null,null])],category:this.category};return this.showTournament()}
   if(action==='t-close')return this.closeTournament();
   if(action==='t-size'){this.tournament=newTournament(Number(button.dataset.size));return this.showTournament()}
@@ -181,20 +181,28 @@ export class CPUViewer {
   if(action==='t-next')return this.playMatch();
   if(action==='t-skip')return this.skipMatch();
   if(action==='t-stay')return this.showTournament();
+  if(action==='t-celebrate'&&champion(t)){t.celebrate='again';return this.showTournament()}
+  if(action==='t-view'){t.celebrate=false;return this.showTournament()}
  }
- showTournament(busy='',{advancing=false}={}){
+ showTournament(busy='',{advancing=false,intro=null}={}){
   const keep=this.root.querySelector('.t-bracket'),scroll=keep?[keep.scrollLeft,keep.scrollTop]:null,grid=this.root.querySelector('.t-picker-grid')?.scrollTop;
   clearTimeout(this.timer);clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.engine?.destroy();this.engine=null;this.generation++;this.state=null;this.paused=true;this.match=null;this.tournamentOpen=true;this.editor?.destroy();this.editor=null;
-  this.root.innerHTML=tournamentMarkup(this.tournament,{...this.content,watchIds:this.ids},{busy,advancing});
+  this.root.innerHTML=tournamentMarkup(this.tournament,{...this.content,watchIds:this.ids},{busy,advancing,intro});
+  const tree=this.root.querySelector('.t-tree'),t=this.tournament;this.lineObserver?.disconnect();this.lineObserver=null;
+  if(tree){drawBracketLines(tree,t);this.lineObserver=new ResizeObserver(()=>{if(tree.isConnected)drawBracketLines(tree,t)});this.lineObserver.observe(tree)}
   const bracket=this.root.querySelector('.t-bracket');if(bracket&&scroll){bracket.scrollLeft=scroll[0];bracket.scrollTop=scroll[1]}
   const pick=this.root.querySelector('.t-picker-grid');if(pick&&grid)pick.scrollTop=grid;
  }
  closeTournament(){if(this.tournament)this.tournament.picking=null;const saved=this.savedPick;this.savedPick=null;if(saved){this.characters=saved.characters;this.tiers=saved.tiers;this.ownDecks=saved.ownDecks;this.category=saved.category}return this.setup()}
- async playMatch(){const t=this.tournament,n=t&&nextMatch(t);if(!n)return this.showTournament();t.note='';
+ // A result: the winner moves on with an animation, and the last one opens the champion screen.
+ tournamentResult(key,side){const t=this.tournament;recordResult(t,key,side);t.note='';t.fresh={key,side};if(champion(t))t.celebrate=true}
+ async playMatch(){const t=this.tournament,n=t&&nextMatch(t);if(!n)return this.showTournament();t.note='';t.fresh=null;
+  // The VS intro plays on the bracket first.
+  this.showTournament('',{intro:n});const token=this.generation;await new Promise(r=>setTimeout(r,2300));if(token!==this.generation||!this.tournamentOpen)return;
   this.tournamentOpen=false;this.match={...n};this.characters=[n.a.id,n.b.id];this.tiers=[n.a.tier,n.b.tier];this.ownDecks=[null,null];this.testDeck=null;
   await this.start();}
  tournamentDuelOver(){const m=this.match,t=this.tournament,f=this.state?.finished;if(!m||!t||!f)return;
-  if(!m.recorded){m.recorded=true;if(f.player===0||f.player===1)recordResult(t,m.key,f.player);else t.note='That duel was a draw, so it is played again.'}
+  if(!m.recorded){m.recorded=true;if(f.player===0||f.player===1)this.tournamentResult(m.key,f.player);else t.note='That duel was a draw, so it is played again.'}
   const token=this.generation;
   Promise.resolve(this.presenting).then(()=>{if(token!==this.generation)return;this.returnTimer=setTimeout(()=>{if(token!==this.generation||!this.options?.presenter?.active(this))return;this.leavePlayback();if(this.tournamentOpen&&nextMatch(t)&&!champion(t))this.advance()},3500)});
  }
@@ -210,7 +218,7 @@ export class CPUViewer {
     const decks=[n.a,n.b].map(x=>this.content.cpuDecks[x.id][x.tier]),seed=freshSeed(),main=shuffleCPUMainDecks(decks,seed);
     let s=e.start(main[0],main[1],8000,8000,5,seed,decks[0].extra,decks[1].extra,PASSIVES);
     for(let i=0;!s.finished&&e.pending&&i<8000;i++){s=e.respond(e.auto(e.pending));if(Array.isArray(e.visuals))e.visuals.length=0;if(i%40===39){await new Promise(r=>setTimeout(r,0));if(token!==this.generation)return}}
-    if(s.finished?.player===0||s.finished?.player===1){recordResult(t,n.key,s.finished.player);t.note='';break}
+    if(s.finished?.player===0||s.finished?.player===1){this.tournamentResult(n.key,s.finished.player);break}
     t.note='That duel was a draw, so it is played again.';
    }finally{e.destroy()}
   }
@@ -218,5 +226,5 @@ export class CPUViewer {
  }
  exitToMenu(){this.options?.presenter?.leave();this.destroy();return this.onExit()}
  back(){if(this.editor)return this.editor.back();if(this.tournamentOpen){clearTimeout(this.advanceTimer);if(this.tournament&&this.tournament.picking!=null){this.tournament.picking=null;return this.showTournament()}return this.closeTournament()}if(this.options?.presenter?.active(this))return this.leavePlayback();return this.exitToMenu()}
- destroy(){clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.testPicker?.close();this.testPicker?.remove();this.editor?.destroy();this.editor=null;this.generation++;clearTimeout(this.timer);this.engine?.destroy();this.engine=null;this.root.removeEventListener('click',this.listener,true);}
+ destroy(){this.lineObserver?.disconnect();clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.testPicker?.close();this.testPicker?.remove();this.editor?.destroy();this.editor=null;this.generation++;clearTimeout(this.timer);this.engine?.destroy();this.engine=null;this.root.removeEventListener('click',this.listener,true);}
 }
