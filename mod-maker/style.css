@@ -1,5 +1,11 @@
 @font-face{font-family:"Spectral SC";src:url(game/fonts/SpectralSC-SemiBold.ttf);font-weight:600}
 @font-face{font-family:"Spectral";src:url(game/fonts/Spectral-Medium.ttf);font-weight:500}
+/* The game's card typefaces (2026-12-10; the game's mobile.css and assets/fonts/YGO-card-fonts.txt). The card renderer
+   puts them first and keeps Spectral as fallback. */
+@font-face{font-family:"YGO Matrix SC";src:url(game/fonts/YGO-Matrix-SmallCaps.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"YGO Matrix Book";src:url(game/fonts/YGO-Matrix-Book.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"YGO Stone SC";src:url(game/fonts/YGO-StoneSerif-SmallCapsBold.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"YGO Stone Italic";src:url(game/fonts/YGO-StoneSerif-Italic.woff2) format("woff2");font-weight:100 900;font-style:italic}
 :root{--bg:#0b1820;--panel:#11232d;--panel2:#0e1f28;--line:#2c4a57;--text:#e8f3f7;--muted:#9bb8c4;--accent:#bcdff6;--accent2:#7fb8dc;--danger:#ffb4b4;--warn:#ffd9a8;--ok:#b8f0cf;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text)}
 button,input,select,textarea{font:inherit;color:inherit}
