@@ -136,6 +136,7 @@ import {
   noteLocalSave,
   storeWithRoom
 } from './device-backup.js';
+import { createStorageWatch } from './storage-watch.js';
 import { startRunPlaytime, runPlayId, pendingRunSeconds, clearRunSeconds } from './run-playtime.js';
 // Shadow Betting's standalone app and site run this game in Shadow Betting mode (user, 2026-11-30 hotfix): straight into the
 // minigame, no main menu; Destiny Duels and the secret Free Duels use the game's own duel screen (idle-bets-standalone.js).
@@ -286,6 +287,7 @@ function openAndroidUpdate() {
 }
 
 import { showNetStatus, hideNetStatus } from './net-status.js';
+import { decorateShop, modShopItem, modShopInfo } from './mod-shop-ui.js';
 import {
   collectorResponseOverlay,
   automaticChainResponse,
@@ -477,7 +479,7 @@ import {
 } from './card-search.js';
 
 import { cardFacts, displayCardText } from './card-inspection.js';
-import { effectChoices, procedureChoices } from './effect-chooser.js';
+import { effectChoices, procedureChoices, optionChoices } from './effect-chooser.js';
 import { systemStrings } from './system-strings.js';
 
 import { installShopGestures } from './shop-gestures.js';
@@ -517,7 +519,10 @@ import { promptContext } from './prompt-context.js';
 
 import { TagUI } from './tag-ui.js';
 import { FreeTagDuel, freeTagTeams, freeTagActive } from './free-tag-duel.js';
+import { hotseatEngine } from './hotseat-duel.js';
+import { setTestDuelStarter } from './mod-test.js';
 import { SpectateUI } from './spectate-ui.js';
+import { watchSnapshot, watchCues, watchDelay, watchFast, watchBarMarkup } from './watch-duel.js';
 
 import { cardImages, preloadCards } from './card-assets.js';
 import {
@@ -913,6 +918,26 @@ function showToast() {
 }
 
 let lastPersistedData = null;
+// The browser can wipe this site's storage while the game runs (iPad, Discord Dec 10): storage-watch.js puts the settings,
+// cloud save switch and code and the save back from memory. A mod's own save and the Android app's native save are not
+// in localStorage, so only the normal web save is written back. bootSave covers a wipe before the first save.
+let bootSave = null;
+const STORAGE_WIPED =
+  "This browser cleared the game's saved data while it was open. Your progress and cloud save settings were put back. Add the game to your Home Screen to keep its data safe.";
+const storageWatch = createStorageWatch({
+  save: () => (modSave.active() || window.ShadowNative ? null : (lastPersistedData ?? bootSave)),
+  onRestored: ({ restored }) => {
+    console.warn('Storage was cleared while the game was open; restored from memory.');
+    if (restored === 1) toast(STORAGE_WIPED);
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  storageWatch.check();
+  if (document.hidden) storageWatch.refresh();
+});
+setInterval(() => {
+  if (!document.hidden) storageWatch.check();
+}, 30000);
 
 // A refused write (device storage full, or the browser's storage quota) says so; showToast keeps it up 8 seconds. On the
 // web a kept replaced cloud save is dropped first to make room (device-backup.js storeWithRoom, 2026-12-08).
@@ -935,6 +960,7 @@ function duelSaveFailed(error) {
   toast(SAVE_FAILED);
 }
 async function persist(cloudCheckpoint = false) {
+  storageWatch.check();
   const data = await py.saves();
   if (data === lastPersistedData) {
     if (cloudCheckpoint && uploadAllowed('backup')) deviceBackup.queue(data);
@@ -1179,13 +1205,27 @@ const summonMusic = new WeakMap();
 
 // itch Nov 30b: with Legendary Monster Music off (Settings → Effects) no summon theme starts and the duel track plays on
 // untouched; turning it off mid-duel brings the duel track back the next time the duel screen draws.
-function summonTrack(name) {
+// 50K survey, Dec 10: the theme used to play for the rest of the duel. It now lasts while a copy of the monster whose
+// cut-in started it is on the field; once the field has shown it and it is gone, the duel music comes back.
+function summonTrack(name, code) {
   if (engine && effectOn('summonMusic')) {
-    summonMusic.set(engine, name);
+    summonMusic.set(engine, { name, code, seen: false });
     track(name);
   }
 }
-const activeSummonMusic = () => (engine && effectOn('summonMusic') ? summonMusic.get(engine) : undefined);
+const onField = code => (snapshot?.players || []).some(p => (p?.monsters || []).some(c => c?.code === code));
+function activeSummonMusic() {
+  const entry = engine && effectOn('summonMusic') ? summonMusic.get(engine) : undefined;
+  if (!entry) return undefined;
+  if (entry.code == null || onField(entry.code)) {
+    entry.seen = true;
+    return entry.name;
+  }
+  // Not shown yet: the cue plays before the field redraws with the new monster.
+  if (!entry.seen) return entry.name;
+  summonMusic.delete(engine);
+  return undefined;
+}
 
 const slotTick = new Audio('sound/draw.wav');
 
@@ -1247,6 +1287,7 @@ function screenMusic() {
       if (has(mine)) return mine;
     }
     if (bossDuel && !effectOn('bossMusic')) return 'duel';
+    if (!bossDuel && screenPicks('duel')) return 'duel';
     return (
       modDuelMusic(content, snapshot?.tag ? null : run?.opponent, run?.character, bossDuel, opponent) ||
       duelTheme(opponent?.name)
@@ -1287,7 +1328,7 @@ function track(name, advance = false) {
   if (rewardMusic) name = 'packs';
   if (name !== musicContext || advance) {
     musicContext = name;
-    const all = playlists[name] || [name],
+    const all = screenPicks(name) || playlists[name] || [name],
       alternatives = all.filter(x => x !== previousTrack[name]),
       choices = alternatives.length ? alternatives : all;
     const pick = choices[Math.floor(Math.random() * choices.length)];
@@ -1416,7 +1457,7 @@ const CHEAT_SCREENS = new Set(['draft', 'shop', 'routes', 'duel', 'ending', 'tag
 function cheatVisible() {
   if (!cheatModeOn(state?.profile) || cpuViewer || !CHEAT_SCREENS.has(screen)) return false;
   if (snapshot?.tag || tagUI?.session)
-    return !!tagUI?.view?.run && (tagUI?.session?.seat ?? tagUI?.session?.peer?.seat ?? 0) === 0;
+    return !tagUI?.quickRoom && !!tagUI?.view?.run && (tagUI?.session?.seat ?? tagUI?.session?.peer?.seat ?? 0) === 0;
   return !!state?.run;
 }
 function openCheatPanel() {
@@ -1465,6 +1506,8 @@ function cheatRunValue(field) {
     run = tag ? tagUI?.view?.run : state.run;
   return Number(run?.[field]) || 0;
 }
+// No cheats in Quick Match rooms (user, 2026-12-10); the C button is hidden there too (cheatVisible).
+if (tag && tagUI?.quickRoom) throw Error('Cheat mode is off in Quick Match rooms.');
 modal.addEventListener('close', () => modal.classList.remove('cheat-modal'));
 function shell(title, body, tools = '', cls = '') {
   const slots = screen === 'draft' && state.run && !fixedDeck(state.run, character());
@@ -4383,13 +4426,15 @@ function renderShop() {
     } else if (x.kind === 'pack') {
       name = packInfo(x.id).name;
       img = 'assets/packs/' + x.id + '.jpg';
+    } else if (x.kind === 'mod') {
+      ({ name, img, description } = modShopItem(x));
     } else {
       const a = content.artifacts[x.id];
       name = a[0];
       description = a[2];
       img = relicImage(content.artifactInfo[x.id].art);
     }
-    return `<div class="shop-product ${x.sold || restockLocked(r, x) ? 'sold' : ''} ${!x.sold && !restockLocked(r, x) && !canPay(r, x.price) ? 'fx-cant-afford' : ''} ${shopSelection.has(i) ? 'chosen' : ''} ${isShopUltra(x, content.cards) ? 'shop-ultra' : ''}${x.kind === 'pack' && isFavouritePack(x.id) ? ' favourite-pack' : ''}${x.kind === 'deck' ? ' shop-deck' : ''}${relicLockClass(r, x)}${banishArmed === i && x.kind === 'artifact' && !x.sold ? ' banish-armed' : ''}">${x.kind === 'pack' ? packStar(x.id, name, 'shop-pack-fav') : ''}<div class="product-art" data-shop-item="${i}">${relicLockButton(r, x, i)}${relicBanishButton(x, i, banishArmed === i, priceMarkup(r, relicBanishPrice(r)), canPay(r, relicBanishPrice(r)))}${x.kind === 'artifact' ? relicArtwork(img, `data-do="item-info" data-index="${i}"`) : `<img ${x.kind === 'single' ? `data-inspect="${x.id}"` : x.kind === 'artifact' || x.kind === 'deck' || x.kind === 'pack' ? `data-do="item-info" data-index="${i}"` : ''} src="${img}">`}<span class="price-badge">${x.sold ? 'SOLD' : restockLocked(r, x) ? 'LOCKED' : priceMarkup(r, x.price)}</span>${x.kind === 'single' && owned.get(x.id) ? ownedBadge(owned.get(x.id), copyLimit) : ''}<button class="purchase-check" role="checkbox" aria-checked="${shopSelection.has(i)}" aria-label="Select ${esc(name)}" data-do="select-purchase" data-index="${i}" ${x.sold || restockLocked(r, x) || ((character().copycat || character().engine_deck) && x.kind !== 'artifact') ? 'disabled' : ''}><span class="purchase-tick" aria-hidden="true"></span></button></div>${x.kind === 'artifact' ? `<small>${esc(name)}</small>` : ''}</div>`;
+    return `<div class="shop-product ${x.sold || restockLocked(r, x) ? 'sold' : ''} ${!x.sold && !restockLocked(r, x) && !canPay(r, x.price) ? 'fx-cant-afford' : ''} ${shopSelection.has(i) ? 'chosen' : ''} ${isShopUltra(x, content.cards) ? 'shop-ultra' : ''}${x.kind === 'pack' && isFavouritePack(x.id) ? ' favourite-pack' : ''}${x.kind === 'deck' ? ' shop-deck' : ''}${relicLockClass(r, x)}${banishArmed === i && x.kind === 'artifact' && !x.sold ? ' banish-armed' : ''}">${x.kind === 'pack' ? packStar(x.id, name, 'shop-pack-fav') : ''}<div class="product-art" data-shop-item="${i}">${relicLockButton(r, x, i)}${relicBanishButton(x, i, banishArmed === i, priceMarkup(r, relicBanishPrice(r)), canPay(r, relicBanishPrice(r)))}${x.kind === 'artifact' ? relicArtwork(img, `data-do="item-info" data-index="${i}"`) : `<img ${x.kind === 'single' ? `data-inspect="${x.id}"` : x.kind === 'artifact' || x.kind === 'deck' || x.kind === 'pack' || x.kind === 'mod' ? `data-do="item-info" data-index="${i}"` : ''} src="${img}">`}<span class="price-badge">${x.sold ? 'SOLD' : restockLocked(r, x) ? 'LOCKED' : priceMarkup(r, x.price)}</span>${x.kind === 'single' && owned.get(x.id) ? ownedBadge(owned.get(x.id), copyLimit) : ''}<button class="purchase-check" role="checkbox" aria-checked="${shopSelection.has(i)}" aria-label="Select ${esc(name)}" data-do="select-purchase" data-index="${i}" ${x.sold || restockLocked(r, x) || ((character().copycat || character().engine_deck) && x.kind !== 'artifact') ? 'disabled' : ''}><span class="purchase-tick" aria-hidden="true"></span></button></div>${x.kind === 'artifact' || x.kind === 'mod' ? `<small>${esc(name)}</small>` : ''}</div>`;
   };
 
   shell(
@@ -4428,7 +4473,7 @@ function renderShop() {
     }><b>BUY</b><span>${currencyIcon(r)}<strong>${payCost(
       r,
       [...shopSelection].reduce((n, i) => n + (r.shop[i]?.sold ? 0 : r.shop[i]?.price || 0), 0)
-    )}</strong></span></button><button class="shop-reroll-counter" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button>${deckButtonLabel(r) ? `<button class="shop-edit-deck" data-do="draft">${deckButtonLabel(r)}</button>` : ''}<button class="shop-next" data-do="routes" aria-label="Next Duel!" title="Next Duel!">${swordsIcon('shop-next-swords')}</button></div>${fixedDeck(r, character()) ? bountyBanner(r) : '' /* no deck editor to show it in (user, 2026-11-08) */}${r.challenge_level === -1 ? '' : `<h3>${r.challenge_level === -1 ? 'LVL -1 · Relics disabled' : 'Relics'} ${character().copycat || character().engine_deck ? '— relics only' : ''}</h3><div class="relics">${r.shop.map((x, i) => (x.kind === 'artifact' ? product(x, i) : '')).join('')}</div>`}<div class="shop-reference-buttons">${btn('?', 'shop-tour', 'aria-label="Shop tour" title="Shop tour"', 'shop-tour-button')}${btn('Coin scorecard', 'scorecard')}${btn('Relics', 'relic-ledger')}${r.loop > 0 && !restockOne(r) && !character().copycat && !character().engine_deck ? `<button class="shop-buy-all" data-do="buy-all-stock" title="Buy every card and pack you can afford" aria-label="Buy every card and pack you can afford">Buy all</button>` : ''}<button class="shop-reroll-landscape" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button></div></aside></div>`,
+    )}</strong></span></button><button class="shop-reroll-counter" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button>${deckButtonLabel(r) ? `<button class="shop-edit-deck" data-do="draft">${deckButtonLabel(r)}</button>` : ''}<button class="shop-next" data-do="routes" aria-label="Next Duel!" title="Next Duel!">${swordsIcon('shop-next-swords')}</button></div>${fixedDeck(r, character()) ? bountyBanner(r) : '' /* no deck editor to show it in (user, 2026-11-08) */}${r.challenge_level === -1 ? '' : `<h3>${r.challenge_level === -1 ? 'LVL -1 · Relics disabled' : 'Relics'} ${character().copycat || character().engine_deck ? '— relics only' : ''}</h3><div class="relics">${r.shop.map((x, i) => (x.kind === 'artifact' ? product(x, i) : '')).join('')}</div>`}${r.shop.some(x => x.kind === 'mod') ? `<h3 class="mod-shop-heading">Specials</h3><div class="relics mod-shop-items">${r.shop.map((x, i) => (x.kind === 'mod' ? product(x, i) : '')).join('')}</div>` : ''}<div class="shop-reference-buttons">${btn('?', 'shop-tour', 'aria-label="Shop tour" title="Shop tour"', 'shop-tour-button')}${btn('Coin scorecard', 'scorecard')}${btn('Relics', 'relic-ledger')}${r.loop > 0 && !restockOne(r) && !character().copycat && !character().engine_deck ? `<button class="shop-buy-all" data-do="buy-all-stock" title="Buy every card and pack you can afford" aria-label="Buy every card and pack you can afford">Buy all</button>` : ''}<button class="shop-reroll-landscape" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button></div></aside></div>`,
     `<span class="shop-header-lp">${r.lp.toLocaleString()} LP</span>`,
     'shop shop-compact' +
       (character().copycat || character().engine_deck ? ' relic-only-shop' : '') +
@@ -4443,6 +4488,7 @@ function renderShop() {
     shopVisitKey = visit;
     keeperTalk.say(fixed && r.challenge_level === -1 ? 'empty' : 'welcome');
   }
+  decorateShop(app, r, content);
 }
 
 // Ticking an item (shop stutter on Android, 2026-12-09): only the ticks and the BUY button change, in place. Redrawing
@@ -5045,7 +5091,76 @@ const musicOpponents = () => {
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 };
+// Music per screen (player request, Dec 10: "have the other music instances (menu, deck edit, receive cards, etc) be
+// selectable"; "maybe 20 or so songs ... swap between them when I want without making a new mod each time"): the player
+// picks one or more tracks for each screen from the whole soundtrack, mods' tracks included; picked tracks take turns.
+// Saved in settings.screenMusic {screen: [track ids]} (storage.py keeps known screens and valid ids). Duels: a duelist's
+// or opponent's own pick still wins, and boss duels keep the boss's music.
+const SCREEN_MUSIC = [
+  ['title', 'Main menu and other menus'],
+  ['characters', 'Duelist select'],
+  ['draft', 'Draft and route map'],
+  ['shop', 'Shop'],
+  ['duel', 'Duels'],
+  ['boss', 'Boss route and cursed shop'],
+  ['packs', 'Opening packs'],
+  ['victory', 'Run won'],
+  ['defeat', 'Run lost'],
+  ['champion', 'World Champion encore and Tag PvP']
+];
+function screenPicks(name) {
+  const ids = state?.settings?.screenMusic?.[name];
+  if (!Array.isArray(ids) || !ids.length) return null;
+  const have = new Set((content?.soundtrack || []).map(t => t.id)),
+    list = ids.filter(id => have.has(id));
+  return list.length ? list : null;
+}
+const screenMusicSetting = () =>
+  `<div class="set-row"><span class="set-text"><b>Music per Screen</b><small>Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.</small></span><button type="button" data-do="screen-music-roster">Choose tracks</button></div>`;
+function screenMusicRoster() {
+  stopMusicPreview();
+  const picks = state.settings.screenMusic || {};
+  dialog(
+    'Music per Screen',
+    `<p class="muted">Tap a screen to choose its tracks.</p><div class="music-menu-actions"><button type="button" data-do="screen-music-reset" ${Object.keys(picks).length ? '' : 'disabled'}>Reset all to default</button></div><div class="screen-music-list">${SCREEN_MUSIC.map(
+      ([key, label]) => {
+        const n = (picks[key] || []).length;
+        return `<button type="button" class="screen-music${n ? ' has-pick' : ''}" data-do="screen-music" data-screen="${key}"><b>${esc(label)}</b><small>${n ? esc(n === 1 ? soundtrackById(picks[key][0])?.title || picks[key][0] : `${n} tracks`) : 'Default'}</small></button>`;
+      }
+    ).join('')}</div>`
+  );
+}
+function screenMusicMenu(key) {
+  stopMusicPreview();
+  const label = SCREEN_MUSIC.find(s => s[0] === key)?.[1] || key,
+    chosen = new Set(state.settings.screenMusic?.[key] || []);
+  const row = t =>
+    `<div class="music-row${chosen.has(t.id) ? ' chosen' : ''}"><button type="button" class="music-play" data-do="music-play" data-track="${esc(t.id)}" aria-label="Play" aria-pressed="false">▶</button><span class="music-row-text"><b>${esc(t.title)}</b>${t.game ? `<small>${esc(t.game)}</small>` : ''}</span><button type="button" data-do="screen-music-pick" data-screen="${key}" data-track="${esc(t.id)}" aria-pressed="${chosen.has(t.id)}">${chosen.has(t.id) ? 'Added' : 'Add'}</button></div>`;
+  dialog(
+    label,
+    `<p class="muted">${chosen.size ? 'Your tracks take turns here.' : "The game's music plays here."}</p><div class="music-menu-actions"><button type="button" data-do="screen-music-clear" data-screen="${key}" ${chosen.size ? '' : 'disabled'}>Back to default</button></div><div class="music-list">${(content.soundtrack || []).map(row).join('')}</div>`,
+    false
+  );
+  modal.querySelector('.modal-head')?.insertAdjacentHTML('beforeend', btn('Back', 'screen-music-roster'));
+}
+async function pickScreenMusic(key, id, clear = false) {
+  const all = { ...(state.settings.screenMusic || {}) },
+    list = new Set(all[key] || []);
+  if (clear) list.clear();
+  else if (list.has(id)) list.delete(id);
+  else list.add(id);
+  if (list.size) all[key] = [...list];
+  else delete all[key];
+  state.settings.screenMusic = all;
+  await command('settings', state.settings);
+  if (musicContext === key || (key === 'duel' && musicContext !== screenMusic())) track(screenMusic(), true);
+  const scroll = modal.querySelector('.music-list')?.scrollTop || 0;
+  screenMusicMenu(key);
+  const box = modal.querySelector('.music-list');
+  if (box) box.scrollTop = scroll;
+}
 const duelMusicSetting = () =>
+  screenMusicSetting() +
   `<div class="set-row"><span class="set-text"><b>Music per Opponent</b><small>Choose the track each opponent plays. Boss duels keep the boss's music.</small></span><button type="button" data-do="music-roster">Choose tracks</button></div>`;
 function syncMusicPreview() {
   for (const b of modal.querySelectorAll('[data-do="music-play"]')) {
@@ -6031,6 +6146,14 @@ async function openSandbox() {
 }
 // Mod Maker "Test in a duel" (user 2026-12-07): a Free Duel from the scenario the Maker sent with this mod test
 // (mod-test-duel.js): turn 3, the chosen hands, fields, relics and LP, Decks of random Level 4 Normal Monsters.
+// The same mod version sent again with a new test duel setup (mod-test.js) starts it here, with no restart.
+async function restartTestDuel(scenario) {
+  if (busy || lesson || tagUI || (!sandbox && screen === 'duel')) return false;
+  if (modal.open) modal.close();
+  if (sandbox) await leaveSandbox('leave');
+  await startTestDuel(scenario);
+  return true;
+}
 async function startTestDuel(scenario) {
   // The Maker's deck builder "Test against…" (mod-deck-test.js): CPU-against-CPU duels in a worker, no duel screen.
   if (scenario.deckTest) {
@@ -6051,7 +6174,8 @@ async function startTestDuel(scenario) {
     lp: [s.you.lp, s.opponent.lp],
     draw: [0, 0],
     extraPassives: s.lua,
-    modTest: true
+    modTest: true,
+    bothSides: scenario.both === true
   });
 }
 async function startSandbox(setup) {
@@ -6085,10 +6209,19 @@ async function startSandbox(setup) {
         } catch {}
       engine = null;
     }
-    if (!engine || engine.tagFacade)
+    // A Mod Maker test duel with both sides yours (hotseat-duel.js) runs on a PvP engine behind a stand-in, as online PvP.
+    if (setup.bothSides) {
+      if (engine && !engine.tagFacade)
+        try {
+          engine.destroy();
+        } catch {}
+      const made = await hotseatEngine([...content.cards, ...content.tokenCards], turnSides);
+      prepareEngine(made.real);
+      engine = made.engine;
+    } else if (!engine || engine.tagFacade)
       engine = await new (tag ? FreeTagDuel : MobileDuel)([...content.cards, ...content.tokenCards]).init();
     else engine.destroy();
-    prepareEngine(engine);
+    if (!setup.bothSides) prepareEngine(engine);
     const run = {
       character: seat(player),
       opponent: seat(opponent),
@@ -6137,30 +6270,42 @@ async function startSandbox(setup) {
     // Each team shares its LP; the relics are the team's (sandbox.py builds them for you and opponent 1).
     const tagName = id =>
       (content.characters[id] || content.cpuWatchOpponents?.[id] || content.characters[seat(id)])?.name || 'CPU';
-    snapshot = tag
-      ? engine.startTag({
-          teams: freeTagTeams(setup.decks, main),
+    snapshot = setup.bothSides
+      ? engine.begin({
+          main,
+          extra: [setup.decks[0].extra, setup.decks[1].extra],
           lp: lps[0],
           enemyLP: lps[1],
           draw: setup.draw?.[0] ?? relics.draw,
           enemyDraw: setup.draw?.[1] ?? relics.enemyDraw,
           seed,
           passives,
-          names: sandbox.tag.ids.map(team => team.map(tagName)),
-          mode: 'tag'
+          names: [[tagName(player)], [tagName(opponent)]]
         })
-      : engine.start(
-          main[0],
-          main[1],
-          lps[0],
-          lps[1],
-          setup.draw?.[0] ?? relics.draw,
-          seed,
-          setup.decks[0].extra,
-          setup.decks[1].extra,
-          passives,
-          setup.draw?.[1] ?? relics.enemyDraw
-        );
+      : tag
+        ? engine.startTag({
+            teams: freeTagTeams(setup.decks, main),
+            lp: lps[0],
+            enemyLP: lps[1],
+            draw: setup.draw?.[0] ?? relics.draw,
+            enemyDraw: setup.draw?.[1] ?? relics.enemyDraw,
+            seed,
+            passives,
+            names: sandbox.tag.ids.map(team => team.map(tagName)),
+            mode: 'tag'
+          })
+        : engine.start(
+            main[0],
+            main[1],
+            lps[0],
+            lps[1],
+            setup.draw?.[0] ?? relics.draw,
+            seed,
+            setup.decks[0].extra,
+            setup.decks[1].extra,
+            passives,
+            setup.draw?.[1] ?? relics.enemyDraw
+          );
     // Free Duels are never stored as replays, but keep the record in memory so Flag behaviour can attach it (MAGIKYLE, Discord
     // 2026-11-28). replays.js saveRecording skips a record marked noStore.
     if (engine.replayRecord) engine.replayRecord.noStore = true;
@@ -6179,7 +6324,10 @@ async function startSandbox(setup) {
       await finishSandbox(snapshot.finished.player);
       return;
     }
+    // The opening moves (a test duel's set-up, mod-test-duel.js) patch the hand rows as they land (patchHand); the board
+    // is drawn again afterwards so no stand-in hand card stays.
     await playDuelCues();
+    if (sandbox && screen === 'duel') renderDuel();
     scheduleAI();
   } catch (e) {
     console.error('Sandbox duel could not start', e);
@@ -6194,6 +6342,17 @@ async function startSandbox(setup) {
   } finally {
     busy = false;
   }
+}
+// The board turned to the other side in a test duel where both sides are yours: that side's duelist and relics count as
+// "yours" on the screen until it turns back.
+function turnSides(seat) {
+  const r = state.run;
+  if (r?.sandbox) {
+    [r.character, r.opponent] = [r.opponent, r.character];
+    [r.artifacts, r.opponent_relics] = [r.opponent_relics, r.artifacts];
+  }
+  lastLP = [...(lastLP || [])].reverse();
+  toast(seat ? 'The opponent acts: you play their side now.' : 'Back to your side.');
 }
 async function finishSandbox(winner) {
   if (duelEnding || !sandbox) return;
@@ -6670,6 +6829,29 @@ function procedureOptions(m) {
   if (p.prompt !== m) return null;
   return (p.info ||= procedureChoices(m.options, chooserContext(p.code)));
 }
+// The core's option question while a card resolves ("Activate 1 of these effects", Mooyan Curry's player, a Monster/
+// Spell/Trap call): each option with the card text it stands for, word for word (optionChoices; user 2026-12-10: "make
+// sure that effects that activate and let you choose between two or more effects actually also show what the effects are
+// you are choosing between"). Yes/No, Normal-or-Tribute and coin calls explain themselves and keep their own buttons.
+// Worked out once per question, when the prompt is drawn.
+let optionMemo = null;
+function optionInfo(m) {
+  if (
+    m?.type !== M.SELECT_OPTION ||
+    !m.options?.length ||
+    yesNoOption(m) ||
+    summonWayChoice(m) ||
+    isCoinCall(m.options.map(v => engine.description(v)))
+  )
+    return null;
+  if (optionMemo?.m !== m) {
+    const code = Number(engine.resolvingChain || engine.effect?.code) || 0;
+    optionMemo = { m, code, info: optionChoices(m.options, chooserContext(code)) };
+  }
+  return optionMemo.info;
+}
+const optionLabel = (x, i) =>
+  `<b>${esc(x.head || `Effect ${i + 1}`)}</b>${x.source ? `<small>${esc(`From ${x.source}`)}</small>` : ''}${x.text ? `<span>${esc(x.text)}</span>` : ''}`;
 const procedureLabel = x =>
   `<b>Special Summon</b><small>${x.own ? 'Its own condition' : x.source ? esc(`From ${x.source}`) : 'Granted by another card or relic'}</small>${x.text ? `<span>${esc(x.text)}</span>` : ''}`;
 function openEffectChooser(acts, code, where) {
@@ -7228,6 +7410,7 @@ function fieldSelectionControls(m) {
 let partnerHidden = false;
 function renderDuel() {
   if (!snapshot) return;
+  if (screen === 'duel' && engine && summonMusic.has(engine) && !activeSummonMusic()) track(screenMusic());
   if (sandbox?.tag) {
     syncFreeTag();
     if (engine?.partnerActs && !partnerHidden) {
@@ -7320,6 +7503,8 @@ function renderDuel() {
     `<div class="phases">${phases.map(([n, label]) => `<button data-phase="${n}" class="${(n === 8 ? s.phase >= 8 && s.phase < 256 : s.phase === n) ? 'active' : ''}" ${phaseAction(n) ? '' : 'disabled'}>${label}</button>`).join('')}${selectionEntries(m).length && !attackTargetSelection(m) && selectionEntries(m).every(x => boardEntry(x.c)) ? fieldSelectionControls(m) : ''}${attackTargetSelection(m) && m.can_cancel && !attackDrag.owesTarget ? duelCancel('Cancel attack', 'cancel-target') : ''}</div>`
   );
 
+  // patchHand's stand-in hand cards are not the template's, so the reconciler (duel-dom.js) would keep them for good.
+  app.querySelectorAll('.hand-temp').forEach(n => n.remove());
   renderDuelDOM(
     app,
     `<div class="duel"><aside class="inspection">${previewMarkup()}</aside><div class="portrait-relics">${duelCurseMarkup()}${relicIndicatorMarkup()}</div><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37 + 7) % 100}%;--y:${(i * 19 + 3) % 100}%;--delay:-${(i * 1.7).toFixed(2)}s;--duration:${10 + (i % 6)}s;--mote-steps:${2 * (10 + (i % 6))}"></i>`).join('')}</div><div class="lpbar"><div class="life"><strong>${lpText(s.lp[0])}</strong><span>${esc(own.name)}</span></div><div class="turn">TURN<b>${displayTurn}</b></div>${finalCountdownChips()}<div class="life enemy"><span>${r.encore_active && !angryGrandpa(r) ? 'World Champion' : esc(opponent.name)}</span><strong>${lpText(s.lp[1])}</strong></div></div><div class="field-wrap"><div class="enemy-hand">${s.players[1].hand.map(c => (engine.handRevealed?.(0, c) ? `<button data-inspect="${c.code}" aria-label="Inspect revealed card"><img src="${image(c.code)}" alt="${esc(engine.name(c.code))}"></button>` : `<img src="${enemyBack}" alt="Hidden card">`)).join('')}</div><img class="field-character" src="assets/${opponent.sprite}">${r.fallen_routes?.[r.opponent] ? '<span class="uc-opponent-tag uc-field-tag" title="Ultimate Collector opponent">UC</span>' : ''}<img class="field-character own" data-do="duel-emotes" role="button" tabindex="0" aria-label="Send an emote" src="assets/${own.sprite}"><div class="mat">${rows.join('')}</div></div>${promptMarkup(m)}<div class="hand"${handStyle}>${s.players[0].hand
@@ -7820,7 +8005,7 @@ function legendaryCutIn(code, field, owner, reduced) {
     image,
     sound: duelSound,
     voice: juice.summonVoice,
-    music: summonTrack,
+    music: name => summonTrack(name, code),
     paused: inspectionPaused,
     active: () =>
       engine === owner && screen === 'duel' && !(document.hidden && !tagUI && state.settings.pauseWhenHidden === false),
@@ -8012,9 +8197,17 @@ async function playDuelCue(
       cue.text,
       `<div class="cardgrid">${cue.cards.map(c => cardButton(c.code, `data-inspect="${c.code}"`)).join('')}</div>`
     );
+    const hold = tagUI?.watching ? tagUI.revealHold() : null,
+      shut =
+        hold == null
+          ? 0
+          : setTimeout(() => {
+              if (modal.open) modal.close();
+            }, hold);
     await new Promise(resolve => modal.addEventListener('close', resolve, { once: true }));
+    clearTimeout(shut);
     return true;
-  }
+  } // Watching (watch-duel.js): the revealed cards close by themselves while playing
   if (cue.kind === 'dice' || cue.kind === 'coin') {
     // Nothing competes with a toss: the prompt that called it, other prompts, banners and the
     // chain panel stay hidden until it lands (mobile.css: body.toss-animating).
@@ -8388,10 +8581,36 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
     source?.classList.add('empty');
   }
   if (cue.kind === 'move' && [L.MZONE, L.SZONE].includes(cue.to?.location)) showMovedCard(cue);
+  if (cue.kind === 'move' || cue.kind === 'draw') patchHand(cue);
   clear();
   return true;
 }
 // Draws a moved card on its new field zone until the next render redraws the board.
+// 50K survey, Dec 10: the hands only changed when the duel redrew after the last cue, so during a chain or the CPU's
+// turn they jumped at the end. Each draw or move now takes the card out of or adds it to its hand row as it lands. The
+// rows list the hand in sequence order, as the engine numbers it, and renderDuel() redraws them properly afterwards.
+function patchHand(cue) {
+  const row = p => document.querySelector(p.controller === 0 ? '.hand' : '.enemy-hand');
+  if (cue.from?.location === L.HAND && Number.isInteger(cue.from.sequence))
+    row(cue.from)?.children[cue.from.sequence]?.remove();
+  if (cue.to?.location !== L.HAND) return;
+  const hand = row(cue.to);
+  if (!hand) return;
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = cue.to.controller === 0 && cue.code ? image(cue.code) : backFor(cue.to.controller);
+  if (cue.to.controller !== 0) {
+    img.className = 'hand-temp';
+    return void hand.append(img);
+  }
+  const slot = document.createElement('button');
+  slot.className = 'hand-temp';
+  slot.type = 'button';
+  slot.tabIndex = -1;
+  slot.setAttribute('aria-hidden', 'true');
+  slot.append(img);
+  hand.append(slot);
+}
 function showMovedCard(cue) {
   const z = cueZone(cue.to);
   if (z) {
@@ -8800,8 +9019,9 @@ function promptMarkup(m) {
 
   // Summoning procedures name their source and conditions (procedureOptions, 2026-11-29).
   else {
-    const procs = procedureOptions(m);
-    body = `${m.type === M.ANNOUNCE_CARD ? '<input id="announce-search" placeholder="Search card name">' : ''}<div class="choices${coinCall ? ' coin-call' : ''}${wizardCall ? ' tw-calls' : ''}${procs ? ' effect-chooser procedure-choices' : ''}">${engine
+    const procs = procedureOptions(m),
+      opts = procs ? null : optionInfo(m);
+    body = `${m.type === M.ANNOUNCE_CARD ? '<input id="announce-search" placeholder="Search card name">' : ''}${opts?.context ? `<p class="option-context">${esc(opts.context)}</p>` : ''}<div class="choices${coinCall ? ' coin-call' : ''}${wizardCall ? ' tw-calls' : ''}${procs ? ' effect-chooser procedure-choices' : ''}${opts ? ' effect-chooser option-choices' : ''}">${engine
       .choices(m)
       .map((a, i) =>
         confirmation && typeof a.response.yes === 'boolean'
@@ -8811,11 +9031,16 @@ function promptMarkup(m) {
                 ? coinCallLabel(engine.description(m.options[i]))
                 : (a.code && !confirmation
                     ? `<img class="choice-art" src="${image(a.code)}" alt="" loading="lazy" decoding="async">`
-                    : '') + (procs?.[i] ? procedureLabel(procs[i]) : esc(a.label)),
+                    : '') +
+                    (procs?.[i]
+                      ? procedureLabel(procs[i])
+                      : opts?.items[i]
+                        ? optionLabel(opts.items[i], i)
+                        : esc(a.label)),
               'response',
               `data-response="${i}" aria-pressed="${!!(stagedChoice && a.response.index === stagedChoice.response.index)}"`,
               (stagedChoice && a.response.index === stagedChoice.response.index ? 'selected' : '') +
-                (procs ? ' effect-choice' : '')
+                (procs || opts ? ' effect-choice' : '')
             )
       )
       .join('')}</div>`;
@@ -8835,7 +9060,8 @@ function promptMarkup(m) {
     m.code ||
     m.card?.code ||
     (material ? engine.materialSubject : 0) ||
-    (yesNoOption(m) ? Number(engine.resolvingChain) || 0 : 0);
+    (yesNoOption(m) ? Number(engine.resolvingChain) || 0 : 0) ||
+    (optionInfo(m) ? optionMemo.code : 0);
 
   const panel = `<section class="prompt">${btn('View field', 'view-field', '', 'view-field-button')}${relicTag(m)}<h3>${wizardCall ? 'Call heads or tails' : names[m.type] || 'Resolve effect'}</h3>${[M.SELECT_CHAIN, M.SELECT_EFFECTYN].includes(m.type) ? `<p class="prompt-context">${esc(promptContext(engine, m))}</p>` : ''}${subject && !confirmation ? `<img class="prompt-card" data-preview="${subject}" src="${image(subject)}" alt="${esc(card(subject)?.name || 'Card')}">` : ''}<p class="notice">${esc(promptNotice(m))}</p>${body}</section>`;
 
@@ -8977,6 +9203,7 @@ async function sendBehaviourReport() {
 }
 
 function ensureFusionCue(owner, before, after) {
+  if (owner?.turned) return; // the board turned around (hotseat-duel.js): the two snapshots are of different sides
   const oldPlayer = before?.players?.[0],
     newPlayer = after?.players?.[0];
   if (!oldPlayer || !newPlayer || Number(newPlayer.extra) >= Number(oldPlayer.extra)) return;
@@ -10930,6 +11157,27 @@ async function action(a, el = { dataset: {} }, silent = false) {
     musicRoster();
     return;
   }
+  if (a === 'screen-music-roster') {
+    screenMusicRoster();
+    return;
+  }
+  if (a === 'screen-music') {
+    screenMusicMenu(el.dataset.screen);
+    return;
+  }
+  if (a === 'screen-music-pick') {
+    return pickScreenMusic(el.dataset.screen, el.dataset.track);
+  }
+  if (a === 'screen-music-clear') {
+    return pickScreenMusic(el.dataset.screen, null, true);
+  }
+  if (a === 'screen-music-reset') {
+    state.settings.screenMusic = {};
+    await command('settings', state.settings);
+    track(screenMusic(), true);
+    screenMusicRoster();
+    return toast("Every screen plays the game's music again.");
+  }
   if (a === 'music-opponent') {
     musicMenu('opponent', el.dataset.name);
     return;
@@ -11384,6 +11632,13 @@ async function action(a, el = { dataset: {} }, silent = false) {
     const x = state.run.shop[+el.dataset.index];
     if (x.kind === 'single') {
       inspect(x.id);
+      return;
+    }
+    if (x.kind === 'mod') {
+      dialog(
+        x.name || 'Item',
+        `${modShopInfo(x)}<p>${payCost(state.run, x.price)} ${lpPay(state.run) ? 'LP' : 'coins'}</p>`
+      );
       return;
     }
     if (x.kind === 'pack') {
@@ -12408,19 +12663,28 @@ function inspectHovered() {
   return !!el && inspectElement(el);
 }
 // Tabs: Settings, Duel settings, Collection, Stats and the deck editor's card-kind tabs.
-function stepTab(dir) {
-  const area = modal.open ? modal : app;
-  for (const selector of ['[role="tablist"] [role="tab"]', '.draft-tabs [data-draft-tab]', '.collection-nav button']) {
+// A controller passes its selection: on a tab it steps that row of tabs, anywhere else the screen's main tabs first
+// (in Collection > Relics the relic kinds are tabs too, and took every press, so the shoulder buttons could not leave Relics).
+function stepTab(dir, from = null) {
+  const area = modal.open ? modal : app,
+    rows = ['[role="tablist"] [role="tab"]', '.draft-tabs [data-draft-tab]', '.collection-nav button'];
+  if (from)
+    rows.sort(
+      (a, b) => from.matches(b) - from.matches(a) || (b === '.collection-nav button') - (a === '.collection-nav button')
+    );
+  for (const selector of rows) {
     const tabs = [...area.querySelectorAll(selector)].filter(padUsable);
     if (tabs.length < 2) continue;
     const at = tabs.findIndex(
       t =>
         t.getAttribute('aria-selected') === 'true' || t.classList.contains('active') || t.classList.contains('primary')
     );
-    const next = tabs[(((at < 0 ? 0 : at + dir) % tabs.length) + tabs.length) % tabs.length];
+    const index = (((at < 0 ? 0 : at + dir) % tabs.length) + tabs.length) % tabs.length,
+      next = tabs[index];
     next.click();
     next.focus?.({ preventScroll: true });
-    return true;
+    // For the controller: finds the tab again after the click re-rendered it, so a selection that was on a tab follows it.
+    return Object.assign(() => [...area.querySelectorAll(selector)].filter(padUsable)[index] || null, { list: tabs });
   }
   return false;
 }
@@ -12674,6 +12938,8 @@ async function boot() {
     }
 
     await py.restoreSaves(saved);
+    if (!modSave.active() && !window.ShadowNative && stored !== '{}') bootSave = stored;
+    storageWatch.arm();
 
     document.querySelector('#loading-status').textContent = 'Step 4 of 6 · Restoring campaign…';
 
@@ -12756,6 +13022,7 @@ async function boot() {
     {
       const scenario = modTestScenario();
       if (scenario) void startTestDuel(scenario);
+      setTestDuelStarter(restartTestDuel);
     }
 
     window.shadowTest = {
@@ -13265,6 +13532,195 @@ function tagConnectionBanner() {
   else hideNetStatus();
 }
 
+// Watch CPU duel and Run History replays on the duel screen (watch-duel.js; user, 2026-12-10: "make it look like a normal
+// singleplayer game when it comes to the animations and movements of things"). The viewer keeps its engine and playback.
+// While it plays, a stand-in for the room screen (tagUI, read-only like a spectator's) lets showTagDuel draw each step
+// and play its cues: summons, attacks, card moves, LP bursts and chains, as in a solo duel. A playback bar sits on top.
+const watchPresenter = (() => {
+  let owner = null,
+    added = [],
+    savedRun = null,
+    bar = null;
+  const names = ids => ids.map(id => content.characters[id]?.name || 'CPU');
+  function enter(viewer) {
+    const ids = [...viewer.characters];
+    // Watch CPU duel opponents (cpuWatchOpponents) may be missing from the roster; the duel screen looks duelists up there.
+    for (const id of ids)
+      if (!content.characters[id] && viewer.content.characters[id]) {
+        content.characters[id] = viewer.content.characters[id];
+        added.push(id);
+      }
+    if (ids.some(id => !content.characters[id])) return false;
+    clearTimeout(aiTimer);
+    if (modal.open) modal.close();
+    savedRun = state.run;
+    const run = {
+      character: ids[0],
+      opponent: ids[1],
+      pool: [],
+      selected: [],
+      artifacts: [],
+      opponent_relics: [],
+      curses: [],
+      challenge_level: 0,
+      lp: 8000,
+      gold: 0,
+      round: 1,
+      stats: {},
+      duel: { id: 'watch' }
+    };
+    owner = {
+      viewer,
+      watching: true,
+      spectating: true,
+      isCollector: true,
+      alive: true,
+      key: 'watch-' + Date.now(),
+      view: { phase: 'duel', spectating: true, characters: ids, modifiers: [], run },
+      session: {
+        connected: false,
+        code: '',
+        seat: -1,
+        request: async () => {
+          throw Error('You are watching this duel.');
+        },
+        get duelReady() {
+          return false;
+        }
+      },
+      action: name => (name === 'exit' || name === 'back' ? viewer.leavePlayback() : undefined),
+      render() {},
+      destroy() {},
+      revealHold: () => (viewer.paused ? null : watchDelay(viewer.speed) * 2 + 1200)
+    };
+    tagUI = owner;
+    state = { ...state, run };
+    engine = null;
+    snapshot = null;
+    tagDuelQueue = Promise.resolve();
+    return true;
+  }
+  function status(viewer) {
+    const s = viewer.state,
+      who = names(viewer.characters);
+    if (viewer.error) return viewer.error;
+    if (s.finished) return s.finished.player < 2 ? who[s.finished.player] + ' wins' : 'Tie';
+    if (viewer.done?.()) return 'End of recording';
+    return `Turn ${s.turn} · ${who[s.player] ?? ''}`;
+  }
+  function drawBar(viewer) {
+    if (!owner || owner.viewer !== viewer) return;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'watch-bar';
+      bar.className = 'watch-bar';
+      bar.addEventListener('click', e => {
+        const b = e.target.closest('[data-cpu]');
+        if (!b || !owner) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const v = owner.viewer;
+        Promise.resolve(v.action(b.dataset.cpu, b)).catch(error => {
+          v.paused = true;
+          v.error = error.message;
+          v.render();
+        });
+      });
+      bar.addEventListener('pointerdown', e => {
+        if (e.target.matches('select')) clearTimeout(owner?.viewer.timer);
+      });
+      bar.addEventListener('change', e => {
+        if (!e.target.matches('[data-watch-speed]') || !owner) return;
+        const v = owner.viewer;
+        v.speed = Number(e.target.value);
+        v.schedule();
+      });
+      document.body.append(bar);
+    }
+    // Wide screens: in the side panel's free lower part, clear of the LP bars; phones: over the board's top.
+    const side = document.querySelector('.duel .inspection'),
+      rect = side?.offsetParent ? side.getBoundingClientRect() : null,
+      docked = !!rect && rect.width >= 150 && rect.height >= 300;
+    bar.classList.toggle('docked', docked);
+    bar.style.setProperty('--watch-left', docked ? rect.left + 'px' : '');
+    bar.style.setProperty('--watch-width', docked ? rect.width + 'px' : '');
+    const s = viewer.state,
+      replay = typeof viewer.done === 'function',
+      finished = !!s.finished || !!viewer.done?.() || !!viewer.error;
+    const html = watchBarMarkup({
+      paused: viewer.paused,
+      finished,
+      status: status(viewer),
+      speed: viewer.speed,
+      reveal: !!viewer.reveal,
+      canBack: !!viewer.decisions?.length,
+      canFlag: replay ? !!viewer.onFlag : !!viewer.options.flag,
+      replay,
+      extra: viewer.modifiersMarkup?.() || '',
+      bracket: !!viewer.match
+    });
+    // Redrawn only when something changed, and never under an open speed list (it would close before a pick).
+    if (html === bar.dataset.drawn) return;
+    if (document.activeElement?.matches?.('#watch-bar select')) {
+      const t = bar.querySelector('.watch-status');
+      if (t) t.textContent = status(viewer);
+      return;
+    }
+    bar.innerHTML = html;
+    bar.dataset.drawn = html;
+  }
+  return {
+    delay: watchDelay,
+    active: viewer => !!owner && owner.viewer === viewer && tagUI === owner,
+    show(viewer, cues) {
+      if (!viewer.state || !viewer.engine) return Promise.resolve();
+      if (!(owner && owner.viewer === viewer && tagUI === owner) && !enter(viewer)) return Promise.resolve();
+      const o = owner,
+        s = watchSnapshot(viewer.engine, viewer.state, {
+          reveal: !!viewer.reveal,
+          key: o.key,
+          responseNumber: viewer.decisions?.length || 0,
+          names: names(viewer.characters)
+        });
+      // 10x skims: the board jumps to each step without its animations.
+      const shown = watchFast(viewer.speed) ? [] : watchCues(cues, !!viewer.reveal);
+      tagDuelQueue = tagDuelQueue
+        .catch(() => {})
+        .then(() => {
+          if (tagUI === o && o.alive) return showTagDuel(s, shown, o);
+        })
+        .catch(error => console.warn('Watched duel:', error.message))
+        .then(() => {
+          if (tagUI === o) drawBar(viewer);
+        });
+      drawBar(viewer);
+      return tagDuelQueue;
+    },
+    leave() {
+      const o = owner;
+      if (!o) return;
+      owner = null;
+      o.alive = false;
+      if (tagUI === o) tagUI = null;
+      bar?.remove();
+      bar = null;
+      if (modal.open) modal.close();
+      document
+        .querySelectorAll('.float-lp,.float-coins,.moving-card,.attack-beam,.duel-cue,.coin-toss,.dice-toss')
+        .forEach(el => el.remove());
+      clearTimeout(aiTimer);
+      engine = null;
+      snapshot = null;
+      tagDuelQueue = Promise.resolve();
+      for (const id of added) delete content.characters[id];
+      added = [];
+      state = { ...state, run: savedRun };
+      savedRun = null;
+      screen = 'cpu';
+    }
+  };
+})();
+
 let cpuViewer = null;
 
 // Shadow Betting minigame (idle-bets.js; "Duel Bets" in code), unlocked by losing an Opening Duel (user, 2026-11-29).
@@ -13472,6 +13928,7 @@ async function openCPU() {
     content: { ...content, ...catalog },
     inspect,
     dialog,
+    presenter: watchPresenter,
     flag: (record, context) => {
       try {
         return openBehaviourReport(captureBehaviour(record, context));
@@ -13916,6 +14373,7 @@ async function watchReplay(id) {
     content,
     inspect,
     dialog,
+    presenter: watchPresenter,
     record,
     characters: [meta.character, meta.opponent],
     onFlag: (duel, context) => openBehaviourReport(captureBehaviour(duel, context)),
@@ -15387,7 +15845,12 @@ const padControl = installGamepad({
   autoPress: el => screen === 'characters' && el.matches('.roster .portrait') && !el.classList.contains('selected'),
   cursorClass: el =>
     el.matches('.roster .portrait') ? 'pad-cursor-pointer' : el.matches('.save-slot') ? 'pad-cursor-center' : '',
-  cursorAnchor: el => (el.matches('.save-slot') ? el.querySelector('.slot-portrait') : null),
+  cursorAnchor: el =>
+    el.matches('.save-slot')
+      ? el.querySelector('.slot-portrait')
+      : el.matches('.reward.has-relic-chip')
+        ? el.querySelector('span')
+        : null,
   jump: dir =>
     screen !== 'characters'
       ? null
@@ -15409,7 +15872,11 @@ const padControl = installGamepad({
   },
   // A new chain prompt or zone/target pick puts the selection on a choice: the mandatory activation, else the one nearest the middle of the board.
   snap: () => {
-    if (screen !== 'duel') return null;
+    // The shop tour's coach floats over the shop: the selection starts on its Next button once, and stays free to roam.
+    if (screen !== 'duel') {
+      const next = modal.open ? null : document.querySelector('.lesson-coach.shop-tour [data-tour="next"]');
+      return next && padUsable(next) ? { key: 'shop-tour', el: next } : null;
+    }
     if (modal.open && (modal.dataset.duelOptionsPause || modal.querySelector('.inspect,.pile-inspection,.duel-log')))
       return { key: null, el: null };
     // Every prompt counts: field targets and zones, chain cards, and cards or choices inside a selection window.
@@ -15458,7 +15925,12 @@ const padControl = installGamepad({
     );
   },
   // A duel prompt covers the board under it (the opponent's Deck sat under the Attribute choices).
-  covers: () => (screen === 'duel' ? [...app.querySelectorAll('.duel .prompt')].filter(padUsable) : []),
+  // So does a coach bubble (the shop tour, the tutorial duel): what lies under it can't be clicked either.
+  covers: () =>
+    [
+      ...(screen === 'duel' ? app.querySelectorAll('.duel .prompt') : []),
+      ...document.querySelectorAll('.lesson-coach')
+    ].filter(padUsable),
   settingsButton: () =>
     [...(modal.open ? modal : app).querySelectorAll('[data-do="settings"]')].find(padUsable) || null,
   // Start also starts a coin toss or dice roll that waits for its tap.
@@ -15469,37 +15941,45 @@ const padControl = installGamepad({
   // The "Press to start" toss overlay covers the board; the controller stays on it until it is pressed (duel-presentation.js waitForTossStart).
   hold: () => padTossStart(),
   // What each button does on this screen, for the controller legend; null hides it.
-  legend: top => {
+  // "Inspect" shows only on something X can open, and the tab / page buttons only where the screen has tabs or pages.
+  legend: (top, focus) => {
     if (!padLegendOn()) return null;
+    // A names the button it presses there (Next pack, or Continue after the last one).
     if (top?.matches('.pack-theatre'))
       return top.classList.contains('all-revealed')
         ? [
-            ['a', 'Next pack'],
-            ['x', 'Inspect'],
+            ['a', [...top.querySelectorAll('.pack-next')].find(padUsable)?.textContent.trim() || 'Next pack'],
+            ...(focus?.matches('.pack-summary-card,[data-inspect]') ? [['x', 'Inspect']] : []),
             ['b', 'Close']
           ]
         : [
             ['a', 'Reveal'],
             ['b', 'Close']
           ];
+    const area = top || app,
+      look = focus?.closest(
+        '[data-inspect],[data-preview],[data-pick],[data-hand],[data-zone],[data-pile],[data-shop-item],[data-id],[data-code],[data-relic],[data-enemy-relic],[data-curse],[data-pack],.cardbtn'
+      )
+        ? [['x', 'Inspect']]
+        : [];
+    const tabs = area.querySelector('[role="tablist"] [role="tab"],.draft-tabs [data-draft-tab],.collection-nav button')
+        ? [[['lb', 'rb'], 'Tabs']]
+        : [],
+      pages = area.querySelector('[data-do="collection-next"],.card-nav-next') ? [[['lt', 'rt'], 'Page']] : [];
     if (top)
       return screen === 'duel' && !modal.dataset.duelOptionsPause
+        ? [['a', 'Select'], ...look, ...tabs, ...pages, ['start', 'Confirm'], ['b', 'Cancel']]
+        : [['a', 'Select'], ...look, ...tabs, ...pages, ['b', 'Close']];
+    if (screen === 'title')
+      return !focus || focus.matches('.menu-card')
         ? [
-            ['a', 'Select'],
-            ['x', 'Inspect'],
-            ['start', 'Confirm'],
-            ['b', 'Cancel']
+            ['dpad', 'Browse'],
+            ['a', 'Open']
           ]
         : [
             ['a', 'Select'],
-            ['x', 'Inspect'],
-            ['b', 'Close']
+            ['b', 'Back']
           ];
-    if (screen === 'title')
-      return [
-        ['dpad', 'Browse'],
-        ['a', 'Open']
-      ];
     if (screen === 'characters')
       return [
         ['a', 'Choose'],
@@ -15523,6 +16003,7 @@ const padControl = installGamepad({
         ['a', 'Add / remove'],
         ['x', 'Inspect'],
         ['y', padDetailsHidden ? 'Show details' : 'Hide details'],
+        ...tabs,
         ['start', 'Next duel'],
         ['select', 'Settings']
       ];
@@ -15545,15 +16026,18 @@ const padControl = installGamepad({
     if (screen === 'loading') return null;
     return [
       ['a', 'Select'],
-      ['x', 'Inspect'],
+      ...look,
+      ...tabs,
+      ...pages,
       ...(app.querySelector('[data-do="settings"]') ? [['select', 'Settings']] : []),
       ['b', 'Back']
     ];
   },
+  // A deck that is still short offers to fill itself (deck-fill) from the same arrow; Start did nothing then.
   startButton: () =>
     [
       ...app.querySelectorAll(
-        screen === 'characters' ? '[data-do="new"]' : screen === 'draft' ? '.draft-next[data-do="routes"]' : ':not(*)'
+        screen === 'characters' ? '[data-do="new"]' : screen === 'draft' ? '.draft-next' : ':not(*)'
       )
     ].find(padUsable) || null,
   carousel: () =>
@@ -15563,12 +16047,19 @@ const padControl = installGamepad({
             (best, el) => (!best || Math.abs(el.dataset.distance) < Math.abs(best.dataset.distance) ? el : best),
             null
           ),
-          step: dir => action(dir > 0 ? 'menu-next' : 'menu-prev')
+          step: dir => action(dir > 0 ? 'menu-next' : 'menu-prev'),
+          owns: el => !!el?.closest?.('.menu-card'),
+          up: () => app.querySelector('[data-do="patch-notes"]')
         }
       : null,
   // B steps back from the screens a main-menu card opens, from the Online submenu, and from the opponent screen.
   screenBack: () => {
     if (modal.open || busy) return false;
+    const tour = document.querySelector('.lesson-coach.shop-tour [data-tour="close"]');
+    if (tour && padUsable(tour)) {
+      tour.click();
+      return true;
+    }
     if (screen === 'duel-bets' && duelBets) {
       duelBets.back();
       return true;
@@ -15593,16 +16084,61 @@ const padControl = installGamepad({
       go('title');
       return true;
     }
+    // Online lobbies and rooms (Tag, Draft, Ultimate Collector) leave like Android's Back: a room asks before it exits.
+    if (screen === 'tag' && tagUI) {
+      void tagUI.action('exit', { dataset: {} });
+      return true;
+    }
+    // Every other menu screen (Cosmetics, the tutorial list, the gallery) leaves like Escape does.
+    const leave = escapeTarget();
+    if (leave) {
+      leave();
+      return true;
+    }
     return false;
   },
   inspect: el => inspectElement(el),
+  // B closes the open window like Escape does. It went through androidBack, whose guard against Android's duplicate Back
+  // press (padBackAt) also dropped the controller's own, so B closed nothing but card windows (found 2026-12-10).
   back: d => {
-    if (d === modal || d.classList.contains('replay-upload-reminder')) {
-      window.androidBack();
+    if (d.classList.contains('replay-upload-reminder')) {
+      d.close();
+      return;
+    }
+    if (d === modal) {
+      const leave = escapeTarget();
+      if (leave) {
+        leave();
+        if (screen === 'duel') scheduleAI();
+      }
       return;
     }
     if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close();
-  }
+  },
+  // Where a screen or window seen for the first time starts: the first opponent, your hand, the open tab, a window's main button.
+  home: top => {
+    if (top) return [...top.querySelectorAll('.primary:not([data-do="close"]),.pack-open')].find(padUsable) || null;
+    if (screen === 'routes') return [...app.querySelectorAll('.routes [data-do="start"]')].find(padUsable) || null;
+    if (screen === 'shop') return [...app.querySelectorAll('[data-shop-item]')].find(padUsable) || null;
+    if (screen === 'duel') {
+      const hand = [...app.querySelectorAll('.hand [data-hand]')].filter(padUsable);
+      return hand[hand.length >> 1] || null;
+    }
+    if (screen === 'loading') return app.querySelector('.startup-choice button');
+    return (
+      [...app.querySelectorAll('[role="tab"][aria-selected="true"],.collection-nav button.primary')].find(padUsable) ||
+      null
+    );
+  },
+  // RB / LB: the next and previous tab (Settings, Collection, Stats, the deck editor's card kinds, windows with tabs).
+  tabs: (dir, from) => !busy && stepTab(dir, from),
+  // RT / LT: the next and previous page (Collection pages, the card window's Previous / Next).
+  page: dir =>
+    !busy &&
+    pressVisible(
+      dir > 0 ? '[data-do="collection-next"],.card-nav-next' : '[data-do="collection-prev"],.card-nav-prev',
+      modal.open ? modal : app
+    )
 });
 
 installMouseDetails(
@@ -15645,6 +16181,7 @@ installMouseDetails(
       const item = run?.shop?.[Number(el.dataset.shopItem)];
       if (!item) return null;
 
+      if (item.kind === 'mod') return modShopInfo(item);
       if (item.kind === 'artifact') {
         const a = content.artifacts[item.id];
         return a ? `<h3>${esc(a[0])}</h3><p>${esc(a[2])}</p>${fusionHint(content, item.id)}` : null;

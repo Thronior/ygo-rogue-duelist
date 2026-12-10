@@ -1,7 +1,7 @@
 // Randomized cards on the client (user, 2026-11-15): the run's cards come from random_cards.py, join the card list
 // and the duel engine, and get their picture drawn the first time it is needed (behind the hat animation, hatLoading),
 // then kept for the rest of the session so nothing is drawn twice. Until then a card shows its art donor's scan.
-import { drawRandomizedCard, donorsFor } from './randomized-card-art.js';
+import { drawRandomizedCard, donorsFor, cardFacesReady } from './randomized-card-art.js';
 import { keepEnglish, onRandomText, randomCardText, currentLanguage, currentLocale, t } from './i18n.js';
 
 export const RANDOM_PACK = {
@@ -154,6 +154,7 @@ async function drawOne(id) {
     document.fonts.load('500 20px "YGO Card Text"')
   ]).catch(() => {});
   await fontsReady;
+  await cardFacesReady(currentLanguage()); // the card typefaces for this language (2026-12-10)
   const d = donorsFor(x.card, realCards);
   const [frame, art, orb] = await Promise.all([
     loadImage(`assets/cards/${d.frame}.jpg`),

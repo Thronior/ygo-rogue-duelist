@@ -120,6 +120,16 @@ const LINES = {
     'Something here should catch your eye.'
   ]
 };
+// A mod's own lines (shop.json "ui": {"lines": {"welcome": [...], "pack": [...]}}, mod-shop-ui.js, user 2026-12-10)
+// replace those kinds; the game's lines come back when no mod gives any.
+const GAME_LINES = Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k, v]));
+export function setLines(extra) {
+  for (const k of Object.keys(GAME_LINES)) LINES[k] = GAME_LINES[k];
+  for (const [k, v] of Object.entries(extra || {}))
+    if (k in GAME_LINES && Array.isArray(v) && v.some(x => typeof x === 'string' && x.trim()))
+      LINES[k] = v.filter(x => typeof x === 'string' && x.trim()).map(String);
+}
+export const LINE_KINDS = Object.keys(LINES);
 const SHOW_MS = 4000,
   last = {};
 let bubble = null,

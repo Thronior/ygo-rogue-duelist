@@ -15,6 +15,7 @@ export class ReplayViewer extends CPUViewer {
   constructor({ record, characters, onFlag, ...options }) {
     super(options);
     Object.assign(this, { record, characters, onFlag, responses: record.responses || [] });
+    if (this.options?.presenter) this.reveal = false;
     this.start(true, { paused: false });
   }
   setup() {
@@ -31,8 +32,9 @@ export class ReplayViewer extends CPUViewer {
     this.state = null;
     this.error = '';
     this.preview = null;
-    this.root.innerHTML =
-      '<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing replay…</h2><progress></progress></section>';
+    if (!this.options?.presenter?.active(this))
+      this.root.innerHTML =
+        '<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing replay…</h2><progress></progress></section>';
     const resources = await loadDuelResources();
     if (generation !== this.generation) return;
     const created = await new MobileDuel([...this.content.cards, ...(this.content.tokenCards || [])]).init(resources);
@@ -56,6 +58,7 @@ export class ReplayViewer extends CPUViewer {
     } catch (error) {
       this.fail(error);
     }
+    if (replay.length) this.dropCues();
     this.paused = paused || this.done();
     this.render();
     this.schedule();
@@ -93,10 +96,11 @@ export class ReplayViewer extends CPUViewer {
     this.state = this.engine.respond(response);
     this.capture();
   }
-  schedule() {
-    clearTimeout(this.timer);
-    if (!this.paused && !this.done() && this.engine && !this.error)
-      this.timer = setTimeout(() => this.step(), this.speed);
+  canContinue() {
+    return !this.paused && !this.done() && !!this.engine && !this.error;
+  }
+  playbackExit() {
+    return this.exitToMenu();
   }
   step() {
     if (!this.engine || this.done() || this.error) return;
@@ -117,6 +121,7 @@ export class ReplayViewer extends CPUViewer {
   render() {
     if (!this.state) return;
     super.render();
+    if (this.options?.presenter) return;
     const pause = this.root.querySelector('[data-cpu="pause"]'),
       step = this.root.querySelector('[data-cpu="step"]'),
       restart = this.root.querySelector('[data-cpu="restart"]'),

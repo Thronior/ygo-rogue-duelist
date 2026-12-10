@@ -1,9 +1,12 @@
 // What each mod file holds, as forms (form.js), and how the pages are grouped. The names and rules follow
 // docs/modding/MODDING.md in the game. Pictures, sounds and code sit on the thing they belong to.
-import { project, followKey } from './store.js';
+import { project, followKey, renameDeck, deckUsers } from './store.js';
 import { el } from './form.js';
 import { assetURL, moveAsset } from './assets.js';
 import { cardPicker } from './card-picker.js';
+import { cardPacksField, pickPacks, packPicture } from './pack-pick.js';
+import { duelistsField } from './duelist-grid.js';
+import { SHOP_PAGE, setShopChange } from './pages/shop.js';
 import { icon } from './icons.js';
 import {
   relicChips,
@@ -328,6 +331,7 @@ export function onSchemaChange(fn) {
   setWeightsChange(fn);
   setRandomizerChange(fn);
   setDeckShopChange(fn);
+  setShopChange(fn);
 }
 
 // Rewards, more moments, in-duel events, more conditions, options, feats, boss intros and curses (pages/events-plus.js).
@@ -509,6 +513,90 @@ const packZone = (p, zone, base, label, short) =>
           else delete p[zone];
         }
       );
+// A pack's cards come from two places: the pack's own lists and each mod card's "In packs" (mod-merge.js addToPack:
+// Common goes to common, every other rarity to rare). The pack's picker shows both, so both screens agree (UX pass,
+// Dec 10); taking out a card placed from its own screen removes that placement.
+const placedIn = (packId, zone) =>
+  (project.files['cards/cards.json']?.add || [])
+    .filter(c =>
+      (c.packs || []).some(
+        x => (x?.pack ?? x) === packId && ((x?.rarity || 'Common') === 'Common') === (zone === 'common')
+      )
+    )
+    .map(c => Number(c.id));
+// packId: a changed game pack's entry has no id of its own (its key is the id), so cards placed in a game pack from
+// their own screen did not show on its page (player report, Dec 10).
+const withPlacements = (g, p, zone, packId = p.id) => ({
+  ...g,
+  ids: () => [...new Set([...g.ids().map(Number), ...(packId ? placedIn(packId, zone) : [])])],
+  remove: id => {
+    if (packId && placedIn(packId, zone).includes(id)) {
+      const c = project.files['cards/cards.json'].add.find(x => Number(x.id) === id);
+      c.packs = c.packs.filter(x => (x?.pack ?? x) !== packId);
+      if (!c.packs.length) delete c.packs;
+    }
+    g.remove(id);
+  }
+});
+// The rarity of each card the mod puts in a pack's Rare slot: Rare, Super, Ultra or Secret Rare (player report, Dec 10:
+// the pack page only offered Common and Rare). Pack-list cards keep it in the pack's "rarities" (mod-merge.js), cards
+// placed from their own screen on the card. The game's own cards keep the game's rarities.
+function rareRarities(p, base, packId, rerender) {
+  const mine = Array.isArray(p.rare) ? p.rare.map(Number) : (p.rare?.['+'] || []).map(Number);
+  const placed = (project.files['cards/cards.json']?.add || []).filter(c =>
+    (c.packs || []).some(x => (x?.pack ?? x) === packId && (x?.rarity || 'Common') !== 'Common')
+  );
+  if (!mine.length && !placed.length) return el('span');
+  const names = allCardNames();
+  const pick = (value, set) => {
+    const s = el(
+      'select',
+      { 'aria-label': 'Rarity' },
+      ...RARITIES.slice(1).map(r => el('option', { value: r, text: r }))
+    );
+    s.value = value || 'Rare';
+    s.onchange = () => {
+      set(s.value);
+      changed();
+    };
+    return s;
+  };
+  const rows = [
+    ...mine.map(id => [
+      id,
+      pick(p.rarities?.[String(id)]?.[0], r => {
+        p.rarities ??= {};
+        if (r === 'Rare') delete p.rarities[String(id)];
+        else p.rarities[String(id)] = [r];
+        if (!Object.keys(p.rarities).length) delete p.rarities;
+      })
+    ]),
+    ...placed.map(c => {
+      const e = c.packs.find(x => (x?.pack ?? x) === packId);
+      return [
+        Number(c.id),
+        pick(e.rarity, r => {
+          e.rarity = r;
+        })
+      ];
+    })
+  ];
+  return el(
+    'div',
+    { class: 'field wide pack-rarities' },
+    el('label', { text: 'Rarity of the Rare cards this mod adds' }),
+    ...rows.map(([id, s]) => el('div', { class: 'row' }, el('span', { text: names.get(id) || `Card ${id}` }), s)),
+    el('small', {
+      class: 'hint',
+      text: "Rare, Super Rare, Ultra Rare or Secret Rare: all come from the pack's rare slot; the rarity sets the card's shine. Common cards go in the Common list above."
+    })
+  );
+}
+const allCardNames = () =>
+  new Map([
+    ...game.cards.map(c => [c[0], c[1]]),
+    ...(project.files['cards/cards.json']?.add || []).map(c => [Number(c.id), c.name || 'New card'])
+  ]);
 function packCards(p, base) {
   const box = el(
     'div',
@@ -523,7 +611,10 @@ function packCards(p, base) {
   );
   box.append(
     cardPicker({
-      groups: [packZone(p, 'common', base, 'Common', 'C'), packZone(p, 'rare', base, 'Rare', 'R')],
+      groups: [
+        withPlacements(packZone(p, 'common', base, 'Common', 'C'), p, 'common', base?.id ?? p.id),
+        withPlacements(packZone(p, 'rare', base, 'Rare', 'R'), p, 'rare', base?.id ?? p.id)
+      ],
       onChange: () => changed()
     })
   );
@@ -855,19 +946,30 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
         })
     },
     {
+      key: '_packLists',
+      type: 'custom',
+      show: c => c.type !== 'Token',
+      render: c => {
+        const id = Number(c.id),
+          inPacks = (project.files['packs.json']?.add || []).filter(p =>
+            [...(Array.isArray(p.common) ? p.common : []), ...(Array.isArray(p.rare) ? p.rare : [])]
+              .map(Number)
+              .includes(id)
+          );
+        return inPacks.length
+          ? el('p', {
+              class: 'hint wide',
+              text: `Also in ${inPacks.map(p => `${p.name || p.id} (${(p.rare || []).map(Number).includes(id) ? 'Rare' : 'Common'})`).join(', ')}: set on the Packs page.`
+            })
+          : el('span');
+      }
+    },
+    // Several packs at once, picked by their pictures, each with its rarity (user, Dec 10; pack-pick.js).
+    {
       key: 'packs',
       show: c => c.type !== 'Token',
-      label: 'In packs',
-      icon: 'pack',
-      type: 'list',
-      itemLabel: 'Pack',
-      addLabel: 'Put it in a pack',
-      fields: [
-        { key: 'pack', label: 'Pack', type: 'select', options: packs },
-        { key: 'rarity', label: 'Rarity', type: 'select', options: RARITIES }
-      ],
-      title: p => (p.pack ? `${p.pack} · ${p.rarity || 'Common'}` : 'Pack'),
-      copy: false
+      type: 'custom',
+      render: (c, rerender) => cardPacksField(c, rerender, changed)
     },
     {
       key: 'decks',
@@ -895,7 +997,28 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
     openingField
   ]
 });
-export const CHANGE_FIELDS = (base, id) => [
+// A changed game card's "Only the artwork" (Discord, Dec 10: an uploaded picture replaced the whole card; "will add an
+// option for just changing the card artwork"): the art is kept in the Maker (cards/art-source/<id>), and the card's
+// picture, cards/art/<id>.jpg, is its own picture with that art in the art box (card-studio.js storeChangedArt, through
+// onArt). A changed card uses one or the other: each field hides while the other one holds a picture.
+const artOnly = id => project.assets[`cards/art/${id}.jpg`]?.artOnly;
+const cardArtOnly = (id, onArt) => ({
+  key: '_artonly',
+  label: 'Only the artwork',
+  type: 'asset',
+  kind: 'image',
+  own: true,
+  fixed: () => artSourcePath(id) || ART_SOURCE(id)[0],
+  show: () => !!artSourcePath(id) || !['jpg', 'png'].some(x => project.assets[`cards/art/${id}.${x}`]),
+  suggest: (o, f, ext) => `cards/art-source/${id}.${ext === 'png' ? 'png' : 'jpg'}`,
+  uploaded: (o, path) => {
+    for (const p of ART_SOURCE(id)) if (p !== path) delete project.assets[p];
+    onArt?.();
+  },
+  removed: () => onArt?.(true),
+  hint: 'Art for the art box: the card keeps its own name, frame, stars and text, and only its artwork changes.'
+});
+export const CHANGE_FIELDS = (base, id, { onArt } = {}) => [
   { key: 'name', label: 'Name', type: 'text', placeholder: base.name || '' },
   {
     key: 'atk',
@@ -911,7 +1034,8 @@ export const CHANGE_FIELDS = (base, id) => [
     placeholder: base.defense ?? '',
     show: () => MONSTER_TYPES.includes(base.type)
   },
-  cardArt(id),
+  { ...cardArt(id), show: () => !artSourcePath(id) && !artOnly(id) },
+  cardArtOnly(id, onArt),
   { key: 'desc', label: 'Text', type: 'textarea', rows: 4, placeholder: base.desc || '' },
   {
     key: 'data',
@@ -2080,16 +2204,11 @@ function deckEditor(name, rerender, base = null) {
       nameInput.value = name;
       return;
     }
-    project.text[`decks/${next}.ydk`] = project.text[path];
-    delete project.text[path];
-    for (const c of project.files['characters.json']?.add || [])
-      if (c.opponent?.decks) c.opponent.decks = c.opponent.decks.map(d => (d === name ? next : d));
+    renameDeck(name, next);
     changed();
     rerender();
   };
-  const users = (project.files['characters.json']?.add || [])
-    .filter(c => c.opponent?.decks?.includes(name))
-    .map(c => c.name || c.key);
+  const users = deckUsers(name);
   const main = deck.main.length,
     ok = main >= 40 && main <= 60;
   return el(
@@ -2121,16 +2240,21 @@ function deckEditor(name, rerender, base = null) {
               delete project.text[path];
               changed();
               rerender();
-              toast?.(`Deleted ${name}.`, {
-                action: {
-                  label: 'Undo',
-                  run: () => {
-                    project.text[path] = old;
-                    changed();
-                    rerender();
+              toast?.(
+                users.length ? `Deleted ${name}. Pick another deck for: ${users.join(', ')}.` : `Deleted ${name}.`,
+                {
+                  level: users.length ? 'warning' : '',
+                  seconds: users.length ? 8 : 3.5,
+                  action: {
+                    label: 'Undo',
+                    run: () => {
+                      project.text[path] = old;
+                      changed();
+                      rerender();
+                    }
                   }
                 }
-              });
+              );
             }
           },
           '✕'
@@ -2599,6 +2723,7 @@ export const EDITORS = [
           },
           { key: 'shop_chance', label: 'Shop chance (0-1)', type: 'number', min: 0, max: 1, step: 0.05 },
           { key: '_cards', label: 'Cards', type: 'custom', render: p => packCards(p, null) },
+          { key: '_rarities', type: 'custom', render: (p, rerender) => rareRarities(p, null, p.id, rerender) },
           // Which duelist has the pack, and which packs a run starts with, are set on the duelist pages only (KooriJoufu on
           // Discord, Dec 10: giving a game duelist a pack was spread over two screens).
           {
@@ -2628,6 +2753,13 @@ export const EDITORS = [
         keyOptions: () => game.packs.map(p => [p.id, `${p.name} (${p.id})`]),
         addLabel: 'Change a game pack',
         title: () => '',
+        thumb: ({ key }) => packPicture(key),
+        pickKey: taken =>
+          pickPacks({
+            title: 'Change a game pack',
+            confirm: 'Change this pack',
+            exclude: [...taken, ...(project.files['packs.json']?.add || []).map(p => p.id)]
+          }),
         fields: k => [
           { key: 'name', label: 'Name', type: 'text', placeholder: game.packs.find(p => p.id === k)?.name || '' },
           { key: 'shop_chance', label: 'Shop chance', type: 'number', step: 0.05 },
@@ -2641,12 +2773,24 @@ export const EDITORS = [
                 game.packs.find(x => x.id === k)
               )
           },
+          {
+            key: '_rarities',
+            type: 'custom',
+            render: (p, rerender) =>
+              rareRarities(
+                p,
+                game.packs.find(x => x.id === k),
+                k,
+                rerender
+              )
+          },
           ...packShopFields
         ]
       }
     ]
   },
   // Starter and Structure Decks (starter-decks.json; pages/starter-decks.js), 2026-12-09.
+  SHOP_PAGE,
   {
     id: 'starters',
     title: 'Starter decks',
@@ -2799,7 +2943,14 @@ export const EDITORS = [
         render: (obj, rerender) =>
           group('Character screen', () => [
             { key: 'order', label: 'Show first', type: 'chips', options: duelistOptions, addLabel: 'Add a duelist…' },
-            { key: 'hide', label: 'Hide (IDs)', type: 'ids' }
+            duelistsField({
+              key: 'hide',
+              label: 'Hidden from the roster',
+              empty: 'Nobody hidden',
+              filter: t => t.ref !== '0' && t.ref !== '1',
+              changed: () => changed(),
+              hint: 'Takes the whole duelist off the character screen. Yami Yugi and Seto Kaiba always stay.'
+            })
           ])(obj, rerender, 'roster')
       }
     ]
@@ -3226,8 +3377,9 @@ export const EDITORS = [
         key: 'duels',
         label: 'Who comes in which duel',
         type: 'map',
-        keyLabel: 'Duel (1-9 or boss)',
-        newKey: '1',
+        keyLabel: 'Duel',
+        keyOptions: () => [...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [String(n), `Duel ${n}`]), ['boss', 'Boss duel']],
+        addLabel: 'Pick a duel',
         fields: [
           {
             key: 'opponents',
@@ -3239,7 +3391,15 @@ export const EDITORS = [
           },
           { key: 'add', label: 'Add', type: 'chips', options: opponents, addLabel: 'Add an opponent…' },
           { key: 'remove', label: 'Remove', type: 'chips', options: opponents, addLabel: 'Take out an opponent…' },
-          { key: 'decks', label: 'Decks ({"opponent id": "deck name"})', type: 'json' }
+          {
+            key: 'decks',
+            label: 'Decks in this duel',
+            type: 'map',
+            keyLabel: 'Opponent',
+            keyOptions: opponents,
+            addLabel: 'Give an opponent another deck',
+            value: { label: 'Deck', type: 'select', options: () => deckOptions() }
+          }
         ]
       }
     ]
@@ -3250,9 +3410,10 @@ export const EDITORS = [
     icon: 'boss',
     file: 'bosses.json',
     rootMap: {
-      keyLabel: 'Opponent ID or key',
-      newKey: '1',
-      title: k => game.opponents.find(o => String(o.id) === k)?.name || '',
+      keyLabel: 'Opponent',
+      keyOptions: opponents,
+      addLabel: 'Change a boss',
+      title: () => '',
       fields: [
         { key: 'only_boss', label: 'Only when they are the boss', type: 'bool', wide: true },
         ...['duel_start', 'duel_won', 'duel_lost', 'boss_won'].map(when => ({
@@ -3629,7 +3790,7 @@ function menuItemTitle(i) {
 // The sidebar: groups of pages. "home", "assets", "texts", "code" and "check" are drawn by app.js.
 export const CATEGORIES = [
   { title: 'Start', pages: [{ id: 'home', title: 'Overview', icon: 'home' }, 'mod'] },
-  { title: 'Cards & packs', pages: ['cards', 'packs', 'starters', 'deckrules'] },
+  { title: 'Cards & packs', pages: ['cards', 'packs', 'shop', 'starters', 'deckrules'] },
   { title: 'Duelists', pages: ['duelists', 'opponents', { id: 'decks', title: 'Deck builder', icon: 'deck' }] },
   { title: 'Relics', pages: ['relics', 'curses', 'weights'] },
   { title: 'Runs & rules', pages: ['run', 'modes', 'bosses', 'levels', 'achievements', 'feats'] },

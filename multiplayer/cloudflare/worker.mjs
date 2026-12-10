@@ -2,6 +2,8 @@ export { BackupRegistry } from './backup.mjs';
 export { ProgressRegistry } from './progress.mjs';
 export { CollectorRegistry, DraftRegistry } from './collector.mjs';
 export { TagHub, MatchHub } from './hub.mjs';
+export { MatchQueue } from './queue.mjs';
+import { QUEUE_MODES } from './queue.mjs';
 // The daily request ceiling (meter.mjs): off on the free plan (2026-11-14, its reports cost object requests), back on
 // for Workers Paid (user, 2026-11-16), where nothing else caps the bill. DAILY_REQUEST_CAP and the METER binding in
 // wrangler.jsonc switch it; without them overCap is always false.
@@ -108,6 +110,19 @@ async function route(request, env) {
   if (path === '/v3/collector/hub' && socket)
     return env.COLLECTOR.get(env.COLLECTOR.idFromName('collectors-v1')).fetch(request);
   if (path.endsWith('/hub-report')) return reply(404, { error: 'Unknown room operation.' });
+  // Quick Match (queue.mjs): one hibernating socket per waiting player. The queue object trusts X-Queue-Mode and X-Build
+  // only because they are set here; X-Build is the build ID fetch() has already checked, so forks never share a queue.
+  if (path === '/v3/queue' && socket) {
+    const url = new URL(request.url),
+      mode = url.searchParams.get('mode') || '';
+    if (!QUEUE_MODES.includes(mode) || !env.QUEUE) return reply(404, { error: 'Unknown room operation.' });
+    const queueHeaders = new Headers(request.headers);
+    queueHeaders.set('X-Queue-Mode', mode);
+    queueHeaders.set('X-Build', url.searchParams.get('b') || '');
+    return env.QUEUE.get(env.QUEUE.idFromName('queue-v1:' + mode)).fetch(
+      new Request(request, { headers: queueHeaders })
+    );
+  }
   if (path.startsWith('/v2/draft/') && request.method === 'POST')
     return env.DRAFT.get(env.DRAFT.idFromName('draft-v1')).fetch(request);
   if (path.startsWith('/v2/collector/') && request.method === 'POST')

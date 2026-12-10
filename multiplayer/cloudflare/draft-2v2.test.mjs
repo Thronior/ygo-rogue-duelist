@@ -363,8 +363,9 @@ test('4-seat hub: one player out of disconnect time is reported as that seat for
   } finally {
     Date.now = realNow;
   }
+  // The alarm also drops the silent sockets, so the hub reports the empty room too (type away, Dec 10 dead rooms).
   assert.deepEqual(
-    reports.map(r => [r.type, r.seat]),
+    reports.filter(r => r.type !== 'away').map(r => [r.type, r.seat]),
     [['forfeit', 2]]
   );
 });

@@ -11,7 +11,7 @@ grave = lambda n: [{'kind': 'duel_metrics', 'grave_monsters': n}]
 assert ar.rewards(run('cursed_loaded_purse'), [], False) == {'Loaded Purse': 60}
 assert ar.rewards(run('cursed_blind_fortune'), [], False) == {'Blind Fortune': 20}
 assert ar.rewards(run('cursed_golden_grave'), grave(4), False) == {'Golden Grave': 24}
-assert ar.rewards(run('cursed_golden_grave'), grave(40), False) == {'Golden Grave': 90}
+assert ar.rewards(run('cursed_golden_grave'), grave(40), False) == {'Golden Grave': 240}  # no 90 limit since 2026-12-10
 assert ar.opening(run('cursed_crowded_crypt'), 5) == 5, 'no longer shrinks the opening hand'
 assert 'e:SetValue(-400)' in passives.script(run('cursed_golden_grave')), 'Golden Grave costs 400 DEF'
 script = passives.script(run('cursed_ritual_scar'))

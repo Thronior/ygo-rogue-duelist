@@ -43,7 +43,7 @@ assert.deepEqual(
 );
 assert.equal(ladder[0], 205, 'the fastest win pays the documented +205');
 assert.match(html, /<b><img[^>]*>30<\/b><span>Every victory<\/span>/);
-assert.match(html, /<b><img[^>]*>400<\/b><span>Most per duel<\/span>/);
+assert.match(html, /<b><img[^>]*>400<\/b><span>Most from feats per duel<\/span>/);
 assert.doesNotMatch(html, /Last duel/, 'no last-duel tile before any duel');
 
 // Last duel's milestones turn gold and are totalled.

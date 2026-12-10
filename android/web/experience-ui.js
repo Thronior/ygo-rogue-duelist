@@ -234,6 +234,8 @@ export function victoryRewardsMarkup(rewards, bonusLabels, secretLabels, notes =
 
 export function shopRerollPrice(run) {
   if (freeJarUse(run, 'dice_jar', 'shop') || restockFreeLeft(run) > 0) return 0;
-  const n = Math.max(0, Math.trunc(run.shop_rerolls || 0));
-  return n < 6 ? [10, 20, 40, 60, 100, 150][n] : 200 + 50 * (n - 6);
+  const n = Math.max(0, Math.trunc(run.shop_rerolls || 0)),
+    price = n < 6 ? [10, 20, 40, 60, 100, 150][n] : 200 + 50 * (n - 6);
+  /* a mod's reroll price (mod_shop_items.py) */ const f = Number(run.mod_reroll_factor);
+  return f >= 0 && run.mod_reroll_factor != null ? Math.max(0, Math.floor(price * f + 0.5)) : price;
 }

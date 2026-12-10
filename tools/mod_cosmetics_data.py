@@ -82,9 +82,9 @@ def cosmetics():
     settings = look_settings()
     fonts = re.findall(
         r'(\w+):',
-        re.search(r'export const LOOK_FONTS\s*=\s*\{(.*?)\};', (WEB / 'mod-cosmetics.js').read_text(encoding='utf8'), re.S).group(
-            1
-        ),
+        re.search(
+            r'export const LOOK_FONTS\s*=\s*\{(.*?)\};', (WEB / 'mod-cosmetics.js').read_text(encoding='utf8'), re.S
+        ).group(1),
     )
     return dict(
         sleeves=sleeves(),

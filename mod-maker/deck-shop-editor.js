@@ -6,6 +6,7 @@ import { el, form } from './form.js';
 import { cardPicker } from './card-picker.js';
 import { game } from './schemas.js';
 import { loadoutOptions } from './pickers.js';
+import { duelistsField } from './duelist-grid.js';
 
 let changed = () => {};
 export function setDeckShopChange(fn) {
@@ -431,14 +432,12 @@ export const packShopFields = [
     title: s =>
       `${s.count || 1} × ${Array.isArray(s.from) ? 'chosen cards' : s.from || 'common'}${s.rarity ? ' · ' + Object.keys(s.rarity).join('/') : ''}`
   },
-  {
+  duelistsField({
     key: 'characters',
     label: "Only in these duelists' shops",
-    type: 'chips',
-    options: duelists,
-    addLabel: 'Add a duelist…',
-    empty: 'Every duelist'
-  },
+    empty: 'Every duelist',
+    changed: () => changed()
+  }),
   unlockField('Locked until')
 ];
 
@@ -457,14 +456,7 @@ export const relicShopFields = [
       ['legendary', 'Legendary (a twentieth)']
     ]
   },
-  {
-    key: 'never_for',
-    label: 'Never offered to',
-    type: 'chips',
-    options: duelists,
-    addLabel: 'Add a duelist…',
-    empty: 'Nobody'
-  },
+  duelistsField({ key: 'never_for', label: 'Never offered to', empty: 'Nobody', changed: () => changed() }),
   unlockField('Locked until'),
   {
     key: 'levels',

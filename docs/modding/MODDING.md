@@ -135,6 +135,12 @@ Every JSON file a mod ships uses the same shape:
   Attribute), `{"k": "normal"}` (any Normal Monster), `{"k": "low"}` (Level 4 or lower) or `{"k": "high"}` (Level 5 or
   higher). At least 2. "Polymerization" and other Fusion Spells then Fusion Summon it, and the card text starts with
   them (`"Koumori Dragon" + 1 Dragon monster`). The Mod Maker's "Fusion Materials" box on a Fusion Monster sets these.
+- **When Chain sometimes asks:** `"chain_ask": ["summon", "attack"]` makes the game's Chain sometimes setting ask
+  about this card at those moments only (when it can really be activated): `any` (whenever possible), `summon`,
+  `attack`, `damage_step`, `chain` (in answer to a chain), `before_battle` (end of the opponent's Main Phase 1),
+  `battle_start`, `draw_phase`, `standby`, `end_phase`, `set`, `destroyed`, `to_grave`, `damage`, `recover`, `draw`,
+  `position`. `"chain_ask_turn": "mine"` or `"theirs"` limits them to one player's turns. Without `chain_ask` the
+  game's own rules decide; Chain always and No chain are not changed. The Mod Maker's card screen sets these.
 - **Ritual Spells:** a `Spell Card` with `race` `Ritual` names the Ritual Monster it summons in `ritual_for` (its ID);
   the player Tributes monsters whose Levels add up to that monster's Level. Its effect blocks happen right after the
   Ritual Summon. In the Mod Maker, a Ritual Monster's "Ritual Spell" box makes one for it or picks one of the mod's.
@@ -150,7 +156,9 @@ Every JSON file a mod ships uses the same shape:
 - **attribute:** `DARK`, `LIGHT`, `EARTH`, `WATER`, `FIRE`, `WIND` or `DIVINE`.
 - The engine data is filled in from these fields. Give `"data": {...}` (EDOPro's numbers) only for something they
   cannot say, such as setcodes.
-- **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's art.
+- **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's picture (the whole card).
+  To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
+  picture into the card's own art box and saves the result there; its name, frame and text stay official.
 - **Effects without code:** `effects` is a list of effects built from the game's blocks (`data/randomizer/BLOCKS.md`,
   the same blocks that rebuild the game's real cards). Each effect has `kind` (`activated`, `continuous` or `rule`)
   and lists `conds`, `costs`, `acts`, `limits`, `others`. Leave `desc` empty and the game writes the card text from
@@ -406,6 +414,41 @@ More pack fields:
 - `unlock`: see "Unlocks" under Achievements. Locked packs are not offered, and the pack window says what unlocks them.
 - All of these also work in `change` on a game pack.
 
+## The shop: shop.json
+
+New things to buy, price changes and the shop screen's looks (the Mod Maker's Shop page writes it):
+
+```json
+{
+  "items": [
+    {"id": "tent", "name": "Healer's tent", "text": "Gain 1000 LP.", "price": 30, "icon": "assets/shop/tent.png",
+     "chance": 1, "limit": 2, "characters": [2, "aria"], "unlock": {"achievement": "boss-hunter"},
+     "gives": {"lp": 1000, "lose_lp": 0, "coins": 0, "cards": [46986414], "random_cards": {"from": [89631139], "n": 1},
+               "relic": "mage", "reset_rerolls": true}}
+  ],
+  "prices": {"single": 1, "pack": 1.5, "deck": 1, "relic": 0.8, "reroll": 0.5},
+  "ui": {"lines": {"welcome": ["Welcome to Pegasus's shop!"], "pack": ["Fresh packs!"]}, "keeper": "assets/shop/keeper.png",
+         "keeper_name": "Pegasus", "background": "assets/shop/bg.jpg", "accent": "#bcdff6",
+         "labels": {"relics": "Trinkets", "specials": "Specials"}, "hide": ["buy_all", "reroll"]}
+}
+```
+
+- **items** are sold in a "Specials" row beside the relics. `chance` (0-1) is how often a shop stock has the item,
+  `limit` how often one run can buy it, `characters` limits it to those duelists' shops, `unlock` locks it behind an
+  achievement (see Unlocks). `gives` is what buying it does; an item without it does what the mod's code does. Not in
+  Tag shops yet.
+- **prices** multiply the game's prices of single cards, packs, decks, relics and rerolls (several mods multiply).
+- **ui** changes the screen only: `lines` replace what the shopkeeper says (`welcome`, `reroll`, `pack`, `single`,
+  `relic`, `premiumRelic`, `ultra`, `mixed`, `poke`, `empty`; one is picked at random), `keeper` / `keeper_name` his
+  picture and name, `background` the shop's background, `accent` the colour of its headings, `labels` the titles
+  (`featured`, `general`, `packs`, `relics`, `specials`, `buy`, `reroll`), `hide` parts of it (`reroll`, `buy_all`,
+  `singles`, `packs`, `relics`, `balance`, `scorecard`, `relic_ledger`, `tour`, `keeper`).
+- **Code:** a trusted mod's `code/python/hooks.py` gets `on_shop_stocked(run, items, rng)` after each new stock (add,
+  change or remove items; an item `{"kind": "mod", "id": "...", "name": "...", "text": "...", "icon": "...",
+  "price": 10, "sold": false, "code": true}` is sold by your code alone) and `on_shop_item_bought(run, item, rng,
+  obtained)` after any purchase. `code/main.js` gets `api.on('shop', ({root, run, content, addButton}) => ...)` after
+  every draw of the shop screen: change `root` as you like, or `addButton('Label', () => ...)` beside the Relics button.
+
 ## Starter decks: starter-decks.json
 
 ```json
@@ -532,7 +575,8 @@ Example: `examples/relic-sample`.
   - Only under `always` (they last as long as the relic is owned): `pierce`, `extra_attack`,
     `indestructible_battle`, `indestructible_effect`, `extra_normal_summon` (`monster`); `halve_battle_damage`,
     `no_battle_damage`, `double_battle_damage`, `no_effect_damage`.
-  - `whose` is `you`, `opponent` or `each`; `side` is `you` or `opponent`; `monster` is `any`, a Type or an Attribute.
+  - `whose` is `you`, `opponent` or `each`; `side` is `you` or `opponent`; `monster` is `any`, a Type, an Attribute, or an archetype as `set:<name>`
+    with a name from `data/archetypes.json` (`"set:Harpie"`: "Harpie" monsters, by their set code).
   - `always` takes only these lasting blocks, ATK/DEF changes and shop blocks, and no once-per or chance.
   - **Outside duels** (no Lua):
     - Shop blocks under `always`, with no `if`: `shop_discount` (`n` = percent), `extra_relic_slot`, `duel_coins`
@@ -1243,11 +1287,18 @@ back to the Maker's "Check & export" page. The test belongs to that tab; close i
 "Game to test in" setting picks the game's address (the webapp by default).
 
 "Test in a duel…" (on each card, and on each relic's Code section) tests one card or relic straight away. A window
-sets up both sides: hands (up to 10 cards), monsters (up to 5, face-up Attack Position; tokens are made on the
-field), Spells and Traps (up to 5, Set; Field Spells face-up), LP and relics. A card can be added several times. The game then opens a Free Duel on turn 3, in your Main Phase 1, with both Decks made of random Level 4
-Normal Monsters; duel-start effects (relics, mod rules) still apply. "Skip setup" sends the card in your hand (or the
-relic) and fills both hands to 5 with random Level 4 monsters. The window keeps the last setup while the Maker is
-open.
+sets up both sides, card by card: the hand (up to 10 cards), monsters (up to 5: face-up Attack Position, face-up
+Defense Position or Set; tokens are made on the field), Spells and Traps (up to 5, Set or face-up; Field Spells always
+face-up), the GY and banished cards (up to 30 each, Extra Deck monsters too), cards in the Deck (for search effects),
+LP and relics. A card can be added several times. Each side's Deck is random Level 4 Normal Monsters plus the cards put
+in it (the default), only the cards put in it, or a whole deck: one of the mod's, a starter deck or any game opponent's
+deck (the placed cards come from it first). "Play both sides" lets you make the opponent's choices too: no CPU plays,
+and the board turns around (that side's hand, relics and duelist) whenever the opponent has to act; chain windows where
+the waiting side has nothing to chain pass by themselves. The game then opens a Free Duel on turn 3, in your Main Phase
+1; duel-start effects (relics, mod rules) still apply. "Skip setup" sends the card in your hand (or the relic) and
+fills both hands to 5 with random Level 4 monsters. The window keeps the last setup while the Maker is open. A second
+test duel with the same mod version starts in the open game at once, with no restart or loading (a changed mod still
+restarts the game).
 
 ### Testing a deck (Duelists › Deck builder)
 

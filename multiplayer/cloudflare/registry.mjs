@@ -77,7 +77,15 @@ export function tagListing(b, place = '') {
 // had gone. The room hub reports the host's last socket closing (hub.mjs, action hostAway); a started room whose host
 // has been away HOST_AWAY_HIDE leaves the list, and comes back when the host reconnects (hostBack). Direct joins with
 // the code are unchanged.
-export const HOST_AWAY_HIDE = 300000;
+// Dead rooms (user, 2026-12-10: "make sure that inactive rooms where the players are disconnected don't show on the room
+// list anymore"): every listed room, started or not, leaves the list once its host has had no live hub connection for
+// ROOM_AWAY_HIDE, and a new room counts as away from the moment it is made until the host's first hub connect, so a
+// host that never got there drops off too. 90 s outlasts a network switch or a short screen-off (hub-socket.js retries
+// at most every 30 s, ~37 s with jitter), and a dead room is gone within a minute and a half. Hiding is all it does:
+// the room, its seats and its Tag save data stay, joins with the code work as before, and the host's next connect lists
+// it again. HOST_AWAY_HIDE is the old name.
+export const ROOM_AWAY_HIDE = 90000,
+  HOST_AWAY_HIDE = ROOM_AWAY_HIDE;
 export const SEAT_IN_RUN =
   "Player 2's seat in this run belongs to the device that joined it. Rejoin from that device, or ask the host to open a new room.";
 export class Registry {
@@ -150,10 +158,10 @@ export class Registry {
     this.lastSave = this.clock();
   }
   // The host's last hub socket closed at `at` (hub.mjs) / the host connected again (worker.mjs /v3/hub sets hostSeen in
-  // memory, then hostBack). A report older than the host's latest connect is late and ignored. Only started rooms matter.
+  // memory, then hostBack). A report older than the host's latest connect is late and ignored. Every room counts (Dec 10).
   async hostAway(code, at) {
     const r = this.rooms.get(String(code || ''));
-    if (!r?.started || r.hostAway || (r.hostSeen && Number.isFinite(at) && r.hostSeen >= at)) return;
+    if (!r || r.hostAway || (r.hostSeen && Number.isFinite(at) && r.hostSeen >= at)) return;
     r.hostAway = this.clock();
     await this.save();
   }
@@ -186,7 +194,7 @@ export class Registry {
       for (const [code, r] of this.rooms) {
         const l = r.listing;
         if (!l || l.version !== version) continue;
-        if (r.started && r.hostAway && now - r.hostAway >= HOST_AWAY_HIDE) continue;
+        if (r.hostAway && now - r.hostAway >= ROOM_AWAY_HIDE) continue;
         const full = !!r.tokens[1];
         if (full ? !spectating : r.started) continue;
         rooms.push({
@@ -218,6 +226,7 @@ export class Registry {
       const listing = tagListing(b, place);
       this.rooms.set(code, {
         ...(listing ? { listing, created: now } : {}),
+        hostAway: now,
         tokens: [secret, null],
         generation: 0,
         queues: [[], []],

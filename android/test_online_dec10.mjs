@@ -1,8 +1,8 @@
 // Dec 10 player review, online items. Run: node android/test_online_dec10.mjs
 import assert from 'node:assert/strict';
 import { FakeContext } from './net_test_harness.mjs';
-import { hasCode, looseCode, matchingBrace } from './source-text.mjs';
 import { Registry, HOST_AWAY_HIDE } from '../multiplayer/cloudflare/registry.mjs';
+import { hasCode, looseCode, matchingBrace } from './source-text.mjs';
 const { TagHub } = await import('../multiplayer/cloudflare/hub.mjs');
 let checks = 0;
 const same = (a, b, why) => {
@@ -32,15 +32,23 @@ const ok = (v, why) => {
   await r.request('started', { code: run.code }, run.token);
   const lobby = await r.request('create', { listed: true, name: 'Lobby', version: '0.2.57' }, '', 'c');
   await r.request('join', { code: lobby.code, joinId: 'j2' }, '', 'd');
+  // A new room counts as away until its host's first hub connect (dead rooms, Dec 10); both hosts connect here.
+  for (const code of [run.code, lobby.code]) {
+    r.rooms.get(code).hostSeen = now;
+    await r.hostBack(code);
+  }
   same((await list()).sort(), [lobby.code, run.code].sort(), 'both full rooms show for spectators');
+  now += 10;
   await r.hostAway(run.code, now);
   await r.hostAway(lobby.code, now);
-  ok(r.rooms.get(run.code).hostAway && !r.rooms.get(lobby.code).hostAway, 'only a started run is marked');
+  // Dead rooms (user, 2026-12-10): every room is marked now, started or not, and hides after ROOM_AWAY_HIDE (90 s).
+  ok(r.rooms.get(run.code).hostAway && r.rooms.get(lobby.code).hostAway, 'started and unstarted rooms are both marked');
   now += HOST_AWAY_HIDE - 1000;
-  ok((await list()).includes(run.code), 'a host away under 5 minutes keeps the room listed');
+  ok((await list()).includes(run.code), 'a host away under the grace keeps the room listed');
+  await r.hostBack(lobby.code);
   now += 1000;
-  same(await list(), [lobby.code], '5 minutes away: the started room leaves the list');
-  same(saved[run.code].hostAway, 1000000, 'kept with the room');
+  same(await list(), [lobby.code], 'away for the grace: the room leaves the list');
+  same(saved[run.code].hostAway, 1000010, 'kept with the room');
   same(
     (await new Registry({ saved, clock: () => now }).request('list', { version: '0.2.57', watch: true })).rooms.map(
       x => x.code

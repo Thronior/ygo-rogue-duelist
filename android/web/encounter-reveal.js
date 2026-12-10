@@ -165,13 +165,11 @@ export async function playEncounterReveal({
     show(slot && !reduced ? opponents.map((_, n) => initial[n % initial.length]) : opponents);
     if (finale && !reduced) {
       animations.push(
-        overlay
-          .querySelector('.final-figure')
-          .animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], {
-            duration: 2100,
-            fill: 'both',
-            easing: 'linear'
-          })
+        overlay.querySelector('.final-figure').animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], {
+          duration: 2100,
+          fill: 'both',
+          easing: 'linear'
+        })
       );
       timer = setTimeout(() => {
         overlay.classList.add('landed');

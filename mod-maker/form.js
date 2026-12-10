@@ -554,6 +554,32 @@ function map(spec, obj, rerender, hint) {
     wrap.append(row);
     rows.push(row);
   }
+  // pickKey(taken keys) => Promise<key|null>: adding opens a picker window instead of the dropdown (game packs by their
+  // pictures, pack-pick.js).
+  if (spec.pickKey) {
+    wrap.append(
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'add',
+          onclick: async () => {
+            const k = await spec.pickKey(Object.keys(entries));
+            if (!k || k in entries) return;
+            const item = spec.make ? spec.make(k) : spec.fields ? {} : '';
+            entries[k] = item;
+            if (typeof item === 'object') reveal(item);
+            obj[spec.key] = entries;
+            changed();
+            rerender();
+          }
+        },
+        icon('plus'),
+        el('span', { text: (spec.addLabel || 'Add') + '…' })
+      )
+    );
+    return wrap;
+  }
   if (spec.keyOptions) {
     // Adding picks the key from the same dropdown (only keys not changed yet).
     const pick = el(

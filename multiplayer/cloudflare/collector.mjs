@@ -25,7 +25,7 @@ import {
 } from '../../android/web/collector-rules.js';
 import cards from './collector-cards.json' with { type: 'json' };
 import { isDuelAdmin, isShowAdmin } from '../../android/web/room-admin.js';
-import { cleanRoomName, LIST_LIMIT, parsePlace, estimatePing } from './registry.mjs';
+import { cleanRoomName, LIST_LIMIT, parsePlace, estimatePing, ROOM_AWAY_HIDE } from './registry.mjs';
 const DRAFT_RELIC_KEYS = new Set(DRAFT_RELICS);
 // Draft relics whose "When acquired, add ... to your card pool" happens at the Draft Screen pick (draftOp 'pick').
 const RELIC_POOL_CARDS = { final_hour: cards.filter(c => c.name === 'Final Countdown').map(c => c.id) };
@@ -81,6 +81,13 @@ const PRUNE_KEY = 'draftprune:budget',
 // spectator's client replay the duel like a player's. The key lets the spectator onto the match hub (hub.mjs), which
 // never lets it act. Rooms from before the hub (no room.hub) cannot be watched. Older clients send no watch flag.
 const watchable = r => !!r && r.phase !== 'complete' && !r.cancelled && !!r.hub;
+// Dead rooms (user, 2026-12-10: "inactive rooms where the players are disconnected don't show on the room list"). A hub
+// room carries `away` (when its last player socket closed; the match hub reports it, hub.mjs MatchHub.drop) from the
+// moment it is made until a player's first hub connect, and again whenever every seat has left. The list skips rooms
+// away for ROOM_AWAY_HIDE (90 s, registry.mjs); any player's hub connect clears it and lists the room again. Nothing
+// else changes: the room, its seats and joins with the code stay as they were. `away` rides in the small timing row.
+const TIMING = ['seen', 'charged', 'disconnectLeft', 'turnLeft', 'clockAt', 'away'];
+const deadRoom = (r, now) => !!r.hub && !!r.away && now - r.away >= ROOM_AWAY_HIDE;
 const WATCH_FIELDS = [
   'code',
   'phase',
@@ -112,6 +119,7 @@ export class CollectorRegistry {
     this.ctx = ctx;
     this.env = env;
     this.tail = Promise.resolve();
+    this.liveAt = new Map();
     this.cache = new Map();
     this.timingCache = new Map();
     this.alarmAt = null;
@@ -167,22 +175,14 @@ export class CollectorRegistry {
       for (const [id, value] of Object.entries(this.data[kind])) {
         const base = `collector:${kind}:${id}`,
           text = JSON.stringify(
-            kind === 'rooms'
-              ? Object.fromEntries(
-                  Object.entries(value).filter(
-                    ([k]) => !['seen', 'charged', 'disconnectLeft', 'turnLeft', 'clockAt'].includes(k)
-                  )
-                )
-              : value
+            kind === 'rooms' ? Object.fromEntries(Object.entries(value).filter(([k]) => !TIMING.includes(k))) : value
           ),
           previous = this.cache.get(base);
         if (previous?.text === text) continue;
         changes.push({ base, text, count: Math.ceil(text.length / 30000), oldCount: previous?.count || 0 });
       }
     for (const [id, room] of Object.entries(this.data.rooms)) {
-      const timing = Object.fromEntries(
-          ['seen', 'charged', 'disconnectLeft', 'turnLeft', 'clockAt'].filter(k => k in room).map(k => [k, room[k]])
-        ),
+      const timing = Object.fromEntries(TIMING.filter(k => k in room).map(k => [k, room[k]])),
         text = JSON.stringify(timing);
       if (this.timingCache.get(id) !== text) timingChanges.push({ id, timing, text });
     }
@@ -420,6 +420,12 @@ export class CollectorRegistry {
       return this.reply({ error: 'Invalid hub session.' }, 403);
     headers.set('X-Seat', String(seat));
     headers.set('X-Hub-Summary', JSON.stringify(this.hubSummary(room)));
+    // A player is here: the room is live (memory), and one that was marked away is listed again (one timing row).
+    this.liveAt.set(room.code, Date.now());
+    if (room.away) {
+      delete room.away;
+      await this.persist();
+    }
     return this.hubStub(room.code).fetch(new Request(request, { headers }));
   }
   // Only hub objects can reach this: the Worker refuses the path from outside.
@@ -427,6 +433,14 @@ export class CollectorRegistry {
     const v = await request.json(),
       room = this.data.rooms[v.code];
     if (!room?.hub || room.phase === 'complete') return this.reply({ ok: true });
+    // Every seat left the match hub at v.at. A report older than a player's latest connect is late and ignored.
+    if (v.type === 'away') {
+      if (!room.away && Number.isFinite(v.at) && (this.liveAt.get(room.code) || 0) < v.at) {
+        room.away = Date.now();
+        await this.persist();
+      }
+      return this.reply({ ok: true });
+    }
     if (v.type === 'game') {
       if (room.phase === 'duel' && v.game === room.game) {
         room.turn = v.turns;
@@ -473,37 +487,41 @@ export class CollectorRegistry {
         const here = parsePlace(request.headers.get('X-Place')),
           version = gameVersion(v),
           hub = v.net === 3,
-          loop = this.draftMode && draftProtocol(v) >= 2;
+          loop = !!this.draftMode && draftProtocol(v) >= 2;
         const open = r => r.phase === 'waiting' && r.players.length < roomSize(r),
           watching = v.watch === true && hub;
         // A client that can spectate (watch:true) also gets listed rooms that are full or playing, marked watch, after the open ones.
-        const rooms = Object.values(this.data.rooms)
-          .filter(
-            r =>
-              r.listed &&
-              (open(r) ? !!r.hub === hub : watching && watchable(r)) &&
-              (r.version ?? null) === version &&
-              !!r.loop === loop &&
-              (r.size !== 4 || draftProtocol(v) >= 5)
-          )
-          .sort((a, b) => (open(a) ? 0 : 1) - (open(b) ? 0 : 1) || (b.listedAt || 0) - (a.listedAt || 0))
-          .slice(0, LIST_LIMIT)
-          .map(r => {
-            const h = this.data.players[r.players[0]];
-            return {
-              code: r.code,
-              name: r.name,
-              host: h?.name || '',
-              character: h?.character ?? null,
-              players: r.players.length,
-              size: roomSize(r),
-              ...(open(r) ? {} : { watch: true }),
-              ...(r.noRelics ? { noRelics: true } : {}),
-              ...(r.starterRelics ? { starterRelics: true } : {}),
-              ...(r.randomPack ? { randomPack: true } : {}),
-              ping: estimatePing(here, parsePlace(r.place))
-            };
-          });
+        // `loop` is a boolean (Dec 10): it was undefined in Ultimate Collector, so no UC room ever matched !!r.loop and the UC
+        // list was always empty.
+        const now = Date.now(),
+          rooms = Object.values(this.data.rooms)
+            .filter(
+              r =>
+                r.listed &&
+                !deadRoom(r, now) &&
+                (open(r) ? !!r.hub === hub : watching && watchable(r)) &&
+                (r.version ?? null) === version &&
+                !!r.loop === loop &&
+                (r.size !== 4 || draftProtocol(v) >= 5)
+            )
+            .sort((a, b) => (open(a) ? 0 : 1) - (open(b) ? 0 : 1) || (b.listedAt || 0) - (a.listedAt || 0))
+            .slice(0, LIST_LIMIT)
+            .map(r => {
+              const h = this.data.players[r.players[0]];
+              return {
+                code: r.code,
+                name: r.name,
+                host: h?.name || '',
+                character: h?.character ?? null,
+                players: r.players.length,
+                size: roomSize(r),
+                ...(open(r) ? {} : { watch: true }),
+                ...(r.noRelics ? { noRelics: true } : {}),
+                ...(r.starterRelics ? { starterRelics: true } : {}),
+                ...(r.randomPack ? { randomPack: true } : {}),
+                ping: estimatePing(here, parsePlace(r.place))
+              };
+            });
         return this.reply({ rooms });
       }
       if (op === 'watch')
@@ -673,7 +691,7 @@ export class CollectorRegistry {
               events: [],
               game: 0,
               version: gameVersion(v),
-              ...(v.net === 3 ? { hub: true } : {}),
+              ...(v.net === 3 ? { hub: true, away: Date.now() } : {}),
               ...(v.listed === true && cleanRoomName(v.name)
                 ? {
                     listed: true,

@@ -4,7 +4,7 @@
 // the game (opened like "Test in game", test-in-game.js) runs N CPU-against-CPU duels between this deck and a chosen
 // deck in a Web Worker there, with the mod's cards, scripts and cpu.json hints (the game's mod-deck-test.js), and
 // sends each result back here. The Maker holds no copy of the duel engine.
-import { project, saveSoon, exportZip } from './store.js';
+import { project, saveSoon, exportZip, renameDeck, deckUsers } from './store.js';
 import { el } from './form.js';
 import { icon } from './icons.js';
 import { toast } from './ui.js';
@@ -203,6 +203,25 @@ export function renderDeckBuilder(main, rerender) {
     );
   main.append(hintsPanel(rerender));
 }
+// Renames a mod deck; opponents and Run rules that play it follow (store.js renameDeck). Game decks keep their file name.
+function renameBox(name, rerender) {
+  const input = el('input', { type: 'text', value: name, 'aria-label': 'Deck name', title: 'Rename the deck' });
+  input.onchange = () => {
+    const next = cleanDeckName(input.value.trim());
+    if (!next || next === name) return void (input.value = name);
+    if (project.text[pathOf(next)] != null || gameDeckByFile().has(next)) {
+      toast(`There is already a deck called ${next}.`, { level: 'error' });
+      input.value = name;
+      return;
+    }
+    renameDeck(name, next);
+    saveSoon();
+    current = next;
+    toast(`Renamed ${name} to ${next}.`, { level: 'ok' });
+    rerender();
+  };
+  return input;
+}
 function deckChooser(files, rerender) {
   const games = gameDeckByFile();
   const which = el(
@@ -320,6 +339,7 @@ function deckChooser(files, rerender) {
       'div',
       { class: 'row wrap' },
       which,
+      current && !games.has(current) ? renameBox(current, rerender) : null,
       current
         ? el(
             'button',
@@ -328,23 +348,29 @@ function deckChooser(files, rerender) {
               class: 'danger',
               onclick: () => {
                 const name = current,
-                  old = project.text[pathOf(name)];
+                  old = project.text[pathOf(name)],
+                  users = games.has(name) ? [] : deckUsers(name);
                 delete project.text[pathOf(name)];
                 saveSoon();
                 current = null;
                 rerender();
-                toast(`Deleted ${name}.`, {
-                  action: {
-                    label: 'Undo',
-                    icon: 'undo',
-                    run: () => {
-                      project.text[pathOf(name)] = old;
-                      saveSoon();
-                      current = name;
-                      rerender();
+                toast(
+                  users.length ? `Deleted ${name}. Pick another deck for: ${users.join(', ')}.` : `Deleted ${name}.`,
+                  {
+                    level: users.length ? 'warning' : '',
+                    seconds: users.length ? 8 : 3.5,
+                    action: {
+                      label: 'Undo',
+                      icon: 'undo',
+                      run: () => {
+                        project.text[pathOf(name)] = old;
+                        saveSoon();
+                        current = name;
+                        rerender();
+                      }
                     }
                   }
-                });
+                );
               }
             },
             icon('trash'),

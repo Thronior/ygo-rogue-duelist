@@ -261,8 +261,14 @@ async function patched(response, fn) {
   if (!response.ok) return response;
   return jsonResponse(fn(await response.json()));
 }
+// Passes everything else on to the fetch in place when mods load, never the browser's own: servers.js has wrapped it
+// by then to sign online requests (sibling modules run while this one awaits). Calling the captured native fetch
+// sent them unsigned, and the servers answer those with "Online play needs the latest official version" (Discord,
+// Dec 10: hosting a Tag room with a modded duelist).
 function installFetch() {
-  globalThis.fetch = async (input, init) => {
+  const next = globalThis.fetch,
+    nativeFetch = next;
+  const modFetch = async (input, init) => {
     const method = (init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase(),
       path = method === 'GET' ? relativePath(input) : null;
     if (path !== null) {
@@ -281,6 +287,8 @@ function installFetch() {
     }
     return nativeFetch(input, init);
   };
+  if (next?.signedBuild) modFetch.signedBuild = true;
+  globalThis.fetch = modFetch;
 }
 
 // ---- Pictures, sounds and styles -----------------------------------------------------------------------------------

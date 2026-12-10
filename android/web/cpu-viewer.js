@@ -6,7 +6,17 @@ import { cpuMatchDecks, shuffleCPUMainDecks } from './cpu-deck-model.js';
 import { genreIcons, typeIcon } from './card-search.js';
 import { loadDuelResources } from './engine.js';
 import { MobileDuel, L } from './duel.js';
+import {
+  newTournament,
+  nextMatch,
+  champion,
+  filled,
+  recordResult,
+  fillRandom,
+  tournamentMarkup
+} from './cpu-tournament.js';
 export { shuffleCPUDeck } from './cpu-deck-model.js';
+const PASSIVES = '-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
 const freshSeed = previous => {
   const value = globalThis.crypto?.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Date.now() >>> 0;
   return value === previous >>> 0 ? (value + 1) >>> 0 : value;
@@ -54,6 +64,10 @@ export class CPUViewer {
     this.setup();
   }
   setup() {
+    this.tournamentOpen = false;
+    this.match = null;
+    clearTimeout(this.returnTimer);
+    clearTimeout(this.advanceTimer);
     this.editor?.destroy();
     this.editor = null;
     this.testDeck = null;
@@ -78,7 +92,7 @@ export class CPUViewer {
     const visibleIds = this.ids.filter(
       i => !!this.content.characters[i].ultimate_collector === (this.category === 'uc')
     );
-    this.root.innerHTML = `<section class="page character-select-page cpu-setup"><header><button data-cpu="exit">Exit</button><button data-cpu="editor">Deck editor</button>${this.headerExtra()}</header><div class="cpu-picker-title"><h2>${this.text.title}</h2><p>${this.text.subtitle}</p><nav class="cpu-category-tabs" aria-label="Opponent category">${[
+    this.root.innerHTML = `<section class="page character-select-page cpu-setup"><header><button data-cpu="exit">Exit</button><button data-cpu="editor">Deck editor</button>${this.options?.presenter ? '<button data-cpu="tournament">Tournament</button>' : ''}${this.headerExtra()}</header><div class="cpu-picker-title"><h2>${this.text.title}</h2><p>${this.text.subtitle}</p><nav class="cpu-category-tabs" aria-label="Opponent category">${[
       ['regular', 'Characters'],
       ['uc', 'Ultimate Collector'],
       ['mine', 'My decks']
@@ -250,7 +264,7 @@ export class CPUViewer {
   }
   async start(repeat = false, { replay = [], paused = false } = {}) {
     if (!repeat) {
-      if (this.characters[0] === this.characters[1]) throw Error('Choose two different opponents.');
+      if (this.characters[0] === this.characters[1] && !this.match) throw Error('Choose two different opponents.');
       this.seed = freshSeed(this.seed);
     }
     clearTimeout(this.timer);
@@ -263,8 +277,9 @@ export class CPUViewer {
     this.state = null;
     this.error = '';
     this.preview = null;
-    this.root.innerHTML =
-      '<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing CPU duel…</h2><progress></progress></section>';
+    if (!this.options?.presenter?.active(this))
+      this.root.innerHTML =
+        '<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing CPU duel…</h2><progress></progress></section>';
     const resources = await loadDuelResources();
     if (generation !== this.generation) return;
     const created = await new MobileDuel([...this.content.cards, ...(this.content.tokenCards || [])]).init(resources);
@@ -287,7 +302,7 @@ export class CPUViewer {
       this.seed,
       decks[0].extra,
       decks[1].extra,
-      '-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end'
+      PASSIVES
     );
     this.capture();
     for (let i = 0; i < replay.length; i++) {
@@ -297,12 +312,18 @@ export class CPUViewer {
         if (generation !== this.generation) return;
       }
     }
+    if (replay.length) this.dropCues();
     this.paused = paused || !!this.state.finished;
     this.render();
     this.schedule();
   }
   capture() {
-    const events = this.engine.visuals.splice(0).filter(x => x.kind !== 'move' && x.kind !== 'draw');
+    const raw = this.engine.visuals.splice(0);
+    if (this.options?.presenter) {
+      (this.cues ??= []).push(...raw);
+      if (this.cues.length > 400) this.cues.splice(0, this.cues.length - 400);
+    }
+    const events = raw.filter(x => x.kind !== 'move' && x.kind !== 'draw');
     for (const e of events) {
       const actor = this.content.characters[this.characters[e.player ?? e.card?.controller ?? this.state.player]].name;
       this.history.push(
@@ -315,18 +336,46 @@ export class CPUViewer {
     }
     if (this.history.length > 1500) this.history.splice(0, this.history.length - 1500);
   }
+  // Watching on the duel screen (presenter, user Dec 10): the next step waits until this one's animations have played, then
+  // the speed's pause. Without a presenter the board below is drawn as before.
+  canContinue() {
+    return !this.paused && !this.state?.finished && !!this.engine;
+  }
   schedule() {
     clearTimeout(this.timer);
-    if (!this.paused && !this.state?.finished && this.engine)
-      this.timer = setTimeout(() => {
-        try {
-          this.step();
-        } catch (error) {
-          this.paused = true;
-          this.error = error.message;
-          this.render();
-        }
-      }, this.speed);
+    const token = (this.scheduled = (this.scheduled || 0) + 1);
+    if (!this.canContinue()) return;
+    const go = () => {
+      if (token !== this.scheduled || !this.canContinue()) return;
+      this.timer = setTimeout(
+        () => {
+          try {
+            this.step();
+          } catch (error) {
+            this.paused = true;
+            this.error = error.message;
+            this.render();
+          }
+        },
+        this.options?.presenter ? this.options?.presenter.delay(this.speed) : this.speed
+      );
+    };
+    if (this.options?.presenter) Promise.resolve(this.presenting).then(go, go);
+    else go();
+  }
+  // Fast-forwarded steps (a restart, Step back) are not animated again.
+  dropCues() {
+    this.cues = [];
+  }
+  leavePlayback() {
+    this.paused = true;
+    clearTimeout(this.timer);
+    this.scheduled = (this.scheduled || 0) + 1;
+    this.options?.presenter?.leave();
+    return this.playbackExit();
+  }
+  playbackExit() {
+    return this.match || this.tournament?.started ? this.showTournament() : this.setup();
   }
   async stepBack() {
     if (!this.decisions?.length) return;
@@ -353,6 +402,7 @@ export class CPUViewer {
     this.applyDecision();
     if (this.state.finished) this.paused = true;
     this.render();
+    if (this.state.finished && this.match) this.tournamentDuelOver();
     this.schedule();
   }
   previewMarkup() {
@@ -376,6 +426,10 @@ export class CPUViewer {
   }
   render() {
     if (!this.state) return;
+    if (this.options?.presenter) {
+      this.presenting = this.options?.presenter.show(this, this.cues?.splice(0) || []);
+      return;
+    }
     const s = this.state,
       chars = this.characters.map(i => this.content.characters[i]),
       rows = [];
@@ -431,6 +485,7 @@ export class CPUViewer {
     this.root.innerHTML = `<div class="duel cpu-watch"><aside class="inspection"><div class="cpu-inspect-card">${this.previewMarkup()}</div><div class="cpu-playback"><div><button data-cpu="pause" ${s.finished ? 'disabled' : ''}>${this.paused ? 'Play' : 'Pause'}</button><select id="cpu-speed" aria-label="Playback speed">${[
       [1400, '0.5×'],
       [700, '1×'],
+      [400, '2×'],
       [250, '3×'],
       [60, '10×']
     ]
@@ -541,14 +596,21 @@ export class CPUViewer {
         `<div class="cardgrid">${cards.map(c => `<button class="cardbtn" data-inspect="${c.code}"><img src="assets/cards/${c.code}.jpg" alt="${esc(this.engine.name(c.code))}"></button>`).join('')}</div>`
       );
     }
+    // Any playback button on a finished tournament duel keeps it on screen (Bracket goes back).
+    if (this.match && this.state?.finished) clearTimeout(this.returnTimer);
+    if (action?.startsWith('t-') || action === 'tournament') {
+      clearTimeout(this.advanceTimer);
+      return this.tournamentAction(action, button);
+    }
     if (action === 'start') return this.start();
-    if (action === 'setup') return this.setup();
+    if (action === 'setup') return this.options?.presenter?.active(this) ? this.leavePlayback() : this.setup();
     if (action === 'restart') return this.start(true);
     if (action === 'pause') {
       this.paused = !this.paused;
       this.render();
       this.schedule();
     }
+    if (action === 'leave') return this.leavePlayback();
     if (action === 'back') return this.stepBack();
     if (action === 'step') {
       clearTimeout(this.timer);
@@ -586,15 +648,211 @@ export class CPUViewer {
       this.dialog('CPU duel log', `<p>Seed ${this.seed}</p><pre class="cpu-log">${esc(this.history.join('\n'))}</pre>`);
     }
   }
+  // Tournament mode (cpu-tournament.js, user Dec 10). The bracket is this viewer's own screen; each duel is a normal
+  // watched duel (duel screen, animations, same controls) whose Matchup button is Bracket. A finished duel goes back to
+  // the bracket by itself and the next duel starts a few seconds later unless a bracket button is used first.
+  async tournamentAction(action, button) {
+    const t = this.tournament;
+    if (action === 'tournament') {
+      this.savedPick ??= {
+        characters: [...this.characters],
+        tiers: [...this.tiers],
+        ownDecks: [...(this.ownDecks || [null, null])],
+        category: this.category
+      };
+      return this.showTournament();
+    }
+    if (action === 't-close') return this.closeTournament();
+    if (action === 't-size') {
+      this.tournament = newTournament(Number(button.dataset.size));
+      return this.showTournament();
+    }
+    if (action === 't-new') {
+      this.tournament = null;
+      return this.showTournament();
+    }
+    if (!t) return;
+    if (action === 't-slot' && !t.started) {
+      t.picking = Number(button.dataset.slot);
+      return this.showTournament();
+    }
+    if (action === 't-tab') {
+      t.tab = button.dataset.tab;
+      return this.showTournament();
+    }
+    if (action === 't-pick' && t.picking != null) {
+      const id = Number(button.dataset.id),
+        tier = Number(button.dataset.tier);
+      if (this.content.cpuDecks[id]?.[tier]) t.slots[t.picking] = { id, tier };
+      t.picking = null;
+      return this.showTournament();
+    }
+    if (action === 't-empty' && t.picking != null) {
+      t.slots[t.picking] = null;
+      t.picking = null;
+      return this.showTournament();
+    }
+    if (action === 't-cancel') {
+      t.picking = null;
+      return this.showTournament();
+    }
+    if (action === 't-random' && !t.started) {
+      fillRandom(t, this.content, this.ids);
+      return this.showTournament();
+    }
+    if (action === 't-start' && filled(t) && !t.started) {
+      t.started = true;
+      return this.playMatch();
+    }
+    if (action === 't-next') return this.playMatch();
+    if (action === 't-skip') return this.skipMatch();
+    if (action === 't-stay') return this.showTournament();
+  }
+  showTournament(busy = '', { advancing = false } = {}) {
+    const keep = this.root.querySelector('.t-bracket'),
+      scroll = keep ? [keep.scrollLeft, keep.scrollTop] : null,
+      grid = this.root.querySelector('.t-picker-grid')?.scrollTop;
+    clearTimeout(this.timer);
+    clearTimeout(this.returnTimer);
+    clearTimeout(this.advanceTimer);
+    this.engine?.destroy();
+    this.engine = null;
+    this.generation++;
+    this.state = null;
+    this.paused = true;
+    this.match = null;
+    this.tournamentOpen = true;
+    this.editor?.destroy();
+    this.editor = null;
+    this.root.innerHTML = tournamentMarkup(
+      this.tournament,
+      { ...this.content, watchIds: this.ids },
+      { busy, advancing }
+    );
+    const bracket = this.root.querySelector('.t-bracket');
+    if (bracket && scroll) {
+      bracket.scrollLeft = scroll[0];
+      bracket.scrollTop = scroll[1];
+    }
+    const pick = this.root.querySelector('.t-picker-grid');
+    if (pick && grid) pick.scrollTop = grid;
+  }
+  closeTournament() {
+    if (this.tournament) this.tournament.picking = null;
+    const saved = this.savedPick;
+    this.savedPick = null;
+    if (saved) {
+      this.characters = saved.characters;
+      this.tiers = saved.tiers;
+      this.ownDecks = saved.ownDecks;
+      this.category = saved.category;
+    }
+    return this.setup();
+  }
+  async playMatch() {
+    const t = this.tournament,
+      n = t && nextMatch(t);
+    if (!n) return this.showTournament();
+    t.note = '';
+    this.tournamentOpen = false;
+    this.match = { ...n };
+    this.characters = [n.a.id, n.b.id];
+    this.tiers = [n.a.tier, n.b.tier];
+    this.ownDecks = [null, null];
+    this.testDeck = null;
+    await this.start();
+  }
+  tournamentDuelOver() {
+    const m = this.match,
+      t = this.tournament,
+      f = this.state?.finished;
+    if (!m || !t || !f) return;
+    if (!m.recorded) {
+      m.recorded = true;
+      if (f.player === 0 || f.player === 1) recordResult(t, m.key, f.player);
+      else t.note = 'That duel was a draw, so it is played again.';
+    }
+    const token = this.generation;
+    Promise.resolve(this.presenting).then(() => {
+      if (token !== this.generation) return;
+      this.returnTimer = setTimeout(() => {
+        if (token !== this.generation || !this.options?.presenter?.active(this)) return;
+        this.leavePlayback();
+        if (this.tournamentOpen && nextMatch(t) && !champion(t)) this.advance();
+      }, 3500);
+    });
+  }
+  // After a watched duel the bracket shows for a moment, then the next duel starts.
+  advance() {
+    const t = this.tournament;
+    this.showTournament('', { advancing: true });
+    const token = this.generation;
+    this.advanceTimer = setTimeout(() => {
+      if (token === this.generation && this.tournamentOpen && t === this.tournament)
+        this.playMatch().catch(error => {
+          this.showTournament();
+          this.dialog('Tournament', `<p>${esc(error.message)}</p>`);
+        });
+    }, 5000);
+  }
+  // Skip duel: the same CPU duel played out at once with no screen; a draw is played again with a new seed.
+  async skipMatch() {
+    const t = this.tournament,
+      n = t && nextMatch(t);
+    if (!n) return;
+    this.showTournament('Playing the duel…');
+    const token = this.generation;
+    const resources = await loadDuelResources();
+    if (token !== this.generation) return;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const e = await new MobileDuel([...this.content.cards, ...(this.content.tokenCards || [])]).init(resources);
+      try {
+        if (token !== this.generation) return;
+        const decks = [n.a, n.b].map(x => this.content.cpuDecks[x.id][x.tier]),
+          seed = freshSeed(),
+          main = shuffleCPUMainDecks(decks, seed);
+        let s = e.start(main[0], main[1], 8000, 8000, 5, seed, decks[0].extra, decks[1].extra, PASSIVES);
+        for (let i = 0; !s.finished && e.pending && i < 8000; i++) {
+          s = e.respond(e.auto(e.pending));
+          if (Array.isArray(e.visuals)) e.visuals.length = 0;
+          if (i % 40 === 39) {
+            await new Promise(r => setTimeout(r, 0));
+            if (token !== this.generation) return;
+          }
+        }
+        if (s.finished?.player === 0 || s.finished?.player === 1) {
+          recordResult(t, n.key, s.finished.player);
+          t.note = '';
+          break;
+        }
+        t.note = 'That duel was a draw, so it is played again.';
+      } finally {
+        e.destroy();
+      }
+    }
+    if (token === this.generation) this.showTournament();
+  }
   exitToMenu() {
+    this.options?.presenter?.leave();
     this.destroy();
     return this.onExit();
   }
   back() {
     if (this.editor) return this.editor.back();
+    if (this.tournamentOpen) {
+      clearTimeout(this.advanceTimer);
+      if (this.tournament && this.tournament.picking != null) {
+        this.tournament.picking = null;
+        return this.showTournament();
+      }
+      return this.closeTournament();
+    }
+    if (this.options?.presenter?.active(this)) return this.leavePlayback();
     return this.exitToMenu();
   }
   destroy() {
+    clearTimeout(this.returnTimer);
+    clearTimeout(this.advanceTimer);
     this.testPicker?.close();
     this.testPicker?.remove();
     this.editor?.destroy();

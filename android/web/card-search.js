@@ -3,6 +3,31 @@ import { pagedGrid } from './deck-paging.js';
 import { isRandomId } from './collector-rules.js';
 import { cardMark } from './card-marks.js';
 import { cardMatchesQuery } from './i18n.js';
+// Every monster Type in the game's card pool (50K survey, Dec 10: Plant and Reptile looked missing because the list only
+// held Types the player already owned). Types a mod adds still join from the cards given.
+const MONSTER_RACES = [
+  'Aqua',
+  'Beast',
+  'Beast-Warrior',
+  'Dinosaur',
+  'Divine-Beast',
+  'Dragon',
+  'Fairy',
+  'Fiend',
+  'Fish',
+  'Insect',
+  'Machine',
+  'Plant',
+  'Pyro',
+  'Reptile',
+  'Rock',
+  'Sea Serpent',
+  'Spellcaster',
+  'Thunder',
+  'Warrior',
+  'Winged Beast',
+  'Zombie'
+];
 export { GENRES, TYPES };
 const escape = s =>
   String(s ?? '').replace(
@@ -302,7 +327,7 @@ export function openSearch(key, cards, onApply) {
   const options = (values, value) =>
     '<option value="">—</option>' +
     values.map(v => `<option value="${escape(v)}" ${v === value ? 'selected' : ''}>${escape(v)}</option>`).join('');
-  d.innerHTML = `<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(s.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="kind" title="Card type" aria-label="Card type"><option value="">—</option>${CARD_KINDS.map(([v, label]) => `<option value="${v}" ${v === s.kind ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="race" title="Monster Type" aria-label="Monster Type">${options([...new Set(cards.filter(c => c.data.type & 1).map(c => c.race))].sort(), s.race)}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options(['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK', 'DIVINE'], s.attribute)}</select><select name="level" title="Level" aria-label="Level"><option value="">—</option>${LEVEL_FILTERS.map(([v, label]) => `<option value="${v}" ${v === s.level ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${s.all ? 'selected' : ''}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(
+  d.innerHTML = `<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(s.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="kind" title="Card type" aria-label="Card type"><option value="">—</option>${CARD_KINDS.map(([v, label]) => `<option value="${v}" ${v === s.kind ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="race" title="Monster Type" aria-label="Monster Type">${options([...new Set([...MONSTER_RACES, ...cards.filter(c => c.data.type & 1).map(c => c.race)])].filter(Boolean).sort(), s.race)}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options(['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK', 'DIVINE'], s.attribute)}</select><select name="level" title="Level" aria-label="Level"><option value="">—</option>${LEVEL_FILTERS.map(([v, label]) => `<option value="${v}" ${v === s.level ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${s.all ? 'selected' : ''}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(
     ([f]) => s[f] || (f === 'marked' ? !!markRuns[key]?.() : cards.some(c => isRandomId(c.id)))
   )
     .map(

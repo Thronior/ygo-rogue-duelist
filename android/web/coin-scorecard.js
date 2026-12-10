@@ -2,7 +2,8 @@
 // The rules come from duel_rewards.py through content.battleCoinRules; this module only lays them out.
 import { safe } from './experience-ui.js';
 
-// duel_rewards.score: the victory award, the payout cap and the slow-duel brackets of pace_penalty.
+// duel_rewards.score: the victory award, the payout cap and the slow-duel brackets of pace_penalty. Since 2026-12-10 the
+// cap counts only these feat lines; relic coins come on top (campaign_expansion rewards).
 const BASE_VICTORY = 30,
   PAYOUT_CAP = 400,
   SLOW = [
@@ -88,7 +89,7 @@ export function coinScorecardMarkup(rules, last, found) {
 
   const stat = (value, label, extra = '') =>
     `<div class="sc-stat ${extra}"><b>${COIN}${value}</b><span>${label}</span></div>`;
-  const hero = `<div class="sc-hero">${stat(BASE_VICTORY, 'Every victory')}${pace.length ? stat('+' + paceFrom(pace[0].turns), `Win by turn ${pace[0].turns}`) : ''}${stat(PAYOUT_CAP, 'Most per duel')}${earned.length ? stat('+' + earnedCoins, `Last duel · ${earned.length} milestone${earned.length === 1 ? '' : 's'}`, 'last') : ''}</div>`;
+  const hero = `<div class="sc-hero">${stat(BASE_VICTORY, 'Every victory')}${pace.length ? stat('+' + paceFrom(pace[0].turns), `Win by turn ${pace[0].turns}`) : ''}${stat(PAYOUT_CAP, 'Most from feats per duel')}${earned.length ? stat('+' + earnedCoins, `Last duel · ${earned.length} milestone${earned.length === 1 ? '' : 's'}`, 'last') : ''}</div>`;
 
   const paceTrack = pace.length
     ? `<section class="sc-pace" aria-label="Pace bonuses"><h3>Pace</h3><ol class="sc-track">${pace.map(r => `<li class="${got(r) ? 'got' : ''}" title="${safe(r.label)}: +${r.coins}"><b>+${paceFrom(r.turns)}</b><span>by turn ${r.turns}</span></li>`).join('')}${SLOW.map(([after, coins]) => `<li class="slow" title="−${coins} coins per turn after turn ${after}"><b>−${coins}</b><span>after ${after}</span></li>`).join('')}</ol><p class="sc-note">Win by a turn to collect every bonus from that turn on. Past turn ${SLOW[0][0]}, each extra turn costs coins: ${SLOW.map(([after, coins]) => `${coins} after turn ${after}`).join(', ')}, then 3 more per turn every 10 turns. Turns count both players, and a slow win still pays at least ${BASE_VICTORY}.</p></section>`

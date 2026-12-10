@@ -186,6 +186,25 @@ def saved_marks(character):
 # more cards per row (card-search.js DECK_SPLIT_MIN), so small screens are unchanged. Same rule as Auto-Placement:
 # only deckSplitSet (written by the toggle) makes a saved deckSplit=False count.
 # notchSpace (Discord 2026-11-29, Hambone): on keeps the screen's safe-area insets (phone notches) free; off uses the whole screen.
+# The player's tracks per screen (mobile.js SCREEN_MUSIC): known screens only, each a list of up to 60 track ids.
+SCREEN_MUSIC_KEYS = ('title', 'characters', 'draft', 'shop', 'duel', 'boss', 'packs', 'victory', 'defeat', 'champion')
+
+
+def _screen_music(value):
+    if not isinstance(value, dict):
+        return {}
+    out = {}
+    for key in SCREEN_MUSIC_KEYS:
+        ids = value.get(key)
+        if isinstance(ids, list):
+            ids = [
+                t for t in ids if isinstance(t, str) and 0 < len(t) <= 40 and all(c.isalnum() or c == '-' for c in t)
+            ]
+            if ids:
+                out[key] = list(dict.fromkeys(ids))[:60]
+    return out
+
+
 def settings():
     p = read(ROOT / 'settings.json', {})
     if not isinstance(p, dict):
@@ -224,6 +243,7 @@ def settings():
         duelMusic=(
             lambda v: v if isinstance(v, str) and 0 < len(v) <= 40 and all(c.isalnum() or c == '-' for c in v) else ''
         )(p.get('duelMusic')),
+        screenMusic=_screen_music(p.get('screenMusic')),
         characterMusic=(
             lambda v: (
                 {

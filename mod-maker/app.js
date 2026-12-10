@@ -534,8 +534,15 @@ function renderHome() {
         )
       )
     );
+  // Parts the mod has get a tile; empty ones become one "Add more" row of buttons below (UX pass, Dec 10: most tiles
+  // said "Nothing yet" and pushed the real ones apart).
+  const empty = [];
   const tile = (pageId, lines, actions) => {
     const p = pageOf(pageId);
+    if (!lines.some(Boolean)) {
+      empty.push([p, actions]);
+      return null;
+    }
     return el(
       'section',
       { class: 'tile' },
@@ -642,6 +649,22 @@ function renderHome() {
       ]),
       tile('code', [say(Object.keys(project.text).filter(p => project.text[p]?.trim()).length, 'file', 'files')])
     ),
+    empty.length
+      ? el(
+          'div',
+          { class: 'tile-more' },
+          el('small', { class: 'muted', text: 'Add more:' }),
+          ...empty.map(([p, actions]) => {
+            const [label, run] = actions?.[0] || [p.title, () => go(p.id)];
+            return el(
+              'button',
+              { type: 'button', class: 'add', onclick: run },
+              icon(p.icon),
+              el('span', { text: label })
+            );
+          })
+        )
+      : null,
     el(
       'section',
       { class: 'example-base' },
@@ -1425,12 +1448,23 @@ function renderCode(rerender) {
 }
 
 // ---- Test & export -------------------------------------------------------------------------------------------------------
+// "Go there": the page a check's message is about, first match wins (UX pass, Dec 10: deck, music, starter deck,
+// mode, curse and CPU hint messages had no button or the wrong page).
 const GUESS = [
+  [/Opponents & decks|its deck "/, 'opponents'],
+  [/character pack|starting pack|duelist/i, 'duelists'],
+  [/^CPU hint/, 'decks'],
+  [/update address|patch notes/i, 'mod'],
   [/icon|manifest|mod id|version|"id"|name of the mod/i, 'mod'],
-  [/^Card|card ID|new card/i, 'cards'],
+  [/^(Card|Token) |card ID|new card/i, 'cards'],
+  [/^Sleeve/, 'sleeves'],
+  [/music file|^Track/, 'music'],
+  [/^Duel Look/, 'looks'],
+  [/starter deck/i, 'starters'],
+  [/^Modes:/, 'modes'],
+  [/^Curse/, 'curses'],
   [/pack/i, 'packs'],
   [/relic/i, 'relics'],
-  [/duelist/i, 'duelists'],
   [/code/i, 'code']
 ];
 function renderCheck(rerender) {

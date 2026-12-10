@@ -33346,5 +33346,257 @@
   "en": "Remove mod",
   "kind": "exact",
   "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Music per Screen",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Tap a screen to choose its tracks.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Main menu and other menus",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Duelist select",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Draft and route map",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Duels",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Boss route and cursed shop",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Opening packs",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Run won",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Run lost",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "World Champion encore and Tag PvP",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} tracks",
+  "kind": "pattern",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Your tracks take turns here.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "The game's music plays here.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Back to default",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Added",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Every screen plays the game's music again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Tabs",
+  "kind": "exact",
+  "ctx": "Controller button legend (a short label next to the button icons)"
+ },
+ {
+  "group": "ui",
+  "en": "Page",
+  "kind": "exact",
+  "ctx": "Controller button legend (a short label next to the button icons)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Searching for players…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody found yet. Still searching…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Match found!",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Waiting for the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Opening the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Joining the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The other player left. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Connection lost. Reconnecting…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody came to the room. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be joined. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody found in 10 minutes. Try again, or host a room for others to join.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match is busy right now. Try again in a minute.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match was opened somewhere else.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be opened. Try again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be joined. Try again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match is not available right now.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Search again",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Easy only meets Easy. Otherwise the room plays the lower of both LVLs.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "No relics and Starter relics are on only if every player ticked them.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Waiting for the other players…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
  }
 ]

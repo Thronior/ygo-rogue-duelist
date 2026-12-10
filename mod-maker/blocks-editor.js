@@ -327,6 +327,8 @@ const RELIC_PARTS = [
   ['if', 'If', 200],
   ['do', 'Do', 120]
 ];
+// An archetype reads as the card text writes it: "Harpie" monsters (mod_relic_blocks._monster_name).
+const monsterWord = m => (String(m).startsWith('set:') ? `"${m.slice(4)}"` : m);
 function relicField(k, spec) {
   const name = 'P_' + k;
   if (spec.kind === 'number') return { type: 'field_number', name, value: spec.min ?? 0, min: spec.min, max: spec.max };
@@ -340,10 +342,12 @@ function relicField(k, spec) {
       ['your', 'you'],
       ["your opponent's", 'opponent']
     ],
+    // Archetypes (player question, Dec 10: "all Harpie monsters gain XX"): "set:<name>", checked by set code in the game.
     monster: [
       ['any', 'any'],
       ...game.relicBlocks.races.map(r => [r, r]),
-      ...game.relicBlocks.attributes.map(a => [a, a])
+      ...game.relicBlocks.attributes.map(a => [a, a]),
+      ...(game.relicBlocks.archetypes || []).map(n => [`"${n}" archetype`, `set:${n}`])
     ]
   }[spec.kind];
   return { type: 'field_dropdown', name, options };
@@ -950,8 +954,14 @@ export function relicText(effects) {
       .replace('{whose}', W[b.whose || 'you'])
       .replace('{side} draws', (b.side || 'you') === 'you' ? 'you draw' : 'your opponent draws')
       .replace('{side}', (b.side || 'you') === 'you' ? 'your' : "your opponent's")
-      .replace('{monster} monsters', !b.monster || b.monster === 'any' ? 'Monsters' : `${b.monster} monsters`)
-      .replace(' {monster} monster', !b.monster || b.monster === 'any' ? ' monster' : ` ${b.monster} monster`)
+      .replace(
+        '{monster} monsters',
+        !b.monster || b.monster === 'any' ? 'Monsters' : `${monsterWord(b.monster)} monsters`
+      )
+      .replace(
+        ' {monster} monster',
+        !b.monster || b.monster === 'any' ? ' monster' : ` ${monsterWord(b.monster)} monster`
+      )
       .replace('{duration}', '')
       .replace('{n}', Number(b.n ?? 0).toLocaleString('en-US'))
       .replace('{s}', b.n === 1 ? '' : 's')

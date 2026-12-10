@@ -46,6 +46,7 @@ import { cardMark, nextMark, markTile, paintMarks } from './card-marks.js';
 import { searchMarks } from './card-search.js';
 import { listingFields, listingBody, RoomBrowser, LIST_REFRESH } from './room-list.js';
 import { noteRoomResults } from './online-record.js';
+import { QuickMatch } from './quick-match.js';
 // With the room hub open, polls only guard against a missed nudge.
 // Same sorts as Draft Duels; the saved Sort and Deck status are shared with solo and Tag (deck-sort-preference.js).
 const COLLECTOR_DECK_SORTS = ['Newest', 'Default', 'Name', 'Type', 'Attribute', 'ATK', 'DEF', 'Level', 'Oldest'],
@@ -130,6 +131,18 @@ export class CollectorUI {
     document.addEventListener('pointermove', this.move);
     document.addEventListener('pointerup', this.cancelHold);
     document.addEventListener('pointercancel', this.cancelHold);
+  }
+  // Runs fn in this screen's action queue and hands back its result or error (Quick Match drivers, quick-match.js).
+  queued(fn) {
+    return new Promise((resolve, reject) => {
+      this.enqueue(async () => {
+        try {
+          resolve(await fn());
+        } catch (error) {
+          reject(error);
+        }
+      }).then(() => reject(Error('Left the screen.')));
+    });
   }
   enqueue(fn) {
     const next = this.queue.then(() => (this.alive ? fn() : undefined));
@@ -1099,7 +1112,7 @@ export class CollectorUI {
     } else if (this.mode === 'home') {
       const legal = this.validateDeck(d.draftDeck || d.deck, d.pool, this.content.cards).length === 0;
       body =
-        `<h2>${esc(d.name)} · ${rankFor(d.wins)}</h2><div class="collector-home">${button('Edit deck', 'edit')}${button('Duelist history', 'history', legal ? '' : 'disabled')}${button('Host', 'host', legal ? '' : 'disabled')}${button('Join', 'join', legal ? '' : 'disabled')}</div>${legal ? `<p class="collector-listing">${listingFields()}</p>` : ''}` +
+        `<h2>${esc(d.name)} · ${rankFor(d.wins)}</h2><div class="collector-home">${button('Edit deck', 'edit')}${button('Duelist history', 'history', legal ? '' : 'disabled')}${button('Host', 'host', legal ? '' : 'disabled')}${button('Join', 'join', legal ? '' : 'disabled')}${button('Quick Match', 'quick', `class="quick-match-button" ${legal ? '' : 'disabled'}`)}</div>${legal ? `<p class="collector-listing">${listingFields()}</p>` : ''}` +
         (legal ? '' : '<p>Build a legal Main Deck to unlock the other options.</p>');
     } else if (this.mode === 'join') {
       body =
@@ -1578,6 +1591,16 @@ export class CollectorUI {
       await this.accept(await this.api('leave'));
       return;
     }
+    // Quick Match (user, 2026-12-10; quick-match.js): anyone on the same build meets; the first queued hosts a private room.
+    if (action === 'quick') {
+      if (this.mode !== 'home' || (this.room && this.room.phase !== 'complete')) return;
+      this.startQuickMatch();
+      return;
+    }
+    if (action === 'quick-cancel') {
+      this.quick?.cancel();
+      return;
+    }
     if (action === 'ready') {
       this.status = '';
       await this.accept(await this.api('side', { deck: this.draft }));
@@ -1608,7 +1631,44 @@ export class CollectorUI {
     }
     this.render();
   }
+  // Quick Match driver for an Ultimate Collector duelist: host and join are the Host and Join buttons' calls, unlisted.
+  startQuickMatch() {
+    this.quick?.cancel();
+    const d = this.duelist;
+    this.quick = new QuickMatch({
+      mode: 'collector',
+      attr: 'data-collector',
+      dialog: (t, h) => this.dialog(t, h),
+      endpoint: async () => this.endpoint,
+      ticket: () => ({ id: d.id, name: d.name, character: d.character, version: roomVersion(replayVersion) }),
+      nameOf: p => p.name || this.content.characters[p.character]?.name || '',
+      portrait: p => {
+        const c = this.content.characters[p.character];
+        return c ? `<img src="assets/${esc(c.sprite)}" alt="">` : '';
+      },
+      host: () =>
+        this.queued(async () => {
+          await this.sync(await this.api('deck', { deck: this.duelist.draftDeck || this.duelist.deck }));
+          await this.accept(await this.api('host'));
+          this.schedule();
+          return this.room?.code;
+        }),
+      join: code =>
+        this.queued(async () => {
+          await this.sync(await this.api('deck', { deck: this.duelist.draftDeck || this.duelist.deck }));
+          await this.accept(await this.api('join', { code }));
+          this.schedule();
+        }),
+      arrived: () => !!this.room && this.room.players?.length >= roomSize(this.room),
+      abandon: () =>
+        this.queued(async () => {
+          if (this.room?.phase === 'waiting') await this.accept(await this.api('leave'));
+        })
+    });
+    this.quick.start();
+  }
   destroy() {
+    this.quick?.cancel();
     this.alive = false;
     setChatPlace(null);
     if (this.onEditorResize) window.removeEventListener('resize', this.onEditorResize);

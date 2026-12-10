@@ -352,9 +352,7 @@ artifact(
 artifact(
     'bargain', 'Merchant Sigil', 80, 'All future shop prices are reduced by 20%.', 'Upstart Goblin', 'discount', 20
 )
-artifact(
-    'interest', 'Golden Scale', 90, 'Earn 30% of held gold after victory (maximum 90).', 'Pot of Greed', 'interest', 30
-)
+artifact('interest', 'Golden Scale', 90, 'Earn 30% of held gold after victory.', 'Pot of Greed', 'interest', 30)
 artifact(
     'bandage',
     'Red Medicine',
@@ -767,7 +765,7 @@ artifact(
     'golden_sleeve',
     'Golden Card Sleeve',
     90,
-    'Permanently choose a card when purchased. Win: gain 10 coins each time you summon, set, or activate it (max 5 per duel per chosen card).',
+    'Permanently choose a card when purchased. Win: gain 10 coins each time you summon, set, or activate it.',
     'Graceful Charity',
     'golden',
     10,

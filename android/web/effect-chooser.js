@@ -102,7 +102,7 @@ const stems = head => [
       .toLowerCase()
       .replace(/[^a-z0-9' ]+/g, ' ')
       .split(/\s+/)
-      .filter(w => w.length > 2 && !STOP.has(w))
+      .filter(w => (w.length > 2 || w === 'gy') && !STOP.has(w))
       .map(w => w.replace(/'s$/, ''))
       .map(w => (w.length > 5 ? w.slice(0, w.length - 2) : w))
   )
@@ -364,4 +364,164 @@ export function relicFit(text, name, { race = '', attribute = '', level = 0, typ
     s += 1;
   }
   return s;
+}
+
+// The core's option question while a card resolves (user, 2026-12-10: "make sure that effects that activate and let you
+// choose between two or more effects actually also show what the effects are you are choosing between"). The prompt
+// showed only each option's string ("1: Gain 700 ATK"). Each option now also shows the card text it stands for, word for
+// word, in the player's language when the translation lines up (English otherwise):
+//  - the card lists its effects as ● bullets and the option strings line up one to one with them (Dark Scorpions, Enemy
+//    Controller, Fuh-Rin-Ka-Zan ...): each option shows its own bullet; the lines before the bullets (who chooses, when)
+//    are the context above the options, and a bracketed note after them goes with every bullet;
+//  - all options point at one bullet (Dark Scorpion - Chick the Yellow's top or bottom): that bullet is the context;
+//  - otherwise (7 Completed's ATK or DEF, Mooyan Curry's player, a Monster/Spell/Trap call): the whole text is the context;
+//  - another card's string, from a card the resolving card's script never names (Pyro Clock of Destiny lists the turn
+//    counts on the field): "From <that card>" with that card's matching text.
+// ctx as for effectChoices; ctx.code is the resolving card (0 when unknown: the first option's card stands in).
+// Returns {items:[{head,source,text}],context}; head is '' when the option has no name of its own.
+const GENERIC_OPTION =
+  /^(activate|activate effect|resolve effect|effect|use effect|chain|(select|choose) (an? )?effect)$/i;
+// joinTail: lines after the last bullet carry it on (translations often put "It gains 500 ATK." on its own line; the
+// English text has no such line then). Otherwise only a bracketed note after the bullets is kept (Mausoleum of the
+// Emperor's "(This is their one Normal Summon/Set ...)", which is about every bullet); other lines are effects of their own.
+export function bulletParts(text, joinTail = false) {
+  const lines = clean(text)
+      .split(/\n+|(?=●)/)
+      .map(s => s.trim())
+      .filter(Boolean),
+    first = lines.findIndex(s => s.startsWith('●'));
+  if (first < 0) return null;
+  const last = lines.map(s => s.startsWith('●')).lastIndexOf(true),
+    intro = lines.slice(0, first).join(' '),
+    bullets = [];
+  let note = '',
+    tail = false;
+  lines.slice(first).forEach((s, k) => {
+    // Necklace of Command's older text ends its first bullet with "OR".
+    if (s.startsWith('●')) {
+      bullets.push(s.replace(/^●\s*/, '').replace(/,?\s+OR:?$/, ''));
+      return;
+    }
+    if (/^[(（]/.test(s)) {
+      note = note ? note + ' ' + s : s;
+      return;
+    }
+    if (first + k < last) {
+      bullets[bullets.length - 1] += ' ' + s;
+      return;
+    }
+    tail = true;
+    if (joinTail && !/^[\u2460-\u2473]/.test(s)) bullets[bullets.length - 1] += ' ' + s;
+  });
+  return bullets.length > 1 ? { intro, bullets, note, tail } : null;
+}
+export function optionChoices(options, ctx) {
+  const owners = options.map(desc => descriptionOwner(desc, ctx));
+  const code =
+    ctx.code && ctx.hasCard(ctx.code) ? ctx.code : owners.find(w => w.owner && ctx.hasCard(w.owner))?.owner || 0;
+  const script = String(ctx.script?.(code) || ''),
+    cardName = code ? ctx.name(code) : '',
+    randomized = !!(code && ctx.randomized?.(code));
+  const ownCode = c =>
+    c === code || ctx.alias?.(code) === c || ctx.alias?.(c) === code || (!!cardName && ctx.name(c) === cardName);
+  const items = options.map(() => null),
+    own = [];
+  options.forEach((desc, i) => {
+    const said = String(ctx.describe(desc) || '')
+        .trim()
+        .replace(/^●\s*/, ''),
+      head = GENERIC_OPTION.test(said) ? '' : said,
+      where = owners[i];
+    if (
+      where.owner &&
+      code &&
+      !ownCode(where.owner) &&
+      !randomized &&
+      ctx.hasCard(where.owner) &&
+      !script.includes(String(where.owner))
+    ) {
+      // Without a string of its own the option is named after that card (Lightforce Sword's turn count has none).
+      items[i] = {
+        head: head || ctx.name(where.owner),
+        source: head ? ctx.name(where.owner) : '',
+        text: cardPart(where.owner, head, ctx)
+      };
+      return;
+    }
+    own.push({ i, head });
+  });
+  let context = '';
+  if (own.length) {
+    const english = code ? clean(ctx.text(code)) : '',
+      localWhole = code ? clean(ctx.localText?.(code) || '') : '',
+      whole = localWhole || english;
+    const parts = bulletParts(english),
+      localParts = parts && localWhole ? bulletParts(localWhole, !parts.tail) : null;
+    const local = localParts && localParts.bullets.length === parts.bullets.length ? localParts : null,
+      shown = local || parts;
+    const withNote = k => shown.bullets[k] + (shown.note ? ' ' + shown.note : '');
+    let done = false;
+    if (parts) {
+      const n = parts.bullets.length,
+        picked = new Map(),
+        used = new Set(),
+        pairs = [];
+      // A tie goes to the bullet the option's words cover best (Half or Nothing's "End the Battle Phase" is its own bullet,
+      // not the one that ends "until the end of the Battle Phase"), then to the bullet in the option's own place.
+      own.forEach((o, k) => {
+        if (o.head)
+          parts.bullets.forEach((b, u) => {
+            const s = matchScore(o.head, b);
+            if (s > 0) pairs.push({ k, u, s: s + matchScore(b, o.head) / Math.max(1, stems(b).length) });
+          });
+      });
+      pairs.sort((a, b) => b.s - a.s || Math.abs(a.u - a.k) - Math.abs(b.u - b.k) || a.u - b.u || a.k - b.k);
+      for (const p of pairs)
+        if (!picked.has(p.k) && !used.has(p.u)) {
+          picked.set(p.k, [p.u]);
+          used.add(p.u);
+        }
+      // Kunai with Chain's "Activate both of these effects" is both bullets.
+      own.forEach((o, k) => {
+        if (!picked.has(k) && n === 2 && /\bboth\b/i.test(o.head)) picked.set(k, [0, 1]);
+      });
+      // Options without a name of their own take the bullets left, in order, when there is one bullet per option.
+      if (own.length === n) {
+        const rest = parts.bullets.map((_, u) => u).filter(u => !used.has(u));
+        own.forEach((o, k) => {
+          if (!picked.has(k) && !o.head && rest.length) picked.set(k, [rest.shift()]);
+        });
+      }
+      if (own.every((_, k) => picked.has(k))) {
+        own.forEach((o, k) => {
+          items[o.i] = { head: o.head, source: '', text: picked.get(k).map(withNote).join('\n') };
+        });
+        context = shown.intro;
+        done = true;
+      } else {
+        // Every named option's best bullet is the same one: the options are choices inside that effect.
+        const best = own
+          .filter(o => o.head)
+          .map(o => {
+            const s = parts.bullets.map(b => matchScore(o.head, b)),
+              top = Math.max(...s);
+            return top > 0 && s.indexOf(top) === s.lastIndexOf(top) ? s.indexOf(top) : -1;
+          });
+        if (best.length && best.every(b => b >= 0 && b === best[0])) {
+          context = withNote(best[0]);
+          own.forEach(o => {
+            items[o.i] = { head: o.head, source: '', text: '' };
+          });
+          done = true;
+        }
+      }
+    }
+    if (!done) {
+      context = whole;
+      own.forEach(o => {
+        items[o.i] = { head: o.head, source: '', text: '' };
+      });
+    }
+  }
+  return { items, context };
 }

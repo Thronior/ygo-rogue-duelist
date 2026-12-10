@@ -40,9 +40,9 @@ assert.ok(
 );
 assert.equal(count(s.opponent.deck.main, KURIBOH), 1, 'the opponent Deck gets its chosen card');
 
-const many = testDuelSetup({ you: { deck: Array(50).fill(BLUE) } }, cards, 3);
-assert.equal(count(many.you.deck.main, BLUE), 30, 'at most 30 chosen Deck cards');
-assert.equal(many.you.deck.main.length, 30 + 10, 'at least 10 random monsters stay');
+const many = testDuelSetup({ you: { deck: Array(70).fill(BLUE) } }, cards, 3);
+assert.equal(count(many.you.deck.main, BLUE), 60, "at most 60 chosen Deck cards (30 before Dec 10's Deck choices)");
+assert.equal(many.you.deck.main.length, 60 + 10, 'at least 10 random monsters stay');
 
 const old = testDuelSetup({ you: { hand: [KURIBOH] } }, cards, 3);
 assert.equal(old.you.deck.main.length, 1 + 40, 'a setup without Deck cards is unchanged: 40 random monsters');

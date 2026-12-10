@@ -1209,9 +1209,12 @@ def install(g):
 
     def rewards(run, events, reason=None):
         tally, _ = old_rewards(run, events)
+        feat_lines = set(tally)  # duel_rewards.score: the victory award, duel feats and pace lines
         tally['Artifacts'] = amount(run, 'gold')
         if amount(run, 'interest'):
-            tally['Interest'] = min(90, int(run['gold'] * amount(run, 'interest') / 100))
+            tally['Interest'] = int(
+                run['gold'] * amount(run, 'interest') / 100
+            )  # no limit since 2026-12-10 (user: relic payouts uncapped)
         if amount(run, 'lp_loss_coins'):
             losses = sum(1 for e in events if e.get('kind') == 'lp_lost')
             if losses:
@@ -1234,11 +1237,9 @@ def install(g):
             from golden_cards import choices
 
             hits = sum(
-                min(
-                    5, sum(1 for e in events if e.get('kind') in ('summon', 'set', 'activate') and e.get('card') == cid)
-                )
+                sum(1 for e in events if e.get('kind') in ('summon', 'set', 'activate') and e.get('card') == cid)
                 for cid in choices(run)
-            )
+            )  # no 5-per-card limit since 2026-12-10
             if hits:
                 tally['Golden Card'] = hits * 10
         if owns(run, 'underdog_clause'):
@@ -1270,10 +1271,12 @@ def install(g):
         if card_win:
             tally.pop('Slow duel', None)
             tally.pop('Victory minimum', None)
+        # Only the duel feats are capped (user, 2026-12-10: "remove the payout caps from relic payouts, only keep the cap for
+        # duel feats payouts"): the lines from duel_rewards.score pay at most 400 together; relic coins add on top uncapped.
+        feats = sum(v for k, v in tally.items() if k in feat_lines)
+        if feats > 400:
+            tally['Payout cap'] = 400 - feats
         total = sum(tally.values())
-        if total > 400:
-            tally['Payout cap'] = 400 - total
-            total = 400
         # How the multiplying lines were worked out, shown beside them on the payout card (Discord 2026-11-23: "+1704" from a
         # mirrored Glass Shard looked wrong without its x9). label: [multiplier text, relic that added to it].
         notes = run['last_reward_notes'] = {}
@@ -2143,6 +2146,10 @@ def install(g):
             item['price'] = max(1, round(item['price'] * modifier))
         for item in items:
             item['price'] = ar.price(run, item['kind'], item['price'])
+        # Mods' shop items, price changes and on_shop_stocked (mod_shop_items.py, user 2026-12-10).
+        import mod_shop_items
+
+        mod_shop_items.stock(run, items, rng, modifier)
         run['shop'] = items
         settle_lp_refunds(run)
         # Cursed Restock: one purchase per stock, so a new stock opens the shop again.
@@ -2198,7 +2205,9 @@ def install(g):
         if ar.free_use(run, 'dice_jar', 'shop') or ar.restock_free_left(run) > 0:
             return 0
         count = max(0, int(run.get('shop_rerolls', 0) or 0))
-        return [10, 20, 40, 60, 100, 150][count] if count < 6 else 200 + 50 * (count - 6)
+        import mod_shop_items
+
+        return mod_shop_items.reroll_price([10, 20, 40, 60, 100, 150][count] if count < 6 else 200 + 50 * (count - 6))
 
     def lock_relic(run, index):
         """Toggle the lock on a relic in stock: locked relics survive rerolls and carry into the next shop (2026-11-13)."""
@@ -2435,9 +2444,9 @@ def install(g):
         item = run['shop'][index]
         if run.get('challenge_level') == -1 and item['kind'] == 'artifact':
             raise ValueError('Relics are disabled at LVL -1.')
-        if copies_deck(run) and item['kind'] != 'artifact':
+        if copies_deck(run) and item['kind'] not in ('artifact', 'mod'):
             raise ValueError('Copycat borrows the opponent deck and can only buy relics.')
-        if CHARACTERS[run['character']].get('engine_deck') and item['kind'] != 'artifact':
+        if CHARACTERS[run['character']].get('engine_deck') and item['kind'] not in ('artifact', 'mod'):
             raise ValueError('The Dueling Engine uses reward decks and can only buy relics.')
         import payment
 
@@ -2478,6 +2487,10 @@ def install(g):
             storage.write(storage.ROOT / 'profile.json', _prof)
         elif item['kind'] == 'artifact':
             obtained += acquire_relic(run, item['id'], rng)
+        elif item['kind'] == 'mod':
+            import mod_shop_items
+
+            obtained += mod_shop_items.buy(run, item, rng)
         if item['kind'] in ('single', 'pack') and amount(run, 'purchase_clone'):
             obtained += [cid for cid in obtained[:] if rng.random() < amount(run, 'purchase_clone') / 100]
         run['last_misprints'] = (
@@ -2522,6 +2535,9 @@ def install(g):
             stats = run.setdefault('stats', {})
             stats['coins_earned'] = stats.get('coins_earned', 0) + refund
         mod_hooks.item_bought(run, item, rng)
+        import mod_shop_items
+
+        mod_shop_items.bought(run, item, rng, obtained)
         update_profile(run)
         save(run)
         return obtained

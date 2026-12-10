@@ -15,6 +15,11 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// mobile.js: starts a test duel in the running game; false when it cannot now (a run duel, a lesson, an online room).
+let testDuelStarter = null;
+export function setTestDuelStarter(fn) {
+  testDuelStarter = fn;
+}
 export const testRequested = () => new URLSearchParams(globalThis.location?.search || '').has('modtest');
 
 function db() {
@@ -186,6 +191,17 @@ async function received(e, test) {
       const m = await import('./mod-deck-test.js');
       if (m.deckTestReady()) {
         void m.runDeckTest(e.data.scenario.deckTest);
+        return;
+      }
+    }
+    // Faster test duels (user, 2026-12-10: "figure out how to create a faster loading duel test"): the same mod version
+    // with a new "Test in a duel" setup starts that duel in the open game, with no restart and no new loading. The setup is
+    // kept with the test, so a reload opens it again.
+    const scenario = cleanScenario(e.data.scenario);
+    if (test && scenario && !scenario.deckTest && info.hash === test.record.hash && testDuelStarter) {
+      await op('tests', 'readwrite', s => s.put({ ...test, at: Date.now(), scenario }, test.token));
+      if (await testDuelStarter(scenario)) {
+        reply(e.origin, { type: 'ygo-mod-test-duel' });
         return;
       }
     }

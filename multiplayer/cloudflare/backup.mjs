@@ -48,13 +48,11 @@ export function backupSummary(data) {
   return {
     version: data.version,
     platform: data.platform,
-    collectors: collectors
-      .slice(0, 100)
-      .map(d => ({
-        name: String(d.name || '').slice(0, 40),
-        character: Number.isInteger(d.character) ? d.character : null,
-        status: String(d.status || '').slice(0, 20)
-      })),
+    collectors: collectors.slice(0, 100).map(d => ({
+      name: String(d.name || '').slice(0, 40),
+      character: Number.isInteger(d.character) ? d.character : null,
+      status: String(d.status || '').slice(0, 20)
+    })),
     files: Object.keys(data.files).length,
     wins: Number(profile.wins) || 0,
     runs: Number(profile.runs) || 0

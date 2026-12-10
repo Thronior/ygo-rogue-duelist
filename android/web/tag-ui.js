@@ -94,6 +94,7 @@ import { TagSession } from './tag-session.js';
 import { listingFields, listingBody, RoomBrowser, LIST_REFRESH } from './room-list.js';
 import { replayVersion } from './replay-version.js';
 import { roomVersion } from './mod-loader.js';
+import { QuickMatch, deviceQueueId } from './quick-match.js';
 import * as juice from './juice.js';
 import * as keeperTalk from './shopkeeper-talk.js';
 import { ownedBadge } from './shop-badges.js';
@@ -111,7 +112,7 @@ import { mountRunProgress } from './run-progress.js';
 import { mountRunCard, copyRunCard, saveRunCard, runCardName } from './run-card.js';
 import { assetURL } from './startup-assets.js';
 import { fitButtonLabels } from './label-fit.js';
-import { deckKindsMarkup, extraDeckMarkup } from './deck-counts.js';
+import { deckKindsMarkup, extraDeckMarkup, deckTraitsLine } from './deck-counts.js'; // 50K survey, Dec 10: deckTraitsLine
 import { ownedBefore } from './pack-opening.js';
 import { explainOnlineError } from './online-status.js';
 import { syncOnlineChat, setChatPlace, chatSlot } from './online-chat.js';
@@ -688,7 +689,7 @@ export class TagUI {
       this.tab === 'deck' && c.copycat
         ? `<section class="tag-hidden-deck"><img src="assets/card-back.jpg" alt="Hidden deck"><h2>${c.copycat ? "Copy of opponent's deck" : 'Chosen reward deck'}</h2></section>${bountyBanner(r)}`
         : this.tab === 'deck'
-          ? `<div class="scroll draft-scroll tag-deck-scroll"><div class="draft-summary"><div><p class="draft-count">${main} / ${deckMinimum(r, this.content.characters[r.character])}+ minimum main ${deckKindsMarkup(r.selected.map(i => Number(lookup(r.pool[i])?.data.type)).filter(t => !(t & 64)))} · ${extraDeckMarkup(r.selected.length - main)} · ${r.artifacts.includes('broken_limiter') ? 'No copy limit (Broken Limiter).' : 'Maximum three copies.'}</p><p class="draft-inspect-help">${fixed ? 'Fixed deck is read-only.' : locked ? 'Locked in · tapping a card unlocks your pick' : 'Tap to select · Hold to inspect'}</p></div></div>${bountyBanner(r)}${deckToolbar(this, { searchKey: 'tag-deck', sorts: TAG_DECK_SORTS, idPrefix: 'tag', action: (label, name, attrs) => button(label, name, attrs) })}${cards}</div>`
+          ? `<div class="scroll draft-scroll tag-deck-scroll"><div class="draft-summary"><div><p class="draft-count">${main} / ${deckMinimum(r, this.content.characters[r.character])}+ minimum main ${deckKindsMarkup(r.selected.map(i => Number(lookup(r.pool[i])?.data.type)).filter(t => !(t & 64)))} · ${extraDeckMarkup(r.selected.length - main)} · ${r.artifacts.includes('broken_limiter') ? 'No copy limit (Broken Limiter).' : 'Maximum three copies.'}${/* 50K survey, Dec 10: Attribute/Type counts as in solo */ deckTraitsLine(r.selected.map(i => lookup(r.pool[i])).filter(c => c && !(c.data.type & 64)))}</p><p class="draft-inspect-help">${fixed ? 'Fixed deck is read-only.' : locked ? 'Locked in · tapping a card unlocks your pick' : 'Tap to select · Hold to inspect'}</p></div></div>${bountyBanner(r)}${deckToolbar(this, { searchKey: 'tag-deck', sorts: TAG_DECK_SORTS, idPrefix: 'tag', action: (label, name, attrs) => button(label, name, attrs) })}${cards}</div>`
           : `${boss ? bossBanner(r) + wallet : ''}<div class="tag-draft-controls" role="status" aria-live="polite">${pickLine}${coinsLine}</div><div class="routes tag-routes">${opponents}</div>`;
 
     // The shop's deck editor trades too (user, 2026-11-23; AngelSad on Discord looked for it there on 2026-11-22).
@@ -764,7 +765,7 @@ export class TagUI {
   // character, so nobody has to type the room code again (2026-11-03). Leaving a room deletes its token, which ends this.
   // Tag save slots (user, 2026-11-29): Host opens this window. An empty slot starts a new run there; a slot holding a run
   // asks whether to continue it (a new room, whoever joins plays Player 2) or overwrite it with a new run.
-  async tagSlotsWindow() {
+  async tagSlotsWindow(quick = false) {
     const slots = await this.backend('tag-slots');
     this.tagSlotList = slots;
     const card = s => {
@@ -773,12 +774,20 @@ export class TagUI {
       const detail = r
         ? `${duelists.map(c => esc(c?.name || '?')).join(' & ')}<br>${r.easy ? 'Easy' : 'Level ' + (r.challenge_level ?? 0)}<br>Loop ${(r.loop || 0) + 1} · Duel ${Math.min(9, (r.round || 0) + 1)}/9<br>${Number(r.lp || 0).toLocaleString()} LP<br><small>Last played: ${esc(lastPlayed(r.last_played_at))}</small>`
         : 'Empty';
-      return `<button class="save-slot tag-save-slot" data-tag="${r ? 'slot-choice' : 'host-slot'}" data-slot="${s.slot}"><span class="slot-number">Slot ${s.slot}</span><span class="slot-portrait">${duelists.map(c => (c ? `<img src="assets/${c.sprite}" alt="${esc(c.name)}">` : '')).join('')}</span><span class="slot-detail">${detail}</span><b class="slot-action">${r ? 'Continue or overwrite' : 'Start here'}</b></button>`;
+      return `<button class="save-slot tag-save-slot" data-tag="${quick ? 'quick-slot' : r ? 'slot-choice' : 'host-slot'}" data-slot="${s.slot}"><span class="slot-number">Slot ${s.slot}</span><span class="slot-portrait">${duelists.map(c => (c ? `<img src="assets/${c.sprite}" alt="${esc(c.name)}">` : '')).join('')}</span><span class="slot-detail">${detail}</span><b class="slot-action">${quick ? 'Overwrite' : r ? 'Continue or overwrite' : 'Start here'}</b></button>`;
     };
-    this.dialog(
-      'Choose a save slot',
-      `<div class="save-slot-grid">${slots.map(card).join('')}</div><p>Your Tag run is saved on your device in this slot. Only the host keeps the save.</p>`
-    );
+    // Quick Match (user, 2026-12-10): a matched run goes in the first empty slot; with all three full, the player picks
+    // the one to overwrite before searching (used only if they end up hosting).
+    if (quick)
+      this.dialog(
+        'Quick Match',
+        `<p>All three Tag save slots are full. Choose the one to overwrite if you end up hosting.</p><div class="save-slot-grid">${slots.map(card).join('')}</div>`
+      );
+    else
+      this.dialog(
+        'Choose a save slot',
+        `<div class="save-slot-grid">${slots.map(card).join('')}</div><p>Your Tag run is saved on your device in this slot. Only the host keeps the save.</p>`
+      );
   }
   slotChoiceWindow(slot) {
     const r = this.tagSlotList?.find(s => s.slot === slot)?.run;
@@ -787,6 +796,65 @@ export class TagUI {
       `Save slot ${slot}`,
       `<p>This slot already holds a Tag run. Continue it, or overwrite it with a new run?</p><p>Continuing opens a new room with a new code. Whoever joins plays Player 2 and continues their deck.</p><div class="tag-slot-choice">${button('Back', 'host-pick')}${button('Overwrite', 'host-slot', `data-slot="${slot}"`)}${button('Continue', 'resume-slot', `class="primary" data-slot="${slot}"`)}</div>`
     );
+  }
+  // Quick Match driver (quick-match.js). The host makes a private room with the queue's settings (Easy, or the lower LVL)
+  // in the chosen save slot; the others join with the code. A room nobody reached is left like the lobby's Back.
+  startQuickMatch(slot) {
+    this.quick?.cancel();
+    this.quick = new QuickMatch({
+      mode: 'tag',
+      attr: 'data-tag',
+      dialog: (t, h) => this.dialog(t, h),
+      endpoint: () => this.endpoint(),
+      ticket: () => ({
+        id: deviceQueueId(),
+        name: this.content.characters[this.character]?.name || '',
+        character: this.character,
+        level: this.level,
+        easy: !!this.easy,
+        mode: this.mode || '',
+        version: roomVersion(replayVersion)
+      }),
+      nameOf: p => this.content.characters[p.character]?.name || p.name || '',
+      portrait: p => {
+        const c = this.content.characters[p.character];
+        return c ? `<img src="assets/${esc(c.sprite)}" alt="">` : '';
+      },
+      host: async settings => {
+        this.easy = !!settings.easy;
+        this.mode = settings.mode || '';
+        if (Number.isInteger(settings.level)) this.level = settings.level;
+        this.hostSlot = slot;
+        this.resumeSlot = this.resumeRun = null;
+        this.quickHosting = true;
+        try {
+          await this.action('host', { dataset: {} });
+        } finally {
+          this.quickHosting = false;
+        }
+        const code = this.session?.code || this.session?.peer?.code;
+        if (!code) throw Error('The room could not be opened. Try again.');
+        return code;
+      },
+      join: async code => {
+        this.joinCode = code;
+        this.quickJoining = true;
+        try {
+          await this.action('join-room', { dataset: {} });
+        } finally {
+          this.quickJoining = false;
+        }
+        if (!this.session) throw Error('The room could not be joined. Try again.');
+      },
+      arrived: () => !!this.view && !!this.session?.connected,
+      // A joiner is linked once the host is live in the room (dead rooms, Dec 10).
+      hostHere: () => !!this.view && !!this.session?.connected,
+      abandon: async () => {
+        if (this.session && !this.view) await this.action('back', { dataset: {} });
+        forgetRoom();
+      }
+    });
+    this.quick.start();
   }
   async autoRejoin() {
     const room = savedRoom();
@@ -821,6 +889,7 @@ export class TagUI {
     this.hostSlot = room.slot ?? null;
     this.resumeSlot = room.resumeSlot ?? null;
     this.resumeRun = room.resumeRun ?? null;
+    this.quickRoom = !!room.quick;
     this.status = 'Rejoining your Tag run…';
     this.render();
     try {
@@ -1002,7 +1071,7 @@ export class TagUI {
         })
         .join(
           ''
-        )}</div></div><div class="starting-relic"><div class="starting-relic-art">${info ? relicArtwork(relicImage(info.art)) : relic === 'none' ? '' : '<img class="random-relic" src="assets/card-back.jpg">'}</div><div><h3>${esc(relicName)}</h3><p>${esc(relicText)}</p></div></div></aside><label class="tag-level-label">Host LVL <select id="tag-level"><option value="easy" ${this.easy ? 'selected' : ''}>Easy</option>${this.profile.relicless_unlocked ? `<option value="-1" ${!this.easy && !this.mode && this.level === -1 ? 'selected' : ''}>-1 · Disable all relics or curses</option>` : ''}${Array.from({ length: unlockedLevel(this.profile, this.character) + 1 }, (_, i) => `<option value="${i}" ${!this.easy && !this.mode && i === this.level ? 'selected' : ''}>${i}</option>`).join('')}${tagModeOptions(this.content, this.mode)}</select></label>${listingFields()}<div class="tag-connect-buttons">${button(this.working ? 'Creating…' : 'Host', 'host-pick', `class="start-run" ${this.working ? 'disabled' : ''}`)}${button('Join', 'join', `class="start-run" ${this.working ? 'disabled' : ''}`)}</div></div></div>`,
+        )}</div></div><div class="starting-relic"><div class="starting-relic-art">${info ? relicArtwork(relicImage(info.art)) : relic === 'none' ? '' : '<img class="random-relic" src="assets/card-back.jpg">'}</div><div><h3>${esc(relicName)}</h3><p>${esc(relicText)}</p></div></div></aside><label class="tag-level-label">Host LVL <select id="tag-level"><option value="easy" ${this.easy ? 'selected' : ''}>Easy</option>${this.profile.relicless_unlocked ? `<option value="-1" ${!this.easy && !this.mode && this.level === -1 ? 'selected' : ''}>-1 · Disable all relics or curses</option>` : ''}${Array.from({ length: unlockedLevel(this.profile, this.character) + 1 }, (_, i) => `<option value="${i}" ${!this.easy && !this.mode && i === this.level ? 'selected' : ''}>${i}</option>`).join('')}${tagModeOptions(this.content, this.mode)}</select></label>${listingFields()}<div class="tag-connect-buttons">${button(this.working ? 'Creating…' : 'Host', 'host-pick', `class="start-run" ${this.working ? 'disabled' : ''}`)}${button('Join', 'join', `class="start-run" ${this.working ? 'disabled' : ''}`)}${button('Quick Match', 'quick', `class="start-run quick-match-button" ${this.working ? 'disabled' : ''}`)}</div></div></div>`,
       this.session ? '' : randomCharacterButton('data-tag="random-character"'),
       'character-select-page tag-offline-select'
     );
@@ -1873,6 +1942,28 @@ export class TagUI {
       await this.tagSlotsWindow();
       return;
     }
+    // Quick Match (quick-match.js): a new run in the first empty save slot, or the slot the player picks to overwrite.
+    if (action === 'quick') {
+      if (this.working || this.session) return;
+      const slots = await this.backend('tag-slots');
+      this.tagSlotList = slots;
+      const free = slots.find(s => !s.run);
+      if (!free) {
+        await this.tagSlotsWindow(true);
+        return;
+      }
+      this.startQuickMatch(free.slot);
+      return;
+    }
+    if (action === 'quick-slot') {
+      if (this.working || this.session) return;
+      this.startQuickMatch(+el.dataset.slot);
+      return;
+    }
+    if (action === 'quick-cancel') {
+      this.quick?.cancel();
+      return;
+    }
     if (action === 'slot-choice') {
       this.slotChoiceWindow(+el.dataset.slot);
       return;
@@ -1903,6 +1994,9 @@ export class TagUI {
         const endpoint = await this.endpoint();
 
         const hosting = action === 'host' || action === 'rejoin';
+        // Quick Match rooms (user, 2026-12-10: "disable the cheat menu in matchmaking"): mobile.js cheatVisible hides the cheat
+        // panel while this is set. A rejoin keeps the saved room's mark (rejoinSavedRoom); any other host or join clears it.
+        if (action !== 'rejoin') this.quickRoom = !!(this.quickHosting || this.quickJoining);
         this.session = new TagSession({
           endpoint,
           sleeve: this.sleeve(),
@@ -1964,7 +2058,8 @@ export class TagUI {
           listCharacter = resumed?.characters?.[0] ?? this.character,
           listEasy = resumed ? resumed.easy : !!this.easy,
           listLevel = resumed ? resumed.challenge_level : this.level;
-        const listing = action === 'host' ? listingBody(this.content.characters[listCharacter]?.name) : {};
+        const listing =
+          action === 'host' && !this.quickHosting ? listingBody(this.content.characters[listCharacter]?.name) : {};
         const room = await this.session[action === 'host' ? 'host' : 'join'](
           ...(action === 'join-room' || action === 'rejoin'
             ? [code]
@@ -1990,6 +2085,7 @@ export class TagUI {
             easy: !!this.easy,
             mode: this.mode || '',
             started: false,
+            ...(this.quickRoom ? { quick: true } : {}),
             ...(action === 'host'
               ? {
                   slot: this.resumeSlot ? null : (this.hostSlot ?? null),
@@ -2611,6 +2707,7 @@ export class TagUI {
   }
 
   destroy() {
+    this.quick?.cancel();
     setChatPlace(null);
     clearTimeout(this.cartTimer);
     cancelCharacterEntrance();

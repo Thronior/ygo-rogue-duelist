@@ -177,6 +177,8 @@ export class TagDuel extends MobileDuel {
       selectionHint: this.selectionHint,
       materialSubject: this.materialSubject,
       logs: this.logs,
+      effect: this.effect?.code ? { code: this.effect.code } : null,
+      resolvingChain: this.resolvingChain || 0,
       revealedHands: [{ ...(this.revealedHands?.[0] || {}) }, {}],
       aiModifiers: this.statModifiers()
     };
@@ -261,6 +263,8 @@ export class TagDuel extends MobileDuel {
       selectionHint: this.selectionHint,
       materialSubject: this.materialSubject,
       logs: seatLogs(this.logs, seat),
+      effect: this.effect?.code ? { code: this.effect.code } : null,
+      resolvingChain: this.resolvingChain || 0,
       revealedHands: [reveals, {}],
       aiModifiers: null
     };

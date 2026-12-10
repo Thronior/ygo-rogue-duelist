@@ -21479,6 +21479,65 @@ textarea,
   font-weight: 500;
   font-display: swap;
 }
+/* Card pictures (randomized and translated cards; user, 2026-12-10): the card typefaces from the cardmaker.net font
+   topic, listed in assets/fonts/YGO-card-fonts.txt. The card renderers put them first and keep the two Spectral
+   families above as fallback for characters they lack. Weight ranges stop the browser faking bold on them. The
+   Japanese and Korean ones only download when a card in that language is drawn. */
+@font-face {
+  font-family: "YGO Matrix SC";
+  src: url(assets/fonts/YGO-Matrix-SmallCaps.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO Matrix Book";
+  src: url(assets/fonts/YGO-Matrix-Book.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO Stone SC";
+  src: url(assets/fonts/YGO-StoneSerif-SmallCapsBold.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO Stone Italic";
+  src: url(assets/fonts/YGO-StoneSerif-Italic.woff2) format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO JA Name";
+  src: url(assets/fonts/YGO-DFLeisho-Name.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO JA Text";
+  src: url(assets/fonts/YGO-Rodin-Text.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO KO Name";
+  src: url(assets/fonts/YGO-Yeasoche-Name.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO KO Type";
+  src: url(assets/fonts/YGO-SDBook-Type.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "YGO KO Text";
+  src: url(assets/fonts/YGO-SDBook-Text.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 /* Coin reward text behind the window. The layer takes over the backdrop's gradient (juice.js rewardText). */
 #modal.reward-text-stage::backdrop {
   background: transparent;
@@ -22899,7 +22958,8 @@ h3.with-run-strip {
     margin: 0 0 4px;
   }
 }
-/* Controller cursor (gamepad.js): an invisible box the size of the selection carrying a pointer near its lower right. Absent until a pad is used. */
+/* Controller cursor (gamepad.js): an invisible box the size of the selection carrying a pointer near its lower right. Absent until a pad is used.
+   The pointer is a large arrow, white with a dark outline and a glow in the theme colour, that keeps nudging toward the selection; never a ring or frame (user, Nov 5 and Dec 10). */
 .pad-cursor {
   position: fixed;
   left: 0;
@@ -22923,17 +22983,42 @@ h3.with-run-strip {
   opacity: 1;
 }
 .pad-cursor i {
+  --pad-ptr:clamp(40px,6.4vmin,66px);
   position: absolute;
-  right: 10%;
-  bottom: -6px;
-  width: 0;
-  height: 0;
-  border-left: 10px solid transparent;
-  border-right: 10px solid transparent;
-  border-bottom: 21px solid var(--ui-accent);
-  transform: rotate(-35deg);
-  transform-origin: 50% 0;
-  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+  left: calc(90% - 10px);
+  top: calc(100% - 15px);
+  width: calc(var(--pad-ptr) * 0.62);
+  height: var(--pad-ptr);
+  transform-origin: 0 0;
+  scale: var(--pad-x,1) var(--pad-y,1);
+  filter: drop-shadow(1.5px 0 0 #06121a) drop-shadow(-1.5px 0 0 #06121a) drop-shadow(0 1.5px 0 #06121a)
+    drop-shadow(0 -1.5px 0 #06121a) drop-shadow(0 0 3px rgb(var(--ui-accent-rgb)))
+    drop-shadow(0 0 9px rgb(var(--ui-accent-rgb))) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7));
+}
+.pad-cursor i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, #ffffff 45%, var(--ui-accent));
+  clip-path: polygon(0 0, 0 86.5%, 34.8% 67.6%, 56.5% 100%, 78.3% 94.6%, 56.5% 62.2%, 100% 62.2%);
+}
+.pad-cursor.on i {
+  animation: pad-point 0.7s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes pad-point {
+  to {
+    transform: translate(22%, 16%);
+  }
+}
+/* No room below or to the right (gamepad.js place): the pointer comes from above, or from the left. */
+.pad-cursor.pad-cursor-up i {
+  top: 12px;
+  --pad-y:-1;
+}
+.pad-cursor.pad-cursor-left i {
+  left: calc(10% + 10px);
+  --pad-x:-1;
 }
 .pad-active,
 .pad-active * {
@@ -22942,6 +23027,9 @@ h3.with-run-strip {
 @media (prefers-reduced-motion: reduce) {
   .pad-cursor {
     transition: opacity 120ms;
+  }
+  .pad-cursor.on i {
+    animation: none;
   }
 }
 /* Deck editor filter row: thinner controls; in portrait Deselect all ends the first row. */
@@ -23021,8 +23109,8 @@ h3.with-run-strip {
 }
 /* Roster portraits: just the pointer, set inside the portrait instead of on its corner. */
 .pad-cursor.pad-cursor-pointer i {
-  right: 34%;
-  bottom: 30%;
+  left: calc(66% - 10px);
+  top: calc(70% - 21px);
 }
 .duelist-selection .engine-tagline {
   font-family: Impact, "Arial Black", sans-serif;
@@ -23085,9 +23173,68 @@ h3.with-run-strip {
 .pad-cursor.pad-cursor-center i {
   left: 58%;
   top: 58%;
-  right: auto;
-  bottom: auto;
-  margin-left: -10px;
+}
+/* Controller drop-down list (gamepad.js openPicker, 2026-12-10): a drop-down's choices as buttons the D-pad can walk. */
+.pad-picker {
+  margin: auto;
+  padding: 14px;
+  max-width: min(92vw, 720px);
+  max-height: 86vh;
+  border: 1px solid #628994;
+  border-radius: 12px;
+  background: #0b1e27f5;
+  color: #ffffff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  flex-direction: column;
+}
+.pad-picker[open] {
+  display: flex;
+}
+.pad-picker::backdrop {
+  background: rgba(2, 8, 12, 0.6);
+}
+.pad-picker h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+.pad-picker-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  overflow-y: auto;
+  min-width: min(80vw, 240px);
+  padding: 2px;
+}
+.pad-picker-wide .pad-picker-list {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  min-width: min(86vw, 660px);
+}
+.pad-picker-list button {
+  min-height: 38px;
+  margin: 0;
+  padding: 6px 10px;
+  text-align: start;
+  border: 1px solid #3d6170;
+  border-radius: 8px;
+  background: #12303c;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  box-shadow: none;
+  transform: none;
+}
+.pad-picker-list button[data-pad-focus] {
+  background: #21495a;
+  border-color: #bcdff6;
+}
+.pad-picker-list button[aria-pressed="true"] {
+  background: #bcdff6;
+  border-color: #bcdff6;
+  color: #142735;
+  font-weight: 700;
 }
 /* Keep the coin balance clear of the Settings and close buttons above it (2026-11-05). */
 .page.shop .shop-counter > .shop-balance {
@@ -31475,6 +31622,33 @@ button.fusion-hint:focus-visible b {
   outline: 2px solid var(--ui-accent);
   outline-offset: -2px;
 }
+/* Music per Screen (mobile.js screenMusicRoster): one button per screen, its picks below the name. */
+.screen-music-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  max-height: min(62dvh, 560px);
+  overflow: auto;
+  padding: 2px;
+}
+.screen-music {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: left;
+  line-height: 1.2;
+  min-width: 0;
+}
+.screen-music small {
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+.screen-music.has-pick {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
 .music-pick-mark {
   position: absolute;
   top: 4px;
@@ -32886,5 +33060,472 @@ button.fusion-hint:focus-visible b {
 @media (prefers-reduced-motion: reduce) {
   .mod-boss-intro {
     animation: none;
+  }
+}
+/* Quick Match (2026-12-10, quick-match.js): the searching window and the third button next to Host and Join. */
+.quick-match {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: min(380px, 80vw);
+  text-align: center;
+}
+.quick-match p {
+  margin: 0;
+}
+.quick-match-status {
+  font-size: 20px;
+  font-weight: bold;
+  color: #fff;
+}
+.quick-match-time {
+  font-variant-numeric: tabular-nums;
+  color: #bcdff6;
+  min-height: 1.2em;
+}
+.quick-match-note {
+  color: #bcdff6;
+  min-height: 1.2em;
+}
+.quick-match-hint {
+  font-size: 12px;
+  opacity: 0.75;
+  max-width: 360px;
+}
+.quick-match-spinner {
+  display: flex;
+  gap: 8px;
+  height: 18px;
+  align-items: center;
+}
+.quick-match-spinner i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #bcdff6;
+  animation: quick-match-dot 1.2s ease-in-out infinite;
+}
+.quick-match-spinner i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.quick-match-spinner i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes quick-match-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-match-spinner i {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+.quick-match-players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.quick-match-players:empty {
+  display: none;
+}
+.quick-match-players li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 96px;
+  padding: 6px;
+  border: 2px solid #91b6ba;
+  border-radius: 10px;
+  background: #102832bb;
+}
+.quick-match-players li.quick-match-you {
+  border-color: #bcdff6;
+}
+.quick-match-players img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+.quick-match-players strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.quick-match-players small {
+  font-size: 11px;
+  color: #bcdff6;
+}
+.quick-match[data-state="found"] .quick-match-players li {
+  animation: quick-match-in 0.35s ease-out both;
+}
+@keyframes quick-match-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.quick-match-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.quick-match-buttons button {
+  min-width: 120px;
+  min-height: 40px;
+}
+.collector-home .quick-match-button {
+  grid-column: 1/-1;
+}
+/* Watch CPU duel and Run History replays on the duel screen (watch-duel.js, user Dec 10): the playback bar. */
+#watch-bar {
+  position: fixed;
+  top: calc(var(--safe-top) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 6px;
+  max-width: calc(100vw - 12px);
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: #0c1c2ad9;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+#watch-bar .watch-status {
+  color: var(--ui-accent);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+#watch-bar .watch-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+#watch-bar button,
+#watch-bar select {
+  border: 0;
+  border-radius: 9px;
+  padding: 3px 8px;
+  background: #ffffff24;
+  color: #fff;
+  font: inherit;
+  min-height: 22px;
+}
+#watch-bar button:disabled {
+  opacity: 0.45;
+}
+#watch-bar .replay-modifiers {
+  display: flex;
+  gap: 3px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+#watch-bar .replay-modifiers button {
+  padding: 0;
+  width: 26px;
+  height: 26px;
+  background: none;
+}
+#watch-bar .replay-modifiers img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.duel-room-code:empty {
+  display: none;
+}
+#watch-bar.docked {
+  top: auto;
+  bottom: calc(var(--safe-bottom,0px) + 10px);
+  left: var(--watch-left);
+  transform: none;
+  width: var(--watch-width);
+  max-width: none;
+  box-sizing: border-box;
+}
+#watch-bar select {
+  background: #1d3442;
+}
+#watch-bar option {
+  background: #0c1c2a;
+  color: #fff;
+}
+/* Watch CPU duel tournaments (cpu-tournament.js, user Dec 10): size choice, bracket and duelist picker. */
+.cpu-tournament {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  gap: 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.cpu-tournament > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cpu-tournament > header h2 {
+  margin: 0 auto 0 4px;
+  font-size: 20px;
+}
+.cpu-tournament .t-status {
+  margin: 0;
+  color: #bcdff6;
+}
+.cpu-tournament .t-winner-text {
+  color: #ffd35a;
+  font-weight: 800;
+}
+.t-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.t-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.t-sizes {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.t-sizes p {
+  margin: 0;
+  font-size: 18px;
+}
+.t-sizes button {
+  min-width: 220px;
+  font-size: 18px;
+  padding: 12px 18px;
+}
+.t-sizes small {
+  opacity: 0.75;
+}
+.t-bracket {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+  overflow: auto;
+  padding-bottom: 8px;
+}
+.t-round {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 190px;
+  min-width: 190px;
+}
+.t-round h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #bcdff6;
+  text-align: center;
+}
+.t-matches {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 8px;
+}
+.t-match {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid #2e4f5b;
+  border-radius: 9px;
+  background: #0c1c2acc;
+}
+.t-match.current {
+  border-color: #bcdff6;
+  box-shadow: 0 0 0 2px #bcdff655;
+}
+.t-slot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: #ffffff10;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+}
+.t-slot img {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px;
+}
+.t-slot span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.t-slot strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.t-slot small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.t-slot.empty b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px dashed #bcdff6aa;
+  border-radius: 6px;
+  color: #bcdff6;
+  font-size: 20px;
+}
+button.t-slot:hover {
+  background: #ffffff22;
+}
+.t-slot.won {
+  background: #bcdff633;
+}
+.t-slot.lost {
+  opacity: 0.4;
+}
+.t-champion .t-slot {
+  min-height: 60px;
+}
+.t-champion .t-slot img {
+  width: 52px;
+  height: 52px;
+}
+.t-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  background: #000a;
+}
+.t-picker-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(900px, 100%);
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #2e4f5b;
+  border-radius: 12px;
+  background: #0f2230;
+}
+.t-picker-box header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.t-picker-box header h3 {
+  margin: 0 auto 0 0;
+}
+.t-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.t-picker-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 6px;
+}
+.t-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #ffffff0d;
+  color: #fff;
+  font: inherit;
+}
+.t-pick img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px;
+}
+.t-pick.selected {
+  border-color: #bcdff6;
+}
+.t-pick span {
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.t-slot.t-later {
+  opacity: 0.55;
+  font-style: italic;
+  padding-left: 12px;
+}
+@media (max-width: 560px) {
+  .cpu-tournament {
+    padding: 8px;
+  }
+  .cpu-tournament > header h2 {
+    font-size: 15px;
+    white-space: normal;
+  }
+  .t-round {
+    flex-basis: 158px;
+    min-width: 158px;
   }
 }

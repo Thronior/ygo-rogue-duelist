@@ -5,8 +5,8 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import url from 'url';
 import { looseCode } from './source-text.mjs';
+import url from 'url';
 
 const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const file = process.argv[2] || path.join(root, 'android/web/localized-cards.js');
@@ -15,6 +15,10 @@ const imports = [
   [
     looseCode("import {drawLocalizedCard} from './localized-card-art.js';"),
     'const {drawLocalizedCard}=globalThis.__localizedStubs;'
+  ],
+  [
+    looseCode("import {cardFacesReady} from './randomized-card-art.js';"),
+    'const {cardFacesReady}=globalThis.__localizedStubs;'
   ],
   [
     looseCode("import {currentLanguage,currentLocale,localCardText,t} from './i18n.js';"),
@@ -29,6 +33,7 @@ for (const [from, to] of imports) {
 let lang = 'it';
 globalThis.__localizedStubs = {
   drawLocalizedCard: canvas => canvas,
+  cardFacesReady: async () => {},
   currentLanguage: () => lang,
   currentLocale: () => lang,
   t: x => x,

@@ -681,20 +681,18 @@ export function chatReportPayload() {
     room: link.room,
     reporter: link.seat,
     muted: [...log.muted],
-    messages: log.items
-      .slice(-50)
-      .map(m => ({
-        seat: m.seat,
-        name: m.mine
-          ? '(reporter)'
-          : isSpectatorSeat(m.seat)
-            ? 'Spectator #' + spectatorNumber(m.seat)
-            : link.name(m.seat),
-        mine: m.mine,
-        text: m.text,
-        at: m.at,
-        ...(m.team ? { team: true } : {})
-      }))
+    messages: log.items.slice(-50).map(m => ({
+      seat: m.seat,
+      name: m.mine
+        ? '(reporter)'
+        : isSpectatorSeat(m.seat)
+          ? 'Spectator #' + spectatorNumber(m.seat)
+          : link.name(m.seat),
+      mine: m.mine,
+      text: m.text,
+      at: m.at,
+      ...(m.team ? { team: true } : {})
+    }))
   };
 }
 async function sendReport() {

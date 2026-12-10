@@ -92,7 +92,10 @@ addEventListener('message', e => {
     }
     set(`${d.name} v${d.version} is running in the game.`, d.problems?.length ? 'error' : 'ok');
     for (const p of d.problems || []) log(p);
-  } else if (d.type === 'ygo-mod-test-error') {
+  }
+  // The same mod version: the game opened the test duel at once, without restarting (the game's mod-test.js).
+  else if (d.type === 'ygo-mod-test-duel') set('The test duel started in the game (same version, no restart).', 'ok');
+  else if (d.type === 'ygo-mod-test-error') {
     set('The game could not use the mod.', 'error');
     log(d.message);
   } else if (d.type === 'ygo-mod-test-log') log(d.message);

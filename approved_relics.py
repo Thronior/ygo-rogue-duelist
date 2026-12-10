@@ -573,7 +573,7 @@ CURSED = [
         29,
         'golden_grave',
         'Golden Grave',
-        'After each victory, earn 6 additional coins for each monster in your GY (max. 90). Monsters you control lose 400 DEF.',
+        'After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.',
         'Foolish Burial',
     ),
     (
@@ -1163,7 +1163,7 @@ def rewards(run, events, boss):
             )
     if has(run, 'cursed_golden_grave'):
         n = next((e.get('grave_monsters', 0) for e in reversed(events) if e.get('kind') == 'duel_metrics'), 0)
-        out['Golden Grave'] = min(90, 6 * n) * copies(run, 'cursed_golden_grave')
+        out['Golden Grave'] = 6 * n * copies(run, 'cursed_golden_grave')  # no 90 limit since 2026-12-10 (user)
     return out
 
 

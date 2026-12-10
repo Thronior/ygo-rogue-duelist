@@ -15,7 +15,9 @@ import {
 import { project, CHECKS } from '../store.js';
 import { el, form } from '../form.js';
 import { icon } from '../icons.js';
-import { assetURL } from '../assets.js';
+import { assetURL, addAsset, isAudio } from '../assets.js';
+import { pickFiles } from '../edopro.js';
+import { toast } from '../ui.js';
 import { game } from '../schemas.js';
 
 const cos = () =>
@@ -293,6 +295,94 @@ const trackOptions = () => [
   ...cos().soundtrack.map(t => [t.id, `${t.title}${t.game ? ' · ' + t.game : ''}`, "The game's music"])
 ];
 const trackSelect = () => ({ label: 'Track', type: 'select', empty: '—', options: trackOptions });
+// Many tracks at once (player question, Dec 10: "maybe 20 or so songs I'd like to bundle into the game"): each picked
+// file becomes a track named after it; music files already in the mod but not a track yet can be turned into tracks too.
+// Every track joins the players' music lists (each duelist, opponent and screen) in the game.
+function addTracks(obj, named) {
+  obj.tracks ??= [];
+  const ids = new Set(obj.tracks.map(t => t.id));
+  let n = 0;
+  for (const [name, path] of named) {
+    const base = slug(name).slice(0, 36) || 'track';
+    let id = base,
+      i = 2;
+    while (ids.has(id)) id = `${base}-${i++}`;
+    ids.add(id);
+    obj.tracks.push({
+      title: name.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || id,
+      id,
+      file: path(id)
+    });
+    n++;
+  }
+  return n;
+}
+function bulkTracks(obj, rerender, changed) {
+  const used = new Set((obj.tracks || []).map(t => t.file)),
+    loose = Object.keys(project.assets).filter(p => p.startsWith('assets/music/') && isAudio(p) && !used.has(p));
+  const many = el(
+    'button',
+    {
+      type: 'button',
+      class: 'add',
+      onclick: async () => {
+        const files = (await pickFiles('.mp3,.ogg,.m4a,.wav,audio/*')).filter(f =>
+          /\.(mp3|ogg|m4a|wav)$/i.test(f.name)
+        );
+        if (!files.length) return;
+        const named = [];
+        for (const f of files) {
+          const ext = f.name.split('.').pop().toLowerCase();
+          named.push([f.name.replace(/\.\w+$/, ''), id => `assets/music/${id}.${ext}`]);
+        }
+        const start = (obj.tracks || []).length,
+          n = addTracks(obj, named);
+        for (let i = 0; i < files.length; i++) await addAsset(obj.tracks[start + i].file, files[i]);
+        changed();
+        rerender();
+        toast(`Added ${n} track${n > 1 ? 's' : ''}. Players find them in every music list of the game.`);
+      }
+    },
+    icon('plus'),
+    el('span', { text: 'Add many tracks…' })
+  );
+  const adopt = loose.length
+    ? el(
+        'button',
+        {
+          type: 'button',
+          class: 'add',
+          onclick: () => {
+            const n = addTracks(
+              obj,
+              loose.map(p => [
+                p
+                  .split('/')
+                  .pop()
+                  .replace(/\.\w+$/, ''),
+                () => p
+              ])
+            );
+            changed();
+            rerender();
+            toast(`Made ${n} track${n > 1 ? 's' : ''} of the music files.`);
+          }
+        },
+        icon('sound'),
+        el('span', { text: `Make tracks of ${loose.length} music file${loose.length > 1 ? 's' : ''} not used yet` })
+      )
+    : null;
+  return el(
+    'div',
+    { class: 'field wide' },
+    el('div', { class: 'row wrap' }, many, adopt),
+    el('small', {
+      class: 'hint',
+      text: "Pick as many sound files as you like: each becomes a track. Players can choose them for each duelist, opponent and screen in the game's Settings."
+    })
+  );
+}
+
 function screensField(obj, changed) {
   obj.screens ??= {};
   const box = el(
@@ -671,6 +761,7 @@ export function cosmeticEditors(h) {
       intro:
         'New music tracks, and which track plays on each screen, against each opponent, in each boss duel and with each of your duelists. Players can still pick their own tracks in Settings.',
       fields: [
+        { key: '_bulk', type: 'custom', render: (o, rerender) => bulkTracks(o, rerender, changed) },
         {
           key: 'tracks',
           label: 'New tracks',
@@ -869,6 +960,16 @@ export function cosmeticChecks(files, err, warn) {
       err(`Sleeve ${x.id || '?'}: its unlock rule is not filled in.`);
   }
   const m = project.files['music.json'];
+  {
+    const used = new Set((m?.tracks || []).map(t => t.file));
+    const loose = [...files.keys()].filter(
+      p => p.startsWith('assets/music/') && /\.(mp3|ogg|m4a|wav)$/i.test(p) && !used.has(p)
+    );
+    if (loose.length)
+      warn(
+        `${loose.length} music file${loose.length > 1 ? 's are' : ' is'} not a track, so players never hear ${loose.length > 1 ? 'them' : 'it'} (${loose.slice(0, 3).join(', ')}${loose.length > 3 ? '…' : ''}). On Music, use "Make tracks of … music files".`
+      );
+  }
   for (const t of m?.tracks || []) {
     if (!TRACK_ID.test(t.id || ''))
       err(`Track "${t.title || t.id || '?'}": its ID must be lowercase letters, digits and "-".`);

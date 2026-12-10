@@ -138,47 +138,50 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     draw();
   };
   function chosen() {
+    // hideEmpty: a group listed only once it holds a card (the test duel's many zones).
     return el(
       'section',
       { class: 'cp-chosen' },
-      ...groups.map(g => {
-        const ids = [...new Set(g.ids().map(Number))].sort((a, b) => {
-          const x = cards.get(a),
-            y = cards.get(b);
-          return x && y ? typeOrder(x.type) - typeOrder(y.type) || x.name.localeCompare(y.name) : a - b;
-        });
-        const grid = el(
-          'div',
-          { class: 'cp-grid' },
-          ...ids.map(id => {
-            const c = cards.get(id) || { id, name: `Unknown card ${id}`, type: '' };
-            const n = count(g, id);
-            return tile(c, {
-              title: g.max != null ? `Take one ${c.name} out` : `Take ${c.name} out`,
-              onclick: () => (g.max != null ? takeOne(g, id) : toggle(g, id)),
-              badge: n > 1 ? '×' + n : '',
-              lazy
-            });
-          })
-        );
-        return el(
-          'div',
-          { class: 'cp-group' },
-          el(
-            'h4',
-            {},
-            el('span', { text: g.label }),
-            el('small', {
-              class: 'muted',
-              text:
-                g.max != null
-                  ? `${g.ids().length} of ${g.max} · tap one to take a copy out`
-                  : `${ids.length} card${ids.length === 1 ? '' : 's'} · tap one to take it out`
+      ...groups
+        .filter(g => !g.hideEmpty || g.ids().length)
+        .map(g => {
+          const ids = [...new Set(g.ids().map(Number))].sort((a, b) => {
+            const x = cards.get(a),
+              y = cards.get(b);
+            return x && y ? typeOrder(x.type) - typeOrder(y.type) || x.name.localeCompare(y.name) : a - b;
+          });
+          const grid = el(
+            'div',
+            { class: 'cp-grid' },
+            ...ids.map(id => {
+              const c = cards.get(id) || { id, name: `Unknown card ${id}`, type: '' };
+              const n = count(g, id);
+              return tile(c, {
+                title: g.max != null ? `Take one ${c.name} out` : `Take ${c.name} out`,
+                onclick: () => (g.max != null ? takeOne(g, id) : toggle(g, id)),
+                badge: n > 1 ? '×' + n : '',
+                lazy
+              });
             })
-          ),
-          ids.length ? grid : el('p', { class: 'muted', text: empty })
-        );
-      })
+          );
+          return el(
+            'div',
+            { class: 'cp-group' },
+            el(
+              'h4',
+              {},
+              el('span', { text: g.label }),
+              el('small', {
+                class: 'muted',
+                text:
+                  g.max != null
+                    ? `${g.ids().length} of ${g.max} · tap one to take a copy out`
+                    : `${ids.length} card${ids.length === 1 ? '' : 's'} · tap one to take it out`
+              })
+            ),
+            ids.length ? grid : el('p', { class: 'muted', text: empty })
+          );
+        })
     );
   }
   function pool() {
@@ -214,7 +217,7 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
             title: full(g) ? `${g.label} is full (${g.max})` : `Add a copy to ${g.label}`,
             onclick: () => toggle(g, c.id)
           },
-          el('span', { text: '+' + text + (n ? ' ×' + n : '') })
+          el('span', { text: (sign ? '+' : '') + text + (n ? ' ×' + n : '') })
         );
       }
       return el(
@@ -229,15 +232,20 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
       );
     };
     const rows = [...new Set(groups.map(g => g.row).filter(Boolean))];
+    // Three buttons a line; a row's further lines start with an empty label cell.
     const addButtons = c =>
       rows.length
         ? el(
             'div',
             { class: 'cp-adds cp-rows' },
-            ...rows.flatMap(row => [
-              el('span', { class: 'cp-row', text: row }),
-              ...groups.filter(g => g.row === row).map(g => addButton(g, c, g.short || g.label, false))
-            ])
+            ...rows.flatMap(row =>
+              groups
+                .filter(g => g.row === row)
+                .flatMap((g, i) => [
+                  ...(i % 3 ? [] : [el('span', { class: 'cp-row', text: i ? '' : row })]),
+                  addButton(g, c, g.short || g.label, false)
+                ])
+            )
           )
         : el('div', { class: 'cp-adds' }, ...groups.map(g => addButton(g, c, groups.length > 1 ? g.label : '')));
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
