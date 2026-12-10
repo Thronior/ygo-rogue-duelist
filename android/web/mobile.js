@@ -636,7 +636,12 @@ function closeDialog(){if(closeCardArt())return;if(modal.querySelector('.reward-
 modal.addEventListener('cancel',event=>{if(modal.querySelector('.reward-overlay')){event.preventDefault();closeRewardOverlay();return;}if(modal.dataset.goldenRequired||modal.querySelector('.reward-screen,.reward-tally')){event.preventDefault();return;}if(inspectParent){event.preventDefault();closeDialog()}});
 // Tapping outside a window closes it when it has a Close button (Discord, Nov 15: reaching the corner was awkward).
 // The click lands on the dialog itself, outside its box; reward and choice windows without Close are left alone.
-modal.addEventListener('click',event=>{if(event.target!==modal)return;const box=modal.getBoundingClientRect();if(event.clientX>=box.left&&event.clientX<=box.right&&event.clientY>=box.top&&event.clientY<=box.bottom)return;const close=modal.querySelector(':scope>.modal-head [data-do="close"]');if(close&&!close.disabled)close.click()});
+// itch Dec 10 (Xer7: the survey "closed on me" while typing): a press that began inside the window (selecting text and
+// letting go outside it) is not an outside tap, and a window with typed text in a text box never closes this way.
+let modalPressInside=false;
+const insideModalBox=event=>{const box=modal.getBoundingClientRect();return event.clientX>=box.left&&event.clientX<=box.right&&event.clientY>=box.top&&event.clientY<=box.bottom};
+modal.addEventListener('pointerdown',event=>{modalPressInside=event.target!==modal||insideModalBox(event)},true);
+modal.addEventListener('click',event=>{const pressInside=modalPressInside;modalPressInside=false;if(event.target!==modal||pressInside||insideModalBox(event))return;if([...modal.querySelectorAll('textarea')].some(t=>t.value.trim()))return;const close=modal.querySelector(':scope>.modal-head [data-do="close"]');if(close&&!close.disabled)close.click()});
 
 // A pack opening can show over a window that is still open: in Tag over the reward screen, DNA Rewrite's Type window or
 // any window the teammate's purchase finds open, in solo over a purchases list. A modal dialog opened later covers #modal,

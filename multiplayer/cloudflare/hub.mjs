@@ -101,6 +101,8 @@ export class TagHub extends Hub {
   const seat=Number(request.headers.get('X-Seat'));if(seat!==0&&seat!==1)return reply(403,{error:'Invalid seat.'});
   await this.ctx.storage.delete('emptySince');
   this.replace(seat);const {server,response}=this.accept(seat);
+  // The registry names the room (X-Room), so the host's socket can report leaving (webSocketClose, Discord Dec 10).
+  const room=request.headers.get('X-Room');if(seat===0&&/^[A-Z2-9]{5}$/.test(room||''))server.serializeAttachment({...server.deserializeAttachment(),room});
   const watching=this.watchers().length,spectatorLines=(this.chatLog||[]).filter(x=>x.watch!==undefined);
   // A player hears the partner's chat over the partner link; the hub adds only what spectators said (chatLog).
   server.send(JSON.stringify({hub:'welcome',seat,peer:this.online(1-seat),...(seat===0&&watching?{watchers:watching}:{}),chat:1,...(spectatorLines.length?{chatLog:spectatorLines}:{})}));
@@ -156,7 +158,13 @@ export class TagHub extends Hub {
   if(attachment?.over)return;
   if(attachment?.watch){this.tell(0,{hub:'watchers',count:this.watchers().filter(x=>x!==ws).length});return}
   if(attachment?.replaced)return;this.tell(1-attachment.seat,{hub:'peer',online:false});
-  if(attachment.seat===0&&!this.online(0))this.tellWatchers({hub:'host',online:false});
+  if(attachment.seat===0&&!this.online(0)){
+   this.tellWatchers({hub:'host',online:false});
+   // Discord Dec 10 (JP): finished Tag runs stayed in the room list and spectators only saw "Waiting for the host to
+   // connect". The registry hears when the host leaves (one request per host disconnect) and hides a started room
+   // whose host has been away HOST_AWAY_HIDE (registry.mjs); the host's next hub connect clears it.
+   if(attachment.room&&this.env?.ROOMS)return this.env.ROOMS.get(this.env.ROOMS.idFromName('rooms-v1')).fetch(new Request('https://rooms/host-away',{method:'POST',body:JSON.stringify({code:attachment.room,at:Date.now()})})).catch(()=>{});
+  }
  }
 }
 

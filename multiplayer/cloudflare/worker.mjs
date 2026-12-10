@@ -112,14 +112,18 @@ export class RoomRegistry {
    if(new URL(request.url).pathname==='/v3/hub'){
     const parts=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(x=>x.trim());
     const code=parts.find(x=>x.startsWith('room.'))?.slice(5),token=parts.find(x=>x.startsWith('auth.'))?.slice(5),watch=parts.find(x=>x.startsWith('watch.'))?.slice(6);
-    const room=this.registry.rooms.get(code),headers=new Headers(request.headers);headers.delete('X-Seat');headers.delete('X-Watch');
+    const room=this.registry.rooms.get(code),headers=new Headers(request.headers);headers.delete('X-Seat');headers.delete('X-Watch');headers.delete('X-Room');
     // A spectator holds the room's watch key (registry.mjs watchTicket), never a seat token, and does not keep the room alive.
     if(watch&&!token){if(!room?.watch||watch!==room.watch||Date.now()-room.touched>=86400000)return reply(403,{error:'Invalid hub session.'});headers.set('X-Watch','1');return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request,{headers}))}
     const seat=room?.tokens.indexOf(token);
     if(!token||!room||seat<0||Date.now()-room.touched>=86400000)return reply(403,{error:'Invalid hub session.'});
     room.touched=Date.now();headers.set('X-Seat',String(seat));
+    // Discord Dec 10: the host's socket names its room so the hub can report the host leaving (registry hostAway).
+    if(seat===0){headers.set('X-Room',code);room.hostSeen=Date.now();if(room.hostAway){const job=this.tail.then(()=>this.registry.hostBack(code));this.tail=job.catch(()=>{});await job.catch(()=>{})}}
     return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request,{headers}));
    }
+   // Only a Tag room hub sends this (hub.mjs webSocketClose): route() never forwards /host-away from outside.
+   if(new URL(request.url).pathname==='/host-away'){const {code,at}=await request.json();const job=this.tail.then(()=>this.registry.hostAway(code,at));this.tail=job.catch(()=>{});await job;return reply(200,{ok:true})}
    if(new URL(request.url).pathname.endsWith('/relay')){
     const parts=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(x=>x.trim());
     const code=parts.find(x=>x.startsWith('room.'))?.slice(5),token=parts.find(x=>x.startsWith('auth.'))?.slice(5),generation=Number(parts.find(x=>x.startsWith('gen.'))?.slice(4));

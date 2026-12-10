@@ -134,7 +134,8 @@ function onInput(e){
  const t=e.target;
  if(t.matches?.('.survey-country')){state.country=t.value;modal.querySelector('[data-survey="next"]').disabled=!t.value;save()}
  else if(t.matches?.('.survey-search')){const q=foldSearch(t.value.trim());for(const b of modal.querySelectorAll('.survey-tile'))b.hidden=!!q&&!foldSearch(b.textContent).includes(q)}
- else if(t.matches?.('.survey-wish'))state.wish=t.value.slice(0,1000);
+ // Kept in the draft as it is typed (itch Dec 10, Xer7: the window closed while typing), so Continue survey restores it.
+ else if(t.matches?.('.survey-wish')){state.wish=t.value.slice(0,1000);save()}
 }
 function onClick(e){
  const el=e.target.closest?.('[data-survey]');if(!el||!modal.contains(el))return;
