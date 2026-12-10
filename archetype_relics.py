@@ -93,6 +93,17 @@ def weight(key,run):
 RARITY={'traps_no_more':.25,'spells_no_more':.25,'cursed_reversed_remedy':.5,'cursed_berserkers_pact':.5,
         'almighty':.1,'the_creator':.1,'dimensional_rift':.1,'dark_lotus':.1}
 BOOST_CAP=10.0
+# The last missing piece of a recipe that needs it (user, 2026-12-10: "make sure that barbarian's rage gains a lot of weight
+# if you own the other 2 relics in the fusion"): Barbarian's Rage, the shadow relic Gaia's Bulwark needed since Dec 10, weighs
+# x LAST_PIECE_BOOST more (on top of FUSION_PIECE_BOOST) once Earth Orb and Bedrock are both owned: offered in about 2 of 3
+# shadow relic offers instead of 1 in 8.
+LAST_PIECE={'cursed_barbarians_rage':'gaias_bulwark'}
+LAST_PIECE_BOOST=10.0
+def last_piece(key,run):
+ """Whether `key` is the only piece still missing from its LAST_PIECE recipe."""
+ import relic_fusions
+ fused=LAST_PIECE.get(key);owned=run.get('artifacts') or []
+ return bool(fused) and key not in owned and not relic_fusions.have(owned,fused) and all(p in owned for p in relic_fusions.RECIPES[fused] if p!=key)
 # Relics that name specific cards and do nothing without them (user, 2026-11-18): x NOT_OWNED in every offer while the
 # run's card pool lacks them. (names, how many different ones are needed). Archetype relics and relics that hand you the
 # card themselves (Final Hour, Level Up!, Metal Coating, Gadget Stronghold) are not listed.
@@ -248,6 +259,7 @@ def _offer_weights_one(options,run,favored=(),favor=1,prices=None,shop=False):
   base*=low_lp_factor(key,run)
   if skips.get(key,0)>0:base*=SKIPPED
   if early and prices.get(key,0)>gold+EARLY_SLACK:base*=PRICEY
+  if key in LAST_PIECE and last_piece(key,run):base*=LAST_PIECE_BOOST
   # Without deck multipliers there is nothing for plain relics to keep up with: they count 1 (theme chances, 2026-11-14).
   out[key]=(base,boost[key] if key in givers else 1.0,key in givers)
  return out
