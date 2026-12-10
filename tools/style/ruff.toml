@@ -1,0 +1,8 @@
+# Python formatting for the readable-code clean-up (docs/STYLE_GUIDE.md section 5). Developer tool only.
+line-length = 120
+target-version = "py311"
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"

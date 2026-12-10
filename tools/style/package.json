@@ -1,0 +1,10 @@
+{
+  "name": "ygo-style-tools",
+  "private": true,
+  "description": "Developer-only formatting and checking tools for the readable-code clean-up. Never shipped or imported by the game.",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "prettier": "3.10.2"
+  }
+}

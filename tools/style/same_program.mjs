@@ -1,0 +1,85 @@
+// Proves that a formatting change did not change the program (docs/STYLE_GUIDE.md section 8).
+//
+// For each file, the version at a git ref (HEAD by default) and the working copy are both minified with esbuild,
+// which drops comments and whitespace and prints quotes and parentheses its own way. A pure formatting change gives
+// byte-identical output. Python files go to same_program.py, which compares their syntax trees.
+//
+// Usage: node tools/style/same_program.mjs [--base <git ref>] <file> [<file> ...]
+// Exit code 1 if any file differs or fails to parse.
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { transformSync } from 'esbuild';
+
+const STYLE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(STYLE_DIR, '..', '..');
+
+function parseArguments(argv) {
+  const options = { base: 'HEAD', files: [] };
+  for (let index = 0; index < argv.length; index++) {
+    if (argv[index] === '--base') options.base = argv[++index];
+    else options.files.push(argv[index]);
+  }
+  return options;
+}
+
+function repoPath(file) {
+  return path.relative(REPO_ROOT, path.resolve(file)).split(path.sep).join('/');
+}
+
+function readAtRef(ref, file) {
+  return execFileSync('git', ['show', `${ref}:${repoPath(file)}`], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  });
+}
+
+function minify(source, file) {
+  const loader = file.endsWith('.css') ? 'css' : 'js';
+  return transformSync(source, { loader, minify: true, legalComments: 'none', charset: 'utf8' }).code;
+}
+
+function firstDifference(before, after) {
+  let index = 0;
+  while (index < before.length && before[index] === after[index]) index++;
+  const start = Math.max(0, index - 80);
+  return `\n    before: ${before.slice(start, index + 80)}\n    after:  ${after.slice(start, index + 80)}`;
+}
+
+function checkScriptOrStyle(base, file) {
+  const before = minify(readAtRef(base, file), file);
+  const after = minify(fs.readFileSync(file, 'utf8'), file);
+  return before === after ? null : `program changed${firstDifference(before, after)}`;
+}
+
+function checkPython(base, files) {
+  if (!files.length) return 0;
+  const python = path.join(STYLE_DIR, '.venv', 'Scripts', 'python.exe');
+  const result = spawnSync(python, [path.join(STYLE_DIR, 'same_program.py'), '--base', base, ...files], {
+    cwd: REPO_ROOT,
+    stdio: 'inherit',
+  });
+  return result.status ?? 1;
+}
+
+const { base, files } = parseArguments(process.argv.slice(2));
+const pythonFiles = files.filter((file) => file.endsWith('.py'));
+let failures = 0;
+for (const file of files.filter((name) => !name.endsWith('.py'))) {
+  let problem;
+  try {
+    problem = checkScriptOrStyle(base, file);
+  } catch (error) {
+    problem = `could not check: ${error.message.split('\n')[0]}`;
+  }
+  if (problem) {
+    failures++;
+    console.log(`DIFFERENT ${repoPath(file)}: ${problem}`);
+  }
+}
+const pythonStatus = checkPython(base, pythonFiles);
+const checked = files.length - pythonFiles.length;
+console.log(`${checked - failures}/${checked} JS/CSS files are the same program`);
+process.exit(failures || pythonStatus ? 1 : 0);
