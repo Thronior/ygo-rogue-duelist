@@ -17,7 +17,7 @@ REGULAR=[
 ('trap_weaver','Trap Weaver',80,'Trap Monsters you control gain 400 ATK/DEF.','Embodiment of Apophis'),
 ('twin_banner','Twin Banner',85,'While you control exactly 2 face-up monsters with different Types and no other monsters, they gain 200 ATK/DEF.','United We Stand'),
 ('quiet_library','Quiet Library',80,'Once per turn, at the start of your End Phase, if you did not declare an attack this turn, gain 250 LP.','Solemn Wishes'),
-('prospector_lens',"Prospector's Lens",80,'Each shop visit and reroll offers 1 additional ultra rare card in the general stock.','The Eye of Truth'),
+('prospector_lens',"Prospector's Lens",60,'Each shop visit and reroll offers 1 additional ultra rare card in the general stock.','The Eye of Truth'),
 # Muniqui's relic suggestions, reviewed with Thronior on 2026-10-28.
 ('battle_proficiency','Battle Proficiency',110,'Increase battle damage your opponent takes by 50% (rounded down).','Lightning Blade'),
 ('burn_proficiency','Burn Proficiency',100,'Increase effect damage you inflict to your opponent by 50% (rounded down).','Hinotama'),
