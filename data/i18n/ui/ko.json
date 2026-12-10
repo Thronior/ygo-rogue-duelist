@@ -6561,5 +6561,6 @@
  "Change mods folder…": "모드 폴더 변경…",
  "Default mods folder": "기본 모드 폴더",
  "Tournament Champion": "토너먼트 챔피언",
- "View bracket": "대진표 보기"
+ "View bracket": "대진표 보기",
+ "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.": "자신 필드의 땅 속성 몬스터의 공격력 / 수비력은 400 올린다. 자신 필드의 수비 표시 땅 속성 몬스터가 관련된 전투로 상대가 받는 전투 데미지는 배가 된다. 상대 필드의 공격 표시 몬스터는 가능하면 공격해야 한다. 1턴에 1번, 상대 배틀 페이즈 개시시에, 상대 필드의 수비 표시 몬스터 1장을 앞면 공격 표시로 할 수 있다."
 }

@@ -6506,5 +6506,6 @@
  "Change mods folder…": "Changer le dossier des mods…",
  "Default mods folder": "Dossier des mods par défaut",
  "Tournament Champion": "Champion du tournoi",
- "View bracket": "Voir le tableau"
+ "View bracket": "Voir le tableau",
+ "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.": "Les monstres TERRE que vous contrôlez gagnent 400 ATK/DEF. Tous les dommages de combat que subit votre adversaire lors de combats impliquant un monstre TERRE en Position de Défense que vous contrôlez sont doublés. Les monstres en Position d'Attaque contrôlés par votre adversaire doivent attaquer, si possible. Une fois par tour, au début de la Battle Phase de votre adversaire, vous pouvez changer 1 monstre en Position de Défense contrôlé par votre adversaire en Position d'Attaque face recto."
 }

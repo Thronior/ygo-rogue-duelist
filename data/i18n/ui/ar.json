@@ -5905,5 +5905,6 @@
  "After each victory, earn 6 additional coins for each monster in your GY.": "بعد كل انتصار، اربح 6 عملات معدنية إضافية لكل وحش في مقبرتك.",
  "Open mods folder": "فتح مجلد التعديلات",
  "Change mods folder…": "تغيير مجلد التعديلات…",
- "Default mods folder": "مجلد التعديلات الافتراضي"
+ "Default mods folder": "مجلد التعديلات الافتراضي",
+ "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.": "تكسب وحوش الأرض التي تتحكم فيها 400 هجوم/دفاع. يتضاعف أي ضرر معركة يتلقاه خصمك من المعارك التي يشارك فيها وحش أرض في وضع الدفاع تتحكم فيه. يجب على الوحوش في وضع الهجوم التي يتحكم فيها خصمك الهجوم إن أمكن. مرة واحدة في كل دور، في بداية مرحلة المعركة الخاصة بخصمك، يمكنك تغيير وحش واحد في وضع الدفاع يتحكم فيه خصمك إلى وضع الهجوم المكشوف."
 }

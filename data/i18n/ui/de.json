@@ -6472,5 +6472,6 @@
  "Change mods folder…": "Mod-Ordner ändern…",
  "Default mods folder": "Standard-Mod-Ordner",
  "Tournament Champion": "Turniersieger",
- "View bracket": "Turnierbaum ansehen"
+ "View bracket": "Turnierbaum ansehen",
+ "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.": "ERDE-Monster, die du kontrollierst, erhalten 400 ATK/DEF. Jeglicher Kampfschaden, den dein Gegner aus Kämpfen erhält, an denen ein ERDE-Monster in Verteidigungsposition beteiligt ist, das du kontrollierst, wird verdoppelt. Monster in Angriffsposition, die dein Gegner kontrolliert, müssen angreifen, falls möglich. Einmal pro Spielzug, zu Beginn der Battle Phase deines Gegners, kannst du 1 Monster in Verteidigungsposition, das dein Gegner kontrolliert, in offene Angriffsposition ändern."
 }

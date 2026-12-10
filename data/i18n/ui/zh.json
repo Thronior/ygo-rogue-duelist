@@ -6561,5 +6561,6 @@
  "Change mods folder…": "更改模组文件夹…",
  "Default mods folder": "默认模组文件夹",
  "Tournament Champion": "锦标赛冠军",
- "View bracket": "查看对阵表"
+ "View bracket": "查看对阵表",
+ "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.": "自己场上的地属性怪兽的攻击力·守备力上升400。自己场上的守备表示的地属性怪兽进行战斗让对方受到的战斗伤害变成2倍。对方场上的攻击表示怪兽可能的话必须作出攻击。1回合1次，对方战斗阶段开始时，可以让对方场上1只守备表示怪兽变成表侧攻击表示。"
 }

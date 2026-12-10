@@ -12,7 +12,7 @@ RELICS={'infernal_tithe':90,'infernal_recruiter':70,'vanguard_call':100,'inherit
 NEW={'dark_rulers_court':('horn','infernal_tithe','infernal_recruiter'),'banner_of_the_vanguard':('blade','vanguard_call'),
  'legacy_of_the_sword':('armory_aid','ultimate_armory','inherited_blade'),'heavenly_court':('halo','sanctuary_hymn','herald_of_heaven'),
  'dimensional_sovereign':('exile_standard','omni_banishment','ghost_destruction'),'inferno_crown':('ember','funeral_pyre'),
- 'maelstrom':('tide','riptide'),'cyclone_crown':('gale','tailwind'),'gaias_bulwark':('earth','bedrock'),'wildfire':('storm_core','ember')}
+ 'maelstrom':('tide','riptide'),'cyclone_crown':('gale','tailwind'),'gaias_bulwark':('earth','bedrock','cursed_barbarians_rage'),'wildfire':('storm_core','ember')}
 
 # 1. Relics, prices and recipes.
 for key,price in RELICS.items():

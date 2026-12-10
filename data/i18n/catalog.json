@@ -33616,5 +33616,11 @@
   "en": "Default mods folder",
   "kind": "exact",
   "ctx": "Dec 10, Mods window: the mods folder buttons"
+ },
+ {
+  "group": "relic",
+  "en": "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.",
+  "kind": "exact",
+  "ctx": "fused relic effect (gaias_bulwark), Dec 10: Barbarian's Rage joins the recipe"
  }
 ]
