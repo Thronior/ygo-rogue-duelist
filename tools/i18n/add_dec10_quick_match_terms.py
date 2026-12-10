@@ -30,6 +30,10 @@ TERMS = {
     'Waiting for the room…': (
         'Warte auf den Raum…', 'Esperando la sala…', 'En attente du salon…', 'In attesa della stanza…',
         'Aguardando a sala…', 'ルームを待っています…', '방을 기다리는 중…', '正在等待房间…', 'بانتظار الغرفة…'),
+    'Waiting for the other players…': (
+        'Warte auf die anderen Spieler…', 'Esperando a los demás jugadores…', 'En attente des autres joueurs…',
+        'In attesa degli altri giocatori…', 'Aguardando os outros jogadores…', '他のプレイヤーを待っています…',
+        '다른 플레이어를 기다리는 중…', '正在等待其他玩家…', 'بانتظار اللاعبين الآخرين…'),
     'Opening the room…': (
         'Raum wird eröffnet…', 'Abriendo la sala…', 'Ouverture du salon…', 'Apertura della stanza…',
         'Abrindo a sala…', 'ルームを作成しています…', '방을 여는 중…', '正在开设房间…', 'جارٍ فتح الغرفة…'),

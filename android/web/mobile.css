@@ -5082,3 +5082,15 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
 /* Device stats → Online (Discord Dec 9): one tile per online mode, no portrait. */
 .online-record-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.online-record small{font-size:12px;opacity:.8}
 .mod-boss-intro{position:absolute;z-index:4;left:50%;bottom:6%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;max-width:min(620px,90vw);text-align:center;pointer-events:none;animation:mod-boss-intro .45s ease-out both}.mod-boss-intro img{max-height:28vh;max-width:100%;object-fit:contain;filter:drop-shadow(0 0 18px #bcdff677)}.mod-boss-intro p{margin:0;font:italic clamp(15px,2.4vw,22px) Georgia;color:#fff;text-shadow:0 2px 8px #000}@keyframes mod-boss-intro{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}@media(prefers-reduced-motion:reduce){.mod-boss-intro{animation:none}}
+/* Quick Match (2026-12-10, quick-match.js): the searching window and the third button next to Host and Join. */
+.quick-match{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:min(380px,80vw);text-align:center}.quick-match p{margin:0}
+.quick-match-status{font-size:20px;font-weight:bold;color:#fff}.quick-match-time{font-variant-numeric:tabular-nums;color:#bcdff6;min-height:1.2em}.quick-match-note{color:#bcdff6;min-height:1.2em}
+.quick-match-hint{font-size:12px;opacity:.75;max-width:360px}
+.quick-match-spinner{display:flex;gap:8px;height:18px;align-items:center}.quick-match-spinner i{width:12px;height:12px;border-radius:50%;background:#bcdff6;animation:quick-match-dot 1.2s ease-in-out infinite}.quick-match-spinner i:nth-child(2){animation-delay:.2s}.quick-match-spinner i:nth-child(3){animation-delay:.4s}
+@keyframes quick-match-dot{0%,80%,100%{opacity:.25;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}@media(prefers-reduced-motion:reduce){.quick-match-spinner i{animation:none;opacity:.7}}
+.quick-match-players{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.quick-match-players:empty{display:none}
+.quick-match-players li{display:flex;flex-direction:column;align-items:center;gap:2px;width:96px;padding:6px;border:2px solid #91b6ba;border-radius:10px;background:#102832bb}.quick-match-players li.quick-match-you{border-color:#bcdff6}
+.quick-match-players img{width:72px;height:72px;object-fit:contain}.quick-match-players strong{font-size:13px;overflow-wrap:anywhere}.quick-match-players small{font-size:11px;color:#bcdff6}
+.quick-match[data-state="found"] .quick-match-players li{animation:quick-match-in .35s ease-out both}@keyframes quick-match-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.quick-match-buttons{display:flex;gap:10px;justify-content:center}.quick-match-buttons button{min-width:120px;min-height:40px}
+.collector-home .quick-match-button{grid-column:1/-1}

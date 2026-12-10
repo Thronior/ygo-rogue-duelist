@@ -33466,5 +33466,137 @@
   "en": "Page",
   "kind": "exact",
   "ctx": "Controller button legend (a short label next to the button icons)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Searching for players…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody found yet. Still searching…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Match found!",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Waiting for the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Opening the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Joining the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The other player left. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Connection lost. Reconnecting…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody came to the room. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be joined. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody found in 10 minutes. Try again, or host a room for others to join.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match is busy right now. Try again in a minute.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match was opened somewhere else.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be opened. Try again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be joined. Try again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match is not available right now.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Search again",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Easy only meets Easy. Otherwise the room plays the lower of both LVLs.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "No relics and Starter relics are on only if every player ticked them.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Waiting for the other players…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
  }
 ]
