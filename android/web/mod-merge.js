@@ -73,7 +73,21 @@ const RARITY_SLOT=rarity=>/^common$/i.test(rarity||'Common')?'common':'rare';
 // Rarities a mod names beyond Common and Rare (Super, Ultra, Secret, Starlight...): "mod_rarity" {id: name} gives the
 // pack opening its label and look (pack-opening.js shineOf). Rare-slot cards a mod adds also shine as Rare
 // (rare_display), which mod cards never did (user, Dec 10: "add more rarity options to packs").
-const markRarity=(pack,id,rarity)=>{if(rarity&&!/^(common|rare)$/i.test(rarity))pack.mod_rarity={...(pack.mod_rarity||{}),[String(id)]:String(rarity)}};
+// The rarity also sets how often the card is pulled (user, Dec 10: "the rarities should also change how likely they are
+// to be pulled"): its weight in the pack's rarity_weights (card_rarity.choose, shown by pack_odds.py) against a Rare's 1,
+// unless the mod set that card's weight itself. Unlisted names go by their kind. The Mod Maker shows the same table
+// (mod-maker/pack-pick.js RARITY_ODDS).
+export const RARITY_ODDS={'Super Rare':0.5,'Super Parallel Rare':0.4,'Ultra Rare':0.25,'Ultra Parallel Rare':0.2,'Ultimate Rare':0.15,
+ 'Gold Rare':0.2,'Platinum Rare':0.12,'Secret Rare':0.1,'Prismatic Secret Rare':0.08,"Collector's Rare":0.06,'Quarter Century Secret Rare':0.05,
+ 'Ghost Rare':0.04,'Starlight Rare':0.025};
+export const rarityOdds=name=>{const key=Object.keys(RARITY_ODDS).find(k=>k.toLowerCase()===String(name).trim().toLowerCase());
+ return key?RARITY_ODDS[key]:/secret|ghost|starlight|collector|prismatic/i.test(name)?0.1:/ultra|ultimate|gold|platinum/i.test(name)?0.25:/super/i.test(name)?0.5:1};
+const markRarity=(pack,id,rarity)=>{
+ if(!rarity||/^(common|rare)$/i.test(rarity))return;
+ pack.mod_rarity={...(pack.mod_rarity||{}),[String(id)]:String(rarity)};
+ const weights=pack.rarity_weights||{};
+ if(!(String(id) in weights))pack.rarity_weights={...weights,[String(id)]:rarityOdds(rarity)};
+};
 const showRare=(pack,id)=>{pack.rare_display=pack.rare_display||[];if(!pack.rare_display.includes(id))pack.rare_display.push(id)};
 function addToPack(pack,id,rarity='Common'){
  const slot=RARITY_SLOT(rarity);

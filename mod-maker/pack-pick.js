@@ -11,9 +11,16 @@ import {gameURL} from './test-in-game.js';
 // Every rarity a card can have in a pack (user, Dec 10: "add more rarity options to packs"). Common cards come from the
 // pack's common slot, all others from its rare slot; the name is the card's label when the pack opens, and its kind
 // the look: Super, Ultra (also Ultimate, Gold, Platinum) or Secret (also Ghost, Starlight, Collector's, Quarter
-// Century) shine (android/web/pack-opening.js shineOf).
-export const RARITIES=['Common','Rare','Super Rare','Super Parallel Rare','Ultra Rare','Ultra Parallel Rare','Ultimate Rare','Gold Rare',
- 'Platinum Rare','Secret Rare','Prismatic Secret Rare','Ghost Rare','Starlight Rare',"Collector's Rare",'Quarter Century Secret Rare'];
+// Century) shine (android/web/ultra-rarity.js shineOf). Rarer kinds are also pulled less often: RARITY_ODDS is each
+// one's chance against a Rare's (user, Dec 10), the game's own table (android/web/mod-merge.js RARITY_ODDS).
+export const RARITIES=['Common','Rare','Super Rare','Super Parallel Rare','Ultra Rare','Ultra Parallel Rare','Gold Rare','Ultimate Rare',
+ 'Platinum Rare','Secret Rare','Prismatic Secret Rare',"Collector's Rare",'Quarter Century Secret Rare','Ghost Rare','Starlight Rare'];   // most to least likely
+export const RARITY_ODDS={'Super Rare':0.5,'Super Parallel Rare':0.4,'Ultra Rare':0.25,'Ultra Parallel Rare':0.2,'Ultimate Rare':0.15,
+ 'Gold Rare':0.2,'Platinum Rare':0.12,'Secret Rare':0.1,'Prismatic Secret Rare':0.08,"Collector's Rare":0.06,'Quarter Century Secret Rare':0.05,
+ 'Ghost Rare':0.04,'Starlight Rare':0.025};
+// A menu entry: the name and, above Rare, its chance against a Rare's ("Ghost Rare · 4%").
+export const rarityOption=r=>el('option',{value:r,text:RARITY_ODDS[r]?`${r} · ${+(RARITY_ODDS[r]*100).toFixed(1)}%`:r});
+export const RARITY_ODDS_HINT='The % is how likely the card is to be pulled compared with a Rare card of the pack (100%). Common cards come from the common slots.';
 const modPacks=()=>(project.files['packs.json']?.add||[]).filter(p=>p.id);
 // Every pack a card can go in: [{id, name, mod}].
 export const packList=()=>[...game.packs.map(p=>({id:p.id,name:p.name})),...modPacks().map(p=>({id:p.id,name:p.name||p.id,mod:true}))];
@@ -44,7 +51,7 @@ export async function pickPacks({title,multi=false,exclude=[],confirm,rarity=fal
    return tile}));
  }
  const search=el('input',{type:'search',placeholder:'Search packs','aria-label':'Search packs'});search.oninput=()=>{state.q=search.value;draw()};
- const pickRarity=el('select',{'aria-label':'Rarity'},...RARITIES.map(r=>el('option',{value:r,text:r})));pickRarity.onchange=()=>{state.rarity=pickRarity.value};
+ const pickRarity=el('select',{'aria-label':'Rarity'},...RARITIES.map(rarityOption));pickRarity.onchange=()=>{state.rarity=pickRarity.value};
  draw();
  setTimeout(update,0);
  const answer=await ask({title,icon:'pack',text:[
@@ -63,11 +70,12 @@ export function cardPacksField(card,rerender,changed){
  const rows=entries();
  if(!rows.length)box.append(el('p',{class:'muted',text:'In no pack yet. Packs list the cards a duelist can open.'}));
  rows.forEach((entry,i)=>{
-  const r=el('select',{'aria-label':'Rarity'},...RARITIES.map(x=>el('option',{value:x,text:x})));r.value=entry.rarity||'Common';
+  const r=el('select',{'aria-label':'Rarity'},...RARITIES.map(rarityOption));r.value=entry.rarity||'Common';
   r.onchange=()=>{const list=entries();list[i]={...list[i],rarity:r.value};if(r.value==='Common')delete list[i].rarity;save(list)};
   box.append(el('div',{class:'card-pack-row'},packThumb(entry.pack),el('span',{class:'card-pack-name',text:entry.pack?`${packName(entry.pack)} (${entry.pack})`:'No pack chosen'}),r,
    el('button',{type:'button',class:'danger',title:'Take it out of this pack',onclick:()=>save(entries().filter((_,j)=>j!==i))},el('span',{text:'×'}))));
  });
+ if(rows.some(e=>e.rarity&&e.rarity!=='Common'))box.append(el('small',{class:'hint',text:RARITY_ODDS_HINT}));
  box.append(el('button',{type:'button',class:'add',onclick:async()=>{
   const got=await pickPacks({title:'Put the card in packs',multi:true,rarity:true,confirm:'Put it in these packs',exclude:entries().map(e=>e.pack)});
   if(!got)return;
