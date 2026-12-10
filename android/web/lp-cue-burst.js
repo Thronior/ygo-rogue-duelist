@@ -22,12 +22,13 @@ export function compactLifeBursts(cues,limit=LP_BURST_LIMIT){
    if(!p)players.set(c.player,p={start:Number(c.before)||0,gain:0,loss:0,gains:0,losses:0,costOnly:true,direct:false});
    const amount=Number(c.amount)||0;
    if(amount>0){p.gain+=amount;p.gains++}
-   else if(amount<0){p.loss-=amount;p.losses++;if(!c.cost)p.costOnly=false;if(c.directDamage)p.direct=true}
+   else if(amount<0){p.loss-=amount;p.losses++;if(!c.cost)p.costOnly=false;if(c.directDamage)p.direct=true;if(c.survived)p.survived=true}
   }
   for(const [player,p] of players){
    if(p.gain)out.push({kind:'lp',player,amount:p.gain,before:p.start,burst:p.gains});
    // The loss plays after the gain, from the LP the gain reached, so a lethal total still reads as lethal.
-   if(p.loss)out.push({kind:'lp',player,amount:-p.loss,before:p.start+p.gain,cost:p.costOnly,directDamage:p.direct,burst:p.losses});
+   // A blow survived at 0 LP (Phoenix Feather, duel.js zeroBlows) keeps its mark: no KO or finisher for the total either.
+   if(p.loss)out.push({kind:'lp',player,amount:-p.loss,before:p.start+p.gain,cost:p.costOnly,directDamage:p.direct,burst:p.losses,...p.survived?{survived:true}:{}});
   }
  }
  return out;

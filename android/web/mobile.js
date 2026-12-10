@@ -2543,15 +2543,16 @@ async function playChainCue(cue,{field,owner,motion}){
 // LP change: floating amount sized by the amount, life-bar flash and a glow at that player's side. Never
 // blocks. From 1000 damage the board shakes, harder for bigger blows; exact lethal (lethal: played by the
 // lethal-hit cue) is a clean blade cut instead. A blow that takes the opponent's last LP starts a finisher
-// (juice.js), which finishDuelAnimations waits for.
+// (juice.js), which finishDuelAnimations waits for. A blow the player survives at 0 LP (cue.survived: Phoenix Feather gave
+// LP back right after it, duel.js zeroBlows) is an ordinary hit: no KO portrait, no finisher (flag Dec 10, 783c080d).
 function playLifeCue(cue,{field,owner,motion,lethal=false}){
- const damage=cue.amount<0?-cue.amount:0,tier=damage?juice.damageTier(damage):0,perfect=lethal||cue.player===1&&damage>0&&damage===cue.before;
+ const damage=cue.amount<0?-cue.amount:0,tier=damage?juice.damageTier(damage):0,perfect=lethal||cue.player===1&&damage>0&&damage===cue.before&&!cue.survived;
  const el=document.createElement('div');el.className='float-lp '+(cue.player?'enemy ':'')+(cue.amount>0?'heal':'');el.textContent=cue.amount<0?'-'+statText(-cue.amount):(cue.amount>0?'+':'')+cue.amount;juice.scaleNumber(el,Math.abs(cue.amount),cue.amount>0);
  pulseDuelLP(cue.player,owner);duelSfx.cue(cue);
  const life=document.querySelector(cue.player===1?'.lpbar .life.enemy':'.lpbar .life:not(.enemy)');
  if(life&&!motion.reduced)trackMotion(owner,lifeImpact(life,field,{player:cue.player,heal:cue.amount>0,heavy:lethal||!!cue.directDamage||cue.amount<=-2000,lite:motion.lite||!!cue.cost&&!lethal}));
  if(tier>=3&&!perfect&&!compatibilityEnabled()&&!motion.reduced&&!motion.lite){const impacts=shakeBoard({strength:[5,8,11][tier-3],duration:wallMs([300,380,480][tier-3])});trackDuelAnimation(owner,Promise.all(impacts.map(a=>animationSettled(a))).then(()=>impacts.forEach(a=>a.cancel())))}
- if(damage&&!cue.cost)juice.hit(cue.player,damage,cue.before);else if(cue.amount>0)juice.heal(cue.player,cue.amount);
+ if(damage&&!cue.cost)juice.hit(cue.player,damage,cue.before,!!cue.survived);else if(cue.amount>0)juice.heal(cue.player,cue.amount);
  const r=pageRect(field),nearby=document.querySelectorAll('.float-lp'+(cue.player?'.enemy':':not(.enemy)')).length,lane=nearby%3,delay=lane*100+Math.random()*70;
  Object.assign(el.style,{position:'fixed',left:r.left+r.width*(.40+lane*.10+(Math.random()-.5)*.025)+'px',top:r.top+r.height*(cue.player?.23:.68)+(Math.random()-.5)*18+'px',zIndex:250,animationDelay:delay+'ms',animationFillMode:'both'});
  document.body.append(el);trackDuelAnimation(owner,duelDelay(1800+delay).then(()=>el.remove()));

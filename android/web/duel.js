@@ -69,7 +69,7 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.SHUFFLE_SET_CARD)for(const c of m.cards||[]){memory.delete(key(c.from));memory.delete(key(c.to));}
   }
  }
- start(...args){this.selfReturns=null;this.metalmorphShields=null;this.effectShieldUsed=new Map();this.solvingMoves=null;this.ritualScarSummons=0;this.finalCountdowns=[];this.normalSummonTurn=null;this.ordealKnown=[[],[]];this.handSeen=null;this.handNameGuesses=0;this.misprintedHandStats=[new Map(),new Map()];this.misprintedHands=[new Set(),new Set()];this.cancelledAttacks=new Map();this.tributeSets=new Set();this.releasedForSet=[0,0];this.piercingTurn={};this.piercingCards=new Map();this.feedbackStats=new Map();this.orDealGuesses=0;this.hiddenAttackGuesses=[0,0];this.reasoningSeed=Number(args[5])>>>0;this.questionGuesses=0;this.summoningPlayer=null;this.expertTarget=null;this.attackLocks=new Map();this.cardTargets=new Map();this.limiterDoom=new Set();this.cardTurnCounts=new Map();this.activationCounts=new Map();this.disabledField=0;this.trapMonsterZones=[new Map(),new Map()];this.declaredRaces=new Map();this.rebornMonsters=new Map();this.summonedMonsters=new Map();this.specialMonsters=new Map();this.resolvingChain=0;this.fieldKnowledge=new FieldKnowledge();this.exodiaPlan=[false,false];this.fieldToGraveTurn=[0,0];this.aiModifiers=JSON.parse(String(args[8]||'').match(/^-- SHADOW_RUN_AI (.+)$/m)?.[1]||'{}');this.fusionSupport={};this.fusionMaterialCandidates=[];this.fusionMaterialCandidateKeys=new Set();this.pendingSummons=[];this.events=[];this.visuals=[];this.selectionHint=null;this.peak={peak_attack:0,peak_defense:0,peak_field:0,turns:0};this.sleeveMetrics=null;this.effect=null;this.materialSubject=null;this.attacker=null;this.chainDepth=0;this.battleOpen=false;this.chainedSinceAttack=false;this.activeChain=[];this.effectTargets=[];this.battleProtected=[false,false];this.attackCard=null;this.attackTarget=null;this.inDamageStep=false;this.lastSummoned=[];this.revealedHands=[{},{}];this.resolutionSource=0;
+ start(...args){this.selfReturns=null;this.zeroBlows=null;this.metalmorphShields=null;this.effectShieldUsed=new Map();this.solvingMoves=null;this.ritualScarSummons=0;this.finalCountdowns=[];this.normalSummonTurn=null;this.ordealKnown=[[],[]];this.handSeen=null;this.handNameGuesses=0;this.misprintedHandStats=[new Map(),new Map()];this.misprintedHands=[new Set(),new Set()];this.cancelledAttacks=new Map();this.tributeSets=new Set();this.releasedForSet=[0,0];this.piercingTurn={};this.piercingCards=new Map();this.feedbackStats=new Map();this.orDealGuesses=0;this.hiddenAttackGuesses=[0,0];this.reasoningSeed=Number(args[5])>>>0;this.questionGuesses=0;this.summoningPlayer=null;this.expertTarget=null;this.attackLocks=new Map();this.cardTargets=new Map();this.limiterDoom=new Set();this.cardTurnCounts=new Map();this.activationCounts=new Map();this.disabledField=0;this.trapMonsterZones=[new Map(),new Map()];this.declaredRaces=new Map();this.rebornMonsters=new Map();this.summonedMonsters=new Map();this.specialMonsters=new Map();this.resolvingChain=0;this.fieldKnowledge=new FieldKnowledge();this.exodiaPlan=[false,false];this.fieldToGraveTurn=[0,0];this.aiModifiers=JSON.parse(String(args[8]||'').match(/^-- SHADOW_RUN_AI (.+)$/m)?.[1]||'{}');this.fusionSupport={};this.fusionMaterialCandidates=[];this.fusionMaterialCandidateKeys=new Set();this.pendingSummons=[];this.events=[];this.visuals=[];this.selectionHint=null;this.peak={peak_attack:0,peak_defense:0,peak_field:0,turns:0};this.sleeveMetrics=null;this.effect=null;this.materialSubject=null;this.attacker=null;this.chainDepth=0;this.battleOpen=false;this.chainedSinceAttack=false;this.activeChain=[];this.effectTargets=[];this.battleProtected=[false,false];this.attackCard=null;this.attackTarget=null;this.inDamageStep=false;this.lastSummoned=[];this.revealedHands=[{},{}];this.resolutionSource=0;
   // Secret (time-wizard-growth.js): only for human seats (humanSeats) holding a Time Wizard; recorded with the duel.
   if(this.humanSeats?.length)args[8]=withGrowth(args[8],args,this.humanSeats,this.data);
   return super.start(...args)}
@@ -359,6 +359,10 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.HINT&&m.hint_type===3)this.selectionHint=Number(m.hint);
   // Card sleeve feats (sleeve-metrics.js), read before this damage lowers the LP.
   observeSleeveMessage(this,m);
+  // flag Dec 10 (783c080d): a blow that takes a player to 0 LP. Phoenix Feather (the CPU's copy through Relic Mirror, too)
+  // gives 1000 LP back right after it, so that blow ended nothing: when the LP comes back (end of this handler), its
+  // exact_lethal / overkill records and its lethal-hit cue are taken back and its LP cue is marked survived (no KO, no banner).
+  const blowToZero=m.type===M.DAMAGE&&m.amount>0&&this.lp[m.player]>0&&m.amount>=this.lp[m.player],blowEvents=this.events.length,blowVisuals=this.visuals.length;
   // How far the final blow went past the opponent's remaining LP (Overkill Bounty, approved_relics.rewards).
   if(m.type===M.DAMAGE&&m.player===1&&this.lp[1]>0&&m.amount>this.lp[1])this.events.push({kind:'overkill',amount:m.amount-this.lp[1]});
   if(m.type===M.DAMAGE&&m.player===1&&m.amount>0&&m.amount===this.lp[1]){this.events.push({kind:'exact_lethal'});this.visuals.push({kind:'lethal-hit',player:m.player});}
@@ -403,6 +407,15 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.RECOVER&&m.player===0)add('recover',{amount:m.amount});
   if(m.type===M.DRAW&&m.player===0)add('draw',{amount:m.drawn?.length??m.cards?.length??m.count??1});
   if(m.type===M.SET&&m.controller===0)add('set',{card:m.code});
+  if(blowToZero)(this.zeroBlows??=[null,null])[m.player]={events:this.events.slice(blowEvents).filter(x=>x.kind==='exact_lethal'||x.kind==='overkill'),visuals:this.visuals.slice(blowVisuals).filter(v=>v.kind==='lethal-hit'||v.kind==='lp')};
+  // That player is back above 0 LP (Phoenix Feather's Duel.SetLP, or any gain at 0): the blow did not end the duel.
+  // this.lp is still the LP before this message here (engine.advance applies it after onMessage).
+  const blow=this.zeroBlows?.[m.player];
+  if(blow&&this.lp[m.player]<=0&&(m.type===M.LPUPDATE&&m.lp>0||m.type===M.RECOVER&&m.amount>0)){
+   this.zeroBlows[m.player]=null;
+   for(const x of blow.events){const i=this.events.indexOf(x);if(i>=0)this.events.splice(i,1)}
+   for(const v of blow.visuals){if(v.kind==='lp')v.survived=true;else{const i=this.visuals.indexOf(v);if(i>=0)this.visuals.splice(i,1)}}
+  }
  }
  snapshot(){const s=super.snapshot();s.effectTargets=(this.effectTargets||[]).map(t=>({...t}));
   // players[p].locked: that player's locked zones as bits, Monster Zones 0-4 and Spell & Trap Zones 8-13 (mobile.js zone()).

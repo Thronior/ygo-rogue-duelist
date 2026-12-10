@@ -32,13 +32,24 @@ let dialogFn=null,contentRef=null,modal=null,state=null,bound=false,sending=fals
 export function initSurvey50k(dialog,content,{unmodded:check}={}){
  dialogFn=dialog;contentRef=content;if(check)unmoddedFn=check;
  if(!bound){bound=true;modal=document.querySelector('#modal');modal?.addEventListener('click',onClick);modal?.addEventListener('input',onInput);modal?.addEventListener('close',onClose);void flush()}
+ syncSurveyBell50k();
 }
 export const surveyDone=()=>!!read(DONE);
 let unmoddedFn=null;
 const unmodded=()=>{try{return unmoddedFn?unmoddedFn()!==false:true}catch{return true}};
+// Set true in the release that closes the survey (with the stats Worker's SURVEY_50K_CLOSED): no popup, no bell card,
+// no bell dot. Local QA can preview that with globalThis.YGO_SURVEY_50K_CLOSED.
+const SURVEY_50K_CLOSED=false;
+const closed=()=>SURVEY_50K_CLOSED||globalThis.YGO_SURVEY_50K_CLOSED===true;
+// Offered to this player: open, not sent from this device, the content loaded and no game-changing mods on.
+export const surveyOpen50k=()=>!closed()&&!surveyDone()&&!!contentRef&&unmodded();
+// A small red dot on the main menu's bell while the survey is offered (user, 2026-12-10: "Just put a little notification
+// circle on the bell if the survey wasn't taken yet"). A class on the button (mobile.css .has-survey::after), set on each
+// main menu (initSurvey50k) and when the survey is sent: nothing runs per frame.
+export function syncSurveyBell50k(){document.querySelector?.('.title .patch-notes-button')?.classList.toggle('has-survey',surveyOpen50k())}
 // The card at the top of the bell window, until the survey is sent.
 export function surveyBanner50k(){
- if(surveyDone()||!contentRef||!unmodded())return '';
+ if(!surveyOpen50k())return '';
  const started=read(DRAFT)?.step>1;
  return `<div class="survey-banner"><div><h3>50K player survey</h3><p>Tell me your favourite characters, opponents and relics, and what to add next.</p></div><button class="primary" data-survey="start50k">${started?'Continue survey':'Take survey now'}</button></div>`;
 }
@@ -51,7 +62,7 @@ let retryCanShow=null;
 export function queueSurvey50k(canShow){retryCanShow=canShow}
 export function maybeShowSurvey50k(canShow){
  retryCanShow=canShow;
- if(!dialogFn||!contentRef||read(SEEN)||surveyDone()||!unmodded()||!canShow())return false;
+ if(!dialogFn||read(SEEN)||!surveyOpen50k()||!canShow())return false;
  open(0);return true;
 }
 function onClose(){
@@ -163,7 +174,7 @@ function onClick(e){
 function submit(){
  const answers=Object.fromEntries(questions().map(q=>[q.id,state.answers[q.id]?.name||'']));
  const row={survey:SURVEY_ID,id:crypto.randomUUID?.()||String(Date.now())+Math.random().toString(16).slice(2),country:state.country||'',countryName:state.country?countryName(state.country):'',answers,wish:(state.wish||'').trim().slice(0,1000)};
- write(OUTBOX,row);write(DONE,1);write(DRAFT,null);state.step=THANKS;render();void flush();
+ write(OUTBOX,row);write(DONE,1);write(DRAFT,null);syncSurveyBell50k();state.step=THANKS;render();void flush();
 }
 async function flush(){
  const row=read(OUTBOX);if(!row||sending)return;sending=true;
