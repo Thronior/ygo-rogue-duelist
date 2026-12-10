@@ -12,10 +12,10 @@ export function deckRewardRarities(source, card = () => null) {
         count,
         score:
           (isUltra(id) ? 1000000 : 0) +
-          (printed.some((s) => s.rarity === 'Ultra Rare') ? 100000 : 0) +
-          (printed.some((s) => s.rarity === 'Rare' || s.rarity === 'Super Rare') ? 10000 : 0) +
+          (printed.some(s => s.rarity === 'Ultra Rare') ? 100000 : 0) +
+          (printed.some(s => s.rarity === 'Rare' || s.rarity === 'Super Rare') ? 10000 : 0) +
           Math.max(0, c?.attack || c?.data?.attack || 0) +
-          Math.max(0, c?.level || 0) * 100,
+          Math.max(0, c?.level || 0) * 100
       };
     })
     .sort((a, b) => b.score - a.score || a.id - b.id);
@@ -34,8 +34,8 @@ export function deckRewardRarities(source, card = () => null) {
   const n = (source || []).length,
     ultras = pick(entries, Math.round(n / 8)),
     rares = pick(
-      entries.filter((e) => !ultras.has(e.id)),
+      entries.filter(e => !ultras.has(e.id)),
       Math.round(n / 4)
     );
-  return new Map(entries.map((e) => [e.id, ultras.has(e.id) ? 'ultra' : rares.has(e.id) ? 'rare' : 'common']));
+  return new Map(entries.map(e => [e.id, ultras.has(e.id) ? 'ultra' : rares.has(e.id) ? 'rare' : 'common']));
 }

@@ -5,7 +5,7 @@ export function alternateUnlocked(profile, character) {
     !!profile.variants_unlocked ||
     (profile.character_levels?.[character] ?? -1) >= 2 ||
     (profile.run_history || []).some(
-      (r) => r.character === character && r.challenge_level === -1 && r.result === 'complete' && r.round >= 9
+      r => r.character === character && r.challenge_level === -1 && r.result === 'complete' && r.round >= 9
     )
   );
 }
@@ -18,7 +18,7 @@ export function sharedStart(profile) {
     .filter(Number.isFinite);
   let best = 0;
   // User, 2026-11-30: beating Level X with 3 characters unlocks Level X+1 for everyone, still capped at 5.
-  for (let x = 0; x <= 5; x++) if (levels.filter((l) => l >= x).length >= 3) best = x + 1;
+  for (let x = 0; x <= 5; x++) if (levels.filter(l => l >= x).length >= 3) best = x + 1;
   return Math.min(5, best);
 }
 // The highest Level 3 different characters have beaten (-1 if none): the level the menu's note names.
@@ -27,7 +27,7 @@ export function sharedBeaten(profile) {
     .map(Number)
     .filter(Number.isFinite);
   let best = -1;
-  for (let x = 0; x <= 6; x++) if (levels.filter((l) => l >= x).length >= 3) best = x;
+  for (let x = 0; x <= 6; x++) if (levels.filter(l => l >= x).length >= 3) best = x;
   return best;
 }
 // The top level is the last level text: 6, or more when a mod adds levels (challenge-level.js levelText, mod-loader.js).
@@ -47,7 +47,7 @@ export function rememberedLevel(profile, character) {
 export function hasReliclessClear(profile, character) {
   if (profile.testing_all_clears) return true;
   return (profile.run_history || []).some(
-    (r) =>
+    r =>
       Number(r.character) === Number(character) && r.challenge_level === -1 && r.result === 'complete' && r.round >= 9
   );
 }

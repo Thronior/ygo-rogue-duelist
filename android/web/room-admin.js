@@ -5,11 +5,11 @@ export const ADMIN_EMOTES = ['❤️', '😜', '🍆'];
 const DUEL_KINDS = new Set(['damage', 'heal', 'set-lp', 'hand']);
 const SHOW_KINDS = new Set(['text', 'emote']);
 const RUN_KINDS = new Set(['coins', 'run-lp', 'relic-add', 'relic-remove', 'curse-add', 'curse-remove', 'pool']);
-export const isDuelAdmin = (a) => DUEL_KINDS.has(a?.kind);
-export const isShowAdmin = (a) => SHOW_KINDS.has(a?.kind);
-export const isRunAdmin = (a) => RUN_KINDS.has(a?.kind);
+export const isDuelAdmin = a => DUEL_KINDS.has(a?.kind);
+export const isShowAdmin = a => SHOW_KINDS.has(a?.kind);
+export const isRunAdmin = a => RUN_KINDS.has(a?.kind);
 const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
-const key = (v) => typeof v === 'string' && /^[a-z0-9_]{1,64}$/.test(v);
+const key = v => typeof v === 'string' && /^[a-z0-9_]{1,64}$/.test(v);
 // Returns a clean copy of a valid action, or throws. `id` lets the host report back which action it applied.
 export function adminAction(a) {
   if (!a || typeof a !== 'object' || Array.isArray(a)) throw Error('Missing action.');

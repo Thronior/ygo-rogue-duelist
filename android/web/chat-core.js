@@ -27,18 +27,18 @@ export function cleanChat(value, max = CHAT_MAX) {
     .trim();
   return Array.from(text).slice(0, max).join('').trim();
 }
-export const cleanName = (value) => cleanChat(value, CHAT_NAME_MAX);
-export const validChatId = (id) => typeof id === 'string' && ID.test(id);
+export const cleanName = value => cleanChat(value, CHAT_NAME_MAX);
+export const validChatId = id => typeof id === 'string' && ID.test(id);
 // Spectator chat (user, 2026-12-08). A room hub numbers its spectators 1..WATCH_MAX (multiplayer/cloudflare/hub.mjs)
 // and sends a spectator's line with `watch: number` instead of `seat`. Inside the chat a spectator is the sender
 // SPECTATOR_SEAT + number (101..108), so player seats (0-3) and spectators never collide; mute and dedupe work alike.
 export const SPECTATOR_SEAT = 100,
   WATCH_MAX = 8;
-export const spectatorSeat = (n) => (Number.isInteger(n) && n >= 1 && n <= WATCH_MAX ? SPECTATOR_SEAT + n : null);
-export const isSpectatorSeat = (seat) =>
+export const spectatorSeat = n => (Number.isInteger(n) && n >= 1 && n <= WATCH_MAX ? SPECTATOR_SEAT + n : null);
+export const isSpectatorSeat = seat =>
   Number.isInteger(seat) && seat > SPECTATOR_SEAT && seat <= SPECTATOR_SEAT + WATCH_MAX;
-export const spectatorNumber = (seat) => (isSpectatorSeat(seat) ? seat - SPECTATOR_SEAT : null);
-export const validSender = (seat) => (Number.isInteger(seat) && seat >= 0 && seat <= 3) || isSpectatorSeat(seat);
+export const spectatorNumber = seat => (isSpectatorSeat(seat) ? seat - SPECTATOR_SEAT : null);
+export const validSender = seat => (Number.isInteger(seat) && seat >= 0 && seat <= 3) || isSpectatorSeat(seat);
 // The sender of a line from a room hub: a player's seat, or a spectator (never both). The hub sets these from the
 // socket; anything else is no sender at all.
 export function hubChatSender(m) {
@@ -111,13 +111,13 @@ export class ChatLog {
     this.muted = new Set();
   }
   has(id, seat) {
-    return this.items.some((m) => m.id === id && m.seat === seat);
+    return this.items.some(m => m.id === id && m.seat === seat);
   }
   add({ id, seat, text, at = Date.now(), mine = false, pending = false, team = false }) {
     if (!validChatId(id) || !validSender(seat)) return null;
     const clean = cleanChat(text);
     if (!clean) return null;
-    const known = this.items.find((m) => m.id === id && m.seat === seat);
+    const known = this.items.find(m => m.id === id && m.seat === seat);
     if (known) {
       if (known.pending && !pending) known.pending = false;
       return null;
@@ -130,7 +130,7 @@ export class ChatLog {
       text: clean,
       at: Number.isFinite(at) ? at : Date.now(),
       pending: !!pending,
-      ...(team === true ? { team: true } : {}),
+      ...(team === true ? { team: true } : {})
     };
     this.items.push(item);
     this.items.sort((a, b) => a.at - b.at);
@@ -140,7 +140,7 @@ export class ChatLog {
   mute(seat) {
     if (Number.isInteger(seat)) {
       this.muted.add(seat);
-      this.items = this.items.filter((m) => m.mine || m.seat !== seat);
+      this.items = this.items.filter(m => m.mine || m.seat !== seat);
     }
   }
   unmute(seat) {
@@ -186,8 +186,8 @@ export function chatReportRecord(build = '') {
       start: [[], [], 0, 0, 0, 0, [], [], '', 0, 0],
       responses: [],
       ended: false,
-      chatReport: true,
+      chatReport: true
     },
-    description: 'Online chat report',
+    description: 'Online chat report'
   };
 }

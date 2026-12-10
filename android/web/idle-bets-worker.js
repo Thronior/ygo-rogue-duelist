@@ -23,7 +23,7 @@ async function init({ cards, deckList, data, scripts }) {
     get(target, name) {
       if (typeof name !== 'string' || name in target || !/^c\d+\.lua$/.test(name)) return target[name];
       return missingScript(target, name);
-    },
+    }
   });
 }
 onmessage = async ({ data: m }) => {

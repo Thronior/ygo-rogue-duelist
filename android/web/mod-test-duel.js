@@ -8,42 +8,75 @@
 //   Discord, Dec 10: "an option to put a card you want in the deck to check search effects"); the random monsters
 //   make up the rest of 40;
 //   fill: hands get random Level 4 monsters up to 5 cards ("Skip setup" in the Maker).
-const EXTRA=0x40|0x2000|0x800000|0x4000000;  // Fusion, Synchro, Xyz, Link
-const LIMITS={hand:10,monsters:5,spells:5,deck:30},TOKEN=0x4000;
+const EXTRA = 0x40 | 0x2000 | 0x800000 | 0x4000000; // Fusion, Synchro, Xyz, Link
+const LIMITS = { hand: 10, monsters: 5, spells: 5, deck: 30 },
+  TOKEN = 0x4000;
 
-function random(seed){let s=seed>>>0||1;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function random(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-export function testDuelSetup(scenario,cards,seed=1){
- const byId=new Map(cards.map(c=>[Number(c.id),c])),type=id=>Number(byId.get(id)?.data?.type)||0,rnd=random(seed);
- const fillers=cards.filter(c=>Number(c.data?.type)===0x11&&(Number(c.data?.level)&0xff)===4).map(c=>Number(c.id));
- const filler=()=>fillers[Math.floor(rnd()*fillers.length)];
- const side=(s,fill)=>{
-  s=s&&typeof s==='object'?s:{};
-  const ids=key=>(Array.isArray(s[key])?s[key]:[]).map(Number).filter(id=>byId.has(id)).slice(0,LIMITS[key]);
-  // Tokens (type 0x4000) are made on the field (Duel.CreateToken), never drawn: no hand, no Deck.
-  const hand=ids('hand').filter(id=>!(type(id)&(EXTRA|TOKEN))),monsters=ids('monsters').filter(id=>type(id)&1),spells=ids('spells').filter(id=>type(id)&6);
-  if(fill&&fillers.length)while(hand.length<5)hand.push(filler());
-  const inDeck=ids('deck').filter(id=>!(type(id)&TOKEN));
-  const placed=[...hand,...monsters.filter(id=>!(type(id)&TOKEN)),...spells,...inDeck],main=placed.filter(id=>!(type(id)&EXTRA)),extra=placed.filter(id=>type(id)&EXTRA).slice(0,15);
-  const deckMain=inDeck.filter(id=>!(type(id)&EXTRA)).length;
-  for(let i=0;i<Math.max(10,40-deckMain)&&fillers.length;i++)main.push(filler());
-  const relics=(Array.isArray(s.relics)?s.relics:[]).filter(k=>typeof k==='string'&&/^[a-z0-9_]{2,40}$/.test(k)).slice(0,30);
-  const lp=Math.max(1,Math.min(1000000,Math.round(Number(s.lp)||8000)));
-  return {hand,monsters,spells,deck:{main,extra},relics,lp,tokens:new Set(monsters.filter(id=>type(id)&TOKEN))};
- };
- const you=side(scenario?.you,!!scenario?.fill),opponent=side(scenario?.opponent,!!scenario?.fill);
- return {you,opponent,lua:setupLua([you,opponent])};
+export function testDuelSetup(scenario, cards, seed = 1) {
+  const byId = new Map(cards.map(c => [Number(c.id), c])),
+    type = id => Number(byId.get(id)?.data?.type) || 0,
+    rnd = random(seed);
+  const fillers = cards
+    .filter(c => Number(c.data?.type) === 0x11 && (Number(c.data?.level) & 0xff) === 4)
+    .map(c => Number(c.id));
+  const filler = () => fillers[Math.floor(rnd() * fillers.length)];
+  const side = (s, fill) => {
+    s = s && typeof s === 'object' ? s : {};
+    const ids = key =>
+      (Array.isArray(s[key]) ? s[key] : [])
+        .map(Number)
+        .filter(id => byId.has(id))
+        .slice(0, LIMITS[key]);
+    // Tokens (type 0x4000) are made on the field (Duel.CreateToken), never drawn: no hand, no Deck.
+    const hand = ids('hand').filter(id => !(type(id) & (EXTRA | TOKEN))),
+      monsters = ids('monsters').filter(id => type(id) & 1),
+      spells = ids('spells').filter(id => type(id) & 6);
+    if (fill && fillers.length) while (hand.length < 5) hand.push(filler());
+    const inDeck = ids('deck').filter(id => !(type(id) & TOKEN));
+    const placed = [...hand, ...monsters.filter(id => !(type(id) & TOKEN)), ...spells, ...inDeck],
+      main = placed.filter(id => !(type(id) & EXTRA)),
+      extra = placed.filter(id => type(id) & EXTRA).slice(0, 15);
+    const deckMain = inDeck.filter(id => !(type(id) & EXTRA)).length;
+    for (let i = 0; i < Math.max(10, 40 - deckMain) && fillers.length; i++) main.push(filler());
+    const relics = (Array.isArray(s.relics) ? s.relics : [])
+      .filter(k => typeof k === 'string' && /^[a-z0-9_]{2,40}$/.test(k))
+      .slice(0, 30);
+    const lp = Math.max(1, Math.min(1000000, Math.round(Number(s.lp) || 8000)));
+    return {
+      hand,
+      monsters,
+      spells,
+      deck: { main, extra },
+      relics,
+      lp,
+      tokens: new Set(monsters.filter(id => type(id) & TOKEN))
+    };
+  };
+  const you = side(scenario?.you, !!scenario?.fill),
+    opponent = side(scenario?.opponent, !!scenario?.fill);
+  return { you, opponent, lua: setupLua([you, opponent]) };
 }
 
 // The Lua: places the cards at start-up, then skips every phase of turns 1 and 2 after their Draw Phase.
-function setupLua(sides){
- const lines=[];
- sides.forEach((s,p)=>{
-  for(const id of s.hand)lines.push(`hand(${p},${id})`);
-  for(const id of s.monsters)lines.push(s.tokens?.has(id)?`token(${p},${id})`:`monster(${p},${id})`);
-  for(const id of s.spells)lines.push(`backrow(${p},${id})`);
- });
- return `-- Mod Maker test duel
+function setupLua(sides) {
+  const lines = [];
+  sides.forEach((s, p) => {
+    for (const id of s.hand) lines.push(`hand(${p},${id})`);
+    for (const id of s.monsters) lines.push(s.tokens?.has(id) ? `token(${p},${id})` : `monster(${p},${id})`);
+    for (const id of s.spells) lines.push(`backrow(${p},${id})`);
+  });
+  return `-- Mod Maker test duel
 do
  local function take(p,code,loc) return Duel.GetFirstMatchingCard(function(c) return c:IsCode(code) end,p,loc,0,nil) end
  local function hand(p,code) local c=take(p,code,LOCATION_DECK) if c then Duel.SendtoHand(c,nil,REASON_RULE) end end

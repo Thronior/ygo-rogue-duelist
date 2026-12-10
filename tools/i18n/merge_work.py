@@ -3,6 +3,7 @@
 Existing translations are kept unless the work folder has a newer one for the same English text.
 Usage: python tools/i18n/merge_work.py <work dir> [lang ...]
 """
+
 import json, sys
 from pathlib import Path
 

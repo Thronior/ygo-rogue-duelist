@@ -5,7 +5,8 @@
 //
 // Not formatted: EDOPro's engine and card scripts (runtime/, edopro-source/), vendored libraries (vendor/, pyodide/),
 // files that tools generate or parse by position (GENERATED below), patch-notes sheets (tools/patch_notes.py compares
-// them with images) and folders that are never committed from this checkout (tools/deck-sim, docs/modding...).
+// them with images), HTML pages (build tools insert tags at the exact text </head> and </body>; index.html is laid
+// out by hand) and folders that are never committed from this checkout (tools/deck-sim, docs/modding...).
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,11 +18,10 @@ const REPO_ROOT = path.resolve(STYLE_DIR, '..', '..');
 
 const INCLUDED = [
   /^android\/web\/[^/]+\.(js|mjs|css)$/,
-  /^android\/web\/index\.html$/,
   /^android\/[^/]+\.(mjs|js)$/,
   /^tools\/.+\.(mjs|js|py)$/,
   /^multiplayer\/.+\.(mjs|js|py)$/,
-  /^mod-maker\/.+\.(mjs|js|css|html|py)$/,
+  /^mod-maker\/.+\.(mjs|js|css|py)$/,
   /^[^/]+\.py$/
 ];
 
@@ -88,7 +88,10 @@ function keepCustomPropertyValues(file) {
   const fullPath = path.join(REPO_ROOT, file);
   const css = fs.readFileSync(fullPath, 'utf8');
   const restored = tightenVarFallbacks(
-    css.replace(/^(\s*--[A-Za-z0-9_-]+):([^;{}]*)/gm, (_, name, value) => `${name}:${tightenCommas(value.replace(/\s*\n\s*/g, ' ').trim())}`)
+    css.replace(
+      /^(\s*--[A-Za-z0-9_-]+):([^;{}]*)/gm,
+      (_, name, value) => `${name}:${tightenCommas(value.replace(/\s*\n\s*/g, ' ').trim())}`
+    )
   );
   if (restored !== css) fs.writeFileSync(fullPath, restored);
 }

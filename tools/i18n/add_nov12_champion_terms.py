@@ -3,6 +3,7 @@ boss fight (cursed_relics.choose/skip), and the cursed relic screen's second/thi
 
 Existing translations are never overwritten. Run once; re-running changes nothing.
 """
+
 import json
 from pathlib import Path
 
@@ -17,7 +18,8 @@ TERMS = {
         'Após cada luta contra chefe, você pode escolher uma segunda relíquia amaldiçoada.',
         'ボス戦の後、2つ目の呪いのレリックを選択できる。',
         '보스전 후에, 2번째 저주받은 유물을 고를 수 있다.',
-        '每次首领战后，可以选择第2个诅咒遗物。'),
+        '每次首领战后，可以选择第2个诅咒遗物。',
+    ),
     'Choose a second cursed relic': (
         'Wähle ein zweites Verfluchtes Relikt',
         'Elige una segunda reliquia maldita',
@@ -26,7 +28,8 @@ TERMS = {
         'Escolha uma segunda relíquia amaldiçoada',
         '2つ目の呪いのレリックを選択',
         '2번째 저주받은 유물 선택',
-        '选择第2个诅咒遗物'),
+        '选择第2个诅咒遗物',
+    ),
     'Champion Trophy: choose 1 more, or skip it.': (
         'Champion-Trophäe: Wähle 1 weiteres oder überspringe es.',
         'Trofeo de Campeón: elige 1 más o sáltalo.',
@@ -35,7 +38,8 @@ TERMS = {
         'Troféu do Campeão: escolha mais 1 ou pule.',
         'チャンピオントロフィー：もう1つ選ぶか、スキップできます。',
         '챔피언 트로피: 1개를 더 고르거나 건너뛰세요.',
-        '冠军奖杯：再选择1个，或跳过。'),
+        '冠军奖杯：再选择1个，或跳过。',
+    ),
     'Skip second relic': (
         'Zweites Relikt überspringen',
         'Saltar la segunda reliquia',
@@ -44,7 +48,8 @@ TERMS = {
         'Pular a segunda relíquia',
         '2つ目のレリックをスキップ',
         '2번째 유물 건너뛰기',
-        '跳过第2个遗物'),
+        '跳过第2个遗物',
+    ),
     'Choose a third cursed relic': (
         'Wähle ein drittes Verfluchtes Relikt',
         'Elige una tercera reliquia maldita',
@@ -53,7 +58,8 @@ TERMS = {
         'Escolha uma terceira relíquia amaldiçoada',
         '3つ目の呪いのレリックを選択',
         '3번째 저주받은 유물 선택',
-        '选择第3个诅咒遗物'),
+        '选择第3个诅咒遗物',
+    ),
     'Skip third relic': (
         'Drittes Relikt überspringen',
         'Saltar la tercera reliquia',
@@ -62,7 +68,8 @@ TERMS = {
         'Pular a terceira relíquia',
         '3つ目のレリックをスキップ',
         '3번째 유물 건너뛰기',
-        '跳过第3个遗物'),
+        '跳过第3个遗物',
+    ),
 }
 CATALOG = (
     ('relic', 'You can select a second cursed relic after each boss fight.', 'relic effect (champion_trophy)'),

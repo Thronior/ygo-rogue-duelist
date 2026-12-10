@@ -1,5 +1,5 @@
 export function newerVersion(remote, local) {
-  const parse = (v) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v));
+  const parse = v => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v));
   const a = parse(remote),
     b = parse(local);
   if (!a || !b) return false;
@@ -20,14 +20,14 @@ async function fromApi(fetcher) {
   const r = await fetcher(API, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw Error('Could not check for updates. Please try again later.');
   const release = await r.json();
-  if (release.draft || release.prerelease || !release.assets?.some((a) => a.name === 'YGO-Rogue-Android.apk'))
+  if (release.draft || release.prerelease || !release.assets?.some(a => a.name === 'YGO-Rogue-Android.apk'))
     throw Error(NONE);
   return release.tag_name;
 }
 async function fromMirror(fetcher, mirror) {
   const r = await fetcher(`${mirror}${MANIFEST}?t=${Date.now()}`, {
     cache: 'no-store',
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(15000)
   });
   if (!r.ok) throw Error('Could not check for updates. Please try again later.');
   const manifest = await r.json();
@@ -35,9 +35,9 @@ async function fromMirror(fetcher, mirror) {
   return `v${manifest.version}`;
 }
 export async function checkAndroidUpdate(fetcher = fetch, language = 'en') {
-  const sources = [() => fromApi(fetcher), ...MANIFEST_MIRRORS.map((m) => () => fromMirror(fetcher, m))];
+  const sources = [() => fromApi(fetcher), ...MANIFEST_MIRRORS.map(m => () => fromMirror(fetcher, m))];
   if (language === 'zh') sources.push(sources.shift());
-  const build = fetcher('build.json').then((r) => {
+  const build = fetcher('build.json').then(r => {
     if (!r.ok) throw Error('Could not read installed version.');
     return r.json();
   });

@@ -4,6 +4,7 @@
 Prints JSON: rewards of events and menu buttons, shop and route moments, conditions, options, boss and level curses,
 in-duel event Lua, duel feats and the parts of content.json the interface reads.
 """
+
 import json, os, random, sys
 
 folder, MOD = sys.argv[1], sys.argv[2]
@@ -13,6 +14,7 @@ import campaign as g, content, mod_hooks, storage, passives, choice_relics, duel
 import campaign_expansion  # noqa: E402
 import mod_events, mod_feats  # noqa: E402
 from feedback_update import draw_curses  # noqa: E402
+
 g.RUNTIME.mkdir(parents=True, exist_ok=True)
 
 out = dict()
@@ -47,7 +49,9 @@ out['event_gold'] = run['gold']
 out['once_1'] = attempt(lambda: mod_events.reward(run, {'ref': f'event:{MOD}:1', 'action': 0}))
 out['once_2'] = attempt(lambda: mod_events.reward(run, {'ref': f'event:{MOD}:1', 'action': 0}))
 out['bad_ref'] = attempt(lambda: mod_events.reward(run, {'ref': f'event:{MOD}:99', 'action': 0}))
-out['forged'] = attempt(lambda: mod_events.reward(run, {'ref': f'event:{MOD}:0', 'action': 0, 'coins': 99999, 'relic': 'eye'}))
+out['forged'] = attempt(
+    lambda: mod_events.reward(run, {'ref': f'event:{MOD}:0', 'action': 0, 'coins': 99999, 'relic': 'eye'})
+)
 pool = len(run['pool'])
 menu = attempt(lambda: mod_events.reward(run, {'ref': f'menu:{MOD}:gifts:0', 'action': 0}))
 out['menu'] = dict(result=menu, added=len(run['pool']) - pool)
@@ -66,11 +70,19 @@ out['condition_ok'] = attempt(lambda: mod_events.reward(run, {'ref': f'event:{MO
 # Conditions on their own.
 run['gold'] = 40
 h = mod_events.holds
-out['holds'] = dict(card_yes=h({'card': run['pool'][0]}, run), card_no=h({'card': 1}, run), coins=h({'coins': {'max': 50}}, run),
-                    coins_no=h({'coins': {'min': 50}}, run), deck=h({'deck_size': {'min': 1}}, run), easy=h({'easy': False}, run),
-                    counter=h({'counter': {'name': 'bought', 'min': 1}}, run), counter_no=h({'counter': {'name': 'bought', 'min': 5}}, run),
-                    option=h({'option': {'id': 'hard', 'is': True}}, run, MOD), option_mode=h({'option': {'id': 'mode', 'is': 'wild'}}, run, MOD),
-                    achievement=h({'achievement': 'never_done'}, run))
+out['holds'] = dict(
+    card_yes=h({'card': run['pool'][0]}, run),
+    card_no=h({'card': 1}, run),
+    coins=h({'coins': {'max': 50}}, run),
+    coins_no=h({'coins': {'min': 50}}, run),
+    deck=h({'deck_size': {'min': 1}}, run),
+    easy=h({'easy': False}, run),
+    counter=h({'counter': {'name': 'bought', 'min': 1}}, run),
+    counter_no=h({'counter': {'name': 'bought', 'min': 5}}, run),
+    option=h({'option': {'id': 'hard', 'is': True}}, run, MOD),
+    option_mode=h({'option': {'id': 'mode', 'is': 'wild'}}, run, MOD),
+    achievement=h({'achievement': 'never_done'}, run),
+)
 
 # shop_left and opponent_chosen once per encounter, through the real prepare_duel; a curse for the next boss.
 run.update(stage='shop', round=1, gold=100, selected=list(range(min(40, len(run['pool'])))))
@@ -113,7 +125,9 @@ events = [{'kind': 'attack'}, {'kind': 'attack'}, {'kind': 'summon', 'card': 768
 by_id = g.BY_ID
 tally = duel_rewards.score(run, events, by_id)[0]
 out['feats'] = {k: v for k, v in tally.items() if k.startswith('Mod ')}
-out['feats_progress'] = {k: v for k, v in duel_rewards.progress(run, events, by_id, True).items() if k.startswith('Mod ')}
+out['feats_progress'] = {
+    k: v for k, v in duel_rewards.progress(run, events, by_id, True).items() if k.startswith('Mod ')
+}
 out['ui_before'] = [r['label'] for r in mod_feats.ui()]
 p = storage.profile()
 mod_feats.found(p, tally)

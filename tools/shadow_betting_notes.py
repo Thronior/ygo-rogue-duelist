@@ -11,6 +11,7 @@ It never touches data/patch-notes, so `tools/patch_notes.py check` is unaffected
   python tools/shadow_betting_notes.py --lang de --after 2026.1129   # entries newer than 2026.1129
   python tools/shadow_betting_notes.py --list                    # versions and dates
 """
+
 import argparse
 import html
 import json
@@ -20,8 +21,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NOTES = ROOT / 'android/web/idle-bets-notes.json'
 LANGS = ('en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh')
-HEADING = {'en': "What's new", 'de': 'Neuigkeiten', 'es': 'Novedades', 'fr': 'Nouveautés', 'it': 'Novità',
-           'ja': '新着情報', 'ko': '새 소식', 'pt': 'Novidades', 'zh': '新内容'}
+HEADING = {
+    'en': "What's new",
+    'de': 'Neuigkeiten',
+    'es': 'Novedades',
+    'fr': 'Nouveautés',
+    'it': 'Novità',
+    'ja': '新着情報',
+    'ko': '새 소식',
+    'pt': 'Novidades',
+    'zh': '新内容',
+}
 
 
 def entries(after=None):
@@ -30,7 +40,7 @@ def entries(after=None):
         versions = [e['version'] for e in items]
         if after not in versions:
             raise SystemExit(f'No Shadow Betting entry {after}; known: {", ".join(versions)}')
-        items = items[:versions.index(after)]
+        items = items[: versions.index(after)]
     return items
 
 
@@ -55,8 +65,10 @@ def section(lang, after=None):
     if not lines:
         return ''
     items = ''.join(f'<li>{html.escape(line)}</li>' for line in lines)
-    return (f'<section class="big"><em>Shadow Betting</em><h3>{html.escape(HEADING[lang])}</h3>'
-            f'<ul class="lead">{items}</ul></section>')
+    return (
+        f'<section class="big"><em>Shadow Betting</em><h3>{html.escape(HEADING[lang])}</h3>'
+        f'<ul class="lead">{items}</ul></section>'
+    )
 
 
 def main():

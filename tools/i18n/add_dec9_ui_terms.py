@@ -5,6 +5,7 @@ was dropped on the user's call, Dec 9). Every language, Arabic included.
 The 15-turn text is the 1st-turn text of add_dec8_curse_terms.py with 20 turned into 15, so "Final Countdown" keeps each
 language's card name. After this, run tools/i18n/build_bundles.py. Existing translations are never overwritten. Re-running
 changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -52,7 +53,14 @@ def main():
     known = {r['en'] for r in rows}
     fresh = [key for key in TERMS if key not in known]
     for key in fresh:
-        rows.append({'group': 'curse', 'en': key, 'kind': 'exact', 'ctx': 'Dec 9 review: amplified Time Limit text and Junk duel-start hint'})
+        rows.append(
+            {
+                'group': 'curse',
+                'en': key,
+                'kind': 'exact',
+                'ctx': 'Dec 9 review: amplified Time Limit text and Junk duel-start hint',
+            }
+        )
     if fresh:
         write_text(catalog_path, json.dumps(rows, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
     print('added', added, 'catalog rows', len(fresh))

@@ -1,21 +1,23 @@
-import {assetURL} from './startup-assets.js';
+import { assetURL } from './startup-assets.js';
 // Use pre-cropped artwork files so responsive layouts never expose card frames.
 // Apostrophes and brackets are escaped too (Eriko, Discord 2026-11-29): encodeURIComponent keeps them, and in a CSS
 // url('…') (the route rows' shop relic) "Duelist's Catalogue.png" ended the string, so the art vanished whenever the
 // relic was not preloaded yet. assetURL decodes the path, so preloaded copies are still found.
-const urlSafe=s=>encodeURIComponent(s).replace(/['()*!]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
-export const relicImage=id=>assetURL(`assets/relics/${/\.(png|svg)$/i.test(String(id))?urlSafe(id):id+'.jpg'}`);
-export function relicArtwork(src,attributes=''){
- return `<img class="relic-artwork" src="${src}" alt="Relic artwork" ${attributes}>`;
+const urlSafe = s => encodeURIComponent(s).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+export const relicImage = id =>
+  assetURL(`assets/relics/${/\.(png|svg)$/i.test(String(id)) ? urlSafe(id) : id + '.jpg'}`);
+export function relicArtwork(src, attributes = '') {
+  return `<img class="relic-artwork" src="${src}" alt="Relic artwork" ${attributes}>`;
 }
 
 // Snapshot names are already ordered for each viewer, including the optional 1v1.
-export function activeTagCharacters(content,view,tag){
- return [0,1].map(side=>{
-  const seat=tag.activeSeats?.[side]??0,name=tag.names?.[side]?.[seat];
-  const match=Object.values(content.characters).find(c=>c.name===name);
-  const ids=tag.pvp?view.characters:side===0?view.characters:view.opponents;
-  const fallback=tag.pvp?(side===0?tag.localSeat:1-tag.localSeat):seat;
-  return match||content.characters[ids?.[fallback]];
- });
+export function activeTagCharacters(content, view, tag) {
+  return [0, 1].map(side => {
+    const seat = tag.activeSeats?.[side] ?? 0,
+      name = tag.names?.[side]?.[seat];
+    const match = Object.values(content.characters).find(c => c.name === name);
+    const ids = tag.pvp ? view.characters : side === 0 ? view.characters : view.opponents;
+    const fallback = tag.pvp ? (side === 0 ? tag.localSeat : 1 - tag.localSeat) : seat;
+    return match || content.characters[ids?.[fallback]];
+  });
 }

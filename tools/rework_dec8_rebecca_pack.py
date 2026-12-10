@@ -17,6 +17,7 @@ Blue-Eyes White Dragon, Fiend's Sanctuary, Mesmeric Control, Silent Doom, Des Vo
 Re-running changes nothing. Afterwards run tools/build_android.py --sync-only (it also regenerates the Draft catalog,
 which means a rooms Worker deploy at release).
 """
+
 import json
 from pathlib import Path
 
@@ -24,34 +25,81 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-REBECCA-HAWKINS'
 REMOVE = [
     # Fairies and LP gain (her Grand Championship "Anti-Cure" deck, not this loadout)
-    'Cure Mermaid', 'Fire Princess', 'Solemn Wishes',
-    'Poison of the Old Man', 'Shining Angel', 'The Forgiving Maiden',
-    'St. Joan', 'Guardian Angel Joan', 'Gravity Bind',
+    'Cure Mermaid',
+    'Fire Princess',
+    'Solemn Wishes',
+    'Poison of the Old Man',
+    'Shining Angel',
+    'The Forgiving Maiden',
+    'St. Joan',
+    'Guardian Angel Joan',
+    'Gravity Bind',
     # Gravekeeper's (Necrovalley also locks her own Graveyard) and the Ghost Destroyer
-    "Gravekeeper's Assailant", "Gravekeeper's Spear Soldier", "Gravekeeper's Cannonholder", "Gravekeeper's Spy",
-    'Necrovalley', 'Kycoo the Ghost Destroyer',
+    "Gravekeeper's Assailant",
+    "Gravekeeper's Spear Soldier",
+    "Gravekeeper's Cannonholder",
+    "Gravekeeper's Spy",
+    'Necrovalley',
+    'Kycoo the Ghost Destroyer',
     # Extra Spellcasters and other off-theme cards
-    'Skilled White Magician', 'A Man with Wdjat', "Magician's Valkyria", 'Maha Vailo', 'The Stern Mystic',
-    'Hannibal Necromancer', 'Pixie Knight', 'White Magician Pikeru', 'Dark Elf', 'Skilled Dark Magician',
-    'Breaker the Magical Warrior', 'Buster Blader', 'Dark Magician', 'Good Goblin Housekeeping', 'Rescue Cat',
-    'Catnipped Kitty', 'Book of Moon',
+    'Skilled White Magician',
+    'A Man with Wdjat',
+    "Magician's Valkyria",
+    'Maha Vailo',
+    'The Stern Mystic',
+    'Hannibal Necromancer',
+    'Pixie Knight',
+    'White Magician Pikeru',
+    'Dark Elf',
+    'Skilled Dark Magician',
+    'Breaker the Magical Warrior',
+    'Buster Blader',
+    'Dark Magician',
+    'Good Goblin Housekeeping',
+    'Rescue Cat',
+    'Catnipped Kitty',
+    'Book of Moon',
 ]
 ADD_COMMON = [
     # Discard and self-mill: fill her own Graveyard for Shadow Ghoul
-    'The Cheerful Coffin', 'Lightning Vortex', 'Painful Choice', 'Phoenix Wing Wind Blast', 'Morphing Jar',
-    'Magical Merchant', 'Reasoning', 'Monster Gate',
+    'The Cheerful Coffin',
+    'Lightning Vortex',
+    'Painful Choice',
+    'Phoenix Wing Wind Blast',
+    'Morphing Jar',
+    'Magical Merchant',
+    'Reasoning',
+    'Monster Gate',
     # Hand destruction
-    'Delinquent Duo', 'Confiscation', 'Mind Crush', 'Drop Off', "Robbin' Goblin", 'Spirit Reaper', 'Don Zaloog',
+    'Delinquent Duo',
+    'Confiscation',
+    'Mind Crush',
+    'Drop Off',
+    "Robbin' Goblin",
+    'Spirit Reaper',
+    'Don Zaloog',
     # Deck destruction
-    'Needle Worm', 'Goblin Zombie', "Gravekeeper's Servant",
+    'Needle Worm',
+    'Goblin Zombie',
+    "Gravekeeper's Servant",
     # Dragons: her canon Gem Dragon support, and Dragons that fill or use the Graveyard
-    "Dragon's Gunfire", "Dragon's Rage", 'Rope of Life', 'Return of the Doomed', 'Spirit Ryu', 'Troop Dragon',
-    'Twin-Headed Behemoth', 'Curse of Dragon',
+    "Dragon's Gunfire",
+    "Dragon's Rage",
+    'Rope of Life',
+    'Return of the Doomed',
+    'Spirit Ryu',
+    'Troop Dragon',
+    'Twin-Headed Behemoth',
+    'Curse of Dragon',
 ]
 ADD_RARE = ['Mirror Force', 'Kaiser Glider', 'Tyrant Dragon']
 # Healing commons back on Dec 9, by the ID the pack held before Dec 8 (Dian Keto's is its alternate art).
-HEALING_BACK = {'Nimble Momonga': 22567609, 'Numinous Healer': 2130625, 'Hysteric Fairy': 21297224,
-                'Dian Keto the Cure Master': 84257639}
+HEALING_BACK = {
+    'Nimble Momonga': 22567609,
+    'Numinous Healer': 2130625,
+    'Hysteric Fairy': 21297224,
+    'Dian Keto the Cure Master': 84257639,
+}
 
 
 def main():
@@ -63,8 +111,10 @@ def main():
     # Packs can hold an alternate-art ID (Dark Magician 46986414, Dian Keto 84257639, The Forgiving Maiden 84080938),
     # so cards leave by name, whatever ID the pack uses.
     import sys
+
     sys.path.insert(0, str(ROOT))
     import campaign as g
+
     gone = set(REMOVE)
     for key in ('common', 'rare', 'rare_display'):
         drop = [x for x in pack.get(key, []) if g.BY_ID.get(x, {}).get('name') in gone]

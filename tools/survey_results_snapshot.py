@@ -11,6 +11,7 @@ fewer than MIN_PLACE players are folded into one "other" count (listed by code o
 player's answer stands out.
 Rerun it right after the stats Worker closes the survey (SURVEY_CLOSED "true") so the snapshot holds every answer.
 """
+
 import csv, io, json, sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -30,17 +31,25 @@ def snapshot(text):
     questions = {}
     for key in QUESTIONS:
         counts = Counter(r[key] for r in rows if (r.get(key) or '').strip())
-        questions[key] = {'answered': sum(counts.values()), 'counts': sorted(counts.items(), key=lambda x: (-x[1], x[0]))}
+        questions[key] = {
+            'answered': sum(counts.values()),
+            'counts': sorted(counts.items(), key=lambda x: (-x[1], x[0])),
+        }
     places = Counter(r['country_code'] for r in rows if (r.get('country_code') or '').strip())
     shown = sorted(((code, n) for code, n in places.items() if n >= MIN_PLACE), key=lambda x: (-x[1], x[0]))
     return {
-        'survey': '10k-2026', 'players': len(rows),
+        'survey': '10k-2026',
+        'players': len(rows),
         'closed': datetime.now(timezone.utc).strftime('%Y-%m-%d'),
         'questions': questions,
-        'places': {'answered': sum(places.values()), 'count': len(places), 'top': shown,
-                   'other': sum(n for n in places.values() if n < MIN_PLACE),
-                   # The map tints these as "1–2 players", without a count.
-                   'few': sorted(code for code, n in places.items() if n < MIN_PLACE)},
+        'places': {
+            'answered': sum(places.values()),
+            'count': len(places),
+            'top': shown,
+            'other': sum(n for n in places.values() if n < MIN_PLACE),
+            # The map tints these as "1–2 players", without a count.
+            'few': sorted(code for code, n in places.items() if n < MIN_PLACE),
+        },
     }
 
 
@@ -51,7 +60,10 @@ def main():
     print(f'Wrote {OUT.relative_to(ROOT)} ({data["players"]} players, {OUT.stat().st_size // 1024} KB)')
     for key in QUESTIONS:
         q = data['questions'][key]
-        print(f'  {key}: {q["answered"]} answers, top: ' + ', '.join(f'{n} {c * 100 / q["answered"]:.0f}%' for n, c in q['counts'][:5]))
+        print(
+            f'  {key}: {q["answered"]} answers, top: '
+            + ', '.join(f'{n} {c * 100 / q["answered"]:.0f}%' for n, c in q['counts'][:5])
+        )
 
 
 if __name__ == '__main__':

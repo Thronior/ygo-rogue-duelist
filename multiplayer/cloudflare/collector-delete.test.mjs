@@ -6,16 +6,16 @@ test('Collector deletion requires ownership, rejects active rooms, and cannot be
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const registry = new CollectorRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   const p = {
@@ -28,7 +28,7 @@ test('Collector deletion requires ownership, rejects active rooms, and cannot be
     wins: 0,
     status: 'alive',
     history: [],
-    room: null,
+    room: null
   };
   registry.data.players.test = p;
   const call = (op, token = 'owner') =>
@@ -44,7 +44,7 @@ test('Collector deletion requires ownership, rejects active rooms, and cannot be
     players: ['test'],
     seen: [Date.now()],
     events: [],
-    score: [0, 0],
+    score: [0, 0]
   };
   assert.equal((await call('delete')).status, 400);
   assert.equal(p.status, 'alive');

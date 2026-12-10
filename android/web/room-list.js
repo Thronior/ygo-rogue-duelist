@@ -10,73 +10,146 @@
 // Spectating (user, 2026-12-07): every Join screen asks with watch:true, so full or playing rooms come too, marked
 // `watch`. They are listed after the open rooms with a Watch tag, and their button sends "watch-listed" instead of
 // "join-listed" (spectate-ui.js), so a room that fills up between refreshes is watched, never joined.
-const KEY='ygo-room-listing',NAME_MAX=24;
-export const LIST_REFRESH=20000,PAGE_SIZE=9;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const cleanRoomName=x=>String(x??'').replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX);
-export function listingChoice(){
- try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {listed:v.listed!==false,name:typeof v.name==='string'?v.name.slice(0,NAME_MAX):''}}catch{return {listed:true,name:''}}
+const KEY = 'ygo-room-listing',
+  NAME_MAX = 24;
+export const LIST_REFRESH = 20000,
+  PAGE_SIZE = 9;
+const esc = s =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
+export const cleanRoomName = x =>
+  String(x ?? '')
+    .replace(/[\u0000-\u001f\u007f<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, NAME_MAX);
+export function listingChoice() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return { listed: v.listed !== false, name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '' };
+  } catch {
+    return { listed: true, name: '' };
+  }
 }
-function saveChoice(choice){try{localStorage.setItem(KEY,JSON.stringify(choice))}catch{}}
+function saveChoice(choice) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(choice));
+  } catch {}
+}
 // The host's choice, sent with host/create. An empty name falls back to `fallback` (the host's duelist name).
-export function listingBody(fallback=''){
- const c=listingChoice();if(!c.listed)return {};const name=cleanRoomName(c.name)||cleanRoomName(fallback);return name?{listed:true,name}:{};
+export function listingBody(fallback = '') {
+  const c = listingChoice();
+  if (!c.listed) return {};
+  const name = cleanRoomName(c.name) || cleanRoomName(fallback);
+  return name ? { listed: true, name } : {};
 }
 // The checkbox and name box shown next to Host. They keep their own state, so screens need no handlers for them.
-export function listingFields(){
- const c=listingChoice();
- return `<span class="room-listing"><label><input type="checkbox" class="room-listed-box" ${c.listed?'checked':''}> <span>Show in room list</span></label><input class="room-name-input" maxlength="${NAME_MAX}" placeholder="Room name" aria-label="Room name" value="${esc(c.name)}" ${c.listed?'':'hidden'}></span>`;
+export function listingFields() {
+  const c = listingChoice();
+  return `<span class="room-listing"><label><input type="checkbox" class="room-listed-box" ${c.listed ? 'checked' : ''}> <span>Show in room list</span></label><input class="room-name-input" maxlength="${NAME_MAX}" placeholder="Room name" aria-label="Room name" value="${esc(c.name)}" ${c.listed ? '' : 'hidden'}></span>`;
 }
-let wired=false;
-function wire(){
- if(wired||typeof document==='undefined')return;wired=true;
- document.addEventListener('change',e=>{const box=e.target;if(!box?.classList?.contains('room-listed-box'))return;const field=box.closest('.room-listing')?.querySelector('.room-name-input');saveChoice({...listingChoice(),listed:box.checked});if(field){field.hidden=!box.checked;if(box.checked)field.focus()}});
- document.addEventListener('input',e=>{const field=e.target;if(!field?.classList?.contains('room-name-input'))return;saveChoice({...listingChoice(),name:field.value.slice(0,NAME_MAX)})});
+let wired = false;
+function wire() {
+  if (wired || typeof document === 'undefined') return;
+  wired = true;
+  document.addEventListener('change', e => {
+    const box = e.target;
+    if (!box?.classList?.contains('room-listed-box')) return;
+    const field = box.closest('.room-listing')?.querySelector('.room-name-input');
+    saveChoice({ ...listingChoice(), listed: box.checked });
+    if (field) {
+      field.hidden = !box.checked;
+      if (box.checked) field.focus();
+    }
+  });
+  document.addEventListener('input', e => {
+    const field = e.target;
+    if (!field?.classList?.contains('room-name-input')) return;
+    saveChoice({ ...listingChoice(), name: field.value.slice(0, NAME_MAX) });
+  });
 }
 wire();
 // Signal bars (user, 2026-11-27): 3 green up to 60 ms, 2 yellow up to 150 ms, 1 red above; grey and empty when unknown.
-export function signalLevel(ping){return !Number.isFinite(ping)?0:ping<=60?3:ping<=150?2:1}
-const SIGNAL_LABEL=['Connection unknown','Weak connection','Fair connection','Good connection'];
-export function signalBars(ping){
- const level=signalLevel(ping),label=SIGNAL_LABEL[level];
- return `<span class="room-signal room-signal-${level}" role="img" aria-label="${label}" title="${label}">${[1,2,3].map(n=>`<i class="${n<=level?'on':''}"></i>`).join('')}</span>`;
+export function signalLevel(ping) {
+  return !Number.isFinite(ping) ? 0 : ping <= 60 ? 3 : ping <= 150 ? 2 : 1;
+}
+const SIGNAL_LABEL = ['Connection unknown', 'Weak connection', 'Fair connection', 'Good connection'];
+export function signalBars(ping) {
+  const level = signalLevel(ping),
+    label = SIGNAL_LABEL[level];
+  return `<span class="room-signal room-signal-${level}" role="img" aria-label="${label}" title="${label}">${[1, 2, 3].map(n => `<i class="${n <= level ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 // One line of details per room: duelist, players, options. `content` gives character names and sprites.
-function roomDetails(room,content){
- const c=content?.characters?.[room.character],parts=[];
- if(room.host&&room.host!==c?.name)parts.push(esc(room.host));
- if(c)parts.push(esc(c.name));
- if(room.size)parts.push(room.size===4?`<span>2v2</span> · ${room.players}/4`:`${room.players}/${room.size}`);
- if(room.easy)parts.push('<span>Easy</span>');else if(Number.isInteger(room.level))parts.push(`<span>LVL</span> ${room.level}`);
- if(room.noRelics)parts.push('<span>No relics</span>');
- if(room.starterRelics)parts.push('<span>Starter relics</span>');
- return parts.join(' · ');
+function roomDetails(room, content) {
+  const c = content?.characters?.[room.character],
+    parts = [];
+  if (room.host && room.host !== c?.name) parts.push(esc(room.host));
+  if (c) parts.push(esc(c.name));
+  if (room.size) parts.push(room.size === 4 ? `<span>2v2</span> · ${room.players}/4` : `${room.players}/${room.size}`);
+  if (room.easy) parts.push('<span>Easy</span>');
+  else if (Number.isInteger(room.level)) parts.push(`<span>LVL</span> ${room.level}`);
+  if (room.noRelics) parts.push('<span>No relics</span>');
+  if (room.starterRelics) parts.push('<span>Starter relics</span>');
+  return parts.join(' · ');
 }
 // One Join screen's search: the rooms, each room's first ping, and the page shown. `attr` is the screen's action
 // attribute (data-tag or data-collector): rooms send "join-listed" with data-code, "room-refresh" reloads and
 // "room-page" with data-page turns the page.
 export class RoomBrowser {
- constructor(){this.reset()}
- reset(){this.rooms=null;this.pings=new Map();this.page=0}
- update(rooms){
-  if(rooms instanceof Error||!Array.isArray(rooms)){this.rooms=rooms instanceof Error?rooms:Error('Room list unavailable.');return}
-  for(const room of rooms)if(!this.pings.has(room.code))this.pings.set(room.code,Number.isFinite(room.ping)?room.ping:null);
-  const ping=room=>this.pings.get(room.code)??Infinity;
-  this.rooms=rooms.slice().sort((a,b)=>(a.watch?1:0)-(b.watch?1:0)||ping(a)-ping(b)||String(a.name).localeCompare(String(b.name)));
-  this.page=Math.min(this.page,this.pages()-1);
- }
- pages(){return Array.isArray(this.rooms)?Math.max(1,Math.ceil(this.rooms.length/PAGE_SIZE)):1}
- setPage(n){this.page=Math.max(0,Math.min(this.pages()-1,Number(n)||0))}
- markup(content,attr){
-  const rooms=this.rooms;let body;
-  if(rooms===null)body='<p class="room-list-note">Loading open rooms…</p>';
-  else if(rooms instanceof Error)body='<p class="room-list-note">The room list is not available right now.</p>';
-  else if(!rooms.length)body='<p class="room-list-note">No open rooms right now. Host one, or enter a code below.</p>';
-  else{
-   const shown=rooms.slice(this.page*PAGE_SIZE,(this.page+1)*PAGE_SIZE),pages=this.pages();
-   body=`<ul>${shown.map(room=>{const c=content?.characters?.[room.character],watch=room.watch===true;return `<li${watch?' class="room-watch"':''}><button ${attr}="${watch?'watch-listed':'join-listed'}" data-code="${esc(room.code)}">${signalBars(this.pings.get(room.code))}${watch?'<span class="room-watch-tag">Watch</span>':''}${c?`<img src="assets/${esc(c.sprite)}" alt="">`:''}<strong>${esc(room.name)}</strong><small>${roomDetails(room,content)}</small></button></li>`}).join('')}</ul>`
-    +(pages>1?`<nav class="room-pages"><button ${attr}="room-page" data-page="${this.page-1}" aria-label="Previous page" ${this.page?'':'disabled'}>‹</button><span>${this.page+1} / ${pages}</span><button ${attr}="room-page" data-page="${this.page+1}" aria-label="Next page" ${this.page<pages-1?'':'disabled'}>›</button></nav>`:'');
+  constructor() {
+    this.reset();
   }
-  return `<section class="room-list"><header><h3>Open rooms</h3><button ${attr}="room-refresh" aria-label="Refresh">Refresh</button></header>${body}</section>`;
- }
+  reset() {
+    this.rooms = null;
+    this.pings = new Map();
+    this.page = 0;
+  }
+  update(rooms) {
+    if (rooms instanceof Error || !Array.isArray(rooms)) {
+      this.rooms = rooms instanceof Error ? rooms : Error('Room list unavailable.');
+      return;
+    }
+    for (const room of rooms)
+      if (!this.pings.has(room.code)) this.pings.set(room.code, Number.isFinite(room.ping) ? room.ping : null);
+    const ping = room => this.pings.get(room.code) ?? Infinity;
+    this.rooms = rooms
+      .slice()
+      .sort(
+        (a, b) =>
+          (a.watch ? 1 : 0) - (b.watch ? 1 : 0) || ping(a) - ping(b) || String(a.name).localeCompare(String(b.name))
+      );
+    this.page = Math.min(this.page, this.pages() - 1);
+  }
+  pages() {
+    return Array.isArray(this.rooms) ? Math.max(1, Math.ceil(this.rooms.length / PAGE_SIZE)) : 1;
+  }
+  setPage(n) {
+    this.page = Math.max(0, Math.min(this.pages() - 1, Number(n) || 0));
+  }
+  markup(content, attr) {
+    const rooms = this.rooms;
+    let body;
+    if (rooms === null) body = '<p class="room-list-note">Loading open rooms…</p>';
+    else if (rooms instanceof Error) body = '<p class="room-list-note">The room list is not available right now.</p>';
+    else if (!rooms.length)
+      body = '<p class="room-list-note">No open rooms right now. Host one, or enter a code below.</p>';
+    else {
+      const shown = rooms.slice(this.page * PAGE_SIZE, (this.page + 1) * PAGE_SIZE),
+        pages = this.pages();
+      body =
+        `<ul>${shown
+          .map(room => {
+            const c = content?.characters?.[room.character],
+              watch = room.watch === true;
+            return `<li${watch ? ' class="room-watch"' : ''}><button ${attr}="${watch ? 'watch-listed' : 'join-listed'}" data-code="${esc(room.code)}">${signalBars(this.pings.get(room.code))}${watch ? '<span class="room-watch-tag">Watch</span>' : ''}${c ? `<img src="assets/${esc(c.sprite)}" alt="">` : ''}<strong>${esc(room.name)}</strong><small>${roomDetails(room, content)}</small></button></li>`;
+          })
+          .join('')}</ul>` +
+        (pages > 1
+          ? `<nav class="room-pages"><button ${attr}="room-page" data-page="${this.page - 1}" aria-label="Previous page" ${this.page ? '' : 'disabled'}>‹</button><span>${this.page + 1} / ${pages}</span><button ${attr}="room-page" data-page="${this.page + 1}" aria-label="Next page" ${this.page < pages - 1 ? '' : 'disabled'}>›</button></nav>`
+          : '');
+    }
+    return `<section class="room-list"><header><h3>Open rooms</h3><button ${attr}="room-refresh" aria-label="Refresh">Refresh</button></header>${body}</section>`;
+  }
 }

@@ -3,8 +3,10 @@ Moth Token in all 8 languages, in each language's card wording (the official Sil
 Marshmallow texts were the models; "Moth" follows each language's Petit Moth name). Custom cards are translated in the ui
 dictionary, like Gate Guardian-F. The English keys come from data/custom-cards.json and data/custom-tokens.json, so they
 always match the game text. Never overwrites an existing translation."""
+
 import json, runpy
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[2]
 runpy.run_path(str(ROOT / 'tools/safe_write.py'))['install']()
 LANGS = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh']
@@ -16,9 +18,26 @@ def lv(lang, n):
     return LV[lang](n) if lang in LV else f'{MOTH[lang]} LV{n}'
 
 
-TOKEN = dict(de='Motten-Spielmarke', es='Ficha Moth', fr='Jeton Papillon', it='Segna-Falena', ja='モストークン', ko='모스 토큰', pt='Ficha de Moth', zh='飞蛾衍生物')
-COCOON = dict(de='Kokon der Evolution - S', es='Capullo Evolutivo - S', fr="Cocon d'Évolution - S", it="Bozzolo dell'Evoluzione - S",
-              ja='進化の繭－Ｓ', ko='진화의 고치 - S', pt='Casulo de Evolução - S', zh='进化之茧-S')
+TOKEN = dict(
+    de='Motten-Spielmarke',
+    es='Ficha Moth',
+    fr='Jeton Papillon',
+    it='Segna-Falena',
+    ja='モストークン',
+    ko='모스 토큰',
+    pt='Ficha de Moth',
+    zh='飞蛾衍生物',
+)
+COCOON = dict(
+    de='Kokon der Evolution - S',
+    es='Capullo Evolutivo - S',
+    fr="Cocon d'Évolution - S",
+    it="Bozzolo dell'Evoluzione - S",
+    ja='進化の繭－Ｓ',
+    ko='진화의 고치 - S',
+    pt='Casulo de Evolução - S',
+    zh='进化之茧-S',
+)
 
 
 def texts(lang):
@@ -99,8 +118,11 @@ def names(lang):
 
 
 def main():
-    english = {c['id'] - 190000000: c for c in json.loads((ROOT / 'data/custom-cards.json').read_text(encoding='utf8'))
-               + json.loads((ROOT / 'data/custom-tokens.json').read_text(encoding='utf8'))}
+    english = {
+        c['id'] - 190000000: c
+        for c in json.loads((ROOT / 'data/custom-cards.json').read_text(encoding='utf8'))
+        + json.loads((ROOT / 'data/custom-tokens.json').read_text(encoding='utf8'))
+    }
     for lang in LANGS:
         path = ROOT / f'data/i18n/ui/{lang}.json'
         table = json.loads(path.read_text(encoding='utf-8-sig'))

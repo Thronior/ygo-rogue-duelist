@@ -4,6 +4,6 @@ export const forcedUltra = new Set([
   ...championCards,
   ...Object.entries(LIMITS)
     .filter(([, n]) => n === 1)
-    .map(([id]) => Number(id)),
+    .map(([id]) => Number(id))
 ]);
-export const isUltra = (id) => forcedUltra.has(Number(id));
+export const isUltra = id => forcedUltra.has(Number(id));

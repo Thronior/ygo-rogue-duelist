@@ -14,9 +14,9 @@ import {
   DUEL_STARTERS_OUTSIDE_DRAFT_POOL,
   draftStarter,
   loadoutStarter,
-  dealStarter,
+  dealStarter
 } from '../../android/web/draft-starters.js';
-const byId = new Map(cards.map((c) => [c.id, c]));
+const byId = new Map(cards.map(c => [c.id, c]));
 function deckOf(pool, n) {
   const counts = new Map(),
     main = [];
@@ -37,16 +37,16 @@ async function registry() {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new DraftRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   return r;
@@ -62,8 +62,8 @@ function caller(reg, draft = 6) {
           net: 3,
           draft,
           version: '0.2.51',
-          ...body,
-        }),
+          ...body
+        })
       })
     );
     const data = await res.json();
@@ -77,15 +77,15 @@ async function room(
   {
     players = [
       [0, 0],
-      [23, 0],
+      [23, 0]
     ],
     host = {},
-    size = 2,
+    size = 2
   } = {}
 ) {
   for (const [i, [character, variant]] of players.entries())
     await call(i, 'register', {
-      duelist: { id: 'p' + i, name: 'Player ' + i, character, ...(variant ? { variant } : {}) },
+      duelist: { id: 'p' + i, name: 'Player ' + i, character, ...(variant ? { variant } : {}) }
     });
   const made = await call(0, 'host', { ...host, ...(size === 4 ? { size: 4 } : {}) });
   for (let i = 1; i < players.length; i++) await call(i, 'join', { code: made.room.code });
@@ -130,7 +130,7 @@ test('on: both seats get their loadout starter, a non-duel starter is replaced, 
   await call(0, 'pick', { relic: 1, pack: 1 });
   assert.deepEqual(r.relics, [
     ['mage', offer.relics[1]],
-    ['token_defender', offer.relics[0]],
+    ['token_defender', offer.relics[0]]
   ]);
 });
 
@@ -140,15 +140,15 @@ test('second loadouts and the random starter', async () => {
     r = await room(reg, call, {
       players: [
         [3, 1],
-        [36, 1],
+        [36, 1]
       ],
-      host: { starterRelics: true },
+      host: { starterRelics: true }
     });
   assert.equal(r.starters[0], 'kindred_bond', 'Amazoness Commander: Amazoness Standard becomes Kindred Bond');
   assert(STARTER_RANDOM_POOL.includes(r.starters[1]), "Fortune's Favorite draws from the random pool");
   assert.deepEqual(
     r.relics,
-    r.starters.map((k) => [k])
+    r.starters.map(k => [k])
   );
 });
 
@@ -193,16 +193,16 @@ test('2v2: each of the four players brings their own starter', async () => {
         [0, 0],
         [2, 0],
         [16, 0],
-        [24, 0],
+        [24, 0]
       ],
       host: { starterRelics: true },
-      size: 4,
+      size: 4
     });
   assert.equal(r.phase, 'drafting');
   assert.deepEqual(r.starters, ['mage', 'blade', 'traps_no_more', 'echo_glass']);
   assert.deepEqual(
     r.relics,
-    r.starters.map((k) => [k])
+    r.starters.map(k => [k])
   );
 });
 
@@ -216,7 +216,7 @@ test('table: every Draft loadout gets a duel relic; replacements are Draft relic
         where = `${c.name} v${variant} (${own})`;
       assert(key, `${where} has a starter`);
       if (key === STARTER_RANDOM) {
-        assert(STARTER_RANDOM_POOL.every((k) => draft.has(k)));
+        assert(STARTER_RANDOM_POOL.every(k => draft.has(k)));
         continue;
       }
       assert(

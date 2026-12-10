@@ -10,6 +10,7 @@ Mod makers see everything about how the game works (user, 2026-12-07): fused rel
 relic lists and every shop weight are in it. Never in it: hidden coin feats, cheat mode and debug codes, secret duels,
 the Time Wizard secret. tools/tests/test_mod_maker_data.py checks the file for them.
 """
+
 import glob, json, os, sys
 from pathlib import Path
 
@@ -22,25 +23,73 @@ import content, relic_fusions, randomizer, challenge_levels  # noqa: E402
 from artifact_text import description  # noqa: E402
 
 # Relic effect kinds that work from data alone (passives.py, campaign_expansion.amount): a mod relic may use these.
-EFFECT_KINDS = ['atk', 'def', 'both', 'normal', 'tribute', 'small', 'pierce', 'empty_hand', 'solo', 'diversity',
-                'normal_grave', 'eclipse', 'dial', 'underdog', 'empty_draw', 'standby', 'burn', 'reduce',
-                'trap_negate', 'spell_negate', 'phoenix', 'gold', 'victory_heal', 'shop_heal', 'enemy_lp', 'opening']
-PROFILE_METRICS = ['wins', 'runs', 'victories', 'max_gold', 'max_bought', 'max_artifacts', 'decks_bought',
-                   'highest_challenge_level']
+EFFECT_KINDS = [
+    'atk',
+    'def',
+    'both',
+    'normal',
+    'tribute',
+    'small',
+    'pierce',
+    'empty_hand',
+    'solo',
+    'diversity',
+    'normal_grave',
+    'eclipse',
+    'dial',
+    'underdog',
+    'empty_draw',
+    'standby',
+    'burn',
+    'reduce',
+    'trap_negate',
+    'spell_negate',
+    'phoenix',
+    'gold',
+    'victory_heal',
+    'shop_heal',
+    'enemy_lp',
+    'opening',
+]
+PROFILE_METRICS = [
+    'wins',
+    'runs',
+    'victories',
+    'max_gold',
+    'max_bought',
+    'max_artifacts',
+    'decks_bought',
+    'highest_challenge_level',
+]
 
 
 def cards():
-    return [[c['id'], c['name'], c['type'], c.get('race', ''), c.get('attribute', ''), c.get('level', 0), c.get('atk', 0),
-             c.get('defense', 0), c.get('desc', '')] for c in g.CARDS]
+    return [
+        [
+            c['id'],
+            c['name'],
+            c['type'],
+            c.get('race', ''),
+            c.get('attribute', ''),
+            c.get('level', 0),
+            c.get('atk', 0),
+            c.get('defense', 0),
+            c.get('desc', ''),
+        ]
+        for c in g.CARDS
+    ]
 
 
 def tokens():
     """The game's Tokens (data/tokens.json, data/custom-tokens.json) with their stats from the duel engine's data, for the
     Mod Maker's token picker on blocks that make a token."""
     import randomizer
+
     root = Path(__file__).resolve().parents[1]
     engine = json.loads((root / 'android/web/engine-data.json').read_text(encoding='utf8'))
-    rows = json.loads((root / 'data/tokens.json').read_text(encoding='utf8')) + json.loads((root / 'data/custom-tokens.json').read_text(encoding='utf8'))
+    rows = json.loads((root / 'data/tokens.json').read_text(encoding='utf8')) + json.loads(
+        (root / 'data/custom-tokens.json').read_text(encoding='utf8')
+    )
     name_of = lambda bits, table: next((k for k, v in table.items() if v == bits), '')
     out, seen = [], set()
     for t in rows:
@@ -49,15 +98,28 @@ def tokens():
         if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0:
             continue
         seen.add(t['id'])
-        out.append(dict(id=t['id'], name=t['name'], race=name_of(int(e['race']), randomizer.RACES), attr=name_of(int(e['attribute']), randomizer.ATTRIBUTES),
-                        level=e['level'], atk=e['attack'], defense=e['defense']))
+        out.append(
+            dict(
+                id=t['id'],
+                name=t['name'],
+                race=name_of(int(e['race']), randomizer.RACES),
+                attr=name_of(int(e['attribute']), randomizer.ATTRIBUTES),
+                level=e['level'],
+                atk=e['attack'],
+                defense=e['defense'],
+            )
+        )
     return sorted(out, key=lambda t: t['name'])
 
 
 def token_blocks():
     """randomizer.TOKEN_BLOCKS: where a token-making block keeps the picked token's code and stats."""
     import randomizer
-    return {k: dict(keys=v['keys'], **({'filter': v['filter']} if 'filter' in v else {'text': v['text']})) for k, v in randomizer.TOKEN_BLOCKS.items()}
+
+    return {
+        k: dict(keys=v['keys'], **({'filter': v['filter']} if 'filter' in v else {'text': v['text']}))
+        for k, v in randomizer.TOKEN_BLOCKS.items()
+    }
 
 
 def characters():
@@ -65,14 +127,35 @@ def characters():
     for i in content.PLAYABLE_IDS:
         c = content.CHARACTERS[i]
         loadouts = [c.get('loadout_name', 'Standard')] + ([c['alternate']['name']] if c.get('alternate') else [])
-        rows = [dict(name=loadouts[0], cards=list(c.get('cards') or []), starting_relic=c.get('starting_relic'),
-                     starting_packs=list(c.get('starting_packs') or []))]
+        rows = [
+            dict(
+                name=loadouts[0],
+                cards=list(c.get('cards') or []),
+                starting_relic=c.get('starting_relic'),
+                starting_packs=list(c.get('starting_packs') or []),
+            )
+        ]
         if c.get('alternate'):
             a = c['alternate']
-            rows.append(dict(name=a.get('name'), cards=list(a.get('cards') or []), starting_relic=a.get('starting_relic'),
-                             starting_packs=list(a.get('starting_packs') or [])))
-        out.append(dict(id=i, name=c['name'], sprite=c['sprite'], pack=c['pack'], starting_relic=c['starting_relic'],
-                        loadouts=loadouts, loadoutInfo=rows))
+            rows.append(
+                dict(
+                    name=a.get('name'),
+                    cards=list(a.get('cards') or []),
+                    starting_relic=a.get('starting_relic'),
+                    starting_packs=list(a.get('starting_packs') or []),
+                )
+            )
+        out.append(
+            dict(
+                id=i,
+                name=c['name'],
+                sprite=c['sprite'],
+                pack=c['pack'],
+                starting_relic=c['starting_relic'],
+                loadouts=loadouts,
+                loadoutInfo=rows,
+            )
+        )
     return out
 
 
@@ -95,8 +178,18 @@ def relics():
         if info['effect'] in AMOUNT_KINDS:
             # The game reads its amount outside duels: amount(run, effect) in a relic's Python can stand in for it.
             extra['amountKind'] = True
-        out.append(dict(key=key, name=name, price=price, description=desc, effect=info['effect'], tag=info['tag'],
-                        amount=info.get('amount', 0), **extra))
+        out.append(
+            dict(
+                key=key,
+                name=name,
+                price=price,
+                description=desc,
+                effect=info['effect'],
+                tag=info['tag'],
+                amount=info.get('amount', 0),
+                **extra,
+            )
+        )
     return out
 
 
@@ -104,8 +197,16 @@ def relics():
 # campaign_expansion.amount(run, kind), and relics the campaign code checks by name (approved_relics.has / copies).
 def _outside():
     import re
+
     kinds, keys = set(), set()
-    for name in ('campaign_expansion.py', 'campaign.py', 'shop_rewards.py', 'reward_slots.py', 'cursed_relics.py', 'choice_relics.py'):
+    for name in (
+        'campaign_expansion.py',
+        'campaign.py',
+        'shop_rewards.py',
+        'reward_slots.py',
+        'cursed_relics.py',
+        'choice_relics.py',
+    ):
         path = ROOT / name
         if not path.exists():
             continue
@@ -123,6 +224,7 @@ def relic_code():
     """data/relic-code.json for the Mod Maker: each game relic's own duel Lua, as passives.script writes it for a run that
     owns only that relic (the lines a run without it does not have). The Maker loads it when a game relic is changed."""
     import passives
+
     base = dict(artifacts=[], curses=[], challenge_level=0, round=2, loop=0, lp=8000, character=0)
     plain = set(passives.script(base).splitlines())
     out = {}
@@ -131,7 +233,11 @@ def relic_code():
             continue
         try:
             # The first line is the duel's metadata for the client (-- SHADOW_RUN_AI {...}), not the relic's code.
-            lines = [l for l in passives.script(dict(base, artifacts=[key])).splitlines() if l not in plain and not l.startswith('-- SHADOW_RUN_AI')]
+            lines = [
+                l
+                for l in passives.script(dict(base, artifacts=[key])).splitlines()
+                if l not in plain and not l.startswith('-- SHADOW_RUN_AI')
+            ]
         except Exception:
             continue
         if lines:
@@ -148,46 +254,102 @@ def shop_categories():
     CATEGORY_RELIC_BOOST times as often after a Duel in that category. Each relic has a tier (user 2026-12-07): strong takes
     the whole boost, medium and light take tier_shares of its gain (x5 / x3 / x2 at the default)."""
     import shop_rewards
+
     out = []
     for key in sorted(shop_rewards.LABELS):
-        out.append(dict(key=key, name=shop_rewards.LABELS[key], offered=key in shop_rewards.reward_keys(),
-                        relics=sorted(shop_rewards.category_relics(key)), tiers=shop_rewards.category_tiers(key),
-                        cards=[c['id'] for c in g.CARDS if shop_rewards.matches(c, key)]))
-    return dict(boost=shop_rewards.CATEGORY_RELIC_BOOST, tier_shares=dict(shop_rewards.CATEGORY_TIERS_SHARE), categories=out)
+        out.append(
+            dict(
+                key=key,
+                name=shop_rewards.LABELS[key],
+                offered=key in shop_rewards.reward_keys(),
+                relics=sorted(shop_rewards.category_relics(key)),
+                tiers=shop_rewards.category_tiers(key),
+                cards=[c['id'] for c in g.CARDS if shop_rewards.matches(c, key)],
+            )
+        )
+    return dict(
+        boost=shop_rewards.CATEGORY_RELIC_BOOST, tier_shares=dict(shop_rewards.CATEGORY_TIERS_SHARE), categories=out
+    )
 
 
-TAG_NAMES = {'level:low': 'Level 3 or lower monsters', 'level:4': 'Level 4 monsters', 'level:high': 'Level 5 or higher monsters',
-             'level:7+': 'Level 7 or higher monsters', 'level:7+dragon': 'Level 7 or higher Dragons', 'normal': 'Normal Monsters',
-             'normal:small': 'Level 3 or lower Normal Monsters', 'spirit': 'Spirit monsters', 'union': 'Union monsters',
-             'flip': 'Flip monsters', 'fusion': 'Fusion cards', 'ritual': 'Ritual cards', 'gadget': 'Gadgets',
-             'guardian': 'The six Guardians', 'gate_trio': 'Sanga, Kazejin and Suijin', 'chaos': 'Chaos monsters (banish LIGHT and DARK)',
-             'toon': 'Toon cards', 'destiny': 'Destiny Board and Spirit Messages', 'wall': 'Walls (DEF 1500+ above ATK)',
-             'high_def': 'High DEF monsters', 'graveyard': 'Cards that use the Graveyard', 'equip': 'Equip Spells',
-             'field': 'Field Spells', 'continuous': 'Continuous Spells and Traps', 'trap_monster': 'Trap monsters',
-             'burn': 'Burn (inflict damage)', 'heal': 'LP gain', 'lp_cost': 'LP costs', 'banish': 'Banish',
-             'spell_counter': 'Spell Counters', 'token': 'Tokens', 'coin': 'Coin tosses', 'dice': 'Dice rolls'}
+TAG_NAMES = {
+    'level:low': 'Level 3 or lower monsters',
+    'level:4': 'Level 4 monsters',
+    'level:high': 'Level 5 or higher monsters',
+    'level:7+': 'Level 7 or higher monsters',
+    'level:7+dragon': 'Level 7 or higher Dragons',
+    'normal': 'Normal Monsters',
+    'normal:small': 'Level 3 or lower Normal Monsters',
+    'spirit': 'Spirit monsters',
+    'union': 'Union monsters',
+    'flip': 'Flip monsters',
+    'fusion': 'Fusion cards',
+    'ritual': 'Ritual cards',
+    'gadget': 'Gadgets',
+    'guardian': 'The six Guardians',
+    'gate_trio': 'Sanga, Kazejin and Suijin',
+    'chaos': 'Chaos monsters (banish LIGHT and DARK)',
+    'toon': 'Toon cards',
+    'destiny': 'Destiny Board and Spirit Messages',
+    'wall': 'Walls (DEF 1500+ above ATK)',
+    'high_def': 'High DEF monsters',
+    'graveyard': 'Cards that use the Graveyard',
+    'equip': 'Equip Spells',
+    'field': 'Field Spells',
+    'continuous': 'Continuous Spells and Traps',
+    'trap_monster': 'Trap monsters',
+    'burn': 'Burn (inflict damage)',
+    'heal': 'LP gain',
+    'lp_cost': 'LP costs',
+    'banish': 'Banish',
+    'spell_counter': 'Spell Counters',
+    'token': 'Tokens',
+    'coin': 'Coin tosses',
+    'dice': 'Dice rolls',
+}
 TUNING_HELP = {
-    'BROAD': 'Share of the Deck (Types, Attributes) that earns a single its full boost', 'COMMON': 'Same, for Level and wall categories',
-    'NARROW': 'Threshold kept for card-count categories', 'CEILING_MIN': 'Least a category boosts its singles',
-    'CEILING_MAX': 'Most a category boosts its singles', 'ARCHETYPE_CEILING': 'Boost ceiling of archetype categories',
-    'NARROW_HALF': 'Cards (in a 20-card Deck) for half the boost of a card-count category', 'NARROW_FULL': 'Cards for the full boost',
-    'MARK_YES_COPIES': 'Copies a Yes-marked owned card counts as', 'NEUTRAL_CARD_CAP': 'Most a plain staple gains from the average',
-    'DEAD_CARD': 'Factor for a single whose categories the Deck lacks', 'CARD_BOOST_CAP': 'Most a single can be boosted',
-    'RELATED_BOOST': 'Factor for singles that name (or are named by) a Deck card', 'THEME_START': 'Chance a fitting relic theme is offered',
-    'THEME_TOP': 'Most chance a theme reaches', 'THEME_CATEGORY': 'Theme chance when the shop category after a Duel shares it',
-    'BOOST_CAP': 'Most a relic can be boosted', 'NOT_OWNED': 'Factor while a relic\'s named cards are missing',
-    'DEAD_RELIC': 'Factor for a relic whose cards the Deck lacks', 'LOW_LP_SLOPE': 'LP-recovery relics: extra weight at 0 LP',
-    'SKIPPED': 'Factor for a relic offered and not bought', 'SKIP_VISITS': 'Shops that factor lasts',
-    'PRICEY': 'Early shops: factor for relics far above your coins', 'EARLY_SHOPS': 'How many shops count as early',
-    'EARLY_SLACK': 'Coins above yours a relic may cost before it counts as pricey', 'LOADOUT_MIN': 'Least boost of a loadout relic',
-    'SHOP_RELIC_WEIGHT': 'Weight of shop relics (prices, rerolls...)', 'FAMILY_BASE': 'Family relics: base weight',
-    'FAMILY_PER_CARD': 'Family relics: weight per matching Deck card', 'FAMILY_CAP': 'Family relics: most weight',
-    'FUSED_STOCK_BOOST': 'Fused stock relics: factor for their cards', 'FUSED_STOCK_CAP': 'Fused stock relics: most a card gains',
+    'BROAD': 'Share of the Deck (Types, Attributes) that earns a single its full boost',
+    'COMMON': 'Same, for Level and wall categories',
+    'NARROW': 'Threshold kept for card-count categories',
+    'CEILING_MIN': 'Least a category boosts its singles',
+    'CEILING_MAX': 'Most a category boosts its singles',
+    'ARCHETYPE_CEILING': 'Boost ceiling of archetype categories',
+    'NARROW_HALF': 'Cards (in a 20-card Deck) for half the boost of a card-count category',
+    'NARROW_FULL': 'Cards for the full boost',
+    'MARK_YES_COPIES': 'Copies a Yes-marked owned card counts as',
+    'NEUTRAL_CARD_CAP': 'Most a plain staple gains from the average',
+    'DEAD_CARD': 'Factor for a single whose categories the Deck lacks',
+    'CARD_BOOST_CAP': 'Most a single can be boosted',
+    'RELATED_BOOST': 'Factor for singles that name (or are named by) a Deck card',
+    'THEME_START': 'Chance a fitting relic theme is offered',
+    'THEME_TOP': 'Most chance a theme reaches',
+    'THEME_CATEGORY': 'Theme chance when the shop category after a Duel shares it',
+    'BOOST_CAP': 'Most a relic can be boosted',
+    'NOT_OWNED': 'Factor while a relic\'s named cards are missing',
+    'DEAD_RELIC': 'Factor for a relic whose cards the Deck lacks',
+    'LOW_LP_SLOPE': 'LP-recovery relics: extra weight at 0 LP',
+    'SKIPPED': 'Factor for a relic offered and not bought',
+    'SKIP_VISITS': 'Shops that factor lasts',
+    'PRICEY': 'Early shops: factor for relics far above your coins',
+    'EARLY_SHOPS': 'How many shops count as early',
+    'EARLY_SLACK': 'Coins above yours a relic may cost before it counts as pricey',
+    'LOADOUT_MIN': 'Least boost of a loadout relic',
+    'SHOP_RELIC_WEIGHT': 'Weight of shop relics (prices, rerolls...)',
+    'FAMILY_BASE': 'Family relics: base weight',
+    'FAMILY_PER_CARD': 'Family relics: weight per matching Deck card',
+    'FAMILY_CAP': 'Family relics: most weight',
+    'FUSED_STOCK_BOOST': 'Fused stock relics: factor for their cards',
+    'FUSED_STOCK_CAP': 'Fused stock relics: most a card gains',
     'WEIGHTED_SHOP_SLOTS': 'Shop relic slots that use the full weighting (the rest are random)',
-    'RANDOM_SLOT_BOOSTED': 'Random slots: factor for boosted relics', 'FOCUS_WEIGHT': 'Shop category: weight of its core cards',
-    'SUPPORT_WEIGHT': 'Shop category: weight of its support cards', 'WEAK_NORMAL_WEIGHT': 'Weak Normal Monsters in a shop category',
-    'REMOVAL_WEIGHT': 'Weight of removal categories after a Duel', 'CATEGORY_WEIGHTED_SLOTS': 'Opponent categories picked with the Deck weighting',
-    'DIVINE_WEIGHT': 'Weight of the DIVINE category', 'ULTRA_WEIGHT': 'Shop and pack weight of Ultra Rare and limited cards'}
+    'RANDOM_SLOT_BOOSTED': 'Random slots: factor for boosted relics',
+    'FOCUS_WEIGHT': 'Shop category: weight of its core cards',
+    'SUPPORT_WEIGHT': 'Shop category: weight of its support cards',
+    'WEAK_NORMAL_WEIGHT': 'Weak Normal Monsters in a shop category',
+    'REMOVAL_WEIGHT': 'Weight of removal categories after a Duel',
+    'CATEGORY_WEIGHTED_SLOTS': 'Opponent categories picked with the Deck weighting',
+    'DIVINE_WEIGHT': 'Weight of the DIVINE category',
+    'ULTRA_WEIGHT': 'Shop and pack weight of Ultra Rare and limited cards',
+}
 
 
 def _set_name(ids, code):
@@ -211,6 +373,7 @@ def weights():
     loadout relics, named cards, rarity, relic groups and the tuning numbers. Mod makers see all of it (user, 2026-12-07)."""
     import relic_affinity as ra, archetype_relics as ar, shop_rewards, card_rarity, mod_weights
     from content import ARTIFACTS, RETIRED_ARTIFACTS
+
     tags, sets = {}, {}
     for c in g.CARDS:
         for t in ra.card_tags(c):
@@ -219,7 +382,10 @@ def weights():
             if t.startswith('set:'):
                 sets.setdefault(t, []).append(c['id'])
     try:
-        names = {int(a['setcode']) & 0xfff: a['name'] for a in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']}
+        names = {
+            int(a['setcode']) & 0xFFF: a['name']
+            for a in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
+        }
     except (OSError, ValueError, KeyError):
         names = {}
     ceilings = ra.compute_card_ceilings()
@@ -228,20 +394,35 @@ def weights():
 
     def default_kind(t):
         return 'narrow' if t.startswith('set:') else 'broad' if t.startswith(('race:', 'attr:')) else 'narrow'
+
     for t, ids in sorted(tags.items()):
         if not t.split(':')[-1]:
             continue
-        name = TAG_NAMES.get(t) or (t[5:] + ' monsters' if t.startswith('race:') else t[5:] + ' monsters' if t.startswith('attr:') else t)
-        cats[t] = dict(name=name, group='type' if t.startswith('race:') else 'attribute' if t.startswith('attr:') else 'feature',
-                       kind=default_kind(t), ceiling=ceilings.get(t), boostCards=not t.startswith(ra.CARD_TAG_SKIP), cards=ids)
+        name = TAG_NAMES.get(t) or (
+            t[5:] + ' monsters' if t.startswith('race:') else t[5:] + ' monsters' if t.startswith('attr:') else t
+        )
+        cats[t] = dict(
+            name=name,
+            group='type' if t.startswith('race:') else 'attribute' if t.startswith('attr:') else 'feature',
+            kind=default_kind(t),
+            ceiling=ceilings.get(t),
+            boostCards=not t.startswith(ra.CARD_TAG_SKIP),
+            cards=ids,
+        )
     for t, ids in sorted(sets.items(), key=lambda x: int(x[0][4:])):
         code = int(t[4:])
         # Archetypes with only 1 monster (and one-card ones) are left out of the Maker (user, 2026-12-07); a mod may
         # still name "set:<code>" in weights.json. Spell/Trap groups (Spirit Message, Trap Hole) stay.
         if len(ids) <= 1 or sum(1 for i in ids if g.BY_ID[i]['data']['type'] & 1) == 1:
             continue
-        cats[t] = dict(name=names.get(code) or _set_name(ids, code), group='archetype', kind='narrow',
-                       ceiling=ceilings.get(t, ra.ARCHETYPE_CEILING), boostCards=True, cards=ids)
+        cats[t] = dict(
+            name=names.get(code) or _set_name(ids, code),
+            group='archetype',
+            kind='narrow',
+            ceiling=ceilings.get(t, ra.ARCHETYPE_CEILING),
+            boostCards=True,
+            cards=ids,
+        )
     # All the relics of one archetype share one card list (relic_affinity.theme_card_lists, user 2026-12-07): one category
     # per archetype, "relic:<first relic key>", which every relic of it follows. Editing it edits the whole archetype's list.
     lists, families = ra.theme_card_lists(), ra.relic_families()
@@ -250,8 +431,15 @@ def weights():
         fam = [k for k in families.get(key, (key,)) if k in ARTIFACTS and k not in RETIRED_ARTIFACTS] or [key]
         family_of[key] = fam[0]
         if key == fam[0] and key in ARTIFACTS:
-            cats['relic:' + key] = dict(name=' / '.join(ARTIFACTS[k][0] for k in fam) + ' cards', group='relic', kind='set',
-                                        ceiling=None, boostCards=False, cards=sorted(ids), relics=fam)
+            cats['relic:' + key] = dict(
+                name=' / '.join(ARTIFACTS[k][0] for k in fam) + ' cards',
+                group='relic',
+                kind='set',
+                ceiling=None,
+                boostCards=False,
+                cards=sorted(ids),
+                relics=fam,
+            )
     themes = {}
     for key in ARTIFACTS:
         if key in RETIRED_ARTIFACTS:
@@ -262,17 +450,41 @@ def weights():
         if out:
             themes[key] = out
     try:
-        loadouts = {k: sorted(v) for k, v in json.loads((ROOT / 'data/loadout-relics.json').read_text(encoding='utf8')).items() if not k.startswith('_')}
+        loadouts = {
+            k: sorted(v)
+            for k, v in json.loads((ROOT / 'data/loadout-relics.json').read_text(encoding='utf8')).items()
+            if not k.startswith('_')
+        }
     except (OSError, ValueError):
         loadouts = {}
-    named = {k: dict(cards=[g.BY_NAME[n]['id'] for n in names_ if n in g.BY_NAME], need=need) for k, (names_, need) in ar.SPECIFIC_CARDS.items()}
+    named = {
+        k: dict(cards=[g.BY_NAME[n]['id'] for n in names_ if n in g.BY_NAME], need=need)
+        for k, (names_, need) in ar.SPECIFIC_CARDS.items()
+    }
     modules = dict(relic_affinity=ra, archetype_relics=ar, shop_rewards=shop_rewards, card_rarity=card_rarity)
-    tuning = [dict(name=n, module=m, value=getattr(modules[m], n), help=TUNING_HELP.get(n, ''), integer=n in mod_weights.INTEGERS)
-              for m, ns in mod_weights.TUNING.items() for n in ns]
+    tuning = [
+        dict(
+            name=n,
+            module=m,
+            value=getattr(modules[m], n),
+            help=TUNING_HELP.get(n, ''),
+            integer=n in mod_weights.INTEGERS,
+        )
+        for m, ns in mod_weights.TUNING.items()
+        for n in ns
+    ]
     groups = {k: sorted(getattr(ar, v)) for k, v in mod_weights.GROUPS.items()}
     ultra = sorted(card_rarity.ULTRA)
-    return dict(categories=cats, relicThemes=themes, loadoutRelics=loadouts, namedCards=named, rarity=dict(ar.RARITY),
-                groups=groups, tuning=tuning, ultraCards=ultra)
+    return dict(
+        categories=cats,
+        relicThemes=themes,
+        loadoutRelics=loadouts,
+        namedCards=named,
+        rarity=dict(ar.RARITY),
+        groups=groups,
+        tuning=tuning,
+        ultraCards=ultra,
+    )
 
 
 def effect_kinds():
@@ -292,16 +504,34 @@ def blocks():
     for cat, table in randomizer.CATEGORIES.items():
         rows = []
         for key, spec in sorted(table.items()):
-            example = next((t[1] for t in spec.get('templates', []) if isinstance(t, (list, tuple)) and len(t) > 1 and isinstance(t[1], dict)), None)
-            params = {k: list(v) if isinstance(v, tuple) else v for k, v in spec.items()
-                      if k in ('n', 'side', 'zone', 'kind', 'to') and isinstance(v, (int, str, tuple, list))}
+            example = next(
+                (
+                    t[1]
+                    for t in spec.get('templates', [])
+                    if isinstance(t, (list, tuple)) and len(t) > 1 and isinstance(t[1], dict)
+                ),
+                None,
+            )
+            params = {
+                k: list(v) if isinstance(v, tuple) else v
+                for k, v in spec.items()
+                if k in ('n', 'side', 'zone', 'kind', 'to') and isinstance(v, (int, str, tuple, list))
+            }
             # A condition's "kind" (event or state) is how the game sorts it, not a setting (Deds' screenshot, 2026-12-07).
             if cat == 'conds' and params.get('kind') in ('event', 'state'):
                 del params['kind']
             # Settings only mods use (the dealer never rolls them): stat_mod_all's duration (Dec 8).
             params.update(MOD_PARAMS.get((cat, key), {}))
-            rows.append(dict(key=key, label=spec.get('label', ''), text=spec.get('text', spec.get('tclause', '')),
-                             fits=sorted(spec.get('fits', [])), params=params, example=example))
+            rows.append(
+                dict(
+                    key=key,
+                    label=spec.get('label', ''),
+                    text=spec.get('text', spec.get('tclause', '')),
+                    fits=sorted(spec.get('fits', [])),
+                    params=params,
+                    example=example,
+                )
+            )
             # Always-on blocks ("This card's effects cannot be negated."): the game makes them their own always-on effect
             # when they sit among an activated effect's actions (mod_hooks.split_always_on); the Maker's text does the same.
             if cat == 'acts' and key in randomizer.AURAS:
@@ -329,13 +559,29 @@ def blocks():
 
 MOD_PARAMS = {('acts', 'stat_mod_all'): {'duration': list(randomizer.STAT_DURATIONS)}}
 
-LIMIT_LABEL = {'opt': 'Once per turn', 'hopt': 'Once per turn (by card name)', 'once_duel': 'Once per Duel (by card name)'}
+LIMIT_LABEL = {
+    'opt': 'Once per turn',
+    'hopt': 'Once per turn (by card name)',
+    'once_duel': 'Once per Duel (by card name)',
+}
 
 OTHER_TEXT = {
-    'coin': dict(label='Toss a coin', text='toss {coins} coin(s): Heads runs the actions, Tails runs its own', wrap=True),
-    'call': dict(label='Call a coin toss', text='toss a coin and call it: a right call runs the actions, a wrong one runs its own', wrap=True),
-    'dice_mult': dict(label='Roll a die and multiply', text='roll a six-sided die and multiply the actions\' amounts by the result', wrap=True),
-    'dice_branch': dict(label='Roll a die', text='roll a six-sided die: each range of results runs its own actions', wrap=True),
+    'coin': dict(
+        label='Toss a coin', text='toss {coins} coin(s): Heads runs the actions, Tails runs its own', wrap=True
+    ),
+    'call': dict(
+        label='Call a coin toss',
+        text='toss a coin and call it: a right call runs the actions, a wrong one runs its own',
+        wrap=True,
+    ),
+    'dice_mult': dict(
+        label='Roll a die and multiply',
+        text='roll a six-sided die and multiply the actions\' amounts by the result',
+        wrap=True,
+    ),
+    'dice_branch': dict(
+        label='Roll a die', text='roll a six-sided die: each range of results runs its own actions', wrap=True
+    ),
     'upkeep': dict(label='Upkeep', text='During your Standby Phase, pay {n} LP or destroy this card.'),
     'curse_damage': dict(label='Curse damage', text='During your Standby Phase, you take {n} damage.'),
 }
@@ -355,12 +601,21 @@ def split_effects(card, splits):
             out.append(e)
             continue
         repl = [{**x, **{cat: e.get(cat, []) for cat in x.get('keep', ())}} for x in splits[big][card['name']]]
-        if not repl or any(cat_of.get(p.get('k')) != cat or card['slot'] not in randomizer.CATEGORIES[cat][p['k']].get('fits', ())
-                           for x in repl for cat in SPLIT_CATS for p in x.get(cat, [])):
+        if not repl or any(
+            cat_of.get(p.get('k')) != cat or card['slot'] not in randomizer.CATEGORIES[cat][p['k']].get('fits', ())
+            for x in repl
+            for cat in SPLIT_CATS
+            for p in x.get(cat, [])
+        ):
             out.append(e)
             continue
-        out += [{'kind': x.get('kind', 'activated'), **{cat: [dict(p) for p in x.get(cat, [])] for cat in SPLIT_CATS if x.get(cat)}}
-                for x in repl]
+        out += [
+            {
+                'kind': x.get('kind', 'activated'),
+                **{cat: [dict(p) for p in x.get(cat, [])] for cat in SPLIT_CATS if x.get(cat)},
+            }
+            for x in repl
+        ]
     return out
 
 
@@ -372,8 +627,12 @@ def recreations():
     for path in sorted(glob.glob(str(ROOT / 'temp/recreate/cards/batch-*.json'))):
         for c in json.loads(Path(path).read_text(encoding='utf-8-sig')):
             if c.get('coverage') == 'full' and c.get('effects') and c['id'] in g.BY_ID:
-                out[str(c['id'])] = dict(slot=c['slot'], frame=c.get('frame', ''), frame_tags=c.get('frame_tags', []),
-                                         effects=split_effects(c, splits))
+                out[str(c['id'])] = dict(
+                    slot=c['slot'],
+                    frame=c.get('frame', ''),
+                    frame_tags=c.get('frame_tags', []),
+                    effects=split_effects(c, splits),
+                )
     return out
 
 
@@ -381,6 +640,7 @@ def game_decks(index):
     """Every opponent deck a mod can change (decks/<file>.ydk replaces data/decks/<file>.ydk): tiers 1-3, the
     tier-exclusive opponents and Tier 4, with their cards. Fallen Collectors keep their decks inline and are left out."""
     rows = []
+
     def add(character, tier, name):
         file = index.get(name, name)
         path = ROOT / 'data/decks' / (file + '.ydk')
@@ -398,6 +658,7 @@ def game_decks(index):
                 deck[part].append(int(line))
         who = content.CHARACTERS[character]['name'] if character < len(content.CHARACTERS) else f'Duelist {character}'
         rows.append(dict(file=file, name=name, character=character, opponent=who, tier=tier, **deck))
+
     for key, tiers in content.FIXED_OPPONENTS.items():
         for row in tiers:
             add(int(key), int(row.get('tier') or 1), row['deck'])
@@ -412,13 +673,15 @@ def game_decks(index):
     return sorted(rows, key=lambda r: (r['opponent'], r['tier'], r['file']))
 
 
-EXAMPLES = [('first-mod', 'the hand-made walkthrough of docs/modding/README.md: two cards, a pack and a changed card'),
-            ('sky-sample', 'new cards (two made from blocks), a pack and a translation'),
-            ('relic-sample', 'new relics and changes to game relics'),
-            ('roster-sample', 'a new playable duelist with her pack and relics'),
-            ('rules-sample', 'run rules, a boss, challenges and achievements'),
-            ('events-sample', 'a welcome banner, sounds and events'),
-            ('everything-sample', 'the full example: one thing for every page of the Mod Maker')]
+EXAMPLES = [
+    ('first-mod', 'the hand-made walkthrough of docs/modding/README.md: two cards, a pack and a changed card'),
+    ('sky-sample', 'new cards (two made from blocks), a pack and a translation'),
+    ('relic-sample', 'new relics and changes to game relics'),
+    ('roster-sample', 'a new playable duelist with her pack and relics'),
+    ('rules-sample', 'run rules, a boss, challenges and achievements'),
+    ('events-sample', 'a welcome banner, sounds and events'),
+    ('everything-sample', 'the full example: one thing for every page of the Mod Maker'),
+]
 
 
 # Frames the game's duels and screens know (user, 2026-12-09: "adding cards that aren't in the game yet but are in the
@@ -435,6 +698,7 @@ def edopro_cards():
     the Maker fetches it from Project Ignis's CardScripts when the card has an effect)]. A mod adds such a card by its
     own ID; with script 1 it needs no script of its own (a mod's card script would ask players to trust it)."""
     import sqlite3
+
     have = {c['id'] for c in g.CARDS}
     scripts = json.loads((ROOT / 'android/web/scripts.json').read_text(encoding='utf8'))
     db = sqlite3.connect(ROOT / 'runtime/expansions/cards.cdb')
@@ -448,7 +712,7 @@ def edopro_cards():
         strings = list(t[3:19])
         while strings and not strings[-1]:
             strings.pop()
-        setcodes = [(setcode >> (16 * i)) & 0xffff for i in range(4) if (setcode >> (16 * i)) & 0xffff]
+        setcodes = [(setcode >> (16 * i)) & 0xFFFF for i in range(4) if (setcode >> (16 * i)) & 0xFFFF]
         script = int(f'c{cid}.lua' in scripts or bool(alias) and f'c{alias}.lua' in scripts)
         rows.append([cid, t[1], t[2], typ, race, attr, level, atk, defense, setcodes, alias, ot, cat, strings, script])
     return rows
@@ -457,10 +721,20 @@ def edopro_cards():
 def main(target):
     index = json.loads((ROOT / 'data/decks/index.json').read_text(encoding='utf8'))
     data = dict(
-        format=1, version=(ROOT / 'VERSION').read_text().strip(),
+        format=1,
+        version=(ROOT / 'VERSION').read_text().strip(),
         cards=cards(),
-        packs=[dict(id=p['id'], name=p['name'], draft_only=bool(p.get('draft_only')), cards=len(p['common']) + len(p['rare']),
-                    common=list(p['common']), rare=list(p['rare'])) for p in content.PACKS],
+        packs=[
+            dict(
+                id=p['id'],
+                name=p['name'],
+                draft_only=bool(p.get('draft_only')),
+                cards=len(p['common']) + len(p['rare']),
+                common=list(p['common']),
+                rare=list(p['rare']),
+            )
+            for p in content.PACKS
+        ],
         characters=characters(),
         opponents=[dict(id=i, name=content.CHARACTERS[i]['name']) for i in sorted(content.GAME_DECKS)],
         # Every deck a card can be put in: the index's names and the deck files the game reads by file name (Opening
@@ -469,16 +743,26 @@ def main(target):
         decks=sorted(set(index) | {f.stem for f in (ROOT / 'data/decks').glob('*.ydk')} - set(index.values())),
         gameDecks=game_decks(index),
         # The shop's Starter and Structure Decks (starter-decks.json in a mod, 2026-12-09).
-        starterDecks=[dict(id=d['id'], name=d['name'], art=d.get('art', d['id']), cards=list(d['cards']))
-                      for d in json.loads((ROOT / 'data/preconstructed.json').read_text(encoding='utf8'))['decks']],
-        relics=relics(), curses=curses(), effectKinds=effect_kinds(),
+        starterDecks=[
+            dict(id=d['id'], name=d['name'], art=d.get('art', d['id']), cards=list(d['cards']))
+            for d in json.loads((ROOT / 'data/preconstructed.json').read_text(encoding='utf8'))['decks']
+        ],
+        relics=relics(),
+        curses=curses(),
+        effectKinds=effect_kinds(),
         blocks=blocks(),
         # A die range's own costs and limits (randomizer.BAND_COSTS; mod_hooks.band_extras_problem), Dec 8.
         statDurations=randomizer.STAT_DURATIONS,
         dieResults=dict(costs=list(randomizer.BAND_COSTS), once=randomizer.BAND_ONCE, locks=randomizer.BAND_LOCKS),
-        recreations=recreations(), tokens=tokens(), tokenBlocks=token_blocks(),
-        curseIcons=sorted(f.stem[len('genres-'):] for f in (Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')),
-        levels=list(challenge_levels.DESCRIPTIONS), metrics=PROFILE_METRICS,
+        recreations=recreations(),
+        tokens=tokens(),
+        tokenBlocks=token_blocks(),
+        curseIcons=sorted(
+            f.stem[len('genres-') :]
+            for f in (Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')
+        ),
+        levels=list(challenge_levels.DESCRIPTIONS),
+        metrics=PROFILE_METRICS,
         # Duel numbers a mod's duel feats can count (feats.json; mod_feats.py): the public coin rules only.
         featMetrics=__import__('mod_feats').labels(),
         relicBlocks=__import__('mod_relic_blocks').catalogue(),
@@ -493,7 +777,9 @@ def main(target):
     )
     Path(target).parent.mkdir(parents=True, exist_ok=True)
     Path(target).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
-    Path(target).with_name('edopro-cards.json').write_text(json.dumps(edopro_cards(), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    Path(target).with_name('edopro-cards.json').write_text(
+        json.dumps(edopro_cards(), ensure_ascii=False, separators=(',', ':')), encoding='utf8'
+    )
     # The game's helper for cards made from blocks (Randomizer.BuildReal): the Maker's EDOPro export ships it beside the
     # card scripts, which load it (randomizer._deal_script).
     scripts = json.loads((ROOT / 'android/web/scripts.json').read_text(encoding='utf8'))
@@ -501,13 +787,16 @@ def main(target):
     lua.mkdir(parents=True, exist_ok=True)
     (lua / 'randomizer.lua').write_text(scripts['randomizer.lua'], encoding='utf8')
     code = relic_code()
-    Path(target).with_name('relic-code.json').write_text(json.dumps(code, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    Path(target).with_name('relic-code.json').write_text(
+        json.dumps(code, ensure_ascii=False, separators=(',', ':')), encoding='utf8'
+    )
     # Example mods the Maker opens (its "Open an example mod" button): docs/modding/examples zipped, without the loader's
     # own test mods.
     examples = Path(target).parent.parent / 'examples'
     examples.mkdir(exist_ok=True)
     rows = []
     import zipfile
+
     for key, what in EXAMPLES:
         src = ROOT / 'docs/modding/examples' / key
         manifest = json.loads((src / 'mod.json').read_text(encoding='utf8'))
@@ -521,8 +810,10 @@ def main(target):
     icons = Path(target).with_name('curse-icons')
     icons.mkdir(exist_ok=True)
     for f in sorted((Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')):
-        (icons / f.name[len('genres-'):]).write_bytes(f.read_bytes())
-    print(f'Wrote {target}: {len(data["cards"])} cards, {len(data["relics"])} relics, {len(data["recreations"])} real-card effects')
+        (icons / f.name[len('genres-') :]).write_bytes(f.read_bytes())
+    print(
+        f'Wrote {target}: {len(data["cards"])} cards, {len(data["relics"])} relics, {len(data["recreations"])} real-card effects'
+    )
 
 
 if __name__ == '__main__':

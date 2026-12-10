@@ -8,5 +8,5 @@ export const acceptedReplayRules = new Set([
   'clown_removal',
   'swap_value',
   'wipe_tribute',
-  'persistent_defense',
+  'persistent_defense'
 ]);

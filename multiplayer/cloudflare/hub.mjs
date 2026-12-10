@@ -28,10 +28,10 @@ class Hub {
     ctx.setWebSocketAutoResponse?.(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   watchers() {
-    return this.ctx.getWebSockets('watch').filter((ws) => ws.readyState === 1);
+    return this.ctx.getWebSockets('watch').filter(ws => ws.readyState === 1);
   }
   watcherNumber() {
-    const used = new Set(this.watchers().map((ws) => ws.deserializeAttachment()?.n));
+    const used = new Set(this.watchers().map(ws => ws.deserializeAttachment()?.n));
     for (let n = 1; n <= WATCH_MAX; n++) if (!used.has(n)) return n;
     return 0;
   }
@@ -53,8 +53,8 @@ class Hub {
       response: new Response(null, {
         status: 101,
         webSocket: client,
-        headers: { 'Sec-WebSocket-Protocol': 'shadowrun' },
-      }),
+        headers: { 'Sec-WebSocket-Protocol': 'shadowrun' }
+      })
     };
   }
   tellWatchers(data) {
@@ -67,7 +67,7 @@ class Hub {
   sockets(seat) {
     return this.ctx
       .getWebSockets('seat' + seat)
-      .filter((ws) => ws.readyState === 1 && !ws.deserializeAttachment()?.replaced);
+      .filter(ws => ws.readyState === 1 && !ws.deserializeAttachment()?.replaced);
   }
   online(seat) {
     return this.sockets(seat).length > 0;
@@ -87,8 +87,8 @@ class Hub {
       response: new Response(null, {
         status: 101,
         webSocket: client,
-        headers: { 'Sec-WebSocket-Protocol': 'shadowrun' },
-      }),
+        headers: { 'Sec-WebSocket-Protocol': 'shadowrun' }
+      })
     };
   }
   // Half-open sockets never fire a close event, so the waiting player asks.
@@ -205,7 +205,7 @@ export class TagHub extends Hub {
             host: this.online(0),
             chat: 1,
             me: server.deserializeAttachment().n,
-            chatLog: this.chatLog || [],
+            chatLog: this.chatLog || []
           })
         );
         this.tell(0, { hub: 'watchers', count: this.watchers().length, need: true });
@@ -222,7 +222,7 @@ export class TagHub extends Hub {
     if (seat === 0 && /^[A-Z2-9]{5}$/.test(room || ''))
       server.serializeAttachment({ ...server.deserializeAttachment(), room });
     const watching = this.watchers().length,
-      spectatorLines = (this.chatLog || []).filter((x) => x.watch !== undefined);
+      spectatorLines = (this.chatLog || []).filter(x => x.watch !== undefined);
     // A player hears the partner's chat over the partner link; the hub adds only what spectators said (chatLog).
     server.send(
       JSON.stringify({
@@ -231,7 +231,7 @@ export class TagHub extends Hub {
         peer: this.online(1 - seat),
         ...(seat === 0 && watching ? { watchers: watching } : {}),
         chat: 1,
-        ...(spectatorLines.length ? { chatLog: spectatorLines } : {}),
+        ...(spectatorLines.length ? { chatLog: spectatorLines } : {})
       })
     );
     if (seat === 0 && watching) this.tellWatchers({ hub: 'host', online: true });
@@ -338,7 +338,7 @@ export class TagHub extends Hub {
     } catch {}
     if (attachment?.over) return;
     if (attachment?.watch) {
-      this.tell(0, { hub: 'watchers', count: this.watchers().filter((x) => x !== ws).length });
+      this.tell(0, { hub: 'watchers', count: this.watchers().filter(x => x !== ws).length });
       return;
     }
     if (attachment?.replaced) return;
@@ -353,7 +353,7 @@ export class TagHub extends Hub {
           .fetch(
             new Request('https://rooms/host-away', {
               method: 'POST',
-              body: JSON.stringify({ code: attachment.room, at: Date.now() }),
+              body: JSON.stringify({ code: attachment.room, at: Date.now() })
             })
           )
           .catch(() => {});
@@ -425,8 +425,8 @@ const eventKey = (game, n) => `e:${game}:${String(n).padStart(6, '0')}`,
 // Team chat (POKE2950 on Discord, user 2026-12-08): the summary of a 2v2 room also carries `teams`, seat -> team (0 or
 // 1), from the registry's room.teams (collector-rules.js teamOf). The host can move players between teams in the lobby,
 // so the hub takes the newest summary each time (every connect and every nudge) and keeps it in meta.teams.
-const seatList = (n) => Array.from({ length: n }, (_, i) => i);
-const validTeams = (t) => Array.isArray(t) && t.length === 4 && t.every((x) => x === 0 || x === 1);
+const seatList = n => Array.from({ length: n }, (_, i) => i);
+const validTeams = t => Array.isArray(t) && t.length === 4 && t.every(x => x === 0 || x === 1);
 export class MatchHub extends Hub {
   size() {
     return this.meta?.size === 4 ? 4 : 2;
@@ -442,10 +442,10 @@ export class MatchHub extends Hub {
         b = votes[1];
       return a !== undefined && b !== undefined ? (same(a, b) ? 'yes' : 'no') : null;
     }
-    const online = seatList(n).filter((seat) => this.online(seat));
-    if (online.length < 2 || online.some((seat) => votes[seat] === undefined)) return null;
+    const online = seatList(n).filter(seat => this.online(seat));
+    if (online.length < 2 || online.some(seat => votes[seat] === undefined)) return null;
     const first = votes[online[0]];
-    return online.every((seat) => same(votes[seat], first)) ? 'yes' : 'no';
+    return online.every(seat => same(votes[seat], first)) ? 'yes' : 'no';
   }
   constructor(ctx, env) {
     super(ctx, env);
@@ -529,7 +529,7 @@ export class MatchHub extends Hub {
         alarmAt: null,
         open: [],
         openFrom: 0,
-        openBytes: 0,
+        openBytes: 0
       });
     // New teams (a lobby move) cost one row, so team lines never follow an old lineup after the hub sleeps.
     const newTeams = m.size === 4 && teams && JSON.stringify(teams) !== JSON.stringify(m.teams);
@@ -636,13 +636,13 @@ export class MatchHub extends Hub {
   presenceData() {
     const m = this.meta;
     return {
-      online: seatList(this.size()).map((seat) => this.online(seat)),
+      online: seatList(this.size()).map(seat => this.online(seat)),
       offlineAt: m.offlineAt,
       chargedAt: m.chargedAt,
       disconnectLeft: m.disconnectLeft,
       grace: DROP_GRACE,
       ...this.clock(),
-      ...(m.kind === 'collector' ? { pause: this.pauseView() } : {}),
+      ...(m.kind === 'collector' ? { pause: this.pauseView() } : {})
     };
   }
   pauseState() {
@@ -654,7 +654,7 @@ export class MatchHub extends Hub {
       ask: null,
       left: [PAUSES, PAUSES],
       asks: [PAUSE_ASKS, PAUSE_ASKS],
-      retryAt: [0, 0],
+      retryAt: [0, 0]
     });
   }
   pauseView() {
@@ -667,7 +667,7 @@ export class MatchHub extends Hub {
       left: p.left,
       asks: p.asks,
       retryAt: p.retryAt,
-      time: PAUSE_TIME,
+      time: PAUSE_TIME
     };
   }
   // The earliest moment the turn clock may run again: a hand-off grace, or the end of an accepted pause.
@@ -697,24 +697,24 @@ export class MatchHub extends Hub {
         m.chargedAt[seat] = now;
       }
     }
-    const waiting = m.offlineAt.some((t) => t !== null);
+    const waiting = m.offlineAt.some(t => t !== null);
     if (m.phase === 'duel' && m.actor !== null && !waiting && now > m.clockAt) m.turnLeft[m.actor] -= now - m.clockAt;
     m.clockAt = Math.max(m.clockAt, now);
   }
   async enforce() {
     const m = this.meta;
     if (!m || m.players < this.size() || m.reported) return;
-    const out = m.disconnectLeft.map((t) => t <= 0);
+    const out = m.disconnectLeft.map(t => t <= 0);
     let report = null;
     if (out.every(Boolean)) report = { type: 'both' };
     else if (out.some(Boolean))
       report = { type: 'forfeit', seat: out.indexOf(true), reason: 'Disconnect allowance exhausted' };
     // Collector: the duel is lost, the match goes on (registry hubReport 'timeout'). Draft keeps the forfeit.
-    else if (m.phase === 'duel' && m.turnLeft.some((t) => t <= 0))
+    else if (m.phase === 'duel' && m.turnLeft.some(t => t <= 0))
       report = {
         type: m.kind === 'collector' ? 'timeout' : 'forfeit',
-        seat: m.turnLeft.findIndex((t) => t <= 0),
-        reason: 'Turn timer expired',
+        seat: m.turnLeft.findIndex(t => t <= 0),
+        reason: 'Turn timer expired'
       };
     if (report) await this.report(report);
   }
@@ -731,7 +731,7 @@ export class MatchHub extends Hub {
         .fetch('https://internal/hub-report', {
           method: 'POST',
           headers: { 'X-Hub-Report': '1' },
-          body: JSON.stringify({ ...data, code: m.code, game: m.game, turns: m.turn }),
+          body: JSON.stringify({ ...data, code: m.code, game: m.game, turns: m.turn })
         });
       if (!response.ok) throw Error('Report refused.');
     } catch {
@@ -754,7 +754,7 @@ export class MatchHub extends Hub {
         times.push(
           Math.max(now, m.offlineAt[seat] + DROP_GRACE, m.pause?.until || 0) + Math.max(0, m.disconnectLeft[seat])
         );
-    if (m.phase === 'duel' && m.actor !== null && m.offlineAt.every((t) => t === null))
+    if (m.phase === 'duel' && m.actor !== null && m.offlineAt.every(t => t === null))
       times.push(m.clockAt + Math.max(0, m.turnLeft[m.actor]));
     return times.length ? Math.min(...times) + 50 : null;
   }
@@ -947,7 +947,7 @@ export class MatchHub extends Hub {
     // only for the seats it went to, never for a spectator. A spectator also learns its own number (me). teamChat:1 tells a
     // 2v2 player that this hub routes team lines, so a client never offers Team to a hub that would send it to everyone.
     const seat = ws.deserializeAttachment()?.seat,
-      chatLog = (this.chatLog || []).filter((x) => !x.to || (!watcher && x.to.includes(seat))).map(({ to, ...x }) => x);
+      chatLog = (this.chatLog || []).filter(x => !x.to || (!watcher && x.to.includes(seat))).map(({ to, ...x }) => x);
     ws.send(
       JSON.stringify({
         t: 'sync',
@@ -959,7 +959,7 @@ export class MatchHub extends Hub {
         ...this.presenceData(),
         ...(watcher
           ? { watch: true, chat: 1, me: ws.deserializeAttachment()?.n, chatLog }
-          : { chat: 1, chatLog, ...(this.size() === 4 && validTeams(m.teams) ? { teamChat: 1 } : {}) }),
+          : { chat: 1, chatLog, ...(this.size() === 4 && validTeams(m.teams) ? { teamChat: 1 } : {}) })
       })
     );
   }
@@ -994,14 +994,14 @@ export class MatchHub extends Hub {
       ...(spectator ? { watch: watcher } : { seat }),
       ...line,
       at: now,
-      ...(team ? { team: true } : {}),
+      ...(team ? { team: true } : {})
     };
     if (!team) {
       this.remember(out);
       this.broadcast(out, true);
       return;
     }
-    const to = seatList(4).filter((s) => m.teams[s] === m.teams[seat]),
+    const to = seatList(4).filter(s => m.teams[s] === m.teams[seat]),
       text = JSON.stringify(out);
     this.remember({ ...out, to });
     for (const s of to)

@@ -8,8 +8,7 @@ import passives
 
 def generated(curses=(), challenge_level=0, artifacts=()):
     return passives.script(
-        {"character": 0, "artifacts": list(artifacts), "curses": list(curses),
-         "challenge_level": challenge_level},
+        {"character": 0, "artifacts": list(artifacts), "curses": list(curses), "challenge_level": challenge_level},
         telemetry=False,
     )
 
@@ -17,11 +16,7 @@ def generated(curses=(), challenge_level=0, artifacts=()):
 def test_open_wound_applies_battle_damage_once():
     for level, factor in ((0, 1.5), (1, 1.5), (2, 2), (6, 2)):
         script = generated(("exposed",), level)
-        hook = (
-            "Duel.ChangeBattleDamage(ep,math.floor("
-            f"Duel.GetBattleDamage(ep)*{factor}"
-            "))"
-        )
+        hook = f"Duel.ChangeBattleDamage(ep,math.floor(Duel.GetBattleDamage(ep)*{factor}))"
         assert script.count(hook) == 1, (level, script.count(hook))
         # Battle damage only since v0.2.16: effect damage has no hook.
         assert script.count("e:SetCode(EFFECT_CHANGE_DAMAGE)") == 0
@@ -32,16 +27,13 @@ def test_open_wound_applies_battle_damage_once():
 
 def test_distinct_relic_and_curse_multipliers_each_apply_once():
     script = generated(
-        ("exposed",), 2,
+        ("exposed",),
+        2,
         ("cursed_duelists_wager", "cursed_reckless_spear"),
     )
-    relic_factor = (
-        "ep==0 and 1.5 or 1.5"
-    )
+    relic_factor = "ep==0 and 1.5 or 1.5"
     assert script.count(relic_factor) == 1
-    assert script.count(
-        "Duel.ChangeBattleDamage(ep,math.floor(Duel.GetBattleDamage(ep)*2))"
-    ) == 1
+    assert script.count("Duel.ChangeBattleDamage(ep,math.floor(Duel.GetBattleDamage(ep)*2))") == 1
     # Duelist's Wager is 1.5x; amplified Open Wound is 2x.
     for raw, expected in ((100, 300), (300, 900)):
         after_relics = math.floor(raw * 1.5)

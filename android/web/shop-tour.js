@@ -13,23 +13,23 @@ import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 // REROLL and Edit deck buttons.
 const KEY = 'ygo-shop-tour-v1',
   GLOW = 'shop-tour-target';
-const esc = (s) =>
+const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
-const visible = (el) => !!el && el.getClientRects().length > 0;
-const pick = (selector) => [...document.querySelectorAll(selector)].find(visible);
+const visible = el => !!el && el.getClientRects().length > 0;
+const pick = selector => [...document.querySelectorAll(selector)].find(visible);
 // A step about several elements (both stock shelves) shows them as one part: every match glows, the dim frames them all.
 const pickAll = (selector, all) =>
   all ? [...document.querySelectorAll(selector)].filter(visible) : [pick(selector)].filter(Boolean);
-const union = (rects) =>
+const union = rects =>
   rects.reduce(
     (b, r) => ({
       left: Math.min(b.left, r.left),
       top: Math.min(b.top, r.top),
       right: Math.max(b.right, r.right),
-      bottom: Math.max(b.bottom, r.bottom),
+      bottom: Math.max(b.bottom, r.bottom)
     }),
     { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
   );
@@ -38,40 +38,40 @@ const STEPS = [
     part: '.shop-stock .shelf',
     all: true,
     title: 'Welcome to the shop',
-    text: 'These cards are for sale. Tap a card to tick it. Hold it (right-click on a computer) to read it.',
+    text: 'These cards are for sale. Tap a card to tick it. Hold it (right-click on a computer) to read it.'
   },
   { part: '.shop-buy', title: 'Buy', text: 'BUY buys everything you ticked at once. The price is shown under it.' },
   {
     part: '.shop-layout .packs',
     title: 'Booster packs and decks',
-    text: 'Booster packs open into random cards for your collection. Decks add all of their cards.',
+    text: 'Booster packs open into random cards for your collection. Decks add all of their cards.'
   },
   {
     part: '.shop-layout .relics',
     title: 'Relics',
-    text: 'Relics help you for the rest of the run. Tap one to tick it. Hold it (right-click on a computer) to read it.',
+    text: 'Relics help you for the rest of the run. Tap one to tick it. Hold it (right-click on a computer) to read it.'
   },
   {
     part: '.shop-reference-buttons [data-do="relic-ledger"]',
     title: 'Your relics',
-    text: 'This button lists the relics you own. You can sell them there.',
+    text: 'This button lists the relics you own. You can sell them there.'
   },
   {
     part: '.shop-reroll-counter,.shop-reroll-landscape',
     title: 'Reroll',
-    text: 'REROLL replaces everything on sale with new stock, for the coins shown on it.',
+    text: 'REROLL replaces everything on sale with new stock, for the coins shown on it.'
   },
   {
     part: '.shop-edit-deck',
     title: 'Edit deck',
-    text: "Change your deck between duels. Card stats there include your relics, and before a boss duel also the boss's known curses.",
+    text: "Change your deck between duels. Card stats there include your relics, and before a boss duel also the boss's known curses."
   },
   {
     part: '.run-strip',
     title: 'Your run',
-    text: 'This track shows your duels: bosses are diamonds and the next duel is ringed in gold. Tap it to see the next boss and its curses.',
+    text: 'This track shows your duels: bosses are diamonds and the next duel is ringed in gold. Tap it to see the next boss and its curses.'
   },
-  { part: '.shop-next', title: 'Next duel', text: 'When you are done, choose your next opponent here.' },
+  { part: '.shop-next', title: 'Next duel', text: 'When you are done, choose your next opponent here.' }
 ];
 // A pointing hand (drawn here, no image file to load); it points up and is turned to point down.
 const HAND =
@@ -119,7 +119,7 @@ export function startShopTour() {
   el.className = 'lesson-coach shop-tour';
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', e => {
     const b = e.target.closest('[data-tour]');
     if (!b) return;
     e.stopPropagation();
@@ -142,11 +142,11 @@ export function closeShopTour() {
 
 function step(delta) {
   // Only the steps whose part this shop shows, counted again each step (a purchase can redraw the shop).
-  const steps = STEPS.filter((s) => pick(s.part));
+  const steps = STEPS.filter(s => pick(s.part));
   let at = 0;
   if (tour.at >= 0) {
     const i = steps.indexOf(STEPS[tour.at]);
-    at = i >= 0 ? i + delta : steps.findIndex((s) => STEPS.indexOf(s) > tour.at);
+    at = i >= 0 ? i + delta : steps.findIndex(s => STEPS.indexOf(s) > tour.at);
     if (at < 0) at = steps.length;
   }
   if (at < 0 || at >= steps.length) return closeShopTour();
@@ -190,7 +190,7 @@ function place() {
     left: Math.round((W - width) / 2) + 'px',
     right: 'auto',
     top: low ? 'auto' : '8px',
-    bottom: low ? '8px' : 'auto',
+    bottom: low ? '8px' : 'auto'
   });
   tour.spot.hidden = tour.hand.hidden = !r;
   if (!r) return;
@@ -199,7 +199,7 @@ function place() {
     left: r.left - pad + 'px',
     top: r.top - pad + 'px',
     width: r.right - r.left + pad * 2 + 'px',
-    height: r.bottom - r.top + pad * 2 + 'px',
+    height: r.bottom - r.top + pad * 2 + 'px'
   });
   const b = pageRect(tour.el),
     w = 52,
@@ -207,16 +207,16 @@ function place() {
     cx = (r.left + r.right) / 2 - w / 2,
     cy = (r.top + r.bottom) / 2 - h / 2,
     gap = pad + 2;
-  const clampX = (x) => Math.max(4, Math.min(W - w - 4, x)),
-    clampY = (y) => Math.max(4, Math.min(H - h - 4, y));
+  const clampX = x => Math.max(4, Math.min(W - w - 4, x)),
+    clampY = y => Math.max(4, Math.min(H - h - 4, y));
   // turn: the hand is drawn pointing up; rotated, its bob still moves towards the part.
   const options = [
     { x: clampX(cx), y: r.bottom + gap, turn: 0 },
     { x: clampX(cx), y: r.top - gap - h, turn: 180 },
     { x: r.right + gap, y: clampY(cy), turn: -90 },
-    { x: r.left - gap - w, y: clampY(cy), turn: 90 },
+    { x: r.left - gap - w, y: clampY(cy), turn: 90 }
   ];
-  const fits = (o) =>
+  const fits = o =>
     o.x >= 0 &&
     o.y >= 0 &&
     o.x + w <= W &&
@@ -226,6 +226,6 @@ function place() {
   Object.assign(tour.hand.style, {
     left: Math.round(o.x) + 'px',
     top: Math.round(o.y) + 'px',
-    transform: o.turn ? `rotate(${o.turn}deg)` : '',
+    transform: o.turn ? `rotate(${o.turn}deg)` : ''
   });
 }

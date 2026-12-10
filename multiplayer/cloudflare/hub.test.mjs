@@ -11,35 +11,35 @@ const summary = (extra = {}) => ({
   game: 1,
   players: 2,
   actor: 0,
-  ...extra,
+  ...extra
 });
 function setup() {
   const reports = [],
     ctx = new FakeContext();
   const env = {
     DRAFT: {
-      idFromName: (n) => n,
+      idFromName: n => n,
       get: () => ({
         fetch: async (_, init) => {
           reports.push(JSON.parse(init.body));
           return { ok: true };
-        },
-      }),
-    },
+        }
+      })
+    }
   };
   const hub = new MatchHub(ctx, env);
-  const join = async (seat) => {
+  const join = async seat => {
     const socket = await hub.fetch(
       new Request('https://hub/', { headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary()) } })
     );
     const server = socket.webSocket.server,
       inbox = [];
-    socket.webSocket.fake = { fromServer: (text) => inbox.push(JSON.parse(text)), closedByServer() {} };
+    socket.webSocket.fake = { fromServer: text => inbox.push(JSON.parse(text)), closedByServer() {} };
     return {
       server,
       inbox,
-      say: (data) => hub.webSocketMessage(server, JSON.stringify(data)),
-      last: (t) => inbox.findLast((m) => m.t === t),
+      say: data => hub.webSocketMessage(server, JSON.stringify(data)),
+      last: t => inbox.findLast(m => m.t === t)
     };
   };
   return { hub, ctx, reports, join };
@@ -85,7 +85,7 @@ test('a reconnecting client receives exactly the events it missed', async () => 
   assert.equal(sync.from, 1);
   assert.equal(sync.count, 3);
   assert.deepEqual(
-    sync.events.map((e) => e.seat),
+    sync.events.map(e => e.seat),
     [1, 0]
   );
 });
@@ -166,7 +166,7 @@ test('alarms stay rare: routine play does not rewrite the alarm', async () => {
     b = await join(1);
   let sets = 0;
   const set = ctx.storage.setAlarm.bind(ctx.storage);
-  ctx.storage.setAlarm = (at) => {
+  ctx.storage.setAlarm = at => {
     sets++;
     return set(at);
   };
@@ -185,35 +185,35 @@ test('a new game clears the old log and keeps the match allowance', async () => 
   assert.equal(hub.meta.count, 0);
   assert.equal(hub.meta.actor, 1);
   assert.equal(hub.meta.disconnectLeft[0], 1000);
-  assert(![...ctx.storage.data.keys()].some((k) => k.startsWith('e:1:')));
+  assert(![...ctx.storage.data.keys()].some(k => k.startsWith('e:1:')));
 });
 
 // Rows written (2026-11-11): responses live in the meta row and in 32-event chunk rows.
 const wake = (ctx, reports = []) =>
   new MatchHub(ctx, {
     DRAFT: {
-      idFromName: (n) => n,
+      idFromName: n => n,
       get: () => ({
         fetch: async (_, init) => {
           reports.push(JSON.parse(init.body));
           return { ok: true };
-        },
-      }),
-    },
+        }
+      })
+    }
   });
 const attach = (hub, seat) =>
   hub
     .fetch(
       new Request('https://hub/', { headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary()) } })
     )
-    .then((s) => {
+    .then(s => {
       const inbox = [];
-      s.webSocket.fake = { fromServer: (t) => inbox.push(JSON.parse(t)), closedByServer() {} };
+      s.webSocket.fake = { fromServer: t => inbox.push(JSON.parse(t)), closedByServer() {} };
       return {
         server: s.webSocket.server,
         inbox,
-        say: (d) => hub.webSocketMessage(s.webSocket.server, JSON.stringify(d)),
-        last: (t) => inbox.findLast((m) => m.t === t),
+        say: d => hub.webSocketMessage(s.webSocket.server, JSON.stringify(d)),
+        last: t => inbox.findLast(m => m.t === t)
       };
     });
 async function play(seats, count, from = 0) {
@@ -230,7 +230,7 @@ test('after hibernation a hub resyncs, retransmits and continues across chunk bo
     b = await join(1);
   await play([a, b], 70);
   assert(ctx.storage.data.has('c:1:000000') && ctx.storage.data.has('c:1:000032'), 'two closed chunks');
-  assert(![...ctx.storage.data.keys()].some((k) => k.startsWith('e:')));
+  assert(![...ctx.storage.data.keys()].some(k => k.startsWith('e:')));
   // Hibernation: a new instance from the same storage, the sockets survive.
   const hub = wake(ctx),
     c = await attach(hub, 0),
@@ -242,7 +242,7 @@ test('after hibernation a hub resyncs, retransmits and continues across chunk bo
   assert.equal(sync.count, 70);
   assert.equal(sync.events.length, 50);
   assert.deepEqual(
-    sync.events.map((e) => e.seat),
+    sync.events.map(e => e.seat),
     Array.from({ length: 50 }, (_, i) => (20 + i) % 2)
   );
   await c.say({ t: 'hello', game: 1, after: 0 });
@@ -259,7 +259,7 @@ test('after hibernation a hub resyncs, retransmits and continues across chunk bo
     e = await attach(again, 1);
   await e.say({ t: 'hello', game: 1, after: 68 });
   assert.deepEqual(
-    e.last('sync').events.map((x) => x.seat),
+    e.last('sync').events.map(x => x.seat),
     [0, 1, 0, 1, 0]
   );
 });
@@ -283,20 +283,20 @@ test('a room stored before chunking keeps its log, then continues in chunks', as
     disconnectLeft: [DISCONNECT_ALLOWANCE, DISCONNECT_ALLOWANCE],
     offlineAt: [null, null],
     chargedAt: [null, null],
-    alarmAt: null,
+    alarmAt: null
   };
   await ctx.storage.put({
     meta,
     'e:1:000000': { seat: 0, response: { type: 1 } },
     'e:1:000001': { seat: 1, response: { type: 1 } },
-    'e:1:000002': { seat: 0, response: { type: 1 } },
+    'e:1:000002': { seat: 0, response: { type: 1 } }
   });
   const hub = wake(ctx),
     a = await attach(hub, 0),
     b = await attach(hub, 1);
   await b.say({ t: 'hello', game: 1, after: 1 });
   assert.deepEqual(
-    b.last('sync').events.map((e) => e.seat),
+    b.last('sync').events.map(e => e.seat),
     [1, 0]
   );
   await a.say(response(2, 1));
@@ -304,11 +304,11 @@ test('a room stored before chunking keeps its log, then continues in chunks', as
   await b.say(response(3, 0));
   await a.say({ t: 'hello', game: 1, after: 0 });
   assert.deepEqual(
-    a.last('sync').events.map((e) => e.seat),
+    a.last('sync').events.map(e => e.seat),
     [0, 1, 0, 1]
   );
   await hub.apply(summary({ game: 2, actor: 0 }));
-  assert(![...ctx.storage.data.keys()].some((k) => k.startsWith('e:1:') || k.startsWith('c:1:')));
+  assert(![...ctx.storage.data.keys()].some(k => k.startsWith('e:1:') || k.startsWith('c:1:')));
   assert.equal(hub.meta.open.length, 0);
 });
 
@@ -320,7 +320,7 @@ test('the pending alarm is read back on wake, so arming never rewrites the meta 
   const pending = ctx.storage.alarm;
   assert.notEqual(pending, null);
   const again = wake(ctx);
-  await new Promise((r) => setTimeout(r, 0));
+  await new Promise(r => setTimeout(r, 0));
   assert.equal(again.meta.alarmAt, pending);
   let puts = 0;
   const put = ctx.storage.put.bind(ctx.storage);
@@ -341,7 +341,7 @@ test('a new game deletes the old game chunks', async () => {
     b = await join(1);
   await play([a, b], 40);
   await hub.apply(summary({ game: 2, actor: 1 }));
-  assert(![...ctx.storage.data.keys()].some((k) => /^[ce]:1:/.test(k)));
+  assert(![...ctx.storage.data.keys()].some(k => /^[ce]:1:/.test(k)));
   assert.equal(hub.meta.openFrom, 0);
 });
 
@@ -367,10 +367,10 @@ test('a silent socket is dropped when the waiting player checks', async () => {
 test('tag hub forwards frames, reports presence and keeps a lone socket open', async () => {
   const ctx = new FakeContext(),
     hub = new TagHub(ctx, {}),
-    join = async (seat) => {
+    join = async seat => {
       const s = await hub.fetch(new Request('https://hub/', { headers: { 'X-Seat': String(seat) } })),
         inbox = [];
-      s.webSocket.fake = { fromServer: (t) => inbox.push(t), closedByServer() {} };
+      s.webSocket.fake = { fromServer: t => inbox.push(t), closedByServer() {} };
       return { server: s.webSocket.server, inbox };
     };
   const a = await join(0);
@@ -393,9 +393,9 @@ test('hub reports cannot be reached from outside and hubs refuse plain requests'
       fetch: () => {
         refused.push('reached');
         return new Response('{}');
-      },
+      }
     }),
-    idFromName: (n) => n,
+    idFromName: n => n
   };
   const env = { LEGACY_MULTIPLAYER: 'allow', DRAFT: stub, COLLECTOR: stub, ROOMS: stub };
   for (const url of ['/v2/draft/hub-report', '/draft/hub-report', '/v2/collector/hub-report'])

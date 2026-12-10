@@ -16,7 +16,7 @@ export const ACTIONS = [
     label: 'Back / Close window',
     keys: ['Escape', 'Backspace'],
     fixed: 'Escape',
-    scopes: ['any'],
+    scopes: ['any']
   },
   { id: 'inspect', group: 'General', label: 'Inspect the card under the mouse', keys: ['i'], scopes: ['any'] },
   {
@@ -24,21 +24,21 @@ export const ACTIONS = [
     group: 'General',
     label: 'Open Settings',
     keys: ['p'],
-    scopes: ['duel', 'shop', 'draft', 'routes', 'title', 'menu'],
+    scopes: ['duel', 'shop', 'draft', 'routes', 'title', 'menu']
   },
   {
     id: 'run.restart',
     group: 'General',
     label: 'Restart the run (hold 3 seconds, before the first duel ends)',
     keys: ['r'],
-    scopes: ['draft', 'routes', 'duel'],
+    scopes: ['draft', 'routes', 'duel']
   },
   {
     id: 'duel.next-phase',
     group: 'Duel',
     label: 'Next phase (confirms a waiting selection first)',
     keys: ['Space'],
-    scopes: ['duel'],
+    scopes: ['duel']
   },
   { id: 'duel.confirm', group: 'Duel', label: 'Confirm selection or activation', keys: ['Enter'], scopes: ['duel'] },
   { id: 'duel.cancel', group: 'Duel', label: 'Cancel / Do not chain', keys: ['x'], scopes: ['duel'] },
@@ -48,12 +48,12 @@ export const ACTIONS = [
   { id: 'duel.chain', group: 'Duel', label: 'Change chain mode', keys: ['c'], scopes: ['duel'] },
   { id: 'duel.log', group: 'Duel', label: 'Open or close the duel log', keys: ['l'], scopes: ['duel'] },
   { id: 'duel.options', group: 'Duel', label: 'Duel options', keys: ['o'], scopes: ['duel'] },
-  ...[1, 2, 3, 4, 5].map((n) => ({
+  ...[1, 2, 3, 4, 5].map(n => ({
     id: 'choice-' + n,
     group: 'Choices',
     label: `Choose option ${n}`,
     keys: [String(n)],
-    scopes: ['duel', 'routes'],
+    scopes: ['duel', 'routes']
   })),
   { id: 'shop.buy', group: 'Shop and deck', label: 'Buy the selected items', keys: ['b'], scopes: ['shop'] },
   { id: 'shop.reroll', group: 'Shop and deck', label: 'Reroll the shop', keys: ['r'], scopes: ['shop'] },
@@ -63,7 +63,7 @@ export const ACTIONS = [
     group: 'Shop and deck',
     label: 'Edit deck / Back to shop',
     keys: ['d'],
-    scopes: ['shop', 'routes', 'draft'],
+    scopes: ['shop', 'routes', 'draft']
   },
   { id: 'deck.search', group: 'Shop and deck', label: 'Search cards', keys: ['f'], scopes: ['draft', 'menu'] },
   { id: 'tab.prev', group: 'Menus', label: 'Previous tab', keys: ['q'], scopes: ['draft', 'menu', 'dialog'] },
@@ -71,15 +71,15 @@ export const ACTIONS = [
   { id: 'title.prev', group: 'Menus', label: 'Main menu: previous', keys: ['ArrowLeft', 'ArrowUp'], scopes: ['title'] },
   { id: 'title.next', group: 'Menus', label: 'Main menu: next', keys: ['ArrowRight', 'ArrowDown'], scopes: ['title'] },
   { id: 'card.prev', group: 'Menus', label: 'Card window: previous card', keys: ['ArrowLeft'], scopes: ['card'] },
-  { id: 'card.next', group: 'Menus', label: 'Card window: next card', keys: ['ArrowRight'], scopes: ['card'] },
+  { id: 'card.next', group: 'Menus', label: 'Card window: next card', keys: ['ArrowRight'], scopes: ['card'] }
 ];
 // Hints under a label, shown in Settings.
 export const HINTS = {
   'choice-1': 'Card menu, chain or selection choices in a duel; the opponents on the duel select screen.',
-  inspect: 'Works on every screen with cards.',
+  'inspect': 'Works on every screen with cards.'
 };
-const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
-export const action = (id) => BY_ID.get(id);
+const BY_ID = new Map(ACTIONS.map(a => [a.id, a]));
+export const action = id => BY_ID.get(id);
 // Keys that stay the browser's or the window's: focus moves (Tab), find, reload, full screen, developer tools.
 // Escape is always Back and cancels rebinding; Delete clears a key while rebinding.
 export const RESERVED = new Set([
@@ -96,7 +96,7 @@ export const RESERVED = new Set([
   'F12',
   'ContextMenu',
   'PrintScreen',
-  'Pause',
+  'Pause'
 ]);
 const IGNORED = new Set([
   'Dead',
@@ -117,7 +117,7 @@ const IGNORED = new Set([
   'Super',
   'Symbol',
   'SymbolLock',
-  'Compose',
+  'Compose'
 ]);
 const VALID = /^[^\s\x00-\x1f\x7f]{1,24}$/u;
 
@@ -140,8 +140,8 @@ export function keyLabel(key) {
   if ([...key].length === 1) return key.toUpperCase();
   return key;
 }
-export const scopesMeet = (a, b) => a.includes('any') || b.includes('any') || a.some((s) => b.includes(s));
-export const bindable = (key) => typeof key === 'string' && VALID.test(key) && !RESERVED.has(key);
+export const scopesMeet = (a, b) => a.includes('any') || b.includes('any') || a.some(s => b.includes(s));
+export const bindable = key => typeof key === 'string' && VALID.test(key) && !RESERVED.has(key);
 
 // Saved overrides -> the full keymap {id: [key or '', ...]} (always SLOTS long). Unknown actions, bad keys and
 // reserved keys are dropped; the fixed key stays in its first slot.
@@ -217,9 +217,7 @@ export function bind(map, id, slot, key) {
     const free =
       old &&
       !next[b.id].includes(old) &&
-      ACTIONS.every(
-        (c) => c.id === id || c.id === b.id || !scopesMeet(b.scopes, c.scopes) || !next[c.id].includes(old)
-      );
+      ACTIONS.every(c => c.id === id || c.id === b.id || !scopesMeet(b.scopes, c.scopes) || !next[c.id].includes(old));
     next[b.id][at] = free ? old : '';
     swapped.push({ id: b.id, slot: at });
   }
@@ -246,7 +244,7 @@ export function current() {
   }
   return cached;
 }
-export const keysFor = (id) => current()[id] || [];
+export const keysFor = id => current()[id] || [];
 export function matches(id, e) {
   const key = eventKey(e);
   return !!key && keysFor(id).includes(key);
@@ -255,11 +253,11 @@ export function labelFor(id) {
   return keysFor(id).filter(Boolean).map(keyLabel).join(' / ') || '—';
 }
 // Typing in a field is never a hotkey.
-export const typing = (target) =>
+export const typing = target =>
   !!target?.closest?.(
     'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]),textarea,select,[contenteditable]:not([contenteditable="false"])'
   );
-export const plain = (e) => !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing;
+export const plain = e => !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing;
 
 // Rebinding: the next key press goes to onKey(key) instead of the game; Escape cancels and Delete clears the slot.
 // It listens first (registered when this module loads, before any other key handler).
@@ -276,7 +274,7 @@ export function stopCapture() {
 if (typeof window !== 'undefined')
   window.addEventListener(
     'keydown',
-    (e) => {
+    e => {
       if (!capture) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -293,7 +291,7 @@ if (typeof window !== 'undefined')
 // The game's hotkeys outside the duel: one listener, which runs the first handler whose action uses the key and works
 // in the current scope. A handler returns true when it acted; only then is the key's own job (scrolling, typing) stopped.
 export function installHotkeys({ scope, handlers, repeats = new Set() }) {
-  const keydown = (e) => {
+  const keydown = e => {
     if (capture || e.defaultPrevented || !plain(e) || typing(e.target)) return;
     const key = eventKey(e);
     if (!key) return;

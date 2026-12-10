@@ -11,6 +11,7 @@ Red-Eyes Black Dragon is already in the pack (Rare).
 Re-running changes nothing. Afterwards regenerate the Draft catalog (tools/build_android.py does it), which means a
 rooms Worker deploy at release.
 """
+
 import json
 from pathlib import Path
 

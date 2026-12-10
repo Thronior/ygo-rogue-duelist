@@ -3,8 +3,10 @@ Makes cards the way runs and Random Packs do (randomizer.make_card, a fresh deal
 and writes their English texts: [{"desc", "normal"}] (normal: a Normal Monster, whose text is a real card's own).
   python/python.exe -B tools/i18n/random_corpus.py <cards> <out.json> [seed]
 tools/i18n/random_units.mjs turns this into data/i18n/random/units.json."""
+
 import json, random, sys
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import randomizer as R
@@ -23,8 +25,13 @@ def corpus(count, seed):
             batch = R.make_card(random.Random(rng.random()), lambda: next(ids), used)
             made += len(batch)
             for c in batch:
-                out.append({'desc': c.get('desc') or '', 'normal': c.get('kind') == 'monster' and c.get('frame') == 'normal',
-                            'label': (c.get('strings') or R._strings(c))[0]})
+                out.append(
+                    {
+                        'desc': c.get('desc') or '',
+                        'normal': c.get('kind') == 'monster' and c.get('frame') == 'normal',
+                        'label': (c.get('strings') or R._strings(c))[0],
+                    }
+                )
     return out
 
 

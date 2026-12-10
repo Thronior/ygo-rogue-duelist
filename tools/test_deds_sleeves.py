@@ -1,7 +1,9 @@
 """Deds' 74 sleeves (2026-11-20): unlock rules in sleeve_progress.py, from one duel's 'sleeve_metrics' event to
 profile.sleeves_earned and the Achievements rows."""
+
 import sys
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import sleeve_progress as sp
@@ -9,7 +11,11 @@ import sleeve_progress as sp
 ids = [s['id'] for s in sp.SLEEVES]
 # 146 card sleeves plus the Rogue Duelist and Millennium Trials sleeves everyone starts with (2026-11-30) and Solid Gold
 # (100T earned in Shadow Betting, 2026-12-01).
-assert len(ids) == len(set(ids)) == 270 and ids[:2] == ['rogue-duelist', 'millennium-trials'] and ids[-2:] == ['solid-gold', 'rainbow']
+assert (
+    len(ids) == len(set(ids)) == 270
+    and ids[:2] == ['rogue-duelist', 'millennium-trials']
+    and ids[-2:] == ['solid-gold', 'rainbow']
+)
 for s in sp.SLEEVES:
     assert (ROOT / f"assets/sleeves/cards/{s['id']}.jpg").exists(), s['id']
     assert (ROOT / f"android/web/assets/sleeves/cards/{s['id']}.jpg").exists(), s['id']
@@ -55,11 +61,38 @@ assert profile['sleeve_stats']['wins:weakFinish'] == 1 and profile['sleeve_stats
 
 # Dark Magician summons, LP costs, Extra Deck returns and other lifetime counts from the duel event.
 profile, run = {}, {}
-play(run, won=False, dmSummons=10, lpPaid=10000, toExtra=5, coinKills=25, flippedDown=50, oppDiscards=30, trapsActivated=100,
-     handLooks=25, tributeSummons=50, draws=1000, effectDamage=25000, darkBanished=100)
+play(
+    run,
+    won=False,
+    dmSummons=10,
+    lpPaid=10000,
+    toExtra=5,
+    coinKills=25,
+    flippedDown=50,
+    oppDiscards=30,
+    trapsActivated=100,
+    handLooks=25,
+    tributeSummons=50,
+    draws=1000,
+    effectDamage=25000,
+    darkBanished=100,
+)
 earned = finish(profile, run)
-for sid in ('dark-magician', 'dark-magician-2', 'sasuke-samurai-2', 'super-robolady', 'sasuke-samurai-4', 'book-of-moon', 'delinquent-duo',
-            'embodiment-of-apophis', 'the-inexperienced-spy', 'mobius-the-frost-monarch', 'pot-of-greed-2', 'mask-of-dispel', 'allure-of-darkness'):
+for sid in (
+    'dark-magician',
+    'dark-magician-2',
+    'sasuke-samurai-2',
+    'super-robolady',
+    'sasuke-samurai-4',
+    'book-of-moon',
+    'delinquent-duo',
+    'embodiment-of-apophis',
+    'the-inexperienced-spy',
+    'mobius-the-frost-monarch',
+    'pot-of-greed-2',
+    'mask-of-dispel',
+    'allure-of-darkness',
+):
     assert sid in earned, sid
 assert 'dark-magician-3' not in earned and 'super-roboyarou' not in earned
 
@@ -67,8 +100,16 @@ assert 'dark-magician-3' not in earned and 'super-roboyarou' not in earned
 profile, run = {}, {}
 play(run, timeWizardWins=3, lpGained=10000, fusion=3, damageTaken=10000, grave=20, turn=60, cards=(NORMAL,))
 earned = finish(profile, run)
-for sid in ('time-wizard-2', 'guardian-angel-joan', 'polymerization-2', 'divine-serpent-geh', 'mudora', 'perfectly-ultimate-great-moth',
-            'jerry-beans-man', 'thousand-dragon'):
+for sid in (
+    'time-wizard-2',
+    'guardian-angel-joan',
+    'polymerization-2',
+    'divine-serpent-geh',
+    'mudora',
+    'perfectly-ultimate-great-moth',
+    'jerry-beans-man',
+    'thousand-dragon',
+):
     assert sid in earned, sid
 assert 'polymerization-3' not in earned
 # An Effect Monster in the Deck: no Normal-Monster Deck win; a loss never counts toward win feats.
@@ -103,6 +144,7 @@ assert 'gemini-elf-2' in profile['sleeves_earned']
 
 # Dark Paladin's second art: 5 duelists with a Challenge Level 2+ win; it shows progress in Achievements.
 from content import PLAYABLE_IDS
+
 profile = {'character_levels': {str(i): 2 for i in PLAYABLE_IDS[:4]}}
 sp.evaluate(profile)
 assert 'dark-paladin-2' not in profile['sleeves_earned']

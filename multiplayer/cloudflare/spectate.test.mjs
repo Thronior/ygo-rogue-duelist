@@ -11,8 +11,8 @@ const { MatchHub, TagHub, WATCH_MAX, WATCH_NEED_EVERY } = await import('./hub.mj
 const socketOf = async (hub, headers) => {
   const s = await hub.fetch(new Request('https://hub/', { headers })),
     inbox = [];
-  s.webSocket.fake = { fromServer: (t) => inbox.push(t), closedByServer() {} };
-  return { server: s.webSocket.server, inbox, json: () => inbox.map((t) => JSON.parse(t)) };
+  s.webSocket.fake = { fromServer: t => inbox.push(t), closedByServer() {} };
+  return { server: s.webSocket.server, inbox, json: () => inbox.map(t => JSON.parse(t)) };
 };
 
 test('Tag: a full room makes a new joiner a spectator only when the client asks for it', async () => {
@@ -20,8 +20,8 @@ test('Tag: a full room makes a new joiner a spectator only when the client asks 
     saved;
   const r = new Registry({
     clock: () => now,
-    save: async (data) => (saved = structuredClone(data)),
-    seatOnline: async () => true,
+    save: async data => (saved = structuredClone(data)),
+    seatOnline: async () => true
   });
   const host = await r.request('create', { listed: true, name: 'Watch me', version: '0.2.54', character: 3 }, '', 'a');
   await r.request('join', { code: host.code, joinId: 'j1' }, '', 'b');
@@ -62,16 +62,16 @@ test('Tag: the list adds full rooms, marked watch and after the open ones, for c
   now += 1000;
   const open = await r.request('create', { listed: true, name: 'Open', version: '0.2.54' }, '', 'c');
   assert.deepEqual(
-    (await r.request('list', { version: '0.2.54' })).rooms.map((x) => x.code),
+    (await r.request('list', { version: '0.2.54' })).rooms.map(x => x.code),
     [open.code],
     'an older client sees open rooms only'
   );
   const rooms = (await r.request('list', { version: '0.2.54', watch: true })).rooms;
   assert.deepEqual(
-    rooms.map((x) => [x.code, !!x.watch]),
+    rooms.map(x => [x.code, !!x.watch]),
     [
       [open.code, false],
-      [full.code, true],
+      [full.code, true]
     ]
   );
   assert.deepEqual((await r.request('list', { version: '0.2.53', watch: true })).rooms, [], 'same version only');
@@ -137,7 +137,7 @@ test("Tag hub: spectators hear only the host's spectator frames, never act, and 
 
 test('Match hub: spectators replay the log, hear events and chat (user, 2026-12-08), and cannot answer, emote or drop a seat', async () => {
   const ctx = new FakeContext(),
-    hub = new MatchHub(ctx, { DRAFT: { idFromName: (n) => n, get: () => ({ fetch: async () => ({ ok: true }) }) } });
+    hub = new MatchHub(ctx, { DRAFT: { idFromName: n => n, get: () => ({ fetch: async () => ({ ok: true }) }) } });
   const summary = JSON.stringify({ kind: 'draft', code: 'ROOM1', phase: 'duel', game: 1, players: 2, actor: 0 });
   const a = await socketOf(hub, { 'X-Seat': '0', 'X-Hub-Summary': summary }),
     b = await socketOf(hub, { 'X-Seat': '1', 'X-Hub-Summary': summary });
@@ -147,10 +147,10 @@ test('Match hub: spectators replay the log, hear events and chat (user, 2026-12-
   );
   const w = await socketOf(hub, { 'X-Watch': '1', 'X-Hub-Summary': summary });
   await hub.webSocketMessage(w.server, JSON.stringify({ t: 'hello', game: 1, after: 0 }));
-  const sync = w.json().find((m) => m.t === 'sync');
+  const sync = w.json().find(m => m.t === 'sync');
   assert.equal(sync.count, 1);
   assert.deepEqual(
-    sync.events.map((e) => e.seat),
+    sync.events.map(e => e.seat),
     [0]
   );
   assert.equal(sync.watch, true);
@@ -164,12 +164,12 @@ test('Match hub: spectators replay the log, hear events and chat (user, 2026-12-
   assert.equal(hub.meta.count, 1, 'a spectator cannot answer');
   await hub.webSocketMessage(w.server, JSON.stringify({ t: 'chat', id: 'x', seq: 0, text: 'hi' }));
   await hub.webSocketMessage(w.server, JSON.stringify({ t: 'emote', game: 1, emoji: '❤️' }));
-  assert.equal(a.json().filter((m) => m.t === 'emote').length, 0, 'nor emote');
+  assert.equal(a.json().filter(m => m.t === 'emote').length, 0, 'nor emote');
   assert.deepEqual(
     a
       .json()
-      .filter((m) => m.t === 'chat')
-      .map((m) => [m.seat, m.watch, m.text]),
+      .filter(m => m.t === 'chat')
+      .map(m => [m.seat, m.watch, m.text]),
     [[undefined, 1, 'hi']],
     'a spectator line reaches the players, marked with its spectator number'
   );
@@ -177,12 +177,12 @@ test('Match hub: spectators replay the log, hear events and chat (user, 2026-12-
     b.server,
     JSON.stringify({ t: 'r', game: 1, n: 1, response: { type: 2 }, nextActor: 0, turn: 1 })
   );
-  assert.equal(w.json().findLast((m) => m.t === 'ev').n, 1, 'events reach spectators');
+  assert.equal(w.json().findLast(m => m.t === 'ev').n, 1, 'events reach spectators');
   await hub.webSocketMessage(a.server, JSON.stringify({ t: 'chat', id: 'abc', seq: 1, text: 'gg' }));
-  assert.equal(b.json().findLast((m) => m.t === 'chat').text, 'gg');
-  assert.equal(w.json().findLast((m) => m.t === 'chat').text, 'gg', 'spectators read the players');
+  assert.equal(b.json().findLast(m => m.t === 'chat').text, 'gg');
+  assert.equal(w.json().findLast(m => m.t === 'chat').text, 'gg', 'spectators read the players');
   await hub.webSocketMessage(a.server, JSON.stringify({ t: 'emote', game: 1, emoji: '❤️' }));
-  assert.equal(w.json().findLast((m) => m.t === 'emote').emoji, '❤️', 'emotes are part of the show');
+  assert.equal(w.json().findLast(m => m.t === 'emote').emoji, '❤️', 'emotes are part of the show');
   await hub.webSocketClose(w.server, 1000, '');
   w.server.readyState = 3;
   assert.deepEqual(hub.meta.offlineAt, [null, null], 'a spectator leaving drops no seat');
@@ -193,17 +193,17 @@ async function registry(Kind, env = {}) {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new Kind(
     {
       storage,
-      blockConcurrencyWhile: (fn) => {
+      blockConcurrencyWhile: fn => {
         ready = fn();
-      },
+      }
     },
     env
   );
@@ -216,7 +216,7 @@ const caller =
     const res = await reg.fetch(
       new Request(`https://test/v2/${kind}/` + op, {
         method: 'POST',
-        body: JSON.stringify({ id: 'p' + i, token: 'token-' + i + '-'.repeat(40), net: 3, draft: 6, version, ...body }),
+        body: JSON.stringify({ id: 'p' + i, token: 'token-' + i + '-'.repeat(40), net: 3, draft: 6, version, ...body })
       })
     );
     const data = await res.json();
@@ -228,14 +228,14 @@ test('Draft: joining a full room with watch:true gives a ticket with the public 
   const hubs = [];
   const reg = await registry(DraftRegistry, {
       MATCH_HUB: {
-        idFromName: (n) => n,
+        idFromName: n => n,
         get: () => ({
-          fetch: async (request) => {
+          fetch: async request => {
             hubs.push(request);
             return new Response('{}');
-          },
-        }),
-      },
+          }
+        })
+      }
     }),
     call = caller(reg, 'draft');
   for (let i = 0; i < 4; i++)
@@ -253,7 +253,7 @@ test('Draft: joining a full room with watch:true gives a ticket with the public 
   assert.equal(spectate.code, code);
   assert.match(spectate.key, /^[0-9a-f]{64}$/);
   assert.deepEqual(
-    spectate.room.players.map((p) => p.name),
+    spectate.room.players.map(p => p.name),
     ['Player 0', 'Player 1']
   );
   const text = JSON.stringify(spectate);
@@ -269,18 +269,18 @@ test('Draft: joining a full room with watch:true gives a ticket with the public 
     seed: 7,
     decks: [
       { main: [1], extra: [], side: [] },
-      { main: [2], extra: [], side: [] },
-    ],
+      { main: [2], extra: [], side: [] }
+    ]
   });
   const duel = (await call(9, 'watch', { code })).spectate.room;
   assert.deepEqual(
-    duel.decks.map((d) => d.main),
+    duel.decks.map(d => d.main),
     [[1], [2]]
   );
   assert.equal(duel.seed, 7);
   const list = (await call(9, 'rooms', { watch: true })).rooms;
   assert.deepEqual(
-    list.map((x) => [x.code, x.watch]),
+    list.map(x => [x.code, x.watch]),
     [[code, true]]
   );
   assert.deepEqual((await call(9, 'rooms')).rooms, [], 'an older client sees open rooms only');
@@ -288,10 +288,10 @@ test('Draft: joining a full room with watch:true gives a ticket with the public 
   const upgrade = (protocols, headers = {}) =>
     reg.fetch(
       new Request('https://test/v3/draft/hub', {
-        headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': protocols.join(', '), ...headers },
+        headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': protocols.join(', '), ...headers }
       })
     );
-  const sockets = () => hubs.filter((r) => r?.headers?.get('X-Watch') || r?.headers?.get('X-Seat'));
+  const sockets = () => hubs.filter(r => r?.headers?.get('X-Watch') || r?.headers?.get('X-Seat'));
   await upgrade(['shadowrun', 'room.' + code, 'watch.' + spectate.key], { 'X-Seat': '0' });
   const [s] = sockets();
   assert.equal(sockets().length, 1);

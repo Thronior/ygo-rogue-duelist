@@ -5,12 +5,12 @@ export const COLLECTOR_MENU_CARD = Object.freeze([
   17375316,
   'spell',
   'Build your collection. Risk your duelist.',
-  'collector',
+  'collector'
 ]);
-const escapeHTML = (value) =>
+const escapeHTML = value =>
   String(value ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 export function collectorSlots(duelists = []) {
   const slots = Array(COLLECTOR_SLOT_COUNT).fill(null);

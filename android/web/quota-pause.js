@@ -2,7 +2,7 @@
 // "daily" / "Exceeded allowed rows" error), background traffic to it pauses until just after that reset instead of
 // retrying all day. Player-initiated actions may still try. One small localStorage map holds every pause.
 const KEY = 'ygo-quota-pause-v1';
-const readPauses = (storage) => {
+const readPauses = storage => {
   try {
     const v = JSON.parse(storage.getItem(KEY) || '{}');
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};

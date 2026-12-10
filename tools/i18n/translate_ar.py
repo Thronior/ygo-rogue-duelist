@@ -7,6 +7,7 @@ data/i18n/ui/ar.overrides.json always win over the machine output.
 
 The translation cache lives in local/ (git-ignored), so a rerun resumes.
 """
+
 import json
 import os
 import re

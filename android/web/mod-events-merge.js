@@ -3,13 +3,28 @@
 //   mods/events.json   [{mod, id, index, events, menus}]  index: the mod's place in the load order (in-duel event hints)
 //   mods/feats.json    [{mod, id, feats}]
 //   mods/options.json  {"<mod id>": {"<option id>": value}}
-import {readJSON} from './mod-format.js';
-import {optionValues} from './mod-options.js';
+import { readJSON } from './mod-format.js';
+import { optionValues } from './mod-options.js';
 
-export function patchEventFiles(files,mods){
- files['mods/events.json']=JSON.stringify(mods.map((mod,index)=>({mod:mod.manifest.name,id:mod.id,index,events:readJSON(mod.files,'events.json')?.events||[],menus:readJSON(mod.files,'menus.json')?.menus||{}}))
-  .filter(e=>e.events.length||Object.keys(e.menus).length));
- files['mods/feats.json']=JSON.stringify(mods.map(mod=>({mod:mod.manifest.name,id:mod.id,feats:readJSON(mod.files,'feats.json')?.feats||[]})).filter(e=>e.feats.length));
- files['mods/options.json']=JSON.stringify(Object.fromEntries(mods.filter(m=>m.manifest.options?.length).map(m=>[m.id,optionValues(m)])));
- return files;
+export function patchEventFiles(files, mods) {
+  files['mods/events.json'] = JSON.stringify(
+    mods
+      .map((mod, index) => ({
+        mod: mod.manifest.name,
+        id: mod.id,
+        index,
+        events: readJSON(mod.files, 'events.json')?.events || [],
+        menus: readJSON(mod.files, 'menus.json')?.menus || {}
+      }))
+      .filter(e => e.events.length || Object.keys(e.menus).length)
+  );
+  files['mods/feats.json'] = JSON.stringify(
+    mods
+      .map(mod => ({ mod: mod.manifest.name, id: mod.id, feats: readJSON(mod.files, 'feats.json')?.feats || [] }))
+      .filter(e => e.feats.length)
+  );
+  files['mods/options.json'] = JSON.stringify(
+    Object.fromEntries(mods.filter(m => m.manifest.options?.length).map(m => [m.id, optionValues(m)]))
+  );
+  return files;
 }

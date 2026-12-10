@@ -6,10 +6,10 @@
 // place even when no corpus has it now, so a translation is never orphaned by a smaller run.
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const {clauses} = await import(pathToFileURL(path.join(ROOT, 'android/web/random-text.js')).href);
+const { clauses } = await import(pathToFileURL(path.join(ROOT, 'android/web/random-text.js')).href);
 const OUT = path.join(ROOT, 'data/i18n/random/units.json');
 
 const units = new Map();
@@ -20,14 +20,17 @@ for (const file of process.argv.slice(2)) {
       if (!/[A-Za-z]/.test(line)) continue;
       for (const c of clauses(line)) {
         const u = units.get(c.key);
-        if (u) u.count++; else units.set(c.key, {key: c.key, count: 1, example: line.length > 400 ? line.slice(0, 400) + '…' : line});
+        if (u) u.count++;
+        else units.set(c.key, { key: c.key, count: 1, example: line.length > 400 ? line.slice(0, 400) + '…' : line });
       }
     }
   }
 }
-if (fs.existsSync(OUT)) for (const old of JSON.parse(fs.readFileSync(OUT, 'utf8'))) if (!units.has(old.key)) units.set(old.key, {...old, count: 0});
+if (fs.existsSync(OUT))
+  for (const old of JSON.parse(fs.readFileSync(OUT, 'utf8')))
+    if (!units.has(old.key)) units.set(old.key, { ...old, count: 0 });
 const list = [...units.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
-fs.mkdirSync(path.dirname(OUT), {recursive: true});
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, '[\n' + list.map(u => JSON.stringify(u)).join(',\n') + '\n]\n');
 const total = list.reduce((s, u) => s + u.count, 0);
 console.log(`${list.length} clauses (${total} uses) -> ${path.relative(ROOT, OUT)}`);

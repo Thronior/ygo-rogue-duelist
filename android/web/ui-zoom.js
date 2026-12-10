@@ -23,7 +23,7 @@ export function pageZoom() {
   return (factor = w > 0 ? w / 100 : 1);
 }
 // Window pixels to style pixels.
-export const unzoom = (n) => n / pageZoom();
+export const unzoom = n => n / pageZoom();
 // getBoundingClientRect in style pixels, ready for style.left/top/width/height.
 export function pageRect(el) {
   const r = el.getBoundingClientRect(),
@@ -38,7 +38,7 @@ export function pageRect(el) {
         width: r.width / z,
         height: r.height / z,
         x: r.x / z,
-        y: r.y / z,
+        y: r.y / z
       };
 }
 // The window's size in style pixels (the containing block of a position:fixed element).

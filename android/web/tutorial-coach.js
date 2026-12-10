@@ -4,10 +4,10 @@
 import { pageRect, pageHeight } from './ui-zoom.js';
 import { CARD, INTRO, TOUR, NUDGE, FREE_PLAY } from './tutorial-duel.js';
 
-const esc = (s) =>
+const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 const GLOW = 'lesson-target';
 
@@ -24,7 +24,7 @@ export class LessonCoach {
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
     el.hidden = true;
-    el.addEventListener('click', (e) => {
+    el.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
       e.stopPropagation();
@@ -71,7 +71,7 @@ export class LessonCoach {
         right: '8px',
         width: 'auto',
         top: 'auto',
-        bottom: Math.max(0, pageHeight() - r.bottom + 6) + 'px',
+        bottom: Math.max(0, pageHeight() - r.bottom + 6) + 'px'
       });
     } else {
       const r = pageRect(mat),
@@ -83,21 +83,21 @@ export class LessonCoach {
         right: 'auto',
         width: Math.round(width) + 'px',
         top: low ? 'auto' : Math.round(pageRect(lp).bottom + 4) + 'px',
-        bottom: low ? Math.max(0, Math.round(pageHeight() - r.bottom)) + 'px' : 'auto',
+        bottom: low ? Math.max(0, Math.round(pageHeight() - r.bottom)) + 'px' : 'auto'
       });
     }
   }
   // A card the player must read and dismiss. Resolves on Next.
   card(info, glow = () => []) {
     this.waiting?.resolve();
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       this.waiting = {
         info,
         glow,
         resolve: () => {
           this.waiting = null;
           resolve();
-        },
+        }
       };
       this.sync();
     });
@@ -134,8 +134,8 @@ export class LessonCoach {
     const button = () => document.querySelector(`.phases [data-phase="${info.phase}"]`);
     // The strip shows the phase the duel has already reached; light the one being explained instead.
     const strip = [...document.querySelectorAll('.phases [data-phase]')],
-      lit = strip.filter((b) => b.classList.contains('active'));
-    const mark = (on) => {
+      lit = strip.filter(b => b.classList.contains('active'));
+    const mark = on => {
       for (const b of strip) b.classList.toggle('active', on ? b === button() : lit.includes(b));
     };
     if (info.block) {
@@ -197,7 +197,7 @@ export class LessonCoach {
   }
   // The element to tap next: an open action menu or prompt first, then the card or phase button that leads to it.
   target(show) {
-    const q = (s) => document.querySelector(s);
+    const q = s => document.querySelector(s);
     if (show.act) {
       const b = q(`.action-pop [data-act="${show.act}"]`);
       if (b) return [b];
@@ -212,14 +212,14 @@ export class LessonCoach {
       const ok = q('[data-do="choice-confirm"]:not([disabled])');
       if (ok) return [ok];
       const calls = [...document.querySelectorAll('.tw-calls button,.prompt .choices button')];
-      return [calls.find((b) => /tails/i.test(b.textContent + b.getAttribute('aria-label'))) || calls.at(-1)];
+      return [calls.find(b => /tails/i.test(b.textContent + b.getAttribute('aria-label'))) || calls.at(-1)];
     }
     if (show.phase) return [q(`.phases [data-phase="${show.phase}"]`)];
     if (show.hand) return [q(`.hand [data-code="${show.hand}"] img`)];
     if (show.zone)
       return [
         q(`.zone:not(.enemy)[data-code="${show.zone}"]`) ||
-          q(`.zone:not(.enemy)[data-zone^="0,8,"] img`)?.closest('.zone'),
+          q(`.zone:not(.enemy)[data-zone^="0,8,"] img`)?.closest('.zone')
       ];
     return [];
   }

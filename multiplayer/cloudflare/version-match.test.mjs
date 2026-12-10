@@ -7,20 +7,20 @@ test('rooms only pair players on the same game version; clients that send none s
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
-  const registry = new DraftRegistry({ storage, blockConcurrencyWhile: (fn) => (ready = fn()) });
+  const registry = new DraftRegistry({ storage, blockConcurrencyWhile: fn => (ready = fn()) });
   await ready;
   const deck = {
     main: cards
-      .filter((c) => c.data.type === 17)
+      .filter(c => c.data.type === 17)
       .slice(0, 40)
-      .map((c) => c.id),
+      .map(c => c.id),
     side: [],
-    extra: [],
+    extra: []
   };
   for (let i = 0; i < 4; i++)
     registry.data.players['p' + i] = {
@@ -33,13 +33,13 @@ test('rooms only pair players on the same game version; clients that send none s
       wins: 0,
       status: 'alive',
       history: [],
-      room: null,
+      room: null
     };
   const call = async (i, op, body = {}, status = 200) => {
     const r = await registry.fetch(
       new Request('https://test/draft/' + op, {
         method: 'POST',
-        body: JSON.stringify({ id: 'p' + i, token: 't' + i, ...body }),
+        body: JSON.stringify({ id: 'p' + i, token: 't' + i, ...body })
       })
     );
     const data = await r.json();

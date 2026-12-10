@@ -23,7 +23,7 @@ const rows = new Map(),
     },
     async transaction(fn) {
       return fn(this);
-    },
+    }
   };
 const registry = new ProgressRegistry({ storage });
 let n = 0;
@@ -32,7 +32,7 @@ async function call(op, body) {
     new Request('https://test/progress/' + op, {
       method: 'POST',
       headers: { 'CF-Connecting-IP': 'test-' + n++ },
-      body: JSON.stringify(body),
+      body: JSON.stringify(body)
     })
   );
   return { status: r.status, ...(await r.json()) };
@@ -43,8 +43,8 @@ const a = await call('create', {
     levels: { 0: 3 },
     flags: ['gallery_unlocked'],
     runs: [{ secret: 'must not sync' }],
-    wins: 99,
-  },
+    wins: 99
+  }
 });
 assert.equal(a.status, 200);
 assert.equal(a.code.length, 8);
@@ -54,13 +54,13 @@ const b = await call('join', {
     characters: [1, 3],
     levels: { 0: 1, 1: 4 },
     flags: ['cpu_viewer_unlocked'],
-    achievements: ['character:3'],
-  },
+    achievements: ['character:3']
+  }
 });
 assert.equal(b.group, a.group);
 assert.equal(b.token, a.token);
 assert.deepEqual(b.progress.characters, [0, 1, 2, 3]);
-assert.deepEqual(b.progress.levels, { 0: 3, 1: 4 });
+assert.deepEqual(b.progress.levels, { '0': 3, '1': 4 });
 assert(!('wins' in b.progress));
 assert(!('runs' in b.progress));
 assert.equal((await call('join', { code: a.code })).status, 400);
@@ -68,7 +68,7 @@ assert.equal((await call('sync', { group: a.group, token: 'wrong' })).status, 40
 const synced = await call('sync', {
   group: a.group,
   token: a.token,
-  progress: { characters: [5], levels: { 1: 5 }, flags: ['relicless_unlocked'] },
+  progress: { characters: [5], levels: { 1: 5 }, flags: ['relicless_unlocked'] }
 });
 assert.deepEqual(synced.progress.characters, [0, 1, 2, 3, 5]);
 assert.equal(synced.progress.levels[1], 5);
@@ -92,7 +92,7 @@ console.log(
 const top = await call('sync', { group: a.group, token: a.token, progress: { levels: { 0: 6, 2: 6 } } });
 assert.equal(top.progress.levels[0], 6);
 assert.equal(top.progress.levels[2], 6);
-assert.deepEqual(mergeProgress({ levels: { 0: 2 } }, { levels: { 0: 6, 1: 7 } }).levels, { 0: 6 });
+assert.deepEqual(mergeProgress({ levels: { 0: 2 } }, { levels: { 0: 6, 1: 7 } }).levels, { '0': 6 });
 console.log('PASS Level 6 clears sync; levels above 6 are rejected');
 // Card sleeves and the sleevesforall unlock sync between linked devices (user, 2026-11-14).
 const sl = await call('sync', {
@@ -100,11 +100,11 @@ const sl = await call('sync', {
   token: a.token,
   progress: {
     achievements: ['sleeve:gate-guardian', 'sleeve:3', 'sleeve:../x', 'sleeve:BAD', 7],
-    flags: ['sleeves_all', 'made_up'],
-  },
+    flags: ['sleeves_all', 'made_up']
+  }
 });
 assert(sl.progress.achievements.includes('sleeve:gate-guardian') && sl.progress.achievements.includes('sleeve:3'));
-assert(!sl.progress.achievements.some((x) => x === 'sleeve:../x' || x === 'sleeve:BAD'));
+assert(!sl.progress.achievements.some(x => x === 'sleeve:../x' || x === 'sleeve:BAD'));
 assert(sl.progress.flags.includes('sleeves_all') && !sl.progress.flags.includes('made_up'));
 const sb = await call('sync', { group: a.group, token: a.token, progress: { flags: ['shadow_betting_unlocked'] } });
 assert(sb.progress.flags.includes('shadow_betting_unlocked'), 'the Shadow Betting unlock reaches linked devices');

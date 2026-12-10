@@ -17,7 +17,7 @@ test('room names are trimmed, single-spaced, without markup or control character
     version: '0.2.48',
     character: 3,
     level: 0,
-    easy: true,
+    easy: true
   });
 });
 
@@ -42,8 +42,8 @@ test('Tag: the list shows listed open rooms on the same version, newest first, a
     saved;
   const r = new Registry({
     clock: () => now,
-    save: async (data) => (saved = structuredClone(data)),
-    ice: async () => [],
+    save: async data => (saved = structuredClone(data)),
+    ice: async () => []
   });
   const a = await r.request(
     'create',
@@ -66,7 +66,7 @@ test('Tag: the list shows listed open rooms on the same version, newest first, a
   await r.request('create', { listed: true, name: 'Old client room', version: '0.2.47' }, '', 'd');
   let list = (await r.request('list', { version: '0.2.48' }, '', 'x', '49,2.5')).rooms;
   assert.deepEqual(
-    list.map((x) => x.code),
+    list.map(x => x.code),
     [b.code, a.code],
     'private rooms and other versions are left out; newest first'
   );
@@ -75,13 +75,13 @@ test('Tag: the list shows listed open rooms on the same version, newest first, a
     name: 'Relaxed Tag',
     character: 5,
     level: 2,
-    ping: estimatePing([49, 2.5], [51.5, 0]),
+    ping: estimatePing([49, 2.5], [51.5, 0])
   });
   assert.equal(list[0].easy, true);
   assert(list[0].ping > list[1].ping, 'each room has its estimated ping to the asker');
   assert.equal(JSON.stringify(list).includes('139.5'), false, 'no place is ever sent');
   assert.deepEqual(
-    (await r.request('list', { version: '0.2.48' })).rooms.map((x) => x.ping),
+    (await r.request('list', { version: '0.2.48' })).rooms.map(x => x.ping),
     [null, null],
     'an asker without a place gets no estimate'
   );
@@ -92,7 +92,7 @@ test('Tag: the list shows listed open rooms on the same version, newest first, a
   await r.request('join', { code: a.code, joinId: 'j1' }, '', 'e');
   list = (await r.request('list', { version: '0.2.48' })).rooms;
   assert.deepEqual(
-    list.map((x) => x.code),
+    list.map(x => x.code),
     [b.code],
     'a full room leaves the list'
   );
@@ -105,16 +105,16 @@ async function draftRegistry(Kind = DraftRegistry) {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new Kind({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   return r;
@@ -125,7 +125,7 @@ function caller(reg, kind = 'draft', version = '0.2.48', place = '49,2.5') {
       new Request(`https://test/v2/${kind}/` + op, {
         method: 'POST',
         headers: { 'X-Place': place },
-        body: JSON.stringify({ id: 'p' + i, token: 'token-' + i + '-'.repeat(40), net: 3, draft: 5, version, ...body }),
+        body: JSON.stringify({ id: 'p' + i, token: 'token-' + i + '-'.repeat(40), net: 3, draft: 5, version, ...body })
       })
     );
     const data = await res.json();
@@ -144,11 +144,11 @@ test('Draft: listed rooms show their name, host and options until they fill; pri
   await call(2, 'host', {});
   let rooms = (await call(9, 'rooms')).rooms;
   assert.deepEqual(
-    rooms.map((x) => x.name).sort(),
+    rooms.map(x => x.name).sort(),
     ['2v2 night', 'Friday drafts'],
     'no player check, and the private room stays hidden'
   );
-  const friday = rooms.find((x) => x.name === 'Friday drafts');
+  const friday = rooms.find(x => x.name === 'Friday drafts');
   assert.deepEqual(friday, {
     code: listed.room.code,
     name: 'Friday drafts',
@@ -158,20 +158,20 @@ test('Draft: listed rooms show their name, host and options until they fill; pri
     size: 2,
     noRelics: true,
     randomPack: true,
-    ping: 15,
+    ping: 15
   });
   assert.equal(reg.data.rooms[listed.room.code].place, '49,2.5', 'the host place is kept on the room only');
-  assert.equal(rooms.find((x) => x.name === '2v2 night').size, 4);
+  assert.equal(rooms.find(x => x.name === '2v2 night').size, 4);
   assert.deepEqual((await caller(reg, 'draft', '0.2.47')(9, 'rooms')).rooms, [], 'other versions see none');
   assert.deepEqual(
-    (await call(9, 'rooms', { draft: 4 })).rooms.map((x) => x.name),
+    (await call(9, 'rooms', { draft: 4 })).rooms.map(x => x.name),
     ['Friday drafts'],
     'a client without 2v2 support does not see 2v2 rooms'
   );
   await call(3, 'join', { code: listed.room.code });
   rooms = (await call(9, 'rooms')).rooms;
   assert.deepEqual(
-    rooms.map((x) => x.code),
+    rooms.map(x => x.code),
     [team.room.code],
     'a full room leaves the list'
   );

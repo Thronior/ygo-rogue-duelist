@@ -7,13 +7,13 @@ export async function installDesktopStorage() {
     const r = await fetch('/desktop-rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Shadow-Token': token },
-      body: JSON.stringify({ action, value }),
+      body: JSON.stringify({ action, value })
     });
     const data = await r.json();
     if (!r.ok) throw Error(data.error || 'Could not save reconnect data');
     return data.result;
   };
-  const allowed = (k) =>
+  const allowed = k =>
     ['tag-last-code', 'tag-endpoint'].includes(k) ||
     k.startsWith('tag-draft:') ||
     (/^https?:/.test(k) && /:tag:|:tag-outbox:/.test(k));
@@ -26,7 +26,7 @@ export async function installDesktopStorage() {
   window.flushDesktopStorage = () => queue;
   const persist = (key, value) => {
     queue = queue.catch(() => {}).then(() => rpc('desktop-storage-write', { key, value }));
-    queue.catch((error) => console.error('Reconnect data:', error.message));
+    queue.catch(error => console.error('Reconnect data:', error.message));
   };
   Storage.prototype.setItem = function (key, value) {
     set.call(this, key, value);

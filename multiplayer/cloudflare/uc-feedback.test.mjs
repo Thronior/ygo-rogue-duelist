@@ -17,7 +17,7 @@ const {
   PAUSE_RETRY,
   DISCONNECT_ALLOWANCE,
   DROP_GRACE,
-  isPlay,
+  isPlay
 } = await import('./hub.mjs');
 
 const summary = (kind = 'collector') => ({ kind, code: 'ROOM1', phase: 'duel', game: 1, players: 2, actor: 0 });
@@ -25,29 +25,29 @@ function setup(kind = 'collector') {
   const reports = [],
     ctx = new FakeContext(),
     binding = {
-      idFromName: (n) => n,
+      idFromName: n => n,
       get: () => ({
         fetch: async (_, init) => {
           reports.push(JSON.parse(init.body));
           return { ok: true };
-        },
-      }),
+        }
+      })
     };
   const hub = new MatchHub(ctx, { DRAFT: binding, COLLECTOR: binding });
-  const join = async (seat) => {
+  const join = async seat => {
     const socket = await hub.fetch(
       new Request('https://hub/', {
-        headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary(kind)) },
+        headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary(kind)) }
       })
     );
     const server = socket.webSocket.server,
       inbox = [];
-    socket.webSocket.fake = { fromServer: (text) => inbox.push(JSON.parse(text)), closedByServer() {} };
+    socket.webSocket.fake = { fromServer: text => inbox.push(JSON.parse(text)), closedByServer() {} };
     return {
       server,
       inbox,
-      say: (data) => hub.webSocketMessage(server, JSON.stringify(data)),
-      last: (t) => inbox.findLast((m) => m.t === t),
+      say: data => hub.webSocketMessage(server, JSON.stringify(data)),
+      last: t => inbox.findLast(m => m.t === t)
     };
   };
   return { hub, ctx, reports, join };
@@ -66,7 +66,7 @@ test('plays are Summons, Sets and activations; passes and phase changes are not'
     { type: 1, action: 5 },
     { type: 0, action: 0, index: 2 },
     { type: 8, index: 0 },
-    { type: 8, index: 3 },
+    { type: 8, index: 3 }
   ])
     assert.equal(isPlay(r), true, JSON.stringify(r));
   for (const r of [
@@ -80,7 +80,7 @@ test('plays are Summons, Sets and activations; passes and phase changes are not'
     PASS,
     { type: 8, index: -1 },
     { type: 5, index: [1] },
-    { type: 3, value: 1 },
+    { type: 3, value: 1 }
   ])
     assert.equal(isPlay(r), false, JSON.stringify(r));
 });
@@ -257,22 +257,22 @@ test('the registry turns a timeout into one lost duel, and a second one ends the
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const registry = new CollectorRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   const ids = cards
-    .filter((c) => c.data.type === 17)
+    .filter(c => c.data.type === 17)
     .slice(0, 40)
-    .map((c) => c.id);
+    .map(c => c.id);
   for (let i = 0; i < 2; i++)
     registry.data.players['p' + i] = {
       id: 'p' + i,
@@ -284,25 +284,25 @@ test('the registry turns a timeout into one lost duel, and a second one ends the
       wins: 0,
       status: 'alive',
       history: [],
-      room: null,
+      room: null
     };
   const call = async (seat, op, body = {}) => {
     const r = await registry.fetch(
       new Request('https://test/collector/' + op, {
         method: 'POST',
-        body: JSON.stringify({ id: 'p' + seat, token: 'token' + seat, version: '0.2.44', net: 3, ...body }),
+        body: JSON.stringify({ id: 'p' + seat, token: 'token' + seat, version: '0.2.44', net: 3, ...body })
       })
     );
     const data = await r.json();
     assert.equal(r.status, 200, JSON.stringify(data));
     return data;
   };
-  const report = (v) =>
+  const report = v =>
     registry.fetch(
       new Request('https://internal/hub-report', {
         method: 'POST',
         headers: { 'X-Hub-Report': '1' },
-        body: JSON.stringify({ code, ...v }),
+        body: JSON.stringify({ code, ...v })
       })
     );
   const host = await call(0, 'host'),

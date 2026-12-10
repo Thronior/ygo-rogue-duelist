@@ -3,6 +3,7 @@ and the other Toon Spells and Traps, so "Toon monsters" was wrong). Each languag
 The card type filter of the card search (Sigma) only uses terms every language already has.
 
 After this, run tools/i18n/build_bundles.py. Existing translations are never overwritten. Re-running changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -12,7 +13,16 @@ from safe_write import write_text  # a plain write fails while a scanner maps th
 
 LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh')
 TERMS = {
-    'Toon cards': ('„Toon“-Karten', 'Cartas "Toon"', 'Cartes Toon', 'Carte Toon', 'Cards Toon', '「トゥーン」カード', '툰 카드', '卡通卡'),
+    'Toon cards': (
+        '„Toon“-Karten',
+        'Cartas "Toon"',
+        'Cartes Toon',
+        'Carte Toon',
+        'Cards Toon',
+        '「トゥーン」カード',
+        '툰 카드',
+        '卡通卡',
+    ),
 }
 AR = {
     'Toon cards': 'بطاقات تون',
@@ -42,7 +52,14 @@ def main():
     known = {r['en'] for r in rows}
     fresh = [key for key in TERMS if key not in known]
     for key in fresh:
-        rows.append({'group': 'ui', 'en': key, 'kind': 'exact', 'ctx': 'Dec 10 review: Toon shop boost label (was "Toon monsters")'})
+        rows.append(
+            {
+                'group': 'ui',
+                'en': key,
+                'kind': 'exact',
+                'ctx': 'Dec 10 review: Toon shop boost label (was "Toon monsters")',
+            }
+        )
     if fresh:
         write_text(catalog_path, json.dumps(rows, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
     print('added', added, 'catalog rows', len(fresh))

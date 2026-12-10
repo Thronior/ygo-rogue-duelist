@@ -16,7 +16,7 @@ export function promptContext(engine, message = {}) {
       16: 'Battle Phase · Battle Step',
       128: 'Battle Phase · End Step',
       256: 'Main Phase 2',
-      512: 'End Phase',
+      512: 'End Phase'
     }[engine.phase] || 'Battle Phase'
   );
 }

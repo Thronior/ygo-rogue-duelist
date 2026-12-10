@@ -2,6 +2,7 @@
 player hand cards"), in every language: the note on the Tag spectator screen (spectate-ui.js). Draft and Ultimate
 Collector keep "Spectators see the field, not the players' hands." (add_dec7_spectate_terms.py).
 After this, run tools/i18n/build_bundles.py. Existing translations are never overwritten. Re-running changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -11,11 +12,20 @@ from safe_write import write_text  # a plain write fails while a scanner maps th
 
 LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh')
 TERMS = {
-    "Spectators see the field and the players' hands.": ('exact', 'spectate-ui.js note on the Tag spectator screen', (
-        'Zuschauer sehen das Spielfeld und die Hände der Spieler.', 'Los espectadores ven el campo y las manos de los jugadores.',
-        'Les spectateurs voient le terrain et les mains des joueurs.', 'Gli spettatori vedono il terreno e le mani dei giocatori.',
-        'Os espectadores veem o campo e as mãos dos jogadores.', '観戦者にはフィールドとプレイヤーの手札が見えます。',
-        '관전자는 필드와 플레이어의 패를 볼 수 있습니다.', '观战者可以看到场地和玩家的手牌。')),
+    "Spectators see the field and the players' hands.": (
+        'exact',
+        'spectate-ui.js note on the Tag spectator screen',
+        (
+            'Zuschauer sehen das Spielfeld und die Hände der Spieler.',
+            'Los espectadores ven el campo y las manos de los jugadores.',
+            'Les spectateurs voient le terrain et les mains des joueurs.',
+            'Gli spettatori vedono il terreno e le mani dei giocatori.',
+            'Os espectadores veem o campo e as mãos dos jogadores.',
+            '観戦者にはフィールドとプレイヤーの手札が見えます。',
+            '관전자는 필드와 플레이어의 패를 볼 수 있습니다.',
+            '观战者可以看到场地和玩家的手牌。',
+        ),
+    ),
 }
 
 

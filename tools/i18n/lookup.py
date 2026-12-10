@@ -3,6 +3,7 @@
 Usage: python tools/i18n/lookup.py <lang> <English words or regex> [max]
 Prints game cards whose English name or text matches, with that language's official name and text.
 """
+
 import json, re, sys
 from pathlib import Path
 

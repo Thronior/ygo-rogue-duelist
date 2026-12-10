@@ -3,8 +3,8 @@
 import { pythonCore } from './python-core.js';
 
 const core = pythonCore({
-  stderr: (line) => postMessage({ type: 'stderr', line: String(line) }),
-  remember: (key, value) => postMessage({ type: 'remember', key, value }),
+  stderr: line => postMessage({ type: 'stderr', line: String(line) }),
+  remember: (key, value) => postMessage({ type: 'remember', key, value })
 });
 let queue = Promise.resolve(),
   waiting = 0,
@@ -29,11 +29,7 @@ onmessage = ({ data: { id, op, args = [] } }) => {
       postMessage({
         type: 'reply',
         id,
-        error: {
-          message: String(error?.message || error),
-          name: error?.name || 'Error',
-          report: error?.report || null,
-        },
+        error: { message: String(error?.message || error), name: error?.name || 'Error', report: error?.report || null }
       });
     } finally {
       waiting--;

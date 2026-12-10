@@ -13,6 +13,7 @@ Levia-Dragon - Daedalus and Umi, Red-Eyes Darkness Dragon). Those four Rares alr
 Re-running changes nothing. Afterwards run tools/build_android.py --sync-only (it also regenerates the Draft catalog,
 which means a rooms Worker deploy at release).
 """
+
 import json
 from pathlib import Path
 
@@ -20,25 +21,64 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-REX-RAPTOR'
 REMOVE = [
     # Dragons
-    'Serpent Night Dragon', 'Tyrant Dragon', 'Cave Dragon', 'Spear Dragon', 'Luster Dragon', 'Blackland Fire Dragon',
-    'Dragon Treasure', 'Dragon Zombie', 'Baby Dragon', "Dragon's Rage", 'A Wingbeat of Giant Dragon', 'Spirit Ryu',
-    'Gray Wing', 'The Dragon Dwelling in the Cave', 'Twin-Headed Behemoth',
+    'Serpent Night Dragon',
+    'Tyrant Dragon',
+    'Cave Dragon',
+    'Spear Dragon',
+    'Luster Dragon',
+    'Blackland Fire Dragon',
+    'Dragon Treasure',
+    'Dragon Zombie',
+    'Baby Dragon',
+    "Dragon's Rage",
+    'A Wingbeat of Giant Dragon',
+    'Spirit Ryu',
+    'Gray Wing',
+    'The Dragon Dwelling in the Cave',
+    'Twin-Headed Behemoth',
     # Other off-theme cards
-    'Yaranzo', 'Archfiend Marmot of Nefariousness', 'Goddess with the Third Eye', 'Earthquake',
+    'Yaranzo',
+    'Archfiend Marmot of Nefariousness',
+    'Goddess with the Third Eye',
+    'Earthquake',
     # The weakest Reptiles (user, 2026-12-08: "remove some of the very weak reptiles ... including the level 5 with 1800")
-    'Emperor of the Land and Sea', 'Gigobyte', 'Serpent Marauder', 'Beaked Snake', 'Drooling Lizard', 'Toon Alligator',
+    'Emperor of the Land and Sea',
+    'Gigobyte',
+    'Serpent Marauder',
+    'Beaked Snake',
+    'Drooling Lizard',
+    'Toon Alligator',
     'Krokodilus',
 ]
 ADD_COMMON = [
     # Reptiles
-    'Cobra Jar', 'Mechaleon', 'Cobraman Sakuzy', 'Don Turtle', 'Yormungarde', 'Ancient Lizard Warrior',
-    'Armored Lizard', 'Balloon Lizard', 'Des Feral Imp', 'Gale Lizard', 'Grappler', 'Serpentine Princess', 'Worm Drake',
+    'Cobra Jar',
+    'Mechaleon',
+    'Cobraman Sakuzy',
+    'Don Turtle',
+    'Yormungarde',
+    'Ancient Lizard Warrior',
+    'Armored Lizard',
+    'Balloon Lizard',
+    'Des Feral Imp',
+    'Gale Lizard',
+    'Grappler',
+    'Serpentine Princess',
+    'Worm Drake',
     # Support: Giant Rex's Soul Release, and Field Spells for the Reptile relics
-    'Soul Release', 'A Legendary Ocean', 'Gaia Power',
+    'Soul Release',
+    'A Legendary Ocean',
+    'Gaia Power',
     # Kept from the old pack (user, 2026-12-08)
-    'Creature Swap', 'Soul Exchange',
+    'Creature Swap',
+    'Soul Exchange',
     # Light removal (user, 2026-12-08: "weaker things like de spell, fissure", 6 cards; Fissure was already here)
-    'De-Spell', 'Trap Hole', 'Dust Tornado', 'Smashing Ground', 'Tribute to the Doomed', 'Sakuretsu Armor',
+    'De-Spell',
+    'Trap Hole',
+    'Dust Tornado',
+    'Smashing Ground',
+    'Tribute to the Doomed',
+    'Sakuretsu Armor',
 ]
 ADD_RARE = ['Sinister Serpent', 'Gogiga Gagagigo', 'Granadora', 'Embodiment of Apophis', 'Giant Trunade']
 

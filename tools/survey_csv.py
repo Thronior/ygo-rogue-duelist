@@ -4,13 +4,22 @@ The client sends {survey, id, country, countryName, answers: {column: English na
 returns the CSV row; `append()` adds it to a file unless that response ID is already there (a retried send).
 tools/serve_qa.py records the local demo with it.
 """
+
 import csv, io, re
 from datetime import datetime, timezone
 from pathlib import Path
 
 SURVEY_ID = '10k-2026'
-ANSWERS = ['fav_character', 'least_character', 'fav_relic', 'fav_shadow_relic', 'fav_fused_relic',
-           'fav_opponent', 'least_opponent', 'fav_online_mode']
+ANSWERS = [
+    'fav_character',
+    'least_character',
+    'fav_relic',
+    'fav_shadow_relic',
+    'fav_fused_relic',
+    'fav_opponent',
+    'least_opponent',
+    'fav_online_mode',
+]
 COLUMNS = ['received_utc', 'response_id', 'country_code', 'country', *ANSWERS, 'wish']
 
 
@@ -30,9 +39,14 @@ def row(data):
     if code and not re.fullmatch(r'[A-Z]{2}', code):
         raise ValueError('bad country')
     answers = data.get('answers') if isinstance(data.get('answers'), dict) else {}
-    return {'received_utc': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M'), 'response_id': rid,
-            'country_code': code, 'country': clean(data.get('countryName'), 80) if code else '',
-            **{k: clean(answers.get(k), 80) for k in ANSWERS}, 'wish': clean(data.get('wish'), 1000)}
+    return {
+        'received_utc': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M'),
+        'response_id': rid,
+        'country_code': code,
+        'country': clean(data.get('countryName'), 80) if code else '',
+        **{k: clean(answers.get(k), 80) for k in ANSWERS},
+        'wish': clean(data.get('wish'), 1000),
+    }
 
 
 def append(path, data):

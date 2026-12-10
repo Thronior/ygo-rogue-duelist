@@ -9,6 +9,7 @@ All ten join the Savage Wilds custom pack; Gigaplant and Dandylion also join Wee
 Usage: python tools/add_nov24_plant_cards.py <mycard locales dir> <art dir>
 Never overwrites an existing card, translation or picture; re-running changes nothing.
 """
+
 import json, runpy, sys
 from pathlib import Path
 
@@ -16,7 +17,18 @@ ROOT = Path(__file__).resolve().parents[1]
 toon = runpy.run_path(str(ROOT / 'tools/add_nov23_toon_cards.py'), run_name='plants')
 LONEFIRE, GIGAPLANT, TYTANNIAL, LION, CEPHALOTUS = 48686504, 53257892, 11819616, 20546916, 82116191
 DANDYLION, ROSE_WITCH, BOTANICAL_GIRL, WORLD_TREE, PLANT_FOOD_CHAIN = 15341821, 23087070, 84824601, 5973663, 54451023
-IDS = (LONEFIRE, GIGAPLANT, TYTANNIAL, LION, CEPHALOTUS, DANDYLION, ROSE_WITCH, BOTANICAL_GIRL, WORLD_TREE, PLANT_FOOD_CHAIN)
+IDS = (
+    LONEFIRE,
+    GIGAPLANT,
+    TYTANNIAL,
+    LION,
+    CEPHALOTUS,
+    DANDYLION,
+    ROSE_WITCH,
+    BOTANICAL_GIRL,
+    WORLD_TREE,
+    PLANT_FOOD_CHAIN,
+)
 RARE = {LONEFIRE, GIGAPLANT, TYTANNIAL, WORLD_TREE}
 PACKS = {'CUSTOM-SAVAGE-WILDS': IDS, 'DRAFT-WEEVIL-UNDERWOOD': (GIGAPLANT, DANDYLION)}
 

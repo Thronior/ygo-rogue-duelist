@@ -3,6 +3,7 @@ is now "Underdog's Emblem" (its banner picture moved to the Rallying Banner fuse
 relic name: the new English key gets the translation and the old key goes. The catalog row keeps its context.
 
 After this, run tools/i18n/build_bundles.py. Re-running changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -11,13 +12,34 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from safe_write import write_text  # a plain write fails while a scanner maps the file (Errno 22)
 
 RENAMES = {
-    'Amber Fossil': ('Scales and Claws', {
-        'de': 'Schuppen und Klauen', 'es': 'Escamas y Garras', 'fr': 'Écailles et Griffes', 'it': 'Squame e Artigli',
-        'pt': 'Escamas e Garras', 'ja': '鱗と爪', 'ko': '비늘과 발톱', 'zh': '鳞与爪', 'ar': 'حراشف ومخالب'}),
-    "Underdog's Banner": ("Underdog's Emblem", {
-        'de': 'Emblem des Außenseiters', 'es': 'Emblema del Desvalido', 'fr': "Emblème de l'Outsider",
-        'it': 'Emblema dello Sfavorito', 'pt': 'Emblema do Azarão', 'ja': '弱者の紋章', 'ko': '약자의 문장', 'zh': '弱者的徽章',
-        'ar': 'شعار المستضعف'}),
+    'Amber Fossil': (
+        'Scales and Claws',
+        {
+            'de': 'Schuppen und Klauen',
+            'es': 'Escamas y Garras',
+            'fr': 'Écailles et Griffes',
+            'it': 'Squame e Artigli',
+            'pt': 'Escamas e Garras',
+            'ja': '鱗と爪',
+            'ko': '비늘과 발톱',
+            'zh': '鳞与爪',
+            'ar': 'حراشف ومخالب',
+        },
+    ),
+    "Underdog's Banner": (
+        "Underdog's Emblem",
+        {
+            'de': 'Emblem des Außenseiters',
+            'es': 'Emblema del Desvalido',
+            'fr': "Emblème de l'Outsider",
+            'it': 'Emblema dello Sfavorito',
+            'pt': 'Emblema do Azarão',
+            'ja': '弱者の紋章',
+            'ko': '약자의 문장',
+            'zh': '弱者的徽章',
+            'ar': 'شعار المستضعف',
+        },
+    ),
 }
 LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'ar')
 
@@ -30,9 +52,11 @@ def main():
         count = 0
         for old, (new, names) in RENAMES.items():
             if table.get(new) != names[lang]:
-                table[new] = names[lang]; count += 1
+                table[new] = names[lang]
+                count += 1
             if old in table:
-                del table[old]; count += 1
+                del table[old]
+                count += 1
         if count:
             write_text(path, json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
         changed[lang] = count
@@ -41,7 +65,8 @@ def main():
     renamed = 0
     for row in rows:
         if row.get('group') == 'relic' and row['en'] in RENAMES:
-            row['en'] = RENAMES[row['en']][0]; renamed += 1
+            row['en'] = RENAMES[row['en']][0]
+            renamed += 1
     if renamed:
         write_text(catalog_path, json.dumps(rows, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
     print('changed', changed, 'catalog rows', renamed)

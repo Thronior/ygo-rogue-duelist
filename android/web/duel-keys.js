@@ -1,23 +1,21 @@
 // Duel shortcuts press the same buttons a click would, so every guard on those buttons still applies.
 // Which key does what comes from the keymap (hotkeys.js, rebindable in Settings > Hotkeys).
 import { ACTIONS, current, eventKey, typing } from './hotkeys.js';
-const usable = (button) => !!button && !button.disabled && button.checkVisibility();
+const usable = button => !!button && !button.disabled && button.checkVisibility();
 // A button reached with Tab keeps its own Enter and Space; one left focused by a click does not.
-const keyboardFocused = (target) => target !== document.body && !!target?.matches?.(':focus-visible');
-const DUEL = ACTIONS.filter(
-  (a) => a.scopes.includes('duel') && (a.id.startsWith('duel.') || a.id.startsWith('choice-'))
-);
+const keyboardFocused = target => target !== document.body && !!target?.matches?.(':focus-visible');
+const DUEL = ACTIONS.filter(a => a.scopes.includes('duel') && (a.id.startsWith('duel.') || a.id.startsWith('choice-')));
 const PHASES = { 'duel.battle': 8, 'duel.main2': 256, 'duel.end-turn': 512 };
 export function nextPhaseButton(root) {
   const buttons = [...root.querySelectorAll('.phases [data-phase]')],
-    current = buttons.findIndex((button) => button.classList.contains('active'));
+    current = buttons.findIndex(button => button.classList.contains('active'));
   return buttons.slice(current + 1).find(usable) || null;
 }
 // A later phase only (Battle from Main Phase 1, Main Phase 2 from Battle, End from any): never back to an earlier one.
 export function phaseButton(root, phase) {
   const buttons = [...root.querySelectorAll('.phases [data-phase]')],
-    current = buttons.findIndex((button) => button.classList.contains('active'));
-  return buttons.slice(current + 1).find((b) => Number(b.dataset.phase) === phase && usable(b)) || null;
+    current = buttons.findIndex(button => button.classList.contains('active'));
+  return buttons.slice(current + 1).find(b => Number(b.dataset.phase) === phase && usable(b)) || null;
 }
 export function confirmButton(root) {
   const buttons = [...root.querySelectorAll('button.duel-confirm,button.reaction-confirm')].filter(usable);
@@ -40,10 +38,10 @@ function duelAction(e) {
   const key = eventKey(e);
   if (!key) return null;
   const map = current();
-  return DUEL.find((a) => map[a.id].includes(key))?.id || null;
+  return DUEL.find(a => map[a.id].includes(key))?.id || null;
 }
 export function installDuelKeys({ root, inDuel, canAct, logOpen, openLog, closeLog, options = () => {} }) {
-  const keydown = (e) => {
+  const keydown = e => {
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || typing(e.target) || !inDuel()) return;
     const id = duelAction(e);
     if (!id) return;

@@ -5,6 +5,7 @@ This writes data/i18n/random/ar.json ({units: {English clause: Arabic}}), which
 tools/i18n/add_nov29_randomizer_terms.py turns into android/web/i18n/random/ar.json.
 The cache lives under local/ (git-ignored), so a rerun resumes after an interruption.
 """
+
 import json
 import os
 import re
@@ -40,10 +41,12 @@ def placeholders(text):
 
 def protect(text):
     tokens = []
+
     def repl(match):
         token = f'ZXQ{len(tokens)}ZXQ'
         tokens.append(match.group(0))
         return token
+
     return PLACEHOLDER.sub(repl, text), tokens
 
 
@@ -93,7 +96,9 @@ def main():
     todo = [key for key in keys if key not in current['units'] and cache.get(key) is None]
     if limit:
         todo = todo[:limit]
-    print(f'{len(keys)} clauses, {len(todo)} to translate, {len(current["units"])} done, {len(cache)} cached', flush=True)
+    print(
+        f'{len(keys)} clauses, {len(todo)} to translate, {len(current["units"])} done, {len(cache)} cached', flush=True
+    )
 
     batches, batch, size = [], [], 0
     for key in todo:

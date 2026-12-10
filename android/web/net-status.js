@@ -5,7 +5,7 @@ export function netStatusView({
   partnerOnline = true,
   rtt = null,
   route = 'relay',
-  partner = 'Teammate',
+  partner = 'Teammate'
 } = {}) {
   const quality = !online || !partnerOnline ? 'lost' : rtt >= SLOW_MS ? 'slow' : 'good';
   const message = !online
@@ -18,7 +18,7 @@ export function netStatusView({
   return {
     quality,
     message,
-    detail: online && rtt != null ? `${Math.round(rtt)} ms${route === 'direct' ? ' · direct' : ''}` : '',
+    detail: online && rtt != null ? `${Math.round(rtt)} ms${route === 'direct' ? ' · direct' : ''}` : ''
   };
 }
 let timer = 0,

@@ -14,6 +14,7 @@ Dragon; Red-Eyes Black Dragon), like Zaborg/Mobius (Storm Tide) and Granmarg (St
 Usage: python tools/add_nov25_survey_cards.py <mycard locales dir> <art dir>
 Never overwrites an existing card, translation or picture; re-running changes nothing.
 """
+
 import json, runpy, sys
 from pathlib import Path
 

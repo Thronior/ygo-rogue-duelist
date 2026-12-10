@@ -10,6 +10,7 @@
 
 Encoded images are cached in temp/build/packaged-assets, keyed by the source bytes.
 """
+
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 import base64, hashlib, io, json, os, re
@@ -31,29 +32,45 @@ def _quality(relative):
 
 def _encode_image(data, suffix, quality):
     from PIL import Image
+
     with Image.open(io.BytesIO(data)) as im:
         frames = getattr(im, 'n_frames', 1)
         out = io.BytesIO()
         if suffix == '.gif' and frames > 1:
             durations, images = [], []
             for i in range(frames):
-                im.seek(i); durations.append(im.info.get('duration', 100)); images.append(im.convert('RGBA'))
-            images[0].save(out, 'WEBP', save_all=True, append_images=images[1:], duration=durations, loop=im.info.get('loop', 0), quality=quality, method=4)
+                im.seek(i)
+                durations.append(im.info.get('duration', 100))
+                images.append(im.convert('RGBA'))
+            images[0].save(
+                out,
+                'WEBP',
+                save_all=True,
+                append_images=images[1:],
+                duration=durations,
+                loop=im.info.get('loop', 0),
+                quality=quality,
+                method=4,
+            )
             return out.getvalue()
         im.load()
         alpha = im.mode in ('RGBA', 'LA') or (im.mode == 'P' and 'transparency' in im.info)
         lossless = suffix == '.png' and (max(im.size) <= LOSSLESS_MAX or im.mode == 'P')
-        im.convert('RGBA' if alpha else 'RGB').save(out, 'WEBP', quality=100 if lossless else quality, lossless=lossless, method=4)
+        im.convert('RGBA' if alpha else 'RGB').save(
+            out, 'WEBP', quality=100 if lossless else quality, lossless=lossless, method=4
+        )
         return out.getvalue()
 
 
 def _encode_svg(data, quality):
     """SVGs that only wrap embedded PNG/JPEG images get those images re-encoded as WebP."""
     text = data.decode('utf8')
+
     def swap(match):
         raw = base64.b64decode(match.group(2))
         webp = _encode_image(raw, '.' + match.group(1).replace('jpeg', 'jpg'), quality)
         return 'data:image/webp;base64,' + base64.b64encode(webp).decode() if len(webp) < len(raw) else match.group(0)
+
     return re.sub(r'data:image/(png|jpeg|jpg);base64,([A-Za-z0-9+/=\s]+)', swap, text).encode('utf8')
 
 
@@ -72,7 +89,9 @@ def _cached(job):
         except Exception:
             result = b''
         CACHE.mkdir(parents=True, exist_ok=True)
-        tmp = cached.with_name(f'{key}.{os.getpid()}.tmp'); tmp.write_bytes(result); os.replace(tmp, cached)
+        tmp = cached.with_name(f'{key}.{os.getpid()}.tmp')
+        tmp.write_bytes(result)
+        os.replace(tmp, cached)
     return relative, (result if result and len(result) <= len(data) * (1 - MIN_SAVING) else None)
 
 
@@ -106,8 +125,13 @@ def duel_card_ids(web, engine_data, scripts):
     """Every card a duel can reach, starting from everything the game and its catalogs mention."""
     web = Path(web)
     seeds = set()
-    for path in [web / 'content.json', web / 'campaign-files.json', *web.glob('*.js'),
-                 *(ROOT / 'data/decks').glob('*.ydk'), *(ROOT / 'multiplayer/cloudflare').glob('*.json')]:
+    for path in [
+        web / 'content.json',
+        web / 'campaign-files.json',
+        *web.glob('*.js'),
+        *(ROOT / 'data/decks').glob('*.ydk'),
+        *(ROOT / 'multiplayer/cloudflare').glob('*.json'),
+    ]:
         if path.is_file():
             seeds |= _numbers(path.read_text(encoding='utf8', errors='ignore'))
     known = {int(k) for k in engine_data}
@@ -133,8 +157,11 @@ def pruned_engine_files(web):
     engine_data = json.loads((web / 'engine-data.json').read_text(encoding='utf8'))
     keep = duel_card_ids(web, engine_data, scripts)
     card_script = re.compile(r'c(\d+)\.lua')
-    pruned_scripts = {name: text for name, text in scripts.items()
-                      if not (m := card_script.fullmatch(name)) or int(m.group(1)) in keep}
+    pruned_scripts = {
+        name: text
+        for name, text in scripts.items()
+        if not (m := card_script.fullmatch(name)) or int(m.group(1)) in keep
+    }
     pruned_data = {code: row for code, row in engine_data.items() if int(code) in keep}
     return pruned_scripts, pruned_data, keep
 
@@ -142,10 +169,16 @@ def pruned_engine_files(web):
 def unused_textures(web):
     """EDOPro textures no client page, script or stylesheet mentions by file name."""
     web = Path(web)
-    sources = ''.join(p.read_text(encoding='utf8', errors='ignore') for p in [*web.glob('*.js'), *web.glob('*.css'), *web.glob('*.html')]
-                      if p.name not in ('scripts.json', 'engine-data.json'))
-    return {p.relative_to(web).as_posix() for p in (web / 'textures').glob('*')
-            if p.is_file() and p.suffix.lower() != '.txt' and p.name not in sources}  # keep credit notices
+    sources = ''.join(
+        p.read_text(encoding='utf8', errors='ignore')
+        for p in [*web.glob('*.js'), *web.glob('*.css'), *web.glob('*.html')]
+        if p.name not in ('scripts.json', 'engine-data.json')
+    )
+    return {
+        p.relative_to(web).as_posix()
+        for p in (web / 'textures').glob('*')
+        if p.is_file() and p.suffix.lower() != '.txt' and p.name not in sources
+    }  # keep credit notices
 
 
 def packaged_files(web, files):
@@ -156,6 +189,9 @@ def packaged_files(web, files):
     files = [(source, relative) for source, relative in files if relative.as_posix() not in drop]
     images = shrink_images(files)
     scripts, engine_data, _ = pruned_engine_files(web)
-    replaced = {'scripts.json': json.dumps(scripts, ensure_ascii=False).encode('utf8'),
-                'engine-data.json': json.dumps(engine_data, ensure_ascii=False).encode('utf8'), **images}
+    replaced = {
+        'scripts.json': json.dumps(scripts, ensure_ascii=False).encode('utf8'),
+        'engine-data.json': json.dumps(engine_data, ensure_ascii=False).encode('utf8'),
+        **images,
+    }
     return [(relative, replaced.get(relative.as_posix(), source)) for source, relative in files]

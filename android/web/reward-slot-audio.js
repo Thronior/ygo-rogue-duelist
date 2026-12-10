@@ -10,7 +10,7 @@ const paths = {
   dingA: 'assets/sfx/reward-ding.wav',
   dingB: 'assets/sfx/reward-ding.wav',
   passA: 'assets/sfx/reward-ding.wav',
-  passB: 'assets/sfx/reward-ding.wav',
+  passB: 'assets/sfx/reward-ding.wav'
 };
 export function rewardAudio(volume) {
   let lastSpin = -Infinity,
@@ -73,6 +73,6 @@ export function rewardAudio(volume) {
       disposed = true;
       voices.destroy();
       document.removeEventListener('visibilitychange', hidden);
-    },
+    }
   };
 }

@@ -11,7 +11,7 @@ const FLUSH = 1000,
   FLUSH_MS = 1800000,
   SAVE_MS = 300000;
 const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
-export const cap = (env) => {
+export const cap = env => {
   const n = Number(env?.DAILY_REQUEST_CAP);
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
@@ -40,8 +40,8 @@ export function overCap(env, ctx, now = Date.now()) {
     local.sentAt = now;
     local.sending = env.METER.get(env.METER.idFromName('meter-v1'))
       .fetch(new Request('https://meter/add', { method: 'POST', body: JSON.stringify({ day, n }) }))
-      .then((r) => r.json())
-      .then((data) => {
+      .then(r => r.json())
+      .then(data => {
         if (data.day === day && data.total >= limit) local.over = day;
       })
       .catch(() => {
@@ -86,7 +86,7 @@ export class RequestMeter {
     // Kept in memory and written at most every 5 minutes: a restart loses at most that window (undercount, never double).
     if (this.dirty && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + SAVE_MS);
     return new Response(JSON.stringify({ day: this.day, total: this.total }), {
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' }
     });
   }
   async alarm() {

@@ -3,6 +3,7 @@ heading, its line, the empty state and the online mode names, in the 8 languages
 each language's existing "Tag Duels" / "Draft Duels" and final-duel terms, so they match the menus. "Online",
 "Ultimate Collector" and "{0} win rate" already exist everywhere. After this, run tools/i18n/build_bundles.py.
 Existing translations (Arabic included) are never overwritten; running it again changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -18,8 +19,15 @@ FINAL = 'Tag Duels: final duel'
 DRAFT_1V1 = 'Draft Duels (1v1)'
 DRAFT_2V2 = 'Draft Duels (2v2)'
 HEADINGS = {
-    'de': 'Online-Duelle', 'es': 'Duelos en línea', 'fr': 'Duels en ligne', 'it': 'Duelli online', 'pt': 'Duelos online',
-    'ja': 'オンラインデュエル', 'ko': '온라인 듀얼', 'zh': '在线决斗', 'ar': 'المبارزات عبر الإنترنت',
+    'de': 'Online-Duelle',
+    'es': 'Duelos en línea',
+    'fr': 'Duels en ligne',
+    'it': 'Duelli online',
+    'pt': 'Duelos online',
+    'ja': 'オンラインデュエル',
+    'ko': '온라인 듀얼',
+    'zh': '在线决斗',
+    'ar': 'المبارزات عبر الإنترنت',
 }
 LINES = {
     'de': 'Siege und Niederlagen in Online-Duellen auf diesem Gerät. Jedes beendete Duell zählt einmal; Zuschauen zählt nie.',
@@ -33,9 +41,15 @@ LINES = {
     'ar': 'الانتصارات والهزائم في المبارزات عبر الإنترنت على هذا الجهاز. تُحتسب كل مبارزة منتهية مرة واحدة؛ ولا تُحتسب مشاهدة غرفة أبدًا.',
 }
 EMPTIES = {
-    'de': 'Noch keine Online-Duelle.', 'es': 'Aún no hay duelos en línea.', 'fr': "Aucun duel en ligne pour l'instant.",
-    'it': 'Ancora nessun duello online.', 'pt': 'Ainda não há duelos online.', 'ja': 'オンラインデュエルはまだありません。',
-    'ko': '아직 온라인 듀얼이 없습니다.', 'zh': '尚无在线决斗。', 'ar': 'لا توجد مبارزات عبر الإنترنت حتى الآن.',
+    'de': 'Noch keine Online-Duelle.',
+    'es': 'Aún no hay duelos en línea.',
+    'fr': "Aucun duel en ligne pour l'instant.",
+    'it': 'Ancora nessun duello online.',
+    'pt': 'Ainda não há duelos online.',
+    'ja': 'オンラインデュエルはまだありません。',
+    'ko': '아직 온라인 듀얼이 없습니다.',
+    'zh': '尚无在线决斗。',
+    'ar': 'لا توجد مبارزات عبر الإنترنت حتى الآن.',
 }
 # "Final duel" as each language's existing "Final duel: Draw" says it (the part before the colon).
 FINAL_SEPARATOR = {'ja': '：', 'zh': '：', 'fr': ' : '}
@@ -50,11 +64,18 @@ def main():
             assert table.get(need), (lang, need, 'has no translation to build on')
         sep = FINAL_SEPARATOR.get(lang, ': ')
         final_word = table['Final duel: Draw'].split(sep)[0].strip()
-        if lang in ('es', 'fr', 'it', 'pt'): final_word = final_word[0].lower() + final_word[1:]
-        if lang == 'de': final_word = 'finales Duell'
-        terms = {HEADING: HEADINGS[lang], LINE: LINES[lang], EMPTY: EMPTIES[lang],
-                 FINAL: table['Tag Duels'] + sep + final_word,
-                 DRAFT_1V1: table['Draft Duels'] + ' (1v1)', DRAFT_2V2: table['Draft Duels'] + ' (2v2)'}
+        if lang in ('es', 'fr', 'it', 'pt'):
+            final_word = final_word[0].lower() + final_word[1:]
+        if lang == 'de':
+            final_word = 'finales Duell'
+        terms = {
+            HEADING: HEADINGS[lang],
+            LINE: LINES[lang],
+            EMPTY: EMPTIES[lang],
+            FINAL: table['Tag Duels'] + sep + final_word,
+            DRAFT_1V1: table['Draft Duels'] + ' (1v1)',
+            DRAFT_2V2: table['Draft Duels'] + ' (2v2)',
+        }
         count = 0
         for key, value in terms.items():
             if key not in table:

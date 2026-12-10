@@ -10,9 +10,9 @@ const setup = (online = false) => {
   return {
     r,
     state,
-    tick: (ms) => {
+    tick: ms => {
       now += ms;
-    },
+    }
   };
 };
 
@@ -68,7 +68,7 @@ test('a hub that cannot answer keeps the seat', async () => {
     clock: () => now,
     seatOnline: async () => {
       throw Error('hub down');
-    },
+    }
   });
   const host = await r.request('create', {}, '', 'h');
   await r.request('join', { code: host.code }, '', 'g');
@@ -79,10 +79,10 @@ test('a hub that cannot answer keeps the seat', async () => {
 test('join ids and join times survive a restart', async () => {
   let saved = {};
   const r = new Registry({
-    save: async (d) => {
+    save: async d => {
       saved = d;
     },
-    seatOnline: async () => true,
+    seatOnline: async () => true
   });
   const host = await r.request('create', {}, '', 'h');
   const first = await r.request('join', { code: host.code, joinId: 'keep' }, '', 'g');
@@ -98,13 +98,13 @@ test('the hub says a seat is held while its socket is open, even when quiet', as
   Date.now = () => now;
   try {
     const hub = new TagHub(new FakeContext(), {});
-    const held = async (seat) =>
+    const held = async seat =>
       (
         await (
           await hub.fetch(new Request('https://hub/seat', { method: 'POST', body: JSON.stringify({ seat }) }))
         ).json()
       ).online;
-    const join = async (seat) => {
+    const join = async seat => {
       const s = await hub.fetch(new Request('https://hub/', { headers: { 'X-Seat': String(seat) } }));
       s.webSocket.fake = { fromServer() {}, closedByServer() {} };
       return s.webSocket.server;

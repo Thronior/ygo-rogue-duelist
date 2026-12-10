@@ -7,46 +7,46 @@ function meterEnv(capValue) {
   const data = new Map();
   let alarm = null;
   const storage = {
-    get: async (k) => data.get(k),
+    get: async k => data.get(k),
     put: async (k, v) => {
       data.set(k, v);
       storage.puts++;
     },
     getAlarm: async () => alarm,
-    setAlarm: async (t) => {
+    setAlarm: async t => {
       alarm = t;
     },
-    puts: 0,
+    puts: 0
   };
-  const ctx = { storage, blockConcurrencyWhile: (fn) => fn() };
+  const ctx = { storage, blockConcurrencyWhile: fn => fn() };
   const meter = new RequestMeter(ctx);
   let calls = 0;
   const reached = [];
-  const ns = (name) => ({
-    idFromName: (id) => id,
+  const ns = name => ({
+    idFromName: id => id,
     get: () => ({
-      fetch: async (request) => {
+      fetch: async request => {
         reached.push(name);
         return new Response('{}');
-      },
-    }),
+      }
+    })
   });
   const env = {
     DAILY_REQUEST_CAP: String(capValue),
     METER: {
-      idFromName: (id) => id,
+      idFromName: id => id,
       get: () => ({
-        fetch: async (r) => {
+        fetch: async r => {
           calls++;
           return meter.fetch(r);
-        },
-      }),
+        }
+      })
     },
     ROOMS: ns('ROOMS'),
     DRAFT: ns('DRAFT'),
     COLLECTOR: ns('COLLECTOR'),
     BACKUP: ns('BACKUP'),
-    PROGRESS: ns('PROGRESS'),
+    PROGRESS: ns('PROGRESS')
   };
   return {
     env,
@@ -57,10 +57,10 @@ function meterEnv(capValue) {
     fireAlarm: async () => {
       alarm = null;
       await meter.alarm();
-    },
+    }
   };
 }
-const post = (path) => new Request('https://rooms.test' + path, { method: 'POST', body: '{}' });
+const post = path => new Request('https://rooms.test' + path, { method: 'POST', body: '{}' });
 const settle = () => local.sending || Promise.resolve();
 
 // The Worker no longer calls the meter on the free plan (2026-11-14); these tests keep meter.mjs ready for Workers Paid.
@@ -91,15 +91,15 @@ test('a failed meter report is retried, and no meter or cap means no limit', asy
   const env = {
     DAILY_REQUEST_CAP: '1000000',
     METER: {
-      idFromName: (x) => x,
+      idFromName: x => x,
       get: () => ({
-        fetch: async (r) => {
+        fetch: async r => {
           if (fail) throw Error('down');
           seen += (await r.json()).n;
           return new Response(JSON.stringify({ day: new Date().toISOString().slice(0, 10), total: seen }));
-        },
-      }),
-    },
+        }
+      })
+    }
   };
   for (let i = 0; i < 1000; i++) overCap(env, null);
   await settle();

@@ -30,7 +30,7 @@ export async function characterEntrance(source, enter) {
     left: rect.x + 'px',
     top: rect.y + 'px',
     width: rect.width + 'px',
-    height: rect.height + 'px',
+    height: rect.height + 'px'
   });
   document.body.append(overlay);
   const animations = [];
@@ -72,7 +72,7 @@ export async function characterEntrance(source, enter) {
       await Promise.all([
         animate(overlay, [{ backgroundColor: 'rgba(3,8,20,0)' }, { backgroundColor: 'rgba(3,8,20,.9)' }], {
           duration: 240,
-          fill: 'forwards',
+          fill: 'forwards'
         }),
         animate(
           portrait,
@@ -84,18 +84,18 @@ export async function characterEntrance(source, enter) {
               width: width + 'px',
               height: height + 'px',
               filter: 'drop-shadow(0 0 24px #e8cc8177)',
-              offset: 0.72,
+              offset: 0.72
             },
             {
               left: (innerWidth - width * 1.04) / 2 + 'px',
               top: (innerHeight - height * 1.04) / 2 + 'px',
               width: width * 1.04 + 'px',
               height: height * 1.04 + 'px',
-              filter: 'drop-shadow(0 0 30px #e8cc8166)',
-            },
+              filter: 'drop-shadow(0 0 30px #e8cc8166)'
+            }
           ],
           { duration: 620, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }
-        ),
+        )
       ]);
     }
     if (cancelled) return;
@@ -111,7 +111,7 @@ export async function characterEntrance(source, enter) {
         target,
         [
           { opacity: 0, transform: reduced ? 'none' : 'translateY(10px)' },
-          { opacity: 1, transform: 'none' },
+          { opacity: 1, transform: 'none' }
         ],
         { duration: reduced ? 100 : 200, easing: 'ease-out' }
       );

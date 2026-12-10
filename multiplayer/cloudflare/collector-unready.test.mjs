@@ -10,22 +10,22 @@ test('Collector siding: Unready, change the deck, Ready again', async () => {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const registry = new CollectorRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   const ids = cards
-    .filter((c) => c.data.type === 17)
+    .filter(c => c.data.type === 17)
     .slice(0, 42)
-    .map((c) => c.id);
+    .map(c => c.id);
   const original = { main: ids.slice(0, 40), side: ids.slice(40), extra: [] };
   for (let i = 0; i < 2; i++)
     registry.data.players['p' + i] = {
@@ -38,13 +38,13 @@ test('Collector siding: Unready, change the deck, Ready again', async () => {
       wins: 0,
       status: 'alive',
       history: [],
-      room: null,
+      room: null
     };
   async function call(seat, action, body = {}) {
     const response = await registry.fetch(
       new Request('https://test/collector/' + action, {
         method: 'POST',
-        body: JSON.stringify({ id: 'p' + seat, token: 'token' + seat, ...body }),
+        body: JSON.stringify({ id: 'p' + seat, token: 'token' + seat, ...body })
       })
     );
     return { status: response.status, data: await response.json() };

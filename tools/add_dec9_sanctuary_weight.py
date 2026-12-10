@@ -7,6 +7,7 @@ Each pack keeps its slot (Rare stays Rare, Common stays Common). The card gets a
 Re-running changes nothing. Afterwards regenerate the Draft catalog (tools/build_android.py does it); the Draft
 character packs changed, so the rooms Worker needs a deploy at release.
 """
+
 import json
 import sys
 from pathlib import Path

@@ -34,7 +34,7 @@ const rows = new Map(),
         for (const [k, v] of old) rows.set(k, v);
         throw e;
       }
-    },
+    }
   };
 const registry = new BackupRegistry({ storage }, { BACKUP_ADMIN_TOKEN: 'admin-test' });
 let calls = 0;
@@ -43,7 +43,7 @@ async function call(op, v = {}, auth) {
     new Request('https://test/backup/' + op, {
       method: 'POST',
       headers: { 'CF-Connecting-IP': 'test-' + calls++, ...(auth ? { Authorization: 'Bearer ' + auth } : {}) },
-      body: JSON.stringify(v),
+      body: JSON.stringify(v)
     })
   );
   return { status: r.status, ...(await r.json()) };
@@ -62,16 +62,16 @@ const code = 'SB-' + 'A'.repeat(24),
             token: 'private-uc-token',
             status: 'alive',
             character: 3,
-            pool: Array(30000).fill(42),
-          },
-        ],
+            pool: Array(30000).fill(42)
+          }
+        ]
       }),
       'run.json': JSON.stringify({ gold: 123 }),
-      'profile.bak': '{}',
+      'profile.bak': '{}'
     },
     extras: { 'ygo-global-stats-v1': '{"counts":{"seconds":500}}' },
     version: 'test',
-    platform: 'Home Screen',
+    platform: 'Home Screen'
   };
 assert.equal((await call('list')).status, 401);
 assert.equal((await call('export', { code })).status, 401);
@@ -105,13 +105,13 @@ for (let i = 0; i < 45; i++) {
 }
 const meta = rows.get('meta:' + code);
 assert(meta.snapshots.length <= 34);
-assert(meta.snapshots.some((s) => s.id === first));
+assert(meta.snapshots.some(s => s.id === first));
 assert.equal((await call('export', { code, revision: first }, 'admin-test')).backup.files['run.json'], '{"gold":123}');
 // Encrypted cloud saves: the server stores an opaque blob under a derived id, readable back only with the
 // matching write password; a wrong password and a missing save look the same.
 let alarm = null;
 storage.getAlarm = async () => alarm;
-storage.setAlarm = async (t) => {
+storage.setAlarm = async t => {
   alarm = t;
 };
 const id = 'd'.repeat(64),
@@ -141,7 +141,7 @@ const blob2 = 'ygo1n.' + 'B'.repeat(16) + '.' + 'REVG';
 assert.equal((await call('save', { id, auth, blob: blob2 })).status, 200);
 assert.equal((await call('load', { id, auth })).blob, blob2);
 assert.equal(
-  [...rows.keys()].filter((k) => k.startsWith('blob:') || k.startsWith('one:')).length,
+  [...rows.keys()].filter(k => k.startsWith('blob:') || k.startsWith('one:')).length,
   1,
   'the previous upload is replaced, not kept'
 );
@@ -149,7 +149,7 @@ assert.equal((await call('save', { id: '1'.repeat(64), auth, blob: 'not encrypte
 assert.equal((await call('delete', { id, auth: 'f'.repeat(64) })).status, 404);
 assert.equal((await call('delete', { id, auth })).status, 200);
 assert.equal((await call('load', { id, auth })).status, 404);
-assert(![...rows.keys()].some((k) => k.startsWith('enc:') || k.startsWith('blob:') || k.startsWith('one:')));
+assert(![...rows.keys()].some(k => k.startsWith('enc:') || k.startsWith('blob:') || k.startsWith('one:')));
 // Saves untouched for a year are swept; fresh ones stay.
 const oldId = '2'.repeat(64),
   newId = '3'.repeat(64);
@@ -163,14 +163,14 @@ assert.equal((await call('load', { id: newId, auth })).status, 200);
 // A migrated device deletes its old unencrypted backup with the old token; nobody else can.
 assert.equal((await call('forget', { code, token: 'c'.repeat(64) })).status, 404);
 assert.equal((await call('forget', { code, token })).status, 200);
-assert(![...rows.keys()].some((k) => k.startsWith('meta:' + code) || k.startsWith('data:' + code)));
+assert(![...rows.keys()].some(k => k.startsWith('meta:' + code) || k.startsWith('data:' + code)));
 // Once blocked, old clients' unencrypted uploads are refused.
 const blocked = new BackupRegistry({ storage }, { LEGACY_BACKUPS: 'block' });
 const legacy = await blocked.fetch(
   new Request('https://test/backup/put', {
     method: 'POST',
     headers: { 'CF-Connecting-IP': 'legacy' },
-    body: JSON.stringify({ code, token, backup }),
+    body: JSON.stringify({ code, token, backup })
   })
 );
 assert.equal(legacy.status, 426);

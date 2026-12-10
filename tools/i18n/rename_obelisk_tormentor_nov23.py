@@ -5,17 +5,27 @@ languages (source and web bundles), the web content copies and the code that loo
 (opponents/obelisk-the-tormenter.png) and deck file keep their old names; they are referenced by path, not by the name.
 Old release notes keep the spelling they shipped with. Safe to run again.
 """
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OLD, NEW = 'Obelisk the Tormenter', 'Obelisk the Tormentor'
 FILES = [
-    'data/tier-exclusive-opponents.json', 'data/tier4-decks.json', 'data/tutorial.json', 'data/decks/README.md',
-    'data/i18n/catalog.json', *[f'data/i18n/ui/{c}.json' for c in ('de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh')],
+    'data/tier-exclusive-opponents.json',
+    'data/tier4-decks.json',
+    'data/tutorial.json',
+    'data/decks/README.md',
+    'data/i18n/catalog.json',
+    *[f'data/i18n/ui/{c}.json' for c in ('de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh')],
     *[f'android/web/i18n/{c}.json' for c in ('de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh')],
-    'android/web/content.json', 'android/web/campaign-files.json',
-    'android/web/mobile.js', 'android/web/opponent-backgrounds.js', 'android/web/run-card.js',
-    'character_progression.py', 'endless.py', 'tools/test_obelisk_loop_gate.py',
+    'android/web/content.json',
+    'android/web/campaign-files.json',
+    'android/web/mobile.js',
+    'android/web/opponent-backgrounds.js',
+    'android/web/run-card.js',
+    'character_progression.py',
+    'endless.py',
+    'tools/test_obelisk_loop_gate.py',
 ]
 
 for name in FILES:

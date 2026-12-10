@@ -4,8 +4,8 @@ export function mountMenuMotion(root, count, initial, onSelect) {
   const cards = [...root.querySelectorAll('[data-menu]')];
   const duplicates =
     cards.length <= 5
-      ? cards.flatMap((card) =>
-          [-1, 1].map((copy) => {
+      ? cards.flatMap(card =>
+          [-1, 1].map(copy => {
             const clone = card.cloneNode(true);
             clone.removeAttribute('data-menu');
             clone.removeAttribute('hidden');
@@ -35,10 +35,10 @@ export function mountMenuMotion(root, count, initial, onSelect) {
     twirl = null,
     back = null,
     backAnimation = null;
-  const wrap = (n) => ((n % count) + count) % count;
+  const wrap = n => ((n % count) + count) % count;
   const portrait = () => matchMedia('(orientation:portrait)').matches;
   const cardSize = () => {
-    const c = cards.find((c) => !c.hidden) || cards[0];
+    const c = cards.find(c => !c.hidden) || cards[0];
     return portrait() ? c.offsetHeight : c.offsetWidth;
   };
   const gap = () => (portrait() ? -cardSize() * 0.22 : Math.max(10, root.clientWidth * 0.012));
@@ -48,7 +48,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
   // ticks, so every card is put back on them when the carousel comes to rest.
   function alignDrift() {
     if (!document.timeline) return;
-    for (const node of [...cards, ...duplicates.map((d) => d.node)])
+    for (const node of [...cards, ...duplicates.map(d => d.node)])
       for (const a of node.getAnimations()) if (a.animationName === 'menu-drift') snapToClock(a);
   }
   function paint() {
@@ -138,7 +138,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
       last: performance.now(),
       point: portrait() ? e.clientY : e.clientX,
       moved: false,
-      vertical: portrait(),
+      vertical: portrait()
     };
     velocity = 0;
   }
@@ -260,7 +260,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
             objectFit: 'fill',
             borderRadius: 'inherit',
             pointerEvents: 'none',
-            zIndex: '20',
+            zIndex: '20'
           });
           card.append(back);
           backAnimation = back.animate(
@@ -270,7 +270,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
               { opacity: 1, offset: 0.25 },
               { opacity: 1, offset: 0.75 },
               { opacity: 0, offset: 0.751 },
-              { opacity: 0 },
+              { opacity: 0 }
             ],
             { duration: 280, easing: 'linear' }
           );
@@ -281,7 +281,7 @@ export function mountMenuMotion(root, count, initial, onSelect) {
             : [
                 { transform: base + ' perspective(900px) rotateY(0deg) rotateZ(0deg)' },
                 { transform: base + ' perspective(900px) rotateY(180deg) rotateZ(8deg)', offset: 0.5 },
-                { transform: base + ' perspective(900px) rotateY(360deg) rotateZ(0deg)' },
+                { transform: base + ' perspective(900px) rotateY(360deg) rotateZ(0deg)' }
               ],
           { duration: reduced.matches ? 100 : 280, easing: 'linear' }
         );
@@ -321,10 +321,10 @@ export function mountMenuMotion(root, count, initial, onSelect) {
         ['pointerup', up],
         ['pointercancel', up],
         ['lostpointercapture', up],
-        ['dragstart', prevent],
+        ['dragstart', prevent]
       ])
         root.removeEventListener(name, fn);
       root.removeEventListener('click', click, true);
-    },
+    }
   };
 }

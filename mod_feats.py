@@ -6,6 +6,7 @@ mods/feats.json (mod-events-merge.js): [{"mod": name, "id", "feats": [{"id", "la
 card_played:<id> / card_summoned:<id> / card_activated:<id>. A hidden mod feat is not listed until the player earns it
 once (profile['mod_feats_found']); the after-duel coin list shows it when earned.
 """
+
 import json
 from pathlib import Path
 
@@ -17,12 +18,46 @@ _feats = None
 def public_metrics():
     """The duel numbers a mod feat may count: every metric duel_rewards.metrics makes, without the game's hidden feats."""
     import duel_rewards
+
     hidden = set(duel_rewards.SECRET) | {'no_monster_summary'}
-    counted = {'summons', 'normal_summons', 'special_summons', 'flip_summons', 'tribute_summons', 'spells', 'traps', 'effects',
-               'damage', 'damage_taken', 'draw', 'recover', 'attacks', 'battle_destroy', 'destroy', 'banish', 'sets',
-               'monster_sets', 'spell_trap_sets', 'normal_monsters', 'effect_monsters', 'fusion', 'ritual', 'high_level',
-               'level_eight', 'low_level', 'big_hit', 'turns', 'peak_attack', 'peak_defense', 'peak_field', 'quick_spells',
-               'equip', 'field', 'continuous', 'counter'}
+    counted = {
+        'summons',
+        'normal_summons',
+        'special_summons',
+        'flip_summons',
+        'tribute_summons',
+        'spells',
+        'traps',
+        'effects',
+        'damage',
+        'damage_taken',
+        'draw',
+        'recover',
+        'attacks',
+        'battle_destroy',
+        'destroy',
+        'banish',
+        'sets',
+        'monster_sets',
+        'spell_trap_sets',
+        'normal_monsters',
+        'effect_monsters',
+        'fusion',
+        'ritual',
+        'high_level',
+        'level_eight',
+        'low_level',
+        'big_hit',
+        'turns',
+        'peak_attack',
+        'peak_defense',
+        'peak_field',
+        'quick_spells',
+        'equip',
+        'field',
+        'continuous',
+        'counter',
+    }
     return sorted(k for k in counted | {r[0] for r in duel_rewards.RULES} if k not in hidden)
 
 
@@ -38,6 +73,7 @@ def feats():
         return _feats
     _feats = []
     import mod_hooks
+
     path = ROOT / 'mods/feats.json'
     if not mod_hooks.enabled() or not path.exists():
         return _feats
@@ -52,9 +88,17 @@ def feats():
                 label = str(f.get('label') or '').strip()[:60]
                 if not label:
                     raise ValueError('needs a "label"')
-                _feats.append(dict(mod=entry.get('mod'), id=str(f.get('id') or n), label=label, metric=metric,
-                                   threshold=max(1, int(f.get('threshold', 1))), coins=max(-1000, min(1000, int(f.get('coins', 0)))),
-                                   hidden=bool(f.get('hidden'))))
+                _feats.append(
+                    dict(
+                        mod=entry.get('mod'),
+                        id=str(f.get('id') or n),
+                        label=label,
+                        metric=metric,
+                        threshold=max(1, int(f.get('threshold', 1))),
+                        coins=max(-1000, min(1000, int(f.get('coins', 0)))),
+                        hidden=bool(f.get('hidden')),
+                    )
+                )
             except (ValueError, TypeError) as error:
                 msg = f"{entry.get('mod')}: duel feat {n + 1} {error}"
                 if msg not in mod_hooks.problems:
@@ -75,6 +119,7 @@ def add(tally, m, run, events, victory=True):
     if not feats():
         return
     import duel_rewards
+
     for f in feats():
         if not victory and f['metric'] in duel_rewards.VICTORY_ONLY:
             continue
@@ -96,6 +141,17 @@ def ui():
     if not feats():
         return []
     import storage, duel_rewards
+
     seen = set(storage.profile().get('mod_feats_found', []))
-    return [dict(label=f['label'], coins=f['coins'], metric=f['metric'], threshold=f['threshold'], mod=f['mod'],
-                 victoryOnly=f['metric'] in duel_rewards.VICTORY_ONLY) for f in feats() if not f['hidden'] or f['label'] in seen]
+    return [
+        dict(
+            label=f['label'],
+            coins=f['coins'],
+            metric=f['metric'],
+            threshold=f['threshold'],
+            mod=f['mod'],
+            victoryOnly=f['metric'] in duel_rewards.VICTORY_ONLY,
+        )
+        for f in feats()
+        if not f['hidden'] or f['label'] in seen
+    ]

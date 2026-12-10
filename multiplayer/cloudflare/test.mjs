@@ -6,8 +6,8 @@ test('room lifecycle, reserved seats, signals, persistence and expiry', async ()
     saved;
   const r = new Registry({
     clock: () => now,
-    save: async (data) => (saved = structuredClone(data)),
-    ice: async () => [{ urls: 'stun:example.invalid' }],
+    save: async data => (saved = structuredClone(data)),
+    ice: async () => [{ urls: 'stun:example.invalid' }]
   });
   const h = await r.request('create', {}),
     g = await r.request('join', { code: h.code });
@@ -51,7 +51,7 @@ test('rate limit and unsupported game messages', async () => {
 
 test('relay fallback authenticates seats, coordinates both peers and survives resume', async () => {
   let saved;
-  const r = new Registry({ save: async (x) => (saved = structuredClone(x)) });
+  const r = new Registry({ save: async x => (saved = structuredClone(x)) });
   const h = await r.request('create', {}),
     g = await r.request('join', { code: h.code });
   await assert.rejects(r.request('fallback', { code: h.code }, 'not-a-seat'), /Invalid room/);
@@ -69,7 +69,7 @@ test('relay fallback authenticates seats, coordinates both peers and survives re
 
 test('idle service restart preserves a live generation and pending signals', async () => {
   let saved;
-  const r = new Registry({ save: async (value) => (saved = structuredClone(value)) });
+  const r = new Registry({ save: async value => (saved = structuredClone(value)) });
   const h = await r.request('create', {}),
     g = await r.request('join', { code: h.code });
   await r.request('signal', { code: h.code, generation: 0, message: { type: 'offer', sdp: 'pending-offer' } }, h.token);
@@ -84,11 +84,11 @@ test('close without a status code notifies teammate, replaced sockets do not', (
   const closed = [];
   const ws = {
       deserializeAttachment: () => ({ seat: '1' }),
-      close: (code) => {
+      close: code => {
         assert.equal(code, 1000);
-      },
+      }
     },
-    peer = { deserializeAttachment: () => ({ seat: '0' }), close: (code) => closed.push(code) };
+    peer = { deserializeAttachment: () => ({ seat: '0' }), close: code => closed.push(code) };
   const relay = new GameRelay({ getWebSockets: () => [ws, peer] });
   relay.webSocketClose(ws, 1005, '');
   assert.deepEqual(closed, [4002]);

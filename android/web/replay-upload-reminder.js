@@ -13,13 +13,9 @@ export async function remindReplayUpload(isMenu) {
     try {
       at = Math.max(at, Number(localStorage.getItem(KEY)) || 0);
     } catch {}
-    if (
-      rows.filter((r) => !r.uploaded && r.at > at).length < 100 ||
-      !isMenu() ||
-      document.querySelector('dialog[open]')
-    )
+    if (rows.filter(r => !r.uploaded && r.at > at).length < 100 || !isMenu() || document.querySelector('dialog[open]'))
       return;
-    const latest = Math.max(...rows.map((r) => r.at));
+    const latest = Math.max(...rows.map(r => r.at));
     sessionAt = latest;
     try {
       localStorage.setItem(KEY, String(latest));
@@ -34,11 +30,11 @@ export async function remindReplayUpload(isMenu) {
       d.remove();
       dialog = null;
     };
-    d.querySelector('[data-upload]').onclick = async (e) => {
+    d.querySelector('[data-upload]').onclick = async e => {
       const b = e.currentTarget;
       b.disabled = true;
       try {
-        await uploadReplays((s) => {
+        await uploadReplays(s => {
           if (d.isConnected) d.querySelector('[role=status]').textContent = s;
         });
         b.textContent = 'Uploaded';

@@ -1,11 +1,11 @@
 // DNA Surgery uses the original deck composition, never the opponent's hidden cards.
 import { OcgRace } from './vendor/package/dist/index.js';
 export function dnaSurgeryRace(e, p, L, available) {
-  const races = [...new Set(Object.values(OcgRace).filter((r) => typeof r === 'bigint' && r & BigInt(available)))];
+  const races = [...new Set(Object.values(OcgRace).filter(r => typeof r === 'bigint' && r & BigInt(available)))];
   if (!races.length) return null;
   const original = e.replayRecord?.start,
     teams = original?.[10];
-  const deck = teams?.[p]?.[e.activeSeats?.[p] || 0]?.main || original?.[p] || e.query(p, L.DECK).map((c) => c.code);
+  const deck = teams?.[p]?.[e.activeSeats?.[p] || 0]?.main || original?.[p] || e.query(p, L.DECK).map(c => c.code);
   const counts = new Map();
   for (const code of deck) {
     const d = e.data[code];
@@ -14,16 +14,16 @@ export function dnaSurgeryRace(e, p, L, available) {
       counts.set(race, (counts.get(race) || 0) + 1);
     }
   }
-  const face = (c) => c && c.position & 5 && !c.is_disabled;
-  const board = [0, 1].map((side) => e.query(side, L.MZONE).filter(face));
-  const spells = [0, 1].flatMap((side) =>
+  const face = c => c && c.position & 5 && !c.is_disabled;
+  const board = [0, 1].map(side => e.query(side, L.MZONE).filter(face));
+  const spells = [0, 1].flatMap(side =>
     e
       .query(side, L.SZONE)
-      .filter((c) => face(c) && e.data[c.code]?.type & 0x20000)
-      .map((c) => ({ ...c, controller: side }))
+      .filter(c => face(c) && e.data[c.code]?.type & 0x20000)
+      .map(c => ({ ...c, controller: side }))
   );
-  const power = (c) => Math.max(0, c.attack ?? e.data[c.code]?.attack ?? 0);
-  const score = (r) => {
+  const power = c => Math.max(0, c.attack ?? e.data[c.code]?.attack ?? 0);
+  const score = r => {
     let value = counts.get(r) || 0;
     for (const c of spells) {
       const side = c.controller,
@@ -40,14 +40,14 @@ export function dnaSurgeryRace(e, p, L, available) {
           sign *
           Math.max(
             80,
-            own.reduce((n, t) => n + Math.max(0, power(t) - Math.min(2000, ...enemy.map((x) => x.defense ?? 2000))), 0)
+            own.reduce((n, t) => n + Math.max(0, power(t) - Math.min(2000, ...enemy.map(x => x.defense ?? 2000))), 0)
           );
       if (name === "The Dragon's Bead" && r === OcgRace.DRAGON) value += sign * (100 + own.length * 100);
       if (name === 'Dragon Capture Jar' && r === OcgRace.DRAGON)
         value += board[1 - p].reduce((n, t) => n + power(t), 0) - board[p].reduce((n, t) => n + power(t), 0);
       if (name === 'Soul Demolition' && r === OcgRace.FIEND) value += sign * 80;
       if (name === 'Forgotten Temple of the Deep' && [OcgRace.FISH, OcgRace.SEASERPENT, OcgRace.AQUA].includes(r))
-        value += sign * own.filter((t) => (t.level ?? e.data[t.code]?.level ?? 0) <= 4).length * 100;
+        value += sign * own.filter(t => (t.level ?? e.data[t.code]?.level ?? 0) <= 4).length * 100;
       if (name === 'Weapon Change' && [OcgRace.WARRIOR, OcgRace.MACHINE].includes(r))
         value += sign * own.reduce((n, t) => n + Math.max(0, (t.defense ?? 0) - power(t)), 0);
       if (name === 'The Regulation of Tribe' && e.declaredRaces?.get(`${side}:${L.SZONE}:${c.sequence}`) === r)

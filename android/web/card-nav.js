@@ -15,7 +15,7 @@ const CARD_TILES = [
   ['[data-collector="toggle"][data-id]', 'id'], // Draft Duels deck editor
   ['[data-tag="trade-card"][data-id]', 'id'],
   ['[data-tag="inspect"][data-id]', 'id'],
-  ['[data-inspect]', 'inspect'], // Collection, duel piles, pack card lists, deck lists
+  ['[data-inspect]', 'inspect'] // Collection, duel piles, pack card lists, deck lists
 ];
 const SHOP_GROUP = { single: 0, pack: 1, deck: 1, artifact: 2 };
 const SHOP_WINDOW = { pack: '[data-pack-inspection]', artifact: '.relic-card' };
@@ -50,7 +50,7 @@ export function noteCardNavSource(el) {
   source = el ? { el: tileFrom(el) || null, at: performance.now() } : null;
 }
 
-const srcOf = (m) => m.querySelector(':scope>.inspect>img')?.getAttribute('src');
+const srcOf = m => m.querySelector(':scope>.inspect>img')?.getAttribute('src');
 
 function cardItem(el, kind) {
   const d = el.dataset;
@@ -64,7 +64,7 @@ function cardItem(el, kind) {
     pool = d.index === undefined ? null : Number(d.index);
   } else id = Number(kind === 'inspect' ? d.inspect : d.id);
   if (!id || !cfg.hasCard(id)) return null;
-  return { el, open: () => cfg.openCard(id, pool, el), matches: (m) => srcOf(m) === cfg.image(id) };
+  return { el, open: () => cfg.openCard(id, pool, el), matches: m => srcOf(m) === cfg.image(id) };
 }
 
 function shopItem(el, shop) {
@@ -75,8 +75,8 @@ function shopItem(el, shop) {
     el,
     group: SHOP_GROUP[x.kind] ?? 1,
     open: () => cfg.openShop(i),
-    matches: (m) =>
-      x.kind === 'single' ? srcOf(m) === cfg.image(x.id) : !!m.querySelector(SHOP_WINDOW[x.kind] || '.cardgrid'),
+    matches: m =>
+      x.kind === 'single' ? srcOf(m) === cfg.image(x.id) : !!m.querySelector(SHOP_WINDOW[x.kind] || '.cardgrid')
   };
 }
 
@@ -88,8 +88,8 @@ export function buildSequence(el) {
     const shop = cfg.shop(),
       doc = el.ownerDocument;
     seq = [...doc.querySelectorAll('[data-shop-item]')]
-      .filter((x) => !cfg.modal.contains(x))
-      .map((x) => shopItem(x, shop))
+      .filter(x => !cfg.modal.contains(x))
+      .map(x => shopItem(x, shop))
       .filter(Boolean);
     seq = seq
       .map((x, n) => [x, n])
@@ -100,9 +100,9 @@ export function buildSequence(el) {
     const entry = CARD_TILES.find(([sel]) => el.matches(sel)),
       list = el.closest('.draft-card-scroll') || el.closest('.cardgrid');
     if (!entry || !list) return null;
-    seq = [...list.querySelectorAll(entry[0])].map((x) => cardItem(x, entry[1])).filter(Boolean);
+    seq = [...list.querySelectorAll(entry[0])].map(x => cardItem(x, entry[1])).filter(Boolean);
   }
-  const index = seq.findIndex((x) => x.el === el);
+  const index = seq.findIndex(x => x.el === el);
   return index < 0 || seq.length < 2 ? null : { seq, index };
 }
 
@@ -119,7 +119,7 @@ function renderBar(nav) {
   const first = nav.index === 0,
     last = nav.index === nav.seq.length - 1;
   el.innerHTML = `<button type="button" class="card-nav-prev" data-step="-1" aria-label="Previous card" ${first ? 'disabled' : ''}><span aria-hidden="true">‹</span><span>Previous</span></button><span class="card-nav-count">${nav.index + 1} / ${nav.seq.length}</span><button type="button" class="card-nav-next" data-step="1" aria-label="Next card" ${last ? 'disabled' : ''}><span>Next</span><span aria-hidden="true">›</span></button>`;
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', e => {
     const b = e.target.closest('[data-step]');
     e.stopPropagation();
     if (b && !b.disabled) stepCardNav(Number(b.dataset.step), true);
@@ -216,23 +216,23 @@ function scrollsSideways(el, stop) {
   }
   return false;
 }
-const typing = (el) => !!el?.closest?.('input,select,textarea,[contenteditable="true"],[role="tab"],[role="slider"]');
+const typing = el => !!el?.closest?.('input,select,textarea,[contenteditable="true"],[role="tab"],[role="slider"]');
 
 export function installCardNav(options) {
   cfg = options;
   const { modal } = cfg;
-  const note = (e) => noteCardNavSource(e.target);
+  const note = e => noteCardNavSource(e.target);
   document.addEventListener('pointerdown', note, true);
   document.addEventListener('contextmenu', note, true);
   // Keyboard and gamepad activation: a click with no pointer press before it.
   document.addEventListener(
     'click',
-    (e) => {
+    e => {
       if (e.detail === 0) note(e);
     },
     true
   );
-  modal.addEventListener('click', (e) => {
+  modal.addEventListener('click', e => {
     if (e.target.closest('.card-art-full')) {
       e.stopPropagation();
       closeCardArt();
@@ -243,13 +243,13 @@ export function installCardNav(options) {
       openArt();
     }
   });
-  modal.addEventListener('keydown', (e) => {
+  modal.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.inspect>img.card-art-zoom')) {
       e.preventDefault();
       openArt();
     }
   });
-  document.addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', e => {
     // Keys from the keymap (Settings > Hotkeys); arrows by default.
     const prev = matches('card.prev', e),
       next = !prev && matches('card.next', e);
@@ -270,7 +270,7 @@ export function installCardNav(options) {
   });
   modal.addEventListener(
     'touchstart',
-    (e) => {
+    e => {
       swipe = null;
       if (e.touches.length !== 1 || !bar() || typing(e.target) || scrollsSideways(e.target, modal)) return;
       const t = e.touches[0];
@@ -280,7 +280,7 @@ export function installCardNav(options) {
   );
   modal.addEventListener(
     'touchmove',
-    (e) => {
+    e => {
       if (e.touches.length > 1) swipe = null;
     },
     { passive: true }
@@ -294,7 +294,7 @@ export function installCardNav(options) {
   );
   modal.addEventListener(
     'touchend',
-    (e) => {
+    e => {
       const s = swipe;
       swipe = null;
       if (!s || e.touches.length) return;

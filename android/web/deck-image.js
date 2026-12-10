@@ -4,7 +4,7 @@ const CW = 120,
   COLS = 8,
   PAD = 10,
   TOP = 150;
-const load = (src) =>
+const load = src =>
   new Promise((resolve, reject) => {
     const img = new Image();
     const timer = setTimeout(() => {
@@ -23,8 +23,8 @@ const load = (src) =>
     img.src = src;
   });
 export async function renderDeckImage({ title, label, deck, cards, portrait }) {
-  const by = new Map(cards.map((c) => [c.id, c]));
-  const kind = (id) => {
+  const by = new Map(cards.map(c => [c.id, c]));
+  const kind = id => {
     const c = by.get(id);
     return c.data.type & 1 ? [0, -(c.atk || 0)] : c.data.type & 2 ? [1, 0] : [2, 0];
   };
@@ -43,7 +43,7 @@ export async function renderDeckImage({ title, label, deck, cards, portrait }) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const images = new Map();
   await Promise.all(
-    [...new Set([...ids, ...deck.extra])].map(async (id) => images.set(id, await load(`assets/cards/${id}.jpg`)))
+    [...new Set([...ids, ...deck.extra])].map(async id => images.set(id, await load(`assets/cards/${id}.jpg`)))
   );
   let x = 14;
   if (portrait) {
@@ -74,6 +74,6 @@ export async function renderDeckImage({ title, label, deck, cards, portrait }) {
     );
   }
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(Error('Image export failed.'))), 'image/png')
+    canvas.toBlob(b => (b ? resolve(b) : reject(Error('Image export failed.'))), 'image/png')
   );
 }

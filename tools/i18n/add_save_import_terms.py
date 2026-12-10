@@ -1,6 +1,7 @@
 """Text for importing players' own save files in the app (2026-11-14), in every language.
 Existing translations are never overwritten. Run once; re-running changes nothing.
 """
+
 import json, sys
 from pathlib import Path
 
@@ -10,7 +11,16 @@ from safe_write import write_text
 
 LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh')
 TERMS = {
-    'Import a save file': ('Spielstand-Datei importieren', 'Importar un archivo de guardado', 'Importer un fichier de sauvegarde', 'Importa un file di salvataggio', 'Importar um arquivo de salvamento', 'セーブファイルをインポート', '저장 파일 가져오기', '导入存档文件'),
+    'Import a save file': (
+        'Spielstand-Datei importieren',
+        'Importar un archivo de guardado',
+        'Importer un fichier de sauvegarde',
+        'Importa un file di salvataggio',
+        'Importar um arquivo de salvamento',
+        'セーブファイルをインポート',
+        '저장 파일 가져오기',
+        '导入存档文件',
+    ),
     'A save backup exported from the browser version, or a recovery file from the admin.': (
         'Eine aus der Browserversion exportierte Spielstand-Sicherung oder eine Wiederherstellungsdatei vom Admin.',
         'Una copia de guardado exportada desde la versión de navegador, o un archivo de recuperación del administrador.',
@@ -19,7 +29,8 @@ TERMS = {
         'Um backup de salvamento exportado da versão de navegador, ou um arquivo de recuperação do administrador.',
         'ブラウザ版からエクスポートしたセーブのバックアップ、または管理者の復旧ファイル。',
         '브라우저 버전에서 내보낸 저장 백업 또는 관리자가 제공한 복구 파일.',
-        '从浏览器版导出的存档备份，或管理员提供的恢复文件。'),
+        '从浏览器版导出的存档备份，或管理员提供的恢复文件。',
+    ),
     'Choose a save file exported from the game.': (
         'Wähle eine aus dem Spiel exportierte Spielstand-Datei.',
         'Elige un archivo de guardado exportado desde el juego.',
@@ -28,7 +39,8 @@ TERMS = {
         'Escolha um arquivo de salvamento exportado do jogo.',
         'ゲームからエクスポートしたセーブファイルを選んでください。',
         '게임에서 내보낸 저장 파일을 선택하세요.',
-        '请选择从游戏导出的存档文件。'),
+        '请选择从游戏导出的存档文件。',
+    ),
     'Import this save? This replaces current runs, progress and Ultimate Collectors.': (
         'Diesen Spielstand importieren? Das ersetzt laufende Durchläufe, Fortschritt und Ultimative Sammler.',
         '¿Importar esta partida guardada? Reemplaza las partidas en curso, el progreso y los Coleccionistas Definitivos.',
@@ -37,7 +49,8 @@ TERMS = {
         'Importar este salvamento? Isso substitui as jornadas em andamento, o progresso e os Colecionadores Supremos.',
         'このセーブをインポートしますか？進行中のラン、進行状況、アルティメット・コレクターが置き換えられます。',
         '이 저장을 가져올까요? 진행 중인 런, 진행 상황, 얼티밋 컬렉터가 덮어써집니다.',
-        '导入此存档？这将替换当前的冒险、进度和终极收藏家数据。'),
+        '导入此存档？这将替换当前的冒险、进度和终极收藏家数据。',
+    ),
 }
 
 

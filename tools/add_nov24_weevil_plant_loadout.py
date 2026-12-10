@@ -6,6 +6,7 @@ Insect Evolution's additions stay there (they are Insect cards for his main load
 
 Usage: python tools/add_nov24_weevil_plant_loadout.py   (re-running changes nothing)
 """
+
 import json, runpy
 from pathlib import Path
 
@@ -17,8 +18,18 @@ LOADOUT = {
     'starting_relic': 'pollinator',
     'supporting_packs': ['CUSTOM-SAVAGE-WILDS', 'JP-EE2'],
     'cards': ['Lonefire Blossom', 'Gigaplant', 'Botanical Lion'],
-    'pack_additions': ['Lonefire Blossom', 'Gigaplant', 'Botanical Lion', 'Dandylion', 'Gigantic Cephalotus', 'Rose Witch',
-                       'Botanical Girl', 'Plant Food Chain', 'Fairy King Truesdale', 'Anti-Aircraft Flower'],
+    'pack_additions': [
+        'Lonefire Blossom',
+        'Gigaplant',
+        'Botanical Lion',
+        'Dandylion',
+        'Gigantic Cephalotus',
+        'Rose Witch',
+        'Botanical Girl',
+        'Plant Food Chain',
+        'Fairy King Truesdale',
+        'Anti-Aircraft Flower',
+    ],
     'background_card': 'Lonefire Blossom',
     'background': 'character-backgrounds/variant-10.jpg',
 }

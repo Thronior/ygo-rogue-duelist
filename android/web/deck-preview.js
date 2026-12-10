@@ -1,5 +1,5 @@
 export function deckPreviewCards(deck, card) {
-  const group = (id) => {
+  const group = id => {
     const t = Number(card(id)?.data?.type || 0);
     return t & 1 ? 0 : t & 2 ? 1 : t & 4 ? 2 : 3;
   };
@@ -15,7 +15,7 @@ export function openDeckPreview(modal, deck, { card, cardButton, esc, details, s
   overlay.setAttribute('aria-label', 'Deck preview');
   const title = esc(deck.name) + (deck.tier ? ' - Tier ' + Number(deck.tier) : ''),
     grid = `<div class="cardgrid pile-inspection">${deckPreviewCards(deck, card)
-      .map((id) => cardButton(id, `data-deck-inspect="${id}"`))
+      .map(id => cardButton(id, `data-deck-inspect="${id}"`))
       .join('')}</div>`;
   let inspecting = false;
   const show = () => {
@@ -25,7 +25,7 @@ export function openDeckPreview(modal, deck, { card, cardButton, esc, details, s
   };
   const cleanup = () => {
     overlay.remove();
-    background.forEach((el) => (el.inert = false));
+    background.forEach(el => (el.inert = false));
     modal.removeEventListener('close', cleanup);
     focus?.focus?.({ preventScroll: true });
   };
@@ -34,7 +34,7 @@ export function openDeckPreview(modal, deck, { card, cardButton, esc, details, s
     if (inspecting) show();
     else cleanup();
   };
-  overlay.addEventListener('click', (event) => {
+  overlay.addEventListener('click', event => {
     event.stopPropagation();
     if (event.target.closest('[data-preview-close]')) return overlay.closePreview();
     const button = event.target.closest('[data-deck-inspect]');
@@ -46,7 +46,7 @@ export function openDeckPreview(modal, deck, { card, cardButton, esc, details, s
     overlay.innerHTML = `<div class="modal-head"><h2>${esc(c.name)}</h2><button data-preview-close>Back</button></div>${details(c)}`;
     overlay.querySelector('button').focus();
   });
-  background.forEach((el) => (el.inert = true));
+  background.forEach(el => (el.inert = true));
   modal.append(overlay);
   modal.addEventListener('close', cleanup);
   show();

@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DraftRegistry } from './collector.mjs';
 import cards from './collector-cards.json' with { type: 'json' };
-const byId = new Map(cards.map((c) => [c.id, c]));
-const FINAL_COUNTDOWN = cards.find((c) => c.name === 'Final Countdown').id;
+const byId = new Map(cards.map(c => [c.id, c]));
+const FINAL_COUNTDOWN = cards.find(c => c.name === 'Final Countdown').id;
 function deckOf(pool, n) {
   const counts = new Map(),
     main = [];
@@ -26,16 +26,16 @@ async function registry() {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new DraftRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   return r;
@@ -51,8 +51,8 @@ function caller(reg, draft = 2) {
           net: 3,
           draft,
           version: '0.2.31',
-          ...body,
-        }),
+          ...body
+        })
       })
     );
     const data = await res.json();
@@ -78,10 +78,10 @@ test('Draft: picking Final Hour adds Final Countdown to the card pool, before th
   await call(0, 'result', { number: room.events.length, winner: 0 });
   await call(1, 'result', { number: room.events.length, winner: 0 });
   assert.equal(room.phase, 'picking');
-  room.offer.relics = ['final_hour', ...room.offer.relics.filter((k) => k !== 'final_hour').slice(0, 2)];
+  room.offer.relics = ['final_hour', ...room.offer.relics.filter(k => k !== 'final_hour').slice(0, 2)];
   const p1 = reg.data.players.p1,
     p0 = reg.data.players.p0;
-  const count = (p) => p.pool.filter((id) => id === FINAL_COUNTDOWN).length,
+  const count = p => p.pool.filter(id => id === FINAL_COUNTDOWN).length,
     before = [count(p0), count(p1)],
     size = p1.pool.length;
   await call(1, 'pick', { relic: 0, pack: 0 });
@@ -95,7 +95,7 @@ test('Draft: picking Final Hour adds Final Countdown to the card pool, before th
   assert.equal(p1.pool[size], FINAL_COUNTDOWN);
   // It can go in the Deck: the server's deck check accepts it.
   const deck = deckOf(
-    p1.pool.filter((id) => id !== FINAL_COUNTDOWN),
+    p1.pool.filter(id => id !== FINAL_COUNTDOWN),
     29
   );
   deck.main.push(FINAL_COUNTDOWN);

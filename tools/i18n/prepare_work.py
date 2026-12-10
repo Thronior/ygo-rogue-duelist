@@ -5,6 +5,7 @@ the community translation from mycard as a suggestion only when MyCard's English
 Usage: python tools/i18n/prepare_work.py <work dir> [chunk size]
 The work directory must contain mycard-en-US-strings.conf from mycard/ygopro-database.
 """
+
 import json, re, sys
 from pathlib import Path
 
@@ -22,7 +23,9 @@ for line in (ROOT / 'runtime/config/strings.conf').read_text(encoding='utf8', er
 
 mycard_en_file = work / 'mycard-en-US-strings.conf'
 if not mycard_en_file.exists():
-    raise SystemExit(f'Missing {mycard_en_file}. Download locales/en-US/strings.conf from mycard/ygopro-database before preparing chunks.')
+    raise SystemExit(
+        f'Missing {mycard_en_file}. Download locales/en-US/strings.conf from mycard/ygopro-database before preparing chunks.'
+    )
 mycard_english = {}
 for line in mycard_en_file.read_text(encoding='utf8', errors='replace').splitlines():
     m = re.match(r'!system (\d+) (.*)', line)
@@ -52,7 +55,9 @@ for lang in ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh'):
     entries = []
     for i, row in enumerate(catalog):
         e = {'i': i, 'en': row['en'], 'kind': row['kind'], 'group': row['group'], 'ctx': row['ctx']}
-        quoted = {n: names[by_name[n]][0] for n in re.findall(r'"([^"]+)"', row['en']) if n in by_name and by_name[n] in names}
+        quoted = {
+            n: names[by_name[n]][0] for n in re.findall(r'"([^"]+)"', row['en']) if n in by_name and by_name[n] in names
+        }
         if row['en'] in by_name and by_name[row['en']] in names:
             quoted[row['en']] = names[by_name[row['en']]][0]
         if quoted:
@@ -64,7 +69,7 @@ for lang in ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh'):
             if system_template(mycard_english[sid.group(1)]) == e['en']:
                 e['suggestion'] = system_template(system[sid.group(1)])
         entries.append(e)
-    chunks = [entries[k:k + size] for k in range(0, len(entries), size)]
+    chunks = [entries[k : k + size] for k in range(0, len(entries), size)]
     for k, chunk in enumerate(chunks):
         (out / f'chunk-{k:02d}.json').write_text(json.dumps(chunk, ensure_ascii=False, indent=1), encoding='utf8')
     print(lang, len(chunks), 'chunks')

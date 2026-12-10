@@ -17,6 +17,7 @@ newer).
 
 Usage: python tools/make_pre_errata_card_art.py [card id ...]   (no ids: every listed card)
 """
+
 import io
 import json
 import struct
@@ -38,19 +39,19 @@ SCAN_MATCHES = {
 }
 
 # Card layout as fractions of the scan (measured on the 610x889, 600x875, 288x420 and 813x1185 scans; all agree).
-LEFT, RIGHT = 0.0754, 0.918          # text column
-CLEAN_X = (0.071, 0.924)             # paper inside the text box border
-SPELL_CLEAN_Y = (0.7485, 0.9385)     # Spell/Trap: the whole box
-SPELL_BASE = 0.7715                  # first baseline
-MONSTER_CLEAN_Y = (0.7772, 0.9058)   # Monster: between the type line and the ATK/DEF rule
+LEFT, RIGHT = 0.0754, 0.918  # text column
+CLEAN_X = (0.071, 0.924)  # paper inside the text box border
+SPELL_CLEAN_Y = (0.7485, 0.9385)  # Spell/Trap: the whole box
+SPELL_BASE = 0.7715  # first baseline
+MONSTER_CLEAN_Y = (0.7772, 0.9058)  # Monster: between the type line and the ATK/DEF rule
 MONSTER_BASE = 0.7975
 TYPE_CLEAN_Y = (0.7505, 0.7768)
 TYPE_BASE = 0.7739
 STATS_CLEAN = (0.40, 0.9125, 0.924, 0.9395)
 STATS_BASE = 0.9338
-SIZE, LEAD, SQUEEZE = 0.0207, 0.0225, 0.87   # scan font: size and line spacing (of H), width against Spectral
-BOLD = 1   # stroke in supersampled pixels: the scan font is a little heavier than Spectral (the small, soft scans
-           # print lighter, so they get none)
+SIZE, LEAD, SQUEEZE = 0.0207, 0.0225, 0.87  # scan font: size and line spacing (of H), width against Spectral
+BOLD = 1  # stroke in supersampled pixels: the scan font is a little heavier than Spectral (the small, soft scans
+# print lighter, so they get none)
 
 
 def supersample(H):
@@ -63,26 +64,28 @@ def oldstyle(path):
     the digits in a segment of their own, so only that segment's idDelta changes; without libraqm Pillow can't
     switch on the onum feature itself."""
     b = bytearray(Path(path).read_bytes())
-    tables = {bytes(b[12 + 16 * i:16 + 16 * i]): struct.unpack('>I', b[20 + 16 * i:24 + 16 * i])[0]
-              for i in range(struct.unpack('>H', b[4:6])[0])}
+    tables = {
+        bytes(b[12 + 16 * i : 16 + 16 * i]): struct.unpack('>I', b[20 + 16 * i : 24 + 16 * i])[0]
+        for i in range(struct.unpack('>H', b[4:6])[0])
+    }
     post, cmap = tables[b'post'], tables[b'cmap']
-    count = struct.unpack('>H', b[post + 32:post + 34])[0]
-    index = struct.unpack(f'>{count}H', b[post + 34:post + 34 + 2 * count])
+    count = struct.unpack('>H', b[post + 32 : post + 34])[0]
+    index = struct.unpack(f'>{count}H', b[post + 34 : post + 34 + 2 * count])
     names, q = [], post + 34 + 2 * count
     while len(names) < max(index) - 257:
-        names.append(b[q + 1:q + 1 + b[q]].decode('latin1'))
+        names.append(b[q + 1 : q + 1 + b[q]].decode('latin1'))
         q += 1 + b[q]
     zero_op = next(g for g, i in enumerate(index) if i >= 258 and names[i - 258] == 'zero.OP')
-    for i in range(struct.unpack('>H', b[cmap + 2:cmap + 4])[0]):
-        t = cmap + struct.unpack('>I', b[cmap + 8 + 8 * i:cmap + 12 + 8 * i])[0]
-        if struct.unpack('>H', b[t:t + 2])[0] != 4:
+    for i in range(struct.unpack('>H', b[cmap + 2 : cmap + 4])[0]):
+        t = cmap + struct.unpack('>I', b[cmap + 8 + 8 * i : cmap + 12 + 8 * i])[0]
+        if struct.unpack('>H', b[t : t + 2])[0] != 4:
             continue
-        seg2 = struct.unpack('>H', b[t + 6:t + 8])[0]
+        seg2 = struct.unpack('>H', b[t + 6 : t + 8])[0]
         for s in range(seg2 // 2):
-            end = struct.unpack('>H', b[t + 14 + 2 * s:t + 16 + 2 * s])[0]
-            start = struct.unpack('>H', b[t + 16 + seg2 + 2 * s:t + 18 + seg2 + 2 * s])[0]
+            end = struct.unpack('>H', b[t + 14 + 2 * s : t + 16 + 2 * s])[0]
+            start = struct.unpack('>H', b[t + 16 + seg2 + 2 * s : t + 18 + seg2 + 2 * s])[0]
             if (start, end) == (0x30, 0x39):
-                b[t + 16 + 2 * seg2 + 2 * s:t + 18 + 2 * seg2 + 2 * s] = struct.pack('>h', zero_op - 0x30)
+                b[t + 16 + 2 * seg2 + 2 * s : t + 18 + 2 * seg2 + 2 * s] = struct.pack('>h', zero_op - 0x30)
     return bytes(b)
 
 
@@ -164,13 +167,13 @@ def write_text(im, text, clean_y, base_y):
     x0, x1 = round(LEFT * W), round(RIGHT * W)
     y0, y1 = round(clean_y[0] * H), round(clean_y[1] * H)
     room = y1 - y0
-    tries = [(1, SQUEEZE), (1, 0.82), (1, 0.78)] + [(0.96 ** k, 0.78) for k in range(1, 25)]
+    tries = [(1, SQUEEZE), (1, 0.82), (1, 0.78)] + [(0.96**k, 0.78) for k in range(1, 25)]
     for scale, squeeze in tries:
         size, lead = SIZE * H * scale, LEAD * H * scale
         fnt = font(size * SS)
         width = (x1 - x0) * SS / squeeze
         lines = wrap(text, fnt, width)
-        first = base_y * H - y0 - (1 - scale) * SIZE * H * 0.75   # keep the cap height's top where the scan's is
+        first = base_y * H - y0 - (1 - scale) * SIZE * H * 0.75  # keep the cap height's top where the scan's is
         descent = fnt.getbbox('gjpqy', anchor='ls')[3] / SS
         if first + (len(lines) - 1) * lead + descent <= room:
             break
@@ -210,7 +213,14 @@ def repaint(cid, entry, monster):
         fit = write_text(im, entry['desc'], MONSTER_CLEAN_Y, MONSTER_BASE)
         if entry.get('typeLine'):
             lift_text(im, (CLEAN_X[0], TYPE_CLEAN_Y[0], CLEAN_X[1], TYPE_CLEAN_Y[1]))
-            write_line(im, entry['typeLine'], (CLEAN_X[0], TYPE_CLEAN_Y[0], CLEAN_X[1], TYPE_CLEAN_Y[1]), TYPE_BASE, 0.0185, True)
+            write_line(
+                im,
+                entry['typeLine'],
+                (CLEAN_X[0], TYPE_CLEAN_Y[0], CLEAN_X[1], TYPE_CLEAN_Y[1]),
+                TYPE_BASE,
+                0.0185,
+                True,
+            )
         if 'atk' in entry or 'def' in entry:
             lift_text(im, STATS_CLEAN)
             stat = lambda v: '?' if v is None or v < 0 else str(v)

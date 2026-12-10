@@ -1,7 +1,7 @@
 import catalog from './draft-catalog.json' with { type: 'json' };
 import draftRelics from './draft-relics.json' with { type: 'json' };
 import cards from './collector-cards.json' with { type: 'json' };
-const byId = new Map(cards.map((c) => [c.id, c]));
+const byId = new Map(cards.map(c => [c.id, c]));
 const pick = (xs, random) => xs[Math.floor(random() * xs.length)];
 // over: the pack's own rarity_weights (e.g. Sanctuary in the Sky x3), on top of the card's global weight, as in
 // card_rarity.choose on the clients.
@@ -16,20 +16,20 @@ const weighted = (xs, random, over) => {
 };
 const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 // Draft loop (2026-11-13): the minimum Main Deck grows 20 → 30 → 40 over the first two drafts, then stays at 40.
-export const minDeckFor = (round) => Math.min(40, 20 + 10 * Math.max(0, round | 0));
-export const DRAFT_PACKS = catalog.packs.filter((p) => p.id.startsWith('DRAFT-')).map((p) => p.id);
+export const minDeckFor = round => Math.min(40, 20 + 10 * Math.max(0, round | 0));
+export const DRAFT_PACKS = catalog.packs.filter(p => p.id.startsWith('DRAFT-')).map(p => p.id);
 // draft-relics.json: [{key, weight}] from draft_relics.offers(). Weights follow the relic's rarity (shop price tier,
 // 2026-11-15), so strong relics come up less often; fused relics are never offered.
-export const DRAFT_RELICS = draftRelics.map((r) => r.key);
-export const DRAFT_RELIC_WEIGHTS = Object.fromEntries(draftRelics.map((r) => [r.key, r.weight]));
+export const DRAFT_RELICS = draftRelics.map(r => r.key);
+export const DRAFT_RELIC_WEIGHTS = Object.fromEntries(draftRelics.map(r => [r.key, r.weight]));
 // Discord Dec 10 (Ekkoz): the Worker deploys before the clients, so rooms of the previous version were offered relics
 // their clients don't know (raw id on a broken picture). A relic with after:'X.Y.Z' is new since that release and is
 // offered only to rooms on a newer version; a room that sent no version gets only relics without one.
-const versionParts = (v) =>
+const versionParts = v =>
   String(v)
     .split(/[^\d.]/)[0]
     .split('.')
-    .map((n) => parseInt(n, 10) || 0);
+    .map(n => parseInt(n, 10) || 0);
 export const newerVersion = (v, after) => {
   if (!v) return false;
   const a = versionParts(v),
@@ -39,17 +39,17 @@ export const newerVersion = (v, after) => {
   }
   return false;
 };
-const DRAFT_RELIC_AFTER = Object.fromEntries(draftRelics.filter((r) => r.after).map((r) => [r.key, r.after]));
-export const draftRelicsFor = (version) =>
-  DRAFT_RELICS.filter((k) => !DRAFT_RELIC_AFTER[k] || newerVersion(version, DRAFT_RELIC_AFTER[k]));
+const DRAFT_RELIC_AFTER = Object.fromEntries(draftRelics.filter(r => r.after).map(r => [r.key, r.after]));
+export const draftRelicsFor = version =>
+  DRAFT_RELICS.filter(k => !DRAFT_RELIC_AFTER[k] || newerVersion(version, DRAFT_RELIC_AFTER[k]));
 // One 9-card booster: a rare-slot card, three Normal Monsters, then commons; never two cards of one name.
 export function openBooster(id, random = secureRandom) {
-  const pack = catalog.packs.find((p) => p.id === id);
+  const pack = catalog.packs.find(p => p.id === id);
   if (!pack) throw Error('Character booster unavailable.');
   const used = new Set(),
     out = [];
   const draw = (pool, over) => {
-    const available = pool.filter((id) => byId.has(id) && !used.has(byId.get(id).name));
+    const available = pool.filter(id => byId.has(id) && !used.has(byId.get(id).name));
     if (!available.length) return false;
     const id = weighted(available, random, over);
     out.push(id);
@@ -59,7 +59,7 @@ export function openBooster(id, random = secureRandom) {
   // The pack's rarity_weights tune the rare slot and the commons, not the three Normal Monsters (campaign_expansion).
   const over = pack.rarity_weights;
   draw(pack.rare?.length ? pack.rare : pack.common, over);
-  const basics = [...pack.common, ...(pack.rare || [])].filter((id) => byId.get(id)?.data.type & 16);
+  const basics = [...pack.common, ...(pack.rare || [])].filter(id => byId.get(id)?.data.type & 16);
   for (let i = 0; i < 3; i++) draw(basics);
   while (out.length < 9)
     if (!draw(pack.common, over) && !draw([...pack.common, ...(pack.rare || [])], over))
@@ -85,7 +85,7 @@ export const RANDOM_PACK = 'RANDOM-PACK';
 export const randomSeed = (random = secureRandom) => Math.floor(random() * 4294967296) >>> 0;
 // Second loadout (user, 2026-11-16): variant 1 plays the character's alternate packs and signature cards.
 export function loadout(character, variant = 0) {
-  const c = catalog.characters.find((c) => c.id === character);
+  const c = catalog.characters.find(c => c.id === character);
   if (!c) throw Error('Choose a playable character.');
   if (variant !== 1 || !c.alternate) return c;
   return {
@@ -95,14 +95,14 @@ export function loadout(character, variant = 0) {
     name: c.name,
     signatures: c.alternate.signatures || [],
     pack: c.alternate.pack || c.pack,
-    variant: 1,
+    variant: 1
   };
 }
 // A loadout whose every starting pack is a Random Pack (Copycat's Randomizer).
 export const randomizedLoadout = (character, variant = 0) => {
   try {
     const c = loadout(character, variant === 1 ? 1 : 0);
-    return !!c.starting_packs?.length && c.starting_packs.every((id) => id === RANDOM_PACK);
+    return !!c.starting_packs?.length && c.starting_packs.every(id => id === RANDOM_PACK);
   } catch {
     return false;
   }
@@ -112,11 +112,11 @@ export function draftPool(character, random = secureRandom, loop = false, varian
   // Not in Draft Duels (user, 2026-11-17): Copycat's standard loadout and both Dueling Engine loadouts.
   if (c.engine_deck || (c.copycat && !c.variant)) throw Error('This loadout is not available in Draft Duels.');
   const eligible = catalog.packs.filter(
-    (p) =>
+    p =>
       !p.shop_only &&
       !p.draft_only &&
       !p.id.startsWith('DRAFT-') &&
-      new Set([...p.common, ...(p.rare || [])].map((id) => byId.get(id)?.name).filter(Boolean)).size >= 9
+      new Set([...p.common, ...(p.rare || [])].map(id => byId.get(id)?.name).filter(Boolean)).size >= 9
   );
   const usual =
     c.starting_packs ||
@@ -129,15 +129,15 @@ export function draftPool(character, random = secureRandom, loop = false, varian
   // Never the player's own character pack (report 2026-11-26: it could come up as an "other duelist" extra).
   const own = new Set([...usual, c.pack]),
     extra = [],
-    left = loop ? DRAFT_PACKS.filter((id) => !own.has(id)) : [];
-  if (loop && usual.every((id) => id === RANDOM_PACK)) extra.push(RANDOM_PACK, RANDOM_PACK, RANDOM_PACK);
+    left = loop ? DRAFT_PACKS.filter(id => !own.has(id)) : [];
+  if (loop && usual.every(id => id === RANDOM_PACK)) extra.push(RANDOM_PACK, RANDOM_PACK, RANDOM_PACK);
   while (extra.length < 3 && left.length) extra.push(left.splice(Math.floor(random() * left.length), 1)[0]);
   const ids = loop ? [...usual, ...extra] : [...usual, ...usual],
     minimum = loop ? minDeckFor(0) : 40;
   for (let attempt = 0; attempt < 500; attempt++) {
     // A Random Pack booster is a seed here; its nine cards count towards the minimum (they are all different).
     const seeds = [],
-      packs = ids.map((id) => (id === RANDOM_PACK ? (seeds.push(randomSeed(random)), []) : openBooster(id, random))),
+      packs = ids.map(id => (id === RANDOM_PACK ? (seeds.push(randomSeed(random)), []) : openBooster(id, random))),
       pool = [...c.signatures, ...packs.flat()];
     if (buildable(pool) + 9 * seeds.length >= minimum)
       return { pool, packs, packIds: ids, randomBoosters: seeds, variant: c.variant ? 1 : 0 };
@@ -171,11 +171,11 @@ export function draftOffer(
   };
   return {
     relics: relics
-      ? sample(version === undefined ? DRAFT_RELICS : draftRelicsFor(version), count, (k) => DRAFT_RELIC_WEIGHTS[k])
+      ? sample(version === undefined ? DRAFT_RELICS : draftRelicsFor(version), count, k => DRAFT_RELIC_WEIGHTS[k])
       : [],
     packs:
       randomPack && allRandom
         ? Array(count).fill(RANDOM_PACK)
-        : sample(randomPack ? [...DRAFT_PACKS, RANDOM_PACK] : DRAFT_PACKS, count),
+        : sample(randomPack ? [...DRAFT_PACKS, RANDOM_PACK] : DRAFT_PACKS, count)
   };
 }

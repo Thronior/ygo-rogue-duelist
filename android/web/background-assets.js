@@ -12,7 +12,7 @@ export function backgroundSpec(scene, portrait = false) {
       path: 'assets/duel-spiral.mp4',
       poster: 'assets/duel-spiral-still.png',
       type: 'video/mp4',
-      loopStart: 0,
+      loopStart: 0
     };
   if (String(scene).startsWith('duel-'))
     return {
@@ -20,7 +20,7 @@ export function backgroundSpec(scene, portrait = false) {
       path: 'assets/backgrounds/' + scene + '.mp4',
       poster: 'assets/backgrounds/' + scene + '.jpg',
       type: 'video/mp4',
-      loopStart: 0,
+      loopStart: 0
     };
   if (!['hex', 'rings', 'crystals', 'gold', 'jade', 'embers', 'vortex-victory', 'vortex-defeat'].includes(scene))
     return null;
@@ -30,12 +30,12 @@ export function backgroundSpec(scene, portrait = false) {
     path: 'assets/backgrounds/' + key + '.mp4',
     poster: 'assets/backgrounds/' + key + '.png',
     type: 'video/mp4',
-    loopStart: 0,
+    loopStart: 0
   };
 }
 function trim() {
   while (loaded.size > 24) {
-    const key = [...loaded.keys()].find((k) => k !== activeKey);
+    const key = [...loaded.keys()].find(k => k !== activeKey);
     if (!key) break;
     URL.revokeObjectURL(loaded.get(key));
     loaded.delete(key);
@@ -74,8 +74,8 @@ export function preloadBackground(spec) {
 export async function preloadAllBackgrounds(onProgress = () => {}) {
   const scenes = ['hex', 'rings', 'crystals', 'gold', 'jade', 'embers', 'vortex-victory', 'vortex-defeat'];
   const queue = [
-    ...duelScenes.map((scene) => backgroundSpec(scene)),
-    ...scenes.flatMap((scene) => [backgroundSpec(scene, true), backgroundSpec(scene, false)]),
+    ...duelScenes.map(scene => backgroundSpec(scene)),
+    ...scenes.flatMap(scene => [backgroundSpec(scene, true), backgroundSpec(scene, false)])
   ];
   let loadedCount = 0;
   const total = queue.length;

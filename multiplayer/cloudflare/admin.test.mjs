@@ -14,28 +14,28 @@ const call = (e, body, token = TOKEN) =>
     new Request('https://rooms.test/v3/admin', {
       method: 'POST',
       headers: token ? { Authorization: 'Bearer ' + token } : {},
-      body: JSON.stringify(body),
+      body: JSON.stringify(body)
     }),
     e,
     { waitUntil() {} }
   );
-const stub = (object) => ({ idFromName: (n) => n, get: () => object });
+const stub = object => ({ idFromName: n => n, get: () => object });
 const counting = () => {
   const reached = [];
   return {
     reached,
-    ns: (name) =>
+    ns: name =>
       stub({
-        fetch: async (request) => {
+        fetch: async request => {
           reached.push(name + ' ' + new URL(request.url).pathname);
           return new Response(JSON.stringify({ error: 'none' }), { status: 404 });
-        },
-      }),
+        }
+      })
   };
 };
-const listen = (response) => {
+const listen = response => {
   const inbox = [];
-  response.webSocket.fake = { fromServer: (t) => inbox.push(JSON.parse(t)), closedByServer() {} };
+  response.webSocket.fake = { fromServer: t => inbox.push(JSON.parse(t)), closedByServer() {} };
   return { server: response.webSocket.server, inbox };
 };
 
@@ -72,14 +72,14 @@ async function tagWorld() {
     hub = new TagHub(new FakeContext(), {}),
     env = { ADMIN_TOKEN: TOKEN, TAG_HUB: stub(hub) };
   const rooms = new RoomRegistry(ctx, env);
-  await new Promise((r) => setTimeout(r));
+  await new Promise(r => setTimeout(r));
   env.ROOMS = stub(rooms);
   env.DRAFT = stub({
-    fetch: async () => new Response(JSON.stringify({ error: 'No Draft room with that code.' }), { status: 404 }),
+    fetch: async () => new Response(JSON.stringify({ error: 'No Draft room with that code.' }), { status: 404 })
   });
   const room = await rooms.registry.request('create', {}, '', 'a');
   await rooms.registry.request('join', { code: room.code }, '', 'b');
-  const join = async (seat) =>
+  const join = async seat =>
     listen(await hub.fetch(new Request('https://hub/', { headers: { 'X-Seat': String(seat) } })));
   return { env, hub, code: room.code, join };
 }
@@ -103,7 +103,7 @@ test('Tag: unknown rooms are 404, actions reach both seats, info asks the host a
     { kind: 'run-lp', amount: -1000 },
     { kind: 'relic-add', key: 'eye' },
     { kind: 'curse-add', key: 'mercy' },
-    { kind: 'pool', side: 1, code: 89631139, count: 2 },
+    { kind: 'pool', side: 1, code: 89631139, count: 2 }
   ]) {
     const response = await call(env, { code, action });
     const data = await response.json();
@@ -117,7 +117,7 @@ test('Tag: unknown rooms are 404, actions reach both seats, info asks the host a
       assert.equal(got.action.id, data.id);
     }
   }
-  assert.equal(host.inbox.find((m) => m.action.kind === 'text').action.text, 'Hello stream');
+  assert.equal(host.inbox.find(m => m.action.kind === 'text').action.text, 'Hello stream');
   const before = guest.inbox.length;
   await call(env, { code, action: { kind: 'info' } });
   assert.equal(host.inbox.at(-1).action.kind, 'info');
@@ -127,18 +127,18 @@ test('Tag: unknown rooms are 404, actions reach both seats, info asks the host a
     host.server,
     JSON.stringify({ adminReport: { result: { id: 'x', ok: true }, state: { coins: 90 } } })
   );
-  await new Promise((r) => setTimeout(r));
+  await new Promise(r => setTimeout(r));
   assert.equal(guest.inbox.length, before);
   const info = await (await call(env, { code, action: { kind: 'info' } })).json();
   assert.equal(info.report.state.coins, 90);
   assert.equal(info.report.result.id, 'x');
   // A guest cannot write the report.
   hub.webSocketMessage(guest.server, JSON.stringify({ adminReport: { state: { coins: 1 } } }));
-  await new Promise((r) => setTimeout(r));
+  await new Promise(r => setTimeout(r));
   assert.equal((await (await call(env, { code, action: { kind: 'info' } })).json()).report.state.coins, 90);
 });
 
-const byId = new Map(cards.map((c) => [c.id, c]));
+const byId = new Map(cards.map(c => [c.id, c]));
 function deckOf(pool, n) {
   const counts = new Map(),
     main = [];
@@ -158,21 +158,21 @@ async function draftWorld() {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
+      delete: async k => values.delete(k),
       setAlarm: async () => {},
       getAlarm: async () => null,
-      get: async () => null,
+      get: async () => null
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready, reg;
   const match = new MatchHub(new FakeContext(), { DRAFT: stub({ fetch: async () => ({ ok: true }) }) });
   reg = new DraftRegistry(
     {
       storage,
-      blockConcurrencyWhile: (fn) => {
+      blockConcurrencyWhile: fn => {
         ready = fn();
       },
-      waitUntil() {},
+      waitUntil() {}
     },
     { MATCH_HUB: stub(match) }
   );
@@ -187,8 +187,8 @@ async function draftWorld() {
           net: 3,
           draft: 4,
           version: '0.2.37',
-          ...body,
-        }),
+          ...body
+        })
       })
     );
     const data = await res.json();
@@ -204,15 +204,15 @@ async function draftWorld() {
   const env = {
     ADMIN_TOKEN: TOKEN,
     ROOMS: stub({
-      fetch: async () => new Response(JSON.stringify({ error: 'No Tag room with that code.' }), { status: 404 }),
+      fetch: async () => new Response(JSON.stringify({ error: 'No Tag room with that code.' }), { status: 404 })
     }),
-    DRAFT: stub(reg),
+    DRAFT: stub(reg)
   };
-  const join = async (seat) =>
+  const join = async seat =>
     listen(
       await match.fetch(
         new Request('https://hub/v3/draft/hub', {
-          headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(reg.hubSummary(reg.data.rooms[code])) },
+          headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(reg.hubSummary(reg.data.rooms[code])) }
         })
       )
     );
@@ -221,7 +221,7 @@ async function draftWorld() {
       await player(i, 'deck', { deck: deckOf(reg.data.players['p' + i].pool, 20) });
       await player(i, 'ready');
     }
-    await new Promise((r) => setTimeout(r));
+    await new Promise(r => setTimeout(r));
   };
   return { env, reg, match, code, join, toDuel, room: () => reg.data.rooms[code] };
 }
@@ -231,10 +231,10 @@ test('Draft: info, pool cards and relics change the registry; duel changes join 
   const info = await (await call(env, { code, action: { kind: 'info' } })).json();
   assert.equal(info.mode, 'draft');
   assert.deepEqual(
-    info.players.map((p) => p.name),
+    info.players.map(p => p.name),
     ['Player 0', 'Player 1']
   );
-  const card = cards.find((c) => c.name === 'Blue-Eyes White Dragon').id,
+  const card = cards.find(c => c.name === 'Blue-Eyes White Dragon').id,
     size = reg.data.players.p1.pool.length;
   assert.equal((await call(env, { code, action: { kind: 'pool', side: 1, code: card, count: 3 } })).status, 200);
   assert.equal(reg.data.players.p1.pool.length, size + 3);
@@ -271,12 +271,12 @@ test('Draft: info, pool cards and relics change the registry; duel changes join 
     b = await join(1);
   for (const action of [
     { kind: 'damage', side: 0, amount: 700 },
-    { kind: 'hand', side: 1, code: card },
+    { kind: 'hand', side: 1, code: card }
   ]) {
     const response = await call(env, { code, action });
     assert.equal(response.status, 200, action.kind);
     for (const seat of [a, b]) {
-      const ev = seat.inbox.findLast((m) => m.t === 'ev');
+      const ev = seat.inbox.findLast(m => m.t === 'ev');
       assert.equal(ev.seat, -1);
       assert.equal(ev.admin.kind, action.kind);
     }
@@ -287,14 +287,14 @@ test('Draft: info, pool cards and relics change the registry; duel changes join 
   await call(env, { code, action: { kind: 'emote', emoji: '❤️', side: 0 } });
   for (const seat of [a, b])
     assert.deepEqual(
-      seat.inbox.filter((m) => m.t === 'admin').map((m) => m.action.kind),
+      seat.inbox.filter(m => m.t === 'admin').map(m => m.action.kind),
       ['text', 'emote']
     );
   // A reconnecting client gets the admin events back from the stored log.
   match.webSocketMessage(b.server, JSON.stringify({ t: 'hello', game: room().game, after: 0 }));
-  await new Promise((r) => setTimeout(r));
+  await new Promise(r => setTimeout(r));
   assert.deepEqual(
-    b.inbox.findLast((m) => m.t === 'sync').events.map((e) => e.admin?.kind),
+    b.inbox.findLast(m => m.t === 'sync').events.map(e => e.admin?.kind),
     ['damage', 'hand']
   );
   assert.equal((await call(env, { code: 'ZZZZZ', mode: 'draft', action: { kind: 'info' } })).status, 404);

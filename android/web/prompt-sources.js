@@ -9,13 +9,22 @@
 // 2. Battle Phase locks: the card whose effect keeps the local player out of the Battle Phase (EFFECT_CANNOT_BP: Soul
 //    Charge, Thunder of Ruler, D.D. Borderline...) or skips it (EFFECT_SKIP_BP: Great Long Nose, Frozen Soul), sent when
 //    it changes. The client names it only when the player taps the Battle Phase button.
-export const FORCED_SOURCE_HINT=3500000000000,BATTLE_LOCK_HINT=3600000000000;
-const SPAN=10000000000;
-export function forcedSourceCode(hint){const v=Number(hint)-FORCED_SOURCE_HINT;return v>0&&v<SPAN?v:0}
+export const FORCED_SOURCE_HINT = 3500000000000,
+  BATTLE_LOCK_HINT = 3600000000000;
+const SPAN = 10000000000;
+export function forcedSourceCode(hint) {
+  const v = Number(hint) - FORCED_SOURCE_HINT;
+  return v > 0 && v < SPAN ? v : 0;
+}
 // {kind:'cannot'|'skip'|null, code} or null when the hint is something else.
-export function battleLockState(hint){const v=Number(hint)-BATTLE_LOCK_HINT;if(!(v>=0&&v<3*SPAN))return null;const kind=Math.floor(v/SPAN);return {kind:kind===1?'cannot':kind===2?'skip':null,code:v%SPAN}}
+export function battleLockState(hint) {
+  const v = Number(hint) - BATTLE_LOCK_HINT;
+  if (!(v >= 0 && v < 3 * SPAN)) return null;
+  const kind = Math.floor(v / SPAN);
+  return { kind: kind === 1 ? 'cannot' : kind === 2 ? 'skip' : null, code: v % SPAN };
+}
 
-export const forcedSourceRules=`
+export const forcedSourceRules = `
 do
  local FORCED=EFFECT_TYPE_TRIGGER_F|EFFECT_TYPE_QUICK_F|EFFECT_TYPE_CONTINUOUS
  local source,told=nil,false
@@ -62,7 +71,7 @@ do
 end
 `;
 
-export const battleLockRules=`
+export const battleLockRules = `
 do
  local last=-1
  local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_ADJUST)

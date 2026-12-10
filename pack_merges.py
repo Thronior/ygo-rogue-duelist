@@ -1,4 +1,5 @@
 """Combine duplicate booster pools while retaining retired-ID compatibility."""
+
 from copy import deepcopy
 import json
 from pathlib import Path

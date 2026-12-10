@@ -3,6 +3,7 @@
 Card names and effect text come from Arab-Duelists; the engine option labels do not, so they are
 machine-translated with the same cache, glossary and card-name substitution as the UI.
 """
+
 import sys
 from pathlib import Path
 

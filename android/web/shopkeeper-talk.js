@@ -12,7 +12,7 @@ const LINES = {
     'Welcome back, duelist!',
     'Browse all you like. Buying is better.',
     'Step right up! Everything is for sale.',
-    'Welcome! Mind the price tags.',
+    'Welcome! Mind the price tags.'
   ],
   ultra: [
     'Ooh, one of my best cards!',
@@ -24,7 +24,7 @@ const LINES = {
     'The crown jewel of my shelf. Sold!',
     'You won’t find a rarer card around here.',
     'Collectors would fight over that one.',
-    'Top-shelf taste, I see!',
+    'Top-shelf taste, I see!'
   ],
   premiumRelic: [
     'Good choice. I recommend that relic myself.',
@@ -36,7 +36,7 @@ const LINES = {
     'Premium relic for a premium duelist.',
     'I would have kept that one myself.',
     'Ah, the good stuff. Smart buy.',
-    'That relic has won a lot of duels.',
+    'That relic has won a lot of duels.'
   ],
   pack: [
     'Packs! My bestsellers.',
@@ -48,7 +48,7 @@ const LINES = {
     'Every pack is a little adventure.',
     'No refunds on bad pulls, mind you.',
     'Something rare was in there, I bet.',
-    'Come back for more packs anytime!',
+    'Come back for more packs anytime!'
   ],
   relic: [
     'A relic! Fine taste.',
@@ -60,7 +60,7 @@ const LINES = {
     'That will serve you well.',
     'Found that one in an old ruin.',
     'Ancient power, fair price.',
-    'One relic, coming right up.',
+    'One relic, coming right up.'
   ],
   single: [
     'Good pick! That fits your deck.',
@@ -72,7 +72,7 @@ const LINES = {
     'Your deck thanks you.',
     'Solid choice. Solid card.',
     'That’s a card I would play too.',
-    'Thank you kindly!',
+    'Thank you kindly!'
   ],
   mixed: [
     'Quite the shopping spree!',
@@ -84,7 +84,7 @@ const LINES = {
     'Big spender! I like it.',
     'Let me bag all that up for you.',
     'A balanced diet of goods. Excellent.',
-    'Come back soon, and bring more coins!',
+    'Come back soon, and bring more coins!'
   ],
   poke: [
     'Hey! Hands off!',
@@ -96,7 +96,7 @@ const LINES = {
     'Do you mind?',
     'Poke me again and prices go up.',
     'The merchandise is over there!',
-    'Careful! I bruise easily.',
+    'Careful! I bruise easily.'
   ],
   // Copycat's first loadout and Dueling Engine at LVL -1: a shop with nothing to sell (Discord, 2026-11-21; the
   // first line is the user's, the third Deds').
@@ -105,7 +105,7 @@ const LINES = {
     'There’s nothing for you here.',
     'Get the hell outta my store!',
     'Did you get lost?',
-    'Nothing to buy. Move along.',
+    'Nothing to buy. Move along.'
   ],
   reroll: [
     'Let me show you my other wares.',
@@ -117,8 +117,8 @@ const LINES = {
     'Okay, okay. Feast your eyes on this.',
     'One moment... there we go!',
     'These just came in.',
-    'Something here should catch your eye.',
-  ],
+    'Something here should catch your eye.'
+  ]
 };
 const SHOW_MS = 4000,
   last = {};
@@ -137,9 +137,9 @@ function pick(kind) {
 
 // What a purchase says: an Ultra Rare first, then a relic of 120+ coins, then the mix of kinds bought.
 export function purchaseLine(items) {
-  if (items.some((x) => x.ultra)) return 'ultra';
-  if (items.some((x) => x.kind === 'artifact' && x.price >= 120)) return 'premiumRelic';
-  const kinds = new Set(items.map((x) => (x.kind === 'artifact' ? 'relic' : x.kind === 'single' ? 'single' : 'pack')));
+  if (items.some(x => x.ultra)) return 'ultra';
+  if (items.some(x => x.kind === 'artifact' && x.price >= 120)) return 'premiumRelic';
+  const kinds = new Set(items.map(x => (x.kind === 'artifact' ? 'relic' : x.kind === 'single' ? 'single' : 'pack')));
   return kinds.size === 1 ? [...kinds][0] : 'mixed';
 }
 
@@ -209,7 +209,7 @@ function flush() {
     el.animate(
       [
         { opacity: 0, transform: 'translateY(6px) scale(.85)' },
-        { opacity: 1, transform: 'none' },
+        { opacity: 1, transform: 'none' }
       ],
       { duration: 180, easing: 'steps(4,end)' }
     );
@@ -217,7 +217,7 @@ function flush() {
     const out = el.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: 200,
       easing: 'steps(4,end)',
-      fill: 'forwards',
+      fill: 'forwards'
     });
     out.finished
       .catch(() => {})
@@ -276,7 +276,7 @@ export function placeHitArea(keeper) {
     left: Math.round(left + drawnW * 0.3) + 'px',
     top: Math.round(top + drawnH * 0.04) + 'px',
     width: Math.round(drawnW * 0.55) + 'px',
-    height: Math.round(drawnH * 0.6) + 'px',
+    height: Math.round(drawnH * 0.6) + 'px'
   });
 }
 document.addEventListener('visibilitychange', () => {

@@ -11,52 +11,61 @@
 // never the CPU. MobileDuel.start appends the Lua only when a human seat's decks hold Time Wizard (or an alternate print
 // of it), so other duels carry nothing. Callers opt in with engine.humanSeats (mobile.js solo and Free Duels,
 // TagDuel.startTag); CPU-only engines (Shadow Betting, deck sims, the CPU viewer) leave it unset.
-export const TIME_WIZARD=71625222;
+export const TIME_WIZARD = 71625222;
 // Duel.Hint(HINT_MESSAGE,p,GROWTH_HINT): group 19 of the telemetry hints (duel.js); 1900000050/51 are taken.
-export const GROWTH_HINT=1900000071;
-export const GROWTH_MARK='-- SHADOW_TW_GROWTH';
+export const GROWTH_HINT = 1900000071;
+export const GROWTH_MARK = '-- SHADOW_TW_GROWTH';
 // [little, big] base ids from content.json; Card.IsCode also matches their alternate prints (alias ids).
-export const GROWTH_PAIRS=[
- [88819587,41462083], // Baby Dragon -> Thousand Dragon (Fusion, Extra Deck)
- [36262024,74677422], // Black Dragon's Chick ("Red-Eyes Black Chick") -> Red-Eyes Black Dragon
- [75830094,48229808], // Horus the Black Flame Dragon LV4 -> LV8
- [980973,73879377],   // Armed Dragon LV3 -> LV7
- [73665146,72443568], // Silent Magician LV4 -> LV8
- [1995985,37267041],  // Silent Swordsman LV3 -> LV7 (the user wrote LV4/LV8)
- [47507260,60482781], // Mystic Swordsman LV2 -> LV6
- [46986414,92377303], // Dark Magician -> Dark Sage
- [73752131,46986414], // Skilled Dark Magician -> Dark Magician
- [46363422,78193831], // Skilled White Magician -> Buster Blader
- [80304126,38033121], // Magician's Valkyria -> Dark Magician Girl
- [64154377,70781052], // Embryonic Beast -> Summoned Skull
- [52367652,70781052], // That Which Feeds on Life -> Summoned Skull
- [1784619,38670435],  // Uraby -> Black Tyranno
- [53839837,22056710], // Vampire Lord -> Vampire Genesis
- [56387350,53839837], // Vampire Baby -> Vampire Lord
- [34193084,71200730], // Fear from the Dark -> Despair from the Dark
- [22910685,45425051], // Green Phantom King -> Fairy King Truesdale
- [23087070,11819616], // Rose Witch -> Tytannial, Princess of Camellias
+export const GROWTH_PAIRS = [
+  [88819587, 41462083], // Baby Dragon -> Thousand Dragon (Fusion, Extra Deck)
+  [36262024, 74677422], // Black Dragon's Chick ("Red-Eyes Black Chick") -> Red-Eyes Black Dragon
+  [75830094, 48229808], // Horus the Black Flame Dragon LV4 -> LV8
+  [980973, 73879377], // Armed Dragon LV3 -> LV7
+  [73665146, 72443568], // Silent Magician LV4 -> LV8
+  [1995985, 37267041], // Silent Swordsman LV3 -> LV7 (the user wrote LV4/LV8)
+  [47507260, 60482781], // Mystic Swordsman LV2 -> LV6
+  [46986414, 92377303], // Dark Magician -> Dark Sage
+  [73752131, 46986414], // Skilled Dark Magician -> Dark Magician
+  [46363422, 78193831], // Skilled White Magician -> Buster Blader
+  [80304126, 38033121], // Magician's Valkyria -> Dark Magician Girl
+  [64154377, 70781052], // Embryonic Beast -> Summoned Skull
+  [52367652, 70781052], // That Which Feeds on Life -> Summoned Skull
+  [1784619, 38670435], // Uraby -> Black Tyranno
+  [53839837, 22056710], // Vampire Lord -> Vampire Genesis
+  [56387350, 53839837], // Vampire Baby -> Vampire Lord
+  [34193084, 71200730], // Fear from the Dark -> Despair from the Dark
+  [22910685, 45425051], // Green Phantom King -> Fairy King Truesdale
+  [23087070, 11819616] // Rose Witch -> Tytannial, Princess of Camellias
 ];
 
-const isTimeWizard=(code,data)=>{const n=Number(code);return n===TIME_WIZARD||Number(data?.[n]?.alias)===TIME_WIZARD};
+const isTimeWizard = (code, data) => {
+  const n = Number(code);
+  return n === TIME_WIZARD || Number(data?.[n]?.alias) === TIME_WIZARD;
+};
 
 // The human seats (engine players 0/1) whose decks hold a Time Wizard. args are DuelEngine.start's arguments.
-export function growthSeats(args,humanSeats,data){
- const [deck,enemy,,,,,extra,enemyExtra,,,teams]=args;
- return [...new Set(humanSeats||[])].filter(p=>p===0||p===1).filter(p=>{
-  const lists=Array.isArray(teams)?(teams[p]||[]).flatMap(d=>[d?.main,d?.extra]):p===0?[deck,extra]:[enemy,enemyExtra];
-  return lists.some(list=>(list||[]).some(code=>isTimeWizard(code,data)));
- });
+export function growthSeats(args, humanSeats, data) {
+  const [deck, enemy, , , , , extra, enemyExtra, , , teams] = args;
+  return [...new Set(humanSeats || [])]
+    .filter(p => p === 0 || p === 1)
+    .filter(p => {
+      const lists = Array.isArray(teams)
+        ? (teams[p] || []).flatMap(d => [d?.main, d?.extra])
+        : p === 0
+          ? [deck, extra]
+          : [enemy, enemyExtra];
+      return lists.some(list => (list || []).some(code => isTimeWizard(code, data)));
+    });
 }
 
 // The Lua for these seats. Destroyed little monsters are noted as Time Wizard's effect destroys them; the big forms come
 // out once its chain link has resolved (EVENT_CHAIN_SOLVED). Summoning during the destruction itself would replace the
 // operated group that Time Wizard's script reads right after for its damage.
-export function growthScript(seats){
- if(!seats.length)return '';
- const humans=seats.map(p=>`[${p}]=true`).join(',');
- const pairs=GROWTH_PAIRS.map(([a,b])=>`{${a},${b}}`).join(',');
- return `${GROWTH_MARK}
+export function growthScript(seats) {
+  if (!seats.length) return '';
+  const humans = seats.map(p => `[${p}]=true`).join(',');
+  const pairs = GROWTH_PAIRS.map(([a, b]) => `{${a},${b}}`).join(',');
+  return `${GROWTH_MARK}
 do
  local humans={${humans}}
  local grow={${pairs}}
@@ -94,9 +103,9 @@ end`;
 }
 
 // passives with the secret appended when a human seat has a Time Wizard. A replay's recorded passives already hold it.
-export function withGrowth(passives,args,humanSeats,data){
- const text=String(passives||'');
- if(!humanSeats?.length||text.includes(GROWTH_MARK))return text;
- const lua=growthScript(growthSeats(args,humanSeats,data));
- return lua?(text?text+'\n':'')+lua:text;
+export function withGrowth(passives, args, humanSeats, data) {
+  const text = String(passives || '');
+  if (!humanSeats?.length || text.includes(GROWTH_MARK)) return text;
+  const lua = growthScript(growthSeats(args, humanSeats, data));
+  return lua ? (text ? text + '\n' : '') + lua : text;
 }

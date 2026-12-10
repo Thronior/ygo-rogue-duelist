@@ -4,6 +4,7 @@ The game's UI catalog grows as the source game changes. Missing Arabic entries
 are kept as their English source text until translated, so the locale remains
 valid and a later run can safely add newly discovered keys.
 """
+
 import json
 import re
 from pathlib import Path
@@ -102,17 +103,20 @@ def main():
 
     glossary_path = I18N / 'glossary/ar.json'
     if not glossary_path.exists():
-        write(glossary_path, [
-            {'term': 'Monster', 'translation': 'وحش'},
-            {'term': 'Spell', 'translation': 'سحر'},
-            {'term': 'Trap', 'translation': 'فخ'},
-            {'term': 'Normal Summon', 'translation': 'استدعاء عادي'},
-            {'term': 'Special Summon', 'translation': 'استدعاء خاص'},
-            {'term': 'Tribute', 'translation': 'تضحية'},
-            {'term': 'Graveyard', 'translation': 'المقبرة'},
-            {'term': 'banish', 'translation': 'ينفي'},
-            {'term': 'once per turn', 'translation': 'مرة واحدة كل دور'},
-        ])
+        write(
+            glossary_path,
+            [
+                {'term': 'Monster', 'translation': 'وحش'},
+                {'term': 'Spell', 'translation': 'سحر'},
+                {'term': 'Trap', 'translation': 'فخ'},
+                {'term': 'Normal Summon', 'translation': 'استدعاء عادي'},
+                {'term': 'Special Summon', 'translation': 'استدعاء خاص'},
+                {'term': 'Tribute', 'translation': 'تضحية'},
+                {'term': 'Graveyard', 'translation': 'المقبرة'},
+                {'term': 'banish', 'translation': 'ينفي'},
+                {'term': 'once per turn', 'translation': 'مرة واحدة كل دور'},
+            ],
+        )
 
     translated = sum(ui.get(key, key) != key for key in keys)
     print(f'Arabic locale ready: {len(keys)} UI keys, {translated} translated, {len(cards)} card entries.')

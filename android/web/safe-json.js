@@ -4,4 +4,4 @@
 // or assignment (decode() in tag-session.js, Object.assign, value[key]=...) would turn into a prototype change.
 export const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const revive = (key, value) => (UNSAFE_KEYS.has(key) ? undefined : value);
-export const parseRemote = (text) => JSON.parse(text, revive);
+export const parseRemote = text => JSON.parse(text, revive);

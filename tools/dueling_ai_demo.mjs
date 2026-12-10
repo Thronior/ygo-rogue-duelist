@@ -3,15 +3,15 @@
 // See docs/DUELING-AI.md. Usage:
 //   node tools/dueling_ai_demo.mjs [deck-a.ydk] [deck-b.ydk] [seed]
 import fs from 'node:fs';
-import {MobileDuel} from '../android/web/duel.js';
-import {shuffleCPUDeck} from '../android/web/cpu-deck-model.js';
+import { MobileDuel } from '../android/web/duel.js';
+import { shuffleCPUDeck } from '../android/web/cpu-deck-model.js';
 
 const root = new URL('../', import.meta.url);
 const readJson = path => JSON.parse(fs.readFileSync(new URL(path, root), 'utf8').replace(/^\uFEFF/, ''));
 
 // .ydk: card IDs under #main and #extra, one per copy. !side and comments are ignored.
 function readYdk(file) {
-  const deck = {main: [], extra: []};
+  const deck = { main: [], extra: [] };
   let section = null;
   for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
     const line = raw.trim();
@@ -22,7 +22,8 @@ function readYdk(file) {
   return deck;
 }
 
-const [deckA = 'data/decks/bonz-tier-1.ydk', deckB = 'data/decks/espa-roba-tier-1.ydk', seedArg] = process.argv.slice(2);
+const [deckA = 'data/decks/bonz-tier-1.ydk', deckB = 'data/decks/espa-roba-tier-1.ydk', seedArg] =
+  process.argv.slice(2);
 const decks = [readYdk(deckA), readYdk(deckB)];
 const seed = Number(seedArg ?? Date.now()) >>> 0;
 
@@ -30,7 +31,8 @@ const seed = Number(seedArg ?? Date.now()) >>> 0;
 const cards = readJson('data/era-cards.json');
 const known = new Set(cards.map(card => card.id));
 const missing = decks.flatMap(deck => [...deck.main, ...deck.extra]).filter(id => !known.has(id));
-if (missing.length) throw new Error(`These card IDs are not in data/era-cards.json: ${[...new Set(missing)].join(', ')}`);
+if (missing.length)
+  throw new Error(`These card IDs are not in data/era-cards.json: ${[...new Set(missing)].join(', ')}`);
 
 // 2. Engine resources: per-card engine data and the Lua card scripts.
 const resources = [readJson('android/web/engine-data.json'), readJson('android/web/scripts.json')];
@@ -49,6 +51,8 @@ while (!state.finished && decisions < 5000) {
 }
 
 const winner = state.finished?.player;
-console.log(`Seed ${seed}: ${state.finished ? (winner === 0 || winner === 1 ? `player ${winner} (${[deckA, deckB][winner]}) wins` : 'draw') : 'stopped without a result'}`);
+console.log(
+  `Seed ${seed}: ${state.finished ? (winner === 0 || winner === 1 ? `player ${winner} (${[deckA, deckB][winner]}) wins` : 'draw') : 'stopped without a result'}`
+);
 console.log(`Turns: ${state.turn}, decisions: ${decisions}, LP: ${state.lp.join(' / ')}`);
 duel.destroy();

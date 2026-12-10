@@ -1,7 +1,7 @@
 import { balancedVolume, bufferedEffects } from './audio-balance.js';
 // One preloaded voice per sound; counter ticks never switch sources or reload decoders.
 const voices = new Map(
-  ['coins', 'lp-heal', 'lp-damage', 'stat-boost', 'stat-nerf'].map((kind) => {
+  ['coins', 'lp-heal', 'lp-damage', 'stat-boost', 'stat-nerf'].map(kind => {
     const a = new Audio('assets/sfx/count-' + kind + '.wav');
     a.preload = 'auto';
     return [kind, a];

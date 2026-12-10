@@ -8,25 +8,25 @@ function harness(seed = []) {
   let alarm = null,
     ready;
   const storage = {
-    get: async (k) => structuredClone(data.get(k)),
+    get: async k => structuredClone(data.get(k)),
     list: async ({ prefix }) => new Map([...data].filter(([k]) => k.startsWith(prefix))),
     put: async (k, v) => {
       writes.push(k);
       data.set(k, structuredClone(v));
     },
-    delete: async (k) => data.delete(k),
-    setAlarm: async (at) => {
+    delete: async k => data.delete(k),
+    setAlarm: async at => {
       writes.push('alarm');
       alarm = at;
     },
-    getAlarm: async () => alarm,
+    getAlarm: async () => alarm
   };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   const ctx = {
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   };
   return { ctx, data, writes, ready: () => ready };
 }
@@ -44,7 +44,7 @@ test('timer-only updates write one small record; restart restores exact clocks a
     turnLeft: [180000, 180000],
     clockAt: 100,
     events: [],
-    actor: 0,
+    actor: 0
   };
   await r.persist();
   h.writes.length = 0;
@@ -66,14 +66,14 @@ test('timer-only updates write one small record; restart restores exact clocks a
 });
 test('legacy Tag migration and incremental saves preserve other rooms and deletions across restart', async () => {
   const now = Date.now(),
-    room = (n) => ({
+    room = n => ({
       tokens: [n, null],
       generation: 0,
       touched: now,
       started: false,
       relay: false,
       queues: [[], []],
-      seq: 0,
+      seq: 0
     });
   const h = harness([['rooms', { AAAAA: room('a'), BBBBB: room('b') }]]);
   let r = new RoomRegistry(h.ctx, {});

@@ -11,7 +11,7 @@ const { MatchHub } = await import(target);
 export function counting(ctx) {
   const s = ctx.storage,
     tally = { puts: 0, deletes: 0, alarms: 0, keys: {} };
-  const note = (k) => {
+  const note = k => {
     const kind = k.split(':')[0];
     tally.keys[kind] = (tally.keys[kind] || 0) + 1;
   };
@@ -26,7 +26,7 @@ export function counting(ctx) {
     }
     return put(k, v);
   };
-  s.delete = (keys) => {
+  s.delete = keys => {
     for (const key of [].concat(keys)) if (s.data.has(key)) tally.deletes++;
     return del(keys);
   };
@@ -34,7 +34,7 @@ export function counting(ctx) {
     tally.deletes += s.data.size;
     return all();
   };
-  s.setAlarm = (at) => {
+  s.setAlarm = at => {
     tally.alarms++;
     return alarm(at);
   };
@@ -52,36 +52,36 @@ const summary = (extra = {}) => ({
   game: 1,
   players: 2,
   actor: 0,
-  ...extra,
+  ...extra
 });
 function setup(ctx = new FakeContext()) {
   const reports = [],
     env = {
       DRAFT: {
-        idFromName: (n) => n,
+        idFromName: n => n,
         get: () => ({
           fetch: async (_, init) => {
             reports.push(JSON.parse(init.body));
             return { ok: true };
-          },
-        }),
-      },
+          }
+        })
+      }
     };
   const hub = new MatchHub(ctx, env);
   const join = async (seat, game = 1) => {
     const socket = await hub.fetch(
       new Request('https://hub/', {
-        headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary({ game })) },
+        headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary({ game })) }
       })
     );
     const server = socket.webSocket.server,
       inbox = [];
-    socket.webSocket.fake = { fromServer: (text) => inbox.push(JSON.parse(text)), closedByServer() {} };
+    socket.webSocket.fake = { fromServer: text => inbox.push(JSON.parse(text)), closedByServer() {} };
     return {
       server,
       inbox,
-      say: (data) => hub.webSocketMessage(server, JSON.stringify(data)),
-      last: (t) => inbox.findLast((m) => m.t === t),
+      say: data => hub.webSocketMessage(server, JSON.stringify(data)),
+      last: t => inbox.findLast(m => m.t === t)
     };
   };
   return { hub, ctx, reports, join };
@@ -140,7 +140,7 @@ test('rows written per response, per turn and per game', async () => {
     drop,
     rejoin,
     complete,
-    total: connect + play + result + nextGame + drop + rejoin + complete,
+    total: connect + play + result + nextGame + drop + rejoin + complete
   };
   console.log(JSON.stringify(report));
   if (target === './hub.mjs') {
@@ -159,11 +159,11 @@ test('a bundle of answers is one write', async () => {
   const a = await join(0),
     b = await join(1);
   tally.reset();
-  const items = [0, 1, 2, 3].map((i) => ({ response: { type: 1, i }, nextActor: i === 3 ? 1 : 0, turn: 1, h: i }));
+  const items = [0, 1, 2, 3].map(i => ({ response: { type: 1, i }, nextActor: i === 3 ? 1 : 0, turn: 1, h: i }));
   await a.say({ t: 'rs', game: 1, n: 0, items });
   assert.equal(tally.puts, 1, 'one row for four answers');
   assert.deepEqual(
-    b.inbox.filter((m) => m.t === 'ev').map((m) => m.n),
+    b.inbox.filter(m => m.t === 'ev').map(m => m.n),
     [0, 1, 2, 3]
   );
   assert.equal(hub.meta.count, 4);
@@ -180,8 +180,8 @@ test('a bundle of answers is one write', async () => {
     n: 4,
     items: [
       { response: { type: 2 }, nextActor: 1, turn: 1 },
-      { response: { type: 3 }, nextActor: 0, turn: 2 },
-    ],
+      { response: { type: 3 }, nextActor: 0, turn: 2 }
+    ]
   });
   await b.say({
     t: 'rs',
@@ -190,8 +190,8 @@ test('a bundle of answers is one write', async () => {
     items: [
       { response: { type: 2 }, nextActor: 1, turn: 1 },
       { response: { type: 3 }, nextActor: 0, turn: 2 },
-      { response: { type: 4 }, nextActor: 0, turn: 2 },
-    ],
+      { response: { type: 4 }, nextActor: 0, turn: 2 }
+    ]
   });
   assert.equal(hub.meta.count, 6, 'the second copy adds nothing: its third answer is refused, seat 0 is acting');
   assert.equal(tally.puts, 1);

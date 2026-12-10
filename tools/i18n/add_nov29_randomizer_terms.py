@@ -14,6 +14,7 @@ of the game name them alike. A translation whose placeholders differ from its cl
   python/python.exe -B tools/i18n/add_nov29_randomizer_terms.py --merge <dir>   first add <dir>/<lang>/*.json
                                                                                  (translated chunks; never overwrites)
 tools/i18n/build_bundles.py calls build(), so tools/build_android.py refreshes these files too."""
+
 import json, re, sys
 from pathlib import Path
 
@@ -23,8 +24,28 @@ from safe_write import write_bytes
 
 LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'ar')
 SOURCE = ROOT / 'data/i18n/random'
-RACES = ['Beast-Warrior', 'Winged Beast', 'Sea Serpent', 'Spellcaster', 'Warrior', 'Fairy', 'Fiend', 'Zombie', 'Machine', 'Aqua', 'Pyro',
-         'Rock', 'Plant', 'Insect', 'Thunder', 'Dragon', 'Beast', 'Dinosaur', 'Fish', 'Reptile']   # random-text.js RACES
+RACES = [
+    'Beast-Warrior',
+    'Winged Beast',
+    'Sea Serpent',
+    'Spellcaster',
+    'Warrior',
+    'Fairy',
+    'Fiend',
+    'Zombie',
+    'Machine',
+    'Aqua',
+    'Pyro',
+    'Rock',
+    'Plant',
+    'Insect',
+    'Thunder',
+    'Dragon',
+    'Beast',
+    'Dinosaur',
+    'Fish',
+    'Reptile',
+]  # random-text.js RACES
 ATTRIBUTES = ['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK']
 PLACEHOLDER = re.compile(r'\{[nqra]\d+\}')
 
@@ -38,7 +59,11 @@ def _read(path, default):
 
 
 def _dump(path, data, compact=False):
-    text = json.dumps(data, ensure_ascii=False, separators=(',', ':')) if compact else json.dumps(data, ensure_ascii=False, indent=1)
+    text = (
+        json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+        if compact
+        else json.dumps(data, ensure_ascii=False, indent=1)
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     write_bytes(path, (text + ('' if compact else '\n')).encode('utf8'))
 
@@ -73,10 +98,14 @@ def build(out_dir=None):
         known = set(keys)
         for en, local in units.items():
             if en not in known:
-                continue   # a clause the texts no longer have (the generator's wording changed): not shipped
+                continue  # a clause the texts no longer have (the generator's wording changed): not shipped
             (good.__setitem__(en, local) if placeholders(en) == placeholders(local) else bad.append(en))
-        bundle = {'join': '' if lang in ('ja', 'zh') else ' ', 'types': {r: ui.get(r, r) for r in RACES},
-                  'attributes': {a: ui.get(a, a) for a in ATTRIBUTES}, 'units': good}
+        bundle = {
+            'join': '' if lang in ('ja', 'zh') else ' ',
+            'types': {r: ui.get(r, r) for r in RACES},
+            'attributes': {a: ui.get(a, a) for a in ATTRIBUTES},
+            'units': good,
+        }
         if lang == 'ja':
             bundle['digits'] = 'fullwidth'
         _dump(out_dir / f'{lang}.json', bundle, compact=True)
@@ -88,4 +117,11 @@ if __name__ == '__main__':
     if '--merge' in sys.argv:
         merge(sys.argv[sys.argv.index('--merge') + 1])
     for lang, r in build().items():
-        print(lang, r['clauses'], 'clauses,', r['missing'], 'missing', ('BAD: ' + '; '.join(r['bad placeholders'][:5])) if r['bad placeholders'] else '')
+        print(
+            lang,
+            r['clauses'],
+            'clauses,',
+            r['missing'],
+            'missing',
+            ('BAD: ' + '; '.join(r['bad placeholders'][:5])) if r['bad placeholders'] else '',
+        )

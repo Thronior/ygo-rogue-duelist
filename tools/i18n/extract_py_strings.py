@@ -2,6 +2,7 @@
 
 f-strings become patterns with {0}, {1}... placeholders. Usage: python tools/i18n/extract_py_strings.py <out.json>
 """
+
 import ast, json, re, sys
 from pathlib import Path
 
@@ -44,9 +45,14 @@ for path in sorted(ROOT.glob('*.py')):
     if SKIP.match(path.name):
         continue
     tree = ast.parse(path.read_text(encoding='utf8'))
-    docstrings = {id(n.body[0].value) for n in ast.walk(tree)
-                  if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body
-                  and isinstance(n.body[0], ast.Expr) and isinstance(getattr(n.body[0], 'value', None), ast.Constant)}
+    docstrings = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))
+        and n.body
+        and isinstance(n.body[0], ast.Expr)
+        and isinstance(getattr(n.body[0], 'value', None), ast.Constant)
+    }
     for node in ast.walk(tree):
         if id(node) in docstrings:
             continue
@@ -58,6 +64,9 @@ for path in sorted(ROOT.glob('*.py')):
         if prose(text):
             row = found.setdefault(text, {'text': text, 'kind': kind, 'files': set()})
             row['files'].add(path.name)
-rows = sorted(({'text': r['text'], 'kind': r['kind'], 'files': sorted(r['files'])} for r in found.values()), key=lambda r: r['text'])
+rows = sorted(
+    ({'text': r['text'], 'kind': r['kind'], 'files': sorted(r['files'])} for r in found.values()),
+    key=lambda r: r['text'],
+)
 Path(sys.argv[1]).write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf8')
 print(len(rows), 'strings', sum(r['kind'] == 'pattern' for r in rows), 'patterns')

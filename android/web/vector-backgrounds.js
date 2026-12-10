@@ -21,7 +21,7 @@ function coveredByOpaqueWindow() {
   if (!dialogs.length) return false;
   const bounds = stage.getBoundingClientRect();
   const own = host?.closest('dialog');
-  const opaque = (color) => {
+  const opaque = color => {
     const values = color.match(/[\d.]+/g) || [];
     return color !== 'transparent' && (values.length === 3 || Number(values[3]) >= 0.99);
   };
@@ -109,7 +109,7 @@ function resizeVideo() {
   if (next.poster) player.poster = next.poster;
   else player.removeAttribute('poster');
   preloadBackground(next)
-    .then((url) => {
+    .then(url => {
       if (generation !== loadGeneration || video !== player || !player.isConnected) return;
       player.addEventListener(
         'loadedmetadata',
@@ -145,7 +145,7 @@ export function centreOnBoard(player, area, board) {
     left: x - size / 2 + 'px',
     top: y - size / 2 + 'px',
     width: size + 'px',
-    height: size + 'px',
+    height: size + 'px'
   });
 }
 const placeDuelVideo = () => {
@@ -203,7 +203,7 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
     document.documentElement.classList.toggle('performance-mode', !!(preferences.performanceMode || compatibility));
     document.documentElement.classList.toggle('simple-backgrounds', simple);
     const reward = [...document.querySelectorAll('dialog[open]')].find(
-      (d) => d.matches('.pack-theatre') || d.querySelector('.reward-screen,.reward-tally')
+      d => d.matches('.pack-theatre') || d.querySelector('.reward-screen,.reward-tally')
     );
     const page = app.firstElementChild;
     let target = reward || page,
@@ -236,14 +236,14 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
   }
   // Effects (LP floats, coins, attack beams) are appended to <body> during animations; only dialogs
   // added or removed there can change the scene or its pause state, so other children are ignored.
-  const sceneNode = (node) => node instanceof HTMLDialogElement || node === app || node === modal;
-  const relevant = (r) =>
+  const sceneNode = node => node instanceof HTMLDialogElement || node === app || node === modal;
+  const relevant = r =>
     r.target === document.body && r.type === 'childList'
       ? [...r.addedNodes, ...r.removedNodes].some(sceneNode)
       : r.target === app || r.target === document.body || r.target === modal || r.target instanceof HTMLDialogElement;
   // A re-render that detaches the backdrop re-attaches it in the same microtask: waiting a frame let the
   // browser pause the detached video, so controller presses restarted the background (2026-11-05).
-  const changes = new MutationObserver((records) => {
+  const changes = new MutationObserver(records => {
     if (!records.some(relevant)) return;
     if (root && !root.isConnected) {
       cancelAnimationFrame(frame);

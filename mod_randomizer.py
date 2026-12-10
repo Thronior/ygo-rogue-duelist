@@ -16,6 +16,7 @@ the settings together break the randomizer (a test batch of cards fails), they a
 
 The game's own values are what tools/export_mod_maker_data.py gives the Mod Maker (catalogue()).
 """
+
 import json, re
 from collections import Counter
 from pathlib import Path
@@ -38,96 +39,442 @@ SECTIONS = [
     ('dealer', 'Real-card dealer'),
 ]
 KNOBS = [
-    ('appearance', 'shop_chance', _C, 'SHOP_CHANCE', 'number', (0, 1),
-     'Chance a shop has a Random Pack', 'How often a normal shop puts a Random Pack in its second pack slot (0.05 = 1 shop in 20). Not in Copycat\'s Randomizer runs, whose shop only sells randomized cards.'),
-    ('appearance', 'pack_size', _C, 'PACK_SIZE', 'int', (1, 15),
-     'Cards in a Random Pack', 'Also the Random Packs of Absolute Random, Tag and Draft rooms.'),
-    ('appearance', 'copycat_pool', _C, 'RANDOMIZER_POOL', 'int', (30, 3000),
-     'Cards Copycat\'s Randomizer makes', 'Copycat\'s Randomizer loadout makes this many cards when the run starts; its packs and shop cards come from them. More cards take longer on phones.'),
-    ('shapes', 'kinds', _R, 'KIND_WEIGHTS', 'weights', ('monster', 'spell', 'trap'),
-     'Monsters, Spells and Traps', 'How likely each kind of card is (weights: only their sizes against each other count).'),
-    ('shapes', 'frames', _R, 'FRAME_WEIGHTS', 'weights', ('normal', 'effect', 'fusion', 'ritual'),
-     'Monster frames', 'Normal, Effect, Fusion and Ritual Monsters (a Ritual Monster brings its Ritual Spell).'),
-    ('shapes', 'spell_types', _R, 'SPELL_WEIGHTS', 'weights', ('Normal', 'Quick-Play', 'Continuous', 'Equip', 'Field'),
-     'Spell Cards', 'Ritual Spells come with their Ritual Monster.'),
+    (
+        'appearance',
+        'shop_chance',
+        _C,
+        'SHOP_CHANCE',
+        'number',
+        (0, 1),
+        'Chance a shop has a Random Pack',
+        'How often a normal shop puts a Random Pack in its second pack slot (0.05 = 1 shop in 20). Not in Copycat\'s Randomizer runs, whose shop only sells randomized cards.',
+    ),
+    (
+        'appearance',
+        'pack_size',
+        _C,
+        'PACK_SIZE',
+        'int',
+        (1, 15),
+        'Cards in a Random Pack',
+        'Also the Random Packs of Absolute Random, Tag and Draft rooms.',
+    ),
+    (
+        'appearance',
+        'copycat_pool',
+        _C,
+        'RANDOMIZER_POOL',
+        'int',
+        (30, 3000),
+        'Cards Copycat\'s Randomizer makes',
+        'Copycat\'s Randomizer loadout makes this many cards when the run starts; its packs and shop cards come from them. More cards take longer on phones.',
+    ),
+    (
+        'shapes',
+        'kinds',
+        _R,
+        'KIND_WEIGHTS',
+        'weights',
+        ('monster', 'spell', 'trap'),
+        'Monsters, Spells and Traps',
+        'How likely each kind of card is (weights: only their sizes against each other count).',
+    ),
+    (
+        'shapes',
+        'frames',
+        _R,
+        'FRAME_WEIGHTS',
+        'weights',
+        ('normal', 'effect', 'fusion', 'ritual'),
+        'Monster frames',
+        'Normal, Effect, Fusion and Ritual Monsters (a Ritual Monster brings its Ritual Spell).',
+    ),
+    (
+        'shapes',
+        'spell_types',
+        _R,
+        'SPELL_WEIGHTS',
+        'weights',
+        ('Normal', 'Quick-Play', 'Continuous', 'Equip', 'Field'),
+        'Spell Cards',
+        'Ritual Spells come with their Ritual Monster.',
+    ),
     ('shapes', 'trap_types', _R, 'TRAP_WEIGHTS', 'weights', ('Normal', 'Continuous', 'Counter'), 'Trap Cards', ''),
-    ('shapes', 'levels', _R, 'LEVELS', 'levels', None,
-     'Levels', 'Per monster frame, how likely each Level is. ATK and DEF come from real monsters of that Level.'),
+    (
+        'shapes',
+        'levels',
+        _R,
+        'LEVELS',
+        'levels',
+        None,
+        'Levels',
+        'Per monster frame, how likely each Level is. ATK and DEF come from real monsters of that Level.',
+    ),
     ('shapes', 'types', _R, 'RACE_WEIGHTS', 'types', None, 'Types', 'How likely each monster Type is. 0: never.'),
-    ('shapes', 'attributes', _R, 'ATTR_WEIGHTS', 'attributes', None, 'Attributes', 'How likely each Attribute is. 0: never.'),
-    ('shapes', 'monster_kinds', _R, 'MONSTER_KINDS', 'shares', ('spirit', 'toon', 'union'),
-     'Spirit, Toon and Union Monsters', 'Share of Effect Monsters made as each kind (0.02 = 2%). 0 turns the kind off.'),
-    ('shapes', 'type_match', _R, 'TYPE_MATCH', 'number', (0, 1),
-     'Monsters take the Type their effect names', 'A monster whose effect names a Type or Attribute ("add 1 Dragon monster") is that Type this often.'),
-    ('effects', 'count_decay', _R, 'COUNT_DECAY', 'decay', ('conds', 'costs', 'acts', 'limits', 'others'),
-     'How many pieces an effect gets', 'Each extra piece is this many times as likely as one fewer (0.3: few, 0.9: many). Rolled cards.'),
-    ('effects', 'max_pieces', _R, 'EFFECT_CAPS', 'caps', ('conds', 'costs', 'acts', 'limits', 'others'),
-     'Most pieces in one effect', 'Conditions, costs, actions, restrictions and others (coins, dice, upkeep). Rolled cards.'),
-    ('effects', 'effect_chance', _R, 'EFFECT_CHANCE', 'shares', ('m_fusion', 'm_ritual', 's_ritual'),
-     'Chance of an effect', 'How often Fusion and Ritual Monsters have an effect, and Ritual Spells an extra one. Rolled cards.'),
-    ('effects', 'structure', _R, 'STRUCTURE', 'structure', ('always_on', 'timing', 'state', 'aura_state', 'cost'),
-     'Effect layout per card frame', 'How often an effect is always-on, has a timing, a condition, (always-on) a condition, a cost. Rolled cards; the game\'s values come from real cards.'),
-    ('effects', 'power_decay', _R, 'POWER_DECAY', 'triples', ('conds', 'costs'),
-     'Costs and conditions on strong effects', 'Like "How many pieces", for an ordinary, a strong and a very strong effect. Older rolled model only.'),
-    ('effects', 'power_mult', _R, 'POWER_MULT', 'triple', (0, 5),
-     'Strong effects bring costs', 'Timing, condition and cost chances are multiplied by this for an ordinary, a strong and a very strong effect.'),
-    ('effects', 'crazy', _R, 'CRAZY', 'number', (0, 1),
-     'Crazy-strong cards', 'Share of cards that keep an effect stronger than real cards allow.'),
-    ('effects', 'stat_jitter', _R, 'STAT_JITTER', 'int', (0, 3000),
-     'ATK changes vary by', 'Rolled ATK/DEF changes move this much up or down (steps of 100).'),
-    ('effects', 'tilt', _R, 'TILT', 'number', (-10, 10),
-     'Amounts lean low', 'How strongly amounts (damage, LP, ATK...) lean to the low end: -3 makes the lowest about 20 times likelier than the highest; 0 makes all equal.'),
-    ('effects', 'tilt_per_condition', _R, 'TILT_PER_CONDITION', 'number', (-5, 5),
-     'Each condition raises amounts', 'Each condition on an effect moves its amounts this much toward the high end.'),
-    ('effects', 'genre_cap', _R, 'GENRE_CAP', 'int', (1, 12),
-     'Most effect categories per card', 'A card shows at most this many effect category icons (destroy, draw, burn...).'),
-    ('effects', 'equip_only', _R, 'EQUIP_ONLY', 'number', (0, 1),
-     'Equip Spells name what they equip to', 'Share of rolled Equip Spells that only equip to some monsters.'),
-    ('effects', 'win_min_conditions', _R, 'WIN_MIN_CONDITIONS', 'int', (1, 4),
-     'Conditions an instant win needs', 'A "you win the Duel" effect needs at least this many conditions.'),
-    ('effects', 'tiers', _R, 'TIERS', 'tiers', ('common', 'uncommon', 'rare', 'very rare'),
-     'Block rarity tiers', 'The weight of each rarity tier of the hand-made blocks.'),
-    ('effects', 'unique_tier', _R, 'UNIQUE_TIER', 'number', (0, 10),
-     'Unique mechanics', 'The weight of each unique mechanic (Exodia-like sets, countdowns...). The game: about 1 card in 50.'),
-    ('effects', 'families', _R, 'FAMILY_FACTORS', 'factors', None,
-     'Effect families', 'How much likelier blocks of a family are (burn, draw, negate...). 1: the game, 0.5: half as often.'),
-    ('effects', 'durations', _R, 'STAT_DURATION_WEIGHTS', 'durations', None,
-     'How long ATK/DEF changes last', 'Weights for until the End Phase, until the end of the opponent\'s turn, until the end of the Battle Phase, permanently.'),
-    ('effects', 'coin', _R, 'COIN_TAILS', 'coin', None,
-     'Coin tosses and calls', 'What a lost toss or a wrong call does (weights), and the damage it deals.'),
-    ('blocks', 'blocks', _R, 'BLOCK_FACTORS', 'blocks', None,
-     'Blocks on, off and how often', 'Per block: how much likelier it is (2: twice as often, 0.5: half). 0 turns it off: never rolled or dealt, and no real-card layout that keeps it whole.'),
-    ('blocks', 'texts', _R, 'texts', 'texts', None,
-     'Block wording', 'New English text for a block. Keep its {placeholders}. Other languages show English for a changed clause unless the mod translates it (i18n/random/<lang>.json).'),
-    ('names', 'exclude', _R, 'NAME_POOLS', 'cards', None,
-     'Never use these names', 'Card IDs or exact names no randomized card is named after.'),
-    ('names', 'exclude_art', _R, 'ART_POOLS', 'cards', None,
-     'Never use this art', 'Card IDs or exact names whose picture no randomized card uses.'),
-    ('names', 'extra', _R, 'NAME_POOLS', 'cards', None,
-     'Also use these cards', 'Cards (also this mod\'s own) whose names and pictures randomized cards may use.'),
-    ('names', 'only', _R, 'NAME_POOLS', 'cards', None,
-     'Use only these cards', 'Names and art come only from these cards (and "Also use"), each kind keeping at least 10 cards.'),
-    ('names', 'art_matches_type', _R, 'ART_BY_RACE', 'bool', None,
-     'Monster art shows its Type', 'On: a monster\'s picture is a real monster of its Type. Off: any monster\'s.'),
-    ('dealer', 'real_cards', _R, 'DEAL_MODE', 'bool', None,
-     'Deal from real cards', 'On (the game): most cards are real cards\' layouts filled with shuffled real effect pieces. Off: every card is rolled from the blocks, so the Effects settings shape every card.'),
-    ('dealer', 'rolled_share', _R, 'ROLLED_SHARE', 'number', (0, 1),
-     'Rolled cards among dealt ones', 'Share of cards rolled from blocks instead of dealt, for variety.'),
-    ('dealer', 'whimsy', _R, 'WHIMSY', 'number', (0, 1),
-     'Twists on dealt effects', 'Chance a dealt effect gets one twist: an extra action, cost or condition, or one condition less.'),
-    ('dealer', 'whimsy_copy', _R, 'WHIMSY_COPY', 'number', (0, 1),
-     'Twists on copied effects', 'The same chance when the dealt effect came out as an exact copy of a real card\'s effect.'),
-    ('dealer', 'free_hand_summon', _R, 'FREE_HAND_SUMMON', 'number', (0, 1),
-     'Free hand Special Summons', 'Share of "Special Summon this card from your hand" effects left without a condition or cost.'),
-    ('dealer', 'hand_cost_share', _R, 'HAND_COST_SHARE', 'number', (0, 1),
-     'Hand Summons pay a cost', 'Of the requirements those effects get, the share that are costs (the rest are conditions).'),
+    (
+        'shapes',
+        'attributes',
+        _R,
+        'ATTR_WEIGHTS',
+        'attributes',
+        None,
+        'Attributes',
+        'How likely each Attribute is. 0: never.',
+    ),
+    (
+        'shapes',
+        'monster_kinds',
+        _R,
+        'MONSTER_KINDS',
+        'shares',
+        ('spirit', 'toon', 'union'),
+        'Spirit, Toon and Union Monsters',
+        'Share of Effect Monsters made as each kind (0.02 = 2%). 0 turns the kind off.',
+    ),
+    (
+        'shapes',
+        'type_match',
+        _R,
+        'TYPE_MATCH',
+        'number',
+        (0, 1),
+        'Monsters take the Type their effect names',
+        'A monster whose effect names a Type or Attribute ("add 1 Dragon monster") is that Type this often.',
+    ),
+    (
+        'effects',
+        'count_decay',
+        _R,
+        'COUNT_DECAY',
+        'decay',
+        ('conds', 'costs', 'acts', 'limits', 'others'),
+        'How many pieces an effect gets',
+        'Each extra piece is this many times as likely as one fewer (0.3: few, 0.9: many). Rolled cards.',
+    ),
+    (
+        'effects',
+        'max_pieces',
+        _R,
+        'EFFECT_CAPS',
+        'caps',
+        ('conds', 'costs', 'acts', 'limits', 'others'),
+        'Most pieces in one effect',
+        'Conditions, costs, actions, restrictions and others (coins, dice, upkeep). Rolled cards.',
+    ),
+    (
+        'effects',
+        'effect_chance',
+        _R,
+        'EFFECT_CHANCE',
+        'shares',
+        ('m_fusion', 'm_ritual', 's_ritual'),
+        'Chance of an effect',
+        'How often Fusion and Ritual Monsters have an effect, and Ritual Spells an extra one. Rolled cards.',
+    ),
+    (
+        'effects',
+        'structure',
+        _R,
+        'STRUCTURE',
+        'structure',
+        ('always_on', 'timing', 'state', 'aura_state', 'cost'),
+        'Effect layout per card frame',
+        'How often an effect is always-on, has a timing, a condition, (always-on) a condition, a cost. Rolled cards; the game\'s values come from real cards.',
+    ),
+    (
+        'effects',
+        'power_decay',
+        _R,
+        'POWER_DECAY',
+        'triples',
+        ('conds', 'costs'),
+        'Costs and conditions on strong effects',
+        'Like "How many pieces", for an ordinary, a strong and a very strong effect. Older rolled model only.',
+    ),
+    (
+        'effects',
+        'power_mult',
+        _R,
+        'POWER_MULT',
+        'triple',
+        (0, 5),
+        'Strong effects bring costs',
+        'Timing, condition and cost chances are multiplied by this for an ordinary, a strong and a very strong effect.',
+    ),
+    (
+        'effects',
+        'crazy',
+        _R,
+        'CRAZY',
+        'number',
+        (0, 1),
+        'Crazy-strong cards',
+        'Share of cards that keep an effect stronger than real cards allow.',
+    ),
+    (
+        'effects',
+        'stat_jitter',
+        _R,
+        'STAT_JITTER',
+        'int',
+        (0, 3000),
+        'ATK changes vary by',
+        'Rolled ATK/DEF changes move this much up or down (steps of 100).',
+    ),
+    (
+        'effects',
+        'tilt',
+        _R,
+        'TILT',
+        'number',
+        (-10, 10),
+        'Amounts lean low',
+        'How strongly amounts (damage, LP, ATK...) lean to the low end: -3 makes the lowest about 20 times likelier than the highest; 0 makes all equal.',
+    ),
+    (
+        'effects',
+        'tilt_per_condition',
+        _R,
+        'TILT_PER_CONDITION',
+        'number',
+        (-5, 5),
+        'Each condition raises amounts',
+        'Each condition on an effect moves its amounts this much toward the high end.',
+    ),
+    (
+        'effects',
+        'genre_cap',
+        _R,
+        'GENRE_CAP',
+        'int',
+        (1, 12),
+        'Most effect categories per card',
+        'A card shows at most this many effect category icons (destroy, draw, burn...).',
+    ),
+    (
+        'effects',
+        'equip_only',
+        _R,
+        'EQUIP_ONLY',
+        'number',
+        (0, 1),
+        'Equip Spells name what they equip to',
+        'Share of rolled Equip Spells that only equip to some monsters.',
+    ),
+    (
+        'effects',
+        'win_min_conditions',
+        _R,
+        'WIN_MIN_CONDITIONS',
+        'int',
+        (1, 4),
+        'Conditions an instant win needs',
+        'A "you win the Duel" effect needs at least this many conditions.',
+    ),
+    (
+        'effects',
+        'tiers',
+        _R,
+        'TIERS',
+        'tiers',
+        ('common', 'uncommon', 'rare', 'very rare'),
+        'Block rarity tiers',
+        'The weight of each rarity tier of the hand-made blocks.',
+    ),
+    (
+        'effects',
+        'unique_tier',
+        _R,
+        'UNIQUE_TIER',
+        'number',
+        (0, 10),
+        'Unique mechanics',
+        'The weight of each unique mechanic (Exodia-like sets, countdowns...). The game: about 1 card in 50.',
+    ),
+    (
+        'effects',
+        'families',
+        _R,
+        'FAMILY_FACTORS',
+        'factors',
+        None,
+        'Effect families',
+        'How much likelier blocks of a family are (burn, draw, negate...). 1: the game, 0.5: half as often.',
+    ),
+    (
+        'effects',
+        'durations',
+        _R,
+        'STAT_DURATION_WEIGHTS',
+        'durations',
+        None,
+        'How long ATK/DEF changes last',
+        'Weights for until the End Phase, until the end of the opponent\'s turn, until the end of the Battle Phase, permanently.',
+    ),
+    (
+        'effects',
+        'coin',
+        _R,
+        'COIN_TAILS',
+        'coin',
+        None,
+        'Coin tosses and calls',
+        'What a lost toss or a wrong call does (weights), and the damage it deals.',
+    ),
+    (
+        'blocks',
+        'blocks',
+        _R,
+        'BLOCK_FACTORS',
+        'blocks',
+        None,
+        'Blocks on, off and how often',
+        'Per block: how much likelier it is (2: twice as often, 0.5: half). 0 turns it off: never rolled or dealt, and no real-card layout that keeps it whole.',
+    ),
+    (
+        'blocks',
+        'texts',
+        _R,
+        'texts',
+        'texts',
+        None,
+        'Block wording',
+        'New English text for a block. Keep its {placeholders}. Other languages show English for a changed clause unless the mod translates it (i18n/random/<lang>.json).',
+    ),
+    (
+        'names',
+        'exclude',
+        _R,
+        'NAME_POOLS',
+        'cards',
+        None,
+        'Never use these names',
+        'Card IDs or exact names no randomized card is named after.',
+    ),
+    (
+        'names',
+        'exclude_art',
+        _R,
+        'ART_POOLS',
+        'cards',
+        None,
+        'Never use this art',
+        'Card IDs or exact names whose picture no randomized card uses.',
+    ),
+    (
+        'names',
+        'extra',
+        _R,
+        'NAME_POOLS',
+        'cards',
+        None,
+        'Also use these cards',
+        'Cards (also this mod\'s own) whose names and pictures randomized cards may use.',
+    ),
+    (
+        'names',
+        'only',
+        _R,
+        'NAME_POOLS',
+        'cards',
+        None,
+        'Use only these cards',
+        'Names and art come only from these cards (and "Also use"), each kind keeping at least 10 cards.',
+    ),
+    (
+        'names',
+        'art_matches_type',
+        _R,
+        'ART_BY_RACE',
+        'bool',
+        None,
+        'Monster art shows its Type',
+        'On: a monster\'s picture is a real monster of its Type. Off: any monster\'s.',
+    ),
+    (
+        'dealer',
+        'real_cards',
+        _R,
+        'DEAL_MODE',
+        'bool',
+        None,
+        'Deal from real cards',
+        'On (the game): most cards are real cards\' layouts filled with shuffled real effect pieces. Off: every card is rolled from the blocks, so the Effects settings shape every card.',
+    ),
+    (
+        'dealer',
+        'rolled_share',
+        _R,
+        'ROLLED_SHARE',
+        'number',
+        (0, 1),
+        'Rolled cards among dealt ones',
+        'Share of cards rolled from blocks instead of dealt, for variety.',
+    ),
+    (
+        'dealer',
+        'whimsy',
+        _R,
+        'WHIMSY',
+        'number',
+        (0, 1),
+        'Twists on dealt effects',
+        'Chance a dealt effect gets one twist: an extra action, cost or condition, or one condition less.',
+    ),
+    (
+        'dealer',
+        'whimsy_copy',
+        _R,
+        'WHIMSY_COPY',
+        'number',
+        (0, 1),
+        'Twists on copied effects',
+        'The same chance when the dealt effect came out as an exact copy of a real card\'s effect.',
+    ),
+    (
+        'dealer',
+        'free_hand_summon',
+        _R,
+        'FREE_HAND_SUMMON',
+        'number',
+        (0, 1),
+        'Free hand Special Summons',
+        'Share of "Special Summon this card from your hand" effects left without a condition or cost.',
+    ),
+    (
+        'dealer',
+        'hand_cost_share',
+        _R,
+        'HAND_COST_SHARE',
+        'number',
+        (0, 1),
+        'Hand Summons pay a cost',
+        'Of the requirements those effects get, the share that are costs (the rest are conditions).',
+    ),
 ]
 KNOB = {(s, k): row for row in KNOBS for s, k in [row[:2]]}
-SLOT_NAMES = {'m_none': 'Normal Monster', 'm_main': 'Effect Monster', 'm_fusion': 'Fusion Monster', 'm_ritual': 'Ritual Monster',
-              's_normal': 'Normal Spell', 's_quick': 'Quick-Play Spell', 's_cont': 'Continuous Spell', 's_equip': 'Equip Spell',
-              's_field': 'Field Spell', 's_ritual': 'Ritual Spell', 't_normal': 'Normal Trap', 't_cont': 'Continuous Trap',
-              't_counter': 'Counter Trap'}
-PIECES = {'conds': 'Conditions and timings', 'costs': 'Costs', 'acts': 'Actions', 'limits': 'Restrictions', 'others': 'Coins, dice and upkeep'}
+SLOT_NAMES = {
+    'm_none': 'Normal Monster',
+    'm_main': 'Effect Monster',
+    'm_fusion': 'Fusion Monster',
+    'm_ritual': 'Ritual Monster',
+    's_normal': 'Normal Spell',
+    's_quick': 'Quick-Play Spell',
+    's_cont': 'Continuous Spell',
+    's_equip': 'Equip Spell',
+    's_field': 'Field Spell',
+    's_ritual': 'Ritual Spell',
+    't_normal': 'Normal Trap',
+    't_cont': 'Continuous Trap',
+    't_counter': 'Counter Trap',
+}
+PIECES = {
+    'conds': 'Conditions and timings',
+    'costs': 'Costs',
+    'acts': 'Actions',
+    'limits': 'Restrictions',
+    'others': 'Coins, dice and upkeep',
+}
 TAILS = ('none', 'damage', 'skip_turn', 'mill_opp_gy')
 LEVEL_FRAMES = ('normal', 'effect', 'fusion', 'ritual')
 MAX_WEIGHT = 1e6
@@ -135,6 +482,7 @@ MAX_WEIGHT = 1e6
 
 def _report(text):
     import mod_hooks
+
     if text not in problems:
         problems.append(text)
     if text not in mod_hooks.problems:
@@ -166,6 +514,7 @@ def _keyed(value, keys, lo, hi, integer=False):
 def _check(section, key, value):
     """The cleaned value of one setting, or ValueError."""
     import randomizer as R
+
     _, _, _, _, kind, bounds, _, _ = KNOB[section, key]
     if kind in ('number', 'int'):
         return _number(value, bounds[0], bounds[1], kind == 'int')
@@ -178,7 +527,7 @@ def _check(section, key, value):
     if kind == 'shares':
         return _keyed(value, bounds, 0, 1)
     if kind == 'decay':
-        return _keyed(value, bounds, 0, .95)
+        return _keyed(value, bounds, 0, 0.95)
     if kind == 'caps':
         out = _keyed(value, bounds, 0, 5, True)
         if out.get('acts', 1) < 1:
@@ -207,7 +556,7 @@ def _check(section, key, value):
                 raise ValueError(f'"{k}" is not one of {", ".join(bounds)}')
             if not isinstance(v, list) or len(v) != 3:
                 raise ValueError(f'{k} must be a list of 3 numbers')
-            out[k] = [_number(x, 0, .95) for x in v]
+            out[k] = [_number(x, 0, 0.95) for x in v]
         return out
     if kind == 'levels':
         if not isinstance(value, dict):
@@ -230,7 +579,9 @@ def _check(section, key, value):
         out = {}
         for slot, rates in value.items():
             if slot not in R.STRUCTURE:
-                raise ValueError(f'"{slot}" is not a card frame the randomizer knows ({", ".join(sorted(R.STRUCTURE))})')
+                raise ValueError(
+                    f'"{slot}" is not a card frame the randomizer knows ({", ".join(sorted(R.STRUCTURE))})'
+                )
             out[slot] = _keyed(rates, bounds, 0, 1)
         return out
     if kind == 'coin':
@@ -272,7 +623,9 @@ def _check(section, key, value):
                 raise ValueError(f'{k}: the text must be 1-400 characters')
             extra = set(re.findall(r'\{\w+\}', text)) - set(re.findall(r'\{\w+\}', meta[field]))
             if extra:
-                raise ValueError(f'{k}: {", ".join(sorted(extra))} is not a placeholder of this block (it has {", ".join(sorted(set(re.findall(r"{\w+}", meta[field])))) or "none"})')
+                raise ValueError(
+                    f'{k}: {", ".join(sorted(extra))} is not a placeholder of this block (it has {", ".join(sorted(set(re.findall(r"{\w+}", meta[field])))) or "none"})'
+                )
             out[k] = text.strip()
         return out
     if kind == 'cards':
@@ -306,11 +659,20 @@ def _all_cards():
                     cid = int(r['id'])
                 except (KeyError, TypeError, ValueError):
                     continue
-                kind = 'spell' if r.get('type') == 'Spell Card' else 'trap' if r.get('type') == 'Trap Card' else 'monster'
+                kind = (
+                    'spell' if r.get('type') == 'Spell Card' else 'trap' if r.get('type') == 'Trap Card' else 'monster'
+                )
                 if 'Token' in str(r.get('type', '')):
                     continue
-                _CARDS[cid] = dict(id=cid, name=str(r.get('name', '')), desc=str(r.get('desc', '')), type=str(r.get('type', '')),
-                                   race=str(r.get('race', '')), attribute=str(r.get('attribute', '')), kind=kind)
+                _CARDS[cid] = dict(
+                    id=cid,
+                    name=str(r.get('name', '')),
+                    desc=str(r.get('desc', '')),
+                    type=str(r.get('type', '')),
+                    race=str(r.get('race', '')),
+                    attribute=str(r.get('attribute', '')),
+                    kind=kind,
+                )
     return _CARDS
 
 
@@ -329,6 +691,7 @@ def _card(ref):
 def _entries():
     try:
         import mod_hooks
+
         path = ROOT / 'mods/randomizer.json'
         return json.loads(path.read_text(encoding='utf8')) if path.exists() and mod_hooks.enabled() else []
     except (OSError, ValueError) as error:
@@ -364,7 +727,9 @@ def data():
             if section.startswith('_'):
                 continue
             if section not in dict(SECTIONS):
-                _report(f'{mod}: randomizer.json has the unknown section "{section}" ({", ".join(s for s, _ in SECTIONS)}).')
+                _report(
+                    f'{mod}: randomizer.json has the unknown section "{section}" ({", ".join(s for s, _ in SECTIONS)}).'
+                )
                 continue
             if not isinstance(values, dict):
                 _report(f'{mod}: randomizer.json "{section}" must be an object.')
@@ -373,7 +738,9 @@ def data():
                 if key.startswith('_'):
                     continue
                 if (section, key) not in KNOB:
-                    _report(f'{mod}: randomizer.json "{section}" has the unknown setting "{key}" (the game keeps its own).')
+                    _report(
+                        f'{mod}: randomizer.json "{section}" has the unknown setting "{key}" (the game keeps its own).'
+                    )
                     continue
                 try:
                     _merge(_data, section, key, _check(section, key, value))
@@ -452,11 +819,15 @@ def _apply(R, undo):
         pairs = Counter({p: w * fr.get(p[0], 0) * fa.get(p[1], 0) for p, w in R.PAIR_WEIGHTS.items()})
         pairs = Counter({p: w for p, w in pairs.items() if w > 0})
         if not pairs:
-            raise ValueError('shapes.types / attributes: no Type and Attribute pair is left (real monsters pair them, e.g. no WATER Fiends)')
+            raise ValueError(
+                'shapes.types / attributes: no Type and Attribute pair is left (real monsters pair them, e.g. no WATER Fiends)'
+            )
         undo.set(R, 'RACE_WEIGHTS', Counter({k: w for k, w in races.items() if w > 0}))
         undo.set(R, 'ATTR_WEIGHTS', Counter({k: w for k, w in attrs.items() if w > 0}))
         undo.set(R, 'PAIR_WEIGHTS', pairs)
-        undo.set(R, 'MATERIAL_RACES', {r: w for r, w in R.MATERIAL_RACES.items() if races.get(r, 0) > 0} or R.MATERIAL_RACES)
+        undo.set(
+            R, 'MATERIAL_RACES', {r: w for r, w in R.MATERIAL_RACES.items() if races.get(r, 0) > 0} or R.MATERIAL_RACES
+        )
         undo.set(R, 'PAIR_PICK', True)
     if 'effect_chance' in effects:
         undo.set(R, 'EFFECT_CHANCE_MOD', dict(effects['effect_chance']))
@@ -520,8 +891,14 @@ def _names(R, undo, names):
         have = {c['id'] for c in group}
         rows = [c for c in group if c['id'] not in off and (not only or c['id'] in only)]
         rows += [dict(c) for c in extra if c['kind'] == kind and c['id'] not in have and c['id'] not in off]
-        rows += [dict(c) for c in (cards[i] for i in only if i in cards) if c['kind'] == kind and c['id'] not in have
-                 and c['id'] not in off and c['id'] not in {x['id'] for x in rows}]
+        rows += [
+            dict(c)
+            for c in (cards[i] for i in only if i in cards)
+            if c['kind'] == kind
+            and c['id'] not in have
+            and c['id'] not in off
+            and c['id'] not in {x['id'] for x in rows}
+        ]
         return rows
 
     for kind, group in groups.items():
@@ -531,7 +908,9 @@ def _names(R, undo, names):
         n, a = pool(kind, group, no_name), pool(kind, group, no_art)
         for label, rows, target in (('names', n, name_pools), ('art', a, art_pools)):
             if len(rows) < 10:
-                _report(f'Randomizer mods: only {len(rows)} {kind} cards are left for {label} (at least 10 are needed), so the game\'s {kind} {label} are kept.')
+                _report(
+                    f'Randomizer mods: only {len(rows)} {kind} cards are left for {label} (at least 10 are needed), so the game\'s {kind} {label} are kept.'
+                )
             elif [c['id'] for c in rows] != [c['id'] for c in group]:
                 target[id(group)] = rows
     art_monsters = art_pools.get(id(R.MONSTERS))
@@ -562,10 +941,12 @@ def install_randomizer(R):
         _clear_caches(R)
         # A test batch: settings that leave a card frame nothing to roll fail here, not in a player's run.
         R.make_cards(20261209, [(None, None)] * 12 + [('monster', 'effect'), ('spell', None), ('trap', None)])
-    except Exception as error:   # noqa: BLE001 - any failure undoes every setting
+    except Exception as error:  # noqa: BLE001 - any failure undoes every setting
         undo.run()
-        _report(f'Randomizer mods: these settings together stop the randomizer from making cards ({type(error).__name__}: {error}), '
-                'so it uses the game\'s settings.')
+        _report(
+            f'Randomizer mods: these settings together stop the randomizer from making cards ({type(error).__name__}: {error}), '
+            'so it uses the game\'s settings.'
+        )
     finally:
         _clear_caches(R)
 
@@ -595,6 +976,7 @@ def catalogue():
     """Every setting with its label, help, bounds and the game's value, the blocks with how often real cards use them,
     for the Maker's Randomizer pages."""
     import randomizer as R, random_cards as C
+
     mods = {_R: R, _C: C}
     knobs = []
     for section, key, module, name, kind, bounds, label, help_text in KNOBS:
@@ -636,7 +1018,17 @@ def catalogue():
     # Per block: [category, pieces in the real-card deal, rolled by the generator in some frame].
     dealt = Counter(q['k'] for bag in ((R.DECK or {}).get('bags') or {}).values() for q in bag)
     rolled = {k for cat in R.CATEGORIES for slot in SLOT_NAMES for k in R._find_candidates(cat, slot)}
-    blocks = {k: [cat, dealt.get(k, 0), int(k in rolled)] for cat, table in R.CATEGORIES.items() for k in table
-              if dealt.get(k) or k in rolled}
-    return dict(sections=[dict(id=s, title=t) for s, t in SECTIONS], knobs=knobs, blocks=blocks, slots=SLOT_NAMES, pieces=PIECES,
-                durations={k: v.strip() or 'permanently' for k, v in R.STAT_DURATIONS.items()})
+    blocks = {
+        k: [cat, dealt.get(k, 0), int(k in rolled)]
+        for cat, table in R.CATEGORIES.items()
+        for k in table
+        if dealt.get(k) or k in rolled
+    }
+    return dict(
+        sections=[dict(id=s, title=t) for s, t in SECTIONS],
+        knobs=knobs,
+        blocks=blocks,
+        slots=SLOT_NAMES,
+        pieces=PIECES,
+        durations={k: v.strip() or 'permanently' for k, v in R.STAT_DURATIONS.items()},
+    )

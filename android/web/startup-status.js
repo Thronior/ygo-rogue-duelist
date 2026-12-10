@@ -1,6 +1,6 @@
 (() => {
   let failed = false;
-  window.startupFailed = (message) => {
+  window.startupFailed = message => {
     if (failed || !document.querySelector('.loading')) return;
     failed = true;
     const status = document.querySelector('#loading-status');
@@ -13,10 +13,10 @@
       section.append(button);
     }
   };
-  addEventListener('error', (e) => {
+  addEventListener('error', e => {
     if (document.querySelector('.loading')) window.startupFailed(e.message || 'A required game file could not load.');
   });
-  addEventListener('unhandledrejection', (e) => {
+  addEventListener('unhandledrejection', e => {
     if (document.querySelector('.loading')) window.startupFailed(e.reason?.message || 'Connection interrupted.');
   });
   setTimeout(() => {

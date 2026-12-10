@@ -1,8 +1,8 @@
 // Bounty List objective banner, shown above the deck editor in solo (mobile.js) and Tag (tag-ui.js).
-const esc = (s) =>
+const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 export function bountyBanner(r) {
   if (!r?.artifacts?.includes('bounty_list') || !r.bounty_objective) return '';

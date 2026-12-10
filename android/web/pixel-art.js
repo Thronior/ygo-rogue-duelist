@@ -19,7 +19,7 @@ const BLOCK = 2,
 // Card pictures in the deck editor (solo, Tag and Draft share .draft-card-scroll) are left smooth.
 const SMOOTH = '.draft-card-scroll';
 const SIZES = [
-  6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 640,
+  6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 640
 ];
 let on = false,
   mutations = null,
@@ -33,10 +33,10 @@ const cache = new Map(),
   videos = new Map();
 // Pictures already drawn as pixel art (assets/icons/pixel) are left alone, and so are the language flags
 // (assets/i18n/flags, user 2026-11-19: flags stay smooth everywhere).
-const skip = (src) => !src || ours.has(src) || /\/pixel\/|\/flags\//.test(src);
-const bucket = (px) => SIZES.find((s) => s >= px) || SIZES.at(-1);
-const blockFor = (box) => (Math.max(box.width, box.height) <= 48 ? ICON_BLOCK : BLOCK);
-const urlsIn = (text) => [...String(text).matchAll(/url\((['"]?)([^'")]+)\1\)/g)].map((m) => m[2]);
+const skip = src => !src || ours.has(src) || /\/pixel\/|\/flags\//.test(src);
+const bucket = px => SIZES.find(s => s >= px) || SIZES.at(-1);
+const blockFor = box => (Math.max(box.width, box.height) <= 48 ? ICON_BLOCK : BLOCK);
+const urlsIn = text => [...String(text).matchAll(/url\((['"]?)([^'")]+)\1\)/g)].map(m => m[2]);
 function remember(key, url) {
   cache.set(key, url);
   ours.set(url, key.slice(0, key.lastIndexOf('|')));
@@ -49,9 +49,9 @@ function remember(key, url) {
     }
   }
 }
-const encode = (canvas) =>
+const encode = canvas =>
   new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(URL.createObjectURL(blob)) : reject(Error('encode'))), 'image/png')
+    canvas.toBlob(blob => (blob ? resolve(URL.createObjectURL(blob)) : reject(Error('encode'))), 'image/png')
   );
 async function shrink(src, box) {
   const image = new Image();
@@ -95,7 +95,7 @@ async function shrink(src, box) {
   image.removeAttribute('src');
   return { url: await encode(canvas), w };
 }
-const sizeOf = (box) => bucket(Math.max(box.width, box.height) / blockFor(box));
+const sizeOf = box => bucket(Math.max(box.width, box.height) / blockFor(box));
 function request(src, box) {
   const key = src + '|' + sizeOf(box);
   if (cache.has(key)) return Promise.resolve(cache.get(key));
@@ -117,7 +117,7 @@ function request(src, box) {
 // animation frame (measured 2026-11-12: starting them at once added long tasks during duel animations).
 const idle = globalThis.requestIdleCallback
   ? (fn, timeout = 700) => requestIdleCallback(fn, { timeout })
-  : (fn) => setTimeout(fn, 16);
+  : fn => setTimeout(fn, 16);
 let waiting = false;
 function pump() {
   if (waiting || running >= 2 || !queue.length) return;
@@ -159,7 +159,7 @@ function setStyle(el, from, url) {
 function styleSources(el) {
   return urlsIn(el.getAttribute('style') || '')
     .map(originalOf)
-    .filter((src) => !skip(src));
+    .filter(src => !skip(src));
 }
 
 // <img> pictures are swapped by one stylesheet rule per source, img[src="…"]{content:url(small copy)}. The duel re-creates
@@ -179,7 +179,7 @@ function sheet() {
   }
   return swapSheet;
 }
-const quote = (s) => s.replace(/["\\]/g, '\\$&');
+const quote = s => s.replace(/["\\]/g, '\\$&');
 function addRule(src, url, size) {
   if (!on) return;
   const rule = rules.get(src);
@@ -206,9 +206,9 @@ function addRule(src, url, size) {
 // clear, so a thin stroke becomes a run of solid pixels instead of a grey blur.
 const icons = new Map(),
   iconSeen = new Map();
-const shapeOf = (svg) => (svg.getAttribute('viewBox') || '') + '|' + svg.innerHTML;
+const shapeOf = svg => (svg.getAttribute('viewBox') || '') + '|' + svg.innerHTML;
 // Single-colour icons use currentColor and no other colour, so their shape can be a mask over the element's colour.
-const singleColour = (svg) => {
+const singleColour = svg => {
   const m = svg.outerHTML;
   return (
     /currentColor/i.test(m) &&
@@ -267,12 +267,12 @@ function measureIcon(svg, box) {
     task = new Promise((resolve, reject) => {
       queue.push({ run: () => rasterIcon(svg, box, cs, w, h), resolve, reject });
       pump();
-    }).then((url) => ({ mask, url }));
+    }).then(url => ({ mask, url }));
     icons.set(key, task);
     task.catch(() => icons.delete(key));
   }
   task.then(
-    (icon) => {
+    icon => {
       iconSeen.set(shape, icon);
       applyIcon(svg, icon);
     },
@@ -307,7 +307,7 @@ function listSheetRules() {
       for (const prop of ['background-image', 'mask-image', '-webkit-mask-image']) {
         const value = rule.style.getPropertyValue(prop);
         if (!value.includes('url(')) continue;
-        const srcs = urlsIn(value).filter((u) => !u.startsWith('blob:') && !skip(u));
+        const srcs = urlsIn(value).filter(u => !u.startsWith('blob:') && !skip(u));
         if (!srcs.length) continue;
         const probe = selector.replace(DYNAMIC, '');
         sheetRules.push({
@@ -316,8 +316,8 @@ function listSheetRules() {
           media,
           prop,
           value,
-          srcs: srcs.map((u) => new URL(u, base).href),
-          important: rule.style.getPropertyPriority(prop),
+          srcs: srcs.map(u => new URL(u, base).href),
+          important: rule.style.getPropertyPriority(prop)
         });
       }
     }
@@ -346,11 +346,11 @@ function checkSheetRules() {
     const box = el.getBoundingClientRect();
     if (box.width < MIN_BOX && box.height < MIN_BOX) continue;
     rule.done = true;
-    Promise.all(rule.srcs.map((src) => request(src, box))).then(
-      (urls) => {
+    Promise.all(rule.srcs.map(src => request(src, box))).then(
+      urls => {
         if (!on) return;
         let value = rule.value;
-        urlsIn(rule.value).forEach((u) => {
+        urlsIn(rule.value).forEach(u => {
           const i = rule.srcs.indexOf(new URL(u, location.href).href);
           if (i >= 0) value = value.split(u).join(urls[i]);
         });
@@ -410,22 +410,22 @@ function measured(el, box) {
       rule = rules.get(src);
     if (!rule || size * 1.4 < rule.size)
       request(src, box).then(
-        (url) => addRule(src, url, size),
+        url => addRule(src, url, size),
         () => {}
       );
     else if (size > rule.size * 1.4) {
       el.dataset.pixOrig = src;
       request(src, box).then(
-        (url) => setImage(el, url),
+        url => setImage(el, url),
         () => {}
       );
     }
     return;
   }
   for (const src of styleSources(el)) {
-    const current = urlsIn(el.getAttribute('style')).find((u) => originalOf(u) === src);
+    const current = urlsIn(el.getAttribute('style')).find(u => originalOf(u) === src);
     request(src, box).then(
-      (url) => setStyle(el, current, url),
+      url => setStyle(el, current, url),
       () => {}
     );
   }
@@ -473,7 +473,7 @@ function pixelVideo(video) {
     layout = { p, v };
     draw(true);
   };
-  const draw = (force) => {
+  const draw = force => {
     if (stopped || video.readyState < 2 || !layout || !video.videoWidth) return;
     const now = performance.now();
     if (!force && now - last < 1000 / VIDEO_FPS) return;
@@ -570,7 +570,7 @@ export function setPixelArt(enable) {
   on = enable;
   if (on) {
     visible = new IntersectionObserver(
-      (entries) => {
+      entries => {
         for (const e of entries) {
           if (!e.isIntersecting) continue;
           visible.unobserve(e.target);
@@ -602,6 +602,6 @@ globalThis.pixelArt = {
     pending: pending.size,
     videos: videos.size,
     icons: icons.size,
-    sheetRules: sheetRules?.filter((r) => r.done).length ?? 0,
-  }),
+    sheetRules: sheetRules?.filter(r => r.done).length ?? 0
+  })
 };

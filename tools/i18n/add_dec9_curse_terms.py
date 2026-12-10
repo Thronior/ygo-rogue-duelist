@@ -4,6 +4,7 @@
 "Ojama Token" uses each language's card name (data/i18n/cards, 29843092), and the Summon, Tribute, Phase and draw terms
 the language's card texts use. After this, run tools/i18n/build_bundles.py. Existing translations are never overwritten.
 Re-running changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -18,8 +19,28 @@ OJAMA = 'During each of your Standby Phases: Special Summon 1 "Ojama Token" (Bea
 OJAMA_AMP = 'During each of your Standby Phases: Special Summon 3 "Ojama Tokens" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 1000 damage.'
 
 TERMS = {
-    'Ashen Droll': ('Aschen-Droll', 'Droll de Ceniza', 'Droll Cendré', 'Droll Cinereo', 'Droll de Cinzas', '灰流ドロール', '잿빛 드롤', '灰烬封锁鸟', 'درول الرماد'),
-    'Ojamagic': ('Ojamagie', 'Ojamagia', 'Ojamagie', 'Ojamagia', 'Ojamagia', 'おジャマジック', '방해꾼 매직', '扰乱魔法', 'أوجاماجيك'),
+    'Ashen Droll': (
+        'Aschen-Droll',
+        'Droll de Ceniza',
+        'Droll Cendré',
+        'Droll Cinereo',
+        'Droll de Cinzas',
+        '灰流ドロール',
+        '잿빛 드롤',
+        '灰烬封锁鸟',
+        'درول الرماد',
+    ),
+    'Ojamagic': (
+        'Ojamagie',
+        'Ojamagia',
+        'Ojamagie',
+        'Ojamagia',
+        'Ojamagia',
+        'おジャマジック',
+        '방해꾼 매직',
+        '扰乱魔法',
+        'أوجاماجيك',
+    ),
     ASHEN: (
         'Du kannst keine Karten aus deinem Deck auf deine Hand nehmen, außer indem du sie ziehst.',
         'No puedes añadir cartas de tu Deck a tu mano, excepto robándolas.',
@@ -29,7 +50,8 @@ TERMS = {
         '自分はドロー以外の方法でデッキからカードを手札に加える事ができない。',
         '자신은 드로우 이외의 방법으로 덱에서 카드를 패에 넣을 수 없다.',
         '自己不能用抽卡以外的方法从卡组把卡加入手卡。',
-        'لا يمكنك إضافة بطاقات من مجموعتك إلى يدك، إلا بسحبها.'),
+        'لا يمكنك إضافة بطاقات من مجموعتك إلى يدك، إلا بسحبها.',
+    ),
     ASHEN_AMP: (
         'Du kannst keine Karten auf deine Hand nehmen, außer indem du sie ziehst, und du kannst keine Karten ziehen, außer deinem normalen Ziehen (1 Karte) in deiner Draw Phase.',
         'No puedes añadir cartas a tu mano, excepto robándolas, y no puedes robar cartas, excepto tu robo normal (1 carta) en tu Draw Phase.',
@@ -39,7 +61,8 @@ TERMS = {
         '自分はドロー以外の方法でカードを手札に加える事ができず、自分のドローフェイズの通常のドロー（１枚）以外でカードをドローできない。',
         '자신은 드로우 이외의 방법으로 카드를 패에 넣을 수 없으며, 자신 드로우 페이즈의 통상 드로우(1장) 이외에는 카드를 드로우할 수 없다.',
         '自己不能用抽卡以外的方法把卡加入手卡，自己的抽卡阶段的通常抽卡（1张）以外不能抽卡。',
-        'لا يمكنك إضافة بطاقات إلى يدك، إلا بسحبها، ولا يمكنك سحب بطاقات، إلا سحبك العادي (بطاقة واحدة) في مرحلة السحب الخاصة بك.'),
+        'لا يمكنك إضافة بطاقات إلى يدك، إلا بسحبها، ولا يمكنك سحب بطاقات، إلا سحبك العادي (بطاقة واحدة) في مرحلة السحب الخاصة بك.',
+    ),
     OJAMA: (
         'Während jeder deiner Standby Phasen: Beschwöre 1 „Ojama-Spielmarke“ (Ungeheuer/LICHT/Stufe 2/ATK 0/DEF 1000) als Spezialbeschwörung in Verteidigungsposition auf deine Spielfeldseite. Sie kann nicht als Tribut für eine Tributbeschwörung verwendet werden. Jedes Mal, wenn eine dieser Spielmarken das Spielfeld verlässt, erhält ihr Beherrscher 500 Schaden.',
         'Durante cada una de tus Standby Phases: Invoca de Modo Especial 1 "Ficha de Ojama" (Bestia/LUZ/Nivel 2/ATK 0/DEF 1000) en tu Campo en Posición de Defensa. No puede ser usada como Sacrificio para una Invocación por Sacrificio. Cada vez que una de estas Fichas deja el Campo, su controlador recibe 500 puntos de daño.',
@@ -49,7 +72,8 @@ TERMS = {
         '自分のスタンバイフェイズ毎に、「おジャマトークン」（獣族・光・星２・攻０/守１０００）１体を自分フィールドに守備表示で特殊召喚する。このトークンはアドバンス召喚のためにはリリースできない。このトークンがフィールドから離れる度に、このトークンのコントローラーは５００ダメージを受ける。',
         '자신 스탠바이 페이즈마다, "방해꾼 토큰"(야수족 / 빛 속성 / 레벨 2 / 공 0 / 수 1000) 1장을 자신 필드에 수비 표시로 특수 소환한다. 이 토큰은 어드밴스 소환을 위해서는 릴리스할 수 없다. 이 토큰이 필드에서 벗어날 때마다, 이 토큰의 컨트롤러는 500 데미지를 받는다.',
         '自己的每次准备阶段，把1只「扰乱衍生物」（兽族·光·2星·攻0/守1000）在自己场上守备表示特殊召唤。这个衍生物不能用于上级召唤的解放。每次这个衍生物从场上离开，这个衍生物的控制者受到500伤害。',
-        'خلال كل مرحلة استعداد خاصة بك: استدعِ استدعاءً خاصًا 1 "رمز أوجاما" (وحش/نور/المستوى 2/هجوم 0/دفاع 1000) إلى ملعبك في وضعية الدفاع. لا يمكن التضحية به من أجل استدعاء بالتضحية. في كل مرة يغادر فيها أحد هذه الرموز الملعب، يتلقى المتحكم به 500 ضرر.'),
+        'خلال كل مرحلة استعداد خاصة بك: استدعِ استدعاءً خاصًا 1 "رمز أوجاما" (وحش/نور/المستوى 2/هجوم 0/دفاع 1000) إلى ملعبك في وضعية الدفاع. لا يمكن التضحية به من أجل استدعاء بالتضحية. في كل مرة يغادر فيها أحد هذه الرموز الملعب، يتلقى المتحكم به 500 ضرر.',
+    ),
     OJAMA_AMP: (
         'Während jeder deiner Standby Phasen: Beschwöre 3 „Ojama-Spielmarken“ (Ungeheuer/LICHT/Stufe 2/ATK 0/DEF 1000) als Spezialbeschwörung in Verteidigungsposition auf deine Spielfeldseite. Sie können nicht als Tribut für eine Tributbeschwörung verwendet werden. Jedes Mal, wenn eine dieser Spielmarken das Spielfeld verlässt, erhält ihr Beherrscher 1000 Schaden.',
         'Durante cada una de tus Standby Phases: Invoca de Modo Especial 3 "Fichas de Ojama" (Bestia/LUZ/Nivel 2/ATK 0/DEF 1000) en tu Campo en Posición de Defensa. No pueden ser usadas como Sacrificio para una Invocación por Sacrificio. Cada vez que una de estas Fichas deja el Campo, su controlador recibe 1000 puntos de daño.',
@@ -59,7 +83,8 @@ TERMS = {
         '自分のスタンバイフェイズ毎に、「おジャマトークン」（獣族・光・星２・攻０/守１０００）３体を自分フィールドに守備表示で特殊召喚する。このトークンはアドバンス召喚のためにはリリースできない。このトークンがフィールドから離れる度に、このトークンのコントローラーは１０００ダメージを受ける。',
         '자신 스탠바이 페이즈마다, "방해꾼 토큰"(야수족 / 빛 속성 / 레벨 2 / 공 0 / 수 1000) 3장을 자신 필드에 수비 표시로 특수 소환한다. 이 토큰은 어드밴스 소환을 위해서는 릴리스할 수 없다. 이 토큰이 필드에서 벗어날 때마다, 이 토큰의 컨트롤러는 1000 데미지를 받는다.',
         '自己的每次准备阶段，把3只「扰乱衍生物」（兽族·光·2星·攻0/守1000）在自己场上守备表示特殊召唤。这些衍生物不能用于上级召唤的解放。每次这些衍生物从场上离开，那个衍生物的控制者受到1000伤害。',
-        'خلال كل مرحلة استعداد خاصة بك: استدعِ استدعاءً خاصًا 3 "رموز أوجاما" (وحش/نور/المستوى 2/هجوم 0/دفاع 1000) إلى ملعبك في وضعية الدفاع. لا يمكن التضحية بها من أجل استدعاء بالتضحية. في كل مرة يغادر فيها أحد هذه الرموز الملعب، يتلقى المتحكم به 1000 ضرر.'),
+        'خلال كل مرحلة استعداد خاصة بك: استدعِ استدعاءً خاصًا 3 "رموز أوجاما" (وحش/نور/المستوى 2/هجوم 0/دفاع 1000) إلى ملعبك في وضعية الدفاع. لا يمكن التضحية بها من أجل استدعاء بالتضحية. في كل مرة يغادر فيها أحد هذه الرموز الملعب، يتلقى المتحكم به 1000 ضرر.',
+    ),
 }
 assert all(len(v) == len(LANGS) for v in TERMS.values())
 

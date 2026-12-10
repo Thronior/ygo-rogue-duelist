@@ -3,28 +3,28 @@ import assert from 'node:assert/strict';
 import { DraftRegistry } from './collector.mjs';
 import cards from './collector-cards.json' with { type: 'json' };
 
-const sorted = (xs) => [...xs].sort((a, b) => a - b);
+const sorted = xs => [...xs].sort((a, b) => a - b);
 test('draft match reshuffles both decks each duel, without siding or changing cards', async () => {
   const values = new Map(),
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const registry = new DraftRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   const ids = cards
-    .filter((c) => c.data.type === 17)
+    .filter(c => c.data.type === 17)
     .slice(0, 40)
-    .map((c) => c.id);
+    .map(c => c.id);
   const original = { main: ids, side: [], extra: [] };
   for (let seat = 0; seat < 2; seat++)
     registry.data.players['p' + seat] = {
@@ -37,13 +37,13 @@ test('draft match reshuffles both decks each duel, without siding or changing ca
       wins: 0,
       status: 'alive',
       history: [],
-      room: null,
+      room: null
     };
   async function call(seat, action, body = {}, status = 200) {
     const response = await registry.fetch(
       new Request('https://test/draft/' + action, {
         method: 'POST',
-        body: JSON.stringify({ id: 'p' + seat, token: 'token' + seat, ...body }),
+        body: JSON.stringify({ id: 'p' + seat, token: 'token' + seat, ...body })
       })
     );
     const data = await response.json();

@@ -25,7 +25,7 @@ import { DRAG_START_PX } from './attack-drag.js';
 import { pageZoom } from './ui-zoom.js';
 
 const inside = (r, x, y) => !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-const centre = (r) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
+const centre = r => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TYPE_MONSTER = 1,
@@ -43,7 +43,7 @@ export function resetHandDrag() {
 
 // The hand actions that put the card itself on the field: Summons, Sets, and a Spell's activation.
 export function fieldChoices(choices, type, { I }) {
-  return choices.filter((a) => {
+  return choices.filter(a => {
     const x = a.response?.action;
     return (
       x === I.SELECT_SUMMON ||
@@ -59,7 +59,7 @@ export function fieldChoices(choices, type, { I }) {
 export function dropChoice(choices, type, { I }) {
   const field = fieldChoices(choices, type, { I });
   if (type & TYPE_TRAP) {
-    const set = field.find((a) => a.response.action === I.SELECT_SPELL_SET);
+    const set = field.find(a => a.response.action === I.SELECT_SPELL_SET);
     if (set) return set;
   }
   if (field.length === 1) return field[0];
@@ -70,7 +70,7 @@ export function dropChoice(choices, type, { I }) {
 // The zones a card could go to, for the highlight. zones: [{location,sequence,empty}]; info: {type,level}.
 // A Level 5+ monster may tribute, so occupied Monster Zones count for it too.
 export function legalZones(zones, { type = 0, level = 0 } = {}, { L }) {
-  return zones.filter((z) => {
+  return zones.filter(z => {
     if (z.location === L.MZONE) return z.sequence < 5 && !!(type & TYPE_MONSTER) && (z.empty || level >= 5);
     if (z.location !== L.SZONE || !z.empty) return false;
     if (type & TYPE_FIELD) return z.sequence === 5;
@@ -84,9 +84,9 @@ export function legalZones(zones, { type = 0, level = 0 } = {}, { L }) {
 export function dropPlace(m, drop, choices, { M, rectOf }) {
   if (!drop || !m || m.player !== 0 || m.type !== M.SELECT_PLACE || (m.count || 1) !== 1) return null;
   const mine = choices
-    .map((a) => ({ response: a.response, p: a.response?.places?.[0] }))
-    .filter((a) => a.p && a.p.player === 0);
-  const exact = mine.find((a) => a.p.location === drop.location && a.p.sequence === drop.sequence);
+    .map(a => ({ response: a.response, p: a.response?.places?.[0] }))
+    .filter(a => a.p && a.p.player === 0);
+  const exact = mine.find(a => a.p.location === drop.location && a.p.sequence === drop.sequence);
   if (exact) return exact.response;
   if (!rectOf || !Number.isFinite(drop.x)) return null;
   let best = null,
@@ -111,10 +111,10 @@ export function handOrder(codes, preferred) {
   const left = codes.map((code, index) => ({ code: String(code), index })),
     out = [];
   for (const code of preferred || []) {
-    const i = left.findIndex((c) => c.code === String(code));
+    const i = left.findIndex(c => c.code === String(code));
     if (i >= 0) out.push(left.splice(i, 1)[0].index);
   }
-  return [...out, ...left.map((c) => c.index)];
+  return [...out, ...left.map(c => c.index)];
 }
 // Where a card from slot `from` would go among `slots` (the hand cards' centre x, left to right) when let go at x.
 export function insertIndex(slots, from, x) {
@@ -147,8 +147,8 @@ export function installHandDrag(api) {
   const doc = document;
   const zoneEl = (location, sequence) => api.root().querySelector(`.zone[data-zone="0,${location},${sequence}"]`);
   const handEl = () => api.root().querySelector('.duel .hand');
-  const handCards = (hand) => (hand ? [...hand.querySelectorAll(':scope>[data-hand]')] : []);
-  const playable = (p) =>
+  const handCards = hand => (hand ? [...hand.querySelectorAll(':scope>[data-hand]')] : []);
+  const playable = p =>
     api.active() && api.pending() === p.prompt && p.el.isConnected && api.actionsFor(p.seq, p.code).length > 0;
 
   // Shows the hand in the player's order (CSS order on each card; DOM and engine order stay). Every duel render, and
@@ -168,16 +168,16 @@ export function installHandDrag(api) {
       return;
     }
     const shown = handOrder(
-      cards.map((el) => el.dataset.code),
+      cards.map(el => el.dataset.code),
       order.codes
-    ).map((i) => cards[i]);
+    ).map(i => cards[i]);
     shown.forEach((el, k) => {
       const o = String(k);
       if (el.style.order !== o) el.style.order = o;
       el.classList.toggle('hand-first', k === 0);
     });
     hand?.classList.add('hand-ordered');
-    order.codes = shown.map((el) => el.dataset.code);
+    order.codes = shown.map(el => el.dataset.code);
   }
 
   // The hand row at the start of a drag, left to right as shown: elements, their codes and slot centres.
@@ -185,9 +185,9 @@ export function installHandDrag(api) {
     const hand = handEl();
     if (!hand || !hand.contains(el)) return null;
     const cards = handCards(hand)
-      .map((c) => ({ el: c, code: c.dataset.code, rect: c.getBoundingClientRect() }))
+      .map(c => ({ el: c, code: c.dataset.code, rect: c.getBoundingClientRect() }))
       .sort((a, b) => a.rect.left - b.rect.left);
-    const from = cards.findIndex((c) => c.el === el);
+    const from = cards.findIndex(c => c.el === el);
     if (from < 0) return null;
     const hr = hand.getBoundingClientRect();
     return {
@@ -195,13 +195,13 @@ export function installHandDrag(api) {
       cards,
       from,
       to: from,
-      slots: cards.map((c) => centre(c.rect).x),
-      box: { left: hr.left - 8, right: hr.right + 8, top: hr.top - 24, bottom: Infinity },
+      slots: cards.map(c => centre(c.rect).x),
+      box: { left: hr.left - 8, right: hr.right + 8, top: hr.top - 24, bottom: Infinity }
     };
   }
-  const rowValid = (row) =>
+  const rowValid = row =>
     !!row &&
-    row.cards.every((c) => c.el.isConnected && c.el.dataset.code === c.code) &&
+    row.cards.every(c => c.el.isConnected && c.el.dataset.code === c.code) &&
     handCards(row.hand).length === row.cards.length;
   // Slides the hand so the dragged card's ghost sits at slot `to` and the others close up around it.
   function shiftRow(row, to, z) {
@@ -222,7 +222,7 @@ export function installHandDrag(api) {
   function begin(p, e) {
     finishHeld(true);
     const root = api.root(),
-      zones = [...root.querySelectorAll('.zone[data-zone^="0,"]')].map((el) => {
+      zones = [...root.querySelectorAll('.zone[data-zone^="0,"]')].map(el => {
         const [, location, sequence] = el.dataset.zone.split(',').map(Number);
         return { el, location, sequence, empty: el.classList.contains('empty'), rect: el.getBoundingClientRect() };
       });
@@ -232,7 +232,7 @@ export function installHandDrag(api) {
         left: Math.min(b.left, z.rect.left),
         top: Math.min(b.top, z.rect.top),
         right: Math.max(b.right, z.rect.right),
-        bottom: Math.max(b.bottom, z.rect.bottom),
+        bottom: Math.max(b.bottom, z.rect.bottom)
       }),
       { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
     );
@@ -249,7 +249,7 @@ export function installHandDrag(api) {
       left: r.left / z + 'px',
       top: r.top / z + 'px',
       width: r.width / z + 'px',
-      height: r.height / z + 'px',
+      height: r.height / z + 'px'
     });
     if (img) {
       const copy = doc.createElement('img');
@@ -285,7 +285,7 @@ export function installHandDrag(api) {
       tilt: 0,
       lean: 0,
       px: 0,
-      py: 0,
+      py: 0
     };
     if (live) api.onStart?.();
     // The lift eases in from the next frame (a CSS transition on the picture).
@@ -320,7 +320,7 @@ export function installHandDrag(api) {
     d.t = e.timeStamp || 0;
     // A card with nothing to do only follows the finger on the field: no zone or ring suggests it could be played.
     const onField = inside(d.field, d.x, d.y);
-    const over = d.live && onField ? d.legal.find((z) => inside(z.rect, d.x, d.y)) || null : null;
+    const over = d.live && onField ? d.legal.find(z => inside(z.rect, d.x, d.y)) || null : null;
     if (over !== d.over) {
       d.over?.el.classList.remove('hand-drag-over');
       over?.el.classList.add('hand-drag-over');
@@ -426,7 +426,7 @@ export function installHandDrag(api) {
       chosen: false,
       pop: null,
       watch: null,
-      timer: 0,
+      timer: 0
     };
     over?.el.classList.add(DEST);
     d.card.classList.remove('on-target');
@@ -450,9 +450,9 @@ export function installHandDrag(api) {
   function reorder(d) {
     const row = d.row,
       to = row.to,
-      list = row.cards.map((c) => c.el);
+      list = row.cards.map(c => c.el);
     list.splice(to, 0, list.splice(row.from, 1)[0]);
-    order = { owner: api.owner(), codes: list.map((el) => el.dataset.code) };
+    order = { owner: api.owner(), codes: list.map(el => el.dataset.code) };
     unshiftRow(row, false);
     applyOrder();
     const r = (d.el.querySelector('img') || d.el).getBoundingClientRect();
@@ -492,7 +492,7 @@ export function installHandDrag(api) {
     // Activate that opens the effect chooser is not a choice yet: the card goes back and the chooser's pick plays it.
     pop.addEventListener(
       'click',
-      (ev) => {
+      ev => {
         if (ev.target.closest?.('button[data-act]:not([data-effect-chooser])')) choose();
       },
       true
@@ -526,7 +526,7 @@ export function installHandDrag(api) {
   }
   doc.addEventListener(
     'pointerdown',
-    (e) => {
+    e => {
       if (drag || press || !e.isTrusted || e.button !== 0 || !e.isPrimary) return;
       const el = e.target.closest?.('.duel .hand [data-hand]');
       if (!el || !api.idle()) return;
@@ -539,7 +539,7 @@ export function installHandDrag(api) {
   );
   doc.addEventListener(
     'pointermove',
-    (e) => {
+    e => {
       if (!press || e.pointerId !== press.id) return;
       if (drag) return move(e);
       if (Math.hypot(e.clientX - press.sx, e.clientY - press.sy) < DRAG_START_PX) return;
@@ -554,7 +554,7 @@ export function installHandDrag(api) {
   );
   doc.addEventListener(
     'pointerup',
-    (e) => {
+    e => {
       if (!press || e.pointerId !== press.id) return;
       if (!drag) {
         press = null;
@@ -567,7 +567,7 @@ export function installHandDrag(api) {
   );
   doc.addEventListener(
     'pointercancel',
-    (e) => {
+    e => {
       if (press && e.pointerId === press.id) cancel();
     },
     true
@@ -575,7 +575,7 @@ export function installHandDrag(api) {
   window.addEventListener('blur', () => cancel());
   doc.addEventListener(
     'click',
-    (e) => {
+    e => {
       if (performance.now() < suppressClick) {
         suppressClick = 0;
         e.preventDefault();
@@ -586,7 +586,7 @@ export function installHandDrag(api) {
   );
   doc.addEventListener(
     'dragstart',
-    (e) => {
+    e => {
       if (drag || e.target.closest?.('.duel .hand [data-hand]')) e.preventDefault();
     },
     true
@@ -601,7 +601,7 @@ export function installHandDrag(api) {
         return null;
       }
       if (m.type !== api.M.SELECT_PLACE) return null;
-      const rectOf = (p) => zoneEl(p.location, p.sequence)?.getBoundingClientRect() || null;
+      const rectOf = p => zoneEl(p.location, p.sequence)?.getBoundingClientRect() || null;
       const response = dropPlace(m, drop, api.choices(m), { M: api.M, rectOf });
       drop = null;
       return response;
@@ -623,7 +623,7 @@ export function installHandDrag(api) {
         same,
         done: () => {
           if (held === h) finishHeld(false);
-        },
+        }
       };
     },
     // Each duel render: schedules the sweep; a play that ended with the card still in hand (tributes cancelled) sends it
@@ -676,7 +676,7 @@ export function installHandDrag(api) {
     },
     get dragging() {
       return !!drag;
-    },
+    }
   };
   return instance;
 }

@@ -6,6 +6,7 @@
 The output is written next to the export as <name>-recovery.json unless a path is given. The checks match
 validateRecovery in android/web/device-backup.js, so a file this tool writes is one the app will take.
 """
+
 import json, re, sys
 from pathlib import Path
 
@@ -29,14 +30,17 @@ def convert(text):
 
 def main(argv):
     if len(argv) < 2:
-        print(__doc__); return 2
+        print(__doc__)
+        return 2
     source = Path(argv[1])
     target = Path(argv[2]) if len(argv) > 2 else source.with_name(source.stem + '-recovery.json')
     recovery = convert(source.read_text(encoding='utf-8-sig'))
     target.write_text(json.dumps(recovery, ensure_ascii=False), encoding='utf-8')
     profile = json.loads(recovery['backup']['files']['profile.json'])
     profile = profile.get('payload', profile) if isinstance(profile, dict) else {}
-    print(f"Wrote {target}  (runs {profile.get('runs', 0)}, wins {profile.get('wins', 0)}, files {len(recovery['backup']['files'])})")
+    print(
+        f"Wrote {target}  (runs {profile.get('runs', 0)}, wins {profile.get('wins', 0)}, files {len(recovery['backup']['files'])})"
+    )
     return 0
 
 

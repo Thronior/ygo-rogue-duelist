@@ -13,10 +13,10 @@ import {
   moveSlot,
   randomBlock,
   randomBooster,
-  isRandomId,
+  isRandomId
 } from '../../android/web/collector-rules.js';
 import cards from './collector-cards.json' with { type: 'json' };
-const byId = new Map(cards.map((c) => [c.id, c]));
+const byId = new Map(cards.map(c => [c.id, c]));
 function deckOf(pool, n) {
   const counts = new Map(),
     main = [];
@@ -37,16 +37,16 @@ async function registry() {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new DraftRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   return r;
@@ -62,8 +62,8 @@ function caller(reg, draft = 5) {
           net: 3,
           draft,
           version: '0.2.47',
-          ...body,
-        }),
+          ...body
+        })
       })
     );
     const data = await res.json();
@@ -76,7 +76,7 @@ const report = async (reg, room, data) => {
     new Request('https://internal/hub-report', {
       method: 'POST',
       headers: { 'X-Hub-Report': '1' },
-      body: JSON.stringify({ code: room.code, game: room.game, turns: 5, ...data }),
+      body: JSON.stringify({ code: room.code, game: room.game, turns: 5, ...data })
     })
   );
   assert.equal(res.status, 200);
@@ -105,17 +105,17 @@ const pickAll = async (call, room) => {
 test('team helpers: seats keep their places, teams follow room.teams, partners alternate leading off', () => {
   const room = { size: 4, teams: [0, 1, 0, 1], first: 1, game: 1 };
   assert.deepEqual(
-    [0, 1, 2, 3].map((s) => teamOf(room, s)),
+    [0, 1, 2, 3].map(s => teamOf(room, s)),
     [0, 1, 0, 1]
   );
   assert.deepEqual(teamSeats(room, 1), [1, 3]);
   assert.deepEqual(duelOrder(room), [
     [1, 3],
-    [0, 2],
+    [0, 2]
   ]);
   assert.deepEqual(duelOrder({ ...room, game: 2 }), [
     [3, 1],
-    [2, 0],
+    [2, 0]
   ]);
   assert.deepEqual(teamOf({}, 1), 1, 'a two-seat room has team = seat');
   // Slots 1-2 are Team A and 3-4 Team B; a move swaps two slots, an open slot included.
@@ -224,11 +224,11 @@ test('2v2 loop: team score, alternating picks from five, and every winner counts
   assert.equal(room.winner, 0);
   assert.deepEqual(room.score, [3, 1]);
   assert.deepEqual(
-    [0, 1, 2, 3].map((i) => reg.data.players['p' + i].wins),
+    [0, 1, 2, 3].map(i => reg.data.players['p' + i].wins),
     [1, 0, 1, 0]
   );
   assert.deepEqual(
-    [0, 1, 2, 3].map((i) => reg.data.players['p' + i].history.at(-1).won),
+    [0, 1, 2, 3].map(i => reg.data.players['p' + i].history.at(-1).won),
     [true, false, true, false]
   );
   assert.equal(room.continueVotes.length, 4);
@@ -253,7 +253,7 @@ test('2v2: a surrender loses the duel for the team; leaving or running out of ti
   assert.equal(room.phase, 'complete');
   assert.equal(room.winner, 1, 'seat 2 out of time: team 0 loses');
   assert.deepEqual(
-    [0, 1, 2, 3].map((i) => reg.data.players['p' + i].wins),
+    [0, 1, 2, 3].map(i => reg.data.players['p' + i].wins),
     [0, 1, 0, 1]
   );
   const reg2 = await registry(),
@@ -277,35 +277,35 @@ const summary = (extra = {}) => ({
   players: 4,
   size: 4,
   actor: 0,
-  ...extra,
+  ...extra
 });
 function hubSetup() {
   const reports = [],
     ctx = new FakeContext(),
     env = {
       DRAFT: {
-        idFromName: (n) => n,
+        idFromName: n => n,
         get: () => ({
           fetch: async (_, init) => {
             reports.push(JSON.parse(init.body));
             return { ok: true };
-          },
-        }),
-      },
+          }
+        })
+      }
     },
     hub = new MatchHub(ctx, env);
-  const join = async (seat) => {
+  const join = async seat => {
     const socket = await hub.fetch(
       new Request('https://hub/', { headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary()) } })
     );
     const server = socket.webSocket.server,
       inbox = [];
-    socket.webSocket.fake = { fromServer: (text) => inbox.push(JSON.parse(text)), closedByServer() {} };
+    socket.webSocket.fake = { fromServer: text => inbox.push(JSON.parse(text)), closedByServer() {} };
     return {
       server,
       inbox,
-      say: (data) => hub.webSocketMessage(server, JSON.stringify(data)),
-      last: (t) => inbox.findLast((m) => m.t === t),
+      say: data => hub.webSocketMessage(server, JSON.stringify(data)),
+      last: t => inbox.findLast(m => m.t === t)
     };
   };
   return { hub, ctx, reports, join };
@@ -341,7 +341,7 @@ test('4-seat hub: a result needs every online seat to agree; a split vote is a d
   assert.equal(reports.length, 0);
   for (const s of seats) await s.say({ t: 'result', game: 1, n: 0, winner: 1 });
   assert.deepEqual(
-    reports.map((r) => [r.type, r.winner]),
+    reports.map(r => [r.type, r.winner]),
     [['game', 1]]
   );
 });
@@ -364,7 +364,7 @@ test('4-seat hub: one player out of disconnect time is reported as that seat for
     Date.now = realNow;
   }
   assert.deepEqual(
-    reports.map((r) => [r.type, r.seat]),
+    reports.map(r => [r.type, r.seat]),
     [['forfeit', 2]]
   );
 });

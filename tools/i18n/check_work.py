@@ -3,6 +3,7 @@
 Usage: python tools/i18n/check_work.py <work dir> <lang>
 Reads <work>/<lang>/chunk-NN.json and out-NN.json; prints problems and exits 1 if any.
 """
+
 import json, re, sys
 from pathlib import Path
 
@@ -32,7 +33,9 @@ for chunk in sorted(folder.glob('chunk-*.json')):
             same += 1
     extra = set(done) - {e['en'] for e in entries}
     if extra:
-        problems.append(f'{out.name}: {len(extra)} keys not in the chunk (keys must be the exact English text), e.g. {sorted(extra)[0][:60]}')
+        problems.append(
+            f'{out.name}: {len(extra)} keys not in the chunk (keys must be the exact English text), e.g. {sorted(extra)[0][:60]}'
+        )
 for p in problems[:80]:
     print(p)
 print(f'{lang}: {total} entries, {len(problems)} problems, {same} long entries left in English')

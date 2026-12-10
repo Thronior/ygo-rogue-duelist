@@ -5,9 +5,9 @@ import { adminAction } from '../../android/web/room-admin.js';
 const json = (status, data) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
   });
-const digest = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+const digest = async text => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 // Compares fixed-length digests, so the time taken says nothing about how much of the token matched.
 async function sameSecret(given, secret) {
   const [a, b] = await Promise.all([digest(given), digest(secret)]);

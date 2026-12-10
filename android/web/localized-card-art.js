@@ -18,7 +18,7 @@ const NO_START = '、。，．・：；？！ー）」』】〕〉》”’ぁ�
 const CJK_FONT = {
   ja: '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
-  ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',
+  ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
 };
 const ARABIC_FONT = '"Noto Naskh Arabic","Noto Sans Arabic",Tahoma,sans-serif';
 
@@ -26,7 +26,7 @@ function median(ctx, x, y, w, h) {
   const d = ctx.getImageData(x, y, w, h).data,
     ch = [[], [], []];
   for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) ch[k].push(d[i + k]);
-  return ch.map((v) => v.sort((a, b) => a - b)[v.length >> 1]);
+  return ch.map(v => v.sort((a, b) => a - b)[v.length >> 1]);
 }
 const colourOf = (ctx, W, H, [x0, y0, x1, y1]) => {
   const [r, g, b] = median(ctx, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
@@ -72,7 +72,7 @@ function squeezed(ctx, text, x, y, max, { right = false, stroke = 0 } = {}) {
 // Text broken into paragraphs of pieces (words, or characters for ja/zh) with their width at 100px.
 function measure(ctx, text, charWrap) {
   const widths = new Map(),
-    width = (s) => {
+    width = s => {
       let w = widths.get(s);
       if (w === undefined) {
         w = ctx.measureText(s).width;
@@ -86,9 +86,7 @@ function measure(ctx, text, charWrap) {
     .trim();
   return {
     space: width(' '),
-    paras: clean
-      .split('\n')
-      .map((p) => (charWrap ? [...p] : p.split(' ').filter(Boolean)).map((t) => ({ t, w: width(t) }))),
+    paras: clean.split('\n').map(p => (charWrap ? [...p] : p.split(' ').filter(Boolean)).map(t => ({ t, w: width(t) })))
   };
 }
 // Greedy lines at scale k (size/100). Each line keeps its pieces so it can be justified without measuring again.
@@ -140,7 +138,7 @@ function drawLines(ctx, lines, k, x, y, lh, width, charWrap, space) {
     // Paragraph ends stay ragged, like the printed cards; so does a line that would need huge gaps.
     if (line.last || gap < natural * 0.5 || gap > Math.max(natural * 6, k * 40)) gap = natural;
     if (gap === natural && !charWrap) {
-      ctx.fillText(pieces.map((p) => p.t).join(' '), x, top);
+      ctx.fillText(pieces.map(p => p.t).join(' '), x, top);
       return;
     }
     let cx = x;
@@ -191,7 +189,7 @@ function drawRtlBracket(ctx, text, right, y, max, size, family, weight, stroke =
 // (the Latin path) reverses the words, which is what made long Arabic effects unreadable.
 function drawRtlLines(ctx, lines, size, right, top, lh) {
   lines.forEach((line, i) => {
-    if (line.pieces.length) ctx.fillText(line.pieces.map((p) => p.t).join(' '), right, top + i * lh);
+    if (line.pieces.length) ctx.fillText(line.pieces.map(p => p.t).join(' '), right, top + i * lh);
   });
 }
 
@@ -341,7 +339,7 @@ export function drawLocalizedCard(
   const style = `${info.flavor && !cjk && !rtl ? 'italic ' : ''}500`;
   ctx.font = `${style} 100px ${textFont}`;
   const measured = measure(ctx, info.desc || '', charWrap);
-  const fits = (size) => breakLines(measured, size / 100, width * 0.99, charWrap).length * size * lineFactor <= room;
+  const fits = size => breakLines(measured, size / 100, width * 0.99, charWrap).length * size * lineFactor <= room;
   let lo = rtl ? H * 0.0065 : H * 0.008,
     hi = rtl ? H * 0.0225 : H * 0.0215;
   if (fits(hi)) lo = hi;

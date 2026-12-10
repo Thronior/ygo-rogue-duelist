@@ -6,7 +6,7 @@ import { draftOffer, RANDOM_PACK, DRAFT_PACKS } from './draft-pool.mjs';
 import { randomBlock } from '../../android/web/collector-rules.js';
 import catalog from './draft-catalog.json' with { type: 'json' };
 import cards from './collector-cards.json' with { type: 'json' };
-const byId = new Map(cards.map((c) => [c.id, c]));
+const byId = new Map(cards.map(c => [c.id, c]));
 function deckOf(pool, n) {
   const counts = new Map(),
     main = [];
@@ -26,16 +26,16 @@ async function registry() {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new DraftRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   return r;
@@ -51,8 +51,8 @@ function caller(reg) {
           net: 3,
           draft: 4,
           version: '0.2.36',
-          ...body,
-        }),
+          ...body
+        })
       })
     );
     const data = await res.json();
@@ -77,7 +77,7 @@ test('Random Pack joins the pack rotation only when asked', () => {
 test('second loadout: alternate signatures and packs; ignored for draft:3 clients', async () => {
   const reg = await registry(),
     call = caller(reg),
-    yugi = catalog.characters.find((c) => c.id === 0);
+    yugi = catalog.characters.find(c => c.id === 0);
   await call(0, 'register', { duelist: { id: 'p0', name: 'A', character: 0, variant: 1 } });
   const p0 = reg.data.players.p0;
   assert.equal(p0.variant, 1);
@@ -157,7 +157,7 @@ test('Copycat standard and both Dueling Engine loadouts are refused (2026-11-17)
   for (const [character, variant] of [
     [37, 0],
     [38, 0],
-    [38, 1],
+    [38, 1]
   ])
     assert.match(
       (await call(0, 'register', { duelist: { id: 'p0', name: 'X', character, variant } }, 400)).error,
@@ -184,7 +184,7 @@ test('two Randomizer players: every Draft Screen offers only Random Packs (2026-
   const room = reg.data.rooms[host.room.code];
   for (const seat of [0, 1]) {
     await call(seat, 'deck', {
-      deck: { main: [...block(seat, 0), ...block(seat, 1), ...block(seat, 2)].slice(0, 20), side: [], extra: [] },
+      deck: { main: [...block(seat, 0), ...block(seat, 1), ...block(seat, 2)].slice(0, 20), side: [], extra: [] }
     });
     await call(seat, 'ready');
   }
@@ -221,7 +221,7 @@ test('a Randomizer player against another loadout gets the usual Draft Screen', 
   await call(1, 'open-ready');
   const room = reg.data.rooms[host.room.code];
   await call(0, 'deck', {
-    deck: { main: [...block(0, 0), ...block(0, 1), ...block(0, 2)].slice(0, 20), side: [], extra: [] },
+    deck: { main: [...block(0, 0), ...block(0, 1), ...block(0, 2)].slice(0, 20), side: [], extra: [] }
   });
   await call(0, 'ready');
   await call(1, 'deck', { deck: { main: deckOf(reg.data.players.p1.pool, 20), side: [], extra: [] } });

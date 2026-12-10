@@ -12,7 +12,7 @@ export function fitButtonLabels(root = document) {
       b.style.whiteSpace = 'nowrap';
     }
     const fixes = labels
-      .map((b) => {
+      .map(b => {
         const button = b.closest('button');
         if (!button || !button.clientWidth) return null;
         const cs = getComputedStyle(button);

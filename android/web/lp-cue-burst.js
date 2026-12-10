@@ -5,32 +5,70 @@
 // in one task, each layout read restyling everything the cues before it had added: 19.8 s frozen at 4x CPU.
 // A long run of LP and relic cues now plays as one gain and one loss per player, each relic pulsing once, so a
 // burst costs the same however many events it holds. Short runs (normal duels) are untouched.
-export const LP_BURST_LIMIT=6;
+export const LP_BURST_LIMIT = 6;
 
 // cues: the visual cues of one presentation pass. Returns the cues to play; the input is not changed.
-export function compactLifeBursts(cues,limit=LP_BURST_LIMIT){
- const out=[];
- for(let i=0;i<cues.length;){
-  if(!isBurstCue(cues[i])){out.push(cues[i++]);continue}
-  let j=i;while(j<cues.length&&isBurstCue(cues[j]))j++;
-  const run=cues.slice(i,j);i=j;
-  if(run.filter(c=>c.kind==='lp').length<=limit){out.push(...run);continue}
-  const relics=new Set(),players=new Map();
-  for(const c of run){
-   if(c.kind==='relic'){const key=c.relic+':'+(c.player??0);if(!relics.has(key)){relics.add(key);out.push(c)}continue}
-   let p=players.get(c.player);
-   if(!p)players.set(c.player,p={start:Number(c.before)||0,gain:0,loss:0,gains:0,losses:0,costOnly:true,direct:false});
-   const amount=Number(c.amount)||0;
-   if(amount>0){p.gain+=amount;p.gains++}
-   else if(amount<0){p.loss-=amount;p.losses++;if(!c.cost)p.costOnly=false;if(c.directDamage)p.direct=true;if(c.survived)p.survived=true}
+export function compactLifeBursts(cues, limit = LP_BURST_LIMIT) {
+  const out = [];
+  for (let i = 0; i < cues.length;) {
+    if (!isBurstCue(cues[i])) {
+      out.push(cues[i++]);
+      continue;
+    }
+    let j = i;
+    while (j < cues.length && isBurstCue(cues[j])) j++;
+    const run = cues.slice(i, j);
+    i = j;
+    if (run.filter(c => c.kind === 'lp').length <= limit) {
+      out.push(...run);
+      continue;
+    }
+    const relics = new Set(),
+      players = new Map();
+    for (const c of run) {
+      if (c.kind === 'relic') {
+        const key = c.relic + ':' + (c.player ?? 0);
+        if (!relics.has(key)) {
+          relics.add(key);
+          out.push(c);
+        }
+        continue;
+      }
+      let p = players.get(c.player);
+      if (!p)
+        players.set(
+          c.player,
+          (p = { start: Number(c.before) || 0, gain: 0, loss: 0, gains: 0, losses: 0, costOnly: true, direct: false })
+        );
+      const amount = Number(c.amount) || 0;
+      if (amount > 0) {
+        p.gain += amount;
+        p.gains++;
+      } else if (amount < 0) {
+        p.loss -= amount;
+        p.losses++;
+        if (!c.cost) p.costOnly = false;
+        if (c.directDamage) p.direct = true;
+        if (c.survived) p.survived = true;
+      }
+    }
+    for (const [player, p] of players) {
+      if (p.gain) out.push({ kind: 'lp', player, amount: p.gain, before: p.start, burst: p.gains });
+      // The loss plays after the gain, from the LP the gain reached, so a lethal total still reads as lethal.
+      // A blow survived at 0 LP (Phoenix Feather, duel.js zeroBlows) keeps its mark: no KO or finisher for the total either.
+      if (p.loss)
+        out.push({
+          kind: 'lp',
+          player,
+          amount: -p.loss,
+          before: p.start + p.gain,
+          cost: p.costOnly,
+          directDamage: p.direct,
+          burst: p.losses,
+          ...(p.survived ? { survived: true } : {})
+        });
+    }
   }
-  for(const [player,p] of players){
-   if(p.gain)out.push({kind:'lp',player,amount:p.gain,before:p.start,burst:p.gains});
-   // The loss plays after the gain, from the LP the gain reached, so a lethal total still reads as lethal.
-   // A blow survived at 0 LP (Phoenix Feather, duel.js zeroBlows) keeps its mark: no KO or finisher for the total either.
-   if(p.loss)out.push({kind:'lp',player,amount:-p.loss,before:p.start+p.gain,cost:p.costOnly,directDamage:p.direct,burst:p.losses,...p.survived?{survived:true}:{}});
-  }
- }
- return out;
+  return out;
 }
-const isBurstCue=c=>c?.kind==='lp'||c?.kind==='relic';
+const isBurstCue = c => c?.kind === 'lp' || c?.kind === 'relic';

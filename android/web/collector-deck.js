@@ -3,7 +3,7 @@
 // when the editor opens, so a tap lights the copy that was tapped, and the deck is rebuilt from the zones on each change.
 // Sections: 'deck' (Main + Fusion, like solo's one deck with its Extra Deck tab) and 'side'. While siding the grid shows
 // every card of the match decks: selected = in the Main or Fusion Deck, the rest is the Side Deck.
-const inDeck = (zone) => zone === 'main' || zone === 'extra';
+const inDeck = zone => zone === 'main' || zone === 'extra';
 
 export function zonesFor(pool, deck) {
   const free = new Map();

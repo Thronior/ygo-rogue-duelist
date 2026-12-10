@@ -17,6 +17,7 @@ Which blocks (user's choice, 2026-12-08: all 9,555 single-piece blocks, a small 
     own card ("that sent monster", "the appropriate effect"), not a library-only device (pools, Counter costs...);
   - not in SKIP (blocks the engine test found broken: tools/tests/test_randomizer_library.mjs).
 """
+
 import json, re, sys
 from pathlib import Path
 
@@ -25,11 +26,30 @@ sys.path.insert(0, str(ROOT))
 OUT = ROOT / 'data/randomizer'
 GAME_ZONES = {'deck', 'hand', 'gy', 'banished', 'deck_gy', 'deck_hand', 'deck_hand_gy'}
 # randomizer.lua's local helpers the library's Lua uses: randomizer.lua exports them as Randomizer.L.
-HELPERS = ['real_sel', 'target', 'forced', 'real_locs', 'field', 'limit', 'real_group', 'real_ss_loc', 'all', 'fusion',
-           'other', 'relate', 'real_ss_filter', 'cost', 'real_move', 'zones', 'real_can_move', 'real_target_filter',
-           'activated', 'both']
+HELPERS = [
+    'real_sel',
+    'target',
+    'forced',
+    'real_locs',
+    'field',
+    'limit',
+    'real_group',
+    'real_ss_loc',
+    'all',
+    'fusion',
+    'other',
+    'relate',
+    'real_ss_filter',
+    'cost',
+    'real_move',
+    'zones',
+    'real_can_move',
+    'real_target_filter',
+    'activated',
+    'both',
+]
 TABLES = ('Act', 'Event', 'Cost', 'Aura', 'Rule', 'State', 'Limit', 'Other')
-SKIP_FILE = OUT / 'library-skip.json'   # {key: why}, from the engine test
+SKIP_FILE = OUT / 'library-skip.json'  # {key: why}, from the engine test
 
 
 def lexed(text):
@@ -50,13 +70,18 @@ def lexed(text):
             j = i + 1
             while j < n and text[j] != c:
                 j += 2 if text[j] == '\\' else 1
-            out.append(text[i:j + 1]); i = j + 1; continue
+            out.append(text[i : j + 1])
+            i = j + 1
+            continue
         m = re.match(r'\[(=*)\[', text[i:])
         if m:
             end = text.find(']' + m.group(1) + ']', i)
             j = n if end < 0 else end + len(m.group(1)) + 2
-            out.append(text[i:j]); i = j; continue
-        out.append(c); i += 1
+            out.append(text[i:j])
+            i = j
+            continue
+        out.append(c)
+        i += 1
     return '\n'.join(l.rstrip() for l in ''.join(out).splitlines() if l.strip())
 
 
@@ -83,22 +108,46 @@ def why_not(key, b, game_keys, game_texts):
 
 def plain(p):
     """A piece the deal can put on any card: no nested pieces, named cards, archetype tags or links."""
-    if any(k in p for k in ('codes', 'names', 'code', '_nk', '_ar', '_sid', 'link', 'setcode', 'exclude_codes', 'bands', 'inner', 'alt')):
+    if any(
+        k in p
+        for k in (
+            'codes',
+            'names',
+            'code',
+            '_nk',
+            '_ar',
+            '_sid',
+            'link',
+            'setcode',
+            'exclude_codes',
+            'bands',
+            'inner',
+            'alt',
+        )
+    ):
         return False
     if isinstance(p.get('zone'), str) and p['zone'] not in GAME_ZONES:
         return False
-    return all(not isinstance(v, dict) and not (isinstance(v, list) and any(isinstance(x, (dict, list)) for x in v)) for v in p.values())
+    return all(
+        not isinstance(v, dict) and not (isinstance(v, list) and any(isinstance(x, (dict, list)) for x in v))
+        for v in p.values()
+    )
 
 
 def main(lib):
     import randomizer as R
+
     lib = Path(lib)
     skip = json.loads(SKIP_FILE.read_text(encoding='utf8')) if SKIP_FILE.exists() else {}
     # The game's own blocks (randomizer.py marks the library's own with "_lib" once it has loaded them).
     game_keys = {k for t in R.CATEGORIES.values() for k, m in t.items() if not m.get('_lib')}
     norm = lambda s: re.sub(r'\s+', ' ', re.sub(r'\{\w+\}', '{}', str(s or '').lower())).strip(' .')
-    game_texts = {(c, norm(m.get('text', m.get('tclause', '')))) for c, t in R.CATEGORIES.items() for m in t.values()
-                  if not m.get('_lib')}
+    game_texts = {
+        (c, norm(m.get('text', m.get('tclause', ''))))
+        for c, t in R.CATEGORIES.items()
+        for m in t.values()
+        if not m.get('_lib')
+    }
     blocks, why = {}, {}
     for f in sorted((lib / 'blocks').glob('*.json')):
         b = json.loads(f.read_text(encoding='utf8'))
@@ -107,14 +156,16 @@ def main(lib):
             why[b['key']] = reason
             continue
         meta = dict(b['meta'])
-        meta['real_only'] = True   # only dealt from the bags, never rolled freely
+        meta['real_only'] = True  # only dealt from the bags, never rolled freely
         blocks[b['key']] = dict(cat=b['cat'], meta=meta)
     keys = set(blocks)
     # Lua: one script per block, with the helpers it uses and the library blocks it calls loaded first.
     lua = {}
     for key in sorted(keys):
         body = lexed((lib / 'blocks' / (key + '.lua')).read_text(encoding='utf8'))
-        words = set(re.findall(r'(?<![.:\w])([A-Za-z_]\w*)', re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', '""', body)))
+        words = set(
+            re.findall(r'(?<![.:\w])([A-Za-z_]\w*)', re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', '""', body))
+        )
         helpers = [h for h in HELPERS if h in words]
         deps = sorted({d for d in re.findall(r'R\.(?:%s)\.(\w+)' % '|'.join(TABLES), body) if d in keys and d != key})
         head = ['local R=Randomizer', 'if R.LibDone["%s"] then return end' % key, 'R.LibDone["%s"]=true' % key]
@@ -132,7 +183,17 @@ def main(lib):
             if kind not in ('activated', 'continuous') or e.get('anchor'):
                 continue
             conds = e.get('conds', [])
-            ev = next((p for p in conds if (R.CATEGORIES['conds'].get(p.get('k')) or blocks.get(p.get('k'), {}).get('meta') or {}).get('kind') == 'event'), None)
+            ev = next(
+                (
+                    p
+                    for p in conds
+                    if (R.CATEGORIES['conds'].get(p.get('k')) or blocks.get(p.get('k'), {}).get('meta') or {}).get(
+                        'kind'
+                    )
+                    == 'event'
+                ),
+                None,
+            )
             for cat in ('conds', 'costs', 'acts', 'limits'):
                 for p in e.get(cat, []):
                     k = p.get('k')
@@ -150,16 +211,23 @@ def main(lib):
                         bag = kind + '|' + cat
                     bags.setdefault(bag, []).append(q)
                     placed.add(k)
-    data = dict(source='Card Injector randomizer library (Card Injector v1.0.1), added 2026-12-08',
-                blocks=blocks, bags=bags)
-    (OUT / 'library-blocks.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    data = dict(
+        source='Card Injector randomizer library (Card Injector v1.0.1), added 2026-12-08', blocks=blocks, bags=bags
+    )
+    (OUT / 'library-blocks.json').write_text(
+        json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8'
+    )
     (OUT / 'library-lua.json').write_text(json.dumps(lua, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     counts = {}
     for r in why.values():
         counts[r.split(':')[0]] = counts.get(r.split(':')[0], 0) + 1
-    print(f'{len(blocks)} blocks added ({sum(len(v) for v in bags.values())} deal pieces), {len(why)} left out: {counts}')
-    print(f"library-blocks.json {(OUT / 'library-blocks.json').stat().st_size // 1024} KB, "
-          f"library-lua.json {(OUT / 'library-lua.json').stat().st_size // 1024} KB")
+    print(
+        f'{len(blocks)} blocks added ({sum(len(v) for v in bags.values())} deal pieces), {len(why)} left out: {counts}'
+    )
+    print(
+        f"library-blocks.json {(OUT / 'library-blocks.json').stat().st_size // 1024} KB, "
+        f"library-lua.json {(OUT / 'library-lua.json').stat().st_size // 1024} KB"
+    )
 
 
 if __name__ == '__main__':

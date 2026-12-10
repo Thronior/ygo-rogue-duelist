@@ -1,6 +1,8 @@
 """Render a contact sheet PNG of every card in a pack. Usage: export_pack_image.py PACK-ID"""
+
 import sys, os
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
@@ -26,8 +28,12 @@ f_sub = ImageFont.truetype('C:/Windows/Fonts/arial.ttf', 20)
 f_name = ImageFont.truetype('C:/Windows/Fonts/arial.ttf', 16)
 f_tag = ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf', 13)
 d.text((margin, 16), '%s - Pack  (%s)' % (p['name'], pack_id), font=f_title, fill=(240, 235, 220))
-d.text((margin, 56), '%d cards   -   %d rare / %d common' % (len(order), len(rare), len(common)),
-       font=f_sub, fill=(170, 175, 185))
+d.text(
+    (margin, 56),
+    '%d cards   -   %d rare / %d common' % (len(order), len(rare), len(common)),
+    font=f_sub,
+    fill=(170, 175, 185),
+)
 
 
 def wrap(name, fnt, maxw, maxlines=2):

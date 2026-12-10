@@ -4,7 +4,7 @@ const states = new WeakMap();
 export function clearDuelDOM(container) {
   states.delete(container);
 }
-const key = (node) => {
+const key = node => {
   if (node.nodeType !== 1) return '#' + node.nodeType;
   // data-response: a prompt choice keeps its node when another choice is staged (class "selected" moves), so the
   // controller's selection stays on the call it pressed (Heads/Tails swapped nodes, 2026-12-07).
@@ -39,8 +39,8 @@ export function renderDuelDOM(container, html) {
     // template node: remove it before reconciling, even when the zone is now empty.
     // Otherwise the extra image covers stat labels and survives card removal.
     if (v.hasAttribute('data-zone')) {
-      const owned = new Set([...old.childNodes].map((n) => state.refs.get(n)));
-      for (const image of [...live.children].filter((n) => n.tagName === 'IMG')) {
+      const owned = new Set([...old.childNodes].map(n => state.refs.get(n)));
+      for (const image of [...live.children].filter(n => n.tagName === 'IMG')) {
         if (!owned.has(image)) {
           image.remove();
           stats.removed++;
@@ -54,7 +54,7 @@ export function renderDuelDOM(container, html) {
         else if (live.getAttribute(name) !== after) live.setAttribute(name, after);
       }
     }
-    const attrs = new Set([...old.attributes, ...v.attributes].map((a) => a.name));
+    const attrs = new Set([...old.attributes, ...v.attributes].map(a => a.name));
     for (const name of attrs) {
       const before = old.getAttribute(name),
         after = v.getAttribute(name);
@@ -92,11 +92,11 @@ export function renderDuelDOM(container, html) {
       let element = prior && state.refs.get(prior);
       // Counter painters set textContent, replacing the text node but not its label.
       if (prior && child.nodeType === 3 && element?.parentNode !== live)
-        element = [...live.childNodes].find((n) => n.nodeType === 3);
+        element = [...live.childNodes].find(n => n.nodeType === 3);
       if (!element || element.parentNode !== live) {
         // Move cues can replace zone art themselves before the settled snapshot.
         if (prior && child.nodeName === 'IMG')
-          for (const image of [...live.children].filter((n) => n.tagName === 'IMG')) image.remove();
+          for (const image of [...live.children].filter(n => n.tagName === 'IMG')) image.remove();
         element = create(child);
       } else update(prior, child, element);
       // Ignore effect-owned siblings while preserving the template's ordering.

@@ -13,6 +13,7 @@ tools/build_android.py runs it. The first version with notes is 0.2.36; every re
   python tools/patch_notes.py import temp/patchnotes-0236-de.html --version 0.2.36 --lang de
   python tools/patch_notes.py build
 """
+
 import argparse
 import html as htmllib
 import json
@@ -42,7 +43,7 @@ def _blocks(css):
         while depth and j < len(css):
             depth += {'{': 1, '}': -1}.get(css[j], 0)
             j += 1
-        out.append((css[i:start].strip(), css[start + 1:j - 1]))
+        out.append((css[i:start].strip(), css[start + 1 : j - 1]))
         i = j
 
 
@@ -61,7 +62,7 @@ def scope_css(css):
             if sel in ('html', 'body', ':root') or not sel:
                 continue
             if sel.startswith('#card'):
-                selectors.append(SCOPE + sel[len('#card'):])
+                selectors.append(SCOPE + sel[len('#card') :])
             elif sel == '*':
                 selectors += [SCOPE, SCOPE + ' *']
             else:
@@ -75,7 +76,11 @@ def _asset_path(url):
     """'assets/...' for a link to the game's art or fonts, else None."""
     path = unquote(url).replace('\\', '/')
     match = re.search(r'(?:^|/)(?:android/web/)?(assets/[^?#]+)$', path)
-    return match.group(1) if match and (ROOT / 'android/web' / match.group(1)).exists() or match and (ROOT / match.group(1)).exists() else None
+    return (
+        match.group(1)
+        if match and (ROOT / 'android/web' / match.group(1)).exists() or match and (ROOT / match.group(1)).exists()
+        else None
+    )
 
 
 def rewrite_urls(text, drop_images, problems):
@@ -88,6 +93,7 @@ def rewrite_urls(text, drop_images, problems):
             problems.append(link)
             return 'url(data:,)'
         return f"url('{quote(asset, safe='/')}')"
+
     # A quoted link may hold the other quote mark ("assets/relics/Berserker's Pact.png" was missed in v0.2.38).
     text = re.sub(r'''url\(\s*(?:"([^"]+)"|'([^']+)'|([^'")\s]+))\s*\)''', url, text)
 
@@ -100,6 +106,7 @@ def rewrite_urls(text, drop_images, problems):
             problems.append(link)
             return m.group(0)
         return f'src="{quote(asset, safe="/")}"'
+
     text = re.sub(r'''src=(?:"([^"]+)"|'([^']+)')''', src, text)
     if drop_images:
         bad = '|'.join(re.escape(p) for p in problems)
@@ -147,21 +154,28 @@ def prefix_css(css, version):
 def prefix_fragment(text, version):
     """Scope a fragment to its version: no class the game or another version's sheet uses can reach it. Idempotent."""
     t = tag(version)
-    text = re.sub(r'<style>(.*?)</style>', lambda m: f'<style>{prefix_css(m.group(1), version)}</style>', text, flags=re.S)
+    text = re.sub(
+        r'<style>(.*?)</style>', lambda m: f'<style>{prefix_css(m.group(1), version)}</style>', text, flags=re.S
+    )
 
     def attr(m):
         names = [_name(n, t) for n in m.group(2).split()]
         if 'patch-notes-sheet' in names and t not in names:
             names.append(t)
         return f'class={m.group(1)}{" ".join(names)}{m.group(1)}'
+
     return CLASS_ATTR.sub(attr, text)
 
 
 def stray_classes(text, version):
     """Classes in a fragment that are not scoped to its version."""
     t = tag(version)
-    return [n for m in CLASS_ATTR.finditer(text) for n in m.group(2).split()
-            if n not in KEEP and n != t and not n.startswith(t + '-')]
+    return [
+        n
+        for m in CLASS_ATTR.finditer(text)
+        for n in m.group(2).split()
+        if n not in KEEP and n != t and not n.startswith(t + '-')
+    ]
 
 
 def card_inner(page):
@@ -172,7 +186,7 @@ def card_inner(page):
     for m in re.finditer(r'<(/?)div\b[^>]*>', page[i:]):
         depth += -1 if m.group(1) else 1
         if not depth:
-            return page[i:i + m.start()]
+            return page[i : i + m.start()]
     raise SystemExit('The <div id="card"> sheet is not closed.')
 
 
@@ -188,8 +202,11 @@ def import_page(path, version, lang, drop_images=False):
     body = rewrite_urls(card_inner(page), drop_images, problems)
     body = re.sub(r'<script\b.*?</script>', '', body, flags=re.S)
     if problems and not drop_images:
-        raise SystemExit('Not game assets (would ship as extra downloads):\n  ' + '\n  '.join(sorted(set(problems))) +
-                         '\nUse game art instead, or pass --drop-images to leave them out.')
+        raise SystemExit(
+            'Not game assets (would ship as extra downloads):\n  '
+            + '\n  '.join(sorted(set(problems)))
+            + '\nUse game art instead, or pass --drop-images to leave them out.'
+        )
     out = SOURCE / version / f'{lang}.html'
     out.parent.mkdir(parents=True, exist_ok=True)
     left = sorted(set(re.findall(r'''(?:file:|https?://)[^"')\s]*''', styles + body)))
@@ -197,7 +214,10 @@ def import_page(path, version, lang, drop_images=False):
         raise SystemExit('Links left absolute (file:/// or http):\n  ' + '\n  '.join(left))
     fragment = prefix_fragment(f'<style>{styles}</style><div class="patch-notes-sheet">{body.strip()}</div>\n', version)
     out.write_text(fragment, encoding='utf8', newline='\n')
-    print(f'{out.relative_to(ROOT)}: {out.stat().st_size:,} bytes' + (f', left out {len(set(problems))} image(s)' if problems else ''))
+    print(
+        f'{out.relative_to(ROOT)}: {out.stat().st_size:,} bytes'
+        + (f', left out {len(set(problems))} image(s)' if problems else '')
+    )
 
 
 def build():
@@ -250,9 +270,23 @@ def _edge():
 def _measure(edge, page, folder):
     path = folder / 'page.html'
     path.write_text(page, encoding='utf8')
-    dom = subprocess.run([str(edge), '--headless=new', '--disable-gpu', f'--user-data-dir={folder / "profile"}', '--window-size=1600,3000',
-                          '--allow-file-access-from-files', '--virtual-time-budget=8000', '--dump-dom', path.as_uri()],
-                         capture_output=True, text=True, encoding='utf8', timeout=120).stdout
+    dom = subprocess.run(
+        [
+            str(edge),
+            '--headless=new',
+            '--disable-gpu',
+            f'--user-data-dir={folder / "profile"}',
+            '--window-size=1600,3000',
+            '--allow-file-access-from-files',
+            '--virtual-time-budget=8000',
+            '--dump-dom',
+            path.as_uri(),
+        ],
+        capture_output=True,
+        text=True,
+        encoding='utf8',
+        timeout=120,
+    ).stdout
     found = re.search(r'<pre id="measure">(.*?)</pre>', dom, flags=re.S)
     if not found:
         raise RuntimeError('the sheet was not measured (Edge did not finish the page)')
@@ -266,7 +300,9 @@ def _compare(a, b):
     # The game's window may zoom the whole sheet (it fits 1400 px into the window): compare at the same scale.
     k = b['size'][0] / a['size'][0] if a['size'][0] else 1
     if abs(a['size'][1] * k - b['size'][1]) > 3:
-        problems.append(f'sheet is {a["size"][0]:.0f}x{a["size"][1]:.0f} alone, {b["size"][0]:.0f}x{b["size"][1]:.0f} in the game')
+        problems.append(
+            f'sheet is {a["size"][0]:.0f}x{a["size"][1]:.0f} alone, {b["size"][0]:.0f}x{b["size"][1]:.0f} in the game'
+        )
     moved = [(x, y) for x, y in zip(a['boxes'], b['boxes']) if any(abs(p * k - q) > 3 for p, q in zip(x[2:], y[2:]))]
     for x, y in moved[:6]:
         problems.append(f'{x[0]} "{x[1]}" at {x[2:]} alone, {y[2:]} in the game')
@@ -279,9 +315,11 @@ def render_check(stack, edge, alone_cache):
     """Draw the window's stack of sheets [(name, fragment)] inside the game's CSS, and each sheet alone; list the differences."""
     base = (ROOT / 'android/web').as_uri() + '/'
     head = f'<!doctype html><html><head><meta charset="utf-8"><base href="{base}">'
-    game = (f'{head}<link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="vector-backgrounds.css"></head><body>'
-            f'<dialog id="modal" class="patch-notes-modal" open><div class="modal-head"><h2>Patch notes</h2><button>Close</button></div>'
-            f'<div class="patch-notes" data-no-i18n>{"".join(f for _, f in stack)}</div></dialog>{MEASURE}</body></html>')
+    game = (
+        f'{head}<link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="vector-backgrounds.css"></head><body>'
+        f'<dialog id="modal" class="patch-notes-modal" open><div class="modal-head"><h2>Patch notes</h2><button>Close</button></div>'
+        f'<div class="patch-notes" data-no-i18n>{"".join(f for _, f in stack)}</div></dialog>{MEASURE}</body></html>'
+    )
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
         drawn = _measure(edge, game, Path(tmp))
@@ -289,7 +327,9 @@ def render_check(stack, edge, alone_cache):
             return [f'{len(stack)} sheets in the window, {len(drawn)} drawn']
         for (name, fragment), b in zip(stack, drawn):
             if name not in alone_cache:
-                alone_cache[name] = _measure(edge, f'{head}</head><body style="margin:0">{fragment}{MEASURE}</body></html>', Path(tmp))[0]
+                alone_cache[name] = _measure(
+                    edge, f'{head}</head><body style="margin:0">{fragment}{MEASURE}</body></html>', Path(tmp)
+                )[0]
             problems += [f'{name}: {p}' for p in _compare(alone_cache[name], b)]
     return problems
 
@@ -297,8 +337,11 @@ def render_check(stack, edge, alone_cache):
 def check(render=True, version=None):
     """Problems in the shipped fragments; empty when the patch notes are safe to release."""
     problems = []
-    versions = sorted((f for f in SOURCE.glob('*') if f.is_dir() and re.fullmatch(r'\d+\.\d+\.\d+', f.name)),
-                      key=lambda f: tuple(map(int, f.name.split('.'))), reverse=True)
+    versions = sorted(
+        (f for f in SOURCE.glob('*') if f.is_dir() and re.fullmatch(r'\d+\.\d+\.\d+', f.name)),
+        key=lambda f: tuple(map(int, f.name.split('.'))),
+        reverse=True,
+    )
     if not versions:
         return problems
     version = version or (ROOT / 'VERSION').read_text(encoding='utf8').strip()
@@ -318,7 +361,9 @@ def check(render=True, version=None):
             for link in re.findall(r'''(?:src="|url\(')([^"']+)''', text):
                 if not link.startswith('data:') and not (ROOT / 'android/web' / unquote(link)).is_file():
                     problems.append(f'{name}: missing asset {link}')
-            problems += [f'{name}: class {n} is not scoped to {tag(folder.name)}' for n in stray_classes(text, folder.name)]
+            problems += [
+                f'{name}: class {n} is not scoped to {tag(folder.name)}' for n in stray_classes(text, folder.name)
+            ]
     if not render:
         return problems
     edge = _edge()

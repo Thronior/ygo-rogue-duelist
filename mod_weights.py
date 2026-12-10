@@ -24,27 +24,79 @@ gains weight from the categories the Deck shares with it. Mods may change all of
   "tuning": {"<NAME>": number}              # the numbers in TUNING below
 Later mods win. Everything here is read once, when the game modules load; with no mods nothing changes.
 """
+
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).parent
 # Every number of the shop weighting a mod may change, by module.
 TUNING = {
-    'relic_affinity': ('BROAD', 'COMMON', 'NARROW', 'CEILING_MIN', 'CEILING_MAX', 'ARCHETYPE_CEILING', 'NARROW_HALF',
-                       'NARROW_FULL', 'MARK_YES_COPIES', 'NEUTRAL_CARD_CAP', 'DEAD_CARD', 'CARD_BOOST_CAP', 'RELATED_BOOST',
-                       'THEME_START', 'THEME_TOP', 'THEME_CATEGORY', 'THEME_CATEGORY_MEDIUM'),
-    'archetype_relics': ('BOOST_CAP', 'NOT_OWNED', 'DEAD_RELIC', 'LOW_LP_SLOPE', 'SKIPPED', 'SKIP_VISITS', 'PRICEY',
-                         'EARLY_SHOPS', 'EARLY_SLACK', 'LOADOUT_MIN', 'SHOP_RELIC_WEIGHT', 'FAMILY_BASE',
-                         'FAMILY_PER_CARD', 'FAMILY_CAP', 'FUSED_STOCK_BOOST', 'FUSED_STOCK_CAP',
-                         'WEIGHTED_SHOP_SLOTS', 'RANDOM_SLOT_BOOSTED'),
-    'shop_rewards': ('FOCUS_WEIGHT', 'SUPPORT_WEIGHT', 'WEAK_NORMAL_WEIGHT', 'REMOVAL_WEIGHT', 'CATEGORY_WEIGHTED_SLOTS',
-                     'DIVINE_WEIGHT'),
+    'relic_affinity': (
+        'BROAD',
+        'COMMON',
+        'NARROW',
+        'CEILING_MIN',
+        'CEILING_MAX',
+        'ARCHETYPE_CEILING',
+        'NARROW_HALF',
+        'NARROW_FULL',
+        'MARK_YES_COPIES',
+        'NEUTRAL_CARD_CAP',
+        'DEAD_CARD',
+        'CARD_BOOST_CAP',
+        'RELATED_BOOST',
+        'THEME_START',
+        'THEME_TOP',
+        'THEME_CATEGORY',
+        'THEME_CATEGORY_MEDIUM',
+    ),
+    'archetype_relics': (
+        'BOOST_CAP',
+        'NOT_OWNED',
+        'DEAD_RELIC',
+        'LOW_LP_SLOPE',
+        'SKIPPED',
+        'SKIP_VISITS',
+        'PRICEY',
+        'EARLY_SHOPS',
+        'EARLY_SLACK',
+        'LOADOUT_MIN',
+        'SHOP_RELIC_WEIGHT',
+        'FAMILY_BASE',
+        'FAMILY_PER_CARD',
+        'FAMILY_CAP',
+        'FUSED_STOCK_BOOST',
+        'FUSED_STOCK_CAP',
+        'WEIGHTED_SHOP_SLOTS',
+        'RANDOM_SLOT_BOOSTED',
+    ),
+    'shop_rewards': (
+        'FOCUS_WEIGHT',
+        'SUPPORT_WEIGHT',
+        'WEAK_NORMAL_WEIGHT',
+        'REMOVAL_WEIGHT',
+        'CATEGORY_WEIGHTED_SLOTS',
+        'DIVINE_WEIGHT',
+    ),
     'card_rarity': ('ULTRA_WEIGHT',),
 }
-INTEGERS = {'NARROW_HALF', 'NARROW_FULL', 'MARK_YES_COPIES', 'SKIP_VISITS', 'EARLY_SHOPS', 'EARLY_SLACK',
-            'WEIGHTED_SHOP_SLOTS', 'CATEGORY_WEIGHTED_SLOTS'}
-GROUPS = {'shop_relics': 'SHOP_RELICS', 'heal_between': 'HEAL_BETWEEN', 'heal_in_duel': 'HEAL_IN_DUEL',
-          'last_stand': 'LAST_STAND', 'family': 'FAMILY'}
+INTEGERS = {
+    'NARROW_HALF',
+    'NARROW_FULL',
+    'MARK_YES_COPIES',
+    'SKIP_VISITS',
+    'EARLY_SHOPS',
+    'EARLY_SLACK',
+    'WEIGHTED_SHOP_SLOTS',
+    'CATEGORY_WEIGHTED_SLOTS',
+}
+GROUPS = {
+    'shop_relics': 'SHOP_RELICS',
+    'heal_between': 'HEAL_BETWEEN',
+    'heal_in_duel': 'HEAL_IN_DUEL',
+    'last_stand': 'LAST_STAND',
+    'family': 'FAMILY',
+}
 KINDS = ('broad', 'common', 'narrow', 'set')
 problems = []
 _data = None
@@ -55,10 +107,19 @@ def data():
     global _data
     if _data is not None:
         return _data
-    _data = dict(card_categories={}, relic_themes={}, loadout_relics={}, named_cards={}, relic_rarity={},
-                 relic_groups={}, card_weights={}, tuning={})
+    _data = dict(
+        card_categories={},
+        relic_themes={},
+        loadout_relics={},
+        named_cards={},
+        relic_rarity={},
+        relic_groups={},
+        card_weights={},
+        tuning={},
+    )
     try:
         import mod_hooks
+
         path = ROOT / 'mods/weights.json'
         entries = json.loads(path.read_text(encoding='utf8')) if path.exists() and mod_hooks.enabled() else []
     except (OSError, ValueError):
@@ -152,10 +213,32 @@ def _filter_test(f):
     races, attrs = set(f.get('races') or []), set(f.get('attributes') or [])
     names = [n.lower() for n in f.get('name_has') or []]
     texts = [t.lower() for t in f.get('text_has') or []]
-    bounds = [(k, f.get(k)) for k in ('level_min', 'level_max', 'atk_min', 'atk_max', 'def_min', 'def_max') if f.get(k) is not None]
-    BITS = dict(monster=1, spell=2, trap=4, normal=0x10, effect=0x20, fusion=0x40, ritual=0x80, spirit=0x200, union=0x400,
-                gemini=0x800, tuner=0x1000, flip=0x200000, toon=0x400000, quickplay=0x10000, continuous=0x20000,
-                equip=0x40000, field=0x80000, counter=0x100000, token=0x4000)
+    bounds = [
+        (k, f.get(k))
+        for k in ('level_min', 'level_max', 'atk_min', 'atk_max', 'def_min', 'def_max')
+        if f.get(k) is not None
+    ]
+    BITS = dict(
+        monster=1,
+        spell=2,
+        trap=4,
+        normal=0x10,
+        effect=0x20,
+        fusion=0x40,
+        ritual=0x80,
+        spirit=0x200,
+        union=0x400,
+        gemini=0x800,
+        tuner=0x1000,
+        flip=0x200000,
+        toon=0x400000,
+        quickplay=0x10000,
+        continuous=0x20000,
+        equip=0x40000,
+        field=0x80000,
+        counter=0x100000,
+        token=0x4000,
+    )
 
     def test(c):
         t = c['data']['type']
@@ -177,6 +260,7 @@ def _filter_test(f):
         if texts and not any(x in (c.get('desc') or '').lower() for x in texts):
             return False
         return True
+
     return test
 
 
@@ -248,6 +332,7 @@ def category_members(tag):
     """Card ids of a category as the game now sees it."""
     import campaign as g
     import relic_affinity as ra
+
     if tag.startswith('relic:'):
         return frozenset(ra.theme_card_lists().get(tag[6:], ()))
     if tag.startswith('set:'):
@@ -263,6 +348,7 @@ def theme_lists(lists):
     out = dict(lists)
     cats = data()['card_categories']
     import campaign as g
+
     for tag, spec in cats.items():
         if tag.startswith('relic:'):
             key = tag[6:]
@@ -283,6 +369,7 @@ def theme_lists(lists):
 
 def _members_direct(tag, g):
     import relic_affinity as ra
+
     if tag.startswith('set:'):
         return frozenset(c['id'] for c in g.CARDS if tag in ra.card_weight_tags(c, raw=True))
     return frozenset(c['id'] for c in g.CARDS if tag in ra.card_tags(c))
@@ -326,6 +413,7 @@ def loadout_relics(table):
     if not data()['loadout_relics']:
         return table
     import mod_hooks
+
     out = dict(table)
     for key, relics in data()['loadout_relics'].items():
         who, _, variant = key.partition(':')

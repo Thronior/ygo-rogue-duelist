@@ -1,17 +1,24 @@
 """Faulty Printer also misprints the free Random Packs from Absolute Random (Discord 2026-11-26: players with both relics
 opened 6 free packs and never saw a misprint, because only bought singles and packs rolled). Bought packs still roll."""
+
 import random, sys, tempfile
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import campaign as g, storage, campaign_expansion as ce
+
 (ROOT / 'temp').mkdir(exist_ok=True)
 base = Path(tempfile.mkdtemp(prefix='faulty-free-', dir=ROOT / 'temp'))
-storage.ROOT = base; g.SAVE = base / 'run.json'; g.RUNTIME = base / 'runtime'; g.RUNTIME.mkdir()
-ce.ART_INFO['faulty_printer']['amount'] = 100   # every monster misprints, so the test is not left to chance
+storage.ROOT = base
+g.SAVE = base / 'run.json'
+g.RUNTIME = base / 'runtime'
+g.RUNTIME.mkdir()
+ce.ART_INFO['faulty_printer']['amount'] = 100  # every monster misprints, so the test is not left to chance
 
 rng = random.Random(5)
-run = g.new_run(0, rng); run['_save_slot'] = 1
+run = g.new_run(0, rng)
+run['_save_slot'] = 1
 run['artifacts'] += ['faulty_printer', 'absolute_random']
 g.auto_deck(run)
 g.prepare_duel(run, rng)

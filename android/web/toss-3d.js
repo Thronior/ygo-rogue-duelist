@@ -1,10 +1,26 @@
 // Presentation only: results always come from the duel/room, never from this module.
-const pips=[[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
-const faceAngles=['rotateY(0deg)','rotateY(90deg)','rotateX(90deg)','rotateX(-90deg)','rotateY(-90deg)','rotateY(180deg)'];
-const resultAngles=['rotateY(0deg)','rotateY(-90deg)','rotateX(-90deg)','rotateX(90deg)','rotateY(90deg)','rotateY(180deg)'];
-function ensureStyles(){
- if(document.getElementById('toss-3d-styles'))return;
- const style=document.createElement('style');style.id='toss-3d-styles';style.textContent=`
+const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
+const faceAngles = [
+  'rotateY(0deg)',
+  'rotateY(90deg)',
+  'rotateX(90deg)',
+  'rotateX(-90deg)',
+  'rotateY(-90deg)',
+  'rotateY(180deg)'
+];
+const resultAngles = [
+  'rotateY(0deg)',
+  'rotateY(-90deg)',
+  'rotateX(-90deg)',
+  'rotateX(90deg)',
+  'rotateY(90deg)',
+  'rotateY(180deg)'
+];
+function ensureStyles() {
+  if (document.getElementById('toss-3d-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'toss-3d-styles';
+  style.textContent = `
 .toss3d-row{--size:clamp(42px,10vmin,76px);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:18px;max-width:86vw;padding:16px}
 .toss3d-item{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0}
 .toss3d-stage{width:var(--size);height:var(--size);perspective:600px;margin:8px}
@@ -26,50 +42,122 @@ function ensureStyles(){
 @keyframes toss3d-roll{from{transform:rotateX(-25deg) rotateY(0) rotateZ(12deg)}to{transform:rotateX(335deg) rotateY(360deg) rotateZ(372deg)}}
 @keyframes toss3d-flip{from{transform:rotateX(15deg) rotateY(0)}to{transform:rotateX(15deg) rotateY(360deg)}}
 @media(prefers-reduced-motion:reduce){.toss3d-row *{animation:none!important;transition:none!important}}
-`;document.head.append(style);
+`;
+  document.head.append(style);
 }
 // owners (flag Dec 8): one caption per die/coin saying whose toss it is (Dice Jar rolls one die per player).
-export function toss3DMarkup(kind,results,{rolling=false,owners=null}={}){
- ensureStyles();
- return `<div class="toss3d-row ${rolling?'rolling':''}" role="status" aria-label="${rolling?(kind==='coin'?'Flipping coins':'Rolling dice'):'Results'}">${results.map((raw,index)=>{
- const value=kind==='coin'?(raw?1:0):Math.max(1,Math.min(6,Number(raw)||1));
- const label=kind==='coin'?(value?'HEADS':'TAILS'):String(value);
- const faces=kind==='coin'?`${[-4,-3,-2,-1,0,1,2,3,4].map(z=>`<span class="toss3d-rim" style="--depth:${z}px"></span>`).join('')}<span class="toss3d-face"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33"/><path d="M25 59H54L47 52V46L52 43V38L57 36L52 29C53 16 32 13 27 26C22 34 28 43 32 47V52Z"/></svg></span><span class="toss3d-face back"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33"/><path d="M40 18L46 33L63 34L50 45L54 62L40 53L26 62L30 45L17 34L34 33Z"/></svg></span>`:pips.map((dots,i)=>`<span class="toss3d-face" style="--face:${faceAngles[i]}">${dots.map(n=>`<i class="toss3d-pip" style="grid-area:${Math.ceil(n/3)}/${(n-1)%3+1}"></i>`).join('')}</span>`).join('');
- return `<span class="toss3d-item">${owners?.[index]?`<small class="toss3d-owner">${owners[index]}</small>`:''}<span class="toss3d-stage" aria-hidden="true"><span class="toss3d-object toss3d-${kind==='coin'?'coin':'die'}" style="--result:${kind==='coin'?`rotateY(${value?0:180}deg)`:resultAngles[value-1]}">${faces}</span></span><b class="toss3d-label">${rolling?'':label}</b></span>`;
- }).join('')}</div>`;
+export function toss3DMarkup(kind, results, { rolling = false, owners = null } = {}) {
+  ensureStyles();
+  return `<div class="toss3d-row ${rolling ? 'rolling' : ''}" role="status" aria-label="${rolling ? (kind === 'coin' ? 'Flipping coins' : 'Rolling dice') : 'Results'}">${results
+    .map((raw, index) => {
+      const value = kind === 'coin' ? (raw ? 1 : 0) : Math.max(1, Math.min(6, Number(raw) || 1));
+      const label = kind === 'coin' ? (value ? 'HEADS' : 'TAILS') : String(value);
+      const faces =
+        kind === 'coin'
+          ? `${[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(z => `<span class="toss3d-rim" style="--depth:${z}px"></span>`).join('')}<span class="toss3d-face"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33"/><path d="M25 59H54L47 52V46L52 43V38L57 36L52 29C53 16 32 13 27 26C22 34 28 43 32 47V52Z"/></svg></span><span class="toss3d-face back"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33"/><path d="M40 18L46 33L63 34L50 45L54 62L40 53L26 62L30 45L17 34L34 33Z"/></svg></span>`
+          : pips
+              .map(
+                (dots, i) =>
+                  `<span class="toss3d-face" style="--face:${faceAngles[i]}">${dots.map(n => `<i class="toss3d-pip" style="grid-area:${Math.ceil(n / 3)}/${((n - 1) % 3) + 1}"></i>`).join('')}</span>`
+              )
+              .join('');
+      return `<span class="toss3d-item">${owners?.[index] ? `<small class="toss3d-owner">${owners[index]}</small>` : ''}<span class="toss3d-stage" aria-hidden="true"><span class="toss3d-object toss3d-${kind === 'coin' ? 'coin' : 'die'}" style="--result:${kind === 'coin' ? `rotateY(${value ? 0 : 180}deg)` : resultAngles[value - 1]}">${faces}</span></span><b class="toss3d-label">${rolling ? '' : label}</b></span>`;
+    })
+    .join('')}</div>`;
 }
-export async function play3DToss(field,kind,results,{wait=ms=>new Promise(r=>setTimeout(r,ms)),active=()=>true,sound=()=>{},owners=null}={}){
- const overlay=document.createElement('div');overlay.className=kind==='coin'?'coin-toss':'dice-toss';
- overlay.innerHTML=toss3DMarkup(kind,results,{rolling:true,owners});field.append(overlay);
- const settling=[],spins=[];
- const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- // Cosmetic randomness only; neither values nor their order are changed.
- const rollingMs=650+Math.floor(Math.random()*500),landingMs=520+Math.floor(Math.random()*240);
- try{
-  if(!reduced)for(const node of overlay.querySelectorAll('.toss3d-object')){
-   const coin=kind==='coin',direction=Math.random()<.5?-1:1;
-   const start=coin?[(Math.random()-.5)*50,Math.random()*360,(Math.random()-.5)*50]:Array.from({length:3},()=>Math.random()*360);
-   const turns=coin?[0,360*direction,0]:Array.from({length:3},()=>360*(Math.random()<.5?-1:1)*(Math.random()<.25?2:1));
-   const rotation=values=>`rotateX(${values[0]}deg) rotateY(${values[1]}deg) rotateZ(${values[2]}deg)`;
-   spins.push(node.animate([{transform:rotation(start)},{transform:rotation(start.map((angle,i)=>angle+turns[i]))}],{duration:(coin?480:560)+Math.random()*360,iterations:Infinity,easing:'linear'}));
+export async function play3DToss(
+  field,
+  kind,
+  results,
+  { wait = ms => new Promise(r => setTimeout(r, ms)), active = () => true, sound = () => {}, owners = null } = {}
+) {
+  const overlay = document.createElement('div');
+  overlay.className = kind === 'coin' ? 'coin-toss' : 'dice-toss';
+  overlay.innerHTML = toss3DMarkup(kind, results, { rolling: true, owners });
+  field.append(overlay);
+  const settling = [],
+    spins = [];
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // Cosmetic randomness only; neither values nor their order are changed.
+  const rollingMs = 650 + Math.floor(Math.random() * 500),
+    landingMs = 520 + Math.floor(Math.random() * 240);
+  try {
+    if (!reduced)
+      for (const node of overlay.querySelectorAll('.toss3d-object')) {
+        const coin = kind === 'coin',
+          direction = Math.random() < 0.5 ? -1 : 1;
+        const start = coin
+          ? [(Math.random() - 0.5) * 50, Math.random() * 360, (Math.random() - 0.5) * 50]
+          : Array.from({ length: 3 }, () => Math.random() * 360);
+        const turns = coin
+          ? [0, 360 * direction, 0]
+          : Array.from({ length: 3 }, () => 360 * (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.25 ? 2 : 1));
+        const rotation = values => `rotateX(${values[0]}deg) rotateY(${values[1]}deg) rotateZ(${values[2]}deg)`;
+        spins.push(
+          node.animate(
+            [{ transform: rotation(start) }, { transform: rotation(start.map((angle, i) => angle + turns[i])) }],
+            { duration: (coin ? 480 : 560) + Math.random() * 360, iterations: Infinity, easing: 'linear' }
+          )
+        );
+      }
+    sound(kind === 'coin' ? 'coinflip' : 'diceroll', 0.45);
+    await wait(reduced ? 100 : rollingMs);
+    if (!active() || !overlay.isConnected) return;
+    const row = overlay.querySelector('.toss3d-row'),
+      objects = [...row.querySelectorAll('.toss3d-object')];
+    // Capture the displayed orientation before removing the spin: no jump to the result.
+    const from = objects.map(node => getComputedStyle(node).transform);
+    spins.forEach(animation => animation.cancel());
+    row.classList.add('settling');
+    row.classList.remove('rolling');
+    if (!reduced) {
+      objects.forEach((node, i) =>
+        settling.push(
+          node.animate([{ transform: from[i] }, { transform: getComputedStyle(node).transform }], {
+            duration: landingMs,
+            easing: 'cubic-bezier(.18,.7,.25,1)',
+            fill: 'forwards'
+          })
+        )
+      );
+      await Promise.allSettled(settling.map(animation => animation.finished));
+    }
+    if (!active() || !overlay.isConnected) return;
+    settling.forEach(animation => animation.cancel());
+    row.querySelectorAll('.toss3d-label').forEach((label, i) => {
+      label.textContent = kind === 'coin' ? (results[i] ? 'HEADS' : 'TAILS') : String(results[i]);
+    });
+    row.classList.remove('settling');
+    row.setAttribute(
+      'aria-label',
+      kind === 'coin' ? results.map(v => (v ? 'Heads' : 'Tails')).join(', ') : `Rolled ${results.join(', ')}`
+    );
+    await wait(kind === 'coin' ? 850 : 1100);
+  } finally {
+    spins.forEach(animation => animation.cancel());
+    settling.forEach(animation => animation.cancel());
+    overlay.remove();
   }
-  sound(kind==='coin'?'coinflip':'diceroll',.45);
-  await wait(reduced?100:rollingMs);
-  if(!active()||!overlay.isConnected)return;
-  const row=overlay.querySelector('.toss3d-row'),objects=[...row.querySelectorAll('.toss3d-object')];
-  // Capture the displayed orientation before removing the spin: no jump to the result.
-  const from=objects.map(node=>getComputedStyle(node).transform);
-  spins.forEach(animation=>animation.cancel());
-  row.classList.add('settling');row.classList.remove('rolling');
-  if(!reduced){objects.forEach((node,i)=>settling.push(node.animate([{transform:from[i]},{transform:getComputedStyle(node).transform}],{duration:landingMs,easing:'cubic-bezier(.18,.7,.25,1)',fill:'forwards'})));await Promise.allSettled(settling.map(animation=>animation.finished));}
-  if(!active()||!overlay.isConnected)return;
-  settling.forEach(animation=>animation.cancel());row.querySelectorAll('.toss3d-label').forEach((label,i)=>{label.textContent=kind==='coin'?(results[i]?'HEADS':'TAILS'):String(results[i]);});row.classList.remove('settling');row.setAttribute('aria-label',kind==='coin'?results.map(v=>v?'Heads':'Tails').join(', '):`Rolled ${results.join(', ')}`);
-  await wait(kind==='coin'?850:1100);
- }finally{spins.forEach(animation=>animation.cancel());settling.forEach(animation=>animation.cancel());overlay.remove()}
 }
 // flag Dec 8: whose die it is. A card that rolls one die per player (Dice Jar) sends two tosses back to back; the second
 // one is drawn with the first (pair) so both land together. Player 0 is always the viewer's side.
-export const tossOwner=player=>player===0?'You':player===1?'Opponent':'';
-export function tossPair(cue,next=[]){const n=next[0];return cue?.kind==='dice'&&n?.kind==='dice'&&!cue.relic&&!n.relic&&n.player!==cue.player&&n.results?.length?n:null}
+export const tossOwner = player => (player === 0 ? 'You' : player === 1 ? 'Opponent' : '');
+export function tossPair(cue, next = []) {
+  const n = next[0];
+  return cue?.kind === 'dice' &&
+    n?.kind === 'dice' &&
+    !cue.relic &&
+    !n.relic &&
+    n.player !== cue.player &&
+    n.results?.length
+    ? n
+    : null;
+}
 // Each die of a dice cue (and of its pair) gets its owner's caption; coins and the Time Wizard wheel stay as they were.
-export function diceOwners(cue,pair=null){if(cue?.kind!=='dice')return cue;const own=c=>(c.results||[]).map(()=>tossOwner(c.player));return pair?{...cue,results:[...cue.results,...pair.results],owners:[...own(cue),...own(pair)]}:{...cue,owners:own(cue)}}
+export function diceOwners(cue, pair = null) {
+  if (cue?.kind !== 'dice') return cue;
+  const own = c => (c.results || []).map(() => tossOwner(c.player));
+  return pair
+    ? { ...cue, results: [...cue.results, ...pair.results], owners: [...own(cue), ...own(pair)] }
+    : { ...cue, owners: own(cue) };
+}

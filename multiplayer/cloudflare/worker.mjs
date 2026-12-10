@@ -17,7 +17,7 @@ const headers = {
   'Access-Control-Allow-Origin': '*',
   'Cache-Control': 'no-store',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 const reply = (status, data) => new Response(JSON.stringify(data), { status, headers });
 const limited = () => reply(503, { error: "The online servers have reached today's usage limit.", serverLimit: true });
@@ -37,7 +37,7 @@ export function serverTrouble(error) {
     error: LIMIT.test(text)
       ? "The online servers have reached today's usage limit."
       : 'The online servers are not responding.',
-    serverLimit: LIMIT.test(text),
+    serverLimit: LIMIT.test(text)
   });
 }
 export default {
@@ -48,7 +48,7 @@ export default {
       // Only official releases (signed build ID) past this point; the admin tool has its own token. See official-build.mjs.
       // Maintainer tools prove themselves with their own token (the room tool on /v3/admin, backup list/export).
       const auth = request.headers.get('Authorization') || '',
-        admin = [env.ADMIN_TOKEN, env.BACKUP_ADMIN_TOKEN].some((t) => t && auth === 'Bearer ' + t);
+        admin = [env.ADMIN_TOKEN, env.BACKUP_ADMIN_TOKEN].some(t => t && auth === 'Bearer ' + t);
       if (request.method !== 'OPTIONS' && path !== '/health' && path !== '/v3/admin' && !admin) {
         if (rateLimited(request, RATE_LIMIT)) return reply(TOO_MANY.status, TOO_MANY.body);
         if (!(await officialBuild(request, env))) return reply(UNOFFICIAL.status, UNOFFICIAL.body);
@@ -63,14 +63,14 @@ export default {
     } catch (error) {
       return serverTrouble(error);
     }
-  },
+  }
 };
 async function route(request, env) {
   let path = new URL(request.url).pathname;
   // Coarse place for the room list's ping estimate (registry.mjs placeOf); always set here, so a client cannot send its own.
   if (request.method === 'POST' && /^\/v2\/(create|list|draft\/(host|rooms)|collector\/(host|rooms))$/.test(path))
     request = new Request(request, {
-      headers: { ...Object.fromEntries(request.headers), 'X-Place': placeOf(request.cf) },
+      headers: { ...Object.fromEntries(request.headers), 'X-Place': placeOf(request.cf) }
     });
   else if (request.headers.has('X-Place')) {
     const headers = new Headers(request.headers);
@@ -92,12 +92,12 @@ async function route(request, env) {
       protocol: 1,
       relayConfigured: true,
       relayTransport: 'websocket',
-      legacyClients: env.LEGACY_MULTIPLAYER === 'allow' ? 'allowed' : 'blocked',
+      legacyClients: env.LEGACY_MULTIPLAYER === 'allow' ? 'allowed' : 'blocked'
     });
   if (legacy.test(path)) {
     if (env.LEGACY_MULTIPLAYER !== 'allow')
       return reply(426, {
-        error: 'Online play needs the latest version of the game. Update to keep playing multiplayer.',
+        error: 'Online play needs the latest version of the game. Update to keep playing multiplayer.'
       });
     path = path.replace(/^\/v1\//, '/v2/').replace(/^\/(draft|collector)\//, '/v2/$1/');
   }
@@ -127,7 +127,7 @@ export class RoomRegistry {
       // Migrate atomically so deleted rooms cannot reappear from the old snapshot.
       if (!(await ctx.storage.get('rooms-migrated'))) {
         const legacy = (await ctx.storage.get('rooms')) || {};
-        await ctx.storage.transaction(async (tx) => {
+        await ctx.storage.transaction(async tx => {
           for (const [code, room] of Object.entries(legacy)) await tx.put('room:' + code, room);
           await tx.put('rooms-migrated', true);
           await tx.delete('rooms');
@@ -138,20 +138,20 @@ export class RoomRegistry {
       let previous = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
       this.registry = new Registry({
         saved,
-        save: async (data) => {
+        save: async data => {
           const next = new Map(Object.entries(data).map(([k, v]) => [k, JSON.stringify(v)]));
           const changed = [...next].filter(([k, v]) => previous.get(k) !== v),
-            removed = [...previous.keys()].filter((k) => !next.has(k));
+            removed = [...previous.keys()].filter(k => !next.has(k));
           if (changed.length || removed.length)
-            await ctx.storage.transaction(async (tx) => {
+            await ctx.storage.transaction(async tx => {
               for (const [k, v] of changed) await tx.put('room:' + k, JSON.parse(v));
               for (const k of removed) await tx.delete('room:' + k);
             });
           previous = next;
         },
         ice: () => this.ice(),
-        presence: (code) => this.presence(code),
-        seatOnline: (code, seat) => this.seatOnline(code, seat),
+        presence: code => this.presence(code),
+        seatOnline: (code, seat) => this.seatOnline(code, seat)
       });
     });
   }
@@ -183,7 +183,7 @@ export class RoomRegistry {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + this.env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ttl: 86400 }),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(7000)
       }
     );
     if (!response.ok) throw Error('Relay service is temporarily unavailable. Try again.');
@@ -205,14 +205,14 @@ export class RoomRegistry {
           mode: 'tag',
           seats: [true, !!room.tokens[1]],
           started: !!room.started,
-          ...(await hub.json()),
+          ...(await hub.json())
         });
       }
       if (new URL(request.url).pathname === '/v3/hub') {
-        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map((x) => x.trim());
-        const code = parts.find((x) => x.startsWith('room.'))?.slice(5),
-          token = parts.find((x) => x.startsWith('auth.'))?.slice(5),
-          watch = parts.find((x) => x.startsWith('watch.'))?.slice(6);
+        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim());
+        const code = parts.find(x => x.startsWith('room.'))?.slice(5),
+          token = parts.find(x => x.startsWith('auth.'))?.slice(5),
+          watch = parts.find(x => x.startsWith('watch.'))?.slice(6);
         const room = this.registry.rooms.get(code),
           headers = new Headers(request.headers);
         headers.delete('X-Seat');
@@ -251,10 +251,10 @@ export class RoomRegistry {
         return reply(200, { ok: true });
       }
       if (new URL(request.url).pathname.endsWith('/relay')) {
-        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map((x) => x.trim());
-        const code = parts.find((x) => x.startsWith('room.'))?.slice(5),
-          token = parts.find((x) => x.startsWith('auth.'))?.slice(5),
-          generation = Number(parts.find((x) => x.startsWith('gen.'))?.slice(4));
+        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim());
+        const code = parts.find(x => x.startsWith('room.'))?.slice(5),
+          token = parts.find(x => x.startsWith('auth.'))?.slice(5),
+          generation = Number(parts.find(x => x.startsWith('gen.'))?.slice(4));
         const room = this.registry.rooms.get(code),
           seat = room?.tokens.indexOf(token);
         if (
@@ -326,7 +326,7 @@ export class GameRelay {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, ['seat' + seat]);
     server.serializeAttachment({ seat });
-    const peers = this.ctx.getWebSockets().filter((p) => !p.deserializeAttachment()?.replaced && p.readyState === 1);
+    const peers = this.ctx.getWebSockets().filter(p => !p.deserializeAttachment()?.replaced && p.readyState === 1);
     if (peers.length === 2) for (const peer of peers) peer.send(JSON.stringify({ relay: 'ready' }));
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'shadowrun' } });
   }
@@ -339,7 +339,7 @@ export class GameRelay {
     const { seat } = ws.deserializeAttachment();
     const peers = this.ctx
       .getWebSockets('seat' + (1 - Number(seat)))
-      .filter((p) => !p.deserializeAttachment()?.replaced && p.readyState === 1);
+      .filter(p => !p.deserializeAttachment()?.replaced && p.readyState === 1);
     if (!peers.length) {
       ws.close(4002, 'Peer disconnected');
       return;

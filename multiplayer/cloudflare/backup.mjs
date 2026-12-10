@@ -7,9 +7,9 @@ const CODE = /^SB-[A-F0-9]{24}$/,
 const BLOB = /^ygo1[gn]\.[A-Za-z0-9+/]+=*\.[A-Za-z0-9+/]+=*$/,
   DAY = 86400000,
   RETENTION = 365 * DAY;
-const sha256 = async (text) =>
+const sha256 = async text =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
-    .map((b) => b.toString(16).padStart(2, '0'))
+    .map(b => b.toString(16).padStart(2, '0'))
     .join('');
 export const EXTRA_KEYS = ['ygo-global-stats-v1', 'cpu-deck-suggestions-v1'];
 export function validateBackup(data) {
@@ -32,11 +32,11 @@ export function validateBackup(data) {
     files: data.files,
     extras: data.extras,
     version: String(data.version || '').slice(0, 32),
-    platform: String(data.platform || '').slice(0, 80),
+    platform: String(data.platform || '').slice(0, 80)
   };
 }
 export function backupSummary(data) {
-  const unpack = (text) => {
+  const unpack = text => {
     const value = JSON.parse(text || '{}');
     return value.payload || value;
   };
@@ -50,14 +50,14 @@ export function backupSummary(data) {
     platform: data.platform,
     collectors: collectors
       .slice(0, 100)
-      .map((d) => ({
+      .map(d => ({
         name: String(d.name || '').slice(0, 40),
         character: Number.isInteger(d.character) ? d.character : null,
-        status: String(d.status || '').slice(0, 20),
+        status: String(d.status || '').slice(0, 20)
       })),
     files: Object.keys(data.files).length,
     wins: Number(profile.wins) || 0,
-    runs: Number(profile.runs) || 0,
+    runs: Number(profile.runs) || 0
   };
 }
 export class BackupRegistry {
@@ -119,7 +119,7 @@ export class BackupRegistry {
         const rows = await storage.list(options);
         return reply({
           backups: [...rows.values()].map(({ token, ...m }) => m),
-          cursor: rows.size === 100 ? [...rows.keys()].at(-1) : null,
+          cursor: rows.size === 100 ? [...rows.keys()].at(-1) : null
         });
       }
       if (!CODE.test(v.code)) throw Error('Invalid recovery code');
@@ -128,7 +128,7 @@ export class BackupRegistry {
       if (op === 'export') {
         if (!old) return reply({ error: 'Backup not found' }, 404);
         const revision = v.revision || old.latest;
-        const snapshot = old.snapshots.find((s) => s.id === revision);
+        const snapshot = old.snapshots.find(s => s.id === revision);
         if (!snapshot) return reply({ error: 'Snapshot not found' }, 404);
         const chunks = [];
         for (let i = 0; i < snapshot.parts; i++) {
@@ -140,13 +140,13 @@ export class BackupRegistry {
           format: 'ygo-device-recovery-v1',
           code: v.code,
           savedAt: snapshot.at,
-          backup: JSON.parse(chunks.join('')),
+          backup: JSON.parse(chunks.join(''))
         });
       }
       // A device that moved to an encrypted save deletes its old unencrypted backup, proving it with the old token.
       if (op === 'forget') {
         if (!TOKEN.test(v.token) || !old || old.token !== v.token) return reply({ error: 'Backup not found' }, 404);
-        await storage.transaction(async (tx) => {
+        await storage.transaction(async tx => {
           for (const s of old.snapshots)
             for (let i = 0; i < s.parts; i++) await tx.delete('data:' + v.code + ':' + s.id + ':' + i);
           await tx.delete(key);
@@ -158,7 +158,7 @@ export class BackupRegistry {
       const data = validateBackup(v.backup),
         text = JSON.stringify(data),
         digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
-          .map((b) => b.toString(16).padStart(2, '0'))
+          .map(b => b.toString(16).padStart(2, '0'))
           .join('');
       if (old?.digest === digest) return reply({ code: v.code, updatedAt: old.updatedAt, unchanged: true });
       const revision = crypto.randomUUID(),
@@ -166,7 +166,7 @@ export class BackupRegistry {
         snapshot = { id: revision, at: now, parts },
         history = old?.snapshots || [];
       // Original + latest three + one per day for 30 days.
-      const keep = new Set(history.slice(0, 2).map((s) => s.id));
+      const keep = new Set(history.slice(0, 2).map(s => s.id));
       if (history.length) keep.add(history.at(-1).id);
       const days = new Set();
       for (const s of history) {
@@ -176,8 +176,8 @@ export class BackupRegistry {
           days.add(day);
         }
       }
-      const kept = history.filter((s) => keep.has(s.id)),
-        dropped = history.filter((s) => !keep.has(s.id));
+      const kept = history.filter(s => keep.has(s.id)),
+        dropped = history.filter(s => !keep.has(s.id));
       const meta = {
         code: v.code,
         token: v.token,
@@ -186,9 +186,9 @@ export class BackupRegistry {
         latest: revision,
         digest,
         summary: backupSummary(data),
-        snapshots: [snapshot, ...kept],
+        snapshots: [snapshot, ...kept]
       };
-      await storage.transaction(async (tx) => {
+      await storage.transaction(async tx => {
         for (let i = 0; i < parts; i++)
           await tx.put('data:' + v.code + ':' + revision + ':' + i, text.slice(i * 24000, (i + 1) * 24000));
         await tx.put(key, meta);
@@ -209,7 +209,7 @@ export class BackupRegistry {
       key = 'enc:' + v.id,
       old = await storage.get(key),
       owned = !!old && old.authHash === (await sha256(v.auth));
-    const blobs = (m) => blobKeys(v.id, m);
+    const blobs = m => blobKeys(v.id, m);
     // A missing save and a wrong code give the same answer.
     if (op !== 'save' && !owned) return reply({ error: 'No cloud save matches this code.' }, 404);
     // A single-value save is stored as {at,blob} (2026-11-12) so its exact time needs no meta write; older ones are plain text.
@@ -226,7 +226,7 @@ export class BackupRegistry {
       return reply({ savedAt: at, blob: parts.join('') });
     }
     if (op === 'delete') {
-      await storage.transaction(async (tx) => {
+      await storage.transaction(async tx => {
         for (const k of blobs(old)) await tx.delete(k);
         await tx.delete(key);
       });
@@ -256,11 +256,11 @@ export class BackupRegistry {
       updatedAt: now,
       ...(one
         ? { one: true, rev: null, parts: 1 }
-        : { rev: crypto.randomUUID(), parts: Math.ceil(v.blob.length / ONE_VALUE) }),
+        : { rev: crypto.randomUUID(), parts: Math.ceil(v.blob.length / ONE_VALUE) })
     };
     const keys = blobs(meta),
-      stale = old ? blobs(old).filter((k) => !keys.includes(k)) : [];
-    await storage.transaction(async (tx) => {
+      stale = old ? blobs(old).filter(k => !keys.includes(k)) : [];
+    await storage.transaction(async tx => {
       for (let i = 0; i < keys.length; i++)
         await tx.put(keys[i], one ? { at: now, blob: v.blob } : v.blob.slice(i * ONE_VALUE, (i + 1) * ONE_VALUE));
       await tx.put(key, meta);
@@ -290,7 +290,7 @@ export class BackupRegistry {
         seen++;
         if (m.updatedAt < cutoff) {
           const id = k.slice(4);
-          await storage.transaction(async (tx) => {
+          await storage.transaction(async tx => {
             for (const b of blobKeys(id, m)) await tx.delete(b);
             await tx.delete(k);
           });

@@ -4,6 +4,7 @@
 Sources: data/i18n/ui/<lang>.json (translations), data/i18n/cards/<lang>.json and data/i18n/system/<lang>.json.
 Run directly, or through tools/build_android.py.
 """
+
 import json
 from pathlib import Path
 
@@ -24,7 +25,11 @@ def build():
         # Dev notes for confusing old rulings, after the translated card text (data/card-dev-notes.json).
         for cid, row in notes.items():
             if cid in cards and row.get(lang) and row[lang] not in cards[cid][1]:
-                cards[cid] = [cards[cid][0], cards[cid][1] + ('' if lang in ('ja', 'zh') else ' ') + row[lang], *cards[cid][2:]]
+                cards[cid] = [
+                    cards[cid][0],
+                    cards[cid][1] + ('' if lang in ('ja', 'zh') else ' ') + row[lang],
+                    *cards[cid][2:],
+                ]
         # Cards always treated as an archetype's card, the line after the text (data/card-archetype-rules.json).
         for cid, row in archetype_rules.items():
             if cid in cards and row.get(lang) and row[lang] not in cards[cid][1]:
@@ -32,11 +37,15 @@ def build():
         # Keep identity values too: the locale bundle must contain every catalog key,
         # even when a translator intentionally leaves a technical term in English.
         bundle = {'ui': ui, 'cards': cards, 'setnames': system.get('setnames', {})}
-        (out_dir / f'{lang}.json').write_text(json.dumps(bundle, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+        (out_dir / f'{lang}.json').write_text(
+            json.dumps(bundle, ensure_ascii=False, separators=(',', ':')), encoding='utf8'
+        )
     # Randomized cards' clause tables (android/web/i18n/random/<lang>.json), loaded only when such a card is shown.
     import sys
+
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from add_nov29_randomizer_terms import build as build_random_tables
+
     build_random_tables(out_dir / 'random')
     return out_dir
 

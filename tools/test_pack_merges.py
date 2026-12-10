@@ -13,14 +13,25 @@ import random
 # Exercise the merger independently of the already-merged production catalog.
 fixture = [
     {
-        'id': 'CANON', 'name': 'Canonical', 'common': [1, 2], 'rare': [8],
-        'rare_display': [8], 'rarities': {'1': ['Common'], '8': ['Rare']},
-        'rarity_source': 'English checklist', 'draft_only': True,
+        'id': 'CANON',
+        'name': 'Canonical',
+        'common': [1, 2],
+        'rare': [8],
+        'rare_display': [8],
+        'rarities': {'1': ['Common'], '8': ['Rare']},
+        'rarity_source': 'English checklist',
+        'draft_only': True,
     },
     {
-        'id': 'OLD', 'name': 'Retired', 'common': [2, 3], 'rare': [2, 9],
-        'rare_display': [9], 'rarities': {'1': ['Short Print'], '9': ['Super Rare']},
-        'rarity_source': 'Game list', 'shop_only': True, 'reward_pack': 'EN-MFC',
+        'id': 'OLD',
+        'name': 'Retired',
+        'common': [2, 3],
+        'rare': [2, 9],
+        'rare_display': [9],
+        'rarities': {'1': ['Short Print'], '9': ['Super Rare']},
+        'rarity_source': 'Game list',
+        'shop_only': True,
+        'reward_pack': 'EN-MFC',
     },
 ]
 merged, aliases = merge_pack_catalog(fixture, [{'canonical': 'CANON', 'merge': ['OLD']}])
@@ -40,11 +51,7 @@ assert merged_again == merged and aliases_again == aliases
 # Every selected source pack is hidden from offers but still resolves to the
 # canonical merged pack for saved runs, character assignments and rewards.
 catalog_ids = {pack['id'] for pack in content.PACKS}
-expected_aliases = {
-    source: group['canonical']
-    for group in MERGE_GROUPS
-    for source in group.get('merge', [])
-}
+expected_aliases = {source: group['canonical'] for group in MERGE_GROUPS for source in group.get('merge', [])}
 assert content.MERGED_PACK_ALIASES == expected_aliases
 assert not (catalog_ids & set(expected_aliases))
 for retired_id, canonical_id in expected_aliases.items():

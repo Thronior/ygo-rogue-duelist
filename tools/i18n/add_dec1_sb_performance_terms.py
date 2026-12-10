@@ -2,6 +2,7 @@
 that disables all animations except those that are necessary to understand what's going on"). Strings live in idle-bets.js
 (main checkout and the shadow-betting branch); translations are in dec1_sb_performance_terms.json next to this script.
 Existing translations are never overwritten. Run once; running it again changes nothing."""
+
 import json, runpy
 from pathlib import Path
 
@@ -22,13 +23,24 @@ def main():
         table = json.loads(path.read_text(encoding='utf8'))
         count = 0
         for key, values in TERMS.items():
-            if key not in table and values.get(lang): table[key] = values[lang]; count += 1
-        if count: path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
+            if key not in table and values.get(lang):
+                table[key] = values[lang]
+                count += 1
+        if count:
+            path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
         added[lang] = count
     fresh = [key for key in TERMS if key not in known]
     for key in fresh:
-        rows.append({'group': 'ui', 'en': key, 'kind': 'exact', 'ctx': 'idle-bets.js Shadow Betting Dec 1 (Settings › Display › Performance mode)'})
-    if fresh: catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
+        rows.append(
+            {
+                'group': 'ui',
+                'en': key,
+                'kind': 'exact',
+                'ctx': 'idle-bets.js Shadow Betting Dec 1 (Settings › Display › Performance mode)',
+            }
+        )
+    if fresh:
+        catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
     print('added', added, 'catalog rows', len(fresh))
 
 

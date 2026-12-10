@@ -4,6 +4,7 @@ The duel rules themselves are checked in the real core by android/test_curses_de
 
   python/python.exe tools/test_curses_dec8.py
 """
+
 import random, sys
 from collections import Counter
 from pathlib import Path
@@ -24,16 +25,21 @@ for _ in range(120000):
 common = [n for k, n in counts.items() if k not in f.RARE_CURSES]
 mean = sum(common) / len(common)
 for key in ('relic_seal', 'time_limit'):
-    assert .45 < counts[key] / mean < .55, (key, counts[key] / mean)
-assert .85 < counts['time_limit'] / counts['relic_seal'] < 1.15, counts
+    assert 0.45 < counts[key] / mean < 0.55, (key, counts[key] / mean)
+assert 0.85 < counts['time_limit'] / counts['relic_seal'] < 1.15, counts
 for key in ('junk', 'tribute_payment'):
-    assert .9 < counts[key] / mean < 1.1, (key, counts[key] / mean)
+    assert 0.9 < counts[key] / mean < 1.1, (key, counts[key] / mean)
 
 # Stacking: Time Limit applies once, like Relic Seal and Miller; the other two add up (Challenge Level 6).
 for level in (0, 2, 6):
     assert 'time_limit' in f.nonstackable_curses(level)
     assert f.dedupe_curses(['time_limit', 'time_limit'], level) == ['time_limit']
-    assert f.dedupe_curses(['junk', 'junk', 'tribute_payment', 'tribute_payment'], level) == ['junk', 'junk', 'tribute_payment', 'tribute_payment']
+    assert f.dedupe_curses(['junk', 'junk', 'tribute_payment', 'tribute_payment'], level) == [
+        'junk',
+        'junk',
+        'tribute_payment',
+        'tribute_payment',
+    ]
 for seed in range(200):
     assert f.draw_curses(random.Random(seed), 80, 6).count('time_limit') <= 1
     assert 'time_limit' not in f.draw_curses(random.Random(seed), 3, 6, existing=['time_limit'])
@@ -58,7 +64,11 @@ assert a.junk(dict(run, curses=[]), 1) == ''
 
 # The duel script carries each curse only when it is active.
 plain = passives.script(dict(run, curses=[]))
-for key, marker in (('time_limit', '95308449'), ('junk', 'SEQ_DECKSHUFFLE'), ('tribute_payment', 'GetTributeRequirement')):
+for key, marker in (
+    ('time_limit', '95308449'),
+    ('junk', 'SEQ_DECKSHUFFLE'),
+    ('tribute_payment', 'GetTributeRequirement'),
+):
     assert marker not in plain or key == 'junk' and 'Duel.SendtoDeck(g,nil,SEQ_DECKSHUFFLE' not in plain
     assert marker in passives.script(dict(run, curses=[key])), key
 assert 'EFFECT_CANNOT_SUMMON' in passives.script(dict(run, curses=['tribute_payment'], challenge_level=2))

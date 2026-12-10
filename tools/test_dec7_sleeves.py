@@ -1,6 +1,8 @@
 """Deds' second sleeve batch (2026-12-07): 121 sleeves, five unlocked from the start, the rest on new counters that start
 at that update (opponent wins/losses, bosses beaten, runs lost before the first boss)."""
+
 import sys, pathlib
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import json, importlib.util, sleeve_progress
@@ -21,12 +23,18 @@ for s in new:
     # Counters start at the update: none of the new keys existed before.
     assert not key.startswith(('beat:', 'wins:')), key
 defaults = [s['id'] for s in new if s['rule']['kind'] == 'default']
-assert defaults == ['rogue-duelist-purple', 'rogue-duelist-logo', 'rogue-duelist-logo-pikeru', 'rogue-duelist-red', 'rogue-duelist-checkered']
+assert defaults == [
+    'rogue-duelist-purple',
+    'rogue-duelist-logo',
+    'rogue-duelist-logo-pikeru',
+    'rogue-duelist-red',
+    'rogue-duelist-checkered',
+]
 ids = [s['id'] for s in sleeve_progress.SLEEVES]
 assert ids.index('millennium-trials') + 1 == ids.index('rogue-duelist-purple') and ids[-2:] == ['solid-gold', 'rainbow']
 
 # An old profile gets the five defaults and nothing else from this batch.
-profile = {'sleeve_stats': {'beat:PaniK': 9, 'coins': 10 ** 9}}
+profile = {'sleeve_stats': {'beat:PaniK': 9, 'coins': 10**9}}
 sleeve_progress.evaluate(profile)
 earned = set(profile['sleeves_earned']) & {s['id'] for s in new}
 assert earned == set(defaults), earned

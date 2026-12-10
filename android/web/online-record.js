@@ -4,43 +4,92 @@
 // Each result carries a key (mode, room code, duel number and end time or seed). The backend's online-result command
 // (storage.add_online_results) remembers the keys in the profile, so a reconnect, a reload or a repeated poll of the
 // same room never counts a duel twice; the set below only spares the backend repeated calls in one session.
-import {teamOf,roomSize} from './collector-rules.js';
+import { teamOf, roomSize } from './collector-rules.js';
 
-export const ONLINE_MODES=Object.freeze([['tag','Tag Duels'],['tag-finale','Tag Duels: final duel'],['draft','Draft Duels (1v1)'],['draft-2v2','Draft Duels (2v2)'],['collector','Ultimate Collector']]);
-const sent=new Set();
-let sink=null;
+export const ONLINE_MODES = Object.freeze([
+  ['tag', 'Tag Duels'],
+  ['tag-finale', 'Tag Duels: final duel'],
+  ['draft', 'Draft Duels (1v1)'],
+  ['draft-2v2', 'Draft Duels (2v2)'],
+  ['collector', 'Ultimate Collector']
+]);
+const sent = new Set();
+let sink = null;
 // mobile.js hands in the backend call (command('online-result', entries)).
-export function setOnlineResultSink(fn){sink=typeof fn==='function'?fn:null;}
-export function noteOnlineResults(entries){
- const fresh=(entries||[]).filter(e=>e&&typeof e.key==='string'&&!sent.has(e.key));if(!fresh.length||!sink)return 0;
- for(const e of fresh)sent.add(e.key);
- try{Promise.resolve(sink(fresh)).catch(error=>{for(const e of fresh)sent.delete(e.key);console.warn('Online stats:',error?.message||error);});}catch(error){for(const e of fresh)sent.delete(e.key);}
- return fresh.length;
+export function setOnlineResultSink(fn) {
+  sink = typeof fn === 'function' ? fn : null;
+}
+export function noteOnlineResults(entries) {
+  const fresh = (entries || []).filter(e => e && typeof e.key === 'string' && !sent.has(e.key));
+  if (!fresh.length || !sink) return 0;
+  for (const e of fresh) sent.add(e.key);
+  try {
+    Promise.resolve(sink(fresh)).catch(error => {
+      for (const e of fresh) sent.delete(e.key);
+      console.warn('Online stats:', error?.message || error);
+    });
+  } catch (error) {
+    for (const e of fresh) sent.delete(e.key);
+  }
+  return fresh.length;
 }
 // A Draft or Ultimate Collector reply ({room, seat}) from collector-ui.js / draft-ui.js accept(). room.games lists every
 // finished duel (winner = team, 2 = draw; draws are not counted). A match that ends while a duel is still running
 // (a player leaves, surrenders the match, runs out of disconnect time or, in Draft, out of turn time) counts that duel
 // for the side the server names the winner. A room cancelled before its first duel, or ended with no winner, counts
 // nothing.
-export function roomResults(draft,result){
- const r=result?.room,seat=result?.seat;
- if(!r||typeof r.code!=='string'||r.cancelled||!Number.isInteger(seat)||seat<0||!Array.isArray(r.players)||seat>=r.players.length||r.players.length!==roomSize(r))return [];
- const mode=draft?(r.size===4?'draft-2v2':'draft'):'collector',team=teamOf(r,seat),games=Array.isArray(r.games)?r.games:[],out=[];
- for(const g of games)if(g&&(g.winner===0||g.winner===1))out.push({mode,key:`${mode}:${r.code}:${g.game}:${g.at||0}`,won:g.winner===team});
- if(r.phase==='complete'&&(r.winner===0||r.winner===1)&&r.game>0&&!games.some(g=>g?.game===r.game))out.push({mode,key:`${mode}:${r.code}:${r.game}:end:${r.seed||0}`,won:r.winner===team});
- return out;
+export function roomResults(draft, result) {
+  const r = result?.room,
+    seat = result?.seat;
+  if (
+    !r ||
+    typeof r.code !== 'string' ||
+    r.cancelled ||
+    !Number.isInteger(seat) ||
+    seat < 0 ||
+    !Array.isArray(r.players) ||
+    seat >= r.players.length ||
+    r.players.length !== roomSize(r)
+  )
+    return [];
+  const mode = draft ? (r.size === 4 ? 'draft-2v2' : 'draft') : 'collector',
+    team = teamOf(r, seat),
+    games = Array.isArray(r.games) ? r.games : [],
+    out = [];
+  for (const g of games)
+    if (g && (g.winner === 0 || g.winner === 1))
+      out.push({ mode, key: `${mode}:${r.code}:${g.game}:${g.at || 0}`, won: g.winner === team });
+  if (
+    r.phase === 'complete' &&
+    (r.winner === 0 || r.winner === 1) &&
+    r.game > 0 &&
+    !games.some(g => g?.game === r.game)
+  )
+    out.push({ mode, key: `${mode}:${r.code}:${r.game}:end:${r.seed || 0}`, won: r.winner === team });
+  return out;
 }
-export const noteRoomResults=(draft,result)=>noteOnlineResults(roomResults(draft,result));
+export const noteRoomResults = (draft, result) => noteOnlineResults(roomResults(draft, result));
 // A Tag duel (tag-session.js): winner is the engine player. Against the CPU player 0 is the team; in the final duel
 // between the partners the engine player is the seat.
-export function noteTagResult({code,seed,pvp,seat,winner}){
- if(!code||seed==null||(winner!==0&&winner!==1))return 0;
- return noteOnlineResults([{mode:pvp?'tag-finale':'tag',key:`tag:${code}:${seed}`,won:pvp?winner===seat:winner===0}]);
+export function noteTagResult({ code, seed, pvp, seat, winner }) {
+  if (!code || seed == null || (winner !== 0 && winner !== 1)) return 0;
+  return noteOnlineResults([
+    { mode: pvp ? 'tag-finale' : 'tag', key: `tag:${code}:${seed}`, won: pvp ? winner === seat : winner === 0 }
+  ]);
 }
 // Device stats tab. record: profile.online_record {mode: {w, l}}.
-export function onlineRecordMarkup(record,esc=s=>String(s)){
- const rows=ONLINE_MODES.map(([mode,label])=>{const t=record?.[mode]||{},w=Math.max(0,t.w|0),l=Math.max(0,t.l|0);return {label,w,l}}).filter(t=>t.w+t.l>0);
- const intro='<h2>Online duels</h2><p>Wins and losses in online duels on this device. Every finished duel counts once; watching a room never counts.</p>';
- if(!rows.length)return intro+'<p>No online duels yet.</p>';
- return intro+`<div class="opponent-record-grid online-record-grid">${rows.map(t=>`<article class="opponent-record online-record"><b>${esc(t.label)}</b><span><em class="cs-w">${t.w}</em> W · <em class="cs-l">${t.l}</em> L</span><small>${Math.round(100*t.w/(t.w+t.l))}% win rate</small></article>`).join('')}</div>`;
+export function onlineRecordMarkup(record, esc = s => String(s)) {
+  const rows = ONLINE_MODES.map(([mode, label]) => {
+    const t = record?.[mode] || {},
+      w = Math.max(0, t.w | 0),
+      l = Math.max(0, t.l | 0);
+    return { label, w, l };
+  }).filter(t => t.w + t.l > 0);
+  const intro =
+    '<h2>Online duels</h2><p>Wins and losses in online duels on this device. Every finished duel counts once; watching a room never counts.</p>';
+  if (!rows.length) return intro + '<p>No online duels yet.</p>';
+  return (
+    intro +
+    `<div class="opponent-record-grid online-record-grid">${rows.map(t => `<article class="opponent-record online-record"><b>${esc(t.label)}</b><span><em class="cs-w">${t.w}</em> W · <em class="cs-l">${t.l}</em> L</span><small>${Math.round((100 * t.w) / (t.w + t.l))}% win rate</small></article>`).join('')}</div>`
+  );
 }

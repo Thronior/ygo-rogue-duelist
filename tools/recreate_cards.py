@@ -1,4 +1,5 @@
 """Validate the real-card recreation batches against the local era pool."""
+
 import argparse
 from collections import Counter, defaultdict
 import copy
@@ -133,7 +134,9 @@ def export_cards(out_path, ids=(), batches=RECREATE / "cards"):
                 "slot": entry["slot"],
                 "materials": material_list,
                 **({"ritual_for": entry["ritual_for"]} if entry.get("ritual_for") is not None else {}),
-                **({"ritual_attribute": entry["ritual_attribute"]} if entry.get("ritual_attribute") is not None else {}),
+                **(
+                    {"ritual_attribute": entry["ritual_attribute"]} if entry.get("ritual_attribute") is not None else {}
+                ),
                 **({"equip_ready": True} if entry.get("equip_ready") else {}),
             },
         }
@@ -147,8 +150,16 @@ def export_cards(out_path, ids=(), batches=RECREATE / "cards"):
 
 
 CSV_FIELDS = [
-    "section", "group", "key", "value", "real_count", "real_percent", "real_base",
-    "random_count", "random_percent", "random_base",
+    "section",
+    "group",
+    "key",
+    "value",
+    "real_count",
+    "real_percent",
+    "real_base",
+    "random_count",
+    "random_percent",
+    "random_base",
 ]
 
 
@@ -187,10 +198,17 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     real_rows = []
     for card in real_cards:
         entry = entries[card["id"]]
-        real_rows.append({
-            "id": card["id"], "card": card, "entry": entry, "slot": entry["slot"],
-            "frame": entry["frame"], "frame_tags": entry["frame_tags"], "effects": entry["effects"],
-        })
+        real_rows.append(
+            {
+                "id": card["id"],
+                "card": card,
+                "entry": entry,
+                "slot": entry["slot"],
+                "frame": entry["frame"],
+                "frame_tags": entry["frame_tags"],
+                "effects": entry["effects"],
+            }
+        )
     random_rows = []
     for card, parts in zip(random_cards, random_parts):
         game = r.as_game_card(card)["card"]
@@ -202,19 +220,35 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
             kind = "rule"
         elif any(part["k"] in r.AURAS for part in parts["acts"]):
             kind = "continuous"
-        random_rows.append({
-            "id": game["id"], "card": game, "slot": card["slot"], "frame": frame,
-            "frame_tags": tags, "effects": [dict(kind=kind, **parts)], "parts": parts,
-        })
+        random_rows.append(
+            {
+                "id": game["id"],
+                "card": game,
+                "slot": card["slot"],
+                "frame": frame,
+                "frame_tags": tags,
+                "effects": [dict(kind=kind, **parts)],
+                "parts": parts,
+            }
+        )
 
     rows = []
 
     def add_row(section, group, key, value, real_count, real_base, random_count, random_base):
-        rows.append({
-            "section": section, "group": group, "key": key, "value": value,
-            "real_count": real_count, "real_percent": percent(real_count, real_base), "real_base": real_base,
-            "random_count": random_count, "random_percent": percent(random_count, random_base), "random_base": random_base,
-        })
+        rows.append(
+            {
+                "section": section,
+                "group": group,
+                "key": key,
+                "value": value,
+                "real_count": real_count,
+                "real_percent": percent(real_count, real_base),
+                "real_base": real_base,
+                "random_count": random_count,
+                "random_percent": percent(random_count, random_base),
+                "random_base": random_base,
+            }
+        )
 
     def card_kind(row):
         bits = row["card"]["data"]["type"]
@@ -228,25 +262,56 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
         return Counter(key_fn(row) for row in collection)
 
     for key in ("monsters", "Spells", "Traps"):
-        add_row("card_kinds", "all", key, "cards",
-                sum(card_kind(row) == key for row in real_rows), len(real_rows),
-                sum(card_kind(row) == key for row in random_rows), len(random_rows))
+        add_row(
+            "card_kinds",
+            "all",
+            key,
+            "cards",
+            sum(card_kind(row) == key for row in real_rows),
+            len(real_rows),
+            sum(card_kind(row) == key for row in random_rows),
+            len(random_rows),
+        )
 
     monster_frames = ("normal", "effect", "fusion", "ritual")
     real_monsters = [row for row in real_rows if card_kind(row) == "monsters"]
     random_monsters = [row for row in random_rows if card_kind(row) == "monsters"]
     for frame in monster_frames:
-        add_row("monster_frames", "frame", frame, "cards",
-                sum(row["frame"] == frame for row in real_monsters), len(real_monsters),
-                sum(row["frame"] == frame for row in random_monsters), len(random_monsters))
+        add_row(
+            "monster_frames",
+            "frame",
+            frame,
+            "cards",
+            sum(row["frame"] == frame for row in real_monsters),
+            len(real_monsters),
+            sum(row["frame"] == frame for row in random_monsters),
+            len(random_monsters),
+        )
     for tag in FRAME_TAGS:
-        add_row("monster_frames", "frame_tag", tag, "cards",
-                sum(tag in row["frame_tags"] for row in real_monsters), len(real_monsters),
-                sum(tag in row["frame_tags"] for row in random_monsters), len(random_monsters))
+        add_row(
+            "monster_frames",
+            "frame_tag",
+            tag,
+            "cards",
+            sum(tag in row["frame_tags"] for row in real_monsters),
+            len(real_monsters),
+            sum(tag in row["frame_tags"] for row in random_monsters),
+            len(random_monsters),
+        )
 
     for section, type_rows, subtype_fn, values in (
-        ("spell_types", [row for row in real_rows if card_kind(row) == "Spells"], lambda row: row["card"]["race"], tuple(r.SPELL_TYPES)),
-        ("trap_types", [row for row in real_rows if card_kind(row) == "Traps"], lambda row: row["card"]["race"], tuple(r.TRAP_TYPES)),
+        (
+            "spell_types",
+            [row for row in real_rows if card_kind(row) == "Spells"],
+            lambda row: row["card"]["race"],
+            tuple(r.SPELL_TYPES),
+        ),
+        (
+            "trap_types",
+            [row for row in real_rows if card_kind(row) == "Traps"],
+            lambda row: row["card"]["race"],
+            tuple(r.TRAP_TYPES),
+        ),
     ):
         card_kind_name = "Spells" if section == "spell_types" else "Traps"
         random_type_rows = [row for row in random_rows if card_kind(row) == card_kind_name]
@@ -267,21 +332,42 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     random_card_groups = [row for row in random_rows if non_normal(row)]
     for group_name, real_subset, random_subset in [("all", real_card_groups, random_card_groups)]:
         for value in ("0", "1", "2", "3", "4", "5+"):
-            add_row("effects_per_card", group_name, value, "cards",
-                    sum(effect_bin(len(row["effects"])) == value for row in real_subset), len(real_subset),
-                    sum(effect_bin(len(row["effects"])) == value for row in random_subset), len(random_subset))
+            add_row(
+                "effects_per_card",
+                group_name,
+                value,
+                "cards",
+                sum(effect_bin(len(row["effects"])) == value for row in real_subset),
+                len(real_subset),
+                sum(effect_bin(len(row["effects"])) == value for row in random_subset),
+                len(random_subset),
+            )
     for slot in sorted({row["slot"] for row in real_card_groups + random_card_groups}):
         real_subset = [row for row in real_card_groups if row["slot"] == slot]
         random_subset = [row for row in random_card_groups if row["slot"] == slot]
         for value in ("0", "1", "2", "3", "4", "5+"):
-            add_row("effects_per_card", slot, value, "cards",
-                    sum(effect_bin(len(row["effects"])) == value for row in real_subset), len(real_subset),
-                    sum(effect_bin(len(row["effects"])) == value for row in random_subset), len(random_subset))
+            add_row(
+                "effects_per_card",
+                slot,
+                value,
+                "cards",
+                sum(effect_bin(len(row["effects"])) == value for row in real_subset),
+                len(real_subset),
+                sum(effect_bin(len(row["effects"])) == value for row in random_subset),
+                len(random_subset),
+            )
 
     for kind in ("activated", "continuous", "rule"):
-        add_row("effect_kinds", "all", kind, "effects",
-                sum(effect.get("kind") == kind for _, effect in effect_groups), len(effect_groups),
-                sum(effect.get("kind") == kind for _, effect in random_effect_groups), len(random_effect_groups))
+        add_row(
+            "effect_kinds",
+            "all",
+            kind,
+            "effects",
+            sum(effect.get("kind") == kind for _, effect in effect_groups),
+            len(effect_groups),
+            sum(effect.get("kind") == kind for _, effect in random_effect_groups),
+            len(random_effect_groups),
+        )
 
     def uses_by_category(rows_collection):
         result = {category: Counter() for category in r.CATEGORIES}
@@ -308,12 +394,26 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
             for slot in sorted(set(real_slot_using[category][key]) | set(random_slot_using[category][key])):
                 real_base = sum(row["slot"] == slot for row in real_rows)
                 random_base = sum(row["slot"] == slot for row in random_rows)
-                add_row("block_appearances", slot, f"{key}@{slot}", "cards",
-                        len(real_slot_using[category][key][slot]), real_base,
-                        len(random_slot_using[category][key][slot]), random_base)
-            add_row("block_appearances", category, key, "total_uses",
-                    real_uses[category][key], sum(len(row["effects"]) for row in real_rows),
-                    random_uses[category][key], sum(len(row["effects"]) for row in random_rows))
+                add_row(
+                    "block_appearances",
+                    slot,
+                    f"{key}@{slot}",
+                    "cards",
+                    len(real_slot_using[category][key][slot]),
+                    real_base,
+                    len(random_slot_using[category][key][slot]),
+                    random_base,
+                )
+            add_row(
+                "block_appearances",
+                category,
+                key,
+                "total_uses",
+                real_uses[category][key],
+                sum(len(row["effects"]) for row in real_rows),
+                random_uses[category][key],
+                sum(len(row["effects"]) for row in random_rows),
+            )
 
     def distribution_count(effects, category):
         return Counter(min(4, len(effect.get(category, []))) for effect in effects)
@@ -326,24 +426,52 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
             real_counts = distribution_count(real_effects, category)
             random_counts = distribution_count(random_effects, category)
             for value, numeric in zip(add_distribution, range(5)):
-                add_row("block_count_distribution", group, f"{category}:{value}", "effects",
-                        real_counts[numeric], len(real_effects), random_counts[numeric], len(random_effects))
+                add_row(
+                    "block_count_distribution",
+                    group,
+                    f"{category}:{value}",
+                    "effects",
+                    real_counts[numeric],
+                    len(real_effects),
+                    random_counts[numeric],
+                    len(random_effects),
+                )
         for slot in sorted({row["slot"] for row in real_rows + random_rows}):
             real_effects = [effect for row, effect in effect_groups if row["slot"] == slot]
             random_effects = [effect for row, effect in random_effect_groups if row["slot"] == slot]
             real_counts = distribution_count(real_effects, category)
             random_counts = distribution_count(random_effects, category)
             for value, numeric in zip(add_distribution, range(5)):
-                add_row("block_count_distribution", slot, f"{category}:{value}", "effects",
-                        real_counts[numeric], len(real_effects), random_counts[numeric], len(random_effects))
+                add_row(
+                    "block_count_distribution",
+                    slot,
+                    f"{category}:{value}",
+                    "effects",
+                    real_counts[numeric],
+                    len(real_effects),
+                    random_counts[numeric],
+                    len(random_effects),
+                )
         for slot in sorted({row["slot"] for row in real_rows + random_rows}):
             real_cards_in_slot = [row for row in real_rows if row["slot"] == slot]
             random_cards_in_slot = [row for row in random_rows if row["slot"] == slot]
-            real_counts = Counter(min(4, sum(len(effect.get(category, [])) for effect in row["effects"])) for row in real_cards_in_slot)
-            random_counts = Counter(min(4, sum(len(effect.get(category, [])) for effect in row["effects"])) for row in random_cards_in_slot)
+            real_counts = Counter(
+                min(4, sum(len(effect.get(category, [])) for effect in row["effects"])) for row in real_cards_in_slot
+            )
+            random_counts = Counter(
+                min(4, sum(len(effect.get(category, [])) for effect in row["effects"])) for row in random_cards_in_slot
+            )
             for value, numeric in zip(add_distribution, range(5)):
-                add_row("block_count_distribution", f"card:{slot}", f"{category}:{value}", "cards",
-                        real_counts[numeric], len(real_cards_in_slot), random_counts[numeric], len(random_cards_in_slot))
+                add_row(
+                    "block_count_distribution",
+                    f"card:{slot}",
+                    f"{category}:{value}",
+                    "cards",
+                    real_counts[numeric],
+                    len(real_cards_in_slot),
+                    random_counts[numeric],
+                    len(random_cards_in_slot),
+                )
 
     def record_parameters(rows_collection):
         amounts = defaultdict(Counter)
@@ -364,7 +492,11 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
                                 params[(key, field)][part[field]] += 1
                 for left in range(len(names)):
                     for right in range(left + 1, len(names)):
-                        pairs[tuple(sorted((f"{names[left][0]}:{names[left][1]}", f"{names[right][0]}:{names[right][1]}")))] += 1
+                        pairs[
+                            tuple(
+                                sorted((f"{names[left][0]}:{names[left][1]}", f"{names[right][0]}:{names[right][1]}"))
+                            )
+                        ] += 1
         return amounts, params, pairs
 
     real_amounts, real_params, real_pairs = record_parameters(real_rows)
@@ -374,7 +506,16 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
         base = sum(real_dist.values())
         random_base = sum(random_dist.values())
         for value in sorted(set(real_dist) | set(random_dist)):
-            add_row("amounts", "all", f"{key[0]}:{key[1]}", str(value), real_dist[value], base, random_dist[value], random_base)
+            add_row(
+                "amounts",
+                "all",
+                f"{key[0]}:{key[1]}",
+                str(value),
+                real_dist[value],
+                base,
+                random_dist[value],
+                random_base,
+            )
     for key in sorted(set(real_params) | set(random_params)):
         real_dist, random_dist = real_params[key], random_params[key]
         base = sum(real_dist.values())
@@ -384,8 +525,16 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     pair_keys = set(real_pairs) | set(random_pairs)
     top_pairs = sorted(pair_keys, key=lambda pair: (-(real_pairs[pair] + random_pairs[pair]), pair))[:100]
     for pair in top_pairs:
-        add_row("pairs", "same_effect", " + ".join(pair), "pairs",
-                real_pairs[pair], sum(real_pairs.values()), random_pairs[pair], sum(random_pairs.values()))
+        add_row(
+            "pairs",
+            "same_effect",
+            " + ".join(pair),
+            "pairs",
+            real_pairs[pair],
+            sum(real_pairs.values()),
+            random_pairs[pair],
+            sum(random_pairs.values()),
+        )
 
     def monster_stat_counts(collection):
         counts = Counter()
@@ -405,14 +554,24 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     for key in sorted(set(real_monster_stats) | set(random_monster_stats)):
         real_base = sum(card_kind(row) == "monsters" and row["frame"] == key[0] for row in real_rows)
         random_base = sum(card_kind(row) == "monsters" and row["frame"] == key[0] for row in random_rows)
-        add_row("monster_stats", key[0], f"{key[1]}:{key[2]}", "monsters",
-                real_monster_stats[key], real_base, random_monster_stats[key], random_base)
+        add_row(
+            "monster_stats",
+            key[0],
+            f"{key[1]}:{key[2]}",
+            "monsters",
+            real_monster_stats[key],
+            real_base,
+            random_monster_stats[key],
+            random_base,
+        )
 
     rejected = Counter()
     for row in real_rows:
         for effect in row["effects"]:
             try:
-                found = r.problem(copy.deepcopy({category: effect.get(category, []) for category in r.CATEGORIES}), row["slot"])
+                found = r.problem(
+                    copy.deepcopy({category: effect.get(category, []) for category in r.CATEGORIES}), row["slot"]
+                )
             except (KeyError, TypeError, ValueError):
                 found = ("invalid", 0, "effect could not be checked by problem()")
             if found:
@@ -423,9 +582,15 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     coverage = Counter(entry["coverage"] for entry in entries.values())
     for kind in ("full", "partial"):
         add_row("coverage", "cards", kind, "cards", coverage[kind], len(real_rows), 0, 0)
-    false_lua = {key for category in r.CATEGORIES.values() for key, meta in category.items() if meta.get("lua") is False}
+    false_lua = {
+        key for category in r.CATEGORIES.values() for key, meta in category.items() if meta.get("lua") is False
+    }
     for key in sorted(false_lua):
-        count = sum(any(part["k"] == key for category in r.CATEGORIES for part in effect.get(category, [])) for row in real_rows for effect in row["effects"])
+        count = sum(
+            any(part["k"] == key for category in r.CATEGORIES for part in effect.get(category, []))
+            for row in real_rows
+            for effect in row["effects"]
+        )
         add_row("coverage", "lua_false", key, "cards", count, len(real_rows), 0, 0)
     passed = 0
     if engine_report and Path(engine_report).exists():
@@ -457,11 +622,23 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
             real_block_rates[(category, key)] = 100 * len(real_cards_using[category][key]) / len(real_rows)
             random_block_rates[(category, key)] = 100 * len(random_cards_using[category][key]) / len(random_rows)
     used_blocks = sorted(
-        ((category, key, len(real_cards_using[category][key])) for category in r.CATEGORIES for key in real_cards_using[category]),
+        (
+            (category, key, len(real_cards_using[category][key]))
+            for category in r.CATEGORIES
+            for key in real_cards_using[category]
+        ),
         key=lambda item: (-item[2], item[0], item[1]),
     )[:20]
     rate_gaps = sorted(
-        ((abs(real_block_rates.get(pair, 0) - random_block_rates.get(pair, 0)), pair, real_block_rates.get(pair, 0), random_block_rates.get(pair, 0)) for pair in set(real_block_rates) | set(random_block_rates)),
+        (
+            (
+                abs(real_block_rates.get(pair, 0) - random_block_rates.get(pair, 0)),
+                pair,
+                real_block_rates.get(pair, 0),
+                random_block_rates.get(pair, 0),
+            )
+            for pair in set(real_block_rates) | set(random_block_rates)
+        ),
         key=lambda item: (-item[0], item[1]),
     )[:20]
     lua_false_lines = sorted(false_lua)
@@ -469,7 +646,9 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     with report_path.open("w", encoding="utf-8") as handle:
         handle.write("# Real card recreation statistics\n\n")
         handle.write(f"Cards: {len(real_rows)} real and {len(random_rows)} generated.\n\n")
-        handle.write(f"Coverage: {coverage['full']} full, {coverage['partial']} partial. Effect groups: {len(effect_groups)}.\n\n")
+        handle.write(
+            f"Coverage: {coverage['full']} full, {coverage['partial']} partial. Effect groups: {len(effect_groups)}.\n\n"
+        )
         handle.write("## 20 most used blocks\n\n")
         handle.write("| Category | Block | Cards |\n|---|---|---:|\n")
         for category, key, count in used_blocks:
@@ -481,7 +660,9 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
         handle.write("\n## Blocks without Lua implementations\n\n")
         handle.write("\n".join(f"- {key}" for key in lua_false_lines) if lua_false_lines else "None.")
         handle.write("\n\n## Skipped or unverified\n\n")
-        handle.write(f"{coverage['partial']} cards still have uncovered or unverified text. Engine-tested recreations passed: {passed}.\n")
+        handle.write(
+            f"{coverage['partial']} cards still have uncovered or unverified text. Engine-tested recreations passed: {passed}.\n"
+        )
     print(f"Wrote {len(rows)} statistics rows to {out_path}")
     print(f"Wrote report to {report_path}")
 
@@ -499,8 +680,10 @@ def card_frame(card):
         return "m_main", "effect", tags
     if bits & r.TYPE_SPELL:
         for mask, slot in (
-            (r.TYPE_QUICKPLAY, "s_quick"), (r.TYPE_CONTINUOUS, "s_cont"),
-            (r.TYPE_EQUIP, "s_equip"), (r.TYPE_FIELD, "s_field"),
+            (r.TYPE_QUICKPLAY, "s_quick"),
+            (r.TYPE_CONTINUOUS, "s_cont"),
+            (r.TYPE_EQUIP, "s_equip"),
+            (r.TYPE_FIELD, "s_field"),
             (r.TYPE_RITUAL, "s_ritual"),
         ):
             if bits & mask:
@@ -527,9 +710,7 @@ def check_entry(entry, card, issue, valid_ritual_ids):
     if not isinstance(supplied_tags, list) or sorted(map(str, supplied_tags)) != sorted(tags):
         issue(f"expected frame tags {tags}")
     missing = entry.get("missing")
-    if not isinstance(missing, list) or any(
-        not isinstance(gap, str) or not gap.strip() for gap in missing
-    ):
+    if not isinstance(missing, list) or any(not isinstance(gap, str) or not gap.strip() for gap in missing):
         issue("missing must be a list of nonempty descriptions")
     if entry.get("coverage") != ("partial" if missing else "full"):
         issue("coverage disagrees with missing")
@@ -569,7 +750,14 @@ def check_entry(entry, card, issue, valid_ritual_ids):
         issue("mats must be a list")
     else:
         for material in mats:
-            if not isinstance(material, dict) or material.get("k") not in {"race", "attr", "low", "high", "normal", "code"}:
+            if not isinstance(material, dict) or material.get("k") not in {
+                "race",
+                "attr",
+                "low",
+                "high",
+                "normal",
+                "code",
+            }:
                 issue("fusion material has an invalid kind")
     if slot == "s_ritual" and entry.get("coverage") == "full":
         ritual_for = entry.get("ritual_for")
@@ -585,8 +773,7 @@ def check(batches, through_batch=None):
     cards = era_cards()
     by_id = {card["id"]: card for card in cards}
     valid_ritual_ids = {
-        card["id"] for card in cards
-        if card["data"]["type"] & r.TYPE_MONSTER and card["data"]["type"] & r.TYPE_RITUAL
+        card["id"] for card in cards if card["data"]["type"] & r.TYPE_MONSTER and card["data"]["type"] & r.TYPE_RITUAL
     }
     counts = Counter()
     issues = []
@@ -619,7 +806,7 @@ def check(batches, through_batch=None):
             card = by_id[card_id]
             label = f"{path.name} {card_id} {card['name']}"
             check_entry(entry, card, issue, valid_ritual_ids)
-    expected = cards if through_batch is None else cards[:through_batch * BATCH_SIZE]
+    expected = cards if through_batch is None else cards[: through_batch * BATCH_SIZE]
     missing = [card["id"] for card in expected if card["id"] not in counts]
     duplicates = [card_id for card_id, count in counts.items() if count > 1]
     if missing:
@@ -628,8 +815,7 @@ def check(batches, through_batch=None):
         issues.append(f"{len(duplicates)} duplicate IDs (first 10: {duplicates[:10]})")
     for message in issues:
         print(message)
-    print(f"{len(files)} batches, {len(counts)}/{len(cards)} cards, "
-          f"{partial} partial, {len(issues)} problems")
+    print(f"{len(files)} batches, {len(counts)}/{len(cards)} cards, {partial} partial, {len(issues)} problems")
     return bool(issues)
 
 

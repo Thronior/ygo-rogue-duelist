@@ -10,26 +10,26 @@ const { MatchHub, cleanChat, CHAT_MAX, CHAT_HISTORY, CHAT_BURST, CHAT_EVERY, CHA
 const summary = (extra = {}) => ({ kind: 'draft', code: 'ROOM1', phase: 'drafting', game: 0, players: 2, ...extra });
 function setup(extra = {}) {
   const ctx = new FakeContext(),
-    env = { DRAFT: { idFromName: (n) => n, get: () => ({ fetch: async () => ({ ok: true }) }) } },
+    env = { DRAFT: { idFromName: n => n, get: () => ({ fetch: async () => ({ ok: true }) }) } },
     hub = new MatchHub(ctx, env);
   // The real runtime holds input until the constructor's storage read is done (blockConcurrencyWhile); wait for it.
-  const ready = new Promise((r) => setTimeout(r, 0));
-  const join = async (seat) => {
+  const ready = new Promise(r => setTimeout(r, 0));
+  const join = async seat => {
     await ready;
     const socket = await hub.fetch(
       new Request('https://hub/', {
-        headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary(extra)) },
+        headers: { 'X-Seat': String(seat), 'X-Hub-Summary': JSON.stringify(summary(extra)) }
       })
     );
     const server = socket.webSocket.server,
       inbox = [];
-    socket.webSocket.fake = { fromServer: (text) => inbox.push(JSON.parse(text)), closedByServer() {} };
+    socket.webSocket.fake = { fromServer: text => inbox.push(JSON.parse(text)), closedByServer() {} };
     return {
       server,
       inbox,
-      raw: (text) => hub.webSocketMessage(server, text),
-      say: (data) => hub.webSocketMessage(server, JSON.stringify(data)),
-      chats: () => inbox.filter((m) => m.t === 'chat'),
+      raw: text => hub.webSocketMessage(server, text),
+      say: data => hub.webSocketMessage(server, JSON.stringify(data)),
+      chats: () => inbox.filter(m => m.t === 'chat')
     };
   };
   return { hub, ctx, join };
@@ -85,12 +85,12 @@ test('history: the last 30 messages reach a player who says hello, then the hub 
   }
   const b = await join(1);
   await b.say({ t: 'hello', game: 0, after: 0 });
-  const sync = b.inbox.findLast((m) => m.t === 'sync');
+  const sync = b.inbox.findLast(m => m.t === 'sync');
   assert.equal(sync.chat, 1, 'the hub says it carries chat');
   assert.equal(sync.chatLog.length, CHAT_HISTORY);
   assert.equal(sync.chatLog.at(-1).text, 'line 39');
   const keys = [...(await hub.ctx.storage.list()).keys()];
-  assert(!keys.some((k) => /chat/i.test(k)), 'chat is never written to storage');
+  assert(!keys.some(k => /chat/i.test(k)), 'chat is never written to storage');
   await hub.apply({ ...summary(), phase: 'complete' });
   assert.equal(hub.chatLog, null);
 });
@@ -129,14 +129,14 @@ test('injection: forged senders, odd shapes and oversized frames are refused, th
     chat('ok4', {
       toString() {
         return 'x';
-      },
+      }
     }),
     chat('ok5', ['x']),
     chat('ok6', null),
     chat('ok7', '   ‮\u0000  '),
     chat('ok8', 'x'.repeat(CHAT_MAX * 4 + 1)),
     { t: 'chat', id: {}, seq: 1, text: 'x' },
-    { t: 'chat', text: 'no id' },
+    { t: 'chat', text: 'no id' }
   ])
     await a.say(bad);
   await a.raw('{"t":"chat","id":"big","seq":1,"text":"' + 'y'.repeat(CHAT_FRAME_MAX) + '"}');
@@ -163,7 +163,7 @@ test('an answer carrying prototype keys is stored and sent on without them', asy
   await a.raw(
     '{"t":"r","game":1,"n":0,"nextActor":1,"turn":1,"response":{"type":1,"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}}},"__proto__":{"admin":true}}'
   );
-  const ev = b.inbox.findLast((m) => m.t === 'ev');
+  const ev = b.inbox.findLast(m => m.t === 'ev');
   assert.equal(ev?.n, 0, 'the answer itself is accepted');
   assert.deepEqual(ev.response, { type: 1 });
   const stored = hub.meta.open[0].response;
@@ -180,13 +180,13 @@ const watch = async (hub, extra = {}) => {
   );
   const server = socket.webSocket.server,
     inbox = [];
-  socket.webSocket.fake = { fromServer: (text) => inbox.push(JSON.parse(text)), closedByServer() {} };
+  socket.webSocket.fake = { fromServer: text => inbox.push(JSON.parse(text)), closedByServer() {} };
   return {
     server,
     inbox,
-    raw: (text) => hub.webSocketMessage(server, text),
-    say: (data) => hub.webSocketMessage(server, JSON.stringify(data)),
-    chats: () => inbox.filter((m) => m.t === 'chat'),
+    raw: text => hub.webSocketMessage(server, text),
+    say: data => hub.webSocketMessage(server, JSON.stringify(data)),
+    chats: () => inbox.filter(m => m.t === 'chat')
   };
 };
 const team4 = { size: 4, players: 4, teams: [0, 1, 0, 1] };
@@ -206,7 +206,7 @@ test('2v2 team line: only the sender and the partner get it, marked team; the ot
   assert.equal(w.chats().length, 0, 'spectators never get a team line');
   await p[3].say(chat('t2', 'ours', 1, { team: true }));
   assert.deepEqual(
-    [0, 1, 2, 3].map((s) => p[s].chats().at(-1)?.id),
+    [0, 1, 2, 3].map(s => p[s].chats().at(-1)?.id),
     ['t1', 't2', 't1', 't2']
   );
   // All (no team field, or anything but true) is today's line: every seat and every spectator.
@@ -221,34 +221,34 @@ test("2v2 history: a rejoining player gets only their own team's team lines; a s
   await p[0].say(chat('t0', 'team zero', 1, { team: true }));
   await p[1].say(chat('t1', 'team one', 1, { team: true }));
   await p[2].say(chat('a2', 'everyone', 1));
-  const logOf = async (x) => {
+  const logOf = async x => {
     await x.say({ t: 'hello', game: 0, after: 0 });
-    return x.inbox.findLast((m) => m.t === 'sync').chatLog;
+    return x.inbox.findLast(m => m.t === 'sync').chatLog;
   };
   assert.deepEqual(
-    (await logOf(p[2])).map((m) => m.id),
+    (await logOf(p[2])).map(m => m.id),
     ['t0', 'a2']
   );
   assert.deepEqual(
-    (await logOf(p[3])).map((m) => m.id),
+    (await logOf(p[3])).map(m => m.id),
     ['t1', 'a2']
   );
   const w = await watch(hub, team4),
     seen = await logOf(w);
   assert.deepEqual(
-    seen.map((m) => m.id),
+    seen.map(m => m.id),
     ['a2'],
     'no team line for spectators'
   );
   for (const line of [...(await logOf(p[0])), ...seen])
     assert.deepEqual(
-      Object.keys(line).filter((k) => !['t', 'seat', 'id', 'seq', 'text', 'at', 'team'].includes(k)),
+      Object.keys(line).filter(k => !['t', 'seat', 'id', 'seq', 'text', 'at', 'team'].includes(k)),
       [],
       'the recipient list stays in the hub'
     );
-  assert.equal((await logOf(p[0])).find((m) => m.id === 't0').team, true);
-  assert.equal(p[0].inbox.findLast((m) => m.t === 'sync').teamChat, 1, 'a 2v2 player learns the hub routes team lines');
-  assert.equal(w.inbox.findLast((m) => m.t === 'sync').teamChat, undefined);
+  assert.equal((await logOf(p[0])).find(m => m.id === 't0').team, true);
+  assert.equal(p[0].inbox.findLast(m => m.t === 'sync').teamChat, 1, 'a 2v2 player learns the hub routes team lines');
+  assert.equal(w.inbox.findLast(m => m.t === 'sync').teamChat, undefined);
 });
 
 test('2v2 teams follow the registry: a lobby move re-routes team lines and is stored; unknown teams drop the line', async () => {
@@ -259,7 +259,7 @@ test('2v2 teams follow the registry: a lobby move re-routes team lines and is st
   assert.deepEqual((await ctx.storage.get('meta')).teams, [0, 0, 1, 1], 'kept across the hub sleeping');
   await p[0].say(chat('m1', 'new partner', 1, { team: true }));
   assert.deepEqual(
-    [0, 1, 2, 3].map((s) => p[s].chats().length),
+    [0, 1, 2, 3].map(s => p[s].chats().length),
     [1, 1, 0, 0]
   );
   // A frame cannot pick its own sender, recipients or team list.
@@ -268,7 +268,7 @@ test('2v2 teams follow the registry: a lobby move re-routes team lines and is st
     '{"t":"chat","id":"f1","seq":2,"text":"x","team":true,"seat":2,"to":[0,1,2,3],"teams":[0,0,0,0],"watch":1}'
   );
   assert.deepEqual(
-    [0, 1, 2, 3].map((s) => p[s].chats().at(-1)?.id),
+    [0, 1, 2, 3].map(s => p[s].chats().at(-1)?.id),
     ['f1', 'f1', undefined, undefined]
   );
   assert.equal(p[1].chats().at(-1).seat, 0);
@@ -277,13 +277,13 @@ test('2v2 teams follow the registry: a lobby move re-routes team lines and is st
     q = [await bad.join(0), await bad.join(1), await bad.join(2), await bad.join(3)];
   await q[0].say(chat('u1', 'secret plan', 1, { team: true }));
   assert.deepEqual(
-    q.map((x) => x.chats().length),
+    q.map(x => x.chats().length),
     [0, 0, 0, 0],
     'without teams the hub refuses rather than tell everyone'
   );
   await q[0].say(chat('u2', 'hello all', 2));
   assert.deepEqual(
-    q.map((x) => x.chats().length),
+    q.map(x => x.chats().length),
     [1, 1, 1, 1]
   );
   for (const teams of [[0, 1, 0], [0, 1, 2, 1], '0101', [0, 1, 0, null]]) {
@@ -301,7 +301,7 @@ test('two-seat rooms ignore team: the line goes to both players and spectators a
   for (const x of [a, b, w])
     assert.deepEqual(x.chats(), [{ t: 'chat', seat: 0, id: 'm1', seq: 1, text: 'hi', at: clock }]);
   await a.say({ t: 'hello', game: 0, after: 0 });
-  assert.equal(a.inbox.findLast((m) => m.t === 'sync').teamChat, undefined, 'no Team switch in a two-seat room');
+  assert.equal(a.inbox.findLast(m => m.t === 'sync').teamChat, undefined, 'no Team switch in a two-seat room');
 });
 
 test('match hub spectators chat: numbered by the hub, heard by everyone, rate-limited, never able to claim a seat', async () => {
@@ -310,9 +310,9 @@ test('match hub spectators chat: numbered by the hub, heard by everyone, rate-li
     w1 = await watch(hub, team4),
     w2 = await watch(hub, team4);
   await w1.say({ t: 'hello', game: 0, after: 0 });
-  assert.equal(w1.inbox.findLast((m) => m.t === 'sync').me, 1);
+  assert.equal(w1.inbox.findLast(m => m.t === 'sync').me, 1);
   await w2.say({ t: 'hello', game: 0, after: 0 });
-  assert.equal(w2.inbox.findLast((m) => m.t === 'sync').me, 2);
+  assert.equal(w2.inbox.findLast(m => m.t === 'sync').me, 2);
   await w2.raw('{"t":"chat","id":"s1","seq":1,"text":"nice <b>play</b>","seat":0,"watch":7,"team":true,"name":"Host"}');
   const line = { t: 'chat', watch: 2, id: 's1', seq: 1, text: 'nice <b>play</b>', at: clock };
   for (const x of [...p, w1, w2])
@@ -322,7 +322,7 @@ test('match hub spectators chat: numbered by the hub, heard by everyone, rate-li
       'everyone hears it, as spectator 2; team and seat fields from a spectator mean nothing'
     );
   for (let i = 0; i < 8; i++) await w1.say(chat('r' + i, 'spam ' + i, i + 1));
-  assert.equal(p[0].chats().filter((m) => m.watch === 1).length, CHAT_BURST, 'the same rate as a player');
+  assert.equal(p[0].chats().filter(m => m.watch === 1).length, CHAT_BURST, 'the same rate as a player');
   await p[0].say(chat('p1', 'still me'));
   assert.equal(w1.chats().at(-1).id, 'p1', 'a spectator does not slow the players');
   await w1.raw('{"t":"chat","id":"big","seq":1,"text":"' + 'y'.repeat(CHAT_FRAME_MAX) + '"}');
@@ -334,20 +334,20 @@ test('match hub spectators chat: numbered by the hub, heard by everyone, rate-li
   w1.server.readyState = 3;
   const w3 = await watch(hub, team4);
   await w3.say({ t: 'hello', game: 0, after: 0 });
-  assert.equal(w3.inbox.findLast((m) => m.t === 'sync').me, 1, 'a freed number is reused');
+  assert.equal(w3.inbox.findLast(m => m.t === 'sync').me, 1, 'a freed number is reused');
 });
 
 test("Tag hub chat: spectator lines reach both players and spectators; a player's copy reaches spectators only", async () => {
   const hub = new TagHub(new FakeContext(), {}),
-    open = async (headers) => {
+    open = async headers => {
       const s = await hub.fetch(new Request('https://hub/', { headers })),
         inbox = [];
-      s.webSocket.fake = { fromServer: (t) => inbox.push(t), closedByServer() {} };
+      s.webSocket.fake = { fromServer: t => inbox.push(t), closedByServer() {} };
       return {
         server: s.webSocket.server,
         inbox,
-        json: () => inbox.map((t) => JSON.parse(t)),
-        say: (text) => hub.webSocketMessage(s.webSocket.server, text),
+        json: () => inbox.map(t => JSON.parse(t)),
+        say: text => hub.webSocketMessage(s.webSocket.server, text)
       };
     };
   const host = await open({ 'X-Seat': '0' }),
@@ -356,7 +356,7 @@ test("Tag hub chat: spectator lines reach both players and spectators; a player'
     w2 = await open({ 'X-Watch': '1' });
   assert.equal(host.json()[0].chat, 1, 'the welcome says the hub carries spectator chat');
   assert.deepEqual([w1.json()[0].me, w2.json()[0].me], [1, 2]);
-  const chats = (x) => x.json().filter((m) => m.hub === 'chat');
+  const chats = x => x.json().filter(m => m.hub === 'chat');
   w2.say('{"t":"chat","id":"w1","seq":1,"text":"go host","seat":0}');
   const line = { hub: 'chat', watch: 2, id: 'w1', seq: 1, text: 'go host', at: clock };
   for (const x of [host, guest, w1, w2]) assert.deepEqual(chats(x).at(-1), line);
@@ -376,14 +376,14 @@ test("Tag hub chat: spectator lines reach both players and spectators; a player'
   // A returning player gets what spectators said; a new spectator gets everything.
   const again = await open({ 'X-Seat': '1' });
   assert.deepEqual(
-    again.json()[0].chatLog.map((m) => m.id),
+    again.json()[0].chatLog.map(m => m.id),
     ['w1']
   );
   const w3 = await open({ 'X-Watch': '1' });
   assert.deepEqual(
-    w3.json()[0].chatLog.map((m) => m.id),
+    w3.json()[0].chatLog.map(m => m.id),
     ['w1', 'h1']
   );
   for (let i = 0; i < 8; i++) w1.say(JSON.stringify(chat('r' + i, 'spam', i + 1)));
-  assert.equal(chats(host).filter((m) => m.watch === 1).length, CHAT_BURST);
+  assert.equal(chats(host).filter(m => m.watch === 1).length, CHAT_BURST);
 });

@@ -10,32 +10,43 @@
 // on the same ticks: about 17 redraws a second in all, however many are running. Moving the start back (never
 // forward) keeps a loop that has just begun from dropping out of its active phase.
 // android/test_idle_animations.mjs checks the CSS side; tools/measure_idle_load.cjs measures the result.
-export const TICK=50;
+export const TICK = 50;
 // One tick on screen, in ms of the document timeline.
-export const screenTick=()=>TICK*(Number(globalThis.presentationScale)||1);
-const stepped=animation=>{
- try{
-  const effect=animation.effect;
-  return effect?.getComputedTiming?.().iterations===Infinity&&/^step/.test(effect.getKeyframes?.()[0]?.easing||'');
- }catch{return false}
+export const screenTick = () => TICK * (Number(globalThis.presentationScale) || 1);
+const stepped = animation => {
+  try {
+    const effect = animation.effect;
+    return (
+      effect?.getComputedTiming?.().iterations === Infinity && /^step/.test(effect.getKeyframes?.()[0]?.easing || '')
+    );
+  } catch {
+    return false;
+  }
 };
 // Put one running animation on the shared ticks.
-export function snapToClock(animation){
- if(animation?.playState!=='running'||animation.startTime==null)return;
- const tick=screenTick(),snapped=Math.floor(animation.startTime/tick)*tick;
- if(snapped!==animation.startTime)animation.startTime=snapped;
+export function snapToClock(animation) {
+  if (animation?.playState !== 'running' || animation.startTime == null) return;
+  const tick = screenTick(),
+    snapped = Math.floor(animation.startTime / tick) * tick;
+  if (snapped !== animation.startTime) animation.startTime = snapped;
 }
 // Listen once per document: every stepped endless CSS animation is snapped when it starts (or restarts). This runs
 // after animation-speed.js's own animationstart listener, which sets the playback rate first.
-export function installAmbientClock(doc=document){
- const onStart=e=>{
-  const el=e.target;if(!el?.getAnimations)return;
-  const pseudo=e.pseudoElement||'';
-  for(const animation of el.getAnimations({subtree:!!pseudo})){
-   if(animation.animationName!==e.animationName||animation.effect?.target!==el||(animation.effect.pseudoElement||'')!==pseudo)continue;
-   if(stepped(animation))snapToClock(animation);
-  }
- };
- doc.addEventListener('animationstart',onStart,true);
- return ()=>doc.removeEventListener('animationstart',onStart,true);
+export function installAmbientClock(doc = document) {
+  const onStart = e => {
+    const el = e.target;
+    if (!el?.getAnimations) return;
+    const pseudo = e.pseudoElement || '';
+    for (const animation of el.getAnimations({ subtree: !!pseudo })) {
+      if (
+        animation.animationName !== e.animationName ||
+        animation.effect?.target !== el ||
+        (animation.effect.pseudoElement || '') !== pseudo
+      )
+        continue;
+      if (stepped(animation)) snapToClock(animation);
+    }
+  };
+  doc.addEventListener('animationstart', onStart, true);
+  return () => doc.removeEventListener('animationstart', onStart, true);
 }

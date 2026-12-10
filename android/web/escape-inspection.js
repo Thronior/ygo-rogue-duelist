@@ -3,7 +3,7 @@
 // field and only when there is something to close, so it never eats a key it has no job for.
 import { matches, typing, plain } from './hotkeys.js';
 export function installEscapeInspection(isInspectionOpen, closeInspection) {
-  const keydown = (e) => {
+  const keydown = e => {
     if (e.key !== 'Escape') {
       if (!matches('back', e) || !plain(e) || typing(e.target) || !isInspectionOpen()) return;
     }

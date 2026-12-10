@@ -6,7 +6,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const settles = [
   [':scope>header', -8],
   [':scope>.game-logo', -8],
-  [':scope>.carousel', 12],
+  [':scope>.carousel', 12]
 ];
 function enter(root, progress) {
   const quiet = reduced.matches || document.documentElement.classList.contains('performance-mode');
@@ -18,7 +18,7 @@ function enter(root, progress) {
         list.push(
           el.animate([{ translate: `0 ${y}px` }, { translate: '0 0' }], {
             duration: 220,
-            easing: 'cubic-bezier(.2,.7,.3,1)',
+            easing: 'cubic-bezier(.2,.7,.3,1)'
           })
         );
     }
@@ -36,9 +36,9 @@ export function mountMenuFeel(app, screenKey) {
     const nextKey = screenKey(next);
     // A re-render during an entrance continues it from its real progress; any other re-render
     // of the same screen stays still.
-    const live = nextKey === key ? running.filter((a) => a.pending || a.playState === 'running') : [];
-    const progress = live.length ? Math.max(...live.map((a) => a.currentTime || 0)) : 0;
-    running.forEach((a) => a.cancel());
+    const live = nextKey === key ? running.filter(a => a.pending || a.playState === 'running') : [];
+    const progress = live.length ? Math.max(...live.map(a => a.currentTime || 0)) : 0;
+    running.forEach(a => a.cancel());
     running = [];
     if (nextKey === key && !live.length) return;
     key = nextKey;
@@ -48,7 +48,7 @@ export function mountMenuFeel(app, screenKey) {
   // A press sinks about 5 px whatever the size: icons clearly, large tiles barely. Measured once per button.
   addEventListener(
     'pointerdown',
-    (e) => {
+    e => {
       const button = e.target.closest?.('button');
       if (!button || button.disabled || button.style.getPropertyValue('--press') || button.closest('.duel')) return;
       const r = button.getBoundingClientRect();

@@ -9,13 +9,20 @@ Anything a mod can lock (duelists, loadouts, relics, packs, sleeves...) takes "u
 Locked things are not offered; the screens show them locked with the achievement's text (profile['mod_locks'], filled
 by mod_hooks.profile_loaded). Each achievement's reward text lists what it unlocks. API: notes/api-C.md.
 """
-LOCKS = {}          # (kind, key) -> dict(name, unlock, mod, id)
-KIND_WORDS = {'duelist': 'the duelist', 'loadout': 'the loadout', 'relic': 'the relic', 'pack': 'the pack',
-              'sleeve': 'the sleeve'}
+
+LOCKS = {}  # (kind, key) -> dict(name, unlock, mod, id)
+KIND_WORDS = {
+    'duelist': 'the duelist',
+    'loadout': 'the loadout',
+    'relic': 'the relic',
+    'pack': 'the pack',
+    'sleeve': 'the sleeve',
+}
 
 
 def _problem(text):
     import mod_hooks
+
     if text not in mod_hooks.problems:
         mod_hooks.problems.append(text)
 
@@ -47,6 +54,7 @@ def register(kind, key, name, unlock, mod=''):
 
 def _mod_rows():
     import mod_hooks
+
     return mod_hooks._rule_files()['achievements'] if mod_hooks.enabled() else []
 
 
@@ -67,6 +75,7 @@ def full_id(aid, mod=''):
 
 def metric_value(metric, profile):
     import mod_hooks
+
     metric = str(metric)
     if metric.startswith('won_as:'):
         return int(mod_hooks._ref_id(metric[7:]) in (profile.get('won_as') or []))
@@ -103,6 +112,7 @@ def _text(lock):
     if aid.startswith('character:') and aid.split(':', 1)[1].isdigit():
         try:
             from content import CHARACTERS
+
             return f"Unlock {CHARACTERS[int(aid.split(':', 1)[1])]['name']}"
         except (ImportError, IndexError, KeyError):
             return 'Unlock a duelist'
@@ -129,6 +139,7 @@ def _profile():
     """The profile, read again only when its file changed: the shop asks about every relic in a row."""
     global _cached
     import storage
+
     try:
         st = (storage.ROOT / 'profile.json').stat()
         stamp = (st.st_mtime_ns, st.st_size)
@@ -176,10 +187,26 @@ def rows(achievement_rows, profile):
             continue
         target = int(u.get('target', 1))
         value = metric_value(u['metric'], profile)
-        done = value >= target or lock['id'] in (profile.get('synced_achievements') or []) or f'{kind}:{key}' in (profile.get('mod_unlocked') or [])
-        achievement_rows.append(dict(id=lock['id'], name=str(u.get('name') or lock['name']), reward='Unlocks ' + what(kind, key, lock),
-                                     unlocks=[what(kind, key, lock)], description=_text(lock), value=min(value, target), target=target,
-                                     done=bool(done), cumulative=True, testing=False, image=str(u.get('image', 'card-back.jpg'))))
+        done = (
+            value >= target
+            or lock['id'] in (profile.get('synced_achievements') or [])
+            or f'{kind}:{key}' in (profile.get('mod_unlocked') or [])
+        )
+        achievement_rows.append(
+            dict(
+                id=lock['id'],
+                name=str(u.get('name') or lock['name']),
+                reward='Unlocks ' + what(kind, key, lock),
+                unlocks=[what(kind, key, lock)],
+                description=_text(lock),
+                value=min(value, target),
+                target=target,
+                done=bool(done),
+                cumulative=True,
+                testing=False,
+                image=str(u.get('image', 'card-back.jpg')),
+            )
+        )
     return achievement_rows
 
 
@@ -190,18 +217,30 @@ def character_rule(unlock, mod=''):
         aid = str(unlock['achievement'])
         if aid.startswith('character:'):
             import content
+
             rule = content.PROGRESSION['unlocks'].get(aid.split(':', 1)[1])
             if not rule:
                 raise ValueError(f'the unlock names the achievement "{aid}", which does not exist')
-            return dict(metric=rule['metric'], target=int(rule['target']), achievement=aid,
-                        description=str(unlock.get('description') or rule.get('description') or ''))
+            return dict(
+                metric=rule['metric'],
+                target=int(rule['target']),
+                achievement=aid,
+                description=str(unlock.get('description') or rule.get('description') or ''),
+            )
         row = find_achievement(aid, mod)
         if row is None:
             raise ValueError(f'the unlock names the achievement "{aid}", which no mod adds')
-        return dict(metric=str(row.get('metric', '')), target=int(row.get('target', 1)),
-                    description=str(unlock.get('description') or row.get('description') or row.get('name') or ''),
-                    achievement=f"mod:{row['mod']}:{row.get('id', row.get('name'))}")
-    return dict(metric=str(unlock['metric']), target=int(unlock.get('target', 1)), description=str(unlock.get('description', '')))
+        return dict(
+            metric=str(row.get('metric', '')),
+            target=int(row.get('target', 1)),
+            description=str(unlock.get('description') or row.get('description') or row.get('name') or ''),
+            achievement=f"mod:{row['mod']}:{row.get('id', row.get('name'))}",
+        )
+    return dict(
+        metric=str(unlock['metric']),
+        target=int(unlock.get('target', 1)),
+        description=str(unlock.get('description', '')),
+    )
 
 
 def content_loaded(content):
@@ -213,4 +252,10 @@ def content_loaded(content):
     for cid, c in enumerate(content.CHARACTERS):
         for row in c.get('extra_loadouts') or []:
             if row.get('unlock'):
-                register('loadout', f"{cid}:{row.get('name')}", f"{row.get('name')} ({c.get('name')})", row['unlock'], row.get('unlock_mod', ''))
+                register(
+                    'loadout',
+                    f"{cid}:{row.get('name')}",
+                    f"{row.get('name')} ({c.get('name')})",
+                    row['unlock'],
+                    row.get('unlock_mod', ''),
+                )

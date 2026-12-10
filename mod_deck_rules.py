@@ -16,6 +16,7 @@ Only the fields a mod sets replace the game's; the rest keep the game's rules (m
 and 15, 3 copies, no list). Relics still work on top (approved_relics.minimum / copy_limit / card_limit): Collector's
 Burden +10, Deck Thinning -10, Singleton Pact 1 copy, Broken Limiter no copy limit (a list's limits still apply).
 """
+
 import json
 from pathlib import Path
 
@@ -31,6 +32,7 @@ def _load():
     global _entries
     if _entries is None:
         import mod_hooks
+
         path = ROOT / 'mods/deck-rules.json'
         _entries = []
         if path.exists() and mod_hooks.enabled():
@@ -86,7 +88,9 @@ def check(data):
                 elif key in FIELDS:
                     _whole(value, f'{where}: "{key}"')
                 else:
-                    raise ValueError(f'{where}: "{part}" takes {", ".join(FIELDS)}' + (' or banlist' if part == 'set' else ''))
+                    raise ValueError(
+                        f'{where}: "{part}" takes {", ".join(FIELDS)}' + (' or banlist' if part == 'set' else '')
+                    )
         if 'banlist' in step and step['banlist'] not in names and step['banlist'] != '':
             raise ValueError(f'{where}: the banlist "{step["banlist"]}" is not in "banlists"')
     for name, spec in banlists.items():
@@ -107,11 +111,16 @@ def counts(run):
 
 def _holds(cond, run):
     import mod_hooks
+
     if not cond:
         return True
-    ctx = dict(duel=int(run.get('round', 0) or 0) + 1, bosses=counts(run)['boss'],
-               challenge_level=int(run.get('challenge_level', 0) or 0), loadout=int(run.get('variant', 0) or 0),
-               loop=int(run.get('loop', 0) or 0))
+    ctx = dict(
+        duel=int(run.get('round', 0) or 0) + 1,
+        bosses=counts(run)['boss'],
+        challenge_level=int(run.get('challenge_level', 0) or 0),
+        loadout=int(run.get('variant', 0) or 0),
+        loop=int(run.get('loop', 0) or 0),
+    )
     for key, spec in cond.items():
         if key == 'character':
             refs = spec if isinstance(spec, list) else [spec]
@@ -165,6 +174,7 @@ def current(run):
 def _game_default(key, run):
     if key == 'min':
         from content import BOSS_EVERY
+
         return 40 if run.get('loop', 0) else min(40, 20 + 10 * (max(0, run.get('round', 0)) // BOSS_EVERY))
     return dict(max=MAIN_MAX, extra=EXTRA_MAX, copies=3).get(key)
 
@@ -174,6 +184,7 @@ def _limits(name, spec):
     if key in _identity_cache:
         return _identity_cache[key]
     import campaign as g
+
     out = {}
 
     def put(ref, n):
@@ -185,6 +196,7 @@ def _limits(name, spec):
         if cid in g.BY_ID:
             identity = g.limit_identity(cid)
             out[identity] = min(n, out.get(identity, n))
+
     for ref, n in (spec.get('limits') or {}).items():
         put(ref, max(0, int(n)))
     for field, n in (('forbidden', 0), ('limited', 1), ('semi_limited', 2)):
@@ -200,6 +212,7 @@ def card_limit(run, cid, general):
     if not rules.get('limits'):
         return general
     import campaign as g
+
     listed = rules['limits'].get(g.limit_identity(cid))
     if listed is None:
         return general
@@ -213,13 +226,19 @@ def client(run):
     if not rules:
         return None
     import campaign as g
+
     view = {k: rules[k] for k in (*FIELDS, 'banlist') if k in rules}
     limits = rules.get('limits') or {}
     if limits:
         ids = set(run.get('pool') or [])
-        view['cards'] = {str(cid): limits[g.limit_identity(cid)] for cid in ids if cid in g.BY_ID and g.limit_identity(cid) in limits}
-        view['listed'] = {'forbidden': sum(1 for v in limits.values() if v == 0), 'limited': sum(1 for v in limits.values() if v == 1),
-                          'semi_limited': sum(1 for v in limits.values() if v == 2)}
+        view['cards'] = {
+            str(cid): limits[g.limit_identity(cid)] for cid in ids if cid in g.BY_ID and g.limit_identity(cid) in limits
+        }
+        view['listed'] = {
+            'forbidden': sum(1 for v in limits.values() if v == 0),
+            'limited': sum(1 for v in limits.values() if v == 1),
+            'semi_limited': sum(1 for v in limits.values() if v == 2),
+        }
     return view
 
 
@@ -237,6 +256,7 @@ def attach(run):
 
 def main_max(run):
     from approved_relics import minimum
+
     return max(int(current(run).get('max', MAIN_MAX)), min(MAIN_MAX, minimum(run)))
 
 

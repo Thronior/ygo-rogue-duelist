@@ -1,9 +1,12 @@
 """The completed duel timeline must retain the opponent fought before next routes are generated."""
+
 import random, sys, tempfile
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import campaign as g, storage
+
 base = Path(tempfile.mkdtemp(prefix='run-timeline-opponent-', dir=ROOT / 'temp'))
 storage.ROOT = base
 g.SAVE = base / 'run.json'

@@ -17,8 +17,10 @@ HEAL = 2000
 COIN_BONUS = 25  # percent
 BONUS_LINE = 'Easy mode bonus'
 NAME = 'Easy mode'
-DESCRIPTION = ('No boss curses. Heal 2,000 LP after every duel (up to 8,000 LP). 25% more coins. Shadow relics can be '
-               'skipped. Starts with 4 removal cards. Easy runs earn no achievements or unlocks.')
+DESCRIPTION = (
+    'No boss curses. Heal 2,000 LP after every duel (up to 8,000 LP). 25% more coins. Shadow relics can be '
+    'skipped. Starts with 4 removal cards. Easy runs earn no achievements or unlocks.'
+)
 
 
 def active(run):

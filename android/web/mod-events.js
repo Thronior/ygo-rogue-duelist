@@ -8,191 +8,372 @@
 // remove_card asks the game's Python for it by reference ('mod-event', mod_events.reward), which reads it from the
 // mods' own data. In-duel events (turn_start, lp_below, card_played, monster_destroyed) are decided by the duel's Lua
 // (mod_events.duel_lua); its hint becomes a 'mod-event' duel cue and modDuelEvent shows the event's actions here.
-import {modFiles,modAssetURL,modMenuCodeURL,modIndex} from './mod-loader.js';
-import {registerModEmotes} from './duel-emotes.js';
-import {moreHolds,num} from './mod-conditions.js';
+import { modFiles, modAssetURL, modMenuCodeURL, modIndex } from './mod-loader.js';
+import { registerModEmotes } from './duel-emotes.js';
+import { moreHolds, num } from './mod-conditions.js';
 
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
 // Shop and route moments (2026-12-09) come from the game's commands (noteModCommand), the rest from screens and the run.
-export const MOMENTS=['shop_rerolled','item_bought','relic_bought','pack_bought','single_bought','pack_opened','shop_left','opponent_chosen'];
-export const DUEL_ONS=['turn_start','lp_below','card_played','monster_destroyed'];
-export const ONS=['title','screen','run_start','duel_start','duel_won','duel_lost','boss_won','shop','run_won','run_lost',...MOMENTS];
-export const REWARD_KEYS=['coins','heal','relic','relic_choice','cards','pack','curse','remove_relic','remove_card'];
-let game=null,events=[],duelEvents=new Map(),menus=new Map(),layout=[],last={screen:null,run:null,timeline:0,stage:null};
+export const MOMENTS = [
+  'shop_rerolled',
+  'item_bought',
+  'relic_bought',
+  'pack_bought',
+  'single_bought',
+  'pack_opened',
+  'shop_left',
+  'opponent_chosen'
+];
+export const DUEL_ONS = ['turn_start', 'lp_below', 'card_played', 'monster_destroyed'];
+export const ONS = [
+  'title',
+  'screen',
+  'run_start',
+  'duel_start',
+  'duel_won',
+  'duel_lost',
+  'boss_won',
+  'shop',
+  'run_won',
+  'run_lost',
+  ...MOMENTS
+];
+export const REWARD_KEYS = [
+  'coins',
+  'heal',
+  'relic',
+  'relic_choice',
+  'cards',
+  'pack',
+  'curse',
+  'remove_relic',
+  'remove_card'
+];
+let game = null,
+  events = [],
+  duelEvents = new Map(),
+  menus = new Map(),
+  layout = [],
+  last = { screen: null, run: null, timeline: 0, stage: null };
 
 // game: {toast, dialog, go, showText, playSound, showBubble, baseMenu, command, showCards, pendingChoices, state, screen}
-export function setupModUI(api){
- game=api;events=[];duelEvents=new Map();menus=new Map();layout=[];
- // key / ref: the event's place in its own mod's list, as Python reads it (mod_events._find).
- for(const {mod,data} of modFiles('events.json'))(data.events||[]).forEach((e,n)=>{
-  if(!e||typeof e!=='object')return;
-  const row={...e,mod:mod.id,key:`${mod.id}:${n}`,ref:`event:${mod.id}:${n}`};
-  if(DUEL_ONS.includes(e.on))duelEvents.set(modIndex(mod.id)*1000+n,row);else if(ONS.includes(e.on))events.push(row);
- });
- for(const {mod,data} of modFiles('menus.json')){
-  for(const [id,menu] of Object.entries(data.menus||{}))if(!id.startsWith('_'))menus.set(`${mod.id}:${id}`,{...menu,mod:mod.id});
-  for(const entry of data.main||[])if(entry.label&&entry.menu)api.baseMenu.push([String(entry.label).slice(0,30),entry.art||'mod-menu',entry.frame||'spell',String(entry.subtitle||'').slice(0,80),`mod-menu:${mod.id}:${entry.menu}`]);
- }
- for(const {data} of modFiles('ui/layout.json'))if(Array.isArray(data))layout.push(...data);
- for(const {mod,data} of modFiles('events.json'))registerModEmotes((data.emotes||[]).map((e,i)=>({id:`mod:${mod.id}:${i}`,text:e.text?String(e.text).slice(0,60):'',image:e.image?modAssetURL(e.image)||e.image:'',sound:e.sound?modAssetURL(e.sound)||e.sound:''})));
- return {events:events.length,menus:menus.size,layout:layout.length};
+export function setupModUI(api) {
+  game = api;
+  events = [];
+  duelEvents = new Map();
+  menus = new Map();
+  layout = [];
+  // key / ref: the event's place in its own mod's list, as Python reads it (mod_events._find).
+  for (const { mod, data } of modFiles('events.json'))
+    (data.events || []).forEach((e, n) => {
+      if (!e || typeof e !== 'object') return;
+      const row = { ...e, mod: mod.id, key: `${mod.id}:${n}`, ref: `event:${mod.id}:${n}` };
+      if (DUEL_ONS.includes(e.on)) duelEvents.set(modIndex(mod.id) * 1000 + n, row);
+      else if (ONS.includes(e.on)) events.push(row);
+    });
+  for (const { mod, data } of modFiles('menus.json')) {
+    for (const [id, menu] of Object.entries(data.menus || {}))
+      if (!id.startsWith('_')) menus.set(`${mod.id}:${id}`, { ...menu, mod: mod.id });
+    for (const entry of data.main || [])
+      if (entry.label && entry.menu)
+        api.baseMenu.push([
+          String(entry.label).slice(0, 30),
+          entry.art || 'mod-menu',
+          entry.frame || 'spell',
+          String(entry.subtitle || '').slice(0, 80),
+          `mod-menu:${mod.id}:${entry.menu}`
+        ]);
+  }
+  for (const { data } of modFiles('ui/layout.json')) if (Array.isArray(data)) layout.push(...data);
+  for (const { mod, data } of modFiles('events.json'))
+    registerModEmotes(
+      (data.emotes || []).map((e, i) => ({
+        id: `mod:${mod.id}:${i}`,
+        text: e.text ? String(e.text).slice(0, 60) : '',
+        image: e.image ? modAssetURL(e.image) || e.image : '',
+        sound: e.sound ? modAssetURL(e.sound) || e.sound : ''
+      }))
+    );
+  return { events: events.length, menus: menus.size, layout: layout.length };
 }
 
 // ---- When events fire ------------------------------------------------------------------------------------------------
 // Called after every render with the screen and the game state; compares with what it saw last time.
-export function observe(screen,state){
- if(!game)return;
- applyLayout(screen);
- if(!events.length)return;
- const run=state?.run,fired=[];
- // The first look after the game starts only notes where things are: a saved run is not a new run.
- if(last.screen===null&&run){last.run=run.started_at;last.timeline=(run.timeline||[]).length;last.stage=run.stage}
- if(screen!==last.screen){
-  if(screen==='title'&&last.screen===null)fired.push('title');
-  fired.push('screen');
-  if(screen==='duel')fired.push('duel_start');
-  if(screen==='shop')fired.push('shop');
- }
- if(run){
-  if(run.started_at!==last.run&&run.started_at){fired.push('run_start');last.timeline=(run.timeline||[]).length;last.stage=run.stage}
-  const timeline=run.timeline||[];
-  if(timeline.length>last.timeline){const entry=timeline.at(-1);fired.push(entry.won?'duel_won':'duel_lost');if(entry.won&&entry.duel%3===0)fired.push('boss_won')}
-  if(run.stage!==last.stage&&(run.stage==='complete'||run.stage==='gameover')&&last.stage)fired.push(run.stage==='complete'?'run_won':'run_lost');
-  last.run=run.started_at;last.timeline=timeline.length;last.stage=run.stage;
- }
- last.screen=screen;
- for(const on of fired)for(const e of events)if(e.on===on&&(!e.screen||e.screen===screen)&&holds(e,state))fire(e,run);
+export function observe(screen, state) {
+  if (!game) return;
+  applyLayout(screen);
+  if (!events.length) return;
+  const run = state?.run,
+    fired = [];
+  // The first look after the game starts only notes where things are: a saved run is not a new run.
+  if (last.screen === null && run) {
+    last.run = run.started_at;
+    last.timeline = (run.timeline || []).length;
+    last.stage = run.stage;
+  }
+  if (screen !== last.screen) {
+    if (screen === 'title' && last.screen === null) fired.push('title');
+    fired.push('screen');
+    if (screen === 'duel') fired.push('duel_start');
+    if (screen === 'shop') fired.push('shop');
+  }
+  if (run) {
+    if (run.started_at !== last.run && run.started_at) {
+      fired.push('run_start');
+      last.timeline = (run.timeline || []).length;
+      last.stage = run.stage;
+    }
+    const timeline = run.timeline || [];
+    if (timeline.length > last.timeline) {
+      const entry = timeline.at(-1);
+      fired.push(entry.won ? 'duel_won' : 'duel_lost');
+      if (entry.won && entry.duel % 3 === 0) fired.push('boss_won');
+    }
+    if (run.stage !== last.stage && (run.stage === 'complete' || run.stage === 'gameover') && last.stage)
+      fired.push(run.stage === 'complete' ? 'run_won' : 'run_lost');
+    last.run = run.started_at;
+    last.timeline = timeline.length;
+    last.stage = run.stage;
+  }
+  last.screen = screen;
+  for (const on of fired)
+    for (const e of events) if (e.on === on && (!e.screen || e.screen === screen) && holds(e, state)) fire(e, run);
 }
 
-function holds(e,state){
- const c=e.if||{},run=state?.run||{},timeline=run.timeline||[],entry=timeline.at(-1);
- const duel=e.on.startsWith('duel_w')||e.on==='duel_lost'||e.on==='boss_won'?entry?.duel:(run.round||0)+1;
- const num=(spec,value)=>spec&&typeof spec==='object'&&!Array.isArray(spec)?(spec.min??value)<=value&&value<=(spec.max??value):Array.isArray(spec)?spec.includes(value):spec===value;
- const list=v=>Array.isArray(v)?v.map(String):[String(v)];
- if('character' in c&&!list(c.character).includes(String(run.character)))return false;
- if('opponent' in c&&!list(c.opponent).includes(String(entry&&e.on!=='duel_start'?entry.opponent:run.opponent)))return false;
- if('loadout' in c&&!num(c.loadout,run.variant||0))return false;
- if('challenge_level' in c&&!num(c.challenge_level,run.challenge_level||0))return false;
- if('duel' in c&&!num(c.duel,duel))return false;
- if('boss' in c&&!!c.boss!==(duel%3===0))return false;
- // "normal", "easy" or a mod mode's id (modes.json, mod_modes.py).
- if('mode' in c&&!list(c.mode).includes(run.mode||(run.easy?'easy':'normal')))return false;
- // relic, card, deck_card, coins, lp, deck_size, easy, loop, counter, achievement, option (mod-conditions.js).
- if(!moreHolds(c,state,e.mod))return false;
- if('chance' in c&&Math.random()>=Number(c.chance))return false;
- return true;
+function holds(e, state) {
+  const c = e.if || {},
+    run = state?.run || {},
+    timeline = run.timeline || [],
+    entry = timeline.at(-1);
+  const duel =
+    e.on.startsWith('duel_w') || e.on === 'duel_lost' || e.on === 'boss_won' ? entry?.duel : (run.round || 0) + 1;
+  const num = (spec, value) =>
+    spec && typeof spec === 'object' && !Array.isArray(spec)
+      ? (spec.min ?? value) <= value && value <= (spec.max ?? value)
+      : Array.isArray(spec)
+        ? spec.includes(value)
+        : spec === value;
+  const list = v => (Array.isArray(v) ? v.map(String) : [String(v)]);
+  if ('character' in c && !list(c.character).includes(String(run.character))) return false;
+  if (
+    'opponent' in c &&
+    !list(c.opponent).includes(String(entry && e.on !== 'duel_start' ? entry.opponent : run.opponent))
+  )
+    return false;
+  if ('loadout' in c && !num(c.loadout, run.variant || 0)) return false;
+  if ('challenge_level' in c && !num(c.challenge_level, run.challenge_level || 0)) return false;
+  if ('duel' in c && !num(c.duel, duel)) return false;
+  if ('boss' in c && !!c.boss !== (duel % 3 === 0)) return false;
+  // "normal", "easy" or a mod mode's id (modes.json, mod_modes.py).
+  if ('mode' in c && !list(c.mode).includes(run.mode || (run.easy ? 'easy' : 'normal'))) return false;
+  // relic, card, deck_card, coins, lp, deck_size, easy, loop, counter, achievement, option (mod-conditions.js).
+  if (!moreHolds(c, state, e.mod)) return false;
+  if ('chance' in c && Math.random() >= Number(c.chance)) return false;
+  return true;
 }
 
 // Shop and route moments (2026-12-09): mobile.js tells which command ran, with the run before it. The rewards of rules
 // at these moments are Python's (mod_events.moment); events here only show things or ask for their own rewards.
-export function noteModCommand(action,value,before,state){
- if(!game||!events.length||!before)return;
- const fired=[];
- if(action==='shop-reroll')fired.push('shop_rerolled');
- if(action==='buy'||action==='buy-many'){
-  const items=(action==='buy'?[value]:Array.isArray(value)?value:[]).map(i=>before.shop?.[Number(i)]).filter(Boolean);
-  for(const item of items){fired.push('item_bought');const kind={artifact:'relic_bought',pack:'pack_bought',single:'single_bought'}[item.kind];if(kind)fired.push(kind);if(item.kind==='pack')fired.push('pack_opened')}
- }
- if(action==='begin'&&state?.run?.duel){if(before.stage==='shop')fired.push('shop_left');fired.push('opponent_chosen')}
- for(const on of fired)for(const e of events)if(e.on===on&&holds(e,state))fire(e,state?.run);
+export function noteModCommand(action, value, before, state) {
+  if (!game || !events.length || !before) return;
+  const fired = [];
+  if (action === 'shop-reroll') fired.push('shop_rerolled');
+  if (action === 'buy' || action === 'buy-many') {
+    const items = (action === 'buy' ? [value] : Array.isArray(value) ? value : [])
+      .map(i => before.shop?.[Number(i)])
+      .filter(Boolean);
+    for (const item of items) {
+      fired.push('item_bought');
+      const kind = { artifact: 'relic_bought', pack: 'pack_bought', single: 'single_bought' }[item.kind];
+      if (kind) fired.push(kind);
+      if (item.kind === 'pack') fired.push('pack_opened');
+    }
+  }
+  if (action === 'begin' && state?.run?.duel) {
+    if (before.stage === 'shop') fired.push('shop_left');
+    fired.push('opponent_chosen');
+  }
+  for (const on of fired) for (const e of events) if (e.on === on && holds(e, state)) fire(e, state?.run);
 }
 
 // In-duel events: the duel's Lua sent the hint of event `index` (mod index * 1000 + event index); the cue is shown once.
-export function modDuelEvent(index){
- const e=duelEvents.get(Number(index));if(!e||!game)return false;
- run_actions((Array.isArray(e.do)?e.do:[e.do]).map(a=>a&&typeof a==='object'?{...a,go:undefined}:a),e.mod,e.ref);
- return true;
+export function modDuelEvent(index) {
+  const e = duelEvents.get(Number(index));
+  if (!e || !game) return false;
+  run_actions(
+    (Array.isArray(e.do) ? e.do : [e.do]).map(a => (a && typeof a === 'object' ? { ...a, go: undefined } : a)),
+    e.mod,
+    e.ref
+  );
+  return true;
 }
-export const hasDuelEvents=()=>duelEvents.size>0;
+export const hasDuelEvents = () => duelEvents.size > 0;
 
-function fire(e,run){
- if(e.once){
-  const scope=e.once==='run'?`ygo-mod-once:${run?.started_at||'none'}`:'ygo-mod-once:ever',store=e.once==='run'?sessionStorage:localStorage;
-  let seen=[];try{seen=JSON.parse(store.getItem(scope)||'[]')}catch{}
-  if(seen.includes(e.key))return;
-  try{store.setItem(scope,JSON.stringify([...seen,e.key].slice(-200)))}catch{}
- }
- run_actions(e.do,e.mod,e.ref);
+function fire(e, run) {
+  if (e.once) {
+    const scope = e.once === 'run' ? `ygo-mod-once:${run?.started_at || 'none'}` : 'ygo-mod-once:ever',
+      store = e.once === 'run' ? sessionStorage : localStorage;
+    let seen = [];
+    try {
+      seen = JSON.parse(store.getItem(scope) || '[]');
+    } catch {}
+    if (seen.includes(e.key)) return;
+    try {
+      store.setItem(scope, JSON.stringify([...seen, e.key].slice(-200)));
+    } catch {}
+  }
+  run_actions(e.do, e.mod, e.ref);
 }
 
 // ---- What events and menu buttons do ---------------------------------------------------------------------------------
 // ref: where the actions come from ("event:<mod>:<n>" or "menu:<mod>:<menu>:<item>"); rewards are asked for by it.
-export function run_actions(actions,mod,ref){
- (Array.isArray(actions)?actions:[actions]).forEach((a,i)=>{
-  if(!a||typeof a!=='object')return;
-  const delay=Math.max(0,Math.min(30000,Number(a.delay)||0)),run=()=>act(a,mod,ref,i);
-  if(delay)setTimeout(run,delay);else run();
- });
+export function run_actions(actions, mod, ref) {
+  (Array.isArray(actions) ? actions : [actions]).forEach((a, i) => {
+    if (!a || typeof a !== 'object') return;
+    const delay = Math.max(0, Math.min(30000, Number(a.delay) || 0)),
+      run = () => act(a, mod, ref, i);
+    if (delay) setTimeout(run, delay);
+    else run();
+  });
 }
-const asset=path=>modAssetURL(path)||path;
-const CURSE_NAME=key=>game.curseName?.(key)||String(key).replace(/_/g,' ');
-async function reward(a,ref,i){
- if(!game.command)return;
- let got;
- try{got=await game.command('mod-event',{ref,action:i})}catch(error){game.toast(String(error?.message||error).split('\n').filter(Boolean).at(-1)?.replace(/^ValueError: /,'')||'This reward could not be given.');return}
- game.render?.();
- if(got?.cards?.length)game.showCards?.(got.pack?'Pack opened':'New cards',got.cards);
- if(got?.curses?.length)game.toast('The next boss duel gets: '+got.curses.map(CURSE_NAME).join(', '));
- if(got?.relic_choice)game.pendingChoices?.();
+const asset = path => modAssetURL(path) || path;
+const CURSE_NAME = key => game.curseName?.(key) || String(key).replace(/_/g, ' ');
+async function reward(a, ref, i) {
+  if (!game.command) return;
+  let got;
+  try {
+    got = await game.command('mod-event', { ref, action: i });
+  } catch (error) {
+    game.toast(
+      String(error?.message || error)
+        .split('\n')
+        .filter(Boolean)
+        .at(-1)
+        ?.replace(/^ValueError: /, '') || 'This reward could not be given.'
+    );
+    return;
+  }
+  game.render?.();
+  if (got?.cards?.length) game.showCards?.(got.pack ? 'Pack opened' : 'New cards', got.cards);
+  if (got?.curses?.length) game.toast('The next boss duel gets: ' + got.curses.map(CURSE_NAME).join(', '));
+  if (got?.relic_choice) game.pendingChoices?.();
 }
-function act(a,mod,ref,i){
- if(ref&&REWARD_KEYS.some(k=>k in a))void reward(a,ref,i);
- const seconds=Math.max(1,Math.min(15,Number(a.seconds)||4));
- if(a.text)game.showText(String(a.text).slice(0,140),seconds);
- if(a.toast)game.toast(String(a.toast).slice(0,200));
- if(a.bubble)game.showBubble(String(a.bubble).slice(0,80),a.side!=='opponent',seconds);
- if(a.sound)game.playSound(asset(String(a.sound)),Number(a.volume)||1);
- if(a.image)showImage(asset(String(a.image)),seconds);
- if(a.menu)openModMenu(String(a.menu).includes(':')?String(a.menu):`${mod}:${a.menu}`);
- if(a.go&&['title','characters','collection','achievements','settings','gallery','stats'].includes(a.go))game.go(a.go);
+function act(a, mod, ref, i) {
+  if (ref && REWARD_KEYS.some(k => k in a)) void reward(a, ref, i);
+  const seconds = Math.max(1, Math.min(15, Number(a.seconds) || 4));
+  if (a.text) game.showText(String(a.text).slice(0, 140), seconds);
+  if (a.toast) game.toast(String(a.toast).slice(0, 200));
+  if (a.bubble) game.showBubble(String(a.bubble).slice(0, 80), a.side !== 'opponent', seconds);
+  if (a.sound) game.playSound(asset(String(a.sound)), Number(a.volume) || 1);
+  if (a.image) showImage(asset(String(a.image)), seconds);
+  if (a.menu) openModMenu(String(a.menu).includes(':') ? String(a.menu) : `${mod}:${a.menu}`);
+  if (a.go && ['title', 'characters', 'collection', 'achievements', 'settings', 'gallery', 'stats'].includes(a.go))
+    game.go(a.go);
 }
-function showImage(url,seconds){
- const el=document.createElement('div');el.className='mod-image';el.setAttribute('role','img');
- const img=document.createElement('img');img.src=url;img.alt='';el.append(img);
- el.addEventListener('click',()=>el.remove());document.body.append(el);setTimeout(()=>el.remove(),seconds*1000);
+function showImage(url, seconds) {
+  const el = document.createElement('div');
+  el.className = 'mod-image';
+  el.setAttribute('role', 'img');
+  const img = document.createElement('img');
+  img.src = url;
+  img.alt = '';
+  el.append(img);
+  el.addEventListener('click', () => el.remove());
+  document.body.append(el);
+  setTimeout(() => el.remove(), seconds * 1000);
 }
 
 // ---- Menus -----------------------------------------------------------------------------------------------------------
 // items: {"text"}, {"title"}, {"image"}, {"button", "do": [actions]}
-export function openModMenu(id){
- const menu=menus.get(id);if(!menu){game.toast('This mod menu does not exist.');return false}
- const items=(menu.items||[]).map((item,i)=>item.title?`<h3>${esc(item.title)}</h3>`:item.text?`<p>${esc(item.text)}</p>`:item.image?`<img class="mod-menu-image" src="${esc(asset(item.image))}" alt="">`:item.button?`<button data-mod-menu="${esc(id)}" data-item="${i}">${esc(item.button)}</button>`:'').join('');
- game.dialog(String(menu.title||'Mod'),`<div class="mod-menu">${items}</div>`);
- if(menu.code)runMenuCode(id,menu);
- return true;
+export function openModMenu(id) {
+  const menu = menus.get(id);
+  if (!menu) {
+    game.toast('This mod menu does not exist.');
+    return false;
+  }
+  const items = (menu.items || [])
+    .map((item, i) =>
+      item.title
+        ? `<h3>${esc(item.title)}</h3>`
+        : item.text
+          ? `<p>${esc(item.text)}</p>`
+          : item.image
+            ? `<img class="mod-menu-image" src="${esc(asset(item.image))}" alt="">`
+            : item.button
+              ? `<button data-mod-menu="${esc(id)}" data-item="${i}">${esc(item.button)}</button>`
+              : ''
+    )
+    .join('');
+  game.dialog(String(menu.title || 'Mod'), `<div class="mod-menu">${items}</div>`);
+  if (menu.code) runMenuCode(id, menu);
+  return true;
 }
 // menu.code: a JS module (menus/<id>.js) of a trusted mod. Its default export gets {root, menu, close, actions, asset,
 // toast, go} after the menu opens: root is the menu's box, which it may fill with its own buttons and texts.
-async function runMenuCode(id,menu){
- const url=modMenuCodeURL(menu.mod,String(menu.code)),root=document.querySelector('#modal .mod-menu');
- if(!url||!root){if(!url)console.warn('Mod menu code missing or not trusted:',id);return}
- try{
-  const module=await import(url);
-  await module.default?.({root,menu,close:()=>document.querySelector('#modal')?.close?.(),actions:list=>run_actions(list,menu.mod),
-   asset,toast:text=>game.toast(String(text).slice(0,200)),go:screen=>game.go(screen)});
- }catch(error){console.error('Mod menu code',id,error);game.toast('The code of this mod menu failed.')}
+async function runMenuCode(id, menu) {
+  const url = modMenuCodeURL(menu.mod, String(menu.code)),
+    root = document.querySelector('#modal .mod-menu');
+  if (!url || !root) {
+    if (!url) console.warn('Mod menu code missing or not trusted:', id);
+    return;
+  }
+  try {
+    const module = await import(url);
+    await module.default?.({
+      root,
+      menu,
+      close: () => document.querySelector('#modal')?.close?.(),
+      actions: list => run_actions(list, menu.mod),
+      asset,
+      toast: text => game.toast(String(text).slice(0, 200)),
+      go: screen => game.go(screen)
+    });
+  } catch (error) {
+    console.error('Mod menu code', id, error);
+    game.toast('The code of this mod menu failed.');
+  }
 }
-document.addEventListener('click',e=>{
- const el=e.target?.closest?.('[data-mod-menu]');if(!el||!game)return;
- const menu=menus.get(el.dataset.modMenu),item=menu?.items?.[Number(el.dataset.item)];if(!item)return;
- e.preventDefault();e.stopPropagation();
- if(item.close!==false&&!item.do?.some?.(a=>a.menu))document.querySelector('#modal')?.close?.();
- const [menuMod,...rest]=el.dataset.modMenu.split(':');
- run_actions(item.do||[],menu.mod,`menu:${menuMod}:${rest.join(':')}:${el.dataset.item}`);
-},true);
-export const isModMenuAction=a=>typeof a==='string'&&a.startsWith('mod-menu:');
+document.addEventListener(
+  'click',
+  e => {
+    const el = e.target?.closest?.('[data-mod-menu]');
+    if (!el || !game) return;
+    const menu = menus.get(el.dataset.modMenu),
+      item = menu?.items?.[Number(el.dataset.item)];
+    if (!item) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (item.close !== false && !item.do?.some?.(a => a.menu)) document.querySelector('#modal')?.close?.();
+    const [menuMod, ...rest] = el.dataset.modMenu.split(':');
+    run_actions(item.do || [], menu.mod, `menu:${menuMod}:${rest.join(':')}:${el.dataset.item}`);
+  },
+  true
+);
+export const isModMenuAction = a => typeof a === 'string' && a.startsWith('mod-menu:');
 
 // ---- Screen edits ----------------------------------------------------------------------------------------------------
-const CSS_PROPERTY=/^[a-z-]{2,40}$/;
-function applyLayout(screen){
- for(const rule of layout){
-  if(rule.screen&&rule.screen!=='*'&&rule.screen!==screen)continue;
-  let nodes;try{nodes=document.querySelectorAll(String(rule.selector))}catch{continue}
-  for(const el of nodes){
-   if(rule.hide)el.hidden=true;
-   if(typeof rule.text==='string')el.textContent=rule.text;
-   if(rule.class)for(const c of String(rule.class).split(/\s+/).filter(Boolean))el.classList.add(c.replace(/[^\w-]/g,''));
-   for(const [k,v] of Object.entries(rule.style||{}))if(CSS_PROPERTY.test(k)&&!/url\(|expression|javascript:/i.test(String(v)))el.style.setProperty(k,String(v));
+const CSS_PROPERTY = /^[a-z-]{2,40}$/;
+function applyLayout(screen) {
+  for (const rule of layout) {
+    if (rule.screen && rule.screen !== '*' && rule.screen !== screen) continue;
+    let nodes;
+    try {
+      nodes = document.querySelectorAll(String(rule.selector));
+    } catch {
+      continue;
+    }
+    for (const el of nodes) {
+      if (rule.hide) el.hidden = true;
+      if (typeof rule.text === 'string') el.textContent = rule.text;
+      if (rule.class)
+        for (const c of String(rule.class).split(/\s+/).filter(Boolean)) el.classList.add(c.replace(/[^\w-]/g, ''));
+      for (const [k, v] of Object.entries(rule.style || {}))
+        if (CSS_PROPERTY.test(k) && !/url\(|expression|javascript:/i.test(String(v)))
+          el.style.setProperty(k, String(v));
+    }
   }
- }
 }

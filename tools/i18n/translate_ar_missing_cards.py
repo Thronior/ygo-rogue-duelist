@@ -4,6 +4,7 @@ The importer now finds pages by name, so these are cards the site does not list 
 cards and this project's custom cards). Their names and text are machine-translated, then card
 names inside the text are replaced with the Arabic names.
 """
+
 import sys
 from pathlib import Path
 

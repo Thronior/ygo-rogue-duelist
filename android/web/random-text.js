@@ -7,76 +7,159 @@
 // separator decides its wording: Japanese "…時、" for a timing, "…発動できる。" before a semicolon.
 // A sentence with a clause the table lacks stays English as a whole: never a sentence half in one language.
 // No DOM here: i18n.js uses it for the screen, the tools and tests use it in Node.
-export const RACES=['Beast-Warrior','Winged Beast','Sea Serpent','Spellcaster','Warrior','Fairy','Fiend','Zombie','Machine','Aqua','Pyro',
- 'Rock','Plant','Insect','Thunder','Dragon','Beast','Dinosaur','Fish','Reptile'];
-export const ATTRIBUTES=['EARTH','WATER','FIRE','WIND','LIGHT','DARK'];
-const RACE_RX=new RegExp(`\\b(${RACES.join('|')})\\b`,'g'),ATTR_RX=new RegExp(`\\b(${ATTRIBUTES.join('|')})\\b`,'g');
-const NAME='';
+export const RACES = [
+  'Beast-Warrior',
+  'Winged Beast',
+  'Sea Serpent',
+  'Spellcaster',
+  'Warrior',
+  'Fairy',
+  'Fiend',
+  'Zombie',
+  'Machine',
+  'Aqua',
+  'Pyro',
+  'Rock',
+  'Plant',
+  'Insect',
+  'Thunder',
+  'Dragon',
+  'Beast',
+  'Dinosaur',
+  'Fish',
+  'Reptile'
+];
+export const ATTRIBUTES = ['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'];
+const RACE_RX = new RegExp(`\\b(${RACES.join('|')})\\b`, 'g'),
+  ATTR_RX = new RegExp(`\\b(${ATTRIBUTES.join('|')})\\b`, 'g');
+const NAME = '';
 // A clause ends at ":", ";" or "." followed by a space (or the line's end), or at ", then " / ", and if you do, ".
 // A timing's lead-in is a list ("Once per turn, when …, if …:"): each item is a clause of its own, cut before the word
 // that opens the next one, so the items mix freely in every language.
-const CUT=/(?:[:;](?=\s|$)|(?<!\b(?:max|min))\.(?=\s|$)|, then(?= )|, and if you do,(?= ))\s*/g;   // "(max. 3)" is no sentence end
-const LEAD_CUT=/, (?=(?:when|if|during|while|after|at the|before|once|each time)\b)/;
+const CUT = /(?:[:;](?=\s|$)|(?<!\b(?:max|min))\.(?=\s|$)|, then(?= )|, and if you do,(?= ))\s*/g; // "(max. 3)" is no sentence end
+const LEAD_CUT = /, (?=(?:when|if|during|while|after|at the|before|once|each time)\b)/;
 
 // The clauses of one line: [{key, values:{n,q,r,a}, text, end}] (end: the clause closes a sentence).
-export function clauses(line){
- const names=[];
- const masked=String(line).replace(/[’‘]/g,"'").replace(/"([^"\n]+)"/g,(m,name)=>{names.push(name);return NAME});
- const out=[];let start=0,m;CUT.lastIndex=0;
- const push=(raw,sep)=>{
-  const text=raw.trim();if(!text)return;
-  const values={n:[],q:[],r:[],a:[]};
-  let key=text.replace(/\d+/g,d=>{values.n.push(d);return `{n${values.n.length}}`});
-  key=key.replace(//g,()=>{values.q.push(names.shift()??'');return `"{q${values.q.length}}"`});
-  key=key.replace(RACE_RX,r=>{values.r.push(r);return `{r${values.r.length}}`});
-  key=key.replace(ATTR_RX,a=>{values.a.push(a);return `{a${values.a.length}}`});
-  out.push({key:key.replace(/\s+/g,' '),values,end:sep==='.'||sep===''});
- };
- while((m=CUT.exec(masked))){
-  const raw=masked.slice(start,m.index+m[0].length),sep=m[0].trim();start=m.index+m[0].length;
-  if(sep!==':'){push(raw,sep);continue}
-  const items=raw.split(LEAD_CUT);items.forEach((item,i)=>push(i<items.length-1?item+',':item,i<items.length-1?',':':'));
- }
- push(masked.slice(start),'');
- // The original text of each clause (names back in), for a sentence that stays English.
- for(const c of out){let i=0;c.text=c.key.replace(/"\{q\d+\}"|\{([nra])(\d+)\}/g,(x,k,n)=>k?c.values[k][n-1]:`"${c.values.q[i++]}"`)}
- return out;
+export function clauses(line) {
+  const names = [];
+  const masked = String(line)
+    .replace(/[’‘]/g, "'")
+    .replace(/"([^"\n]+)"/g, (m, name) => {
+      names.push(name);
+      return NAME;
+    });
+  const out = [];
+  let start = 0,
+    m;
+  CUT.lastIndex = 0;
+  const push = (raw, sep) => {
+    const text = raw.trim();
+    if (!text) return;
+    const values = { n: [], q: [], r: [], a: [] };
+    let key = text.replace(/\d+/g, d => {
+      values.n.push(d);
+      return `{n${values.n.length}}`;
+    });
+    key = key.replace(//g, () => {
+      values.q.push(names.shift() ?? '');
+      return `"{q${values.q.length}}"`;
+    });
+    key = key.replace(RACE_RX, r => {
+      values.r.push(r);
+      return `{r${values.r.length}}`;
+    });
+    key = key.replace(ATTR_RX, a => {
+      values.a.push(a);
+      return `{a${values.a.length}}`;
+    });
+    out.push({ key: key.replace(/\s+/g, ' '), values, end: sep === '.' || sep === '' });
+  };
+  while ((m = CUT.exec(masked))) {
+    const raw = masked.slice(start, m.index + m[0].length),
+      sep = m[0].trim();
+    start = m.index + m[0].length;
+    if (sep !== ':') {
+      push(raw, sep);
+      continue;
+    }
+    const items = raw.split(LEAD_CUT);
+    items.forEach((item, i) => push(i < items.length - 1 ? item + ',' : item, i < items.length - 1 ? ',' : ':'));
+  }
+  push(masked.slice(start), '');
+  // The original text of each clause (names back in), for a sentence that stays English.
+  for (const c of out) {
+    let i = 0;
+    c.text = c.key.replace(/"\{q\d+\}"|\{([nra])(\d+)\}/g, (x, k, n) =>
+      k ? c.values[k][n - 1] : `"${c.values.q[i++]}"`
+    );
+  }
+  return out;
 }
 
 // table: {units:{key:translation}, types:{Warrior:…}, attributes:{LIGHT:…}, join:' ' or '', digits:'fullwidth' or absent}.
 // name(english) translates a quoted card or archetype name (undefined: keep it). miss(key) hears about a missing clause.
-export function translateLine(line,table,name=()=>undefined,miss=()=>{}){
- const units=table?.units;if(!units)return undefined;
- const join=table.join??' ',parts=[];let sentence=[],ok=true,any=false;
- const flush=()=>{if(!sentence.length)return;parts.push(ok?sentence.map(s=>s.local).join(join):sentence.map(s=>s.text).join(' '));any||=ok;sentence=[];ok=true};
- for(const c of clauses(line)){
-  let local=units[c.key];
-  // A lead-in ending "," ("if you control 3 face-up "X", during your next Draw Phase: …") reads like the same clause ending
-  // ":", which the table has more often: its translation with the closing ":" made a "," (Discord 2026-12-05, Teq: a
-  // German randomized Batteryman Micro-Cell stayed English).
-  if(local===undefined&&c.key.endsWith(',')){const colon=units[c.key.slice(0,-1)+':'];if(colon!==undefined)local=colon.replace(/:$/,',').replace(/：$/,'，')}
-  if(local===undefined){ok=false;miss(c.key)}
-  sentence.push({text:c.text,local:local===undefined?'':fill(local,c.values,table,name)});
-  if(c.end)flush();
- }
- flush();
- if(!any)return undefined;
- // English left between translated sentences keeps a space; Japanese and Chinese join without one.
- return parts.reduce((s,p)=>!s?p:s+(join||/[A-Za-z0-9"]$/.test(s)||/^[A-Za-z"]/.test(p)?' ':'')+p,'');
+export function translateLine(line, table, name = () => undefined, miss = () => {}) {
+  const units = table?.units;
+  if (!units) return undefined;
+  const join = table.join ?? ' ',
+    parts = [];
+  let sentence = [],
+    ok = true,
+    any = false;
+  const flush = () => {
+    if (!sentence.length) return;
+    parts.push(ok ? sentence.map(s => s.local).join(join) : sentence.map(s => s.text).join(' '));
+    any ||= ok;
+    sentence = [];
+    ok = true;
+  };
+  for (const c of clauses(line)) {
+    let local = units[c.key];
+    // A lead-in ending "," ("if you control 3 face-up "X", during your next Draw Phase: …") reads like the same clause ending
+    // ":", which the table has more often: its translation with the closing ":" made a "," (Discord 2026-12-05, Teq: a
+    // German randomized Batteryman Micro-Cell stayed English).
+    if (local === undefined && c.key.endsWith(',')) {
+      const colon = units[c.key.slice(0, -1) + ':'];
+      if (colon !== undefined) local = colon.replace(/:$/, ',').replace(/：$/, '，');
+    }
+    if (local === undefined) {
+      ok = false;
+      miss(c.key);
+    }
+    sentence.push({ text: c.text, local: local === undefined ? '' : fill(local, c.values, table, name) });
+    if (c.end) flush();
+  }
+  flush();
+  if (!any) return undefined;
+  // English left between translated sentences keeps a space; Japanese and Chinese join without one.
+  return parts.reduce(
+    (s, p) => (!s ? p : s + (join || /[A-Za-z0-9"]$/.test(s) || /^[A-Za-z"]/.test(p) ? ' ' : '') + p),
+    ''
+  );
 }
-function fill(local,values,table,name){
- return local.replace(/\{([nqra])(\d+)\}/g,(x,k,i)=>{
-  const v=values[k][i-1];if(v===undefined)return '';
-  if(k==='n')return table.digits==='fullwidth'?v.replace(/\d/g,d=>String.fromCharCode(0xFF10+ +d)):v;   // Japanese prints "１０００"
-  if(k==='q')return name(v)??v;
-  return (k==='r'?table.types:table.attributes)?.[v]??v;
- });
+function fill(local, values, table, name) {
+  return local.replace(/\{([nqra])(\d+)\}/g, (x, k, i) => {
+    const v = values[k][i - 1];
+    if (v === undefined) return '';
+    if (k === 'n') return table.digits === 'fullwidth' ? v.replace(/\d/g, d => String.fromCharCode(0xff10 + +d)) : v; // Japanese prints "１０００"
+    if (k === 'q') return name(v) ?? v;
+    return (k === 'r' ? table.types : table.attributes)?.[v] ?? v;
+  });
 }
 // A whole text (several lines). Undefined when not one sentence could be translated.
-export function translateText(text,table,name,miss){
- const lines=String(text??'').split('\n');let any=false;
- const out=lines.map(l=>{if(!/[A-Za-z]/.test(l))return l;const v=translateLine(l,table,name,miss);if(v!==undefined){any=true;return v}return l});
- return any?out.join('\n'):undefined;
+export function translateText(text, table, name, miss) {
+  const lines = String(text ?? '').split('\n');
+  let any = false;
+  const out = lines.map(l => {
+    if (!/[A-Za-z]/.test(l)) return l;
+    const v = translateLine(l, table, name, miss);
+    if (v !== undefined) {
+      any = true;
+      return v;
+    }
+    return l;
+  });
+  return any ? out.join('\n') : undefined;
 }
 // The placeholders a key carries, sorted ("{n1} {q1}"), to check a translation keeps every one of them.
-export const placeholders=s=>(String(s).match(/\{[nqra]\d+\}/g)||[]).sort().join(' ');
+export const placeholders = s => (String(s).match(/\{[nqra]\d+\}/g) || []).sort().join(' ');

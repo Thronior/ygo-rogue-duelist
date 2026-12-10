@@ -1,7 +1,7 @@
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const random = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (v) => alphabet[v % 32]).join('');
+const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => alphabet[v % 32]).join('');
 const token = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) => v.toString(16).padStart(2, '0')).join('');
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), v => v.toString(16).padStart(2, '0')).join('');
 // Rooms close only after an hour with nobody in them (user, 2026-11-27; was 10 minutes).
 export const EMPTY_ROOM_MS = 3600000,
   PRUNE_BATCH = 50;
@@ -17,7 +17,7 @@ export const SEAT_TAKEN = 'Room already has two players.';
 // each room's ping estimated from the distance and never sends a place to anyone.
 export const LIST_LIMIT = 90,
   ROOM_NAME_MAX = 24;
-const coarse = (x) => Math.round(Number(x) * 2) / 2;
+const coarse = x => Math.round(Number(x) * 2) / 2;
 export function placeOf(cf) {
   const lat = Number(cf?.latitude),
     lon = Number(cf?.longitude);
@@ -43,7 +43,7 @@ export function estimatePing(a, b) {
     km = 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
   return Math.round(15 + km / 60);
 }
-export const cleanRoomName = (x) =>
+export const cleanRoomName = x =>
   typeof x === 'string'
     ? x
         .replace(/[\u0000-\u001f\u007f<>]/g, '')
@@ -51,7 +51,7 @@ export const cleanRoomName = (x) =>
         .trim()
         .slice(0, ROOM_NAME_MAX)
     : '';
-const listVersion = (x) => (typeof x === 'string' && /^\d[\w.+-]{0,23}$/.test(x) ? x : null);
+const listVersion = x => (typeof x === 'string' && /^\d[\w.+-]{0,23}$/.test(x) ? x : null);
 export function tagListing(b, place = '') {
   if (b?.listed !== true) return null;
   const name = cleanRoomName(b.name),
@@ -65,7 +65,7 @@ export function tagListing(b, place = '') {
     character,
     level,
     ...(b.easy === true ? { easy: true } : {}),
-    ...(parsePlace(place) ? { place } : {}),
+    ...(parsePlace(place) ? { place } : {})
   };
 }
 // Spectating (user, 2026-12-07). A full room (both seats held, or a started run) answers a new client's join that sends
@@ -87,7 +87,7 @@ export class Registry {
     save = async () => {},
     ice = async () => [],
     presence = async () => true,
-    seatOnline = async () => true,
+    seatOnline = async () => true
   } = {}) {
     this.clock = clock;
     this.saveState = save;
@@ -144,7 +144,7 @@ export class Registry {
         started: r.started,
         relay: !!r.relay,
         queues: r.queues,
-        seq: r.seq,
+        seq: r.seq
       };
     await this.saveState(data);
     this.lastSave = this.clock();
@@ -170,7 +170,7 @@ export class Registry {
       for (const [key, list] of this.attempts) if (now - list.at(-1) > 60000) this.attempts.delete(key);
       if (this.attempts.size > 4096 && !this.attempts.has(address))
         throw Error('Room service is busy. Try again shortly.');
-      const list = (this.attempts.get(address) || []).filter((t) => now - t < 60000);
+      const list = (this.attempts.get(address) || []).filter(t => now - t < 60000);
       if (list.length >= 12) throw Error('Too many attempts. Wait one minute.');
       list.push(now);
       this.attempts.set(address, list);
@@ -197,14 +197,14 @@ export class Registry {
           ...(l.easy ? { easy: true } : {}),
           ...(full ? { watch: true } : {}),
           ping: estimatePing(here, parsePlace(l.place)),
-          at: r.created || 0,
+          at: r.created || 0
         });
       }
       return {
         rooms: rooms
           .sort((a, b) => (a.watch ? 1 : 0) - (b.watch ? 1 : 0) || b.at - a.at)
           .slice(0, LIST_LIMIT)
-          .map(({ at, ...room }) => room),
+          .map(({ at, ...room }) => room)
       };
     }
     // No room limit (user, 2026-11-17): rooms left empty for EMPTY_ROOM_MS are deleted instead (pruneEmpty).
@@ -223,7 +223,7 @@ export class Registry {
         queues: [[], []],
         seq: 0,
         touched: now,
-        started: false,
+        started: false
       });
       await this.save();
       return { code, token: secret, seat: 0, protocol: 1, generation: 0, started: false, iceServers };
@@ -287,7 +287,7 @@ export class Registry {
         started: r.started,
         relay: !!r.relay,
         resumed,
-        iceServers,
+        iceServers
       };
     }
     const seat = r.tokens.indexOf(auth);
@@ -311,7 +311,7 @@ export class Registry {
     }
     if (action === 'poll') {
       if (!Number.isSafeInteger(b.after) || b.after < 0) throw Error('Invalid message cursor.');
-      if (b.generation === r.generation) r.queues[seat] = r.queues[seat].filter((m) => m.sequence > b.after);
+      if (b.generation === r.generation) r.queues[seat] = r.queues[seat].filter(m => m.sequence > b.after);
       if (now - this.lastSave >= 60000) await this.save();
       return { messages: r.queues[seat], joined: !!r.tokens[1], generation: r.generation, relay: !!r.relay };
     }

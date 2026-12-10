@@ -6,6 +6,7 @@ marks: these are custom cards, not randomized ones. The Moth Token is Petit Moth
 
 Usage: python tools/make_moth_lv_card_art.py   (writes assets/cards/<id>.jpg; card text comes from the data files)
 """
+
 import json
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -92,11 +93,23 @@ def make(cid, card):
     flat(im, NAME)
     x0, y0, x1, y1 = box(W, H, NAME)
     font = fit(d, card['name'], NAME_FONT, round(H * 0.046), (x1 - x0) - W * 0.03)
-    d.text((x0 + W * 0.012, H * 0.0915), card['name'], font=font, fill='#fdfbf4' if type_line is None else '#16110c',
-           anchor='ls', stroke_width=1 if type_line is None else 0, stroke_fill='#3a2a40')
+    d.text(
+        (x0 + W * 0.012, H * 0.0915),
+        card['name'],
+        font=font,
+        fill='#fdfbf4' if type_line is None else '#16110c',
+        anchor='ls',
+        stroke_width=1 if type_line is None else 0,
+        stroke_fill='#3a2a40',
+    )
     # Illustration, cut a little inside the art card's box so none of its border comes along.
     inset, bottom = 0.006, 0.014
-    crop = (round((ART[0] + inset) * aw), round((ART[1] + inset) * ah), round((ART[2] - inset) * aw), round((ART[3] - bottom) * ah))
+    crop = (
+        round((ART[0] + inset) * aw),
+        round((ART[1] + inset) * ah),
+        round((ART[2] - inset) * aw),
+        round((ART[3] - bottom) * ah),
+    )
     b = box(W, H, ART)
     im.paste(shift_hue(art.crop(crop).resize((b[2] - b[0], b[3] - b[1]), Image.Resampling.LANCZOS)), b[:2])
     # Text box: type line for monsters, then the text, shrunk until it fits.
@@ -106,7 +119,13 @@ def make(cid, card):
     x0, y0, x1, y1 = box(W, H, frac)
     top = y0 + H * 0.004
     if type_line:
-        d.text((x0 + W * 0.006, top + H * 0.019), type_line, font=ImageFont.truetype(NAME_FONT, round(H * 0.0215)), fill='#16110c', anchor='ls')
+        d.text(
+            (x0 + W * 0.006, top + H * 0.019),
+            type_line,
+            font=ImageFont.truetype(NAME_FONT, round(H * 0.0215)),
+            fill='#16110c',
+            anchor='ls',
+        )
         top += H * 0.026
     width, room = (x1 - x0) - W * 0.014, y1 - top - H * 0.004
     size = H * 0.0215
@@ -124,8 +143,13 @@ def make(cid, card):
         x0, y0, x1, y1 = box(W, H, STATS)
         atk = '?' if card['atk'] < 0 else card['atk']
         df = '?' if card['defense'] < 0 else card['defense']
-        d.text((x1 - W * 0.008, y1 - H * 0.007), f'ATK/{atk:>5}  DEF/{df:>5}', font=ImageFont.truetype(TEXT_FONT, round(H * 0.025)),
-               fill='#16110c', anchor='rs')
+        d.text(
+            (x1 - W * 0.008, y1 - H * 0.007),
+            f'ATK/{atk:>5}  DEF/{df:>5}',
+            font=ImageFont.truetype(TEXT_FONT, round(H * 0.025)),
+            fill='#16110c',
+            anchor='rs',
+        )
     im.save(CARDS / f'{cid}.jpg', format='JPEG', quality=90, optimize=True)
     print('Wrote', cid, card['name'])
 

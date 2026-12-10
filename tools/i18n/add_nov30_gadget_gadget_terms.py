@@ -2,6 +2,7 @@
 Its new text is the old starting-hand sentence (2026-11-13) followed by its existing text, so each language reuses both
 translations already in data/i18n/ui (French uses the fused text's « » quotes for the whole text). Existing translations
 are never overwritten. Run once; running it again changes nothing."""
+
 import json, runpy
 from pathlib import Path
 
@@ -31,14 +32,23 @@ def main():
     for lang in LANGS:
         path = ROOT / f'data/i18n/ui/{lang}.json'
         table = json.loads(path.read_text(encoding='utf8'))
-        if NEW in table: added[lang] = 0; continue
+        if NEW in table:
+            added[lang] = 0
+            continue
         old = table[OLD]  # the fused relic's existing translation
         table[NEW] = HAND_TEXT[lang] + ('' if lang in ('ja', 'zh') else ' ') + old
         path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
         added[lang] = 1
     fresh = NEW not in {r['en'] for r in rows}
     if fresh:
-        rows.append({'group': 'relic', 'en': NEW, 'kind': 'exact', 'ctx': 'relic_fusions.py Gadget Gadget text (starting hand, 2026-11-30)'})
+        rows.append(
+            {
+                'group': 'relic',
+                'en': NEW,
+                'kind': 'exact',
+                'ctx': 'relic_fusions.py Gadget Gadget text (starting hand, 2026-11-30)',
+            }
+        )
         catalog_path.write_text(json.dumps(rows, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
     print('added', added, 'catalog rows', int(fresh))
 

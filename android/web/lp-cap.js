@@ -4,9 +4,9 @@
 // win conditions still work). The client shows the locked total as ∞.
 // Loaded by engine.js into every duel (solo, Tag, Draft, CPU viewer), like trap-return-compat.js. Cheap: one EVENT_ADJUST
 // check of two numbers; the lock's four player effects are registered once, when the cap is first reached.
-export const LP_CAP=10000000;
-export const lpText=lp=>Number(lp)>=LP_CAP?'∞':String(lp);
-export const lpCapRules=`
+export const LP_CAP = 10000000;
+export const lpText = lp => (Number(lp) >= LP_CAP ? '∞' : String(lp));
+export const lpCapRules = `
 do
  local CAP=${LP_CAP}
  local locked={[0]=false,[1]=false}

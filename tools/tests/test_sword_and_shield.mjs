@@ -13,7 +13,13 @@ assert.deepEqual(deckStats(ox, { artifacts: [], challenge_level: 0 }, 0, content
 const relicRun = { artifacts: ['sword_and_shield'], challenge_level: 0 };
 assert.deepEqual(deckStats(ox, relicRun, 0, content.artifactInfo), [ox.defense, ox.atk]);
 assert.deepEqual(deckStats(ox, { ...relicRun, challenge_level: -1 }, 0, content.artifactInfo), [ox.defense, ox.atk]);
-const markup = deckCardMarkup('<button></button>', ox, { ...relicRun, pool: [ox.id], new_cards_from: 0 }, 0, content.artifactInfo);
+const markup = deckCardMarkup(
+  '<button></button>',
+  ox,
+  { ...relicRun, pool: [ox.id], new_cards_from: 0 },
+  0,
+  content.artifactInfo
+);
 assert.ok(markup.includes(`aria-label="ATK ${ox.defense}, DEF ${ox.atk}"`));
 
 const candidateId = 99000001;
@@ -25,12 +31,17 @@ function cpuContext({ hasRelic = false, activeCurses = [], challengeLevel = 0 } 
     player: 1,
     phase: 0,
     lp: [8000, 8000],
-    aiModifiers: { activeRelics: [hasRelic ? ['sword_and_shield'] : [], []], statRelics: [[], []], activeCurses, challengeLevel },
+    aiModifiers: {
+      activeRelics: [hasRelic ? ['sword_and_shield'] : [], []],
+      statRelics: [[], []],
+      activeCurses,
+      challengeLevel
+    },
     data: { [candidateId]: candidateData },
     cards: new Map([[candidateId, { name: 'High Defense Test Monster', desc: '' }]]),
     query: () => [],
     name: () => 'High Defense Test Monster',
-    unknownDefense: () => 1000,
+    unknownDefense: () => 1000
   };
 }
 
@@ -45,7 +56,9 @@ const normalSwapCurse = smartContext(cpuContext({ activeCurses: ['mirror_stats']
 assert.equal(normalSwapCurse.projectedAttack(candidate), 2000);
 assert.equal(normalSwapCurse.preferSet(candidate), false);
 
-const amplifiedSwapCurse = smartContext(cpuContext({ activeCurses: ['mirror_stats'], challengeLevel: 2 }), 1, L, { to_bp: false });
+const amplifiedSwapCurse = smartContext(cpuContext({ activeCurses: ['mirror_stats'], challengeLevel: 2 }), 1, L, {
+  to_bp: false
+});
 assert.equal(amplifiedSwapCurse.projectedAttack(candidate), 800);
 assert.equal(amplifiedSwapCurse.preferSet(candidate), true);
 

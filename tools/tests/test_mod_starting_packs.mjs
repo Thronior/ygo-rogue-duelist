@@ -10,44 +10,85 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
-import {patchCampaign,patchContent} from '../../android/web/mod-merge.js';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { patchCampaign, patchContent } from '../../android/web/mod-merge.js';
 
-const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),WEB=path.join(ROOT,'android/web'),PY=path.join(ROOT,'python/python.exe');
-const readJson=file=>JSON.parse(fs.readFileSync(file,'utf8'));
-const json=v=>new TextEncoder().encode(JSON.stringify(v));
-const pre=readJson(path.join(ROOT,'data/preconstructed.json')).decks,sdk=pre.find(d=>d.id==='SDK');
-const deck=[...sdk.cards];
-const mod={id:'packs-test',manifest:{id:'packs-test',name:'Packs Test'},trusted:false,files:new Map([
- ['mod.json',json({id:'packs-test',name:'Packs Test',version:'1.0.0'})],
- ['characters.json',json({
-  add:[{key:'tester',name:'Tester',sprite:'characters/t.png',pack:'EN-MRD',starting_packs:['character','character','EN-LOB'],
-        loadouts:[{name:'Second',starting_packs:['EN-LOB','character']}]}],
-  change:{
-   // Kaiba: a new character pack, nothing else; Joey: his first loadout's list names his own pack.
-   '1':{pack:'EN-MRL'},
-   '2':{loadouts:{'0':{starting_packs:['character','EN-LOB','character','EN-PSV']}}}}})],
- ['starter-decks.json',json({
-  add:[{id:'MOD-SD-TEST',name:'Starter Deck: Test',cards:deck},{id:'MOD-SD-SMALL',name:'Too Small',cards:deck.slice(0,20)}],
-  change:{SDY:{name:'Starter Deck: Yugi (Mod)'}},
-  remove:['SDJ']})]])};
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
+  WEB = path.join(ROOT, 'android/web'),
+  PY = path.join(ROOT, 'python/python.exe');
+const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const json = v => new TextEncoder().encode(JSON.stringify(v));
+const pre = readJson(path.join(ROOT, 'data/preconstructed.json')).decks,
+  sdk = pre.find(d => d.id === 'SDK');
+const deck = [...sdk.cards];
+const mod = {
+  id: 'packs-test',
+  manifest: { id: 'packs-test', name: 'Packs Test' },
+  trusted: false,
+  files: new Map([
+    ['mod.json', json({ id: 'packs-test', name: 'Packs Test', version: '1.0.0' })],
+    [
+      'characters.json',
+      json({
+        add: [
+          {
+            key: 'tester',
+            name: 'Tester',
+            sprite: 'characters/t.png',
+            pack: 'EN-MRD',
+            starting_packs: ['character', 'character', 'EN-LOB'],
+            loadouts: [{ name: 'Second', starting_packs: ['EN-LOB', 'character'] }]
+          }
+        ],
+        change: {
+          // Kaiba: a new character pack, nothing else; Joey: his first loadout's list names his own pack.
+          '1': { pack: 'EN-MRL' },
+          '2': { loadouts: { '0': { starting_packs: ['character', 'EN-LOB', 'character', 'EN-PSV'] } } }
+        }
+      })
+    ],
+    [
+      'starter-decks.json',
+      json({
+        add: [
+          { id: 'MOD-SD-TEST', name: 'Starter Deck: Test', cards: deck },
+          { id: 'MOD-SD-SMALL', name: 'Too Small', cards: deck.slice(0, 20) }
+        ],
+        change: { SDY: { name: 'Starter Deck: Yugi (Mod)' } },
+        remove: ['SDJ']
+      })
+    ]
+  ])
+};
 
 // ---- 3a. Screens: content.json -----------------------------------------------------------------------------------------
-const problems=[];
-const content=patchContent(readJson(path.join(WEB,'content.json')),[mod],problems);
-const ids=content.preconstructedDecks.map(d=>d.id);
-assert.ok(ids.includes('MOD-SD-TEST'),'the new deck is in content.json');
-assert.ok(!ids.includes('MOD-SD-SMALL'),'a deck under 40 cards is left out');
-assert.ok(!ids.includes('SDJ'),'a removed game deck is gone');
-assert.equal(content.preconstructedDecks.find(d=>d.id==='SDY').name,'Starter Deck: Yugi (Mod)','a changed game deck');
-assert.equal(content.preconstructedDecks.find(d=>d.id==='MOD-SD-TEST').art,'MOD-SD-TEST','its box picture is assets/decks/<id>.jpg');
+const problems = [];
+const content = patchContent(readJson(path.join(WEB, 'content.json')), [mod], problems);
+const ids = content.preconstructedDecks.map(d => d.id);
+assert.ok(ids.includes('MOD-SD-TEST'), 'the new deck is in content.json');
+assert.ok(!ids.includes('MOD-SD-SMALL'), 'a deck under 40 cards is left out');
+assert.ok(!ids.includes('SDJ'), 'a removed game deck is gone');
+assert.equal(
+  content.preconstructedDecks.find(d => d.id === 'SDY').name,
+  'Starter Deck: Yugi (Mod)',
+  'a changed game deck'
+);
+assert.equal(
+  content.preconstructedDecks.find(d => d.id === 'MOD-SD-TEST').art,
+  'MOD-SD-TEST',
+  'its box picture is assets/decks/<id>.jpg'
+);
 
 // ---- Campaign (Python) -----------------------------------------------------------------------------------------------------
-const campaignProblems=[];
-const campaign=patchCampaign(readJson(path.join(WEB,'campaign-files.json')),[mod],campaignProblems);
-assert.deepEqual(campaignProblems,['Packs Test: the starter deck Too Small has 20 cards; it needs at least 40.'],'the small deck is named');
-const PYRUN=String.raw`
+const campaignProblems = [];
+const campaign = patchCampaign(readJson(path.join(WEB, 'campaign-files.json')), [mod], campaignProblems);
+assert.deepEqual(
+  campaignProblems,
+  ['Packs Test: the starter deck Too Small has 20 cards; it needs at least 40.'],
+  'the small deck is named'
+);
+const PYRUN = String.raw`
 import json, os, random, sys
 os.chdir(sys.argv[1]); sys.path.insert(0, sys.argv[1])
 import campaign as g, content, mod_hooks
@@ -61,21 +102,50 @@ out = dict(problems=list(mod_hooks.problems),
            decks=[d['id'] for d in pre['decks']])
 print(json.dumps(out))
 `;
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ygo-starting-packs-'));let out;
-try{
- for(const [name,text] of Object.entries(campaign)){const p=path.join(dir,name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,text)}
- out=JSON.parse(execFileSync(PY,['-B','-c',PYRUN,dir],{encoding:'utf8',maxBuffer:1<<26}).trim().split('\n').pop());
-}finally{fs.rmSync(dir,{recursive:true,force:true})}
-const game=readJson(path.join(ROOT,'data/character-drafts.json'));
-assert.deepEqual(out.problems,[],'mod_hooks reports no problems:\n'+out.problems.join('\n'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ygo-starting-packs-'));
+let out;
+try {
+  for (const [name, text] of Object.entries(campaign)) {
+    const p = path.join(dir, name);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, text);
+  }
+  out = JSON.parse(
+    execFileSync(PY, ['-B', '-c', PYRUN, dir], { encoding: 'utf8', maxBuffer: 1 << 26 })
+      .trim()
+      .split('\n')
+      .pop()
+  );
+} finally {
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+const game = readJson(path.join(ROOT, 'data/character-drafts.json'));
+assert.deepEqual(out.problems, [], 'mod_hooks reports no problems:\n' + out.problems.join('\n'));
 // 1. Kaiba's new pack replaces DRAFT-SETO-KAIBA everywhere it was.
-assert.equal(out.kaiba.pack,'EN-MRL');
-assert.deepEqual(out.kaiba.main,game['1'].map(p=>p===game['1'][0]?'EN-MRL':p),'Kaiba\'s main loadout follows his new pack');
-if(out.kaiba.alt)assert.ok(!out.kaiba.alt.includes(game['1'][0])&&out.kaiba.alt.includes('EN-MRL'),'and so does his second loadout');
+assert.equal(out.kaiba.pack, 'EN-MRL');
+assert.deepEqual(
+  out.kaiba.main,
+  game['1'].map(p => (p === game['1'][0] ? 'EN-MRL' : p)),
+  "Kaiba's main loadout follows his new pack"
+);
+if (out.kaiba.alt)
+  assert.ok(
+    !out.kaiba.alt.includes(game['1'][0]) && out.kaiba.alt.includes('EN-MRL'),
+    'and so does his second loadout'
+  );
 // 2. "character" is the duelist's own pack.
-assert.deepEqual(out.joey.main,[out.joey.pack,'EN-LOB',out.joey.pack,'EN-PSV'],'Joey\'s list names his own pack');
-assert.deepEqual(out.tester.main,['EN-MRD','EN-MRD','EN-LOB'],'a new duelist\'s list');
-assert.deepEqual(out.tester.extra,[['EN-LOB','EN-MRD','EN-MRD','EN-MRD']],'a new loadout\'s list (filled to 4 with the character pack)');
+assert.deepEqual(out.joey.main, [out.joey.pack, 'EN-LOB', out.joey.pack, 'EN-PSV'], "Joey's list names his own pack");
+assert.deepEqual(out.tester.main, ['EN-MRD', 'EN-MRD', 'EN-LOB'], "a new duelist's list");
+assert.deepEqual(
+  out.tester.extra,
+  [['EN-LOB', 'EN-MRD', 'EN-MRD', 'EN-MRD']],
+  "a new loadout's list (filled to 4 with the character pack)"
+);
 // 3b. The shop's decks (campaign_expansion reads data/preconstructed.json).
-assert.ok(out.decks.includes('MOD-SD-TEST')&&!out.decks.includes('SDJ')&&!out.decks.includes('MOD-SD-SMALL'),'the shop\'s deck list');
-console.log('PASS starting packs follow a new character pack and "character"; starter decks are added, changed and removed on both sides');
+assert.ok(
+  out.decks.includes('MOD-SD-TEST') && !out.decks.includes('SDJ') && !out.decks.includes('MOD-SD-SMALL'),
+  "the shop's deck list"
+);
+console.log(
+  'PASS starting packs follow a new character pack and "character"; starter decks are added, changed and removed on both sides'
+);

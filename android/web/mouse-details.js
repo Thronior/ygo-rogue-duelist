@@ -18,7 +18,7 @@ export function installMouseDetails(root, describe, showTip = () => true) {
     tip?.remove();
     tip = null;
   }
-  root.addEventListener('pointerover', (event) => {
+  root.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse' || event.buttons) return;
     const el = event.target.closest(growSelector) || event.target.closest(selector);
     if (!el || el === active) return;
@@ -56,7 +56,7 @@ export function installMouseDetails(root, describe, showTip = () => true) {
         if (!img.complete) img.addEventListener('load', place, { once: true });
     }, 160);
   });
-  root.addEventListener('pointerout', (e) => {
+  root.addEventListener('pointerout', e => {
     if (active && active.contains(e.target) && !active.contains(e.relatedTarget)) clear();
   });
   document.addEventListener('pointerdown', clear, true);

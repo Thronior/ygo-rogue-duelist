@@ -6,7 +6,9 @@
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+1EE00-1EEFF;
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41,
+    U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+1EE00-1EEFF;
 }
 @font-face {
   font-family: "Noto Sans Arabic";
@@ -14,7 +16,9 @@
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "Noto Naskh Arabic";
@@ -22,7 +26,9 @@
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+1EE00-1EEFF;
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41,
+    U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+1EE00-1EEFF;
 }
 @font-face {
   font-family: "Noto Naskh Arabic";
@@ -30,7 +36,9 @@
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 html[lang="ar"] body,
@@ -48,30 +56,34 @@ html[lang="ar"] .menu-card p {
 
 /* Text runs read right-to-left. `unicode-bidi: plaintext` keeps mixed Arabic/Latin/numbers in the
    order a reader expects instead of forcing the left-to-right paragraph direction on them. */
-html[lang="ar"] :is(
-  p, li, dd, dt,
-  .card-text,
-  .inspection .card-text,
-  .inspection h3,
-  .prompt h3,
-  .select-hint,
-  .action-pop button,
-  .notice,
-  .welcome,
-  #toast,
-  dialog p,
-  .inspect p,
-  .settings label,
-  .menu-card h3,
-  .menu-card p,
-  .shop-product small,
-  .patch-notes-sheet h2,
-  .patch-notes-sheet h3,
-  .patch-notes-sheet p,
-  .patch-notes-sheet li,
-  .cloud-code,
-  .device-link-code
-) {
+html[lang="ar"]
+  :is(
+    p,
+    li,
+    dd,
+    dt,
+    .card-text,
+    .inspection .card-text,
+    .inspection h3,
+    .prompt h3,
+    .select-hint,
+    .action-pop button,
+    .notice,
+    .welcome,
+    #toast,
+    dialog p,
+    .inspect p,
+    .settings label,
+    .menu-card h3,
+    .menu-card p,
+    .shop-product small,
+    .patch-notes-sheet h2,
+    .patch-notes-sheet h3,
+    .patch-notes-sheet p,
+    .patch-notes-sheet li,
+    .cloud-code,
+    .device-link-code
+  ) {
   direction: rtl;
   text-align: right;
   unicode-bidi: plaintext;

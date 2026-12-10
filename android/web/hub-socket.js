@@ -73,7 +73,7 @@ export class HubSocket {
       this.opened = true;
       this.schedulePing(1000);
     };
-    socket.onmessage = (e) => {
+    socket.onmessage = e => {
       if (e.data === 'pong') {
         clearTimeout(this.pongTimer);
         this.pongTimer = null;
@@ -89,7 +89,7 @@ export class HubSocket {
       }
       this.onMessage(e.data);
     };
-    socket.onclose = (e) => {
+    socket.onclose = e => {
       if (e.code === 4001) {
         this.stopped = true;
         this.drop();

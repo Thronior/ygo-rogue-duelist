@@ -6,10 +6,10 @@
 export const DECK_SLOTS = 3;
 export const floppyIcon =
   '<path d="M5.5 4h10.5l3.5 3.5v11a1.5 1.5 0 0 1-1.5 1.5h-12a1.5 1.5 0 0 1-1.5-1.5v-13a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 4v4.5h7V4"/><path d="M8 20v-6h8v6"/>';
-const esc = (s) =>
+const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 
 export function deckSlots(run) {
@@ -18,7 +18,7 @@ export function deckSlots(run) {
 }
 
 export function slotFromDeck(pool, selected) {
-  return selected.filter((i) => i >= 0 && i < pool.length).map((i) => [i, pool[i]]);
+  return selected.filter(i => i >= 0 && i < pool.length).map(i => [i, pool[i]]);
 }
 
 // Pool indices for a slot: the saved copy where it still is, otherwise an unused copy of the same card.
@@ -48,7 +48,7 @@ export function sameDeck(pool, slot, selected) {
   const a = deckFromSlot(pool, slot);
   if (a.length !== selected.length) return false;
   const s = new Set(selected);
-  return a.every((i) => s.has(i));
+  return a.every(i => s.has(i));
 }
 
 // The slots with one slot replaced, ready to send to the backend.
@@ -60,13 +60,13 @@ export function withSlot(run, n, pairs) {
 
 // The window. `action(label, name, attrs)` makes a button for the host UI; `lookup(id)` gives a card, `image(id)` its art.
 export function deckSlotsMarkup({ run, pool, selected, lookup, image, action }) {
-  const isExtra = (id) => !!(lookup(id)?.data?.type & 64);
+  const isExtra = id => !!(lookup(id)?.data?.type & 64);
   const rows = deckSlots(run).map((slot, n) => {
     if (!slot)
       return `<div class="deck-slot empty"><span class="deck-slot-thumb"></span><span class="deck-slot-text"><b>Empty slot</b><span class="muted">Save the deck you are editing</span></span><span class="deck-slot-buttons">${action('Save', 'deck-slot-save', `data-slot="${n}" ${selected.length ? '' : 'disabled'}`)}</span></div>`;
-    const ids = deckFromSlot(pool, slot).map((i) => pool[i]),
+    const ids = deckFromSlot(pool, slot).map(i => pool[i]),
       extra = ids.filter(isExtra).length,
-      cover = ids.find((id) => !isExtra(id)) ?? ids[0],
+      cover = ids.find(id => !isExtra(id)) ?? ids[0],
       same = sameDeck(pool, slot, selected);
     return `<div class="deck-slot${same ? ' current' : ''}"><span class="deck-slot-thumb">${cover != null ? `<img src="${esc(image(cover))}" alt="" loading="lazy" draggable="false">` : ''}</span><span class="deck-slot-text"><b>Deck ${n + 1}</b>${same ? '<span class="deck-slot-tag">Same as now</span>' : ''}<span class="deck-slot-counts"><span>${ids.length - extra} main</span> · <span>${extra} Extra</span></span></span><span class="deck-slot-buttons">${same ? '' : action('Load', 'deck-slot-load', `data-slot="${n}" class="primary"`)}${action('Save', 'deck-slot-save', `data-slot="${n}" ${selected.length ? '' : 'disabled'}`)}</span></div>`;
   });

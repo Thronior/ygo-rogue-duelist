@@ -18,26 +18,25 @@ const STATS = [0.42, 0.911, 0.924, 0.942];
 export function donorsFor(card, pool) {
   const r = card.randomized,
     t = card.data.type;
-  const isMon = (c) => c.data && c.data.type & 1;
-  const frameOf = (c) =>
+  const isMon = c => c.data && c.data.type & 1;
+  const frameOf = c =>
     c.data.type & 0x40 ? 'fusion' : c.data.type & 0x80 ? 'ritual' : c.data.type & 0x20 ? 'effect' : 'normal';
   let frame;
   if (t & 1) {
     const want =
       r.frame === 'normal' ? 'normal' : r.frame === 'fusion' ? 'fusion' : r.frame === 'ritual' ? 'ritual' : 'effect';
     // Best: a card of the same frame, Level and Attribute, so its stars and orb are already right.
-    const ok = (c) =>
-      isMon(c) && frameOf(c) === want && !(c.data.type & (0x4000 | 0x200 | 0x400000)) && c.id < 100000000;
+    const ok = c => isMon(c) && frameOf(c) === want && !(c.data.type & (0x4000 | 0x200 | 0x400000)) && c.id < 100000000;
     frame =
-      pool.find((c) => ok(c) && c.level === card.level && c.attribute === card.attribute) ||
-      pool.find((c) => ok(c) && c.level === card.level) ||
-      pool.find((c) => ok(c) && c.level >= 1);
+      pool.find(c => ok(c) && c.level === card.level && c.attribute === card.attribute) ||
+      pool.find(c => ok(c) && c.level === card.level) ||
+      pool.find(c => ok(c) && c.level >= 1);
   } else {
     const kind = t & 2 ? 'Spell Card' : 'Trap Card';
-    frame = pool.find((c) => c.type === kind && c.race === r.sub && c.id < 100000000);
+    frame = pool.find(c => c.type === kind && c.race === r.sub && c.id < 100000000);
   }
   const orb =
-    t & 1 && frame.attribute !== card.attribute ? pool.find((c) => isMon(c) && c.attribute === card.attribute) : null;
+    t & 1 && frame.attribute !== card.attribute ? pool.find(c => isMon(c) && c.attribute === card.attribute) : null;
   return { frame: frame.id, art: r.art_from, orb: orb?.id, keepStars: t & 1 && frame.level === card.level };
 }
 
@@ -45,7 +44,7 @@ function median(ctx, x, y, w, h) {
   const d = ctx.getImageData(x, y, w, h).data,
     ch = [[], [], []];
   for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) ch[k].push(d[i + k]);
-  return ch.map((v) => v.sort((a, b) => a - b)[v.length >> 1]);
+  return ch.map(v => v.sort((a, b) => a - b)[v.length >> 1]);
 }
 function fill(ctx, W, H, [x0, y0, x1, y1]) {
   const [r, g, b] = median(ctx, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
@@ -81,7 +80,7 @@ function wrap(ctx, text, width, charWrap = false) {
 const CJK_FONT = {
   ja: '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
-  ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',
+  ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
 };
 
 // images: {frame, art, orb} as loaded <img>/ImageBitmap. fonts: CSS font families for name and text.

@@ -5,7 +5,7 @@ export function installHandHover(root) {
     active?.classList.remove('mouse-hand-hover');
     active = null;
   };
-  const over = (e) => {
+  const over = e => {
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const card = e.target.closest('.duel .hand > button[data-hand]');
     if (card === active) return;
@@ -15,7 +15,7 @@ export function installHandHover(root) {
       card.classList.add('mouse-hand-hover');
     }
   };
-  const out = (e) => {
+  const out = e => {
     if (active?.contains(e.target) && !active.contains(e.relatedTarget)) clear();
   };
   root.addEventListener('pointerover', over);

@@ -8,21 +8,21 @@ async function make(Kind, seed) {
   const values = new Map(seed || []),
     storage = {
       list: async ({ prefix } = {}) => new Map([...values].filter(([k]) => !prefix || k.startsWith(prefix))),
-      get: async (k) => values.get(k),
+      get: async k => values.get(k),
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
+      delete: async k => values.delete(k),
       setAlarm: async () => {},
-      getAlarm: async () => null,
+      getAlarm: async () => null
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new Kind(
     {
       storage,
-      blockConcurrencyWhile: (fn) => {
+      blockConcurrencyWhile: fn => {
         ready = fn();
         return ready;
-      },
+      }
     },
     {}
   );
@@ -41,7 +41,7 @@ const player = (id, roomCode, created) => ({
   status: 'alive',
   history: [],
   room: roomCode,
-  ...(created ? { created } : {}),
+  ...(created ? { created } : {})
 });
 test('old finished Draft rooms and their players are deleted; active ones stay', async () => {
   const now = Date.now(),
@@ -50,7 +50,7 @@ test('old finished Draft rooms and their players are deleted; active ones stay',
     OLD: room('OLD', 'complete', now - 3 * H, ['a', 'b']),
     NEW: room('NEW', 'complete', now - 1.5 * H, ['c', 'd']),
     LIVE: room('LIVE', 'duel', now - 30 * H, ['e', 'f']),
-    STUCK: room('STUCK', 'drafting', now - 49 * H, ['g', 'h']),
+    STUCK: room('STUCK', 'drafting', now - 49 * H, ['g', 'h'])
   });
   for (const [id, code] of [
     ['a', 'OLD'],
@@ -60,7 +60,7 @@ test('old finished Draft rooms and their players are deleted; active ones stay',
     ['e', 'LIVE'],
     ['f', 'LIVE'],
     ['g', 'STUCK'],
-    ['h', 'STUCK'],
+    ['h', 'STUCK']
   ])
     r.data.players[id] = player(id, code);
   r.data.players.fresh = player('fresh', null, now - H);
@@ -85,7 +85,7 @@ test('old finished Draft rooms and their players are deleted; active ones stay',
     'collector:rooms:STUCK:meta',
     'collector:players:a:meta',
     'collector:players:idle:meta',
-    'collector:players:g:meta',
+    'collector:players:g:meta'
   ])
     assert.ok(!values.has(gone), gone);
   assert.ok(values.has('collector:rooms:NEW:meta') && values.has('collector:players:fresh:meta'));
@@ -105,13 +105,13 @@ test('deletions stop at the daily budget and continue later; Ultimate Collector 
   delete r.prune;
   r.pruneBudget = { day: new Date().toISOString().slice(0, 10), rows: 20000 - 10 };
   await r.persist();
-  const left = [...values.keys()].filter((k) => k.endsWith(':meta')).length;
+  const left = [...values.keys()].filter(k => k.endsWith(':meta')).length;
   assert.ok(left < 60 && left >= 50, left);
   assert.ok(r.pruneBudget.rows <= 20000);
   assert.deepEqual(values.get('draftprune:budget'), r.pruneBudget);
   r.pruneBudget = { day: '2000-01-01', rows: 0 };
   await r.persist();
-  assert.equal([...values.keys()].filter((k) => k.startsWith('collector:')).length, 0, 'a new day clears the rest');
+  assert.equal([...values.keys()].filter(k => k.startsWith('collector:')).length, 0, 'a new day clears the rest');
   const c = await make(CollectorRegistry);
   c.r.data.players.old = player('old', null, now - 100 * H);
   c.r.data.rooms.X = room('X', 'complete', now - 100 * H, ['old']);

@@ -38,7 +38,7 @@ const storage = {
   async setAlarm(t) {
     writes.alarm++;
     alarm = t;
-  },
+  }
 };
 const registry = new BackupRegistry({ storage }, {});
 let ip = 0;
@@ -47,12 +47,12 @@ const call = async (op, v) => {
     new Request('https://t/backup/' + op, {
       method: 'POST',
       headers: { 'CF-Connecting-IP': 'ip' + ip++ },
-      body: JSON.stringify(v),
+      body: JSON.stringify(v)
     })
   );
   return { status: r.status, ...(await r.json()) };
 };
-const counted = async (fn) => {
+const counted = async fn => {
   writes.put = writes.delete = writes.alarm = 0;
   await fn();
   return writes.put + writes.delete + writes.alarm;
@@ -63,7 +63,7 @@ const auth = 'e'.repeat(64),
 
 // First save: the value, the meta row and the daily sweep alarm (once per registry, not per save).
 assert.equal(await counted(() => call('save', { id, auth, blob: blob(150000) })), 3);
-assert.deepEqual([...rows.keys()].filter((k) => k.includes(id)).sort(), ['enc:' + id, 'one:' + id]);
+assert.deepEqual([...rows.keys()].filter(k => k.includes(id)).sort(), ['enc:' + id, 'one:' + id]);
 // Later saves the same day: 1 row, the save itself (2026-11-12). A 150 kB save used to cost 2 x 7 parts + 1 = 15.
 time += 31000;
 assert.equal(await counted(() => call('save', { id, auth, blob: blob(150000, 'C') })), 1);
@@ -92,14 +92,14 @@ const legacyMeta = {
   createdAt: time,
   updatedAt: time - 60000,
   rev: 'r-old',
-  parts: Math.ceil(legacy.length / 24000),
+  parts: Math.ceil(legacy.length / 24000)
 };
 rows.set('enc:' + oldId, legacyMeta);
 for (let i = 0; i < legacyMeta.parts; i++)
   rows.set('blob:' + oldId + ':r-old:' + i, legacy.slice(i * 24000, (i + 1) * 24000));
 assert.equal((await call('load', { id: oldId, auth })).blob, legacy, 'old layout still loads');
 assert.equal(await counted(() => call('save', { id: oldId, auth, blob: blob(100000, 'M') })), 2 + legacyMeta.parts);
-assert(![...rows.keys()].some((k) => k.startsWith('blob:' + oldId)), 'no orphaned parts');
+assert(![...rows.keys()].some(k => k.startsWith('blob:' + oldId)), 'no orphaned parts');
 time += 31000;
 assert.equal(
   await counted(() => call('save', { id: oldId, auth, blob: blob(100000, 'N') })),
@@ -117,23 +117,23 @@ assert(!hugeMeta.one);
 assert.equal(hugeMeta.parts, 2);
 assert(!rows.has('one:' + id));
 assert.deepEqual(
-  blobKeys(id, hugeMeta).every((k) => rows.has(k)),
+  blobKeys(id, hugeMeta).every(k => rows.has(k)),
   true
 );
 assert.equal((await call('load', { id, auth })).blob, huge);
 time += 31000;
 await call('save', { id, auth, blob: blob(5000, 'S') });
-assert(![...rows.keys()].some((k) => k.startsWith('blob:' + id)));
+assert(![...rows.keys()].some(k => k.startsWith('blob:' + id)));
 assert.equal((await call('load', { id, auth })).blob, blob(5000, 'S'));
 
 // Delete removes the value and the meta row in either layout.
 assert.equal((await call('delete', { id: oldId, auth })).status, 200);
-assert(![...rows.keys()].some((k) => k.includes(oldId)));
+assert(![...rows.keys()].some(k => k.includes(oldId)));
 const partsId = '8'.repeat(64);
 time += 31000;
 await call('save', { id: partsId, auth, blob: huge });
 assert.equal((await call('delete', { id: partsId, auth })).status, 200);
-assert(![...rows.keys()].some((k) => k.includes(partsId)));
+assert(![...rows.keys()].some(k => k.includes(partsId)));
 
 // Yearly sweep: removes stale saves in both layouts, and does not rewrite an unchanged cursor.
 const legacyStale = '9'.repeat(64);
@@ -144,7 +144,7 @@ const fresh = '5'.repeat(64);
 await call('save', { id: fresh, auth, blob: blob(10, 'F') });
 await registry.alarm();
 assert(
-  ![...rows.keys()].some((k) => k.includes(id) || k.includes(legacyStale)),
+  ![...rows.keys()].some(k => k.includes(id) || k.includes(legacyStale)),
   'stale single and multipart saves are swept'
 );
 assert.equal((await call('load', { id: fresh, auth })).status, 200);

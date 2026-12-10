@@ -1,9 +1,10 @@
 """flag/Discord Nov 30b checks on the Python side.
-  python/python.exe -B tools/test_discord_nov30b.py
- - randomizer: a monster whose own effect sets its ATK and DEF (goblin_king_stats, self_stats_per_banished) prints ?/?
-   (-2/-2), one whose ATK is set by its Tribute Summon (great_maju_garzett) prints ? ATK, in the content entry and the
-   engine data alike (Voda, Discord 2026-11-30: a 2900/1600 card whose ATK and DEF become banished cards x 400)
- - other monsters keep their donors' stats"""
+ python/python.exe -B tools/test_discord_nov30b.py
+- randomizer: a monster whose own effect sets its ATK and DEF (goblin_king_stats, self_stats_per_banished) prints ?/?
+  (-2/-2), one whose ATK is set by its Tribute Summon (great_maju_garzett) prints ? ATK, in the content entry and the
+  engine data alike (Voda, Discord 2026-11-30: a 2900/1600 card whose ATK and DEF become banished cards x 400)
+- other monsters keep their donors' stats"""
+
 import random, sys
 from pathlib import Path
 
@@ -28,11 +29,16 @@ def unknown_stats():
     card = {'kind': 'monster', 'atk': 2900, 'defense': 1600, 'log': [], 'parts': {c: [] for c in R.CATEGORIES}}
     card['parts']['acts'] = [{'k': 'self_stats_per_banished', 'n': 400}]
     R._unknown_stats([card])
-    check(card['atk'] == -2 and card['defense'] == -2, f'self_stats_per_banished printed {card["atk"]}/{card["defense"]}')
+    check(
+        card['atk'] == -2 and card['defense'] == -2, f'self_stats_per_banished printed {card["atk"]}/{card["defense"]}'
+    )
     garzett = {'kind': 'monster', 'atk': 1800, 'defense': 900, 'log': [], 'parts': {c: [] for c in R.CATEGORIES}}
     garzett['parts']['acts'] = [{'k': 'great_maju_garzett'}]
     R._unknown_stats([garzett])
-    check(garzett['atk'] == -2 and garzett['defense'] == 900, f'great_maju_garzett printed {garzett["atk"]}/{garzett["defense"]}')
+    check(
+        garzett['atk'] == -2 and garzett['defense'] == 900,
+        f'great_maju_garzett printed {garzett["atk"]}/{garzett["defense"]}',
+    )
     plain = {'kind': 'monster', 'atk': 1500, 'defense': 1200, 'log': [], 'parts': {c: [] for c in R.CATEGORIES}}
     R._unknown_stats([plain])
     check(plain['atk'] == 1500 and plain['defense'] == 1200, 'a monster without a stat-setting effect lost its stats')
@@ -52,7 +58,10 @@ def unknown_stats():
                 for k in hit:
                     for stat, data in (('atk', 'attack'), ('defense', 'defense')):
                         if stat in R.STAT_DEFINING[k]:
-                            check(game[stat] == -2 and game['data'][data] == -2, f'{game["name"]} ({k}) printed {stat} {game[stat]} / data {game["data"][data]}')
+                            check(
+                                game[stat] == -2 and game['data'][data] == -2,
+                                f'{game["name"]} ({k}) printed {stat} {game[stat]} / data {game["data"][data]}',
+                            )
     print(f'{seen} generated cards with a stat-setting effect')
 
 

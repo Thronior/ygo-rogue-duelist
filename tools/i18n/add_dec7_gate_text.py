@@ -1,6 +1,7 @@
 """Ultimate Gate Combination's opening now takes 1 of each trio card from the Deck only, never one already in the hand
 (user, 2026-12-07). The relic text's first sentence changed, so every language gets the new text: its old translation
 with the first sentence replaced. The catalog row follows the new English. Re-running changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -10,8 +11,10 @@ from safe_write import write_text  # a plain write fails while a scanner maps th
 
 LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh')
 OLD_FIRST = 'At the start of each Duel, add "Sanga of the Thunder", "Kazejin" and "Suijin" to your hand. '
-NEW_FIRST = ('At the start of each Duel, add 1 "Sanga of the Thunder", 1 "Kazejin" and 1 "Suijin" from your Deck to your '
-             'hand, except any already in your hand. ')
+NEW_FIRST = (
+    'At the start of each Duel, add 1 "Sanga of the Thunder", 1 "Kazejin" and 1 "Suijin" from your Deck to your '
+    'hand, except any already in your hand. '
+)
 FIRST = {
     'de': 'Füge zu Beginn jedes Duells je 1 „Sanga des Donners“, „Kazejin“ und „Suijin“ von deinem Deck deiner Hand hinzu, außer denen, die sich bereits auf deiner Hand befinden. ',
     'es': 'Al principio de cada Duelo, añade 1 "Sanga del Trueno", 1 "Kazejin" y 1 "Suijin" de tu Deck a tu mano, excepto los que ya estén en tu mano. ',
@@ -34,9 +37,10 @@ def first_end(text, lang):
 def main():
     sys.path.insert(0, str(ROOT))
     import content
+
     new = content.ARTIFACTS['ultimate_gate_combination'][2]
     assert new.startswith(NEW_FIRST), 'relic_fusions.py text changed; update this script'
-    old = OLD_FIRST + new[len(NEW_FIRST):]
+    old = OLD_FIRST + new[len(NEW_FIRST) :]
     changed = {}
     for lang in LANGS:
         path = ROOT / f'data/i18n/ui/{lang}.json'
@@ -45,7 +49,7 @@ def main():
             changed[lang] = 0
             continue
         before = table.pop(old)
-        table[new] = FIRST[lang] + before[first_end(before, lang):]
+        table[new] = FIRST[lang] + before[first_end(before, lang) :]
         write_text(path, json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
         changed[lang] = 1
     catalog_path = ROOT / 'data/i18n/catalog.json'

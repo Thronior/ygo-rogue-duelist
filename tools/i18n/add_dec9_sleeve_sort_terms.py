@@ -2,6 +2,7 @@
 languages plus Arabic. The other sort names ("Sort", "Default", "Monster", "Monster Type", "Color", "Name", "Newest",
 "Duelist") already exist everywhere and are left as they are. After this, run tools/i18n/build_bundles.py.
 Existing translations (Arabic included) are never overwritten; running it again changes nothing."""
+
 import json, sys
 from pathlib import Path
 
@@ -12,11 +13,29 @@ from safe_write import write_text  # a plain write fails while a scanner maps th
 LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'ar')
 TERMS = {
     # The sleeve's kind of design: Rogue Duelist designs, duelist portraits, foil frames, card backs, card art.
-    'Design': {'de': 'Design', 'es': 'Diseño', 'fr': 'Style', 'it': 'Design', 'pt': 'Design', 'ja': 'デザイン', 'ko': '디자인',
-               'zh': '设计', 'ar': 'التصميم'},
+    'Design': {
+        'de': 'Design',
+        'es': 'Diseño',
+        'fr': 'Style',
+        'it': 'Design',
+        'pt': 'Design',
+        'ja': 'デザイン',
+        'ko': '디자인',
+        'zh': '设计',
+        'ar': 'التصميم',
+    },
     # Sorted by the kind of unlock condition (from the start, duel feats, opponents, bosses ...).
-    'How to unlock': {'de': 'Art der Freischaltung', 'es': 'Cómo desbloquear', 'fr': 'Comment débloquer', 'it': 'Come sbloccare',
-                      'pt': 'Como desbloquear', 'ja': '入手方法', 'ko': '해금 방법', 'zh': '解锁方式', 'ar': 'طريقة الفتح'},
+    'How to unlock': {
+        'de': 'Art der Freischaltung',
+        'es': 'Cómo desbloquear',
+        'fr': 'Comment débloquer',
+        'it': 'Come sbloccare',
+        'pt': 'Como desbloquear',
+        'ja': '入手方法',
+        'ko': '해금 방법',
+        'zh': '解锁方式',
+        'ar': 'طريقة الفتح',
+    },
 }
 CONTEXT = 'Cosmetics > Card Sleeve > Sort list: a sort name (sleeve-sort.js), 2026-12-09'
 

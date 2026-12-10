@@ -11,6 +11,7 @@ multiplayer/global-stats/.admin-token (git-ignored). It is never printed. Output
 D:/Codex Exports/Survey/<time>/survey-report.html plus the CSV it was built from. The page embeds small portraits
 and relic art, so it opens offline and can be sent as one file. It holds players' free-text wishes: keep it private.
 """
+
 import base64, csv, io, json, re, sys, urllib.request
 from collections import Counter
 from datetime import datetime, timezone
@@ -21,20 +22,35 @@ ROOT = Path(__file__).resolve().parents[1]
 # --50k: the 50K player survey (user, 2026-12-09), whose answers the stats Worker keeps apart from the 10K ones
 # (/v1/survey-50k.csv). Its reports and CSVs go to their own folder, D:/Codex Exports/Survey 50K/<time>/.
 FIFTY = '--50k' in sys.argv
-SURVEY = {'label': '50K', 'route': '/v1/survey-50k.csv', 'folder': 'D:/Codex Exports/Survey 50K', 'csv': 'survey-50k-answers.csv'} if FIFTY \
+SURVEY = (
+    {
+        'label': '50K',
+        'route': '/v1/survey-50k.csv',
+        'folder': 'D:/Codex Exports/Survey 50K',
+        'csv': 'survey-50k-answers.csv',
+    }
+    if FIFTY
     else {'label': '10K', 'route': '/v1/survey.csv', 'folder': 'D:/Codex Exports/Survey', 'csv': 'survey-answers.csv'}
+)
 WEB = ROOT / 'android/web'
 QUESTIONS = [
-    ('fav_character', 'Favourite character to play'), ('least_character', 'Least favourite character to play'),
-    ('fav_relic', 'Favourite normal relic'), ('fav_shadow_relic', 'Favourite shadow relic'),
-    ('fav_fused_relic', 'Favourite fused relic'), ('fav_opponent', 'Favourite opponent'),
-    ('least_opponent', 'Least favourite opponent'), ('fav_online_mode', 'Favourite online mode')]
-STOP = set('''a an the and or but of to in on for with at by from is are was were be been it its this that these those i
+    ('fav_character', 'Favourite character to play'),
+    ('least_character', 'Least favourite character to play'),
+    ('fav_relic', 'Favourite normal relic'),
+    ('fav_shadow_relic', 'Favourite shadow relic'),
+    ('fav_fused_relic', 'Favourite fused relic'),
+    ('fav_opponent', 'Favourite opponent'),
+    ('least_opponent', 'Least favourite opponent'),
+    ('fav_online_mode', 'Favourite online mode'),
+]
+STOP = set(
+    '''a an the and or but of to in on for with at by from is are was were be been it its this that these those i
 me my we our you your he she they them their as so if not no do does did have has had can could would should will just
 more some any all also than then there here what which who when where why how into out up down over about like add
 adding added game games please make want would maybe really very much many get got one two new card cards mode
 lot lots thing things even still way im i'm it's dont don't de la le et les des que en un une el los las y es para
-por con se lo see love like think feel good great fun cool nice yugioh yu-gi-oh play playing etc era cartas carta del una mais mas como esse essa ser ter seria sería really something someone other others thank thanks dev developer keep'''.split())
+por con se lo see love like think feel good great fun cool nice yugioh yu-gi-oh play playing etc era cartas carta del una mais mas como esse essa ser ter seria sería really something someone other others thank thanks dev developer keep'''.split()
+)
 
 
 def token():
@@ -48,14 +64,19 @@ def token():
 def download():
     secret = token()
     if not secret:
-        raise SystemExit('No survey token: set $env:YGO_SURVEY_ADMIN_TOKEN or write it to multiplayer/global-stats/.admin-token.')
+        raise SystemExit(
+            'No survey token: set $env:YGO_SURVEY_ADMIN_TOKEN or write it to multiplayer/global-stats/.admin-token.'
+        )
     url = json.loads((WEB / 'multiplayer-config.json').read_text(encoding='utf8'))['statsUrl'] + SURVEY['route']
     request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + secret, 'User-Agent': 'survey-report'})
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.read().decode('utf-8-sig')
     except urllib.error.HTTPError as error:
-        raise SystemExit(f'The stats Worker refused the download ({error.code}).' + (' Wrong or unset SURVEY_ADMIN_TOKEN.' if error.code == 401 else ''))
+        raise SystemExit(
+            f'The stats Worker refused the download ({error.code}).'
+            + (' Wrong or unset SURVEY_ADMIN_TOKEN.' if error.code == 401 else '')
+        )
 
 
 def thumb(path, size=96):
@@ -80,7 +101,9 @@ def art_index():
     for key, row in content.get('artifacts', {}).items():
         art = (content.get('artifactInfo', {}).get(key) or {}).get('art')
         if art:
-            files.setdefault(row[0], WEB / 'assets/relics' / (art if re.search(r'\.(png|svg)$', str(art), re.I) else f'{art}.jpg'))
+            files.setdefault(
+                row[0], WEB / 'assets/relics' / (art if re.search(r'\.(png|svg)$', str(art), re.I) else f'{art}.jpg')
+            )
     for name, code in (('Tag Duels', 81332143), ('Draft Duels', 3549275), ('Ultimate Collector', 17375316)):
         files[name] = WEB / f'assets/menu/{code}.jpg'
     return files
@@ -93,7 +116,8 @@ def words(wishes):
         for word in re.findall(r"[^\W\d_][\w'-]{2,}", text.lower()):
             word = word.strip("'-")
             if word not in STOP and word not in seen and len(word) > 2:
-                seen.add(word); counts[word] += 1
+                seen.add(word)
+                counts[word] += 1
     return [[w, n] for w, n in counts.most_common(40) if n > 1]
 
 
@@ -105,19 +129,29 @@ def build(text):
     images = {name: thumb(files[name]) for name in used if name in files and files[name].exists()}
     days = Counter((r.get('received_utc') or '')[:10] for r in rows if r.get('received_utc'))
     countries = Counter(r['country'] for r in rows if r.get('country'))
-    wishes = [{'at': r.get('received_utc', ''), 'from': r.get('country', ''), 'text': r['wish'].lstrip("'")}
-              for r in rows if (r.get('wish') or '').strip()]
+    wishes = [
+        {'at': r.get('received_utc', ''), 'from': r.get('country', ''), 'text': r['wish'].lstrip("'")}
+        for r in rows
+        if (r.get('wish') or '').strip()
+    ]
     wishes.sort(key=lambda w: w['at'], reverse=True)
     data = {
         'generated': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
-        'total': len(rows), 'answered': {key: sum(tally[key].values()) for key, _ in QUESTIONS},
+        'total': len(rows),
+        'answered': {key: sum(tally[key].values()) for key, _ in QUESTIONS},
         'questions': {key: {'title': title, 'counts': tally[key].most_common()} for key, title in QUESTIONS},
-        'countries': countries.most_common(), 'skippedCountry': sum(1 for r in rows if not r.get('country')),
-        'days': sorted(days.items()), 'wishes': wishes, 'words': words(w['text'] for w in wishes), 'images': images,
+        'countries': countries.most_common(),
+        'skippedCountry': sum(1 for r in rows if not r.get('country')),
+        'days': sorted(days.items()),
+        'wishes': wishes,
+        'words': words(w['text'] for w in wishes),
+        'images': images,
         'last': max((r.get('received_utc') or '' for r in rows), default=''),
     }
     template = (ROOT / 'tools/survey_report_template.html').read_text(encoding='utf8')
-    template = template.replace('10K Survey Results', SURVEY['label'] + ' Survey Results').replace('10K Player Survey', SURVEY['label'] + ' Player Survey')
+    template = template.replace('10K Survey Results', SURVEY['label'] + ' Survey Results').replace(
+        '10K Player Survey', SURVEY['label'] + ' Player Survey'
+    )
     return template.replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/'))
 
 
@@ -137,7 +171,7 @@ def main():
     if not args:
         (out.parent / SURVEY['csv']).write_text(text, encoding='utf-8-sig')
     out.write_text(build(text), encoding='utf8')
-    print(f'Wrote {out} ({len(list(csv.DictReader(io.StringIO(text.lstrip(chr(0xfeff))))))} answers)')
+    print(f'Wrote {out} ({len(list(csv.DictReader(io.StringIO(text.lstrip(chr(0xFEFF))))))} answers)')
 
 
 if __name__ == '__main__':

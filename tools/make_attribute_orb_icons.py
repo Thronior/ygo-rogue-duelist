@@ -7,6 +7,7 @@ The six Attribute Orb relics are 500 px cut-outs; pickers show them at ~50 px, s
   python/python.exe tools/make_attribute_orb_icons.py
 then run tools/build_android.py --sync-only to copy them into android/web/assets.
 """
+
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -23,15 +24,15 @@ def divine_orb(size=500):
     s = size * scale
     sphere = Image.new('RGBA', (s, s))
     px = sphere.load()
-    cx, cy, r = s / 2, s / 2, s * .47
-    lx, ly = s * .38, s * .33  # light source
+    cx, cy, r = s / 2, s / 2, s * 0.47
+    lx, ly = s * 0.38, s * 0.33  # light source
     for y in range(s):
         for x in range(s):
-            d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
             if d > r:
                 continue
-            t = min(1, ((x - lx) ** 2 + (y - ly) ** 2) ** .5 / (r * 1.45))
-            stops = [(0, (255, 244, 190)), (.45, (238, 178, 46)), (.8, (176, 98, 14)), (1, (96, 44, 6))]
+            t = min(1, ((x - lx) ** 2 + (y - ly) ** 2) ** 0.5 / (r * 1.45))
+            stops = [(0, (255, 244, 190)), (0.45, (238, 178, 46)), (0.8, (176, 98, 14)), (1, (96, 44, 6))]
             for (a, ca), (b, cb) in zip(stops, stops[1:]):
                 if t <= b:
                     k = (t - a) / (b - a)
@@ -44,20 +45,24 @@ def divine_orb(size=500):
     for i in range(24):
         a0 = i * 15
         rd.pieslice((cx - r, cy - r, cx + r, cy + r), a0, a0 + 6, fill=38)
-    rays = rays.filter(ImageFilter.GaussianBlur(s * .01))
+    rays = rays.filter(ImageFilter.GaussianBlur(s * 0.01))
     sphere.paste((255, 250, 220, 255), (0, 0), Image.composite(rays, Image.new('L', (s, s)), sphere.split()[3]))
     # Rim: a bright inner line and a dark outer edge.
-    draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(80, 36, 4, 255), width=round(s * .012))
-    draw.ellipse((cx - r * .975, cy - r * .975, cx + r * .975, cy + r * .975), outline=(255, 236, 170, 200), width=round(s * .008))
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(80, 36, 4, 255), width=round(s * 0.012))
+    draw.ellipse(
+        (cx - r * 0.975, cy - r * 0.975, cx + r * 0.975, cy + r * 0.975),
+        outline=(255, 236, 170, 200),
+        width=round(s * 0.008),
+    )
     # Gloss highlight.
     gloss = Image.new('L', (s, s))
-    ImageDraw.Draw(gloss).ellipse((s * .2, s * .1, s * .62, s * .38), fill=110)
-    gloss = gloss.filter(ImageFilter.GaussianBlur(s * .04))
+    ImageDraw.Draw(gloss).ellipse((s * 0.2, s * 0.1, s * 0.62, s * 0.38), fill=110)
+    gloss = gloss.filter(ImageFilter.GaussianBlur(s * 0.04))
     sphere.paste((255, 255, 255, 255), (0, 0), Image.composite(gloss, Image.new('L', (s, s)), sphere.split()[3]))
     # Outer glow so it sits like the other cut-outs.
     glow = Image.new('L', (s, s))
     ImageDraw.Draw(glow).ellipse((cx - r * 1.02, cy - r * 1.02, cx + r * 1.02, cy + r * 1.02), fill=170)
-    glow = glow.filter(ImageFilter.GaussianBlur(s * .012))
+    glow = glow.filter(ImageFilter.GaussianBlur(s * 0.012))
     orb = Image.new('RGBA', (s, s), (255, 214, 120, 0))
     orb.putalpha(glow)
     orb.alpha_composite(sphere)
@@ -69,13 +74,20 @@ def divine_orb(size=500):
         x = cx - (box[0] + box[2]) / 2
         y = centre_y - (box[1] + box[3]) / 2
         shadow = Image.new('RGBA', (s, s))
-        ImageDraw.Draw(shadow).text((x + s * .006, y + s * .01), value, font=font, fill=(40, 16, 0, 200), stroke_width=stroke, stroke_fill=(40, 16, 0, 200))
-        orb.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(s * .008)))
+        ImageDraw.Draw(shadow).text(
+            (x + s * 0.006, y + s * 0.01),
+            value,
+            font=font,
+            fill=(40, 16, 0, 200),
+            stroke_width=stroke,
+            stroke_fill=(40, 16, 0, 200),
+        )
+        orb.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(s * 0.008)))
         d.text((x, y), value, font=font, fill=(255, 255, 255, 255), stroke_width=stroke, stroke_fill=(30, 14, 0, 255))
         orb.alpha_composite(layer)
 
-    text('DIVINE', ImageFont.truetype(str(FONTS / 'timesbd.ttf'), round(s * .125)), s * .15, round(s * .008))
-    text('神', ImageFont.truetype(str(FONTS / 'YuGothB.ttc'), round(s * .53)), s * .57, 0)
+    text('DIVINE', ImageFont.truetype(str(FONTS / 'timesbd.ttf'), round(s * 0.125)), s * 0.15, round(s * 0.008))
+    text('神', ImageFont.truetype(str(FONTS / 'YuGothB.ttc'), round(s * 0.53)), s * 0.57, 0)
     return orb.resize((size, size), Image.Resampling.LANCZOS)
 
 

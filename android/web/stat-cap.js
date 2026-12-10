@@ -12,14 +12,20 @@
 // - LP gain: Duel.Recover never adds more than the 10,000,000 LP cap at once (lp-cap.js locks a player there anyway),
 //   so a huge gain cannot overflow the 32-bit LP total.
 // Cost: one small Lua call per ATK or DEF read of a face-up monster and per damage instance; no polling.
-import {LP_CAP} from './lp-cap.js';
-export const STAT_CAP=1000000;
+import { LP_CAP } from './lp-cap.js';
+export const STAT_CAP = 1000000;
 // One formatter for every ATK, DEF and damage number on screen: the cap and above show as ∞, the rest as before.
 // format turns a number below the cap into text (String by default, e.g. n=>n.toLocaleString()).
-export const statText=(value,format=String)=>{const n=Number(value);return Number.isFinite(n)&&Math.abs(n)>=STAT_CAP?'∞':format(value)};
+export const statText = (value, format = String) => {
+  const n = Number(value);
+  return Number.isFinite(n) && Math.abs(n) >= STAT_CAP ? '∞' : format(value);
+};
 // A signed change ("+500", "-300", "+∞").
-export const signedStatText=value=>{const n=Number(value)||0;return (n>=0?'+':'-')+statText(Math.abs(n))};
-export const statCapRules=`
+export const signedStatText = value => {
+  const n = Number(value) || 0;
+  return (n >= 0 ? '+' : '-') + statText(Math.abs(n));
+};
+export const statCapRules = `
 do
  local CAP=${STAT_CAP}
  local function capped(get) return function(e,c) local v=get(c) if v>CAP then return CAP end return v end end

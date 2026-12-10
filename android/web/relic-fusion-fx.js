@@ -1,9 +1,9 @@
 // Relic fusion reveal (2026-11-03): the pieces drift in, collide in a flash, and the fused relic appears.
 // Transforms and opacity only, so low-end WebViews keep up. A tap skips ahead; a second tap closes.
-const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const escape = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 export function playRelicFusion({ pieces, result, sound = () => {} }) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const html = document.documentElement,
       reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
       lite = html.classList.contains('compatibility-mode');
@@ -51,13 +51,13 @@ export function playRelicFusion({ pieces, result, sound = () => {} }) {
         ? [
             { transform: `translate(${x}px,${y}px)`, opacity: 0 },
             { transform: `translate(${x}px,${y}px)`, opacity: 1, offset: 0.25 },
-            { transform: 'translate(0,0) scale(.35)', opacity: 1 },
+            { transform: 'translate(0,0) scale(.35)', opacity: 1 }
           ]
         : [
             { transform: `translate(${x}px,${y}px) rotate(0deg) scale(.6)`, opacity: 0 },
             { transform: `translate(${x}px,${y}px) rotate(0deg) scale(1)`, opacity: 1, offset: 0.25 },
             { transform: `translate(${x * 0.35}px,${y * 0.35}px) rotate(200deg) scale(.8)`, opacity: 1, offset: 0.75 },
-            { transform: 'translate(0,0) rotate(360deg) scale(.3)', opacity: 1 },
+            { transform: 'translate(0,0) rotate(360deg) scale(.3)', opacity: 1 }
           ];
       animations.push(
         el.animate(frames, { duration: 1100, delay: i * 70, easing: 'cubic-bezier(.55,0,.75,.4)', fill: 'forwards' })
@@ -70,7 +70,7 @@ export function playRelicFusion({ pieces, result, sound = () => {} }) {
         [
           { opacity: 0, transform: 'scale(.2)' },
           { opacity: 1, transform: 'scale(1.4)', offset: 0.35 },
-          { opacity: 0, transform: 'scale(2.2)' },
+          { opacity: 0, transform: 'scale(2.2)' }
         ],
         { duration: 520, delay: end - 120, easing: 'ease-out', fill: 'forwards' }
       )

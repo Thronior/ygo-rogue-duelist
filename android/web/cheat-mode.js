@@ -5,39 +5,39 @@
 import { relicImage } from './ui-art.js';
 import { curseIconFile } from './experience-ui.js';
 
-const esc = (v) =>
+const esc = v =>
   String(v ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 export const CHEAT_TABS = [
   ['run', 'Run'],
   ['duel', 'Duel'],
   ['relics', 'Relics'],
   ['curses', 'Curses'],
-  ['cards', 'Cards'],
+  ['cards', 'Cards']
 ];
 let tab = 'run',
   relicFilter = 'all';
 
-export const cheatModeOn = (profile) => !!profile?.cheat_mode;
+export const cheatModeOn = profile => !!profile?.cheat_mode;
 export function cheatButton() {
   return '<button type="button" class="cheat-button" data-do="cheat-panel" aria-label="Cheat mode" title="Cheat mode"><b>C</b></button>';
 }
 
 const stepper = (field, value, steps) => `<div class="cheat-stepper" data-field="${field}">
  ${steps
-   .filter((s) => s < 0)
+   .filter(s => s < 0)
    .map(
-     (s) =>
+     s =>
        `<button type="button" data-do="cheat-step" data-field="${field}" data-step="${s}">${s.toLocaleString('en-US')}</button>`
    )
    .join('')}
  <input type="number" inputmode="numeric" class="cheat-number" data-field="${field}" value="${esc(value)}" aria-label="Value">
  ${steps
-   .filter((s) => s > 0)
+   .filter(s => s > 0)
    .map(
-     (s) =>
+     s =>
        `<button type="button" data-do="cheat-step" data-field="${field}" data-step="${s}">+${s.toLocaleString('en-US')}</button>`
    )
    .join('')}
@@ -71,14 +71,14 @@ const relicKind = (content, id) =>
 const RELIC_GROUPS = [
   ['normal', 'Relics'],
   ['shadow', 'Shadow relics'],
-  ['fusion', 'Fused relics'],
+  ['fusion', 'Fused relics']
 ];
 function relicsTab(content, run) {
   const owned = new Set(run?.artifacts || []),
     q = '';
-  const ids = Object.keys(content.artifacts || {}).filter((id) => content.artifactInfo?.[id]?.art);
+  const ids = Object.keys(content.artifacts || {}).filter(id => content.artifactInfo?.[id]?.art);
   ids.sort((a, b) => owned.has(b) - owned.has(a) || content.artifacts[a][0].localeCompare(content.artifacts[b][0]));
-  const tile = (id) => {
+  const tile = id => {
     const [name] = content.artifacts[id],
       has = owned.has(id);
     return `<button type="button" class="cheat-tile${has ? ' owned' : ''}" data-do="cheat-relic" data-relic="${esc(id)}" data-name="${esc(name.toLowerCase())}" aria-pressed="${has}" title="${esc(name)}"><img loading="lazy" src="${relicImage(content.artifactInfo[id].art)}" alt=""><span>${esc(name)}</span>${has ? '<b class="cheat-mark" aria-label="Owned">✓</b>' : ''}</button>`;
@@ -86,7 +86,7 @@ function relicsTab(content, run) {
   return `<div class="cheat-filter"><input type="search" class="cheat-search" data-grid="relics" placeholder="Search relics" value="${esc(q)}" aria-label="Search relics">
  <div class="cheat-chips">${[
    ['all', 'All'],
-   ['owned', `Owned · ${owned.size}`],
+   ['owned', `Owned · ${owned.size}`]
  ]
    .map(
      ([k, l]) =>
@@ -94,7 +94,7 @@ function relicsTab(content, run) {
    )
    .join('')}</div></div>
  <div class="cheat-relics" data-filter="${relicFilter}">${RELIC_GROUPS.map(([kind, label]) => {
-   const group = ids.filter((id) => relicKind(content, id) === kind);
+   const group = ids.filter(id => relicKind(content, id) === kind);
    return group.length
      ? `<section class="cheat-relic-group" data-kind="${kind}"><h4>${label} <span class="cheat-now">${group.length}</span></h4><div class="cheat-grid">${group.map(tile).join('')}</div></section>`
      : '';
@@ -113,11 +113,11 @@ function cursesTab(content, run) {
  <small class="muted">Curses take effect from the next duel.</small>`;
 }
 
-const cardPicker = (kind) =>
+const cardPicker = kind =>
   `<div class="cheat-card-picker"><input type="text" class="cheat-card-name" data-kind="${kind}" placeholder="Card name" autocomplete="off" aria-label="Card name"><div class="cheat-suggest" role="listbox"></div></div>`;
 function cardsTab(copies = 1) {
   return `<section class="cheat-block"><h4>Add to your cards</h4>${cardPicker('deck')}
- <div class="cheat-row"><span class="cheat-copies" role="radiogroup" aria-label="Copies">${[1, 2, 3].map((n) => `<button type="button" data-do="cheat-copies" data-copies="${n}" class="${n === copies ? 'active' : ''}" aria-pressed="${n === copies}">${n}×</button>`).join('')}</span><button type="button" data-do="cheat-add-cards">Add</button></div>
+ <div class="cheat-row"><span class="cheat-copies" role="radiogroup" aria-label="Copies">${[1, 2, 3].map(n => `<button type="button" data-do="cheat-copies" data-copies="${n}" class="${n === copies ? 'active' : ''}" aria-pressed="${n === copies}">${n}×</button>`).join('')}</span><button type="button" data-do="cheat-add-cards">Add</button></div>
  <small class="muted">Goes to your card pool for the deck editor.</small></section>`;
 }
 
@@ -127,13 +127,13 @@ export function cheatPanel({ content, run, duel, tag = false, copiesNow = 1 }) {
     duel: () => duelTab(duel),
     relics: () => relicsTab(content, run),
     curses: () => cursesTab(content, run),
-    cards: () => cardsTab(copiesNow),
+    cards: () => cardsTab(copiesNow)
   }[tab]();
   return `<div class="cheat-panel"><nav class="cheat-tabs" role="tablist">${CHEAT_TABS.map(([k, l]) => `<button type="button" role="tab" data-do="cheat-tab" data-tab="${k}" aria-selected="${k === tab}" class="${k === tab ? 'active' : ''}">${l}</button>`).join('')}</nav>
  <div class="cheat-body">${body}</div><p class="cheat-foot muted">${tag ? 'Tag Duel: you are the host, changes apply to the team.' : 'Changes apply to this run only.'}</p></div>`;
 }
 
-export const setCheatTab = (k) => {
+export const setCheatTab = k => {
   if (CHEAT_TABS.some(([t]) => t === k)) tab = k;
 };
 // A group with nothing left to show (search, or the Owned filter) hides its heading too.
@@ -141,16 +141,16 @@ export function syncRelicGroups(root) {
   const owned = root.querySelector('.cheat-relics')?.dataset.filter === 'owned';
   for (const g of root.querySelectorAll('.cheat-relic-group'))
     g.hidden = ![...g.querySelectorAll('.cheat-tile')].some(
-      (t) => !t.hidden && (!owned || t.classList.contains('owned'))
+      t => !t.hidden && (!owned || t.classList.contains('owned'))
     );
 }
-export const setRelicFilter = (k) => {
+export const setRelicFilter = k => {
   relicFilter = k === 'owned' ? 'owned' : 'all';
 };
 
 // Search and suggestions run in the open panel only (no re-render): relic search hides tiles, card names suggest up to 8.
 export function wireCheatPanel(root, cardNames) {
-  root.querySelector('.cheat-search')?.addEventListener('input', (e) => {
+  root.querySelector('.cheat-search')?.addEventListener('input', e => {
     const q = e.target.value.trim().toLowerCase();
     for (const t of root.querySelectorAll('.cheat-relics .cheat-tile')) t.hidden = !!q && !t.dataset.name.includes(q);
     syncRelicGroups(root);
@@ -164,14 +164,14 @@ export function wireCheatPanel(root, cardNames) {
         q.length < 2
           ? []
           : cardNames()
-              .filter((n) => n.toLowerCase().includes(q))
+              .filter(n => n.toLowerCase().includes(q))
               .sort((a, b) => a.toLowerCase().indexOf(q) - b.toLowerCase().indexOf(q) || a.length - b.length)
               .slice(0, 8);
       box.innerHTML = hits
-        .map((n) => `<button type="button" role="option" data-pick="${esc(n)}">${esc(n)}</button>`)
+        .map(n => `<button type="button" role="option" data-pick="${esc(n)}">${esc(n)}</button>`)
         .join('');
     });
-  root.addEventListener('click', (e) => {
+  root.addEventListener('click', e => {
     const b = e.target.closest('[data-pick]');
     if (!b) return;
     const input = b.parentElement.previousElementSibling;

@@ -29,8 +29,8 @@ export async function chooseStartupPreload(root) {
   choice.innerHTML =
     '<h2>Preload game?</h2><p>Card artwork is ready. Sound effects will always load before you play.</p><p>Preload music, other artwork and backgrounds now for smoother transitions, or load them as needed to start sooner.</p><div class="actions"><button data-all>Preload game</button><button data-sounds>Start sooner</button></div><small>You can change this in Settings.</small>';
   root.append(choice);
-  return new Promise((resolve) => {
-    const finish = (value) => {
+  return new Promise(resolve => {
+    const finish = value => {
       setPreloadVisualPreference(value);
       choice.remove();
       resolve(value);

@@ -4,6 +4,7 @@ The engine strings come from runtime/config/strings.conf and the randomized-card
 table. Interface translations that already exist in data/i18n/ui/ar.json win; anything
 else is machine-translated and cached under local/ (git-ignored).
 """
+
 import json
 import os
 import re
@@ -41,10 +42,12 @@ def placeholders(text):
 
 def protect(text):
     tokens = []
+
     def repl(match):
         token = f'__PH{len(tokens)}__'
         tokens.append(match.group(0))
         return token
+
     return PLACEHOLDER.sub(repl, text), tokens
 
 
@@ -108,7 +111,9 @@ def main():
         if row.get('name') and row['name'] not in wanted:
             wanted.append(row['name'])
 
-    current_by_text = {text: current.get('system', {}).get(key) for key, text in rows if current.get('system', {}).get(key)}
+    current_by_text = {
+        text: current.get('system', {}).get(key) for key, text in rows if current.get('system', {}).get(key)
+    }
     todo = [text for text in wanted if text not in ui and not current_by_text.get(text) and cache.get(text) is None]
     print(f'{len(wanted)} strings, {len(todo)} to translate, {len(cache)} cached', flush=True)
 
@@ -150,7 +155,13 @@ def main():
         value = ui.get(name) or cache.get(name) or current.get('setnames', {}).get(str(row['setcode'])) or name
         setnames[str(row['setcode'])] = value
 
-    save(SYSTEM, {'system': dict(sorted(system.items(), key=lambda item: int(item[0]) if item[0].isdigit() else item[0])), 'setnames': dict(sorted(setnames.items(), key=lambda item: int(item[0])))})
+    save(
+        SYSTEM,
+        {
+            'system': dict(sorted(system.items(), key=lambda item: int(item[0]) if item[0].isdigit() else item[0])),
+            'setnames': dict(sorted(setnames.items(), key=lambda item: int(item[0]))),
+        },
+    )
     print(f'Wrote {SYSTEM}: {len(system)} system strings, {len(setnames)} set names', flush=True)
 
 

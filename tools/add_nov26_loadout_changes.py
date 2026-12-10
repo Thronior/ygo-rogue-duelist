@@ -10,6 +10,7 @@
 
 Usage: python tools/add_nov26_loadout_changes.py   (re-running changes nothing)
 """
+
 import json, runpy
 from pathlib import Path
 
@@ -25,9 +26,17 @@ SIGNATURES = {
     DUKE: ['Dice Jar', 'Skull Dice', 'Roulette Barrel'],
 }
 SERENITY_PACKS = ['DRAFT-SERENITY-WHEELER', 'DRAFT-SERENITY-WHEELER', 'EN-MRD', 'EN-FET']
-SANCTUARY_CARDS = ['The Sanctuary in the Sky', 'Warrior of Zera', 'Archlord Zerato', 'The Agent of Force - Mars',
-                   'The Agent of Judgment - Saturn', 'The Agent of Wisdom - Mercury', 'The Agent of Creation - Venus',
-                   'Mystical Shine Ball', 'Light of Judgment']
+SANCTUARY_CARDS = [
+    'The Sanctuary in the Sky',
+    'Warrior of Zera',
+    'Archlord Zerato',
+    'The Agent of Force - Mars',
+    'The Agent of Judgment - Saturn',
+    'The Agent of Wisdom - Mercury',
+    'The Agent of Creation - Venus',
+    'Mystical Shine Ball',
+    'Light of Judgment',
+]
 ZERA = {
     'name': "Zera's Sanctuary",
     'starting_relic': 'herald_of_heaven',
@@ -51,15 +60,45 @@ PACKS = {
         'weights': {'Twin-Headed Thunder Dragon': 1.5},
     },
     'DRAFT-SERENITY-WHEELER': {
-        'rare': ['Archlord Zerato', 'The Agent of Force - Mars', 'The Agent of Judgment - Saturn', 'Soul of Purity and Light'],
-        'common': ['The Sanctuary in the Sky', 'Warrior of Zera', 'The Agent of Wisdom - Mercury', 'The Agent of Creation - Venus',
-                   'Mystical Shine Ball', 'Light of Judgment', 'Cestus of Dagla', 'Silver Bow and Arrow'],
+        'rare': [
+            'Archlord Zerato',
+            'The Agent of Force - Mars',
+            'The Agent of Judgment - Saturn',
+            'Soul of Purity and Light',
+        ],
+        'common': [
+            'The Sanctuary in the Sky',
+            'Warrior of Zera',
+            'The Agent of Wisdom - Mercury',
+            'The Agent of Creation - Venus',
+            'Mystical Shine Ball',
+            'Light of Judgment',
+            'Cestus of Dagla',
+            'Silver Bow and Arrow',
+        ],
         # Off-theme filler: neither Fusion support nor Fairy/Sanctuary nor her healing. Teva stays: it is a coverage
         # addition (data/character-pack-coverage-additions.json).
-        'remove': ['Cyber Commander', 'Lady Panther', 'Magic Reflector', 'Scroll of Bewitchment', 'Shadow Tamer',
-                   'Skilled White Magician', 'Frontier Wiseman', "Magician's Valkyria", 'Maha Vailo', 'The Stern Mystic',
-                   'Pixie Knight', 'Silent Magician LV4', 'Spirit Caller', 'Nimble Momonga', 'Bad Reaction to Simochi',
-                   'Enchanted Javelin', 'Gift of The Mystical Elf', 'Buster Blader', 'Silent Magician LV8'],
+        'remove': [
+            'Cyber Commander',
+            'Lady Panther',
+            'Magic Reflector',
+            'Scroll of Bewitchment',
+            'Shadow Tamer',
+            'Skilled White Magician',
+            'Frontier Wiseman',
+            "Magician's Valkyria",
+            'Maha Vailo',
+            'The Stern Mystic',
+            'Pixie Knight',
+            'Silent Magician LV4',
+            'Spirit Caller',
+            'Nimble Momonga',
+            'Bad Reaction to Simochi',
+            'Enchanted Javelin',
+            'Gift of The Mystical Elf',
+            'Buster Blader',
+            'Silent Magician LV8',
+        ],
         'weights': {},
     },
 }
@@ -70,7 +109,9 @@ def load(name):
 
 
 def save(name, value, indent=2, newline=True):
-    (ROOT / 'data' / name).write_text(json.dumps(value, ensure_ascii=False, indent=indent) + ('\n' if newline else ''), encoding='utf8')
+    (ROOT / 'data' / name).write_text(
+        json.dumps(value, ensure_ascii=False, indent=indent) + ('\n' if newline else ''), encoding='utf8'
+    )
 
 
 def main():

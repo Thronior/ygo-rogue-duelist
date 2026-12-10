@@ -9,6 +9,7 @@ Dinosaur loadout's list stays as it was.
 
 Usage: python tools/add_dec8_rex_reptiles.py   (re-running changes nothing)
 """
+
 import json, runpy
 from pathlib import Path
 
@@ -20,8 +21,16 @@ LOADOUT = {
     'starting_relic': 'mimicry',
     'supporting_packs': ['JP-EE2', 'CUSTOM-STORM-TIDE'],
     'cards': ['Ultra Evolution Pill', 'Sinister Serpent', 'Gogiga Gagagigo'],
-    'pack_additions': ['Ultra Evolution Pill', 'Sinister Serpent', 'Gogiga Gagagigo', 'Giga Gagagigo', 'Gagagigo',
-                       'Mechaleon', 'Granadora', 'Embodiment of Apophis'],
+    'pack_additions': [
+        'Ultra Evolution Pill',
+        'Sinister Serpent',
+        'Gogiga Gagagigo',
+        'Giga Gagagigo',
+        'Gagagigo',
+        'Mechaleon',
+        'Granadora',
+        'Embodiment of Apophis',
+    ],
     'background_card': 'Gogiga Gagagigo',
     'background': 'character-backgrounds/variant-8.jpg',
 }
@@ -44,7 +53,9 @@ def main():
     assert all(json.loads(text)[slot] == relics for slot, relics in HIDDEN.items())
     path.write_text(text, encoding='utf8')
     ids = {c['name']: c['id'] for c in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))}
-    pack = next(p for p in json.loads((ROOT / 'data/packs.json').read_text(encoding='utf8')) if p['id'] == 'DRAFT-REX-RAPTOR')
+    pack = next(
+        p for p in json.loads((ROOT / 'data/packs.json').read_text(encoding='utf8')) if p['id'] == 'DRAFT-REX-RAPTOR'
+    )
     missing = [n for n in LOADOUT['pack_additions'] if ids[n] not in pack['common'] and ids[n] not in pack['rare']]
     assert not missing, f'Not in Rex Raptor\'s pack (run tools/rework_dec8_rex_pack.py): {missing}'
 

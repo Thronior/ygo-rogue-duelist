@@ -5,14 +5,14 @@ import worker from './worker.mjs';
 // Stub namespaces record which Durable Object a request reached.
 function env(mode) {
   const reached = [];
-  const ns = (name) => ({
-    idFromName: (id) => id,
+  const ns = name => ({
+    idFromName: id => id,
     get: () => ({
-      fetch: async (request) => {
+      fetch: async request => {
         reached.push(name + ' ' + new URL(request.url).pathname);
         return new Response('{}');
-      },
-    }),
+      }
+    })
   });
   return {
     reached,
@@ -23,12 +23,12 @@ function env(mode) {
       PROGRESS: ns('PROGRESS'),
       DRAFT: ns('DRAFT'),
       BACKUP: ns('BACKUP'),
-      ...(mode ? { LEGACY_MULTIPLAYER: mode } : {}),
-    },
+      ...(mode ? { LEGACY_MULTIPLAYER: mode } : {})
+    }
   };
 }
-const post = (path) => new Request('https://rooms.test' + path, { method: 'POST', body: '{}' });
-const upgrade = (path) => new Request('https://rooms.test' + path, { headers: { Upgrade: 'websocket' } });
+const post = path => new Request('https://rooms.test' + path, { method: 'POST', body: '{}' });
+const upgrade = path => new Request('https://rooms.test' + path, { headers: { Upgrade: 'websocket' } });
 
 for (const mode of [undefined, 'block']) {
   test(`legacy clients are refused online play (LEGACY_MULTIPLAYER=${mode ?? 'unset'})`, async () => {
@@ -38,7 +38,7 @@ for (const mode of [undefined, 'block']) {
       post('/v1/poll'),
       post('/draft/poll'),
       post('/collector/leaderboard'),
-      upgrade('/v1/relay'),
+      upgrade('/v1/relay')
     ]) {
       const response = await worker.fetch(request, e);
       assert.equal(response.status, 426, request.url);
@@ -59,7 +59,7 @@ for (const mode of [undefined, 'block']) {
       post('/v2/poll'),
       post('/v2/draft/poll'),
       post('/v2/collector/poll'),
-      upgrade('/v2/relay'),
+      upgrade('/v2/relay')
     ])
       await worker.fetch(request, e);
     assert.deepEqual(reached, [
@@ -68,7 +68,7 @@ for (const mode of [undefined, 'block']) {
       'ROOMS /v2/poll',
       'DRAFT /v2/draft/poll',
       'COLLECTOR /v2/collector/poll',
-      'ROOMS /v2/relay',
+      'ROOMS /v2/relay'
     ]);
   });
 }

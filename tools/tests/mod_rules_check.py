@@ -3,6 +3,7 @@
   python tools/tests/mod_rules_check.py <folder>
 Prints JSON: run start, duel setup and its Lua, routes, decks, duel and run end, achievements and level texts.
 """
+
 import json, os, random, sys
 
 folder = sys.argv[1]
@@ -34,6 +35,7 @@ out['duel1_routes'] = sorted(set(sum((g.route_choices(run, random.Random(s)) for
 out['duel3_joey_deck'] = content.opponent_record(2, 2).get('main', [])[:5]
 out['duel3_joey_deck_plain'] = content.opponent_record(5, 2).get('main', [])[:5]
 import deck_files
+
 out['joey_t3'] = deck_files.read('opponent-2-tier-3', {})['main'][:5]
 
 # Duel and run end, achievements, level texts.

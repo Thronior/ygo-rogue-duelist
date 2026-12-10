@@ -5,14 +5,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
-import {MobileDuel} from '../../android/web/duel.js';
-import {shuffleCPUDeck} from '../../android/web/cpu-deck-model.js';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { MobileDuel } from '../../android/web/duel.js';
+import { shuffleCPUDeck } from '../../android/web/cpu-deck-model.js';
 
-const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),WEB=path.join(ROOT,'android/web');
-const readJson=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^﻿/,''));
-const PY=String.raw`
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
+  WEB = path.join(ROOT, 'android/web');
+const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+const PY = String.raw`
 import json, random, sys
 sys.path.insert(0, '.')
 import mod_relic_blocks as m
@@ -71,32 +72,79 @@ except ValueError as error:
 print(json.dumps(dict(nowhen=nowhen, more=more, passive_kinds=len(set(m.PASSIVE_ACTIONS.values())), added=added, shop_gold=shop_run['gold'], shop_lua=m.lua(shop), lua0=m.lua(effects + won, 0), lua1=m.lua(effects, 1), text=m.text(effects + won), run=run, bad=bad,
                       counts={p: len(C[p]) for p in C})))
 `;
-const out=JSON.parse(execFileSync(path.join(ROOT,'python/python.exe'),['-B','-c',PY],{cwd:ROOT,encoding:'utf8',maxBuffer:1<<26}).trim().split('\n').pop());
-assert.equal(out.nowhen.lua,true,'no "when" block: the always-active Lua');
-assert.equal(out.nowhen.text,'Monsters you control lose 100 ATK. Shop prices are 10% lower.');
-assert.deepEqual(out.nowhen.passives,{discount:10});
-assert.match(out.nowhen.draw||'',/While you own this relic/,'no "when" block takes only always-active actions');
-assert.deepEqual(out.run,{gold:40,lp:1500},'After you win a duel: coins and healing');
-assert.deepEqual(out.more,{gold:220,lp:1,shop_rerolls:0},'percent coins, LP loss (not below 1) and the reroll price');
-assert.ok(Object.keys(out.added).length===out.passive_kinds&&Object.values(out.added).every(n=>n===1),'shop blocks add to the relic totals (discount, extra relic, coins...)');
-assert.equal(out.shop_gold,10,'get the relic, shop opened, reroll, bought a pack: coins each time');
-assert.equal(out.shop_lua,'','shop blocks write no duel Lua');
-assert.ok(out.bad.every(Boolean),'continuous, campaign and regular blocks stay in their own kind of effect');
-assert.ok(!/\{(n|s|side|whose|monster)\}/.test(out.text),'every block text is filled in');
-assert.ok(out.counts.when>=20&&out.counts.if>=20&&out.counts.do>=30,'the bigger block set');
+const out = JSON.parse(
+  execFileSync(path.join(ROOT, 'python/python.exe'), ['-B', '-c', PY], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 1 << 26
+  })
+    .trim()
+    .split('\n')
+    .pop()
+);
+assert.equal(out.nowhen.lua, true, 'no "when" block: the always-active Lua');
+assert.equal(out.nowhen.text, 'Monsters you control lose 100 ATK. Shop prices are 10% lower.');
+assert.deepEqual(out.nowhen.passives, { discount: 10 });
+assert.match(out.nowhen.draw || '', /While you own this relic/, 'no "when" block takes only always-active actions');
+assert.deepEqual(out.run, { gold: 40, lp: 1500 }, 'After you win a duel: coins and healing');
+assert.deepEqual(
+  out.more,
+  { gold: 220, lp: 1, shop_rerolls: 0 },
+  'percent coins, LP loss (not below 1) and the reroll price'
+);
+assert.ok(
+  Object.keys(out.added).length === out.passive_kinds && Object.values(out.added).every(n => n === 1),
+  'shop blocks add to the relic totals (discount, extra relic, coins...)'
+);
+assert.equal(out.shop_gold, 10, 'get the relic, shop opened, reroll, bought a pack: coins each time');
+assert.equal(out.shop_lua, '', 'shop blocks write no duel Lua');
+assert.ok(out.bad.every(Boolean), 'continuous, campaign and regular blocks stay in their own kind of effect');
+assert.ok(!/\{(n|s|side|whose|monster)\}/.test(out.text), 'every block text is filled in');
+assert.ok(out.counts.when >= 20 && out.counts.if >= 20 && out.counts.do >= 30, 'the bigger block set');
 
-const cards=readJson(path.join(ROOT,'data/era-cards.json'));
-const resources=[readJson(path.join(WEB,'engine-data.json')),readJson(path.join(WEB,'scripts.json'))];
-const ydk=file=>{const d={main:[],extra:[]};let s=null;for(const l of fs.readFileSync(path.join(ROOT,'data/decks',file),'utf8').split(/\r?\n/).map(x=>x.trim())){if(l==='#main'||l==='#extra')s=l.slice(1);else if(l.startsWith('!'))s=null;else if(s&&/^\d+$/.test(l))d[s].push(Number(l))}return d};
-const decks=[ydk('bonz-tier-1.ydk'),ydk('espa-roba-tier-1.ydk')];
-let turns=0,lpChanges=0;
-for(const seed of [3,11]){
- const duel=await new MobileDuel(cards).init(resources);
- const main=decks.map((d,i)=>shuffleCPUDeck(d.main,seed,i));
- let state=duel.start(main[0],main[1],8000,8000,5,seed,decks[0].extra,decks[1].extra,out.lua0+'\n'+out.lua1,5);
- for(let i=0;i<4000&&!state.finished;i++)state=duel.respond(duel.auto());
- assert.deepEqual(duel.errors.map(String).filter(e=>!/^\d+$/.test(e)),[],`seed ${seed}: every block runs without a Lua error`);
- turns+=duel.turn||0;lpChanges+=Number(duel.lp[0]!==8000)+Number(duel.lp[1]!==8000);
+const cards = readJson(path.join(ROOT, 'data/era-cards.json'));
+const resources = [readJson(path.join(WEB, 'engine-data.json')), readJson(path.join(WEB, 'scripts.json'))];
+const ydk = file => {
+  const d = { main: [], extra: [] };
+  let s = null;
+  for (const l of fs
+    .readFileSync(path.join(ROOT, 'data/decks', file), 'utf8')
+    .split(/\r?\n/)
+    .map(x => x.trim())) {
+    if (l === '#main' || l === '#extra') s = l.slice(1);
+    else if (l.startsWith('!')) s = null;
+    else if (s && /^\d+$/.test(l)) d[s].push(Number(l));
+  }
+  return d;
+};
+const decks = [ydk('bonz-tier-1.ydk'), ydk('espa-roba-tier-1.ydk')];
+let turns = 0,
+  lpChanges = 0;
+for (const seed of [3, 11]) {
+  const duel = await new MobileDuel(cards).init(resources);
+  const main = decks.map((d, i) => shuffleCPUDeck(d.main, seed, i));
+  let state = duel.start(
+    main[0],
+    main[1],
+    8000,
+    8000,
+    5,
+    seed,
+    decks[0].extra,
+    decks[1].extra,
+    out.lua0 + '\n' + out.lua1,
+    5
+  );
+  for (let i = 0; i < 4000 && !state.finished; i++) state = duel.respond(duel.auto());
+  assert.deepEqual(
+    duel.errors.map(String).filter(e => !/^\d+$/.test(e)),
+    [],
+    `seed ${seed}: every block runs without a Lua error`
+  );
+  turns += duel.turn || 0;
+  lpChanges += Number(duel.lp[0] !== 8000) + Number(duel.lp[1] !== 8000);
 }
-assert.ok(turns>=4,"the duels went on for several turns");
-console.log(`PASS mod relic blocks: ${out.counts.when} triggers, ${out.counts.if} conditions, ${out.counts.do} actions; Lua for both owners through 2 CPU duels (${turns} turns), campaign blocks, block kinds checked`);
+assert.ok(turns >= 4, 'the duels went on for several turns');
+console.log(
+  `PASS mod relic blocks: ${out.counts.when} triggers, ${out.counts.if} conditions, ${out.counts.do} actions; Lua for both owners through 2 CPU duels (${turns} turns), campaign blocks, block kinds checked`
+);

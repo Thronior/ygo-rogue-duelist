@@ -70,5 +70,5 @@ export const audioGains = {
   'assets/music/ygo-wc11-17.m4a': 1,
   'assets/music/ygo-wc11-30.m4a': 1,
   'assets/music/ygo-wc11-44.m4a': 1,
-  'assets/music/ygo-wc11-45.m4a': 1,
+  'assets/music/ygo-wc11-45.m4a': 1
 };

@@ -8,11 +8,11 @@ import {
   buildable,
   DRAFT_PACKS,
   DRAFT_RELICS,
-  DRAFT_RELIC_WEIGHTS,
+  DRAFT_RELIC_WEIGHTS
 } from './draft-pool.mjs';
 import catalog from './draft-catalog.json' with { type: 'json' };
 import cards from './collector-cards.json' with { type: 'json' };
-const byId = new Map(cards.map((c) => [c.id, c]));
+const byId = new Map(cards.map(c => [c.id, c]));
 // A legal Main Deck of n cards from the pool: three copies per name at most, no Fusion Monsters.
 function deckOf(pool, n) {
   const counts = new Map(),
@@ -34,16 +34,16 @@ async function registry() {
     storage = {
       list: async () => values,
       put: async (k, v) => values.set(k, v),
-      delete: async (k) => values.delete(k),
-      setAlarm: async () => {},
+      delete: async k => values.delete(k),
+      setAlarm: async () => {}
     };
-  storage.transaction = (fn) => fn(storage);
+  storage.transaction = fn => fn(storage);
   let ready;
   const r = new DraftRegistry({
     storage,
-    blockConcurrencyWhile: (fn) => {
+    blockConcurrencyWhile: fn => {
       ready = fn();
-    },
+    }
   });
   await ready;
   return r;
@@ -59,8 +59,8 @@ function caller(reg) {
           net: 3,
           draft: 2,
           version: '0.2.31',
-          ...body,
-        }),
+          ...body
+        })
       })
     );
     const data = await res.json();
@@ -89,7 +89,7 @@ const draftRound = async (call, reg, room, size) => {
 };
 
 test('draft loop opening: four starting boosters once, buildable to 20 for every duelist', () => {
-  for (const c of catalog.characters.filter((c) => !c.copycat && !c.engine_deck)) {
+  for (const c of catalog.characters.filter(c => !c.copycat && !c.engine_deck)) {
     const result = draftPool(c.id, undefined, true);
     assert.equal(result.packs.length, (c.starting_packs?.length || 4) + 3, c.name);
     assert.equal(new Set(result.packIds.slice(-3)).size, 3, 'three different duelist packs');
@@ -98,7 +98,7 @@ test('draft loop opening: four starting boosters once, buildable to 20 for every
         own = again.packIds.slice(0, -3);
       assert.equal(again.packIds.length, own.length + 3, c.name);
       assert(
-        !again.packIds.slice(-3).some((id) => own.includes(id) || id === c.pack),
+        !again.packIds.slice(-3).some(id => own.includes(id) || id === c.pack),
         c.name + ': an extra pack is never the duelist’s own'
       );
     }
@@ -110,13 +110,13 @@ test('draft loop opening: four starting boosters once, buildable to 20 for every
 
 test('Draft Screen offers three different relics and three different duelist packs', () => {
   assert(DRAFT_RELICS.length > 100 && DRAFT_PACKS.length >= 30);
-  assert(DRAFT_PACKS.every((id) => id.startsWith('DRAFT-')));
+  assert(DRAFT_PACKS.every(id => id.startsWith('DRAFT-')));
   for (let i = 0; i < 50; i++) {
     const o = draftOffer();
     assert.equal(new Set(o.relics).size, 3);
     assert.equal(new Set(o.packs).size, 3);
-    assert(o.relics.every((k) => DRAFT_RELICS.includes(k)));
-    assert(o.packs.every((id) => DRAFT_PACKS.includes(id)));
+    assert(o.relics.every(k => DRAFT_RELICS.includes(k)));
+    assert(o.packs.every(id => DRAFT_PACKS.includes(id)));
   }
 });
 
@@ -178,7 +178,7 @@ test('loop: first to 3 wins the match; both continuing raises the goal by 3, end
     call = caller(reg),
     room = await start(reg, call);
   await draftRound(call, reg, room, 20);
-  const duel = async (winner) => {
+  const duel = async winner => {
     await play(call, room, winner);
     if (room.phase === 'picking') {
       const [a, b] = room.pickOrder;
@@ -252,8 +252,8 @@ test('older clients keep best of three with eight boosters', async () => {
             token: 'token-' + i + '-'.repeat(40),
             net: 3,
             version: '0.2.30',
-            ...body,
-          }),
+            ...body
+          })
         })
       );
       return res.json();
@@ -269,7 +269,7 @@ test('older clients keep best of three with eight boosters', async () => {
 });
 
 // Seeded so the weighted-draw counts below are the same on every run.
-const seeded = (seed) => () => {
+const seeded = seed => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -285,14 +285,14 @@ test('relic rarity: offers are drawn by weight, never repeat, and never include 
     'invincible',
     'tyrants_throne',
     'sacred_phoenix',
-    'attribute_mutation',
+    'attribute_mutation'
   ])
     assert(!DRAFT_RELICS.includes(fused), fused);
   assert(
-    DRAFT_RELICS.some((k) => k.startsWith('cursed_')),
+    DRAFT_RELICS.some(k => k.startsWith('cursed_')),
     'shadow relics stay in'
   );
-  assert(DRAFT_RELICS.every((k) => DRAFT_RELIC_WEIGHTS[k] > 0 && DRAFT_RELIC_WEIGHTS[k] <= 1));
+  assert(DRAFT_RELICS.every(k => DRAFT_RELIC_WEIGHTS[k] > 0 && DRAFT_RELIC_WEIGHTS[k] <= 1));
   const random = seeded(15),
     seen = new Map();
   for (let i = 0; i < 20000; i++) {
@@ -300,8 +300,8 @@ test('relic rarity: offers are drawn by weight, never repeat, and never include 
     assert.equal(new Set(o.relics).size, 3);
     for (const k of o.relics) seen.set(k, (seen.get(k) || 0) + 1);
   }
-  const average = (w) => {
-    const keys = DRAFT_RELICS.filter((k) => DRAFT_RELIC_WEIGHTS[k] === w);
+  const average = w => {
+    const keys = DRAFT_RELICS.filter(k => DRAFT_RELIC_WEIGHTS[k] === w);
     return keys.reduce((n, k) => n + (seen.get(k) || 0), 0) / keys.length;
   };
   const [common, uncommon, rare, veryRare] = [1, 0.6, 0.3, 0.1].map(average);
@@ -330,7 +330,7 @@ test('No relics room: packs only, a pick needs only a pack, both still get two b
   assert.equal(room.phase, 'picking');
   assert.deepEqual(room.offer.relics, []);
   assert.equal(new Set(room.offer.packs).size, 3);
-  const before = [0, 1].map((i) => reg.data.players['p' + i].pool.length),
+  const before = [0, 1].map(i => reg.data.players['p' + i].pool.length),
     offer = structuredClone(room.offer);
   await call(1, 'pick', { pack: 1, ...v3 });
   assert.match((await call(0, 'pick', { pack: 1, ...v3 }, 400)).error, /still available/);

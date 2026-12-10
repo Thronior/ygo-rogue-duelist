@@ -3,10 +3,10 @@ import { buzz } from './juice.js';
 let active = null,
   rainReady = null;
 const cardIndexes = new WeakMap();
-const esc = (s) =>
+const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 // Open all (2026-11-14): the cards a pool held before these packs were added, for the summary's NEW markers. `pool` is
 // the pool after the packs were awarded; a pool missing any pulled copy is not that, so no markers are guessed.
@@ -34,7 +34,7 @@ export function openPacks({
   stopSound = () => {},
   done = () => {},
   owned = null,
-  skip = false,
+  skip = false
 }) {
   active?.();
   if (!packs.length) {
@@ -43,10 +43,10 @@ export function openPacks({
   }
   let cardsById = cardIndexes.get(content.cards);
   if (!cardsById) {
-    cardsById = new Map(content.cards.map((c) => [c.id, c]));
+    cardsById = new Map(content.cards.map(c => [c.id, c]));
     cardIndexes.set(content.cards, cardsById);
   }
-  packs = packs.map((p) => {
+  packs = packs.map(p => {
     const order = new Map();
     (p.cards || []).forEach((id, i) => {
       if (!order.has(id)) order.set(id, i);
@@ -55,7 +55,7 @@ export function openPacks({
       ...p,
       cards: [...(p.cards || [])].sort(
         (a, b) => Number(ULTRA_RARE.has(a)) - Number(ULTRA_RARE.has(b)) || order.get(a) - order.get(b)
-      ),
+      )
     };
   });
   const dialog = document.createElement('dialog');
@@ -66,7 +66,7 @@ export function openPacks({
   if (
     !rainReady &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-    packs.some((p) => p.cards.some((id) => ULTRA_RARE.has(id)))
+    packs.some(p => p.cards.some(id => ULTRA_RARE.has(id)))
   ) {
     rainReady = new Image();
     rainReady.src = 'assets/effects/money-rain.gif';
@@ -116,7 +116,7 @@ export function openPacks({
     dialog.append(fx);
     later(() => fx.remove(), 1400);
   }
-  const info = () => content.packs.find((p) => p.id === packs[index].id);
+  const info = () => content.packs.find(p => p.id === packs[index].id);
   const ids = () => packs[index].cards || [];
   function cardMarkup(id, n) {
     const c = cardsById.get(id),
@@ -164,7 +164,7 @@ export function openPacks({
   function revealAll() {
     if (!opening) open(true);
     clear();
-    dialog.querySelectorAll('.pack-burst,.pack-money').forEach((e) => e.remove());
+    dialog.querySelectorAll('.pack-burst,.pack-money').forEach(e => e.remove());
     while (revealed < ids().length) {
       revealOne();
     }
@@ -174,7 +174,7 @@ export function openPacks({
   function openAll() {
     clear();
     stopSound();
-    dialog.querySelectorAll('.pack-burst,.pack-money').forEach((e) => e.remove());
+    dialog.querySelectorAll('.pack-burst,.pack-money').forEach(e => e.remove());
     dialog.classList.remove('opening');
     dialog.classList.add('pack-summary-view', 'all-revealed');
     const rest = packs.slice(index),
@@ -182,12 +182,12 @@ export function openPacks({
       tiers = { ultra: false, rare: false };
     let total = 0,
       fresh = 0;
-    const group = (pack) => {
-      const p = content.packs.find((x) => x.id === pack.id);
+    const group = pack => {
+      const p = content.packs.find(x => x.id === pack.id);
       return `<section class="pack-summary-group"><h3>${esc(p?.name || 'Your cards')}</h3><div class="pack-summary-grid">${(
         pack.cards || []
       )
-        .map((id) => {
+        .map(id => {
           const c = cardsById.get(id),
             superRare = p?.super_rare_display?.includes(id),
             rare = superRare || p?.rare_display?.includes(id),
@@ -240,7 +240,7 @@ export function openPacks({
     const p = info();
     dialog.innerHTML = `<header><div><small>BOOSTER ${index + 1} / ${packs.length}</small><h2>${esc(p?.name || 'Your cards')}</h2></div><button class="pack-close">Close</button></header><div class="pack-stage"><div class="pack-aura" aria-hidden="true"></div><div class="pack-sparks" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div><button class="pack-open" aria-label="Open pack"><span class="pack-tear-art"><img class="pack-tear-body" src="${p ? 'assets/packs/' + p.id + '.jpg' : 'assets/card-back.jpg'}" alt="${esc(p?.name || 'Cards')}"><img class="pack-tear-top" src="${p ? 'assets/packs/' + p.id + '.jpg' : 'assets/card-back.jpg'}" alt="" aria-hidden="true"><i class="pack-tear-seam" aria-hidden="true"></i></span><strong>OPEN PACK</strong></button>${packs.length - index > 1 ? `<button class="pack-open-all">Open all (${packs.length - index})</button>` : ''}</div><footer><span class="pack-progress">Your cards are already in your collection</span><button class="pack-skip" hidden>Reveal all</button><button class="pack-next primary" hidden>${index + 1 < packs.length ? 'Next pack' : 'Continue'}</button></footer>`;
   }
-  dialog.addEventListener('click', (e) => {
+  dialog.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
     e.stopPropagation();
@@ -257,14 +257,14 @@ export function openPacks({
       index < packs.length ? show() : finish();
     }
   });
-  dialog.addEventListener('contextmenu', (e) => {
+  dialog.addEventListener('contextmenu', e => {
     const card = e.target.closest('[data-reveal],.pack-summary-card');
     if (!card) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.button === 2 && e.pointerType !== 'touch' && card.dataset.inspect) inspect(Number(card.dataset.inspect));
   });
-  dialog.addEventListener('cancel', (e) => {
+  dialog.addEventListener('cancel', e => {
     e.preventDefault();
     finish();
   });

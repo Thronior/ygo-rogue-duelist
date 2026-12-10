@@ -3,6 +3,7 @@
 The translations are in tutorial_duel_terms.json beside this file: {English: {lang: text}}. Existing translations are
 never overwritten. Run once; re-running changes nothing. Then run build_bundles.py (tools/build_android.py does).
 """
+
 import json
 from pathlib import Path
 
@@ -19,7 +20,8 @@ def main():
         count = 0
         for en, texts in terms.items():
             if en not in table:
-                table[en] = texts[lang]; count += 1
+                table[en] = texts[lang]
+                count += 1
         if count:
             path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
         added[lang] = count
@@ -30,7 +32,10 @@ def main():
     fresh = 0
     for en in terms:
         if en not in known:
-            rows.append({'group': 'ui', 'en': en, 'kind': 'pattern' if '{0}' in en else 'exact', 'ctx': 'tutorial-duel.js'}); fresh += 1
+            rows.append(
+                {'group': 'ui', 'en': en, 'kind': 'pattern' if '{0}' in en else 'exact', 'ctx': 'tutorial-duel.js'}
+            )
+            fresh += 1
     if fresh:
         catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
     print('added', added, 'catalog rows', fresh)

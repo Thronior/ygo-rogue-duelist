@@ -21,10 +21,10 @@ test('a room empty for an hour is deleted; a room still in play stays', async ()
   const asked = [];
   const r = new Registry({
     clock: () => now,
-    presence: async (code) => {
+    presence: async code => {
       asked.push(code);
       return online.has(code);
-    },
+    }
   });
   const empty = (await r.request('create', {}, '', 'a')).code,
     busy = (await r.request('create', {}, '', 'b')).code;
@@ -52,10 +52,10 @@ test('joining an abandoned room says it is gone; a hub that cannot answer keeps 
   let now = 0;
   const r = new Registry({
     clock: () => now,
-    presence: async (code) => {
+    presence: async code => {
       if (code === keep) throw Error('hub down');
       return false;
-    },
+    }
   });
   const gone = (await r.request('create', {}, '', 'a')).code,
     keep = (await r.request('create', {}, '', 'b')).code;
@@ -75,7 +75,7 @@ test('the hub calls a room empty only after 10 minutes with nobody connected', a
       hub = new TagHub(ctx, {});
     const ask = async () =>
       (await (await hub.fetch(new Request('https://hub/presence', { method: 'POST' }))).json()).occupied;
-    const join = async (seat) => {
+    const join = async seat => {
       const s = await hub.fetch(new Request('https://hub/', { headers: { 'X-Seat': String(seat) } }));
       s.webSocket.fake = { fromServer() {}, closedByServer() {} };
       return s.webSocket.server;
@@ -111,7 +111,7 @@ test('a quiet but connected player keeps the room', async () => {
       hub = new TagHub(ctx, {});
     const ask = async () =>
       (await (await hub.fetch(new Request('https://hub/presence', { method: 'POST' }))).json()).occupied;
-    const join = async (seat) => {
+    const join = async seat => {
       const s = await hub.fetch(new Request('https://hub/', { headers: { 'X-Seat': String(seat) } }));
       s.webSocket.fake = { fromServer() {}, closedByServer() {} };
       return s.webSocket.server;

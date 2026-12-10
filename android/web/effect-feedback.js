@@ -15,7 +15,7 @@ export function playRemovalFeedback(kind, source, { reduced = false, lite = fals
 
 export function effectMessageCue(e, m, M, L) {
   const cue = (text, cards = [], extra = {}) => ({ kind: 'effect-action', text, cards, ...extra });
-  const publicCard = (c) => {
+  const publicCard = c => {
     const live = e.query(c.controller, c.location)[c.sequence];
     return {
       ...c,
@@ -26,7 +26,7 @@ export function effectMessageCue(e, m, M, L) {
           live.is_public ||
           ([L.MZONE, L.SZONE, L.REMOVED].includes(c.location) && live.position & 5))
           ? live.code
-          : 0,
+          : 0
     };
   };
   if ([M.RANDOM_SELECTED, M.CARD_SELECTED, M.BECOME_TARGET].includes(m.type))
@@ -82,7 +82,7 @@ export function effectChoiceCue(e, m, r, M) {
   if (m.type === M.SELECT_OPTION) text = 'chose ' + (e.description(m.options[r.index]) || 'effect ' + (r.index + 1));
   if (m.type === M.ANNOUNCE_ATTRIB) {
     const labels = { 1: 'EARTH', 2: 'WATER', 4: 'FIRE', 8: 'WIND', 16: 'LIGHT', 32: 'DARK', 64: 'DIVINE' };
-    text = 'declared ' + (r.attributes || []).map((x) => labels[x] || String(x)).join(', ');
+    text = 'declared ' + (r.attributes || []).map(x => labels[x] || String(x)).join(', ');
   }
   if (m.type === M.ANNOUNCE_RACE) {
     const labels = [
@@ -111,11 +111,11 @@ export function effectChoiceCue(e, m, r, M) {
       'Creator God',
       'Wyrm',
       'Cyberse',
-      'Illusion',
+      'Illusion'
     ];
     text =
       'declared ' +
-      (r.races || []).map((x) => labels.find((_, i) => BigInt(x) === 1n << BigInt(i)) || String(x)).join(', ');
+      (r.races || []).map(x => labels.find((_, i) => BigInt(x) === 1n << BigInt(i)) || String(x)).join(', ');
   }
   if (m.type === M.SORT_CARD || m.type === M.SORT_CHAIN) text = 'finished reordering cards';
   if (!text) return null;
@@ -123,7 +123,7 @@ export function effectChoiceCue(e, m, r, M) {
 }
 
 export async function playEffectFeedback(cue, { field, image, esc, reduced = false, fast = false }) {
-  if (cue.statChange) field.querySelectorAll('.stat-feedback').forEach((el) => el.remove());
+  if (cue.statChange) field.querySelectorAll('.stat-feedback').forEach(el => el.remove());
   const el = document.createElement('div');
   el.className = (cue.statChange ? 'stat-feedback ' : '') + 'effect-feedback' + (cue.random ? ' random-selection' : '');
   el.setAttribute('role', 'status');
@@ -132,7 +132,7 @@ export async function playEffectFeedback(cue, { field, image, esc, reduced = fal
   field.append(el);
   const rack = el.querySelector('.effect-feedback-cards');
   const cards = cue.cards || [],
-    wait = (ms) => new Promise((r) => setTimeout(r, ms * (fast ? 0.75 : 1.2)));
+    wait = ms => new Promise(r => setTimeout(r, ms * (fast ? 0.75 : 1.2)));
   const pause = cue.excavation ? Math.min(180, 1200 / Math.max(1, cards.length)) : 0;
   for (const [i, c] of cards.entries()) {
     if (!el.isConnected) break;
@@ -144,7 +144,7 @@ export async function playEffectFeedback(cue, { field, image, esc, reduced = fal
       img.animate(
         [
           { transform: cue.excavation ? 'translateY(-20px) rotateY(90deg)' : 'scale(.8)', opacity: 0 },
-          { transform: 'none', opacity: 1 },
+          { transform: 'none', opacity: 1 }
         ],
         { duration: 180 }
       );
@@ -161,7 +161,7 @@ export async function playEffectFeedback(cue, { field, image, esc, reduced = fal
   }
   // Equip cards point at the monster they now belong to.
   if (cue.text === 'Equipped' && cards.length === 2) {
-    const [a, b] = cards.map((c) => field.querySelector(`[data-zone="${c.controller},${c.location},${c.sequence}"]`));
+    const [a, b] = cards.map(c => field.querySelector(`[data-zone="${c.controller},${c.location},${c.sequence}"]`));
     if (a && b) linkBeam(a, b, { reduced });
   }
   await wait(cue.statChange ? 200 : reduced ? 350 : cue.excavation || cue.choice ? 850 : 450);

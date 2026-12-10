@@ -1,7 +1,7 @@
 import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 import { bufferedEffects } from './audio-balance.js';
 export const EMOTES = ['❤️', '😜', '🍆'];
-export const validEmote = (emoji) => EMOTES.includes(emoji);
+export const validEmote = emoji => EMOTES.includes(emoji);
 // Mod emotes (events.json "emotes", mod-events.js, 2026-12-07): a short text or a picture, with an optional sound. They join
 // the picker after the three emoji; online partners have the same mods (rooms pair only equal mod sets), so the id travels.
 const MOD_EMOTES = new Map();
@@ -29,7 +29,7 @@ function fillEmote(el, id) {
     el.classList.add('duel-speech');
   }
 }
-const emoteLabel = (id) => MOD_EMOTES.get(id)?.text || id;
+const emoteLabel = id => MOD_EMOTES.get(id)?.text || id;
 let picker = null,
   pickerTimer = null;
 const bubbles = new Map();
@@ -168,7 +168,7 @@ let soundVolume = () => 0,
 const emotePaths = {
   '❤️': 'assets/sfx/emote-heart.mp3',
   '😜': 'assets/sfx/emote-tongue.mp3',
-  '🍆': 'assets/sfx/emote-eggplant.mp3',
+  '🍆': 'assets/sfx/emote-eggplant.mp3'
 };
 export function setEmoteVolumeReader(reader) {
   soundVolume = reader;

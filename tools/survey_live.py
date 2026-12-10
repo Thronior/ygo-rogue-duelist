@@ -12,6 +12,7 @@ Usage: python tools/survey_live.py [port]          (opens the page in your brows
        python tools/survey_live.py [port] --no-open
        python tools/survey_live.py --50k              the 50K survey (its own answers), on 127.0.0.1:4241
 """
+
 import runpy, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -38,7 +39,10 @@ def page():
             text = report['download']()
             _cache['at'] = time.time()
             if text != _cache['csv']:
-                _cache['csv'], _cache['page'] = text, report['build'](text).encode('utf8').replace(b'</body>', AUTO_RELOAD, 1)
+                _cache['csv'], _cache['page'] = (
+                    text,
+                    report['build'](text).encode('utf8').replace(b'</body>', AUTO_RELOAD, 1),
+                )
         return _cache['page']
 
 
@@ -50,9 +54,19 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body, status = page(), 200
         except SystemExit as error:  # download() reports a missing token or a refused download this way
-            body, status = f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="{AUTO_RELOAD_SECONDS}"><title>Survey</title><p>{error}</p>'.encode('utf8'), 502
+            body, status = (
+                f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="{AUTO_RELOAD_SECONDS}"><title>Survey</title><p>{error}</p>'.encode(
+                    'utf8'
+                ),
+                502,
+            )
         except Exception as error:
-            body, status = f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="{AUTO_RELOAD_SECONDS}"><title>Survey</title><p>Could not load the survey: {type(error).__name__}</p>'.encode('utf8'), 502
+            body, status = (
+                f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="{AUTO_RELOAD_SECONDS}"><title>Survey</title><p>Could not load the survey: {type(error).__name__}</p>'.encode(
+                    'utf8'
+                ),
+                502,
+            )
         self.send_response(status)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Cache-Control', 'no-store')
@@ -70,7 +84,9 @@ def main():
     port = int(args[0]) if args else (4241 if '--50k' in sys.argv else 4240)
     server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
     url = f'http://127.0.0.1:{port}/'
-    print(f"{report['SURVEY']['label']} survey results live at {url} (updates every 5 minutes; Ctrl+C stops)", flush=True)
+    print(
+        f"{report['SURVEY']['label']} survey results live at {url} (updates every 5 minutes; Ctrl+C stops)", flush=True
+    )
     if '--no-open' not in sys.argv:
         webbrowser.open(url)
     try:

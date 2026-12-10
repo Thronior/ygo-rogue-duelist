@@ -1,8 +1,8 @@
 // The icon beside a shop boost: its Type or Attribute, or the effect it is about.
 import { TYPES } from './card-genres.js';
-const pixel = (name) => `assets/icons/pixel/${name}.png`,
-  genre = (name) => `assets/icons/yugipedia/genres-${name}.png`,
-  type = (name) => `assets/icons/yugipedia/${TYPES[name]}`;
+const pixel = name => `assets/icons/pixel/${name}.png`,
+  genre = name => `assets/icons/yugipedia/genres-${name}.png`,
+  type = name => `assets/icons/yugipedia/${TYPES[name]}`;
 const ICONS = {
   amazoness: type('Warrior'),
   archfiend: type('Fiend'),
@@ -71,7 +71,7 @@ const ICONS = {
   normal_spell: pixel('type-normal-spell'),
   normal_trap: pixel('type-normal-trap'),
   quick_counter: pixel('type-quick-play-spell'),
-  ritual: pixel('type-ritual'),
+  ritual: pixel('type-ritual')
 };
 const ATTRIBUTES = new Set(['DARK', 'DIVINE', 'EARTH', 'FIRE', 'LIGHT', 'WATER', 'WIND']);
 export function rewardIcon(key) {

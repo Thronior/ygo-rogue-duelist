@@ -7,6 +7,7 @@ Sword of Dark Destruction (coverage addition) and Beast of Talwar (second source
 Re-running changes nothing. Afterwards run tools/build_android.py --sync-only (it also regenerates the Draft catalog,
 which means a rooms Worker deploy at release).
 """
+
 import json
 from pathlib import Path
 
@@ -14,21 +15,48 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-PANIK'
 REMOVE = [
     # Off-theme (EARTH, not Fiend)
-    'Mountain Warrior', 'Darkworld Thorns', 'B. Dragon Jungle King',
+    'Mountain Warrior',
+    'Darkworld Thorns',
+    'B. Dragon Jungle King',
     # Weak vanilla filler
-    "Fiend's Hand", 'Claw Reacher', 'Horn Imp', 'Feral Imp', 'Metal Guardian',
+    "Fiend's Hand",
+    'Claw Reacher',
+    'Horn Imp',
+    'Feral Imp',
+    'Metal Guardian',
     # Weak or off-plan effects
-    'Tainted Wisdom', 'Needle Ball', 'Skull Knight #2', 'Possessed Dark Soul',
-    'Guardian Baou', 'Wicked-Breaking Flamberge - Baou', 'Darkness Approaches', 'Fusion Sage',
-    'The Dark Door', 'Big Eye', 'Kryuel', 'Gemini Imps',
+    'Tainted Wisdom',
+    'Needle Ball',
+    'Skull Knight #2',
+    'Possessed Dark Soul',
+    'Guardian Baou',
+    'Wicked-Breaking Flamberge - Baou',
+    'Darkness Approaches',
+    'Fusion Sage',
+    'The Dark Door',
+    'Big Eye',
+    'Kryuel',
+    'Gemini Imps',
 ]
 ADD_COMMON = [
     # Kept by the user (2026-12-08); re-added for a pack where an earlier run of this tool removed them.
-    'Mystic Clown', 'Crass Clown', 'Ryu-Kishin Clown', 'Giant Germ', 'Mask of Darkness',
+    'Mystic Clown',
+    'Crass Clown',
+    'Ryu-Kishin Clown',
+    'Giant Germ',
+    'Mask of Darkness',
     'Terraforming',
     'Dark Assailant',  # PaniK's anime card
-    'Gil Garth', 'Mad Dog of Darkness', 'Vorse Raider', 'Zombyra the Dark', 'Dark Blade',
-    'Kycoo the Ghost Destroyer', 'Dark Elf', 'Mefist the Infernal General', 'Night Assailant', 'Legendary Fiend',
+    'Gil Garth',
+    'Mad Dog of Darkness',
+    'Vorse Raider',
+    'Zombyra the Dark',
+    'Dark Blade',
+    'Kycoo the Ghost Destroyer',
+    'Dark Elf',
+    'Mefist the Infernal General',
+    'Night Assailant',
+    'Legendary Fiend',
 ]
 ADD_RARE = ['Lesser Fiend', 'Archfiend of Gilfer', 'Ryu Kokki', 'Vampire Lord']
 

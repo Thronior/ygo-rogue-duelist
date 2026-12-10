@@ -10,6 +10,7 @@ Examples:
   python tools/import_arab_duelists.py --all-current --limit 25 --no-images
   python tools/import_arab_duelists.py --all-current --delay 0.75
 """
+
 import argparse
 from datetime import datetime, timezone
 from html import unescape
@@ -109,6 +110,7 @@ class Fetcher:
 
 def current_ids():
     import campaign
+
     return sorted({int(card['id']) for card in campaign.CARDS})
 
 
@@ -160,7 +162,9 @@ def main():
     scope.add_argument('--all-current', action='store_true', help='use the current game card pool')
     scope.add_argument('--ids', nargs='+', type=int, help='explicit card IDs (also useful for a not-yet-added set)')
     parser.add_argument('--limit', type=int, help='process only the first N IDs; useful for a small test batch')
-    parser.add_argument('--delay', type=float, default=0.75, help='minimum pause between public requests (default: 0.75s)')
+    parser.add_argument(
+        '--delay', type=float, default=0.75, help='minimum pause between public requests (default: 0.75s)'
+    )
     parser.add_argument('--timeout', type=float, default=25, help='request timeout in seconds')
     parser.add_argument('--no-images', action='store_true', help='import text only')
     parser.add_argument('--overwrite', action='store_true', help='replace existing Arabic text and local card images')
@@ -172,12 +176,13 @@ def main():
     if args.limit is not None:
         if args.limit < 1:
             parser.error('--limit must be positive')
-        ids = ids[:args.limit]
+        ids = ids[: args.limit]
 
     translations = read_json(TRANSLATIONS, {})
     manifest = read_json(PROVENANCE, {})
     fetcher = Fetcher(args.delay, args.timeout)
     import campaign
+
     names = {int(card['id']): card.get('name') for card in campaign.CARDS}
     imported_text = imported_images = skipped = missing = 0
     failures = []
@@ -235,7 +240,9 @@ def main():
         if index % 25 == 0:
             print(f'{index}/{len(ids)} checked; {imported_text} texts, {imported_images} images, {missing} missing')
 
-    print(f'Finished: {imported_text} texts, {imported_images} images, {skipped} already present, {missing} missing; {fetcher.count} requests.')
+    print(
+        f'Finished: {imported_text} texts, {imported_images} images, {skipped} already present, {missing} missing; {fetcher.count} requests.'
+    )
     for card_id, error in failures[:30]:
         print(f'{card_id}: {error}')
     if len(failures) > 30:

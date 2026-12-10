@@ -2,145 +2,519 @@
 // rules; more moments and in-duel events; more conditions; mod options; duel feats; boss intros; boss and Challenge
 // Level curses. schemas.js builds its pages with these (game: mod_events.py, mod_feats.py, android/web/mod-events.js).
 // deps: {el, range, amount, picture, sound, changed, project, game, relics, packs}
-export function eventsPlus(d){
- const {el}=d;
- const curseOptions=()=>[...(d.game().curses||[]).map(c=>[c.key,c.name]),...(d.project.files['curses.json']?.add||[]).filter(c=>c.key).map(c=>[c.key,`${c.name||c.key} (this mod)`])];
- const modOptions=()=>(d.project.files['mod.json']?.options||[]).filter(o=>o?.id);
- const curseChips=(key,label,hint)=>({key,label,type:'custom',render:o=>{
-  const box=el('div',{class:'field wide'});
-  const draw=()=>{
-   const name=k=>curseOptions().find(c=>c[0]===k)?.[1]||k,list=o[key]||[];
-   const pick=el('select',{class:'add-select','aria-label':label},el('option',{value:'',text:'+ Add a curse…'}),...curseOptions().filter(c=>!list.includes(c[0])).map(([v,t])=>el('option',{value:v,text:t})));
-   pick.onchange=()=>{if(!pick.value)return;o[key]=[...list,pick.value];d.changed();draw()};
-   box.replaceChildren(el('label',{text:label}),el('div',{class:'chips-edit'},...list.map(k=>el('span',{class:'chip kind-curse'},el('span',{text:name(k)}),
-    el('button',{type:'button',class:'icon-button',title:'Take it out',text:'×',onclick:()=>{o[key]=list.filter(x=>x!==k);if(!o[key].length)delete o[key];d.changed();draw()}}))),list.length?null:el('span',{class:'muted',text:'None'})),
-    pick,hint?el('small',{class:'hint',text:hint}):null);
+export function eventsPlus(d) {
+  const { el } = d;
+  const curseOptions = () => [
+    ...(d.game().curses || []).map(c => [c.key, c.name]),
+    ...(d.project.files['curses.json']?.add || []).filter(c => c.key).map(c => [c.key, `${c.name || c.key} (this mod)`])
+  ];
+  const modOptions = () => (d.project.files['mod.json']?.options || []).filter(o => o?.id);
+  const curseChips = (key, label, hint) => ({
+    key,
+    label,
+    type: 'custom',
+    render: o => {
+      const box = el('div', { class: 'field wide' });
+      const draw = () => {
+        const name = k => curseOptions().find(c => c[0] === k)?.[1] || k,
+          list = o[key] || [];
+        const pick = el(
+          'select',
+          { class: 'add-select', 'aria-label': label },
+          el('option', { value: '', text: '+ Add a curse…' }),
+          ...curseOptions()
+            .filter(c => !list.includes(c[0]))
+            .map(([v, t]) => el('option', { value: v, text: t }))
+        );
+        pick.onchange = () => {
+          if (!pick.value) return;
+          o[key] = [...list, pick.value];
+          d.changed();
+          draw();
+        };
+        box.replaceChildren(
+          el('label', { text: label }),
+          el(
+            'div',
+            { class: 'chips-edit' },
+            ...list.map(k =>
+              el(
+                'span',
+                { class: 'chip kind-curse' },
+                el('span', { text: name(k) }),
+                el('button', {
+                  type: 'button',
+                  class: 'icon-button',
+                  title: 'Take it out',
+                  text: '×',
+                  onclick: () => {
+                    o[key] = list.filter(x => x !== k);
+                    if (!o[key].length) delete o[key];
+                    d.changed();
+                    draw();
+                  }
+                })
+              )
+            ),
+            list.length ? null : el('span', { class: 'muted', text: 'None' })
+          ),
+          pick,
+          hint ? el('small', { class: 'hint', text: hint }) : null
+        );
+      };
+      draw();
+      return box;
+    }
+  });
+
+  // ---- Conditions ("Only when") ---------------------------------------------------------------------------------------
+  const yesNo = (key, label, yes, no) => ({
+    key,
+    label,
+    type: 'custom',
+    narrow: true,
+    render: obj => {
+      const s = el(
+        'select',
+        {},
+        el('option', { value: '', text: '—' }),
+        el('option', { value: 'true', text: yes }),
+        el('option', { value: 'false', text: no })
+      );
+      s.value = obj[key] === undefined ? '' : String(obj[key]);
+      s.onchange = () => {
+        if (s.value === '') delete obj[key];
+        else obj[key] = s.value === 'true';
+        d.changed();
+      };
+      return el('div', { class: 'field' }, el('label', { text: label }), s);
+    }
+  });
+  const counter = {
+    key: 'counter',
+    label: 'A counter reached',
+    type: 'custom',
+    render: obj => {
+      const v =
+        obj.counter && typeof obj.counter === 'object' ? obj.counter : obj.counter ? { name: obj.counter, min: 1 } : {};
+      const name = el('input', { type: 'text', placeholder: 'bosses_beaten', value: v.name || '' }),
+        min = el('input', { type: 'number', placeholder: 'at least', value: v.min ?? '' }),
+        max = el('input', { type: 'number', placeholder: 'at most', value: v.max ?? '' });
+      const update = () => {
+        if (!name.value.trim()) {
+          delete obj.counter;
+          d.changed();
+          return;
+        }
+        const c = { name: name.value.trim() };
+        if (min.value !== '') c.min = Number(min.value);
+        if (max.value !== '') c.max = Number(max.value);
+        obj.counter = c;
+        d.changed();
+      };
+      name.oninput = min.oninput = max.oninput = update;
+      return el(
+        'div',
+        { class: 'field' },
+        el('label', { text: 'A counter reached (mod:<name>, this run and earlier ones)' }),
+        el('div', { class: 'row' }, name, min, max)
+      );
+    }
   };
-  draw();return box;
- }});
-
- // ---- Conditions ("Only when") ---------------------------------------------------------------------------------------
- const yesNo=(key,label,yes,no)=>({key,label,type:'custom',narrow:true,render:obj=>{const s=el('select',{},el('option',{value:'',text:'—'}),el('option',{value:'true',text:yes}),el('option',{value:'false',text:no}));s.value=obj[key]===undefined?'':String(obj[key]);s.onchange=()=>{if(s.value==='')delete obj[key];else obj[key]=s.value==='true';d.changed()};return el('div',{class:'field'},el('label',{text:label}),s)}});
- const counter={key:'counter',label:'A counter reached',type:'custom',render:obj=>{
-  const v=obj.counter&&typeof obj.counter==='object'?obj.counter:obj.counter?{name:obj.counter,min:1}:{};
-  const name=el('input',{type:'text',placeholder:'bosses_beaten',value:v.name||''}),min=el('input',{type:'number',placeholder:'at least',value:v.min??''}),max=el('input',{type:'number',placeholder:'at most',value:v.max??''});
-  const update=()=>{if(!name.value.trim()){delete obj.counter;d.changed();return}const c={name:name.value.trim()};if(min.value!=='')c.min=Number(min.value);if(max.value!=='')c.max=Number(max.value);obj.counter=c;d.changed()};
-  name.oninput=min.oninput=max.oninput=update;
-  return el('div',{class:'field'},el('label',{text:'A counter reached (mod:<name>, this run and earlier ones)'}),el('div',{class:'row'},name,min,max));
- }};
- const option={key:'option',label:'A mod option is set',type:'custom',render:obj=>{
-  const list=modOptions(),v=obj.option&&!Array.isArray(obj.option)?obj.option:{};
-  const pick=el('select',{'aria-label':'Option'},el('option',{value:'',text:list.length?'—':'No options yet (Mod info page)'}),...list.map(o=>el('option',{value:o.id,text:o.label||o.id})));pick.value=v.id||'';
-  const value=el('span');
-  const draw=()=>{
-   const o=list.find(x=>x.id===pick.value);let input=null;
-   if(o?.type==='bool'){input=el('select',{},el('option',{value:'true',text:'is on'}),el('option',{value:'false',text:'is off'}));input.value=String(v.is??true)}
-   else if(o?.type==='choice'){input=el('select',{},...(o.choices||[]).map(c=>{const val=typeof c==='object'?c.value:c;return el('option',{value:String(val),text:typeof c==='object'?c.label||val:c})}));if(v.is!==undefined)input.value=String(v.is)}
-   else if(o){input=el('input',{type:'number',placeholder:'equals',value:v.is??''})}
-   value.replaceChildren(...(input?[input]:[]));
-   const save=()=>{if(!o){delete obj.option;d.changed();return}const raw=input.value;obj.option={id:o.id,is:o.type==='bool'?raw==='true':o.type==='number'?Number(raw):raw};d.changed()};
-   if(input){input.onchange=save;input.oninput=save}
-   return save;
+  const option = {
+    key: 'option',
+    label: 'A mod option is set',
+    type: 'custom',
+    render: obj => {
+      const list = modOptions(),
+        v = obj.option && !Array.isArray(obj.option) ? obj.option : {};
+      const pick = el(
+        'select',
+        { 'aria-label': 'Option' },
+        el('option', { value: '', text: list.length ? '—' : 'No options yet (Mod info page)' }),
+        ...list.map(o => el('option', { value: o.id, text: o.label || o.id }))
+      );
+      pick.value = v.id || '';
+      const value = el('span');
+      const draw = () => {
+        const o = list.find(x => x.id === pick.value);
+        let input = null;
+        if (o?.type === 'bool') {
+          input = el(
+            'select',
+            {},
+            el('option', { value: 'true', text: 'is on' }),
+            el('option', { value: 'false', text: 'is off' })
+          );
+          input.value = String(v.is ?? true);
+        } else if (o?.type === 'choice') {
+          input = el(
+            'select',
+            {},
+            ...(o.choices || []).map(c => {
+              const val = typeof c === 'object' ? c.value : c;
+              return el('option', { value: String(val), text: typeof c === 'object' ? c.label || val : c });
+            })
+          );
+          if (v.is !== undefined) input.value = String(v.is);
+        } else if (o) {
+          input = el('input', { type: 'number', placeholder: 'equals', value: v.is ?? '' });
+        }
+        value.replaceChildren(...(input ? [input] : []));
+        const save = () => {
+          if (!o) {
+            delete obj.option;
+            d.changed();
+            return;
+          }
+          const raw = input.value;
+          obj.option = { id: o.id, is: o.type === 'bool' ? raw === 'true' : o.type === 'number' ? Number(raw) : raw };
+          d.changed();
+        };
+        if (input) {
+          input.onchange = save;
+          input.oninput = save;
+        }
+        return save;
+      };
+      let save = draw();
+      pick.onchange = () => {
+        save = draw();
+        save();
+      };
+      return el(
+        'div',
+        { class: 'field' },
+        el('label', { text: 'A mod option is set' }),
+        el('div', { class: 'row' }, pick, value),
+        el('small', { class: 'hint', text: "Players set options in the game's Mod Manager." })
+      );
+    }
   };
-  let save=draw();pick.onchange=()=>{save=draw();save()};
-  return el('div',{class:'field'},el('label',{text:'A mod option is set'}),el('div',{class:'row'},pick,value),el('small',{class:'hint',text:'Players set options in the game\'s Mod Manager.'}));
- }};
- const conditions=[
-  {key:'card',label:'Owns these cards (card pool)',type:'ids',list:'dl-cards'},
-  {key:'deck_card',label:'Has these cards in the deck',type:'ids',list:'dl-cards'},
-  d.range('coins','Coins'),d.range('lp','Life points (the run\'s)'),d.range('deck_size','Deck size'),
-  d.range('loop','Endless loop (0: first)'),
-  yesNo('easy','Easy mode','Only in Easy mode','Never in Easy mode'),
-  counter,
-  {key:'achievement',label:'Achievement done (ID)',type:'text',placeholder:'my_achievement',hint:'An achievement of this mod (its ID), or a game one like character:3.'},
-  option,
- ];
+  const conditions = [
+    { key: 'card', label: 'Owns these cards (card pool)', type: 'ids', list: 'dl-cards' },
+    { key: 'deck_card', label: 'Has these cards in the deck', type: 'ids', list: 'dl-cards' },
+    d.range('coins', 'Coins'),
+    d.range('lp', "Life points (the run's)"),
+    d.range('deck_size', 'Deck size'),
+    d.range('loop', 'Endless loop (0: first)'),
+    yesNo('easy', 'Easy mode', 'Only in Easy mode', 'Never in Easy mode'),
+    counter,
+    {
+      key: 'achievement',
+      label: 'Achievement done (ID)',
+      type: 'text',
+      placeholder: 'my_achievement',
+      hint: 'An achievement of this mod (its ID), or a game one like character:3.'
+    },
+    option
+  ];
 
- // ---- Moments ---------------------------------------------------------------------------------------------------------
- const moments=[['shop_opened','The shop opens'],['shop_rerolled','The shop is rerolled'],['item_bought','Something is bought'],['relic_bought','A relic is bought'],['pack_bought','A pack is bought'],['single_bought','A single card is bought'],['pack_opened','A pack is opened'],['shop_left','The shop is left'],['opponent_chosen','An opponent is chosen']];
- const duelOns=[['turn_start','A turn starts (in a duel)'],['lp_below','LP fall below a number (in a duel)'],['card_played','A card is played (in a duel)'],['monster_destroyed','A monster is destroyed (in a duel)']];
- const DUEL=new Set(duelOns.map(x=>x[0]));
+  // ---- Moments ---------------------------------------------------------------------------------------------------------
+  const moments = [
+    ['shop_opened', 'The shop opens'],
+    ['shop_rerolled', 'The shop is rerolled'],
+    ['item_bought', 'Something is bought'],
+    ['relic_bought', 'A relic is bought'],
+    ['pack_bought', 'A pack is bought'],
+    ['single_bought', 'A single card is bought'],
+    ['pack_opened', 'A pack is opened'],
+    ['shop_left', 'The shop is left'],
+    ['opponent_chosen', 'An opponent is chosen']
+  ];
+  const duelOns = [
+    ['turn_start', 'A turn starts (in a duel)'],
+    ['lp_below', 'LP fall below a number (in a duel)'],
+    ['card_played', 'A card is played (in a duel)'],
+    ['monster_destroyed', 'A monster is destroyed (in a duel)']
+  ];
+  const DUEL = new Set(duelOns.map(x => x[0]));
 
- // ---- Rewards ---------------------------------------------------------------------------------------------------------
- const rewards=(withCoins=false)=>[
-  {type:'section',label:'Rewards',icon:'relic'},
-  ...(withCoins?[d.amount('coins','Coins'),{key:'heal',label:'Heal LP (less than 0: lose)',type:'number'}]:[]),
-  {key:'relic',label:'Give relics',type:'chips',options:d.relics,addLabel:'Add a relic…'},
-  {key:'relic_choice',label:'Let the player pick one of these relics',type:'chips',options:d.relics,addLabel:'Add a relic…'},
-  {key:'title',label:'Title of that relic choice',type:'text',placeholder:'Choose a relic'},
-  {key:'cards',label:'Add cards to the card pool',type:'ids',list:'dl-cards'},
-  {key:'pack',label:'Open a pack',type:'select',options:d.packs},
-  curseChips('curse','Curses for the next boss','Added to the next boss duel\'s curses.'),
-  {key:'remove_relic',label:'Take away relics',type:'chips',options:d.relics,addLabel:'Add a relic…'},
-  {key:'remove_card',label:'Take cards out of the card pool',type:'ids',list:'dl-cards',hint:'One copy each; a copy outside the deck first.'},
- ];
- // Run rules (run.json "do"): the reward keys a moment takes.
- const ruleRewards=when=>when==='duel_start'||when==='run_won'||when==='run_lost'?[]:
-  when==='run_start'?rewards().filter(f=>!['relic','cards'].includes(f.key)):
-  moments.some(m=>m[0]===when)?[d.amount('coins','Coins'),{key:'heal',label:'Heal LP',type:'number'},d.amount('lp','Life points'),...rewards()]:rewards();
+  // ---- Rewards ---------------------------------------------------------------------------------------------------------
+  const rewards = (withCoins = false) => [
+    { type: 'section', label: 'Rewards', icon: 'relic' },
+    ...(withCoins
+      ? [d.amount('coins', 'Coins'), { key: 'heal', label: 'Heal LP (less than 0: lose)', type: 'number' }]
+      : []),
+    { key: 'relic', label: 'Give relics', type: 'chips', options: d.relics, addLabel: 'Add a relic…' },
+    {
+      key: 'relic_choice',
+      label: 'Let the player pick one of these relics',
+      type: 'chips',
+      options: d.relics,
+      addLabel: 'Add a relic…'
+    },
+    { key: 'title', label: 'Title of that relic choice', type: 'text', placeholder: 'Choose a relic' },
+    { key: 'cards', label: 'Add cards to the card pool', type: 'ids', list: 'dl-cards' },
+    { key: 'pack', label: 'Open a pack', type: 'select', options: d.packs },
+    curseChips('curse', 'Curses for the next boss', "Added to the next boss duel's curses."),
+    { key: 'remove_relic', label: 'Take away relics', type: 'chips', options: d.relics, addLabel: 'Add a relic…' },
+    {
+      key: 'remove_card',
+      label: 'Take cards out of the card pool',
+      type: 'ids',
+      list: 'dl-cards',
+      hint: 'One copy each; a copy outside the deck first.'
+    }
+  ];
+  // Run rules (run.json "do"): the reward keys a moment takes.
+  const ruleRewards = when =>
+    when === 'duel_start' || when === 'run_won' || when === 'run_lost'
+      ? []
+      : when === 'run_start'
+        ? rewards().filter(f => !['relic', 'cards'].includes(f.key))
+        : moments.some(m => m[0] === when)
+          ? [
+              d.amount('coins', 'Coins'),
+              { key: 'heal', label: 'Heal LP', type: 'number' },
+              d.amount('lp', 'Life points'),
+              ...rewards()
+            ]
+          : rewards();
 
- // ---- Actions of events and menu buttons ------------------------------------------------------------------------------
- const actionFields=()=>[
-  ...rewards(true),
-  {type:'section',label:'In-duel events only: duel effects',icon:'event'},
-  {key:'lp',label:'Gain LP (less than 0: lose)',type:'number'},
-  {key:'atk',label:'Monsters gain ATK (rest of the duel)',type:'number'},
-  {key:'def',label:'Monsters gain DEF (rest of the duel)',type:'number'},
-  {key:'draw',label:'Draw cards',type:'number',min:0,max:5},
-  {key:'blocks',label:'Relic "do" blocks (JSON)',type:'json',placeholder:'[{"k": "damage", "n": 300}]',hint:'The side above picks who gets them: your side or the opponent\'s.'},
- ];
- const actionTitle=a=>a.relic_choice?'Pick a relic':a.relic?`Relic ${[].concat(a.relic).join(', ')}`:a.pack?`Open pack ${a.pack}`:a.cards?'Add cards':a.coins!=null?`Coins ${typeof a.coins==='object'?JSON.stringify(a.coins):a.coins}`:a.heal!=null?`Heal ${a.heal}`:a.curse?'Curse the next boss':a.remove_relic?'Take a relic':a.remove_card?'Take a card':a.lp!=null?`LP ${a.lp}`:a.atk!=null?`ATK ${a.atk}`:a.def!=null?`DEF ${a.def}`:a.draw?`Draw ${a.draw}`:a.blocks?'Blocks':null;
+  // ---- Actions of events and menu buttons ------------------------------------------------------------------------------
+  const actionFields = () => [
+    ...rewards(true),
+    { type: 'section', label: 'In-duel events only: duel effects', icon: 'event' },
+    { key: 'lp', label: 'Gain LP (less than 0: lose)', type: 'number' },
+    { key: 'atk', label: 'Monsters gain ATK (rest of the duel)', type: 'number' },
+    { key: 'def', label: 'Monsters gain DEF (rest of the duel)', type: 'number' },
+    { key: 'draw', label: 'Draw cards', type: 'number', min: 0, max: 5 },
+    {
+      key: 'blocks',
+      label: 'Relic "do" blocks (JSON)',
+      type: 'json',
+      placeholder: '[{"k": "damage", "n": 300}]',
+      hint: "The side above picks who gets them: your side or the opponent's."
+    }
+  ];
+  const actionTitle = a =>
+    a.relic_choice
+      ? 'Pick a relic'
+      : a.relic
+        ? `Relic ${[].concat(a.relic).join(', ')}`
+        : a.pack
+          ? `Open pack ${a.pack}`
+          : a.cards
+            ? 'Add cards'
+            : a.coins != null
+              ? `Coins ${typeof a.coins === 'object' ? JSON.stringify(a.coins) : a.coins}`
+              : a.heal != null
+                ? `Heal ${a.heal}`
+                : a.curse
+                  ? 'Curse the next boss'
+                  : a.remove_relic
+                    ? 'Take a relic'
+                    : a.remove_card
+                      ? 'Take a card'
+                      : a.lp != null
+                        ? `LP ${a.lp}`
+                        : a.atk != null
+                          ? `ATK ${a.atk}`
+                          : a.def != null
+                            ? `DEF ${a.def}`
+                            : a.draw
+                              ? `Draw ${a.draw}`
+                              : a.blocks
+                                ? 'Blocks'
+                                : null;
 
- // ---- Event fields ----------------------------------------------------------------------------------------------------
- const eventFields=[
-  {key:'whose',label:'Whose',type:'select',empty:'Anyone\'s',options:[['you','The player\'s'],['opponent','The opponent\'s']],show:e=>DUEL.has(e.on)},
-  {key:'below',label:'LP below',type:'number',min:1,show:e=>e.on==='lp_below'},
-  {key:'card',label:'Only this card (ID)',type:'text',list:'dl-cards',numeric:true,show:e=>e.on==='card_played'||e.on==='monster_destroyed'},
-  {key:'repeat',label:'Can happen again in the same duel',type:'bool',show:e=>DUEL.has(e.on)},
-  {key:'_turn',type:'custom',show:e=>DUEL.has(e.on),render:e=>{
-   const v=e.if?.turn,min=el('input',{type:'number',placeholder:'from',value:v&&typeof v==='object'?v.min??'':v??''}),max=el('input',{type:'number',placeholder:'to',value:v&&typeof v==='object'?v.max??'':v??''});
-   const update=()=>{e.if??={};const a=min.value===''?undefined:Number(min.value),b=max.value===''?undefined:Number(max.value);if(a===undefined&&b===undefined)delete e.if.turn;else if(a===b)e.if.turn=a;else e.if.turn={...(a!==undefined?{min:a}:{}),...(b!==undefined?{max:b}:{})};d.changed()};
-   min.oninput=max.oninput=update;
-   return el('div',{class:'field field-range'},el('label',{text:'Turn number (1: the first turn)'}),el('div',{class:'row'},min,max));
-  }},
- ];
+  // ---- Event fields ----------------------------------------------------------------------------------------------------
+  const eventFields = [
+    {
+      key: 'whose',
+      label: 'Whose',
+      type: 'select',
+      empty: "Anyone's",
+      options: [
+        ['you', "The player's"],
+        ['opponent', "The opponent's"]
+      ],
+      show: e => DUEL.has(e.on)
+    },
+    { key: 'below', label: 'LP below', type: 'number', min: 1, show: e => e.on === 'lp_below' },
+    {
+      key: 'card',
+      label: 'Only this card (ID)',
+      type: 'text',
+      list: 'dl-cards',
+      numeric: true,
+      show: e => e.on === 'card_played' || e.on === 'monster_destroyed'
+    },
+    { key: 'repeat', label: 'Can happen again in the same duel', type: 'bool', show: e => DUEL.has(e.on) },
+    {
+      key: '_turn',
+      type: 'custom',
+      show: e => DUEL.has(e.on),
+      render: e => {
+        const v = e.if?.turn,
+          min = el('input', {
+            type: 'number',
+            placeholder: 'from',
+            value: v && typeof v === 'object' ? (v.min ?? '') : (v ?? '')
+          }),
+          max = el('input', {
+            type: 'number',
+            placeholder: 'to',
+            value: v && typeof v === 'object' ? (v.max ?? '') : (v ?? '')
+          });
+        const update = () => {
+          e.if ??= {};
+          const a = min.value === '' ? undefined : Number(min.value),
+            b = max.value === '' ? undefined : Number(max.value);
+          if (a === undefined && b === undefined) delete e.if.turn;
+          else if (a === b) e.if.turn = a;
+          else e.if.turn = { ...(a !== undefined ? { min: a } : {}), ...(b !== undefined ? { max: b } : {}) };
+          d.changed();
+        };
+        min.oninput = max.oninput = update;
+        return el(
+          'div',
+          { class: 'field field-range' },
+          el('label', { text: 'Turn number (1: the first turn)' }),
+          el('div', { class: 'row' }, min, max)
+        );
+      }
+    }
+  ];
 
- // ---- Mod options (Mod info) ------------------------------------------------------------------------------------------
- const optionFields=[
-  {type:'section',label:'Options players can set',icon:'rule'},
-  {key:'options',label:'Options',type:'list',itemLabel:'Option',addLabel:'Add an option',make:()=>({id:'option',label:'My option',type:'bool',default:false}),title:o=>`${o.label||o.id||'Option'} · ${o.type||'bool'}`,fields:[
-   {key:'id',label:'ID',type:'text',hint:'Lowercase letters, digits and _. Rules and events read it: Only when → A mod option is set.'},
-   {key:'label',label:'Label',type:'text'},
-   {key:'type',label:'Kind',type:'select',options:[['bool','On / off'],['choice','A choice'],['number','A number']],rerender:true},
-   {key:'default',label:'On at first',type:'bool',show:o=>o.type==='bool'},
-   {key:'default',label:'First value',type:'text',show:o=>o.type==='choice',hint:'One of the choices.'},
-   {key:'default',label:'First value',type:'number',show:o=>o.type==='number'},
-   {key:'choices',label:'Choices',type:'strings',show:o=>o.type==='choice'},
-   {key:'min',label:'Lowest',type:'number',show:o=>o.type==='number'},{key:'max',label:'Highest',type:'number',show:o=>o.type==='number'},
-   {key:'hint',label:'Help text',type:'text'}]},
- ];
+  // ---- Mod options (Mod info) ------------------------------------------------------------------------------------------
+  const optionFields = [
+    { type: 'section', label: 'Options players can set', icon: 'rule' },
+    {
+      key: 'options',
+      label: 'Options',
+      type: 'list',
+      itemLabel: 'Option',
+      addLabel: 'Add an option',
+      make: () => ({ id: 'option', label: 'My option', type: 'bool', default: false }),
+      title: o => `${o.label || o.id || 'Option'} · ${o.type || 'bool'}`,
+      fields: [
+        {
+          key: 'id',
+          label: 'ID',
+          type: 'text',
+          hint: 'Lowercase letters, digits and _. Rules and events read it: Only when → A mod option is set.'
+        },
+        { key: 'label', label: 'Label', type: 'text' },
+        {
+          key: 'type',
+          label: 'Kind',
+          type: 'select',
+          options: [
+            ['bool', 'On / off'],
+            ['choice', 'A choice'],
+            ['number', 'A number']
+          ],
+          rerender: true
+        },
+        { key: 'default', label: 'On at first', type: 'bool', show: o => o.type === 'bool' },
+        {
+          key: 'default',
+          label: 'First value',
+          type: 'text',
+          show: o => o.type === 'choice',
+          hint: 'One of the choices.'
+        },
+        { key: 'default', label: 'First value', type: 'number', show: o => o.type === 'number' },
+        { key: 'choices', label: 'Choices', type: 'strings', show: o => o.type === 'choice' },
+        { key: 'min', label: 'Lowest', type: 'number', show: o => o.type === 'number' },
+        { key: 'max', label: 'Highest', type: 'number', show: o => o.type === 'number' },
+        { key: 'hint', label: 'Help text', type: 'text' }
+      ]
+    }
+  ];
 
- // ---- Bosses and Challenge Levels -------------------------------------------------------------------------------------
- const bossFields=[
-  {type:'section',label:'Boss intro',icon:'boss'},
-  {key:'intro',label:'Intro',type:'custom',render:(obj,rerender)=>d.group('Shown when the boss reveal lands',()=>[d.picture('image','Picture','assets/bosses/'),{key:'line',label:'Line',type:'text',wide:true},d.sound('sound','Sound')])(obj,rerender,'intro')},
-  curseChips('curses','Curses this boss always brings','Added to the boss duel\'s drawn curses.'),
- ];
- const levelCurses={key:'curses',label:'Curses',type:'custom',render:(obj,rerender)=>d.group('Curses from this level up',()=>[
-  curseChips('add','Join the pool at this level','A curse named here is not drawn below this level.'),
-  curseChips('remove','Leave the pool at this level'),
-  curseChips('forced','Every boss brings these')])(obj,rerender,'curses')};
+  // ---- Bosses and Challenge Levels -------------------------------------------------------------------------------------
+  const bossFields = [
+    { type: 'section', label: 'Boss intro', icon: 'boss' },
+    {
+      key: 'intro',
+      label: 'Intro',
+      type: 'custom',
+      render: (obj, rerender) =>
+        d.group('Shown when the boss reveal lands', () => [
+          d.picture('image', 'Picture', 'assets/bosses/'),
+          { key: 'line', label: 'Line', type: 'text', wide: true },
+          d.sound('sound', 'Sound')
+        ])(obj, rerender, 'intro')
+    },
+    curseChips('curses', 'Curses this boss always brings', "Added to the boss duel's drawn curses.")
+  ];
+  const levelCurses = {
+    key: 'curses',
+    label: 'Curses',
+    type: 'custom',
+    render: (obj, rerender) =>
+      d.group('Curses from this level up', () => [
+        curseChips('add', 'Join the pool at this level', 'A curse named here is not drawn below this level.'),
+        curseChips('remove', 'Leave the pool at this level'),
+        curseChips('forced', 'Every boss brings these')
+      ])(obj, rerender, 'curses')
+  };
 
- // ---- Duel feats (feats.json) -----------------------------------------------------------------------------------------
- const metricOptions=()=>[...Object.entries(d.game().featMetrics||{}).map(([k,v])=>[k,v]),['card_played:','A card was played (add its ID)'],['card_summoned:','A card was summoned (add its ID)'],['card_activated:','A card was activated (add its ID)']];
- const featsEditor={id:'feats',title:'Duel feats',icon:'trophy',file:'feats.json',fields:[
-  {key:'_about',type:'custom',render:()=>el('p',{class:'hint wide',text:'Coins for things done in a duel, listed after the duel beside the game\'s own coin rewards.'})},
-  {key:'feats',label:'Duel feats',icon:'trophy',type:'list',itemLabel:'Feat',addLabel:'Add a duel feat',itemIcon:'trophy',make:()=>({label:'My feat',metric:'attacks',threshold:5,coins:10}),title:f=>`${f.label||'Feat'} · ${f.coins??0} coins`,fields:[
-   {key:'label',label:'Text in the coin list',type:'text',wide:true},
-   {key:'metric',label:'Counts',type:'select',options:metricOptions,hint:'For a card, pick a card kind, then write the card ID after the colon (card_played:89631139).'},
-   {key:'metric',label:'or exactly',type:'text',placeholder:'card_played:89631139'},
-   {key:'threshold',label:'At least',type:'number',min:1},{key:'coins',label:'Coins',type:'number'},
-   {key:'hidden',label:'Hidden until the player earns it once',type:'bool'}]}]};
+  // ---- Duel feats (feats.json) -----------------------------------------------------------------------------------------
+  const metricOptions = () => [
+    ...Object.entries(d.game().featMetrics || {}).map(([k, v]) => [k, v]),
+    ['card_played:', 'A card was played (add its ID)'],
+    ['card_summoned:', 'A card was summoned (add its ID)'],
+    ['card_activated:', 'A card was activated (add its ID)']
+  ];
+  const featsEditor = {
+    id: 'feats',
+    title: 'Duel feats',
+    icon: 'trophy',
+    file: 'feats.json',
+    fields: [
+      {
+        key: '_about',
+        type: 'custom',
+        render: () =>
+          el('p', {
+            class: 'hint wide',
+            text: "Coins for things done in a duel, listed after the duel beside the game's own coin rewards."
+          })
+      },
+      {
+        key: 'feats',
+        label: 'Duel feats',
+        icon: 'trophy',
+        type: 'list',
+        itemLabel: 'Feat',
+        addLabel: 'Add a duel feat',
+        itemIcon: 'trophy',
+        make: () => ({ label: 'My feat', metric: 'attacks', threshold: 5, coins: 10 }),
+        title: f => `${f.label || 'Feat'} · ${f.coins ?? 0} coins`,
+        fields: [
+          { key: 'label', label: 'Text in the coin list', type: 'text', wide: true },
+          {
+            key: 'metric',
+            label: 'Counts',
+            type: 'select',
+            options: metricOptions,
+            hint: 'For a card, pick a card kind, then write the card ID after the colon (card_played:89631139).'
+          },
+          { key: 'metric', label: 'or exactly', type: 'text', placeholder: 'card_played:89631139' },
+          { key: 'threshold', label: 'At least', type: 'number', min: 1 },
+          { key: 'coins', label: 'Coins', type: 'number' },
+          { key: 'hidden', label: 'Hidden until the player earns it once', type: 'bool' }
+        ]
+      }
+    ]
+  };
 
- return {conditions,moments,duelOns,eventNames:Object.fromEntries([...moments.filter(m=>m[0]!=='shop_opened'),...duelOns]),ruleRewards,actionFields,actionTitle,eventFields,optionFields,bossFields,levelCurses,featsEditor};
+  return {
+    conditions,
+    moments,
+    duelOns,
+    eventNames: Object.fromEntries([...moments.filter(m => m[0] !== 'shop_opened'), ...duelOns]),
+    ruleRewards,
+    actionFields,
+    actionTitle,
+    eventFields,
+    optionFields,
+    bossFields,
+    levelCurses,
+    featsEditor
+  };
 }
