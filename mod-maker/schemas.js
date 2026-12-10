@@ -6,6 +6,7 @@ import {assetURL,moveAsset} from './assets.js';
 import {cardPicker} from './card-picker.js';
 import {cardPacksField,pickPacks,packPicture} from './pack-pick.js';
 import {duelistsField} from './duelist-grid.js';
+import {SHOP_PAGE,setShopChange} from './pages/shop.js';
 import {icon} from './icons.js';
 import {relicChips,duelistOptions,loadoutOptions,namePicker,relicList,relicOptions,relicKind} from './pickers.js';
 import {ask,toast as say} from './ui.js';
@@ -89,7 +90,7 @@ const checkbox=(key,label,on,off)=>({key,label,type:'custom',narrow:true,render:
 let changed=()=>{};
 // After a rename followed into other settings, say so once.
 const followed=n=>{if(n)say(`Also changed it in ${n} other place${n>1?'s':''}.`)};
-export function onSchemaChange(fn){changed=fn;setWeightsChange(fn);setRandomizerChange(fn);setDeckShopChange(fn)}
+export function onSchemaChange(fn){changed=fn;setWeightsChange(fn);setRandomizerChange(fn);setDeckShopChange(fn);setShopChange(fn)}
 
 // Rewards, more moments, in-duel events, more conditions, options, feats, boss intros and curses (pages/events-plus.js).
 const PLUS=eventsPlus({el,range,amount,picture,sound,changed:()=>changed(),project,game:()=>game,packs,relics:()=>relics(),group:(...a)=>group(...a)});
@@ -694,6 +695,7 @@ export const EDITORS=[
    {key:'_rarities',type:'custom',render:(p,rerender)=>rareRarities(p,game.packs.find(x=>x.id===k),k,rerender)},
    ...packShopFields]}]},
  // Starter and Structure Decks (starter-decks.json; pages/starter-decks.js), 2026-12-09.
+ SHOP_PAGE,
  {id:'starters',title:'Starter decks',icon:'deck',file:'starter-decks.json',fields:starterDeckFields({gameStarterDecks:()=>game?.starterDecks||[],changed:()=>changed()})},
  {id:'duelists',title:'Playable duelists',icon:'duelist',file:'characters.json',fields:[
   {key:'add',label:'New playable duelists',icon:'duelist',type:'list',itemLabel:'Duelist',addLabel:'Add a playable duelist',itemIcon:'duelist',filter:c=>c.playable!==false,empty:'No playable duelists yet. Opponents are on "Opponents & decks".',thumb:c=>c.sprite?thumbOf('assets/'+c.sprite):null,fields:duelistFields,title:c=>`${c.name||'New duelist'} · ${c.key||'no key'}`},
@@ -840,7 +842,7 @@ function menuItemTitle(i){return i.title?`Heading: ${i.title}`:i.button?`Button:
 // The sidebar: groups of pages. "home", "assets", "texts", "code" and "check" are drawn by app.js.
 export const CATEGORIES=[
  {title:'Start',pages:[{id:'home',title:'Overview',icon:'home'},'mod']},
- {title:'Cards & packs',pages:['cards','packs','starters','deckrules']},
+ {title:'Cards & packs',pages:['cards','packs','shop','starters','deckrules']},
  {title:'Duelists',pages:['duelists','opponents',{id:'decks',title:'Deck builder',icon:'deck'}]},
  {title:'Relics',pages:['relics','curses','weights']},
  {title:'Runs & rules',pages:['run','modes','bosses','levels','achievements','feats']},

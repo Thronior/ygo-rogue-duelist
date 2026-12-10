@@ -7,6 +7,7 @@ import {refreshTokens} from './tokens.js';
 export const JSON_FILES=['mod.json','cards/cards.json','packs.json','characters.json','relics.json','curses.json','weights.json','run.json','bosses.json','challenges.json','achievements.json','events.json','menus.json','ui/layout.json','cpu.json'];
 JSON_FILES.push('randomizer.json');   // the card randomizer (randomizer-editor.js), 2026-12-09
 JSON_FILES.push('modes.json');
+JSON_FILES.push('shop.json');   // the shop: items, prices and looks (pages/shop.js), 2026-12-10
 JSON_FILES.push('starter-decks.json');   // the shop's Starter and Structure Decks (pages/starter-decks.js), 2026-12-09   // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
 // Looks & sound (pages/cosmetics.js), deck rules (deck-shop-editor.js) and duel feats (pages/events-plus.js): without
 // these an imported mod kept them as untouched files and their pages showed nothing.
