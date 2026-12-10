@@ -5208,3 +5208,9 @@ button.t-face:hover{border-color:#bcdff6;transform:scale(1.06)}
 .pack-pull.turned.secret::before{border-color:#9afcff}
 .pack-pull.secret b,.secret>.pack-summary-rarity{background:linear-gradient(100deg,#ffd0f6,#c4f8ff 50%,#e3ccff);color:#2b1236}
 .pack-summary-card.secret{border-color:#ffc2f4;box-shadow:0 0 10px #ff8ae677}
+/* Secret-type rarities a mod names (Secret, Ghost, Starlight, Collector's...; pack-opening.js shineOf, Dec 10): the Ultra
+   look and effects with their own pink-and-cyan frame and label. Static colours only (cheap on low-end phones). */
+.pack-pull.turned.secret{border-color:#ffc2f4;box-shadow:0 0 22px #ff8ae699,0 0 6px #9afcffcc}
+.pack-pull.turned.secret::before{border-color:#9afcff}
+.pack-pull.secret b,.secret>.pack-summary-rarity{background:linear-gradient(100deg,#ffd0f6,#c4f8ff 50%,#e3ccff);color:#2b1236}
+.pack-summary-card.secret{border-color:#ffc2f4;box-shadow:0 0 10px #ff8ae677}
