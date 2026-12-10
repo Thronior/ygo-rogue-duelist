@@ -35,7 +35,7 @@ const version=s=>String(s).split('.').map(Number),newer=(a,b)=>{const x=version(
  for(let i=0;i<300;i++)ok(draftOffer(Math.random,{version:'0.2.55',count:5}).relics.every(k=>old.has(k)),'0.2.55 offer');
  ok(draftOffer(Math.random).relics.every(k=>DRAFT_RELICS.includes(k)),'no version: every Draft relic stays possible');
  const collector=fs.readFileSync(path.join(root,'multiplayer/cloudflare/collector.mjs'),'utf8');
- ok(/offer:draftOffer\(undefined,\{version:room\.version\?\?null,/.test(collector),'the room passes its version to the offer');
+ ok(/offer:\s*draftOffer\(undefined,\s*\{\s*version:\s*room\.version\s*\?\?\s*null,/.test(collector),'the room passes its version to the offer');
  const generator=fs.readFileSync(path.join(root,'tools/generate_collector_catalog.py'),'utf8');
  ok(/after=old\.get\(row\['key'\]\)/.test(generator)&&/Draft relics without a name or artwork/.test(generator),'the release build keeps after and refuses relics without name or art');
 }
