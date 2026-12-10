@@ -290,3 +290,4 @@ fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;whit
 .duelist-tile.on{border-color:var(--accent);background:#1b3646}
 .duelist-tile img{width:64px;height:64px;object-fit:cover;object-position:top;border-radius:6px}.duelist-tile img.no-pic{visibility:hidden}
 .duelist-tile span{font-size:11px;line-height:1.15}.duelist-tile small{font-size:10px}
+.td-side select{flex:1;min-width:0}.modal label.td-both{display:flex;gap:8px;align-items:flex-start;justify-content:flex-start;margin:10px 0 4px;text-align:left}.modal label.td-both input{width:auto;flex:none;margin:3px 0 0}

@@ -1285,11 +1285,18 @@ back to the Maker's "Check & export" page. The test belongs to that tab; close i
 "Game to test in" setting picks the game's address (the webapp by default).
 
 "Test in a duel…" (on each card, and on each relic's Code section) tests one card or relic straight away. A window
-sets up both sides: hands (up to 10 cards), monsters (up to 5, face-up Attack Position; tokens are made on the
-field), Spells and Traps (up to 5, Set; Field Spells face-up), LP and relics. A card can be added several times. The game then opens a Free Duel on turn 3, in your Main Phase 1, with both Decks made of random Level 4
-Normal Monsters; duel-start effects (relics, mod rules) still apply. "Skip setup" sends the card in your hand (or the
-relic) and fills both hands to 5 with random Level 4 monsters. The window keeps the last setup while the Maker is
-open.
+sets up both sides, card by card: the hand (up to 10 cards), monsters (up to 5: face-up Attack Position, face-up
+Defense Position or Set; tokens are made on the field), Spells and Traps (up to 5, Set or face-up; Field Spells always
+face-up), the GY and banished cards (up to 30 each, Extra Deck monsters too), cards in the Deck (for search effects),
+LP and relics. A card can be added several times. Each side's Deck is random Level 4 Normal Monsters plus the cards put
+in it (the default), only the cards put in it, or a whole deck: one of the mod's, a starter deck or any game opponent's
+deck (the placed cards come from it first). "Play both sides" lets you make the opponent's choices too: no CPU plays,
+and the board turns around (that side's hand, relics and duelist) whenever the opponent has to act; chain windows where
+the waiting side has nothing to chain pass by themselves. The game then opens a Free Duel on turn 3, in your Main Phase
+1; duel-start effects (relics, mod rules) still apply. "Skip setup" sends the card in your hand (or the relic) and
+fills both hands to 5 with random Level 4 monsters. The window keeps the last setup while the Maker is open. A second
+test duel with the same mod version starts in the open game at once, with no restart or loading (a changed mod still
+restarts the game).
 
 ### Testing a deck (Duelists › Deck builder)
 

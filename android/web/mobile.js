@@ -232,6 +232,8 @@ import {promptContext} from './prompt-context.js';
 
 import {TagUI} from './tag-ui.js';
 import {FreeTagDuel,freeTagTeams,freeTagActive} from './free-tag-duel.js';
+import {hotseatEngine} from './hotseat-duel.js';
+import {setTestDuelStarter} from './mod-test.js';
 import {SpectateUI} from './spectate-ui.js';
 import {watchSnapshot,watchCues,watchDelay,watchFast,watchBarMarkup} from './watch-duel.js';
 
@@ -1896,13 +1898,19 @@ async function openSandbox(){
 }
 // Mod Maker "Test in a duel" (user 2026-12-07): a Free Duel from the scenario the Maker sent with this mod test
 // (mod-test-duel.js): turn 3, the chosen hands, fields, relics and LP, Decks of random Level 4 Normal Monsters.
+// The same mod version sent again with a new test duel setup (mod-test.js) starts it here, with no restart.
+async function restartTestDuel(scenario){
+ if(busy||lesson||tagUI||(!sandbox&&screen==='duel'))return false;
+ if(modal.open)modal.close();if(sandbox)await leaveSandbox('leave');
+ await startTestDuel(scenario);return true;
+}
 async function startTestDuel(scenario){
  // The Maker's deck builder "Test against…" (mod-deck-test.js): CPU-against-CPU duels in a worker, no duel screen.
  if(scenario.deckTest){const {runDeckTest}=await import('./mod-deck-test.js');return runDeckTest(scenario.deckTest,[...content.cards,...(content.tokenCards||[])])}
  const {testDuelSetup}=await import('./mod-test-duel.js');
  const seed=(crypto.getRandomValues(new Uint32Array(1))[0]%2147483646)+1,s=testDuelSetup(scenario,[...content.cards,...(content.tokenCards||[])],seed);
  const ids=(Array.isArray(scenario.characters)?scenario.characters:[]).map(Number),seat=(i,d)=>content.characters[ids[i]]?ids[i]:d;
- await startSandbox({characters:[seat(0,0),seat(1,1)],decks:[s.you.deck,s.opponent.deck],relics:[s.you.relics,s.opponent.relics],allowed:[...new Set([...s.you.relics,...s.opponent.relics])],first:0,lp:[s.you.lp,s.opponent.lp],draw:[0,0],extraPassives:s.lua,modTest:true});
+ await startSandbox({characters:[seat(0,0),seat(1,1)],decks:[s.you.deck,s.opponent.deck],relics:[s.you.relics,s.opponent.relics],allowed:[...new Set([...s.you.relics,...s.opponent.relics])],first:0,lp:[s.you.lp,s.opponent.lp],draw:[0,0],extraPassives:s.lua,modTest:true,bothSides:scenario.both===true});
 }
 async function startSandbox(setup){
  if(sandbox||lesson||tagUI||busy)return;busy=true;
@@ -1919,7 +1927,9 @@ async function startSandbox(setup){
   // plain Free Duel never reuses one.
   const tag=setup.tag===true&&setup.decks.length===4&&setup.characters.length===4;
   if(tag||engine instanceof FreeTagDuel){if(engine&&!engine.tagFacade)try{engine.destroy()}catch{}engine=null}
-  if(!engine||engine.tagFacade)engine=await new (tag?FreeTagDuel:MobileDuel)([...content.cards,...content.tokenCards]).init();else engine.destroy();prepareEngine(engine);
+  // A Mod Maker test duel with both sides yours (hotseat-duel.js) runs on a PvP engine behind a stand-in, as online PvP.
+  if(setup.bothSides){if(engine&&!engine.tagFacade)try{engine.destroy()}catch{}const made=await hotseatEngine([...content.cards,...content.tokenCards],turnSides);prepareEngine(made.real);engine=made.engine}
+  else if(!engine||engine.tagFacade)engine=await new (tag?FreeTagDuel:MobileDuel)([...content.cards,...content.tokenCards]).init();else engine.destroy();if(!setup.bothSides)prepareEngine(engine);
   const run={character:seat(player),opponent:seat(opponent),encore_active:opponent<0,first_player:first,pool:[...setup.decks[0].main,...setup.decks[0].extra],selected:[],artifacts:relics.relics[0],opponent_relics:relics.relics[1],curses:[],challenge_level:0,round:0,loop:0,lp:8000,gold:0,stats:{},stage:'duel',sandbox:true};
   sandbox={saved,run,setup,tag:tag?{ids:[[player,Number(setup.characters[2])],[opponent,Number(setup.characters[3])]]}:null};state={...saved,run};syncDestinyPerf();
   coinMilestones.delete(engine);coinProgress.delete(engine);duelAnimations.delete(engine);summonMusic.delete(engine);
@@ -1927,16 +1937,21 @@ async function startSandbox(setup){
   const lps=setup.destiny?.lp||setup.lp||[8000,8000];engine.humanSeats=[0];const passives=relics.passives+(setup.destiny?.passives?'\n'+setup.destiny.passives:'')+(setup.extraPassives?'\n'+setup.extraPassives:'');
   // Each team shares its LP; the relics are the team's (sandbox.py builds them for you and opponent 1).
   const tagName=id=>(content.characters[id]||content.cpuWatchOpponents?.[id]||content.characters[seat(id)])?.name||'CPU';
-  snapshot=tag?engine.startTag({teams:freeTagTeams(setup.decks,main),lp:lps[0],enemyLP:lps[1],draw:setup.draw?.[0]??relics.draw,enemyDraw:setup.draw?.[1]??relics.enemyDraw,seed,passives,names:sandbox.tag.ids.map(team=>team.map(tagName)),mode:'tag'}):engine.start(main[0],main[1],lps[0],lps[1],setup.draw?.[0]??relics.draw,seed,setup.decks[0].extra,setup.decks[1].extra,passives,setup.draw?.[1]??relics.enemyDraw);
+  snapshot=setup.bothSides?engine.begin({main,extra:[setup.decks[0].extra,setup.decks[1].extra],lp:lps[0],enemyLP:lps[1],draw:setup.draw?.[0]??relics.draw,enemyDraw:setup.draw?.[1]??relics.enemyDraw,seed,passives,names:[[tagName(player)],[tagName(opponent)]]}):tag?engine.startTag({teams:freeTagTeams(setup.decks,main),lp:lps[0],enemyLP:lps[1],draw:setup.draw?.[0]??relics.draw,enemyDraw:setup.draw?.[1]??relics.enemyDraw,seed,passives,names:sandbox.tag.ids.map(team=>team.map(tagName)),mode:'tag'}):engine.start(main[0],main[1],lps[0],lps[1],setup.draw?.[0]??relics.draw,seed,setup.decks[0].extra,setup.decks[1].extra,passives,setup.draw?.[1]??relics.enemyDraw);
   // Free Duels are never stored as replays, but keep the record in memory so Flag behaviour can attach it (MAGIKYLE, Discord
   // 2026-11-28). replays.js saveRecording skips a record marked noStore.
   if(engine.replayRecord)engine.replayRecord.noStore=true;
   engine.signatureCards=duelSignatureMonsters();lastLP=[...snapshot.lp];lastPhase=snapshot.phase;equipSelection=null;screen='duel';duelEnding=false;preview=run.pool[0];previewLocation=null;
   toast(first===1?'Coin toss: tails - opponent starts.':'Coin toss: heads - you start.');render();
   if(snapshot.finished){busy=false;await finishSandbox(snapshot.finished.player);return}
-  await playDuelCues();scheduleAI();
+  // The opening moves (a test duel's set-up, mod-test-duel.js) patch the hand rows as they land (patchHand); the board
+  // is drawn again afterwards so no stand-in hand card stays.
+  await playDuelCues();if(sandbox&&screen==='duel')renderDuel();scheduleAI();
  }catch(e){console.error('Sandbox duel could not start',e);busy=false;if(sandbox)await leaveSandbox('setup');else{state=saved;if(setup.destiny)await openDuelBets();else await openSandbox()}toast('Free Duel could not start: '+engineErrorText(e,engine))}finally{busy=false}
 }
+// The board turned to the other side in a test duel where both sides are yours: that side's duelist and relics count as
+// "yours" on the screen until it turns back.
+function turnSides(seat){const r=state.run;if(r?.sandbox){[r.character,r.opponent]=[r.opponent,r.character];[r.artifacts,r.opponent_relics]=[r.opponent_relics,r.artifacts]}lastLP=[...(lastLP||[])].reverse();toast(seat?'The opponent acts: you play their side now.':'Back to your side.')}
 async function finishSandbox(winner){
  if(duelEnding||!sandbox)return;duelEnding=true;await waitForInspection();clearTimeout(aiTimer);await finishDuelAnimations(engine);if(!sandbox)return;
  if(isCardWin(snapshot.finished)){removeActions();if(modal.open)modal.close();engine.visuals=[];await playCardWin(snapshot.finished)}else if(winner===0){duelSound('specialsummon',.6);await duelDelay(1150)}
@@ -2309,6 +2324,8 @@ function renderDuel(){if(!snapshot)return;if(screen==='duel'&&engine&&summonMusi
 
  rows.push(`<div class="phases">${phases.map(([n,label])=>`<button data-phase="${n}" class="${(n===8?s.phase>=8&&s.phase<256:s.phase===n)?'active':''}" ${phaseAction(n)?'':'disabled'}>${label}</button>`).join('')}${selectionEntries(m).length&&!attackTargetSelection(m)&&selectionEntries(m).every(x=>boardEntry(x.c))?fieldSelectionControls(m):''}${attackTargetSelection(m)&&m.can_cancel&&!attackDrag.owesTarget?duelCancel('Cancel attack','cancel-target'):''}</div>`);
 
+// patchHand's stand-in hand cards are not the template's, so the reconciler (duel-dom.js) would keep them for good.
+app.querySelectorAll('.hand-temp').forEach(n=>n.remove());
 renderDuelDOM(app,`<div class="duel"><aside class="inspection">${previewMarkup()}</aside><div class="portrait-relics">${duelCurseMarkup()}${relicIndicatorMarkup()}</div><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({length:14},(_,i)=>`<i style="--x:${(i*37+7)%100}%;--y:${(i*19+3)%100}%;--delay:-${(i*1.7).toFixed(2)}s;--duration:${10+i%6}s;--mote-steps:${2*(10+i%6)}"></i>`).join('')}</div><div class="lpbar"><div class="life"><strong>${lpText(s.lp[0])}</strong><span>${esc(own.name)}</span></div><div class="turn">TURN<b>${displayTurn}</b></div>${finalCountdownChips()}<div class="life enemy"><span>${r.encore_active&&!angryGrandpa(r)?'World Champion':esc(opponent.name)}</span><strong>${lpText(s.lp[1])}</strong></div></div><div class="field-wrap"><div class="enemy-hand">${s.players[1].hand.map(c=>engine.handRevealed?.(0,c)?`<button data-inspect="${c.code}" aria-label="Inspect revealed card"><img src="${image(c.code)}" alt="${esc(engine.name(c.code))}"></button>`:`<img src="${enemyBack}" alt="Hidden card">`).join('')}</div><img class="field-character" src="assets/${opponent.sprite}">${r.fallen_routes?.[r.opponent]?'<span class="uc-opponent-tag uc-field-tag" title="Ultimate Collector opponent">UC</span>':''}<img class="field-character own" data-do="duel-emotes" role="button" tabindex="0" aria-label="Send an emote" src="assets/${own.sprite}"><div class="mat">${rows.join('')}</div></div>${promptMarkup(m)}<div class="hand"${handStyle}>${s.players[0].hand.map((c,i)=>{if(!c)return '';if(!c.code)return `<button type="button" class="hand-hidden" tabindex="-1" aria-label="Hidden card"><img src="${backFor(0)}" alt=""></button>`;const target=selectionEntries(m).find(x=>handEntry(x.c)&&x.c.sequence===i);return `<button data-hand="${i}" ${target?`data-field-target="${target.i}" class="selectable${pickSet.has(target.i)?' target-picked':''}"`:''} data-code="${c.code}" data-preview="${c.code}" data-frame="${cardFrame(c.code)}"><img src="${image(c.code)}" alt="${esc(card(c.code)?.name)}">${levelChangeMarkup(c)}${engine.misprintedHands?.[0]?.has(i)?`<span class="hand-misprint" aria-label="Misprinted card">Misprint · ${statText(c.attack)} / ${statText(c.defense)}</span>`:''}</button>`}).join('')}</div><div class="duel-tools duel-tools-left">${relicIndicatorMarkup()}</div><div class="duel-tools duel-tools-right">${tagUI?`<span class="duel-room-code" aria-label="Room code">${esc(tagUI.session?.code||'')}</span>`:''}${cheatVisible()?cheatButton():''}${tagUI?(syncOnlineChat(tagUI),chatDuelButton()):''}${squareBtn('Log','log',logBoxIcon,'duel-log-button')}${squareBtn('Options','duel-options',navigationIcons.settings,'duel-options-button')}</div></section></div>`);
 
  if(m?.type===M.SELECT_CHAIN&&m.player===0&&m!==chainBuzzed&&offerChain(m)){chainBuzzed=m;juice.buzz(25)}
@@ -2686,8 +2703,8 @@ function patchHand(cue){
  if(cue.to?.location!==L.HAND)return;
  const hand=row(cue.to);if(!hand)return;
  const img=document.createElement('img');img.alt='';img.src=cue.to.controller===0&&cue.code?image(cue.code):backFor(cue.to.controller);
- if(cue.to.controller!==0)return void hand.append(img);
- const slot=document.createElement('button');slot.type='button';slot.tabIndex=-1;slot.setAttribute('aria-hidden','true');slot.append(img);hand.append(slot);
+ if(cue.to.controller!==0){img.className='hand-temp';return void hand.append(img)}
+ const slot=document.createElement('button');slot.className='hand-temp';slot.type='button';slot.tabIndex=-1;slot.setAttribute('aria-hidden','true');slot.append(img);hand.append(slot);
 }
 function showMovedCard(cue){const z=cueZone(cue.to);if(z){const old=z.querySelector('img');old?.remove();const img=document.createElement('img');img.src=(cue.to.position&5)&&cue.code?image(cue.code):backFor(cue.to.controller,cue.to.location,cue.to.sequence);z.prepend(img);z.classList.remove('empty');z.classList.toggle('defense',cue.to.location===L.MZONE&&!!(cue.to.position&12))}}
 
@@ -2947,6 +2964,7 @@ async function sendBehaviourReport(){
 }
 
 function ensureFusionCue(owner,before,after){
+ if(owner?.turned)return;  // the board turned around (hotseat-duel.js): the two snapshots are of different sides
  const oldPlayer=before?.players?.[0],newPlayer=after?.players?.[0];
  if(!oldPlayer||!newPlayer||Number(newPlayer.extra)>=Number(oldPlayer.extra))return;
  const oldMonsters=new Set(oldPlayer.monsters.filter(Boolean).map(c=>`${c.sequence}:${c.code}`));
@@ -3829,7 +3847,7 @@ async function boot(){try{
 
  if(SB_MODE){await openDuelBets();clearRetry();window.shadowTest={command,state:()=>state,engine:()=>engine,screen:()=>screen,go,duelBets:()=>duelBets,respond};return}
  screen='title';render();await notices();document.dispatchEvent(new CustomEvent('game-startup-ready',{detail:{newDevice:Object.keys(saved).length===0}}));if(!new URLSearchParams(location.search).has('desktop')&&uploadAllowed('backup'))cloudStartup(Object.keys(saved).length===0);firefoxNotice();soundNotice(soundCheck);if(new URLSearchParams(location.search).has('desktop')){if(new URLSearchParams(location.search).get('mode')==='cpu')await openCPU();else await openTag();}
- if(uploadAllowed('progress'))startDeviceSync();clearRetry();bootFinished();void modStartup();{const scenario=modTestScenario();if(scenario)void startTestDuel(scenario)}
+ if(uploadAllowed('progress'))startDeviceSync();clearRetry();bootFinished();void modStartup();{const scenario=modTestScenario();if(scenario)void startTestDuel(scenario);setTestDuelStarter(restartTestDuel)}
 
  window.shadowTest={cloudSyncAsk,command,state:()=>state,collector:()=>tagUI?.isCollector?tagUI:null,engine:()=>engine,screen:()=>screen,go,startDuel,respond};
 
