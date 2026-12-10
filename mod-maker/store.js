@@ -101,6 +101,22 @@ export const mimeOf=path=>({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',w
 // and list entries equal to it, object keys, and "<key>:<n>" / "<what>:<key>" forms (loadout relics "aria:2", conditions
 // "won_as:aria"). Names and texts are left alone. Returns how many places changed.
 const TEXT_KEYS=new Set(['name','description','desc','text','title','label','hint','flavor','changelog']);
+// A mod deck's name is used by opponents (characters.json opponent.decks) and by Run rules (run.json duels.*.decks).
+// Renaming keeps both in step; both deck screens use these (UX pass, Dec 10).
+export function deckUsers(name){
+ const out=[];
+ for(const c of project.files['characters.json']?.add||[])(c.opponent?.decks||[]).forEach((d,i)=>{if(d===name)out.push(`${c.name||c.key} · Tier ${i+1}`)});
+ for(const [duel,r] of Object.entries(project.files['run.json']?.duels||{}))if(Object.values(r?.decks||{}).includes(name))out.push(`Run rules · duel ${duel}`);
+ return out;
+}
+export function renameDeck(old,next){
+ const from=`decks/${old}.ydk`,to=`decks/${next}.ydk`;
+ if(!next||next===old||project.text[from]==null||project.text[to]!=null)return false;
+ project.text[to]=project.text[from];delete project.text[from];
+ for(const c of project.files['characters.json']?.add||[])if(c.opponent?.decks)c.opponent.decks=c.opponent.decks.map(d=>d===old?next:d);
+ for(const r of Object.values(project.files['run.json']?.duels||{}))if(r?.decks)for(const k in r.decks)if(r.decks[k]===old)r.decks[k]=next;
+ return true;
+}
 export function followKey(old,next,{skip=null}={}){
  if(!old||!next||old===next)return 0;let n=0;
  const swap=x=>{if(x===old)return next;if(typeof x!=='string')return x;
