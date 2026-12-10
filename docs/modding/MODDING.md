@@ -135,6 +135,12 @@ Every JSON file a mod ships uses the same shape:
   Attribute), `{"k": "normal"}` (any Normal Monster), `{"k": "low"}` (Level 4 or lower) or `{"k": "high"}` (Level 5 or
   higher). At least 2. "Polymerization" and other Fusion Spells then Fusion Summon it, and the card text starts with
   them (`"Koumori Dragon" + 1 Dragon monster`). The Mod Maker's "Fusion Materials" box on a Fusion Monster sets these.
+- **When Chain sometimes asks:** `"chain_ask": ["summon", "attack"]` makes the game's Chain sometimes setting ask
+  about this card at those moments only (when it can really be activated): `any` (whenever possible), `summon`,
+  `attack`, `damage_step`, `chain` (in answer to a chain), `before_battle` (end of the opponent's Main Phase 1),
+  `battle_start`, `draw_phase`, `standby`, `end_phase`, `set`, `destroyed`, `to_grave`, `damage`, `recover`, `draw`,
+  `position`. `"chain_ask_turn": "mine"` or `"theirs"` limits them to one player's turns. Without `chain_ask` the
+  game's own rules decide; Chain always and No chain are not changed. The Mod Maker's card screen sets these.
 - **Ritual Spells:** a `Spell Card` with `race` `Ritual` names the Ritual Monster it summons in `ritual_for` (its ID);
   the player Tributes monsters whose Levels add up to that monster's Level. Its effect blocks happen right after the
   Ritual Summon. In the Mod Maker, a Ritual Monster's "Ritual Spell" box makes one for it or picks one of the mod's.
