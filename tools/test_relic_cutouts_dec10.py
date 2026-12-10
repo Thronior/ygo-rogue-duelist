@@ -20,7 +20,13 @@ DEDS={'spring_growth':'Spring Growth.png','bounty_list':'Bounty List.png','solem
  'amazoness_hunters':'Amazoness Hunters.png','cursed_mulligans_offer':"Mulligan's Offer.png",'cursed_spell_sanctuary':'Spell Sanctuary.png',
  'cursed_anime_rule_3':'Anime Rule #3.png','cursed_sands_of_time':'Sands of Time.png','guardians_armory':"Guardian's Armory.png",
  'gadget_gadget':'Gadget Gadget.png','gold_sarcophagus':"Pharaoh's Hoard.png",'bedrock':'Bedrock.png','cursed_set_it_up':'Set It Up.png',
- 'cold_blood':'Cold Blood.png'}
+ 'cold_blood':'Cold Blood.png',
+ # Relics whose custom art Deds' cut of their card replaces (the user, Dec 10: "Use Deds' versions"); not where another
+ # relic already shows that cut (Treasure Map, Travel Satchel, Scapegoat Pasture, Fusion Fever, Amazoness Standard, Gale Orb, Invincible).
+ 'cursed_collectors_burden':"Collector's Burden.png",'cursed_wounded_merchant':'Wounded Merchant.png','attribute_dark':'Dark Transplant.png',
+ 'halo':'Silver Halo.png','fossil':'Amber Fossil.png','cursed_brittle_armor':'Brittle Armor.png','desperate':"Underdog's Banner.png",
+ 'anime_rule':'Anime Rule 1.png','gear':'Ancient Gear.png','token_defender':'Token Defender.png','tide':'Tide Orb.png',
+ 'sacrifice_the_weak':'Sacrifice the Weak.png','dragon':'Dragon Crest.png','traps_no_more':'Traps No More.png'}
 custom=json.loads((ROOT/'data/relic-custom-art.json').read_text(encoding='utf8'))
 checks=0
 for key,name in DEDS.items():
@@ -32,6 +38,8 @@ for key,name in DEDS.items():
     assert all(alpha.getpixel(p)==0 for p in [(0,0),(499,0),(0,499),(499,499)]),f'{name}: corners are not transparent (not a cutout)'
     assert alpha.getbbox(),f'{name}: empty image'
     checks+=4
+# No two relics show the same cutout file.
+vals=[custom[k] for k in DEDS];assert len(vals)==len(set(vals)),'two relics share a cutout'
 # Every custom relic art file the game names exists (the build reads data/relic-custom-art.json).
 for key,name in custom.items():
     assert (ROOT/'assets/relics'/name).is_file(),f'{key}: missing {name}'
