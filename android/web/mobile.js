@@ -4690,7 +4690,7 @@ const padControl=installGamepad({
  shopButton:name=>[...app.querySelectorAll({buy:'[data-do="buy-selected"]',reroll:'[data-do="shop-reroll"]',next:'.shop-next[data-do="routes"]',deck:'[data-do="draft"]'}[name])].find(padUsable)||null,
  autoPress:el=>screen==='characters'&&el.matches('.roster .portrait')&&!el.classList.contains('selected'),
  cursorClass:el=>el.matches('.roster .portrait')?'pad-cursor-pointer':el.matches('.save-slot')?'pad-cursor-center':'',
- cursorAnchor:el=>el.matches('.save-slot')?el.querySelector('.slot-portrait'):null,
+ cursorAnchor:el=>el.matches('.save-slot')?el.querySelector('.slot-portrait'):el.matches('.reward.has-relic-chip')?el.querySelector('span'):null,
  jump:dir=>screen!=='characters'?null:dir>0?[...app.querySelectorAll('[data-do="choose-variant"]')].filter(padUsable).sort((a,b)=>b.classList.contains('active')-a.classList.contains('active'))[0]||null:app.querySelector('.roster .portrait.selected'),
  confirmJump:el=>screen==='characters'&&el.matches('.roster .portrait')?[...app.querySelectorAll('[data-do="new"]')].find(padUsable)||null:null,
  aButton:top=>top?.matches('.pack-theatre.all-revealed')?[...top.querySelectorAll('.pack-next')].find(padUsable)||null:null,

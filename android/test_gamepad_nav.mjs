@@ -1,6 +1,6 @@
 // Controller D-pad rules (2026-12-10): which control a direction leads to. Pure geometry, no page needed.
 import assert from 'node:assert/strict';
-import {nearest,rowWrap,hiddenBy} from './web/gamepad.js';
+import {nearest,rowWrap,hiddenBy,outermost} from './web/gamepad.js';
 const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height,x:left,y:top});
 const item=(el,...box)=>({el,r:rect(...box)});
 
@@ -73,4 +73,18 @@ const item=(el,...box)=>({el,r:rect(...box)});
  assert.equal(hiddenBy(card,rect(530,709,104,151),new Map(),rectOf),scroller,'two pixels are not a sliver');
  assert.equal(hiddenBy(loose,rect(10,2000,50,50),new Map(),rectOf),null,'the page itself scrolls into view');
 }
-console.log('PASS controller D-pad: straight lines, wide rows, row ends, reading order, scrolled-out targets');
+// A relic inside an opponent's SHOP BOOST row is its own stop: Right from the row reaches it, Left returns, and the
+// rows above and below still lead to the row first (player report, 2026-12-10: the relic could no longer be opened).
+{
+ const fake=(cls,parent=null)=>({cls,parentElement:parent,matches:sel=>sel.split(',').some(s=>s.trim()==='.'+cls)});
+ const scope=fake('page'),row=fake('reward',scope),chip=fake('route-relic-chip',row),art=fake('product-art',scope),lock=fake('relic-lock',art);
+ assert.deepEqual(outermost([row,chip,art,lock],scope).map(el=>el.cls),['reward','route-relic-chip','product-art'],'the relic chip stays, a shop item is still one stop');
+ const boost=item('boost',317,404,390,50),relic=item('relic',657,404,50,50),pack=item('pack',317,460,390,50),start=item('start',317,578,390,40);
+ const inside=x=>({...x,kin:true});
+ assert.equal(nearest(boost.r,[inside(relic),pack,start],1,0),'relic','Right from the row');
+ assert.equal(nearest(relic.r,[inside(boost),pack,start],-1,0),'boost','Left from the relic');
+ assert.equal(nearest(pack.r,[boost,relic,start],0,-1),'boost','Up from the row below goes to the row, not the relic');
+ assert.equal(nearest(boost.r,[inside(relic),pack,start],0,1),'pack','Down from the row');
+ assert.equal(nearest(relic.r,[inside(boost),pack,start],0,1),'pack','Down from the relic');
+}
+console.log('PASS controller D-pad: straight lines, wide rows, row ends, reading order, scrolled-out targets, a stop inside another');

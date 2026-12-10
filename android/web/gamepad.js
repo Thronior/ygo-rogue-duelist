@@ -7,6 +7,9 @@ const A=0,BTN_B=1,X=2,Y=3,LB=4,RB=5,LT=6,RT=7,SELECT=8,START=9,UP=12,DOWN=13,LEF
 const SONY=/054c|sony|dualshock|dualsense|wireless controller/i;
 const SONY_ORDER=[1,2,0,3,4,5,6,7,8,9,10,11];
 const TARGETS='button,a[href],input,select,textarea,summary,[role="button"],[data-do],[data-inspect],[data-pick],[data-shop-item],[data-zone],[data-hand],[data-preview],[data-pile],[data-reveal],[data-tag],[data-relic],[data-enemy-relic],[data-curse],[data-pack],[tabindex]:not([tabindex="-1"])';
+// A stop of its own inside a larger one: the relic on an opponent's SHOP BOOST row. Since v0.2.56 the row is a target too
+// (it opens the category's card list) and swallowed the relic, which the controller could no longer open (player report, 2026-12-10).
+const NESTED='.route-relic-chip';
 // A tile drawn as a label around a hidden radio or checkbox (Cosmetics: Duel Looks, card sleeves) had no target at all.
 const LABELS='label:has(input[type="radio"]),label:has(input[type="checkbox"])';
 // Where a new window never starts: its Close button and the header's corner buttons.
@@ -62,8 +65,11 @@ function candidates(held=null){
  const all=[...found].filter(el=>el!==scope&&!el.closest('.pad-cursor')&&(top||!el.closest('dialog'))&&(el.tagName!=='LABEL'||hiddenInput(el)));
  // Outermost usable target wins (a card button holding its own image and badges is one stop);
  // a target inside one that ignores clicks (the shopkeeper's hit area) stands on its own.
- const shown=all.filter(visible),set=new Set(shown);
- return shown.filter(el=>{for(let p=el.parentElement;p&&p!==scope;p=p.parentElement)if(set.has(p))return false;return true});
+ return outermost(all.filter(visible),scope);
+}
+export function outermost(shown,scope){
+ const set=new Set(shown);
+ return shown.filter(el=>{if(el.matches(NESTED))return true;for(let p=el.parentElement;p&&p!==scope;p=p.parentElement)if(set.has(p))return false;return true});
 }
 
 // A label is a target only while its own radio or checkbox can't be pointed at.
@@ -95,7 +101,7 @@ export function nearest(from,list,dx,dy,cone=CONE){
   const overlap=dx?Math.min(r.bottom,from.bottom)-Math.max(r.top,from.top):Math.min(r.right,from.right)-Math.max(r.left,from.left);
   const edge=dx?(dx>0?r.left-from.right:from.left-r.right):(dy>0?r.top-from.bottom:from.top-r.bottom);
   // A target lying mostly over the selection is not "next to" it, unless the two are siblings (kin): stacked packs and a
-  // crowded hand overlap by more than half, and every other one was skipped.
+  // crowded hand overlap by more than half, and every other one was skipped. A stop inside the selection, or the one around it, is kin too.
   const stacked=kin&&overlap>0&&edge<0;
   if(along<=1||!stacked&&edge<-Math.min(dx?r.width:r.height,dx?from.width:from.height)/2)continue;
   const drift=Math.abs(vx*dy-vy*dx),side=overlap>0?Math.max((dx?r.top:r.left)-(dx?f.y:f.x),(dx?f.y:f.x)-(dx?r.bottom:r.right),0):drift;
@@ -117,7 +123,7 @@ export function rowWrap(el,list,dx){
 export function installGamepad({screen=()=>'',phaseButton=()=>null,options=()=>false,chainStep=()=>{},shopButton=()=>null,carousel=()=>null,autoPress=()=>false,cursorClass=()=>'',cursorAnchor=()=>null,jump=()=>null,settingsButton=()=>null,confirmJump=()=>null,aButton=()=>null,toggleDetails=()=>false,legend=()=>null,snap=()=>null,confirm=()=>null,steer=()=>null,covers=()=>[],startButton=()=>null,hold=()=>null,screenBack=()=>{},inspect=()=>false,back=()=>false,enabled=()=>true,home=()=>null,tabs=()=>false,page=()=>false}={}){
  if(!navigator.getGamepads)return ()=>{};
  const memory=new WeakMap();
- let menuCache=null,menuOff=false,picker=null;
+ let menuCache=null,menuOff=false,picker=null,lateHome=null;
  let raf=0,scroller=null,snapKey=null,snapIdle=true,lastPop=null,padType='xinput',legendBox=null,legendKey='',cursorKind='',menuMode=false,focus=null,lastSig='',lastWhere='',lastRect=null,cursor=null,prev=new Array(16).fill(false),heldDir=null,repeatAt=0,active=false,frame=0,holdTimer=0;
  const rest=new Map();
  // hold(): a control that covers the page and takes every input until it goes away; an open dialog over it wins.
@@ -197,6 +203,10 @@ export function installGamepad({screen=()=>'',phaseButton=()=>null,options=()=>f
   // screen started on whatever was nearest to the old selection (2026-12-10).
   const wanted=top&&top===picker?null:home(top),start=wanted&&(list.includes(wanted)?wanted:list.find(el=>el.contains(wanted)));
   const pick=start||list.find(el=>el.matches(PREFERRED))||list.find(el=>!el.matches(CORNER))||list[0];
+  // The start spot can still be hidden (the opponents' reveal covers Start duel for two seconds): the selection moves
+  // there once it shows, unless the player has pressed something in the meantime (apply; the press that opened the
+  // screen is in the same frame and does not count).
+  lateHome=start?null:{where:whereNow(),since:frame,until:frame+360};
   setFocus(pick,{scroll:false});
   const r=pick.getBoundingClientRect();if(hiddenBy(pick,r)||r.bottom<0||r.top>innerHeight)pick.scrollIntoView({block:'center',inline:'nearest'});
  }
@@ -213,7 +223,7 @@ export function installGamepad({screen=()=>'',phaseButton=()=>null,options=()=>f
   // from outside, Down from the deck leapt onto a Collection card far below the screen (2026-12-10).
   const clips=new Map(),rects=new Map(),rectOf=c=>{let r=rects.get(c);if(!r)rects.set(c,r=c.getBoundingClientRect());return r},own=new Set();
   for(let c=clipper(focus,clips);c;c=clipper(c,clips))own.add(c);
-  const all=candidates(held()),from=focus.getBoundingClientRect(),list=all.filter(el=>el!==focus&&(!inPop||pop.contains(el))).map(el=>({el,r:el.getBoundingClientRect(),kin:el.parentElement===focus.parentElement})).filter(({el,r})=>{if(under(el,r))return false;const c=hiddenBy(el,r,clips,rectOf);return !c||own.has(c)});
+  const all=candidates(held()),from=focus.getBoundingClientRect(),list=all.filter(el=>el!==focus&&(!inPop||pop.contains(el))).map(el=>({el,r:el.getBoundingClientRect(),kin:el.parentElement===focus.parentElement||el.contains(focus)||focus.contains(el)})).filter(({el,r})=>{if(under(el,r))return false;const c=hiddenBy(el,r,clips,rectOf);return !c||own.has(c)});
   // A screen can fix where a direction leads (down from the duel phase buttons goes to your own side).
   let next=(!inPop&&steer(focus,dx,dy,from))||nearest(from,list,dx,dy);
   if(!next){const wrap=rowWrap(focus,all,dx);if(wrap&&list.some(item=>item.el===wrap))next=wrap}
@@ -344,6 +354,10 @@ export function installGamepad({screen=()=>'',phaseButton=()=>null,options=()=>f
   const check=++frame%6===0||any,stale=focus&&(!focus.isConnected||check&&!inScope(focus));
   if(stale||!focus&&check)reacquire();
   else if(check)place();
+  if(lateHome&&check){
+   if(frame>lateHome.since&&(dir||downs.some(Boolean))||frame>lateHome.until||whereNow()!==lateHome.where)lateHome=null;
+   else{const top=layer(),wanted=top&&top===picker?null:home(top);if(wanted&&visible(wanted)){const list=candidates(held()),start=list.includes(wanted)?wanted:list.find(el=>el.contains(wanted));lateHome=null;if(start&&start!==focus)setFocus(start,{scroll:false})}}
+  }
   if(check){
    // A new prompt (chain, zone or target pick), or choices appearing where there were none, moves the selection onto a choice once.
    // Read-only windows (inspection, piles, log) report the prompt with no element, so closing them leaves the cursor alone.
