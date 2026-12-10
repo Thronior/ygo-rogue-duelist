@@ -4,8 +4,9 @@
   "useTabs": false,
   "semi": true,
   "singleQuote": true,
-  "trailingComma": "es5",
-  "arrowParens": "always",
+  "trailingComma": "none",
+  "arrowParens": "avoid",
   "bracketSpacing": true,
-  "endOfLine": "auto"
+  "endOfLine": "auto",
+  "overrides": [{ "files": "*.html", "options": { "htmlWhitespaceSensitivity": "strict" } }]
 }

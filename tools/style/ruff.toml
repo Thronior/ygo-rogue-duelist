@@ -3,6 +3,6 @@ line-length = 120
 target-version = "py311"
 
 [format]
-quote-style = "double"
+quote-style = "preserve"
 indent-style = "space"
 line-ending = "auto"

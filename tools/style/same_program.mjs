@@ -8,6 +8,7 @@
 // Exit code 1 if any file differs or fails to parse.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transformSync } from 'esbuild';
@@ -19,9 +20,14 @@ function parseArguments(argv) {
   const options = { base: 'HEAD', files: [] };
   for (let index = 0; index < argv.length; index++) {
     if (argv[index] === '--base') options.base = argv[++index];
+    else if (argv[index] === '--files-from') options.files.push(...readList(argv[++index]));
     else options.files.push(argv[index]);
   }
   return options;
+}
+
+function readList(listFile) {
+  return fs.readFileSync(listFile, 'utf8').split(/\r?\n/).filter(Boolean);
 }
 
 function repoPath(file) {
@@ -57,7 +63,9 @@ function checkScriptOrStyle(base, file) {
 function checkPython(base, files) {
   if (!files.length) return 0;
   const python = path.join(STYLE_DIR, '.venv', 'Scripts', 'python.exe');
-  const result = spawnSync(python, [path.join(STYLE_DIR, 'same_program.py'), '--base', base, ...files], {
+  const listFile = path.join(os.tmpdir(), `same-program-${process.pid}.txt`);
+  fs.writeFileSync(listFile, files.join('\n'));
+  const result = spawnSync(python, [path.join(STYLE_DIR, 'same_program.py'), '--base', base, '--files-from', listFile], {
     cwd: REPO_ROOT,
     stdio: 'inherit',
   });

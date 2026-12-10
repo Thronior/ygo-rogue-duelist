@@ -63,7 +63,8 @@ From Clean Code, applied where it helps and never at the cost of section 1:
 ## 4. JavaScript (`android/web/`, `multiplayer/`, `tools/*.mjs`)
 
 - Formatted with Prettier (settings in `tools/style/.prettierrc.json`): 2-space indent, 120 columns, single quotes,
-  semicolons, trailing commas where ES2017 allows, `(x) => ...` arrow parentheses.
+  semicolons, no trailing commas, `x => ...` without parentheses for one parameter (the code's existing
+  habits, so diffs and source-reading tests change as little as possible).
 - One statement per line. Braces on every multi-line `if`/`for`; a one-line guard `if (!card) return;` is fine.
 - `const` by default, `let` when reassigned, never `var` in new code.
 - ES modules: named exports, imports sorted by path at the top. Keep every existing export name; when code moves to
@@ -75,7 +76,7 @@ From Clean Code, applied where it helps and never at the cost of section 1:
 ## 5. Python (root campaign modules, `tools/*.py`)
 
 - PEP 8, formatted with Ruff's formatter (settings in `tools/style/ruff.toml`): 4-space indent, 120 columns,
-  double quotes as Ruff writes them.
+  quotes left as written.
 - `snake_case` functions and variables, `UPPER_CASE` constants, `PascalCase` classes.
 - Type hints on new and touched public functions where they help reading; not required for old code.
 - Docstrings on public functions that a mod or another module calls: one line on what it returns or does.

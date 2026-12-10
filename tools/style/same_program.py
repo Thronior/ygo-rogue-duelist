@@ -38,8 +38,12 @@ def normalized_tree(source: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="HEAD")
-    parser.add_argument("files", nargs="+", type=pathlib.Path)
+    parser.add_argument("--files-from", type=pathlib.Path)
+    parser.add_argument("files", nargs="*", type=pathlib.Path)
     arguments = parser.parse_args()
+    if arguments.files_from:
+        listed = arguments.files_from.read_text(encoding="utf-8").splitlines()
+        arguments.files += [pathlib.Path(line) for line in listed if line]
     failures = 0
     for file in arguments.files:
         try:
