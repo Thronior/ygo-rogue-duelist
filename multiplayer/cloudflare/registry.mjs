@@ -39,7 +39,14 @@ export function tagListing(b,place=''){
 // had gone. The room hub reports the host's last socket closing (hub.mjs, action hostAway); a started room whose host
 // has been away HOST_AWAY_HIDE leaves the list, and comes back when the host reconnects (hostBack). Direct joins with
 // the code are unchanged.
-export const HOST_AWAY_HIDE=300000;
+// Dead rooms (user, 2026-12-10: "make sure that inactive rooms where the players are disconnected don't show on the room
+// list anymore"): every listed room, started or not, leaves the list once its host has had no live hub connection for
+// ROOM_AWAY_HIDE, and a new room counts as away from the moment it is made until the host's first hub connect, so a
+// host that never got there drops off too. 90 s outlasts a network switch or a short screen-off (hub-socket.js retries
+// at most every 30 s, ~37 s with jitter), and a dead room is gone within a minute and a half. Hiding is all it does:
+// the room, its seats and its Tag save data stay, joins with the code work as before, and the host's next connect lists
+// it again. HOST_AWAY_HIDE is the old name.
+export const ROOM_AWAY_HIDE=90000,HOST_AWAY_HIDE=ROOM_AWAY_HIDE;
 export const SEAT_IN_RUN="Player 2's seat in this run belongs to the device that joined it. Rejoin from that device, or ask the host to open a new room.";
 export class Registry {
  constructor({saved={},clock=()=>Date.now(),save=async()=>{},ice=async()=>[],presence=async()=>true,seatOnline=async()=>true}={}){
@@ -64,8 +71,8 @@ export class Registry {
  async watchTicket(code,r){if(!r.watch){r.watch=token();await this.save()}return {code,spectate:true,watch:r.watch,started:!!r.started}}
  async save(){const data={};for(const [code,r]of this.rooms)data[code]={...(r.listing?{listing:r.listing,created:r.created}:{}),...(r.watch?{watch:r.watch}:{}),...(r.hostAway?{hostAway:r.hostAway}:{}),tokens:r.tokens,joinedAt:r.joinedAt||0,joinId:r.joinId||null,generation:r.generation,touched:r.touched,started:r.started,relay:!!r.relay,queues:r.queues,seq:r.seq};await this.saveState(data);this.lastSave=this.clock()}
  // The host's last hub socket closed at `at` (hub.mjs) / the host connected again (worker.mjs /v3/hub sets hostSeen in
- // memory, then hostBack). A report older than the host's latest connect is late and ignored. Only started rooms matter.
- async hostAway(code,at){const r=this.rooms.get(String(code||''));if(!r?.started||r.hostAway||(r.hostSeen&&Number.isFinite(at)&&r.hostSeen>=at))return;r.hostAway=this.clock();await this.save()}
+ // memory, then hostBack). A report older than the host's latest connect is late and ignored. Every room counts (Dec 10).
+ async hostAway(code,at){const r=this.rooms.get(String(code||''));if(!r||r.hostAway||(r.hostSeen&&Number.isFinite(at)&&r.hostSeen>=at))return;r.hostAway=this.clock();await this.save()}
  async hostBack(code){const r=this.rooms.get(String(code||''));if(!r?.hostAway)return;delete r.hostAway;await this.save()}
  async request(action,b,auth='',address='unknown',place=''){
   const now=this.clock();for(const [code,r]of this.rooms)if(now-r.touched>=86400000)this.rooms.delete(code);
@@ -79,14 +86,14 @@ export class Registry {
    // A client that can spectate (watch:true) also sees full rooms, marked watch, after the open ones. A started room
    // with a free seat stays hidden, as before.
    const version=listVersion(b.version),here=parsePlace(place),rooms=[],spectating=b.watch===true;
-   for(const [code,r]of this.rooms){const l=r.listing;if(!l||l.version!==version)continue;if(r.started&&r.hostAway&&now-r.hostAway>=HOST_AWAY_HIDE)continue;const full=!!r.tokens[1];if(full?!spectating:r.started)continue;rooms.push({code,name:l.name,character:l.character,level:l.level,...(l.easy?{easy:true}:{}),...(full?{watch:true}:{}),ping:estimatePing(here,parsePlace(l.place)),at:r.created||0})}
+   for(const [code,r]of this.rooms){const l=r.listing;if(!l||l.version!==version)continue;if(r.hostAway&&now-r.hostAway>=ROOM_AWAY_HIDE)continue;const full=!!r.tokens[1];if(full?!spectating:r.started)continue;rooms.push({code,name:l.name,character:l.character,level:l.level,...(l.easy?{easy:true}:{}),...(full?{watch:true}:{}),ping:estimatePing(here,parsePlace(l.place)),at:r.created||0})}
    return {rooms:rooms.sort((a,b)=>(a.watch?1:0)-(b.watch?1:0)||b.at-a.at).slice(0,LIST_LIMIT).map(({at,...room})=>room)};
   }
   // No room limit (user, 2026-11-17): rooms left empty for EMPTY_ROOM_MS are deleted instead (pruneEmpty).
   if(action==='create'){
    const iceServers=await this.ice();let code;do{code=random(5)}while(this.rooms.has(code));const secret=token();
    const listing=tagListing(b,place);
-   this.rooms.set(code,{...(listing?{listing,created:now}:{}),tokens:[secret,null],generation:0,queues:[[],[]],seq:0,touched:now,started:false});await this.save();
+   this.rooms.set(code,{...(listing?{listing,created:now}:{}),hostAway:now,tokens:[secret,null],generation:0,queues:[[],[]],seq:0,touched:now,started:false});await this.save();
    return {code,token:secret,seat:0,protocol:1,generation:0,started:false,iceServers};
   }
   const code=String(b.code||'').toUpperCase(),r=this.rooms.get(code);if(!r)throw Error('Room not found or expired.');

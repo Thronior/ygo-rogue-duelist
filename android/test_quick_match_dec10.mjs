@@ -64,6 +64,16 @@ const until=async(test,ms=3000)=>{const end=Date.now()+ms;while(!test()){if(Date
  await until(()=>b.qm.state==='searching'||b.qm.state==='connecting'||b.qm.state==='reconnecting');
  a.qm.cancel();b.qm.cancel();
 }
+{ // Dead rooms (Dec 10): a joiner whose host never shows up in the room leaves it and searches again; one whose host
+  // turns up in time stays.
+ const {player}=world(),a=player(),b=player({},{hostHere:()=>false});
+ a.qm.start();await until(()=>a.qm.state==='searching');b.qm.start();
+ await until(()=>a.qm.state==='done'&&b.left===1&&b.qm.state==='searching');assert.deepEqual(b.joined,['ABCDE']);
+ assert.equal(b.qm.status,'The other player left. Searching again…');b.qm.cancel();
+ let seen=false;const c=player(),d=player({},{hostHere:()=>seen});setTimeout(()=>{seen=true},80);
+ c.qm.start();await until(()=>c.qm.state==='searching');d.qm.start();
+ await until(()=>d.qm.state==='done');assert.equal(d.left,0,'the host arrived inside the wait: the joiner stays');
+}
 { // 2v2 Draft: four players, one host and three joiners; Starter relics only when everyone ticked them.
  const {player}=world('draft'),p=[player({size:4,starterRelics:true}),player({size:4,starterRelics:true}),player({size:4}),player({size:4,starterRelics:true})];
  for(const x of p){x.qm.start();await until(()=>['searching','found','hosting','done'].includes(x.qm.state))}

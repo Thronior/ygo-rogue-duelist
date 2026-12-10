@@ -13,6 +13,8 @@
 //
 // The screen gives a driver: endpoint(), ticket() (what the queue matches on), host(settings,players) -> room code,
 // join(code,players), arrived() (everyone is in the hosted room), abandon() (leave a hosted room nobody came to),
+// optionally hostHere() (a joiner sees the host live in the room; dead rooms, Dec 10: a joiner whose host never shows up
+// within ARRIVE_WAIT leaves the room with abandon() and searches again instead of waiting in a dead lobby),
 // nameOf(player), portrait(player), dialog(title,html) and attr (the screen's action attribute: Cancel sends "quick-cancel", Search again
 // "quick").
 export const QUEUE_MAX=600000,SLOW_NOTE=60000,ARRIVE_WAIT=45000,FOUND_PAUSE=1500;
@@ -134,21 +136,24 @@ export class QuickMatch {
    try{this.ignoreClose=true;await this.join(String(v.code),this.players)}catch(error){this.ignoreClose=false;if(this.state!=='joining')return;
     if(++this.joinTries>=JOIN_TRIES){this.stop(error?.message||'The room could not be joined. Try again.');return}
     this.state='reconnecting';this.players=null;this.open();this.say('The room could not be joined. Searching again…');this.retryTimer=setTimeout(()=>{if(this.state==='reconnecting')void this.connect()},2000);return}
-   this.ignoreClose=false;this.finish('done');this.closeWindow();
+   this.ignoreClose=false;
+   if(this.hostHere){this.hostedCode=String(v.code);this.state='arriving';return this.awaitArrival(this.hostHere,'The other player left. Searching again…')}
+   this.finish('done');this.closeWindow();
   }
  }
  // The host waits up to ARRIVE_WAIT for everyone to reach the room (local checks, no requests). If someone never comes
  // (their link died with the code on the way), the room is left and the search goes on.
- async awaitArrival(){
+ // A joiner with hostHere() waits the same way for the host.
+ async awaitArrival(here=this.arrived,why='Nobody came to the room. Searching again…'){
   const until=Date.now()+this.arriveWait;
   while(this.state==='arriving'){
-   if(this.arrived?.()){this.finish('done');this.closeWindow();return}
+   if(here?.()){this.finish('done');this.closeWindow();return}
    if(Date.now()>=until)break;
    await sleep(Math.min(1000,this.arriveWait/4));
   }
   if(this.state!=='arriving')return;
   await this.leaveRoom();if(this.state!=='arriving')return;
-  this.state='connecting';this.players=null;this.open();this.say('Nobody came to the room. Searching again…');void this.connect();
+  this.state='connecting';this.players=null;this.open();this.say(why);void this.connect();
  }
  async leaveRoom(){this.ignoreClose=true;try{await this.abandon?.()}catch{}finally{this.ignoreClose=false;this.hostedCode=null}}
 }

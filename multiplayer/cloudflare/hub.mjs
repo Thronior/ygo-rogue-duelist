@@ -343,7 +343,11 @@ export class MatchHub extends Hub {
   }else return;
   await this.save();await this.arm();this.presence();
  }
- async drop(seat){const m=this.meta;if(!m||m.offlineAt[seat]!==null)return;this.settle();m.offlineAt[seat]=Date.now();await this.save();await this.arm();this.presence()}
+ async drop(seat){const m=this.meta;if(!m||m.offlineAt[seat]!==null)return;this.settle();m.offlineAt[seat]=Date.now();await this.save();await this.arm();this.presence();if(seatList(this.size()).every(x=>!this.online(x)))this.reportAway(m.offlineAt[seat])}
+ // Every seat has left (user, 2026-12-10: dead rooms leave the room list). One request to the registry per room that
+ // empties, not waited on and not retried: a lost one only keeps the room listed, as before. collector.mjs hubReport.
+ reportAway(at){const m=this.meta,binding=m?.kind==='draft'?this.env?.DRAFT:this.env?.COLLECTOR;if(!binding)return;
+  const sent=binding.get(binding.idFromName(m.kind==='draft'?'draft-v1':'collectors-v1')).fetch('https://internal/hub-report',{method:'POST',headers:{'X-Hub-Report':'1'},body:JSON.stringify({type:'away',code:m.code,at})}).catch(()=>{});this.ctx.waitUntil?.(sent)}
  async webSocketClose(ws){const attachment=ws.deserializeAttachment();try{ws.close(1000,'Connection closed')}catch{}if(attachment?.watch||attachment?.replaced||!this.meta||this.online(attachment.seat))return;await this.drop(attachment.seat)}
  async webSocketMessage(ws,message){
   const attachment=ws.deserializeAttachment();if(attachment?.replaced)return;const seat=attachment.seat;
