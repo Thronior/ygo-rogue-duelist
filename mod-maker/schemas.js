@@ -277,11 +277,21 @@ export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
   {key:'packs',show:c=>c.type!=='Token',type:'custom',render:(c,rerender)=>cardPacksField(c,rerender,changed)},
   {key:'decks',show:c=>c.type!=='Token',label:'In opponent decks',icon:'deck',type:'list',itemLabel:'Deck',addLabel:'Put it in a deck',fields:[{key:'deck',label:'Deck',type:'select',options:decks},{key:'copies',label:'Copies',type:'number',min:1,max:3},{key:'section',label:'Section',type:'select',empty:'Main Deck',options:[['extra','Extra Deck (Fusion Monsters only)']]}],title:d=>d.deck?`${deckLabel(d.deck)} × ${d.copies||1}${d.section==='extra'?' (Extra Deck)':''}`:'Deck',copy:false},openingField],
 });
-export const CHANGE_FIELDS=(base,id)=>[
+// A changed game card's "Only the artwork" (Discord, Dec 10: an uploaded picture replaced the whole card; "will add an
+// option for just changing the card artwork"): the art is kept in the Maker (cards/art-source/<id>), and the card's
+// picture, cards/art/<id>.jpg, is its own picture with that art in the art box (card-studio.js storeChangedArt, through
+// onArt). A changed card uses one or the other: each field hides while the other one holds a picture.
+const artOnly=id=>project.assets[`cards/art/${id}.jpg`]?.artOnly;
+const cardArtOnly=(id,onArt)=>({key:'_artonly',label:'Only the artwork',type:'asset',kind:'image',own:true,fixed:()=>artSourcePath(id)||ART_SOURCE(id)[0],
+ show:()=>!!artSourcePath(id)||!['jpg','png'].some(x=>project.assets[`cards/art/${id}.${x}`]),
+ suggest:(o,f,ext)=>`cards/art-source/${id}.${ext==='png'?'png':'jpg'}`,uploaded:(o,path)=>{for(const p of ART_SOURCE(id))if(p!==path)delete project.assets[p];onArt?.()},removed:()=>onArt?.(true),
+ hint:'Art for the art box: the card keeps its own name, frame, stars and text, and only its artwork changes.'});
+export const CHANGE_FIELDS=(base,id,{onArt}={})=>[
  {key:'name',label:'Name',type:'text',placeholder:base.name||''},
  {key:'atk',label:'ATK (text)',type:'number',placeholder:base.atk??'',show:()=>MONSTER_TYPES.includes(base.type)},
  {key:'defense',label:'DEF (text)',type:'number',placeholder:base.defense??'',show:()=>MONSTER_TYPES.includes(base.type)},
- cardArt(id),
+ {...cardArt(id),show:()=>!artSourcePath(id)&&!artOnly(id)},
+ cardArtOnly(id,onArt),
  {key:'desc',label:'Text',type:'textarea',rows:4,placeholder:base.desc||''},
  {key:'data',label:'What duels use (EDOPro data)',type:'json',hint:'Change it with the text and stats, e.g. {"attack": 500, "defense": 400, "level": 4}.'}];
 export function nextCardId(){const used=new Set((mine('cards/cards.json').add||[]).map(c=>Number(c.id)));let id=201000001;while(used.has(id))id++;return id}

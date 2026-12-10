@@ -156,7 +156,9 @@ Every JSON file a mod ships uses the same shape:
 - **attribute:** `DARK`, `LIGHT`, `EARTH`, `WATER`, `FIRE`, `WIND` or `DIVINE`.
 - The engine data is filled in from these fields. Give `"data": {...}` (EDOPro's numbers) only for something they
   cannot say, such as setcodes.
-- **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's art.
+- **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's picture (the whole card).
+  To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
+  picture into the card's own art box and saves the result there; its name, frame and text stay official.
 - **Effects without code:** `effects` is a list of effects built from the game's blocks (`data/randomizer/BLOCKS.md`,
   the same blocks that rebuild the game's real cards). Each effect has `kind` (`activated`, `continuous` or `rule`)
   and lists `conds`, `costs`, `acts`, `limits`, `others`. Leave `desc` empty and the game writes the card text from
