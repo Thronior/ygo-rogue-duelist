@@ -29,11 +29,11 @@ async function init({ cards, deckList, data, scripts }) {
 onmessage = async ({ data: m }) => {
   try {
     if (m.type === 'init') {
-      ready = init(m);
+      ready ??= init(m);
       await ready;
       postMessage({ type: 'ready' });
       return;
-    }
+    } // a second 'init' (the page's fallback) reuses the first
     if (m.type === 'script') {
       await ready;
       if (m.text) engine.scripts[m.name] = m.text;
@@ -60,3 +60,6 @@ onmessage = async ({ data: m }) => {
     postMessage({ type: 'failed', id: m.id, error: String(error?.message || error) });
   }
 };
+// Tells the page this module is listening (Dec 10): an 'init' posted before onmessage was set was lost on a slow or
+// service-worker load, so the worker never got ready and every board stayed on "Shuffling decks…" (idle-bets-library.js).
+postMessage({ type: 'loaded' });

@@ -1358,6 +1358,70 @@ def split_always_on(effects, randomizer):
     return out
 
 
+def card_frame(card):
+    """The frame a built mod card gets (randomizer.lua R.Build): a Fusion Monster with Fusion Materials gets its Fusion
+    procedure, a Ritual Monster can only come back from the GY once properly Ritual Summoned (official rules)."""
+    kind = card.get('type') or ''
+    if card.get('frame'):
+        return card['frame']
+    if 'Fusion' in kind and card.get('materials'):
+        return 'fusion'
+    if 'Ritual' in kind and kind != 'Spell Card':
+        return 'ritual'
+    return ''
+
+
+def summon_spec(card, spec, game, randomizer):
+    """Fusion Materials and a Ritual Spell's monster, as the Mod Maker sets them (user, Dec 10: "allow players to choose
+    which materials or ritual spells have to be used to summon them"). Materials use words in the mod ({"k": "race", "v":
+    "Dragon"}) and engine numbers in the script; each gets its card text, as randomized Fusions. Returns a problem or None."""
+    if spec['frame'] == 'fusion':
+        mats = []
+        for m in card.get('materials') or []:
+            k, v = m.get('k'), m.get('v')
+            if k == 'code':
+                found = game.BY_ID.get(int(v)) if str(v or '').isdigit() else None
+                if not found:
+                    return f'its Fusion Material {v!r} is not a card'
+                mats.append({'k': 'code', 'v': int(found['id']), 'text': f'"{found["name"]}"'})
+            elif k == 'race' and (v in randomizer.RACES or isinstance(v, int)):
+                name = v if isinstance(v, str) else next((n for n, b in randomizer.RACES.items() if b == v), str(v))
+                mats.append({'k': 'race', 'v': randomizer.RACES.get(v, v), 'text': f'1 {name} monster'})
+            elif k == 'attr' and (v in randomizer.ATTRIBUTES or isinstance(v, int)):
+                name = v if isinstance(v, str) else next((n for n, b in randomizer.ATTRIBUTES.items() if b == v), str(v))
+                mats.append({'k': 'attr', 'v': randomizer.ATTRIBUTES.get(v, v), 'text': f'1 {name} monster'})
+            elif k in ('normal', 'low', 'high'):
+                mats.append({'k': k, 'text': {'normal': '1 Normal Monster', 'low': '1 Level 4 or lower monster',
+                                              'high': '1 Level 5 or higher monster'}[k]})
+            else:
+                return f'its Fusion Material {m!r} is not one the game knows'
+        if len(mats) < 2:
+            return 'a Fusion Monster needs at least 2 Fusion Materials'
+        spec['materials'] = mats
+    if card.get('type') == 'Spell Card' and card.get('ritual_for'):
+        monster = game.BY_ID.get(int(card['ritual_for'])) if str(card['ritual_for']).isdigit() else None
+        if not monster or 'Ritual' not in (monster.get('type') or ''):
+            return f'the Ritual Monster it summons ({card["ritual_for"]}) is not a Ritual Monster'
+        spec['ritual_for'], spec['ritual_level'], spec['ritual_monster'] = int(monster['id']), int(monster.get('level') or 0), monster
+    return None
+
+
+def block_card_text(card, spec, randomizer):
+    """The card's text when the mod leaves it empty: its Fusion Materials or Ritual line first, as the game's own cards."""
+    lines = []
+    if spec.get('materials'):
+        lines.append(randomizer._materials_text(spec['materials']))
+    if spec.get('ritual_for'):
+        first = spec['effects'][0] if spec['effects'] else {}
+        parts = {c: first.get(c, []) for c in randomizer.CATEGORIES}
+        lines.append(randomizer.ritual_text({'parts': parts, 'name': card['name'], 'slot': spec['slot']}, spec['ritual_monster']))
+        if len(spec['effects']) > 1:
+            lines.append(randomizer._deal_text({**spec, 'effects': spec['effects'][1:]}))
+    elif spec['effects']:
+        lines.append(randomizer._deal_text(spec))
+    return '\n'.join(x for x in lines if x)
+
+
 def build_block_cards(game):
     path = ROOT / 'mods/block-cards.json'
     ids = json.loads(path.read_text(encoding='utf8')) if path.exists() else []
@@ -1368,22 +1432,22 @@ def build_block_cards(game):
         card = game.BY_ID.get(int(cid))
         if not card:
             continue
-        spec = dict(name=card['name'], slot=card.get('slot') or card_slot(card), frame=card.get('frame', ''),
+        spec = dict(name=card['name'], slot=card.get('slot') or card_slot(card), frame=card_frame(card),
                     # An empty block ({} or no "k") is left out: an effect without conditions can always be activated (or
             # is always on), as the user asked on 2026-12-07; it is not a broken card.
             effects=[{'kind': e.get('kind', 'activated'), **{k: [b for b in e.get(k, []) if not (isinstance(b, dict) and not b.get('k'))] for k in EFFECT_KEYS}}
-                             for e in card['effects']])
+                             for e in card.get('effects') or []])
         spec['effects'] = [band_acts(e) for e in split_always_on(spec['effects'], randomizer)]
-        for key in ('materials', 'monster_kind', 'union'):
+        for key in ('monster_kind', 'union'):
             if card.get(key):
                 spec[key] = card[key]
-        problem = block_problem(spec, randomizer)
+        problem = block_problem(spec, randomizer) or summon_spec(card, spec, game, randomizer)
         if problem:
             problems.append(f"{card['name']} ({cid}): {problem}. The card has no effect.")
             continue
         try:
-            script = randomizer._deal_script(spec)
-            text = card['desc'] or randomizer._deal_text(spec)
+            script = randomizer._deal_script({k: v for k, v in spec.items() if k != 'ritual_monster'})
+            text = card['desc'] or block_card_text(card, spec, randomizer)
         except Exception:
             problems.append(f"{card['name']} ({cid}): its effect blocks could not be built.\n{traceback.format_exc(limit=3)}")
             continue

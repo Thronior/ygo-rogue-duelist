@@ -65,13 +65,13 @@ export function eventsPlus(d){
  const rewards=(withCoins=false)=>[
   {type:'section',label:'Rewards',icon:'relic'},
   ...(withCoins?[d.amount('coins','Coins'),{key:'heal',label:'Heal LP (less than 0: lose)',type:'number'}]:[]),
-  {key:'relic',label:'Give relics',type:'strings',list:'dl-relics'},
-  {key:'relic_choice',label:'Let the player pick one of these relics',type:'strings',list:'dl-relics'},
+  {key:'relic',label:'Give relics',type:'chips',options:d.relics,addLabel:'Add a relic…'},
+  {key:'relic_choice',label:'Let the player pick one of these relics',type:'chips',options:d.relics,addLabel:'Add a relic…'},
   {key:'title',label:'Title of that relic choice',type:'text',placeholder:'Choose a relic'},
   {key:'cards',label:'Add cards to the card pool',type:'ids',list:'dl-cards'},
   {key:'pack',label:'Open a pack',type:'select',options:d.packs},
   curseChips('curse','Curses for the next boss','Added to the next boss duel\'s curses.'),
-  {key:'remove_relic',label:'Take away relics',type:'strings',list:'dl-relics'},
+  {key:'remove_relic',label:'Take away relics',type:'chips',options:d.relics,addLabel:'Add a relic…'},
   {key:'remove_card',label:'Take cards out of the card pool',type:'ids',list:'dl-cards',hint:'One copy each; a copy outside the deck first.'},
  ];
  // Run rules (run.json "do"): the reward keys a moment takes.

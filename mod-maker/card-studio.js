@@ -1,11 +1,11 @@
 // The Cards tab: the mod's cards on the left, the card being edited in the middle, and what it looks like on the right.
 // A card's effect is made either of blocks (the Blockly editor) or of one Lua script (cards/scripts/c<id>.lua), never both.
-import {project,file,LANGUAGES} from './store.js';
+import {project,file,LANGUAGES,allLanguages} from './store.js';
 import {form,el,codeEditor,reveal} from './form.js';
 import {icon,cardIcon} from './icons.js';
 import {ask,toast} from './ui.js';
 import {assetURL,moveAsset,removeAsset} from './assets.js';
-import {game,CARD_FIELDS,CHANGE_FIELDS,cardId,nextCardId,MONSTER_TYPES,openBlocks,onSchemaChange,artSourcePath,testDuelFor} from './schemas.js';
+import {game,CARD_FIELDS,CHANGE_FIELDS,cardId,nextCardId,MONSTER_TYPES,openBlocks,onSchemaChange,artSourcePath,testDuelFor,RACES,ATTRIBUTES} from './schemas.js';
 import {renderCard,renderCardJPEG} from './card-art.js';
 import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
@@ -28,7 +28,7 @@ const madeHere=id=>project.assets[`cards/art/${id}.jpg`]?.made;
 export async function storeCardImage(card){
  if(!card.id||!card.name)return;
  if(!artSourcePath(card.id)&&artPath(card.id)&&!madeHere(card.id))return;
- const blob=await renderCardJPEG(card,{art:artSourcePath(card.id)?assetURL(artSourcePath(card.id)):null,text:card.desc||effectText(card.effects,card)});
+ const blob=await renderCardJPEG(card,{art:artSourcePath(card.id)?assetURL(artSourcePath(card.id)):null,text:card.desc||cardText(card)});
  const bytes=new Uint8Array(await blob.arrayBuffer());
  // removeAsset also forgets the preview URL of the picture before (the list and Overview showed the old one).
  removeAsset(`cards/art/${card.id}.jpg`);removeAsset(`cards/art/${card.id}.png`);project.assets[`cards/art/${card.id}.jpg`]={bytes,type:'image/jpeg',made:true};
@@ -122,6 +122,8 @@ const KEEP_CAPITAL=new Set(['FLIP','Spell','Trap','Special','Tribute','Normal','
 const lowFirst=t=>{const w=t.split(' ')[0];return KEEP_CAPITAL.has(w)||w===w.toUpperCase()&&/[A-Z]/.test(w)?t:t.charAt(0).toLowerCase()+t.slice(1)};
 // Normal and Quick-Play Spells, Ritual Spells, Normal and Counter Traps: used once ("You can only activate 1 ... per turn").
 const oneShot=card=>/Spell/.test(card?.type||'')&&/^(Normal|Quick-Play|Ritual)$/.test(card?.race||'Normal')||/Trap/.test(card?.type||'')&&/^(Normal|Counter)$/.test(card?.race||'Normal');
+// A card's whole text when the mod leaves it empty: its Fusion Materials or Ritual line, then its effects.
+export const cardText=card=>[summonText(card),effectText(card.effects,card)].filter(Boolean).join('\n');
 export function effectText(effects,card){
  const blk=(cat,k)=>game.blocks[cat]?.find(x=>x.key===k);
  const fill=(cat,b,field='text')=>{const meta=blk(cat,b.k);let t=fillBlock(meta?.[field]||(field==='text'?b.k:''),b).replace(/\b(\d+) \1\b/g,'$1');
@@ -231,6 +233,161 @@ function cardList(data,rerender){
  return el('aside',{class:'studio-list'},search,list);
 }
 
+// How a Fusion or Ritual Monster is summoned (user, Dec 10: "when fusion or ritual monster is selected (for custom cards)
+// allow players to choose which materials or ritual spells have to be used to summon them in a very simple and obvious
+// way"). A Fusion Monster lists its Fusion Materials (card.materials, as randomized Fusions: {k:'code', v:id}, {k:'race',
+// v:'Dragon'}, {k:'attr', v:'DARK'}, {k:'normal'|'low'|'high'}); a Ritual Spell names the monster it Ritual Summons
+// (card.ritual_for). A Ritual Monster's "Ritual Spell" panel shows and edits the same ritual_for of the mod's Ritual
+// Spells, so both sides always agree (user: "settings and selections inside the modmaker should be synched with each
+// other"). The game builds both (mod_hooks.build_block_cards) and writes the card text.
+export const MATERIAL_KINDS=[['code','A specific card'],['race','Any monster of a Type'],['attr','Any monster of an Attribute'],
+ ['normal','Any Normal Monster'],['low','Any Level 4 or lower monster'],['high','Any Level 5 or higher monster']];
+const isFusion=c=>/Fusion/.test(c?.type||'');
+const isRitualMonster=c=>/Ritual/.test(c?.type||'')&&c?.type!=='Spell Card';
+const isRitualSpell=c=>c?.type==='Spell Card'&&c?.race==='Ritual';
+// Every card by ID: the game's and the mod's own (the mod's win).
+function cardIndex(){
+ const out=new Map(game.cards.map(([id,name,type,race,attribute,level])=>[Number(id),{id:Number(id),name,type,race,attribute,level:Number(level)||0}]));
+ for(const c of cards().add||[])if(c.id)out.set(Number(c.id),{id:Number(c.id),name:c.name||'New card',type:c.type||'',race:c.race||'',attribute:c.attribute||'',level:Number(c.level)||0,mod:c});
+ return out;
+}
+// "Blue-Eyes White Dragon" + 1 Dragon monster, as the game writes it (randomizer._materials_text).
+export function materialsText(materials,index=cardIndex()){
+ const one=m=>m.k==='code'?`"${index.get(Number(m.v))?.name||m.v}"`:m.k==='race'?`1 ${m.v} monster`:m.k==='attr'?`1 ${m.v} monster`:
+  m.k==='normal'?'1 Normal Monster':m.k==='low'?'1 Level 4 or lower monster':m.k==='high'?'1 Level 5 or higher monster':'';
+ const texts=(materials||[]).map(one).filter(Boolean),counts=new Map();for(const t of texts)counts.set(t,(counts.get(t)||0)+1);
+ const out=[];
+ for(const t of texts){
+  if(out.includes(t)||t.startsWith('1 ')&&out.some(o=>o.endsWith(t.slice(2)+'s')))continue;
+  const k=counts.get(t);
+  if(k>1&&t.startsWith('1 ')&&/ monster$/i.test(t))out.push(`${k} ${t.slice(2)}s`);else if(k>1&&t.startsWith('1 '))out.push(`${k} ${t.slice(2)}`);else for(let i=0;i<k;i++)out.push(t);
+ }
+ return out.join(' + ');
+}
+// The line the game puts first on the card (mod_hooks.summon_text).
+export function summonText(card,index=cardIndex()){
+ if(isFusion(card)&&card.materials?.length)return materialsText(card.materials,index);
+ if(isRitualSpell(card)&&card.ritual_for){const m=index.get(Number(card.ritual_for));
+  return `This card is used to Ritual Summon "${m?.name||card.ritual_for}". You must also Tribute monsters from your hand or field whose total Levels equal ${m?.level||'its Level'} or more.`}
+ return '';
+}
+// A name box with the matching cards as suggestions; it calls pick(id) with the card whose name was typed (or null).
+function cardNameInput(value,choices,pick,placeholder){
+ const listId='cards-'+Math.random().toString(36).slice(2);
+ const input=el('input',{type:'text',list:listId,placeholder,value:value||'','aria-label':placeholder});
+ const byName=new Map(choices.map(c=>[c.name.toLowerCase(),c]));
+ const check=()=>{const c=byName.get(input.value.trim().toLowerCase());input.classList.toggle('bad',!!input.value.trim()&&!c);return c};
+ input.addEventListener('change',()=>{const c=check();if(c||!input.value.trim())pick(c?c.id:null)});
+ input.addEventListener('input',check);
+ return el('span',{class:'card-name-input'},input,el('datalist',{id:listId},...choices.map(c=>el('option',{value:c.name}))));
+}
+// A card's new ID or name follows it everywhere the mod uses it (user, Dec 10: "settings and selections inside the
+// modmaker should be synched with each other"): packs, decks and starter decks, Fusion Materials and Ritual Spells,
+// block settings, CPU hints, duelists' signature cards, test duels, .ydk decks and Lua scripts. Card IDs are 9-digit
+// numbers, so a value equal to the old ID is that card. Returns how many places changed.
+export function followCardId(oldId,newId){
+ const from=Number(oldId),to=Number(newId);let n=0;if(!from||!to||from===to)return 0;
+ const walk=v=>{
+  if(Array.isArray(v)){for(let i=0;i<v.length;i++){if(v[i]===from){v[i]=to;n++}else if(v[i]===String(from)){v[i]=String(to);n++}else if(v[i]&&typeof v[i]==='object')walk(v[i])}return}
+  if(!v||typeof v!=='object')return;
+  for(const k of Object.keys(v)){
+   const x=v[k];
+   if(k===String(from)&&!(String(to) in v)){v[String(to)]=x;delete v[k];n++}
+   const key=k===String(from)?String(to):k;
+   if(x===from){v[key]=to;n++}else if(x===String(from)&&key!=='id'){v[key]=String(to);n++}else if(x&&typeof x==='object')walk(x);
+  }
+ };
+ for(const [path,data] of Object.entries(project.files))if(path!=='mod.json')walk(data);
+ const word=new RegExp(`\\b${from}\\b`,'g');
+ for(const [path,text] of Object.entries(project.text))if(/\.(ydk|lua)$/i.test(path)&&word.test(text)){project.text[path]=text.replace(word,String(to));n++;word.lastIndex=0}
+ return n;
+}
+// A card's new name: block settings that store the name beside the ID, and duelists' signature cards (by name).
+// How many places of the mod still name a card ID (JSON values and .ydk/.lua text).
+export function cardUses(id){
+ const word=new RegExp(`(^|[^0-9])${Number(id)}(?![0-9])`,'g');let n=0;
+ for(const [path,data] of Object.entries(project.files))if(path!=='mod.json'&&!path.startsWith('i18n/'))n+=(JSON.stringify(data).match(word)||[]).length;
+ for(const [path,text] of Object.entries(project.text))if(/\.(ydk|lua)$/i.test(path)&&path!==scriptPath(id))n+=(text.match(word)||[]).length;
+ return n;
+}
+export function followCardName(id,oldName,newName){
+ const code=Number(id);let n=0;if(!oldName||!newName||oldName===newName)return 0;
+ const walk=v=>{
+  if(Array.isArray(v)){v.forEach(walk);return}
+  if(!v||typeof v!=='object')return;
+  if(Number(v.code)===code&&v.name===oldName){v.name=newName;n++}
+  for(const [codes,names] of [['codes','names'],['codes','names_or']])if(Array.isArray(v[codes])&&Array.isArray(v[names]))v[codes].forEach((c,i)=>{if(Number(c)===code&&v[names][i]===oldName){v[names][i]=newName;n++}});
+  for(const x of Object.values(v))if(x&&typeof x==='object')walk(x);
+ };
+ for(const [path,data] of Object.entries(project.files))if(path!=='mod.json')walk(data);
+ // Signature cards are names: only when no other card still has the old name.
+ if(!cardIndexHasName(oldName,code)){
+  const sig=v=>{if(Array.isArray(v)){for(let i=0;i<v.length;i++){if(v[i]===oldName){v[i]=newName;n++}else sig(v[i])}}else if(v&&typeof v==='object')Object.values(v).forEach(sig)};
+  sig(project.files['characters.json']);
+ }
+ return n;
+}
+const cardIndexHasName=(name,except)=>[...cardIndex().values()].some(c=>c.id!==except&&c.name===name);
+
+function summonBox(card,rerender){
+ const index=cardIndex(),all=[...index.values()];
+ const monsters=all.filter(c=>c.type&&!/Spell|Trap|Token/.test(c.type));
+ if(isFusion(card)){
+  const mats=card.materials||[];
+  const set=list=>{if(list.length)card.materials=list;else delete card.materials;changed();rerender()};
+  const rows=mats.map((m,i)=>{
+   const update=next=>{const list=[...mats];list[i]=next;set(list)};
+   const kind=el('select',{'aria-label':'Material'},...MATERIAL_KINDS.map(([k,label])=>el('option',{value:k,text:label,selected:m.k===k})));
+   kind.onchange=()=>update(kind.value==='race'?{k:'race',v:'Dragon'}:kind.value==='attr'?{k:'attr',v:'DARK'}:{k:kind.value});
+   let value=null;
+   if(m.k==='code')value=cardNameInput(index.get(Number(m.v))?.name,monsters,id=>update(id?{k:'code',v:id}:{k:'code'}),'Card name');
+   else if(m.k==='race'||m.k==='attr'){
+    const options=m.k==='race'?RACES:ATTRIBUTES.filter(a=>a!=='DIVINE');
+    value=el('select',{'aria-label':m.k==='race'?'Type':'Attribute'},...options.map(o=>el('option',{value:o,text:o,selected:m.v===o})));
+    value.onchange=()=>update({k:m.k,v:value.value});
+   }
+   return el('div',{class:'summon-row'},el('b',{class:'summon-n',text:`${i+1}`}),kind,value,
+    el('button',{type:'button',class:'icon-button',title:'Remove this material','aria-label':'Remove this material',onclick:()=>set(mats.filter((_,j)=>j!==i))},icon('trash')));
+  });
+  const missing=mats.filter(m=>m.k==='code'&&!index.has(Number(m.v))).length;
+  return el('section',{class:'panel summon-box'},el('h4',{class:'section'},icon('card'),el('span',{text:'Fusion Materials'})),
+   el('p',{class:'hint',text:'The monsters a Fusion Summon of this card uses ("Polymerization" or any other Fusion Spell).'}),
+   ...rows,
+   el('div',{class:'row'},el('button',{type:'button',onclick:()=>set([...mats,{k:'code'}])},icon('plus'),el('span',{text:'Add a material'}))),
+   mats.length===1?el('p',{class:'warn-text',text:'A Fusion Monster needs at least 2 materials.'}):null,
+   !mats.length?el('p',{class:'warn-text',text:'Without materials it cannot be Fusion Summoned.'}):null,
+   missing?el('p',{class:'error',text:'Type a card name from the list for each "A specific card".'}):null,
+   mats.length>=2&&!missing?el('p',{class:'hint',text:'On the card: '+materialsText(mats,index)}):null);
+ }
+ if(isRitualSpell(card)){
+  const target=index.get(Number(card.ritual_for));
+  return el('section',{class:'panel summon-box'},el('h4',{class:'section'},icon('card'),el('span',{text:'Ritual Summons'})),
+   el('p',{class:'hint',text:'The Ritual Monster this Spell Ritual Summons. The player also Tributes monsters whose Levels add up to its Level. Effect blocks below happen right after the Ritual Summon.'}),
+   el('div',{class:'summon-row'},cardNameInput(target?.name,monsters.filter(isRitualMonster),id=>{if(id)card.ritual_for=id;else delete card.ritual_for;changed();rerender()},'Ritual Monster name')),
+   !card.ritual_for?el('p',{class:'warn-text',text:'Pick the Ritual Monster it summons; until then it does nothing.'}):el('p',{class:'hint',text:'On the card: '+summonText(card,index)}));
+ }
+ if(isRitualMonster(card)){
+  const spells=(cards().add||[]).filter(isRitualSpell);
+  const mine=spells.filter(s=>Number(s.ritual_for)===Number(card.id));
+  const open=s=>{selected={kind:'add',index:cards().add.indexOf(s)};rerender()};
+  const use=el('select',{'aria-label':'Use one of your Ritual Spells'},el('option',{value:'',text:'Use one of your Ritual Spells…'}),
+   ...spells.filter(s=>!mine.includes(s)).map((s,i)=>el('option',{value:String(spells.indexOf(s)),text:(s.name||'New card')+(s.ritual_for?` (now for ${index.get(Number(s.ritual_for))?.name||s.ritual_for})`:'')})));
+  use.onchange=()=>{const s=spells[Number(use.value)];if(!s)return;s.ritual_for=Number(card.id);changed();rerender();toast(`${s.name||'The Spell'} now Ritual Summons ${card.name||'this card'}.`)};
+  const make=()=>{
+   if(!card.id){toast('Give the card an ID first.',{level:'error'});return}
+   const spell={id:nextCardId(),name:`${card.name||'Ritual Monster'} Ritual`,type:'Spell Card',race:'Ritual',desc:'',ritual_for:Number(card.id)};
+   (cards().add??=[]).push(spell);changed();rerender();
+   toast(`Made ${spell.name}.`,{action:{label:'Open it',icon:'open',run:()=>open(spell)}});
+  };
+  return el('section',{class:'panel summon-box'},el('h4',{class:'section'},icon('card'),el('span',{text:'Ritual Spell'})),
+   el('p',{class:'hint',text:'The Ritual Spell that Ritual Summons this card.'}),
+   mine.length?el('div',{class:'row'},...mine.map(s=>el('button',{type:'button',class:'chip',title:'Open this Spell',onclick:()=>open(s)},icon('open'),el('span',{text:s.name||'New card'})))):el('p',{class:'warn-text',text:'No Ritual Spell summons it yet.'}),
+   el('div',{class:'row'},el('button',{type:'button',onclick:make},icon('plus'),el('span',{text:'Make a Ritual Spell for it'})),spells.length>mine.length?use:null),
+   mine.length?el('p',{class:'hint',text:'To stop a Spell summoning it, open the Spell and pick another monster.'}):null);
+ }
+ return null;
+}
+
 function effectBox(card,rerender){
  const id=card.id,script=id?scriptPath(id):null,hasScript=!!(script&&project.text[script]);
  const mode=hasScript||luaChosen.has(card)?'lua':'blocks';
@@ -277,7 +434,7 @@ function translations(id,rerender){
  if(!id){box.append(el('p',{class:'hint',text:'Give the card an ID first.'}));return box}
  const grid=el('div',{class:'tr-grid'},el('span'),el('small',{class:'muted',text:'Name'}),el('small',{class:'muted',text:'Text (empty: from the blocks)'}));
  let any=false;
- for(const lang of LANGUAGES){
+ for(const lang of allLanguages()){
   const data=project.files[`i18n/${lang}.json`],cur=data?.cards?.[id]||[];any||=!!(cur[0]||cur[1]);
   const set=(i,v)=>{const d=project.files[`i18n/${lang}.json`]??={},c=(d.cards??={}),row=[...(c[id]||['',''])];row[i]=v;if(row.every(x=>!x))delete c[id];else c[id]=row;changed()};
   const name=el('input',{type:'text',value:cur[0]||'','aria-label':`Name in ${lang}`}),text=el('textarea',{rows:2,'aria-label':`Text in ${lang}`});text.value=cur[1]||'';
@@ -300,7 +457,7 @@ function liveRedraw(c,art,text,store,fromCard=false){
 }
 function editNew(card,rerender){
  if(card.packs?.some(p=>typeof p==='string'))card.packs=card.packs.map(p=>typeof p==='string'?{pack:p}:p);   // "MOD-SKY" = {"pack": "MOD-SKY"}
- const art=()=>artSourcePath(card.id)?assetURL(artSourcePath(card.id)):null,text=()=>card.desc||effectText(card.effects,card);
+ const art=()=>artSourcePath(card.id)?assetURL(artSourcePath(card.id)):null,text=()=>card.desc||cardText(card);
  const whole=!artSourcePath(card.id)&&artPath(card.id)&&!madeHere(card.id)?assetURL(artPath(card.id)):null;
  const live=()=>liveRedraw(()=>card,art,text,whole?null:()=>storeCardImage(card));
  const fields=CARD_FIELDS({renamed:(old)=>{
@@ -308,17 +465,22 @@ function editNew(card,rerender){
   for(const x of ['jpg','png']){moveAsset(`cards/art/${old}.${x}`,`cards/art/${card.id}.${x}`);moveAsset(`cards/art-source/${old}.${x}`,`cards/art-source/${card.id}.${x}`)}
   if(project.text[scriptPath(old)]!=null){project.text[scriptPath(card.id)]=project.text[scriptPath(old)];delete project.text[scriptPath(old)]}
   for(const l of LANGUAGES){const c=project.files[`i18n/${l}.json`]?.cards;if(c?.[old]){c[card.id]=c[old];delete c[old]}}
+  const moved=followCardId(old,card.id);if(moved)toast(`Also moved ${moved} use${moved>1?'s':''} of the old ID (packs, decks, materials, blocks...).`);
   changed();rerender();
   // A real card's ID (a card from EDOPro typed in by hand): its real picture, unless art was uploaded (Dragunfire, Dec 10:
   // the art of a card brought over from EDOPro by hand went black, in the Maker and in Test).
-  if(needsRealPicture(card))getRealPicture(card,rerender)}});
+  if(needsRealPicture(card))getRealPicture(card,rerender)},
+  retitled:(old)=>{const n=followCardName(card.id,old,card.name);if(n){toast(`Renamed it in ${n} other place${n>1?'s':''} too.`);changed()}}});
  const body=el('div',{class:'studio-form'},
   el('div',{class:'studio-head'},el('h3',{text:card.name||'New card'}),el('span',{class:'grow'}),
    el('button',{type:'button',title:'Opens the game in a duel set up for this test',onclick:()=>testDuelFor({card:Number(card.id)})},icon('play'),el('span',{text:'Test in a duel…'})),
    el('button',{type:'button',onclick:()=>addCard(rerender,card)},icon('copy'),el('span',{text:'Duplicate'})),
    el('button',{type:'button',class:'danger',onclick:()=>{const data=cards(),i=data.add.indexOf(card);data.add.splice(i,1);selected=null;changed();rerender();
-    toast(`Removed ${card.name||'the card'}.`,{action:{label:'Undo',icon:'undo',run:()=>{data.add.splice(i,0,card);selected={kind:'add',index:i};changed();rerender()}}})}},icon('trash'),el('span',{text:'Remove'}))),
+    // Where the removed card is still used (packs, decks, materials...): the check before export names each one.
+    const uses=card.id?cardUses(card.id):0;
+    toast(`Removed ${card.name||'the card'}.`+(uses?` It is still used in ${uses} place${uses>1?'s':''} (packs, decks, materials...); Test & export lists them.`:''),{action:{label:'Undo',icon:'undo',run:()=>{data.add.splice(i,0,card);selected={kind:'add',index:i};changed();rerender()}}})}},icon('trash'),el('span',{text:'Remove'}))),
   form(fields.basics,card,rerender),
+  summonBox(card,rerender),
   effectBox(card,rerender),
   el('section',{class:'panel'},el('h4',{class:'section'},icon('pack'),el('span',{text:'Where it appears'})),form(fields.where,card,rerender)),
   cpuSection(card.id,rerender),

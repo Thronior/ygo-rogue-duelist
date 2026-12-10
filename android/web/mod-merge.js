@@ -62,7 +62,11 @@ export function modCards(mods,problems=[]){
  return {added,changed};
 }
 // The cards made from effect blocks (code-free): Python writes their script and text at start (mod_hooks.py).
-export const blockCards=mods=>modCards(mods).added.filter(({card})=>!isToken(card)&&Array.isArray(card.effects)&&card.effects.length).map(({card})=>card.id);
+// Also Fusion Monsters with Fusion Materials, Ritual Spells that name their monster and Ritual Monsters (mod_hooks.card_frame),
+// which need a script to be summoned properly even without an effect (Mod Maker, Dec 10).
+export const builtFromBlocks=card=>!isToken(card)&&(Array.isArray(card.effects)&&card.effects.length>0||/Fusion/.test(card.type||'')&&card.materials?.length>0
+ ||card.type==='Spell Card'&&card.race==='Ritual'&&!!card.ritual_for||/Ritual/.test(card.type||'')&&card.type!=='Spell Card');
+export const blockCards=mods=>modCards(mods).added.filter(({card})=>builtFromBlocks(card)).map(({card})=>card.id);
 
 // ---- Packs ---------------------------------------------------------------------------------------------------------
 const RARITY_SLOT=rarity=>/^common$/i.test(rarity||'Common')?'common':'rare';
