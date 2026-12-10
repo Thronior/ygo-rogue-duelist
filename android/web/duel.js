@@ -615,6 +615,9 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    const seq=this.attacker?.player===p?this.attacker.sequence:this.attackCard?.sequence,attacker=own.find(c=>c.sequence===seq&&this.name(c.code)==='Panther Warrior')||own.find(c=>this.name(c.code)==='Panther Warrior');
    const choices=(m.select_cards||[]).map((c,i)=>({c:live(c)||c,i})).filter(x=>attacker&&smart.pantherTributeAllowed(attacker,x.c,!enemy.length)).sort((a,b)=>smart.pantherTributeCost(a.c)-smart.pantherTributeCost(b.c));
    if(choices.length)return {type:R.SELECT_UNSELECT_CARD,index:choices[0].i};
+   // flag Dec 10 (3ac80e45): under a must-attack effect (Barbarian's Rage, Berserker's Pact) the core offers no Main Phase 2 /
+   // End Phase, so a cancelled declaration came straight back and the duel stood still. A forced attack pays the cheapest cost.
+   if(this.attacker?.player===p&&this.attacker.canStop===false){const any=(m.select_cards||[]).map((c,i)=>({c:live(c)||c,i})).filter(x=>!attacker||x.c.sequence!==attacker.sequence).sort((a,b)=>smart.pantherTributeCost(a.c)-smart.pantherTributeCost(b.c));if(any.length)return {type:R.SELECT_UNSELECT_CARD,index:any[0].i};}
    if(m.can_cancel||m.can_finish){if(this.attacker?.player===p)this.cancelledAttacks?.set(p+':'+this.attacker.sequence,this.attackBoardKey());return {type:R.SELECT_UNSELECT_CARD,index:null};}
   }
   // Obelisk's cost: Tribute 2 other monsters, never Obelisk itself (flag 38896d7b, 2026-11-26: it Tributed itself and lost a

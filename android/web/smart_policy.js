@@ -515,6 +515,9 @@ export function smartContext(e,p,L,prompt=null){
    // flag Dec 7 (3be4e4067b): Gora Turtle of Illusion negates the opponent's Spells and Traps that target it; Sakuretsu Armor
    // and Tribute to the Doomed were both spent on it.
    if(targeting&&opponentSource&&(sourceType&6)&&/negate the effects? of (?:spell and trap|spell\/trap|spell or trap) cards? controlled by your opponent that targets? this/i.test(text))return false;
+   // Discord Dec 10 (Cezas, #cpu-improvement): Blue-Eyes Shining Dragon negates any card or effect that targets it, with no
+   // limit per turn; Snipe Hunter kept throwing discards at it.
+   if(targeting&&opponentSource&&/when a card or effect is activated that targets this card \(quick effect\): you can negate that effect/i.test(text))return false;
    // Lord of D. (neither player) and King Dragun (its controller's opponent) keep face-up Dragons from being targeted
    // (flag 9ecaf159, 2026-11-29: Black Luster Soldier's banish had only the CPU's own monsters left and took itself).
    if(targeting&&target.location===L.MZONE&&(BigInt(target.race||data(target).race||0)&0x2000n)&&[...own,...enemy].some(x=>face(x)&&enabled(x)&&(name(x)==='Lord of D.'||name(x)==='King Dragun'&&x.controller===targetController&&opponentSource)))return false;
@@ -985,6 +988,9 @@ export function smartContext(e,p,L,prompt=null){
  // flag Dec 7 (41517e2f0b): damage a face-up card deals its controller's opponent when it is sent to the GY (Black Pendant).
  function leaveBurn(c){const m=/sent (?:from the field )?to the (?:GY|Graveyard)[^.]*?inflict (\d+) damage to your opponent/i.exec(e.cards.get(c.code)?.desc||'');return m?burnDamage(Number(m[1])):0;}
  function backValue(c){c=[...back,...theirBack].find(x=>same(x,c))||c;// A lock card whose monster has left holds nothing, it only takes up a zone (behaviour flag becd514f, 2026-11-22).
+  // flag Dec 10 (c4ef44d7): only one Field Spell can be face-up (Master Rule 1/2), so the Field Spell in our hand destroys
+  // theirs when we activate it this turn. Mystical Space Typhoon went on Jurassic World before The Sanctuary in the Sky.
+  if(face(c)&&c.controller!==p&&(data(c).type&0x80000)&&e.player===p&&!spellNegated&&hand.some(x=>(data(x).type&0x80002)===0x80002))return 100;
   // flag Dec 7 (3ad8fd6c4f): a face-up Call of the Haunted (or Limit Reverse) that revived nothing is a dead card: Breaker
   // destroyed it instead of one of the two Set cards, and the Set Magic Cylinder finished the CPU.
   if(face(c)&&['Call of the Haunted','Limit Reverse'].includes(name(c))&&e.queriedTargets?.(c)?.length===0)return 50;
@@ -3682,7 +3688,7 @@ export function smartContext(e,p,L,prompt=null){
    result+=400*knights;
   }
   // The core caps ATK at 1,000,000 (stat-cap.js), so a forecast never goes past it either.
-  return Math.min(STAT_CAP,Math.max(0,result));
+  return Math.min(STAT_CAP,Math.max(0,dreadrootHalved(c,result)));
  }
  // Your own stat curses (passives.py): Cracked Blade, Brittle Guard and Empty Scabbard, doubled from challenge
  // level 2. The opponent's side is already in aiModifiers.enemyAttack.
@@ -3714,7 +3720,14 @@ export function smartContext(e,p,L,prompt=null){
     result+=bonus.reduce((sum,value)=>sum+value,0);
    }
   }
-  return Math.min(STAT_CAP,Math.max(0,result));
+  return Math.min(STAT_CAP,Math.max(0,dreadrootHalved(c,result)));
+ }
+ // flag Dec 10 (50dc7792): a face-up The Wicked Dreadroot (either side) halves every other monster's ATK and DEF, rounded up
+ // as its script does, so a monster forecast to land beside it is halved too (Revival Jam went to Attack Position at 1500
+ // "beating" their halved monsters and landed at 750). Field monsters already show the halved figures.
+ function dreadrootHalved(c,value){
+  let result=value;for(const x of [...own,...enemy])if(enabled(x)&&name(x)==='The Wicked Dreadroot'&&!same(x,c))result=Math.ceil(result/2);
+  return result;
  }
  // Monsters a Tribute Summon from hand sends to the GY before it lands; Gigantes banishes one from the GY as its cost.
  function tributesToGrave(c){if(c.location!==L.HAND)return 0;if(name(c)==='Gigantes')return -1;const level=lvl(c);return level>=7?2:level>=5?1:0}
@@ -4438,8 +4451,8 @@ if(!effectsEnabled(p))return 0;
  let swapTokenProbe=false;
  function swapTokenFirst(){
   if(swapTokenProbe||e.player!==p||e.phase!==4||openingTurn||battleLocked||prompt?.to_bp===false||spellNegated)return null;
-  const swap=hand.find(x=>name(x)==='Creature Swap');if(!swap||own.some(x=>face(x)&&(x.position&1)&&(data(x).type&0x4000)))return null;
-  const token=own.find(x=>face(x)&&!(x.position&1)&&(data(x).type&0x4000)&&(prompt?.pos_changes||[]).some(y=>same(x,y)));
+  const swap=hand.find(x=>name(x)==='Creature Swap');if(!swap||own.some(x=>face(x)&&(x.position&1)&&(data(x).type&0x4000)&&!relinquishedEquipped(x)))return null;
+  const token=own.find(x=>face(x)&&!(x.position&1)&&(data(x).type&0x4000)&&!relinquishedEquipped(x)&&(prompt?.pos_changes||[]).some(y=>same(x,y)));
   if(!token||!own.some(x=>!same(x,token)&&face(x)&&(x.position&1)&&atk(x)>0&&!attackBlocked(x,p)))return null;
   swapTokenProbe=true;let v;try{v=activationValue(swap,false);}finally{swapTokenProbe=false;}
   return v>0?token:null;
@@ -5304,7 +5317,7 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
   // flag Dec 1 (7e553dacf0): Shadow Spell never goes on a monster our own chain link is already removing.
   if(fxN==='Shadow Spell'&&cand.location===L.MZONE&&cand.controller!==p){const live=enemy.find(x=>same(x,cand))||cand;return reservedForRemoval(live)?-1000000000:20000+atk(live);}
   if(fxN==='Bait Doll')return cand.controller!==p&&cand.location===L.SZONE?10000:-1000000000; // flag Dec 7 (3e06b465a4)
-  if(fxN==='Spellbinding Circle'&&cand.location===L.MZONE&&cand.controller!==p){const live=enemy.find(x=>same(x,cand))||cand;return !removalAffects(source,live,fxN,{destroy:false,targeting:true})||reservedForRemoval(live)?-1000000000:20000+atk(live);}
+  if(fxN==='Spellbinding Circle'&&cand.location===L.MZONE&&cand.controller!==p){const live=enemy.find(x=>same(x,cand))||cand;return !removalAffects(source,live,fxN,{destroy:false,targeting:true})||reservedForRemoval(live)?-1000000000:20000+(known(live)?atk(live):1000);}/* flag Dec 10 (9eee99c4): no hidden ATK */
    if(fxN==='Enemy Controller'&&cand.location===L.MZONE&&cand.controller===p)return null; // Its Tribute: the usual cheapest monster.
    if(fxN==='Enemy Controller'&&cand.location===L.MZONE&&e.player===p)return 20000+atk(cand)+(same(e.controllerChoice?.target,cand)?100000:0);
    if(['Mask of Dispel','Enemy Controller','Book of Moon','Nightmare Wheel','Mask of the Accursed','Spellbinding Circle','Stamping Destruction','Thousand Knives','Guardian Sphinx','Swarm of Scarabs','Swarm of Locusts'].includes(fxN)&&[L.MZONE,L.SZONE].includes(cand.location)){
@@ -5312,7 +5325,10 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
     if(['Nightmare Wheel','Mask of the Accursed','Spellbinding Circle'].includes(fxN)&&cand.location===L.MZONE&&cand.controller!==p&&!removalAffects(source,live,fxN,{destroy:false,targeting:true}))return -1000000000;
     // A position change on the opponent's turn is only worth using on the monster attacking us.
     const stopsAttack=['Enemy Controller','Book of Moon'].includes(fxN)&&e.player!==p&&cand.controller!==p&&same(cand,e.attackCard);
-    return (cand.controller!==p?20000:-20000)+atk(cand)+(stopsAttack?100000:0);
+    // flag Dec 10 (9eee99c4): a Set monster of theirs we have not seen counts as the usual 1000, not its hidden ATK; Swarm of
+    // Scarabs destroyed the Set Exarion Universe (1800 ATK) over a Set Familiar Knight and the face-up Gearfried.
+    const shown=cand.location===L.MZONE&&cand.controller!==p&&!known(live)?1000:atk(cand);
+    return (cand.controller!==p?20000:-20000)+shown+(stopsAttack?100000:0);
    }
   if(isRemoval(fxN)&&reservedForRemoval(cand))return -1000000000;
   // Activation and targeting must agree: generic removal prefers the largest ATK,
@@ -5344,7 +5360,9 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
   if(fxN==='Dark Spirit of the Silent'&&cand.location===L.MZONE)return cand.controller===p?-1000000000:50000-atk(cand);
   // Dandylion deck review (2026-12-08): an Attack Position Token goes first (switched for this, see swapTokenFirst), our
   // Thousand-Eyes Restrict never (it would hold our own monsters back).
-  if(/Creature Swap/.test(fxN||'')){if(cand.controller===p)return nm==='The Bistro Butcher'||nm==='Mushroom Man #2'&&face(cand)?100000:nm==='Stealth Bird'||nm==='Thousand-Eyes Restrict'?-100000:(data(cand).type&0x4000)&&((own.find(x=>same(x,cand))||cand).position&1)?60000:(data(cand).type&0x200)||e.returnsAtEnd?.(cand)?50000:-expendable(cand);return 10000+atk(cand);}
+  // flag Dec 10 (c3754bb2, Tag): a Token holding our equip (a 2600 ATK Lamb Token under United We Stand) is no 0 ATK
+  // Token to hand over; our Equip Spells would go with it. Inaba White Rabbit (a Spirit, back to the hand) went instead.
+  if(/Creature Swap/.test(fxN||'')){if(cand.controller===p)return nm==='The Bistro Butcher'||nm==='Mushroom Man #2'&&face(cand)?100000:nm==='Stealth Bird'||nm==='Thousand-Eyes Restrict'?-100000:(data(cand).type&0x4000)&&((own.find(x=>same(x,cand))||cand).position&1)&&!relinquishedEquipped(own.find(x=>same(x,cand))||cand)?60000:(data(cand).type&0x200)||e.returnsAtEnd?.(cand)?50000:-expendable(cand);return 10000+atk(cand);}
   if(info.maha&&cand.controller===p&&cand.location===L.MZONE)return nm==='Maha Vailo'?30000:10000+atk(cand);
   // A summoning procedure's own Tribute (Toon Summoned Skull, Toon Dark Magician Girl, Blue-Eyes Toon Dragon) comes as a plain
   // card selection with the Release hint and no effect. It fell to the highest-ATK default and Tributed a 1900 ATK Toon Gemini Elf
