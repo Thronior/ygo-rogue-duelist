@@ -16,7 +16,7 @@ import {activeEffectsMarkup,changesStats} from './active-effects.js';
 import {loadingTip} from './loading-tips.js';
 import {relicEyeIcon} from './relic-eye-icon.js';
 import {replayVersion} from './replay-version.js';
-import {loadEngineData,engineErrorText,isCoreCrash,dropSharedCore} from './engine.js';
+import {loadEngineData,engineErrorText,isCoreCrash,isCoreTrap,dropSharedCore} from './engine.js';
 import {setLiveRitualSummons,ritualScarCount,unsealedArtifacts} from './feedback-ui.js';
 import {frameLevelName,deckCardMarkup,modifiedCard,deckStats,attributeOrder,misprintNoticeLine,bossStatCurses,bossCurseNote,statOrder,deckStatsKey} from './feedback-ui.js';
 import {iconChoices,iconChoiceGrid} from './type-attribute-icons.js';
@@ -1931,10 +1931,12 @@ async function startDuel(resume=false,opponent=null){busy=true;app.innerHTML=`<s
   // an Error, so show what it was, and once the duel exists on the backend, try again on a fresh engine before giving up.
   // Discord Dec 9 (Chris, iPhone): a WebAssembly.Exception has no message ("[object WebAssembly.Exception]"); say what the
   // core was doing, and retry on a fresh core instance, since the shared one may be broken after it.
-  const message=engineErrorText(e,engine);if(isCoreCrash(e))dropSharedCore();
-  if(!startDuelRetrying&&state.run?.mobile_duel){startDuelRetrying=true;try{engine?.destroy?.()}catch{}engine=null;busy=false;try{return await startDuel(true)}finally{startDuelRetrying=false}}
+  // itch Dec 10 (Bunchielover, iPhone): keep the core after a WebAssembly.Exception (only a trap drops it, see isCoreTrap) and
+  // allow two retries for core errors, since the same core got through on the third try before 0.2.56.
+  const message=engineErrorText(e,engine);if(isCoreTrap(e))dropSharedCore();
+  if(startDuelRetries<(isCoreCrash(e)?2:1)&&state.run?.mobile_duel){startDuelRetries++;try{engine?.destroy?.()}catch{}engine=null;busy=false;try{return await startDuel(true)}finally{startDuelRetries--}}
   console.error('Duel could not start',e);toast('Duel could not start: '+message);screen='routes';render()}finally{busy=false}}
-let startDuelRetrying=false;
+let startDuelRetries=0;
 
 const encode=x=>JSON.parse(JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v));
 

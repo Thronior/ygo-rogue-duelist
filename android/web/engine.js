@@ -23,6 +23,11 @@ const loadScripts=once(()=>fetch('scripts.json').then(r=>r.json()));
 let corePromise=null;
 const sharedCore=()=>corePromise??=createCore({sync:true}).catch(error=>{corePromise=null;throw error});
 export function dropSharedCore(){corePromise=null}
+// itch Dec 10 (Bunchielover, iPhone): before 0.2.56 "it would always work the third time"; since 0.2.56 never. The core's memory
+// only grows: a failed grow surfaces as std::bad_alloc (a WebAssembly.Exception), and the memory grown on the way stays, so a
+// retry on the same instance gets further. Dropping the core after every exception restarted each try from the small fresh
+// heap (and kept the old instance's memory until GC). So only a trap (RuntimeError, state may be broken) drops the core.
+export function isCoreTrap(e){const W=globalThis.WebAssembly;return !!W?.RuntimeError&&e instanceof W.RuntimeError}
 export function isCoreCrash(e){const W=globalThis.WebAssembly;return !!W&&((W.Exception&&e instanceof W.Exception)||(W.RuntimeError&&e instanceof W.RuntimeError))}
 export function engineErrorText(e,engine=null){
  const W=globalThis.WebAssembly;
