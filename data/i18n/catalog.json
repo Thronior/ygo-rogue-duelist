@@ -32974,5 +32974,11 @@
   "en": "Once per turn, when you activate a Field Spell Card: You can Special Summon up to 3 \"Agent\" monsters from your Deck. Each time you Normal Summon an \"Agent\" monster: Add 1 \"The Sanctuary in the Sky\" from your Deck to your hand. While \"The Sanctuary in the Sky\" is face-up on the field, \"Agent\" monsters you control are unaffected by your opponent's Spell and Trap effects.",
   "kind": "exact",
   "ctx": "relic effect (agents_of_heaven)"
+ },
+ {
+  "group": "ui",
+  "en": "Toon cards",
+  "kind": "exact",
+  "ctx": "Dec 10 review: Toon shop boost label (was \"Toon monsters\")"
  }
 ]

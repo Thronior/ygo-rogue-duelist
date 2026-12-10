@@ -48,6 +48,12 @@ export function installShopGestures(root,{tap,hold,delay=500}){
   const g=gesture;clearTimeout(g?.timer);gesture=null;
   if(e.detail===0||!g||(!g.cancelled&&!g.held&&Number(el.dataset.shopItem)===g.index))tap(Number(el.dataset.shopItem));
  },true);
- root.addEventListener('contextmenu',e=>{const el=itemFor(e.target);if(!el)return;e.preventDefault();if(e.button!==2||e.pointerType==='touch')return;cancel();gesture=null;hold(Number(el.dataset.shopItem))},true);
+ // flag Dec 10 (5a614d72, "can no longer hold a card or relic in the shop to see what it does" on a phone): a device whose
+ // own touch-and-hold is quicker than `delay` (Android's "short" touch & hold delay, some WebViews) sends contextmenu and
+ // then pointercancel before our timer, which cancelled the hold. The native long press of a still finger is now the
+ // hold itself; `held` keeps it to one info window.
+ root.addEventListener('contextmenu',e=>{const el=itemFor(e.target);if(!el)return;e.preventDefault();
+  const g=gesture;if(g?.pointerType==='touch'||e.pointerType==='touch'){if(g&&!g.cancelled&&!g.held&&g.el===el&&el.isConnected){clearTimeout(g.timer);g.held=true;hold(g.index)}return}
+  if(e.button!==2)return;cancel();gesture=null;hold(Number(el.dataset.shopItem))},true);
  root.addEventListener('dragstart',e=>{if(itemFor(e.target)){cancel();e.preventDefault()}},true);
 }

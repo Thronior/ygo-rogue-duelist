@@ -216,7 +216,7 @@ export class DraftRegistry extends CollectorRegistry {
  // 2v2 (room.size 4): the teams take turns, losing team first, and partners take turns leading their team's picks.
  startPicking(room,winner){const first=winner===2?(room.pickOrder?teamOf(room,room.pickOrder[1]):room.first):1-winner,n=roomSize(room),round=(room.round||0)+1;
   let pickOrder=[first,1-first];if(n===4){const [a,b]=[first,1-first].map(t=>{const s=teamSeats(room,t);return round%2?s:s.reverse()});pickOrder=[a[0],b[0],a[1],b[1]];}
-  Object.assign(room,{phase:'picking',round,offer:draftOffer(undefined,{relics:!room.noRelics,randomPack:!!room.randomPack,count:n===4?5:3,allRandom:room.players.every(id=>{const x=this.data.players[id];return !!x&&randomizedLoadout(x.character,x.variant)})}),pickOrder,picks:Array(n).fill(null),ready:Array(n).fill(false),nextFirst:winner===2?room.first:1-winner,votes:{}});}
+  Object.assign(room,{phase:'picking',round,offer:draftOffer(undefined,{version:room.version??null,relics:!room.noRelics,randomPack:!!room.randomPack,count:n===4?5:3,allRandom:room.players.every(id=>{const x=this.data.players[id];return !!x&&randomizedLoadout(x.character,x.variant)})}),pickOrder,picks:Array(n).fill(null),ready:Array(n).fill(false),nextFirst:winner===2?room.first:1-winner,votes:{}});}
  // "Starter relics" rooms (user, 2026-12-01): when the draft starts, each player's loadout brings its starter relic, or the
  // duel relic that replaces a starter acting outside duels (android/web/draft-starters.js). Drawn once here (Ryou Bakura's
  // random one too), so every client reads the same relics from room.relics; room.starters keeps them apart from picks.
