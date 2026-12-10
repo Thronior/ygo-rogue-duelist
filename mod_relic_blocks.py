@@ -18,6 +18,25 @@ RACE_CONST = {'Warrior': 'RACE_WARRIOR', 'Spellcaster': 'RACE_SPELLCASTER', 'Fai
 ATTRIBUTES = ['DARK', 'LIGHT', 'EARTH', 'WATER', 'FIRE', 'WIND', 'DIVINE']
 WHOSE_TEXT = {'you': 'your', 'opponent': "your opponent's", 'each': 'each'}
 
+
+# Archetypes (player question, Dec 10: "a block that affects a whole Weight/Archetype (i.e. all Harpie monsters gain XX)"):
+# a monster parameter may be "set:<name>" with a name from data/archetypes.json; the Lua checks the card's set code
+# (c:IsSetCard), as the real archetype rules do, and the text quotes the name: '"Harpie" monsters you control gain 300 ATK'.
+def archetypes():
+    import json
+    from pathlib import Path
+    try:
+        rows = json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None}
+
+
+def _monster_name(m):
+    if not m or m == 'any':
+        return None
+    return f'"{m[4:]}"' if str(m).startswith('set:') else m
+
 N = lambda lo, hi: ('number', lo, hi)
 # Parameter kinds: number (min, max), whose, side (you/opponent), monster (a Type, an Attribute or any).
 CATALOGUE = {
@@ -211,8 +230,11 @@ def _check(block, part):
             raise ValueError(f'"{block["k"]}": side must be you or opponent')
         elif kind == 'monster':
             m = block.get(key, 'any')
-            if m != 'any' and m not in RACE_CONST and m not in ATTRIBUTES:
-                raise ValueError(f'"{block["k"]}": {m} is not a Type or Attribute')
+            if str(m).startswith('set:'):
+                if m[4:] not in archetypes():
+                    raise ValueError(f'"{block["k"]}": {m[4:]} is not an archetype the game knows')
+            elif m != 'any' and m not in RACE_CONST and m not in ATTRIBUTES:
+                raise ValueError(f'"{block["k"]}": {m} is not a Type, Attribute or archetype')
     return spec
 
 
@@ -221,6 +243,8 @@ def _monster_filter(m):
         return 'true'
     if m in RACE_CONST:
         return f'c:IsRace({RACE_CONST[m]})'
+    if str(m).startswith('set:'):
+        return f'c:IsSetCard({hex(archetypes().get(m[4:], 0))})'
     return f'c:IsAttribute(ATTRIBUTE_{m})'
 
 
@@ -231,9 +255,9 @@ def _fill(text, block):
     out = out.replace('{whose}', WHOSE_TEXT.get(block.get('whose', 'you'), 'your'))
     out = out.replace('{side} draws', 'you draw' if side == 'you' else 'your opponent draws')
     out = out.replace('{side}', 'your' if side == 'you' else "your opponent's")
-    m = block.get('monster', 'any')
-    out = out.replace('{monster} monsters', 'Monsters' if m in (None, 'any') else f'{m} monsters')
-    out = out.replace(' {monster} monster', ' monster' if m in (None, 'any') else f' {m} monster')
+    m = _monster_name(block.get('monster', 'any'))
+    out = out.replace('{monster} monsters', 'Monsters' if m is None else f'{m} monsters')
+    out = out.replace(' {monster} monster', ' monster' if m is None else f' {m} monster')
     n = block.get('n')
     out = out.replace('{n}', f'{n:,}' if isinstance(n, int) else str(n)).replace('{s}', '' if n == 1 else 's')
     if n == 1:
@@ -597,5 +621,5 @@ def catalogue():
             out[key] = dict(kind='number', min=kind[1], max=kind[2]) if isinstance(kind, tuple) else dict(kind=kind)
         return out
     return {part: [dict(key=k, text=v['text'], params=params(v)) for k, v in blocks.items()] for part, blocks in CATALOGUE.items()} | dict(
-        races=sorted(RACE_CONST), attributes=ATTRIBUTES, always=sorted(ALWAYS_ACTIONS), campaignWhens=sorted(CAMPAIGN_WHENS),
+        races=sorted(RACE_CONST), attributes=ATTRIBUTES, archetypes=sorted(archetypes(), key=str.lower), always=sorted(ALWAYS_ACTIONS), campaignWhens=sorted(CAMPAIGN_WHENS),
         campaignActions=sorted(CAMPAIGN_ACTIONS), continuousOnly=sorted(CONTINUOUS_ONLY), passive=sorted(PASSIVE_ACTIONS))

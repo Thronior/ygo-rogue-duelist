@@ -451,8 +451,17 @@ const summonMusic=new WeakMap();
 
 // itch Nov 30b: with Legendary Monster Music off (Settings → Effects) no summon theme starts and the duel track plays on
 // untouched; turning it off mid-duel brings the duel track back the next time the duel screen draws.
-function summonTrack(name){if(engine&&effectOn('summonMusic')){summonMusic.set(engine,name);track(name)}}
-const activeSummonMusic=()=>engine&&effectOn('summonMusic')?summonMusic.get(engine):undefined;
+// 50K survey, Dec 10: the theme used to play for the rest of the duel. It now lasts while a copy of the monster whose
+// cut-in started it is on the field; once the field has shown it and it is gone, the duel music comes back.
+function summonTrack(name,code){if(engine&&effectOn('summonMusic')){summonMusic.set(engine,{name,code,seen:false});track(name)}}
+const onField=code=>(snapshot?.players||[]).some(p=>(p?.monsters||[]).some(c=>c?.code===code));
+function activeSummonMusic(){
+ const entry=engine&&effectOn('summonMusic')?summonMusic.get(engine):undefined;if(!entry)return undefined;
+ if(entry.code==null||onField(entry.code)){entry.seen=true;return entry.name}
+ // Not shown yet: the cue plays before the field redraws with the new monster.
+ if(!entry.seen)return entry.name;
+ summonMusic.delete(engine);return undefined;
+}
 
 const slotTick=new Audio('sound/draw.wav');
 
@@ -469,11 +478,11 @@ let musicContext='',previousTrack={};
 
 // The 10K survey results quiz (survey-results.js) plays its own track over the main menu while it is open.
 let surveyTrack=null;
-function screenMusic(){if(musicPreview)return musicPreview;if(screen==='gallery'&&galleryTrack)return galleryTrack;if(screen==='duel-bets')return duelBetsMusic();if(screen==='title'&&surveyTrack)return surveyTrack;if(screen==='duel'||screen==='cpu'){if(screen==='cpu')return 'duel';if(activeSummonMusic())return activeSummonMusic();if(state.run?.encore_active&&!snapshot?.tag||snapshot?.tag?.pvp)return 'champion';const run=snapshot?.tag?tagUI?.view?.run:state.run;const opponent=snapshot?.tag?activeTagCharacters(content,tagUI.view,snapshot.tag)[1]:content.characters[run?.opponent];const has=id=>!!id&&(content.soundtrack||[]).some(t=>t.id===id),yours=state.settings?.characterMusic?.[run?.character],mine=state.settings?.opponentMusic?.[musicKey(opponent)];const bossDuel=((run?.round??0)+1)%3===0;if(!bossDuel||!effectOn('bossMusic')){if(has(yours))return yours;if(has(mine))return mine}if(bossDuel&&!effectOn('bossMusic'))return 'duel';return modDuelMusic(content,snapshot?.tag?null:run?.opponent,run?.character,bossDuel,opponent)||duelTheme(opponent?.name)}if(screen==='ending')return state.run?.stage==='complete'?'victory':'defeat';if(screen==='characters')return 'characters';if(screen==='routes')return (state.run.round+1)%3===0?'boss':'draft';if(screen==='draft')return 'draft';if(screen==='shop')return state.run?.cursed_offer?'boss':'shop';if(screen==='settings')return musicContext||'title';if(screen==='tag'&&tagUI?.view?.phase==='draft'&&tagUI.tab!=='deck'&&(tagUI.view.run.round+1)%3===0)return 'boss';if(screen==='tag')return tagUI?.view?.phase==='shop'?'shop':tagUI?.view?.phase==='complete'?'victory':tagUI?.view?.phase==='gameover'?'defeat':tagUI?.view?.phase==='draft'?'draft':'characters';return 'title'}
+function screenMusic(){if(musicPreview)return musicPreview;if(screen==='gallery'&&galleryTrack)return galleryTrack;if(screen==='duel-bets')return duelBetsMusic();if(screen==='title'&&surveyTrack)return surveyTrack;if(screen==='duel'||screen==='cpu'){if(screen==='cpu')return 'duel';if(activeSummonMusic())return activeSummonMusic();if(state.run?.encore_active&&!snapshot?.tag||snapshot?.tag?.pvp)return 'champion';const run=snapshot?.tag?tagUI?.view?.run:state.run;const opponent=snapshot?.tag?activeTagCharacters(content,tagUI.view,snapshot.tag)[1]:content.characters[run?.opponent];const has=id=>!!id&&(content.soundtrack||[]).some(t=>t.id===id),yours=state.settings?.characterMusic?.[run?.character],mine=state.settings?.opponentMusic?.[musicKey(opponent)];const bossDuel=((run?.round??0)+1)%3===0;if(!bossDuel||!effectOn('bossMusic')){if(has(yours))return yours;if(has(mine))return mine}if(bossDuel&&!effectOn('bossMusic'))return 'duel';if(!bossDuel&&screenPicks('duel'))return 'duel';return modDuelMusic(content,snapshot?.tag?null:run?.opponent,run?.character,bossDuel,opponent)||duelTheme(opponent?.name)}if(screen==='ending')return state.run?.stage==='complete'?'victory':'defeat';if(screen==='characters')return 'characters';if(screen==='routes')return (state.run.round+1)%3===0?'boss':'draft';if(screen==='draft')return 'draft';if(screen==='shop')return state.run?.cursed_offer?'boss':'shop';if(screen==='settings')return musicContext||'title';if(screen==='tag'&&tagUI?.view?.phase==='draft'&&tagUI.tab!=='deck'&&(tagUI.view.run.round+1)%3===0)return 'boss';if(screen==='tag')return tagUI?.view?.phase==='shop'?'shop':tagUI?.view?.phase==='complete'?'victory':tagUI?.view?.phase==='gameover'?'defeat':tagUI?.view?.phase==='draft'?'draft':'characters';return 'title'}
 
 let rewardMusic=false;
 
-function track(name,advance=false){const set=state?.settings;setMasterVolume(set?.master??100);if(set)setAudioSilent(!(set.master??100)||!['music','sound','voice','menu'].some(k=>Number(set[k])>0));if(rewardMusic)name='packs';if(name!==musicContext||advance){musicContext=name;const all=playlists[name]||[name],alternatives=all.filter(x=>x!==previousTrack[name]),choices=alternatives.length?alternatives:all;const pick=choices[Math.floor(Math.random()*choices.length)];previousTrack[name]=pick;music.src=assetURL(modTrackPath(pick)||'assets/music/'+pick+'.m4a');music.load()}balancedVolume(music,state.settings.music/100);if(state.settings.music&&!audioSuspended)music.play().catch(()=>{});else music.pause()}
+function track(name,advance=false){const set=state?.settings;setMasterVolume(set?.master??100);if(set)setAudioSilent(!(set.master??100)||!['music','sound','voice','menu'].some(k=>Number(set[k])>0));if(rewardMusic)name='packs';if(name!==musicContext||advance){musicContext=name;const all=screenPicks(name)||playlists[name]||[name],alternatives=all.filter(x=>x!==previousTrack[name]),choices=alternatives.length?alternatives:all;const pick=choices[Math.floor(Math.random()*choices.length)];previousTrack[name]=pick;music.src=assetURL(modTrackPath(pick)||'assets/music/'+pick+'.m4a');music.load()}balancedVolume(music,state.settings.music/100);if(state.settings.music&&!audioSuspended)music.play().catch(()=>{});else music.pause()}
 
 music.loop=false;music.addEventListener('ended',()=>track(musicContext,true));
 
@@ -1576,7 +1585,32 @@ const soundtrackById=id=>(content.soundtrack||[]).find(t=>t.id===id);
 // Every Ultimate Collector shares one roster entry and one pick (user, 2026-11-27).
 const UC_MUSIC='Ultimate Collectors',musicKey=c=>c?.ultimate_collector?UC_MUSIC:c?.name;
 const musicOpponents=()=>{const seen=new Map();for(const [i,c] of Object.entries(content.characters||{})){const name=musicKey(c);if(name&&!seen.has(name))seen.set(name,{index:+i,name,sprite:c.sprite})}return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name))};
-const duelMusicSetting=()=>`<div class="set-row"><span class="set-text"><b>Music per Opponent</b><small>Choose the track each opponent plays. Boss duels keep the boss's music.</small></span><button type="button" data-do="music-roster">Choose tracks</button></div>`;
+// Music per screen (player request, Dec 10: "have the other music instances (menu, deck edit, receive cards, etc) be
+// selectable"; "maybe 20 or so songs ... swap between them when I want without making a new mod each time"): the player
+// picks one or more tracks for each screen from the whole soundtrack, mods' tracks included; picked tracks take turns.
+// Saved in settings.screenMusic {screen: [track ids]} (storage.py keeps known screens and valid ids). Duels: a duelist's
+// or opponent's own pick still wins, and boss duels keep the boss's music.
+const SCREEN_MUSIC=[['title','Main menu and other menus'],['characters','Duelist select'],['draft','Draft and route map'],['shop','Shop'],['duel','Duels'],['boss','Boss route and cursed shop'],['packs','Opening packs'],['victory','Run won'],['defeat','Run lost'],['champion','World Champion encore and Tag PvP']];
+function screenPicks(name){const ids=state?.settings?.screenMusic?.[name];if(!Array.isArray(ids)||!ids.length)return null;const have=new Set((content?.soundtrack||[]).map(t=>t.id)),list=ids.filter(id=>have.has(id));return list.length?list:null}
+const screenMusicSetting=()=>`<div class="set-row"><span class="set-text"><b>Music per Screen</b><small>Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.</small></span><button type="button" data-do="screen-music-roster">Choose tracks</button></div>`;
+function screenMusicRoster(){
+ stopMusicPreview();const picks=state.settings.screenMusic||{};
+ dialog('Music per Screen',`<p class="muted">Tap a screen to choose its tracks.</p><div class="music-menu-actions"><button type="button" data-do="screen-music-reset" ${Object.keys(picks).length?'':'disabled'}>Reset all to default</button></div><div class="screen-music-list">${SCREEN_MUSIC.map(([key,label])=>{const n=(picks[key]||[]).length;return `<button type="button" class="screen-music${n?' has-pick':''}" data-do="screen-music" data-screen="${key}"><b>${esc(label)}</b><small>${n?esc(n===1?(soundtrackById(picks[key][0])?.title||picks[key][0]):`${n} tracks`):'Default'}</small></button>`}).join('')}</div>`);
+}
+function screenMusicMenu(key){
+ stopMusicPreview();const label=SCREEN_MUSIC.find(s=>s[0]===key)?.[1]||key,chosen=new Set(state.settings.screenMusic?.[key]||[]);
+ const row=t=>`<div class="music-row${chosen.has(t.id)?' chosen':''}"><button type="button" class="music-play" data-do="music-play" data-track="${esc(t.id)}" aria-label="Play" aria-pressed="false">▶</button><span class="music-row-text"><b>${esc(t.title)}</b>${t.game?`<small>${esc(t.game)}</small>`:''}</span><button type="button" data-do="screen-music-pick" data-screen="${key}" data-track="${esc(t.id)}" aria-pressed="${chosen.has(t.id)}">${chosen.has(t.id)?'Added':'Add'}</button></div>`;
+ dialog(label,`<p class="muted">${chosen.size?'Your tracks take turns here.':"The game's music plays here."}</p><div class="music-menu-actions"><button type="button" data-do="screen-music-clear" data-screen="${key}" ${chosen.size?'':'disabled'}>Back to default</button></div><div class="music-list">${(content.soundtrack||[]).map(row).join('')}</div>`,false);
+ modal.querySelector('.modal-head')?.insertAdjacentHTML('beforeend',btn('Back','screen-music-roster'));
+}
+async function pickScreenMusic(key,id,clear=false){
+ const all={...(state.settings.screenMusic||{})},list=new Set(all[key]||[]);
+ if(clear)list.clear();else if(list.has(id))list.delete(id);else list.add(id);
+ if(list.size)all[key]=[...list];else delete all[key];state.settings.screenMusic=all;await command('settings',state.settings);
+ if(musicContext===key||key==='duel'&&musicContext!==screenMusic())track(screenMusic(),true);
+ const scroll=modal.querySelector('.music-list')?.scrollTop||0;screenMusicMenu(key);const box=modal.querySelector('.music-list');if(box)box.scrollTop=scroll;
+}
+const duelMusicSetting=()=>screenMusicSetting()+`<div class="set-row"><span class="set-text"><b>Music per Opponent</b><small>Choose the track each opponent plays. Boss duels keep the boss's music.</small></span><button type="button" data-do="music-roster">Choose tracks</button></div>`;
 function syncMusicPreview(){for(const b of modal.querySelectorAll('[data-do="music-play"]')){const on=b.dataset.track===musicPreview;b.classList.toggle('playing',on);b.setAttribute('aria-pressed',String(on));b.textContent=on?'■':'▶'}}
 function stopMusicPreview(){if(!musicPreview)return;musicPreview=null;track(screenMusic())}
 modal.addEventListener('close',stopMusicPreview);
@@ -2231,7 +2265,7 @@ function fieldSelectBare(m){return !!m&&m.player===0&&selectionEntries(m).some(x
 function fieldSelectionControls(m){if(m?.type===M.SELECT_UNSELECT_CARD)return `${m.can_finish?duelConfirm('Finish selection','unselect-done'):''}${m.can_cancel?duelCancel('Cancel','cancel-target'):''}`;const status=materialStatus(m,pickSet,engine,M);return `${duelConfirm('Confirm selection','confirm-target',status.valid?'':'disabled')}${m.can_cancel?duelCancel('Cancel','cancel-target'):''}`}
 
 let partnerHidden=false;
-function renderDuel(){if(!snapshot)return;if(sandbox?.tag){syncFreeTag();if(engine?.partnerActs&&!partnerHidden){const owner=engine,pending=engine.pending,shown=snapshot,hidden={...shown,pending:null};owner.pending=null;snapshot=hidden;partnerHidden=true;try{return renderDuel()}finally{partnerHidden=false;if(owner.pending===null)owner.pending=pending;if(snapshot===hidden)snapshot=shown}}}attackDrag.afterRender();handDrag.afterRender();const enemyBack=backFor(1),inspectionScroll=document.querySelector('.duel>.inspection')?.scrollTop||0;const previousCounters=new Map([...document.querySelectorAll('.zone .card-counter')].map(el=>[el.closest('.zone').dataset.zone+':'+el.dataset.counterKind,Number(el.dataset.count)]));const s=snapshot,r=state.run,m=engine.pending;defaultTributeSelection(m);const displayTurn=Math.max(0,s.turn-(r.first_player===1?1:0));const handCount=s.players[0].hand.filter(Boolean).length;const handCardWidth=Math.min(100/7,100/(handCount-.3*(handCount-1)));const handOverlap=Math.max(0,(handCount*handCardWidth-100)/Math.max(1,handCount-1));const handStyle=handCount>7?' style="--hand-card-width:'+handCardWidth.toFixed(4)+'%;--hand-overlap:'+handOverlap.toFixed(4)+'%"':'';const [own,opponent]=s.tag?activeTagCharacters(content,tagUI.view,s.tag):[character(),angryGrandpa(r)||content.characters[r.opponent]];const rows=[];
+function renderDuel(){if(!snapshot)return;if(screen==='duel'&&engine&&summonMusic.has(engine)&&!activeSummonMusic())track(screenMusic());if(sandbox?.tag){syncFreeTag();if(engine?.partnerActs&&!partnerHidden){const owner=engine,pending=engine.pending,shown=snapshot,hidden={...shown,pending:null};owner.pending=null;snapshot=hidden;partnerHidden=true;try{return renderDuel()}finally{partnerHidden=false;if(owner.pending===null)owner.pending=pending;if(snapshot===hidden)snapshot=shown}}}attackDrag.afterRender();handDrag.afterRender();const enemyBack=backFor(1),inspectionScroll=document.querySelector('.duel>.inspection')?.scrollTop||0;const previousCounters=new Map([...document.querySelectorAll('.zone .card-counter')].map(el=>[el.closest('.zone').dataset.zone+':'+el.dataset.counterKind,Number(el.dataset.count)]));const s=snapshot,r=state.run,m=engine.pending;defaultTributeSelection(m);const displayTurn=Math.max(0,s.turn-(r.first_player===1?1:0));const handCount=s.players[0].hand.filter(Boolean).length;const handCardWidth=Math.min(100/7,100/(handCount-.3*(handCount-1)));const handOverlap=Math.max(0,(handCount*handCardWidth-100)/Math.max(1,handCount-1));const handStyle=handCount>7?' style="--hand-card-width:'+handCardWidth.toFixed(4)+'%;--hand-overlap:'+handOverlap.toFixed(4)+'%"':'';const [own,opponent]=s.tag?activeTagCharacters(content,tagUI.view,s.tag):[character(),angryGrandpa(r)||content.characters[r.opponent]];const rows=[];
  // The backdrop belongs to the first opponent shown, and stays for the whole duel even as Tag seats alternate.
  if(duelSceneOwner!==engine||duelSceneNumber!==engine.presentationDuel){duelSceneOwner=engine;duelSceneNumber=engine.presentationDuel;duelScene=opponentScene(opponent?.name);document.dispatchEvent(new Event('duel-background-change'))}
 
@@ -2430,7 +2464,7 @@ async function playDuelCues(playerAction=false,answered=false){
 // The full-screen summon of a legendary monster (legendary-summon.js), when Summon Cut-ins are on. True when it played.
 function legendaryCutIn(code,field,owner,reduced){
  if(!effectOn('cutins'))return Promise.resolve(false);
- return playLegendarySummon(code,{field,image,sound:duelSound,voice:juice.summonVoice,music:summonTrack,paused:inspectionPaused,active:()=>engine===owner&&screen==='duel'&&!(document.hidden&&!tagUI&&state.settings.pauseWhenHidden===false),reduced});
+ return playLegendarySummon(code,{field,image,sound:duelSound,voice:juice.summonVoice,music:name=>summonTrack(name,code),paused:inspectionPaused,active:()=>engine===owner&&screen==='duel'&&!(document.hidden&&!tagUI&&state.settings.pauseWhenHidden===false),reduced});
 }
 // Waits for the turn and phase banners (they fade on their own clock, about a second) so the card is not hidden behind
 // "YOUR TURN" when the Standby Phase asks at once. Never holds up the presentation or the prompt.
@@ -3349,6 +3383,11 @@ if(a==='difficulty-level'){levelMenu({start:true});return}
 if(a==='difficulty-easy'){confirmEasyRun();return}
 if(a==='difficulty-mode'){confirmModeRun(content,el.dataset.mode,{dialog,btn});return}
  if(a==='music-roster'){musicRoster();return}
+ if(a==='screen-music-roster'){screenMusicRoster();return}
+ if(a==='screen-music'){screenMusicMenu(el.dataset.screen);return}
+ if(a==='screen-music-pick'){return pickScreenMusic(el.dataset.screen,el.dataset.track)}
+ if(a==='screen-music-clear'){return pickScreenMusic(el.dataset.screen,null,true)}
+ if(a==='screen-music-reset'){state.settings.screenMusic={};await command('settings',state.settings);track(screenMusic(),true);screenMusicRoster();return toast('Every screen plays the game\'s music again.')}
  if(a==='music-opponent'){musicMenu('opponent',el.dataset.name);return}
  if(a==='character-music'){musicMenu('character',+el.dataset.charIndex);return}
  if(a==='character-settings-back'){openCharacterSettings(+el.dataset.charIndex);return}

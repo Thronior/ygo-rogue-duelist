@@ -133,11 +133,14 @@ Extra settings (optional) are JSON, for example ${JSON.stringify(extras)}. Leave
 
 // ---- Relic blocks ----------------------------------------------------------------------------------------------------
 const RELIC_PARTS=[['when','When',260],['if','If',200],['do','Do',120]];
+// An archetype reads as the card text writes it: "Harpie" monsters (mod_relic_blocks._monster_name).
+const monsterWord=m=>String(m).startsWith('set:')?`"${m.slice(4)}"`:m;
 function relicField(k,spec){
  const name='P_'+k;
  if(spec.kind==='number')return {type:'field_number',name,value:spec.min??0,min:spec.min,max:spec.max};
  const options={whose:[['your','you'],["your opponent's",'opponent'],['each','each']],side:[['your','you'],["your opponent's",'opponent']],
-  monster:[['any','any'],...game.relicBlocks.races.map(r=>[r,r]),...game.relicBlocks.attributes.map(a=>[a,a])]}[spec.kind];
+  // Archetypes (player question, Dec 10: "all Harpie monsters gain XX"): "set:<name>", checked by set code in the game.
+  monster:[['any','any'],...game.relicBlocks.races.map(r=>[r,r]),...game.relicBlocks.attributes.map(a=>[a,a]),...(game.relicBlocks.archetypes||[]).map(n=>[`"${n}" archetype`,`set:${n}`])]}[spec.kind];
  return {type:'field_dropdown',name,options};
 }
 function defineRelicBlocks(){
@@ -330,7 +333,7 @@ const curseOnly=(part,key)=>part==='when'?game.relicBlocks.campaignWhens.include
 export function relicText(effects){
  const W={you:'your',opponent:"your opponent's",each:'each'},cat=part=>Object.fromEntries(game.relicBlocks[part].map(b=>[b.key,b.text]));
  const fill=(text,b,always)=>text.replace('{whose}',W[b.whose||'you']).replace('{side} draws',(b.side||'you')==='you'?'you draw':'your opponent draws').replace('{side}',(b.side||'you')==='you'?'your':"your opponent's")
-  .replace('{monster} monsters',!b.monster||b.monster==='any'?'Monsters':`${b.monster} monsters`).replace(' {monster} monster',!b.monster||b.monster==='any'?' monster':` ${b.monster} monster`)
+  .replace('{monster} monsters',!b.monster||b.monster==='any'?'Monsters':`${monsterWord(b.monster)} monsters`).replace(' {monster} monster',!b.monster||b.monster==='any'?' monster':` ${monsterWord(b.monster)} monster`)
   .replace('{duration}','').replace('{n}',Number(b.n??0).toLocaleString('en-US')).replace('{s}',b.n===1?'':'s').replace(b.n===1?/1 (additional )?coins/:/$^/,'1 $1coin').replace('1 undefinedcoin','1 coin');
  const W2=cat('when'),I=cat('if'),D=cat('do');
  return (effects||[]).map(e=>{

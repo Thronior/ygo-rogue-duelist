@@ -33346,5 +33346,113 @@
   "en": "Remove mod",
   "kind": "exact",
   "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Music per Screen",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Tap a screen to choose its tracks.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Main menu and other menus",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Duelist select",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Draft and route map",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Duels",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Boss route and cursed shop",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Opening packs",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Run won",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Run lost",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "World Champion encore and Tag PvP",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} tracks",
+  "kind": "pattern",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Your tracks take turns here.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "The game's music plays here.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Back to default",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Added",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Every screen plays the game's music again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
  }
 ]

@@ -6423,5 +6423,22 @@
  "Install": "Installer",
  "Trust and install": "Faire confiance et installer",
  "Install mod": "Installer le mod",
- "Remove mod": "Retirer le mod"
+ "Remove mod": "Retirer le mod",
+ "Music per Screen": "Musique par écran",
+ "Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.": "Choisis les morceaux des menus, de la boutique, de l'ouverture des boosters, des duels et plus. Plusieurs morceaux s'alternent.",
+ "Tap a screen to choose its tracks.": "Touche un écran pour choisir ses morceaux.",
+ "Main menu and other menus": "Menu principal et autres menus",
+ "Duelist select": "Choix du duelliste",
+ "Draft and route map": "Draft et carte du parcours",
+ "Boss route and cursed shop": "Parcours du boss et boutique maudite",
+ "Opening packs": "Ouverture des boosters",
+ "Run won": "Parcours gagné",
+ "Run lost": "Parcours perdu",
+ "World Champion encore and Tag PvP": "Rappel du Champion du monde et Tag PvP",
+ "{0} tracks": "{0} morceaux",
+ "Your tracks take turns here.": "Tes morceaux s'alternent ici.",
+ "The game's music plays here.": "La musique du jeu joue ici.",
+ "Back to default": "Revenir au réglage par défaut",
+ "Added": "Ajouté",
+ "Every screen plays the game's music again.": "Chaque écran joue de nouveau la musique du jeu."
 }

@@ -532,7 +532,8 @@ Example: `examples/relic-sample`.
   - Only under `always` (they last as long as the relic is owned): `pierce`, `extra_attack`,
     `indestructible_battle`, `indestructible_effect`, `extra_normal_summon` (`monster`); `halve_battle_damage`,
     `no_battle_damage`, `double_battle_damage`, `no_effect_damage`.
-  - `whose` is `you`, `opponent` or `each`; `side` is `you` or `opponent`; `monster` is `any`, a Type or an Attribute.
+  - `whose` is `you`, `opponent` or `each`; `side` is `you` or `opponent`; `monster` is `any`, a Type, an Attribute, or an archetype as `set:<name>`
+    with a name from `data/archetypes.json` (`"set:Harpie"`: "Harpie" monsters, by their set code).
   - `always` takes only these lasting blocks, ATK/DEF changes and shop blocks, and no once-per or chance.
   - **Outside duels** (no Lua):
     - Shop blocks under `always`, with no `if`: `shop_discount` (`n` = percent), `extra_relic_slot`, `duel_coins`

@@ -6419,5 +6419,22 @@
  "Install": "Instalar",
  "Trust and install": "Confiar e instalar",
  "Install mod": "Instalar mod",
- "Remove mod": "Remover mod"
+ "Remove mod": "Remover mod",
+ "Music per Screen": "Música por tela",
+ "Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.": "Escolha as faixas dos menus, da loja, da abertura de pacotes, dos duelos e mais. Várias faixas se revezam.",
+ "Tap a screen to choose its tracks.": "Toque em uma tela para escolher as faixas dela.",
+ "Main menu and other menus": "Menu principal e outros menus",
+ "Duelist select": "Seleção de duelista",
+ "Draft and route map": "Draft e mapa de rota",
+ "Boss route and cursed shop": "Rota do chefe e loja amaldiçoada",
+ "Opening packs": "Abertura de pacotes",
+ "Run won": "Run vencida",
+ "Run lost": "Run perdida",
+ "World Champion encore and Tag PvP": "Bis do Campeão Mundial e Tag PvP",
+ "{0} tracks": "{0} faixas",
+ "Your tracks take turns here.": "Suas faixas se revezam aqui.",
+ "The game's music plays here.": "Aqui toca a música do jogo.",
+ "Back to default": "Voltar ao padrão",
+ "Added": "Adicionada",
+ "Every screen plays the game's music again.": "Todas as telas voltam a tocar a música do jogo."
 }
