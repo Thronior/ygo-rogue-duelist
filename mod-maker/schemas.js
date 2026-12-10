@@ -4,6 +4,7 @@ import {project,followKey,renameDeck,deckUsers} from './store.js';
 import {el} from './form.js';
 import {assetURL,moveAsset} from './assets.js';
 import {cardPicker} from './card-picker.js';
+import {cardPacksField,pickPacks,packPicture} from './pack-pick.js';
 import {icon} from './icons.js';
 import {relicChips,duelistOptions,loadoutOptions,namePicker,relicList,relicOptions,relicKind} from './pickers.js';
 import {ask,toast as say} from './ui.js';
@@ -145,6 +146,22 @@ const placedIn=(packId,zone)=>(project.files['cards/cards.json']?.add||[]).filte
 const withPlacements=(g,p,zone,packId=p.id)=>({...g,
  ids:()=>[...new Set([...g.ids().map(Number),...(packId?placedIn(packId,zone):[])])],
  remove:id=>{if(packId&&placedIn(packId,zone).includes(id)){const c=project.files['cards/cards.json'].add.find(x=>Number(x.id)===id);c.packs=c.packs.filter(x=>(x?.pack??x)!==packId);if(!c.packs.length)delete c.packs}g.remove(id)}});
+// The rarity of each card the mod puts in a pack's Rare slot: Rare, Super, Ultra or Secret Rare (player report, Dec 10:
+// the pack page only offered Common and Rare). Pack-list cards keep it in the pack's "rarities" (mod-merge.js), cards
+// placed from their own screen on the card. The game's own cards keep the game's rarities.
+function rareRarities(p,base,packId,rerender){
+ const mine=Array.isArray(p.rare)?p.rare.map(Number):(p.rare?.['+']||[]).map(Number);
+ const placed=(project.files['cards/cards.json']?.add||[]).filter(c=>(c.packs||[]).some(x=>(x?.pack??x)===packId&&(x?.rarity||'Common')!=='Common'));
+ if(!mine.length&&!placed.length)return el('span');
+ const names=allCardNames();
+ const pick=(value,set)=>{const s=el('select',{'aria-label':'Rarity'},...RARITIES.slice(1).map(r=>el('option',{value:r,text:r})));s.value=value||'Rare';s.onchange=()=>{set(s.value);changed()};return s};
+ const rows=[...mine.map(id=>[id,pick(p.rarities?.[String(id)]?.[0],r=>{p.rarities??={};if(r==='Rare')delete p.rarities[String(id)];else p.rarities[String(id)]=[r];if(!Object.keys(p.rarities).length)delete p.rarities})]),
+  ...placed.map(c=>{const e=c.packs.find(x=>(x?.pack??x)===packId);return [Number(c.id),pick(e.rarity,r=>{e.rarity=r})]})];
+ return el('div',{class:'field wide pack-rarities'},el('label',{text:'Rarity of the Rare cards this mod adds'}),
+  ...rows.map(([id,s])=>el('div',{class:'row'},el('span',{text:names.get(id)||`Card ${id}`}),s)),
+  el('small',{class:'hint',text:'Rare, Super Rare, Ultra Rare or Secret Rare: all come from the pack\'s rare slot; the rarity sets the card\'s shine. Common cards go in the Common list above.'}));
+}
+const allCardNames=()=>new Map([...game.cards.map(c=>[c[0],c[1]]),...(project.files['cards/cards.json']?.add||[]).map(c=>[Number(c.id),c.name||'New card'])]);
 function packCards(p,base){
  const box=el('div',{class:'field'},el('label',{text:'Cards in the pack'}),
   el('small',{class:'hint',text:base?'The game\'s cards are already in. Tap a card on the left to take it out; add others from All cards.':'At least nine different cards, with Level 1-4 monsters a Duelist can Normal Summon. Rare cards come less often.'}));
@@ -254,7 +271,8 @@ export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
   {key:'_token',type:'custom',show:c=>c.type==='Token',render:c=>el('p',{class:'hint wide',text:`A token is in no pack or deck: card effects make it, e.g. Duel.CreateToken(tp,${c.id||'<its ID>'}) in a card's Lua script. Give it the name, Type, Attribute, Level, ATK and DEF the token should have.`})},
   {key:'_packLists',type:'custom',show:c=>c.type!=='Token',render:c=>{const id=Number(c.id),inPacks=(project.files['packs.json']?.add||[]).filter(p=>[...(Array.isArray(p.common)?p.common:[]),...(Array.isArray(p.rare)?p.rare:[])].map(Number).includes(id));
    return inPacks.length?el('p',{class:'hint wide',text:`Also in ${inPacks.map(p=>`${p.name||p.id} (${(p.rare||[]).map(Number).includes(id)?'Rare':'Common'})`).join(', ')}: set on the Packs page.`}):el('span')}},
-  {key:'packs',show:c=>c.type!=='Token',label:'In packs',icon:'pack',type:'list',itemLabel:'Pack',addLabel:'Put it in a pack',fields:[{key:'pack',label:'Pack',type:'select',options:packs},{key:'rarity',label:'Rarity',type:'select',options:RARITIES}],title:p=>p.pack?`${p.pack} · ${p.rarity||'Common'}`:'Pack',copy:false},
+  // Several packs at once, picked by their pictures, each with its rarity (user, Dec 10; pack-pick.js).
+  {key:'packs',show:c=>c.type!=='Token',type:'custom',render:(c,rerender)=>cardPacksField(c,rerender,changed)},
   {key:'decks',show:c=>c.type!=='Token',label:'In opponent decks',icon:'deck',type:'list',itemLabel:'Deck',addLabel:'Put it in a deck',fields:[{key:'deck',label:'Deck',type:'select',options:decks},{key:'copies',label:'Copies',type:'number',min:1,max:3},{key:'section',label:'Section',type:'select',empty:'Main Deck',options:[['extra','Extra Deck (Fusion Monsters only)']]}],title:d=>d.deck?`${deckLabel(d.deck)} × ${d.copies||1}${d.section==='extra'?' (Extra Deck)':''}`:'Deck',copy:false},openingField],
 });
 export const CHANGE_FIELDS=(base,id)=>[
@@ -661,15 +679,18 @@ export const EDITORS=[
    {key:'_pic',label:'Pack picture',type:'asset',kind:'image',own:true,fixed:p=>`assets/packs/${p.id||'?'}.jpg`,suggest:p=>p.id?`assets/packs/${p.id}.jpg`:null,need:'Give the pack an ID first.'},
    {key:'shop_chance',label:'Shop chance (0-1)',type:'number',min:0,max:1,step:0.05},
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,null)},
+   {key:'_rarities',type:'custom',render:(p,rerender)=>rareRarities(p,null,p.id,rerender)},
    // Which duelist has the pack, and which packs a run starts with, are set on the duelist pages only (KooriJoufu on
    // Discord, Dec 10: giving a game duelist a pack was spread over two screens).
    {key:'draft_only',label:'Character pack only (not in the shop)',type:'bool',rerender:true,hint:'Only keeps the pack out of the shop. To give it to a duelist, or to make a run start with it, open the duelist on "Playable duelists" (Character pack, Loadouts).'},
    {key:'reward_pack',label:'Pack the shop gives instead',type:'select',options:packs,show:p=>p.draft_only},
    ...packShopFields],
    title:p=>`${p.name||'New pack'} · ${p.id||'no ID'}`},
-  {key:'change',label:'Changed game packs',icon:'rule',type:'map',keyLabel:'Pack',keyOptions:()=>game.packs.map(p=>[p.id,`${p.name} (${p.id})`]),addLabel:'Change a game pack',title:()=>'',fields:k=>[
+  {key:'change',label:'Changed game packs',icon:'rule',type:'map',keyLabel:'Pack',keyOptions:()=>game.packs.map(p=>[p.id,`${p.name} (${p.id})`]),addLabel:'Change a game pack',title:()=>'',
+   thumb:({key})=>packPicture(key),pickKey:taken=>pickPacks({title:'Change a game pack',confirm:'Change this pack',exclude:[...taken,...(project.files['packs.json']?.add||[]).map(p=>p.id)]}),fields:k=>[
    {key:'name',label:'Name',type:'text',placeholder:game.packs.find(p=>p.id===k)?.name||''},{key:'shop_chance',label:'Shop chance',type:'number',step:0.05},
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,game.packs.find(x=>x.id===k))},
+   {key:'_rarities',type:'custom',render:(p,rerender)=>rareRarities(p,game.packs.find(x=>x.id===k),k,rerender)},
    ...packShopFields]}]},
  // Starter and Structure Decks (starter-decks.json; pages/starter-decks.js), 2026-12-09.
  {id:'starters',title:'Starter decks',icon:'deck',file:'starter-decks.json',fields:starterDeckFields({gameStarterDecks:()=>game?.starterDecks||[],changed:()=>changed()})},
