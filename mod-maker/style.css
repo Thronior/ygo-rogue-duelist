@@ -283,3 +283,10 @@ fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;whit
 .chain-moments{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;margin:6px 0}
 .chain-moment{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:0 6px;cursor:pointer}
 .chain-moment small{grid-column:2;font-size:11px}.chain-turn{gap:8px;align-items:center}.chain-turn select{width:auto}
+/* Duelists picked by their pictures (duelist-grid.js, Dec 10). */
+.duelist-head{gap:6px;align-items:center}.duelist-head label{flex:1}.duelist-head button.small{padding:2px 10px}
+.duelist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-top:6px;max-height:340px;overflow:auto;padding:2px}
+.duelist-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border:2px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);cursor:pointer;text-align:center}
+.duelist-tile.on{border-color:var(--accent);background:#1b3646}
+.duelist-tile img{width:64px;height:64px;object-fit:cover;object-position:top;border-radius:6px}.duelist-tile img.no-pic{visibility:hidden}
+.duelist-tile span{font-size:11px;line-height:1.15}.duelist-tile small{font-size:10px}

@@ -6,6 +6,7 @@ import {el,form} from './form.js';
 import {cardPicker} from './card-picker.js';
 import {game} from './schemas.js';
 import {loadoutOptions} from './pickers.js';
+import {duelistsField} from './duelist-grid.js';
 
 let changed=()=>{};
 export function setDeckShopChange(fn){changed=fn}
@@ -117,14 +118,14 @@ export const packShopFields=[
  {key:'cards_per_pack',label:'Cards per pack',type:'number',min:1,max:30,placeholder:'9',show:p=>!p.slots?.length,hint:'1 from the rare cards, up to 3 Level 1-4 monsters, the rest commons, like the game\'s packs.'},
  {key:'slots',label:'Slots (instead: what each part of the pack draws)',type:'list',itemLabel:'Slot',addLabel:'Add a slot',make:()=>({from:'common',count:1}),fields:[slotFrom,{key:'count',label:'Cards',type:'number',min:1,max:30},rarityOdds],
   title:s=>`${s.count||1} × ${Array.isArray(s.from)?'chosen cards':s.from||'common'}${s.rarity?' · '+Object.keys(s.rarity).join('/'):''}`},
- {key:'characters',label:'Only in these duelists\' shops',type:'chips',options:duelists,addLabel:'Add a duelist…',empty:'Every duelist'},
+ duelistsField({key:'characters',label:'Only in these duelists\' shops',empty:'Every duelist',changed:()=>changed()}),
  unlockField('Locked until')];
 
 // ---- Relics (relics.json) --------------------------------------------------------------------------------------------------
 export const relicShopFields=[
  {type:'section',label:'Shop',icon:'odds'},
  {key:'rarity',label:'How often it is offered',type:'select',empty:'Normal',options:[['uncommon','Uncommon (half as often)'],['rare','Rare (a quarter)'],['very_rare','Very rare (a tenth)'],['legendary','Legendary (a twentieth)']]},
- {key:'never_for',label:'Never offered to',type:'chips',options:duelists,addLabel:'Add a duelist…',empty:'Nobody'},
+ duelistsField({key:'never_for',label:'Never offered to',empty:'Nobody',changed:()=>changed()}),
  unlockField('Locked until'),
  {key:'levels',label:'Levels (buy it again to level it up)',type:'number',min:2,max:10,placeholder:'1: no levels',hint:'Each level adds the relic\'s effect once more; the shop offers it until its top level.'},
  {key:'level_up',label:'Also levels up',type:'custom',show:r=>r.levels>1,render:r=>{
