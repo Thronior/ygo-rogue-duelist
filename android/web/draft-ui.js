@@ -19,6 +19,7 @@ import {alternateUnlocked} from './difficulty-preference.js';
 import {listingBody,RoomBrowser} from './room-list.js';
 import {syncOnlineChat,chatSlot} from './online-chat.js';
 import {draftStarter,loadoutStarter,STARTER_RANDOM,STARTER_RANDOM_POOL} from './draft-starters.js';
+import {QuickMatch} from './quick-match.js';
 // The deck editor works like solo and Tag (Discord 2026-11-13): same sorts, Deck status, split view and ATK/DEF.
 const DRAFT_DECK_SORTS=['Newest','Default','Name','Type','Attribute','ATK','DEF','Level','Oldest'],DECK_SEARCH='online-draft-deck';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -181,6 +182,28 @@ export class DraftUI extends CollectorUI {
   if(this.mode==='paused'){this.page(`<section class="tag-join-screen"><h2>Waiting for opponent</h2><p>Your draft is saved. Play resumes when both players reconnect.</p></section>`);return;}
   super.render();const title=this.root.querySelector('header h1');if(title)title.textContent='Draft Duels';this.root.querySelector('[data-collector="help"]')?.remove();
  }
+ // Quick Match driver. The ticket registers a new Draft duelist once, like Host and Join; host and join are their calls,
+ // unlisted, with the queue's room settings. A room nobody reached is left and the character select comes back.
+ startQuickMatch(character){
+  this.quick?.cancel();let ready=null;
+  this.quick=new QuickMatch({mode:'draft',attr:'data-collector',dialog:(t,h)=>this.dialog(t,h),endpoint:async()=>this.endpoint,
+   ticket:()=>this.queued(async()=>{
+    if(this.room&&this.room.phase!=='complete')throw Error('Finish your active match first.');
+    if(!ready||ready!==this.duelist){this.duelist={id:crypto.randomUUID(),token:crypto.randomUUID()+crypto.randomUUID(),character,variant:this.variantFor(character),name:this.content.characters[character].name,pool:[],deck:{main:[],side:[],extra:[]}};this.save();await this.sync(await this.api('register',{duelist:this.duelist}));ready=this.duelist;}
+    return {id:this.duelist.id,name:this.duelist.name,character,size:this.teamRoom?4:2,noRelics:!!this.noRelics,starterRelics:!!this.starterRelics&&!this.noRelics,version:roomVersion(replayVersion)};
+   }),
+   nameOf:p=>this.content.characters[p.character]?.name||p.name||'',portrait:p=>{const c=this.content.characters[p.character];return c?`<img src="assets/${c.sprite}" alt="">`:''},
+   host:settings=>this.queued(async()=>{
+    const starters=!!settings.starterRelics&&!settings.noRelics;ready=null;
+    await this.accept(await this.api('host',{...(settings.noRelics?{noRelics:true}:{}),...(starters?{starterRelics:true}:{}),...(settings.size===4?{size:4}:{})}));
+    this.starterMissing=starters&&this.room&&!this.room.starterRelics?this.room.code:null;if(this.starterMissing)this.render();
+    this.schedule();return this.room?.code;
+   }),
+   join:code=>this.queued(async()=>{ready=null;await this.accept(await this.api('join',{code}));this.schedule()}),
+   arrived:()=>!!this.room&&this.room.players?.length>=roomSize(this.room),
+   abandon:()=>this.queued(async()=>{if(this.room?.phase==='waiting')await this.api('leave');ready=null;this.resetSelection()})});
+  this.quick.start();
+ }
  destroy(){super.destroy();this.closePacks?.();this.closePacks=null;if(this.onResize)window.removeEventListener("resize",this.onResize);}
  // Deck as pool indices (the pool can hold several copies of one card); the saved deck stays card IDs.
  pickedFromDeck(){const deck=this.duelist.draftDeck||this.duelist.deck||{main:[],extra:[]},used=new Set(),picked=[];for(const id of [...(deck.main||[]),...(deck.extra||[])]){const i=this.duelist.pool.findIndex((x,k)=>x===id&&!used.has(k));if(i>=0){used.add(i);picked.push(i)}}return picked;}
@@ -232,6 +255,10 @@ export class DraftUI extends CollectorUI {
   // Random: any character Draft Duels lets you play, like a tap on its portrait (random-character.js).
   if(action==='random-character'){if(this.mode!=='characters')return;const pool=this.content.playable.filter(i=>draftCharacterOpen(this.content.characters[i],alternateUnlocked(this.profile,i)));this.selectedCharacter=pickRandomCharacter(pool,this.selectedCharacter);this.render();this.root.querySelector(`.roster .portrait[data-character="${this.selectedCharacter}"]`)?.scrollIntoView({block:'nearest'});return;}
   if(action==='choose-variant'){const c=this.selectedCharacter??this.content.playable[0];if(!alternateUnlocked(this.profile,c)||draftBlocked(this.content.characters[c],+el.dataset.variant?1:0))return;this.variants={...this.variants,[c]:+el.dataset.variant?1:0};this.render();return;}
+  // Quick Match (user, 2026-12-10; quick-match.js): 1v1 meets 1v1 and 2v2 meets 2v2; No relics and Starter relics are on
+  // only if every matched player ticked them. "Search again" in the window sends 'quick'.
+  if(action==='draft-quick'||action==='quick'){if(this.mode!=='characters')return;const character=this.selectedCharacter??this.content.playable[0];if(draftBlocked(this.content.characters[character],this.variantFor(character)))throw Error('This loadout is not available in Draft Duels.');this.startQuickMatch(character);return;}
+  if(action==='quick-cancel'){this.quick?.cancel();return;}
   if(action==='draft-host'||action==='draft-join'){
    const character=this.selectedCharacter??this.content.playable[0];
    if(draftBlocked(this.content.characters[character],this.variantFor(character)))throw Error('This loadout is not available in Draft Duels.');
