@@ -4030,7 +4030,7 @@ const watchPresenter=(()=>{
   const side=document.querySelector('.duel .inspection'),rect=side?.offsetParent?side.getBoundingClientRect():null,docked=!!rect&&rect.width>=150&&rect.height>=300;
   bar.classList.toggle('docked',docked);bar.style.setProperty('--watch-left',docked?rect.left+'px':'');bar.style.setProperty('--watch-width',docked?rect.width+'px':'');
   const s=viewer.state,replay=typeof viewer.done==='function',finished=!!s.finished||!!viewer.done?.()||!!viewer.error;
-  const html=watchBarMarkup({paused:viewer.paused,finished,status:status(viewer),speed:viewer.speed,reveal:!!viewer.reveal,canBack:!!viewer.decisions?.length,canFlag:replay?!!viewer.onFlag:!!viewer.options.flag,replay,extra:viewer.modifiersMarkup?.()||''});
+  const html=watchBarMarkup({paused:viewer.paused,finished,status:status(viewer),speed:viewer.speed,reveal:!!viewer.reveal,canBack:!!viewer.decisions?.length,canFlag:replay?!!viewer.onFlag:!!viewer.options.flag,replay,extra:viewer.modifiersMarkup?.()||'',bracket:!!viewer.match});
   // Redrawn only when something changed, and never under an open speed list (it would close before a pick).
   if(html===bar.dataset.drawn)return;if(document.activeElement?.matches?.('#watch-bar select')){const t=bar.querySelector('.watch-status');if(t)t.textContent=status(viewer);return}
   bar.innerHTML=html;bar.dataset.drawn=html;

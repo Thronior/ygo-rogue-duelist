@@ -48,7 +48,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // The playback bar over the duel screen: the viewers' own controls, as before (user, Dec 10: "keep the controls the same as
 // they were literally just change the animations"). Its buttons carry the viewers' data-cpu actions; extra is the
 // replay's relic and curse buttons (duel-replay-viewer.js modifiersMarkup). replay: no Matchup, Restart for Replay seed.
-export function watchBarMarkup({paused,finished,status,speed,reveal,canBack,canFlag,replay,extra=''}){
+// bracket: a tournament duel (cpu-tournament.js), whose Matchup button goes back to the bracket.
+export function watchBarMarkup({paused,finished,status,speed,reveal,canBack,canFlag,replay,extra='',bracket=false}){
  const speeds=[[1400,'0.5×'],[700,'1×'],[400,'2×'],[250,'3×'],[60,'10×']];
  return `<span class="watch-status" role="status">${esc(status)}</span><div class="watch-buttons">`+
   `<button type="button" data-cpu="pause" ${finished?'disabled':''}>${paused?'Play':'Pause'}</button>`+
@@ -59,6 +60,6 @@ export function watchBarMarkup({paused,finished,status,speed,reveal,canBack,canF
   `<button type="button" data-cpu="log">Log</button>`+
   (canFlag?`<button type="button" data-cpu="flag">Flag behaviour</button>`:'')+
   `<button type="button" data-cpu="restart">${replay?'Restart':'Replay seed'}</button>`+
-  (replay?'':`<button type="button" data-cpu="setup">Matchup</button>`)+
+  (replay?'':`<button type="button" data-cpu="setup">${bracket?'Bracket':'Matchup'}</button>`)+
   `<button type="button" data-cpu="exit">Exit</button></div>${extra}`;
 }
