@@ -5124,3 +5124,4 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
 #watch-bar .replay-modifiers img{width:100%;height:100%;object-fit:contain}
 .duel-room-code:empty{display:none}
 #watch-bar.docked{top:auto;bottom:calc(var(--safe-bottom,0px) + 10px);left:var(--watch-left);transform:none;width:var(--watch-width);max-width:none;box-sizing:border-box}
+#watch-bar select{background:#1d3442}#watch-bar option{background:#0c1c2a;color:#fff}

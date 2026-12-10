@@ -39,23 +39,26 @@ export function watchCues(cues,reveal=false){
  return cues.filter(c=>c.kind!=='reveal'||c.public===true||c.audience===0).map(c=>c.kind==='move'&&(foe(c.from)||foe(c.to))&&!(c.to?.position&5)?{...c,code:0}:c);
 }
 
-// The pause after a step's animations, per speed (the viewers' old step gaps: 1400, 700, 250 and 60 ms). 10x skips the
+// The pause after a step's animations, per speed (the viewers' step gaps: 1400, 700, 400 (2x, user Dec 10), 250 and 60 ms). 10x skips the
 // animations themselves (watchFast), so a long duel can still be skimmed.
-export const watchDelay=speed=>speed>=1400?900:speed>=700?350:speed>=250?80:0;
+export const watchDelay=speed=>speed>=1400?900:speed>=700?350:speed>=400?180:speed>=250?80:0;
 export const watchFast=speed=>speed<250;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// The playback bar over the duel screen. Its buttons carry the viewers' own data-cpu actions; extra is the replay's relic
-// and curse buttons (duel-replay-viewer.js modifiersMarkup).
+// The playback bar over the duel screen: the viewers' own controls, as before (user, Dec 10: "keep the controls the same as
+// they were literally just change the animations"). Its buttons carry the viewers' data-cpu actions; extra is the
+// replay's relic and curse buttons (duel-replay-viewer.js modifiersMarkup). replay: no Matchup, Restart for Replay seed.
 export function watchBarMarkup({paused,finished,status,speed,reveal,canBack,canFlag,replay,extra=''}){
- const speeds=[[1400,'0.5×'],[700,'1×'],[250,'3×'],[60,'10×']];
+ const speeds=[[1400,'0.5×'],[700,'1×'],[400,'2×'],[250,'3×'],[60,'10×']];
  return `<span class="watch-status" role="status">${esc(status)}</span><div class="watch-buttons">`+
   `<button type="button" data-cpu="pause" ${finished?'disabled':''}>${paused?'Play':'Pause'}</button>`+
   `<select data-watch-speed aria-label="Playback speed">${speeds.map(([v,l])=>`<option value="${v}" ${v===speed?'selected':''}>${l}</option>`).join('')}</select>`+
   `<button type="button" data-cpu="back" ${canBack?'':'disabled'}>Step back</button>`+
   `<button type="button" data-cpu="step" ${finished?'disabled':''}>Step</button>`+
-  `<button type="button" data-cpu="reveal">${reveal?'Hide hands':'Reveal hands'}</button>`+
+  `<button type="button" data-cpu="reveal">${reveal?'Hide hands / sets':'Reveal hands / sets'}</button>`+
   `<button type="button" data-cpu="log">Log</button>`+
   (canFlag?`<button type="button" data-cpu="flag">Flag behaviour</button>`:'')+
-  `<button type="button" data-cpu="leave">${replay?'Leave':'Back'}</button></div>${extra}`;
+  `<button type="button" data-cpu="restart">${replay?'Restart':'Replay seed'}</button>`+
+  (replay?'':`<button type="button" data-cpu="setup">Matchup</button>`)+
+  `<button type="button" data-cpu="exit">Exit</button></div>${extra}`;
 }

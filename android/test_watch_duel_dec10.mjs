@@ -16,11 +16,13 @@ ok(hidden[1].code===123,'an enemy card Summoned face up shows');
 ok(hidden[2].code===123,'side 0 cards show');
 ok(hidden.length===4&&!hidden.some(c=>c.kind==='reveal'&&c.code===5),'private reveals are dropped');
 ok(watchCues(cues,true)===cues,'Reveal shows every cue');
-ok(watchDelay(1400)>watchDelay(700)&&watchDelay(700)>watchDelay(250)&&watchDelay(60)===0,'slower speeds pause longer');
+ok(watchDelay(1400)>watchDelay(700)&&watchDelay(700)>watchDelay(400)&&watchDelay(400)>watchDelay(250)&&watchDelay(60)===0,'slower speeds pause longer');
 ok(watchFast(60)&&!watchFast(250)&&!watchFast(700),'only 10x skips the animations');
 const bar=watchBarMarkup({paused:true,finished:false,status:'<b>',speed:700,reveal:false,canBack:false,canFlag:true,replay:true});
 ok(bar.includes('&lt;b&gt;')&&!bar.includes('<b>'),'status is escaped');
-for(const a of ['pause','step','back','reveal','log','flag','leave'])ok(bar.includes(`data-cpu="${a}"`),'bar button '+a);
+for(const a of ['pause','step','back','reveal','log','flag','restart','exit'])ok(bar.includes(`data-cpu="${a}"`),'bar button '+a);
+ok(!bar.includes('data-cpu="setup"')&&watchBarMarkup({speed:700}).includes('data-cpu="setup"'),'Matchup only in CPU duels');
+ok(/value="400"[^>]*>2×/.test(bar),'2x speed');
 ok(/data-cpu="back" disabled/.test(bar)&&/value="700" selected/.test(bar),'Step back disabled at the start, speed selected');
 
 // A real CPU duel: every step's snapshot fits the duel screen and hides what side 0 cannot see.
