@@ -4,7 +4,7 @@
 // the game (opened like "Test in game", test-in-game.js) runs N CPU-against-CPU duels between this deck and a chosen
 // deck in a Web Worker there, with the mod's cards, scripts and cpu.json hints (the game's mod-deck-test.js), and
 // sends each result back here. The Maker holds no copy of the duel engine.
-import {project,saveSoon,exportZip} from './store.js';
+import {project,saveSoon,exportZip,renameDeck,deckUsers} from './store.js';
 import {el} from './form.js';
 import {icon} from './icons.js';
 import {toast} from './ui.js';
@@ -85,6 +85,15 @@ export function renderDeckBuilder(main,rerender){
  else main.append(el('div',{class:'studio-empty'},icon('deck','big'),el('h3',{text:'No decks yet'}),el('p',{class:'muted',text:'Make a new deck, start from one of the game\'s decks, or paste a .ydk above.'})));
  main.append(hintsPanel(rerender));
 }
+// Renames a mod deck; opponents and Run rules that play it follow (store.js renameDeck). Game decks keep their file name.
+function renameBox(name,rerender){
+ const input=el('input',{type:'text',value:name,'aria-label':'Deck name',title:'Rename the deck'});
+ input.onchange=()=>{const next=cleanDeckName(input.value.trim());
+  if(!next||next===name)return void(input.value=name);
+  if(project.text[pathOf(next)]!=null||gameDeckByFile().has(next)){toast(`There is already a deck called ${next}.`,{level:'error'});input.value=name;return}
+  renameDeck(name,next);saveSoon();current=next;toast(`Renamed ${name} to ${next}.`,{level:'ok'});rerender()};
+ return input;
+}
 function deckChooser(files,rerender){
  const games=gameDeckByFile();
  const which=el('select',{'aria-label':'Deck'},...(files.length?[]:[el('option',{value:'',text:'No decks yet'})]),
@@ -113,8 +122,8 @@ function deckChooser(files,rerender){
   if(first)current=first;
   toast(deckImportText(r),{level:r.unknown.length||r.missing.length||r.got.failed.length?'warning':'ok',seconds:8});rerender()};
  return el('section',{class:'panel'},el('h4',{class:'section'},icon('deck'),el('span',{text:'Deck'})),
-  el('div',{class:'row wrap'},which,current?el('button',{type:'button',class:'danger',onclick:()=>{const name=current,old=project.text[pathOf(name)];delete project.text[pathOf(name)];saveSoon();current=null;rerender();
-   toast(`Deleted ${name}.`,{action:{label:'Undo',icon:'undo',run:()=>{project.text[pathOf(name)]=old;saveSoon();current=name;rerender()}}})}},icon('trash'),el('span',{text:games.has(current)?"Back to the game's deck":'Delete'})):null),
+  el('div',{class:'row wrap'},which,current&&!games.has(current)?renameBox(current,rerender):null,current?el('button',{type:'button',class:'danger',onclick:()=>{const name=current,old=project.text[pathOf(name)],users=games.has(name)?[]:deckUsers(name);delete project.text[pathOf(name)];saveSoon();current=null;rerender();
+   toast(users.length?`Deleted ${name}. Pick another deck for: ${users.join(', ')}.`:`Deleted ${name}.`,{level:users.length?'warning':'',seconds:users.length?8:3.5,action:{label:'Undo',icon:'undo',run:()=>{project.text[pathOf(name)]=old;saveSoon();current=name;rerender()}}})}},icon('trash'),el('span',{text:games.has(current)?"Back to the game's deck":'Delete'})):null),
   el('div',{class:'row wrap'},newName,el('button',{type:'button',class:'add',onclick:make},icon('plus'),el('span',{text:'New empty deck'})),
    el('button',{type:'button',class:'add',onclick:pasteNew},icon('paste'),el('span',{text:'New deck from the text below'})),
    el('button',{type:'button',class:'add',onclick:importFiles},icon('open'),el('span',{text:'Import .ydk files (many at once)…'}))),

@@ -1,6 +1,6 @@
 // What each mod file holds, as forms (form.js), and how the pages are grouped. The names and rules follow
 // docs/modding/MODDING.md in the game. Pictures, sounds and code sit on the thing they belong to.
-import {project,followKey} from './store.js';
+import {project,followKey,renameDeck,deckUsers} from './store.js';
 import {el} from './form.js';
 import {assetURL,moveAsset} from './assets.js';
 import {cardPicker} from './card-picker.js';
@@ -136,10 +136,17 @@ export function diffGroup(label,short,base,get,set){
 }
 const packZone=(p,zone,base,label,short)=>Array.isArray(p[zone])||!base?listGroup(label,short,()=>p[zone],v=>{if(v)p[zone]=v;else delete p[zone]}):
  diffGroup(label,short,base[zone],()=>({plus:p[zone]?.['+'],minus:p[zone]?.['-']}),d=>{const v={};if(d.plus.length)v['+']=d.plus;if(d.minus.length)v['-']=d.minus;if(Object.keys(v).length)p[zone]=v;else delete p[zone]});
+// A pack's cards come from two places: the pack's own lists and each mod card's "In packs" (mod-merge.js addToPack:
+// Common goes to common, every other rarity to rare). The pack's picker shows both, so both screens agree (UX pass,
+// Dec 10); taking out a card placed from its own screen removes that placement.
+const placedIn=(packId,zone)=>(project.files['cards/cards.json']?.add||[]).filter(c=>(c.packs||[]).some(x=>(x?.pack??x)===packId&&((x?.rarity||'Common')==='Common')===(zone==='common'))).map(c=>Number(c.id));
+const withPlacements=(g,p,zone)=>({...g,
+ ids:()=>[...new Set([...g.ids().map(Number),...(p.id?placedIn(p.id,zone):[])])],
+ remove:id=>{if(p.id&&placedIn(p.id,zone).includes(id)){const c=project.files['cards/cards.json'].add.find(x=>Number(x.id)===id);c.packs=c.packs.filter(x=>(x?.pack??x)!==p.id);if(!c.packs.length)delete c.packs}g.remove(id)}});
 function packCards(p,base){
  const box=el('div',{class:'field'},el('label',{text:'Cards in the pack'}),
   el('small',{class:'hint',text:base?'The game\'s cards are already in. Tap a card on the left to take it out; add others from All cards.':'At least nine different cards, with Level 1-4 monsters a Duelist can Normal Summon. Rare cards come less often.'}));
- box.append(cardPicker({groups:[packZone(p,'common',base,'Common','C'),packZone(p,'rare',base,'Rare','R')],onChange:()=>changed()}));
+ box.append(cardPicker({groups:[withPlacements(packZone(p,'common',base,'Common','C'),p,'common'),withPlacements(packZone(p,'rare',base,'Rare','R'),p,'rare')],onChange:()=>changed()}));
  return box;
 }
 // ---- The game's shop categories (weights.json shop_categories, shop_category_boost; game: shop_rewards.py) --------------
@@ -243,6 +250,8 @@ export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
   {key:'desc',label:'Card text',type:'textarea',hint:'Leave it empty when the effect is made of blocks: the game writes the text, in every language.'}],
  where:[
   {key:'_token',type:'custom',show:c=>c.type==='Token',render:c=>el('p',{class:'hint wide',text:`A token is in no pack or deck: card effects make it, e.g. Duel.CreateToken(tp,${c.id||'<its ID>'}) in a card's Lua script. Give it the name, Type, Attribute, Level, ATK and DEF the token should have.`})},
+  {key:'_packLists',type:'custom',show:c=>c.type!=='Token',render:c=>{const id=Number(c.id),inPacks=(project.files['packs.json']?.add||[]).filter(p=>[...(Array.isArray(p.common)?p.common:[]),...(Array.isArray(p.rare)?p.rare:[])].map(Number).includes(id));
+   return inPacks.length?el('p',{class:'hint wide',text:`Also in ${inPacks.map(p=>`${p.name||p.id} (${(p.rare||[]).map(Number).includes(id)?'Rare':'Common'})`).join(', ')}: set on the Packs page.`}):el('span')}},
   {key:'packs',show:c=>c.type!=='Token',label:'In packs',icon:'pack',type:'list',itemLabel:'Pack',addLabel:'Put it in a pack',fields:[{key:'pack',label:'Pack',type:'select',options:packs},{key:'rarity',label:'Rarity',type:'select',options:RARITIES}],title:p=>p.pack?`${p.pack} · ${p.rarity||'Common'}`:'Pack',copy:false},
   {key:'decks',show:c=>c.type!=='Token',label:'In opponent decks',icon:'deck',type:'list',itemLabel:'Deck',addLabel:'Put it in a deck',fields:[{key:'deck',label:'Deck',type:'select',options:decks},{key:'copies',label:'Copies',type:'number',min:1,max:3},{key:'section',label:'Section',type:'select',empty:'Main Deck',options:[['extra','Extra Deck (Fusion Monsters only)']]}],title:d=>d.deck?`${deckLabel(d.deck)} × ${d.copies||1}${d.section==='extra'?' (Extra Deck)':''}`:'Deck',copy:false},openingField],
 });
@@ -546,12 +555,11 @@ function deckEditor(name,rerender,base=null){
  if(base)return changedDeck(name,base,deck,part,path,rerender);
  const nameInput=el('input',{type:'text',value:name,'aria-label':'Deck name'});
  nameInput.onchange=()=>{const next=nameInput.value.trim().replace(/[^\w .-]/g,'');if(!next||next===name||project.text[`decks/${next}.ydk`]!=null||gameDeckByFile().has(next)){nameInput.value=name;return}
-  project.text[`decks/${next}.ydk`]=project.text[path];delete project.text[path];
-  for(const c of project.files['characters.json']?.add||[])if(c.opponent?.decks)c.opponent.decks=c.opponent.decks.map(d=>d===name?next:d);changed();rerender()};
- const users=(project.files['characters.json']?.add||[]).filter(c=>c.opponent?.decks?.includes(name)).map(c=>c.name||c.key);
+  renameDeck(name,next);changed();rerender()};
+ const users=deckUsers(name);
  const main=deck.main.length,ok=main>=40&&main<=60;
  return el('details',{class:'item',open:true},el('summary',{},el('span',{class:'item-title',text:`${name} · main ${main}${deck.extra.length?' · extra '+deck.extra.length:''}`}),el('span',{class:ok?'chip chip-on':'chip chip-code',text:ok?'40-60 cards':'needs 40-60 main cards'}),
-  el('span',{class:'item-tools'},el('button',{type:'button',class:'icon-button danger',title:'Delete the deck',onclick:e=>{e.preventDefault();const old=project.text[path];delete project.text[path];changed();rerender();toast?.(`Deleted ${name}.`,{action:{label:'Undo',run:()=>{project.text[path]=old;changed();rerender()}}})}},'✕'))),
+  el('span',{class:'item-tools'},el('button',{type:'button',class:'icon-button danger',title:'Delete the deck',onclick:e=>{e.preventDefault();const old=project.text[path];delete project.text[path];changed();rerender();toast?.(users.length?`Deleted ${name}. Pick another deck for: ${users.join(', ')}.`:`Deleted ${name}.`,{level:users.length?'warning':'',seconds:users.length?8:3.5,action:{label:'Undo',run:()=>{project.text[path]=old;changed();rerender()}}})}},'✕'))),
   el('div',{class:'form'},el('div',{class:'field'},el('label',{text:'Deck name'}),nameInput,el('small',{class:'hint',text:users.length?'Used by: '+users.join(', '):'Not used by an opponent yet.'})),
    el('div',{class:'wide deck-parts'},part('main','Main deck'),part('extra','Extra deck'))));
 }
@@ -680,7 +688,7 @@ export const EDITORS=[
    const who=el('select',{'aria-label':'Duelist'},...characters().map(([v,l])=>el('option',{value:v,text:l})));
    box.append(el('div',{class:'row'},who,el('button',{type:'button',class:'add',text:'+ Add loadouts for this duelist',onclick:()=>{obj.loadouts[who.value]??=[{name:'New loadout',unlock_level:2}];changed();rerender()}})));
    return box}},
-  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first',type:'chips',options:duelistOptions,addLabel:'Add a duelist…'},{key:'hide',label:'Hide (IDs)',type:'ids'}])(obj,rerender,'roster')}]},
+  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first',type:'chips',options:duelistOptions,addLabel:'Add a duelist…'},{key:'hide',label:'Hidden from the roster',type:'chips',options:()=>duelistOptions().filter(([v])=>v!=='0'&&v!=='1'),addLabel:'Hide a duelist…',hint:'Takes the whole duelist off the character screen. Yami Yugi and Seto Kaiba always stay.'}])(obj,rerender,'roster')}]},
  {id:'opponents',title:'Opponents & decks',icon:'boss',file:'characters.json',fields:[
   {key:'add',label:'New opponents',icon:'boss',type:'list',itemLabel:'Opponent',addLabel:'Add an opponent',itemIcon:'boss',filter:c=>c.playable===false,make:()=>({playable:false}),empty:'No opponents yet.',thumb:c=>c.sprite?thumbOf('assets/'+c.sprite):null,fields:opponentFields,title:c=>`${c.name||'New opponent'} · ${c.key||'no key'}`},
   decksField,changedDecksField,playableAsOpponents]},
@@ -745,10 +753,10 @@ export const EDITORS=[
  deckRulesEditor,
  {id:'run',title:'Run rules',icon:'rule',file:'run.json',fields:[
   {key:'rules',label:'Rules',type:'list',itemLabel:'Rule',addLabel:'Add a rule',make:()=>({when:'duel_start',if:{},do:{}}),fields:RULE,title:r=>WHEN.find(w=>w[0]===r.when)?.[1]||'Rule',itemIcon:'rule'},
-  {key:'duels',label:'Who comes in which duel',type:'map',keyLabel:'Duel (1-9 or boss)',newKey:'1',fields:[
+  {key:'duels',label:'Who comes in which duel',type:'map',keyLabel:'Duel',keyOptions:()=>[...[1,2,3,4,5,6,7,8,9].map(n=>[String(n),`Duel ${n}`]),['boss','Boss duel']],addLabel:'Pick a duel',fields:[
    {key:'opponents',label:'Only these opponents',type:'chips',options:opponents,addLabel:'Add an opponent…',empty:'Any'},{key:'add',label:'Add',type:'chips',options:opponents,addLabel:'Add an opponent…'},{key:'remove',label:'Remove',type:'chips',options:opponents,addLabel:'Take out an opponent…'},
-   {key:'decks',label:'Decks ({"opponent id": "deck name"})',type:'json'}]}]},
- {id:'bosses',title:'Boss rules',icon:'boss',file:'bosses.json',rootMap:{keyLabel:'Opponent ID or key',newKey:'1',title:k=>game.opponents.find(o=>String(o.id)===k)?.name||'',fields:[
+   {key:'decks',label:'Decks in this duel',type:'map',keyLabel:'Opponent',keyOptions:opponents,addLabel:'Give an opponent another deck',value:{label:'Deck',type:'select',options:()=>deckOptions()}}]}]},
+ {id:'bosses',title:'Boss rules',icon:'boss',file:'bosses.json',rootMap:{keyLabel:'Opponent',keyOptions:opponents,addLabel:'Change a boss',title:()=>'',fields:[
   {key:'only_boss',label:'Only when they are the boss',type:'bool',wide:true},
   ...['duel_start','duel_won','duel_lost','boss_won'].map(when=>({key:when,label:WHEN.find(w=>w[0]===when)[1],type:'custom',render:(obj,rerender)=>group(WHEN.find(w=>w[0]===when)[1],()=>doFields(when))(obj,rerender,when)})),
   ...PLUS.bossFields]}},
