@@ -130,6 +130,14 @@ Every JSON file a mod ships uses the same shape:
 - **type:** `Normal Monster`, `Effect Monster`, `Flip Effect Monster`, `Fusion Monster`, `Ritual Monster`,
   `Ritual Effect Monster`, `Spirit Monster`, `Toon Monster`, `Union Effect Monster`, `Gemini Monster`, `Token`,
   `Spell Card`, `Trap Card`.
+- **Fusion Materials:** a `Fusion Monster` lists them in `materials`, one entry per material: `{"k": "code", "v": <card ID>}`
+  (that card), `{"k": "race", "v": "Dragon"}` (any monster of a Type), `{"k": "attr", "v": "DARK"}` (any monster of an
+  Attribute), `{"k": "normal"}` (any Normal Monster), `{"k": "low"}` (Level 4 or lower) or `{"k": "high"}` (Level 5 or
+  higher). At least 2. "Polymerization" and other Fusion Spells then Fusion Summon it, and the card text starts with
+  them (`"Koumori Dragon" + 1 Dragon monster`). The Mod Maker's "Fusion Materials" box on a Fusion Monster sets these.
+- **Ritual Spells:** a `Spell Card` with `race` `Ritual` names the Ritual Monster it summons in `ritual_for` (its ID);
+  the player Tributes monsters whose Levels add up to that monster's Level. Its effect blocks happen right after the
+  Ritual Summon. In the Mod Maker, a Ritual Monster's "Ritual Spell" box makes one for it or picks one of the mod's.
 - **Tokens:** a `Token` card is made only by card effects (`Duel.CreateToken(tp, <its id>)` in a card script). Give it
   its name, Type, Attribute, Level, ATK and DEF; it goes in no pack or deck and stays out of the Collection.
   Effect blocks that make a token pick which one: the generic ones (`token_ss`, `tokens_ss_per_opp_monster`,

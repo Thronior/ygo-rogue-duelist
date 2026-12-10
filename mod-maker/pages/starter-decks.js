@@ -117,6 +117,10 @@ CHECKS.push((files,err,warn)=>{
   if(!d.id||!d.name)err(`${what}: a starter deck needs a name and an ID.`);
   if(d.id&&ids.has(d.id))err(`Two starter decks have the ID ${d.id}.`);ids.add(d.id);
   const n=(d.cards||[]).length;if(n<MIN||n>MAX)err(`${what}: ${n} cards; a starter deck has ${MIN}-${MAX}.`);
+  // A card removed from the mod (or typed wrong) is named instead of silently missing from the deck.
+  const known=new Set(allCards().keys());
+  const gone=[...new Set((d.cards||[]).map(Number).filter(id=>!known.has(id)))];
+  if(gone.length)err(`${what}: ${gone.join(', ')} ${gone.length>1?'are':'is'} not a card of the game or this mod.`);
  }
  for(const [id,c] of Object.entries(data.change||{}))if(c.cards&&(c.cards.length<MIN||c.cards.length>MAX))err(`The changed starter deck ${id}: ${c.cards.length} cards; it needs ${MIN}-${MAX}.`);
 });

@@ -1,6 +1,6 @@
 // What each mod file holds, as forms (form.js), and how the pages are grouped. The names and rules follow
 // docs/modding/MODDING.md in the game. Pictures, sounds and code sit on the thing they belong to.
-import {project} from './store.js';
+import {project,followKey} from './store.js';
 import {el} from './form.js';
 import {assetURL,moveAsset} from './assets.js';
 import {cardPicker} from './card-picker.js';
@@ -39,6 +39,8 @@ const packs=()=>[...game.packs.map(p=>[p.id,`${p.name} (${p.id})`]),...(mine('pa
 const characters=()=>[...game.characters.map(c=>[String(c.id),`${c.name} (${c.id})`]),...(mine('characters.json').add||[]).filter(c=>c.key).map(c=>[c.key,`${c.name||c.key} (this mod)`])];
 const opponents=()=>[...game.opponents.map(c=>[String(c.id),`${c.name} (${c.id})`]),...(mine('characters.json').add||[]).filter(c=>c.key&&c.opponent).map(c=>[c.key,`${c.name||c.key} (this mod)`])];
 const relics=()=>relicOptions();
+// The mod's own menus (Menus page), to pick instead of typing a menu ID (UX pass, Dec 10).
+const menuIds=()=>Object.entries(project.files['menus.json']?.menus||{}).map(([k,m])=>[k,m?.title?`${m.title} (${k})`:k]);
 // Opponent decks by name (data/decks/index.json keys): "Tea Gardner · Tier 1", grouped by tier; tutorial-N are the
 // Opening Duel decks (main deck only).
 // Decks the game reads by file name (Tier 4, WCT 2004...) are named from game.gameDecks: "Aknadin · Tier 2".
@@ -83,14 +85,17 @@ const range=(key,label,hint)=>({key,label,type:'custom',narrow:true,render:obj=>
 }});
 const checkbox=(key,label,on,off)=>({key,label,type:'custom',narrow:true,render:o=>{const b=el('input',{type:'checkbox'});b.checked=on(o);b.onchange=()=>{off(o,b.checked);changed()};return el('div',{class:'field field-inline'},b,el('label',{text:label}))}});
 let changed=()=>{};
+// After a rename followed into other settings, say so once.
+const followed=n=>{if(n)say(`Also changed it in ${n} other place${n>1?'s':''}.`)};
 export function onSchemaChange(fn){changed=fn;setWeightsChange(fn);setRandomizerChange(fn);setDeckShopChange(fn)}
 
 // Rewards, more moments, in-duel events, more conditions, options, feats, boss intros and curses (pages/events-plus.js).
-const PLUS=eventsPlus({el,range,amount,picture,sound,changed:()=>changed(),project,game:()=>game,packs,group:(...a)=>group(...a)});
+const PLUS=eventsPlus({el,range,amount,picture,sound,changed:()=>changed(),project,game:()=>game,packs,relics:()=>relics(),group:(...a)=>group(...a)});
 const CONDITIONS=[
- {key:'character',label:'Character',type:'select',options:characters},
+ {key:'character',label:'Character',type:'select',options:characters,rerender:true},
  {key:'opponent',label:'Opponent',type:'select',options:opponents},
- {key:'loadout',label:'Loadout',type:'select',numeric:true,options:[[0,'1 (main)'],[1,'2'],[2,'3'],[3,'4']]},
+ // The picked duelist's own loadout names, as the weights rules show them (UX pass, Dec 10).
+ {key:'loadout',label:'Loadout',type:'select',numeric:true,options:o=>loadoutOptions(o.character)},
  range('challenge_level','Challenge Level','Same number twice for one level.'),
  range('duel','Duel number (1-9)'),
  {key:'boss',label:'Boss duel',type:'custom',narrow:true,render:obj=>{const s=el('select',{},el('option',{value:'',text:'—'}),el('option',{value:'true',text:'Only boss duels'}),el('option',{value:'false',text:'Never boss duels'}));s.value=obj.boss===undefined?'':String(obj.boss);s.onchange=()=>{if(s.value==='')delete obj.boss;else obj.boss=s.value==='true';changed()};return el('div',{class:'field'},el('label',{text:'Boss duel'}),s)}},
@@ -185,7 +190,7 @@ function ruleTitle(r){
  return `${what}${who} · ×${r.multiplier??1}`;
 }
 const doFields=when=>[
- ...(when==='run_start'?[amount('lp','Life points'),amount('coins','Coins'),{key:'relics',label:'Relics to start with',type:'strings',list:'dl-relics'},{key:'cards',label:'Cards added to the card pool',type:'ids',list:'dl-cards'}]:[]),
+ ...(when==='run_start'?[amount('lp','Life points'),amount('coins','Coins'),{key:'relics',label:'Relics to start with',type:'chips',options:relics,addLabel:'Add a relic…'},{key:'cards',label:'Cards added to the card pool',type:'ids',list:'dl-cards'}]:[]),
  ...(when==='duel_start'?[amount('lp','Your LP this duel'),amount('enemy_lp','Opponent LP'),amount('hand','Your opening hand'),amount('enemy_hand','Opponent opening hand'),
    {key:'atk',label:'Your monsters gain ATK',type:'number'},{key:'def',label:'Your monsters gain DEF',type:'number'},{key:'enemy_atk',label:'Opponent monsters gain ATK',type:'number'},{key:'enemy_def',label:'Opponent monsters gain DEF',type:'number'},
    {key:'master_rule',label:'Master Rule',type:'select',numeric:true,options:[[1,'Master Rule 1 (the game\'s)'],[2,'Master Rule 2']]},
@@ -217,16 +222,18 @@ const cardArt=id=>id!=null?({key:'_art',label:'Card picture (the whole card)',ty
  suggest:(o,f,ext)=>o.id?`cards/art-source/${o.id}.${ext==='png'?'png':'jpg'}`:null,need:'Give the card an ID first.',
  uploaded:(o,path)=>{for(const p of ART_SOURCE(o.id))if(p!==path)delete project.assets[p]},
  hint:'Only the illustration: the card is drawn around it with the game\'s own frames, like its randomized cards. Until then the art box stays empty.'});
-export const CARD_FIELDS=({renamed})=>({
+export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
  basics:[
-  {key:'name',label:'Name',type:'text',placeholder:'Skybound Dragon'},
+  {key:'name',label:'Name',type:'text',placeholder:'Skybound Dragon',after:(c,old)=>{if(old&&old!==c.name)retitled(old)}},
   {key:'id',label:'Card ID',type:'number',hint:'Your own range: 201,000,000 to 299,999,999.',after:(c,old)=>{if(old&&old!==c.id)renamed(old)}},
   {key:'type',label:'Card type',type:'select',options:CARD_TYPES,rerender:true,after:c=>{
    // A Spell or Trap has no Attribute, Level or stats, and its "race" is its kind; a monster's is its Type.
    if(isMonster(c)){if(!RACES.includes(c.race))c.race='Warrior';c.attribute??='DARK'}
-   else{for(const k of ['attribute','level','atk','defense'])delete c[k];if(!(c.type==='Spell Card'?SPELL_KINDS:TRAP_KINDS).includes(c.race))c.race='Normal'}}},
+   else{for(const k of ['attribute','level','atk','defense'])delete c[k];if(!(c.type==='Spell Card'?SPELL_KINDS:TRAP_KINDS).includes(c.race))c.race='Normal'}
+   // Summon settings that only fit the old type go with it (card-studio.js summonBox).
+   if(!/Fusion/.test(c.type))delete c.materials;if(c.type!=='Spell Card'||c.race!=='Ritual')delete c.ritual_for}},
   {key:'race',label:'Type',type:'select',options:RACES,show:isMonster},
-  {key:'race',label:'Spell kind',type:'select',options:SPELL_KINDS,show:c=>c.type==='Spell Card'},
+  {key:'race',label:'Spell kind',type:'select',options:SPELL_KINDS,show:c=>c.type==='Spell Card',rerender:true,after:c=>{if(c.race!=='Ritual')delete c.ritual_for}},
   {key:'race',label:'Trap kind',type:'select',options:TRAP_KINDS,show:c=>c.type==='Trap Card'},
   {key:'attribute',label:'Attribute',type:'select',options:ATTRIBUTES,show:isMonster},
   {key:'level',label:'Level',type:'number',min:0,max:12,show:isMonster},
@@ -261,9 +268,10 @@ const kindOf=r=>r.shadow||String(r.key||'').startsWith('cursed_')?'shadow':Array
 const KIND_HINT={normal:'Sold in shops and offered as rewards.',
  fused:'The player never buys it: once they own its pieces, the pieces fuse into it, like the game\'s fused relics.',
  shadow:'Offered after boss duels beside the game\'s shadow relics, never sold in shops. Its key starts with cursed_.'};
-// A relic's picture and code files follow its key.
+// A relic's picture and code files follow its key, and so does every use of the key (store.js followKey).
 function moveRelicFiles(r,old){
  if(!old||old===r.key)return;
+ followed(followKey(old,r.key,{skip:r}));
  for(const x of ['png','jpg','jpeg','webp','gif'])if(r.art===`${old}.${x}`){moveAsset(`assets/relics/${old}.${x}`,`assets/relics/${r.key}.${x}`);r.art=`${r.key}.${x}`}
  for(const x of ['lua','py'])if(project.text[`relics/${old}.${x}`]!=null){project.text[`relics/${r.key}.${x}`]=project.text[`relics/${old}.${x}`];delete project.text[`relics/${old}.${x}`]}
 }
@@ -420,7 +428,7 @@ const startingPacksField=(base,label='Starting packs')=>({key:'_starting_packs',
 function LOADOUT(){return [{key:'name',label:'Name',type:'text'},{key:'starting_relic',label:'Starting relic',type:'select',options:relics},startingPacksField(row=>loadoutPacks(row)),signatures(),{key:'unlock_level',label:'Unlocks at Challenge Level (0 = open)',type:'number',min:0,max:6,show:l=>!l.unlock},unlockField('Or locked until an achievement / condition (instead of a level)'),
  {key:'background',label:'Background',type:'asset',kind:'image',...underAssets,placeholder:'backgrounds/storm.jpg',suggest:(o,f)=>`assets/backgrounds/${f.name}`}]}
 const duelistFields=[
- {key:'name',label:'Name',type:'text'},{key:'key',label:'Key (how mods name it)',type:'text',placeholder:'aria'},
+ {key:'name',label:'Name',type:'text'},{key:'key',label:'Key (how mods name it)',type:'text',placeholder:'aria',after:(c,old)=>{if(old&&old!==c.key){followed(followKey(old,c.key,{skip:c}));changed()}}},
  {key:'sprite',label:'Portrait',type:'asset',kind:'image',own:true,...underAssets,placeholder:'characters/aria.png',suggest:(c,f,ext)=>c.key?`assets/characters/${c.key}.${ext}`:null,need:'Give the duelist a key first.'},
  {key:'background',label:'Background',type:'asset',kind:'image',own:true,...underAssets,placeholder:'characters/aria-background.jpg',suggest:(c,f,ext)=>c.key?`assets/characters/${c.key}-background.${ext}`:null,need:'Give the duelist a key first.'},
  {key:'race',label:'Type',type:'select',options:RACES},{key:'attribute',label:'Attribute',type:'select',options:ATTRIBUTES},
@@ -493,7 +501,7 @@ const tierDecks={key:'opponent',label:'Decks',type:'custom',render:c=>{
   s.onchange=()=>{const d=sels.map(x=>x.value);if(d.every(x=>!x))delete c.opponent;else c.opponent={...(c.opponent||{}),decks:d};changed()};return s});
  box.append(el('div',{class:'row wrap'},...sels),el('small',{class:'hint',text:'Make decks of your own below, or pick a game deck.'}));return box}};
 const opponentFields=[
- {key:'name',label:'Name',type:'text'},{key:'key',label:'Key (how mods name it)',type:'text',placeholder:'storm_mage'},
+ {key:'name',label:'Name',type:'text'},{key:'key',label:'Key (how mods name it)',type:'text',placeholder:'storm_mage',after:(c,old)=>{if(old&&old!==c.key){followed(followKey(old,c.key,{skip:c}));changed()}}},
  {key:'sprite',label:'Portrait',type:'asset',kind:'image',own:true,...underAssets,placeholder:'characters/storm-mage.png',suggest:(c,f,ext)=>c.key?`assets/characters/${c.key}.${ext}`:null,need:'Give the opponent a key first.'},
  {key:'race',label:'Type',type:'select',options:RACES},{key:'attribute',label:'Attribute',type:'select',options:ATTRIBUTES},
  // The game needs a pack for every new character, opponents too (mod_hooks._add_character), and so does the check.
@@ -639,7 +647,7 @@ export const EDITORS=[
  {id:'cards',title:'Cards',icon:'card',file:'cards/cards.json',studio:true},
  {id:'packs',title:'Packs',icon:'pack',file:'packs.json',fields:[
   {key:'add',label:'New packs',icon:'pack',type:'list',itemLabel:'Pack',addLabel:'Add a pack',thumb:p=>p.id?thumbOf(`assets/packs/${p.id}.jpg`):null,itemIcon:'pack',fields:[
-   {key:'name',label:'Name',type:'text'},{key:'id',label:'Pack ID',type:'text',placeholder:'MOD-SKY',after:(p,old)=>{if(old&&old!==p.id){moveAsset(`assets/packs/${old}.jpg`,`assets/packs/${p.id}.jpg`);changed()}}},
+   {key:'name',label:'Name',type:'text'},{key:'id',label:'Pack ID',type:'text',placeholder:'MOD-SKY',after:(p,old)=>{if(old&&old!==p.id){moveAsset(`assets/packs/${old}.jpg`,`assets/packs/${p.id}.jpg`);followed(followKey(old,p.id,{skip:p}));changed()}}},
    {key:'_pic',label:'Pack picture',type:'asset',kind:'image',own:true,fixed:p=>`assets/packs/${p.id||'?'}.jpg`,suggest:p=>p.id?`assets/packs/${p.id}.jpg`:null,need:'Give the pack an ID first.'},
    {key:'shop_chance',label:'Shop chance (0-1)',type:'number',min:0,max:1,step:0.05},
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,null)},
@@ -672,7 +680,7 @@ export const EDITORS=[
    const who=el('select',{'aria-label':'Duelist'},...characters().map(([v,l])=>el('option',{value:v,text:l})));
    box.append(el('div',{class:'row'},who,el('button',{type:'button',class:'add',text:'+ Add loadouts for this duelist',onclick:()=>{obj.loadouts[who.value]??=[{name:'New loadout',unlock_level:2}];changed();rerender()}})));
    return box}},
-  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first (IDs or keys)',type:'strings'},{key:'hide',label:'Hide (IDs)',type:'ids'}])(obj,rerender,'roster')}]},
+  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first',type:'chips',options:duelistOptions,addLabel:'Add a duelist…'},{key:'hide',label:'Hide (IDs)',type:'ids'}])(obj,rerender,'roster')}]},
  {id:'opponents',title:'Opponents & decks',icon:'boss',file:'characters.json',fields:[
   {key:'add',label:'New opponents',icon:'boss',type:'list',itemLabel:'Opponent',addLabel:'Add an opponent',itemIcon:'boss',filter:c=>c.playable===false,make:()=>({playable:false}),empty:'No opponents yet.',thumb:c=>c.sprite?thumbOf('assets/'+c.sprite):null,fields:opponentFields,title:c=>`${c.name||'New opponent'} · ${c.key||'no key'}`},
   decksField,changedDecksField,playableAsOpponents]},
@@ -738,7 +746,7 @@ export const EDITORS=[
  {id:'run',title:'Run rules',icon:'rule',file:'run.json',fields:[
   {key:'rules',label:'Rules',type:'list',itemLabel:'Rule',addLabel:'Add a rule',make:()=>({when:'duel_start',if:{},do:{}}),fields:RULE,title:r=>WHEN.find(w=>w[0]===r.when)?.[1]||'Rule',itemIcon:'rule'},
   {key:'duels',label:'Who comes in which duel',type:'map',keyLabel:'Duel (1-9 or boss)',newKey:'1',fields:[
-   {key:'opponents',label:'Only these opponents',type:'strings'},{key:'add',label:'Add',type:'strings'},{key:'remove',label:'Remove',type:'strings'},
+   {key:'opponents',label:'Only these opponents',type:'chips',options:opponents,addLabel:'Add an opponent…',empty:'Any'},{key:'add',label:'Add',type:'chips',options:opponents,addLabel:'Add an opponent…'},{key:'remove',label:'Remove',type:'chips',options:opponents,addLabel:'Take out an opponent…'},
    {key:'decks',label:'Decks ({"opponent id": "deck name"})',type:'json'}]}]},
  {id:'bosses',title:'Boss rules',icon:'boss',file:'bosses.json',rootMap:{keyLabel:'Opponent ID or key',newKey:'1',title:k=>game.opponents.find(o=>String(o.id)===k)?.name||'',fields:[
   {key:'only_boss',label:'Only when they are the boss',type:'bool',wide:true},
@@ -755,7 +763,7 @@ export const EDITORS=[
  modesEditor({RULE,WHEN,levelBlocks,changed:()=>changed()}),
  {id:'achievements',title:'Achievements',icon:'trophy',file:'achievements.json',fields:[
   {key:'add',label:'New achievements',icon:'trophy',type:'list',itemLabel:'Achievement',addLabel:'Add an achievement',itemIcon:'trophy',thumb:a=>a.image?thumbOf('assets/'+a.image):null,fields:[
-   {key:'name',label:'Name',type:'text'},{key:'id',label:'ID',type:'text'},{key:'description',label:'Description',type:'text',wide:true},
+   {key:'name',label:'Name',type:'text'},{key:'id',label:'ID',type:'text',after:(a,old)=>{if(a.id){followed(followKey(old||a.name,a.id,{skip:a}));changed()}}},{key:'description',label:'Description',type:'text',wide:true},
    {key:'metric',label:'Counts',type:'text',list:'dl-metrics',hint:'mod:<your counter>, won_as:<duelist>, or a game number (wins, runs...).'},
    {key:'target',label:'Target',type:'number'},{key:'reward',label:'Reward text',type:'text'},
    {key:'image',label:'Picture',type:'asset',kind:'image',...underAssets,placeholder:'achievements/storm.png',suggest:(a,f,ext)=>`assets/achievements/${a.id?slug(a.id)+'.'+ext:f.name}`},
@@ -777,7 +785,7 @@ export const EDITORS=[
    {key:'do',label:'Button actions',type:'list',itemLabel:'Action',addLabel:'Add an action',fields:ACTION(),title:actionTitle,itemIcon:actionIcon}]},
    {key:'code',label:'Code for this menu (JavaScript)',type:'code',pathKey:'code',ext:'.js',newPath:()=>`menus/${String(k).replace(/[^\w-]/g,'-')||'menu'}.js`,template:MENU_JS,placeholder:'menus/my-menu.js',
     hint:'Runs each time the menu opens, after its items. It can add its own buttons, texts and pictures, so a menu can be made entirely in code (leave Items empty). Players are asked to trust the mod.'}]},
-  {key:'main',label:'Main menu cards',icon:'card',type:'list',itemLabel:'Card',addLabel:'Add a main menu card',thumb:c=>c.art?thumbOf(`assets/menu/${c.art}.jpg`):null,title:c=>c.label||'Card',fields:[{key:'label',label:'Title',type:'text'},{key:'subtitle',label:'Subtitle',type:'text'},{key:'menu',label:'Opens menu',type:'text'},
+  {key:'main',label:'Main menu cards',icon:'card',type:'list',itemLabel:'Card',addLabel:'Add a main menu card',thumb:c=>c.art?thumbOf(`assets/menu/${c.art}.jpg`):null,title:c=>c.label||'Card',fields:[{key:'label',label:'Title',type:'text'},{key:'subtitle',label:'Subtitle',type:'text'},{key:'menu',label:'Opens menu',type:'select',options:menuIds},
    {key:'art',label:'Picture',type:'asset',kind:'image',own:true,toPath:v=>`assets/menu/${v}.jpg`,toValue:p=>p.replace(/^assets\/menu\//,'').replace(/\.jpg$/,''),suggest:c=>`assets/menu/${slug(c.label||c.menu||'card')}.jpg`,placeholder:'storm-tips',hint:'Saved as assets/menu/<name>.jpg.'}]}]},
  {id:'layout',title:'Screen edits & style',icon:'screen',file:'ui/layout.json',rootList:{itemLabel:'Edit',addLabel:'Add a screen edit',title:e=>`${e.screen||'Every screen'} · ${e.selector||'?'}${e.hide?' · hidden':''}`,itemIcon:'screen',fields:[
   {key:'screen',label:'Screen',type:'select',empty:'Every screen',options:SCREENS},{key:'selector',label:'Elements (CSS selector)',type:'text',placeholder:'.title-version'},
@@ -791,7 +799,7 @@ export const EDITORS=[
 const EVENT_NAMES={title:'The game has started',screen:'A screen opens',run_start:'A run starts',duel_start:'A duel starts',duel_won:'A duel is won',duel_lost:'A duel is lost',boss_won:'A boss is beaten',shop:'The shop opens',run_won:'A run is won',run_lost:'A run is lost',...PLUS.eventNames};
 function ACTION(){return [{key:'text',label:'Banner text',type:'text'},{key:'toast',label:'Small message',type:'text'},{key:'bubble',label:'Speech bubble',type:'text'},{key:'side',label:'Bubble side',type:'select',options:[['own','Your portrait'],['opponent','Opponent portrait']]},
  sound('sound','Sound'),picture('image','Picture','assets/events/'),
- {key:'menu',label:'Open menu (ID)',type:'text'},{key:'go',label:'Go to screen',type:'select',options:['title','characters','collection','achievements','settings','gallery','stats']},{key:'seconds',label:'Seconds',type:'number',min:1,max:15},{key:'delay',label:'Wait first (ms)',type:'number',min:0},
+ {key:'menu',label:'Open menu',type:'select',options:menuIds},{key:'go',label:'Go to screen',type:'select',options:['title','characters','collection','achievements','settings','gallery','stats']},{key:'seconds',label:'Seconds',type:'number',min:1,max:15},{key:'delay',label:'Wait first (ms)',type:'number',min:0},
  ...PLUS.actionFields()]}
 function actionTitle(a){return PLUS.actionTitle(a)||(a.text?`Banner: ${a.text}`:a.toast?`Message: ${a.toast}`:a.bubble?`Bubble: ${a.bubble}`:a.menu?`Open menu ${a.menu}`:a.go?`Go to ${a.go}`:a.image?`Picture ${a.image}`:a.sound?`Sound ${a.sound}`:'Action')}
 function actionIcon(a){return a.bubble?'emote':a.image?'image':a.sound?'sound':a.menu?'menu':a.go?'play':'text'}

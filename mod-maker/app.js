@@ -6,7 +6,7 @@ import {drawMissingBoxes} from './pages/starter-decks.js';
 import {testDuelSetup} from './test-duel.js';
 import {setupBlocks,openBlockEditor,relicText} from './blocks-editor.js';
 import {testInGame,testState,onTestChange,gameURL,setGameURL} from './test-in-game.js';
-import {renderCards,addCard,setCardChanged,selectCard,cardArtURL,effectText,cardCanvas,storeAllCardImages} from './card-studio.js';
+import {renderCards,addCard,setCardChanged,selectCard,cardArtURL,effectText,cardText,cardCanvas,storeAllCardImages} from './card-studio.js';
 import {icon} from './icons.js';
 import {ask,toast} from './ui.js';
 import {assetURL,addAsset,removeAsset,forgetURLs,isImage,isAudio,FOLDERS,squareImage} from './assets.js';
@@ -158,7 +158,7 @@ function renderHome(){
    el('button',{type:'button',onclick:()=>test()},icon('play'),el('span',{text:'Test in game'})),
    el('button',{type:'button',class:'primary',onclick:download},icon('export'),el('span',{text:'Export ZIP'}))));
  if(cards.length)main.append(el('section',{class:'shelf'},el('div',{class:'shelf-head'},icon('card'),el('strong',{text:'Your cards'})),
-  el('div',{class:'shelf-cards'},...cards.slice(0,8).map((c,i)=>el('button',{type:'button',class:'shelf-card',title:c.name||'',onclick:()=>{selectCard({kind:'add',index:i});go('cards')}},project.assets[`cards/art/${c.id}.jpg`]?el('img',{class:'card-canvas',src:assetURL(`cards/art/${c.id}.jpg`),alt:c.name||''}):cardCanvas(c,{text:c.desc||effectText(c.effects,c)}))))));
+  el('div',{class:'shelf-cards'},...cards.slice(0,8).map((c,i)=>el('button',{type:'button',class:'shelf-card',title:c.name||'',onclick:()=>{selectCard({kind:'add',index:i});go('cards')}},project.assets[`cards/art/${c.id}.jpg`]?el('img',{class:'card-canvas',src:assetURL(`cards/art/${c.id}.jpg`),alt:c.name||''}):cardCanvas(c,{text:c.desc||cardText(c)}))))));
  const tile=(pageId,lines,actions)=>{const p=pageOf(pageId);return el('section',{class:'tile'},el('button',{type:'button',class:'tile-head',onclick:()=>go(pageId)},icon(p.icon,'tile-icon'),el('span',{},el('strong',{text:p.title}),el('small',{text:lines.filter(Boolean).join(' · ')||'Nothing yet'}))),
   actions?.length?el('div',{class:'tile-actions'},...actions.map(([label,run])=>el('button',{type:'button',class:'add',onclick:run},icon('plus'),el('span',{text:label})))):null)};
  const n=(path,key)=>{const v=project.files[path]?.[key];return Array.isArray(v)?v.length:v?Object.keys(v).length:0},say=(k,one,many)=>k?`${k} ${k===1?one:many}`:'';
@@ -277,7 +277,7 @@ function renderTexts(rerender){
  }
  main.append(form([{key:'ui',label:'Screen texts (English → translation)',icon:'text',type:'map',keyLabel:'English',newKey:'Text',addLabel:'Translate a text',value:{type:'text',label:'Translation'}}],data,rerender));
  // The mod's own cards, as a table: name and text per card.
- const cards=[...(project.files['cards/cards.json']?.add||[]).filter(c=>c.id).map(c=>[String(c.id),c.name,c.desc||effectText(c.effects,c)]),...Object.entries(project.files['cards/cards.json']?.change||{}).map(([id,c])=>[id,c.name||game.cards.find(x=>x[0]===Number(id))?.[1],c.desc||''])];
+ const cards=[...(project.files['cards/cards.json']?.add||[]).filter(c=>c.id).map(c=>[String(c.id),c.name,c.desc||cardText(c)]),...Object.entries(project.files['cards/cards.json']?.change||{}).map(([id,c])=>[id,c.name||game.cards.find(x=>x[0]===Number(id))?.[1],c.desc||''])];
  const box=el('fieldset',{class:'list'},el('div',{class:'list-head'},icon('card'),el('strong',{text:'Cards'}),el('span',{class:'count',text:String(cards.length||'')})));
  if(!cards.length)box.append(el('p',{class:'muted',text:'The mod has no cards yet.'}));
  for(const [id,name,text] of cards){

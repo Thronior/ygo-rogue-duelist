@@ -21,7 +21,7 @@ import {game,CARD_TYPES,nextCardId} from './schemas.js';
 import {writeZip,readZip} from './lib/mod-zip.js';
 import {addAsset,removeAsset} from './assets.js';
 import {writeCdb} from './cdb-writer.js';
-import {storeAllCardImages,splitAlwaysOn,effectText} from './card-studio.js';
+import {storeAllCardImages,splitAlwaysOn,effectText,cardText} from './card-studio.js';
 
 // EDOPro numbers (the game's mod-merge.js and randomizer.py use the same).
 const RACES={Warrior:0x1,Spellcaster:0x2,Fairy:0x4,Fiend:0x8,Zombie:0x10,Machine:0x20,Aqua:0x40,Pyro:0x80,Rock:0x100,'Winged Beast':0x200,Plant:0x400,Insect:0x800,Thunder:0x1000,Dragon:0x2000,Beast:0x4000,'Beast-Warrior':0x8000,Dinosaur:0x10000,Fish:0x20000,'Sea Serpent':0x40000,Reptile:0x80000,Psychic:0x100000,'Divine-Beast':0x200000,'Creator God':0x400000,Wyrm:0x800000,Cyberse:0x1000000,Illusion:0x2000000};
@@ -225,9 +225,18 @@ function bandActs(e){
  return {...e,acts};
 }
 // The script the game writes for a card made from blocks (mod_hooks.build_block_cards, randomizer._deal_script).
+// Cards the game builds from blocks (mod-merge.js blockCards): effect blocks, Fusion Materials, a Ritual Spell's monster,
+// and Ritual Monsters (only properly Ritual Summoned ones can come back from the GY, as on real cards).
+export const builtFromBlocks=c=>c.type!=='Token'&&(!!c.effects?.length||/Fusion/.test(c.type||'')&&!!c.materials?.length
+ ||c.type==='Spell Card'&&c.race==='Ritual'&&!!c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card');
+// The frame the game gives a built card (mod_hooks.card_frame): a Fusion with materials gets its Fusion procedure.
+// A Ritual Spell's Tribute total is its monster's Level (the mod's card or the game's).
+const ritualLevel=id=>{const m=(file('cards/cards.json').add||[]).find(c=>Number(c.id)===Number(id));if(m)return Number(m.level)||0;
+ const g=game.cards.find(r=>Number(r[0])===Number(id));return Number(g?.[5])||0};
+const frameOf=c=>c.frame||(/Fusion/.test(c.type||'')&&c.materials?.length?'fusion':/Ritual/.test(c.type||'')&&c.type!=='Spell Card'?'ritual':'');
 export function blockScript(card){
  const effects=splitAlwaysOn((card.effects||[]).map(e=>({kind:e.kind||'activated',...Object.fromEntries(CATS.map(k=>[k,(e[k]||[]).filter(b=>b&&b.k)]))}))).map(bandActs);
- const rand={slot:slotOf(card),frame:card.frame||'',effects:effects.map(e=>{
+ const rand={slot:slotOf(card),frame:frameOf(card),effects:effects.map(e=>{
   const ne=Object.fromEntries(CATS.map(k=>[k,(e[k]||[]).map(p=>({...p}))]));
   const nested=ne.others.flatMap(w=>[...(w.tails_acts||[]),...(w.bands||[]).flatMap(b=>b.acts||[])]);
   for(const p of [...CATS.flatMap(k=>ne[k]),...nested]){
@@ -238,7 +247,8 @@ export function blockScript(card){
    if(Array.isArray(p.attrs)){p.attr=p.attrs.reduce((n,x)=>n+(ATTRIBUTES[x]||0),0);delete p.attrs}
   }
   return ne})};
- if(card.materials?.length)rand.mats=card.materials.map(({text,...m})=>m);
+ if(card.materials?.length&&rand.frame==='fusion')rand.mats=card.materials.map(({text,...m})=>m.k==='race'?{k:'race',v:RACES[m.v]??m.v}:m.k==='attr'?{k:'attr',v:ATTRIBUTES[m.v]??m.v}:m.k==='code'?{k:'code',v:Number(m.v)}:m).filter(m=>m.k!=='code'||m.v);
+ if(card.type==='Spell Card'&&card.ritual_for){rand.ritual_for=Number(card.ritual_for);rand.ritual_level=ritualLevel(card.ritual_for)}
  if(card.monster_kind==='union'&&card.union)rand.kind='union',rand.union={race:RACES[card.union.race],n:card.union.n};
  return `--${card.name} (made from blocks in the YGO Rogue Duelist Mod Maker)\nif not Randomizer then Duel.LoadScript("randomizer.lua") end\nlocal s,id=GetID()\ns.rand=${lua(rand)}\nfunction s.initial_effect(c) Randomizer.BuildReal(c,s,id) end\n`;
 }
@@ -250,7 +260,7 @@ function cdbRow(c){
  let setcode=0n;(d.setcodes||[]).slice(0,4).forEach((s,i)=>{setcode|=BigInt(Number(s)&0xffff)<<BigInt(16*i)});
  return {id:Number(c.id),ot:3,alias:Number(d.alias)||0,setcode,type,atk:monster?Number(c.atk)||0:0,def:monster?Number(c.defense??c.def)||0:0,
   level:monster?Number(c.level)||0:0,race:monster?Number(d.race)||RACES[c.race]||0:0,attribute:monster?Number(d.attribute)||ATTRIBUTES[c.attribute]||0:0,category:0,
-  name:c.name||'',desc:c.desc||effectText(c.effects,c)||'',strings:c.strings||[]};
+  name:c.name||'',desc:c.desc||cardText(c)||'',strings:c.strings||[]};
 }
 export async function exportEdopro(){
  const cards=(file('cards/cards.json').add||[]).filter(c=>c.id&&c.name&&isOwn(c.id));
@@ -265,7 +275,7 @@ export async function exportEdopro(){
   if(pic)out.set(`expansions/pics/${c.id}.jpg`,pic.bytes instanceof Uint8Array?pic.bytes:new Uint8Array(pic.bytes));
   const own=project.text[`cards/scripts/c${c.id}.lua`];
   if(own&&own.trim())out.set(`expansions/script/c${c.id}.lua`,enc.encode(own));
-  else if(c.effects?.length){out.set(`expansions/script/c${c.id}.lua`,enc.encode(blockScript(c)));blocks=true}
+  else if(builtFromBlocks(c)){out.set(`expansions/script/c${c.id}.lua`,enc.encode(blockScript(c)));blocks=true}
   else if(c.type!=='Normal Monster'&&c.type!=='Token')noScript.push(c.name);
  }
  if(blocks){
