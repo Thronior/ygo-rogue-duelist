@@ -140,13 +140,15 @@ const packZone=(p,zone,base,label,short)=>Array.isArray(p[zone])||!base?listGrou
 // Common goes to common, every other rarity to rare). The pack's picker shows both, so both screens agree (UX pass,
 // Dec 10); taking out a card placed from its own screen removes that placement.
 const placedIn=(packId,zone)=>(project.files['cards/cards.json']?.add||[]).filter(c=>(c.packs||[]).some(x=>(x?.pack??x)===packId&&((x?.rarity||'Common')==='Common')===(zone==='common'))).map(c=>Number(c.id));
-const withPlacements=(g,p,zone)=>({...g,
- ids:()=>[...new Set([...g.ids().map(Number),...(p.id?placedIn(p.id,zone):[])])],
- remove:id=>{if(p.id&&placedIn(p.id,zone).includes(id)){const c=project.files['cards/cards.json'].add.find(x=>Number(x.id)===id);c.packs=c.packs.filter(x=>(x?.pack??x)!==p.id);if(!c.packs.length)delete c.packs}g.remove(id)}});
+// packId: a changed game pack's entry has no id of its own (its key is the id), so cards placed in a game pack from
+// their own screen did not show on its page (player report, Dec 10).
+const withPlacements=(g,p,zone,packId=p.id)=>({...g,
+ ids:()=>[...new Set([...g.ids().map(Number),...(packId?placedIn(packId,zone):[])])],
+ remove:id=>{if(packId&&placedIn(packId,zone).includes(id)){const c=project.files['cards/cards.json'].add.find(x=>Number(x.id)===id);c.packs=c.packs.filter(x=>(x?.pack??x)!==packId);if(!c.packs.length)delete c.packs}g.remove(id)}});
 function packCards(p,base){
  const box=el('div',{class:'field'},el('label',{text:'Cards in the pack'}),
   el('small',{class:'hint',text:base?'The game\'s cards are already in. Tap a card on the left to take it out; add others from All cards.':'At least nine different cards, with Level 1-4 monsters a Duelist can Normal Summon. Rare cards come less often.'}));
- box.append(cardPicker({groups:[withPlacements(packZone(p,'common',base,'Common','C'),p,'common'),withPlacements(packZone(p,'rare',base,'Rare','R'),p,'rare')],onChange:()=>changed()}));
+ box.append(cardPicker({groups:[withPlacements(packZone(p,'common',base,'Common','C'),p,'common',base?.id??p.id),withPlacements(packZone(p,'rare',base,'Rare','R'),p,'rare',base?.id??p.id)],onChange:()=>changed()}));
  return box;
 }
 // ---- The game's shop categories (weights.json shop_categories, shop_category_boost; game: shop_rewards.py) --------------

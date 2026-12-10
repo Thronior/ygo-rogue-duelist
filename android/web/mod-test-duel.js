@@ -21,9 +21,11 @@ export function testDuelSetup(scenario,cards,seed=1){
   s=s&&typeof s==='object'?s:{};
   const ids=key=>(Array.isArray(s[key])?s[key]:[]).map(Number).filter(id=>byId.has(id)).slice(0,LIMITS[key]);
   // Tokens (type 0x4000) are made on the field (Duel.CreateToken), never drawn: no hand, no Deck.
+  // Fusion (Extra Deck) monsters put in the hand start in the Extra Deck instead (user, 2026-12-10: "make sure that
+  // fusion monsters are added to the extra deck and not your hand"); before, they were dropped.
   const hand=ids('hand').filter(id=>!(type(id)&(EXTRA|TOKEN))),monsters=ids('monsters').filter(id=>type(id)&1),spells=ids('spells').filter(id=>type(id)&6);
   if(fill&&fillers.length)while(hand.length<5)hand.push(filler());
-  const inDeck=ids('deck').filter(id=>!(type(id)&TOKEN));
+  const inDeck=[...ids('deck'),...ids('hand').filter(id=>type(id)&EXTRA)].filter(id=>!(type(id)&TOKEN));
   const placed=[...hand,...monsters.filter(id=>!(type(id)&TOKEN)),...spells,...inDeck],main=placed.filter(id=>!(type(id)&EXTRA)),extra=placed.filter(id=>type(id)&EXTRA).slice(0,15);
   const deckMain=inDeck.filter(id=>!(type(id)&EXTRA)).length;
   for(let i=0;i<Math.max(10,40-deckMain)&&fillers.length;i++)main.push(filler());
