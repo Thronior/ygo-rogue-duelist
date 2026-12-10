@@ -153,7 +153,10 @@ Every JSON file a mod ships uses the same shape:
   slots; every other rarity in the rare slot. Any rarity name works and is the card's label when the pack opens; its
   kind sets the shine: Super (Super Rare, Super Parallel Rare), Ultra (Ultra, Ultra Parallel, Ultimate, Gold, Platinum
   Rare) or Secret (Secret, Prismatic Secret, Ghost, Starlight, Collector's, Quarter Century Secret Rare). A pack's
-  `"rarities": {"<id>": ["Ghost Rare"]}` does the same for its own cards.
+  `"rarities": {"<id>": ["Ghost Rare"]}` does the same for its own cards. The rarity also sets how often the card is
+  pulled, against a Rare card's chance: Super 50%, Super Parallel 40%, Ultra 25%, Ultra Parallel and Gold 20%,
+  Ultimate 15%, Platinum 12%, Secret 10%, Prismatic Secret 8%, Collector's 6%, Quarter Century Secret 5%, Ghost 4%,
+  Starlight 2.5% (other names by their kind). A card's own `"rarity_weights": {"<id>": n}` on the pack wins.
 - **decks:** opponent decks by name (`data/decks/index.json`), with `copies` (1-3) and `section` (`main`/`extra`).
 - Whole decks: `decks/<file>.ydk` adds or replaces a deck file. With a game deck's file name it changes that
   opponent's deck (the Mod Maker's "Changed game decks" starts from the game's list). The Maker's Deck builder makes
