@@ -2648,9 +2648,22 @@ async function playBoardCue(cue,{field,playerAction,quick,owner,motion}){
  if(engine!==owner||screen!=='duel'){clear();return false}
  if(cue.kind==='move'&&[L.MZONE,L.SZONE].includes(cue.from?.location)){const source=cueZone(cue.from);source?.querySelector('img')?.remove();source?.classList.add('empty')}
  if(cue.kind==='move'&&[L.MZONE,L.SZONE].includes(cue.to?.location))showMovedCard(cue);
+ if(cue.kind==='move'||cue.kind==='draw')patchHand(cue);
  clear();return true;
 }
 // Draws a moved card on its new field zone until the next render redraws the board.
+// 50K survey, Dec 10: the hands only changed when the duel redrew after the last cue, so during a chain or the CPU's
+// turn they jumped at the end. Each draw or move now takes the card out of or adds it to its hand row as it lands. The
+// rows list the hand in sequence order, as the engine numbers it, and renderDuel() redraws them properly afterwards.
+function patchHand(cue){
+ const row=p=>document.querySelector(p.controller===0?'.hand':'.enemy-hand');
+ if(cue.from?.location===L.HAND&&Number.isInteger(cue.from.sequence))row(cue.from)?.children[cue.from.sequence]?.remove();
+ if(cue.to?.location!==L.HAND)return;
+ const hand=row(cue.to);if(!hand)return;
+ const img=document.createElement('img');img.alt='';img.src=cue.to.controller===0&&cue.code?image(cue.code):backFor(cue.to.controller);
+ if(cue.to.controller!==0)return void hand.append(img);
+ const slot=document.createElement('button');slot.type='button';slot.tabIndex=-1;slot.setAttribute('aria-hidden','true');slot.append(img);hand.append(slot);
+}
 function showMovedCard(cue){const z=cueZone(cue.to);if(z){const old=z.querySelector('img');old?.remove();const img=document.createElement('img');img.src=(cue.to.position&5)&&cue.code?image(cue.code):backFor(cue.to.controller,cue.to.location,cue.to.sequence);z.prepend(img);z.classList.remove('empty');z.classList.toggle('defense',cue.to.location===L.MZONE&&!!(cue.to.position&12))}}
 
 // Deck cards you are asked to pick from have been shown to you (the opponent's Painful Choice: you choose which of the
