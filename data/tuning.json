@@ -147,7 +147,7 @@
       "parameters": {}
     },
     "fossil": {
-      "name": "Amber Fossil",
+      "name": "Scales and Claws",
       "price": 70,
       "description": "Dinosaur and Reptile monsters you control gain 300 ATK.",
       "art": "Two-Headed King Rex",
@@ -516,7 +516,7 @@
       }
     },
     "desperate": {
-      "name": "Underdog's Banner",
+      "name": "Underdog's Emblem",
       "price": 90,
       "description": "While your LP are lower than your opponent's and you control fewer monsters than they do, monsters you control gain 900 ATK.",
       "art": "Megamorph",

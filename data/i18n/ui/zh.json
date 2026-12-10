@@ -179,7 +179,6 @@
  "Amazoness Village": "亚马逊之里",
  "Amazoness Warriors supported by Village, equips and battle traps.": "以「亚马逊」战士为主，辅以「亚马逊之里」、装备卡和战斗陷阱。",
  "Amazoness monsters": "亚马逊怪兽",
- "Amber Fossil": "琥珀化石",
  "Amplified Boss Curses": "强化首领诅咒",
  "An Ultra Rare! You have a good eye.": "极稀有！你眼光真好。",
  "An ancient-card collector concept built around Exodia; not his documented deck.": "以艾克佐迪亚为核心的古代卡片收藏家构想；并非他有记载的卡组。",
@@ -2856,7 +2855,6 @@
  "Unable to reroll.": "无法刷新。",
  "Unaffected / cannot be targeted": "不受影响 / 不能成为对象",
  "Under construction": "建设中",
- "Underdog's Banner": "弱者的旗帜",
  "Underdog's Clause": "弱者条款",
  "Undo": "撤销",
  "Undying Legion": "不死军团",
@@ -6456,5 +6454,7 @@
  "WATER cards": "水属性卡",
  "FIRE cards": "炎属性卡",
  "DIVINE cards": "神属性卡",
- "Divine-Beast cards": "幻神兽族卡"
+ "Divine-Beast cards": "幻神兽族卡",
+ "Scales and Claws": "鳞与爪",
+ "Underdog's Emblem": "弱者的徽章"
 }

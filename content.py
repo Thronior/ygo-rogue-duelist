@@ -133,7 +133,7 @@ for key,name,art,race in [
  ('dragon','Dragon Crest','Blue-Eyes White Dragon','Dragon'),('mage','Magician Staff','Dark Magician','Spellcaster'),
  ('blade','Warrior Blade','Axe Raider','Warrior'),('wing','Wind Plume','Harpie Lady','Winged Beast'),
  ('gear','Ancient Gear','Jinzo','Machine'),('shell','Shell Spikes','Aqua Madoor','Aqua/Fish/Sea Serpent'),
- ('fossil','Amber Fossil','Two-Headed King Rex','Dinosaur/Reptile'),('hive','Wildwood Charm','Prickle Fairy','Insect/Plant'),
+ ('fossil','Scales and Claws','Two-Headed King Rex','Dinosaur/Reptile'),('hive','Wildwood Charm','Prickle Fairy','Insect/Plant'),
  ('bone','Zombie Crystal','Dragon Zombie','Zombie'),('halo','Silver Halo','Mystical Elf','Fairy'),
  ('fang','Beast Fang','Silver Fang','Beast'),('horn','Fiend Horn','Summoned Skull','Fiend'),
  ('storm_core','Lightning Fire','Lightning Storm','Pyro/Thunder'),('stone','Granite Heart','Giant Soldier of Stone','Rock')]:
@@ -163,7 +163,7 @@ artifact('menagerie','Prismatic Menagerie',100,'Your monsters gain 100 ATK per d
 artifact('epitaph',"Commoner's Epitaph",95,'Your monsters gain 75 ATK per Normal Monster in your Graveyard (max 600).','Soul Release','normal_grave',75,'offense')
 artifact('eclipse','Eclipse Locket',100,'With both LIGHT and DARK monsters in your Graveyard, your monsters gain 350 ATK and DEF.','Chaos Sorcerer','eclipse',350,'offense')
 artifact('pendulum','Sun and Moon Dial',105,'Your monsters gain 400 ATK during your turn and 600 DEF during the opponent’s turn.','Darkness Approaches','dial',400,'defense')
-artifact('desperate',"Underdog's Banner",90,'While your LP are lower and you control fewer monsters, your monsters gain 900 ATK.','Banner of Courage','underdog',900,'offense')
+artifact('desperate',"Underdog's Emblem",90,'While your LP are lower and you control fewer monsters, your monsters gain 900 ATK.','Banner of Courage','underdog',900,'offense')
 artifact('inkwell','Bottomless Draw',115,'At your End Phase, if your hand is empty, draw 1 card.','Jar of Greed','empty_draw',1,'draw')
 artifact('receipt','Golden Receipt',80,'Buying a booster refunds 12 coins after payment. Cannot make the purchase free.','Upstart Goblin','pack_refund',12)
 artifact('razor','Razor Ledger',85,'Win a Duel with a Main Deck at this run’s minimum size to earn 30 extra coins.','Narrow Pass','lean_bonus',30)

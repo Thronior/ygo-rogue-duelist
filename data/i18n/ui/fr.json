@@ -179,7 +179,6 @@
  "Amazoness Village": "Village Amazonesse",
  "Amazoness Warriors supported by Village, equips and battle traps.": "Des Guerrières Amazonesses soutenues par \"Village\", des équipements et des pièges de combat.",
  "Amazoness monsters": "Monstres Amazonesse",
- "Amber Fossil": "Fossile d'Ambre",
  "Amplified Boss Curses": "Malédictions de Boss amplifiées",
  "An Ultra Rare! You have a good eye.": "Une Ultra Rare ! Vous avez l'œil.",
  "An ancient-card collector concept built around Exodia; not his documented deck.": "Un concept de collectionneur de cartes anciennes construit autour d'Éxodia ; ce n'est pas son deck documenté.",
@@ -2856,7 +2855,6 @@
  "Unable to reroll.": "Impossible de relancer.",
  "Unaffected / cannot be targeted": "Non affecté / ne peut pas être ciblé",
  "Under construction": "En construction",
- "Underdog's Banner": "Bannière de l'Outsider",
  "Underdog's Clause": "Clause de l'Outsider",
  "Undo": "Annuler",
  "Undying Legion": "Légion Immortelle",
@@ -6401,5 +6399,7 @@
  "WATER cards": "Cartes EAU",
  "FIRE cards": "Cartes FEU",
  "DIVINE cards": "Cartes DIVIN",
- "Divine-Beast cards": "Cartes Bête Divine"
+ "Divine-Beast cards": "Cartes Bête Divine",
+ "Scales and Claws": "Écailles et Griffes",
+ "Underdog's Emblem": "Emblème de l'Outsider"
 }

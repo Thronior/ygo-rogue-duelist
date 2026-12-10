@@ -179,7 +179,6 @@
  "Amazoness Village": "アマゾネスの里",
  "Amazoness Warriors supported by Village, equips and battle traps.": "「アマゾネスの里」、装備カード、戦闘用の罠で支える「アマゾネス」の戦士たち。",
  "Amazoness monsters": "「アマゾネス」モンスター",
- "Amber Fossil": "琥珀の化石",
  "Amplified Boss Curses": "強化されたボスの呪い",
  "An Ultra Rare! You have a good eye.": "ウルトラレアだ！見る目があるね。",
  "An ancient-card collector concept built around Exodia; not his documented deck.": "エクゾディアを軸にした古代カードのコレクターというコンセプトで、記録に残る彼のデッキではありません。",
@@ -2856,7 +2855,6 @@
  "Unable to reroll.": "リロールできません。",
  "Unaffected / cannot be targeted": "効果を受けない・対象にならない",
  "Under construction": "準備中",
- "Underdog's Banner": "弱者の旗",
  "Underdog's Clause": "弱者救済条項",
  "Undo": "元に戻す",
  "Undying Legion": "不死の軍団",
@@ -6454,5 +6452,7 @@
  "WATER cards": "水属性カード",
  "FIRE cards": "炎属性カード",
  "DIVINE cards": "神属性カード",
- "Divine-Beast cards": "幻神獣族カード"
+ "Divine-Beast cards": "幻神獣族カード",
+ "Scales and Claws": "鱗と爪",
+ "Underdog's Emblem": "弱者の紋章"
 }

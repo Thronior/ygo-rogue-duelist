@@ -179,7 +179,6 @@
  "Amazoness Village": "Aldea Amazoness",
  "Amazoness Warriors supported by Village, equips and battle traps.": "Guerreras \"Amazoness\" apoyadas por \"Aldea Amazoness\", equipos y trampas de batalla.",
  "Amazoness monsters": "Monstruos \"Amazoness\"",
- "Amber Fossil": "Fósil de Ámbar",
  "Amplified Boss Curses": "Maldiciones de jefe amplificadas",
  "An Ultra Rare! You have a good eye.": "¡Una Ultra Rara! Tienes buen ojo.",
  "An ancient-card collector concept built around Exodia; not his documented deck.": "Un concepto de coleccionista de cartas antiguas construido alrededor de Exodia; no es su deck documentado.",
@@ -2856,7 +2855,6 @@
  "Unable to reroll.": "No se puede renovar.",
  "Unaffected / cannot be targeted": "No afectado / no puede ser seleccionado",
  "Under construction": "En construcción",
- "Underdog's Banner": "Estandarte del Desvalido",
  "Underdog's Clause": "Cláusula del Desvalido",
  "Undo": "Deshacer",
  "Undying Legion": "Legión Imperecedera",
@@ -6417,5 +6415,7 @@
  "WATER cards": "Cartas de AGUA",
  "FIRE cards": "Cartas de FUEGO",
  "DIVINE cards": "Cartas de DIVINIDAD",
- "Divine-Beast cards": "Cartas Bestia Divina"
+ "Divine-Beast cards": "Cartas Bestia Divina",
+ "Scales and Claws": "Escamas y Garras",
+ "Underdog's Emblem": "Emblema del Desvalido"
 }

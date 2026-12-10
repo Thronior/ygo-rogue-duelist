@@ -11,7 +11,7 @@
   "wing": "Wind Plume.png",
   "gear": "Ancient Gear.png",
   "shell": "Tidal Shell.png",
-  "fossil": "Amber Fossil.png",
+  "fossil": "Scales and Claws.png",
   "hive": "Wildwood Charm.png",
   "bone": "Zombie Crystal.png",
   "halo": "Silver Halo.png",
@@ -73,7 +73,7 @@
   "menagerie": "Prismatic Menagerie.png",
   "epitaph": "Commoner's Epitaph.png",
   "pendulum": "Sun and Moon Dial.png",
-  "desperate": "Underdog's Banner.png",
+  "desperate": "Underdog's Emblem.png",
   "receipt": "Golden Receipt.png",
   "razor": "Razor Ledger.png",
   "phoenix_debt": "Phoenix IOU.png",
@@ -269,5 +269,7 @@
   "gold_sarcophagus": "Pharaoh's Hoard.png",
   "bedrock": "Bedrock.png",
   "cursed_set_it_up": "Set It Up.png",
-  "cold_blood": "Cold Blood.png"
+  "cold_blood": "Cold Blood.png",
+  "rallying_banner": "Rallying Banner.png",
+  "gadget_call": "Gadget Call.png"
 }

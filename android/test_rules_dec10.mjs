@@ -6,7 +6,7 @@
 // 783c080d  Enemy at 0 LP got 1000 LP back: Phoenix Feather given to the CPU by Relic Mirror. The core goes on to Main Phase 2.
 // 798d3075  The Unfriendly Amazon: you choose whether to Tribute (official ruling, the card's own string). Fixed (c65475294.lua).
 // 817045ed  Chaos Emperor Dragon in Free Duels: the CPU's face-up Kycoo the Ghost Destroyer stopped the banish; offered after.
-// 87b3b61b  Raise Body Heat's +300 ATK/DEF ends with it; the +300 ATK left is the CPU's Amber Fossil relic. Not a bug.
+// 87b3b61b  Raise Body Heat's +300 ATK/DEF ends with it; the +300 ATK left is the CPU's Scales and Claws relic. Not a bug.
 // 994b8cbc  Saturn healed the CPU: the Effect Reverser curse. The two Heavenly Courts (Relic Mirror) then fed each other forever;
 //           fixed in relics_dec9.py (label 937203).
 // da2ac602  Pack of Tyrants after Fairy Box: the relic asked and Oxygeddon was chosen over Mad Sword Beast. Not a bug.
@@ -153,7 +153,7 @@ if(fs.existsSync(folder)){
  {const ced=m=>(m.special_summons||[]).some(c=>duel.name(c.code)==='Chaos Emperor Dragon - Envoy of the End');const rec=load('817045ed');
   let m=play(rec,87);ok(!ced(m)&&names(1,L.MZONE).includes('Kycoo the Ghost Destroyer'),'817045ed: the CPU\'s Kycoo stops the banish');
   m=play(rec,110);ok(ced(m),'817045ed: offered at the flagged prompt');}
- // 87b3b61b: Raise Body Heat gone; King Rex 1900/1200 and Uraby 1800 are Amber Fossil's +300 ATK on every Dinosaur.
+ // 87b3b61b: Raise Body Heat gone; King Rex 1900/1200 and Uraby 1800 are Scales and Claws's +300 ATK on every Dinosaur.
  {play(load('87b3b61b'),Infinity);const z=duel.query(1,L.MZONE).filter(Boolean),rex=z.find(c=>duel.name(c.code)==='Two-Headed King Rex'),uraby=z.find(c=>duel.name(c.code)==='Uraby');
   ok(rex.attack===1900&&rex.defense===1200&&uraby.attack===1800,'87b3b61b: only the relic\'s +300 ATK is left (no DEF bonus)');}
  // da2ac602: after Giant Rex destroyed Gemini Elf the relic asked (Mad Sword Beast offered); Oxygeddon was picked.

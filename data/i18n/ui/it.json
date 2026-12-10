@@ -179,7 +179,6 @@
  "Amazoness Village": "Villaggio Amazoness",
  "Amazoness Warriors supported by Village, equips and battle traps.": "Guerriere Amazoness supportate da \"Villaggio Amazoness\", equipaggiamenti e trappole da battaglia.",
  "Amazoness monsters": "Mostri Amazoness",
- "Amber Fossil": "Fossile d'Ambra",
  "Amplified Boss Curses": "Maledizioni del Boss amplificate",
  "An Ultra Rare! You have a good eye.": "Una Ultra Rara! Hai buon occhio.",
  "An ancient-card collector concept built around Exodia; not his documented deck.": "Un concetto di collezionista di carte antiche costruito attorno a Exodia; non è il suo Deck documentato.",
@@ -2856,7 +2855,6 @@
  "Unable to reroll.": "Impossibile cambiare.",
  "Unaffected / cannot be targeted": "Non soggetto / non può essere scelto come bersaglio",
  "Under construction": "In costruzione",
- "Underdog's Banner": "Stendardo dello Sfavorito",
  "Underdog's Clause": "Clausola dello Sfavorito",
  "Undo": "Annulla",
  "Undying Legion": "Legione Immortale",
@@ -6398,5 +6396,7 @@
  "WATER cards": "Carte ACQUA",
  "FIRE cards": "Carte FUOCO",
  "DIVINE cards": "Carte DIVINO",
- "Divine-Beast cards": "Carte Divinità-Bestia"
+ "Divine-Beast cards": "Carte Divinità-Bestia",
+ "Scales and Claws": "Squame e Artigli",
+ "Underdog's Emblem": "Emblema dello Sfavorito"
 }

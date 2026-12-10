@@ -701,7 +701,7 @@ def dec8(key):
  from approved_relic_effects import stat,event
  from variant_relics import second_attack,gy_copy_ignition
  if key=='pack_of_tyrants':
-  # Optional, once for each Dinosaur that destroys a monster (no once per turn in the user's text). Amber Fossil's +300
+  # Optional, once for each Dinosaur that destroys a monster (no once per turn in the user's text). Scales and Claws's +300
   # covered Reptiles too; this one is Dinosaurs only (user).
   dino='function(c,e) return c:IsMonster() and c:IsRace(RACE_DINOSAUR) and c:IsLevelBelow(4) and c:IsCanBeSpecialSummoned(e,0,0,false,false) end'
   summon=event('EVENT_BATTLE_DESTROYING',f'--[[relic-ask]] if not Duel.SelectYesNo(0,94) then return end Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local g=Duel.SelectMatchingCard(0,{dino},0,LOCATION_HAND,0,1,1,nil,e) if #g>0 then --[[relic-hint]] Duel.SpecialSummon(g,0,0,0,false,false,POS_FACEUP) end',
