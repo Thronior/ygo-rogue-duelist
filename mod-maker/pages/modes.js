@@ -5,6 +5,8 @@ import {project,CHECKS} from '../store.js';
 import {el,form} from '../form.js';
 import {relicChips} from '../pickers.js';
 import {game} from '../schemas.js';
+// Opponents to pick from: the game's and this mod's (UX pass, Dec 10).
+const opponentChoices=()=>[...game.opponents.map(c=>[String(c.id),`${c.name} (${c.id})`]),...(project.files['characters.json']?.add||[]).filter(c=>c.key&&c.playable===false).map(c=>[c.key,`${c.name||c.key} (this mod)`])];
 
 const DEFAULTS={easy:{name:'Easy mode',heal:2000,boss_heal:2000,coin_bonus:25,removal:['Mystical Space Typhoon','Dust Tornado','Fissure','Raigeki Break'],curses:0,skip_shadow:true,unlocks:false},
  endless:{final_loop:13,attack:100,defense:100,lp:2000,curses_per_loop:3},reserved:['normal','easy','endless','tag','solo','draft','sandbox']};
@@ -94,7 +96,7 @@ export function modesEditor({RULE,WHEN,levelBlocks,changed}){
   flag('endless','Endless Mode is offered after a won run',true,'',changed),
   commaList('order','Fixed opponents, one per duel',{placeholder:'5, , 12',keepEmpty:true,parse:opponentRef,hint:'Opponent IDs or keys in duel order (up to 9). Leave a place empty for the usual choice.'},changed),
   {key:'duels',label:'Who comes in which duel',type:'map',keyLabel:'Duel (1-9 or boss)',newKey:'1',fields:[
-   {key:'opponents',label:'Only these opponents',type:'strings'},{key:'add',label:'Add',type:'strings'},{key:'remove',label:'Remove',type:'strings'}]},
+   {key:'opponents',label:'Only these opponents',type:'chips',options:opponentChoices,addLabel:'Add an opponent…',empty:'Any'},{key:'add',label:'Add',type:'chips',options:opponentChoices,addLabel:'Add an opponent…'},{key:'remove',label:'Remove',type:'chips',options:opponentChoices,addLabel:'Take out an opponent…'}]},
   {type:'section',label:'Rules and effects',icon:'blocks'},
   {key:'rules',label:'Rules of this mode',type:'list',itemLabel:'Rule',addLabel:'Add a rule',make:()=>({when:'duel_start',if:{},do:{}}),fields:RULE,title:r=>WHEN.find(w=>w[0]===r.when)?.[1]||'Rule',itemIcon:'rule'},
   levelBlocks('blocks','Your effects in this mode','Effects for the player in every duel and shop of this mode, made of relic blocks (shop blocks too).'),
