@@ -188,8 +188,16 @@ renamable folders); the game ignores it.
 - **attribute:** `DARK`, `LIGHT`, `EARTH`, `WATER`, `FIRE`, `WIND` or `DIVINE`.
 - The engine data is filled in from these fields. Give `"data": {...}` (EDOPro's numbers) only for something they
   cannot say.
-- **archetypes:** up to 4 archetype set codes (EDOPro's `!setname` numbers: `59` is "Red-Eyes"), so cards and relics
-  that name an archetype count the card too. The Mod Maker's Archetypes field picks them by name.
+- **archetypes:** a card is in every archetype its name says, like real cards: "Red-Eyes Inferno Dragon" is a "Red-Eyes"
+  card with nothing set. That holds for the EDOPro archetypes real cards follow by name (`data/archetype-names.json`,
+  flag `1`); names that say little ("King", "Knight", "Angel") count only when the card lists them. `archetypes` adds
+  more: EDOPro set codes (`59` is "Red-Eyes") or names. A name EDOPro does not have is a **new archetype** of the mod
+  ("Shadow Knight"): it gets a set code of its own (the same in every mod), and every card of the mod whose name holds
+  it joins it. A list of names at the top of `cards/cards.json` (`"archetypes": ["Shadow Knight"]`) makes new
+  archetypes without picking them on a card. `"archetypes_by_name": false` keeps a card to the ones it lists. A card is
+  in 4 archetypes at most (EDOPro's limit), the ones it lists first. Relics (`set:<name>`), card effect blocks (the
+  `setcode` setting of blocks that pick cards) and Lua scripts (`c:IsSetCard(code)`) can name any of them. The Mod
+  Maker's Archetypes field picks them by name and makes new ones.
 - **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's picture (the whole card).
   To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
   picture into the card's own art box and saves the result there; its name, frame and text stay official.
@@ -630,7 +638,8 @@ Example: `examples/relic-sample`.
     `indestructible_battle`, `indestructible_effect`, `extra_normal_summon` (`monster`); `halve_battle_damage`,
     `no_battle_damage`, `double_battle_damage`, `no_effect_damage`.
   - `whose` is `you`, `opponent` or `each`; `side` is `you` or `opponent`; `monster` is `any`, a Type, an Attribute, or an archetype as `set:<name>`
-    with a name from `data/archetypes.json` (`"set:Harpie"`: "Harpie" monsters, by their set code).
+    with an archetype's name (`"set:Harpie"`: "Harpie" monsters, by their set code): any EDOPro archetype, or one of a
+    mod's own (see **archetypes** on cards).
   - `always` takes only these lasting blocks, ATK/DEF changes and shop blocks, and no once-per or chance.
   - **Outside duels** (no Lua):
     - Shop blocks under `always`, with no `if`: `shop_discount` (`n` = percent), `extra_relic_slot`, `duel_coins`

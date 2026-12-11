@@ -28,14 +28,38 @@ WHOSE_TEXT = {'you': 'your', 'opponent': "your opponent's", 'each': 'each'}
 # Archetypes (player question, Dec 10: "a block that affects a whole Weight/Archetype (i.e. all Harpie monsters gain XX)"):
 # a monster parameter may be "set:<name>" with a name from data/archetypes.json; the Lua checks the card's set code
 # (c:IsSetCard), as the real archetype rules do, and the text quotes the name: '"Harpie" monsters you control gain 300 ATK'.
+# Every other EDOPro archetype counts too (data/archetype-names.json, tools/archetype_names.py), and so do the mods' own:
+# mod-merge.js withModArchetypes adds them, and the EDOPro ones mod cards are in, to data/archetypes.json (user, Dec 11:
+# archetypes by name, "it should also work with new archetypes").
+_edopro_archetypes = None
+
+
 def archetypes():
     import json
     from pathlib import Path
+    global _edopro_archetypes
+    if _edopro_archetypes is None:
+        try:
+            rows = json.loads((Path(__file__).parent / 'data/archetype-names.json').read_text(encoding='utf8'))['archetypes']
+            _edopro_archetypes = {name: int(code) for code, name, _ in reversed(rows)}
+        except (OSError, ValueError, KeyError):
+            _edopro_archetypes = {}
     try:
         rows = json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
     except (OSError, ValueError, KeyError):
-        return {}
-    return {a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None}
+        rows = []
+    return {**_edopro_archetypes, **{a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None}}
+
+
+# The Mod Maker's archetype menu: the game's own list (data/archetypes.json); it adds the mod's own and those its cards
+# are in, and a relic may name any other EDOPro archetype.
+def _game_archetypes():
+    import json
+    from pathlib import Path
+    try:
+        return [a['name'] for a in json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes'] if a.get('name')]
+    except (OSError, ValueError, KeyError):
+        return []
 
 
 # Card names (a "card" parameter): the card pool's names (campaign.BY_NAME, mods' cards included once the run content is
@@ -811,5 +835,5 @@ def catalogue():
             out[key] = dict(kind='number', min=kind[1], max=kind[2]) if isinstance(kind, tuple) else dict(kind=kind)
         return out
     return {part: [dict(key=k, text=v['text'], params=params(v)) for k, v in blocks.items()] for part, blocks in CATALOGUE.items()} | dict(
-        races=sorted(RACE_CONST), attributes=ATTRIBUTES, archetypes=sorted(archetypes(), key=str.lower), always=sorted(ALWAYS_ACTIONS), campaignWhens=sorted(CAMPAIGN_WHENS),
+        races=sorted(RACE_CONST), attributes=ATTRIBUTES, archetypes=sorted(_game_archetypes(), key=str.lower), always=sorted(ALWAYS_ACTIONS), campaignWhens=sorted(CAMPAIGN_WHENS),
         campaignActions=sorted(CAMPAIGN_ACTIONS), continuousOnly=sorted(CONTINUOUS_ONLY), passive=sorted(PASSIVE_ACTIONS))

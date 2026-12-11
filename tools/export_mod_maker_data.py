@@ -287,8 +287,12 @@ def effect_kinds():
     return out
 
 
+SELECTORS = set()
+
+
 def blocks():
     out = {}
+    SELECTORS.update(selector_blocks())
     for cat, table in randomizer.CATEGORIES.items():
         rows = []
         for key, spec in sorted(table.items()):
@@ -300,6 +304,9 @@ def blocks():
                 del params['kind']
             # Settings only mods use (the dealer never rolls them): stat_mod_all's duration (Dec 8).
             params.update(MOD_PARAMS.get((cat, key), {}))
+            # An archetype for the cards the block picks (selector_blocks); the Maker shows it as a name.
+            if key in SELECTORS and cat in ('acts', 'costs', 'conds'):
+                params.setdefault('setcode', [''])
             rows.append(dict(key=key, label=spec.get('label', ''), text=spec.get('text', spec.get('tclause', '')),
                              fits=sorted(spec.get('fits', [])), params=params, example=example))
             # Always-on blocks ("This card's effects cannot be negated."): the game makes them their own always-on effect
@@ -468,23 +475,41 @@ def edopro_cards():
 
 
 def archetype_names():
-    """data/archetypes.json for the Maker: [[set code, name]] from EDOPro's strings.conf ("!setname 0x3b Red-Eyes"), the
-    delta's after the base's. A custom card's "archetypes" (its set codes) put it in an archetype (OCTO on Discord, Dec 11:
-    "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype")."""
-    names = {}
-    for path in (ROOT / 'runtime/config/strings.conf', ROOT / 'runtime/repositories/delta-bagooska/strings.conf'):
-        if not path.exists():
-            continue
-        for line in path.read_text(encoding='utf8', errors='replace').splitlines():
-            parts = line.strip().split(None, 2)
-            if len(parts) == 3 and parts[0] == '!setname':
-                try:
-                    code = int(parts[1], 16)
-                except ValueError:
-                    continue
-                if 0 < code <= 0xffff:
-                    names[code] = parts[2].split('|')[0].strip()
-    return sorted(([c, n] for c, n in names.items() if n), key=lambda x: (x[1].lower(), x[0]))
+    """data/archetypes.json for the Maker: [[set code, name, 1 when a card joins it by its name alone]] from EDOPro
+    (tools/archetype_names.py; the game reads the same rows). A custom card's "archetypes" put it in an archetype (OCTO on
+    Discord, Dec 11: "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype"), and so
+    does its name (user, Dec 11: "archetypes should work with names only")."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import archetype_names
+    return archetype_names.rows()
+
+
+def selector_blocks():
+    """The card blocks whose cards are picked by randomizer.lua real_sel(c, p) (directly or through a helper): their
+    "setcode" setting then keeps them to an archetype, the game's own or a mod's (user, Dec 11: "it should also work
+    with new archetypes")."""
+    import re
+    src = (ROOT / 'data/randomizer/randomizer.lua').read_text(encoding='utf8')
+    starts = [m.start() for m in re.finditer(r'^(?:local function |function |R\.|local \w+\s*=\s*function)', src, re.M)] + [len(src)]
+    chunks = [src[a:b] for a, b in zip(starts, starts[1:])]
+
+    def name(chunk):
+        m = re.match(r'(?:local function |function )([\w.]+)', chunk) or re.match(r'local (\w+)\s*=\s*function', chunk)
+        return m.group(1) if m else None
+    marked, grown = {'real_sel'}, True
+    while grown:
+        grown = False
+        for chunk in chunks:
+            n = name(chunk)
+            if n and n not in marked and any(re.search(r'\b' + re.escape(f) + r'\([^()]*\bp\b', chunk) or re.search(r'\b' + re.escape(f) + r'\b[^\n]*,\s*p\)', chunk) for f in marked):
+                marked.add(n)
+                grown = True
+    out = set()
+    for chunk in chunks:
+        m = re.match(r'R\.\w+\.(\w+)\s*=', chunk)
+        if m and any(re.search(r'\b' + re.escape(f) + r'\b', chunk) for f in marked):
+            out.add(m.group(1))
+    return out
 
 
 def main(target):

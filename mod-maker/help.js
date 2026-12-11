@@ -56,6 +56,7 @@ export const GUIDE={home:'Making mods for YGO Rogue Duelist',mod:'mod.json',card
 
 // ---- Words the game uses, explained once ------------------------------------------------------------------------------
 export const GLOSSARY={
+ 'archetype':'A family of cards that share a name, like "Red-Eyes" or "Harpie". A card is in every archetype its name says; effects that name one count all its cards.',
  'run':'One attempt: a series of up to 9 duels with shops between them, ending in a win or a loss.',
  'loadout':'One of a duelist\'s starting setups: its starting relic, packs and signature cards. Duelists have up to 4.',
  'tier':'How strong an opponent\'s deck is. Opponents have a deck for each tier; later duels use higher tiers.',
@@ -75,6 +76,8 @@ export const GLOSSARY={
 // A label that means different things on different pages has {page id: text} ("*": every other page; none: no help).
 export const helpFor=(label,page)=>{const h=FIELD_HELP[label];return h&&typeof h==='object'?h[page]??h['*']??'':h||''};
 export const FIELD_HELP={
+ 'Archetypes':'The name already counts: "Red-Eyes Inferno Dragon" is a "Red-Eyes" card. Pick an archetype only when the name does not say it. "New archetype…" makes one of this mod\'s own (Shadow Knight): every card whose name holds it joins it.',
+ 'Not in the archetypes its name says':'For a card whose name only happens to hold an archetype\'s name: it is then only in the archetypes picked above.',
  'Slots (instead: what each part of the pack draws)':'Exact parts of every pack. "6 commons, 2 rares and 1 Super Rare" is three slots: 6 cards from the common cards; 2 from the rare cards with Rare odds 1; 1 from the rare cards with Super Rare odds 1.',
  'Rarity odds (weights; empty: any rarity)':'How likely each rarity is in this slot, against the others you fill in. Only one filled in: always that rarity.',
  'Draws from':'Where this slot\'s cards come from: the pack\'s common cards, its rare cards, any of them, or cards you pick.',
@@ -183,6 +186,7 @@ export const WHEN_HELP={
 // ---- Search: features found by what they do -------------------------------------------------------------------------
 // [words, page, label to jump to]. Fields of the page forms are found by their labels too (app.js indexes them).
 export const SEARCH_EXTRA=[
+ ['archetype archetypes set code new archetype family name','cards','Archetypes'],
  ['cpu ai hints priority targets combos how the cpu plays','decks','Deck builder'],
  ['pack slots rarity commons rares super rare ultra how many cards in a pack','packs','Slots (instead: what each part of the pack draws)'],
  ['cpu ai hints card','cards','Cards'],
