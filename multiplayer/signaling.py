@@ -1,4 +1,19 @@
-"""Room discovery only. Game data travels over the peers' encrypted RTC channel."""
+"""Room discovery only. Game data travels over the peers' encrypted RTC channel.
+
+A small local test server for Tag rooms (python multiplayer/signaling.py [--host --port --state]); the live game uses the Cloudflare Worker
+(multiplayer/cloudflare/worker.mjs, registry.mjs), which implements the same operations. Tests: tools/test_tag_signaling.py.
+
+POST /v2/<action> (the older /v1/<action> is accepted too), JSON object body up to 64 KiB, optional "Authorization: Bearer <seat token>":
+  create                      -> {code, token, seat: 0, iceServers, protocol: 1, generation: 0, started: false}; 12 create/join attempts per
+                                 address per minute, at most 256 rooms, codes are 5 characters of ALPHABET.
+  join {code, resumeToken?}   -> seat 1 (or the resumed seat; resuming raises the generation so old connections are replaced).
+  started                     host only; marks the run as started.
+  poll {after, generation}    -> {messages, joined, generation}; messages with sequence <= after are dropped.
+  signal {generation, message: {type: offer|answer|candidate}}  queues a WebRTC message (max 48,000 characters, 256 queued) for the other seat.
+  leave                       host: the room is deleted; guest: the seat is freed.
+Errors answer 400 {error} (bad input), 403 (bad token) or 503 (state file cannot be written). Rooms idle for 24 h (86400 s) are dropped. With --state the
+rooms' tokens, generation, touched time and started flag are saved to a JSON file (protocol 1) so a restart keeps the codes; SDP/ICE traffic is never stored.
+"""
 
 import argparse, base64, hashlib, hmac, json, os, secrets, threading, time
 from collections import defaultdict, deque
@@ -10,6 +25,8 @@ MAX_BODY = 65536
 
 
 class Signaling:
+    """The room registry: rooms by code, each {tokens: [host, guest], queues, seq, generation, touched, started}."""
+
     def __init__(self, clock=time.time, state_path=None):
         self.clock = clock
         self.rooms = {}
@@ -35,6 +52,7 @@ class Signaling:
             self.save()
 
     def save(self):
+        """Writes the state file atomically (temporary file, fsync, rename)."""
         if not self.state_path:
             return
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -54,6 +72,7 @@ class Signaling:
         self.last_save = self.clock()
 
     def ice(self):
+        """ICE servers from the environment: TAG_STUN_URL, and TAG_TURN_URL with a time-limited credential made from TAG_TURN_SECRET (24 h, coturn style)."""
         servers = []
         stun = os.environ.get('TAG_STUN_URL')
         if stun:
@@ -67,6 +86,7 @@ class Signaling:
         return servers
 
     def request(self, action, body, token='', address='local'):
+        """Runs one operation from the list in the module docstring; raises ValueError (400) or PermissionError (403)."""
         with self.lock:
             now = self.clock()
             self.rooms = {k: r for k, r in self.rooms.items() if now - r['touched'] < 86400}
@@ -192,6 +212,8 @@ class Signaling:
 
 
 class Handler(BaseHTTPRequestHandler):
+    """HTTP front for Signaling; OPTIONS answers the CORS preflight."""
+
     def log_message(self, *args):
         pass  # Never log room credentials or SDP addresses.
 
@@ -239,6 +261,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def server(host='127.0.0.1', port=8765, state_path=None):
+    """Builds the HTTP server (not started) with a Signaling attached; used by the tests."""
     result = ThreadingHTTPServer((host, port), Handler)
     result.signaling = Signaling(state_path=state_path)
     return result

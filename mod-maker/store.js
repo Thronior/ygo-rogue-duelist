@@ -1,9 +1,13 @@
 // The mod being made: JSON files as objects, text files (code, CSS) as strings, pictures and sounds as bytes.
 // Saved on this device (IndexedDB) after every change; imported from and exported to the game's mod ZIP format.
+// Imported by almost every editor and page (project, file, check, ...). The paths in JSON_FILES and the file names
+// written by modFiles() are the mod format the game's mod loader (android/web/mod-*.js) reads: never rename them.
+// "project" is the open mod: files = parsed JSON by path, text = code/CSS/.ydk by path, assets = {bytes, type} by path.
 import { readZip, writeZip } from './lib/mod-zip.js';
 import { inspectMod, describeMod, checkManifest, CODE_FILE } from './lib/mod-format.js';
 import { refreshTokens } from './tokens.js';
 
+// The mod's JSON files the Maker edits as objects (others, like i18n/<code>.json and data/*.json, are matched in importZip).
 export const JSON_FILES = [
   'mod.json',
   'cards/cards.json',
@@ -28,7 +32,9 @@ JSON_FILES.push('starter-decks.json'); // the shop's Starter and Structure Decks
 // Looks & sound (pages/cosmetics.js), deck rules (deck-shop-editor.js) and duel feats (pages/events-plus.js): without
 // these an imported mod kept them as untouched files and their pages showed nothing.
 JSON_FILES.push('sleeves.json', 'music.json', 'lines.json', 'looks.json', 'deck-rules.json', 'feats.json');
+// Paths kept as text in project.text (code, styles, notes and .ydk decks).
 export const TEXT_FILE = /\.(js|mjs|py|lua|css|txt|md|ydk)$/i;
+// The game's own languages (i18n/<code>.json for these are translations of the game's texts).
 export const LANGUAGES = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh'];
 // The game's languages plus the ones this mod adds (i18n/<code>.json with "language": {"name", "locale", "flag"}).
 export const modLanguages = () =>
@@ -38,7 +44,9 @@ export const modLanguages = () =>
     .sort();
 export const allLanguages = () => [...LANGUAGES, ...modLanguages()];
 
+// The mod being edited (shared by every page; saved by save()).
 export const project = { files: {}, text: {}, assets: {} };
+// Starts a new empty mod with just a mod.json.
 export function blank() {
   project.files = {
     'mod.json': { format: 1, id: 'my-mod', name: 'My Mod', version: '1.0.0', author: '', description: '' }
@@ -46,11 +54,15 @@ export function blank() {
   project.text = {};
   project.assets = {};
 }
+// project.files[path], created empty on first use.
 export const file = path => (project.files[path] ??= {});
+// True for null or an object with no keys other than "_" notes.
 export const isEmpty = v =>
   v == null || (typeof v === 'object' && !Object.keys(v).filter(k => !k.startsWith('_')).length);
 
 // ---- Saving on this device ------------------------------------------------------------------------------------------
+// Opens the IndexedDB database "ygo-mod-maker" (store "projects", one record under the key "current"). The names
+// must stay or authors lose their saved mod.
 const db = () =>
   new Promise((resolve, reject) => {
     const r = indexedDB.open('ygo-mod-maker', 1);
@@ -64,11 +76,13 @@ let savedHook = () => {};
 export function onSaved(fn) {
   savedHook = fn;
 }
+// Saves 0.4 s after the last change.
 export function saveSoon() {
   clearTimeout(saveTimer);
   savedHook('saving');
   saveTimer = setTimeout(save, 400);
 }
+// Writes the whole project to IndexedDB and tells the header (onSaved).
 export async function save() {
   clearTimeout(saveTimer);
   try {
@@ -84,6 +98,7 @@ export async function save() {
     savedHook('error', error);
   }
 }
+// Loads the saved project; returns false (and starts a blank one) when there is none.
 export async function load() {
   try {
     const d = await db();
@@ -109,8 +124,11 @@ export async function load() {
 // Card IDs 191,000,000 to 200,999,999 are the game's randomized cards (they last one run and never join the collection),
 // so mod cards from 201,000,000 (testers' feedback, 2026-12-07: mod cards were missing from the Collection). Projects
 // made before then get their cards moved there, with every mention of the old ID (fields, keys, file names, code).
+// [[old id, new id]] of the cards moved by the last renumberCards() call, for a message to the author.
 export let renumbered = [];
+// True for ids reserved for the game's randomized cards.
 const RANDOM_RANGE = id => id >= 191000000 && id < 201000000;
+// Moves mod cards out of the randomized-card id range; returns true when anything changed.
 export function renumberCards() {
   const add = project.files['cards/cards.json']?.add || [],
     used = new Set(add.map(c => Number(c.id))),
@@ -127,6 +145,7 @@ export function renumberCards() {
   if (!map.size) return false;
   const token = new RegExp(`(?<![0-9])(${[...map.keys()].join('|')})(?![0-9])`, 'g'),
     swap = t => t.replace(token, m => String(map.get(Number(m))));
+  // Rewrites ids in numbers, numeric strings and object keys (copies, so Uint8Array bytes are kept as they are).
   const walk = v =>
     Array.isArray(v)
       ? v.map(walk)
@@ -171,6 +190,8 @@ function dropEmptyBlocks(cards) {
       for (const cat of ['conds', 'costs', 'acts', 'limits', 'others'])
         if (Array.isArray(e[cat])) e[cat] = e[cat].filter(b => b && b.k);
 }
+// The files of the exported ZIP as Map(path -> bytes): pruned JSON (two-space indent, a mod.json always), non-blank
+// text files and pictures/sounds. cards/art-source/ (the artist's original upload) stays out.
 export function modFiles() {
   dropEmptyBlocks(project.files['cards/cards.json']);
   const out = new Map();
@@ -185,10 +206,13 @@ export function modFiles() {
       out.set(path, asset.bytes instanceof Uint8Array ? asset.bytes : new Uint8Array(asset.bytes));
   return out;
 }
+// The mod as a ZIP Blob; token specs are refreshed first.
 export async function exportZip() {
   refreshTokens();
   return writeZip(modFiles());
 }
+// Replaces the project with a mod ZIP (checked with the game's own inspectMod); JSON it knows becomes objects, text
+// files stay text, everything else is kept as bytes.
 export async function importZip(blob) {
   const files = await readZip(blob);
   await inspectMod(files);
@@ -220,6 +244,7 @@ function plainLines(lines) {
       for (const [k, v] of Object.entries(o))
         if (Array.isArray(v)) o[k] = v.map(l => (typeof l === 'string' ? { text: l } : l));
 }
+// Picture/sound MIME type by extension.
 export const mimeOf = path =>
   ({
     jpg: 'image/jpeg',
@@ -242,6 +267,7 @@ export const mimeOf = path =>
 const TEXT_KEYS = new Set(['name', 'description', 'desc', 'text', 'title', 'label', 'hint', 'flavor', 'changelog']);
 // A mod deck's name is used by opponents (characters.json opponent.decks) and by Run rules (run.json duels.*.decks).
 // Renaming keeps both in step; both deck screens use these (UX pass, Dec 10).
+// Where a mod deck is used, as readable lines (for the warning before deleting or renaming it).
 export function deckUsers(name) {
   const out = [];
   for (const c of project.files['characters.json']?.add || [])
@@ -252,6 +278,7 @@ export function deckUsers(name) {
     if (Object.values(r?.decks || {}).includes(name)) out.push(`Run rules · duel ${duel}`);
   return out;
 }
+// Renames decks/<old>.ydk and every opponent and run-rule that names it; false when the rename is not possible.
 export function renameDeck(old, next) {
   const from = `decks/${old}.ydk`,
     to = `decks/${next}.ydk`;
@@ -264,9 +291,11 @@ export function renameDeck(old, next) {
     if (r?.decks) for (const k in r.decks) if (r.decks[k] === old) r.decks[k] = next;
   return true;
 }
+// Changes `old` to `next` in every JSON file but mod.json (skip: one object to leave alone); returns how many places.
 export function followKey(old, next, { skip = null } = {}) {
   if (!old || !next || old === next) return 0;
   let n = 0;
+  // The new value for one string: whole match, or "<old>:rest" / "rest:<old>".
   const swap = x => {
     if (x === old) return next;
     if (typeof x !== 'string') return x;
@@ -313,6 +342,8 @@ export function followKey(old, next, { skip = null } = {}) {
 // [{level: 'error' | 'warning' | 'note', text}]
 // More checks from page modules (pages/*.js push fn(files, err, warn, note)).
 export const CHECKS = [];
+// Runs every export check against the loaded game data (cards, packs, relics, curses, blocks...) and returns the list;
+// the last entry is {level: 'ok'} when there are no errors. Errors block export in the UI; warnings and notes do not.
 export function check(game) {
   const out = [],
     err = t => out.push({ level: 'error', text: t }),
@@ -499,6 +530,7 @@ export function check(game) {
     } else if (!(game.curseIcons || []).includes(icon)) err(`${who}: "${icon}" is not one of the game's curse icons.`);
   };
   // An effect with no "when" block is always active (mod_relic_blocks.normalize), like "While you own this relic".
+  // Block keys that cannot be used in an always-active effect.
   const LIMITS = ['once_per_turn', 'once_per_duel', 'chance'];
   const alwaysCheck = (who, e) => {
     if (e.when?.k && e.when.k !== 'always') return;

@@ -16,7 +16,9 @@ import { pickFiles, readDeckFiles, deckImportText } from './edopro.js';
 import { parseYdk, writeYdk, readDeckText, deckIssues, placeCard, cleanDeckName, RULES } from './deck-rules.js';
 import { cpuSection, hintedCards, hintSummary, hintOf } from './cpu-hints-editor.js';
 
+// A mod deck is the text file decks/<name>.ydk in project.text (EDOPro .ydk format); the same path as a game deck's file name replaces that game deck.
 const DECK_RX = /^decks\/(.+)\.ydk$/;
+// Page state kept while the Maker is open: the deck being edited, the deck chosen to test against ("mod:<name>" or a game deck file), the number of test duels, and the open CPU-hint card.
 let current = null,
   testDeck = '',
   testGames = 10,
@@ -24,8 +26,10 @@ let current = null,
 const runs = [];
 let resultsBox = null; // the latest tests, newest first (kept while the Maker is open)
 
+// The game's opponent decks from game-data.json: [{file, opponent, tier, main, extra}].
 const gameDecks = () => game.gameDecks || [];
 const gameDeckByFile = () => new Map(gameDecks().map(d => [d.file, d]));
+// Names (without folder or .ydk) of the decks in the mod, in natural order.
 const deckFiles = () =>
   Object.keys(project.text)
     .map(p => DECK_RX.exec(p)?.[1])
@@ -34,12 +38,14 @@ const deckFiles = () =>
 const pathOf = name => `decks/${name}.ydk`;
 const gameLabel = d => `${d.opponent} · Tier ${d.tier}`;
 const modCards = () => project.files['cards/cards.json']?.add || [];
+// {name, type} of a card id from the mod's own cards first, then the game's list (rows are [id, name, type, ...]).
 function cardInfo(id) {
   const m = modCards().find(c => Number(c.id) === Number(id));
   if (m) return { name: m.name || `Card ${id}`, type: m.type || '' };
   const g = game.cards.find(c => c[0] === Number(id));
   return g ? { name: g[1], type: g[2] } : null;
 }
+// Callbacks the shared deck rules (deck-rules.js) use: which cards go in the Extra Deck (Fusion types here), which ids exist, and card names.
 const opts = {
   isExtra: id => /Fusion/.test(cardInfo(id)?.type || ''),
   known: id => !!cardInfo(id) || (game.tokens || []).some(t => t.id === id),
@@ -50,14 +56,17 @@ const byName = () => {
   for (const c of modCards()) if (c.name && c.id) m.set(String(c.name).toLowerCase(), Number(c.id));
   return m;
 };
+// Reads a deck's .ydk text as {main, extra, side...} card id lists.
 const read = name => {
   const d = parseYdk(project.text[pathOf(name)]);
   return d;
 };
+// Writes the deck back as .ydk text and schedules a save.
 const write = (name, deck) => {
   project.text[pathOf(name)] = writeYdk(deck);
   saveSoon();
 };
+// A deck name not used by this mod or by a game deck file (adds -2, -3...).
 const freeName = stem => {
   const games = gameDeckByFile();
   let name = cleanDeckName(stem) || 'deck',
@@ -70,12 +79,14 @@ const labelOf = name => {
   const g = gameDeckByFile().get(name);
   return g ? `${gameLabel(g)} (changes the game's deck)` : `${name} (this mod)`;
 };
+// Opponents of this mod that play the deck, as "Name Â· Tier n" (characters.json add[].opponent.decks, one deck per tier).
 const usedBy = name =>
   (project.files['characters.json']?.add || [])
     .filter(c => c.opponent?.decks?.includes(name))
     .map(c => `${c.name || c.key} · Tier ${c.opponent.decks.indexOf(name) + 1}`);
 
 // ---- Results from the game ---------------------------------------------------------------------------------------------
+// Results of "Test against..." arrive from the game window (message type 'ygo-mod-deck-test'); only messages from the game page's origin are accepted.
 addEventListener('message', e => {
   let origin = '';
   try {
@@ -133,6 +144,7 @@ function drawResults(force = false) {
       : [el('li', { class: 'note' }, el('span', { text: 'No test yet.' }))])
   );
 }
+// Sends the deck and its opponent to the game through test-in-game.js; the duels run there and report back with the message handler above. 20 Main Deck cards is the least the test duel can start with.
 async function runTest(name) {
   const deck = read(name),
     vs = testDeck;
@@ -185,6 +197,7 @@ async function runTest(name) {
 }
 
 // ---- The page ----------------------------------------------------------------------------------------------------------------
+// Draws the Decks page into `main`: deck chooser, the editor of the current deck, and the CPU hints panel (cpu.json).
 export function renderDeckBuilder(main, rerender) {
   const files = deckFiles();
   if (current && !files.includes(current)) current = null;
@@ -222,6 +235,7 @@ function renameBox(name, rerender) {
   };
   return input;
 }
+// Top panel: pick, rename or delete a deck; make a new one (empty, pasted, from a game deck, or imported .ydk files). "Change the game's deck" saves a .ydk under the game deck's own file name, which replaces it in every run.
 function deckChooser(files, rerender) {
   const games = gameDeckByFile();
   const which = el(
@@ -431,6 +445,7 @@ function sorted(d) {
   return { main: [...d.main].sort(by), extra: [...d.extra].sort(by), side: d.side || [] };
 }
 
+// One deck: counts and rule problems (deck-rules.js RULES), the card picker (Main and Extra Deck groups) and the raw .ydk text. placeCard() moves a Fusion card to the Extra Deck on its own.
 function deckEditor(name, rerender) {
   const deck = read(name),
     games = gameDeckByFile(),
@@ -441,6 +456,7 @@ function deckEditor(name, rerender) {
     redrawTop();
   };
   const top = el('div');
+  // Refreshes the counts, problem list and .ydk text after every change.
   const redrawTop = () => {
     const list = deckIssues(deck, opts);
     top.replaceChildren(
@@ -689,6 +705,7 @@ function deckEditor(name, rerender) {
 }
 
 // Every CPU hint of the mod, the game's cards included (a game card needs no other change to get one).
+// Lists every card with a CPU hint (cpu.json) and lets the maker add one for any card.
 function hintsPanel(rerender) {
   const ids = hintedCards(),
     combos = project.files['cpu.json']?.combos?.length || 0;

@@ -1,10 +1,14 @@
 // Tokens for blocks that make one (game-data.json "tokenBlocks", randomizer.TOKEN_BLOCKS in the game): the token picker
 // writes the chosen token's code and stats where the block keeps them, so the game summons that token.
+// Used by blocks-editor.js (picker), card-studio.js (card text) and store.js (refreshTokens before export).
 import { project } from './store.js';
+// The game's data (game-data.json, set once by blocks-editor.js through setTokenGame): .tokenBlocks says which effect blocks make a token and under which keys; .tokens lists the game's own tokens.
 let game = null;
+// Gives this module the game's token data (see game above).
 export function setTokenGame(data) {
   game = data;
 }
+// How block key `key` stores its token: {keys: {code, atk, defense, level, race, attr, name}, filter?, text?}, or null if that block makes no token.
 export const tokenSpec = key => game?.tokenBlocks?.[key] || null;
 // The mod's own Token cards first, then the game's.
 export function tokenList() {
@@ -23,7 +27,9 @@ export function tokenList() {
   const ids = new Set(own.map(t => t.id));
   return [...own, ...(game?.tokens || []).filter(t => !ids.has(t.id))];
 }
+// The token (own or game) with this card id, or null.
 export const findToken = id => tokenList().find(t => t.id === Number(id)) || null;
+// Words that fill {position} in a block's "filter" template.
 const POSITION = { attack: ' in face-up Attack Position', defense: ' in Defense Position' };
 // Puts token `id` into block `item` (a card effect block {k, ...}); returns false when it is not a token block or token.
 export function applyToken(item, id) {

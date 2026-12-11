@@ -1,8 +1,12 @@
 // Deck lists for the deck builder (deck-builder.js), without the page: .ydk text in and out, pasted card lists, and the
 // game's deck rules (the same as the game's mod-deck-test-core.js deckProblems and data/decks: 40-60 Main Deck cards,
 // at most 15 in the Extra Deck, 3 copies of a card, Fusion Monsters in the Extra Deck only). Node tests import it.
+// Deck shapes here are {main: [card ids], extra: [ids], side: [ids]}, the same as a .ydk file. Imported by
+// deck-builder.js, edopro.js (readDeckText) and pages/starter-decks.js.
+// Deck size and copy limits, as the game enforces them; change one only together with the game's rules.
 export const RULES = { mainMin: 40, mainMax: 60, extraMax: 15, copies: 3 };
 
+// Reads .ydk text (#main, #extra, !side headings, one card id per line) into {main, extra, side}.
 export function parseYdk(text) {
   const out = { main: [], extra: [], side: [] };
   let part = 'main';
@@ -17,6 +21,7 @@ export function parseYdk(text) {
   }
   return out;
 }
+// The reverse of parseYdk: .ydk text with a header comment.
 export const writeYdk = d =>
   [
     '#created by YGO Mod Maker',
@@ -77,6 +82,7 @@ export function readDeckText(text, byName) {
 
 // Problems with a deck, as plain sentences. isExtra(id): a Fusion Monster (Extra Deck only). known(id): a card the game
 // or the mod has.
+// Returns a list of sentences (empty when the deck is fine); name(id) gives a card's name for the messages.
 export function deckIssues(deck, { isExtra = () => false, known = () => true, name = String } = {}) {
   const out = [],
     main = deck.main || [],
@@ -111,6 +117,7 @@ export function placeCard(deck, id, section, { isExtra = () => false, name = Str
   return { section: to };
 }
 // Deck file names: letters, digits, spaces, ".", "-" and "_".
+// Makes a safe deck file name.
 export const cleanDeckName = s =>
   String(s || '')
     .replace(/[^\w .-]/g, '')

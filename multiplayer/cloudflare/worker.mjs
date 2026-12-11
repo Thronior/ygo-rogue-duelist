@@ -1,3 +1,22 @@
+// Entry point of the rooms Worker (Tag rooms, Draft Duels, Ultimate Collector, Quick Match queue, backups, progress).
+// The game client (android/web: servers.js builds the URLs, tag-session.js/tag-peer.js, draft-ui.js, collector-ui.js, quick-match.js, device-backup.js, run-progress.js) calls this Worker;
+// wrangler.jsonc names it as `main` and binds the Durable Objects below. This file only routes and checks the caller; the
+// rooms themselves live in registry.mjs/hub.mjs (Tag), collector.mjs (Draft/Collector), queue.mjs, backup.mjs, progress.mjs.
+//
+// Routes (all JSON bodies unless noted; every answer carries CORS headers and Cache-Control: no-store):
+//   GET  /health               no auth; {service, protocol, relayConfigured, relayTransport, legacyClients}.
+//   GET  /status               {online:true} after one tiny Durable Object call; clients use it to tell "limit reached" from "offline".
+//   POST /v2/{create,join,list,started,poll,signal,leave,fallback,watch}   Tag rooms (Registry in registry.mjs, object ROOMS).
+//   POST /v2/draft/*           Draft Duels (DraftRegistry, object DRAFT).  POST /v2/collector/*  Ultimate Collector (COLLECTOR).
+//   WS   /v2/relay             game-packet relay between two Tag seats (GameRelay, below).
+//   WS   /v3/hub, /v3/draft/hub, /v3/collector/hub   room hubs (hub.mjs / collector.mjs); WS /v3/queue?mode=..&b=..  Quick Match.
+//   POST /backup/*, /progress/*   cloud save backups and progress codes (backup.mjs, progress.mjs).
+//   POST /v3/admin             developer room tool, bearer ADMIN_TOKEN (admin.mjs).
+// Status codes: 426 old client paths (/v1, /draft, /collector) when LEGACY_MULTIPLAYER is not "allow"; 429 rate limit; 503 server
+// limit or trouble; an unsigned or unofficial build gets 426 via UNOFFICIAL (shared/official-build.mjs). Imported by nothing else;
+// tests import the Durable Object classes re-exported here.
+// Durable Object classes must be exported from the Worker's main module; wrangler.jsonc migrations refer to these exact class
+// names, so they must not be renamed.
 export { BackupRegistry } from './backup.mjs';
 export { ProgressRegistry } from './progress.mjs';
 export { CollectorRegistry, DraftRegistry } from './collector.mjs';
@@ -14,6 +33,8 @@ import { adminRoute } from './admin.mjs';
 import { officialBuild, rateLimited, UNOFFICIAL, TOO_MANY } from '../shared/official-build.mjs';
 // Per address per minute (rateLimited): Tag/Draft play stays far below it; a flood is cut off.
 const RATE_LIMIT = 300;
+// CORS headers for every JSON answer. Clients are the game running from many origins (app, web, itch.io), so any origin is allowed;
+// access is controlled by the signed build ID and room tokens, not by origin.
 const headers = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
@@ -21,7 +42,9 @@ const headers = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
+// Builds a JSON response with the standard headers above.
 const reply = (status, data) => new Response(JSON.stringify(data), { status, headers });
+// Answer when meter.mjs says today's request ceiling is reached; serverLimit:true makes the client show the limit message.
 const limited = () => reply(503, { error: "The online servers have reached today's usage limit.", serverLimit: true });
 // Online play (tag rooms, relay, Draft Duels, Ultimate Collector) uses /v2 paths. Older clients call /v1, /draft and
 // /collector: LEGACY_MULTIPLAYER in wrangler.jsonc ("allow" or "block"; missing means block) decides whether they may
@@ -33,6 +56,7 @@ const legacy = /^\/(?:v1|draft|collector)\//;
 // readable JSON, and /status says whether the online servers are reachable (one tiny object call, used only after a
 // failure). The client explains it (android/web/online-status.js).
 const LIMIT = /exceeded|limit|quota|overloaded|daily/i;
+// Turns any thrown error into a readable 503 JSON; serverLimit:true when the text looks like a Cloudflare quota error.
 export function serverTrouble(error) {
   const text = String(error?.message || error || '');
   return reply(503, {
@@ -42,10 +66,13 @@ export function serverTrouble(error) {
     serverLimit: LIMIT.test(text)
   });
 }
+// Worker entry: counts the request toward the daily cap, checks the caller (admin bearer token, or rate limit + official build ID),
+// then hands over to route(). Anything thrown becomes a 503 via serverTrouble.
 export default {
   async fetch(request, env, ctx) {
     try {
       const path = new URL(request.url).pathname;
+      // /health and CORS preflights are never counted or refused, so players can still see why play is blocked.
       if (request.method !== 'OPTIONS' && path !== '/health' && overCap(env, ctx)) return limited();
       // Only official releases (signed build ID) past this point; the admin tool has its own token. See official-build.mjs.
       // Maintainer tools prove themselves with their own token (the room tool on /v3/admin, backup list/export).
@@ -55,6 +82,7 @@ export default {
         if (rateLimited(request, RATE_LIMIT)) return reply(TOO_MANY.status, TOO_MANY.body);
         if (!(await officialBuild(request, env))) return reply(UNOFFICIAL.status, UNOFFICIAL.body);
       }
+      // One cheap object call: it throws when the Durable Object allowance is used up, and the catch below reports that.
       if (path === '/status') {
         await env.ROOMS.get(env.ROOMS.idFromName('rooms-v1')).fetch(
           new Request('https://rooms/status-ping', { method: 'GET' })
@@ -67,6 +95,8 @@ export default {
     }
   }
 };
+// Picks the Durable Object for a request. Object names are fixed (rooms-v1, draft-v1, collectors-v1, backups-v1, progress-v1,
+// queue-v1:<mode>): they are the identity of live data, so they must never change.
 async function route(request, env) {
   let path = new URL(request.url).pathname;
   // Coarse place for the room list's ping estimate (registry.mjs placeOf); always set here, so a client cannot send its own.
@@ -84,6 +114,7 @@ async function route(request, env) {
     return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Max-Age': '86400' } });
   // Developer room tool (admin.mjs): needs the ADMIN_TOKEN secret, which no client holds.
   if (path === '/v3/admin' && request.method === 'POST') return adminRoute(request, env);
+  // Backups and progress codes carry their own auth inside the object (backup.mjs / progress.mjs).
   if (path.startsWith('/backup/') && request.method === 'POST')
     return env.BACKUP.get(env.BACKUP.idFromName('backups-v1')).fetch(request);
   if (path.startsWith('/progress/') && request.method === 'POST')
@@ -96,6 +127,8 @@ async function route(request, env) {
       relayTransport: 'websocket',
       legacyClients: env.LEGACY_MULTIPLAYER === 'allow' ? 'allowed' : 'blocked'
     });
+  // Old clients: /v1/* and unprefixed /draft, /collector. Blocked with 426 (client shows "update the game") unless LEGACY_MULTIPLAYER is
+  // "allow", in which case the path is rewritten to the /v2 form and served normally.
   if (legacy.test(path)) {
     if (env.LEGACY_MULTIPLAYER !== 'allow')
       return reply(426, {
@@ -109,6 +142,7 @@ async function route(request, env) {
   if (path === '/v3/draft/hub' && socket) return env.DRAFT.get(env.DRAFT.idFromName('draft-v1')).fetch(request);
   if (path === '/v3/collector/hub' && socket)
     return env.COLLECTOR.get(env.COLLECTOR.idFromName('collectors-v1')).fetch(request);
+  // /hub-report is the private callback hub objects use to tell their registry about the room; from outside it is a 404.
   if (path.endsWith('/hub-report')) return reply(404, { error: 'Unknown room operation.' });
   // Quick Match (queue.mjs): one hibernating socket per waiting player. The queue object trusts X-Queue-Mode and X-Build
   // only because they are set here; X-Build is the build ID fetch() has already checked, so forks never share a queue.
@@ -133,6 +167,9 @@ async function route(request, env) {
     return reply(404, { error: 'Unknown room operation.' });
   return env.ROOMS.get(env.ROOMS.idFromName('rooms-v1')).fetch(request);
 }
+// Durable Object holding every Tag room (single object 'rooms-v1'). Storage: one row 'room:<CODE>' per room (JSON, written only
+// when changed), plus the flag 'rooms-migrated'. Old versions kept all rooms in one 'rooms' row; the migration below moves them. All
+// row names are live data and must stay.
 export class RoomRegistry {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -186,6 +223,8 @@ export class RoomRegistry {
     if (!r.ok) return true;
     return !!(await r.json()).online;
   }
+  // ICE servers for WebRTC signaling: Cloudflare TURN credentials (valid 24 h) when TURN_KEY_ID and TURN_KEY_API_TOKEN secrets are set,
+  // otherwise only the free Cloudflare STUN server.
   async ice() {
     if (!this.env.TURN_KEY_ID || !this.env.TURN_KEY_API_TOKEN) {
       return [{ urls: 'stun:stun.cloudflare.com:3478' }];
@@ -223,6 +262,10 @@ export class RoomRegistry {
           ...(await hub.json())
         });
       }
+      // Tag room hub socket. The browser WebSocket API cannot set headers, so the client packs room code, seat token and spectator key into the
+      // Sec-WebSocket-Protocol list as "room.<CODE>", "auth.<seat token>", "watch.<watch key>". The token is checked here (against room.tokens), and the
+      // seat number is passed on to the hub in the X-Seat header; the hub trusts it because client-sent X-Seat/X-Watch/X-Room are deleted first. Rooms
+      // untouched for 24 h (86400000 ms) are treated as gone (403).
       if (new URL(request.url).pathname === '/v3/hub') {
         const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim());
         const code = parts.find(x => x.startsWith('room.'))?.slice(5),
@@ -265,6 +308,8 @@ export class RoomRegistry {
         await job;
         return reply(200, { ok: true });
       }
+      // Relay socket: same subprotocol trick plus "gen.<n>", the room generation, so a stale connection from before a room restart is refused. The seat
+      // goes to GameRelay in X-Relay-Seat. One relay object per room generation (name code:generation).
       if (new URL(request.url).pathname.endsWith('/relay')) {
         const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim());
         const code = parts.find(x => x.startsWith('room.'))?.slice(5),
@@ -285,6 +330,9 @@ export class RoomRegistry {
           new Request(request, { headers: { ...Object.fromEntries(request.headers), 'X-Relay-Seat': String(seat) } })
         );
       }
+      // Plain POST actions: body must be a JSON object of at most 64 KiB (checked by header and again while reading). The last path segment is the
+      // action name (create, join, ...), the Authorization bearer is the seat token, and the address comes from Cloudflare for per-address limits.
+      // Requests run one after another through this.tail so room changes never interleave. Errors answer 400 {error}.
       if (Number(request.headers.get('Content-Length')) > 65536) throw Error('Request too large.');
       const reader = request.body?.getReader();
       if (!reader) throw Error('Empty request.');
@@ -334,6 +382,7 @@ export class GameRelay {
   async fetch(request) {
     const seat = request.headers.get('X-Relay-Seat');
     if (!['0', '1'].includes(seat)) return reply(403, { error: 'Invalid seat.' });
+    // A reconnect of the same seat replaces the old socket; mark it first so its close does not tear down the peer.
     for (const old of this.ctx.getWebSockets('seat' + seat)) {
       old.serializeAttachment({ ...old.deserializeAttachment(), replaced: true });
       old.close(4001, 'Replaced connection');
@@ -342,9 +391,12 @@ export class GameRelay {
     this.ctx.acceptWebSocket(server, ['seat' + seat]);
     server.serializeAttachment({ seat });
     const peers = this.ctx.getWebSockets().filter(p => !p.deserializeAttachment()?.replaced && p.readyState === 1);
+    // Both seats connected: tell them (once) that the relay is ready.
     if (peers.length === 2) for (const peer of peers) peer.send(JSON.stringify({ relay: 'ready' }));
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'shadowrun' } });
   }
+  // Relays each text packet (max 1 MiB, else close 1009) to the other seat; if the other seat is gone, closes with 4002. Close code 4001
+  // means this socket was replaced by a newer connection of the same seat (the client must not reconnect), 4002 means the peer left.
   webSocketMessage(ws, message) {
     if (ws.deserializeAttachment()?.replaced) return;
     if (typeof message !== 'string' || message.length > 1048576) {

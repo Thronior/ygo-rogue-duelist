@@ -4,6 +4,10 @@
 //   card_categories  card features (Types, Attributes, Levels, effects, archetypes, archetype relic lists, new ones)
 //   relic_themes     which categories each relic follows, and how the Deck's count turns into a chance
 //   loadout_relics, named_cards, relic_rarity, relic_groups, card_weights, tuning, rules (character / loadout / card)
+// The editors here (weightsSections, listed on the weights pages in schemas.js) write only the differences from the
+// game's values into the mod's weights.json, under the top-level keys above plus "relics" ({key: {weight, deck}});
+// empty parts are pruned so a setting left alone keeps the game's value. Those key names are what mod_weights.py reads,
+// so they must not change. The game's own values come from game.weights (exported from the game's data).
 import { project } from './store.js';
 import { el } from './form.js';
 import { icon } from './icons.js';
@@ -11,10 +15,12 @@ import { cardPicker, allCards } from './card-picker.js';
 import { game, diffGroup } from './schemas.js';
 import { relicList, relicName, relicSelect, relicChips, duelists } from './pickers.js';
 
+// Marks the project changed (schemas.js hands in its function).
 let changed = () => {};
 export function setWeightsChange(fn) {
   changed = fn;
 }
+// The game's own weighting data (categories, relic themes, ...), or an empty set before the data has loaded.
 const W = () =>
   game.weights || {
     categories: {},
@@ -25,18 +31,24 @@ const W = () =>
     groups: {},
     tuning: []
   };
+// Deep equality by JSON text (enough for plain data).
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Deletes o[key] when it is an empty object.
 const prune = (o, key) => {
   if (o[key] && typeof o[key] === 'object' && !Object.keys(o[key]).length) delete o[key];
 };
 
+// How the Deck's cards count for a category: [stored kind, label]. broad/common = share of the Deck, narrow = card
+// count (2 cards half, 5 full), set = archetype list.
 export const KINDS = [
   ['broad', 'Share of the Deck (Types, Attributes)'],
   ['common', 'Share of the Deck, weaker (Levels, walls)'],
   ['narrow', 'Card count (2 cards half, 5 full)'],
   ['set', 'Archetype list (majority of monsters)']
 ];
+// Label of a kind.
 const kindName = k => KINDS.find(x => x[0] === k)?.[1] || k;
+// [group key, tab label] of the category tabs; "new" holds the categories this mod adds.
 const GROUPS = [
   ['type', 'Types'],
   ['attribute', 'Attributes'],
@@ -47,6 +59,7 @@ const GROUPS = [
 ];
 
 // ---- Categories ---------------------------------------------------------------------------------------------------------
+// The game's categories plus this mod's new ones (card_categories entries the game does not have), keyed by tag.
 function categories(o) {
   const out = { ...W().categories };
   for (const [tag, spec] of Object.entries(o.card_categories || {}))
@@ -61,6 +74,7 @@ function categories(o) {
       };
   return out;
 }
+// [tag, label] pairs for a category picker, sorted by label.
 export const categoryOptions = o =>
   Object.entries(categories(o || {}))
     .map(([tag, c]) => [
@@ -68,11 +82,15 @@ export const categoryOptions = o =>
       `${o?.card_categories?.[tag]?.name || c.name} · ${GROUPS.find(g => g[0] === c.group)?.[1] || ''}`
     ])
     .sort((a, b) => a[1].localeCompare(b[1]));
+// Display name of a category (the mod's rename first).
 const catName = (o, tag) => o.card_categories?.[tag]?.name || categories(o)[tag]?.name || tag;
 
 // ---- Relic themes -------------------------------------------------------------------------------------------------------
+// The game's themes of a relic: [{categories: [tags], kind}].
 const gameThemes = key => W().relicThemes[key] || [];
+// The relic's themes in force: the mod's list (relic_themes.<key>) or the game's.
 const themes = (o, key) => o.relic_themes?.[key] ?? gameThemes(key);
+// Stores a relic's theme list, or removes the entry when it equals the game's.
 function setThemes(o, key, list) {
   if (same(list, gameThemes(key))) {
     if (o.relic_themes) {
@@ -82,14 +100,17 @@ function setThemes(o, key, list) {
   } else (o.relic_themes ??= {})[key] = list;
   changed();
 }
+// The relics that follow category `tag`, with the kind each uses.
 const followers = (o, tag) =>
   relicList().flatMap(r => {
     const t = themes(o, r.key).find(t => t.categories.includes(tag));
     return t ? [{ key: r.key, kind: t.kind }] : [];
   });
+// A theme list without category `tag` (themes left with no category are dropped).
 const without = (list, tag) =>
   list.map(t => ({ ...t, categories: t.categories.filter(c => c !== tag) })).filter(t => t.categories.length);
 
+// "Relics that follow it" for one category.
 function followersField(o, tag, defaultKind, redraw) {
   const list = followers(o, tag);
   const kindSelect = (value, onchange) => {
@@ -146,6 +167,9 @@ function followersField(o, tag, defaultKind, redraw) {
   );
 }
 
+// The opened body of a category: name, how the Deck counts, card list and relics that follow it. Edits go into
+// card_categories.<tag> as {name, kind, ceiling, add, remove, cards, filter}; for a game category "add"/"remove"
+// are changes to its members, for a new one "cards" is the whole list.
 function categoryBody(o, tag, redraw) {
   const base = categories(o)[tag],
     isNew = base.group === 'new',
@@ -275,6 +299,7 @@ function categoryBody(o, tag, redraw) {
   return el('div', { class: 'form' }, ...parts);
 }
 
+// Card kinds the filter of a new category can match (the "kinds" list).
 const FILTER_KINDS = [
   'monster',
   'spell',
@@ -293,6 +318,7 @@ const FILTER_KINDS = [
   'quickplay',
   'counter'
 ];
+// Filter box of a category: every card matching any of the lists and all of the number ranges / words is a member.
 function filterField(o, tag, ensure, tidy) {
   const f = () => (ensure().filter ??= {});
   const done = () => {
@@ -369,6 +395,7 @@ function filterField(o, tag, ensure, tidy) {
   );
 }
 
+// The "Card categories" list: tabs by group, search, and a body built on first open.
 function categoriesField(o) {
   const state = { group: 'type', q: '' },
     box = el('fieldset', { class: 'list weight-cats' });
@@ -503,6 +530,7 @@ function categoriesField(o) {
 }
 
 // ---- Per relic -----------------------------------------------------------------------------------------------------------
+// The relic groups the game weights separately (relic_groups.<group>.add/remove edit their members); labels say how.
 const GROUP_NAMES = {
   shop_relics: 'Shop relic (always ×2, no Deck weighting)',
   heal_between: 'Heals between duels (more likely at low LP)',
@@ -510,10 +538,12 @@ const GROUP_NAMES = {
   last_stand: 'Saves you at 0 LP (more likely at low LP)',
   family: 'Family relic (weight grows with its Deck cards)'
 };
+// Whether a relic is in a group after the mod's additions and removals.
 const inGroup = (o, g, key) => {
   const c = o.relic_groups?.[g];
   return (W().groups[g] || []).includes(key) ? !(c?.remove || []).includes(key) : (c?.add || []).includes(key);
 };
+// Puts a relic in or out of a group, storing only the difference from the game's list.
 function setGroup(o, g, key, on) {
   const c = ((o.relic_groups ??= {})[g] ??= {}),
     base = (W().groups[g] || []).includes(key);
@@ -527,6 +557,7 @@ function setGroup(o, g, key, on) {
   prune(o, 'relic_groups');
   changed();
 }
+// Keys of the relics that show in the "Per relic" list: anything the mod changes, plus ones just picked.
 const editedRelics = o => [
   ...new Set([
     ...Object.keys(o.relics || {}),
@@ -545,6 +576,7 @@ const picked = o => {
   return s;
 };
 
+// The opened body of one relic: weight, rarity, categories followed, needed cards and groups.
 function relicBody(o, key, redraw) {
   const parts = [],
     w = o.relics?.[key] || {};
@@ -727,6 +759,7 @@ function relicBody(o, key, redraw) {
   );
   return el('div', { class: 'form' }, ...parts);
 }
+// The "Per relic" list; a relic appears here once changed or picked, and "Back to the game's" removes every change.
 function relicsField(o) {
   const box = el('fieldset', { class: 'list' }),
     open = new Set();
@@ -906,6 +939,7 @@ function loadoutsField(o) {
 }
 
 // ---- Card weights --------------------------------------------------------------------------------------------------------
+// Per-card shop and pack weights (card_weights.<id> = multiplier; the picker adds a card at ×2).
 function cardWeightsField(o) {
   const box = el('fieldset', { class: 'list' }),
     cards = allCards(),
@@ -984,12 +1018,14 @@ function cardWeightsField(o) {
 }
 
 // ---- Numbers -----------------------------------------------------------------------------------------------------------
+// Tuning numbers grouped by the game module that owns them (labels shown to authors); values go in tuning.<NAME>.
 const MODULES = {
   relic_affinity: 'Deck weighting and relic themes',
   archetype_relics: 'Relic offers',
   shop_rewards: 'Shop categories',
   card_rarity: 'Card rarity'
 };
+// Every tuning number of the game's shop weighting, with the game's value as the placeholder.
 function tuningField(o) {
   const rows = W().tuning || [];
   return el(

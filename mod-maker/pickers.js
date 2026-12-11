@@ -1,5 +1,7 @@
 // Small pickers shared by the pages (user, 2026-12-07: pick duelists, loadouts and relics from dropdowns of names, never
-// by typing an ID or key; signature cards picked like a deck).
+// by typing an ID or key; signature cards picked like a deck). Used by schemas.js, test-duel.js, weights-editor.js,
+// deck-shop-editor.js, pages/modes.js and pages/shop.js. Values they store: relic keys (mod keys, or the game's), duelist
+// refs (game id as text, or the mod duelist's key), loadout index.
 import { project } from './store.js';
 import { el } from './form.js';
 import { icon } from './icons.js';
@@ -7,6 +9,7 @@ import { cardPicker, allCards } from './card-picker.js';
 import { game } from './schemas.js';
 
 // ---- Relics -------------------------------------------------------------------------------------------------------------
+// Every relic a mod can name: the game's (game-data.json) plus this mod's relics.json "add" entries ({key, name, mod, shadow, fused, ...}), by name.
 export function relicList() {
   const mine = (project.files['relics.json']?.add || [])
     .filter(r => r.key)
@@ -23,16 +26,20 @@ export function relicList() {
   ];
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
+// A relic's name from its key (falls back to the key).
 export const relicName = key => relicList().find(r => r.key === key)?.name || key;
 // Normal, fused and shadow relics look different everywhere (user, 2026-12-07): a group per kind in dropdowns, a tinted
 // chip and row. Shadow relics are known by their key ("cursed_"), like in the game.
+// 'shadow' | 'fused' | 'normal'; a mod relic is shadow when its key starts with "cursed_" (the game's id prefix), fused when it has fused_from.
 export const relicKind = r => (r?.shadow ? 'shadow' : r?.fused ? 'fused' : 'normal');
 export const KIND_GROUP = { normal: 'Relics', fused: 'Fused relics', shadow: 'Shadow relics' };
+// Kind of the relic with this key; unknown keys count as normal.
 export const kindOfKey = key => relicKind(relicList().find(r => r.key === key));
 // [[key, label, group]] for a dropdown with a group per kind (form.js makes optgroups of the third value).
 export const relicOptions = (list = relicList()) =>
   list.map(r => [r.key, r.name + (r.mod ? ' (this mod)' : ''), KIND_GROUP[relicKind(r)]]);
 // <option>s grouped by kind, normal relics first.
+// Builds <option>/<optgroup> elements from [value, label, group] triples, groups in the order Relics, Fused, Shadow.
 export function groupedOptions(opts) {
   const groups = new Map();
   for (const o of opts) {
@@ -49,6 +56,7 @@ export function groupedOptions(opts) {
   });
 }
 // A dropdown of relics by name; onPick(key) after a choice. exclude: keys not to list.
+// `exclude`: keys not to list; `list`: relics to offer instead of all.
 export function relicSelect(onPick, { exclude = [], label = 'Add a relic…', list = relicList() } = {}) {
   const skip = new Set(exclude);
   const s = el(
@@ -109,6 +117,7 @@ export function relicChips(get, set, { empty = 'None', label, filter = null } = 
 
 // ---- Duelists and loadouts --------------------------------------------------------------------------------------------
 // Every duelist with its loadouts by name: the game's (id) and this mod's new ones (key).
+// Each duelist with ref (game id as text, or mod key) and its loadout names. A duelist's loadouts are stored in the mod's characters.json: "loadouts" (by game id) for the game's duelists, "add" entries for new ones.
 export function duelists() {
   const extra = project.files['characters.json']?.loadouts || {};
   const out = game.characters.map(c => ({
@@ -126,6 +135,7 @@ export function duelists() {
   return out;
 }
 export const duelistOptions = () => duelists().map(d => [d.ref, d.name]);
+// [[index, loadout name]]; falls back to four generic names when the duelist is unknown. The loadout is stored as its index.
 export const loadoutOptions = ref =>
   (
     duelists().find(d => d.ref === String(ref))?.loadouts || ['Standard', 'Second loadout', 'Loadout 3', 'Loadout 4']
@@ -133,6 +143,7 @@ export const loadoutOptions = ref =>
 
 // ---- Cards by name ------------------------------------------------------------------------------------------------------
 // Signature cards are stored by name (the game's format); the picker works with ids.
+// `get`/`set` read and write an array of card names; unknown names stay listed with a warning.
 export function namePicker(
   get,
   set,

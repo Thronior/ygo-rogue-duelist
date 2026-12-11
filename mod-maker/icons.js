@@ -1,4 +1,6 @@
 // Line icons (24 × 24, drawn with the text colour) for the sidebar, the home page and buttons.
+// Imported by app.js, form.js, ui.js, card-studio.js and most pages and editors (icon(name) and cardIcon(card)).
+// P maps an icon name to one SVG path; an unknown name falls back to the "file" icon.
 const P = {
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
@@ -50,6 +52,7 @@ const P = {
 // Controls, pages and sections use the line icons above: they read better at this size than the game's menu pictures
 // (user 2026-12-07). The game's pictures are used only where they say something the line icons cannot: a card's
 // colour (cardIcon below).
+// An <img> for one of the game's own pictures, in game/icons/ next to the Mod Maker (pixel/ ones are pixel art).
 const img = (file, cls) => {
   const i = document.createElement('img');
   i.src = 'game/icons/' + file;
@@ -60,6 +63,7 @@ const img = (file, cls) => {
 };
 // The game's card-colour badge for a card: Normal yellow, Effect orange, Fusion violet, Ritual blue, Spells green and
 // Traps pink with their kind's symbol.
+// Spell/Trap subtype (the card's race field) -> picture name; anything else uses 'normal'.
 const SPELL_KINDS = {
   Normal: 'normal',
   Equip: 'equip',
@@ -69,6 +73,7 @@ const SPELL_KINDS = {
   Ritual: 'ritual'
 };
 const TRAP_KINDS = { Normal: 'normal', Continuous: 'continuous', Counter: 'counter' };
+// Badge <img> for a card, picked from its type string (Spell Card / Trap Card / Fusion / Ritual / Normal / else Effect).
 export function cardIcon(c, cls = '') {
   const t = c?.type || '';
   const file =
@@ -87,6 +92,7 @@ export function cardIcon(c, cls = '') {
   i.title = t;
   return i;
 }
+// An inline SVG line icon by name from P; styled by the .icon class.
 export function icon(name, cls = '') {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');

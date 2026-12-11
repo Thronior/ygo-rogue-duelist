@@ -1,5 +1,5 @@
 // The Cards tab: the mod's cards on the left, the card being edited in the middle, and what it looks like on the right.
-// A card's effect is made either of blocks (the Blockly editor) or of one Lua script (cards/scripts/c<id>.lua), never both.
+// A card's effect is made either of blocks (the Blockly editor) or of one Lua script (cards/scripts/c<id>.lua), never both. Imported by app.js and deck-builder.js; its text functions (effectText, cardText) are also used by edopro.js.
 import { project, file, LANGUAGES, allLanguages } from './store.js';
 import { form, el, codeEditor, reveal } from './form.js';
 import { icon, cardIcon } from './icons.js';
@@ -26,20 +26,27 @@ import { cpuSection } from './cpu-hints-editor.js';
 import { chainAskBox } from './chain-ask.js';
 import { edoproButtons, fetchCardPicture, isRealCard, edoproPictureURL } from './edopro.js';
 
+// Page state while the Maker is open (not saved): which card is open, which cards were switched to Lua before a script exists, and the list's search text.
 let selected = null; // {kind: 'add', index} or {kind: 'change', id}
 const luaChosen = new WeakSet(); // cards switched to "Lua script" before a script was written
 const query = { text: '' };
 let changed = () => {};
+// app.js hands in the function that marks the project edited.
 export function setCardChanged(fn) {
   changed = fn;
 }
+// Opens a card in the editor on the next render.
 export function selectCard(sel) {
   selected = sel;
 }
 
+// cards/cards.json: {add: [new cards], change: {<game card id>: {...changed fields}}}.
 const cards = () => file('cards/cards.json');
+// A card's Lua script in the mod.
 const scriptPath = id => `cards/scripts/c${id}.lua`;
+// The whole-card picture the maker uploaded for a card id (jpg or png), if any.
 const artPath = id => ['jpg', 'png'].map(x => `cards/art/${id}.${x}`).find(p => project.assets[p]);
+// Preview URL of the card's art (the art source if there is one, else its card picture).
 export const cardArtURL = id => {
   const p = artSourcePath(id) || artPath(id);
   return p ? assetURL(p) : null;
@@ -47,6 +54,7 @@ export const cardArtURL = id => {
 // The card picture the game shows (cards/art/<id>.jpg), made from the card and its art like a randomized card. A
 // whole picture uploaded before this existed (no art source, not made here) is kept as it is.
 const madeHere = id => project.assets[`cards/art/${id}.jpg`]?.made;
+// Draws the finished card picture (frame, art, text) and stores it as cards/art/<id>.jpg, flagged `made` so it may be redrawn later. A picture uploaded as a whole card is left alone.
 export async function storeCardImage(card) {
   if (!card.id || !card.name) return;
   if (!artSourcePath(card.id) && artPath(card.id) && !madeHere(card.id)) return;
@@ -60,6 +68,7 @@ export async function storeCardImage(card) {
   removeAsset(`cards/art/${card.id}.png`);
   project.assets[`cards/art/${card.id}.jpg`] = { bytes, type: 'image/jpeg', made: true };
 }
+// Called before export and before a test in the game, so every new card has its picture.
 export async function storeAllCardImages() {
   for (const c of cards().add || []) await storeCardImage(c);
 }
@@ -79,7 +88,9 @@ export function cardCanvas(c, { art = null, text = '', whole = null, fromCard = 
   );
   return canvas;
 }
+// The game's row for a card id: [id, name, type, race, attribute, level, atk, def, desc].
 const gameCard = id => game.cards.find(c => c[0] === Number(id));
+// The example script offered for a new Lua card (EDOPro Lua; Duel.Draw with REASON_EFFECT).
 const LUA_TEMPLATE = (id, name) =>
   `-- ${name || 'My card'}\nlocal s,id=GetID()\nfunction s.initial_effect(c)\n  -- Example: when this card is Normal Summoned, draw 1 card.\n  local e1=Effect.CreateEffect(c)\n  e1:SetCategory(CATEGORY_DRAW)\n  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_O)\n  e1:SetCode(EVENT_SUMMON_SUCCESS)\n  e1:SetTarget(s.target)\n  e1:SetOperation(s.operation)\n  c:RegisterEffect(e1)\nend\nfunction s.target(e,tp,eg,ep,ev,re,r,chk)\n  if chk==0 then return Duel.IsPlayerCanDraw(tp,1) end\n  Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,tp,1)\nend\nfunction s.operation(e,tp,eg,ep,ev,re,r,rp)\n  Duel.Draw(tp,1,REASON_EFFECT)\nend\n`;
 
@@ -108,8 +119,11 @@ const TO_DEST = {
   deck: ' into the Deck',
   decktop: ' on top of the Deck'
 };
+// True when the card moves from the GY, Deck or banished pile to the hand: the text says "add" instead of "return".
 const FROM_PILE = p => p.to === 'hand' && ['gy', 'deck', 'banished'].includes(p.zone); // a card from the GY is added, not returned
+// [a, b, c] -> "a, b or c" for card text.
 const orList = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1] : a[0] || '');
+// 1 -> 1st, 2 -> 2nd, 11 -> 11th (the 11-13 teens take th).
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 // A chosen (not targeted) move, as randomizer._move_select_text writes it ("destroy 1 monster your opponent controls").
 function moveSelectText(p) {
@@ -140,6 +154,7 @@ function moveSelectText(p) {
     }[p.to || 'destroy'] || `destroy ${f}`;
   return oppHand ? "look at your opponent's hand and " + body : body;
 }
+// Fills a block's text template with its parameters, as the game's randomizer._fmt does (the preview only; the game writes the real text).
 function fillBlock(text, p) {
   if (p.k === 'move_select') return moveSelectText(p);
   text = String(text || '').replace(
@@ -209,6 +224,7 @@ function fillBlock(text, p) {
 }
 // An always-on block among an activated effect's actions becomes its own always-on effect, first, as the game does
 // (mod_hooks.split_always_on): "This card's effects cannot be negated. When this card is Summoned: draw ...".
+// True for an action block that is always on (static, not an activated effect).
 const isAlways = b => game.blocks.acts?.find(x => x.key === b?.k)?.always;
 export function splitAlwaysOn(effects) {
   return (effects || []).flatMap(e => {
@@ -223,10 +239,13 @@ export function splitAlwaysOn(effects) {
 }
 // Coin tosses and die rolls (randomizer._wrap_text and _dice_text): Heads or a right call runs the effect's actions,
 // Tails or a wrong call runs "tails_acts", and each range of a die ("bands") runs its own actions.
+// Blocks that hold other actions: coin, call, dice_mult, dice_branch.
 const WRAPS = ['coin', 'call', 'dice_mult', 'dice_branch'];
 // A die result's own costs and limits (randomizer._band_text): "1 (once per turn): Pay 500 LP, and if you do, draw 2 cards,
 // and you cannot conduct your Battle Phase this turn".
+// [a, b, c] -> "a, b and c".
 const joinAnd = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+// Text of one range of a die roll.
 function bandText(b, what, costsText) {
   const dr = game.dieResults || { once: {}, locks: {} },
     lim = (b.limits || []).map(p => p.k);
@@ -238,6 +257,7 @@ function bandText(b, what, costsText) {
   const once = Object.entries(dr.once).find(([k]) => lim.includes(k))?.[1];
   return [what, once ? ` (${once})` : ''];
 }
+// Text of a coin or die block wrapped round the effect's actions.
 function wrapText(w, acts, effects, actsText, costsText = () => []) {
   const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : t),
     lose = w.tails_acts?.length ? actsText(w.tails_acts) : '';
@@ -278,6 +298,7 @@ function wrapText(w, acts, effects, actsText, costsText = () => []) {
 }
 // The first letter of an effect after "You can": lower case unless it starts a name the game keeps capitalised
 // (randomizer._deal_text's low: FLIP, Spell, Trap, Special, Tribute, Normal, Ritual, Fusion, the Types, all-caps words).
+// Words that keep their capital letter when the text is lowered after "then" or "also" (game terms like Spell, Tribute, Fusion, the Types).
 const KEEP_CAPITAL = new Set([
   'FLIP',
   'Spell',
@@ -308,16 +329,19 @@ const KEEP_CAPITAL = new Set([
   'Winged',
   'Zombie'
 ]);
+// Lowercases a sentence's first letter unless it starts with one of KEEP_CAPITAL.
 const lowFirst = t => {
   const w = t.split(' ')[0];
   return KEEP_CAPITAL.has(w) || (w === w.toUpperCase() && /[A-Z]/.test(w)) ? t : t.charAt(0).toLowerCase() + t.slice(1);
 };
 // Normal and Quick-Play Spells, Ritual Spells, Normal and Counter Traps: used once ("You can only activate 1 ... per turn").
+// True for card kinds that are used once and go to the GY (Normal and Quick-Play Spells, Ritual Spells, Normal and Counter Traps).
 const oneShot = card =>
   (/Spell/.test(card?.type || '') && /^(Normal|Quick-Play|Ritual)$/.test(card?.race || 'Normal')) ||
   (/Trap/.test(card?.type || '') && /^(Normal|Counter)$/.test(card?.race || 'Normal'));
 // A card's whole text when the mod leaves it empty: its Fusion Materials or Ritual line, then its effects.
 export const cardText = card => [summonText(card), effectText(card.effects, card)].filter(Boolean).join('\n');
+// The text the game would write for a card's effect blocks, as a preview.
 export function effectText(effects, card) {
   const blk = (cat, k) => game.blocks[cat]?.find(x => x.key === k);
   const fill = (cat, b, field = 'text') => {
@@ -452,6 +476,7 @@ export function effectText(effects, card) {
 }
 
 // ---- What the card looks like ----------------------------------------------------------------------------------------
+// The frame name for a card's type, used to draw the preview.
 const FRAME = c =>
   c.type === 'Spell Card'
     ? 'spell'
@@ -464,6 +489,7 @@ const FRAME = c =>
           : /Normal Monster|Token/.test(c.type)
             ? 'normal'
             : 'effect';
+// Draws the card's face (a DOM element) for the list and the preview.
 export function cardFace(c, { art = null, text = '' } = {}) {
   const monster = MONSTER_TYPES.includes(c.type),
     frame = FRAME(c);
@@ -543,6 +569,7 @@ export function renderCards(main, rerender) {
   main.append(studio);
 }
 
+// Adds a new empty card (or a copy of `from`) with the next free mod card id.
 export function addCard(rerender, from = null) {
   const data = cards(),
     card = from
@@ -557,6 +584,7 @@ export function addCard(rerender, from = null) {
   requestAnimationFrame(() => document.querySelector('.studio-form input')?.focus());
 }
 
+// The left column: all new and changed cards with a search box.
 function cardList(data, rerender) {
   const adds = data.add || [],
     changes = Object.entries(data.change || {});
@@ -675,6 +703,7 @@ function cardList(data, rerender) {
 // (card.ritual_for). A Ritual Monster's "Ritual Spell" panel shows and edits the same ritual_for of the mod's Ritual
 // Spells, so both sides always agree (user: "settings and selections inside the modmaker should be synched with each
 // other"). The game builds both (mod_hooks.build_block_cards) and writes the card text.
+// The kinds of Fusion Material / Ritual Tribute a card can name: [stored kind, label]. Stored on the card as materials: [{kind: ..., ...}].
 export const MATERIAL_KINDS = [
   ['code', 'A specific card'],
   ['race', 'Any monster of a Type'],
@@ -771,6 +800,7 @@ function cardNameInput(value, choices, pick, placeholder) {
 // modmaker should be synched with each other"): packs, decks and starter decks, Fusion Materials and Ritual Spells,
 // block settings, CPU hints, duelists' signature cards, test duels, .ydk decks and Lua scripts. Card IDs are 9-digit
 // numbers, so a value equal to the old ID is that card. Returns how many places changed.
+// When a card's id changes, every place in the mod that names it follows: JSON values and .ydk/.lua text. Returns how many places changed.
 export function followCardId(oldId, newId) {
   const from = Number(oldId),
     to = Number(newId);
@@ -828,6 +858,7 @@ export function cardUses(id) {
     if (/\.(ydk|lua)$/i.test(path) && path !== scriptPath(id)) n += (text.match(word) || []).length;
   return n;
 }
+// When a card is renamed, text that names it by name follows (block card lists, recipes).
 export function followCardName(id, oldName, newName) {
   const code = Number(id);
   let n = 0;
@@ -872,8 +903,11 @@ export function followCardName(id, oldName, newName) {
   }
   return n;
 }
+// True if another card already has this name.
 const cardIndexHasName = (name, except) => [...cardIndex().values()].some(c => c.id !== except && c.name === name);
 
+// The Fusion Materials / Ritual line editor: card.materials for a Fusion Monster, card.ritual_for (the id of the Ritual
+// Monster) for a Ritual Spell; the game builds the card from them (mod_hooks.build_block_cards).
 function summonBox(card, rerender) {
   const index = cardIndex(),
     all = [...index.values()];
@@ -1085,6 +1119,7 @@ function summonBox(card, rerender) {
   return null;
 }
 
+// Switch between a card's effects as blocks (card.effects) and one Lua script (cards/scripts/c<id>.lua). Switching away from blocks asks first.
 function effectBox(card, rerender) {
   const id = card.id,
     script = id ? scriptPath(id) : null,
@@ -1235,6 +1270,7 @@ function effectBox(card, rerender) {
     );
   return box;
 }
+// Copies a game card's text and stats into the new card as a starting point.
 function startFrom(card, rerender) {
   const input = el('input', {
     type: 'text',
@@ -1279,6 +1315,7 @@ function startFrom(card, rerender) {
   );
 }
 
+// Name and text of the card in each language: stored in i18n/<lang>.json as cards: {<id>: [name, text]}; a row with both empty is removed.
 function translations(id, rerender) {
   const box = el(
     'details',
@@ -1328,6 +1365,7 @@ function translations(id, rerender) {
   return box;
 }
 
+// Right column: the card picture and its text.
 function preview(c, art, text, whole = null, fromCard = false, extra = null) {
   const hint =
     whole && project.assets[`cards/art/${c.id}.jpg`]?.artOnly
@@ -1370,6 +1408,7 @@ function liveRedraw(c, art, text, store, fromCard = false) {
     );
   }
 }
+// The editor for a new card (cards/cards.json add[]).
 function editNew(card, rerender) {
   if (card.packs?.some(p => typeof p === 'string'))
     card.packs = card.packs.map(p => (typeof p === 'string' ? { pack: p } : p)); // "MOD-SKY" = {"pack": "MOD-SKY"}
@@ -1529,6 +1568,7 @@ async function storeChangedArt(id, removed = false) {
     artOnly: true
   };
 }
+// The editor for a changed game card (cards/cards.json change[<game card id>]); it starts from the game's values.
 function editChange(id, c, rerender) {
   const g = gameCard(id),
     base = {
@@ -1645,6 +1685,7 @@ function editChange(id, c, rerender) {
 // A card with a real card's ID (below the mods' own IDs) and no art of its own: its real picture can come from EDOPro.
 const needsRealPicture = card =>
   isRealCard(card.id) && !artSourcePath(card.id) && (!artPath(card.id) || madeHere(card.id));
+// Fetches EDOPro's picture for the card and stores it as the card's picture.
 async function getRealPicture(card, rerender) {
   try {
     await fetchCardPicture(Number(card.id));

@@ -1,5 +1,20 @@
+// Tag room bookkeeping, with no Cloudflare calls of its own: the Registry class holds every Tag room in memory and implements the
+// POST /v2/<action> operations that worker.mjs's RoomRegistry Durable Object forwards (create, join, list, started, poll, signal, leave,
+// fallback, watch). Storage, the hub sockets and TURN credentials are injected through the constructor, so tests (dead-rooms.test.mjs,
+// admin.test.mjs) use it directly. collector.mjs imports the helpers (cleanRoomName, LIST_LIMIT, parsePlace, estimatePing, ROOM_AWAY_HIDE).
+// A room is {tokens:[hostToken, guestToken|null], generation, queues:[[],[]], seq, touched, started, relay, listing?, created?, watch?,
+// hostAway?, joinedAt, joinId}; the saved form (see save()) is what the Durable Object stores as 'room:<CODE>', so keep field names.
+// Request bodies and answers by action (errors are thrown Errors that worker.mjs turns into 400 {error}):
+//   create {listed?, name?, version?, character?, level?, easy?}  -> {code, token, seat:0, protocol:1, generation, started, iceServers}
+//   join   {code, resumeToken?, joinId?, watch?}  -> same shape with seat 1 (or {spectate:true, watch} for a spectator)
+//   list   {version, watch?} -> {rooms:[{code, name, character, level, easy?, watch?, ping}]}, at most LIST_LIMIT
+//   watch  {code} -> spectator ticket.   started/leave/fallback/poll/signal need the seat token as Authorization bearer.
+//   poll {after, generation} -> {messages, joined, generation, relay};  signal {generation, message:{type: offer|answer|candidate}}.
+// Rooms older than 24 h (86400000 ms) without activity are dropped. Create/join/watch are limited to 12 per address per minute.
+// Room codes: 5 characters from this alphabet (no I, O, 0, 1, which look alike).
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => alphabet[v % 32]).join('');
+// 64 hex characters, a seat's secret.
 const token = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), v => v.toString(16).padStart(2, '0')).join('');
 // Rooms close only after an hour with nobody in them (user, 2026-11-27; was 10 minutes).
@@ -18,6 +33,7 @@ export const SEAT_TAKEN = 'Room already has two players.';
 export const LIST_LIMIT = 90,
   ROOM_NAME_MAX = 24;
 const coarse = x => Math.round(Number(x) * 2) / 2;
+// Coarse "lat,lon" (rounded to 0.5 degrees) from Cloudflare's request.cf, or '' when unknown. Only a rough location is ever kept.
 export function placeOf(cf) {
   const lat = Number(cf?.latitude),
     lon = Number(cf?.longitude);
@@ -25,6 +41,7 @@ export function placeOf(cf) {
     ? `${coarse(lat)},${coarse(lon)}`
     : '';
 }
+// Reads back placeOf's text into [lat, lon] or null.
 export function parsePlace(x) {
   const m = /^(-?\d{1,2}(?:\.5|\.0)?),(-?\d{1,3}(?:\.5|\.0)?)$/.exec(typeof x === 'string' ? x : '');
   if (!m) return null;
@@ -43,6 +60,7 @@ export function estimatePing(a, b) {
     km = 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
   return Math.round(15 + km / 60);
 }
+// Room name typed by the host: control characters and angle brackets removed, spaces collapsed, cut to ROOM_NAME_MAX.
 export const cleanRoomName = x =>
   typeof x === 'string'
     ? x
@@ -51,7 +69,9 @@ export const cleanRoomName = x =>
         .trim()
         .slice(0, ROOM_NAME_MAX)
     : '';
+// Game version a room belongs to (the list only shows rooms of the asker's own version), or null.
 const listVersion = x => (typeof x === 'string' && /^\d[\w.+-]{0,23}$/.test(x) ? x : null);
+// The public listing stored with a room, or null when the host did not list it (b.listed must be exactly true) or the data is invalid.
 export function tagListing(b, place = '') {
   if (b?.listed !== true) return null;
   const name = cleanRoomName(b.name),
@@ -88,6 +108,7 @@ export const ROOM_AWAY_HIDE = 90000,
   HOST_AWAY_HIDE = ROOM_AWAY_HIDE;
 export const SEAT_IN_RUN =
   "Player 2's seat in this run belongs to the device that joined it. Rejoin from that device, or ask the host to open a new room.";
+// Rooms in memory (this.rooms: code -> room); save() persists through the injected callback.
 export class Registry {
   constructor({
     saved = {},
@@ -171,6 +192,8 @@ export class Registry {
     delete r.hostAway;
     await this.save();
   }
+  // Runs one operation (see the list at the top). `auth` is the seat token from the Authorization header, `address` the caller's IP for the
+  // attempt limit, `place` the X-Place header the Worker set.
   async request(action, b, auth = '', address = 'unknown', place = '') {
     const now = this.clock();
     for (const [code, r] of this.rooms) if (now - r.touched >= 86400000) this.rooms.delete(code);
@@ -247,6 +270,7 @@ export class Registry {
         resumed = false,
         again = false;
       const joinId = typeof b.joinId === 'string' && b.joinId.length <= 64 ? b.joinId : null;
+      // Resume: a device that still has its seat token reconnects to the same seat; the generation rises so old connections are told they were replaced.
       if (b.resumeToken) {
         seat = r.tokens.indexOf(b.resumeToken);
         if (seat < 0) throw Error('This device cannot resume that seat.');

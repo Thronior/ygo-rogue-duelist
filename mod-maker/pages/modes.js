@@ -1,11 +1,13 @@
 // "Modes" page (modes.json; the game's mod_modes.py, user 2026-12-09): tune Easy mode and Endless Mode, and make new
 // modes the player picks beside Normal and Easy when a run starts. The game's own numbers come from game.modes
 // (tools/export_mod_maker_data.py); rules and blocks reuse the Run rules and Challenge Levels editors (schemas.js).
+// Imported by schemas.js, which registers the page and passes in the shared rule/block field lists.
 import { project, CHECKS } from '../store.js';
 import { el, form } from '../form.js';
 import { relicChips } from '../pickers.js';
 import { game } from '../schemas.js';
 // Opponents to pick from: the game's and this mod's (UX pass, Dec 10).
+// [value, label] choices for opponent pickers. The value is the game's opponent id as text, or this mod's duelist key (characters.json add[] entries with playable: false).
 const opponentChoices = () => [
   ...game.opponents.map(c => [String(c.id), `${c.name} (${c.id})`]),
   ...(project.files['characters.json']?.add || [])
@@ -13,6 +15,7 @@ const opponentChoices = () => [
     .map(c => [c.key, `${c.name || c.key} (this mod)`])
 ];
 
+// Fallback copy of the game's own numbers (used when game.modes is missing). `reserved` are mode ids the game already uses, so a new mode may not take them.
 const DEFAULTS = {
   easy: {
     name: 'Easy mode',
@@ -27,10 +30,12 @@ const DEFAULTS = {
   endless: { final_loop: 13, attack: 100, defense: 100, lp: 2000, curses_per_loop: 3 },
   reserved: ['normal', 'easy', 'endless', 'tag', 'solo', 'draft', 'sandbox']
 };
+// The game's numbers if the exporter supplied them, else DEFAULTS above.
 const base = () => ({ ...DEFAULTS, ...(game?.modes || {}) });
 const num = n => Number(n).toLocaleString('en');
 
 // A checkbox for a true/false key whose missing value means `def` (only the other value is written).
+// Custom fields get a '_'-prefixed key of their own; the real key (without '_') is written on obj by the field itself.
 function flag(key, label, def, hint, changed) {
   return {
     key: '_' + key,
@@ -54,6 +59,7 @@ function flag(key, label, def, hint, changed) {
   };
 }
 // A comma list: parse(text part) -> value; keepEmpty keeps empty parts as null (the duel order).
+// Text box holding a list. In modes.json: easy.removal, <mode>.cards and <mode>.order are written through this.
 function commaList(key, label, { placeholder = '', hint = '', parse = v => v, keepEmpty = false, list = '' }, changed) {
   return {
     key: '_' + key,
@@ -81,13 +87,16 @@ function commaList(key, label, { placeholder = '', hint = '', parse = v => v, ke
     }
   };
 }
+// Card names in lists may carry an id in brackets ("Dark Hole (53129443)"); cardName strips it, cardRef keeps the id as a number (else the name).
 const cardName = p => p.replace(/\s*\(\d+\)\s*$/, '');
 const cardRef = p => {
   const m = /\((\d+)\)\s*$/.exec(p);
   return m ? Number(m[1]) : /^\d+$/.test(p) ? Number(p) : p;
 };
+// Opponent refs: a number for a game opponent id, otherwise the mod duelist's key.
 const opponentRef = p => (/^\d+$/.test(p) ? Number(p) : p);
 // Boss curses: one number for every boss, or one per boss ("0, 1, 2").
+// Boss curses: a whole number 0-10, or a list with one number per boss, stored as obj.curses.
 function cursesField(label, placeholder, changed) {
   return {
     key: '_curses',
@@ -131,6 +140,7 @@ function cursesField(label, placeholder, changed) {
   };
 }
 
+// Fields of one mode achievement (modes.json modes[].achievements[]). "metric" names what is counted: a game number, mod:mode_<id>_runs / _wins, or a counter set by the mod's own rules.
 const achievementFields = [
   { key: 'name', label: 'Name', type: 'text' },
   { key: 'id', label: 'ID', type: 'text' },
@@ -147,8 +157,10 @@ const achievementFields = [
   { key: 'reward', label: 'Reward text', type: 'text' }
 ];
 // helpers from schemas.js: {RULE, WHEN, levelBlocks, changed}
+// The page definition for modes.json: { modes: [{id, name, description, challenge_level, lp, coins, relics, cards, heal, boss_heal, coin_bonus, curses, skip_shadow, unlocks, endless, order, duels, rules, blocks, opponent_blocks, achievements}], easy: {...}, endless: {...} }. The game reads it in mod_modes.py. Empty values are removed from the file.
 export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
   const d = () => base();
+  // Fields of modes.json "easy"; an empty box keeps the game's own value.
   const easyFields = () => [
     {
       key: '_about',
@@ -199,6 +211,7 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
     flag('unlocks', 'Easy runs count for achievements and unlocks', false, '', changed),
     flag('hidden', 'Hide Easy mode (only Normal and the new modes can be picked)', false, '', changed)
   ];
+  // Fields of modes.json "endless" (loop count and the extra strength each loop adds to opponents).
   const endlessFields = () => [
     {
       key: '_about',
@@ -229,6 +242,7 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
       placeholder: String(d().endless.curses_per_loop)
     }
   ];
+  // Fields of one entry of modes.json "modes". "order" is the fixed opponent for each duel (empty place = the usual pick); "duels" maps a duel number (1-9 or boss) to {opponents, add, remove}.
   const modeFields = [
     { key: 'name', label: 'Name', type: 'text', placeholder: 'Gauntlet' },
     {
@@ -409,6 +423,7 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
     ]
   };
 }
+// One titled box that edits obj[key] (a sub-object of modes.json) with the given fields.
 function section(title, obj, key, fields, rerender) {
   obj[key] ??= {};
   const box = el('fieldset', { class: 'list group' }, el('div', { class: 'list-head' }, el('strong', { text: title })));

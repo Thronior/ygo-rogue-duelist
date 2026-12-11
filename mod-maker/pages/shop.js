@@ -2,15 +2,20 @@
 // be mostly with code but add some code free functions especially for UI changes"). New things to buy, price changes
 // and the shop screen's looks, without code; hooks.py's on_shop_stocked / on_shop_item_bought and code/main.js's
 // api.on('shop', ...) do the rest (docs/modding/MODDING.md, "The shop").
+// Writes the mod's shop.json: {"items": [...], "prices": {...}, "ui": {...}}. The game reads "items" and "prices" in
+// mod_shop_items.py and "ui" in android/web/mod-shop-ui.js (keys: lines, keeper_name, keeper, background, accent, hide,
+// labels), so those field names must not change. Imported by schemas.js, which lists SHOP_PAGE with the other pages.
 import { el, form } from '../form.js';
 import { cardPicker } from '../card-picker.js';
 import { duelistsField } from '../duelist-grid.js';
 import { relicOptions } from '../pickers.js';
 
+// Marks the project changed (schemas.js hands in its own function); used by the pickers that edit data directly.
 let changed = () => {};
 export function setShopChange(fn) {
   changed = fn;
 }
+// A custom field that edits a sub-object (obj[key], created when missing) as a titled box of fields from make(inner).
 const group = (title, make) => (obj, rerender, key) => {
   const inner = (obj[key] ??= {});
   const box = el(
@@ -21,6 +26,7 @@ const group = (title, make) => (obj, rerender, key) => {
   );
   return box;
 };
+// A picture field (a file under assets/shop/ in the mod).
 const picture = (key, label) => ({
   key,
   label,
@@ -33,7 +39,9 @@ const picture = (key, label) => ({
 // What buying an item does (mod_shop_items.py "gives").
 function givesBox(item, rerender) {
   const g = (item.gives ??= {});
+  // The card ids of one list: 'from' is the random pool (gives.random_cards.from), anything else the fixed gives.cards.
   const ids = key => () => (key === 'from' ? g.random_cards?.from : g.cards) || [];
+  // Stores a list back, removing empty fields so the saved shop.json stays small.
   const set = (key, list) => {
     if (key === 'from') {
       if (list.length) (g.random_cards ??= { n: 1 }).from = list;
@@ -41,6 +49,7 @@ function givesBox(item, rerender) {
     } else if (list.length) g.cards = list;
     else delete g.cards;
   };
+  // Describes one group for the card picker.
   const pick = key => ({
     label: key === 'from' ? 'Random card from' : 'Gives these cards',
     short: key === 'from' ? 'Random' : 'Gives',
@@ -74,6 +83,7 @@ function givesBox(item, rerender) {
       class: 'hint',
       text: 'Cards: the first list is given as it is; from the second, the item gives random cards (any card when the list is empty).'
     }),
+    // random_cards = {from: [ids], n}: n random cards, from the list or (empty list) from any card.
     (rc =>
       form(
         [
@@ -100,6 +110,7 @@ function givesBox(item, rerender) {
   );
 }
 
+// [key, label] of each shopkeeper speech moment: the keys of ui.lines in shop.json.
 const LINE_KINDS = [
   ['welcome', 'When the shop opens'],
   ['reroll', 'After a reroll'],
@@ -112,6 +123,7 @@ const LINE_KINDS = [
   ['poke', 'When he is poked'],
   ['empty', 'A shop with nothing to sell']
 ];
+// [key, label] of each shop part a mod can hide: the values of ui.hide in shop.json (mod-shop-ui.js maps them to CSS).
 const HIDE = [
   ['reroll', 'Reroll buttons'],
   ['buy_all', 'Buy all'],
@@ -124,6 +136,8 @@ const HIDE = [
   ['tour', 'Shop tour button'],
   ['keeper', 'The shopkeeper']
 ];
+// One textarea per speech moment; one line per row, the shopkeeper picks one at random. Empty rows are dropped, and
+// an empty moment is removed so the game's own lines stay.
 function linesBox(ui, rerender) {
   return el(
     'fieldset',
@@ -150,6 +164,8 @@ function linesBox(ui, rerender) {
   );
 }
 
+// The page definition schemas.js lists: fields of shop.json. 'items' make a list; prices (multipliers, 1 = the game's
+// price) and ui are custom boxes that create their objects on first edit.
 export const SHOP_PAGE = {
   id: 'shop',
   title: 'Shop',

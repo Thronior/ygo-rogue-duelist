@@ -24,7 +24,11 @@
 // (4005) and the others go back in the queue. A short alarm runs only while a match waits for its host.
 const reply = (status, data) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+// Valid ?mode= values of WS /v3/queue; worker.mjs routes each to its own MatchQueue object named 'queue-v1:<mode>'.
 export const QUEUE_MODES = ['tag', 'draft', 'collector'];
+// Times in ms: QUEUE_MAX longest wait before a ticket is closed (4004); HOST_WAIT how long a matched host has to send its room code;
+// SILENT how long without a ping before a socket counts as dead (4003). QUEUE_LIMIT = most waiting sockets per mode (more get {t:'busy'}, close 4001);
+// FRAME_MAX = longest message accepted from a client.
 export const QUEUE_MAX = 600000,
   HOST_WAIT = 30000,
   SILENT = 90000,
@@ -32,6 +36,7 @@ export const QUEUE_MAX = 600000,
   FRAME_MAX = 512;
 const NAME_MAX = 24,
   CODE = /^[A-HJ-NP-Z2-9]{5}$/;
+// Strips control characters and angle brackets from a player name, collapses spaces, cuts it to NAME_MAX.
 const cleanName = x =>
   typeof x === 'string'
     ? x
@@ -40,6 +45,7 @@ const cleanName = x =>
         .trim()
         .slice(0, NAME_MAX)
     : '';
+// Room version text like '0.2.56' (digits first, max 24 characters) or null.
 const roomVersion = x => (typeof x === 'string' && /^\d[\w.+-]{0,23}$/.test(x) ? x : null);
 const matchId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), v => v.toString(16).padStart(2, '0')).join('');
@@ -73,6 +79,7 @@ export function readTicket(mode, raw, build = '') {
   }
   return { ...base, size: 2, group: 'collector' };
 }
+// Tickets only match when this key is equal: mode, signed build, room version and group (see readTicket).
 export const ticketKey = (mode, t) => [mode, t.build, t.version, t.group].join('|');
 // The room the host makes for a matched group (tickets in queue order).
 export function matchSettings(mode, tickets) {
@@ -85,6 +92,9 @@ export function matchSettings(mode, tickets) {
   return {};
 }
 
+// Durable Object per mode. Messages from the client: {t:'room', code} (host: the private room is ready) and {t:'fail'} (host could not
+// create it). To the client: {t:'queued', size}, {t:'host', you, players, settings}, {t:'match', you, players}, {t:'room', code}, {t:'requeue'}, {t:'busy'}.
+// Close codes: 1000 matched or left, 4001 busy/replaced, 4003 silent, 4004 queue time up, 4005 host failed. Socket attachments hold the tickets (no storage).
 export class MatchQueue {
   constructor(ctx, env) {
     this.ctx = ctx;

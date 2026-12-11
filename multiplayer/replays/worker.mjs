@@ -1,3 +1,14 @@
+// Replay collection Worker: players' duel replays (gzip JSON, format 'ygo-replay', client android/web/replays.js) are uploaded here so the maintainer can
+// review CPU play and behaviour flags (tools read them through the export route). Replays are stored by content hash in 256 Durable Object buckets
+// (ReplayBucket, namespace REPLAYS, object name = first two hex characters of the SHA-256 id; bytes go to the REPLAY_FILES R2 bucket when bound).
+// Routes:
+//   GET  /health                         {ok:true}, no checks.
+//   POST /v1/replays                     one gzip replay as the raw body (under 100 kB, else 413); answer {ok, id, duplicate?}; 400 with a short reason when invalid.
+//   POST /v1/replays/batch               {replays:[base64 gzip, ...]} 1-10 per bundle, bundle up to 280 kB; answer {results:[{status, ok, id}|{ok:false, error}]}.
+//   GET  /v1/replays[?bucket=xx&cursor=]   listing, GET /v1/replays/<id> one replay, GET /v1/replays/export?after=<ms> every replay received after that time as
+//                                        frames (see exportReplays). All GETs need "Authorization: Bearer <REPLAY_ADMIN_TOKEN>" (401 otherwise).
+// Uploads need an official signed build, 60 requests per address per minute (429) and the daily ceiling (503); the admin token skips those checks.
+// Storage (live data, names must stay): bucket key = the 64-hex replay id, value {meta:{build, steps, ended}, received (ms), bytes | object (R2 key), size}.
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -8,6 +19,7 @@ const cors = {
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 // Storage outages must return CORS-readable errors; reports stay in the client outbox.
+// Calls a bucket and turns a storage failure (daily row allowance used up, or any error) into a readable 503, so the client keeps the report and retries later.
 export async function storageRequest(bucket, request) {
   try {
     return await bucket.fetch(request);
@@ -30,6 +42,8 @@ export const MAX_REPLAY_BYTES = 100000,
   MAX_SCRIPT_CHARS = 1000000,
   TOO_LARGE = 'Replay must be below 100 kB.';
 const MAX_ENCODED = Math.ceil(MAX_REPLAY_BYTES / 3) * 4;
+// Checks a compressed replay (gunzips it, at most 2,000,000 characters) and returns {build, steps, ended}; throws Error with one of the short messages the upload
+// routes pass back to the client. start[] holds the duel setup: decks at 0, 1, 6, 7, the duel script text at 8, and an optional rules value (null or 2) at 11.
 export async function validate(bytes) {
   if (bytes.byteLength >= MAX_REPLAY_BYTES || bytes.byteLength < 20) throw Error(TOO_LARGE);
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
@@ -67,6 +81,7 @@ export async function validate(bytes) {
       throw Error('Invalid deck.');
   return { build: String(r.build).slice(0, 32), steps: r.responses.length, ended: r.ended };
 }
+// Reads a request body, failing once it exceeds `limit` bytes.
 async function readLimited(req, limit) {
   const reader = req.body?.getReader();
   if (!reader) throw Error('Missing upload body.');
@@ -84,6 +99,7 @@ async function readLimited(req, limit) {
   }
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
+// Validates one replay, then stores it in the bucket picked by the first two hex characters of its SHA-256 (the same replay twice is a duplicate).
 async function storeValidated(bytes, env) {
   const meta = await validate(bytes),
     id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n =>
@@ -148,8 +164,10 @@ export async function uploadBatch(req, env) {
 // ready-made frames that are piped through untouched, so the Worker spends almost no CPU.
 // Frame: 4-byte big-endian header length, UTF-8 JSON header, then header.bytes raw replay bytes.
 // The last frame is {end:true,count,failed} with no body; a missing trailer means the stream broke.
+// EXPORT_BUCKETS = number of buckets (00..ff); EXPORT_WINDOW = how many are asked at once.
 export const EXPORT_BUCKETS = 256,
   EXPORT_WINDOW = 8;
+// Builds one export frame (layout in the comment above).
 export function frame(header, body) {
   const h = new TextEncoder().encode(JSON.stringify(body ? { ...header, bytes: body.byteLength } : header)),
     out = new Uint8Array(4 + h.length + (body?.byteLength || 0));
@@ -158,6 +176,7 @@ export function frame(header, body) {
   if (body) out.set(new Uint8Array(body), 4 + h.length);
   return out;
 }
+// Streams the whole export; buckets that fail are listed in the final frame's `failed`.
 export function exportReplays(env, after, ctx) {
   const { readable, writable } = new TransformStream(),
     failed = [];
@@ -205,6 +224,7 @@ import { officialBuild, rateLimited, UNOFFICIAL, TOO_MANY } from '../shared/offi
 import { overCap } from '../cloudflare/meter.mjs';
 export { RequestMeter } from '../cloudflare/meter.mjs';
 const RATE_LIMIT = 60;
+// Router for the routes listed at the top.
 export default {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -289,6 +309,7 @@ export default {
     return reply({ error: 'Not found' }, 404);
   }
 };
+// One of 256 Durable Objects. Requests: POST /<id> with header X-Replay-Meta (store), GET /<id> (download), GET / (list, 100 per page, cursor), GET /?export=1&after= (frames).
 export class ReplayBucket {
   constructor(ctx, env = {}) {
     this.ctx = ctx;
@@ -337,6 +358,7 @@ export class ReplayBucket {
     this.tail = job.catch(() => {});
     return job;
   }
+  // Moves a replay's bytes to the R2 bucket and keeps only a pointer row (saves Durable Object storage).
   async archive(id, row) {
     if (!this.objects || !row.bytes) return row;
     await this.objects.put(id, row.bytes, { httpMetadata: { contentType: 'application/octet-stream' } });

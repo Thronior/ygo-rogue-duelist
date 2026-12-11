@@ -1,5 +1,20 @@
+// Cloud save backups: the BackupRegistry Durable Object behind POST /backup/<op> (routed by worker.mjs to the single object 'backups-v1').
+// The game (android/web/device-backup.js) uploads the player's save files; maintainers use list/export (tools) to recover them.
+// Operations, all POST with a JSON body (max 16 MiB, 413 above it; 40 requests per address per minute, then 429):
+//   save    {id, auth, blob}  encrypted cloud save, current format. id and auth are 64 hex characters derived on the device from the
+//                             player's cloud save code; blob is the encrypted file (ygo1g/ygo1n.<iv>.<ciphertext>). Answers {updatedAt}; 429 if the
+//                             same id saved less than 20 s ago; 409 if the id belongs to someone else's auth.
+//   load    {id, auth}        answers {savedAt, blob}; 404 (same answer for a missing save and a wrong code).
+//   delete  {id, auth}        removes the save.
+//   put     {code, token, backup}  legacy unencrypted backup (codes SB-<24 hex>), kept for old clients; 426 when LEGACY_BACKUPS is "block".
+//   forget  {code, token}     lets a device delete its old unencrypted backup after moving to encrypted saves.
+//   list    {cursor?}         maintainer only: Authorization Bearer BACKUP_ADMIN_TOKEN, else 401. Summaries of up to 100 backups per page.
+//   export  {code, revision?} maintainer only, same token: the full legacy backup.
+// Storage keys (live data, names must stay): 'enc:<id>' meta of an encrypted save; 'one:<id>' or 'blob:<id>:<rev>:<n>' its text; 'sweep:after'
+// retention cursor; legacy 'meta:<code>' and 'data:<code>:<revision>:<n>'. Saves not updated for a year are deleted by a daily alarm.
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
+// CODE = legacy recovery code; TOKEN = legacy write token (sha-256 hex); HEX64 = id / auth of encrypted saves.
 const CODE = /^SB-[A-F0-9]{24}$/,
   TOKEN = /^[a-f0-9]{64}$/,
   HEX64 = /^[a-f0-9]{64}$/;
@@ -7,11 +22,14 @@ const CODE = /^SB-[A-F0-9]{24}$/,
 const BLOB = /^ygo1[gn]\.[A-Za-z0-9+/]+=*\.[A-Za-z0-9+/]+=*$/,
   DAY = 86400000,
   RETENTION = 365 * DAY;
+// Hex SHA-256 of a string; the server stores only a hash of a save's write password (auth), never the password.
 const sha256 = async text =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
     .map(b => b.toString(16).padStart(2, '0'))
     .join('');
+// The only extra entries (besides the save files) a legacy backup upload may carry; anything else is rejected.
 export const EXTRA_KEYS = ['ygo-global-stats-v1', 'cpu-deck-suggestions-v1'];
+// Checks a legacy backup upload (schema 1: up to 100 JSON files incl. profile.json, plus whitelisted extras) and returns a trimmed copy; throws on bad input.
 export function validateBackup(data) {
   if (!data || data.schema !== 1 || !data.files || Array.isArray(data.files) || typeof data.files !== 'object')
     throw Error('Invalid backup');
@@ -35,6 +53,7 @@ export function validateBackup(data) {
     platform: String(data.platform || '').slice(0, 80)
   };
 }
+// Small summary shown in the maintainer list: version, platform, Ultimate Collector duelist names, win and run counts. No save contents.
 export function backupSummary(data) {
   const unpack = text => {
     const value = JSON.parse(text || '{}');
@@ -58,6 +77,7 @@ export function backupSummary(data) {
     runs: Number(profile.runs) || 0
   };
 }
+// Single Durable Object for all backups; requests are queued through this.tail so storage updates never interleave.
 export class BackupRegistry {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -71,6 +91,7 @@ export class BackupRegistry {
     this.tail = job.catch(() => {});
     return job;
   }
+  // Parses the op from the last path segment, checks admin token / legacy block / rate limit, reads the capped body, then dispatches.
   async handle(request) {
     try {
       const op = new URL(request.url).pathname.split('/').at(-1),
@@ -158,6 +179,7 @@ export class BackupRegistry {
         digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
           .map(b => b.toString(16).padStart(2, '0'))
           .join('');
+      // Identical to the last upload: nothing is rewritten.
       if (old?.digest === digest) return reply({ code: v.code, updatedAt: old.updatedAt, unchanged: true });
       const revision = crypto.randomUUID(),
         parts = Math.ceil(text.length / 24000),
@@ -304,6 +326,7 @@ export class BackupRegistry {
 // Where a save's encrypted text lives: one value (current layout) or numbered parts of one revision (older saves,
 // and saves too large for one value).
 export const ONE_VALUE = 1900000;
+// Storage keys holding a save's encrypted text, from its meta row m ({one} or {rev, parts}).
 export function blobKeys(id, m) {
   return m.one ? ['one:' + id] : Array.from({ length: m.parts }, (_, i) => 'blob:' + id + ':' + m.rev + ':' + i);
 }

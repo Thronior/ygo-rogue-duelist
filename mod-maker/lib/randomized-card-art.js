@@ -1,15 +1,18 @@
 // Copied from the game (android/web/randomized-card-art.js). Mod Maker change: the option plain (mod cards are not
 // randomized, so no rainbow frame, wash or "?" marker). Keep the rest identical to the game's file.
+// Imported by card-art.js (the Mod Maker's randomized-card previews).
 // Draws a randomized card (randomizer.py) on a canvas, with no new image files (2026-11-15). Card scans have the
 // name, stars, text and stats printed on them, so the picture is put together from existing scans: a "donor"
 // card of the same frame gives the frame (Spells/Traps: of the same sub-type, so the [Spell Card / Equip] line
 // and icon come with it), the name card's name is written over the donor's, the art card's illustration goes in
 // the art box, another card of the rolled Attribute lends its orb, and the donor's star is repeated for the Level.
 // Positions are fractions of the card, so 288x420 game scans and 610x889 full scans both work.
+// Layout boxes below are [left, top, right, bottom] as fractions of the card width/height unless noted.
 const ART = [0.1148, 0.1822, 0.8803, 0.707]; // reaches the bottom border on every scan (some art boxes sit lower)
 const NAME = [0.062, 0.043, 0.828, 0.1068];
 const ORB = [0.8915, 0.0745, 0.0445]; // centre x, centre y, radius (fraction of width)
 const STAR = [0.8715, 0.142, 0.0285]; // rightmost star: centre x, centre y, radius (fraction of width)
+// Distance between two stars (fraction of the card width); stars run right to left from STAR.
 const STAR_STEP = 0.0656;
 const STAR_ROW = [0.07, 0.118, 0.93, 0.168];
 const TEXT = [0.072, 0.752, 0.928, 0.905]; // monster text area, above the ATK/DEF line
@@ -17,6 +20,7 @@ const TEXT_ST = [0.072, 0.752, 0.928, 0.94];
 const STATS = [0.42, 0.911, 0.924, 0.942];
 
 // Which real card lends each part. Stable choices (first match in the pool) so a card always looks the same.
+// Picks the donor cards. card.data.type is EDOPro's type bit field: 0x1 monster, 0x2 spell, 0x20 effect, 0x40 Fusion, 0x80 Ritual. Returns ids {frame, art, orb, keepStars}; keepStars is true when the frame card's Level already matches.
 export function donorsFor(card, pool) {
   const r = card.randomized,
     t = card.data.type;
@@ -28,6 +32,7 @@ export function donorsFor(card, pool) {
     const want =
       r.frame === 'normal' ? 'normal' : r.frame === 'fusion' ? 'fusion' : r.frame === 'ritual' ? 'ritual' : 'effect';
     // Best: a card of the same frame, Level and Attribute, so its stars and orb are already right.
+    // Skip frames that look different: Spirit (0x200), Token (0x4000) and Toon (0x400000) types, and ids from 100000000 up (not original cards: the game's own randomizer also treats only ids below that as real cards).
     const ok = c => isMon(c) && frameOf(c) === want && !(c.data.type & (0x4000 | 0x200 | 0x400000)) && c.id < 100000000;
     frame =
       pool.find(c => ok(c) && c.level === card.level && c.attribute === card.attribute) ||
@@ -42,17 +47,20 @@ export function donorsFor(card, pool) {
   return { frame: frame.id, art: r.art_from, orb: orb?.id, keepStars: t & 1 && frame.level === card.level };
 }
 
+// Median colour of a rectangle (every 4th pixel sampled), used to paint over printed text with the box's own colour.
 function median(ctx, x, y, w, h) {
   const d = ctx.getImageData(x, y, w, h).data,
     ch = [[], [], []];
   for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) ch[k].push(d[i + k]);
   return ch.map(v => v.sort((a, b) => a - b)[v.length >> 1]);
 }
+// Wipes a box (printed name, text, stats or star row) with its median colour so new text can be drawn on it.
 function fill(ctx, W, H, [x0, y0, x1, y1]) {
   const [r, g, b] = median(ctx, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
   ctx.fillStyle = `rgb(${r},${g},${b})`;
   ctx.fillRect(x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
 }
+// Draws text at (x, y), squeezed horizontally if wider than maxWidth.
 function fitText(ctx, text, x, y, maxWidth) {
   const w = ctx.measureText(text).width;
   ctx.save();
@@ -101,6 +109,7 @@ const CARD_FACES = {
 };
 const stack = (face, base) => (face ? `${face},${base}` : base);
 // True once a face of that family has loaded (document.fonts.check() also says true for an unknown family).
+// True once a face of that family has loaded (document.fonts.check() also says true for an unknown family).
 export const faceLoaded = family =>
   !!family &&
   [...(globalThis.document?.fonts || [])].some(
@@ -118,7 +127,9 @@ const FACE_SPECS = {
   ja: ['700 20px "YGO JA Name"', '500 20px "YGO JA Text"'],
   ko: ['700 20px "YGO KO Name"', '500 20px "YGO KO Text"', '600 20px "YGO KO Type"']
 };
+// language group -> promise of its font loading, so each group is loaded once.
 const facesLoaded = new Map();
+// Resolves when the card fonts for `lang` are loaded; await before drawRandomizedCard.
 export function cardFacesReady(lang = 'en') {
   const key = FACE_SPECS[lang] ? lang : CJK_FONT[lang] || lang === 'ar' ? 'none' : 'latin';
   if (!facesLoaded.has(key))
@@ -133,6 +144,7 @@ export function cardFacesReady(lang = 'en') {
 
 // images: {frame, art, orb} as loaded <img>/ImageBitmap. fonts: CSS font families for name and text.
 // lang/locale: the language the name and text are in (random-cards.js translates them first).
+// Draws onto `canvas` (sized to the frame scan) and returns it. plain: Mod Maker only, skips the rainbow marks. card: {name, desc, level, atk, defense, data: {type}, randomized: {frame, sub, art_from, type_line, flavor}}.
 export function drawRandomizedCard(
   canvas,
   card,
@@ -334,7 +346,9 @@ export function drawRandomizedCard(
 
 // One thin rainbow frame round the whole card (user, 2026-11-15), so a randomized card is recognisable at a glance in
 // the hand, on the field and in every list. It runs once round the edge, over the scan's own outer border.
+// Colours of the thin frame round the whole card (first and last equal so the conic gradient closes).
 const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffe14d', '#4dff88', '#4dc3ff', '#7a5cff', '#e04dff', '#ff4d6d'];
+// Strokes the rainbow border on a canvas context of size W x H.
 export function rainbowFrame(ctx, W, H) {
   // About 3% of the card's width: still a narrow frame, but it reads at shop and hand sizes (1.8% was too faint).
   const width = Math.max(3, Math.round(W * 0.03));

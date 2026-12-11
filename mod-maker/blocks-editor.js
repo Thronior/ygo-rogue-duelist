@@ -3,6 +3,7 @@ import { toast } from './ui.js';
 //   Card effects: the randomizer's effect blocks (game-data.json "blocks"), saved as card.effects.
 //   Relic effects: the relic blocks (game-data.json "relicBlocks", mod_relic_blocks.py in the game), saved as relic.blocks.
 // Nothing here makes code: the game turns these blocks into its own Lua.
+// Imported by app.js, which opens the editor from the card, relic and curse forms.
 import { el } from './form.js';
 import { setTokenGame, tokenSpec, tokenList, tokenOf, applyToken, tokenKeys } from './tokens.js';
 import { project } from './store.js';
@@ -10,8 +11,11 @@ import { project } from './store.js';
 // IDs, comma separated, saved as the codes and names the game reads (randomizer.py _fmt, randomizer.lua p.codes; one-card
 // blocks also p.code / p.name). Player feedback, Dec 10 (Sleepy 567, Spyroking): control_named could not take a name.
 const NAME_KEYS = ['name', 'names', 'names_or'];
+// True for a block whose text has a {name}/{names}/{names_or} slot: it gets the "cards" box.
 const namesCards = b => NAME_KEYS.some(k => String(b.text || '').includes(`{${k}}`));
+// True when the slot names exactly one card ({name} only).
 const oneCard = b => String(b.text || '').includes('{name}') && !/\{names(_or)?\}/.test(String(b.text || ''));
+// Lower-cased card name -> [id, name], and id -> name, for the game's cards and this mod's own.
 function cardLookup() {
   const byName = new Map(),
     byId = new Map();
@@ -26,6 +30,7 @@ function cardLookup() {
     }
   return { byName, byId };
 }
+// Turns the text in a "cards" box (names or ids, comma separated) into the {codes, names} arrays the block stores; throws a readable error for an unknown name.
 function readCards(text, key) {
   const { byName, byId } = cardLookup(),
     codes = [],
@@ -40,7 +45,9 @@ function readCards(text, key) {
   }
   return { codes, names };
 }
+// Blockly is loaded as a global by vendor/blockly (not imported); null before it has loaded.
 const B = () => globalThis.Blockly;
+// The five groups of card effect blocks, as keys of game-data.json blocks and of an effect ({conds, costs, acts, limits, others}): [key, toolbox label, Blockly colour hue].
 const CATS = [
   ['conds', 'Conditions', 200],
   ['costs', 'Costs', 20],
@@ -48,6 +55,7 @@ const CATS = [
   ['limits', 'Limits', 290],
   ['others', 'Others', 60]
 ];
+// Which card slot (s_/t_/m_ ids in the game's randomizer) a card of this type and sub-type belongs in.
 const SLOTS_BY_TYPE = c =>
   c.type === 'Spell Card'
     ? {
@@ -65,8 +73,10 @@ const SLOTS_BY_TYPE = c =>
         : /Ritual/.test(c.type)
           ? 'm_ritual'
           : 'm_main';
+// Parameter names that are numbers: typed as text fields but saved as numbers.
 const NUMBER =
   /^(n|atk|def|atk_min|atk_max|def_min|def_max|level|lvl|level_min|level_max|amount|count|cap|turns|value|lp)$/;
+// Module state: block types registered once; `game` = game-data.json; `paramInfo` = what values each parameter takes (collectParams).
 let defined = false,
   game = null,
   paramInfo = null;
@@ -97,6 +107,7 @@ function collectParams() {
         for (const b of e[cat] || []) for (const [k, v] of Object.entries(b)) if (k !== 'k') add(k, v);
   return seen;
 }
+// Blockly type name of a block: ygo_<category>__<block key>. The key part is what the effect JSON stores as `k` (readChain splits on '__').
 const blockType = (cat, key) => `ygo_${cat}__${key}`;
 // The list or object settings a block takes, with one example value each (for the "extra settings" tooltip).
 function extrasOf(b) {
@@ -107,6 +118,7 @@ function extrasOf(b) {
       out[k] = Array.isArray(v) ? v[0] : v;
   return out;
 }
+// Parameters that become their own fields on the block (everything but lists, objects and card names).
 function paramsOf(b) {
   const keys = new Set([...Object.keys(b.params || {}), ...Object.keys(b.example || {})]);
   for (const m of String(b.text || '').matchAll(/\{(\w+)\}/g))
@@ -151,6 +163,7 @@ function fieldFor(k) {
 // block"): the game's wrap pieces (mod_hooks.WRAPS) as blocks that hold more actions. The effect's own actions are what
 // Heads or a right call does; the coin's "Tails" slot holds what Tails or a wrong call does (tails_acts); a die holds
 // ranges of results, each with its own actions (bands).
+// Blockly definitions of the four blocks that hold other actions: coin, call, dice_mult, dice_branch (WRAP_KEYS).
 const WRAP_DEFS = () => [
   {
     type: blockType('others', 'coin'),
@@ -217,6 +230,7 @@ const WRAP_DEFS = () => [
       'The actions that run when the die lands in this range. Ranges must not share a result.\n\nCosts (optional) are paid when this result comes up ("Pay 500 LP, and if you do, ..."): if they cannot be paid, nothing happens. Only some costs work here: paying LP, discarding, sending from the hand, banishing, milling and Tributing.\n\nLimits (optional): once per turn or once per Duel (counted per card name; a result already used does nothing), and the locks "no Battle Phase", "no Special Summons" and "this card cannot attack", which last for the rest of the turn.'
   }
 ];
+// Keys of those wrapper blocks; they are defined by WRAP_DEFS and skipped by defineCardBlocks.
 const WRAP_KEYS = ['coin', 'call', 'dice_mult', 'dice_branch'];
 // A die from the toolbox starts with two ranges, 1-3 and 4-6.
 const band = (lo, hi, next) => ({
@@ -224,11 +238,13 @@ const band = (lo, hi, next) => ({
   fields: { LO: String(lo), HI: String(hi) },
   ...(next ? { next: { block: next } } : {})
 });
+// The toolbox entry of a block: starts with the catalogue's example values.
 function toolboxBlock(cat, b) {
   const out = { kind: 'block', type: blockType(cat, b.key), fields: exampleFields(b) };
   if (cat === 'others' && b.key === 'dice_branch') out.inputs = { BANDS: { block: band(1, 3, band(4, 6)) } };
   return out;
 }
+// Registers one Blockly block type per card effect block in game-data.json.
 function defineCardBlocks() {
   const defs = [];
   for (const [cat, label, colour] of CATS)
@@ -329,6 +345,7 @@ const RELIC_PARTS = [
 ];
 // An archetype reads as the card text writes it: "Harpie" monsters (mod_relic_blocks._monster_name).
 const monsterWord = m => (String(m).startsWith('set:') ? `"${m.slice(4)}"` : m);
+// Blockly field definition for one relic block setting `k` described by `spec` (game-data.json relicBlocks).
 function relicField(k, spec) {
   const name = 'P_' + k;
   if (spec.kind === 'number') return { type: 'field_number', name, value: spec.min ?? 0, min: spec.min, max: spec.max };
@@ -352,6 +369,7 @@ function relicField(k, spec) {
   }[spec.kind];
   return { type: 'field_dropdown', name, options };
 }
+// Registers one Blockly block type per relic block (when / if / do parts, mod_relic_blocks.py in the game).
 function defineRelicBlocks() {
   const defs = [];
   for (const [part, , colour] of RELIC_PARTS)
@@ -406,10 +424,12 @@ function defineRelicBlocks() {
   }
 }
 
+// Called once by app.js with game-data.json; also hands it to tokens.js.
 export function setupBlocks(data) {
   game = data;
   setTokenGame(data);
 }
+// Registers all block types on first use (needs game data and Blockly).
 function ensureDefined() {
   if (defined) return;
   paramInfo = collectParams();
@@ -431,12 +451,14 @@ function exampleFields(b) {
 }
 
 // ---- JSON <-> workspace ----------------------------------------------------------------------------------------------
+// Field text -> value: numbers and true/false become real numbers/booleans, everything else stays text.
 const parse = v => {
   if (v === '' || v == null) return undefined;
   if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
   if (v === 'true' || v === 'false') return v === 'true';
   return v;
 };
+// Builds a chain of Blockly blocks (connected top to bottom) from a list of effect JSON blocks.
 function chain(items, typeOf, fieldsOf, inputsOf = () => null) {
   let head = null,
     tail = null;
@@ -483,7 +505,9 @@ function wrapInputs(item) {
   }
   return out;
 }
+// Settings that hold nested block lists (coin Tails actions, die ranges) and are read from inputs, not fields.
 const NESTED = ['tails_acts', 'bands'];
+// Field values for a loaded effect block: the picked token, and the "cards" text rebuilt from names/codes. `known` lists the keys already shown as fields; the rest go to the "extra settings" box (MORE) or, on blocks without one, to the block's hidden data (_data).
 function cardFields(item, type) {
   const fields = {},
     known = new Set(),
@@ -527,6 +551,7 @@ function cardFields(item, type) {
   else if (json) fields._data = json;
   return fields;
 }
+// Per block type: its field names and each dropdown's allowed values, found by making one throw-away block.
 const argCache = new Map(),
   dropdowns = new Map();
 function blockArgs(type) {
@@ -551,6 +576,7 @@ function blockArgs(type) {
   }
   return argCache.get(type);
 }
+// Reads a chain of Blockly blocks back into effect JSON: [{k, ...settings}]. Settings not shown as fields come back from the block's hidden data.
 function readChain(block, prefix) {
   const out = [];
   for (let b = block; b; b = b.getNextBlock()) {

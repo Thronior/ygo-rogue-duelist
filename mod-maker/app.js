@@ -1,4 +1,6 @@
 // YGO Rogue Duelist Mod Maker: makes mod ZIPs the game's Mod Manager installs (docs/modding/MODDING.md in the game).
+// This is the page's entry module (loaded from index.html): it wires the store (project data and saving), the page
+// definitions (schemas.js) and the special pages (cards, decks, assets, texts, code, test and export) together.
 import {
   project,
   file,
@@ -53,11 +55,14 @@ import { ask, toast } from './ui.js';
 import { assetURL, addAsset, removeAsset, forgetURLs, isImage, isAudio, FOLDERS, squareImage } from './assets.js';
 import { renderDeckBuilder } from './deck-builder.js';
 
+// Fixed elements of index.html: #main is where the current page is drawn, #nav the sidebar.
 const main = document.querySelector('#main'),
   nav = document.querySelector('#nav');
+// The open page id (from schemas.js CATEGORIES, or home / assets / texts / code / check); it is also kept in the URL hash.
 let page = 'home';
 const PAGES = CATEGORIES.flatMap(c => c.pages.map(p => ({ ...p, category: c.title })));
 const pageOf = id => PAGES.find(p => p.id === id);
+// Called after every edit: schedules the save to the browser's storage and refreshes the header.
 function changed() {
   saveSoon();
   header();
@@ -78,6 +83,7 @@ function header() {
     el('span', {}, el('strong', { text: m.name || 'Unnamed mod' }), el('small', { text: ` v${m.version || '?'}` }))
   );
 }
+// The project is saved in the browser (IndexedDB, store.js) after each edit; this shows "Saving…", "Saved on this device" or the error.
 const saveState = document.querySelector('#save-state');
 onSaved((state, error) => {
   saveState.className = 'save-state ' + state;
@@ -96,6 +102,7 @@ onSaved((state, error) => {
 document.querySelector('#mod-chip').onclick = () => go('mod');
 
 // ---- Sidebar: search, then the groups of pages -------------------------------------------------------------------------
+// The number shown beside a sidebar page: how many things the mod has there (file entries, assets, code files, languages).
 const countOf = id => {
   if (id === 'assets') return Object.keys(project.assets).length;
   if (id === 'code')
@@ -121,7 +128,9 @@ const countOf = id => {
     0
   );
 };
+// The sidebar search text, kept across redraws.
 let searchText = '';
+// Draws the sidebar: search box, the check (errors/warnings) badge, and the page groups.
 function renderNav() {
   const results = check(game),
     errors = results.filter(r => r.level === 'error').length;
@@ -193,6 +202,7 @@ function navBody(errors) {
   );
 }
 // Everything the maker can look for: pages, and the named things of the mod.
+// Search results for the box: pages and the named things in the mod (cards, relics, duelists...), each with the function that opens it.
 function find(t) {
   const out = [],
     add = (title, where, iconName, open) => {
@@ -250,6 +260,7 @@ const hashPage = () => {
 addEventListener('popstate', e => go(e.state?.page || hashPage(), { push: false }));
 
 // ---- Pages -------------------------------------------------------------------------------------------------------------
+// One-sentence introduction shown at the top of each page, by page id.
 const INTROS = {
   mod: "The mod's name, icon and ID. Players see the name, version, author and description when they install it.",
   cards:
@@ -279,6 +290,7 @@ const INTROS = {
   check:
     'Fix every error, try the mod in the game, then export the ZIP. Players install it from the Mods icon under the Discord icon on the main menu.'
 };
+// Links between pages that edit related things, by page id.
 const SEE_ALSO = {
   cards: ['packs', 'texts'],
   packs: ['cards'],
@@ -299,6 +311,7 @@ const SEE_ALSO = {
   code: ['assets']
 };
 
+// Redraws the whole current page into #main (every edit that changes structure calls this).
 function render() {
   renderNav();
   datalists();
@@ -374,6 +387,7 @@ function render() {
   })[page](rerender);
 }
 
+// Fills the <datalist>s (#lists) that text boxes point to with list="dl-cards", "dl-packs", "dl-relics"...: names and ids of the game's and the mod's cards, packs, relics and so on.
 function datalists() {
   const box = document.querySelector('#lists'),
     mine = (project.files['cards/cards.json']?.add || []).filter(c => c.id && c.name);
@@ -429,6 +443,7 @@ function datalists() {
 }
 
 // ---- Overview ------------------------------------------------------------------------------------------------------------
+// The Overview's "add one" shortcuts: adds an entry to a page's list and opens it.
 function quickAdd(pageId, listKey) {
   if (pageId === 'cards') {
     go('cards');
@@ -444,6 +459,7 @@ function quickAdd(pageId, listKey) {
   changed();
   go(pageId);
 }
+// The Overview page.
 function renderHome() {
   const m = project.files['mod.json'] || {},
     results = check(game),
@@ -705,6 +721,7 @@ function renderHome() {
 }
 
 // ---- Pictures & sounds ---------------------------------------------------------------------------------------------------
+// The folder chosen for uploads on the Pictures & sounds page (a path inside the mod ZIP, see FOLDERS in assets.js).
 let folder = 'assets/sfx/';
 // What uses a file of the mod: the names shown on the Pictures & sounds page.
 function usedByList(path) {
@@ -749,6 +766,7 @@ function usedByList(path) {
 }
 // Where a file of the mod can be used, as [group, label, apply()]. Pictures that belong to one thing are copied to its
 // path (a relic picture is cropped to a square); the rest point at the file.
+// What an uploaded file can be used for: [group, label, action]. Each action copies the file to the path the game looks for it at and writes the field that names it: cards/art/<id>.jpg|png (card pictures), assets/relics/<key>.png and relics.json add[].art, characters.json add[].sprite / background, assets/packs/<id>.jpg, achievements.json add[].image, events.json emotes[] and events[] (sounds), mod.json icon (icon.png).
 function linkTargets(path) {
   const f = project.files,
     out = [],
@@ -874,6 +892,7 @@ function linkTargets(path) {
   }
   return out;
 }
+// Window with the choices of linkTargets for one file; runs the chosen one.
 async function useFor(path, rerender) {
   const targets = linkTargets(path),
     select = el('select', { 'aria-label': 'Use it for' });
@@ -907,6 +926,7 @@ async function useFor(path, rerender) {
   rerender();
   toast(`Used for ${t[0].toLowerCase()}: ${t[1]}.`, { level: 'ok' });
 }
+// The Pictures & sounds page: upload, folders, previews, where each file is used, and "use it for".
 function renderAssets(rerender) {
   const select = el(
     'select',
@@ -1075,7 +1095,9 @@ function renderAssets(rerender) {
 }
 
 // ---- Translations -----------------------------------------------------------------------------------------------------
+// The language tab open on the Translations page.
 let lang = 'fr';
+// Names of the game's languages; a mod's own language takes its name from i18n/<code>.json language.name.
 const LANG_NAMES = {
   de: 'Deutsch',
   es: 'Español',
@@ -1086,6 +1108,7 @@ const LANG_NAMES = {
   pt: 'Português',
   zh: '中文'
 };
+// The Translations page: texts of the mod per language, written to i18n/<lang>.json.
 function renderTexts(rerender) {
   if (!allLanguages().includes(lang)) lang = 'fr';
   const name = l => LANG_NAMES[l] || project.files[`i18n/${l}.json`]?.language?.name || l;
@@ -1300,7 +1323,9 @@ function renderTexts(rerender) {
 }
 
 // ---- All code files ----------------------------------------------------------------------------------------------------
+// The code file open on the Code page.
 let codePath = null;
+// How code files are grouped on the Code page by their folder in the mod: [path pattern, group name, icon]. First match wins.
 const CODE_GROUPS = [
   [/^cards\/scripts\//, 'Card scripts', 'card'],
   [/^relics\//, 'Relic scripts', 'relic'],
@@ -1312,6 +1337,7 @@ const CODE_GROUPS = [
   [/\.css$/, 'Styles', 'screen'],
   [/./, 'Other', 'file']
 ];
+// Starting paths offered by "new code file"; the folder decides when the game runs it.
 const KINDS = [
   ['code/main.js', 'JavaScript: runs when the game starts'],
   ['code/python/hooks.py', 'Python hooks'],
@@ -1321,6 +1347,7 @@ const KINDS = [
   ['relics/my_relic.lua', 'Lua: a relic'],
   ['cards/scripts/c201000001.lua', 'Lua: a card script']
 ];
+// What a code file belongs to (a card, relic, curse or rule), for its label.
 function usedOf(p) {
   let m = /^cards\/scripts\/c(\d+)\.lua$/.exec(p);
   if (m) {
@@ -1349,6 +1376,7 @@ function usedOf(p) {
     return JSON.stringify(project.files).includes(p) ? 'A duel_start rule' : 'No rule names this file';
   return '';
 }
+// The Code page: all code files of the mod (players are asked to trust a mod that has code).
 function renderCode(rerender) {
   const paths = Object.keys(project.text)
     .filter(p => !p.endsWith('.ydk'))
@@ -1467,6 +1495,7 @@ const GUESS = [
   [/relic/i, 'relics'],
   [/code/i, 'code']
 ];
+// The Test & export page: errors and warnings from the export checks (store.js check, CHECKS from the pages), each with a "Go there" button.
 function renderCheck(rerender) {
   const results = check(game),
     level = l => results.filter(r => r.level === l);
@@ -1551,6 +1580,7 @@ function renderCheck(rerender) {
       : ''
   );
 }
+// Asks before testing or exporting a mod that has errors. True to go on.
 async function errorsOK(what) {
   const problems = check(game).filter(r => r.level === 'error');
   if (!problems.length) return true;
@@ -1573,6 +1603,7 @@ async function errorsOK(what) {
   if (v === 'see') go('check');
   return v === 'go';
 }
+// Stores the card pictures and drawn deck boxes, then exports a ZIP and opens the game with it (test-in-game.js). `scenario` is a prepared test duel.
 async function test(scenario = null) {
   if (!(await errorsOK('Test'))) return;
   try {
@@ -1587,6 +1618,7 @@ setDuelTester(async subject => {
   const scenario = await testDuelSetup(subject);
   if (scenario) await test(scenario);
 });
+// Shows the state of the last test in the game.
 const testStatus = document.querySelector('#test-status');
 onTestChange(() => {
   testStatus.hidden = !testState.text;
@@ -1594,6 +1626,7 @@ onTestChange(() => {
   testStatus.className = 'test-status ' + testState.level;
   if (page === 'check') render();
 });
+// Exports the mod ZIP and downloads it.
 async function download() {
   if (!(await errorsOK('Export'))) return;
   await storeAllCardImages();
@@ -1610,6 +1643,7 @@ async function download() {
 }
 // A new mod starts blank or from the sample mod (user 2026-12-09: "ask the player to start from blank or from the
 // sample mod"); the sample is the full example, one thing on every page.
+// Starts a blank mod or the sample mod (examples/everything-sample.zip), replacing the current one.
 async function newMod() {
   const v = await ask({
     title: 'Start a new mod',
@@ -1637,6 +1671,7 @@ async function newMod() {
   changed();
   go('mod');
 }
+// Id of the sample mod: examples/<id>.zip, listed in examples/index.json.
 const SAMPLE = 'everything-sample';
 const openMod = () => document.querySelector('#import-file').click();
 for (const [id, name] of [
@@ -1652,6 +1687,7 @@ document.querySelector('#import').onclick = openMod;
 document.querySelector('#new').onclick = newMod;
 // Example mods (docs/modding/examples, zipped into examples/ by tools/export_mod_maker_data.py): a finished mod of each
 // kind to look at and change (Discord feedback, 2026-12-08: "giving folks an example mod would make it easier").
+// Opens the examples window, or loads one example directly (`only` = its id).
 async function openExample(only) {
   let list = [];
   try {
@@ -1765,6 +1801,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Start -------------------------------------------------------------------------------------------------------------
+// Start: the game's data (cards, relics, packs, duelists, block lists...; written by the game's tools/export_mod_maker_data.py) is loaded and handed to the schemas and the block editor before anything is drawn.
 const data = await (await fetch('data/game-data.json')).json();
 setGame(data);
 setupBlocks(data);
@@ -1782,4 +1819,5 @@ if (renumbered.length)
   );
 saveState.replaceChildren(icon('check'), el('span', { text: 'Saved on this device' }));
 saveState.className = 'save-state saved';
+// Handy for the browser console .
 globalThis.modMaker = { project, game: () => game, render, cardId, go };

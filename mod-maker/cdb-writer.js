@@ -1,17 +1,24 @@
 // EDOPro card database (.cdb) writer: builds the SQLite 3 file bytes directly, so the Maker needs no sql.js/wasm download.
 // Format reference: https://www.sqlite.org/fileformat2.html. Writes a fresh, fully packed file: no freelist, no WAL, no indexes
 // (both tables key on an INTEGER PRIMARY KEY, which SQLite keeps as the rowid without an index).
+// Used only by edopro.js, for the "export as an EDOPro expansion" ZIP (expansions/<id>.cdb). It is not part of the
+// game's mod.json format: the game's own mod loader reads cards/cards.json, never a .cdb.
 
+// Page size in bytes (written into the header at offset 16).
 const PAGE = 4096,
   U = PAGE; // no reserved bytes, so usable size = page size
+// SQLite's payload limits for a table leaf cell: a longer record spills into overflow pages.
 const MAX_LOCAL = U - 35; // table leaf: largest payload kept fully on the page
 const MIN_LOCAL = Math.floor(((U - 12) * 32) / 255) - 23;
+// The two tables EDOPro expects, with the exact CREATE statements it (and sqlite_master) record.
 const DATAS_SQL =
   'CREATE TABLE datas(id integer primary key,ot integer,alias integer,setcode integer,type integer,atk integer,def integer,level integer,race integer,attribute integer,category integer)';
 const TEXTS_SQL =
   'CREATE TABLE texts(id integer primary key,name text,desc text,' +
   Array.from({ length: 16 }, (_, i) => `str${i + 1} text`).join(',') +
   ')';
+// Column order of the datas table after id; must match DATAS_SQL. Values come from a card row's fields of the same name
+// (ot, alias, setcode, type, atk, def, level, race, attribute, category: EDOPro's numeric card data).
 const DATA_COLS = ['ot', 'alias', 'setcode', 'type', 'atk', 'def', 'level', 'race', 'attribute', 'category'];
 const utf8 = new TextEncoder();
 
@@ -36,6 +43,7 @@ function varint(v) {
   }
   return out;
 }
+// Any number-like value -> BigInt (non-numbers become 0, fractions are cut off).
 const toInt = v => (typeof v === 'bigint' ? BigInt.asIntN(64, v) : BigInt(Math.trunc(Number(v) || 0)));
 
 // Smallest integer serial type, as SQLite itself picks (8/9 = literal 0/1, allowed from schema format 4).
@@ -55,6 +63,7 @@ function intField(v) {
   }
   return [6, be(v, 8)];
 }
+// Big-endian two's-complement bytes of v, `bytes` long.
 function be(v, bytes) {
   const out = new Array(bytes);
   let n = BigInt.asUintN(bytes * 8, v);
@@ -97,8 +106,12 @@ function record(values) {
   return out;
 }
 
+// cards: rows like {id, ot, alias, setcode (BigInt allowed: four 16-bit set codes), type, atk, def, level, race,
+// attribute, category, name, desc, strings[16]} (edopro.js builds them in cdbRow). Returns the .cdb file bytes.
+// Throws on a duplicate id.
 export function writeCdb(cards) {
   const pages = [null]; // pages[n] = bytes of page n (1-based, like SQLite)
+  // Adds an empty page and returns its number.
   const newPage = () => (pages.push(new Uint8Array(PAGE)), pages.length - 1);
 
   // Table leaf cell: payload size, rowid, the part that fits locally, then the first overflow page.
@@ -205,7 +218,7 @@ export function writeCdb(cards) {
   for (let i = 1; i < sorted.length; i++)
     if (Number(sorted[i].id) === Number(sorted[i - 1].id)) throw new Error(`Duplicate card id ${sorted[i].id}`);
 
-  newPage();
+  newPage(); // reserves page 1 for sqlite_master
   const datasRoot = newPage(),
     textsRoot = newPage(); // page 1 = sqlite_master; table roots get fixed numbers
   // The id column aliases the rowid, so SQLite stores it as NULL in the record.
@@ -246,7 +259,7 @@ export function writeCdb(cards) {
   dv.setUint32(44, 4); // schema format 4 (needed for serial types 8/9)
   dv.setUint32(56, 1); // UTF-8
   dv.setUint32(92, 1);
-  dv.setUint32(96, 3046000);
+  dv.setUint32(96, 3046000); // version of SQLite that "wrote" the file (3.46.0)
 
   const out = new Uint8Array((pages.length - 1) * PAGE);
   for (let n = 1; n < pages.length; n++) out.set(pages[n], (n - 1) * PAGE);

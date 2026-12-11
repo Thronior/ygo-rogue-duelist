@@ -1,6 +1,7 @@
 // Packs picked by their pictures (user, 2026-12-10: "use pack images for the changing existing packs window, also allow
 // to add a card to multiple packs at once on the card's edit screen itself"). Game packs show the game's pack picture
-// (from the game the Maker tests in, like card pictures), the mod's packs their own picture.
+// (from the game the Maker tests in, like card pictures), the mod's packs their own picture. Used by schemas.js (card and
+// pack fields) and deck-shop-editor.js. Writes cards/cards.json "packs" ([{pack, rarity}]); packs.json itself is edited elsewhere.
 import { el } from './form.js';
 import { ask } from './ui.js';
 import { project } from './store.js';
@@ -29,13 +30,16 @@ export const RARITIES = [
   "Collector's Rare",
   'Quarter Century Secret Rare'
 ];
+// The mod's own packs: packs.json "add" entries ({id, name, ...}). Their picture is the mod file assets/packs/<id>.jpg.
 const modPacks = () => (project.files['packs.json']?.add || []).filter(p => p.id);
 // Every pack a card can go in: [{id, name, mod}].
 export const packList = () => [
   ...game.packs.map(p => ({ id: p.id, name: p.name })),
   ...modPacks().map(p => ({ id: p.id, name: p.name || p.id, mod: true }))
 ];
+// A pack's display name from its id (falls back to the id).
 export const packName = id => packList().find(p => p.id === id)?.name || id;
+// Picture URL of a pack: the mod's own asset, or the game's assets/packs/<id>.jpg on the game page being tested ('' if unknown).
 export function packPicture(id) {
   if (modPacks().some(p => p.id === id)) return assetURL(`assets/packs/${id}.jpg`) || '';
   try {
@@ -44,6 +48,7 @@ export function packPicture(id) {
     return '';
   }
 }
+// An <img> of the pack; gets class 'no-pic' (styles.css) when the picture fails to load.
 export function packThumb(id, cls = 'pack-thumb') {
   const img = el('img', { class: cls, alt: '', loading: 'lazy', decoding: 'async', src: packPicture(id) });
   img.onerror = () => img.classList.add('no-pic');
@@ -57,6 +62,7 @@ export async function pickPacks({ title, multi = false, exclude = [], confirm, r
     state = { q: '', rarity: 'Common' };
   const list = packList().filter(p => !exclude.includes(p.id));
   const grid = el('div', { class: 'pack-tiles' });
+  // The dialog's confirm button, found in the DOM because ask() (ui.js) builds the modal itself.
   const button = () => document.querySelector('.modal .modal-buttons .primary');
   const update = () => {
     const b = button();
@@ -110,6 +116,7 @@ export async function pickPacks({ title, multi = false, exclude = [], confirm, r
     state.rarity = pickRarity.value;
   };
   draw();
+  // Wait one tick so the modal and its confirm button exist before disabling the button.
   setTimeout(update, 0);
   const answer = await ask({
     title,

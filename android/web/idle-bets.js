@@ -1,3 +1,12 @@
+// Sections, in file order (search the "// ----" markers inside DuelBets):
+//   DuelBets: constructor, saving (save), screen (render, showTip, guide, layout), upgrades button (toggleShop), Destiny
+//     Duel bar (askDestiny), prestige and skill tree (prestige, skPanZoom), characters (charSheet), shop (renderShop),
+//     cheer bar (cheerTap), money (gain, paintTotal), effects (fx), the clock (loop, step), input (action), settings,
+//     cloud save, update notes, deck stats, reset / exit / destroy.
+//   Replay (plays one recorded duel), PlayScreen and DestinyDuel (Destiny Duels), BoardView (the duel board drawing),
+//   Board (one numbered board), Standings and Bracket (a nine-CPU round robin).
+// Save data: localStorage M.SAVE_KEY (idle-bets-model.js) and SHOP_OPEN_KEY below; their names must stay.
+// Opened by mobile.js (dynamic import, openDuelBets); idle-bets-standalone.js builds its options for the standalone page; idle-bets.css styles it.
 // Shadow Betting ("Duel Bets" in code): an incremental minigame. Bet on which CPU wins a duel, earn money, buy upgrades and more
 // boards; nine boards become a bracket, up to nine brackets. Every duel is recorded ahead of time by a worker
 // (idle-bets-library.js) and replayed here with a deliberately bare board: coloured slots, ATK numbers and
@@ -28,6 +37,7 @@ const html = document.documentElement;
 // (user, 2026-12-01: "Your Shadow betting settings shouldn't affect your non shadowbetting settings").
 const motion = () =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : html.classList.contains('compatibility-mode') ? 1 : 2;
+// Icons already known to load (filled elsewhere in this file), so a failed-image fallback is not repeated.
 const ICON_OK = new Set();
 // Full screen (user, 2026-11-29: "add a full screen toggle to the settings"; itch.io, 2026-11-29: "an ingame full screen button
 // in settings"). fsMode: 'api' where the page can go full screen (a browser tab, an itch.io frame, which allows it); 'keys' in
@@ -62,6 +72,7 @@ async function setFullscreen(on) {
   }
   return d.webkitRequestFullscreen?.();
 }
+// Inline SVG of the full screen toggle in Settings (fill-less outline, takes the text colour).
 const FULLSCREEN =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 // Where a shop tooltip goes (box-relative px), always fully inside the game's box. Landscape: left of the row (right of it
@@ -84,6 +95,7 @@ export function tipPlacement(row, box, w, h, portrait) {
   if (left < 8) left = rr + 8;
   return { left: Math.round(clamp(left, 8, box.width - w - 8)), top: Math.round(clamp(rt, 8, box.height - h - 8)) };
 }
+// Inline SVG of the update notes bell in the top bar (see paintBell).
 const BELL =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.6 2H4.4Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 const TIER_TIP =
@@ -100,6 +112,8 @@ const MENU_PAGES = () => [
   ]
 ];
 const READY_DELAY = 1100; // the Destiny Duel bar's buttons, like the Destiny duelist picks (user, 2026-11-29)
+// Timings in ms: how long a board waits for a bet before one is placed for the player (AUTO_START), the pause before a duel starts
+// after a bet (BET_WINDOW), how long a bracket's final stays on screen (FINAL_HOLD) and how long a finished duel's result is shown (RESULT_HOLD).
 const AUTO_START = 10000,
   BET_WINDOW = 1500,
   FINAL_HOLD = 6000,
@@ -109,6 +123,7 @@ const AUTO_START = 10000,
 // The upgrades button and its tutorial row use the main game's coin icon (user, 2026-11-30).
 const MONEY_ICON = () => `<img class="db-coin-icon" src="${assetURL('assets/ui/coins.png')}" alt="" draggable="false">`;
 const SHOP_OPEN_KEY = 'sb-shop-open';
+// Whether the upgrades list is open: the saved choice (localStorage SHOP_OPEN_KEY), else open except on an upright phone.
 export function shopOpenPref() {
   try {
     const v = localStorage.getItem(SHOP_OPEN_KEY);
@@ -119,6 +134,7 @@ export function shopOpenPref() {
 // A Reset tells linked devices to follow it (idle-bets-link.js RESET_KEY; the game's linked devices only).
 const RESET_MARK = 'sb-link-reset';
 let cssLoaded = false;
+// Adds idle-bets.css once, the first time the screen is created (it is not part of the main game's stylesheet).
 function loadCSS() {
   if (cssLoaded) return;
   cssLoaded = true;
@@ -128,6 +144,7 @@ function loadCSS() {
   document.head.append(l);
 }
 
+// The Shadow Betting screen: owns the saved state, the one timer that drives every board and bracket, the shop and all windows.
 export class DuelBets {
   // audio: {get(kind), set(kind, value)} for 'music', 'sound' (0-100) and 'mute' (true/false); adds the Volume settings.
   // volume() is the sound-effect level (0-1); a muted game plays nothing (user, 2026-11-29: sound settings on all versions).
@@ -340,6 +357,7 @@ export class DuelBets {
       M.sleeveLifetime(this.state) >= M.SLEEVE_LIFETIME
     );
   }
+  // Tells the host (onLifetime) the lifetime money once; lifetimeSent / lifetimeRetry stop it being sent twice (see lifetimeDue).
   reportLifetime() {
     const v = M.sleeveLifetime(this.state);
     this.lifetimeSent = true;
@@ -350,6 +368,7 @@ export class DuelBets {
         this.lifetimeRetry = true;
       });
   }
+  // Writes the whole state to localStorage (M.SAVE_KEY, a save-data name that must stay); stakes in play are kept in brackets_saved.
   save() {
     if (this.noSave) return; // a cloud save is being restored: this device's old state must not be written back
     this.dirty = false;
@@ -369,6 +388,7 @@ export class DuelBets {
   perf() {
     return !!this.state?.settings?.perf;
   }
+  // Switches <html class="db-perf"> to match the Performance setting.
   applyPerf() {
     html.classList.toggle('db-perf', this.perf());
   }
@@ -380,12 +400,14 @@ export class DuelBets {
     const f = Number(this.state?.settings?.fps);
     return f >= 30 && f <= 120 ? Math.round(f / 10) * 10 : 120;
   }
+  // Applies the Shadow Betting FPS cap to the game's frame clock, remembering the game's own cap the first time.
   applyFps() {
     const fc = globalThis.frameCap;
     if (!fc?.set) return;
     this.gameCap ??= fc.state?.cap ?? 120;
     fc.set(this.fps());
   }
+  // Puts the game's own FPS cap back when the screen closes.
   restoreFps() {
     if (this.gameCap != null) globalThis.frameCap?.set?.(this.gameCap);
     this.gameCap = null;
@@ -394,6 +416,7 @@ export class DuelBets {
   deck(key) {
     return this.pool.find(d => d.key === key);
   }
+  // Turns a {id, tier} seat into the full deck record plus its character's name and sprite (a placeholder if the deck left the pool).
   seatOf(seat) {
     const d = this.pool.find(x => x.id === seat.id && x.tier === seat.tier) || {
       id: seat.id,
@@ -435,9 +458,11 @@ export class DuelBets {
       this.sleeveAbs = new Map([['', abs(assetURL(CARD_BACK))], ...this.sleeveList().map(x => [x.key, abs(x.src)])]);
     return this.sleeveAbs.get(key || '') || this.sleeveAbs.get('');
   }
+  // A card's name for notes and messages; 'a card' when the id is unknown.
   cardName(code) {
     return this.cards.get(code)?.name || 'a card';
   }
+  // HTML of a small deck tier badge (T1, T2, Opening ...) with the tier explanation as its tooltip.
   tierChip(label) {
     const t = M.tierKey(label),
       short = { 'Opening Duel': 'Opening', 'World Championship': 'WC' }[label] || label.replace('Tier ', 'T');
@@ -530,6 +555,7 @@ export class DuelBets {
       { passive: true }
     );
   }
+  // Fills and shows the shop tooltip for an upgrade row (name, description, Now / Next level stats) and positions it inside the box.
   showTip(row) {
     const id = row?.dataset?.item,
       it = M.ITEM[id];
@@ -576,9 +602,11 @@ export class DuelBets {
     tip.style.left = at.left + 'px';
     tip.style.top = at.top + 'px';
   }
+  // True while the shop tooltip is connected and visible.
   tipShown() {
     return !!this.el?.tip?.isConnected && this.el.tip.classList.contains('on');
   }
+  // Hides the shop tooltip and forgets which row it belonged to.
   hideTip() {
     this.tipFor = null;
     this.tipRow = null;
@@ -662,9 +690,11 @@ export class DuelBets {
     this.updateSub();
     this.supply.setTarget(this.visibleDemand());
   }
+  // How many duels the supply must keep ready: 1 for the bracket grid, 2 inside an opened bracket, else one per board.
   visibleDemand() {
     return this.state.brackets ? (this.openBracket ? 2 : 1) : Math.max(1, this.boards.length);
   }
+  // Draws the grid of bracket tiles (one button per bracket) and gives each bracket its tile element.
   renderBrackets() {
     this.el.stage.innerHTML = `<div class="db-brackets n${this.brackets.length}">${this.brackets.map(b => `<button class="db-bracket" data-db="open-bracket" data-b="${b.index}"></button>`).join('')}</div>`;
     for (const b of this.brackets) {
@@ -687,6 +717,7 @@ export class DuelBets {
       b.classList.toggle('on', !this.shopClosed);
     }
   }
+  // Opens or closes the upgrades list and keeps the choice in localStorage.
   toggleShop(open = !!this.shopClosed) {
     this.shopClosed = !open;
     try {
@@ -705,6 +736,7 @@ export class DuelBets {
     const s = this.state;
     return !this.destiny && M.destinyOn(s) && !s.settings.infinite && (s.destinyWait || 0) > 0;
   }
+  // Shows or hides the D button and its dot to match whether a Destiny Duel is waiting.
   paintDestiny() {
     const b = this.root?.querySelector?.('.db-dd-btn');
     if (!b) return;
@@ -717,6 +749,7 @@ export class DuelBets {
     if (dot) dot.hidden = !wait;
     if (!wait) this.root.querySelector('.db-ready')?.remove();
   }
+  // Shows the "Ready for a Destiny Duel?" bar; its buttons ignore taps for READY_DELAY ms. Returns false when nothing was asked.
   askDestiny() {
     const host = this.root?.querySelector?.('.duel-bets');
     if (!this.el || !host || !this.destinyWaiting() || this.root.querySelector('.db-ready')) return false;
@@ -739,6 +772,7 @@ export class DuelBets {
     this.boardSound?.('assets/sfx/shop-select.wav', 0.7);
     return true;
   }
+  // Starts the waiting Destiny Duel (the Yes answer): clears the wait and pauses everything else behind the DestinyDuel screen.
   startDestiny() {
     const s = this.state,
       k = s.destinyWait;
@@ -750,6 +784,7 @@ export class DuelBets {
     return true;
   }
   // ---- prestige: the star button, Regress and the skill tree (M.TREE) ----
+  // Updates the star button: the star count, and "ready" once this run has earned enough to regress.
   paintStar() {
     const b = this.root.querySelector('.db-star');
     if (!b) return;
@@ -757,6 +792,7 @@ export class DuelBets {
     b.querySelector('b').textContent = s.stars ? String(s.stars) : '';
     b.classList.toggle('ready', M.runEarned(s) >= M.REGRESS_MIN);
   }
+  // Opens the Regress window (stars, the skill tree and the Regress button, which needs a second tap to confirm).
   prestige() {
     const d = this.modal('Regress', this.prestigeHTML(), (e, dlg) => {
       if (this.skMoved) return;
@@ -819,6 +855,7 @@ export class DuelBets {
       }
     });
   }
+  // HTML of the Regress window: star count, regress text and the skill tree (an SVG of lines under one button per node).
   prestigeHTML() {
     const s = this.state,
       gain = s.pendingRun ? 0 : M.starsFor(s);
@@ -859,11 +896,13 @@ export class DuelBets {
       `<div class="db-skill"><div class="db-skill-world" style="width:${w}px;height:${h}px;--u:${U}px"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${lines}</svg>${labels}${nodes}</div><div class="db-skill-zoom"><button data-skz="in" aria-label="Zoom in">+</button><button data-skz="out" aria-label="Zoom out">−</button><button data-skz="fit" aria-label="Show the whole tree">⤢</button></div></div><div class="db-sk-info">${this.treeInfo(this.treeSel)}</div>`
     );
   }
+  // Size in px of the whole skill tree at zoom 1, from the furthest node positions.
   skSize() {
     const U = M.SK_UNIT;
     return { w: (Math.max(...M.TREE.map(n => n.at[0])) + 1) * U, h: (Math.max(...M.TREE.map(n => n.at[1])) + 2.2) * U };
   }
   // ---- skill tree view: drag to pan, pinch / wheel / buttons to zoom; the view is kept while the window is open ----
+  // The pan and zoom that fits the whole tree in its box (centred when it fits, bottom-anchored when taller).
   skFit(box) {
     const { w, h } = this.skSize(),
       cw = box.clientWidth,
@@ -873,6 +912,7 @@ export class DuelBets {
       rx = (root.at[0] + 0.5) * M.SK_UNIT;
     return { z, x: w * z <= cw ? (cw - w * z) / 2 : cw / 2 - rx * z, y: h * z <= ch ? (ch - h * z) / 2 : ch - h * z };
   }
+  // Applies the saved pan and zoom (this.skView) to the tree, keeping part of it inside the box.
   skApply(d) {
     const box = d.querySelector('.db-skill:not(.db-skill-locked)'),
       world = box?.querySelector('.db-skill-world');
@@ -886,6 +926,7 @@ export class DuelBets {
     v.y = Math.min(ch * 0.6, Math.max(ch * 0.4 - h * v.z, v.y)); // keep part of the tree in view
     world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.z})`;
   }
+  // Zooms by factor f around a point of the box (px, py), between a fit-to-box minimum and 2.5.
   skZoomAt(d, px, py, f) {
     const box = d.querySelector('.db-skill');
     if (!box || !this.skView) return;
@@ -897,6 +938,7 @@ export class DuelBets {
     v.z = z;
     this.skApply(d);
   }
+  // Zoom buttons: 'fit' resets the view, 'in' and 'out' step by 1.3 around the centre.
   skZoom(d, how) {
     const box = d.querySelector('.db-skill');
     if (!box) return;
@@ -907,6 +949,7 @@ export class DuelBets {
     }
     this.skZoomAt(d, box.clientWidth / 2, box.clientHeight / 2, how === 'in' ? 1.3 : 1 / 1.3);
   }
+  // Drag to pan, two fingers to pinch and the mouse wheel to zoom; a drag longer than 6 px sets skMoved so its click does not buy a node.
   skPanZoom(d) {
     const pts = new Map();
     let moved = 0,
@@ -979,6 +1022,7 @@ export class DuelBets {
       this.skView = null;
     });
   }
+  // HTML of the info panel under the tree for one node: picture, name, level, now / next text and the buy button or what it needs.
   treeInfo(id) {
     const n = M.TREE_BY[id];
     if (!n) return '<p class="db-sk-hint">Tap a node to see what it does.</p>';
@@ -998,12 +1042,14 @@ export class DuelBets {
     return `<img alt="" src="${esc(assetURL('assets/relics/' + n.art + '.png'))}"><div><b>${esc(n.name)} <small>${n.branch} · ${l}/${n.max}</small></b>${now}${next}</div>${act}`;
   }
   // Regress: stars first, then the tree (everything paused); the new run starts when the tree window closes.
+  // Regress button: awards the stars, plays the rewind, then opens the tree to spend them (finishRegress starts the new run).
   regressNow() {
     const g = M.regressBegin(this.state);
     if (!g) return;
     this.save();
     this.rewindFX(g).then(() => this.prestige());
   }
+  // Called when the tree window closes: wipes the boards and starts the new run, keeping the Infinite money debug switch.
   finishRegress() {
     if (!this.state.pendingRun) return;
     for (const b of this.boards) b.destroy();
@@ -1020,6 +1066,7 @@ export class DuelBets {
     this.layout();
   }
   // Regress animation (user, 2026-11-26): Time Wizard spins in over a clock that winds backwards, then the stars.
+  // Plays the rewind effect and resolves when it is over (0.9 s when effects are off or Performance is on, else 2.9 s).
   rewindFX(gained) {
     const fast = this.state.settings.fx === 'off' || this.perf(),
       el = document.createElement('div');
@@ -1042,13 +1089,16 @@ export class DuelBets {
   // Older saves: the characters they had upgraded join the roster in their highest tier, as bought slots.
   // One Ultimate Collector (see the constructor): who() gives the duelist a deck belongs to, share() its weight among their decks,
   // deckFor() a deck for a roster or pick id (a random Ultimate Collector each time), charView() the name and portrait shown.
+  // Maps any Ultimate Collector id to the one stand-in id (ucId); other ids pass through.
   who(id) {
     id = Number(id);
     return this.ucIds?.has(id) ? this.ucId : id;
   }
+  // A deck's weight when one is picked: Ultimate Collector decks share one character's weight.
   share(d) {
     return this.ucIds?.has(d.id) ? 1 / (this.ucDecks || 1) : 1;
   }
+  // A random deck of a character (an Ultimate Collector's: any UC deck) in the given tier label, else any of theirs.
   deckFor(id, label) {
     id = Number(id);
     const uc = this.ucIds?.has(id),
@@ -1057,6 +1107,7 @@ export class DuelBets {
       from = same.length ? same : all;
     return from.length ? from[Math.floor(Math.random() * from.length)] : null;
   }
+  // Weighted random pick from a list of decks, using share().
   pickFrom(list) {
     let total = 0;
     for (const d of list) total += this.share(d);
@@ -1067,6 +1118,7 @@ export class DuelBets {
     }
     return list[list.length - 1];
   }
+  // Name and sprite to show for a character id (the Ultimate Collector shows as one duelist).
   charView(id) {
     id = Number(id);
     if (this.ucId != null && this.ucIds?.has(id))
@@ -1074,6 +1126,7 @@ export class DuelBets {
     return { name: this.chars[id]?.name || 'CPU', sprite: this.chars[id]?.sprite || '' };
   }
   // Saves from before: several Ultimate Collectors in a tier become the one; the slots they used stay bought (open again).
+  // Old saves only: several Ultimate Collectors in a tier roster become the single one.
   collapseUC() {
     if (this.ucId == null) return;
     const r = this.state.roster || {};
@@ -1086,6 +1139,7 @@ export class DuelBets {
       }
     }
   }
+  // Old saves only: characters upgraded before the roster existed join it, in their highest tier, as bought slots (runs once, rosterInit).
   migrateRoster() {
     const s = this.state;
     if (s.rosterInit) return;
@@ -1101,6 +1155,7 @@ export class DuelBets {
     }
     this.dirty = true;
   }
+  // Tab body for Characters: tier buttons, the roster's portraits, empty slots to fill and the buy-a-slot button or why there are none.
   // Characters tab: the roster by tier (user, 2026-11-27).
   rosterTab() {
     const s = this.state,
@@ -1143,6 +1198,7 @@ export class DuelBets {
         : '';
     return `${tabs}<div class="db-roster-grid">${members}${empty}</div>${note ? `<p class="db-empty">${note}</p>` : ''}${slot}`;
   }
+  // Window to choose a duelist for an open roster slot in tier t (those not already on the roster).
   slotPicker(t) {
     const s = this.state,
       ids = [...new Set(this.pool.filter(p => p.label === t).map(p => this.who(p.id)))]
@@ -1169,6 +1225,7 @@ export class DuelBets {
     );
     d.classList.add('db-char-modal');
   }
+  // HTML grid of portrait buttons for the given character shop items, each showing how many upgrades it has.
   roster(items) {
     const s = this.state;
     return `<div class="db-roster-grid">${items
@@ -1187,11 +1244,13 @@ export class DuelBets {
       })
       .join('')}</div>`;
   }
+  // Character id of a character shop item (the Ultimate Collector item maps to its stand-in id).
   charIdOf(it) {
     return it.id === 'char_uc'
       ? Number(Object.keys(M.CHAR_ITEM).find(k => M.CHAR_ITEM[k] === 'char_uc'))
       : Number(it.id.slice(5));
   }
+  // A character's page (modal): payout, spotlight, favourite, signature start, LP, relics, curses, sleeve. Buttons carry data-up=<kind>; a failed buy shakes the button.
   charSheet(cid) {
     cid = Number(cid);
     const itemId = M.CHAR_ITEM[cid] || 'char_' + cid,
@@ -1365,6 +1424,7 @@ export class DuelBets {
     const b = M.charBulk(s, cid, kind, n);
     return b.count ? b : { count: 1, cost: M.charUpCost(s, cid, kind) };
   }
+  // HTML of a character page; rows are built with row() / tipRow() and bought through charBuyInfo and M.buyCharUp.
   charSheetHTML(cid) {
     const s = this.state,
       itemId = M.CHAR_ITEM[cid] || 'char_' + cid,
@@ -1540,6 +1600,7 @@ export class DuelBets {
       return '';
     }
   }
+  // HTML of the shop rows for one tab, dearest first; each row's data-item is what the tooltip and buy handlers look up.
   shopRows(items) {
     const s = this.state;
     return (
@@ -1559,6 +1620,7 @@ export class DuelBets {
     const it = M.ITEM[id];
     return !it || it.max <= 1 || it.kind === 'opener' || M.categoryOf(id) === 'Expansion';
   }
+  // Count and total cost of a buy at the chosen amount (this.buyN, 'max' allowed); falls back to one level when none is affordable in bulk.
   buyInfo(id) {
     const s = this.state,
       n = this.single(id) ? 1 : this.buyN || 1,
@@ -1567,11 +1629,13 @@ export class DuelBets {
     const b = M.bulk(s, id, n);
     return b.count ? b : { count: 1, cost: M.price(s, id, level) };
   }
+  // Text of a buy button: the plain price at x1, else the count and the total.
   buyLabel(id) {
     const n = this.single(id) ? 1 : this.buyN || 1,
       b = this.buyInfo(id);
     return n === 1 ? M.fmt(b.cost) : `<small>×${b.count}</small> ${M.fmt(b.cost)}`;
   }
+  // Greys out unaffordable buy buttons, refreshes bulk prices and marks tabs that hold something affordable.
   paintAfford() {
     for (const b of this.el.shop.querySelectorAll('.db-buy[data-id]:not(.db-toggle)')) {
       const id = b.dataset.id,
@@ -1598,6 +1662,7 @@ export class DuelBets {
     );
     for (const t of this.el.tabs?.querySelectorAll('button') || []) t.classList.toggle('can', ok.has(t.dataset.cat));
   }
+  // Rebuilds the shop when the visible items changed, else only repaints affordability.
   refreshShop() {
     const ids = M.visibleItems(this.state)
       .map(i => i.id)
@@ -1605,6 +1670,7 @@ export class DuelBets {
     if (ids !== this.shopIds) this.renderShop();
     else this.paintAfford();
   }
+  // Uses a cheat button shown on a board (the replay's cheat kinds, e.g. heal, draw): plays its sound and applies it to the replay.
   useCheat(el) {
     const r = el.replay,
       kind = el.dataset.kind;
@@ -1628,12 +1694,14 @@ export class DuelBets {
     r.cheat(kind, el.view);
   }
   // ---- cheer bar (user, 2026-11-28): taps on the duels fill it; full, all income doubles for a while, with stage lights ----
+  // One clock step of the cheer bar; passes any bar event (full, ended) to cheerEvent.
   cheerStep(dt) {
     const s = this.state,
       ev = M.cheerTick(s, dt / 1000);
     if (ev) this.cheerEvent(ev);
     this.paintCheer();
   }
+  // A tap on a duel: adds to the cheer bar and pays applause coins; ignored during a Destiny Duel or a pending regress.
   cheerTap(e) {
     if (this.destiny || this.state.pendingRun) return;
     const coins = M.tapCoins(this.state);
@@ -1732,6 +1800,7 @@ export class DuelBets {
       o.stop(t0 + 0.25);
     } catch {}
   }
+  // A very short quiet tick per cheer tap, made in WebAudio; at most one every 55 ms, silent when sound or effects are off.
   cheerBlip() {
     const v = this.volume?.() || 0;
     if (!v || this.state.settings.fx === 'off' || document.hidden) return;
@@ -1787,6 +1856,7 @@ export class DuelBets {
       src.stop(t + c.buf.duration + 0.01);
     } catch {}
   }
+  // Visual answer to a cheer tap: flashes the bar and floats a pop up from the tap (at most every 90 ms; none in Performance mode).
   cheerFx(e) {
     if (this.perf()) return;
     const flash = this.cheerFlash || (this.cheerFlash = this.cheerEl?.querySelector('b'));
@@ -1848,6 +1918,7 @@ export class DuelBets {
       }
     }, 50);
   }
+  // Cheer bar events: 'start' turns on the frenzy look, applause and banner; anything else (the end) turns them off.
   cheerEvent(ev) {
     const sec = this.root.querySelector('.duel-bets');
     if (ev === 'start') {
@@ -1860,6 +1931,7 @@ export class DuelBets {
     }
     this.dirty = true;
   }
+  // Draws the cheer bar (fill or remaining time) and swaps the music for the cheer track while it is full, unless Cheer music is off.
   paintCheer() {
     const s = this.state,
       bar = this.cheerEl || (this.cheerEl = this.root.querySelector('.db-cheer'));
@@ -1946,6 +2018,7 @@ export class DuelBets {
     if (s.tips?.cheer || !(s.stats.bets >= 1) || !s.tierTip || this.destiny) return;
     if (this.boards.some(b => b.phase === 'play' && b.replay?.pick != null)) this.cheerTutorial();
   }
+  // The Cheering tutorial window (pages for the bar and the cheat icons); returns false when it was seen already or another tip is open.
   cheerTutorial(onClose) {
     const s = this.state;
     if (s.tips?.cheer || this.root.querySelector('.db-tier-tip')) return false;
@@ -1991,6 +2064,7 @@ export class DuelBets {
     this.root.querySelector('.duel-bets').append(el);
     return true;
   }
+  // First time each cheat icon appears: the board holds (replay.hold) and a tip explains it until the icon is tapped.
   cheatTip(kind, replay, icon) {
     if (this.state.tips?.[kind]) return false;
     const text = {
@@ -2064,6 +2138,7 @@ export class DuelBets {
       .finished.catch(() => {})
       .finally(() => pop.remove());
   }
+  // Pays money: applies the cheer multiplier, adds it, shows the coin effect and refreshes the shop.
   gain(amount, { from = null, size = 'small', label = '' } = {}) {
     if (!(amount > 0)) return;
     amount *= M.cheerMult(this.state); // cheer bar: double income
@@ -2073,6 +2148,7 @@ export class DuelBets {
     this.paintTotal();
     this.refreshShop();
   }
+  // Updates the money number (the star count too): jumps at once when asked, or when animation is off, else counts up.
   paintTotal(now = false) {
     this.paintStar();
     if (this.state.settings.infinite) {
@@ -2124,6 +2200,7 @@ export class DuelBets {
   paintStakes() {
     for (const b of this.boards || []) if (b.view) b.view.setStakes(b.stakeText());
   }
+  // Plays a board sound; the same sound is rate-limited (150 ms, 400 ms with more than 4 boards) and quieter on crowded screens.
   boardSound(path, gain = 1) {
     if (this.state.settings.fx === 'off') return;
     const many = (this.openBracket ? 9 : this.boards.length) > 4,
@@ -2133,6 +2210,7 @@ export class DuelBets {
     this.lastSfx[path] = now;
     this.sound(path, gain * (many ? 0.6 : 1));
   }
+  // Coin effect for money earned: loudness is relative to the last ~2 seconds of income; the size and look depend on effects, motion and Performance settings.
   fx(amount, from, size, label) {
     const fxOn = this.state.settings.fx,
       m = motion(),
@@ -2275,6 +2353,7 @@ export class DuelBets {
     const watching = this.boards.length || this.openBracket;
     this.timer = setTimeout(() => this.loop(), hidden ? 1000 : watching ? 100 : 250);
   }
+  // One game step (dt ms of game time): the cheer bar, the minute save, notes and cloud prompts, tips, Destiny Duel milestones, then every board and bracket.
   step(dt) {
     if (dt > 0) this.cheerStep(dt);
     // Every minute of play: save, then the cloud save (user, 2026-11-29: "make it save after every minute of runtime").
@@ -2641,12 +2720,14 @@ export class DuelBets {
       r = el.getBoundingClientRect();
     return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, w: r.width, h: r.height };
   }
+  // Positions an overlay at a spot (see spot()), limiting its width and scaling its text with --fit.
   place(el, at) {
     el.style.left = at.x + 'px';
     el.style.top = at.y + 'px';
     el.style.maxWidth = Math.max(120, at.w - 8) + 'px';
     el.style.setProperty('--fit', Math.max(0.45, Math.min(1, at.w / 520)));
   }
+  // A floating text banner, over the whole screen or over one board when `from` names it.
   banner(text, from) {
     if (!this.el) return;
     let at = null;
@@ -2678,6 +2759,7 @@ export class DuelBets {
       .finished.catch(() => {})
       .finally(() => b.remove());
   }
+  // Opens a <dialog class="db-modal"> with a title and body; clicks inside go to onClick(event, dialog); the X, the backdrop or Back closes it.
   modal(title, body, onClick) {
     const d = document.createElement('dialog');
     d.className = 'db-modal';
@@ -2785,6 +2867,7 @@ export class DuelBets {
       sec('Progress', '<button data-reset class="db-reset">Reset Shadow Betting</button>')
     );
   }
+  // The Settings window: Display, Sound, Gameplay, Cloud and Progress sections; one click handler reads every switch by its data- attribute.
   settings() {
     const s = this.state.settings;
     const d = this.modal('Settings', this.settingsBody(), (e, d) => {
@@ -2922,6 +3005,7 @@ export class DuelBets {
         }
       });
   }
+  // Sets the FPS cap (steps of 10, 30 to 120; 120 is stored as no value) and updates the number next to the slider.
   setFps(value, input = null) {
     const s = this.state.settings,
       f = Math.max(30, Math.min(120, Math.round(Number(value) / 10) * 10 || 120));
@@ -2957,6 +3041,7 @@ export class DuelBets {
       : 'Not saved to the cloud yet';
     return `<label class="db-set"><input type="checkbox" data-cloud ${st.on ? 'checked' : ''}> Save to the cloud every minute</label>${st.on ? `<p class="db-cloud">Your code: <b class="db-cloud-code" data-no-i18n>${esc(st.code)}</b> <button class="db-link" data-cloud-copy>Copy</button><br><small>${esc(st.error || when)}</small><br><small>Keep this code: it restores your progress on any device.</small></p>` : ''}<p class="db-cloud">Restore from a code<br><input class="db-cloud-in" data-cloud-in placeholder="K7QXM-4TB9R" maxlength="11" autocomplete="off" spellcheck="false" data-no-i18n> <button class="db-link" data-cloud-load>Restore</button></p><p class="db-cloud-msg" role="status"></p>`;
   }
+  // Clicks inside the Cloud save section of Settings: the on / off box and the upload / restore buttons.
   cloudClick(e, d) {
     const c = this.cloud,
       msg = d.querySelector('.db-cloud-msg');
@@ -3008,11 +3093,13 @@ export class DuelBets {
       });
     return true;
   }
+  // Closes and reopens Settings so it shows changed state.
   reopenSettings(d) {
     d.close();
     this.settings();
   }
   // ---- update notes (idle-bets-notes.js) ----
+  // The game's current language code for update notes (English if it has none).
   lang() {
     try {
       return this.language?.() || 'en';
@@ -3020,6 +3107,7 @@ export class DuelBets {
       return 'en';
     }
   }
+  // The newest note version this player has seen (localStorage N.NOTES_SEEN_KEY, owned by idle-bets-notes.js), or null.
   seenNotes() {
     try {
       return localStorage.getItem(N.NOTES_SEEN_KEY);
@@ -3041,6 +3129,7 @@ export class DuelBets {
       }
     });
   }
+  // Remembers the newest note as seen and hides the bell's dot.
   markNotesSeen(entries) {
     const v = N.newest(entries);
     if (v)
@@ -3050,6 +3139,7 @@ export class DuelBets {
     this.notesDue = null;
     this.paintBell(false);
   }
+  // Shows or hides the dot on the bell.
   paintBell(on) {
     const dot = this.root.querySelector('.db-bell .db-dot');
     if (dot) dot.hidden = !on;
@@ -3104,6 +3194,7 @@ export class DuelBets {
     }
     return order.filter(k => groups.has(k)).map(k => [k, groups.get(k)]);
   }
+  // HTML of the Deck stats table: a tier picker, a search box and sortable columns of the duels recorded so far.
   deckStatsHTML() {
     const groups = this.statsGroups();
     if (!groups.length) return '<p class="db-empty">No CPU duels recorded yet.</p>';
@@ -3128,6 +3219,7 @@ export class DuelBets {
       )
       .join('')}</tbody></table></div>`;
   }
+  // The Deck stats window; repaints keep the scroll position and the search box focus.
   deckStats() {
     const paint = () => {
       const wrap = d.querySelector('.db-stats-wrap'),
@@ -3173,6 +3265,7 @@ export class DuelBets {
     }, 10000);
     d.addEventListener('close', () => clearInterval(timer));
   }
+  // Reset Shadow Betting: throws away every board and starts from a fresh state, keeping the Infinite money debug switch.
   reset() {
     for (const b of this.boards) b.destroy();
     for (const b of this.brackets) b.destroy();
@@ -3191,6 +3284,7 @@ export class DuelBets {
     this.layout();
     this.paintDestiny();
   }
+  // The Champion bet window of a bracket: choose which of its CPUs will finish with the most wins.
   championPicker(b) {
     if (b.phase !== 'bet' || b.bet) return;
     const stake = M.championStake(this.state, b.index),
@@ -3210,6 +3304,7 @@ export class DuelBets {
       }
     );
   }
+  // Leaves Shadow Betting: saves, tears the screen down and tells the host.
   exit() {
     this.save();
     this.destroy();
@@ -3259,6 +3354,7 @@ export class DuelBets {
     this.destinyNote = { html, cls };
     this.modal('Destiny Duel', `<div class="db-result ${cls}"><b>${esc(html)}</b></div>`);
   }
+  // Back button / Escape: closes the top window, then an opened bracket, else leaves (the standalone has nowhere to go back to).
   back() {
     const d = [...this.root.querySelectorAll('.db-modal[open]')].pop();
     /* the top one: a sleeve picker over a character page */ if (d) {
@@ -3271,6 +3367,7 @@ export class DuelBets {
     }
     if (this.onExit) this.exit();
   } // the standalone has nowhere to go back to
+  // Tears everything down: refunds stakes in play, saves, stops the timers and listeners and gives back the game's frame cap and <html> classes.
   destroy() {
     // Stakes on duels still playing come back: nothing is decided while the screen is closed.
     for (const b of this.boards) b.refund();
@@ -3307,6 +3404,7 @@ export class DuelBets {
 // (+500 LP) or, rarer, a Hand (draw 1). Tapped, the duel is recorded again from the same seed with the cheat at the start of
 // your duelist's next Standby Phase, and the board carries on with that version (identical until then).
 // Exodia: the card's artwork (cropped from the card image) in a spinning, glowing frame (user, 2026-11-29).
+// Icons of the four cheat buttons shown on a board (inline SVG; Exodia uses its card art as a ring).
 const CHEAT_ICONS = {
   get exodia() {
     return `<span class="ex-ring"><span class="ex-art" style="background-image:url('${esc(assetURL('assets/cards/33396948.jpg'))}')"></span></span><i class="ex-spark s1"></i><i class="ex-spark s2"></i><i class="ex-spark s3"></i>`;
@@ -3316,12 +3414,14 @@ const CHEAT_ICONS = {
   heal: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#2ecc71" stroke="#eafff2" stroke-width="1.4" stroke-linejoin="round"/></svg>'
 };
 // Cheer tap pops (user, 2026-11-29): a little megaphone or a heart floating up from the tap.
+// The two icons (a megaphone and a heart) that float up from a cheer tap.
 const CHEER_POPS = [
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h3l9-5v14l-9-5H3z" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 14l1.5 5h2.5l-1.4-4.4" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M18 9.5q1.6 2.5 0 5M20.5 7.5q3 4.5 0 9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9-9.6C2 7.4 4.3 4.5 7.4 4.5c2 0 3.6 1.1 4.6 2.7 1-1.6 2.6-2.7 4.6-2.7 3.1 0 5.4 2.9 4.4 6.4-1.5 5-9 9.6-9 9.6z" fill="#ff4f8b" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M7 8.2c.6-1 1.6-1.5 2.6-1.4" stroke="#ffd0e2" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>'
 ];
 // Destiny Duels only (user, 2026-11-29): summons and attacks make sounds. These monsters have their own summon sound
 // (the game's assets/sfx/summon-<code>.mp3, listed in full so the standalone build ships them).
+// Sound for each of those monsters' summons: card id -> sound file.
 const SUMMON_SFX = new Map(
   [
     'assets/sfx/summon-10000000.mp3',
@@ -3379,7 +3479,9 @@ const SUMMON_SFX = new Map(
   ].map(p => [Number(p.match(/summon-(\d+)/)[1]), p])
 );
 const CHEAT_LIFE = 4000; // ms an icon stays up
+// One duel being played back on a BoardView: it follows the recorded timeline tl (schedule, frames, events) by game time and collects the money earned during it.
 class Replay {
+  // level and slot decide the payout tier and the board; pick is the seat bet on (null: not bet on); start skips into the timeline; quiet turns cheats off.
   constructor(game, tl, { level, slot, pick = null, start = 0, quiet = false }) {
     Object.assign(this, { game, tl, level, slot, pick, quiet });
     this.turnN = 0;
@@ -3401,13 +3503,16 @@ class Replay {
       if (lump > 0) game.gain(lump, { size: 'small' });
     }
   }
+  // True when the whole recorded duel has been played.
   get done() {
     return this.t >= this.sched.total;
   }
+  // The latest board snapshot at or before frame `upto`.
   lastBoard(upto) {
     for (let i = upto; i >= 0; i--) if (this.tl.frames[i]?.[1]) return this.tl.frames[i][1];
     return null;
   }
+  // Advances the duel by dt ms of game time: plays due frames on the view, pays fees and spawns cheats; waits while hold is set (8 s at most unless Infinity).
   tick(dt, view, anchor = null) {
     if (this.hold) {
       if (this.hold === Infinity || this.game.clock - this.hold < 8000) return;
@@ -3444,6 +3549,7 @@ class Replay {
       this.game.gain(v, { from: view?.root || anchor, size: 'small' });
     }
   }
+  // The final outcome (winner and reason) of the recorded duel.
   result() {
     return M.resultOf(this.tl, this.seats);
   }
@@ -3469,6 +3575,7 @@ class Replay {
       });
     return true;
   }
+  // Replaces the timeline with another recording of the same duel (Fair Fight), resetting the replay's progress counters.
   swap(tl) {
     this.tl = tl;
     this.sched = M.schedule(tl);
@@ -3487,6 +3594,7 @@ class Replay {
       this.i++;
     }
   }
+  // Now and then puts a cheat icon on the board of the duelist bet on (never for quiet replays or before the guide is done).
   maybeCheat(view, forced = null) {
     if (this.pick == null || this.quiet || this.done || this.hold) return;
     // A new player learns one thing at a time: no cheats until the first-steps guide (bet, buy) is done (itch.io feedback, 2026-11-29).
@@ -3576,6 +3684,7 @@ class Replay {
 }
 
 // ---- Destiny Duel: full screen, everything else paused, 1x speed, all-in bet for a flat 5x ----
+// Milliseconds: the intro before a Destiny Duel can be tapped, and how long its result stays on screen.
 const DESTINY_SOUND = 'assets/sfx/card-reveal.wav',
   DESTINY_INTRO = 2600,
   DESTINY_HOLD = 4500;
@@ -3583,6 +3692,7 @@ const DESTINY_SOUND = 'assets/sfx/card-reveal.wav',
 // The rules side is idle-bets-play.js (PlayDuel, promptModel); this is the screen: the Destiny board (BoardView, with its
 // animations and sounds) shows the live duel, your hand sits under it, and a bar asks what the duel needs from you. Tap a card
 // for its text and what you can do with it; usable cards glow. The CPU plays the other side with the watched duels' AI.
+// EDOPro location flags (LOCATION_DECK 1, HAND 2, MZONE 4, SZONE 8, GRAVE 16, REMOVED 32, EXTRA 64) to the words shown in the play menus.
 const PLACE_NAMES = {
   1: 'Deck',
   2: 'Hand',
@@ -3592,7 +3702,9 @@ const PLACE_NAMES = {
   32: 'Banished',
   64: 'Extra Deck'
 };
+// The screen of a Destiny Duel the player plays: hand, prompt bar and card menus over the Destiny board; the rules come from idle-bets-play.js.
 class PlayScreen {
+  // view is the Destiny board's BoardView, raw and seed describe the recorded duel to replay live.
   constructor(game, dd, { view, raw, seed }) {
     Object.assign(this, { game, dd, view, raw, seed });
     this.sel = new Set();
@@ -3614,6 +3726,7 @@ class PlayScreen {
       if (!this.dead) this.dd.watchInstead();
     });
   }
+  // Loads the duel engine (duel.js) and idle-bets-play.js lazily, then starts the live duel; stops quietly if the screen was closed meanwhile.
   async start() {
     const [{ MobileDuel }, P] = await Promise.all([import('./duel.js'), import('./idle-bets-play.js')]);
     if (this.dead) return;
@@ -3698,6 +3811,7 @@ class PlayScreen {
       this.moved ? 520 : 20
     );
   }
+  // Sends the player's answer to the engine; an illegal one only shows a toast.
   answer(response) {
     if (!this.play?.mine) return;
     this.closeMenu();
@@ -3725,12 +3839,14 @@ class PlayScreen {
     this.dd.played(this.play.result());
     return true;
   }
+  // Prompt bar while the CPU or the engine is busy.
   paintWait() {
     this.ui = null;
     this.paintHand(this.play.state);
     this.paintMarks();
     this.bar.innerHTML = `<p class="db-pl-wait">${esc(this.play.state.player === 0 ? 'Resolving…' : 'Opponent’s turn…')}</p>`;
   }
+  // Redraws hand, highlights and the prompt bar for the engine's current question (buttons, a card list to pick from or a find box).
   paint() {
     const ui = this.P.promptModel(this.play),
       s = this.play.state;
@@ -3751,6 +3867,7 @@ class PlayScreen {
     }
     this.bar.innerHTML = `${head}<div class="db-pl-btns">${ui.buttons.map((b, i) => `<button data-pl-btn="${i}" class="${/^(Yes|Battle Phase|Main Phase 2|Confirm)$/.test(b.label) ? 'go' : ''}">${b.code ? `<img alt="" src="${esc(cardSrc(b.code))}">` : ''}<span>${esc(b.label)}</span>${b.detail ? `<small>${esc(b.detail)}</small>` : ''}</button>`).join('')}</div>`;
   }
+  // Search box of long card lists: shows the first 24 labels that contain the text.
   findList(q) {
     const box = this.bar.querySelector('.db-pl-found');
     if (!box || !this.ui) return;
@@ -3760,6 +3877,7 @@ class PlayScreen {
       .map((b, i) => `<button data-pl-found="${i}" data-no-i18n>${esc(b.label)}</button>`)
       .join('');
   }
+  // Draws the player's hand; usable cards glow and picked ones are marked.
   paintHand(s) {
     const usable = this.play.usable(),
       sel = this.ui?.kind === 'select' ? this.ui.select.cards : [];
@@ -3773,6 +3891,7 @@ class PlayScreen {
       })
       .join('');
   }
+  // The board zone element for a card (controller + EDOPro location and sequence), or null.
   zoneOf(c) {
     const v = this.view.sides[c.controller];
     if (!v) return null;
@@ -3782,6 +3901,7 @@ class PlayScreen {
     if (c.location === 64) return v.extra;
     return null;
   }
+  // Marks the zones holding usable cards (can) and selected ones (pick).
   paintMarks() {
     for (const z of this.view.root.querySelectorAll('.z.can,.z.pick')) z.classList.remove('can', 'pick', 'picked');
     if (!this.ui) return;
@@ -3795,6 +3915,7 @@ class PlayScreen {
         }
       });
   }
+  // The other direction: the card (controller, location, sequence) shown in a board zone element.
   cardAt(z) {
     const p = z.classList.contains('p1') ? 1 : 0,
       s = this.play.state.players[p];
@@ -3808,6 +3929,7 @@ class PlayScreen {
       return { controller: 0, location: 64, list: this.engine.query(0, 64).filter(Boolean) };
     return null;
   }
+  // Every tap in the duel stage: prompt buttons, hand cards, zone cards and menu actions.
   tap(e) {
     if (!this.play || this.dead) return;
     const t = e.target;
@@ -3859,6 +3981,7 @@ class PlayScreen {
       if (c) this.cardTap(c);
     }
   }
+  // Picks or unpicks the i-th card of a selection prompt; a prompt for exactly one card is answered by the tap itself (except tributes).
   toggle(i) {
     const ui = this.ui;
     if (ui?.kind !== 'select') return;
@@ -3872,6 +3995,7 @@ class PlayScreen {
     else this.sel.add(i);
     this.paint();
   }
+  // A card was tapped: picks it when a selection is open, else opens its menu of usable actions.
   cardTap(c) {
     if (this.ui?.kind === 'select') {
       const k = this.ui.select.cards.findIndex(x => this.P.sameCard(x, c));
@@ -3899,6 +4023,7 @@ class PlayScreen {
     }
     this.menu(this.play.name(card.code), this.cardInfo(card), this.play.actionsFor(c), card.code);
   }
+  // HTML of a card's stats line and effect text for its menu.
   cardInfo(card) {
     const d = this.game.cards.get(card.code) || {},
       mon = /Monster/.test(d.type || '') || card.location === 4;
@@ -3907,6 +4032,7 @@ class PlayScreen {
       : `<p class="db-pl-stats">${esc(d.type || '')}</p>`;
     return `${stats}<p class="db-pl-text" data-no-i18n>${esc(d.desc || '')}</p>`;
   }
+  // Shows the card menu (picture, text, action buttons).
   menu(title, html, acts, code = 0) {
     this.closeMenu();
     this.menuActs = acts;
@@ -3916,6 +4042,7 @@ class PlayScreen {
     this.dd.stage.append(el);
     this.menuEl = el;
   }
+  // Closes the card menu.
   closeMenu() {
     this.menuEl?.remove();
     this.menuEl = null;
@@ -3930,6 +4057,7 @@ class PlayScreen {
     this.hand.remove();
     if (this.play) this.paintMarks();
   }
+  // Stops the live duel and removes the screen's elements.
   destroy() {
     this.dead = true;
     clearTimeout(this.timer);
@@ -3942,7 +4070,9 @@ class PlayScreen {
     this.bar.remove();
   }
 }
+// The Destiny Duel screen: a full-screen, everything-else-paused duel at 1x speed with an all-in bet paying a flat 5x; its phases are load / choose / intro / play / result.
 class DestinyDuel {
+  // k is the milestone number that triggered it (game.state.destiny); an unfinished one is marked in state.destinyOpen and refunded on the next start.
   constructor(game, k) {
     Object.assign(this, { game, k });
     const s = game.state;
@@ -3990,6 +4120,7 @@ class DestinyDuel {
       })
       .catch(() => this.close());
   }
+  // The duelist picking window of the first Destiny Duels (one duelist of the next roster tier joins the roster if the duel is won).
   paintChoose() {
     const g = this.game,
       t = this.pickTier,
@@ -4036,6 +4167,7 @@ class DestinyDuel {
         .catch(() => this.close());
     };
   }
+  // Intro: the two duelists; with a chosen duelist the bet is placed at once, else tap one after DESTINY_INTRO.
   paintIntro() {
     const g = this.game,
       seats = this.tl.seats.map(x => g.seatOf(x));
@@ -4071,6 +4203,7 @@ class DestinyDuel {
         this.bet(Number(b.dataset.seat));
     };
   }
+  // Places the all-in bet: takes every coin as stake, then auto-plays, hands over to the game's Free Duel screen, or starts the live PlayScreen.
   bet(seat) {
     const g = this.game,
       s = g.state;
@@ -4157,6 +4290,7 @@ class DestinyDuel {
       () => this.autoShow(this.tl, seat)
     );
   }
+  // Shows a recorded duel on the board at 1x (auto-play); pick is the seat bet on.
   autoShow(tl, pick) {
     if (this.dead || this.phase !== 'play') return false;
     const g = this.game;
@@ -4187,11 +4321,13 @@ class DestinyDuel {
     this.view.seats(this.replay.seats, this.pick);
     this.view.duelStart(0);
   }
+  // Called by the live PlayScreen with the finished duel's result.
   played(result) {
     if (this.phase !== 'play') return;
     this.playResult = result;
     this.finish();
   }
+  // One game step of the Destiny Duel: the intro timer, then the replay, then the result hold.
   tick(dt) {
     this.t += dt;
     if (this.phase === 'intro' && this.chosen != null)
@@ -4207,6 +4343,7 @@ class DestinyDuel {
       if (this.hold <= 0) this.close();
     }
   }
+  // Settles the bet: a win pays stake x M.DESTINY_PAYOUT, a loss pays nothing, no winner returns the stake; shows the result and counts the duel as played.
   finish() {
     const g = this.game,
       s = g.state,
@@ -4246,6 +4383,7 @@ class DestinyDuel {
     g.paintTotal(true);
     g.refreshShop();
   }
+  // Closes the screen; an unfinished duel (state.destinyOpen) gets its stake and milestone back.
   close() {
     const s = this.game.state,
       o = s.destinyOpen;
@@ -4271,6 +4409,7 @@ class DestinyDuel {
 // Board colours (idle-bets.css .db-board[data-slot]): a live duel's crosstable cells use its board's colour.
 const SLOT_HUES = [200, 280, 140, 20, 330, 50, 175, 240, 0];
 const CARD_BACK = 'assets/card-back.jpg',
+  // EDOPro phase flags (PHASE_DRAW 1, STANDBY 2, MAIN1 4, BATTLE 8, MAIN2 256, END 512) and the short labels shown.
   PHASES = [
     [1, 'DP'],
     [2, 'SP'],
@@ -4279,11 +4418,15 @@ const CARD_BACK = 'assets/card-back.jpg',
     [256, 'MP2'],
     [512, 'EP']
   ];
+// Thumbnail and full-size card art URLs by card id.
 const cardSrc = code => assetURL('assets/cards-thumb/' + code + '.jpg'),
   cardFull = code => assetURL('assets/cards/' + code + '.jpg');
+// The pointing hand (inline SVG, 48x56, fingertip at 19,4) of the first-time guide.
 const GUIDE_HAND =
   '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4c2.8 0 5 2.2 5 5v15.5l1.6-.4c2.7-.6 5 .6 5.9 2.7l1.3-.3c2.6-.6 5 .7 5.8 3l1.1-.2c3-.6 5.8 1.6 5.8 4.7V44c0 5-4 9-9 9H26.5c-3 0-5.8-1.4-7.6-3.8L7.3 34.1c-1.6-2.1-1.2-5.1 1-6.6 2-1.4 4.7-1.1 6.3.7L14 29V9c0-2.8 2.2-5 5-5z" fill="#ffffff" stroke="#1d1405" stroke-width="3" stroke-linejoin="round"/><path d="M24 25v10M31 27v8M38 30v6" stroke="#1d1405" stroke-width="2.5" stroke-linecap="round"/></svg>';
+// The duel board shown by a Board, a bracket slot or a Destiny Duel: builds the DOM once, then frame() only updates sources, classes and text.
 class BoardView {
+  // slot picks the board colour (SLOT_HUES, slot 9 is the Destiny Duel).
   constructor(game, parent, { title, stakes, slot = 1 }) {
     this.game = game;
     this.destinyView = slot === 9;
@@ -4351,6 +4494,7 @@ class BoardView {
     const g = this.game;
     return this.destinyView || (!g.openBracket && g.boards.length === 1);
   }
+  // A short toast message on the field (1.6 s).
   toast(text) {
     const t = document.createElement('div');
     t.className = 'db-cheat-toast';
@@ -4358,10 +4502,12 @@ class BoardView {
     (this.field || this.root).append(t);
     setTimeout(() => t.remove(), 1600);
   }
+  // Sets the board header's stake text, only when it changed.
   setStakes(text) {
     const el = this.root.querySelector('.db-stakes');
     if (el.textContent !== text) el.textContent = text;
   }
+  // Same with HTML, compared through data-html so an unchanged header is not rebuilt.
   setStakesHTML(html) {
     const el = this.root.querySelector('.db-stakes');
     if (el.dataset.html !== html) {
@@ -4407,6 +4553,7 @@ class BoardView {
     v.last = null;
     if (repaint && row) this.row(p, row);
   }
+  // Gives each side its duelist (portrait, name, sleeve) and marks the one bet on.
   seats(seats, pick = null) {
     seats.forEach((s, p) => {
       const v = this.sides[p],
@@ -4419,6 +4566,7 @@ class BoardView {
       v.who.classList.toggle('picked', pick === p);
     });
   }
+  // Empties both sides: LP back to 8000, no cards in hand or zones.
   clear() {
     for (const v of this.sides) {
       v.last = null;
@@ -4440,6 +4588,7 @@ class BoardView {
     this.phase(0);
     this.field.classList.remove('playing');
   }
+  // Shows one frame of the recording: the board snapshot first, then each event of it with its animation, sound and effect (effects follow lvl()).
   frame(board, events, replay) {
     this.field.classList.add('playing');
     if (board) board.forEach((row, p) => this.row(p, row));
@@ -4532,6 +4681,7 @@ class BoardView {
       }
     }
   }
+  // Draws one side's snapshot row: LP, hand, zones, piles; only what differs from the last row is touched.
   row(p, row) {
     const v = this.sides[p],
       last = v.last;
@@ -4590,6 +4740,7 @@ class BoardView {
   lvl() {
     return this.game.perf?.() ? 0 : this.base();
   } // Performance mode: no decorative effect at all
+  // Effect level from settings and motion: 0 none, 1 light, 2 full (also 1 when the screen is crowded).
   base() {
     const fx = this.game.state.settings.fx,
       m = motion();
@@ -4600,18 +4751,21 @@ class BoardView {
   essential() {
     return this.game.perf?.() ? this.base() : 0;
   }
+  // Runs a Web Animation on a temporary element and removes the element when it ends or is cancelled.
   play(el, frames, opt) {
     return el
       .animate(frames, opt)
       .finished.catch(() => {})
       .finally(() => el.remove());
   }
+  // Creates a temporary effect element inside the field (or another parent) with the given class.
   temp(cls, parent = this.field, tag = 'i') {
     const el = document.createElement(tag);
     el.className = cls;
     parent.append(el);
     return el;
   }
+  // Shakes the whole board by px pixels (full effects only).
   shake(px) {
     if (this.lvl() < 2 || !px) return;
     this.mat.animate(
@@ -4753,6 +4907,7 @@ class BoardView {
     el.style.background = `radial-gradient(ellipse at ${p === 1 ? '100%' : p === 0 ? '0%' : '50%'} 50%,${color},transparent 72%)`;
     this.play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
   }
+  // A coloured ring that spreads from a zone (full effects only).
   ring(z, color) {
     if (this.lvl() < 2 || !z) return;
     const r = this.temp('db-ring', z);
@@ -4876,6 +5031,7 @@ class BoardView {
       .finished.catch(() => {})
       .finally(done);
   }
+  // Marks the winner's half as won and the loser's as lost.
   ending(winner) {
     this.sides.forEach((v, p) => {
       v.who.classList.toggle('won', winner === p);
@@ -4892,6 +5048,7 @@ class BoardView {
       `<div class="db-bet">${seats.map((s, p) => `<button class="db-pick s${p}" ${attrs(p)} ${afford ? '' : 'disabled'}><span><b>${esc(s.name)}</b>${this.game.tierChip(s.label)}</span></button>`).join('')}<span class="db-vs">VS</span><div class="db-place">${esc(place)}</div></div>`
     );
   }
+  // Puts HTML in the board's overlay (the bet prompt, the waiting spinner ...) and switches the betting look on or off.
   show(html) {
     this.overlay.innerHTML = html;
     this.overlay.classList.toggle('on', !!html);
@@ -4899,6 +5056,7 @@ class BoardView {
     this.root.classList.toggle('betting', betting);
     if (!betting) this.root.classList.remove('poor');
   }
+  // Removes the board from the page.
   remove() {
     this.root.remove();
   }
@@ -4910,7 +5068,9 @@ const winText = (stake, [lo, hi = lo]) =>
     ? `Bet ${M.fmt(stake)} · win ${M.fmt(lo)}`
     : `Bet ${M.fmt(stake)} · win ${M.fmt(lo)}–${M.fmt(hi)}`;
 // A board before brackets: wait for a duel, take a bet, play it, pay, repeat.
+// One of the numbered boards of the first screen: cycles load (fetch a recording) -> bet -> play -> result and pays the bet.
 class Board {
+  // slot is the board number; it also decides the stake and payout level (M.LEAGUES).
   constructor(game, slot) {
     Object.assign(this, { game, slot });
     this.level = slot;
@@ -4933,6 +5093,7 @@ class Board {
         : M.winRange(g.state, seats, this.level, this.slot)
     );
   }
+  // Builds this board's view inside the boards grid.
   attach(grid) {
     this.view = new BoardView(this.game, grid, {
       title: `Board ${this.slot} · ${M.LEAGUES[this.slot - 1]}`,
@@ -4941,10 +5102,12 @@ class Board {
     });
     this.paint();
   }
+  // Takes the view off the page (the duel carries on in memory).
   detach() {
     this.view?.remove();
     this.view = null;
   }
+  // Asks the duel supply for the next recording and keeps it in this.next until the board needs it.
   fetch() {
     this.phase = 'load';
     this.game.supply
@@ -4960,6 +5123,7 @@ class Board {
         if (!this.dead) setTimeout(() => this.fetch(), 3000);
       });
   }
+  // Draws the board for its phase: the waiting spinner, the two bet buttons, the live duel or the result.
   paint() {
     const v = this.view;
     if (!v) return;
@@ -4994,6 +5158,7 @@ class Board {
   secondsLeft() {
     return Math.max(0, Math.ceil((AUTO_START - (this.game.clock - (this.betSince ?? this.game.clock))) / 1000));
   }
+  // Places the bet (seat 0 or 1) or skips it (null); auto marks an Auto Bet. Does nothing if the stake cannot be paid.
   bet(seat, auto = false) {
     if (this.phase !== 'bet') return;
     const stake = seat == null ? 0 : M.boardStake(this.level);
@@ -5023,6 +5188,7 @@ class Board {
     this.view?.duelStart(seat);
     this.game.boardSound(auto ? 'assets/sfx/deck-select.wav' : 'assets/sfx/shop-select.wav', auto ? 0.35 : 0.7);
   }
+  // One game step: auto-bets when the bet window is over, plays the replay, then holds the result before the next duel.
   tick(dt) {
     if (this.phase === 'bet') {
       if (this.game.clock - (this.betSince ?? this.game.clock) >= AUTO_START) {
@@ -5067,6 +5233,7 @@ class Board {
       }
     }
   }
+  // Duel over: pays the winnings (with the tier bonus and earned fees), counts stats and statistics, shows the result.
   finish() {
     const g = this.game,
       s = g.state,
@@ -5093,12 +5260,14 @@ class Board {
     g.payParts(pay, this.view?.root);
     g.dirty = true;
   }
+  // Gives the stake back for a duel still playing (when the screen closes or the page hides).
   refund() {
     if (this.phase === 'play' && this.stake) {
       if (!this.game.state.settings.infinite) this.game.state.coins += this.stake;
       this.stake = 0;
     }
   }
+  // Releases the recordings and removes the view.
   destroy() {
     this.dead = true;
     this.game.supply.release(this.replay?.tl);
@@ -5157,11 +5326,14 @@ DuelBets.prototype.payParts = function (pay, from) {
 
 // The bracket's standings: all 9 CPUs ranked by wins (damage dealt breaks ties). After each duel the rows glide
 // to their new places (FLIP: measure, reorder, animate the difference) and the winner/loser rows flash.
+// The round-robin table of a bracket: one row per CPU, ordered by wins then damage, animated as results come in.
 class Standings {
+  // compact is the small version shown inside the bracket tile.
   constructor(bracket, el, compact) {
     Object.assign(this, { bracket, el, compact });
     this.build();
   }
+  // Builds one row per roster CPU.
   build() {
     const b = this.bracket,
       g = b.game;
@@ -5177,6 +5349,7 @@ class Standings {
     this.el.append(...this.rows);
     this.update(null, null, false);
   }
+  // Reorders the rows by M.standings, flashing the winner and loser of the duel just settled (animated unless effects are off).
   update(win = null, lose = null, animate = true) {
     const b = this.bracket,
       order = M.standings(b.wins, b.dmg),
@@ -5214,6 +5387,7 @@ class Standings {
         easing: 'ease-out'
       });
   }
+  // Highlights the champion's row at the end of a bracket.
   crown(i) {
     this.update();
     const r = this.rows[i];
@@ -5227,9 +5401,12 @@ class Standings {
 // Its 9 boards never wait for each other: as soon as a duel ends (and its result has shown), that board takes the
 // next unplayed pairing, so a CPU may be in several duels at once. When all 36 are played, most wins is champion.
 // It waits at the start for your champion bet (or Auto Champion Bet, or "Start without a bet").
+// SLOT_HOLD: ms a finished bracket duel's result stays before its board takes the next pairing. pairKey names a pairing, e.g. "2-7".
 const SLOT_HOLD = 1200,
   pairKey = p => p[0] + '-' + p[1];
+// A bracket: the 9 CPUs, the 36 pairings still to play, the nine slots (boards) running them, the standings and the champion bet.
 class Bracket {
+  // index is the bracket number (1 to 9); saved is the stored state of an unfinished bracket (state.brackets_saved) to resume.
   constructor(game, index, saved) {
     Object.assign(this, { game, index });
     this.slots = Array(9).fill(null);
@@ -5259,11 +5436,13 @@ class Bracket {
       this.left = started || this.bet ? 0 : BET_WINDOW;
     } else this.fresh();
   }
+  // Every pairing of the round robin, round by round (M.roundPairs), as the queue of duels to play.
   allPairs() {
     const out = [];
     for (let r = 0; r < M.BRACKET_ROUNDS; r++) out.push(...M.roundPairs(r, Math.random));
     return out;
   }
+  // Draws a new roster of M.ROSTER_SIZE CPUs (weighted by character upgrades), clears wins, losses, damage, results and the bet, and refills the queue.
   fresh() {
     this.roster = M.pickRoster(
       this.game.pool,
@@ -5304,6 +5483,7 @@ class Bracket {
       started: this.phase === 'live'
     };
   }
+  // The payout level of a slot of this bracket.
   level(slot) {
     return M.slotLevel(slot, this.index);
   }
@@ -5316,6 +5496,7 @@ class Bracket {
     if (!ff && !cs) return null;
     return { pick: ff ? (d?.pick ?? null) : null, champion: cs ? (this.roster[this.bet.pick]?.id ?? null) : null };
   }
+  // Applies Fair Fight / Champion's Stage to a duel: swaps in a recording made with the chosen upgrades left out.
   fairPlay(d) {
     const ctx = this.fairCtx(d);
     if (ctx && d?.replay)
@@ -5323,12 +5504,15 @@ class Bracket {
         if (this.slots.includes(d) && !d.done) this.paintDuel(d);
       });
   }
+  // Number of pairings already settled.
   played() {
     return Object.keys(this.results).length;
   }
+  // Number of pairings in a whole bracket: 36 for 9 CPUs.
   total() {
     return (M.ROSTER_SIZE * (M.ROSTER_SIZE - 1)) / 2;
   }
+  // How far a duel is (0 to 1), from its replay, or from its estimate while the recording is still being made.
   progress(d) {
     return !d
       ? 0
@@ -5398,6 +5582,7 @@ class Bracket {
       } else this.paintTile();
     }
   }
+  // Starts the next queued pairing on slot i (index) and requests its recording; a rough estimate (d.model) can play meanwhile.
   startSlot(i) {
     const pair = this.queue.shift(),
       d = {
@@ -5464,6 +5649,7 @@ class Bracket {
       sample
     };
   }
+  // Asks the supply to record the duel of slot d; the replay takes over from the estimate's position when it arrives, or falls back to the estimate if recording fails.
   request(d) {
     if (d.replay || d.asked || d.done) return;
     d.asked = true;
@@ -5499,9 +5685,11 @@ class Bracket {
       !!d && this.phase === 'live' && !d.done && d.pick == null && (d.replay || d.model) && this.progress(d) < 0.25
     );
   }
+  // The duels of this bracket that can still be bet on and that the player can afford.
   openBets() {
     return this.slots.filter(d => this.bettable(d) && M.canAfford(this.game.state, M.boardStake(this.level(d.slot))));
   }
+  // Bets on a slot's duel (seat 0 or 1) at the board stake.
   betDuel(i, seat) {
     const d = this.slots[i];
     if (!this.bettable(d)) return;
@@ -5532,6 +5720,7 @@ class Bracket {
     }
     return this.betChampion(pick);
   }
+  // Places the champion bet on roster index i. Returns false when it is too late or too expensive.
   betChampion(i) {
     if (this.phase !== 'bet' || this.bet) return false;
     const stake = M.championStake(this.game.state, this.index);
@@ -5546,6 +5735,7 @@ class Bracket {
     this.paintAll();
     return true;
   }
+  // Settles a duel that was only an estimate (no recording came back), using fees of a comparable recorded duel.
   settleModel(d) {
     const m = d.model,
       sample = m.sample,
@@ -5570,6 +5760,7 @@ class Bracket {
     }
     this.settle(d, r, null, dmg, fees);
   }
+  // Records a finished duel: wins, damage, payout of a single-duel bet, standings; ends the bracket after the last pairing.
   settle(d, r, replay, damage, fees = replay?.earned || 0) {
     d.done = true;
     d.winner = r.winner;
@@ -5611,6 +5802,7 @@ class Bracket {
     }
     this.game.dirty = true;
   }
+  // Bracket over: the champion is the first of the standings; pays the champion bet and shows the crown.
   finish() {
     const order = M.standings(this.wins, this.dmg),
       champ = order[0],
@@ -5649,6 +5841,7 @@ class Bracket {
         ? `Winner: ${this.game.seatOf(this.roster[this.champion]).name}`
         : `${this.played()} / ${this.total()} duels`;
   }
+  // Text of the champion bet line shown in the bracket's tile and head.
   betHTML() {
     const g = this.game,
       s = g.state,
@@ -5668,6 +5861,7 @@ class Bracket {
       ok = M.canAfford(s, stake);
     return `<span class="db-champ-prompt"><span class="db-champ-btn" data-db="champion" data-b="${this.index}"><small>Bet on the champion</small><b>${M.fmt(stake)}</b><em>pays ${M.fmt(M.championPayout(s, this.index))}</em></span>${ok ? '' : `<span class="db-champ-skip" data-db="skip-champion" data-b="${this.index}">Start without a bet</span>`}</span>`;
   }
+  // Draws the champion-bet prompt (or a one-line status) in a host element.
   paintPrompt(host) {
     if (!host) return;
     const html = this.promptHTML(host);
@@ -5705,6 +5899,7 @@ class Bracket {
   cellFor(d) {
     return this.cells?.get(d.pair[0] + '-' + d.pair[1]) || this.tile || null;
   }
+  // Colours the crosstable cells: played pairings show their result, live ones the colour of their board.
   paintFields() {
     if (!this.cells) return;
     const live = new Map();
@@ -5731,6 +5926,7 @@ class Bracket {
       h.classList.toggle('mine', mine === i);
     }
   }
+  // Updates the bracket's tile: status, progress bar and bet line.
   paintTile() {
     const t = this.tile;
     if (!t?.isConnected) return;
@@ -5745,6 +5941,7 @@ class Bracket {
     this.paintPrompt(t);
     this.paintFields();
   }
+  // Opens the bracket in the stage: header, standings and its 9 boards.
   show(stage) {
     this.hideViews();
     stage.innerHTML = `<div class="db-bk-head"><button data-db="close-bracket">‹ Brackets</button><button class="db-burger" data-db="toggle-standings" aria-label="Standings" aria-expanded="${!!this.game.sideOpen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><span class="db-bk-info"></span></div><div class="db-bk-open ${this.game.sideOpen ? 'side-open' : ''}"><aside class="db-bk-side"><div class="db-bk-table"></div></aside><div class="db-grid n9"></div></div>`;
@@ -5764,16 +5961,19 @@ class Bracket {
     this.prefetch();
     this.paintAll();
   }
+  // Removes the nine boards' views.
   hideViews() {
     for (const v of this.views || []) v.remove();
     this.views = null;
     for (const d of this.slots) if (d) d.view = null;
   }
+  // Leaves the bracket view (duels keep running in memory).
   hide() {
     this.hideViews();
     this.head = null;
     this.table = null;
   }
+  // Repaints the tile, or everything of an opened bracket.
   paintAll() {
     if (this.game.openBracket !== this) {
       this.paintTile();
@@ -5782,6 +5982,7 @@ class Bracket {
     this.views?.forEach((v, i) => this.paintDuel(this.slots[i], v));
     this.paintHead();
   }
+  // Repaints the opened bracket's header line.
   paintHead() {
     if (!this.head) return;
     const html = `<b>${esc(M.bracketName(this.index))}</b> · ${esc(this.tileStatus())}${this.bet ? ` · Your pick: ${esc(this.game.seatOf(this.roster[this.bet.pick]).name)}` : ''} · Champion bet ${M.fmt(M.championStake(this.game.state, this.index))}, pays ${M.fmt(M.championPayout(this.game.state, this.index))}`;
@@ -5810,6 +6011,7 @@ class Bracket {
         : esc(winText(M.boardStake(level), win));
     v.setStakesHTML(html);
   }
+  // Draws one duel of the bracket on its board view: empty, bet buttons, playing or result.
   paintDuel(d, v = d?.view) {
     if (!v) return;
     if (!d) {
@@ -5834,6 +6036,7 @@ class Bracket {
     v.seats(seats, d.pick);
     v.show('<span class="db-pending"><span class="db-spinner"></span></span>');
   }
+  // Gives back the stakes of duels still in play.
   refund() {
     const s = this.game.state;
     for (const d of this.slots)
@@ -5843,6 +6046,7 @@ class Bracket {
         d.pick = null;
       }
   }
+  // Stops the bracket and removes its views.
   destroy() {
     this.dead = true;
     this.hideViews();

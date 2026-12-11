@@ -4,17 +4,21 @@
 //   strings (comma-separated text), json (any JSON), list (array of objects: fields), map (object of objects keyed by
 //   the user: fields, keyLabel), block (an effect block {k, ...parameters}: options = block list), custom (render fn),
 //   section (a heading), code (a code file of the mod, see codeField), asset (a picture or sound, see assetField).
-// Empty values are removed, so exported mods hold only what the maker set.
+// Empty values are removed, so exported mods hold only what the maker set. Field keys are the key names of the mod
+// file being edited (mod.json, relics.json...), so renaming one changes what the game reads; keys starting with '_' are
+// not file fields (custom fields that draw themselves or notes). Used by almost every other Mod Maker file.
 import { project } from './store.js';
 import { icon } from './icons.js';
 import { toast, ask } from './ui.js';
 import { assetURL, addAsset, removeAsset, extOf, isImage, isAudio, squareImage } from './assets.js';
 
+// Escapes text for use inside an HTML string.
 export const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// Tiny DOM helper used by every Mod Maker file (re-exported below): props 'class', 'text' (textContent), 'onclick' etc. (event listeners) or attributes; false/null/undefined attributes are left off; children may be nested arrays and nulls.
 const el = (tag, props = {}, ...children) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -27,13 +31,16 @@ const el = (tag, props = {}, ...children) => {
   return e;
 };
 export { el };
+// A small icon-only button with a title (also its aria-label).
 const iconButton = (name, title, onclick, cls = '') =>
   el('button', { type: 'button', class: 'icon-button ' + cls, title, 'aria-label': title, onclick }, icon(name));
 
+// Callback run after every edit; app.js sets it with onChange() to mark the project dirty and save it.
 let changed = () => {};
 export function onChange(fn) {
   changed = fn;
 }
+// Writes value into obj[key], or deletes the key when it is empty ('', null, [], undefined), so the exported mod files hold only what the maker set.
 const clean = (obj, key, value) => {
   if (value === '' || value === undefined || value === null || (Array.isArray(value) && !value.length)) delete obj[key];
   else obj[key] = value;
@@ -59,15 +66,18 @@ const optionEls = opts => {
   }
   return out;
 };
+// Select/chips options: a fixed array, or a function of the object being edited.
 const optionsOf = (spec, obj) => (typeof spec.options === 'function' ? spec.options(obj) : spec.options) || [];
 
 // Which list items are open, kept across re-renders (a re-render must not fold what the maker is editing).
 const openState = new WeakMap();
 let revealed = null;
+// Opens a list item and scrolls to it on the next render (used after adding or jumping to an item).
 export function reveal(item) {
   openState.set(item, true);
   revealed = item;
 }
+// Search box text of each list, so a re-render keeps the filter.
 const queries = new Map();
 // A stable object per (object, field), so a code box's open state is not its owner's.
 const subs = new WeakMap();
@@ -76,6 +86,7 @@ const sub = (obj, key) => {
   if (!m) subs.set(obj, (m = {}));
   return (m[key] ??= {});
 };
+// Field types drawn across the whole form width.
 const WIDE = new Set(['textarea', 'json', 'list', 'map', 'block', 'custom', 'code', 'asset', 'section']);
 
 // Renders the fields of `obj` into a new element. rerender() rebuilds the whole form (after a structural change).
@@ -90,6 +101,7 @@ export function form(fields, obj, rerender) {
   return box;
 }
 
+// Draws one field. Placeholder and hint may be functions of obj. spec.after(obj, oldValue) runs after a change commits (e.g. renaming an id so its files move too).
 function field(spec, obj, rerender) {
   if (typeof spec.placeholder === 'function' || typeof spec.hint === 'function')
     spec = {
@@ -301,6 +313,7 @@ function field(spec, obj, rerender) {
 }
 
 // The top of a list or map: its title, a search box when it is long, fold/unfold all.
+// The top of a list or map: its title, a search box when it is long, fold/unfold all.
 function listHead(spec, count, rows) {
   const head = el(
     'div',
@@ -337,6 +350,7 @@ function listHead(spec, count, rows) {
     );
   return head;
 }
+// The picture (spec.thumb) or icon shown on a list item's collapsed row.
 const summaryThumb = (spec, item) => {
   const url = spec.thumb?.(item);
   return url
@@ -345,6 +359,7 @@ const summaryThumb = (spec, item) => {
       ? icon(typeof spec.itemIcon === 'function' ? spec.itemIcon(item) : spec.itemIcon, 'thumb-icon')
       : null;
 };
+// Restores a row's open/closed state and, for a revealed item, opens, scrolls to and flashes it.
 function openRow(row, item, fallback) {
   // Map rows whose value is plain text (a track id, a translation) cannot be WeakMap keys: their fold state is not kept.
   const keyed = item !== null && (typeof item === 'object' || typeof item === 'function');
@@ -463,6 +478,7 @@ function list(spec, obj, rerender, hint) {
   return wrap;
 }
 
+// A JSON object keyed by names the maker picks or types (spec.keyLabel / keyOptions). Keys starting with '_' are skipped: they are notes kept in the file, not entries.
 function map(spec, obj, rerender, hint) {
   const entries = obj[spec.key] || {},
     keys = Object.keys(entries).filter(k => !k.startsWith('_')),
@@ -627,6 +643,7 @@ function map(spec, obj, rerender, hint) {
 }
 
 // One effect block: the block select, its text, and its parameters as JSON.
+// One effect block {k, ...params}: choose the block (its example values are copied in), and edit its other settings as JSON.
 function block(spec, obj, rerender) {
   const wrap = el('div', { class: 'field block-field' }),
     blocks = optionsOf(spec, obj),
@@ -671,6 +688,7 @@ export function fill(text, params) {
 }
 
 // ---- Code ------------------------------------------------------------------------------------------------------------
+// Code file extension -> language name shown on code boxes.
 export const LANG = {
   lua: 'Lua',
   js: 'JavaScript',
@@ -680,6 +698,7 @@ export const LANG = {
   txt: 'Text',
   md: 'Text'
 };
+// True for code files of a mod (they make players confirm trust when installing).
 export const isCode = path => /\.(js|mjs|py|lua)$/i.test(path || '');
 // A text box for one code file of the mod (project.text[path]): paste, open a file, copy, the example, delete.
 export function codeEditor(path, { template = '', onDelete = null, rows = null } = {}) {

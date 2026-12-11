@@ -1,3 +1,17 @@
+// Ultimate Collector and Draft Duel rooms. CollectorRegistry is the Durable Object 'collectors-v1' (binding COLLECTOR); DraftRegistry (subclass,
+// bottom of the file, object 'draft-v1', binding DRAFT, draftMode=true) is a separate instance so draft identities never enter Collector pools.
+// worker.mjs routes POST /v2/collector/<op> and /v2/draft/<op> here (the op is the last path segment); the WebSocket /v3/collector/hub and
+// /v3/draft/hub also arrive here (connectHub) and are passed on to the room's MatchHub (hub.mjs). Clients: android/web collector-ui.js, draft-ui.js,
+// quick-match.js. Rules shared with the clients are in android/web/collector-rules.js; card data in collector-cards.json, packs in draft-pool.mjs.
+// Request body (JSON, max 1,000,000 bytes): {id, token, ...}; id is the player's id (1-64 characters of A-Z a-z 0-9 _ -) and token (40+ characters) the
+// secret that proves it, set on 'register' and compared on every later call ('Invalid Collector credentials.' otherwise). Optional: version (game
+// version, rooms only pair equal versions), net:3 (the client uses the room hub; older ones poll), draft (client protocol, see draftProtocol), sleeve.
+// Operations: register {duelist}; rooms {version, watch?}; watch {code}; fallen; leaderboard; delete; deck {deck}; host {listed?, name?, noRelics?,
+// starterRelics?, size?}; join {code, watch?}; leave; open-ready, ready, move {from, to} (2v2 lobby), pick, continue (Draft loop); response, clock, result,
+// surrender, emote (duels not on the hub); side, unready, first, next (between duels); prizes {indices}. Any other op just returns the player's state.
+// Answer: {record, seat, room, now} (record = the player without token) or {error} with status 400. Storage rows (live data, names must stay):
+// 'collector:<players|rooms>:<id>:<n>' text chunks of 30,000 characters, '...:meta' {count}, 'collector:timing:<code>' (clock fields kept apart
+// because they change often), 'draftprune:budget'. Writes are saved only when the text changed, to spare the daily row allowance.
 import {
   draftPool,
   draftOffer,
@@ -29,6 +43,7 @@ import { cleanRoomName, LIST_LIMIT, parsePlace, estimatePing, ROOM_AWAY_HIDE } f
 const DRAFT_RELIC_KEYS = new Set(DRAFT_RELICS);
 // Draft relics whose "When acquired, add ... to your card pool" happens at the Draft Screen pick (draftOp 'pick').
 const RELIC_POOL_CARDS = { final_hour: cards.filter(c => c.name === 'Final Countdown').map(c => c.id) };
+// Room tool support: true for game versions 0.2.37 and later, which understand admin events (see room-admin.js).
 const adminClients = version => {
   const [a, b, c] = String(version || '0')
     .split('.')
@@ -73,6 +88,7 @@ export function sleeveOf(s) {
       : null;
   return null;
 }
+// PRUNE_KEY holds the day's count of rows deleted by prune(); PRUNE_DAILY caps those deletes per UTC day.
 const PRUNE_KEY = 'draftprune:budget',
   PRUNE_DAILY = 20000;
 // Spectating (user, 2026-12-07: "Joining full rooms automatically makes you a spectator"). A room that is full or already
@@ -86,8 +102,10 @@ const watchable = r => !!r && r.phase !== 'complete' && !r.cancelled && !!r.hub;
 // moment it is made until a player's first hub connect, and again whenever every seat has left. The list skips rooms
 // away for ROOM_AWAY_HIDE (90 s, registry.mjs); any player's hub connect clears it and lists the room again. Nothing
 // else changes: the room, its seats and joins with the code stay as they were. `away` rides in the small timing row.
+// Room fields that change every few seconds; saved in their own small row 'collector:timing:<code>' instead of rewriting the whole room.
 const TIMING = ['seen', 'charged', 'disconnectLeft', 'turnLeft', 'clockAt', 'away'];
 const deadRoom = (r, now) => !!r.hub && !!r.away && now - r.away >= ROOM_AWAY_HIDE;
+// The only room fields a spectator is shown (watchRoom); no tokens, pools or other private data.
 const WATCH_FIELDS = [
   'code',
   'phase',
@@ -113,6 +131,7 @@ const WATCH_FIELDS = [
   'listed',
   'name'
 ];
+// One instance keeps all players and rooms in memory (this.data = {players, rooms}); the requests are queued through this.tail.
 export class CollectorRegistry {
   constructor(ctx, env) {
     this.validate = validateDeck;
@@ -167,6 +186,7 @@ export class CollectorRegistry {
       delete this.data.players[id];
     }
   }
+  // Writes only what changed since the last save (the cache holds the last stored text per row) and deletes rows of pruned rooms within the daily budget.
   async persist() {
     this.prune();
     const timingChanges = [];
@@ -234,6 +254,7 @@ export class CollectorRegistry {
       this.alarmAt = at;
     }
   }
+  // Ends a Collector match: the loser's Collector is eliminated and its deck becomes a 'fallen' entry; the winner gets a win and the loser's cards as prizes.
   finish(room, loser, reason) {
     if (room.phase === 'complete') return;
     room.phase = 'complete';
@@ -269,6 +290,7 @@ export class CollectorRegistry {
       }))
     });
   }
+  // One duel of a best-of-three ended (winner 0, 1 or 2 = draw); two wins end the match, otherwise the room goes to siding.
   finishDuel(room, winner, reason) {
     if (room.phase !== 'duel') return;
     room.games ??= [];
@@ -283,6 +305,7 @@ export class CollectorRegistry {
     }
     room.votes = {};
   }
+  // Polling rooms (no hub): charges the disconnect allowance (300000 ms) and the turn clock (180000 ms) from how long each seat has been silent. 15 s of silence is the grace.
   tick(room, now = Date.now()) {
     if (room.hub || room.phase === 'complete' || room.players.length !== 2) return;
     room.disconnectLeft ??= [300000, 300000];
@@ -311,6 +334,7 @@ export class CollectorRegistry {
       else this.finishDuel(room, 1 - seat, 'Turn timer expired');
     }
   }
+  // Both players ran out of disconnect allowance: nobody wins and both Collectors are eliminated.
   expireBoth(room, now = Date.now()) {
     room.phase = 'complete';
     room.winner = null;
@@ -339,6 +363,7 @@ export class CollectorRegistry {
     this.tail = job.catch(() => {});
     await job;
   }
+  // Entry: a WebSocket upgrade goes to connectHub, /v3/admin (Draft only) to admin, X-Hub-Report requests to hubReport, everything else to handle().
   fetch(request) {
     const socket = request.headers.get('Upgrade')?.toLowerCase() === 'websocket',
       report = request.headers.get('X-Hub-Report'),
@@ -379,6 +404,7 @@ export class CollectorRegistry {
       ...(size === 4 ? { teams: [0, 1, 2, 3].map(seat => teamOf(room, seat)) } : {})
     };
   }
+  // A string that changes whenever something the hub or the clients' lobby needs changes; compared before/after a request to decide whether to nudge the hub.
   hubState(room) {
     return room?.hub
       ? JSON.stringify([this.hubSummary(room), room.ready, room.chooser, room.nextFirst, room.score, room.winner])
@@ -397,6 +423,8 @@ export class CollectorRegistry {
       .catch(() => {});
     this.ctx.waitUntil?.(sent);
   }
+  // WebSocket subprotocols: "id.<player id>", "auth.<token>" (player) or "room.<CODE>", "watch.<watch key>" (spectator). The checked seat travels to the hub in X-Seat
+  // and the room summary in X-Hub-Summary; client-supplied copies of those headers are deleted first.
   async connectHub(request) {
     const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim()),
       id = parts.find(x => x.startsWith('id.'))?.slice(3),
@@ -459,6 +487,7 @@ export class CollectorRegistry {
     this.notifyHub(room);
     return this.reply({ ok: true });
   }
+  // Parses the body (max 1 MB) and runs one operation (see the list at the top). Any thrown Error becomes 400 {error} after saving.
   async handle(request) {
     try {
       const reader = request.body?.getReader();
@@ -526,6 +555,7 @@ export class CollectorRegistry {
       }
       if (op === 'watch')
         return this.reply(await this.watchTicket(this.data.rooms[String(v.code || '').toUpperCase()], v));
+      // Eliminated Collectors whose last deck had at least 40 main cards, newest first (200 max).
       if (op === 'fallen') {
         const fallen = Object.values(this.data.players)
           .filter(x => x.status === 'eliminated' && x.defeatedDeck?.main?.length >= 40)
@@ -535,6 +565,7 @@ export class CollectorRegistry {
         return this.reply({ fallen });
       }
       if (this.draftMode && op === 'prizes') throw Error('Draft matches do not award Collector prizes.');
+      // Top 10 living Collectors by wins (Collector only), with at least 40 main-deck cards.
       if (op === 'leaderboard') {
         const list = Object.values(this.data.players)
           .filter(x => x.status === 'alive' && x.deck.main.length >= 40)
@@ -544,6 +575,7 @@ export class CollectorRegistry {
         await this.persist();
         return this.reply({ leaderboard: list });
       }
+      // First contact: creates the player. Draft players get a pool dealt by the server (draftPool) instead of one sent by the client; Collector pools come from the client, limited to known card ids.
       if (op === 'register') {
         if (!p) {
           let q = v.duelist;
@@ -603,6 +635,7 @@ export class CollectorRegistry {
       }
       let room = p.room ? this.data.rooms[p.room] : null,
         seat = room?.players.indexOf(p.id);
+      // Snapshot of what the hub is told, so it is nudged only when this request changed it.
       const hubBefore = this.hubState(room);
       if (op === 'join' && v.watch === true && !(room && room.phase !== 'complete')) {
         const target = this.data.rooms[String(v.code || '').toUpperCase()];
@@ -956,6 +989,7 @@ export class CollectorRegistry {
             room.clockAt = Date.now();
           }
         }
+        // Winner picks five copies (indices into room.prizes) from the loser's start deck; claimed once.
         if (op === 'prizes') {
           if (!room || room.phase !== 'complete' || room.winner !== seat) throw Error('No prizes available.');
           if (!room.claimed) {

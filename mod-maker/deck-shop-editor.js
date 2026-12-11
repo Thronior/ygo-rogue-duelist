@@ -1,6 +1,11 @@
 // Deck rules, pack and relic shop fields, and unlocks tied to achievements (game: mod_deck_rules.py, mod_shop.py,
 // mod_unlocks.py; user 2026-12-09). schemas.js puts these fields on the Deck rules, Packs, Relics, Duelists and
 // Achievements pages.
+// Files and fields written: deck-rules.json {min, max, extra, copies, banlist, changes: [{every, if, add, set}],
+// banlists: {<name>: {forbidden, limited, semi_limited: [card ids]}}} (read by mod_deck_rules.py); on packs.json rows
+// price, cards_per_pack, slots [{from, count, rarity}], characters, unlock (mod_shop.py); on relics.json rows rarity,
+// never_for, levels, level_up {when, every}, unlock; and "unlock" ({achievement} or {metric, target, description,
+// name}) on packs, relics, duelists, loadouts and sleeves (mod_unlocks.py). Those names are what the game reads.
 import { project } from './store.js';
 import { el, form } from './form.js';
 import { cardPicker } from './card-picker.js';
@@ -9,15 +14,19 @@ import { loadoutOptions } from './pickers.js';
 import { duelistsField } from './duelist-grid.js';
 import { RARITIES as RARITY_NAMES } from './pack-pick.js';
 
+// Marks the project changed (schemas.js hands in its function).
 let changed = () => {};
 export function setDeckShopChange(fn) {
   changed = fn;
 }
+// obj[key] as an object, created when missing.
 const sub = (obj, key) => (obj[key] && typeof obj[key] === 'object' ? obj[key] : (obj[key] = {}));
+// Deletes obj[key] when it is an empty object.
 const prune = (obj, key) => {
   if (obj[key] && typeof obj[key] === 'object' && !Array.isArray(obj[key]) && !Object.keys(obj[key]).length)
     delete obj[key];
 };
+// [value, label] for every duelist: the game's by numeric id, this mod's by key.
 const duelists = () => [
   ...game.characters.map(c => [String(c.id), `${c.name} (${c.id})`]),
   ...(project.files['characters.json']?.add || []).filter(c => c.key).map(c => [c.key, `${c.name || c.key} (this mod)`])
@@ -25,6 +34,8 @@ const duelists = () => [
 
 // ---- Unlocks tied to achievements (mod_unlocks.py) -----------------------------------------------------------------------
 // The achievements an unlock can wait for: this mod's own, and a game duelist's unlock ("character:<id>").
+// [value, label] for the "until an achievement" list; a game duelist's unlock is stored as "character:<id>" (the
+// first two duelists are open from the start, so they are skipped).
 export function achievementOptions() {
   // Only achievements with an ID: a link to a name would break as soon as the ID is typed (UX pass, Dec 10).
   const mine = (project.files['achievements.json']?.add || [])
@@ -110,6 +121,7 @@ export function unlockField(label = 'Locked until', key = 'unlock') {
 }
 
 // What each of this mod's achievements unlocks (shown on the Achievements page), from every "unlock" in the mod.
+// Names of everything in this mod that waits for achievement `id` (a bare id, or "<kind>:<id>" ending in it).
 export function unlocksOf(id) {
   const out = [],
     f = project.files,
@@ -128,6 +140,7 @@ export function unlocksOf(id) {
   for (const s of f['sleeves.json']?.add || []) if (match(s.unlock)) out.push(`Sleeve ${s.name || s.id || s.key}`);
   return out;
 }
+// Read-only line on an achievement showing what it unlocks (computed by unlocksOf, never saved).
 export const achievementUnlocksField = {
   key: '_unlocks',
   type: 'custom',
@@ -148,14 +161,18 @@ export const achievementUnlocksField = {
 };
 
 // ---- Deck rules (deck-rules.json) -----------------------------------------------------------------------------------------
+// Names of this mod's banlists (keys starting with "_" are notes).
 const banlistNames = () =>
   Object.keys(project.files['deck-rules.json']?.banlists || {}).filter(k => !k.startsWith('_'));
+// Deck size fields shared by the start of a run (set), the "Set to" and "Add" parts of a change. Bounds follow the
+// game's own limits (Main 1-60, Extra up to 15, copies 0 = no limit).
 const SIZE_FIELDS = [
   { key: 'min', label: 'Main Deck minimum', type: 'number', min: 1, max: 60, placeholder: 'game: 20, 30, 40' },
   { key: 'max', label: 'Main Deck maximum', type: 'number', min: 1, max: 60, placeholder: '60' },
   { key: 'extra', label: 'Extra Deck at most', type: 'number', min: 0, max: 15, placeholder: '15' },
   { key: 'copies', label: 'Copies of a card (0: no limit)', type: 'number', min: 0, placeholder: '3' }
 ];
+// A field choosing one of this mod's banlists by name.
 const banlistSelect = (key, label) => ({
   key,
   label,
@@ -163,6 +180,7 @@ const banlistSelect = (key, label) => ({
   empty: 'None (no list)',
   options: () => banlistNames().map(n => [n, n])
 });
+// How often a deck-rule change applies; '' (not stored) means once, when its "Only when" conditions hold.
 const EVERY = [
   ['', 'Once (when "Only when" holds)'],
   ['duel', 'For every duel played'],
@@ -170,6 +188,7 @@ const EVERY = [
   ['level', 'For every Challenge Level'],
   ['loop', 'For every Endless loop']
 ];
+// A "from / to" pair of boxes. Stored as one number when both match, or {min, max} (either may be missing).
 const range = (key, label) => ({
   key,
   label,
@@ -200,6 +219,7 @@ const range = (key, label) => ({
     return el('div', { class: 'field field-range' }, el('label', { text: label }), el('div', { class: 'row' }, a, b));
   }
 });
+// A custom field editing the sub-object obj[key] as a titled box of fields; the key is dropped again when it ends empty.
 const group = (key, title, fields) => ({
   key,
   type: 'custom',
@@ -215,6 +235,8 @@ const group = (key, title, fields) => ({
     return box;
   }
 });
+// One change of the deck rules during a run: when it applies (every / if), what it adds to the numbers (add, e.g. +1
+// or -1) and what it sets them to (set, with an optional banlist).
 const STEP = [
   { key: 'every', label: 'How often', type: 'select', options: EVERY.slice(1), empty: EVERY[0][1] },
   group('if', 'Only when (empty: always)', [
@@ -232,6 +254,7 @@ const STEP = [
   ),
   group('set', 'Set to', [...SIZE_FIELDS, banlistSelect('banlist', 'Banlist')])
 ];
+// One-line summary of a change for the list.
 const stepTitle = s => {
   const e = EVERY.find(x => x[0] === (s.every || ''))?.[1] || '',
     parts = [
@@ -282,6 +305,7 @@ function banlistCards(list) {
   );
   return box;
 }
+// The Deck rules page definition (deck-rules.json); schemas.js lists it.
 export const deckRulesEditor = {
   id: 'deckrules',
   title: 'Deck rules',
@@ -327,6 +351,8 @@ export const deckRulesEditor = {
 };
 
 // ---- Packs (packs.json) ----------------------------------------------------------------------------------------------------
+// "Draws from" of a pack slot: 'common', 'rare', 'any' (any card of the pack) or a list of card ids (stored as an
+// array, which is what the game treats as "these cards only").
 const slotFrom = {
   key: 'from',
   label: 'Draws from',
@@ -371,6 +397,7 @@ const slotFrom = {
     return box;
   }
 };
+// Rarity weights of a slot, by rarity name (RARITY_NAMES from pack-pick.js); an empty box means any rarity.
 const rarityOdds = {
   key: 'rarity',
   label: 'Rarity odds',
@@ -408,6 +435,7 @@ const rarityOdds = {
     return box;
   }
 };
+// Extra fields shown on a pack (price, size, slots, which duelists' shops sell it, unlock).
 export const packShopFields = [
   { type: 'section', label: 'Shop and contents', icon: 'pack' },
   { key: 'price', label: 'Price (coins)', type: 'number', min: 0, placeholder: '35' },
@@ -442,6 +470,9 @@ export const packShopFields = [
 ];
 
 // ---- Relics (relics.json) --------------------------------------------------------------------------------------------------
+// Extra fields shown on a relic for the shop. rarity is how rarely the shop offers it (uncommon half as often, rare a
+// quarter, very_rare a tenth, legendary a twentieth); levels > 1 makes it buyable repeatedly; level_up adds a way to
+// gain levels without buying.
 export const relicShopFields = [
   { type: 'section', label: 'Shop', icon: 'odds' },
   {

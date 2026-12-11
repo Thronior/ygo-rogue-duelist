@@ -1,5 +1,11 @@
 // What each mod file holds, as forms (form.js), and how the pages are grouped. The names and rules follow
 // docs/modding/MODDING.md in the game. Pictures, sounds and code sit on the thing they belong to.
+// This is the biggest file of the Maker: every page (EDITORS near the end) declares the fields of one mod file, and the
+// field `key`s ARE the names written into mod.json, cards/cards.json, packs.json, characters.json, relics.json,
+// curses.json, weights.json, run.json, bosses.json, challenges.json, achievements.json, events.json, menus.json,
+// ui/layout.json and the others. The game's mod loader (android/web/mod-*.js) and Python modules (mod_*.py) read those
+// names, so never rename a key here. Field kinds (text, number, select, list, map, custom, ...) are drawn by form.js.
+// Imported by app.js and nearly every editor module; it imports the editors, so keep new shared helpers out of cycles.
 import { project, followKey, renameDeck, deckUsers } from './store.js';
 import { el } from './form.js';
 import { assetURL, moveAsset } from './assets.js';
@@ -34,18 +40,21 @@ import {
   setDeckShopChange
 } from './deck-shop-editor.js';
 
+// The game's exported data (cards, packs, relics, blocks, opponents...) that the pickers list; set by app.js at start.
 export let game = null;
 export function setGame(data) {
   game = data;
 }
-// The Blockly editors (blocks-editor.js), set by app.js.
+// The Blockly editors (blocks-editor.js), set by app.js: open(...) opens one, text(...) describes a block effect in words.
 let openBlocksFn = () => {},
   relicBlockText = () => '';
 export function setBlockEditor(open, text) {
   openBlocksFn = open;
   relicBlockText = text;
 }
+// Opens the block editor for a card or relic effect.
 export const openBlocks = (...a) => openBlocksFn(...a);
+// "Test in a duel" (test-duel.js), set by app.js.
 let duelTestFn = () => {};
 export function setDuelTester(fn) {
   duelTestFn = fn;
@@ -53,6 +62,7 @@ export function setDuelTester(fn) {
 export const testDuelFor = subject => duelTestFn(subject);
 
 // ---- Lists to choose from (the game's own plus what this mod adds) --------------------------------------------------
+// Card type names the game and the mod format use (cards.json "type"); "Token" counts as a monster here.
 export const MONSTER_TYPES = [
   'Normal Monster',
   'Effect Monster',
@@ -67,6 +77,7 @@ export const MONSTER_TYPES = [
   'Token'
 ];
 export const CARD_TYPES = [...MONSTER_TYPES, 'Spell Card', 'Trap Card'];
+// Monster Types (cards.json "race"); for Spells and Traps "race" holds the kind (SPELL_KINDS / TRAP_KINDS) instead.
 export const RACES = [
   'Warrior',
   'Spellcaster',
@@ -98,7 +109,9 @@ export const RACES = [
 export const ATTRIBUTES = ['DARK', 'LIGHT', 'EARTH', 'WATER', 'FIRE', 'WIND', 'DIVINE'];
 const SPELL_KINDS = ['Normal', 'Quick-Play', 'Continuous', 'Equip', 'Field', 'Ritual'],
   TRAP_KINDS = ['Normal', 'Continuous', 'Counter'];
+// Relic categories (relics.json "tag").
 const TAGS = ['offense', 'healing', 'draw', 'economy', 'other'];
+// Game screens a mod's menus, buttons and screen styles can name.
 const SCREENS = [
   'title',
   'characters',
@@ -116,7 +129,9 @@ const SCREENS = [
   'cosmetics',
   'tutorial'
 ];
+// The mod's JSON file at `path`, or {}.
 const mine = path => project.files[path] || {};
+// [id, label] option lists for pickers: the game's entries plus this mod's own (labelled "this mod").
 const packs = () => [
   ...game.packs.map(p => [p.id, `${p.name} (${p.id})`]),
   ...(mine('packs.json').add || []).filter(p => p.id).map(p => [p.id, `${p.name || p.id} (this mod)`])
@@ -131,6 +146,7 @@ const opponents = () => [
     .filter(c => c.key && c.opponent)
     .map(c => [c.key, `${c.name || c.key} (this mod)`])
 ];
+// (relic options come from pickers.js)
 const relics = () => relicOptions();
 // The mod's own menus (Menus page), to pick instead of typing a menu ID (UX pass, Dec 10).
 const menuIds = () =>
@@ -139,6 +155,7 @@ const menuIds = () =>
 // Opening Duel decks (main deck only).
 // Decks the game reads by file name (Tier 4, WCT 2004...) are named from game.gameDecks: "Aknadin · Tier 2".
 const gameDeckOf = key => (game.gameDecks || []).find(d => d.name === key || d.file === key);
+// Readable name of a deck key ("Tea Gardner · Tier 1").
 export const deckLabel = key => {
   let m = /^opponent-(\d+)-tier-(\d+)$/.exec(key);
   if (m) return `${game.opponents.find(o => String(o.id) === m[1])?.name || 'Opponent ' + m[1]} · Tier ${m[2]}`;
@@ -147,6 +164,7 @@ export const deckLabel = key => {
   const d = gameDeckOf(key);
   return d ? `${d.opponent} · Tier ${d.tier}` : key;
 };
+// The heading a deck is listed under in a picker.
 const deckGroup = key => {
   const m = /-tier-(\d+)$/.exec(key);
   if (m) return `Tier ${m[1]}`;
@@ -154,6 +172,7 @@ const deckGroup = key => {
   const d = gameDeckOf(key);
   return d ? `Tier ${d.tier}` : 'Other decks';
 };
+// [key, label, group] for every game deck, ordered by tier then name.
 const decks = () =>
   game.decks
     .map(k => [k, deckLabel(k), deckGroup(k)])
@@ -161,6 +180,7 @@ const decks = () =>
 // The Opening Duel picks 1 of these decks at random, so a card meant for it goes in all of them.
 const openingDecks = () =>
   game.decks.filter(k => /^tutorial-\d+$/.test(k)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+// A button that adds a card to every Opening Duel deck (card.decks = [{deck, copies}]).
 const openingField = {
   key: '_opening',
   type: 'custom',
@@ -195,13 +215,16 @@ const openingField = {
     );
   }
 };
+// [kind, label] of the game's effect kinds a relic's "effect" can name.
 const effectKinds = () => game.effectKinds.map(k => [k.kind, `${k.kind}${k.sample ? ' — ' + k.sample : ''}`]);
+// effectKinds plus effects only game relics use.
 const relicEffects = () => [
   ...effectKinds(),
   ...[...new Set(game.relics.map(r => r.effect).filter(e => e && !game.effectKinds.some(k => k.kind === e)))]
     .sort()
     .map(e => [e, `${e} (a game relic's effect)`])
 ];
+// Text -> lowercase id with "-" between words ("file" when empty), for suggested file names.
 const slug = t =>
   String(t || '')
     .toLowerCase()
@@ -210,10 +233,13 @@ const slug = t =>
 
 // ---- Pictures and sounds on the things they belong to ---------------------------------------------------------------
 // Paths "under assets/" (duelist portraits, achievement pictures) are stored without the "assets/" part.
+// Paths "under assets/" (duelist portraits, achievement pictures) are stored without the "assets/" part, because
+// the game adds it itself; toPath/toValue convert between the stored value and the file path.
 const underAssets = {
   toPath: v => 'assets/' + String(v).replace(/^assets\//, ''),
   toValue: p => p.replace(/^assets\//, '')
 };
+// A sound picker field; new files are suggested under `folder`.
 const sound = (key, label, folder = 'assets/sfx/') => ({
   key,
   label,
@@ -222,6 +248,7 @@ const sound = (key, label, folder = 'assets/sfx/') => ({
   placeholder: folder + 'my-sound.mp3',
   suggest: (o, f) => folder + f.name
 });
+// A picture picker field; new files are suggested under `folder`.
 const picture = (key, label, folder) => ({
   key,
   label,
@@ -230,10 +257,11 @@ const picture = (key, label, folder) => ({
   placeholder: folder + 'my-picture.png',
   suggest: (o, f) => folder + f.name
 });
+// Preview URL of a mod file path, or null.
 export const thumbOf = path => (path ? assetURL(path) : null);
 
 // ---- Shared field kinds ---------------------------------------------------------------------------------------------
-// A number that adds, or {"set": n} / {"multiply": f}.
+// A number that adds, or {"set": n} / {"multiply": f}: the way run rules change LP, coins, hands (run.json do.*).
 const amount = (key, label) => ({
   key,
   label,
@@ -305,6 +333,7 @@ const range = (key, label, hint) => ({
     );
   }
 });
+// A tick box whose state is read with on(obj) and stored with off(obj, checked).
 const checkbox = (key, label, on, off) => ({
   key,
   label,
@@ -320,11 +349,13 @@ const checkbox = (key, label, on, off) => ({
     return el('div', { class: 'field field-inline' }, b, el('label', { text: label }));
   }
 });
+// Marks the project changed; onSchemaChange hands in the real function.
 let changed = () => {};
 // After a rename followed into other settings, say so once.
 const followed = n => {
   if (n) say(`Also changed it in ${n} other place${n > 1 ? 's' : ''}.`);
 };
+// app.js calls this once; it also passes the function on to the editors that keep their own copy.
 export function onSchemaChange(fn) {
   changed = fn;
   setWeightsChange(fn);
@@ -347,6 +378,8 @@ const PLUS = eventsPlus({
   relics: () => relics(),
   group: (...a) => group(...a)
 });
+// The "Only when" conditions of run.json rules, bosses and events (all must hold): duelist, opponent, loadout (stored
+// as a number), Challenge Level range, duel number, boss duel, relic owned, mode, chance, plus those from events-plus.js.
 const CONDITIONS = [
   { key: 'character', label: 'Character', type: 'select', options: characters, rerender: true },
   { key: 'opponent', label: 'Opponent', type: 'select', options: opponents },
@@ -381,16 +414,19 @@ const CONDITIONS = [
   { key: 'mode', label: 'Mode', type: 'select', options: modeOptions },
   { key: 'chance', label: 'Chance (0-1)', type: 'number', min: 0, max: 1, step: 0.05 }
 ];
+// form.js's form(), set by app.js (avoids an import cycle).
 let formOf = null;
 export function setForm(f) {
   formOf = f;
 }
+// A custom field editing obj[key] (created when missing) as a titled box of fields from make(obj).
 const group = (title, make, iconName) => (obj, rerender, key) => {
   const box = el('fieldset', { class: 'list group' }, el('div', { class: 'list-head' }, el('strong', { text: title })));
   obj[key] ??= {};
   box.append(formOf(make(obj), obj[key], rerender));
   return box;
 };
+// The shared "Only when" box (stored as the object's "if").
 const ifFields = {
   key: 'if',
   label: 'Only when',
@@ -398,6 +434,7 @@ const ifFields = {
   render: (obj, rerender) => group('Only when (empty: always)', () => CONDITIONS)(obj, rerender, 'if')
 };
 
+// [trigger, label] of the moments a run rule can fire at (run.json rules[].when).
 const WHEN = [
   ['run_start', 'A run starts'],
   ['duel_start', 'A duel starts'],
@@ -408,8 +445,10 @@ const WHEN = [
   ['run_lost', 'A run is lost'],
   ...PLUS.moments
 ];
+// Starting text of a new Lua / Python file the author creates for a rule or menu (not part of the format).
 const RULE_LUA = () =>
   '-- Runs at the start of the duels this rule applies to.\n-- Player 0 is the player, 1 the opponent.\nDuel.Recover(0,500,REASON_EFFECT)\n';
+// A free file name rules/rule-<n>.lua (or .py) in the mod.
 const ruleLuaPath = () => {
   let n = 1;
   while (project.text[`rules/rule-${n}.lua`] != null) n++;
@@ -425,6 +464,7 @@ const RULE_INFO = {
   run_won: "info: 'when', 'won', 'profile' (the save: achievements and unlocks read 'mod:<name>' keys)",
   run_lost: "info: 'when', 'won', 'profile'"
 };
+// A one-line example body for each trigger's Python template.
 const RULE_PY_EXAMPLE = {
   run_start: "    run['gold'] += 10  # 10 more coins\n",
   duel_start: "    info['enemy_lp'] -= 500  # the opponent starts with 500 LP less\n",
@@ -434,6 +474,7 @@ const RULE_PY_EXAMPLE = {
   run_won: "    info['profile']['mod:my_wins'] = info['profile'].get('mod:my_wins', 0) + 1\n",
   run_lost: '    pass\n'
 };
+// The Python template text for a trigger: explains what run and info hold.
 const rulePy = when => () =>
   `# Runs when this rule's trigger happens (after the fields above).\n# run: the run (run['lp'], run['gold'] = coins, run['artifacts'] = relic keys, run['pool'] = card IDs, run['round']...)\n# ${RULE_INFO[when] || 'info: what the trigger knows'}\ndef apply(run, info):\n${RULE_PY_EXAMPLE[when] || '    pass\n'}`;
 const rulePyPath = () => {
@@ -441,11 +482,13 @@ const rulePyPath = () => {
   while (project.text[`rules/rule-${n}.py`] != null) n++;
   return `rules/rule-${n}.py`;
 };
+// Starting text of a menu's JavaScript file.
 const MENU_JS = () =>
   `// Runs each time this menu opens. root is the menu's box: add anything to it.\n// Also: close(), actions([...]) (the same actions as buttons), asset(path), toast(text), go(screen).\nexport default function({root, close, toast}) {\n  const button = document.createElement('button');\n  button.textContent = 'Say hello';\n  button.onclick = () => { toast('Hello from my mod!'); close(); };\n  root.append(button);\n}\n`;
 // ---- Card lists picked like a deck (card-picker.js) -------------------------------------------------------------------
 // A plain list (a new pack's "common"), or a change to a game list: {"+": [...], "-": [...]} (a changed pack) or two keys
 // (a shop category's add_cards / remove_cards). The picker shows the result either way.
+// A card-picker group over a plain list (get() reads it, set(list) writes it; undefined removes it).
 const listGroup = (label, short, get, set) => ({
   label,
   short,
@@ -460,6 +503,8 @@ const listGroup = (label, short, get, set) => ({
     set(l.length ? l : undefined);
   }
 });
+// A card-picker group over "the game's list plus/minus this mod's changes": get() -> {plus, minus}, set({plus, minus}).
+// Adding a card the mod removed earlier undoes the removal, and removing a game card records it in minus.
 export function diffGroup(label, short, base, get, set) {
   base = (base || []).map(Number);
   const read = () => {
@@ -488,6 +533,8 @@ export function diffGroup(label, short, base, get, set) {
     }
   };
 }
+// Picker group for one zone (common or rare) of a pack: a plain list for a new pack, or {"+": [...], "-": [...]}
+// against the game's list for a changed game pack.
 const packZone = (p, zone, base, label, short) =>
   Array.isArray(p[zone]) || !base
     ? listGroup(
@@ -591,11 +638,13 @@ function rareRarities(p, base, packId, rerender) {
     })
   );
 }
+// Map(card id -> name) of the game's cards and this mod's.
 const allCardNames = () =>
   new Map([
     ...game.cards.map(c => [c[0], c[1]]),
     ...(project.files['cards/cards.json']?.add || []).map(c => [Number(c.id), c.name || 'New card'])
   ]);
+// The "Cards in the pack" picker.
 function packCards(p, base) {
   const box = el(
     'div',
@@ -728,6 +777,7 @@ function shopRelics(o, k) {
     tiers
   );
 }
+// One-line title of a weights rule (relic, card category, single card or group, plus the duelist and multiplier).
 function ruleTitle(r) {
   const what = r.relic
     ? relicList().find(x => x.key === r.relic)?.name || r.relic
@@ -742,6 +792,8 @@ function ruleTitle(r) {
     r.character != null ? ` · ${duelistOptions().find(d => d[0] === String(r.character))?.[1] || r.character}` : '';
   return `${what}${who} · ×${r.multiplier ?? 1}`;
 }
+// The "Do" fields of a run rule for its trigger: what it changes (run.json rules[].do.*). "count" adds 1 to a mod
+// counter that achievements and unlocks read as mod:<name>; "lua" and "python" name files of the mod that run code.
 const doFields = when => [
   ...(when === 'run_start'
     ? [
@@ -809,6 +861,7 @@ const doFields = when => [
         : 'Runs at this trigger, after the fields above: anything they cannot do. Players are asked to trust the mod.'
   }
 ];
+// Fields of one run rule: when, only-when conditions ("if") and what to do ("do").
 const RULE = [
   { key: 'when', label: 'When', type: 'select', options: WHEN, rerender: true },
   ifFields,
@@ -821,6 +874,7 @@ const RULE = [
 ];
 
 // ---- Cards (the Cards tab, card-studio.js) ----------------------------------------------------------------------------
+// A card id from a typed id, "Name (id)" (from the datalist) or an exact game card name; null when unknown.
 export const cardId = value => {
   const v = String(value || '').trim();
   if (/^\d+$/.test(v)) return Number(v);
@@ -829,12 +883,17 @@ export const cardId = value => {
   const c = game.cards.find(c => c[1].toLowerCase() === v.toLowerCase());
   return c ? c[0] : null;
 };
+// True for card types that are monsters.
 const isMonster = c => MONSTER_TYPES.includes(c.type);
 // A new card's art (cards/art-source/<id>.png or .jpg, kept in the Maker only): the card picture the game shows,
 // cards/art/<id>.jpg, is made from it like the game's randomized cards (card-art.js). A changed game card's picture is
 // a whole card picture that replaces the official one.
 const ART_SOURCE = id => ['png', 'jpg'].map(x => `cards/art-source/${id}.${x}`);
+// The stored art-source file of a mod card, if any (png or jpg).
 export const artSourcePath = id => ART_SOURCE(id).find(p => project.assets[p]);
+// The picture field of a card. With an id (a changed game card): the whole card picture, stored as cards/art/<id>.jpg or
+// .png. Without (a new card): the illustration alone, stored as cards/art-source/<id>.* inside the Maker only; the exported
+// cards/art/<id>.jpg is made from it (card-art.js). `uploaded` removes the other extension so only one file stays.
 const cardArt = id =>
   id != null
     ? {
@@ -868,6 +927,8 @@ const cardArt = id =>
         },
         hint: "Only the illustration: the card is drawn around it with the game's own frames, like its randomized cards. Until then the art box stays empty."
       };
+// Field lists for the card studio's tabs (basics, stats, ...). renamed(old) is called when the id changes and
+// retitled(old) when the name changes.
 export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
   basics: [
     {
@@ -1000,7 +1061,9 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
 // option for just changing the card artwork"): the art is kept in the Maker (cards/art-source/<id>), and the card's
 // picture, cards/art/<id>.jpg, is its own picture with that art in the art box (card-studio.js storeChangedArt, through
 // onArt). A changed card uses one or the other: each field hides while the other one holds a picture.
+// True when the card's picture was made from an art-only upload (so the whole-picture field hides).
 const artOnly = id => project.assets[`cards/art/${id}.jpg`]?.artOnly;
+// The "Only the artwork" field of a changed game card; onArt() redraws the card picture after an upload or removal.
 const cardArtOnly = (id, onArt) => ({
   key: '_artonly',
   label: 'Only the artwork',
@@ -1017,6 +1080,8 @@ const cardArtOnly = (id, onArt) => ({
   removed: () => onArt?.(true),
   hint: 'Art for the art box: the card keeps its own name, frame, stars and text, and only its artwork changes.'
 });
+// Fields of a changed game card (cards/cards.json "change"[id]): name, text, ATK/DEF text, its picture and raw EDOPro
+// data. `base` is the game's card, shown as placeholders so an empty box means unchanged.
 export const CHANGE_FIELDS = (base, id, { onArt } = {}) => [
   { key: 'name', label: 'Name', type: 'text', placeholder: base.name || '' },
   {
@@ -1043,6 +1108,7 @@ export const CHANGE_FIELDS = (base, id, { onArt } = {}) => [
     hint: 'Change it with the text and stats, e.g. {"attack": 500, "defense": 400, "level": 4}.'
   }
 ];
+// The lowest free id from 201,000,001 (the range reserved for mod cards).
 export function nextCardId() {
   const used = new Set((mine('cards/cards.json').add || []).map(c => Number(c.id)));
   let id = 201000001;
@@ -1051,6 +1117,7 @@ export function nextCardId() {
 }
 
 // ---- Relics -----------------------------------------------------------------------------------------------------------
+// A picker of card names for a relic's signature cards (stored under `key`).
 const signatures = (key = 'cards', label = 'Signature cards') => ({
   key,
   label,
@@ -1071,8 +1138,10 @@ const signatures = (key = 'cards', label = 'Signature cards') => ({
       )
     )
 });
+// Starting text of a relic's Lua file (runs in every duel while the relic is owned; player 0 is the human).
 const RELIC_LUA = key =>
   `-- Runs in every duel while the player owns the relic ${key} (the player is 0).\n-- Example: the player gains 300 LP at the start of the duel.\nDuel.Recover(0,300,REASON_EFFECT)\n`;
+// A relic's picture: a file in assets/relics/ (stored as the file name) or a card's name to use that card's art.
 const relicArt = {
   key: 'art',
   label: 'Picture (square)',
@@ -1098,6 +1167,7 @@ const KIND_HINT = {
   shadow: "Offered after boss duels beside the game's shadow relics, never sold in shops. Its key starts with cursed_."
 };
 // A relic's picture and code files follow its key, and so does every use of the key (store.js followKey).
+// Called when a relic's key changes.
 function moveRelicFiles(r, old) {
   if (!old || old === r.key) return;
   followed(followKey(old, r.key, { skip: r }));
@@ -1200,7 +1270,9 @@ const fusedFields = [
   }
 ];
 // What a relic's Python can do outside duels (mod_hooks.relic_moment and relic_amount in the game).
+// Kinds of amount a relic's Python can add to (mod_hooks.relic_amount).
 const amountKinds = () => [...new Set(game.relics.filter(r => r.amountKind).map(r => r.effect))].sort();
+// Starting text of a relic's Python file; lists the optional hook functions the game calls.
 const RELIC_PY = (name, base = null) => `# Runs outside duels while the player owns ${name}. run is the run's save:
 # run['gold'] (coins), run['lp'] (Life Points), run['shop_rerolls']... Every function is optional.
 
@@ -1218,6 +1290,7 @@ def on_shop_opened(run, info):
     # on_pack_bought, on_single_bought (info['item'] is what was bought).
     pass
 `;
+// The code field for a relic's Python (relics/<key>.py).
 const relicPyField = (path, name, base, hint) => ({
   key: '_py',
   label: 'Python outside duels (code)',
@@ -1227,6 +1300,8 @@ const relicPyField = (path, name, base, hint) => ({
   need: 'Give the relic a key first.',
   hint
 });
+// Fields of a new relic (relics.json "add"): name, key (2-40 lowercase letters, digits or _), price, tag, picture, then
+// the effect as blocks ("blocks"), or an effect kind ("effect" + "amount" + "filter"), or Lua / Python files in relics/.
 const relicFields = [
   { key: 'name', label: 'Name', type: 'text', placeholder: 'Storm Charm' },
   relicKindField,
@@ -1338,8 +1413,10 @@ const relicFields = [
 ];
 
 // ---- Curses (curses.json, user 2026-12-07): the same blocks or Lua as relics, for one duel ------------------------------
+// Starting text of a curse's Lua file (runs in the boss duel the curse is on; player 0 is the human, 1 the boss).
 const CURSE_LUA = name =>
   `-- Runs in the boss duel ${name} is on (the player is 0, the boss is 1).\n-- Example: the boss gains 1000 LP at the start of the duel.\nDuel.Recover(1,1000,REASON_EFFECT)\n`;
+// The block-effect box of a curse (stored in curse.blocks); `empty` is the text shown before any block exists.
 const curseBlocks = empty => ({
   key: '_blocks',
   type: 'custom',
@@ -1371,7 +1448,10 @@ const curseBlocks = empty => ({
 });
 // A curse's icon (mod_hooks.CURSE_ICONS): one of the game's curse icons (data/curse-icons/, picked from a grid) or the
 // mod's own picture in assets/curses/.
+// File names that count as a picture of the mod (otherwise an icon value is one of the game's icon names).
 const PICTURE = /\.(png|jpe?g|webp|svg)$/i;
+// Icon fields of a curse: a grid of the game's curse icons (stored as the icon name) or an own picture (stored as the
+// file name in assets/curses/). `fallback` describes the default icon.
 const curseIcon = fallback => [
   {
     key: '_icons',
@@ -1441,6 +1521,7 @@ const curseIcon = fallback => [
     hint: 'A picture in assets/curses/. Square pictures look best.'
   }
 ];
+// Fields of a new curse (curses.json "add"); renaming the key moves its Lua file and picture along.
 const curseFields = [
   { key: 'name', label: 'Name', type: 'text', placeholder: 'Heavy Chains' },
   {
@@ -1482,11 +1563,14 @@ const curseFields = [
 
 // The game's own code of a relic (data/relic-code.json, loaded the first time one is opened): read it, or edit a copy
 // that replaces the relic's effect.
+// Promise of data/relic-code.json ({relic key: Lua text}), fetched the first time it is needed.
 let relicCode = null;
 const loadRelicCode = () =>
   (relicCode ??= fetch('data/relic-code.json')
     .then(r => (r.ok ? r.json() : {}))
     .catch(() => ({})));
+// Read-only view of a game relic's Lua, with a button that copies it into relics/<key>.lua and sets relic.replace so the
+// mod's copy replaces the game's effect.
 function gameRelicCode(k, relic, rerender) {
   const base = game.relics.find(r => r.key === k),
     path = `relics/${k}.lua`;
@@ -1564,8 +1648,11 @@ function gameRelicCode(k, relic, rerender) {
 // The packs a loadout starts a run with, in order (user 2026-12-09: "you can only edit which packs characters start with
 // in the duelist screen"). "character" is the duelist's own character pack (mod_hooks._own_pack), so the list follows
 // it when it changes. base: the list the game would use; the mod keeps a list only when it differs.
+// Special pack id meaning the duelist's own character pack (it follows the duelist when that pack changes).
 const OWN_PACK = 'character';
 const packLabel = id => (id === OWN_PACK ? "The duelist's character pack" : packs().find(([p]) => p === id)?.[1] || id);
+// An ordered list of pack ids (at least one) edited with selects; get() is the mod's list or undefined, base() the
+// game's. The list is stored only when it differs from the base.
 export function packList(get, set, base) {
   const list = () => get() || base(),
     write = l => {
@@ -1665,6 +1752,7 @@ const loadoutPacks = row =>
     : [OWN_PACK, OWN_PACK, OWN_PACK, OWN_PACK];
 // Mods made before 2026-12-09 gave packs to duelists from the pack ("starting": [{character, loadout, copies}] in
 // packs.json). Opening one moves that to the duelist's starting packs, where the Maker now edits them.
+// Returns how many were moved.
 export function migrateStartingPacks() {
   const packsFile = project.files['packs.json'];
   let moved = 0;
@@ -1688,6 +1776,8 @@ export function migrateStartingPacks() {
   }
   return moved;
 }
+// The "Starting packs" field of a duelist or loadout: stored as starting_packs (pack ids in opening order, "character"
+// meaning the duelist's own pack); an old "supporting_packs" is dropped when the list is edited.
 const startingPacksField = (base, label = 'Starting packs') => ({
   key: '_starting_packs',
   label,
@@ -1709,6 +1799,7 @@ const startingPacksField = (base, label = 'Starting packs') => ({
       )
     )
 });
+// Fields of one extra loadout of a mod duelist (characters.json add[].loadouts).
 function LOADOUT() {
   return [
     { key: 'name', label: 'Name', type: 'text' },
@@ -1735,6 +1826,8 @@ function LOADOUT() {
     }
   ];
 }
+// Fields of a new duelist (characters.json "add"): key (how other mod files name it), portrait and background under
+// assets/, pack, starting packs and relic, and loadouts 2 and 3. Renaming the key follows through the mod (followKey).
 const duelistFields = [
   { key: 'name', label: 'Name', type: 'text' },
   {
@@ -1808,6 +1901,7 @@ const duelistFields = [
 ];
 
 // A game duelist's loadouts, picked by name (characters.json change.<id>.loadouts.<n>; game: mod_hooks._change_loadout).
+// Which loadout of each changed duelist is open in the editor.
 const shownLoadout = new WeakMap();
 function changedLoadouts(c, key, rerender) {
   const info = game.characters.find(x => String(x.id) === key)?.loadoutInfo || [],
@@ -1917,6 +2011,7 @@ function changedLoadouts(c, key, rerender) {
 // ---- Challenge Levels ----------------------------------------------------------------------------------------------------
 // The game's levels 0-6 to change, then new levels after the last one (user 2026-12-07: levels past 6). The game adds the
 // new ones in order; a skipped number becomes a level with no new modifiers.
+// Returns [level, label] options.
 function levelOptions() {
   const mine = Object.keys(project.files['challenges.json']?.levels || {})
       .map(Number)
@@ -1930,6 +2025,7 @@ function levelOptions() {
     })
   ];
 }
+// A block-effect box stored under spec[key]; it reuses the relic block editor with a stand-in owner.
 const levelBlocks = (key, label, hint) => ({
   key,
   type: 'custom',
@@ -1969,22 +2065,27 @@ const levelBlocks = (key, label, hint) => ({
 const DECK_RX = /^decks\/(.+)\.ydk$/;
 // A deck whose file name is a game deck's (game.gameDecks[].file) replaces that deck (user 2026-12-07: edit existing
 // opponent decks); every other one is a new deck of the mod.
+// Map(file name -> game deck) for the decks the game reads by file name.
 const gameDeckByFile = () => new Map((game.gameDecks || []).map(d => [d.file, d]));
+// Names of every decks/<name>.ydk of the mod.
 const allDeckFiles = () =>
   Object.keys(project.text)
     .map(p => DECK_RX.exec(p)?.[1])
     .filter(Boolean)
     .sort();
+// Mod decks that are new (not named like a game deck).
 export const modDecks = () => {
   const g = gameDeckByFile();
   return allDeckFiles().filter(d => !g.has(d));
 };
+// Mod decks that replace a game deck of the same file name.
 export const changedGameDecks = () => {
   const g = gameDeckByFile();
   return allDeckFiles().filter(d => g.has(d));
 };
 const gameDeckLabel = d => `${d.opponent} · ${d.tier === 4 ? 'Tier 4' : 'Tier ' + d.tier}`;
 const deckOptions = () => [...modDecks().map(d => [d, `${d} (this mod)`]), ...game.decks.map(d => [d, d])];
+// An opponent's three tier decks (characters.json add[].opponent.decks, one name per tier).
 const tierDecks = {
   key: 'opponent',
   label: 'Decks',
@@ -2014,6 +2115,8 @@ const tierDecks = {
     return box;
   }
 };
+// Fields of a new opponent (characters.json "add" with an "opponent" part): key, portrait, Type, Attribute, character
+// pack and the three tier decks.
 const opponentFields = [
   { key: 'name', label: 'Name', type: 'text' },
   {
@@ -2051,6 +2154,8 @@ const opponentFields = [
   },
   tierDecks
 ];
+// Local copies of the .ydk helpers (deck-rules.js has the shared ones; these also read this mod's card names).
+// .ydk text -> {main, extra, side} card id lists.
 function parseYdk(text) {
   const out = { main: [], extra: [], side: [] };
   let part = 'main';
@@ -2103,14 +2208,18 @@ function parseCardList(text) {
   }
   return { deck: out, missing };
 }
+// {main, extra, side} -> .ydk text.
 function writeYdk(d) {
   return ['#created by YGO Mod Maker', '#main', ...d.main, '#extra', ...d.extra, '!side', ...d.side].join('\n') + '\n';
 }
+// "Name (id)" for a card of the game or the mod.
 const cardLabel = id => {
   const g = game.cards.find(c => c[0] === id),
     m = (project.files['cards/cards.json']?.add || []).find(c => Number(c.id) === id);
   return `${g?.[1] || m?.name || 'Card'} (${id})`;
 };
+// The editor for one deck file decks/<name>.ydk: main and extra card lists (1-3 copies each), rename and delete with
+// Undo. A game deck (base given) goes through changedDeck instead. Renaming also updates opponents that use the deck.
 function deckEditor(name, rerender, base = null) {
   const path = `decks/${name}.ydk`,
     deck = parseYdk(project.text[path]);
@@ -2351,6 +2460,8 @@ function changedDeck(name, base, deck, part, path, rerender) {
     )
   );
 }
+// "Changed game decks": starts a decks/<game deck file>.ydk copy of a game deck; that file replaces the game's deck of
+// the same name wherever the opponent plays it.
 const changedDecksField = {
   key: '_gameDecks',
   type: 'custom',
@@ -2410,10 +2521,13 @@ const changedDecksField = {
     return box;
   }
 };
+// toast() of ui.js, set by app.js (the deck editors call it with `toast?.(...)`).
 let toast = null;
 export function setDeckToast(fn) {
   toast = fn;
 }
+// "Decks of this mod": decks/<name>.ydk files; add by upload (.ydk or a .txt card list, also dropped on the box) or
+// by pasting a card list. A name that clashes with a game deck's file name gets "-2", "-3"... so it stays a new deck.
 const decksField = {
   key: '_decks',
   type: 'custom',
@@ -2583,6 +2697,7 @@ const decksField = {
     return box;
   }
 };
+// Lets each playable mod duelist also be an opponent, by giving it tier decks (characters.json add[].opponent).
 const playableAsOpponents = {
   key: '_asOpp',
   type: 'custom',
@@ -2608,6 +2723,7 @@ const playableAsOpponents = {
 };
 
 // ---- Mod code ---------------------------------------------------------------------------------------------------------
+// Starting text for the fixed code files of a mod (code/main.js, code/python/hooks.py, ui/style.css, code/lua/global.lua).
 export const TEMPLATES = {
   'code/main.js':
     "export default function start(api) {\n  api.on('ready', () => api.showText(`${api.mod.name} is on`, 3));\n}\n",
@@ -2615,6 +2731,7 @@ export const TEMPLATES = {
   'ui/style.css': '/* Styles added to every screen */\n.title-version { color: #bcdff6; }\n',
   'code/lua/global.lua': '-- Runs in every duel.\n'
 };
+// A code field for one fixed path in the mod.
 const fixedCode = (path, label, hint) => ({
   key: '_' + path,
   label,
@@ -2625,6 +2742,8 @@ const fixedCode = (path, label, hint) => ({
 });
 
 // ---- The pages, in groups -----------------------------------------------------------------------------------------------
+// Every editor page, in the order the sidebar lists them: {id, title, icon, file (the mod file it edits), fields}. A page
+// with `studio: true` is drawn by card-studio.js. Each field's key is the property written into `file`.
 export const EDITORS = [
   {
     id: 'mod',
@@ -2679,7 +2798,9 @@ export const EDITORS = [
       fixedCode('code/lua/global.lua', 'Lua: runs in every duel', 'EDOPro Lua, loaded at the start of every duel.')
     ]
   },
+  // cards/cards.json ("add" and "change"), drawn by card-studio.js rather than a plain form.
   { id: 'cards', title: 'Cards', icon: 'card', file: 'cards/cards.json', studio: true },
+  // packs.json: "add" (new packs; "draft_only" keeps one out of the shop) and "change" (game packs by id).
   {
     id: 'packs',
     title: 'Packs',
@@ -2789,6 +2910,7 @@ export const EDITORS = [
     ]
   },
   // Starter and Structure Decks (starter-decks.json; pages/starter-decks.js), 2026-12-09.
+  // The shop (shop.json; pages/shop.js).
   SHOP_PAGE,
   {
     id: 'starters',
@@ -2797,6 +2919,8 @@ export const EDITORS = [
     file: 'starter-decks.json',
     fields: starterDeckFields({ gameStarterDecks: () => game?.starterDecks || [], changed: () => changed() })
   },
+  // characters.json: "add" (new duelists and opponents, told apart by "playable": false for opponents), "change" (game
+  // duelists by id), "loadouts" (extra loadouts for game duelists, by duelist id) and "roster" {order, hide}.
   {
     id: 'duelists',
     title: 'Playable duelists',
@@ -2980,6 +3104,8 @@ export const EDITORS = [
       playableAsOpponents
     ]
   },
+  // relics.json: "add", "change" (game relics by key; "replace": true makes the mod's code and blocks replace the
+  // relic's own effect) and "remove" (keys never offered).
   {
     id: 'relics',
     title: 'Relics',
@@ -3128,6 +3254,7 @@ export const EDITORS = [
       }
     ]
   },
+  // curses.json: "add" and "change" (game curses by key), the same blocks or Lua as relics, for one duel.
   {
     id: 'curses',
     title: 'Curses',
@@ -3247,6 +3374,8 @@ export const EDITORS = [
       }
     ]
   },
+  // weights.json: the shop weighting (relic and card weights by Deck and duelist); editors in weights-editor.js. "rules"
+  // multiply a relic, a card category or a single card by a duelist and loadout.
   {
     id: 'weights',
     title: 'New weights',
@@ -3355,6 +3484,7 @@ export const EDITORS = [
     ]
   },
   deckRulesEditor,
+  // run.json: "rules" (when / if / do, see RULE) and "duels" (who can come in duel 1-9 or "boss", with deck choices).
   {
     id: 'run',
     title: 'Run rules',
@@ -3403,6 +3533,7 @@ export const EDITORS = [
       }
     ]
   },
+  // bosses.json: a map keyed by opponent; each holds the same "do" parts as a run rule, per trigger.
   {
     id: 'bosses',
     title: 'Boss rules',
@@ -3425,6 +3556,8 @@ export const EDITORS = [
       ]
     }
   },
+  // challenges.json "levels": levels 0-6 of the game can be changed and new ones added after them. "blocks" are effects for
+  // the player, "opponent_blocks" for every opponent (as if they owned a relic made of those blocks).
   {
     id: 'levels',
     title: 'Challenge Levels',
@@ -3468,6 +3601,8 @@ export const EDITORS = [
   },
   // Easy / Endless tuning and new modes (modes.json; pages/modes.js), 2026-12-09.
   modesEditor({ RULE, WHEN, levelBlocks, changed: () => changed() }),
+  // achievements.json "add": metric is "mod:<counter>", "won_as:<duelist>" or a number the game keeps; target is the count
+  // needed.
   {
     id: 'achievements',
     title: 'Achievements',
@@ -3522,6 +3657,7 @@ export const EDITORS = [
     ]
   },
   PLUS.featsEditor,
+  // events.json: "events" (when something happens, do actions) and "emotes" (text or picture, with a sound).
   {
     id: 'events',
     title: 'Events & emotes',
@@ -3582,6 +3718,7 @@ export const EDITORS = [
       }
     ]
   },
+  // menus.json: "menus" {id: {title, items, code}} windows the game can open, and "main" (cards on the main menu).
   {
     id: 'menus',
     title: 'Menus',
@@ -3674,6 +3811,7 @@ export const EDITORS = [
       }
     ]
   },
+  // ui/layout.json: a list of screen edits (CSS selector + new text / class / hide / style); ui/style.css holds CSS.
   {
     id: 'layout',
     title: 'Screen edits & style',
@@ -3710,6 +3848,7 @@ export const EDITORS = [
   // The card randomizer (randomizer.json; randomizer-editor.js), 2026-12-09.
   ...RANDOMIZER_PAGES
 ];
+// [event, label] of the moments an events.json event can fire at ("on").
 const EVENT_NAMES = {
   title: 'The game has started',
   screen: 'A screen opens',
@@ -3723,6 +3862,7 @@ const EVENT_NAMES = {
   run_lost: 'A run is lost',
   ...PLUS.eventNames
 };
+// Fields of one action (events.json do[], menu button actions): text, toast, bubble, sound, picture, menu, go...
 function ACTION() {
   return [
     { key: 'text', label: 'Banner text', type: 'text' },
@@ -3751,6 +3891,7 @@ function ACTION() {
     ...PLUS.actionFields()
   ];
 }
+// One-line summary of an action for the list.
 function actionTitle(a) {
   return (
     PLUS.actionTitle(a) ||
@@ -3771,9 +3912,11 @@ function actionTitle(a) {
                   : 'Action')
   );
 }
+// Icon for an action row.
 function actionIcon(a) {
   return a.bubble ? 'emote' : a.image ? 'image' : a.sound ? 'sound' : a.menu ? 'menu' : a.go ? 'play' : 'text';
 }
+// One-line summary of a menu item.
 function menuItemTitle(i) {
   return i.title
     ? `Heading: ${i.title}`

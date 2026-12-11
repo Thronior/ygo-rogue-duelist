@@ -8,7 +8,34 @@ of data, so every card that passes these rules runs on the same tested code. too
 plays the cards in the real engine.
 
 Everything is seeded, so the same seed always builds the same cards (Tag partners, Draft opponents, replays).
-English text only for now; each block's template gets translated once, like the relic texts."""
+English text only for now; each block's template gets translated once, like the relic texts.
+
+Used by random_cards.py (as_game_card, forget, make_cards: the Randomizer relic, loadout and packs), mod_hooks.py,
+mod_randomizer.py (a randomizer.json mod patches the tables below through install_randomizer, called on the last
+line) and many tools/tests.
+
+Map of the file, top to bottom (the function that starts each section in brackets):
+  card pool       real cards to borrow from, TYPE_/ATTRIBUTES/RACES engine bits, weights  (_load_pool)
+  slots           where an effect lives: m_main, s_cont, t_counter ...  (MONSTER_SLOTS)
+  blocks          CONDS, COSTS, ACTS, AURAS, LIMITS, OTHERS: the building blocks  (R)
+  unique blocks   the hand-written unusual mechanics and real-card blocks added to those tables  (UNIQUE_ACTS)
+  weights         RARITY, TIERS, BLOCK_WEIGHTS, ROTATION and the real-card templates  (_enable_templates, _slot_weights)
+  rolling         the free-rolling model: pieces of one effect  (_roll_block, _sample, _roll_parts)
+  rules           what may not go together  (problem, _contradiction, _text_problem) and settle() that drops parts
+  splitters       coin, call and die outcomes  (_split)
+  power budget    strength scoring and tone-down  (power_score, _budget)
+  text            the English card text  (effect_text, _tidy, _refer_back, _merge_sentences)
+  whole cards     Fusion Materials, stats, name and art, engine row and Lua script  (_roll_card, card_script)
+  sets            companion cards and Ritual Spells  (_make_set, make_ritual_spell)
+  as_game_card    the card as the game stores it; make_cards builds a plan of cards from a seed
+  the deal        the main model: real cards' shells and bags are shuffled and dealt  (_Dealer, _deal_effect, _deal_card)
+  wording, mods   plain wording tables and the mod hooks  (_apply_wording, BLOCK_FACTORS)
+
+From a card to its text and script: make_card picks the deal (_deal_card) or the free roll (_roll_card), which produces
+a dict with its pieces (card['parts'], or card['effects'] for dealt cards). The text is built from the pieces
+(effect_text / _deal_text) and stored as card['desc']. The script (card_script) is a few lines of Lua that hand the same
+pieces, as a table, to Randomizer.Build / BuildReal in data/randomizer/randomizer.lua, which creates the engine
+effects. as_game_card packs the card, its engine row and its script for the game."""
 
 import json, random, re
 from collections import Counter, defaultdict
@@ -18,6 +45,7 @@ ROOT = Path(__file__).resolve().parent
 FIRST_ID = 191000000  # clear of real codes (<100,000,000) and the 1900000xx custom cards
 
 # ---------------------------------------------------------------- card pool
+# EDOPro card type bits (the `type` field of a card row). A card ORs several: an Effect Monster is 0x21.
 TYPE_MONSTER, TYPE_SPELL, TYPE_TRAP, TYPE_NORMAL, TYPE_EFFECT, TYPE_FUSION, TYPE_RITUAL = (
     0x1,
     0x2,
@@ -27,6 +55,7 @@ TYPE_MONSTER, TYPE_SPELL, TYPE_TRAP, TYPE_NORMAL, TYPE_EFFECT, TYPE_FUSION, TYPE
     0x40,
     0x80,
 )
+# More type bits. Quick-Play, Continuous, Equip, Field and Counter are the Spell/Trap subtypes; FLIP marks FLIP monsters.
 TYPE_TOKEN, TYPE_QUICKPLAY, TYPE_CONTINUOUS, TYPE_EQUIP, TYPE_FIELD, TYPE_COUNTER, TYPE_FLIP = (
     0x4000,
     0x10000,
@@ -36,6 +65,7 @@ TYPE_TOKEN, TYPE_QUICKPLAY, TYPE_CONTINUOUS, TYPE_EQUIP, TYPE_FIELD, TYPE_COUNTE
     0x100000,
     0x200000,
 )
+# EDOPro attribute bits, then the race (Type) bits below.
 ATTRIBUTES = {'EARTH': 0x1, 'WATER': 0x2, 'FIRE': 0x4, 'WIND': 0x8, 'LIGHT': 0x10, 'DARK': 0x20}
 RACES = {
     'Warrior': 0x1,
@@ -71,6 +101,8 @@ TRAP_TYPES = {'Normal': 0, 'Continuous': TYPE_CONTINUOUS, 'Counter': TYPE_COUNTE
 
 
 def _load_pool():
+    """Real cards the randomizer may borrow names, art and stats from: era-cards.json rows with a real code, no
+    Token and a local card scan."""
     rows = json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))
     art = ROOT / 'android/web/assets/cards'
     # Real cards with a local scan only: no Tokens, no custom cards, nothing an earlier roll made. In the game (Pyodide)
@@ -127,6 +159,7 @@ TRAP_WEIGHTS = Counter(c['race'] for c in TRAPS if c['race'] in TRAP_TYPES)
 # Traps; of the monsters about 42% Normal, 51% Effect, 6% Fusion and 1.5% Ritual. Ritual Spells are left out of the
 # Spell weight: each Ritual Monster brings its own.
 def _frame_of(c):
+    """The monster frame of a real card: 'fusion', 'ritual', 'effect' or 'normal'."""
     t = c['data']['type']
     return 'fusion' if t & TYPE_FUSION else 'ritual' if t & TYPE_RITUAL else 'effect' if t & TYPE_EFFECT else 'normal'
 
@@ -171,6 +204,7 @@ SLOT_CAPS = {'s_ritual': {'costs': 0}}
 
 
 def _cap(cat, slot):
+    """Most pieces of category cat one effect in this slot may have (SLOT_CAPS first, then EFFECT_CAPS)."""
     return SLOT_CAPS.get(slot, {}).get(cat, EFFECT_CAPS.get(cat, MAX_PIECES))
 
 
@@ -221,12 +255,15 @@ def _power(acts):
 
 
 def _roll_count(rng, cat, minimum=0, slot=None, power=0):
+    """How many pieces of a category to roll: each extra piece is `decay` times as likely as one fewer, up to the
+    cap. The decay is the slot override, the power-based one for costs and conditions, or COUNT_DECAY."""
     decay = SLOT_DECAY.get(slot, {}).get(cat, POWER_DECAY[cat][power] if cat in POWER_DECAY else COUNT_DECAY[cat])
     weights = [decay**i for i in range(max(minimum, _cap(cat, slot)) + 1 - minimum)]
     return minimum + rng.choices(range(len(weights)), weights)[0]
 
 
 def pick(rng, weights):
+    """One key of a {key: weight} dict, chosen by weight."""
     keys = list(weights)
     return rng.choices(keys, [weights[k] for k in keys])[0]
 
@@ -243,6 +280,7 @@ ALL = ACTIVATED | {'s_equip', 's_field'}
 
 # ---------------------------------------------------------------- blocks
 def R(lo, hi, step=1):
+    """The tuple of amounts lo..hi in steps (the 'n' list of a block)."""
     # An amount range, low to high. Which value a card gets is rolled with a tilt (see _pick_amount).
     return tuple(range(lo, hi + 1, step))
 
@@ -994,6 +1032,7 @@ LIMITS['cannot_ss_gy'] = dict(fits={'m_main'}, text='Cannot be Special Summoned 
 AURAS['exxod_sphinx_proc'] = dict(
     fits={'m_main'}, text='Special Summon this card from your hand by Tributing 1 Sphinx monster.', real_only=True
 )
+# Blocks that are only used as part of a set or a summoning rule: never rolled on their own (see _find_candidates).
 SET_ONLY = {'set_piece', 'summon_by', 'cannot_ss_gy'}
 # ---- real-card blocks (recreation)
 LIMITS['cannot_normal'] = dict(fits=MONSTER_SLOTS, text='Cannot be Normal Summoned/Set.', real_only=True)
@@ -7986,6 +8025,8 @@ TEMPLATE_META = {
 
 
 def _load_real():
+    """The real-card data of data/randomizer-templates.json (written by tools/build_randomizer_templates.py), or
+    {} when it is missing or broken."""
     try:
         return json.loads((ROOT / 'data/randomizer-templates.json').read_text(encoding='utf8'))
     except (OSError, ValueError):
@@ -8461,6 +8502,7 @@ _FAMILY_TEXT = {
 
 
 def _family_factor(text):
+    """The product of FAMILY_FACTORS of every effect family whose pattern matches the text (1.0 when none)."""
     f = 1.0
     for fam, rx in EFFECT_FAMILIES.items():
         if fam in FAMILY_FACTORS and re.search(rx, text):
@@ -8527,10 +8569,13 @@ VANILLA_AMOUNTS = [n for n in range(200, 10001, 100) if _vanilla_amount(n)]
 
 
 def _snap(n):
+    """The vanilla amount (VANILLA_AMOUNTS) nearest to n."""
     return min(VANILLA_AMOUNTS, key=lambda v: abs(v - n))
 
 
 def _pick_amount(rng, ladder, conditions=0):
+    """One amount of a ladder, tilted toward the top by TILT plus TILT_PER_CONDITION per condition. A ladder of
+    steps of 100 only offers vanilla amounts."""
     import math
 
     if len(ladder) > 1 and all(v % 100 == 0 for v in ladder) and ladder[-1] >= 300:
@@ -8563,6 +8608,8 @@ def _vary_side(rng, p):
 
 
 def _roll_block(rng, cat, key, card):
+    """One piece (a dict {'k': block key, ...}) of a block with its parameters rolled: a real use for template
+    blocks, otherwise an amount, Type, Attribute or the outcome of a lost toss."""
     spec = {'k': key}
     meta = CATEGORIES[cat][key]
     spec.update(meta.get('fixed', {}))  # parameters a rotation block always has (ROTATION)
@@ -8631,12 +8678,15 @@ _CANDIDATES = {}
 
 
 def _candidates(cat, slot, card):
+    """The block keys a slot can roll in a category (cached per category and slot; the card argument is not used)."""
     if (cat, slot) not in _CANDIDATES:
         _CANDIDATES[cat, slot] = _find_candidates(cat, slot)
     return _CANDIDATES[cat, slot]
 
 
 def _generator_fit(key, slot, meta):
+    """Whether the free-rolling generator may use this block in this slot: its fits, a ROTATION slot limit, and
+    for real-card templates only the slots real cards use it in."""
     rotation = ROTATION.get(key)
     slots = rotation[0].get('fits') if rotation else None
     return (
@@ -8648,6 +8698,8 @@ def _generator_fit(key, slot, meta):
 
 
 def _find_candidates(cat, slot):
+    """The keys of a category that can be rolled in a slot: no win conditions, needed, real_only or set blocks,
+    none a mod turned off, and the limits each special slot puts on effects."""
     table = CATEGORIES[cat]
     keys = [k for k, m in table.items() if _generator_fit(k, slot, m)]
     # Win conditions come only with a win effect (see _pull_win_conditions); 'needed' blocks only with the effect
@@ -8677,6 +8729,8 @@ _SAMPLE_WEIGHTS = {}
 
 
 def _sample(rng, keys, count, cat=None, slot=None):
+    """`count` different keys picked by weight, without repeats: the slot's real-card weights times a mod's
+    BLOCK_FACTORS."""
     # Weighted picks without repeats (the same block twice is never useful). With a slot: real-card weights, worked out
     # once per list of candidates (a test forcing a block with a huge BLOCK_WEIGHTS entry skips the cache).
     keys = list(keys)
@@ -8708,6 +8762,7 @@ def _sample(rng, keys, count, cat=None, slot=None):
 # its own weight, so the whole combination turns up exactly as often as the big block did, and each step also rolls on
 # its own. link 'if_done': the step happens only if the one before did ("and if you do").
 def _sel(p):
+    """The card-selection fields of a piece (side, zone, kind, ...) that a bundle step copies from its big block."""
     return {
         x: v
         for x, v in p.items()
@@ -8789,6 +8844,9 @@ EQUIP_ONLY = 0.55  # real Equip Spells: 39 of 70 say which monsters they equip t
 
 
 def _roll_parts(rng, slot, card):
+    """The parts {category: [pieces]} of one effect in a slot, following the real-card structure (STRUCTURE):
+    effects first, then a timing, a condition and a cost at the slot's real rates, then limits and others.
+    Slots with no structure use _roll_parts_classic."""
     st = STRUCTURE.get(slot)
     if not st:
         return _roll_parts_classic(rng, slot, card)
@@ -8851,6 +8909,8 @@ def _roll_parts(rng, slot, card):
 
 
 def _roll_parts_classic(rng, slot, card):
+    """The older roll: every category gets its own falling count of pieces, effects first so their power decides
+    how likely costs and timings are."""
     parts = {}
     # Effects first, so how strong they are can decide how likely costs and timings are (POWER_DECAY).
     for cat in ['acts'] + [c for c in CATEGORIES if c != 'acts']:
@@ -8868,6 +8928,7 @@ def _roll_parts_classic(rng, slot, card):
 
 # ---------------------------------------------------------------- rules
 def _event(parts):
+    """The key of the effect's timing (its one 'event' condition), or None."""
     return next((p['k'] for p in parts['conds'] if CONDS[p['k']]['kind'] == 'event'), None)
 
 
@@ -8886,6 +8947,8 @@ EMPTY_PLACE = {
 
 
 def _contradiction(parts, slot):
+    """A condition that a place is empty together with a cost or action that needs a card from that place
+    (EMPTY_PLACE), as (category, index, reason), or None."""
     conds = parts.get('conds', [])
     empty = [(p['k'],) + EMPTY_PLACE[p['k']] for p in conds if p['k'] in EMPTY_PLACE]
     empty += [
@@ -9219,6 +9282,7 @@ NEEDS_PAST = re.compile(
 
 
 def _piece_text(cat, p, slot):
+    """One piece's text with its values filled in (the block's raw text when that fails)."""
     meta = CATEGORIES[cat].get(p['k'], {})
     try:
         return _fmt(
@@ -9237,6 +9301,8 @@ def _fresh_timing(parts, slot):
 
 
 def _history_contradiction(parts, slot):
+    """A card that has just arrived (_fresh_timing) with a piece that needs it to have been on the field before
+    (NEEDS_PAST), as (category, index, reason), or None."""
     if not _fresh_timing(parts, slot):
         return None
     for cat in ('conds', 'costs', 'acts'):
@@ -9521,6 +9587,8 @@ def _pull_win_conditions(rng, parts, slot, log):
 #   nothing.
 # A die splits into bands, the best result on the rarest roll ("1-2: you take 500 damage. 3-5: draw 1. 6: draw 2").
 def _you(text):
+    """The same text from the other side of the table: "your opponent controls" becomes "you control" (used to
+    mirror an effect onto yourself)."""
     return (
         text.replace("your opponent's", 'your')
         .replace('your opponent controls', 'you control')
@@ -9673,6 +9741,7 @@ SELF_HARM = {
 
 
 def _usable(spec):
+    """Whether a piece names a real block that is not real_only."""
     m = CATEGORIES['acts'].get(spec['k'], {})
     return bool(m) and not m.get('real_only')
 
@@ -9715,6 +9784,8 @@ def _stronger(rng, p):
 
 
 def _split(rng, parts, log):
+    """Turns a coin, call or die piece of 'others' into outcomes: a lost-toss outcome (tails, tails_acts) for
+    coins and calls, and die bands (lo, hi, acts) for dice."""
     w = _wrap(parts['others'])
     acts = parts['acts']
     if not w or not acts:
@@ -9789,6 +9860,8 @@ _STRENGTH = [
 
 
 def _amount_strength(text):
+    """Strength points from the numbers in an effect's text (draws, damage, LP, ATK). What you lose counts against
+    it."""
     v = 0
     for n in re.findall(r'draw (\d+)', text):
         v += 1.4 * int(n)
@@ -9808,6 +9881,7 @@ def _amount_strength(text):
 
 
 def _act_strength(p, card):
+    """The strength of one action: its amounts plus the first matching family of _STRENGTH."""
     try:
         t = _act_text(p, card)
     except Exception:
@@ -9964,6 +10038,8 @@ STAT_JITTER = 500
 
 
 def _jitter(rng, base):
+    """The base amount plus or minus up to STAT_JITTER in steps of 100, never 0 or less, snapped to a vanilla
+    amount."""
     while True:
         n = base + 100 * rng.randint(-STAT_JITTER // 100, STAT_JITTER // 100)
         if n > 0:
@@ -10085,10 +10161,12 @@ def settle(rng, parts, slot, log):
 
 # ---------------------------------------------------------------- text
 def _ordinal(n):
+    """'next', '2nd', '3rd', '4th', ..."""
     return {1: 'next', 2: '2nd', 3: '3rd'}.get(n, f'{n}th')
 
 
 def _or(items):
+    """Items written "a, b or c"."""
     items = [str(x) for x in items]
     return items[0] if len(items) == 1 else ', '.join(items[:-1]) + ' or ' + items[-1] if items else ''
 
@@ -10236,10 +10314,13 @@ def _token_text(out, p):
 
 
 def _fmt(text, p, card):
+    """A block's text with the values of piece p filled in; a mod's token wording is applied last."""
     return _token_text(_fmt_base(text, p, card), p)
 
 
 def _fmt_base(text, p, card):
+    """Fills the {placeholders} of a block text from the piece p and the card (amounts, Types, names, filters,
+    ...)."""
     n = p.get('n')
     how = {'m_fusion': 'Fusion', 'm_ritual': 'Ritual'}.get(card['slot'], '')
     if n is None and '{n}' in text:
@@ -10361,6 +10442,7 @@ def _fmt_base(text, p, card):
 
 # What a lost coin toss or a wrong call does.
 def _tails_text(w):
+    """What a lost coin toss or wrong call does, as text."""
     # built per case: a dealt coin call without a damage value raised here and left its card with no text (Nov 20)
     tails = w.get('tails', 'none')
     if tails == 'damage':
@@ -10373,6 +10455,7 @@ def _tails_text(w):
 
 
 def _wrap_text(w, effects, card=None):
+    """The sentence a coin, call or die piece puts around the effects ("toss a coin. Heads: ... Tails: ...")."""
     cap = lambda t: t[:1].upper() + t[1:]
     lose = _join([_act_text(p, card) for p in w['tails_acts']], ', then ') if w.get('tails_acts') and card else None
     # several coins (block split, Nov 30: Twin-Barrel Dragon's "toss 2 coins; if both are Heads", Barrel Dragon's "toss 3
@@ -10430,6 +10513,8 @@ BAND_LOCKS = {
 
 
 def _band_text(b, what, card):
+    """The costs, locks and once-per-turn note of one die range: returns (what happens, the suffix naming the
+    limit)."""
     lim = [p.get('k') for p in b.get('limits') or [] if isinstance(p, dict)]
     locks = [t for k, t in BAND_LOCKS.items() if k in lim]
     if locks:
@@ -10441,6 +10526,7 @@ def _band_text(b, what, card):
 
 
 def _dice_text(w, acts, card):
+    """The text of a die that picks between actions: "1-3: ... 4-6: ..." or one line per band."""
     cap = lambda t: t[:1].upper() + t[1:]
     if not w.get('bands'):
         return f'1-3: {cap(_act_text(acts[0], card))}. 4-6: {cap(_act_text(acts[1], card))}'
@@ -10455,6 +10541,7 @@ def _dice_text(w, acts, card):
 
 
 def _wrap(others):
+    """The coin, call or die piece among an effect's 'others', or None."""
     return next((p for p in others if OTHERS[p['k']].get('wrap')), None)
 
 
@@ -10511,6 +10598,8 @@ def _move_select_text(p):
 
 
 def _act_text(p, card, mult=False):
+    """One action's text, lower-cased so it reads inside "..., then ..." (unless it starts with a name or a Type),
+    with where a moved card goes added."""
     meta = {**ACTS, **AURAS}[p['k']]
     text = (
         meta.get('field_text')
@@ -10544,6 +10633,7 @@ def _act_text(p, card, mult=False):
 
 
 def _join(items, last=' and '):
+    """ "a", "a and b" or "a, b and c" (last is the last separator)."""
     return items[0] if len(items) == 1 else ', '.join(items[:-1]) + last + items[-1]
 
 
@@ -10568,6 +10658,8 @@ def _hand_conds(conds):
 
 
 def effect_text(card):
+    """The English text of a rolled card: timing, conditions, cost, effects and limits written the way real cards
+    word them. '' when the card has no effect."""
     parts, slot, name = card['parts'], card['slot'], card['name']
     conds, costs, acts, limits, others = (parts[c] for c in CATEGORIES)
     if not acts and not any(p['k'] == 'summon_by' for p in limits):
@@ -10717,6 +10809,8 @@ def effect_text(card):
 
 
 def _tidy(text):
+    """Final clean-up of a generated text: regex fixes for doubled words, misplaced clauses and wording a block
+    pair gets wrong. Every card text goes through it."""
     # "Special Summon 1 Level 4 monster; it cannot attack this turn from your Deck" (Nov 25): the place goes with the monster
     text = re.sub(
         r'(; it cannot attack this turn)((?: from (?:your|the) [\w ,]{0,30}?(?:Deck|GY|hand))(?: in (?:face-up )?(?:Attack|Defense) Position)?)(?=[.;,]|$)',
@@ -10854,6 +10948,8 @@ def _tidy(text):
 # by "that monster", not the whole description again. Only where the two mean the same card.
 # archetype names in effect text are quoted like on real cards: '"Archfiend" monster', '"Ninja" monster' (Nov 23)
 def _arch_rx():
+    """A regex of the archetype names in data/archetypes.json ("Blue-Eyes monster"), or None when the file cannot
+    be read."""
     try:
         names = [
             a['name'] for a in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
@@ -10888,6 +10984,8 @@ _SAME_TIME = (
 
 
 def _refer_back(text):
+    """Rewrites "the monster this card is battling" style references to "that monster" when the timing in the same
+    sentence already names it."""
     out = []
     last_lead = ''
     for sent in re.split(r'(?<=\.) ', text):
@@ -11064,6 +11162,8 @@ FUSION_RULE_MATS = {
 
 
 def _rule_materials(effects):
+    """The named Fusion Materials of a dealt Fusion's own summoning rule (FUSION_RULE_MATS or Contact Cannon), or
+    None."""
     for e in effects:
         for p in e.get('acts', []):
             if p['k'] in FUSION_RULE_MATS:
@@ -11262,6 +11362,7 @@ _ARCH_NAMES = _arch_names()
 
 
 def name_setcodes(card):
+    """The archetype codes a randomized card keeps from the real card whose name it carries (card["name_from"])."""
     real = _POOL_BY_ID.get(card.get('name_from'))
     if not real or real['name'] not in str(card.get('name', '')):
         return []
@@ -11270,6 +11371,8 @@ def name_setcodes(card):
 
 
 def _engine_data(card):
+    """The card's row for the EDOPro engine: code, type bits, Level, Attribute and Type bits, ATK, DEF and
+    archetype codes."""
     data = {
         'code': card['id'],
         'alias': 0,
@@ -11280,6 +11383,7 @@ def _engine_data(card):
         'race': str(RACES.get(card.get('race'), 0)),
         'attack': card.get('atk', 0),
         'defense': card.get('defense', 0),
+        # randomized cards are never Pendulum or Link monsters: no scales, no link markers
         'lscale': 0,
         'rscale': 0,
         'link_marker': 0,
@@ -11300,10 +11404,12 @@ TRAP_MONSTER_FIXED = {
 
 
 def _as_bits(v, table):
+    """A Type or Attribute as its bit value: an int stays, a name is looked up in the table."""
     return v if isinstance(v, int) else table.get(v, 0)
 
 
 def _trap_monster_stats(card):
+    """(Level, ATK, DEF, Type bits, Attribute bits) of a Trap that Special Summons itself as a monster, or None."""
     pieces = [p for e in card.get('effects') or [] for p in e.get('acts', [])] + list(
         (card.get('parts') or {}).get('acts', [])
     )
@@ -11323,6 +11429,7 @@ def _trap_monster_stats(card):
 
 
 def _lua(value):
+    """A Python value as a Lua literal (dict as a table, list as a sequence, str as UTF-8 text)."""
     if isinstance(value, bool):
         return 'true' if value else 'false'
     if isinstance(value, (int, float)):
@@ -11337,12 +11444,16 @@ def _lua(value):
 
 
 def card_script(card):
+    """The Lua script of a card: dealt cards (with "effects") are built by Randomizer.BuildReal, rolled ones by
+    Randomizer.Build (data/randomizer/randomizer.lua)."""
     if card.get('effects') is not None:
         return _deal_script(card)
     return _roll_script(card)
 
 
 def _deal_script(card):
+    """The Lua script of a dealt card: a table of its effects (Types and Attributes as engine bits) for
+    Randomizer.BuildReal."""
     rand = {'slot': card['slot'], 'frame': card.get('frame', ''), 'effects': []}
     for e in card['effects']:
         ne = {c: [dict(p) for p in e.get(c, [])] for c in CATEGORIES}
@@ -11384,6 +11495,8 @@ def _deal_script(card):
 
 
 def _roll_script(card):
+    """The Lua script of a rolled card: a table of its pieces (Types and Attributes as engine bits) for
+    Randomizer.Build."""
     rand = {
         'slot': card['slot'],
         'frame': card.get('frame', ''),
@@ -11459,6 +11572,7 @@ MONSTER_KINDS = {
     k: sum(1 for c in MONSTERS if c['type'] == t) / max(_EFFECT_MONSTERS, 1)
     for k, t in (('spirit', 'Spirit Monster'), ('toon', 'Toon Monster'), ('union', 'Union Effect Monster'))
 }
+# EDOPro type bits added to a Spirit, Toon or Union Effect Monster (TYPE_SPIRIT, TYPE_TOON, TYPE_UNION).
 KIND_BITS = {'spirit': 0x200, 'toon': 0x400000, 'union': 0x400}
 SPIRIT_TEXT = 'During the End Phase of the turn this card is Normal Summoned or flipped face-up: Return it to the hand.'
 TOON_TEXT = (
@@ -11495,6 +11609,7 @@ def _monster_kind(rng, card, log):
 
 
 def _kind_text(card):
+    """The rules text a Spirit, Toon or Union monster kind adds."""
     kind = card.get('monster_kind')
     if kind == 'union':
         u = card['union']
@@ -11537,6 +11652,7 @@ STAT_DEFINING = {
 
 
 def _unknown_stats(cards):
+    """Prints ATK/DEF as ? (stored as -2) on monsters whose own effect defines them (STAT_DEFINING)."""
     for card in cards:
         if card.get('kind') != 'monster':
             continue
@@ -11556,6 +11672,8 @@ def make_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
 
 
 def _make_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
+    """The work of make_card: a rolled card when there is no deal data, otherwise a dealt one (now and then a
+    rolled one for variety), rolled after all if dealing keeps failing."""
     if not DEAL_MODE:
         return _roll_card(rng, next_id, used, kind, frame, sub, log)
     if SHAPE_PICK:
@@ -11618,6 +11736,8 @@ def _rolled_ok(cards):
 
 
 def _roll_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
+    """Rolls one card with the free-rolling model: kind, frame, Level, Type, Attribute, ATK/DEF donors, pieces
+    (settle), then name, art and text."""
     log = log if log is not None else []
     kind = kind or pick(rng, KIND_WEIGHTS)
     card = {'id': next_id(), 'kind': kind, 'log': log}
@@ -11764,6 +11884,7 @@ def _roll_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
 # Some unique effects only work with other cards (user's list: Exodia, Destiny Board, the Sarcophagus cards, Huge
 # Revolution). Like a Ritual Monster's Ritual Spell, those companion cards are made with the card.
 def _piece_card(rng, next_id, used, board):
+    """A companion card (a Continuous Trap with the set_piece block) that a board card places."""
     name, art = _name_art(rng, TRAPS, used)
     c = {
         'id': next_id(),
@@ -11787,6 +11908,7 @@ def _piece_card(rng, next_id, used, board):
 
 
 def _make_set(rng, next_id, used, card):
+    """The companion cards that the set blocks of a card bring, returned as extra cards."""
     extra = []
     normals = lambda k: [
         make_card(rng, next_id, used, kind='monster', frame='normal', log=[f'part of the set of "{card["name"]}"'])[0]
@@ -11836,6 +11958,7 @@ def _make_set(rng, next_id, used, card):
 
 
 def make_ritual_spell(rng, next_id, used, monster, log):
+    """The Ritual Spell that comes with a Ritual Monster; it also rolls pieces like any card."""
     # Always Ritual Summons its monster. It also rolls pieces like any card (user, Nov 15): conditions and costs
     # for activating it, restrictions, and effects (with coins or dice) that happen after the Ritual Summon.
     name, art = _name_art(rng, SPELLS, used)
@@ -11862,6 +11985,8 @@ def make_ritual_spell(rng, next_id, used, monster, log):
 
 
 def ritual_text(spell, monster):
+    """A Ritual Spell's text: its activation condition, the Ritual Summon sentence with the Tribute rule, then its
+    extra effects after "Then,"."""
     parts, name = spell['parts'], spell['name']
     conds, costs, acts, limits, others = (parts[c] for c in CATEGORIES)
     lines = []
@@ -11899,6 +12024,8 @@ def ritual_text(spell, monster):
 
 
 def _strings(card):
+    """The card's engine strings (the Lua's aux.Stringid): [0] the effect's label, [1] the Pay LP prompt, then one
+    label for each further effect of a dealt card (index k for effect k)."""
     label = (
         'Ritual Summon'
         if card['slot'] == 's_ritual'
@@ -11991,6 +12118,7 @@ _enable_templates([k for k in REAL.get('templates', {}) if k not in TEMPLATE_OFF
 # Pieces that name real cards name randomized cards dealt before them instead (same kind). Unions use the generic
 # Union procedure; Spirit and Toon pieces and summoning rules stay with their shell.
 DECK = REAL.get('deck')
+# Without the 'deck' data of the templates file every card is rolled by the old model instead of dealt.
 DEAL_MODE = bool(DECK)
 
 # Whimsy (user, Nov 24: "they have become a bit stale ... a lot of the effects are just fully copied blocks from other
@@ -12084,6 +12212,9 @@ class _Dealer:
         self._fill()
 
     def _fill(self):
+        """Starts a deal round: shuffles the shells, stat lines and Type/Attribute pairs, and refills the bags
+        (without DEAL_OFF pieces and set blocks, scaled by a mod's block weights). Always-on and activated
+        actions are moved to the matching bag."""
         rng = self.rng
         self.rounds += 1
         self.shells = list(DECK['shells'])
@@ -12125,6 +12256,8 @@ class _Dealer:
             rng.shuffle(v)
 
     def shell(self, kind=None, frame=None, sub=None):
+        """The next unused shell (optionally of the wanted kind, frame or sub-type); a new round starts when none
+        is left."""
         want = _SLOT_OF.get((kind, frame if kind == 'monster' else sub)) if kind and (frame or sub) else None
         for _ in range(2):
             for j in range(self.i, len(self.shells)):
@@ -12140,6 +12273,8 @@ class _Dealer:
         return None
 
     def take(self, key, slot, pred=None, prefer=None, topped=False):
+        """Takes the last piece of a bag that fits the slot (and the tests pred and prefer). A nearly empty bag is
+        topped up with a fresh round first."""
         bag = self.bags.get(key) or []
         cat = key.split('|')[1]
         for idx in range(len(bag) - 1, -1, -1):
@@ -12159,6 +12294,8 @@ class _Dealer:
         return None
 
     def give_back(self, key, q):
+        """Returns a piece that could not be used to a random place in its bag (a nearly empty bag gets a fresh
+        round under it first)."""
         bag = self.bags.setdefault(key, [])
         # A piece that could not be dealt goes back into a nearly empty bag: the next round goes in first, so it is mixed into
         # a full bag. Otherwise the last few pieces (ones that fit but are too strong or bring too many categories for most
@@ -12180,6 +12317,7 @@ _DEALERS = []
 
 
 def _dealer(used, rng):
+    """The Dealer for this `used` set (the last 4 are kept, so one run keeps dealing from the same shuffled deck)."""
     for u, d in _DEALERS:
         if u is used:
             return d
@@ -12200,6 +12338,7 @@ def forget(cards, used):
 
 
 def _clean_piece(q):
+    """A piece without its private keys (those starting with '_': what the deal used to place it)."""
     return {x: v for x, v in q.items() if not x.startswith('_')}
 
 
@@ -12262,6 +12401,7 @@ def _swap_names(d, q, card_id):
 
 
 def _real_name(code):
+    """The name of a real card by code (era-cards.json is read once)."""
     if not _REAL_BY_ID:
         for c in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8')):
             _REAL_BY_ID[c['id']] = c['name']
@@ -12403,6 +12543,8 @@ def _genres_fit(have, new):
 
 
 def _deal_ok(parts, slot, kind):
+    """Whether a dealt effect is valid: it has an action, an activated one is not always-on, Main Phase only slots
+    get no timing or turn-bound condition, and problem() (relaxed) and the text check pass."""
     acts = parts['acts']
     if not acts:
         return False
@@ -12449,6 +12591,7 @@ DRAWBACK_ONLY = {
 
 
 def _drawback_only(p):
+    """Whether an action only hurts you, so an effect made of nothing else is not dealt."""
     if p['k'] in DRAWBACK_ONLY or (p['k'] == 'skip_phase' and p.get('phase') == 'standby'):
         return True  # "skip your next Standby Phase"
     # your own monster destroyed or banished, or a card from your hand shuffled away, for nothing (Nov 24)
@@ -12476,6 +12619,9 @@ def _gy_back(p, slot):
 
 
 def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=None):
+    """Deals one effect of a shell (skeleton sk: its kind and how many pieces of each category) for a slot from
+    the dealer bags. Up to 12 tries; the pieces of a failed try go back to the bags. Returns the effect or
+    None."""
     kind, n = sk['kind'], sk['n']
     budget = STRUCTURE.get(slot, {}).get('budget')
     last = None
@@ -12942,6 +13088,8 @@ def _hand_summon_requirement(d, e, slot, log, card_id=None, force=False):
 
 
 def _rule_text(e, card):
+    """The text of an effect that is a rule (always-on or with its own trigger): its limits, its action sentences,
+    with the summoning state and timing folded in."""
     out = []
     states = [
         _fmt(CONDS[p['k']]['text'], p, card)
@@ -13009,6 +13157,8 @@ _DISPLAY_ORDER = lambda e: {'rule': 0, 'continuous': 1, 'activated': 2}.get(e['k
 
 
 def _one_effect_text(e, base):
+    """The text of one dealt effect: rules and whole real effects through _rule_text, the others through
+    effect_text."""
     if (
         e['kind'] == 'rule'
         or e.get('whole')
@@ -13038,6 +13188,7 @@ def effect_texts(card):
 
 
 def _deal_text(card):
+    """A dealt card's whole text: its effects in display order, tidied, with repeated sentences removed."""
     base = {'slot': card['slot'], 'name': card['name']}
     lines = []
     order = sorted(card['effects'], key=_DISPLAY_ORDER)
@@ -13082,6 +13233,7 @@ TRAP_MONSTER_ACTS = {'trap_monster_effect', 'trap_monster_normal', 'swamp_mirror
 
 
 def _level_needed(effects):
+    """The lowest Level a monster with these effects may have (5 for Tribute rules, 7 for 3 Tributes)."""
     need = 1
     for e in effects:
         # the timing piece, or a whole real effect that says it ("When this card is Tribute Summoned, its ATK becomes ...")
@@ -13108,6 +13260,9 @@ def _level_needed(effects):
 
 
 def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None):
+    """Deals one card from the next real-card shell: swaps in randomized card names, fills the effects, then
+    names, art, stats and text. Returns a list of cards (a Ritual Monster brings its Spell) or None when this
+    shell fails."""
     sh = d.shell(kind, frame, sub)
     if sh is None:
         return None
@@ -13427,6 +13582,7 @@ def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None)
 # 'wording') holds plain card wording for them: key -> {text, tclause}. A generated wording (gen_text) is replaced
 # when the block has one. The template tool builds from the blocks' own texts (RANDOMIZER_RAW_TEXT).
 def _apply_wording(wording):
+    """Replaces block texts with the plain card wording of REAL["wording"] (data/randomizer-wording.json)."""
     cat_of = {k: c for c, t in CATEGORIES.items() for k in t}
     for k, w in (wording or {}).items():
         if k.startswith('_') or k not in cat_of:
@@ -13438,6 +13594,7 @@ def _apply_wording(wording):
             meta['tclause'] = w['tclause']
 
 
+# RANDOMIZER_RAW_TEXT is set by tools/build_randomizer_templates.py so it reads the blocks' own texts, not this wording.
 import os as _os
 
 if not _os.environ.get('RANDOMIZER_RAW_TEXT'):
@@ -13504,6 +13661,7 @@ SPECIFY_TEXT = {
 
 
 def _apply_specify():
+    """Applies SPECIFY_TEXT to the blocks it names."""
     cat_of = {k: c for c, t in CATEGORIES.items() for k in t}
     for k, t in SPECIFY_TEXT.items():
         if k in cat_of:
@@ -13548,24 +13706,30 @@ SHAPE_PICK = False  # a mod set card kind / frame / Spell / Trap weights: dealt 
 PAIR_PICK = False  # a mod set Type / Attribute weights: dealt monsters follow them too
 LEVEL_PICK = set()  # frames whose dealt Levels follow LEVELS (a mod set them)
 EFFECT_CHANCE_MOD = {}  # slot -> a mod's chance that a Fusion / Ritual Monster or Ritual Spell has an effect
+# Set by mod_randomizer.py: id of a card group (MONSTERS, SPELLS, TRAPS) -> the cards its names (NAME_POOLS) or art
+# (ART_POOLS) come from, and ART_BY_RACE for monster Types.
 NAME_POOLS = {}
 ART_POOLS = {}
 ART_BY_RACE = {}  # id(MONSTERS / SPELLS / TRAPS) or Type -> the cards names and art come from
 
 
 def _names_of(group):
+    """The cards names are taken from for a card group (a mod may change it)."""
     return NAME_POOLS.get(id(group), group)
 
 
 def _art_of(group):
+    """The cards art is taken from for a card group (a mod may change it)."""
     return ART_POOLS.get(id(group), group)
 
 
 def _art_for(race):
+    """The cards art may come from for a monster Type."""
     return ART_BY_RACE.get(race) or (_art_of(MONSTERS) if ART_BY_RACE else MONSTERS_BY_RACE[race])
 
 
 def _pick_shape(rng, kind, frame, sub):
+    """A mod's shape weights decide the kind, frame or sub-type that was not asked for."""
     kind = kind or pick(rng, KIND_WEIGHTS)
     if kind == 'monster':
         frame = frame or pick(rng, FRAME_WEIGHTS)
@@ -13575,6 +13739,7 @@ def _pick_shape(rng, kind, frame, sub):
 
 
 def _scaled_bag(bag, rng):
+    """A bag with each piece repeated as often as its block's mod factor says (a fraction is a chance)."""
     out = []
     for q in bag:
         f = BLOCK_FACTORS.get(q['k'], 1)
@@ -13584,11 +13749,13 @@ def _scaled_bag(bag, rng):
 
 
 def _shell_ok(sh):
+    """Whether a mod leaves this shell allowed: no monster kind or kept block it turned off."""
     if KINDS_OFF and KINDS_OFF & set(sh['t']):
         return False
     return not BLOCKS_OFF or not any(q['k'] in BLOCKS_OFF for e in sh['an'] for c in CATEGORIES for q in e.get(c, []))
 
 
+# Last on purpose: a randomizer.json mod patches the tables above, so everything must exist first.
 import mod_randomizer as _mod_randomizer
 
 _mod_randomizer.install_randomizer(__import__(__name__))

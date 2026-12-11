@@ -12,13 +12,17 @@ import { icon } from '../icons.js';
 import { toast } from '../ui.js';
 import { gameURL } from '../test-in-game.js';
 
+// Deck size limits and copies of one card; the same limits the export check below enforces.
 const MIN = 40,
   MAX = 60,
   COPIES = 3;
+// Mod file of a deck's box picture: assets/decks/<id>.jpg.
 const picturePath = id => `assets/decks/${id}.jpg`;
+// Set by starterDeckFields(): the game's own starter decks [{id, name, cards, art}] (game data).
 let gameDecks = () => [];
 
 // The box picture the game shows when the deck is offered (200 × 300, like the game's): drawn from the deck's name.
+// Pictures made here are flagged `drawn: true` in project.assets (an in-memory flag) so drawMissingBoxes() knows it may redraw them; a picture the maker adds replaces it and is left alone. The colours come from a hash of the deck id.
 async function drawBox(deck) {
   const c = document.createElement('canvas');
   c.width = 400;
@@ -70,10 +74,12 @@ export async function drawMissingBoxes() {
 }
 
 // The deck's cards as a picker (one copy per tap, up to 3 of a card and 60 in all), a paste box and a game deck to copy.
+// Edits deck.cards, an array of card ids (a card id repeated once per copy). `rerender` redraws the form, `changed` marks the project edited.
 function deckCards(deck, rerender, changed) {
   const cards = allCards(),
     name = id => cards.get(Number(id))?.name || `card ${id}`;
   const byName = new Map([...cards.values()].map(c => [String(c.name).toLowerCase(), Number(c.id)]));
+  // The cardPicker group: label/short are the picker's wording; max limits the deck to MAX cards; add/remove keep at most COPIES of one card.
   const group = {
     label: 'Cards',
     short: 'D',
@@ -162,9 +168,11 @@ function deckCards(deck, rerender, changed) {
   );
 }
 
+// Field list for starter-decks.json: { add: [{name, id, cards}], change: {<game deck id>: {name, cards}}, remove: [game deck ids] }. `gameStarterDecks` gives the game's decks; the game reads the file in mod-merge.js (starterDecks).
 export function starterDeckFields({ gameStarterDecks, changed }) {
   gameDecks = gameStarterDecks;
   // A drawn box follows the deck's name and size: redrawn after each change, then shown (rerender).
+  // Calls changed(), redraws any drawn box picture that is now out of date, then changed() again.
   const changedSoon = (rerender = null) => {
     changed();
     drawMissingBoxes()
@@ -177,6 +185,7 @@ export function starterDeckFields({ gameStarterDecks, changed }) {
   // Many .ydk files at once (user, 2026-12-10): one new starter deck each, named after the file (Main and Extra Deck;
   // the Side Deck is left out). EDOPro cards the game lacks join the mod (edopro.js, loaded when used: it imports
   // schemas.js, which imports this page).
+  // The generated id is MOD-SD-<NAME>, made unique with -2, -3...
   const importFiles = async (obj, rerender) => {
     const { pickFiles, readDeckFiles, deckImportText } = await import('../edopro.js');
     const files = await pickFiles();
@@ -263,6 +272,7 @@ export function starterDeckFields({ gameStarterDecks, changed }) {
           }
         },
         {
+          // Fixed-path picture field: the file is always assets/decks/<id>.jpg.
           key: '_pic',
           label: 'Box picture',
           type: 'asset',
@@ -299,6 +309,7 @@ export function starterDeckFields({ gameStarterDecks, changed }) {
             label: 'Cards',
             type: 'custom',
             render: (d, rerender) => {
+              // view: shows the game deck's cards until a card changes; only then does the mod store its own full list (cards) in change.<id>.
               // Shown from the game's list; the mod keeps the whole list once a card changes.
               const view = {
                 get cards() {
@@ -364,6 +375,7 @@ export function starterDeckFields({ gameStarterDecks, changed }) {
   ];
 }
 
+// Export checks (store.js CHECKS): names and ids, unique ids, deck size, every card id known.
 CHECKS.push((files, err, warn) => {
   const data = project.files['starter-decks.json'];
   if (!data) return;

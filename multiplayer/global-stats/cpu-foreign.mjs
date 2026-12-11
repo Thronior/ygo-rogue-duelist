@@ -1,5 +1,8 @@
 // One-time removal of foreign CPU Stats rows (user, 2026-12-08). Made from the live counts with the opponents this game
 // could meet in each tier in any release since 2026-11-19; the Worker subtracts them once (migration:cpu-foreign-v1).
+// Data for one migration in global-stats/worker.mjs (GlobalStats constructor). `cpu` = tier ('t1'..'t4') -> counts keyed
+// "opponent number:player character:w|l" (w = the player won), exactly the keys of the stored 'cpu:t<tier>' rows. Never edit: the migration
+// marker 'migration:cpu-foreign-v1' means it already ran; `duels` is the total of counts (for reference).
 export default {
   'note':
     'CPU Stats rows sent by a client with another roster (opponent numbers this game never fielded in that tier), read from /v2/cpu-stats on 2026-12-08. Removed once (migration:cpu-foreign-v1).',

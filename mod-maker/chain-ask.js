@@ -2,9 +2,12 @@
 // to chain on chain sometimes to your custom cards (whenever possible, when a monster is summoned, when an attack is
 // declared, etc.) Allow players to choose multiple. Default would be the default chain sometimes settings"). Stored as
 // the card's "chain_ask" (a list) and "chain_ask_turn"; the game reads them in duel-presentation.js (CHAIN_MOMENTS).
+// Imported by card-studio.js (chainAskBox).
 import { el } from './form.js';
 import { icon } from './icons.js';
 
+// [key, label, note] for each tickable moment. The keys are saved in the card's chain_ask list, so they must not be
+// renamed (the game matches them in CHAIN_MOMENTS).
 export const CHAIN_MOMENTS = [
   ['any', 'Whenever possible', 'asks in every window where the card can be activated, like Chain always'],
   ['summon', 'When a monster is Summoned', 'Normal, Special or Flip Summon'],
@@ -24,15 +27,19 @@ export const CHAIN_MOMENTS = [
   ['draw', 'When a card is drawn', ''],
   ['position', 'When a monster changes its battle position', '']
 ];
+// [value, label] for chain_ask_turn; '' means no restriction and the field is left out of the card.
 const TURNS = [
   ['', "On either player's turn"],
   ['mine', 'Only on my turn'],
   ['theirs', "Only on the opponent's turn"]
 ];
 
+// Builds the "When Chain sometimes asks" panel for a card; changed() marks the mod dirty, rerender() redraws the panel.
+// Not offered for Tokens and Normal Monsters (they have no effect to activate).
 export function chainAskBox(card, rerender, changed) {
   if (card.type === 'Token' || card.type === 'Normal Monster') return el('span');
   const chosen = new Set(Array.isArray(card.chain_ask) ? card.chain_ask : []);
+  // Writes the ticked moments back in list order; unticking everything removes both fields (the default behaviour).
   const save = () => {
     if (chosen.size) card.chain_ask = CHAIN_MOMENTS.map(([k]) => k).filter(k => chosen.has(k));
     else {

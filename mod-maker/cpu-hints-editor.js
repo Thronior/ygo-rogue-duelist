@@ -2,12 +2,19 @@
 // {"cards": {"<id>": hint}, "combos": [{"name", "with": [ids], "play": [ids]}]}. The game reads it in
 // android/web/mod-cpu.js (checks) and cpu-hints.js (the CPU's decisions); the format is in MODDING.md "CPU hints".
 // Shown on every card in the card studio and on the deck builder page (for any card, the game's too).
+// Field names written into a card's hint (cpu.json cards.<id>): activate (always | when | never), priority (1-10), set
+// (always | never), summon (attack | set | defense), targets, fodder (first | never), keep (true), and when: a list of
+// conditions {k, min/max/n/card/side, not}. A combo is {name, with: [ids face-up on your field], play: [ids in order]}.
+// These names are read by the game (mod-cpu.js, cpu-hints.js), so they must not change. The option lists below hold
+// the allowed values. Imported by card-studio.js, deck-builder.js and schemas.js.
 import { project, saveSoon, CHECKS } from './store.js';
 import { el } from './form.js';
 import { icon } from './icons.js';
 import { game, cardId } from './schemas.js';
 
+// The mod file this editor writes.
 export const CPU_FILE = 'cpu.json';
+// [stored value, label] choices; '' (not stored) means the game decides.
 const ACTIVATE = [
   ['', 'The game decides'],
   ['always', 'Whenever it can'],
@@ -58,14 +65,19 @@ export const CONDITIONS = [
   ['on_field', 'A card is face-up on the field', ['card', 'side']],
   ['in_grave', 'A card is in a Graveyard', ['card', 'side']]
 ];
+// How each condition number is labelled in its box (n has no label: the sentence says it, e.g. "LP are under").
 const NUMBER_LABEL = { min: 'at least', max: 'at most', n: '' };
 
+// The mod's cpu.json object, created on first use.
 const file = () => (project.files[CPU_FILE] ??= {});
+// A card's saved hint, or null.
 export const hintOf = id => project.files[CPU_FILE]?.cards?.[String(id)] || null;
+// Ids of every card that has a hint.
 export const hintedCards = () =>
   Object.keys(project.files[CPU_FILE]?.cards || {})
     .map(Number)
     .filter(Boolean);
+// Removes empty fields and empty containers after an edit (so cpu.json stays minimal), then saves.
 const tidy = id => {
   const f = project.files[CPU_FILE];
   if (!f) return;
@@ -78,7 +90,9 @@ const tidy = id => {
   if (f.combos && !f.combos.length) delete f.combos;
   saveSoon();
 };
+// The hint object of a card, created when missing (only call when about to set something).
 const hintFor = id => ((file().cards ??= {})[String(id)] ??= {});
+// A card's name from the mod or the game, for labels.
 const cardName = id => {
   const g = game.cards.find(c => c[0] === Number(id)),
     m = (project.files['cards/cards.json']?.add || []).find(c => Number(c.id) === Number(id));
@@ -103,12 +117,14 @@ export function hintSummary(h) {
   return out.join(' · ') || 'The game decides';
 }
 
+// A <select> from [value, label] pairs.
 const select = (options, value, onchange, label) => {
   const s = el('select', { 'aria-label': label }, ...options.map(([v, t]) => el('option', { value: v, text: t })));
   s.value = value || '';
   s.onchange = () => onchange(s.value);
   return s;
 };
+// A labelled form row.
 const field = (label, control, wide = false) =>
   el('div', { class: 'field' + (wide ? ' wide' : '') }, el('label', { text: label }), control);
 // Card chips with a box to add one more (name or ID, from the card list).
@@ -146,6 +162,9 @@ function cardChips(ids, onchange, placeholder) {
     input
   );
 }
+// One condition: kind, its numbers or card/side boxes, and a "not" tick. Changing the kind clears the old values.
+// redraw(true) saves without redrawing (keeps the keyboard focus in a number box). Condition meanings live in the game's
+// cpu-hints.js; the Maker only stores {k, ...}.
 function conditionRow(c, list, redraw) {
   const kind = CONDITIONS.find(x => x[0] === c.k) || CONDITIONS[0];
   const parts = kind[2].map(key => {
@@ -234,6 +253,7 @@ function conditionRow(c, list, redraw) {
 }
 
 // The section: card id, and rerender() for the page around it.
+// The collapsible "How the CPU plays this card" panel for card `rawId`; rerender() redraws the page around it.
 export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
   const id = Number(rawId);
   const box = el('details', { class: 'panel cpu-hints', open: open || !!hintOf(id) });
@@ -406,7 +426,7 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
   draw();
   return box;
 }
-// Problems before export (store.js check): the game reports the same in mod-cpu.js.
+// Problems before export (store.js check): the game reports the same in mod-cpu.js. Returns readable sentences.
 export function cpuHintChecks() {
   const out = [],
     f = project.files[CPU_FILE];

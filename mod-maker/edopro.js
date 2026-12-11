@@ -12,6 +12,8 @@
 // - "Export for EDOPro": the mod's own cards as an EDOPro card pack to unzip in an EDOPro folder: expansions/<mod>.cdb
 //   (cdb-writer.js), expansions/pics/<id>.jpg and expansions/script/c<id>.lua, plus randomizer.lua for cards made from
 //   blocks (their script is the same as the game writes, randomizer._deal_script, and loads that helper).
+// Imported by card-studio.js (buttons, fetching pictures), deck-builder.js and pages/starter-decks.js (.ydk import) and
+// pages/cosmetics.js.
 import { project, file, saveSoon } from './store.js';
 import { readDeckText } from './deck-rules.js';
 import { el } from './form.js';
@@ -24,6 +26,7 @@ import { writeCdb } from './cdb-writer.js';
 import { storeAllCardImages, splitAlwaysOn, effectText, cardText } from './card-studio.js';
 
 // EDOPro numbers (the game's mod-merge.js and randomizer.py use the same).
+// Race (monster type) -> EDOPro RACE_* bit, as stored in a card's data.race (and the .cdb race column).
 const RACES = {
   Warrior: 0x1,
   Spellcaster: 0x2,
@@ -52,7 +55,9 @@ const RACES = {
   Cyberse: 0x1000000,
   Illusion: 0x2000000
 };
+// Attribute -> EDOPro ATTRIBUTE_* bit (data.attribute).
 const ATTRIBUTES = { EARTH: 0x1, WATER: 0x2, FIRE: 0x4, WIND: 0x8, LIGHT: 0x10, DARK: 0x20, DIVINE: 0x40 };
+// Card type name -> EDOPro TYPE_* bit combination (e.g. Effect Monster = TYPE_MONSTER 0x1 + TYPE_EFFECT 0x20; Fusion adds 0x40, Ritual 0x80, Token 0x4000 + Normal 0x10).
 const MONSTER_TYPES = {
   Token: 0x4011,
   'Normal Monster': 0x11,
@@ -66,6 +71,7 @@ const MONSTER_TYPES = {
   'Union Effect Monster': 0x421,
   'Gemini Monster': 0x821
 };
+// Spell sub-type -> TYPE_* bit added to TYPE_SPELL (0x2): Quick-Play 0x10000, Continuous 0x20000, Equip 0x40000, Field 0x80000, Ritual 0x80.
 const SPELL_KINDS = {
   Normal: 0,
   'Quick-Play': 0x10000,
@@ -74,14 +80,19 @@ const SPELL_KINDS = {
   Field: 0x80000,
   Ritual: 0x80
 };
+// Trap sub-type -> bit added to TYPE_TRAP (0x4): Continuous 0x20000, Counter 0x100000.
 const TRAP_KINDS = { Normal: 0, Continuous: 0x20000, Counter: 0x100000 };
+// Reverse lookup: the key of a table (RACES...) whose value equals `bits`.
 const nameOf = (table, bits) => Object.keys(table).find(k => table[k] === bits) || '';
+// IDs in this range (201,000,000 - 299,999,999) are cards the Maker makes for the mod itself; anything lower is a real card.
 const OWN_FIRST = 201000000,
   OWN_LAST = 299999999;
 const isOwn = id => Number(id) >= OWN_FIRST && Number(id) <= OWN_LAST;
 
 // ---- EDOPro's database ---------------------------------------------------------------------------------------------------
+// Cached promise of EDOPro's card list, loaded once from data/edopro-cards.json.
 let edo = null;
+// Map id -> card from data/edopro-cards.json. Each row is an array [id, name, desc, type, race, attribute, level, atk, def, setcodes, alias, ot, category, strings, script?], read here by position (the file is written by tools/export_mod_maker_data.py). `script` is true when EDOPro has a Lua script for it.
 export async function edoproCards() {
   if (!edo)
     edo = fetch('data/edopro-cards.json')
@@ -122,6 +133,7 @@ export async function edoproCards() {
 }
 // An EDOPro row as a mod card (cards/cards.json "add"): the readable fields the game shows, and the engine data exactly as
 // EDOPro has it.
+// Readable type name from EDOPro's type bits (checks run in this order, so Toon beats Flip and Spirit beats Effect).
 function typeName(t) {
   if (t & 0x2) return 'Spell Card';
   if (t & 0x4) return 'Trap Card';
@@ -135,10 +147,12 @@ function typeName(t) {
   if (t & 0x20) return 'Effect Monster';
   return 'Normal Monster';
 }
+// Sub-type (Quick-Play, Continuous, ...) of a Spell or Trap from its type bits; 'Normal' when none.
 function kindName(t) {
   const table = t & 0x2 ? SPELL_KINDS : TRAP_KINDS;
   return Object.keys(table).find(k => table[k] && t & table[k]) || 'Normal';
 }
+// The mod card (cards/cards.json add[] shape) for an EDOPro row: readable fields plus `data` with the raw engine numbers (type, race as text, attribute, setcodes, alias). Level keeps only the low byte (Pendulum scales live above it).
 export function edoproCard(e) {
   const type = typeName(e.type),
     monster = !(e.type & 0x6);
@@ -164,9 +178,12 @@ export function edoproCard(e) {
 }
 
 // ---- Pictures and scripts from EDOPro's servers --------------------------------------------------------------------------
+// EDOPro's picture server (Project Ignis).
 const PICS = id => `https://pics.projectignis.org:2096/pics/${id}.jpg`;
+// Folders of Project Ignis's CardScripts repository searched in order for a card's script.
 const SCRIPT_DIRS = ['official', 'pre-errata', 'unofficial', 'pre-release', 'goat'];
 const SCRIPT = (dir, id) => `https://raw.githubusercontent.com/ProjectIgnis/CardScripts/master/${dir}/c${id}.lua`;
+// Downloads a card picture and stores it as the mod's cards/art/<id>.jpg.
 async function fetchPicture(id) {
   const r = await fetch(PICS(id));
   if (!r.ok) throw Error(`picture ${id}: ${r.status}`);
@@ -201,6 +218,7 @@ async function fetchScript(id) {
   }
   throw Error(`script ${id}: not found`);
 }
+// True for Spells, Traps (0x2/0x4) and Effect monsters (0x20): the cards that have a script.
 const hasEffect = e => !!(e.type & 0x6) || !!(e.type & 0x20);
 // Pictures for EDOPro cards in the mod that have none fetched yet, and scripts the game does not ship. Six at a time.
 export async function fetchEdoproFiles(ids, edoMap, progress = () => {}) {
@@ -237,6 +255,7 @@ export async function fetchEdoproFiles(ids, edoMap, progress = () => {}) {
 
 // ---- Add cards ------------------------------------------------------------------------------------------------------------
 // One line per card: a name, an ID, "3x Name", "Name [id]" or a .ydk line. Returns what each line is.
+// Returns {found: Map(card id -> 'mod' | 'game' | 'edopro'), missing: [lines that match no card], edoMap, gameById}. Alternate-art ids are mapped to the main card's id.
 async function resolve(text) {
   const edoMap = await edoproCards(),
     mods = new Map((file('cards/cards.json').add || []).map(c => [Number(c.id), c]));
@@ -269,6 +288,7 @@ async function resolve(text) {
   }
   return { found, missing, edoMap, gameById };
 }
+// [value, label] for the "Put in pack" dropdown: this mod's packs, then the game's.
 function packChoices() {
   return [
     ['', 'No pack'],
@@ -559,7 +579,9 @@ const lua = v =>
               .map(([k, x]) => `${k}=${lua(x)}`)
               .join(',') +
             '}';
+// The five effect block groups (same as blocks-editor.js CATS keys).
 const CATS = ['conds', 'costs', 'acts', 'limits', 'others'];
+// Spell sub-type -> the game's randomizer slot name (s_*).
 const SPELL_SLOTS = {
   Normal: 's_normal',
   'Quick-Play': 's_quick',
@@ -568,7 +590,9 @@ const SPELL_SLOTS = {
   Field: 's_field',
   Ritual: 's_ritual'
 };
+// Trap sub-type -> slot name (t_*).
 const TRAP_SLOTS = { Normal: 't_normal', Continuous: 't_cont', Counter: 't_counter' };
+// The randomizer slot of a card by type: s_* Spells, t_* Traps, m_fusion, m_ritual, else m_main.
 const slotOf = c =>
   c.type === 'Spell Card'
     ? SPELL_SLOTS[c.race] || 's_normal'
@@ -612,6 +636,7 @@ const frameOf = c =>
     : /Ritual/.test(c.type || '') && c.type !== 'Spell Card'
       ? 'ritual'
       : '');
+// The Lua script of a block-made card, equal to what the game generates.
 export function blockScript(card) {
   const effects = splitAlwaysOn(
     (card.effects || []).map(e => ({
@@ -698,6 +723,7 @@ function cdbRow(c) {
     strings: c.strings || []
   };
 }
+// "Export for EDOPro": builds the ZIP described in the file header and downloads it. Only the mod's own cards (ids 201,000,000 - 299,999,999) are exported; cards taken from EDOPro or the game are already there.
 export async function exportEdopro() {
   const cards = (file('cards/cards.json').add || []).filter(c => c.id && c.name && isOwn(c.id));
   const skipped = (file('cards/cards.json').add || []).length - cards.length;
@@ -774,7 +800,9 @@ export async function exportEdopro() {
 // plain list, or YGOPRODeck-style {"data": [...]}, with type as words or EDOPro's numbers), their pictures (<id>.jpg or
 // .png: whole card pictures) and scripts (c<id>.lua), as loose files or inside ZIPs, all picked at once.
 const KEEP = n => /\.(json|jpe?g|png|lua)$/i.test(n);
+// Card kinds the game has no frame or rules for: they are refused on custom card import.
 const NOT_HERE = /Synchro|XYZ|Xyz|Link|Pendulum|Skill/;
+// Maps a type name from an imported file to one of CARD_TYPES, or null if unsupported.
 function cardType(t) {
   if (CARD_TYPES.includes(t)) return t;
   t = String(t || '');
@@ -837,6 +865,7 @@ function customCard(o) {
     desc: String(o.desc ?? o.text ?? o.description ?? '')
   };
 }
+// Finds the card list in an imported JSON file: a plain array, or under add / cards / data, or a single card object.
 const listOf = j =>
   Array.isArray(j)
     ? j
@@ -849,6 +878,7 @@ const listOf = j =>
           : j?.name && (j.id || j.passcode)
             ? [j]
             : [];
+// Imports a custom card list from other tools: JSON card lists with pictures and scripts (c<id>.lua), loose or zipped.
 export async function importCustomCards(files) {
   const all = new Map();
   for (const f of files) {
@@ -973,6 +1003,7 @@ async function openImportCustom(rerender, changed) {
     { level: r.problems.length ? 'warning' : 'ok', seconds: r.problems.length ? 12 : 6 }
   );
 }
+// The Add cards / Export / Import buttons shown on the Cards page.
 export const edoproButtons = (rerender, changed) =>
   el(
     'div',

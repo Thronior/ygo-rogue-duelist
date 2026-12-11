@@ -1,7 +1,7 @@
 // Duelists picked by their pictures (Discord, Dec 10: "how do i know which duelist belong to which number here?"; the
 // user: "make it a grid with names and images you can click on (and select multiple)"). For fields that hold a list of
 // duelists (game duelists by id as text, this mod's by key): relics' "Never offered to", packs' "Only in these
-// duelists' shops", the roster's hidden duelists, shop items.
+// duelists' shops", the roster's hidden duelists, shop items. Used by schemas.js, pages/shop.js and deck-shop-editor.js.
 import { el } from './form.js';
 import { project } from './store.js';
 import { assetURL } from './assets.js';
@@ -9,7 +9,9 @@ import { game } from './schemas.js';
 import { gameURL } from './test-in-game.js';
 
 // Every duelist a mod can name: {ref, name, picture, mod}.
+// Tile.ref is the game duelist's id as text, or the mod duelist's key (what the mod files store). `opponents` also offers opponent-only mod duelists (playable: false).
 export function duelistTiles({ opponents = false } = {}) {
+  // Full URL of a game duelist picture, resolved against the game page the Mod Maker tests in (test-in-game.js); '' when unknown.
   const pic = sprite => {
     if (!sprite) return '';
     try {
@@ -31,6 +33,7 @@ export function duelistTiles({ opponents = false } = {}) {
 }
 
 // A field: obj[key] is the list of chosen refs (left out when empty). filter(tile) limits the duelists offered.
+// Mod Maker form field (type 'custom', schemas.js style) editing obj[key] = array of refs as strings; imported by pages/shop.js, deck-shop-editor.js and schemas.js.
 export function duelistsField({ key, label, empty = 'Nobody', hint, filter = () => true, changed = () => {} }) {
   return {
     key,
@@ -38,9 +41,11 @@ export function duelistsField({ key, label, empty = 'Nobody', hint, filter = () 
     render: obj => {
       const wrap = el('div', { class: 'field wide duelist-field' }),
         tiles = duelistTiles().filter(filter);
+      // The refs currently stored on the object, as a Set of strings.
       const chosen = () => new Set((obj[key] || []).map(String));
       const summary = el('small', { class: 'muted' }),
         grid = el('div', { class: 'duelist-grid' });
+      // Writes the chosen set back in tile order; an empty list removes the key from the file entirely.
       const save = set => {
         const list = tiles.map(t => t.ref).filter(r => set.has(r));
         // Refs no longer known (a removed mod duelist) stay until taken out by hand.

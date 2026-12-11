@@ -1,7 +1,9 @@
 // A card picker like the game's deck editor (Watch CPU duel, cpu-deck-editor.js), for pack contents and shop categories
 // (user 2026-12-07): the chosen cards on the left (tap one to take it out), every card on the right with search, type,
 // sort and pages; each card there has one button per group ("+ Common", "+ Rare"...). Pictures come from the game the
-// Maker tests in (its assets/cards), the mod's own cards from the mod's pictures.
+// Maker tests in (its assets/cards), the mod's own cards from the mod's pictures. Used by schemas.js, pickers.js,
+// deck-builder.js, deck-shop-editor.js, test-duel.js, weights-editor.js, pages/shop.js and pages/starter-decks.js. It only
+// edits lists handed to it through `groups` (the callers decide which mod file field they fill).
 import { project } from './store.js';
 import { el } from './form.js';
 import { icon, cardIcon } from './icons.js';
@@ -9,7 +11,9 @@ import { assetURL } from './assets.js';
 import { game } from './schemas.js';
 import { gameURL } from './test-in-game.js';
 
+// Cards shown per page in the "All cards" list.
 const PAGE = 48;
+// Card-type filter: the value is EDOPro's TYPE_MONSTER (1), TYPE_SPELL (2) and TYPE_TRAP (4) bit, 0 = all.
 const TYPES = [
   [0, 'All types'],
   [1, 'Monsters'],
@@ -23,7 +27,9 @@ const SORTS = [
   ['atk', 'ATK'],
   ['def', 'DEF']
 ];
+// Which of the three bits above a card type name belongs to (anything that is not a Spell or Trap card is a monster).
 const typeBit = t => (t === 'Spell Card' ? 2 : t === 'Trap Card' ? 4 : 1);
+// Sort position for the type sort: Normal monsters, other monsters, Fusion, Ritual, Spells, Traps.
 const typeOrder = t =>
   t === 'Normal Monster'
     ? 0
@@ -60,6 +66,7 @@ export function allCards() {
       });
   return out;
 }
+// The mod's own card picture (cards/art/<id>.jpg), else the game's assets/cards/<id>.jpg on the game page being tested.
 const pictureOf = id => assetURL(`cards/art/${id}.jpg`) || new URL(`assets/cards/${id}.jpg`, gameURL()).href;
 
 // True lazy loading (user 2026-12-07): a tile's picture is only asked for once it comes within a screen of view, so
@@ -92,6 +99,7 @@ function lazyPictures() {
     }
   };
 }
+// One card tile: a button with the picture (loaded lazily) and a text fallback shown when the picture is missing (class 'no-pic').
 function tile(card, { onclick, title, badge, extra, lazy }) {
   const pic = el('img', { alt: '', draggable: 'false', decoding: 'async' });
   pic.dataset.src = pictureOf(card.id);
@@ -120,6 +128,7 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     state = { q: '', kind: 0, sort: 'name', dir: 1, page: 0, pane: 'chosen' };
   const root = el('div', { class: 'card-picker' }),
     lazy = lazyPictures();
+  // Group helpers: has = card is in the group; count = copies in it; full = a max-sized group has no room left.
   const has = (g, id) => g.ids().map(Number).includes(Number(id));
   const count = (g, id) => g.ids().filter(x => Number(x) === Number(id)).length,
     full = g => g.max != null && g.ids().length >= g.max;
@@ -137,6 +146,7 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     onChange();
     draw();
   };
+  // The left/first pane: the cards already in each group.
   function chosen() {
     // hideEmpty: a group listed only once it holds a card (the test duel's many zones).
     return el(
@@ -184,6 +194,7 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
         })
     );
   }
+  // The right/second pane: every card, filtered, sorted and paged, each with one add button per group.
   function pool() {
     const q = state.q.trim().toLowerCase();
     const list = [...cards.values()]
@@ -204,6 +215,7 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
         return v * d;
       });
     // One button per group under each card; groups with a row (the test duel's You / Opp.) get compact rows of short labels.
+    // `sign` false drops the +/- prefix (compact rows).
     const addButton = (g, c, text, sign = true) => {
       const on = has(g, c.id);
       if (g.max != null) {
@@ -354,6 +366,7 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
       )
     );
   }
+  // Redraws the whole picker; keeps the scroll position of both lists.
   function draw() {
     const scroll = [...root.querySelectorAll('.cp-chosen,.cp-pool-grid')].map(e => e.scrollTop);
     const total = groups.some(g => g.max != null)

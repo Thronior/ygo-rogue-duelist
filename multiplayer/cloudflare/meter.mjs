@@ -10,7 +10,9 @@
 const FLUSH = 1000,
   FLUSH_MS = 1800000,
   SAVE_MS = 300000;
+// Current UTC day as YYYY-MM-DD; the cap resets when this changes.
 const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+// The configured daily ceiling (DAILY_REQUEST_CAP variable), or 0 when unset or invalid, which turns the meter off.
 export const cap = env => {
   const n = Number(env?.DAILY_REQUEST_CAP);
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -18,6 +20,7 @@ export const cap = env => {
 
 // Per-isolate state; exported for tests.
 export const local = { day: '', count: 0, sentAt: 0, over: '', sending: null };
+// Test helper: clears the per-isolate counters.
 export function resetLocal() {
   Object.assign(local, { day: '', count: 0, sentAt: 0, over: '', sending: null });
 }
@@ -55,6 +58,9 @@ export function overCap(env, ctx, now = Date.now()) {
   return false;
 }
 
+// Durable Object 'meter-v1' (binding METER): the one shared counter. POST body {day, n} adds n requests to today's total and answers
+// {day, total}; a report for a different day than the object's own is ignored. Storage key 'meter' = {day, total} (live data, name must stay).
+// n is clamped to 0..1,000,000.
 export class RequestMeter {
   constructor(ctx) {
     this.ctx = ctx;

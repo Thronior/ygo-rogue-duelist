@@ -1,5 +1,18 @@
+// Durable Objects behind the room WebSockets (/v3/hub, /v3/draft/hub, /v3/collector/hub; worker.mjs, registry/collector.mjs pick the object).
+//   TagHub    one per Tag room (object name = room code, binding TAG_HUB). Relays frames between the two seats; stores nothing but
+//             'emptySince' and 'admin-report'.
+//   MatchHub  one per Draft or Ultimate Collector room (binding MATCH_HUB, see wrangler.jsonc). Orders both players'
+//             duel responses, keeps the turn clock and disconnect allowance, and reports results to the registry (collector.mjs).
+// The client side is android/web/hub-socket.js and the tag/draft/collector UIs. Sockets arrive already authenticated: the registry checked the seat
+// token (or spectator watch key) and passes the result as X-Seat / X-Watch / X-Room / X-Hub-Summary headers, which clients cannot forge because the
+// registry deletes theirs first. The Worker itself speaks no JSON to clients except the frames below.
+// WebSocket frames (JSON text) from hubs: {hub:'welcome'|'peer'|'watchers'|'host'|'chat'|'admin'|'watch-full'} (Tag) and {t:'sync'|'ev'|'room'|
+// 'presence'|'chat'|'emote'|'admin'|'reject'|'desync'|'watch-full'} (Match). Close codes: 1009 packet too large, 4001 replaced by a newer
+// connection or too many spectators (clients must not reconnect), 4003 went silent, 1011 error. A text "ping" gets "pong" from the runtime without waking
+// the object (setWebSocketAutoResponse), so idle sockets cost nothing.
 // Per-room WebSocket hubs. One socket per player replaces signalling polls and Draft/Collector polls: a connect is
 // one Worker request, idle sockets hibernate, and the runtime answers "ping" without waking the object.
+// JSON answer for the internal requests the registry makes (not for players).
 const reply = (status, data) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 // A socket that stopped pinging this long ago is treated as gone. Hidden pages ping about once a minute.
@@ -21,15 +34,18 @@ export const PRESENCE_SILENCE = 600000;
 // cleaning and rate as players, and never receive a 2v2 team line.
 export const WATCH_MAX = 8,
   WATCH_NEED_EVERY = 5000;
+// Shared base: seat sockets (tag 'seat0'/'seat1'...), spectator sockets (tag 'watch'), replace-on-reconnect, ping staleness and chat limits.
 class Hub {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
     ctx.setWebSocketAutoResponse?.(new WebSocketRequestResponsePair('ping', 'pong'));
   }
+  // Open spectator sockets.
   watchers() {
     return this.ctx.getWebSockets('watch').filter(ws => ws.readyState === 1);
   }
+  // Lowest free spectator number 1..WATCH_MAX (0 = none free).
   watcherNumber() {
     const used = new Set(this.watchers().map(ws => ws.deserializeAttachment()?.n));
     for (let n = 1; n <= WATCH_MAX; n++) if (!used.has(n)) return n;
@@ -64,6 +80,7 @@ class Hub {
         ws.send(text);
       } catch {}
   }
+  // Live sockets of a seat, not counting ones already replaced by a newer connection.
   sockets(seat) {
     return this.ctx
       .getWebSockets('seat' + seat)
@@ -72,12 +89,14 @@ class Hub {
   online(seat) {
     return this.sockets(seat).length > 0;
   }
+  // Closes a seat's older sockets with 4001 when the same seat connects again (marked `replaced` so their close handler does nothing).
   replace(seat) {
     for (const old of this.sockets(seat)) {
       old.serializeAttachment({ ...old.deserializeAttachment(), replaced: true });
       old.close(4001, 'Replaced connection');
     }
   }
+  // Accepts a new player socket for the seat; the attachment holds {seat, at}.
   accept(seat) {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, ['seat' + seat]);
@@ -92,6 +111,7 @@ class Hub {
     };
   }
   // Half-open sockets never fire a close event, so the waiting player asks.
+  // True when a seat had sockets that stopped answering pings and were closed (4003).
   stale(seat, now = Date.now(), limit = STALE_SOCKET) {
     const silent = [];
     for (const ws of this.sockets(seat)) {
@@ -238,6 +258,7 @@ export class TagHub extends Hub {
     this.tell(1 - seat, { hub: 'peer', online: true });
     return response;
   }
+  // Sends a JSON frame to a Tag seat's sockets.
   tell(seat, data) {
     for (const ws of this.sockets(seat))
       try {
@@ -364,6 +385,8 @@ export class TagHub extends Hub {
 // Draft and Collector rooms. Orders each duel's responses, runs the turn clock and disconnect allowance from socket
 // presence, and reports results to the registry, which still owns players, decks and match state. The clock starts
 // only after a grace period, so slow links do not pay for transit, and a short drop costs nothing.
+// Timings in ms. TURN_TIME = one turn's clock per player; DISCONNECT_ALLOWANCE = total time a player may be offline in a match; HANDOFF_GRACE = delay
+// before a clock starts after control changes hands; DROP_GRACE = a drop shorter than this costs nothing.
 export const TURN_TIME = 180000,
   DISCONNECT_ALLOWANCE = 300000,
   HANDOFF_GRACE = 2000,
@@ -385,6 +408,7 @@ const CHAT_ID = /^[A-Za-z0-9_-]{1,24}$/;
 // embedding and isolate (U+202A-202E, U+2066-2069): names and text cannot be spoofed visually. One line per message.
 const CHAT_HIDDEN =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
+// Cleans chat text: one line, no hidden or bidirectional characters, at most `max` characters. Also used by collector.mjs (names).
 export function cleanChat(value, max = CHAT_MAX) {
   if (typeof value !== 'string') return '';
   const text = value
@@ -405,6 +429,7 @@ export const PLAY_BONUS = 15000,
 // Wire responses (engine.js, vendor ocgcore types): idle Summon / Special Summon / Set monster / Set Spell-Trap /
 // activate (type 1, actions 0, 1, 3, 4, 5), a Battle Phase activation (type 0, action 0) and a chain activation
 // (type 8 with a card index; a pass has none).
+// True for a response that is a real play (see the list above); only plays earn the Collector clock bonus.
 export function isPlay(r) {
   if (!r || typeof r !== 'object') return false;
   if (r.type === 1) return [0, 1, 3, 4, 5].includes(r.action);
@@ -418,6 +443,8 @@ export function isPlay(r) {
 // Rooms stored before this keep their `e:` rows, which are still read and cleared.
 export const EVENT_CHUNK = 32,
   CHUNK_BYTES = 262144;
+// Storage keys of a MatchHub (live data, names must stay): 'meta' (the room's state row), 'e:<game>:<n>' (old one-row-per-event layout), 'c:<game>:<first n>'
+// (a closed chunk of events). The open chunk lives inside 'meta'.
 const eventKey = (game, n) => `e:${game}:${String(n).padStart(6, '0')}`,
   chunkKey = (game, from) => `c:${game}:${String(from).padStart(6, '0')}`;
 // 2v2 Draft rooms (2026-11-26) have four seats; the registry's summary carries `size`. Seats are indices 0..size-1,
@@ -428,9 +455,11 @@ const eventKey = (game, n) => `e:${game}:${String(n).padStart(6, '0')}`,
 const seatList = n => Array.from({ length: n }, (_, i) => i);
 const validTeams = t => Array.isArray(t) && t.length === 4 && t.every(x => x === 0 || x === 1);
 export class MatchHub extends Hub {
+  // Seats in the room: 4 for 2v2 Draft, otherwise 2.
   size() {
     return this.meta?.size === 4 ? 4 : 2;
   }
+  // An actor is a seat index or null (nobody).
   validActor(x) {
     return x === null || (Number.isInteger(x) && x >= 0 && x < this.size());
   }
@@ -495,6 +524,7 @@ export class MatchHub extends Hub {
     return response;
   }
   // Idempotent, because it arrives both from the registry and with every connection.
+  // Takes the registry's room summary {kind, code, phase, game, players, size?, teams?, actor, nudge?} (sent by X-Hub-Sync and with every connect); phase 'complete' wipes the hub's storage.
   async apply(s) {
     const now = Date.now();
     if (s.phase === 'complete') {
@@ -627,6 +657,7 @@ export class MatchHub extends Hub {
         } catch {}
     if (watchers) this.tellWatchers(text);
   }
+  // Clock fields every presence/event frame carries so clients can show timers.
   clock() {
     const m = this.meta;
     return { actor: m.actor, turn: m.turn, turnLeft: m.turnLeft, clockAt: m.clockAt, now: Date.now() };
@@ -701,6 +732,7 @@ export class MatchHub extends Hub {
     if (m.phase === 'duel' && m.actor !== null && !waiting && now > m.clockAt) m.turnLeft[m.actor] -= now - m.clockAt;
     m.clockAt = Math.max(m.clockAt, now);
   }
+  // Reports a forfeit, a lost duel (Collector timeout) or a double loss when someone's disconnect allowance or turn clock ran out.
   async enforce() {
     const m = this.meta;
     if (!m || m.players < this.size() || m.reported) return;
@@ -718,6 +750,7 @@ export class MatchHub extends Hub {
       };
     if (report) await this.report(report);
   }
+  // Posts a result to the registry (POST /hub-report with header X-Hub-Report: 1, only hubs may call it); retries in 5 s on failure.
   async report(data) {
     const m = this.meta;
     m.reported = true;
@@ -763,6 +796,7 @@ export class MatchHub extends Hub {
     m.alarmAt = at;
     await this.ctx.storage.setAlarm(at);
   }
+  // Alarm: drops silent sockets, charges clocks, enforces limits, re-arms.
   async alarm() {
     if (!this.meta) return;
     const m = this.meta;
@@ -813,6 +847,7 @@ export class MatchHub extends Hub {
     await this.arm();
     this.presence();
   }
+  // Marks a seat offline (starts its disconnect charge).
   async drop(seat) {
     const m = this.meta;
     if (!m || m.offlineAt[seat] !== null) return;
@@ -890,6 +925,7 @@ export class MatchHub extends Hub {
     if (!m) return ws.send(JSON.stringify({ t: 'room', phase: 'complete' }));
     if (v.t === 'chat') return this.chat(seat, v, message);
     if (v.t === 'hello') return this.hello(ws, v);
+    // Client asks whether the others are still there: silent seats are dropped, otherwise it gets the current presence.
     if (v.t === 'check') {
       let gone = false;
       for (const other of seatList(this.size()))
@@ -900,6 +936,7 @@ export class MatchHub extends Hub {
       if (!gone) ws.send(JSON.stringify({ t: 'presence', ...this.presenceData() }));
       return;
     }
+    // Emotes: only during a duel, only these three, at most one per 1.5 s per seat.
     if (v.t === 'emote') {
       if (m.phase !== 'duel' || v.game !== m.game || !['❤️', '😜', '🍆'].includes(v.emoji)) return;
       const at = Date.now();
@@ -913,7 +950,9 @@ export class MatchHub extends Hub {
       return ws.send(JSON.stringify({ t: 'room', phase: m.phase, game: m.game }));
     if (v.t === 'r') return this.response(ws, seat, v);
     if (v.t === 'rs') return this.responses(ws, seat, v);
+    // Pause requests are handled by pauseMessage (Collector only).
     if (v.t === 'pause') return this.pauseMessage(seat, v);
+    // Both seats (all online seats in 2v2) must report the same {number, turn, actor}; only then does the hub move its turn clock, so one client cannot move it.
     if (v.t === 'clock') {
       if (v.number !== m.count || !Number.isInteger(v.turn) || v.turn < 1 || !this.validActor(v.actor)) return;
       this.settle();
@@ -935,6 +974,7 @@ export class MatchHub extends Hub {
       } else await this.save();
       return;
     }
+    // Result vote {t:'result', winner: 0|1|2, n}: when the seats agree the duel is reported; a disagreement resets the votes and sends {t:'desync'}.
     if (v.t === 'result') {
       if (![0, 1, 2].includes(v.winner) || v.n !== m.count) return;
       m.votes[seat] = v.winner;
@@ -953,6 +993,7 @@ export class MatchHub extends Hub {
       return;
     }
   }
+  // Client {t:'hello', game, after}: replies {t:'sync'} with the stored events from n=after, the room phase and presence (so a reconnecting client catches up).
   async hello(ws, v, watcher = false) {
     const m = this.meta,
       after = Number.isInteger(v.after) && v.after >= 0 && v.game === m.game ? v.after : 0,
@@ -1025,6 +1066,8 @@ export class MatchHub extends Hub {
           ws.send(text);
         } catch {}
   }
+  // Client frame {t:'r', game, n, response, nextActor, turn, h?}: the actor's n-th answer of the game. The hub numbers events (count), rejects a wrong n/actor
+  // with {t:'reject'}, resends events a client missed, and broadcasts {t:'ev', n, seat, response, ...clock}.
   async response(ws, seat, v) {
     const m = this.meta;
     if (Number.isInteger(v.n) && v.n < m.count) {
@@ -1098,6 +1141,7 @@ export class MatchHub extends Hub {
     this.broadcast({ t: 'ev', game: m.game, n, ...event, ...this.clock() });
     return reply(200, { ok: true, n, online });
   }
+  // An answer counts only if it is the next number, from the seat whose turn it is, names a valid next actor, a turn of this one or the next, and is under 16 KiB.
   accepts(seat, v) {
     const m = this.meta;
     return (

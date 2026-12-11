@@ -2,13 +2,17 @@
 // rules; more moments and in-duel events; more conditions; mod options; duel feats; boss intros; boss and Challenge
 // Level curses. schemas.js builds its pages with these (game: mod_events.py, mod_feats.py, android/web/mod-events.js).
 // deps: {el, range, amount, picture, sound, changed, project, game, relics, packs}
+// `d` is the helper bag schemas.js passes in (see deps above); returns the field lists and tables schemas.js builds its Events, Run rules, menu button, boss, Challenge Level, Mod info and Duel feats pages from.
 export function eventsPlus(d) {
   const { el } = d;
+  // [key, name] of every curse a mod can name: the game's (game.curses) and this mod's curses.json "add" entries.
   const curseOptions = () => [
     ...(d.game().curses || []).map(c => [c.key, c.name]),
     ...(d.project.files['curses.json']?.add || []).filter(c => c.key).map(c => [c.key, `${c.name || c.key} (this mod)`])
   ];
+  // The options the mod declares in mod.json "options" (see lib/mod-options.js for the format).
   const modOptions = () => (d.project.files['mod.json']?.options || []).filter(o => o?.id);
+  // A custom field editing o[key], an array of curse keys (the key is removed when the list is emptied).
   const curseChips = (key, label, hint) => ({
     key,
     label,
@@ -68,6 +72,7 @@ export function eventsPlus(d) {
   });
 
   // ---- Conditions ("Only when") ---------------------------------------------------------------------------------------
+  // A custom field for a true/false condition: empty = not set, otherwise the boolean is written on the condition object.
   const yesNo = (key, label, yes, no) => ({
     key,
     label,
@@ -90,6 +95,7 @@ export function eventsPlus(d) {
       return el('div', { class: 'field' }, el('label', { text: label }), s);
     }
   });
+  // Condition {counter: {name, min?, max?}}: a mod counter ("mod:<name>" in rules) reached a range. A plain string counter from older mods is read as {name, min: 1}.
   const counter = {
     key: 'counter',
     label: 'A counter reached',
@@ -121,6 +127,7 @@ export function eventsPlus(d) {
       );
     }
   };
+  // Condition {option: {id, is}}: the player's value of one of the mod's options (mod.json "options"). is = boolean, number or choice value, matching the option's type; the game checks it in mod-conditions.js.
   const option = {
     key: 'option',
     label: 'A mod option is set',
@@ -191,6 +198,7 @@ export function eventsPlus(d) {
       );
     }
   };
+  // Fields of the "Only when" condition object (the "if" of rules and events).
   const conditions = [
     { key: 'card', label: 'Owns these cards (card pool)', type: 'ids', list: 'dl-cards' },
     { key: 'deck_card', label: 'Has these cards in the deck', type: 'ids', list: 'dl-cards' },
@@ -211,6 +219,7 @@ export function eventsPlus(d) {
   ];
 
   // ---- Moments ---------------------------------------------------------------------------------------------------------
+  // Moments in the shop/run that rules and events can react to: [id, label]. The ids are the game's event names (mod_events.py).
   const moments = [
     ['shop_opened', 'The shop opens'],
     ['shop_rerolled', 'The shop is rerolled'],
@@ -222,6 +231,7 @@ export function eventsPlus(d) {
     ['shop_left', 'The shop is left'],
     ['opponent_chosen', 'An opponent is chosen']
   ];
+  // Moments inside a duel an event can react to: [id, label].
   const duelOns = [
     ['turn_start', 'A turn starts (in a duel)'],
     ['lp_below', 'LP fall below a number (in a duel)'],
@@ -231,6 +241,7 @@ export function eventsPlus(d) {
   const DUEL = new Set(duelOns.map(x => x[0]));
 
   // ---- Rewards ---------------------------------------------------------------------------------------------------------
+  // Reward fields shared by events, menu buttons and run rules; keys are the ones the game's mod_events.py applies (coins, heal, relic, relic_choice, cards, pack, curse, remove_relic, remove_card).
   const rewards = (withCoins = false) => [
     { type: 'section', label: 'Rewards', icon: 'relic' },
     ...(withCoins
@@ -258,6 +269,7 @@ export function eventsPlus(d) {
     }
   ];
   // Run rules (run.json "do"): the reward keys a moment takes.
+  // Which reward fields a run rule (run.json "do") offers for each `when` moment: none for duel_start/run_won/run_lost, fewer at run_start (no relics or cards yet).
   const ruleRewards = when =>
     when === 'duel_start' || when === 'run_won' || when === 'run_lost'
       ? []
@@ -273,6 +285,7 @@ export function eventsPlus(d) {
           : rewards();
 
   // ---- Actions of events and menu buttons ------------------------------------------------------------------------------
+  // Fields of an event/menu-button action: the rewards plus duel effects (lp, atk, def, draw, blocks) that only work for in-duel events.
   const actionFields = () => [
     ...rewards(true),
     { type: 'section', label: 'In-duel events only: duel effects', icon: 'event' },
@@ -288,6 +301,7 @@ export function eventsPlus(d) {
       hint: "The side above picks who gets them: your side or the opponent's."
     }
   ];
+  // One-line summary of an action for the list heading: the first reward it has.
   const actionTitle = a =>
     a.relic_choice
       ? 'Pick a relic'
@@ -320,6 +334,7 @@ export function eventsPlus(d) {
                                 : null;
 
   // ---- Event fields ----------------------------------------------------------------------------------------------------
+  // Extra fields of an event for in-duel moments only (whose, LP below, card id, repeat, turn range). The turn is saved as e.if.turn: a number, or {min, max}.
   const eventFields = [
     {
       key: 'whose',
@@ -379,6 +394,7 @@ export function eventsPlus(d) {
   ];
 
   // ---- Mod options (Mod info) ------------------------------------------------------------------------------------------
+  // Mod info page: mod.json "options" list ({id, label, type: bool|choice|number, default, choices, min, max, hint}).
   const optionFields = [
     { type: 'section', label: 'Options players can set', icon: 'rule' },
     {
@@ -426,6 +442,7 @@ export function eventsPlus(d) {
   ];
 
   // ---- Bosses and Challenge Levels -------------------------------------------------------------------------------------
+  // Boss page: "intro" (picture, line, sound shown at the boss reveal) and "curses" (curse keys every duel of this boss gets).
   const bossFields = [
     { type: 'section', label: 'Boss intro', icon: 'boss' },
     {
@@ -441,6 +458,7 @@ export function eventsPlus(d) {
     },
     curseChips('curses', 'Curses this boss always brings', "Added to the boss duel's drawn curses.")
   ];
+  // Challenge Level curses: {add, remove, forced} lists of curse keys applied from that level up.
   const levelCurses = {
     key: 'curses',
     label: 'Curses',
@@ -454,12 +472,14 @@ export function eventsPlus(d) {
   };
 
   // ---- Duel feats (feats.json) -----------------------------------------------------------------------------------------
+  // What a duel feat counts: the game's metrics (game.featMetrics), or card_played:/card_summoned:/card_activated: followed by a card id.
   const metricOptions = () => [
     ...Object.entries(d.game().featMetrics || {}).map(([k, v]) => [k, v]),
     ['card_played:', 'A card was played (add its ID)'],
     ['card_summoned:', 'A card was summoned (add its ID)'],
     ['card_activated:', 'A card was activated (add its ID)']
   ];
+  // Page definition for feats.json: { feats: [{label, metric, threshold, coins, hidden}] }; the coins are listed after the duel (mod_feats.py).
   const featsEditor = {
     id: 'feats',
     title: 'Duel feats',

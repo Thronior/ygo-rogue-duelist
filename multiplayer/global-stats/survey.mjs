@@ -1,14 +1,18 @@
+// Survey answer storage for the stats Worker (global-stats/worker.mjs routes /v1/survey* here; client: android/web/survey.js, tools/export_survey.mjs).
 // 10K player survey answers (android/web/survey.js, user 2026-11-24). Its own Durable Object (SURVEY, one object
 // "survey-v1"), so the STATS namespace, class and global-v1 object stay exactly as AGENTS.md requires.
 //   POST /v1/survey       one player's answers; the same response ID again is accepted and not stored twice
 //   GET  /v1/survey.csv   every answer as CSV; needs "Authorization: Bearer <SURVEY_ADMIN_TOKEN>" (tools/export_survey.mjs)
 // A row holds only what the player chose to send, plus when it arrived. No address, device or build is stored.
 // The columns match tools/survey_csv.py, which records the local QA demo.
+// SURVEY_ID is the id every answer of the 10K survey must carry in its `survey` field (client: android/web/survey.js).
 export const SURVEY_ID = '10k-2026';
 // The 50K player survey (user, 2026-12-09): same questions and row format, kept apart from the 10K answers ("collect
 // the replies separately"): its own route, its own object "survey-50k" in the same SURVEY namespace (no new class or
 // migration) and its own CSV. SURVEY_50K_CLOSED=true ends it, like SURVEY_CLOSED for the 10K survey.
 //   POST /v1/survey-50k       GET /v1/survey-50k.csv (same token)
+// Route table: answer route -> survey id, Durable Object name inside the SURVEY namespace, the Worker variable that closes it ("true" = answers get 410),
+// and the CSV file name. Object names are live data and must stay.
 export const SURVEYS = {
   '/v1/survey': { id: SURVEY_ID, object: 'survey-v1', closed: 'SURVEY_CLOSED', file: 'survey-answers.csv' },
   '/v1/survey-50k': {
@@ -20,6 +24,7 @@ export const SURVEYS = {
 };
 // The survey a path belongs to (its answer route or its .csv export), or null.
 export const surveyFor = path => SURVEYS[String(path).replace(/\.csv$/, '')] || null;
+// The question keys a survey answer may contain (all string values); anything else makes the answer invalid.
 export const ANSWERS = [
   'fav_character',
   'least_character',
@@ -30,14 +35,17 @@ export const ANSWERS = [
   'least_opponent',
   'fav_online_mode'
 ];
+// CSV column order (matches tools/survey_csv.py).
 export const COLUMNS = ['received_utc', 'response_id', 'country_code', 'country', ...ANSWERS, 'wish'];
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
+// MAX_BODY bytes per answer; ID = response id (UUID-like); COUNTRY = two-letter country code.
 const MAX_BODY = 8192,
   ID = /^[0-9a-fA-F-]{8,64}$/,
   COUNTRY = /^[A-Z]{2}$/;
 // Answers per address per day, counted in memory only: enough for a family or a school sharing one connection.
 const PER_ADDRESS = 10;
+// Removes control characters, trims and cuts to `limit` characters.
 const clean = (value, limit) =>
   String(value ?? '')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
@@ -92,6 +100,8 @@ export function adminAllowed(request, env) {
   return diff === 0;
 }
 
+// Durable Object, one per survey. Storage key 'a:<response id lowercase>' = one row (see surveyRow); the same id twice is accepted and stored once.
+// Answers: 200 {accepted:true}, 400 invalid, 413 too large, 429 over PER_ADDRESS, 410 survey closed; GET .csv -> the CSV (token checked by the Worker).
 export class SurveyAnswers {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -143,6 +153,7 @@ export class SurveyAnswers {
     await this.ctx.storage.put(key, row);
     return reply({ accepted: true });
   }
+  // All rows, oldest first, as a CSV download (1000 rows per storage page).
   async export(survey = SURVEYS['/v1/survey']) {
     const rows = [];
     let startAfter;

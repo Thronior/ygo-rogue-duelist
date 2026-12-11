@@ -2,7 +2,9 @@
 // Manager. mod.json "options": [{"id", "label", "type": "bool" | "choice" | "number", "default", "choices", "min", "max"}].
 // The player's values are stored on the installed mod's record (mod-store.js, record.options); rules and events read
 // them with the condition {"option": {"id": "hard", "is": true}} (mod-conditions.js, mod_events.py). No imports: the
-// manifest check, the loader, the merge and the Mod Manager all use it.
+// manifest check, the loader, the merge and the Mod Manager all use it. This file is the Mod Maker's own copy
+// (lib/mod-format.js imports it); the game uses android/web/mod-options.js (mod-loader.js, mod-format.js,
+// mod-events-merge.js, mod-manager.js), so a change to the rules must be made in both.
 const OPTION_ID = /^[a-z0-9_]{1,30}$/;
 export const OPTION_TYPES = ['bool', 'choice', 'number'];
 
@@ -78,6 +80,7 @@ export function optionsMarkup(mod, esc) {
   };
   return `<div class="mod-options">${spec.map(field).join('')}</div><p class="muted">Changes apply after the game restarts. Online rooms pair only players with the same mod options.</p>`;
 }
+// Reads the values the player set in the options window; invalid input falls back (numbers are clamped, others use the default).
 export function readOptionInputs(root, mod) {
   const out = {};
   for (const o of cleanOptions(mod?.manifest?.options)) {

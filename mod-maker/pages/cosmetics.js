@@ -2,6 +2,11 @@
 // music (music.json), opponent lines (lines.json) and Duel Looks (looks.json). The game data comes from
 // game.cosmetics (tools/mod_cosmetics_data.py in the game); the formats and checks from lib/mod-cosmetics.js, the
 // game's own file.
+// Files written: sleeves.json {add, change, remove}, music.json {tracks, screens, opponents, bosses, characters},
+// lines.json {opponents: {<ref>: {start, boss_start, win, lose, win_picture, lose_picture}}} and looks.json {add}: the
+// field names the game's mod-cosmetics.js reads (see the formats in lib/mod-cosmetics.js), so they must not change.
+// Pictures and sounds go under assets/ in the mod (sleeves, music, voices, looks). Imported by schemas.js (the page
+// list) and registers its export checks when loaded.
 import {
   SLEEVE_TIERS,
   MUSIC_SCREENS,
@@ -20,18 +25,22 @@ import { pickFiles } from '../edopro.js';
 import { toast } from '../ui.js';
 import { game } from '../schemas.js';
 
+// The game's own sleeves, soundtrack and Look settings (game.cosmetics), with a fallback before the data has loaded.
 const cos = () =>
   game.cosmetics || {
     sleeves: { list: [], keys: {} },
     soundtrack: [],
     looks: { bases: BASE_LOOKS, settings: LOOK_SETTINGS, fonts: Object.keys(LOOK_FONTS), defaults: {} }
   };
+// Text -> lowercase id with "-" between words.
 const slug = t =>
   String(t || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+// camelCase setting key -> kebab-case (for file names).
 const kebab = key => key.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+// The mod's JSON file at `path`, or {}.
 const mine = path => project.files[path] || {};
 
 // ---- Shared pieces ------------------------------------------------------------------------------------------------------
@@ -96,6 +105,7 @@ function chips(get, set, options, { label = 'Add…', empty = 'None' } = {}, cha
   draw();
   return box;
 }
+// A sound picker field for form().
 const sound = (key, label, suggest, hint) => ({
   key,
   label,
@@ -105,6 +115,8 @@ const sound = (key, label, suggest, hint) => ({
   placeholder: 'assets/voices/my-line.mp3',
   hint
 });
+// A picture picker field for form(). own: the picture belongs to this entry alone, so replacing it deletes the old
+// file from the mod (form.js).
 const picture = (key, label, suggest, hint, own = false) => ({
   key,
   label,
@@ -117,6 +129,7 @@ const picture = (key, label, suggest, hint, own = false) => ({
 });
 
 // ---- Card sleeves ---------------------------------------------------------------------------------------------------------
+// [rule kind, label] of the sleeve unlock rules (the kinds sleeveRule in lib/mod-cosmetics.js knows).
 const RULE_KINDS = [
   ['default', 'Unlocked from the start'],
   ['mod', 'A counter of this mod reaches a number'],
@@ -150,6 +163,8 @@ function modCounters() {
     if (String(a.metric || '').startsWith('mod:')) out.add(a.metric.slice(4));
   return [...out].sort();
 }
+// [value, label, group] for an achievement-based sleeve rule: this mod's achievements, then the game's (duelist and
+// sleeve unlocks).
 const achievementOptions = () => [
   ...(mine('achievements.json').add || []).filter(a => a.id).map(a => [a.id, `${a.name || a.id} (this mod)`]),
   ...game.characters.map(c => [`character:${c.id}`, `Unlock ${c.name}`, "The game's achievements"]),
@@ -157,7 +172,10 @@ const achievementOptions = () => [
     .sleeves.list.filter(s => s.kind !== 'default')
     .map(s => [`sleeve:${s.id}`, `Sleeve: ${s.name}`, "The game's achievements"])
 ];
+// Choices of game counters for one rule kind (from game.cosmetics.sleeves.keys).
 const keyOptions = kind => () => (cos().sleeves.keys[kind] || []).map(k => [k, k]);
+// Fields of a sleeve's rule; several fields share the stored key "key" and show for one rule kind each. Changing the
+// kind clears the other fields.
 const RULE_FIELDS = [
   {
     key: 'kind',
@@ -220,6 +238,7 @@ const RULE_FIELDS = [
     show: r => ['mod', 'profile', 'lifetime', 'duel', 'win', 'streak', 'duelists', 'duelists_level'].includes(r.kind)
   }
 ];
+// The "Unlock" box of a sleeve: stores {kind, key/id/cards/level, min} in the sleeve's "rule".
 function ruleField(obj, rerender, changed) {
   obj.rule ??= { kind: 'default' };
   const counters = el('datalist', { id: 'dl-mod-counters' }, ...modCounters().map(c => el('option', { value: c })));
@@ -232,7 +251,9 @@ function ruleField(obj, rerender, changed) {
   box.append(form(RULE_FIELDS, obj.rule, rerender));
   return box;
 }
+// The sleeve's picture (default path assets/sleeves/cards/<id>.jpg, which the game uses when "image" is missing).
 const sleeveThumb = s => assetURL(s.image || `assets/sleeves/cards/${s.id}.jpg`);
+// Fields of one sleeve; the ID is asked only for new ones.
 const sleeveFields = (changed, { added }) => [
   { key: 'name', label: 'Name', type: 'text', placeholder: 'Storm Dragon' },
   ...(added
@@ -269,6 +290,7 @@ const sleeveFields = (changed, { added }) => [
   },
   { key: '_rule', type: 'custom', render: (o, r) => ruleField(o, r, changed) }
 ];
+// "Game sleeves taken out": sleeves.json "remove" ids.
 function removeSleeves(obj, changed) {
   return el(
     'div',
@@ -289,7 +311,9 @@ function removeSleeves(obj, changed) {
 }
 
 // ---- Music ----------------------------------------------------------------------------------------------------------------
+// This mod's music tracks (those with an id).
 const myTracks = () => (mine('music.json').tracks || []).filter(t => t.id);
+// [id, label, group] of every track a screen or opponent can use: this mod's and the game's.
 const trackOptions = () => [
   ...myTracks().map(t => [t.id, `${t.title || t.id} (this mod)`, 'This mod']),
   ...cos().soundtrack.map(t => [t.id, `${t.title}${t.game ? ' · ' + t.game : ''}`, "The game's music"])
@@ -298,6 +322,7 @@ const trackSelect = () => ({ label: 'Track', type: 'select', empty: '—', optio
 // Many tracks at once (player question, Dec 10: "maybe 20 or so songs I'd like to bundle into the game"): each picked
 // file becomes a track named after it; music files already in the mod but not a track yet can be turned into tracks too.
 // Every track joins the players' music lists (each duelist, opponent and screen) in the game.
+// Adds tracks to obj.tracks from [[file name, id -> path]] pairs; ids are made unique. Returns how many were added.
 function addTracks(obj, named) {
   obj.tracks ??= [];
   const ids = new Set(obj.tracks.map(t => t.id));
@@ -317,6 +342,7 @@ function addTracks(obj, named) {
   }
   return n;
 }
+// The "Add many tracks" and "Make tracks of unused music files" buttons.
 function bulkTracks(obj, rerender, changed) {
   const used = new Set((obj.tracks || []).map(t => t.file)),
     loose = Object.keys(project.assets).filter(p => p.startsWith('assets/music/') && isAudio(p) && !used.has(p));
@@ -383,6 +409,7 @@ function bulkTracks(obj, rerender, changed) {
   );
 }
 
+// Music per screen: music.json "screens" {screen: [track ids]}; several tracks take turns.
 function screensField(obj, changed) {
   obj.screens ??= {};
   const box = el(
@@ -414,7 +441,9 @@ function screensField(obj, changed) {
 }
 
 // ---- Duel Looks -----------------------------------------------------------------------------------------------------------
+// Groups of Look settings, in the order LOOK_SETTINGS lists them.
 const LOOK_GROUPS = [...new Set(LOOK_SETTINGS.map(s => s.group))];
+// "#rgb", "#rrggbb" or "#rrggbbaa" -> "#rrggbb" for a colour picker, else null.
 const hex6 = v =>
   /^#[0-9a-f]{6}$/i.test(v || '')
     ? v
@@ -423,6 +452,8 @@ const hex6 = v =>
       : /^#[0-9a-f]{8}$/i.test(v || '')
         ? v.slice(0, 7)
         : null;
+// One Look setting: a picture picker, a font list, or a text box (with a colour swatch) checked by lookValue.
+// Invalid text is shown as an error and not stored.
 function settingRow(look, spec, base, rerender, changed) {
   const s = look.settings,
     fallback = base[spec.key];
@@ -519,11 +550,14 @@ function settingRow(look, spec, base, rerender, changed) {
   return wrap;
 }
 // A small picture of the duel screen with the Look's colours (and the base Look's where it sets none).
+// The preview element of each look, so refresh() can swap it after an edit.
 const previews = new WeakMap();
 function refresh(look) {
   const p = previews.get(look);
   if (p?.isConnected) p.replaceWith(lookPreview(look));
 }
+// Builds the preview. The look's settings are laid over its base Look's defaults, and each value is checked with
+// lookValue before it is put in a style.
 function lookPreview(look) {
   const s = { ...(cos().looks.defaults[look.base || ''] || {}), ...look.settings },
     pic = s.duelPicture ? assetURL(s.duelPicture) : null;
@@ -645,6 +679,7 @@ function lookPreview(look) {
   previews.set(look, box);
   return box;
 }
+// Preview plus the settings grouped in collapsible sections (a group opens when something in it is set).
 function looksSettingsField(look, rerender, changed) {
   look.settings ??= {};
   const base = cos().looks.defaults[look.base || ''] || {};
@@ -938,6 +973,7 @@ export function cosmeticEditors(h) {
     }
   ];
 }
+// Ids of the pages above, for schemas.js.
 export const COSMETIC_PAGES = ['sleeves', 'music', 'lines', 'looks'];
 // Checks before export (store.js check): what the game would refuse or report.
 export function cosmeticChecks(files, err, warn) {

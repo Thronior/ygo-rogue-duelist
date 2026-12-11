@@ -1,3 +1,15 @@
+// Global statistics Worker (the "stats" Worker, separate from the rooms Worker). Clients (android/web: stats upload, Character/CPU Stats tabs, survey.js)
+// send anonymous increments; the maintainer's tools read them. All requests need an official signed build (shared/official-build.mjs, 426 otherwise),
+// are limited to 60 per address per minute (429) and count toward the daily request ceiling (meter.mjs, 503). Routes:
+//   GET  /v2/stats        totals {runs, duels, wins, losses, seconds, firstTimePlayers, devices, results, resultsSince}
+//   POST /v2/stats        one batch {batchId (UUID v4), expiresAt (ms, at most 7 days ahead), counts, results?, cpu?}; max 4096 bytes; 30 per address per minute.
+//                         Retries of the same batchId are acknowledged without counting again. Old clients that post to /v1/stats get 426: they sent
+//                         cumulative device totals, which must never be mixed with these increments.
+//   GET  /v2/cpu-stats    [wins, losses] per opponent and tier; ?opponent=N or ?character=N narrows it.
+//   POST /v1/survey, /v1/survey-50k, GET ...csv   survey answers (survey.mjs).
+// All of it lives in one Durable Object, class GlobalStats, namespace STATS, object 'global-v1' (AGENTS.md: these names must never change).
+// Storage keys: 'total', 'results', 'cpu:t0'..'cpu:t4', receipts 'rcpt:<slot>' (batch ids grouped by expiry, plus older 'batch:'/'expiry:' rows),
+// and migration markers 'migration:aggregate-v2', 'migration:cpu-seed-v1', 'migration:cpu-foreign-v1' (each runs once; never re-add them).
 const headers = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
@@ -6,8 +18,10 @@ const headers = {
   'Cache-Control': 'no-store'
 };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
+// The counters a batch may carry (all non-negative integers); firstTimePlayers is at most 1 per batch.
 export const fields = ['runs', 'duels', 'wins', 'losses', 'seconds', 'firstTimePlayers'];
 // Results are "character:level:w|l" per finished run, or "r:relic:w|l" for each relic it ended with (2026-11-03).
+// lifetime = how long a retry receipt is kept (7 days); RESULT = a character result key "character:challenge level:w|l" or a relic result "r:relic:w|l"; MAX_RESULT_KEYS caps the stored result rows.
 const lifetime = 7 * 86400000,
   RESULT = /^(?:\d{1,3}:(?:-1|[0-6])|r:[a-z0-9_]{1,40}):[wl]$/,
   MAX_RESULT_KEYS = 2000;
@@ -22,17 +36,20 @@ const SLOT = 600000,
 // Uploads gathered in memory and written together (2026-11-12): one write of the totals (and receipts) per window
 // instead of per upload. An instance restarting inside a window loses that window's not-yet-written increments
 // (an undercount, never a double count).
+// FLUSH = ms before waiting uploads are written; FLUSH_AT = number of waiting batches that triggers an early write.
 const FLUSH = 30000,
   FLUSH_AT = 200;
 // CPU Stats (user, 2026-11-24): each finished solo duel against a CPU, as "opponent:tier:character:w|l" from the
 // player's side (w = the player won), in the batch's own "cpu" field. No player, run or device identity. Tiers: 0 the
 // opening duel's starter deck, 1-3 the run tiers, 4 a later loop (Tier 4 decks and Ultimate Collector decks).
 // Stored as one row per tier ('cpu:t0'..'cpu:t4', keys "opponent:character:w|l"), so a flush writes only the tiers it touched.
+// CPU key in an upload: "opponent:tier:character:w|l"; MAX_CPU keys per batch; MAX_CPU_KEYS per stored tier row.
 const CPU = /^(\d{1,3}):([0-4]):(\d{1,3}):([wl])$/,
   MAX_CPU = 16,
   MAX_CPU_KEYS = 12000,
   cpuRow = tier => 'cpu:t' + tier,
   CPU_TIERS = [0, 1, 2, 3, 4];
+// The stored totals with every counter present (older rows lacked some; firstTimePlayers falls back to the old `devices` field).
 function totals(value) {
   const t = value || { since: new Date().toISOString() };
   return { ...t, ...Object.fromEntries(fields.map(k => [k, t[k] ?? (k === 'firstTimePlayers' ? t.devices || 0 : 0)])) };
@@ -367,6 +384,7 @@ export class GlobalStats {
       tiers
     });
   }
+  // Alarm: writes waiting uploads, then deletes expired receipts in small batches and schedules the next cleanup.
   async alarm() {
     await this.ready;
     const flushed = this.tail.then(() => this.flush());

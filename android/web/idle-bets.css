@@ -1,3 +1,8 @@
+/* Shadow Betting ("Duel Bets", idle-bets.js). Loaded once by loadCSS() in idle-bets.js.
+   Rough order: theme variables and the screen frame; top bar, shop list and boards; duel zones, gauges and effects;
+   brackets and standings; windows (settings, prestige tree, characters, stats); cheer bar and cheats; Destiny Duels;
+   then later override layers (phone sizes, Performance mode, sleeves) that repeat selectors on purpose: the last rule wins.
+   Colours come from --db-* variables set per Duel Look (html[data-duel-theme]). Reduced motion and html.db-perf stop animations. */
 /* Duel Bets (idle-bets.js). Colours follow the Duel Look picked in Cosmetics (html[data-duel-theme]).
    Static backgrounds only; animations are one-shot transforms/opacity started from JS. */
 .duel-bets {
@@ -22,7 +27,7 @@
   --db-mon:#c98a3d;
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 5; /* layer: screen over the whole game */
   display: flex;
   flex-direction: column;
   background: radial-gradient(ellipse at 30% 20%, var(--db-bg2), var(--db-bg) 70%);
@@ -31,6 +36,7 @@
   overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+/* Colour variables per Duel Look (Cosmetics); each block only overrides the --db-* variables above. */
 :root[data-duel-theme="duel-disk"] .duel-bets {
   --db-bg:#0a0e14;
   --db-bg2:#161a22;
@@ -108,6 +114,7 @@
   --db-dim:#a9b2c9;
   --db-radius:0;
 }
+/* Looks with a light or pixel style get plain square buttons. */
 :root[data-duel-theme="clean-tournament"] .duel-bets,
 :root[data-duel-theme="pixel-art"] .duel-bets {
   background: var(--db-bg);
@@ -127,6 +134,7 @@
   background: var(--db-panel);
   border-bottom: 2px solid var(--db-line);
 }
+/* The money readout: label and big total (it moves into the top bar on an upright phone, see placeMoney in idle-bets.js). */
 .db-money {
   display: flex;
   flex-direction: column;
@@ -145,6 +153,7 @@
   display: inline-block;
   transform-origin: left center;
 }
+/* The status line under the money (speed, payout multiplier, bracket count). */
 .db-sub {
   flex: 1;
   font-size: 12px;
@@ -158,6 +167,7 @@
   display: flex;
   gap: 6px;
 }
+/* Round icon buttons of the top bar (star, bell, settings, exit ...). */
 .db-round {
   width: 38px;
   height: 38px;
@@ -183,6 +193,7 @@
   min-height: 0;
   display: flex;
 }
+/* The area that holds the boards, the bracket grid or an opened bracket. */
 .db-stage {
   --db-table:url(assets/backgrounds/duel-aurora.jpg);
   flex: 1;
@@ -210,6 +221,7 @@
 :root[data-duel-theme="duel-disk"] .db-stage {
   --db-table:url(assets/backgrounds/duel-embers.jpg);
 }
+/* The upgrades panel (right column; a bottom panel in portrait) and its list of items. */
 .db-shop {
   flex: none;
   width: clamp(250px, 30vw, 380px);
@@ -228,6 +240,7 @@
   flex-direction: column;
   gap: 5px;
 }
+/* Phone held upright: the shop goes under the boards. */
 @media (orientation: portrait) {
   .db-body {
     flex-direction: column;
@@ -239,6 +252,7 @@
     border-top: 2px solid var(--db-line);
   }
 }
+/* One upgrade row: picture, name and text, buy button (grid columns 42px / flexible / auto). */
 .db-item {
   display: grid;
   grid-template-columns: 42px 1fr auto;
@@ -303,6 +317,7 @@
   color: #ffffff;
   font-weight: 700;
 }
+/* Price buttons; .poor and :disabled are the "cannot afford" look. */
 .db-buy {
   min-width: 64px;
   padding: 8px 6px;
@@ -326,6 +341,7 @@
 }
 
 /* boards */
+/* The grid of boards; .nN is the number of boards (1 to 9) and sets the rows and columns. */
 .db-grid {
   flex: 1;
   min-height: 0;
@@ -351,6 +367,7 @@
 .db-grid.n9 {
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
 }
+/* Upright phone: fewer columns, taller boards. */
 @media (orientation: portrait) {
   .db-grid.n2 {
     grid-template: repeat(2, 1fr) / 1fr;
@@ -408,7 +425,7 @@
   color: var(--db-dim);
   white-space: nowrap;
   overflow: hidden;
-  z-index: 2;
+  z-index: 2; /* layer: board header */
 }
 .db-league {
   color: var(--db-text);
@@ -474,6 +491,7 @@
 .db-board.betting .db-mat {
   visibility: hidden;
 }
+/* One card zone of a board; --cw and --ch (set on the board) are the card width and height so everything scales together. */
 .z {
   position: relative;
   display: block;
@@ -537,7 +555,7 @@
   min-width: 0;
   white-space: nowrap;
   align-self: center;
-  z-index: 1;
+  z-index: 1; /* layer: duelist name over the portrait */
 }
 .db-name {
   font-weight: 700;
@@ -560,6 +578,7 @@
 .db-who.lost {
   opacity: 0.55;
 }
+/* The deck tier badge next to a duelist's name (T1, T2, T3, Endless, Opening). */
 .db-tier {
   font-style: normal;
   font-size: max(8px, calc(var(--ch) * 0.15));
@@ -603,6 +622,7 @@
   font-size: max(8px, calc(var(--ch) * 0.2));
   text-shadow: 0 1px 2px #000;
 }
+/* The strip in the middle of a board: phase letters (DP SP MP1 BP MP2 EP) and the turn marker. */
 .db-mid {
   display: flex;
   align-items: center;
@@ -643,9 +663,10 @@
 .db-turn:empty {
   display: none;
 }
+/* Floating damage number; JS animates it and removes it. */
 .db-dmg {
   position: absolute;
-  z-index: 2;
+  z-index: 2; /* layer: damage numbers */
   pointer-events: none;
   font-style: normal;
   font-weight: 900;
@@ -672,7 +693,7 @@
   display: none;
   place-items: center;
   padding: 0;
-  z-index: 3;
+  z-index: 3; /* layer: overlay (bet buttons, results) */
 }
 .db-overlay.on {
   display: grid;
@@ -689,6 +710,7 @@
   width: 100%;
   height: 100%;
 }
+/* The two halves of a board you tap to bet on a duelist (.s0 left, .s1 right). */
 .db-pick {
   display: flex;
   align-items: flex-end;
@@ -724,6 +746,7 @@
   max-width: 100%;
   text-shadow: 0 2px 4px #000;
 }
+/* The VS badge between the two bet buttons. */
 .db-vs {
   position: absolute;
   left: 50%;
@@ -735,6 +758,7 @@
   text-shadow: 0 2px 6px #000;
   pointer-events: none;
 }
+/* The "bet here" price tag at the top of the board while betting. */
 .db-place {
   position: absolute;
   left: 50%;
@@ -750,6 +774,7 @@
   font-size: clamp(10px, 5cqh, 15px);
   pointer-events: none;
 }
+/* The "Shuffling decks" waiting message with its spinner. */
 .db-wait {
   color: var(--db-text);
   display: flex;
@@ -776,6 +801,7 @@
 :root.db-perf .db-spinner {
   animation-duration: 2s;
 }
+/* The result message after a duel: .good for a win, .bad for a loss. */
 .db-result {
   text-align: center;
   display: flex;
@@ -821,6 +847,7 @@
 .db-brackets.n6 {
   grid-template: repeat(2, 1fr) / repeat(3, 1fr);
 }
+/* A bracket tile on the brackets screen: title, status, progress bar, champion and the bet line. */
 .db-bracket {
   display: flex;
   flex-direction: column;
@@ -882,6 +909,7 @@
   color: #111;
   font-weight: 900;
 }
+/* Header bar of an opened bracket (back button and info line). */
 .db-bk-head {
   flex: none;
   display: flex;
@@ -910,8 +938,9 @@
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  z-index: 3;
+  z-index: 3; /* layer: effects layer */
 }
+/* Floating money text that rises from where income came from (sizes: medium, big, jackpot). */
 .db-pop {
   position: absolute;
   white-space: nowrap;
@@ -934,6 +963,7 @@
     0 2px 4px #000,
     0 0 18px #ffb84d;
 }
+/* A flying coin of the coin shower. */
 .db-coin {
   position: absolute;
   width: 22px;
@@ -941,6 +971,7 @@
   margin: -11px 0 0 -11px;
   will-change: transform, opacity;
 }
+/* Centred announcement text over the stage (.local: over one board). */
 .db-banner {
   position: absolute;
   left: 50%;
@@ -1010,6 +1041,7 @@
   overflow: auto;
   max-height: calc(88vh - 50px);
 }
+/* Rows of settings in the Settings window. */
 .db-set-row {
   display: flex;
   gap: 14px;
@@ -1029,6 +1061,7 @@
   color: #fff;
   cursor: pointer;
 }
+/* Older roster grid of portrait buttons (the Characters tab uses .db-roster-grid further down). */
 .db-roster {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
@@ -1063,7 +1096,7 @@
 /* Impact effects (idle-bets.js BoardView.lvl): one-shot, transform/opacity only. */
 .db-stamp {
   position: absolute;
-  z-index: 4;
+  z-index: 4; /* layer: stamps */
   translate: -50% -50%;
   rotate: -8deg;
   pointer-events: none;
@@ -1090,6 +1123,7 @@
   color: #c7c7c7;
   font-size: max(14px, 13cqh);
 }
+/* Full-board flash effect (JS removes it when it ends). */
 .db-flash {
   position: absolute;
   inset: 0;
@@ -1213,7 +1247,7 @@
 /* Shop tooltip: exactly what an item does. */
 .db-tip {
   position: absolute;
-  z-index: 6;
+  z-index: 6; /* layer: tooltip */
   max-width: min(340px, 90vw);
   padding: 8px 10px;
   border-radius: var(--db-radius);
@@ -1331,6 +1365,7 @@
   display: flex;
   flex-direction: column;
 }
+/* The standings table of a bracket: a header row and one row per CPU (grid columns: rank, portrait, name, wins, losses, damage). */
 .db-st-head,
 .db-st-row {
   flex: none;
@@ -1558,6 +1593,7 @@
 .db-bk-open:not(.side-open) .db-bk-side {
   display: none;
 }
+/* The button that opens the standings side panel of a bracket on a narrow screen. */
 .db-burger {
   width: 34px;
   height: 30px;
@@ -1573,6 +1609,7 @@
   border-color: var(--db-accent) !important;
   color: #ffffff;
 }
+/* While a board waits for a bet there are no LP gauges or danger glow. */
 .db-board.betting .db-gauge,
 .db-board.betting .db-danger {
   display: none;
@@ -1589,7 +1626,7 @@
   display: grid;
   place-items: center;
   pointer-events: none;
-  z-index: 5;
+  z-index: 5; /* layer: champion bet prompt */
 }
 .db-champ-host:empty {
   display: none;
@@ -1654,6 +1691,7 @@
   padding: 2px 8px;
   border-radius: 4px;
 }
+/* Small bet buttons inside a board's header (single-duel bets in a bracket). */
 .db-stakes .db-chip-bet {
   margin-left: 3px;
   padding: 0 6px;
@@ -1689,6 +1727,7 @@
 .db-splash {
   translate: -50% -60%;
 }
+/* Small uppercase heading inside the shop list. */
 .db-cat {
   margin: 6px 2px 0;
   font-size: 11px;
@@ -1701,6 +1740,7 @@
 .db-cat:first-child {
   margin-top: 0;
 }
+/* Shop category tabs (a dot marks a tab with something affordable). */
 .db-shop-tabs {
   flex: none;
   display: flex;
@@ -2264,7 +2304,7 @@
   transform-origin: 0 50%;
   border-radius: 99px;
   pointer-events: none;
-  z-index: 6;
+  z-index: 6; /* layer: attack beams */
   background: linear-gradient(90deg, #ffffff00, #ffd98a 30%, #fff6d8);
   box-shadow: 0 0 8px 2px #ffb84d99;
 }
@@ -2278,7 +2318,7 @@
   aspect-ratio: 421/614;
   translate: -50% -50%;
   pointer-events: none;
-  z-index: 7;
+  z-index: 7; /* layer: activated card pop-up */
   border-radius: 4px;
   box-shadow:
     0 0 0 2px var(--c),
@@ -2320,7 +2360,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 30;
+  z-index: 30; /* layer: first-time guide */
 }
 .db-guide[hidden] {
   display: none;
@@ -2578,7 +2618,7 @@
   translate: -50% -50%;
   display: flex;
   gap: 4px;
-  z-index: 8;
+  z-index: 8; /* layer: coin toss */
   pointer-events: none;
 }
 .db-toss i {
@@ -2637,6 +2677,7 @@
 .db-board.poor .db-vs {
   filter: grayscale(1) brightness(0.55);
 }
+/* A board whose stake cannot be paid: grey bet buttons. */
 .db-board.poor .db-place {
   background: #4a4a4a;
   border-color: #888;
@@ -3063,7 +3104,7 @@
 .db-rewind {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 60; /* layer: regress rewind effect */
   display: grid;
   place-items: center;
   pointer-events: all;
@@ -3222,6 +3263,7 @@
   }
 }
 /* Character pages: curses show the icons normal runs use; shadow relics are marked. */
+/* Round picture frame for a curse's icon on a character page. */
 .db-curse-art {
   display: grid;
   place-items: center;
@@ -3290,6 +3332,7 @@
   margin-top: 6px;
   color: var(--db-dim);
 }
+/* An open window is a flex column so only its body scrolls. */
 .db-modal[open] {
   display: flex;
   flex-direction: column;
@@ -3356,13 +3399,13 @@
 }
 .db-up-tip {
   position: absolute;
-  z-index: 5;
+  z-index: 5; /* layer: effect tooltip on character pages */
 }
 /* Destiny Duel (user, 2026-11-26): full screen, the title slams in, the duelists slide in, then the all-in bet. */
 .db-destiny {
   position: fixed;
   inset: 0;
-  z-index: 55;
+  z-index: 55; /* layer: Destiny Duel screen */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3929,7 +3972,7 @@
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 40; /* layer: cheer frenzy glow */
   pointer-events: none;
   border: 5px solid transparent;
   border-image: linear-gradient(90deg, #ff3b3b, #ffd93b, #3bff7a, #3bc8ff, #b03bff, #ff3b3b) 1;
@@ -3970,7 +4013,7 @@
 /* Cheat icons */
 .db-cheat {
   position: absolute;
-  z-index: 6;
+  z-index: 6; /* layer: cheat buttons */
   width: clamp(30px, 13cqw, 54px);
   aspect-ratio: 1;
   translate: -50% -50%;
@@ -4037,7 +4080,7 @@
 }
 .db-cheat-toast {
   position: absolute;
-  z-index: 7;
+  z-index: 7; /* layer: cheat toast */
   left: 50%;
   top: 40%;
   translate: -50% -50%;
@@ -4073,7 +4116,7 @@
 /* Tier tip */
 .db-tier-tip {
   position: absolute;
-  z-index: 45;
+  z-index: 45; /* layer: tier tip window */
   left: 50%;
   bottom: 16px;
   translate: -50% 0;
@@ -4105,6 +4148,7 @@
   font-weight: 700;
   cursor: pointer;
 }
+/* Light version of the cheer frenzy (compatibility mode): no glow layer, no animation. */
 .db-frenzy-lite::after {
   display: none;
 }
@@ -4131,7 +4175,7 @@
 }
 .db-cheer-pop {
   position: fixed;
-  z-index: 60;
+  z-index: 60; /* layer: cheer pop */
   pointer-events: none;
   translate: -50% -50%;
   font:
@@ -4172,6 +4216,7 @@
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
+/* Text can be selected in input fields only (the rest of the screen blocks selection, see above). */
 .duel-bets input,
 .duel-bets textarea {
   -webkit-user-select: text;
@@ -4310,7 +4355,7 @@
   position: absolute;
   left: 50%;
   top: 42%;
-  z-index: 30;
+  z-index: 30; /* layer: cheer banner */
   pointer-events: none;
   translate: -50% -50%;
   font:
@@ -4522,7 +4567,7 @@
   bottom: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100vh; /* 100vh first for WebViews without dvh; the next line wins where supported */
   height: 100dvh;
   box-sizing: border-box;
 }
@@ -4677,6 +4722,7 @@
   display: none;
 }
 /* Update notes bell (2026-11-29) */
+/* The update notes bell in the top bar and its unread dot. */
 .db-bell {
   position: relative;
 }
@@ -4693,6 +4739,7 @@
 .db-bell .db-dot[hidden] {
   display: none;
 }
+/* Entries of the update notes window. */
 .db-note h3 {
   margin: 0.2em 0 0.3em;
 }
@@ -4718,6 +4765,7 @@
   max-width: none;
 }
 /* What each upgrade does, under its name */
+/* Shop row text: the description is clamped to two lines. */
 .db-item-text {
   min-width: 0;
 }
@@ -4736,7 +4784,7 @@
 }
 /* Shop tooltip above every in-game overlay (guide, cheer glow, tips); below Destiny Duels and the regress animation */
 .db-tip.db-shop-tip {
-  z-index: 50;
+  z-index: 50; /* layer: shop tooltip */
 }
 /* ---- Destiny Duels you play (2026-11-29) ---- */
 .db-destiny.playing {
@@ -4779,6 +4827,7 @@
     0 0 0 3px #ff7ab8,
     0 0 16px 4px #ff7ab8aa;
 }
+/* Your hand under the board in a Destiny Duel you play; cards that can be used glow. */
 .db-pl-hand {
   display: flex;
   justify-content: center;
@@ -4955,7 +5004,7 @@
 .db-pl-menu {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  z-index: 6; /* layer: card menu in a Destiny Duel */
   display: grid;
   place-items: center;
   background: #000a;
@@ -5030,7 +5079,7 @@
   left: 50%;
   bottom: 14px;
   translate: -50% 0;
-  z-index: 100;
+  z-index: 100; /* layer: update window */
   padding: 10px 18px;
   border-radius: 8px;
   border: 2px solid transparent;
@@ -5044,7 +5093,7 @@
 }
 .sb-note {
   cursor: default;
-  z-index: 2000;
+  z-index: 2000; /* layer: update note */
 }
 /* Settings sections (2026-11-30): one panel per group; rows wrap and checkboxes get a finger-sized hit area on phones. */
 .db-set-sec {
@@ -5149,7 +5198,7 @@
   right: 0;
   top: 50%;
   translate: 0 -50%;
-  z-index: 52;
+  z-index: 52; /* layer: Destiny Duel ready bar */
   display: flex;
   justify-content: center;
   padding: 18px 12px;
@@ -5217,7 +5266,7 @@
   position: absolute;
   right: calc(12px + env(safe-area-inset-right));
   bottom: calc(12px + env(safe-area-inset-bottom));
-  z-index: 40;
+  z-index: 40; /* layer: upgrades button */
   width: 58px;
   height: 58px;
   padding: 9px;
@@ -5294,6 +5343,7 @@
   font-size: 20px;
 }
 @media (max-width: 420px) {
+  /* Narrow phones (under 420 px): tighter top bar. */
   .db-top-buttons {
     gap: 4px;
   }
@@ -5376,6 +5426,7 @@ html.db-perf .db-cheat.exodia .ex-spark {
 }
 /* Card sleeves for roster characters (2026-12-01): the Sleeve button on a character page and the picker. White text, pastel
    blue accents, coin prices in gold. */
+/* The sleeve button in a character page's header. */
 .db-sheet-head:has(.db-sheet-sleeve) {
   flex-wrap: wrap;
 }
