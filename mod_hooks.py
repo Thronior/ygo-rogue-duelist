@@ -62,7 +62,7 @@ CHARACTER_KEYS = {}
 roster_order = None
 SPECIAL_RELICS = ('random', 'random_archetype', 'random_pack_archetype', 'none')
 NOT_STORED = ('key', 'unlock', 'playable', 'loadouts', 'hide_loadouts')
-LOADOUT_FIELDS = ('name', 'cards', 'starting_relic', 'supporting_packs', 'starting_packs', 'background_card')
+LOADOUT_FIELDS = ('name', 'cards', 'starter_core', 'starting_relic', 'supporting_packs', 'starting_packs', 'background_card')
 
 
 def _character_ref(content, ref):
@@ -1491,14 +1491,24 @@ def cards_installed(game):
     # Signature cards of characters and loadouts a mod added must exist (new_run looks them up by name).
     import content
     for c in content.CHARACTERS:
-        if not c.get('mod_key') and not c.get('extra_loadouts'):
-            continue
-        rows = [c] + list(c.get('extra_loadouts') or [])
-        for row in rows:
-            missing = [n for n in row.get('cards', []) if n not in game.BY_NAME]
+        rows = [c, c.get('alternate') or {}, *(c.get('extra_loadouts') or [])]
+        for variant, row in enumerate(rows):
+            if 'cards' in row and (c.get('mod_key') or variant >= 2 or (variant == 0 and c.get('extra_loadouts'))):
+                missing = [n for n in row['cards'] if n not in game.BY_NAME]
+                if missing:
+                    problems.append(f"{c['name']}: unknown signature cards {', '.join(missing)}")
+                    row['cards'] = [n for n in row['cards'] if n in game.BY_NAME]
+            if 'starter_core' not in row:
+                continue
+            core = row['starter_core']
+            if not isinstance(core, list) or not all(isinstance(name, str) for name in core):
+                problems.append(f"{c['name']}: starter_core must be a list of card names")
+                row['starter_core'] = []
+                continue
+            missing = [name for name in core if name not in game.BY_NAME]
             if missing:
-                problems.append(f"{c['name']}: unknown signature cards {', '.join(missing)}")
-                row['cards'] = [n for n in row.get('cards', []) if n in game.BY_NAME]
+                problems.append(f"{c['name']}: unknown starter_core cards {', '.join(missing)}")
+                row['starter_core'] = [name for name in core if name in game.BY_NAME]
     run('cards_installed', game=game)
 
 

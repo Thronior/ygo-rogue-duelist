@@ -18,6 +18,9 @@ function readFolder(dir){const files=new Map();const walk=(d,prefix='')=>{for(co
 const enc=new TextEncoder();
 
 const files=readFolder(path.join(ROOT,'docs/modding/examples/roster-sample'));
+const characters=JSON.parse(new TextDecoder().decode(files.get('characters.json')));
+characters.add.find(c=>c.key==='aria').starter_core=['Fissure','Missing Starter Core Card','Mystical Space Typhoon'];
+files.set('characters.json',enc.encode(JSON.stringify(characters)));
 const info=await inspectMod(files);
 assert.deepEqual(info.code,[]);
 const roster={id:info.manifest.id,manifest:info.manifest,trusted:false,files};
@@ -30,7 +33,7 @@ for(const [name,text] of Object.entries(campaign)){const p=path.join(dir,name);f
 const out=JSON.parse(execFileSync(path.join(ROOT,'python/python.exe'),['-B',path.join(ROOT,'tools/tests/mod_roster_check.py'),dir],{encoding:'utf8',maxBuffer:1<<26}).trim().split('\n').pop());
 if(!process.env.KEEP)fs.rmSync(dir,{recursive:true,force:true});else console.log(dir);
 
-assert.deepEqual(out.problems,[]);
+assert.deepEqual(out.problems,['Aria the Skybound: unknown starter_core cards Missing Starter Core Card']);
 const aria=out.keys.aria;
 assert.ok(aria>=147&&out.aria.name==='Aria the Skybound','the new duelist comes after every game character');
 assert.equal(out.aria.mod_key,'aria');
@@ -41,6 +44,7 @@ assert.equal(out.kaiba_relic,'buckler');
 assert.equal(out.joey_loadouts.length,4,'Joey has four loadouts');
 assert.deepEqual([out.joey_loadouts[0],...out.joey_loadouts.slice(2)],['Brooklyn Bladers','Lucky Gambler','Flame Swordsman']);
 assert.ok(out.runs.aria.ok&&out.runs.aria.relics.includes('flame')&&out.runs.aria.packs.includes('DRAFT-ARIA'),JSON.stringify(out.runs.aria));
+assert.deepEqual(out.runs.aria.guaranteed,[...out.aria.cards,'Fissure','Mystical Space Typhoon']);
 assert.ok(!out.runs['aria-2'].ok&&/LVL 1/.test(out.runs['aria-2'].error),'her second loadout unlocks at Challenge LVL 1');
 assert.ok(out.runs['joey-2'].ok&&out.runs['joey-2'].name==='Lucky Gambler'&&out.runs['joey-2'].relics.includes('small'),JSON.stringify(out.runs['joey-2']));
 assert.ok(!out.runs['joey-3'].ok&&/LVL 3/.test(out.runs['joey-3'].error));
