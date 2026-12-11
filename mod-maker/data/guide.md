@@ -198,7 +198,10 @@ renamable folders); the game ignores it.
   in 4 archetypes at most (EDOPro's limit), the ones it lists first. Relics (`set:<name>`), card effect blocks (the
   `setcode` setting of blocks that pick cards) and Lua scripts (`c:IsSetCard(code)`) can name any of them. The Mod
   Maker's Archetypes field picks them by name and makes new ones.
-- **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's picture (the whole card).
+  Cards that search like "E - Emergency Call": the `search_sel` block ("add {n} {filter} from your {zone} to your
+  hand") with an archetype in `setcode` searches that archetype, a mod's own included; the `search_named` block ("Search
+  by card name") searches the cards it names (`names` or `codes`).
+- **Art:** `cards/art/<id>.jpg` (or `.png`; EDOPro's `pics/<id>.jpg` works too). The same path also replaces an official card's picture (the whole card).
   To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
   picture into the card's own art box and saves the result there; its name, frame and text stay official.
 - **Effects without code:** `effects` is a list of effects built from the game's blocks (`data/randomizer/BLOCKS.md`,
@@ -554,7 +557,9 @@ Example: `examples/roster-sample`.
   behind the portrait.
 - `starting_packs` (the packs a run starts with, in order; the game's loadouts have 4: the character pack twice, then
   two supporting packs). `"character"` in the list means the duelist's own character pack (`pack`; left out, the
-  first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
+  first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`),
+  `more_starting_relics` (a list of relics the run also starts with, each rolled like `starting_relic` and never twice the
+  same; Challenge LVL -1 starts with none; `starting_relic` may also be a list, its first is the starting relic), `cards` (the
   signature cards every run starts with, by name; a name no card has is left out and shown as a problem), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
   same fields the game's own duelists have.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
@@ -563,11 +568,12 @@ Example: `examples/roster-sample`.
 - **change** edits existing duelists by id (the `id` of the game's characters; 0 is Yami Yugi, 1 Seto Kaiba...).
   `"pack"` gives one a new character pack: their shop offers it, and it takes the old pack's places in every
   loadout's starting packs. `"loadouts": {"0": {...}, "1": {...}}` changes a loadout (0 the main one, 1 the second):
-  its `name`, `starting_relic`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
+  its `name`, `starting_relic`, `more_starting_relics`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
   pack), `cards` and `background_card`. `"hide_loadouts": [1, 2, 3]` takes loadouts away (1 the second, 2 and 3 the
   extra ones); the main loadout always stays.
 - **loadouts** gives any duelist (by id or key) loadouts 3 and 4: a character has at most 4 (main, alternate and
-  two more). Each needs a `name`; `starting_relic`, `supporting_packs` (the 2 packs after the character pack),
+  two more). Each needs a `name`; `starting_relic`, `more_starting_relics` (a loadout with its own `starting_relic`
+  keeps only its own), `supporting_packs` (the 2 packs after the character pack),
   `starting_packs`, `cards` and `background` replace the main loadout's. `unlock_level` is the Challenge Level to
   beat with that duelist first (0 = open from the start; default 2). An `unlock` (see "Unlocks" under Achievements)
   locks the loadout behind an achievement instead.
@@ -633,7 +639,8 @@ Example: `examples/relic-sample`.
     Level `n` or lower monster) (`monster`, `n`); `weaken_atk`,
     `weaken_def`, `opponent_boost_atk`, `opponent_boost_def` (`n`); `destroy_random`, `destroy_random_spell_trap`,
     `destroy_opponent_spell_traps`, `destroy_own_random`, `banish_random`, `banish_opponent_gy`, `bounce_random`,
-    `opponent_defense`, `opponent_attack_position`.
+    `opponent_defense`, `opponent_attack_position`; `redirect_attack` (`monster`: the player may move the attack to
+    another of their monsters; only with `attack_declared` and `"side": "opponent"`).
   - Only under `always` (they last as long as the relic is owned): `pierce`, `extra_attack`,
     `indestructible_battle`, `indestructible_effect`, `extra_normal_summon` (`monster`); `halve_battle_damage`,
     `no_battle_damage`, `double_battle_damage`, `no_effect_damage`.

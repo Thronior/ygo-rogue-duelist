@@ -495,7 +495,12 @@ export function migrateStartingPacks(){
 }
 const startingPacksField=(base,label='Starting packs')=>({key:'_starting_packs',label,type:'custom',render:row=>el('div',{class:'field wide'},el('label',{text:label}),
  packList(()=>row.starting_packs,v=>{if(v)row.starting_packs=v;else delete row.starting_packs;delete row.supporting_packs;changed()},()=>row.supporting_packs?loadoutPacks(row):base(row)))});
-function LOADOUT(){return [{key:'name',label:'Name',type:'text'},{key:'starting_relic',label:'Starting relic',type:'select',options:relics},startingPacksField(row=>loadoutPacks(row)),signatures(),{key:'unlock_level',label:'Unlocks at Challenge Level (0 = open)',type:'number',min:0,max:6,show:l=>!l.unlock},unlockField('Or locked until an achievement / condition (instead of a level)'),
+// More starting relics (Dennis on Discord, Dec 11; user: "fair point will do"): the run starts with them too
+// (game: mod_hooks._starting_relics, campaign_expansion.start).
+const MORE_RELICS='More starting relics';
+const moreRelicsField=()=>({key:'more_starting_relics',label:MORE_RELICS,type:'custom',render:row=>el('div',{class:'field wide'},el('label',{text:MORE_RELICS}),
+ relicChips(()=>row.more_starting_relics,v=>{if(v?.length)row.more_starting_relics=v;else delete row.more_starting_relics;changed()},{empty:'Only the starting relic'}))});
+function LOADOUT(){return [{key:'name',label:'Name',type:'text'},{key:'starting_relic',label:'Starting relic',type:'select',options:relics},moreRelicsField(),startingPacksField(row=>loadoutPacks(row)),signatures(),{key:'unlock_level',label:'Unlocks at Challenge Level (0 = open)',type:'number',min:0,max:6,show:l=>!l.unlock},unlockField('Or locked until an achievement / condition (instead of a level)'),
  {key:'background',label:'Background',type:'asset',kind:'image',...underAssets,placeholder:'backgrounds/storm.jpg',suggest:(o,f)=>`assets/backgrounds/${f.name}`}]}
 const duelistFields=[
  {key:'name',label:'Name',type:'text'},{key:'key',label:'Key (how mods name it)',type:'text',placeholder:'aria',after:(c,old)=>{if(old&&old!==c.key){followed(followKey(old,c.key,{skip:c}));changed()}}},
@@ -508,6 +513,7 @@ const duelistFields=[
  {key:'pack',label:'Character pack',type:'select',options:packs,hint:'The duelist\'s own pack: their shop offers it, and "The duelist\'s character pack" in the starting packs below opens it. Left empty, the first pack the starting packs name is the character pack.'},
  startingPacksField(()=>[OWN_PACK,OWN_PACK,OWN_PACK,OWN_PACK]),
  {key:'starting_relic',label:'Starting relic',type:'select',options:()=>[['random','A random relic'],['none','No relic'],...relics()]},
+ moreRelicsField(),
  signatures(),
  {key:'loadouts',label:'Loadouts 2 and 3',icon:'pack',type:'list',itemLabel:'Loadout',addLabel:'Add a loadout',fields:LOADOUT(),title:l=>l.name||'Loadout',thumb:l=>l.background?thumbOf('assets/'+l.background):null},
  {type:'section',label:'Unlock',icon:'level'},
@@ -526,6 +532,7 @@ function changedLoadouts(c,key,rerender){
  const relic=el('select',{},el('option',{value:'',text:`Game's: ${relicList().find(r=>r.key===base.starting_relic)?.name||base.starting_relic||'—'}`}),
   el('option',{value:'random',text:'A random relic'}),el('option',{value:'none',text:'No relic'}),...relicList().map(r=>el('option',{value:r.key,text:r.name})));
  relic.value=row.starting_relic||'';relic.onchange=()=>set('starting_relic',relic.value||undefined);
+ const more=relicChips(()=>c.loadouts?.[v]?.more_starting_relics,v=>set('more_starting_relics',v),{empty:'Only the starting relic'});
  // The game's list with its character pack written as "character", so it follows a new character pack.
  const own=game.characters.find(x=>String(x.id)===key)?.pack;
  const basePacks=()=>(base.starting_packs||[]).map(p=>p===own?OWN_PACK:p);
@@ -535,7 +542,7 @@ function changedLoadouts(c,key,rerender){
  const startPacks=packList(()=>live().starting_packs||(live().supporting_packs?[OWN_PACK,OWN_PACK,...live().supporting_packs]:undefined),v=>{delete ensure().supporting_packs;set('starting_packs',v)},basePacks);
  const cards=row.cards||base.cards||[];
  return el('fieldset',{class:'list group'},el('div',{class:'list-head'},el('strong',{text:'Loadout'}),which),
-  el('div',{class:'form'},el('div',{class:'field'},el('label',{text:'Name'}),name),el('div',{class:'field'},el('label',{text:'Starting relic'}),relic),
+  el('div',{class:'form'},el('div',{class:'field'},el('label',{text:'Name'}),name),el('div',{class:'field'},el('label',{text:'Starting relic'}),relic),el('div',{class:'field wide'},el('label',{text:MORE_RELICS}),more),
    el('div',{class:'field wide'},el('label',{text:'Starting packs'}),startPacks),
    el('div',{class:'field wide'},el('label',{text:'Signature cards'}),el('small',{class:'hint',text:row.cards?'Changed from the game\'s.':'The game\'s signature cards: change them to make the list this mod\'s.'}),
     namePicker(()=>cards,list=>{set('cards',JSON.stringify(list)===JSON.stringify(base.cards||[])?undefined:list);rerender()})),
