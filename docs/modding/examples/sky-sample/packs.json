@@ -1,13 +1,12 @@
 {
-  "_guide": "New packs need an id, a name and their cards; size, rarities and the rest take the game's defaults. starting gives the pack to a character's loadout (0 = first, 1 = second). Pack art goes in assets/packs/<id>.jpg.",
+  "_guide": "New packs need an id, a name and their cards; size, rarities and the rest take the game's defaults. Which packs a duelist starts with is set on the duelist (characters.json). Pack art goes in assets/packs/<id>.jpg.",
   "add": [
     {
       "id": "MOD-SKY",
       "name": "Skyborne Legends",
       "common": [23771716, 40387124, 77568553, 47372349, 38035986, 70924884, 64428736, 99785935, 17968114, 42431843],
       "rare": [],
-      "shop_chance": 0.5,
-      "starting": [{"character": 0, "loadout": 0}]
+      "shop_chance": 0.5
     }
   ]
 }

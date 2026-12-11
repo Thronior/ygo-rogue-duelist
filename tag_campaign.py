@@ -125,11 +125,29 @@ class TagCampaign:
  # happen only once both players lock in the same choice. Changing either cart cancels both Buy locks.
  @staticmethod
 
- def new_shopping():return dict(carts=[[],[]],locks=[None,None],cart_rev=0,event=None)
+ def new_shopping():return dict(carts=[[],[]],locks=[None,None],cart_rev=0,event=None,banishes=[])
 
  def shopping_view(self):
 
-  s=self.shopping;return dict(carts=deepcopy(s['carts']),locks=s['locks'][:],cartRev=s['cart_rev'],event=deepcopy(s['event']),choosing=[self.choice_waiting(seat) for seat in (0,1)])
+  s=self.shopping;return dict(carts=deepcopy(s['carts']),locks=s['locks'][:],cartRev=s['cart_rev'],event=deepcopy(s['event']),choosing=[self.choice_waiting(seat) for seat in (0,1)],banishes=deepcopy(self.banish_requests()))
+
+ # Banish requests (Ago on Discord, user 2026-12-10): a banish spends team coins, so like Buy and Reroll it needs both
+ # players. One player's banish only asks; it happens, and is paid at the price of that moment, when the teammate agrees.
+ # Each entry is {index, id, seat}: the relic both screens showed and who asked. Entries whose slot no longer holds that relic
+ # in stock are dropped, so a changed shop never blocks or banishes another item. Saves from before have none.
+ def banish_requests(self):
+
+  shop=self.shared.get('shop') or [];live=[]
+
+  for r in self.shopping.get('banishes') or []:
+
+   i=r.get('index')
+
+   if type(i)==int and 0<=i<len(shop) and shop[i].get('kind')=='artifact' and not shop[i].get('sold') and shop[i].get('id')==r.get('id') and all(x['index']!=i for x in live):live.append(dict(index=i,id=r['id'],seat=r.get('seat')))
+
+  self.shopping['banishes']=live;return live
+
+ def banish_pending(self,index):return any(r['index']==index for r in self.banish_requests())
 
  def choice_waiting(self,seat):
 
@@ -172,6 +190,8 @@ class TagCampaign:
    if not 0<=i<len(shop) or shop[i].get('sold'):raise ValueError('That item is no longer for sale.')
 
    if i in other:raise ValueError('Your teammate already picked that item.')
+
+   if self.banish_pending(i):raise ValueError('That relic is waiting for a banish answer.')
 
    if (character.get('copycat') or character.get('engine_deck')) and shop[i]['kind']!='artifact':raise ValueError('Your deck is fixed, so you can only pick relics.')
 
@@ -264,7 +284,8 @@ class TagCampaign:
 
   event=dict(id=uuid.uuid4().hex,kind='reroll',price=price)
 
-  self.shopping.update(carts=[[],[]],locks=[None,None],cart_rev=self.shopping['cart_rev']+1,event=event)
+  # A reroll clears waiting banish requests: their relics left the shelves (a locked one stays, and can be asked again).
+  self.shopping.update(carts=[[],[]],locks=[None,None],cart_rev=self.shopping['cart_rev']+1,event=event,banishes=[])
 
   return deepcopy(event)
 
@@ -677,7 +698,7 @@ class TagCampaign:
 
   # Each player's own victory rewards and opponent reveals don't depend on the teammate's; both screens are open at once.
   # The shop and the boss screen are shared too: carts, shop locks, boss rerolls and relic sales check their own state.
-  independent=request.get('action') in ('mark','marks','deck-slots','relic-lock','relic-banish','deck','auto','choose','ready','unready','golden-card','relic-card','choose-monster-type','finale-vote','finale-skip','loop-vote','finale-mode','trade-vote','trade-send','trade-request','trade-cancel','trade-ack','reward-reroll','reward-accept','reveal-opponent','peek-deck','shop-cart','shop-lock','boss-reroll','sell-relic')
+  independent=request.get('action') in ('mark','marks','deck-slots','relic-lock','relic-banish','relic-banish-cancel','deck','auto','choose','ready','unready','golden-card','relic-card','choose-monster-type','finale-vote','finale-skip','loop-vote','finale-mode','trade-vote','trade-send','trade-request','trade-cancel','trade-ack','reward-reroll','reward-accept','reveal-opponent','peek-deck','shop-cart','shop-lock','boss-reroll','sell-relic')
 
   if type(revision)!=int or revision>self.revision or (revision!=self.revision and not independent):raise ValueError('State changed. Refresh before trying again.')
 
@@ -934,12 +955,35 @@ class TagCampaign:
   # the banish list, so neither player sees that relic again. Price (2026-11-25): 20, +10 per banish by either player this
   # run, at most 60 (one shared count, like the shared shop and coins). The slot is not rerolled; it becomes sold out, so it
   # leaves both carts and a waiting "buy" choice is cleared, like any cart change.
-  if action=='relic-banish':
+  # Since 2026-12-10 (user, Ago on Discord: "players can banish relics alone in tag games") a banish is a request: the first
+  # relic-banish on a relic asks the teammate, and the teammate's relic-banish on it (their Banish button, or their own
+  # cross) agrees and runs it. relic-banish-cancel withdraws one's own request or declines the teammate's. While a request
+  # waits, the relic leaves both carts and cannot be picked; a reroll or leaving the shop clears requests.
+  if action in ('relic-banish','relic-banish-cancel'):
    # value = {index, id}: the relic the player saw, so a stale screen never banishes a different relic. The shop checks its
-   # own state, so this is an independent command like relic-lock.
+   # own state, so these are independent commands like relic-lock.
    self.require_shop(run)
-   host=self.players[0];index=int(value['index']) if isinstance(value,dict) else -1
+   host=self.players[0];index=value.get('index') if isinstance(value,dict) else None
+   index=index if type(index)==int else -1
    if not 0<=index<len(self.shared['shop']) or self.shared['shop'][index].get('id')!=value.get('id'):raise ValueError('The shop changed. Choose the relic again.')
+   slot=self.shared['shop'][index]
+   if slot.get('kind')!='artifact' or slot.get('sold'):raise ValueError('Only relics in stock can be banished.')
+   requests=self.banish_requests();request=next((r for r in requests if r['index']==index),None)
+   if action=='relic-banish-cancel':
+    if request is None:raise ValueError('That banish request has already ended.')
+    requests.remove(request);return {'withdrawn' if request['seat']==seat else 'declined':slot['id']}
+   if request is None:
+    # Checked again when the teammate agrees; asking already needs the price, with the shop's own message (coins or LP).
+    import payment
+    price=game.banish_price(host)
+    if not payment.can_pay(host,price):payment.pay(deepcopy(host),price,'a banish')
+    requests.append(dict(index=index,id=slot['id'],seat=seat))
+    self.shopping['carts']=[[i for i in cart if i!=index] for cart in self.shopping['carts']]
+    self.shopping['locks']=[None if lock=='buy' else lock for lock in self.shopping['locks']];self.shopping['cart_rev']+=1
+    return {'requested':slot['id']}
+   if request['seat']==seat:raise ValueError('You already asked to banish this relic. Your teammate decides.')
+   # The teammate agrees: the banish runs now, at the team's price of this moment (20, +10 per banish, at most 60).
+   requests.remove(request)
    with self.scope(0):result=game.banish_relic(host,index,self.rng)
    for key in ('gold','shop','relic_locks','relic_banishes'):self.shared[key]=deepcopy(host.get(key))
    self.shopping['carts']=[[i for i in cart if i!=index] for cart in self.shopping['carts']]
@@ -971,7 +1015,10 @@ class TagCampaign:
 
    import relics_dec9b
 
-   relics_dec9b.choose(run,value);run.pop('golden_shop_waiting',None);self.try_leave()
+   # Copycat Mirror's relic for the next Duel (relics_dec10_b, user Dec 11) comes the same way.
+   if (value or {}).get('kind')=='copycat_mirror':__import__('relics_dec10_b').choose(run,value)
+   else:relics_dec9b.choose(run,value)
+   run.pop('golden_shop_waiting',None);self.try_leave()
 
    return
 
@@ -1163,13 +1210,14 @@ class TagCampaign:
 
    artifacts=self.finale.get('picks',[self.shared['artifacts'][:],self.shared['artifacts'][:]])[seat][:]
 
-   others=[a for a in artifacts if a not in ('magic_mirror','blank_relic')]
+   # Copycat Mirror (relics_dec10_b) copies a random relic here too: the finale has no shop to ask in.
+   others=[a for a in artifacts if a not in ('magic_mirror','blank_relic','copycat_mirror')]
 
-   mirror=self.rng.choice(others) if 'magic_mirror' in artifacts and others else None
+   mirror=self.rng.choice(others) if ('magic_mirror' in artifacts or 'copycat_mirror' in artifacts) and others else None
 
    info=[content.ART_INFO[a] for a in artifacts if a!='magic_mirror']+([content.ART_INFO[mirror]] if mirror else [])
 
-   opening=1 if any(a['effect']=='rulebook' for a in info) else 5+sum(a['amount'] for a in info if a['effect']=='opening')
+   opening=1 if any(a['effect']=='rulebook' for a in info) else 5+sum(a['amount'] for a in info if a['effect']=='opening')+2*info.count(content.ART_INFO.get('destiny_draw'))
 
    draws.append(ar.opening({'artifacts':artifacts,'mirror_copy':mirror},opening));seen.append((artifacts,mirror,any(a['effect']=='rulebook' for a in info)))
 

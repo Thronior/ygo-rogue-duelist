@@ -55,7 +55,7 @@ export class TagDuel extends MobileDuel {
   if(this.team)return this.teamSnapshot(seat);
   if(this.pvp)return this.pvpSnapshot(seat);
   const state=this.snapshot();state.tag.rewardEvents=this.summary().filter(e=>['summon','activate','set','attack','damage','damage_taken','effect_damage','draw','recover','exact_lethal','overkill','duel_metrics','battle_destroy','destroy','banish','tribute_summons','ancient_treasure','lp_lost','sleeve_metrics'].includes(e.kind));state.tag.localSeat=seat;state.tag.canRespond=this.respondingSeat===seat;state.tag.waitingForPartner=!!this.pending&&this.respondingSeat===1-seat&&!this.finished;
-  state.tag.ui={chainDepth:this.chainDepth,activeChain:(this.activeChain||[]).map(c=>({code:c.code,link:c.link})),inDamageStep:!!this.inDamageStep,selectionHint:this.selectionHint,materialSubject:this.materialSubject,logs:this.logs,revealedHands:[{...(this.revealedHands?.[0]||{})},{}],aiModifiers:this.statModifiers()};
+  state.tag.ui={chainDepth:this.chainDepth,activeChain:(this.activeChain||[]).map(c=>({code:c.code,link:c.link})),inDamageStep:!!this.inDamageStep,selectionHint:this.selectionHint,materialSubject:this.materialSubject,logs:this.logs,effect:this.effect?.code?{code:this.effect.code}:null,resolvingChain:this.resolvingChain||0,revealedHands:[{...(this.revealedHands?.[0]||{})},{}],aiModifiers:this.statModifiers()};
   state.players[0].extraCards=this.query(0,L.EXTRA);
   // The cards left in the Deck for the Deck's Inspect list, sorted by id so the Deck order is never sent.
   state.players[0].deckCards=this.query(0,L.DECK).filter(Boolean).map(c=>c.code).sort((x,y)=>x-y);
@@ -78,7 +78,7 @@ export class TagDuel extends MobileDuel {
   enemy.banished=enemy.banished.map(c=>c&&!(c.position&5)?{code:0,position:c.position}:c);
   if(!canRespond)state.pending=null;
   const reveals={};for(const [key,code] of Object.entries(this.revealedHands?.[seat]||{})){const [side,seq]=key.split(':');reveals[(Number(side)^seat)+':'+seq]=code}
-  state.tag.ui={chainDepth:this.chainDepth,activeChain:(this.activeChain||[]).map(c=>({code:c.code,link:c.link})),inDamageStep:!!this.inDamageStep,selectionHint:this.selectionHint,materialSubject:this.materialSubject,logs:seatLogs(this.logs,seat),revealedHands:[reveals,{}],aiModifiers:null};
+  state.tag.ui={chainDepth:this.chainDepth,activeChain:(this.activeChain||[]).map(c=>({code:c.code,link:c.link})),inDamageStep:!!this.inDamageStep,selectionHint:this.selectionHint,materialSubject:this.materialSubject,logs:seatLogs(this.logs,seat),effect:this.effect?.code?{code:this.effect.code}:null,resolvingChain:this.resolvingChain||0,revealedHands:[reveals,{}],aiModifiers:null};
   if(seat===1){state=flipPerspective(state);state.players.reverse();state.lp.reverse();state.tag.names.reverse();}
   if(state.pending)delete state.pending.wire;
   state.tag.waitingForOpponent=!!this.pending&&this.respondingSeat===opponent&&!this.finished;state.tag.pvp=true;state.tag.localSeat=seat;state.tag.canRespond=this.respondingSeat===seat;state.tag.activeSeats=[0,0];

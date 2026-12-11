@@ -1,5 +1,11 @@
 @font-face{font-family:"Spectral SC";src:url(game/fonts/SpectralSC-SemiBold.ttf);font-weight:600}
 @font-face{font-family:"Spectral";src:url(game/fonts/Spectral-Medium.ttf);font-weight:500}
+/* The game's card typefaces (2026-12-10; the game's mobile.css and assets/fonts/YGO-card-fonts.txt). The card renderer
+   puts them first and keeps Spectral as fallback. */
+@font-face{font-family:"YGO Matrix SC";src:url(game/fonts/YGO-Matrix-SmallCaps.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"YGO Matrix Book";src:url(game/fonts/YGO-Matrix-Book.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"YGO Stone SC";src:url(game/fonts/YGO-StoneSerif-SmallCapsBold.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"YGO Stone Italic";src:url(game/fonts/YGO-StoneSerif-Italic.woff2) format("woff2");font-weight:100 900;font-style:italic}
 :root{--bg:#0b1820;--panel:#11232d;--panel2:#0e1f28;--line:#2c4a57;--text:#e8f3f7;--muted:#9bb8c4;--accent:#bcdff6;--accent2:#7fb8dc;--danger:#ffb4b4;--warn:#ffd9a8;--ok:#b8f0cf;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -90,6 +96,8 @@ details.code-field>summary{cursor:pointer;display:flex;align-items:center;gap:8p
 .status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
 .status.ok>.icon{color:var(--ok)}.status.warning>.icon{color:var(--warn)}.status.error{border-color:#7a3434}.status.error>.icon{color:var(--danger)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.tile-more{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 4px}
+.tile-more>small{margin-right:2px}
 .tile{border:1px solid var(--line);border-radius:11px;background:var(--panel);display:grid;align-content:space-between}
 .tile-head{background:transparent;border:0;justify-content:flex-start;text-align:left;padding:12px;gap:12px}.tile-head>span{display:grid}.tile-head small{color:var(--muted)}
 .tile-icon{width:34px;height:34px;padding:6px;border-radius:9px;background:#183f50;color:var(--accent)}
@@ -237,3 +245,49 @@ pre.game-code{max-height:360px;overflow:auto;background:#0a151c;border:1px solid
 .icon-pick img{width:32px;height:32px;object-fit:contain}
 .icon-pick.on{border-color:#bcdff6;box-shadow:0 0 0 2px #bcdff6 inset}
 .icon-pick .icon-none{font-size:10px;line-height:1.1;text-align:center}
+
+/* Fusion Materials / Ritual Spell panel (card-studio.js summonBox) */
+.summon-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.summon-row select,.summon-row input{min-width:0;flex:1 1 160px}
+.summon-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#183f50;color:var(--accent);font-size:12px;flex:none}
+.card-name-input{display:flex;flex:1 1 200px;min-width:0}.card-name-input input{flex:1;min-width:0}input.bad{border-color:var(--danger)}
+/* Phones (UX pass, Dec 10): the relic kind switch and each file's buttons wrap instead of pushing the page sideways. */
+.kind-switch{flex-wrap:wrap;max-width:100%}.kind-switch button{flex:1 1 auto}
+.asset .row{flex-wrap:wrap}.asset .row button{min-width:0}
+/* A fieldset is as wide as its widest row by default; lists and their heads must fit the phone instead (Dec 10). */
+fieldset{min-width:0}.list-head{flex-wrap:wrap;min-width:0}.list-search{min-width:0;flex:1 1 120px}
+details.item>summary{min-width:0}.item-tools{flex:none}
+fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;white-space:normal}
+.row.wide{flex-wrap:wrap}.row>.hint{flex:1 1 160px;min-width:0}
+/* Game starter decks taken out: picture tiles (Dec 10). */
+.deck-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.deck-tile{display:grid;gap:4px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;min-width:0}
+.deck-tile img,.deck-tile-blank{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:4px;display:grid;place-items:center;color:var(--muted)}
+.deck-tile-name{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.25}.deck-tile-name input{margin:1px 0 0;flex:none;width:auto}.deck-tile-name>span{min-width:0;overflow-wrap:anywhere}
+.deck-tile.out{border-color:#a04848;background:#2a1a1f}.deck-tile.out img{opacity:.35;filter:grayscale(1)}.deck-tile.out .deck-tile-name>span{text-decoration:line-through;color:var(--muted)}
+/* Packs picked by their pictures (pack-pick.js, Dec 10). */
+.pack-pick-head{gap:8px;margin-bottom:8px}.pack-pick-head input[type=search]{flex:1;min-width:160px}
+.pack-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;max-height:min(58vh,520px);overflow:auto;padding:2px}
+.pack-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border:2px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);text-align:center;cursor:pointer}
+.pack-tile.on{border-color:var(--accent);background:#1b3646}
+.pack-tile .pack-thumb{width:72px;height:104px;object-fit:contain}
+.pack-tile-name{font-size:12px;line-height:1.2}.pack-tile small{font-size:10px}
+.pack-thumb.no-pic{visibility:hidden}
+.card-packs .card-pack-row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.card-pack-row .pack-thumb{width:28px;height:40px;object-fit:contain}.card-pack-name{flex:1;min-width:0}
+.pack-rarities .row{gap:8px;align-items:center;margin:3px 0}.pack-rarities .row>span{flex:1}
+.modal:has(.pack-tiles){width:min(760px,94vw);max-width:94vw}
+.card-pack-row select{width:auto;flex:none;max-width:140px}.card-pack-row>button{flex:none}
+.card-pack-name{overflow-wrap:anywhere}
+.pack-rarities select{width:auto;flex:none}
+/* When "Chain sometimes" asks (chain-ask.js, Dec 10). */
+.chain-moments{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;margin:6px 0}
+.chain-moment{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:0 6px;cursor:pointer}
+.chain-moment small{grid-column:2;font-size:11px}.chain-turn{gap:8px;align-items:center}.chain-turn select{width:auto}
+/* Duelists picked by their pictures (duelist-grid.js, Dec 10). */
+.duelist-head{gap:6px;align-items:center}.duelist-head label{flex:1}.duelist-head button.small{padding:2px 10px}
+.duelist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-top:6px;max-height:340px;overflow:auto;padding:2px}
+.duelist-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border:2px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);cursor:pointer;text-align:center}
+.duelist-tile.on{border-color:var(--accent);background:#1b3646}
+.duelist-tile img{width:64px;height:64px;object-fit:cover;object-position:top;border-radius:6px}.duelist-tile img.no-pic{visibility:hidden}
+.duelist-tile span{font-size:11px;line-height:1.15}.duelist-tile small{font-size:10px}
+.td-side select{flex:1;min-width:0}.modal label.td-both{display:flex;gap:8px;align-items:flex-start;justify-content:flex-start;margin:10px 0 4px;text-align:left}.modal label.td-both input{width:auto;flex:none;margin:3px 0 0}

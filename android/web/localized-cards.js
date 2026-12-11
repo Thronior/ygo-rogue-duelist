@@ -4,9 +4,10 @@
 // on screen when it lands. English does nothing here: localizedImage returns undefined at once.
 // Cost: drawing waits for idle time, one card at a time; cards asked for by a screen come before the run's deck.
 import {drawLocalizedCard} from './localized-card-art.js';
+import {cardFacesReady} from './randomized-card-art.js';
 import {currentLanguage,currentLocale,localCardText,t} from './i18n.js';
 
-const RENDER=2;                    // raise when the drawing changes, so cached pictures are drawn again
+const RENDER=3;                    // raise when the drawing changes, so cached pictures are drawn again  (3: card typefaces, 2026-12-10)
 const SCALE=1.5;                   // 432x630 from the 288x420 scans: sharper text than the scan's, half the bytes of 2x
 const QUALITY=.85;
 const CACHE_PREFIX='ygo-card-text-';
@@ -98,7 +99,7 @@ async function make(id){
   fontsReady??=(async()=>{
    if(!document.fonts)return;
    const load=spec=>document.fonts.load(spec).catch(()=>{});
-   await Promise.all([load('600 20px "YGO Card Name"'),load('500 20px "YGO Card Text"')]);
+   await Promise.all([load('600 20px "YGO Card Name"'),load('500 20px "YGO Card Text"'),cardFacesReady(lang)]);
    // Arabic cards are drawn with the bundled Naskh font; load it before the first canvas draw.
    if(lang==='ar')await Promise.all([load('700 20px "Noto Naskh Arabic"'),load('500 20px "Noto Naskh Arabic"')]);
    try{await document.fonts.ready}catch{}

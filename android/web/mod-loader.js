@@ -8,7 +8,7 @@
 // With no mod on, nothing is wrapped and the game runs exactly as before.
 import {listMods,updateMod} from './mod-store.js';
 import {loadOrder,readJSON,looksOnly} from './mod-format.js';
-import {patchCampaign as patchCampaignFiles,patchContent as patchContentFile,patchEngineData as patchEngineFile,patchScripts as patchScriptFile,patchLanguage as patchLanguageFile} from './mod-merge.js';
+import {patchCampaign as patchCampaignFiles,patchContent as patchContentFile,patchEngineData as patchEngineFile,patchScripts as patchScriptFile,patchLanguage as patchLanguageFile,modCards,officialCardExtras} from './mod-merge.js';
 // Shadow Betting's standalone app (idle-bets-standalone.js isStandalone) never loads mods. Checked here without importing
 // that module, which pulls in cloud code that tests run without a browser cannot load.
 const isStandalone=()=>globalThis.SHADOW_BETTING_APP===true||new URLSearchParams(globalThis.location?.search||'').has('shadow-betting');
@@ -25,7 +25,7 @@ import {testRequested,currentTest,waitForTest,watchTest,reportTest,testSave} fro
 const MODS_RELEASED=true;
 export const modsReleased=()=>MODS_RELEASED||/^mod-game\./.test(globalThis.location?.hostname||'');
 const BOOTING='ygo-mods-booting',params=new URLSearchParams(globalThis.location?.search||'');
-const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,assets:new Map(),cardArt:new Map(),js:[],menuCode:new Map(),css:[],generatedScripts:{}};
+const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,saveKey:'save',assets:new Map(),cardArt:new Map(),js:[],menuCode:new Map(),css:[],generatedScripts:{}};
 const decoder=new TextDecoder(),utf8=b=>decoder.decode(b).replace(/^﻿/,'');
 const ASSET=/^(assets|sound|textures)\//;
 const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml',m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm',json:'application/json',css:'text/css'};
@@ -73,7 +73,11 @@ async function activate(enabled){
  }
  if(!state.mods.length)return;
  state.active=true;
- state.separateSave=state.mods.some(m=>m.manifest.separateSave);
+ state.separateSave=state.mods.some(usesOwnSave);
+ // Each set of mods on their own save has its own save ("save:a+b"); the mods' order does not matter.
+ state.saveKey='save:'+state.mods.filter(usesOwnSave).map(m=>m.id).sort().join('+');
+ // Only mods whose maker asked for a separate save used the one save of before Dec 10 ("save").
+ state.oldSave=state.mods.some(m=>usesOwnSave(m)&&m.manifest.separateSave);
  // A mod's options change play (mod-options.js), so rooms pair only players who set them the same way.
  const ids=state.mods.map(m=>m.id+'@'+m.manifest.version+':'+m.hash+(m.manifest.options?.length?':'+JSON.stringify(optionValues(m)):'')).join('|');
  state.hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ids))),n=>n.toString(16).padStart(2,'0')).join('');
@@ -108,9 +112,21 @@ const patchContent=content=>{
  }
  return out;
 };
-const patchEngineData=data=>patchEngineFile(data,state.mods);
-// Scripts Python wrote for cards made from blocks (refreshContentFromPython) join the mods' own Lua.
-const patchScripts=scripts=>patchScriptFile(scripts,state.mods,state.generatedScripts);
+// The official EDOPro cards mods add by their real ID: the released game keeps their scripts and data in edopro-cards/
+// (mod-merge.js officialCardExtras), fetched once, only when an active mod adds cards. They fill in what the game's
+// files lack; the mods' own data and scripts still win.
+let extras=null;
+const officialExtras=()=>extras??=(async()=>{
+ const ids=modCards(state.mods).added.map(({card})=>card.id);if(!ids.length)return null;
+ const get=async path=>{const r=await nativeFetch(new URL(path,base()));if(!r.ok)throw Error(`${path}: ${r.status}`);return r.json()};
+ try{return await officialCardExtras(ids,()=>get('edopro-cards/index.json').catch(()=>null),n=>get(`edopro-cards/${n}.json`))}
+ catch(error){console.error('Mods: official card scripts',error);state.problems.push('The official scripts of cards added from EDOPro could not be loaded: '+error.message);return null}
+})();
+const fillIn=(target,from)=>{for(const [k,v] of Object.entries(from||{}))if(!(k in target))target[k]=v;return target};
+const patchEngineData=async data=>patchEngineFile(fillIn(data,(await officialExtras())?.data),state.mods);
+// Scripts Python wrote for cards made from blocks (refreshContentFromPython) join the mods' own Lua. The web build splits
+// scripts.json into parts (scripts-<n>.json): the official extras go in the one with utility.lua.
+const patchScripts=async scripts=>patchScriptFile('utility.lua' in scripts?fillIn(scripts,(await officialExtras())?.scripts):scripts,state.mods,state.generatedScripts);
 const patchLanguage=(bundle,lang)=>patchLanguageFile(bundle,lang,state.mods);
 
 const nativeFetch=globalThis.fetch?.bind(globalThis);
@@ -122,9 +138,14 @@ function relativePath(input){
  }catch{return null}
 }
 const jsonResponse=value=>new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}});
-async function patched(response,fn){if(!response.ok)return response;return jsonResponse(fn(await response.json()))}
+async function patched(response,fn){if(!response.ok)return response;return jsonResponse(await fn(await response.json()))}
+// Passes everything else on to the fetch in place when mods load, never the browser's own: servers.js has wrapped it
+// by then to sign online requests (sibling modules run while this one awaits). Calling the captured native fetch
+// sent them unsigned, and the servers answer those with "Online play needs the latest official version" (Discord,
+// Dec 10: hosting a Tag room with a modded duelist).
 function installFetch(){
- globalThis.fetch=async(input,init)=>{
+ const next=globalThis.fetch,nativeFetch=next;
+ const modFetch=async(input,init)=>{
   const method=(init?.method||(input instanceof Request?input.method:'GET')).toUpperCase(),path=method==='GET'?relativePath(input):null;
   if(path!==null){
    if(state.assets.has(path))return nativeFetch(state.assets.get(path));
@@ -142,6 +163,8 @@ function installFetch(){
   }
   return nativeFetch(input,init);
  };
+ if(next?.signedBuild)modFetch.signedBuild=true;
+ globalThis.fetch=modFetch;
 }
 
 // ---- Pictures, sounds and styles -----------------------------------------------------------------------------------
@@ -188,13 +211,18 @@ export const uploadAllowed=kind=>!state.test&&(!state.active||kind==='stats');
 // except mods that don't touch duelists). Looks-only mods (mod-format.js looksOnly) keep them.
 export const resultsAllowed=()=>!state.test&&(!state.active||state.mods.every(m=>looksOnly(m.files,m.manifest)));
 
-// The separate save (a mod ticks "separateSave"): its own IndexedDB database, so the normal save is never touched.
+// Which save a mod plays on (user, Dec 10: "allow player to decide if they want to make a new save for a mod or not"):
+// the player's choice in the Mods window (record.saveChoice "own" or "normal"), else the mod's own suggestion
+// (mod.json "separateSave").
+export const usesOwnSave=m=>(m?.saveChoice||(m?.manifest?.separateSave?'own':'normal'))==='own';
+// The separate save: its own IndexedDB database, so the normal save is never touched. One save per set of mods on their
+// own save (state.saveKey); before Dec 10 there was one, "save", which a set with such a mod continues until it has its own.
 function saveDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('ygo-modded-save',1);r.onupgradeneeded=()=>r.result.createObjectStore('saves');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 // A test from the Mod Maker always plays on its own test save (mod-test.js testSave).
 export const modSave={
  active:()=>!!state.test||state.active&&state.separateSave,
- async load(){if(state.test)return testSave.load(state.test);const db=await saveDB();return new Promise((resolve,reject)=>{const q=db.transaction('saves').objectStore('saves').get('save');q.onsuccess=()=>resolve(q.result||'{}');q.onerror=()=>reject(q.error)})},
- async store(data){if(state.test)return testSave.store(state.test,data);const db=await saveDB();await new Promise((resolve,reject)=>{const tx=db.transaction('saves','readwrite');tx.objectStore('saves').put(data,'save');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});return true},
+ async load(){if(state.test)return testSave.load(state.test);const db=await saveDB();return new Promise((resolve,reject)=>{const store=db.transaction('saves').objectStore('saves'),q=store.get(state.saveKey);q.onsuccess=()=>{if(q.result!=null||!state.oldSave)return resolve(q.result??'{}');const old=store.get('save');old.onsuccess=()=>resolve(old.result||'{}');old.onerror=()=>resolve('{}')};q.onerror=()=>reject(q.error)})},
+ async store(data){if(state.test)return testSave.store(state.test,data);const db=await saveDB();await new Promise((resolve,reject)=>{const tx=db.transaction('saves','readwrite');tx.objectStore('saves').put(data,state.saveKey);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});return true},
 };
 
 // Python's view of the mods: after `import mobile_backend`, the game asks mod_hooks for the parts of content.json that

@@ -7,7 +7,7 @@ const opts=await import('./web/effect-options.js');
 assert(opts.VISUAL_EFFECTS.some(([k,l])=>k==='bossMusic'&&l==='Boss Duel Music'),'listed under Effects');
 assert.equal(opts.effectOn('bossMusic'),true,'on by default');
 const mobile=read('android/web/mobile.js');
-assert.match(mobile,/const bossDuel=\(\(run\?\.round\?\?0\)\+1\)%3===0;if\(!bossDuel\|\|!effectOn\('bossMusic'\)\)\{if\(has\(yours\)\)return yours;if\(has\(mine\)\)return mine\}if\(bossDuel&&!effectOn\('bossMusic'\)\)return 'duel';return (?:modDuelMusic\([^)]*\)\|\|)?duelTheme\(opponent\?\.name\)\}/);
+assert.match(mobile,/const bossDuel=\(\(run\?\.round\?\?0\)\+1\)%3===0;if\(!bossDuel\|\|!effectOn\('bossMusic'\)\)\{if\(has\(yours\)\)return yours;if\(has\(mine\)\)return mine\}if\(bossDuel&&!effectOn\('bossMusic'\)\)return 'duel';(?:if\(!bossDuel&&screenPicks\('duel'\)\)return 'duel';)?return (?:modDuelMusic\([^)]*\)\|\|)?duelTheme\(opponent\?\.name\)\}/);
 // The logic, replayed: on -> boss theme on boss rounds; off -> chosen music, else 'duel'.
 const pick=({round,on,yours,mine,theme})=>{const bossDuel=(round+1)%3===0;if(!bossDuel||!on){if(yours)return yours;if(mine)return mine}if(bossDuel&&!on)return 'duel';return theme};
 assert.equal(pick({round:2,on:true,yours:'a',theme:'boss'}),'boss');

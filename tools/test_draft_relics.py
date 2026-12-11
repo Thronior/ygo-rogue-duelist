@@ -5,7 +5,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 import draft_relics,content,relic_fusions,archetype_relics,approved_relics
 keys=draft_relics.eligible()
-assert draft_relics.offers()==json.loads((ROOT/'multiplayer/cloudflare/draft-relics.json').read_text(encoding='utf-8')),'Run tools/generate_collector_catalog.py --draft-relics'
+# The file also holds each newer relic's "after" release (Discord Dec 10: the Worker offers it only to newer rooms).
+assert draft_relics.offers()==[{'key':r['key'],'weight':r['weight']} for r in json.loads((ROOT/'multiplayer/cloudflare/draft-relics.json').read_text(encoding='utf-8'))],'Run tools/generate_collector_catalog.py --draft-relics'
 assert 'rulebook' in keys and not any(content.ART_INFO[k].get('tag')=='economy' for k in keys)
 # 2026-11-15: fused relics are out of Draft, cursed relics stay in; rarity weights follow the shop price tier.
 assert not set(keys)&relic_fusions.KEYS and set(keys)&set(approved_relics.CURSED_IDS)

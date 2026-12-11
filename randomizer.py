@@ -3851,6 +3851,8 @@ def _deal_script(card):
    if isinstance(p.get('attrs'),list):p['attr']=sum(ATTRIBUTES.get(x,0) for x in p.pop('attrs'))
   rand['effects'].append(ne)
  if card.get('materials'):rand['mats']=[{k:v for k,v in m.items() if k!='text'} for m in card['materials']]
+ # a mod's Ritual Spell names its monster (mod_hooks.summon_spec); randomizer.lua R.Build makes it Ritual Summon it
+ if card.get('ritual_for'):rand['ritual_for'],rand['ritual_level']=card['ritual_for'],card.get('ritual_level',0)
  if card.get('monster_kind')=='union' and card.get('union'):rand['kind']='union';rand['union']={'race':RACES[card['union']['race']],'n':card['union']['n']}
  return (f'--{card["name"]} (randomized card, dealt by randomizer.py)\n'
   'if not Randomizer then Duel.LoadScript("randomizer.lua") end\n'

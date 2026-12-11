@@ -57,6 +57,11 @@
       {
         "name": "METER",
         "class_name": "RequestMeter"
+      },
+      // Quick Match queues (queue.mjs, 2026-12-10): one object per mode, hibernating sockets, no storage.
+      {
+        "name": "QUEUE",
+        "class_name": "MatchQueue"
       }
     ]
   },
@@ -108,6 +113,12 @@
       "tag": "v8",
       "new_sqlite_classes": [
         "RequestMeter"
+      ]
+    },
+    {
+      "tag": "v9",
+      "new_sqlite_classes": [
+        "MatchQueue"
       ]
     }
   ]

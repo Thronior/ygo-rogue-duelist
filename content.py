@@ -133,7 +133,7 @@ for key,name,art,race in [
  ('dragon','Dragon Crest','Blue-Eyes White Dragon','Dragon'),('mage','Magician Staff','Dark Magician','Spellcaster'),
  ('blade','Warrior Blade','Axe Raider','Warrior'),('wing','Wind Plume','Harpie Lady','Winged Beast'),
  ('gear','Ancient Gear','Jinzo','Machine'),('shell','Shell Spikes','Aqua Madoor','Aqua/Fish/Sea Serpent'),
- ('fossil','Amber Fossil','Two-Headed King Rex','Dinosaur/Reptile'),('hive','Wildwood Charm','Prickle Fairy','Insect/Plant'),
+ ('fossil','Scales and Claws','Two-Headed King Rex','Dinosaur/Reptile'),('hive','Wildwood Charm','Prickle Fairy','Insect/Plant'),
  ('bone','Zombie Crystal','Dragon Zombie','Zombie'),('halo','Silver Halo','Mystical Elf','Fairy'),
  ('fang','Beast Fang','Silver Fang','Beast'),('horn','Fiend Horn','Summoned Skull','Fiend'),
  ('storm_core','Lightning Fire','Lightning Storm','Pyro/Thunder'),('stone','Granite Heart','Giant Soldier of Stone','Rock')]:
@@ -152,7 +152,7 @@ artifact('pierce','Lancer Spear',125,'Your monsters inflict piercing battle dama
 artifact('chalice','Silver Chalice',65,'Heal 600 LP after each victory. All after-duel healing past your limit becomes 3 coins per 100 LP.','Dian Keto the Cure Master','victory_heal',600,'healing')
 artifact('satchel','Travel Satchel',70,'Each victory grants one additional random card from the opponent\'s deck.','Graceful Charity','reward_card',1,'draw')
 artifact('bargain','Merchant Sigil',80,'All future shop prices are reduced by 20%.','Upstart Goblin','discount',20)
-artifact('interest','Golden Scale',90,'Earn 30% of held gold after victory (maximum 90).','Pot of Greed','interest',30)
+artifact('interest','Golden Scale',90,'Earn 30% of held gold after victory.','Pot of Greed','interest',30)
 artifact('bandage','Red Medicine',55,'After each victory, gain 200 LP for every 10 coins you held before the victory payout, up to your current healing limit.','Dian Keto the Cure Master','coin_heal',200,'healing')
 artifact('map','Treasure Map',75,'Shops offer a fourth artifact.','Sangan','extra_artifact',1)
 
@@ -163,7 +163,7 @@ artifact('menagerie','Prismatic Menagerie',100,'Your monsters gain 100 ATK per d
 artifact('epitaph',"Commoner's Epitaph",95,'Your monsters gain 75 ATK per Normal Monster in your Graveyard (max 600).','Soul Release','normal_grave',75,'offense')
 artifact('eclipse','Eclipse Locket',100,'With both LIGHT and DARK monsters in your Graveyard, your monsters gain 350 ATK and DEF.','Chaos Sorcerer','eclipse',350,'offense')
 artifact('pendulum','Sun and Moon Dial',105,'Your monsters gain 400 ATK during your turn and 600 DEF during the opponent’s turn.','Darkness Approaches','dial',400,'defense')
-artifact('desperate',"Underdog's Banner",90,'While your LP are lower and you control fewer monsters, your monsters gain 900 ATK.','Banner of Courage','underdog',900,'offense')
+artifact('desperate',"Underdog's Emblem",90,'While your LP are lower and you control fewer monsters, your monsters gain 900 ATK.','Banner of Courage','underdog',900,'offense')
 artifact('inkwell','Bottomless Draw',115,'At your End Phase, if your hand is empty, draw 1 card.','Jar of Greed','empty_draw',1,'draw')
 artifact('receipt','Golden Receipt',80,'Buying a booster refunds 12 coins after payment. Cannot make the purchase free.','Upstart Goblin','pack_refund',12)
 artifact('razor','Razor Ledger',85,'Win a Duel with a Main Deck at this run’s minimum size to earn 30 extra coins.','Narrow Pass','lean_bonus',30)
@@ -286,7 +286,7 @@ CHARACTERS[37]['cards']=['Copycat']
 artifact('echo_glass','Echo Glass',100,"Once per duel, copy the first Level 4 or lower monster your opponent summons into your hand.",'Copycat','echo',1,'draw')
 artifact('faulty_printer','Faulty Printer',85,'Each purchased card has a 20% chance of misprinted ATK/DEF (randomized by up to 1000 each way, minimum 0).','Machine Conversion Factory','faulty',20,'economy')
 artifact('carbon_copy','Carbon Copy',85,'Each card obtained from a booster pack or single-card purchase has a 15% chance to grant an extra copy.','Cloning','purchase_clone',15,'economy')
-artifact('golden_sleeve','Golden Card Sleeve',90,'Permanently choose a card when purchased. Win: gain 10 coins each time you summon, set, or activate it (max 5 per duel per chosen card).','Graceful Charity','golden',10,'economy')
+artifact('golden_sleeve','Golden Card Sleeve',90,'Permanently choose a card when purchased. Win: gain 10 coins each time you summon, set, or activate it.','Graceful Charity','golden',10,'economy')
 artifact('magic_mirror','Magic Mirror',110,'Copies the effect of a random other relic you own each duel.','Morphing Jar','mirror',0,'economy')
 artifact('underdog_clause','The Underdog Clause',70,'Earn 5 extra coins per Level 3 or lower monster in your deck after each victory.','Banner of Courage','underdog_gold',5,'economy')
 artifact('traps_no_more','Traps No More',300,'Negate all Trap card effects (both players). Very rare.','Royal Decree','trap_negate',0,'defense')

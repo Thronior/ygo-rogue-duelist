@@ -6,7 +6,9 @@ import {refreshTokens} from './tokens.js';
 
 export const JSON_FILES=['mod.json','cards/cards.json','packs.json','characters.json','relics.json','curses.json','weights.json','run.json','bosses.json','challenges.json','achievements.json','events.json','menus.json','ui/layout.json','cpu.json'];
 JSON_FILES.push('randomizer.json');   // the card randomizer (randomizer-editor.js), 2026-12-09
-JSON_FILES.push('modes.json');   // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
+JSON_FILES.push('modes.json');
+JSON_FILES.push('shop.json');   // the shop: items, prices and looks (pages/shop.js), 2026-12-10
+JSON_FILES.push('starter-decks.json');   // the shop's Starter and Structure Decks (pages/starter-decks.js), 2026-12-09   // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
 // Looks & sound (pages/cosmetics.js), deck rules (deck-shop-editor.js) and duel feats (pages/events-plus.js): without
 // these an imported mod kept them as untouched files and their pages showed nothing.
 JSON_FILES.push('sleeves.json','music.json','lines.json','looks.json','deck-rules.json','feats.json');
@@ -94,6 +96,46 @@ function plainLines(lines){
 }
 export const mimeOf=path=>({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml',m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg'})[path.split('.').pop().toLowerCase()]||'application/octet-stream';
 
+// ---- Renames follow everywhere (user, Dec 10: "settings and selections inside the modmaker should be synched with each
+// other") ---------------------------------------------------------------------------------------------------------------
+// A pack ID, relic key, duelist/opponent key or achievement ID that changes is changed everywhere the mod uses it: values
+// and list entries equal to it, object keys, and "<key>:<n>" / "<what>:<key>" forms (loadout relics "aria:2", conditions
+// "won_as:aria"). Names and texts are left alone. Returns how many places changed.
+const TEXT_KEYS=new Set(['name','description','desc','text','title','label','hint','flavor','changelog']);
+// A mod deck's name is used by opponents (characters.json opponent.decks) and by Run rules (run.json duels.*.decks).
+// Renaming keeps both in step; both deck screens use these (UX pass, Dec 10).
+export function deckUsers(name){
+ const out=[];
+ for(const c of project.files['characters.json']?.add||[])(c.opponent?.decks||[]).forEach((d,i)=>{if(d===name)out.push(`${c.name||c.key} · Tier ${i+1}`)});
+ for(const [duel,r] of Object.entries(project.files['run.json']?.duels||{}))if(Object.values(r?.decks||{}).includes(name))out.push(`Run rules · duel ${duel}`);
+ return out;
+}
+export function renameDeck(old,next){
+ const from=`decks/${old}.ydk`,to=`decks/${next}.ydk`;
+ if(!next||next===old||project.text[from]==null||project.text[to]!=null)return false;
+ project.text[to]=project.text[from];delete project.text[from];
+ for(const c of project.files['characters.json']?.add||[])if(c.opponent?.decks)c.opponent.decks=c.opponent.decks.map(d=>d===old?next:d);
+ for(const r of Object.values(project.files['run.json']?.duels||{}))if(r?.decks)for(const k in r.decks)if(r.decks[k]===old)r.decks[k]=next;
+ return true;
+}
+export function followKey(old,next,{skip=null}={}){
+ if(!old||!next||old===next)return 0;let n=0;
+ const swap=x=>{if(x===old)return next;if(typeof x!=='string')return x;
+  if(x.startsWith(old+':'))return next+x.slice(old.length);if(x.endsWith(':'+old))return x.slice(0,-old.length)+next;return x};
+ const walk=v=>{
+  if(v===skip)return;
+  if(Array.isArray(v)){for(let i=0;i<v.length;i++){const y=swap(v[i]);if(y!==v[i]){v[i]=y;n++}else if(v[i]&&typeof v[i]==='object')walk(v[i])}return}
+  if(!v||typeof v!=='object')return;
+  for(const k of Object.keys(v)){
+   let key=k;const nk=swap(k);if(nk!==k&&!(nk in v)){v[nk]=v[k];delete v[k];key=nk;n++}
+   const x=v[key];if(TEXT_KEYS.has(key))continue;
+   const y=swap(x);if(y!==x){v[key]=y;n++}else if(x&&typeof x==='object')walk(x);
+  }
+ };
+ for(const [path,data] of Object.entries(project.files))if(path!=='mod.json')walk(data);
+ return n;
+}
+
 // ---- Checks before export -------------------------------------------------------------------------------------------
 // [{level: 'error' | 'warning' | 'note', text}]
 // More checks from page modules (pages/*.js push fn(files, err, warn, note)).
@@ -110,11 +152,23 @@ export function check(game){
  for(const c of cards.add||[]){
   const id=Number(c.id);
   if(!Number.isInteger(id))err(`A new card has no whole-number ID (${c.name||'no name'}).`);
-  else{if(gameIds.has(id))err(`Card ${id} already exists in the game: change it under "Changed cards" instead.`);if(seen.has(id))err(`Card ID ${id} is used twice.`);seen.add(id);if(RANDOM_RANGE(id))err(`Card ${id}: IDs 191,000,000 to 200,999,999 belong to the game's randomized cards. Use 201,000,000 to 299,999,999.`);else if(id<201000000||id>299999999)warn(`Card ${id} is outside 201,000,000-299,999,999, where mod cards do not clash with the game.`)}
+  else{if(gameIds.has(id))err(`Card ${id} already exists in the game: change it under "Changed cards" instead.`);if(seen.has(id))err(`Card ID ${id} is used twice.`);seen.add(id);if(RANDOM_RANGE(id))err(`Card ${id}: IDs 191,000,000 to 200,999,999 belong to the game's randomized cards. Use 201,000,000 to 299,999,999.`);else if((id<201000000||id>299999999)&&c.data?.type==null)warn(`Card ${id} is outside 201,000,000-299,999,999, where mod cards do not clash with the game.`)}
   if(!c.name)err(`Card ${c.id}: it needs a name.`);
   if(!c.type)err(`Card ${c.id}: it needs a card type.`);
   if(!project.assets[`cards/art-source/${c.id}.png`]&&!project.assets[`cards/art-source/${c.id}.jpg`]&&!files.has(`cards/art/${c.id}.jpg`)&&!files.has(`cards/art/${c.id}.png`))note(`Card ${c.id} (${c.name||'?'}) has no art yet: its art box is empty.`);
-  if(!c.effects?.length&&!files.has(`cards/scripts/c${c.id}.lua`)&&c.type&&!/^Normal Monster$/.test(c.type)&&!c.desc)warn(`Card ${c.id} (${c.name}) has no effect blocks, script or text.`);
+  // Fusion Materials and Ritual Spells (card-studio.js summonBox, mod_hooks.summon_spec).
+  const known=id=>gameIds.has(Number(id))||(cards.add||[]).some(x=>Number(x.id)===Number(id));
+  if(/Fusion/.test(c.type||'')){const m=c.materials||[];
+   if(!m.length)warn(`Card ${c.id} (${c.name||'?'}): a Fusion Monster without Fusion Materials cannot be Fusion Summoned.`);
+   else if(m.length<2)err(`Card ${c.id} (${c.name||'?'}): a Fusion Monster needs at least 2 Fusion Materials.`);
+   for(const x of m)if(x.k==='code'&&!known(x.v))err(`Card ${c.id} (${c.name||'?'}): its Fusion Material ${x.v??'(no card picked)'} is not a card.`)}
+  if(c.type==='Spell Card'&&c.race==='Ritual'){const target=(cards.add||[]).find(x=>Number(x.id)===Number(c.ritual_for))||game.cards.find(r=>Number(r[0])===Number(c.ritual_for));
+   const type=target?.type??target?.[2];
+   if(!c.ritual_for)warn(`Card ${c.id} (${c.name||'?'}): pick the Ritual Monster this Ritual Spell summons.`);
+   else if(!target||!/Ritual/.test(type||''))err(`Card ${c.id} (${c.name||'?'}): it Ritual Summons ${c.ritual_for}, which is not a Ritual Monster.`)}
+  if(/Ritual/.test(c.type||'')&&c.type!=='Spell Card'&&!(cards.add||[]).some(x=>Number(x.ritual_for)===Number(c.id)))note(`Card ${c.id} (${c.name||'?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
+  const summonOnly=/Fusion/.test(c.type||'')&&c.materials?.length||c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card';
+  if(!summonOnly&&!c.effects?.length&&!files.has(`cards/scripts/c${c.id}.lua`)&&c.type&&!/^Normal Monster$/.test(c.type)&&!c.desc)warn(`Card ${c.id} (${c.name}) has no effect blocks, script or text.`);
   for(const e of c.effects||[])for(const cat of ['conds','costs','acts','limits','others'])for(const b of e[cat]||[])if(!b.k)continue;else if(!game.blocks[cat]?.some(x=>x.key===b.k))err(`Card ${c.id}: "${b.k}" is not a ${cat.slice(0,-1)} block.`);
  }
  const packs=project.files['packs.json']||{},packIds=new Set(game.packs.map(p=>p.id));
@@ -124,6 +178,23 @@ export function check(game){
   const n=new Set([...(p.common||[]),...(p.rare||[])]).size+(cards.add||[]).filter(c=>(c.packs||[]).some(x=>(x.pack||x)===p.id)).length;
   if(n<9)err(`Pack ${p.id} has ${n} different cards; a pack needs at least 9.`);
   if(!files.has(`assets/packs/${p.id}.jpg`))note(`Pack ${p.id} has no pack picture (assets/packs/${p.id}.jpg).`);
+  // A removed card (or one whose ID was typed wrong) is reported instead of silently missing from the pack.
+  const own=new Set((cards.add||[]).map(c=>Number(c.id)));
+  const gone=[...(p.common||[]),...(p.rare||[])].filter(id=>!gameIds.has(Number(id))&&!own.has(Number(id)));
+  if(gone.length)err(`Pack ${p.id} holds ${gone.length>1?'cards':'card'} ${gone.join(', ')}, which ${gone.length>1?'are':'is'} not in the game or this mod.`);
+ }
+ // Opponent decks must exist: a deck deleted on the Deck builder leaves its name behind.
+ const deckNames=new Set([...Object.keys(project.text).map(p=>/^decks\/(.+)\.ydk$/.exec(p)?.[1]).filter(Boolean),...(game.decks||[])]);
+ for(const c of (project.files['characters.json']||{}).add||[])for(const d of c.opponent?.decks||[])if(d&&!deckNames.has(d))err(`${c.name||c.key}: its deck "${d}" is not a deck any more (deleted or renamed). Pick another on Opponents & decks.`);
+ // Every pack a card, duelist or loadout names must exist (a pack removed or renamed by hand).
+ const allPacks=new Set([...packIds,...(packs.add||[]).map(p=>p.id)]);
+ for(const c of cards.add||[])for(const x of c.packs||[]){const id=x?.pack??x;if(id&&!allPacks.has(id))err(`Card ${c.id} (${c.name||'?'}) is put in pack ${id}, which is not a pack.`)}
+ // A new duelist with no Character pack takes the first pack its starting packs name (mod_hooks._add_character); one whose
+ // starting packs only say "the duelist's character pack" has none (Discord, Dec 11: an alternate Grandpa).
+ for(const c of (project.files['characters.json']||{}).add||[])if(!c.pack&&!(c.starting_packs||[]).some(p=>p&&p!=='character'))err(`${c.name||c.key||'A new duelist'}: pick a Character pack. Its starting packs open "the duelist's character pack", and it has none (or name the packs in Starting packs).`);
+ for(const c of [...((project.files['characters.json']||{}).add||[]),...((project.files['opponents.json']||{}).add||[])]){
+  if(c.pack&&!allPacks.has(c.pack))err(`${c.name||c.key}: its character pack ${c.pack} is not a pack.`);
+  for(const lo of [c,...(c.loadouts||[])])for(const id of lo.starting_packs||[])if(id&&!allPacks.has(id)&&id!=='character')err(`${c.name||c.key}: starting pack ${id} is not a pack.`);
  }
  for(const c of (project.files['cards/cards.json']||{}).add||[]){
   if(c.type==='Token'&&(c.packs?.length||c.decks?.length))err(`Token ${c.id} (${c.name||'?'}): tokens go in no pack or deck; card effects make them.`);

@@ -25,8 +25,13 @@ def block(part, k):
 regular = [block('do', k) for k in C['do'] if k not in m.ALWAYS_ACTIONS | m.CAMPAIGN_ACTIONS]
 # "your LP become 1" then "lose 1 LP" at every trigger would end the duel on turn 1.
 regular = [dict(b, n=8000) if b['k'] == 'set_lp' else b for b in regular] + [block('do', k) for k in ('boost_atk', 'weaken_def')]
+# Archetype monsters (player question, Dec 10): "set:<name>" checks the set code and quotes the name in the text.
+regular += [dict(block('do', 'boost_atk'), monster='set:Harpie'), dict(block('do', 'revive'), monster='set:Harpie')]
+assert m.text([{'do': [{'k': 'boost_atk', 'monster': 'set:Harpie', 'n': 300}]}]) == '"Harpie" monsters you control gain 300 ATK.'
+assert 'c:IsSetCard(0x64)' in m.lua([{'do': [{'k': 'boost_atk', 'monster': 'set:Harpie', 'n': 300}]}])
+assert 'Harpie' in m.catalogue()['archetypes']
 # Drawing, milling and searching at every trigger empties both Decks on turn 1: they run once, at the end of each turn.
-deck_actions = {'draw', 'opponent_draw', 'mill_self', 'mill_opponent', 'search_deck', 'search_spell', 'search_trap', 'set_spell_trap', 'summon_from_deck', 'gy_to_deck'}
+deck_actions = {'draw', 'opponent_draw', 'mill_self', 'mill_opponent', 'search_deck', 'search_spell', 'search_trap', 'search_deck_choose', 'set_spell_trap', 'summon_from_deck', 'gy_to_deck'}
 effects = [dict(when=block('when', k), do=[b for b in regular if b['k'] not in deck_actions]) for k in C['when'] if k not in m.CAMPAIGN_WHENS | {'always'}]
 effects.append(dict(when={'k': 'end_phase', 'whose': 'each'}, do=[b for b in regular if b['k'] in deck_actions]))
 effects += [dict(when={'k': 'turn_start', 'whose': 'each'}, **{'if': [block('if', k)]}, do=[{'k': 'gain_lp', 'n': 1}]) for k in C['if']]

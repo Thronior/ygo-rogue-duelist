@@ -32,13 +32,24 @@ let dialogFn=null,contentRef=null,modal=null,state=null,bound=false,sending=fals
 export function initSurvey50k(dialog,content,{unmodded:check}={}){
  dialogFn=dialog;contentRef=content;if(check)unmoddedFn=check;
  if(!bound){bound=true;modal=document.querySelector('#modal');modal?.addEventListener('click',onClick);modal?.addEventListener('input',onInput);modal?.addEventListener('close',onClose);void flush()}
+ syncSurveyBell50k();
 }
 export const surveyDone=()=>!!read(DONE);
 let unmoddedFn=null;
 const unmodded=()=>{try{return unmoddedFn?unmoddedFn()!==false:true}catch{return true}};
+// Set true in the release that closes the survey (with the stats Worker's SURVEY_50K_CLOSED): no popup, no bell card,
+// no bell dot. Local QA can preview that with globalThis.YGO_SURVEY_50K_CLOSED.
+const SURVEY_50K_CLOSED=false;
+const closed=()=>SURVEY_50K_CLOSED||globalThis.YGO_SURVEY_50K_CLOSED===true;
+// Offered to this player: open, not sent from this device, the content loaded and no game-changing mods on.
+export const surveyOpen50k=()=>!closed()&&!surveyDone()&&!!contentRef&&unmodded();
+// A small red dot on the main menu's bell while the survey is offered (user, 2026-12-10: "Just put a little notification
+// circle on the bell if the survey wasn't taken yet"). A class on the button (mobile.css .has-survey::after), set on each
+// main menu (initSurvey50k) and when the survey is sent: nothing runs per frame.
+export function syncSurveyBell50k(){document.querySelector?.('.title .patch-notes-button')?.classList.toggle('has-survey',surveyOpen50k())}
 // The card at the top of the bell window, until the survey is sent.
 export function surveyBanner50k(){
- if(surveyDone()||!contentRef||!unmodded())return '';
+ if(!surveyOpen50k())return '';
  const started=read(DRAFT)?.step>1;
  return `<div class="survey-banner"><div><h3>50K player survey</h3><p>Tell me your favourite characters, opponents and relics, and what to add next.</p></div><button class="primary" data-survey="start50k">${started?'Continue survey':'Take survey now'}</button></div>`;
 }
@@ -51,7 +62,7 @@ let retryCanShow=null;
 export function queueSurvey50k(canShow){retryCanShow=canShow}
 export function maybeShowSurvey50k(canShow){
  retryCanShow=canShow;
- if(!dialogFn||!contentRef||read(SEEN)||surveyDone()||!unmodded()||!canShow())return false;
+ if(!dialogFn||read(SEEN)||!surveyOpen50k()||!canShow())return false;
  open(0);return true;
 }
 function onClose(){
@@ -120,7 +131,7 @@ function render(){
   const q=questions()[s-2],picked=state.answers[q.id]?.key;
   body=`<div class="survey survey-50k">${counter(s-1)}<h3>${esc(q.q)}</h3>${q.search?'<input class="survey-search" type="search" placeholder="Search" aria-label="Search">':''}<div class="survey-grid ${q.wide?'wide':''}">${q.items.map(x=>`<button class="survey-tile ${x.face?'face':''} ${x.key===picked?'picked':''}" data-survey="pick" data-key="${esc(x.key)}" aria-pressed="${x.key===picked}"><img loading="lazy" decoding="async" src="${esc(x.src)}" alt=""><span>${esc(x.name)}</span></button>`).join('')}</div>${footer({nextOn:!!picked})}</div>`;
  }else if(s===WISH){
-  body=`<div class="survey survey-50k">${counter(9)}<h3>What would you like to see added to the game?</h3><textarea class="survey-wish" maxlength="1000" rows="6" placeholder="Your ideas"></textarea>${footer({next:'Send',nextOn:true})}</div>`;
+  body=`<div class="survey survey-50k">${counter(9)}<h3>What would you like to see added to the game?</h3><p class="muted">GX and later cards will come in a sequel, which I&#39;ll make once this game reaches version 1.0. The sequel will keep all the cards from this game and add lots of new characters, game modes and more.</p><textarea class="survey-wish" maxlength="1000" rows="6" placeholder="Your ideas"></textarea>${footer({next:'Send',nextOn:true})}</div>`;
  }else{
   body=`<div class="survey survey-50k survey-thanks"><h3>Thank you for taking the survey!</h3><p>I'll share what everyone picked once the survey closes.</p><div class="survey-actions"><span class="survey-spacer"></span><button class="primary" data-do="close">Close</button></div></div>`;
  }
@@ -134,7 +145,8 @@ function onInput(e){
  const t=e.target;
  if(t.matches?.('.survey-country')){state.country=t.value;modal.querySelector('[data-survey="next"]').disabled=!t.value;save()}
  else if(t.matches?.('.survey-search')){const q=foldSearch(t.value.trim());for(const b of modal.querySelectorAll('.survey-tile'))b.hidden=!!q&&!foldSearch(b.textContent).includes(q)}
- else if(t.matches?.('.survey-wish'))state.wish=t.value.slice(0,1000);
+ // Kept in the draft as it is typed (itch Dec 10, Xer7: the window closed while typing), so Continue survey restores it.
+ else if(t.matches?.('.survey-wish')){state.wish=t.value.slice(0,1000);save()}
 }
 function onClick(e){
  const el=e.target.closest?.('[data-survey]');if(!el||!modal.contains(el))return;
@@ -162,7 +174,7 @@ function onClick(e){
 function submit(){
  const answers=Object.fromEntries(questions().map(q=>[q.id,state.answers[q.id]?.name||'']));
  const row={survey:SURVEY_ID,id:crypto.randomUUID?.()||String(Date.now())+Math.random().toString(16).slice(2),country:state.country||'',countryName:state.country?countryName(state.country):'',answers,wish:(state.wish||'').trim().slice(0,1000)};
- write(OUTBOX,row);write(DONE,1);write(DRAFT,null);state.step=THANKS;render();void flush();
+ write(OUTBOX,row);write(DONE,1);write(DRAFT,null);syncSurveyBell50k();state.step=THANKS;render();void flush();
 }
 async function flush(){
  const row=read(OUTBOX);if(!row||sending)return;sending=true;

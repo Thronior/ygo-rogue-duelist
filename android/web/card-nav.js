@@ -25,8 +25,8 @@ let cfg=null,source=null,pending=null,swipe=null;
 
 export function tileFrom(target){
  if(!target?.closest)return null;
- const shop=target.closest('[data-shop-item]');if(shop)return target.closest('.relic-lock,.relic-banish,.relic-banish-confirm')?null:shop;
- if(target.closest('.relic-lock,.relic-banish,.relic-banish-confirm,.stack-minus,.purchase-check,.related-cards-panel'))return null;
+ const shop=target.closest('[data-shop-item]');if(shop)return target.closest('.relic-lock,.relic-banish,.relic-banish-confirm,.relic-banish-request')?null:shop;
+ if(target.closest('.relic-lock,.relic-banish,.relic-banish-confirm,.relic-banish-request,.stack-minus,.purchase-check,.related-cards-panel'))return null;
  for(const [sel] of CARD_TILES){const el=target.closest(sel);if(el)return el}
  return null;
 }

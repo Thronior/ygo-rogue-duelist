@@ -8,11 +8,11 @@ import {relicArtwork,relicImage} from './ui-art.js';
 import {curseIconFile,curseStacks,curseCountBadge} from './experience-ui.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class ReplayViewer extends CPUViewer{
- constructor({record,characters,onFlag,...options}){super(options);Object.assign(this,{record,characters,onFlag,responses:record.responses||[]});this.start(true,{paused:false});}
+ constructor({record,characters,onFlag,...options}){super(options);Object.assign(this,{record,characters,onFlag,responses:record.responses||[]});if(this.options?.presenter)this.reveal=false;this.start(true,{paused:false});}
  setup(){/* No opponent picker: the CPUViewer constructor calls this before the record is set. */}
  async start(_repeat,{replay=[],paused=true}={}){
   clearTimeout(this.timer);this.engine?.destroy();this.engine=null;const generation=++this.generation;this.history=[];this.decisions=[];this.paused=true;this.state=null;this.error='';this.preview=null;
-  this.root.innerHTML='<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing replay…</h2><progress></progress></section>';
+  if(!this.options?.presenter?.active(this))this.root.innerHTML='<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing replay…</h2><progress></progress></section>';
   const resources=await loadDuelResources();if(generation!==this.generation)return;
   const created=await new MobileDuel([...this.content.cards,...(this.content.tokenCards||[])]).init(resources);
   if(generation!==this.generation){created.destroy();return}this.engine=created;
@@ -21,7 +21,7 @@ export class ReplayViewer extends CPUViewer{
   this.engine.replayRecord=null;this.capture();
   try{for(let i=0;i<replay.length;i++){this.applyDecision(replay[i]);if(i%25===24){await new Promise(resolve=>setTimeout(resolve,0));if(generation!==this.generation)return;}}}
   catch(error){this.fail(error)}
-  this.paused=paused||this.done();this.render();this.schedule();
+  if(replay.length)this.dropCues();this.paused=paused||this.done();this.render();this.schedule();
  }
  // The relics and curses active in this duel, as recorded in its script header.
  modifiers(){try{const info=JSON.parse(String(this.record.start?.[8]||'').match(/SHADOW_RUN_AI (\{.*\})/)[1]);return {relics:[...new Set(info.activeRelics?.[0]||[])].filter(id=>this.content.artifacts?.[id]),curses:curseStacks(info.activeCurses).filter(({key})=>this.content.curses?.[key])}}catch{return {relics:[],curses:[]}}}
@@ -29,11 +29,12 @@ export class ReplayViewer extends CPUViewer{
  done(){return !!this.state?.finished||this.decisions.length>=this.responses.length}
  fail(error){this.paused=true;this.error=this.record.build&&this.record.build!==replayVersion?`This duel was recorded in v${this.record.build} and cannot be fully replayed in v${replayVersion}.`:'Replay stopped: '+error.message;}
  applyDecision(saved){const response=structuredClone(saved);this.decisions.push(response);this.state=this.engine.respond(response);this.capture();}
- schedule(){clearTimeout(this.timer);if(!this.paused&&!this.done()&&this.engine&&!this.error)this.timer=setTimeout(()=>this.step(),this.speed);}
+ canContinue(){return !this.paused&&!this.done()&&!!this.engine&&!this.error}
+ playbackExit(){return this.exitToMenu()}
  step(){if(!this.engine||this.done()||this.error)return;try{this.applyDecision(this.responses[this.decisions.length])}catch(error){this.fail(error)}if(this.done())this.paused=true;this.render();this.schedule();}
  async stepBack(){if(!this.decisions?.length)return;clearTimeout(this.timer);await this.start(true,{replay:this.responses.slice(0,this.decisions.length-1)});}
  render(){
-  if(!this.state)return;super.render();
+  if(!this.state)return;super.render();if(this.options?.presenter)return;
   const pause=this.root.querySelector('[data-cpu="pause"]'),step=this.root.querySelector('[data-cpu="step"]'),restart=this.root.querySelector('[data-cpu="restart"]'),status=this.root.querySelector('.cpu-status');
   if(pause)pause.disabled=step.disabled=this.done()||!!this.error;if(restart)restart.textContent='Restart';this.root.querySelector('[data-cpu="setup"]')?.remove();
   if(status&&!this.error&&!this.state.finished&&this.done())status.textContent='End of recording';

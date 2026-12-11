@@ -69,6 +69,19 @@ function field(spec,obj,rerender){
    input.value=value===undefined?'':String(value);
    if(value!==undefined&&input.value!==String(value)){input.append(el('option',{value:String(value),text:String(value)}));input.value=String(value)}
    input.onchange=()=>{const raw=input.value,num=spec.numeric&&raw!==''?Number(raw):raw;clean(obj,spec.key,raw===''?undefined:num);if(spec.after)spec.after(obj);if(spec.rerender)rerender()};break;}
+  // A list picked from known values (relics, duelists, opponents...) instead of typed with commas (UX pass, Dec 10):
+  // each value is a chip with ×, and a menu adds one. A value no longer known stays, marked, so nothing is lost.
+  case 'chips':{
+   const box=el('div',{class:'relic-chips'});
+   const draw=()=>{
+    const list=obj[spec.key]||[],opts=optionsOf(spec,obj).map(o=>Array.isArray(o)?o:[o,o]),name=v=>opts.find(o=>String(o[0])===String(v))?.[1];
+    const pick=el('select',{'aria-label':spec.addLabel||'Add…'},el('option',{value:'',text:spec.addLabel||'Add…'}),...optionEls(opts.filter(o=>!list.some(v=>String(v)===String(o[0])))));
+    pick.onchange=()=>{if(!pick.value)return;const o=opts.find(o=>String(o[0])===pick.value);clean(obj,spec.key,[...list,o?o[0]:pick.value]);changed();draw()};
+    box.replaceChildren(el('div',{class:'chips-edit'},...list.map(v=>el('span',{class:'chip'+(name(v)?'':' chip-unknown'),title:name(v)?'':'Not known any more'},el('span',{text:name(v)||String(v)}),
+     el('button',{type:'button',class:'icon-button',title:`Take ${name(v)||v} out`,onclick:()=>{const next=list.filter(x=>x!==v);clean(obj,spec.key,next.length?next:undefined);changed();draw()}},icon('close')))),
+     list.length?null:el('span',{class:'muted',text:spec.empty||'None'})),pick);
+   };
+   draw();wrap.classList.add('wide');wrap.append(label,box);if(hint)wrap.append(hint);return wrap;}
   case 'ids':case 'strings':
    input=el('input',{id,type:'text',placeholder:spec.placeholder||(spec.type==='ids'?'IDs separated by commas':'Separated by commas')});input.value=(value||[]).join(', ');
    if(spec.list)input.setAttribute('list',spec.list);
@@ -161,6 +174,12 @@ function map(spec,obj,rerender,hint){
   openRow(row,value,keys.length<4);
   const fields=typeof spec.fields==='function'?spec.fields(key):spec.fields;
   row.append(fields?form(fields,value,rerender):form([{...spec.value,key}],entries,rerender));wrap.append(row);rows.push(row);
+ }
+ // pickKey(taken keys) => Promise<key|null>: adding opens a picker window instead of the dropdown (game packs by their
+ // pictures, pack-pick.js).
+ if(spec.pickKey){
+  wrap.append(el('button',{type:'button',class:'add',onclick:async()=>{const k=await spec.pickKey(Object.keys(entries));if(!k||k in entries)return;const item=spec.make?spec.make(k):(spec.fields?{}:'');entries[k]=item;if(typeof item==='object')reveal(item);obj[spec.key]=entries;changed();rerender()}},icon('plus'),el('span',{text:(spec.addLabel||'Add')+'…'})));
+  return wrap;
  }
  if(spec.keyOptions){
   // Adding picks the key from the same dropdown (only keys not changed yet).

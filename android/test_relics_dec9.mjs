@@ -136,19 +136,31 @@ try{
  play('bedrock',{setup:at(id('Giant Soldier of Stone'),0,'POS_FACEUP_DEFENSE')+' '+at(id('Kuriboh'),1),turns:2,plan:(a=>m=>a(m)||pick1(m,2))(attackOn(2,1))});
  assert.equal(e.lp[1],8000-3400,'Bedrock: double the reflected damage');
 
- // Gaia's Bulwark: their face-up Defense Position Kuriboh turns to Attack Position at their Battle Phase, and they can
- // neither skip it nor end it without attacking: 2400 DEF - 300 = 2100, doubled. (Face-down and Attack Position Kuriboh
- // were checked the same way: the core forces the Battle Phase whenever one is possible.)
- seen={};
- play("gaias_bulwark",{setup:at(id('Giant Soldier of Stone'),0,'POS_FACEUP_DEFENSE')+' '+at(id('Kuriboh'),1,'POS_FACEUP_DEFENSE'),turns:2,
+ // Gaia's Bulwark (Dec 10: Barbarian's Rage joined the recipe). At the start of their Battle Phase you may change 1 of their
+ // Defense Position monsters to face-up Attack Position; Attack Position monsters they control must then attack:
+ // Kuriboh into Giant Soldier of Stone's 2400 DEF: 2100 reflected, doubled. They may still skip the Battle Phase
+ // (no forced Battle Phase any more), and if you decline, the Kuriboh stays in Defense Position.
+ const bulwark=(accept,skip)=>{seen={};play("gaias_bulwark",{setup:at(id('Giant Soldier of Stone'),0,'POS_FACEUP_DEFENSE')+' '+at(id('Kuriboh'),1,'POS_FACEUP_DEFENSE'),turns:2,
   plan:m=>{
+   if(m.type===M.SELECT_CARD&&m.player===0&&e.turn===2){seen.asked=true;return {type:R.SELECT_CARD,indicies:accept?[0]:null}}
    if(m.player!==1||e.turn!==2)return null;
-   if(m.type===M.SELECT_IDLECMD){seen.ep=seen.ep??m.to_ep;return {type:R.SELECT_IDLECMD,action:m.to_ep?I.TO_EP:I.TO_BP,index:null}}
-   if(m.type===M.SELECT_BATTLECMD){seen.leave=seen.leave??(m.to_m2||m.to_ep);if(m.attacks.length)return {type:R.SELECT_BATTLECMD,action:B.SELECT_BATTLE,index:0}}
-   return pick1(m,2)}});
- assert.equal(seen.ep,false,'Gaia\'s Bulwark: no End Phase from their Main Phase 1');
- assert.equal(seen.leave,false,'Gaia\'s Bulwark: no leaving the Battle Phase with an attack left');
+   if(m.type===M.SELECT_IDLECMD){seen.ep=seen.ep??m.to_ep;return {type:R.SELECT_IDLECMD,action:skip&&m.to_ep?I.TO_EP:m.to_bp?I.TO_BP:I.TO_EP,index:null}}
+   if(m.type===M.SELECT_BATTLECMD){seen.leave=seen.leave??(m.to_m2||m.to_ep);if(m.attacks.length)return {type:R.SELECT_BATTLECMD,action:B.SELECT_BATTLE,index:0};return {type:R.SELECT_BATTLECMD,action:m.to_m2?B.TO_M2:B.TO_EP,index:null}}
+   return pick1(m,2)}})};
+ bulwark(true,false);
+ assert.equal(seen.ep,true,'Gaia\'s Bulwark: they may skip their Battle Phase (no forced Battle Phase)');
+ assert.equal(seen.asked,true,'Gaia\'s Bulwark: you are asked which Defense Position monster to change');
+ assert.equal(seen.leave,false,'Gaia\'s Bulwark: no leaving the Battle Phase while the changed Kuriboh can attack');
  assert.equal(e.lp[1],8000-4200,'Gaia\'s Bulwark: Kuriboh changed to Attack Position and attacked: 2100 x2');
+ bulwark(false,false);
+ assert.equal(e.lp[1],8000,'Gaia\'s Bulwark: declined, Kuriboh stays in Defense Position and does not attack');
+ bulwark(true,true);
+ assert.equal(seen.asked,undefined,'Gaia\'s Bulwark: no Battle Phase, no change');
+ assert.equal(e.lp[1],8000,'Gaia\'s Bulwark: skipping the Battle Phase is allowed');
+ // Your own Attack Position monsters are free (Barbarian's Rage's drawback is not part of the fused relic).
+ seen={};play("gaias_bulwark",{setup:at(id('Giant Soldier of Stone')),turns:3,plan:m=>{if(m.type===M.SELECT_BATTLECMD&&m.player===0&&e.turn===3){seen.free=seen.free??(m.to_m2||m.to_ep)}
+  if(m.type===M.SELECT_IDLECMD&&m.player===0&&e.turn===3&&m.to_bp&&!seen.bp){seen.bp=true;return {type:R.SELECT_IDLECMD,action:I.TO_BP,index:null}}return null}});
+ assert.equal(seen.free,true,'Gaia\'s Bulwark: your own monsters need not attack');
 
  // Wildfire: Spirit of Flames 1700 + 600 (Pyro) + 200 (FIRE) destroys Kuriboh (its own +300 in your Battle
  // Phase: 2500 battle damage) + 1000 (no Kuriboh in

@@ -2,6 +2,8 @@ export {BackupRegistry} from './backup.mjs';
 export {ProgressRegistry} from './progress.mjs';
 export {CollectorRegistry,DraftRegistry} from './collector.mjs';
 export {TagHub,MatchHub} from './hub.mjs';
+export {MatchQueue} from './queue.mjs';
+import {QUEUE_MODES} from './queue.mjs';
 // The daily request ceiling (meter.mjs): off on the free plan (2026-11-14, its reports cost object requests), back on
 // for Workers Paid (user, 2026-11-16), where nothing else caps the bill. DAILY_REQUEST_CAP and the METER binding in
 // wrangler.jsonc switch it; without them overCap is always false.
@@ -63,6 +65,13 @@ async function route(request,env){
  if(path==='/v3/draft/hub'&&socket)return env.DRAFT.get(env.DRAFT.idFromName('draft-v1')).fetch(request);
  if(path==='/v3/collector/hub'&&socket)return env.COLLECTOR.get(env.COLLECTOR.idFromName('collectors-v1')).fetch(request);
  if(path.endsWith('/hub-report'))return reply(404,{error:'Unknown room operation.'});
+ // Quick Match (queue.mjs): one hibernating socket per waiting player. The queue object trusts X-Queue-Mode and X-Build
+ // only because they are set here; X-Build is the build ID fetch() has already checked, so forks never share a queue.
+ if(path==='/v3/queue'&&socket){
+  const url=new URL(request.url),mode=url.searchParams.get('mode')||'';if(!QUEUE_MODES.includes(mode)||!env.QUEUE)return reply(404,{error:'Unknown room operation.'});
+  const queueHeaders=new Headers(request.headers);queueHeaders.set('X-Queue-Mode',mode);queueHeaders.set('X-Build',url.searchParams.get('b')||'');
+  return env.QUEUE.get(env.QUEUE.idFromName('queue-v1:'+mode)).fetch(new Request(request,{headers:queueHeaders}));
+ }
  if(path.startsWith('/v2/draft/')&&request.method==='POST')return env.DRAFT.get(env.DRAFT.idFromName('draft-v1')).fetch(request);
  if(path.startsWith('/v2/collector/')&&request.method==='POST')return env.COLLECTOR.get(env.COLLECTOR.idFromName('collectors-v1')).fetch(request);
  if(path==='/v2/relay'&&request.headers.get('Upgrade')?.toLowerCase()==='websocket')return env.ROOMS.get(env.ROOMS.idFromName('rooms-v1')).fetch(request);
@@ -112,14 +121,18 @@ export class RoomRegistry {
    if(new URL(request.url).pathname==='/v3/hub'){
     const parts=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(x=>x.trim());
     const code=parts.find(x=>x.startsWith('room.'))?.slice(5),token=parts.find(x=>x.startsWith('auth.'))?.slice(5),watch=parts.find(x=>x.startsWith('watch.'))?.slice(6);
-    const room=this.registry.rooms.get(code),headers=new Headers(request.headers);headers.delete('X-Seat');headers.delete('X-Watch');
+    const room=this.registry.rooms.get(code),headers=new Headers(request.headers);headers.delete('X-Seat');headers.delete('X-Watch');headers.delete('X-Room');
     // A spectator holds the room's watch key (registry.mjs watchTicket), never a seat token, and does not keep the room alive.
     if(watch&&!token){if(!room?.watch||watch!==room.watch||Date.now()-room.touched>=86400000)return reply(403,{error:'Invalid hub session.'});headers.set('X-Watch','1');return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request,{headers}))}
     const seat=room?.tokens.indexOf(token);
     if(!token||!room||seat<0||Date.now()-room.touched>=86400000)return reply(403,{error:'Invalid hub session.'});
     room.touched=Date.now();headers.set('X-Seat',String(seat));
+    // Discord Dec 10: the host's socket names its room so the hub can report the host leaving (registry hostAway).
+    if(seat===0){headers.set('X-Room',code);room.hostSeen=Date.now();if(room.hostAway){const job=this.tail.then(()=>this.registry.hostBack(code));this.tail=job.catch(()=>{});await job.catch(()=>{})}}
     return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request,{headers}));
    }
+   // Only a Tag room hub sends this (hub.mjs webSocketClose): route() never forwards /host-away from outside.
+   if(new URL(request.url).pathname==='/host-away'){const {code,at}=await request.json();const job=this.tail.then(()=>this.registry.hostAway(code,at));this.tail=job.catch(()=>{});await job;return reply(200,{ok:true})}
    if(new URL(request.url).pathname.endsWith('/relay')){
     const parts=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(x=>x.trim());
     const code=parts.find(x=>x.startsWith('room.'))?.slice(5),token=parts.find(x=>x.startsWith('auth.'))?.slice(5),generation=Number(parts.find(x=>x.startsWith('gen.'))?.slice(4));

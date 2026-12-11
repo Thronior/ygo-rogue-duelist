@@ -20,17 +20,31 @@ export class DuelSupply{
  constructor({pool,deckList,cards,modsFor=()=>({sig:''}),weight=()=>1,featured=()=>[]}){Object.assign(this,{pool,deckList,cards,modsFor,weight,featured});this.fresh=[];this.waiting=[];this.jobs=new Map();this.nextId=1;this.index=[];this.stats={};this.busy=0;this.target=1;this.msAvg=600;this.closed=false;this.recent=[];this.queue=[];this.active=new Set()}
  async start(){
   try{this.db=await open();this.index=(await done(this.db.transaction(STORE).objectStore(STORE).getAllKeys()))||[];this.stats=(await done(this.db.transaction(META).objectStore(META).get('stats')))||{}}catch{this.db=null}
-  this.worker=new Worker(new URL('./idle-bets-worker.js',import.meta.url),{type:'module'});
-  this.worker.onmessage=e=>this.message(e.data);this.worker.onerror=e=>{this.failed=String(e.message||'Worker failed');this.flushWaiting()};
+  this.spawn();
   // Shared with the game's duels (cached once loaded); the worker gets only the scripts these decks need.
   const [data,all]=await loadDuelResources();if(this.closed)return;
   const needed=new Set([...Object.values(this.deckList).flatMap(d=>[...d.main,...d.extra]),...this.cards.filter(c=>c.token||c.type==='Token'||(Number(c.data?.type)&0x4000)).map(c=>c.id)].map(id=>`c${id}.lua`));
   const scripts={};for(const [name,text] of Object.entries(all))if(!/^c\d+\.lua$/.test(name)||needed.has(name))scripts[name]=text;
   this.allScripts=all;
-  this.worker.postMessage({type:'init',cards:this.cards,deckList:this.deckList,data,scripts});
+  this.initMessage={type:'init',cards:this.cards,deckList:this.deckList,data,scripts};this.sendInit();
   this.ready=new Promise(r=>this.readyResolve=r);
   this.pump();
  }
+ // The start data goes out when the worker says it listens ('loaded'), or after 3 s anyway: a worker file cached from an
+ // older version never says 'loaded' (the new worker ignores a second 'init').
+ sendInit(){if(!this.initMessage||!this.worker)return;clearTimeout(this.initTimer);
+  if(this.workerLoaded){this.worker.postMessage(this.initMessage);return}
+  const worker=this.worker;this.initTimer=setTimeout(()=>{if(this.worker===worker&&!this.workerLoaded&&!this.closed)worker.postMessage(this.initMessage)},3000);this.initTimer?.unref?.()}
+ spawn(){this.workerLoaded=false;this.worker=new Worker(new URL('./idle-bets-worker.js',import.meta.url),{type:'module'});
+  this.worker.onmessage=e=>this.message(e.data);this.worker.onerror=e=>{this.failed=String(e.message||'Worker failed');this.flushWaiting()}}
+ // (In Node tests the timer is unref'd, so it never keeps the process alive.)
+ // A duel that never ends (a CPU freeze such as Panther Warrior under Barbarian's Rage, fixed in duel.js on Dec 10) kept the
+ // worker busy for good: on a first start, with no older duels to replay, every board said "Shuffling decks…" forever (Discord
+ // Dec 10, Riku; the language switch only reloaded into another random pair). After far longer than a duel takes, the worker
+ // is replaced and the duel dropped; a board waiting for it gets another pair.
+ stuck(id){if(this.closed||this.busyId!==id)return;const job=this.jobs.get(id);this.jobs.delete(id);this.busy=0;this.busyId=null;this.failures=(this.failures||0)+1;
+  try{this.worker?.terminate()}catch{}this.spawn();this.sendInit();
+  job?.reject?.(Error('Duel took too long'));this.pump()}
  setTarget(n){this.target=Math.max(0,n);this.pump()}
  randomSeat(){let total=0;for(const d of this.pool)total+=this.weight(d);let r=Math.random()*total;for(const d of this.pool){r-=this.weight(d);if(r<=0)return d}return this.pool[this.pool.length-1]}
  // A stored duel still fits when it was played with the upgrades these two characters have now.
@@ -64,7 +78,7 @@ export class DuelSupply{
   while(this.queue.length){const id=this.queue.shift(),j=this.jobs.get(id);if(!j)continue;if(!j.alive()){this.jobs.delete(id);j.reject(Error('stale'));continue}this.send(id,j.pair);return}
   if(this.fresh.length+0<this.target+this.waiting.length){const id=this.nextId++;this.jobs.set(id,{fresh:true,pair:this.randomPair()});this.send(id,this.jobs.get(id).pair)}
  }
- send(id,pair){this.busy=1;const j=this.jobs.get(id)||{},m=this.modsFor(pair,j.ctx);this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:j.seed??((Math.random()*2**32)>>>0),lp:m.lp,passives:m.passives+(j.extra?String.fromCharCode(10)+j.extra:''),sig:m.sig,cheat:!!j.cheat})}
+ send(id,pair){this.busy=1;this.busyId=id;clearTimeout(this.stuckTimer);this.stuckTimer=setTimeout(()=>this.stuck(id),Math.max(90000,this.msAvg*20));this.stuckTimer?.unref?.();const j=this.jobs.get(id)||{},m=this.modsFor(pair,j.ctx);this.worker.postMessage({type:'sim',id,seats:pair.map(d=>({id:d.id,tier:d.tier,key:d.key})),seed:j.seed??((Math.random()*2**32)>>>0),lp:m.lp,passives:m.passives+(j.extra?String.fromCharCode(10)+j.extra:''),sig:m.sig,cheat:!!j.cheat})}
  // Cheats (user, 2026-11-28): the same duel again (same seed and upgrades, so identical up to the cheat) with the cheat
  // scripts added; ahead of everything else, and never kept in the library.
  recordCheat(tl,extra){return new Promise((resolve,reject)=>{const id=this.nextId++;this.jobs.set(id,{resolve,reject,pair:tl.seats.map(s=>({id:s.id,tier:s.tier,key:s.id+':'+s.tier})),seed:tl.seed,extra,cheat:true,priority:true,alive:()=>true,ctx:tl.ctx||null});this.queue.unshift(id);this.pump()})}
@@ -74,8 +88,13 @@ export class DuelSupply{
  // Whether a recorded duel was played with the upgrades ctx allows now.
  fitsCtx(tl,ctx){return !!tl&&(tl.mods||'')===this.modsFor(tl.seats,ctx||null).sig}
  message(m){
+  // The worker says it is listening ('loaded'); only then does it get the start data, once (a message posted before its
+  // onmessage was set was dropped on slow loads: the worker never got ready, found by the incremental-minigame session).
+  if(m.type==='loaded'){this.workerLoaded=true;this.sendInit();return}
   if(m.type==='ready'){this.readyResolve?.();return}
   if(m.type==='missing'){this.worker?.postMessage({type:'script',name:m.name,text:this.allScripts?.[m.name]});return}
+  if(m.id!==this.busyId)return;// a duel dropped as stuck answering late (its worker is gone, so this cannot happen; kept as a guard)
+  clearTimeout(this.stuckTimer);this.busyId=null;
   const job=this.jobs.get(m.id);this.jobs.delete(m.id);this.busy=0;
   if(m.type==='done'){
    this.msAvg=this.msAvg*.8+m.ms*.2;if(job?.ctx)m.tl.ctx=job.ctx;
@@ -91,5 +110,5 @@ export class DuelSupply{
   clearTimeout(this.statsTimer);this.statsTimer=setTimeout(()=>{try{this.db?.transaction(META,'readwrite').objectStore(META).put(this.stats,'stats')}catch{}},2000)}
  async store(tl){if(!this.db)return;try{const key=await done(this.db.transaction(STORE,'readwrite').objectStore(STORE).add({tl,at:Date.now()}));this.index.push(key);
    while(this.index.length>LIBRARY_CAP){const old=this.index.shift();this.db.transaction(STORE,'readwrite').objectStore(STORE).delete(old)}}catch{}}
- close(){this.closed=true;clearTimeout(this.statsTimer);try{this.db?.transaction(META,'readwrite').objectStore(META).put(this.stats,'stats')}catch{}this.worker?.terminate();this.worker=null;for(const w of this.waiting.splice(0))w.reject(Error('closed'));for(const [,j] of this.jobs)j.reject?.(Error('closed'));this.jobs.clear();this.db?.close()}
+ close(){this.closed=true;clearTimeout(this.stuckTimer);clearTimeout(this.initTimer);clearTimeout(this.statsTimer);try{this.db?.transaction(META,'readwrite').objectStore(META).put(this.stats,'stats')}catch{}this.worker?.terminate();this.worker=null;for(const w of this.waiting.splice(0))w.reject(Error('closed'));for(const [,j] of this.jobs)j.reject?.(Error('closed'));this.jobs.clear();this.db?.close()}
 }

@@ -30,7 +30,7 @@ def start(character, variant):
     try:
         run = g.new_run(character, random.Random(5), 0, variant)
         return dict(ok=True, variant=run['variant'], name=run['variant_name'], relics=run.get('artifacts', []),
-                    packs=run.get('pack_ids'))
+                    packs=run.get('pack_ids'), guaranteed=[g.BY_ID[cid]['name'] for cid in run['guaranteed']])
     except ValueError as error:
         return dict(ok=False, error=str(error))
 

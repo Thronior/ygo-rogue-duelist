@@ -7,7 +7,7 @@ import fs from 'node:fs';
 const web=new URL('./web/',import.meta.url),read=p=>fs.readFileSync(new URL(p,web),'utf8');
 const rows=new Map();globalThis.localStorage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,String(v)),removeItem:k=>rows.delete(k)};
 globalThis.MutationObserver=class{observe(){}disconnect(){}takeRecords(){return []}};
-globalThis.NodeFilter={SHOW_TEXT:4};
+globalThis.NodeFilter={SHOW_TEXT:4};globalThis.Audio??=class{play(){return Promise.resolve()}pause(){}};
 globalThis.document={hidden:false,addEventListener(){},removeEventListener(){},createElement:()=>({}),createTreeWalker:()=>({nextNode:()=>null}),
  documentElement:{classList:{contains:()=>false}},body:{childNodes:[],nodeType:0,querySelectorAll:()=>[],getAttribute:()=>null,hasAttribute:()=>false},querySelectorAll:()=>[]};
 globalThis.location={hostname:'127.0.0.1',href:'http://127.0.0.1/',search:''};globalThis.window={addEventListener(){}};globalThis.addEventListener=()=>{};
