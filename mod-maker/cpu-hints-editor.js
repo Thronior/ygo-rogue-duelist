@@ -13,6 +13,9 @@ const SET=[['','The game decides'],['always','Set it (Spells and Traps)'],['neve
 const SUMMON=[['','The game decides'],['attack','Attack Position'],['set','Set (face-down Defense)'],['defense','Defense Position']];
 const TARGETS=[['','The game decides'],['strongest','The strongest monster'],['weakest','The weakest monster'],['face_down','Face-down cards first'],['face_up','Face-up cards first'],['spell_trap','Spells and Traps first'],['monster','Monsters first']];
 const FODDER=[['','The game decides'],['first','Use it first'],['never','Never (keep it)']];
+// When the other side controls it face-up (Sairox, Discord: the CPU attacked Yubel as a 0/0): attack_it, remove_it.
+const ATTACK_IT=[['','The game decides'],['never','Never attack it'],['first','Attack it first']];
+const REMOVE_IT=[['','The game decides'],['never','Leave it alone (pick it last)'],['first','Remove it first']];
 // The conditions of cpu-hints.js, with the numbers each one takes.
 export const CONDITIONS=[
  ['opp_monsters','The opponent controls monsters',['min','max']],['own_monsters','You control monsters',['min','max']],
@@ -43,6 +46,7 @@ export function hintSummary(h){
  if(h.activate==='always')out.push('activated whenever it can');else if(h.activate==='never')out.push('never activated');else if(h.activate==='when')out.push(`activated when ${(h.when||[]).length===1?'1 condition holds':`${(h.when||[]).length} conditions hold`}`);
  if(h.keep)out.push('kept in hand');if(h.priority)out.push(`priority ${h.priority}`);
  if(h.set)out.push(h.set==='always'?'Set':'never Set');if(h.summon)out.push(SUMMON.find(x=>x[0]===h.summon)[1]);
+ if(h.attack_it)out.push(h.attack_it==='never'?'never attacked by the CPU':'attacked first');if(h.remove_it)out.push(h.remove_it==='never'?'left alone by CPU effects':'removed first');
  if(h.targets)out.push('targets: '+TARGETS.find(x=>x[0]===h.targets)[1].toLowerCase());if(h.fodder)out.push(h.fodder==='first'?'Tribute/discard first':'never Tributed/discarded');
  return out.join(' · ')||'The game decides';
 }
@@ -105,6 +109,8 @@ export function cpuSection(rawId,rerender=()=>{},{open=false}={}){
     field('Set it',select(SET,h.set,v=>set('set',v),'Set')),
     field('What its effect picks',select(TARGETS,h.targets,v=>set('targets',v),'Targets')),
     field('As a Tribute or discard',select(FODDER,h.fodder,v=>set('fodder',v),'Fodder')),
+    field('When the CPU\'s opponent has it face-up: attack it',select(ATTACK_IT,h.attack_it,v=>set('attack_it',v),'Attack it')),
+    field('When the CPU\'s opponent has it face-up: its effects',select(REMOVE_IT,h.remove_it,v=>set('remove_it',v),'Remove it')),
     el('div',{class:'field field-inline wide'},keep,el('label',{text:'Keep it in hand until the conditions hold (no conditions: always)'})),
     field(h.activate==='when'||h.keep?'Conditions (all must hold)':'Conditions (for "Only when" and "Keep it in hand")',conds,true),
     field('Combos',comboBox,true)));

@@ -3,7 +3,7 @@ import {comboPlanner} from './cpu-combos.js';
 import {coinSpellValue} from './custom-card-policy.js';
 import {acceptedReplayRules} from './replay-rules.js';
 import {deckPolicy} from './deck_policy.js';
-import {cpuHints} from './cpu-hints.js';
+import {cpuHints,hasCpuHints} from './cpu-hints.js';
 import {STAT_CAP} from './stat-cap.js';
 // Shared vintage policy. Adapted decision principles from the supplied Classic2004SmartExecutor
 // and WindBot DefaultExecutor; see data/ai-source for attribution and the original source.
@@ -765,7 +765,12 @@ export function smartContext(e,p,L,prompt=null){
  // Standby Phases, its ATK less the burn otherwise. Swarm of Scarabs and Snipe Hunter destroyed the one we had given them,
  // as their best monster, 9 times in 50 duels (game 03: the last one, with them at 1000 LP).
  function burningGolem(c){return !!c&&c.location===L.MZONE&&c.controller===1-p&&face(c)&&enabled(c)&&effectsEnabled(1-p)&&name(c)==='Lava Golem';}
- function targetValue(c){c=[...own,...enemy,...back,...theirBack].find(x=>same(x,c))||c;if(burningGolem(c))return attackBlocked(c,1-p)||e.lp[1-p]<=2000?300:Math.max(600,power(c)-1000);return !known(c)?1000:Math.max(power(c),(face(c)?atk(c):power(c))*(c.location===L.MZONE&&attackBlocked(c,c.controller)? .3:.8),600)+effectThreat(c)+(resilient(c)?2500:0)+(name(c)==='Relinquished'&&enabled(c)&&!relinquishedEquipped(c)?5000:0)+((c.equip_cards?.length||0)*450);}
+ // A mod's cpu.json "attack_it" / "remove_it" (mod-cpu.js) for a card the other side controls face-up: Yubel takes no battle
+ // damage and burns the attacker's controller, so the CPU attacking it as a 0/0 lost to it (Sairox, Discord, Dec 2026).
+ // One cached check with no hints in the duel data.
+ const theirHint=c=>{if(!c||!hasCpuHints(e.data))return null;const t=enemy.find(x=>same(x,c));return t&&face(t)&&e.data[t.code]?.cpu||null};
+ function targetValue(c){const v=printedTargetValue(c),h=theirHint(c)?.remove_it;return !h?v:h==='never'?0:v+4000}
+ function printedTargetValue(c){c=[...own,...enemy,...back,...theirBack].find(x=>same(x,c))||c;if(burningGolem(c))return attackBlocked(c,1-p)||e.lp[1-p]<=2000?300:Math.max(600,power(c)-1000);return !known(c)?1000:Math.max(power(c),(face(c)?atk(c):power(c))*(c.location===L.MZONE&&attackBlocked(c,c.controller)? .3:.8),600)+effectThreat(c)+(resilient(c)?2500:0)+(name(c)==='Relinquished'&&enabled(c)&&!relinquishedEquipped(c)?5000:0)+((c.equip_cards?.length||0)*450);}
  // During the opponent's Battle Phase: damage this monster can still deal this turn, from
  // public information (attacks already declared and resolved "attack twice" effects).
  function remainingBattleDamage(c){
@@ -4852,7 +4857,8 @@ if(!effectsEnabled(p))return 0;
   if(n==='Soul-Absorbing Bone Tower')return others.some(x=>face(x)&&race(x)==='Zombie');
   return n==='The Legendary Fisherman'&&[...back,...theirBack].some(x=>face(x)&&['Umi','A Legendary Ocean'].includes(name(x)));
  }
- function attackScore(a,t,ctx){const n=name(a),dmg=(ctx&&ctx.dmg)||0,deckOut=!!(ctx&&ctx.deckOut);let s=0;
+ function attackScore(a,t,ctx){const h=theirHint(t)?.attack_it;if(h==='never')return -100000;const s=printedAttackScore(a,t,ctx);return h==='first'&&s>-99999?s+3000:s}
+ function printedAttackScore(a,t,ctx){const n=name(a),dmg=(ctx&&ctx.dmg)||0,deckOut=!!(ctx&&ctx.deckOut);let s=0;
   if(t&&attackLocked(t))return -100000;
   if(attackBackfires(a,t))return backfireFinishes(a,t)?5000:-100000; // flag Dec 9 (78b20bfd2a)
   // A Token costs its controller no card: never trade a monster for one at equal ATK. Giant Turtle (1400) hit Physical

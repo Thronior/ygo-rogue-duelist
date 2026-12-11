@@ -120,6 +120,20 @@ const has=(list,code,pos)=>list.some(c=>c.code===code&&(pos===undefined||(c.posi
  const first=await duel({cards:{[ELF]:{fodder:'first'}}},scenario);
  assert.ok(has(first.field,SKULL)&&has(first.field,CELTIC)&&!has(first.field,ELF),`fodder "first": Gemini Elf Tributed first (${first.field.map(c=>c.code)})`);
 }
+// attack_it / remove_it: how the CPU treats a card the other side controls face-up (Sairox, Discord: the CPU attacked Yubel
+// as a 0/0). Gemini Elf attacks their Kuriboh unless Kuriboh says "never"; Change of Heart takes Kuriboh, not Blue-Eyes,
+// when Blue-Eyes says remove_it "never".
+{
+ const scenario={you:side({monsters:[ELF]}),opponent:side({monsters:[KURIBOH]})};
+ const plain=await duel(null,scenario),spared=await duel({cards:{[KURIBOH]:{attack_it:'never'}}},scenario);
+ assert.deepEqual(spared.errors,[]);
+ assert.ok(!has(plain.theirs,KURIBOH),'without a hint Gemini Elf destroys Kuriboh');
+ assert.ok(has(spared.theirs,KURIBOH),'attack_it "never": Kuriboh is not attacked');
+ const kept=await duel({cards:{[HEART]:{activate:'always'},[BLUE]:{remove_it:'never'}}},{you:side({hand:[HEART]}),opponent:side({monsters:[BLUE,KURIBOH]})});
+ assert.ok(kept.activated(HEART)>0&&kept.seen.has(KURIBOH)&&!kept.seen.has(BLUE),`remove_it "never": Kuriboh taken (${[...kept.seen]})`);
+ const bad=cpuHintProblems([await modWith({cards:{[KURIBOH]:{attack_it:'sometimes'}}})]);
+ assert.ok(bad.some(p=>/attack_it "sometimes" is not one of/.test(p)),bad.join('\n'));
+}
 // No hint anywhere: the CPU's decisions are the game's own (cpu-hints.js returns the policy unchanged).
 {
  const {cpuHints}=await import('../../android/web/cpu-hints.js');

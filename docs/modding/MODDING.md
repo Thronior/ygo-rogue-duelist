@@ -226,7 +226,8 @@ hint). Every CPU reads them: opponents in runs, Watch CPU Duel, Tag and Draft CP
     "55144522":  {"activate": "never"},
     "201100002": {"summon": "set", "keep": true, "when": [{"k": "being_attacked"}]},
     "201100003": {"targets": "weakest", "fodder": "never"},
-    "201100004": {"set": "always", "note": "bait for removal"}
+    "201100004": {"set": "always", "note": "bait for removal"},
+    "201100005": {"attack_it": "never", "remove_it": "never", "note": "burns whoever attacks it"}
   },
   "combos": [
     {"name": "Sky line", "with": [201100003], "play": [201100002, 201100001]}
@@ -250,6 +251,11 @@ Card hints (every field is optional; leave it out, or give `"auto"`, and the gam
   condition in `when` holds. With no `when` it stays in the hand for good.
 - **fodder**: as a Tribute or a discard or cost, `first` (use this card first) or `never` (keep it; it is still used
   when nothing else can pay).
+- **attack_it** and **remove_it**: how a CPU treats the card while its opponent controls it face-up. `attack_it`:
+  `never` (its monsters never attack it, for a card like Yubel that punishes attacks) or `first` (attack it rather than
+  another monster, when the attack is a good one anyway). `remove_it`: `never` (its effects pick it last, and it counts
+  as worth nothing to destroy, banish or take) or `first` (picked first, worth more). A face-down card has no hint: the
+  CPU never reads hidden cards.
 - **note**: free text for you; the game ignores it.
 
 Conditions (`when`) are `{"k": "<condition>", ...}`. Every condition also takes `"not": true` for the opposite.
