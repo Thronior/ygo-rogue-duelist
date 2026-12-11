@@ -537,6 +537,9 @@ export function smartContext(e,p,L,prompt=null){
     const field=[...own,...enemy].filter(face),highest=Math.max(0,...field.map(atk));
     if(atk(target)===highest)return false;
    }
+   // flag Dec 11 (9459cb3b): Non-Spellcasting Area leaves face-up monsters other than Effect Monsters unaffected by other
+   // Spell effects; Tribute to the Doomed was spent on a Luster Dragon under it.
+   if(sourceType&2&&target.location===L.MZONE&&(data(target).type&1)&&!(data(target).type&0x20)&&(!sourceCard||name(sourceCard)!=='Non-Spellcasting Area')&&activeLocks.some(x=>name(x)==='Non-Spellcasting Area'))return false;
    if(targeting&&opponentSource&&/cannot be targeted by (?:your opponent's|your opponent’s) (?:card|spell|trap|monster)(?: card)? effects/i.test(text))return false;
    if(targeting&&/cannot be targeted by (?:card|spell|trap|monster)(?: card)? effects/i.test(text))return false;
    // Battle-only protection (Marshmallon, Spirit Reaper, Celtic Guard) does not stop destruction effects.
