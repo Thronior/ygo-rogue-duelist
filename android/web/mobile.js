@@ -226,7 +226,9 @@ import {shuffleCPUMainDecks} from './cpu-deck-model.js';
 import {relicImage,relicArtwork,activeTagCharacters} from './ui-art.js';
 import {relicCard,relicLedger,permanentCurseEntries,fusionHint,setFusionState} from './relic-inspect.js';
 import {usableRelicsCached} from './relic-usable.js';
-import {deckKindsMarkup,extraDeckMarkup,deckTraitsMarkup} from './deck-counts.js';
+import {deckKindsMarkup,extraDeckMarkup,deckTraitsMarkup,useDeckTraits} from './deck-counts.js';
+// 50K survey, Dec 10: the Tag and Draft deck editors read the same "Deck Attribute and Type Counts" toggle.
+useDeckTraits(()=>!!state?.settings?.deckTraitCounts);
 import {markAllMarkup,handleMarkAllClick,closeMarkAllMenus} from './mark-all.js';
 import {levelText,levelBadge,relicFreeText} from './challenge-level.js';
 
@@ -572,6 +574,8 @@ const cheatCardId=name=>{const n=String(name||'').trim().toLowerCase();return (c
 async function cheatAct(raw){
  try{
   const act=adminAction(raw),tag=!!(snapshot?.tag||tagUI?.session);
+  // No cheats in Quick Match rooms (user, 2026-12-10); the C button is hidden there too (cheatVisible).
+  if(tag&&tagUI?.quickRoom)throw Error('Cheat mode is off in Quick Match rooms.');
   if(tag){const result=await tagUI.session.admin(act);if(result&&!result.ok)throw Error(result.error||'Not applied.')}
   else if(isDuelAdmin(act)){if(screen!=='duel'||!engine||engine.finished)throw Error('Start a duel first.');engine.adminApply({kind:act.kind,side:act.side,amount:act.amount,code:act.code});render();await command('cheat-run',{kind:'mark'})}
   else await command('cheat-run',act);
@@ -579,8 +583,6 @@ async function cheatAct(raw){
  }catch(error){toast(error?.message||String(error));return false}
 }
 function cheatRunValue(field){const tag=!!(snapshot?.tag||tagUI?.session),run=tag?tagUI?.view?.run:state.run;return Number(run?.[field])||0}
-  // No cheats in Quick Match rooms (user, 2026-12-10); the C button is hidden there too (cheatVisible).
-  if(tag&&tagUI?.quickRoom)throw Error('Cheat mode is off in Quick Match rooms.');
 modal.addEventListener('close',()=>modal.classList.remove('cheat-modal'));
 function shell(title,body,tools='',cls=''){const slots=screen==='draft'&&state.run&&!fixedDeck(state.run,character());app.innerHTML=`<div class="page ${cls}${slots?' has-deck-slots':''}"><header><h2>${title}</h2><div class="tools">${tools}${slots?btn('Saved decks','deck-slots'):''}${screen==='draft'||screen==='routes'?btn(relicEyeIcon,'relic-ledger','aria-label="Relics" title="Relics"','navigation-icon-button'):''}${cheatVisible()?cheatButton():''}${screen==='settings'?'':btn('Settings','settings')}${btn('<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>','title','aria-label="Menu" title="Menu"','navigation-icon-button')}</div></header>${body}</div>`}
 
