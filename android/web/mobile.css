@@ -1259,7 +1259,8 @@ body:has(.tag-room-code){--screen-top:max(18px,calc(var(--safe-top) + 18px))}
 .collector-content:has(>.collector-introduction)>.collector-roster .collector-slot{aspect-ratio:auto;min-height:0}
 }
 
-.collector-surrender-actions{display:flex;align-items:center;justify-content:center;gap:24px;margin-top:12px}
+.collector-surrender-actions,.relic-skip-actions{display:flex;align-items:center;justify-content:center;gap:24px;margin-top:12px}
+.relic-skip-actions>.duel-confirm,.relic-skip-actions>.duel-cancel{flex:none;margin:0}
 .collector-content>.collector-introduction:has(~.collector-roster)>.collector-guide-panel{flex-shrink:0}.collector-surrender-actions>.duel-confirm,.collector-surrender-actions>.duel-cancel{flex:none;margin:0}
 .collector-prize-confirm{width:78px!important;height:78px!important;min-width:78px!important;min-height:78px!important}.collector-prize-confirm .duel-decision-icon{font-size:48px!important}.collector-prize-confirm:not(:disabled){box-shadow:none!important}.collector-prize-confirm:disabled{opacity:.45!important;filter:grayscale(1);box-shadow:none!important}
 .collector-prize-confirm{border-radius:50%!important}.collector-prize-confirm .duel-decision-icon{width:74px!important;height:74px!important}.collector-prize-confirm:not(:disabled) .duel-decision-icon{box-shadow:none}.collector-prize-confirm:disabled .duel-decision-icon{box-shadow:none}

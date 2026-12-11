@@ -6588,5 +6588,8 @@
  "Code contributions": "代码贡献",
  "Engine, data and fonts": "引擎、数据与字体",
  "Hold to Read Cards": "长按查看卡片",
- "Touch screens: hold a card in a duel to read it, let go to close it.": "触屏：决斗中长按卡片即可查看，松开即关闭。"
+ "Touch screens: hold a card in a duel to read it, let go to close it.": "触屏：决斗中长按卡片即可查看，松开即关闭。",
+ "Pick nothing?": "什么都不选？",
+ "Pick nothing": "什么都不选",
+ "If you pick no cards, this relic's effect does nothing.": "如果不选择任何卡片，这个遗物的效果不会发生任何事。"
 }

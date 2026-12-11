@@ -6529,5 +6529,8 @@
  "Code contributions": "Contribuições de código",
  "Engine, data and fonts": "Motor, dados e fontes",
  "Hold to Read Cards": "Segurar para ler cards",
- "Touch screens: hold a card in a duel to read it, let go to close it.": "Telas de toque: segure um card no duelo para lê-lo e solte para fechá-lo."
+ "Touch screens: hold a card in a duel to read it, let go to close it.": "Telas de toque: segure um card no duelo para lê-lo e solte para fechá-lo.",
+ "Pick nothing?": "Não escolher nada?",
+ "Pick nothing": "Não escolher nada",
+ "If you pick no cards, this relic's effect does nothing.": "Se você não escolher nenhum card, o efeito desta relíquia não faz nada."
 }

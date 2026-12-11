@@ -33772,5 +33772,23 @@
   "en": "Touch screens: hold a card in a duel to read it, let go to close it.",
   "kind": "exact",
   "ctx": "Dec 11, Settings > Gameplay: Hold to Read Cards (touch screens)"
+ },
+ {
+  "group": "ui",
+  "en": "Pick nothing?",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "Pick nothing",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "If you pick no cards, this relic's effect does nothing.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
  }
 ]

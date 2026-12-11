@@ -268,6 +268,7 @@ import {installAttackDrag} from './attack-drag.js';
 import {shopTourAfterRender,startShopTour,closeShopTour} from './shop-tour.js';
 import {installHandDrag,resetHandDrag} from './hand-drag.js';
 import {installHoldToRead} from './hold-to-read.js';
+import {relicSkipAsks} from './relic-skip.js';
 import {installCardNav,cardNavAttach,closeCardArt,noteCardNavSource} from './card-nav.js';
 import {lpText} from './lp-cap.js';
 // ATK, DEF and damage show ∞ at the 1,000,000 cap (stat-cap.js, 2026-12-01).
@@ -3677,7 +3678,7 @@ if(a==='difficulty-mode'){confirmModeRun(content,el.dataset.mode,{dialog,btn});r
 
  if(a==='unselect-done')return respond({type:R.SELECT_UNSELECT_CARD,index:null});
 
- if(a==='random-target')return randomTarget();if(a==='confirm-target')return confirmTargets();if(a==='cancel-target'){const m=engine.pending,type=m?.type===M.SELECT_TRIBUTE?R.SELECT_TRIBUTE:m?.type===M.SELECT_SUM?R.SELECT_SUM:m?.type===M.SELECT_UNSELECT_CARD?R.SELECT_UNSELECT_CARD:R.SELECT_CARD;return respond(type===R.SELECT_UNSELECT_CARD?{type,index:null}:{type,indicies:null})}
+ if(a==='random-target')return randomTarget();if(a==='confirm-target')return confirmTargets();if(a==='cancel-target'&&relicSkipAsks(engine.pending,M)){dialog('Pick nothing?',`<p>If you pick no cards, this relic's effect does nothing.</p><div class="relic-skip-actions">${duelConfirm('Pick nothing','relic-skip-confirm')}${duelDecision('Back','close','',true)}</div>`);return}if(a==='relic-skip-confirm'){const m=engine.pending;closeDialog();if(relicSkipAsks(m,M))respond({type:R.SELECT_CARD,indicies:null});return}if(a==='cancel-target'){const m=engine.pending,type=m?.type===M.SELECT_TRIBUTE?R.SELECT_TRIBUTE:m?.type===M.SELECT_SUM?R.SELECT_SUM:m?.type===M.SELECT_UNSELECT_CARD?R.SELECT_UNSELECT_CARD:R.SELECT_CARD;return respond(type===R.SELECT_UNSELECT_CARD?{type,index:null}:{type,indicies:null})}
 
  // flag Dec 1 (f4a2dcf018): a player stuck on Genetic Override's Attribute prompt never found the ✓ (the short Attribute grid
  // leaves it over the board). Tapping the chosen icon of a one-pick Type/Attribute prompt again now confirms it.

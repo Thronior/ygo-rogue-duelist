@@ -6588,5 +6588,8 @@
  "Code contributions": "코드 기여",
  "Engine, data and fonts": "엔진, 데이터, 글꼴",
  "Hold to Read Cards": "길게 눌러 카드 보기",
- "Touch screens: hold a card in a duel to read it, let go to close it.": "터치스크린: 듀얼 중 카드를 길게 누르면 내용을 보고, 손을 떼면 닫힙니다."
+ "Touch screens: hold a card in a duel to read it, let go to close it.": "터치스크린: 듀얼 중 카드를 길게 누르면 내용을 보고, 손을 떼면 닫힙니다.",
+ "Pick nothing?": "아무것도 고르지 않을까요?",
+ "Pick nothing": "아무것도 고르지 않기",
+ "If you pick no cards, this relic's effect does nothing.": "카드를 고르지 않으면 이 유물의 효과는 아무 일도 일어나지 않습니다."
 }
