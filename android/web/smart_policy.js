@@ -2264,7 +2264,8 @@ export function smartContext(e,p,L,prompt=null){
   }
 
   const damageStep=e.inDamageStep||e.phase===32||e.phase===64;
-  if(e.player!==p&&!damageStep&&!spent&&damageStepModifiers.has(n))return -1;
+  // Shadow Spell's "cannot attack" goes before their attack is declared (flag Dec 11, 7211fe57; deck_policy).
+  if(e.player!==p&&!damageStep&&!spent&&damageStepModifiers.has(n)&&!(n==='Shadow Spell'&&deck.shadowSpellPreAttack()))return -1;
   if(chain&&attackStops.has(n)&&(e.activeChain||[]).some(x=>!x.inactive&&x.player===p&&attackStops.has(e.name(x.code))))return -1;
   if(chain&&attackStops.has(n)&&e.attackCard&&reservedForRemoval(e.attackCard))return -1;
   // flag Dec 8 (4ac52769): Trap Hole was activated on a summoned Helping Robo for Combat and Adhesion Trap Hole was chained
