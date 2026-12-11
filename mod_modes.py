@@ -304,7 +304,7 @@ def setting(run, key):
     if (run or {}).get('easy'):
         import easy_mode
         defaults = dict(heal=easy_mode.HEAL, boss_heal=BOSS_HEAL, coin_bonus=easy_mode.COIN_BONUS, curses=0,
-                        skip_shadow=True, unlocks=False, endless=True)
+                        skip_shadow=True, unlocks=False, endless=True, match=None)
         return data()['easy'].get(key, defaults[key])
     return NORMAL[key]
 
