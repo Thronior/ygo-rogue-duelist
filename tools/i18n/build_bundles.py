@@ -8,7 +8,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'ar')
+# zh-tw: Traditional Chinese (Taiwan), from 冷到零度 C's language pack (Discord, 2026-12-11).
+LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'zh-tw', 'ar')
 
 
 def build():
@@ -24,7 +25,7 @@ def build():
         # Dev notes for confusing old rulings, after the translated card text (data/card-dev-notes.json).
         for cid, row in notes.items():
             if cid in cards and row.get(lang) and row[lang] not in cards[cid][1]:
-                cards[cid] = [cards[cid][0], cards[cid][1] + ('' if lang in ('ja', 'zh') else ' ') + row[lang], *cards[cid][2:]]
+                cards[cid] = [cards[cid][0], cards[cid][1] + ('' if lang in ('ja', 'zh', 'zh-tw') else ' ') + row[lang], *cards[cid][2:]]
         # Cards always treated as an archetype's card, the line after the text (data/card-archetype-rules.json).
         for cid, row in archetype_rules.items():
             if cid in cards and row.get(lang) and row[lang] not in cards[cid][1]:

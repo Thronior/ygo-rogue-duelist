@@ -79,7 +79,7 @@ function infoFor(c){
  const parts=[t(c.race)];
  for(const [bit,word] of [[0x40,'Fusion'],[0x80,'Ritual'],[0x400000,'Toon'],[0x200,'Spirit'],[0x400,'Union'],[0x200000,'Flip']])if(type&bit)parts.push(t(word));
  if(type&0x20)parts.push(t('Effect'));else if(parts.length===1)parts.push(t('Normal'));
- const cjk=['ja','zh'].includes(lang);
+ const cjk=['ja','zh','zh-tw'].includes(lang);
  return {kind:'monster',name:local.name,desc:local.desc,line:parts.join(cjk?'／':'/'),flavor:!(type&0x20)&&parts.length===2&&!(type&0xc0)};
 }
 // FNV-1a: a changed translation gets a new cache entry instead of the old picture.

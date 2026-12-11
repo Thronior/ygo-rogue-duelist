@@ -24,7 +24,7 @@ function build(content){
  for(const c of content.cards)names.set(t(c.name),c.name);
  for(const a of content.archetypes||[])if(!names.has(t(a.name)))names.set(t(a.name),a.name);
  // Chinese, Japanese and Korean words run together, so those languages match without word edges.
- const cjk=['ja','ko','zh'].includes(lang),before=cjk?'':'(?<![\\p{L}\\p{N}-])',after=cjk?'':'(?![\\p{L}\\p{N}])';
+ const cjk=['ja','ko','zh','zh-tw'].includes(lang),before=cjk?'':'(?<![\\p{L}\\p{N}-])',after=cjk?'':'(?![\\p{L}\\p{N}])';
  const words=[...terms.keys()].filter(Boolean).sort((a,b)=>b.length-a.length).map(reEsc).join('|');
  const quoted=QUOTES.map(([o,c])=>`${reEsc(o)}\\s?([^${reEsc(c)}${reEsc(o)}\\n]{2,60}?)\\s?${reEsc(c)}`).join('|');
  const re=new RegExp(`(${quoted})|${before}${reEsc(t('Level'))}\\s?(\\d{1,2})${after}|${before}(${words})${after}`,'gu');
@@ -58,7 +58,7 @@ export const linkSearch=({cardLink,value})=>({effects:[],...(cardLink==='name'?{
 // `base` is a Millennium Puzzle pack's own sentence (pack-inspection.js), shown before its archetype list.
 export function packSummaryHtml(parts,base=''){
  if(!parts)return '';
- const cjk=['ja','zh'].includes(currentLanguage()),sep=cjk?'、':', ',end=cjk?'。':'. ';
+ const cjk=['ja','zh','zh-tw'].includes(currentLanguage()),sep=cjk?'、':', ',end=cjk?'。':'. ';
  const label=en=>{const v=t(en);return esc(v.endsWith('：')?v:v+' ')},tip=esc(t('Show only these cards from this pack'));
  const link=(kind,value)=>`<a href="#" role="button" class="card-link pack-term" data-pack-term="${kind}" data-value="${esc(value)}" title="${tip}" aria-pressed="false">${esc(t(value))}</a>`;
  const list=(kind,values)=>values.map(v=>link(kind,v)).join(sep);

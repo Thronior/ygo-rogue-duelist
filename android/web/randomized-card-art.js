@@ -66,6 +66,7 @@ function wrap(ctx, text, width, charWrap = false) {
 const CJK_FONT = {
   ja: '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
+  'zh-tw': '"Noto Sans CJK TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',
   ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'};
 // The card typefaces (user, 2026-12-10; @font-face in mobile.css, files in assets/fonts/YGO-card-fonts.txt), put in
 // front of the caller's fonts, which stay as fallback for characters they lack. Chinese keeps the CJK list above.
@@ -98,7 +99,7 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
   if (locale && 'lang' in ctx) ctx.lang = locale;
-  const cjk = CJK_FONT[lang], charWrap = lang === 'ja' || lang === 'zh';
+  const cjk = CJK_FONT[lang], charWrap = lang === 'ja' || lang === 'zh' || lang === 'zh-tw';
   if (cjk) fonts = {name: fonts.name, text: fonts.text, nameCss: cjk, textCss: cjk};
   const baseName = fonts.nameCss || `"${fonts.name}",serif`, baseText = fonts.textCss || `"${fonts.text}",serif`;
   const faces = CARD_FACES[lang] || (cjk ? {} : CARD_FACES.latin);
