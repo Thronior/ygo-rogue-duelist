@@ -275,7 +275,9 @@ export function patchContent(content,mods,problems=[],cardArt=new Set()){
  const {added,changed}=modCards(mods);
  for(const t of content.tokenCards||[])known.add(Number(t.id));
  const fresh=added.map(a=>a.card).filter(card=>{if(known.has(card.id)){problems.push(`Card ${card.id} already exists; change it with "change" instead of "add".`);return false}known.add(card.id);return true});
- content.cards=applyPatch(content.cards,{add:fresh.filter(c=>!isToken(c))});
+ // "mod_card" marks the cards a mod adds: on Chain sometimes they ask when a monster is Summoned, an attack is declared
+ // or an effect is activated, unless they set their own moments (duel-presentation.js MOD_CARD_MOMENTS; user, Dec 11).
+ content.cards=applyPatch(content.cards,{add:fresh.filter(c=>!isToken(c)).map(c=>({...c,mod_card:true}))});
  const tokens=fresh.filter(isToken);if(tokens.length)content.tokenCards=[...(content.tokenCards||[]),...tokens];
  for(const {id,change} of changed)content.cards=applyPatch(content.cards,{change:{[id]:change}});
  if(content.preconstructedDecks)content.preconstructedDecks=starterDecks(content.preconstructedDecks,mods);

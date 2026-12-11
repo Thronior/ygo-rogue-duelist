@@ -139,8 +139,10 @@ Every JSON file a mod ships uses the same shape:
   about this card at those moments only (when it can really be activated): `any` (whenever possible), `summon`,
   `attack`, `damage_step`, `chain` (in answer to a chain), `before_battle` (end of the opponent's Main Phase 1),
   `battle_start`, `draw_phase`, `standby`, `end_phase`, `set`, `destroyed`, `to_grave`, `damage`, `recover`, `draw`,
-  `position`. `"chain_ask_turn": "mine"` or `"theirs"` limits them to one player's turns. Without `chain_ask` the
-  game's own rules decide; Chain always and No chain are not changed. The Mod Maker's card screen sets these.
+  `position`. `"chain_ask_turn": "mine"` or `"theirs"` limits them to one player's turns. Without `chain_ask` a card
+  your mod adds asks whenever it can be activated when a monster is Summoned, an attack is declared or an effect is
+  activated (as `["summon", "attack", "chain"]`); a game card you change keeps the game's rules. Chain always and No
+  chain are not changed. The Mod Maker's card screen sets these.
 - **Ritual Spells:** a `Spell Card` with `race` `Ritual` names the Ritual Monster it summons in `ritual_for` (its ID);
   the player Tributes monsters whose Levels add up to that monster's Level. Its effect blocks happen right after the
   Ritual Summon. In the Mod Maker, a Ritual Monster's "Ritual Spell" box makes one for it or picks one of the mod's.

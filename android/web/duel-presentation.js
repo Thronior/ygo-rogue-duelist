@@ -24,6 +24,14 @@ export const CHAIN_MOMENTS={
  draw:t=>!!(t&Timing.DRAW),
  position:t=>!!(t&Timing.POS_CHANGE),
 };
+// A card a mod adds with no moments of its own (content.json "mod_card", mod-merge.js) asks whenever it can be activated
+// when a monster is Summoned, when an attack is declared and when an effect is activated (user, Dec 11: "a trap with no
+// chain settings (or any card for that matter) should ask whenever it is able to when: 1. a monster i summoned 2. an
+// attack is declared 3. an effect is activated"). The game's own cards keep the rules in chainWindowAllowed.
+export const MOD_CARD_MOMENTS=['summon','attack','chain'];
+// The window while a monster is being Summoned comes with no timing bits; a card that negates Summons is legal only there.
+const NEGATES_SUMMON=/negate the (?:normal |special |flip |tribute )?summon/i;
+const ownMoments=c=>Array.isArray(c?.chain_ask)&&c.chain_ask.length?c.chain_ask:c?.mod_card?MOD_CARD_MOMENTS:null;
 // true or false when every choice has its own moments (or one of them matches), null to use the game's rules; with
 // cards of both kinds, the game's rules decide for the others.
 function ownChainMoments(m,activeChain,context){
@@ -31,9 +39,10 @@ function ownChainMoments(m,activeChain,context){
  const timing=Number(m.hint_timing||0)|Number(m.hint_timing_other||0),phase=Number(context.phase||0);
  const mine=context.turnPlayer===undefined?null:context.turnPlayer===m.player;
  for(const choice of m.selects){
-  const c=context.card?.(choice.code),moments=Array.isArray(c?.chain_ask)?c.chain_ask:null;
-  if(!moments?.length){rest.push(choice);continue}
+  const c=context.card?.(choice.code),moments=ownMoments(c);
+  if(!moments){rest.push(choice);continue}
   own++;
+  if(moments===MOD_CARD_MOMENTS&&NEGATES_SUMMON.test(c.desc||''))return true;
   const turn=c.chain_ask_turn;
   if(mine!==null&&(turn==='mine'&&!mine||turn==='theirs'&&mine))continue;
   if(moments.some(k=>CHAIN_MOMENTS[k]?.(timing,activeChain,phase,mine)))return true;
@@ -105,7 +114,7 @@ export function chainWindowAllowed(m,mode,activeChain=[],context={}){
  // Summon negation (The Selection, Horn of Heaven: "negate the Summon", no "when" in the text) is legal only in the
  // window while a monster is being summoned, which the core sends with no timing bits, so nothing below caught it and
  // Chain sometimes passed it silently (Discord, Lexi, 2026-11-22: The Selection never asked against Summoned Skull).
- if(mode==='sometimes'&&selects.some(choice=>/negate the (?:normal |special |flip |tribute )?summon/i.test(context.card?.(choice.code)?.desc||'')))return true;
+ if(mode==='sometimes'&&selects.some(choice=>NEGATES_SUMMON.test(context.card?.(choice.code)?.desc||'')))return true;
  // The core supplies only legal activations, including the final response window
  // before a phase closes. Continuous Traps retain the existing Sometimes policy:
  // their text often describes a later effect, not a restriction on setting up the Trap.
