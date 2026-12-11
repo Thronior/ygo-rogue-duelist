@@ -235,7 +235,8 @@ export async function refreshContentFromPython(py,content){
  // Mods' duel feats (feats.json, mod_feats.py) join the coin lists after the game's; hidden ones only once found.
  if(modCoinRules.length)content.battleCoinRules=[...(content.battleCoinRules||[]).filter(r=>!r.mod),...modCoinRules];
  // Relics mods added (at the end, as in Python) or changed; the rest of content.artifacts stays as built.
- Object.assign(content.artifacts,relicUi.artifacts||{});Object.assign(content.artifactInfo,relicUi.artifactInfo||{});
+ // A changed game relic comes without "art" unless the mod sets a picture, so it keeps the game's (mod_hooks.relic_ui).
+ Object.assign(content.artifacts,relicUi.artifacts||{});for(const [key,info] of Object.entries(relicUi.artifactInfo||{}))content.artifactInfo[key]={...(content.artifactInfo[key]||{}),...info};
  // Fused relics a mod adds: their Fusion Material (shown once fused) and the fused-relic list (user 2026-12-07).
  if(relicUi.fusions&&Object.keys(relicUi.fusions).length){content.fusionMaterials={...(content.fusionMaterials||{}),...relicUi.fusions};content.fusedRelics=[...new Set([...(content.fusedRelics||[]),...Object.keys(relicUi.fusions)])]}
  // Curses with mods' new and changed ones (names and texts on the boss screens).

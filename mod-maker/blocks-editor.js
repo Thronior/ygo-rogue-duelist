@@ -9,9 +9,13 @@ import {project} from './store.js';
 // Blocks whose text names cards ({name}, {names}, {names_or}: "you control face-up {names}") get a "cards" box: names or
 // IDs, comma separated, saved as the codes and names the game reads (randomizer.py _fmt, randomizer.lua p.codes; one-card
 // blocks also p.code / p.name). Player feedback, Dec 10 (Sleepy 567, Spyroking): control_named could not take a name.
-const NAME_KEYS=['name','names','names_or'];
+// "{board}" (Must be Special Summoned by "{board}") names one card too, saved as p.board (its code) and p.board_name, which
+// randomizer.lua and randomizer.py read (Leeeeecher on Discord, Dec 11: the box took text, so the card read "" and could
+// never be Summoned).
+const NAME_KEYS=['name','names','names_or','board'];
 const namesCards=b=>NAME_KEYS.some(k=>String(b.text||'').includes(`{${k}}`));
-const oneCard=b=>String(b.text||'').includes('{name}')&&!/\{names(_or)?\}/.test(String(b.text||''));
+const boardCard=b=>String(b.text||'').includes('{board}');
+const oneCard=b=>(String(b.text||'').includes('{name}')||boardCard(b))&&!/\{names(_or)?\}/.test(String(b.text||''));
 function cardLookup(){
  const byName=new Map(),byId=new Map();
  for(const c of game.cards||[]){byName.set(String(c[1]).toLowerCase(),[c[0],c[1]]);byId.set(c[0],c[1])}
@@ -58,7 +62,7 @@ function paramsOf(b){
  const keys=new Set([...Object.keys(b.params||{}),...Object.keys(b.example||{})]);
  for(const m of String(b.text||'').matchAll(/\{(\w+)\}/g))if(!['s','verb','summon_side'].includes(m[1])&&paramInfo[m[1]])keys.add(m[1]);
  // Lists and objects (names, codes, methods...) go in the "extra settings" box as JSON.
- return [...keys].filter(k=>paramInfo[k]&&!paramInfo[k].types.has('list')&&!paramInfo[k].types.has('object')&&!(namesCards(b)&&NAME_KEYS.includes(k)));
+ return [...keys].filter(k=>paramInfo[k]&&!paramInfo[k].types.has('list')&&!paramInfo[k].types.has('object')&&!(namesCards(b)&&NAME_KEYS.includes(k))&&!(boardCard(b)&&k==='board_name'));
 }
 // Fields start empty: an empty field (or an unticked box, or "—") means the parameter is not set, so loading and saving
 // never adds a value the effect did not have. Numbers are typed as text for the same reason.
@@ -192,7 +196,7 @@ const NESTED=['tails_acts','bands'];
 function cardFields(item,type){
  const fields={},known=new Set(),tok=tokenOf(item),picked=new Set(tok?tokenKeys(item.k):[]);
  if(tok){fields.TOKEN=String(tok.id);picked.forEach(k=>known.add(k))}
- if(blockArgs(type).includes('CARDS')){const names=item.names||(item.name?[item.name]:[]);if(names.length)fields.CARDS=names.join(', ');['names','codes','name','code'].forEach(k=>known.add(k))}
+ if(blockArgs(type).includes('CARDS')){const board=item.board_name||(item.board!=null&&item.board!==''?String(item.board):'');const names=item.names||(item.name?[item.name]:board?[board]:[]);if(names.length)fields.CARDS=names.join(', ');['names','codes','name','code','board','board_name'].forEach(k=>known.add(k))}
  for(const input of B().Blocks[type]&&blockArgs(type))if(input.startsWith('P_')){
   const k=input.slice(2),v=item[k],options=dropdowns.get(type)?.get(input);
   if(picked.has(k))continue;
@@ -222,10 +226,11 @@ function readChain(block,prefix){
   if(b.data)try{Object.assign(item,JSON.parse(b.data))}catch{}
   for(const input of b.inputList)for(const f of input.fieldRow){
    if(!f.name)continue;
-   if(f.name==='CARDS'){delete item.names;delete item.codes;delete item.name;delete item.code;const t=String(f.getValue()||'').trim();if(!t)continue;
+   if(f.name==='CARDS'){delete item.names;delete item.codes;delete item.name;delete item.code;delete item.board;delete item.board_name;const t=String(f.getValue()||'').trim();if(!t)continue;
     const {codes,names}=readCards(t,key);item.codes=codes;item.names=names;
     const spec=game.blocks[prefix]?.find(x=>x.key===key)||Object.values(game.blocks).flat().find(x=>x.key===key);
-    if(spec&&oneCard(spec)){item.code=codes[0];item.name=names[0];delete item.codes;delete item.names}continue}
+    if(spec&&boardCard(spec)){item.board=codes[0];item.board_name=names[0];delete item.codes;delete item.names}
+    else if(spec&&oneCard(spec)){item.code=codes[0];item.name=names[0];delete item.codes;delete item.names}continue}
    if(f.name==='MORE'){const t=String(f.getValue()||'').trim();if(t)try{Object.assign(item,JSON.parse(t))}catch{throw Error(`The "extra settings" box of ${key} is not valid JSON.`)}continue}
    if(f.name.startsWith('P_')){
     const raw=f.getValue();

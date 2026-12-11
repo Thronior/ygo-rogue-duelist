@@ -4,7 +4,8 @@ import {assetURL} from './startup-assets.js';
 // url('…') (the route rows' shop relic) "Duelist's Catalogue.png" ended the string, so the art vanished whenever the
 // relic was not preloaded yet. assetURL decodes the path, so preloaded copies are still found.
 const urlSafe=s=>encodeURIComponent(s).replace(/['()*!]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
-export const relicImage=id=>assetURL(`assets/relics/${/\.(png|svg)$/i.test(String(id))?urlSafe(id):id+'.jpg'}`);
+// A file name (the game's drawn pictures, a mod's upload) or a card ID (its art crop, <id>.jpg).
+export const relicImage=id=>assetURL(`assets/relics/${/\.(png|svg|jpe?g|webp|gif)$/i.test(String(id))?urlSafe(id):id+'.jpg'}`);
 export function relicArtwork(src,attributes=''){
  return `<img class="relic-artwork" src="${src}" alt="Relic artwork" ${attributes}>`;
 }

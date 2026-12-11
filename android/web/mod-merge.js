@@ -48,6 +48,8 @@ export function normalizeCard(input){
  }else{card.attribute='';card.level=0;card.atk=0;card.defense=0;card.race=card.race||'Normal'}
  const made={code:id,alias:0,setcodes:[],type:typeBits(card),level:card.level,attribute:monster?ATTRIBUTES[card.attribute]||0:0,race:String(monster?RACES[card.race]||0:0),attack:card.atk,defense:card.defense,lscale:0,rscale:0,link_marker:0};
  card.data={...made,...(card.data||{}),code:id};
+ // "archetypes": set codes the Mod Maker picks (OCTO on Discord, Dec 11); they join the engine data's, at most 4.
+ if(Array.isArray(card.archetypes)){const codes=card.archetypes.map(Number).filter(n=>Number.isInteger(n)&&n>0&&n<=0xffff);card.data.setcodes=[...new Set([...(card.data.setcodes||[]).map(Number),...codes])].slice(0,4)}
  return {card,placement};
 }
 

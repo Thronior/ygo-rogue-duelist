@@ -157,7 +157,9 @@ Every JSON file a mod ships uses the same shape:
   `Continuous`, `Equip`, `Field` or `Ritual`. For a Trap: `Normal`, `Continuous` or `Counter`.
 - **attribute:** `DARK`, `LIGHT`, `EARTH`, `WATER`, `FIRE`, `WIND` or `DIVINE`.
 - The engine data is filled in from these fields. Give `"data": {...}` (EDOPro's numbers) only for something they
-  cannot say, such as setcodes.
+  cannot say.
+- **archetypes:** up to 4 archetype set codes (EDOPro's `!setname` numbers: `59` is "Red-Eyes"), so cards and relics
+  that name an archetype count the card too. The Mod Maker's Archetypes field picks them by name.
 - **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's picture (the whole card).
   To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
   picture into the card's own art box and saves the result there; its name, frame and text stay official.
@@ -504,7 +506,7 @@ Example: `examples/roster-sample`.
 - `starting_packs` (the packs a run starts with, in order; the game's loadouts have 4: the character pack twice, then
   two supporting packs). `"character"` in the list means the duelist's own character pack (`pack`; left out, the
   first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
-  signature cards every run starts with, by name), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
+  signature cards every run starts with, by name; a name no card has is left out and shown as a problem), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
   same fields the game's own duelists have.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
   "description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under
@@ -630,7 +632,8 @@ Example: `examples/relic-sample`.
   {"key": "steam_heart", "name": "Steam Heart", "fused_from": ["ember", "tide"],
    "blocks": [{"when": {"k": "duel_start"}, "do": [{"k": "gain_lp", "n": 1500}]}]}
   ```
-- **art:** a picture in the mod's `assets/relics/` (`"storm-charm.png"`) or a card name.
+- **art:** a picture in the mod's `assets/relics/` (`"storm-charm.png"`) or a card name. A changed game relic keeps
+  the game's picture unless its change gives `art`.
 - **tag:** the relic group (`offense`, `healing`, `draw`, `economy`, `other`...).
 - **Price, rarity, levels and locks** (new relics, and `change` on a game relic):
 

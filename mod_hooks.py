@@ -188,7 +188,11 @@ def _check_cards(names, where):
         return
     missing = [n for n in names if n not in known]
     if missing:
-        raise ValueError(f'{where} has signature cards that do not exist: {", ".join(missing)}')
+        # Left out, and the rest of the change still applies (Spyroking on Discord, Dec 11: a mod could not be used
+        # because of "unknown signature cards Speed Magician Girl"); a card renamed after it was picked is the usual cause.
+        names[:] = [n for n in names if n in known]
+        problems.append(f'{where}: unknown signature cards {", ".join(missing)} (left out: no card has that name; '
+                        'pick them again in the Mod Maker)')
 
 
 def _change_loadout(content, c, variant, row):
@@ -369,6 +373,8 @@ def profile_loaded(profile):
 RELIC_KEY = re.compile(r'^[a-z0-9_]{2,40}$')
 MOD_RELICS = {}
 CHANGED_RELICS = set()
+# Changed game relics whose picture the mod sets; the others keep the game's (relic_ui).
+ART_CHANGED = set()
 REMOVED_RELICS = set()
 RELIC_LUA = {}
 # Code a mod adds to a game relic ("change" with relics/<key>.lua or "blocks"): it runs beside the relic's own effect, or
@@ -512,6 +518,8 @@ def relics_reloaded(content):
             for field in ('art', 'amount', 'tag', 'filter'):
                 if field in change:
                     info[field] = change[field]
+            if change.get('art'):
+                ART_CHANGED.add(key)
             if 'parameters' in change:
                 info['parameters'] = {**info.get('parameters', {}), **change['parameters']}
             if 'effect' in change and change['effect'] in effects:
@@ -747,10 +755,16 @@ def relic_ui():
         if key not in content.ARTIFACTS:
             continue
         info = dict(content.ART_INFO[key])
-        art = info.get('art')
-        if isinstance(art, str) and not re.search(r'\.(png|svg|jpg)$', art, re.I):
-            art = g.BY_NAME.get(art, g.BY_NAME['Pot of Greed'])['id'] if not art.isdigit() else int(art)
-        info['art'] = art
+        # A changed game relic keeps the picture content.json gives it (most are drawn pictures, not the card named in
+        # ART_INFO) unless the mod sets one (Dennis on Discord, Dec 11: after changing a relic's ATK value "the picture
+        # dissapeared"); mod-loader.js merges the rest into the game's entry.
+        if key not in MOD_RELICS and key not in ART_CHANGED:
+            info.pop('art', None)
+        else:
+            art = info.get('art')
+            if isinstance(art, str) and not re.search(r'\.(png|svg|jpe?g|webp|gif)$', art, re.I):
+                art = g.BY_NAME.get(art, g.BY_NAME['Pot of Greed'])['id'] if not art.isdigit() else int(art)
+            info['art'] = art
         out_a[key], out_i[key] = list(content.ARTIFACTS[key]), info
     return out_a, out_i
 
@@ -1431,6 +1445,46 @@ def summon_spec(card, spec, game, randomizer):
     return None
 
 
+def resolve_boards(spec, game):
+    """"Must be Special Summoned by "<card>"" (the "summon_by" limit) reads its card as "board" (a code) and "board_name".
+    Mod Makers before Dec 11 saved the name typed in the box as "board", so the text read "" and nothing could Summon the
+    card (Leeeeecher on Discord, Dec 11). A name or ID becomes the card's code and name; None, or why it cannot."""
+    lower = None
+
+    def find(ref):
+        nonlocal lower
+        if isinstance(ref, bool):
+            return None
+        if isinstance(ref, int) or isinstance(ref, str) and ref.strip().isdigit():
+            return game.BY_ID.get(int(ref))
+        name = str(ref).strip().strip('"')
+        if name in game.BY_NAME:
+            return game.BY_NAME[name]
+        if lower is None:
+            lower = {k.lower(): v for k, v in game.BY_NAME.items()}
+        return lower.get(name.lower())
+
+    def walk(pieces):
+        for piece in pieces or []:
+            if not isinstance(piece, dict):
+                continue
+            if 'board' in piece:
+                card = find(piece['board'])
+                if not card:
+                    return f'no card is named "{piece["board"]}" (its "Special Summoned by" card)'
+                piece['board'], piece['board_name'] = card['id'], card['name']
+            problem = walk(piece.get('tails_acts')) or next((x for band in piece.get('bands') or [] if isinstance(band, dict) for x in [walk(band.get('acts'))] if x), None)
+            if problem:
+                return problem
+        return None
+    for effect in spec['effects']:
+        for key in EFFECT_KEYS:
+            problem = walk(effect.get(key))
+            if problem:
+                return problem
+    return None
+
+
 def block_card_text(card, spec, randomizer):
     """The card's text when the mod leaves it empty: its Fusion Materials or Ritual line first, as the game's own cards."""
     lines = []
@@ -1466,7 +1520,7 @@ def build_block_cards(game):
         for key in ('monster_kind', 'union'):
             if card.get(key):
                 spec[key] = card[key]
-        problem = block_problem(spec, randomizer) or summon_spec(card, spec, game, randomizer)
+        problem = block_problem(spec, randomizer) or resolve_boards(spec, game) or summon_spec(card, spec, game, randomizer)
         if problem:
             problems.append(f"{card['name']} ({cid}): {problem}. The card has no effect.")
             continue
@@ -1491,14 +1545,16 @@ def cards_installed(game):
     # Signature cards of characters and loadouts a mod added must exist (new_run looks them up by name).
     import content
     for c in content.CHARACTERS:
-        if not c.get('mod_key') and not c.get('extra_loadouts'):
-            continue
-        rows = [c] + list(c.get('extra_loadouts') or [])
+        # Every duelist: a mod can also change a game duelist's loadouts (main and alternate) and their cards.
+        rows = [c] + ([c['alternate']] if isinstance(c.get('alternate'), dict) else []) + list(c.get('extra_loadouts') or [])
         for row in rows:
             missing = [n for n in row.get('cards', []) if n not in game.BY_NAME]
             if missing:
-                problems.append(f"{c['name']}: unknown signature cards {', '.join(missing)}")
+                # The duelist still plays, without them (Spyroking on Discord, Dec 11: a mod could not be used because of
+                # "unknown signature cards Speed Magician Girl"); a card renamed after it was picked is the usual cause.
                 row['cards'] = [n for n in row.get('cards', []) if n in game.BY_NAME]
+                problems.append(f"{c['name']}: unknown signature cards {', '.join(missing)} (left out: no card has that name; "
+                                "pick them again in the Mod Maker)")
     run('cards_installed', game=game)
 
 
