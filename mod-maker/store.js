@@ -168,6 +168,7 @@ export function check(game){
    else if(!target||!/Ritual/.test(type||''))err(`Card ${c.id} (${c.name||'?'}): it Ritual Summons ${c.ritual_for}, which is not a Ritual Monster.`)}
   if(/Ritual/.test(c.type||'')&&c.type!=='Spell Card'&&!(cards.add||[]).some(x=>Number(x.ritual_for)===Number(c.id)))note(`Card ${c.id} (${c.name||'?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
   const summonOnly=/Fusion/.test(c.type||'')&&c.materials?.length||c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card';
+  if(Array.isArray(c.archetypes)&&c.archetypes.length>4)err(`Card ${c.id} (${c.name||'?'}): a card can be in at most 4 archetypes.`);
   if(!summonOnly&&!c.effects?.length&&!files.has(`cards/scripts/c${c.id}.lua`)&&c.type&&!/^Normal Monster$/.test(c.type)&&!c.desc)warn(`Card ${c.id} (${c.name}) has no effect blocks, script or text.`);
   for(const e of c.effects||[])for(const cat of ['conds','costs','acts','limits','others'])for(const b of e[cat]||[])if(!b.k)continue;else if(!game.blocks[cat]?.some(x=>x.key===b.k))err(`Card ${c.id}: "${b.k}" is not a ${cat.slice(0,-1)} block.`);
  }
@@ -208,6 +209,16 @@ export function check(game){
    else if(spec&&b[spec.keys.code]&&!(game.tokens||[]).some(t=>t.id===Number(b[spec.keys.code]))&&!((project.files['cards/cards.json']||{}).add||[]).some(x=>x.type==='Token'&&Number(x.id)===Number(b[spec.keys.code])))
     err(`Card ${c.id} (${c.name||'?'}): its "${b.k}" block makes token ${b[spec.keys.code]}, which is not a Token card of this mod or the game.`)}
  }
+ // Signature cards are kept by name: one renamed or removed after it was picked matches nothing, and the game leaves it
+ // out (Spyroking on Discord, Dec 11: "unknown signature cards Speed Magician Girl").
+ {const known=new Set([...(game.cards||[]).map(c=>String(c[1])),...((project.files['cards/cards.json']||{}).add||[]).map(c=>String(c.name||''))]);
+  const walk=(v,where)=>{if(Array.isArray(v))v.forEach(x=>walk(x,where));else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v)){
+   if(k==='cards'&&Array.isArray(x)&&x.every(n=>typeof n==='string')){const bad=x.filter(n=>!known.has(n));if(bad.length)err(`${where(v)}: no card is named ${bad.map(n=>`"${n}"`).join(', ')} (a signature card renamed or removed?). Pick it again.`)}
+   else walk(x,where)}};
+  const ch=project.files['characters.json']||{};
+  for(const c of ch.add||[])walk(c,()=>`Duelist ${c.name||c.key||'?'}`);
+  for(const [id,c] of Object.entries(ch.change||{}))walk(c,()=>`${game.characters.find(x=>String(x.id)===id)?.name||'Duelist '+id}`);
+  for(const [id,rows] of Object.entries(ch.loadouts||{}))walk(rows,r=>`${game.characters.find(x=>String(x.id)===id)?.name||id}'s loadout ${r.name||''}`.trim())}
  const relicKeys=new Set(game.relics.map(r=>r.key));
  const curseKeys=new Set((game.curses||[]).map(c=>c.key));
  // A curse icon is a picture of the mod (assets/curses/) or one of the game's icon names (mod_hooks.CURSE_ICON).

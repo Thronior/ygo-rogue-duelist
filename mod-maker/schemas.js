@@ -267,7 +267,11 @@ export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
   {key:'atk',label:'ATK',type:'number',step:50,show:isMonster},
   {key:'defense',label:'DEF',type:'number',step:50,show:isMonster},
   cardArt(),
-  {key:'desc',label:'Card text',type:'textarea',hint:'Leave it empty when the effect is made of blocks: the game writes the text, in every language.'}],
+  {key:'desc',label:'Card text',type:'textarea',hint:'Leave it empty when the effect is made of blocks: the game writes the text, in every language.'},
+  // OCTO on Discord, Dec 11: "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype".
+  // Saved as the set codes (mod-merge.js normalizeCard puts them in the card's engine data).
+  {key:'archetypes',label:'Archetypes',type:'chips',options:()=>(game.archetypes||[]).map(([code,name])=>[code,name]),addLabel:'Add an archetype…',empty:'In no archetype',
+   hint:'Cards and relics that name an archetype ("Red-Eyes" monsters, "Harpie" cards) count this card too. Up to 4.'}],
  where:[
   {key:'_token',type:'custom',show:c=>c.type==='Token',render:c=>el('p',{class:'hint wide',text:`A token is in no pack or deck: card effects make it, e.g. Duel.CreateToken(tp,${c.id||'<its ID>'}) in a card's Lua script. Give it the name, Type, Attribute, Level, ATK and DEF the token should have.`})},
   {key:'_packLists',type:'custom',show:c=>c.type!=='Token',render:c=>{const id=Number(c.id),inPacks=(project.files['packs.json']?.add||[]).filter(p=>[...(Array.isArray(p.common)?p.common:[]),...(Array.isArray(p.rare)?p.rare:[])].map(Number).includes(id));
@@ -738,6 +742,8 @@ export const EDITORS=[
   {key:'change',label:'Changed game relics',icon:'rule',type:'map',keyLabel:'Relic',keyOptions:()=>relicOptions(relicList().filter(r=>!r.mod)),addLabel:'Change a game relic',title:()=>'',rowClass:k=>'kind-'+relicKind(game.relics.find(r=>r.key===k)),badge:k=>{const g=game.relics.find(r=>r.key===k);return g?.shadow?['Shadow','kind-shadow']:g?.fused?['Fused','kind-fused']:null},fields:k=>[
    {key:'name',label:'Name',type:'text',placeholder:game.relics.find(r=>r.key===k)?.name||''},{key:'price',label:'Price',type:'number',placeholder:String(game.relics.find(r=>r.key===k)?.price??'')},
    {key:'amount',label:'Amount',type:'number'},{key:'description',label:'Text',type:'textarea',placeholder:game.relics.find(r=>r.key===k)?.description||''},
+   // Dennis on Discord, Dec 11: "I cant also see an option in the mod maker for a relic picture" (game: mod_hooks.relic_ui).
+   {...relicArt,suggest:(r,f,ext)=>`assets/relics/${k}.${ext}`,need:undefined,placeholder:'The game\'s picture',hint:'Empty: the game\'s picture. Upload one (assets/relics/), or write a card\'s name to use that card\'s art.'},
    {type:'section',label:'Code',icon:'code'},
    {key:'_blocks',type:'custom',render:(relic,rerender)=>el('div',{class:'field'},
     el('p',{class:'effect-preview'+(relic.blocks?.length?'':' empty'),text:relic.blocks?.length?relicBlockText(relic.blocks):'No added blocks. Blocks run in duels while the player owns the relic, beside its own effect.'}),
