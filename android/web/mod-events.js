@@ -17,7 +17,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 export const MOMENTS=['shop_rerolled','item_bought','relic_bought','pack_bought','single_bought','pack_opened','shop_left','opponent_chosen'];
 export const DUEL_ONS=['turn_start','lp_below','card_played','monster_destroyed'];
 export const ONS=['title','screen','run_start','duel_start','duel_won','duel_lost','boss_won','shop','run_won','run_lost',...MOMENTS];
-export const REWARD_KEYS=['coins','heal','relic','relic_choice','cards','pack','curse','remove_relic','remove_card'];
+export const REWARD_KEYS=['coins','heal','relic','relic_choice','cards','pack','curse','remove_relic','remove_card','random_cards',
+ // costs (mod_events._pay): coins, LP, cards the player picks; coins_per_card pays for each card traded
+ 'pay','pay_lp','trade_cards','coins_per_card'];
 let game=null,events=[],duelEvents=new Map(),menus=new Map(),layout=[],last={screen:null,run:null,timeline:0,stage:null};
 
 // game: {toast, dialog, go, showText, playSound, showBubble, baseMenu, command, showCards, pendingChoices, state, screen}
@@ -128,12 +130,40 @@ const asset=path=>modAssetURL(path)||path;
 const CURSE_NAME=key=>game.curseName?.(key)||String(key).replace(/_/g,' ');
 async function reward(a,ref,i){
  if(!game.command)return;
- let got;
- try{got=await game.command('mod-event',{ref,action:i})}catch(error){game.toast(String(error?.message||error).split('\n').filter(Boolean).at(-1)?.replace(/^ValueError: /,'')||'This reward could not be given.');return}
+ let got,cards;
+ if(a.trade_cards&&typeof a.trade_cards==='object'){cards=await pickTrade(a);if(!cards)return}
+ try{got=await game.command('mod-event',{ref,action:i,...(cards?{cards}:{})})}catch(error){game.toast(String(error?.message||error).split('\n').filter(Boolean).at(-1)?.replace(/^ValueError: /,'')||'This reward could not be given.');return}
  game.render?.();
  if(got?.cards?.length)game.showCards?.(got.pack?'Pack opened':'New cards',got.cards);
  if(got?.curses?.length)game.toast('The next boss duel gets: '+got.curses.map(CURSE_NAME).join(', '));
  if(got?.relic_choice)game.pendingChoices?.();
+ if(got?.traded?.length&&!got?.cards?.length)game.toast(`Traded ${got.traded.length} card${got.traded.length===1?'':'s'}.`);
+}
+// The cards a "trade_cards" button takes ({n, up_to, from: [ids], kind, from_deck}; mod_events.trade_allowed checks the
+// same): the player picks them from the run's card pool. Resolves to their pool indexes, or null when closed.
+function pickTrade(a){
+ const rule=a.trade_cards,r=game.run?.(),n=Math.max(1,Number(rule.n)||1);
+ if(!r?.pool||!game.cardTile){game.toast('Start a run first.');return Promise.resolve(null)}
+ const deck=new Set(r.selected||[]),from=Array.isArray(rule.from)&&rule.from.length?new Set(rule.from.map(Number)):null;
+ const kindOf=id=>{const t=String(game.card?.(id)?.type||'');return /Spell/.test(t)?'spell':/Trap/.test(t)?'trap':'monster'};
+ const open=r.pool.map((id,i)=>({id,i})).filter(({id,i})=>(rule.from_deck||!deck.has(i))&&(!from||from.has(Number(id)))&&(!rule.kind||kindOf(id)===rule.kind));
+ const what=`${rule.up_to?'up to ':''}${n} card${n===1?'':'s'}`;
+ if(open.length<(rule.up_to?1:n)){game.toast(`You have no${open.length?'t enough':''} cards to trade here${rule.from_deck?'':' (cards in your deck stay)'}.`);return Promise.resolve(null)}
+ return new Promise(done=>{
+  const chosen=new Set();let settled=false,onClose=null;const finish=v=>{if(settled)return;settled=true;document.querySelector('#modal')?.removeEventListener('close',onClose);done(v)};
+  game.dialog(String(a.title||'Trade cards').slice(0,60),`<div class="mod-trade"><p>Pick ${what} to trade${rule.from_deck?'':' (cards in your deck are not offered)'}.</p><div class="cardgrid">${open.map(({id,i})=>game.cardTile(id,`data-trade-pick="${i}"`)).join('')}</div><button class="primary" type="button" data-trade-confirm disabled>Trade</button></div>`);
+  const box=document.querySelector('#modal .mod-trade'),modal=document.querySelector('#modal');if(!box){finish(null);return}
+  const ok=box.querySelector('[data-trade-confirm]');
+  const update=()=>{ok.disabled=rule.up_to?!chosen.size:chosen.size!==n;ok.textContent=`Trade ${chosen.size} / ${n}`};update();
+  box.addEventListener('click',e=>{
+   const tile=e.target.closest('[data-trade-pick]');
+   if(tile){e.preventDefault();e.stopPropagation();const i=Number(tile.dataset.tradePick);if(chosen.has(i))chosen.delete(i);else if(chosen.size<n)chosen.add(i);tile.classList.toggle('selected',chosen.has(i));update();return}
+   if(e.target.closest('[data-trade-confirm]')&&!ok.disabled){e.preventDefault();e.stopPropagation();finish([...chosen]);modal?.close?.()}
+  },true);
+  // The menu button closed the window just before this picker opened in it; that close event comes after, so only a
+  // window that is really shut, or shows something else now, cancels the trade.
+  onClose=()=>{if(!modal.open||!box.isConnected)finish(null)};modal?.addEventListener('close',onClose);
+ });
 }
 function act(a,mod,ref,i){
  if(ref&&REWARD_KEYS.some(k=>k in a))void reward(a,ref,i);

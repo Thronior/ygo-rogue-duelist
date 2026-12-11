@@ -79,8 +79,32 @@ export function eventsPlus(d){
   when==='run_start'?rewards().filter(f=>!['relic','cards'].includes(f.key)):
   moments.some(m=>m[0]===when)?[d.amount('coins','Coins'),{key:'heal',label:'Heal LP',type:'number'},d.amount('lp','Life points'),...rewards()]:rewards();
 
+ // ---- Costs and trades (menu buttons, events; mod_events._pay) --------------------------------------------------------
+ // User, Dec 11: "a button to the shop that lets them trade cards for money or random other cards". A part that is a
+ // group is only saved once ticked: an empty "trade_cards" would ask for a card on every press.
+ const toggleGroup=(key,label,fresh,make,hint)=>({key,type:'custom',render:(o,rerender)=>{
+  const on=!!o[key]&&typeof o[key]==='object',box=el('input',{type:'checkbox'});box.checked=on;
+  box.onchange=()=>{if(box.checked)o[key]=fresh();else delete o[key];d.changed();rerender()};
+  return el('div',{class:'wide'},el('label',{class:'field field-inline'},box,el('span',{text:label})),hint&&!on?el('small',{class:'hint',text:hint}):null,on?d.group(label,make)(o,rerender,key):null);
+ }});
+ const costs=[
+  {type:'section',label:'Costs (menu buttons)',icon:'coin'},
+  {key:'pay',label:'Costs coins',type:'number',min:0,hint:'Refused when the player has fewer.'},
+  {key:'pay_lp',label:'Costs LP',type:'number',min:0,hint:'Refused when it would leave 0 LP.'},
+  toggleGroup('trade_cards','The player hands over cards',()=>({n:1}),()=>[
+   {key:'n',label:'How many cards',type:'number',min:1,max:20},{key:'up_to',label:'Up to that many (at least 1)',type:'bool'},
+   {key:'kind',label:'Only',type:'select',empty:'Any card',options:[['monster','Monsters'],['spell','Spells'],['trap','Traps']]},
+   {key:'from',label:'Only these cards',type:'ids',list:'dl-cards'},{key:'from_deck',label:'Cards in the deck can be handed over too',type:'bool'}],
+   'The player picks them from their cards; the rewards below are their price.'),
+  {key:'coins_per_card',label:'Coins for each card handed over',type:'number',min:0,show:a=>!!a.trade_cards},
+  toggleGroup('random_cards','Gives random cards',()=>({n:1}),()=>[
+   {key:'n',label:'How many',type:'number',min:1,max:30},{key:'from',label:'From these cards (empty: any card)',type:'ids',list:'dl-cards'},
+   {key:'per_card',label:'That many for each card handed over',type:'bool'}]),
+ ];
+
  // ---- Actions of events and menu buttons ------------------------------------------------------------------------------
  const actionFields=()=>[
+  ...costs,
   ...rewards(true),
   {type:'section',label:'In-duel events only: duel effects',icon:'event'},
   {key:'lp',label:'Gain LP (less than 0: lose)',type:'number'},
@@ -89,7 +113,7 @@ export function eventsPlus(d){
   {key:'draw',label:'Draw cards',type:'number',min:0,max:5},
   {key:'blocks',label:'Relic "do" blocks (JSON)',type:'json',placeholder:'[{"k": "damage", "n": 300}]',hint:'The side above picks who gets them: your side or the opponent\'s.'},
  ];
- const actionTitle=a=>a.relic_choice?'Pick a relic':a.relic?`Relic ${[].concat(a.relic).join(', ')}`:a.pack?`Open pack ${a.pack}`:a.cards?'Add cards':a.coins!=null?`Coins ${typeof a.coins==='object'?JSON.stringify(a.coins):a.coins}`:a.heal!=null?`Heal ${a.heal}`:a.curse?'Curse the next boss':a.remove_relic?'Take a relic':a.remove_card?'Take a card':a.lp!=null?`LP ${a.lp}`:a.atk!=null?`ATK ${a.atk}`:a.def!=null?`DEF ${a.def}`:a.draw?`Draw ${a.draw}`:a.blocks?'Blocks':null;
+ const actionTitle=a=>a.trade_cards?`Trade ${a.trade_cards.up_to?'up to ':''}${a.trade_cards.n||1} card${(a.trade_cards.n||1)==1?'':'s'}`:a.pay?`Costs ${a.pay} coins`:a.pay_lp?`Costs ${a.pay_lp} LP`:a.random_cards?'Random cards':a.relic_choice?'Pick a relic':a.relic?`Relic ${[].concat(a.relic).join(', ')}`:a.pack?`Open pack ${a.pack}`:a.cards?'Add cards':a.coins!=null?`Coins ${typeof a.coins==='object'?JSON.stringify(a.coins):a.coins}`:a.heal!=null?`Heal ${a.heal}`:a.curse?'Curse the next boss':a.remove_relic?'Take a relic':a.remove_card?'Take a card':a.lp!=null?`LP ${a.lp}`:a.atk!=null?`ATK ${a.atk}`:a.def!=null?`DEF ${a.def}`:a.draw?`Draw ${a.draw}`:a.blocks?'Blocks':null;
 
  // ---- Event fields ----------------------------------------------------------------------------------------------------
  const eventFields=[

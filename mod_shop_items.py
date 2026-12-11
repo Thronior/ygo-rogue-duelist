@@ -8,6 +8,10 @@ mod-merge.js writes mods/shop.json: [{"mod": name, "id": mod id, "data": shop.js
                        "relic": "key", "reset_rerolls": true}}]
       new things to buy, in a "Specials" row of the shop (kind "mod" in run['shop']). "chance" (0-1) is how often a
       stock has it, "limit" how often one run can buy it. An item with no "gives" does what the mod's code does.
+      "menu": "<menus.json id>" makes it free: it opens that menu of the mod instead of being bought, as often as the
+      player likes; "button": true shows it as a button beside Coin scorecard instead of a tile (user, Dec 11: "added
+      items in the shop can also open a menu and be free to access ... a button to the shop that lets them trade cards
+      for money or random other cards"). The menu's buttons give and cost things (mod_events.reward, _pay).
   "prices": {"single": 1, "pack": 1, "deck": 1, "relic": 1, "reroll": 1}   price multipliers (several mods multiply)
   "ui": {...}   looks only, read by the game's shop screen (android/web/mod-shop-ui.js)
 Code (hooks.py of a trusted mod, mod_hooks.run):
@@ -66,6 +70,10 @@ def _load():
             except (TypeError, ValueError):
                 _problem(f'{name}: shop item "{raw["id"]}" needs a whole-number "price" and a "chance" from 0 to 1')
                 continue
+            if raw.get('menu'):
+                menu = str(raw['menu'])
+                item.update(price=0, menu=menu if ':' in menu else f'{mid}:{menu}', button=bool(raw.get('button')))
+                item.pop('limit', None)
             if raw.get('characters'):
                 item['only'] = _refs(raw['characters'], f'{name}: shop item "{raw["id"]}"')
             if raw.get('unlock'):
@@ -112,8 +120,11 @@ def stock(run, items, rng=random, modifier=1.0):
     # Tag shops draw items their own way (tag-ui.js): mods' items are not sold there yet; prices and hooks still apply.
     for spec in [] if run.get('history_mode') == 'tag' else shop['items']:
         if _offered(run, spec, rng):
-            items.append(dict(kind='mod', id=spec['key'], name=spec['name'], text=spec.get('text', ''), icon=spec.get('icon', ''),
-                              price=max(0, round(spec['price'] * modifier)), sold=False))
+            row = dict(kind='mod', id=spec['key'], name=spec['name'], text=spec.get('text', ''), icon=spec.get('icon', ''),
+                       price=max(0, round(spec['price'] * modifier)), sold=False)
+            if spec.get('menu'):
+                row.update(price=0, menu=spec['menu'], button=spec['button'])
+            items.append(row)
     mod_hooks.run('shop_stocked', run=run, items=items, rng=rng)
 
 
@@ -122,6 +133,8 @@ def buy(run, item, rng=random):
     spec = next((s for s in _load()['items'] if s['key'] == item.get('id')), None)
     if spec is None and not item.get('code'):
         raise ValueError('This item is no longer sold (its mod is off).')
+    if (spec or {}).get('menu'):
+        raise ValueError('This opens a menu: tap it instead of buying it.')
     gives = (spec or {}).get('gives') or {}
     import campaign as g
     obtained = []

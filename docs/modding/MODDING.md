@@ -435,7 +435,8 @@ New things to buy, price changes and the shop screen's looks (the Mod Maker's Sh
     {"id": "tent", "name": "Healer's tent", "text": "Gain 1000 LP.", "price": 30, "icon": "assets/shop/tent.png",
      "chance": 1, "limit": 2, "characters": [2, "aria"], "unlock": {"achievement": "boss-hunter"},
      "gives": {"lp": 1000, "lose_lp": 0, "coins": 0, "cards": [46986414], "random_cards": {"from": [89631139], "n": 1},
-               "relic": "mage", "reset_rerolls": true}}
+               "relic": "mage", "reset_rerolls": true}},
+    {"id": "trader", "name": "Card trader", "text": "Trade cards for coins.", "menu": "card_trader", "button": true}
   ],
   "prices": {"single": 1, "pack": 1.5, "deck": 1, "relic": 0.8, "reroll": 0.5},
   "ui": {"lines": {"welcome": ["Welcome to Pegasus's shop!"], "pack": ["Fresh packs!"]}, "keeper": "assets/shop/keeper.png",
@@ -448,6 +449,10 @@ New things to buy, price changes and the shop screen's looks (the Mod Maker's Sh
   `limit` how often one run can buy it, `characters` limits it to those duelists' shops, `unlock` locks it behind an
   achievement (see Unlocks). `gives` is what buying it does; an item without it does what the mod's code does. Not in
   Tag shops yet.
+- An item with **`menu`** (a menu ID of your menus.json) is free: tapping it opens that menu, as often as the player
+  likes, and it is never bought or sold out (its tile says "Open"; `price`, `limit` and `gives` are not used).
+  `"button": true` shows it as a button beside Coin scorecard instead of a tile. The menu's buttons do the rest, with
+  costs and trades (see Menus), for example a card trader that buys cards for coins or swaps them for random cards.
 - **prices** multiply the game's prices of single cards, packs, decks, relics and rerolls (several mods multiply).
 - **ui** changes the screen only: `lines` replace what the shopkeeper says (`welcome`, `reroll`, `pack`, `single`,
   `relic`, `premiumRelic`, `ultra`, `mixed`, `poke`, `empty`; one is picked at random), `keeper` / `keeper_name` his
@@ -1029,6 +1034,14 @@ Example: `examples/events-sample`.
   - `curse`: a curse key or a list; adds curses to the next boss duel.
   - `remove_relic`: a relic key or a list; takes the relic away.
   - `remove_card`: a card ID or a list; takes away one copy of each, a copy outside the Deck first.
+  - `random_cards`: `{"n": 1, "from": [ids], "per_card": true}`; random cards into the card pool (any card without
+    `from`), n for each card handed over with `per_card`.
+- **Costs** (menu buttons mostly; the action is refused, and nothing is taken, when the player cannot pay):
+  - `pay`: coins; `pay_lp`: LP (it never leaves 0 LP).
+  - `trade_cards`: `{"n": 2, "up_to": false, "kind": "monster", "from": [ids], "from_deck": false}`; the player
+    picks n cards (1 to n with `up_to`) from their card pool, only monsters, spells or traps with `kind`, only those
+    cards with `from`, and never cards in the Deck unless `from_deck`. They leave the card pool.
+  - `coins_per_card`: coins for each card handed over.
 - The game gives a reward from the mod's own files, never from what the screen sends. It checks the event's run
   conditions again, but not those about the moment (duel, boss, opponent, turn, chance). The reward is saved with the
   run and the screen refreshes. `once` is kept by the game too. Rewards need a run in progress: on the title screen
@@ -1080,6 +1093,10 @@ In-duel events happen during a duel:
 - A menu is a window of `title`, `text`, `image` and `button` items. A button runs its `do` actions (the event
   actions above, so a button can open another menu, play a sound, go to a screen or give a reward) and closes the
   window unless `"close": false`. A reward needs a run in progress; elsewhere the button says "Start a run first."
+- A card trader: `{"button": "Sell 1 card for 10 coins", "do": [{"trade_cards": {"n": 1}, "coins_per_card": 10}]}`
+  and `{"button": "Trade 3 cards for a random one", "do": [{"trade_cards": {"n": 3}, "random_cards": {"n": 1}}]}`; open
+  it from the shop with a shop.json item that has `"menu"` (the Mod Maker's Shop page adds one with "Add a card
+  trader").
 - **main** adds cards to the main menu that open a menu. Card art is `assets/menu/<art>.jpg` in your mod.
 
 ## Screen edits: ui/layout.json and ui/*.css

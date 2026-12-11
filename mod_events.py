@@ -21,7 +21,11 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 HINT = 3800000000000
 DUEL_ONS = ('turn_start', 'lp_below', 'card_played', 'monster_destroyed')
-REWARD_KEYS = ('coins', 'heal', 'relic', 'relic_choice', 'cards', 'pack', 'curse', 'remove_relic', 'remove_card')
+REWARD_KEYS = ('coins', 'heal', 'relic', 'relic_choice', 'cards', 'pack', 'curse', 'remove_relic', 'remove_card', 'random_cards')
+# What a menu button or event action costs (_pay): coins, LP, or cards the player picks ("trade_cards"), with
+# "coins_per_card" for each card handed over (user, Dec 11: "a button to the shop that lets them trade cards for money
+# or random other cards").
+COST_KEYS = ('pay', 'pay_lp', 'trade_cards')
 DUEL_KEYS = ('lp', 'atk', 'def', 'draw', 'blocks')
 USES_PER_TURN = 20
 _events = None
@@ -167,7 +171,7 @@ def _list(value):
     return value if isinstance(value, list) else [value]
 
 
-def apply_rewards(run, do, rng=None, skip=(), mod=''):
+def apply_rewards(run, do, rng=None, skip=(), mod='', traded=()):
     """Applies the reward keys of a "do" (event action or rule) to the run. Returns what the client shows:
     {"pack": id, "cards": [...]} for an opened pack, {"relic_choice": True} when a relic choice waits."""
     import content
@@ -201,6 +205,17 @@ def apply_rewards(run, do, rng=None, skip=(), mod=''):
         cards = [int(c) for c in _list(do['cards']) if int(c) in g.BY_ID]
         run['pool'] = list(run.get('pool') or []) + cards
         out.setdefault('cards', []).extend(cards)
+    if do.get('coins_per_card') and traded:
+        run['gold'] = max(0, int(run.get('gold') or 0) + int(do['coins_per_card']) * len(traded))
+    pick = do.get('random_cards')
+    if isinstance(pick, dict) and 'random_cards' not in skip:
+        # {"n": 1, "from": [ids], "per_card": true}: random cards (any card without "from"), n for each traded card.
+        import campaign as g
+        pool = [int(c) for c in _list(pick.get('from', [])) if int(c) in g.BY_ID] or [c['id'] for c in g.CARDS]
+        n = max(0, min(30, int(pick.get('n', 1)))) * (len(traded) if pick.get('per_card') else 1)
+        cards = [rng.choice(pool) for _ in range(n)]
+        run['pool'] = list(run.get('pool') or []) + cards
+        out.setdefault('cards', []).extend(cards)
     for cid in _list(do.get('remove_card', [])) if 'remove_card' not in skip else []:
         _remove_card(run, int(cid))
     if do.get('pack') and 'pack' not in skip:
@@ -226,6 +241,56 @@ def apply_rewards(run, do, rng=None, skip=(), mod=''):
         run['mod_boss_curses'] = plan
         out['curses'] = curses
     return out
+
+
+def trade_allowed(run, rule, index):
+    """Can the card at this card pool index be handed over in a "trade_cards" ({"n", "up_to", "from": [ids], "kind":
+    "monster" | "spell" | "trap", "from_deck": bool})? Deck cards only with from_deck."""
+    import campaign as g
+    pool = run.get('pool') or []
+    if not 0 <= index < len(pool) or (index in set(run.get('selected') or []) and not rule.get('from_deck')):
+        return False
+    cid = int(pool[index])
+    if rule.get('from') and cid not in {int(c) for c in _list(rule['from'])}:
+        return False
+    kind = rule.get('kind')
+    ctype = int((g.BY_ID.get(cid) or {}).get('data', {}).get('type', 0))
+    return not kind or bool(ctype & {'monster': 1, 'spell': 2, 'trap': 4}.get(kind, 0))
+
+
+def _pay(run, do, picked):
+    """Takes what an action costs (COST_KEYS) after checking all of it, so a refused trade costs nothing. Returns the
+    card ids handed over."""
+    pay, pay_lp = max(0, int(do.get('pay') or 0)), max(0, int(do.get('pay_lp') or 0))
+    if pay > int(run.get('gold') or 0):
+        raise ValueError(f'This costs {pay} coins.')
+    if pay_lp and pay_lp >= int(run.get('lp') or 0):
+        raise ValueError(f'This costs {pay_lp} LP.')
+    rule, indexes = do.get('trade_cards'), []
+    if isinstance(rule, dict):
+        n = max(1, int(rule.get('n', 1)))
+        try:
+            indexes = sorted({int(i) for i in picked or []})
+        except (TypeError, ValueError):
+            raise ValueError('Pick the cards to trade.')
+        if len(indexes) != len(picked or []) or not (1 <= len(indexes) <= n if rule.get('up_to') else len(indexes) == n):
+            raise ValueError(f"Pick {'up to ' if rule.get('up_to') else ''}{n} card{'s' if n != 1 else ''} to trade.")
+        if not all(trade_allowed(run, rule, i) for i in indexes):
+            raise ValueError('One of these cards cannot be traded.')
+    run['gold'] = int(run.get('gold') or 0) - pay
+    run['lp'] = int(run.get('lp') or 0) - pay_lp
+    traded = [int(run['pool'][i]) for i in indexes]
+    for i in reversed(indexes):
+        _remove_index(run, i)
+    return traded
+
+
+def _remove_index(run, i):
+    """One card out of the card pool by its index; the deck and the misprints keep pointing at the same cards."""
+    run['pool'].pop(i)
+    run['selected'] = [j - (j > i) for j in run.get('selected') or [] if j != i]
+    if run.get('card_mods'):
+        run['card_mods'] = {str(int(k) - (int(k) > i)): v for k, v in run['card_mods'].items() if int(k) != i}
 
 
 def _find(ref):
@@ -255,7 +320,7 @@ def reward(run, value, rng=None):
     if not 0 <= index < len(actions) or not isinstance(actions[index], dict):
         raise ValueError('This mod event has no such action.')
     action = actions[index]
-    if not any(k in action for k in REWARD_KEYS):
+    if not any(k in action for k in REWARD_KEYS + COST_KEYS + ('coins_per_card',)):
         return {}
     import mod_hooks
     # The event's conditions about the run are checked again here; those about the moment (duel, boss, opponent, turn,
@@ -279,7 +344,11 @@ def reward(run, value, rng=None):
         if key in run.get('mod_rewards_taken', []):
             raise ValueError('This reward was already taken.')
         run['mod_rewards_taken'] = (run.get('mod_rewards_taken', []) + [key])[-200:]
-    return apply_rewards(run, action, rng or random, mod=entry.get('mod', ''))
+    traded = _pay(run, action, (value or {}).get('cards'))
+    out = apply_rewards(run, action, rng or random, mod=entry.get('mod', ''), traded=traded)
+    if traded:
+        out['traded'] = traded
+    return out
 
 
 # ---- More moments for run rules (item 13) ---------------------------------------------------------------------------
