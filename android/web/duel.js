@@ -38,7 +38,29 @@ export class MobileDuel extends DuelEngine {
  constructor(cards){super(cards);this.fieldKnowledge=new FieldKnowledge();this.rebornMonsters=new Map();this.resolvingChain=0}
  trackFusionMaterial(c,{selected=false,moved=false}={}){if(!c?.code||!(Number(this.data[Number(c.code)]?.type)&1))return;const key=[c.controller,c.location,c.sequence,c.code].join(':');let item=this.fusionMaterialCandidates.find(x=>x.key===key);if(!item){item={code:Number(c.code),key,selected:false,moved:false};this.fusionMaterialCandidates.push(item);this.fusionMaterialCandidateKeys.add(key)}item.selected||=selected;item.moved||=moved;}
  unknownDefense(c){return this.tributeSets?.has(this.fieldKnowledge.key(c))?2000:1000}
- knownFieldCard(viewer,c){return this.fieldKnowledge?.known(viewer,c)||c?.rememberedCode||0}
+ knownFieldCard(viewer,c){return c?.unseen?0:this.fieldKnowledge?.known(viewer,c)||c?.rememberedCode||0}
+ // Hidden information (user, Dec 12: "The CPU should not be able to see any stats of facedown monsters unless they were
+ // turned face up before being face down again"). While auto() decides for `viewer`, a card of the other side it has not
+ // seen reads as an unknown card: a face-down field card FieldKnowledge does not remember (face-up earlier, flipped,
+ // activated, or looked at by its own effect), an unrevealed hand card, a face-down Deck, Extra Deck or banished card.
+ hiddenFrom(viewer,c){
+  if(!c||c.controller===undefined||c.controller===viewer)return false;
+  if(c.location===L.MZONE||c.location===L.SZONE)return !(c.position&5)&&!this.fieldKnowledge.known(viewer,c);
+  if(c.location===L.HAND)return !this.handRevealed(viewer,c);
+  return [L.DECK,L.EXTRA,L.REMOVED].includes(c.location)&&!(c.position&5);
+ }
+ // What is public of an unseen card: where it is, its position, counters, attacks and negation. A Set monster's ATK and
+ // DEF read as the usual estimate (unknownDefense: 1000, 2000 after a Tribute Set), never its own.
+ unseenCard(c){
+  const guess=c.location===L.MZONE?this.unknownDefense(c):undefined;
+  return {controller:c.controller,location:c.location,sequence:c.sequence,position:c.position,owner:c.owner,counters:c.counters,attack_count:c.attack_count,is_disabled:c.is_disabled,code:0,type:c.location===L.MZONE?1:0,attack:guess,defense:guess,level:0,unseen:true};
+ }
+ // The prompt's cards as the deciding side sees them (a target list shows the real codes of face-down cards).
+ promptView(m){
+  if(!m||m.player==null)return m;const p=m.player,hide=list=>Array.isArray(list)&&list.some(c=>this.hiddenFrom(p,c))?list.map(c=>this.hiddenFrom(p,c)?{...c,code:0,unseen:true}:c):list;
+  const selects=hide(m.selects),unselects=hide(m.unselects),cards=hide(m.cards);
+  return selects===m.selects&&unselects===m.unselects&&cards===m.cards?m:{...m,selects,unselects,cards};
+ }
  wasReborn(c){return this.rebornMonsters.get(this.fieldKnowledge.key(c))===c.code}
  // A monster Summoned onto its zone that has not changed control since (trackReborn summonedMonsters).
  summonedHere(c){return !!c&&this.summonedMonsters?.get(this.fieldKnowledge.key(c))===c.code}
@@ -486,6 +508,9 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
   // The CPU rules read is_disabled, which nothing filled, so ~80 "is this effect live" checks were always true in real
   // duels (found in the Sergei T3 deck review, 2026-11-30).
   if(location===L.MZONE||location===L.SZONE)for(const c of rows)if(c)c.is_disabled=!!((c.status||0)&1);
+  // Hidden information Dec 12: the deciding side reads the other side's unseen cards as unknown (hiddenFrom).
+  const viewer=this.decisionViewer;
+  if(viewer!=null&&player!==viewer)for(let i=0;i<rows.length;i++)if(rows[i]&&this.hiddenFrom(viewer,rows[i]))rows[i]=this.unseenCard(rows[i]);
   this.decisionQueries?.set(key,rows);return rows;
  }
  // Deck size without building ~40 card records; a replaced query() or core (tests, tag facade) answers itself.
@@ -495,7 +520,9 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
  deckCount(player){return this.query===MobileDuel.prototype.query&&this.core?.duelQueryCount?this.core.duelQueryCount(this.h,player,L.DECK):this.query(player,L.DECK).filter(Boolean).length}
 
  auto(m=this.pending){
-  const previous=this.decisionQueries;this.decisionQueries=new Map();
+  const previous=this.decisionQueries,previousViewer=this.decisionViewer;this.decisionQueries=new Map();
+  // Hidden information Dec 12: decide from what m.player can see (query and promptView hide the other side's unseen cards).
+  this.decisionViewer=m?.player;m=this.promptView(m);
   try{
    let r=this.chooseDecision(m);
    // Nuvia the Wicked and Boar Soldier destroy themselves when Normal Summoned; they can still be Set (behaviour flag 2026-11-06).
@@ -531,7 +558,7 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
     const index=m.summons.findIndex(c=>this.name(c.code)==='Mushroom Man #2');if(index>=0)r={...r,action:I.SELECT_SUMMON,index};
    }
    return r;
-  }finally{this.decisionQueries=previous;}
+  }finally{this.decisionQueries=previous;this.decisionViewer=previousViewer;}
  }
  // Dice Jar flips when attacked: not Set or summoned while its roll is likelier to finish us than them. Set at 2800 LP
  // against 7200 beside a monster, it was attacked and dealt us 6000 (Lamp deck review, 2026-11-22). An empty field takes

@@ -3596,7 +3596,7 @@ export function smartContext(e,p,L,prompt=null){
    const take=Math.min(Infinity,...enemy.map(x=>face(x)?atk(x):0));
    return own.length&&enemy.length&&give+400<take?102:-1;
   }
-  if(n==='Stop Defense'){const strikers=own.filter(x=>face(x)&&(x.position&1)).map(atk),best=Math.max(0,...strikers),peak=Math.max(0,...own.map(atk));return enemy.some(x=>{if(x.position&1)return false;const a=x.attack??data(x).attack??9999;if(!face(x))return a<peak;const d=def(x);return a>d?best>a:a<peak;})?80:-1;}
+  if(n==='Stop Defense'){const strikers=own.filter(x=>face(x)&&(x.position&1)).map(atk),best=Math.max(0,...strikers),peak=Math.max(0,...own.map(atk));return enemy.some(x=>{if(x.position&1)return false;/* hidden info Dec 12 (cpu2 report Dec 11): a Set monster's ATK only when the CPU saw it, else the usual estimate (1000, 2000 after a Tribute Set). */const seen=!face(x)&&e.knownFieldCard?.(p,x);const a=face(x)?x.attack??data(x).attack??9999:seen?Math.max(0,e.data[seen]?.attack??9999):e.unknownDefense?.(x)??1000;if(!face(x))return a<peak;const d=def(x);return a>d?best>a:a<peak;})?80:-1;}
   if(d.type&0x80000){
    const boosts={Umi:['Aqua','Fish','Sea Serpent','Thunder'],Yami:['Fiend','Spellcaster'],Mountain:['Dragon','Winged Beast','Thunder'],Forest:['Insect','Beast','Plant','Beast-Warrior'],Wasteland:['Dinosaur','Zombie','Rock'],Sogen:['Warrior','Beast-Warrior']};
    const attrs={'A Legendary Ocean':'WATER','Luminous Spark':'LIGHT','Rising Air Current':'WIND','Mystic Plasma Zone':'DARK','Molten Destruction':'FIRE',Umiiruka:'WATER','Gaia Power':'EARTH'};

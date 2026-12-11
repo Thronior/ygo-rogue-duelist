@@ -339,7 +339,8 @@ export function deckPolicy(x){
    }
   }
   if(n==='Human-Wave Tactics')return chain&&e.phase===512&&free>0&&q(p,L.DECK).some(lowNormal)?95:-1;
-  if(n==='Enchanting Fitting Room'){const deck=q(p,L.DECK),top=e.deckReversed?deck.slice(-4):deck.slice(0,4);return e.lp[p]>800&&free>0&&top.some(lowNormal)?100:-1;}
+  // hidden info Dec 12: the Deck order is unknown, so not the real top 4 but the odds that 4 random cards hold a Normal Level 3 or lower (at least 1 in 2).
+  if(n==='Enchanting Fitting Room'){const deck=q(p,L.DECK),size=deck.length,hits=deck.filter(lowNormal).length;let miss=1;for(let i=0;i<Math.min(4,size);i++)miss*=Math.max(0,size-hits-i)/(size-i);return e.lp[p]>800&&free>0&&hits&&miss<=.5?100:-1;}
   // Pharaoh Aknamkanon deck (Badaaron's Discord suggestion, 2026-11-28). The First Sarcophagus has no effect on
   // activation, so the generic guess never flipped it (4222 offers, 0 uses): flip it as soon as it can be, while the
   // Second, Third and Spirit of the Pharaoh can still come from the hand or Deck. One face-up copy is enough.
