@@ -25,6 +25,33 @@ BOUNTY_OBJECTIVES=(
  {'id':'over_3000_atk','title':'Heavy Hitter','description':'Control a monster with over 3,000 ATK this Duel.'},
 )
 
+# Bounty List offers a Fusion or Ritual Summon bounty only when the run's cards (or a relic) can make one (Tali, Discord
+# Dec 11: "if you dont own polymerisation you cant get the bounty for a fusion summon"; user: "Bounty only if possible").
+# Any card the run owns counts, since the deck can change in the shop before the Duel.
+FUSION_RELICS=frozenset({'soul_fusion','fusion_time','oblivion_fusion_destruction'})
+RITUAL_RELICS=frozenset({'silent_rite','unbound_rite','thousand_hand_rite'})   # summon a Ritual Monster without its own Ritual Spell
+ANY_RITUAL_SPELL=frozenset({'ritual_archive','unbound_rite'})   # a Ritual Spell can Ritual Summon any Ritual Monster
+FUSION_MAKER=('Fusion Summon','Fusion Monster','Polymerization')
+def bounty_possible(run,key,by_id):
+ if key not in ('ritual_summon','fusion_summon'):return True
+ relics=set(run.get('artifacts') or [])
+ cards=[c for c in (by_id.get(int(i)) for i in set(run.get('pool') or [])) if c]
+ kind=lambda c:int(c.get('data',{}).get('type',0))
+ if key=='fusion_summon':
+  if not any(kind(c)&0x41==0x41 for c in cards):return False
+  return bool(relics&FUSION_RELICS) or any(not kind(c)&0x40 and any(w in c.get('desc','') for w in FUSION_MAKER) and 'Summon' in c.get('desc','') for c in cards)
+ monsters=[c for c in cards if kind(c)&0x81==0x81]
+ if not monsters:return False
+ if relics&RITUAL_RELICS:return True
+ spells=[c for c in cards if kind(c)&0x82==0x82]
+ if relics&ANY_RITUAL_SPELL and spells:return True
+ # A Ritual Spell that names its Ritual Monsters needs one of them; one that names none works for any.
+ names={c['name'] for c in by_id.values() if kind(c)&0x81==0x81}
+ for s in spells:
+  named={n for n in names if f'"{n}"' in s.get('desc','')}
+  if not named or any(m['name'] in named for m in monsters):return True
+ return False
+
 def bounty_complete(objective,events,by_id):
  if not objective:return False
  key=objective.get('id')
@@ -178,7 +205,8 @@ def install(g):
    return None
   if force or not run.get('bounty_objective'):
    previous=(run.get('last_bounty') or {}).get('id')
-   choices=[item for item in BOUNTY_OBJECTIVES if item['id']!=previous] or list(BOUNTY_OBJECTIVES)
+   possible=[item for item in BOUNTY_OBJECTIVES if bounty_possible(run,item['id'],g.BY_ID)]
+   choices=[item for item in possible if item['id']!=previous] or possible or list(BOUNTY_OBJECTIVES)
    objective=dict(rng.choice(choices))
    objective['reward']=rng.randint(50,120)
    run['bounty_objective']=objective
