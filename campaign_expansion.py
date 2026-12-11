@@ -2,6 +2,7 @@ import variant_relics
 import challenge_levels
 import easy_mode
 import mod_modes
+import alternate_rules
 """Nine-duel progression and persistent profile integration."""
 import random,uuid,json,time
 import shop_rewards,card_rarity,archetype_relics,relic_affinity,mod_hooks
@@ -359,9 +360,12 @@ def install(g):
   else:boss_preview.ensure_curses(run,rng,boss_curse_block)
   run['reward_rules']=5
   run['revealed_opponents']=[]
- def new_run(index,rng=random,level=0,variant=0,easy=False,mode=None):
+ def new_run(index,rng=random,level=0,variant=0,easy=False,mode=None,rules=None):
   # A mod mode (modes.json, mod_modes.py) picked beside Normal and Easy: "easy" is Easy; a mode may fix the level.
   modded_easy,mode=mod_modes.check_new(mode);easy=easy or modded_easy
+  rules=alternate_rules.validate(rules)
+  if rules and mode:raise ValueError('Choose either a mod mode or Alternate Rules.')
+  if rules:easy=False
   # Easy mode plays by Level 0 rules with its own changes (easy_mode.py); the Challenge Level choice does not apply.
   if easy:level=0
   level=challenge_levels.validate(index,level) if not (mode and mod_modes.fixed_level(mode,None) is not None) else mod_modes.fixed_level(mode,level)
@@ -418,6 +422,10 @@ def install(g):
   routes(r,rng)
   if char.get('copycat'):copy_deck(r,rng)
   if char.get('engine_deck'):engine_deck(r,rng)
+  if rules:
+   carries=not (char.get('copycat') or char.get('engine_deck') or char.get('randomized'))
+   alternate_rules.start(r,rules,alternate_rules.vault(storage.profile(),g.BY_ID) if carries else (),carries)
+   r['legacy_carries']=carries
   return r
  def opponent_deck(round_index,rng=random,opponent=None,tutorial_variant=0,loop=0):
   # Round 0 is tier 0: the weak tutorial pool, always stupid easy.
@@ -604,7 +612,7 @@ def install(g):
   # CPU Stats (user, 2026-11-24): the tier of the deck this CPU plays, for the anonymous per-opponent win/loss counts
   # (global-stats.js recordCpuResult): 0 the opening starter deck, 1-3 the run tiers, 4 any later loop. Left out for
   # duels that don't count: Tag, easy runs, the shopkeeper's secret, Fallen Collectors and the loop challenge.
-  if not (fallen or run.get('encore_active') or run.get('secret_challenge') or easy_mode.active(run) or run.get('history_mode')=='tag'):
+  if not (fallen or run.get('encore_active') or run.get('secret_challenge') or easy_mode.active(run) or alternate_rules.active(run) or run.get('history_mode')=='tag'):
    request['cpu_tier']=4 if run.get('loop') else 0 if deck_round(run)==0 else min(3,deck_round(run)//3+1)
   from feedback_update import opponent_relic
   run['opponent_relic']=opponent_relic(dict(run,opponent_cards=request['enemy_deck']))
@@ -769,6 +777,9 @@ def install(g):
    p['shadow_betting_unlocked']=True;run.setdefault('content_unlocks_earned',[]).append(achievement_model.SHADOW_BETTING)
   notices=[dict(id=x['id'],name=x['name'],reward=x['reward']) for x in achievement_model.entries(p) if x['done'] and x['id'] not in previous and not x['id'].startswith('sleeve:')]
   p.setdefault('achievement_notices',[]).extend(notices)
+  # Alternate Rules runs earn progress like Normal runs; Legacy also fills its vault when the run ends
+  # (alternate_rules.py).
+  if run.get('stage') in ('gameover','complete'):alternate_rules.save_vault(run,p,g.limit_identity)
   storage.write(storage.ROOT/'profile.json',p)
  def unlock_rule(i):
   rule=PROGRESSION['unlocks'][str(i)]
@@ -785,7 +796,12 @@ def install(g):
   duel_number=run['round']+1
   duel_opponent=run.get('duel',{}).get('opponent',run['opponent'])
   boss=duel_number%BOSS_EVERY==0
+  # The last duel's Best of 3 notice and loss text belong to that duel only (alternate_rules.py).
+  if run.pop('last_match',None):run.pop('loss',None)
+  lp_before=int(run.get('lp',0))
   run['lp']=max(0,int(result['lp']));won=result['winner']==0 and run['lp']>0
+  # Best of 3 (alternate_rules.py): True while this duel leaves the match undecided.
+  match_left=alternate_rules.score_duel(run,won,lp_before)
   # Solo duels report the save itself (passives.py hint 900000001). Only Tag duels, whose relic scripts carry no
   # such signal, still treat a win at 1,000 LP or less as the save; a plain low-LP win must not spend it.
   saved=any(e.get('kind')=='relic_used' and e.get('relic')=='phoenix_rebirth' for e in result.get('events',[]))
@@ -811,6 +827,18 @@ def install(g):
    if bonus:run['last_rewards']['Ancient Treasure']=bonus;run['last_gold']=bonus;run['gold']+=bonus
    bonus=variant_relics.coins(run,result.get('events',[]))
    if bonus:run['last_rewards']['Fusion Dividend']=bonus;run['last_gold']+=bonus;run['gold']+=bonus
+   # Best of 3 (alternate_rules.py): a first lost duel sends the run back to the shop for the next duel of the match.
+   if match_left:
+    alternate_rules.continue_match(run)
+    # The first duel starts from the draft, so the shop may not be stocked yet.
+    if not run.get('shop'):restock(run,rng)
+  elif match_left:
+   # Best of 3 (alternate_rules.py): a won duel that does not decide the match pays its coins only; the other
+   # rewards come with the duel that wins the match.
+   run['last_rewards'],gold=rewards(run,result.get('events',[]),int(result.get('reason',0) or 0));run['last_gold']=gold;run['gold']+=gold
+   alternate_rules.continue_match(run)
+   if not run.get('shop'):restock(run,rng)
+   update_profile(run,True)
   else:
    defeated_deck=run['duel'].get('enemy_deck') or opponent_deck(deck_round(run),rng,run['opponent'],run.get('tutorial_variants',{}).get(str(run['opponent']),0),loop=run.get('loop',0))
    defeated_deck=[] if copies_deck(run) else [cid for cid in defeated_deck if cid not in custom_cards.IDS]
@@ -891,7 +919,7 @@ def install(g):
    relic_fusions.fuse(run)
   stats=run.setdefault('stats', {})
   stats['coins_earned']=stats.get('coins_earned',0)+run['last_gold']
-  if boss and won:stats['bosses_defeated']=stats.get('bosses_defeated',0)+1
+  if boss and won and not match_left:stats['bosses_defeated']=stats.get('bosses_defeated',0)+1
   # Flawless needs a full record, so only runs counted from their first duel get this stat.
   if not run.get('timeline'):stats.setdefault('damage_taken',0)
   for event in result.get('events',[]):
@@ -917,7 +945,7 @@ def install(g):
   run['last_healing']={'before':int(result.get('lp',0)),'after':run['lp']}
   run['history'].append(result)
   if not won:update_profile(run)
-  if won and boss and run['stage']=='shop':
+  if won and boss and run['stage']=='shop' and not match_left:
    cursed_relics.create_offer(run,rng)
    if cursed_relics.pending(run):run['shop']=[]
    else:restock(run,rng);mod_hooks.relic_moment(run,'shop_opened',rng)

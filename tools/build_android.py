@@ -45,6 +45,7 @@ def sync():
  shared.extend(['mod_deck_rules.py','mod_unlocks.py','mod_shop.py'])  # mod deck rules, unlocks tied to achievements, pack/relic shop fields (2026-12-09)
  shared.extend(['mod_modes.py'])  # modes.json: Easy / Endless tuning and new modes (2026-12-09)
  shared.append('mod_shop_items.py')  # shop.json: mods' shop items, price changes and shop hooks (2026-12-10)
+ shared.append('alternate_rules.py')
  files={name:(ROOT/name).read_text(encoding='utf8') for name in shared}
  files['mobile_backend.py']=(A/'mobile_backend.py').read_text(encoding='utf8')
  # data/cards.json is not read by the game: campaign_expansion loads the pool from data/era-cards.json.
