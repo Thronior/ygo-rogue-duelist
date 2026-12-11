@@ -43,7 +43,8 @@ FAMILY_BASE,FAMILY_PER_CARD,FAMILY_CAP=.25,1.0,10.0
 FUSED_STOCK={'harpie_nest':'harpie_feather','zaloog_hideout':'scorpion_emblem','amazoness_village':'amazoness_standard',
  'necrovalley_throne':'necrovalley_tablet','fusion_gate':'fusion_chamber','union_buster':'union_dock',
  'guardians_armory':'guardian_arsenal','terrorking_magnus':'archfiend_contract','toon_kingdom':'toon_world','final_message':'destiny_hourglass',
- 'ocean_dominion':'ocean_relic'}  # Ocean Dominion (user, 2026-11-29): Umi cards weigh more, not said in its text
+ 'ocean_dominion':'ocean_relic',
+ 'oblivion_fusion_destruction':'fusion_chamber','thousand_hand_rite':'ritual_dagger'}  # Dec 9/11 fused relics follow the Nov 22 rule; Ocean Dominion (user, 2026-11-29): Umi cards weigh more, not said in its text
 FUSED_STOCK_BOOST,FUSED_STOCK_CAP=4.0,30.0
 def is_archfiend(c):return 'archfiend' in c['name'].lower() or _setcode(c,0x45)
 def fused_stock_test(run):

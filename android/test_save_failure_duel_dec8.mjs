@@ -20,7 +20,7 @@ function duel(){
   turn:1,state:{run:{duel:{id:'duel-1'}},profile:{}},lesson:null,sandbox:null,tagUI:null,screen:'duel',duelEnding:false,
   // The Windows launcher's bridge: a store that times out (rejects) or reports a failed write.
   window:{ShadowNative:{}},ShadowNative:{store:async data=>{if(ctx.failNext>0){ctx.failNext--;throw Error('Local save timed out')}ctx.writes.push(data);return true}},
-  modSave:{active:()=>false},storeWithRoom(){},localStorage:{},noteLocalSave(){},uploadAllowed:()=>false,deviceBackup:{queue(){},saveNow(){}},
+  modSave:{active:()=>false},storageWatch:{check(){}},storeWithRoom(){},localStorage:{},noteLocalSave(){},uploadAllowed:()=>false,deviceBackup:{queue(){},saveNow(){}},
   runPlayId:()=>null,pendingRunSeconds:()=>0,clearRunSeconds(){},applyCommandUpdate:s=>s,syncRandomCards:async()=>false,fetchRandomCards(){},drawInBackground(){},warmLocalizedCards(){},
   announceSleeves(){},noteModCommand(){},loadActiveFavourites(){},noteDeviceSyncChange(){},recordStat(){},resetDraftFilters(){},recordCpuResult(){},recordRunResult(){},
   inspectionPaused:()=>false,clearTimeout(){},removeActions(){},clearAnsweredPrompt(){},ensureFusionCue(){},encode:x=>x,phaseCheckpoint:()=>null,isCardWin:()=>false,
