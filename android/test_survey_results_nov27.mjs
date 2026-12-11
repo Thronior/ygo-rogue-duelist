@@ -2,6 +2,7 @@
 // survey-results.js, survey-results.json (tools/survey_results_snapshot.py), multiplayer/global-stats/wrangler.jsonc.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { looseCode } from './source-text.mjs';
 import { playlists } from './web/music-config.js';
 import {
   ROUNDS,
@@ -29,7 +30,7 @@ assert.ok(
 
 // The snapshot: multiple-choice tallies only, no wishes, IDs or times; the popup's count matches it.
 assert.equal(data.survey, '10k-2026');
-assert.equal(Number(/SURVEY_PLAYERS=(\d+)/.exec(survey)[1]), data.players);
+assert.equal(Number(/SURVEY_PLAYERS\s*=\s*(\d+)/.exec(survey)[1]), data.players);
 assert.ok(!/wish|response_id|received_utc/.test(read('./web/survey-results.json')));
 for (const r of ROUNDS) {
   const q = data.questions[r.id];
@@ -121,8 +122,11 @@ assert.ok(one[2] >= 240 && one[0] <= 120, `1 player should be bright blue, got $
 for (let i = 1; i < 25; i++) assert.ok(rgb(placeColor(i + 1))[2] <= rgb(placeColor(i))[2]);
 assert.ok(read('./web/survey-map.json').length < 200_000, 'map stays small');
 // The quiz plays Dark Magician Girl's Legendary summon music.
-assert.match(read('./web/legendary-summon.js'), /hearts\?'summon-cute'/);
-assert.match(read('./web/legendary-summon.js'), /38033121:\{name:'Dark Magician Girl'[^}]*hearts:true/);
+assert.match(read('./web/legendary-summon.js'), looseCode("hearts?'summon-cute'"));
+assert.match(
+  read('./web/legendary-summon.js'),
+  new RegExp(looseCode("38033121:{name:'Dark Magician Girl'").source + '[^}]*' + looseCode('hearts:true').source)
+);
 assert.equal(QUIZ_MUSIC, 'summon-cute');
 assert.ok(playlists[QUIZ_MUSIC]?.length);
 for (const id of playlists[QUIZ_MUSIC])

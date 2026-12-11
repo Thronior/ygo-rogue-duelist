@@ -233,27 +233,33 @@ local real_sel
 --card was flipped.
 R.Event={
 	quick={code=EVENT_FREE_CHAIN,quick=true},
+	--A Quick Effect in any phase except Main Phase 2 and the End Phase.
 	shabti_window={code=EVENT_FREE_CHAIN,quick=true,con=function(e)
 		local phase=Duel.GetCurrentPhase()
 		return phase~=PHASE_MAIN2 and phase~=PHASE_END
 	end},
 	summoned={single=true,code=EVENT_SUMMON_SUCCESS,delay=true},
+	--Only when this card was Fusion or Ritual Summoned.
 	special_summoned={single=true,code=EVENT_SPSUMMON_SUCCESS,delay=true,
 		con=function(e) local c=e:GetHandler() return c:IsFusionSummoned() or c:IsRitualSummoned() end},
 	flip={single=true,flip=true,code=EVENT_FLIP,delay=true},
 	flip_mandatory={single=true,flip=true,code=EVENT_FLIP,delay=true,forced=true},
 	flip_summoned={single=true,code=EVENT_FLIP_SUMMON_SUCCESS,delay=true,forced=true},
+	--once with no_turn_reset: once while this card stays face-up, not once per turn.
 	control_changed={single=true,code=EVENT_CONTROL_CHANGED,once=true,no_turn_reset=true},
 	equipped_to_this={single=true,code=EVENT_EQUIP,forced=true,
 		con=function(e,tp,eg) return eg and eg:IsExists(function(ec,c) return ec:GetEquipTarget()==c end,1,nil,e:GetHandler()) end},
 	damage_to_controller={code=EVENT_DAMAGE,damage_step=true,
 		con=function(e,tp,eg,ep) return ep==tp end},
+	--Chaining to an activated effect that would inflict damage to you (its DAMAGE operation info). Effects of
+	--Spells/Traps already on the field, which are not card activations, do not count.
 	effect_damage_to_you={code=EVENT_CHAINING,damage_step=true,
 		con=function(e,tp,eg,ep,ev,re)
 			if not re or (re:IsSpellTrapEffect() and not re:IsHasType(EFFECT_TYPE_ACTIVATE)) then return false end
 			local ex,_,_,player=Duel.GetOperationInfo(ev,CATEGORY_DAMAGE)
 			return ex and (player==tp or player==PLAYER_ALL)
 		end},
+	--As above, or an LP gain that EFFECT_REVERSE_RECOVER turns into damage. Also needs the opponent to hold a card.
 	damage_or_reversed_recover_to_you={code=EVENT_CHAINING,damage_step=true,
 		con=function(e,tp,eg,ep,ev,re,r,rp)
 			if not re or (re:IsSpellTrapEffect() and not re:IsHasType(EFFECT_TYPE_ACTIVATE)) then return false end
@@ -329,6 +335,7 @@ R.Event={
 			return c:IsLocation(LOCATION_GRAVE) and c:IsReason(REASON_BATTLE)
 				and Duel.IsExistingMatchingCard(Card.IsMonster,tp,0,LOCATION_HAND,1,nil)
 		end},
+	--Keeps the player who destroyed this card in the effect's label.
 	battle_destroyed_faceup={single=true,code=EVENT_BATTLE_DESTROYED,forced=true,
 		con=function(e)
 			local c=e:GetHandler()
@@ -338,10 +345,12 @@ R.Event={
 			end
 			return false
 		end},
+	--SUMMON_TYPE_SPECIAL+1: Special Summoned by its own procedure from the hand (R.Rule.gilasaurus_ss_proc, value 1).
 	gilasaurus_procedure_summoned={single=true,code=EVENT_SPSUMMON_SUCCESS,forced=true,
 		con=function(e) return e:GetHandler():GetSummonType()==SUMMON_TYPE_SPECIAL+1 end},
 	flipped_then_sent_gy={single=true,code=EVENT_TO_GRAVE,forced=true,track_flipped=true,
 		con=function(e) return e:GetLabel()>0 end},
+	--p.from: hand, field or anywhere.
 	sent_to_gy={build=function(p)
 		return {single=true,code=EVENT_TO_GRAVE,delay=true,forced=p.mandatory,damage_step=p.damage_step,
 			con=function(e,tp)
@@ -355,6 +364,7 @@ R.Event={
 				return true
 			end}
 	end},
+	--p.methods: the Summons that trigger it (normal, flip, special; all three when left out), one event code each.
 	summon_trigger={build=function(p)
 		local event_codes={normal=EVENT_SUMMON_SUCCESS,flip=EVENT_FLIP_SUMMON_SUCCESS,special=EVENT_SPSUMMON_SUCCESS}
 		local codes={}
@@ -371,6 +381,7 @@ R.Event={
 			return (r&REASON_EFFECT)~=0 and c:IsPreviousLocation(LOCATION_DECK)
 				and c:GetPreviousControler()==tp
 		end},
+	--Tributed for a Tribute Summon (REASON_SUMMON).
 	zolga_tribute_release={single=true,code=EVENT_RELEASE,delay=true,forced=true,
 		con=function(e) return e:GetHandler():IsReason(REASON_SUMMON) end},
 	banished_faceup={single=true,code=EVENT_REMOVE,delay=true,
@@ -399,12 +410,14 @@ R.Event={
 			local attacker=Duel.GetAttacker()
 			return Duel.GetAttackTarget()==c and attacker and attacker:IsControler(1-tp)
 		end},
+	--A monster attacked this card and was not destroyed by that battle.
 	kelbek_battled={single=true,code=EVENT_BATTLED,forced=true,
 		con=function(e)
 			local c=e:GetHandler()
 			local attacker=Duel.GetAttacker()
 			return Duel.GetAttackTarget()==c and attacker and not attacker:IsStatus(STATUS_BATTLE_DESTROYED)
 		end},
+	--This card destroyed by battle a monster that was in Defense Position, and that monster went to the GY.
 	shinato_destroyed_defense={single=true,code=EVENT_BATTLE_DESTROYING,forced=true,
 		con=function(e)
 			local c=e:GetHandler()
@@ -471,6 +484,7 @@ R.Event={
 			local c=e:GetHandler()
 			return c:IsPreviousPosition(POS_FACEUP) and c:IsPreviousLocation(LOCATION_ONFIELD)
 		end},
+	--This card was Tributed (REASON_SUMMON) for the Tribute Summon of a face-up Fiend.
 	skull_knight_fiend_tribute_material={single=true,forced=true,code=EVENT_BE_MATERIAL,
 		con=function(e,tp,eg,ep,ev,re,r,rp)
 			if r~=REASON_SUMMON then return false end
@@ -507,6 +521,7 @@ R.Event={
 			local attacker=Duel.GetAttacker()
 			return Duel.GetAttackTarget()==c and attacker~=nil and not attacker:IsStatus(STATUS_BATTLE_DESTROYED)
 		end},
+	--At the end of the Damage Step: this card was attacked in Defense Position by a monster whose ATK is below its DEF.
 	attacked_by_weaker={single=true,code=EVENT_DAMAGE_STEP_END,forced=true,
 		con=function(e)
 			local c=e:GetHandler()
@@ -584,12 +599,14 @@ R.Event={
 		local c=e:GetHandler()
 		return c:IsLocation(LOCATION_GRAVE) and c:IsPreviousLocation(LOCATION_ONFIELD) and c:IsReason(REASON_DESTROY) and not c:IsReason(REASON_BATTLE)
 	end},
+	--aux.bdocon: EDOPro's standard check that this card destroyed an opponent's monster by battle.
 	battle_destroying={single=true,code=EVENT_BATTLE_DESTROYING,con=function(...) return aux.bdocon(...) end},
 	battle_destroying_mandatory={single=true,code=EVENT_BATTLE_DESTROYING,forced=true,con=function(...) return aux.bdocon(...) end},
 	sangan_sent_field_gy={single=true,code=EVENT_TO_GRAVE,forced=true,delay=true,
 		con=function(e) return e:GetHandler():IsPreviousLocation(LOCATION_ONFIELD) end},
 	gravekeeper_attacks_necrovalley={single=true,code=EVENT_ATTACK_ANNOUNCE,
 		con=function() return Duel.IsEnvironment(CARD_NECROVALLEY) end},
+	--Sent to the GY by an opponent's card effect during the opponent's turn.
 	neko_mane_sent_opp_effect={single=true,code=EVENT_TO_GRAVE,forced=true,con=function(e,tp)
 		local c=e:GetHandler()
 		return Duel.IsTurnPlayer(1-tp) and c:IsPreviousControler(tp)
@@ -626,6 +643,8 @@ R.Event={
 		end},
 	standby_mandatory={code=EVENT_PHASE+PHASE_STANDBY,once=true,forced=true,
 		con=function(e,tp) return Duel.IsTurnPlayer(tp) end},
+	--A Spell (or, with p.card_type 'trap', a Trap) Card is activated and can be negated. p.side 'opp': only the
+	--opponent's; p.battle_phase: only in the Battle Phase; p.stype 'equip': only Equip Spells.
 	activate_type_any={build=function(p)
 		local typ=p.card_type=='trap' and TYPE_TRAP or TYPE_SPELL
 		return {code=EVENT_CHAINING,quick=true,con=function(e,tp,eg,ep,ev,re,r,rp)
@@ -660,6 +679,7 @@ R.Event={
 		return (r&(REASON_DESTROY|REASON_EFFECT))==(REASON_DESTROY|REASON_EFFECT)
 			and e:GetHandler():GetEquipTarget()~=nil
 	end},
+	--An effect that targets a player and whose only operation is drawing 1 or more cards.
 	draw_effect_player_target={code=EVENT_CHAINING,quick=true,con=function(e,tp,eg,ep,ev,re)
 		if not re or not re:IsHasProperty(EFFECT_FLAG_PLAYER_TARGET) or Duel.GetOperationCount(ev)~=1 then return false end
 		local ex,cg,cc,cp,cv=Duel.GetOperationInfo(ev,CATEGORY_DRAW)
@@ -673,6 +693,8 @@ R.Event={
 	opp_spell_activate={code=EVENT_CHAINING,quick=true,con=function(e,tp,eg,ep,ev,re,r,rp)
 		return rp==1-tp and re and re:IsHasType(EFFECT_TYPE_ACTIVATE) and re:IsActiveType(TYPE_SPELL)
 	end},
+	--An opponent's Spell activation that targets exactly 1 monster; the chain link goes in the label, the target in the
+	--label object.
 	fairy_hand_mirror_window={code=EVENT_CHAINING,quick=true,con=function(e,tp,eg,ep,ev,re,r,rp)
 		if rp==tp or not re or not re:IsHasType(EFFECT_TYPE_ACTIVATE) or not re:IsSpellEffect()
 			or not re:IsHasProperty(EFFECT_FLAG_CARD_TARGET) then return false end
@@ -691,12 +713,15 @@ R.Event={
 		local c=e:GetHandler()
 		return not eg:IsContains(c) and eg:IsExists(function(tc) return tc:IsFaceup() and tc:IsRace(RACE_ZOMBIE) end,1,nil)
 	end},
+	--Before damage calculation of an opponent's attack on this card, once while it stays face-up (no_turn_reset).
 	kazejin_attacked={code=EVENT_PRE_DAMAGE_CALCULATE,quick=true,once=true,no_turn_reset=true,con=function(e,tp)
 		return Duel.IsTurnPlayer(1-tp) and Duel.GetAttackTarget()==e:GetHandler()
 	end},
 	monster_battle_destroyed_to_gy={code=EVENT_BATTLE_DESTROYED,con=function(e,tp,eg)
 		return eg and eg:IsExists(function(tc) return tc:IsLocation(LOCATION_GRAVE) and tc:IsControler(tp) end,1,nil)
 	end},
+	--A face-up Amazoness monster of yours becomes a target; needs a free Monster Zone unless that monster is in a Main
+	--Monster Zone (sequence below 5).
 	amazoness_becomes_target={code=EVENT_BECOME_TARGET,con=function(e,tp,eg)
 		local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
 		return ft>-1 and eg:IsExists(function(tc)
@@ -704,6 +729,7 @@ R.Event={
 				and (ft>0 or tc:GetSequence()<5)
 		end,1,nil)
 	end},
+	--Damage Step before damage calculation, while a face-up monster of yours is being attacked.
 	covering_fire_window={code=EVENT_FREE_CHAIN,quick=true,damage_step=true,con=function(e,tp)
 		local bc=Duel.GetAttackTarget()
 		return Duel.IsPhase(PHASE_DAMAGE) and not Duel.IsDamageCalculated() and bc and bc:IsControler(tp) and bc:IsFaceup()
@@ -712,6 +738,8 @@ R.Event={
 		local c=e:GetHandler()
 		return c:GetFlagEffect(c:GetOriginalCode())==0 and (Duel.GetAttacker()==c or Duel.GetAttackTarget()==c)
 	end},
+	--Damage Step before damage calculation while your face-up Fiend battles a face-up monster; that other monster goes
+	--in the label object.
 	bark_damage_window={code=EVENT_FREE_CHAIN,quick=true,damage_step=true,con=function(e,tp)
 		local a=Duel.GetAttacker()
 		local d=Duel.GetAttackTarget()
@@ -729,16 +757,20 @@ R.Event={
 	opp_spell_activation_negatable={code=EVENT_CHAINING,quick=true,con=function(e,tp,eg,ep,ev,re,r,rp)
 		return rp~=tp and re and re:IsSpellEffect() and re:IsHasType(EFFECT_TYPE_ACTIVATE) and Duel.IsChainNegatable(ev)
 	end},
+	--Before damage calculation: your face-up Defense Position monster is attacked by a monster whose ATK is below its DEF.
 	cross_counter_window={code=EVENT_PRE_DAMAGE_CALCULATE,damage_step=true,con=function(e,tp)
 		local bc=Duel.GetAttackTarget()
 		local ac=Duel.GetAttacker()
 		return bc and bc:IsPosition(POS_FACEUP_DEFENSE) and bc:IsControler(tp) and ac and ac:GetAttack()<bc:GetDefense()
 	end},
+	--An opponent's monster effect or card activation whose DESTROY operation info includes a monster on the field
+	--(EDOPro's usual count+matching-#group>0 test).
 	opp_effect_would_destroy_monster={code=EVENT_CHAINING,quick=true,damage_step=true,con=function(e,tp,eg,ep,ev,re,r,rp)
 		if tp==ep or not Duel.IsChainNegatable(ev) or not re or (not re:IsMonsterEffect() and not re:IsHasType(EFFECT_TYPE_ACTIVATE)) then return false end
 		local ex,tg,tc=Duel.GetOperationInfo(ev,CATEGORY_DESTROY)
 		return ex and tg~=nil and tc+tg:FilterCount(function(c) return c:IsOnField() and c:IsMonster() end,nil)-#tg>0
 	end},
+	--The same test for an opponent's Spell activation that would destroy a Spell/Trap on the field.
 	opp_spell_would_destroy_st={code=EVENT_CHAINING,quick=true,con=function(e,tp,eg,ep,ev,re,r,rp)
 		if tp==ep or not Duel.IsChainNegatable(ev) or not re or not re:IsSpellEffect()
 			or not re:IsHasType(EFFECT_TYPE_ACTIVATE) then return false end
@@ -757,6 +789,7 @@ R.Event={
 		return rp==1-tp and re and re:IsMonsterEffect() and Duel.IsChainNegatable(ev)
 	end},
 	opp_normal_summon={code=EVENT_SUMMON_SUCCESS,con=function(e,tp,eg,ep) return ep~=tp end},
+	--The opponent's normal draw in the Draw Phase (REASON_RULE), not a draw by an effect.
 	opp_normal_draw={code=EVENT_DRAW,con=function(e,tp,eg,ep,ev,re,r) return ep~=tp and (r&REASON_RULE)~=0 end},
 	opp_trap_activation={code=EVENT_CHAINING,quick=true,damage_step=true,
 		con=function(e,tp,eg,ep,ev,re,r,rp)
@@ -770,6 +803,8 @@ R.Event={
 			return exists and (player==ep or player==PLAYER_ALL)
 		end},
 	opp_flip_summon={code=EVENT_FLIP_SUMMON_SUCCESS,con=function(e,tp,eg,ep) return ep~=tp end},
+	--A monster the selector names is Summoned (p.methods: normal, flip, special). p.side 'opp': only the opponent's
+	--Summons; p.exclude_self: not this card.
 	summon_event={build=function(p)
 		local event_codes={normal=EVENT_SUMMON_SUCCESS,flip=EVENT_FLIP_SUMMON_SUCCESS,special=EVENT_SPSUMMON_SUCCESS}
 		local codes={}
@@ -784,6 +819,7 @@ R.Event={
 				return eg:IsExists(real_sel,1,nil,p)
 			end}
 	end},
+	--You Tribute Summon or Set a monster by Tributing 2 or more monsters (materials that were monsters on the field).
 	tribute_summon_2plus={build=function(p)
 		return {code=EVENT_SUMMON_SUCCESS,codes={EVENT_SUMMON_SUCCESS,EVENT_MSET},delay=true,forced=true,
 			con=function(e,tp,eg,ep)
@@ -796,10 +832,13 @@ R.Event={
 	end},
 	activate_any={code=EVENT_CHAINING,quick=true,
 		con=function(e,tp,eg,ep,ev,re) return re and re:IsHasType(EFFECT_TYPE_ACTIVATE) and Duel.IsChainNegatable(ev) end},
+	--A monster is about to be Summoned (EVENT_SUMMON/FLIP_SUMMON/SPSUMMON come before the Summon succeeds), outside a
+	--chain: the window where a Summon can be negated.
 	summon_try_any={build=function(p)
 		return {code=EVENT_SUMMON,codes={EVENT_SUMMON,EVENT_FLIP_SUMMON,EVENT_SPSUMMON},
 			con=function() return Duel.GetCurrentChain(true)==0 end}
 	end},
+	--Same window, while a face-up monster of the same Type as the one being Summoned is on the field.
 	summon_same_race={build=function(p)
 		return {code=EVENT_SUMMON,codes={EVENT_SUMMON,EVENT_FLIP_SUMMON,EVENT_SPSUMMON},
 			con=function(e,tp,eg)
@@ -841,21 +880,25 @@ R.Event={
 			local tc=tg and tg:GetFirst()
 			return tg and #tg==1 and tc and tc:IsLocation(LOCATION_MZONE) and tc:IsFaceup() and tc:IsRace(RACE_ZOMBIE) and Duel.IsChainNegatable(ev)
 		end},
+	--Aliases of summon_event under other block keys.
 	summon_event_cont={build=function(p) return R.Event.summon_event.build(p) end},
 	summon_event_cont_monster={build=function(p) return R.Event.summon_event.build(p) end},
 	normal_or_special_summoned={single=true,code=EVENT_SUMMON_SUCCESS,code2=EVENT_SPSUMMON_SUCCESS,delay=true},
 	summon_event_cont_spell={build=function(p) return R.Event.summon_event.build(p) end},
+	--trap_code2: as a Trap it also answers the opponent's Special Summons.
 	opp_summon={code=EVENT_SUMMON_SUCCESS,trap_code2=EVENT_SPSUMMON_SUCCESS,delay=true,
 		con=function(e,tp,eg) return eg:IsExists(Card.IsSummonPlayer,1,nil,1-tp) end},
 	opp_activate={code=EVENT_CHAINING,quick=true,con=function(e,tp,eg,ep,ev,re,r,rp) return rp==1-tp and Duel.IsChainNegatable(ev) end},
 	opp_activate_st={code=EVENT_CHAINING,quick=true,
 		con=function(e,tp,eg,ep,ev,re,r,rp) return rp==1-tp and re:IsHasType(EFFECT_TYPE_ACTIVATE) and Duel.IsChainNegatable(ev) end},
+	--The opponent activates a card whose code is in p.codes, and that activation's effect can be negated.
 	opp_activates_named={build=function(p) return {code=EVENT_CHAINING,quick=true,
 		con=function(e,tp,eg,ep,ev,re,r,rp)
 			return rp==1-tp and re and re:IsHasType(EFFECT_TYPE_ACTIVATE)
 				and re:GetHandler():IsCode(table.unpack(p.codes)) and Duel.IsChainDisablable(ev)
 		end}
 	end},
+	--A card of type p.active (field, continuous_spell or continuous_trap) is activated.
 	continuous_type_activated={build=function(p) return {code=EVENT_CHAINING,quick=true,
 		con=function(e,tp,eg,ep,ev,re)
 			local active={field=TYPE_FIELD,continuous_spell=TYPE_CONTINUOUS+TYPE_SPELL,
@@ -863,6 +906,8 @@ R.Event={
 			return re and re:IsHasType(EFFECT_TYPE_ACTIVATE) and re:GetActiveType()==active[p.active]
 		end}
 	end},
+	--You would take 2000 or more battle damage. SR_BATTLE_SCALE[tp] is the run's battle damage multiplier from relics
+	--and curses (passives.py writes it), so the check matches the damage actually taken, like Nutrient Z (29389368).
 	battle_damage_2000_plus={code=EVENT_PRE_DAMAGE_CALCULATE,con=function(e,tp)
 		local scale=(SR_BATTLE_SCALE or {})[tp] or 1
 		return math.floor(Duel.GetBattleDamage(tp)*scale)>=2000
@@ -951,8 +996,11 @@ R.Event={
 R.Cost={
 	discard={check=function(e,tp,p) return Duel.IsExistingMatchingCard(Card.IsDiscardable,tp,LOCATION_HAND,0,p.n,e:GetHandler()) end,
 		pay=function(e,tp,p) Duel.DiscardHand(tp,Card.IsDiscardable,p.n,p.n,REASON_COST+REASON_DISCARD,e:GetHandler()) end},
+	--Discard 1 card, or nothing while an effect waives discard costs for you (EFFECT_DISCARD_COST_CHANGE).
 	discard_cost_change={check=function(e,tp) return Duel.IsPlayerAffectedByEffect(tp,EFFECT_DISCARD_COST_CHANGE) or Duel.IsExistingMatchingCard(Card.IsDiscardable,tp,LOCATION_HAND,0,1,e:GetHandler()) end,
 		pay=function(e,tp) if not Duel.IsPlayerAffectedByEffect(tp,EFFECT_DISCARD_COST_CHANGE) then Duel.DiscardHand(tp,Card.IsDiscardable,1,1,REASON_COST+REASON_DISCARD) end end},
+	--Pay half your LP. Only if you have not Summoned this turn, and you cannot Summon for the rest of the turn except
+	--by this card. EFFECT_FLAG_OATH: the lock is part of the cost and stays even if the effect is negated.
 	dark_curtain_cost={check=function(e,tp)
 		return Duel.GetLP(tp)>1 and Duel.GetActivityCount(tp,ACTIVITY_SUMMON)==0
 			and Duel.GetActivityCount(tp,ACTIVITY_FLIPSUMMON)==0 and Duel.GetActivityCount(tp,ACTIVITY_SPSUMMON)==0
@@ -972,6 +1020,7 @@ R.Cost={
 			Duel.RegisterEffect(e2,tp)
 		end
 	end},
+	--The same Summon lock without LP: no Summons this turn before or after, except by this effect.
 	stray_lambs_lock={check=function(e,tp)
 		return Duel.GetActivityCount(tp,ACTIVITY_SUMMON)==0 and Duel.GetActivityCount(tp,ACTIVITY_FLIPSUMMON)==0
 			and Duel.GetActivityCount(tp,ACTIVITY_SPSUMMON)==0
@@ -992,6 +1041,8 @@ R.Cost={
 		pay=function(e,tp,p) Duel.Release(e:GetHandler(),REASON_COST) end},
 	tribute_other={check=function(e,tp,p) return Duel.CheckReleaseGroupCost(tp,aux.TRUE,1,false,nil,e:GetHandler()) end,
 		pay=function(e,tp,p) local g=Duel.SelectReleaseGroupCost(tp,aux.TRUE,1,1,false,nil,e:GetHandler()) Duel.Release(g,REASON_COST) end},
+	--Tribute 1 monster whose Level equals that of a Fusion Monster you could Special Summon from the Extra Deck; the
+	--Level goes in the label.
 	tribute_level_for_fusion={check=function(e,tp)
 		local f=function(c)
 			local lv=c:GetLevel()
@@ -1030,10 +1081,12 @@ R.Cost={
 		local g=Duel.SelectMatchingCard(tp,f,tp,LOCATION_GRAVE,0,2,2,nil)
 		Duel.Remove(g,POS_FACEUP,REASON_COST)
 	end},
+	--Remove 2 Spell Counters from anywhere on your side of the field.
 	miracle_restoring_remove_counters={check=function(e,tp)
 		return Duel.IsCanRemoveCounter(tp,1,0,COUNTER_SPELL,2,REASON_COST)
 	end,
 		pay=function(e,tp) Duel.RemoveCounter(tp,1,0,COUNTER_SPELL,2,REASON_COST) end},
+	--Discard your whole hand (at least 1 card, and every card must be discardable).
 	rope_of_life_discard={check=function(e,tp)
 		local g=Duel.GetFieldGroup(tp,LOCATION_HAND,0)
 		g:RemoveCard(e:GetHandler())
@@ -1044,6 +1097,7 @@ R.Cost={
 			g:RemoveCard(e:GetHandler())
 			Duel.SendtoGrave(g,REASON_COST|REASON_DISCARD)
 		end},
+	--Banish 1 to 3 monsters from your GY; how many goes in the label.
 	bazoo_banish_gy={check=function(e,tp)
 		return Duel.IsExistingMatchingCard(function(tc) return tc:IsMonster() and tc:IsAbleToRemoveAsCost() end,tp,LOCATION_GRAVE,0,1,e:GetHandler())
 	end,
@@ -1054,6 +1108,7 @@ R.Cost={
 			Duel.Remove(g,POS_FACEUP,REASON_COST)
 			e:SetLabel(#g)
 		end},
+	--Discard 1 Spell (nothing while EFFECT_DISCARD_COST_CHANGE waives discard costs).
 	cursed_seal_discard_spell={check=function(e,tp)
 		return Duel.IsPlayerAffectedByEffect(tp,EFFECT_DISCARD_COST_CHANGE)
 			or Duel.IsExistingMatchingCard(function(tc) return tc:IsSpell() and tc:IsDiscardable() end,tp,LOCATION_HAND,0,1,nil)
@@ -1063,12 +1118,15 @@ R.Cost={
 			local f=function(tc) return tc:IsSpell() and tc:IsDiscardable() end
 			Duel.DiscardHand(tp,f,1,1,REASON_COST|REASON_DISCARD,nil)
 		end},
+	--Pay 2000 LP. The flag with the card's own code (reset after damage calculation) keeps injection_lily_battle_window
+	--to one use per battle.
 	injection_lily_pay={check=function(e,tp) return Duel.CheckLPCost(tp,2000) end,
 		pay=function(e,tp)
 			Duel.PayLPCost(tp,2000)
 			local c=e:GetHandler()
 			c:RegisterFlagEffect(c:GetOriginalCode(),RESET_PHASE|PHASE_DAMAGE_CAL,0,1)
 		end},
+	--Banish p.n (default 2) random cards from your hand.
 	banish_hand_random={check=function(e,tp,p)
 		return Duel.IsExistingMatchingCard(Card.IsAbleToRemoveAsCost,tp,LOCATION_HAND,0,p.n or 2,e:GetHandler())
 	end,
@@ -1085,6 +1143,7 @@ R.Cost={
 		pay=function(e,tp,p) Duel.SendtoGrave(e:GetHandler(),REASON_COST) end},
 	send_self_mzone={check=function(e,tp,p) return e:GetHandler():IsAbleToGraveAsCost() end,
 		pay=function(e,tp,p) Duel.SendtoGrave(e:GetHandler(),REASON_COST) end},
+	--DisableShuffleCheck: taking the top cards does not shuffle the Deck.
 	banish_top_deck={check=function(e,tp,p)
 		return Duel.GetFieldGroupCount(tp,LOCATION_DECK,0)>=p.n
 			and Duel.IsExistingMatchingCard(Card.IsAbleToRemoveAsCost,tp,LOCATION_DECK,0,p.n,nil)
@@ -1093,6 +1152,8 @@ R.Cost={
 			Duel.DisableShuffleCheck()
 			Duel.Remove(Duel.GetDecktopGroup(tp,p.n),POS_FACEUP,REASON_COST)
 		end},
+	--p.mode 'atk': send 1 monster you control to the GY and keep its original ATK (GetTextAttack). Otherwise Tribute 1
+	--and keep its ATK or DEF (you choose when both are above 0). The amount goes in the label.
 	tribute_recover_stat={check=function(e,tp,p)
 		if p.mode=='atk' then return Duel.IsExistingMatchingCard(Card.IsAbleToGraveAsCost,tp,LOCATION_MZONE,0,1,nil) end
 		return Duel.CheckReleaseGroupCost(tp,function(c) return c:GetAttack()>0 or c:GetDefense()>0 end,1,false,nil,nil)
@@ -1305,6 +1366,7 @@ R.State.control_sel=function(e,tp,p)
 	local l1,l2=real_locs(p)
 	return Duel.IsExistingMatchingCard(real_sel,tp,l1,l2,p.n or 1,nil,p)
 end
+--Face-up WIND, WATER, FIRE and EARTH monsters are all on the field (either side).
 R.State.furinkazan_four_attributes=function(e,tp)
 	for _,attr in ipairs({ATTRIBUTE_WIND,ATTRIBUTE_WATER,ATTRIBUTE_FIRE,ATTRIBUTE_EARTH}) do
 		if not Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsAttribute,attr),tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) then
@@ -1351,6 +1413,7 @@ R.Cost.send_equipped={check=function(e,tp)
 	end}
 --A Spell/Trap Card other than this card that can be sent to the GY as a cost.
 local function real_send_st_cost_filter(c,e) return c~=e:GetHandler() and c:IsSpellTrap() and c:IsAbleToGraveAsCost() end
+--Send 1 to 5 other Spells/Traps you control to the GY; how many goes in the label.
 R.Cost.send_st_cost_max5={check=function(e,tp)
 	return Duel.IsExistingMatchingCard(real_send_st_cost_filter,tp,LOCATION_ONFIELD,0,1,e:GetHandler(),e)
 	end,
@@ -1367,6 +1430,8 @@ R.Cost.discard_self_hand={hand=true,check=function(e) local c=e:GetHandler() ret
 	pay=function(e) Duel.SendtoGrave(e:GetHandler(),REASON_COST+REASON_DISCARD) end}
 R.Cost.send_self_hand_cost={hand=true,check=function(e) local c=e:GetHandler() return c:IsLocation(LOCATION_HAND) and c:IsAbleToGraveAsCost() end,
 	pay=function(e) Duel.SendtoGrave(e:GetHandler(),REASON_COST) end}
+--Tribute 1 face-up Ninja monster; its Level + 3 goes in the label. Needs a free Monster Zone unless the Tributed
+--monster leaves one of your Main Monster Zones.
 R.Cost.ninjitsu_transform_tribute={check=function(e,tp)
 	local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
 	local function filter(tc,ce,player,free) return tc:IsFaceup() and tc:IsSetCard(SET_NINJA) and tc:GetLevel()>0
@@ -1380,6 +1445,7 @@ end,pay=function(e,tp)
 	local tc=rg:GetFirst()
 	if tc then e:SetLabel(tc:GetLevel()+3) Duel.Release(rg,REASON_COST) end
 end}
+--Banish every card in your hand and on your field except this one (at least 1).
 R.Cost.sanctity_banish={
 	check=function(e,tp)
 		return Duel.IsExistingMatchingCard(function(tc) return tc:IsAbleToRemoveAsCost() end,
@@ -1390,10 +1456,12 @@ R.Cost.sanctity_banish={
 			tp,LOCATION_HAND|LOCATION_ONFIELD,0,e:GetHandler())
 		Duel.Remove(g,POS_FACEUP,REASON_COST)
 	end}
+--Pay half your LP (rounded down).
 R.Cost.lp_half={check=function(e,tp) return Duel.GetLP(tp)>1 end,
 	pay=function(e,tp) Duel.PayLPCost(tp,math.floor(Duel.GetLP(tp)/2)) end}
 R.Cost.equip_lp={check=function(e,tp,p) return Duel.GetLP(tp)>=(p.n or 1) end,
 	pay=function(e,tp,p) Duel.PayLPCost(tp,p.n or 1) end}
+--Only if you have not Special Summoned this turn; then you cannot for the rest of it (an oath, kept even if negated).
 R.Cost.card_of_demise_lock={check=function(_,tp)
 		return Duel.GetActivityCount(tp,ACTIVITY_SPSUMMON)==0
 	end,
@@ -1406,6 +1474,7 @@ R.Cost.card_of_demise_lock={check=function(_,tp)
 		lock:SetReset(RESET_PHASE|PHASE_END)
 		Duel.RegisterEffect(lock,tp)
 	end}
+--Tribute any number of non-Token monsters except this card; how many goes in the label.
 R.Cost.virus_cannon_tribute={check=function(e,tp)
 		return Duel.CheckReleaseGroupCost(tp,function(c) return not c:IsType(TYPE_TOKEN) end,1,false,nil,e:GetHandler())
 	end,
@@ -1446,6 +1515,8 @@ local function real_tribute_filter(c,tp,p)
 	end
 	return true
 end
+--Tribute p.n (default 1) monsters the selector names. p.exclude_self: not this card; p.save_attack: the first one's
+--ATK goes in the label.
 R.Cost.tribute_sel={
 	check=function(e,tp,p)
 		local f=function(c) return real_tribute_filter(c,tp,p) and (not p.exclude_self or c~=e:GetHandler()) end
@@ -1458,6 +1529,8 @@ R.Cost.tribute_sel={
 		if p.save_attack and #g>0 then e:SetLabel(g:GetFirst():GetAttack()) end
 		Duel.Release(g,REASON_COST)
 	end}
+--Tribute 1 Warrior while a face-up monster with DEF at or below this card's ATK is left to target
+--(aux.ReleaseCheckTarget).
 R.Cost.throwstone_warrior_tribute={
 	check=function(e,tp)
 		local c=e:GetHandler()
@@ -1478,6 +1551,8 @@ R.Cost.throwstone_warrior_tribute={
 		end,1,1,false,aux.ReleaseCheckTarget,c,targets)
 		Duel.Release(group,REASON_COST)
 	end}
+--Tribute 1 monster while your Deck holds an Insect exactly 1 Level higher that can be Special Summoned; the Tributed
+--monster's Level goes in the label.
 R.Cost.insect_imitation_tribute={
 	check=function(e,tp)
 		local f=function(c)
@@ -1499,6 +1574,7 @@ R.Cost.insect_imitation_tribute={
 			Duel.Release(g,REASON_COST)
 		end
 	end}
+--Banish 2 LIGHT monsters from your GY.
 R.Cost.freed_banish_light={
 	check=function(e,tp)
 		return Duel.GetMatchingGroupCount(function(c) return c:IsAttribute(ATTRIBUTE_LIGHT) and c:IsAbleToRemoveAsCost() end,
@@ -1511,6 +1587,7 @@ R.Cost.freed_banish_light={
 		local banished=g:Select(tp,2,2,nil)
 		Duel.Remove(banished,POS_FACEUP,REASON_COST)
 	end}
+--Banish 1 or 2 Spells from your GY; how many goes in the label.
 R.Cost.chaosrider_banish_spells={
 	check=function(e,tp)
 		return Duel.IsExistingMatchingCard(function(tc) return tc:IsSpell() and tc:IsAbleToRemoveAsCost() end,tp,LOCATION_GRAVE,0,1,nil)
@@ -1522,6 +1599,7 @@ R.Cost.chaosrider_banish_spells={
 		e:SetLabel(#g)
 		Duel.Remove(g,POS_FACEUP,REASON_COST)
 	end}
+--Tribute this Equip Card together with the monster you control that it equips.
 R.Cost.tribute_labyrinth_pair={
 	check=function(e,tp)
 		local c=e:GetHandler()
@@ -1567,6 +1645,7 @@ R.Act={
 	end},
 	damage={cat=CATEGORY_DAMAGE,prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_DAMAGE,nil,0,1-tp,p.n) end,
 		op=function(e,tp,eg,ep,ev,re,r,rp,p,m) Duel.Damage(1-tp,p.n*m,REASON_EFFECT) end},
+	--Damage equal to half the ATK the cost kept in the label.
 	damage_half_tribute_atk={cat=CATEGORY_DAMAGE,player_target=true,
 		prep=function(e,tp)
 			local damage=math.floor(e:GetLabel()/2)
@@ -1582,6 +1661,7 @@ R.Act={
 		local attacker=Duel.GetAttacker()
 		if attacker then Duel.Damage(attacker:GetControler(),p.n*m,REASON_EFFECT) end
 	end},
+	--500 damage per Level of the monster this card destroyed by battle.
 	damage_battle_target_level={cat=CATEGORY_DAMAGE,
 		check=function(e)
 			local bc=e:GetHandler():GetBattleTarget()
@@ -1619,9 +1699,11 @@ R.Act={
 	end},
 	damage_self={cat=CATEGORY_DAMAGE,prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_DAMAGE,nil,0,tp,p.n) end,
 		op=function(e,tp,eg,ep,ev,re,r,rp,p,m) Duel.Damage(tp,p.n*m,REASON_EFFECT) end},
+	--Gain the LP amount the tribute_recover_stat cost kept in the label.
 	recover_tribute_stat={cat=CATEGORY_RECOVER,
 		prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_RECOVER,nil,0,tp,e:GetLabel()) end,
 		op=function(e,tp) Duel.Recover(tp,e:GetLabel(),REASON_EFFECT) end},
+	--1000 LP per card the send_st_cost_max5 cost sent (its label).
 	recover_1000_per_st_cost={cat=CATEGORY_RECOVER,
 		prep=function(e,tp) local n=e:GetLabel()*1000 Duel.SetTargetPlayer(tp) Duel.SetTargetParam(n) Duel.SetOperationInfo(0,CATEGORY_RECOVER,nil,0,tp,n) end,
 		op=function(e,tp) local p,n=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER,CHAININFO_TARGET_PARAM) Duel.Recover(p,n,REASON_EFFECT) end},
@@ -1681,11 +1763,13 @@ R.Act={
 		op=function(e,tp)
 			local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
 			if ft<=0 then return end
+			--Card ids: 27288416 = Mokey Mokey.
 			local g=Duel.GetMatchingGroup(function(c) return c:IsCode(27288416) and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end,
 				tp,LOCATION_GRAVE,0,nil)
 			if #g>ft then g=g:Select(tp,ft,ft,nil) end
 			if #g>0 then Duel.SpecialSummon(g,0,tp,tp,false,false,POS_FACEUP) end
 		end},
+	--p.n damage to the opponent and p.d to you at the same time (RDComplete ends the simultaneous damage).
 	damage_both={cat=CATEGORY_DAMAGE,prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_DAMAGE,nil,0,PLAYER_ALL,p.n+p.d) end,
 		op=function(e,tp,eg,ep,ev,re,r,rp,p,m)
 		Duel.Damage(1-tp,p.n*m,REASON_EFFECT,true)
@@ -1704,6 +1788,7 @@ R.Act={
 			Duel.SetOperationInfo(0,CATEGORY_DESTROY,g,#g,0,0)
 		end,
 		op=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.Destroy(real_mass_group(tp,p),REASON_EFFECT) end},
+	--Destroy all the opponent's monsters; your face-up monsters named in p.codes cannot attack this turn.
 	destroy_all_lock_named={cat=CATEGORY_DESTROY,
 		check=function(e,tp) return Duel.GetFieldGroupCount(tp,0,LOCATION_MZONE)>0 end,
 		prep=function(e,tp)
@@ -1737,6 +1822,8 @@ R.Act={
 			Duel.SetOperationInfo(0,CATEGORY_TOHAND,g,#g,0,0)
 		end,
 		op=function(e,tp) Duel.SendtoHand(Duel.GetMatchingGroup(Card.IsAbleToHand,tp,0,LOCATION_MZONE,nil),nil,REASON_EFFECT) end},
+	--Until the end of the turn. p.mode 'half': its original ATK is halved; 'set': its ATK (DEF with p.stat 'DEF') becomes
+	--p.n; 'sub': it loses p.n; otherwise it gains p.n.
 	stat_mod_target=targeted({cat=0,target=true,loc1=LOCATION_MZONE,loc2=LOCATION_MZONE,hint=HINTMSG_FACEUP,
 		filter=function(c) return c:IsFaceup() end,
 		op=function(e,tp,eg,ep,ev,re,r,rp,p,m)
@@ -2026,6 +2113,7 @@ R.Act={
 			if not (relate(e,tc) and tc:IsFaceup()) then return end
 			if not p.negate or Duel.NegateAttack(tc) then Duel.Recover(tp,tc:GetAttack(),REASON_EFFECT) end
 		end},
+	--Negate the attack, then the opponent skips the rest of the Battle Phase.
 	end_battle_phase={cat=0,target=true,loc1=0,loc2=LOCATION_MZONE,
 		filter=function(c) return c==Duel.GetAttacker() end,
 		check=function(e) local a=Duel.GetAttacker() return a and a:IsOnField() and a:IsCanBeEffectTarget(e) end,
@@ -2146,6 +2234,8 @@ R.Act={
 				tc:RegisterEffect(e1)
 			end
 		end},
+	--Trap Monster: this Trap Card Special Summons itself as a Normal Monster (p.n ATK, p.d DEF, p.l Level, p.race,
+	--p.attr); on the field it is still a Trap Card as well (TYPE_TRAP).
 	trap_monster_normal={cat=CATEGORY_SPECIAL_SUMMON,
 		check=function(e,tp,eg,ep,ev,re,r,rp,p)
 			local c=e:GetHandler()
@@ -2164,6 +2254,9 @@ R.Act={
 			c:AddMonsterAttributeComplete()
 			Duel.SpecialSummonComplete()
 		end},
+	--Swamp Mirrorer: declare a Type and an Attribute, then it Special Summons itself as a Level 4 1800/1000 Normal
+	--Monster of those. The checks walk every Type and Attribute bit so only declarations that can be Summoned are offered;
+	--the Type goes in the label and the Attribute in the chain's target param.
 	swamp_mirrorer={cat=CATEGORY_SPECIAL_SUMMON,
 		check=function(e,tp)
 			local racmask=0
@@ -2208,6 +2301,7 @@ R.Act={
 			c:AddMonsterAttributeComplete()
 			Duel.SpecialSummonComplete()
 		end},
+	--As trap_monster_normal, but an Effect Monster in face-up Defense Position; p.no_attack: it cannot attack.
 	trap_monster_effect={cat=CATEGORY_SPECIAL_SUMMON,
 		check=function(e,tp,eg,ep,ev,re,r,rp,p)
 			local c=e:GetHandler()
@@ -2234,6 +2328,8 @@ R.Act={
 			end
 			Duel.SpecialSummonComplete()
 		end},
+	--Tiki Curse: becomes a Level 4 DARK Rock Effect Monster (1800/1000). While it is one, when another monster of yours
+	--that is originally a Trap battles, the opposing monster is destroyed after damage calculation.
 	tiki_curse={cat=CATEGORY_SPECIAL_SUMMON,
 		check=function(e,tp)
 			local c=e:GetHandler()
@@ -2278,6 +2374,7 @@ R.Act={
 			end
 			Duel.SpecialSummonComplete()
 		end},
+	--Dicephoon: roll a die. 1 or 6: you take 1000 damage; 5: destroy 2 other Spells/Traps; 2-4: destroy 1.
 	dicephoon={cat=CATEGORY_DICE+CATEGORY_DESTROY+CATEGORY_DAMAGE,
 		prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_DICE,nil,0,tp,1) end,
 		op=function(e,tp)
@@ -2315,6 +2412,8 @@ R.Act={
 				Duel.Destroy(mons:Select(1-tp,1,1,nil),REASON_EFFECT)
 			end
 		end},
+	--The player (the opponent with p.side 'opp') skips their next Standby Phase (p.phase 'standby') or Battle Phase.
+	--Used during that very phase, the turn-count label keeps it off this turn and the reset waits for the next one.
 	skip_phase={cat=0,
 		op=function(e,tp,eg,ep,ev,re,r,rp,p)
 			local player=p.side=='opp' and 1-tp or tp
@@ -2339,6 +2438,8 @@ R.Act={
 			end
 			Duel.RegisterEffect(e1,tp)
 		end},
+	--Your monsters can attack directly this turn: EFFECT_IGNORE_BATTLE_TARGET makes the opponent's monsters ignored as
+	--attack targets.
 	direct_attack_turn={cat=0,
 		op=function(e,tp)
 			local e1=Effect.CreateEffect(e:GetHandler())
@@ -2350,6 +2451,7 @@ R.Act={
 			e1:SetReset(RESET_PHASE|PHASE_END)
 			Duel.RegisterEffect(e1,tp)
 		end},
+	--p.kind 'battle': you take no battle damage this turn; otherwise damage from your opponent's effects becomes 0.
 	no_damage_turn={cat=0,
 		op=function(e,tp,eg,ep,ev,re,r,rp,p)
 			local e1=Effect.CreateEffect(e:GetHandler())
@@ -2385,6 +2487,8 @@ R.Act.mesmeric_control={cat=0,op=function(e,tp)
 	e1:SetReset(RESET_PHASE|PHASE_END,2)
 	Duel.RegisterEffect(e1,tp)
 end}
+--For this chain only: the effect damage of the chain link this answers (its chain id kept in the label) is
+--reflected to the opponent (EFFECT_REFLECT_DAMAGE).
 R.Act.reflect_effect_damage={cat=0,op=function(e,tp,eg,ep,ev)
 	local cid=Duel.GetChainInfo(ev,CHAININFO_CHAIN_ID)
 	local e1=Effect.CreateEffect(e:GetHandler())
@@ -2457,6 +2561,7 @@ R.Act.union_rider_steal_equip=targeted({cat=CATEGORY_EQUIP+CATEGORY_CONTROL,targ
 			tc:RegisterEffect(lim)
 		end
 	end})
+--No monster this card equipped with its own effect is still equipped to it (those carry Union Rider's flag, 11743119).
 R.State.union_rider_unencumbered=function(e)
 	local g=e:GetHandler():GetEquipGroup()
 	return not g:IsExists(function(ec) return ec:GetFlagEffect(11743119)>0 end,1,nil)
@@ -2468,6 +2573,7 @@ R.Act.shadow_spell=targeted({cat=CATEGORY_ATKCHANGE+CATEGORY_POSITION,target=tru
 		local c=e:GetHandler()
 		if tc and tc:IsRelateToEffect(e) and tc:IsFaceup() then c:SetCardTarget(tc) end
 	end})
+--Other keys for the same negate-and-destroy block.
 R.Act.negate_effect=R.Act.negate_activation
 R.Act.negate_spell_activation=R.Act.negate_activation
 R.Act.negate_monster_effect=R.Act.negate_activation
@@ -2549,6 +2655,7 @@ R.Act.lekunga_token={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 R.Act.yu_jo_friendship={cat=CATEGORY_RECOVER,op=function(e,tp)
 	local forced=false
 	local id=e:GetHandler():GetOriginalCode()
+	--Card ids: 14731897 = Unity; 81332143 = Yu-Jo Friendship (its texts).
 	if Duel.IsExistingMatchingCard(Card.IsCode,tp,LOCATION_HAND,0,1,nil,14731897) and Duel.SelectYesNo(tp,aux.Stringid(81332143,2)) then
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_CONFIRM)
 		local g=Duel.SelectMatchingCard(tp,Card.IsCode,tp,LOCATION_HAND,0,1,1,nil,14731897)
@@ -2619,6 +2726,7 @@ R.Act.orca_mega_fortress={cat=CATEGORY_DESTROY,target=true,notarget=true,
 		return fish or shell
 	end,
 	prep=function(e,tp)
+		--Card ids: 90337190 = Torpedo Fish; 95614612 = Cannonball Spear Shellfish.
 		local fish=Duel.CheckReleaseGroupCost(tp,Card.IsCode,1,false,nil,nil,90337190)
 			and Duel.IsExistingTarget(aux.TRUE,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil)
 		local shell=Duel.CheckReleaseGroupCost(tp,Card.IsCode,1,false,nil,nil,95614612)
@@ -3136,6 +3244,8 @@ R.Act.wicked_token={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 		local token=Duel.CreateToken(tp,R.Tk(p,'code',65810490))
 		Duel.SpecialSummon(token,0,tp,tp,false,false,POS_FACEUP)
 	end}
+--Fill your free Monster Zones (at most 5) with Tokens in Defense Position that cannot be Tributed for a Tribute Summon.
+--40703223 is Multiply's Kuriboh Token (300/200, Level 1 DARK Fiend); R.Tk swaps in a token a mod picked.
 R.Act.kuriboh_tokens={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return Duel.IsPlayerCanSpecialSummonMonster(tp,R.Tk(p,'code',40703223),0,TYPES_TOKEN,R.Tk(p,'atk',300),R.Tk(p,'def',200),R.Tk(p,'level',1),R.Tk(p,'race',RACE_FIEND),R.Tk(p,'attr',ATTRIBUTE_DARK))
@@ -3527,6 +3637,7 @@ R.Act.destroy_def_below_tribute={cat=CATEGORY_DESTROY,
 		local g=Duel.GetMatchingGroup(function(c,atk) return c:IsFaceup() and c:IsDefenseBelow(atk) end,tp,LOCATION_MZONE,LOCATION_MZONE,nil,atk)
 		if #g>0 then Duel.Destroy(g,REASON_EFFECT) end
 	end}
+--Draw 1, or 2 when this card was Special Summoned by Dark Mimic LV1 (Summon value 1: SUMMON_TYPE_SPECIAL+1).
 R.Act.dark_mimic_draw={cat=CATEGORY_DRAW,
 	prep=function(e,tp)
 		local n=e:GetHandler():GetSummonType()==SUMMON_TYPE_SPECIAL+1 and 2 or 1
@@ -3534,6 +3645,7 @@ R.Act.dark_mimic_draw={cat=CATEGORY_DRAW,
 		Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,tp,n)
 	end,
 	op=function(e,tp) Duel.Draw(tp,e:GetLabel(),REASON_EFFECT) end}
+--The player who activated the card this answers (rp) may draw 1, while this card is still face-up in Attack Position.
 R.Act.activator_may_draw={cat=CATEGORY_DRAW,
 	prep=function(e,tp,eg,ep,ev,re,r,rp)
 		Duel.SetTargetPlayer(rp) Duel.SetTargetParam(1)
@@ -3700,6 +3812,8 @@ R.Act.timeater_skip_main1={cat=0,op=function(e,tp)
 	e1:SetReset(RESET_PHASE|PHASE_MAIN1|RESET_OPPO_TURN)
 	Duel.RegisterEffect(e1,tp)
 end}
+--The monster that attacked this card cannot attack during its controller's next turn (the turn-count label keeps the
+--lock off the current turn).
 R.Act.electric_lizard_lock_attacker={cat=0,op=function(e,tp)
 	local attacker=Duel.GetAttacker()
 	if not (attacker and attacker:IsRelateToBattle()) then return end
@@ -4628,6 +4742,7 @@ R.Act.summon_wall_shadow={cat=CATEGORY_SPECIAL_SUMMON,
 	op=function(e,tp)
 		if Duel.GetLocationCount(tp,LOCATION_MZONE)<=0 then return end
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
+		--Card ids: 63162310 = Wall Shadow.
 		local g=Duel.SelectMatchingCard(tp,function(sc,se,player)
 			return sc:IsCode(63162310) and sc:IsCanBeSpecialSummoned(se,0,player,true,true)
 		end,tp,LOCATION_DECK,0,1,1,nil,e,tp)
@@ -4847,6 +4962,7 @@ R.Act.copy_stats_target={cat=CATEGORY_ATKCHANGE+CATEGORY_DEFCHANGE,target=true,
 	end}
 --Add p.n (default 1) cards the selector names from the Deck, the GY or both to your hand.
 local function real_search_loc(p) return p.zone=='gy' and LOCATION_GRAVE or (p.zone=='deck_gy' and (LOCATION_DECK|LOCATION_GRAVE) or LOCATION_DECK) end
+--A card the selector names that can be added to the hand.
 local function real_search_filter(c,p) return real_sel(c,p) and c:IsAbleToHand() end
 R.Act.search_sel={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsExistingMatchingCard(real_search_filter,tp,real_search_loc(p),0,1,nil,p) end,
@@ -5034,6 +5150,8 @@ R.Act.skull_lair_destroy={cat=CATEGORY_DESTROY,
 	end}
 --A Trap Card tp controls.
 local function fake_trap_filter(c,tp) return c:IsTrap() and c:IsControler(tp) end
+--Fake Trap: an opponent's effect would destroy your Traps. Your face-down cards it names are shown, the Traps are
+--flagged with this card's code, and this card is destroyed in their place (EFFECT_DESTROY_REPLACE for that effect).
 R.Act.fake_trap_protect={cat=CATEGORY_DESTROY,
 	check=function(e,tp,eg,ep,ev,re,r,rp)
 		if rp==tp then return false end
@@ -5273,6 +5391,8 @@ R.Act.dark_zebra_change_def={cat=CATEGORY_POSITION,
 			c:RegisterEffect(lock)
 		end
 	end}
+--p.n (default 1000) damage to the player who destroyed this card by battle (battle_destroyed_faceup kept them in the
+--label).
 R.Act.damage_battle_destroyer={cat=CATEGORY_DAMAGE,player_target=true,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local player=e:GetLabel()
@@ -6192,6 +6312,8 @@ R.Act.ss_level4_noattack={cat=CATEGORY_SPECIAL_SUMMON,
 			e1:SetReset(RESETS_STANDARD_PHASE_END) tc:RegisterEffect(e1)
 		end
 	end}
+--Sets up this card's return: while it is banished this turn (the flag with its own code), in the End Phase it
+--Special Summons itself in Attack Position, or goes to the GY with no free zone. Flag code+1: it triggers only once.
 R.Act.return_self_end_phase={cat=CATEGORY_SPECIAL_SUMMON,
 	op=function(e,tp)
 		local c=e:GetHandler()
@@ -6663,6 +6785,8 @@ R.Act.beast_soul_swap={cat=CATEGORY_TOHAND+CATEGORY_SPECIAL_SUMMON,target=true,l
 			if #g>0 then Duel.SpecialSummon(g,0,tp,tp,false,false,POS_FACEUP) end
 		end
 	end}
+--Send a face-up LV monster you control to the GY to Special Summon, from your hand or Deck and ignoring Summoning
+--conditions, a monster its script lists (listed_names: its higher LV forms).
 R.Act.level_up_lv={cat=CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp)
 		local function costfilter(c,e,tp)
@@ -7314,6 +7438,8 @@ R.Act.wingbeat_dragon={cat=CATEGORY_TOHAND+CATEGORY_DESTROY,
 			Duel.Destroy(sg,REASON_EFFECT)
 		end
 	end}
+--2 Lamb Tokens in Defense Position. Not while Blue-Eyes Spirit Dragon (CARD_BLUEEYES_SPIRIT) forbids Special
+--Summoning 2 or more monsters at once.
 R.Act.stray_lambs_tokens={cat=CATEGORY_TOKEN+CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return not Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) and Duel.GetLocationCount(tp,LOCATION_MZONE)>1
@@ -7330,6 +7456,7 @@ R.Act.stray_lambs_tokens={cat=CATEGORY_TOKEN+CATEGORY_SPECIAL_SUMMON,
 		end
 		Duel.SpecialSummonComplete()
 	end}
+--Scapegoat: 4 Sheep Tokens, one of each code 73915052 to 73915055.
 R.Act.scapegoat_tokens={cat=CATEGORY_TOKEN+CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return not Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) and Duel.GetLocationCount(tp,LOCATION_MZONE)>3
@@ -7439,6 +7566,8 @@ R.Aura={
 			Duel.Recover(p,d,REASON_EFFECT)
 		end)
 	end,
+	--B.E.S. Big Core: cannot be destroyed by battle; 3 counters when Normal Summoned, 1 removed at the end of each Damage
+	--Step it battles in, and it destroys itself after battling with none left.
 	bes_big_core=function(e,p,field,c)
 		--0x1f is the B.E.S. counter (runtime/config/strings.conf).
 		c:EnableCounterPermit(0x1f)
@@ -7482,6 +7611,8 @@ R.Aura={
 		end)
 		c:RegisterEffect(destroy)
 	end,
+	--EFFECT_DISABLE_FIELD: the operation returns a bit mask of the opponent's Monster Zones to lock; you pick 1 unused
+	--zone, and may add up to 2 more.
 	ojama_king_zone_lock=function(e,p,field,c)
 		e:SetType(EFFECT_TYPE_FIELD)
 		e:SetCode(EFFECT_DISABLE_FIELD)
@@ -8513,6 +8644,8 @@ R.Aura={
 		e:SetValue(1)
 		if p.umi then e:SetCondition(function() return Duel.IsEnvironment(CARD_UMI) end) end
 	end,
+	--EFFECT_TO_GRAVE_REDIRECT: monsters destroyed by battle are shuffled into the Deck (LOCATION_DECKSHF) instead of
+	--going to the GY.
 	all_battle_destroyed_to_deck=function(e)
 		e:SetType(EFFECT_TYPE_FIELD)
 		e:SetProperty(EFFECT_FLAG_IGNORE_IMMUNE)
@@ -8522,6 +8655,7 @@ R.Aura={
 		e:SetTarget(function(_,c) return c:IsReason(REASON_BATTLE) end)
 		e:SetValue(LOCATION_DECKSHF)
 	end,
+	--Banisher of the Light: any card that would go to the GY is banished instead, if it can be.
 	banisher_of_the_light=function(e)
 		e:SetType(EFFECT_TYPE_FIELD)
 		e:SetProperty(EFFECT_FLAG_SET_AVAILABLE+EFFECT_FLAG_IGNORE_RANGE+EFFECT_FLAG_IGNORE_IMMUNE)
@@ -8826,6 +8960,7 @@ R.Aura={
 		e:SetCode(EFFECT_DIRECT_ATTACK)
 		e:SetCondition(function(se)
 			local tp=c:GetControler()
+			--Card ids: 15259703 = Toon World.
 			return Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,15259703),tp,LOCATION_ONFIELD,0,1,nil)
 				and not Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsType,TYPE_TOON),tp,0,LOCATION_MZONE,1,nil)
 		end)
@@ -9270,7 +9405,11 @@ local function all(...) local fs={...} return function(e,tp,...) for _,f in ipai
 local myturn=function(e,tp) return Duel.IsTurnPlayer(tp) end
 --True during the opponent's turn.
 local oppturn=function(e,tp) return Duel.IsTurnPlayer(1-tp) end
+--Most rules below recreate one real card (named by the key) from its official script. In them, id is the card's
+--original code, which also serves as its private flag and count-limit code (id+1 for a second flag).
 R.Rule={
+	--Lava Golem: Special Summoned only to the opponent's field by Tributing 2 of their monsters (aux.AddLavaProcedure),
+	--and you cannot Normal Summon or Set the turn you do (EFFECT_SPSUMMON_COST adds the oath).
 	lava_golem_procedure={reg=function(c)
 		c:EnableReviveLimit()
 		aux.AddLavaProcedure(c,2,POS_FACEUP,nil,0)
@@ -9659,6 +9798,7 @@ R.Rule.insect_queen={reg=function(c)
 	token:SetCode(EVENT_PHASE|PHASE_END)
 	token:SetRange(LOCATION_MZONE)
 	token:SetCountLimit(1)
+	--Card ids: 91512835 = Insect Queen (its flag code).
 	token:SetCondition(function() return c:GetFlagEffect(91512835)>0 end)
 	token:SetOperation(function(se,tp)
 		if Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsPlayerCanSpecialSummonMonster(tp,91512836,0,TYPES_TOKEN,100,100,1,RACE_INSECT,ATTRIBUTE_EARTH) then
@@ -9873,6 +10013,7 @@ R.Rule.ultimate_insect_lv1={reg=function(c)
 	evolve:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
 	evolve:SetRange(LOCATION_MZONE)
 	evolve:SetCode(EVENT_PHASE|PHASE_STANDBY)
+	--Card ids: 49441499 = Ultimate Insect LV1 (its flag code); 34088136 = Ultimate Insect LV3.
 	evolve:SetCondition(function(se,tp) return tp==Duel.GetTurnPlayer() and c:GetFlagEffect(49441499)==0 end)
 	evolve:SetCost(function(se,tp,eg,ep,ev,re,r,rp,chk)
 		if chk==0 then return c:IsAbleToGraveAsCost() end
@@ -10427,6 +10568,7 @@ R.Rule.tyrant_dragon={reg=function(c)
 end}
 R.Rule.pumpking_king_of_ghosts={reg=function(c)
 	local id=c:GetOriginalCode()
+	--Card ids: 62121 = Castle of Dark Illusions.
 	local value=function(e,tc)
 		local bonus=tc:GetFlagEffect(id)*100
 		if Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,62121),0,LOCATION_ONFIELD,LOCATION_ONFIELD,1,nil) then
@@ -14081,9 +14223,11 @@ end
 --A die range's own costs and limits (mods, Dec 8; randomizer.py BAND_COSTS): the costs are paid when that result comes up
 --and nothing happens if they cannot be; "once per turn/Duel" counts per player and card name (like a hard once per turn:
 --a second copy cannot use that result again); the locks last for the rest of the turn.
+--Results already used, by "player:card code:band index": the turn number used, or -1 for once per Duel.
 local band_used={}
 --Whether die band b has a limit named k.
 local function band_limit(b,k) for _,p in ipairs(b.limits or {}) do if p.k==k then return true end end end
+--Runs die band b (index i): checks its once-per limits and costs, pays, runs its acts with run, then adds its locks.
 local function run_band(e,tp,b,i,run)
 	local c=e:GetHandler()
 	local once=band_limit(b,'once_duel') and -1 or (band_limit(b,'opt') or band_limit(b,'hopt')) and Duel.GetTurnCount() or nil
@@ -14228,6 +14372,8 @@ local function activated(c,id,rand)
 	e:SetTarget(tg)
 	e:SetOperation(operation(rand))
 	c:RegisterEffect(e)
+	--track_flipped: flag 191999005 marks a flip; when the card leaves the field the effect's label becomes 1 if it had
+	--been flipped, 0 if not (flipped_then_sent_gy reads it).
 	if evt and evt.track_flipped then
 		local eflip=Effect.CreateEffect(c)
 		eflip:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_CONTINUOUS)
@@ -14271,6 +14417,8 @@ local function upkeep(c,id,rand,p)
 	c:RegisterEffect(e)
 end
 
+--Fusion materials of a Fusion frame: rand.mats entries are a card code, a Type (race), an Attribute, any Normal
+--Monster, Level 4 or lower (low) or Level 5 or higher (high); Fusion.AddProcMix needs all of them, in any order.
 local function fusion(c,rand)
 	local mats={}
 	for _,m in ipairs(rand.mats) do
@@ -14574,6 +14722,8 @@ R.Act.dark_renewal={cat=CATEGORY_TOGRAVE+CATEGORY_SPECIAL_SUMMON,target=true,
 			Duel.SpecialSummon(sg:Select(tp,1,1,nil),0,tp,tp,false,false,POS_FACEUP)
 		end
 	end}
+--Moves the target of the Spell this answers (fairy_hand_mirror_window keeps its chain link in the label and its
+--target in the label object) to another monster that Spell could target (CheckChainTarget, ChangeTargetCard).
 R.Act.fairy_hand_mirror_redirect={cat=0,target=true,loc1=LOCATION_MZONE,loc2=LOCATION_MZONE,hint=HINTMSG_TARGET,
 	filter=function(tc,e)
 		return tc~=e:GetLabelObject() and tc:IsLocation(LOCATION_MZONE)
@@ -14628,6 +14778,8 @@ R.Act.shifting_shadows_shuffle={cat=CATEGORY_POSITION,
 		local g=Duel.GetMatchingGroup(Card.IsFacedown,tp,LOCATION_MMZONE,0,nil)
 		if #g>1 then Duel.ShuffleSetCard(g) end
 	end}
+--Spells from the opponent's Deck go to the GY, as many as virus_cannon_tribute Tributed (its label), at most as many
+--as their Deck holds.
 R.Act.virus_cannon_mill={cat=CATEGORY_DECKDES,
 	check=function() return true end,
 	prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_DECKDES,nil,0,1-tp,e:GetLabel()) end,
@@ -14873,6 +15025,7 @@ R.Act.no_spells_traps_activation_turn={cat=0,op=function(e,tp)
 	Duel.RegisterEffect(aclimit,tp)
 end}
 R.Act.penalty_game_choice={cat=0,op=function(e,tp)
+	--Card ids: 967928 = Penalty Game! (its texts).
 	local opt=Duel.SelectOption(tp,aux.Stringid(967928,0),aux.Stringid(967928,1))
 	if opt==0 then U.skip_draw.op(e,tp) else R.Act.no_spells_traps_activation_turn.op(e,tp) end
 end}
@@ -14919,6 +15072,7 @@ R.Act.castle_dark_illusions_growth={cat=CATEGORY_ATKCHANGE,op=function(e,tp)
 	def:SetLabelObject(atk)
 	c:RegisterEffect(def)
 	local timer=Effect.CreateEffect(c)
+	--Card ids: 62121 = Castle of Dark Illusions (its text).
 	timer:SetDescription(aux.Stringid(62121,1))
 	timer:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
 	timer:SetCode(EVENT_PHASE|PHASE_STANDBY)
@@ -14963,6 +15117,7 @@ R.Act.drill_bug_search_top={cat=CATEGORY_TOHAND+CATEGORY_SEARCH+CATEGORY_TODECK,
 end}
 R.Act.ss_skull_knight_copy={cat=CATEGORY_SPECIAL_SUMMON,op=function(e,tp)
 	if Duel.GetLocationCount(tp,LOCATION_MZONE)<=0 then return end
+	--Card ids: 15653824 = Skull Knight #2.
 	local tc=Duel.GetFirstMatchingCard(function(c) return c:IsCode(15653824) and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end,
 		tp,LOCATION_DECK,0,nil)
 	if tc and Duel.SpecialSummon(tc,0,tp,tp,false,false,POS_FACEUP)>0 then Duel.ShuffleDeck(tp) end
@@ -15602,6 +15757,7 @@ R.Act.vampire_lady={cat=CATEGORY_DECKDES,
 			if #g>0 then Duel.SendtoGrave(g,REASON_EFFECT) end
 		end
 	end}
+--300 ATK per Spell chaosrider_banish_spells banished (its label).
 R.Act.chaosrider_boost={cat=CATEGORY_ATKCHANGE,
 	check=function(e) return e:GetHandler():IsFaceup() end,
 	op=function(e)
@@ -16444,6 +16600,7 @@ R.Rule.vampire_lord={reg=function(c)
 	mill:SetCondition(function(_,tp,eg,ep) return ep~=tp end)
 	mill:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
 		if chk==0 then return true end
+		--Card ids: 53839837 = Vampire Lord (its texts).
 		local option=Duel.SelectOption(tp,aux.Stringid(53839837,1),aux.Stringid(53839837,2),aux.Stringid(53839837,3))
 		se:SetLabel(option)
 		Duel.SetOperationInfo(0,CATEGORY_TOGRAVE,nil,1,1-tp,LOCATION_DECK)
@@ -18119,9 +18276,11 @@ R.Act.contract_with_exodia={cat=CATEGORY_SPECIAL_SUMMON,
 		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_HAND)
 	end,
 	op=function(e,tp)
+		--Card ids: 12600382 = Exodia Necross.
 		local tc=Duel.GetFirstMatchingCard(function(c) return c:IsCode(12600382) and c:IsCanBeSpecialSummoned(e,0,tp,true,true) end,tp,LOCATION_HAND,0,nil)
 		if tc then Duel.SpecialSummon(tc,0,tp,tp,true,true,POS_FACEUP) end
 	end}
+--Special Summons from the Deck an Insect 1 Level higher than the monster insect_imitation_tribute Tributed (its label).
 R.Act.insect_imitation={cat=CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp)
 		local tribute=Duel.GetMatchingGroup(function(c) return c:IsMonster() and c:IsReleasable() end,tp,LOCATION_MZONE,0,nil)
@@ -18456,6 +18615,7 @@ R.Rule.silent_swordsman_lv3={reg=function(c)
 	end)
 	e:SetOperation(function(se,tp)
 		if Duel.GetLocationCount(tp,LOCATION_MZONE)<=0 then return end
+		--Card ids: 74388798 = Silent Swordsman LV5.
 		local filter=function(tc) return tc:IsCode(74388798) and tc:IsCanBeSpecialSummoned(se,0,tp,false,false) end
 		if not Duel.IsExistingMatchingCard(filter,tp,LOCATION_HAND|LOCATION_DECK,0,1,nil) then return end
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
@@ -18487,6 +18647,7 @@ R.Rule.silent_swordsman_lv5={reg=function(c)
 	e:SetCode(EVENT_PHASE|PHASE_STANDBY)
 	e:SetRange(LOCATION_MZONE)
 	e:SetCountLimit(1)
+	--Flag 74388798 (Silent Swordsman LV5's id).
 	e:SetCondition(function(se,tp) return Duel.IsTurnPlayer(tp) and c:GetFlagEffect(74388798)>0 end)
 	e:SetCost(function(se,tp,eg,ep,ev,re,r,rp,chk)
 		if chk==0 then return c:IsAbleToGraveAsCost() end
@@ -18573,6 +18734,7 @@ R.Rule.horus_lv6={reg=function(c)
 	e:SetCode(EVENT_PHASE+PHASE_END)
 	e:SetRange(LOCATION_MZONE)
 	e:SetCountLimit(1)
+	--Card ids: 11224103 = Horus the Black Flame Dragon LV6 (its flag code); 48229808 = Horus the Black Flame Dragon LV8.
 	e:SetCondition(function() return c:GetFlagEffect(11224103)>0 end)
 	e:SetCost(function(se,tp,eg,ep,ev,re,r,rp,chk)
 		if chk==0 then return c:IsAbleToGraveAsCost() end
@@ -18922,6 +19084,7 @@ R.Act.return_from_different_dimension={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_REMO
 		end)
 		cleanup:SetOperation(function(se)
 			local group=se:GetLabelObject()
+			--Card ids: 27174286 = Return from the Different Dimension (its flag code).
 			local tg=group:Filter(function(tc,label) return tc:GetFlagEffectLabel(27174286)==label end,nil,se:GetLabel())
 			if #tg>0 then Duel.Remove(tg,POS_FACEUP,REASON_EFFECT) end
 		end)
@@ -19075,6 +19238,8 @@ R.Act.snipe_hunter_dice_destroy={cat=CATEGORY_DICE+CATEGORY_DESTROY,target=true,
 			Duel.Destroy(tc,REASON_EFFECT)
 		end
 	end}
+--Same redirect for a Spell that targets a Spell/Trap (its timing, like fiends_hand_mirror_spell_targets_st, keeps
+--the chain link in the label and the old target in the label object).
 R.Act.redirect_spell_st_target={cat=0,target=true,loc1=LOCATION_ONFIELD,loc2=LOCATION_ONFIELD,
 	filter=function(c,e) return c:IsSpellTrap() and c~=e:GetLabelObject() and Duel.CheckChainTarget(e:GetLabel(),c) end,
 	check=function(e,tp)
@@ -19849,6 +20014,7 @@ R.Rule.judgment_pharaoh={reg=function(c)
 	end)
 	effect:SetOperation(function(e,tp)
 		local op=e:GetLabel()
+		--Card ids: 81332143 = Yu-Jo Friendship.
 		if op==1 and not Duel.HasFlagEffect(tp,c:GetOriginalCode()) and Duel.IsExistingMatchingCard(Card.IsCode,tp,LOCATION_GRAVE,0,1,nil,81332143) then
 			Duel.RegisterFlagEffect(tp,c:GetOriginalCode(),RESET_PHASE|PHASE_END,0,1)
 			local lock=Effect.CreateEffect(c)
@@ -23980,6 +24146,7 @@ R.Aura.masked_beast_des_gardius=function(e,p,field,c)
 		local target=Duel.GetFirstTarget()
 		if not target or not target:IsFaceup() or not target:IsRelateToEffect(se) then return end
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_EQUIP)
+		--Card ids: 22610082 = The Mask of Remnants.
 		local group=Duel.SelectMatchingCard(tp,Card.IsCode,tp,LOCATION_DECK,0,1,1,nil,22610082)
 		local equip=group:GetFirst()
 		if not equip or not Duel.Equip(tp,equip,target,true) then return end
@@ -24438,6 +24605,8 @@ R.Rule.flint={reg=function(c)
 	end
 end}
 --Dec 7 splits: small blocks cut from whole-card blocks (temp/splits/dec7/merge.py)
+--Most acts from here on return what they did (a count, 0 or false for nothing), so a following act linked 'if_done'
+--("and if you do") runs only after one that worked (operation() above).
 R.Act.destroy_battling_monster={cat=CATEGORY_DESTROY,
 	check=function(e) return e:GetHandler():GetBattleTarget()~=nil end,
 	prep=function(e) local bc=e:GetHandler():GetBattleTarget() if bc then Duel.SetOperationInfo(0,CATEGORY_DESTROY,bc,1,0,0) end end,
@@ -24883,6 +25052,8 @@ R.Aura.self_atk_per_race_field_gy=function(e,p)
 			0,LOCATION_MZONE+LOCATION_GRAVE,LOCATION_MZONE+LOCATION_GRAVE,nil)*(p.n or 500)
 	end)
 end
+--The attacker and the chosen card are both targets; the attacker's field id in the label tells them apart on
+--resolution.
 R.Act.attacker_battles_target_sel={cat=0,target=true,locs=real_locs,
 	filter=function(c,e,tp,p) return real_sel(c,p) and c~=Duel.GetAttacker() end,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
@@ -26521,6 +26692,7 @@ R.Act.self_no_position_change_turn={cat=0,op=function(e)
 	c:RegisterEffect(lock)
 	return 1
 end}
+--Destroys every face-up monster of the Type the declare_race cost kept in the label.
 R.Act.destroy_declared_race={cat=CATEGORY_DESTROY,
 	check=function(e,tp) return Duel.IsExistingMatchingCard(Card.IsFaceup,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) end,
 	prep=function(e,tp)
@@ -26546,6 +26718,7 @@ R.Act.named_cannot_attack_turn={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
 	end
 	return #g
 end}
+--Damage equal to the ATK a cost kept in the label.
 R.Act.damage_saved_atk={cat=CATEGORY_DAMAGE,player_target=true,
 	prep=function(e,tp)
 		local d=e:GetLabel()
@@ -26885,6 +27058,7 @@ R.Event.self_leaves_field_mandatory={single=true,forced=true,code=EVENT_LEAVE_FI
 	return c:IsPreviousLocation(LOCATION_ONFIELD) and c:IsPreviousPosition(POS_FACEUP)
 end}
 R.Event.tribute_summoned_optional={single=true,code=EVENT_SUMMON_SUCCESS,delay=true,con=function(e) return e:GetHandler():IsTributeSummoned() end}
+--Discard p.n cards the selector names; the highest Level among them goes in the label.
 R.Cost.discard_sel={check=function(e,tp,p)
 		return Duel.IsExistingMatchingCard(function(tc) return real_sel(tc,p) and tc:IsDiscardable() end,tp,LOCATION_HAND,0,p.n or 1,e:GetHandler())
 	end,
@@ -26896,6 +27070,7 @@ R.Cost.discard_sel={check=function(e,tp,p)
 		e:SetLabel(level)
 		Duel.SendtoGrave(g,REASON_COST+REASON_DISCARD)
 	end}
+--Tribute 1 to p.n (default 2) monsters the selector names; how many goes in the label.
 R.Cost.tribute_sel_up_to={check=function(e,tp,p)
 		local f=function(c) return real_sel(c,p) and (not p.exclude_self or c~=e:GetHandler()) end
 		return Duel.CheckReleaseGroupCost(tp,f,1,false,nil,nil)
@@ -27923,6 +28098,8 @@ R.Act.shuffle_facedown_monsters={cat=CATEGORY_POSITION,
 		if #g>1 then Duel.ShuffleSetCard(g) end
 		return #g
 	end}
+--You may conduct 2 Battle Phases this turn (EFFECT_BP_TWICE); used during your Battle Phase, it applies to your next
+--turn instead (the turn-count label).
 R.Act.extra_battle_phase={cat=0,
 	op=function(e,tp)
 		local extra=Effect.CreateEffect(e:GetHandler())
@@ -28984,6 +29161,7 @@ R.Rule.union_equipped_destroys_random_discard={reg=function(c)
 	end)
 	c:RegisterEffect(e)
 end}
+--Pay LP until you have p.n (default 100) left; the amount paid goes in the label.
 R.Cost.pay_lp_down_to={check=function(e,tp,p)
 		local amount=Duel.GetLP(tp)-(p.n or 100)
 		return amount>0 and Duel.CheckLPCost(tp,amount)
@@ -29323,6 +29501,7 @@ R.Rule.must_ss_banish_sel={reg=function(c,rand,p,range,cond)
 	end)
 	c:RegisterEffect(proc)
 end}
+--Target a monster in your GY with a Level below the one the discard_sel cost kept in the label.
 R.Act.ss_gy_lower_level_than_discard={cat=CATEGORY_SPECIAL_SUMMON,target=true,loc1=LOCATION_GRAVE,loc2=0,
 	filter=function(tc,e,tp,p)
 		return real_sel(tc,p) and tc:HasLevel() and tc:GetLevel()<e:GetLabel() and tc:IsCanBeSpecialSummoned(e,0,tp,false,false)

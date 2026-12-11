@@ -4,6 +4,7 @@
 // 2. Shadow Betting: Settings › Sound › Cheer music (Figgy), on by default; off, a full cheer bar never interrupts the music.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { looseCode } from './source-text.mjs';
 const web = new URL('./web/', import.meta.url),
   read = p => fs.readFileSync(new URL(p, web), 'utf8');
 const rows = new Map();
@@ -89,23 +90,39 @@ await i18n.setLanguage('en', { remember: false });
 assert.ok(!i18n.relicMatchesQuery(staff, frWord), 'English again: French words stop matching');
 // The Collection filters by name and text only after leaving out undiscovered fused relics; cards keep card search.
 const mobile = read('mobile.js');
+const code = snippet => looseCode(snippet).source;
 const collect = mobile.slice(
-  mobile.indexOf('function renderCollection(){'),
-  mobile.indexOf("if(collectionKind==='relics')rows=sortRelicCollection")
+  mobile.search(looseCode('function renderCollection(){')),
+  mobile.search(new RegExp(code("if(collectionKind==='relics')") + '\\s*\\{?\\s*' + code('rows=sortRelicCollection')))
 );
+const at = snippet => collect.search(looseCode(snippet));
 assert.ok(
-  collect.indexOf('(state.profile?.fused_relics||[]).includes(id)') <
-    collect.indexOf('relicMatchesQuery(r.id,collectionQuery)'),
+  at('(state.profile?.fused_relics||[]).includes(id)') < at('relicMatchesQuery(r.id,collectionQuery)'),
   'fused relics hidden first'
+);
+// The relic branch: undiscovered (locked) relics by name, the rest by relicMatchesQuery; parentheses are optional.
+const lockedOrText = code(
+  'r.locked?r.name.toLowerCase().includes(collectionQuery.toLowerCase()):relicMatchesQuery(r.id,collectionQuery)'
 );
 assert.match(
   collect,
-  /collectionKind==='cards'\?cardMatchesQuery\(card\(r\.id\),collectionQuery\):collectionKind==='relics'\?(?:\(r\.locked\?r\.name\.toLowerCase\(\)\.includes\(collectionQuery\.toLowerCase\(\)\):relicMatchesQuery\(r\.id,collectionQuery\)\)|relicMatchesQuery\(r\.id,collectionQuery\)):/
+  new RegExp(
+    code("collectionKind==='cards'?cardMatchesQuery(card(r.id),collectionQuery):collectionKind==='relics'?") +
+      '\\s*(?:\\(\\s*' +
+      lockedOrText +
+      '\\s*\\)|' +
+      lockedOrText +
+      '|' +
+      code('relicMatchesQuery(r.id,collectionQuery)') +
+      ')\\s*:'
+  )
 );
 // Stats: undiscovered fused relics match by name only, so a search cannot hint at their effect.
 assert.match(
   mobile,
-  /const relicStatsSearch=id=>\(content\.fusedRelics\|\|\[\]\)\.includes\(id\)&&!\(state\.profile\?\.fused_relics\|\|\[\]\)\.includes\(id\)\?content\.artifacts\[id\]\[0\]:relicSearchText\(id\);/
+  looseCode(
+    'const relicStatsSearch=id=>(content.fusedRelics||[]).includes(id)&&!(state.profile?.fused_relics||[]).includes(id)?content.artifacts[id][0]:relicSearchText(id);'
+  )
 );
 assert.match(mobile, /<tr data-name="\$\{esc\(relicStatsSearch\(t\.id\)\)\}">/);
 

@@ -719,6 +719,7 @@ let selectedLevels = {},
 function levelMenu({ start = false } = {}) {
   const beaten = state.profile.character_levels?.[selected] ?? -1,
     open = unlockedLevel(state.profile, selected);
+  // One level button; a locked level says which level to beat first.
   const row = (level, text, locked = false) =>
     `<button data-do="${start ? 'choose-level-start' : 'choose-level'}" data-level="${level}" ${locked ? 'disabled' : ''}>${levelBadge(level)}<span class="challenge-level-copy"><b>${locked ? 'Beat lvl ' + (level - 1) + ' to unlock' : text}</b>${locked ? '<small>??????????</small>' : level > 1 ? '<small>Includes all previous modifiers</small>' : ''}${level >= 0 && level <= beaten ? '<small>Completed</small>' : ''}</span></button>`;
   dialog(
@@ -866,6 +867,7 @@ const duelCancel = (label, action, extra = '') => duelDecision(label, action, ex
 const cardButton = (id, extra = '', active = false, mis = false) =>
   `<button class="cardbtn ${active ? 'selected' : ''}" data-preview="${id}" ${extra}>${mis ? '<b class="misprint">MISPRINT</b>' : ''}<img draggable="false" loading="lazy" src="${image(id)}" alt="${esc(card(id)?.name || 'Card')}"><span>${esc(card(id)?.name || 'Card')}</span></button>`;
 
+// Title menu cards: [title, card id of the art (assets/menu/<id>.jpg), frame class, subtitle, data-do action].
 const baseMenu = [
   ['Online', 14731897, 'spell', 'Tag Duels · Draft Duels · Ultimate Collector', 'online'],
   ['Continue', 30834988, 'trap', 'Return to your saved journey.', 'continue'],
@@ -934,6 +936,7 @@ document.addEventListener(
     e.preventDefault();
     const url = a.href,
       done = ok => toast(ok ? tr("Link copied. Paste it into your browser's address bar.") : url, { replace: true });
+    // Fallback copy without navigator.clipboard: a hidden textarea and execCommand('copy'); true if it worked.
     const old = () => {
       try {
         const t = document.createElement('textarea');
@@ -1102,6 +1105,7 @@ function command(action, value) {
   commandQueue = job.catch(() => {});
   if (SLOT_COMMANDS.has(action)) {
     slotCommands++;
+    // Frees the count once the command settles, whether it succeeded or failed.
     const done = () => {
       slotCommands--;
     };
@@ -1364,6 +1368,8 @@ function screenMusic() {
     const opponent = snapshot?.tag
       ? activeTagCharacters(content, tagUI.view, snapshot.tag)[1]
       : content.characters[run?.opponent];
+    // has: the track still exists (a saved pick may name a removed track). yours / mine: the player's music picks for
+    // their duelist and for this opponent. bossDuel: every third duel (round 2, 5, 8 ..., counted from 0).
     const has = id => !!id && (content.soundtrack || []).some(t => t.id === id),
       yours = state.settings?.characterMusic?.[run?.character],
       mine = state.settings?.opponentMusic?.[musicKey(opponent)];
@@ -1979,6 +1985,7 @@ function syncModalChain() {
   // When the button would cover a duel prompt's choices (phone portrait), it moves just below the prompt, kept off Options.
   let top = r.top;
   const prompt = [...app.querySelectorAll('.duel .prompt')].find(p => p.checkVisibility());
+  // True when rect a overlaps the band from t to t + h within the button's left and right edges (r).
   const hits = (a, t, h) => a.left < r.right && a.right > r.left && a.top < t + h && a.bottom > t;
   if (
     prompt &&
@@ -2083,6 +2090,7 @@ function dialog(title, body, showClose = true) {
 function cardBadges(c) {
   const t = c.data.type,
     key = t & 2 ? 'spell' : t & 4 ? 'trap' : t & 64 ? 'fusion' : t & 128 ? 'ritual' : t & 16 ? 'normal' : 'effect';
+  // A pixel-art badge from assets/icons/pixel.
   const icon = name => `<img class="pixel-badge" alt="" src="assets/icons/pixel/${name}.png">`;
   return `${typeIcon(c)}${icon('type-' + key)}${esc(c.type)} · ${esc(c.race)} ${c.attribute ? '· ' + icon('attribute-' + c.attribute.toLowerCase()) + esc(c.attribute) : ''}`;
 }
@@ -2422,6 +2430,7 @@ function setupInspectTabs(id, withSources) {
   const tabs = document.createElement('nav'),
     panels = [details];
   details.id = 'collection-details-panel';
+  // Adds a hidden tab panel after the last one and returns it.
   const panel = (cls, panelId) => {
     const p = document.createElement('section');
     p.className = cls;
@@ -2448,6 +2457,7 @@ function setupInspectTabs(id, withSources) {
 
   const buttons = [...tabs.children];
 
+  // Shows tab `index`, hides the others; card sources load on the first visit, related cards mount when shown.
   const select = index => {
     panels.forEach((p, i) => (p.hidden = i !== index));
     buttons.forEach((button, i) => {
@@ -2653,6 +2663,7 @@ function activeEffects(live, p, loc) {
         }))
     ];
     if (loc === L.MZONE) {
+      // A face-up card (position & 5: POS_FACEUP_ATTACK | POS_FACEUP_DEFENSE) equipped to this monster.
       const here = (x, side) =>
         x?.position & 5 &&
         x.equipCard?.controller === p &&
@@ -2661,6 +2672,7 @@ function activeEffects(live, p, loc) {
       const backs = [0, 1].flatMap(s => engine.query(s, L.SZONE).filter(Boolean)),
         equips = backs.filter(here);
       for (const x of equips) rows.push({ kind: 'card', src: image(x.code), name: card(x.code)?.name || '' });
+      // The ATK or DEF change the rows so far account for; a remainder sends the search on to other face-up cards.
       const explained = key => rows.reduce((sum, x) => sum + (x[key] || 0), 0),
         unexplained =
           !equips.length &&
@@ -2989,6 +3001,7 @@ function galleryPortraitGroups(c) {
   const playable = c.playable || [],
     uc = new Set(c.ultimateCollectors || []),
     seen = new Set();
+  // The Gallery entry of character i, or null when it has no portrait or its picture is already listed.
   const take = i => {
     const x = c.characters[i];
     if (!x?.sprite || seen.has(x.sprite)) return null;
@@ -3100,10 +3113,12 @@ function galleryAudioPane() {
 }
 // Images load lazily (loading="lazy"): only the tiles near the view are fetched and decoded, and only the open sub tab is built.
 function galleryImagesPane() {
+  // One titled Gallery section.
   const section = (title, body) => `<section class="gallery-section"><h3>${esc(title)}</h3>${body}</section>`;
   // Portraits and backgrounds open the large viewer (galleryViewer): each tile is a button, so touch, mouse, keyboard and
   // controller all reach it, and the viewer reads the tile's entry from galleryViewItems.
   galleryViewItems = [];
+  // A grid of viewer buttons; data-view is the tile's index in galleryViewItems.
   const pictures = (list, kind) =>
     `<div class="gallery-${kind}s">${list
       .map(p => {
@@ -3112,6 +3127,7 @@ function galleryImagesPane() {
       })
       .join('')}</div>`;
   if (gallerySub.images === 'sleeves') {
+    // One sleeve picture with its name (sleeves are plain figures, not opened in the viewer).
     const tile = key =>
       `<figure class="gallery-sleeve"><div class="gallery-sleeve-art"><img src="${sleeveImage(content, key)}" alt="" loading="lazy" decoding="async"></div><figcaption>${esc(sleeveName(content, key))}</figcaption></figure>`;
     return (
@@ -3222,6 +3238,7 @@ function galleryInfoMarkup(x) {
   try {
     host = new URL(x.source).hostname.replace(/^www\./, '');
   } catch {}
+  // A titled list, or nothing when there are no items.
   const list = (title, items) =>
     items?.length ? `<h3>${esc(title)}</h3><ul data-no-i18n>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
   return `${x.who ? `<p class="gallery-info-who" data-no-i18n>${esc(x.who)}</p>` : ''}${list('First appearance', x.first)}${list('Notable duels', x.duels)}${host ? `<small class="gallery-info-source"><span>Source</span> <a href="${esc(x.source)}" target="_blank" rel="noopener noreferrer" data-no-i18n>${esc(host)}</a></small>` : ''}`;
@@ -3241,6 +3258,7 @@ function openGalleryViewer(n) {
   if (clip) {
     const video = modal.querySelector('.gallery-viewer-video');
     video.muted = true;
+    // When the viewer closes, stops the clip and drops its source so the video stops loading.
     const stop = () => {
       video.pause();
       video.removeAttribute('src');
@@ -3300,6 +3318,7 @@ function cancelShopkeeperShrink() {
   shopkeeperShrinking = false;
 }
 
+// Places the shopkeeper picture for the current shop layout and moves his speech bubble (keeperTalk) with him.
 function positionShopkeeper() {
   if (screen !== 'shop') return;
   const root = app.querySelector('.shop-compact'),
@@ -3669,6 +3688,7 @@ async function beginNew(slot, replace = false) {
   modal.querySelectorAll('.save-slot,[data-do="confirm-new"]').forEach(b => (b.disabled = true));
   try {
     shopSelection.clear();
+    // Creates the run in the Python backend (command 'new') with the duelist, level, loadout and mode picked.
     const start = () =>
       command('new', {
         character: selected,
@@ -3763,6 +3783,7 @@ async function restartRun() {
     shopSelection.clear();
     const r = state.run;
     selected = r.character;
+    // Restarts with the same setup; a randomized loadout then draws its new random cards behind a loading screen.
     const start = () => command('restart-run');
     if (content.characters[r.character]?.alternate?.randomized && (r.variant || 0) === 1) {
       await hatLoading(
@@ -3943,6 +3964,7 @@ function draftSortedFresh(pool, selected, anyStatus) {
     if (!(n in first)) first[n] = i;
     last[n] = i;
   }
+  // Sort keys: cat = card kind (TYPE bits: 0 monster, 1 spell, 2 trap, 3 other), sub = monster Type, nm = name.
   const cat = c => (c.data.type & 1 ? 0 : c.data.type & 2 ? 1 : c.data.type & 4 ? 2 : 3),
     sub = c => String(c.race || ''),
     nm = i => card(pool[i]).name.toLowerCase();
@@ -4161,6 +4183,7 @@ function splitDeckPanes(r) {
     order = draftSorted(r.pool, r.selected, true);
   const deckSide = order.filter(i => inDeck.has(i)),
     rest = order.filter(i => !inDeck.has(i));
+  // Tells splitDeckMarkup which pool entries are Extra Deck cards.
   const isExtra = i => isExtraDeckCard(card(r.pool[i]));
   if (!stacksOn())
     return splitDeckMarkup(deckSide, rest, i => draftCard(r, i), draftTab === 'Extra', draftPage(r), null, isExtra);
@@ -4523,6 +4546,7 @@ const seenFusions = new Set(
     }
   })()
 );
+// Plays the fusion reveal for each fusion event of this run not yet seen on this device, then redraws the shop.
 async function showRelicFusions() {
   const r = state.run,
     fresh = (r?.fusion_events || []).filter((f, i) => {
@@ -4536,6 +4560,7 @@ async function showRelicFusions() {
       localStorage.setItem('ygo-fusions-seen', JSON.stringify([...seenFusions].slice(-40)));
     } catch {}
   for (const f of fresh) {
+    // Name, picture and text of a relic for the animation.
     const relic = id => ({
       name: content.artifacts[id][0],
       img: relicImage(content.artifactInfo[id].art),
@@ -4553,8 +4578,10 @@ async function showRelicFusions() {
 // A fusion that completes during another action (a reward relic, Jar of Greed, Tag) used to wait for a later shop
 // redraw; now it plays as soon as that action finishes (2026-11-05). One short timer, only while a reveal is pending.
 let fusionRevealTimer = 0;
+// Schedules showRelicFusions for when the shop is idle (no command running, no window open).
 function queueFusionReveal() {
   if (fusionRevealTimer) return;
+  // Retries every 120 ms while a command runs or a window is open; drops out if the shop was left.
   const attempt = () => {
     fusionRevealTimer = 0;
     if (screen !== 'shop' || !state.run?.fusion_events?.length) return;
@@ -4570,6 +4597,7 @@ function queueFusionReveal() {
 // Cursed Restock: one purchase per stock. The server sets restock_bought after it (approved_relics.restock_locked).
 const restockOne = r =>
   (r?.artifacts || []).includes('cursed_cursed_restock') || r?.mirror_copy === 'cursed_cursed_restock';
+// True when Cursed Restock blocks item x: this stock's one purchase is made (sold or free items are left alone).
 const restockLocked = (r, x) => !!r?.restock_bought && restockOne(r) && !x.sold && !x.greed;
 let shopDrawing = false;
 // Asks the card drawer to prepare the single cards in the shop's stock (random cards) before they show.
@@ -4616,6 +4644,7 @@ function renderShop() {
   const owned = new Map();
   for (const id of r.pool || []) owned.set(id, (owned.get(id) || 0) + 1);
   const copyLimit = r.artifacts.includes('broken_limiter') ? 0 : 3;
+  // Markup of shop item x at stock index i (single card, deck, pack or relic) with its price and selection.
   const product = (x, i) => {
     let name,
       img,
@@ -4790,6 +4819,7 @@ let achievementSort = (() => {
 })();
 // Sorts achievement rows by the chosen order (e.g. closest to completion first).
 function sortAchievements(rows) {
+  // An achievement's progress from 0 to 1 (1 once done).
   const share = a => (a.done ? 1 : Math.min(a.value, a.target) / Math.max(1, a.target));
   const by = {
     'Closest to completion': (a, b) => a.done - b.done || share(b) - share(a),
@@ -5010,6 +5040,7 @@ function packHoldsCard(pid, query) {
 // or the relics that make it (user, 2026-12-07; nayeemhi asked for a tally of undiscovered relics).
 const liveFused = () =>
   (content.fusedRelics || []).filter(id => content.artifacts[id] && !(content.retiredArtifacts || []).includes(id));
+// The Collection's fused relic tally: fused relics in the game, and how many this profile has fused.
 const fusedTotal = () => liveFused().length,
   fusedFound = () => liveFused().filter(id => (state.profile?.fused_relics || []).includes(id)).length;
 // Tab buttons for the relic kinds in the Collection.
@@ -5118,6 +5149,7 @@ let tutorialPage = 0,
 function renderTutorial() {
   const pages = content.tutorial,
     p = pages[tutorialPage] || pages[0];
+  // One block of a tutorial page: its text and screenshots (tap to enlarge).
   const section = b =>
     `<p>${esc(b.text)}</p>${(b.images || [b.image]).map(src => `<figure><button class="tutorial-shot" data-do="tutorial-image" data-src="${esc(src)}" data-label="${esc(b.title)}" aria-label="Enlarge screenshot: ${esc(b.title)}"><img loading="lazy" decoding="async" src="assets/${esc(src)}" alt="${esc(b.title)} — example game screen"></button><figcaption>Example screen · Tap to enlarge</figcaption></figure>`).join('')}`;
   shell(
@@ -5361,6 +5393,7 @@ function screenPicks(name) {
     list = ids.filter(id => have.has(id));
   return list.length ? list : null;
 }
+// Settings row with the button that opens Music per Screen.
 const screenMusicSetting = () =>
   `<div class="set-row"><span class="set-text"><b>Music per Screen</b><small>Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.</small></span><button type="button" data-do="screen-music-roster">Choose tracks</button></div>`;
 // Window listing every screen whose music the player can pick.
@@ -5382,6 +5415,7 @@ function screenMusicMenu(key) {
   stopMusicPreview();
   const label = SCREEN_MUSIC.find(s => s[0] === key)?.[1] || key,
     chosen = new Set(state.settings.screenMusic?.[key] || []);
+  // One track: a preview play button, title and game, and Add / Added for this screen.
   const row = t =>
     `<div class="music-row${chosen.has(t.id) ? ' chosen' : ''}"><button type="button" class="music-play" data-do="music-play" data-track="${esc(t.id)}" aria-label="Play" aria-pressed="false">▶</button><span class="music-row-text"><b>${esc(t.title)}</b>${t.game ? `<small>${esc(t.game)}</small>` : ''}</span><button type="button" data-do="screen-music-pick" data-screen="${key}" data-track="${esc(t.id)}" aria-pressed="${chosen.has(t.id)}">${chosen.has(t.id) ? 'Added' : 'Add'}</button></div>`;
   dialog(
@@ -5450,6 +5484,7 @@ function musicMenu(kind, key) {
     chosen = opponent ? state.settings.opponentMusic?.[key] : state.settings.characterMusic?.[key];
   const name = opponent ? key : content.characters[key]?.name || '',
     own = opponent && key !== UC_MUSIC ? soundtrackById(duelTheme(key)) : null;
+  // One choice row; id '' is the default entry.
   const row = (id, title, small) =>
     `<div class="music-row${(id || '') === (chosen || '') ? ' chosen' : ''}">${id ? `<button type="button" class="music-play" data-do="music-play" data-track="${esc(id)}" aria-label="Play" aria-pressed="false">▶</button>` : '<span class="music-play-gap"></span>'}<span class="music-row-text"><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span><button type="button" data-do="music-pick" data-kind="${kind}" data-key="${esc(String(key))}" data-track="${esc(id || '')}" ${(id || '') === (chosen || '') ? 'disabled' : ''}>${(id || '') === (chosen || '') ? 'Chosen' : 'Choose'}</button>${opponent && id ? `<button type="button" class="music-all" data-do="music-all" data-track="${esc(id)}" title="Use this track against every opponent">For all</button>` : ''}</div>`;
   const first = opponent
@@ -5518,6 +5553,7 @@ const sleeveSetting = () => {
   const chosen = chosenSleeve(state.settings, state.profile, content),
     keys = allSleeves(content),
     open = keys.filter(k => sleeveUnlocked(state.profile, k));
+  // option: one radio tile (a locked one has data-sleeve-locked for the how-to-unlock text); row: sleeve key's tile.
   const option = (key, src, name, ok, checked, tier = '') =>
     `<label class="sleeve-option${ok ? '' : ' locked'}" title="${esc(name)}"${tier ? ` data-tier="${tier}"` : ''}${ok ? '' : ` data-sleeve-locked="${esc(String(key))}"`}><input type="radio" name="card-sleeve" value="${esc(String(key))}" ${checked ? 'checked' : ''} ${ok ? '' : 'aria-disabled="true"'}><img src="${src}" alt="" loading="lazy"><span>${esc(name)}</span></label>`;
   const row = key =>
@@ -5600,6 +5636,7 @@ function announceSleeves(before, action) {
 }
 // Auto shows the column count last seen in the deck editor, so players can pick a nearby size.
 let autoDeckColumns = 0;
+// Text beside the Deck Card Size slider: the chosen count, or under Auto the count last seen.
 const deckColumnsLabel = value =>
   value >= DECK_COLUMNS_MIN ? `${value} per row` : autoDeckColumns ? `${autoDeckColumns} per row` : '';
 // Auto is its own switch (2026-11-06): while on, the slider sits full and greyed out; turning it off starts at 10 per row.
@@ -5622,8 +5659,10 @@ const deckColumnsSlider = () => {
       `<output>${deckColumnsLabel(value)}</output><label class="deck-columns-auto"><span>Auto</span><input type="checkbox" class="switch" data-deck-columns-auto ${auto ? 'checked' : ''}></label>`
     );
 };
-// UI Scale (2026-11-15, Discord: small on 4K screens): the slider's left end (70) is Auto, saved as 0.
+// UI Scale (2026-11-15, Discord: small on 4K screens): the slider's left end (45, below UI_SCALE_MIN 50) is
+// Auto, saved as 0.
 const uiScaleLabel = v => (v ? `${v}%` : `Auto (${autoUiScale()}%)`);
+// The UI Scale slider; under Auto the knob sits at the current automatic scale.
 const uiScaleSlider = () => {
   const v = uiScaleValue(state.settings.uiScale);
   return settingSlider('UI Scale', '', 'ui-scale', v || autoUiScale(), 45, 200, 5, '').replace(
@@ -6115,6 +6154,8 @@ function angryGrandpa(r) {
   const c = content.characters.find(x => x.name === 'Solomon Muto');
   return c ? { ...c, name: 'Angry Grandpa' } : null;
 }
+// Name of the Endless Mode loop challenger: Obelisk the Tormentor (opponent 75) from loop 2 on, else the 2004 World
+// Champion (endless.challenge picks the same opponent).
 function finalChallengeName(r) {
   const opponent = r.encore_opponent ?? (r.encore_won ? 0 : r.loop >= 1 ? 75 : 0);
   return opponent === 75 ? content.characters[opponent]?.name || 'Obelisk the Tormentor' : '2004 World Champion';
@@ -7106,6 +7147,7 @@ function chooserContext(code) {
     .map(k => content.artifacts?.[k])
     .filter(x => x?.[0] && x[2])
     .map(x => ({ name: x[0], text: x[2] }));
+  // Card data from the game's card list, else from the duel engine's own table.
   const known = c => card(c) || engine?.cards?.get?.(c);
   // Other languages: the card's localized text (i18n card data) and the relic's translated text, used part by part
   // when they split into as many parts as the English text.
@@ -7996,12 +8038,14 @@ function drawPendingAttack() {
 // Relic Seal turns the relics off for the Duel, so their limits too (flag 466202c7, 2026-11-08). A face-up Infinite Cards
 // on either field removes every limit, the relics' and curses' too (player_rule in approved_relic_effects.py).
 function handSizeLimit(s) {
+  // 94163677: Infinite Cards; position & 5: face-up.
   if (s.players.some(p => p.spells?.some(c => c?.code === 94163677 && c.position & 5))) return 100;
   const r = state.run;
   if (snapshot?.tag || !r) return 6;
   if (r.first_player === 1 && s.turn === 1) return 99;
   const usable =
     r.challenge_level === -1 ? [] : r.curses?.includes('relic_seal') ? unsealedArtifacts(r) : r.artifacts || [];
+  // Copies of a relic that count; a Magic Mirror or Copycat Mirror copying it adds one.
   const copies = key =>
     usable.filter(x => x === key).length +
     (r.mirror_copy === key && (usable.includes('magic_mirror') || usable.includes('copycat_mirror')) ? 1 : 0);
@@ -8096,6 +8140,7 @@ async function playFusionSummonAnimation(cue, field, owner) {
       width = Math.min(112, Math.max(54, box.width * 0.11)),
       duration = reduced ? 720 : 2000,
       span = wallMs(duration);
+    // Puts a material card on the circle around the centre at `angle`, turned back upright, at `scale`.
     const materialTransform = (angle, scale) =>
       'translate(-50%,-50%) rotate(' +
       angle +
@@ -8943,6 +8988,7 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
   // Let the compositor finish before removing flights or advancing to the next action.
   await Promise.all([duelDelay(pace), ...cueAnimations.map(animation => animationSettled(animation))]);
   for (const animation of cueAnimations) animation.cancel();
+  // Removes this cue's attack classes, beam, flying card and caption.
   const clear = () => {
     for (const [node, cls] of attackNodes) node.classList.remove(cls);
     beam?.remove();
@@ -8969,6 +9015,7 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
 // rows list the hand in sequence order, as the engine numbers it, and renderDuel() redraws them properly afterwards.
 function patchHand(cue) {
   if (handsDrawnFrom === snapshot) return;
+  // The hand row of the player at location p (controller 0 = you).
   const row = p => document.querySelector(p.controller === 0 ? '.hand' : '.enemy-hand');
   if (cue.from?.location === L.HAND && Number.isInteger(cue.from.sequence))
     row(cue.from)?.children[cue.from.sequence]?.remove();
@@ -9610,9 +9657,11 @@ function ensureFusionCue(owner, before, after) {
   );
   if (!summoned) return;
   const existing = owner.visuals.find(c => c.kind === 'fusion-summon' && Number(c.code) === Number(summoned.code));
+  // TYPE_MONSTER (1).
   const isMonster = code => !!(Number(owner.data?.[Number(code)]?.type) & 1);
   let materialCards = (existing?.materialCards || []).filter(c => isMonster(c.code));
   if (materialCards.length < 2) {
+    // Monsters moved with REASON_MATERIAL (0x8) from hand, field, GY or banishment this step are the likely materials.
     const moves = owner.visuals.filter(
       c =>
         c.kind === 'move' &&
@@ -10327,6 +10376,7 @@ function showDeckActions(el) {
   removeActions();
   const pop = document.createElement('div');
   pop.className = 'action-pop';
+  // Adds a popup button that closes the popup, then runs `run`.
   const add = (label, run) => {
     const b = document.createElement('button');
     b.textContent = label;
@@ -10726,6 +10776,8 @@ document.addEventListener('click', async e => {
 
 // Hidden coin feats (duel_rewards.SECRET): never listed until earned, then marked as found.
 const secretCoinLabels = () => (content.secretCoinRules || []).map(r => r.label);
+// Markup of the Coin bonuses window: every campaign coin rule (earned, not yet, or decided at victory), then the other
+// bonuses earned this duel; PvP says it pays no coins.
 function coinBonusMarkup(earned = {}) {
   const rules = content.battleCoinRules || [],
     pvp = !!snapshot?.tag?.pvp,
@@ -10738,6 +10790,7 @@ function coinBonusMarkup(earned = {}) {
       rules.reduce((n, x) => n + (Object.hasOwn(earned, x.label) ? x.coins : 0), 0) +
       extra.reduce((n, [, v]) => n + (+v || 0), 0);
 
+  // One bonus: label, note, coins.
   const row = (label, value, note) =>
     `<div class="coin-bonus-row ${value ? 'earned' : ''}" role="listitem"><span>${esc(label)}<small>${note}</small></span><b>${value > 0 ? '+' : ''}${value}<img src="assets/ui/coins.png" alt="coins"></b></div>`;
 
@@ -10755,6 +10808,7 @@ function coinBonusMarkup(earned = {}) {
     )}${extra.map(([label, value]) => row(label, value, label.startsWith('Ancient Treasure') ? 'Earned by card effect' : secretCoinLabels().includes(label) ? 'Hidden feat!' : 'Decided at victory')).join('')}</div>`;
 }
 
+// Redraws an open Coin bonuses window with new totals, keeping the list's scroll.
 function refreshCoinBonuses(earned) {
   const panel = modal.querySelector('.coin-bonuses');
   if (modal.open && panel) {
@@ -10765,6 +10819,7 @@ function refreshCoinBonuses(earned) {
   }
 }
 
+// Coin bonuses in duel Options: asks Python (reward-progress) what this duel has earned so far and opens the window.
 async function showCoinBonuses() {
   const owner = engine;
   if (!owner || !snapshot) return;
@@ -10884,10 +10939,14 @@ function closeFavouritePicker() {
     renderCollection();
   else refreshPackStars(id);
 }
+// A tap outside the favourite-pack picker (other than a pack's star button) closes it.
 function favPickerOutside(e) {
   if (favPicker && !favPicker.contains(e.target) && !e.target.closest?.('[data-do="pack-favourite"]'))
     closeFavouritePicker();
 }
+// Opens the character checklist for starring pack id (the same pack again closes it): inside a window it opens under
+// the pack's row, elsewhere as a dropdown by the anchor. Outside taps are watched from the next tick, so the opening
+// tap does not close it.
 function openFavouritePicker(id, anchor) {
   const same = favPicker?.dataset.favPack === id;
   closeFavouritePicker();
@@ -11015,6 +11074,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     showRunCard(rows[+el.dataset.index]);
     return;
   }
+  // Copy and Save under the run card (ending screen, or a past run's card in a window): image to clipboard, or a file.
   if (a === 'copy-run-card' || a === 'save-run-card') {
     const root = viewedRun ? modal : app,
       shown = viewedRun || state.run,
@@ -11170,13 +11230,16 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  // Tutorial Duel (Settings, About) or "No, teach me" in the first New Run question: starts the tutorial duel. From the
+  // question, the player goes on to the character screen afterwards.
   if (a === 'lesson-start' || a === 'lesson-no') {
+    // The question was answered: never ask again.
     if (a === 'lesson-no') lessonAsked();
     closeDialog();
     await startLesson(a === 'lesson-no' ? 'characters' : screen);
     return;
   }
-  // Accepts the offer of the tutorial duel.
+  // "Yes, start my run" in the first New Run question: no tutorial, straight to the character screen.
   if (a === 'lesson-yes') {
     lessonAsked();
     closeDialog();
@@ -11202,6 +11265,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     );
     return;
   }
+  // New Run on a device that never started a run: asks once whether the player knows how to play.
   if (a === 'characters' && lessonShouldAsk()) {
     dialog(
       'Do you know how to play Yu-Gi-Oh?',
@@ -11209,6 +11273,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     );
     return;
   }
+  // Solo Options windows pause the duel's timers while open (inspectionPaused); online duels keep running.
   if (a === 'duel-options' && !tagUI) modal.dataset.duelOptionsPause = '1';
   // Sandbox duels (startSandbox) never save: their own Options, and no checkpoint, surrender result or backend curse list.
   if (a === 'sandbox-leave' || a === 'sandbox-setup' || a === 'sandbox-rematch') {
@@ -11226,6 +11291,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
       );
       return;
     }
+    // Free Duel's Opponent relics: the relics the opponent was given.
     if (a === 'active-curses') {
       const rows = (state.run.opponent_relics || [])
         .filter(id => content.artifacts[id])
@@ -11239,6 +11305,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
       return;
     }
     if (['flag-behaviour', 'coin-bonuses', 'confirm-surrender', 'resume-duel'].includes(a)) {
+      // Resume closes the window and lets the CPU go on; the other three do nothing in a Free Duel.
       if (a === 'resume-duel') {
         modal.close();
         scheduleAI();
@@ -11247,6 +11314,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     }
   }
 
+  // Collector rooms (Ultimate Collector, Draft) and spectators: no relic, curse or coin buttons; no Surrender to watch.
   if (a === 'duel-options' && (tagUI?.isCollector || tagUI?.spectating)) {
     dialog(
       'Options',
@@ -11254,6 +11322,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     );
     return;
   }
+  // Options of a solo or Tag duel.
   if (a === 'duel-options') {
     dialog(
       'Options',
@@ -11262,6 +11331,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  // Settings inside duel Options.
   if (a === 'duel-settings') {
     dialog('Settings', duelSettingsMarkup());
     return;
@@ -11367,6 +11437,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
       );
     return;
   }
+  // Coin bonuses in duel Options.
   if (a === 'coin-bonuses') {
     await showCoinBonuses();
     return;
@@ -11389,6 +11460,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     if (state.profile.shadow_betting_unlocked) await openDuelBets();
     return;
   }
+  // Opens Free Duels once unlocked.
   if (a === 'sandbox') {
     if (sandboxUnlocked()) await openSandbox();
     return;
@@ -11409,6 +11481,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
   if (tagUI) {
+    // In a room: the run's curses and level modifiers, or the opponent's relics in collector rooms.
     if (a === 'active-curses') {
       dialog(
         tagUI.isCollector ? 'Opponent relics' : 'Curses & LVL modifiers',
@@ -11416,10 +11489,12 @@ async function action(a, el = { dataset: {} }, silent = false) {
       );
       return;
     }
+    // Leaving a room's duel goes through the room's own exit.
     if (a === 'pause' || a === 'pause-title' || a === 'title') {
       await tagUI.action('exit', { dataset: {} });
       return;
     }
+    // Surrender asks first: one duel of the best of three in collector rooms, the team's run in Tag.
     if (a === 'surrender') {
       dialog(
         tagUI.isCollector ? 'Surrender this duel?' : 'Surrender the team’s run?',
@@ -11429,6 +11504,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
       );
       return;
     }
+    // Sends the surrender to the room.
     if (a === 'confirm-surrender') {
       modal.close();
       await tagUI.session.request('surrender');
@@ -11587,6 +11663,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     for (const b of modal.querySelectorAll('[data-do="cheat-relic-filter"]')) b.classList.toggle('active', b === el);
     return;
   }
+  // Cheat panel 1x / 2x / 3x: how many copies Add cards puts in the card pool.
   if (a === 'cheat-copies') {
     cheatCopies = +el.dataset.copies || 1;
     for (const b of modal.querySelectorAll('[data-do="cheat-copies"]')) {
@@ -11595,10 +11672,12 @@ async function action(a, el = { dataset: {} }, silent = false) {
     }
     return;
   }
+  // Cheat panel step buttons: add or take coins or run LP.
   if (a === 'cheat-step') {
     const kind = el.dataset.field === 'gold' ? 'coins' : 'run-lp';
     return cheatAct({ kind, amount: +el.dataset.step });
   }
+  // Cheat panel Set: coins or run LP become the typed number (sent as the difference; LP at least 1).
   if (a === 'cheat-set') {
     const field = el.dataset.field,
       value = Math.max(
@@ -11609,27 +11688,32 @@ async function action(a, el = { dataset: {} }, silent = false) {
     if (!amount) return;
     return cheatAct({ kind: field === 'gold' ? 'coins' : 'run-lp', amount });
   }
+  // Cheat panel relic tile: adds the relic to the run, or removes it when pressed.
   if (a === 'cheat-relic')
     return cheatAct({
       kind: el.getAttribute('aria-pressed') === 'true' ? 'relic-remove' : 'relic-add',
       key: el.dataset.relic
     });
+  // Cheat panel curse tile: adds the curse, or removes it when pressed.
   if (a === 'cheat-curse')
     return cheatAct({
       kind: el.getAttribute('aria-pressed') === 'true' ? 'curse-remove' : 'curse-add',
       key: el.dataset.curseKey
     });
+  // Cheat panel duel LP: Damage, Heal or Set for one side.
   if (a === 'cheat-lp') {
     const side = +el.dataset.side,
       amount = Math.floor(+modal.querySelector(`.cheat-number[data-side="${side}"]`)?.value || 0);
     if (el.dataset.op !== 'set' && amount < 1) return toast('Enter an amount.');
     return cheatAct({ kind: el.dataset.op === 'set' ? 'set-lp' : el.dataset.op, side, amount });
   }
+  // Cheat panel: a named card to your or the opponent's hand.
   if (a === 'cheat-add-hand') {
     const code = cheatCardId(modal.querySelector('.cheat-card-name[data-kind="hand"]')?.value);
     if (!code) return toast('Pick a card name from the list.');
     return cheatAct({ kind: 'hand', side: +(modal.querySelector('.cheat-hand-side')?.value || 0), code });
   }
+  // Cheat panel: copies of a named card to your card pool.
   if (a === 'cheat-add-cards') {
     const code = cheatCardId(modal.querySelector('.cheat-card-name[data-kind="deck"]')?.value);
     if (!code) return toast('Pick a card name from the list.');
@@ -11725,6 +11809,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     musicRoster();
     return toast('Every opponent plays their own track again.');
   }
+  // A known fused relic's "Fusion Material for" hint on a relic card (relic-inspect.js): opens that relic's card.
   if (a === 'fusion-info') {
     const id = el.dataset.relic;
     if (content.artifacts[id]) dialog(content.artifacts[id][0], relicCard(content, id));
@@ -11782,6 +11867,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     closeDialog();
     return;
   }
+  // Steps the title screen's menu carousel (title hotkeys and the controller).
   if (a === 'menu-prev' || a === 'menu-next') {
     titleMotion?.step(a === 'menu-next' ? 1 : -1);
     return;
@@ -11923,6 +12009,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     renderCollection();
     return;
   }
+  // Collection page buttons.
   if (a === 'collection-prev' || a === 'collection-next') {
     collectionPage += a === 'collection-next' ? 1 : -1;
     renderCollection();
@@ -12009,6 +12096,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     render();
     return;
   }
+  // The deck editor asks before Deselect all empties the deck.
   if (a === 'deselect-all' && screen === 'draft') {
     dialog(
       'Deselect all?',
@@ -12016,6 +12104,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     );
     return;
   }
+  // Empties the deck (backend 'deselect-all') once waiting taps are sent; from the question, closes it first.
   if (a === 'deselect-all' || a === 'deselect-all-confirm') {
     if (a === 'deselect-all-confirm') modal.close();
     flushDraftTap();
@@ -12037,11 +12126,13 @@ async function action(a, el = { dataset: {} }, silent = false) {
     if (screen === 'draft') dialog('Saved decks', deckSlotsWindow());
     return;
   }
+  // Save in the Saved decks window (deck-slots.js); Save over (deck-slot-overwrite) after the question.
   if (a === 'deck-slot-save' || a === 'deck-slot-overwrite') {
     const n = +el.dataset.slot;
     await settleDeckTaps();
     const r = state.run;
     if (!r || screen !== 'draft') return;
+    // A slot that holds a deck asks first.
     if (a === 'deck-slot-save' && deckSlots(r)[n]) {
       dialog(`Save over Deck ${n + 1}?`, saveOverMarkup(n, deckSlotButton));
       return;
@@ -12257,6 +12348,8 @@ async function action(a, el = { dataset: {} }, silent = false) {
     }
     return action('buy-selected', el);
   }
+  // Buy: every selected shop item in one 'buy-many' command, then the purchase effects, fusion reveals, pack openings
+  // and the new cards.
   if (a === 'buy-selected' || a === 'confirm-deck-purchase') {
     if (!shopSelection.size) return;
     modal.close();
@@ -12549,6 +12642,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  // Copy this relic in the Copycat Mirror window (askCopycat); a Tag run sends it to the room.
   if (a === 'copycat-pick') {
     const value = { kind: 'copycat_mirror', relic: el.dataset.relic };
     if (tagUI) await tagUI.session.request('relic-card', value);
@@ -12608,6 +12702,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  // Copy code and Save as file in the cloud save code window.
   if (a === 'cloud-copy-code' || a === 'cloud-save-code-file') {
     const code = deviceBackup.status().code,
       status = modal.querySelector('.cloud-code-status');
@@ -12716,6 +12811,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  // Link devices window: create a code, join with one, sync now or unlink (device-sync.js).
   if (a === 'device-sync-create' || a === 'device-sync-join' || a === 'device-sync-now' || a === 'device-sync-unlink') {
     if (el.disabled) return;
     const code = document.getElementById('device-link-code')?.value;
@@ -12774,6 +12870,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  // The code box in Settings (#cheat-code): the backend's 'cheat' action checks the code; a toast says what changed.
   if (a === 'cheat') {
     const code = document.querySelector('#cheat-code').value;
     const result = await command('cheat', code);
@@ -12853,6 +12950,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  // Arrows of a sort prompt (cards in order, top card first): swap the card with its neighbour.
   if (a === 'sort-up' || a === 'sort-down') {
     const i = +el.dataset.index,
       j = i + (a === 'sort-up' ? -1 : 1);
@@ -12877,6 +12975,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     closeDialog();
     return stageChoice(choice.response, choice.label, code, { controller: p, location: l, sequence: seq });
   }
+  // A choice button of a duel prompt (data-response: index in engine.choices()): stages it for confirmation.
   if (a === 'response') {
     const choice = engine.choices()[+el.dataset.response];
     if (!choice) return;
@@ -12994,6 +13093,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return respond({ type: R.SELECT_COUNTER, counters });
   }
 
+  // Coin scorecard in the shop: the coin rules and the last duel's rewards.
   if (a === 'scorecard') {
     const found = new Set(state.profile?.secret_coin_feats || []);
     dialog(
@@ -13215,6 +13315,7 @@ let modalOpenedAt = -1e9;
 new MutationObserver(() => {
   if (modal.open) modalOpenedAt = performance.now();
 }).observe(modal, { attributes: true, attributeFilter: ['open'] });
+// True once the open window has been open 300 ms.
 const rightClickCloses = () => modal.open && performance.now() - modalOpenedAt >= 300;
 // Right-click means cancel: closes the open window or the menu screen (see the Discord note below).
 document.addEventListener('contextmenu', e => {
@@ -14067,6 +14168,7 @@ async function openTag() {
 function pvpStatModifiers(v) {
   const r = v?.run;
   if (!r) return null;
+  // known: relics this client has data for; rows: their artifactInfo with the key, as statRelics expects.
   const known = k => !!content.artifactInfo[k],
     rows = list => list.map(k => ({ ...content.artifactInfo[k], key: k }));
   const mine = (r.artifacts || []).filter(known),
@@ -14181,7 +14283,10 @@ const watchPresenter = (() => {
     added = [],
     savedRun = null,
     bar = null;
+  // Duelist names for the playback bar ('CPU' when unknown).
   const names = ids => ids.map(id => content.characters[id]?.name || 'CPU');
+  // Turns the duel screen into the viewer: borrows missing duelists, keeps the real run aside and installs a read-only
+  // room stand-in (tagUI) with a placeholder run. False when a duelist is unknown.
   function enter(viewer) {
     const ids = [...viewer.characters];
     // Watch CPU duel opponents (cpuWatchOpponents) may be missing from the roster; the duel screen looks duelists up there.
@@ -14240,6 +14345,7 @@ const watchPresenter = (() => {
     tagDuelQueue = Promise.resolve();
     return true;
   }
+  // Playback bar status: error, winner or tie, end of a recording, or the turn and whose it is.
   function status(viewer) {
     const s = viewer.state,
       who = names(viewer.characters);
@@ -14248,6 +14354,7 @@ const watchPresenter = (() => {
     if (viewer.done?.()) return 'End of recording';
     return `Turn ${s.turn} · ${who[s.player] ?? ''}`;
   }
+  // Creates the playback bar (#watch-bar) once, docks it and redraws its controls.
   function drawBar(viewer) {
     if (!owner || owner.viewer !== viewer) return;
     if (!bar) {
@@ -14433,6 +14540,7 @@ function duelBetsCheer(on) {
 // Effects, and Mute (Master Volume 0; unmuting brings the previous level back).
 function duelBetsAudio() {
   let saveTimer = 0;
+  // Saves the settings 400 ms after the last change.
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void command('settings', state.settings).catch(() => {}), 400);
@@ -14670,6 +14778,7 @@ async function inspectShopCategory(key, label) {
       grid = panel.querySelector('.cardgrid'),
       more = panel.querySelector('[data-category-more]');
     let shown = 80;
+    // Shows the first `shown` cards in the chosen order; More adds 80.
     const draw = () => {
       const sorted = sortPackCards(entries, select.value, card, registeredCard);
       grid.innerHTML = sorted.length
@@ -14724,6 +14833,7 @@ async function inspectPack(pid, filter = '') {
   const summary = modal.querySelector('.pack-summary');
   let termFilter = null,
     applyTerm = () => {};
+  // Highlights the summary link of the active filter.
   const markTerms = () => {
     for (const x of summary.querySelectorAll('[data-pack-term]')) {
       const on = !!termFilter && x.dataset.packTerm === termFilter.kind && x.dataset.value === termFilter.value;
@@ -14782,6 +14892,7 @@ async function inspectPack(pid, filter = '') {
     let shown = 80,
       sorted = [];
 
+    // The card grid: filtered by the summary link, sorted, the first `shown` cards; More adds 80.
     const draw = () => {
       const list = termFilter ? entries.filter(x => termFilter.match(card(x.id))) : entries;
       chip.hidden = !termFilter;
@@ -15094,6 +15205,7 @@ function characterRecordsMarkup(rows) {
     e.levels.set(lv, l);
     by.set(r.character, e);
   }
+  // Highest challenge level cleared with a duelist (-1 none, at most 6).
   const cleared = id => Math.min(6, Number(state.profile.character_levels?.[id] ?? -1));
   const list = [...by.values()].sort(
     (a, b) => cleared(b.id) - cleared(a.id) || b.wins - a.wins || b.runs - a.runs || a.name.localeCompare(b.name)
@@ -15305,6 +15417,7 @@ const CHARACTER_LIST_SORTS = [
 const charRateColor = r => `hsl(${Math.round(120 * Math.min(1, r / 0.35))},62%,52%)`;
 // Best/Lowest put duelists with under 10 runs last.
 function sortCharacterList(rows) {
+  // Under 10 runs is too few for a fair rate.
   const few = r => r.n < 10,
     list = [...rows];
   if (characterListSort === 'name') return list.sort((a, b) => a.name.localeCompare(b.name));
@@ -15354,6 +15467,7 @@ async function renderCharacterStats() {
     }
     const rows = sortCharacterList(characterStatsRows),
       open = rows.find(r => r.id === characterStatsPick)?.id ?? (cpuWide() ? rows[0].id : null);
+    // A duelist's button in the list.
     const item = r =>
       `<button type="button" class="cpu-item${r.id === open ? ' on' : ''}" data-do="character-stats-pick" data-duelist="${r.id}" data-name="${esc(r.name)}" aria-pressed="${r.id === open}"><img loading="lazy" decoding="async" src="assets/${esc(r.sprite)}" alt=""><b>${esc(r.name)}</b><small>${`{0} runs`.replace('{0}', r.n.toLocaleString())}</small><span class="cpu-pill" style="color:${charRateColor(r.rate)}" title="${esc(winLossText(r.w, r.x))}">${Math.round(100 * r.rate)}%</span></button>`;
     panel.innerHTML = `${statsSince(s.resultsSince)}<div class="cpu-split character-split${open !== null ? ' cpu-open' : ''}"><section class="cpu-list"><div class="cpu-list-tools">${statsSearch('characters', 'Search characters')}<div class="cpu-sorts" role="group">${CHARACTER_LIST_SORTS.map(([k, label]) => btn(label, 'character-stats-sort', `data-sort="${k}" aria-pressed="${k === characterListSort}"`, k === characterListSort ? 'primary' : '')).join('')}</div></div><div class="cpu-items">${rows.map(item).join('')}</div><p class="stats-no-match" hidden>No matching characters.</p></section><section class="cpu-detail" id="character-detail" aria-live="polite"></section></div>`;
@@ -15364,6 +15478,7 @@ async function renderCharacterStats() {
           .normalize('NFD')
           .replace(/[̀-ͯ]/g, '')
           .toLowerCase();
+    // Hides duelists whose name (accents folded) does not contain the search.
     const filter = () => {
       const q = fold(view.q).trim();
       let shown = 0;
@@ -15406,6 +15521,7 @@ function renderCharacterDetail(id) {
   if (!target || !r || !c) return;
   target.dataset.duelist = id;
   const top = Math.max(0.05, ...r.levels.map(v => (v.w + v.x ? v.w / (v.w + v.x) : 0)));
+  // One level's bar: win rate, height scaled to the duelist's best level.
   const bar = v => {
     const n = v.w + v.x,
       rate = n ? v.w / n : 0;
@@ -15460,6 +15576,7 @@ async function renderCharacterTough(id) {
 let cpuStatsOpponent = null,
   cpuStatsTier = '1';
 const cpuStatsCache = new Map();
+// Tier tabs of the CPU statistics; groups are cpuGroups' [key, label, rows].
 const cpuTierTabs = (groups, selected, action = 'cpu-stats-tier') =>
   `<div class="device-record-tabs cpu-tier-tabs" role="tablist">${groups.map(([k, label]) => btn(label, action, `data-tier="${k}" role="tab" aria-selected="${k === selected}"`, k === selected ? 'primary' : '')).join('')}</div>`;
 // Fetches CPU statistics from the server, cached for 60 seconds per key (opponent, or a duelist as 'c<id>').
@@ -15557,6 +15674,7 @@ const cpuRateColor = r => `hsl(${Math.round(120 * (1 - Math.min(1, r * 2.2)))},6
 const cpuWide = () => matchMedia('(min-width: 760px)').matches;
 // rows: player-side {w,l}; the CPU won l. Toughest/Easiest put opponents with under 10 duels last.
 function sortCpuList(rows) {
+  // n: duels; rate: the CPU's win rate (the player's losses); few: under 10 duels.
   const n = r => r.w + r.l,
     rate = r => r.l / n(r),
     few = r => n(r) < 10,
@@ -15592,6 +15710,7 @@ async function renderCpuStats() {
     const rows = sortCpuList(pick[2]);
     // Wide screens open the top opponent; narrow ones only an opponent the player picked.
     const open = rows.find(r => r.id === cpuStatsOpponent)?.id ?? (cpuWide() ? rows[0].id : null);
+    // An opponent's button in the list.
     const item = r =>
       `<button type="button" class="cpu-item${r.id === open ? ' on' : ''}" data-do="cpu-stats-opponent" data-opponent="${r.id}" data-name="${esc(r.name)}" aria-pressed="${r.id === open}"><img loading="lazy" decoding="async" src="assets/${esc(r.sprite)}" alt=""><b>${esc(r.name)}</b><small>${`{0} duels`.replace('{0}', (r.w + r.l).toLocaleString())}</small>${cpuPill(r.l / (r.w + r.l), winLossText(r.l, r.w, true))}</button>`;
     panel.innerHTML = `${statsSince(s.since)}${cpuTierTabs(shown, pick[0])}<div class="cpu-split${open !== null ? ' cpu-open' : ''}"><section class="cpu-list"><div class="cpu-list-tools">${statsSearch('cpu', 'Search opponents')}<div class="cpu-sorts" role="group">${CPU_LIST_SORTS.map(([k, label]) => btn(label, 'cpu-stats-sort', `data-sort="${k}" aria-pressed="${k === cpuListSort}"`, k === cpuListSort ? 'primary' : '')).join('')}</div></div><div class="cpu-items">${rows.map(item).join('')}</div><p class="stats-no-match" hidden>No matching opponents.</p></section><section class="cpu-detail" id="cpu-detail" aria-live="polite"></section></div>`;
@@ -15602,6 +15721,7 @@ async function renderCpuStats() {
           .normalize('NFD')
           .replace(/[̀-ͯ]/g, '')
           .toLowerCase();
+    // Hides opponents whose name (accents folded) does not contain the search.
     const filter = () => {
       const q = fold(view.q).trim();
       let shown = 0;
@@ -15657,6 +15777,7 @@ async function renderCpuDetail(id) {
       target.innerHTML = `${back}<p>No duels against this CPU yet.</p>`;
       return;
     }
+    // One duelist's record against this CPU, the bar scaled to the CPU's best rate.
     const row = r => {
       const rate = r.l / (r.w + r.l);
       return `<div class="cpu-vs-row" data-name="${esc(r.name)}" ${winLossAttrs(r.l, r.w, true)}><span class="cpu-vs-who"><img loading="lazy" decoding="async" src="assets/${esc(r.sprite)}" alt=""><span>${esc(r.name)}</span></span><span class="cpu-vs-track"><i style="width:${Math.max(2, (100 * rate) / top).toFixed(1)}%;background:${cpuRateColor(rate)}"></i></span><b>${Math.round(100 * rate)}%</b><small>${`{0} duels`.replace('{0}', (r.w + r.l).toLocaleString())}</small></div>`;
@@ -15719,6 +15840,7 @@ function relicStatsMarkup(results) {
   }
   const rows = [...tally.values()].sort((a, b) => b.w + b.l - (a.w + a.l) || b.w - a.w);
   if (!rows.length) return '';
+  // One table (Relics or Shadow relics), nothing when empty.
   const table = (title, list) =>
     list.length
       ? `<div class="stats-group"><h2>${title}</h2><div class="character-stats-wrap"><table class="character-stats-table relic-stats-table"><thead><tr><th scope="col">Relic</th><th scope="col">Runs</th><th scope="col">Won</th><th scope="col">Win rate</th></tr></thead><tbody>${list
@@ -15759,6 +15881,8 @@ function sortableStats(root, key) {
       (th, i) => (th.innerHTML = `<button type="button" class="stats-sort" data-col="${i}">${th.innerHTML}</button>`)
     );
   }
+  // Orders each table by the chosen column: column 0 by name, others by data-v (no value last; ties by data-n, the most
+  // played, then the original order); column -1 restores the original order.
   const sort = () => {
     for (const table of tables) {
       const body = table.tBodies[0],
@@ -15790,6 +15914,7 @@ function sortableStats(root, key) {
       );
     }
   };
+  // Hides rows that don't match the search, and tables with no row left.
   const filter = () => {
     const q = fold(view.q).trim();
     let shown = 0;
@@ -15959,6 +16084,8 @@ async function finishDuelAnimations(owner) {
   }
 }
 
+// After a duel move: which coin bonuses this duel has earned so far (reward-progress, cached by its inputs); refreshes
+// the Coin bonuses window and floats "+N coins" over the field for each new one. silent: only mark them seen (resume).
 async function updateCoinMilestones(silent = false) {
   if (!engine || !snapshot || snapshot.tag?.pvp || !py || lesson || sandbox) return;
 
@@ -16249,6 +16376,7 @@ document.addEventListener('visibilitychange', () => {
 function startDeviceSync() {
   clearInterval(deviceSyncTimer);
 
+  // One sync with the linked devices, only on menu screens and online; when due, or every DEVICE_SYNC_EVERY.
   const sync = async () => {
     if (
       deviceSync.linked === false ||
@@ -16503,6 +16631,7 @@ function inspectElement(el) {
 }
 // Controller buttons replay existing inputs; these hooks cover what has no pointer equivalent.
 const padUsable = el => !!el && !el.disabled && el.checkVisibility();
+// The coin toss, dice or wheel Start button while it waits (duel-presentation.js waitForTossStart).
 const padTossStart = () => (screen === 'duel' ? document.querySelector('.toss-start') : null);
 // Y in the deck editor hides or shows the controller's hover details (this session only).
 let padDetailsHidden = false;
@@ -16857,6 +16986,7 @@ installMouseDetails(
     let id = Number(el.dataset.preview || el.dataset.id),
       run = tagUI?.view?.run || state.run;
 
+    // Hover details of a pack: name and description.
     const packDetails = pid => {
       const p = packInfo(pid);
       return p?.randomized
@@ -16994,6 +17124,7 @@ function wasmFromBytes() {
   const W = globalThis.WebAssembly;
   if (!W || W.__fromBytes) return;
   W.__fromBytes = true;
+  // The response's whole body.
   const bytes = async source => (await source).arrayBuffer();
   W.instantiateStreaming = async (source, imports) => W.instantiate(await bytes(source), imports);
   W.compileStreaming = async source => W.compile(await bytes(source));

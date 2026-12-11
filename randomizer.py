@@ -275,7 +275,7 @@ FIELD_SLOTS = MONSTER_SLOTS | {'s_cont', 's_equip', 's_field', 't_cont'}  # card
 ONE_SHOT = {'s_normal', 's_quick', 't_normal', 't_counter', 's_ritual'}  # used once, then gone
 # s_ritual: a Ritual Spell's extra pieces. Its effects happen after the Ritual Summon ("Then, ...").
 ACTIVATED = MONSTER_SLOTS | {'s_normal', 's_quick', 's_cont', 't_normal', 't_cont', 't_counter', 's_ritual'}
-ALL = ACTIVATED | {'s_equip', 's_field'}
+ALL = ACTIVATED | {'s_equip', 's_field'}  # every slot; Equip and Field Spells only hold always-on effects
 
 
 # ---------------------------------------------------------------- blocks
@@ -286,6 +286,43 @@ def R(lo, hi, step=1):
 
 
 # Each block: fits (slots), text, and tags the rules read. Amounts are rolled per card from 'n'.
+# The fields a block may have, and what reads them:
+#   fits        the slots (kinds of card) it may be on: problem() and the deal check it, _find_candidates rolls from it
+#   text        its English wording, a template whose {n}, {s}, {race}, {attr}, {filter}, {names} ... are filled from
+#               the piece (_fmt). gen_text, when present, is used instead; trap_text replaces it on a Trap and
+#               field_text on a Field Spell ("All ... monsters on the field")
+#   n           the amounts it can have (R(...)), rolled tilted to the low end (_pick_amount); d (a second amount) and
+#               l (a Level) are rolled the same way
+#   race, attr  it names a Type / Attribute, rolled per card; _match_type may give the monster that Type. no_match: it
+#               names the opponent's monster, so the card keeps its own
+#   real_only   never free-rolled (_find_candidates): only real cards' effects bring it, through the deal's bags.
+#               ROTATION and _enable_templates turn some back on (templates, roll_fits and ctx_events are theirs)
+#   needed      a piece some effect 'needs' (see the unique mechanics below): only comes with that effect
+#   label       the effect's name on its activation prompt (the Lua's aux.Stringid, see _strings)
+# Conditions (CONDS):
+#   kind        'event' is a timing (one per effect), 'state' a requirement checked on the board
+#   gy          this card is in the GY when the effect is used, so no field cost and nothing that needs it on the field
+#   repeat      the timing can happen several times a turn: settle() adds Once per turn
+#   forced      a mandatory trigger: it takes no cost (problem()). forced and gy also come from the templates file
+#               ('lua', merged by _enable_templates)
+#   win         a win condition (below); its amounts are rolled evenly, not tilted
+# Costs (COSTS):
+#   spends      discards or removes a card, which already limits the effect: settle() adds no Once per turn (unless the
+#               effect brings the card back, RECOVERS)
+#   leaves      takes this card away: no action may need it, and Once per turn becomes once per card name
+#   field       needs this card on the field;  gy: only usable while this card is in the GY
+# Effects (ACTS, and the always-on AURAS):
+#   tclause     the targeting clause written before the ";" ("target 1 monster your opponent controls; destroy it")
+#   target      it targets: one target per effect, the targeted action is written first, none on Ritual Spells
+#   ss          it Special Summons: no "You cannot Special Summon" limit with it, Once per turn becomes once per name
+#   self        it acts on this card, so this card must be on the field
+#   ctx         the timing it only makes sense after (ctx_events: one of several)
+#   dice        it rolls its own dice, so no coin or die wraps it
+#   no_conds    its own pieces are its conditions: no condition may come with it
+#   fixed       parameters a ROTATION block always has;  branch_only: only a coin or die outcome, never rolled alone
+# Limits: once marks the once-per-turn kinds (opt, hopt, once_duel), one per effect.
+# Others: wrap marks a coin, call or die that decides the effect's actions (one per effect, none on always-on effects).
+# grave, notarget, damage_step, player_target and ctx_target came with the recreation; no Python code reads them.
 # Conditions. 'event' ones are timings (at most one per effect); 'state' ones check the board.
 CONDS = {
     'summoned': dict(kind='event', fits={'m_main'}, text='If this card is Normal Summoned'),
@@ -375,6 +412,7 @@ COSTS = {
         fits={'s_cont', 't_cont'}, spends=True, text='send this face-up card to the GY', leaves=True, field=True
     ),
 }
+# Actions with an amount a die can multiply (dice_mult).
 NUMERIC = {'recover', 'damage', 'self_atk', 'atk_down'}
 # Effects that bring a card back from the GY, undoing a Tribute or discard cost.
 RECOVERS = {'revive', 'gy_to_hand'}
@@ -503,6 +541,7 @@ ACTS = {
         fits=ACTIVATED, text='destroy that monster', ctx='opp_summon', target=True, label='Destroy it'
     ),
 }
+# The negates: the only actions a Counter Trap rolls (_find_candidates); no coin or die waits for one.
 COUNTER_ACTS = {'negate_activation', 'negate_effect', 'negate_summon', 'negate_attack'}
 # Always-on effects. A card whose effect is one of these has no activation, cost, timing or once-per-turn.
 AURAS = {
@@ -570,6 +609,7 @@ OTHERS = {
 #   moves: moves this card itself (to a Deck, to the opponent), so nothing else may need it to stay
 #   hand:  works from the hand or Deck (Dark Sage), so it has no field costs
 #   set:   brings companion cards (Exodia pieces, Destiny Board letters, Sarcophagus pieces, Huge Revolution's trio)
+# Activated slots a unique mechanic may use (not Ritual Spells or Counter Traps).
 UA = ACTIVATED - {'s_ritual', 't_counter'}
 STAY = MONSTER_SLOTS | {'s_cont', 't_cont', 's_field'}  # always-on rules need a card that stays on the field
 CONDS.update(
@@ -1035,6 +1075,12 @@ AURAS['exxod_sphinx_proc'] = dict(
 # Blocks that are only used as part of a set or a summoning rule: never rolled on their own (see _find_candidates).
 SET_ONLY = {'set_piece', 'summon_by', 'cannot_ss_gy'}
 # ---- real-card blocks (recreation)
+# Every real card written as these blocks (the recreation, temp/recreate, checked by tools/recreate_cards.py and
+# read by tools/build_randomizer_templates.py). Blocks were added card by card, so a block sits next to the others of
+# the card it comes from. Most are real_only: they reach randomized cards through the deal, and ROTATION or
+# _enable_templates lets some be rolled too.
+#
+# Single rules of real monsters and Continuous Spells (Summoning limits, battle and LP rules)
 LIMITS['cannot_normal'] = dict(fits=MONSTER_SLOTS, text='Cannot be Normal Summoned/Set.', real_only=True)
 ACTS['self_set'] = dict(fits={'m_main'}, text='change this card to face-down Defense Position', real_only=True)
 ACTS['self_atk_def_temp'] = dict(
@@ -1087,6 +1133,7 @@ AURAS['heart_of_underdog'] = dict(
     text='During your Draw Phase, when you draw a Normal Monster, you can reveal it to draw 1 more card',
     real_only=True,
 )
+# Timings of real Continuous Spells and Counter Traps (what a Counter Trap answers), and a Counter Trap's cost
 CONDS['tribute_summon_2plus'] = dict(
     kind='event', fits={'s_cont'}, text='When you Tribute Summon using 2 or more monsters', real_only=True
 )
@@ -1115,6 +1162,7 @@ CONDS['summon_same_race'] = dict(
 COSTS['discard_cost_change'] = dict(
     fits={'t_counter'}, spends=True, text='discard 1 card from your hand', real_only=True
 )
+# More single rules of real cards: attack and targeting locks, stat boosts, name and archetype rules
 AURAS['opp_attack_deck_cost'] = dict(
     fits={'s_cont'},
     text='Your opponent must send the top card(s) of their Deck to the GY to declare an attack',
@@ -1250,6 +1298,7 @@ ACTS['puppet_master_revive_two_fiends'] = dict(
     ss=True,
     real_only=True,
 )
+# Strike Ninja: its Quick Effect timing, its cost (banish 2 DARK monsters) and its action
 CONDS['freechain_quick'] = dict(kind='event', fits={'m_main'}, text='(Quick Effect)', real_only=True)
 COSTS['strike_ninja_banish_dark_gy'] = dict(
     fits={'m_main'}, spends=True, text='banish 2 DARK monsters from your GY as cost', real_only=True
@@ -1257,6 +1306,8 @@ COSTS['strike_ninja_banish_dark_gy'] = dict(
 ACTS['strike_ninja_temp_banish'] = dict(
     fits={'m_main'}, text='banish this face-up card until the End Phase, then return it to the field', real_only=True
 )
+# Whole rules of single real cards, mostly monsters, each one always-on block (named after its card when only that
+# card has it)
 AURAS['blade_knight'] = dict(
     fits={'m_main'},
     text='If you have 1 or fewer cards in your hand, this card gains 400 ATK; if you control no other monsters, negate the effects of Flip monsters destroyed by battle with this card.',
@@ -1653,6 +1704,7 @@ AURAS['desrook_terorking_revive'] = dict(
     text='From your hand, send this card to the GY when your face-up Terrorking Archfiend is destroyed and sent from the field to the GY; target and Special Summon that Terrorking.',
     real_only=True,
 )
+# Whole effects of single real Spells, Traps and monsters, mostly one action block each
 ACTS['spatial_collapse'] = dict(
     fits={'t_cont'},
     text='Activate only if each player has 5 or fewer cards on the field; each player can control at most 5 cards on the field, and excess cards are sent to the GY',
@@ -1861,6 +1913,7 @@ AURAS['archfiend_standby_boost'] = dict(
     text='During each Standby Phase, target a face-up Archfiend monster you control; it gains {n} ATK until the End Phase.',
     real_only=True,
 )
+# Rules and actions of real monsters, mostly about battle
 AURAS['self_half_battle_damage'] = dict(
     fits={'m_main'}, text='Halve the Battle Damage this card inflicts to your opponent.', real_only=True
 )
@@ -1989,6 +2042,7 @@ ACTS['mucus_yolk_growth'] = dict(
     text='Each time this card inflicts battle damage to your opponent, it gains 1000 ATK during your next Standby Phase; the increase lasts while it remains face-up.',
     real_only=True,
 )
+# Monster rules: double Tributes, attack costs, stat boosts (by hand, Type or Attribute), Umi support, attack locks
 AURAS['double_tribute_attribute'] = dict(
     fits={'m_main'},
     text='This card can be treated as 2 Tributes for the Tribute Summon of an {attr} monster.',
@@ -2045,6 +2099,7 @@ AURAS['self_atk_when_race_destroyed'] = dict(
     n=R(100, 1000, 100),
     real_only=True,
 )
+# Actions of real monsters during or after a battle, and small changes to this card
 ACTS['decktop_battle_target'] = dict(
     fits={'m_main'}, text='place the opponent’s monster destroyed by this card on top of their Deck', real_only=True
 )
@@ -2165,6 +2220,7 @@ AURAS['gora_turtle_target_negate'] = dict(
     text='Disable and negate opposing Spell/Trap effects that target this face-up card; destroy the activated card.',
     real_only=True,
 )
+# Mandatory Summon timings (forced=true in randomizer.lua's timing table)
 CONDS['normal_summon_forced'] = dict(
     kind='event', fits={'m_main'}, text='When this card is Normal Summoned', real_only=True
 )
@@ -2265,6 +2321,7 @@ ACTS['dimensionhole'] = dict(
     text='temporarily banish it until your next Standby Phase, and while it is banished its Monster Zone cannot be used',
     real_only=True,
 )
+# Always-on rules of real Continuous Spells and Traps (Standby Phase dice, LP upkeep, Spell Counters ...)
 AURAS['mirror_wall'] = dict(
     fits={'t_cont'},
     text='Each opposing monster that attacks while this card is face-up has its ATK halved while this card remains face-up.',
@@ -2305,6 +2362,7 @@ AURAS['appropriate'] = dict(
     text='When your opponent draws outside the Draw Phase, draw 2 cards; this remains active while this card is face-up.',
     real_only=True,
 )
+# Whole effects of real Spells and Traps, one action block each
 ACTS['chain_destruction'] = dict(
     fits={'t_normal'},
     target=True,
@@ -2552,6 +2610,7 @@ ACTS['pumpking_king_of_ghosts'] = dict(
     text='Gains 100 ATK/DEF for each of your Standby Phases while Castle of Dark Illusions is face-up, and an additional 100 ATK/DEF while that card is face-up',
     real_only=True,
 )
+# Union monsters that equip to their named partner (or Special Summon themselves back)
 ACTS['pitch_dark_dragon'] = dict(
     fits={'m_main'},
     text='Once per turn, equip this Union Monster to Dark Blade or Special Summon it from an Equip Card; the equipped monster gains 400 ATK/DEF, can inflict piercing battle damage, and is protected from battle destruction once per turn',
@@ -2587,6 +2646,7 @@ ACTS['koitsu_union'] = dict(
     text='Once per turn, equip this Union Monster to Aitsu or Special Summon it from an Equip Card; the equipped monster gains 3000 ATK and piercing battle damage; Union battle-destruction protection applies',
     real_only=True,
 )
+# Fusion Monsters with their own Fusion rule (their named materials: FUSION_RULE_MATS)
 ACTS['ryu_senshi'] = dict(
     fits={'m_fusion'},
     text='Fusion Summon with Warrior Dai Grepher and Spirit Ryu; pay 1000 LP to negate a Trap activation; negate targeted Spell effects and destroy their source',
@@ -2607,6 +2667,7 @@ ACTS['dark_paladin'] = dict(
     text='Fusion Summon with Dark Magician and Buster Blader; discard 1 card to negate a Spell activation and destroy it; gains 500 ATK for each face-up or GY Dragon',
     real_only=True,
 )
+# More whole effects of single real cards, one block each
 ACTS['sorcerer_dark_magic'] = dict(
     fits={'m_main'},
     text='Cannot be Special Summoned except from hand by Tributing 2 Level 6+ Spellcasters; during either turn, negate Trap activations and destroy those Traps',
@@ -2747,6 +2808,7 @@ ACTS['ultimate_insect_lv1'] = dict(
     text='Unaffected by Spell effects; during your Standby Phase, except the turn it was Summoned, send it to the GY to Special Summon Ultimate Insect LV3 from your hand or Deck ignoring its Summoning conditions',
     real_only=True,
 )
+# Toon monsters' rules
 ACTS['toon_mermaid_extra'] = dict(
     fits={'m_main'},
     text='Special Summon from your hand by Tributing {n} monster(s) while Toon World is face-up; if the opponent controls a Toon, this card cannot attack directly and must attack a face-up Toon',
@@ -3006,6 +3068,7 @@ ACTS['destroy_all_lock_named'] = dict(
 ACTS['bounce_all_opp_mon'] = dict(
     fits=ACTIVATED, text='return all monsters your opponent controls to the hand', real_only=True
 )
+# Flip and battle timings of real monsters, and a few timings of single cards
 CONDS['flip_summoned'] = dict(kind='event', fits=MONSTER_SLOTS, text='When this card is Flip Summoned', real_only=True)
 CONDS['flip_mandatory'] = dict(kind='event', fits={'m_main'}, text='When this card is flipped face-up', real_only=True)
 CONDS['kelbek_battled'] = dict(kind='event', fits={'m_main'}, text='After a monster battles this card', real_only=True)
@@ -3302,6 +3365,7 @@ ACTS['dark_coffin'] = dict(
     text='Your opponent chooses: discard a random card from their hand, or destroy one monster they control.',
     real_only=True,
 )
+# Always-on rules of real Equip Spells
 AURAS['megamorph'] = dict(
     fits={'s_equip'},
     text='If your LP are lower than your opponent\'s, the equipped monster has double its original ATK; if higher, it has half its original ATK.',
@@ -3333,6 +3397,7 @@ AURAS['necklace_of_command'] = dict(
 AURAS['dragonic_attack'] = dict(
     fits={'s_equip'}, text='The equipped Warrior becomes a Dragon and gains 500 ATK and DEF.', real_only=True
 )
+# Trap Monsters: the Trap Special Summons itself as a monster (TRAP_MONSTER_ACTS; stats: _trap_monster_stats)
 ACTS['trap_monster_normal'] = dict(
     fits={'t_cont'},
     text='Special Summon this card as a Normal Trap Monster ({race}/{attr}/Level {l}/ATK {n}/DEF {d}).',
@@ -3358,6 +3423,7 @@ ACTS['mesmeric_control'] = dict(
 COSTS['sanctity_banish'] = dict(
     fits={'s_normal'}, spends=True, text='banish all other cards you control and in your hand face-up', real_only=True
 )
+# Effect damage: the timings and the Traps that answer them
 CONDS['effect_damage_to_you'] = dict(
     kind='event',
     fits={'t_counter'},
@@ -3378,6 +3444,7 @@ ACTS['trap_of_board_eraser'] = dict(
     text='if your opponent has a card in hand, prevent the effect damage you would take from this Chain, then your opponent discards 1 card',
     real_only=True,
 )
+# Always-on rules of real Continuous Spells/Traps and Field Spells
 AURAS['shadow_spell'] = dict(
     fits={'t_cont'},
     text='Target an opponent monster; it loses 700 ATK, cannot attack or change position, and this card is destroyed when it leaves the field.',
@@ -3449,6 +3516,7 @@ AURAS['fairy_box'] = dict(
     text='When your opponent attacks, toss a coin; if heads, the attacking monster has 0 ATK for the Battle Phase.',
     real_only=True,
 )
+# More Trap Monsters (Swamp Mirrorer, Tiki Curse) and Scapegoat's Sheep Tokens
 ACTS['swamp_mirrorer'] = dict(
     fits={'t_cont'},
     text='Declare a Type and Attribute; Special Summon this as a Level 4 Normal Trap Monster (1800 ATK/1000 DEF) with them.',
@@ -3467,6 +3535,7 @@ ACTS['scapegoat_tokens'] = dict(
     ss=True,
     real_only=True,
 )
+# Timings many real cards share (Summoned, destroyed, sent to the GY, phases)
 CONDS['any_special_summoned'] = dict(
     kind='event', fits=MONSTER_SLOTS, text='If this card is Special Summoned', real_only=True
 )
@@ -3545,6 +3614,7 @@ CONDS['destroyed_not_battle'] = dict(
     text='If this card is destroyed and sent to the GY except by battle',
     real_only=True,
 )
+# Common actions with parameters (damage to both players, stat changes, destruction, Special Summons by filter)
 ACTS['damage_both'] = dict(
     fits=ACTIVATED, text='inflict {n} damage to your opponent and {d} damage to you', real_only=True
 )
@@ -3569,6 +3639,7 @@ ACTS['destroy_any_st'] = dict(fits=ACTIVATED, text='destroy 1 Spell/Trap on the 
 ACTS['destroy_up_to_two_st'] = dict(
     fits={'m_main'}, text='target up to 2 Spell/Trap Cards on the field; destroy them', target=True, real_only=True
 )
+# Summon timings: the opponent's Summons, or any Summon that matches a filter
 CONDS['opp_normal_summon'] = dict(
     kind='event', fits={'t_normal'}, text='When your opponent Normal Summons a monster', real_only=True
 )
@@ -3655,6 +3726,7 @@ ACTS['disable_defense_monsters_turn'] = dict(
 ACTS['indestructible_low_water_turn'] = dict(
     fits={'t_normal'}, text='your face-up Level 3 or lower WATER monsters cannot be destroyed this turn', real_only=True
 )
+# Conditions and timings about banished cards, the GY and the opponent's phases and draws
 CONDS['banished_monsters'] = dict(
     kind='state', fits={'s_normal'}, text='you have at least {n} banished monsters', real_only=True
 )
@@ -3721,6 +3793,7 @@ ACTS['blast_held_by_tribute'] = dict(
     text='destroy all face-up Attack Position monsters your opponent controls, then inflict 1000 damage if any were destroyed',
     real_only=True,
 )
+# Spirit Ryu's battle boost, Barrel Dragon's and Gatling Dragon's coin tosses
 CONDS['spirit_ryu_battle'] = dict(
     kind='event',
     fits={'m_main'},
@@ -4004,6 +4077,7 @@ ACTS['destroy_def_below_target'] = dict(
     text='destroy all face-up monsters your opponent controls with DEF less than or equal to its ATK',
     real_only=True,
 )
+# Timings and conditions of real cards: phases, position changes, equips, damage and negatable activations
 CONDS['main1'] = dict(kind='state', fits={'s_normal'}, text='it is your Main Phase 1', real_only=True)
 CONDS['attacked_by_weaker'] = dict(
     kind='event',
@@ -4178,6 +4252,7 @@ ACTS['poisonous_snake_token'] = dict(
 ACTS['wicked_token'] = dict(
     fits={'t_normal'}, text='Special Summon 1 Wicked Token (Fiend/DARK/Level 4/ATK 1000/DEF 1000)', real_only=True
 )
+# Spell negation: timings and actions
 CONDS['opp_spell_activate'] = dict(
     kind='event', fits={'m_main'}, text='When your opponent activates a Spell Card', real_only=True
 )
@@ -4251,6 +4326,7 @@ ACTS['orca_mega_fortress'] = dict(
 ACTS['reverse_trap'] = dict(
     fits={'t_normal'}, text='reverse all ATK and DEF increases and decreases until the End Phase', real_only=True
 )
+# Damage Step windows and the Traps used in them (Covering Fire, Cross Counter)
 CONDS['covering_fire_window'] = dict(
     kind='event',
     fits={'t_normal'},
@@ -4321,6 +4397,7 @@ ACTS['rope_of_life'] = dict(
     text='target 1 of those monsters in your GY; Special Summon it, and if you do, it gains 800 ATK',
     real_only=True,
 )
+# Counters a card places on itself, and what they power
 ACTS['breaker_place_counter'] = dict(
     fits={'m_main'}, text='place 1 Spell Counter on this card, up to 1', real_only=True
 )
@@ -4516,6 +4593,8 @@ ACTS['magical_merchant_excavate'] = dict(
     text='reveal cards from your Deck until you reach a Spell/Trap; add it to your hand and send the other revealed cards to the GY',
     real_only=True,
 )
+# Generic actions (no card name): answers to an attack or a Summon, destruction and moves by filter, Special
+# Summons by procedure
 ACTS['move_summoned'] = dict(fits=ACTIVATED, target=True, tclause='target {filter}', text='{verb} it', real_only=True)
 ACTS['damage_attacker_atk'] = dict(
     fits={'t_normal'},
@@ -4607,6 +4686,7 @@ ACTS['destroy_def_below_tribute'] = dict(
     text='destroy all face-up monsters with DEF less than or equal to the ATK of the monster Tributed for this card',
     real_only=True,
 )
+# Generic always-on rules: stats, positions and attack locks for a filter, Type or Attribute
 AURAS['attr_atk_mod_all'] = dict(
     fits=MONSTER_SLOTS, text='All {attr} monsters on the field {attr_change_verb} {n} ATK.', real_only=True
 )
@@ -4688,6 +4768,7 @@ AURAS['self_cannot_be_attacked_if_race'] = dict(
     text='This card cannot be targeted for attacks while you control another face-up {race} monster',
     real_only=True,
 )
+# Special Summon procedures from the hand (banish an Attribute, Tribute a named card)
 ACTS['ss_banish_attr_gy'] = dict(
     fits=MONSTER_SLOTS,
     attr=True,
@@ -4703,6 +4784,7 @@ ACTS['ss_banish_attr_gy_or_field'] = dict(
 ACTS['ss_tribute_named_hand'] = dict(
     fits={'m_main'}, text='Special Summon this card from your hand by Tributing 1 {names}', real_only=True
 )
+# Manticore of Darkness: remembered when sent to the GY, revived in the End Phase by sending a card as cost
 ACTS['manticore_grave_flag'] = dict(
     fits={'m_main'}, text='If this card is sent to the GY, remember it until the End Phase', real_only=True
 )
@@ -4716,6 +4798,7 @@ COSTS['manticore_send_cost'] = dict(
     real_only=True,
 )
 ACTS['manticore_revive'] = dict(fits={'m_main'}, text='Special Summon this card from your GY', real_only=True)
+# Damage Step Equip Traps (Metalmorph, Blast with Chain)
 CONDS['metalmorph_damage_step'] = dict(
     kind='state', fits={'t_normal'}, text='a monster’s ATK or DEF is changing during the Damage Step', real_only=True
 )
@@ -4741,6 +4824,7 @@ CONDS['blast_with_chain_destroyed'] = dict(
 ACTS['blast_with_chain_destroy'] = dict(
     fits={'t_normal'}, target=True, tclause='target 1 card on the field', text='destroy that target', real_only=True
 )
+# Muko: a draw effect that targets a player is replaced
 CONDS['draw_effect_player_target'] = dict(
     kind='event',
     fits={'t_normal'},
@@ -4752,6 +4836,7 @@ ACTS['muko_replace_draw'] = dict(
     text='replace that draw with sending the same number of cards from that player’s Deck to the GY',
     real_only=True,
 )
+# When an attack is declared: destroy the attacker, or make it attack another monster
 CONDS['attack_declared'] = dict(
     kind='event', fits={'t_normal'}, text='When either player declares an attack', real_only=True
 )
@@ -5109,6 +5194,8 @@ AURAS['dragons_untargetable'] = dict(
 ACTS['ss_mokey_any_gy'] = dict(
     fits={'m_fusion'}, text='Special Summon as many "Mokey Mokey" as possible from your GY', real_only=True
 )
+# Generic actions and conditions with parameters (damage and LP per card, stat changes, skipped phases, hand
+# size)
 ACTS['damage_per_sel'] = dict(
     fits=ACTIVATED, text='inflict {n} damage to your opponent for each {filter}', real_only=True
 )
@@ -5158,6 +5245,8 @@ ACTS['goddess_of_whim_coin'] = dict(
     text='call a coin toss; if Heads, double this card’s ATK this turn, otherwise halve its ATK',
     real_only=True,
 )
+# No text: checks randomizer.lua makes on its own (not after damage calculation; the opponent's turn before
+# Main Phase 2)
 CONDS['not_damage_calculated'] = dict(kind='state', fits={'t_normal'}, text='', real_only=True)
 CONDS['opp_before_main2'] = dict(kind='state', fits={'t_normal'}, text='', real_only=True)
 # Group 1 (selector families). Their parameters name the cards they talk about: kind, stype, race, attr, level_max,
@@ -5214,6 +5303,7 @@ ACTS['bait_doll'] = dict(
     real_only=True,
 )
 ACTS['recover_both'] = dict(fits=ACTIVATED, text='both players gain {n} LP', real_only=True)
+# Equip limits and always-on rules of real Equip, Continuous and Field Spells
 LIMITS['equip_only'] = dict(fits={'s_equip'}, text='Equip only to {filter}.', real_only=True)
 LIMITS['unnegatable'] = dict(
     fits={'s_normal'}, text='This card\'s activation and effect cannot be negated.', real_only=True
@@ -5285,6 +5375,7 @@ ACTS['return_high_level_draw'] = dict(
     real_only=True,
 )
 ACTS['shuffle_either_deck'] = dict(fits={'s_cont'}, text='Once per turn, shuffle either player’s Deck.', real_only=True)
+# Always-on rules of real Continuous Spells and Traps, one block each
 AURAS['senri_eye'] = dict(
     fits={'s_cont'},
     text='During your Standby Phase, you can pay 100 LP to look at the top card of your opponent’s Deck.',
@@ -5333,6 +5424,7 @@ AURAS['dangerous_machine_type6'] = dict(
     text='During each of your Standby Phases, roll a six-sided die and apply the result. 1: You discard 1 card. 2: Your opponent discards 1 card. 3: You draw 1 card. 4: Your opponent draws 1 card. 5: Destroy 1 monster your opponent controls. 6: Destroy this card.',
     real_only=True,
 )
+# More always-on rules of single real cards (monsters, Equip Spells, Continuous Spells and Traps)
 AURAS['weapon_change'] = dict(
     fits={'s_cont'},
     text='During your Standby Phase, pay 700 LP to target a face-up Warrior or Machine you control; switch its current ATK/DEF until the end of your opponent’s next turn.',
@@ -5659,6 +5751,7 @@ AURAS['draw_if_flipped_battle_destroyed'] = dict(
 AURAS['self_atk_per_named_gy'] = dict(
     fits={'m_main'}, text='This card gains {n} ATK for each {names} in both GYs.', n=R(100, 500, 100), real_only=True
 )
+# Equip Spell rules: direct attacks, attack locks, and what happens when the Equip Spell is sent to the GY
 AURAS['equip_direct'] = dict(fits={'s_equip'}, text='The equipped monster can attack directly', real_only=True)
 AURAS['equip_no_attack_non_machine'] = dict(
     fits={'s_equip'}, text='The equipped non-Machine monster cannot attack', real_only=True
@@ -5688,6 +5781,7 @@ AURAS['equip_battle_damage_recover'] = dict(
     text='If the equipped monster inflicts battle damage to your opponent, gain that much LP.',
     real_only=True,
 )
+# Costs that send cards from the hand or the field to the GY
 COSTS['send_hand'] = dict(
     fits=ACTIVATED, spends=True, text='send {n} {filter} from your hand to the GY', real_only=True
 )
@@ -6050,6 +6144,7 @@ ACTS['sangan_search_lock'] = dict(
     text='add 1 monster with 1500 or less ATK from your Deck to your hand, then prevent activation of cards with that name for the rest of the turn',
     real_only=True,
 )
+# Spell Counters: placing them, and removing them as a cost
 ACTS['apprentice_place_counter'] = dict(
     fits={'m_main'}, target=True, text='place 1 Spell Counter on a face-up card that can hold one', real_only=True
 )
@@ -6386,6 +6481,7 @@ AURAS['self_indes_spell_trap'] = dict(
 AURAS['self_destroy_unless_gy_named'] = dict(
     fits=MONSTER_SLOTS, text='If {names} are not all in your GY, destroy this card.', real_only=True
 )
+# Tokens: Special Summon a Token, and what limits or powers it
 ACTS['token_ss'] = dict(fits=ACTIVATED, ss=True, text='Special Summon 1 {filter}{position}', real_only=True)
 ACTS['token_cannot_attack'] = dict(fits=ACTIVATED, text='it cannot attack', real_only=True)
 ACTS['token_reflect_battle_damage'] = dict(
@@ -6915,6 +7011,7 @@ AURAS['send_monster_reborn_summons_to_gy'] = dict(
 AURAS['opp_cannot_set_activate_named'] = dict(
     fits=STAY, text='Your opponent cannot Set or activate {names}', real_only=True
 )
+# Union and Contact Fusion rules
 AURAS['union_to_named'] = dict(
     fits={'m_main'},
     text='Once per turn, you can either equip this card to 1 {names_or} you control as an Equip Spell, or unequip it and Special Summon it. If the equipped monster would be destroyed by battle, destroy this card instead',
@@ -7069,6 +7166,7 @@ AURAS['unique_on_field'] = dict(
     fits=MONSTER_SLOTS, text='You can only control 1 face-up copy of this card', real_only=True
 )
 AURAS['necro_valley_immune_gy'] = dict(fits=STAY, text='Your GY is unaffected by "Necrovalley"', real_only=True)
+# The Union procedure and what a Union gives the monster it equips
 AURAS['union_procedure'] = dict(
     fits={'m_main'},
     text='Once per turn, you can either: target 1 {filter} you control; equip this card to that target, or: unequip this card and Special Summon it in face-up Attack Position. If the equipped monster would be destroyed by battle, destroy this card instead',
@@ -7095,6 +7193,7 @@ AURAS['self_gain_battle_target_base_atk'] = dict(
     text='During damage calculation only, this card gains ATK equal to the original ATK of the monster it is battling',
     real_only=True,
 )
+# Monster caps (activation, Normal Summons), Tribute counts, Summons that cannot be negated or responded to
 AURAS['act_cond_monster_cap'] = dict(
     fits={'s_cont', 't_cont'},
     text='Activate only if each player controls {n} or fewer monsters',
@@ -7153,6 +7252,7 @@ ACTS['apply_chained_spell_effect'] = dict(
     text='this effect becomes that Normal Spell Card\'s effect',
     real_only=True,
 )
+# Persistent targets: a card that keeps affecting the monster it targeted
 AURAS['persistent_target'] = dict(
     fits={'s_cont', 't_cont'}, text='Activate this card by targeting 1 {filter}', real_only=True
 )
@@ -7746,6 +7846,7 @@ AURAS['destroy_card_target_nth_standby'] = dict(
     n=R(1, 3),
     real_only=True,
 )
+# More slots for blocks defined above: they may also be on these kinds of card
 CONDS['activate_type_any']['fits'] = set(CONDS['activate_type_any']['fits']) | MONSTER_SLOTS
 ACTS['ss_target']['fits'] = set(ACTS['ss_target']['fits']) | {'s_equip'}
 CONDS['standby_mandatory']['fits'] = set(CONDS['standby_mandatory']['fits']) | {'s_cont', 't_cont', 's_field'}
@@ -8444,6 +8545,7 @@ STRUCTURE = REAL.get('structure', {})
 KEEP_WEIGHT = set(UNIQUE_ACTS) | set(UNIQUE_RULES) | WIN_ACTS | WIN_CONDS
 USER_FACTOR = {'draw': 0.5, 'shuffle_hand_draw_same': 0.5}
 UNSEEN = 0.35
+# Cache of _slot_weights: (category, slot) -> {block: weight}.
 _WEIGHTS = {}
 # Effect families (user, Nov 19: no kind of effect, gambles for one, more common than on real cards). The share of
 # effect cards in each family was measured on real cards and on generated ones (tools/randomizer_families.py); a block
@@ -8489,8 +8591,12 @@ FAMILY_FACTORS = {
     "upkeep": 0.15,
     "mill": 0.5,
 }  # calibrated by tools/randomizer_families.py --calibrate; gamble and mill nudged by hand (Nov 19)
+# Cache of _roll_block: (block, slot) -> the family weight of each of its real uses.
 _USE_WEIGHTS = {}
+# Where a movement block sends its card (its 'to'), added to its text so the family patterns see it.
 _DEST = {'hand': ' to the hand', 'deck': ' into the Deck', 'grave': ' to the GY', 'decktop': ' on top of the Deck'}
+# Text standing in for the 'others' blocks, which have none, so each falls in its effect family (coins and dice
+# are gambles, the upkeep an upkeep).
 _FAMILY_TEXT = {
     'coin': 'toss a coin',
     'call': 'toss a coin',
@@ -8670,6 +8776,7 @@ COIN_TAILS = {'none': 5, 'damage': 4, 'skip_turn': 1, 'mill_opp_gy': 1}
 CALL_TAILS = {'none': 8, 'damage': 2, 'skip_turn': 1, 'mill_opp_gy': 1}
 COIN_AMOUNTS = (500, 1000)
 
+# What 'evolve' (Great Dezard into Fushioh Richie) can turn into: real Level 6-8 Effect Monsters.
 EVOLVE_TARGETS = [c for c in MAIN_MONSTERS if c['data']['type'] & TYPE_EFFECT and 6 <= c['level'] <= 8]
 
 # Which blocks a slot can roll depends only on the slot, so it is worked out once (Nov 17: with 600+ blocks, filtering
@@ -8725,6 +8832,7 @@ def _find_candidates(cat, slot):
     return keys
 
 
+# Cache of _sample: (category, slot, candidate keys) -> their weights.
 _SAMPLE_WEIGHTS = {}
 
 
@@ -8983,6 +9091,7 @@ def _contradiction(parts, slot):
     return None
 
 
+# An action that Special Summons this card (from the hand): read by the rules below and by the deal.
 SUMMONS_SELF = re.compile(r'Special Summon this card', re.I)
 HAND_SUMMON = re.compile(r'Special Summon this card from (?:your )?hand', re.I)
 
@@ -9020,6 +9129,7 @@ def _place_contradiction(parts):
     return None
 
 
+# A cost that needs this card in the hand (_place_contradiction).
 SELF_FROM_HAND = re.compile(r'(?i)discard this card|this card from your hand|reveal this card')
 
 # Texts a dealt effect must not read like (Nov 20 review of a full deal). Each is (what the text says, what must come
@@ -9051,9 +9161,12 @@ ORPHANS = [
     (r'\bthat (?:Spell|Trap|effect)\b', r'activat|Spell|Trap|effect'),
     (r'\bthat Equip Card\b', r'Equip Card'),
 ]
+# A timing where this card has just left the field, and an action that needs it on the field: together they cannot
+# work (_text_problem).
 GONE_EVENT = re.compile(
     r'(?i)this (?:face-up )?card(?: you control)? is (?:destroyed|sent|banished|Tributed|returned|discarded)|this card leaves the field|this face-up card leaves'
 )
+# An action that needs this card on the field (switch control of it, equip to it, change its stats or position).
 ON_FIELD_ACT = re.compile(
     r'(?i)switch control of [^;.]*\bthis card|equip[^;.]*\bto this card|(?:^|[;:,.] |then |effect; |[Yy]ou can )(?:this card (?:permanently )?(?:gains|loses|cannot|can attack|is unaffected|is treated)|change this card|this card\'s (?:ATK|DEF))'
 )
@@ -9196,6 +9309,8 @@ FIELD_STATE = re.compile(
 GONE_SELF = re.compile(
     r'(?i)\bthis (?:face-up |face-down |Set )?(?:(?:Attack|Defense) Position )?(?:card|monster)(?: you control)? (?:is|was|would be) (?:destroyed|sent|banished|Tributed|returned|discarded)|\bthis (?:face-up )?card leaves'
 )
+# Used by _self_defeating: a cost that moves this card itself; a flat LP gain (not "for each ..."); this card
+# gaining or losing a stat.
 SELF_MOVING_COST = re.compile(
     r'(?i)\b(?:Tribute|discard|banish|send|return|shuffle|destroy|reveal) this (?:card|monster)\b'
 )
@@ -9244,15 +9359,23 @@ def _self_defeating(parts, slot, body, et):
     return None
 
 
+# A timing with this card on the field (Summoned, attacking, battling): with AWAY_ACT, an action on this card in the
+# GY or banished cannot work.
 FIELD_EVENT = re.compile(
     r'(?i)this card is (?:Normal |Flip |Special |Tribute )?Summoned|this card (?:attacks|battles|inflicts|destroys|is attacked)|flipped face-up|this face-up'
 )
+# "that Summoned monster": needs a timing that Summons a monster other than this card (_text_problem).
 SUMMONED_REF = re.compile(r'(?i)\b(?:that|the|those) (?:face-up )?Summoned monsters?\b|\bSummoned monster\(s\)')
+# An action on this card while it is in the GY or banished.
 AWAY_ACT = re.compile(
     r'(?i)this banished card|this card from (?:your GY|the GY|banishment)|banish this card from your GY|this card in your GY'
 )
+# A cost that removes Spell Counters from this card: the deal drops it when nothing on the card places them
+# (PLACES_COUNTER).
 SELF_COUNTER_COST = {'remove_self_spell_counter'}
+# Costs that need this card on the field.
 FIELD_SELF_COSTS = {'chaos_no_attack', 'tribute_self', 'send_self_mzone', 'tribute_labyrinth_pair'}
+# Costs that move this card itself (off the field or out of the hand).
 SELF_GONE_COSTS = {
     'tribute_self',
     'send_self_mzone',
@@ -9261,6 +9384,7 @@ SELF_GONE_COSTS = {
     'send_self_hand_cost',
     'banish_self',
 }
+# An effect that places Spell Counters on this card (see SELF_COUNTER_COST).
 PLACES_COUNTER = re.compile(
     r'(?i)(?:place|put)s? [^.;]{0,40}Spell Counters? on (?:this card|it\b)|Spell Counters? on this card'
 )
@@ -9318,6 +9442,7 @@ def _history_contradiction(parts, slot):
     return None
 
 
+# Actions that force an attack (Last Turn), and battle timings: never together (problem()).
 FORCES_ATTACK = {'last_turn'}
 BATTLE_EVENT = re.compile(r'attack|battle|damage')
 
@@ -9687,6 +9812,7 @@ CATEGORIES['acts']['destroy_yours_half_atk'] = ACTS['destroy_yours_half_atk']
 
 
 def _is_destroy_yours(p):
+    """Whether a piece is "destroy all monsters you control" with no filter (the shape of _DESTROY_YOURS)."""
     return (
         p.get('k') == 'move_all'
         and p.get('side') == 'you'
@@ -9729,6 +9855,8 @@ def _drawback(rng, power):
     )
 
 
+# Actions that hurt their own controller: such a reward gets no second drawback when a toss is lost, and a coin, call
+# or die over actions that all hurt you is dropped (_losing, _split).
 SELF_HARM = {
     'damage_self',
     'discard_hand',
@@ -10171,6 +10299,7 @@ def _or(items):
     return items[0] if len(items) == 1 else ', '.join(items[:-1]) + ' or ' + items[-1] if items else ''
 
 
+# The words for a piece's card_type or kind parameter ("Field Spell", "Counter Trap" ...).
 _CARD_TYPES = {
     'field': 'Field Spell',
     'equip': 'Equip Spell',
@@ -10504,6 +10633,7 @@ BAND_COSTS = (
     'tribute_one',
     'tribute_sel',
 )
+# How a die range's limits read in its text (_band_text).
 BAND_ONCE = {'opt': 'once per turn', 'hopt': 'once per turn', 'once_duel': 'once per Duel'}
 BAND_LOCKS = {
     'no_bp': 'you cannot conduct your Battle Phase this turn',
@@ -10545,6 +10675,8 @@ def _wrap(others):
     return next((p for p in others if OTHERS[p['k']].get('wrap')), None)
 
 
+# Words that keep their capital at the start of an action inside "..., then ..." (game terms and Types); other
+# real-card texts start lower-case there (_act_text).
 _CAPITAL_WORDS = {
     'FLIP',
     'Spell',
@@ -10562,6 +10694,7 @@ _CAPITAL_WORDS = {
     *{r.split(' ')[0] for r in RACES},
 }
 
+# A destination at the end of a filter ("... to the GY"): _move_select_text cuts it and writes its own.
 _SELECT_DEST = re.compile(
     r'\s+(?:to (?:your|the|its owner\'s) hand|to the GY|into (?:your|the) Deck(?: and shuffle)?|to the top of (?:your|the) Deck|on top of (?:your|the) Deck)$'
 )
@@ -10968,12 +11101,17 @@ def _arch_rx():
     )
 
 
+# Used by _tidy to quote archetype names; the patterns below are _refer_back's.
 _ARCH_RX = _arch_rx()
+# "the monster this card is attacking / battling", written "that monster" after a timing that names it.
 _ATTACKED = re.compile(
     r'\bthe (?:face-(?:up|down) )?(?:(?:Defense|Attack) Position )?monster this card is (?:attacking|battling)\b'
 )
+# "the Summoned ... monster", written "that monster" after a Summon timing that names it.
 _SUMMONED = re.compile(r'\bthe (?:Flip |Normal |Special |Tribute )?Summoned ([^;,.:]*?)monster(\(s\))?(?!s)')
+# A stat or Level qualifier ("1000 or more ATK", "Level 4 or lower") that the timing may already state.
 _QUAL = r'\d+ or (?:more|less) (?:ATK|DEF)|Level \d+ or (?:higher|lower)'
+# The timing's own moment repeated in the action: dropped when the timing already says it.
 _SAME_TIME = (
     'during your End Phase',
     'during the End Phase',
@@ -11127,6 +11265,8 @@ def _stat_pair(n, m):
 
 
 def _merge_sentences(text):
+    """Merges sentences about one subject's ATK/DEF and repeated LP gains or damage into one (_net_equipped, _sum_plain,
+    _STAT_LINE)."""
     sents = _sum_plain(_net_equipped(re.split(r'(?<=\.) (?=[A-Z])', text)))
     out = []
     for s in sents:
@@ -11154,10 +11294,10 @@ def _merge_sentences(text):
 # keeps one of them lists those materials, or it read "1 Level 4 or lower monster + "Big Koala" / Must be Fusion
 # Summoned with ..." with two different sets (Discord Nov 21, "Penguin Soldier"). Contact Cannon's are its named cards.
 FUSION_RULE_MATS = {
-    'dark_balter': (52860176, 38742075),
-    'ryu_senshi': (75953262, 67957315),
-    'fiend_skull_dragon': (93220472, 16475472),
-    'dark_paladin': (46986414, 78193831),
+    'dark_balter': (52860176, 38742075),  # Possessed Dark Soul + Frontier Wiseman
+    'ryu_senshi': (75953262, 67957315),  # Warrior Dai Grepher + Spirit Ryu
+    'fiend_skull_dragon': (93220472, 16475472),  # Cave Dragon + Lesser Fiend
+    'dark_paladin': (46986414, 78193831),  # Dark Magician + Buster Blader
 }
 
 
@@ -11326,6 +11466,7 @@ def rename_win_pieces(cards):
     plain = {'name', 'names', 'board_name', 'payoff_name'}  # piece fields that hold a card name without quotes
 
     def fix(v, key=None):
+        """The value with every renamed win piece's name replaced (strings, lists and dicts, recursively)."""
         if isinstance(v, str):
             return swap.get(v, v) if key in plain else rx.sub(lambda m: '"' + swap[m.group(1)] + '"', v)
         if isinstance(v, list):
@@ -11349,6 +11490,7 @@ _POOL_BY_ID = {c['id']: c for c in POOL}
 
 
 def _arch_names():
+    """Archetype setcode -> name, from data/archetypes.json ({} when it cannot be read)."""
     try:
         return {
             a['setcode']: a['name']
@@ -12178,12 +12320,20 @@ DEAL_OFF = {
     'super_robo_pair',
     'union_rider_unencumbered',
 }
+# A condition tied to the opponent's turn or a phase: never on a Spell used in your Main Phase (_deal_ok), never
+# added on top of a timing (_fair_twist).
 TURN_LOCK = re.compile(
     r"(?i)opponent's turn|opponent's (standby|main|battle|end)|battle phase|damage step|damage calculation|standby phase|end phase|either player's turn"
 )
+# Slots used only in your own Main Phase: their dealt effects get no timing (_deal_ok).
 MAIN_ONLY = {'s_normal', 's_equip', 's_field', 's_ritual'}
+# Blocks randomizer.lua builds as rules (R.Rule), listed by the templates file: a whole effect with one is written
+# by _rule_text.
 LUA_RULES = set((DECK or {}).get('lua_rules', ()))
+# A block text that starts with its own trigger or condition ("When ...", "If ...", "Once ..."): it takes no other
+# timing (_event_need), and a whole effect with one is written by _rule_text.
 OWN_TRIGGER = re.compile(r'^(when|if|once|while|after)\b', re.I)
+# (kind, frame or sub-type) -> slot; a Normal Monster's slot is m_none (no effect).
 _SLOT_OF = {
     ('monster', 'normal'): 'm_none',
     ('monster', 'effect'): 'm_main',
@@ -12198,13 +12348,18 @@ _SLOT_OF = {
     ('trap', 'Continuous'): 't_cont',
     ('trap', 'Counter'): 't_counter',
 }
+# Spell/Trap slot -> its sub-type ('Quick-Play', 'Counter' ...).
 _SUB_OF = {v: k[1] for k, v in _SLOT_OF.items() if k[0] != 'monster'}
+# Cache of _real_name: real card code -> name.
 _REAL_BY_ID = {}
 RULE_ONLY_ACTS = {'mask_of_dispel'}  # ACTS keys whose Lua is only an R.Rule (see _Dealer._fill)
 
 
 class _Dealer:
+    """Deals real cards' shells and their effect pieces from shuffled bags (see the deal above); one per run."""
+
     def __init__(self, seed, used):
+        """A dealer with its own seeded random numbers for the run whose `used` set it belongs to; starts round 1."""
         self.used = used
         self.rng = random.Random(seed)
         self.made = []
@@ -12308,11 +12463,14 @@ class _Dealer:
         bag.insert(self.rng.randrange(len(bag) + 1), q)
 
 
+# Each slot's real effect layouts (skeletons of the shells), without FLIP monsters' (sk['fix']): a card whose own
+# effects could not be dealt takes one of these.
 _SKELETONS = defaultdict(list)
 for _sh in (DECK or {}).get('shells', []):
     for _sk in _sh['sk']:
         if not _sk.get('fix'):
             _SKELETONS[_sh['s']].append(_sk)
+# (used set, Dealer) pairs for _dealer, the last 4.
 _DEALERS = []
 
 
@@ -12605,6 +12763,7 @@ def _drawback_only(p):
 
 DEAL_WHY = Counter()
 DEAL_FAILED = Counter()  # why dealt effects were tried again, and the ones never dealt (diagnostics)
+# An action text that takes a card from the GY back to the hand or the field (_gy_back).
 GY_SOURCE = re.compile(r'(?i)\b(?:in|from) (?:your |either |both |the )?(?:hand, Deck, or |Deck or |hand or )?GYs?\b')
 GY_BACK_VERB = re.compile(r'(?i)\badd\b|\bto (?:the|your|its owner.s) hand\b|\bSpecial Summon\b|\breturn\b')
 
@@ -12629,12 +12788,14 @@ def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=No
         taken = []
 
         def grab(key, pred=None, prefer=None):
+            """Takes a piece from the dealer's bag and remembers it, so undo() can give it back."""
             q = d.take(key, slot, pred, prefer)
             if q is not None:
                 taken.append((key, q))
             return q
 
         def undo():
+            """Gives every piece taken in this attempt back to its bag."""
             for key, q in taken:
                 d.give_back(key, q)
 
@@ -12655,6 +12816,8 @@ def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=No
         wrapped = any(OTHERS.get(q['k'], {}).get('wrap') for q in others)
 
         def act_ok(q):
+            """Whether an action piece may go in this effect: an amount for a multiplying die, no dice under a coin or
+            die, no self-summon when that is ruled out, a FLIP shell's own timing."""
             if numeric and q['k'] not in NUMERIC:
                 return False
             # a coin or die never wraps an action with its own coins or dice ("Toss a coin. Heads: ... roll a six-sided die", Nov 30)
@@ -12831,6 +12994,8 @@ def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=No
 
 
 WHIMSY_STATS = Counter()  # which twists were tried and kept (diagnostics)
+# An action that speaks about its timing's moment ("that monster", "the attacking ..."): the 'untime' twist keeps
+# its timing.
 UNTIME_TEXT = re.compile(
     r'(?i)this card is (?:attacking|battling)|\bthat (?:monster|card|target|attack|effect|Spell|Trap)\b|\bthe (?:attack|attacking|attacked|Summoned|destroyed|battling|activated|Tributed|discarded)\b|\bthose\b|\bthe monster (?:it|this card) battled\b'
 )
@@ -13153,6 +13318,7 @@ def _rule_text(e, card):
     return ' '.join(out)
 
 
+# A dealt card shows its rules first, then its always-on effects, then its activated ones.
 _DISPLAY_ORDER = lambda e: {'rule': 0, 'continuous': 1, 'activated': 2}.get(e['kind'], 3)
 
 
@@ -13228,7 +13394,10 @@ def _deal_text(card):
     return ' '.join(out)
 
 
+# Blocks that only work on a monster of one Attribute (Thunder Nyan destroys itself beside a non-LIGHT monster): the
+# card must have that Attribute.
 OWN_ATTRIBUTE = {'thunder_nyan_self_destroy': 'LIGHT'}
+# Actions that Special Summon this Trap as a monster (see TRAP_MONSTER_FIXED).
 TRAP_MONSTER_ACTS = {'trap_monster_effect', 'trap_monster_normal', 'swamp_mirrorer', 'tiki_curse'}
 
 

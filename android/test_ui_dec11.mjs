@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { functionSource, looseCode } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   read = p => fs.readFileSync(root + p, 'utf8');
 let checks = 0;
@@ -19,14 +20,15 @@ const ok = (v, why) => {
 
 // --- 1. patchHand, run on a stand-in DOM -------------------------------------------------------------------------------
 const src = read('android/web/mobile.js');
+// Comments on their own lines are left out, so a note inside renderDuel does not split the statements checked.
 ok(
-  /function renderDuel\(\)\{if\(!snapshot\)return;if\(!partnerHidden\)handsDrawnFrom=snapshot;/.test(src),
+  looseCode('function renderDuel(){if(!snapshot)return;if(!partnerHidden)handsDrawnFrom=snapshot;').test(
+    src.replace(/^[ \t]*\/\/.*\n/gm, '')
+  ),
   'renderDuel notes the snapshot it draws'
 );
-const start = src.indexOf('function patchHand(cue){'),
-  end = src.indexOf('\nfunction showMovedCard');
-ok(start > 0 && end > start, 'patchHand found');
-const body = src.slice(start, end);
+ok(src.search(looseCode('function patchHand(cue){')) > 0, 'patchHand found');
+const body = functionSource(src, 'patchHand');
 function row() {
   const children = [];
   return {
@@ -97,7 +99,10 @@ const enemyPlays = {
 }
 
 // --- 2. Tournament picker height ---------------------------------------------------------------------------------------
-const css = read('android/web/mobile.css');
+// Comments left out and no spaces around { } ; : , so the minified and the one-declaration-per-line layouts match alike.
+const css = read('android/web/mobile.css')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/\s*([{};:,])\s*/g, '$1');
 const box = css.match(/\.t-picker-box\{[^}]*\}/)?.[0] || '';
 ok(
   /max-height:calc\(100dvh - 20px\)/.test(box) && !/max-height:100%/.test(box),
