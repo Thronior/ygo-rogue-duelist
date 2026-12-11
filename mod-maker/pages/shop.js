@@ -6,6 +6,7 @@ import {el,form} from '../form.js';
 import {cardPicker} from '../card-picker.js';
 import {duelistsField} from '../duelist-grid.js';
 import {relicOptions} from '../pickers.js';
+import {shopPreview} from './shop-preview.js';
 
 let changed=()=>{};
 export function setShopChange(fn){changed=fn}
@@ -44,6 +45,8 @@ function linesBox(ui,rerender){
 }
 
 export const SHOP_PAGE={id:'shop',title:'Shop',icon:'coin',file:'shop.json',fields:[
+ // The shop in 16:9 and portrait, edited in place (shop-preview.js).
+ {key:'_preview',type:'custom',render:(o,rerender)=>shopPreview(o,rerender,()=>changed())},
  {key:'items',label:'Things to buy',icon:'coin',type:'list',itemLabel:'Item',addLabel:'Add something to sell',make:()=>({price:30,gives:{}}),
   thumb:()=>null,title:i=>`${i.name||'New item'} · ${i.price??30} coins`,fields:[
   {key:'name',label:'Name',type:'text',placeholder:'Healer\'s tent'},{key:'id',label:'ID',type:'text',placeholder:'tent'},
