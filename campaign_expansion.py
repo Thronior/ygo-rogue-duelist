@@ -391,7 +391,7 @@ def install(g):
   import mod_hooks
   # A mod mode's starting LP, coins, relics and cards, before mods' run_start rules (which may read {"mode": ...}).
   if mode:mod_modes.start(r,mode,g,lambda run,cid:sum(g.limit_identity(run['pool'][i])==g.limit_identity(cid) for i in run['selected'])<3,fixed=bool(char.get('copycat') or char.get('engine_deck')))
-  mod_hooks.run_started(r,rng)
+  mod_hooks.run_started(r,rng,storage.profile())
   routes(r,rng)
   if char.get('copycat'):copy_deck(r,rng)
   if char.get('engine_deck'):engine_deck(r,rng)
