@@ -48,9 +48,7 @@ def build():
         file = 'art/' + hashlib.sha1(blob).hexdigest()[:16] + '.webp'
         (OUT / file).write_bytes(blob)
         art[name] = file
-    label = report['SURVEY']['label']
-    template = (ROOT / 'tools/survey_report_template.html').read_text(encoding='utf8')
-    template = template.replace('10K Survey Results', label + ' Survey Results').replace('10K Player Survey', label + ' Player Survey')
+    template = report['page_template']()
     config = {
         'stats': json.loads((ROOT / 'android/web/multiplayer-config.json').read_text(encoding='utf8'))['statsUrl'],
         'route': report['SURVEY']['route'], 'questions': report['QUESTIONS'], 'stop': sorted(report['STOP']),

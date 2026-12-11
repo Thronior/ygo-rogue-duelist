@@ -97,6 +97,15 @@ def words(wishes):
     return [[w, n] for w, n in counts.most_common(40) if n > 1]
 
 
+def page_template():
+    """The page with this survey's name and the world map (tools/survey-map.json) filled in; tools/survey_site.py uses it too."""
+    template = (ROOT / 'tools/survey_report_template.html').read_text(encoding='utf8')
+    template = template.replace('10K Survey Results', SURVEY['label'] + ' Survey Results').replace('10K Player Survey', SURVEY['label'] + ' Player Survey')
+    world = (ROOT / 'tools/survey-map.json').read_text(encoding='utf8').strip()
+    assert template.count('/*MAP*/null') == 1
+    return template.replace('/*MAP*/null', world)
+
+
 def build(text):
     rows = [r for r in csv.DictReader(io.StringIO(text.lstrip('\ufeff')))]
     files = art_index()
@@ -105,6 +114,9 @@ def build(text):
     images = {name: thumb(files[name]) for name in used if name in files and files[name].exists()}
     days = Counter((r.get('received_utc') or '')[:10] for r in rows if r.get('received_utc'))
     countries = Counter(r['country'] for r in rows if r.get('country'))
+    # The map colours countries by ISO code (country_code); the name (English) is for its tooltip.
+    codes = Counter(r['country_code'] for r in rows if r.get('country_code'))
+    names = {r['country_code']: r.get('country') or r['country_code'] for r in rows if r.get('country_code')}
     wishes = [{'at': r.get('received_utc', ''), 'from': r.get('country', ''), 'text': r['wish'].lstrip("'")}
               for r in rows if (r.get('wish') or '').strip()]
     wishes.sort(key=lambda w: w['at'], reverse=True)
@@ -112,13 +124,12 @@ def build(text):
         'generated': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
         'total': len(rows), 'answered': {key: sum(tally[key].values()) for key, _ in QUESTIONS},
         'questions': {key: {'title': title, 'counts': tally[key].most_common()} for key, title in QUESTIONS},
-        'countries': countries.most_common(), 'skippedCountry': sum(1 for r in rows if not r.get('country')),
+        'countries': countries.most_common(), 'countryCodes': [[c, names[c], n] for c, n in codes.most_common()],
+        'skippedCountry': sum(1 for r in rows if not r.get('country')),
         'days': sorted(days.items()), 'wishes': wishes, 'words': words(w['text'] for w in wishes), 'images': images,
         'last': max((r.get('received_utc') or '' for r in rows), default=''),
     }
-    template = (ROOT / 'tools/survey_report_template.html').read_text(encoding='utf8')
-    template = template.replace('10K Survey Results', SURVEY['label'] + ' Survey Results').replace('10K Player Survey', SURVEY['label'] + ' Player Survey')
-    return template.replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/'))
+    return page_template().replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/'))
 
 
 def main():

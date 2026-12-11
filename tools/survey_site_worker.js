@@ -118,6 +118,8 @@ function render(csv) {
     answered: Object.fromEntries(CONFIG.questions.map(([key]) => [key, tally[key].reduce((sum, [, n]) => sum + n, 0)])),
     questions: Object.fromEntries(CONFIG.questions.map(([key, title]) => [key, { title, counts: tally[key] }])),
     countries: mostCommon(rows.map(r => r.country).filter(Boolean)),
+    // The map colours countries by ISO code; the name is for its tooltip (survey_report.py build() does the same).
+    countryCodes: mostCommon(rows.map(r => r.country_code).filter(Boolean)).map(([code, n]) => [code, (rows.find(r => r.country_code === code) || {}).country || code, n]),
     skippedCountry: rows.filter(r => !r.country).length,
     days: mostCommon(rows.map(r => (r.received_utc || '').slice(0, 10)).filter(Boolean)).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
     wishes, words: words(wishes.map(w => w.text)), images,

@@ -64,6 +64,15 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;
 .wishes{list-style:none;margin:10px 0 0;padding:0;max-height:620px;overflow:auto}
 .wishes li{padding:10px 2px;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}.wishes li small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
 mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;border-radius:3px}
+/* World map of where players are from (tools/survey-map.json): zoom with the wheel, a pinch or the buttons, drag to pan. */
+.map{position:relative;aspect-ratio:1000/446;overflow:hidden;border-radius:10px;margin:4px 0 8px}
+.map svg{display:block;width:100%;height:100%;touch-action:pan-y}.map.zoomed{cursor:grab;box-shadow:inset 0 0 0 1px var(--line)}
+.map path,.map circle{stroke:var(--muted);stroke-width:.5;vector-effect:non-scaling-stroke;cursor:pointer}.map circle{stroke-width:.8}
+.map .on{stroke:var(--text);stroke-width:1.8}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:16px/1 inherit;cursor:pointer;padding:0}
+.map-legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text2);margin:0 0 14px}
+.ramp{display:inline-block;width:min(200px,34%);height:10px;border-radius:5px}.zero{display:inline-block;width:14px;height:10px;border-radius:3px;background:var(--chip);border:1px solid var(--line)}
 #tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;z-index:9;max-width:260px}
 details summary{cursor:pointer;color:var(--text2);font-size:13px;margin-top:10px}
 table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -83,12 +92,14 @@ table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}td,th{pa
  <div class="card"><h2>Favourite online mode</h2><p class="sub" id="modes-sub"></p><div id="modes"></div></div>
  <div class="card"><h2>Answers per day</h2><p class="sub" id="days-sub"></p><div id="days"></div></div>
 </section>
-<section class="card"><h2>Where players are from</h2><p class="sub" id="places-sub"></p><div id="places"></div></section>
+<section class="card"><h2>Where players are from</h2><p class="sub" id="places-sub"></p><div id="world"></div><div id="places"></div></section>
 <section class="card"><h2>What players want added</h2><p class="sub" id="wish-sub"></p><div class="chips" id="words"></div><input class="search" id="wish-search" type="search" placeholder="Search the wishes…" aria-label="Search the wishes"><ul class="wishes" id="wishes"></ul></section>
 </main>
 <div id="tip" role="tooltip"></div>
 <script>
 const D=/*DATA*/null;
+// Natural Earth countries in the Equal Earth projection, built by tools/survey_map.py: {w,h,paths:[[ISO2,d]],dots:[[ISO2,x,y]]}.
+const MAP=/*MAP*/null;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=(n,t)=>t?Math.round(n*1000/t)/10+'%':'0%',img=n=>D.images[n]||'';
 // Theme toggle: wins over the system setting both ways.
@@ -145,7 +156,49 @@ $('#relics').innerHTML=[['fav_relic','Normal relics'],['fav_shadow_relic','Shado
 {const d=D.days,max=Math.max(1,...d.map(x=>x[1]));$('#days-sub').textContent=d.length?`${d.length} day${d.length>1?'s':''} · busiest ${d.reduce((a,b)=>b[1]>a[1]?b:a)[0]}`:'';
  $('#days').innerHTML=d.length?`<div class="cols">${d.map(([day,n])=>`<div style="height:${n/max*100}%" data-tip="<b>${day}</b><br>${n} answers"></div>`).join('')}</div><div class="axis"><span>${d[0][0]}</span><span>${d.at(-1)[0]}</span></div>`:'<p class="empty">No answers yet.</p>'}
 
+// Places: a world map (as on the 10K results page, user 2026-12-11), then the top 20 bars and the rest in the table.
+// Each country's blue deepens with its share of the players who answered: no players is grey, 1 player bright blue, 25% or
+// more dark blue. The square root spreads the many small shares apart, so 2% and 8% don't look the same.
+const RAMP=[[105,195,255],[40,130,235],[16,76,160],[8,48,107]];
+const placeColor=share=>{const k=Math.sqrt(Math.min(1,share/25))*(RAMP.length-1),i=Math.min(RAMP.length-2,Math.floor(k)),f=k-i;
+ return `rgb(${RAMP[i].map((a,j)=>Math.round(a+(RAMP[i+1][j]-a)*f)).join(',')})`};
+function drawMap(el){
+ const codes=D.countryCodes||[],told=codes.reduce((a,b)=>a+b[2],0);
+ if(!MAP||!told){el.remove();return}
+ const by=new Map(codes.map(([c,name,n])=>[c,{name,n}]));
+ const tipOf=c=>{const p=by.get(c);return p?`<b>${esc(p.name)}</b><br>${p.n} player${p.n>1?'s':''} (${pct(p.n,told)})`:`<b>${esc(c||'—')}</b><br>No players`};
+ const fill=c=>by.has(c)?placeColor(by.get(c).n*100/told):'var(--chip)';
+ el.innerHTML=`<div class="map"><svg viewBox="0 0 ${MAP.w} ${MAP.h}" role="img" aria-label="World map of where players are from"><g>${MAP.paths.map(([c,d])=>`<path d="${d}" fill="${fill(c)}" data-c="${c}"${c?` data-tip="${esc(tipOf(c))}"`:''}/>`).join('')}</g><g>${MAP.dots.map(([c,x,y])=>`<circle cx="${x}" cy="${y}" r="3.2" fill="${fill(c)}" data-c="${c}" data-tip="${esc(tipOf(c))}"/>`).join('')}</g></svg>`+
+  `<div class="zoom"><button type="button" data-zoom="in" aria-label="Zoom in">+</button><button type="button" data-zoom="out" aria-label="Zoom out">−</button><button type="button" data-zoom="reset" aria-label="Reset zoom">⟲</button></div></div>`+
+  `<div class="map-legend"><span class="zero"></span>No players<span class="ramp" style="background:linear-gradient(90deg,${RAMP.map(c=>`rgb(${c})`).join(',')})"></span>1 player → 25% or more · hover or tap a country</div>`;
+ const box=el.querySelector('.map'),svg=box.firstElementChild,dots=[...svg.querySelectorAll('circle')],W=MAP.w,H=MAP.h,view={x:0,y:0,w:W,h:H};let frame=0,lit=null;
+ // Hover lights the country's border (the shared tooltip shows its count); a tap does the same and shows the tooltip.
+ const light=el=>{if(lit===el)return;lit?.classList.remove('on');lit=el;if(el){el.classList.add('on');if(el.tagName==='path')el.parentNode.append(el)}};
+ svg.addEventListener('pointerover',e=>light(e.target.closest('[data-tip]')));svg.addEventListener('pointerleave',()=>light(null));
+ // Zoom and pan move the viewBox (up to 12×); dots keep their size on screen. Zoomed out, a finger still scrolls the page.
+ const apply=()=>{frame=0;svg.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);const r=(3.2*view.w/W).toFixed(2);for(const c of dots)c.setAttribute('r',r);
+  const zoomed=view.w<W-.5;svg.style.touchAction=zoomed?'none':'pan-y';box.classList.toggle('zoomed',zoomed)};
+ const clamp=()=>{view.w=Math.max(W/12,Math.min(W,view.w));view.h=view.w*H/W;view.x=Math.max(0,Math.min(W-view.w,view.x));view.y=Math.max(0,Math.min(H-view.h,view.y))};
+ const later=()=>{clamp();frame||=requestAnimationFrame(apply)};
+ const at=(cx,cy)=>{const r=svg.getBoundingClientRect();return [(cx-r.left)/r.width,(cy-r.top)/r.height]};
+ const zoomAt=(factor,fx=.5,fy=.5)=>{const nw=Math.max(W/12,Math.min(W,view.w/factor)),nh=nw*H/W;view.x+=(view.w-nw)*fx;view.y+=(view.h-nh)*fy;view.w=nw;later()};
+ svg.addEventListener('wheel',e=>{e.preventDefault();const [fx,fy]=at(e.clientX,e.clientY);zoomAt(Math.pow(1.0015,-e.deltaY*(e.deltaMode===1?33:1)),fx,fy)},{passive:false});
+ const touches=new Map();let drag=null,pinch=null;
+ svg.addEventListener('pointerdown',e=>{touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touches.size===2){const [a,b]=[...touches.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,w:view.w};drag=null}
+  else drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,moved:false}});
+ svg.addEventListener('pointermove',e=>{const p=touches.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
+  if(pinch&&touches.size===2){const [a,b]=[...touches.values()],[fx,fy]=at((a.x+b.x)/2,(a.y+b.y)/2);zoomAt(view.w/(pinch.w*pinch.d/(Math.hypot(a.x-b.x,a.y-b.y)||1)),fx,fy);return}
+  if(drag&&view.w<W-.5&&(drag.moved||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)){if(!drag.moved){drag.moved=true;svg.setPointerCapture?.(e.pointerId)}
+   const r=svg.getBoundingClientRect();view.x=drag.vx-(e.clientX-drag.x)*view.w/r.width;view.y=drag.vy-(e.clientY-drag.y)*view.h/r.height;later()}});
+ const lift=e=>{touches.delete(e.pointerId);if(touches.size<2)pinch=null};
+ svg.addEventListener('pointerup',lift);svg.addEventListener('pointercancel',lift);
+ svg.addEventListener('click',e=>{if(drag?.moved)return;const c=e.target.closest('[data-tip]');light(c);if(!c){tip.style.display='none';return}
+  tip.innerHTML=c.dataset.tip;tip.style.display='block';tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14)+'px';tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-10)+'px'});
+ box.querySelector('.zoom').addEventListener('click',e=>{tip.style.display='none';const z=e.target.closest('[data-zoom]')?.dataset.zoom;if(z==='reset'){view.x=view.y=0;view.w=W;later()}else if(z)zoomAt(z==='in'?1.6:1/1.6)});
+}
 // Places: top 20 bars, then the rest in the table.
+drawMap($('#world'));
 {const c=D.countries,t=c.reduce((a,b)=>a+b[1],0),max=Math.max(1,...c.map(x=>x[1]));
  $('#places-sub').textContent=`${places} places · ${D.skippedCountry} skipped the question`;
  $('#places').innerHTML=c.length?`<div class="grid2" style="gap:0 24px">${c.slice(0,20).map(([n,v],i)=>`<div class="hbar" data-tip="<b>${esc(n)}</b><br>${v} players (${pct(v,t)})"><span class="t">${i+1}. ${esc(n)}</span><span class="track"><i style="width:${v/max*78}%"></i><em>${v}</em></span></div>`).join('')}</div>`+table(c.map(([n,v])=>[n,v,pct(v,t)]),['Place','Players','Share']):'<p class="empty">No answers yet.</p>'}
