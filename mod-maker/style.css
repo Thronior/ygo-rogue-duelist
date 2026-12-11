@@ -366,3 +366,7 @@ fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;whit
 .sp-actions .sp-edit,.sp-actions .sp-reroll,.sp-actions .sp-buy{position:static}
 @media (max-width:1100px){.sp-fit-wide{width:480px;height:270px}.sp-fit-wide>.sp-screen{transform:scale(.5)}}
 .sp-price.sp-open{padding:1px 7px}.sp-mod-button{flex:none;font:inherit;font-size:10px;color:#eef6fa;cursor:pointer;border-color:#7fd3a0}
+/* Folders (folders.js): collapsible groups in the card list and in lists with folders. */
+details.folder{border-left:2px solid var(--line);margin:4px 0 4px 2px;padding-left:6px}details.folder>summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:#bcdff6;font-size:13px;padding:3px 0;list-style:none}
+details.folder>summary::-webkit-details-marker{display:none}details.folder>summary .count{margin-left:auto;opacity:.75}details.folder>summary .icon-button{padding:0 4px;min-height:0}
+details.folder>summary .folder-name input{font:inherit;padding:1px 4px;width:12em}details.folder:not([open])>summary{opacity:.8}.folder-rows{display:grid;gap:4px}.folder-add{justify-self:start;font-size:12px}

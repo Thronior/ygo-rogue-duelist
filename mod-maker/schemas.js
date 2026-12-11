@@ -2,6 +2,7 @@
 // docs/modding/MODDING.md in the game. Pictures, sounds and code sit on the thing they belong to.
 import {project,followKey,renameDeck,deckUsers} from './store.js';
 import {el} from './form.js';
+import {folderField} from './folders.js';
 import {assetURL,moveAsset} from './assets.js';
 import {cardPicker} from './card-picker.js';
 import {cardPacksField,pickPacks,packPicture,RARITIES,rarityOption} from './pack-pick.js';
@@ -359,6 +360,7 @@ const relicPyField=(path,name,base,hint)=>({key:'_py',label:'Python outside duel
 const relicFields=[
  {key:'name',label:'Name',type:'text',placeholder:'Storm Charm'},
  relicKindField,
+ folderField(()=>project.files['relics.json']?.add||[]),
  {key:'key',label:'Key',type:'text',placeholder:r=>kindOf(r)==='shadow'?'cursed_storm_charm':'storm_charm',hint:r=>kindOf(r)==='shadow'?'Starts with cursed_, then lowercase letters, digits or _.':'2-40 lowercase letters, digits or _.',after:(r,old)=>{if(!old||old===r.key)return;
   if(kindOf(r)!=='shadow'&&r.key.startsWith('cursed_'))r.shadow=true;moveRelicFiles(r,old);changed()}},
  ...fusedFields,
@@ -737,7 +739,7 @@ export const EDITORS=[
   {key:'add',label:'New opponents',icon:'boss',type:'list',itemLabel:'Opponent',addLabel:'Add an opponent',itemIcon:'boss',filter:c=>c.playable===false,make:()=>({playable:false}),empty:'No opponents yet.',thumb:c=>c.sprite?thumbOf('assets/'+c.sprite):null,fields:opponentFields,title:c=>`${c.name||'New opponent'} · ${c.key||'no key'}`},
   decksField,changedDecksField,playableAsOpponents]},
  {id:'relics',title:'Relics',icon:'relic',file:'relics.json',fields:[
-  {key:'add',label:'New relics',icon:'relic',type:'list',itemLabel:'Relic',addLabel:'Add a relic',itemIcon:'relic',thumb:r=>r.art?thumbOf(`assets/relics/${r.art}`):null,fields:relicFields,title:r=>`${r.name||'New relic'} · ${r.key||'no key'}`,rowClass:r=>'kind-'+kindOf(r),badge:r=>({shadow:['Shadow','kind-shadow'],fused:['Fused','kind-fused']})[kindOf(r)]||null,
+  {key:'add',label:'New relics',icon:'relic',type:'list',folders:true,itemLabel:'Relic',addLabel:'Add a relic',itemIcon:'relic',thumb:r=>r.art?thumbOf(`assets/relics/${r.art}`):null,fields:relicFields,title:r=>`${r.name||'New relic'} · ${r.key||'no key'}`,rowClass:r=>'kind-'+kindOf(r),badge:r=>({shadow:['Shadow','kind-shadow'],fused:['Fused','kind-fused']})[kindOf(r)]||null,
    copy:r=>{const c=structuredClone(r);c.key=(r.key||'relic')+'_copy';c.name=(r.name||'Relic')+' (copy)';delete c.art;return c}},
   {key:'change',label:'Changed game relics',icon:'rule',type:'map',keyLabel:'Relic',keyOptions:()=>relicOptions(relicList().filter(r=>!r.mod)),addLabel:'Change a game relic',title:()=>'',rowClass:k=>'kind-'+relicKind(game.relics.find(r=>r.key===k)),badge:k=>{const g=game.relics.find(r=>r.key===k);return g?.shadow?['Shadow','kind-shadow']:g?.fused?['Fused','kind-fused']:null},fields:k=>[
    {key:'name',label:'Name',type:'text',placeholder:game.relics.find(r=>r.key===k)?.name||''},{key:'price',label:'Price',type:'number',placeholder:String(game.relics.find(r=>r.key===k)?.price??'')},
