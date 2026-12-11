@@ -1,0 +1,149 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_57,.patch-notes-sheet.pn0_2_57 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_57{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_57 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_57 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_57 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_57 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_57 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_57 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_57 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big .pn0_2_57-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big>*{position:relative}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big p.pn0_2_57-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way img,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-relics .pn0_2_57-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-packs .pn0_2_57-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mark.pn0_2_57-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mark.pn0_2_57-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_57 h1,.patch-notes-sheet.pn0_2_57 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_57 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_57 b{color:#fff}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way img,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-row2 .pn0_2_57-big{margin:0}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-note{font-size:16px;color:#b9c8cc;margin:12px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-two .pn0_2_57-bul{margin:0}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fused{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr{background:#ffffff0d;border-radius:12px;padding:10px;display:grid;grid-template-columns:74px 1fr;gap:4px 12px;align-items:start}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr img{grid-row:span 2;width:74px;height:74px;object-fit:cover;border-radius:10px;box-shadow:0 6px 14px #000b}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr b{font:400 23px/1 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-top:2px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr span{font-size:14.5px;line-height:1.32;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-watch{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-watch div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-watch div b{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm em{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm h3{color:#c9f7dc}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm .pn0_2_57-bul li{background:#6fe3a014;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm .pn0_2_57-url{color:#7ee8a8}</style><div class="patch-notes-sheet pn0_2_57"><div class="pn0_2_57-kick">YGO Rogue Duelist</div><h1>Update 0.2.57</h1>
+
+<section class="pn0_2_57-big"><em>Watch CPU duel</em><h3>Watch CPU duel, rebuilt</h3>
+<p class="pn0_2_57-lead">Now open for everyone from the start, no unlock needed.</p>
+<div class="pn0_2_57-watch">
+<div><b>Real duel screen</b>CPU duels and Run History replays play with the same animations as your own duels: cards move, flip, attack and chain.</div>
+<div><b>Tournaments</b>Brackets of 4, 8, 16 or 32 CPU duelists, with a VS intro before each duel, a win animation and a champion screen.</div>
+<div><b>Playback bar</b>Pause, step, step back, 2x and faster speeds, reveal hands, the log and the old Restart / Matchup buttons.</div>
+<div><b>Quick exit</b>Exit is now a cross at the top right, here and in Free Duels.</div>
+</div></section>
+
+<section class="pn0_2_57-big"><em>Relics</em><h3>8 new fused relics</h3>
+<div class="pn0_2_57-fused"><div class="pn0_2_57-fr"><img src="assets/relics/78783370.jpg" alt=""><b>Doomsday Clock</b><span>Burns your opponent at each of their Standby Phases, harder every time it hits, and catches the first effect damage you take each turn.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/62279055.jpg" alt=""><b>Retribution Ward</b><span>Effect damage you take is cut by 400 and hits your opponent instead; your battle damage is halved; coins when you lose LP.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/33950246.jpg" alt=""><b>Royal Guard</b><span>Your monsters can't be taken. Your opponent's first negatable activation is negated and that card is locked for the Duel. Lifts 2 curses.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/35563539.jpg" alt=""><b>Copycat Mirror</b><span>Pick one of your relics to copy before each Duel. Once per turn, copy a monster your opponent summons.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/53046408.jpg" alt=""><b>Spell Ambush</b><span>Set Spells can be used on your opponent's turn, even the turn you Set them, and one comes back to your hand each turn.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/23401839.jpg" alt=""><b>Thousand-Hand Rite</b><span>Your Ritual Monsters wait in the Extra Deck, one is summoned at the start, and your Ritual Spells call the rest. Draw 2 per Ritual Summon.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/83555666.jpg" alt=""><b>Sudden Death</b><span>Both players start every Duel at exactly 2,000 LP. Wins pay <b class=gold style='font:inherit;color:#efca79'>triple coins</b>, or <b class=gold style='font:inherit;color:#efca79'>x6</b> by turn 6.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/59750328.jpg" alt=""><b>Destiny Draw</b><span>Your opening hand has 2 more cards, and once per Duel you can take any card from your Deck instead of drawing.</span></div></div>
+<ul class="pn0_2_57-bul">
+<li>New relic art by <b>Deds</b> for 49 relics. Amber Fossil is now <b>Scales and Claws</b> and Underdog's Banner is now <b>Underdog's Emblem</b>. Thank you, Deds!</li>
+</ul></section>
+
+<section class="pn0_2_57-big pn0_2_57-mm"><em>Mods</em><h3>Mod Maker &amp; mods</h3>
+<div class="pn0_2_57-two">
+<ul class="pn0_2_57-bul">
+<li><b>Shop modding</b>: sell new items (LP, coins, cards, relics, rerolls), change prices and the shopkeeper's look and lines.</li>
+<li><b>15 pack rarities</b>, from Super Rare to Starlight Rare. Each rarity sets how often the card is pulled and how it shines.</li>
+<li><b>Shop chance</b> now means the share of shops that stock the pack: 1 is every shop.</li>
+<li><b>EDOPro</b>: import cards and many .ydk decks at once, export to EDOPro, and imported cards keep their effects.</li>
+<li><b>Starting packs</b> and <b>starter decks</b> per duelist. Hide duelists or take their extra loadouts away.</li>
+<li>Pick duelists and packs from <b>picture grids</b>, and put a card in several packs at once.</li>
+</ul>
+<ul class="pn0_2_57-bul">
+<li><b>Test duels</b>: set up a whole board, choose each Deck, play both sides yourself, with Fusion Monsters in the Extra Deck.</li>
+<li>Custom cards: <b>Fusion Materials</b>, <b>Ritual Spells</b>, the <b>Token</b> frame, and changing <b>only the artwork</b> of a game card.</li>
+<li>Relic blocks for <b>archetypes</b>, Normal Summons and chosen searches.</li>
+<li><b>Chain sometimes</b>: choose when each custom card asks. Cards without a choice ask whenever they can respond to a summon, an attack or an effect.</li>
+<li>Add many <b>music</b> tracks at once, and pick tracks for each screen in Settings.</li>
+<li>Players choose their <b>mods folder</b> and which save a mod plays on. Online play with mods works again.</li>
+</ul>
+</div>
+<div class="pn0_2_57-url">mod-maker.ygo-rogue.pages.dev</div></section>
+<div style="height:18px"></div>
+
+<div class="pn0_2_57-row2">
+<section class="pn0_2_57-big"><em>Online</em><h3>Quick Match</h3>
+<ul class="pn0_2_57-bul">
+<li>A <b>Quick Match</b> button next to Host and Join in <b>Tag</b>, <b>Draft</b> (1v1 and 2v2) and <b>Ultimate Collector</b> finds you a partner or opponent.</li>
+<li>Rooms with nobody connected leave the room list, and Ultimate Collector rooms are listed again.</li>
+<li><b>Tag</b>: banishing a shared shop relic is now a request your teammate accepts or declines.</li>
+</ul></section>
+
+<section class="pn0_2_57-big"><em>Controller</em><h3>Better controller play</h3>
+<ul class="pn0_2_57-bul">
+<li><b>B</b> closes windows, <b>RB/LB</b> switch tabs and <b>LT/RT</b> turn pages.</li>
+<li>Drop-down menus open as a list, and the D-pad moves in straighter lines.</li>
+<li>A big glowing pointer shows where you are.</li>
+</ul></section>
+</div>
+
+<section class="pn0_2_57-cols">
+<div><h2>Changes</h2><ul class="pn0_2_57-small">
+<li><span>💰</span><span>Relic payouts are no longer capped: only duel feats stop at <b class=gold>400</b> per duel. <b>Golden Scale</b>, <b>Golden Grave</b> and <b>Golden Card Sleeve</b> lose their limits.</span></li>
+<li><span>🌋</span><span><b>Gaia's Bulwark</b> is harder to make. Only Attack Position monsters must attack, and once per turn it can flip a Defense Position monster into Attack Position.</span></li>
+<li><span>🔍</span><span><b>Prospector's Lens</b> costs <b class=gold>60</b> coins instead of 80.</span></li>
+<li><span>🧠</span><span>The CPU plays around forced attacks instead of running into your wall.</span></li>
+<li><span>📜</span><span>When an effect lets you choose, each option shows its card text.</span></li>
+<li><span>🔤</span><span>Randomized and translated cards use real card fonts.</span></li>
+<li><span>🟡</span><span>Amplified <b>Ojamagic</b> summons its 3 Ojama Tokens once at the start of the Duel.</span></li>
+<li><span>🔮</span><span>Bakura's first loadout gets a random character booster in each round's first shop.</span></li>
+<li><span>🛒</span><span>Shop categories are named "<b>X cards</b>" (e.g. Toon cards), and Copycat's Randomizer shop uses them.</span></li>
+<li><span>🔎</span><span>Card search filters by card type and lists every Monster Type. Hands update as cards land.</span></li>
+<li><span>🔥</span><span>A finishing blow your opponent survives (Phoenix Feather) no longer counts as PERFECT or overkill.</span></li>
+</ul></div>
+<div><h2>Fixes</h2><ul class="pn0_2_57-small">
+<li><span>🍎</span><span><b>iPhone</b>: duels no longer fail with an EDOPro core error.</span></li>
+<li><span>💾</span><span>If the browser wipes the game's storage mid-game (iPad), your settings, cloud code and save are written back.</span></li>
+<li><span>🃏</span><span><b>Court Audience</b> lets Jack's Knight skip Tributes before or after your Normal Summon, also with Banner of the Vanguard.</span></li>
+<li><span>⚖️</span><span>The Unfriendly Amazon asks before its Tribute; Heavenly Court no longer loops with Effect Reverser; Blood Toll's reroll shows its price; Ominous Clock counts every Draft duel.</span></li>
+<li><span>🤖</span><span>CPU: no freeze on a forced Panther Warrior attack, and smarter with Wicked Dreadroot, Snipe Hunter, Metamorphosis, Creature Swap, MST and Set monsters.</span></li>
+<li><span>🪟</span><span>Windows no longer close when a drag ends outside or while you have typed text.</span></li>
+<li><span>📱</span><span>Holding a shop item shows its info on every phone. On controller, shop boost relics open again.</span></li>
+<li><span>🎰</span><span><b>Shadow Betting</b>: no more boards stuck on "Shuffling decks…" or a blank Destiny Duel.</span></li>
+</ul></div>
+</section></div>

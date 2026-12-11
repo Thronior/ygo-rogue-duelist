@@ -421,6 +421,48 @@ EXAMPLES = [('first-mod', 'the hand-made walkthrough of docs/modding/README.md: 
             ('everything-sample', 'the full example: one thing for every page of the Mod Maker')]
 
 
+# Frames the game's duels and screens know (user, 2026-12-09: "adding cards that aren't in the game yet but are in the
+# EDOPro database"): no Synchro, Xyz, Pendulum, Link, Token, Skill or Rush cards.
+_NOT_PLAYABLE = 0x2000 | 0x800000 | 0x1000000 | 0x4000000 | 0x4000 | 0x8000000
+
+
+def edopro_cards():
+    """data/edopro-cards.json: every EDOPro card (runtime/expansions/cards.cdb and the delta's cards.delta.cdb) the game does not have, for the Maker's
+    "Add cards" window and its EDOPro export. Rows: [id, name, desc, type, race, attribute, level, atk, def, setcodes
+    (the 16-bit codes packed in EDOPro's 64-bit setcode, as a list: JavaScript numbers cannot hold all 64 bits), alias,
+    ot, category, strings (the 16 str columns, trailing empty ones left out), script (1: the game ships the card's
+    official script in android/web/scripts.json, itself or for the card it is an alternate art of; 0: it does not, so
+    the Maker fetches it from Project Ignis's CardScripts when the card has an effect)]. A mod adds such a card by its
+    own ID; with script 1 it needs no script of its own (a mod's card script would ask players to trust it)."""
+    import sqlite3
+    have = {c['id'] for c in g.CARDS}
+    scripts = json.loads((ROOT / 'android/web/scripts.json').read_text(encoding='utf8'))
+    # EDOPro's newer cards come in its delta database, which wins over the base one, as in EDOPro (KooriJoufu on Discord,
+    # Dec 11: "Add cards" found nothing for 70405001, Black Luster Soldier - Soldier of Light and Darkness).
+    datas, texts = {}, {}
+    for path in (ROOT / 'runtime/expansions/cards.cdb', ROOT / 'runtime/repositories/delta-bagooska/cards.delta.cdb'):
+        if path.exists():
+            db = sqlite3.connect(path)
+            datas.update((r[0], r) for r in db.execute('select * from datas'))
+            texts.update((r[0], r) for r in db.execute('select * from texts'))
+            db.close()
+    rows = []
+    for cid in sorted(datas):
+        d, t = datas[cid], texts.get(cid)
+        cid, ot, alias, setcode, typ, atk, defense, level, race, attr, cat = d
+        # Alternate arts of the game's cards stay in the list: a .ydk often names them, and the Maker reads them as
+        # the game's card (edopro.js).
+        if not t or cid in have or typ & _NOT_PLAYABLE or ot & 0x200:
+            continue
+        strings = list(t[3:19])
+        while strings and not strings[-1]:
+            strings.pop()
+        setcodes = [(setcode >> (16 * i)) & 0xffff for i in range(4) if (setcode >> (16 * i)) & 0xffff]
+        script = int(f'c{cid}.lua' in scripts or bool(alias) and f'c{alias}.lua' in scripts)
+        rows.append([cid, t[1], t[2], typ, race, attr, level, atk, defense, setcodes, alias, ot, cat, strings, script])
+    return rows
+
+
 def main(target):
     index = json.loads((ROOT / 'data/decks/index.json').read_text(encoding='utf8'))
     data = dict(
@@ -435,6 +477,9 @@ def main(target):
         # tutorial decks" never showed up, because the Opening Duel picks from 14 decks and only 7 could be chosen.
         decks=sorted(set(index) | {f.stem for f in (ROOT / 'data/decks').glob('*.ydk')} - set(index.values())),
         gameDecks=game_decks(index),
+        # The shop's Starter and Structure Decks (starter-decks.json in a mod, 2026-12-09).
+        starterDecks=[dict(id=d['id'], name=d['name'], art=d.get('art', d['id']), cards=list(d['cards']))
+                      for d in json.loads((ROOT / 'data/preconstructed.json').read_text(encoding='utf8'))['decks']],
         relics=relics(), curses=curses(), effectKinds=effect_kinds(),
         blocks=blocks(),
         # A die range's own costs and limits (randomizer.BAND_COSTS; mod_hooks.band_extras_problem), Dec 8.
@@ -457,6 +502,13 @@ def main(target):
     )
     Path(target).parent.mkdir(parents=True, exist_ok=True)
     Path(target).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    Path(target).with_name('edopro-cards.json').write_text(json.dumps(edopro_cards(), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    # The game's helper for cards made from blocks (Randomizer.BuildReal): the Maker's EDOPro export ships it beside the
+    # card scripts, which load it (randomizer._deal_script).
+    scripts = json.loads((ROOT / 'android/web/scripts.json').read_text(encoding='utf8'))
+    lua = Path(target).parent.parent / 'game/lua'
+    lua.mkdir(parents=True, exist_ok=True)
+    (lua / 'randomizer.lua').write_text(scripts['randomizer.lua'], encoding='utf8')
     code = relic_code()
     Path(target).with_name('relic-code.json').write_text(json.dumps(code, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     # Example mods the Maker opens (its "Open an example mod" button): docs/modding/examples zipped, without the loader's

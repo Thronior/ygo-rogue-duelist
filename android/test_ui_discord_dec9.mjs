@@ -51,7 +51,7 @@ const wasmException=()=>new WebAssembly.Exception(new WebAssembly.Tag({parameter
  const fresh=await new MobileDuel([...meta.cards,...meta.tokenCards]).init([data,scripts]);same(fresh.core,before,'without a crash the core is shared');
  dropSharedCore();const next=await new MobileDuel([...meta.cards,...meta.tokenCards]).init([data,scripts]);ok(next.core!==before,'after dropSharedCore the next duel gets a new core');
  next.start(Array(40).fill(46986414),Array(40).fill(46986414),8000,8000,5,3);same([next.turn,next.errors],[1,[]],'and it duels');next.destroy();
- ok(/const message=engineErrorText\(e,engine\);if\(isCoreCrash\(e\)\)dropSharedCore\(\);/.test(mobile),'startDuel: readable toast and a fresh core for its retry');
+ ok(/const message=engineErrorText\(e,engine\);if\(isCoreTrap\(e\)\)dropSharedCore\(\);/.test(mobile),'startDuel: readable toast; a trap (itch Dec 10: not an exception) gets a fresh core for its retry');
  for(const what of ['Tutorial could not start','Free Duel could not start','Selection could not resolve'])ok(mobile.includes(`toast('${what}: '+engineErrorText(e,engine))`),what+' uses the readable text too');
 }
 

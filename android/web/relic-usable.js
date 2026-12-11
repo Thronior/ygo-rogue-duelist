@@ -51,8 +51,9 @@ const OWN_PROCEDURE=/special summon (?:this card|it)\b|can be special summoned|m
 export function usableRelics(m,{owned=[],mirrorCopy=null,card=()=>null,M,L}={}){
  const out=new Set();
  if(!m||m.player!==0||!owned.length||!M)return out;
- const have=new Set(owned),active=key=>have.has(key)||key===mirrorCopy&&have.has('magic_mirror');
- const add=key=>{if(have.has(key))out.add(key);if(key===mirrorCopy&&have.has('magic_mirror'))out.add('magic_mirror')};
+ // Copycat Mirror (relics_dec10_b) copies through the same field.
+ const have=new Set(owned),mirror=have.has('magic_mirror')?'magic_mirror':have.has('copycat_mirror')?'copycat_mirror':null,active=key=>have.has(key)||key===mirrorCopy&&!!mirror;
+ const add=key=>{if(have.has(key))out.add(key);if(key===mirrorCopy&&mirror)out.add(mirror)};
  const described=list=>{for(const c of list||[]){if(c?.controller!==undefined&&c.controller!==0)continue;for(const key of RELIC_EFFECT_DESCRIPTIONS[Number(c?.description)]||[])if(active(key))add(key)}};
  if(m.type===M.SELECT_IDLECMD){
   described(m.activates);

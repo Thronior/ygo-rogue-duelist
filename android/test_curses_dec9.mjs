@@ -1,7 +1,8 @@
 // The 2026-12-09 boss curses in the real core (Discord, the user's changes): Ashen Droll (UberTrainer3000; amplified is
 // the user's version: only your normal draw adds cards to your hand) and Ojamagic (Xaddgx; Ojama Trio's Tokens in your
-// Standby Phase, damage whenever one leaves the field: 1 Token / 500 base, 3 Tokens / 1000 amplified). Text, icons,
-// stacking and the curses they never roll with too.
+// Standby Phase, damage whenever one leaves the field: 1 Token each Standby Phase / 500 base; amplified (user, Dec 10)
+// 3 Tokens once, at the start of the Duel, and none after that / 1000). Text, icons, stacking and the curses they never
+// roll with too.
 //   node android/test_curses_dec9.mjs
 import fs from 'node:fs';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
 import {MobileDuel,M,R,I,L} from './web/duel.js';
@@ -77,9 +78,17 @@ const TURN3=on('EVENT_PHASE_START|PHASE_DRAW','SR_BEFORE=Duel.GetFieldGroupCount
  same(one.length,1,'base: 1 Ojama Token in your first Standby Phase');
  ok(one.every(c=>c.position===0x4),'in face-up Defense Position: '+JSON.stringify(one.map(c=>c.position)));
  same(field(['ojamagic'],2).length,3,'amplified: 3 Tokens');
+ // Amplified (Dec 10): the 3 Tokens come at the start of the Duel (on the field when turn 1's Draw Phase starts) and no
+ // more come in later Standby Phases.
+ start(W,W,script(['ojamagic'],2)+'\n'+on('EVENT_PHASE_START|PHASE_DRAW',`Duel.SetLP(1,1000+Duel.GetMatchingGroupCount(Card.IsCode,0,LOCATION_MZONE,0,nil,${OJAMA}))`,'Duel.GetTurnCount()==1'));
+ until(1);same(e.lp[1],1003,'amplified: 3 Tokens already on the field before turn 1\'s Standby Phase');
+ until(3);same([tokens(0).length,tokens(1).length],[3,0],'amplified: still 3 on turn 3, none in later Standby Phases; the opponent never gets one');
+ start(W,W,script(['ojamagic'],2)+'\n'+on('EVENT_PHASE_START|PHASE_MAIN1',`Duel.Destroy(Duel.GetMatchingGroup(Card.IsCode,0,LOCATION_MZONE,0,nil,${OJAMA}),REASON_EFFECT)`,'Duel.GetTurnCount()==1'));
+ until(3);same(tokens(0).length,0,'amplified: destroyed Tokens are not replaced in the next Standby Phase');
+ same(field(['ojamagic','ojamagic'],2).length,5,'amplified, stacked twice: 6 Tokens, as many as fit (5)');
  same(field(['ojamagic','ojamagic']).length,2,'stacked twice: 2 Tokens');
  const full=on('EVENT_STARTUP',`for i=1,4 do Duel.MoveToField(Duel.CreateToken(0,${OX}),0,0,LOCATION_MZONE,POS_FACEUP_ATTACK,true) end`);
- same(field(['ojamagic'],2,full).length,1,'amplified with 1 free zone: as many as fit (1)');
+ start(W,W,full+'\n'+script(['ojamagic'],2));until(1);same(tokens(0).length,1,'amplified with 1 free zone: as many as fit (1)');
  same(field(['ojamagic','no_specials']).length,0,'under No Specials Allowed: none');
  same(field([]).length,0,'without the curse: none');
  // Every Standby Phase of yours, none in the opponent's.
@@ -97,6 +106,7 @@ const TURN3=on('EVENT_PHASE_START|PHASE_DRAW','SR_BEFORE=Duel.GetFieldGroupCount
  same(skull([],`Duel.MoveToField(Duel.CreateToken(0,${OX}),0,0,LOCATION_MZONE,POS_FACEUP_ATTACK,true)`),true,'(a Battle Ox can, so the check is fair)');
  // Seat 1 (Tag/Draft): the Token goes to seat 1's field in seat 1's Standby Phase.
  start(W,W,side1(['ojamagic']));until(2,1);same([tokens(0).length,tokens(1).length],[0,1],'seat 1 cursed: the Token is seat 1\'s');
+ start(W,W,side1(['ojamagic'],2));until(2,1);same([tokens(0).length,tokens(1).length],[0,3],'seat 1 cursed, amplified: seat 1 gets the 3 at the start of the Duel');
  same(e.errors,[],'Ojamagic runs cleanly');
 }
 e.destroy();
@@ -125,5 +135,5 @@ same(rows.rolled,keys,'both are rolled for bosses');
 same(rows.both,[],'Ojamagic never rolls with No Specials Allowed or Shield Breaker');
 same(rows.after,[],'nor joins them later (Challenge Level 6)');
 same(rows.rain,[],'Rain of Mercy and Effect Reverser still never roll together');
-same(meta.curses.ojamagic[1].includes('500 damage')&&curseDescription(meta,'ojamagic',2).includes('Special Summon 3')&&curseDescription(meta,'ojamagic',2).includes('1000 damage'),true,'Ojamagic numbers: 1 / 500, amplified 3 / 1000');
+same(meta.curses.ojamagic[1].includes('500 damage')&&curseDescription(meta,'ojamagic',2).startsWith('At the start of the Duel: Special Summon 3')&&!curseDescription(meta,'ojamagic',2).includes('Standby')&&curseDescription(meta,'ojamagic',2).includes('1000 damage'),true,'Ojamagic numbers: 1 / 500 each Standby Phase, amplified 3 at the start of the Duel / 1000');
 console.log(`PASS 2026-12-09 curses: ${checks} checks`);

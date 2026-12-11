@@ -13237,7 +13237,7 @@
  },
  {
   "group": "relic",
-  "en": "Amber Fossil",
+  "en": "Scales and Claws",
   "kind": "exact",
   "ctx": "relic name (fossil)"
  },
@@ -13651,7 +13651,7 @@
  },
  {
   "group": "relic",
-  "en": "Underdog's Banner",
+  "en": "Underdog's Emblem",
   "kind": "exact",
   "ctx": "relic name (desperate)"
  },
@@ -32974,5 +32974,749 @@
   "en": "Once per turn, when you activate a Field Spell Card: You can Special Summon up to 3 \"Agent\" monsters from your Deck. Each time you Normal Summon an \"Agent\" monster: Add 1 \"The Sanctuary in the Sky\" from your Deck to your hand. While \"The Sanctuary in the Sky\" is face-up on the field, \"Agent\" monsters you control are unaffected by your opponent's Spell and Trap effects.",
   "kind": "exact",
   "ctx": "relic effect (agents_of_heaven)"
+ },
+ {
+  "group": "ui",
+  "en": "Toon cards",
+  "kind": "exact",
+  "ctx": "Dec 10 review: Toon shop boost label (was \"Toon monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Ask to banish",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "Banish requested",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "Withdraw",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "Banish?",
+  "kind": "exact",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} asks to banish {1}",
+  "kind": "pattern",
+  "ctx": "tag-ui.js / relic-lock.js: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "That relic is waiting for a banish answer.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "You already asked to banish this relic. Your teammate decides.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "That banish request has already ended.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "python",
+  "en": "The shop changed. Choose the relic again.",
+  "kind": "exact",
+  "ctx": "tag_campaign.py: Tag banish requests (Dec 10 decision)"
+ },
+ {
+  "group": "curse",
+  "en": "At the start of the Duel: Special Summon 3 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 1000 damage.",
+  "kind": "exact",
+  "ctx": "Ojamagic amplified text, Dec 10: 3 Tokens once at the start of the Duel"
+ },
+ {
+  "group": "relic",
+  "en": "During your Main Phase, you can Normal Summon 1 \"Queen's Knight\", \"King's Knight\" or \"Jack's Knight\" in addition to your Normal Summon or Set. (You can only gain this effect once per turn.) Once per turn, \"Jack's Knight\" can be Normal Summoned without Tributing.",
+  "kind": "exact",
+  "ctx": "relic effect (court_audience), Dec 10: once per turn Jack's Knight without Tributing"
+ },
+ {
+  "group": "ui",
+  "en": "Aqua cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Beast cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Beast-Warrior cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Dinosaur cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Dragon cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Fairy cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Fiend cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Fish cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Insect cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Machine cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Plant cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Pyro cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Reptile cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Rock cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Sea Serpent cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Spellcaster cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Thunder cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Warrior cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Winged Beast cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Zombie cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "LIGHT cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "DARK cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "EARTH cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "WIND cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "WATER cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "FIRE cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "DIVINE cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Divine-Beast cards",
+  "kind": "exact",
+  "ctx": "Dec 10: Type/Attribute shop category label (was \"X monsters\")"
+ },
+ {
+  "group": "ui",
+  "en": "Which save should this mod use?",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "A separate save",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "My normal save",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Starts fresh. Your normal save stays as it is.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Keeps your progress. What you earn with the mod stays in it.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Plays on a separate save for this mod.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Plays on your normal save.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Change save…",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Restart the game to use this save.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Select a mod's .zip file to install it.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "This mod contains code.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Only install it if you trust its maker.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Install a mod…",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Make a mod",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Restart game",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Turn off",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "No mods installed yet.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Restart the game to apply your changes.",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Install",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Trust and install",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Install mod",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Remove mod",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: which save a mod plays on, its help line and buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Music per Screen",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Choose the tracks of the menus, shop, pack opening, duels and more. Several tracks take turns.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Tap a screen to choose its tracks.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Main menu and other menus",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Duelist select",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Draft and route map",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Duels",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Boss route and cursed shop",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Opening packs",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Run won",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Run lost",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "World Champion encore and Tag PvP",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} tracks",
+  "kind": "pattern",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Your tracks take turns here.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "The game's music plays here.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Back to default",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Added",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Every screen plays the game's music again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Settings > Music per Screen (mobile.js screenMusicRoster / screenMusicMenu)"
+ },
+ {
+  "group": "ui",
+  "en": "Tabs",
+  "kind": "exact",
+  "ctx": "Controller button legend (a short label next to the button icons)"
+ },
+ {
+  "group": "ui",
+  "en": "Page",
+  "kind": "exact",
+  "ctx": "Controller button legend (a short label next to the button icons)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Searching for players…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody found yet. Still searching…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Match found!",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Waiting for the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Opening the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Joining the room…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The other player left. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Connection lost. Reconnecting…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody came to the room. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be joined. Searching again…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Nobody found in 10 minutes. Try again, or host a room for others to join.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match is busy right now. Try again in a minute.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match was opened somewhere else.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be opened. Try again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The room could not be joined. Try again.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Quick Match is not available right now.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Search again",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Easy only meets Easy. Otherwise the room plays the lower of both LVLs.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "No relics and Starter relics are on only if every player ticked them.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "All three Tag save slots are full. Choose the one to overwrite if you end up hosting.",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Waiting for the other players…",
+  "kind": "exact",
+  "ctx": "Dec 10, Quick Match window and button (android/web/quick-match.js, tag-ui.js, draft-character-select.js, collector-ui.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Open mods folder",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: the mods folder buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Change mods folder…",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: the mods folder buttons"
+ },
+ {
+  "group": "ui",
+  "en": "Default mods folder",
+  "kind": "exact",
+  "ctx": "Dec 10, Mods window: the mods folder buttons"
+ },
+ {
+  "group": "relic",
+  "en": "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.",
+  "kind": "exact",
+  "ctx": "fused relic effect (gaias_bulwark), Dec 10: Barbarian's Rage joins the recipe"
+ },
+ {
+  "group": "relic",
+  "en": "Doomsday Clock",
+  "kind": "exact",
+  "ctx": "relic name (doomsday_clock)"
+ },
+ {
+  "group": "relic",
+  "en": "At the start of your opponent's Standby Phase, inflict 300 damage to them. Each time this effect inflicts damage, the damage it inflicts during this Duel increases by 100. Once per turn, the first time you would take effect damage, you take no damage instead, and the next damage this effect inflicts is increased by that amount.",
+  "kind": "exact",
+  "ctx": "relic effect (doomsday_clock)"
+ },
+ {
+  "group": "relic",
+  "en": "Retribution Ward",
+  "kind": "exact",
+  "ctx": "relic name (retribution_ward)"
+ },
+ {
+  "group": "relic",
+  "en": "Each time you would take effect damage, reduce that damage by 400 (min. 0), and inflict damage to your opponent equal to the amount reduced. Halve battle damage you take (rounded down). Earn 7 coins every time you lose LP, paid after each victory.",
+  "kind": "exact",
+  "ctx": "relic effect (retribution_ward)"
+ },
+ {
+  "group": "relic",
+  "en": "Royal Guard",
+  "kind": "exact",
+  "ctx": "relic name (royal_guard)"
+ },
+ {
+  "group": "relic",
+  "en": "Your opponent cannot take control of monsters you control. Once per Duel, negate your opponent's first Spell, Trap or monster effect activation that can be negated; for the rest of the Duel, your opponent cannot activate cards or effects with that card's name. If curses are active, 2 random curses are disabled until the end of the Duel.",
+  "kind": "exact",
+  "ctx": "relic effect (royal_guard)"
+ },
+ {
+  "group": "relic",
+  "en": "Copycat Mirror",
+  "kind": "exact",
+  "ctx": "relic name (copycat_mirror)"
+ },
+ {
+  "group": "relic",
+  "en": "Before each Duel, choose 1 other relic you own, except \"Blank Relic\"; copy its effects during that Duel. Once per turn, when your opponent Normal or Special Summons a face-up monster: You can Special Summon 1 copy of that monster from outside the Duel to your field, ignoring its Summoning conditions.",
+  "kind": "exact",
+  "ctx": "relic effect (copycat_mirror)"
+ },
+ {
+  "group": "relic",
+  "en": "Spell Ambush",
+  "kind": "exact",
+  "ctx": "relic name (spell_ambush)"
+ },
+ {
+  "group": "relic",
+  "en": "You can activate Set Spell Cards during your opponent's turn, including the turn they were Set. Once per turn, when a Set Spell Card you activated during your opponent's turn resolves and would be sent to the GY: Return it to your hand instead. Once per turn, at the start of your Standby Phase: You can return 1 Spell/Trap Card your opponent controls to the hand.",
+  "kind": "exact",
+  "ctx": "relic effect (spell_ambush)"
+ },
+ {
+  "group": "relic",
+  "en": "Thousand-Hand Rite",
+  "kind": "exact",
+  "ctx": "relic name (thousand_hand_rite)"
+ },
+ {
+  "group": "relic",
+  "en": "Ritual Monsters in your Main Deck are placed in your Extra Deck instead. At the start of the Duel, Special Summon 1 random Ritual Monster from your Extra Deck, ignoring its Summoning conditions. You can Ritual Summon Ritual Monsters from your Extra Deck with Ritual Spell Cards in your hand, by banishing monsters from your hand or GY whose total Levels equal or exceed its Level instead of Tributing. Each time a Ritual Monster is Special Summoned to your field: Draw 2 cards.",
+  "kind": "exact",
+  "ctx": "relic effect (thousand_hand_rite)"
+ },
+ {
+  "group": "relic",
+  "en": "Sudden Death",
+  "kind": "exact",
+  "ctx": "relic name (sudden_death)"
+ },
+ {
+  "group": "relic",
+  "en": "Both players start each Duel with exactly 2,000 LP; boss and challenge level LP changes do not apply. If you win a Duel, triple its victory coins (x6 if you win by turn 6).",
+  "kind": "exact",
+  "ctx": "relic effect (sudden_death)"
+ },
+ {
+  "group": "relic",
+  "en": "Destiny Draw",
+  "kind": "exact",
+  "ctx": "relic name (destiny_draw)"
+ },
+ {
+  "group": "relic",
+  "en": "Your opening hand contains 2 additional cards. Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.",
+  "kind": "exact",
+  "ctx": "relic effect (destiny_draw)"
  }
 ]

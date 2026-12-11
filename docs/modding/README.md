@@ -60,7 +60,7 @@ Create `mod.json` in the folder:
 - **`format`**: always `1`.
 - **`author`** and **`description`** (up to 600 characters) are shown in the install window.
 - Optional extras: `icon` (a PNG, JPG, WebP or GIF in the mod, up to 1 MB, shown next to the mod's name),
-  `separateSave` (`true` gives the mod its own save), `options` (settings players change in the Mods window),
+  `separateSave` (`true` suggests a separate save; players choose), `options` (settings players change in the Mods window),
   `changelog` and `updateUrl` (patch notes and updates from GitHub), `requires` and `loadAfter` (other mods). See
   "mod.json" in MODDING.md.
 
@@ -125,17 +125,30 @@ id) and `remove` for things to take out. You only write the fields you need; the
       "name": "Lantern Road",
       "common": [201990001, 40640057, 23771716, 40387124, 77568553, 47372349, 38035986, 70924884, 64428736],
       "rare": [201990002],
-      "shop_chance": 0.5,
-      "starting": [{"character": 0, "loadout": 0}]
+      "shop_chance": 0.5
     }
   ]
 }
 ```
 
 `common` and `rare` list the card IDs in each slot (any of the game's cards and your own). **A pack needs at least
-9 different cards** in all, or it cannot be opened. `shop_chance` is how often the shop offers the pack (0 to 1), and
-`starting` gives it to a duelist's starting loadout (character 0 is Yami Yugi, loadout 0 his first). Pack art goes in
-`assets/packs/<pack id>.jpg`.
+9 different cards** in all, or it cannot be opened. `shop_chance` is the share of shops that stock the pack (0 to 1): `1` puts it in every shop, in one of the random
+pack slots; `0.25` in one shop in four. Without it, the pack is one of the many the shop picks from at random. Pack
+art goes in `assets/packs/<pack id>.jpg`.
+
+**Starting packs** belong to the duelist, in `characters.json`:
+
+<!-- file: characters.json -->
+```json
+{
+  "change": {
+    "0": {"loadouts": {"0": {"starting_packs": ["character", "character", "EN-MFC", "WC4-16", "MOD-FIRST"]}}}
+  }
+}
+```
+
+Character 0 is Yami Yugi and loadout 0 his first. `starting_packs` are the packs he opens at the start of a run, in
+order: `"character"` means his own character pack, then the game's two supporting packs, then the new one.
 
 **Everything else** works the same way, each in its own file. The game reads these names (anything else in the ZIP
 is kept but not used):
@@ -205,8 +218,8 @@ Do not use RAR or 7z archives: the game only reads ZIP. A `.ygomod` file is a ZI
 
 1. Start the game, open **Mods** (under the Discord icon on the main menu).
 2. **Install a mod…** → pick your ZIP. The install window shows the mod's name, version, author, description and a
-   summary of what it changes ("2 new cards, 1 changed card · 1 new pack"). Check that summary: a file that is
-   missing from it was not found (wrong name or folder).
+   summary of what it changes ("2 new cards, 1 changed card · 1 new pack · 1 changed duelist"). Check that summary: a
+   file that is missing from it was not found (wrong name or folder).
 3. **Install**, then **Restart game**. The mod is on. For this example: start a run with Yami Yugi and the Lantern
    Road pack is in his starting packs, with Lantern Knight and Lantern Light in it; Kuriboh has 500 ATK.
 4. Problems the game finds while loading a mod (an unknown effect block, a card ID in the game's range, a pack that
@@ -220,10 +233,13 @@ every ZIP put there is installed when the game starts. The Mods window shows whe
 - Linux: `~/.local/share/ygo-rogue-duelist/Mods`
 - Android: `Android/data/com.shadowrun.game/files/Mods` (copy the ZIP there from a PC over USB)
 
+"Change mods folder…" in the Mods window picks another folder instead (on Android, any folder the system's folder picker
+offers, such as Download); its ZIPs are installed right away, and "Default mods folder" goes back.
+
 Removing a mod in the Mods window keeps it removed until its ZIP changes; deleting the ZIP does not uninstall it.
 
-**Testing safely:** a mod plays on the normal save unless `mod.json` has `"separateSave": true`. Use that while you
-try things out, or test from the Mod Maker ("Open a mod ZIP…", then "Test in game"), which runs the game with only
+**Testing safely:** players choose the save a mod plays on when they turn it on (pick "A separate save" while you
+try things out; `"separateSave": true` suggests it to everyone), or test from the Mod Maker ("Open a mod ZIP…", then "Test in game"), which runs the game with only
 your mod on a test save.
 
 ## Step 8: share it and update it

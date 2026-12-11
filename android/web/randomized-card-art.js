@@ -67,6 +67,29 @@ const CJK_FONT = {
   ja: '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
   ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'};
+// The card typefaces (user, 2026-12-10; @font-face in mobile.css, files in assets/fonts/YGO-card-fonts.txt), put in
+// front of the caller's fonts, which stay as fallback for characters they lack. Chinese keeps the CJK list above.
+const CARD_FACES = {
+  // nameScale: these name faces draw smaller than the fonts they replace at the same size (Matrix Small Caps'
+  // capitals ~70% of Spectral SC's; DF Leisho and Yeasoche ~80% of a CJK sans).
+  latin: {name: '"YGO Matrix SC"', text: '"YGO Matrix Book"', type: '"YGO Stone SC"', flavor: '"YGO Stone Italic"', nameScale: 1.4},
+  ja: {name: '"YGO JA Name"', text: '"YGO JA Text"', type: '"YGO JA Text"', nameScale: 1.2},
+  ko: {name: '"YGO KO Name"', text: '"YGO KO Text"', type: '"YGO KO Type"', nameScale: 1.2}};
+const stack = (face, base) => face ? `${face},${base}` : base;
+// True once a face of that family has loaded (document.fonts.check() also says true for an unknown family).
+export const faceLoaded = family => !!family && [...(globalThis.document?.fonts || [])].some(f => f.status === 'loaded' && f.family.replace(/"/g, '') === family.replace(/"/g, ''));
+// Loads the typefaces a card in `lang` uses before the first canvas draw (a canvas does not redraw when a font arrives,
+// and the pictures are cached). Once per language; Japanese and Korean download only when needed.
+const FACE_SPECS = {
+  latin: ['600 20px "YGO Matrix SC"', '500 20px "YGO Matrix Book"', '600 20px "YGO Stone SC"', 'italic 500 20px "YGO Stone Italic"'],
+  ja: ['700 20px "YGO JA Name"', '500 20px "YGO JA Text"'],
+  ko: ['700 20px "YGO KO Name"', '500 20px "YGO KO Text"', '600 20px "YGO KO Type"']};
+const facesLoaded = new Map();
+export function cardFacesReady(lang = 'en') {
+  const key = FACE_SPECS[lang] ? lang : CJK_FONT[lang] || lang === 'ar' ? 'none' : 'latin';
+  if (!facesLoaded.has(key)) facesLoaded.set(key, globalThis.document?.fonts ? Promise.all((FACE_SPECS[key] || []).map(s => document.fonts.load(s).catch(() => {}))).then(() => {}) : Promise.resolve());
+  return facesLoaded.get(key);
+}
 
 // images: {frame, art, orb} as loaded <img>/ImageBitmap. fonts: CSS font families for name and text.
 // lang/locale: the language the name and text are in (random-cards.js translates them first).
@@ -77,13 +100,17 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
   if (locale && 'lang' in ctx) ctx.lang = locale;
   const cjk = CJK_FONT[lang], charWrap = lang === 'ja' || lang === 'zh';
   if (cjk) fonts = {name: fonts.name, text: fonts.text, nameCss: cjk, textCss: cjk};
-  const nameFont = fonts.nameCss || `"${fonts.name}"`, textFont = fonts.textCss || `"${fonts.text}"`;
+  const baseName = fonts.nameCss || `"${fonts.name}",serif`, baseText = fonts.textCss || `"${fonts.text}",serif`;
+  const faces = CARD_FACES[lang] || (cjk ? {} : CARD_FACES.latin);
+  const nameFont = stack(faces.name, baseName), textFont = stack(faces.text, baseText), typeFont = stack(faces.type, baseName);
+  const flavorFont = stack(faces.flavor, baseText);
+  const nameScale = faces.nameScale && faceLoaded(faces.name) ? faces.nameScale : 1;
   const r = card.randomized, isMon = card.data.type & 1;
   ctx.drawImage(frame, 0, 0, W, H);
 
   // Name: paint over the donor's name with the box colour, then write the new one (squeezed if long).
   fill(ctx, W, H, NAME);
-  ctx.font = `${cjk ? 700 : 600} ${Math.round(H * (cjk ? 0.042 : 0.046))}px ${nameFont}`;
+  ctx.font = `${cjk ? 700 : 600} ${Math.round(H * (cjk ? 0.042 : 0.046) * nameScale)}px ${nameFont}`;
   ctx.fillStyle = isMon ? '#16110c' : '#fdfbf4';
   ctx.textBaseline = 'alphabetic';
   if (!isMon) { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = H * 0.004; }
@@ -144,21 +171,21 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
   ctx.fillStyle = '#16110c';
   let top = box[1] * H + H * 0.004;
   if (isMon) {
-    ctx.font = `600 ${Math.round(H * 0.0215)}px ${nameFont}`;
+    ctx.font = `600 ${Math.round(H * 0.0215)}px ${typeFont}`;
     ctx.fillText(cjk ? r.type_line.replace(/^\[(.*)\]$/, '【$1】').replace(/\//g, '／') : r.type_line, box[0] * W + W * 0.006, top + H * 0.019);
     top += H * 0.026;
   }
   const width = (box[2] - box[0]) * W - W * 0.014, room = box[3] * H - top - H * 0.004;
   for (let size = H * 0.0215; size > H * 0.008; size *= 0.94) {
-    ctx.font = `${r.flavor && !cjk ? 'italic ' : ''}500 ${size}px ${textFont}`;
+    ctx.font = r.flavor && !cjk ? `italic 500 ${size}px ${flavorFont}` : `500 ${size}px ${textFont}`;
     const lines = wrap(ctx, card.desc, width, charWrap), lh = size * (cjk ? 1.18 : 1.12);
     if (lines.length * lh <= room) { lines.forEach((l, i) => ctx.fillText(l, box[0] * W + W * 0.007, top + size + i * lh)); break; }
   }
   if (isMon) {
     fill(ctx, W, H, STATS);
     ctx.fillStyle = '#16110c';
-    // The text font: its digits line up (the small-caps name font draws old-style zeros).
-    ctx.font = `600 ${Math.round(H * 0.025)}px "${fonts.text}"`;
+    // Lining digits: Spectral (the caller's text font) and Matrix Small Caps have them; Matrix Book's are old-style.
+    ctx.font = `600 ${Math.round(H * 0.025 * (cjk ? 1 : nameScale))}px ${cjk ? `"${fonts.text}"` : stack(faces.name, `"${fonts.text}",serif`)}`;
     ctx.textAlign = 'right';
     const atk = card.atk < 0 ? '?' : card.atk, def = card.defense < 0 ? '?' : card.defense;
     ctx.fillText(`ATK/${String(atk).padStart(5, ' ')}  DEF/${String(def).padStart(5, ' ')}`, STATS[2] * W - W * 0.008, STATS[3] * H - H * 0.007);

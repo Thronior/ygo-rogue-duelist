@@ -68,3 +68,16 @@ test('Draft: listed rooms show their name, host and options until they fill; pri
 test('Ultimate Collector answers the room list without a Collector too',async()=>{
  const reg=await draftRegistry(CollectorRegistry);assert.deepEqual((await caller(reg,'collector')(9,'rooms')).rooms,[]);
 });
+
+// Players with mods use the online functions on their own (user, Dec 10: "just make sure they don't mix in the matchmaking
+// and room lists with non modded games"): a modded client's version is "<version>+m<12 hex digits of its mod set>"
+// (mod-loader.js roomVersion), so its rooms show only to players with the same mods, and vanilla rooms never to them.
+test('Tag: modded rooms list only for the same mods; vanilla rooms never for modded players',async()=>{
+ const r=new Registry({clock:()=>1000,save:async()=>{},ice:async()=>[]});
+ const vanilla=await r.request('create',{listed:true,name:'Vanilla',version:'0.2.57'},'','a');
+ const mine=await r.request('create',{listed:true,name:'Modded',version:'0.2.57+m0123456789ab'},'','b');
+ await r.request('create',{listed:true,name:'Other mods',version:'0.2.57+mfedcba987654'},'','c');
+ const codes=async version=>(await r.request('list',{version})).rooms.map(x=>x.code);
+ assert.deepEqual(await codes('0.2.57'),[vanilla.code],'a vanilla player sees no modded room');
+ assert.deepEqual(await codes('0.2.57+m0123456789ab'),[mine.code],'a modded player sees only rooms with the same mods');
+});

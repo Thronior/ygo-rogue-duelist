@@ -28,7 +28,7 @@ ROWS=[
  # Bandit Keith's Metalmorph loadout (2026-11-08): like LEVEL UP, the Duel adds a copy to the Deck when it holds none.
  ('metal_coating','Metal Coating',90,'Add 1 "Metalmorph" to your starting hand.','Metalmorph',''),
  # Rex Raptor's rework (user, 2026-12-08): a Dinosaur beatdown relic and two Reptile "adaptation" relics. Mimicry starts
- # his Reptile loadout. Amber Fossil + Stampede fuse into Pack of Tyrants, Mimicry + Cold Blood into Perfect Adaptation.
+ # his Reptile loadout. Scales and Claws + Stampede fuse into Pack of Tyrants, Mimicry + Cold Blood into Perfect Adaptation.
  ('stampede','Stampede',90,"Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.",'Black Tyranno','Dinosaur'),
  ('mimicry','Mimicry',90,"Once per turn: You can target 1 Reptile monster you control and 1 monster in either GY; until the end of this turn, that Reptile monster's name and original ATK/DEF become the same as that monster's.",'Mechaleon','Reptile'),
  ('cold_blood','Cold Blood',90,'While a Field Spell is face-up on the field, Reptile monsters you control are also treated as each Type that Field Spell gives ATK/DEF to, and gain 300 ATK/DEF.','Giga Gagagigo','Reptile'),

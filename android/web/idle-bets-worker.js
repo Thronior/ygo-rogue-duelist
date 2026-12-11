@@ -17,7 +17,7 @@ async function init({cards,deckList,data,scripts}){
 }
 onmessage=async({data:m})=>{
  try{
-  if(m.type==='init'){ready=init(m);await ready;postMessage({type:'ready'});return}
+  if(m.type==='init'){ready??=init(m);await ready;postMessage({type:'ready'});return}// a second 'init' (the page's fallback) reuses the first
   if(m.type==='script'){await ready;if(m.text)engine.scripts[m.name]=m.text;return}
   if(m.type==='sim'){await ready;const t0=performance.now();
    const tl=recordDuel(engine,[decks[m.seats[0].key],decks[m.seats[1].key]],m.seats.map(({id,tier})=>({id,tier})),m.seed,{lp:m.lp||[8000,8000],passives:m.passives||''});if(m.sig)tl.mods=m.sig;tl.seed=m.seed>>>0;if(m.cheat)tl.cheat=true;// the seed lets a cheat re-record the same duel
@@ -25,3 +25,6 @@ onmessage=async({data:m})=>{
    postMessage({type:'done',id:m.id,tl,ms:performance.now()-t0});return}
  }catch(error){postMessage({type:'failed',id:m.id,error:String(error?.message||error)})}
 };
+// Tells the page this module is listening (Dec 10): an 'init' posted before onmessage was set was lost on a slow or
+// service-worker load, so the worker never got ready and every board stayed on "Shuffling decks…" (idle-bets-library.js).
+postMessage({type:'loaded'});

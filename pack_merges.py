@@ -39,6 +39,18 @@ def _merge_group(canonical, members):
     if rarity_map:
         canonical['rarities'] = rarity_map
 
+    # Rarities mods name beyond Common/Rare (android/web/mod-merge.js markRarity, Dec 10): the pack opening's labels.
+    mod_rarity = {}
+    for pack in members:
+        mod_rarity.update(pack.get('mod_rarity') or {})
+    if mod_rarity:
+        canonical['mod_rarity'] = mod_rarity
+        # ...and the pull weights those rarities give (only for those cards: other weights stay as they were).
+        for pack in members:
+            for card_id, weight in (pack.get('rarity_weights') or {}).items():
+                if card_id in mod_rarity:
+                    canonical.setdefault('rarity_weights', {}).setdefault(card_id, weight)
+
     sources = []
     for pack in members:
         source = pack.get('rarity_source')

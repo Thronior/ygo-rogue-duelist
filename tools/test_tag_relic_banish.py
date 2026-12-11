@@ -1,5 +1,7 @@
-"""Tag relic banish (user, 2026-11-24): either player banishes a relic in the shared shop for team coins (since 2026-11-25:
-20, +10 per banish by either player, at most 60); the slot is sold out for both, not rerolled, the relic is gone from both players' shops for the run, carts drop the slot and a stale screen is refused."""
+"""Tag relic banish (user, 2026-11-24): a relic in the shared shop is banished for team coins (since 2026-11-25: 20, +10 per
+banish by either player, at most 60); the slot is sold out for both, not rerolled, the relic is gone from both players' shops
+for the run, carts drop the slot and a stale screen is refused. Since 2026-12-10 one player asks and the teammate agrees
+(tools/test_tag_banish_request_dec10.py covers the request itself)."""
 import sys,uuid,tempfile,json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
@@ -22,7 +24,8 @@ with tempfile.TemporaryDirectory(prefix='tag-relic-banish-',dir=ROOT/'temp') as 
  cmd(1,'shop-cart',{'items':[index]});cmd(0,'relic-lock',index)
  old=s.revision
  cmd(0,'shop-cart',{'items':[]})  # the teammate acts in between: banish is independent of the revision
- result=cmd(1,'relic-banish',{'index':index,'id':key},revision=old)['result']
+ assert cmd(1,'relic-banish',{'index':index,'id':key},revision=old)['result']=={'requested':key}
+ result=cmd(0,'relic-banish',{'index':index,'id':key})['result']
  assert result['banished']==key and s.shared['gold']==480,(result,s.shared['gold'])
  assert key not in relics(0) and key not in relics(1) and relics(0)==relics(1)
  assert s.shared['shop'][index]['id']==key and s.shared['shop'][index]['sold'] and result['replacement'] is None
@@ -34,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix='tag-relic-banish-',dir=ROOT/'temp') as 
  except ValueError:pass
  # The other player's banish costs 30: one shared count for the team.
  other=next(i for i,x in enumerate(s.shared['shop']) if x['kind']=='artifact' and not x['sold'])
- cmd(0,'relic-banish',{'index':other,'id':s.shared['shop'][other]['id']});assert s.shared['gold']==450,s.shared['gold']
+ cmd(0,'relic-banish',{'index':other,'id':s.shared['shop'][other]['id']});cmd(1,'relic-banish',{'index':other,'id':s.shared['shop'][other]['id']});assert s.shared['gold']==450,s.shared['gold']
  # Rerolls (the host's run rolls them) never bring it back, and a reconnect keeps the list.
  for _ in range(8):
   s.shared['gold']=99999;s.sync()
@@ -45,4 +48,4 @@ with tempfile.TemporaryDirectory(prefix='tag-relic-banish-',dir=ROOT/'temp') as 
  card=next(i for i,x in enumerate(s.shared['shop']) if x['kind']!='artifact')
  try:cmd(0,'relic-banish',{'index':card,'id':s.shared['shop'][card]['id']});raise SystemExit('a card was banished')
  except ValueError:pass
- print('PASS Tag relic banish: team coins 20 then 30 (shared count), slot sold out for both, gone for both through rerolls, carts and lock cleared, stale screens refused, saved')
+ print('PASS Tag relic banish (asked, then agreed): team coins 20 then 30 (shared count), slot sold out for both, gone for both through rerolls, carts and lock cleared, stale screens refused, saved')

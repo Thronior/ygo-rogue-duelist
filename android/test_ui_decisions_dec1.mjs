@@ -1,7 +1,7 @@
 // UI decisions from the developer (2026-12-01), in real-core duels where the engine is involved:
 // 1. A mandatory effect that makes the player choose cards names its card first (prompt-sources.js forcedSourceRules):
-//    The Unfriendly Amazon's Standby Phase Tribute does; an attack target and a card the player chose to activate
-//    (Monster Reborn) do not. The client shows the card in the board centre for about a second (selection-feedback.js forcedSourceArt).
+//    an attack target and a card the player chose to activate (Monster Reborn) do not. The Unfriendly Amazon's Standby
+//    Phase Tribute did until flag Dec 10 (798d3075): it now asks first (official ruling), and a Yes/No makes it a choice. The client shows the card in the board centre for about a second (selection-feedback.js forcedSourceArt).
 // 2. The Battle Phase lock is known to the client (battleLockRules): Great Long Nose's skip, an EFFECT_CANNOT_BP lock,
 //    and the first turn; mobile.js says why only when the Battle Phase button is tapped.
 // 3. Ghost Destruction's banish has a Random button.
@@ -35,11 +35,11 @@ same(battleLockState(2100000000005),null,'misprinted-hand hints are something el
 {
  const seen=[];
  await duel({deck:fill(AMAZON,OX),enemy:fill(OX),lua:put(AMAZON)+'\n'+put(OX)+'\n'+put(OX),drive(e,m){
-  if(m.player===0&&[M.SELECT_CARD,M.SELECT_TRIBUTE].includes(m.type))seen.push({phase:e.phase,turn:e.turn,attack:e.selectionHint===549,cue:forced(e)});
+  if(m.player===0&&[M.SELECT_CARD,M.SELECT_TRIBUTE,M.SELECT_YESNO].includes(m.type))seen.push({phase:e.phase,turn:e.turn,attack:e.selectionHint===549,cue:forced(e),ask:m.type===M.SELECT_YESNO});
   return null}});
  const standby=seen.filter(x=>x.phase===2);
- ok(standby.length>=2,'Standby Phase Tribute prompts on turns 1 and 3');
- for(const x of standby)same(x.cue,[{kind:'forced-source',code:AMAZON,player:0}],'the Tribute prompt carries The Unfriendly Amazon');
+ ok(standby.filter(x=>x.ask).length>=2,'Standby Phase: the Amazon asks on turns 1 and 3 (flag Dec 10)');
+ for(const x of standby)same(x.cue,[],'its Tribute is the player\'s choice: no forced-source cue');
  for(const x of seen.filter(x=>x.phase!==2))same(x.cue,[],'other choices (attack targets) carry no forced source');
 }
 // A card the player chose to activate (Monster Reborn's target) is not a mandatory effect.

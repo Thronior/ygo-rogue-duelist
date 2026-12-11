@@ -85,7 +85,9 @@ def duel_setup(value):
   draws.append(ar.opening({'artifacts':artifacts,'mirror_copy':mirror},opening))
   deck=value['decks'][side];cards=list(deck.get('main',[]))+list(deck.get('extra',[]))
   run=_base(value['characters'][side])
-  run.update(artifacts=artifacts,mirror_copy=mirror,pool=cards,selected=list(range(len(cards))))
+  # Ominous Clock counts the turns of this Draft's earlier duels (value['clock'], draft-ui.js; Discord Dec 10, Heartless).
+  clock=list(value.get('clock') or [])
+  run.update(artifacts=artifacts,mirror_copy=mirror,pool=cards,selected=list(range(len(cards))),clock_turns=max(0,int((clock[side] if side<len(clock) else 0) or 0)))
   scripts.append(passives.multiplayer_script(run,side) if artifacts else '')
  # Every Draft duel gets the mixed seed (engine.js expandedSeed), relics or not (2026-11-23): without the marker the
  # core is seeded [seed,17,71,31] and its first dice rolls and coin tosses came out the same in every duel.

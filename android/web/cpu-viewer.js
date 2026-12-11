@@ -6,7 +6,9 @@ import {cpuMatchDecks,shuffleCPUMainDecks} from './cpu-deck-model.js';
 import {genreIcons,typeIcon} from './card-search.js';
 import {loadDuelResources} from './engine.js';
 import {MobileDuel,L} from './duel.js';
+import {newTournament,nextMatch,champion,filled,recordResult,fillRandom,tournamentMarkup,drawBracketLines} from './cpu-tournament.js';
 export {shuffleCPUDeck} from './cpu-deck-model.js';
+const PASSIVES='-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
 const freshSeed=previous=>{const value=globalThis.crypto?.getRandomValues?crypto.getRandomValues(new Uint32Array(1))[0]:Date.now()>>>0;return value===(previous>>>0)?(value+1)>>>0:value};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CPUViewer {
@@ -14,14 +16,14 @@ export class CPUViewer {
   Object.assign(this,{root,content,inspect,dialog,onExit,options});this.content={...content,characters:{...content.characters,...content.cpuWatchOpponents},cpuDecks:content.cpuWatchDecks||content.cpuDecks};this.ids=Object.keys(this.content.cpuDecks||{}).map(Number).filter(id=>this.content.cpuDecks[id]?.length&&this.content.characters[id]);this.characters=this.ids.slice(0,2);this.tiers=[0,0];this.testDeck=null;this.seed=Date.now()%2147483647;this.speed=700;this.paused=true;this.reveal=true;this.history=[];this.generation=0;
   this.listener=e=>{const b=e.target.closest('[data-cpu]');if(!b)return;e.stopImmediatePropagation();this.action(b.dataset.cpu,b).catch(error=>{this.paused=true;this.error=error.message;if(this.state)this.render();else{this.setup();this.dialog('CPU duel',`<p>${esc(error.message)}</p>`)}})};root.addEventListener('click',this.listener,true);this.setup();
  }
- setup(){this.editor?.destroy();this.editor=null;this.testDeck=null;clearTimeout(this.timer);this.paused=true;this.engine?.destroy();this.engine=null;this.generation++;this.state=null;this.editSide??=0;
+ setup(){this.lineObserver?.disconnect();this.lineObserver=null;this.tournamentOpen=false;this.match=null;clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.editor?.destroy();this.editor=null;this.testDeck=null;clearTimeout(this.timer);this.paused=true;this.engine?.destroy();this.engine=null;this.generation++;this.state=null;this.editSide??=0;
   for(const side of this.seats())this.tiers[side]=Math.min(this.tiers[side],this.content.cpuDecks[this.characters[side]].length-1);
   this.ownDecks??=[null,null];
   const side=this.editSide,id=this.characters[side],ch=this.content.characters[id],own=this.ownDecks[side],deck=own?.deck||this.content.cpuDecks[id][this.tiers[side]];
   this.category??=ch.ultimate_collector?'uc':'regular';
   const ownList=this.category==='mine'?this.ownDeckList():null,regularCount=this.ids.filter(i=>!this.content.characters[i].ultimate_collector).length;
   const visibleIds=this.ids.filter(i=>!!this.content.characters[i].ultimate_collector===(this.category==='uc'));
-  this.root.innerHTML=`<section class="page character-select-page cpu-setup"><header><button data-cpu="exit">Exit</button><button data-cpu="editor">Deck editor</button>${this.headerExtra()}</header><div class="cpu-picker-title"><h2>${this.text.title}</h2><p>${this.text.subtitle}</p><nav class="cpu-category-tabs" aria-label="Opponent category">${[['regular','Characters'],['uc','Ultimate Collector'],['mine','My decks']].map(([key,label])=>`<button data-cpu="category" data-category="${key}" aria-pressed="${this.category===key}" class="${this.category===key?'active':''}">${label}</button>`).join('')}</nav></div><div class="char-layout"><div class="roster cpu-roster-${this.category}${ownList?' cpu-own-roster':''}" style="--roster-rows:${ownList?Math.max(4,Math.ceil(ownList.length/6)):Math.max(1,Math.ceil(visibleIds.length/6))}">${ownList?this.ownDeckTiles(ownList):visibleIds.map(i=>`<button class="portrait ${i===id?'selected':''}" data-cpu="character" data-id="${i}" aria-label="Choose ${esc(this.content.characters[i].name)}" title="${esc(this.content.characters[i].name)}" aria-pressed="${i===id}"><img loading="lazy" decoding="async" src="assets/${this.content.characters[i].sprite}" alt=""><span>${esc(this.content.characters[i].name)}</span>${this.seatBadge(i)}</button>`).join('')}</div><div class="duelist-selection"><div class="cpu-side-tabs${this.seats().length>2?' cpu-side-tabs-four':''}">${this.seats().map(p=>`<button data-cpu="side" data-side="${p}" class="${side===p?'active':''}" aria-pressed="${side===p}"><small>${this.seatLabel(p)}</small><strong>${esc(this.ownDecks[p]?.title||this.content.characters[this.characters[p]].name)}</strong></button>`).join('')}</div><aside class="char-details"><div class="duelist-hero" style="background-image:url('assets/${ch.background||'character-backgrounds/'+id+'.jpg'}')"><img src="assets/${ch.sprite}" alt="${esc(ch.name)}"><h2>${esc(ch.name)}</h2></div><div class="cpu-deck-select">${own?`<h3>${this.text.ownDeck||'Your deck'}</h3><p class="cpu-own-title"><strong>${esc(own.title)}</strong></p><p class="cpu-own-pilot"><small>Played by</small> ${esc(ch.name)}</p>`:''}${own?'':`<h3>Choose Deck</h3><div class="cpu-tier-tabs">${this.content.cpuDecks[id].map((record,t)=>`<button data-cpu="tier" data-tier="${t}" class="${this.tiers[side]===t?'active':''}" aria-pressed="${this.tiers[side]===t}">${esc(record.label||['Tier 1','Tier 2','Tier 3','Endless'][t]||'Deck')}</button>`).join('')}</div>`}<p>${deck.main.length} main deck cards${deck.extra.length?' · '+deck.extra.length+' Extra Deck':''}</p><button data-cpu="deck">Inspect deck</button>${own?' <button data-cpu="clear-own">Use campaign deck</button>':''}</div>${this.seatExtra(side)}</aside><p class="cpu-fair-match">${this.text.footer}</p><button class="primary cpu-start" data-cpu="start">${this.text.start}</button></div></div></section>`;
+  this.root.innerHTML=`<section class="page character-select-page cpu-setup"><header><button data-cpu="editor">Deck editor</button>${this.options?.presenter?'<button data-cpu="tournament">Tournament</button>':''}${this.headerExtra()}<button class="cpu-exit" data-cpu="exit" aria-label="Exit" title="Exit">×</button></header><div class="cpu-picker-title"><h2>${this.text.title}</h2><p>${this.text.subtitle}</p><nav class="cpu-category-tabs" aria-label="Opponent category">${[['regular','Characters'],['uc','Ultimate Collector'],['mine','My decks']].map(([key,label])=>`<button data-cpu="category" data-category="${key}" aria-pressed="${this.category===key}" class="${this.category===key?'active':''}">${label}</button>`).join('')}</nav></div><div class="char-layout"><div class="roster cpu-roster-${this.category}${ownList?' cpu-own-roster':''}" style="--roster-rows:${ownList?Math.max(4,Math.ceil(ownList.length/6)):Math.max(1,Math.ceil(visibleIds.length/6))}">${ownList?this.ownDeckTiles(ownList):visibleIds.map(i=>`<button class="portrait ${i===id?'selected':''}" data-cpu="character" data-id="${i}" aria-label="Choose ${esc(this.content.characters[i].name)}" title="${esc(this.content.characters[i].name)}" aria-pressed="${i===id}"><img loading="lazy" decoding="async" src="assets/${this.content.characters[i].sprite}" alt=""><span>${esc(this.content.characters[i].name)}</span>${this.seatBadge(i)}</button>`).join('')}</div><div class="duelist-selection"><div class="cpu-side-tabs${this.seats().length>2?' cpu-side-tabs-four':''}">${this.seats().map(p=>`<button data-cpu="side" data-side="${p}" class="${side===p?'active':''}" aria-pressed="${side===p}"><small>${this.seatLabel(p)}</small><strong>${esc(this.ownDecks[p]?.title||this.content.characters[this.characters[p]].name)}</strong></button>`).join('')}</div><aside class="char-details"><div class="duelist-hero" style="background-image:url('assets/${ch.background||'character-backgrounds/'+id+'.jpg'}')"><img src="assets/${ch.sprite}" alt="${esc(ch.name)}"><h2>${esc(ch.name)}</h2></div><div class="cpu-deck-select">${own?`<h3>${this.text.ownDeck||'Your deck'}</h3><p class="cpu-own-title"><strong>${esc(own.title)}</strong></p><p class="cpu-own-pilot"><small>Played by</small> ${esc(ch.name)}</p>`:''}${own?'':`<h3>Choose Deck</h3><div class="cpu-tier-tabs">${this.content.cpuDecks[id].map((record,t)=>`<button data-cpu="tier" data-tier="${t}" class="${this.tiers[side]===t?'active':''}" aria-pressed="${this.tiers[side]===t}">${esc(record.label||['Tier 1','Tier 2','Tier 3','Endless'][t]||'Deck')}</button>`).join('')}</div>`}<p>${deck.main.length} main deck cards${deck.extra.length?' · '+deck.extra.length+' Extra Deck':''}</p><button data-cpu="deck">Inspect deck</button>${own?' <button data-cpu="clear-own">Use campaign deck</button>':''}</div>${this.seatExtra(side)}</aside><p class="cpu-fair-match">${this.text.footer}</p><button class="primary cpu-start" data-cpu="start">${this.text.start}</button></div></div></section>`;
  }
  // Hooks for the Sandbox setup (sandbox-setup.js), which reuses this screen for a player-versus-CPU duel.
  get text(){return {title:'Watch CPU duel',subtitle:'Choose two opponents and their current campaign decks',footer:'8,000 LP each · No relics or curses',start:'Watch duel',testLabel:false}}
@@ -79,9 +81,9 @@ export class CPUViewer {
   document.body.append(d);this.testPicker=d;d.showModal();
  }
  async start(repeat=false,{replay=[],paused=false}={}){
-  if(!repeat){if(this.characters[0]===this.characters[1])throw Error('Choose two different opponents.');this.seed=freshSeed(this.seed);}
+  if(!repeat){if(this.characters[0]===this.characters[1]&&!this.match)throw Error('Choose two different opponents.');this.seed=freshSeed(this.seed);}
   clearTimeout(this.timer);this.engine?.destroy();this.engine=null;const generation=++this.generation;this.history=[];this.decisions=[];this.paused=true;this.state=null;this.error='';this.preview=null;
-  this.root.innerHTML='<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing CPU duel…</h2><progress></progress></section>';
+  if(!this.options?.presenter?.active(this))this.root.innerHTML='<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h2>Preparing CPU duel…</h2><progress></progress></section>';
   const resources=await loadDuelResources();
   if(generation!==this.generation)return;
   const created=await new MobileDuel([...this.content.cards,...(this.content.tokenCards||[])]).init(resources);
@@ -89,27 +91,36 @@ export class CPUViewer {
   const decks=this.testDeck?cpuMatchDecks(this.characters,this.tiers,this.content.cpuDecks,this.testDeck):this.characters.map((id,p)=>this.ownDecks?.[p]?.deck||this.content.cpuDecks[id][this.tiers[p]]);
   // Spectator matches deliberately receive no campaign passive script or modifiers.
   const main=shuffleCPUMainDecks(decks,this.seed);
-  this.state=this.engine.start(main[0],main[1],8000,8000,5,this.seed,decks[0].extra,decks[1].extra,'-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end');this.capture();
+  this.state=this.engine.start(main[0],main[1],8000,8000,5,this.seed,decks[0].extra,decks[1].extra,PASSIVES);this.capture();
   for(let i=0;i<replay.length;i++){
    this.applyDecision(replay[i]);
    if(i%25===24){await new Promise(resolve=>setTimeout(resolve,0));if(generation!==this.generation)return;}
   }
-  this.paused=paused||!!this.state.finished;this.render();this.schedule();
+  if(replay.length)this.dropCues();this.paused=paused||!!this.state.finished;this.render();this.schedule();
  }
- capture(){const events=this.engine.visuals.splice(0).filter(x=>x.kind!=='move'&&x.kind!=='draw');for(const e of events){const actor=this.content.characters[this.characters[e.player??e.card?.controller??this.state.player]].name;this.history.push(e.kind==='lp'?`${actor}: ${e.amount>0?'+'+e.amount:e.amount<0?'-'+statText(-e.amount):e.amount} LP`:e.kind==='turn'?`${actor}'s turn`:e.text||e.kind)}if(this.history.length>1500)this.history.splice(0,this.history.length-1500);}
- schedule(){clearTimeout(this.timer);if(!this.paused&&!this.state?.finished&&this.engine)this.timer=setTimeout(()=>{try{this.step()}catch(error){this.paused=true;this.error=error.message;this.render()}},this.speed);}
+ capture(){const raw=this.engine.visuals.splice(0);if(this.options?.presenter){(this.cues??=[]).push(...raw);if(this.cues.length>400)this.cues.splice(0,this.cues.length-400)}const events=raw.filter(x=>x.kind!=='move'&&x.kind!=='draw');for(const e of events){const actor=this.content.characters[this.characters[e.player??e.card?.controller??this.state.player]].name;this.history.push(e.kind==='lp'?`${actor}: ${e.amount>0?'+'+e.amount:e.amount<0?'-'+statText(-e.amount):e.amount} LP`:e.kind==='turn'?`${actor}'s turn`:e.text||e.kind)}if(this.history.length>1500)this.history.splice(0,this.history.length-1500);}
+ // Watching on the duel screen (presenter, user Dec 10): the next step waits until this one's animations have played, then
+ // the speed's pause. Without a presenter the board below is drawn as before.
+ canContinue(){return !this.paused&&!this.state?.finished&&!!this.engine}
+ schedule(){clearTimeout(this.timer);const token=this.scheduled=(this.scheduled||0)+1;if(!this.canContinue())return;
+  const go=()=>{if(token!==this.scheduled||!this.canContinue())return;this.timer=setTimeout(()=>{try{this.step()}catch(error){this.paused=true;this.error=error.message;this.render()}},this.options?.presenter?this.options?.presenter.delay(this.speed):this.speed)};
+  if(this.options?.presenter)Promise.resolve(this.presenting).then(go,go);else go();}
+ // Fast-forwarded steps (a restart, Step back) are not animated again.
+ dropCues(){this.cues=[]}
+ leavePlayback(){this.paused=true;clearTimeout(this.timer);this.scheduled=(this.scheduled||0)+1;this.options?.presenter?.leave();return this.playbackExit()}
+ playbackExit(){return this.match||this.tournament?.started?this.showTournament():this.setup()}
  async stepBack(){if(!this.decisions?.length)return;this.paused=true;clearTimeout(this.timer);const replay=this.decisions.slice(0,-1);await this.start(true,{replay,paused:true});}
  applyDecision(saved){const prompt=this.engine.pending;const actor=this.content.characters[this.characters[prompt.player]].name;
   // Re-run policy bookkeeping, but replay the exact recorded core response.
   const generated=this.engine.auto(prompt),response=structuredClone(saved??generated);this.decisions.push(structuredClone(response));this.history.push(`${actor} · prompt ${prompt.type}: ${JSON.stringify(response,(_,v)=>typeof v==='bigint'?String(v):v)}`);this.state=this.engine.respond(response);this.capture();}
- step(){if(!this.engine||this.state.finished)return;this.applyDecision();if(this.state.finished)this.paused=true;this.render();this.schedule();}
+ step(){if(!this.engine||this.state.finished)return;this.applyDecision();if(this.state.finished)this.paused=true;this.render();if(this.state.finished&&this.match)this.tournamentDuelOver();this.schedule();}
  previewMarkup(){const c=this.content.cards.find(c=>c.id===this.preview);return c?`<img src="assets/cards/${c.id}.jpg" alt="${esc(c.name)}"><h3>${esc(c.name)}</h3><div class="badges">${typeIcon(c)}${esc(c.type||'')} · ${esc(c.race||'')}${c.attribute?' · '+esc(c.attribute):''}</div>${c.data.type&1?`<div class="stats"><img class="genre-icon" src="assets/icons/level-star.png" alt="Level"> ${c.level}<br>ATK ${c.atk<0?'?':statText(c.atk)} / DEF ${c.defense<0?'?':statText(c.defense)}</div>`:''}${genreIcons(c)}<div class="card-text">${esc(displayCardText(c.desc))}</div>`:'<p>Tap any card to inspect it. Both hands and set cards are revealed to you.</p>'}
  zone(c,p,loc,seq,col,row,label=''){
   const visible=c&&(this.reveal||!!(c.position&5)),monster=loc===L.MZONE;
   return `<button class="zone ${p?'enemy':''} ${!c?'empty':''} ${monster&&c&&(c.position&12)?'defense':''}" style="grid-column:${col};grid-row:${row}" ${c&&visible?`data-cpu="inspect" data-code="${c.code}" aria-label="Inspect ${esc(this.engine.name(c.code))}"`:'disabled'}>${c?`<img src="${visible?'assets/cards/'+c.code+'.jpg':'assets/card-back.jpg'}" alt="${visible?esc(this.engine.name(c.code)):'Set card'}">`:label}${c&&visible&&!(c.position&5)?'<span class="cpu-set-badge">SET</span>':''}${visible&&monster?`<span class="power">${statText(c.attack)} / ${statText(c.defense)}</span>`:''}</button>`;
  }
  pile(p,kind,col,row){const items=this.state.players[p][kind],count=Array.isArray(items)?items.filter(Boolean).length:items,top=Array.isArray(items)?items.filter(Boolean).at(-1):null;const visible=top&&(this.reveal||top.position&5),label={deck:'Deck',extra:'Extra',grave:'Graveyard',banished:'Banished'}[kind];return `<button class="zone pile" style="grid-column:${col};grid-row:${row}" data-cpu="pile" data-player="${p}" data-kind="${kind}" aria-label="CPU ${p+1} ${label}">${count?`<img src="${visible?'assets/cards/'+top.code+'.jpg':'assets/card-back.jpg'}" alt="">`:''}<span class="count">${count||0}</span><span class="zone-name">${label}</span></button>`;}
- render(){if(!this.state)return;const s=this.state,chars=this.characters.map(i=>this.content.characters[i]),rows=[];
+ render(){if(!this.state)return;if(this.options?.presenter){this.presenting=this.options?.presenter.show(this,this.cues?.splice(0)||[]);return}const s=this.state,chars=this.characters.map(i=>this.content.characters[i]),rows=[];
   this.preview??=s.players[0].hand.find(Boolean)?.code;
   rows.push(this.pile(1,'deck',2,1),this.pile(1,'extra',8,1),this.pile(1,'grave',2,2),this.pile(1,'banished',1,2),this.zone(s.players[1].spells[5],1,L.SZONE,5,8,2,'Field'));
   for(let i=0;i<5;i++){rows.push(this.zone(s.players[1].spells[i],1,L.SZONE,i,7-i,1),this.zone(s.players[1].monsters[i],1,L.MZONE,i,7-i,2),this.zone(s.players[0].monsters[i],0,L.MZONE,i,i+3,4),this.zone(s.players[0].spells[i],0,L.SZONE,i,i+3,5))}
@@ -117,7 +128,7 @@ export class CPUViewer {
   rows.push(`<div class="phases">${[[1,'DP'],[2,'SP'],[4,'MP1'],[8,'BP'],[256,'MP2'],[512,'EP']].map(([n,t])=>`<button disabled class="${(n===8?s.phase>=8&&s.phase<256:s.phase===n)?'active':''}">${t}</button>`).join('')}</div>`);
   const hand=p=>s.players[p].hand.filter(Boolean).map(c=>`<button ${this.reveal?`data-cpu="inspect" data-code="${c.code}" aria-label="Inspect ${esc(this.engine.name(c.code))}"`:'disabled'}><img src="${this.reveal?'assets/cards/'+c.code+'.jpg':'assets/card-back.jpg'}" alt="${this.reveal?esc(this.engine.name(c.code)):'Hidden card'}"></button>`).join('');
   const status=s.finished?`${s.finished.player<2?chars[s.finished.player].name+' wins':'Tie'}`:`${chars[s.player].name}'s turn${this.paused?' · Paused':''}`;
-  this.root.innerHTML=`<div class="duel cpu-watch"><aside class="inspection"><div class="cpu-inspect-card">${this.previewMarkup()}</div><div class="cpu-playback"><div><button data-cpu="pause" ${s.finished?'disabled':''}>${this.paused?'Play':'Pause'}</button><select id="cpu-speed" aria-label="Playback speed">${[[1400,'0.5×'],[700,'1×'],[250,'3×'],[60,'10×']].map(([v,l])=>`<option value="${v}" ${v===this.speed?'selected':''}>${l}</option>`).join('')}</select></div><div><button data-cpu="back" ${this.decisions?.length?'':'disabled'}>Step back</button><button data-cpu="step" ${s.finished?'disabled':''}>Step</button></div><button data-cpu="reveal">${this.reveal?'Hide':'Reveal'} hands / sets</button><small>Inspecting pauses playback</small></div></aside><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({length:14},(_,i)=>`<i style="--x:${(i*37+7)%100}%;--y:${(i*19+3)%100}%;--delay:-${(i*1.7).toFixed(2)}s;--duration:${10+i%6}s;--mote-steps:${2*(10+i%6)}"></i>`).join('')}</div><div class="lpbar"><div class="life"><strong>${lpText(s.lp[0])}</strong><span>${esc(chars[0].name)}</span></div><div class="turn">TURN<b>${s.turn}</b></div><div class="life enemy"><span>${esc(chars[1].name)}</span><strong>${lpText(s.lp[1])}</strong></div></div><div class="field-wrap cpu-field"><div class="enemy-hand cpu-hand">${hand(1)}</div><img class="field-character" src="assets/${chars[1].sprite}" alt="CPU 2"><img class="field-character own" src="assets/${chars[0].sprite}" alt="CPU 1"><div class="mat">${rows.join('')}</div><div class="cpu-status" role="status">${esc(this.error||status)}</div></div><div class="hand cpu-hand">${hand(0)}</div><div class="duel-tools duel-tools-left"><button data-cpu="log">Log</button>${this.options.flag?'<button data-cpu="flag">Flag behaviour</button>':''}<button data-cpu="restart">Replay seed</button></div><div class="duel-tools duel-tools-right"><button data-cpu="setup">Matchup</button><button data-cpu="exit">Exit</button></div></section></div>`;
+  this.root.innerHTML=`<div class="duel cpu-watch"><aside class="inspection"><div class="cpu-inspect-card">${this.previewMarkup()}</div><div class="cpu-playback"><div><button data-cpu="pause" ${s.finished?'disabled':''}>${this.paused?'Play':'Pause'}</button><select id="cpu-speed" aria-label="Playback speed">${[[1400,'0.5×'],[700,'1×'],[400,'2×'],[250,'3×'],[60,'10×']].map(([v,l])=>`<option value="${v}" ${v===this.speed?'selected':''}>${l}</option>`).join('')}</select></div><div><button data-cpu="back" ${this.decisions?.length?'':'disabled'}>Step back</button><button data-cpu="step" ${s.finished?'disabled':''}>Step</button></div><button data-cpu="reveal">${this.reveal?'Hide':'Reveal'} hands / sets</button><small>Inspecting pauses playback</small></div></aside><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({length:14},(_,i)=>`<i style="--x:${(i*37+7)%100}%;--y:${(i*19+3)%100}%;--delay:-${(i*1.7).toFixed(2)}s;--duration:${10+i%6}s;--mote-steps:${2*(10+i%6)}"></i>`).join('')}</div><div class="lpbar"><div class="life"><strong>${lpText(s.lp[0])}</strong><span>${esc(chars[0].name)}</span></div><div class="turn">TURN<b>${s.turn}</b></div><div class="life enemy"><span>${esc(chars[1].name)}</span><strong>${lpText(s.lp[1])}</strong></div></div><div class="field-wrap cpu-field"><div class="enemy-hand cpu-hand">${hand(1)}</div><img class="field-character" src="assets/${chars[1].sprite}" alt="CPU 2"><img class="field-character own" src="assets/${chars[0].sprite}" alt="CPU 1"><div class="mat">${rows.join('')}</div><div class="cpu-status" role="status">${esc(this.error||status)}</div></div><div class="hand cpu-hand">${hand(0)}</div><div class="duel-tools duel-tools-left"><button data-cpu="log">Log</button>${this.options.flag?'<button data-cpu="flag">Flag behaviour</button>':''}<button data-cpu="restart">Replay seed</button></div><div class="duel-tools duel-tools-right"><button data-cpu="setup">Matchup</button><button data-cpu="exit">Exit</button></div></section></div>`;
   const field=[s.players[0].spells[5],s.players[1].spells[5]].find(c=>c&&(c.position&5));if(field)this.root.querySelector('.duel').style.backgroundImage=`linear-gradient(#04171988,#031017aa),url('assets/fields/${field.code}.jpg')`;
   const speed=this.root.querySelector('#cpu-speed');speed.onpointerdown=()=>clearTimeout(this.timer);speed.onblur=()=>this.schedule();speed.onchange=e=>{this.speed=Number(e.target.value);this.schedule()};
  }
@@ -136,8 +147,12 @@ export class CPUViewer {
   if(action==='tier'){this.ownDecks[this.editSide]=null;this.tiers[this.editSide]=Number(button.dataset.tier);return this.setup()}
   if(action==='deck'){const p=this.editSide,own=this.ownDecks?.[p],deck=own?.deck||this.content.cpuDecks[this.characters[p]][this.tiers[p]];return this.dialog('CPU '+(p+1)+' · '+(own?own.title:deck.label||'Deck '+(this.tiers[p]+1)),`<div class="cardgrid">${[...deck.main,...deck.extra].map(id=>`<button class="cardbtn" data-inspect="${id}"><img src="assets/cards/${id}.jpg" alt=""><span>${esc(this.content.cards.find(c=>c.id===id)?.name||id)}</span></button>`).join('')}</div>`)}
   if(action==='pile'){this.paused=true;clearTimeout(this.timer);const p=Number(button.dataset.player),kind=button.dataset.kind,cards=this.engine.query(p,{deck:L.DECK,extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind]).filter(Boolean);this.render();return this.dialog('CPU '+(p+1)+' · '+kind,`<div class="cardgrid">${cards.map(c=>`<button class="cardbtn" data-inspect="${c.code}"><img src="assets/cards/${c.code}.jpg" alt="${esc(this.engine.name(c.code))}"></button>`).join('')}</div>`)}
-  if(action==='start')return this.start();if(action==='setup')return this.setup();if(action==='restart')return this.start(true);
+  // Any playback button on a finished tournament duel keeps it on screen (Bracket goes back).
+  if(this.match&&this.state?.finished)clearTimeout(this.returnTimer);
+  if(action?.startsWith('t-')||action==='tournament'){clearTimeout(this.advanceTimer);return this.tournamentAction(action,button)}
+  if(action==='start')return this.start();if(action==='setup')return this.options?.presenter?.active(this)?this.leavePlayback():this.setup();if(action==='restart')return this.start(true);
   if(action==='pause'){this.paused=!this.paused;this.render();this.schedule()}
+  if(action==='leave')return this.leavePlayback();
   if(action==='back')return this.stepBack();
   if(action==='step'){clearTimeout(this.timer);this.paused=true;this.step()}
   if(action==='reveal'){this.reveal=!this.reveal;this.render()}
@@ -146,7 +161,70 @@ export class CPUViewer {
   if(action==='flag'){this.paused=true;clearTimeout(this.timer);this.render();return this.options.flag?.(this.engine?.replayRecord,{mode:'cpu-watch',seat:0,turn:this.state?.turn,phase:this.state?.phase,seed:this.seed})}
   if(action==='log'){this.paused=true;clearTimeout(this.timer);this.render();this.dialog('CPU duel log',`<p>Seed ${this.seed}</p><pre class="cpu-log">${esc(this.history.join('\n'))}</pre>`)}
  }
- exitToMenu(){this.destroy();return this.onExit()}
- back(){if(this.editor)return this.editor.back();return this.exitToMenu()}
- destroy(){this.testPicker?.close();this.testPicker?.remove();this.editor?.destroy();this.editor=null;this.generation++;clearTimeout(this.timer);this.engine?.destroy();this.engine=null;this.root.removeEventListener('click',this.listener,true);}
+ // Tournament mode (cpu-tournament.js, user Dec 10). The bracket is this viewer's own screen; each duel is a normal
+ // watched duel (duel screen, animations, same controls) whose Matchup button is Bracket. A finished duel goes back to
+ // the bracket by itself and the next duel starts a few seconds later unless a bracket button is used first.
+ async tournamentAction(action,button){
+  const t=this.tournament;if(t)t.fresh=null;
+  if(action==='tournament'){this.savedPick??={characters:[...this.characters],tiers:[...this.tiers],ownDecks:[...(this.ownDecks||[null,null])],category:this.category};return this.showTournament()}
+  if(action==='t-close')return this.closeTournament();
+  if(action==='t-size'){this.tournament=newTournament(Number(button.dataset.size));return this.showTournament()}
+  if(action==='t-new'){this.tournament=null;return this.showTournament()}
+  if(!t)return;
+  if(action==='t-slot'&&!t.started){t.picking=Number(button.dataset.slot);return this.showTournament()}
+  if(action==='t-tab'){t.tab=button.dataset.tab;return this.showTournament()}
+  if(action==='t-pick'&&t.picking!=null){const id=Number(button.dataset.id),tier=Number(button.dataset.tier);if(this.content.cpuDecks[id]?.[tier])t.slots[t.picking]={id,tier};t.picking=null;return this.showTournament()}
+  if(action==='t-empty'&&t.picking!=null){t.slots[t.picking]=null;t.picking=null;return this.showTournament()}
+  if(action==='t-cancel'){t.picking=null;return this.showTournament()}
+  if(action==='t-random'&&!t.started){fillRandom(t,this.content,this.ids);return this.showTournament()}
+  if(action==='t-start'&&filled(t)&&!t.started){t.started=true;return this.playMatch()}
+  if(action==='t-next')return this.playMatch();
+  if(action==='t-skip')return this.skipMatch();
+  if(action==='t-stay')return this.showTournament();
+  if(action==='t-celebrate'&&champion(t)){t.celebrate='again';return this.showTournament()}
+  if(action==='t-view'){t.celebrate=false;return this.showTournament()}
+ }
+ showTournament(busy='',{advancing=false,intro=null}={}){
+  const keep=this.root.querySelector('.t-bracket'),scroll=keep?[keep.scrollLeft,keep.scrollTop]:null,grid=this.root.querySelector('.t-picker-grid')?.scrollTop;
+  clearTimeout(this.timer);clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.engine?.destroy();this.engine=null;this.generation++;this.state=null;this.paused=true;this.match=null;this.tournamentOpen=true;this.editor?.destroy();this.editor=null;
+  this.root.innerHTML=tournamentMarkup(this.tournament,{...this.content,watchIds:this.ids},{busy,advancing,intro});
+  const tree=this.root.querySelector('.t-tree'),t=this.tournament;this.lineObserver?.disconnect();this.lineObserver=null;
+  if(tree){drawBracketLines(tree,t);this.lineObserver=new ResizeObserver(()=>{if(tree.isConnected)drawBracketLines(tree,t)});this.lineObserver.observe(tree)}
+  const bracket=this.root.querySelector('.t-bracket');if(bracket&&scroll){bracket.scrollLeft=scroll[0];bracket.scrollTop=scroll[1]}
+  const pick=this.root.querySelector('.t-picker-grid');if(pick&&grid)pick.scrollTop=grid;
+ }
+ closeTournament(){if(this.tournament)this.tournament.picking=null;const saved=this.savedPick;this.savedPick=null;if(saved){this.characters=saved.characters;this.tiers=saved.tiers;this.ownDecks=saved.ownDecks;this.category=saved.category}return this.setup()}
+ // A result: the winner moves on with an animation, and the last one opens the champion screen.
+ tournamentResult(key,side){const t=this.tournament;recordResult(t,key,side);t.note='';t.fresh={key,side};if(champion(t))t.celebrate=true}
+ async playMatch(){const t=this.tournament,n=t&&nextMatch(t);if(!n)return this.showTournament();t.note='';t.fresh=null;
+  // The VS intro plays on the bracket first.
+  this.showTournament('',{intro:n});const token=this.generation;await new Promise(r=>setTimeout(r,2300));if(token!==this.generation||!this.tournamentOpen)return;
+  this.tournamentOpen=false;this.match={...n};this.characters=[n.a.id,n.b.id];this.tiers=[n.a.tier,n.b.tier];this.ownDecks=[null,null];this.testDeck=null;
+  await this.start();}
+ tournamentDuelOver(){const m=this.match,t=this.tournament,f=this.state?.finished;if(!m||!t||!f)return;
+  if(!m.recorded){m.recorded=true;if(f.player===0||f.player===1)this.tournamentResult(m.key,f.player);else t.note='That duel was a draw, so it is played again.'}
+  const token=this.generation;
+  Promise.resolve(this.presenting).then(()=>{if(token!==this.generation)return;this.returnTimer=setTimeout(()=>{if(token!==this.generation||!this.options?.presenter?.active(this))return;this.leavePlayback();if(this.tournamentOpen&&nextMatch(t)&&!champion(t))this.advance()},3500)});
+ }
+ // After a watched duel the bracket shows for a moment, then the next duel starts.
+ advance(){const t=this.tournament;this.showTournament('',{advancing:true});const token=this.generation;this.advanceTimer=setTimeout(()=>{if(token===this.generation&&this.tournamentOpen&&t===this.tournament)this.playMatch().catch(error=>{this.showTournament();this.dialog('Tournament',`<p>${esc(error.message)}</p>`)})},5000)}
+ // Skip duel: the same CPU duel played out at once with no screen; a draw is played again with a new seed.
+ async skipMatch(){const t=this.tournament,n=t&&nextMatch(t);if(!n)return;this.showTournament('Playing the duel…');const token=this.generation;
+  const resources=await loadDuelResources();if(token!==this.generation)return;
+  for(let attempt=0;attempt<5;attempt++){
+   const e=await new MobileDuel([...this.content.cards,...(this.content.tokenCards||[])]).init(resources);
+   try{
+    if(token!==this.generation)return;
+    const decks=[n.a,n.b].map(x=>this.content.cpuDecks[x.id][x.tier]),seed=freshSeed(),main=shuffleCPUMainDecks(decks,seed);
+    let s=e.start(main[0],main[1],8000,8000,5,seed,decks[0].extra,decks[1].extra,PASSIVES);
+    for(let i=0;!s.finished&&e.pending&&i<8000;i++){s=e.respond(e.auto(e.pending));if(Array.isArray(e.visuals))e.visuals.length=0;if(i%40===39){await new Promise(r=>setTimeout(r,0));if(token!==this.generation)return}}
+    if(s.finished?.player===0||s.finished?.player===1){this.tournamentResult(n.key,s.finished.player);break}
+    t.note='That duel was a draw, so it is played again.';
+   }finally{e.destroy()}
+  }
+  if(token===this.generation)this.showTournament();
+ }
+ exitToMenu(){this.options?.presenter?.leave();this.destroy();return this.onExit()}
+ back(){if(this.editor)return this.editor.back();if(this.tournamentOpen){clearTimeout(this.advanceTimer);if(this.tournament&&this.tournament.picking!=null){this.tournament.picking=null;return this.showTournament()}return this.closeTournament()}if(this.options?.presenter?.active(this))return this.leavePlayback();return this.exitToMenu()}
+ destroy(){this.lineObserver?.disconnect();clearTimeout(this.returnTimer);clearTimeout(this.advanceTimer);this.testPicker?.close();this.testPicker?.remove();this.editor?.destroy();this.editor=null;this.generation++;clearTimeout(this.timer);this.engine?.destroy();this.engine=null;this.root.removeEventListener('click',this.listener,true);}
 }

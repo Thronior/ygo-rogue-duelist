@@ -15,6 +15,13 @@ export const DRAFT_PACKS=catalog.packs.filter(p=>p.id.startsWith('DRAFT-')).map(
 // 2026-11-15), so strong relics come up less often; fused relics are never offered.
 export const DRAFT_RELICS=draftRelics.map(r=>r.key);
 export const DRAFT_RELIC_WEIGHTS=Object.fromEntries(draftRelics.map(r=>[r.key,r.weight]));
+// Discord Dec 10 (Ekkoz): the Worker deploys before the clients, so rooms of the previous version were offered relics
+// their clients don't know (raw id on a broken picture). A relic with after:'X.Y.Z' is new since that release and is
+// offered only to rooms on a newer version; a room that sent no version gets only relics without one.
+const versionParts=v=>String(v).split(/[^\d.]/)[0].split('.').map(n=>parseInt(n,10)||0);
+export const newerVersion=(v,after)=>{if(!v)return false;const a=versionParts(v),b=versionParts(after);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0);}return false;};
+const DRAFT_RELIC_AFTER=Object.fromEntries(draftRelics.filter(r=>r.after).map(r=>[r.key,r.after]));
+export const draftRelicsFor=version=>DRAFT_RELICS.filter(k=>!DRAFT_RELIC_AFTER[k]||newerVersion(version,DRAFT_RELIC_AFTER[k]));
 // One 9-card booster: a rare-slot card, three Normal Monsters, then commons; never two cards of one name.
 export function openBooster(id,random=secureRandom){
  const pack=catalog.packs.find(p=>p.id===id);if(!pack)throw Error('Character booster unavailable.');const used=new Set(),out=[];
@@ -68,7 +75,8 @@ export function draftPool(character,random=secureRandom,loop=false,variant=0){
 // allRandom (user, 2026-11-25): both players play a randomized loadout (Copycat's Randomizer), so all three packs are
 // Random Packs. Picks are by index, so the two players still take different slots.
 // count (2026-11-26): a 2v2 room's four players pick from five of each.
-export function draftOffer(random=secureRandom,{relics=true,randomPack=false,allRandom=false,count=3}={}){
+// version: the room's game version (draftRelicsFor); undefined (tests, callers from before Dec 10) offers every relic.
+export function draftOffer(random=secureRandom,{relics=true,randomPack=false,allRandom=false,count=3,version}={}){
  const sample=(xs,n,weight=()=>1)=>{const left=[...xs],out=[];while(out.length<n&&left.length){let value=random()*left.reduce((s,x)=>s+weight(x),0),i=0;for(;i<left.length-1;i++){value-=weight(left[i]);if(value<0)break;}out.push(left.splice(i,1)[0]);}return out;};
- return {relics:relics?sample(DRAFT_RELICS,count,k=>DRAFT_RELIC_WEIGHTS[k]):[],packs:randomPack&&allRandom?Array(count).fill(RANDOM_PACK):sample(randomPack?[...DRAFT_PACKS,RANDOM_PACK]:DRAFT_PACKS,count)};
+ return {relics:relics?sample(version===undefined?DRAFT_RELICS:draftRelicsFor(version),count,k=>DRAFT_RELIC_WEIGHTS[k]):[],packs:randomPack&&allRandom?Array(count).fill(RANDOM_PACK):sample(randomPack?[...DRAFT_PACKS,RANDOM_PACK]:DRAFT_PACKS,count)};
 }

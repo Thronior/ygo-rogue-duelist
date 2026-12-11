@@ -35,7 +35,9 @@ export async function installMod({files,manifest,code,hash,size},{trusted=false}
   // An update that adds code is asked about again (DESIGN.md: safety rules).
   trusted:code.length?trusted:false,order:old?old.order:mods.length,installedAt:old?.installedAt||Date.now(),updatedAt:Date.now(),
   // "Update automatically" (mod-updates.js) stays on through updates.
-  ...(old?.autoUpdate?{autoUpdate:true}:{})};
+  ...(old?.autoUpdate?{autoUpdate:true}:{}),
+  // The player's save choice (mod-manager.js) stays through updates.
+  ...(old?.saveChoice?{saveChoice:old.saveChoice}:{})};
  await putMod(record);
  // Another version of an installed mod: its "What's new" window opens at the next start (mod-updates.js showModNews).
  if(old&&old.manifest.version!==manifest.version)try{const key='ygo-mod-news-v1',news=JSON.parse(localStorage.getItem(key)||'{}')||{};news[manifest.id]={from:news[manifest.id]?.from??old.manifest.version,to:manifest.version};localStorage.setItem(key,JSON.stringify(news))}catch{}

@@ -5,7 +5,8 @@
   replaced when that saves at least 10%. Small or palette PNGs (pixel art) use lossless WebP.
 - scripts.json and engine-data.json keep only the cards a duel can reach: every card ID in the
   game content, decks, collector and draft catalogs, campaign code, client code, and any card
-  those cards' scripts mention (plus alias art), repeated until nothing new is found.
+  those cards' scripts mention (plus alias art), repeated until nothing new is found. The rest go in
+  edopro-cards/ (extra_engine_files), which only mods with EDOPro cards load.
 - EDOPro textures that no client file references are left out.
 
 Encoded images are cached in temp/build/packaged-assets, keyed by the source bytes.
@@ -139,6 +140,40 @@ def pruned_engine_files(web):
     return pruned_scripts, pruned_data, keep
 
 
+# The cards pruned_engine_files leaves out, for mods (Discord, Dec 11: a mod's Elemental HERO cards added from EDOPro
+# by the Mod Maker had no effects in the released game; the Maker counts on the game shipping EDOPro's official script
+# for every card, which only the full android/web/scripts.json does). Their scripts and duel data go in EXTRA_BUCKETS
+# files under EXTRA_DIR, by card ID % EXTRA_BUCKETS, plus index.json listing the IDs. Only mod-loader.js reads them,
+# and only for the cards active mods add, so a game without mods loads nothing more.
+EXTRA_DIR = 'edopro-cards'
+EXTRA_BUCKETS = 64
+
+
+def extra_engine_files(web, keep=None):
+    """{relative path: bytes} of the left-out cards' scripts and data (see EXTRA_DIR)."""
+    web = Path(web)
+    scripts = json.loads((web / 'scripts.json').read_text(encoding='utf8'))
+    engine_data = json.loads((web / 'engine-data.json').read_text(encoding='utf8'))
+    if keep is None:
+        keep = duel_card_ids(web, engine_data, scripts)
+    buckets = [dict(s={}, d={}) for _ in range(EXTRA_BUCKETS)]
+    ids = set()
+    card_script = re.compile(r'c(\d+)\.lua')
+    for name, text in scripts.items():
+        m = card_script.fullmatch(name)
+        if m and int(m.group(1)) not in keep:
+            ids.add(int(m.group(1)))
+            buckets[int(m.group(1)) % EXTRA_BUCKETS]['s'][name] = text
+    for code, row in engine_data.items():
+        if int(code) not in keep:
+            ids.add(int(code))
+            buckets[int(code) % EXTRA_BUCKETS]['d'][code] = row
+    files = {f'{EXTRA_DIR}/index.json': json.dumps(dict(buckets=EXTRA_BUCKETS, ids=sorted(ids)), separators=(',', ':')).encode()}
+    for i, bucket in enumerate(buckets):
+        files[f'{EXTRA_DIR}/{i}.json'] = json.dumps(bucket, ensure_ascii=False, separators=(',', ':')).encode('utf8')
+    return files
+
+
 def unused_textures(web):
     """EDOPro textures no client page, script or stylesheet mentions by file name."""
     web = Path(web)
@@ -155,7 +190,8 @@ def packaged_files(web, files):
     drop = unused_textures(web)
     files = [(source, relative) for source, relative in files if relative.as_posix() not in drop]
     images = shrink_images(files)
-    scripts, engine_data, _ = pruned_engine_files(web)
+    scripts, engine_data, keep = pruned_engine_files(web)
     replaced = {'scripts.json': json.dumps(scripts, ensure_ascii=False).encode('utf8'),
                 'engine-data.json': json.dumps(engine_data, ensure_ascii=False).encode('utf8'), **images}
-    return [(relative, replaced.get(relative.as_posix(), source)) for source, relative in files]
+    extra = [(Path(name), data) for name, data in extra_engine_files(web, keep).items()]
+    return [(relative, replaced.get(relative.as_posix(), source)) for source, relative in files] + extra

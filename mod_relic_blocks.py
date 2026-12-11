@@ -18,6 +18,25 @@ RACE_CONST = {'Warrior': 'RACE_WARRIOR', 'Spellcaster': 'RACE_SPELLCASTER', 'Fai
 ATTRIBUTES = ['DARK', 'LIGHT', 'EARTH', 'WATER', 'FIRE', 'WIND', 'DIVINE']
 WHOSE_TEXT = {'you': 'your', 'opponent': "your opponent's", 'each': 'each'}
 
+
+# Archetypes (player question, Dec 10: "a block that affects a whole Weight/Archetype (i.e. all Harpie monsters gain XX)"):
+# a monster parameter may be "set:<name>" with a name from data/archetypes.json; the Lua checks the card's set code
+# (c:IsSetCard), as the real archetype rules do, and the text quotes the name: '"Harpie" monsters you control gain 300 ATK'.
+def archetypes():
+    import json
+    from pathlib import Path
+    try:
+        rows = json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None}
+
+
+def _monster_name(m):
+    if not m or m == 'any':
+        return None
+    return f'"{m[4:]}"' if str(m).startswith('set:') else m
+
 N = lambda lo, hi: ('number', lo, hi)
 # Parameter kinds: number (min, max), whose, side (you/opponent), monster (a Type, an Attribute or any).
 CATALOGUE = {
@@ -29,6 +48,8 @@ CATALOGUE = {
         'end_phase': dict(text="At the end of {whose} turn", params={'whose': 'whose'}),
         'summon': dict(text='When {side} {monster} monster is Summoned', params={'side': 'side', 'monster': 'monster'}),
         'tribute_summon': dict(text='When {side} monster is Tribute Summoned', params={'side': 'side'}),
+        # Normal Summons only (Tribute Summons too), not Special or Flip Summons (Dragunfire on Discord, Dec 9).
+        'normal_summon': dict(text='When {side} {monster} monster is Normal Summoned', params={'side': 'side', 'monster': 'monster'}),
         'flipped': dict(text='When {side} monster is flipped face-up', params={'side': 'side'}),
         'attack_declared': dict(text='When {side} monster declares an attack', params={'side': 'side'}),
         'battle_damage': dict(text='When {side} monster inflicts battle damage', params={'side': 'side'}),
@@ -108,6 +129,8 @@ CATALOGUE = {
         'search_deck': dict(text='add 1 random {monster} monster from your Deck to your hand', params={'monster': 'monster'}),
         'search_spell': dict(text='add 1 random Spell from your Deck to your hand', params={}),
         'search_trap': dict(text='add 1 random Trap from your Deck to your hand', params={}),
+        # The player picks the card (Dragunfire, Dec 9: "I only see options to get a random one, how can I specify?").
+        'search_deck_choose': dict(text='add 1 Level {n} or lower {monster} monster from your Deck to your hand', params={'n': N(1, 12), 'monster': 'monster'}),
         'recover_gy': dict(text='add 1 random {monster} monster from your Graveyard to your hand', params={'monster': 'monster'}),
         'revive': dict(text='Special Summon 1 random {monster} monster from your Graveyard', params={'monster': 'monster'}),
         'boost_atk': dict(text='{monster} monsters you control gain {n} ATK', params={'monster': 'monster', 'n': N(1, 10000)}),
@@ -155,7 +178,7 @@ CATALOGUE = {
         'shop_discount': dict(text='shop prices are {n}% lower', params={'n': N(1, 90)}),
         'extra_relic_slot': dict(text='shops offer {n} additional relic{s}', params={'n': N(1, 5)}),
         'duel_coins': dict(text='earn {n} additional coins after each victory', params={'n': N(1, 10000)}),
-        'interest': dict(text='after each victory, earn coins equal to {n}% of your held coins (max. 90 in all)', params={'n': N(1, 100)}),
+        'interest': dict(text='after each victory, earn coins equal to {n}% of your held coins', params={'n': N(1, 100)}),
         'victory_heal': dict(text='after each victory, gain {n} LP, up to your healing limit', params={'n': N(1, 100000)}),
         'extra_reward_card': dict(text="after each victory, add {n} additional random card{s} from your opponent's decklist to your card pool", params={'n': N(1, 5)}),
         'pack_refund': dict(text='after buying a booster pack, receive a refund of {n} coins (up to the price paid minus 1)', params={'n': N(1, 1000)}),
@@ -207,8 +230,11 @@ def _check(block, part):
             raise ValueError(f'"{block["k"]}": side must be you or opponent')
         elif kind == 'monster':
             m = block.get(key, 'any')
-            if m != 'any' and m not in RACE_CONST and m not in ATTRIBUTES:
-                raise ValueError(f'"{block["k"]}": {m} is not a Type or Attribute')
+            if str(m).startswith('set:'):
+                if m[4:] not in archetypes():
+                    raise ValueError(f'"{block["k"]}": {m[4:]} is not an archetype the game knows')
+            elif m != 'any' and m not in RACE_CONST and m not in ATTRIBUTES:
+                raise ValueError(f'"{block["k"]}": {m} is not a Type, Attribute or archetype')
     return spec
 
 
@@ -217,6 +243,8 @@ def _monster_filter(m):
         return 'true'
     if m in RACE_CONST:
         return f'c:IsRace({RACE_CONST[m]})'
+    if str(m).startswith('set:'):
+        return f'c:IsSetCard({hex(archetypes().get(m[4:], 0))})'
     return f'c:IsAttribute(ATTRIBUTE_{m})'
 
 
@@ -227,9 +255,9 @@ def _fill(text, block):
     out = out.replace('{whose}', WHOSE_TEXT.get(block.get('whose', 'you'), 'your'))
     out = out.replace('{side} draws', 'you draw' if side == 'you' else 'your opponent draws')
     out = out.replace('{side}', 'your' if side == 'you' else "your opponent's")
-    m = block.get('monster', 'any')
-    out = out.replace('{monster} monsters', 'Monsters' if m in (None, 'any') else f'{m} monsters')
-    out = out.replace(' {monster} monster', ' monster' if m in (None, 'any') else f' {m} monster')
+    m = _monster_name(block.get('monster', 'any'))
+    out = out.replace('{monster} monsters', 'Monsters' if m is None else f'{m} monsters')
+    out = out.replace(' {monster} monster', ' monster' if m is None else f' {m} monster')
     n = block.get('n')
     out = out.replace('{n}', f'{n:,}' if isinstance(n, int) else str(n)).replace('{s}', '' if n == 1 else 's')
     if n == 1:
@@ -329,6 +357,10 @@ def _action(block, me, op):
         where = 'LOCATION_GRAVE' if k == 'recover_gy' else 'LOCATION_DECK'
         kind = {'search_spell': 'c:IsType(TYPE_SPELL)', 'search_trap': 'c:IsType(TYPE_TRAP)'}.get(k, f'c:IsType(TYPE_MONSTER) and {flt}')
         return _random(where, me, f'{kind} and c:IsAbleToHand()', f'Duel.SendtoHand(sel,nil,REASON_EFFECT) Duel.ConfirmCards({op},sel)')
+    if k == 'search_deck_choose':
+        return (f'Duel.Hint(HINT_SELECTMSG,{me},HINTMSG_ATOHAND) '
+                f'local g=Duel.SelectMatchingCard({me},function(c) return c:IsType(TYPE_MONSTER) and c:IsLevelBelow({n}) and {flt} and c:IsAbleToHand() end,{me},LOCATION_DECK,0,1,1,nil) '
+                f'if #g>0 then Duel.SendtoHand(g,nil,REASON_EFFECT) Duel.ConfirmCards({op},g) end')
     if k == 'revive':
         return (f'if Duel.GetLocationCount({me},LOCATION_MZONE)>0 then '
                 + _random('LOCATION_GRAVE', me, f'c:IsType(TYPE_MONSTER) and {flt} and c:IsCanBeSpecialSummoned(e,0,{me},false,false)',
@@ -396,6 +428,9 @@ def _event_lines(when, me, op):
         flt = _monster_filter(when.get('monster'))
         return (['EVENT_SUMMON_SUCCESS', 'EVENT_SPSUMMON_SUCCESS', 'EVENT_FLIP_SUMMON_SUCCESS'],
                 f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsFaceup() and {flt} end,1,nil)')
+    if k == 'normal_summon':
+        flt = _monster_filter(when.get('monster'))
+        return ['EVENT_SUMMON_SUCCESS'], f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsFaceup() and {flt} end,1,nil)'
     if k == 'tribute_summon':
         return ['EVENT_SUMMON_SUCCESS'], f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsSummonType(SUMMON_TYPE_TRIBUTE) end,1,nil)'
     if k == 'flipped':
@@ -586,5 +621,5 @@ def catalogue():
             out[key] = dict(kind='number', min=kind[1], max=kind[2]) if isinstance(kind, tuple) else dict(kind=kind)
         return out
     return {part: [dict(key=k, text=v['text'], params=params(v)) for k, v in blocks.items()] for part, blocks in CATALOGUE.items()} | dict(
-        races=sorted(RACE_CONST), attributes=ATTRIBUTES, always=sorted(ALWAYS_ACTIONS), campaignWhens=sorted(CAMPAIGN_WHENS),
+        races=sorted(RACE_CONST), attributes=ATTRIBUTES, archetypes=sorted(archetypes(), key=str.lower), always=sorted(ALWAYS_ACTIONS), campaignWhens=sorted(CAMPAIGN_WHENS),
         campaignActions=sorted(CAMPAIGN_ACTIONS), continuousOnly=sorted(CONTINUOUS_ONLY), passive=sorted(PASSIVE_ACTIONS))
