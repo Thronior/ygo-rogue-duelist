@@ -2,6 +2,8 @@
 // to chain on chain sometimes to your custom cards (whenever possible, when a monster is summoned, when an attack is
 // declared, etc.) Allow players to choose multiple. Default would be the default chain sometimes settings"). Stored as
 // the card's "chain_ask" (a list) and "chain_ask_turn"; the game reads them in duel-presentation.js (CHAIN_MOMENTS).
+// Nothing ticked (user, Dec 11): the game asks when a monster is Summoned, an attack is declared or an effect is activated
+// (duel-presentation.js MOD_CARD_MOMENTS).
 import {el} from './form.js';
 import {icon} from './icons.js';
 
@@ -40,7 +42,7 @@ export function chainAskBox(card,rerender,changed){
  return el('section',{class:'panel chain-ask'},
   el('h4',{class:'section'},icon('event'),el('span',{text:'When "Chain sometimes" asks'})),
   el('p',{class:'hint',text:chosen.size?'On Chain sometimes the game asks about this card at any of the ticked moments (only when it can really be activated then). Chain always and No chain still work as usual.'
-   :'Nothing ticked: the game\'s own Chain sometimes rules (it asks when a monster is Summoned, an attack is declared, in answer to a chain, and at the moments the card text names). Tick one or more to choose yourself.'}),
+   :'Nothing ticked: Chain sometimes asks about this card whenever it can be activated when a monster is Summoned, when an attack is declared and when an effect is activated. Tick one or more to choose other moments.'}),
   el('div',{class:'chain-moments'},...boxes),
   el('label',{class:'row chain-turn'},el('span',{text:'Turns'}),turn));
 }
