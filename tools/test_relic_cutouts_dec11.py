@@ -7,7 +7,9 @@ from PIL import Image
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 import content,campaign
 NORI={'all_for_one_terrorking':'All for One Terrorking.png','black_chaos_rite':'Black Chaos Rite.png',
- 'blessing_of_mars':'Blessing of Mars.png','bond_of_egypt':'Bond of Egypt.png','broken_limiter':'Broken Limiter.png'}
+ 'blessing_of_mars':'Blessing of Mars.png','bond_of_egypt':'Bond of Egypt.png','broken_limiter':'Broken Limiter.png',
+ # Posted later on Dec 11 (King's Knight, Valkyrion the Magna Warrior); the user: "Yes, add both".
+ 'court_audience':'Court Audience.png','field_of_attraction':'Field of Attraction.png'}
 DEDS={'dark_lotus':'Dark Lotus.png','overkill_streak':'XxOverkillstreak420xX.png','metal_coating':'Metal Coating.png',
  'wildfire':'Wildfire.png','unstable_dna':'Unstable DNA.png','unbound_rite':'Unbound Rite.png',
  'titans_covenant':"Titan's Covenant.png",'toon_kingdom':'Toon Kingdom.png','parasite_infestation':'Parasite Infestation.png',
