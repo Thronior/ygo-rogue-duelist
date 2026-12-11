@@ -52,6 +52,7 @@ function installRandomCards(list){
  const known=new Set(content.cards.map(c=>c.id));
  for(const x of list){
   const id=x.card.id;entries.set(id,x);cardsById.set(id,x.card);keepEnglish(x.card.desc);   // never partly translated
+  if(x.card.randomized?.bootleg)keepEnglish(x.card.name);   // bootleg names stay as written in every language (Discord Dec 11)
   if(!known.has(id))content.cards.push(x.card);
   if(!drawn.has(id))cardImages.set(id,`assets/cards/${x.card.randomized.art_from}.jpg`);
  }
@@ -67,6 +68,7 @@ export function addDraftRandomCards(list){
   if(old&&old.script===x.script&&old.card.name===x.card.name)continue;
   if(drawn.has(id))URL.revokeObjectURL(cardImages.get(id));drawn.delete(id);pending.delete(id);
   entries.set(id,x);cardsById.set(id,x.card);keepEnglish(x.card.desc);
+  if(x.card.randomized?.bootleg)keepEnglish(x.card.name);   // Discord Dec 11
   if(known.has(id))content.cards[known.get(id)]=x.card;else content.cards.push(x.card);
   cardImages.set(id,`assets/cards/${x.card.randomized.art_from}.jpg`);
  }
