@@ -220,6 +220,15 @@ export function deckImportText({decks,added,got,unknown,missing},what='deck'){
 // ---- Export for EDOPro ----------------------------------------------------------------------------------------------------
 // randomizer._lua: Lua table text, keys in order, UTF-8 strings as JSON.
 const lua=v=>typeof v==='boolean'?String(v):typeof v==='number'?String(v):typeof v==='string'?JSON.stringify(v):Array.isArray(v)?'{'+v.map(lua).join(',')+'}':'{'+Object.entries(v).map(([k,x])=>`${k}=${lua(x)}`).join(',')+'}';
+// The same table over several lines, for a script players read and change (card-studio.js "Edit as Lua"): a table
+// of plain values stays on one line ({k = "draw", n = 2}), a table holding tables gets one line per entry.
+const luaSpaced=v=>v!==null&&typeof v==='object'?(Array.isArray(v)?'{'+v.map(luaSpaced).join(', ')+'}':'{'+Object.entries(v).map(([k,x])=>`${k} = ${luaSpaced(x)}`).join(', ')+'}'):lua(v);
+const flat=v=>v===null||typeof v!=='object'||Object.values(v).every(x=>x===null||typeof x!=='object');
+function luaReadable(v,pad=''){
+ if(flat(v))return luaSpaced(v);
+ const inner=pad+'    ',items=Array.isArray(v)?v.map(x=>inner+luaReadable(x,inner)):Object.entries(v).map(([k,x])=>`${inner}${k} = ${luaReadable(x,inner)}`);
+ return '{\n'+items.join(',\n')+'\n'+pad+'}';
+}
 const CATS=['conds','costs','acts','limits','others'];
 const SPELL_SLOTS={Normal:'s_normal','Quick-Play':'s_quick',Continuous:'s_cont',Equip:'s_equip',Field:'s_field',Ritual:'s_ritual'};
 const TRAP_SLOTS={Normal:'t_normal',Continuous:'t_cont',Counter:'t_counter'};
@@ -241,6 +250,32 @@ const ritualLevel=id=>{const m=(file('cards/cards.json').add||[]).find(c=>Number
  const g=game.cards.find(r=>Number(r[0])===Number(id));return Number(g?.[5])||0};
 const frameOf=c=>c.frame||(/Fusion/.test(c.type||'')&&c.materials?.length?'fusion':/Ritual/.test(c.type||'')&&c.type!=='Spell Card'?'ritual':'');
 export function blockScript(card){
+ return `--${card.name} (made from blocks in the YGO Rogue Duelist Mod Maker)\nif not Randomizer then Duel.LoadScript("randomizer.lua") end\nlocal s,id=GetID()\ns.rand=${lua(blockRand(card))}\nfunction s.initial_effect(c) Randomizer.BuildReal(c,s,id) end\n`;
+}
+// A card made from blocks as a Lua script to edit (user, Dec 12: "allow players to edit the lua of a card's effect
+// even if that effect was built with blocks"). It does exactly what the blocks did: the game's block helper builds the
+// effects from s.rand. Players change the values or add effects of their own after Randomizer.BuildReal.
+export function editableBlockScript(card){
+ return `-- ${card.name||'My card'}
+-- Made from Mod Maker blocks. This script does what the blocks did, and you can change it.
+-- s.rand lists the effects the way the game's block helper (randomizer.lua) reads them. Each effect has
+-- conds (timings and conditions), costs, acts (actions), limits and others; each block is
+-- {k = "<block key>", <its settings>}. Add effects of your own in s.initial_effect, after
+-- Randomizer.BuildReal. How to write them: Guide > "Writing Lua card scripts".
+if not Randomizer then
+    Duel.LoadScript("randomizer.lua")
+end
+
+local s, id = GetID()
+s.rand = ${luaReadable(blockRand(card))}
+
+function s.initial_effect(card)
+    Randomizer.BuildReal(card, s, id)
+    -- Your own effects go here.
+end
+`;
+}
+function blockRand(card){
  const effects=splitAlwaysOn((card.effects||[]).map(e=>({kind:e.kind||'activated',...Object.fromEntries(CATS.map(k=>[k,(e[k]||[]).filter(b=>b&&b.k)]))}))).map(bandActs);
  const rand={slot:slotOf(card),frame:frameOf(card),effects:effects.map(e=>{
   const ne=Object.fromEntries(CATS.map(k=>[k,(e[k]||[]).map(p=>({...p}))]));
@@ -256,7 +291,7 @@ export function blockScript(card){
  if(card.materials?.length&&rand.frame==='fusion')rand.mats=card.materials.map(({text,...m})=>m.k==='race'?{k:'race',v:RACES[m.v]??m.v}:m.k==='attr'?{k:'attr',v:ATTRIBUTES[m.v]??m.v}:m.k==='code'?{k:'code',v:Number(m.v)}:m).filter(m=>m.k!=='code'||m.v);
  if(card.type==='Spell Card'&&card.ritual_for){rand.ritual_for=Number(card.ritual_for);rand.ritual_level=ritualLevel(card.ritual_for)}
  if(card.monster_kind==='union'&&card.union)rand.kind='union',rand.union={race:RACES[card.union.race],n:card.union.n};
- return `--${card.name} (made from blocks in the YGO Rogue Duelist Mod Maker)\nif not Randomizer then Duel.LoadScript("randomizer.lua") end\nlocal s,id=GetID()\ns.rand=${lua(rand)}\nfunction s.initial_effect(c) Randomizer.BuildReal(c,s,id) end\n`;
+ return rand;
 }
 // A mod card's EDOPro row (the same numbers the game gives it, mod-merge.js normalizeCard).
 function cdbRow(c){
@@ -364,6 +399,10 @@ export async function importCustomCards(files){
    await addAsset(`cards/art/${id}.${png?'png':'jpg'}`,new Blob([v],{type:png?'image/png':'image/jpeg'}));pics++}
   else if((m=/^c(\d+)\.lua$/i.exec(base))){const id=target(m[1]);if(id==null)continue;project.text[`cards/scripts/c${id}.lua`]=text(v);scripts++}
  }
+ // A real card that got a new ID lost its official script (the game finds those by the old ID): copy it in under the
+ // new one, so the card keeps its effect and its Lua can be edited in the card's Lua box. Scripts start with GetID().
+ for(const [old,id] of moved){const path=`cards/scripts/c${id}.lua`;if(project.text[path]||!isRealCard(old))continue;
+  const official=await officialScript(old);if(official){project.text[path]=official;scripts++}}
  await storeAllCardImages();saveSoon();
  return {added,replaced,pics,scripts,moved:moved.size,problems,jsonFiles:[...all.keys()].filter(k=>/\.json$/i.test(k)).length};
 }

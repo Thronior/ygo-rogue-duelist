@@ -12,7 +12,7 @@ import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
 import {chainAskBox} from './chain-ask.js';
 import {groupRows,folderOf,folderField,syncFolders} from './folders.js';
-import {edoproButtons,fetchCardPicture,isRealCard,edoproPictureURL,officialScript} from './edopro.js';
+import {edoproButtons,fetchCardPicture,isRealCard,edoproPictureURL,officialScript,editableBlockScript} from './edopro.js';
 
 let selected=null;               // {kind: 'add', index} or {kind: 'change', id}
 const luaChosen=new WeakSet();   // cards switched to "Lua script" before a script was written
@@ -428,8 +428,15 @@ function effectBox(card,rerender){
   if(next===mode)return;
   if(next==='lua'){
    if(!id){toast('Give the card an ID first.',{level:'error'});return}
-   if(card.effects?.length){const ok=await ask({title:'Use a Lua script instead?',icon:'code',text:'The card\'s effect will be its Lua script only. Its blocks are removed (you can undo).',buttons:[{label:'Use a Lua script',value:true,kind:'primary'},{label:'Keep the blocks',value:false}]});if(!ok)return;
-    const old=card.effects;delete card.effects;toast('Removed the blocks.',{action:{label:'Undo',icon:'undo',run:()=>{card.effects=old;luaChosen.delete(card);if(project.text[script]===LUA_TEMPLATE(id,card.name))delete project.text[script];changed();rerender()}}})}
+   // Blocks become the Lua script that does the same (user, Dec 12: "allow players to edit the lua of a card's
+   // effect even if that effect was built with blocks"). The card keeps the text the blocks wrote, since the game
+   // only writes text for cards that still have blocks.
+   if(card.effects?.length){const ok=await ask({title:'Edit the effect as Lua?',icon:'code',text:'The blocks become a Lua script that does exactly the same, which you can then change or add to. The card keeps its text (you can undo).',buttons:[{label:'Turn the blocks into Lua',value:true,kind:'primary'},{label:'Keep the blocks',value:false}]});if(!ok)return;
+    const old={effects:card.effects,desc:card.desc,script:project.text[script]};
+    if(!card.desc?.trim())card.desc=cardText(card);
+    project.text[script]=editableBlockScript(card);delete card.effects;
+    toast('The blocks are now a Lua script.',{level:'ok',action:{label:'Undo',icon:'undo',run:()=>{card.effects=old.effects;if(old.desc===undefined)delete card.desc;else card.desc=old.desc;
+     if(old.script===undefined)delete project.text[script];else project.text[script]=old.script;luaChosen.delete(card);changed();rerender()}}})}
    luaChosen.add(card);project.text[script]??=LUA_TEMPLATE(id,card.name);
   }else{
    if(hasScript&&project.text[script].trim()&&project.text[script]!==LUA_TEMPLATE(id,card.name)){const ok=await ask({title:'Use blocks instead?',icon:'blocks',text:`The Lua script ${script} is deleted (you can undo).`,buttons:[{label:'Use blocks',value:true,kind:'primary'},{label:'Keep the script',value:false}]});if(!ok)return;
@@ -445,13 +452,25 @@ function effectBox(card,rerender){
  if(card.type==='Normal Monster'){box.append(el('p',{class:'hint',text:'A Normal Monster has no effect: its text is flavour text.'}));return box}
  if(mode==='blocks'){
   const text=effectText(card.effects,card);
-  box.append(el('div',{class:'effect-preview'+(text?'':' empty'),text:text||'No effect yet.'}),
+  // A real card imported without a script (a YGOPRODeck JSON) runs its official EDOPro script in the game.
+  const official=!card.effects?.length&&isRealCard(id);
+  box.append(el('div',{class:'effect-preview'+(text?'':' empty'),text:text||(official?'Its official EDOPro script (load it below to see or change it).':'No effect yet.')}),
    el('div',{class:'row wrap'},
-    el('button',{type:'button',class:'primary',onclick:()=>openBlocks('card',card,effects=>{if(effects.length)card.effects=effects;else delete card.effects;changed();rerender()})},icon('blocks'),el('span',{text:card.effects?.length?'Edit the blocks…':'Build the effect from blocks…'}))),
+    el('button',{type:'button',class:'primary',onclick:()=>openBlocks('card',card,effects=>{if(effects.length)card.effects=effects;else delete card.effects;changed();rerender()})},icon('blocks'),el('span',{text:card.effects?.length?'Edit the blocks…':'Build the effect from blocks…'})),
+    card.effects?.length?el('button',{type:'button',title:'Turn the blocks into the Lua script that does the same, to change it by hand',onclick:()=>choose('lua')},icon('code'),el('span',{text:'Edit as Lua…'})):null,
+    official?el('button',{type:'button',title:'Load the card\'s official EDOPro script into the Lua editor',onclick:()=>editOfficial(card,rerender)},icon('code'),el('span',{text:'Edit its Lua…'})):null),
    startFrom(card,rerender),
    el('small',{class:'hint',text:'Leave the card text empty and the game writes it from the blocks, in every language.'}));
  }else box.append(luaHelp(script,id,card.name,rerender,'An EDOPro card script: the whole effect is this one file; paste it or open a .lua file.'),codeEditor(script,{template:LUA_TEMPLATE(id,card.name)}));
  return box;
+}
+// An imported real card's official script copied into the mod, to edit it in the Lua box (user, Dec 12: "if players
+// import cards with lua script allow them to directly edit the lua of the imported cards in the editor").
+async function editOfficial(card,rerender){
+ const text=await officialScript(card.id);
+ if(!text){toast('Its official script could not be loaded (no internet, or EDOPro has no script for this ID).',{level:'error'});return}
+ const script=scriptPath(card.id);project.text[script]=text;changed();rerender();
+ toast('Loaded its official script. Changes you make here replace it in your mod.',{level:'ok',action:{label:'Undo',icon:'undo',run:()=>{delete project.text[script];changed();rerender()}}});
 }
 function startFrom(card,rerender){
  const input=el('input',{type:'text',list:'dl-cards',placeholder:'Start from a game card: name or ID','aria-label':'Start from a game card'});
