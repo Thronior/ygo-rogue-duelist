@@ -315,7 +315,9 @@ Duel.RegisterEffect(dice,0) end'''
  e:SetCondition(function() return not asked end)
  e:SetOperation(function(e) asked=true e:Reset()
   --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_RACE) local race=Duel.AnnounceRace(0,1,{unstable_races()})
-  --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_ATTRIBUTE) local attr=Duel.AnnounceAttribute(0,1,ATTRIBUTE_ALL&~ATTRIBUTE_DIVINE)
+  -- DIVINE is offered too (Discord Dec 11, Qetali; user: "will add to the list of options"): a pick that makes the
+  -- opponent's monsters a target for no Attribute card.
+  --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_ATTRIBUTE) local attr=Duel.AnnounceAttribute(0,1,ATTRIBUTE_ALL)
   for _,row in ipairs({{{{EFFECT_CHANGE_RACE,race}},{{EFFECT_CHANGE_ATTRIBUTE,attr}}}}) do
    local x=Effect.GlobalEffect() x:SetType(EFFECT_TYPE_FIELD) x:SetCode(row[1]) x:SetTargetRange(0,LOCATION_ALL)
    x:SetTarget(function(e,c) return c:IsMonster() end) x:SetValue(row[2]) Duel.RegisterEffect(x,0) end end)

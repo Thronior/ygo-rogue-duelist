@@ -10,12 +10,12 @@ const script=execFileSync(python,['-B','-c',`import sys;sys.path.insert(0,'.');i
 print(passives.script({'curses':[],'artifacts':['genetic_override'],'challenge_level':0,'character':0}))`],{cwd:root,encoding:'utf8',maxBuffer:1<<26});
 const e=await new MobileDuel([...meta.cards,...meta.tokenCards]).init([data,json('android/web/scripts.json')]);
 const mine=p=>e.query(p,L.MZONE).filter(Boolean);
-const fill=n=>Array(40).fill(id(n)),asked=[];
+const fill=n=>Array(40).fill(id(n)),asked=[];let offered=0n;
 e.start(fill('Mystical Elf'),fill('Celtic Guardian'),8000,8000,5,5,[],[],script);let summoned=-1;
 for(let i=0;i<3000&&e.pending&&!e.finished&&e.turn<=1;i++){
  const m=e.pending;
  if(m.player===0&&m.type===M.ANNOUNCE_RACE){asked.push(['race',m.relic]);e.respond({type:R.ANNOUNCE_RACE,races:[0x2000n]});continue}
- if(m.player===0&&m.type===M.ANNOUNCE_ATTRIB){asked.push(['attribute',m.relic]);e.respond({type:R.ANNOUNCE_ATTRIB,attributes:[0x4]});continue}
+ if(m.player===0&&m.type===M.ANNOUNCE_ATTRIB){asked.push(['attribute',m.relic]);offered=BigInt(m.available??0);e.respond({type:R.ANNOUNCE_ATTRIB,attributes:[0x4]});continue}
  if(m.type===M.SELECT_IDLECMD&&m.player===0){
   if(summoned!==e.turn&&m.summons.length){summoned=e.turn;e.respond({type:R.SELECT_IDLECMD,action:I.SELECT_SUMMON,index:0});continue}
   e.respond({type:R.SELECT_IDLECMD,action:I.TO_EP,index:null});continue;
@@ -25,6 +25,8 @@ for(let i=0;i<3000&&e.pending&&!e.finished&&e.turn<=1;i++){
 assert.deepEqual(e.errors,[],'no script errors');
 assert.deepEqual(asked.map(a=>a[0]),['race','attribute'],'one Type, then one Attribute, asked once');
 assert.ok(asked.every(a=>a[1]==='genetic_override'),'the prompts name the relic (the last pick is remembered as for Unstable DNA): '+JSON.stringify(asked));
+// Discord Dec 11 (Qetali): DIVINE is one of the Attributes you can pick for the opponent's monsters.
+assert.equal(offered&0x7fn,0x7fn,'every Attribute is offered, DIVINE included: 0x'+offered.toString(16));
 const elf=mine(0).find(c=>c.code===id('Mystical Elf'));assert.ok(elf,'your monster is out');
 assert.equal(Number(elf.race)&0x3ffffff,0x3ffffff,'your monster has every Type');assert.equal(elf.attribute&0x3f,0x3f,'and every Attribute');
 const count=mine(0).length+mine(1).length;assert.equal(elf.attack,800+300*count,`+300 ATK for each of the ${count} monsters on the field`);
