@@ -189,6 +189,9 @@ export function check(game){
  // Every pack a card, duelist or loadout names must exist (a pack removed or renamed by hand).
  const allPacks=new Set([...packIds,...(packs.add||[]).map(p=>p.id)]);
  for(const c of cards.add||[])for(const x of c.packs||[]){const id=x?.pack??x;if(id&&!allPacks.has(id))err(`Card ${c.id} (${c.name||'?'}) is put in pack ${id}, which is not a pack.`)}
+ // A new duelist with no Character pack takes the first pack its starting packs name (mod_hooks._add_character); one whose
+ // starting packs only say "the duelist's character pack" has none (Discord, Dec 11: an alternate Grandpa).
+ for(const c of (project.files['characters.json']||{}).add||[])if(!c.pack&&!(c.starting_packs||[]).some(p=>p&&p!=='character'))err(`${c.name||c.key||'A new duelist'}: pick a Character pack. Its starting packs open "the duelist's character pack", and it has none (or name the packs in Starting packs).`);
  for(const c of [...((project.files['characters.json']||{}).add||[]),...((project.files['opponents.json']||{}).add||[])]){
   if(c.pack&&!allPacks.has(c.pack))err(`${c.name||c.key}: its character pack ${c.pack} is not a pack.`);
   for(const lo of [c,...(c.loadouts||[])])for(const id of lo.starting_packs||[])if(id&&!allPacks.has(id)&&id!=='character')err(`${c.name||c.key}: starting pack ${id} is not a pack.`);
