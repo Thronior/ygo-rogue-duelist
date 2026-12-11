@@ -16,6 +16,7 @@ import randomizer as R
 
 R.DEAL_MODE = False  # the gate forces blocks onto rolled cards
 
+# Card slot -> (kind, frame or sub-type) asked of R.make_card to roll a card of that slot.
 SHAPE = {
     'm_main': ('monster', 'effect'),
     'm_fusion': ('monster', 'fusion'),
@@ -30,6 +31,7 @@ SHAPE = {
     't_cont': ('trap', 'Continuous'),
     't_counter': ('trap', 'Counter'),
 }
+# Text with a gap: a leftover brace, None or nan, doubled punctuation or a double space.
 BADTEXT = re.compile(r'\{|\}|\bNone\b|\bnan\b|\.\.|\.,|  ')
 # A whole effect, not a piece: starts like a card sentence, or with its own trigger in lower case ("when this card inflicts
 # Battle Damage, ..."; Nov 19). A lower-case "during ..." is a delayed step and reads fine after "then".
@@ -37,6 +39,8 @@ SENTENCE = re.compile(r'^(Once|When|If|During|While|At|Each|You cannot|This card
 
 
 def make(out, per):
+    """Rolls up to `per` card sets for each template block (its weight raised so it gets picked), writes them to `out`
+    and returns {block: {cards, errors, bad_text}}."""
     cat_of = {k: c for c, t in R.CATEGORIES.items() for k in t}
     keys = [k for c, t in R.CATEGORIES.items() for k, m in t.items() if m.get('templates')]
     rng = random.Random(11)
@@ -83,6 +87,8 @@ def make(out, per):
 
 
 def score(out, gate):
+    """(blocks to turn off with the reason, stalled duels, engine report) from the gate and the engine's
+    <out>.engine.json."""
     cat_of = {k: c for c, t in R.CATEGORIES.items() for k in t}
     cards = json.loads(out.read_text(encoding='utf8'))['cards']
     report = json.loads(out.with_suffix('.engine.json').read_text(encoding='utf8'))
@@ -128,6 +134,7 @@ def score(out, gate):
 
 
 def main():
+    """Command line (see the module docstring); also writes gate-off.json to the output folder."""
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'temp/randomizer-gate'
     out_dir.mkdir(parents=True, exist_ok=True)
     per = int(sys.argv[2]) if len(sys.argv) > 2 else 4

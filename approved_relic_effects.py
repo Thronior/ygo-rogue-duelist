@@ -930,7 +930,10 @@ def summon_proc(
  c:RegisterEffect(e){finish} end'''
 
 
-# Guardian's Call: each Guardian and the Equip Spell its name is listed on.
+# Guardian's Call: each Guardian and the Equip Spell its name is listed on. Pairs, in order: Guardian Baou /
+# Wicked-Breaking Flamberge - Baou, Guardian Ceal / Shooting Star Bow - Ceal, Guardian Elma / Butterfly Dagger - Elma,
+# Guardian Grarl / Gravity Axe - Grarl, Guardian Kay'est / Rod of Silence - Kay'est, Guardian Tryce / Twin Swords of
+# Flashing Light - Tryce. No comments inside the dict: android/test_relic_usable_glow_dec8.mjs reads it as text.
 GUARDIAN_EQUIPS = {
     73544866: 68427465,
     10755153: 95638658,
@@ -1079,7 +1082,9 @@ Duel.RegisterEffect(d,0) end'''
 # text, or their script lists it (Card.ListsCode, as Union Buster reads Union cards). tools/test_relics_nov15.py-style checks
 # against the card list are in android/test_pride_soul_nov21.mjs.
 BLUE_EYES_SET = '0xdd'
+# Blue-Eyes Shining Dragon, Blue-Eyes Toon Dragon, Blue-Eyes Ultimate Dragon, Blue-Eyes White Dragon.
 BLUE_EYES = (53347303, 53183600, 23995346, 89631139)
+# Burst Stream of Destruction, Blue-Eyes Ultimate Dragon, Kaibaman, Paladin of White Dragon.
 BLUE_EYES_MENTIONS = (17655904, 23995346, 34627841, 73398797)
 
 
@@ -1129,6 +1134,8 @@ Duel.RegisterEffect(d,0) end'''
 
 
 def spirit_tribute(once):
+    """Lua for a second Tribute Summon procedure for Spirit monsters in your hand: the Tributes are monsters banished from
+    your GY instead (Spiritual Retribution). `once`: usable once per Duel; otherwise no limit."""
     # Its value carries TRIBUTE_PROC_MARK (0x800000, hidden from every summon type a card reads): it Tributes no monsters, so
     # Tribute Payment's base curse leaves it usable (the amplified curse still stops it, as a Tribute Summon).
     script = '''do local used=false local function gy(c) return c:IsMonster() and c:IsAbleToRemoveAsCost() end

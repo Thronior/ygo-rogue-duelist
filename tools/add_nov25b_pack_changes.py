@@ -18,11 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 FISSURE, TRAP_HOLE, DUST_TORNADO, SAKURETSU = 66788016, 4206964, 60082869, 56120475
 MST, MIRROR_FORCE = 5318639, 44095762
 UMI, BUGROTH_MK3 = 22702055, 64342551
+# Pack id -> pool ('common'/'rare') -> card ids to add; REMOVE: pack id -> card ids to take out.
 ADD = {'DRAFT-JOEY-WHEELER': {'common': (FISSURE, TRAP_HOLE, DUST_TORNADO, SAKURETSU), 'rare': (MST, MIRROR_FORCE)}}
 REMOVE = {'DRAFT-BANDIT-KEITH': (UMI, BUGROTH_MK3)}
 
 
 def main():
+    """Applies ADD and REMOVE to data/packs.json."""
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
     for pack in packs:

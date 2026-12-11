@@ -19,6 +19,7 @@ export const DEV_TOOLS = false;
 // Settings then show a Debug section with Infinite money. While it is on nothing is paid and no earning counts toward
 // lifetime; the save keeps debugUsed for good, so it never reports its earnings for the Solid Gold sleeve.
 let debugAllowed = DEV_TOOLS;
+// Turns the debug money option on or off (always on with DEV_TOOLS); returns whether it is now allowed.
 export const allowDebug = on => {
   debugAllowed = DEV_TOOLS || !!on;
   return debugAllowed;
@@ -26,6 +27,7 @@ export const allowDebug = on => {
 export const debugOn = () => debugAllowed;
 // The Solid Gold card sleeve (data/card-sleeves.json, rule shadow_betting): 100T earned across every run (lifetime).
 export const SLEEVE_LIFETIME = 1e14;
+// Lifetime earnings that count toward the Solid Gold sleeve: none once debug or infinite money was used.
 export const sleeveLifetime = s => (s.debugUsed || s.settings?.infinite ? 0 : s.lifetime || 0);
 
 // The league each board slot plays in. Slot 2 is "The Big Leagues" by request.
@@ -41,6 +43,7 @@ export const BRACKET_NAMES = [
   'Shadow Games',
   'Millennium Cup'
 ];
+// Bracket b's name (b counts from 1).
 export const bracketName = b => BRACKET_NAMES[b - 1] || 'Bracket ' + b;
 export const LEAGUES = [
   'Free Table',
@@ -55,12 +58,15 @@ export const LEAGUES = [
 ];
 // A board's level sets its stakes: board k before brackets, slot k + 2 per extra bracket after.
 export const slotLevel = (slot, bracket = 0) => slot + (bracket > 1 ? 2 * (bracket - 1) : 0);
+// The stake scale of a board level: 1, 10, 100 ...
 export const levelScale = level => 10 ** (level - 1);
 // Board 1: bet 1, win 5. Board k after that: bet 10^(k-1), win 10^k.
 export const boardStake = level => (level <= 1 ? 1 : 10 ** (level - 1));
 export const boardPayout = level => (level <= 1 ? 5 : 10 ** level);
 export const BOARD_RATIO = 25;
+// The price to open board k: 100 for board 2, BOARD_RATIO times more for each board after it.
 export const boardOpenerCost = k => 100 * BOARD_RATIO ** (k - 2);
+// The price of bracket b: board 9's opener, 1,000 times more for each bracket after the first.
 export const bracketOpenerCost = b => boardOpenerCost(9) * 1000 ** (b - 1);
 
 // Shop items. kind: 'simple' prices grow slowly; 'drastic' ones (they lift every board) grow steeply;
@@ -74,13 +80,16 @@ export const bracketOpenerCost = b => boardOpenerCost(9) * 1000 ** (b - 1);
 //   the one before, so each new board takes about 2.5× longer to pay back than the last (Cookie Clicker's buildings).
 // - An item's income per level grows with its first price to the power 0.75 (Cookie Clicker: ~12× price for ~6× income).
 export const GROWTH = 1.15;
+// The total reward of l levels when each level is worth GROWTH times the one before (1, 2.15, 3.47 ...).
 export const levelValue = l => (l > 0 ? (GROWTH ** l - 1) / (GROWTH - 1) : 0);
 const EXP_ITEM = /^(fee_|char_|calls\d$|flawless$|longgame$|blitz$|deckout$|special$|purse$)/;
 export const ITEM_GROWTH = 1.15; // every income item's own price growth (× GROWTH for its rising reward)
 // Global multipliers are priced like Cookie Clicker's upgrades: each step costs far more than the last.
 // The tier bonuses (+% on everything a tier wins) ×5 per level; High Roller (×2 everything) ×1,000 per level.
 const TIER_GROWTH = 5; // ×5 per level: a % on everything is a global multiplier (playtest: at ×2.3 it brought ~60% of late income)
+// Items whose reward grows by GROWTH per level; itemCost raises their price growth by the same factor.
 export const growsExp = id => EXP_ITEM.test(id);
+// Duel Speed at level l: 1x plus 0.1x per level.
 export function speedAt(l) {
   return Math.round((1 + 0.1 * l) * 10) / 10;
 }
@@ -89,7 +98,10 @@ export function speedAt(l) {
 export function autoSeconds(l) {
   return Math.max(0.5, Math.round(10 * 0.85 ** (l - 1) * 10) / 10);
 }
+// The base price of set k's items: 1/20 of the opener of board k + 1 (5 for board 1).
 const setBase = k => (k <= 1 ? 5 : boardOpenerCost(k + 1) / 20);
+// One shop item: base price from its set times `factor`, price growth per level and kind ('simple', 'drastic',
+// 'opener'); `extra` adds max, text, show and the like.
 const I = (id, set, name, icon, factor, growth, kind, extra = {}) => ({
   id,
   set,
@@ -101,6 +113,7 @@ const I = (id, set, name, icon, factor, growth, kind, extra = {}) => ({
   max: Infinity,
   ...extra
 });
+// The level of item id owned in save s.
 const lvl = (s, id) => s.items?.[id] || 0;
 const lv = (s, id) => levelValue(lvl(s, id)); // a level count as reward strength
 // Lucky Calls is the very first purchase: it costs 1.
@@ -167,6 +180,7 @@ export const ITEMS = [
   I('cheer_cheat', 1, 'Sleight of Hand', 0, 20000, 1000, 'simple', {
     max: 10,
     text: l => {
+      // Sleight of Hand at level k: 1 in (11 - k) cheat icons taps itself.
       const f = k => 11 - Math.min(10, k),
         next = f(l + 1) <= 1 ? 'Every cheat icon taps itself' : `1 in ${f(l + 1)} cheat icons taps itself`,
         now = !l ? 'none' : f(l) <= 1 ? 'every icon' : `1 in ${f(l)}`;
@@ -468,6 +482,7 @@ export const TAB_ROWS = [
   ['Payouts', 'Card Fees', 'CPU Tiers', 'Cheer'],
   ['Characters', 'Automation', 'Expansion']
 ];
+// The shop tab an item id belongs to (CATEGORIES), else 'Other'.
 export const categoryOf = id => CATEGORIES.find(([, re]) => re.test(id))?.[0] || 'Other';
 for (const it of ITEMS) it.art = /^calls\d$/.test(it.id) ? CALL_ART[Number(it.id.slice(5)) - 1] : ART[it.id];
 // Exact tooltip text: what one level does, what you have now, what the next level gives.
@@ -586,10 +601,13 @@ export const TIER_WIN = {
   Endless: 0.65,
   'World Championship': 0.67
 };
+// The payout boost for a character whose decks have these tier labels (an unknown tier counts as 50%).
 export const winBoost = labels => {
   const r = labels?.length ? labels.reduce((a, l) => a + (TIER_WIN[l] ?? 0.5), 0) / labels.length : 0.5;
   return Math.min(3, Math.max(1, 0.5 / r));
 };
+// Adds one "<name> Wins" item per character and one shared item for every Ultimate Collector.
+// list: [{ id, name, rank, sprite, labels, uc }].
 export function registerCharacters(list) {
   charOrder = null;
   const uc = list.filter(c => c.uc),
@@ -626,6 +644,7 @@ export function registerCharacters(list) {
     );
   }
 }
+// The price of level `level` + 1 of item id before the Haggler discount (see price).
 export function itemCost(id, level) {
   const it = ITEM[id];
   // Duel Speed: the first five levels are cheap (the 5th costs 50), then its ×1.8 climb continues from there.
@@ -642,6 +661,7 @@ export const START_COINS = 5;
 // First-time guide (Discord 2026-11-26, Nori: a pointing-hand helper like the main game's): 0 point at a duelist,
 // 1 point at an affordable upgrade, 2 done.
 export const GUIDE_DONE = 2;
+// A fresh save (a new game, and the base of a reset or a regress). The field names are save data.
 export function newState() {
   return {
     v: 1,
@@ -674,6 +694,7 @@ export function newState() {
   };
 }
 const num = (x, d = 0) => (Number.isFinite(Number(x)) ? Number(x) : d);
+// Rebuilds a save from untrusted JSON: every field checked, clamped or defaulted; unknown fields dropped.
 export function sanitize(raw) {
   const s = newState();
   if (!raw || typeof raw !== 'object') return s;
@@ -802,7 +823,9 @@ export function sanitize(raw) {
   if (raw.pendingRun) return startRun(s); // left mid-regress: the new run starts now
   return s;
 }
+// True with infinite (debug) money or enough coins.
 export const canAfford = (s, cost) => s.settings.infinite || s.coins >= cost;
+// Pays `cost` (nothing is taken with infinite money, but s.spent still counts it); false when it cannot be afforded.
 export function spend(s, cost) {
   if (!canAfford(s, cost)) return false;
   if (!s.settings.infinite) s.coins -= cost;
@@ -817,6 +840,7 @@ export const ROSTER_TIERS = ['Tier 1', 'Tier 2', 'Tier 3', 'Endless'];
 export const ROSTER_SHORT = { 'Tier 1': 'T1', 'Tier 2': 'T2', 'Tier 3': 'T3', Endless: 'Endless' };
 export const SLOTS_AFTER = 5;
 const SLOT_BASE = { 'Tier 1': 1e7, 'Tier 2': 1e9, 'Tier 3': 1e11, Endless: 1e13 };
+// The character ids in tier t of the roster.
 export const rosterOf = (s, t) => s.roster?.[t] || [];
 // Character upgrades only touch the deck of the tier they joined your roster in (user, 2026-11-29): a seat is upgraded when
 // its tier label is a roster tier that holds this character.
@@ -826,21 +850,29 @@ export const upgraded = (s, id, label) =>
   (CHAR_ITEM[id] === 'char_uc'
     ? rosterOf(s, label).some(x => CHAR_ITEM[x] === 'char_uc')
     : rosterOf(s, label).includes(Number(id))); // Ultimate Collectors share one item
+// The roster tier that holds character id, or null.
 export const rosterTierOf = (s, id) => ROSTER_TIERS.find(t => rosterOf(s, t).includes(Number(id))) || null;
 export const inRoster = (s, id) => ROSTER_TIERS.some(t => rosterOf(s, t).includes(Number(id)));
+// True when a roster character is paid through shop item itemId (every Ultimate Collector shares 'char_uc').
 const itemInRoster = (s, itemId) =>
   ROSTER_TIERS.some(t => rosterOf(s, t).some(id => (CHAR_ITEM[id] || 'char_' + id) === itemId));
+// The tier the next Destiny Duel pick fills, or null once all four are picked.
 export const rosterPickTier = s => ROSTER_TIERS[s.rosterPicks || 0] || null;
+// Slots in tier t: 1 once its Destiny Duel pick is done, plus the slots bought.
 export const slotCap = (s, t) => (ROSTER_TIERS.indexOf(t) < (s.rosterPicks || 0) ? 1 : 0) + (s.slots?.[t] || 0);
 export const openSlots = (s, t) => Math.max(0, slotCap(s, t) - rosterOf(s, t).length);
+// Extra slots go on sale after SLOTS_AFTER Destiny Duels.
 export const slotsUnlocked = s => (s.destinyPlayed || 0) >= SLOTS_AFTER;
+// Each extra slot in a tier costs 100 times the last (SLOT_BASE for the first), less the Haggler discount.
 export const slotCost = (s, t) => Math.ceil(SLOT_BASE[t] * 100 ** (s.slots?.[t] || 0) * discount(s));
+// Buys one more slot in tier t; false when slots are locked or it cannot be afforded.
 export function buySlot(s, t) {
   if (!slotsUnlocked(s) || !ROSTER_TIERS.includes(t)) return false;
   if (!spend(s, slotCost(s, t))) return false;
   (s.slots ??= {})[t] = (s.slots[t] || 0) + 1;
   return true;
 }
+// Puts character id in an open slot of tier t; false when the tier is full or already holds it.
 export function rosterAdd(s, t, id) {
   id = Number(id);
   if (!ROSTER_TIERS.includes(t) || openSlots(s, t) < 1 || rosterOf(s, t).includes(id)) return false;
@@ -1048,7 +1080,9 @@ const SLEEVE_TIERS = [
 // 100T, the measure the main game's rule is told (sleeveLifetime: a save that ever used debug money never earns it). Once
 // earned it is written into s.sleeves (earnSleeves), so it stays through Regress, Reset aside.
 const SLEEVE_EARNED = new Map([['solid-gold', s => sleeveLifetime(s) >= SLEEVE_LIFETIME]]);
+// True for a sleeve that is earned, never sold.
 export const sleeveEarnedOnly = key => SLEEVE_EARNED.has(String(key ?? ''));
+// Writes newly earned sleeves into s.sleeves; returns their keys.
 export function earnSleeves(s) {
   const added = [];
   for (const [k, ok] of SLEEVE_EARNED)
@@ -1192,6 +1226,7 @@ const SLEEVE_TIER_OF = new Map(
     SLEEVE_TIERS_DEC7.flatMap((ids, t) => ids.map(id => [id, t]))
   )
 );
+// A sleeve key: a duelist id (up to 4 digits) or a card sleeve's key.
 export const sleeveKeyOk = k => typeof k === 'string' && /^(\d{1,4}|[a-z0-9-]{1,64})$/.test(k);
 const isDuelistSleeve = k => /^\d+$/.test(k);
 // -1 free, 0-9 a price tier, null unknown (a sleeve added to the game later and not ranked here: not sold).
@@ -1202,15 +1237,19 @@ export function sleeveTier(key) {
   if (isDuelistSleeve(key)) return SLEEVE_DUELIST_TIER;
   return sleeveEarnedOnly(key) ? SLEEVE_TIERS.length - 1 : (SLEEVE_TIER_OF.get(key) ?? null);
 } // earned ones sort with the top tier
+// The price of sleeve tier t: SLEEVE_MIN times 10 per tier; free below tier 0.
 export const sleeveTierPrice = t => (t < 0 ? 0 : SLEEVE_MIN * 10 ** t);
+// The sleeve's price, or null when it is not sold.
 export function sleevePrice(key) {
   const t = sleeveTier(key);
   return t == null || sleeveEarnedOnly(key) ? null : sleeveTierPrice(t);
 } // null: not for sale
+// Free, bought or earned.
 export const sleeveOwned = (s, key) => {
   key = String(key ?? '');
   return sleeveTier(key) === -1 || (s.sleeves || []).includes(key) || !!SLEEVE_EARNED.get(key)?.(s);
 };
+// Buys a sleeve that is sold and not owned yet; false otherwise or when it cannot be afforded.
 export function buySleeve(s, key) {
   key = String(key ?? '');
   const p = sleevePrice(key);
@@ -1229,6 +1268,7 @@ export function setCharSleeve(s, id, key) {
   else delete s.charSleeve[c];
   return true;
 }
+// The roster character's chosen sleeve while it is still owned, else null.
 export const charSleeve = (s, id) => {
   const k = s.charSleeve?.[charKey(id)];
   return k && sleeveOwned(s, k) ? k : null;
@@ -1244,11 +1284,14 @@ export const DESTINY_FIRST = 2,
 const cl = (s, id) => s.items?.[id] || 0;
 // 50 taps fill the bar at first (was 150; itch.io feedback 2026-11-29: "takes way too many clicks").
 export const tapFill = s => (1 / 50) * (1 + 0.25 * cl(s, 'cheer_tap'));
+// Crowd: bar fill per second, rising a little faster than its level.
 export const autoFill = s => {
   const l = cl(s, 'cheer_auto');
   return l ? 0.0003 * l * 1.08 ** l : 0;
 }; // per second (much slower, user 2026-11-29)
+// Seconds of boosted income once the bar fills.
 export const cheerTime = s => 10;
+// Afterglow: the part of the bar kept when the boost ends (10% per level).
 export const cheerKeep = s => 0.1 * cl(s, 'cheer_keep');
 export const CHEER_MULT = 2;
 // Sleight of Hand: level l taps every (11-l)th cheat icon by itself (level 10: every one).
@@ -1265,6 +1308,7 @@ const ordinal = n =>
       : n % 10 === 3 && n % 100 !== 13
         ? 'rd'
         : 'th');
+// "every" or "every 7th" ... for the Sleight of Hand text.
 const autoCheatText = l => {
   const n = 11 - Math.min(10, l);
   return n <= 1 ? 'every' : 'every ' + ordinal(n);
@@ -1272,6 +1316,7 @@ const autoCheatText = l => {
 const cap = t => t[0].toUpperCase() + t.slice(1);
 export const tapCoins = s => cl(s, 'cheer_coin'); // Applause: coins per cheer tap
 export const cheerBoost = s => Math.round(CHEER_MULT * (1 + 0.1 * Math.min(100, cl(s, 'cheer_long'))) * 10) / 10; // x2, +10% per Encore level (up to +1000%)
+// The cheer multiplier now: cheerBoost while the boost runs, else 1.
 export const cheerMult = s => ((s.cheerLeft || 0) > 0 ? cheerBoost(s) : 1);
 // Advances the bar by dt seconds; returns 'start' when it fills up and 'end' when the double income runs out.
 export function cheerTick(s, dt) {
@@ -1292,6 +1337,7 @@ export function cheerTick(s, dt) {
   }
   return null;
 }
+// One tap on a duel: fills the bar by tapFill (ignored while the boost runs); returns 'start' when it fills.
 export function cheerTap(s) {
   if ((s.cheerLeft || 0) > 0) return null;
   s.cheer = Math.min(1, (s.cheer || 0) + tapFill(s));
@@ -1350,7 +1396,6 @@ export function cheatRoll(r = Math.random()) {
 }
 // The highest milestone at or below 10^k (its power of ten).
 export const destinyMilestone = k => (k < DESTINY_FIRST ? 0 : k <= 8 ? k - (k % 2) : 8 + 3 * Math.floor((k - 8) / 3));
-// The milestone to play now, or 0. Infinite money never triggers one.
 // Settings › Gameplay › Destiny Duels (user, 2026-11-30: "add a toggle in shadowbetting settings that can turn off destiny duels"):
 // on by default; off, none starts and betting goes on. Milestones passed meanwhile are not played, so turning them back on
 // starts the one the coins have reached.
@@ -1359,6 +1404,8 @@ export const destinyOn = s => !s.settings?.off?.destiny;
 // default (you play them yourself). On, the CPU plays your duelist too: a recorded CPU vs CPU duel, same decks, seed and
 // upgrades as the one you would play (idle-bets.js DestinyDuel.autoPlay), settled the same way. Only in this save.
 export const destinyAuto = s => !!s.settings?.destinyAuto;
+// The Destiny Duel milestone to play now (a power of ten the coins have reached and not played yet), or 0. Infinite
+// money never triggers one.
 export const destinyDue = s => {
   if (s.settings?.infinite || !destinyOn(s) || !(s.coins >= 10 ** DESTINY_FIRST)) return 0;
   const m = destinyMilestone(Math.floor(Math.log10(s.coins) + 1e-9));
@@ -1385,6 +1432,7 @@ export const REVEAL = 0.5;
 export const CHAR_REVEAL = 200,
   CHAR_STEP = 1.6;
 let charOrder = null;
+// A character item's place in price order (then name); recomputed after registerCharacters.
 const charIndex = id => {
   if (!charOrder) {
     charOrder = new Map(
@@ -1399,7 +1447,10 @@ const charIndex = id => {
   }
   return charOrder.get(id) ?? 0;
 };
+// Total earnings before that character could show (see CHAR_REVEAL).
 const charThreshold = id => CHAR_REVEAL * CHAR_STEP ** charIndex(id);
+// Whether an item shows in the shop: owned, Lucky Calls 1, or enough earned (REVEAL of its first price, less with Fast
+// Learner). A character shows only once in the roster.
 export const revealed = (s, it) => {
   if (/^char_/.test(it.id)) return itemInRoster(s, it.id); // characters: only the roster
   const e = (s.earned || 0) / revealFactor(s);
@@ -1409,6 +1460,8 @@ export const revealed = (s, it) => {
     (e >= itemCost(it.id, 0) * REVEAL && (!/^char_/.test(it.id) || e >= charThreshold(it.id)))
   );
 };
+// The shop's items now: from an open board's set, past their show() milestone, revealed, and not a one-time opener
+// already bought.
 export const visibleItems = s =>
   ITEMS.filter(
     it =>
@@ -1417,10 +1470,12 @@ export const visibleItems = s =>
       revealed(s, it) &&
       !(it.kind === 'opener' && !it.keep && lvl(s, it.id) >= it.max)
   );
+// Owned and not switched off in Settings.
 export const isOn = (s, id) => lvl(s, id) > 0 && !s.settings?.off?.[id];
 // Buying returns what changed so the screen can react ('board', 'bracket' or null).
 // What an item costs you now: its price less the skill tree's Haggler discount.
 export const price = (s, id, level) => Math.max(1, Math.ceil(itemCost(id, level) * discount(s)));
+// Buys the next level of item id: { kind: 'board' | 'bracket' | 'item', cost }, or null when it cannot.
 export function buy(s, id) {
   const it = ITEM[id],
     level = lvl(s, id);
@@ -1445,10 +1500,11 @@ export function buy(s, id) {
 
 // ---- what things pay ----
 export const speedOf = s => speedAt(lvl(s, 'speed'));
+// Milliseconds between Auto Bet picks; 0 while it is off.
 export const autoInterval = s => (isOn(s, 'autobet') ? autoSeconds(lvl(s, 'autobet')) * 1000 : 0);
 const TIER_RANK = { 'Opening Duel': 0, 'Tier 1': 1, 'Tier 2': 2, 'Tier 3': 3, Endless: 4, 'World Championship': 4 };
+// Strength order of a deck tier label (an unknown label ranks as Tier 2).
 export const tierRank = label => TIER_RANK[label] ?? 2;
-// The seat Auto Bet backs: random, or with Scouting Report the higher tier (random on a tie).
 // What backing this duelist pays you if they win: the correct call plus their character Payout, raised by their tier's
 // upgrade (Payout Sense; user, 2026-11-27: "whichever duelist would gain you the most from payout upgrades + tier upgrades").
 export const winValue = (s, seat, level = 1, slot = 1) => {
@@ -1466,6 +1522,7 @@ export const winRange = (s, seats, level = 1, slot = 1) => {
   const v = (seats || []).filter(Boolean).map(x => winValue(s, x, level, slot));
   return v.length ? [Math.min(...v), Math.max(...v)] : [correctPayout(s, slot, level), correctPayout(s, slot, level)];
 };
+// The seat Auto Bet backs (0 or 1): Fan Club first, then Favourite, Scouting Report, Payout Sense, else random.
 export function autoPick(s, seats, random = Math.random, { level = 1, slot = 1 } = {}) {
   // Fan Club: back the character you upgraded; if both are, the one with the higher Payout level.
   const fan = seats.map(x =>
@@ -1490,12 +1547,16 @@ export function autoPick(s, seats, random = Math.random, { level = 1, slot = 1 }
   }
   return random() < 0.5 ? 0 : 1;
 }
+// High Roller: everything x2 per level.
 export const multiplier = s => 2 ** lvl(s, 'highroller');
+// Coins one Calls level adds per correct call on board k: 1 on board 1, a quarter of the board's payout after.
 export const callUnit = k => (k === 1 ? 1 : boardPayout(k) * 0.25);
 // Every Calls item: +callUnit per correct call at level 1, each level worth 15% more than the one before.
 export function callsBonus(slot, l) {
   return levelValue(l) * callUnit(slot);
 }
+// What a correct call pays on board `slot` played at `level`: the board payout plus the slot's Calls bonus scaled to
+// that level, times High Roller, Interest and the Stakes node (+25% a level).
 export const correctPayout = (s, slot, level) =>
   (boardPayout(level) + (callsBonus(slot, lvl(s, 'calls' + slot)) * levelScale(level)) / levelScale(slot)) *
   multiplier(s) *
@@ -1511,6 +1572,8 @@ export function power(id) {
   if (!powerCache.has(id)) powerCache.set(id, Math.max(1, (itemCost(id, 0) / POWER_REF) ** POWER));
   return powerCache.get(id);
 }
+// The base jackpot of a win kind ('exodia', 'stinker', 'deckout', 'special') at the owned item level; payouts apply
+// the multipliers.
 export function jackpotBase(kind, s) {
   const l = lvl(s, kind);
   // Deck-outs pay Exodia's starting jackpot by default; the Deck-Out Jackpot item adds to it (Thronior, Discord 2026-11-26:
@@ -1523,6 +1586,7 @@ export function jackpotBase(kind, s) {
 // Items pay the same on every board (like Cookie Clicker buildings, a new board never multiplies the old items);
 // only the bets and the Calls items grow with a board's stakes. High Roller multiplies everything.
 export const itemScale = s => multiplier(s) * interest(s);
+// Coins from one frame's events through the Card Fees items (summons, attacks, activations, destruction, LP changes).
 export function eventIncome(s, events, level) {
   let total = 0;
   const scale = itemScale(s),
@@ -1548,6 +1612,7 @@ export function eventIncome(s, events, level) {
   }
   return total * scale;
 }
+// The tier item key of a deck label ('Tier 1 ...' gives 'tier1'), null for other labels.
 export const tierKey = label =>
   /^Tier 1/.test(label)
     ? 'tier1'
@@ -1608,6 +1673,8 @@ export const charInvest = (s, id) => {
     (u.curses || []).length
   );
 };
+// What a character's win pays at Payout level l: scaled by the item's power, its win-rate boost and the global
+// multipliers.
 export const charWinPay = (s, id, l) => {
   const it = CHAR_ITEM[id] || 'char_' + id;
   return l ? 2 * levelValue(l) * power(it) * (ITEM[it]?.boost || 1) * itemScale(s) : 0;
@@ -1638,7 +1705,10 @@ export const longGameFactor = turns => (turns > 10 ? 1 + Math.min(10, turns - 10
 // Each level adds the same share; the share is smaller for stronger tiers.
 export const TIER_PCT = { tier1: 10, tier2: 7, tier3: 5, endless: 3 };
 const TIER_LABEL = { tier1: 'Tier 1 upset', tier2: 'Tier 2 win', tier3: 'Tier 3 win', endless: 'Endless win' };
+// A tier item's bonus in percent: its share per level times the levels owned.
 export const tierPct = (s, tier) => (TIER_PCT[tier] ? TIER_PCT[tier] * lvl(s, tier) : 0);
+// Adds the winner's tier bonus (shop item) and the skill tree's tier node (+20% a level) to `pay`, each as its own row
+// in pay.parts; `fees` count toward the amount they apply to.
 export function withTierBonus(s, result, pay, fees = 0) {
   const tier = result.winner < 2 ? tierKey(result.winnerTier || '') : null,
     pct = tierPct(s, tier),
@@ -1668,6 +1738,7 @@ export function recordDeckResult(s, seats, winner, reason) {
   });
 }
 const EXODIA_WINS = [16, 20, 31, 33];
+// Counts wins per character; every Ultimate Collector also counts toward 'uc'.
 function addCharWin(s, id, n) {
   s.charWins ??= {};
   s.charWins[id] = (s.charWins[id] || 0) + n;
@@ -1700,6 +1771,7 @@ export function frameDelay(frame) {
   }
   return Math.min(ms, 1400);
 }
+// The start time of each frame at 1x, and the duel's total length (900 ms after the last frame).
 export function schedule(tl) {
   let t = 0;
   const at = tl.frames.map(f => {
@@ -1709,6 +1781,7 @@ export function schedule(tl) {
   });
   return { at, total: t + 900 };
 }
+// Player p's LP in the last frame that has a board; 8000 when none.
 export const finalLp = (tl, p) => {
   for (let i = tl.frames.length - 1; i >= 0; i--) {
     const b = tl.frames[i][1];
@@ -1716,6 +1789,7 @@ export const finalLp = (tl, p) => {
   }
   return 8000;
 };
+// The result fields the payout and the screens read from a recorded duel.
 export const resultOf = (tl, decks) => ({
   winnerId: tl.winner < 2 ? tl.seats[tl.winner]?.id : null,
   winner: tl.winner,
@@ -1724,6 +1798,7 @@ export const resultOf = (tl, decks) => ({
   winnerLp: tl.winner < 2 ? finalLp(tl, tl.winner) : 0,
   winnerTier: tl.winner < 2 ? decks?.[tl.winner]?.label || '' : ''
 });
+// Damage each seat dealt over the duel (from the other seat's LP losses).
 export function damageDealt(tl) {
   const d = [0, 0];
   for (const f of tl.frames) for (const e of f[0]) if (e[0] === 'l' && e[2] < 0) d[1 - e[1]] += -e[2];
@@ -1751,6 +1826,7 @@ export function pickRoster(pool, random, size = ROSTER_SIZE, weight = () => 1, w
     seen = new Set();
   let guard = 0;
   const total = pool.reduce((t, d) => t + weight(d.id), 0);
+  // One deck, drawn with odds proportional to its weight.
   const draw = () => {
     let r = random() * total;
     for (const d of pool) {
@@ -1767,6 +1843,7 @@ export function pickRoster(pool, random, size = ROSTER_SIZE, weight = () => 1, w
   }
   return out;
 }
+// Round `round`'s 9 duels as pairs of roster indexes; who sits first and the order are random.
 export function roundPairs(round, random = Math.random, n = ROSTER_SIZE) {
   const pairs = [];
   for (let i = 0; i < n; i++) {
@@ -1779,9 +1856,11 @@ export function roundPairs(round, random = Math.random, n = ROSTER_SIZE) {
   }
   return pairs;
 }
+// Roster indexes ranked by wins, then damage dealt, then index.
 export function standings(wins, damage) {
   return wins.map((w, i) => i).sort((a, b) => wins[b] - wins[a] || damage[b] - damage[a] || a - b);
 }
+// A champion bet's stake: 10 times board 9's stake in this bracket.
 export const championStake = (s, bracket) => boardStake(slotLevel(9, bracket)) * 10;
 // One of 9 contenders: a correct champion bet pays 10× its stake (before Champion's Purse and High Roller).
 export const championPayout = (s, bracket) =>
@@ -1795,15 +1874,20 @@ const TIER_BASE = {
   Endless: 2.4,
   'World Championship': 2.4
 };
+// A deck's modelled strength: its tier's base times its recorded win rate (smoothed as if 3 wins in 6 duels came
+// first), relative to 50%.
 export function strength(deck, stats) {
   const st = stats?.[deck.id + ':' + deck.tier] || { g: 0, w: 0 };
   return ((TIER_BASE[deck.label] ?? 1.5) * ((st.w + 3) / (st.g + 6))) / 0.5;
 }
+// An unwatched duel's winning seat, drawn by relative strength.
 export function modelWinner(a, b, stats, random) {
   const sa = strength(a, stats),
     sb = strength(b, stats);
   return random() < sa / (sa + sb) ? 0 : 1;
 }
+// The win reason of an unwatched win: Exodia (16) or Destiny Board (21) as often as the deck's record shows, else 1
+// (LP reached 0).
 export function modelWinKind(deck, stats, random) {
   const st = stats?.[deck.id + ':' + deck.tier];
   if (!st || !st.w) return 1;
@@ -1836,6 +1920,7 @@ const SUFFIX = [
   'Nod',
   'Vg'
 ];
+// Short money text: 12.3 and 1,234 below 10K, then 12.34K, 1.5M ... up to Vg, then exponent form.
 export function fmt(n) {
   if (!Number.isFinite(n)) return '∞';
   const a = Math.abs(n);
@@ -1852,9 +1937,12 @@ export function fmt(n) {
 // rising costs, a prestige-currency node, a keep-on-reset node).
 export const REGRESS_MIN = 1e6,
   STAR_COINS = 5e5;
+// The level of skill tree node id.
 const tl = (s, id) => s.tree?.[id] || 0;
 export const treeLevel = tl;
+// A node's cost curve: a times r per level owned, rounded up.
 const geo = (a, r) => l => Math.ceil(a * r ** l);
+// Coins a run starts with: 5 with no node, 100 with Seed Money, 10 times more per Nest Egg level.
 export const startCoins = l => (l ? 100 * 10 ** (l - 1) : START_COINS);
 // The tree grows up from one root (user, 2026-11-26: "branches off of 1 starting thing that costs 1 and gives you starting
 // money", branches going the same direction and forking, nodes shown as icons). at:[x,y] in node units,
@@ -2093,8 +2181,11 @@ const TIER_NODE = {
   Endless: 'tE',
   'World Championship': 'tE'
 };
+// Interest nodes: +10% on all income per level.
 export const interest = s => 1 + 0.1 * tl(s, 'interest');
+// Haggler: prices 4% lower per level.
 export const discount = s => 1 - 0.04 * tl(s, 'haggle');
+// Fast Learner: shop items show after 30%, 55% or 75% less earned.
 const revealFactor = s => 1 - [0, 0.3, 0.55, 0.75][tl(s, 'learner')];
 // Stars come from the coins earned this run (buying upgrades no longer costs stars; Cookie Clicker counts cookies baked
 // this ascension). They grow with the cube root up to 1T (1M: 1 ★, 8M: 2 ★, 1B: 10 ★, 1T: 100 ★), then slower, with
@@ -2106,8 +2197,10 @@ const rawStars = v =>
   v < REGRESS_MIN ? 0 : v < STAR_KNEE ? Math.cbrt(v / REGRESS_MIN) : 100 + 100 * Math.log10(v / STAR_KNEE) ** 1.5;
 const starsAt = n => (n <= 100 ? n ** 3 * REGRESS_MIN : STAR_KNEE * 10 ** (((n - 100) / 100) ** (2 / 3))); // coins that give n raw stars
 export const runEarned = s => s.earned || 0;
+// Stars a Regress would give now (Starpower adds 10% per level).
 export const starsFor = s =>
   runEarned(s) >= REGRESS_MIN ? Math.floor(rawStars(runEarned(s)) * starMult(s) + 1e-9) : 0;
+// Coins earned this run at which the next star comes.
 export const nextStarAt = s => {
   const n = Math.max(1, starsFor(s) + 1);
   let v = Math.ceil(starsAt(n / starMult(s))); // float dust: one step either way, at most
@@ -2115,7 +2208,9 @@ export const nextStarAt = s => {
   else if (v - 1 !== v && starsFor({ ...s, earned: v - 1 }) >= n) v -= 1;
   return v;
 };
+// A node can be bought once its required node reaches the required level.
 export const nodeOpen = (s, n) => !n.req || tl(s, n.req[0]) >= n.req[1];
+// Buys the next level of tree node id with stars; false when it cannot.
 export function buyNode(s, id) {
   const n = TREE_BY[id],
     l = tl(s, id);
@@ -2177,7 +2272,9 @@ export function regressBegin(s) {
   s.pendingRun = true;
   return gained;
 }
+// Starts the new run regressBegin left waiting.
 export const finishRun = s => startRun({ ...s, pendingRun: false });
+// Regress in one step: { state, gained }, or null when it would give no stars.
 export function regress(s) {
   const gained = regressBegin(s);
   if (!gained) return null;
@@ -2194,6 +2291,7 @@ export function regress(s) {
 // super expensive Fused Relic: one fused relic from the main game's fusion pool, picked by simulation for that character
 // (the user, Discord #shadow-betting and 2026-11-27).
 export const MOD_COPIES = 3;
+// How many copies of k the list holds.
 export const copies = (list, k) => (list || []).filter(x => x === k).length;
 export const CURSE_ONCE = new Set([
   'relic_seal',
@@ -2207,6 +2305,7 @@ export const CURSE_ONCE = new Set([
   'no_recovery',
   'fireproof_vest'
 ]);
+// The most copies of a relic (1) or curse (1 for CURSE_ONCE, else MOD_COPIES) one character can hold.
 export const modLimit = (kind, k) => (kind === 'relic' ? 1 : CURSE_ONCE.has(k) ? 1 : MOD_COPIES);
 export const CHAR_UP = {
   spot: { max: 10, mult: 1.5, growth: 1.6 },
@@ -2216,19 +2315,26 @@ export const CHAR_UP = {
   fan: { max: 1, mult: 3, growth: 1 },
   fused: { max: 1, mult: 400, growth: 1 }
 };
+// True once the character owns all its tailored relics (the Fused Relic needs that).
 export const allRelics = (s, id) => {
   const want = MODS.chars[charKey(id)]?.relics || [],
     own = charUps(s, id).relics || [];
   return want.length > 0 && want.every(k => own.includes(k));
 };
 let MODS = { chars: {}, relics: {}, curses: {} };
+// Sets the tailored relics, curses and signature cards (idle-bets-mods.json) once idle-bets.js has loaded them.
 export const registerMods = data => {
   if (data && data.chars) MODS = data;
 };
 export const mods = () => MODS;
+// The key of a character's upgrade page: 'uc' for every Ultimate Collector, else the character id.
 const charKey = id => (CHAR_ITEM[id] === 'char_uc' ? 'uc' : String(id));
+// A character's bought upgrades: { spot, card, lp, foe, fan, fanOff, relics, curses, fused }.
 export const charUps = (s, id) => s.chars?.[charKey(id)] || {};
+// The first price of the character's Payout item; upgrade prices are multiples of it.
 export const charBase = id => itemCost(CHAR_ITEM[id] || 'char_' + id, 0);
+// The next level's price of upgrade `kind`: a relic or curse costs 6 times the base, doubled for each one owned; the
+// others follow CHAR_UP. Less the Haggler discount.
 export function charUpCost(s, id, kind, which = null) {
   const u = charUps(s, id),
     b = charBase(id);
@@ -2266,6 +2372,7 @@ export function toggleFan(s, id) {
   else u.fanOff = true;
   return true;
 }
+// Buys one level of upgrade `kind` (`which` names the relic or curse); false when not allowed or not affordable.
 export function buyCharUp(s, id, kind, which = null) {
   const key = charKey(id),
     u = (s.chars[key] ??= {});

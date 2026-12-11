@@ -12,14 +12,18 @@
 //   UNSIGNED_UNTIL     ISO time; before it, requests with no build ID at all are let through, so players on an older
 //                      release can keep playing while they update (requests with a bad signature are always refused)
 //   REVOKED_BUILDS     comma-separated build IDs refused even with a valid signature (a leaked pair)
+// Per-isolate memo: "<build id>.<signature>" -> whether it verified (cleared past 512 entries); keyText/keyPromise hold
+// the imported public key until BUILD_PUBLIC_KEY changes.
 const verified = new Map();
 let keyText = '',
   keyPromise = null;
+// Bytes of a base64url text (no padding needed).
 const fromBase64url = text => {
   const s = text.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
   return Uint8Array.from(bin, c => c.charCodeAt(0));
 };
+// ID = a build ID as the client sends it in `b`; SIG = an Ed25519 signature (64 bytes) in base64url, 86 characters.
 const ID = /^[0-9A-Za-z.+_-]{1,80}$/,
   SIG = /^[A-Za-z0-9_-]{86}$/;
 
@@ -77,6 +81,7 @@ export const UNOFFICIAL = {
 // Requests per address per minute, counted in this isolate's memory only (no storage, no cost). A busy shared network
 // (a school, a mobile carrier) stays well under it; one source flooding requests is cut off for the rest of the minute.
 const windows = new Map();
+// True when this address made more than `limit` requests in the current clock minute.
 export function rateLimited(request, limit, now = Date.now()) {
   const address = request.headers.get('CF-Connecting-IP') || 'unknown',
     minute = Math.floor(now / 60000);
@@ -89,6 +94,7 @@ export function rateLimited(request, limit, now = Date.now()) {
   if (windows.size > 5000) for (const [k, v] of windows) if (v.minute !== minute) windows.delete(k);
   return entry.count > limit;
 }
+// The 429 answer to a rate-limited address.
 export const TOO_MANY = {
   status: 429,
   body: { error: 'Too many requests from your network. Wait a minute and try again.' }

@@ -1,9 +1,16 @@
-"""Build an isolated, debuggable device-test app; never replace normal releases."""
+"""Build an isolated, debuggable device-test app; never replace normal releases.
+
+Usage: python tools/build_android_test.py   -> temp/crossplay-test-build/Shadow-Run-Test.apk
+A separate app (package com.shadowrun.crossplaytest, "Shadow Run Test") installed beside the real one: WebView
+debugging on, plain-HTTP connections to 127.0.0.1 allowed (local test servers), the page opened with ?tagtest=1 and
+all audio muted. Only MainActivity is compiled (no updater), with the same web files as a release (mobile_bundle).
+"""
 
 from pathlib import Path
 import os, shutil, subprocess, sys, zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+# A = the Android project, D = the bundled JDK and SDK, B = the build folder.
 A = ROOT / 'android'
 D = ROOT / 'dependencies/android'
 B = ROOT / 'temp/crossplay-test-build'
@@ -18,9 +25,12 @@ platform = D / 'sdk/android-35/android.jar'
 
 
 def run(args):
+    """Runs a build command in the build folder; stops on failure."""
     subprocess.run(list(map(str, args)), check=True, cwd=B)
 
 
+# MainActivity with the test-only switches patched in by text. A snippet that is no longer found is left unpatched
+# without an error, so check these after changing MainActivity.java.
 source = (A / 'src/com/shadowrun/game/MainActivity.java').read_text()
 source = (
     source.replace('web = new WebView(this);', 'WebView.setWebContentsDebuggingEnabled(true); web = new WebView(this);')
@@ -95,6 +105,7 @@ with zipfile.ZipFile(B / 'unsigned.apk', 'a', zipfile.ZIP_DEFLATED, compressleve
     archive.write(B / 'classes.dex', 'classes.dex')
     for p, relative in web_files(A / 'web'):
         if relative.as_posix() == 'mobile.js':
+            # play() is replaced so no sound or music ever plays on the test device.
             archive.writestr(
                 'assets/web/mobile.js',
                 "HTMLMediaElement.prototype.play=function(){this.muted=true;return Promise.resolve()};\n"

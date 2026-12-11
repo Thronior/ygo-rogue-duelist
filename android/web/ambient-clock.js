@@ -13,6 +13,7 @@
 export const TICK = 50;
 // One tick on screen, in ms of the document timeline.
 export const screenTick = () => TICK * (Number(globalThis.presentationScale) || 1);
+// True for an endless animation timed with steps(): only those are put on the shared ticks.
 const stepped = animation => {
   try {
     const effect = animation.effect;

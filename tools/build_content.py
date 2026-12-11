@@ -1,4 +1,11 @@
-"""Rebuild offline pack data from YGOJSON's public, versioned data export."""
+"""Rebuild offline pack data from YGOJSON's public, versioned data export.
+
+Usage: python tools/build_content.py   (a script: everything runs at import)
+Reads data/cards.json (cards released up to 2004-03-31), dependencies/ygojson (cards and sets),
+runtime/expansions/cards.cdb (the engine's card database) and data/opponent-card-exceptions.json; writes
+data/packs.json (the English and Japanese boosters below, then update_pack_rarities and pack_merges),
+data/era-cards.json (the card pool) and data/card-aliases.json (alternate-art id -> the id it is an alias of).
+"""
 
 import json, sys, urllib.request, concurrent.futures, re, sqlite3
 from pathlib import Path
@@ -7,11 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding='utf8')
 old = json.loads((ROOT / 'data/cards.json').read_text(encoding='utf-8-sig'))
+# The era cutoff: cards released up to 2004-03-31.
 cards = {c['id']: c for c in old if c['date'] <= '2004-03-31'}
 allcards = json.loads((ROOT / 'dependencies/ygojson/cards.json').read_text(encoding='utf8'))
 byuuid = {c['id']: c for c in allcards}
 sets = json.loads((ROOT / 'dependencies/ygojson/sets.json').read_text(encoding='utf8'))
 db = sqlite3.connect(ROOT / 'runtime/expansions/cards.cdb')
+# A card whose database alias has the same name is an alternate art: it is stored under the original id.
 aliases = {}
 for cid, c in list(cards.items()):
     alias = c['data'].get('alias', 0)
@@ -29,6 +38,7 @@ for cid, c in list(cards.items()):
 
 
 def import_card(c, date):
+    """The id of a YGOJSON card in the pool, adding it from the engine database when missing (None if unknown)."""
     name = c.get('text', {}).get('en', {}).get('name')
     existing = next((x['id'] for x in cards.values() if x['name'] == name), None)
     if existing:
@@ -42,6 +52,7 @@ def import_card(c, date):
         if not row or not txt:
             continue
         _, ot, alias, setcode, typ, atk, defense, level, race, attr, cat = row
+        # EDOPro RACE_* and ATTRIBUTE_* bits -> names.
         types = {
             1: 'Warrior',
             2: 'Spellcaster',
@@ -70,6 +81,7 @@ def import_card(c, date):
             id=cid,
             name=txt[1],
             desc=txt[2],
+            # EDOPro TYPE_FUSION 64, TYPE_EFFECT 32, TYPE_MONSTER 1, TYPE_SPELL 2.
             type='Fusion Monster'
             if typ & 64
             else 'Effect Monster'
@@ -106,6 +118,7 @@ def import_card(c, date):
         return cid
 
 
+# The boosters by YGOJSON set name, per region (EN packs hold 9 cards, JP packs 5).
 english = [
     'Legend of Blue Eyes White Dragon',
     'Metal Raiders',
@@ -213,6 +226,7 @@ for card in json.loads((ROOT / 'data/opponent-card-exceptions.json').read_text(e
 # A Spell/Trap's race is its kind (Quick-Play, Field, Counter...), which draws its icon and badge; some imports said Normal
 # (flag 4c884cbf, 2026-11-26: Roulette Spider). Trap monsters such as Stronghold keep their monster Type.
 def _spell_trap_race(t):
+    # Bits: SPELL 2, RITUAL 0x80, FIELD 0x80000, EQUIP 0x40000, CONTINUOUS 0x20000, QUICKPLAY 0x10000, COUNTER 0x100000.
     if t & 2:
         return (
             'Ritual'

@@ -1,3 +1,6 @@
+// Script test (no node:test) of the stats Durable Object, GlobalStats in worker.mjs, on an in-memory storage that counts
+// writes: the aggregate-v2 migration, batch uploads, retry receipts and their cleanup, batched writes, oversized
+// bodies, and the Character Stats and relic results.
 import assert from 'node:assert/strict';
 import { GlobalStats } from './worker.mjs';
 let writes = 0,
@@ -26,6 +29,7 @@ storage.transaction = fn => fn(storage);
 const worker = new GlobalStats({ storage, blockConcurrencyWhile: fn => fn() }),
   id = () => crypto.randomUUID(),
   expiry = Date.now() + 86400000;
+// POST one upload batch / GET the totals, straight to the object (no Worker checks).
 const post = async body =>
   worker.fetch(new Request('https://example/v2/stats', { method: 'POST', body: JSON.stringify(body) }));
 const get = async () => await (await worker.fetch(new Request('https://example/v2/stats'))).json();

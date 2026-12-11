@@ -14,7 +14,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 runpy.run_path(str(ROOT / 'tools/safe_write.py'))['install']()
+# The four cards named above. add_nov24_plant_cards.py, add_nov25_survey_cards.py and add_dec9_wicked_avatar.py run
+# main() with their own IDS swapped in.
 IDS = (21296502, 5832914, 79447365, 33453260)
+# Game language -> folder of mycard's locale databases. Arabic has no official text (see add_dec9_wicked_avatar.py).
 LANGS = {
     'de': 'de-DE',
     'es': 'es-ES',
@@ -25,6 +28,7 @@ LANGS = {
     'ko': 'ko-KR',
     'zh': 'zh-CN',
 }
+# EDOPro RACE_* bits -> Type names as data/era-cards.json writes them.
 RACES = {
     1: 'Warrior',
     2: 'Spellcaster',
@@ -47,16 +51,20 @@ RACES = {
     262144: 'Sea Serpent',
     524288: 'Reptile',
 }
+# EDOPro ATTRIBUTE_* bits.
 ATTRIBUTES = {1: 'EARTH', 2: 'WATER', 4: 'FIRE', 8: 'WIND', 16: 'LIGHT', 32: 'DARK', 64: 'DIVINE'}
 
 
 def kind(typ):
+    """Card frame name from EDOPro type bits: TYPE_MONSTER 1, TYPE_SPELL 2, TYPE_EFFECT 0x20, TYPE_TOON 0x400000."""
     if typ & 1:
         return 'Toon Monster' if typ & 0x400000 else 'Effect Monster' if typ & 32 else 'Normal Monster'
     return 'Spell Card' if typ & 2 else 'Trap Card'
 
 
 def spell_race(typ):
+    """Spell/Trap icon from type bits (QUICKPLAY 0x10000, CONTINUOUS 0x20000, EQUIP 0x40000, FIELD 0x80000, RITUAL 0x80,
+    COUNTER 0x100000)."""
     for bit, name in (
         (0x10000, 'Quick-Play'),
         (0x20000, 'Continuous'),
@@ -71,6 +79,7 @@ def spell_race(typ):
 
 
 def release_dates():
+    """Card id -> earliest release date of any of its printings in YGOJSON ('' when unknown)."""
     cards = json.loads((ROOT / 'dependencies/ygojson/cards.json').read_text(encoding='utf8'))
     sets = {s['id']: s for s in json.loads((ROOT / 'dependencies/ygojson/sets.json').read_text(encoding='utf8'))}
     dates = {}
@@ -88,6 +97,7 @@ def release_dates():
 
 
 def main(locales, art):
+    """Adds IDS to the card pool, copies their pictures, then writes their official text for every language."""
     db = sqlite3.connect(ROOT / 'runtime/expansions/cards.cdb')
     dates = release_dates()
     era_path, exc_path = ROOT / 'data/era-cards.json', ROOT / 'data/opponent-card-exceptions.json'
@@ -107,6 +117,7 @@ def main(locales, art):
             type=kind(typ),
             race=RACES.get(race, 'Normal') if monster else spell_race(typ),
             attribute=ATTRIBUTES.get(attr, ''),
+            # The low byte is the Level; higher bytes would hold Pendulum scales.
             level=level & 255,
             atk=atk if monster else 0,
             defense=defense if monster else 0,
@@ -116,6 +127,7 @@ def main(locales, art):
             data=dict(
                 code=cid,
                 alias=alias,
+                # The database packs up to four 16-bit archetype codes into one number.
                 setcodes=[(setcode >> n) & 65535 for n in (0, 16, 32, 48) if (setcode >> n) & 65535],
                 type=typ,
                 level=level & 255,
@@ -127,6 +139,7 @@ def main(locales, art):
                 rscale=0,
                 link_marker=0,
             ),
+            # str1-str16: the effect hint texts.
             strings=[s or '' for s in txt[3:19]],
         )
         if cid not in have:

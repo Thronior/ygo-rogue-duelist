@@ -14,8 +14,12 @@ import json, runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Writes retry when another program briefly holds the file (tools/safe_write.py).
 runpy.run_path(str(ROOT / 'tools/safe_write.py'))['install']()
+# Rex Raptor's character id: his key in data/character-variants.json 'variants'.
 REX = '8'
+# The loadout entry as data/character-variants.json stores it; JP-EE2 is Expert Edition Volume.2, the card names
+# must match data/era-cards.json.
 LOADOUT = {
     'name': 'Cold-Blooded Survivors',
     'starting_relic': 'mimicry',
@@ -38,6 +42,7 @@ HIDDEN = {'8:1': ['cold_blood', 'fossil', 'stampede', 'field_amplifier', 'tide']
 
 
 def main():
+    """Writes the loadout, then checks that every card it adds is already in Rex Raptor's pack."""
     path = ROOT / 'data/character-variants.json'
     variants = json.loads(path.read_text(encoding='utf8'))
     variants['variants'][REX] = LOADOUT

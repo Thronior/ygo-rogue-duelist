@@ -19,6 +19,7 @@ import json, runpy, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Reuses add_nov23_toon_cards.py's main() (card data, translations and art); run_name keeps its own __main__ from running.
 toon = runpy.run_path(str(ROOT / 'tools/add_nov23_toon_cards.py'), run_name='survey_cards')
 SEAL, RAIZA, CAIUS, WYVERN = 48179391, 73125233, 9748752, 67300516
 IDS = (SEAL, RAIZA, CAIUS, WYVERN)
@@ -34,6 +35,7 @@ PACKS = {
 
 
 def add_to_packs():
+    """Adds each card to its packs' rare slot with its rarity label."""
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
     for pack in packs:

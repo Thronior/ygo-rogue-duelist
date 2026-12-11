@@ -73,5 +73,6 @@ SCRIPTS = {'retribution_ward': retribution_ward, 'royal_guard': royal_guard, 'sp
 
 
 def fused(key):
+    """Lua for one of this file's fused relics (relics_dec10.fused dispatches here), or None."""
     make = SCRIPTS.get(key)
     return make() if make else None

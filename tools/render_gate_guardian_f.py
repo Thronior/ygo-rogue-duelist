@@ -1,4 +1,8 @@
-"""Render the supplied Fusion frame and Gate Guardian artwork as Gate Guardian-F."""
+"""Render the supplied Fusion frame and Gate Guardian artwork as Gate Guardian-F.
+
+Usage: python tools/render_gate_guardian_f.py   -> assets/cards/190000051.jpg (610x889), from the frame in
+assets/custom-card-frames and the Gate Guardian scan (25833572). Uses Windows fonts (Times, Bookman Old Style).
+"""
 
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -11,11 +15,13 @@ SIZE = (610, 889)
 
 
 def font(filename, size):
+    """A font from C:/Windows/Fonts."""
     path = Path('C:/Windows/Fonts') / filename
     return ImageFont.truetype(str(path), size)
 
 
 def render():
+    """Draws the card: illustration and DARK orb from the scan, name, 11 Level stars, type line, materials, ATK/DEF."""
     card = ImageOps.fit(Image.open(FRAME).convert('RGB'), SIZE, method=Image.Resampling.LANCZOS)
     source = Image.open(SOURCE).convert('RGB')
     draw = ImageDraw.Draw(card)

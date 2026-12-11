@@ -52,6 +52,8 @@ export function clauses(line) {
   let start = 0,
     m;
   CUT.lastIndex = 0;
+  // Adds one clause: numbers, quoted names, Types and Attributes become {n1}, "{q1}", {r1}, {a1} in its key, and
+  // their text goes to `values` in order. end: the clause closes a sentence.
   const push = (raw, sep) => {
     const text = raw.trim();
     if (!text) return;
@@ -106,6 +108,7 @@ export function translateLine(line, table, name = () => undefined, miss = () => 
   let sentence = [],
     ok = true,
     any = false;
+  // Ends a sentence: translated when every clause of it was, else its English text.
   const flush = () => {
     if (!sentence.length) return;
     parts.push(ok ? sentence.map(s => s.local).join(join) : sentence.map(s => s.text).join(' '));
@@ -137,6 +140,7 @@ export function translateLine(line, table, name = () => undefined, miss = () => 
     ''
   );
 }
+// Puts a clause's values back into its translation: numbers (full-width in Japanese), names, Types, Attributes.
 function fill(local, values, table, name) {
   return local.replace(/\{([nqra])(\d+)\}/g, (x, k, i) => {
     const v = values[k][i - 1];

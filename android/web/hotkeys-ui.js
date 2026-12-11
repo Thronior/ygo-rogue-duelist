@@ -7,6 +7,7 @@ const esc = s =>
   String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // DEFAULTS: the built-in map, to tell which actions were changed (and enable "Reset All").
 const DEFAULTS = hk.resolve(null);
+// True when action `id` still has its default keys.
 const isDefault = (map, id) => map[id].every((k, i) => k === DEFAULTS[id][i]);
 // Single characters and arrows are never run through the translator (a "P" key is not a word).
 const keyText = key => {
@@ -19,6 +20,7 @@ const keyText = key => {
 export function hotkeysPane() {
   const map = hk.current(),
     clashes = hk.conflicts(map);
+  // Labels of the actions that share a key with action `id`.
   const clashWith = id =>
     clashes.filter(c => c.a === id || c.b === id).map(c => hk.action(c.a === id ? c.b : c.a).label);
   const row = a => {
@@ -46,6 +48,7 @@ export function hotkeysPane() {
 // Handles the data-do values hotkey-bind, hotkey-reset and hotkey-reset-all. Returns true when the action was one of these.
 // Changes are stored as overrides in settings.hotkeys (saved with the settings, keep that name).
 export function hotkeyAction(name, el, { settings, save, render, toast }) {
+  // Saves the map as overrides of the defaults and redraws the page.
   const apply = map => {
     settings.hotkeys = hk.overrides(map);
     save();

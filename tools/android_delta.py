@@ -1,5 +1,14 @@
 """Exact APK deltas: reuse unchanged compressed ZIP entries, send changed bytes.
 The reconstructed signed APK must be byte-for-byte identical to the release.
+
+The Android app's updater (android/src/.../UpdateActivity.java) downloads a ygo-update-<base sha256>.delta.gz that
+matches the APK it has installed and rebuilds the new APK from it; tools/windows_release.py uses the same format for
+the Windows launcher's web ZIP deltas. build_android.py keeps the last APKs as bases (archive_base) and
+finalize_releases.py writes the deltas (generate). By hand: python tools/android_delta.py <base> <target> <output>.
+
+Delta format (gzip): MAGIC, base size (u64), base SHA-256, target size (u64), target SHA-256, then records:
+0x00 + offset (u64) + length (u32) = copy those bytes of the base; 0x01 + length (u32) + bytes = literal bytes of the
+target; 0x02 = end. Numbers are big-endian.
 """
 
 from pathlib import Path
@@ -10,6 +19,7 @@ MAGIC = b'YGODLT01'
 
 
 def digest(path):
+    """SHA-256 of a file (raw bytes), read in 1 MB chunks."""
     h = hashlib.sha256()
     with open(path, 'rb') as f:
         for b in iter(lambda: f.read(1024 * 1024), b''):
@@ -18,6 +28,7 @@ def digest(path):
 
 
 def segments(path):
+    """ZIP entry name -> (offset of its compressed data in the file, compressed length, SHA-256 of those bytes)."""
     result = {}
     with zipfile.ZipFile(path) as z, open(path, 'rb') as f:
         for entry in z.infolist():
@@ -36,6 +47,8 @@ def segments(path):
 
 
 def create(base, target, output, base_hash=None, target_hash=None, new=None):
+    """Writes the delta from base to target and returns its size. Entries of 256 bytes or more whose compressed bytes
+    are unchanged are copied from the base; everything else is sent as literals."""
     old = segments(base)
     new = new or segments(target)
     size = target.stat().st_size
@@ -75,6 +88,7 @@ def create(base, target, output, base_hash=None, target_hash=None, new=None):
 
 
 def archive_base(apk):
+    """Keeps a copy of the APK about to be replaced in delta-bases/<sha256>.apk (the 3 newest are kept)."""
     if not apk.exists():
         return
     folder = apk.parent / 'delta-bases'
@@ -96,6 +110,8 @@ def archive_base(apk):
 
 
 def generate(target, target_hash=None):
+    """Writes a delta from each of the 3 newest bases to target; returns the release-manifest rows. A delta of 80% of
+    the full APK or more is dropped."""
     # Hash and scan the ~330 MB target once, not again for every base.
     rows = {}
     folder = target.parent / 'delta-bases'

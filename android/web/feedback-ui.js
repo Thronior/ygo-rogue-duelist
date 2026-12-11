@@ -102,6 +102,7 @@ export function effectiveAttributes(c, run, index) {
 
 // Sort order: by card frame (Normal, Effect, Ritual, Fusion, then Spell, Trap), then Level high to low, then name, then id.
 export function frameLevelName(a, b) {
+  // Frame rank, as cpu-deck-model.js cardFrame: Normal, Effect, Ritual, Fusion, Spell, Trap.
   const frame = c => {
     const t = c.data.type;
     return t & 1 ? (t & 64 ? 3 : t & 128 ? 2 : t & 16 ? 0 : 1) : t & 2 ? 4 : 5;
@@ -222,6 +223,7 @@ export const typeIconSrc = race =>
   `assets/icons/yugipedia/types-${String(race)
     .toLowerCase()
     .replace(/[^a-z]/g, '')}.png`;
+// An icon <img> with the label as its alt text and tooltip.
 const iconImage = (src, label, className = '') =>
   `<img${className ? ` class="${className}"` : ''} src="${src}" alt="${escapeHtml(label)}" title="${escapeHtml(label)}">`;
 
@@ -255,6 +257,7 @@ export function misprintBadges(c, run, index) {
 // ATK/DEF or seal your relics count in the shown stats, so a deck can be built against that boss. Solo only: Tag offers
 // several bosses. Not during the duel itself, where LVL 6 already lists the boss's curse with the permanent ones.
 export const STAT_CURSES = ['frailty', 'hunger', 'brittle', 'mirror_stats', 'relic_seal'];
+// The next boss's known curses that change shown stats, or [] when they do not apply (see above).
 export function bossStatCurses(run) {
   const plan = run?.next_boss,
     round = run?.round || 0;

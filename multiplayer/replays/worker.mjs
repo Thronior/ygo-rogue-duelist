@@ -181,6 +181,7 @@ export function exportReplays(env, after, ctx) {
   const { readable, writable } = new TransformStream(),
     failed = [];
   let count = 0;
+  // Asks bucket n (two hex characters) for its export; a failed call gives r = null.
   const call = n => {
     const b = n.toString(16).padStart(2, '0');
     return Promise.resolve()
@@ -192,6 +193,7 @@ export function exportReplays(env, after, ctx) {
   };
   const pending = [];
   for (let n = 0; n < Math.min(EXPORT_WINDOW, EXPORT_BUCKETS); n++) pending.push(call(n));
+  // Copies the buckets' frames into the stream in bucket order while the next calls are already running.
   const pump = (async () => {
     for (let n = 0; n < EXPORT_BUCKETS; n++) {
       const { b, r } = await pending[n];
@@ -223,6 +225,7 @@ export function exportReplays(env, after, ctx) {
 import { officialBuild, rateLimited, UNOFFICIAL, TOO_MANY } from '../shared/official-build.mjs';
 import { overCap } from '../cloudflare/meter.mjs';
 export { RequestMeter } from '../cloudflare/meter.mjs';
+// Upload requests per address per minute (rateLimited in shared/official-build.mjs).
 const RATE_LIMIT = 60;
 // Router for the routes listed at the top.
 export default {
@@ -353,6 +356,7 @@ export class ReplayBucket {
       headers: { 'Content-Type': 'application/octet-stream', 'X-Replay-Count': String(parts.length) }
     });
   }
+  // Requests to one bucket run one at a time behind this.tail.
   fetch(req) {
     const job = this.tail.then(() => this.handle(req));
     this.tail = job.catch(() => {});
@@ -366,6 +370,7 @@ export class ReplayBucket {
     await this.ctx.storage.put(id, next);
     return next;
   }
+  // Store, download, list or export (see the class comment above).
   async handle(req) {
     const u = new URL(req.url),
       id = u.pathname.slice(1),

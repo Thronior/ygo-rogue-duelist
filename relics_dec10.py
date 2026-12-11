@@ -100,6 +100,7 @@ PARTS = {
 
 
 def fused(key):
+    """Lua for one of this file's fused relics (relic_fusions.effect passes the key without 'fused_'), or None."""
     if key == 'doomsday_clock':
         return doomsday_clock()
     if key in PARTS:

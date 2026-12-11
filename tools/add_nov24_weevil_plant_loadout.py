@@ -12,7 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 runpy.run_path(str(ROOT / 'tools/safe_write.py'))['install']()
+# Weevil Underwood's character id: his key in data/character-variants.json 'variants'.
 WEEVIL = '10'
+# The loadout entry as data/character-variants.json stores it (card names as in data/era-cards.json; JP-EE2 is Expert
+# Edition Volume.2).
 LOADOUT = {
     'name': 'Overgrown Garden',
     'starting_relic': 'pollinator',
@@ -33,12 +36,14 @@ LOADOUT = {
     'background_card': 'Lonefire Blossom',
     'background': 'character-backgrounds/variant-10.jpg',
 }
+# Pack additions that go in the pack's rare slot; the others are Common.
 RARE = {'Lonefire Blossom', 'Gigaplant', 'Fairy King Truesdale'}
 # Hidden loadout relics (data/loadout-relics.json): never shown to players or in patch notes.
 HIDDEN = ['photosynthesis', 'spring_growth', 'hive', 'earth', 'chitin_carapace']
 
 
 def main():
+    """Writes the loadout and adds its pack additions to Weevil's pack."""
     path = ROOT / 'data/character-variants.json'
     variants = json.loads(path.read_text(encoding='utf8'))
     variants['variants'][WEEVIL] = LOADOUT

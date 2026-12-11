@@ -1,12 +1,18 @@
+// The character entrance: the picked duelist's portrait grows from its spot to a big centred portrait over a dark
+// backdrop, then enter() draws the next screen and its .pack-theatre fades in. Imported by mobile.js and tag-ui.js.
 import { pageZoom, pageWidth, pageHeight } from './ui-zoom.js';
 // One finite entrance at a time; cancellation never leaves an input blocker behind.
 let active, finishHidden;
+// Stops the running entrance, if any; enter() is not called when it has not run yet.
 export function cancelCharacterEntrance() {
   active?.();
 }
+// Snapshots a portrait and its position before the screen redraws, for a later characterEntrance (Tag rooms).
 export function captureCharacterEntrance(source) {
   return source?.isConnected ? { portrait: source.cloneNode(), rect: source.getBoundingClientRect() } : null;
 }
+// `source` is a portrait <img> or a captureCharacterEntrance snapshot. With neither, or with the tab hidden, enter()
+// runs at once.
 export async function characterEntrance(source, enter) {
   cancelCharacterEntrance();
   if (!(source?.portrait || source?.isConnected) || document.hidden) {
@@ -54,12 +60,14 @@ export async function characterEntrance(source, enter) {
     cancelled = true;
     cleanup();
   };
+  // Tab hidden mid-entrance: drop the animation but still go to the next screen.
   const hidden = () => {
     cancel();
     enterOnce();
   };
   active = cancel;
   finishHidden = hidden;
+  // Runs a Web Animation that cleanup() can cancel; resolves when it finishes.
   const animate = (el, frames, options) => {
     const a = el.animate(frames, options);
     animations.push(a);

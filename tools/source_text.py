@@ -10,6 +10,7 @@ _IDENTIFIER = re.compile(r'[A-Za-z0-9_$]')
 
 
 def _escape(character: str) -> str:
+    """Regex for one character; a quote matches either quote."""
     if character in '\'"':
         return '[\'"]'
     return re.escape(character)

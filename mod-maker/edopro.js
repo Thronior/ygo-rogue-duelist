@@ -182,6 +182,7 @@ export function edoproCard(e) {
 const PICS = id => `https://pics.projectignis.org:2096/pics/${id}.jpg`;
 // Folders of Project Ignis's CardScripts repository searched in order for a card's script.
 const SCRIPT_DIRS = ['official', 'pre-errata', 'unofficial', 'pre-release', 'goat'];
+// Raw URL of a card's script in one folder of the CardScripts repository.
 const SCRIPT = (dir, id) => `https://raw.githubusercontent.com/ProjectIgnis/CardScripts/master/${dir}/c${id}.lua`;
 // Downloads a card picture and stores it as the mod's cards/art/<id>.jpg.
 async function fetchPicture(id) {
@@ -216,6 +217,8 @@ export async function officialScript(id) {
   }
   return null;
 }
+// Stores a card's official script as the mod's cards/scripts/c<id>.lua and returns the folder it came from; throws
+// when no folder has it.
 async function fetchScript(id) {
   for (const dir of SCRIPT_DIRS) {
     const r = await fetch(SCRIPT(dir, id));
@@ -327,6 +330,8 @@ function putInPack(packId, rarity, ids) {
     change[zone] = { ...(change[zone] || {}), '+': [...plus] };
   }
 }
+// The "Add cards" window of the Cards page (see the header): typed or pasted cards are looked up in the game, the mod
+// and EDOPro's list.
 export async function openAddCards(rerender, changed) {
   let edoMap;
   try {
@@ -496,6 +501,9 @@ export function pickFiles(accept = '.ydk,.txt,text/plain') {
     input.click();
   });
 }
+// Reads picked .ydk / deck list files (deck-builder.js, pages/starter-decks.js). EDOPro cards they use that the mod
+// lacks are added with their pictures and scripts; cards nobody has are left out. Returns {decks, added, got, unknown,
+// missing}.
 export async function readDeckFiles(files) {
   let edoMap = new Map();
   try {
@@ -511,6 +519,7 @@ export async function readDeckFiles(files) {
     ...game.cards.map(c => [lower(c[1]), c[0]]),
     ...[...mods().values()].filter(c => c.name).map(c => [lower(c.name), Number(c.id)])
   ]);
+  // An EDOPro alternate-art ID (alias) becomes the card's main ID when that one is known.
   const mainId = id => {
     const e = edoMap.get(id);
     return e?.alias && (edoMap.has(e.alias) || gameIds.has(e.alias)) ? e.alias : id;
@@ -555,6 +564,7 @@ export async function readDeckFiles(files) {
   saveSoon();
   return { decks, added, got, unknown: [...unknown], missing: [...new Set(decks.flatMap(d => d.missing))] };
 }
+// One toast line summing up readDeckFiles' result (`what` names the decks: 'deck', 'starter deck').
 export function deckImportText({ decks, added, got, unknown, missing }, what = 'deck') {
   return [
     `Imported ${decks.length} ${what}${decks.length === 1 ? '' : 's'}.`,
@@ -637,6 +647,8 @@ const ritualLevel = id => {
   const g = game.cards.find(r => Number(r[0]) === Number(id));
   return Number(g?.[5]) || 0;
 };
+// The frame a card is drawn with: its own `frame`, else 'fusion' for a Fusion Monster with materials, 'ritual' for a
+// Ritual Monster, '' for the usual frame of its type.
 const frameOf = c =>
   c.frame ||
   (/Fusion/.test(c.type || '') && c.materials?.length
@@ -896,6 +908,7 @@ export async function importCustomCards(files) {
     } else if (KEEP(f.name))
       all.set(f.name, /\.(json|lua)$/i.test(f.name) ? await f.text() : new Uint8Array(await f.arrayBuffer()));
   }
+  // Entries read from a ZIP are bytes; loose .json/.lua files are already text.
   const text = v => (typeof v === 'string' ? v : new TextDecoder().decode(v));
   const data = file('cards/cards.json');
   data.add ??= [];
@@ -984,6 +997,7 @@ export async function importCustomCards(files) {
     jsonFiles: [...all.keys()].filter(k => /\.json$/i.test(k)).length
   };
 }
+// "Import custom cards": picks files and runs importCustomCards, then says what was added or replaced.
 async function openImportCustom(rerender, changed) {
   const files = await pickFiles('.json,.zip,.jpg,.jpeg,.png,.lua,application/json,application/zip,image/*');
   if (!files.length) return;

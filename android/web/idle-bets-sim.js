@@ -52,6 +52,7 @@ function cardKind(engine, code) {
   const t = Number(engine.data?.[Number(code)]?.type) || 0;
   return t & 4 ? 4 : t & 2 ? 2 : 1;
 }
+// The compact events of `visuals`, for the frames the minigame records as a duel plays (idle-bets.js).
 export function frameEvents(engine, visuals) {
   return events(engine, visuals);
 }
@@ -127,6 +128,7 @@ export function recordDuel(
   const frames = [];
   let last = null,
     decisions = 0;
+  // Records one frame: the events since the last step, plus both board rows when they changed.
   const capture = () => {
     const ev = events(engine, engine.visuals.splice(0));
     const board = [boardRow(0, state), boardRow(1, state)];

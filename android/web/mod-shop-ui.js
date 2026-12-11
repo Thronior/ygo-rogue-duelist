@@ -51,6 +51,7 @@ const cssColor = v => (/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(Str
 export function modShopItem(x) {
   return { name: x.name || 'Item', description: x.text || '', img: asset(x.icon) || 'assets/ui/coins.png' };
 }
+// The info window's HTML for a mod shop item: its name and text.
 export const modShopInfo = x => `<h3>${esc(x.name || 'Item')}</h3>${x.text ? `<p>${esc(x.text)}</p>` : ''}`;
 
 // styled: the CSS currently in the <style id="mod-shop-looks"> element. linesFrom: the looks object whose speech lines were

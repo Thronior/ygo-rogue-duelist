@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import randomizer as R
 
+# Card slot -> (kind, shape) asked of R.make_cards to deal a card of that slot.
 SHAPES = {
     'm_main': ('monster', 'effect'),
     's_equip': ('spell', 'Equip'),
@@ -25,10 +26,12 @@ SHAPES = {
     't_cont': ('trap', 'Continuous'),
     't_counter': ('trap', 'Counter'),
 }
+# Ids for the hand-made cards; dealt cards number theirs from FIRST_ID + 500000 up, by block and seed.
 ids = iter(range(R.FIRST_ID + 970000, R.FIRST_ID + 979999))
 
 
 def shell(slot):
+    """A copy of the first dealt card of this slot (a valid card to put other effects into)."""
     kind, shape = SHAPES[slot]
     for seed in range(400):
         for c in R.make_cards(seed, [(kind, shape)] * 4):
@@ -38,6 +41,7 @@ def shell(slot):
 
 
 def made(spec):
+    """A hand-made card: a shell of spec's slot with spec's stats and effects, its text written by the randomizer."""
     card = shell(spec['slot'])
     card['id'] = next(ids)
     for k in ('name', 'atk', 'defense', 'level', 'race', 'attribute'):
@@ -51,6 +55,8 @@ def made(spec):
 
 
 def dealt(entry, block):
+    """The dealt cards over entry's seed range whose text matches entry['match'] (at most entry['max']), with their
+    effects, parts and condition kinds. block keeps each deal entry's ids apart."""
     out = []
     kind, shape = entry['shape']
     for seed in range(*entry['seeds']):

@@ -1,7 +1,9 @@
 // Relic fusion reveal (2026-11-03): the pieces drift in, collide in a flash, and the fused relic appears.
 // Transforms and opacity only, so low-end WebViews keep up. A tap skips ahead; a second tap closes.
+// Imported by mobile.js.
 const escape = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
+// Plays the reveal over the page; resolves once the player closes it. sound(name) plays a game sound.
 export function playRelicFusion({ pieces, result, sound = () => {} }) {
   return new Promise(resolve => {
     const html = document.documentElement,
@@ -17,6 +19,7 @@ export function playRelicFusion({ pieces, result, sound = () => {} }) {
     const animations = [];
     let done = false,
       revealed = false;
+    // Skips to the end state: finishes the animations and shows the result with its chime.
     const reveal = () => {
       if (revealed) return;
       revealed = true;
@@ -24,6 +27,7 @@ export function playRelicFusion({ pieces, result, sound = () => {} }) {
       root.classList.add('revealed');
       sound('perfect-chime');
     };
+    // Fades the overlay out and removes it (once).
     const close = () => {
       if (done) return;
       done = true;

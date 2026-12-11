@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 // Run an input deck against every packaged T1-T3 CPU deck and export native replays.
+//   node tools/simulate_deck_matchups.mjs --deck <file> [--games 10] [--tier 1|2|3] [--opponent <name>] ... (see usage())
+// Reads android/web/content.json (cards and the CPU deck catalog), engine-data.json and scripts.json, plays every duel
+// with the game's own CPU on both sides, and writes run.json, results.jsonl, overview.json/.md, matchups.csv and one
+// native replay per duel to simulations/deck-matchups/<deck>-<time>/ or --out.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,12 +14,15 @@ import { replayVersion } from '../android/web/replay-version.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_OUT_ROOT = path.join(ROOT, 'simulations', 'deck-matchups');
 const MAX_DECISIONS_DEFAULT = 3000;
+// The Lua every duel starts with, as in Watch CPU Duel (cpu-viewer.js): the "SHADOW_RUN_RNG 2" marker makes engine.js
+// use the full expanded seed, and the anti-streak helper is switched on when the core has it; no relics or curses.
 const NEUTRAL_PASSIVES = '-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
 
 function usage() {
   return `Deck matchup simulator\n\nUsage:\n  node tools/simulate_deck_matchups.mjs --deck <file> [options]\n\nInput formats: .ydk, JSON ({"main":[...],"extra":[...]}), or a text deck list\nwith card names/IDs, optionally prefixed with counts (for example, 3x Card Name [12345678]).\n\nOptions:\n  --deck <file>            Input deck file (required)\n  --games <number>         Duels per matchup (default: 10)\n  --seed <number>          Base random seed (default: generated)\n  --out <directory>        Exact output directory (default: a new folder under ${DEFAULT_OUT_ROOT})\n  --limit-matchups <n>     Run only the first n matchups (for smoke tests)\n  --opponent <text>        Filter matchups by character name or deck ID\n  --tier <1|2|3>           Only play the CPU decks of one tier\n  --trace-decisions        Save AI decision details to decisions.jsonl\n  --max-decisions <n>      Safety cap per duel (default: ${MAX_DECISIONS_DEFAULT})\n  --help                   Show this help\n\nEach run saves native replay JSON files, results.jsonl, overview.json, overview.md,\nand matchups.csv. Aggregate win rate counts each draw as half a win.`;
 }
 
+// "--name value" or "--name=value" -> { name: value } (dashes become underscores); --help and --trace-decisions take no value.
 function parseArgs(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i++) {
@@ -38,6 +45,7 @@ function parseArgs(argv) {
   return options;
 }
 
+// Card/opponent names compared without accents, case, spaces or punctuation.
 const normalizeName = value =>
   String(value)
     .normalize('NFKD')
@@ -51,9 +59,11 @@ const slug = value =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'deck';
+// Replays hold BigInts (the engine seed); they are written as {"$bigint": "<digits>"}, the game's replay format.
 const replayStringify = value =>
   JSON.stringify(value, (_, item) => (typeof item === 'bigint' ? { $bigint: String(item) } : item), 2);
 
+// A card of a prompt as name, code and place, for the decision trace.
 function describeCard(engine, card) {
   if (!card?.code) return null;
   return {
@@ -66,6 +76,7 @@ function describeCard(engine, card) {
   };
 }
 
+// One CPU decision for decisions.jsonl: the prompt, the options it offered and what the CPU picked.
 function describeDecision(engine, message, response) {
   const enumName = (values, value) => Object.entries(values).find(([, code]) => code === value)?.[0] ?? value;
   const buckets = [
@@ -134,6 +145,7 @@ function describeDecision(engine, message, response) {
   };
 }
 
+// Cards by id and by normalized name (the first card of a name wins).
 function makeCardLookup(cards) {
   const byId = new Map();
   const byName = new Map();
@@ -147,6 +159,7 @@ function makeCardLookup(cards) {
   return { byId, byName };
 }
 
+// A card id from "12345678", "Card Name [12345678]" or "Card Name"; throws for an unknown card.
 function resolveCard(value, lookup, sourceLine) {
   const text = String(value).trim();
   if (/^\d+$/.test(text)) {
@@ -165,6 +178,7 @@ function resolveCard(value, lookup, sourceLine) {
   return Number(card.id);
 }
 
+// One deck-list entry (an id, {id|code|name, count|quantity}, or text like "3x Card Name") -> its card ids, one per copy.
 function parseEntry(raw, zone, lookup, sourceLine) {
   if (Number.isInteger(raw)) return [resolveCard(raw, lookup, sourceLine)];
   if (raw && typeof raw === 'object') {
@@ -186,6 +200,7 @@ function parseEntry(raw, zone, lookup, sourceLine) {
   return Array.from({ length: count }, () => id);
 }
 
+// .ydk or a pasted list: #main/#extra/!side markers or "Main Deck:"-style headings; side deck cards are left out.
 function parseTextDeck(text, lookup) {
   const deck = { main: [], extra: [] };
   let zone = 'main';
@@ -218,6 +233,7 @@ function parseTextDeck(text, lookup) {
   return deck;
 }
 
+// {"main": [...], "extra": [...]} (or mainDeck/extraDeck).
 function parseJsonDeck(text, lookup) {
   let input;
   try {
@@ -243,6 +259,7 @@ function readInputDeck(file, lookup) {
   return parseTextDeck(text, lookup);
 }
 
+// Every card must be known and in the right deck: TYPE_FUSION (64) cards go to the Extra Deck, others to the Main Deck.
 function validateDeck(deck, lookup) {
   if (!deck.main.length) throw new Error('The input deck has no cards in its Main Deck.');
   for (const zone of ['main', 'extra']) {
@@ -259,6 +276,7 @@ function validateDeck(deck, lookup) {
   }
 }
 
+// Every T1-T3 CPU deck as { characterId, character, tier, deckId, main, extra }, sorted by tier then name.
 function currentMatchups(meta) {
   const all = [];
   // cpuWatchDecks is the full catalog exposed by Watch CPU Duel, including
@@ -284,12 +302,14 @@ function currentMatchups(meta) {
   return all;
 }
 
+// [{ id, name, count }] for a list of card ids.
 function cardCounts(ids, byId) {
   const counts = new Map();
   for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1);
   return [...counts].map(([id, count]) => ({ id, name: byId.get(id)?.name || `Card ${id}`, count }));
 }
 
+// Writes through a temporary file, so an interrupted run never leaves half a report.
 function safeWrite(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.tmp`;
@@ -297,11 +317,13 @@ function safeWrite(file, text) {
   fs.renameSync(temp, file);
 }
 
+// Quotes a CSV field when it holds a quote, comma or line break.
 function csvCell(value) {
   const text = String(value ?? '');
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
+// Results per matchup and per tier; the win rate counts a draw as half a win and leaves out failed/unfinished duels.
 function summarize(matchups, records, plannedPerMatchup) {
   const rows = matchups.map(matchup => {
     const games = records.filter(
@@ -351,6 +373,7 @@ function summarize(matchups, records, plannedPerMatchup) {
   return { matchups: rows, tiers };
 }
 
+// overview.md: the run settings, tier and matchup tables, and the input deck.
 function makeMarkdown({ manifest, deck, cardLookup, summary }) {
   const percent = value => (value === null ? '—' : `${(value * 100).toFixed(1)}%`);
   const lines = [
@@ -397,6 +420,7 @@ function makeMarkdown({ manifest, deck, cardLookup, summary }) {
   return lines.join('\n');
 }
 
+// Writes overview.json, overview.md and matchups.csv (CRLF line ends).
 function writeReports(outDir, manifest, deck, lookup, matchups, records) {
   const summary = summarize(matchups, records, manifest.gamesPerMatchup);
   const report = {
@@ -553,6 +577,7 @@ async function main() {
       const gameResults = [];
       for (let gameNumber = 1; gameNumber <= games; gameNumber++) {
         const globalIndex = (matchupIndex - 1) * games + (gameNumber - 1);
+        // Each duel's seed spreads the base seed by the golden-ratio constant; the input deck alternates first and second seat.
         const gameSeed = (seed + Math.imul(globalIndex + 1, 0x9e3779b9)) >>> 0;
         const inputSeat = (gameNumber - 1) % 2;
         const opponent = { main: matchup.main, extra: matchup.extra };

@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-REBECCA-HAWKINS'
+# Card names (as in the card data) that leave every slot of the pack.
 REMOVE = [
     # Fairies and LP gain (her Grand Championship "Anti-Cure" deck, not this loadout)
     'Cure Mermaid',
@@ -60,6 +61,8 @@ REMOVE = [
     'Catnipped Kitty',
     'Book of Moon',
 ]
+# Card names put in the common slot, then ADD_RARE in the rare slot (also shown as the pack's rares), each with that
+# rarity label.
 ADD_COMMON = [
     # Discard and self-mill: fill her own Graveyard for Shadow Ghoul
     'The Cheerful Coffin',
@@ -103,6 +106,8 @@ HEALING_BACK = {
 
 
 def main():
+    """Applies REMOVE (by name, whatever art ID the pack holds), ADD_COMMON, ADD_RARE and HEALING_BACK to the pack in
+    data/packs.json; writes only when something changed."""
     by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/cards.json').read_text(encoding='utf8'))}
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))

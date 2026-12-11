@@ -11,6 +11,7 @@ export function syncStatus() {
     return null;
   }
 }
+// Stores the last sync result ({ at, error }) for Settings.
 function saveStatus(value) {
   try {
     localStorage.setItem(STATUS_KEY, JSON.stringify(value));

@@ -1,6 +1,7 @@
 // A stand-in picture for a card a mod adds without one (cards/art/<id>.jpg is optional, docs/modding/README.md step 4).
 // Without it the card preloader stops the game with "N card images could not load" (2026-12-09). The picture is a small
 // SVG card in the card's frame colour with its name, type line, text and ATK/DEF, made at once (no canvas, no worker).
+// Imported by mod-loader.js.
 // [EDOPro TYPE_* bit, frame colour]. The first bit the card has wins, so the order matters.
 const FRAMES = [
   [0x4000, '#ffffff'],

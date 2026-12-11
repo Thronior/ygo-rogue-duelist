@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / 'data/randomizer'
+# Zone values the game's own blocks understand; a piece naming any other zone is not dealt (see plain()).
 GAME_ZONES = {'deck', 'hand', 'gy', 'banished', 'deck_gy', 'deck_hand', 'deck_hand_gy'}
 # randomizer.lua's local helpers the library's Lua uses: randomizer.lua exports them as Randomizer.L.
 HELPERS = [
@@ -48,6 +49,7 @@ HELPERS = [
     'activated',
     'both',
 ]
+# Randomizer tables a block's Lua can call another block through (R.<table>.<key>); those blocks load first.
 TABLES = ('Act', 'Event', 'Cost', 'Aura', 'Rule', 'State', 'Limit', 'Other')
 SKIP_FILE = OUT / 'library-skip.json'  # {key: why}, from the engine test
 
@@ -86,6 +88,7 @@ def lexed(text):
 
 
 def why_not(key, b, game_keys, game_texts):
+    """Why a library block is left out (see the module docstring), or None to add it."""
     m, t = b['meta'], b['meta'].get('text', '') or ''
     norm = lambda s: re.sub(r'\s+', ' ', re.sub(r'\{\w+\}', '{}', str(s or '').lower())).strip(' .')
     if key in game_keys:
@@ -135,6 +138,7 @@ def plain(p):
 
 
 def main(lib):
+    """Reads the library's blocks/ and cards/ folders and writes the two data files."""
     import randomizer as R
 
     lib = Path(lib)

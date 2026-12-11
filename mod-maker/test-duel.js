@@ -15,7 +15,10 @@ import { project } from './store.js';
 import { game } from './schemas.js';
 import { parseYdk } from './deck-rules.js';
 
+// The zones of each side of a test scenario. These key names are what the game's mod-test-duel.js reads: they must
+// stay.
 const ZONES = ['hand', 'monsters', 'monsters_def', 'monsters_set', 'spells', 'spells_up', 'gy', 'banished', 'deck'];
+// An empty side: no cards or relics, 8000 LP, the random Deck.
 const blank = () => ({ ...Object.fromEntries(ZONES.map(k => [k, []])), relics: [], lp: 8000, deck_pick: '' });
 const DECK_RX = /^decks\/(.+)\.ydk$/;
 // The Deck choice: '' random monsters, 'only' the cards put in it, 'mod:<name>', 'game:<file>' or 'starter:<id>'.
@@ -36,6 +39,7 @@ function deckChoice(pick) {
   }
   return {};
 }
+// The Deck select of one side; its value is kept in s.deck_pick (see deckChoice).
 function deckSelect(s) {
   const mods = Object.keys(project.text)
     .map(p => DECK_RX.exec(p)?.[1])
@@ -79,11 +83,12 @@ let last = null; // the last setup, kept while the Maker is open
 export async function testDuelSetup(subject) {
   const s = structuredClone(last || { you: blank(), opponent: blank() });
   for (const k of ['you', 'opponent']) s[k] = { ...blank(), ...s[k] };
+  // True when the card is already in your hand or on your field.
   const placed = id => ['hand', 'monsters', 'spells'].some(k => s.you[k].includes(id));
   if (subject.card && !placed(subject.card)) s.you.hand.unshift(subject.card);
   if (subject.relic && !s.you.relics.includes(subject.relic)) s.you.relics.unshift(subject.relic);
-  // Copies (Discord, 2026-12-07): up to 10 cards in a hand, 5 monsters, 5 Spells & Traps.
-  // Copies: up to 10 in a hand, 5 per field row, 30 in the GY or banished, 60 in the Deck. The game drops cards that do
+  // Copies (Discord, 2026-12-07; more zones since): up to 10 in a hand, 5 per field row, 30 in the GY or banished,
+  // 60 in the Deck. The game drops cards that do
   // not fit the zones still free (5 monster zones in all, 5 Spell & Trap zones in all).
   const ZONE = {
     hand: ['hand', 'H', 10],
@@ -107,6 +112,7 @@ export async function testDuelSetup(subject) {
     banished: 'Ban.',
     deck: 'Deck'
   };
+  // A card-picker group for one zone of one side (badge: the mark on a placed card; max: cards the zone takes).
   const group = (side, key) => {
     const [what, badge, max] = ZONE[key];
     return {
@@ -128,6 +134,7 @@ export async function testDuelSetup(subject) {
     groups: [...ZONES.map(k => group('you', k)), ...ZONES.map(k => group('opponent', k))],
     empty: 'None.'
   });
+  // The LP box of a side (1 to 1,000,000; 8000 when the box holds no number).
   const lp = side => {
     const i = el('input', {
       type: 'number',
@@ -143,6 +150,7 @@ export async function testDuelSetup(subject) {
     };
     return i;
   };
+  // One side's column: LP, Deck and relics.
   const side = (key, title) =>
     el(
       'div',
@@ -199,6 +207,7 @@ export async function testDuelSetup(subject) {
     if (subject.card) you.hand = [subject.card];
     return { you, opponent: blank(), fill: true };
   }
+  // The scenario sent to the game: {you, opponent, both}, each side's deck_pick turned into deck_mode or deck_full.
   last = s;
   const out = structuredClone(s);
   for (const k of ['you', 'opponent']) {

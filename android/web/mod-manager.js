@@ -1,6 +1,7 @@
 // Mod Manager (docs/modding/DESIGN.md, 2026-12-01): opened from the Mods icon under the Discord icon on the main menu.
 // Install (ZIP), turn on/off, load order, export, remove. Changes apply after a restart, because mods are merged into
 // the game's files while it starts (mod-loader.js).
+// Imported by mobile.js (the Mods button).
 import { readZip, writeZip } from './mod-zip.js';
 import { inspectMod, describeMod, modIcon, looksOnly } from './mod-format.js';
 import { listMods, installMod, updateMod, deleteMod, moveMod, getMod } from './mod-store.js';
@@ -80,6 +81,7 @@ function icon(files, manifest) {
   iconURLs.push(url);
   return `<img class="mod-icon" src="${url}" alt="">`;
 }
+// Releases the blob: URLs of the icons drawn last time.
 function freeIcons() {
   for (const url of iconURLs) URL.revokeObjectURL(url);
   iconURLs = [];
@@ -176,6 +178,7 @@ async function showCatalogue(force = false) {
   freeIcons();
   ui.dialog('Mod catalogue', catalogueMarkup({ catalogue, links: myLinks(), installed, esc, button }));
 }
+// Downloads a mod from a pasted GitHub link and opens the install confirmation.
 async function installFromLink(url) {
   if (!String(url || '').trim()) throw Error("Paste a mod's GitHub link first.");
   checkLink(url);

@@ -1,4 +1,9 @@
-"""Render a contact sheet PNG of every card in a pack. Usage: export_pack_image.py PACK-ID"""
+"""Render a contact sheet PNG of every card in a pack. Usage: export_pack_image.py PACK-ID
+
+A script (runs at import): reads the pack from content.py and the pictures from assets/cards, and writes
+exports/<PACK-ID>.png with the Rares first (gold frame and R badge), then the Commons, 9 per row. Uses the Windows
+Arial fonts.
+"""
 
 import sys, os
 from pathlib import Path
@@ -16,6 +21,7 @@ rare = list(p['rare'])
 common = list(p['common'])
 order = [(c, 'Rare') for c in rare] + [(c, 'Common') for c in common]
 
+# Columns; card picture width/height; padding; room for the name below each picture (pixels).
 cols, tw, th, pad, label = 9, 150, 219, 12, 48
 cellw, cellh = tw + 2 * pad, th + label + 2 * pad
 rows = (len(order) + cols - 1) // cols
@@ -37,6 +43,7 @@ d.text(
 
 
 def wrap(name, fnt, maxw, maxlines=2):
+    """Splits a card name into at most maxlines lines of maxw pixels; the last line ends in '...' when cut."""
     words, lines, cur = name.split(), [], ''
     for w in words:
         t = w if not cur else cur + ' ' + w
@@ -63,6 +70,7 @@ def wrap(name, fnt, maxw, maxlines=2):
 
 
 def art(cid):
+    """The card's picture scaled to fit the cell, or None when there is none."""
     for e in ('jpg', 'jpeg', 'png'):
         fp = ROOT / 'assets/cards' / ('%s.%s' % (cid, e))
         if fp.exists():

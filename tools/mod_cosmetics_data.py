@@ -13,12 +13,14 @@ WEB = ROOT / 'android/web'
 
 
 def look_settings():
+    """mod-cosmetics.js's LOOK_SETTINGS list."""
     text = (WEB / 'mod-cosmetics.js').read_text(encoding='utf8')
     # The list sits between /*json*/ and /*end*/; the formatter may put the closing ';' before /*end*/.
     return json.loads(text.split('/*json*/', 1)[1].split('/*end*/', 1)[0].strip().rstrip(';'))
 
 
 def _bases():
+    """mod-cosmetics.js's BASE_LOOKS list (written with single quotes, read as JSON)."""
     text = (WEB / 'mod-cosmetics.js').read_text(encoding='utf8')
     pairs = re.search(r'export const BASE_LOOKS\s*=\s*(\[.*?\]);', text, re.S).group(1)
     return json.loads(pairs.replace("'", '"'))
@@ -45,6 +47,8 @@ def look_defaults(settings):
 
 
 def sleeves():
+    """The card sleeves for the Maker (id, name, text, tier, unlock kind) and, per unlock kind, the keys a mod's unlock
+    rule can use."""
     rows = json.loads((ROOT / 'data/card-sleeves.json').read_text(encoding='utf8'))['sleeves']
     keys = {}
     for s in rows:
@@ -70,6 +74,7 @@ def sleeves():
 
 
 def soundtrack():
+    """The soundtrack's tracks (id, title, game) that have their .m4a file."""
     tracks = json.loads((ROOT / 'assets/music/soundtrack.json').read_text(encoding='utf8'))['tracks']
     return [
         dict(id=k, title=v.get('title', k), game=v.get('game', ''))
@@ -79,6 +84,7 @@ def soundtrack():
 
 
 def cosmetics():
+    """All of it: {sleeves, soundtrack, looks: {bases, settings, fonts, defaults}}."""
     settings = look_settings()
     fonts = re.findall(
         r'(\w+):',

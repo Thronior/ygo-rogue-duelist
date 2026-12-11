@@ -97,10 +97,12 @@ export function openPacks({
         if (!closed) fn();
       }, ms * 1.2)
     );
+  // Cancels every pending timer of this screen.
   const clear = () => {
     timers.forEach(clearTimeout);
     timers = [];
   };
+  // Closes the screen once: stops timers and sound, removes the dialog, then calls done().
   const finish = () => {
     if (closed) return;
     closed = true;
@@ -130,8 +132,10 @@ export function openPacks({
     dialog.append(fx);
     later(() => fx.remove(), 1400);
   }
+  // The content.packs entry of the pack being opened; ids: the cards it gave.
   const info = () => content.packs.find(p => p.id === packs[index].id);
   const ids = () => packs[index].cards || [];
+  // Card n face down: a button (data-reveal="n") with the rarity's shine class and label.
   function cardMarkup(id, n) {
     const s = shineOf(info(), id);
     return `<button class="pack-pull ${shineClass(s)}" data-reveal="${n}" data-label="${esc(s.label)}" aria-label="Reveal card ${n + 1}"><img src="assets/card-back.jpg" alt="Face-down card"><span>?</span></button>`;
@@ -196,6 +200,7 @@ export function openPacks({
       tiers = { ultra: false, rare: false };
     let total = 0,
       fresh = 0;
+    // One pack's section of the Open-all summary grid.
     const group = pack => {
       const p = content.packs.find(x => x.id === pack.id);
       return `<section class="pack-summary-group"><h3>${esc(p?.name || 'Your cards')}</h3><div class="pack-summary-grid">${(
@@ -235,6 +240,7 @@ export function openPacks({
     sound('pack-rustle');
     dialog.querySelector('.pack-open').disabled = true;
     dialog.querySelector('.pack-open-all')?.remove();
+    // Puts the cards face down on the stage, then turns them over one by one (210 ms apart before the 1.2 stretch).
     const deal = () => {
       dialog.querySelector('.pack-stage').innerHTML =
         `<div class="pack-reveal-dust" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div><div class="pack-pulls">${ids().map(cardMarkup).join('')}</div>`;

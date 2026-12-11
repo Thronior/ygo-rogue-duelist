@@ -6,22 +6,27 @@
 // the launcher's origin fine): on Workers Paid a server at its limit or in trouble still answers /status with JSON, so a
 // /status that never arrives while GitHub does means a firewall, antivirus web filter, VPN or DNS filter on the
 // player's side blocks the workers.dev servers. The Windows app connects through msedgewebview2.exe, not the game's exe.
+// Imported by mobile.js, tag-ui.js, collector-ui.js and spectate-ui.js.
 import { nextUtcMidnight } from './quota-pause.js';
 const LIMIT = /today's usage limit|exceeded allowed|daily (?:limit|allowance)|allowance|quota/i;
 let base = null;
+// The rooms server's address from multiplayer-config.json (read once).
 async function endpoint() {
   if (base) return base;
   const config = await fetch('./multiplayer-config.json').then(r => r.json());
   return (base = String(config.signalingUrl || '').replace(/\/$/, ''));
 }
+// Time left until the 00:00 UTC reset as [hours, minutes] (minutes at least 1).
 export function resetIn(now = Date.now()) {
   const ms = Math.max(0, nextUtcMidnight(now) - now);
   return [Math.floor(ms / 3600000), Math.max(1, Math.ceil((ms % 3600000) / 60000))];
 }
+// What to say when the servers hit their daily free limit.
 export function limitMessage() {
   return "The online servers have reached today's free usage limit, so online play, cloud saves and global stats are paused. They come back after the daily reset at 00:00 UTC. Your progress on this device is safe.";
 }
 export const OFFLINE = "You're offline. Online play needs an internet connection.";
+// What to say when the servers do not answer and the cause is unknown.
 export function unreachableMessage() {
   return "Can't reach the online servers right now. If they have reached today's usage limit, they come back after the daily reset at 00:00 UTC. Your progress on this device is safe.";
 }
@@ -44,6 +49,7 @@ export function blockedMessage(desktop = !!globalThis.ShadowDesktop) {
 }
 // One small request, at most once a minute, and only after the rooms server did not answer at all.
 let probe = null;
+// Whether the internet works at all (a HEAD request to GitHub), cached for a minute.
 export async function internetWorks({ request = fetch, now = Date.now() } = {}) {
   if (probe && now - probe.at < 60000) return probe.ok;
   const ok = await request('https://api.github.com/', {

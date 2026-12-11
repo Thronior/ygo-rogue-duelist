@@ -3,8 +3,11 @@
 // version to the same game tab, which restarts with it. The game sends back its start, the mod's problems and errors.
 // The live webapp has the mod loader since 0.2.56 (2026-12-09), so every Maker opens it (user, 2026-12-09: the
 // mod-game test build is no longer updated).
+// localStorage key of the game address the Maker opens (changed on the test page; the name must stay so authors keep
+// theirs). DEFAULT is the live webapp.
 const KEY = 'ygo-mod-maker-game-url',
   DEFAULT = 'https://ygo-rogue.pages.dev/';
+// The game's address: the saved one, else the live webapp.
 export const gameURL = () => {
   try {
     return localStorage.getItem(KEY) || DEFAULT;
@@ -12,6 +15,7 @@ export const gameURL = () => {
     return DEFAULT;
   }
 };
+// Saves a new game address (empty restores the default) and returns the one in use; throws for a non-http(s) one.
 export function setGameURL(value) {
   const text = String(value || '').trim();
   if (!text) {
@@ -23,28 +27,35 @@ export function setGameURL(value) {
   localStorage.setItem(KEY, url.href);
   return url.href;
 }
+// Messages go only to, and are only accepted from, the game's origin.
 const origin = () => new URL(gameURL()).origin;
 
+// win: the game tab; pending: the job waiting for that tab to say it is ready; listener: the test page's redraw.
 let win = null,
   pending = null,
   listener = () => {};
 // What the test page shows: {text, level ('', 'ok', 'error'), log: [{level, text}]}.
 export const testState = { text: '', level: '', log: [] };
+// Sets the test page's redraw function.
 export function onTestChange(fn) {
   listener = fn;
 }
+// Sets the status line.
 function set(text, level = '') {
   testState.text = text;
   testState.level = level;
   listener();
 }
+// Adds a log line (newest first, at most 100).
 function log(text, level = 'error') {
   testState.log.unshift({ level, text, at: new Date().toLocaleTimeString() });
   testState.log.length = Math.min(testState.log.length, 100);
   listener();
 }
 
-// scenario: a "Test in a duel" setup (test-duel.js) the game opens a duel with once it has started, or null.
+// Sends {type: 'ygo-mod-test', zip, scenario} (the ZIP bytes are transferred, not copied); the game's mod-test.js
+// reads these names. scenario: a "Test in a duel" setup (test-duel.js) the game opens a duel with once it has
+// started, or null.
 function send({ bytes, scenario }) {
   win.postMessage({ type: 'ygo-mod-test', zip: bytes, scenario }, origin(), [bytes]);
 }
@@ -71,6 +82,8 @@ export async function testInGame(makeZip, scenario = null) {
   set('Opening the game…');
 }
 
+// Answers from the game tab (mod-test.js): ygo-mod-test-ready, -started, -duel, -error and -log. These type names are
+// the protocol with the game, so they must stay.
 addEventListener('message', e => {
   if (!win || e.source !== win || e.origin !== origin()) return;
   const d = e.data || {};

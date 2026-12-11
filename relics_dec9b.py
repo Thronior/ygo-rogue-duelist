@@ -307,6 +307,7 @@ TERRITORY_WEAK=weak end'''
 
 
 def court_audience():
+    """Court Audience: an extra Normal Summon for the three Knights, and Jack's Knight's once-per-turn no-Tribute Summon."""
     from approved_relic_effects import each_card
 
     start, finish = each_card(
@@ -328,6 +329,7 @@ e:SetTarget(function(e,c) return c:IsCode({','.join(map(str, KNIGHTS))}) end) Du
 
 
 def crump_card():
+    """Crump Card: each time a monster on the field returns to the hand, your face-up monsters gain 500 ATK/DEF."""
     from approved_relic_effects import event
 
     back = 'eg:IsExists(function(c) return c:IsMonster() and c:IsPreviousLocation(LOCATION_MZONE) and c:IsLocation(LOCATION_HAND) end,1,nil)'
@@ -434,6 +436,8 @@ local function fodder(tp) return Duel.GetMatchingGroup(Card.IsReleasable,tp,LOCA
 
 
 def agent_search():
+    """Divine Knowledge: once per turn, when you Normal or Special Summon an "Agent", you may add The Sanctuary in the Sky
+    or an "Agent" monster with a different name from the Deck."""
     from approved_relic_effects import event
 
     agent = f'function(c) return c:IsControler(0) and c:IsFaceup() and c:IsSetCard({AGENT}) end'
@@ -452,6 +456,8 @@ def agent_search():
 
 
 def agent_immunity(opponent_only):
+    """While The Sanctuary in the Sky is face-up, your "Agent" monsters are unaffected by Spell/Trap effects: every one but
+    The Sanctuary's own, or with `opponent_only` only your opponent's."""
     from approved_relic_effects import stat
 
     if opponent_only:
@@ -476,6 +482,8 @@ e:SetTarget(function(e,c) return c:IsAttackPos() end) Duel.RegisterEffect(e,0) e
 
 
 def heartstrings():
+    """Heartstrings (shadow relic): your monsters gain half of each LP gain and lose half of each LP loss (damage or cost),
+    and you take 500 damage at the start of your End Phase."""
     from approved_relic_effects import event, phase
 
     gain = event(
@@ -625,6 +633,7 @@ a:SetOperation(function(e) local list=waiting waiting={} local g=Group.CreateGro
 
 
 def overwhelming_power():
+    """Overwhelming Power's three effects: the first-Standby Summon, the negation for Level 7+ monsters, the battle burn."""
     from approved_relic_effects import event, phase
 
     big = 'function(c,e) return c:IsMonster() and c:IsLevelAbove(7) and c:IsCanBeSpecialSummoned(e,0,0,false,false) end'

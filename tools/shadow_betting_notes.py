@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTES = ROOT / 'android/web/idle-bets-notes.json'
+# The languages idle-bets-notes.json has (no Arabic); HEADING is the section title in each.
 LANGS = ('en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh')
 HEADING = {
     'en': "What's new",
@@ -34,6 +35,7 @@ HEADING = {
 }
 
 
+# The entries of idle-bets-notes.json (newest first), only those newer than `after` when given.
 def entries(after=None):
     items = json.loads(NOTES.read_text(encoding='utf8'))['entries']
     if after:
@@ -60,6 +62,7 @@ def check():
     return problems
 
 
+# The HTML section for one language (English lines where a language has none); '' when there is nothing new.
 def section(lang, after=None):
     lines = [line for e in entries(after) for line in (e['notes'].get(lang) or e['notes']['en'])]
     if not lines:

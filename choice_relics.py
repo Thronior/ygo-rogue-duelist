@@ -13,7 +13,9 @@ from pathlib import Path
 import approved_relics as ar
 import archetype_relics
 
-ANCIENT_TREASURE = 190000050  # The 50-coin card stays exclusive to the All Spells pack.
+# Ancient Treasure (custom card: "Receive 50 Coins."): Card Picker refuses it, so the 50-coin card stays exclusive to
+# the All Spells pack.
+ANCIENT_TREASURE = 190000050
 # Relic keys counted as very rare (not used inside this module; tests read it).
 VERY_RARE = ('almighty', 'the_creator', 'dimensional_rift')
 # relic: (run field the chosen face is saved in, Lua toss kind, legal faces, how many plain faces the chosen one counts

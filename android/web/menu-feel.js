@@ -10,6 +10,7 @@ const settles = [
   [':scope>.game-logo', -8],
   [':scope>.carousel', 12]
 ];
+// One fade on the screen root plus the header / logo / carousel settles; `progress` (ms) starts them part-way through.
 function enter(root, progress) {
   const quiet = reduced.matches || document.documentElement.classList.contains('performance-mode');
   const list = [root.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: quiet ? 140 : 200, easing: 'ease-out' })];

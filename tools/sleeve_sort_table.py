@@ -27,6 +27,7 @@ import colorsys, datetime, hashlib, json, sqlite3, subprocess, sys
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / 'tools/sleeve-art/sleeve-sort.json'
 SLEEVES = ROOT / 'data/card-sleeves.json'
+# Monster Types in EDOPro RACE_* bit order (bit 0 Warrior, bit 1 Spellcaster ...).
 RACES = [
     'Warrior',
     'Spellcaster',
@@ -72,6 +73,7 @@ UNLOCK = [
 
 
 def slug(name):
+    """A duelist's sleeve picture name: lower case, every run of other characters turned into '-'."""
     import unicodedata, re
 
     s = unicodedata.normalize('NFKD', str(name or '').lower())
@@ -127,10 +129,12 @@ def colour(path):
 
 
 def md5(path):
+    """The first 12 hex digits of a file's MD5."""
     return hashlib.md5(path.read_bytes()).hexdigest()[:12]
 
 
 def git(*args):
+    """A git command's output, run in the repository."""
     return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True, encoding='utf8').stdout
 
 
@@ -198,6 +202,7 @@ def refresh(keys, dates_from_git=False, duelist_slugs=None):
 
 
 def card_lookup():
+    """card(cid, name): the sort fields k, n, g and r of a card from cards.cdb, found by id or else by name ({} if none)."""
     db = sqlite3.connect(ROOT / 'runtime/expansions/cards.cdb')
     archetypes = json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
 
@@ -242,6 +247,7 @@ def card_lookup():
 
 
 def unlock(rule):
+    """(index into UNLOCK, order inside that group) for a sleeve's unlock rule."""
     kind, key, low = rule.get('kind'), str(rule.get('key', '')), rule.get('min', 0) or 0
     if kind == 'default':
         return 0, 0
@@ -267,6 +273,7 @@ def unlock(rule):
 
 
 def design(sleeve, card):
+    """The design group d of a card sleeve (see the module docstring)."""
     if sleeve['rule'].get('kind') == 'default':
         return 0
     if sleeve.get('tier'):

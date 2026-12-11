@@ -1,3 +1,5 @@
+// Duel motion effects: card flights, shatters, chain link badges, turn and phase banners, screen shake (rules below).
+// Imported by mobile.js, effect-feedback.js, juice.js, legendary-summon.js and selection-feedback.js.
 import { effectOn } from './effect-options.js';
 import { pageRect } from './ui-zoom.js';
 // Duel motion effects. Helpers own their overlay nodes and remove them when finished.
@@ -7,7 +9,9 @@ import { pageRect } from './ui-zoom.js';
 // move board elements, which sit in the field's 3D perspective, and use no filters. What
 // remains are body-level overlays that fade and scale, as the original removal effect did.
 const compatMode = () => document.documentElement.classList.contains('compatibility-mode');
+// Board elements stay still with reduced motion or in compatibility mode.
 const boardStill = reduced => reduced || compatMode();
+// The current motion settings: reduced (the system setting), lite (compatibility or performance mode) and compat.
 export const motionPreferences = () => {
   const compat = compatMode();
   return {
@@ -18,6 +22,7 @@ export const motionPreferences = () => {
 };
 // animation-speed.js slows every animation; wallMs keeps an effect inside a fixed duel window.
 export const wallMs = ms => ms / (globalThis.presentationScale || 1);
+// Keyed by EDOPro Attribute bit: EARTH 1, WATER 2, FIRE 4, WIND 8, LIGHT 16, DARK 32, DIVINE 64.
 const ATTRIBUTE_COLORS = {
   1: '#d9b36c',
   2: '#62bcff',
@@ -27,10 +32,12 @@ const ATTRIBUTE_COLORS = {
   32: '#b884ff',
   64: '#ffd65b'
 };
+// Glow colour of an Attribute; anything else gets pale gold.
 export const attributeColor = attribute => ATTRIBUTE_COLORS[Number(attribute)] || '#ffeeb9';
 // Card-frame colours: Spell green, Trap rose, Monster effect amber.
 export const activationColor = type => (Number(type) & 2 ? '#3fd6a0' : Number(type) & 4 ? '#ef6aa8' : '#ffb54d');
 
+// A fixed effect layer over `rect`, appended to document.body with class 'duel-fx ' + className.
 function overlay(rect, className, html = '') {
   const el = document.createElement('div');
   el.className = 'duel-fx ' + className;
@@ -51,6 +58,7 @@ function transient(el, frames, options) {
   a.finished.catch(() => {}).finally(() => el.remove());
   return a;
 }
+// Resolves once every animation has finished or been cancelled.
 const settled = animations =>
   Promise.all(animations.filter(Boolean).map(a => a.finished.catch(() => {}))).then(() => {});
 // Style pixels for the fixed overlays: UI Scale zooms the page (ui-zoom.js).
@@ -488,6 +496,8 @@ const popBadge = (badge, reduced) =>
         ],
         { duration: 260, easing: 'ease-out' }
       );
+// Puts chain link number `link` on its card (anchor) with an activation flare. A quiet badge skips its pop until
+// revealChainLinks. Returns the animations.
 export function showChainLink(anchor, link, { color, quiet = false, reduced = false, lite = false }) {
   const animations = [],
     r = visible(anchor);
@@ -517,12 +527,14 @@ export function showChainLink(anchor, link, { color, quiet = false, reduced = fa
   );
   return animations;
 }
+// Pops in the quiet badges.
 export function revealChainLinks(root, { reduced = false } = {}) {
   for (const badge of root.querySelectorAll('.chain-link-badge.quiet')) {
     badge.classList.remove('quiet');
     popBadge(badge, reduced);
   }
 }
+// Marks link `link` resolving (or negated) and fades its badge out.
 export function resolveChainLink(root, link, { negated = false, reduced = false } = {}) {
   for (const badge of root.querySelectorAll(`.chain-link-badge[data-link="${link}"]`)) {
     badge.classList.add(negated ? 'negated' : 'resolving');
@@ -545,6 +557,7 @@ export function resolveChainLink(root, link, { negated = false, reduced = false 
     );
   }
 }
+// Removes the badges that are not playing their resolve animation.
 export function clearChainLinks(root) {
   root.querySelectorAll('.chain-link-badge:not(.resolving):not(.negated)').forEach(el => el.remove());
 }
@@ -650,6 +663,7 @@ export function phaseGlint(button, { reduced = false } = {}) {
 // cue's window closes. A new banner retires the previous one unless that one outranks it
 // (a turn banner is not replaced by the phases that follow it); then it is skipped.
 const banners = new WeakMap();
+// Shows banner `el` on `field` for visibleMs; returns null, showing nothing, while a higher-priority banner is up.
 export function showBanner(field, el, { visibleMs = 900, priority = 1, reduced = false } = {}) {
   const current = banners.get(field);
   if (current && current.priority > priority) return null;

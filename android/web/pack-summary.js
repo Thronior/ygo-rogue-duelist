@@ -99,6 +99,7 @@ const TYPE_GROUP = new RegExp(
     'g'
   ),
   TYPE_WORD = new RegExp(TYPE_NAME, 'g');
+// "Winged-Beast" -> "Winged Beast": the form card text uses (TYPE_BY_KEY maps it back).
 const typeKey = s => s.replace('-', ' '),
   TYPE_BY_KEY = new Map(MONSTER_TYPES.map(r => [typeKey(r), r]));
 const supportMemo = new WeakMap(),
@@ -150,10 +151,12 @@ export const STAPLES = new Set([
   'Book of Moon',
   'Sangan'
 ]);
+// Whether a card is one of the generic staples above.
 export const stapleCard = c => !!c && STAPLES.has(c.name);
 
 // Support themes: `has` decides whether the summary names it (at least `min` cards), `match` which cards the link shows.
 // The Fusion and Ritual links also show the Spells that summon them.
+// Rough text tests for the Removal and Recovery themes.
 const removal = c => /destroy|banish|return.*hand/i.test(c.desc),
   recovery = c => /gain.*LP|increase.*Life Points/i.test(c.desc);
 export const PACK_THEMES = [
@@ -239,6 +242,7 @@ export function packFilterOptions(content) {
   let o = filterOptions.get(content);
   if (o) return o;
   const races = new Set();
+  // data.type & 1 is EDOPro's TYPE_MONSTER.
   for (const c of content.cards) if (c.data?.type & 1 && MONSTER_TYPES.includes(c.race)) races.add(c.race);
   o = { themes: PACK_THEMES.map(x => x.name), types: MONSTER_TYPES.filter(r => races.has(r)) };
   filterOptions.set(content, o);

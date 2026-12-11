@@ -24,6 +24,7 @@ const STATS = [0.42, 0.911, 0.924, 0.942];
 export function donorsFor(card, pool) {
   const r = card.randomized,
     t = card.data.type;
+  // isMon: a monster card (type bit 0x1); frameOf: the frame a monster is printed with.
   const isMon = c => c.data && c.data.type & 1;
   const frameOf = c =>
     c.data.type & 0x40 ? 'fusion' : c.data.type & 0x80 ? 'ritual' : c.data.type & 0x20 ? 'effect' : 'normal';
@@ -71,6 +72,7 @@ function fitText(ctx, text, x, y, maxWidth) {
 }
 // Japanese and Chinese wrap between any two characters, except before closing marks (as localized-card-art.js does).
 const NO_START = '、。，．・：；？！ー）」』】〕〉》”’ぁぃぅぇぉっゃゅょァィゥェォッャュョ';
+// Splits text into lines that fit `width` on the canvas: between words, or between any characters when charWrap.
 function wrap(ctx, text, width, charWrap = false) {
   const lines = [];
   for (const para of text.split('\n')) {
@@ -107,8 +109,8 @@ const CARD_FACES = {
   ja: { name: '"YGO JA Name"', text: '"YGO JA Text"', type: '"YGO JA Text"', nameScale: 1.2 },
   ko: { name: '"YGO KO Name"', text: '"YGO KO Text"', type: '"YGO KO Type"', nameScale: 1.2 }
 };
+// A CSS font list with the card face first, when there is one.
 const stack = (face, base) => (face ? `${face},${base}` : base);
-// True once a face of that family has loaded (document.fonts.check() also says true for an unknown family).
 // True once a face of that family has loaded (document.fonts.check() also says true for an unknown family).
 export const faceLoaded = family =>
   !!family &&

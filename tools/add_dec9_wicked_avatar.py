@@ -19,9 +19,11 @@ import json, runpy, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Reuses add_nov23_toon_cards.py's main() (card data, translations and art); run_name keeps its own __main__ from running.
 toon = runpy.run_path(str(ROOT / 'tools/add_nov23_toon_cards.py'), run_name='wicked_avatar')
 AVATAR, ERASER, DREADROOT = 21208154, 57793869, 62180201
 IDS = (AVATAR,)
+# The card's data/i18n/cards/ar.json entry: [name, effect text, the 16 effect hint strings (str1-str16)].
 ARABIC = [
     'الأفاتار الشرير',
     'لا يمكن استدعاء هذه البطاقة بشكل خاص. لا يمكن استدعاء هذه البطاقة بشكل عادي أو محجوب إلا بالتضحية بـ3 وحوش. '
@@ -32,6 +34,7 @@ ARABIC = [
 
 
 def add_to_packs():
+    """Puts the card in every pack that holds another Wicked God, in the same slot and with the same rarity and weight."""
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
     changed = False
@@ -55,6 +58,7 @@ def add_to_packs():
 
 
 def add_arabic():
+    """Writes the Arabic entry unless the card already has one."""
     path = ROOT / 'data/i18n/cards/ar.json'
     table = json.loads(path.read_text(encoding='utf8'))
     if str(AVATAR) in table:

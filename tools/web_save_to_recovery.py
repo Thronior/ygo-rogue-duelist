@@ -11,6 +11,8 @@ import json, re, sys
 from pathlib import Path
 
 
+# The recovery file (a dict) for an exported save text: {file name: file JSON text}, wrapped as
+# format 'ygo-device-recovery-v1'. Raises ValueError for anything the app would refuse.
 def convert(text):
     files = json.loads(text)
     if isinstance(files, dict) and files.get('format') == 'ygo-device-recovery-v1':
@@ -28,6 +30,7 @@ def convert(text):
     return {'format': 'ygo-device-recovery-v1', 'backup': {'schema': 1, 'files': files, 'extras': {}}}
 
 
+# Converts argv[1] and prints what the save holds; returns the exit code.
 def main(argv):
     if len(argv) < 2:
         print(__doc__)

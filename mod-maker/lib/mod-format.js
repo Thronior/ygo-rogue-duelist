@@ -9,6 +9,7 @@ export const FORMAT = 1;
 const ID = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 // Any of these is code that runs with the game's own rights, so the player is asked to trust the mod first.
 export const CODE_FILE = /\.(js|mjs|py|lua)$/i;
+// UTF-8 bytes to text.
 const text = bytes => new TextDecoder().decode(bytes);
 // Parses a JSON file from a Map(path -> bytes). Undefined when missing; throws a readable error when invalid.
 // A leading BOM is removed.
@@ -171,6 +172,7 @@ export function applyPatch(target, patch, key = 'id') {
   key = patch.key || key;
   if (Array.isArray(target)) {
     let list = [...target];
+    // Position of the item whose `key` field (or, for a plain value, the value itself) equals id; -1 if none.
     const index = id => list.findIndex(x => (plain(x) ? sameId(x[key], id) : sameId(x, id)));
     for (const id of patch.remove || []) {
       const i = index(plain(id) ? id[key] : id);
@@ -219,7 +221,9 @@ export function looksOnly(files, manifest) {
 }
 // The short phrases ("3 new cards", "1 code file") listing what the mod's files change.
 export function describeMod(files) {
+  // The mod's file paths under a folder prefix.
   const has = prefix => [...files.keys()].filter(p => p.startsWith(prefix));
+  // count: "1 new card" / "3 new cards"; join drops the parts whose count is 0.
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`,
     join = (...parts) => parts.filter(p => !p.startsWith('0 ')).join(', ');
   const out = [];

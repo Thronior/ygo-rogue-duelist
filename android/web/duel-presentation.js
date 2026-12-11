@@ -41,6 +41,7 @@ export const CHAIN_MOMENTS = {
 export const MOD_CARD_MOMENTS = ['summon', 'attack', 'chain'];
 // The window while a monster is being Summoned comes with no timing bits; a card that negates Summons is legal only there.
 const NEGATES_SUMMON = /negate the (?:normal |special |flip |tribute )?summon/i;
+// The card's own chain_ask moments, the default moments of a mod card, or null (the game's rules decide).
 const ownMoments = c =>
   Array.isArray(c?.chain_ask) && c.chain_ask.length ? c.chain_ask : c?.mod_card ? MOD_CARD_MOMENTS : null;
 // true or false when every choice has its own moments (or one of them matches), null to use the game's rules; with
@@ -167,6 +168,7 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
   // face-down monster that is flipped by the attack can be chosen (Discord 2026-11-05: Castle Walls). Continuous Traps such
   // as Mirror Wall only act on later attacks, so they keep the attack declaration.
   if (mode === 'sometimes' && selects.length && !activeChain.length) {
+    // A non-Continuous Trap whose script can be activated in the Damage Step and changes ATK or DEF.
     const statTrap = choice => {
       const type = Number(context.card?.(choice.code)?.data?.type || 0),
         s = context.script?.(choice.code) || '';

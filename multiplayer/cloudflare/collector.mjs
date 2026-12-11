@@ -104,6 +104,7 @@ const watchable = r => !!r && r.phase !== 'complete' && !r.cancelled && !!r.hub;
 // else changes: the room, its seats and joins with the code stay as they were. `away` rides in the small timing row.
 // Room fields that change every few seconds; saved in their own small row 'collector:timing:<code>' instead of rewriting the whole room.
 const TIMING = ['seen', 'charged', 'disconnectLeft', 'turnLeft', 'clockAt', 'away'];
+// A hub room every player has been away from for ROOM_AWAY_HIDE: left off the room list (see Dead rooms above).
 const deadRoom = (r, now) => !!r.hub && !!r.away && now - r.away >= ROOM_AWAY_HIDE;
 // The only room fields a spectator is shown (watchRoom); no tokens, pools or other private data.
 const WATCH_FIELDS = [
@@ -138,6 +139,8 @@ export class CollectorRegistry {
     this.ctx = ctx;
     this.env = env;
     this.tail = Promise.resolve();
+    // In memory only: liveAt = room code -> time of its last player hub connect (a late 'away' report older than it is
+    // ignored); cache / timingCache = the stored text of each row, so persist() writes only rows that changed.
     this.liveAt = new Map();
     this.cache = new Map();
     this.timingCache = new Map();
@@ -351,9 +354,11 @@ export class CollectorRegistry {
       p.history.push({ room: room.code, at: now, won: false, reason: room.reason, cards: [] });
     }
   }
+  // Runs the clocks of every room (tick), ending duels whose turn timer or disconnect allowance ran out.
   expire() {
     for (const room of Object.values(this.data.rooms)) this.tick(room);
   }
+  // Alarm: expire timed-out rooms and save, queued behind any running request.
   async alarm() {
     const job = this.tail.then(async () => {
       this.alarmAt = null;
@@ -380,12 +385,15 @@ export class CollectorRegistry {
     this.tail = job.catch(() => {});
     return job;
   }
+  // Problems with a deck the player submitted, checked against their pool (DraftRegistry adds Draft's limits).
   deckErrors(deck, p) {
     return this.validate(deck, p.pool, cards);
   }
+  // 'draft' or 'collector': the MatchHub object name prefix and the spectator ticket's kind.
   hubKind() {
     return this.draftMode ? 'draft' : 'collector';
   }
+  // The room's MatchHub Durable Object, named '<kind>:<CODE>' (no hub binding in some tests: undefined).
   hubStub(code) {
     const hub = this.env?.MATCH_HUB;
     return hub?.get(hub.idFromName(this.hubKind() + ':' + code));
@@ -1036,6 +1044,7 @@ export class CollectorRegistry {
       return this.reply({ error: e.message }, 400);
     }
   }
+  // JSON answer with the registry's CORS headers.
   reply(data, status = 200) {
     return new Response(JSON.stringify(data), { status, headers });
   }
@@ -1061,6 +1070,8 @@ export class CollectorRegistry {
     if (room.phase === 'duel' && room.decks) out.decks = structuredClone(room.decks);
     return out;
   }
+  // Spectator ticket: only for a watchable room on the asker's game version and hub protocol (net 3). The room's watch
+  // key is made on first use; the hub checks it when the spectator connects.
   async watchTicket(room, v) {
     if (!watchable(room))
       throw Error(
@@ -1108,6 +1119,7 @@ export class DraftRegistry extends CollectorRegistry {
       seat >= 0 ? randomAllowance(seat, (p.randomBoosters || []).length) : null
     );
   }
+  // Adds the Draft loop's own lobby fields (round, picks, continue votes, target, 2v2 slots) to the nudge check.
   hubState(room) {
     const base = super.hubState(room);
     return base && room.loop
@@ -1179,6 +1191,8 @@ export class DraftRegistry extends CollectorRegistry {
   teamWin(room, team) {
     for (const [seat, id] of room.players.entries()) if (teamOf(room, seat) === team) this.data.players[id].wins++;
   }
+  // Draft loop: a duel's result counts towards room.target; reaching it decides the match, otherwise the Draft Screen
+  // opens (winner 2 = a draw). Older best-of-three rooms use the Collector rules.
   finishDuel(room, winner, reason) {
     if (!room.loop) return super.finishDuel(room, winner, reason);
     if (room.phase !== 'duel') return;
@@ -1195,6 +1209,7 @@ export class DraftRegistry extends CollectorRegistry {
       this.record(room);
     } else this.startPicking(room, winner);
   }
+  // Adds the decided match to each player's history (newest 20 matches kept, last 12 games each).
   record(room) {
     for (let seat = 0; seat < room.players.length; seat++) {
       const p = this.data.players[room.players[seat]];
@@ -1210,6 +1225,7 @@ export class DraftRegistry extends CollectorRegistry {
       if (p.history.length > 20) p.history.splice(0, p.history.length - 20);
     }
   }
+  // Draft-only room operations: 'leave', 'pick' (a Draft Screen choice) and 'continue' (the vote after a decided match).
   draftOp(op, v, room, seat, p) {
     if (op === 'leave') {
       this.finish(room, teamOf(room, seat), 'Left the match');
@@ -1284,6 +1300,8 @@ export class DraftRegistry extends CollectorRegistry {
       }
     }
   }
+  // Ends the match with `loser` (a seat, or a team in 2v2) losing, for a reason such as leaving. A loop room already
+  // decided keeps its result.
   finish(room, loser, reason) {
     if (room.phase === 'complete') return;
     // Once someone reached the target the match is already decided; ending it (either choice, leaving, a lost link) keeps that result.
@@ -1336,6 +1354,7 @@ export class DraftRegistry extends CollectorRegistry {
       })
     };
   }
+  // Runs one room tool action ({code, action}) on a Draft room; answers the room's adminInfo.
   async admin(request) {
     const { code, action } = await request.json(),
       room = this.data.rooms[code];
@@ -1386,6 +1405,8 @@ export class DraftRegistry extends CollectorRegistry {
         .catch(() => {});
     return this.reply({ ...this.adminInfo(room), ok: true });
   }
+  // Draft players are not Collectors: both allowances running out ends the room but leaves each player's record (pool,
+  // deck, status, history) as it was; the Collector version eliminates both.
   expireBoth(room, now = Date.now()) {
     const saved = room.players.map(id => structuredClone(this.data.players[id]));
     super.expireBoth(room, now);

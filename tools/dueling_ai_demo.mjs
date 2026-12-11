@@ -7,6 +7,7 @@ import { MobileDuel } from '../android/web/duel.js';
 import { shuffleCPUDeck } from '../android/web/cpu-deck-model.js';
 
 const root = new URL('../', import.meta.url);
+// Reads a JSON file of the repository (path relative to the repo root), ignoring a byte-order mark.
 const readJson = path => JSON.parse(fs.readFileSync(new URL(path, root), 'utf8').replace(/^\uFEFF/, ''));
 
 // .ydk: card IDs under #main and #extra, one per copy. !side and comments are ignored.

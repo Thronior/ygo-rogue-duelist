@@ -1,8 +1,15 @@
-"""Local-only fixture server. No fixture code is bundled in either release."""
+"""Local-only fixture server. No fixture code is bundled in either release.
+
+Usage: python tools/serve_qa.py   (port 4191 or the next free one; PORT overrides)
+Serves android/web on 127.0.0.1 with a patched mobile.js: ?scenario=<name> opens a prepared screen right after
+loading (shop, boss, huge, misprints, stacks, cursed, cursed-trophy, cursed-trophies, weighted, rewards, ritual, won,
+lost; some read ?character=, ?level=, ?n=, ?curses=), and the 10K survey demo records answers in SURVEY_CSV.
+"""
 
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 import os
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT / 'android/web')
@@ -10,6 +17,7 @@ os.chdir(ROOT / 'android/web')
 SURVEY_CSV = Path(os.environ.get('SURVEY_CSV', 'D:/Codex Exports/Demos/2026-11-24-player-survey/survey-answers.csv'))
 
 
+# GET /mobile.js (patched), GET /qa/survey.csv (the recorded answers), POST /qa/survey (one answer); else static files.
 class QA(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split('?')[0] == '/mobile.js':

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+# Command line (see the module docstring).
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--character', type=int, default=0)
@@ -38,6 +39,7 @@ def main():
     (ROOT / 'temp').mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='relic-odds-', dir=ROOT / 'temp') as tmp:
         base = Path(tmp)
+        # The campaign saves into a temporary folder, so the player's saves are never read or written.
         storage.ROOT = base
         g.SAVE = base / 'run.json'
         g.RUNTIME = base / 'runtime'

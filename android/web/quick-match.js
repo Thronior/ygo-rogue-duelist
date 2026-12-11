@@ -17,6 +17,7 @@
 // within ARRIVE_WAIT leaves the room with abandon() and searches again instead of waiting in a dead lobby),
 // nameOf(player), portrait(player), dialog(title,html) and attr (the screen's action attribute: Cancel sends "quick-cancel", Search again
 // "quick").
+// Imported by tag-ui.js, draft-ui.js and collector-ui.js.
 // Milliseconds. QUEUE_MAX: give up searching; SLOW_NOTE: show "nobody found yet"; ARRIVE_WAIT: how long a host (or a
 // joiner waiting for the host) waits for the room to fill; FOUND_PAUSE: how long "Match found!" stays before moving on.
 export const QUEUE_MAX = 600000,
@@ -65,6 +66,7 @@ export function deviceQueueId(storage = globalThis.localStorage) {
     return crypto.randomUUID();
   }
 }
+// Milliseconds as "m:ss" (the time spent searching).
 export const minutes = ms => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -171,6 +173,7 @@ export class QuickMatch {
     const root = this.root();
     if (!root) return;
     root.dataset.state = this.state;
+    // Sets an element's text only when it changed (no needless DOM writes on each update).
     const set = (sel, text) => {
       const el = root.querySelector(sel);
       if (el && el.textContent !== text) el.textContent = text;

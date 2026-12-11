@@ -51,6 +51,7 @@ EFFECT_KINDS = [
     'enemy_lp',
     'opening',
 ]
+# Profile numbers a mod's achievements can count.
 PROFILE_METRICS = [
     'wins',
     'runs',
@@ -64,6 +65,7 @@ PROFILE_METRICS = [
 
 
 def cards():
+    """Every game card as [id, name, type, race, attribute, level, atk, defense, text]."""
     return [
         [
             c['id'],
@@ -123,6 +125,7 @@ def token_blocks():
 
 
 def characters():
+    """The playable duelists: sprite, pack, and each loadout's cards, starting relic and starting packs."""
     out = []
     for i in content.PLAYABLE_IDS:
         c = content.CHARACTERS[i]
@@ -246,6 +249,7 @@ def relic_code():
 
 
 def curses():
+    """The boss curses (key, name, description)."""
     return [dict(key=k, name=v[0], description=v[1]) for k, v in content.CURSES.items()]
 
 
@@ -488,6 +492,7 @@ def weights():
 
 
 def effect_kinds():
+    """EFFECT_KINDS, each with a sample description of the game's relic text (its amount shown as N)."""
     out = []
     for kind in EFFECT_KINDS:
         sample = dict(effect=kind, amount=300, filter='', parameters={})
@@ -500,6 +505,8 @@ def effect_kinds():
 
 
 def blocks():
+    """The randomizer's effect blocks per category, as the Maker's block editor shows them: key, label, text, the slots
+    they fit, settings and an example from a real card."""
     out = {}
     for cat, table in randomizer.CATEGORIES.items():
         rows = []
@@ -557,6 +564,7 @@ def blocks():
     return out
 
 
+# Extra block settings, labels and texts only the Maker needs (blocks() adds them; see the comments there).
 MOD_PARAMS = {('acts', 'stat_mod_all'): {'duration': list(randomizer.STAT_DURATIONS)}}
 
 LIMIT_LABEL = {
@@ -642,6 +650,7 @@ def game_decks(index):
     rows = []
 
     def add(character, tier, name):
+        """Adds one deck file (once) with its cards read from the .ydk."""
         file = index.get(name, name)
         path = ROOT / 'data/decks' / (file + '.ydk')
         if not path.exists() or any(r['file'] == file for r in rows):
@@ -673,6 +682,7 @@ def game_decks(index):
     return sorted(rows, key=lambda r: (r['opponent'], r['tier'], r['file']))
 
 
+# Example mods in docs/modding/examples zipped for the Maker: (folder, what it shows).
 EXAMPLES = [
     ('first-mod', 'the hand-made walkthrough of docs/modding/README.md: two cards, a pack and a changed card'),
     ('sky-sample', 'new cards (two made from blocks), a pack and a translation'),
@@ -748,6 +758,8 @@ def archetype_names():
 
 
 def main(target):
+    """Writes the snapshot to `target` and, beside it, archetypes.json, edopro-cards.json, relic-code.json and the curse
+    icons; also ../game/lua/randomizer.lua and ../examples/ (the example mods)."""
     index = json.loads((ROOT / 'data/decks/index.json').read_text(encoding='utf8'))
     data = dict(
         format=1,

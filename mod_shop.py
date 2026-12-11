@@ -28,9 +28,11 @@ import random
 
 DEFAULT_PRICE = 35  # coins for a pack whose mod gives no "price"
 DEFAULT_SIZE = 9  # cards in a pack with no "cards_per_pack" (as the game's packs; not read in this file)
+# Rarity names a relic's "rarity" may use -> its offer weight (archetype_relics.RARITY; an ordinary relic is 1).
 RARITY_TIERS = {'common': 1.0, 'uncommon': 0.5, 'rare': 0.25, 'very_rare': 0.1, 'legendary': 0.05}
 NEVER_FOR = {}  # relic key -> {character ids}
 LEVELS = {}  # relic key -> (max level, level_up spec or None)
+# Moments a relic's "level_up" may name.
 LEVEL_WHENS = ('duel_won', 'boss_won', 'duel_lost')
 PACK_CHARACTERS = {}  # pack id -> {character ids}; filled by packs_loaded, read by pack_for
 

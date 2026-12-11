@@ -9,6 +9,7 @@ import csv, io, re
 from datetime import datetime, timezone
 from pathlib import Path
 
+# The survey id the client sends; ANSWERS are its question columns, COLUMNS the CSV's columns in order.
 SURVEY_ID = '10k-2026'
 ANSWERS = [
     'fav_character',
@@ -24,12 +25,14 @@ COLUMNS = ['received_utc', 'response_id', 'country_code', 'country', *ANSWERS, '
 
 
 def clean(value, limit):
+    """Answer text with control characters removed, cut to `limit` characters."""
     # A leading = + - @ would make a spreadsheet run it as a formula.
     text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', str(value or '')).strip()[:limit]
     return "'" + text if text[:1] in ('=', '+', '-', '@') else text
 
 
 def row(data):
+    """The CSV row (a dict over COLUMNS) for one answer from the client; raises ValueError for a malformed one."""
     if not isinstance(data, dict) or data.get('survey') != SURVEY_ID:
         raise ValueError('not a survey answer')
     rid = str(data.get('id') or '')
@@ -69,6 +72,7 @@ def append(path, data):
 
 
 def text(rows):
+    """Rows as CSV text with the header."""
     out = io.StringIO()
     w = csv.DictWriter(out, COLUMNS)
     w.writeheader()

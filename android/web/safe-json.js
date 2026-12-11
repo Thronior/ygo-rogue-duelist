@@ -4,5 +4,7 @@
 // in online play may be usable for injection). JSON.parse keeps "__proto__" as a plain own key, which a later merge
 // or assignment (decode() in tag-session.js, Object.assign, value[key]=...) would turn into a prototype change.
 export const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+// JSON.parse reviver: drops the unsafe keys.
 const revive = (key, value) => (UNSAFE_KEYS.has(key) ? undefined : value);
+// JSON.parse for text that came from another device.
 export const parseRemote = text => JSON.parse(text, revive);

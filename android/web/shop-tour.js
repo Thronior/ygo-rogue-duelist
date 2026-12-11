@@ -7,10 +7,12 @@
 // beside it points at it. The tips name the real gestures: a tap ticks an item, a hold (right-click) reads it.
 // Cheap: three fixed elements, placed only when the step changes, the shop redraws or the window resizes; the dim is
 // one static box-shadow and the hand bobs with a transform; no timers, no listeners while idle.
+// Imported by mobile.js (after each shop render, and the shop's "?" button).
 import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 
 // Its own glow class: the duel tutorial's lesson-target sets position:relative, which moves the shop's absolutely placed
 // REROLL and Edit deck buttons.
+// KEY: localStorage key (save data, keep the name), '1' once the tour was shown on this device.
 const KEY = 'ygo-shop-tour-v1',
   GLOW = 'shop-tour-target';
 const esc = s =>
@@ -18,11 +20,13 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// visible: the element is laid out (not display:none); pick: the first visible match of a selector.
 const visible = el => !!el && el.getClientRects().length > 0;
 const pick = selector => [...document.querySelectorAll(selector)].find(visible);
 // A step about several elements (both stock shelves) shows them as one part: every match glows, the dim frames them all.
 const pickAll = (selector, all) =>
   all ? [...document.querySelectorAll(selector)].filter(visible) : [pick(selector)].filter(Boolean);
+// The smallest box around all the rects.
 const union = rects =>
   rects.reduce(
     (b, r) => ({
@@ -78,6 +82,7 @@ const HAND =
   '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4c2.8 0 5 2.2 5 5v15.5l1.6-.4c2.7-.6 5 .6 5.9 2.7l1.3-.3c2.6-.6 5 .7 5.8 3l1.1-.2c3-.6 5.8 1.6 5.8 4.7V44c0 5-4 9-9 9H26.5c-3 0-5.8-1.4-7.6-3.8L7.3 34.1c-1.6-2.1-1.2-5.1 1-6.6 2-1.4 4.7-1.1 6.3.7L14 29V9c0-2.8 2.2-5 5-5z" fill="#ffffff" stroke="#1d1405" stroke-width="3" stroke-linejoin="round"/><path d="M24 25v10M31 27v8M38 30v6" stroke="#1d1405" stroke-width="2.5" stroke-linecap="round"/></svg>';
 
 let tour = null;
+// Whether this device has seen the tour (a blocked localStorage counts as seen, so it never nags).
 function seen() {
   try {
     return localStorage.getItem(KEY) === '1';
@@ -85,14 +90,17 @@ function seen() {
     return true;
   }
 }
+// Marks the tour as seen.
 function remember() {
   try {
     localStorage.setItem(KEY, '1');
   } catch {}
 }
+// Takes the glow off every part.
 function clearGlow() {
   for (const x of document.querySelectorAll('.' + GLOW)) x.classList.remove(GLOW);
 }
+// A fixed, aria-hidden <div> of the tour (the dim spot, the hand) appended to the page.
 function node(className, html = '') {
   const el = document.createElement('div');
   el.className = className;
@@ -110,6 +118,7 @@ export function shopTourAfterRender(dialogOpen) {
   }
   if (!dialogOpen && !seen()) startShopTour();
 }
+// Starts the tour at its first step (the "?" button, or the first visit); marks it seen at once.
 export function startShopTour() {
   closeShopTour();
   remember();
@@ -130,6 +139,7 @@ export function startShopTour() {
   tour = { el, spot, hand, at: -1, steps: [] };
   step(1);
 }
+// Ends the tour and removes its elements.
 export function closeShopTour() {
   if (!tour) return;
   clearGlow();
@@ -140,6 +150,7 @@ export function closeShopTour() {
   removeEventListener('resize', place);
 }
 
+// Moves delta steps forward or back among the steps this shop can show; past the last one closes the tour.
 function step(delta) {
   // Only the steps whose part this shop shows, counted again each step (a purchase can redraw the shop).
   const steps = STEPS.filter(s => pick(s.part));
@@ -158,6 +169,7 @@ function step(delta) {
   removeEventListener('resize', place);
   addEventListener('resize', place);
 }
+// Draws the current step: bubble text (only when the step changed), the glow on its part, then place().
 function draw() {
   const s = STEPS[tour.at];
   if (!s) return closeShopTour();
@@ -207,6 +219,7 @@ function place() {
     cx = (r.left + r.right) / 2 - w / 2,
     cy = (r.top + r.bottom) / 2 - h / 2,
     gap = pad + 2;
+  // clampX/clampY keep the hand inside the page.
   const clampX = x => Math.max(4, Math.min(W - w - 4, x)),
     clampY = y => Math.max(4, Math.min(H - h - 4, y));
   // turn: the hand is drawn pointing up; rotated, its bob still moves towards the part.
@@ -216,6 +229,7 @@ function place() {
     { x: r.right + gap, y: clampY(cy), turn: -90 },
     { x: r.left - gap - w, y: clampY(cy), turn: 90 }
   ];
+  // A hand position that stays on the page and does not overlap the bubble.
   const fits = o =>
     o.x >= 0 &&
     o.y >= 0 &&

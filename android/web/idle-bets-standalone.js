@@ -21,6 +21,7 @@ export const label = v => {
 };
 // True when version a is higher than b (both major.minor.patch); malformed input is never newer.
 export const newer = (a, b) => {
+  // "v1.2.3" as [1, 2, 3].
   const p = v =>
     String(v || '')
       .replace(/^v/, '')
@@ -44,6 +45,7 @@ async function latestRelease() {
   if (!m || !rel.assets?.some(a => a.name === 'Shadow-Betting.apk')) throw Error('No update is available.');
   return m[1];
 }
+// The version of this install (build.json), or null.
 async function installed() {
   const r = await fetch('build.json', { cache: 'no-store' });
   return r.ok ? (await r.json()).version : null;

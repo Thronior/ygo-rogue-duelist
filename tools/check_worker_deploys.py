@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess, sys
 
 ROOT = Path(__file__).resolve().parents[1]
+# Name shown -> the Worker's folder.
 WORKERS = {
     'Rooms Worker (multiplayer/cloudflare)': 'multiplayer/cloudflare',
     'Stats Worker (multiplayer/global-stats)': 'multiplayer/global-stats',
@@ -19,10 +20,12 @@ SKIP_DIRS = ('node_modules/', '.wrangler/')
 
 
 def git(*args):
+    """Output of a git command run in the repository."""
     return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
 def last_release():
+    """(hash, subject) of the newest commit whose message starts with "Release v"."""
     line = git('log', '--grep=^Release v', '-1', '--format=%H %s').strip()
     if not line:
         raise SystemExit('No "Release v..." commit found; pass --since <commit>.')
@@ -30,6 +33,7 @@ def last_release():
 
 
 def changed(base, folder):
+    """Deployable files under folder that differ from base, untracked ones included."""
     files = set(git('diff', '--name-only', base, '--', folder).split()) | set(
         git('ls-files', '--others', '--exclude-standard', '--', folder).split()
     )
@@ -37,6 +41,7 @@ def changed(base, folder):
 
 
 def main():
+    """Prints, per Worker, whether it needs a deploy and which files changed."""
     args = sys.argv[1:]
     if '--since' in args:
         base = args[args.index('--since') + 1]

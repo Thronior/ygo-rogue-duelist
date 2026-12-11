@@ -11,6 +11,7 @@ import { pythonCore } from './python-core.js';
 const UNPACKED_KEY = 'ygo-stdlib-unpacked';
 // A worker module that has not loaded by then never will (an old WebView without module workers): Python starts on the page.
 const READY_MS = 20000;
+// Whether UNPACKED_KEY says the standard library is unpacked on this device.
 function remembered() {
   try {
     return localStorage.getItem(UNPACKED_KEY) === '1';
@@ -18,6 +19,7 @@ function remembered() {
     return false;
   }
 }
+// Stores a flag the worker asked for (a blocked localStorage is ignored).
 function remember(key, value) {
   try {
     localStorage.setItem(key, value);
@@ -38,6 +40,7 @@ function workerPython(stderr) {
     readyFail = reject;
   });
   const timer = setTimeout(() => fail(Error('Python worker: did not load')), READY_MS);
+  // The worker failed (or did not load in READY_MS): every waiting and later call rejects with this error.
   const fail = error => {
     if (broken) return;
     broken = error;
@@ -72,6 +75,7 @@ function workerPython(stderr) {
       call.reject(Object.assign(Error(data.error.message), { name: data.error.name, report: data.error.report }));
     else call.resolve(data.result);
   };
+  // Sends one { id, op, args } call to the worker; resolves with its reply.
   const call = (op, ...args) =>
     broken
       ? Promise.reject(broken)

@@ -17,6 +17,7 @@ import content, campaign
 
 
 def save_if_changed(image, dest, **options):
+    """Saves image as JPEG at dest only when the bytes differ from the file already there."""
     # Unchanged crops keep their timestamp, so build_android does not re-copy them every sync.
     data = io.BytesIO()
     image.save(data, 'JPEG', **options)
@@ -25,6 +26,7 @@ def save_if_changed(image, dest, **options):
         dest.write_bytes(data)
 
 
+# Card ids whose illustration is cropped to assets/menu for the main menu's cards.
 MENU = [
     3549275,
     17375316,
@@ -45,6 +47,8 @@ MENU = [
 
 # 83241722 Dice Re-Roll: the Shadow Betting minigame's menu card (user, 2026-11-25).
 def generate():
+    """Writes every crop: relic art, menu cards, duelist backgrounds by character slot and loadout portraits.
+    The crop box (12%-88% across, 19.2%-70% down) is the illustration window of a card picture."""
     custom = json.loads((ROOT / 'data/relic-custom-art.json').read_text())
     for key, v in content.ART_INFO.items():
         if v['art'] not in campaign.BY_NAME:
@@ -79,6 +83,7 @@ def generate():
     # 50 (user, 2026-12-01): A Legendary Ocean for the Daedalus duelist.
     # 52-55 (new opponents 2026-12-08): The World Tree for Dandylion, Sacred Phoenix of Nephthys for Cats Chasing a Bird,
     # Dimension Fusion for D.D. Warrior Lady, The Creator Incarnate for The Creator. 51 is free (Soul Hunter, unplaced).
+    # (character id, card id): writes assets/character-backgrounds/<character id>.jpg.
     for slot, cid in [
         (7, campaign.BY_NAME['Relinquished']['id']),
         (31, 40659562),

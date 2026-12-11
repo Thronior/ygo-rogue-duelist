@@ -1,4 +1,10 @@
+// Entry point of the itch.io build (tools/web_artwork_bundles.py puts it in index.html in place of mobile.js +
+// pwa.js). The card pictures live in artwork bundles that only the service worker (bundle-sw.js) can serve, so it
+// first registers the worker, waits until the worker controls the page and runs this exact build, then imports the
+// game. On failure the loading screen shows why, with Retry and a link to the game's own site.
+// EXPECTED is filled in by tools/build_pwa.py with the build's version hash.
 const EXPECTED = '__BUNDLE_VERSION__';
+// Asks the controlling worker for its version and offline state (BUNDLE_STATUS); gives up after 8 s.
 const status = () =>
   new Promise((resolve, reject) => {
     const channel = new MessageChannel(),

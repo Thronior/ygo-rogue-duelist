@@ -1,7 +1,13 @@
 // All procedural artwork is exported offline under tools/background-export.
 // This runtime only owns a static backdrop and one native video player.
+// Imported by mobile.js, which calls installVectorBackgrounds(app, modal, settings) once. It watches the page for
+// screen and window changes, picks a scene for what is showing (hex, crystals, embers, duel ...) and plays that
+// scene's video (background-assets.js) in a .game-vector-background layer behind the page. Simple mode (Simple
+// Backgrounds, Performance Mode, or compatibility mode, on by default in Firefox) creates no video.
 import { backgroundSpec, preloadBackground, setActiveBackground } from './background-assets.js';
 import { pageRect } from './ui-zoom.js';
+// root: the background layer; stage: its inner box; host: the element it sits in; scene: the scene name; video: the one
+// <video>; spec: the clip loaded now; loadGeneration: bumped on every change, so a late download knows it is stale.
 let root = null,
   stage = null,
   host = null,
@@ -21,6 +27,7 @@ function coveredByOpaqueWindow() {
   if (!dialogs.length) return false;
   const bounds = stage.getBoundingClientRect();
   const own = host?.closest('dialog');
+  // A computed colour with no transparency.
   const opaque = color => {
     const values = color.match(/[\d.]+/g) || [];
     return color !== 'transparent' && (values.length === 3 || Number(values[3]) >= 0.99);
@@ -45,6 +52,8 @@ function coveredByOpaqueWindow() {
   }
   return false;
 }
+// The video pauses while the tab is hidden, the player prefers reduced motion, a card inspection is open, or an
+// opaque window covers it.
 function paused() {
   return (
     document.hidden ||
@@ -53,11 +62,13 @@ function paused() {
     coveredByOpaqueWindow()
   );
 }
+// Pauses or resumes the video to match paused().
 function syncPause() {
   if (!video) return;
   if (paused()) video.pause();
   else if (video.hasAttribute('src') && video.paused) video.play().catch(() => {});
 }
+// Stops and removes the video and the layer; bumping loadGeneration cancels a download still in flight.
 function clearBackground() {
   loadGeneration++;
   observer?.disconnect();
@@ -73,6 +84,9 @@ function clearBackground() {
   host?.classList.remove('game-vector-host');
   root = stage = host = scene = spec = null;
 }
+// Picks the clip for the stage's shape (portrait or landscape), creates the <video> once, and swaps its source when
+// the clip changes, keeping the playback position. A clip with loopStart plays once, then jumps back to loopStart on
+// "ended" (an intro leading into a loop) instead of using video.loop.
 function resizeVideo() {
   if (!stage || simpleMode) return;
   const bounds = stage.getBoundingClientRect();
@@ -148,9 +162,11 @@ export function centreOnBoard(player, area, board) {
     height: size + 'px'
   });
 }
+// Duel clips are centred on the playmat (.mat); other scenes fill the stage.
 const placeDuelVideo = () => {
   if (video?.classList.contains('duel-video')) centreOnBoard(video, stage, host?.querySelector('.mat'));
 };
+// Shows scene `kind` behind `target`. The same scene only moves the layer when the host changed; a null kind clears it.
 export function setVectorBackground(target, kind, simple = false) {
   if (kind === scene && simple === simpleMode && root && target) {
     if (target !== host || !root.isConnected) {
@@ -185,6 +201,8 @@ export function setVectorBackground(target, kind, simple = false) {
     observer.observe(stage);
   }
 }
+// Starts watching the page; returns a function that stops everything. Settings read: simpleBackgrounds,
+// performanceMode, compatibilityMode, duelScene.
 export function installVectorBackgrounds(app, modal, settings = () => ({})) {
   if (!document.querySelector('link[data-vector-backgrounds]')) {
     const link = document.createElement('link');
@@ -194,6 +212,7 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
     document.head.append(link);
   }
   let frame = 0;
+  // Picks the scene for what is on screen now: a reward window's gold, a run's end vortex, then by page.
   function refresh() {
     frame = 0;
     const preferences = settings(),
@@ -232,12 +251,14 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
     syncPause();
     watch();
   }
+  // Refreshes on the next frame, so many DOM changes cause one scene check.
   function queue() {
     if (!frame) frame = requestAnimationFrame(refresh);
   }
   // Effects (LP floats, coins, attack beams) are appended to <body> during animations; only dialogs
   // added or removed there can change the scene or its pause state, so other children are ignored.
   const sceneNode = node => node instanceof HTMLDialogElement || node === app || node === modal;
+  // Whether a mutation can change the scene or its pause state (see the note above).
   const relevant = r =>
     r.target === document.body && r.type === 'childList'
       ? [...r.addedNodes, ...r.removedNodes].some(sceneNode)
@@ -265,6 +286,7 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
   document.addEventListener('duel-background-change', queue);
   document.addEventListener('visibilitychange', syncPause);
   reduced.addEventListener('change', syncPause);
+  // pagehide stops watching and drops the video; pageshow starts again.
   const suspend = () => {
     cancelAnimationFrame(frame);
     frame = 0;

@@ -120,6 +120,7 @@ export class DraftUI extends CollectorUI {
   // openPacks() may return a function that closes the pack screen, or a promise of one; this keeps this.closePacks usable meanwhile.
   packCloser(result) {
     if (typeof result?.then !== 'function') return result;
+    // Stands in as this.closePacks until the real closer arrives (compared by identity below).
     const wait = () => {};
     result
       .then(fn => {
@@ -203,6 +204,7 @@ export class DraftUI extends CollectorUI {
     const slots = r.slots || [0, 1, 2, 3],
       host = this.canArrange(r),
       pick = host ? this.slotPick : null;
+    // One slot's portrait: for the host a button to tap or drag (rearranging seats), for guests a plain box.
     const card = k => {
       const i = slots[k],
         p = i == null ? null : r.players[i],
@@ -228,7 +230,9 @@ export class DraftUI extends CollectorUI {
     root.draftSlotDrag = true;
     let d = null;
     const owner = () => root.draftOwner;
+    // The team slot under the pointer.
     const target = (x, y) => document.elementFromPoint(x, y)?.closest?.('.draft-team-slots [data-slot]');
+    // Ends a drag: removes the ghost and the highlight classes.
     const clear = () => {
       d?.ghost?.remove();
       root
@@ -584,8 +588,10 @@ export class DraftUI extends CollectorUI {
     if (root.draftHold) return;
     root.draftHold = true;
     let g = null;
+    // The offer tile under the pointer, only while this room is picking.
     const owner = () => root.draftOwner,
       target = e => (owner()?.alive && owner().mode === 'picking' ? e.target?.closest?.('[data-draft-inspect]') : null);
+    // Drops a pending hold (its timer) before it inspects anything.
     const cancel = () => {
       if (g) {
         clearTimeout(g.timer);
@@ -715,6 +721,7 @@ export class DraftUI extends CollectorUI {
       turn = r.pickOrder.find(s => !picks[s]),
       mine = turn === me,
       c = this.choice || {};
+    // Who already picked offer i of `kind`, as its tile label ('Your pick', 'Partner’s pick' ...), or ''.
     const owner = (kind, i) => {
       const s = picks.findIndex(x => x?.[kind] === i);
       return s < 0
@@ -727,6 +734,7 @@ export class DraftUI extends CollectorUI {
               : `${r.players[s]?.name || 'Opponent'}’s pick`
             : 'Opponent’s pick';
     };
+    // One offer tile (relic or pack) with its pick label; data-draft-inspect lets a hold inspect it.
     const tile = (kind, i, value, art, name, tip) => {
       const tag = owner(kind, i),
         chosen = c[kind] === i;
@@ -1004,6 +1012,7 @@ export class DraftUI extends CollectorUI {
       ok = this.validateDeck(this.deckFromPicked(), pool, this.content.cards).length === 0;
     const order = deckOrder(this, { pool, selected: picked, lookup, run, info, searchKey: DECK_SEARCH }),
       inDeck = new Set(picked);
+    // One deck editor tile for pool index i.
     const cardMarkup = i =>
       deckCardButton({
         id: pool[i],

@@ -28,10 +28,12 @@ APPIMAGE_NAME = 'YGO-Rogue-Linux-x86_64.AppImage'
 MANIFEST_NAME = 'linux-launcher.json'
 # The executable inside the archive: LauncherUpdate.ArchiveEntry in the launcher, which extracts it when it updates itself.
 ENTRY = 'YGO-Rogue-Linux/ygo-rogue-duelist'
+# Largest archive (bytes) installed launchers accept when updating themselves.
 MAX_LAUNCHER = 300_000_000
 
 
 def elf(data):
+    """Whether bytes start a 64-bit (class 2) x86-64 (machine 62) ELF executable."""
     return data[:4] == b'\x7fELF' and data[4] == 2 and int.from_bytes(data[18:20], 'little') == 62  # 64-bit x86-64
 
 
@@ -50,11 +52,13 @@ def check_archive(path):
 
 
 def check_appimage(path):
+    """Raises AssertionError unless the file is a type 2 AppImage (an ELF with 'AI' 2 at byte 8)."""
     data = Path(path).read_bytes()[:64]
     assert elf(data) and data[8:11] == b'AI\x02', f'{path} is not a type 2 AppImage'
 
 
 def build_number():
+    """The launcher build in linux-launcher.json; it must be no older than the archive (written together)."""
     manifest = FOLDER / MANIFEST_NAME
     assert manifest.is_file(), f'Missing {manifest}: rebuild with build.ps1 -CopyToRelease'
     assert manifest.stat().st_mtime >= (FOLDER / ARCHIVE_NAME).stat().st_mtime - 120, (

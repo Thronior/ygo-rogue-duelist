@@ -189,6 +189,7 @@ export function effectChoices(entries, ctx) {
   const script = String(ctx.script?.(code) || ''),
     cardName = ctx.name(code),
     randomized = !!ctx.randomized?.(code);
+  // True for this card's own code: the card, an alias of it, or another print with the same name.
   const ownCode = c => c === code || ctx.alias?.(code) === c || ctx.alias?.(c) === code || ctx.name(c) === cardName;
   entries.forEach((entry, i) => {
     const where = descriptionOwner(entry.description, ctx),
@@ -437,6 +438,7 @@ export function optionChoices(options, ctx) {
   const script = String(ctx.script?.(code) || ''),
     cardName = code ? ctx.name(code) : '',
     randomized = !!(code && ctx.randomized?.(code));
+  // This card's own code, as in the entry list above.
   const ownCode = c =>
     c === code || ctx.alias?.(code) === c || ctx.alias?.(c) === code || (!!cardName && ctx.name(c) === cardName);
   const items = options.map(() => null),
@@ -474,6 +476,7 @@ export function optionChoices(options, ctx) {
       localParts = parts && localWhole ? bulletParts(localWhole, !parts.tail) : null;
     const local = localParts && localParts.bullets.length === parts.bullets.length ? localParts : null,
       shown = local || parts;
+    // Bullet k with the text's shared note after it.
     const withNote = k => shown.bullets[k] + (shown.note ? ' ' + shown.note : '');
     let done = false;
     if (parts) {

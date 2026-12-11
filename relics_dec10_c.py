@@ -3,6 +3,7 @@ death, and make it ignore boss LP penalties)"): Thousand-Hand Rite and Sudden De
 dispatches fused() here. Campaign rules: campaign_expansion.prepare_duel (Sudden Death's 2,000 LP) and its victory payout
 (Sudden Death's coins); Thousand-Hand Rite is all duel script. Recipes are SECRET: no player text names a piece."""
 
+# Both duelists' LP while Sudden Death is owned, set last in campaign_expansion.prepare_duel.
 SUDDEN_LP = 2000
 # Thousand-Hand Rite tells the duel screen which Ritual Monsters wait in its Extra Deck (user, Dec 11: "make it put ritual
 # monsters in the extra deck somehow, or at least make it look like they are in it"): RITE_HINT-1 starts a new list, then
@@ -103,6 +104,7 @@ def sudden_death():
 
 
 def fused(key):
+    """Lua for one of this file's fused relics (relics_dec10.fused dispatches here), or None."""
     if key == 'thousand_hand_rite':
         return thousand_hand_rite()
     if key == 'sudden_death':

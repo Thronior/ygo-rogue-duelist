@@ -61,6 +61,7 @@ const main = document.querySelector('#main'),
 // The open page id (from schemas.js CATEGORIES, or home / assets / texts / code / check); it is also kept in the URL hash.
 let page = 'home';
 const PAGES = CATEGORIES.flatMap(c => c.pages.map(p => ({ ...p, category: c.title })));
+// The page definition (schemas.js CATEGORIES) with this id, or undefined.
 const pageOf = id => PAGES.find(p => p.id === id);
 // Called after every edit: schedules the save to the browser's storage and refreshes the header.
 function changed() {
@@ -151,6 +152,8 @@ function renderNav() {
     el('div', { class: 'nav-groups' }, ...navBody(errors))
   );
 }
+// The sidebar below the search box: up to 40 search hits while the box has text, else every page group with its count
+// and, on Test & export, the number of errors.
 function navBody(errors) {
   const t = searchText.trim().toLowerCase();
   if (t) {
@@ -222,6 +225,7 @@ function find(t) {
       selectCard({ kind: 'change', id });
       go('cards');
     });
+  // A hit for every row of files[path][key]; opening one reveals that row on its page.
   const item = (path, key, pageId, iconName, label, name) =>
     (files[path]?.[key] || []).forEach(x =>
       add(name(x), label, iconName, () => {
@@ -253,6 +257,7 @@ function go(id, { push = true } = {}) {
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
 }
+// The page named in the URL hash (#cards...), or 'home' when the hash names no page.
 const hashPage = () => {
   const id = decodeURIComponent(location.hash.slice(1));
   return id === 'home' || pageOf(id) ? id : 'home';
@@ -316,6 +321,7 @@ function render() {
   renderNav();
   datalists();
   header();
+  // Redraws the page and keeps the scroll position.
   const rerender = () => {
     const y = scrollY;
     render();
@@ -584,6 +590,7 @@ function renderHome() {
         : null
     );
   };
+  // How many entries files[path][key] has (array or object); say() turns it into "3 new cards", '' for none.
   const n = (path, key) => {
       const v = project.files[path]?.[key];
       return Array.isArray(v) ? v.length : v ? Object.keys(v).length : 0;
@@ -773,6 +780,8 @@ function linkTargets(path) {
     a = project.assets[path],
     img = isImage(path),
     under = path.replace(/^assets\//, '');
+  // The uploaded file as a File; copy() writes it to `to` (cropped to a square of at most `square` px when given) and
+  // returns the path.
   const asFile = () => new File([a.bytes], path.split('/').pop(), { type: a.type });
   const copy = async (to, square) => {
     let x = asFile();
@@ -1673,7 +1682,9 @@ async function newMod() {
 }
 // Id of the sample mod: examples/<id>.zip, listed in examples/index.json.
 const SAMPLE = 'everything-sample';
+// Opens the file picker of index.html's hidden #import-file input (a mod ZIP).
 const openMod = () => document.querySelector('#import-file').click();
+// The toolbar buttons of index.html (#new, #import, #test, #export): their icons and actions.
 for (const [id, name] of [
   ['new', 'new'],
   ['import', 'open'],
@@ -1788,6 +1799,7 @@ document.querySelector('#import-file').onchange = async e => {
     toast(error.message, { level: 'error' });
   }
 };
+// Ctrl/Cmd+S saves now (edits also save on their own); Ctrl/Cmd+K jumps to the sidebar search.
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();

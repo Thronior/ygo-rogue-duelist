@@ -9,6 +9,7 @@
 // a plain reason. A download goes through mod-updates.js downloadModZip and then the Mod Manager's own install window
 // (the trust question for code included).
 //   catalogue.json: {"format": 1, "mods": [{"id", "name", "author", "description", "url", "tags": [...]}]}
+// Imported by mod-manager.js (the catalogue window).
 import { getJSON, readRelease, updateSource, downloadModZip, PROXY } from './mod-updates.js';
 
 export const CATALOGUE_URL =
@@ -32,6 +33,7 @@ const store = {
     } catch {}
   }
 };
+// A trimmed string of at most n characters ('' for null/undefined).
 const text = (v, n) =>
   String(v ?? '')
     .trim()
@@ -121,6 +123,7 @@ export const myLinks = () => {
   const list = store.get(LINKS_KEY, []);
   return Array.isArray(list) ? list.filter(l => l && typeof l.url === 'string') : [];
 };
+// Saves a link the player pasted (checked first; throws a plain reason when bad or the list is full). Returns the list.
 export function addLink(address) {
   const url = text(address, 500),
     source = checkLink(url);
@@ -131,6 +134,7 @@ export function addLink(address) {
   store.set(LINKS_KEY, list);
   return list;
 }
+// Forgets one of the player's saved links.
 export function removeLink(url) {
   store.set(
     LINKS_KEY,
@@ -161,10 +165,12 @@ function styles() {
 // esc and button(label, act, id, class) are the Mod Manager's; installed: Map(id -> installed mod).
 export function catalogueMarkup({ catalogue, links, installed, esc, button }) {
   styles();
+  // "Installed vX" beside a catalogue row whose mod is installed.
   const state = id => {
     const mod = id && installed.get(id);
     return mod ? `<small class="mod-status">Installed v${esc(mod.manifest.version)}</small>` : '';
   };
+  // A link's source label (GitHub repository or ZIP), shown when the row has no name.
   const host = url => {
     const s = linkSource(url);
     return s.error ? '' : s.label;

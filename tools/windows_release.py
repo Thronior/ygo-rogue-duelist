@@ -24,7 +24,9 @@ INSTALLER = ROOT / 'releases/windows' / INSTALLER_NAME
 # latest release and update themselves when it is higher (LauncherUpdate.cs, user 2026-11-19).
 LAUNCHER_MANIFEST_NAME = 'windows-launcher.json'
 LAUNCHER_MANIFEST = ROOT / 'releases/windows' / LAUNCHER_MANIFEST_NAME
+# The launcher's limits (GameFiles.Extract): ZIP size, unpacked size, one file's size (bytes) and number of entries.
 MAX_ZIP, MAX_EXPANDED, MAX_ENTRY, MAX_ENTRIES = 600_000_000, 1_500_000_000, 30_000_000, 25000
+# File types the launcher unpacks; any other file in the ZIP makes it refuse the update.
 EXTENSIONS = {
     '.js',
     '.mjs',
@@ -60,6 +62,8 @@ EXTENSIONS = {
     '.mp4',
     '.m4a',
 }
+# Files the launcher checks for (IsPlayable). SEGMENT and DEVICE refuse path parts Windows can't store: reserved
+# characters and device names such as CON or COM1.
 REQUIRED = ('index.html', 'mobile.js', 'campaign-files.json', 'engine-data.json', 'live-version.json')
 SEGMENT = re.compile(r'^[^<>:"/\\|?*\x00-\x1f]+$')
 DEVICE = re.compile(r'^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[0-9¹²³]|LPT[0-9¹²³])$', re.I)
@@ -70,6 +74,7 @@ REPLAY_ANCHOR = (
 
 
 def web_zip(version):
+    """releases/web-<version>.zip, the hosted web build of that version."""
     return ROOT / 'releases' / f'web-{version}.zip'
 
 
@@ -94,6 +99,8 @@ def check_web_zip(path, version):
                     and not p.endswith(('.', ' '))
                     and not DEVICE.match(p.split('.')[0].rstrip())
                 ), 'Unsafe entry ' + rel
+            # Unix file type only none, directory (0x4000) or regular file (0x8000), and no Windows reparse point
+            # (0x400): links are refused.
             assert ((e.external_attr >> 16) & 0xF000) in (0, 0x4000, 0x8000) and not e.external_attr & 0x400, (
                 'Linked entry ' + rel
             )

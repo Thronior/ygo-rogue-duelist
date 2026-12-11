@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'assets/icons/attribute-orbs'
+# Attribute icon name -> the Orb relic picture it is made from (assets/relics/<name> Orb.png).
 ORBS = {'wind': 'Gale', 'water': 'Tide', 'earth': 'Earth', 'fire': 'Ember', 'dark': 'Dark', 'light': 'Light'}
 SIZE = 128
 FONTS = Path('C:/Windows/Fonts')
@@ -92,12 +93,14 @@ def divine_orb(size=500):
 
 
 def save(image, name):
+    """Saves an icon as OUT/<name>.png, at most SIZE px."""
     image = image.convert('RGBA')
     image.thumbnail((SIZE, SIZE), Image.Resampling.LANCZOS)
     image.save(OUT / f'{name}.png', optimize=True)
 
 
 def main():
+    """Writes all seven icons."""
     OUT.mkdir(parents=True, exist_ok=True)
     for attribute, orb in ORBS.items():
         with Image.open(ROOT / f'assets/relics/{orb} Orb.png') as im:

@@ -16,8 +16,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 runpy.run_path(str(ROOT / 'tools/safe_write.py'))['install']()
+# Character ids (the keys of the data/character-*.json files).
 MOKUBA, SERENITY, DARTZ, DUKE = '24', '29', '34', '19'
 
+# data/character-signatures.json: the main loadout's signature cards (order and duplicate copies are intentional).
 SIGNATURES = {
     MOKUBA: ['Thunder Dragon', 'Thunder Dragon', 'Snatch Steal'],
     SERENITY: ['St. Joan', 'Fusion Gate', 'Darklord Marie', 'The Forgiving Maiden'],
@@ -25,6 +27,7 @@ SIGNATURES = {
     # Skull Dice in place of Dice Re-Roll (user, 2026-11-27).
     DUKE: ['Dice Jar', 'Skull Dice', 'Roulette Barrel'],
 }
+# data/character-drafts.json: the four boosters of her fixed starter (the first is her character pack).
 SERENITY_PACKS = ['DRAFT-SERENITY-WHEELER', 'DRAFT-SERENITY-WHEELER', 'EN-MRD', 'EN-FET']
 SANCTUARY_CARDS = [
     'The Sanctuary in the Sky',
@@ -37,6 +40,7 @@ SANCTUARY_CARDS = [
     'Mystical Shine Ball',
     'Light of Judgment',
 ]
+# Her second loadout, as data/character-variants.json stores it.
 ZERA = {
     'name': "Zera's Sanctuary",
     'starting_relic': 'herald_of_heaven',
@@ -51,6 +55,7 @@ HIDDEN = {
     '24:0': ['storm_core', 'light', 'tribute', 'dragon', 'normal'],
     '29:1': ['halo', 'light', 'sanctuary_hymn', 'healing_echo', 'spring'],
 }
+# Pack id -> card names to add to the rare/common slot, to remove, and rarity weights to set.
 PACKS = {
     'DRAFT-MOKUBA-KAIBA': {
         'rare': ['Snatch Steal', 'Twin-Headed Thunder Dragon', 'Zaborg the Thunder Monarch'],
@@ -105,16 +110,19 @@ PACKS = {
 
 
 def load(name):
+    """A data/<name> JSON file."""
     return json.loads((ROOT / 'data' / name).read_text(encoding='utf8'))
 
 
 def save(name, value, indent=2, newline=True):
+    """Writes data/<name> in the layout that file already uses."""
     (ROOT / 'data' / name).write_text(
         json.dumps(value, ensure_ascii=False, indent=indent) + ('\n' if newline else ''), encoding='utf8'
     )
 
 
 def main():
+    """Applies every change above to the data files."""
     signatures = load('character-signatures.json')
     signatures.update(SIGNATURES)
     save('character-signatures.json', signatures)

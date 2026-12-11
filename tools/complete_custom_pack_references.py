@@ -1,4 +1,9 @@
-"""Audit or complete custom packs: named-card references and whole archetypes."""
+"""Audit or complete custom packs: named-card references and whole archetypes.
+
+Usage: python tools/complete_custom_pack_references.py [--apply]
+Prints what each CUSTOM- pack lacks: every member of the archetypes listed in PACK_ARCHETYPES, then every card named
+by a card in the pack. --apply writes them into data/packs.json (CRLF line ends).
+"""
 
 import json, sys
 from pathlib import Path
@@ -29,14 +34,19 @@ def member(c, code):
 
 
 def members(code):
+    """Ids of every card of an archetype set code."""
     return {c['id'] for c in g.CARDS if member(c, code) and c['id'] != ANCIENT_TREASURE}
 
 
 def pool_for(c):
+    """The slot an added card gets: Rare for Fusion/Ritual monsters (type & 0xC0), Level 7 or more, or card_rarity.ULTRA
+    cards (drawn less often); else Common."""
     return 'rare' if c['data']['type'] & 0xC0 or c.get('level', 0) >= 7 or c['id'] in card_rarity.ULTRA else 'common'
 
 
 def complete(packs):
+    """Adds the missing cards to the custom packs and returns the additions. A card already present in any art
+    (same card_identity) is not added again."""
     changes = []
     for p in packs:
         if not p['id'].startswith('CUSTOM-'):

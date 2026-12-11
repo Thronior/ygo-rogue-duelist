@@ -34,6 +34,7 @@ export const QUEUE_MAX = 600000,
   SILENT = 90000,
   QUEUE_LIMIT = 2000,
   FRAME_MAX = 512;
+// CODE: a room code, 5 characters from an alphabet without the look-alikes I, O, 0 and 1.
 const NAME_MAX = 24,
   CODE = /^[A-HJ-NP-Z2-9]{5}$/;
 // Strips control characters and angle brackets from a player name, collapses spaces, cuts it to NAME_MAX.
@@ -47,6 +48,7 @@ const cleanName = x =>
     : '';
 // Room version text like '0.2.56' (digits first, max 24 characters) or null.
 const roomVersion = x => (typeof x === 'string' && /^\d[\w.+-]{0,23}$/.test(x) ? x : null);
+// Random 24-hex-character id shared by the sockets of one match (kept in their attachments).
 const matchId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), v => v.toString(16).padStart(2, '0')).join('');
 
@@ -101,12 +103,16 @@ export class MatchQueue {
     this.env = env;
     ctx.setWebSocketAutoResponse?.(new WebSocketRequestResponsePair('ping', 'pong'));
   }
+  // A socket's ticket and state from its attachment: the ticket fields plus kind, key, at (queued time), state
+  // ('waiting' | 'matched'), and when matched: match, role ('host' | 'guest'), matchedAt; gone = taken out for good.
   info(ws) {
     return ws.deserializeAttachment() || {};
   }
+  // Open sockets still in play (not dropped).
   live() {
     return this.ctx.getWebSockets().filter(ws => ws.readyState === 1 && !this.info(ws).gone);
   }
+  // Sends a JSON frame; a socket that already closed is ignored.
   send(ws, data) {
     try {
       ws.send(JSON.stringify(data));
@@ -157,6 +163,7 @@ export class MatchQueue {
     await this.match(key, now);
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'shadowrun' } });
   }
+  // Waiting sockets with this ticket key in queue order (oldest first, then by player id); silent ones are closed on the way.
   waiting(key, now) {
     return this.live()
       .filter(ws => {
@@ -166,6 +173,8 @@ export class MatchQueue {
       .filter(ws => !this.silent(ws, now))
       .sort((x, y) => this.info(x).at - this.info(y).at || (this.info(x).id < this.info(y).id ? -1 : 1));
   }
+  // Forms as many full matches as the waiting sockets for `key` allow: the first of each group is told to host, the
+  // others who they meet. Arms the HOST_WAIT alarm when a match started.
   async match(key, now) {
     const queue = this.waiting(key, now);
     let started = false;
@@ -191,6 +200,7 @@ export class MatchQueue {
     }
     if (started) await this.schedule(now + HOST_WAIT);
   }
+  // Sets the alarm to `at` unless an earlier one is already set.
   async schedule(at) {
     const current = await this.ctx.storage?.getAlarm?.();
     if (!current || current > at) await this.ctx.storage?.setAlarm?.(at);
@@ -212,6 +222,8 @@ export class MatchQueue {
     }
     if (others.length) await this.match(a.key, now);
   }
+  // Only a matched host's frames count: {t:'fail'} or {t:'room', code}. The code goes to the other players and the
+  // whole match's sockets close with 1000.
   async webSocketMessage(ws, message) {
     if (typeof message !== 'string' || message.length > FRAME_MAX) return;
     let v;

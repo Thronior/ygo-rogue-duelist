@@ -71,8 +71,10 @@ let lang = 'en',
   observer = null,
   content = null,
   cleanText = s => s;
+// The active language code ('en', 'de', 'zh-tw' ...).
 export const currentLanguage = () => lang;
 let arabicStylesheet = null;
+// Sets <html lang> from LANGUAGES and adds arabic.css the first time Arabic is chosen (disabled in other languages).
 function setDocumentLanguage(code) {
   document.documentElement.lang = LANGUAGES.find(l => l[0] === code)[2];
   // The layout stays left-to-right in every language, including Arabic; arabic.css turns the text itself RTL.
@@ -478,6 +480,7 @@ export function localCardText(c) {
 // Card search (Kyky, Discord 2026-11-21): a card matches its English name and text and, in another language, also its
 // translated name and text; case and accents are ignored. Built per card on first use, dropped when the language changes.
 const searchMemo = new Map();
+// Lower-cased text without accents, so a search for "e" also finds "é".
 export const foldSearch = s =>
   String(s ?? '')
     .normalize('NFD')

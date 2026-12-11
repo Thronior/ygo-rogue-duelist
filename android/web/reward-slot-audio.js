@@ -1,3 +1,6 @@
+// Sounds of the reward slot machine (reel, spin, ticks, landing, Ultra fanfare), played through one voice pool.
+// Imported by reward-slots.js and shadow-victory.js.
+
 import { bufferedEffects } from './audio-balance.js';
 // Reuse a bounded voice pool across reward screens; never accumulate audio nodes.
 const paths = {
@@ -12,6 +15,8 @@ const paths = {
   passA: 'assets/sfx/reward-ding.wav',
   passB: 'assets/sfx/reward-ding.wav'
 };
+// One sound set for a reward screen: newRoll, spin, tick(progress), land, ultra, stopSpin, destroy. A
+// hidden page stops every sound.
 export function rewardAudio(volume) {
   let lastSpin = -Infinity,
     lastRare = -Infinity,
@@ -20,6 +25,7 @@ export function rewardAudio(volume) {
     lastDraw = -Infinity,
     disposed = false;
   const voices = bufferedEffects(paths, volume);
+  // Plays a sound unless destroyed; the reel loops.
   const play = (key, gain, rate = 1) => {
     if (!disposed) voices.play(key, gain, rate, key === 'reel');
   };

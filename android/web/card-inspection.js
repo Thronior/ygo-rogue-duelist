@@ -1,3 +1,6 @@
+// The card inspect window's facts: card type, Attribute, Type, Level and ATK/DEF rows, the full type label
+// ("Quick-Play Spell", "Fusion Monster") and the card text without database footnotes.
+// Imported by mobile.js and cpu-viewer.js.
 import { typeIcon, genreIcons } from './card-search.js';
 import { statText } from './stat-cap.js';
 const esc = s =>
@@ -5,7 +8,9 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// A pixel-art badge from assets/icons/pixel/.
 const icon = name => `<img class="pixel-badge" src="assets/icons/pixel/${name}.png" alt="">`;
+// The inspect window's heading and fact rows as HTML, with the randomized title and the effect-category icons.
 export function cardFacts(c) {
   const t = Number(c.data.type || 0),
     monster = !!(t & 1),
@@ -18,6 +23,7 @@ export function cardFacts(c) {
     normal: 'Yellow',
     effect: 'Orange'
   }[kind];
+  // One fact row: optional pixel icon, small label, bold value (`html`, already escaped, replaces the escaped value).
   const row = (label, value, pixel, html) =>
     `<div>${pixel ? icon(pixel) : ''}<span>${label ? `<small>${label}</small>` : ''}<b>${html ?? esc(value)}</b></span></div>`;
   const label = cardTypeLabel(c),
@@ -58,6 +64,7 @@ const SUBTYPES = [
 ];
 export const monsterSubtypes = t => SUBTYPES.filter(([b]) => t & b).map(([, n]) => n);
 
+// The card's full kind in English from its EDOPro type bits (Spell 0x2, Trap 0x4, Monster 0x1 plus subtype bits).
 export function cardTypeLabel(c) {
   const t = Number(c.data.type || 0);
   if (t & 2) {

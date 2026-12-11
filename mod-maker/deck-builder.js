@@ -23,11 +23,12 @@ let current = null,
   testDeck = '',
   testGames = 10,
   openHint = null;
-const runs = [];
-let resultsBox = null; // the latest tests, newest first (kept while the Maker is open)
+const runs = []; // the latest tests, newest first (kept while the Maker is open)
+let resultsBox = null; // the results box on the page, redrawn as results come in
 
 // The game's opponent decks from game-data.json: [{file, opponent, tier, main, extra}].
 const gameDecks = () => game.gameDecks || [];
+// The game's decks by file name.
 const gameDeckByFile = () => new Map(gameDecks().map(d => [d.file, d]));
 // Names (without folder or .ydk) of the decks in the mod, in natural order.
 const deckFiles = () =>
@@ -35,6 +36,7 @@ const deckFiles = () =>
     .map(p => DECK_RX.exec(p)?.[1])
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+// A mod deck's path; a game deck's label ("Opponent · Tier n"); the mod's new cards.
 const pathOf = name => `decks/${name}.ydk`;
 const gameLabel = d => `${d.opponent} · Tier ${d.tier}`;
 const modCards = () => project.files['cards/cards.json']?.add || [];
@@ -51,6 +53,7 @@ const opts = {
   known: id => !!cardInfo(id) || (game.tokens || []).some(t => t.id === id),
   name: id => cardInfo(id)?.name || `Card ${id}`
 };
+// Card name (lower case) -> id: the game's cards, then the mod's (a mod card with the same name wins).
 const byName = () => {
   const m = new Map(game.cards.map(c => [String(c[1]).toLowerCase(), c[0]]));
   for (const c of modCards()) if (c.name && c.id) m.set(String(c.name).toLowerCase(), Number(c.id));
@@ -75,11 +78,12 @@ const freeName = stem => {
   while (project.text[pathOf(name)] != null || games.has(name)) name = `${base}-${n++}`;
   return name;
 };
+// How a deck is named in the menus: a game deck's label, or the mod's own deck name.
 const labelOf = name => {
   const g = gameDeckByFile().get(name);
   return g ? `${gameLabel(g)} (changes the game's deck)` : `${name} (this mod)`;
 };
-// Opponents of this mod that play the deck, as "Name Â· Tier n" (characters.json add[].opponent.decks, one deck per tier).
+// Opponents of this mod that play the deck, as "Name · Tier n" (characters.json add[].opponent.decks, one deck per tier).
 const usedBy = name =>
   (project.files['characters.json']?.add || [])
     .filter(c => c.opponent?.decks?.includes(name))
@@ -110,7 +114,9 @@ addEventListener('message', e => {
     });
   drawResults();
 });
+// A share (0..1) as a whole percent, or a dash when unknown.
 const pct = v => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`);
+// Redraws the last 6 test runs in the results box; skipped once the box left the page, unless `force`.
 function drawResults(force = false) {
   if (!resultsBox || (!force && !resultsBox.isConnected)) return;
   resultsBox.replaceChildren(
@@ -282,6 +288,7 @@ function deckChooser(files, rerender) {
       )
     )
   );
+  // asChange: edit the game deck under its own file name (the mod's list replaces it); else copy it as a new mod deck.
   const copy = asChange => {
     const g = games.get(from.value);
     if (!g) {
@@ -309,6 +316,7 @@ function deckChooser(files, rerender) {
     placeholder: 'Paste a .ydk file or a card list ("3x Dark Magician [46986414]")',
     'aria-label': 'Deck text'
   });
+  // A new deck from the pasted .ydk text or card list.
   const pasteNew = () => {
     const { deck, missing } = readDeckText(paste.value, byName());
     if (!deck.main.length && !deck.extra.length) {
@@ -437,6 +445,7 @@ function deckChooser(files, rerender) {
 }
 // Main Deck by card type then name, as the game's deck lists.
 function sorted(d) {
+  // Monsters, then Spells, Traps and Fusions; the same kind by name, then by id.
   const order = id => {
     const t = cardInfo(id)?.type || '';
     return /Spell/.test(t) ? 2 : /Trap/.test(t) ? 3 : /Fusion/.test(t) ? 4 : 1;
@@ -490,6 +499,7 @@ function deckEditor(name, rerender) {
     );
     ydk.value = writeYdk(deck);
   };
+  // One group of the card picker (card-picker.js): the Main or the Extra Deck with its size limit (badge M or E).
   const group = (key, label, max) => ({
     label,
     max,
@@ -516,6 +526,7 @@ function deckEditor(name, rerender) {
     empty: 'No cards yet: add some from All cards.'
   });
   const ydk = el('textarea', { rows: 8, 'aria-label': 'The deck as .ydk text', spellcheck: 'false' });
+  // Replaces the deck with the edited .ydk text and names the cards it could not find.
   const useText = () => {
     const { deck: d, missing } = readDeckText(ydk.value, byName());
     deck.main = d.main;

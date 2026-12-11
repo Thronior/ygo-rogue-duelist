@@ -51,6 +51,7 @@ export function noteLocalSave(storage = localStorage, now = Date.now()) {
 // written (storage full) is dropped, and the real save always comes first: storeWithRoom drops the copy to make room.
 export const REPLACED_KEEP_MS = 7 * 24 * 3600 * 1000;
 const REPLACED_SEEN = 'ygo-cloud-save-replaced-seen-v1';
+// Deletes the kept copy of a replaced save; returns whether there was one.
 export function dropReplacedSave(storage = localStorage) {
   try {
     const had = storage.getItem(REPLACED) !== null;
@@ -159,6 +160,7 @@ const toBase64 = bytes => {
   return btoa(s);
 };
 const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+// Runs bytes through a stream transform (gzip CompressionStream / DecompressionStream).
 const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 // Key stretching runs once per code per session (about a tenth of a second on a phone).
@@ -320,6 +322,7 @@ export function createBackupClient({
   setTimer = setTimeout,
   clearTimer = clearTimeout
 } = {}) {
+  // mobile.js may hold uploads back (setUploadGuard); true lets them go.
   let uploadGuard = () => true;
   const optedIn = () => storage.getItem(OPT_IN) === 'true';
   let latest = null,
@@ -340,6 +343,7 @@ export function createBackupClient({
     onSync = null;
   // On load: an expired replaced save goes, and an old copy without a time starts its 7 days now.
   pruneReplacedSave(storage, now());
+  // { code, hash } of the save this device and the cloud last agreed on, or null.
   const sent = () => {
     try {
       return JSON.parse(storage.getItem(SENT) || 'null');
@@ -354,14 +358,18 @@ export function createBackupClient({
       return null;
     }
   };
+  // Which side's save was replaced and when, after expired copies are pruned; null when no copy is kept.
   const replacedInfo = () => {
     const r = pruneReplacedSave(storage, now());
     return r ? { side: r.side, at: r.at, savedAt: Number(r.savedAt) || 0 } : null;
   };
   const forgetSent = () => storage.removeItem(SENT);
+  // SHA-256 of a string, as hex.
   const digest = async text =>
     hexOf(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
+  // This device's cloud code, or null when it has none.
   const code = () => normalizeCloudCode(storage.getItem(CODE));
+  // The pre-v0.2.10 backup identity { code, token }, or null when absent or malformed.
   const legacy = () => {
     try {
       const v = JSON.parse(storage.getItem(LEGACY) || 'null');
@@ -370,6 +378,8 @@ export function createBackupClient({
       return null;
     }
   };
+  // Gives this device a new cloud code and forgets the old sync state; `notice` ('migrated', 'changed') makes the next
+  // start show the code.
   function assignCode(notice) {
     const c = newCloudCode();
     storage.setItem(CODE, c);
@@ -383,6 +393,7 @@ export function createBackupClient({
     if (optedIn() && !code()) assignCode('migrated');
     return code();
   }
+  // POSTs one /backup/ operation to the rooms Worker (its address read once from multiplayer-config.json).
   async function post(op, body) {
     if (!base) {
       const config = await request('multiplayer-config.json', { signal: AbortSignal.timeout(10000) }).then(r => {
@@ -399,6 +410,7 @@ export function createBackupClient({
       signal: AbortSignal.timeout(op === 'save' || op === 'load' ? 30000 : 15000)
     });
   }
+  // Deletes the old unencrypted backup on the Worker, then its local identity.
   async function forgetLegacy() {
     const old = legacy();
     if (!old) return;
@@ -406,6 +418,7 @@ export function createBackupClient({
     if (r.ok || r.status === 404) storage.removeItem(LEGACY);
   }
   const GAP = 60000; // at most one cloud upload a minute (user, 2026-12-08)
+  // Queues the next upload in `delay` ms, unless one is queued, cloud save is off or a sync choice is still open.
   function schedule(delay = GAP) {
     if (!enabled || !optedIn() || closed || !latest || timer !== null || decision) return;
     timer = setTimer(() => {
@@ -413,6 +426,7 @@ export function createBackupClient({
       void flush();
     }, delay);
   }
+  // The backup object: the save files, the EXTRAS items (each must parse as JSON), the game version and the platform.
   function collect(text = latest) {
     const extras = {};
     for (const k of EXTRAS) {
@@ -424,6 +438,7 @@ export function createBackupClient({
     }
     return { schema: 1, files: backupFiles(JSON.parse(text)), extras, version, platform: platform() };
   }
+  // Records that this device and the cloud agree on save `hash`.
   function markSynced(current, hash, savedAt) {
     storage.setItem(SENT, JSON.stringify({ code: current, hash }));
     storage.removeItem(PENDING);
@@ -571,6 +586,8 @@ export function createBackupClient({
     busy = true;
     return (uploading = upload());
   }
+  // One upload: waits for the session's sync check, skips a save the cloud already has, encrypts and sends it, then
+  // schedules the next try (back-off after failures, SERVER_GAP after a rate limit, otherwise a minute).
   async function upload() {
     const queued = latest;
     try {
@@ -628,6 +645,7 @@ export function createBackupClient({
       rateLimited = false;
     }
   }
+  // The last sync state ({ updatedAt }), or {}.
   const state = () => {
     try {
       return JSON.parse(storage.getItem(STATE) || '{}');
@@ -871,6 +889,8 @@ export function recoveryFromFile(value) {
     throw Error('Choose a save file exported from the game.');
   return { format: 'ygo-device-recovery-v1', keepExtras: true, backup: { schema: 1, files: value, extras: {} } };
 }
+// Imports a recovery: writes its save files (keeping this device's own device-sync.json link) and, unless keepExtras,
+// its extra items. On failure the previous save and items are put back.
 export async function restoreRecovery(value, { loadSave, storeSave, storage = localStorage }) {
   // The current save is read only to put it back if the import fails: an unreadable one must not block the import
   // (v0.2.44 web: an empty save made this throw "This backup is empty.", so Settings › Devices & App imports failed).

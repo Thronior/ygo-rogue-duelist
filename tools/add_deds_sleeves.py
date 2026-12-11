@@ -8,10 +8,12 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+# Deds' pictures, <file>.jpg each.
 FOLDER = Path(r'C:/Users/Win/Desktop/various ygo rogue files/sleeves/cards')
 
 
 def L(key, n):
+    """Unlock rule (sleeve_progress.py): unlocked once the lifetime counter `key` (kept across runs) reaches n."""
     return {'kind': 'lifetime', 'key': key, 'min': n}
 
 
@@ -509,6 +511,8 @@ ROWS = [
 
 
 def main():
+    """Adds the missing rows before Rainbow in data/card-sleeves.json, writes each picture with Deds' 13 px frame trimmed
+    and records its source in tools/sleeve-art/sources.json; prints the ids to generate."""
     assert len(ROWS) == 74 and len({r[0] for r in ROWS}) == 74
     content = json.loads((ROOT / 'android/web/content.json').read_text(encoding='utf-8-sig'))
     by_name = {c['name']: c['id'] for c in content['cards']}

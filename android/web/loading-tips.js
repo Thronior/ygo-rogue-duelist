@@ -17,4 +17,5 @@ export const LOADING_TIPS = [
   'Clear Challenge Level 2 with a character to unlock their second loadout.',
   'Change how big deck cards are under Settings, Display.'
 ];
+// A random tip (`random` can be swapped in tests).
 export const loadingTip = (random = Math.random) => LOADING_TIPS[Math.floor(random() * LOADING_TIPS.length)];

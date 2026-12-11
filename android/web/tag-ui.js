@@ -167,6 +167,7 @@ const exitIcon =
 // started, plus `at` = when saved), kept ROOM_MEMORY = 24 hours so the game can offer to rejoin it after a restart.
 const ROOM_KEY = 'tag-active-room',
   ROOM_MEMORY = 86400000;
+// savedRoom / rememberRoom / forgetRoom: read, write and clear ROOM_KEY (a blocked localStorage is ignored).
 const savedRoom = () => {
   try {
     return JSON.parse(localStorage.getItem(ROOM_KEY) || 'null');
@@ -532,6 +533,7 @@ export class TagUI {
     } else if (f.status === 'choosing')
       body = `<h1>Final duel rules</h1><p>8,000 LP each. Pick a mode. Different choices are settled by a random draw.</p><div class="finale-modes">${modes.map(([key, label, text]) => button(`<b>${label}</b><span>${text}</span><small>${f.mode_votes?.[v.seat] === key ? 'Your choice ✓ ' : ''}${f.mode_votes?.[1 - v.seat] === key ? 'Opponent’s choice ✓' : ''}</small>`, 'finale-mode', `data-mode="${key}" ${disabled ? 'disabled' : ''}`)).join('')}</div>`;
     else {
+      // A relic's tile in the final duel's relic draft.
       const relic = key => {
         const a = this.content.artifacts[key];
         return `${relicArtwork(relicImage(this.content.artifactInfo[key].art))}<b>${esc(a[0])}</b><span>${esc(a[2])}</span>`;
@@ -655,6 +657,7 @@ export class TagUI {
       inDeck = new Set(r.selected),
       name = i => lookup(r.pool[i])?.name || '';
 
+    // Pool card i as a deck editor tile (selected and golden-card marks).
     const cardMarkup = i =>
         markTile(
           deckCardMarkup(
@@ -794,6 +797,8 @@ export class TagUI {
   async tagSlotsWindow(quick = false) {
     const slots = await this.backend('tag-slots');
     this.tagSlotList = slots;
+    // One save slot button: its duelists, level and loop, or "Empty". Its data-tag says what a tap does: Quick Match
+    // slot, continue/overwrite choice for a used slot, or host on an empty one.
     const card = s => {
       const r = s.run,
         duelists = r ? r.characters.map(i => this.content.characters[i]) : [];
@@ -1171,6 +1176,8 @@ export class TagUI {
       partnerName = esc(partner?.name || 'Your teammate'),
       partnerArt = `<img src="assets/${esc(partner?.sprite || '')}" alt="">`;
 
+    // One shop item's tile (card, relic, deck or pack): sold, too expensive, in this player's cart, or the
+    // partner's pick.
     const product = (x, i) => {
       const name =
           x.kind === 'single'
@@ -1505,6 +1512,7 @@ export class TagUI {
               lookup(id)?.data.type & ({ Monster: 1, Spell: 2, Trap: 4 }[this.tradeFilter] || 0)
     );
     const requested = '<small class="trade-requested">Requested</small>';
+    // A trade tile: the partner's cards can be requested, this player's own are offered (or inspected once received).
     const tile = ({ id, i }) =>
       theirs
         ? `<button class="cardbtn ${this.tradeRequests.has(i) ? 'selected' : ''}" data-tag="trade-request" data-id="${id}" data-index="${i}" ${partnerSent || waiting ? 'disabled' : ''}><img draggable="false" loading="lazy" src="${this.image(id)}"><span>${esc(lookup(id)?.name || id)}</span>${partnerDeck.has(i) ? '<small>In their deck</small>' : ''}${partnerMods.has(i) ? '<small>Modified copy</small>' : ''}${this.tradeRequests.has(i) ? requested : ''}</button>`
@@ -2687,6 +2695,8 @@ export class TagUI {
     slot.replaceWith(this.runCard.box);
   }
 
+  // Plays the character entrance, then opens the run's starting packs: once per run and seat, remembered in
+  // localStorage ('tag-starting-packs:...' = '1'; the key format must stay).
   openStartingPacks(view, entrance) {
     // Keyed by the run, not the room: a saved run continued in a new room (Tag save slots, 2026-11-29) has a new code and
     // must not open its starting packs again. The room-code key is still read for runs that were open before.

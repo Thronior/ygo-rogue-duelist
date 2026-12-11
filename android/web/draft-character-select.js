@@ -15,6 +15,8 @@ const esc = s =>
 // Not in Draft Duels (user, 2026-11-17): Copycat's standard loadout (it copies an opponent) and both Dueling Engine
 // loadouts (Structure Deck runs). They stay greyed out; Copycat's Randomizer stays playable. The Worker refuses them too.
 export const draftBlocked = (c, variant = 0) => !!c && (!!c.engine_deck || (!!c.copycat && variant !== 1));
+// True when a Draft room may pick the character: never a Dueling Engine loadout, and Copycat only through its alternate
+// loadout once unlocked.
 export const draftCharacterOpen = (c, unlocked) => !!c && !c.engine_deck && (!c.copycat || (!!c.alternate && unlocked));
 // teamRoom (2026-11-26): the host's "2v2 (4 players)" setting; null leaves the option out.
 // starterRelics (2026-12-01): the host's "Starter relics" setting; while it is on, `starter` (the relic icon markup from

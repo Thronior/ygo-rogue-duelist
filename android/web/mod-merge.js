@@ -209,6 +209,7 @@ export const RARITY_ODDS = {
   'Ghost Rare': 0.04,
   'Starlight Rare': 0.025
 };
+// A rarity name's pull weight against a Rare's 1: the table above, else by the kind of name (Secret, Ultra, Super).
 export const rarityOdds = name => {
   const key = Object.keys(RARITY_ODDS).find(k => k.toLowerCase() === String(name).trim().toLowerCase());
   return key
@@ -221,12 +222,14 @@ export const rarityOdds = name => {
           ? 0.5
           : 1;
 };
+// Records a card's rarity beyond Common/Rare (mod_rarity) and its pull weight, unless the mod set the weight itself.
 const markRarity = (pack, id, rarity) => {
   if (!rarity || /^(common|rare)$/i.test(rarity)) return;
   pack.mod_rarity = { ...(pack.mod_rarity || {}), [String(id)]: String(rarity) };
   const weights = pack.rarity_weights || {};
   if (!(String(id) in weights)) pack.rarity_weights = { ...weights, [String(id)]: rarityOdds(rarity) };
 };
+// Makes a rare-slot card shine as Rare in the pack opening (rare_display).
 const showRare = (pack, id) => {
   pack.rare_display = pack.rare_display || [];
   if (!pack.rare_display.includes(id)) pack.rare_display.push(id);
@@ -281,6 +284,7 @@ export function normalizePack(pack) {
 // Applies all mod files to the campaign data files (files = {path: text}) and writes the mods/*.json files Python reads at start-up.
 // `trusted(mod)` decides whether a mod's code (Lua, Python) is passed on. Problems are collected for the Mods window.
 export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.trusted } = {}) {
+  // read/write/edit: the campaign files are JSON text keyed by path; edit only touches files that exist.
   const read = name => (name in files ? JSON.parse(files[name]) : undefined);
   const write = (name, value) => {
     files[name] = JSON.stringify(value);
@@ -661,6 +665,7 @@ export function patchContent(content, mods, problems = [], cardArt = new Set()) 
 // card their scripts name (a token, a card they search by ID), the way the build finds a duel's cards.
 // loadIndex() and loadBucket(n) fetch the files; a full local copy of the game has no index, and needs nothing.
 const CARD_NUMBER = /(?<![A-Za-z0-9_.])c?(\d{4,9})(?![0-9])/g;
+// Collects in waves: each wave's scripts and aliases name the cards of the next one.
 export async function officialCardExtras(ids, loadIndex, loadBucket) {
   const out = { scripts: {}, data: {} },
     index = await loadIndex();

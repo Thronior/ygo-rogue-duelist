@@ -1,3 +1,5 @@
+// TagPeer: the link between the two players of a Tag room (wire format and timings below). Imported by tag-session.js.
+
 import { HubSocket } from './hub-socket.js';
 import { parseRemote } from './safe-json.js';
 // Reliable partner link. Frames start on the room hub, so play begins as soon as both players are there, and move to a
@@ -28,6 +30,9 @@ const ACK_DIRECT = 150,
 // Frames from the hub itself carry a "hub" key (welcome, peer, watchers, chat, admin). The names must match
 // multiplayer/cloudflare hub.mjs.
 export class TagPeer {
+  // endpoint: the rooms Worker (HTTPS, or localhost). onState(state, detail): link changes. onMessage(payload): the
+  // partner's messages, in order. iceServers: WebRTC servers to use instead of the Worker's. relayOnly: never try the
+  // direct route.
   constructor(endpoint, { onState = () => {}, onMessage = () => {}, iceServers = null, relayOnly = false } = {}) {
     const url = new URL(endpoint);
     if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname))
@@ -230,6 +235,7 @@ export class TagPeer {
   announce() {
     this.hub?.send(JSON.stringify({ l: this.sid, to: this.peerSid }));
   }
+  // Marks the partner link as down (once) and tells the session.
   linkDown() {
     if (!this.linked) return;
     this.linked = false;
@@ -283,6 +289,7 @@ export class TagPeer {
     }
     this.scheduleAck();
   }
+  // Hands the next in-order payload to the session.
   deliver(seq, payload) {
     this.inSeq = seq;
     this.onMessage(payload);
@@ -323,6 +330,7 @@ export class TagPeer {
       this.transmit(this.encode(item));
     }
   }
+  // One data frame (see the wire format above); `a` acknowledges everything received so far.
   encode(item) {
     return JSON.stringify({ s: this.sid, t: this.peerSid, q: item.q, a: this.inSeq, d: item.d });
   }
@@ -356,6 +364,7 @@ export class TagPeer {
       this.request('poll', { after: 0, generation: this.generation }).catch(() => {});
     }
   }
+  // Sends an unnumbered packet (ping, pong) on the direct channel when it is open.
   rawDirect(data) {
     try {
       if (this.channel?.readyState === 'open') this.channel.send(JSON.stringify(data));
@@ -438,6 +447,7 @@ export class TagPeer {
       wait ?? (this.directFailures >= 3 ? 600000 : 15000 * 2 ** this.directFailures)
     );
   }
+  // A direct try failed: closes it and plans the next one (planDirect backs off: 15 s, 30 s, 60 s, then every 10 min).
   directFailed() {
     this.closeDirect();
     this.directFailures++;
@@ -503,6 +513,7 @@ export class TagPeer {
       console.warn('Direct route:', error.message);
     }
   }
+  // Adds the ICE candidates that arrived before the remote description was set.
   async flushCandidates() {
     const waiting = this.candidates || [];
     this.candidates = [];
@@ -531,6 +542,7 @@ export class TagPeer {
   rtt() {
     return this.directUp ? (this.directRtt ?? null) : this.hub?.rtt == null ? null : this.hub.rtt * 2;
   }
+  // Link figures for the screen: route, round trip (ms), linked, and frames still unacknowledged.
   stats() {
     return { route: this.route, rtt: this.rtt(), linked: this.linked, backlog: this.outbox.length };
   }

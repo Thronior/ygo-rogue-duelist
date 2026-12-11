@@ -1,17 +1,29 @@
+// Service worker of the itch.io build (tools/build_pwa.py --bundle-artwork serves it as sw.js; bundle-boot.js
+// registers it before the game starts). itch.io accepts under 1,000 files, so tools/web_artwork_bundles.py packs the
+// card art, relic, icon and opponent pictures into a few artwork-NN-<hash>.bin files; this worker answers each
+// original picture URL with its slice of a bundle.
+//
 // Content-addressed artwork bundles; original image URLs and dimensions stay intact.
+// Filled in by build_pwa.py: VERSION = hash of the build; FILES = every file path of the build; ARTWORK = picture
+// path -> [bundle file, byte offset, byte length]; PACKS = bundle file -> its size in bytes.
 const VERSION = __VERSION__,
   FILES = __FILES__,
   ARTWORK = __ARTWORK__,
   PACKS = __PACKS__;
+// Cache names (keep them: pwa-storage.js frees ART_CACHE when a save needs room): CACHE holds this version's plain
+// files; ART_CACHE holds the bundles and survives updates (unused bundles are deleted on activate).
 const root = new URL('./', self.location.href),
   CACHE = 'ygo-bundled-' + VERSION,
   ART_CACHE = 'ygo-artwork-bundles-v1';
 const allowed = new Set(FILES.map(p => new URL(p, root).href));
+// resident: the last 2 bundles used, kept in memory as Blobs (most recent last); inflight: bundle downloads under
+// way, so one bundle is never fetched twice at once; waiters: requests waiting for one of the 2 download slots.
 const resident = new Map(),
   inflight = new Map(),
   waiters = [];
 let running = 0,
   offlineJob;
+// At most 2 bundle downloads at a time (each is up to 8 MB).
 async function slot() {
   if (running < 2) {
     running++;
@@ -24,6 +36,7 @@ function release() {
   if (next) next();
   else running--;
 }
+// A cached followed redirect is invalid for Safari navigation requests: store a copy without the redirect flag.
 function clean(response) {
   return response.redirected
     ? new Response(response.body, {
@@ -33,9 +46,11 @@ function clean(response) {
       })
     : response;
 }
+// Sends a message to every game window (pwa.js shows the progress).
 async function broadcast(data) {
   for (const client of await self.clients.matchAll()) client.postMessage(data);
 }
+// One bundle as a Blob: from memory, the bundle cache or the network; a download of the wrong size is thrown away.
 async function getBundle(name) {
   if (resident.has(name)) {
     const blob = resident.get(name);
@@ -73,6 +88,8 @@ async function getBundle(name) {
     inflight.delete(name);
   }
 }
+// A plain (non-bundled) file: from this version's cache, else downloaded and cached; answers byte-range requests
+// (Safari seeks audio with them).
 async function ordinary(request, url) {
   const cache = await caches.open(CACHE);
   let response = await cache.match(url);
@@ -127,6 +144,8 @@ self.addEventListener('activate', event =>
     })()
   )
 );
+// "Download offline game": stores every file and bundle (4 at a time), then a marker entry that BUNDLE_STATUS reports
+// as offlineReady.
 async function downloadOffline() {
   const cache = await caches.open(CACHE);
   let next = 0,
@@ -158,6 +177,8 @@ async function downloadOffline() {
     throw error;
   }
 }
+// Messages: SKIP_WAITING (apply the waiting update), BUNDLE_STATUS (asked by bundle-boot.js on a port: version and
+// offline state), DOWNLOAD_OFFLINE (from pwa.js).
 self.addEventListener('message', event => {
   // Switch versions only for a lone window: another open window may be in a duel.
   if (event.data?.type === 'SKIP_WAITING')
@@ -187,6 +208,7 @@ self.addEventListener('message', event => {
     event.waitUntil(offlineJob.catch(() => {}));
   }
 });
+// Pictures inside a bundle are answered from it; other files of the build come from ordinary(); the rest passes through.
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return;

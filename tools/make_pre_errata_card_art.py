@@ -93,15 +93,18 @@ TEXT_BYTES = oldstyle(TEXT_FONT)
 
 
 def font(size, caps=False):
+    """Spectral with old-style figures, or Spectral SC for caps (type line, ATK/DEF), at `size` px."""
     return ImageFont.truetype(str(CAPS_FONT) if caps else io.BytesIO(TEXT_BYTES), max(1, round(size)))
 
 
 def px(W, H, frac):
+    """A fractional region in pixels of a W x H picture."""
     x0, y0, x1, y1 = frac
     return round(x0 * W), round(y0 * H), round(x1 * W), round(y1 * H)
 
 
 def odd(n):
+    """n rounded to an odd number of at least 3 (a median filter's size)."""
     n = max(3, round(n))
     return n if n % 2 else n + 1
 
@@ -162,6 +165,8 @@ def ink(im, layer, box):
 
 
 def write_text(im, text, clean_y, base_y):
+    """Sets the effect text in the cleaned box, justified like the print; tries the scan's size first, then narrower,
+    then smaller, until it fits. Returns (size scale, width squeeze, number of lines)."""
     W, H = im.size
     SS = supersample(H)
     x0, x1 = round(LEFT * W), round(RIGHT * W)
@@ -193,6 +198,7 @@ def write_text(im, text, clean_y, base_y):
 
 
 def write_line(im, text, clean, base_y, size, caps, right=False):
+    """Writes one line (type line, or ATK/DEF right-aligned) at the scan's baseline."""
     W, H = im.size
     SS = supersample(H)
     box = px(W, H, clean)
@@ -206,6 +212,8 @@ def write_line(im, text, clean, base_y, size, caps, right=False):
 
 
 def repaint(cid, entry, monster):
+    """Lifts and rewrites one card's text (and its type line / ATK/DEF when the entry gives them); also redoes its
+    thumbnail when there is one."""
     path = CARDS / f'{cid}.jpg'
     im = Image.open(path).convert('RGB')
     if monster:
@@ -239,6 +247,7 @@ def repaint(cid, entry, monster):
 
 
 def main(ids):
+    """Repaints the given ids, or every data/pre-errata.json card except SCAN_MATCHES."""
     cards = json.loads((ROOT / 'data/pre-errata.json').read_text(encoding='utf8'))['cards']
     kinds = {}
     for name in ('era-cards.json', 'cards.json'):

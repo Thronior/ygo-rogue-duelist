@@ -1,3 +1,5 @@
+// node:test checks of the Tag room Registry (registry.mjs) with an injected clock and save function (room lifecycle,
+// seats, signalling, relay fallback, persistence, expiry), and of GameRelay's close handling.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Registry } from './registry.mjs';

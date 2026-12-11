@@ -85,6 +85,7 @@ export function tierTabs(content, ids) {
       tabs.get(label).push({ id, tier });
     });
   }
+  // Tabs follow DEFAULT_TIERS; any other label goes last.
   const order = l => {
     const i = DEFAULT_TIERS.indexOf(l);
     return i < 0 ? DEFAULT_TIERS.length : i;
@@ -133,6 +134,8 @@ export function tournamentMarkup(t, content, { busy = '', advancing = false, int
     winner = champion(t),
     fresh = t.fresh;
   const [fr, fm] = fresh ? fresh.key.split(':').map(Number) : [-1, -1];
+  // Animation classes of one face: won/lost, the newest result (fresh-won or fall) and its winner arriving in the next
+  // round.
   const fx = (r, m, s, entry) => {
     if (!entry) return '';
     const side = t.won[r + ':' + m];
@@ -141,6 +144,8 @@ export function tournamentMarkup(t, content, { busy = '', advancing = false, int
     if (r === fr + 1 && m === fm >> 1 && s === (fm & 1)) c += ' arrive';
     return c;
   };
+  // One match box of round r; place 'l' or 'r' is the bracket half, 'c' the Final in the middle. Round 0 faces are the
+  // slots.
   const match = (r, m, place) => {
     const e = roundEntries(t, r),
       current = next && next.r === r && next.m === m;
@@ -149,6 +154,7 @@ export function tournamentMarkup(t, content, { busy = '', advancing = false, int
     );
     return `<div class="t-match${current ? ' current' : ''}${place === 'c' ? ' t-final' : ''}" data-r="${r}" data-m="${m}">${place === 'c' ? faces.join('<b class="t-vs" aria-hidden="true">VS</b>') : faces.join('')}</div>`;
   };
+  // One round's column on one half: the left holds the round's first half of matches, the right the second half.
   const column = (r, place) => {
     const n = t.size >> (r + 1),
       half = n / 2,
@@ -204,6 +210,7 @@ function championMarkup(t, content, winner) {
 export function drawBracketLines(tree, t) {
   const svg = tree?.querySelector('.t-lines');
   if (!svg || !t) return;
+  // Layout box of `el` inside the tree (summed offsets, so transforms and zoom don't count): edges and centre.
   const box = el => {
     let x = 0,
       y = 0;

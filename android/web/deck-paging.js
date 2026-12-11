@@ -54,6 +54,7 @@ function scroller(el) {
   }
   return null;
 }
+// Parses markup into a DocumentFragment through a <template>.
 const make = html => {
   const tmp = document.createElement('template');
   tmp.innerHTML = html;
@@ -95,15 +96,19 @@ function windowGrid(g, grid, end) {
   const cols = Math.max(1, css.gridTemplateColumns.split(' ').filter(Boolean).length),
     rowGap = parseFloat(css.rowGap) || 0;
   let gap = grid.querySelector(':scope>[data-deck-gap]');
+  // The drawn tiles, without the top spacer and the end marker.
   const tiles = () => [...grid.children].filter(el => el !== gap && el !== end);
+  // Tiles `from`..`to` as a fragment, plus its nodes for g.after.
   const draw = (from, to) => {
     const frag = make(g.items.slice(from, to).map(g.markup).join('')),
       nodes = [...frag.children];
     return { frag, nodes };
   };
+  // Lets the host finish newly drawn tiles (g.after).
   const done = nodes => {
     if (nodes.length) g.after?.(nodes);
   };
+  // The spacer that stands in for released rows above the drawn ones (none while drawing starts at the first tile).
   const setGap = h => {
     g.gap = g.start ? Math.max(0, Math.round(h)) : 0;
     if (!g.gap) {
@@ -116,6 +121,7 @@ function windowGrid(g, grid, end) {
       grid.prepend(gap);
     } else gap.style.height = g.gap + 'px';
   };
+  // The end marker shows how many tiles are not drawn yet.
   const setEnd = () => {
     const rest = g.items.length - g.count;
     end.hidden = rest <= 0;
@@ -237,6 +243,7 @@ function windowGrid(g, grid, end) {
 }
 // True while a requestAnimationFrame pass is waiting.
 let queued = false;
+// One windowing pass on the next frame, however many scroll or resize events come before it.
 function schedule() {
   if (queued || typeof requestAnimationFrame !== 'function') return;
   queued = true;

@@ -13,9 +13,9 @@ with Duel.Hint calls that tell the client which relic just acted (or is asking t
 # Sphinx relics (2026-11-23): the "Sphinx" set code, and the cards outside it whose text mentions a Sphinx: "Pyramid of Light"
 # and "Exxod, Master of The Guard" (every card in the game with "sphinx" in its name or text is one of these).
 SET_SPHINX = '0x5c'
-PYRAMID_OF_LIGHT = 53569894
-SPHINX_MENTIONS = '53569894,55737443'
-SPHINX_MONSTER_MENTIONS = '55737443'
+PYRAMID_OF_LIGHT = 53569894  # card id of "Pyramid of Light"
+SPHINX_MENTIONS = '53569894,55737443'  # Pyramid of Light, Exxod, Master of The Guard
+SPHINX_MONSTER_MENTIONS = '55737443'  # Exxod, Master of The Guard (the only monster of the two)
 
 
 def effect(kind, amount, attribute=''):
@@ -558,5 +558,6 @@ _single_effect = effect
 
 
 def effect(kind, amount, attribute=''):
+    """Lua for one relic effect (see the first effect()), run once per Tag team member for TEAM_HAND_KINDS."""
     lua = _single_effect(kind, amount, attribute)
     return each_team_member(lua) if kind in TEAM_HAND_KINDS else lua

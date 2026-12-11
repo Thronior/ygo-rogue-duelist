@@ -59,9 +59,11 @@ function rgb(hex) {
   const n = parseInt(hex.slice(1), 16);
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
+// A hex colour with alpha, as an rgba() string.
 function rgba(hex, a) {
   return `rgba(${rgb(hex).join(',')},${a})`;
 }
+// Blends two hex colours: k = 0 gives a, k = 1 gives b.
 function mix(a, b, k) {
   const x = rgb(a),
     y = rgb(b);
@@ -216,10 +218,12 @@ function addRR(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
+// Adds a closed polygon through pts ([[x, y], ...]) to the current path.
 function addPoly(ctx, pts) {
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
 }
+// Adds a full circle to the current path.
 function addCircle(ctx, x, y, r) {
   ctx.moveTo(x + r, y);
   ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -490,6 +494,7 @@ function sparkle(ctx, x, y, r) {
 // Glitter or prism sparkles over the frame (theme.flair), from a fixed seed so every card looks the same each time.
 function frameFoil(ctx, t, f) {
   let s = 0x5eed;
+  // xorshift32: the same numbers on every draw.
   const rand = () => {
     s ^= s << 13;
     s >>>= 0;
@@ -670,6 +675,7 @@ function niche(c, x, y, w, h) {
 }
 // The duelist's picture in its alcove.
 function portrait(ctx, d, t, x, y, w, h) {
+  // The alcove's outline, used to clip the picture.
   const add = c => niche(c, x, y, w, h);
   ctx.save();
   path(ctx, add);
@@ -989,6 +995,7 @@ function finalDeck(ctx, d, t, x, y, w, h) {
   if (!best) return;
   const { cols, cw, ch, used } = best;
   let top = ay + (ah - used) / 2;
+  // Draws one list of card pictures in the chosen grid (rows centred) and returns the height it used.
   const lay = list => {
     list.forEach((img, i) => {
       const row = Math.floor(i / cols),
@@ -1303,6 +1310,7 @@ export function drawRunCard(canvas, d) {
     t = d.won ? winStyle(d.challengeLevel, d.variant) : LOSS,
     tex = d.textures || {};
   let seed = d.seed >>> 0 || 1;
+  // xorshift32 on the run's seed (see above).
   const rand = () => {
     seed ^= seed << 13;
     seed >>>= 0;
@@ -1363,6 +1371,7 @@ export function runTime(r) {
 }
 // Monsters by ATK (highest first), then spells, then traps, as in deck-image.js.
 function deckOrder(ids, card) {
+  // Sort key: data.type & 1 is EDOPro's TYPE_MONSTER (by ATK, highest first), & 2 TYPE_SPELL, the rest Traps.
   const kind = id => {
     const c = card(id);
     return c.data.type & 1 ? [0, -(c.atk || 0)] : c.data.type & 2 ? [1, 0] : [2, 0];

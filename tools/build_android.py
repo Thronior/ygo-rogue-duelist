@@ -1,4 +1,12 @@
-"""Rebuild the offline Android APK from the current desktop campaign and assets."""
+"""Rebuild the offline Android APK from the current desktop campaign and assets.
+
+Usage: python tools/build_android.py [--sync-only]
+sync() refreshes everything the client loads from android/web (also used by the webapp, tools/build_pwa.py):
+replay-version.js, content.json, campaign-files.json (the Python campaign for Pyodide), card scripts and engine
+data, pictures, language bundles, patch notes, the Draft and collector catalogs and official-build.js. Without
+--sync-only, build() then compiles the Java app, packs android/web into the APK, signs it as
+releases/YGO-Rogue-Android.apk (or ANDROID_APK_OUTPUT) and lists the Workers that need a deploy first.
+"""
 
 from pathlib import Path
 import sys, json, shutil, zipfile, subprocess, hashlib, time, os, sqlite3
@@ -9,12 +17,14 @@ import safe_write
 safe_write.install()
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+# Temporary files of the build tools stay inside the repository (TMP/TEMP point here).
 BUILD_TEMP = ROOT / 'temp/build'
 BUILD_TEMP.mkdir(parents=True, exist_ok=True)
 os.environ['TMP'] = os.environ['TEMP'] = str(BUILD_TEMP)
 
 import campaign as game, content, approved_relics
 
+# A = the Android project, WEB = the web client it ships, BUILD = compiler output, DEP = the bundled JDK, SDK and Pyodide.
 A = ROOT / 'android'
 WEB = A / 'web'
 BUILD = A / 'build'
@@ -23,12 +33,14 @@ SLEEVE_HEIGHT = 307  # shipped card sleeve height (sync below)
 
 
 def copy(source, destination):
+    """Copies a file unless the destination is already as new."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     if not destination.exists() or source.stat().st_mtime > destination.stat().st_mtime:
         shutil.copy2(source, destination)
 
 
 def sync():
+    """Regenerates every data file of android/web from the campaign, data/ and assets/ (see the module docstring)."""
     from generate_collector_catalog import generate as generate_collector
 
     generate_collector()
@@ -141,6 +153,8 @@ def sync():
     )  # mod deck rules, unlocks tied to achievements, pack/relic shop fields (2026-12-09)
     shared.extend(['mod_modes.py'])  # modes.json: Easy / Endless tuning and new modes (2026-12-09)
     shared.append('mod_shop_items.py')  # shop.json: mods' shop items, price changes and shop hooks (2026-12-10)
+    # campaign-files.json: file path -> text of every Python module and data file the campaign needs, written into
+    # Pyodide's file system at start (a module missing from `shared` breaks the web/APK start with an ImportError).
     files = {name: (ROOT / name).read_text(encoding='utf8') for name in shared}
     files['mobile_backend.py'] = (A / 'mobile_backend.py').read_text(encoding='utf8')
     # data/cards.json is not read by the game: campaign_expansion loads the pool from data/era-cards.json.
@@ -551,6 +565,7 @@ def stored_aligned(archive, name, source):
 
 
 def build():
+    """Compiles, packs, aligns and signs the APK from android/ (run sync() first)."""
     BUILD.mkdir(exist_ok=True)
     jdk = next((DEP / 'jdk').glob('jdk-*'))
     sdk = DEP / 'sdk'
@@ -561,6 +576,7 @@ def build():
         subprocess.run([str(x) for x in args], check=True, cwd=A)
 
     def reset_build_dir(path):
+        """Empties a folder, refusing anything outside android/build."""
         resolved = path.resolve()
         build_root = BUILD.resolve()
         if resolved == build_root or build_root not in resolved.parents:

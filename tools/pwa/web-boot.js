@@ -1,8 +1,12 @@
 // Webapp entry point. Before booting, a quick online check compares this copy with the live deployment.
 // An offline-download worker keeps serving the old copy on a normal refresh, so a newer version is
 // applied first (only changed files download) and the page reloads into it. Offline players skip the check.
+// tools/build_pwa.py puts this file in index.html in place of mobile.js + pwa.js for hosted builds (not the itch.io
+// build, which boots with bundle-boot.js). live-version.json is written by build_pwa.py and never cached by the worker.
 import { replayVersion } from './replay-version.js';
+// sessionStorage key: the version this tab last reloaded into.
 const ATTEMPT = 'ygo-update-attempt';
+// Writes the two lines of the loading screen.
 const say = (status, detail = '') => {
   const s = document.querySelector('#loading-status'),
     d = document.querySelector('#loading-count');
@@ -25,6 +29,7 @@ const session = {
     }
   }
 };
+// The deployed version from live-version.json (2.5 s limit); null when offline or unknown.
 async function liveVersion() {
   if (navigator.onLine === false) return null;
   const controller = new AbortController(),
@@ -38,6 +43,7 @@ async function liveVersion() {
     clearTimeout(timer);
   }
 }
+// Resolves once an installing worker has finished installing (or failed).
 const settled = worker =>
   new Promise(resolve => {
     if (!worker || worker.state !== 'installing') return resolve();
@@ -49,6 +55,7 @@ const settled = worker =>
     };
     worker.addEventListener('statechange', done);
   });
+// Remembers the version for this tab, then reloads into it.
 const reload = latest => {
   session.set(latest);
   location.reload();

@@ -4,14 +4,15 @@
 
 const IDENTIFIER_CHARACTER = /[A-Za-z0-9_$]/;
 
+// One snippet character as a regex piece: a quote matches either quote, regex metacharacters are escaped.
 function escapeCharacter(character) {
   if (character === "'" || character === '"') return `['"]`;
   return character.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 }
 
 // A RegExp that matches `snippet` however Prettier laid it out: any whitespace between tokens, either quote
-// character, an optional `;` or `,` before a closing bracket and optional parentheses Prettier may add are not
-// covered (write those into the snippet).
+// character, and an optional `;` or `,` before a closing bracket. Parentheses Prettier may add are not covered
+// (write those into the snippet).
 export function looseCode(snippet, flags = '') {
   const characters = [...snippet.trim()];
   let pattern = '';

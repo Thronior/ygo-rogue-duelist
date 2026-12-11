@@ -17,6 +17,7 @@ import { relicList, relicName, relicSelect, relicChips, duelists } from './picke
 
 // Marks the project changed (schemas.js hands in its function).
 let changed = () => {};
+// Called once by schemas.js.
 export function setWeightsChange(fn) {
   changed = fn;
 }
@@ -113,6 +114,7 @@ const without = (list, tag) =>
 // "Relics that follow it" for one category.
 function followersField(o, tag, defaultKind, redraw) {
   const list = followers(o, tag);
+  // A select of how the Deck counts (KINDS).
   const kindSelect = (value, onchange) => {
     const s = el(
       'select',
@@ -175,6 +177,7 @@ function categoryBody(o, tag, redraw) {
     isNew = base.group === 'new',
     ensure = () => ((o.card_categories ??= {})[tag] ??= {}),
     spec = o.card_categories?.[tag] || {};
+  // tidy drops an emptied category entry; set writes one field (an empty value removes it).
   const tidy = () => {
     if (o.card_categories?.[tag] && !Object.keys(o.card_categories[tag]).length) {
       delete o.card_categories[tag];
@@ -320,6 +323,8 @@ const FILTER_KINDS = [
 ];
 // Filter box of a category: every card matching any of the lists and all of the number ranges / words is a member.
 function filterField(o, tag, ensure, tidy) {
+  // f: the filter object (made on first use); done: drops an empty filter. list, num and words make a multi-select,
+  // a number box and a comma-separated words box for one filter key.
   const f = () => (ensure().filter ??= {});
   const done = () => {
     const s = o.card_categories?.[tag];
@@ -580,6 +585,7 @@ const picked = o => {
 function relicBody(o, key, redraw) {
   const parts = [],
     w = o.relics?.[key] || {};
+  // Writes one field of relics.<key> (undefined removes it) and prunes emptied parts.
   const setW = (k, v) => {
     const r = ((o.relics ??= {})[key] ??= {});
     if (v === undefined) delete r[k];
@@ -618,6 +624,7 @@ function relicBody(o, key, redraw) {
   );
   // Themes: the categories it follows.
   const list = themes(o, key);
+  // Selects for a category to follow and for how the Deck counts for it.
   const catSelect = (value, onchange) => {
     const s = el(
       'select',
@@ -705,6 +712,7 @@ function relicBody(o, key, redraw) {
   );
   // Named cards.
   const named = o.named_cards && key in o.named_cards ? o.named_cards[key] : W().namedCards[key] || null;
+  // Stores the named cards only when they differ from the game's.
   const setNamed = v => {
     const base = W().namedCards[key] || null;
     if (same(v, base)) {

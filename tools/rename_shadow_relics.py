@@ -10,6 +10,7 @@ runpy.run_path(str(ROOT / 'tools/safe_write.py'))['install']()
 
 
 def english(text):
+    """English text with "cursed relic" (any capitalization used) turned into "shadow relic"."""
     text = text.replace('cursed-relic reroll', 'shadow-relic reroll')
     for old, new in (
         ('cursed relic', 'shadow relic'),
@@ -21,6 +22,7 @@ def english(text):
     return text
 
 
+# Files whose English text is renamed in place.
 FILES = [
     'android/web/activation-reasons.js',
     'android/web/duel-presentation.js',
@@ -71,10 +73,13 @@ LANG = {
 
 
 def is_relic_key(key):
+    """Whether a translation table key (its English text) speaks of cursed relics."""
     return bool(re.search(r'(?i)cursed[- ]relic', key))
 
 
 def main():
+    """Renames FILES, the translation tables (keys in English, values per LANG) and data/i18n/catalog.json (dropping
+    rows that become duplicates); prints the translations whose value still lacks the new word."""
     for name in FILES:
         path = ROOT / name
         text = path.read_bytes().decode('utf-8')

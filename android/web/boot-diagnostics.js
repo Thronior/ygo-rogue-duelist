@@ -32,6 +32,7 @@ export function asciiTimeZoneNames(proto = globalThis.Date?.prototype) {
   };
 }
 
+// Little-endian 16- and 32-bit reads at byte i (ZIP header fields are little-endian).
 const u16 = (b, i) => b[i] | (b[i + 1] << 8),
   u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
 
@@ -135,6 +136,7 @@ export async function unpackStdlib(buffer, { Stream = globalThis.DecompressionSt
   return files;
 }
 
+// Writes the unpacked stdlib files ([name, bytes] pairs) into Pyodide's file system under STDLIB_DIR.
 export function writeStdlib(FS, files) {
   for (const [name, data] of files) {
     const path = `${STDLIB_DIR}/${name}`;
@@ -323,6 +325,7 @@ export const startupRetried = (storage = globalThis.sessionStorage) => {
     return false;
   }
 };
+// Removes the retry mark (see startupRetried above).
 export function clearRetry(storage = globalThis.sessionStorage) {
   try {
     storage?.removeItem(RETRY_KEY);
@@ -342,6 +345,7 @@ export function retryOnce({ storage = globalThis.sessionStorage, reload = () => 
   return true;
 }
 
+// Copies `text` (the diagnostics report) to the clipboard; returns whether it worked.
 export async function copyText(text, doc = globalThis.document) {
   try {
     await navigator.clipboard.writeText(text);

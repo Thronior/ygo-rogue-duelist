@@ -16,6 +16,7 @@ import { icon } from '../icons.js';
 
 // Marks the project changed (schemas.js hands in its own function); used by the pickers that edit data directly.
 let changed = () => {};
+// Called once by schemas.js.
 export function setShopChange(fn) {
   changed = fn;
 }
@@ -131,6 +132,7 @@ const TRADER = {
     }
   ]
 };
+// Adds a copy of TRADER to menus.json under a free id, and a shop button that opens it.
 function addTrader(shop, rerender) {
   const menus = ((project.files['menus.json'] ??= {}).menus ??= {});
   let id = 'card_trader';

@@ -7,6 +7,7 @@
 const KEY = 'ygo-run-active-seconds-v1',
   TICK = 15000,
   IDLE = 120000;
+// The stored {id, seconds} entry, or null when missing or damaged.
 const read = storage => {
   try {
     const v = JSON.parse(storage.getItem(KEY) || 'null');

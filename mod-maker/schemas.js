@@ -43,6 +43,7 @@ import {
 
 // The game's exported data (cards, packs, relics, blocks, opponents...) that the pickers list; set by app.js at start.
 export let game = null;
+// Called by app.js once the game's data has loaded.
 export function setGame(data) {
   game = data;
 }
@@ -60,6 +61,7 @@ let duelTestFn = () => {};
 export function setDuelTester(fn) {
   duelTestFn = fn;
 }
+// Opens "Test in a duel" for subject ({card: id} or {relic: key}).
 export const testDuelFor = subject => duelTestFn(subject);
 
 // ---- Lists to choose from (the game's own plus what this mod adds) --------------------------------------------------
@@ -141,6 +143,7 @@ const characters = () => [
   ...game.characters.map(c => [String(c.id), `${c.name} (${c.id})`]),
   ...(mine('characters.json').add || []).filter(c => c.key).map(c => [c.key, `${c.name || c.key} (this mod)`])
 ];
+// Opponents: the game's, plus this mod's duelists that are opponents (characters.json add[] with "opponent").
 const opponents = () => [
   ...game.opponents.map(c => [String(c.id), `${c.name} (${c.id})`]),
   ...(mine('characters.json').add || [])
@@ -280,6 +283,7 @@ const amount = (key, label) => ({
       ),
       input = el('input', { type: 'number', step: 'any', value: n ?? '', 'aria-label': label });
     select.value = how;
+    // "add" stores the plain number; "set" and "multiply" store {set: n} or {multiply: n}.
     const update = () => {
       const x = input.value === '' ? undefined : Number(input.value);
       if (x === undefined) delete obj[key];
@@ -315,6 +319,7 @@ const range = (key, label, hint) => ({
         placeholder: 'to',
         value: v && typeof v === 'object' ? (v.max ?? '') : (v ?? '')
       });
+    // Equal ends store one number; otherwise {min, max} with either one missing.
     const update = () => {
       const a = min.value === '' ? undefined : Number(min.value),
         b = max.value === '' ? undefined : Number(max.value);
@@ -478,6 +483,7 @@ const RULE_PY_EXAMPLE = {
 // The Python template text for a trigger: explains what run and info hold.
 const rulePy = when => () =>
   `# Runs when this rule's trigger happens (after the fields above).\n# run: the run (run['lp'], run['gold'] = coins, run['artifacts'] = relic keys, run['pool'] = card IDs, run['round']...)\n# ${RULE_INFO[when] || 'info: what the trigger knows'}\ndef apply(run, info):\n${RULE_PY_EXAMPLE[when] || '    pass\n'}`;
+// The first free rules/rule-<n>.py path for a new rule's Python file.
 const rulePyPath = () => {
   let n = 1;
   while (project.text[`rules/rule-${n}.py`] != null) n++;
@@ -595,6 +601,7 @@ function rareRarities(p, base, packId, rerender) {
   );
   if (!mine.length && !placed.length) return el('span');
   const names = allCardNames();
+  // A rarity select (every rarity above Common) that calls set on change.
   const pick = (value, set) => {
     const s = el('select', { 'aria-label': 'Rarity' }, ...RARITIES.slice(1).map(rarityOption));
     s.value = value || 'Rare';
@@ -1190,6 +1197,8 @@ function moveRelicFiles(r, old) {
       delete project.text[`relics/${old}.${x}`];
     }
 }
+// The Kind buttons. Shadow adds the "cursed_" key prefix and drops the price (never sold); leaving shadow strips the
+// prefix; fused starts an empty fused_from. The relic's files and every use of its key follow (moveRelicFiles).
 const relicKindField = {
   key: '_kind',
   type: 'custom',
@@ -1594,6 +1603,7 @@ function gameRelicCode(k, relic, rerender) {
       el('span', { class: 'muted', text: 'read only' })
     )
   );
+  // Loads the code the first time the box is opened.
   const fill = async () => {
     if (box.dataset.loaded) return;
     box.dataset.loaded = '1';
@@ -1609,6 +1619,7 @@ function gameRelicCode(k, relic, rerender) {
       );
       return;
     }
+    // Copies the game's code into the mod's file, asking before replacing code already there.
     const edit = async () => {
       if (
         project.text[path]?.trim() &&
@@ -1659,6 +1670,7 @@ function gameRelicCode(k, relic, rerender) {
 // it when it changes. base: the list the game would use; the mod keeps a list only when it differs.
 // Special pack id meaning the duelist's own character pack (it follows the duelist when that pack changes).
 const OWN_PACK = 'character';
+// A pack's label in the lists.
 const packLabel = id => (id === OWN_PACK ? "The duelist's character pack" : packs().find(([p]) => p === id)?.[1] || id);
 // An ordered list of pack ids (at least one) edited with selects; get() is the mod's list or undefined, base() the
 // game's. The list is stored only when it differs from the base.
@@ -1912,6 +1924,7 @@ const duelistFields = [
 // A game duelist's loadouts, picked by name (characters.json change.<id>.loadouts.<n>; game: mod_hooks._change_loadout).
 // Which loadout of each changed duelist is open in the editor.
 const shownLoadout = new WeakMap();
+// The editor of a changed game duelist's loadouts: pick a loadout, then change it (only differences are stored).
 function changedLoadouts(c, key, rerender) {
   const info = game.characters.find(x => String(x.id) === key)?.loadoutInfo || [],
     names = loadoutOptions(key);
@@ -2096,6 +2109,7 @@ export const changedGameDecks = () => {
   const g = gameDeckByFile();
   return allDeckFiles().filter(d => g.has(d));
 };
+// "Opponent · Tier n" for a game deck; deckOptions: [name, label] of this mod's decks, then the game's.
 const gameDeckLabel = d => `${d.opponent} · ${d.tier === 4 ? 'Tier 4' : 'Tier ' + d.tier}`;
 const deckOptions = () => [...modDecks().map(d => [d, `${d} (this mod)`]), ...game.decks.map(d => [d, d])];
 // An opponent's three tier decks (characters.json add[].opponent.decks, one name per tier).
@@ -2236,6 +2250,7 @@ const cardLabel = id => {
 function deckEditor(name, rerender, base = null) {
   const path = `decks/${name}.ydk`,
     deck = parseYdk(project.text[path]);
+  // save writes the deck back to its .ydk; part(key) is the card list of "main" or "extra" with copy counts.
   const save = () => {
     project.text[path] = writeYdk(deck);
     changed();
@@ -2330,6 +2345,7 @@ function deckEditor(name, rerender, base = null) {
     rerender();
   };
   const users = deckUsers(name);
+  // A Main Deck holds 40 to 60 cards.
   const main = deck.main.length,
     ok = main >= 40 && main <= 60;
   return el(
@@ -2401,6 +2417,7 @@ function deckEditor(name, rerender, base = null) {
 }
 // A changed game deck: the same editor, named after the opponent, with what changed from the game's list.
 function changedDeck(name, base, deck, part, path, rerender) {
+  // {card id: copies} of a list.
   const count = l => {
     const m = new Map();
     for (const id of l) m.set(id, (m.get(id) || 0) + 1);
@@ -2417,6 +2434,7 @@ function changedDeck(name, base, deck, part, path, rerender) {
   }
   const main = deck.main.length,
     ok = main >= 40 && main <= 60;
+  // Back to the game's deck (deletes the mod's file), with Undo.
   const reset = e => {
     e.preventDefault();
     const old = project.text[path];
@@ -2506,6 +2524,7 @@ const changedDecksField = {
         )
       )
     );
+    // Copies the chosen game deck into decks/<file>.ydk, which then replaces the game's.
     const start = () => {
       const d = byFile.get(who.value);
       if (!d) return;
@@ -2575,8 +2594,11 @@ const decksField = {
       }
       done(added);
     };
+    // Card ids the Maker knows (the game's and this mod's).
     const known = () =>
       new Set([...game.cards.map(c => c[0]), ...(project.files['cards/cards.json']?.add || []).map(c => Number(c.id))]);
+    // Writes a parsed deck under a free name (never a game deck's file name) and warns about unknown card ids;
+    // returns the name, or null for a deck with no known cards.
     const addDeck = (stemRaw, deck, source, missing = []) => {
       if (!deck.main.length && !deck.extra.length) {
         toast?.(`${source} holds no cards the Maker knows.`, { level: 'error' });
@@ -2603,6 +2625,7 @@ const decksField = {
         );
       return name;
     };
+    // The toast after an upload or paste.
     const done = added => {
       if (added.length) {
         changed();

@@ -1,4 +1,10 @@
-"""One-time authored NPC deck revision. Original lists are retained in a D: backup."""
+"""One-time authored NPC deck revision. Original lists are retained in a D: backup.
+
+Rebuilds every tiered opponent deck (data/opponent-tiers.json) around its THEMES cards: Tiers 1 and 2 from the theme
+and the base deck (Tier 1 mostly weaker monsters; see GENERIC and POWER), Tier 3 from its old list. Writes the .ydk
+files in data/decks and data/opponent-tiers.json, after copying the old .ydk files to temp/decks-before-theme-revision
+once; reports to temp/deck-theme-report.json and temp/new-npc-cards.json.
+"""
 
 from pathlib import Path
 import sys, json, re, shutil
@@ -242,6 +248,7 @@ THEMES = {
         'Worm Drake',
     ],
 }
+# Tiers 1 and 2 take no GENERIC or POWER card from the base deck; a theme Spell/Trap in POWER stays only in Tier 2.
 GENERIC = {
     'Fissure',
     'Raigeki Break',
@@ -276,6 +283,7 @@ report = []
 
 
 def unique(seq):
+    """The items in order, without repeats."""
     return list(dict.fromkeys(seq))
 
 
@@ -284,10 +292,14 @@ def card(cid):
 
 
 def maximum(k, cid):
+    """Copies a deck may hold of a card: 2, or 3 Blue-Eyes White Dragon for opponent 1."""
     return 3 if k == 1 and card(cid)['name'] == 'Blue-Eyes White Dragon' else 2
 
 
 def repair(k, main, extra):
+    """(main, extra) made playable: Ritual Monsters with their Ritual Spell, Toon World for Toons, at most two Fusions
+    whose materials can be in the deck (with Polymerization), Destiny Board's Spirit Messages, Serket's Temple, and
+    copy limits."""
     # Ritual pairs are one-for-one, including the monster's corresponding spell.
     for cid in list(unique(main)):
         c = card(cid)

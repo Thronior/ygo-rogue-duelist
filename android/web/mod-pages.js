@@ -8,10 +8,12 @@
 //   api.duel({you, opponent, first, lua})                a duel on the Free Duel screen -> Promise of
 //                                                       {winner: 'you' | 'opponent' | 'draw' | null, turns, left, error}
 // After the duel the player is back on the page that started it (or the main menu). Nothing of the duel is saved.
+// Imported by mobile.js.
 const pages = new Map();
 let current = null;
 const ID = /^[a-z0-9][\w-]{0,39}$/i;
 
+// api.page: checks a page definition and stores it under "<mod id>:<page id>". Throws a plain reason when bad.
 export function registerPage(mod, def) {
   if (!def || typeof def !== 'object' || !ID.test(String(def.id || '')))
     throw Error('a page needs an id (letters, digits, - or _)');
@@ -34,7 +36,9 @@ export function openPage(mod, id, data) {
   current = page;
   return page;
 }
+// The page shown now, or null.
 export const currentPage = () => current;
+// Leaves the page (the next redraw shows the normal screens).
 export const closePage = () => {
   current = null;
 };
@@ -83,6 +87,8 @@ const ids = (list, what, max, has) => {
     );
   return out;
 };
+// One side of api.duel (you or opponent), checked: deck, extra, LP (default 8000), opening hand (default 5),
+// duelist and relics.
 const side = (s, name, { has, characters }, fallback) => {
   if (!s || typeof s !== 'object') throw Error(`${name} is missing`);
   const main = ids(s.deck, `${name}.deck`, 200, has),

@@ -1,11 +1,14 @@
 // Duel shortcuts press the same buttons a click would, so every guard on those buttons still applies.
 // Which key does what comes from the keymap (hotkeys.js, rebindable in Settings > Hotkeys).
 import { ACTIONS, current, eventKey, typing } from './hotkeys.js';
+// Enabled and really shown (checkVisibility is false for hidden or display:none buttons).
 const usable = button => !!button && !button.disabled && button.checkVisibility();
 // A button reached with Tab keeps its own Enter and Space; one left focused by a click does not.
 const keyboardFocused = target => target !== document.body && !!target?.matches?.(':focus-visible');
 const DUEL = ACTIONS.filter(a => a.scopes.includes('duel') && (a.id.startsWith('duel.') || a.id.startsWith('choice-')));
+// EDOPro phase values on the phase buttons' data-phase: Battle 0x8, Main Phase 2 0x100, End 0x200.
 const PHASES = { 'duel.battle': 8, 'duel.main2': 256, 'duel.end-turn': 512 };
+// The first usable phase button after the active one.
 export function nextPhaseButton(root) {
   const buttons = [...root.querySelectorAll('.phases [data-phase]')],
     current = buttons.findIndex(button => button.classList.contains('active'));
@@ -17,10 +20,12 @@ export function phaseButton(root, phase) {
     current = buttons.findIndex(button => button.classList.contains('active'));
   return buttons.slice(current + 1).find(b => Number(b.dataset.phase) === phase && usable(b)) || null;
 }
+// The one usable confirm button, or null when there is none or more than one.
 export function confirmButton(root) {
   const buttons = [...root.querySelectorAll('button.duel-confirm,button.reaction-confirm')].filter(usable);
   return buttons.length === 1 ? buttons[0] : null;
 }
+// The first usable decline / cancel button inside `scope` (the board or an open selection window).
 export function cancelButton(scope) {
   return [...(scope?.querySelectorAll?.('button.reaction-decline,button.duel-cancel') || [])].find(usable) || null;
 }
@@ -34,12 +39,15 @@ export function choiceButtons(root, dialog) {
   if (prompt.length) return prompt;
   return [...root.querySelectorAll('.reaction-available:not(.reaction-orb),.zone.selectable')].filter(usable);
 }
+// The duel action id bound to this key press in the current keymap, or null.
 function duelAction(e) {
   const key = eventKey(e);
   if (!key) return null;
   const map = current();
   return DUEL.find(a => map[a.id].includes(key))?.id || null;
 }
+// Listens for duel shortcuts on window: inDuel and canAct gate them, logOpen / openLog / closeLog drive the Duel log
+// key, options() opens the duel options. Returns a function that removes the listener.
 export function installDuelKeys({ root, inDuel, canAct, logOpen, openLog, closeLog, options = () => {} }) {
   const keydown = e => {
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || typing(e.target) || !inDuel()) return;

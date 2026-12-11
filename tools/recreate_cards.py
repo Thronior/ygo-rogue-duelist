@@ -1,5 +1,9 @@
 """Validate the real-card recreation batches against the local era pool."""
 
+# Usage: python tools/recreate_cards.py [check [--through-batch N] | export <out.json> [ids...] | stats <out.csv>]
+# Each era card gets a recreation from the randomizer's effect blocks (randomizer.py), kept in
+# temp/recreate/cards/batch-*.json (50 cards per batch, in card id order). check validates them; export writes the
+# fully covered ones as playable cards (ids 191900000+); stats compares the block use of real and random cards.
 import argparse
 from collections import Counter, defaultdict
 import copy
@@ -14,8 +18,11 @@ import randomizer as r
 
 RECREATE = ROOT / "temp/recreate"
 BATCH_SIZE = 50
+# Valid card slots: the randomizer's, plus m_none for Normal Monsters (no effects).
 SLOTS = r.ALL | {"m_none"}
 KINDS = {"activated", "continuous", "rule"}
+# Extra monster type bits a recreation must list in frame_tags (EDOPro TYPE_FLIP, TYPE_SPIRIT, TYPE_UNION,
+# TYPE_TOON, TYPE_GEMINI).
 FRAME_TAGS = {
     "flip": r.TYPE_FLIP,
     "spirit": 0x200,
@@ -25,14 +32,17 @@ FRAME_TAGS = {
 }
 
 
+# A JSON file (a byte-order mark is allowed).
 def load_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+# The era card pool, sorted by id (the batch order).
 def era_cards():
     return sorted(load_json(ROOT / "data/era-cards.json"), key=lambda card: card["id"])
 
 
+# Every recreation entry of every batch file.
 def load_entries(batches=RECREATE / "cards"):
     entries = []
     for path in sorted(batches.glob("batch-*.json")):
@@ -54,6 +64,8 @@ def convert_selector(part):
         part["attr"] = sum(r.ATTRIBUTES[name] for name in part.pop("attrs"))
 
 
+# Writes {"cards": [{card, script}]}: each recreation as a card with a new id (191900000 + index) and a Lua script
+# that builds it with Randomizer.BuildReal. Cards using a block with lua=False (not implemented in Lua) are skipped.
 def export_cards(out_path, ids=(), batches=RECREATE / "cards"):
     cards = {card["id"]: card for card in era_cards()}
     entries = {entry["id"]: entry for entry in load_entries(batches)}
@@ -163,10 +175,12 @@ CSV_FIELDS = [
 ]
 
 
+# count / base as a percentage string with 2 decimals.
 def percent(count, base):
     return f"{100 * count / base:.2f}" if base else "0.00"
 
 
+# Writes the real-vs-random statistics CSV (CSV_FIELDS) and the report temp/recreate/REPORT.md.
 def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     real_cards = era_cards()
     cards_by_id = {card["id"]: card for card in real_cards}
@@ -667,6 +681,7 @@ def stats(out_path, batches=RECREATE / "cards", engine_report=None):
     print(f"Wrote report to {report_path}")
 
 
+# (slot, frame, frame tags) a recreation of this card must use, from its type bits.
 def card_frame(card):
     bits = card["data"]["type"]
     if bits & r.TYPE_MONSTER:
@@ -698,6 +713,7 @@ def card_frame(card):
     raise ValueError(f"Unknown card type for {card['id']}: {bits}")
 
 
+# Reports through issue() everything wrong with one recreation entry.
 def check_entry(entry, card, issue, valid_ritual_ids):
     if entry.get("name") != card["name"]:
         issue("name differs from the era card")
@@ -769,6 +785,7 @@ def check_entry(entry, card, issue, valid_ritual_ids):
             issue("Ritual Spell must name a valid ritual_attribute or ritual_for")
 
 
+# Validates every batch; returns True when there are problems (the exit code).
 def check(batches, through_batch=None):
     cards = era_cards()
     by_id = {card["id"]: card for card in cards}

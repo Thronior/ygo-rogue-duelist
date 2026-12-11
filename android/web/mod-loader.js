@@ -6,6 +6,8 @@
 //   i18n/<lang>.json     added texts
 //   assets/..., sound/..., textures/...   replaced or added pictures and sounds (blob: URLs)
 // With no mod on, nothing is wrapped and the game runs exactly as before.
+// Imported by mobile.js and the screens and mod-*.js modules that ask about the loaded mods (modsInfo, modFiles,
+// modAssetURL ...).
 import { listMods, updateMod } from './mod-store.js';
 import { loadOrder, readJSON, looksOnly } from './mod-format.js';
 import {
@@ -34,7 +36,10 @@ import { testRequested, currentTest, waitForTest, watchTest, reportTest, testSav
 // Players get the Mods button, the mods folder and installed mods only while this is true (user, 2026-12-07: hidden in
 // 0.2.54; user, 2026-12-09: released with the Mod Maker). The mod-game test site (mod-maker-sites) always has them.
 const MODS_RELEASED = true;
+// Whether this build loads installed mods for players (always true since release; the mod-game test site too).
 export const modsReleased = () => MODS_RELEASED || /^mod-game\./.test(globalThis.location?.hostname || '');
+// BOOTING: localStorage key (saved data, keep the name) set while a modded start runs; still there at the next start
+// means that start crashed, so the mods are skipped once.
 const BOOTING = 'ygo-mods-booting',
   params = new URLSearchParams(globalThis.location?.search || '');
 // Mod pictures and sounds: path -> blob: URL, made the first time the path is asked for (a large mod has thousands).
@@ -85,6 +90,7 @@ const MIME = {
   json: 'application/json',
   css: 'text/css'
 };
+// A file's MIME type from its extension.
 const mime = path => MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
 // ---- Reading the enabled mods --------------------------------------------------------------------------------------
@@ -106,6 +112,7 @@ async function load() {
     state.problems.push('No copy of your save could be kept before the mods played on it: ' + error.message);
   }
 }
+// Picks the mods to load this start (a Maker test, or the enabled and trusted installed ones) and activates them.
 async function loadMods() {
   // Not released to players yet (user, 2026-12-07: hidden in 0.2.54): only Mod Maker tests and the mod-game test site load mods.
   if (!modsReleased() && !testRequested()) return;
@@ -163,6 +170,8 @@ async function loadMods() {
       localStorage.setItem(BOOTING, String(Date.now()));
     } catch {}
 }
+// Turns the chosen mods on: load order, the mod-set hash rooms compare, pictures, sounds, CSS, code, languages, and the
+// fetch and DOM hooks that lay them over the game.
 async function activate(enabled) {
   const { order, problems } = loadOrder(enabled);
   state.problems.push(...problems);
@@ -254,6 +263,7 @@ async function activate(enabled) {
 // ---- Merging into the game's files (mod-merge.js) ------------------------------------------------------------------
 const patchCampaign = files => patchCampaignFiles(files, state.mods, state.problems);
 let observing = false;
+// content.json with the mods' cards merged in.
 const patchContent = content => {
   const before = new Set([...content.cards, ...(content.tokenCards || [])].map(c => Number(c.id))),
     out = patchContentFile(content, state.mods, state.problems, new Set(state.cardArt.keys()));
@@ -277,6 +287,7 @@ const patchContent = content => {
 // (mod-merge.js officialCardExtras), fetched once, only when an active mod adds cards. They fill in what the game's
 // files lack; the mods' own data and scripts still win.
 let extras = null;
+// Fetched once and shared: {scripts, data} of the official cards the active mods add, or null.
 const officialExtras = () =>
   (extras ??= (async () => {
     const ids = modCards(state.mods).added.map(({ card }) => card.id);
@@ -298,10 +309,12 @@ const officialExtras = () =>
       return null;
     }
   })());
+// Copies keys of `from` that `target` lacks (the game's own and the mods' entries win).
 const fillIn = (target, from) => {
   for (const [k, v] of Object.entries(from || {})) if (!(k in target)) target[k] = v;
   return target;
 };
+// engine-data.json with the official extras filled in, then the mods' card data.
 const patchEngineData = async data => patchEngineFile(fillIn(data, (await officialExtras())?.data), state.mods);
 // Scripts Python wrote for cards made from blocks (refreshContentFromPython) join the mods' own Lua. The web build splits
 // scripts.json into parts (scripts-<n>.json): the official extras go in the one with utility.lua.
@@ -311,10 +324,13 @@ const patchScripts = async scripts =>
     state.mods,
     state.generatedScripts
   );
+// A language bundle with the mods' translations merged in.
 const patchLanguage = (bundle, lang) => patchLanguageFile(bundle, lang, state.mods);
 
 const nativeFetch = globalThis.fetch?.bind(globalThis);
+// The game's folder URL (every game file is fetched relative to it).
 const base = () => new URL('./', location.href);
+// A request's path inside the game's folder, or null for another origin or folder.
 function relativePath(input) {
   try {
     const url = new URL(input instanceof Request ? input.url : String(input), location.href),
@@ -325,8 +341,10 @@ function relativePath(input) {
     return null;
   }
 }
+// A 200 JSON response holding `value` (a patched file).
 const jsonResponse = value =>
   new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } });
+// Runs fn on a fetched JSON file and answers with the result; failed responses pass through.
 async function patched(response, fn) {
   if (!response.ok) return response;
   return jsonResponse(await fn(await response.json()));
@@ -338,6 +356,7 @@ async function patched(response, fn) {
 function installFetch() {
   const next = globalThis.fetch,
     nativeFetch = next;
+  // GET requests for game files: mod assets answer from their blob: URLs, the game's data files come back patched.
   const modFetch = async (input, init) => {
     const method = (init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase(),
       path = method === 'GET' ? relativePath(input) : null;
@@ -366,14 +385,17 @@ function installFetch() {
 export const modMenuCodeURL = (mod, path) => state.menuCode.get(`${mod}:${path}`);
 // A curse's icon from a mod (curses.json "icon", mod_hooks.CURSE_ICONS): a file in assets/curses/ or a game icon name.
 export const modCurseIcon = key => (state.active ? state.curseIcons?.[key] : undefined);
+// A mod's blob: URL for a game path ("./" and "?query" ignored), or undefined when no active mod replaces it.
 export const modAssetURL = path =>
   state.active ? state.assets.get(decodeURIComponent(String(path)).replace(/^\.\//, '').split('?')[0]) : undefined;
+// Points url(...) in CSS at the mods' files where a mod replaces that path.
 function rewriteCSS(text) {
   return text.replace(/url\((['"]?)([^'")]+)\1\)/g, (all, q, path) => {
     const url = modAssetURL(path.replace(/^(\.\.\/)+/, ''));
     return url ? `url("${url}")` : all;
   });
 }
+// Adds each mod's ui/*.css as a <style data-mod="<id>"> in the page head.
 function installStyles() {
   if (!state.css.length) return;
   const add = () => {
@@ -402,6 +424,7 @@ function swap(el) {
     if (next !== style) el.setAttribute('style', next);
   }
 }
+// Swaps mod pictures and sounds into elements added to the page later, and into changed src/style/poster attributes.
 function installObserver() {
   const scan = root => {
     if (root.nodeType !== 1) return;
@@ -440,6 +463,7 @@ export const modFiles = path =>
       }
     })
     .filter(Boolean);
+// Whether any mod is loaded this start.
 export const modsActive = () => state.active;
 // The player's options of a loaded mod ({id: value}, defaults when unset; mod-options.js).
 export const modOptionValues = id => {
@@ -448,11 +472,13 @@ export const modOptionValues = id => {
 };
 // A mod's variables (mod.json "variables", mod-options.js), by its id or its name.
 export const modVariables = id => state.mods.find(x => x.id === id || x.manifest.name === id)?.manifest.variables || [];
+// A loaded mod's id, given its id or its name (unchanged when no loaded mod matches).
 export const modIdOf = id => state.mods.find(x => x.id === id || x.manifest.name === id)?.id || id;
 // A loaded mod's place in the load order (in-duel event hints carry it; mod-events-merge.js writes the same index).
 export const modIndex = id => state.mods.findIndex(m => m.id === id);
 // The Mod Maker's "Test in a duel" setup for this test (mod-test.js), or null.
 export const modTestScenario = () => state.test?.scenario || null;
+// What the Mod Manager, rooms and the save code need to know about this start's mods.
 export const modsInfo = () => ({
   active: state.active,
   restored: state.restored || null,
@@ -616,6 +642,7 @@ export function bootFinished() {
   } catch {}
   if (state.test) reportTest(state.test, [...state.problems]);
 }
+// Switches an installed mod off in the mod store; it stops loading from the next start.
 export async function disableMod(id) {
   await updateMod(id, { enabled: false });
 }

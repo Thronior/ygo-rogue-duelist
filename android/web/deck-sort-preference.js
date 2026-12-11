@@ -8,6 +8,7 @@ export const DEFAULT_DECK_SORT = 'Newest',
 // Valid Deck status filter values; anything else in storage falls back to the default.
 const STATUSES = ['Any', 'In', 'Out', 'First', 'Marked'];
 let saved = null;
+// The saved { sort, status } choices, read from storage once and then kept.
 function read() {
   if (saved) return saved;
   try {

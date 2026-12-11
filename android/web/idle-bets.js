@@ -54,6 +54,7 @@ const fsMode = () =>
         : !fsOn() && globalThis.matchMedia?.('(display-mode: fullscreen)')?.matches
           ? ''
           : 'api';
+// True where the in-game Full screen toggle works (the page's own full screen API).
 const fsSupported = () => fsMode() === 'api';
 // The standard API, then the same request without options, then Safari's prefixed one.
 async function setFullscreen(on) {
@@ -518,6 +519,7 @@ export class DuelBets {
     this.el.tip = document.createElement('div');
     this.el.tip.className = 'db-tip db-shop-tip';
     this.root.querySelector('.duel-bets').append(this.el.tip);
+    // The shop row (.db-item) the event happened in, or null.
     const shopRow = e => {
       const row = e.target?.closest?.('.db-item');
       return row && this.el?.shop?.contains(row) ? row : null;
@@ -954,12 +956,14 @@ export class DuelBets {
     const pts = new Map();
     let moved = 0,
       last = null;
+    // The pointers' midpoint, and the distance between two fingers (0 with one pointer).
     const mid = () => {
       const p = [...pts.values()];
       return p.length > 1
         ? { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, dist: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }
         : { ...p[0], dist: 0 };
     };
+    // Pans by the midpoint's movement; with two fingers it also zooms by the change in their distance.
     const move = e => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -977,6 +981,7 @@ export class DuelBets {
       } else this.skApply(d);
       last = m;
     };
+    // Last pointer up: stop listening; a drag over 6 px sets skMoved for one tick so its click buys nothing.
     const up = e => {
       pts.delete(e.pointerId);
       last = pts.size ? mid() : null;
@@ -1162,6 +1167,7 @@ export class DuelBets {
       t = M.ROSTER_TIERS.includes(this.rosterTier) ? this.rosterTier : M.ROSTER_TIERS[0],
       short = M.ROSTER_SHORT[t];
     const tabs = `<div class="db-roster-tiers">${M.ROSTER_TIERS.map(x => `<button data-db="roster-tier" data-tier="${x}" class="${x === t ? 'on' : ''}">${M.ROSTER_SHORT[x]} <small>${M.rosterOf(s, x).length}</small></button>`).join('')}</div>`;
+    // A roster portrait with the character's total number of upgrade levels.
     const face = id => {
       const it = M.ITEM[M.CHAR_ITEM[id] || 'char_' + id],
         u = M.charUps(s, id),
@@ -1308,10 +1314,12 @@ export class DuelBets {
   sleevePicker(cid, sheet) {
     const it = M.ITEM[M.CHAR_ITEM[cid] || 'char_' + cid],
       who = it?.id === 'char_uc' ? 'Ultimate Collectors' : it?.charName || 'CPU';
+    // The picker's markup: owned sleeves first, then the ones for sale.
     const body = () => {
       const s = this.state,
         cur = M.charSleeve(s, cid) || '',
         list = this.sleeveList();
+      // One sleeve tile; x null is the normal card back.
       const tile = x => {
         const key = x ? x.key : '',
           owned = !x || M.sleeveOwned(s, key),
@@ -1367,6 +1375,7 @@ export class DuelBets {
     tip.className = 'db-tip db-up-tip';
     d.append(tip);
     let shown = null;
+    // Shows upgrade row el's effect tooltip beside it.
     const show = el => {
       shown = el;
       tip.innerHTML = `<b>${esc(el.dataset.tipName)}</b><p>${esc(el.dataset.tipText)}</p>`;
@@ -1433,16 +1442,19 @@ export class DuelBets {
       data = M.mods().chars[key],
       u = M.charUps(s, cid),
       mods = M.mods();
+    // A buy button with its price ('poor' when unaffordable), or OWNED.
     const btn = (kind, cost, owned, which = '') =>
       owned
         ? '<span class="db-owned">OWNED</span>'
         : `<button class="db-buy ${M.canAfford(s, cost) ? '' : 'poor'}" data-up="${kind}" ${which ? `data-which="${esc(which)}"` : ''}>${M.fmt(cost)}</button>`;
+    // A buy button for the chosen buy amount (this.buyN) of a levelled upgrade.
     const mbtn = kind => {
       const info = this.charBuyInfo(cid, kind),
         n = this.buyN || 1;
       return `<button class="db-buy ${M.canAfford(s, info.cost) ? '' : 'poor'}" data-up="${kind}">${n === 1 ? '' : `<small>×${info.count}</small> `}${M.fmt(info.cost)}</button>`;
     };
     const amounts = `<div class="db-buy-amt db-sheet-amt" role="group" aria-label="How many to buy">${[1, 5, 10, 50, 'max'].map(n => `<button data-amt="${n}" class="${(this.buyN || 1) === n ? 'on' : ''}">${n === 'max' ? 'MAX' : '×' + n}</button>`).join('')}</div>`;
+    // One upgrade row: icon, title and text, then its button.
     const row = (icon, title, text, control) =>
       `<div class="db-up">${icon || '<span></span>'}<span class="db-up-text"><b>${title}</b><small>${text}</small></span>${control}</div>`;
     // Relics and curses show only their icon and name; press or hover one for its effect, like the shop's items (user, 2026-11-26).
@@ -1574,6 +1586,7 @@ export class DuelBets {
       c === 'Characters' ? rosterOn : all.some(i => M.categoryOf(i.id) === c)
     );
     if (!cats.includes(this.shopTab)) this.shopTab = cats[0];
+    // One shop tab button.
     const tab = c =>
       `<button role="tab" data-db="shop-tab" data-cat="${esc(c)}" aria-selected="${c === this.shopTab}" class="${c === this.shopTab ? 'on' : ''}">${esc(c)}<i></i></button>`;
     const amounts =
@@ -1991,6 +2004,7 @@ export class DuelBets {
       el = document.createElement('div');
     el.className = 'db-tier-tip db-tip db-tutorial';
     let page = 0;
+    // Draws page `page` with its counter and the button to the next page (closing on the last).
     const paint = () => {
       const [title, html] = pages[page],
         last = page === pages.length - 1;
@@ -2022,6 +2036,7 @@ export class DuelBets {
   cheerTutorial(onClose) {
     const s = this.state;
     if (s.tips?.cheer || this.root.querySelector('.db-tier-tip')) return false;
+    // A cheat's strength now (cheatAmount), for the tutorial texts.
     const n = k => M.cheatAmount(s, k),
       icon = k => `<i class="db-tut-icon ${k}">${CHEAT_ICONS[k]}</i>`,
       d = n('draw');
@@ -2043,6 +2058,7 @@ export class DuelBets {
     const el = document.createElement('div');
     el.className = 'db-tier-tip db-tip db-tutorial';
     let page = 0;
+    // Draws page `page`, as in the menu tutorial above.
     const paint = () => {
       const [title, html] = pages[page],
         last = page === pages.length - 1;
@@ -2079,6 +2095,7 @@ export class DuelBets {
     setTimeout(() => {
       if (replay.hold === Infinity) replay.hold = 0;
     }, 20000);
+    // Lets the duel go on, and removes the icon after CHEAT_LIFE.
     const release = () => {
       if (replay.hold === Infinity) replay.hold = 0;
       icon.classList.remove('stay');
@@ -2165,6 +2182,7 @@ export class DuelBets {
     this.counting = true;
     const from = this.shown,
       t0 = performance.now();
+    // One frame of the coin counter's 450 ms ease-out toward the current coins.
     const step = t => {
       if (!this.el) return;
       const k = Math.min(1, (t - t0) / 450),
@@ -2477,6 +2495,7 @@ export class DuelBets {
   // ---- input ----
   action(a, el) {
     if (a === 'exit') return this.exit();
+    // The first-time guide's Skip: it never shows again.
     if (a === 'guide-skip') {
       this.state.guide = M.GUIDE_DONE;
       this.dirty = true;
@@ -2493,6 +2512,7 @@ export class DuelBets {
     if (a === 'shop-toggle') return this.toggleShop();
     if (a === 'char') return this.charSheet(el.dataset.char);
     if (a === 'deck-stats') return this.deckStats();
+    // The ON/OFF switch of a bought automation item (settings.off).
     if (a === 'toggle-item') {
       const id = el.dataset.id,
         off = this.state.settings.off;
@@ -2502,25 +2522,30 @@ export class DuelBets {
       this.renderShop();
       return;
     }
+    // Closes the tier tip for good.
     if (a === 'tier-tip-ok') {
       this.state.tierTip = true;
       this.dirty = true;
       el.closest('.db-tier-tip')?.remove();
       return;
     }
+    // A cheat icon tapped during a duel.
     if (a === 'cheat') {
       this.useCheat(el);
       return;
     }
+    // Characters tab: shows another roster tier.
     if (a === 'roster-tier') {
       this.rosterTier = el.dataset.tier;
       this.renderShop();
       return;
     }
+    // An empty roster slot: choose who fills it.
     if (a === 'slot-pick') {
       this.slotPicker(el.dataset.tier);
       return;
     }
+    // Buys one more slot in a tier, then opens its picker; a refused buy shakes the button.
     if (a === 'buy-slot') {
       if (M.buySlot(this.state, el.dataset.tier)) {
         this.dirty = true;
@@ -2541,11 +2566,14 @@ export class DuelBets {
       this.el.shop.scrollTop = 0;
       return;
     }
+    // The shop's buy amount (a number, or 'max').
     if (a === 'buy-amt') {
       this.buyN = el.dataset.n === 'max' ? 'max' : Number(el.dataset.n);
       this.renderShop();
       return;
     }
+    // Buys item data-id (this.buyN levels when affordable); opening a board or a bracket also lays the screen out again
+    // and shows a banner.
     if (a === 'buy') {
       const id = el.dataset.id,
         info = this.buyInfo(id);
@@ -2597,10 +2625,12 @@ export class DuelBets {
       this.save();
       return;
     }
+    // Bets on seat data-seat of board data-slot.
     if (a === 'pick') {
       const board = this.boards[Number(el.dataset.slot) - 1];
       return board?.bet(Number(el.dataset.seat));
     }
+    // Opens bracket data-b's view.
     if (a === 'open-bracket') {
       const b = this.brackets[Number(el.dataset.b) - 1];
       if (b) {
@@ -2624,14 +2654,17 @@ export class DuelBets {
       this.layout();
       return;
     }
+    // Bets on a seat of one duel in an open bracket.
     if (a === 'bracket-pick') {
       const b = this.brackets[Number(el.dataset.b) - 1];
       return b?.betDuel(Number(el.dataset.duel), Number(el.dataset.seat));
     }
+    // Opens a bracket's champion picker.
     if (a === 'champion') {
       const b = this.brackets[Number(el.dataset.b) - 1];
       return b && this.championPicker(b);
     }
+    // No champion bet this time: the betting window closes within 1.5 s.
     if (a === 'skip-champion') {
       const b = this.brackets[Number(el.dataset.b) - 1];
       if (b && b.phase === 'bet' && !b.bet) {
@@ -2784,11 +2817,15 @@ export class DuelBets {
       st = this.state.stats,
       host = this.saveInfo?.() || null,
       fs = fsMode();
+    // A settings section, left out when it has no body.
     const sec = (title, body) => (body ? `<section class="db-set-sec"><h3>${title}</h3>${body}</section>` : '');
+    // A checkbox row with an optional hint under it.
     const box = (attr, on, label, hint = '') =>
       `<label class="db-set"><input type="checkbox" ${attr} ${on ? 'checked' : ''}> ${label}</label>${hint ? `<p class="db-set-hint">${hint}</p>` : ''}`;
+    // One of the effects-level radios (fx: full, light or off).
     const radio = (value, label) =>
       `<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx === value ? 'checked' : ''}> ${label}</label>`;
+    // A volume slider for 'music' or 'sound' (0-100).
     const vol = k =>
       `<label class="db-set db-vol">${k === 'music' ? 'Music' : 'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k)) || 0}" data-vol="${k}"></label>`;
     const gameplay =
@@ -2978,6 +3015,7 @@ export class DuelBets {
         this.reset();
       }
     });
+    // Keeps the Full screen box in step when full screen changes another way (Esc, the browser's own button).
     const syncFs = () => {
       const box = d.querySelector('[data-fullscreen]');
       if (box) box.checked = fsOn();
@@ -3206,8 +3244,10 @@ export class DuelBets {
         .sort(
           (a, b) => (sort.k === 'name' ? a.name.localeCompare(b.name) : a[sort.k] - b[sort.k]) * sort.dir || b.g - a.g
         );
+    // A row's background: red to green by win rate, stronger as more duels are recorded.
     const shade = r =>
       `background:hsla(${Math.round(r.rate * 120)},55%,42%,${(Math.min(1, r.g / 10) * 0.35 + 0.06).toFixed(2)})`;
+    // A sortable column heading; ▼ or ▲ marks the sorted column.
     const head = (k, label) =>
       `<th scope="col"><button data-ssort="${k}" class="${sort.k === k ? 'on' : ''}">${label}${sort.k === k ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
     const tabs = `<div class="db-stats-tabs" role="tablist">${groups.map(([k]) => `<button role="tab" data-stier="${esc(k)}" aria-selected="${k === pick[0]}" class="${k === pick[0] ? 'on' : ''}">${esc(k === 'Opening Duel' ? 'Opening duel' : k)}</button>`).join('')}</div>`;
@@ -3737,6 +3777,7 @@ class PlayScreen {
       return;
     }
     this.engine = engine;
+    // The recorded deck list of seat s (keyed 'id:tier').
     const deck = s => this.game.deckList[s.id + ':' + s.tier],
       mods = this.game.supply.modsFor(this.raw) || {};
     this.play = new P.PlayDuel(engine, {
@@ -4461,6 +4502,7 @@ class BoardView {
       `<div class="db-who p${p}" style="grid-area:${p ? '1/4/2/8' : '7/1/8/5'}"><span class="db-name"></span><span class="db-chip"></span></div><div class="db-hand p${p}" style="grid-area:${p ? '1/1/2/4' : '7/5/8/8'}"></div>`;
     this.root.innerHTML = `<div class="db-head"><span class="db-league">${esc(title)}</span><span class="db-stakes">${esc(stakes)}</span></div><div class="db-field"><img class="db-art a0" alt=""><img class="db-art a1" alt=""><i class="db-danger p0"></i><i class="db-danger p1"></i><div class="db-gauge p0"><b>8000</b><i><s></s></i></div><div class="db-gauge p1"><b>8000</b><i><s></s></i></div><div class="db-mat">${info(1)}${cells.join('')}<div class="db-mid" style="grid-area:4/1/5/8"><span class="db-phases"><b class="db-turn"></b>${PHASES.map(([n, t]) => `<i data-ph="${n}">${t}</i>`).join('')}</span></div>${info(0)}</div></div><div class="db-overlay"></div>`;
     parent.append(this.root);
+    // q: one element of this board; zones(p, cls): player p's five Monster ('mz') or Spell/Trap zone elements.
     const q = s => this.root.querySelector(s),
       zones = (p, cls) => [0, 1, 2, 3, 4].map(i => q(`.z.${cls}.p${p}.${cls === 'mz' ? 'm' : 's'}${i}`));
     this.sides = [0, 1].map(p => ({
@@ -4686,6 +4728,7 @@ class BoardView {
     const v = this.sides[p],
       last = v.last;
     v.last = row;
+    // Cells are small arrays, compared by value.
     const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     if (!last || last[0] !== row[0]) {
       v.lp.textContent = Math.max(0, row[0]);
@@ -4714,6 +4757,7 @@ class BoardView {
       z.classList.toggle('def', defence);
       this.card(z, code, { back: down && (v.back || true), label: down ? '' : defence ? String(def) : String(atk) });
     }
+    // Draws one Spell/Trap cell ([code, faceUp], or 0 when empty) into zone z.
     const st = (z, c) => {
       if (!c) {
         z.classList.remove('up', 'set');
@@ -5423,6 +5467,7 @@ class Bracket {
       this.bet = saved.bet ?? null;
       const started = !!saved.started || Object.keys(this.results).length > 0;
       this.skipBet = started && !this.bet;
+      // A saved pair of roster indexes that is still valid for this roster.
       const valid = p =>
         Array.isArray(p) && p.length === 2 && p.every(i => Number.isInteger(i) && i >= 0 && i < n) && p[0] !== p[1];
       this.queue = Array.isArray(saved.queue)

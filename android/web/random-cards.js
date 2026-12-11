@@ -28,6 +28,7 @@ export const isRandomCard = id => {
 // Draft Duels' Random Pack cards (199,000,000 and up, collector-rules.js randomBlock) belong to the match, not to a run:
 // switching runs never clears them (addDraftRandomCards).
 const isDraftCard = id => Number(id) >= 199000000 && isRandomCard(id);
+// A run's randomized card (not a Draft Duels one).
 const isRunCard = id => isRandomCard(id) && !isDraftCard(id);
 
 const entries = new Map(); // id -> {card, script}
@@ -63,6 +64,7 @@ export async function syncRandomCards(wanted, fetchCards) {
   return true;
 }
 
+// Removes the run's randomized cards from the content, the card index and the pictures; Draft cards stay.
 function clearRandomCards() {
   const { content, cardsById, cardImages } = ctx;
   generation++;
@@ -142,6 +144,7 @@ export function prepareEngine(engine) {
   }
 }
 
+// Resolves with the loaded <img>, or rejects with a readable error.
 const loadImage = src =>
   new Promise((ok, no) => {
     const i = new Image();
@@ -243,6 +246,7 @@ export const needsDrawing = ids =>
 // The run's own cards, a few at a time while the player is busy elsewhere, so the deck editor shows real pictures.
 let backgroundQueue = [],
   backgroundTimer = 0;
+// Queues these cards' pictures and draws three every 120 ms (the first batch after 400 ms).
 export function drawInBackground(ids) {
   backgroundQueue = [
     ...new Set([
@@ -251,6 +255,7 @@ export function drawInBackground(ids) {
     ])
   ];
   if (!backgroundTimer && backgroundQueue.length) backgroundTimer = setTimeout(step, 400);
+  // One background batch; reschedules itself while cards are left.
   async function step() {
     backgroundTimer = 0;
     const batch = backgroundQueue.splice(0, 3);

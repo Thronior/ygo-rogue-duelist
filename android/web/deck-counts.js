@@ -43,8 +43,10 @@ export function deckTraitsMarkup(cards) {
     if (a) attrs.set(a, (attrs.get(a) || 0) + 1);
     if (c.race) races.set(c.race, (races.get(c.race) || 0) + 1);
   }
+  // One count chip: the icon and the number, with the name as its tooltip.
   const chip = (src, label, n) =>
     `<span class="deck-kind deck-trait" title="${label}" aria-label="${n} ${label}"><img src="${src}" alt="" draggable="false"><b>${n}</b></span>`;
+  // Most first, then by name.
   const sorted = m => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return `<span class="deck-traits">${sorted(attrs)
     .map(([a, n]) => chip(attributeIconSrc(a), a, n))
@@ -55,9 +57,11 @@ export function deckTraitsMarkup(cards) {
 // 50K survey, Dec 10: the Tag and Draft deck editors show the same line as solo, under the same Settings toggle. mobile.js
 // hands the toggle over once (useDeckTraits); until then the line stays off, the toggle's default.
 let traitsOn = () => false;
+// `on` is a function that reads the Settings toggle.
 export function useDeckTraits(on) {
   traitsOn = on;
 }
+// The traits line for the Tag and Draft editors, or '' while the toggle is off.
 export function deckTraitsLine(cards) {
   return traitsOn() ? `<span class="deck-traits-line">${deckTraitsMarkup(cards)}</span>` : '';
 }

@@ -82,6 +82,7 @@ export function surveyRow(data, now = Date.now(), surveyId = SURVEY_ID) {
 
 // RFC 4180 with a byte-order mark for Excel. A cell starting with = + - @ gets a ' so a spreadsheet never runs it.
 export function surveyCsv(rows) {
+  // One CSV cell: formula-like starts get a ', and cells with quotes, commas or line breaks are quoted.
   const cell = v => {
     let s = String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = "'" + s;
@@ -106,6 +107,7 @@ export class SurveyAnswers {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    // In memory only: answers per address on the UTC day in `day` (PER_ADDRESS); cleared when the day changes.
     this.addresses = new Map();
     this.day = '';
   }

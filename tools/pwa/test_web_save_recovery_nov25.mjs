@@ -107,12 +107,28 @@ const patched = execFileSync(
   [
     '-c',
     `
-import sys,pathlib
+import sys,pathlib,textwrap
 text=pathlib.Path(sys.argv[1]).read_text(encoding='utf8')
 src=pathlib.Path(sys.argv[2]).read_text(encoding='utf8')
-start=src.index(' # Every save and load must go through webStorage');end=src.index("assert \\"'shadow-run-mobile'\\" not in text")
+start=src.rindex('\\n',0,src.index('# Every save and load must go through webStorage'))+1;end=src.index("assert \\"'shadow-run-mobile'\\" not in text")
 end=src.index('\\n',end)
-exec(src[start:end].replace('\\n ','\\n').strip())
+import ast
+sys.path.insert(0,str(pathlib.Path(sys.argv[2]).parent))
+ns={}
+# build_pwa.py's own imports and helper functions (swap, ...), which the block below may call.
+tree=ast.parse(src)
+for node in tree.body:
+  if isinstance(node,(ast.Import,ast.ImportFrom,ast.FunctionDef)):
+    try:
+      exec(compile(ast.Module(body=[node],type_ignores=[]),'build_pwa.py','exec'),ns)
+    except ImportError:
+      pass
+try:
+  import source_text;ns.update({k:v for k,v in vars(source_text).items() if not k.startswith('_')})
+except ImportError:
+  pass
+ns['text']=text
+exec(textwrap.dedent(src[start:end]),ns);text=ns['text']
 sys.stdout.buffer.write(text.encode('utf8'))
 `,
     path.join(root, 'android', 'web', 'mobile.js'),
@@ -124,7 +140,7 @@ assert.ok(source.includes("localStorage.setItem('shadow-run-mobile'"));
 assert.ok(!patched.includes("'shadow-run-mobile'"), 'no save access left outside webStorage');
 assert.match(
   patched,
-  /async function persist[^]*?else await webStorage\.saveGame\(data\);lastPersistedData=data/,
+  /async function persist[^]*?else\s*await\s+webStorage\.saveGame\(data\);\s*lastPersistedData\s*=\s*data/,
   'persist() saves through webStorage'
 );
 fs.rmSync(out, { recursive: true, force: true });

@@ -15,6 +15,7 @@ export function bindStackSettings(get, save) {
   settingsOf = get;
   saveSettings = save;
 }
+// The per-browser choice from before settings.json held it (read until the setting exists).
 const browserValue = () => {
   try {
     return localStorage.getItem(ON_KEY) === '1';
@@ -33,6 +34,7 @@ export function stacksOn() {
   }
   return on;
 }
+// Switches stacking on or off, in settings.json and in the old browser key.
 export function setStacks(on) {
   try {
     localStorage.setItem(ON_KEY, on ? '1' : '0');
@@ -135,6 +137,7 @@ export function applyTaps(run, selected, taps, limit = null) {
   const sel = [...selected],
     toggles = [];
   let blocked = 0;
+  // flip() toggles pool index i in the working selection and records the toggle for the caller.
   const has = i => sel.includes(i),
     flip = i => {
       const at = sel.indexOf(i);

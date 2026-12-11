@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-REX-RAPTOR'
+# Card names (as in the card data) that leave every slot of the pack.
 REMOVE = [
     # Dragons
     'Serpent Night Dragon',
@@ -50,6 +51,8 @@ REMOVE = [
     'Toon Alligator',
     'Krokodilus',
 ]
+# Card names put in the common slot, then ADD_RARE in the rare slot (also shown as the pack's rares), each with that
+# rarity label.
 ADD_COMMON = [
     # Reptiles
     'Cobra Jar',
@@ -84,6 +87,7 @@ ADD_RARE = ['Sinister Serpent', 'Gogiga Gagagigo', 'Granadora', 'Embodiment of A
 
 
 def main():
+    """Applies REMOVE, ADD_COMMON and ADD_RARE to the pack in data/packs.json; writes only when something changed."""
     by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))}
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))

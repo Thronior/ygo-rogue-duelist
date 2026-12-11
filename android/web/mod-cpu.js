@@ -8,6 +8,7 @@
 //   attack | defense | set), keep (true: stays in hand until "when" holds), fodder (auto | first | never).
 //   While the other side controls it face-up (Sairox, Discord Dec 2026: the CPU attacked Yubel as a 0/0): attack_it (auto |
 //   never | first) and remove_it (auto | never | first), read in smart_policy.js attackScore and targetValue.
+// Imported by mod-merge.js.
 import { readJSON } from './mod-format.js';
 
 export const CPU_FILE = 'cpu.json';
@@ -41,7 +42,9 @@ const SIDES = ['you', 'opponent', 'any'];
 // "planned" play (duel.js), played before the CPU's generic guesses.
 export const priorityScore = p => 80 + 4 * Math.max(1, Math.min(10, Math.round(Number(p) || 5)));
 
+// A plain object (not null, not a list).
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+// A positive whole card ID, or null.
 const ID = v => {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -86,6 +89,7 @@ export function normalizeHint(raw, where, problems = []) {
     return null;
   }
   const out = {};
+  // Copies an enum field when it is one of `list`; "auto" means the CPU decides, so it is left out.
   const pick = (key, list) => {
     if (raw[key] === undefined) return;
     if (list.includes(raw[key])) {
@@ -139,6 +143,7 @@ export function normalizeHint(raw, where, problems = []) {
       problems.push(`${where}: "${key}" is not a CPU hint field.`);
   return out;
 }
+// One combo, checked: {name, with: [ids], play: [ids in order]}, or null with the problem pushed.
 function normalizeCombo(raw, where, problems) {
   if (!plain(raw)) {
     problems.push(`${where}: a combo must be an object.`);
@@ -205,6 +210,7 @@ export function modCpuHints(mods, problems = []) {
   }
   return { cards, combos };
 }
+// Only the mistakes in the mods' cpu.json files (mod-merge.js lists them in the Mods window).
 export function cpuHintProblems(mods) {
   const problems = [];
   modCpuHints(mods, problems);
@@ -216,6 +222,7 @@ export function cpuHintProblems(mods) {
 export function attachCpuHints(data, mods) {
   const { cards, combos } = modCpuHints(mods);
   if (!cards.size && !combos.length) return data;
+  // The hint object on data[id], given a default score first when the card has none (combos attach to it).
   const hintOf = id => {
     const d = data[String(id)];
     if (!d) return null;

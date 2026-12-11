@@ -32,6 +32,7 @@ export function stopPurchaseCoins() {
 }
 // Last tick time per sound kind, used to rate-limit ticks.
 const last = new Map();
+// Returns the effects volume (0 = muted); configureCounterAudio replaces it.
 let volume = () => 0;
 // mobile.js passes a function that returns the current effects volume (0 = muted).
 export function configureCounterAudio(readVolume) {

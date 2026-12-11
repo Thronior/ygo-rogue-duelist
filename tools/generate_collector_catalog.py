@@ -1,4 +1,10 @@
-"""Keep the service's legal card IDs in sync with the actual game catalog."""
+"""Keep the service's legal card IDs in sync with the actual game catalog.
+
+Run by tools/build_android.py sync() (or python tools/generate_collector_catalog.py [--draft-relics]). Writes what the
+rooms Worker (multiplayer/cloudflare) bundles, so a change here needs a Worker deploy at release:
+draft-catalog.json (Draft characters, packs and card weights), draft-relics.json and collector-cards.json (every
+card's id, name, type and alias), and the card limits inside android/web/collector-rules.js.
+"""
 
 from pathlib import Path
 import json, sys
@@ -9,6 +15,7 @@ import campaign
 
 
 def generate():
+    """Writes the Draft and collector catalogs (see the module docstring)."""
     import content, card_rarity
 
     ids = lambda names: [campaign.BY_NAME[n]['id'] for n in names]
@@ -23,6 +30,7 @@ def generate():
     draft = {
         'characters': [character(i) for i in content.PLAYABLE_IDS],
         'packs': content.PACKS,
+        # Card id -> pull weight, only for cards whose weight is not 1 (card_rarity.weight).
         'weights': {
             str(c['id']): card_rarity.weight(c['id']) for c in campaign.CARDS if card_rarity.weight(c['id']) != 1
         },
@@ -47,6 +55,8 @@ def generate():
     limits = {c['id']: rules['names'][c['name']] for c in campaign.CARDS if c['name'] in rules['names']}
     path = ROOT / 'android/web/collector-rules.js'
     source = path.read_text(encoding='utf-8')
+    # The limits (card id -> copies allowed) are the JSON inside the first Object.freeze(...) of collector-rules.js
+    # (LIMITS); only that part is replaced, so LIMITS must stay the first one in that file.
     start = source.index('Object.freeze(') + len('Object.freeze(')
     end = source.index(');', start)
     path.write_text(source[:start] + json.dumps(limits) + source[end:], encoding='utf-8')

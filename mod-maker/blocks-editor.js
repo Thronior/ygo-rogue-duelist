@@ -16,6 +16,7 @@ import { project } from './store.js';
 const NAME_KEYS = ['name', 'names', 'names_or', 'board'];
 // True for a block whose text has a {name}/{names}/{names_or} slot: it gets the "cards" box.
 const namesCards = b => NAME_KEYS.some(k => String(b.text || '').includes(`{${k}}`));
+// True for a block whose text has the {board} slot (one card, see above).
 const boardCard = b => String(b.text || '').includes('{board}');
 // True when the slot names exactly one card: {name} or {board}, and no {names}/{names_or}.
 const oneCard = b =>
@@ -503,6 +504,7 @@ function chain(items, typeOf, fieldsOf, inputsOf = () => null) {
 }
 // The actions a coin or die block holds, as nested chains (Tails; each range of the die).
 const actChain = list => chain(list || [], x => blockType('acts', x.k), cardFields);
+// The statement inputs of one die range (ygo_band): its actions, costs and limits.
 const bandInputs = b => {
   const out = {},
     a = actChain(b.acts),
@@ -513,6 +515,8 @@ const bandInputs = b => {
   if (l) out.LIMITS = l;
   return out;
 };
+// The nested statement inputs of a loaded block: TAILS (a coin or call block's Tails actions) and BANDS (a die block's
+// ranges, one ygo_band each).
 function wrapInputs(item) {
   const out = {};
   if (['coin', 'call'].includes(item.k) && item.tails_acts?.length) {
@@ -739,6 +743,7 @@ function buildState(kind, owner) {
   else
     (owner.blocks || []).forEach((e, i) => {
       const inputs = {};
+      // A relic block's settings become its Blockly fields P_<setting>; `k` is the block type itself.
       const rf = x =>
         Object.fromEntries(
           Object.entries(x)
@@ -794,6 +799,7 @@ export function openBlockEditor(kind, owner, onSave) {
     return;
   }
   ensureDefined();
+  // The relic blocks of one part (when/if/do); a curse's editor leaves out those a curse cannot take (curseOnly below).
   const RB = part => game.relicBlocks[part].filter(b => kind !== 'curse' || !curseOnly(part, b.key));
   const search = el('input', {
     type: 'search',
@@ -912,6 +918,7 @@ export function openBlockEditor(kind, owner, onSave) {
       }
     return out.length ? out : [{ kind: 'label', text: 'No block matches the search.' }];
   });
+  // The toolbox is filtered 120 ms after the last keystroke, by selecting the "Found" category again.
   let typing = 0;
   search.oninput = () => {
     clearTimeout(typing);
@@ -939,6 +946,8 @@ export function openBlockEditor(kind, owner, onSave) {
   };
   B().serialization.workspaces.load(buildState(kind, owner), ws);
   const read = () => readWorkspace(kind, ws);
+  // The line under the workspace: the relic's text, or for a card how many effects will be saved; a block error shows
+  // instead.
   const update = () => {
     try {
       const v = read();
@@ -1008,6 +1017,7 @@ const curseOnly = (part, key) =>
 export function relicText(effects) {
   const W = { you: 'your', opponent: "your opponent's", each: 'each' },
     cat = part => Object.fromEntries(game.relicBlocks[part].map(b => [b.key, b.text]));
+  // Fills one block's text template ({card}, {from}, {whose}, {n}...) with the block's settings.
   const fill = (text, b, always) =>
     text
       .replace('{card}', `"${b.card || ''}"`)
@@ -1042,6 +1052,7 @@ export function relicText(effects) {
             : ifs.some(b => b.k === 'once_per_duel')
               ? 'Once per duel'
               : '';
+        // Blocks named cost_* in `if` are the procedure's costs, written apart from its conditions.
         const isCost = b => b.k.startsWith('cost_'),
           conds = ifs
             .filter(b => !isCost(b) && !['once_per_turn', 'once_per_duel', 'chance'].includes(b.k))

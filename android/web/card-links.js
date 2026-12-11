@@ -106,11 +106,13 @@ export function packSummaryHtml(parts, base = '') {
   const cjk = ['ja', 'zh', 'zh-tw'].includes(currentLanguage()),
     sep = cjk ? '、' : ', ',
     end = cjk ? '。' : '. ';
+  // A translated label followed by a space (a CJK label ending in a full-width colon needs none).
   const label = en => {
       const v = t(en);
       return esc(v.endsWith('：') ? v : v + ' ');
     },
     tip = esc(t('Show only these cards from this pack'));
+  // One filter link: data-pack-term names the filter (race, attribute, series ...), data-value the English term.
   const link = (kind, value) =>
     `<a href="#" role="button" class="card-link pack-term" data-pack-term="${kind}" data-value="${esc(value)}" title="${tip}" aria-pressed="false">${esc(t(value))}</a>`;
   const list = (kind, values) => values.map(v => link(kind, v)).join(sep);

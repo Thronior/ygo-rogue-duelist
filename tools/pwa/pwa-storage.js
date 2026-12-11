@@ -1,5 +1,13 @@
+// Web build only: the game's save kept in IndexedDB instead of localStorage. tools/build_pwa.py copies this file
+// into the web build and rewrites mobile.js so every save and load goes through webStorage; pwa.js (the web app
+// settings window) also imports it. Never part of the Android APK.
+//
+// Save data names, never rename: the localStorage key below (also the record key in the database) and the
+// IndexedDB database 'ygo-rogue-saves' with its object store 'saves'. The whole save is one JSON text: an object of
+// file name ('profile.json', 'run.json', ...) to that file's JSON text.
 const KEY = 'shadow-run-mobile';
 let database;
+// Opens the save database once and shares the connection; a connection the browser closes is forgotten.
 function open() {
   if (database) return database;
   const current = (database = new Promise((resolve, reject) => {
@@ -33,6 +41,7 @@ async function drop() {
     (await pending)?.close();
   } catch {}
 }
+// Runs one request in a 'saves' transaction and resolves with its result once the transaction has committed.
 function once(mode, operation) {
   return open().then(
     db =>
@@ -70,6 +79,8 @@ async function freeCaches(match) {
     if (match(name) && (await caches.delete(name).catch(() => false))) freed = true;
   return freed;
 }
+// Checks that a text is a save backup (an object of '*.json'/'*.bak' file names to JSON texts); returns the text or
+// throws a message the player can read.
 export function validateSave(text) {
   const files = JSON.parse(text);
   if (!files || Array.isArray(files) || typeof files !== 'object') throw Error('Not a game save backup.');
@@ -104,6 +115,7 @@ export function saveTime(text) {
   }
   return newest;
 }
+// The save a v0.2.44 web build left in localStorage, if it is a valid one.
 function legacySave() {
   try {
     const text = localStorage.getItem(KEY);
@@ -119,6 +131,8 @@ function dropLegacy() {
     localStorage.removeItem(KEY);
   } catch {}
 }
+// load() resolves the save text ('{}' for none); store() writes it or throws; saveGame() (what mobile.js calls)
+// opens the recovery window below instead of throwing.
 export const webStorage = {
   async load() {
     const saved = await transaction('readonly', s => s.get(KEY)),
@@ -177,6 +191,7 @@ export const webStorage = {
   }
 };
 
+// The message shown to the player for a failed save, load or import.
 export function storageError(error) {
   if (error?.name === 'QuotaExceededError')
     return 'There is not enough browser storage to save your progress. Free some device space, then retry. Do not clear site data without exporting your save.';
@@ -184,6 +199,8 @@ export function storageError(error) {
     error?.message?.trim() || 'Browser storage is unavailable. Check your browser storage permissions, then retry.'
   );
 }
+// Downloads the save text as YGO-Rogue-save-backup.json (the file the Import buttons and
+// tools/web_save_to_recovery.py read).
 export function exportSave(text) {
   validateSave(text);
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -193,6 +210,8 @@ export function exportSave(text) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+// A save that could not be written: a window that can't be dismissed offers Export and Retry, and the save call
+// stays pending until a retry succeeds.
 function recoverSave(text, error) {
   // Keep this exact command pending: retry the write, never repeat its game action.
   return new Promise(resolve => {

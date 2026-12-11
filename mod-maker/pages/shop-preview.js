@@ -10,6 +10,7 @@ import { assetURL } from '../assets.js';
 import { game } from '../schemas.js';
 import { gameURL } from '../test-in-game.js';
 
+// A path of the game (pictures under assets/) as a full address on the game's site (test-in-game.js gameURL), or ''.
 const fromGame = path => {
   try {
     return new URL(path, gameURL()).href;
@@ -17,7 +18,10 @@ const fromGame = path => {
     return '';
   }
 };
+// Example stock. Featured: Dark Magician, Blue-Eyes White Dragon, Kuriboh, Celtic Guardian, Summoned Skull. General:
+// Mystical Elf, Gaia The Fierce Knight, Red-Eyes Black Dragon, Harpie Lady, Dark Magician Girl.
 const CARDS = [46986414, 89631139, 40640057, 91152256, 70781052, 15025844, 6368038, 74677422, 76812113, 38033121];
+// Example relics with example prices.
 const RELICS = [
   ['Diamond Ankh', 75],
   ['Millennium Eye', 100],
@@ -39,6 +43,7 @@ let current = null; // {box, draw}: the preview on screen, redrawn when the page
 let timer = 0;
 document.addEventListener('input', later, true);
 document.addEventListener('change', later, true);
+// Redraws the preview 150 ms after the last edit made outside it (edits inside it redraw the page themselves).
 function later(e) {
   if (!current?.box.isConnected || current.box.contains(e.target)) return;
   clearTimeout(timer);
@@ -59,6 +64,7 @@ function goToField(text) {
   field.querySelector('input,select,textarea,button')?.focus({ preventScroll: true });
 }
 
+// The Shop page's preview section (pages/shop.js): rerender redraws the page, changed marks the project changed.
 export function shopPreview(shop, rerender, changed) {
   const box = el('section', { class: 'shop-preview wide' });
   const draw = () => box.replaceChildren(...view(shop, rerender, changed, draw));
@@ -67,11 +73,14 @@ export function shopPreview(shop, rerender, changed) {
   return box;
 }
 
+// The preview's children: a head with the title colour picker, a hint, then the 16:9 and portrait drawings.
 function view(shop, rerender, changed, draw) {
   const ui = shop.ui || {},
     hidden = new Set(ui.hide || []),
     items = shop.items || [];
+  // A part's title: the mod's (shop.json ui.labels) or the game's word.
   const title = key => ui.labels?.[key] || TITLES[key];
+  // An example price times the mod's factor for that kind (shop.json prices: single, pack, relic, reroll).
   const price = (base, kind) => Math.max(0, Math.round(base * (Number(shop.prices?.[kind]) || 1)));
   const accent = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(String(ui.accent || '')) ? ui.accent : '#bcdff6';
   const bg = assetURL(ui.background);
@@ -127,6 +136,7 @@ function view(shop, rerender, changed, draw) {
     );
     return el('div', { class: 'sp-part' + (off ? ' sp-off' : '') + (cls ? ' ' + cls : '') }, node, eye);
   };
+  // A coin price tag.
   const badge = n => el('span', { class: 'sp-price' }, el('i'), String(n));
   const card = (id, n) =>
     el(
@@ -135,7 +145,9 @@ function view(shop, rerender, changed, draw) {
       el('img', { src: fromGame(`assets/cards/${id}.jpg`), alt: '', decoding: 'async' }),
       badge(price(n, 'single'))
     );
+  // A shelf of cards at example prices (15, the third card 25).
   const shelf = ids => el('div', { class: 'sp-shelf' }, ...ids.map((id, i) => card(id, i === 2 ? 25 : 15)));
+  // The first n of the game's shop packs (no Draft-only ones) at an example price of 35.
   const packs = n =>
     el(
       'div',
@@ -160,6 +172,7 @@ function view(shop, rerender, changed, draw) {
         el('div', { class: 'sp-relic' }, badge(price(n, 'relic')), icon('relic'), el('small', { text: name }))
       )
     );
+  // The mod's shop.json items that are not menu buttons (those join the button row), then a tile that adds a new item.
   const specials = () =>
     el(
       'div',
@@ -209,6 +222,8 @@ function view(shop, rerender, changed, draw) {
         el('small', { text: 'Sell something' })
       )
     );
+  // Reroll and Buy, the coin balance (an example 243), the shopkeeper picture. A part's key is the name shop.json
+  // ui.hide uses (the game's mod-shop-ui.js), so the keys must stay as the game's.
   const reroll = () =>
     part('reroll', el('div', { class: 'sp-reroll' }, heading('reroll', 'b'), badge(price(10, 'reroll'))));
   const buy = () => el('div', { class: 'sp-buy' }, heading('buy', 'b'), badge(0));
@@ -239,6 +254,8 @@ function view(shop, rerender, changed, draw) {
         })
       )
     );
+  // The shopkeeper's welcome line, edited in place: it is shop.json ui.lines.welcome[0] (empty or the game's line
+  // removes it).
   const bubble = () => {
     const lines = ui.lines?.welcome || [];
     const p = el('p', {
@@ -290,6 +307,7 @@ function view(shop, rerender, changed, draw) {
           item.name || 'Button'
         )
       );
+  // The button row: the mod's menu buttons, then the game's (tour "?", Coin scorecard, Relics, Buy all).
   const buttons = () =>
     el(
       'div',
@@ -300,6 +318,7 @@ function view(shop, rerender, changed, draw) {
       part('relic_ledger', el('span', { class: 'sp-button', text: 'Relics' })),
       part('buy_all', el('span', { class: 'sp-button', text: 'Buy all' }))
     );
+  // Featured and general singles and n packs.
   const stock = n =>
     el(
       'div',
@@ -308,10 +327,13 @@ function view(shop, rerender, changed, draw) {
       part('singles', el('div', { class: 'sp-section' }, heading('general'), shelf(CARDS.slice(5)))),
       part('packs', el('div', { class: 'sp-section' }, heading('packs'), packs(n)))
     );
+  // Relics, then the mod's Specials.
   const shelfSide = () => [
     part('relics', el('div', { class: 'sp-section' }, heading('relics'), relics())),
     el('div', { class: 'sp-section sp-mod', title: 'Your things to buy show up here' }, heading('specials'), specials())
   ];
+  // One drawn screen ('wide' or 'tall') in the mod's title colour and background picture; double-clicking the
+  // background goes to its field.
   const screen = (kind, content) => {
     const s = el('div', { class: 'sp-screen sp-' + kind, style: `--sp-accent:${accent}` }, ...content);
     if (bg) {
@@ -322,6 +344,7 @@ function view(shop, rerender, changed, draw) {
     };
     return s;
   };
+  // The portrait screen's top bar (example victories and LP).
   const top = () =>
     el(
       'div',

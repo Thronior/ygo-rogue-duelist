@@ -1,9 +1,17 @@
-"""Lossless, bounded-size JPEG bundles for the web and itch.io build only."""
+"""Lossless, bounded-size JPEG bundles for the web and itch.io build only.
+
+Called by tools/build_pwa.py --bundle-artwork. itch.io accepts under 1,000 files, so the card art and other pictures
+are concatenated unchanged into artwork-NN-<hash>.bin files of up to 8 MB; tools/pwa/bundle-sw.js serves each picture
+back at its original URL from its slice. Also boots index.html through bundle-boot.js and patches card-assets.js
+(the two snippets below must stay findable in that file).
+"""
 
 import hashlib, re
 
 
 def pack_artwork(out, templates):
+    """Bundles the pictures of the build folder `out` (deleting the originals); returns (entries, packs):
+    picture path -> [bundle name, byte offset, byte length], and bundle name -> size in bytes."""
     entries = {}
     packs = {}
     data = bytearray()
@@ -27,6 +35,7 @@ def pack_artwork(out, templates):
     )
 
     def flush():
+        """Writes the pictures gathered so far as one bundle, checking every slice against its source file."""
         if not data:
             return
         digest = hashlib.sha256(data).hexdigest()

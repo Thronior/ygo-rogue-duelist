@@ -25,6 +25,8 @@ export const fields = ['runs', 'duels', 'wins', 'losses', 'seconds', 'firstTimeP
 const lifetime = 7 * 86400000,
   RESULT = /^(?:\d{1,3}:(?:-1|[0-6])|r:[a-z0-9_]{1,40}):[wl]$/,
   MAX_RESULT_KEYS = 2000;
+// Key of an older per-batch expiry-index row (stored data, format must stay); only cleanup still reads them. The
+// zero-padded time makes keys sort by expiry.
 const expiryKey = (at, id) => 'expiry:' + String(at).padStart(16, '0') + ':' + id;
 // Retry receipts (2026-11-11): rows written are the scarce daily allowance. Receipts are grouped by when they expire,
 // ten minutes to a row, so a new batch writes one receipt row (was a receipt plus an expiry-index row, and two deletes
@@ -64,6 +66,7 @@ import { adminAllowed, surveyFor } from './survey.mjs';
 import cpuSeed from './cpu-seed.mjs';
 import cpuForeign from './cpu-foreign.mjs';
 export { SurveyAnswers } from './survey.mjs';
+// Requests per address per minute for every route (rateLimited in shared/official-build.mjs).
 const RATE_LIMIT = 60;
 export default {
   async fetch(request, env, ctx) {
@@ -90,6 +93,8 @@ export class GlobalStats {
   constructor(ctx, env, seed = cpuSeed, foreign = cpuForeign) {
     this.ctx = ctx;
     this.tail = Promise.resolve();
+    // In memory only: rates = per-address POST counter {n, until} (30 a minute); pending = uploads waiting for the next
+    // flush {counts, results, cpu, slots, ids, since}, or null.
     this.rates = new Map();
     this.pending = null;
     this.ready = ctx.blockConcurrencyWhile(() =>
@@ -161,6 +166,7 @@ export class GlobalStats {
       })
     );
   }
+  // All requests run one at a time behind this.tail, after the constructor's migrations (this.ready).
   async fetch(request) {
     const work = async () => {
       await this.ready;
@@ -356,6 +362,7 @@ export class GlobalStats {
       q = this.pending,
       tiers = {};
     let since = null;
+    // Adds one stored or waiting "opponent:character:w|l" count to the answer if it matches the filter.
     const add = (tier, key, n) => {
       const [o, c, outcome] = key.split(':');
       if ((opponent !== null && Number(o) !== opponent) || (character !== null && Number(c) !== character)) return;

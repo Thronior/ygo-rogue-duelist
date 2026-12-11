@@ -1,4 +1,11 @@
-"""Audit or complete exact named-card references in character packs."""
+"""Audit or complete exact named-card references in character packs.
+
+Character packs must contain every card their cards name in quotes ("Umi", "Dark Magician"...);
+tools/test_character_pack_references.py checks it.
+Usage: python tools/complete_character_pack_references.py [--apply]
+Without --apply it only prints the missing cards; with it, they are added to data/packs.json and logged in
+data/character-pack-reference-additions.json. complete_custom_pack_references.py reuses references().
+"""
 
 import json, re, sys
 from pathlib import Path
@@ -10,6 +17,7 @@ import campaign as g
 
 
 def references(card):
+    """Ids of the cards a card's text names in quotes (a plural "...s" also matches the singular name)."""
     by_name = {c['name'].casefold(): c['id'] for c in g.CARDS}
     result = set()
     for name in re.findall(r'"([^"\r\n]+)"', card['desc']):
@@ -25,6 +33,9 @@ def references(card):
 
 
 def complete(packs):
+    """Adds the missing named cards to every Draft-only character pack, following references of added cards too;
+    returns the additions. A card goes in the slot it usually has across packs; Fusion and Ritual monsters
+    (type & 0xC0) are always Rare."""
     preference = {}
     for c in g.CARDS:
         counts = Counter(pool for p in packs for pool in ('common', 'rare') if c['id'] in p[pool])

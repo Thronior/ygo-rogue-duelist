@@ -9,12 +9,17 @@
 //   - the Mod Manager lists the copies and can put one back. The save being replaced is copied too, so nothing is lost;
 //     the swap happens at the next start, before the game reads the save.
 // The newest 12 copies are kept. Mods on their own save (or a Mod Maker test) never touch the normal save.
+// Imported by mod-loader.js (guardSave, applyPendingRestore) and mod-manager.js (the backups window).
+// MARK: localStorage key holding {at, mods} once the normal save was copied before modded play (cleared by a start
+// with no mod on it). RESTORE: localStorage key holding the id of the copy to put back at the next start. Both
+// names are saved data: keep them.
 const DB = 'ygo-save-backups',
   STORE = 'backups',
   MARK = 'ygo-save-mods-v1',
   RESTORE = 'ygo-save-restore-v1',
   KEEP = 12;
 
+// Opens the backups database (one object store keyed by id).
 function db() {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) return reject(Error('this browser cannot keep save copies'));
@@ -24,6 +29,7 @@ function db() {
     r.onerror = () => reject(r.error);
   });
 }
+// Runs one request in a transaction and resolves with its result once the transaction completes.
 async function run(mode, fn) {
   const d = await db();
   return new Promise((resolve, reject) => {
@@ -60,6 +66,7 @@ async function readSave() {
     ? String((await ShadowNative.load()) || '{}')
     : localStorage.getItem('shadow-run-mobile') || '{}';
 }
+// Overwrites the normal save where mobile.js keeps it.
 async function writeSave(text) {
   if (globalThis.ShadowNative) {
     if (!(await ShadowNative.store(text))) throw Error('the app could not write the save');
@@ -73,6 +80,7 @@ export async function listBackups() {
   const rows = await run('readonly', s => s.getAll());
   return (rows || []).map(({ text, ...row }) => ({ ...row, size: text.length })).sort((a, b) => b.at - a.at);
 }
+// Stores a save copy, then deletes the oldest past the newest KEEP. Returns the new copy's id.
 async function addBackup(kind, text, mods, now) {
   const row = { id: `${kind}-${now}-${Math.random().toString(36).slice(2, 8)}`, kind, at: now, mods, text };
   await run('readwrite', s => s.put(row));

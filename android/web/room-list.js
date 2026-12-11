@@ -10,6 +10,7 @@
 // Spectating (user, 2026-12-07): every Join screen asks with watch:true, so full or playing rooms come too, marked
 // `watch`. They are listed after the open rooms with a Watch tag, and their button sends "watch-listed" instead of
 // "join-listed" (spectate-ui.js), so a room that fills up between refreshes is watched, never joined.
+// Imported by tag-ui.js, draft-ui.js, draft-character-select.js and collector-ui.js.
 // localStorage 'ygo-room-listing' = {listed, name}: the host's "Show in room list" choice and room name (key must stay).
 const KEY = 'ygo-room-listing',
   NAME_MAX = 24;
@@ -58,6 +59,7 @@ export function listingFields() {
 }
 // Listeners are on document (delegated) and installed once, so any screen that renders listingFields works.
 let wired = false;
+// Installs the delegated listeners once: the "listed" box shows the name field, and both are saved as typed.
 function wire() {
   if (wired || typeof document === 'undefined') return;
   wired = true;
@@ -125,6 +127,7 @@ export class RoomBrowser {
     }
     for (const room of rooms)
       if (!this.pings.has(room.code)) this.pings.set(room.code, Number.isFinite(room.ping) ? room.ping : null);
+    // A room's measured ping (unknown ones last).
     const ping = room => this.pings.get(room.code) ?? Infinity;
     this.rooms = rooms
       .slice()

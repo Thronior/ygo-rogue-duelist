@@ -1,11 +1,19 @@
+// The procedural (SVG + CSS animation) menu backgrounds the game used to draw live, kept here only to export them as
+// video clips offline: tools/export_menu_backgrounds.cjs loads this file and style.css in a browser, calls
+// prepareExportScene() (at the end) and writes assets/backgrounds; android/web/vector-backgrounds.js now plays those
+// files. Not packaged with the game. Scenes (data-scene): hex (title), rings (collector), crystals (character select),
+// gold (rewards), jade (collection), embers (boss), vortex-victory / vortex-defeat (run end), duel (video).
+//
 // Bounded markup cache: reuse scenery without retaining live DOM or animations.
 const artworkCache = new Map();
+// SVG points of a regular n-sided polygon of radius r around (x, y).
 const polygon = (x, y, r, n = 6, offset = 0) =>
   Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + offset;
     return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`;
   }).join(' ');
 
+// Builds one scene's SVG into its stage, sized to the stage (500 units high, as wide as the stage's aspect ratio).
 function draw(stage) {
   if (stage.dataset.scene === 'duel') {
     if (!stage.querySelector('.duel-video')) {
@@ -162,6 +170,7 @@ function draw(stage) {
   artworkCache.set(cacheKey, stage.innerHTML);
 }
 
+// The embers scene's lightning: a random bolt with forks, flashed for 430 ms.
 function strike() {
   if (!root?.isConnected || paused) return;
   const stage = root.querySelector('[data-scene=embers]');
@@ -218,6 +227,7 @@ let root = null,
   sceneStarted = 0,
   simpleMode = false;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// Removes the current background, its video, timers and observers.
 function clearBackground() {
   const video = root?.querySelector('video.duel-video');
   if (video) {
@@ -242,6 +252,7 @@ function clearBackground() {
   host = null;
   scene = null;
 }
+// Puts the background `kind` behind `target` (null kind removes it); simple = the plain colour only.
 export function setVectorBackground(target, kind, simple = false) {
   if (kind === scene && simple === simpleMode && root && target) {
     if (target !== host || !root.isConnected) {
@@ -291,6 +302,7 @@ export function setVectorBackground(target, kind, simple = false) {
   });
   syncPause();
 }
+// Pauses every animation and the video while the page is hidden, reduced motion is on, or a card inspection is open.
 function syncPause() {
   paused =
     document.hidden || reduced.matches || !!document.querySelector('dialog[open] .inspect,.inspection-modal[open]');
@@ -309,6 +321,8 @@ function syncPause() {
     if (!simpleMode && scene === 'embers' && !strikeTimer) strikeTimer = setInterval(strike, 1000);
   }
 }
+// Watches the screen (app's first child and open dialogs) and picks the background that fits it; returns an uninstall
+// function.
 export function installVectorBackgrounds(app, modal, settings = () => ({})) {
   if (!document.querySelector('link[data-vector-backgrounds]')) {
     const link = document.createElement('link');
@@ -397,6 +411,7 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
 }
 
 // Offline export hook. This module is never packaged with the game.
+// Returns a function that sets every animation of the scene to time t (seconds), so frames can be captured one by one.
 export function prepareExportScene(element, kind) {
   root = element;
   stage = element.firstElementChild;

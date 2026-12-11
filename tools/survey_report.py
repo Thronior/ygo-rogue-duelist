@@ -33,6 +33,7 @@ SURVEY = (
     else {'label': '10K', 'route': '/v1/survey.csv', 'folder': 'D:/Codex Exports/Survey', 'csv': 'survey-answers.csv'}
 )
 WEB = ROOT / 'android/web'
+# (CSV column, title on the page) per question, in page order.
 QUESTIONS = [
     ('fav_character', 'Favourite character to play'),
     ('least_character', 'Least favourite character to play'),
@@ -43,6 +44,8 @@ QUESTIONS = [
     ('least_opponent', 'Least favourite opponent'),
     ('fav_online_mode', 'Favourite online mode'),
 ]
+# Words left out of the wishes' word list: common words (English, Spanish, French, Portuguese) and words too general
+# to tell wishes apart (game, card, add, please...).
 STOP = set(
     '''a an the and or but of to in on for with at by from is are was were be been it its this that these those i
 me my we our you your he she they them their as so if not no do does did have has had can could would should will just
@@ -54,6 +57,7 @@ por con se lo see love like think feel good great fun cool nice yugioh yu-gi-oh 
 
 
 def token():
+    """The SURVEY_ADMIN_TOKEN (environment first, then the git-ignored file), or ''."""
     value = __import__('os').environ.get('YGO_SURVEY_ADMIN_TOKEN', '').strip()
     path = ROOT / 'multiplayer/global-stats/.admin-token'
     if not value and path.exists():
@@ -62,6 +66,7 @@ def token():
 
 
 def download():
+    """Every answer of this survey as CSV text from the stats Worker; exits with a message when it can't."""
     secret = token()
     if not secret:
         raise SystemExit(
@@ -110,6 +115,7 @@ def art_index():
 
 
 def words(wishes):
+    """The 40 most common words (each counted once per wish) used in more than one wish: [[word, count]]."""
     counts = Counter()
     for text in wishes:
         seen = set()
@@ -133,6 +139,7 @@ def page_template():
 
 
 def build(text):
+    """The finished HTML page for an answers CSV: the template with all tallies, wishes and pictures filled in."""
     rows = [r for r in csv.DictReader(io.StringIO(text.lstrip('\ufeff')))]
     files = art_index()
     tally = {key: Counter(r[key] for r in rows if r.get(key)) for key, _ in QUESTIONS}
@@ -167,6 +174,7 @@ def build(text):
 
 
 def main():
+    """Command line (see the module docstring)."""
     stamp = datetime.now().strftime('%Y-%m-%dT%H-%M')
     args = [a for a in sys.argv[1:] if a != '--50k']
     default = Path(f"{SURVEY['folder']}/{stamp}/survey-report.html")

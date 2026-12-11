@@ -170,6 +170,7 @@ function portraitRevive(player) {
   koPoses[player]?.cancel();
   koPoses[player] = null;
 }
+// Tilts and fades a player's portrait for the KO; the pose holds until the duel screen goes or portraitRevive.
 function portraitKO(player) {
   const el = portraitOf(player);
   if (!el) return;
@@ -403,6 +404,7 @@ export const KILL_WORDS = [
 let finishing = null;
 // Resolves when the current finisher banner is gone (immediately when none).
 export const finisherDone = () => finishing || Promise.resolve();
+// True while a finisher banner is up.
 export const finisherPlaying = () => !!finishing;
 // Voice lines start 200 ms after the blow, clear of the hit and coin sounds that land with it.
 const VOICE_DELAY = 200;
@@ -855,6 +857,7 @@ export function coinTally(tally, amount) {
   const duration = reduced ? 0 : clamp(380 + Math.log2(Math.max(2, amount)) * 120, 400, 1500),
     start = performance.now();
   let shown = -1;
+  // Shows the count-up value, touching the DOM only when the whole number changes.
   const paint = v => {
     const n = Math.round(v);
     if (n !== shown && number) {
@@ -871,6 +874,7 @@ export function coinTally(tally, amount) {
     else land();
   };
   requestAnimationFrame(step);
+  // The count has landed: the final number, the gold / radiant look for big tiers, and the landing sound.
   function land() {
     paint(amount);
     if (tier >= 2) total.classList.add('fx-gold');

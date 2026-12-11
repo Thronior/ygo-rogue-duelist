@@ -17,6 +17,7 @@ from collections import Counter
 CEILING_MIN, CEILING_MAX, CEILING_BASE_SHARE, CEILING_SLOPE = 2.0, 8.0, 0.30, 1.0
 # Archetype features (set codes, archetype categories) share Amazoness's ceiling (user, 2026-11-13).
 ARCHETYPE_CEILING = 7.5
+# Tags only monsters have: a theme made only of them is measured against the Deck's monsters (theme_chances).
 MONSTER_TAGS = ('race:', 'attr:', 'level:', 'normal', 'spirit', 'union', 'flip')
 from pathlib import Path
 import json
@@ -80,6 +81,7 @@ def tag_partner(run):
 # relic). Code that rolls relics outside tag_campaign.scope (the encounter screen's guaranteed relics) sets the partner here.
 from contextlib import contextmanager
 
+# The teammate's profile while tag_campaign.scope runs (random_cards.team_allowed reads it); None outside Tag.
 TAG_PARTNER_PROFILE = None
 
 
@@ -327,6 +329,7 @@ HIGH_DEF_RELICS = (
     'patient_guardian',
     'cursed_defense_proficiency',
 )
+# relic key -> [(tags, BROAD/COMMON/NARROW)]: groups weighed besides its RULES entry.
 EXTRA_RULES = {
     **{key: [(('high_def',), NARROW)] for key in HIGH_DEF_RELICS},
     'ring_of_defense': [(('burn',), NARROW)],
@@ -341,6 +344,7 @@ EXTRA_RULES = {
 CHAOS_NAMES = frozenset(
     {'Chaos Sorcerer', 'Black Luster Soldier - Envoy of the Beginning', 'Chaos Emperor Dragon - Envoy of the End'}
 )
+# The 'guardian' tag (Guardian's Call, see above).
 GUARDIAN_NAMES = frozenset(
     {'Guardian Baou', 'Guardian Ceal', 'Guardian Elma', 'Guardian Grarl', "Guardian Kay'est", 'Guardian Tryce'}
 )
@@ -483,9 +487,10 @@ def details(keys, run):
 # NEUTRAL_CARD_CAP, so a themed deck does not make general removal and staples rare. Level and Normal tags are left out:
 # they cover a third of all cards and would only add noise.
 CARD_TAG_SKIP = ('level:', 'normal', 'continuous', 'wall', 'high_def', 'graveyard', 'gate_trio', 'guardian', 'chaos')
-NEUTRAL_CARD_CAP = 2.0
+NEUTRAL_CARD_CAP = 2.0  # see above: each boosted card counts at most this in the featureless cards' average
 DEAD_CARD = 0.4  # multiplier for a card/category/relic none of whose features is in the Deck
 CARD_BOOST_CAP = 10.0  # a single's multiplier never exceeds this (also caps the related-cards doubling)
+# Written by write_ceilings at build time; computed on first use when the file is missing.
 CARD_CEILINGS_FILE = Path(__file__).parent / 'data/card-tag-ceilings.json'
 try:
     _card_ceilings = {k: float(v) for k, v in json.loads(CARD_CEILINGS_FILE.read_text(encoding='utf8')).items()}
@@ -497,12 +502,13 @@ except (OSError, ValueError):
 # Dragon, Red-Eyes Black Metal Dragon and its Fusions (Black Skull Dragon, Meteor Black Dragon), which this card data
 # gives no Red-Eyes set code.
 RED_EYES = 0x3B
+# card id -> extra archetype set codes it weighs with.
 CARD_EXTRA_SETS = {
-    23171610: (100,),
-    74677422: (RED_EYES,),
-    64335804: (RED_EYES,),
-    11901678: (RED_EYES,),
-    90660762: (RED_EYES,),
+    23171610: (100,),  # Limiter Removal -> Harpie (set code 0x64)
+    74677422: (RED_EYES,),  # Red-Eyes B. Dragon
+    64335804: (RED_EYES,),  # Red-Eyes Black Metal Dragon
+    11901678: (RED_EYES,),  # Black Skull Dragon
+    90660762: (RED_EYES,),  # Meteor Black Dragon
 }
 _wtags = {}  # (card id, raw) -> tags (card_weight_tags cache)
 
@@ -577,6 +583,7 @@ def card_multipliers(cards, run, memo=None):
 
 
 def _card_multipliers_one(cards, run, memo=None):
+    """card_multipliers for one player's Deck; `memo` keeps the Deck's tag gains and each card's result for the restock."""
     global _card_ceilings, _mod_ceilings
     import campaign as g
 
@@ -743,6 +750,7 @@ ARCHETYPE_CATEGORIES = frozenset(
         'lv',
     }
 )
+# Written by write_ceilings at build time; computed on first use when the file is missing.
 CATEGORY_CEILINGS_FILE = Path(__file__).parent / 'data/category-ceilings.json'
 try:
     _category_ceilings = {k: float(v) for k, v in json.loads(CATEGORY_CEILINGS_FILE.read_text(encoding='utf8')).items()}

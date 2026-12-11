@@ -1,4 +1,8 @@
-"""Attach original set-printing rarity labels without changing pull pools or odds."""
+"""Attach original set-printing rarity labels without changing pull pools or odds.
+
+Called by tools/build_content.py (annotate), or run alone to relabel data/packs.json:
+python tools/update_pack_rarities.py
+"""
 
 from pathlib import Path
 import json, re
@@ -7,12 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def annotate(packs):
+    """Sets each pack's 'rarities' (card id -> its printed rarity labels), 'rare_display' (cards printed at any Rare
+    rarity) and 'rarity_source' from YGOJSON (or a saved checklist in temp/pack-<code>.json). Raises when a card
+    of a pack has no known rarity."""
     sets = json.loads((ROOT / 'dependencies/ygojson/sets.json').read_text(encoding='utf8'))
     raw = {c['id']: c for c in json.loads((ROOT / 'dependencies/ygojson/cards.json').read_text(encoding='utf8'))}
     cards = json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))
     byname = {c['name']: c['id'] for c in cards}
     aliases = json.loads((ROOT / 'data/card-aliases.json').read_text())
     valid = {c['id'] for c in cards}
+    # YGOJSON rarity -> the label shown in the game (short prints count as Common).
     labels = {
         'common': 'Common',
         'shortprint': 'Common',

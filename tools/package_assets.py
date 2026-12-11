@@ -10,6 +10,8 @@
 - EDOPro textures that no client file references are left out.
 
 Encoded images are cached in temp/build/packaged-assets, keyed by the source bytes.
+
+Used by tools/build_android.py (APK) and tools/build_pwa.py (webapp) through packaged_files().
 """
 
 from pathlib import Path
@@ -20,18 +22,22 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / 'temp/build/packaged-assets'
 VERSION = 'webp-1'  # bump to re-encode every image
 IMAGE_TYPES = {'.jpg', '.jpeg', '.png', '.gif'}
+# Replace an image only when WebP is at least 10% smaller; PNGs up to 128 px on their longer side stay lossless.
 MIN_SAVING = 0.10
 LOSSLESS_MAX = 128
 CARD_ID = re.compile(r'(?<![A-Za-z0-9_.])c?(\d{4,9})(?![0-9])')  # also matches c12345.lua
+# CARD_*/TOKEN_* names scripts use for card ids, and their definitions in card_counter_constants.lua.
 CARD_NAME = re.compile(r'\b(?:CARD|TOKEN)_\w+')
 CARD_CONSTANT = re.compile(r'^\s*((?:CARD|TOKEN)_\w+)\s*=\s*(\d+)', re.M)
 
 
 def _quality(relative):
+    """WebP quality: 85 for card pictures, 82 for everything else."""
     return 85 if relative.parts[:2] == ('assets', 'cards') else 82
 
 
 def _encode_image(data, suffix, quality):
+    """WebP bytes of an image; an animated GIF stays animated, transparency is kept."""
     from PIL import Image
 
     with Image.open(io.BytesIO(data)) as im:
@@ -76,6 +82,8 @@ def _encode_svg(data, quality):
 
 
 def _cached(job):
+    """(relative, WebP bytes or None) for one (source, relative) job, through the cache; None = keep the original
+    (encoding failed or saved less than MIN_SAVING). Runs in a worker process."""
     source, relative = job
     data = Path(source).read_bytes()
     suffix = Path(relative).suffix.lower()
@@ -97,6 +105,7 @@ def _cached(job):
 
 
 def shrinkable(relative):
+    """Whether a file is an image worth re-encoding: images under assets/ or textures/, and relic SVGs."""
     relative = Path(relative)
     if relative.parts[0] not in ('assets', 'textures'):
         return False
@@ -114,6 +123,7 @@ def shrink_images(files, workers=None):
 
 
 def _numbers(text):
+    """Every number of 4 to 9 digits in a text (possible card ids)."""
     return {int(n) for n in CARD_ID.findall(text)}
 
 

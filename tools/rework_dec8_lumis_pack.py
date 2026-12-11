@@ -28,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-LUMIS-AND-UMBRA'
+# Card names (as in the card data) that leave every slot of the pack.
 REMOVE = [
     # Weak or off-plan Fiends and filler
     'Castle of Dark Illusions',
@@ -77,6 +78,8 @@ REMOVE = [
     'Swords of Concealing Light',
     'Mass Driver',
 ]
+# Card names put in the common slot, then ADD_RARE in the rare slot (also shown as the pack's rares), each with that
+# rarity label.
 ADD_COMMON = [
     'Creature Swap',
     'Enemy Controller',
@@ -143,6 +146,8 @@ ADD_RARE = [
 
 
 def main():
+    """Applies REMOVE, ADD_COMMON and ADD_RARE to the pack in data/packs.json (a card moves between slots when needed)
+    and drops Ritual Weapon from a loadout's pack additions; writes only what changed."""
     by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))}
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))

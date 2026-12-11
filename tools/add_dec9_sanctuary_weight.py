@@ -14,11 +14,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+# The Sanctuary in the Sky card id; WEIGHT = drawn 3 times as often as a weight-1 card of the same slot.
 SANCTUARY = 56433456
 WEIGHT = 3
 
 
 def main():
+    """Sets the weight in every pack that holds the card, plus the two Millennium Puzzle packs filled at load."""
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
     changed = []

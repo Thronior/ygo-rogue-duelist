@@ -1,6 +1,8 @@
 // In-process Cloudflare stand-in for online tests: real hub and registry classes behind a controllable network.
 // A client's link can have latency, jitter, a silent cut (half-open sockets) or a hard close. Counts every "Worker
 // request" and every inbound hub message so tests can hold the request budget.
+// The Workers runtime allows `new Response(null, {status: 101, webSocket})` for a WebSocket upgrade; Node does not
+// (status must be 200-599), so 101 answers become a plain object the fake client reads.
 const RealResponse = globalThis.Response;
 globalThis.Response = new Proxy(RealResponse, {
   construct(target, args) {
@@ -13,6 +15,8 @@ globalThis.WebSocketRequestResponsePair ??= class {
     this.response = response;
   }
 };
+// Workers' WebSocketPair: {0: client end, 1: server end}. Frames the server sends before a FakeNet client socket is
+// attached (`fake`) wait in `held` and are delivered on attach.
 globalThis.WebSocketPair = function () {
   const server = new ServerSocket(),
     held = [];
@@ -31,7 +35,9 @@ globalThis.WebSocketPair = function () {
   server.client = client;
   return { 0: client, 1: server };
 };
+// Waits ms of real time (the harness uses real timers); also exported for the tests.
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// The hub's end of a socket: the attachment/tags API of a hibernatable Durable Object WebSocket. readyState 1 = open, 3 = closed.
 class ServerSocket {
   readyState = 1;
   attachment = null;
@@ -52,6 +58,8 @@ class ServerSocket {
     this.client.fake?.closedByServer(code, reason);
   }
 }
+// In-memory Durable Object storage. Values are structured-cloned like the real one; `writes` counts rows written
+// (put per key, setAlarm) so tests can hold the storage write budget.
 export class FakeStorage {
   data = new Map();
   writes = 0;
@@ -98,6 +106,8 @@ export class FakeStorage {
     await job({ put: (k, v) => this.put(k, v), delete: k => this.delete(k) });
   }
 }
+// The Durable Object `ctx`: storage, accepted hibernatable sockets with their tags, and the auto ping/pong timestamp
+// (set when a FakeNet client pings).
 export class FakeContext {
   sockets = [];
   storage = new FakeStorage();
@@ -118,6 +128,8 @@ export class FakeContext {
   }
   waitUntil() {}
 }
+// The network between test clients and hubs. Installs a global WebSocket whose connects call `upgrade`; each named
+// client has its own link {latency (round trip, ms), jitter (ms), up (false = packets silently vanish), sockets}.
 export class FakeNet {
   clients = new Map();
   requests = 0;
@@ -137,6 +149,7 @@ export class FakeNet {
     if (!c) this.clients.set(name, (c = { latency: 0, jitter: 0, up: true, sockets: new Set() }));
     return c;
   }
+  // One-way delay of a packet: half the round trip plus random jitter.
   delay(c) {
     return c.latency / 2 + Math.random() * c.jitter;
   }
@@ -158,6 +171,8 @@ export class FakeNet {
     for (const socket of [...c.sockets]) socket.fail();
   }
 }
+// Name of the client being built by asClient: sockets opened inside `job` belong to that client's link (otherwise the
+// name comes from a 'name.<x>' or 'id.<x>' WebSocket protocol, else 'client').
 let naming = null;
 export const asClient = (name, job) => {
   const previous = naming;
@@ -168,6 +183,8 @@ export const asClient = (name, job) => {
     naming = previous;
   }
 };
+// A browser-like WebSocket on the client side of a FakeNet link. readyState 0 connecting, 1 open, 2/3 closed. Every
+// connect counts as one Worker request; `tail` keeps the time of the last scheduled packet so packets stay in order.
 class ClientSocket {
   readyState = 0;
   onopen = null;
@@ -215,6 +232,7 @@ class ClientSocket {
       if (this.c.up && !this.dead) job();
     }, at - Date.now());
   }
+  // A frame from the hub; frames that arrive before onopen fired are kept in `early` and delivered right after it.
   fromServer(text) {
     this.later(() => {
       if (this.readyState !== 1) {
@@ -227,6 +245,8 @@ class ClientSocket {
   closedByServer(code, reason) {
     this.later(() => this.finish(code, reason));
   }
+  // "ping" is answered by the fake runtime (sets the server socket's pong time, like setWebSocketAutoResponse) without
+  // reaching the hub; anything else counts as an inbound hub message.
   send(text) {
     if (this.readyState !== 1) throw Error('Socket is not open.');
     if (text === 'ping') {
@@ -251,6 +271,7 @@ class ClientSocket {
       if (this.c.up && !this.dead) this.hub.webSocketClose(this.server, 1000, '');
     }
   }
+  // The transport broke: the hub sees close 1006 at once and so does the client (no delay, like a local network error).
   fail() {
     if (this.readyState === 3) return;
     this.readyState = 3;
@@ -261,6 +282,7 @@ class ClientSocket {
     }
     this.onclose?.({ code: 1006 });
   }
+  // The server closed the socket; only the client side still needs to hear it.
   finish(code, reason) {
     if (this.readyState === 3) return;
     this.readyState = 3;

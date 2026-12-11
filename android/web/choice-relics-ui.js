@@ -74,6 +74,7 @@ const TYPES = [
 ];
 // Card Picker type filter from card type bits: 1 is monster, 2 is spell, anything else is trap.
 const typeOf = c => (c.data.type & 1 ? 'monster' : c.data.type & 2 ? 'spell' : 'trap');
+// The Card Picker window: search box and type filter around the result grid from cardPickResults.
 export function cardPickMarkup(btn) {
   return `<div class="name-pick card-pick"><p>Choose any card in the game to add to your card pool.</p><div class="pick-tools"><input id="card-pick-search" type="search" placeholder="Search card name or text" autocomplete="off" value="${safe(cardPick.q)}"><div class="pick-chips" role="group" aria-label="Card type">${TYPES.map(([id, label]) => `<button type="button" class="${cardPick.type === id ? 'active' : ''}" data-do="card-pick-type" data-type="${id}">${label}</button>`).join('')}</div></div><div class="card-pick-results"></div><div class="pick-confirm">${btn('Choose a card', 'card-pick-confirm', 'disabled', 'primary')}</div></div>`;
 }
@@ -96,6 +97,7 @@ export function cardPickResults(content, { cardButton }) {
   return `${shown.length ? `<div class="cardgrid">${shown.map(c => cardButton(c.id, `data-do="card-pick-select" data-code="${c.id}"`, c.id === cardPick.selected)).join('')}</div>` : '<p class="pick-empty">No card matches.</p>'}${list.length > RESULTS ? `<p class="pick-more">Showing ${RESULTS} of ${list.length}. Type to narrow the list.</p>` : ''}`;
 }
 
+// The Name Changer window: archetype search around the list from namePickResults.
 export function namePickMarkup(btn) {
   return `<div class="name-pick"><p>Choose an archetype. Your monsters are also treated as it for the rest of the run.</p><div class="pick-tools"><input id="name-pick-search" type="search" placeholder="Search archetypes" autocomplete="off" value="${safe(namePick.q)}"></div><div class="name-pick-results"></div><div class="pick-confirm">${btn('Choose an archetype', 'name-pick-confirm', 'disabled', 'primary')}</div></div>`;
 }

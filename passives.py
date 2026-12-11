@@ -102,8 +102,11 @@ Duel.Recover=function(p,val,...) if p==0 then val=math.floor(val*{factor}) if va
         lines.append(
             '-- Coin toss: opponent starts\nDuel.SkipPhase(0,PHASE_DRAW,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(0,PHASE_STANDBY,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(0,PHASE_END,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(0,PHASE_MAIN1,RESET_PHASE+PHASE_END,1)\nDuel.SkipPhase(1,PHASE_BATTLE,RESET_PHASE+PHASE_END,1)'
         )
-    # The next two blocks report what happened as hint numbers: 1400000000+n and 1500000000+n are n of the opponent's cards
-    # destroyed by battle / otherwise, 1700000000+n your Tribute Summons, 1600000000+n cards banished.
+    # The next two blocks report what happened as hint numbers. First block: damage to player 0 sends 1100000000 (battle)
+    # or 1000000000 (effect) + the original code of the card that dealt it, then 1200000000 + the amount; each resolving
+    # chain link sends 1300000000 + its card's original code, and a finished chain plain 1300000000. Second block:
+    # 1400000000+n and 1500000000+n are n of the opponent's cards destroyed by battle / otherwise, 1700000000+n your
+    # Tribute Summons, 1600000000+n cards banished.
     if telemetry:
         lines.append(
             '\n-- Compact private telemetry, consumed by both clients instead of shown as hints.\ndo\n local d=Effect.GlobalEffect()\n d:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) d:SetCode(EVENT_DAMAGE)\n d:SetOperation(function(e,tp,eg,ep,ev,re,r,rp)\n  if ep~=0 then return end\n  local battle=e:GetCode()==EVENT_PRE_BATTLE_DAMAGE or (r&REASON_BATTLE)~=0\n  local c=re and re:GetHandler() or nil\n  if battle then\n   local a=Duel.GetAttacker() local t=Duel.GetAttackTarget()\n   c=(a and a:IsControler(1)) and a or t\n  end\n  Duel.Hint(HINT_MESSAGE,0,(battle and 1100000000 or 1000000000)+(c and c:GetOriginalCode() or 0))\n  Duel.Hint(HINT_MESSAGE,0,1200000000+ev)\n end)\n Duel.RegisterEffect(d,0)\n local bd=d:Clone() bd:SetCode(EVENT_PRE_BATTLE_DAMAGE) Duel.RegisterEffect(bd,0)\n local ch=Effect.GlobalEffect()\n ch:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) ch:SetCode(EVENT_CHAIN_SOLVING)\n ch:SetOperation(function(e,tp,eg,ep,ev)\n  local ce=Duel.GetChainInfo(ev,CHAININFO_TRIGGERING_EFFECT)\n  local c=ce and ce:GetHandler()\n  Duel.Hint(HINT_MESSAGE,0,1300000000+(c and c:GetOriginalCode() or 0))\n end)\n Duel.RegisterEffect(ch,0)\n local en=Effect.GlobalEffect()\n en:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) en:SetCode(EVENT_CHAIN_END)\n en:SetOperation(function() Duel.Hint(HINT_MESSAGE,0,1300000000) end)\n Duel.RegisterEffect(en,0)\nend\n'
@@ -351,6 +354,8 @@ Duel.RegisterEffect(e,0) end''')
             import mod_hooks
 
             lines.append(mod_hooks.relic_lua(key))
+        # Once per Duel, LP that reach 0 become `amount` instead. Hint 900000001 tells the client it happened (duel.js
+        # records a relic_used event, which campaign_expansion counts as the save).
         elif kind == 'phoenix':
             lines.append(f'''do local used=false local shield=Effect.GlobalEffect()
 shield:SetType(EFFECT_TYPE_FIELD) shield:SetCode(EFFECT_CANNOT_LOSE_LP) shield:SetProperty(EFFECT_FLAG_PLAYER_TARGET) shield:SetTargetRange(1,0) shield:SetCondition(function() return not used end) Duel.RegisterEffect(shield,0)

@@ -4,6 +4,7 @@ import { wallMs } from './duel-motion.js';
 // Track public locations only; target frames must never expose hidden card identities.
 // Position key of a card: controller (0 = local side), location and sequence.
 const address = c => c && { controller: c.controller, location: c.location, sequence: c.sequence };
+// Whether b is at a's position (see address).
 const same = (a, b) => !!b && a.controller === b.controller && a.location === b.location && a.sequence === b.sequence;
 // Keeps e.effectTargets up to date from the duel messages (m, with M the message type constants): cards that became
 // targets or were selected, tagged with the chain link; dropped when the link resolves, the card moves or the phase ends.
@@ -44,6 +45,7 @@ export function decorateEffectTargets(root, targets = []) {
 // Controller 0 is always the local side: Tag flips seats before a prompt reaches the client.
 // Places the opponent must not learn details about, and shared (public) places; L is the location constants.
 const privatePlace = (c, L) => ({ [L.DECK]: 'Deck', [L.HAND]: 'Hand', [L.EXTRA]: 'Extra' })[c.location];
+// Field, GY or Banished; an Xyz material (the LOCATION_OVERLAY bit) reads as "Material".
 const sharedPlace = (c, L) =>
   c.location & L.OVERLAY
     ? 'Material'
@@ -59,6 +61,7 @@ export function cardPlace(c, L) {
 const compatibility = () => document.documentElement.classList.contains('compatibility-mode');
 // One running animation per element, so a new pulse replaces the old one instead of stacking.
 const feedbackAnimations = new WeakMap();
+// Starts el.animate(frames, options), cancelling this element's previous one.
 function feedbackAnimation(el, frames, options) {
   feedbackAnimations.get(el)?.cancel();
   const a = el.animate(frames, options);

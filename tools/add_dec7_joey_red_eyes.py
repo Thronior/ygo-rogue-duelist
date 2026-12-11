@@ -19,11 +19,14 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-JOEY-WHEELER'
 SUMMONED_SKULL, METEOR_DRAGON = 70781052, 64271667
 BLACK_SKULL_DRAGON, METEOR_BLACK_DRAGON = 11901678, 90660762
+# Pack pool ('common' or 'rare' list of the pack in data/packs.json) -> card ids added to it.
 ADD = {'common': (METEOR_DRAGON,), 'rare': (SUMMONED_SKULL, BLACK_SKULL_DRAGON, METEOR_BLACK_DRAGON)}
+# Card id -> rarity weight inside its slot (card_rarity.choose; 2 = drawn twice as often as a weight-1 card).
 WEIGHTS = {SUMMONED_SKULL: 2}
 
 
 def main():
+    """Adds the cards with their rarity labels (Rares also to rare_display) and sets the weights in data/packs.json."""
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
     pack = next(p for p in packs if p['id'] == PACK)

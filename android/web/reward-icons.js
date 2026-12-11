@@ -1,6 +1,7 @@
 // Used by encounter-reveal.js and tag-ui.js.
 // The icon beside a shop boost: its Type or Attribute, or the effect it is about.
 import { TYPES } from './card-genres.js';
+// Icon paths: the game's pixel icons, Yugipedia's genre icons, and a monster Type's icon.
 const pixel = name => `assets/icons/pixel/${name}.png`,
   genre = name => `assets/icons/yugipedia/genres-${name}.png`,
   type = name => `assets/icons/yugipedia/${TYPES[name]}`;

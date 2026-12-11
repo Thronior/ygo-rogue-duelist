@@ -91,6 +91,7 @@ function counts(run, card, id) {
       if (selected.has(i)) inDeck.push(i);
     }
   });
+  // Copies of the very card (same id) sort before other printings of the same name.
   const exact = i => (Number(run.pool[i]) === Number(id) ? 0 : 1);
   owned.sort((a, b) => exact(a) - exact(b) || a - b);
   return { owned, inDeck, spare: owned.filter(i => !selected.has(i)) };
@@ -114,6 +115,7 @@ function tile(id, { card, image, deck }) {
 
 // Markup of both groups, or a short message when the card has no relations.
 export function relatedMarkup(groups, opts) {
+  // One group: a heading with its count and the card tiles.
   const section = (title, ids) =>
     `<h4>${title} <span class="related-total">${ids.length}</span></h4>${ids.length ? `<div class="related-grid">${ids.map(id => tile(id, opts)).join('')}</div>` : '<p class="muted">None</p>'}`;
   if (!relatedCount(groups))
@@ -127,6 +129,7 @@ export function relatedMarkup(groups, opts) {
 export function mountRelated(panel, id, opts) {
   const index = relatedIndex(opts.cards, opts.archetypes),
     groups = relatedCards(index, id);
+  // Redraws the panel, keeping its scroll position (deck changes call it through panel.relatedState).
   const draw = () => {
     if (!panel.isConnected) return;
     const scroll = panel.scrollTop;

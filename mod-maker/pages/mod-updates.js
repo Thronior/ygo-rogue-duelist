@@ -17,6 +17,7 @@ const manifest = () => project.files['mod.json'] || {};
 // localStorage key: {<mod id>: the address the release ZIP will be uploaded to}, kept between visits (not part of the
 // mod). The name must stay so authors keep their addresses.
 const ZIP_KEY = 'ygo-mod-maker-update-zip';
+// The saved {mod id: ZIP address} map ({} when missing or unreadable).
 const zipAddresses = () => {
   try {
     return JSON.parse(localStorage.getItem(ZIP_KEY) || '{}') || {};

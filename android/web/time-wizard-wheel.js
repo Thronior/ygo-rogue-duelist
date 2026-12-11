@@ -1,7 +1,10 @@
 // Time Wizard's coin toss as its roulette: a yellow arrow spins and stops on a tower (heads) or a skull (tails).
 // Presentation only: the engine already tossed the coin; the arrow just stops somewhere in that result's half of the wheel.
+// Imported by mobile.js (the spin cue, the Heads/Tails call buttons) and duel-presentation.js (wheelMarkup).
+// Time Wizard's card id.
 export const TIME_WIZARD = 71625222;
 const ART = 'assets/time-wizard/';
+// The icon, label and name of a coin result (tower = heads, skull = tails).
 export const coinFace = heads =>
   heads
     ? { icon: ART + 'tower.webp', label: 'HEADS', name: 'Tower' }
@@ -28,6 +31,7 @@ export function landingAngle(heads, random = Math.random) {
   }
   return ((spans[0][0] % 360) + 360) % 360;
 }
+// The wheel segment under an angle in degrees (any angle, wrapped to 0-360).
 export const segmentAt = angle => {
   const a = ((angle % 360) + 360) % 360;
   return WHEEL_SEGMENTS.find(s => (a >= s.from && a < s.to) || (a - 360 >= s.from && a - 360 < s.to));
@@ -36,6 +40,7 @@ export const segmentAt = angle => {
 // Heads/Tails are option strings 60/61; anything else is not a coin call.
 export const isCoinCall = labels => labels.length === 2 && labels.every(l => /^(heads|tails)$/i.test(String(l).trim()));
 
+// Adds the wheel's CSS to the page once (<style id="time-wizard-wheel-styles">).
 function ensureStyles() {
   if (document.getElementById('time-wizard-wheel-styles')) return;
   const style = document.createElement('style');
@@ -65,6 +70,7 @@ function ensureStyles() {
 }
 
 const arrowSvg = `<svg viewBox="-14 -100 28 110" aria-hidden="true"><path d="M-4.2 9V-66H-12L0-91L12-66H4.2V9Z" fill="#ece46c" stroke="#6d5a10" stroke-width="1.6" stroke-linejoin="round"/><path d="M-2.6-69L0-86L2.6-69Z" fill="#fffbd0" opacity=".7"/><circle r="7.4" fill="#c63a20" stroke="#5e1408" stroke-width="1.3"/><circle cx="-2" cy="-2.2" r="2" fill="#f19a7a" opacity=".8"/></svg>`;
+// The legend under the wheel: each result's icon and label.
 const legendMarkup = () =>
   `<div class="tw-legend">${[true, false]
     .map(h => {
@@ -72,6 +78,7 @@ const legendMarkup = () =>
       return `<span data-heads="${h}"><img class="tw-icon" src="${f.icon}" alt="${f.name}">${f.label}</span>`;
     })
     .join('')}</div>`;
+// The wheel with its arrow at `angle` degrees (CSS variable --angle) and the legend.
 export function wheelMarkup(angle = 40) {
   ensureStyles();
   return `<div class="tw-toss"><div class="tw-wheel" aria-hidden="true"><img class="tw-wheel-art" src="${ART}wheel.webp" alt="" decoding="async"><span class="tw-arrow" style="--angle:${angle}deg">${arrowSvg}</span></div>${legendMarkup()}</div>`;

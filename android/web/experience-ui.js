@@ -197,6 +197,7 @@ export function curseStacks(keys) {
   for (const key of keys || []) counts.set(key, (counts.get(key) || 0) + 1);
   return [...counts].map(([key, count]) => ({ key, count }));
 }
+// "×N" on a curse taken more than once.
 export const curseCountBadge = count => (count > 1 ? `<span class="relic-count curse-count">×${count}</span>` : '');
 // Body of the curse-info dialog; the ×N line only appears for stacked curses.
 export const curseInfoMarkup = (content, key, level, count = 1) =>

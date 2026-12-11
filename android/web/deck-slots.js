@@ -65,6 +65,7 @@ export function withSlot(run, n, pairs) {
 
 // The window. `action(label, name, attrs)` makes a button for the host UI; `lookup(id)` gives a card, `image(id)` its art.
 export function deckSlotsMarkup({ run, pool, selected, lookup, image, action }) {
+  // Fusion Monsters (type bit 0x40) go in the Extra Deck.
   const isExtra = id => !!(lookup(id)?.data?.type & 64);
   const rows = deckSlots(run).map((slot, n) => {
     if (!slot)

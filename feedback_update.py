@@ -83,6 +83,7 @@ def ritual_curse_block(deck, challenge_level=0):
         return set()
     import campaign
 
+    # EDOPro type bits: TYPE_SPELL 0x2 + TYPE_RITUAL 0x80 = a Ritual Spell.
     ritual_spell = lambda cid: campaign.BY_ID.get(cid, {}).get('data', {}).get('type', 0) & 0x82 == 0x82
     return {'no_specials'} if any(ritual_spell(cid) for cid in deck) else set()
 
@@ -103,6 +104,8 @@ CLASHES = {
 
 
 def draw_curses(rng, count, challenge_level=0, existing=(), distinct=False, excluded=()):
+    """Up to `count` random curse keys besides `existing`: never excluded, mod-removed or clashing ones, no second
+    copy of a non-stackable curse (distinct: no repeats at all); rare curses are weighted RARE_CURSE_WEIGHT."""
     from content import CURSES
 
     # Curses a mod removes are never drawn (mod_hooks.REMOVED_CURSES); mod curses are in CURSES like the game's.

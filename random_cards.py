@@ -272,9 +272,9 @@ def client_cards():
 # 2v2 Draft rooms (2026-11-26): seats 2 and 3 use the upper halves of seat 0's and seat 1's blocks (draft_first), so
 # ids stay below 201,000,000 and seats 0 and 1 keep their numbers; each seat holds DRAFT_MAX boosters.
 DRAFT_FIRST = 199_000_000
-DRAFT_SEAT = 1_000_000
-DRAFT_HALF = 500_000
-DRAFT_BLOCK = 1_000
+DRAFT_SEAT = 1_000_000  # id span of seat 0 and of seat 1
+DRAFT_HALF = 500_000  # seats 2 and 3 start this far into seat 0's and seat 1's span
+DRAFT_BLOCK = 1_000  # ids per booster
 DRAFT_MAX = DRAFT_HALF // DRAFT_BLOCK
 
 

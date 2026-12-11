@@ -26,9 +26,9 @@ export const JSON_FILES = [
   'cpu.json'
 ];
 JSON_FILES.push('randomizer.json'); // the card randomizer (randomizer-editor.js), 2026-12-09
-JSON_FILES.push('modes.json');
+JSON_FILES.push('modes.json'); // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
 JSON_FILES.push('shop.json'); // the shop: items, prices and looks (pages/shop.js), 2026-12-10
-JSON_FILES.push('starter-decks.json'); // the shop's Starter and Structure Decks (pages/starter-decks.js), 2026-12-09   // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
+JSON_FILES.push('starter-decks.json'); // the shop's Starter and Structure Decks (pages/starter-decks.js), 2026-12-09
 // Looks & sound (pages/cosmetics.js), deck rules (deck-shop-editor.js) and duel feats (pages/events-plus.js): without
 // these an imported mod kept them as untouched files and their pages showed nothing.
 JSON_FILES.push('sleeves.json', 'music.json', 'lines.json', 'looks.json', 'deck-rules.json', 'feats.json');
@@ -42,6 +42,7 @@ export const modLanguages = () =>
     .map(p => /^i18n\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(p)?.[1])
     .filter(c => c && !LANGUAGES.includes(c) && project.files[`i18n/${c}.json`]?.language)
     .sort();
+// Every language this mod can have texts for.
 export const allLanguages = () => [...LANGUAGES, ...modLanguages()];
 
 // The mod being edited (shared by every page; saved by save()).
@@ -71,6 +72,7 @@ const db = () =>
     r.onerror = () => reject(r.error);
   });
 let saveTimer = null;
+// Told how each save went (set by onSaved).
 let savedHook = () => {};
 // fn('saving' | 'saved' | 'error', error): the header's "Saved" line.
 export function onSaved(fn) {
@@ -303,6 +305,8 @@ export function followKey(old, next, { skip = null } = {}) {
     if (x.endsWith(':' + old)) return x.slice(0, -old.length) + next;
     return x;
   };
+  // Swaps old in every string value and object key under v (not under `skip`, not in TEXT_KEYS texts); n counts
+  // the changes.
   const walk = v => {
     if (v === skip) return;
     if (Array.isArray(v)) {
@@ -534,6 +538,7 @@ export function check(game) {
       ...(game.cards || []).map(c => String(c[1])),
       ...((project.files['cards/cards.json'] || {}).add || []).map(c => String(c.name || ''))
     ]);
+    // Finds every "cards" list of names (signature cards) under v and reports the names no card has.
     const walk = (v, where) => {
       if (Array.isArray(v)) v.forEach(x => walk(x, where));
       else if (v && typeof v === 'object')
@@ -574,6 +579,7 @@ export function check(game) {
   // An effect with no "when" block is always active (mod_relic_blocks.normalize), like "While you own this relic".
   // Block keys that cannot be used in an always-active effect.
   const LIMITS = ['once_per_turn', 'once_per_duel', 'chance'];
+  // Errors for an always-active block effect that uses an action or a limit it cannot have.
   const alwaysCheck = (who, e) => {
     if (e.when?.k && e.when.k !== 'always') return;
     const bad = (e.do || []).find(b => !game.relicBlocks.always.includes(b.k));

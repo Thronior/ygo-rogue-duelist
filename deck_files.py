@@ -8,6 +8,7 @@ import json
 from collections import Counter
 
 ROOT = Path(__file__).parent / 'data/decks'
+# Card lists by file: path -> (file mtime, {card id: card}); see _era_cards.
 _ERA_CARDS = {}
 
 

@@ -1,9 +1,17 @@
+// Web build only (tools/build_pwa.py copies it next to mobile.js and loads it as a module after the game): the
+// "Download the app" window (app downloads, offline download, save backup export/import, update restart), the
+// main-menu "Update ready" button, and the one-time offline and Brave warnings. It talks to the offline service
+// worker (pwa-sw.js, or bundle-sw.js in the itch.io build) with postMessage: it sends OFFLINE_STATUS, DOWNLOAD_OFFLINE
+// and SKIP_WAITING and listens for CACHE_PROGRESS, CACHE_READY, CACHE_ERROR and UPDATE_BLOCKED.
+// The buttons that open the window (#web-app-options, [data-web-install], .web-install-menu) are added to mobile.js
+// by build_pwa.py; pwa.css styles the ids and classes made here.
 import { webStorage, validateSave, storageError } from './pwa-storage.js';
 let registration,
   status = 'Online play available. Download game files for offline play.',
   restarting = false,
   storageFull = false,
   observer;
+// The itch.io build (bundle-boot.js sets the flag): its worker always runs and serves the artwork bundles.
 const bundled = () => document.documentElement.dataset.bundledArtwork === 'true';
 // Ask the browser to keep this site's storage, so a save is not cleared to free space (Max, Discord 2026-11-09:
 // saves vanished after a few days in Brave). Chrome and Edge grant it to installed or often used sites; it is a no-op
@@ -15,6 +23,7 @@ navigator.storage
 const panel = document.createElement('dialog');
 panel.id = 'web-app-settings';
 // Desktop apps (Windows, and Linux since v0.2.42) hide their own downloads: they update themselves.
+// (game.shadowrun.invalid is the address the Windows launcher's WebView2 serves the game files from.)
 const desktopApp = !!window.ShadowDesktop || location.origin === 'https://game.shadowrun.invalid';
 panel.innerHTML = `<h2>Download the app</h2><p class="web-downloads"><a class="web-android-download" href="https://github.com/Thronior/ygo-rogue-duelist/releases/latest/download/YGO-Rogue-Android.apk" target="_blank" rel="noopener noreferrer">Download for Android (APK)</a>${desktopApp ? '' : '<a class="web-android-download" href="https://github.com/Thronior/ygo-rogue-duelist/releases/latest/download/YGO-Rogue-Windows-Setup.exe" rel="noopener noreferrer">Download for Windows</a><a class="web-android-download" href="https://github.com/Thronior/ygo-rogue-duelist/releases/latest/download/YGO-Rogue-Linux-x86_64.tar.gz" rel="noopener noreferrer">Download for Linux</a>'}</p>${desktopApp ? '' : '<p class="web-windows-note">The Windows download is large (about 240 MB) and appears in your browser’s downloads list. If the browser says the file isn’t commonly downloaded, choose Keep. If Windows warns when you open it, choose More info, then Run anyway.</p><p class="web-windows-note">Linux (64-bit): extract the download and open ygo-rogue-duelist. The first start downloads the game (about 240 MB). It needs WebKitGTK 4.1, adds itself to your app menu and updates itself.</p>'}<p>On iPhone: open this page in Safari, tap Share, then Add to Home Screen and enable Open as Web App.</p><p id="web-status" role="status"></p><progress id="web-progress" hidden></progress><div class="web-actions"><button id="web-restart" hidden>Restart to update</button><button id="web-offline">Download / update offline game</button><button id="web-export">Export save backup</button><button id="web-import">Import save backup</button><button id="web-close">Close</button></div><input id="web-file" type="file" accept=".json,application/json" hidden><p>Keep a backup before clearing browser data or moving devices. Multiplayer needs an internet connection. Updates download in the background and apply when you restart the game.</p>`;
 document.body.append(panel);
@@ -110,6 +119,7 @@ navigator.serviceWorker?.addEventListener('controllerchange', () => {
   if (restarting) location.reload();
 });
 const watched = new WeakSet();
+// Follows an installing worker and reports when it is installed (an update waits, or offline play is ready) or failed.
 function watch(worker) {
   if (!worker || watched.has(worker)) return;
   watched.add(worker);
@@ -130,6 +140,7 @@ function watch(worker) {
   worker.addEventListener('statechange', changed);
   changed();
 }
+// Adopts the service worker registration this page works with (once).
 function use(reg) {
   if (!reg || registration === reg) return reg;
   registration = reg;
@@ -137,6 +148,7 @@ function use(reg) {
   recoverFromBootFailure();
   return reg;
 }
+// Shows the offline/update status when the page opens.
 async function describe() {
   if (registration?.waiting) return updateReady();
   if (registration?.installing) return watch(registration.installing);
@@ -154,6 +166,8 @@ async function describe() {
         : 'Some offline files are missing. Download again to finish.'
     );
 }
+// The "Download / update offline game" button: checks free storage, registers the worker and asks it to download
+// the game files. Throws a message for the player when it can't start.
 async function offline() {
   if (!('serviceWorker' in navigator) || !isSecureContext) throw Error('Offline play needs HTTPS or localhost.');
   report('Downloading game files. Keep this window open…');
@@ -252,6 +266,7 @@ navigator.serviceWorker?.addEventListener('message', ({ data }) => {
       button.textContent = 'Close other game tabs, then tap again';
   }
 });
+// Export and import use the same YGO-Rogue-save-backup.json format as pwa-storage.js exportSave.
 panel.querySelector('#web-export').onclick = async () => {
   try {
     const text = await webStorage.load();
@@ -305,6 +320,7 @@ document.addEventListener(
   'game-startup-ready',
   ({ detail }) => {
     if (!detail?.newDevice || !('serviceWorker' in navigator) || !isSecureContext) return;
+    // localStorage flags 'ygo-offline-offer-seen' and 'ygo-brave-warning-seen' (below): '1' once shown; keep the names.
     const key = 'ygo-offline-offer-seen';
     try {
       if (localStorage.getItem(key)) return;

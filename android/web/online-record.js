@@ -73,6 +73,7 @@ export function roomResults(draft, result) {
     out.push({ mode, key: `${mode}:${r.code}:${r.game}:end:${r.seed || 0}`, won: r.winner === team });
   return out;
 }
+// Counts a Draft or Ultimate Collector room's finished games (draft: true for Draft).
 export const noteRoomResults = (draft, result) => noteOnlineResults(roomResults(draft, result));
 // A Tag duel (tag-session.js): winner is the engine player. Against the CPU player 0 is the team; in the final duel
 // between the partners the engine player is the seat.

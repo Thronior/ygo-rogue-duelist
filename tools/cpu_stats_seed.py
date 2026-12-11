@@ -1,7 +1,10 @@
 """CPU Stats seed (user, 2026-11-24): prints every CPU deck the game deals today, by opponent and tier, so
 tools/cpu_stats_seed.mjs can tell from a replay's CPU deck which opponent and tier it was. Tier 0 is the opening
 starter deck (one tutorial deck per opening opponent), 1-3 the run tiers, 4 the loop decks (Tier 4 and Ultimate
-Collectors). Also prints the starting relic of every playable character and loadout. Output: JSON on stdout."""
+Collectors). Also prints the starting relic of every playable character and loadout. Output: JSON on stdout.
+
+Output shape: {"decks": [{opponent, tier, main, extra}] (card ids sorted), "startingRelics": {relic: [character ids]}}.
+"""
 
 import json, sys
 from pathlib import Path
@@ -15,6 +18,7 @@ decks = []
 
 
 def add(opponent, tier, record):
+    """Records one CPU deck (card ids sorted, so a replay's deck matches whatever its order)."""
     decks.append(dict(opponent=opponent, tier=tier, main=sorted(record['main']), extra=sorted(record.get('extra', []))))
 
 
@@ -23,6 +27,7 @@ for opponent, variant in content.TUTORIAL_OPPONENTS.items():
     add(opponent, 0, dict(main=read('tutorial-' + str(n + 1), encounters.TUTORIALS[n])['main'], extra=[]))
 ids = sorted(set(content.GAME_DECKS) | set(content.TIER_EXCLUSIVE_OPPONENTS) | set(content.UC_OPPONENTS))
 for opponent in ids:
+    # Tier -> (round, loop) at which content.opponent_record deals that tier's deck.
     for tier, (round_index, loop) in {1: (1, 0), 2: (3, 0), 3: (6, 0), 4: (1, 1)}.items():
         try:
             add(opponent, tier, content.opponent_record(round_index, opponent, loop))

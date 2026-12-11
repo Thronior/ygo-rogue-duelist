@@ -5,6 +5,7 @@ import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 import { bufferedEffects } from './audio-balance.js';
 // The ids the picker offers; registerModEmotes appends mod ids. The emoji ids travel in room messages, so they stay.
 export const EMOTES = ['❤️', '😜', '🍆'];
+// True for one of the three built-in emoji emotes.
 export const validEmote = emoji => EMOTES.includes(emoji);
 // Mod emotes (events.json "emotes", mod-events.js, 2026-12-07): a short text or a picture, with an optional sound. They join
 // the picker after the three emoji; online partners have the same mods (rooms pair only equal mod sets), so the id travels.
@@ -35,6 +36,7 @@ function fillEmote(el, id) {
     el.classList.add('duel-speech');
   }
 }
+// A mod emote's text, or the id itself (the emoji).
 const emoteLabel = id => MOD_EMOTES.get(id)?.text || id;
 // picker: the open emote picker element; bubbles: key (own: true/false, "friendly" for an ally, "speech-..." for
 // mod speech) -> the one bubble shown for that seat.
@@ -178,6 +180,7 @@ globalThis.document?.addEventListener('visibilitychange', () => {
   if (document.hidden) clearDuelEmotes();
 });
 
+// soundVolume: set by mobile.js (setEmoteVolumeReader); emoteAudio: created on first use (unlockEmoteSound).
 let soundVolume = () => 0,
   emoteAudio = null;
 const emotePaths = {
@@ -194,6 +197,7 @@ function unlockEmoteSound() {
   if (!emoteAudio) emoteAudio = bufferedEffects(emotePaths, () => soundVolume());
   emoteAudio.unlock();
 }
+// Plays an emote's sound, stopping the previous one; the heart plays at 1.5x speed (higher pitch).
 function playEmoteSound(emoji) {
   if (!soundVolume() || document.hidden) return;
   unlockEmoteSound();

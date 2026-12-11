@@ -194,6 +194,7 @@ export class CPUViewer {
     return add + this.ownDeckTileList(list);
   }
   ownDeckTileList(list) {
+    // The deck's picture when it has no character: its first monster, else its first card.
     const monster = deck =>
       deck.main.find(i => this.content.cards.find(c => c.id === i)?.data?.type & 1) ?? deck.main[0];
     return list
@@ -365,6 +366,7 @@ export class CPUViewer {
     clearTimeout(this.timer);
     const token = (this.scheduled = (this.scheduled || 0) + 1);
     if (!this.canContinue()) return;
+    // Runs one step after the delay, unless a newer schedule() or a pause came first.
     const go = () => {
       if (token !== this.scheduled || !this.canContinue()) return;
       this.timer = setTimeout(
@@ -497,6 +499,7 @@ export class CPUViewer {
         )
         .join('')}</div>`
     );
+    // A player's hand: inspectable card faces while hands are revealed, otherwise disabled card backs.
     const hand = p =>
       s.players[p].hand
         .filter(Boolean)

@@ -30,7 +30,9 @@ export function cleanChat(value, max = CHAT_MAX) {
     .trim();
   return Array.from(text).slice(0, max).join('').trim();
 }
+// A player name cleaned like a chat line, cut to CHAT_NAME_MAX characters.
 export const cleanName = value => cleanChat(value, CHAT_NAME_MAX);
+// True for a chat message id: 1-24 letters, digits, '_' or '-'.
 export const validChatId = id => typeof id === 'string' && ID.test(id);
 // Spectator chat (user, 2026-12-08). A room hub numbers its spectators 1..WATCH_MAX (multiplayer/cloudflare/hub.mjs)
 // and sends a spectator's line with `watch: number` instead of `seat`. Inside the chat a spectator is the sender
@@ -38,9 +40,11 @@ export const validChatId = id => typeof id === 'string' && ID.test(id);
 export const SPECTATOR_SEAT = 100,
   WATCH_MAX = 8;
 export const spectatorSeat = n => (Number.isInteger(n) && n >= 1 && n <= WATCH_MAX ? SPECTATOR_SEAT + n : null);
+// True for a spectator sender (SPECTATOR_SEAT + 1 .. SPECTATOR_SEAT + WATCH_MAX).
 export const isSpectatorSeat = seat =>
   Number.isInteger(seat) && seat > SPECTATOR_SEAT && seat <= SPECTATOR_SEAT + WATCH_MAX;
 export const spectatorNumber = seat => (isSpectatorSeat(seat) ? seat - SPECTATOR_SEAT : null);
+// A valid chat sender: a player seat 0-3 or a spectator sender.
 export const validSender = seat => (Number.isInteger(seat) && seat >= 0 && seat <= 3) || isSpectatorSeat(seat);
 // The sender of a line from a room hub: a player's seat, or a spectator (never both). The hub sets these from the
 // socket; anything else is no sender at all.

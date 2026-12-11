@@ -1,7 +1,13 @@
 """Build the installable web edition without changing native Android/desktop files.
 
-Usage: python tools/build_pwa.py --output <directory>
+Usage: python tools/build_pwa.py --output <directory> [--bundle-artwork]
 Run tools/build_android.py --sync-only first when campaign/assets have changed.
+
+Copies the shipped files of android/web (mobile_bundle + package_assets) to an empty folder, splits the card scripts,
+patches engine.js and mobile.js for the web (the snippets patch_engine/patch_mobile search for must stay in those
+files), adds the tools/pwa files, icons, manifest and headers, writes the offline service worker as sw.js, then
+<directory>.zip and <directory>-build.json. --bundle-artwork makes the itch.io build: pictures packed into a few
+bundles and patch notes into one file, to stay under itch.io's 1,000-file limit.
 """
 
 from pathlib import Path
@@ -99,6 +105,7 @@ def patch_mobile(text):
 
 
 def build(root, out, templates, bundle_artwork=False):
+    """Builds the web edition of `root` into the empty folder `out`; `templates` is tools/pwa."""
     sys.path.insert(0, str(root / 'tools'))
     from mobile_bundle import web_files
     from package_assets import packaged_files, EXTRA_DIR
@@ -119,6 +126,7 @@ def build(root, out, templates, bundle_artwork=False):
             target.write_bytes(source)
         else:
             shutil.copy2(source, target)
+    # Card scripts in JSON files of at most 8 MB each (patch_engine makes engine.js fetch them all).
     chunks = []
     chunk = {}
     size = 0
@@ -256,6 +264,7 @@ def build(root, out, templates, bundle_artwork=False):
     if bundle_artwork:
         boot = out / 'bundle-boot.js'
         boot.write_text(boot.read_text(encoding='utf8').replace('__BUNDLE_VERSION__', version), encoding='utf8')
+    # The worker gets this build's version, file list, file hashes and artwork index in place of its placeholders.
     sw = (
         worker.read_text(encoding='utf8')
         .replace('__VERSION__', json.dumps(version))

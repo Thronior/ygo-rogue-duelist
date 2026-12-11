@@ -68,11 +68,13 @@ const loadScripts = once(() => fetch('scripts.json').then(r => r.json()));
 // value can't be read. engineErrorText names what the core was doing instead (coreStep below). A core that threw or
 // trapped may be left half-way through a call, so dropSharedCore lets the next duel start on a fresh instance.
 let corePromise = null;
+// One WebAssembly core shared by every duel; a failed start is not kept, so the next duel tries again.
 const sharedCore = () =>
   (corePromise ??= createCore({ sync: true }).catch(error => {
     corePromise = null;
     throw error;
   }));
+// Forgets the shared core so the next duel starts on a fresh instance (mobile.js calls it after a core trap).
 export function dropSharedCore() {
   corePromise = null;
 }
@@ -412,6 +414,7 @@ export class DuelEngine {
     if (!m) return [];
     let out = [];
     const add = (label, response, code) => out.push({ label, response, code });
+    // One entry per card of an idle or battle list; Activate entries add the effect's description.
     const addlist = (arr, label, type, action) =>
       arr.forEach((c, index) =>
         add(
@@ -528,6 +531,7 @@ export class DuelEngine {
     const choices = this.choices(m),
       p = m.player;
     const atk = c => this.data[c.code]?.attack || 0;
+    // Cards with their index, highest ATK first.
     const ranked = arr => arr.map((c, i) => ({ c, i })).sort((a, b) => atk(b.c) - atk(a.c));
     switch (m.type) {
       case M.SELECT_IDLECMD: {
@@ -611,6 +615,7 @@ export class DuelEngine {
     if (new Set(indices).size !== indices.length || indices.some(i => i < 0 || i >= m.selects.length)) return false;
     const chosen = [...(m.selects_must || []), ...indices.map(i => m.selects[i])];
     if (!chosen.length) return false;
+    // The one or two values a card can count as (the low and high 16 bits of `amount`).
     const options = c => [c.amount & 65535, ...(c.amount >>> 16 ? [c.amount >>> 16] : [])];
     if (m.select_max) {
       const low = chosen.map(c => Math.min(...options(c))),
@@ -629,6 +634,7 @@ export class DuelEngine {
   sumSelection(m, avoid = () => false) {
     let result = null,
       nodes = 0;
+    // Tries each card in, then out, in list order; stops at the first valid set or after 200000 nodes.
     const walk = (i, indices) => {
       if (result || ++nodes > 200000) return;
       if (this.sumValid(m, indices)) {

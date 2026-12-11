@@ -14,6 +14,7 @@ import json, runpy, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Reuses add_nov23_toon_cards.py's main() (card data, translations and art); run_name keeps its own __main__ from running.
 toon = runpy.run_path(str(ROOT / 'tools/add_nov23_toon_cards.py'), run_name='plants')
 LONEFIRE, GIGAPLANT, TYTANNIAL, LION, CEPHALOTUS = 48686504, 53257892, 11819616, 20546916, 82116191
 DANDYLION, ROSE_WITCH, BOTANICAL_GIRL, WORLD_TREE, PLANT_FOOD_CHAIN = 15341821, 23087070, 84824601, 5973663, 54451023
@@ -29,11 +30,13 @@ IDS = (
     WORLD_TREE,
     PLANT_FOOD_CHAIN,
 )
+# Cards that go in a pack's rare slot (the rest are Common); PACKS: pack id -> the cards it gets.
 RARE = {LONEFIRE, GIGAPLANT, TYTANNIAL, WORLD_TREE}
 PACKS = {'CUSTOM-SAVAGE-WILDS': IDS, 'DRAFT-WEEVIL-UNDERWOOD': (GIGAPLANT, DANDYLION)}
 
 
 def add_to_packs():
+    """Adds the cards to their packs in data/packs.json, with a Rare or Common label."""
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
     for pack in packs:

@@ -47,6 +47,7 @@ export function cleanOptions(list) {
   }
   return out;
 }
+// Clamps v into the option's min..max (either may be missing).
 const fitNumber = (o, v) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v));
 
 // Whether a value fits an option (a stored value that no longer fits falls back to the default).
@@ -67,6 +68,7 @@ export function optionValues(mod) {
 export function optionsMarkup(mod, esc) {
   const spec = cleanOptions(mod?.manifest?.options),
     values = optionValues(mod);
+  // One label per option; the input's data-mod-option="<id>" is how readOptionInputs finds it again.
   const field = o => {
     const v = values[o.id],
       name = `data-mod-option="${esc(o.id)}"`;

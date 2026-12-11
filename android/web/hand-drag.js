@@ -155,7 +155,9 @@ export function installHandDrag(api) {
   // Zone element of the local player (controller 0). Sequence 5 in the Spell/Trap row is the Field Zone.
   const zoneEl = (location, sequence) => api.root().querySelector(`.zone[data-zone="0,${location},${sequence}"]`);
   const handEl = () => api.root().querySelector('.duel .hand');
+  // The hand's card buttons (direct children with data-hand).
   const handCards = hand => (hand ? [...hand.querySelectorAll(':scope>[data-hand]')] : []);
+  // True while pressed card p can still be played: the player may act, its prompt is still open and it has actions.
   const playable = p =>
     api.active() && api.pending() === p.prompt && p.el.isConnected && api.actionsFor(p.seq, p.code).length > 0;
 
@@ -207,6 +209,7 @@ export function installHandDrag(api) {
       box: { left: hr.left - 8, right: hr.right + 8, top: hr.top - 24, bottom: Infinity }
     };
   }
+  // True while the row measured at the start still matches the hand in the DOM (no redraw changed it mid-drag).
   const rowValid = row =>
     !!row &&
     row.cards.every(c => c.el.isConnected && c.el.dataset.code === c.code) &&
@@ -219,6 +222,7 @@ export function installHandDrag(api) {
       c.el.style.transform = k === row.from || dx ? `translateX(${dx}px)` : '';
     });
   }
+  // Puts the shifted hand cards back; with `animate` they slide home (hand-reordering stays on for 220 ms).
   function unshiftRow(row, animate) {
     if (!row) return;
     clearTimeout(settleTimer);
@@ -227,6 +231,7 @@ export function installHandDrag(api) {
     if (animate) settleTimer = setTimeout(() => row.hand.classList.remove('hand-reordering'), 220);
   }
 
+  // Starts a drag from press p: marks the legal zones, puts a floating copy of the card on <body> and lifts it.
   function begin(p, e) {
     finishHeld(true);
     const root = api.root(),
@@ -319,6 +324,7 @@ export function installHandDrag(api) {
     d.card.style.transform = `translate3d(${(x - d.sx) / d.z}px,${(y - d.sy) / d.z}px,0) rotate(${d.tilt.toFixed(2)}deg)`;
     if (Math.abs(d.tilt) > 0.15 || Math.abs(d.lean) > 0.15) d.raf = requestAnimationFrame(paint);
   }
+  // Pointer move while dragging: the lean from the drag's speed, and the zone or hand slot under the finger.
   function move(e) {
     const d = drag,
       dt = Math.max(8, (e.timeStamp || 0) - d.t);
@@ -390,6 +396,7 @@ export function installHandDrag(api) {
     a.finished.catch(() => {}).finally(done);
     timer = setTimeout(done, 420);
   }
+  // Ends a drag with no play: the copy goes and the hand card shows again.
   function cancel() {
     const d = drag;
     cleanup();
@@ -422,6 +429,7 @@ export function installHandDrag(api) {
     if (back) flyBack(h.card, h.el, 0, 0, h.z);
     else h.card.remove();
   }
+  // Keeps the dropped copy on its zone (or the drop point) while the card's play is open.
   function hold(d, over) {
     held = {
       card: d.card,
@@ -448,6 +456,7 @@ export function installHandDrag(api) {
     held.timer = setTimeout(() => finishHeld(true), 15000);
     if (drop) drop.until = performance.now() + 15000;
   }
+  // An action was picked for the held card: it now waits for the play, and the timeout restarts.
   function choose() {
     if (!held) return;
     held.chosen = true;
@@ -466,6 +475,8 @@ export function installHandDrag(api) {
     const r = (d.el.querySelector('img') || d.el).getBoundingClientRect();
     flyBack(d.card, d.el, r.left - d.rect.left, r.top - d.rect.top, d.z);
   }
+  // Pointer up: within the hand it reorders; on the field it plays the card's one fitting action, or shows its action
+  // buttons above the zone; otherwise the copy flies back.
   function release(e) {
     const d = drag;
     move(e);

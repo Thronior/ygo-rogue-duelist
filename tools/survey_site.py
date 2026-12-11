@@ -13,12 +13,13 @@ The page password is the Pages secret SURVEY_PAGE_PASSWORD (Preview environment)
   cd multiplayer/cloudflare; ..\\..\\runtime\\ai\\node.exe node_modules/wrangler/bin/wrangler.js pages secret put SURVEY_PAGE_PASSWORD --project-name ygo-rogue --env preview
 """
 
-import hashlib, json, runpy, shutil, subprocess, sys
+import hashlib, json, re, runpy, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.argv = [sys.argv[0], '--50k'] + sys.argv[1:]  # survey_report.py picks the 50K survey from its arguments
 report = runpy.run_path(str(ROOT / 'tools/survey_report.py'), run_name='survey_site')
+# survey_live.py is read as text: reload_script() takes its reload snippet from it.
 live = (ROOT / 'tools/survey_live.py').read_text(encoding='utf8')
 OUT = ROOT / 'temp/survey-site'
 CLOUDFLARE = ROOT / 'multiplayer/cloudflare'
@@ -36,6 +37,8 @@ def reload_script():
 
 
 def build():
+    """Writes temp/survey-site/: the art thumbnails, _worker.js (the Worker source with the page config filled in at its
+    CONFIG marker) and a _headers file that keeps search engines out."""
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / 'art').mkdir(parents=True)
@@ -63,19 +66,23 @@ def build():
         'reload': reload_script(),
     }
     source = (ROOT / 'tools/survey_site_worker.js').read_text(encoding='utf8')
-    assert source.count('/*CONFIG*/null') == 1
+    # The worker is Prettier-formatted on the readable-code branch ("/*CONFIG*/ null"), so the spacing may vary.
+    marker = re.compile(r'/\*CONFIG\*/\s*null')
+    assert len(marker.findall(source)) == 1
     (OUT / '_worker.js').write_text(
-        source.replace('/*CONFIG*/null', json.dumps(config, ensure_ascii=False)), encoding='utf8'
+        marker.sub(lambda _: json.dumps(config, ensure_ascii=False), source), encoding='utf8'
     )
     (OUT / '_headers').write_text('/*\n  X-Robots-Tag: noindex\n', encoding='utf8')
     print(f'Built {OUT} ({len(art)} pictures)')
 
 
 def wrangler(*args, stdin=None):
+    """Runs a wrangler command from multiplayer/cloudflare (where it is installed); raises when it fails."""
     return subprocess.run(WRANGLER + list(args), cwd=CLOUDFLARE, input=stdin, text=True, check=True)
 
 
 def main():
+    """Command line (see the module docstring)."""
     if '--token' in sys.argv:
         secret = report['token']()
         if not secret:

@@ -1,8 +1,16 @@
+// Offline service worker of the hosted webapp (served as sw.js; tools/build_pwa.py fills it in when built without
+// --bundle-artwork, which uses bundle-sw.js instead). pwa.js registers it; pwa.js and web-boot.js exchange messages with it.
+//
 // The builder substitutes the version and each file's content hash. Files are stored once in a shared,
 // content-addressed cache, so an update downloads only files whose contents changed.
+// HASHES: file path (relative to the site) -> first 16 hex digits of its SHA-256; VERSION is a hash of the whole build.
 const VERSION = __VERSION__,
   HASHES = __HASHES__,
   FILES = Object.keys(HASHES);
+// Cache names, kept across versions (renaming one orphans players' downloads): STORE holds the files, keyed by URL
+// + '?h=<hash>'; META holds JSON records under offline-meta/ (one 'manifest/<version>' per downloaded version and
+// one 'state' with the active version and whether storage ran out). LEGACY prefixes the per-version caches of older
+// workers.
 const STORE = 'ygo-offline-files',
   META = 'ygo-offline-meta',
   LEGACY = 'ygo-rogue-';
@@ -23,6 +31,7 @@ function withoutRedirect(response) {
       })
     : response;
 }
+// Sends a message to every open game window (pwa.js and web-boot.js show the progress).
 async function broadcast(data) {
   for (const client of await self.clients.matchAll({ includeUncontrolled: true })) client.postMessage(data);
 }
@@ -33,10 +42,12 @@ async function readMeta(name) {
 async function writeMeta(name, value) {
   await (await caches.open(META)).put(metaKey(name), new Response(JSON.stringify(value)));
 }
+// The manifest record of this version: createdAt, installed (download finished), complete (no file was skipped).
 const record = manifest => writeMeta('manifest/' + VERSION, { ...manifest, version: VERSION, hashes: HASHES });
 async function updateState(changes) {
   await writeMeta('state', { ...((await readMeta('state')) || {}), ...changes });
 }
+// Every version's manifest record; unreadable ones are deleted.
 async function manifests() {
   const meta = await caches.open(META),
     list = [];
@@ -71,6 +82,7 @@ async function verified(response, hash) {
   headers.set('Content-Length', String(bytes.byteLength));
   return new Response(bytes, { status: response.status, statusText: response.statusText, headers });
 }
+// Downloads one file with 3 tries (90 s timeout each, 0.5 s then 1 s pause); null when the bytes don't match the hash.
 async function fetchFile(path, href, hash) {
   let error;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -91,8 +103,10 @@ async function fetchFile(path, href, hash) {
   }
   throw error;
 }
+// A storage error is marked `storage: true`, which pwa.js turns into the "not enough browser storage" message.
 const full = cause => Object.assign(Error('Not enough browser storage for offline files'), { storage: true, cause });
 const isFull = error => !!(error?.storage || error?.name === 'QuotaExceededError');
+// Free bytes the browser reports for this site (Infinity when it can't tell).
 async function room() {
   try {
     const { quota, usage } = await navigator.storage.estimate();
@@ -115,6 +129,7 @@ async function fill(source, added) {
     failure;
   if (left < HEADROOM) throw full();
   await Promise.all(
+    // Six downloads at a time; storage is re-measured after every 8 MB written.
     Array.from({ length: 6 }, async () => {
       while (!failure && next < FILES.length) {
         const path = FILES[next++],
@@ -156,6 +171,7 @@ async function fill(source, added) {
   if (failure) throw failure;
   return skipped;
 }
+// Undoes the files this download added.
 async function removeAdded(added) {
   const store = await caches.open(STORE);
   for (const id of added) await store.delete(id);
@@ -287,6 +303,8 @@ async function download() {
     throw error;
   }
 }
+// Messages from pages: SKIP_WAITING (apply the waiting update), OFFLINE_STATUS (answered on the given port with
+// version/complete/quota), DOWNLOAD_OFFLINE (finish the offline files).
 self.addEventListener('message', event => {
   const type = event.data?.type;
   // Switch versions only for a lone window: another open window may be in a duel.
@@ -311,6 +329,7 @@ self.addEventListener('message', event => {
     event.waitUntil(refill.catch(() => {}));
   }
 });
+// Serves the build's own files from the offline copy when present, else from the network; other requests pass through.
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== root.origin) return;

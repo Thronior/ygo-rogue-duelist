@@ -485,7 +485,7 @@ ORDER = sorted(RECIPES, key=lambda k: k != 'unstable_dna')
 INCLUDES = {'jar_of_greed': ('dice_jar', 'cyber_jar', 'morphing_jar_2'), 'grand_bazaar': ('booster_shelf',)}
 # Fused relics whose rules live with the base effect they share (passives.py or the shop/coin code).
 SHARED_EFFECT = {'gold_sarcophagus': ('discount', 50), 'sacred_phoenix': ('phoenix', 1000)}
-SHEEP_TOKEN = 73915052
+SHEEP_TOKEN = 73915052  # Scapegoat's "Sheep Token"
 MOTH_TOKEN = 190000057  # data/custom-tokens.json (Insect Swarm)
 DANDELION_TOKEN = 190000058  # data/custom-tokens.json (Eternal Garden)
 
@@ -527,7 +527,7 @@ NEW_KEYS = (
     | DEC10_KEYS
 )
 CLONE_TOKEN = 86871615  # Machine Duplication's token (approved_relic_effects.py)
-UMI, LEGENDARY_OCEAN = 22702055, 295517
+UMI, LEGENDARY_OCEAN = 22702055, 295517  # card ids of "Umi" and "A Legendary Ocean"
 
 
 def have(artifacts, key):
@@ -536,6 +536,9 @@ def have(artifacts, key):
 
 
 def install(artifact, new=False):
+    """Registers the fused relics with content.py's relic builder `artifact`: price = what the needed pieces cost together,
+    tag = the first piece's tag that is not 'economy'. content.py calls it twice: new=False for the older sets once every
+    piece exists, new=True for NEW_KEYS after the later relics."""
     from content import ARTIFACTS, ART_INFO
 
     for key, name, text, art, pieces in FUSED:
@@ -665,6 +668,7 @@ def unstable_races():
 
 
 def effect(kind):
+    """Lua for a fused relic's effect kind 'fused_<key>'; None for any other kind."""
     if not kind.startswith('fused_'):
         return None
     from approved_relic_effects import stat, phase, event, player_rule, STRONGHOLD

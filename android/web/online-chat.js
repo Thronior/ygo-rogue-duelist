@@ -70,6 +70,7 @@ export function configureChat({ enabled, sound, report } = {}) {
   if (typeof sound === 'function') config.sound = sound;
   if (typeof report === 'function') config.report = report;
 }
+// The unread count on the chat button (capped at "99+"); badgeMarkup hides the badge at 0.
 const badgeText = () => (unread.count > 99 ? '99+' : String(unread.count));
 const badgeMarkup = () => `<span class="online-chat-badge" ${unread.count ? '' : 'hidden'}>${badgeText()}</span>`;
 
@@ -240,6 +241,7 @@ const slotFits = slot => {
     portraitNow = isPortrait();
   return o === 'portrait' ? portraitNow : o !== 'landscape' || ROOMY.has(place) || !portraitNow;
 };
+// Where the chat button goes on this screen: the last .online-chat-slot that fits the orientation (none in a duel).
 const slotFor = () => {
   if (!root || !place || place === 'duel') return null;
   const slots = root.querySelectorAll?.('.online-chat-slot') || [];
@@ -510,6 +512,7 @@ function drawPanel() {
 // A sender's name as nodes: a player's name (never translated), or a spectator's [Spectator] tag (translated) and the
 // hub's number for them.
 const tagNode = word => el('span', 'online-chat-tag', word);
+// A message's sender: a "Spectator" tag and the hub's number for spectators, else the player's name (never translated).
 function nameNodes(seat) {
   if (isSpectatorSeat(seat)) {
     const n = el('span', 'online-chat-name', '#' + spectatorNumber(seat));
@@ -620,6 +623,7 @@ function drawState() {
 }
 // noteTimer: hides the flashed note after 4 seconds.
 let noteTimer = 0;
+// Shows a short note in the chat's state line for 4 seconds.
 function flash(text) {
   note = text;
   drawState();

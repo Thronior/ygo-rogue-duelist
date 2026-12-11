@@ -1,11 +1,15 @@
-# Shop and encounter-screen "categories" (what the game calls a reward theme, for example "Dragon cards" or "Burn"): which
-# category each opponent's shop features, which cards belong to a category (matches), how likely a card is to be
-# featured (focus_weight), and the guaranteed pack. campaign_expansion calls into this when a run's encounter screen
-# and shop are built; mods add or change categories through weights.json (apply_mod_categories at the end).
-# A category is a short key string ('harpie', 'DIVINE', 'Dragon', 'monster_removal'...) that saved runs keep, so keys
-# never change; only their labels (LABELS) can. Most categories are lists of card NAMES below, reviewed by hand.
+"""Shop and encounter-screen "categories" (what the game calls a reward theme, for example "Dragon cards" or "Burn").
+
+Which category each opponent's shop features, which cards belong to a category (matches), how likely a card is to be
+featured (focus_weight), and the guaranteed pack. campaign_expansion calls into this when a run's encounter screen and
+shop are built; mods add or change categories through weights.json (apply_mod_categories at the end).
+A category is a short key string ('harpie', 'DIVINE', 'Dragon', 'monster_removal'...) that saved runs keep, so keys
+never change; only their labels (LABELS) can. Most categories are lists of card NAMES below, reviewed by hand.
+"""
+
 import card_rarity, functools, random, re
 
+# An older note, kept as a plain string after the imports (it is not the module docstring):
 """Opponent rewards specify card properties, not just monster races.
 
 Every opponent draws its shop theme from one shared list (see reward_keys);
@@ -166,6 +170,7 @@ HEAL = {
     'Nutrient Z',
     'Mushroom Man #2',
 }
+# 'stall' category: cards that stop attacks or buy turns.
 STALL = {
     'Waboku',
     'Negate Attack',
@@ -191,6 +196,7 @@ STALL = {
     'Labyrinth Wall',
     'Millennium Shield',
 }
+# Replaced by the second PIERCE list further down, the one matches() reads for 'direct'.
 PIERCE = {
     'Fairy Meteor Crush',
     'Spear Dragon',
@@ -207,6 +213,7 @@ PIERCE = {
     'Sword of Deep-Seated',
     'Final Attack Orders',
 }
+# No category reads this list (trimmed and extended below like the others): 'search' matches card text with _SEARCH.
 SEARCH = {
     'Sangan',
     'Witch of the Black Forest',
@@ -347,6 +354,7 @@ MAGICIAN_SUPPORT = {
     'Royal Magical Library',
     'Mage Power',
 }
+# Despite the name, read only by the 'jar' category (Jars and pots), next to DRAW and GREED.
 FLIP_SUPPORT = {
     'Book of Moon',
     'Book of Taiyou',
@@ -358,6 +366,7 @@ FLIP_SUPPORT = {
     'Man-Eater Bug',
     'Swords of Revealing Light',
 }
+# No category reads this list (matches() never uses it).
 BATTLETRAP = {
     'Acid Trap Hole',
     'Widespread Ruin',
@@ -497,7 +506,9 @@ REMOVAL_BOTH = {
     'Orca Mega-Fortress of Darkness',
     'The Wicked Eraser',
 }
+# More of the 'jar' category's named cards.
 GREED = {'Pot of Greed', 'Jar of Greed', 'Reckless Greed', 'Chaos Greed', 'Goblin of Greed'}
+# 'book' category: these cards besides every card with "Book" in its name.
 BOOKCASTER = {
     'Royal Magical Library',
     'Skilled Dark Magician',
@@ -514,6 +525,7 @@ BOOKCASTER = {
     'Book of Secret Arts',
     "Magician's Valkyria",
 }
+# 'shield' category: these cards besides every card with "Shield" in its name.
 DEFENSE = {
     'Labyrinth Wall',
     'Stone Statue of the Aztecs',
@@ -525,6 +537,7 @@ DEFENSE = {
     'Mystical Elf',
     'Nimble Momonga',
 }
+# 'cyber' category: these cards besides every card with "Cyber" in its name.
 MACHINE_SUPPORT = {
     'Limiter Removal',
     'Machine Conversion Factory',
@@ -537,6 +550,7 @@ MACHINE_SUPPORT = {
     'XYZ-Dragon Cannon',
     'XY-Dragon Cannon',
 }
+# 'chaos' category: exactly these cards (is_core picks out its core members).
 CHAOS_SUPPORT = {
     'Kycoo the Ghost Destroyer',
     'D.D. Warrior Lady',
@@ -673,7 +687,9 @@ ATTR_SUPPORT = {
     'WATER': {'Umi', 'A Legendary Ocean', 'Salvage', 'Tornado Wall', 'Aqua Chorus'},
     'FIRE': {'Molten Destruction', 'Little Chimera', 'Backfire'},
 }
+# 'equip' category: cards it holds besides Equip Spells (EDOPro type bit 0x40000), such as the equip Traps.
 EQUIPTRAP = {'Metalmorph', 'Blast with Chain', 'Kunai with Chain', 'Nightmare Wheel', 'Mask of the Accursed'}
+# 'exodia' category, with DRAW and NORMAL_RECOVERY; also its core cards (CORE_EXTRA).
 EXODIA_SET = {
     'Exodia the Forbidden One',
     'Exodia Necross',
@@ -683,6 +699,7 @@ EXODIA_SET = {
     'Right Leg of the Forbidden One',
     'Left Leg of the Forbidden One',
 }
+# 'control' category: cards that count although their text lacks the control wording matches() looks for.
 CONTROL_EXTRA = {'Autonomous Action Unit', 'Lava Golem', 'Soul Exchange'}
 # One shared theme list is rolled for every opponent on the encounter screen.
 
@@ -1396,6 +1413,7 @@ BOUNCE_EXCLUDE = {
     'Butterfly Dagger - Elma',
     'Regenerating Mummy',
 }
+# Left out of the 'discard' category: cards that discard only as the cost of another effect (negation, removal).
 DISCARD_EXCLUDE = {
     'Arcana Knight Joker',
     'Dark Core',
@@ -1412,6 +1430,7 @@ DISCARD_EXCLUDE = {
     'Phoenix Wing Wind Blast',
     'Spell Vanishing',
 }
+# Card text of a Deck searcher ('search' category) and of a card that mentions Tokens ('token' category).
 _SEARCH = re.compile(
     r"from your Deck to your hand|add (?:1|one|up to \w+) [^.]*?from your Deck|take 1 [^.]*from your Deck", re.I
 )
@@ -1438,6 +1457,7 @@ GUARDIAN_ARCHETYPE = {
 FOCUS_WEIGHT = GUARDIAN_FOCUS_WEIGHT = 6
 # Shelves whose extras outnumber the core weigh it more, so each averages about 1 off-theme card in 5 like Guardian.
 FOCUS_WEIGHTS = {'harpie': 12, 'exodia': 14, 'jar': 9, 'darkscorpion': 8, 'ojama': 12}
+# Words that make a card a core member of an archetype category (is_core): in its name, or quoted in its text.
 CORE_WORDS = {
     'harpie': ('Harpie',),
     'darkscorpion': ('Dark Scorpion',),
@@ -1451,6 +1471,7 @@ CORE_WORDS = {
     'chaos': ('Chaos', 'Black Luster'),
     'ojama': ('Ojama',),
 }
+# CORE_WORDS as regexes: in a card name, and quoted in a card text.
 CORE_PATTERNS = {
     key: re.compile(r'\b(?:' + '|'.join(re.escape(w) for w in words) + r')\b') for key, words in CORE_WORDS.items()
 }
@@ -1482,6 +1503,7 @@ def _in_core_set(card, key):
 
 # Gryphon Wing names "Harpie's Feather Duster" only to stop it.
 CORE_EXCLUDE = {'harpie': {'Gryphon Wing'}}
+# Categories that have core members.
 CORE_KEYS = frozenset(CORE_WORDS) | frozenset(CORE_EXTRA)
 _core_cache = {}
 
@@ -1538,7 +1560,7 @@ def supports(card, key):
 # Weak Normal Monsters (user, 2026-11-26): the Normal Monsters in the Stinkers pack weigh x0.5 on every featured shelf but
 # Normal Monsters'.
 WEAK_NORMAL_WEIGHT = 0.5
-STINKERS_PACK = 'CUSTOM-STINKERS'
+STINKERS_PACK = 'CUSTOM-STINKERS'  # the Stinkers pack's id in data/packs.json
 _weak_normals = None
 
 
@@ -1612,6 +1634,9 @@ def is_randomized(card):
     return card.get('randomized') is not None
 
 
+# Regex pieces for random_removal: _R_KINDS names a kind of card, _R_OPP cards on the opponent's side (or the whole
+# field), _R_VERB a removal verb. _R_REMOVE matches "destroy ... monsters your opponent controls" and
+# "target ...; destroy it".
 _R_KINDS = r"(?:Monster Cards?|monsters?|Spell/Trap Cards?|Spell and Trap Cards?|Spell(?: Card)?s? (?:or|and) Trap Cards?|Spells?/Traps?|Spells?|Traps?|cards?)\b"
 # "all cards in your GY" or "monsters in your Main Monster Zones" are not the opponent's field.
 _R_AWAY = r"(?! (?:in|from) (?:both|your|each|the)[^.;:]{0,30}(?:GY|Deck|hand|Graveyard|Zones?|field))(?! you control)"
@@ -2468,6 +2493,7 @@ def route_relics(keys, weighted, runs, rng):
 
 
 def _route_relics(keys, weighted, runs, rng):
+    """route_relics' work: one guaranteed relic per opponent, never the same one twice (None when none is left)."""
     import campaign as g, archetype_relics
 
     if not hasattr(g, 'shop_relic_pool'):

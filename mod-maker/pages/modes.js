@@ -32,6 +32,7 @@ const DEFAULTS = {
 };
 // The game's numbers if the exporter supplied them, else DEFAULTS above.
 const base = () => ({ ...DEFAULTS, ...(game?.modes || {}) });
+// A number with thousands separators, for the game's values quoted in hints.
 const num = n => Number(n).toLocaleString('en');
 
 // A checkbox for a true/false key whose missing value means `def` (only the other value is written).
@@ -95,8 +96,8 @@ const cardRef = p => {
 };
 // Opponent refs: a number for a game opponent id, otherwise the mod duelist's key.
 const opponentRef = p => (/^\d+$/.test(p) ? Number(p) : p);
-// Boss curses: one number for every boss, or one per boss ("0, 1, 2").
-// Boss curses: a whole number 0-10, or a list with one number per boss, stored as obj.curses.
+// Boss curses, stored as obj.curses: a whole number 0-10 for every boss, or a list with one number per boss
+// ("0, 1, 2").
 function cursesField(label, placeholder, changed) {
   return {
     key: '_curses',

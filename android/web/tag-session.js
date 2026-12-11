@@ -1,3 +1,9 @@
+// One online Tag room as seen by this device. TagSession joins a room through TagPeer (tag-peer.js: WebRTC with a hub
+// fallback), exchanges a hello, then keeps both devices on the same run: the host (seat 0) runs the campaign in Python
+// (backend) and sends the guest (seat 1) its view; during a duel both devices run their own TagDuel (tag-duel.js) from
+// one shared log of answers. Created by tag-ui.js, collector-ui.js and spectate-ui.js (spectators use the exports below
+// to check the host).
+
 import { partnerSleeve } from './sleeves.js';
 import { phaseCheckpoint } from './state-update.js';
 import { validEmote, showDuelEmote, clearDuelEmotes } from './duel-emotes.js';
@@ -19,7 +25,9 @@ import {
 import { receiveChatFrame, chatHistoryFrames } from './online-chat.js';
 import { UNSAFE_KEYS } from './safe-json.js';
 import { noteTagResult } from './online-record.js';
+// Chat frames travel on the same link but go to online-chat.js before anything else.
 const isChatKind = m => !!m && typeof m === 'object' && (m.kind === 'chat' || m.kind === 'chat-history');
+// A JSON-safe copy: BigInts (the engine uses them) become { __bigint: "..." }; decode() reverses it.
 const encode = value =>
   JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? { __bigint: String(v) } : v)));
 // Prototype keys are dropped, never written back (a partner's "__proto__" key would otherwise set the frame's prototype).
@@ -51,6 +59,7 @@ const sharedContent = (key, value) =>
   key === 'cards' && Array.isArray(value)
     ? value.filter(c => !(Number(c?.id) >= 191000000 && Number(c?.id) < 201000000))
     : value;
+// SHA-256 of content.json without randomized cards, compared in the hello: partners need identical card data.
 const contentHash = content => {
   if (!content || typeof content !== 'object')
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(content))).then(hex);
@@ -78,6 +87,7 @@ const versionParts = v =>
   String(v || '')
     .split('.')
     .map(n => parseInt(n, 10) || 0);
+// Negative when a is older than b, positive when newer, 0 when equal (dotted numbers, part by part).
 const compareVersions = (a, b) => {
   const x = versionParts(a),
     y = versionParts(b);
@@ -85,6 +95,8 @@ const compareVersions = (a, b) => {
     if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
   return 0;
 };
+// Explains a refused hello: the partner's build is missing, older or newer, or the builds match but the card data
+// does not.
 export function mismatchMessage(partnerBuild, ownBuild = replayVersion) {
   if (!partnerBuild)
     return `Your partner's game is out of date. They need to update to v${ownBuild}: reload the page, or install the latest app.`;
@@ -185,11 +197,13 @@ export class TagSession {
       return !!e && !e.pvp && !e.finished && e.player === 1 && e.respondingSeat !== this.seat;
     };
   }
+  // Runs jobs one after another; a failed job is reported through onStatus and does not stop the queue.
   enqueue(job) {
     const next = this.queue.then(job);
     this.queue = next.catch(error => this.onStatus('error', error.message));
     return next;
   }
+  // localStorage key of the guest's unanswered requests for this room (kept across reloads).
   get outboxKey() {
     return this.peer.endpoint + ':tag-outbox:' + this.code;
   }
@@ -197,18 +211,21 @@ export class TagSession {
   get duelReady() {
     return !!this.engine && this.greeted;
   }
+  // The running duel's seed, or null between duels (sent in the hello and with spectator frames).
   get duelKey() {
     return this.engine ? this.duelSeed : null;
   }
   stats() {
     return { ...this.peer.stats(), connected: this.connected, reconnecting: !this.connected && !this.partnerLeft };
   }
+  // Guest only: stores the requests the host has not answered yet, so a reload resends them.
   saveOutbox() {
     if (this.seat !== 1 || !this.code) return;
     const packets = [...this.pending.values()].map(p => p.packet);
     if (packets.length) localStorage.setItem(this.outboxKey, JSON.stringify(encode(packets)));
     else localStorage.removeItem(this.outboxKey);
   }
+  // Takes the seat and code of a hosted or joined room; a guest reloads its saved outbox.
   open(room) {
     this.seat = room.seat;
     this.code = room.code;
@@ -235,6 +252,8 @@ export class TagSession {
       this.send(payload);
     } catch {}
   }
+  // Link state changes. Connected: say hello. A drop: the host pauses the saved run only after PAUSE_AFTER ms, so short
+  // mobile drops do not.
   status(state, detail) {
     if (state === 'connected') {
       clearTimeout(this.pauseTimer);
@@ -259,6 +278,8 @@ export class TagSession {
       this.onStatus(state, detail);
     }
   }
+  // The hello: protocol, build, card-data hash, mods, the player's character, profile and sleeve, and how many duel
+  // steps this side has applied. answer: true when it replies to the partner's hello.
   async greeting(answer = false) {
     return {
       kind: 'hello',
@@ -310,6 +331,7 @@ export class TagSession {
     this.watchers = Math.max(0, Number(count) || 0);
     if (need && this.watchers && this.seat === 0 && this.active) this.enqueue(() => this.watchFull());
   }
+  // Host: sends spectators the whole public state (a reduced view when the frame would be too large for the hub).
   async watchFull() {
     if (this.seat !== 0 || !this.watchers || !this.view) return;
     const duel =
@@ -345,6 +367,7 @@ export class TagSession {
     }
     if (JSON.stringify(frame).length <= WATCH_FRAME_MAX) this.peer.watchSend(frame);
   }
+  // Host: forwards one duel step to the spectators.
   watchStep(i, entry) {
     if (this.seat === 0 && this.watchers) this.peer.watchSend({ kind: 'step', i, entry, key: this.duelKey });
   }
@@ -370,6 +393,8 @@ export class TagSession {
   chatToSpectators(frame) {
     return this.peer?.chatSend?.(frame);
   }
+  // Handles one message from the partner by kind: partner-left, hello (version and mod checks), view, request, step,
+  // emote and the rest.
   async receive(message) {
     if (isChatKind(message)) return;
     if (message.kind === 'partner-left-ack') {
@@ -521,6 +546,8 @@ export class TagSession {
     }
     throw Error('Unexpected tag message.');
   }
+  // Guest: shows the host's new view; leaving a duel lets its last animations finish (at most 15 s) and counts its
+  // result; inside a duel it catches the engine up with the host's log.
   async guestView(message) {
     this.active = true;
     const leaving = message.view.phase !== 'duel';
@@ -562,6 +589,7 @@ export class TagSession {
         this.tell({ kind: 'step', i, entry: this.log[i] });
     }
   }
+  // Host: reads the views from Python, shows its own, and sends the guest and spectators theirs.
   async broadcast(rebuild = false) {
     this.view = await this.backend('tag-view', 0);
     await this.ensureRandom(this.view.randomBoosters);
@@ -581,6 +609,8 @@ export class TagSession {
     }
     if (this.watchers) await this.watchFull();
   }
+  // The screen's actions: emotes go straight to the partner (at most one per 1.5 s), duel answers apply at once,
+  // everything else is a request the host performs.
   request(action, value) {
     if (action === 'emote') {
       if (!this.connected || this.view?.phase !== 'duel' || !validEmote(value))
@@ -594,6 +624,7 @@ export class TagSession {
     if (action === 'duel-response') return this.enqueue(() => this.localStep(value));
     return this.sendRequest(action, value);
   }
+  // Host: performs it now. Guest: sends it with a unique id and keeps it in the outbox until the host answers.
   sendRequest(action, value) {
     if (!this.connected || !this.view) return Promise.reject(Error('Run paused. Reconnect using the same room code.'));
     const request = { id: crypto.randomUUID(), revision: this.view.revision, action, value };
@@ -634,6 +665,8 @@ export class TagSession {
     await this.commit(entry, before);
     return { ok: true };
   }
+  // Applies a partner's step in order. A step from the future, one the engine refuses, or a different checksum (h)
+  // rebuilds the duel from the host's log.
   async remoteStep({ i, entry, h }) {
     const e = this.engine;
     if (!e || i < this.log.length) return;
@@ -686,6 +719,7 @@ export class TagSession {
       else this.schedule();
     }
   }
+  // Hands the engine's view and animation cues to the screen; this.presented resolves once they are shown.
   present() {
     const e = this.engine,
       cues = e.visuals.splice(0);
@@ -699,6 +733,7 @@ export class TagSession {
     const e = this.engine;
     if (e) noteTagResult({ code: this.code, seed: this.duelSeed, pvp: !!e.pvp, seat: this.seat, winner });
   }
+  // Host: once the last animations are shown, saves the replay and sends the duel's result to Python, then broadcasts.
   finishWhenShown() {
     if (this.finishing) return;
     this.finishing = true;
@@ -727,6 +762,7 @@ export class TagSession {
       })
     );
   }
+  // Host: runs one player's request. A request id already answered returns the stored receipt (a resend is harmless).
   async perform(seat, request) {
     if (!this.active) throw Error('No tag run is active.');
     const receipt = await this.backend('tag-receipt', { seat, id: request.id });
@@ -817,6 +853,7 @@ export class TagSession {
         console.warn('Random Pack cards:', error);
       }));
   }
+  // Shows a pack opening once per event id, after its randomized cards are built.
   showPackEvent(event) {
     if (!event.id || this.packEvents.has(event.id) || !Array.isArray(event.packs) || !event.packs.length) return;
     this.packEvents.add(event.id);
@@ -925,6 +962,7 @@ export class TagSession {
     this.peer.adminReport?.({ result, state: this.adminState() });
     return result; // the host's cheat mode panel (cheat-mode.js) shows errors from this
   }
+  // What the room tool shows: phase, players, coins, LP, relics, curses and the running duel.
   adminState() {
     const v = this.view,
       run = v?.run || {},
@@ -953,6 +991,8 @@ export class TagSession {
     this.partnerLeft = false;
     await this.peer.reconnect();
   }
+  // Tells the partner we are leaving (waits at most 1.5 s for the answer), pauses the run, and releases the room only
+  // before a campaign has started.
   async exit() {
     if (this.connected && !this.partnerLeft) {
       const id = crypto.randomUUID();
@@ -983,6 +1023,7 @@ export class TagSession {
     }
     this.engine?.destroy();
   }
+  // Stops the timers and the link; the host also pauses the saved run, so the same room code resumes it.
   async pause() {
     clearTimeout(this.pauseTimer);
     this.pauseTimer = null;

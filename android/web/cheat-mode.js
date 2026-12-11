@@ -24,6 +24,7 @@ let tab = 'run',
 
 // The mode is switched on by profile.cheat_mode.
 export const cheatModeOn = profile => !!profile?.cheat_mode;
+// The bold C button beside the Settings icon; it opens the panel (data-do="cheat-panel").
 export function cheatButton() {
   return '<button type="button" class="cheat-button" data-do="cheat-panel" aria-label="Cheat mode" title="Cheat mode"><b>C</b></button>';
 }
@@ -47,6 +48,7 @@ const stepper = (field, value, steps) => `<div class="cheat-stepper" data-field=
    .join('')}
  <button type="button" class="cheat-set" data-do="cheat-set" data-field="${field}">Set</button></div>`;
 
+// Run tab: steppers for the run's coins and run LP.
 function runTab(run) {
   return `<section class="cheat-block"><h4>Coins <span class="cheat-now">${esc(run?.gold ?? 0)}</span></h4>${stepper('gold', run?.gold ?? 0, [-100, -10, 10, 100])}</section>
  <section class="cheat-block"><h4>Run LP <span class="cheat-now">${esc(run?.lp ?? 8000)}</span></h4>${stepper('lp', run?.lp ?? 8000, [-1000, -100, 100, 1000])}<small class="muted">Your LP between duels. Never below 1.</small></section>`;
@@ -58,6 +60,7 @@ function duelSide(side, label, lp) {
  <input type="number" inputmode="numeric" class="cheat-number" data-side="${side}" value="1000" aria-label="Amount">
  <div class="cheat-row"><button type="button" data-do="cheat-lp" data-side="${side}" data-op="damage">Damage</button><button type="button" data-do="cheat-lp" data-side="${side}" data-op="heal">Heal</button><button type="button" data-do="cheat-lp" data-side="${side}" data-op="set">Set LP</button></div></div>`;
 }
+// Duel tab: both sides' duel LP and a card picker that adds a card to either hand (needs a running duel).
 function duelTab(duel) {
   if (!duel) return '<p class="muted cheat-empty">Start a duel to change Life Points or add cards to a hand.</p>';
   return `<div class="cheat-sides">${duelSide(0, 'You', duel.lp?.[0])}${duelSide(1, 'Opponent', duel.lp?.[1])}</div>
@@ -85,6 +88,7 @@ function relicsTab(content, run) {
     q = '';
   const ids = Object.keys(content.artifacts || {}).filter(id => content.artifactInfo?.[id]?.art);
   ids.sort((a, b) => owned.has(b) - owned.has(a) || content.artifacts[a][0].localeCompare(content.artifacts[b][0]));
+  // One relic tile; `owned` marks a relic the run already has, data-name is what the relic search matches.
   const tile = id => {
     const [name] = content.artifacts[id],
       has = owned.has(id);
@@ -109,6 +113,7 @@ function relicsTab(content, run) {
  <small class="muted">Tap a relic to add it, tap an owned one to remove it. Sets that complete a fusion fuse as usual.</small>`;
 }
 
+// Curses tab: one toggle per curse, pressed for the run's active curses.
 function cursesTab(content, run) {
   const active = new Set(run?.curses || []);
   return `<div class="cheat-grid cheat-curses">${Object.entries(content.curses || {})
@@ -123,6 +128,7 @@ function cursesTab(content, run) {
 // A name box plus a suggestion list that wireCheatPanel fills; `kind` is 'hand' or 'deck' (where the card goes).
 const cardPicker = kind =>
   `<div class="cheat-card-picker"><input type="text" class="cheat-card-name" data-kind="${kind}" placeholder="Card name" autocomplete="off" aria-label="Card name"><div class="cheat-suggest" role="listbox"></div></div>`;
+// Cards tab: a card picker that adds 1, 2 or 3 copies to the run's card pool.
 function cardsTab(copies = 1) {
   return `<section class="cheat-block"><h4>Add to your cards</h4>${cardPicker('deck')}
  <div class="cheat-row"><span class="cheat-copies" role="radiogroup" aria-label="Copies">${[1, 2, 3].map(n => `<button type="button" data-do="cheat-copies" data-copies="${n}" class="${n === copies ? 'active' : ''}" aria-pressed="${n === copies}">${n}×</button>`).join('')}</span><button type="button" data-do="cheat-add-cards">Add</button></div>
@@ -142,6 +148,7 @@ export function cheatPanel({ content, run, duel, tag = false, copiesNow = 1 }) {
  <div class="cheat-body">${body}</div><p class="cheat-foot muted">${tag ? 'Tag Duel: you are the host, changes apply to the team.' : 'Changes apply to this run only.'}</p></div>`;
 }
 
+// Switches the panel's tab for its next draw; unknown tab ids are ignored.
 export const setCheatTab = k => {
   if (CHEAT_TABS.some(([t]) => t === k)) tab = k;
 };
@@ -154,6 +161,7 @@ export function syncRelicGroups(root) {
       t => !t.hidden && (!owned || t.classList.contains('owned'))
     );
 }
+// The Relics tab filter: 'owned' or 'all'.
 export const setRelicFilter = k => {
   relicFilter = k === 'owned' ? 'owned' : 'all';
 };

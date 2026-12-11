@@ -1,4 +1,9 @@
-"""Snapshot shared UC opponents at release time, never during gameplay."""
+"""Snapshot shared UC opponents at release time, never during gameplay.
+
+tools/build_release.py runs it (python -B tools/refresh_fallen_collectors.py): downloads the fallen Ultimate Collectors
+from the rooms Worker and merges them into data/fallen-collectors.json, which ships with the game. Collectors already
+in the file keep their opponent id; new ones get the next free id after the game's characters.
+"""
 
 import json, sys, urllib.error, urllib.request
 from pathlib import Path
@@ -11,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def refresh(rows=None):
+    """Merges `rows` (default: the server's list) into data/fallen-collectors.json and returns the file's data."""
     import content, fallen_collectors
 
     if rows is None:

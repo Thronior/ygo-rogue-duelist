@@ -54,6 +54,7 @@ const store = {
 };
 // Tests replace fetch (a fake update server); the game uses the browser's.
 let fetcher = (...args) => globalThis.fetch(...args);
+// Tests swap in a fake fetch here.
 export function setFetch(fn) {
   fetcher = fn;
 }
@@ -62,6 +63,7 @@ export function setFetch(fn) {
 // "1.10.0" > "1.9.2"; a missing part counts as 0; letters after a number ("1.2.0-beta") sort before the plain number.
 // Returns -1, 0 or 1.
 export function compareVersions(a, b) {
+  // A version as [number, suffix] parts ("1.2.0-beta" -> [1,''], [2,''], [0,'-beta']).
   const parts = v =>
     String(v || '0')
       .replace(/^v/i, '')
@@ -369,6 +371,7 @@ export async function getJSON(urls, limit) {
 }
 // All waiting offers: { modId: offer }.
 export const updateOffers = () => store.get(OFFERS_KEY);
+// The waiting update offer of one mod, or null.
 export const updateOffer = id => store.get(OFFERS_KEY)[id] || null;
 
 // A mod ZIP on GitHub, read: {files, info}. Updates and the mod catalogue (mod-catalogue.js) download through it.
@@ -398,6 +401,7 @@ export async function downloadUpdate(id) {
 }
 // Code files that differ (added, changed or removed) between two versions of a mod.
 export function codeChanged(oldFiles, newFiles) {
+  // Only the code files of a mod's file map.
   const code = files => new Map([...files].filter(([p]) => CODE_FILE.test(p)));
   const a = code(oldFiles),
     b = code(newFiles);
@@ -456,6 +460,8 @@ export function updateNotesMarkup(files, manifest, oldVersion) {
 // off the start's busy moment) the daily check. Never during a Mod Maker test, never before mods are released.
 // started: startModUpdates runs once per page load.
 let started = false;
+// Called once the game is up: shows mod news after 1.5 s, then checks for mod updates after `delay` ms
+// and toasts what was installed or is waiting.
 export async function startModUpdates({ dialog, toast }, { delay = 8000 } = {}) {
   if (started || !modsReleased() || modsInfo().test) return;
   started = true;

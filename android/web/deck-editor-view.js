@@ -87,6 +87,7 @@ export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) 
   // As solo's Type sort (mobile.js draftSortedFresh): Monsters, Spells, Traps, then by Type (Spell/Trap: their kind) and name.
   // Tag had no Type sort (bug report, 2026-11-25).
   else if (ed.deckSort === 'Type') {
+    // 0 Monster, 1 Spell, 2 Trap, 3 anything else.
     const cat = c => (c?.data.type & 1 ? 0 : c?.data.type & 2 ? 1 : c?.data.type & 4 ? 2 : 3),
       sub = c => String(c?.race || '');
     order.sort((a, b) => {
@@ -105,6 +106,7 @@ export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) 
     statOrder(order, pool, lookup, run, info, ed.deckSort === 'DEF' ? 1 : 0);
   // Same Level: highest ATK first (Septarium, 2026-11-16).
   else if (ed.deckSort === 'Level') {
+    // ATK as the tile shows it (relics and misprints included); -1 for Spells and Traps so they sort last.
     const atk = i => {
         const c = lookup(pool[i]);
         return c?.data.type & 1 ? deckStats(c, run, i, info)[0] : -1;

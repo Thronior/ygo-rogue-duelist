@@ -21,11 +21,13 @@ WIDTH, TOLERANCE, MIN_RING = (
     0.45,
     0.6,
 )  # px; rings smaller than MIN_RING px² are dropped (except a country's largest)
+# Equal Earth projection constants; X_MAX is the projected x of longitude 180 (half the map's width).
 A1, A2, A3, A4, M = 1.340264, -0.081106, 0.000893, 0.003796, math.sqrt(3) / 2
 X_MAX = 2.7066297319215575
 
 
 def equal_earth(lon, lat):
+    """(x, y) map pixels of a longitude/latitude, the map WIDTH px wide (y grows downward from the equator)."""
     lam, phi = math.radians(lon), math.radians(lat)
     th = math.asin(M * math.sin(phi))
     t2 = th * th
@@ -61,10 +63,12 @@ def simplify(points, tol):
 
 
 def area(ring):
+    """A ring's area in px² (shoelace formula)."""
     return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]))) / 2
 
 
 def main():
+    """Reads the GeoJSON given on the command line and writes tools/survey-map.json."""
     data = json.loads(Path(sys.argv[1]).read_text(encoding='utf8'))
     rings_by_code = {}
     for f in data['features']:

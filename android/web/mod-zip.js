@@ -1,6 +1,8 @@
 // ZIP files for mods (docs/modding/DESIGN.md, 2026-12-01). Read and written with the browser's own
 // (De)CompressionStream, so the game ships no archive library. Only what mods need: stored and deflated entries, no
-// ZIP64, no encryption.
+// encryption; ZIP64 is read (big ZIPs, readZipBlob) but never written.
+// Imported by mod-manager.js, mod-test.js, mod-updates.js, mod-folder.js and the Mod Maker (mod-maker/store.js,
+// mod-maker/edopro.js).
 // Lookup table for the CRC-32 (polynomial 0xEDB88320) that every ZIP entry stores
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -34,6 +36,7 @@ const pipe = async (bytes, stream) =>
 export const MAX_MOD_BYTES = 2 * 1024 * 1024 * 1024,
   MAX_MOD_FILES = 60000,
   BIG_ZIP = 32 * 1024 * 1024;
+// Bytes as "x MB" or "x.x GB" for error messages.
 const SIZE_TEXT = n => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : `${Math.round(n / 1048576)} MB`);
 const MIME = {
   jpg: 'image/jpeg',
@@ -53,6 +56,7 @@ const MIME = {
   woff: 'font/woff',
   woff2: 'font/woff2'
 };
+// A file's MIME type from its extension.
 export const mimeOf = path => MIME[String(path).split('.').pop().toLowerCase()] || 'application/octet-stream';
 // A mod file's size, whether bytes or a Blob.
 export const fileSize = v =>
@@ -94,6 +98,7 @@ function plainText(data) {
 // Cleans a hand-made ZIP as described above and returns the file map: removes junk files, finds mod.json inside a folder, fixes text encodings.
 function tidy(files) {
   for (const k of [...files.keys()]) if (JUNK.test(k)) files.delete(k);
+  // The folder holding a mod.json (or mod.json.txt) for this path, or null when the file is not one.
   const top = k => {
     const name = k.split('/').pop(),
       dir = k.slice(0, k.length - name.length);
@@ -213,6 +218,7 @@ export async function readZip(input, { maxFiles = MAX_MOD_FILES, keep = null, bl
 // read too.
 async function readZipBlob(blob, { maxFiles, keep }) {
   if (blob.size > MAX_MOD_BYTES) throw Error(`This mod is larger than ${SIZE_TEXT(MAX_MOD_BYTES)}.`);
+  // Bytes a..b of the ZIP Blob, read without loading the whole file.
   const at = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer());
   const head = await at(0, 4);
   for (const [magic, what] of NOT_ZIP)
@@ -220,6 +226,7 @@ async function readZipBlob(blob, { maxFiles, keep }) {
       throw Error(
         `This file is ${what}, not a ZIP. Unpack it and zip the mod's files again as a .zip (Deflate compression).`
       );
+  // The end-of-central-directory record is in the last 22 + 65535 bytes (its comment can be up to 64 KB).
   const tailStart = Math.max(0, blob.size - 65557),
     tail = await at(tailStart, blob.size),
     tv = new DataView(tail.buffer);
@@ -272,6 +279,7 @@ async function readZipBlob(blob, { maxFiles, keep }) {
           len = view.getUint16(x + 2, true);
         if (id === 1) {
           let y = x + 4;
+          // Reads the next 8-byte value of the ZIP64 extra field.
           const next = () => {
             const v = Number(view.getBigUint64(y, true));
             y += 8;

@@ -8,6 +8,7 @@
 // remove_card asks the game's Python for it by reference ('mod-event', mod_events.reward), which reads it from the
 // mods' own data. In-duel events (turn_start, lp_below, card_played, monster_destroyed) are decided by the duel's Lua
 // (mod_events.duel_lua); its hint becomes a 'mod-event' duel cue and modDuelEvent shows the event's actions here.
+// Imported by mobile.js (setupModUI, events, menus) and mod-shop-ui.js.
 import { modFiles, modAssetURL, modMenuCodeURL, modIndex, modVariables } from './mod-loader.js';
 import { variableValue } from './mod-options.js';
 import { registerModEmotes } from './duel-emotes.js';
@@ -179,12 +180,14 @@ function holds(e, state) {
     entry = timeline.at(-1);
   const duel =
     e.on.startsWith('duel_w') || e.on === 'duel_lost' || e.on === 'boss_won' ? entry?.duel : (run.round || 0) + 1;
+  // A number condition: {min, max}, a list of allowed values, or one exact value.
   const num = (spec, value) =>
     spec && typeof spec === 'object' && !Array.isArray(spec)
       ? (spec.min ?? value) <= value && value <= (spec.max ?? value)
       : Array.isArray(spec)
         ? spec.includes(value)
         : spec === value;
+  // A condition value as a list of strings (one value or several).
   const list = v => (Array.isArray(v) ? v.map(String) : [String(v)]);
   if ('character' in c && !list(c.character).includes(String(run.character))) return false;
   if (
@@ -241,6 +244,7 @@ export function modDuelEvent(index) {
   );
   return true;
 }
+// Whether any loaded mod has in-duel events.
 export const hasDuelEvents = () => duelEvents.size > 0;
 
 // Runs an event; "once" events remember their key (sessionStorage per run, or localStorage forever under
@@ -273,7 +277,9 @@ export function run_actions(actions, mod, ref) {
     else run();
   });
 }
+// A mod's file path as its blob: URL, or the path unchanged when no mod has that file.
 const asset = path => modAssetURL(path) || path;
+// A curse's display name from the game, or the key with spaces.
 const CURSE_NAME = key => game.curseName?.(key) || String(key).replace(/_/g, ' ');
 // Asks the game's Python for the reward of action `i` of event/menu `ref`, then redraws and shows what came of it.
 async function reward(a, ref, i) {
@@ -321,6 +327,7 @@ function pickTrade(a) {
   }
   const deck = new Set(r.selected || []),
     from = Array.isArray(rule.from) && rule.from.length ? new Set(rule.from.map(Number)) : null;
+  // 'spell', 'trap' or 'monster' from the card's type text (a trade's "kind" rule).
   const kindOf = id => {
     const t = String(game.card?.(id)?.type || '');
     return /Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster';
@@ -342,6 +349,7 @@ function pickTrade(a) {
     const chosen = new Set();
     let settled = false,
       onClose = null;
+    // Settles the trade picker once, whether it was confirmed or the window was closed.
     const finish = v => {
       if (settled) return;
       settled = true;
@@ -359,6 +367,7 @@ function pickTrade(a) {
       return;
     }
     const ok = box.querySelector('[data-trade-confirm]');
+    // The confirm button: enabled once enough cards are picked, labelled with the count.
     const update = () => {
       ok.disabled = rule.up_to ? !chosen.size : chosen.size !== n;
       ok.textContent = `Trade ${chosen.size} / ${n}`;
@@ -399,6 +408,7 @@ function pickTrade(a) {
 function act(a, mod, ref, i) {
   const asked = ref && REWARD_KEYS.some(k => k in a) ? reward(a, ref, i) : null;
   const seconds = Math.max(1, Math.min(15, Number(a.seconds) || 4));
+  // Shows the action's text, toast and speech bubble ({var:...} filled in).
   const words = () => {
     if (a.text) game.showText(fill(a.text, mod).slice(0, 140), seconds);
     if (a.toast) game.toast(fill(a.toast, mod).slice(0, 200));

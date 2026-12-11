@@ -1,3 +1,5 @@
+// Play statistics: the player's own lifetime counters, the anonymous counts sent to the stats Worker, and the global
+// and CPU numbers the Stats screens read.
 // Local lifetime counters are never uploaded. Network statistics contain increments only.
 // The address comes from multiplayer-config.json, through the generated official-build.js (SELF-HOSTING.md).
 import { servers } from './servers.js';

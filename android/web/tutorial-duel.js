@@ -39,6 +39,7 @@ export const LESSON_POOL = [...PLAYER_HAND, ...PLAYER_DECK];
 
 // The Lua script that stages both hands and decks (Debug.AddCard; the last card added to a Deck is its top card).
 export function lessonScript() {
+  // One Debug.AddCard line: the card face-down in `loc`, owned and controlled by `seat`.
   const add = (code, seat, loc) => `Debug.AddCard(${code},${seat},${seat},${loc},0,POS_FACEDOWN)\n`;
   let t = `Debug.ReloadFieldBegin(DUEL_MODE_MR1,1)\nDebug.SetPlayerInfo(0,${LESSON_LP},0,1)\nDebug.SetPlayerInfo(1,${LESSON_LP},0,1)\n`;
   for (const [seat, hand, deck] of [
@@ -184,7 +185,9 @@ const idleCard = (action, list, code) => m => {
   const index = pick(m[list], code);
   return index === null ? null : { type: R.SELECT_IDLECMD, action, index };
 };
+// An idle response with no card: go to the Battle Phase or end the turn (I.TO_BP / I.TO_EP).
 const idlePhase = action => m => ({ type: R.SELECT_IDLECMD, action, index: null });
+// The Battle Phase response that attacks with the monster `code`, or null when it cannot attack.
 const attackWith = code => m => {
   const index = pick(m.attacks, code);
   return index === null ? null : { type: R.SELECT_BATTLECMD, action: B.SELECT_BATTLE, index };
@@ -395,6 +398,7 @@ const same = (a, b) =>
   (a.index ?? null) === (b.index ?? null) &&
   (a.yes ?? null) === (b.yes ?? null) &&
   JSON.stringify([...(a.indicies || [])].sort()) === JSON.stringify([...(b.indicies || [])].sort());
+// Command prompts (idle, battle). Reaching one when no guided step applies ends the script (free play).
 const COMMANDS = () => [M.SELECT_IDLECMD, M.SELECT_BATTLECMD];
 
 // Progress through BEATS plus the scripted opponent. mobile.js asks check() before each human response and done() after.

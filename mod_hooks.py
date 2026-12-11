@@ -64,11 +64,15 @@ def run(point, **context):
 # commands.py. save.read(default) and save.write(data) keep one JSON file, saves/mod-<mod id>.json, beside the game's
 # save files (so it goes wherever the mods' save goes: the normal save, or the mods' own save). Nothing else of the
 # game's save is handed over. A failing command is reported and answered with {"error": ...}; the game carries on.
+# Largest mod save ModSave.write accepts, in characters of compact JSON (about 2 MB).
 MOD_SAVE_LIMIT = 2_000_000
+# Mod id -> its imported commands.py module (imported at its first command).
 _command_modules = {}
 
 
 class ModSave:
+    """The save a mod's dispatch() gets: one JSON file, saves/mod-<mod id>.json (save data: the name must stay)."""
+
     def __init__(self, mod_id):
         import storage
 
@@ -77,10 +81,12 @@ class ModSave:
         self.written = False
 
     def read(self, default=None):
+        """The saved value, or `default` while nothing is saved."""
         value = self._storage.read(self.path, None) if self.path.exists() else None
         return default if value is None else value
 
     def write(self, data):
+        """Saves `data` (anything JSON holds); ValueError above MOD_SAVE_LIMIT. command() reports the write."""
         text = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
         if len(text) > MOD_SAVE_LIMIT:
             raise ValueError(f'a mod save holds at most {MOD_SAVE_LIMIT // 1_000_000} MB')
@@ -479,11 +485,15 @@ def profile_loaded(profile):
 # an effect kind the game already has (atk, burn, standby, ...: passives.py, written as text by artifact_text.py) with
 # its own amount and filter, or a Lua file (relics/<key>.lua, code) that runs in every duel while the player owns it.
 RELIC_KEY = re.compile(r'^[a-z0-9_]{2,40}$')
+# Relics a mod added: key -> the name of the mod (named in its problem messages).
 MOD_RELICS = {}
+# Relics a mod's "change" touched (or gave code to); relic_ui sends their changed entries to the page.
 CHANGED_RELICS = set()
 # Changed game relics whose picture the mod sets; the others keep the game's (relic_ui).
 ART_CHANGED = set()
+# Relic keys a mod's "remove" lists: never offered (campaign_expansion); saved runs keep theirs.
 REMOVED_RELICS = set()
+# Key -> duel Lua of a mod relic (relics/<key>.lua or made from its blocks), or of a game relic a mod replaced.
 RELIC_LUA = {}
 # Code a mod adds to a game relic ("change" with relics/<key>.lua or "blocks"): it runs beside the relic's own effect, or
 # instead of it with "replace": true (the relic's effect kind becomes mod_lua).
@@ -491,6 +501,7 @@ EXTRA_RELIC_LUA = {}
 # Relic blocks of new and changed relics: their moments outside duels (relic_moment) and their run-wide shop totals
 # (relic_amount, {relic: {effect kind: amount}}).
 RELIC_BLOCKS = {}
+# The run-wide totals those blocks give: {relic: {effect kind: amount}}, only relics that give any (_keep_blocks).
 RELIC_PASSIVES = {}
 # True when a Challenge Level's player blocks hold effects outside duels (shop blocks, after a duel...): _rule_files.
 LEVEL_PASSIVES = False
@@ -695,11 +706,14 @@ def relic_lua(key):
 # New curses join content.CURSES, so bosses and Challenge Level 6 draw them like the game's; their Lua (from the same
 # blocks as relics, for the player as owner 0) runs in the duels they curse (passives.script). Changed game curses keep
 # their effect; the mod's blocks or Lua run beside it.
+# Curse key -> its Lua from mods (blocks and curses/<key>.lua), for new curses and game curses a mod changed.
 CURSE_LUA = {}
+# Curses a mod added: key -> the name of the mod.
 MOD_CURSES = {}
 # A curse's icon (user 2026-12-07): a picture in the mod's assets/curses/ ("storm.png") or the name of one of the game's
 # curse icons ("reduce-life-points": assets/icons/yugipedia/genres-<name>.png). experience-ui.curseIconFile shows it.
 CURSE_ICONS = {}
+# A valid "icon" value: a picture file name or a game icon name (letters, digits, - and _).
 CURSE_ICON = re.compile(r'^[A-Za-z0-9_-]{1,60}(\.(png|jpe?g|webp|svg))?$')
 
 
@@ -714,6 +728,7 @@ def _curse_icon(key, icon):
 
 # Curses a mod removes (never drawn: feedback_update.draw_curses).
 REMOVED_CURSES = set()
+# Curse keys follow the relic key rule: 2-40 lowercase letters, digits or "_".
 CURSE_KEY = RELIC_KEY
 
 

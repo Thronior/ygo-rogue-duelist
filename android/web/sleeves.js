@@ -6,6 +6,7 @@
 // teammate's sleeve. Opponents, the CPU and replays keep the normal back.
 // Art: tools/generate_character_sleeves.cjs (assets/sleeves/<slug>.jpg) and tools/generate_card_sleeves.cjs
 // (assets/sleeves/cards/<id>.jpg).
+// Imported by mobile.js, tag-session.js, collector-ui.js, mod-cosmetics-ui.js and idle-bets.js.
 export let CARD_BACK = 'assets/card-back.jpg';
 // A mod's Duel Look can change the normal card back while it is chosen (mod-cosmetics-ui.js); importers read the new value.
 export function setCardBack(path) {
@@ -20,7 +21,9 @@ const slug = name =>
     .normalize('NFKD')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+// A card sleeve id: up to 64 lowercase letters, digits and dashes.
 const isCardSleeve = key => typeof key === 'string' && /^[a-z0-9-]{1,64}$/.test(key);
+// The content's card sleeve with this id, or null.
 const cardSleeve = (content, key) => (isCardSleeve(key) ? content?.cardSleeves?.find(s => s.id === key) || null : null);
 // A saved value: a character index (number or digits) or a card sleeve id; anything else is the normal back.
 function sleeveKey(value) {

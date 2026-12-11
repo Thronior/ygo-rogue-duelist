@@ -23,6 +23,7 @@ const REASON_DESTROY = 0x1,
   REASON_DISCARD = 0x4000;
 // The core reports some card fields (race on the field) as BigInt; bit tests need plain numbers.
 const bits = value => Number(value || 0);
+// A monster zone or Spell & Trap zone.
 const onField = location => location === L.MZONE || location === L.SZONE;
 
 // The counters for this duel, created on first use and kept on the duel object. sleeveMetricsEvent() sends them, minus the

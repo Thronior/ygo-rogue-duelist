@@ -31,6 +31,8 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 BASE = 'https://arab-duelists.com'
+# Where the text goes: card id -> [name, effect text, hint strings]. LOCAL (card faces, the provenance manifest) is
+# never shipped; CACHE keeps every fetched page so a rerun asks the site again only for new cards.
 TRANSLATIONS = ROOT / 'data/i18n/cards/ar.json'
 LOCAL = ROOT / 'local/arabic-cards'
 CARDS_OUT = LOCAL / 'cards'
@@ -39,6 +41,7 @@ PROVENANCE = LOCAL / 'import-manifest.json'
 USER_AGENT = 'YGO-Rogue-Arabic/1.0 (Arabic localization)'
 
 
+# Collects a card page's og:title (Arabic name), og:description (effect text) and og:image meta tags.
 class CardPage(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -53,6 +56,7 @@ class CardPage(HTMLParser):
             self.meta[key] = values.get('content', '')
 
 
+# Text with normalized line ends and spaces, at most one blank line in a row.
 def clean_text(value):
     value = str(value or '').replace('\r\n', '\n').replace('\r', '\n')
     value = re.sub(r'[ \t]+', ' ', value)
@@ -60,10 +64,12 @@ def clean_text(value):
     return re.sub(r'\n{3,}', '\n\n', value).strip()
 
 
+# A JSON file, or default when it does not exist.
 def read_json(path, default):
     return json.loads(path.read_text(encoding='utf8')) if path.exists() else default
 
 
+# Writes JSON through a temporary file, so an interrupted run never leaves a half-written file.
 def write_json_atomic(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + '.tmp')
@@ -71,6 +77,8 @@ def write_json_atomic(path, value):
     os.replace(temp, path)
 
 
+# Requests only https://arab-duelists.com pages, at least `delay` seconds apart; a 429 answer waits out its
+# Retry-After (up to 60 s) before the error is raised.
 class Fetcher:
     def __init__(self, delay, timeout):
         self.delay = delay
@@ -108,12 +116,14 @@ class Fetcher:
             raise
 
 
+# Every card id of the game's card pool.
 def current_ids():
     import campaign
 
     return sorted({int(card['id']) for card in campaign.CARDS})
 
 
+# {'name', 'desc', 'image'} from a card page; refuses a page without text or with an image URL off the site.
 def parse_card_page(card_id, body, image_id=None):
     parser = CardPage()
     parser.feed(body.decode('utf-8', errors='replace'))
@@ -146,6 +156,7 @@ def site_card_id(fetcher, name):
     return None
 
 
+# Saves a card face as a JPEG of at most 288x420.
 def save_card_image(card_id, data, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_suffix('.jpg.tmp')
@@ -156,6 +167,7 @@ def save_card_image(card_id, data, target):
     os.replace(temp, target)
 
 
+# Command line (see the module docstring).
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     scope = parser.add_mutually_exclusive_group(required=True)

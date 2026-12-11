@@ -2,11 +2,15 @@
 // to sort it out and doesnt get clogged when u have like 20+ cards"; the user: "fair will do"). An item's folder is its
 // "folder" text (new cards in cards/cards.json, new relics in relics.json); the game ignores it. The Cards page
 // (card-studio.js) and lists with folders:true (form.js) group their rows under collapsible folder heads.
+// Imported by card-studio.js, form.js and schemas.js.
 import { el, markChanged } from './form.js';
 import { icon } from './icons.js';
 
+// Folders the maker closed, as '<scope>:<name>' keys. localStorage 'mm-folders-shut' is the Maker's saved view state
+// (keep the name); only the last 200 are kept.
 const shut = new Set(JSON.parse(localStorage.getItem('mm-folders-shut') || '[]'));
 const remember = () => localStorage.setItem('mm-folders-shut', JSON.stringify([...shut].slice(-200)));
+// An item's folder name, '' when it has none.
 export const folderOf = item => (typeof item?.folder === 'string' ? item.folder.trim() : '');
 // The folder names of these items, sorted (no "" in the list).
 export const folderNames = items =>

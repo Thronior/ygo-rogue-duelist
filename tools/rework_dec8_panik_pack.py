@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = 'DRAFT-PANIK'
+# Card names (as in the card data) that leave every slot of the pack.
 REMOVE = [
     # Off-theme (EARTH, not Fiend)
     'Mountain Warrior',
@@ -38,6 +39,8 @@ REMOVE = [
     'Kryuel',
     'Gemini Imps',
 ]
+# Card names put in the common slot, then ADD_RARE in the rare slot (also shown as the pack's rares), each with that
+# rarity label.
 ADD_COMMON = [
     # Kept by the user (2026-12-08); re-added for a pack where an earlier run of this tool removed them.
     'Mystic Clown',
@@ -62,6 +65,7 @@ ADD_RARE = ['Lesser Fiend', 'Archfiend of Gilfer', 'Ryu Kokki', 'Vampire Lord']
 
 
 def main():
+    """Applies REMOVE, ADD_COMMON and ADD_RARE to the pack in data/packs.json; writes only when something changed."""
     by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/cards.json').read_text(encoding='utf8'))}
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))

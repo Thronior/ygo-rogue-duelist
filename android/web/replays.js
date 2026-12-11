@@ -220,6 +220,7 @@ export function saveRecording(engine) {
 // A Worker without the batch route (404/405) is handled by sending the replays one at a time.
 export async function sendReplayBatch(rows, request = fetch) {
   const ids = await Promise.all(rows.map(row => hash(row.bytes)));
+  // Bytes as base64.
   const encode = bytes => {
     let text = '';
     for (const n of new Uint8Array(bytes)) text += String.fromCharCode(n);

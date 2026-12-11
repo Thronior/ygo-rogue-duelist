@@ -1,3 +1,5 @@
+// The route screen's opponent cards (portraits that are reveal buttons, rewards, packs), the boss banner and reroll
+// controls, and the duel intro / boss reel cinematics. Imported by mobile.js and tag-ui.js.
 import { freeJarUse, revealPrice } from './jar-relics.js';
 import { rewardIcon } from './reward-icons.js';
 import { coinLabel } from './coin-label.js';
@@ -21,6 +23,7 @@ export const shopCategoryAttrs = reward =>
   reward?.key
     ? ` data-do="shop-category" data-category="${esc(reward.key)}" data-label="${esc(reward.label || reward.key)}" role="button" tabindex="0" aria-label="${esc(reward.label || reward.key)}: view cards"`
     : '';
+// 'View cards' under a SHOP BOOST row whose category has a card list (reward.key).
 export const shopCategoryHint = reward => (reward?.key ? '<small class="reward-view-cards">View cards</small>' : '');
 // Guaranteed shop relic (user, 2026-11-26): the relic art alone at the end of the SHOP BOOST row, no border, no glow, no
 // label. Tapping it shows the relic's effect (mobile.js 'route-relic'); the shop after this opponent stocks it.
@@ -33,7 +36,9 @@ export function routeRelicChip(content, reward) {
 }
 const ucTag =
   '<span class="uc-opponent-tag" title="Ultimate Collector opponent" aria-label="Ultimate Collector opponent">UC</span>';
+// True when the run has Deck Spyglass, or a mirror relic copying it.
 export const hasSpyglass = r => (r.artifacts || []).includes('deck_spyglass') || r.mirror_copy === 'deck_spyglass';
+// Coins for the next boss reroll: 30, 50, then 100 rising by 50 each time; 0 when a Cyber Jar use makes it free.
 export const bossRerollPrice = r => {
   if (freeJarUse(r, 'cyber_jar', 'boss')) return 0;
   const n = Math.max(0, Number(r.boss_rerolls) || 0);
@@ -47,6 +52,7 @@ export function revealCost(r) {
     ? { amount: price * 10, unit: 'LP', can: r.lp - price * 10 >= 1 }
     : { amount: price, unit: 'coins', can: r.gold >= price };
 }
+// The cost on the portrait frame: Free, an LP amount or a coin amount.
 export const revealCostLabel = cost =>
   cost.amount === 0
     ? 'Free'
@@ -69,6 +75,7 @@ export function encounterPortrait(content, r, i, { revealAttr = 'data-opponent',
 export const swordsIcon = cls =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg>`;
 const START_LABEL = '<span class="start-label">Start duel</span>' + swordsIcon('start-swords');
+// One opponent on the route screen: the portrait (the reveal button) and its reward rows.
 export function encounterCard(content, r, i, { button, curseIcons } = {}) {
   // A missing reward or pack leaves its row out instead of stopping the screen (Discord, 2026-11-16: the relicless
   // hidden fight had no reward for its opponent, so "Cannot read 'pack'" stuck the run on load).
@@ -93,6 +100,7 @@ export function bossVoice(content, r, i, collector = false) {
 export function bossBanner(r) {
   return `<div class="boss-banner"><h2>Boss Duel</h2></div>`;
 }
+// The boss screen's coin wallet and the reroll button with its price.
 export function bossControls(r, { tag = false, disabled = false, action = 'boss-reroll' } = {}) {
   const cost = bossRerollPrice(r);
   return `<div class="boss-economy"><div class="boss-wallet" aria-label="${coinLabel(r.gold)} coins"><img src="assets/ui/coins.png" alt=""><div><small>YOUR COINS</small><strong>${coinLabel(r.gold)}</strong></div></div><button class="boss-reroll-shop" ${tag ? 'data-tag' : 'data-do'}="${action}" ${disabled || r.gold < cost ? 'disabled' : ''} aria-label="Reroll ${tag ? 'bosses' : 'boss'} for ${cost} coins"><span class="boss-reroll-label"><span aria-hidden="true">↻</span> REROLL</span><span class="boss-reroll-price"><img src="assets/ui/coins.png" alt="Coins"><strong>${cost}</strong></span></button></div>`;
@@ -116,6 +124,7 @@ export async function playEncounterReveal({
   const overlay = document.createElement('section');
   overlay.className = 'encounter-cinematic ' + (slot ? 'boss-reel' : 'duel-intro');
   overlay.setAttribute('role', 'status');
+  // A versus portrait; `uc` adds the Ultimate Collector tag.
   const portrait = (i, uc = false) => {
     const c = content.characters[i];
     return `<div class="versus-portrait"><img src="assets/${esc(c.sprite)}" alt="${esc(c.name)}"><strong>${esc(c.name)}</strong>${uc ? ucTag : ''}</div>`;
@@ -144,6 +153,7 @@ export async function playEncounterReveal({
   const windows = [...overlay.querySelectorAll('.slot-window')],
     animations = [];
   let timer, watch, spin;
+  // Puts characters `ids` in the reel windows.
   const show = ids =>
     windows.forEach((w, n) => {
       const c = content.characters[ids[n]];
@@ -161,6 +171,7 @@ export async function playEncounterReveal({
     };
   try {
     sound(slot && !finale ? 'diceroll' : 'nextturn', slot && !finale ? 0.18 : 0.25, slot && !finale ? 1450 : 0);
+    // The reels start on other characters, never on the opponents they land on.
     const initial = (content.playable || content.characters.map((_, i) => i)).filter(i => !opponents.includes(i));
     show(slot && !reduced ? opponents.map((_, n) => initial[n % initial.length]) : opponents);
     if (finale && !reduced) {
@@ -279,6 +290,8 @@ export async function playEncounterReveal({
   }
 }
 
+// Flashes over the hidden portrait (before), runs update() (the reveal and redraw), then fades the flash out over the
+// new portrait that after() returns. Without `before`, only update() runs.
 export async function playPortraitReveal({ before, update, after, active = () => true }) {
   if (!before) {
     await update();

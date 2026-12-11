@@ -1,4 +1,11 @@
+// Duel engine for rooms with other humans: Tag (2 partners vs the CPU's team), PvP (Draft, Ultimate Collector, the Tag
+// final 1v1) and 2v2 Draft ("team"). It is MobileDuel (duel.js) plus per-seat views: each remote player gets a snapshot
+// with the other side's hidden cards removed. Imported by tag-session.js (which sends those views), collector-ui.js,
+// spectate-ui.js, hotseat-duel.js and free-tag-duel.js.
+
 import { MobileDuel, M, L, P } from './duel.js';
+// Mirrors a value so seat 1 sees itself as player 0: swaps 0 and 1 in the player, controller, owner and reason-player
+// fields, recursively. Drops "wire" (the raw engine prompt).
 export function flipPerspective(value) {
   if (Array.isArray(value)) return value.map(flipPerspective);
   if (!value || typeof value !== 'object') return value;
@@ -34,6 +41,7 @@ const LOG_SIDES = [
   [/^You guessed /, 'Opponent guessed '],
   [/^Opponent guessed /, 'You guessed ']
 ];
+// The duel log as this seat reads it (seat 1 gets the You/Opponent swap).
 export function seatLogs(logs, seat) {
   return (logs || []).map(line => {
     if (seat !== 1) return line;
@@ -46,6 +54,8 @@ export function seatLogs(logs, seat) {
 // and each slot answers its own prompts. Everything else follows PvP: hidden cards stay hidden per team, and team 1 sees
 // the duel from its own side.
 export class TagDuel extends MobileDuel {
+  // mode: 'tag' (2 humans vs the CPU's team), 'pvp' (one human each side) or 'team' (2v2).
+  // teams: [[deck, ...], [deck, ...]], each deck {main, extra}: two decks per team, one in PvP.
   startTag({ teams, lp, enemyLP, draw = 5, enemyDraw = 5, seed, passives = '', names, mode = 'tag', rules = null }) {
     this.presentationKey = seed;
     this.team = mode === 'team';
@@ -79,6 +89,7 @@ export class TagDuel extends MobileDuel {
       rules
     );
   }
+  // Tracks which partner placed each field card and the Tag swap (M.TAG_SWAP), then lets MobileDuel handle the message.
   onMessage(message) {
     // Which partner put each of the team's field cards there, so a face-down card shows its owner's sleeve (sleeves.js).
     // A card keeps its seat while it moves between field zones; anything else arriving came from the active partner.
@@ -105,6 +116,7 @@ export class TagDuel extends MobileDuel {
     }
     super.onMessage(message);
   }
+  // The public state plus a `tag` block: active partner per team, who placed each field card, names, response counter.
   snapshot() {
     return {
       ...super.snapshot(),
@@ -117,6 +129,8 @@ export class TagDuel extends MobileDuel {
       }
     };
   }
+  // The seat that must answer the pending prompt: slot 0-3 in 2v2, the engine player in PvP, else team 0's active
+  // partner (null while the CPU answers).
   get respondingSeat() {
     if (this.team) {
       const p = this.pending?.player;
@@ -124,6 +138,8 @@ export class TagDuel extends MobileDuel {
     }
     return this.pvp ? (this.pending?.player ?? null) : this.pending?.player === 0 ? this.activeSeats[0] : null;
   }
+  // Applies one player's answer. `number` must equal responseNumber, so a late or repeated message is refused instead
+  // of answering a newer prompt. Side 1's answers in PvP are flipped back to the engine's view.
   respondFor(seat, number, response) {
     if (this.respondingSeat !== seat) throw Error('Wait for your teammate.');
     if (number !== this.responseNumber) throw Error('That choice is stale. Refresh the duel state.');
@@ -140,6 +156,8 @@ export class TagDuel extends MobileDuel {
     const { relicFeedback, ...stats } = this.aiModifiers || {};
     return { ...stats };
   }
+  // The view sent to a Tag player: their team's cards plus only what is public of the CPU's side (PvP and 2v2 have
+  // their own views below).
   snapshotFor(seat) {
     if (this.team) return this.teamSnapshot(seat);
     if (this.pvp) return this.pvpSnapshot(seat);
@@ -194,6 +212,7 @@ export class TagDuel extends MobileDuel {
     enemy.hand = enemy.hand.map((c, sequence) =>
       c && this.handRevealed(0, { ...c, controller: 1, location: L.HAND, sequence }) ? c : { code: 0 }
     );
+    // position & 5: POS_FACEUP_ATTACK (1) | POS_FACEUP_DEFENSE (4), so 0 means face-down (the same test below).
     for (const zone of ['monsters', 'spells'])
       enemy[zone] = enemy[zone].map(c =>
         c && !(c.position & 5)
@@ -349,6 +368,8 @@ export class TagDuel extends MobileDuel {
       .filter(c => c.kind !== 'reveal' || c.public === true)
       .map(c => (c.kind === 'move' ? { ...c, code: 0 } : c));
   }
+  // Animation cues for a seat: in PvP and 2v2 a moving card's identity is stripped and private reveals go only to their
+  // audience.
   cuesFor(seat, cues) {
     if (this.team) seat = seat >> 1;
     if (!this.pvp) return cues;

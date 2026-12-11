@@ -10,6 +10,7 @@ export const ADMIN_EMOTES = ['❤️', '😜', '🍆'];
 const DUEL_KINDS = new Set(['damage', 'heal', 'set-lp', 'hand']);
 const SHOW_KINDS = new Set(['text', 'emote']);
 const RUN_KINDS = new Set(['coins', 'run-lp', 'relic-add', 'relic-remove', 'curse-add', 'curse-remove', 'pool']);
+// Which group an action's kind belongs to (see the kinds above).
 export const isDuelAdmin = a => DUEL_KINDS.has(a?.kind);
 export const isShowAdmin = a => SHOW_KINDS.has(a?.kind);
 export const isRunAdmin = a => RUN_KINDS.has(a?.kind);
@@ -75,6 +76,7 @@ export function adminAction(a) {
 // Centre-screen text on this device. Plain text only, so nothing typed can become markup.
 let banner = null,
   bannerTimer = null;
+// Shows an admin text as a banner at the top of the screen for `seconds`.
 export function showAdminText(text, seconds = 4) {
   if (!globalThis.document?.body) return;
   clearTimeout(bannerTimer);

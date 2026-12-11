@@ -15,6 +15,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+# Unlock rules as sleeve_progress.py reads them: D = unlocked from the start; L(key, n) = unlocked once the lifetime
+# counter `key` (kept across runs) reaches n.
 D = {'kind': 'default'}
 
 
@@ -609,11 +611,14 @@ ROWS = [
         L('oppWin:Zorc Necrophades', 3),
     ),
 ]
+# Sleeve ids the new rows are placed next to in data/card-sleeves.json (its order is the picker's order).
 DEFAULTS_AFTER = 'millennium-trials'
 REST_BEFORE = 'solid-gold'
 
 
 def main():
+    """Adds the missing rows to data/card-sleeves.json, writes each picture and records its source file in
+    tools/sleeve-art/sources.json; prints the ids to generate."""
     folder = Path(sys.argv[1])
     assert len(ROWS) == 121 and len({r[0] for r in ROWS}) == 121
     content = json.loads((ROOT / 'android/web/content.json').read_text(encoding='utf-8-sig'))
@@ -638,6 +643,7 @@ def main():
                 flat.resize((214, 307), Image.LANCZOS).save(ROOT / f'assets/sleeves/cards/{sid}.jpg', quality=88)
             else:
                 w, h = flat.size
+                # Trims Deds' 13 px frame off the art.
                 flat.crop((13, 13, w - 13, h - 13)).save(
                     ROOT / f'tools/sleeve-art/cards/{sid}.webp', quality=85, method=6
                 )

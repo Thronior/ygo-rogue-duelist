@@ -1,3 +1,5 @@
+// MobileDuel: one duel as the screens see it. It extends DuelEngine (engine.js) with the board memory the CPU uses
+// (summoned monsters, targets, revealed hands, turn counters) and chooseDecision, the CPU's answer to each prompt.
 import { rankedDecision } from './cpu-ranking.js';
 import { tributeSelection } from './cpu-card-plans.js';
 import { trackEffectTargets } from './selection-feedback.js';
@@ -329,6 +331,7 @@ export class MobileDuel extends DuelEngine {
       return r;
     // Only direct attacks: with blockers the order decides the battles, and that plan stays as it is.
     if (this.query(foe, L.MZONE).some(Boolean) || this.battleProtected?.[foe]) return r;
+    // The attacker's current ATK on the field.
     const power = c => {
       const live = this.query(p, L.MZONE)[c.sequence];
       return live?.attack ?? c.attack ?? 0;
@@ -415,6 +418,7 @@ export class MobileDuel extends DuelEngine {
     );
     if (!allowed.size) return null;
     const { sure, maybe } = this.knownHand(p, 1 - p);
+    // How much a named card would hurt: a monster's higher stat, 1800 for a Spell or Trap.
     const danger = code => {
       const d = this.data[code] || {};
       return d.type & 1 ? Math.max(d.attack || 0, d.defense || 0) : 1800;
@@ -726,6 +730,7 @@ export class MobileDuel extends DuelEngine {
         sequence: m.target.sequence
       });
     if (this.cardTargets?.size) {
+      // Forgets remembered targets involving a card that left its zone (as the targeting card or as the target).
       const gone = c =>
         c &&
         [...this.cardTargets].forEach(([key, t]) => {
@@ -1739,6 +1744,7 @@ export class MobileDuel extends DuelEngine {
       mush = x => this.name(x.code) === 'Mushroom Man #2';
     if (n === 'Mushroom Man #2') {
       if (this.lp[p] <= 800) return true;
+      // A Level 4 or lower monster that is not a Fusion, Ritual or Token (0x40c0 = 0x40 | 0x80 | 0x4000).
       const body = x => {
         const t = this.data[x.code]?.type || 0;
         return t & 1 && !(t & 0x40c0) && (this.cards.get(x.code)?.level || 0) <= 4;
@@ -1782,6 +1788,7 @@ export class MobileDuel extends DuelEngine {
       );
       const boardCard =
         this.name(this.placementCode) === 'Destiny Board' || this.name(this.resolvingChain) === 'Destiny Board';
+      // Lower ranks are filled first: own side, then Monster Zones, then the zone order described above.
       const rank = p => {
         const edge = boardCard
           ? p.player === 1
@@ -1876,6 +1883,8 @@ export class MobileDuel extends DuelEngine {
         (smart.projectedAttack(c) > threat && own.every(x => atk(x) <= threat))
       );
     };
+    // False when paying the card's LP cost (read from its text, "pay N LP") would leave too little: 500, or the biggest
+    // threat's ATK while they have monsters and we have none.
     const safeCost = c => {
       const cost = /pay ([\d,]+) (?:LP|Life Points)/i.exec(this.cards.get(c.code)?.desc || '');
       return (
@@ -2055,6 +2064,7 @@ export class MobileDuel extends DuelEngine {
     // first card listed was paid: a 1600 Breaker beside a Set Spirit Reaper.
     if (m.type === M.SELECT_UNSELECT_CARD && m.player === p && this.name(this.effect?.code) === 'Monster Gate') {
       if (m.can_finish) return { type: R.SELECT_UNSELECT_CARD, index: null };
+      // Type bit 0x4000 is TYPE_TOKEN: a Token is paid first.
       const cost = c => (stat(c).type & 0x4000 ? -1 : smart.expendable(c)) - smart.tributeAdj(c),
         choices = (m.select_cards || []).map((c, i) => ({ c: live(c) || c, i })).sort((a, b) => cost(a.c) - cost(b.c));
       if (choices.length) return { type: R.SELECT_UNSELECT_CARD, index: choices[0].i };
@@ -2108,6 +2118,8 @@ export class MobileDuel extends DuelEngine {
       (m.select_cards || []).length
     ) {
       if (m.can_finish) return { type: R.SELECT_UNSELECT_CARD, index: null };
+      // Lower is banished first: Graveyard monsters by ATK (Relinquished and Thousand-Eyes Restrict count 1500 more);
+      // cards outside the Graveyard last.
       const keepValue = c =>
         c.location !== L.GRAVE
           ? 100000
@@ -2133,6 +2145,7 @@ export class MobileDuel extends DuelEngine {
       m.select_cards.every(c => c.controller === p && c.location === L.MZONE)
     ) {
       if (m.can_finish) return { type: R.SELECT_UNSELECT_CARD, index: null };
+      // Higher is Tributed first: expendable monsters, Tokens (0x4000) above all.
       const worth = c => {
         const f = live(c) || c;
         return -smart.expendable(f) + (stat(c).type & 0x4000 ? 5000 : 0) + smart.tributeAdj(f);
@@ -2150,9 +2163,12 @@ export class MobileDuel extends DuelEngine {
       !this.battleProtected?.[1 - p] &&
       !smart.battleProof(t, attacker) &&
       !smart.attackLocked(t);
+    // A SELECT_IDLECMD answer: the action (I.*) and the card's index in that action's list.
     const idle = (action, index = null) => ({ type: R.SELECT_IDLECMD, action, index });
     // Main Phase / Standby Phase menu: summons, Sets, activations, position changes and going to the Battle Phase.
     if (m.type === M.SELECT_IDLECMD) {
+      // True when the monster can attack with a gain: no lock on it, ATK above 0, and a target it beats (every target
+      // when the opponent picks the target) or an open lane.
       const usefulAttacker = c =>
         !smart.attackBlocked(c, p, true) &&
         smart.projectedAttack(c) > 0 &&
@@ -2361,6 +2377,7 @@ export class MobileDuel extends DuelEngine {
         return false;
       });
       if (helpful) return idle(I.SELECT_ACTIVATE, helpful.index);
+      // Cards with their index, highest ATK first.
       const ranked = list => list.map((c, i) => ({ c, i })).sort((a, b) => atk(b.c) - atk(a.c));
       const firstMove = own.length === 0 && enemy.length === 0 && this.query(p, L.GRAVE).filter(Boolean).length === 0;
       if (smart.battleBeforeSummon()) return idle(I.TO_BP);
@@ -2503,6 +2520,8 @@ export class MobileDuel extends DuelEngine {
             (usefulAttacker(x.c) || smart.summonUtility(x.c) || (smart.saferPosition(x.c) === true && !flipAnswer)) &&
             worthwhile(x.c)
         );
+      // True when the summoned monster alone attacks for lethal this turn (no monsters or battle protection on their
+      // side).
       const summonIsLethal = x =>
         !!x &&
         m.to_bp &&
@@ -2878,6 +2897,8 @@ export class MobileDuel extends DuelEngine {
       // only legal answer: one that wins its battle cleanly first (strongest), then one that destroys a monster whose battle
       // damage comes back to us but leaves us alive, then the rest (weakest first: the least damage).
       if (!best && !m.to_m2 && !m.to_ep && m.attacks.length) {
+        // 3: wins its battle without backfiring; 2: destroys a monster and the damage back leaves us alive; 1: the
+        // rest.
         const rank = x => {
           const beaten = enemy.filter(t => x.power > strength(t));
           if (beaten.some(t => !smart.attackBackfires(x.a, t))) return 3;
@@ -3211,6 +3232,7 @@ export class MobileDuel extends DuelEngine {
       // The count is per seat and starts at 0 each duel (2026-11-29): shared and never reset, the guess depended on the other
       // seat's guesses and earlier duels, so the EDOPro adapter (one seat, fresh each duel) attacked the other face-down twin.
       if (targetAttack && candidates.length > 1 && candidates[0].score !== -Infinity) {
+        // The field card behind candidate x when it is a face-down monster this seat has not seen, else null.
         const unseen = x => {
           const f = this.query(x.c.controller, L.MZONE)[x.c.sequence];
           return f && !visible(f) && !this.knownFieldCard(p, f) ? f : null;

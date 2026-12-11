@@ -1,4 +1,11 @@
-"""Private local backup browser: --key-file <DPAPI file> [--port 4450]."""
+"""Private local backup browser: --key-file <DPAPI file> [--port 4450].
+
+Usage: python tools/backup_admin.py --key-file <file written by backup_admin_credentials.save_key> [--port 4450]
+Serves a page on 127.0.0.1 (open the printed link: its one-time session token guards every request) that lists the
+players' cloud save backups from the rooms Worker's /backup/list route and downloads a snapshot as
+YGO-<code>-recovery.json (/backup/export), for the owner to restore in Settings > Recover Save Data. The admin token
+never reaches the page.
+"""
 
 import argparse, json, secrets, urllib.request, urllib.parse
 from pathlib import Path
@@ -16,6 +23,7 @@ endpoint = json.loads((ROOT / 'android/web/multiplayer-config.json').read_text()
 
 
 def api(op, body):
+    """POSTs JSON to the rooms Worker's /backup/<op> with the admin token; returns the response bytes."""
     request = urllib.request.Request(
         endpoint + '/backup/' + op,
         data=json.dumps(body).encode(),
@@ -29,6 +37,7 @@ def api(op, body):
         return r.read()
 
 
+# The admin page (one string): lists devices with their snapshots, filters by recovery code or collector name.
 PAGE = '''<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Save Recovery Admin</title><style>body{font:16px system-ui;background:#102732;color:#ecf3f3;max-width:1100px;margin:30px auto;padding:16px}input,button,select{font:inherit;padding:10px;margin:5px;background:#1d4555;color:white;border:1px solid #76939c;border-radius:5px}article{padding:15px;margin:15px 0;border:1px solid #76939c;border-radius:8px}code{overflow-wrap:anywhere;color:#ffe18d}small{display:block;color:#bbcdd3}</style><h1>Save Recovery</h1><p>Search by recovery code or Ultimate Collector name. Download a snapshot and send it privately to its owner. They restore it in Settings → Recover Save Data.</p><input id=q placeholder="Recovery code / collector name" size=35><button id=refresh>Refresh</button><p id=status></p><main id=rows></main><script>
 const token=new URLSearchParams(location.search).get('session');let data=[];const status=document.querySelector('#status');
 async function load(){try{status.textContent='Loading…';data=[];let cursor;do{const r=await fetch('/api/list?session='+encodeURIComponent(token)+(cursor?'&cursor='+encodeURIComponent(cursor):''));if(!r.ok)throw Error('Could not read backups');const v=await r.json();data.push(...v.backups);cursor=v.cursor}while(cursor);status.textContent=data.length+' devices backed up';draw()}catch(e){status.textContent=e.message}}
@@ -36,6 +45,7 @@ function draw(){const root=document.querySelector('#rows');root.replaceChildren(
 document.querySelector('#refresh').onclick=load;document.querySelector('#q').oninput=draw;load();</script>'''
 
 
+# Routes: / (the page), /api/list?cursor=, /api/export?code=&revision=; all need ?session=<token>.
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass

@@ -124,6 +124,7 @@ export class LessonCoach {
   // The hand tour: each stop shows its card in the card window.
   async tour() {
     for (const [i, stop] of TOUR.entries()) {
+      // This stop's card in the hand, if it has one.
       const hand = () => (stop.card ? document.querySelector(`.hand [data-code="${stop.card}"]`) : null);
       if (stop.card) this.host.setPreview(stop.card, hand());
       await this.card({ ...stop, count: `${i + 1} / ${TOUR.length}` }, () => {
@@ -140,10 +141,12 @@ export class LessonCoach {
   // A phase explanation while the phase strip lights that phase. Waits only when the script says so.
   async phase(info) {
     if (!info) return;
+    // The phase strip button being explained.
     const button = () => document.querySelector(`.phases [data-phase="${info.phase}"]`);
     // The strip shows the phase the duel has already reached; light the one being explained instead.
     const strip = [...document.querySelectorAll('.phases [data-phase]')],
       lit = strip.filter(b => b.classList.contains('active'));
+    // on: lights only the explained phase; off: puts back the phase the duel is really in.
     const mark = on => {
       for (const b of strip) b.classList.toggle('active', on ? b === button() : lit.includes(b));
     };

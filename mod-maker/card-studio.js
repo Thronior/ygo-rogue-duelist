@@ -31,6 +31,7 @@ import { edoproButtons, fetchCardPicture, isRealCard, edoproPictureURL, official
 let selected = null; // {kind: 'add', index} or {kind: 'change', id}
 const luaChosen = new WeakSet(); // cards switched to "Lua script" before a script was written
 const query = { text: '' };
+// Marks the project edited (replaced by setCardChanged).
 let changed = () => {};
 // app.js hands in the function that marks the project edited.
 export function setCardChanged(fn) {
@@ -95,6 +96,8 @@ const gameCard = id => game.cards.find(c => c[0] === Number(id));
 // using Lua ... the example code that pop up by default isn't terribly useful"): where real scripts are, and a real card's
 // script copied in to start from. Scripts start with GetID(), so a copied one works under the new card's ID as it is.
 const CARD_SCRIPTS = 'https://github.com/ProjectIgnis/CardScripts';
+// The help above a card's Lua box: a link to CARD_SCRIPTS and a box that copies a real card's official script in
+// (edopro.js officialScript).
 function luaHelp(script, id, name, rerender, lead) {
   const input = el('input', {
     type: 'text',
@@ -310,10 +313,12 @@ function fillBlock(text, p) {
           : '…'
   );
 }
-// An always-on block among an activated effect's actions becomes its own always-on effect, first, as the game does
+// An always-on block among an activated effect's actions becomes its own always-on effect, after it, as the game does
 // (mod_hooks.split_always_on): "This card's effects cannot be negated. When this card is Summoned: draw ...".
 // True for an action block that is always on (static, not an activated effect).
 const isAlways = b => game.blocks.acts?.find(x => x.key === b?.k)?.always;
+// Returns the effects with an activated effect's always-on actions split off into a 'continuous' effect after it.
+// Effects that are not activated, or whose actions are all or none always-on, stay as they are.
 export function splitAlwaysOn(effects) {
   return (effects || []).flatMap(e => {
     const acts = e.acts || [],
@@ -816,6 +821,7 @@ export const MATERIAL_KINDS = [
   ['low', 'Any Level 4 or lower monster'],
   ['high', 'Any Level 5 or higher monster']
 ];
+// Card kinds by the card's type text. A Ritual Spell is a 'Spell Card' whose race column holds its Spell kind 'Ritual'.
 const isFusion = c => /Fusion/.test(c?.type || '');
 const isRitualMonster = c => /Ritual/.test(c?.type || '') && c?.type !== 'Spell Card';
 const isRitualSpell = c => c?.type === 'Spell Card' && c?.race === 'Ritual';
@@ -1495,7 +1501,8 @@ function preview(c, art, text, whole = null, fromCard = false, extra = null) {
     )
   );
 }
-// Redraws the preview a moment after the last change, and keeps the card picture of the mod up to date.
+// Redraws the preview a moment after the last change, and keeps the card picture of the mod up to date: the preview
+// 120 ms after the last edit, the stored picture (store, slower) 900 ms after it.
 let liveTimer = null,
   storeTimer = null;
 function liveRedraw(c, art, text, store, fromCard = false) {

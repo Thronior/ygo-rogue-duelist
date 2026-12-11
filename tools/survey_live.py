@@ -19,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 report = runpy.run_path(str(ROOT / 'tools/survey_report.py'), run_name='survey_live')
+# Seconds a download is reused; the open page reloads itself every AUTO_RELOAD_SECONDS. tools/survey_site.py runs the
+# lines from AUTO_RELOAD_SECONDS to the end of AUTO_RELOAD to reuse the reload script: keep them self-contained.
 REUSE_SECONDS = 120
 AUTO_RELOAD_SECONDS = 300
 # Added to the served page only (survey_report.py's saved snapshots stay static): reload every 5 minutes, put the scroll
@@ -46,6 +48,7 @@ def page():
         return _cache['page']
 
 
+# Serves only / and /index.html; a failed download shows a short page that retries at the next reload.
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.split('?')[0] not in ('/', '/index.html'):
@@ -79,6 +82,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    """Starts the server and opens the page."""
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     # --50k serves the 50K survey (survey_report.py reads the flag), on port 4241 so both pages can stay open.
     port = int(args[0]) if args else (4241 if '--50k' in sys.argv else 4240)

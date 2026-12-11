@@ -1,8 +1,14 @@
+// Deck helpers for Watch CPU duel and its deck editor: the seeded shuffle every seat uses, deck checks, the text
+// export of a deck suggestion and the card sort order. Imported by cpu-viewer.js, cpu-deck-editor.js, idle-bets-sim.js,
+// mobile.js, pack-inspection.js, mod-deck-test.js and mod-deck-test-worker.js.
 import { LIMITS } from './collector-rules.js';
 export const cloneDeck = d => ({ main: [...d.main], extra: [...(d.extra || [])] });
+// Each seat's deck: that character's deck at the seat's tier, or testDeck.deck on seat testDeck.side.
 export function cpuMatchDecks(characters, tiers, cpuDecks, testDeck = null) {
   return characters.map((id, p) => (p === testDeck?.side ? testDeck.deck : cpuDecks[id][tiers[p]]));
 }
+// A seeded Fisher-Yates shuffle (mulberry32 numbers, the seat mixed into the seed): the same seed and seat always give
+// the same order.
 export function shuffleCPUDeck(cards, seed, seat = 0) {
   const result = [...cards];
   let state = ((seed >>> 0) ^ Math.imul(seat + 1, 0x9e3779b9)) >>> 0;
@@ -19,10 +25,14 @@ export function shuffleCPUDeck(cards, seed, seat = 0) {
   }
   return result;
 }
+// Shuffles every seat's Main Deck from one seed.
 export function shuffleCPUMainDecks(decks, seed) {
   return decks.map((deck, seat) => shuffleCPUDeck(deck.main, seed, seat));
 }
+// A deck as one string, to tell whether it changed.
 export const fingerprint = d => JSON.stringify([d.main, d.extra || []]);
+// { errors, warnings }: errors break the game's rules (size, unknown card, wrong deck, more than 3 copies); warnings
+// are over the Ultimate Collector limit (LIMITS).
 export function deckIssues(deck, cards, minimum = 40) {
   const by = new Map(cards.map(c => [c.id, c])),
     counts = new Map(),
@@ -47,6 +57,7 @@ export function deckIssues(deck, cards, minimum = 40) {
   }
   return { errors: [...new Set(errors)], warnings };
 }
+// The plain-text deck suggestion (both decks, then the +/- changes from `original`) for the editor's copy button.
 export function textDeck({ title, label, deck, original, cards, version }) {
   const by = new Map(cards.map(c => [c.id, c.name])),
     lines = [
@@ -70,10 +81,12 @@ export function textDeck({ title, label, deck, original, cards, version }) {
   return lines.join('\n');
 }
 
+// Sort rank of the card frame: Normal, Effect, Ritual, Fusion monster, then Spell, then Trap (EDOPro type bits).
 export function cardFrame(c) {
   const t = c.data.type;
   return t & 1 ? (t & 64 ? 3 : t & 128 ? 2 : t & 16 ? 0 : 1) : t & 2 ? 4 : 5;
 }
+// A monster's Type, or a Spell/Trap's kind ('Counter', 'Field', 'Equip' ...) from its type bits.
 export function cardKind(c) {
   const t = c.data.type;
   if (t & 1) return c.race || '';
@@ -91,6 +104,7 @@ export function cardKind(c) {
               ? 'Ritual'
               : 'Normal';
 }
+// Deck editor sort: 'name', 'level', 'atk', 'defense', 'type' or 'frame' (default); direction -1 reverses it.
 export function compareCards(a, b, sort = 'frame', direction = 1) {
   const alpha = () => a.name.localeCompare(b.name) || a.id - b.id;
   const type = () => cardKind(a).localeCompare(cardKind(b));

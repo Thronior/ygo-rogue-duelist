@@ -3,6 +3,7 @@
 The mirrors relay GitHub's release files, so nothing is uploaded to them: publishing on GitHub publishes there too.
 The list lives in android/src/com/shadowrun/game/UpdatePolicy.java (MIRRORS); the web check uses the CORS ones
 (android/web/android-update.js MANIFEST_MIRRORS). Usage: python tools/china_mirrors.py [VERSION]
+tools/publish_android_release.py runs check() after publishing.
 """
 
 import json, re, sys, time, urllib.request
@@ -13,6 +14,7 @@ MANIFEST = 'https://github.com/Thronior/ygo-rogue-duelist/releases/latest/downlo
 
 
 def mirrors():
+    """The mirror prefixes listed in UpdatePolicy.java's MIRRORS (each is put before the GitHub URL)."""
     source = (ROOT / 'android/src/com/shadowrun/game/UpdatePolicy.java').read_text(encoding='utf-8')
     block = re.search(r'MIRRORS\s*=\s*\{([^}]*)\}', source).group(1)
     return re.findall(r'"(https://[^"]+/)"', block)

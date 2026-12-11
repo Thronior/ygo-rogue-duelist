@@ -6,6 +6,7 @@
 const NONE = { activation: () => null, wrap: api => api };
 const SELECT_TRIBUTE = 20; // OCG message type: Tribute choices (no target hint there)
 const present = new WeakMap();
+// True when any card in the duel data has a mod CPU hint; cached per data object.
 function hintsIn(data) {
   if (!data || typeof data !== 'object') return false;
   let v = present.get(data);
@@ -23,22 +24,29 @@ function hintsIn(data) {
 // ctx: the smart_policy view {e,p,L,q,name,data,atk,face,own,enemy,hand,back,theirBack,prompt,planDamage}.
 // Whether the duel data holds any mod hint (one cached lookup per duel data).
 export const hasCpuHints = hintsIn;
+// The hint layer for one CPU decision: { activation, wrap, holds }, or NONE when the duel data has no hints.
 export function cpuHints(ctx) {
   const { e, p, L, face, own, enemy, hand, back, theirBack, prompt } = ctx;
   if (!hintsIn(e.data)) return NONE;
+  // The mod hint of a card (looked up by its code), or null.
   const hintOf = c => (c && e.data[c.code]?.cpu) || null;
   const zone = (side, loc) => ctx.q(side, loc);
+  // Spell/Trap Zone cards only: sequence 5 and up are the Field Zone and Pendulum Zones.
   const backrow = list => list.filter(x => (x.sequence ?? 0) < 5).length;
+  // True when a face-up card with `code` is on the field: side 'you', 'opponent', or anything else for either.
   const onField = (code, side) =>
     (side === 'opponent' ? [] : [...own, ...back])
       .concat(side === 'you' ? [] : [...enemy, ...theirBack])
       .some(x => x.code === code && face(x));
+  // The same for the Graveyards.
   const inGrave = (code, side) =>
     (side === 'opponent' ? [] : zone(p, L.GRAVE))
       .concat(side === 'you' ? [] : zone(1 - p, L.GRAVE))
       .some(x => x.code === code);
+  // A count against a condition's min/max; with neither given it means "at least 1".
   const between = (n, c) => n >= (c.min ?? (c.max === undefined ? 1 : 0)) && (c.max === undefined || n <= c.max);
   let canWin = null;
+  // One hint condition ({k: kind, min, max, ...}): true when it holds right now.
   const test = c => {
     switch (c.k) {
       case 'opp_monsters':
@@ -85,6 +93,7 @@ export function cpuHints(ctx) {
         return false;
     }
   };
+  // True when every condition holds (a condition with `not` must fail instead).
   const holds = list => (list || []).every(c => !!test(c) !== !!c.not);
   // keep: in hand until its conditions hold; with no condition it stays there (only a lethal summon still plays it).
   const held = (h, c) => !!h.keep && c.location === L.HAND && !(h.when?.length && holds(h.when));
@@ -93,7 +102,9 @@ export function cpuHints(ctx) {
   const done = code =>
     (e.activationCounts?.get(`${e.turn}:${p}:${code}`) || 0) > 0 ||
     [...own, ...back].some(x => x.code === code && face(x));
+  // True when the combo's `with` cards are all face-up on our field.
   const ready = combo => combo.with.every(code => [...own, ...back].some(x => x.code === code && face(x)));
+  // The combo whose next step is card c, or null.
   const comboTurn = c => {
     for (const combo of hintOf(c)?.combos || []) {
       if (!ready(combo)) continue;
@@ -116,6 +127,8 @@ export function cpuHints(ctx) {
     ['summons', 'summon'],
     ['special_summons', 'special']
   ];
+  // At our own idle prompt: the next combo step among the cards we can activate or summon, in the shape comboChoice
+  // returns (a line smart_policy plays), or null.
   function comboLine() {
     if (!prompt || !Array.isArray(prompt.summons) || e.player !== p) return null;
     for (const [list, kind] of STEPS)
@@ -140,6 +153,8 @@ export function cpuHints(ctx) {
     return null;
   }
 
+  // The hint's activation score for card c: -1 to hold it, a score, or null to let the game decide. While answering a
+  // chain (`chain`) combo order is not used.
   function activation(c, chain = false) {
     const h = hintOf(c);
     if (!h) return null;
@@ -162,6 +177,8 @@ export function cpuHints(ctx) {
     spell_trap: x => (x.location === L.SZONE ? 20000 : 0) + ctx.atk(x),
     monster: x => (x.location === L.MZONE ? 20000 : 0) + ctx.atk(x)
   };
+  // With a `targets` hint, the resolving card's own picks: the opponent's cards first, ordered by the hint's KEY.
+  // Otherwise the game's own score, moved by the candidate's keep/fodder hint.
   function targetScore(base, fxN, cand, info) {
     const h = e.effect?.player === p ? hintOf(e.effect) : null;
     if (
@@ -181,6 +198,7 @@ export function cpuHints(ctx) {
     return ((cand.controller ?? p) !== p ? 100000 : 0) + KEY[h.targets](field);
   }
   const FODDER = { first: -5000, never: 100000 };
+  // A card's cost to lose (as a cost or a discard), raised by its keep hint or moved by its fodder hint.
   const keepCost = (c, base) => {
     const h = hintOf(c);
     if (!h) return base;
@@ -188,6 +206,7 @@ export function cpuHints(ctx) {
     return base + (FODDER[h.fodder] || 0);
   };
 
+  // Wraps smart_policy's decision api: each decision checks the card's hint first, else the game's own answer stands.
   function wrap(api) {
     const sets = { ...api };
     sets.activation = api.activation;

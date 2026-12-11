@@ -73,6 +73,7 @@ class Hub {
       })
     };
   }
+  // Sends a frame (object or ready JSON text) to every spectator socket.
   tellWatchers(data) {
     const text = typeof data === 'string' ? data : JSON.stringify(data);
     for (const ws of this.watchers())
@@ -86,6 +87,7 @@ class Hub {
       .getWebSockets('seat' + seat)
       .filter(ws => ws.readyState === 1 && !ws.deserializeAttachment()?.replaced);
   }
+  // True when the seat has at least one live socket.
   online(seat) {
     return this.sockets(seat).length > 0;
   }
@@ -126,6 +128,7 @@ class Hub {
     }
     return silent.length > 0;
   }
+  // A socket error closes that socket (1011); the close handler does the rest.
   webSocketError(ws) {
     try {
       ws.close(1011, 'Hub connection error');
@@ -259,6 +262,7 @@ export class TagHub extends Hub {
     return response;
   }
   // Sends a JSON frame to a Tag seat's sockets.
+  // Sends a JSON frame to every live socket of one seat.
   tell(seat, data) {
     for (const ws of this.sockets(seat))
       try {
@@ -352,6 +356,8 @@ export class TagHub extends Hub {
     } else this.tell(0, { hub: 'admin', action });
     return reply(200, { online, report: (await this.ctx.storage.get('admin-report')) ?? null });
   }
+  // A socket closed: closes our end too, then tells the host the new spectator count, or the partner that this seat went
+  // offline; when the host's last socket goes, spectators and the registry hear it too.
   webSocketClose(ws) {
     const attachment = ws.deserializeAttachment();
     try {
@@ -607,6 +613,7 @@ export class MatchHub extends Hub {
     await this.arm();
     this.broadcast({ t: 'room', phase: s.phase, game: s.game });
   }
+  // Deletes a game's stored events, both the legacy one-per-row `e:` keys and the `c:` chunks, 128 keys per call.
   async clearEvents(game) {
     for (const prefix of [`c:${game}:`, `e:${game}:`])
       for (;;) {
@@ -639,11 +646,13 @@ export class MatchHub extends Hub {
     });
     return out.filter(Boolean);
   }
+  // Event number n of the current game (from the open chunk in memory when it is there).
   async eventAt(n) {
     const m = this.meta;
     if (n >= m.openFrom) return m.open[n - m.openFrom];
     return (await this.eventsFrom(n))[0];
   }
+  // Writes the meta row ('meta', the room's whole state) and any extra rows in one storage put.
   save(extra = {}) {
     return this.ctx.storage.put({ meta: this.meta, ...extra });
   }
@@ -676,6 +685,8 @@ export class MatchHub extends Hub {
       ...(m.kind === 'collector' ? { pause: this.pauseView() } : {})
     };
   }
+  // The Collector pause record in meta, made on first use: the running pause (until, by, from), a pending ask, and per
+  // seat the pauses left, asks left and the time of the next allowed ask.
   pauseState() {
     const m = this.meta;
     return (m.pause ??= {
@@ -688,6 +699,7 @@ export class MatchHub extends Hub {
       retryAt: [0, 0]
     });
   }
+  // The pause record as sent to clients, plus the pause length.
   pauseView() {
     const p = this.pauseState();
     return {
@@ -706,6 +718,7 @@ export class MatchHub extends Hub {
     const until = this.meta.pause?.until;
     return until && until > at ? until : at;
   }
+  // Tells every socket who is online, the disconnect allowances and the clock.
   presence() {
     this.broadcast({ t: 'presence', ...this.presenceData() });
   }
@@ -789,6 +802,7 @@ export class MatchHub extends Hub {
       times.push(m.clockAt + Math.max(0, m.turnLeft[m.actor]));
     return times.length ? Math.min(...times) + 50 : null;
   }
+  // Sets the alarm to the next deadline unless one at or before it is already set (meta.alarmAt mirrors it).
   async arm() {
     const m = this.meta,
       at = this.deadline();
@@ -874,6 +888,7 @@ export class MatchHub extends Hub {
       .catch(() => {});
     this.ctx.waitUntil?.(sent);
   }
+  // A player's last socket closed: their disconnect allowance starts (drop). Spectators and replaced sockets change nothing.
   async webSocketClose(ws) {
     const attachment = ws.deserializeAttachment();
     try {

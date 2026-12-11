@@ -9,9 +9,13 @@
 //   reaches the browser; a download is reused for 2 minutes;
 // - the page is the same template and the same numbers as tools/survey_report.py build(), and reloads itself every 5
 //   minutes keeping its scroll position. Pictures are small WebP thumbnails under /art/, behind the same password.
+// Filled in by survey_site.py: stats (the stats Worker's address), route (the CSV export path), questions
+// ([column, title] pairs), stop (words left out of the wish word cloud), template (the page HTML), art (name ->
+// thumbnail path), reload (the self-reload script and the closing </body>, put in place of the page's </body>).
 const CONFIG = /*CONFIG*/ null;
 const REUSE_MS = 120e3;
 const STOP = new Set(CONFIG.stop);
+// The last download and the page built from it (rebuilt only when the CSV changed).
 let cache = { at: 0, csv: null, page: null };
 
 export default {
@@ -63,6 +67,7 @@ function authorized(request, password) {
   return diff === 0;
 }
 
+// The results page HTML, downloading the answers at most every 2 minutes.
 async function page(env) {
   if (Date.now() - cache.at < REUSE_MS && cache.page) return cache.page;
   if (!env.SURVEY_ADMIN_TOKEN) throw new Error('the survey token is not set');
@@ -118,6 +123,8 @@ function mostCommon(values, limit = Infinity) {
   return [...counts].sort((a, b) => b[1] - a[1]).slice(0, limit);
 }
 
+// The 40 most used words across the wishes (each counted once per wish, stop words left out), only those used twice
+// or more: [word, count] pairs.
 function words(wishes) {
   const counts = new Map();
   for (const text of wishes) {
@@ -136,6 +143,8 @@ function words(wishes) {
     .filter(([, n]) => n > 1);
 }
 
+// Builds the page: the template with its data placeholder replaced by the tallies (the same fields as
+// survey_report.py build()).
 function render(csv) {
   const rows = parseCSV(csv);
   const tally = Object.fromEntries(

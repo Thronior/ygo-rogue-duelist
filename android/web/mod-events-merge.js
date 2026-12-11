@@ -7,6 +7,7 @@
 import { readJSON } from './mod-format.js';
 import { optionValues } from './mod-options.js';
 
+// Writes the four files above into the campaign's file map (files: path -> JSON text) and returns it.
 export function patchEventFiles(files, mods) {
   files['mods/events.json'] = JSON.stringify(
     mods

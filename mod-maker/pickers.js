@@ -134,6 +134,7 @@ export function duelists() {
       });
   return out;
 }
+// [ref, name] options of every duelist (the game's and this mod's).
 export const duelistOptions = () => duelists().map(d => [d.ref, d.name]);
 // [[index, loadout name]]; falls back to four generic names when the duelist is unknown. The loadout is stored as its index.
 export const loadoutOptions = ref =>

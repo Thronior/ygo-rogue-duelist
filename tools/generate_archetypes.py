@@ -11,6 +11,8 @@ the listed_series / material_setcode metadata does not count), or a relic, loado
 for a parent archetype counts for its sub-archetypes (a "Guardian" check also sees "Gate Guardian"), as in the core.
 Name Changer's Toon also makes monsters Toon monsters, which the Toon cards check as well. Since 2026-12-07 a relic whose
 text asks for the archetype as one ('"X" monsters', '"X" cards', "X monsters") counts as well (relic_mentions).
+
+Usage: python tools/generate_archetypes.py [-v]   (-v lists every archetype with what checks it)
 """
 
 import json, re, sys
@@ -34,11 +36,14 @@ RELIC_MODULES = (
     'approved_relics',
     'choice_relics',
 )
+# CHECK finds the argument of an IsSetCard-style call (a {list} or the rest of the line); TOKEN splits it into hex
+# numbers and names (SET_* constants or module variables).
 CHECK = re.compile(r'Is\w*SetCard\w*\s*(?:\(|,)\s*(\{[^}]*\}|[^\n)]*)')
 TOKEN = re.compile(r'\b0x[0-9a-fA-F]+\b|\b[A-Za-z_][A-Za-z0-9_]*\b')
 
 
 def set_names():
+    """Set code -> archetype name, from the !setname lines of strings.conf (the first name when several are given)."""
     names = {}
     for line in (ROOT / 'runtime/config/strings.conf').read_text(encoding='utf8').splitlines():
         m = re.match(r'!setname 0x([0-9a-fA-F]+) (.+)', line.strip())
@@ -48,6 +53,7 @@ def set_names():
 
 
 def lua_constants():
+    """SET_* constant name -> set code, from the engine's archetype_setcode_constants.lua."""
     text = (ROOT / 'runtime/script/archetype_setcode_constants.lua').read_text(encoding='utf8')
     return {
         m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(SET_[A-Z0-9_]+)\s*=\s*(0x[0-9a-fA-F]+)', text, re.M)
@@ -152,10 +158,13 @@ def relic_mentions(archetypes):
 
 
 def in_set(check, code):
+    """Whether a check for set code `check` matches a card of set `code`, as the core does: the low 12 bits are the
+    archetype, the high 4 bits a sub-archetype (a check for 0x52 "Guardian" also matches 0x1052 "Gate Guardian")."""
     return (code & 0xFFF) == (check & 0xFFF) and (code & check) == check
 
 
 def generate():
+    """Writes data/archetypes.json; returns what build() returns."""
     rows, checks = build()
     (ROOT / 'data/archetypes.json').write_text(
         json.dumps({'archetypes': rows}, indent=1, ensure_ascii=False) + '\n', encoding='utf8'

@@ -28,7 +28,9 @@ from urllib.parse import quote, unquote
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'data/patch-notes'
 OUT = ROOT / 'android/web/patch-notes'
+# Sheet languages (file names); a version must have 'en', and every one is required for the current VERSION (check).
 LANGS = ('en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh', 'ar')
+# The class of the element that holds one sheet in the game's patch notes window (patch-notes.js).
 SCOPE = '.patch-notes-sheet'
 
 
@@ -47,6 +49,8 @@ def _blocks(css):
         i = j
 
 
+# The page's CSS with every selector put under .patch-notes-sheet (#card becomes the sheet itself; html, body and
+# :root rules are dropped), so the sheet's rules never reach the rest of the game.
 def scope_css(css):
     css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
     rules = []
@@ -83,7 +87,10 @@ def _asset_path(url):
     )
 
 
+# Turns url(...) and src="..." links into relative assets/... paths; links that are not game files are appended to
+# `problems` (and their <img> removed when drop_images).
 def rewrite_urls(text, drop_images, problems):
+
     def url(m):
         link = _link(m)
         if link.startswith(('data:', '#')):
@@ -115,6 +122,7 @@ def rewrite_urls(text, drop_images, problems):
     return text
 
 
+# The link of a url()/src= match, whichever quote form matched.
 def _link(m):
     return next(g for g in m.groups() if g is not None)
 
@@ -127,16 +135,20 @@ KEEP = ('patch-notes-sheet',)
 CLASS_ATTR = re.compile(r'''class=(["'])([^"']*)\1''')
 
 
+# The class every name of a version's sheet gets as prefix: '0.2.38' -> 'pn0_2_38'.
 def tag(version):
     return 'pn' + version.replace('.', '_')
 
 
+# A class name scoped to tag t; already scoped names and KEEP stay as they are.
 def _name(name, t):
     if name in KEEP or name == t or name.startswith(t + '-'):
         return name
     return f'{t}-' + re.sub(r'^pn(?:\d+_\d+_\d+)?-', '', name)
 
 
+# A sheet's CSS with every class in a selector given the version tag, and .patch-notes-sheet made
+# .patch-notes-sheet.<tag>.
 def prefix_css(css, version):
     t, rules = tag(version), []
     for prelude, body in _blocks(css):
@@ -178,6 +190,7 @@ def stray_classes(text, version):
     ]
 
 
+# The inner HTML of the page's <div id="card"> (the sheet), found by counting nested divs.
 def card_inner(page):
     start = re.search(r'<div[^>]*\bid=["\']card["\'][^>]*>', page)
     if not start:
@@ -190,6 +203,8 @@ def card_inner(page):
     raise SystemExit('The <div id="card"> sheet is not closed.')
 
 
+# The `import` command: writes data/patch-notes/<version>/<lang>.html from a notes page; stops on a link that is
+# not a game asset or would stay absolute.
 def import_page(path, version, lang, drop_images=False):
     if lang not in LANGS:
         raise SystemExit(f'Language must be one of {", ".join(LANGS)}.')
@@ -220,6 +235,7 @@ def import_page(path, version, lang, drop_images=False):
     )
 
 
+# The `build` command: writes android/web/patch-notes/<version>/<lang>.html and index.json; returns the index.
 def build():
     versions = []
     for folder in SOURCE.glob('*') if SOURCE.exists() else []:
@@ -244,6 +260,8 @@ def build():
     return index
 
 
+# Put at the end of a page drawn in headless Edge: once fonts and images are loaded it writes, into <pre id="measure">,
+# each sheet's size, its broken images and the box of every element relative to the sheet.
 MEASURE = '''<script>
 addEventListener('load', async () => {
  await document.fonts.ready;
@@ -259,6 +277,7 @@ addEventListener('load', async () => {
 </script>'''
 
 
+# The Microsoft Edge executable, or None.
 def _edge():
     for base in (os.environ.get('ProgramFiles(x86)'), os.environ.get('ProgramFiles'), os.environ.get('LOCALAPPDATA')):
         exe = Path(base or '') / 'Microsoft/Edge/Application/msedge.exe'
@@ -267,6 +286,7 @@ def _edge():
     return None
 
 
+# Draws a page in headless Edge (1600x3000 window) and returns what MEASURE wrote.
 def _measure(edge, page, folder):
     path = folder / 'page.html'
     path.write_text(page, encoding='utf8')
@@ -293,6 +313,7 @@ def _measure(edge, page, folder):
     return json.loads(htmllib.unescape(found.group(1)))
 
 
+# Differences between a sheet drawn alone (a) and inside the game's window (b), allowing 3 px.
 def _compare(a, b):
     problems = [f'broken image {src}' for src in sorted(set(a['broken'] + b['broken']))]
     if len(a['boxes']) != len(b['boxes']):
@@ -384,6 +405,7 @@ def check(render=True, version=None):
     return problems
 
 
+# Command line: import, build or check (see the module docstring).
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)

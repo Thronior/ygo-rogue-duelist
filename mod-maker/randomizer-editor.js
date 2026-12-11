@@ -13,6 +13,7 @@ import { game } from './schemas.js';
 
 // Marks the project changed (schemas.js hands in its function).
 let changed = () => {};
+// Called once by schemas.js.
 export function setRandomizerChange(fn) {
   changed = fn;
 }
@@ -346,6 +347,7 @@ function blockRows() {
 function blocksField(o, k) {
   const box = el('div', { class: 'randomizer-blocks' }),
     all = blockRows();
+  // The saved factors, and a setter that drops 1 (the game's value) and removes the setting once none is left.
   const factors = () => get(o, k.section, k.key) || {};
   const setFactor = (key, v) => {
     const next = { ...factors() };

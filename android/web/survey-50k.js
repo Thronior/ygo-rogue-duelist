@@ -56,6 +56,7 @@ const regionNames = lang => {
     return null;
   }
 };
+// A region code's name in this language (Intl.DisplayNames), or the code itself.
 const countryName = (code, lang = 'en') => {
   try {
     return regionNames(lang)?.of(code) || code;
@@ -162,10 +163,12 @@ function questions() {
     ch = c.characters,
     fused = new Set(c.fusedRelics || []),
     retired = new Set(c.retiredArtifacts || []);
+  // Drops empty entries and repeated names (the first one stays).
   const uniq = list => {
     const seen = new Set();
     return list.filter(x => x && !seen.has(x.name) && seen.add(x.name));
   };
+  // A character's tile: index as key, name and sprite.
   const person = i => ch[i] && { key: String(i), name: ch[i].name, src: `assets/${ch[i].sprite}`, face: true };
   const playable = uniq(c.playable.map(person));
   // Opponents: every character with its own CPU deck, boss decks or a tier, minus the Fallen Collectors (player decks).
@@ -187,6 +190,7 @@ function questions() {
       .sort((a, b) => a - b)
       .map(person)
   );
+  // A relic's tile: key, name and picture.
   const relic = k => ({ key: k, name: c.artifacts[k][0], src: relicImage(c.artifactInfo[k]?.art) });
   const keys = Object.keys(c.artifacts).filter(k => !retired.has(k) && c.artifactInfo[k]);
   // Relics sort by the name the player reads (i18n translates the tiles' text on screen).
@@ -307,11 +311,13 @@ function onClick(e) {
   const el = e.target.closest?.('[data-survey]');
   if (!el || !modal.contains(el)) return;
   const a = el.dataset.survey;
+  // The banner's "Take survey now" / "Continue survey" button.
   if (a === 'start50k') {
     open(1);
     return;
   }
   if (!modal.querySelector('.survey-50k')) return;
+  // The intro's "Take survey now": a fresh survey from question 1.
   if (a === 'begin') {
     write(SEEN, 1);
     state = { step: 1, answers: {}, country: '' };
@@ -320,6 +326,7 @@ function onClick(e) {
   }
   if (!state) return;
   const s = state.step;
+  // A grid tile: it becomes the answer (one per question) and Next is enabled.
   if (a === 'pick') {
     const q = questions()[s - 2],
       item = q?.items.find(x => x.key === el.dataset.key);
@@ -340,6 +347,7 @@ function onClick(e) {
     go(Math.max(1, s - 1));
     return;
   }
+  // Skip clears this step's answer; on the last step it sends the survey.
   if (a === 'skip') {
     if (s === 1) state.country = '';
     else if (s <= LAST_GRID) delete state.answers[questions()[s - 2].id];
@@ -351,6 +359,7 @@ function onClick(e) {
     go(s + 1);
     return;
   }
+  // Next: the last step (the wish box) sends the survey.
   if (a === 'next') {
     if (s === WISH) {
       state.wish = (modal.querySelector('.survey-wish')?.value || '').slice(0, 1000);

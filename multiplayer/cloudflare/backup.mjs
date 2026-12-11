@@ -83,9 +83,12 @@ export class BackupRegistry {
     this.ctx = ctx;
     this.env = env;
     this.tail = Promise.resolve();
+    // In memory only (lost when the object sleeps): rates = per-address request count {n, until} for the 40/minute
+    // limit; saved = time of each encrypted save id's last write, for the 20 s save spacing.
     this.rates = new Map();
     this.saved = new Map();
   }
+  // Chains each request after the previous one, so storage reads and writes of two requests never interleave.
   fetch(request) {
     const job = this.tail.then(() => this.handle(request));
     this.tail = job.catch(() => {});
@@ -296,6 +299,8 @@ export class BackupRegistry {
     this.tail = job.catch(() => {});
     return job;
   }
+  // Checks at most 1000 encrypted saves per alarm, 100 per list call, and remembers where it stopped in 'sweep:after'
+  // so the next day's alarm goes on from there.
   async sweep() {
     const storage = this.ctx.storage,
       cutoff = Date.now() - RETENTION;

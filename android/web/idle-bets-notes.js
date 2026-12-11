@@ -8,6 +8,7 @@
 export const NOTES_SEEN_KEY = 'sb-notes-seen';
 // Fetches and filters the entries once; later calls reuse the same promise (resetNotesCache clears it).
 let cache = null;
+// The entries that have a version and notes; [] when the file cannot be read.
 export function loadNotes(request = fetch) {
   cache ??= request('idle-bets-notes.json', { cache: 'no-cache' })
     .then(r => (r.ok ? r.json() : { entries: [] }))
@@ -41,6 +42,7 @@ export function popupDecision(entries, seen, { freshPlayer = false } = {}) {
 // HTML for the notes window: one article per entry, with its date and lines in the player's language.
 export function notesHtml(entries, lang, esc) {
   if (!entries.length) return '<p>No update notes yet.</p>';
+  // A "YYYY-MM-DD" date in the player's language (read at noon, so no time zone moves it to another day).
   const date = d => {
     try {
       return new Date(d + 'T12:00:00').toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' });

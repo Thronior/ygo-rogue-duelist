@@ -20,6 +20,7 @@ NOT_COPIED = ('copycat_mirror', 'magic_mirror', 'blank_relic', 'deck_thinning', 
 
 
 def owns(run):
+    """Whether the run owns Copycat Mirror and relics act (challenge_level -1 runs have no relic effects)."""
     return run.get('challenge_level') != -1 and KEY in run.get('artifacts', [])
 
 
@@ -104,10 +105,12 @@ e:SetOperation(function(e) --[[relic-ask]] if not Duel.SelectYesNo(0,94) then re
  --[[relic-hint]] Duel.SendtoHand(s,nil,REASON_EFFECT) Duel.ShuffleDeck(0) end) Duel.RegisterEffect(e,0) end'''
 
 
+# Destiny Draw's extra opening-hand cards per copy (campaign_expansion.amount 'opening').
 OPENING_BONUS = 2
 
 
 def fused(key):
+    """Lua for one of this file's fused relics (relics_dec10.fused dispatches here), or None."""
     if key == 'copycat_mirror':
         return copycat_mirror()
     if key == 'destiny_draw':

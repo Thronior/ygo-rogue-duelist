@@ -68,6 +68,7 @@ _names = None
 
 
 def card_codes():
+    """Card name -> card id for the "card" parameters (see above)."""
     global _names
     try:
         import campaign
@@ -91,12 +92,14 @@ def card_codes():
 
 
 def card_code(name):
+    """The id of the card named `name`; ValueError when no card has that name."""
     code = card_codes().get(str(name or ''))
     if not code:
         raise ValueError(f'no card is named "{name}"')
     return code
 
 
+# "from" parameter values: (words in the relic text, EDOPro LOCATION_* flags the Lua searches).
 FROM = {
     'hand': ('your hand', 'LOCATION_HAND'),
     'deck': ('your Deck', 'LOCATION_DECK'),
@@ -104,6 +107,7 @@ FROM = {
     'gy': ('your GY', 'LOCATION_GRAVE'),
     'hand_gy': ('your hand or GY', 'LOCATION_HAND|LOCATION_GRAVE'),
 }
+# "from_field" values of the cost_send blocks (hand and/or Monster Zones), shaped like FROM.
 FROM_FIELD = {
     'hand': ('your hand', 'LOCATION_HAND'),
     'field': ('your field', 'LOCATION_MZONE'),
@@ -400,6 +404,7 @@ PASSIVE_ACTIONS = {
     'purchase_copy': 'purchase_clone',
     'coin_heal': 'coin_heal',
 }
+# The "do" blocks a "While you own this relic" effect accepts.
 ALWAYS_ACTIONS = STAT_ACTIONS | CONTINUOUS_ONLY | set(PASSIVE_ACTIONS)
 # Moments outside duels: no Lua, mod_hooks.relic_moment applies their "do" to the run.
 CAMPAIGN_WHENS = {
@@ -414,11 +419,15 @@ CAMPAIGN_WHENS = {
     'pack_bought',
     'single_bought',
 }
+# The only "do" blocks a moment outside duels takes: coins, the run's LP and the shop reroll price.
 CAMPAIGN_ACTIONS = {'gain_coins', 'lose_coins', 'heal_run', 'gain_coins_percent', 'lose_lp_run', 'reset_reroll'}
 # "if" blocks that limit how often an effect fires instead of testing the board.
 LIMITS = ('once_per_turn', 'once_per_duel', 'chance')
+# "when" blocks that give a card a way to be Special Summoned instead of reacting to a moment.
 PROCEDURES = {'summon_procedure', 'summon_procedure_ignoring'}
+# "if" blocks that are costs paid for a summon procedure, not conditions (allowed only with PROCEDURES).
 COSTS = {'cost_send', 'cost_send_monster', 'cost_tribute', 'cost_discard', 'cost_banish_gy', 'cost_lp'}
+# "do" blocks that act on "it", the monster just Summoned (need a moment in SUMMON_WHENS).
 IT_ACTIONS = {'it_unaffected', 'it_gain_atk', 'it_gain_def', 'it_pierce', 'it_indestructible_battle'}
 # Moments with a summoned monster for the "it" blocks.
 SUMMON_WHENS = PROCEDURES | {
@@ -491,6 +500,7 @@ def _monster_filter(m):
 
 # ---- Text -----------------------------------------------------------------------------------------------------------
 def _fill(text, block):
+    # A catalogue text with the block's parameters written in ({whose}, {card}, {from}, {side}, {monster}, {n}...).
     out = text
     side = block.get('side', 'you')
     out = out.replace('{whose}', WHOSE_TEXT.get(block.get('whose', 'you'), 'your'))

@@ -27,6 +27,7 @@ DEFINITIONS = [
     ('destiny_hourglass', 'Destiny Hourglass', 'Destiny Board, Spirit Messages, or Final Countdown', 'Final Countdown'),
     ('ritual_dagger', 'Ritual Dagger', 'Ritual monsters and Ritual Spells', 'Curse of the Masked Beast'),
 ]
+# The keys of the DEFINITIONS relics.
 NEW_IDS = {x[0] for x in DEFINITIONS}
 # The six Guardians' dedicated Equip Spells, shared with the Guardian shop category (shop_rewards.py).
 GUARDIAN_EQUIPS = {
@@ -37,6 +38,7 @@ GUARDIAN_EQUIPS = {
     "Rod of Silence - Kay'est",
     'Twin Swords of Flashing Light - Tryce',
 }
+# Guardian Arsenal's extra card pool (matches): Arsenal Summoner, the six Guardians and their Equip Spells.
 GUARDIAN_ARSENAL = {
     'Arsenal Summoner',
     'Guardian Baou',
@@ -61,6 +63,8 @@ DESTINY_PIECES = {
     'Spirit Message "A"',
     'Spirit Message "L"',
 }
+# The rarely bought relics described above (one card from their pool when acquired), and the prices in coins that
+# differ from the 85 every other DEFINITIONS relic costs (install).
 STARTER_CARD = {'ninja_scroll', 'destiny_hourglass', 'guardian_arsenal', 'scorpion_emblem'}
 PRICES = {'fusion_chamber': 80, 'ritual_dagger': 80} | {key: 60 for key in STARTER_CARD}
 
@@ -102,6 +106,7 @@ FUSED_STOCK_BOOST, FUSED_STOCK_CAP = 4.0, 30.0
 
 
 def is_archfiend(c):
+    """Whether card record c is an Archfiend card (by name or set code)."""
     # Setcode 0x45 is the Archfiend archetype.
     return 'archfiend' in c['name'].lower() or _setcode(c, 0x45)
 
@@ -263,6 +268,8 @@ DEAD_RELIC = 0.4
 # 1 + LOW_LP_SLOPE x the share of the healing limit the player is missing (x1 at full LP, x2 at half, x3 at 0). Relics that
 # heal between Duels skip it while Glass Treasury blocks that healing; every healer skips it while Zombie's Bargain blocks all.
 LOW_LP_SLOPE = 2.0
+# The LP-recovery relics: those that heal between Duels, those that heal in the Duel, and the last-stand ones that
+# bring the player back from 0 LP.
 HEAL_BETWEEN = {'scarab', 'chalice', 'bandage', 'ankh'}
 HEAL_IN_DUEL = {'spring', 'patient_guardian', 'quiet_library', 'healing_echo'}
 LAST_STAND = {'phoenix_rebirth', 'sacred_phoenix'}
@@ -715,9 +722,11 @@ def _dark_magician(c):
 
 
 def _eyes(*names):
+    """Card test: the name contains one of `names`, or the text quotes one (\"Blue-Eyes ...\")."""
     return lambda c: any(n in c['name'] or f'"{n}' in (c.get('desc') or '') for n in names)
 
 
+# relic key -> card test, for relics that weigh with a group of cards instead of a relic_affinity.RULES tag (member_test).
 CARD_THEMES = {
     'magicians_bond': _dark_magician,
     'master_and_apprentice': _dark_magician,

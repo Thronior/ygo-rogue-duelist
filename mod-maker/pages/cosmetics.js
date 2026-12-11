@@ -47,6 +47,7 @@ const mine = path => project.files[path] || {};
 // Chips with a remove button each and a dropdown to add more: get() -> values, set(values), options() -> [[value, label, group]].
 function chips(get, set, options, { label = 'Add…', empty = 'None' } = {}, changed) {
   const box = el('div', { class: 'relic-chips' });
+  // The label of a value (the value itself when it is no longer an option).
   const name = v => options().find(o => String(o[0]) === String(v))?.[1] || v;
   const draw = () => {
     const list = get() || [],
@@ -318,6 +319,7 @@ const trackOptions = () => [
   ...myTracks().map(t => [t.id, `${t.title || t.id} (this mod)`, 'This mod']),
   ...cos().soundtrack.map(t => [t.id, `${t.title}${t.game ? ' · ' + t.game : ''}`, "The game's music"])
 ];
+// A select field (form.js) over every track a screen or opponent can use.
 const trackSelect = () => ({ label: 'Track', type: 'select', empty: '—', options: trackOptions });
 // Many tracks at once (player question, Dec 10: "maybe 20 or so songs I'd like to bundle into the game"): each picked
 // file becomes a track named after it; music files already in the mod but not a track yet can be turned into tracks too.
@@ -520,6 +522,7 @@ function settingRow(look, spec, base, rerender, changed) {
     spec.kind === 'length'
       ? null
       : el('input', { type: 'color', title: 'Pick a colour', 'aria-label': spec.label + ': pick a colour' });
+  // Shows a hint under a value lookValue refuses, and moves the colour swatch to the typed colour.
   const sync = () => {
     const v = text.value.trim(),
       ok = !v || lookValue(spec.kind, v) !== null;
@@ -549,18 +552,20 @@ function settingRow(look, spec, base, rerender, changed) {
   wrap.append(el('div', { class: 'row' }, swatch, text), bad);
   return wrap;
 }
-// A small picture of the duel screen with the Look's colours (and the base Look's where it sets none).
 // The preview element of each look, so refresh() can swap it after an edit.
 const previews = new WeakMap();
+// Redraws a look's preview in place when it is on screen.
 function refresh(look) {
   const p = previews.get(look);
   if (p?.isConnected) p.replaceWith(lookPreview(look));
 }
-// Builds the preview. The look's settings are laid over its base Look's defaults, and each value is checked with
-// lookValue before it is put in a style.
+// Builds the preview: a small picture of the duel screen with the Look's colours (and the base Look's where it sets
+// none). The look's settings are laid over its base Look's defaults, and each value is checked with lookValue before
+// it is put in a style.
 function lookPreview(look) {
   const s = { ...(cos().looks.defaults[look.base || ''] || {}), ...look.settings },
     pic = s.duelPicture ? assetURL(s.duelPicture) : null;
+  // Sets a style property only when lookValue accepts the value as that kind (paint, colour or length); returns node.
   const set = (node, prop, value, kind = 'paint') => {
     if (value && lookValue(kind, value) !== null) node.style.setProperty(prop, value);
     return node;
@@ -576,6 +581,7 @@ function lookPreview(look) {
     : '#06121a';
   if (!pic) set(box, 'background', s.duelBackground);
   set(box, 'color', s.textColour, 'colour');
+  // The pieces of the miniature (LP meters, card zones, phase buttons, buttons), each painted with the Look's values.
   const meter = enemy =>
     set(
       el(
@@ -717,6 +723,7 @@ function looksSettingsField(look, rerender, changed) {
 // h: {changed: () => void, opponents: () => [[ref, label]], characters: () => [[ref, label]]} from schemas.js.
 export function cosmeticEditors(h) {
   const changed = () => h.changed();
+  // Opponents and duelists in one list, each ref once.
   const anyone = () => {
     const seen = new Set(),
       out = [];

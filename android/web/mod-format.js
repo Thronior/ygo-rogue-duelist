@@ -1,5 +1,7 @@
 // Mod format (docs/modding/DESIGN.md, 2026-12-01): the manifest, code detection and the one merge rule every mod JSON
 // file uses. Pure functions: the loader, the Mod Manager and tests share them.
+// Imported by mod-loader.js, mod-manager.js, mod-merge.js and the other mod-*.js modules, the Mod Maker
+// (mod-maker/store.js) and its tests.
 import { cleanOptions, cleanVariables } from './mod-options.js';
 // Mod format version this game reads; a mod.json with a higher "format" is refused.
 export const FORMAT = 1;
@@ -7,9 +9,11 @@ export const FORMAT = 1;
 const ID = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 // Any of these is code that runs with the game's own rights, so the player is asked to trust the mod first.
 export const CODE_FILE = /\.(js|mjs|py|lua)$/i;
+// Bytes as UTF-8 text.
 const text = bytes => new TextDecoder().decode(bytes);
 // A mod file is bytes (Uint8Array) or, in a large mod, a Blob kept on disk (mod-zip.js readZipBlob).
 const isBlob = v => typeof Blob !== 'undefined' && v instanceof Blob;
+// A mod file's size in bytes, whether bytes or a Blob.
 export const fileSize = v => (v == null ? 0 : isBlob(v) ? v.size : v.length);
 // Parses a JSON file from the mod's file map (Map path -> bytes). Undefined when missing; throws a readable error when invalid.
 // A leading BOM is removed.
@@ -126,6 +130,7 @@ const K = new Uint32Array([
   0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
   0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 ]);
+// Plain SHA-256 fed in pieces: update(bytes) any number of times, then hex(). For Blobs too large to hash at once.
 export function sha256Stream() {
   const H = new Uint32Array([
       0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
@@ -134,6 +139,7 @@ export function sha256Stream() {
     buf = new Uint8Array(64);
   let fill = 0,
     total = 0;
+  // Compresses one 64-byte block at offset o into the state H (the standard SHA-256 round).
   const block = (b, o) => {
     for (let i = 0; i < 16; i++)
       W[i] = (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3];
@@ -184,6 +190,7 @@ export function sha256Stream() {
     H[6] += g;
     H[7] += h;
   };
+  // Buffers partial blocks between calls; hashes every full 64-byte block.
   const update = bytes => {
     let i = 0;
     total += bytes.length;
@@ -196,6 +203,7 @@ export function sha256Stream() {
     for (; i + 64 <= bytes.length; i += 64) block(bytes, i);
     while (i < bytes.length) buf[fill++] = bytes[i++];
   };
+  // Appends the standard padding (0x80, zeros, the length in bits) and returns the digest as hex.
   const hexOut = () => {
     const bits = total * 8,
       pad = new Uint8Array((fill < 56 ? 56 : 120) - fill + 8);
@@ -274,6 +282,7 @@ export function applyPatch(target, patch, key = 'id') {
   key = patch.key || key;
   if (Array.isArray(target)) {
     let list = [...target];
+    // Where a list item with this id sits: objects match on their `key` field, plain values on themselves.
     const index = id => list.findIndex(x => (plain(x) ? sameId(x[key], id) : sameId(x, id)));
     for (const id of patch.remove || []) {
       const i = index(plain(id) ? id[key] : id);

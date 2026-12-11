@@ -43,7 +43,9 @@ const cache = new Map(),
 const skip = src => !src || ours.has(src) || /\/pixel\/|\/flags\//.test(src);
 // Smallest SIZES entry that is at least px.
 const bucket = px => SIZES.find(s => s >= px) || SIZES.at(-1);
+// Icon-sized boxes (48 px or less) use ICON_BLOCK, the rest BLOCK.
 const blockFor = box => (Math.max(box.width, box.height) <= 48 ? ICON_BLOCK : BLOCK);
+// Every url(...) address in a CSS value.
 const urlsIn = text => [...String(text).matchAll(/url\((['"]?)([^'")]+)\1\)/g)].map(m => m[2]);
 // Stores a copy and drops the oldest ones past MAX_CACHE, unless something on the page still uses their URL.
 function remember(key, url) {
@@ -58,6 +60,7 @@ function remember(key, url) {
     }
   }
 }
+// A canvas as a PNG blob: URL.
 const encode = canvas =>
   new Promise((resolve, reject) =>
     canvas.toBlob(blob => (blob ? resolve(URL.createObjectURL(blob)) : reject(Error('encode'))), 'image/png')
@@ -105,7 +108,9 @@ async function shrink(src, box) {
   image.removeAttribute('src');
   return { url: await encode(canvas), w };
 }
+// The SIZES entry for a box: its long side in blocks, rounded up.
 const sizeOf = box => bucket(Math.max(box.width, box.height) / blockFor(box));
+// The small copy of src for this box: cached, already being made, or queued (pump). Resolves to its blob URL.
 function request(src, box) {
   const key = src + '|' + sizeOf(box);
   if (cache.has(key)) return Promise.resolve(cache.get(key));
@@ -148,9 +153,11 @@ function pump() {
     }
   });
 }
+// The original source behind one of our blob URLs (or src itself).
 function originalOf(src) {
   return ours.get(src) || src;
 }
+// Swaps one <img> to its own small copy, unless its src changed meanwhile.
 function setImage(img, url) {
   if (!on || !img.isConnected) return;
   const current = img.getAttribute('src');
@@ -160,6 +167,7 @@ function setImage(img, url) {
     img.classList.add('pix');
   }
 }
+// Swaps the url(from) in an element's inline style for the small copy.
 function setStyle(el, from, url) {
   if (!on) return;
   const style = el.getAttribute('style') || '';
@@ -167,6 +175,7 @@ function setStyle(el, from, url) {
   el.setAttribute('style', style.split(from).join(url));
   el.classList.add('pix-bg');
 }
+// The original pictures named in an element's inline style, minus the skipped ones.
 function styleSources(el) {
   return urlsIn(el.getAttribute('style') || '')
     .map(originalOf)
@@ -181,6 +190,7 @@ function styleSources(el) {
 let swapSheet = null;
 const rules = new Map(),
   ruleUrls = new Set();
+// The <style id="pixel-art-swaps"> stylesheet that holds the swap rules, created on first use.
 function sheet() {
   if (!swapSheet) {
     const style = document.createElement('style');
@@ -190,7 +200,9 @@ function sheet() {
   }
   return swapSheet;
 }
+// Escapes " and \ for a CSS attribute selector.
 const quote = s => s.replace(/["\\]/g, '\\$&');
+// Adds or refines the img[src] rule for one picture; a rule only ever gets coarser (the smaller place wins).
 function addRule(src, url, size) {
   if (!on) return;
   const rule = rules.get(src);
@@ -217,6 +229,7 @@ function addRule(src, url, size) {
 // clear, so a thin stroke becomes a run of solid pixels instead of a grey blur.
 const icons = new Map(),
   iconSeen = new Map();
+// An icon's identity: its viewBox and inner markup.
 const shapeOf = svg => (svg.getAttribute('viewBox') || '') + '|' + svg.innerHTML;
 // Single-colour icons use currentColor and no other colour, so their shape can be a mask over the element's colour.
 const singleColour = svg => {
@@ -228,6 +241,7 @@ const singleColour = svg => {
     )
   );
 };
+// Draws one SVG icon at w x h with its computed colours and strokes, alpha made all-or-nothing (cut at 90 of 255).
 async function rasterIcon(svg, box, cs, w, h) {
   const clone = svg.cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -254,6 +268,7 @@ async function rasterIcon(svg, box, cs, w, h) {
   ctx.putImageData(data, 0, 0);
   return encode(canvas);
 }
+// Shows the bitmap: as a mask over currentColor for single-colour icons, else as the background.
 function applyIcon(svg, { mask, url }) {
   if (!on || !svg.isConnected) return;
   if (mask) {
@@ -265,6 +280,7 @@ function applyIcon(svg, { mask, url }) {
     svg.classList.add('pix-icon');
   }
 }
+// Queues (or reuses) the bitmap for an icon at this size and colours, then applies it.
 function measureIcon(svg, box) {
   const cs = getComputedStyle(svg),
     block = blockFor(box),
@@ -290,6 +306,7 @@ function measureIcon(svg, box) {
     () => {}
   );
 }
+// Watches an inline <svg> icon until it nears the screen (nested <svg>s and done ones are skipped).
 function trackIcon(svg) {
   if (svg.ownerSVGElement || svg.classList.contains('pix-icon')) return;
   // Seen before: reuse its last bitmap at once so a re-render never flashes the smooth icon, then re-measure.
@@ -306,6 +323,7 @@ let sheetRules = null,
 // the element the rule styles.
 const DYNAMIC =
   /:(hover|active|focus|focus-visible|focus-within)\b|::?(before|after|backdrop|placeholder|marker|selection|first-line|first-letter|-webkit-[a-z-]+)/g;
+// Lists every stylesheet rule (inside @media too) whose background or mask uses url(...).
 function listSheetRules() {
   sheetRules = [];
   const walk = (list, media, base) => {
@@ -342,6 +360,7 @@ function listSheetRules() {
     } catch {}
   }
 }
+// For each listed rule not done yet: finds an element it styles, sizes the copy from it, adds an override rule.
 function checkSheetRules() {
   sheetCheck = 0;
   if (!on) return;
@@ -377,6 +396,7 @@ function checkSheetRules() {
     );
   }
 }
+// Runs checkSheetRules a second later in idle time; repeated calls before then do nothing.
 const queueSheetCheck = () => {
   if (!sheetCheck) sheetCheck = setTimeout(() => idle(checkSheetRules, 1500), 1000);
 };
@@ -384,6 +404,7 @@ const queueSheetCheck = () => {
 // One selector query per added subtree: the duel adds many short-lived nodes (2026-11-12, see addRule).
 const WANTED = 'img,[style*="url("],video,svg';
 let tracked = 0;
+// Watches a picture until it nears the screen; a style picture already shrunk gets its last copy at once.
 function track(el) {
   tracked++;
   if (el instanceof HTMLImageElement) {
@@ -395,17 +416,20 @@ function track(el) {
     }
   visible.observe(el);
 }
+// Sends each wanted element to the right handler: icon, background video or picture.
 function visit(el) {
   if (el instanceof SVGSVGElement) trackIcon(el);
   else if (el instanceof HTMLVideoElement) {
     if (el.classList.contains('background-video')) pixelVideo(el);
   } else if (el instanceof HTMLImageElement || el.getAttribute('style')?.includes('url(')) track(el);
 }
+// Visits a node and every wanted element inside it.
 function scan(node) {
   if (!(node instanceof Element) || !node.isConnected) return;
   if (node.matches(WANTED)) visit(node);
   for (const el of node.querySelectorAll(WANTED)) visit(el);
 }
+// Called when an element nears the screen with its box: icons, <img> rules or own copies, inline style pictures.
 function measured(el, box) {
   if (box.width < MIN_BOX && box.height < MIN_BOX) return;
   if (el instanceof SVGSVGElement) {
@@ -443,6 +467,7 @@ function measured(el, box) {
     );
   }
 }
+// New nodes are scanned, an <img> whose src changed is watched again, removed videos stop their canvas.
 function onMutations(records) {
   let removed = false,
     added = false;
@@ -476,6 +501,7 @@ function pixelVideo(video) {
     last = 0,
     handle = 0,
     stopped = false;
+  // Sizes the canvas to the video's parent (one pixel per VIDEO_BLOCK) and remembers where the clip sits in it.
   const place = () => {
     const parent = canvas.parentElement;
     if (!parent) return;
@@ -486,6 +512,7 @@ function pixelVideo(video) {
     layout = { p, v };
     draw(true);
   };
+  // Copies the current frame (cover-fit, as the clip is shown) at most VIDEO_FPS times a second.
   const draw = force => {
     if (stopped || video.readyState < 2 || !layout || !video.videoWidth) return;
     const now = performance.now();
@@ -510,6 +537,7 @@ function pixelVideo(video) {
     ctx.restore();
     video.classList.add('pix-covered');
   };
+  // Draws on every new video frame (requestVideoFrameCallback), or on a timer where that is missing.
   const loop = () => {
     if (stopped) return;
     draw(false);
@@ -519,11 +547,13 @@ function pixelVideo(video) {
   };
   const resize = new ResizeObserver(place),
     moved = new MutationObserver(place);
+  // Redraws at once and restarts the loop (loaded, seeked or played).
   const kick = () => {
     draw(true);
     if (!handle) loop();
   };
   const events = ['loadeddata', 'seeked', 'play'];
+  // Removes the canvas and every listener for this video.
   const stop = () => {
     stopped = true;
     resize.disconnect();
@@ -546,6 +576,7 @@ function pixelVideo(video) {
     loop();
   });
 }
+// Puts every original picture, background, icon and video back and drops the swap rules.
 function restore() {
   swapSheet?.ownerNode?.remove();
   swapSheet = null;

@@ -206,6 +206,7 @@ const range = (key, label) => ({
         placeholder: 'to',
         value: v && typeof v === 'object' ? (v.max ?? '') : (v ?? '')
       });
+    // Equal ends save one number, else {min, max} with the ends given; two empty boxes remove the key.
     const up = () => {
       const x = a.value === '' ? undefined : Number(a.value),
         y = b.value === '' ? undefined : Number(b.value);
@@ -266,6 +267,7 @@ const stepTitle = s => {
 };
 // A banlist's cards, picked like a pack's (card-picker.js): Forbidden, Limited and Semi-Limited.
 function banlistCards(list) {
+  // A card is on at most one of the three lists: adding it to one takes it off the others.
   const zone = (key, label, short) => ({
     label,
     short,
@@ -516,6 +518,7 @@ export const relicShopFields = [
       );
       const n = el('input', { type: 'number', min: 1, value: r.level_up?.every ?? 1, 'aria-label': 'How many' });
       s.value = r.level_up?.when || '';
+      // Writes level_up {when, every} (every at least 1), or removes it when no moment is picked.
       const up = () => {
         if (!s.value) delete r.level_up;
         else r.level_up = { when: s.value, every: Math.max(1, Number(n.value) || 1) };

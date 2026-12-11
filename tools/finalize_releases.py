@@ -1,4 +1,10 @@
-"""Write Android release metadata; native desktop releases are retired."""
+"""Write Android release metadata; native desktop releases are retired.
+
+Run by tools/build_release.py and tools/publish_android_release.py after the APK is built: writes
+releases/YGO-Rogue-Android.apk.sha256, the APK's delta updates (tools/android_delta.py) and
+releases/release-manifest.json (version, then file name -> bytes and SHA-256 for the APK and every delta), which the
+Android updater checks downloads against.
+"""
 
 from pathlib import Path
 import json, zipfile
@@ -7,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def finalize():
+    """Writes the checksum, deltas and manifest for releases/YGO-Rogue-Android.apk; returns the manifest."""
     p = ROOT / 'releases/YGO-Rogue-Android.apk'
     with zipfile.ZipFile(p) as z:
         version = json.loads(z.read('assets/web/build.json'))['version']

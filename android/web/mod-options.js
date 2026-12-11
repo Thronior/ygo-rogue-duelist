@@ -3,6 +3,8 @@
 // The player's values are stored on the installed mod's record (mod-store.js, record.options); rules and events read
 // them with the condition {"option": {"id": "hard", "is": true}} (mod-conditions.js, mod_events.py). No imports: the
 // manifest check, the loader, the merge and the Mod Manager all use it.
+// Imported by mod-format.js, mod-loader.js, mod-manager.js, mod-events.js, mod-events-merge.js, mod-conditions.js
+// and the Mod Maker.
 const OPTION_ID = /^[a-z0-9_]{1,30}$/;
 export const OPTION_TYPES = ['bool', 'choice', 'number'];
 
@@ -45,6 +47,7 @@ export function cleanOptions(list) {
   }
   return out;
 }
+// Clamps v to the option's min/max (missing bounds do not limit).
 const fitNumber = (o, v) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v));
 
 // Whether a value fits an option (a stored value that no longer fits falls back to the default).
@@ -65,6 +68,7 @@ export function optionValues(mod) {
 export function optionsMarkup(mod, esc) {
   const spec = cleanOptions(mod?.manifest?.options),
     values = optionValues(mod);
+  // One option's input: checkbox, select or number field, marked data-mod-option="<id>".
   const field = o => {
     const v = values[o.id],
       name = `data-mod-option="${esc(o.id)}"`;
@@ -99,6 +103,7 @@ export function readOptionInputs(root, mod) {
 // "start", "min", "max"}]. Actions change them ({"var": {"name": "stars", "add": 1}}), conditions read them
 // ({"var": {"name": "stars", "min": 3}}) and texts show them ("{var:stars}"); mod_events.py keeps the values.
 export const VAR_ID = /^[a-z][a-z0-9_]{0,39}$/;
+// The mod.json "variables" list, checked: at most 50, valid unique ids, label, keep, start and optional min/max.
 export function cleanVariables(list) {
   if (!Array.isArray(list)) return [];
   const out = [],

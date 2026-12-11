@@ -14,6 +14,7 @@ import randomizer as R
 from safe_write import write_bytes
 
 
+# A card's text without its summoning restrictions.
 def clean(t):
     # "Cannot be Special Summoned" and summoning conditions say how a card is summoned, not what it does.
     return re.sub(
@@ -24,9 +25,11 @@ def clean(t):
 
 
 def shares(texts):
+    """{family: share of the texts that match its pattern}."""
     return {f: sum(1 for t in texts if re.search(rx, t)) / len(texts) for f, rx in R.EFFECT_FAMILIES.items()}
 
 
+# The shares on the real era cards with an effect (Normal Monsters left out).
 REAL = shares(
     [
         clean(c['desc'])
@@ -37,6 +40,8 @@ REAL = shares(
 
 
 def generated(seed=7, n=6000):
+    """The shares on n freshly generated cards (flavour-text Normal Monsters left out), after clearing the randomizer's
+    cached weights so the current FAMILY_FACTORS apply."""
     R._WEIGHTS.clear()
     R._USE_WEIGHTS.clear()
     R._SAMPLE_WEIGHTS.clear()
@@ -46,12 +51,15 @@ def generated(seed=7, n=6000):
 
 
 def report(gen):
+    """Prints real vs generated share and their ratio per family."""
     print(f'{"effect family":18} {"real":>6} {"generated":>9}  ratio')
     for f in R.EFFECT_FAMILIES:
         print(f'{f:18} {REAL[f]:6.1%} {gen[f]:9.1%}  {gen[f] / max(REAL[f], 1e-9):5.2f}')
 
 
 def calibrate(rounds=5):
+    """Moves each family's factor toward the real share for `rounds` rounds (kept between 0.15 and 5), then rewrites the
+    FAMILY_FACTORS line of randomizer.py."""
     factors = dict(R.FAMILY_FACTORS)
     for r in range(rounds):
         R.FAMILY_FACTORS.clear()

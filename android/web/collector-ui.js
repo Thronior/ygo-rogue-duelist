@@ -765,6 +765,7 @@ export class CollectorUI {
   updateReconnectTimer() {
     clearInterval(this.countdown);
     if (!this.alive) return;
+    // Writes the countdown for the player away longest (times in server time through serverOffset).
     const draw = () => {
       const r = this.room,
         now = Date.now() + (this.serverOffset || 0);
@@ -820,6 +821,7 @@ export class CollectorUI {
           : 'Opponent';
       el.textContent = `${who} disconnected · Reconnect time remaining ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     };
+    // Every second: the reconnect countdown, the turn timer and the pause.
     const update = () => {
       draw();
       this.drawTurnTimer();
@@ -1289,6 +1291,7 @@ export class CollectorUI {
         searchKey: COLLECTOR_SEARCH
       }),
       inDeck = new Set(view.selected);
+    // One deck editor tile for card k.
     const tile = k =>
         deckCardButton({
           id: ids[k],
@@ -1333,6 +1336,7 @@ export class CollectorUI {
       ? button('Unready', 'unready', 'class="collector-unready" title="Change your deck again"')
       : `<button class="tag-choose-opponent draft-next deck-count-arrow" data-collector="${siding ? 'ready' : 'home'}" ${siding && errors.length ? 'disabled' : ''} aria-label="${siding ? 'Ready for next duel' : 'Back'}" title="${siding ? 'Ready for next duel' : 'Back'}"><span><span class="tag-next-label"><strong>${d.main.length}/${target}${siding ? '' : '+'}</strong></span></span></button>`;
     const footer = `<footer class="collector-deck-footer"><p>${errors.map(esc).join('<br>') || (siding ? 'Deck sizes restored. Ready for the next duel.' : 'Deck is legal.')}</p>${siding ? button('Reset changes', 'reset-siding') + `<p>${r.ready[1 - this.seat] ? 'Opponent ready' : 'Waiting for opponent to finish siding'}</p>` : '<span>Changes saved automatically</span>'}</footer>`;
+    // The deck editor's buttons; between duels (siding) there is no Deselect all.
     const action = (label, name, attrs) => (siding && name === 'deselect-all' ? '' : button(label, name, attrs));
     return `<div class="page draft-deck-page collector-deck-editor${siding ? ' collector-siding' : ''}"><header><h2>Ultimate Collector</h2>${chatSlot()}<div class="tools">${button('Help', 'help')}${button('Back', 'back')}</div></header><div class="scroll draft-scroll collector-deck-scroll">${this.status ? `<p role="status">${esc(this.status)}</p>` : ''}${siding && this.notice ? `<p role="status" class="collector-timeout-notice">${esc(this.notice)}</p>` : ''}<div class="draft-summary"><div><p class="draft-count">${d.main.length} / ${siding ? target : '40–60'} main · ${d.side.length} / 15 side · ${d.extra.length} / 15 Fusion</p>${typeBreakdown(d.main, lookup)}<p class="draft-inspect-help">${siding ? 'Tap a card to move it between Main and Side (Fusion cards use Fusion).' : 'Tap to select'} · Hold a card to inspect · Drag to scroll</p></div>${arrow}</div>${deckToolbar(this, { searchKey: COLLECTOR_SEARCH, sorts: COLLECTOR_DECK_SORTS, idPrefix: 'collector', action }).replace('<div class="draft-tabs deck-filter-row">', '<div class="draft-tabs deck-filter-row">' + sections)}${deckCardsArea(this, order, view.selected, cardMarkup, stack)}</div>${footer}</div>`;
   }

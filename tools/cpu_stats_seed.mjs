@@ -18,12 +18,16 @@ import { execFileSync } from 'node:child_process';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
+// A replay file is gzipped JSON; BigInts are stored as {"$bigint": "<digits>"}.
 const parse = bytes =>
   JSON.parse(gunzipSync(bytes), (k, v) =>
     v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && '$bigint' in v
       ? BigInt(v['$bigint'])
       : v
   );
+// The CPU's settings from a replay: the "-- SHADOW_RUN_AI {json}" line of the recorded relic/curse Lua (start[8]).
+// rec.start is the argument list of DuelEngine.start (engine.js): [1] the CPU's Main Deck, [7] its Extra Deck,
+// [8] the passive Lua, [10] Tag teams.
 const aiOf = start => {
   const line = String(start[8] || '')
     .split('\n')
@@ -35,6 +39,8 @@ const aiOf = start => {
   }
 };
 
+// The main thread gathers the replay files and splits them among worker threads (the else branch below), each of
+// which replays its share in its own engine and sends back { cpu, skipped } counts.
 if (isMainThread) {
   const args = process.argv.slice(2),
     opt = (name, fallback) => {
@@ -140,6 +146,7 @@ if (isMainThread) {
     READ_AHEAD = 48;
   let next = 0,
     done = 0;
+  // Tops up the read-ahead queue.
   const fill = () => {
     while (next < files.length && reads.size < READ_AHEAD) {
       const f = files[next++];

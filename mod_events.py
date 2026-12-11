@@ -104,10 +104,12 @@ def variables():
 
 
 def _var_spec(mod, name):
+    """The mod's declaration of variable `name` (its mod.json "variables" row), or {} when it is undeclared."""
     return next((v for v in variables().get(_mod_id(mod), []) if v.get('id') == name), {})
 
 
 def var_value(run, mod, name, profile=None):
+    """A mod variable's value: from the profile if declared "keep", else from the run; its "start" (or 0) if unset."""
     spec, key = _var_spec(mod, name), f'{_mod_id(mod)}:{name}'
     if spec.get('keep'):
         if profile is None:

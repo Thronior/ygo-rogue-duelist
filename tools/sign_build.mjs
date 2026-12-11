@@ -19,6 +19,7 @@ const OUT = path.join(root, 'android/web/official-build.js');
 // The files that make the game what it is: cards, card scripts, engine data and the campaign's Python.
 const DATA = ['content.json', 'engine-data.json', 'scripts.json', 'campaign-files.json'];
 
+// The build ID: "<VERSION>+<first 16 hex digits of a SHA-256 over the DATA files>".
 export function buildId() {
   const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
   const hash = crypto.createHash('sha256');
@@ -31,7 +32,9 @@ export function buildId() {
   }
   return `${version}+${hash.digest('hex').slice(0, 16)}`;
 }
+// A key's public half as base64url text (the form BUILD_PUBLIC_KEY holds).
 const publicKeyText = key => crypto.createPublicKey(key).export({ format: 'jwk' }).x;
+// BUILD_PUBLIC_KEY from the rooms Worker's wrangler.jsonc, or '' when it is not set.
 function wranglerKey() {
   const text = fs.readFileSync(path.join(root, 'multiplayer/cloudflare/wrangler.jsonc'), 'utf8');
   return /"BUILD_PUBLIC_KEY"\s*:\s*"([A-Za-z0-9_-]+)"/.exec(text)?.[1] || '';

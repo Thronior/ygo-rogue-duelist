@@ -26,6 +26,8 @@ import os
 os.environ['RANDOMIZER_RAW_TEXT'] = '1'  # the deck is built from the blocks' own texts, not the reworded ones
 import randomizer as R
 
+# Parameters that name a specific card, archetype or board: real uses with them are not templates. CATS are the
+# block categories counted; MIN_USES the real uses a block needs to become a template.
 SPECIFIC = {'names', 'codes', 'code', 'name', 'payoff_name', 'board_name', 'board', 'board_code', 'setcode'}
 CATS = ('conds', 'costs', 'acts', 'limits')
 MIN_USES = 1  # every mapped block (user, Nov 19: use the recreation's blocks in the randomizer)
@@ -129,6 +131,7 @@ ARCH_TEXT = re.compile(
 
 
 def archetypes(cat, p):
+    """[[name, setcode]] of every archetype a piece names in its text or filter, or by its setcode."""
     m = R.CATEGORIES[cat].get(p['k'], {})
     text = ' '.join(str(x) for x in (m.get('text', ''), m.get('tclause', ''), p.get('filter', '')))
     found = list(
@@ -199,6 +202,7 @@ def build_deck(cards, named):
     SWAP = {'names', 'codes', 'code', 'name'}
 
     def ok(cat, p):
+        """Whether a piece can go in the deal: it has Lua, isn't in DEAL_OFF, and names no card the deal can't swap."""
         meta = R.CATEGORIES[cat].get(p['k'])
         if meta is None or meta.get('lua') is False or p['k'] in R.DEAL_OFF:
             return False
@@ -217,6 +221,7 @@ def build_deck(cards, named):
         return not named.search(text)
 
     def named_codes(p):
+        """The real card ids a piece names (codes / code) that are in the era pool."""
         codes = list(p.get('codes') or []) + ([p['code']] if isinstance(p.get('code'), int) else [])
         return [c for c in codes if c in kind_of]
 
@@ -270,11 +275,13 @@ def build_deck(cards, named):
         return {**p, '_ar': ar} if ar else p
 
     def evkey(e):
+        """The key of an effect's event condition (its timing), or None."""
         return next(
             (p['k'] for p in e.get('conds', []) if R.CATEGORIES['conds'].get(p['k'], {}).get('kind') == 'event'), None
         )
 
     def timed(p):
+        """Whether an action only works with its real timing (see NEEDS_TIMING / TIMING_TEXT)."""
         m = R.ACTS.get(p['k'], {})
         return bool(
             m.get('ctx')
@@ -471,10 +478,12 @@ def build_deck(cards, named):
     return dict(shells=shells, bags=dict(bags), excluded=dict(excluded), lua_rules=sorted(LUA_RULES))
 
 
+# The real era cards (build_deck reads their names and kinds).
 json_era = json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))
 
 
 def main():
+    """Reads the full recreations and writes data/randomizer-templates.json (see the module docstring)."""
     cards = [
         c
         for f in sorted((ROOT / 'temp/recreate/cards').glob('batch-*.json'))
@@ -536,6 +545,7 @@ def main():
     named = re.compile('|'.join(re.escape(n) for n in names))
 
     def generic(k, u):
+        """Whether a real use's text, filled in, names no real card (only those become templates)."""
         meta = next((t[k] for t in R.CATEGORIES.values() if k in t), {})
         try:
             text = R._fmt(

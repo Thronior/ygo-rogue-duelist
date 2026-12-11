@@ -11,10 +11,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INSECT_ARMOR = 3492538
+# Pack id -> card ids taken out of every list of that pack.
 REMOVE = {'DRAFT-REX-RAPTOR': (INSECT_ARMOR,)}
 
 
 def main():
+    """Removes the cards from data/packs.json."""
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
     changed = False

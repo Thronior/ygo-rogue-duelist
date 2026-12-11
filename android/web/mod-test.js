@@ -57,6 +57,7 @@ async function op(store, mode, fn) {
     };
   });
 }
+// This tab's test token from sessionStorage, or null.
 const token = () => {
   try {
     return sessionStorage.getItem(TOKEN);
@@ -94,6 +95,7 @@ function overlay(html) {
   el.innerHTML = `<div class="mod-test-box mod-manager">${html}</div>`;
   return el;
 }
+// Removes the "waiting for the Mod Maker" box.
 const closeOverlay = () => document.querySelector('.mod-test-wait')?.remove();
 // Posts to the Maker window that opened this tab, if any.
 const reply = (origin, message) => {
@@ -247,6 +249,7 @@ export function waitForTest() {
       );
       box.querySelector('[data-test=leave]').onclick = leaveTest;
       if (!opener) return;
+      // Tells the Maker this tab is ready; repeated every second for a minute until the mod arrives.
       const hello = () => {
         try {
           opener.postMessage({ type: 'ygo-mod-test-ready', protocol: 1 }, '*');
@@ -269,6 +272,7 @@ export function waitForTest() {
 // Test running: banner at the top, new versions accepted only from the Maker window that started it (same origin), errors forwarded.
 export function watchTest(test) {
   let logs = 0;
+  // Sends an error to the Maker (at most MAX_LOGS per test).
   const log = message => {
     if (logs++ < MAX_LOGS) reply(test.origin, { type: 'ygo-mod-test-log', message: String(message).slice(0, 800) });
   };

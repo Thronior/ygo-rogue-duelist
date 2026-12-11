@@ -41,6 +41,7 @@ export function progressOf(text) {
   if (!s || typeof s !== 'object') return [-1, -1, -1];
   return [Math.max(num(s.lifetime), num(s.earned)), num(s.stats?.bets), num(s.earned)];
 }
+// 1 when save a has more progress than save b, -1 when less, 0 when equal (progressOf, compared field by field).
 export function compareSaves(a, b) {
   const x = progressOf(a),
     y = progressOf(b);
@@ -48,6 +49,7 @@ export function compareSaves(a, b) {
   return 0;
 }
 
+// The link sync object ({ sync }). Storage, fetch, clock and the config address can be swapped for tests.
 export function createSbLink({
   storage = localStorage,
   request = fetch,
@@ -56,6 +58,7 @@ export function createSbLink({
 } = {}) {
   let base = null,
     busy = null;
+  // POSTs one /backup/ operation to the rooms Worker (its address read once from multiplayer-config.json).
   async function post(op, body) {
     if (!base) {
       const config = await request(configUrl).then(r => {
@@ -72,6 +75,7 @@ export function createSbLink({
       signal: AbortSignal.timeout(30000)
     });
   }
+  // This device's { code, epoch } for the link's save, or null.
   const record = () => {
     try {
       const v = JSON.parse(storage.getItem(LINK_KEYS.epoch) || 'null');
@@ -80,6 +84,9 @@ export function createSbLink({
       return null;
     }
   };
+  // One sync with the link's save: the one with the newer epoch, then more progress, wins. A winning link save
+  // replaces the local one (only when adopt() allows it); a winning local save is uploaded. Returns { status,
+  // hasSave, ... }.
   async function run(link, adopt) {
     if (!link?.group || !link?.token) return { status: 'unlinked', hasSave: false };
     const code = await linkCode(link),
@@ -110,6 +117,7 @@ export function createSbLink({
     // A device new to this link compares progress only; one that reset here starts the next generation.
     let epoch = onLink ? Math.max(0, Math.floor(num(rec.epoch))) : remote?.epoch || 0;
     if (reset) epoch = Math.max(epoch, remote?.epoch || 0) + 1;
+    // Records the epoch this device is on and clears the reset mark.
     const keep = e => {
       storage.setItem(LINK_KEYS.epoch, JSON.stringify({ code, epoch: e }));
       storage.removeItem(RESET_KEY);

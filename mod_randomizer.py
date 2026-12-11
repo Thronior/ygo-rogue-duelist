@@ -28,8 +28,9 @@ _C = 'random_cards'  # module names used in KNOBS: which module's attribute a se
 _R = 'randomizer'
 
 # ---- The settings ------------------------------------------------------------------------------------------------------
-# (section, key, module, attribute, kind, bounds, label, help). kind: number, int, bool, weights (known keys -> weight),
-# shares (known keys -> 0-1), or a name handled in _apply (custom). Labels are the Maker's.
+# The sections of randomizer.json, in order: (section id, heading on the Maker's page; sent with the knobs).
+# KNOBS rows: (section, key, module, attribute, kind, bounds, label, help). kind: number, int, bool, weights (known
+# keys -> weight), shares (known keys -> 0-1), or a name handled in _apply (custom). Labels are the Maker's.
 SECTIONS = [
     ('appearance', 'How often random cards appear'),
     ('shapes', 'Card shapes'),
@@ -38,6 +39,7 @@ SECTIONS = [
     ('names', 'Names and art'),
     ('dealer', 'Real-card dealer'),
 ]
+# Every setting a mod may change, in the row shape described above SECTIONS.
 KNOBS = [
     (
         'appearance',
@@ -768,11 +770,13 @@ class _Undo(list):
         self.append(lambda: setattr(module, name, old))
         setattr(module, name, value)
 
+    # Like set(), for one entry of a dict; undoing removes the entry again if it was new.
     def item(self, table, key, value):
         had, old = key in table, table.get(key)
         self.append(lambda: table.__setitem__(key, old) if had else table.pop(key, None))
         table[key] = value
 
+    # Undoes every change, newest first.
     def run(self):
         for fn in reversed(self):
             fn()

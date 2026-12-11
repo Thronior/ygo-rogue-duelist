@@ -13,6 +13,7 @@
 // Rooms older than 24 h (86400000 ms) without activity are dropped. Create/join/watch are limited to 12 per address per minute.
 // Room codes: 5 characters from this alphabet (no I, O, 0, 1, which look alike).
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// n random characters of the alphabet; 256 is a multiple of 32, so `v % 32` favours no character.
 const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => alphabet[v % 32]).join('');
 // 64 hex characters, a seat's secret.
 const token = () =>
@@ -32,6 +33,7 @@ export const SEAT_TAKEN = 'Room already has two players.';
 // each room's ping estimated from the distance and never sends a place to anyone.
 export const LIST_LIMIT = 90,
   ROOM_NAME_MAX = 24;
+// Rounds a coordinate to the nearest 0.5 degree.
 const coarse = x => Math.round(Number(x) * 2) / 2;
 // Coarse "lat,lon" (rounded to 0.5 degrees) from Cloudflare's request.cf, or '' when unknown. Only a rough location is ever kept.
 export function placeOf(cf) {
@@ -158,6 +160,7 @@ export class Registry {
     }
     return { code, spectate: true, watch: r.watch, started: !!r.started };
   }
+  // Writes every room in its saved form (the field names are the stored format) through the injected saveState.
   async save() {
     const data = {};
     for (const [code, r] of this.rooms)
@@ -186,6 +189,7 @@ export class Registry {
     r.hostAway = this.clock();
     await this.save();
   }
+  // The host's hub socket is back: the room no longer counts as host-away.
   async hostBack(code) {
     const r = this.rooms.get(String(code || ''));
     if (!r?.hostAway) return;

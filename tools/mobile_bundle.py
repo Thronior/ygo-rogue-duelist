@@ -1,10 +1,17 @@
-"""One file selection policy for both offline mobile apps."""
+"""One file selection policy for both offline mobile apps.
+
+web_files() decides which files of android/web ship; tools/build_android.py (APK), tools/build_android_test.py and
+tools/build_pwa.py (webapp) all use it, then tools/package_assets.py shrinks what it selected.
+"""
 
 from pathlib import Path
 import subprocess, shutil, json
 
 
 def web_files(root):
+    """Yields (path, path relative to root) for every file of the web folder `root` that ships. Left out: music tracks
+    not in assets/music/soundtrack.json, 'potential sound effects' folders, package.json, test-*/tmp-* files,
+    ai-backup-* folders and __pycache__. Runs android/test_cpu_parity.mjs first and stops on a failure."""
     # One CPU implementation for solo/tag; fail releases if a separate tag policy appears.
     source = Path(root).resolve().parent.parent
     check = source / 'android/test_cpu_parity.mjs'

@@ -13,6 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 CARDS = ROOT / 'assets/cards'
+# Card regions as fractions of the picture (x0, y0, x1, y1): illustration, name, text box (TEXT_ST for a Spell, whose
+# box reaches the bottom: no ATK/DEF line) and the ATK/DEF line.
 ART = (0.1148, 0.1822, 0.8803, 0.707)
 NAME = (0.062, 0.043, 0.828, 0.1068)
 TEXT = (0.072, 0.752, 0.928, 0.905)
@@ -46,11 +48,13 @@ def shift_hue(im, degrees=HUE_SHIFT):
 
 
 def box(W, H, frac):
+    """A fractional region in pixels of a W x H picture."""
     x0, y0, x1, y1 = frac
     return round(x0 * W), round(y0 * H), round(x1 * W), round(y1 * H)
 
 
 def median(im, frac):
+    """The median colour of a region (sorted by brightness)."""
     W, H = im.size
     px = sorted(im.crop(box(W, H, frac)).resize((32, 8)).get_flattened_data(), key=sum)
     return px[len(px) // 2]
@@ -63,6 +67,7 @@ def flat(im, frac, colour=None):
 
 
 def fit(draw, text, font_path, size, width):
+    """The font at `size`, made smaller until the text fits `width` (8 px at least)."""
     font = ImageFont.truetype(font_path, size)
     while draw.textlength(text, font=font) > width and size > 8:
         size -= 1
@@ -71,6 +76,7 @@ def fit(draw, text, font_path, size, width):
 
 
 def wrap(draw, text, font, width):
+    """The text broken into lines no wider than `width`."""
     lines, line = [], ''
     for word in text.split(' '):
         nxt = f'{line} {word}' if line else word
@@ -83,6 +89,7 @@ def wrap(draw, text, font, width):
 
 
 def make(cid, card):
+    """Puts one card's picture together (see PLAN) and writes assets/cards/<cid>.jpg."""
     donor, art_id, type_line = PLAN[cid]
     im = Image.open(CARDS / f'{donor}.jpg').convert('RGB')
     W, H = im.size
@@ -155,6 +162,7 @@ def make(cid, card):
 
 
 def main():
+    """Makes every card in PLAN, with its name and text from data/custom-cards.json or data/custom-tokens.json."""
     cards = {c['id']: c for c in json.loads((ROOT / 'data/custom-cards.json').read_text(encoding='utf8'))}
     cards.update({t['id']: t for t in json.loads((ROOT / 'data/custom-tokens.json').read_text(encoding='utf8'))})
     for cid in PLAN:

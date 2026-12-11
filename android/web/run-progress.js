@@ -100,6 +100,7 @@ export function bossPreviewMarkup(r, { content }) {
     .map(boss => bossMarkup(r, boss, content))
     .join('');
 }
+// One boss block: duel number, portrait and name over its background, then its curses (each once, with a count).
 function bossMarkup(r, boss, content) {
   const c = content.characters[boss.opponent];
   if (!c) return '';
@@ -114,6 +115,7 @@ function bossMarkup(r, boss, content) {
     .join('');
   return `<div class="boss-preview"><div class="boss-preview-hero" style="background-image:url('assets/${esc(c.background || `character-backgrounds/${boss.opponent}.jpg`)}')"><img src="assets/${esc(c.sprite)}" alt=""><div><small>Duel ${boss.duel}</small><h3>${esc(c.name)}</h3></div></div>${curses ? `<ul class="boss-preview-curses" aria-label="Boss curses">${curses}</ul>` : '<p class="muted">No curses.</p>'}${boss.pending ? '<p class="muted">Depends on the curse you take in Duel 1.</p>' : ''}</div>`;
 }
+// Opens the boss preview window ("Next boss" or "Next bosses"), when there is one to show.
 export function bossPreview(r, deps) {
   const body = bossPreviewMarkup(r, deps);
   if (body) deps.dialog(nextBosses(r).length > 1 ? 'Next bosses' : 'Next boss', body);

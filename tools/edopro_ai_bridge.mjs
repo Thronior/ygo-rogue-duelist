@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import readline from 'node:readline';
 import { EdoproAI } from '../android/web/edopro-adapter.js';
 
+// The value after a command-line flag, or the fallback.
 const option = (name, fallback) => {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : fallback;
@@ -26,6 +27,7 @@ const cards = json(option('--cards', new URL('data/era-cards.json', root)));
 const engineData = json(option('--engine-data', new URL('android/web/engine-data.json', root)));
 const known = new Set(cards.map(card => card.id));
 
+// One EdoproAI per duel: every {"start"} replaces it.
 let ai = null;
 const reply = value => process.stdout.write(JSON.stringify(value) + '\n');
 for await (const line of readline.createInterface({ input: process.stdin, crlfDelay: Infinity })) {

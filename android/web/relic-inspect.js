@@ -10,6 +10,7 @@ const esc = s =>
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+// "×N" beside a relic owned more than once.
 const countBadge = count =>
   count > 1 ? `<span class="relic-count" aria-label="${count} copies">×${count}</span>` : '';
 // A mod relic with levels (relics.json "levels", mod_shop.py) shows its level instead: each copy is one level.
@@ -99,6 +100,7 @@ const curseCard = c =>
 // first. Open or folded is remembered on this device.
 // localStorage key (save data, keep the name): '1' when the challenge level list is left open.
 const LEVEL_OPEN_KEY = 'ygo-relic-level-open';
+// Whether the challenge level list was left open (LEVEL_OPEN_KEY).
 const levelOpen = () => {
   try {
     return localStorage.getItem(LEVEL_OPEN_KEY) === '1';
@@ -146,6 +148,7 @@ export function relicLedger(
   const curseButtons = curses.length
     ? `<h4 class="relic-grid-label">Permanent curses</h4>${curses.map(c => `<button type="button" role="option" aria-selected="${'curse:' + c.key === pick}" data-relic-pick="curse:${esc(c.key)}" class="permanent-curse" aria-label="${esc(c.name)}"><img class="relic-artwork" src="${esc(curseIconFile(c.key))}" alt="" loading="lazy" decoding="async">${countBadge(c.count)}</button>`).join('')}`
     : '';
+  // Only the picked relic's card shows; the others are rendered hidden for the click handler below to swap.
   const hide = (markup, id) => markup.replace('<article ', id === pick ? '<article ' : '<article hidden ');
   return `<div class="relic-ledger">${intro ? `<p>${intro}</p>` : ''}${level == null ? '' : challengeLevelStrip(level)}<div class="relic-ledger-split"><div class="relic-icon-grid" role="listbox" aria-label="Run relics">${ids.map(id => `<button type="button" role="option" aria-selected="${id === pick}" data-relic-pick="${esc(id)}" class="${relicKind(content, id)}${negated ? ' negated' : ''}" aria-label="${esc(content.artifacts[id]?.[0])}">${relicArtwork(relicImage(content.artifactInfo?.[id]?.art), 'loading="lazy" decoding="async"')}${relicBadge(content.artifactInfo?.[id], counts(id))}</button>`).join('')}${curseButtons}</div><div class="relic-ledger-detail">${ids.map(id => hide(cards(id), id)).join('')}${curses.map(c => hide(curseCard(c), 'curse:' + c.key)).join('')}</div></div></div>`;
 }

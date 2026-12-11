@@ -1,4 +1,9 @@
-"""Audit token-producing era scripts and cache every token variant they create."""
+"""Audit token-producing era scripts and cache every token variant they create.
+
+Usage: python tools/cache_tokens.py   -> data/tokens.json, and each token's picture in assets/cards and runtime/pics
+(downloaded once). tools/build_android.py calls audit() on every build, which stops the build when a card in the
+pool creates a token that is not listed in SUMMONERS.
+"""
 
 import sys, json, re, sqlite3, urllib.request, shutil
 from pathlib import Path
@@ -6,6 +11,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 # Variant ranges are the actual IDs in the bundled summoning scripts.
+# Token-making card id -> the token card ids its script creates.
 SUMMONERS = {
     75622824: [75622825],
     86871614: [86871615],
@@ -36,6 +42,7 @@ def audit(cards):
 
 
 def manifest():
+    """Writes data/tokens.json (id, name, summoner, summoner_name, image per token, custom tokens included)."""
     cards = json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))
     byid = {c['id']: c for c in cards}
     audit(cards)
@@ -47,6 +54,7 @@ def manifest():
             row = db.execute(
                 'SELECT t.name,d.type FROM texts t JOIN datas d ON d.id=t.id WHERE t.id=?', (cid,)
             ).fetchone()
+            # 16384 = EDOPro TYPE_TOKEN.
             assert row and row[1] & 16384, (cid, row)
             entries.append(
                 dict(

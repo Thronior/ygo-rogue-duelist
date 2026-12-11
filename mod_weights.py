@@ -305,6 +305,7 @@ def _set(tag, field):
     return _sets[k]
 
 
+# Card ids a category lists as its exact members ("cards").
 def _ids(tag):
     return _set(tag, 'cards')
 

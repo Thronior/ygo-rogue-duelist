@@ -41,6 +41,7 @@ let changed = () => {};
 export function onChange(fn) {
   changed = fn;
 }
+// Marks the project edited, for custom fields that change their object themselves.
 export const markChanged = () => changed();
 // Writes value into obj[key], or deletes the key when it is empty ('', null, [], undefined), so the exported mod files hold only what the maker set.
 const clean = (obj, key, value) => {
@@ -118,6 +119,7 @@ function field(spec, obj, rerender) {
   const value = obj[spec.key];
   let input,
     before = value;
+  // Runs the field's after(obj, previousValue) hook once its value changed.
   const after = () => {
     if (spec.after) {
       spec.after(obj, before);
@@ -241,6 +243,7 @@ function field(spec, obj, rerender) {
       });
       input.value = (value || []).join(', ');
       if (spec.list) input.setAttribute('list', spec.list);
+      // For ids, a datalist choice "Name (12345)" keeps the ID in parentheses; other non-numbers stay as text.
       input.onchange = () => {
         const parts = input.value
           .split(',')
@@ -332,6 +335,7 @@ function listHead(spec, count, rows) {
       'aria-label': 'Find in ' + (spec.label || spec.key)
     });
     q.value = queries.get(spec.label) || '';
+    // Hides the rows whose search text lacks the query; the query is kept per list label for the next render.
     const filter = () => {
       const t = q.value.trim().toLowerCase();
       queries.set(spec.label, q.value);
@@ -392,6 +396,7 @@ function list(spec, obj, rerender, hint) {
   shown.forEach((i, v) => {
     const item = items[i],
       title = spec.title ? spec.title(item, v) : `${spec.itemLabel || 'Item'} ${v + 1}`;
+    // Swaps the item with the one at `to` (the up and down buttons).
     const move = (to, e) => {
       e.preventDefault();
       [items[to], items[i]] = [items[i], items[to]];
@@ -741,6 +746,7 @@ export function codeEditor(path, { template = '', onDelete = null, rows = null }
     placeholder: template ? 'Paste or write the code here, or insert the example.' : 'Paste or write the code here.'
   });
   area.value = project.text[path] || '';
+  // The box grows with the code: 8 to 32 rows unless the field sets `rows`.
   const grow = () => {
     area.rows = rows || Math.min(32, Math.max(8, area.value.split('\n').length + 1));
   };
@@ -751,6 +757,7 @@ export function codeEditor(path, { template = '', onDelete = null, rows = null }
     lines.textContent = n ? `${n} line${n === 1 ? '' : 's'}` : 'Empty: nothing is exported';
   };
   count();
+  // Keeps the text in project.text[path]; an empty box deletes the file.
   const set = text => {
     if (text) project.text[path] = text;
     else delete project.text[path];
@@ -773,6 +780,7 @@ export function codeEditor(path, { template = '', onDelete = null, rows = null }
     }
     leaving = false;
   };
+  // Writes text at the cursor (the example template).
   const insert = text => {
     area.focus();
     area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');

@@ -9,6 +9,7 @@
 // Storage keys (live data, names must stay): 'group:<uuid>' = {token, progress, code?}, 'code:<CODE>' = {group, expires}; an alarm deletes expired codes.
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
+// How long a link code can be entered (ms).
 export const LINK_CODE_LIFETIME = 24 * 60 * 60 * 1000;
 // shadow_betting_unlocked (2026-11-30): progress_sync.py has sent it since v0.2.49, but linked devices never received it.
 // Unlock flags that travel between linked devices (the sender is progress_sync.py in the game logic); unknown flags are dropped.
@@ -154,6 +155,7 @@ export class ProgressRegistry {
       return reply({ error: e instanceof SyntaxError ? 'Invalid request' : e.message }, 400);
     }
   }
+  // Deletes expired 'code:' rows, then sets the alarm for the next code to expire.
   async alarm() {
     const now = Date.now(),
       codes = await this.ctx.storage.list({ prefix: 'code:' });

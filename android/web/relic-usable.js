@@ -14,6 +14,7 @@
 //   trackPromptRelic puts the relic on the prompt as m.relic).
 // When a relic's Python changes how its effect reaches the player, update these tables; test_relic_usable_glow_dec8.mjs
 // checks them against the Python and runs them in the real core.
+// Imported by mobile.js (the duel relic bar).
 
 // Effect description -> the relics that register an activated effect with it.
 export const RELIC_EFFECT_DESCRIPTIONS = {
@@ -31,12 +32,14 @@ const DECK = 1,
 const GUARDIANS = [73544866, 10755153, 74367458, 47150851, 9633505, 46037213]; // approved_relic_effects.GUARDIAN_EQUIPS
 const DARK_MAGICIAN_OF_CHAOS = 40737112,
   BLUE_EYES_SHINING_DRAGON = 53347303;
+// Whether a card has this Type (content races can list several, "A / B").
 const raceIs = (card, race) =>
   String(card?.race || '')
     .split(/\s*\/\s*/)
     .includes(race);
 // card level; content cards have level, engine data packs extra bits above the low byte, so mask it
 const levelOf = card => Number(card?.level ?? Number(card?.data?.level) & 0xff) || 0;
+// Whether a content card is a Fusion monster.
 const fusion = card => /\bFusion\b/.test(String(card?.type || ''));
 // Relic -> the Special Summons its summon procedure adds: where from, and which cards.
 export const RELIC_SUMMONS = {
@@ -64,10 +67,12 @@ export function usableRelics(m, { owned = [], mirrorCopy = null, card = () => nu
   const have = new Set(owned),
     mirror = have.has('magic_mirror') ? 'magic_mirror' : have.has('copycat_mirror') ? 'copycat_mirror' : null,
     active = key => have.has(key) || (key === mirrorCopy && !!mirror);
+  // Glows a relic; a relic Magic Mirror copies glows the mirror too.
   const add = key => {
     if (have.has(key)) out.add(key);
     if (key === mirrorCopy && mirror) out.add(mirror);
   };
+  // Glows the relics whose effect descriptions are on the player's own options in this list.
   const described = list => {
     for (const c of list || []) {
       if (c?.controller !== undefined && c.controller !== 0) continue;

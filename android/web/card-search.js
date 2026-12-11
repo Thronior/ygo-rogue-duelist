@@ -55,12 +55,14 @@ export function genres(c) {
   if (ids) return GENRES.filter(g => g.id === own || ids.includes(g.id));
   return tests.filter(([g, re]) => g.id === own || (g.flag ? !!(t & g.flag) : re.test(c.desc || ''))).map(([g]) => g);
 }
+// The monster's Type icon (assets/icons/yugipedia), or '' for Spells, Traps and unknown Types.
 export function typeIcon(c) {
   const file = TYPES[String(c.race || '').replace(/[^a-z]/gi, '')];
   return c.data?.type & 1 && file
     ? `<img class="genre-icon" src="assets/icons/yugipedia/${file}" alt="" title="${escape(c.race)}">`
     : '';
 }
+// The row of effect-category icons for every category genres() finds in the card.
 export function genreIcons(c) {
   return `<div class="effect-icons" aria-label="Effect categories">${genres(c)
     .map(
@@ -83,6 +85,7 @@ export const LEVEL_FILTERS = [
 ];
 // Cache of "lo-hi" strings already split into numbers.
 const levelBounds = new Map();
+// True when a monster's Level fits the filter value: one Level ("4") or a range ("5-6").
 export function inLevel(c, value) {
   if (!(c.data.type & 1)) return false;
   let b = levelBounds.get(value);
@@ -132,12 +135,14 @@ export const CARD_KINDS = [
   ['counter-trap', 'Counter Trap', t => kindOf(t, TRAP | COUNTER)]
 ];
 const KIND_TESTS = new Map(CARD_KINDS.map(([v, , test]) => [v, test]));
+// True when the card's type bits match a CARD_KINDS filter value ('normal-trap', 'field-spell' ...).
 export const isCardKind = (c, value) => !!KIND_TESTS.get(value)?.(c?.data?.type | 0);
 // Active filters per search key (one per deck editor): { q, race, attribute, level, kind, effects[], all, marked, random }.
 export const searches = {};
 // ★ and ? in the search window (user, 2026-11-20, for CITYDRIVER's Favourites and Nori's randomized-cards asks): cards
 // marked ★ Yes, and randomized (rainbow) cards. Marks live in a run, so a deck editor names its run with searchMarks.
 const markRuns = {};
+// Tells search `key` how to find its run (`run` is a function returning it), whose ★ marks the ★ filter reads.
 export function searchMarks(key, run) {
   markRuns[key] = run;
 }
@@ -170,6 +175,7 @@ export function searchButton(key) {
       : 0;
   return `<button type="button" data-effect-search="${key}" title="Search card text and effects" aria-label="Search card text and effects${n ? ', ' + n + ' filters active' : ''}"><img class="genre-icon" src="assets/icons/yugipedia/genres-search-deck.png" alt="">${n ? `<small>${n}</small>` : ''}</button>${n ? `<button type="button" class="effect-search-clear" data-effect-search-clear="${key}" title="Clear filters" aria-label="Clear filters">×</button>` : ''}`;
 }
+// Drops every filter of search `key`.
 export function clearSearch(key) {
   delete searches[key];
 }
@@ -231,6 +237,7 @@ export function splitStyle(total) {
 // the Deck side has 3 or more columns (data-split-deck from splitStyle; CSS hides it, and the fold, below that).
 // localStorage key (save data, keep the name): '1' when the Extra Deck pane is folded.
 const EXTRA_HIDDEN_KEY = 'ygo-deck-extra-hidden';
+// True when this device folded the Extra Deck pane.
 export function extraPaneHidden() {
   try {
     return localStorage.getItem(EXTRA_HIDDEN_KEY) === '1';
@@ -238,11 +245,13 @@ export function extraPaneHidden() {
     return false;
   }
 }
+// Remembers the Extra Deck pane fold on this device.
 export function setExtraPaneHidden(on) {
   try {
     localStorage.setItem(EXTRA_HIDDEN_KEY, on ? '1' : '0');
   } catch {}
 }
+// The Hide/Show Extra Deck button in the pane heading; the capture listener below handles its clicks.
 export const extraToggle = hidden =>
   `<button type="button" class="deck-extra-toggle" data-extra-toggle aria-expanded="${!hidden}" aria-label="${hidden ? 'Show Extra Deck' : 'Hide Extra Deck'}">${hidden ? 'Show' : 'Hide'}</button>`;
 // One capture listener for every editor: folding needs no redraw, and the editors' own card taps never see the click.
@@ -266,6 +275,7 @@ if (typeof document !== 'undefined' && document.addEventListener)
 // deck / rest are the card lists of the two sides; extraTab is true while the Extra Deck tab is open; page, counts and
 // isExtra are optional (paging, real counts for folded stacks, a test for Extra Deck cards).
 export function splitDeckMarkup(deck, rest, cardMarkup, extraTab, page = null, counts = null, isExtra = null) {
+  // A pane's tiles, in pages when `page` is given.
   const tiles = (kind, list) =>
     page ? pagedGrid(`${page.id}-${kind}`, page.key, list, cardMarkup, page.after) : list.map(cardMarkup).join('');
   const hidden = extraPaneHidden();
@@ -315,11 +325,13 @@ const scrollKeys = list => {
     return k + '#' + seen[k];
   });
 };
+// [pane key, scrollTop] pairs that restoreDeckScroll puts back after a redraw.
 export const saveDeckScroll = root => {
   const list = deckScrollers(root),
     keys = scrollKeys(list);
   return list.map((s, k) => [keys[k], s.scrollTop]);
 };
+// Puts back the positions saveDeckScroll took, matching each scroller by its pane key.
 export function restoreDeckScroll(root, saved) {
   if (!saved?.length) return;
   const at = new Map(saved),
@@ -359,6 +371,7 @@ export function openSearch(key, cards, onApply) {
       ''
     )}${GENRES.map(g => `<button type="button" data-genre="${g.id}" title="${escape(g.name)}" aria-label="${escape(g.name)}" aria-pressed="${s.effects.includes(g.id)}"><img src="assets/icons/yugipedia/${g.icon}" alt=""></button>`).join('')}</div><footer><output></output><button type="button" data-reset>Reset</button><button value="apply">Apply</button></footer></form>`;
   const form = d.querySelector('form');
+  // The form's current filters, in the shape stored in `searches`.
   const read = () => ({
     ...Object.fromEntries(new FormData(form)),
     all: form.elements.match.value === 'all',
@@ -381,6 +394,7 @@ export function openSearch(key, cards, onApply) {
     searches[key] = next;
     onApply();
   };
+  // Shows how many cards the form would match without applying it; once a search was applied, the live apply follows.
   const count = () => {
     const old = searches[key];
     searches[key] = read();
