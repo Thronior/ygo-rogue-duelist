@@ -1,3 +1,12 @@
+"""One-off migration (backup folder dated 2026-09-22) that wrote the exact user-supplied tier decks of seven opponents.
+
+Run once by hand from the project root: `python tools/migrate_fixed_opponents.py` (paths are relative to the current
+folder). It backs up data/decks/*.ydk to temp/, writes three 40-card .ydk decks per listed opponent
+(characters 13, 11, 22, 14, 20, 1 and 0; tier 1 for duels 1-3, tier 2 for 4-6, tier 3 for 7-9), updates
+data/decks/index.json and rewrites data/fixed-opponents.json. Kept as a record of those lists; running it again would
+overwrite later deck edits for those opponents.
+"""
+
 from pathlib import Path
 import json, shutil
 import sys

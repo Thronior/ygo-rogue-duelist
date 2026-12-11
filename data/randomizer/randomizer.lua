@@ -2,6 +2,46 @@
 --A randomized card's script is one data table (s.rand) written by randomizer.py; Randomizer.Build turns it into
 --real effects. Every block (condition, cost, effect, restriction, coin/dice, upkeep) is written once here, so a
 --card made of blocks that passed randomizer.py's rules runs on code tools/test_randomizer_engine.mjs has played.
+--This is Shadow Run's own library, not EDOPro's. mod-maker/game/lua/randomizer.lua is a byte-identical copy of this
+--file: edit data/randomizer/randomizer.lua and copy it over the other one.
+--
+--Who calls it: a rolled card's script is `function s.initial_effect(c) Randomizer.Build(c,s,id) end`; a dealt card
+--(a recreation of a real card, possibly with several effects) calls Randomizer.BuildReal(c,s,id) instead, which runs
+--Build once per effect.
+--
+--How Randomizer.Build reads s.rand. Every list holds blocks: a table with k (the block's name, a key of the R table
+--named in brackets) plus the block's own numbers (n, race, attr, ...), which the block functions receive as p.
+--  slot     where the card is played: s_normal, s_quick, s_cont, s_field, s_equip (Spells), t_normal, t_cont,
+--           t_counter (Traps) or m_main, m_fusion, m_ritual (monsters). It picks the zone (home) and whether the
+--           effect is one activation that is used up (ONE_SHOT) or an effect that stays on the field.
+--  frame    'fusion' or 'ritual': the monster can only be Special Summoned; mats lists the Fusion materials.
+--  kind     spirit, toon or union (with union={race,n}): a monster kind added on top of the effects.
+--  conds    [R.State] board checks and [R.Event] timings. The first block that is an R.Event is the timing.
+--  costs    [R.Cost] paid when the effect is activated.
+--  acts     [R.Act] what the effect does, run in order on resolution. If the first one is an [R.Aura] or [R.Rule]
+--           the whole card is built as always-on effects (aura) instead of an activated effect (activated).
+--  limits   once per turn (opt), hard once per turn (hopt), once per Duel (once_duel), no_bp, no_ss,
+--           self_no_attack, unnegatable, cannot_normal, cannot_ss, cannot_ss_gy, summon_by, equip_only.
+--  others   a coin, call or die wrapper around acts (coin, call, dice_mult, dice_branch), upkeep (pay LP each
+--           Standby Phase or the card is destroyed) and curse_damage (damage each Standby Phase).
+--  ritual_for / ritual_attribute / ritual_level   a Ritual Spell (R.RitualSpell).
+--  effects  only in R.BuildReal: a list of tables like the above, one per effect of the dealt card.
+--
+--Section map (each section starts at the table or function named):
+--  R.Text                       string codes of the texts blocks ask with.
+--  R.State                      conditions: board checks (plus the ensure_*_tracker helpers that keep flags they read).
+--  R.Event                      timings: when an effect may be used or is triggered.
+--  R.Cost                       costs: check(e,tp,p) says if it can be paid, pay(e,tp,p) pays it.
+--  opp_target ... R.Act         effects: small helpers, the selector of the real-card blocks (real_sel and its
+--                               helpers), the R.Act table, then the "unique mechanics" table U (copied into R.Act
+--                               by the loop after U.negate_targeting) and more R.Act blocks.
+--  R.Aura                       always-on effects that fill in one Effect (e,p,field,c).
+--  R.Rule                       always-on rules that register their own effects: reg(c,rand,p,range,cond,act).
+--  "building" (home ... R.Build)  the functions that turn one s.rand into effects, then R.RitualSpell and R.Build.
+--  R.BuildReal                  the dealt-card entry point.
+--  after R.BuildReal            more blocks for the same R.State, R.Event, R.Cost, R.Act, R.Aura and R.Rule tables,
+--                               in roughly the order they were added (the Dec 7 splits are at the end).
+--All tables are complete once the file has loaded, so where a block sits does not matter to Build.
 Randomizer={}
 local R=Randomizer
 
@@ -11,15 +51,21 @@ local R=Randomizer
 --rotation over time (randomizer.py ROTATION). So a real card's wording is named by that card's id (translated with the
 --card), and other texts are R.Text: their English is in data/randomizer/prompt-strings.json, which
 --tools/build_android.py adds to the client's system strings, translated in data/i18n/ui like any other text.
+--Keys are what blocks ask for; values are system string ids (1960000001 and up), not card ids.
 R.Text={lp_atk=1960000001,lp_def=1960000002,gain_200_atk=1960000003,gain_500_def=1960000004,to_hand_instead=1960000005,
 	draw_1=1960000006,shuffle_own=1960000007,shuffle_opp=1960000008,guard_deck=1960000009,guard_pair=1960000010,
 	opp_gy_summon=1960000011,gain_1000_atk=1960000012,gain_700_atk=1960000013,gain_700_def=1960000014,
 	trap_monster_to_szone=1960000015,fairy_gy_summon=1960000016,kunai_defense=1960000017,kunai_equip=1960000018,kunai_both=1960000019}
 
+--True when tc exists and is still related to effect e (the usual guard before acting on a target).
 local function relate(e,tc) return tc and tc:IsRelateToEffect(e) end
 
 ---------------------------------------------------------------- conditions
 --State conditions check the board; they never decide timing.
+--Each entry of R.State is function(e,tp,p): e the effect, tp the card's controller, p the block's numbers; it returns
+--true when the condition holds.
+--Flag-effect codes of the three trackers below (private numbers, clear of real card ids). The _TRACKER flag on player
+--0 means the tracker's global listener is already registered for this Duel.
 local FLAG_LEVEL8_SENT_THIS_TURN,FLAG_LEVEL8_SENT_TRACKER=1960000030,1960000031
 local FLAG_SUPER_REJUV_COUNT_0,FLAG_SUPER_REJUV_COUNT_1,FLAG_SUPER_REJUV_TRACKER=1960000040,1960000041,1960000042
 local FLAG_LAST_WILL_SENT_0,FLAG_LAST_WILL_SENT_1,FLAG_LAST_WILL_TRACKER=1960000050,1960000051,1960000052
@@ -73,6 +119,7 @@ R.State={
 	opp_bp=function(e,tp) return Duel.IsTurnPlayer(1-tp) and Duel.IsBattlePhase() end,
 	lp_gap=function(e,tp,p) return Duel.GetLP(1-tp)-Duel.GetLP(tp)>=(p.n or 1) end,   --"more LP than you" (a bare piece had no n, Nov 20)
 	gy_cards=function(e,tp,p) return Duel.GetFieldGroupCount(tp,LOCATION_GRAVE,0)>=p.n end,
+	--191999001 is FLAG_KILLS (defined below): how many monsters this card destroyed by battle, counted by R.Build.
 	kills=function(e,tp,p) return e:GetHandler():GetFlagEffect(191999001)>=p.n end,
 	control_normals=function(e,tp,p)
 		return Duel.IsExistingMatchingCard(function(c) return c:IsFaceup() and c:IsType(TYPE_NORMAL) and c:IsLevelBelow(2) end,tp,LOCATION_MZONE,0,p.n,nil)
@@ -104,6 +151,8 @@ R.State={
 		return in_window and Duel.GetMatchingGroupCount(Card.CanSummonOrSet,tp,LOCATION_HAND|LOCATION_MZONE,0,nil,true,nil)>0
 	end,
 }
+--Once per Duel, adds a global listener that flags a player whenever a Level 8 or higher monster they controlled is
+--sent from the Monster Zone to the GY this turn (read by level8_mzone_sent_this_turn).
 local function ensure_level8_sent_tracker()
 	if Duel.GetFlagEffect(0,FLAG_LEVEL8_SENT_TRACKER)>0 then return end
 	Duel.RegisterFlagEffect(0,FLAG_LEVEL8_SENT_TRACKER,0,0,0)
@@ -119,6 +168,8 @@ local function ensure_level8_sent_tracker()
 	end)
 	Duel.RegisterEffect(e,0)
 end
+--Once per Duel, adds listeners that count, per player and per turn, Dragon monsters Tributed or discarded (the
+--FLAG_SUPER_REJUV_COUNT_* flags); super_rejuvenation_draw reads the count.
 local function ensure_super_rejuv_tracker()
 	if Duel.GetFlagEffect(0,FLAG_SUPER_REJUV_TRACKER)>0 then return end
 	Duel.RegisterFlagEffect(0,FLAG_SUPER_REJUV_TRACKER,0,0,0)
@@ -145,6 +196,8 @@ local function ensure_super_rejuv_tracker()
 	count_event(EVENT_RELEASE)
 	count_event(EVENT_DISCARD)
 end
+--Once per Duel, adds a listener that flags a player whenever a monster they controlled is sent from their Monster
+--Zone to the GY this turn (the FLAG_LAST_WILL_SENT_* flags read by last_will).
 local function ensure_last_will_tracker()
 	if Duel.GetFlagEffect(0,FLAG_LAST_WILL_TRACKER)>0 then return end
 	Duel.RegisterFlagEffect(0,FLAG_LAST_WILL_TRACKER,0,0,0)
@@ -169,7 +222,15 @@ local FLAG_KILLS,FLAG_PLACED,FLAG_SNAKE,FLAG_CAPSULE=191999001,191999002,1919990
 --their own finale and sleeves.
 R.WIN_REASON=0x60
 --Timings. single: the card's own event. field: something happening on the field while this card is there.
+--real_sel (the selector of the real-card blocks) is defined further down; declared here so earlier blocks can use it.
 local real_sel
+--Each entry: code = the EVENT_* it listens to; single = a trigger of the card itself (EFFECT_TYPE_SINGLE) instead of
+--a Field effect; quick = Quick Effect; forced = mandatory (TRIGGER_F) instead of optional (TRIGGER_O); delay =
+--EFFECT_FLAG_DELAY (for "when ..." triggers that must not miss the timing); damage_step = usable in the Damage Step;
+--once = once per turn; no_turn_reset = EFFECT_FLAG_NO_TURN_RESET; flip = a Flip effect; con(e,tp,eg,ep,ev,re,r,rp) =
+--an extra condition; codes / code2 / trap_code2 = further event codes the same effect is also registered for (Traps
+--also answer Special Summons); build(p) = makes the entry from the block's numbers; track_flipped = remember that the
+--card was flipped.
 R.Event={
 	quick={code=EVENT_FREE_CHAIN,quick=true},
 	shabti_window={code=EVENT_FREE_CHAIN,quick=true,con=function(e)
@@ -228,6 +289,7 @@ R.Event={
 		end},
 	pot_of_greed_activation={code=EVENT_CHAINING,forced=true,
 		con=function(e,tp,eg,ep,ev,re) return e:GetHandler():IsAttackPos() and re
+			--Card ids: 55144522 = Pot of Greed.
 			and re:IsHasType(EFFECT_TYPE_ACTIVATE) and re:GetHandler():IsCode(55144522) end},
 	normal_summoned_mandatory={single=true,code=EVENT_SUMMON_SUCCESS,forced=true},
 	any_special_summoned={single=true,code=EVENT_SPSUMMON_SUCCESS,delay=true,forced=true},
@@ -884,6 +946,8 @@ R.Event={
 }
 
 ---------------------------------------------------------------- costs
+--Each cost: check(e,tp,p) says whether it can be paid, pay(e,tp,p) pays it (p = the block's numbers); hand = true
+--means the effect is used from the hand. The paid amount is often kept with e:SetLabel() for the effect to read.
 R.Cost={
 	discard={check=function(e,tp,p) return Duel.IsExistingMatchingCard(Card.IsDiscardable,tp,LOCATION_HAND,0,p.n,e:GetHandler()) end,
 		pay=function(e,tp,p) Duel.DiscardHand(tp,Card.IsDiscardable,p.n,p.n,REASON_COST+REASON_DISCARD,e:GetHandler()) end},
@@ -1068,9 +1132,13 @@ R.Cost={
 
 ---------------------------------------------------------------- effects
 --check: can it happen now; prep: choose targets and announce (operation info); op: do it. m multiplies amounts (die).
+--Block table for an effect that targets 1 monster the opponent controls (cat = its category, hint = the select
+--prompt).
 local function opp_target(cat,hint,filter)
 	return {cat=cat,target=true,loc1=0,loc2=LOCATION_MZONE,filter=filter,hint=hint}
 end
+--Fills in check and prep of a targeting block a (a.filter, a.loc1/a.loc2, a.hint, a.cat): check = a target exists,
+--prep = choose 1 target and announce it.
 local function targeted(a)
 	a.check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return Duel.IsExistingTarget(a.filter,tp,a.loc1,a.loc2,1,e:GetHandler(),e,tp,p)
@@ -1082,6 +1150,7 @@ local function targeted(a)
 	end
 	return a
 end
+--Block that adds 1 card matching filter from your location loc to your hand and shows it to the opponent.
 local function add_from(loc,filter,hint,cat)
 	return {cat=cat,
 		check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsExistingMatchingCard(filter,tp,loc,0,1,nil,e,tp,p) end,
@@ -1092,6 +1161,8 @@ local function add_from(loc,filter,hint,cat)
 			if #g>0 then Duel.SendtoHand(g,nil,REASON_EFFECT) Duel.ConfirmCards(1-tp,g) end
 		end}
 end
+--Block that Special Summons 1 Level 4 or lower monster from loc (your side) into a free Monster Zone;
+--NecroValleyFilter respects Necrovalley.
 local function summon_from(loc)
 	local f=function(c,e,tp) return c:IsLevelBelow(4) and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end
 	return {cat=CATEGORY_SPECIAL_SUMMON,
@@ -1104,6 +1175,8 @@ local function summon_from(loc)
 			if #g>0 then Duel.SpecialSummon(g,0,tp,tp,false,false,POS_FACEUP) end
 		end}
 end
+--Block that changes this card itself until the end of the turn: code is an EFFECT_* (EFFECT_UPDATE_ATTACK, ...) and
+--value(p,m) gives the amount from the block numbers p and the die result m.
 local function self_boost(code,value)
 	return {cat=code==EFFECT_UPDATE_ATTACK and CATEGORY_ATKCHANGE or 0,
 		check=function(e) return e:GetHandler():IsFaceup() end,
@@ -1118,7 +1191,9 @@ local function self_boost(code,value)
 			c:RegisterEffect(e1)
 		end}
 end
+--A face-up monster whose ATK is at most p.n.
 local weak=function(c,e,tp,p) return c:IsFaceup() and c:IsAttackBelow(p.n) end
+--Where a Special Summon block looks, by p.zone (the hand when left out).
 local function real_ss_loc(p)
 	if p.zone=='deck' then return LOCATION_DECK end
 	if p.zone=='gy' then return LOCATION_GRAVE end
@@ -1127,11 +1202,14 @@ local function real_ss_loc(p)
 	if p.zone=='deck_hand_gy' then return LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE end
 	return LOCATION_HAND
 end
+--A monster the selector names, matching p.race, p.attr, p.level_max and p.atk_max, that can be Special Summoned
+--normally.
 local function real_ss_filter(c,e,tp,p)
 	return real_sel(c,p) and c:IsMonster() and (not p.race or c:IsRace(p.race)) and (not p.attr or c:IsAttribute(p.attr))
 		and (not p.level_max or c:IsLevelBelow(p.level_max)) and (not p.atk_max or c:IsAttackBelow(p.atk_max))
 		and c:IsCanBeSpecialSummoned(e,0,tp,false,false)
 end
+--Every monster in the Monster Zones of the side p.side names (you, opp or both).
 local function real_mass_group(tp,p)
 	if p.side=='opp' then return Duel.GetMatchingGroup(aux.TRUE,tp,0,LOCATION_MZONE,nil) end
 	if p.side=='you' then return Duel.GetMatchingGroup(aux.TRUE,tp,LOCATION_MZONE,0,nil) end
@@ -1140,8 +1218,11 @@ end
 --Selector of the real-card blocks (recreation): one table of parameters says which cards a block talks about.
 --kind (monster|spell|trap|st), stype (spell/trap sub-type), race, attr, level_max/level_min/level_eq, atk_max/atk_min,
 --def_max, faceup, facedown, pos (attack|defense), token, normal, frame, codes, special, equipped.
+--Names the selector accepts for p.stype (Spell/Trap sub-type) and p.frame (monster type), mapped to EDOPro TYPE_*
+--flags.
 local REAL_STYPE={continuous=TYPE_CONTINUOUS,equip=TYPE_EQUIP,field=TYPE_FIELD,quick=TYPE_QUICKPLAY,ritual=TYPE_RITUAL,counter=TYPE_COUNTER}
 local REAL_FRAME={normal=TYPE_NORMAL,effect=TYPE_EFFECT,fusion=TYPE_FUSION,ritual=TYPE_RITUAL,spirit=TYPE_SPIRIT,union=TYPE_UNION,flip=TYPE_FLIP,toon=TYPE_TOON,gemini=TYPE_GEMINI}
+--True when card c is one the selector p names (the parameters are listed above).
 real_sel=function(c,p)
 	if p.faceup and not c:IsFaceup() then return false end
 	if p.facedown and not c:IsFacedown() then return false end
@@ -1175,6 +1256,7 @@ real_sel=function(c,p)
 	if p.equipped and c:GetEquipGroup():GetCount()==0 then return false end
 	return true
 end
+--The zone names a selector can use (p.zone), mapped to EDOPro LOCATION_* values.
 local REAL_LOC={mzone=LOCATION_MZONE,st=LOCATION_SZONE,field=LOCATION_ONFIELD,gy=LOCATION_GRAVE,hand=LOCATION_HAND,
 	deck=LOCATION_DECK,banished=LOCATION_REMOVED,field_gy=LOCATION_MZONE|LOCATION_GRAVE}
 --The two location arguments (yours, your opponent's) of a block with side (you|opp|both) and zone.
@@ -1184,6 +1266,7 @@ local function real_locs(p)
 	if p.side=='both' then return l,l end
 	return l,0
 end
+--The cards the selector p names in the zones real_locs gives, except the card `except`.
 local function real_group(tp,p,except)
 	local l1,l2=real_locs(p)
 	return Duel.GetMatchingGroup(real_sel,tp,l1,l2,except,p)
@@ -1204,8 +1287,10 @@ local function real_move(g,p)
 	elseif to=='toggle' then return Duel.ChangePosition(g,POS_FACEUP_DEFENSE,0,POS_FACEUP_ATTACK,0) end
 	return 0
 end
+--The category each p.to destination announces (used for the block category and operation info).
 local REAL_MOVE_CAT={destroy=CATEGORY_DESTROY,hand=CATEGORY_TOHAND,grave=CATEGORY_TOGRAVE,banish=CATEGORY_REMOVE,
 	deck=CATEGORY_TODECK,decktop=CATEGORY_TODECK,facedown=CATEGORY_POSITION,defense=CATEGORY_POSITION,attack=CATEGORY_POSITION,toggle=CATEGORY_POSITION}
+--Whether card c can be moved where p.to says (destroying is always allowed).
 local function real_can_move(c,p)
 	local to=p.to or 'destroy'
 	if to=='destroy' then return true
@@ -1231,6 +1316,7 @@ end
 R.State.opp_lp_above=function(e,tp,p) return Duel.GetLP(1-tp)>p.n end
 R.State.can_enter_bp=function() return Duel.IsAbleToEnterBP() end
 --Send p.n cards the selector names from your hand to the GY as a cost.
+--A card the selector names that can be sent to the GY as a cost.
 local function real_send_hand_filter(c,p) return real_sel(c,p) and c:IsAbleToGraveAsCost() end
 R.Cost.send_hand={check=function(e,tp,p) return Duel.IsExistingMatchingCard(real_send_hand_filter,tp,LOCATION_HAND,0,p.n or 1,e:GetHandler(),p) end,
 	pay=function(e,tp,p)
@@ -1239,6 +1325,7 @@ R.Cost.send_hand={check=function(e,tp,p) return Duel.IsExistingMatchingCard(real
 		Duel.SendtoGrave(g,REASON_COST)
 	end}
 R.Cost.send_hand_for_equip=R.Cost.send_hand
+--A card the selector names that can be sent to the GY as a cost.
 local function real_send_field_filter(c,p) return real_sel(c,p) and c:IsAbleToGraveAsCost() end
 R.Cost.send_field_cost={check=function(e,tp,p)
 	local l1,l2=real_locs(p)
@@ -1250,6 +1337,7 @@ end,
 		local g=Duel.SelectMatchingCard(tp,real_send_field_filter,tp,l1,l2,1,1,e:GetHandler(),p)
 		Duel.SendtoGrave(g,REASON_COST)
 	end}
+--An Equip Card equipped to this card that can be sent to the GY as a cost.
 local function real_send_equipped_filter(c,e)
 	return c:GetEquipTarget()==e:GetHandler() and c:IsAbleToGraveAsCost()
 end
@@ -1261,6 +1349,7 @@ R.Cost.send_equipped={check=function(e,tp)
 		local g=Duel.SelectMatchingCard(tp,real_send_equipped_filter,tp,LOCATION_SZONE,LOCATION_SZONE,1,1,nil,e)
 		Duel.SendtoGrave(g,REASON_COST)
 	end}
+--A Spell/Trap Card other than this card that can be sent to the GY as a cost.
 local function real_send_st_cost_filter(c,e) return c~=e:GetHandler() and c:IsSpellTrap() and c:IsAbleToGraveAsCost() end
 R.Cost.send_st_cost_max5={check=function(e,tp)
 	return Duel.IsExistingMatchingCard(real_send_st_cost_filter,tp,LOCATION_ONFIELD,0,1,e:GetHandler(),e)
@@ -1325,7 +1414,11 @@ R.Cost.virus_cannon_tribute={check=function(e,tp)
 		e:SetLabel(#g)
 		Duel.Release(g,REASON_COST)
 	end}
+--A monster that can be banished as a cost (aux.SpElimFilter: a monster in the GY is skipped while Spirit Elimination,
+--69832741, applies).
 local function skull_lair_cost_filter(c) return c:IsMonster() and c:IsAbleToRemoveAsCost() and aux.SpElimFilter(c) end
+--Selection rule of the Skull Lair cost: the banished cards must number the Level of a face-up monster (fg); the
+--second value tells the picker to stop when no face-up monster has a Level of that many or more.
 local function skull_lair_rescon(fg)
 	return function(sg,e,tp,mg)
 		return fg:IsExists(Card.IsLevel,1,sg,#sg),not fg:IsExists(Card.IsLevelAbove,1,sg,#sg)
@@ -1343,6 +1436,8 @@ R.Cost.skull_lair_banish={check=function(e,tp)
 		Duel.Remove(rg,POS_FACEUP,REASON_COST)
 		e:SetLabel(#rg)
 	end}
+--A card the selector names that may be Tributed; with p.ensure_def, only if another face-up monster has DEF at or
+--below its ATK, so a target still exists.
 local function real_tribute_filter(c,tp,p)
 	if not real_sel(c,p) then return false end
 	if p.ensure_def then
@@ -1438,6 +1533,8 @@ R.Cost.tribute_labyrinth_pair={
 		local tc=c:GetEquipTarget()
 		if tc and c:IsRelateToEffect(e) then Duel.Release(Group.FromCards(c,tc),REASON_COST) end
 	end}
+--The cards the selector names with the lowest (p.extreme=='low') or else the highest ATK, or DEF when p.stat=='DEF';
+--ties are all returned.
 local function real_extreme_group(tp,p)
 	local g=real_group(tp,p,nil)
 	if #g==0 then return g end
@@ -1576,6 +1673,7 @@ R.Act={
 	ss_mokey_any_gy={cat=CATEGORY_SPECIAL_SUMMON,
 		check=function(e,tp)
 			return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard(function(c)
+				--Card ids: 27288416 = Mokey Mokey.
 				return c:IsCode(27288416) and c:IsCanBeSpecialSummoned(e,0,tp,false,false)
 			end,tp,LOCATION_GRAVE,0,1,nil)
 		end,
@@ -2207,6 +2305,7 @@ R.Act={
 			local mons=Duel.GetFieldGroup(tp,0,LOCATION_MZONE)
 			if #hand==0 and #mons==0 then return end
 			local opt
+			--Card ids: 1804528 = Dark Coffin (its text).
 			if #hand>0 and #mons>0 then opt=Duel.SelectOption(1-tp,aux.Stringid(1804528,1),aux.Stringid(1804528,2))
 			elseif #hand>0 then opt=0 else opt=1 end
 			if opt==0 then
@@ -2347,6 +2446,7 @@ R.Act.union_rider_steal_equip=targeted({cat=CATEGORY_EQUIP+CATEGORY_CONTROL,targ
 		local tc=Duel.GetFirstTarget()
 		if not tc or not tc:IsFaceup() or not tc:IsRelateToEffect(e) or not tc:IsType(TYPE_UNION) then return end
 		if Duel.GetControl(tc,tp,0,0)>0 and Duel.Equip(tp,tc,c,false) then
+			--Card ids: 11743119 = Union Rider.
 			tc:RegisterFlagEffect(11743119,RESET_EVENT|RESETS_STANDARD,0,1)
 			local lim=Effect.CreateEffect(c)
 			lim:SetType(EFFECT_TYPE_SINGLE)
@@ -2416,6 +2516,7 @@ end
 R.Act.multiplication_of_ants_tokens={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return Duel.GetLocationCount(tp,LOCATION_MZONE)>1
+			--Card ids: 22493812 = Army Ant Token.
 			and Duel.IsPlayerCanSpecialSummonMonster(tp,R.Tk(p,'code',22493812),0,TYPES_TOKEN,R.Tk(p,'atk',500),R.Tk(p,'def',1200),R.Tk(p,'level',4),R.Tk(p,'race',RACE_INSECT),R.Tk(p,'attr',ATTRIBUTE_EARTH))
 	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_TOKEN,nil,2,0,0) end,
@@ -2438,6 +2539,7 @@ R.Act.multiplication_of_ants_tokens={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 	end}
 R.Act.lekunga_token={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+		--Card ids: 62543394 = Lekunga Token; 14731897 = Unity; 81332143 = Yu-Jo Friendship (its text).
 		and Duel.IsPlayerCanSpecialSummonMonster(tp,R.Tk(p,'code',62543394),0,TYPE_MONSTER|TYPE_TOKEN,R.Tk(p,'atk',700),R.Tk(p,'def',700),R.Tk(p,'level',2),R.Tk(p,'race',RACE_PLANT),R.Tk(p,'attr',ATTRIBUTE_WATER)) end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_TOKEN,nil,1,0,0) Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,0) end,
 	op=function(e,tp,eg,ep,ev,re,r,rp,p)
@@ -2509,6 +2611,7 @@ R.Act.dramatic_rescue={cat=CATEGORY_TOHAND+CATEGORY_SPECIAL_SUMMON,target=true,n
 	end}
 R.Act.orca_mega_fortress={cat=CATEGORY_DESTROY,target=true,notarget=true,
 	check=function(e,tp)
+		--Card ids: 90337190 = Torpedo Fish; 95614612 = Cannonball Spear Shellfish.
 		local fish=Duel.CheckReleaseGroupCost(tp,Card.IsCode,1,false,nil,nil,90337190)
 			and Duel.IsExistingTarget(aux.TRUE,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil)
 		local shell=Duel.CheckReleaseGroupCost(tp,Card.IsCode,1,false,nil,nil,95614612)
@@ -2616,6 +2719,7 @@ R.Act.kunai_with_chain={cat=CATEGORY_POSITION+CATEGORY_EQUIP,damage_step=true,
 		end
 	end}
 R.Act.miracle_restoring={cat=CATEGORY_SPECIAL_SUMMON,target=true,loc1=LOCATION_GRAVE,loc2=0,hint=HINTMSG_SPSUMMON,
+	--Card ids: 46986414 = Dark Magician; 78193831 = Buster Blader.
 	filter=function(tc,e,tp) return tc:IsCode(46986414,78193831) and tc:IsCanBeSpecialSummoned(e,0,tp,false,false) end,
 	check=function(e,tp) return Duel.GetLocationCount(tp,LOCATION_MZONE)>0
 		and Duel.IsExistingTarget(function(tc) return tc:IsCode(46986414,78193831) and tc:IsCanBeSpecialSummoned(e,0,tp,false,false) end,
@@ -2995,6 +3099,7 @@ R.Act.weaken_battle_destroyer={cat=CATEGORY_ATKCHANGE+CATEGORY_DEFCHANGE,
 R.Act.poisonous_snake_token={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+			--Card ids: 86801872 = Poisonous Snake Token.
 			and Duel.IsPlayerCanSpecialSummonMonster(tp,R.Tk(p,'code',86801872),0,TYPES_TOKEN,R.Tk(p,'atk',1200),R.Tk(p,'def',1200),R.Tk(p,'level',3),R.Tk(p,'race',RACE_REPTILE),R.Tk(p,'attr',ATTRIBUTE_EARTH),POS_FACEUP)
 	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_TOKEN,nil,1,tp,0) Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,0) end,
@@ -3021,6 +3126,7 @@ R.Act.poisonous_snake_token={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 R.Act.wicked_token={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+			--Card ids: 65810490 = Wicked Token; 40703223 = Kuriboh Token.
 			and Duel.IsPlayerCanSpecialSummonMonster(tp,R.Tk(p,'code',65810490),0,TYPES_TOKEN,R.Tk(p,'atk',1000),R.Tk(p,'def',1000),R.Tk(p,'level',4),R.Tk(p,'race',RACE_FIEND),R.Tk(p,'attr',ATTRIBUTE_DARK),POS_FACEUP)
 	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_TOKEN,nil,1,tp,0) Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,0) end,
@@ -3094,6 +3200,7 @@ R.Act.magical_dimension=targeted({cat=CATEGORY_RELEASE+CATEGORY_SPECIAL_SUMMON+C
 		local sg=Duel.SelectMatchingCard(tp,f,tp,LOCATION_HAND,0,1,1,nil)
 		if #sg==0 or Duel.SpecialSummon(sg,0,tp,tp,false,false,POS_FACEUP)==0 then return end
 		local dg=Duel.GetFieldGroup(tp,LOCATION_MZONE,LOCATION_MZONE)
+		--Card ids: 28553439 = Magical Dimension (its text).
 		if #dg>0 and Duel.SelectYesNo(tp,aux.Stringid(28553439,1)) then
 			Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_DESTROY)
 			local des=dg:Select(tp,1,1,nil)
@@ -3493,6 +3600,7 @@ R.Act.half_or_nothing={cat=0,
 	op=function(e,tp)
 		local g=Duel.GetMatchingGroup(Card.IsFaceup,tp,0,LOCATION_MZONE,nil)
 		local opt
+		--Card ids: 15552258 = Half or Nothing (its text).
 		if #g==0 then opt=Duel.SelectOption(1-tp,aux.Stringid(15552258,1))+1
 		else opt=Duel.SelectOption(1-tp,aux.Stringid(15552258,0),aux.Stringid(15552258,1)) end
 		if opt==1 then
@@ -3637,6 +3745,7 @@ R.Act.maharaghi_next_draw={cat=0,op=function(e,tp)
 		local top=Duel.GetDecktopGroup(player,1)
 		if #top==0 then return end
 		Duel.ConfirmCards(player,top)
+		--Card ids: 40695128 = Maharaghi (its text).
 		if Duel.SelectOption(player,aux.Stringid(40695128,2),aux.Stringid(40695128,3))==1 then
 			Duel.MoveSequence(top:GetFirst(),1)
 		end
@@ -3940,6 +4049,7 @@ R.Act.move_all={cat=0,catf=function(p) return REAL_MOVE_CAT[p.to or 'destroy'] e
 	op=function(e,tp,eg,ep,ev,re,r,rp,p) real_move(real_group(tp,p,p.exclude_handler and e:GetHandler() or nil):Filter(real_can_move,nil,p),p) end}
 --Target 1 (or p.n; up to p.n with p.up_to) card the selector names and move it.
 local function real_target_filter(c,e,tp,p) return real_sel(c,p) and real_can_move(c,p) end
+--An Equip Card the selector names that can be added to the hand.
 local function real_return_equip_filter(c,e,tp,p)
 	return real_sel(c,p) and c:IsType(TYPE_EQUIP) and c:IsAbleToHand()
 end
@@ -4093,6 +4203,7 @@ R.Act.dimension_jar={cat=CATEGORY_REMOVE,op=function(e,tp)
 		for _,player in ipairs({Duel.GetTurnPlayer(),1-Duel.GetTurnPlayer()}) do
 			local opponent=1-player
 			local filter=function(c,p) return c:IsMonster() and aux.SpElimFilter(c) and c:IsAbleToRemove(p) end
+			--Card ids: 73414375 = Dimension Jar (its text).
 			if Duel.IsExistingMatchingCard(filter,player,0,LOCATION_GRAVE,1,nil,player) and Duel.SelectYesNo(player,aux.Stringid(73414375,1)) then
 				Duel.Hint(HINT_SELECTMSG,player,HINTMSG_REMOVE)
 				local rg=Duel.SelectMatchingCard(player,filter,player,0,LOCATION_GRAVE,1,3,nil,player)
@@ -4175,6 +4286,7 @@ R.Act.familiar_knight_summon={cat=CATEGORY_SPECIAL_SUMMON,
 			local filter=function(c,te,p) return c:GetLevel()==4 and c:IsCanBeSpecialSummoned(te,0,p,false,false) end
 			if Duel.GetLocationCount(player,LOCATION_MZONE)>0
 				and Duel.IsExistingMatchingCard(filter,player,LOCATION_HAND,0,1,nil,e,player)
+				--Card ids: 89731911 = Familiar Knight (its text).
 				and Duel.SelectYesNo(player,aux.Stringid(89731911,1)) then
 				Duel.Hint(HINT_SELECTMSG,player,HINTMSG_SPSUMMON)
 				local g=Duel.SelectMatchingCard(player,filter,player,LOCATION_HAND,0,1,1,nil,e,player)
@@ -4351,6 +4463,8 @@ R.Act.dark_sleep_lock_target={cat=0,target=true,loc1=0,loc2=LOCATION_MZONE,
 		e1:SetReset(RESET_EVENT|RESETS_STANDARD)
 		tc:RegisterEffect(e1)
 	end}
+--A monster in a GY that can be banished and targeted by effect e (aux.SpElimFilter skips monsters in the GY under
+--Spirit Elimination).
 local function real_banish_opp_gy_monster_filter(c,e,tp)
 	return c:IsMonster() and aux.SpElimFilter(c) and c:IsAbleToRemove() and c:IsCanBeEffectTarget(e)
 end
@@ -4504,6 +4618,7 @@ R.Act.summon_wall_shadow={cat=CATEGORY_SPECIAL_SUMMON,
 		local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
 		if tc and tc:GetSequence()<5 then ft=ft+1 end
 		return ft>0 and Duel.IsExistingMatchingCard(function(sc,se,player)
+			--Card ids: 63162310 = Wall Shadow.
 			return sc:IsCode(63162310) and sc:IsCanBeSpecialSummoned(se,0,player,true,true)
 		end,tp,LOCATION_DECK,0,1,nil,e,tp)
 	end,
@@ -4704,6 +4819,7 @@ R.Act.destroy_payoff_target={cat=0,catf=function(p)
 			else Duel.Damage(player,p.n or 0,REASON_EFFECT) end
 		end
 	end}
+--A face-up monster the opponent controls (the one whose stats are copied).
 local function real_copy_stats_filter(c,e,tp,p)
 	return c:IsFaceup() and c:IsControler(1-tp) and c:IsLocation(LOCATION_MZONE)
 end
@@ -4916,6 +5032,7 @@ R.Act.skull_lair_destroy={cat=CATEGORY_DESTROY,
 		local g=Duel.SelectMatchingCard(tp,aux.FaceupFilter(Card.IsLevel,lv),tp,LOCATION_MZONE,LOCATION_MZONE,1,1,nil)
 		if #g>0 then Duel.Destroy(g,REASON_EFFECT) end
 	end}
+--A Trap Card tp controls.
 local function fake_trap_filter(c,tp) return c:IsTrap() and c:IsControler(tp) end
 R.Act.fake_trap_protect={cat=CATEGORY_DESTROY,
 	check=function(e,tp,eg,ep,ev,re,r,rp)
@@ -4950,6 +5067,7 @@ R.Act.fake_trap_protect={cat=CATEGORY_DESTROY,
 		replace:SetReset(RESET_EVENT|RESETS_STANDARD)
 		c:RegisterEffect(replace)
 	end}
+--Berserk Dragon (85605684), which can be Special Summoned ignoring its Summoning conditions (nocheck is true).
 local function deal_with_dark_ruler_filter(c,e,tp)
 	return c:IsCode(85605684) and c:IsCanBeSpecialSummoned(e,0,tp,true,false)
 end
@@ -4991,6 +5109,8 @@ R.Act.lose_atk_permanent={cat=CATEGORY_ATKCHANGE,
 	end}
 
 --Fusion Summon like Polymerization, through the engine's own Fusion procedure (check, then choose, then resolve).
+--Adds the Fusion materials of rand.mats: a named card (code), a race, an attribute, any Normal Monster, a Level 4 or
+--lower monster (low) or a Level 5 or higher monster (high).
 local function fusion_act(matfilter,extrafil,extraop)
 	local tg=function() return Fusion.SummonEffTG(nil,matfilter,extrafil,extraop) end
 	return {cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_FUSION_SUMMON,
@@ -5030,6 +5150,9 @@ R.Act.change_battle_target_def={cat=CATEGORY_POSITION,
 			local tc=e:GetHandler():GetBattleTarget()
 			if tc and tc:IsRelateToBattle() and tc:IsAttackPos() then Duel.ChangePosition(tc,POS_FACEUP_DEFENSE) end
 		end}
+--Marks a monster that battled this card and destroys it after p.n (default 5) End Phases spent in the Monster Zone.
+--mode 'attacker': the monster this card attacked and battled; mode 'scorpion': the non-Machine monster that attacked
+--this card. The marks are effects coded with this card's own code; one End Phase timer counts them.
 local function delayed_battle_destroy(e,tp,p,mode)
 	local c=e:GetHandler()
 	local attacker=Duel.GetAttacker()
@@ -5280,9 +5403,13 @@ R.Act.destroy_def_below_target={cat=CATEGORY_DESTROY,target=true,
 ---------------------------------------------------------------- unique mechanics
 --Every kind of effect on the user's list of 50 unusual cards (Nov 15), adapted from the real card's script with the
 --rolled amounts. The randomizer.py comments say which card each one comes from.
+--Text i of the effect's card (aux.Stringid of its original code).
 local function str(e,i) return aux.Stringid(e:GetHandler():GetOriginalCode(),i or 0) end
+--Number of free Monster Zones tp has.
 local function zones(tp) return Duel.GetLocationCount(tp,LOCATION_MZONE) end
+--tp wins the Duel with this library's own win reason (R.WIN_REASON).
 local function win(tp) Duel.Win(tp,R.WIN_REASON) end
+--tp skips their next turn (EFFECT_SKIP_TURN, reset in tp's own Draw Phase). Also exported as R.SkipTurn.
 local function skip_turn(c,tp)
 	local e1=Effect.CreateEffect(c)
 	e1:SetType(EFFECT_TYPE_FIELD)
@@ -5293,6 +5420,7 @@ local function skip_turn(c,tp)
 	Duel.RegisterEffect(e1,tp)
 end
 R.SkipTurn=skip_turn
+--U collects the unique-mechanic blocks; the loop after U.negate_targeting copies them into R.Act.
 local U={}
 --Final Countdown: count turn ends from now; the player wins at the end of the Nth.
 U.final_countdown={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
@@ -5470,6 +5598,7 @@ U.handshake={cat=CATEGORY_RECOVER,op=function(e,tp)
 	end
 end}
 --Fiend Comedian (Heads half; the Tails half is the coin's 'mill_opp_gy').
+--A card that can be banished (aux.SpElimFilter skips monsters in the GY while Spirit Elimination applies).
 local gyban=function(c) return c:IsAbleToRemove() and aux.SpElimFilter(c) end
 U.banish_opp_gy_all={cat=CATEGORY_REMOVE,
 	check=function(e,tp) return Duel.IsExistingMatchingCard(Card.IsAbleToRemove,tp,0,LOCATION_GRAVE,1,nil) end,
@@ -5503,6 +5632,7 @@ U.exchange_card={cat=0,
 		Duel.SendtoHand(ag2,1-tp,REASON_EFFECT)
 	end}
 --Question.
+--A monster that can be banished.
 local gymon=function(c) return c:IsMonster() and c:IsAbleToRemove() end
 U.question_revive={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_REMOVE,
 	check=function(e,tp) return Duel.IsExistingMatchingCard(gymon,tp,LOCATION_GRAVE,0,1,nil) end,
@@ -5518,6 +5648,7 @@ U.question_revive={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_REMOVE,
 		else Duel.Remove(last,POS_FACEUP,REASON_EFFECT) end
 	end}
 --Painful Choice.
+--A card that can go to the hand and also to the GY (Painful Choice needs both options).
 local both=aux.AND(Card.IsAbleToHand,Card.IsAbleToGrave)
 U.painful_choice={cat=CATEGORY_TOHAND+CATEGORY_SEARCH+CATEGORY_TOGRAVE,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsExistingMatchingCard(both,tp,LOCATION_DECK,0,p.n,nil) end,
@@ -5587,7 +5718,9 @@ U.reasoning={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_DECKDES,
 		else Duel.DiscardDeck(tp,dcount-seq,REASON_EFFECT|REASON_EXCAVATE) end
 	end}
 --Magical Hats (only during the opponent's Battle Phase: 'opp_bp').
+--A monster in Monster Zone 1-5 (sequence below 5, so not an Extra Monster Zone) that is not a Token or Link Monster.
 local hatmon=function(c) return c:GetSequence()<5 and not c:IsType(TYPE_TOKEN+TYPE_LINK) end
+--A Spell/Trap Card tp could Special Summon face-down as a Normal Monster (the Magical Hats trick).
 local hatst=function(c,e,tp) return c:IsSpellTrap() and Duel.IsPlayerCanSpecialSummonMonster(tp,c:GetCode(),nil,TYPE_MONSTER|TYPE_NORMAL,0,0,0,0,0,POS_FACEDOWN) end
 U.magical_hats={cat=CATEGORY_POSITION+CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp)
@@ -5618,6 +5751,8 @@ U.magical_hats={cat=CATEGORY_POSITION+CATEGORY_SPECIAL_SUMMON,
 			e1:SetValue(TYPE_NORMAL+TYPE_MONSTER)
 			e1:SetReset(reset)
 			tg:RegisterEffect(e1,true)
+			--0xff covers every attribute bit; race and attribute are removed and the base ATK and DEF set to 0 (the card
+			--becomes a Normal Monster with no stats).
 			for code,value in pairs({[EFFECT_REMOVE_RACE]=RACE_ALL,[EFFECT_REMOVE_ATTRIBUTE]=0xff,[EFFECT_SET_BASE_ATTACK]=0,[EFFECT_SET_BASE_DEFENSE]=0}) do
 				local e2=e1:Clone() e2:SetCode(code) e2:SetValue(value) tg:RegisterEffect(e2,true)
 			end
@@ -5661,6 +5796,7 @@ U.ordeal_guess={cat=CATEGORY_TOHAND,
 		if (op~=0 and tc:IsMonster()) or (op~=1 and tc:IsSpell()) or (op~=2 and tc:IsTrap()) then Duel.SendtoHand(a,nil,REASON_EFFECT) end
 	end}
 --D.D. Designator.
+--Opcodes for Duel.AnnounceCard: any card that is not an Extra Deck type.
 local not_extra={TYPE_EXTRA,OPCODE_ISTYPE,OPCODE_NOT}
 U.dd_designator={cat=CATEGORY_REMOVE,
 	check=function(e,tp) return Duel.GetFieldGroupCount(tp,0,LOCATION_HAND)>0 and Duel.IsExistingMatchingCard(nil,tp,LOCATION_HAND,0,1,e:GetHandler()) end,
@@ -5781,6 +5917,7 @@ U.banish_copies={cat=CATEGORY_REMOVE,target=true,notarget=true,
 		if #rg>0 then Duel.BreakEffect() Duel.Remove(rg,POS_FACEUP,REASON_EFFECT) end
 	end}
 --The Law of the Normal (its condition is 'control_normals').
+--The monsters The Law of the Normal keeps: face-up Normal Monsters of Level 2 or lower.
 local lawkeep=function(c) return c:IsFaceup() and c:IsType(TYPE_NORMAL) and c:IsLevelBelow(2) end
 U.law_wipe={cat=CATEGORY_DESTROY+CATEGORY_HANDES,
 	check=function(e,tp)
@@ -5844,6 +5981,7 @@ U.arm_shield=targeted({cat=CATEGORY_CONTROL,target=true,loc1=0,loc2=LOCATION_MZO
 		end
 	end})
 --Spirit of the Pharaoh.
+--A Normal Monster of Level p.l or lower that can be Special Summoned.
 local revnormal=function(c,e,tp,p) return c:IsType(TYPE_NORMAL) and c:IsLevelBelow(p.l) and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end
 U.mass_revive={cat=CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p) return zones(tp)>0 and Duel.IsExistingMatchingCard(revnormal,tp,LOCATION_GRAVE,0,1,nil,e,tp,p) end,
@@ -5936,6 +6074,7 @@ U.give_self={cat=CATEGORY_CONTROL,
 		if c:IsRelateToEffect(e) and c:IsFaceup() then Duel.GetControl(c,1-tp) end
 	end}
 --Ojama Trio.
+--Card ids: 29843092 = Ojama Token.
 local OJAMA=29843092
 U.ojama_tokens={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
@@ -5983,6 +6122,7 @@ U.traps_from_hand={cat=0,op=function(e,tp)
 	Duel.RegisterEffect(e1,tp)
 end}
 --Great Dezard → Fushioh Richie (its condition is 'kills', its cost Tributes this card).
+--The card with code p.code, Special Summoned ignoring its Summoning conditions.
 local evolvef=function(c,e,tp,p) return c:IsCode(p.code) and c:IsCanBeSpecialSummoned(e,0,tp,true,false) end
 U.evolve={cat=CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
@@ -6207,6 +6347,7 @@ R.Act.dust_tornado={cat=CATEGORY_DESTROY,target=true,loc1=0,loc2=LOCATION_ONFIEL
 		local tc=Duel.GetFirstTarget()
 		if not relate(e,tc) or Duel.Destroy(tc,REASON_EFFECT)==0 then return end
 		local g=Duel.GetMatchingGroup(Card.IsSSetable,tp,LOCATION_HAND,0,nil)
+		--Card ids: 60082869 = Dust Tornado (its text).
 		if #g>0 and Duel.SelectYesNo(tp,aux.Stringid(60082869,0)) then
 			Duel.BreakEffect()
 			Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SET)
@@ -6611,6 +6752,7 @@ R.Act.judgment_of_anubis={cat=CATEGORY_NEGATE+CATEGORY_DESTROY+CATEGORY_DAMAGE,
 	op=function(e,tp,eg,ep,ev,re)
 		if Duel.NegateActivation(ev) and re:GetHandler():IsRelateToEffect(re) then Duel.Destroy(eg,REASON_EFFECT) end
 		local g=Duel.GetMatchingGroup(Card.IsFaceup,tp,0,LOCATION_MZONE,nil)
+		--Card ids: 55256016 = Judgment of Anubis (its text).
 		if #g==0 or not Duel.SelectYesNo(tp,aux.Stringid(55256016,0)) then return end
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_DESTROY)
 		local dg=g:Select(tp,1,1,nil)
@@ -6801,6 +6943,7 @@ R.Act.legacy_yata_draw={cat=CATEGORY_DRAW,player_target=true,
 		local spirit=Duel.IsExistingMatchingCard(function(c) return c:IsType(TYPE_SPIRIT) and c:IsFaceup() end,
 			tp,0,LOCATION_MZONE,1,nil)
 		if Duel.GetFieldGroupCount(tp,LOCATION_DECK,0)>1 and spirit
+			--Card ids: 30461781 = Legacy of Yata-Garasu (its text).
 			and Duel.SelectOption(tp,aux.Stringid(30461781,0),aux.Stringid(30461781,1))==1 then
 			d=2
 		end
@@ -6860,6 +7003,7 @@ R.Act.dragons_gunfire={cat=CATEGORY_DAMAGE+CATEGORY_DESTROY,
 		local canDestroy=Duel.IsExistingTarget(function(c) return c:IsFaceup() and c:IsDefenseBelow(800) end,
 			tp,LOCATION_MZONE,LOCATION_MZONE,1,nil)
 		local id=e:GetHandler():GetOriginalCode()
+		--Card ids: 55991637 = Dragon's Gunfire (its text).
 		local op=Duel.SelectEffect(tp,{true,aux.Stringid(55991637,0)},{canDestroy,aux.Stringid(55991637,1)})
 		if op==1 then
 			e:SetLabel(1)
@@ -7040,6 +7184,7 @@ R.Act.machine_duplication={cat=CATEGORY_SPECIAL_SUMMON,target=true,loc1=LOCATION
 				return tc:IsCode(code) and tc:IsCanBeSpecialSummoned(ee,0,ttp,false,false)
 			end,stp,LOCATION_DECK,0,1,nil,c:GetCode(),se,stp)
 		end
+		--Card ids: 63995093 = Machine Duplication (its text).
 		Duel.Hint(HINT_SELECTMSG,tp,aux.Stringid(63995093,0))
 		Duel.SelectTarget(tp,filter,tp,LOCATION_MZONE,0,1,1,nil,e,tp)
 		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_DECK)
@@ -7058,6 +7203,7 @@ R.Act.machine_duplication={cat=CATEGORY_SPECIAL_SUMMON,target=true,loc1=LOCATION
 R.Act.summon_dark_magician={cat=CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp)
 		return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard(function(tc)
+			--Card ids: 46986414 = Dark Magician.
 			return tc:IsCode(46986414) and tc:IsCanBeSpecialSummoned(e,0,tp,false,false)
 		end,tp,LOCATION_DECK,0,1,nil)
 	end,
@@ -7093,6 +7239,7 @@ R.Act.illusionist_fusion={cat=CATEGORY_RELEASE+CATEGORY_SPECIAL_SUMMON,
 		e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 		e1:SetRange(LOCATION_MZONE)
 		e1:SetCode(EVENT_PHASE+PHASE_END)
+		--Card ids: 66235877 = Fiend Skull Dragon.
 		e1:SetCondition(function(se) return not fc:IsHasEffect(66235877) end)
 		e1:SetOperation(function(se) Duel.Destroy(fc,REASON_EFFECT) end)
 		e1:SetReset(RESETS_STANDARD_PHASE_END)
@@ -7170,6 +7317,7 @@ R.Act.wingbeat_dragon={cat=CATEGORY_TOHAND+CATEGORY_DESTROY,
 R.Act.stray_lambs_tokens={cat=CATEGORY_TOKEN+CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		return not Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) and Duel.GetLocationCount(tp,LOCATION_MZONE)>1
+			--Card ids: 60764582 = Lamb Token; 60764583 = Lamb Token; 73915052 = Sheep Token; 73915055 = Sheep Token.
 			and Duel.IsPlayerCanSpecialSummonMonster(tp,R.Tk(p,'code',60764582),0,TYPES_TOKEN,R.Tk(p,'atk',0),R.Tk(p,'def',0),R.Tk(p,'level',1),R.Tk(p,'race',RACE_BEAST),R.Tk(p,'attr',ATTRIBUTE_EARTH))
 	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_TOKEN,nil,2,0,0) Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,2,tp,0) end,
@@ -7237,9 +7385,13 @@ R.Act.ss_dark_scorpions_unique={cat=CATEGORY_SPECIAL_SUMMON,
 	end}
 
 ---------------------------------------------------------------- always-on effects
+--Filter for Aura blocks: matches the monster's race when p.race is set, otherwise its attribute p.attr.
 local function race_or_attr(p,field)
 	return function(e,c) if p.race then return c:IsRace(p.race) end return c:IsAttribute(p.attr) end
 end
+--Each entry fills in one Effect: R.Aura.name(e,p,field,c) sets its type, code and value. e is created by aura(), p is
+--the block's numbers, field is true on a Field Spell, c is the card. aura() adds the range and the card's state
+--conditions afterwards.
 R.Aura={
 	half_battle_damage_to_opp=function(e)
 		e:SetType(EFFECT_TYPE_SINGLE)
@@ -7288,6 +7440,7 @@ R.Aura={
 		end)
 	end,
 	bes_big_core=function(e,p,field,c)
+		--0x1f is the B.E.S. counter (runtime/config/strings.conf).
 		c:EnableCounterPermit(0x1f)
 		e:SetType(EFFECT_TYPE_SINGLE)
 		e:SetCode(EFFECT_INDESTRUCTABLE_BATTLE)
@@ -8069,6 +8222,7 @@ R.Aura={
 		e:SetCountLimit(1)
 		e:SetCondition(function(se,tp) return Duel.IsTurnPlayer(tp) end)
 		e:SetOperation(function(se,tp)
+			--Card ids: 82432018 = Mask of Brutality (its text).
 			if Duel.CheckLPCost(tp,1000) and Duel.SelectYesNo(tp,aux.Stringid(82432018,0)) then
 				Duel.PayLPCost(tp,1000)
 			else
@@ -8278,6 +8432,7 @@ R.Aura={
 	archfiend_setcode=function(e)
 		e:SetType(EFFECT_TYPE_SINGLE)
 		e:SetCode(EFFECT_ADD_SETCODE)
+		--0x45 is the Archfiend setcode.
 		e:SetValue(0x45)
 	end,
 	self_indes_battle_atk_min=function(e,p)
@@ -8372,6 +8527,7 @@ R.Aura={
 		e:SetProperty(EFFECT_FLAG_SET_AVAILABLE+EFFECT_FLAG_IGNORE_RANGE+EFFECT_FLAG_IGNORE_IMMUNE)
 		e:SetCode(EFFECT_TO_GRAVE_REDIRECT)
 		e:SetRange(LOCATION_MZONE)
+		--0xff,0xff: every location of both players.
 		e:SetTargetRange(0xff,0xff)
 		e:SetTarget(function(se,c) return Duel.IsPlayerCanRemove(se:GetHandlerPlayer(),c) end)
 		e:SetValue(LOCATION_REMOVED)
@@ -8430,6 +8586,7 @@ R.Aura={
 	end,
 	batteryman_c_position_stats=function(e,p,field,c)
 		local function group()
+			--Card ids: 19733961 = Batteryman C.
 			return Duel.GetMatchingGroup(function(tc) return tc:IsFaceup() and tc:IsCode(19733961) end,
 				c:GetControler(),LOCATION_MZONE,0,nil)
 		end
@@ -8454,6 +8611,7 @@ R.Aura={
 	end,
 	batteryman_aa_position_stats=function(e,p,field,c)
 		local function group()
+			--Card ids: 63142001 = Batteryman AA.
 			return Duel.GetMatchingGroup(function(tc) return tc:IsFaceup() and tc:IsCode(63142001) end,
 				c:GetControler(),LOCATION_MZONE,0,nil)
 		end
@@ -8657,6 +8815,7 @@ R.Aura={
 		e:SetCondition(function(se,tp,eg)
 			return eg:IsExists(function(tc)
 				return tc:IsReason(REASON_DESTROY) and tc:IsPreviousPosition(POS_FACEUP)
+					--Card ids: 15259703 = Toon World.
 					and tc:GetPreviousCodeOnField()==15259703 and tc:IsPreviousLocation(LOCATION_ONFIELD)
 			end,1,nil)
 		end)
@@ -8693,6 +8852,7 @@ R.Aura={
 		e:SetRange(LOCATION_MZONE)
 		e:SetCode(EFFECT_UPDATE_ATTACK)
 		e:SetValue(function(se,tc)
+			--Card ids: 30208479 = Magician of Black Chaos.
 			return Duel.GetMatchingGroupCount(Card.IsCode,tc:GetControler(),LOCATION_GRAVE,LOCATION_GRAVE,nil,CARD_DARK_MAGICIAN,30208479)*300
 		end)
 	end,
@@ -9078,6 +9238,8 @@ R.Aura.aura_attr_atk=R.Aura.aura_race_atk
 
 --Always-on rules of the unique mechanics. Each registers its own effects: reg(c,rand,p,range,cond,act), where range
 --is this card's zone, cond the card's state conditions and act its activation (Prohibition declares on it).
+--Registers a Field effect with this code and range, an optional condition and target range (tr1 yours, tr2 the
+--opponent's; player makes it a player-targeting effect).
 local function field(c,code,range,cond,tr1,tr2,player)
 	local e=Effect.CreateEffect(c)
 	e:SetType(EFFECT_TYPE_FIELD)
@@ -9089,6 +9251,7 @@ local function field(c,code,range,cond,tr1,tr2,player)
 	c:RegisterEffect(e)
 	return e
 end
+--Registers a mandatory Field trigger, once per turn, with its condition, operation and optional description.
 local function forced(c,code,range,con,op,desc)
 	local e=Effect.CreateEffect(c)
 	if desc then e:SetDescription(desc) end
@@ -9101,8 +9264,11 @@ local function forced(c,code,range,con,op,desc)
 	c:RegisterEffect(e)
 	return e
 end
+--Combines conditions: true only when every given function (nil ones are skipped) returns true.
 local function all(...) local fs={...} return function(e,tp,...) for _,f in ipairs(fs) do if f and not f(e,tp,...) then return false end end return true end end
+--True during tp's own turn.
 local myturn=function(e,tp) return Duel.IsTurnPlayer(tp) end
+--True during the opponent's turn.
 local oppturn=function(e,tp) return Duel.IsTurnPlayer(1-tp) end
 R.Rule={
 	lava_golem_procedure={reg=function(c)
@@ -9378,6 +9544,7 @@ R.Rule={
 		e2:SetProperty(EFFECT_FLAG_SET_AVAILABLE)
 		e2:SetCode(EFFECT_FORBIDDEN)
 		e2:SetRange(range)
+		--0x7f,0x7f: every location of both players.
 		e2:SetTargetRange(0x7f,0x7f)
 		e2:SetTarget(function(se,tc) return se:GetLabelObject():GetLabel()~=0 and tc:IsOriginalCodeRule(se:GetLabelObject():GetLabel()) and (not tc:IsOnField() or tc:GetRealFieldID()>se:GetFieldID()) end)
 		e2:SetLabelObject(act)
@@ -9484,6 +9651,7 @@ R.Rule.insect_queen={reg=function(c)
 	mark:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_CONTINUOUS)
 	mark:SetProperty(EFFECT_FLAG_CANNOT_DISABLE)
 	mark:SetCode(EVENT_BATTLE_DESTROYING)
+	--Card ids: 91512835 = Insect Queen; 91512836 = Insect Monster Token.
 	mark:SetOperation(function(se) c:RegisterFlagEffect(91512835,RESETS_STANDARD_PHASE_END,0,1) end)
 	c:RegisterEffect(mark)
 	local token=Effect.CreateEffect(c)
@@ -9561,6 +9729,7 @@ R.Rule.ocean_dragonlord={reg=function(c)
 	proc:SetCondition(function(se,tc)
 		if tc==nil then return true end
 		local tp=tc:GetControler()
+		--Card ids: 37721209 = Levia-Dragon - Daedalus.
 		return Duel.CheckReleaseGroup(tp,Card.IsCode,1,false,1,true,tc,tp,nil,false,nil,37721209)
 	end)
 	proc:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,tc)
@@ -9578,6 +9747,7 @@ R.Rule.ocean_dragonlord={reg=function(c)
 	wipe:SetType(EFFECT_TYPE_IGNITION)
 	wipe:SetRange(LOCATION_MZONE)
 	wipe:SetCost(function(se,tp,eg,ep,ev,re,r,rp,chk)
+		--Card ids: 22702055 = Umi.
 		local filter=function(tc) return tc:IsFaceup() and tc:IsCode(22702055) and tc:IsAbleToGraveAsCost() end
 		if chk==0 then return Duel.IsExistingMatchingCard(filter,tp,LOCATION_ONFIELD,0,1,nil) end
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_TOGRAVE)
@@ -9691,6 +9861,7 @@ R.Rule.ultimate_insect_lv1={reg=function(c)
 	c:RegisterEffect(immune)
 	local mark=Effect.CreateEffect(c)
 	mark:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_CONTINUOUS)
+	--Card ids: 49441499 = Ultimate Insect LV1; 34088136 = Ultimate Insect LV3.
 	mark:SetOperation(function(se) c:RegisterFlagEffect(49441499,RESET_EVENT|RESETS_STANDARD&~(RESET_TEMP_REMOVE|RESET_TURN_SET)|RESET_PHASE|PHASE_END,0,1) end)
 	for _,code in ipairs({EVENT_SUMMON_SUCCESS,EVENT_SPSUMMON_SUCCESS,EVENT_FLIP}) do
 		local e=mark:Clone()
@@ -9739,6 +9910,7 @@ R.Rule.toon_mermaid_extra={reg=function(c,rand,p)
 		local tp=tc:GetControler()
 		local tribute_ok=p.n==0 or Duel.CheckReleaseGroup(tp,aux.TRUE,p.n,false,p.n,true,tc,tp,nil,false,nil)
 		return tribute_ok and Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+			--Card ids: 15259703 = Toon World.
 			and Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,15259703),tp,LOCATION_ONFIELD,0,1,nil)
 	end)
 	if p.n>0 then
@@ -9812,6 +9984,7 @@ R.Rule.silent_magician_lv4={reg=function(c)
 	evolve:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
 		local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
 		if c:GetSequence()<5 then ft=ft+1 end
+		--Card ids: 72443568 = Silent Magician LV8.
 		local filter=function(tc) return tc:IsCode(72443568) and tc:IsCanBeSpecialSummoned(se,0,tp,true,true) end
 		if chk==0 then return ft>0 and Duel.IsExistingMatchingCard(filter,tp,LOCATION_HAND|LOCATION_DECK,0,1,nil) end
 		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_HAND|LOCATION_DECK)
@@ -9840,6 +10013,7 @@ R.Rule.fiendish_engine_omega={reg=function(c)
 		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,0)
 	end)
 	token:SetOperation(function(se,tp)
+		--Card ids: 82556059 = Engine Token; 82556058 = Fiendish Engine Ω.
 		if Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsPlayerCanSpecialSummonMonster(tp,82556059,0,TYPES_TOKEN,200,200,1,RACE_MACHINE,ATTRIBUTE_EARTH) then
 			local tc=Duel.CreateToken(tp,82556059)
 			Duel.SpecialSummon(tc,0,tp,tp,false,false,POS_FACEUP_ATTACK)
@@ -9873,6 +10047,7 @@ R.Rule.fiendish_engine_omega={reg=function(c)
 	destroy:SetCode(EVENT_PHASE|PHASE_END)
 	destroy:SetRange(LOCATION_MZONE)
 	destroy:SetCountLimit(1)
+	--Card ids: 82556058 = Fiendish Engine Ω.
 	destroy:SetCondition(function() return c:GetFlagEffect(82556058)>0 end)
 	destroy:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
 		if chk==0 then return true end
@@ -10002,6 +10177,7 @@ R.Rule.legion_fiend_jester={reg=function(c)
 	extra:SetRange(LOCATION_MZONE)
 	extra:SetTargetRange(LOCATION_HAND,0)
 	extra:SetTarget(function(_,tc) return tc:IsRace(RACE_SPELLCASTER) end)
+	--The value 1 is one extra Normal Summon or Set.
 	extra:SetValue(0x1)
 	c:RegisterEffect(extra)
 	local search=Effect.CreateEffect(c)
@@ -10035,6 +10211,7 @@ R.Rule.super_robo_pair={reg=function(c,rand,p)
 	atk:SetCondition(function(e)
 		local phase=Duel.GetCurrentPhase()
 		if phase~=PHASE_DAMAGE and phase~=PHASE_DAMAGE_CAL then return false end
+		--Card ids: 1412158 = Super Roboyarou.
 		if id==1412158 then return c:IsRelateToBattle() and c:GetBattleTarget()~=nil end
 		return c:IsRelateToBattle() and Duel.GetAttackTarget()==nil
 	end)
@@ -10062,6 +10239,7 @@ R.Rule.super_robo_pair={reg=function(c,rand,p)
 	c:RegisterEffect(summon)
 end}
 R.Rule.archlord_zerato={reg=function(c)
+	--Card ids: 56433456 = The Sanctuary in the Sky; 66073051 = Warrior of Zera.
 	local field_id=56433456
 	local tribute_id=66073051
 	local summon_condition=Effect.CreateEffect(c)
@@ -10277,6 +10455,7 @@ R.Rule.pumpking_king_of_ghosts={reg=function(c)
 	c:RegisterEffect(counter)
 end}
 R.Rule.pitch_dark_dragon={reg=function(c)
+	--Card ids: 11321183 = Dark Blade.
 	aux.AddUnionProcedure(c,aux.FilterBoolFunction(Card.IsCode,11321183),true)
 	local attack=Effect.CreateEffect(c)
 	attack:SetType(EFFECT_TYPE_EQUIP)
@@ -10321,6 +10500,7 @@ R.Rule.beast_union_damage={reg=function(c,rand,p)
 	c:RegisterEffect(effect)
 end}
 R.Rule.zombie_tiger_union={reg=function(c)
+	--Card ids: 10209545 = Decayed Commander.
 	aux.AddUnionProcedure(c,aux.FilterBoolFunction(Card.IsCode,10209545),true)
 	local attack=Effect.CreateEffect(c)
 	attack:SetType(EFFECT_TYPE_EQUIP)
@@ -10347,6 +10527,7 @@ R.Rule.zombie_tiger_union={reg=function(c)
 	c:RegisterEffect(discard)
 end}
 R.Rule.second_goblin_union={reg=function(c)
+	--Card ids: 73698349 = Giant Orc.
 	aux.AddUnionProcedure(c,aux.FilterBoolFunction(Card.IsCode,73698349),true)
 	local position=Effect.CreateEffect(c)
 	position:SetCategory(CATEGORY_POSITION)
@@ -10366,6 +10547,7 @@ R.Rule.second_goblin_union={reg=function(c)
 end}
 R.Rule.des_dendle_union={reg=function(c)
 	local id=c:GetOriginalCode()
+	--Card ids: 46571052 = Vampiric Orchis.
 	aux.AddUnionProcedure(c,aux.FilterBoolFunction(Card.IsCode,46571052),true)
 	local token=Effect.CreateEffect(c)
 	token:SetCategory(CATEGORY_SPECIAL_SUMMON)
@@ -10388,6 +10570,7 @@ R.Rule.des_dendle_union={reg=function(c)
 	c:RegisterEffect(token)
 end}
 R.Rule.kiryu_union={reg=function(c)
+	--Card ids: 11321183 = Dark Blade.
 	aux.AddUnionProcedure(c,aux.FilterBoolFunction(Card.IsCode,11321183),true)
 	local attack=Effect.CreateEffect(c)
 	attack:SetType(EFFECT_TYPE_EQUIP)
@@ -10421,6 +10604,7 @@ R.Rule.kiryu_union={reg=function(c)
 	c:RegisterEffect(direct)
 end}
 R.Rule.koitsu_union={reg=function(c)
+	--Card ids: 48202661 = Aitsu.
 	aux.AddUnionProcedure(c,aux.FilterBoolFunction(Card.IsCode,48202661),true)
 	local attack=Effect.CreateEffect(c)
 	attack:SetType(EFFECT_TYPE_EQUIP)
@@ -10436,6 +10620,7 @@ R.Rule.koitsu_union={reg=function(c)
 end}
 R.Rule.ryu_senshi={reg=function(c)
 	c:EnableReviveLimit()
+	--Card ids: 75953262 = Warrior Dai Grepher; 67957315 = Spirit Ryu.
 	Fusion.AddProcMix(c,false,false,75953262,67957315)
 	local negate=Effect.CreateEffect(c)
 	negate:SetCategory(CATEGORY_DISABLE)
@@ -10486,6 +10671,7 @@ R.Rule.ryu_senshi={reg=function(c)
 end}
 R.Rule.fiend_skull_dragon={reg=function(c)
 	c:EnableReviveLimit()
+	--Card ids: 93220472 = Cave Dragon; 16475472 = Lesser Fiend.
 	Fusion.AddProcMix(c,false,false,93220472,16475472)
 	local disable=Effect.CreateEffect(c)
 	disable:SetType(EFFECT_TYPE_FIELD)
@@ -10513,6 +10699,7 @@ R.Rule.fiend_skull_dragon={reg=function(c)
 end}
 R.Rule.dark_balter={reg=function(c)
 	c:EnableReviveLimit()
+	--Card ids: 52860176 = Possessed Dark Soul; 38742075 = Frontier Wiseman.
 	Fusion.AddProcMix(c,false,false,52860176,38742075)
 	local negate=Effect.CreateEffect(c)
 	negate:SetCategory(CATEGORY_DISABLE)
@@ -10981,6 +11168,7 @@ R.Rule.mazera_deville={reg=function(c)
 	summon:SetProperty(EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_CANNOT_DISABLE)
 	summon:SetRange(LOCATION_HAND)
 	summon:SetCondition(function(e,sc)
+		--Card ids: 94585852 = Pandemonium; 66073051 = Warrior of Zera.
 		if sc==nil then return Duel.IsEnvironment(94585852) end
 		return Duel.CheckReleaseGroup(sc:GetControler(),aux.FaceupFilter(Card.IsCode,66073051),1,false,1,true,sc,sc:GetControler(),nil,false,nil)
 	end)
@@ -11005,6 +11193,7 @@ R.Rule.mazera_deville={reg=function(c)
 		Duel.SetOperationInfo(0,CATEGORY_HANDES,nil,0,1-tp,3)
 	end)
 	discard:SetOperation(function(_,tp)
+		--Card ids: 94585852 = Pandemonium.
 		if Duel.IsEnvironment(94585852) then
 			local hand=Duel.GetFieldGroup(tp,0,LOCATION_HAND):RandomSelect(tp,3)
 			Duel.SendtoGrave(hand,REASON_EFFECT+REASON_DISCARD)
@@ -11049,6 +11238,7 @@ R.Rule.great_dezard={reg=function(c)
 	summon:SetCondition(function() return c:GetFlagEffect(id+1)>=2 end)
 	summon:SetCost(Cost.SelfTribute)
 	summon:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+		--Card ids: 39711336 = Fushioh Richie.
 		local filter=function(tc) return tc:IsCode(39711336) and tc:IsCanBeSpecialSummoned(e,0,tp,true,false) end
 		if chk==0 then return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard(filter,tp,LOCATION_HAND+LOCATION_DECK,0,1,nil) end
 		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_HAND+LOCATION_DECK)
@@ -11441,6 +11631,7 @@ R.Rule.deck_devastation_virus={reg=function(c)
 		clock:SetType(EFFECT_TYPE_SINGLE)
 		clock:SetDescription(aux.Stringid(c:GetOriginalCode(),0))
 		clock:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_IGNORE_IMMUNE+EFFECT_FLAG_SET_AVAILABLE)
+		--Card ids: 1082946 = Pyro Clock of Destiny.
 		clock:SetCode(1082946)
 		clock:SetLabelObject(turn_watch)
 		clock:SetOwnerPlayer(tp)
@@ -11502,6 +11693,8 @@ R.Rule.crush_card_virus={reg=function(c)
 	c:RegisterEffect(activate)
 end}
 R.Rule.valkyrion_magna_warrior={reg=function(c)
+	--Card ids: 99785935 = Alpha The Magnet Warrior; 39256679 = Beta The Magnet Warrior; 11549357 = Gamma The Magnet
+	--Warrior.
 	local ids={99785935,39256679,11549357}
 	c:EnableReviveLimit()
 	local release_filter=function(tc) return tc:IsCode(table.unpack(ids)) end
@@ -11642,6 +11835,7 @@ R.Rule.formation_union={reg=function(c)
 		local option1=Duel.GetLocationCount(tp,LOCATION_SZONE)>0 and Duel.IsExistingTarget(union_filter,tp,LOCATION_MZONE,0,1,nil,tp)
 		local option2=Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsExistingTarget(equipped_filter,tp,LOCATION_SZONE,0,1,nil,e,tp)
 		if chk==0 then return option1 or option2 end
+		--Card ids: 26931058 = Formation Union (its text).
 		local selected=Duel.SelectEffect(tp,{option1,aux.Stringid(26931058,1)},{option2,aux.Stringid(26931058,2)})
 		e:SetLabel(selected)
 		if selected==1 then
@@ -12549,6 +12743,7 @@ R.Rule.spiral_spear_strike={reg=function(c,rand,p,range)
 	pierce:SetCode(EFFECT_PIERCE)
 	pierce:SetRange(range)
 	pierce:SetTargetRange(LOCATION_MZONE,0)
+	--Card ids: 6368038 = Gaia The Fierce Knight; 16589042 = Swift Gaia the Fierce Knight.
 	pierce:SetTarget(function(se,tc) return tc:IsCode(6368038,16589042,CARD_GAIA_CHAMPION) end)
 	c:RegisterEffect(pierce)
 	local e=Effect.CreateEffect(c)
@@ -12609,6 +12804,8 @@ R.Rule.scroll_bewitchment={reg=function(c)
 	e2:SetValue(function() return c:GetFlagEffectLabel(id) end)
 	c:RegisterEffect(e2)
 end}
+--DNA Surgery / DNA Transplant: the activation announces a race (race true) or an attribute and keeps it in the change
+--effect's label; the field effect then sets every monster to that value.
 local function dna_change_rule(c,act,race)
 	local change=Effect.CreateEffect(c)
 	change:SetType(EFFECT_TYPE_FIELD)
@@ -12647,6 +12844,7 @@ R.Rule.white_hole={reg=function(c)
 	e:SetType(EFFECT_TYPE_ACTIVATE)
 	e:SetCode(EVENT_CHAINING)
 	e:SetCondition(function(se,tp,eg,ep,ev,re,r,rp)
+		--Card ids: 53129443 = Dark Hole.
 		return rp~=tp and re:IsHasType(EFFECT_TYPE_ACTIVATE) and re:GetHandler():IsCode(53129443)
 	end)
 	e:SetOperation(function(se,tp,eg,ep,ev)
@@ -12721,6 +12919,7 @@ R.Aura.raregold_armor=function(e,p,field,c)
 	e:SetValue(function(se,tc) return tc~=c:GetEquipTarget() end)
 end
 R.Aura.infinite_dismissal=function(e,p,field,c)
+	--0x7f14d1 is a private flag code; the marking effects below are registered once per Duel.
 	local flag=0x7f14d1
 	if Duel.GetFlagEffect(0,flag)==0 then
 		Duel.RegisterFlagEffect(0,flag,0,0,1)
@@ -12940,6 +13139,7 @@ R.Aura.tornado_wall=function(e,p,field,c)
 	c:RegisterEffect(e2)
 end
 R.Aura.anti_spell_fragrance=function(e,p,field,c)
+	--Card ids: 58921041 = Anti-Spell Fragrance.
 	local flag=58921041
 	e:SetType(EFFECT_TYPE_FIELD)
 	e:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
@@ -13033,6 +13233,7 @@ R.Aura.pyramid_of_light=function(e,p,field,c)
 	e:SetOperation(function(se,tp)
 		if check:GetLabel()~=1 or not c:IsPreviousControler(tp) then return end
 		local g=Duel.GetMatchingGroup(function(tc)
+			--Card ids: 15013468 = Andro Sphinx; 51402177 = Sphinx Teleia.
 			return tc:IsFaceup() and (tc:IsCode(15013468) or tc:IsCode(51402177))
 		end,tp,LOCATION_ONFIELD,0,nil)
 		if #g>0 then Duel.Destroy(g,REASON_EFFECT,LOCATION_REMOVED) end
@@ -13046,6 +13247,7 @@ R.Aura.jam_defender=function(e,p,field,c)
 		return Duel.IsTurnPlayer(1-tp) and Duel.GetAttackTarget()~=nil
 	end)
 	local function filter(tc,atg)
+		--Card ids: 31709826 = Revival Jam.
 		return tc:IsFaceup() and tc:IsCode(31709826) and atg:IsContains(tc)
 	end
 	e:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk,chkc)
@@ -13152,6 +13354,7 @@ R.Aura.necklace_of_command=function(e,p,field,c)
 		local can_discard=Duel.GetFieldGroupCount(tp,0,LOCATION_HAND)>0
 		if chk==0 then return true end
 		local choice
+		--Card ids: 48576971 = Necklace of Command (its text).
 		if can_draw and can_discard then choice=Duel.SelectOption(tp,aux.Stringid(48576971,1),aux.Stringid(48576971,2))
 		elseif can_draw then choice=0
 		elseif can_discard then choice=1
@@ -13178,6 +13381,7 @@ R.Aura.stronghold_gadget_bonus=function(e)
 	e:SetCode(EFFECT_UPDATE_ATTACK)
 	e:SetCondition(function(se)
 		local tp=se:GetHandlerPlayer()
+		--Card ids: 41172955 = Green Gadget; 86445415 = Red Gadget; 13839120 = Yellow Gadget.
 		return Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,41172955),tp,LOCATION_MZONE,0,1,nil)
 			and Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,86445415),tp,LOCATION_MZONE,0,1,nil)
 			and Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,13839120),tp,LOCATION_MZONE,0,1,nil)
@@ -13309,6 +13513,7 @@ R.Aura.shadow_spell=function(e,p,field,c)
 end
 R.Aura.harpies_hunting_ground=function(e,p,field,c)
 	local function is_harpie(tc)
+		--Card ids: 76812113 = Harpie Lady; 12206212 = Harpie Lady Sisters.
 		return tc:IsFaceup() and tc:IsCode(76812113,12206212)
 	end
 	local function add_trigger(code)
@@ -13341,6 +13546,7 @@ R.Aura.legendary_ocean=function(e,p,field,c)
 	e:SetRange(LOCATION_FZONE)
 	e:SetTargetRange(LOCATION_FZONE,LOCATION_FZONE)
 	e:SetTarget(function(se,tc) return tc==c end)
+	--Card ids: 22702055 = Umi.
 	e:SetValue(22702055)
 	local function water_aura(code,value,range)
 		local e1=Effect.CreateEffect(c)
@@ -13431,6 +13637,7 @@ R.Aura.arsenal_bug_stats=function(e,p,field,c)
 	c:RegisterEffect(e2)
 end
 R.Aura.fusion_gate=function(e,p,field,c)
+	--Card ids: 33550694 = Fusion Gate (its text).
 	e:SetDescription(aux.Stringid(33550694,0))
 	e:SetCategory(CATEGORY_SPECIAL_SUMMON+CATEGORY_FUSION_SUMMON)
 	e:SetType(EFFECT_TYPE_IGNITION)
@@ -13647,6 +13854,7 @@ R.Rule.jar_robber={reg=function(c)
 	e:SetType(EFFECT_TYPE_ACTIVATE)
 	e:SetCode(EVENT_CHAINING)
 	e:SetCondition(function(se,tp,eg,ep,ev,re,r,rp)
+		--Card ids: 55144522 = Pot of Greed.
 		return re:IsHasType(EFFECT_TYPE_ACTIVATE) and re:GetHandler():IsCode(55144522) and Duel.IsChainNegatable(ev)
 	end)
 	e:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
@@ -13699,14 +13907,23 @@ R.Rule.array_revealing_light={reg=function(c,rand,p,range,cond,act)
 	end
 end}
 
+--The functions below each handle one part of s.rand (see the header); R.Build, at the end of this section, calls
+--them.
 ---------------------------------------------------------------- building
+--Slots that are monsters.
 local MONSTER={m_main=true,m_fusion=true,m_ritual=true}
+--Slots whose effect is one activation of a Spell or Trap Card that is then used up (not an effect that stays on the
+--field).
 local ONE_SHOT={s_normal=true,s_quick=true,t_normal=true,t_counter=true}
+--The zone a slot's card works from: the Monster Zone for monster slots, the Field Zone for s_field, otherwise the
+--Spell & Trap Zone.
 local function home(slot)
 	if MONSTER[slot] then return LOCATION_MZONE end
 	if slot=='s_field' then return LOCATION_FZONE end
 	return LOCATION_SZONE
 end
+--True when every R.State condition of the card holds (conds that are R.Event timings have no R.State entry and are
+--skipped).
 local function states_ok(rand,e,tp)
 	for _,p in ipairs(rand.conds) do
 		local f=R.State[p.k]
@@ -13714,11 +13931,15 @@ local function states_ok(rand,e,tp)
 	end
 	return true
 end
+--Name of the card's timing: the first cond that is an R.Event entry.
 local function event_of(rand)
 	for _,p in ipairs(rand.conds) do if R.Event[p.k] then return p.k end end
 end
+--The limit block named k, or nil.
 local function limit(rand,k) for _,p in ipairs(rand.limits) do if p.k==k then return p end end end
+--The others block named k, or nil.
 local function other(rand,k) for _,p in ipairs(rand.others) do if p.k==k then return p end end end
+--The coin, call or die block wrapped around the card's effects (any others block except upkeep and curse_damage).
 local function wrapper(rand) for _,p in ipairs(rand.others) do if p.k~='upkeep' and p.k~='curse_damage' then return p end end end
 
 --Spells and Traps that stay on the field need a plain activation first.
@@ -13741,6 +13962,8 @@ end
 --Summoned from the hand (Great Maju Garzett's material check, Summon locks) or used as material from the hand or GY.
 local ANYWHERE={[EFFECT_MATERIAL_CHECK]=true,[EFFECT_CANNOT_SUMMON]=true,[EFFECT_CANNOT_MSET]=true,[EFFECT_SPSUMMON_CONDITION]=true,
 	[EFFECT_CANNOT_SPECIAL_SUMMON]=true,[EFFECT_LIMIT_SUMMON_PROC]=true,[EFFECT_FUSION_SUBSTITUTE]=true}
+--Builds an always-on card: each act is an R.Rule (registers its own effects) or an R.Aura (fills in one Effect); the
+--zone and the card's state conditions are added to each.
 local function aura(c,rand,act)
 	local field=rand.slot=='s_field'
 	local cond=#rand.conds>0 and function(e) return states_ok(rand,e,e:GetHandlerPlayer()) end or nil
@@ -13766,6 +13989,8 @@ local function aura(c,rand,act)
 	end
 end
 
+--The cost function of the card's effect: the costs plus the no_bp, no_ss and self_no_attack limits (oaths that last
+--the rest of the turn); chk==0 only asks whether it can be paid. nil when there is none.
 local function cost(rand)
 	if #rand.costs==0 and not (limit(rand,'no_bp') or limit(rand,'no_ss') or limit(rand,'self_no_attack')) then return nil end
 	return function(e,tp,eg,ep,ev,re,r,rp,chk)
@@ -13801,6 +14026,9 @@ local function cost(rand)
 	end
 end
 
+--Target function of the effect. Its second return value tells whether some act targets. chkc: re-check a chosen
+--target; chk==0: every act that must be possible is (the first one and the targeting ones); otherwise each act
+--announces itself with prep.
 local function target(rand)
 	local tact
 	for _,p in ipairs(rand.acts) do local a=R.Act[p.k] if a.target and not a.notarget then tact=p end end
@@ -13854,6 +14082,7 @@ end
 --and nothing happens if they cannot be; "once per turn/Duel" counts per player and card name (like a hard once per turn:
 --a second copy cannot use that result again); the locks last for the rest of the turn.
 local band_used={}
+--Whether die band b has a limit named k.
 local function band_limit(b,k) for _,p in ipairs(b.limits or {}) do if p.k==k then return true end end end
 local function run_band(e,tp,b,i,run)
 	local c=e:GetHandler()
@@ -13885,6 +14114,8 @@ local function run_band(e,tp,b,i,run)
 	end
 end
 
+--The effect's operation: runs the acts in order with a BreakEffect between them (an act linked 'if_done' stops when
+--the step before did nothing), inside the coin, call or die wrapper if there is one.
 local function operation(rand)
 	local w=wrapper(rand)
 	return function(e,tp,eg,ep,ev,re,r,rp)
@@ -13918,6 +14149,9 @@ local function operation(rand)
 	end
 end
 
+--Builds an effect that is activated or triggered: picks its type from the slot and timing, then sets category,
+--properties, count limits, condition, cost, target and operation, and registers it (a second timing is registered as
+--a clone).
 local function activated(c,id,rand)
 	local slot,ev=rand.slot,event_of(rand)
 	local evt=ev and R.Event[ev] or nil
@@ -14021,6 +14255,7 @@ local function activated(c,id,rand)
 	end
 end
 
+--Upkeep: each of your Standby Phases, pay p.n LP (asked once) or this card is destroyed (REASON_COST).
 local function upkeep(c,id,rand,p)
 	local e=Effect.CreateEffect(c)
 	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
@@ -14131,6 +14366,9 @@ local function monster_kind(c,rand)
 	end
 end
 
+--Randomizer.Build(c,s,id): builds one rolled card. c is the card, s its script table (s.rand is the data) and id its
+--code. Order: Ritual Spell, Destiny Board pieces, Summon restrictions, then the one plain activation of a lasting
+--Spell/Trap, the effects, the Equip procedure, upkeep and curse.
 function R.Build(c,s,id)
 	local rand=s.rand
 	if rand.kind then monster_kind(c,rand) end
@@ -14221,6 +14459,8 @@ function R.Build(c,s,id)
 	if cu then curse(c,rand,cu) end
 end
 
+--From here on the file mostly adds blocks to R.State, R.Event, R.Cost, R.Act, R.Aura and R.Rule, in roughly the order
+--they were added; R.Build reads them by name once the file has loaded.
 R.Cost.remove_spell_counters_cost={check=function(e,tp,p)
 		return Duel.IsCanRemoveCounter(tp,1,0,COUNTER_SPELL,p.n or 10,REASON_COST)
 	end,
@@ -14501,6 +14741,7 @@ R.Act.bubble_crash={cat=CATEGORY_TOGRAVE,
 		Duel.SendtoGrave(g2,REASON_RULE,PLAYER_NONE,1-tp)
 	end}
 R.Act.archfiend_roar_summon={cat=CATEGORY_SPECIAL_SUMMON,target=true,loc1=LOCATION_GRAVE,loc2=0,hint=HINTMSG_SPSUMMON,
+	--0x45 is the Archfiend setcode.
 	filter=function(tc,e,tp) return tc:IsSetCard(0x45) and tc:IsCanBeSpecialSummoned(e,0,tp,false,false) end,
 	check=function(e,tp)
 		return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsExistingTarget(
@@ -14712,6 +14953,7 @@ R.Act.goddess_of_whim_coin={cat=CATEGORY_COIN+CATEGORY_ATKCHANGE,op=function(e,t
 	c:RegisterEffect(atk)
 end}
 R.Act.drill_bug_search_top={cat=CATEGORY_TOHAND+CATEGORY_SEARCH+CATEGORY_TODECK,op=function(_,tp)
+	--Card ids: 27911549 = Parasite Paracide; 15653824 = Skull Knight #2.
 	local g=Duel.SelectMatchingCard(tp,Card.IsCode,tp,LOCATION_DECK,0,1,1,nil,27911549)
 	local tc=g:GetFirst()
 	if not tc then return end
@@ -14727,6 +14969,7 @@ R.Act.ss_skull_knight_copy={cat=CATEGORY_SPECIAL_SUMMON,op=function(e,tp)
 end}
 R.Act.meanae_search_choice={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 	check=function(e,tp)
+		--0x1a is the Dark Scorpion setcode.
 		local filter=function(tc) return tc:IsSetCard(0x1a) and tc:IsAbleToHand() end
 		return Duel.IsExistingMatchingCard(filter,tp,LOCATION_DECK,0,1,nil)
 			or Duel.IsExistingMatchingCard(filter,tp,LOCATION_GRAVE,0,1,nil)
@@ -14736,6 +14979,7 @@ R.Act.meanae_search_choice={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 		local deck=Duel.IsExistingMatchingCard(filter,tp,LOCATION_DECK,0,1,nil)
 		local grave=Duel.IsExistingTarget(filter,tp,LOCATION_GRAVE,0,1,nil)
 		local op=Duel.SelectEffect(tp,
+			--Card ids: 74153887 = Dark Scorpion - Meanae the Thorn (its text).
 			{deck,aux.Stringid(74153887,1)},
 			{grave,aux.Stringid(74153887,2)})
 		e:SetLabel(op)
@@ -14749,6 +14993,7 @@ R.Act.meanae_search_choice={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 		end
 	end,
 	op=function(e,tp)
+		--0x1a is the Dark Scorpion setcode.
 		local filter=function(tc) return tc:IsSetCard(0x1a) and tc:IsAbleToHand() end
 		if e:GetLabel()==1 then
 			Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_ATOHAND)
@@ -14768,6 +15013,7 @@ R.Act.chick_yellow_choice={cat=0,
 		local field=Duel.IsExistingTarget(Card.IsAbleToHand,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,1,nil)
 		local deck=Duel.GetFieldGroupCount(tp,0,LOCATION_DECK)>0
 		local op=Duel.SelectEffect(tp,
+			--Card ids: 61587183 = Dark Scorpion - Chick the Yellow (its text).
 			{field,aux.Stringid(61587183,1)},
 			{deck,aux.Stringid(61587183,2)})
 		e:SetLabel(op)
@@ -14787,6 +15033,7 @@ R.Act.chick_yellow_choice={cat=0,
 			local g=Duel.GetDecktopGroup(1-tp,1)
 			if #g==0 then return end
 			Duel.ConfirmCards(tp,g)
+			--Card ids: 61587183 = Dark Scorpion - Chick the Yellow (its text).
 			local op=Duel.SelectOption(tp,aux.Stringid(61587183,3),aux.Stringid(61587183,4))
 			if op==1 then Duel.MoveSequence(g:GetFirst(),1) end
 		end
@@ -14800,6 +15047,7 @@ R.Act.gorg_strong_choice={cat=CATEGORY_TODECK+CATEGORY_TOGRAVE,
 		local monster=Duel.IsExistingTarget(Card.IsMonster,tp,0,LOCATION_MZONE,1,nil)
 		local deck=Duel.GetFieldGroupCount(tp,0,LOCATION_DECK)>0
 		local op=Duel.SelectEffect(tp,
+			--Card ids: 48768179 = Dark Scorpion - Gorg the Strong (its text).
 			{monster,aux.Stringid(48768179,1)},
 			{deck,aux.Stringid(48768179,2)})
 		e:SetLabel(op)
@@ -14829,6 +15077,7 @@ R.Act.cliff_choice={cat=CATEGORY_DESTROY+CATEGORY_DECKDES,
 		local st=Duel.IsExistingTarget(Card.IsSpellTrap,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,1,nil)
 		local deck=Duel.IsPlayerCanDiscardDeck(1-tp,2)
 		local op=Duel.SelectEffect(tp,
+			--Card ids: 6967870 = Dark Scorpion - Cliff the Trap Remover (its text).
 			{st,aux.Stringid(6967870,1)},
 			{deck,aux.Stringid(6967870,2)})
 		e:SetLabel(op)
@@ -14928,6 +15177,7 @@ R.Act.mystic_swordsman_lv6_destroy={cat=CATEGORY_DESTROY,
 	op=function(e,tp)
 		local tc=Duel.GetAttackTarget()
 		if not tc or not tc:IsRelateToBattle() then return end
+		--Card ids: 60482781 = Mystic Swordsman LV6 (its text).
 		if tc:GetOwner()~=tp and Duel.SelectYesNo(tp,aux.Stringid(60482781,1)) then
 			Duel.Destroy(tc,REASON_EFFECT,LOCATION_DECK)
 		else
@@ -14949,6 +15199,7 @@ R.Act.cyber_raider_choice={cat=CATEGORY_DESTROY+CATEGORY_EQUIP,target=true,notar
 		local function can_equip(tc) return equipped(tc) and tc:CheckEquipTarget(c) end
 		local b1=Duel.IsExistingTarget(equipped,tp,LOCATION_SZONE,LOCATION_SZONE,1,nil)
 		local b2=Duel.IsExistingTarget(can_equip,tp,LOCATION_SZONE,LOCATION_SZONE,1,nil)
+		--Card ids: 39978267 = Cyber Raider (its text).
 		local sel=Duel.SelectEffect(tp,{b1,aux.Stringid(39978267,1)},{b2,aux.Stringid(39978267,2)})
 		e:SetLabel(sel or 0)
 		if sel==1 then
@@ -15000,6 +15251,7 @@ R.Act.mausoleum_summon={cat=CATEGORY_SUMMON,both_side=true,
 		end
 		local b1=Duel.CheckLPCost(tp,1000) and Duel.IsExistingMatchingCard(sumfilter,tp,LOCATION_HAND,0,1,nil,se,1)
 		local b2=Duel.CheckLPCost(tp,2000) and Duel.IsExistingMatchingCard(sumfilter,tp,LOCATION_HAND,0,1,nil,se,2)
+		--Card ids: 80921533 = Mausoleum of the Emperor (its text).
 		local op=Duel.SelectEffect(tp,{b1,aux.Stringid(80921533,1)},{b2,aux.Stringid(80921533,2)})
 		if not op then return end
 		Duel.PayLPCost(tp,op*1000)
@@ -15096,6 +15348,7 @@ R.Act.pharaoh_treasure={cat=CATEGORY_TODECK+CATEGORY_TOHAND,deck_reverse=true,
 		if Duel.SendtoDeck(c,tp,SEQ_DECKSHUFFLE,REASON_EFFECT)~=0 and c:IsLocation(LOCATION_DECK) then
 			c:ReverseInDeck()
 			local draw=Effect.CreateEffect(c)
+			--Card ids: 63571750 = Pharaoh's Treasure (its text).
 			draw:SetDescription(aux.Stringid(63571750,0))
 			draw:SetCategory(CATEGORY_TOHAND)
 			draw:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
@@ -15268,6 +15521,7 @@ R.Rule.dark_ruler_hades_no_gy_ss={reg=function(c)
 end}
 R.Rule.guardian_ceal_summon={reg=function(c)
 	local function limit(e)
+		--Card ids: 95638658 = Shooting Star Bow - Ceal.
 		return not Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,95638658),c:GetControler(),LOCATION_ONFIELD,0,1,nil)
 	end
 	for _,code in ipairs({EFFECT_CANNOT_SUMMON,EFFECT_CANNOT_FLIP_SUMMON,EFFECT_SPSUMMON_CONDITION}) do
@@ -15302,6 +15556,7 @@ R.Rule.mist_archfiend={reg=function(c)
 		return minc==0 and sc:GetLevel()>4 and Duel.GetLocationCount(sc:GetControler(),LOCATION_MZONE)>0
 	end)
 	proc:SetOperation(function(se,tp)
+		--Card ids: 28601770 = Mist Archfiend.
 		c:RegisterFlagEffect(28601770,RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_END,0,1)
 	end)
 	c:RegisterEffect(proc)
@@ -15591,6 +15846,7 @@ R.Aura.spell_canceller=function(e,p,field,c)
 	c:RegisterEffect(resolve)
 end
 R.Aura.talisman_sealing=function(e,p,field,c)
+	--Card ids: 2468169 = Sealmaster Meisei.
 	local code=2468169
 	local function has_meisei(tp)
 		return Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,code),tp,LOCATION_MZONE,0,1,nil)
@@ -15718,6 +15974,7 @@ R.Aura.kaiser_colosseum=function(e,p,field,c)
 	c:RegisterEffect(adjust)
 end
 R.Rule.guardian_kayest={reg=function(c,rand,p)
+	--Card ids: 95515060 = Rod of Silence - Kay'est.
 	local code=p.code or 95515060
 	local function has_support(tp)
 		return Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,code),tp,LOCATION_ONFIELD,0,1,nil)
@@ -15819,6 +16076,7 @@ R.Rule.weather_report={reg=function(c)
 	e:SetCategory(CATEGORY_DESTROY)
 	e:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_FLIP)
 	e:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
+		--Card ids: 72302403 = Swords of Revealing Light.
 		local group=Duel.GetMatchingGroup(function(tc) return tc:IsFaceup() and tc:IsCode(72302403) end,tp,0,LOCATION_ONFIELD,nil)
 		if chk==0 then return true end
 		Duel.SetOperationInfo(0,CATEGORY_DESTROY,group,#group,0,0)
@@ -16159,6 +16417,7 @@ R.Rule.vampire_lord={reg=function(c)
 	end)
 	c:RegisterEffect(sent)
 	local revive=Effect.CreateEffect(c)
+	--Card ids: 53839837 = Vampire Lord (its text).
 	revive:SetDescription(aux.Stringid(53839837,4))
 	revive:SetCategory(CATEGORY_SPECIAL_SUMMON)
 	revive:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
@@ -16177,6 +16436,7 @@ R.Rule.vampire_lord={reg=function(c)
 	end)
 	c:RegisterEffect(revive)
 	local mill=Effect.CreateEffect(c)
+	--Card ids: 53839837 = Vampire Lord (its text).
 	mill:SetDescription(aux.Stringid(53839837,0))
 	mill:SetCategory(CATEGORY_TOGRAVE)
 	mill:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
@@ -16522,6 +16782,7 @@ R.Rule.autonomous_action_unit={reg=function(c)
 	c:RegisterEffect(leave)
 end}
 R.Rule.fiends_sanctuary={reg=function(c)
+	--Card ids: 24874631 = Metal Fiend Token.
 	local token_code=24874631
 	local activate=Effect.CreateEffect(c)
 	activate:SetCategory(CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN)
@@ -16770,6 +17031,7 @@ R.Rule.spirits_invitation={reg=function(c)
 	c:RegisterEffect(upkeep)
 end}
 R.Rule.sphinx_pyramid_summon={reg=function(c,rand,p)
+	--Card ids: 53569894 = Pyramid of Light.
 	local code=53569894
 	local cannot=Effect.CreateEffect(c)
 	cannot:SetType(EFFECT_TYPE_SINGLE)
@@ -16829,6 +17091,7 @@ R.Rule.sphinx_pyramid_summon={reg=function(c,rand,p)
 	c:RegisterEffect(damage)
 end}
 R.Rule.theinen_great_sphinx={reg=function(c)
+	--Card ids: 15013468 = Andro Sphinx; 51402177 = Sphinx Teleia.
 	local andro=15013468
 	local teleia=51402177
 	local function summon_condition(se,tp,eg)
@@ -17032,6 +17295,7 @@ R.Aura.vampire_baby_revive=function(e,p,field,c)
 	end)
 	c:RegisterEffect(record)
 	local summon=Effect.CreateEffect(c)
+	--Card ids: 56387350 = Vampire Baby (its text).
 	summon:SetDescription(aux.Stringid(56387350,0))
 	summon:SetCategory(CATEGORY_SPECIAL_SUMMON)
 	summon:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
@@ -17188,6 +17452,7 @@ R.Act.don_zaloog_choice={cat=CATEGORY_HANDES+CATEGORY_DECKDES,
 			local discard=Duel.GetFieldGroupCount(tp,0,LOCATION_HAND)>0
 			local mill=Duel.IsPlayerCanDiscardDeck(1-tp,2)
 			local code=e:GetHandler():GetOriginalCode()
+			--Card ids: 76922029 = Don Zaloog (its text).
 			local op=Duel.SelectEffect(tp,{discard,aux.Stringid(76922029,1)},{mill,aux.Stringid(76922029,2)})
 			e:SetLabel(op)
 			if op==1 then Duel.SetOperationInfo(0,CATEGORY_HANDES,nil,0,1-tp,1)
@@ -17401,6 +17666,8 @@ R.Act.dimensionhole={cat=CATEGORY_REMOVE,target=true,loc1=LOCATION_MZONE,loc2=0,
 			le:Reset()
 			return false
 		end)
+		--EFFECT_DISABLE_FIELD takes a zone bit mask: bit n is Monster Zone n, the seat the removed monster left (the
+		--label).
 		lock:SetOperation(function(le) return (0x1<<le:GetLabel()) end)
 		Duel.RegisterEffect(lock,tp)
 	end}
@@ -17752,6 +18019,7 @@ R.Act.soul_charge={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_DAMAGE,target=true,loc1=
 		if summoned>0 then Duel.SetLP(tp,Duel.GetLP(tp)-summoned*1000) end
 	end}
 R.Act.inferno_fire_blast={cat=CATEGORY_DAMAGE,target=true,loc1=LOCATION_MZONE,loc2=0,hint=HINTMSG_FACEUP,
+	--Card ids: 74677422 = Red-Eyes Black Dragon.
 	filter=function(c,e) return c:IsFaceup() and c:IsCode(74677422) and c:IsCanBeEffectTarget(e) end,
 	check=function(e,tp) return Duel.IsExistingMatchingCard(function(c) return c:IsFaceup() and c:IsCode(74677422) and c:IsCanBeEffectTarget(e) end,tp,LOCATION_MZONE,0,1,nil) end,
 	prep=function(e,tp)
@@ -17838,6 +18106,9 @@ R.Act.enchanting_fitting_room={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_DECKDES,
 	end}
 R.Act.contract_with_exodia={cat=CATEGORY_SPECIAL_SUMMON,
 	check=function(e,tp)
+		--Card ids: 33396948 = Exodia the Forbidden One; 70903634 = Right Arm of the Forbidden One; 7902349 = Left Arm of
+		--the Forbidden One; 8124921 = Right Leg of the Forbidden One; 44519536 = Left Leg of the Forbidden One; 12600382 =
+		--Exodia Necross.
 		for _,code in ipairs({33396948,70903634,7902349,8124921,44519536}) do
 			if not Duel.IsExistingMatchingCard(function(c) return c:IsCode(code) end,tp,LOCATION_GRAVE,0,1,nil) then return false end
 		end
@@ -17956,6 +18227,7 @@ R.Act.ghost_knight_jackal={cat=CATEGORY_SPECIAL_SUMMON,
 R.Act.triangle_ecstasy_spark={cat=0,
 	op=function(e,tp)
 		local c=e:GetHandler()
+		--Card ids: 12206212 = Harpie Lady Sisters.
 		local sisters=Duel.GetMatchingGroup(function(tc) return tc:IsFaceup() and tc:IsCode(12206212) end,
 			tp,LOCATION_MZONE,LOCATION_MZONE,nil)
 		for tc in sisters:Iter() do
@@ -18176,6 +18448,7 @@ R.Rule.silent_swordsman_lv3={reg=function(c)
 		Duel.SendtoGrave(c,REASON_COST)
 	end)
 	e:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
+		--Card ids: 74388798 = Silent Swordsman LV5.
 		local filter=function(tc) return tc:IsCode(74388798) and tc:IsCanBeSpecialSummoned(se,0,tp,false,false) end
 		if chk==0 then return Duel.GetLocationCount(tp,LOCATION_MZONE)>0
 			and Duel.IsExistingMatchingCard(filter,tp,LOCATION_HAND|LOCATION_DECK,0,1,nil) end
@@ -18204,6 +18477,7 @@ R.Rule.silent_swordsman_lv5={reg=function(c)
 	mark:SetCode(EVENT_BATTLE_DAMAGE)
 	mark:SetOperation(function(se,tp,eg,ep)
 		if ep~=tp and Duel.GetAttackTarget()==nil then
+			--Card ids: 74388798 = Silent Swordsman LV5; 37267041 = Silent Swordsman LV7.
 			c:RegisterFlagEffect(74388798,RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_END|RESET_SELF_TURN,0,2)
 		end
 	end)
@@ -18291,6 +18565,7 @@ R.Rule.horus_lv6={reg=function(c)
 		local target=c:GetBattleTarget()
 		return c:IsRelateToBattle() and target and target:IsStatus(STATUS_BATTLE_DESTROYED)
 	end)
+	--Card ids: 11224103 = Horus the Black Flame Dragon LV6; 48229808 = Horus the Black Flame Dragon LV8.
 	mark:SetOperation(function() c:RegisterFlagEffect(11224103,RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_END,0,1) end)
 	c:RegisterEffect(mark)
 	local e=Effect.CreateEffect(c)
@@ -18623,6 +18898,7 @@ R.Act.return_from_different_dimension={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_REMO
 		local fid=e:GetHandler():GetFieldID()
 		for tc in aux.Next(g) do
 			Duel.SpecialSummonStep(tc,0,tp,tp,false,false,POS_FACEUP)
+			--Card ids: 27174286 = Return from the Different Dimension.
 			tc:RegisterFlagEffect(27174286,RESETS_STANDARD_PHASE_END,0,1,fid)
 		end
 		Duel.SpecialSummonComplete()
@@ -18636,6 +18912,7 @@ R.Act.return_from_different_dimension={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_REMO
 		cleanup:SetLabelObject(g)
 		cleanup:SetCondition(function(se)
 			local group=se:GetLabelObject()
+			--Card ids: 27174286 = Return from the Different Dimension.
 			if not group:IsExists(function(tc,label) return tc:GetFlagEffectLabel(27174286)==label end,1,nil,se:GetLabel()) then
 				group:DeleteGroup()
 				se:Reset()
@@ -18718,6 +18995,7 @@ R.Act.reveal_target={cat=0,target=true,locs=real_locs,
 		local tc=Duel.GetFirstTarget()
 		if tc and tc:IsRelateToEffect(e) and tc:IsFacedown() then Duel.ConfirmCards(tp,tc) end
 	end}
+--A face-up card carrying Double Snare's effect (IsHasEffect with Double Snare's id, 3682106).
 local function real_trap_negator_filter(c) return c:IsFaceup() and c:IsHasEffect(3682106)~=nil end
 R.Act.destroy_trap_negator={cat=CATEGORY_DESTROY,target=true,loc1=LOCATION_ONFIELD,loc2=LOCATION_ONFIELD,
 	filter=real_trap_negator_filter,
@@ -18731,6 +19009,7 @@ R.Act.destroy_trap_negator={cat=CATEGORY_DESTROY,target=true,loc1=LOCATION_ONFIE
 	end,
 	op=function(e,tp)
 		local tc=Duel.GetFirstTarget()
+		--Card ids: 3682106 = Double Snare.
 		if tc and tc:IsRelateToEffect(e) and tc:IsFaceup() and tc:IsHasEffect(3682106) then
 			Duel.Destroy(tc,REASON_EFFECT)
 		end
@@ -18760,6 +19039,7 @@ R.Act.emissary_search_each_player={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 		if opp then Duel.ConfirmCards(tp,opp) end
 	end}
 R.Act.archfiend_general_search={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,hand=true,
+	--Card ids: 94585852 = Pandemonium.
 	check=function(e,tp) return Duel.IsExistingMatchingCard(function(c) return c:IsCode(94585852) and c:IsAbleToHand() end,tp,LOCATION_DECK,0,1,nil) end,
 	prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK) end,
 	op=function(e,tp)
@@ -19037,6 +19317,7 @@ R.Rule.ra_divine_beast={reg=function(c)
 	cannot_ss:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE)
 	cannot_ss:SetCode(EFFECT_SPSUMMON_CONDITION)
 	cannot_ss:SetValue(function(_,se,sp,st)
+		--Card ids: 41044418 = Millennium Revelation.
 		return st==SUMMON_TYPE_SPECIAL+SUMMON_WITH_MONSTER_REBORN and Duel.IsPlayerAffectedByEffect(sp,41044418)
 	end)
 	c:RegisterEffect(cannot_ss)
@@ -19514,6 +19795,7 @@ R.Rule.dark_sage={reg=function(c)
 	summon:SetCategory(CATEGORY_SPECIAL_SUMMON)
 	summon:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
 	summon:SetRange(LOCATION_HAND|LOCATION_DECK)
+	--Card ids: 71625222 = Time Wizard; 46986414 = Dark Magician.
 	summon:SetCode(EVENT_CUSTOM+71625222)
 	summon:SetCondition(function(_,tp,eg,ep) return ep==tp end)
 	summon:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
@@ -19558,6 +19840,7 @@ R.Rule.judgment_pharaoh={reg=function(c)
 		Duel.PayLPCost(tp,math.floor(Duel.GetLP(tp)/2))
 	end)
 	effect:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+		--Card ids: 81332143 = Yu-Jo Friendship; 14731897 = Unity; 55948544 = Judgment of the Pharaoh (its text).
 		local yujo=not Duel.HasFlagEffect(tp,c:GetOriginalCode()) and Duel.IsExistingMatchingCard(Card.IsCode,tp,LOCATION_GRAVE,0,1,nil,81332143)
 		local unity=not Duel.HasFlagEffect(tp,c:GetOriginalCode()+1) and Duel.IsExistingMatchingCard(Card.IsCode,tp,LOCATION_GRAVE,0,1,nil,14731897)
 		if chk==0 then return yujo or unity end
@@ -19594,6 +19877,7 @@ R.Rule.judgment_pharaoh={reg=function(c)
 			solve:SetOperation(function(_,_,_,_,ev) Duel.NegateEffect(ev) end)
 			solve:SetReset(RESET_PHASE|PHASE_END)
 			Duel.RegisterEffect(solve,tp)
+		--Card ids: 14731897 = Unity.
 		elseif op==2 and not Duel.HasFlagEffect(tp,c:GetOriginalCode()+1) and Duel.IsExistingMatchingCard(Card.IsCode,tp,LOCATION_GRAVE,0,1,nil,14731897) then
 			Duel.RegisterFlagEffect(tp,c:GetOriginalCode()+1,RESET_PHASE|PHASE_END,0,1)
 			local cannot_set=Effect.CreateEffect(c)
@@ -19860,6 +20144,7 @@ R.Aura.mokey_mokey_smackdown=function(e,p,field,c)
 	monitor:SetRange(LOCATION_SZONE)
 	monitor:SetCondition(function(se,tp,eg)
 		if c:GetFlagEffect(flag)~=0 then return false end
+		--Card ids: 27288416 = Mokey Mokey.
 		if not Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,27288416),tp,LOCATION_MZONE,0,1,nil) then return false end
 		return eg and eg:IsExists(function(tc,player)
 			return tc:IsPreviousLocation(LOCATION_MZONE) and tc:IsPreviousPosition(POS_FACEUP)
@@ -19873,6 +20158,7 @@ R.Aura.mokey_mokey_smackdown=function(e,p,field,c)
 	boost:SetCode(EFFECT_SET_ATTACK)
 	boost:SetRange(LOCATION_SZONE)
 	boost:SetTargetRange(LOCATION_MZONE,0)
+	--Card ids: 27288416 = Mokey Mokey.
 	boost:SetTarget(function(_,tc) return tc:IsFaceup() and tc:IsCode(27288416) end)
 	boost:SetCondition(function() return c:GetFlagEffect(flag)~=0 end)
 	boost:SetValue(3000)
@@ -19935,6 +20221,7 @@ R.Aura.pandemonium_watchbear=function(e,p,field,c)
 	e:SetCode(EFFECT_INDESTRUCTABLE_EFFECT)
 	e:SetRange(LOCATION_MZONE)
 	e:SetTargetRange(LOCATION_SZONE,0)
+	--Card ids: 94585852 = Pandemonium.
 	e:SetTarget(function(se,tc) return tc:IsFaceup() and tc:IsCode(94585852) end)
 	e:SetValue(function(se,re,tp) return c:GetControler()~=tp end)
 end
@@ -19995,6 +20282,7 @@ R.Aura.life_absorbing_machine=function(e,p,field,c)
 	end
 	local flag=c:GetOriginalCode()
 	local recover=Effect.CreateEffect(c)
+	--Card ids: 14318794 = Life Absorbing Machine (its text).
 	recover:SetDescription(aux.Stringid(14318794,0))
 	recover:SetCategory(CATEGORY_RECOVER)
 	recover:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
@@ -20220,6 +20508,7 @@ R.Act.furinkazan_choice={cat=CATEGORY_DESTROY+CATEGORY_HANDES+CATEGORY_DRAW,
 	op=function(e,tp)
 		local options,values={},{}
 		local function add(label,value) options[#options+1]=label values[#values+1]=value end
+		--Card ids: 1781310 = Fuh-Rin-Ka-Zan (its text).
 		if Duel.IsExistingMatchingCard(aux.TRUE,tp,0,LOCATION_MZONE,1,nil) then add(aux.Stringid(1781310,0),1) end
 		if Duel.IsExistingMatchingCard(Card.IsSpellTrap,tp,0,LOCATION_ONFIELD,1,nil) then add(aux.Stringid(1781310,1),2) end
 		if Duel.GetFieldGroupCount(tp,0,LOCATION_HAND)>=2 then add(aux.Stringid(1781310,2),3) end
@@ -20311,7 +20600,9 @@ R.Rule.gate_guardian_proc={reg=function(c,rand,p)
 	end)
 	c:RegisterEffect(proc)
 end}
+--The four attributes the Tributed monsters of Elemental Burst must all differ in.
 local ELEMENTAL_BURST_ATTRIBUTES=ATTRIBUTE_EARTH|ATTRIBUTE_WATER|ATTRIBUTE_FIRE|ATTRIBUTE_WIND
+--True when the group holds monsters of different attributes (CheckDifferentPropertyBinary on the attribute bits).
 local function elemental_burst_spcheck(group)
 	return group:CheckDifferentPropertyBinary(function(card) return card:GetAttribute()&ELEMENTAL_BURST_ATTRIBUTES end)
 end
@@ -20417,6 +20708,10 @@ R.Rule.mausoleum_proc={reg=function(c)
 	c:RegisterEffect(proc)
 end}
 
+--Randomizer.BuildReal(c,s,id): builds a dealt card, a recreation of a real card. s.rand.effects holds one rand table
+--per effect and each is built by R.Build. Only the first effect keeps the card's frame, materials and Ritual data;
+--effects 2 to 15 get their own description string (desc). Starts the global trackers some blocks read. A card with no
+--effects is built from its frame alone.
 function R.BuildReal(c,s,id)
 	local source=s.rand
 	if source.kind then monster_kind(c,source) end   --dealt Union Monsters (randomizer.py, Nov 19)
@@ -20596,6 +20891,8 @@ R.Rule.dice_re_roll={reg=function(c)
 			if Duel.GetFlagEffect(tp,c:GetOriginalCode())~=0 or not Duel.SelectYesNo(tp,aux.Stringid(c:GetOriginalCode(),0)) then return end
 			Duel.Hint(HINT_CARD,0,c:GetOriginalCode())
 			Duel.RegisterFlagEffect(tp,c:GetOriginalCode(),RESET_PHASE|PHASE_END,0,1)
+			--In EVENT_TOSS_DICE_NEGATE, ev holds the number of dice for the first roll in its low byte and the second count
+			--from bit 16 up; the dice are rolled again.
 			Duel.TossDice(ep,ev&0xff,ev>>16)
 		end)
 		listen:SetReset(RESET_PHASE|PHASE_END)
@@ -21016,6 +21313,7 @@ R.Aura.ultimate_insect_lv7=function(e,p,field,c)
 	procedure:SetCode(EVENT_SPSUMMON_SUCCESS)
 	procedure:SetOperation(function(se,tp,eg,ep,ev,re)
 		local source=re and re:GetHandler()
+		--Card ids: 34830502 = Ultimate Insect LV5; 19877898 = Ultimate Insect LV7.
 		if source and source:IsCode(34830502) then
 			se:GetHandler():RegisterFlagEffect(19877898,RESET_EVENT|RESETS_STANDARD&~(RESET_LEAVE|RESET_TEMP_REMOVE),0,0)
 		end
@@ -21433,6 +21731,7 @@ R.Act.infernal_flame_destroy_st={cat=CATEGORY_DESTROY,
 		if #group>0 then Duel.Destroy(group,REASON_EFFECT) end
 	end}
 R.Aura.balloon_lizard=function(e,p,field,c)
+	--0x29 is the Balloon Lizard counter (runtime/config/strings.conf).
 	local counter=0x29
 	c:EnableCounterPermit(counter)
 	local standby=Effect.CreateEffect(c)
@@ -21512,6 +21811,7 @@ R.Rule.jam_breeding_machine={reg=function(c)
 	end)
 	token_effect:SetOperation(function(se,tp)
 		if not (c:IsRelateToEffect(se) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+			--0x54b is the Slime setcode of the token.
 			and Duel.IsPlayerCanSpecialSummonMonster(tp,TOKEN_SLIME,0x54b,TYPES_TOKEN,500,500,1,RACE_AQUA,ATTRIBUTE_WATER)) then return end
 		local token=Duel.CreateToken(tp,TOKEN_SLIME)
 		Duel.SpecialSummon(token,0,tp,tp,false,false,POS_FACEUP_ATTACK)
@@ -21766,6 +22066,7 @@ R.Rule.armed_dragon_lv5={reg=function(c)
 	levelup:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
 		local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
 		if c:GetSequence()<5 then ft=ft+1 end
+		--Card ids: 73879377 = Armed Dragon LV7.
 		local filter=function(tc) return tc:IsCode(73879377) and tc:IsCanBeSpecialSummoned(e,0,tp,true,false) end
 		if chk==0 then return ft>0 and Duel.IsExistingMatchingCard(filter,tp,LOCATION_HAND|LOCATION_DECK,0,1,nil) end
 		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_HAND|LOCATION_DECK)
@@ -21822,6 +22123,7 @@ end,pay=function(e,tp)
 	Duel.DiscardHand(tp,function(c) return c:IsSpell() and c:IsAbleToGraveAsCost() end,1,1,REASON_COST+REASON_DISCARD,e:GetHandler())
 end}
 R.Rule.physical_double_token={reg=function(c)
+	--Card ids: 63442605 = Mirage Token.
 	local token_code=63442605
 	local e=Effect.CreateEffect(c)
 	e:SetCategory(CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN)
@@ -21874,6 +22176,7 @@ R.Rule.physical_double_token={reg=function(c)
 end}
 R.Rule.cloning_token={reg=function(c)
 	local id=c:GetOriginalCode()
+	--Card ids: 86871615 = Clone Token.
 	local token_code=86871615
 	local function tokenfilter(tp,tc)
 		return tc and tc:GetOriginalLevel()>0
@@ -21934,6 +22237,8 @@ R.Rule.cloning_token={reg=function(c)
 	end
 end}
 R.Rule.exodia_necross={reg=function(c)
+	--Card ids: 8124921 = Right Leg of the Forbidden One; 44519536 = Left Leg of the Forbidden One; 70903634 = Right Arm
+	--of the Forbidden One; 7902349 = Left Arm of the Forbidden One; 33396948 = Exodia the Forbidden One.
 	local pieces={8124921,44519536,70903634,7902349,33396948}
 	c:EnableReviveLimit()
 	local battle=Effect.CreateEffect(c)
@@ -22025,6 +22330,7 @@ R.Rule.vampire_genesis={reg=function(c)
 	c:EnableReviveLimit()
 	c:AddMustBeSpecialSummoned()
 	local function lordfilter(tc)
+		--Card ids: 53839837 = Vampire Lord.
 		return tc:IsCode(53839837) and tc:IsFaceup() and tc:IsAbleToRemoveAsCost()
 	end
 	local proc=Effect.CreateEffect(c)
@@ -22202,6 +22508,7 @@ end}
 R.Rule.cocoon_moth_summon={reg=function(c,rand,p)
 	c:EnableReviveLimit()
 	local function cocoon_filter(tc)
+		--Card ids: 40240595 = Cocoon of Evolution; 58192742 = Petit Moth.
 		return tc:IsCode(40240595) and tc:GetTurnCounter()>=(p.n or 2)
 	end
 	local function moth_filter(tc)
@@ -22229,6 +22536,7 @@ R.Rule.cocoon_moth_summon={reg=function(c,rand,p)
 	c:RegisterEffect(proc)
 end}
 R.Rule.cocoon_of_evolution={reg=function(c)
+	--Card ids: 58192742 = Petit Moth.
 	local function filter(tc) return tc:IsFaceup() and tc:IsCode(58192742) end
 	local equip=Effect.CreateEffect(c)
 	equip:SetDescription(aux.Stringid(c:GetOriginalCode(),0))
@@ -22276,6 +22584,7 @@ R.Rule.cocoon_of_evolution={reg=function(c)
 	count:SetCountLimit(1)
 	count:SetCondition(function(e,tp)
 		local g=c:GetCardTarget()
+		--Card ids: 58192742 = Petit Moth.
 		return Duel.IsTurnPlayer(tp) and g and g:IsExists(Card.IsCode,1,nil,58192742)
 	end)
 	count:SetOperation(function() c:SetTurnCounter(c:GetTurnCounter()+1) end)
@@ -22293,6 +22602,7 @@ R.Rule.cocoon_of_evolution={reg=function(c)
 	adjust:SetOperation(function(e)
 		local g=c:GetCardTarget()
 		local old=e:GetLabelObject()
+		--Card ids: 58192742 = Petit Moth; 10992251 = Gradius.
 		if not g:IsExists(Card.IsCode,1,g:Filter(aux.TRUE,old),58192742) then c:SetTurnCounter(0) end
 		g:KeepAlive()
 		e:SetLabelObject(g)
@@ -22356,6 +22666,7 @@ R.Rule.gradius_option={reg=function(c)
 end}
 R.Rule.centrifugal_field={reg=function(c)
 	local id=c:GetOriginalCode()
+	--0x435346 is a private flag code; the global effects below are registered once per Duel.
 	local global_flag=0x435346
 	local function filter(tc,e,tp,fc)
 		return fc:ListsCodeAsMaterial(tc:GetCode()) and tc:IsCanBeSpecialSummoned(e,0,tp,false,false)
@@ -22417,6 +22728,7 @@ R.Rule.temple_of_the_kings={reg=function(c)
 		return tc:IsType(TYPE_FUSION) and Duel.GetLocationCountFromEx(tp,rp,nil,tc)>0
 	end
 	local function serket_filter(tc,e,tp,rp)
+		--Card ids: 89194033 = Mystical Beast of Serket.
 		if tc:IsFacedown() or not tc:IsCode(89194033) or not tc:IsAbleToGraveAsCost() then return false end
 		return Duel.IsExistingMatchingCard(summon_filter,tp,LOCATION_DECK|LOCATION_HAND|LOCATION_EXTRA,0,1,nil,e,tp,rp)
 	end
@@ -22492,6 +22804,7 @@ R.Rule.blue_eyes_shining_dragon={reg=function(c)
 	proc:SetRange(LOCATION_HAND)
 	proc:SetCondition(function(e,sc)
 		if not sc then return true end
+		--Card ids: 23995346 = Blue-Eyes Ultimate Dragon.
 		return Duel.CheckReleaseGroup(sc:GetControler(),Card.IsCode,1,false,1,true,sc,sc:GetControler(),nil,false,nil,23995346)
 	end)
 	proc:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk,sc)
@@ -22532,6 +22845,7 @@ R.Rule.blue_eyes_shining_dragon={reg=function(c)
 	snare:SetType(EFFECT_TYPE_SINGLE)
 	snare:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_SINGLE_RANGE)
 	snare:SetRange(LOCATION_MZONE)
+	--Card ids: 3682106 = Double Snare.
 	snare:SetCode(3682106)
 	c:RegisterEffect(snare)
 end}
@@ -22599,6 +22913,7 @@ R.Rule.black_luster_soldier_envoy={reg=function(c)
 		end,1,nil,sg)
 	end
 	local proc=Effect.CreateEffect(c)
+	--Card ids: 72989439 = Black Luster Soldier - Envoy of the Beginning (its text).
 	proc:SetDescription(aux.Stringid(72989439,0))
 	proc:SetType(EFFECT_TYPE_FIELD)
 	proc:SetCode(EFFECT_SPSUMMON_PROC)
@@ -22626,6 +22941,7 @@ R.Rule.black_luster_soldier_envoy={reg=function(c)
 	end)
 	c:RegisterEffect(proc)
 	local banish=Effect.CreateEffect(c)
+	--Card ids: 72989439 = Black Luster Soldier - Envoy of the Beginning (its text).
 	banish:SetDescription(aux.Stringid(72989439,1))
 	banish:SetCategory(CATEGORY_REMOVE)
 	banish:SetProperty(EFFECT_FLAG_CARD_TARGET)
@@ -22656,6 +22972,7 @@ R.Rule.black_luster_soldier_envoy={reg=function(c)
 	end)
 	c:RegisterEffect(banish)
 	local extra=Effect.CreateEffect(c)
+	--Card ids: 72989439 = Black Luster Soldier - Envoy of the Beginning (its text).
 	extra:SetDescription(aux.Stringid(72989439,2))
 	extra:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_O)
 	extra:SetCode(EVENT_BATTLE_DESTROYING)
@@ -22885,6 +23202,7 @@ R.Aura.equip_extra_attack=function(e,p)
 	e:SetValue(1)
 end
 R.Aura.guardian_baou=function(e,p,field,c)
+	--Card ids: 68427465 = Wicked-Breaking Flamberge - Baou.
 	local function baou_filter(tc) return tc:IsFaceup() and tc:IsCode(68427465) end
 	local function cannot_summon() return not Duel.IsExistingMatchingCard(baou_filter,c:GetControler(),LOCATION_ONFIELD,0,1,nil) end
 	for _,code in ipairs({EFFECT_CANNOT_SUMMON,EFFECT_CANNOT_FLIP_SUMMON,EFFECT_SPSUMMON_CONDITION}) do
@@ -22973,6 +23291,7 @@ R.Aura.viser_des=function(e,p,field,c)
 end
 R.Aura.archfiend_required_summon=function(e,p,field,c)
 	local function condition()
+		--0x45 is the Archfiend setcode.
 		return not Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsSetCard,0x45),c:GetControler(),LOCATION_MZONE,0,1,nil)
 	end
 	for _,code in ipairs({EFFECT_CANNOT_SUMMON,EFFECT_CANNOT_FLIP_SUMMON}) do
@@ -22989,6 +23308,7 @@ R.Aura.vilepawn_archfiend_guard=function(e,p,field,c)
 	protect:SetCode(EFFECT_CANNOT_SELECT_BATTLE_TARGET)
 	protect:SetRange(LOCATION_MZONE)
 	protect:SetTargetRange(0,LOCATION_MZONE)
+	--0x45 is the Archfiend setcode.
 	protect:SetValue(function(_,target) return target:IsFaceup() and target:IsSetCard(0x45) and not target:IsCode(c:GetCode()) end)
 	c:RegisterEffect(protect)
 end
@@ -23003,6 +23323,7 @@ R.Aura.desrook_terorking_revive=function(e,p,field,c)
 		Duel.SendtoGrave(c,REASON_COST)
 	end)
 	local function filter(tc,se,tp)
+		--Card ids: 35975813 = Terrorking Archfiend.
 		return tc:IsCode(35975813) and tc:IsPreviousControler(tp) and tc:IsPreviousLocation(LOCATION_ONFIELD)
 			and tc:IsReason(REASON_DESTROY) and tc:IsCanBeEffectTarget(se) and tc:IsCanBeSpecialSummoned(se,0,tp,false,false)
 	end
@@ -23209,6 +23530,7 @@ R.Aura.gearfried_equip_destroy=function(e,p,field,c)
 end
 R.Aura.guardian_tryce=function(e,p,field,c)
 	local function tryce_present()
+		--Card ids: 21900719 = Twin Swords of Flashing Light - Tryce.
 		return Duel.IsExistingMatchingCard(Card.IsCode,c:GetControler(),LOCATION_ONFIELD,0,1,nil,21900719)
 	end
 	for _,code in ipairs({EFFECT_CANNOT_SUMMON,EFFECT_CANNOT_FLIP_SUMMON,EFFECT_SPSUMMON_CONDITION}) do
@@ -23248,6 +23570,7 @@ R.Aura.falling_down=function(e,p,field,c)
 	selfdes:SetCode(EFFECT_SELF_DESTROY)
 	selfdes:SetRange(LOCATION_SZONE)
 	selfdes:SetCondition(function()
+		--0x45 is the Archfiend setcode.
 		return not Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsSetCard,0x45),c:GetControler(),LOCATION_ONFIELD,0,1,nil)
 	end)
 	c:RegisterEffect(selfdes)
@@ -23344,6 +23667,7 @@ R.Rule.spell_vanishing={reg=function(c)
 	c:RegisterEffect(activate)
 end}
 R.Rule.light_of_judgment={reg=function(c)
+	--Card ids: 56433456 = The Sanctuary in the Sky.
 	local sanctuary=56433456
 	local function has_sanctuary(tp)
 		return Duel.IsEnvironment(sanctuary) or Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsCode,sanctuary),tp,LOCATION_ONFIELD,LOCATION_ONFIELD,1,nil)
@@ -23364,6 +23688,7 @@ R.Rule.light_of_judgment={reg=function(c)
 		local field=Duel.GetFieldGroup(tp,0,LOCATION_ONFIELD)
 		local hand=Duel.GetFieldGroup(tp,0,LOCATION_HAND)
 		local option=0
+		--Card ids: 44595286 = Light of Judgment (its text).
 		if #field>0 and #hand>0 then option=Duel.SelectOption(tp,aux.Stringid(44595286,0),aux.Stringid(44595286,1))+1
 		elseif #field>0 then option=1
 		elseif #hand>0 then option=2 end
@@ -23493,6 +23818,7 @@ R.Rule.necrovalley={reg=function(c)
 	atk:SetCode(EFFECT_UPDATE_ATTACK)
 	atk:SetRange(LOCATION_FZONE)
 	atk:SetTargetRange(LOCATION_MZONE,LOCATION_MZONE)
+	--0x2e is the Gravekeeper's setcode.
 	atk:SetTarget(aux.TargetBoolFunction(Card.IsSetCard,0x2e))
 	atk:SetValue(500)
 	c:RegisterEffect(atk)
@@ -23598,6 +23924,7 @@ R.Rule.mask_remnants_shuffle={reg=function(c)
 end}
 R.Aura.masked_beast_des_gardius=function(e,p,field,c)
 	local function named_material(tc)
+		--Card ids: 13676474 = Grand Tiki Elder; 86569121 = Melchid the Four-Face Beast.
 		return tc:IsCode(13676474,86569121) and (tc:IsControler(c:GetControler()) or tc:IsFaceup())
 	end
 	c:EnableReviveLimit()
@@ -23642,6 +23969,7 @@ R.Aura.masked_beast_des_gardius=function(e,p,field,c)
 		if chkc then return chkc:IsLocation(LOCATION_MZONE) and chkc:IsFaceup() and chkc:IsControler(1-tp) end
 		if chk==0 then return Duel.IsExistingTarget(Card.IsFaceup,tp,0,LOCATION_MZONE,1,nil)
 			and Duel.GetLocationCount(tp,LOCATION_SZONE)>0
+			--Card ids: 22610082 = The Mask of Remnants.
 			and Duel.IsExistingMatchingCard(Card.IsCode,tp,LOCATION_DECK,0,1,nil,22610082) end
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_FACEUP)
 		Duel.SelectTarget(tp,Card.IsFaceup,tp,0,LOCATION_MZONE,1,1,nil)
@@ -23701,6 +24029,7 @@ R.Rule.amplifier={reg=function(c)
 	activate:SetProperty(EFFECT_FLAG_CARD_TARGET|EFFECT_FLAG_CANNOT_INACTIVATE|EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_CANNOT_NEGATE)
 	activate:SetCode(EVENT_FREE_CHAIN)
 	activate:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+		--Card ids: 77585513 = Jinzo.
 		local function filter(tc) return tc:IsFaceup() and tc:IsCode(77585513) end
 		if chkc then return chkc:IsLocation(LOCATION_MZONE) and filter(chkc) end
 		if chk==0 then return Duel.IsExistingTarget(filter,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) end
@@ -23780,6 +24109,7 @@ R.Aura.gemini_imps=function(e,p,field,c)
 	c:RegisterEffect(effect)
 end
 R.Rule.tricky_spell_4={reg=function(c)
+	--Card ids: 75622825 = Tricky Token; 14778250 = The Tricky.
 	local token_code=75622825
 	local function tricky_filter(tc,ft,ct)
 		return tc:IsFaceup() and tc:IsCode(14778250) and tc:IsAbleToGraveAsCost() and (ft>=ct or tc:GetSequence()<5)
@@ -23900,6 +24230,7 @@ R.Rule.chosen_one={reg=function(c)
 		local monsters=Duel.GetMatchingGroup(function(tc) return summonable(tc,e,tp) end,tp,LOCATION_HAND,0,nil)
 		local spells=Duel.GetMatchingGroup(Card.IsSpellTrap,tp,LOCATION_HAND,0,nil)
 		if #monsters==0 or #spells<2 then return end
+		--Card ids: 21888494 = Chosen One (its text).
 		Duel.Hint(HINT_SELECTMSG,tp,aux.Stringid(21888494,0))
 		local group=monsters:Select(tp,1,1,nil)
 		local monster=group:GetFirst()
@@ -24031,6 +24362,7 @@ R.Rule.spirit_elimination={reg=function(c)
 	activate:SetOperation(function(e,tp)
 		local flag=Effect.CreateEffect(c)
 		flag:SetType(EFFECT_TYPE_FIELD)
+		--Card ids: 69832741 = Spirit Elimination (its text); 83812099 = Flint Lock; 75560629 = Flint.
 		flag:SetCode(69832741)
 		flag:SetProperty(EFFECT_FLAG_PLAYER_TARGET|EFFECT_FLAG_CLIENT_HINT)
 		flag:SetDescription(aux.Stringid(69832741,1))
@@ -24385,7 +24717,11 @@ R.Act.send_all_hands_field_burn={cat=CATEGORY_TOGRAVE+CATEGORY_DAMAGE,
 		return sent
 	end}
 R.State.during_battle_phase=function() return Duel.IsBattlePhase() end
+--An Equip Card that is a Union Monster (EFFECT_UNION_STATUS) and can be Special Summoned face-up to its controller's
+--side.
 local function cmb_union(u,e,tp) return u:IsHasEffect(EFFECT_UNION_STATUS) and u:IsCanBeSpecialSummoned(e,0,tp,false,false,POS_FACEUP,u:GetControler()) end
+--A face-up monster that has attacked this turn, carries Union Monsters that can be Special Summoned, and there are
+--enough free Monster Zones for them (yours for those you control, the opponent's for the rest).
 local function cmb_target(m,e,tp)
 	if not m:IsFaceup() or m:GetAttackAnnouncedCount()==0 or not m:IsCanBeEffectTarget(e) then return false end
 	local g=m:GetEquipGroup():Filter(cmb_union,nil,e,tp)
@@ -25151,6 +25487,7 @@ R.Aura.extra_tribute_summon_race=function(e,p)
 	e:SetCode(EFFECT_EXTRA_SUMMON_COUNT)
 	e:SetTargetRange(LOCATION_HAND,0)
 	e:SetTarget(function(_,tc) return tc:IsRace(p.race) end)
+	--The value 1 is one extra Normal Summon or Set.
 	e:SetValue(0x1)
 end
 R.Event.sent_field_gy={single=true,code=EVENT_TO_GRAVE,delay=true,damage_step=true,
@@ -25773,6 +26110,7 @@ R.Aura.end_phase_discard_or_destroy_self=function(e,p,field,c)
 	e:SetOperation(function(se,tp)
 		if not Duel.IsTurnPlayer(tp) then return end
 		local h=se:GetHandler()
+		--Card ids: 99173029 = Spiritual Energy Settle Machine (its text).
 		if Duel.GetFieldGroupCount(tp,LOCATION_HAND,0)>=n and Duel.SelectYesNo(tp,aux.Stringid(99173029,0)) then
 			Duel.DiscardHand(tp,nil,n,n,REASON_COST|REASON_DISCARD)
 		else
@@ -26651,6 +26989,7 @@ R.Act.target_negate_battle_destroyed_turn={cat=0,
 	end}
 R.Act.apply_opp_gy_spell={cat=0,target=true,loc1=0,loc2=LOCATION_GRAVE,hint=HINTMSG_TARGET,
 	filter=function(tc)
+		--Card ids: 24096228 = Double Spell.
 		if not tc:IsSpell() or tc:IsType(TYPE_EQUIP) or tc:IsCode(24096228) then return false end
 		local mt=tc:GetMetatable()
 		local rand=mt and mt.rand
@@ -27933,6 +28272,7 @@ R.Event.own_sel_destroyed_to_gy={build=function(p)
 		end,1,nil)
 	end}
 end}
+--Card ids: 71625222 = Time Wizard.
 R.Event.time_wizard_called_right={code=EVENT_CUSTOM+71625222,con=function(e,tp,eg,ep) return ep==tp end}
 R.Event.ss_by_own_effect={single=true,code=EVENT_SPSUMMON_SUCCESS,forced=true,con=function(e,tp,eg,ep,ev,re) return re and re:GetHandler()==e:GetHandler() end}
 R.Event.equip_lost_target_destroyed={single=true,forced=true,code=EVENT_TO_GRAVE,codes={EVENT_TO_GRAVE,EVENT_REMOVE},con=function(e)
@@ -28003,6 +28343,7 @@ R.Act.token_copy_summoned={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,target=tru
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local tc=eg and eg:GetFirst()
 		return tc and tc:IsFaceup() and tc:GetOriginalLevel()>0 and tc:IsCanBeEffectTarget(e) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+			--Card ids: 86871615 = Clone Token.
 			and Duel.IsPlayerCanSpecialSummonMonster(tp,p.token or 86871615,0,TYPES_TOKEN,tc:GetBaseAttack(),tc:GetBaseDefense(),tc:GetOriginalLevel(),tc:GetOriginalRace(),tc:GetOriginalAttribute(),POS_FACEUP)
 	end,
 	prep=function(e,tp,eg)
@@ -28114,6 +28455,7 @@ R.Act.destroy_moved_end_phase={cat=0,op=function(e,tp)
 		e1:SetRange(LOCATION_MZONE)
 		e1:SetCode(EVENT_PHASE+PHASE_END)
 		e1:SetCountLimit(1)
+		--Card ids: 66235877 = Fiend Skull Dragon.
 		e1:SetCondition(function(se) return not se:GetHandler():IsHasEffect(66235877) end)
 		e1:SetOperation(function(se) Duel.Destroy(se:GetHandler(),REASON_EFFECT) end)
 		e1:SetReset(RESETS_STANDARD_PHASE_END)
@@ -28565,6 +28907,7 @@ R.State.opp_controls_sel=function(e,tp,p)
 end
 R.Act.token_copy_target={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,target=true,loc1=0,loc2=LOCATION_MZONE,
 	filter=function(tc,e,tp,p)
+		--Card ids: 63442605 = Mirage Token.
 		return tc:IsFaceup() and tc:HasLevel() and Duel.IsPlayerCanSpecialSummonMonster(tp,p.token or 63442605,0,TYPES_TOKEN,
 			tc:GetAttack(),tc:GetDefense(),tc:GetLevel(),tc:GetRace(),tc:GetAttribute(),POS_FACEUP)
 	end,
@@ -28580,6 +28923,7 @@ R.Act.token_copy_target={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_TOKEN,target=true,
 	end,
 	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local c=e:GetHandler()
+		--Card ids: 63442605 = Mirage Token.
 		local code=p.token or 63442605
 		local tc=Duel.GetFirstTarget()
 		if not tc or not tc:IsRelateToEffect(e) or tc:IsFacedown() or Duel.GetLocationCount(tp,LOCATION_MZONE)<=0 then return 0 end

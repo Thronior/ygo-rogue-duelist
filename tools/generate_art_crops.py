@@ -1,3 +1,12 @@
+"""Cuts the artwork out of full card pictures for relics, the main menu and duelist portraits.
+
+Run by tools/build_android.py (sync) on every build, or by hand with `python tools/generate_art_crops.py`. No arguments.
+Reads assets/cards/<id>.jpg (falling back to data/menu-source/<id>.jpg, where a copy of the existing crop is kept
+when the full card picture is missing) and writes the cropped illustrations to assets/relics, assets/menu,
+assets/character-backgrounds/<slot>.jpg and the variant portraits listed in
+character_variants.py. Files are only rewritten when their bytes change, so build_android does not re-copy them.
+"""
+
 from pathlib import Path
 from PIL import Image
 import sys, shutil, json, io

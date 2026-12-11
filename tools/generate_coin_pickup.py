@@ -1,3 +1,10 @@
+"""Synthesizes the three coin pickup sound effects (coin-pickup.wav, coin-pickup-2.wav, coin-pickup-3.wav).
+
+Run by hand only when the sounds should change; the generated .wav files are committed. No arguments.
+Each sound is three short bell-like notes (a sine plus two decaying overtones and a little noise), 0.44 s, mono
+16-bit 44.1 kHz. The files go to both runtime/sound and android/web/sound.
+"""
+
 from pathlib import Path
 import math, random, struct, wave
 

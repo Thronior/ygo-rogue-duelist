@@ -1,3 +1,10 @@
+"""Local web server for the game's web build, for testing in a desktop browser.
+
+Run by hand: `python tools/serve_android.py`. Serves android/web on http://127.0.0.1:4181, or the next free port up to
+19 higher (so parallel sessions do not collide); set the PORT environment variable to force one port. Adds the
+JavaScript, WebAssembly and JSON content types that the game's modules and Pyodide need.
+"""
+
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 import os

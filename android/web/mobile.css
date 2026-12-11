@@ -1,3 +1,60 @@
+/*
+ * mobile.css: the main stylesheet of the game client (android/web). Every screen of the game is styled here:
+ * the Android app (WebView), the web build in desktop and phone browsers, and the Windows/Linux launchers
+ * (which also load the web build). It is linked from android/web/index.html.
+ *
+ * How the file is organised: it grew by layering. Each screen has a base block, and later blocks for the same
+ * selectors override it for phones (portrait, or landscape with a short height), for the Duel Looks (themes set
+ * with data-duel-theme on the root element), and for low-end devices (.performance-mode, .compatibility-mode,
+ * prefers-reduced-motion). Rules that look duplicated are therefore usually deliberate overrides: later wins.
+ * Colours come from --ui-accent / --ui-accent-rgb (basic UI is white or pastel blue; no gold frames).
+ * Safe-area insets use the --safe-* variables defined further down.
+ *
+ * Section map (by the first selector of each section, in file order; search for it):
+ *   :root, body, button, .page, .cardgrid, .cardbtn ... base elements and shared building blocks
+ *   .char-layout, .roster, .portrait ........... duelist select (first pass; see .character-select-page)
+ *   .routes, .opponent, .boss .................. route / boss screens
+ *   .shop, .shop-layout, .shelf ................ shop (see .shop-compact for the phone layout)
+ *   .title, .menu-card, .carousel .............. main menu / title screen
+ *   .duel, .lpbar, .zone, .hand, .phases ....... the duel screen
+ *   .duelist-selection, .duelist-hero .......... duelist select (current layout)
+ *   .level-unlock, .level-badge ................ challenge levels
+ *   .gallery-page .............................. Gallery (audio, images, sleeves)
+ *   .tag-lobby, .tag-select, .tag-room ........ Tag mode rooms and screens
+ *   .cpu-watch, .cpu-setup, .cpu-playback ...... Watch CPU duel and CPU decks
+ *   .exodia-finale ............................. Exodia finale
+ *   .pack-theatre, .pack-pull .................. pack opening
+ *   .save-slot-grid, .selection-dialog ......... save slots and card selection dialogs
+ *   .cursed-reward, .cursed-options ............ shadow (cursed) relic windows
+ *   .relic-ledger, .relic-card ................. relic windows
+ *   .victory-receipt, .victory-settlement ...... win screens
+ *   .collector-roster, .collector-slot ......... Ultimate Collector mode
+ *   .encounter-*, .boss-*, .versus-stage ....... encounters, boss intro, versus screen
+ *   .settings-organized, .settings-v2, .set-row  settings
+ *   .reward-screen, .reward-slot, .reward-ultra-screen   reward slot machine
+ *   .cde, .cde-card ............................ Card Deck Editor
+ *   .duel-fx, .moving-card, .fx-* .............. duel effects layer
+ *   #modal ..................................... the shared dialog window
+ *   .scorecard, .sc-* .......................... shop scorecard
+ *   :root[data-duel-theme="duel-disk"], "pixel-art", "kaiba-hologram"   Duel Look overrides
+ *   .run-end, .run-strip ....................... end of run, run strip
+ *   .pad-cursor, .pad-picker ................... gamepad cursor
+ *   .relic-lock, .relic-banish, .pack-fav ...... shop favourites and banish
+ *   .lesson-coach .............................. tutorial duel hints
+ *   .draft-pick-screen, .draft-offers .......... Draft mode picks
+ *   .patch-notes, .launcher-notice, .boot-details   patch notes, launcher and boot windows
+ *   .survey .................................... player survey
+ *   .cpu-split, .cpu-list ...................... CPU deck list
+ *   .room-list, .spectate-screen ............... room list and spectating
+ *   .music-*, .cheat-*, .online-chat-* ......... music pickers, cheat panel, online chat
+ *   .mods-button, .mod-manager ................. Mods window
+ *   .quick-match, #watch-bar ................... Quick Match and watch bar
+ *   .t-bracket, .t-intro, .t-champion-screen ... CPU tournament
+ *
+ * Do not run Prettier on this file: it would add spaces inside custom-property values, which changes them.
+ * Comments sit only between rules, never inside selector lists or values.
+ */
+/* Theme variables. :root holds the base colours (--ui-accent is the basic-UI colour; see the per-Duel-Look overrides below). */
 :root {
   font-family: Arial, sans-serif;
   color: #e8f3f1;
@@ -39,6 +96,7 @@
 * {
   box-sizing: border-box;
 }
+/* Global element resets: body, buttons, inputs, headings, images, the loading splash and the page header. */
 body {
   margin: 0;
   overflow: hidden;
@@ -125,6 +183,7 @@ header .coins {
   font-weight: bold;
   color: #ffdc63;
 }
+/* Generic page building blocks shared by every screen: .page, .scroll, .row, .panel, .cardgrid and the .cardbtn card button. */
 .page {
   height: 100dvh;
   display: flex;
@@ -183,6 +242,7 @@ header .coins {
   padding: 3px 6px;
   color: #fff;
 }
+/* Character (duelist) select screen, first pass: roster, portraits and detail column. Later passes restyle these (see .character-select-page). */
 .char-layout {
   display: grid;
   grid-template-columns: 2.4fr 1fr;
@@ -256,6 +316,7 @@ header .coins {
   padding: 18px;
   overflow: auto;
 }
+/* Route screen: the opponent choice cards, boss banner and reward image. */
 .opponent {
   width: 30%;
   max-width: 330px;
@@ -295,6 +356,7 @@ header .coins {
   color: #ffd29b;
   background: #571d3499;
 }
+/* Shop screen, first pass: layout, shelves, product tiles, pack art and the shopkeeper welcome. Later passes (.shop-compact) redo it for phones. */
 .shop {
   background:
     linear-gradient(#100d1633, #100d1666),
@@ -362,6 +424,7 @@ header .coins {
   max-width: 280px;
   margin: auto;
 }
+/* Relic grid, pack reveal, dialogs (<dialog>/#modal), inspect window, choice buttons, achievements, settings rows and the toast. */
 .relics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -486,6 +549,7 @@ dialog::backdrop {
   display: block;
   animation: reveal 0.3s ease-out;
 }
+/* Title screen / main menu: the title, the card carousel, menu cards, the footer and the floating particles. */
 .title {
   height: 100dvh;
   background:
@@ -1123,6 +1187,7 @@ dialog::backdrop {
       inset 0 0 5px rgba(var(--ui-accent-rgb), 0.4);
   }
 }
+/* Short landscape screens (phones turned sideways, height 550px or less): compact duel layout. */
 @media (max-height: 550px) {
   header {
     min-height: 46px;
@@ -1522,6 +1587,7 @@ dialog::backdrop {
   }
 }
 
+/* Moving-card animation layer, achievement and unlock art, stat change flashes, prompt card and the chain hold button. */
 .moving-card {
   position: fixed;
   z-index: 180;
@@ -1576,6 +1642,7 @@ dialog::backdrop {
   color: #14252c;
 }
 
+/* Shop product tiles: art, price badges, purchase check marks. */
 .shop .shop-product,
 .shop .relics .shop-product,
 .shop .packs .shop-product {
@@ -1627,6 +1694,7 @@ dialog::backdrop {
   grid-row: auto;
 }
 
+/* Chain control (the auto-chain toggle in the duel) and its disabled look. */
 .chain-control {
   align-self: center;
   justify-self: center;
@@ -1695,6 +1763,7 @@ dialog::backdrop {
   animation-duration: 1.5s;
 }
 
+/* UI icons, the tutorial layout and pictures. */
 .ui-icon {
   width: 25px;
   height: 25px;
@@ -1733,6 +1802,7 @@ dialog::backdrop {
 .shop-product .product-art img {
   cursor: pointer;
 }
+/* Reduced-motion rule for the shop tiles. */
 @media (prefers-reduced-motion: reduce) {
   .menu-card,
   .particles {
@@ -1792,6 +1862,7 @@ dialog::backdrop {
 .hand {
   padding-bottom: 43px;
 }
+/* Choice art in choice windows, chain-disabled look, and the coin toss animation. */
 .choice-art {
   height: 100px;
   display: block;
@@ -1871,6 +1942,7 @@ dialog::backdrop {
   }
 }
 
+/* Collection navigation bar and page footer. */
 .collection-nav,
 footer {
   padding: 10px;
@@ -1887,6 +1959,7 @@ footer {
   flex-wrap: wrap;
 }
 
+/* Shop keeper image; bottom row of the duel keeps a free middle for full-height hand cards. */
 .shop-layout > aside > .keeper {
   transform: translateY(23px);
   z-index: 0;
@@ -1943,6 +2016,7 @@ footer {
 .hand img {
   object-fit: contain;
 }
+/* Duel hand sizing on very short screens (440px or less tall). */
 @media (max-height: 440px) {
   .duel-main {
     grid-template-rows: 27px 1fr 28%;
@@ -2025,6 +2099,7 @@ footer {
   bottom: 0;
   min-height: 35px;
 }
+/* Route screen on short landscape screens. */
 @media (max-height: 500px) {
   .boss-banner {
     font-size: 11px;
@@ -2230,6 +2305,7 @@ footer {
 .start-run:active {
   background: #de579a;
 }
+/* Duelist selection on short landscape screens. */
 @media (max-height: 550px) {
   .char-layout {
     grid-template-columns: 2fr 1fr;
@@ -2290,6 +2366,7 @@ footer {
   }
 }
 
+/* Encounter hero images on route cards. */
 .encounter-hero {
   width: 100%;
   flex: none;
@@ -2307,6 +2384,7 @@ footer {
   background: #ba3778;
   border-color: #dd71a4;
 }
+/* Roster and page header sizing for the character screens. */
 .roster,
 .char-layout > * {
   min-width: 0;
@@ -2397,6 +2475,7 @@ footer {
     margin-top: 12px;
   }
 }
+/* Character portraits in the roster grid. */
 .portrait {
   display: flex;
   flex-direction: column;
@@ -2486,6 +2565,7 @@ footer {
   overflow-wrap: anywhere;
 }
 
+/* Draft screen: tabs, card scroll, bounty banner, card buttons. */
 .draft-tabs {
   display: flex;
   gap: 6px;
@@ -2571,6 +2651,7 @@ footer {
 .cardbtn {
   position: relative;
 }
+/* Misprint cards: the misprint overlay, badge and notice icons shown on cards in the collection and draft. */
 .misprint {
   position: absolute;
   top: 4px;
@@ -2918,6 +2999,7 @@ body.fusion-animating .prompt,
     opacity: 0;
   }
 }
+/* Chain control labels, and the reduced-motion rule for them. */
 .chain-control span {
   inset: 0;
   display: grid;
@@ -2941,6 +3023,7 @@ body.fusion-animating .prompt,
     display: none;
   }
 }
+/* Level-unlock banner and its sweep animation. */
 .level-unlock {
   position: relative;
   overflow: hidden;
@@ -3151,6 +3234,7 @@ body.fusion-animating .prompt,
 .shop-next:active {
   background: var(--ui-accent);
 }
+/* Shop price badges, purchase tick and header LP in portrait; blood-price (Blood Toll) display. */
 @media (orientation: portrait) {
   .shop-compact > header {
     position: static;
@@ -3276,6 +3360,7 @@ img.price-lp {
   margin: 0;
 }
 
+/* Challenge level badge and level list on the duelist screen. */
 .duelist-hero .level-badge {
   position: absolute;
   right: 5px;
@@ -3750,6 +3835,7 @@ button.gallery-backdrop:focus-visible {
   }
 }
 
+/* Duel reference button pair (the small buttons next to the duel). */
 .duel-reference-pair {
   display: flex;
   gap: 3px;
@@ -4041,6 +4127,7 @@ button.gallery-backdrop:focus-visible {
   min-height: 44px;
   font-size: 20px;
 }
+/* Tag room waiting area and the join screen. */
 .tag-room {
   display: flex;
   flex-direction: column;
@@ -4236,6 +4323,7 @@ button.gallery-backdrop:focus-visible {
   }
 }
 
+/* Tag route screen: opponent cards. */
 .tag-page .tag-routes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4376,6 +4464,7 @@ img[data-tag="pack"] {
   }
 }
 
+/* Tag hidden deck and deck warnings. */
 .tag-hidden-deck {
   display: flex;
   flex-direction: column;
@@ -4658,6 +4747,7 @@ img[data-tag="pack"] {
   background: #b33677;
   font-size: 20px;
 }
+/* Watch CPU duel setup in portrait. */
 @media (orientation: portrait) {
   .cpu-setup .char-layout {
     display: flex;
@@ -4782,6 +4872,7 @@ img[data-tag="pack"] {
   height: clamp(66px, 16vh, 116px);
 }
 
+/* Pack opening theatre: stage, pack art, pulls, sparks, bursts and rarity effects. */
 .pack-theatre {
   width: min(1100px, 96vw);
   max-width: 96vw;
@@ -5921,6 +6012,7 @@ img[data-tag="pack"] {
   min-height: 44px;
   box-shadow: 0 3px 12px #0009;
 }
+/* Collection relics: relic art, tabs, undiscovered silhouette and the detail art. */
 .collection-relic-art {
   width: 100%;
   aspect-ratio: 76/74;
@@ -5976,6 +6068,7 @@ img[data-tag="pack"] {
   margin: 0 auto 12px;
 }
 
+/* Field selection panel (choosing cards on the field). */
 .field-selection {
   background: transparent;
   border: 0;
@@ -5992,6 +6085,7 @@ img[data-tag="pack"] {
   min-height: 0;
 }
 
+/* Cursed (shadow) relic reward and options windows. */
 .cursed-reward {
   height: 100dvh;
   overflow: auto;
@@ -6193,6 +6287,7 @@ img[data-tag="pack"] {
   position: sticky;
   bottom: 0;
 }
+/* Basket summary, collection nav, active relic strip, run timeline. */
 .basket-summary {
   border: 1px solid transparent;
   background: #102630cc;
@@ -6254,6 +6349,7 @@ img[data-tag="pack"] {
 .run-timeline .lost {
   border-color: #ff838a;
 }
+/* Tutorial video; encounter information on route cards; opponent curse list. */
 .tutorial-video {
   display: inline-block;
   background: #8f3045;
@@ -6311,6 +6407,7 @@ img[data-tag="pack"] {
   }
 }
 
+/* Tag lock-in bar and sword button. */
 .tag-lock-in {
   flex: none;
   display: flex;
@@ -6441,6 +6538,7 @@ img[data-tag="pack"] {
   white-space: nowrap;
 }
 
+/* Run history list; relic ledger dialog and grid. */
 .run-history {
   padding: 12px;
 }
@@ -6936,6 +7034,7 @@ dialog:has(.inspect) {
   text-align: center;
   line-height: 1.3;
 }
+/* Cursed reward details, opponent curse list and curse icons. */
 .cursed-options {
   align-content: start;
   align-items: start;
@@ -6992,6 +7091,7 @@ dialog:has(.inspect) {
   border-radius: 8px;
   padding: 6px;
 }
+/* Selection prompt and the card-place hint. */
 .selection-dialog > .prompt {
   display: flex;
   flex-direction: column;
@@ -7053,6 +7153,7 @@ dialog:has(.inspect) {
   border-color: #c96777;
   background: #60112d;
 }
+/* Victory receipt window: summary, loot and next-duel button. */
 dialog:has(.victory-receipt) {
   width: min(850px, 94vw);
   padding: 12px;
@@ -7106,6 +7207,7 @@ dialog:has(.victory-receipt)[open] {
   flex: none;
   text-align: right;
 }
+/* Portrait (phone upright) overrides, large block: duel, shop, route and menu screens. */
 @media (orientation: portrait) {
   dialog:has(.inspect) {
     padding: 12px;
@@ -7694,6 +7796,7 @@ dialog:has(.victory-receipt)[open] {
   flex-shrink: 0;
   margin-top: 6px;
 }
+/* Landscape phone overrides (height 500px or less). */
 @media (orientation: landscape) and (max-height: 500px) {
   .opponent .encounter-hero {
     height: 58px;
@@ -7755,6 +7858,7 @@ dialog:has(.inspect) .inspect {
   flex: 1;
 }
 
+/* Battle bonuses list. */
 .battle-bonuses {
   border-top: 1px solid #688993;
   padding-top: 5px;
@@ -7794,6 +7898,7 @@ dialog:has(.inspect) .inspect {
 .battle-bonus-list span {
   min-width: 0;
 }
+/* Short landscape overrides, second pass. */
 @media (orientation: landscape) and (max-height: 500px) {
   .battle-bonus-list {
     max-height: 90px;
@@ -7978,6 +8083,7 @@ dialog:has(.inspect) .inspect {
     padding-bottom: 0;
   }
 }
+/* Portrait relics strip and portrait route layout. */
 .portrait-relics {
   display: none;
 }
@@ -8408,6 +8514,7 @@ dialog:has(.inspect) .inspect {
 .duel .hand img {
   object-fit: contain;
 }
+/* Card counters on field zones (spell counters and other counters) and the counter pop animation. */
 .card-counter {
   position: absolute;
   top: 3px;
@@ -8645,6 +8752,7 @@ dialog:has(.inspect) .inspect {
   }
 }
 
+/* Global stats and per-character stats table. */
 .global-stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -8729,6 +8837,7 @@ dialog:has(.inspect) .inspect {
   color: #5f7a84;
 }
 
+/* Floating coins, dice toss and the die roll animation. */
 .float-coins {
   position: fixed;
   z-index: 255;
@@ -8839,6 +8948,7 @@ dialog:has(.inspect) .inspect {
   }
 }
 
+/* Title menu art and relic artwork sizing. */
 .title .menu-card .art img[src$="Meerkat.png"] {
   width: 100%;
   height: 100%;
@@ -8879,6 +8989,7 @@ img.relic-artwork {
   transform: none;
 }
 
+/* Victory settlement screen: title, rays and arrival animation. */
 .victory-settlement {
   position: fixed;
   z-index: 245;
@@ -9104,6 +9215,7 @@ dialog:has(.coin-bonuses)::backdrop {
 .portrait[data-unlocked-level="5"] {
   background-color: #75602b;
 }
+/* Relic-only shop, enemy hand buttons, view-field button, return prompt, sort-cards and personal stats. */
 .relic-only-shop .shop-stock {
   display: none;
 }
@@ -9491,6 +9603,7 @@ dialog:has(.coin-bonuses)::backdrop {
   inset: auto;
 }
 
+/* Deck count arrow and deck fill cards (deck size limit controls); the Next button when a deck is too small. */
 .deck-count-arrow:disabled {
   opacity: 1;
   cursor: not-allowed;
@@ -9650,6 +9763,7 @@ dialog:has(.coin-bonuses)::backdrop {
   }
 }
 
+/* Effect feedback and random selection overlay. */
 .effect-feedback {
   position: absolute;
   z-index: 180;
@@ -9712,6 +9826,7 @@ html {
   height: 100%;
   overflow: hidden;
 }
+/* Full-height app shell: html, body and #app. */
 body {
   width: 100%;
   height: 100dvh;
@@ -9746,6 +9861,7 @@ body {
     padding-bottom: 36px;
   }
 }
+/* Tag room code and the lock-in bar in portrait. */
 .tag-room-code {
   position: fixed;
   top: max(2px, calc(var(--safe-top) + 2px));
@@ -9888,6 +10004,7 @@ body:has(.tag-room-code) {
   }
 }
 
+/* Behaviour description box, duel selection dialog, chain cue and chain toggle. */
 #behaviour-description {
   display: block;
   width: 100%;
@@ -10913,6 +11030,7 @@ button:is(.duel-confirm, .duel-cancel) {
   }
 }
 
+/* Collector rank badges (bronze, silver, ...). */
 .collector-slot[data-rank="bronze"] {
   background: radial-gradient(ellipse at 50% 25%, #8d6440, #32221e);
   border-color: #ad784a;
@@ -11035,6 +11153,7 @@ button:is(.duel-confirm, .duel-cancel) {
   }
 }
 
+/* Defeated collectors memorial, room lobby, prizes and confirm buttons. */
 #defeated-collectors {
   margin-top: 24px;
   border-top: 1px solid #6b3c49;
@@ -11264,6 +11383,7 @@ button:is(.duel-confirm, .duel-cancel) {
   box-shadow: none;
 }
 
+/* Golden sleeve reveal and duel defeat notice. */
 .golden-sleeve-reveal {
   animation: golden-sleeve-reveal 0.6s ease-out;
 }
@@ -11392,6 +11512,7 @@ button:is(.duel-confirm, .duel-cancel) {
   top: 36px;
 }
 
+/* Golden sleeve stage animation. */
 .golden-sleeve-stage {
   position: fixed;
   inset: 0;
@@ -11624,6 +11745,7 @@ button:is(.duel-confirm, .duel-cancel) {
   }
 }
 
+/* Coin toss start button and coin. */
 .toss-start {
   position: absolute;
   inset: 0;
@@ -11686,6 +11808,7 @@ button:is(.duel-confirm, .duel-cancel) {
   }
 }
 
+/* Collector response wait banner, network status and relic counts. */
 .collector-response-wait {
   grid-column: 3/8;
   grid-row: 1/3;
@@ -11796,6 +11919,7 @@ button:is(.duel-confirm, .duel-cancel) {
   }
 }
 
+/* Device link code and cloud save code windows. */
 .device-link-code {
   font-size: 2rem;
   font-weight: bold;
@@ -11882,6 +12006,7 @@ button:is(.duel-confirm, .duel-cancel) {
   padding: 8px;
 }
 
+/* Legendary summon and the relic ask window. */
 .legendary-summon {
   position: absolute;
   inset: 0;
@@ -12533,6 +12658,7 @@ button.encounter-reveal:disabled {
     font-size: 27px;
   }
 }
+/* Versus intro: portraits, LP and VS mark. */
 .versus-stage {
   position: relative;
   display: grid;
@@ -12667,6 +12793,7 @@ button.encounter-reveal:disabled {
   }
 }
 
+/* Route mystery cards and the opponent reveal; route coins. */
 .routes .opponent .encounter-mystery {
   display: flex;
   align-items: center;
@@ -12887,6 +13014,7 @@ button.encounter-reveal:disabled {
     font-size: 36px;
   }
 }
+/* Portrait reveal flash, equip target marker, relic count badge. */
 .portrait-reveal-flash {
   position: absolute;
   inset: 0;
@@ -12931,6 +13059,7 @@ button.encounter-reveal:disabled {
   white-space: nowrap;
   pointer-events: none;
 }
+/* Settings screen (organized layout): sections, actions, code box, footer. */
 .settings-page .settings-organized {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -14365,6 +14494,7 @@ dialog:has(> .reward-screen.single-reward) {
     --ray-end:16deg;
   }
 }
+/* Reward tally window, duel emotes picker. */
 dialog:has(> .reward-tally) {
   width: min(460px, calc(100vw - 24px));
   max-height: calc(var(--modal-viewport-height,100dvh) - 24px);
@@ -14468,6 +14598,7 @@ dialog:has(.reward-screen)::backdrop {
   position: relative;
 }
 
+/* Chain control "sometimes" state; golden-complete portrait glow animation. */
 .chain-control.chain-sometimes {
   background: linear-gradient(90deg, #172d37 50%, #7778 50%);
 }
@@ -14564,6 +14695,7 @@ dialog:has(.reward-screen)::backdrop {
   }
 }
 
+/* Draft PvP: character grid, rules, room actions and result. */
 .draft-character-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
@@ -14988,6 +15120,7 @@ button:disabled {
     inset 0 0 22px #9c42f570,
     0 0 10px #773acb70;
 }
+/* Duel finish dim, character entrance, attack source and target highlight, LP bar and turn indicator. */
 .duel-finish {
   position: fixed;
   inset: 0;
@@ -15177,6 +15310,7 @@ button:disabled {
   flex: none;
 }
 
+/* Ultimate Collector opponent tag and field tag; effect target frame. */
 .uc-opponent-tag {
   position: absolute;
   top: 5px;
@@ -15887,6 +16021,7 @@ button:disabled {
   padding-right: 0;
   min-height: 0;
 }
+/* Golden cards, stat feedback, reward reel arrows and export actions. */
 .cardbtn.golden-card {
   border-color: #ffe183;
   box-shadow:
@@ -16101,6 +16236,7 @@ button:disabled {
   flex-direction: column;
 }
 
+/* CPU category tabs, defeat transition, rays and title. */
 .cpu-category-tabs {
   display: flex;
   justify-content: center;
@@ -16344,6 +16480,7 @@ body {
 .duel .zone > img,
 .duel [data-relic],
 .duel .card-counter,
+/* Floating chain control, navigation icon buttons and tutorial page. */
 .floating-chain-control {
   will-change: filter;
 }
@@ -16705,6 +16842,7 @@ button.navigation-icon-button > .navigation-icon {
   backdrop-filter: none;
 }
 
+/* Relic group headings, hand misprint, variant selector and portrait signature cards. */
 .relic-group-heading {
   grid-column: 1/-1;
   margin: 10px 0 2px;
@@ -16766,6 +16904,7 @@ button.navigation-icon-button > .navigation-icon {
   overflow: visible;
   gap: 6px;
 }
+/* Route cards pack info and the relic-only shop layout (portrait and landscape). */
 @media (orientation: portrait) {
   .character-select-page:not(.draft-character-select):not(.tag-offline-select) .char-layout {
     height: auto;
@@ -17026,6 +17165,7 @@ button.navigation-icon-button > .navigation-icon {
   }
 }
 
+/* Engine reward view, starting deck preview and deck preview overlay. */
 .engine-rewards .reward-view {
   flex: none;
   padding: 4px 8px;
@@ -17114,6 +17254,7 @@ button.navigation-icon-button > .navigation-icon {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Completed-level portrait frames and level badges (level 0 to 5). */
 .character-select-page .portrait[data-completed-level="-1"] {
   background: #243b46;
 }
@@ -17179,6 +17320,7 @@ button.navigation-icon-button > .navigation-icon {
   pointer-events: none;
 }
 
+/* Card inspection tabs, collection sources and per-card deck stats. */
 .hand-misprint {
   max-width: 100%;
   box-sizing: border-box;
@@ -17258,6 +17400,7 @@ button.navigation-icon-button > .navigation-icon {
   pointer-events: none;
   padding: 0 !important;
 }
+/* New-card marker, type choice grid, active curse strip. */
 .new-card-marker {
   position: absolute;
   top: 4px;
@@ -17466,6 +17609,7 @@ button.navigation-icon-button > .navigation-icon {
   display: block;
   line-height: 1.2;
 }
+/* Type and attribute choice window (declare a type or attribute). */
 #modal:has(.type-choice-grid) {
   width: min(660px, 94vw);
 }
@@ -17835,6 +17979,7 @@ button.navigation-icon-button > .navigation-icon {
   line-height: 1.35;
 }
 
+/* Title screen meta: version label, completion bar and the Duel Disk theme root. */
 .title-meta {
   position: absolute;
   left: max(10px, var(--safe-left));
@@ -17958,6 +18103,7 @@ button.navigation-icon-button > .navigation-icon {
   visibility: visible !important;
 }
 
+/* Wide desktop layouts (900px wide, 600px tall or more). */
 @media (min-width: 900px) and (min-height: 600px) {
   .title .menu-card > p {
     font-size: clamp(15px, 1.45vw, 19px);
@@ -18024,6 +18170,7 @@ button.navigation-icon-button > .navigation-icon {
   pointer-events: none;
 }
 
+/* CPU test picker dialog. */
 dialog.cpu-test-picker {
   width: min(620px, 94vw);
   max-width: 94vw;
@@ -18087,6 +18234,7 @@ dialog.cpu-test-picker::backdrop {
   font-size: 11px;
   color: #b4c5cd;
 }
+/* Super-rare pack pull glow. */
 @media (orientation: portrait) {
   .cpu-test-deck-list {
     max-height: 72dvh;
@@ -18552,6 +18700,7 @@ body.toss-animating
   ) {
   display: none !important;
 }
+/* Low-end and reduced-motion fallbacks for duel effects. */
 .compatibility-mode .duel-fx,
 .compatibility-mode .duel-fx *,
 .compatibility-mode .moving-card {
@@ -18644,6 +18793,7 @@ body.toss-animating
     0 0 10px rgba(var(--ui-accent-rgb), 0.6),
     inset 0 1px 0 #fffc;
 }
+/* Hover and active feedback for run cards and buttons; keyboard focus ring. */
 @media (hover: hover) {
   :where(html:not(.classic-field)) .phases button:not(:disabled, .active):hover {
     border-color: var(--ui-accent);
@@ -18712,6 +18862,7 @@ body.toss-animating
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
+/* Modal (#modal) open and close transitions, including the @supports overlay and allow-discrete progressive enhancement. */
 #modal {
   --modal-in-scale:0.96;
   --modal-in-shift:0 8px;
@@ -18793,6 +18944,7 @@ body.toss-animating
     opacity: 0;
   }
 }
+/* Reward overlay rise animation. */
 .reward-overlay {
   animation: overlay-rise 0.18s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
@@ -20441,6 +20593,7 @@ html.performance-mode .zone.pile > .fx-pile-glow {
   object-fit: contain;
   padding: 3px;
 }
+/* Touch devices: duel log lines. */
 @media (hover: none) {
   .keyboard-shortcuts {
     display: none;
@@ -20482,6 +20635,7 @@ html.performance-mode .zone.pile > .fx-pile-glow {
 .duel-log .log-opponent {
   border-left: 3px solid #d9727a;
 }
+/* Text selection and input defaults; card inspect sources. */
 body {
   -webkit-user-select: none;
   user-select: none;
@@ -21142,6 +21296,7 @@ textarea,
   --ui-active:#225e89;
   --ui-active-line:var(--ui-accent);
 }
+/* Short screens: page headers, footers and navigation bars shrink. */
 @media (max-height: 550px) {
   :root {
     --ui-bar-h:50px;
@@ -21347,6 +21502,7 @@ textarea,
   flex-basis: 100%;
   text-align: center;
 }
+/* Narrow portrait phones: settings, stats, tutorial headings and shop buttons. */
 @media (max-width: 650px) and (orientation: portrait) {
   .collection-nav > [data-do="collection-kind"] {
     flex: 1 1 calc(33.33% - 4px);
@@ -22224,6 +22380,7 @@ html.compatibility-mode img[src$="sleeves/cards/rainbow.jpg"] {
     display: none;
   }
 }
+/* Sleeve unlock banner. */
 .sleeve-unlock {
   display: flex;
   align-items: center;
@@ -23259,6 +23416,7 @@ h3.with-run-strip {
   padding-top: 18px;
   border-top: 1px solid #53798455;
 }
+/* Deck split view (two panes: main and extra deck). */
 .draft-card-scroll.deck-split {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -23850,6 +24008,7 @@ select {
 .performance-mode .next-level-shine::after {
   display: none;
 }
+/* Run end in portrait. */
 @media (orientation: portrait) {
   .run-end-layout {
     display: flex;
@@ -24288,6 +24447,7 @@ button.tag-trade-vote:disabled {
   height: 32px;
   padding: 4px;
 }
+/* Tag shop and short screens; non-English reward label font fallback. */
 @media (max-height: 500px) {
   .page.tag-page.boss .boss-economy {
     display: none;
@@ -24859,6 +25019,7 @@ html:not([lang^="en"]) .reward-start-label {
 .shop-compact .relic-banish-request .relic-banish-yes b {
   font-size: 10px;
 }
+/* Favourite packs: in-stock marks, favourites row, favourite picker and per-character favourite packs. */
 .shop-product.favourite-pack,
 .collection-pack.favourite-pack > .cardbtn {
   border-color: transparent;
@@ -25114,6 +25275,7 @@ html:not([lang^="en"]) .reward-start-label {
   color: #4b565f !important;
   box-shadow: none !important;
 }
+/* Level frames (levels 0 to 4) shared by portraits and badges. */
 .deck-count-arrow:disabled > span,
 .deck-count-arrow:disabled:hover > span,
 .deck-count-arrow.needs-fill > span,
@@ -27120,6 +27282,7 @@ dialog:has(.lesson-done) {
   padding-top: 12px;
   border-top: 1px solid transparent;
 }
+/* Pack tear animation (the pack ripping open). */
 .run-end-final p {
   font-size: 14px;
   color: #ffd76e;
@@ -30409,6 +30572,7 @@ dialog.sandbox-relic-picker {
   padding: 7px 12px;
   font-size: 13px;
 }
+/* CPU deck list and details (list, sorts, pill, hero, facts, versus). */
 .cpu-split {
   display: grid;
   grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
@@ -31410,6 +31574,7 @@ button.draft-slot {
   font-weight: 700;
   font-size: 12px;
 }
+/* Hidden hands, pack star count, pack inspection, deck slots and difficulty level. */
 .hand .hand-hidden {
   pointer-events: none;
 }

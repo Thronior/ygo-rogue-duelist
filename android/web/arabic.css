@@ -1,5 +1,9 @@
-/* Arabic text presentation. The UI layout stays left-to-right like every other language; only the text
-   itself reads right-to-left. Anything that lays out the duel mat, hand, zones or toolbars is left alone. */
+/* Arabic text presentation, loaded by i18n.js (setDocumentLanguage) only when the player picks Arabic, and disabled
+   again for other languages. The UI layout stays left-to-right like every other language; only the text itself reads
+   right-to-left. Anything that lays out the duel mat, hand, zones or toolbars is left alone. */
+/* Fonts for Arabic. Each family is split by unicode-range into an Arabic-script file and a Latin file, so the
+   browser only downloads the file whose characters actually appear; font-display: swap shows the fallback font until
+   the file arrives instead of hiding the text. Noto Sans Arabic is the main UI font. */
 @font-face {
   font-family: "Noto Sans Arabic";
   src: url("assets/fonts/NotoSansArabic-Regular.woff2") format("woff2");
@@ -20,6 +24,8 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+/* Noto Naskh Arabic: the serif-style face used for the menu card titles and descriptions (see the .menu-card rule
+   below). */
 @font-face {
   font-family: "Noto Naskh Arabic";
   src: url("assets/fonts/NotoNaskhArabic-Regular.woff2") format("woff2");
@@ -41,6 +47,8 @@
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Arabic UI font for all text and form controls (buttons and inputs do not inherit the body font by default). Tahoma
+   and sans-serif are the fallbacks while the web font loads. */
 html[lang="ar"] body,
 html[lang="ar"] button,
 html[lang="ar"] input,
@@ -49,6 +57,7 @@ html[lang="ar"] textarea {
   font-family: "Noto Sans Arabic", Tahoma, sans-serif;
 }
 
+/* Main menu cards use the Naskh face. */
 html[lang="ar"] .menu-card h3,
 html[lang="ar"] .menu-card p {
   font-family: "Noto Naskh Arabic", Tahoma, sans-serif;
@@ -89,6 +98,7 @@ html[lang="ar"]
   unicode-bidi: plaintext;
 }
 
+/* The duel screen as a whole stays left-to-right so the board geometry never flips. */
 html[lang="ar"] .duel {
   direction: ltr;
 }
@@ -117,11 +127,13 @@ html[lang="ar"] .duel .phases {
   direction: ltr;
 }
 
+/* Zone labels are Arabic words but centred. */
 html[lang="ar"] .duel .zone-name {
   direction: rtl;
   text-align: center;
 }
 
+/* Card stats and badges (ATK/DEF numbers, level stars) read left-to-right even in Arabic. */
 html[lang="ar"] .duel .inspection .stats,
 html[lang="ar"] .duel .inspection .badges {
   direction: ltr;

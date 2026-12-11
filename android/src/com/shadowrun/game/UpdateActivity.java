@@ -17,14 +17,30 @@ import java.util.*;
 import java.util.concurrent.*;
 import javax.net.ssl.HttpsURLConnection;
 
+// The update window, a plain Activity with its layout built in code. MainActivity opens it (ShadowNative.openUpdate /
+// openUpdateIn, called from the game's update button; declared in AndroidManifest.xml, not exported, singleTop).
+// Android's installer also reopens it with the install result, which arrives in onNewIntent/onCreate with
+// EXTRA_STATUS. Flow: find the newest release (GitHub API, release manifest, or China mirrors) -> check it is newer
+// -> download the APK, or a smaller delta against the installed APK -> check package name, version, size, SHA-256 and
+// signing key -> install through PackageInstaller (needs the "install unknown apps" permission,
+// REQUEST_INSTALL_PACKAGES) -> Android replaces the app. Network and file work runs on the single worker thread; the
+// UI is only touched through ui().
 /** Download, verify and install only a newer, identically signed version of this app. */
 public final class UpdateActivity extends Activity {
+    // Where the newest release is described: GitHub's API (limited to 60 calls an hour per IP without a login) and
+    // the release-manifest.json asset (no such limit). latest() tries both, and the mirrors from
+    // UpdatePolicy.MIRRORS.
     private static final String API="https://api.github.com/repos/Thronior/ygo-rogue-duelist/releases/latest";
     private static final String MANIFEST="https://github.com/Thronior/ygo-rogue-duelist/releases/latest/download/release-manifest.json";
+    // The one background thread for network and file work (Android does not allow network use on the UI thread).
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    // Set when the window is destroyed; background steps check it (ensureOpen) and stop.
     private volatile boolean closed;
+    // The metadata request in progress, kept so onDestroy can cut it off.
     private volatile HttpsURLConnection connection;
+    // The update file in the cache folder: being downloaded, then verified and waiting to be installed.
     private volatile File apk;
+    // Downloader for the APK and the delta file.
     private final UpdateDownload download=new UpdateDownload();
     private TextView status;
     private TextView english;
@@ -35,9 +51,15 @@ public final class UpdateActivity extends Activity {
     private Button systemInstall;
     /** The APK went to Android's installer; it is kept until the update installs or the next update check clears it. */
     private volatile boolean handedToSystem;
+    // PackageInstaller session id of the install in progress; -1 means none yet.
     private volatile int sessionId=-1;
+    // True from the moment the install was handed to Android until Android answers; Back is blocked meanwhile
+    // (onBackPressed).
     private volatile boolean committed;
+    // True while Android's "install unknown apps" settings page, opened for the session install, is on screen.
     private boolean awaitingPermission;
+    // Version (without the leading v) and byte size of the update being installed, taken from the release's APK
+    // asset.
     private String version;
     private long expectedSize;
     /** Chinese players (Discord, 2026-11-21): Chinese text, errors repeated in English for reports, and GitHub mirrors first. */
@@ -51,6 +73,9 @@ public final class UpdateActivity extends Activity {
         UpdateError(String en,String zh){super(en);this.zh=zh;}
     }
 
+    // Builds the window in code: title, status line, an English line for Chinese error text, transfer size line,
+    // progress bar, Cancel button and the "Use the system installer" button (hidden until needed). Language comes
+    // from the game ("language" extra) or else the phone.
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         String language=getIntent().getStringExtra("language");if(language==null)language=Locale.getDefault().getLanguage();zh="zh".equals(language);
@@ -64,12 +89,20 @@ public final class UpdateActivity extends Activity {
         action=new Button(this);action.setText(say("Cancel","取消"));action.setOnClickListener(v->finish());panel.addView(action);
         systemInstall=new Button(this);systemInstall.setText(say("Use the system installer","使用系统安装程序"));systemInstall.setVisibility(View.GONE);systemInstall.setOnClickListener(v->openSystemInstaller());panel.addView(systemInstall);
         setContentView(panel);
+        // Android's installer reopened this window with a result (the process may have been recreated meanwhile):
+        // restore the pending download and show the result. Otherwise start a fresh update check.
         if(getIntent().hasExtra(PackageInstaller.EXTRA_STATUS)){restoreCandidate();handleResult(getIntent());}else begin();
     }
+    // Picks the English or Chinese text.
     private String say(String en,String zh){return this.zh?zh:en;}
+    // Runs task on the UI thread unless the window is already closing.
     private void ui(Runnable task){runOnUiThread(()->{if(!closed&&!isFinishing())task.run();});}
+    // Sets the status line from any thread.
     private void text(String en,String zh){String message=say(en,zh);ui(()->status.setText(message));}
+    // Throws when the window was closed or the thread interrupted, so long steps stop.
     private void ensureOpen() throws IOException {if(closed||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Update cancelled");}
+    // Opens an https address and follows up to 6 redirects by hand, checking every hop with UpdatePolicy.allowed.
+    // HTTP 403 or 429 means GitHub's rate limit (or a mirror's) and gets a friendly message.
     private HttpsURLConnection open(String address) throws IOException {
         URL url=new URL(address);
         for(int redirects=0;redirects<6;redirects++){
@@ -82,6 +115,7 @@ public final class UpdateActivity extends Activity {
         }
         throw new IOException("Too many download redirects.");
     }
+    // Downloads a small JSON document (at most 1 MB) and parses it.
     private JSONObject fetchJson(String address) throws Exception {
         HttpsURLConnection c=open(address);
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -125,6 +159,10 @@ public final class UpdateActivity extends Activity {
             catch(IOException error){ensureOpen();android.util.Log.i("GameUpdate","Mirror download failed ("+error.getMessage()+"); using GitHub.");progress.update(0);}
         download.download(url,file,size,hash,progress);
     }
+    // The whole update check on the worker thread: clear old downloads, get the latest release, stop if it is a
+    // draft/prerelease or not newer, find the APK asset and verify its details with UpdatePolicy.asset, make sure
+    // there is room for the file twice plus 32 MB (the download and the copy for the installer), download (delta
+    // first), then run the safety checks in mismatch() and offer the install.
     private void begin(){
         status.setText(say("Checking for an update…","正在检查更新…"));
         worker.execute(()->{
@@ -142,6 +180,8 @@ public final class UpdateActivity extends Activity {
                 if(getCacheDir().getUsableSpace()<expectedSize*2+32*1024*1024)throw new UpdateError("Not enough free space to update. Free some storage and try again.","存储空间不足，请清理空间后重试。");
                 apk=File.createTempFile("game-update-", ".apk",getCacheDir());
                 ui(()->progress.setIndeterminate(false));
+                // Try the small delta download first; digest.substring(7) drops the "sha256:" prefix to leave the hex
+                // hash. If it is not possible, download the full APK.
                 if(!tryDelta(assets,tag,digest.substring(7))){
                     fetch(url,apk,expectedSize,digest.substring(7),downloadProgress(expectedSize,say("Downloading Version "+version,"正在下载版本 "+version),true));
                 }
@@ -165,6 +205,9 @@ public final class UpdateActivity extends Activity {
             !sameSigners(installed,candidate)?new UpdateError("This copy of the game wasn’t installed from the official release, so Android can’t update it.\n\nTo keep your unlocks, use Settings › Link Devices first. Then uninstall this copy and install YGO-Rogue-Android.apk from the game’s GitHub release page.",
                 "这份游戏不是从官方发布版本安装的，因此安卓无法更新它。\n\n为保留解锁内容，请先使用 设置 › 连接设备。然后卸载这份游戏，再从游戏的 GitHub 发布页面安装 YGO-Rogue-Android.apk。"):null;
     }
+    // Progress callback for the bar and text. Updates only when the whole percent rises and at most about 5 times a
+    // second (200000000 ns), and shows MB/s after the first second while downloading. bytes == 0 restarts the clock
+    // after a retry.
     private UpdateDownload.Progress downloadProgress(long size,String label,boolean downloading){
         return new UpdateDownload.Progress(){
             private int previous=-1;
@@ -182,6 +225,10 @@ public final class UpdateActivity extends Activity {
             }
         };
     }
+    // Tries the delta (patch) update: only if the release offers any ygo-update-<hash>.delta.gz file. It hashes the
+    // installed APK, looks for the patch built from exactly that APK, downloads it (it must be well under the full
+    // size, see UpdatePolicy.deltaAsset) and rebuilds the new APK with UpdateDelta.apply. Returns false on any
+    // problem so the caller downloads the full APK instead.
     private boolean tryDelta(JSONArray assets,String tag,String targetHash) throws IOException {
         File patch=null;
         try{
@@ -206,10 +253,15 @@ public final class UpdateActivity extends Activity {
             text("Downloading the full update instead…","改为下载完整更新…");return false;
         }finally{if(patch!=null)patch.delete();}
     }
+    // True when both APKs are signed by exactly the same certificates; Android refuses to update an app with a
+    // different signature.
     private static boolean sameSigners(PackageInfo a,PackageInfo b){
         if(a.signingInfo==null||b.signingInfo==null)return false;
         return new HashSet<>(Arrays.asList(a.signingInfo.getApkContentsSigners())).equals(new HashSet<>(Arrays.asList(b.signingInfo.getApkContentsSigners())));
     }
+    // Installs the verified APK through a PackageInstaller session. Since Android 8 the app needs the "install
+    // unknown apps" permission (canRequestPackageInstalls); if it is missing, open that settings page and continue in
+    // onActivityResult (request code 1).
     private void requestInstall(){
         if(apk==null||!apk.isFile()){fail("The update file is no longer available. Please try again.","更新文件已不存在，请重试。");return;}
         if(!getPackageManager().canRequestPackageInstalls()){
@@ -224,6 +276,8 @@ public final class UpdateActivity extends Activity {
             try{
                 ensureOpen();PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(getPackageName());params.setSize(expectedSize);
+                // SDK_INT 31 is Android 12, which can update some apps without asking; ask for the confirmation
+                // prompt explicitly so the player always sees it.
                 if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
                 sessionId=installer.createSession(params);rememberCandidate();
                 try(PackageInstaller.Session session=installer.openSession(sessionId);InputStream in=new FileInputStream(apk);OutputStream out=session.openWrite("base.apk",0,expectedSize)){
@@ -231,10 +285,16 @@ public final class UpdateActivity extends Activity {
                     byte[] buf=new byte[65536];long copied=0;int n;while((n=in.read(buf))!=-1){ensureOpen();out.write(buf,0,n);copied+=n;staged.update(copied);}session.fsync(out);
                 }
                 ensureOpen();
+                // The installer reports back by starting this intent (it carries EXTRA_STATUS); the shadow-
+                // update:<session> data keeps each session's intent distinct.
                 Intent result=new Intent(this,UpdateActivity.class).setAction("com.shadowrun.game.UPDATE_RESULT").setData(Uri.parse("shadow-update:"+sessionId)).putExtra("language",zh?"zh":"en").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                // Android 12 (SDK_INT 31) requires PendingIntents to say whether they are mutable; this one must be
+                // mutable because the installer adds the result to it.
                 int flags=PendingIntent.FLAG_UPDATE_CURRENT;if(Build.VERSION.SDK_INT>=31)flags|=PendingIntent.FLAG_MUTABLE;
                 try(PackageInstaller.Session session=installer.openSession(sessionId)){
                     ActivityOptions options=ActivityOptions.makeBasic();
+                    // SDK_INT 34 is Android 14, which blocks background activity starts by default; allow the
+                    // installer's result to bring this window back.
                     if(Build.VERSION.SDK_INT>=34)options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
                     committed=true;
                     try{session.commit(PendingIntent.getActivity(this,sessionId,result,flags,options.toBundle()).getIntentSender());}catch(Exception error){committed=false;throw error;}
@@ -243,11 +303,16 @@ public final class UpdateActivity extends Activity {
             }catch(Exception error){if(sessionId>=0&&!committed)try{installer.abandonSession(sessionId);}catch(Exception ignored){}discardApk();fail(error);}
         });
     }
+    // Request codes: 1 = "install unknown apps" settings opened before a session install, 2 = Android's own installer
+    // (system installer path) closed, 3 = the same settings page opened before the system installer path.
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==2){systemInstallerReturned();return;}
         if(request==3){if(getPackageManager().canRequestPackageInstalls())openSystemInstaller();else{status.setText(say("Update paused. Android needs permission to install this update.","更新已暂停：安卓需要权限才能安装此更新。"));systemInstall.setVisibility(View.VISIBLE);systemInstall.setEnabled(true);}return;}
         if(request==1&&awaitingPermission){awaitingPermission=false;if(getPackageManager().canRequestPackageInstalls())requestInstall();else{status.setText(say("Update paused. Android needs permission to install this update.","更新已暂停：安卓需要权限才能安装此更新。"));action.setText(say("Allow Updates","允许更新"));action.setEnabled(true);action.setOnClickListener(v->requestInstall());}}}
+    // singleTop: when this window is already open, the installer's result arrives here.
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.hasExtra(PackageInstaller.EXTRA_STATUS))handleResult(intent);}
+    // Reacts to PackageInstaller's answer: asks to confirm (STATUS_PENDING_USER_ACTION opens Android's own prompt),
+    // reports success, or explains a failure and offers advice and, where it may help, the system installer button.
     private void handleResult(Intent intent){
         committed=true;
         int result=intent.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
@@ -333,14 +398,20 @@ public final class UpdateActivity extends Activity {
             default:return "更新失败。请检查网络连接后重试。";
         }
     }
+    // Shows an error: the exception's message is the English text, chinese() supplies the Chinese one.
     private void fail(Throwable error){
         String en=error==null?null:error.getMessage();
         fail(en==null?"Could not update. Check your connection and try again.":en,chinese(error));
     }
     /** Chinese players see the Chinese text with the English below it, so a screenshot in a report is readable either way. */
     private void fail(String en,String cn){committed=false;ui(()->{progress.setVisibility(View.GONE);systemInstall.setVisibility(View.GONE);status.setText(zh?cn:en);english.setText(zh?en:"");english.setVisibility(zh?View.VISIBLE:View.GONE);action.setEnabled(true);boolean retry=apk!=null&&apk.isFile();action.setText(retry?say("Retry Installation","重试安装"):say("Close","关闭"));action.setOnClickListener(v->{if(retry)requestInstall();else finish();});});}
+    // Preferences file "pending-game-update": the downloaded APK's file name, version, size and session, so a result
+    // that arrives after the process was recreated can still be matched. UpdateApkProvider and UpdateCleanupReceiver
+    // read it too.
     private SharedPreferences updateState(){return getSharedPreferences("pending-game-update",MODE_PRIVATE);}
+    // Saves which verified APK is waiting to be installed (see updateState).
     private void rememberCandidate(){if(apk!=null)updateState().edit().putString("file",apk.getName()).putString("version",version).putLong("size",expectedSize).putInt("session",sessionId).apply();}
+    // Reloads the saved candidate; ignored unless the file still exists with the saved size.
     private void restoreCandidate(){
         SharedPreferences saved=updateState();String name=saved.getString("file","");
         if(!name.matches("game-update-[A-Za-z0-9_-]+\\.apk"))return;
@@ -348,7 +419,11 @@ public final class UpdateActivity extends Activity {
         if(!file.isFile()||file.length()!=size)return;
         apk=file;expectedSize=size;version=saved.getString("version","");sessionId=saved.getInt("session",-1);
     }
+    // Deletes the downloaded file and forgets it.
     private void discardApk(){File file=apk;apk=null;if(file!=null)file.delete();updateState().edit().clear().apply();}
+    // While Android's install prompt is pending, Back only shows a reminder.
     @Override public void onBackPressed(){if(committed){Toast.makeText(this,say("Finish the Android installation prompt first.","请先完成安卓的安装提示。"),Toast.LENGTH_SHORT).show();return;}super.onBackPressed();}
+    // Stops everything: marks the window closed, cancels downloads and the metadata request, stops the worker and
+    // abandons an install session that was not committed.
     @Override protected void onDestroy(){closed=true;download.cancel();HttpsURLConnection c=connection;if(c!=null)c.disconnect();worker.shutdownNow();if(!committed&&sessionId>=0)try{getPackageManager().getPackageInstaller().abandonSession(sessionId);}catch(Exception ignored){}if(!committed&&!handedToSystem)discardApk();super.onDestroy();}
 }

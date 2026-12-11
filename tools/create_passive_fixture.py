@@ -1,3 +1,13 @@
+"""Writes temp/passive-fixture.lua, a Lua duel script that tests the run-wide passives.
+
+Run by hand when changing passives.py. The script builds a tiny EDOPro duel (a Blue-Eyes White Dragon, 40-card
+decks), applies every artifact plus the curses frailty, hunger, tax and mercy through passives.script(), then asserts
+the ATK/DEF bonus, damage reduction, standby recovery, end-phase curse and artifact burn. Feed the .lua file to the
+duel engine's test runner; a failed assert shows which passive misbehaved.
+
+Usage: python tools/create_passive_fixture.py   (no arguments; needs the temp/ folder)
+"""
+
 from pathlib import Path
 import sys
 

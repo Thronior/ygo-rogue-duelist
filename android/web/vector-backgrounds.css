@@ -1,4 +1,8 @@
-/* Static scene palettes double as the loading fallback and Simple Backgrounds. */
+/* Backgrounds behind game screens (title, menus, shop, duel, run results). Loaded by installVectorBackgrounds in
+   vector-backgrounds.js and by tools/background-export/renderer.js. The static scene palettes double as the loading
+   fallback before the video is ready and as the Simple Backgrounds look. */
+/* The stage is the full-size layer inside the background. This default gradient is the fallback scene colour; in
+   normal mode the exported background video plays on top of it. */
 .game-vector-background > .bg-stage {
   position: relative;
   width: 100%;
@@ -6,6 +10,10 @@
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 70%, #173846, #06121a 85%);
 }
+/* One gradient per scene id (data-scene is set by setVectorBackground in vector-backgrounds.js): hex = title screen,
+   rings = Ultimate Collector, crystals = character select, gold = reward screens and packs, jade = tutorial and
+   collection, embers = boss and CPU tournament screens. The duel-* ones are the duel scenes the player can choose,
+   vortex-victory and vortex-defeat the run end screens, shop the Simple Backgrounds shop. */
 .game-vector-background > .bg-stage[data-scene="hex"] {
   background: radial-gradient(ellipse at 50% 90%, #16414b, #06151d 85%);
 }
@@ -57,6 +65,9 @@
 .game-vector-background > .bg-stage[data-scene="shop"] {
   background: radial-gradient(ellipse at center, #29444b, #091923 90%);
 }
+/* The element that shows a background (a page, a dialog or the collector result): its own background is cleared, and
+   isolation makes it a stacking context so the background layer at z-index -1 sits above the host's own
+   background and below its contents. */
 .game-vector-host {
   isolation: isolate;
   background: transparent !important;
@@ -64,6 +75,8 @@
 .game-vector-host:not(dialog) {
   position: relative;
 }
+/* The background layer sits behind the host content (z-index -1), never takes clicks, and contain: strict keeps its
+   repainting from touching the rest of the page. */
 .game-vector-host > .game-vector-background {
   position: absolute;
   inset: 0;
@@ -73,6 +86,8 @@
   contain: strict;
   border-radius: inherit;
 }
+/* The exported background video covers the stage like a cover image (object-fit: cover); max-width and max-height are reset so
+   no inherited size limit shrinks it. */
 .game-vector-background .background-video {
   position: absolute;
   inset: 0;
@@ -86,6 +101,8 @@
   pointer-events: none;
   filter: none;
 }
+/* The title screen's particles and the Ultimate Collector result's aura and defeat particles are hidden: the
+   background scene replaces them. */
 .game-vector-host.title > .particle {
   display: none;
 }
@@ -106,10 +123,13 @@
   inset: 0;
   background: var(--active-field-art) center/cover no-repeat;
 }
+/* With a field spell active the stage becomes transparent and the video is blended (screen) over the field art. */
 .duel.has-field > .game-vector-background > .bg-stage {
   background: none;
   mix-blend-mode: screen;
 }
+/* On the duel screen the background is a normal layer at z-index 0 (not -1), and the board, card inspection and
+   portrait relics are lifted to z-index 1 above it. translateZ(0) puts the board on its own GPU layer. */
 .duel.game-vector-host > .game-vector-background {
   z-index: 0;
 }
@@ -122,6 +142,8 @@
 .duel.game-vector-host > .duel-main {
   transform: translateZ(0);
 }
+/* Simple Backgrounds (also switched on by Performance or Compatibility mode, class set on <html> in vector-
+   backgrounds.js): screens without a scene get one flat gradient and the duel drops its background images. */
 .simple-backgrounds .page:not(.game-vector-host) {
   background: radial-gradient(ellipse at center, #173846, #06121a 85%) !important;
 }

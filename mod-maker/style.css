@@ -1,3 +1,9 @@
+/* Mod Maker: the web editor that makes mod ZIPs for the game (index.html loads this one stylesheet). One dark theme
+   built from the variables in :root. Sections follow the page: header, sidebar, pages and forms, lists, code boxes,
+   asset fields, home, card studio, pictures and sounds, code page, checks, dialogs, block editor and narrow-screen
+   rules, then pickers and later additions (some selectors appear twice; the later rule adds to or overrides the
+   earlier one). The fonts below are the editor text face (Spectral) and the game's own card fonts, so the card
+   preview looks like the game. */
 @font-face {
   font-family: "Spectral SC";
   src: url(game/fonts/SpectralSC-SemiBold.ttf);
@@ -31,6 +37,9 @@
   font-weight: 100 900;
   font-style: italic;
 }
+/* Colour palette. --accent is the same pastel blue (#bcdff6) as the game UI; --danger, --warn and --ok are the
+   error, warning and success text colours. color-scheme: dark makes the browser draw scrollbars and form controls
+   dark. */
 :root {
   --bg:#0b1820;
   --panel:#11232d;
@@ -63,6 +72,7 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/* Buttons and form controls: dark panels; the keyboard focus ring (focus-visible) is a light-blue outline. */
 button {
   background: #183f50;
   border: 1px solid #537e8b;
@@ -117,6 +127,8 @@ textarea.code {
   tab-size: 2;
   white-space: pre;
 }
+/* Inline SVG icons (icons.js): outline style drawn with currentColor, so they take the text colour; flex: none stops
+   them shrinking. */
 .icon {
   width: 18px;
   height: 18px;
@@ -174,6 +186,7 @@ h3 {
   gap: 8px;
 }
 /* Header */
+/* Header bar: stays at the top while the page scrolls (z-index 20: above page content, under dialogs). */
 .top {
   display: flex;
   align-items: center;
@@ -191,6 +204,7 @@ h3 {
   color: var(--accent);
   white-space: nowrap;
 }
+/* Button in the header showing the mod's icon, name and version; opens the mod info. */
 .mod-chip {
   background: transparent;
   border-color: transparent;
@@ -238,6 +252,7 @@ h3 {
   white-space: nowrap;
   margin-left: 5px;
 }
+/* Auto-save indicator in the header (the mod is saved in the browser after every change). */
 .save-state {
   display: flex;
   align-items: center;
@@ -256,6 +271,7 @@ h3 {
 .save-state.error {
   color: var(--danger);
 }
+/* Progress text of "Test in game", shown next to its button. */
 .test-status {
   max-width: 30ch;
   overflow: hidden;
@@ -273,11 +289,14 @@ h3 {
   color: var(--danger);
 }
 /* Sidebar */
+/* Page grid: 236px sidebar and the page. The 50px in the sidebar and layout heights is about the height of the
+   sticky header, so the sidebar fills the rest of the window. */
 .layout {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
   min-height: calc(100vh - 50px);
 }
+/* The sidebar sticks below the header and scrolls on its own when the page list is long. */
 nav {
   border-right: 1px solid var(--line);
   padding: 10px 8px 30px;
@@ -330,6 +349,7 @@ nav {
 .nav-hit .icon {
   color: var(--accent2);
 }
+/* The page that is open. */
 .nav-page.active {
   background: #183f50;
   border-color: var(--line);
@@ -354,6 +374,7 @@ nav {
   color: var(--muted);
   font-size: 12px;
 }
+/* Counters and error badges next to sidebar entries. */
 .badge {
   border-radius: 10px;
   padding: 0 7px;
@@ -365,6 +386,8 @@ nav {
   color: var(--danger);
 }
 /* Pages */
+/* The page area: readable width (1040px) and 80px bottom padding so the last control is not stuck to the window
+   edge. */
 main {
   padding: 16px 22px 80px;
   max-width: 1040px;
@@ -425,6 +448,7 @@ main.wide {
   background: #1d4a35;
   color: var(--ok);
 }
+/* Notice box at the top of a page. */
 .banner {
   display: flex;
   align-items: center;
@@ -448,6 +472,7 @@ main.wide {
   font-size: 12px;
 }
 /* Forms: short fields side by side, long ones across */
+/* Field grids: fields sit side by side when there is room; .wide fields always take the whole row. */
 .form {
   display: grid;
   gap: 10px 14px;
@@ -496,6 +521,8 @@ h4.section .icon {
   padding-top: 0;
   margin-top: 0;
 }
+/* A list of items (cards, relics, decks...): a bordered group with a head row (title, search, add button) and one
+   collapsible item per entry. */
 fieldset.list {
   grid-column: 1/-1;
   border: 1px solid var(--line);
@@ -544,6 +571,8 @@ fieldset.list.group {
   width: 16px;
   height: 16px;
 }
+/* One collapsible entry of a list; its summary shows a title and tool buttons, and a triangle drawn by ::before
+   replaces the browser's own marker (hidden for WebKit with ::-webkit-details-marker). */
 details.item {
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -591,6 +620,7 @@ details.item[open] > summary {
   gap: 2px;
   margin-left: auto;
 }
+/* Flashes the accent outline for 1.2 s on an entry that was just added or jumped to. */
 details.item.flash {
   animation: flash 1.2s;
 }
@@ -602,6 +632,7 @@ details.item.flash {
     box-shadow: 0 0 0 2px transparent;
   }
 }
+/* Small picture shown in a list entry title (30px). */
 .thumb {
   width: 30px;
   height: 30px;
@@ -625,6 +656,7 @@ details.item.flash {
   max-width: 200px;
   padding: 3px 8px;
 }
+/* "Add ..." buttons: dashed outline, aligned to the left. */
 button.add {
   justify-self: start;
   background: transparent;
@@ -642,6 +674,7 @@ button.add .icon {
   font-size: 13px;
 }
 /* Code boxes */
+/* Collapsible box with a code editor (Lua, Python or JavaScript) inside a form; it spans the full width. */
 details.code-field {
   grid-column: 1/-1;
   border: 1px solid var(--line);
@@ -663,6 +696,7 @@ details.code-field > summary .icon {
 details.code-field[open] > summary {
   margin-bottom: 8px;
 }
+/* Code editor: a toolbar with the file path, then a monospaced text area and a footer for messages. */
 .code-editor {
   display: grid;
   gap: 0;
@@ -706,6 +740,7 @@ details.code-field[open] > summary {
   background: #0d1c24;
 }
 /* Pictures and sounds on a field */
+/* A field that holds a picture or sound: preview on the left, file name and buttons on the right. */
 .asset-field {
   display: flex;
   gap: 12px;
@@ -717,6 +752,8 @@ details.code-field[open] > summary {
   flex: 1;
   min-width: 0;
 }
+/* Square preview (96px) of a picture; empty ones are dashed; sounds get an audio player instead (at most 60vw wide
+   so it fits phones). */
 .asset-preview {
   width: 96px;
   height: 96px;
@@ -765,12 +802,14 @@ details.code-field[open] > summary {
 .asset-tools input[type="text"] {
   flex: 1 1 200px;
 }
+/* A file is being dragged over the field: dashed accent outline. */
 .field-asset.drop,
 .dropzone.drop {
   outline: 2px dashed var(--accent);
   outline-offset: 4px;
   border-radius: 9px;
 }
+/* Plain-text reading of the card effect built from blocks (what the card will say in the game). */
 .effect-preview {
   margin: 0 0 8px;
   padding: 10px 12px;
@@ -784,6 +823,7 @@ details.code-field[open] > summary {
   color: var(--muted);
   font-style: italic;
 }
+/* Joined toggle buttons (one active); .langs wraps them for the language list. */
 .segmented {
   display: inline-flex;
   border: 1px solid var(--line);
@@ -819,6 +859,7 @@ details.code-field[open] > summary {
   color: inherit;
   opacity: 0.75;
 }
+/* Boxed sub-section inside a form. */
 .panel {
   grid-column: 1/-1;
   border: 1px solid var(--line);
@@ -829,6 +870,7 @@ details.code-field[open] > summary {
   gap: 8px;
 }
 /* Home */
+/* Home page: mod summary card (icon, name, description). */
 .hero {
   display: flex;
   gap: 16px;
@@ -861,6 +903,7 @@ details.code-field[open] > summary {
 .hero p {
   margin: 4px 0 0;
 }
+/* Home page: result of the mod checks (ok, warning or error colour on the icon). */
 .status {
   display: flex;
   align-items: center;
@@ -884,6 +927,7 @@ details.code-field[open] > summary {
 .status.error > .icon {
   color: var(--danger);
 }
+/* Home page: one tile per page of the editor with a count and quick actions. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -934,6 +978,7 @@ details.code-field[open] > summary {
 .home-foot {
   margin-top: 18px;
 }
+/* Home page: offer to start from an example mod. */
 .example-base {
   display: flex;
   align-items: center;
@@ -951,6 +996,7 @@ details.code-field[open] > summary {
 .example-base small {
   color: var(--muted);
 }
+/* Home page: sideways-scrolling row of card previews; they lift 3px on hover. */
 .shelf {
   margin: 12px 0;
 }
@@ -989,6 +1035,10 @@ details.code-field[open] > summary {
   font-size: 7px;
 }
 /* Cards tab */
+/* Cards tab, three columns: the list of cards (250px), the editing form, and the live preview (290px). The list and
+   preview are sticky: top 62px is the header plus a small gap, and the list's max-height of 100vh minus 80px makes
+   it scroll on its own. The media queries below move the preview above the form (1180px) and stack everything
+   (760px). */
 .studio {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr) 290px;
@@ -1019,6 +1069,7 @@ details.code-field[open] > summary {
 .card-list-head .count {
   margin-left: auto;
 }
+/* One row of the card list: icon or art thumbnail, name and a small description. */
 .card-row {
   justify-content: flex-start;
   text-align: left;
@@ -1107,6 +1158,7 @@ details.code-field[open] > summary {
   border: 1px dashed var(--line);
   border-radius: 12px;
 }
+/* Translations of a card: one cell per language. */
 .tr-grid {
   display: grid;
   grid-template-columns: 44px minmax(120px, 1fr) 2fr;
@@ -1131,6 +1183,9 @@ details.code-field[open] > summary {
   gap: 4px;
 }
 /* The card preview (roughly a real card's look; the game draws the real one) */
+/* Card preview drawn in HTML: a real card is 59 by 86 mm, hence aspect-ratio 59/86; --f is the frame colour set by
+   the frame-* classes, and the box is a grid of name, stars, art, text and stats rows. The game draws the real card;
+   this is an approximation. */
 .card-face {
   --f:#b5653a;
   width: 270px;
@@ -1154,6 +1209,7 @@ details.code-field[open] > summary {
   position: relative;
   text-align: left;
 }
+/* Frame colours: normal monster tan, effect orange-brown, fusion purple, ritual blue, spell green, trap magenta. */
 .frame-normal {
   --f:#c39b62;
 }
@@ -1202,6 +1258,7 @@ details.code-field[open] > summary {
   flex: none;
   font-family: system-ui;
 }
+/* Attribute badge colours (one rule per attribute). */
 .attr-dark {
   background: #5b2a7a;
 }
@@ -1275,6 +1332,7 @@ details.code-field[open] > summary {
   font-weight: 800;
   font-size: 0.9em;
 }
+/* Effect text is clipped to 6 lines (-webkit-line-clamp works in Chrome and Safari). */
 .cf-desc {
   font-size: 0.85em;
   line-height: 1.25;
@@ -1299,6 +1357,7 @@ details.code-field[open] > summary {
   color: #000a;
 }
 /* Pictures & sounds page */
+/* Big dashed area where picture and sound files are dropped or clicked (Pictures & sounds page). */
 .dropzone {
   display: grid;
   justify-items: center;
@@ -1320,6 +1379,7 @@ details.code-field[open] > summary {
 .folder-title .icon {
   color: var(--accent2);
 }
+/* Grid of the mod's files; one that nothing refers to (.unused) has a dashed border. */
 .assets {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -1360,6 +1420,7 @@ details.code-field[open] > summary {
   word-break: break-all;
 }
 /* Code page */
+/* Code page: file list (230px) and the editor. */
 .code-page {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
@@ -1390,6 +1451,7 @@ details.code-field[open] > summary {
   grid-column: auto;
 }
 /* Checks */
+/* Check & export page: one row per problem or note, coloured by severity (error, warning, note, ok). */
 .checks {
   list-style: none;
   padding: 0;
@@ -1429,6 +1491,8 @@ details.code-field[open] > summary {
   color: var(--ok);
 }
 /* Questions and messages */
+/* Dialog layer: covers the whole window (z-index 100: above the header at 20 and the block editor at 50). Toasts
+   (110) show above dialogs. */
 .modal-back {
   position: fixed;
   inset: 0;
@@ -1476,6 +1540,7 @@ details.code-field[open] > summary {
   flex-wrap: wrap;
   margin-top: 6px;
 }
+/* Small messages pile up in the bottom-right corner; never wider than the window minus 32px. */
 #toasts {
   position: fixed;
   right: 16px;
@@ -1521,6 +1586,8 @@ details.code-field[open] > summary {
   }
 }
 /* Block editors (blocks-editor.js, Blockly) */
+/* Full-screen block editor (Blockly): covers the page (z-index 50) with a top bar, the Blockly workspace and a
+   preview line of what the blocks do. */
 .block-editor {
   position: fixed;
   inset: 0;
@@ -1561,6 +1628,8 @@ details.code-field[open] > summary {
 .block-preview.error {
   color: var(--danger);
 }
+/* Blockly puts its own light theme on the page when it starts; these rules recolour it to match the dark editor.
+   !important is needed because Blockly's styles are added later and would win otherwise. */
 .blocklySvg {
   background: #0e1f28;
 }
@@ -1582,6 +1651,7 @@ details.code-field[open] > summary {
   fill: #e8f3f7 !important;
 }
 /* Narrow screens */
+/* Medium screens: the card preview moves above the form. */
 @media (max-width: 1180px) {
   .studio {
     grid-template-columns: 220px minmax(0, 1fr);
@@ -1601,6 +1671,8 @@ details.code-field[open] > summary {
     grid-column: 2;
   }
 }
+/* Phones: the sidebar becomes a scrollable strip of page buttons above the page, columns stack, and sticky positions
+   are switched off. */
 @media (max-width: 760px) {
   .layout {
     grid-template-columns: 1fr;
@@ -1672,6 +1744,8 @@ details.code-field[open] > summary {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Dialog that picks one of the mod's or the game's pictures or sounds: a grid of thumbnails, at most 52vh high so it
+   scrolls inside the dialog. */
 .pick-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -1711,6 +1785,7 @@ details.code-field[open] > summary {
   max-height: 90vh;
   overflow: auto;
 }
+/* Wider dialog (720px) when it holds a picture grid (:has() works in current browsers). */
 .modal:has(.pick-grid) {
   width: min(720px, 100%);
 }
@@ -1737,6 +1812,8 @@ div.item {
   display: grid;
   gap: 6px;
 }
+/* Card preview drawn on a canvas by card-art.js, the same look as the game's card; 270px wide (150px on the home
+   shelf). */
 .card-canvas {
   width: 270px;
   max-width: 100%;
@@ -1752,6 +1829,7 @@ img.icon {
   object-fit: contain;
   stroke: none;
 }
+/* Pixel-art icons are scaled without smoothing. */
 img.icon.pixel {
   image-rendering: pixelated;
 }
@@ -1765,6 +1843,7 @@ img.icon.pixel {
   gap: 8px;
   margin-top: 6px;
 }
+/* Card picker tabs; shown only on narrow screens (see the max-width 900px rule). */
 .cp-tabs {
   display: none;
   gap: 6px;
@@ -1839,6 +1918,8 @@ img.icon.pixel {
   align-content: start;
   min-width: 0;
 }
+/* A card picture in the picker: 288/420 is the size of the game's card images; cards without a picture show a text
+   fallback. */
 .cp-face {
   padding: 0;
   border: 0;
@@ -1916,9 +1997,11 @@ img.icon.pixel {
   font-size: 13px;
   color: var(--muted);
 }
+/* Cards added by the mod itself get a dashed outline in the picker. */
 .cp-mod .cp-face {
   outline: 1px dashed var(--accent2);
 }
+/* Card picker on a narrow screen: one pane at a time, switched by the tabs. */
 @media (max-width: 900px) {
   .cp-tabs {
     display: flex;
@@ -2047,6 +2130,7 @@ select[multiple] {
 .modal:has(.card-picker) {
   width: min(980px, 100%);
 }
+/* Test duel window: the two sides (yours and the opponent's) side by side. */
 .td-sides {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -2132,6 +2216,8 @@ details.item.kind-curse {
   background: #1b4e47;
   color: #c2f6ea;
 }
+/* Read-only listing of the game's own code (Lua or Python) for a relic or card that the mod can edit; scrolls after
+   360px. */
 pre.game-code {
   max-height: 360px;
   overflow: auto;
@@ -2267,6 +2353,8 @@ button.add {
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 8px;
 }
+/* Starter decks as picture tiles; a tile marked .out (the deck is taken out of the game) is dimmed and red-bordered
+   with its name struck through. Pictures are 3/4 portrait. */
 .deck-tile {
   display: grid;
   gap: 4px;
@@ -2442,6 +2530,8 @@ button.add {
 .duelist-head button.small {
   padding: 2px 10px;
 }
+/* Grid of duelist portraits to pick from, at most 340px high with its own scroll; .on marks the chosen ones, and a
+   portrait that failed to load keeps its space (visibility hidden). */
 .duelist-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));

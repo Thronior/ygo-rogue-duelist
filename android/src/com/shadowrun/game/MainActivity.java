@@ -10,19 +10,31 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+// The app's main screen (the launcher activity in AndroidManifest.xml, started by Android when the player opens the
+// app): a full-screen WebView that runs the game. The game's web files are packed into the APK under assets/web and
+// shown at https://appassets.androidplatform.net/ (see shouldInterceptRequest). The page talks to Android only
+// through window.ShadowNative, which is the SaveStore class below (saving, exporting images and mods, vibration,
+// frame rate, orientation, the update window).
 /** Offline game container. Only bundled HTTPS-origin assets can access save storage. */
 public final class MainActivity extends Activity {
+    // The WebView that shows the game; set to null in onDestroy.
     private WebView web;
+    // Request codes for startActivityForResult (any unique numbers); onActivityResult tells the answers apart. 4102
+    // is used for both deck images and mod ZIPs (see pendingIsMod).
     private static final int SAVE_DECK_IMAGE = 4102;
+    // The file bytes (a PNG or a mod ZIP) waiting for the system "save as" window to answer; only one export can wait
+    // at a time.
     private byte[] pendingDeckImage;
     // What the save window was for: a deck image, or a mod ZIP from the Mod Manager (2026-12-01).
     private boolean pendingIsMod;
+    // Request code of the file picker opened for a web page file input (see onShowFileChooser).
     private static final int PICK_FILE = 4103;
     // The player's own mods folder (user, 2026-12-10: "allow players to choose in which directory their mods are
     // installed"): the system folder picker (ACTION_OPEN_DOCUMENT_TREE) grants lasting read access to that folder; its
     // tree URI is kept in the "mods-folder" preferences and the game's mod-folder.js lists and reads it through the same
     // bridge calls as the app's own Mods folder. The answer goes to globalThis.__modsFolderPicked.
     private static final int PICK_MODS_FOLDER = 4104;
+    // Preferences file "mods-folder"; its "tree" key holds the chosen mods folder's URI as text.
     private android.content.SharedPreferences modPrefs() { return getSharedPreferences("mods-folder",MODE_PRIVATE); }
     /** The chosen folder's tree URI while its read permission lasts, else null (the app's own folder is used). */
     private Uri modsTree() {
@@ -42,13 +54,22 @@ public final class MainActivity extends Activity {
         final String volume=id.substring(0,colon),rest=id.substring(colon+1);
         return ("primary".equals(volume)?"Internal storage":volume)+(rest.isEmpty()?"":"/"+rest);
     }
+    // Gives the folder picker's answer to the page: a JSON text, or null when cancelled or failed. Runs on the UI
+    // thread because evaluateJavascript needs it.
     private void modsFolderAnswer(String json) {
         runOnUiThread(() -> { if(web!=null)web.evaluateJavascript("globalThis.__modsFolderPicked&&globalThis.__modsFolderPicked("+json+")",null); });
     }
+    // The WebView's waiting file chooser callback. It must always be answered (with null if nothing was chosen), or
+    // the WebView ignores later file inputs.
     private ValueCallback<Uri[]> pendingFiles;
+    // Shows a short pop-up message (Toast) for the result of saving, copying or picking.
     private void exportNotice(String text) { runOnUiThread(() -> android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show()); }
+    // Answers from the system windows this activity opens: the mods folder picker, the file picker for web file
+    // inputs, and the "save as" window for deck images and mod ZIPs.
     @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
         super.onActivityResult(request,result,data);
+        // Mods folder chosen: keep read access to it across app restarts (takePersistableUriPermission), release the
+        // previously chosen folder, remember the new one and tell the page its readable name.
         if(request==PICK_MODS_FOLDER){
             if(result!=RESULT_OK || data==null || data.getData()==null){modsFolderAnswer("null");return;}
             final Uri tree=data.getData();
@@ -61,12 +82,15 @@ public final class MainActivity extends Activity {
             }catch(SecurityException | org.json.JSONException e){modsFolderAnswer("null");}
             return;
         }
+        // Hand the chosen file (or nothing) back to the page's file input.
         if(request==PICK_FILE){
             final ValueCallback<Uri[]> callback;
             synchronized(this){callback=pendingFiles;pendingFiles=null;}
             if(callback!=null)callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));
             return;
         }
+        // The "save as" window answered: write the waiting bytes to the chosen document. Done on a background thread
+        // so the game does not freeze; "wt" opens it for writing and truncates it.
         if(request!=SAVE_DECK_IMAGE)return;
         final byte[] bytes;final boolean mod;
         synchronized(this){bytes=pendingDeckImage;pendingDeckImage=null;mod=pendingIsMod;pendingIsMod=false;}
@@ -79,22 +103,38 @@ public final class MainActivity extends Activity {
             }catch(IOException | SecurityException e){exportNotice(mod?"Could not save the mod. Please try again.":"Could not save the image. Please try again.");}
         },"Deck-image-export").start();
     }
+    // Closing the screen: drop any waiting export, remove the bridge so nothing can call into a closed activity, and
+    // free the WebView.
     @Override protected void onDestroy(){synchronized(this){pendingDeckImage=null;}if(web!=null){web.removeJavascriptInterface("ShadowNative");web.stopLoading();web.destroy();web=null;}super.onDestroy();}
 
+    // Made-up https host the game loads from. No network request is made for it: shouldInterceptRequest below answers
+    // it from the APK's assets/web folder.
     private static final String HOST = "appassets.androidplatform.net";
     // Hosts a tapped link may open in an outside app: Discord invites and the Mod Maker (Mods window "Make a mod", 2026-12-09).
     private static final java.util.Set<String> OUTSIDE_LINKS = new java.util.HashSet<>(java.util.Arrays.asList("discord.gg", "mod-maker.ygo-rogue.pages.dev"));
+    // True only for exactly https://appassets.androidplatform.net (no user name or password, default port): the one
+    // address the WebView may show.
     private static boolean bundled(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) && uri.getUserInfo()==null && (uri.getPort()==-1 || uri.getPort()==443);
     }
+    // Builds the WebView, locks it down and loads the game.
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        // If an update was just installed, delete the leftover downloaded APK from the cache (some phone makers block
+        // the broadcast that normally does this).
         UpdateCleanupReceiver.clearInstalled(this);
+        // Full-screen immersive mode: hide the status and navigation bars (a swipe brings them back for a moment).
+        // setSystemUiVisibility is deprecated since Android 11 (SDK_INT 30) but still works on the Android 10+ phones
+        // this app supports (minSdkVersion 29 in AndroidManifest.xml).
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         web = new WebView(this); setContentView(web);
         // A controller's D-pad focusing the view before any touch made Android draw its grey focus highlight over the
         // whole game (Discord, 2026-11-15). The game draws its own controller cursor.
         web.setDefaultFocusHighlightEnabled(false);
+        // WebView settings. JavaScript and DOM storage (localStorage) are what the game needs; everything else that
+        // could widen the attack surface is switched off: file and content access, opening extra windows,
+        // geolocation, http content on the https page, third-party cookies and Chrome remote debugging. Safe Browsing
+        // stays on.
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false);
@@ -103,8 +143,12 @@ public final class MainActivity extends Activity {
         s.setGeolocationEnabled(false); s.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         WebView.setWebContentsDebuggingEnabled(false);
+        // Let the game start music and sound without a tap first (it manages audio itself, see
+        // suspendAudio/resumeAudio in onPause/onResume).
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // Exposes SaveStore to the page as window.ShadowNative: the page's only door to Android. Safe because the
+        // WebView never shows anything but the bundled game (see shouldOverrideUrlLoading).
         web.addJavascriptInterface(new SaveStore(), "ShadowNative");
         // File inputs (save import, recovery files) need the app to open the picker; a bare WebChromeClient ignores them.
         // Any file type is offered because browsers save .json downloads with assorted MIME types; the game checks the contents.
@@ -116,12 +160,21 @@ public final class MainActivity extends Activity {
                 catch(android.content.ActivityNotFoundException e){synchronized(MainActivity.this){pendingFiles=null;}callback.onReceiveValue(null);exportNotice("No file picker is available on this device.");return true;}
             }
         });
+        // Keeps the WebView on the bundled game: shouldOverrideUrlLoading decides what links may do and
+        // shouldInterceptRequest serves the game's files from the APK.
         web.setWebViewClient(new WebViewClient() {
+            // Called when the page navigates somewhere. Returning false lets the WebView load our own address; any
+            // other link is refused (true), except that a tapped link to a host in OUTSIDE_LINKS opens in the phone's
+            // browser or app.
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { if (r.isForMainFrame() && bundled(r.getUrl())) return false;
                 if (r.isForMainFrame() && "https".equals(r.getUrl().getScheme()) && OUTSIDE_LINKS.contains(r.getUrl().getHost())) {
                     try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, r.getUrl())); } catch (android.content.ActivityNotFoundException ignored) {}
                 }
                 return true; }
+            // Serves each game file from the APK (assets/web/<path>; "/" means index.html) with a Content-Type picked
+            // from the file extension. Requests to other https hosts return null so the WebView fetches them from the
+            // network as usual (online rooms, mod downloads). Any other request to this app (a ".." or backslash in
+            // the path, wrong scheme) gets a 404.
             @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {
                 Uri uri=r.getUrl(); String path=uri.getPath();
                 try {
@@ -130,20 +183,27 @@ public final class MainActivity extends Activity {
                     path=path.substring(1); if(path.isEmpty()) path="index.html";
                     String ext=path.substring(path.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
                     String mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                    // Android's extension table lacks these types or maps them differently, and the WebView rejects
+                    // ES modules and WebAssembly sent with the wrong type.
                     if(ext.equals("js") || ext.equals("mjs")) mime="text/javascript";
                     if(ext.equals("wasm")) mime="application/wasm";
                     if(ext.equals("m4a")) mime="audio/mp4";
                     if(ext.equals("json")) mime="application/json";
                     if(mime==null) mime="application/octet-stream";
                     Map<String,String> headers=new HashMap<>();
+                    // Safety headers on every file; HTML pages also forbid frames, plugins, <base> tags and form
+                    // posts.
                     headers.put("X-Content-Type-Options","nosniff");headers.put("Referrer-Policy","no-referrer");
                     if(ext.equals("html"))headers.put("Content-Security-Policy","frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",headers,getAssets().open("web/"+path));
                 } catch(IOException e) { return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0])); }
             }
         });
+        // Start the game.
         web.loadUrl("https://"+HOST+"/index.html");
     }
+    // Decodes base64 sent by the page into PNG bytes. Returns null when it is too long (over 16 million characters)
+    // or the first 4 bytes are not the PNG signature (137, 'P', 'N', 'G').
     private static byte[] png(String base64) {
         if(base64==null || base64.length()>16000000)return null;
         final byte[] bytes;
@@ -157,11 +217,17 @@ public final class MainActivity extends Activity {
         try{bytes=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);}catch(IllegalArgumentException e){return null;}
         return bytes.length<22 || bytes[0]!=80 || bytes[1]!=75 ? null : bytes;
     }
+    // The object the page sees as window.ShadowNative. Android runs each @JavascriptInterface method on a background
+    // thread, never the UI thread, so anything that touches windows or views goes through runOnUiThread.
     public final class SaveStore {
         // The mods folder (user, 2026-12-07; the game's mod-folder.js): Android/data/com.shadowrun.game/files/Mods,
         // reachable from a PC over USB and from file managers that open Android/data. The game lists it at start and
         // installs each new ZIP once. Same README as the Windows and Linux apps' ModsFolder.cs.
+        // Allowed mod file names: 1 to 120 characters without \ / : * ? " < > | or control characters, ending in .zip
+        // or .ygomod (not case sensitive). Used for listing and for reading, so the page cannot ask for any other
+        // file.
         private final java.util.regex.Pattern modName=java.util.regex.Pattern.compile("^[^\\\\/:*?\"<>|\\x00-\\x1f]{1,120}\\.(zip|ygomod)$",java.util.regex.Pattern.CASE_INSENSITIVE);
+        // Text of the README.txt written into the mods folder.
         private static final String MODS_README="Yu-Gi-Oh! Rogue Duelist - mods folder\n\n"
             +"Put mod ZIP files (.zip) in this folder. The game installs new and changed ones the next time it starts, and\n"
             +"they show in the Mods window (the Mods icon under the Discord icon on the main menu).\n\n"
@@ -176,6 +242,8 @@ public final class MainActivity extends Activity {
             +"here, or use \"Install a mod...\" in the Mods window to pick a ZIP on the phone.\n\n"
             +"Make mods without code with the Mod Maker: https://mod-maker.ygo-rogue.pages.dev\n"
             +"How mods work: https://github.com/Thronior/ygo-rogue-duelist/tree/mod-maker/docs/modding\n";
+        // The app's own mods folder: Mods inside the app's external files folder (internal storage if there is none).
+        // Created on demand; its README.txt is rewritten whenever it differs from MODS_README.
         private File modsFolder() {
             File base=getExternalFilesDir(null);
             if(base==null)base=getFilesDir();
@@ -205,6 +273,9 @@ public final class MainActivity extends Activity {
             Collections.sort(out,(a,b)->a[0].compareToIgnoreCase(b[0]));
             return out;
         }
+        // Called by mod-folder.js and mod-loader.js: the mod ZIPs in the active folder as JSON {path, custom (true
+        // for a chosen folder), files:[{name,size,modified}]}, at most 200. Uses the player's chosen folder if its
+        // permission is still valid, else the app's own one. Returns the text "null" on failure.
         @JavascriptInterface public String modsFolderList() {
             final Uri tree=modsTree();
             if(tree!=null){
@@ -232,6 +303,8 @@ public final class MainActivity extends Activity {
                 return new org.json.JSONObject().put("path",dir.getAbsolutePath()).put("files",files).toString();
             }catch(org.json.JSONException | SecurityException e){return "null";}
         }
+        // Called by mod-folder.js: the contents of one mod ZIP from the active folder as base64, or "" when the name
+        // is not allowed, the file is missing, unreadable or larger than 64 MB.
         @JavascriptInterface public String readModFile(String name) {
             if(name==null || !modName.matcher(name).matches())return "";
             final Uri tree=modsTree();
@@ -251,6 +324,7 @@ public final class MainActivity extends Activity {
                     return "";
                 }catch(IOException | RuntimeException e){return "";}
             }
+            // No chosen folder (or it is gone): read from the app's own mods folder.
             final File f=new File(modsFolder(),name);
             if(!f.isFile() || f.length()>64L*1024*1024)return "";
             try{return android.util.Base64.encodeToString(java.nio.file.Files.readAllBytes(f.toPath()),android.util.Base64.NO_WRAP);}
@@ -316,6 +390,10 @@ public final class MainActivity extends Activity {
             return true;
         }
 
+        // Called by save-deck-image.js and cloud-save-ui.js: opens the system "save as" window
+        // (ACTION_CREATE_DOCUMENT) for a PNG. The bytes wait in pendingDeckImage until onActivityResult writes them.
+        // Returns false when the data is not a PNG or another export is waiting. The file name is cleaned to safe
+        // characters and cut to 100.
         @JavascriptInterface public boolean saveDeckImage(String name,String base64) {
             final byte[] bytes=png(base64);
             if(bytes==null)return false;
@@ -331,6 +409,8 @@ public final class MainActivity extends Activity {
             return true;
         }
 
+        // Called by mod-manager.js to export a mod ZIP: the same flow as saveDeckImage (same waiting slot and request
+        // code, with pendingIsMod set and the type application/zip).
         @JavascriptInterface public boolean saveModFile(String name,String base64) {
             final byte[] bytes=zip(base64);
             if(bytes==null)return false;
@@ -347,6 +427,8 @@ public final class MainActivity extends Activity {
             return true;
         }
 
+        // Called by juice.js (buzz) when the vibration effect is on: one short buzz, limited to 1-200 ms. Needs the
+        // VIBRATE permission declared in AndroidManifest.xml.
         @JavascriptInterface public void vibrate(int ms) {
             android.os.Vibrator vibrator=getSystemService(android.os.Vibrator.class);
             if(vibrator!=null)vibrator.vibrate(android.os.VibrationEffect.createOneShot(Math.max(1,Math.min(ms,200)),android.os.VibrationEffect.DEFAULT_AMPLITUDE));
@@ -391,6 +473,8 @@ public final class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::finishAndRemoveTask);
         }
 
+        // Called by mobile.js from the update button: opens the update window (UpdateActivity), which picks its text
+        // language from the phone.
         @JavascriptInterface public void openUpdate() {
             runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, UpdateActivity.class)));
         }
@@ -401,10 +485,16 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, UpdateActivity.class).putExtra("language", code)));
         }
 
+        // The whole save is one JSON text (limited to 16 million characters) in campaign.json inside the app's
+        // private files folder. AtomicFile writes a new copy and swaps it in only when complete, so a crash during
+        // saving cannot damage the old save.
         private final AtomicFile file = new AtomicFile(new File(getFilesDir(), "campaign.json"));
+        // Called by mobile.js at start: the saved JSON text, or "{}" when there is no save yet.
         @JavascriptInterface public synchronized String load() {
             try { return new String(file.readFully(), StandardCharsets.UTF_8); } catch(IOException e) { return "{}"; }
         }
+        // Called by mobile.js to save. Returns false when the text is missing, too long or cannot be written; the
+        // page then shows its save-failed message.
         @JavascriptInterface public synchronized boolean store(String data) {
             if(data==null || data.length()>16000000) return false;
             FileOutputStream out=null;
@@ -412,7 +502,11 @@ public final class MainActivity extends Activity {
             catch(IOException e) { if(out!=null)file.failWrite(out); return false; }
         }
     }
+    // The phone's Back button or gesture is passed to the game (window.androidBack in mobile.js) instead of closing
+    // the app; the game decides what Back does.
     @Override public void onBackPressed() { web.evaluateJavascript("window.androidBack && window.androidBack()",null); }
+    // App goes to the background: stop the game's audio (suspendAudio in mobile.js) and pause the WebView.
     @Override protected void onPause() { web.evaluateJavascript("window.suspendAudio && window.suspendAudio()",null); web.onPause(); super.onPause(); }
+    // Back in the foreground: resume the WebView and the game's audio (resumeAudio in mobile.js).
     @Override protected void onResume() { super.onResume(); if(web!=null){web.onResume();web.evaluateJavascript("window.resumeAudio && window.resumeAudio()",null);} }
 }
