@@ -1,6 +1,6 @@
 // Mod format (docs/modding/DESIGN.md, 2026-12-01): the manifest, code detection and the one merge rule every mod JSON
 // file uses. Pure functions: the loader, the Mod Manager and tests share them.
-import {cleanOptions} from './mod-options.js';
+import {cleanOptions,cleanVariables} from './mod-options.js';
 export const FORMAT=1;
 const ID=/^[a-z0-9][a-z0-9_-]{1,39}$/;
 // Any of these is code that runs with the game's own rights, so the player is asked to trust the mod first.
@@ -17,6 +17,8 @@ export function checkManifest(m){
  for(const key of ['requires','loadAfter'])clean[key]=(Array.isArray(m[key])?m[key]:[]).filter(x=>ID.test(String(x))).slice(0,50);
  // Options the player sets in the Mod Manager (mod-options.js, 2026-12-09).
  const options=cleanOptions(m.options);if(options.length)clean.options=options;
+ // Variables (mod-options.js cleanVariables, Dec 11).
+ const variables=cleanVariables(m.variables);if(variables.length)clean.variables=variables;
  // Updates and patch notes (mod-updates.js, 2026-12-09): "updateUrl" is an https address of the mod's update file;
  // "changelog" is [{version, date, notes: [...]}].
  if(typeof m.updateUrl==='string'&&/^https:\/\/\S{3,500}$/.test(m.updateUrl.trim()))clean.updateUrl=m.updateUrl.trim();

@@ -7,6 +7,7 @@
 // Empty values are removed, so exported mods hold only what the maker set.
 import {project} from './store.js';
 import {icon} from './icons.js';
+import {groupRows,folderOf,syncFolders} from './folders.js';
 import {toast,ask} from './ui.js';
 import {assetURL,addAsset,removeAsset,extOf,isImage,isAudio,squareImage} from './assets.js';
 
@@ -17,6 +18,7 @@ const iconButton=(name,title,onclick,cls='')=>el('button',{type:'button',class:'
 
 let changed=()=>{};
 export function onChange(fn){changed=fn}
+export const markChanged=()=>changed();
 const clean=(obj,key,value)=>{if(value===''||value===undefined||value===null||(Array.isArray(value)&&!value.length))delete obj[key];else obj[key]=value;changed()};
 // [[value,label,group]]: a third value puts the option in an <optgroup> of that name (relics by kind).
 const optionEls=opts=>{const out=[],groups=new Map();for(const o of opts){const e=el('option',{value:String(o[0]),text:o[1]});if(!o[2]){out.push(e);continue}let g=groups.get(o[2]);if(!g){g=el('optgroup',{label:o[2]});groups.set(o[2],g);out.push(g)}g.append(e)}return out};
@@ -111,7 +113,7 @@ function listHead(spec,count,rows){
  const head=el('div',{class:'list-head'},spec.icon?icon(spec.icon):null,el('strong',{text:spec.label||spec.key}),el('span',{class:'count',text:count?String(count):''}));
  if(count>5){
   const q=el('input',{type:'search',class:'list-search',placeholder:'Find…','aria-label':'Find in '+(spec.label||spec.key)});q.value=queries.get(spec.label)||'';
-  const filter=()=>{const t=q.value.trim().toLowerCase();queries.set(spec.label,q.value);for(const r of rows())r.hidden=!!t&&!r.dataset.find.includes(t)};
+  const filter=()=>{const t=q.value.trim().toLowerCase();queries.set(spec.label,q.value);for(const r of rows())r.hidden=!!t&&!r.dataset.find.includes(t);const w=rows()[0]?.closest('.list');if(w)syncFolders(w)};
   q.oninput=filter;queueMicrotask(filter);head.append(q);
  }
  if(count>1)head.append(iconButton('down','Unfold all',()=>{for(const r of rows())r.open=true}),iconButton('up','Fold all',()=>{for(const r of rows())r.open=false}));
@@ -145,8 +147,12 @@ function list(spec,obj,rerender,hint){
   row.querySelectorAll('.item-tools button')[0].disabled=v===0;row.querySelectorAll('.item-tools button')[1].disabled=v===shown.length-1;
   row.dataset.find=title.toLowerCase();
   openRow(row,item,spec.open!==false&&shown.length<4);
-  row.append(form(spec.fields,item,rerender));wrap.append(row);rows.push(row);
+  row.append(form(spec.fields,item,rerender));rows.push(row);if(!spec.folders)wrap.append(row);
  });
+ // Folders (folders.js, spec.folders): the rows grouped under collapsible folder heads.
+ if(spec.folders)wrap.append(...groupRows(shown.map((i,v)=>[items[i],rows[v]]),{scope:spec.key+':'+(spec.label||''),addLabel:spec.addLabel,
+  onRename:(old,name)=>{for(const x of items)if(folderOf(x)===old)x.folder=name;changed();rerender()},
+  onAdd:name=>{obj[spec.key]=items;const item=typeof spec.make==='function'?spec.make():{};item.folder=name;items.push(item);reveal(item);changed();rerender()}}));
  if(!shown.length&&spec.empty)wrap.append(el('p',{class:'muted',text:spec.empty}));
  wrap.append(el('button',{type:'button',class:'add',onclick:()=>{obj[spec.key]=items;const item=typeof spec.make==='function'?spec.make():{};items.push(item);reveal(item);changed();rerender()}},icon('plus'),el('span',{text:spec.addLabel||'Add'})));
  return wrap;

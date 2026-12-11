@@ -11,6 +11,7 @@ import {gameURL} from './test-in-game.js';
 import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
 import {chainAskBox} from './chain-ask.js';
+import {groupRows,folderOf,folderField,syncFolders} from './folders.js';
 import {edoproButtons,fetchCardPicture,isRealCard,edoproPictureURL,officialScript} from './edopro.js';
 
 let selected=null;               // {kind: 'add', index} or {kind: 'change', id}
@@ -232,8 +233,9 @@ export function renderCards(main,rerender){
  main.append(studio);
 }
 
-export function addCard(rerender,from=null){
+export function addCard(rerender,from=null,folder=''){
  const data=cards(),card=from?structuredClone(from):{type:'Effect Monster',race:'Warrior',attribute:'DARK',level:4,atk:1500,defense:1000};
+ if(folder)card.folder=folder;
  card.id=nextCardId();if(from)card.name=(from.name||'Card')+' (copy)';
  (data.add??=[]).push(card);selected={kind:'add',index:data.add.length-1};changed();rerender();
  requestAnimationFrame(()=>document.querySelector('.studio-form input')?.focus());
@@ -247,7 +249,9 @@ function cardList(data,rerender){
   el('span',{class:'card-row-icon'+(art?' has-art':'')},art?el('img',{class:'card-row-art',src:art,alt:''}):null,cardIcon(card)),el('span',{class:'card-row-text'},el('strong',{text:title}),el('small',{text:sub})));b.dataset.find=(title+' '+sub).toLowerCase();items.push(b);return b};
  const list=el('div',{class:'card-list'},
   el('div',{class:'card-list-head'},icon('card'),el('strong',{text:'New cards'}),el('span',{class:'count',text:String(adds.length||'')})),
-  ...adds.map((c,i)=>row(c.name||'New card',`${c.id||'no ID'} · ${c.type||''}`,cardArtURL(c.id),{kind:'add',index:i},selected?.kind==='add'&&selected.index===i,c)),
+  // Folders (folders.js): new cards grouped by their "folder".
+  ...groupRows(adds.map((c,i)=>[c,row(c.name||'New card',`${c.id||'no ID'} · ${c.type||''}`,cardArtURL(c.id),{kind:'add',index:i},selected?.kind==='add'&&selected.index===i,c)]),
+   {scope:'cards',addLabel:'New card here',onRename:(old,name)=>{for(const c of adds)if(folderOf(c)===old)c.folder=name;changed();rerender()},onAdd:name=>addCard(rerender,null,name)}),
   el('button',{type:'button',class:'add',onclick:()=>addCard(rerender)},icon('plus'),el('span',{text:'New card'})),
   edoproButtons(rerender,()=>changed()),
   el('div',{class:'card-list-head'},icon('rule'),el('strong',{text:'Changed game cards'}),el('span',{class:'count',text:String(changes.length||'')})),
@@ -256,7 +260,7 @@ function cardList(data,rerender){
  const change=()=>{const id=cardId(pick.value);if(!id||!gameCard(id)){toast('Pick one of the game\'s cards from the list.',{level:'error'});return}(data.change??={})[id]??={};selected={kind:'change',id:String(id)};changed();rerender()};
  pick.onkeydown=e=>{if(e.key==='Enter')change()};
  list.append(el('div',{class:'row'},pick,el('button',{type:'button',title:'Change this game card',onclick:change},icon('plus'))));
- search.oninput=()=>{query.text=search.value;const t=search.value.trim().toLowerCase();for(const r of items)r.hidden=!!t&&!r.dataset.find.includes(t)};queueMicrotask(()=>search.oninput());
+ search.oninput=()=>{query.text=search.value;const t=search.value.trim().toLowerCase();for(const r of items)r.hidden=!!t&&!r.dataset.find.includes(t);syncFolders(list)};queueMicrotask(()=>search.oninput());
  return el('aside',{class:'studio-list'},search,list);
 }
 
@@ -506,6 +510,7 @@ function editNew(card,rerender){
     // Where the removed card is still used (packs, decks, materials...): the check before export names each one.
     const uses=card.id?cardUses(card.id):0;
     toast(`Removed ${card.name||'the card'}.`+(uses?` It is still used in ${uses} place${uses>1?'s':''} (packs, decks, materials...); Test & export lists them.`:''),{action:{label:'Undo',icon:'undo',run:()=>{data.add.splice(i,0,card);selected={kind:'add',index:i};changed();rerender()}}})}},icon('trash'),el('span',{text:'Remove'}))),
+  form([folderField(()=>cards().add||[],{hint:'Groups it in the card list. Type a new name to make a folder.'})],card,rerender),
   form(fields.basics,card,rerender),
   summonBox(card,rerender),
   effectBox(card,rerender),

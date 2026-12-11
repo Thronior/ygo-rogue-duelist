@@ -443,7 +443,9 @@ async function modStartup(){
   command,render:()=>render(),pendingChoices:()=>void offerGoldenCards(),curseName:key=>content.curses?.[key]?.[0],
   showCards:(title,ids)=>dialog(title,`<div class="cardgrid">${ids.map(id=>cardButton(id,`data-inspect="${id}"`)).join('')}</div>`),
   // Menu buttons that trade cards (mod-events.js pickTrade, user Dec 11): the run's cards to pick from.
-  run:()=>state.run,card,cardTile:(id,extra)=>cardButton(id,extra)});
+  run:()=>state.run,card,cardTile:(id,extra)=>cardButton(id,extra),
+  // Mod variables kept across runs (mod-options.js variableValue, Dec 11) live in the profile.
+  profile:()=>state.profile});
  if(screen==='title')render();
  await startCodeMods({toast,dialog,go,command,render:()=>render(),state:()=>state,content:()=>content,screen:()=>screen,showText:showAdminText,playSound:(path,gain=1)=>juice.effectSound(path,gain)});
  modEvents.emit('ready',{screen});

@@ -1013,7 +1013,7 @@ def _holds(rule, run, ctx, rng):
     if 'chance' in cond and rng.random() >= float(cond['chance']):
         return False
     # card, deck_card, coins, lp, deck_size, easy, counter, achievement, option (mod_events.holds, user 2026-12-09).
-    if cond.keys() & {'card', 'deck_card', 'coins', 'lp', 'deck_size', 'easy', 'counter', 'achievement', 'option'}:
+    if cond.keys() & {'card', 'deck_card', 'coins', 'lp', 'deck_size', 'easy', 'counter', 'achievement', 'option', 'var'}:
         import mod_events
         return mod_events.holds(cond, run, rule.get('mod'))
     return True
@@ -1070,7 +1070,7 @@ def run_started(run, rng=None):
             if key in content.ARTIFACTS and key not in run['artifacts']:
                 run['artifacts'].append(key)
         run['pool'].extend(int(c) for c in do.get('cards', []))
-        if do.keys() & {'relic', 'relic_choice', 'pack', 'curse', 'remove_relic', 'remove_card'}:
+        if do.keys() & {'relic', 'relic_choice', 'pack', 'curse', 'remove_relic', 'remove_card', 'random_cards', 'var'}:
             import mod_events
             mod_events.apply_rewards(run, do, rng, skip=('coins', 'heal', 'relics', 'cards'), mod=rule.get('mod', ''))
         _code(rule, run, {'when': 'run_start'})
@@ -1173,7 +1173,7 @@ def duel_ended(run, won, boss, duel_number, opponent, rng=None):
             if do.get('count'):
                 counts = run.setdefault('mod_counts', {})
                 counts[str(do['count'])] = counts.get(str(do['count']), 0) + 1
-            if do.keys() & {'relic', 'relics', 'relic_choice', 'cards', 'pack', 'curse', 'remove_relic', 'remove_card'}:
+            if do.keys() & {'relic', 'relics', 'relic_choice', 'cards', 'pack', 'curse', 'remove_relic', 'remove_card', 'random_cards', 'var'}:
                 import mod_events  # rewards (user 2026-12-09): a relic, cards, a pack, a curse for the next boss...
                 mod_events.apply_rewards(run, do, rng, skip=('coins', 'heal'), mod=rule.get('mod', ''))
             _code(rule, run, dict(ctx, when=when, won=won))

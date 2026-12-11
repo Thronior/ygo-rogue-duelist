@@ -6,6 +6,26 @@ export function eventsPlus(d){
  const {el}=d;
  const curseOptions=()=>[...(d.game().curses||[]).map(c=>[c.key,c.name]),...(d.project.files['curses.json']?.add||[]).filter(c=>c.key).map(c=>[c.key,`${c.name||c.key} (this mod)`])];
  const modOptions=()=>(d.project.files['mod.json']?.options||[]).filter(o=>o?.id);
+ // Variables (mod.json "variables"; 电狗 on Discord, Dec 11: "variables for the modmaker"): game android/web/mod-options.js.
+ const modVars=()=>(d.project.files['mod.json']?.variables||[]).filter(v=>v?.id);
+ const varPick=(value,empty)=>{const list=modVars(),s=el('select',{'aria-label':'Variable'},el('option',{value:'',text:list.length?empty:'No variables yet (Mod info page)'}),...list.map(v=>el('option',{value:v.id,text:`${v.label||v.id}${v.keep?' (kept)':''}`})));s.value=value||'';return s};
+ // "Only when": {"var": {"name", "min", "max"}}.
+ const varCondition={key:'var',label:'A variable is',type:'custom',render:obj=>{
+  const v=obj.var&&!Array.isArray(obj.var)&&typeof obj.var==='object'?obj.var:{};
+  const pick=varPick(v.name,'—'),min=el('input',{type:'number',placeholder:'at least',value:v.min??''}),max=el('input',{type:'number',placeholder:'at most',value:v.max??''});
+  const update=()=>{if(!pick.value){delete obj.var;d.changed();return}const c={name:pick.value};if(min.value!=='')c.min=Number(min.value);if(max.value!=='')c.max=Number(max.value);obj.var=c;d.changed()};
+  pick.onchange=min.oninput=max.oninput=update;
+  return el('div',{class:'field'},el('label',{text:'A variable is'}),el('div',{class:'row'},pick,min,max),el('small',{class:'hint',text:'Both numbers can stay empty for "any value"; the same number twice means exactly that.'}));
+ }};
+ // Actions: {"var": {"name", "add": n}} or {"var": {"name", "set": n}}.
+ const varAction={key:'var',label:'Change a variable',type:'custom',render:obj=>{
+  const v=obj.var&&!Array.isArray(obj.var)&&typeof obj.var==='object'?obj.var:{};
+  const pick=varPick(v.name,'—'),how=el('select',{'aria-label':'How'},el('option',{value:'add',text:'add (less than 0: take away)'}),el('option',{value:'set',text:'set to'}));how.value='set' in v?'set':'add';
+  const n=el('input',{type:'number',placeholder:'1',value:v.set??v.add??''});
+  const update=()=>{if(!pick.value){delete obj.var;d.changed();return}obj.var={name:pick.value,[how.value]:n.value===''?(how.value==='add'?1:0):Number(n.value)};d.changed()};
+  pick.onchange=how.onchange=n.oninput=update;
+  return el('div',{class:'field wide'},el('label',{text:'Change a variable'}),el('div',{class:'row'},pick,how,n),el('small',{class:'hint',text:'Texts show a variable with {var:its_id}, e.g. "You have {var:stars} stars". A text in the same action shows the new value.'}));
+ }};
  const curseChips=(key,label,hint)=>({key,label,type:'custom',render:o=>{
   const box=el('div',{class:'field wide'});
   const draw=()=>{
@@ -54,6 +74,7 @@ export function eventsPlus(d){
   counter,
   {key:'achievement',label:'Achievement done (ID)',type:'text',placeholder:'my_achievement',hint:'An achievement of this mod (its ID), or a game one like character:3.'},
   option,
+  varCondition,
  ];
 
  // ---- Moments ---------------------------------------------------------------------------------------------------------
@@ -73,6 +94,7 @@ export function eventsPlus(d){
   curseChips('curse','Curses for the next boss','Added to the next boss duel\'s curses.'),
   {key:'remove_relic',label:'Take away relics',type:'chips',options:d.relics,addLabel:'Add a relic…'},
   {key:'remove_card',label:'Take cards out of the card pool',type:'ids',list:'dl-cards',hint:'One copy each; a copy outside the deck first.'},
+  varAction,
  ];
  // Run rules (run.json "do"): the reward keys a moment takes.
  const ruleRewards=when=>when==='duel_start'||when==='run_won'||when==='run_lost'?[]:
@@ -113,7 +135,7 @@ export function eventsPlus(d){
   {key:'draw',label:'Draw cards',type:'number',min:0,max:5},
   {key:'blocks',label:'Relic "do" blocks (JSON)',type:'json',placeholder:'[{"k": "damage", "n": 300}]',hint:'The side above picks who gets them: your side or the opponent\'s.'},
  ];
- const actionTitle=a=>a.trade_cards?`Trade ${a.trade_cards.up_to?'up to ':''}${a.trade_cards.n||1} card${(a.trade_cards.n||1)==1?'':'s'}`:a.pay?`Costs ${a.pay} coins`:a.pay_lp?`Costs ${a.pay_lp} LP`:a.random_cards?'Random cards':a.relic_choice?'Pick a relic':a.relic?`Relic ${[].concat(a.relic).join(', ')}`:a.pack?`Open pack ${a.pack}`:a.cards?'Add cards':a.coins!=null?`Coins ${typeof a.coins==='object'?JSON.stringify(a.coins):a.coins}`:a.heal!=null?`Heal ${a.heal}`:a.curse?'Curse the next boss':a.remove_relic?'Take a relic':a.remove_card?'Take a card':a.lp!=null?`LP ${a.lp}`:a.atk!=null?`ATK ${a.atk}`:a.def!=null?`DEF ${a.def}`:a.draw?`Draw ${a.draw}`:a.blocks?'Blocks':null;
+ const actionTitle=a=>a.var?.name&&Object.keys(a).filter(k=>k!=='var').length===0?`${'set' in a.var?'Set':'Change'} ${a.var.name}${'set' in a.var?` to ${a.var.set}`:` by ${a.var.add}`}`:a.trade_cards?`Trade ${a.trade_cards.up_to?'up to ':''}${a.trade_cards.n||1} card${(a.trade_cards.n||1)==1?'':'s'}`:a.pay?`Costs ${a.pay} coins`:a.pay_lp?`Costs ${a.pay_lp} LP`:a.random_cards?'Random cards':a.relic_choice?'Pick a relic':a.relic?`Relic ${[].concat(a.relic).join(', ')}`:a.pack?`Open pack ${a.pack}`:a.cards?'Add cards':a.coins!=null?`Coins ${typeof a.coins==='object'?JSON.stringify(a.coins):a.coins}`:a.heal!=null?`Heal ${a.heal}`:a.curse?'Curse the next boss':a.remove_relic?'Take a relic':a.remove_card?'Take a card':a.lp!=null?`LP ${a.lp}`:a.atk!=null?`ATK ${a.atk}`:a.def!=null?`DEF ${a.def}`:a.draw?`Draw ${a.draw}`:a.blocks?'Blocks':null;
 
  // ---- Event fields ----------------------------------------------------------------------------------------------------
  const eventFields=[
@@ -131,6 +153,13 @@ export function eventsPlus(d){
 
  // ---- Mod options (Mod info) ------------------------------------------------------------------------------------------
  const optionFields=[
+  {type:'section',label:'Variables',icon:'odds'},
+  {key:'variables',label:'Variables',type:'list',itemLabel:'Variable',addLabel:'Add a variable',make:()=>({id:'stars',label:'Stars',start:0}),title:v=>`${v.label||v.id||'Variable'} · ${v.keep?'kept across runs':'this run'}${v.start?` · starts at ${v.start}`:''}`,
+   empty:'Numbers your mod keeps: change them with an action ("Change a variable"), check them in "Only when" ("A variable is") and show them in texts with {var:id}.',fields:[
+   {key:'id',label:'ID',type:'text',hint:'Lowercase letters, digits and _, starting with a letter. Texts show it with {var:id}.'},
+   {key:'label',label:'Name',type:'text'},
+   {key:'keep',label:'Kept across runs (on this device)',type:'bool',hint:'Off: every run starts it again.'},
+   {key:'start',label:'Starts at',type:'number'},{key:'min',label:'Lowest',type:'number'},{key:'max',label:'Highest',type:'number'}]},
   {type:'section',label:'Options players can set',icon:'rule'},
   {key:'options',label:'Options',type:'list',itemLabel:'Option',addLabel:'Add an option',make:()=>({id:'option',label:'My option',type:'bool',default:false}),title:o=>`${o.label||o.id||'Option'} · ${o.type||'bool'}`,fields:[
    {key:'id',label:'ID',type:'text',hint:'Lowercase letters, digits and _. Rules and events read it: Only when → A mod option is set.'},

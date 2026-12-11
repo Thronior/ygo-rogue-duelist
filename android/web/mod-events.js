@@ -8,7 +8,8 @@
 // remove_card asks the game's Python for it by reference ('mod-event', mod_events.reward), which reads it from the
 // mods' own data. In-duel events (turn_start, lp_below, card_played, monster_destroyed) are decided by the duel's Lua
 // (mod_events.duel_lua); its hint becomes a 'mod-event' duel cue and modDuelEvent shows the event's actions here.
-import {modFiles,modAssetURL,modMenuCodeURL,modIndex} from './mod-loader.js';
+import {modFiles,modAssetURL,modMenuCodeURL,modIndex,modVariables} from './mod-loader.js';
+import {variableValue} from './mod-options.js';
 import {registerModEmotes} from './duel-emotes.js';
 import {moreHolds,num} from './mod-conditions.js';
 
@@ -19,7 +20,11 @@ export const DUEL_ONS=['turn_start','lp_below','card_played','monster_destroyed'
 export const ONS=['title','screen','run_start','duel_start','duel_won','duel_lost','boss_won','shop','run_won','run_lost',...MOMENTS];
 export const REWARD_KEYS=['coins','heal','relic','relic_choice','cards','pack','curse','remove_relic','remove_card','random_cards',
  // costs (mod_events._pay): coins, LP, cards the player picks; coins_per_card pays for each card traded
- 'pay','pay_lp','trade_cards','coins_per_card'];
+ 'pay','pay_lp','trade_cards','coins_per_card',
+ // a mod variable (mod-options.js; mod_events.change_vars)
+ 'var'];
+// "{var:stars}" in a text shows the mod's variable (Dec 11).
+const fill=(text,mod)=>String(text??'').replace(/\{var:([a-z][a-z0-9_]{0,39})\}/g,(_,name)=>{const v=variableValue(modVariables(mod),game?.run?.(),game?.profile?.(),mod,name);return Number.isInteger(v)?String(v):String(Math.round(v*100)/100)});
 let game=null,events=[],duelEvents=new Map(),menus=new Map(),layout=[],last={screen:null,run:null,timeline:0,stage:null};
 
 // game: {toast, dialog, go, showText, playSound, showBubble, baseMenu, command, showCards, pendingChoices, state, screen}
@@ -138,6 +143,9 @@ async function reward(a,ref,i){
  if(got?.curses?.length)game.toast('The next boss duel gets: '+got.curses.map(CURSE_NAME).join(', '));
  if(got?.relic_choice)game.pendingChoices?.();
  if(got?.traded?.length&&!got?.cards?.length)game.toast(`Traded ${got.traded.length} card${got.traded.length===1?'':'s'}.`);
+ // A menu still open (a button with "close": false) shows the new values of its variables.
+ if(got?.vars&&ref.startsWith('menu:')){const id=ref.split(':').slice(1,-1).join(':');if(document.querySelector('#modal')?.open&&document.querySelector('#modal .mod-menu')?.dataset.menu===id)openModMenu(id)}
+ return got;
 }
 // The cards a "trade_cards" button takes ({n, up_to, from: [ids], kind, from_deck}; mod_events.trade_allowed checks the
 // same): the player picks them from the run's card pool. Resolves to their pool indexes, or null when closed.
@@ -166,11 +174,15 @@ function pickTrade(a){
  });
 }
 function act(a,mod,ref,i){
- if(ref&&REWARD_KEYS.some(k=>k in a))void reward(a,ref,i);
+ const asked=ref&&REWARD_KEYS.some(k=>k in a)?reward(a,ref,i):null;
  const seconds=Math.max(1,Math.min(15,Number(a.seconds)||4));
- if(a.text)game.showText(String(a.text).slice(0,140),seconds);
- if(a.toast)game.toast(String(a.toast).slice(0,200));
- if(a.bubble)game.showBubble(String(a.bubble).slice(0,80),a.side!=='opponent',seconds);
+ const words=()=>{
+  if(a.text)game.showText(fill(a.text,mod).slice(0,140),seconds);
+  if(a.toast)game.toast(fill(a.toast,mod).slice(0,200));
+  if(a.bubble)game.showBubble(fill(a.bubble,mod).slice(0,80),a.side!=='opponent',seconds);
+ };
+ // Texts in the same action as a variable change show the new value.
+ if(a.var&&asked)asked.then(words);else words();
  if(a.sound)game.playSound(asset(String(a.sound)),Number(a.volume)||1);
  if(a.image)showImage(asset(String(a.image)),seconds);
  if(a.menu)openModMenu(String(a.menu).includes(':')?String(a.menu):`${mod}:${a.menu}`);
@@ -186,8 +198,8 @@ function showImage(url,seconds){
 // items: {"text"}, {"title"}, {"image"}, {"button", "do": [actions]}
 export function openModMenu(id){
  const menu=menus.get(id);if(!menu){game.toast('This mod menu does not exist.');return false}
- const items=(menu.items||[]).map((item,i)=>item.title?`<h3>${esc(item.title)}</h3>`:item.text?`<p>${esc(item.text)}</p>`:item.image?`<img class="mod-menu-image" src="${esc(asset(item.image))}" alt="">`:item.button?`<button data-mod-menu="${esc(id)}" data-item="${i}">${esc(item.button)}</button>`:'').join('');
- game.dialog(String(menu.title||'Mod'),`<div class="mod-menu">${items}</div>`);
+ const items=(menu.items||[]).map((item,i)=>item.title?`<h3>${esc(fill(item.title,menu.mod))}</h3>`:item.text?`<p>${esc(fill(item.text,menu.mod))}</p>`:item.image?`<img class="mod-menu-image" src="${esc(asset(item.image))}" alt="">`:item.button?`<button data-mod-menu="${esc(id)}" data-item="${i}">${esc(fill(item.button,menu.mod))}</button>`:'').join('');
+ game.dialog(fill(menu.title||'Mod',menu.mod),`<div class="mod-menu" data-menu="${esc(id)}">${items}</div>`);
  if(menu.code)runMenuCode(id,menu);
  return true;
 }

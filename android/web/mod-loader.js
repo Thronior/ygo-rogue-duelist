@@ -196,6 +196,9 @@ export const modFiles=path=>state.mods.filter(m=>m.files.has(path)).map(mod=>{tr
 export const modsActive=()=>state.active;
 // The player's options of a loaded mod ({id: value}, defaults when unset; mod-options.js).
 export const modOptionValues=id=>{const m=state.mods.find(x=>x.id===id);return m?optionValues(m):{}};
+// A mod's variables (mod.json "variables", mod-options.js), by its id or its name.
+export const modVariables=id=>(state.mods.find(x=>x.id===id||x.manifest.name===id)?.manifest.variables)||[];
+export const modIdOf=id=>state.mods.find(x=>x.id===id||x.manifest.name===id)?.id||id;
 // A loaded mod's place in the load order (in-duel event hints carry it; mod-events-merge.js writes the same index).
 export const modIndex=id=>state.mods.findIndex(m=>m.id===id);
 // The Mod Maker's "Test in a duel" setup for this test (mod-test.js), or null.

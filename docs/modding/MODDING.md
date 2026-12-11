@@ -24,6 +24,10 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
     {"id": "style", "label": "Style", "type": "choice", "choices": ["calm", "wild"], "default": "calm"},
     {"id": "bonus", "label": "Bonus", "type": "number", "min": 0, "max": 50, "default": 10, "hint": "Coins per shop"}
   ],
+  "variables": [
+    {"id": "stars", "label": "Stars", "start": 0, "min": 0, "max": 10},
+    {"id": "gems", "label": "Gems", "keep": true}
+  ],
   "changelog": [{"version": "1.0.0", "date": "2026-12-09", "notes": ["First version."]}],
   "updateUrl": "https://github.com/you/my-mod"
 }
@@ -41,6 +45,13 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
   `max`), a `default` and an optional `hint`. Entries that break these rules are dropped. New values apply after a
   restart and are kept with the installed mod. Rules, events, boss rules and levels read them with the `option`
   condition (see Run rules). Online rooms pair only players who use the same values.
+- `variables` (up to 50): numbers the mod keeps. `id` is a lowercase letter, then lowercase letters, digits or `_`
+  (up to 40); `start` (default 0), `min` and `max` are optional. Without `"keep": true` each run has its own value
+  (a new run starts again); with it the value is kept on the device across runs. An action changes them with
+  `"var": {"name": "stars", "add": 1}` (less than 0 takes away) or `{"name": "stars", "set": 5}` (or a list of these),
+  in events, menu buttons and run rules; the `var` condition reads them; any event or menu text (title, text,
+  button, banner, message, bubble) shows one with `{var:stars}`. A text in the same action as the change shows the new
+  value, and an open menu redraws with the new values. Undeclared names are this run's, starting at 0.
 - `changelog` and `updateUrl`: see below.
 
 ### Patch notes and updates
@@ -84,6 +95,9 @@ Every JSON file a mod ships uses the same shape:
   elsewhere: archetypes, banlist, opponents' tiers...). `data/decks/index.json` maps deck names to files.
 
 ## Cards: cards/cards.json
+
+A new card or relic may have `"folder": "Dragons"`: the Mod Maker groups its Cards and Relics lists by it (collapsible,
+renamable folders); the game ignores it.
 
 ```json
 {
@@ -775,6 +789,8 @@ Example: `examples/rules-sample`.
   - `achievement`: an id; that achievement is done (your mod's id, or a game id such as `character:3`).
   - `option`: `{"id", "is"}` or `{"id", "min", "max"}` (with `"mod"` for another mod's option), or a list of these;
     the mod option has that value (see mod.json).
+  - `var`: `{"name", "is"}` or `{"name", "min", "max"}` (with `"mod"` for another mod's), or a list of these; the
+    mod's variable has that value (see mod.json `variables`).
 - Numbers take a value, a list, or `{"min": 1, "max": 3}`.
 - **do**, by when:
   - `run_start`: `lp`, `coins`, `relics` (relic keys to start with), `cards` (card IDs added to the card pool).
