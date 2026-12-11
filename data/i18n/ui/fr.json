@@ -6536,5 +6536,7 @@
  "Touch screens: hold a card in a duel to read it, let go to close it.": "Écrans tactiles : maintenez une carte en duel pour la lire, relâchez pour la fermer.",
  "Pick nothing?": "Ne rien choisir ?",
  "Pick nothing": "Ne rien choisir",
- "If you pick no cards, this relic's effect does nothing.": "Si vous ne choisissez aucune carte, l'effet de cette relique ne fait rien."
+ "If you pick no cards, this relic's effect does nothing.": "Si vous ne choisissez aucune carte, l'effet de cette relique ne fait rien.",
+ "{0} of {1} slots still empty. Tap one to choose a duelist.": "{0} places sur {1} encore vides. Touche-en une pour choisir un duelliste.",
+ "Don't show this again": "Ne plus afficher"
 }

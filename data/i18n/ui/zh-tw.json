@@ -6615,5 +6615,7 @@
  "Touch screens: hold a card in a duel to read it, let go to close it.": "觸控螢幕：決鬥時長按卡片即可查看，放開即關閉。",
  "Pick nothing?": "什麼都不選？",
  "Pick nothing": "什麼都不選",
- "If you pick no cards, this relic's effect does nothing.": "如果不選擇任何卡片，這個遺物的效果不會發生任何事。"
+ "If you pick no cards, this relic's effect does nothing.": "如果不選擇任何卡片，這個遺物的效果不會發生任何事。",
+ "{0} of {1} slots still empty. Tap one to choose a duelist.": "{1} 個空位中還有 {0} 個未填。點選空位以選擇決鬥者。",
+ "Don't show this again": "不再顯示"
 }

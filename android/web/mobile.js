@@ -4746,11 +4746,15 @@ function soundNotice(check){
   ?`<p>${esc('The Linux app plays sound through GStreamer. Install its "good" plugins and libav with your package manager, then restart the game:')}</p><pre class="sound-help">Ubuntu, Debian, Mint: gstreamer1.0-plugins-good gstreamer1.0-libav\nFedora: gstreamer1-plugins-good gstreamer1-plugin-libav\nArch, Manjaro: gst-plugins-good gst-libav\nopenSUSE: gstreamer-plugins-good gstreamer-plugins-libav</pre>`
   :`<p>${esc('Updating your browser, or trying another one, usually fixes this.')}</p>`}`);
 }
+// "Don't show this again" (cynoid, Discord Dec 11) hides it on this device: remembered in localStorage, best effort.
+const FIREFOX_NOTICE_OFF='ygo-firefox-notice-off';
+document.addEventListener('change',e=>{if(!e.target.matches('input[data-firefox-notice-off]'))return;try{if(e.target.checked)localStorage.setItem(FIREFOX_NOTICE_OFF,'1');else localStorage.removeItem(FIREFOX_NOTICE_OFF)}catch{}});
 function firefoxNotice(){
  if(window.ShadowNative||!compatibilityBrowser())return;
+ try{if(localStorage.getItem(FIREFOX_NOTICE_OFF))return}catch{}
  if(modal.open){modal.addEventListener('close',()=>setTimeout(firefoxNotice,300),{once:true});return}
  const on=compatibilityEnabled();
- dialog('Playing on Firefox',`<p>${esc(on?"Many of the game's effects flicker a lot in Firefox, so Compatibility Mode is on: blur, glow, 3D card turns and animated backgrounds are replaced with simpler versions.":"Compatibility Mode is off, so many of the game's effects may flicker a lot in Firefox.")}</p><p>${esc("For the full look and smoother animations, play in Chrome, Edge, Opera or Safari, or install the Android app.")}</p>${on?`<p class="muted">${esc("You can turn Compatibility Mode off in Settings › Display, but you may see flickering.")}</p>`:''}<div class="actions">${btn('OK','close')}</div>`);
+ dialog('Playing on Firefox',`<p>${esc(on?"Many of the game's effects flicker a lot in Firefox, so Compatibility Mode is on: blur, glow, 3D card turns and animated backgrounds are replaced with simpler versions.":"Compatibility Mode is off, so many of the game's effects may flicker a lot in Firefox.")}</p><p>${esc("For the full look and smoother animations, play in Chrome, Edge, Opera or Safari, or install the Android app.")}</p>${on?`<p class="muted">${esc("You can turn Compatibility Mode off in Settings › Display, but you may see flickering.")}</p>`:''}<label class="notice-hide" style="display:flex;align-items:center;gap:8px;margin:12px 0 0;cursor:pointer"><input type="checkbox" data-firefox-notice-off><span>${esc("Don't show this again")}</span></label><div class="actions">${btn('OK','close')}</div>`);
 }
 // The save as it is on this device, offered to cloud save. Turning cloud save on (or starting with it on) used to upload
 // nothing until the next duel ended, so typing your own code in Restore found no save (Knightbloo, Discord 2026-11-28).

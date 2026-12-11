@@ -5935,5 +5935,7 @@
  "Touch screens: hold a card in a duel to read it, let go to close it.": "الشاشات اللمسية: اضغط مطوّلًا على بطاقة أثناء المبارزة لقراءتها، وارفع إصبعك لإغلاقها.",
  "Pick nothing?": "عدم اختيار أي شيء؟",
  "Pick nothing": "عدم اختيار أي شيء",
- "If you pick no cards, this relic's effect does nothing.": "إذا لم تختر أي بطاقة، فلن يفعل تأثير هذا الأثر شيئًا."
+ "If you pick no cards, this relic's effect does nothing.": "إذا لم تختر أي بطاقة، فلن يفعل تأثير هذا الأثر شيئًا.",
+ "{0} of {1} slots still empty. Tap one to choose a duelist.": "لا تزال {0} من {1} خانات فارغة. انقر على خانة لاختيار مبارز.",
+ "Don't show this again": "عدم الإظهار مرة أخرى"
 }

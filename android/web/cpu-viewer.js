@@ -6,7 +6,7 @@ import {cpuMatchDecks,shuffleCPUMainDecks} from './cpu-deck-model.js';
 import {genreIcons,typeIcon} from './card-search.js';
 import {loadDuelResources} from './engine.js';
 import {MobileDuel,L} from './duel.js';
-import {newTournament,nextMatch,champion,filled,recordResult,fillRandom,tournamentMarkup,drawBracketLines} from './cpu-tournament.js';
+import {newTournament,nextMatch,champion,filled,nextEmptySlot,recordResult,fillRandom,tournamentMarkup,drawBracketLines} from './cpu-tournament.js';
 export {shuffleCPUDeck} from './cpu-deck-model.js';
 const PASSIVES='-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
 const freshSeed=previous=>{const value=globalThis.crypto?.getRandomValues?crypto.getRandomValues(new Uint32Array(1))[0]:Date.now()>>>0;return value===(previous>>>0)?(value+1)>>>0:value};
@@ -173,7 +173,7 @@ export class CPUViewer {
   if(!t)return;
   if(action==='t-slot'&&!t.started){t.picking=Number(button.dataset.slot);return this.showTournament()}
   if(action==='t-tab'){t.tab=button.dataset.tab;return this.showTournament()}
-  if(action==='t-pick'&&t.picking!=null){const id=Number(button.dataset.id),tier=Number(button.dataset.tier);if(this.content.cpuDecks[id]?.[tier])t.slots[t.picking]={id,tier};t.picking=null;return this.showTournament()}
+  if(action==='t-pick'&&t.picking!=null){const id=Number(button.dataset.id),tier=Number(button.dataset.tier);if(this.content.cpuDecks[id]?.[tier]){t.slots[t.picking]={id,tier};t.reveal=nextEmptySlot(t,t.picking)}t.picking=null;return this.showTournament()}
   if(action==='t-empty'&&t.picking!=null){t.slots[t.picking]=null;t.picking=null;return this.showTournament()}
   if(action==='t-cancel'){t.picking=null;return this.showTournament()}
   if(action==='t-random'&&!t.started){fillRandom(t,this.content,this.ids);return this.showTournament()}
@@ -192,6 +192,9 @@ export class CPUViewer {
   if(tree){drawBracketLines(tree,t);this.lineObserver=new ResizeObserver(()=>{if(tree.isConnected)drawBracketLines(tree,t)});this.lineObserver.observe(tree)}
   const bracket=this.root.querySelector('.t-bracket');if(bracket&&scroll){bracket.scrollLeft=scroll[0];bracket.scrollTop=scroll[1]}
   const pick=this.root.querySelector('.t-picker-grid');if(pick&&grid)pick.scrollTop=grid;
+  // After a duelist is picked, the bracket scrolls to the next empty slot if it is off screen (Araw, Discord Dec 11:
+  // on a phone the right half of a 16 or 32 bracket was never seen, so Start stayed greyed out).
+  if(t?.reveal!=null){const face=this.root.querySelector(`[data-cpu="t-slot"][data-slot="${t.reveal}"]`);t.reveal=null;face?.scrollIntoView?.({block:'nearest',inline:'nearest'})}
  }
  closeTournament(){if(this.tournament)this.tournament.picking=null;const saved=this.savedPick;this.savedPick=null;if(saved){this.characters=saved.characters;this.tiers=saved.tiers;this.ownDecks=saved.ownDecks;this.category=saved.category}return this.setup()}
  // A result: the winner moves on with an animation, and the last one opens the champion screen.

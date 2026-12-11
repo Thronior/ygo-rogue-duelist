@@ -33790,5 +33790,17 @@
   "en": "If you pick no cards, this relic's effect does nothing.",
   "kind": "exact",
   "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "{0} of {1} slots still empty. Tap one to choose a duelist.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Watch CPU duel tournament empty-slot count; Firefox notice \"Don't show this again\""
+ },
+ {
+  "group": "ui",
+  "en": "Don't show this again",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Watch CPU duel tournament empty-slot count; Firefox notice \"Don't show this again\""
  }
 ]

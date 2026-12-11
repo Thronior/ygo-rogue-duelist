@@ -28,6 +28,10 @@ export function nextMatch(t){
 }
 export function champion(t){const last=roundCount(t)-1,side=t.won[last+':0'];return side===0||side===1?roundEntries(t,last)[side]:null}
 export const filled=t=>t.slots.every(Boolean);
+// The first empty slot after `after`, going round (Araw, Discord Dec 11: on a phone the right half of a 16 or 32
+// bracket starts off screen, so slots filled by hand left some empty there and Start stayed greyed out).
+export function nextEmptySlot(t,after=-1){for(let i=1;i<=t.size;i++){const s=(after+i)%t.size;if(!t.slots[s])return s}return null}
+const emptyCount=t=>t.slots.filter(s=>!s).length;
 export function recordResult(t,key,side){if(side!==0&&side!==1)throw Error('A tournament duel needs a winner.');t.won[key]=side}
 export function roundName(t,r){const left=t.size>>r;return left===2?'Final':left===4?'Semifinals':left===8?'Quarterfinals':`Round of ${left}`}
 
@@ -83,7 +87,7 @@ export function tournamentMarkup(t,content,{busy='',advancing=false,intro=null}=
   winner?`<button type="button" data-cpu="t-celebrate">Champion</button><button type="button" class="primary" data-cpu="t-new">New tournament</button>`:
   `${advancing?'<button type="button" data-cpu="t-stay">Stay on the bracket</button>':''}<button type="button" data-cpu="t-skip" ${busy||intro?'disabled':''}>Skip duel</button><button type="button" class="primary" data-cpu="t-next" ${busy||intro?'disabled':''}>Watch next duel</button>`;
  const name=e=>content.characters[e.id]?.name||'CPU';
- const status=busy||(advancing&&!winner?'The next duel starts in a moment…':'')||t.note||(winner?`${name(winner)} wins the tournament!`:t.started?(next?`${roundName(t,next.r)}: ${name(next.a)} vs ${name(next.b)}`:''):filled(t)?'Every slot is filled.':'Tap a slot to choose a duelist.');
+ const status=busy||(advancing&&!winner?'The next duel starts in a moment…':'')||t.note||(winner?`${name(winner)} wins the tournament!`:t.started?(next?`${roundName(t,next.r)}: ${name(next.a)} vs ${name(next.b)}`:''):filled(t)?'Every slot is filled.':emptyCount(t)<t.size?`${emptyCount(t)} of ${t.size} slots still empty. Tap one to choose a duelist.`:'Tap a slot to choose a duelist.');
  return `<section class="page cpu-tournament"><header><button data-cpu="t-close">Back</button><h2>Tournament · ${t.size} duelists</h2>${t.started?'':'<button data-cpu="t-new">Change size</button>'}</header><p class="t-status${winner?' t-winner-text':''}" role="status">${esc(status)}</p><div class="t-actions">${actions}</div><div class="t-bracket t-size-${t.size}"><div class="t-tree"><svg class="t-lines" aria-hidden="true"></svg>${left}${center}${right}</div></div>${t.picking!=null?pickerMarkup(t,content):''}${intro?introMarkup(t,content,intro):''}${winner&&t.celebrate?championMarkup(t,content,winner):''}</section>`;
 }
 // Before each duel (user, Dec 10: "add an animation each time a duel starts"): the two portraits rush in, VS slams.

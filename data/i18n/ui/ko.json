@@ -6591,5 +6591,7 @@
  "Touch screens: hold a card in a duel to read it, let go to close it.": "터치스크린: 듀얼 중 카드를 길게 누르면 내용을 보고, 손을 떼면 닫힙니다.",
  "Pick nothing?": "아무것도 고르지 않을까요?",
  "Pick nothing": "아무것도 고르지 않기",
- "If you pick no cards, this relic's effect does nothing.": "카드를 고르지 않으면 이 유물의 효과는 아무 일도 일어나지 않습니다."
+ "If you pick no cards, this relic's effect does nothing.": "카드를 고르지 않으면 이 유물의 효과는 아무 일도 일어나지 않습니다.",
+ "{0} of {1} slots still empty. Tap one to choose a duelist.": "{1}자리 중 {0}자리가 아직 비어 있습니다. 자리를 눌러 듀얼리스트를 고르세요.",
+ "Don't show this again": "다시 보지 않기"
 }

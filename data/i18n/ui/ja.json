@@ -6589,5 +6589,7 @@
  "Touch screens: hold a card in a duel to read it, let go to close it.": "タッチ画面：デュエル中にカードを長押しすると内容を表示し、指を離すと閉じます。",
  "Pick nothing?": "何も選ばない？",
  "Pick nothing": "何も選ばない",
- "If you pick no cards, this relic's effect does nothing.": "カードを選ばない場合、このレリックの効果は何も起こりません。"
+ "If you pick no cards, this relic's effect does nothing.": "カードを選ばない場合、このレリックの効果は何も起こりません。",
+ "{0} of {1} slots still empty. Tap one to choose a duelist.": "{1}枠中{0}枠が空いています。枠をタップしてデュエリストを選択。",
+ "Don't show this again": "今後は表示しない"
 }
