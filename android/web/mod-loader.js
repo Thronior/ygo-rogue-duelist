@@ -96,8 +96,9 @@ async function activate(enabled){
  const ids=state.mods.map(m=>m.id+'@'+m.manifest.version+':'+m.hash+(m.manifest.options?.length?':'+JSON.stringify(optionValues(m)):'')).join('|');
  state.hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ids))),n=>n.toString(16).padStart(2,'0')).join('');
  for(const mod of state.mods)for(const [path,bytes] of mod.files){
-  // cards/art/<id> and the game's own path assets/cards/<id>.jpg both replace a card's picture.
-  const art=/^(?:cards\/art|assets\/cards)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
+  // cards/art/<id>, the game's own path assets/cards/<id>.jpg and EDOPro's pics/<id>.jpg all replace a card's picture
+  // (masterkast39 on Discord, Dec 11: a mod's cards showed as text, its art in an EDOPro-style pics folder).
+  const art=/^(?:cards\/art|assets\/cards|(?:cards\/)?pics)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
   if(art){const key=`assets/cards/${art[1]}.jpg`;state.assets.set(key,{data:bytes,type:mime(path)});state.cardArt.set(Number(art[1]),()=>state.assets.get(key));continue}
   if(ASSET.test(path))state.assets.set(path,{data:bytes,type:mime(path)});
   else if(/^ui\/.+\.css$/i.test(path))state.css.push({mod:mod.id,text:utf8(bytes)});

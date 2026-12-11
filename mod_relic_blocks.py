@@ -237,6 +237,9 @@ CATALOGUE = {
         'opponent_attack_position': dict(text='change all monsters your opponent controls to face-up Attack Position', params={}),
         'destroy_opponent_spell_traps': dict(text='destroy all Spells and Traps your opponent controls', params={}),
         'damage_both': dict(text='inflict {n} damage to each player', params={'n': N(1, 100000)}),
+        # Dennis on Discord, Dec 11: a relic that moves an opponent's attack to another monster you control, if you want.
+        # Only after "When your opponent's monster declares an attack" (REDIRECT_WHEN).
+        'redirect_attack': dict(text='you can change the attack target to another {monster} monster you control', params={'monster': 'monster'}),
         # The summoned monster: of a summon procedure, or of a "When ... is Summoned" moment.
         'it_unaffected': dict(text="it is unaffected by other card effects until the end of your opponent's next turn", params={}),
         'it_gain_atk': dict(text='it gains {n} ATK', params={'n': N(1, 10000)}),
@@ -526,6 +529,13 @@ def _action(block, me, op):
                 f'if #g>0 then Duel.ChangePosition(g,POS_FACEUP_ATTACK) end')
     if k == 'destroy_opponent_spell_traps':
         return f'local g=Duel.GetFieldGroup({op},LOCATION_SZONE,0) if #g>0 then Duel.Destroy(g,REASON_EFFECT) end'
+    if k == 'redirect_attack':
+        # The player picks one of their other monsters the attacker can attack, or none (min 0) to keep the target.
+        return (f'local a,d=Duel.GetAttacker(),Duel.GetAttackTarget() '
+                f'if a and a:IsControler({op}) and a:IsRelateToBattle() and not a:IsStatus(STATUS_ATTACK_CANCELED) then '
+                f'Duel.Hint(HINT_SELECTMSG,{me},HINTMSG_ATTACKTARGET) '
+                f'local g=Duel.SelectMatchingCard({me},function(c) return c~=d and {flt} and c:IsCanBeBattleTarget(a) end,{me},LOCATION_MZONE,0,0,1,nil) '
+                f'if #g>0 then Duel.ChangeAttackTarget(g:GetFirst()) end end')
     if k == 'damage_both':
         return f'Duel.Damage({me},{n},REASON_EFFECT,true) Duel.Damage({op},{n},REASON_EFFECT,true) Duel.RDComplete()'
     if k in IT_ACTIONS:
@@ -620,6 +630,8 @@ def check(effects):
         ifs = {b['k'] for b in e.get('if', [])}
         if ifs & COSTS and k not in PROCEDURES:
             raise ValueError('costs ("send ... to the GY", "pay ... LP"...) only go with "You can Special Summon"')
+        if 'redirect_attack' in acts and not (k == 'attack_declared' and e['when'].get('side') == 'opponent'):
+            raise ValueError('"change the attack target" needs the moment "When your opponent\'s monster declares an attack"')
         if acts & IT_ACTIONS and k not in SUMMON_WHENS:
             raise ValueError('"it" blocks need a moment with a summoned monster ("You can Special Summon", "When ... is Summoned")')
         if k in PROCEDURES:

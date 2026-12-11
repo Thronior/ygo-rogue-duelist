@@ -400,18 +400,28 @@ def install(g):
   if level>=4:r['lp']=4000
   relic='none' if level==-1 else char['starting_relic']
   cursed=cursed_relics.approved()
-  if relic=='random':relic=archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and k not in relic_fusions.KEYS and (k!='absolute_random' or random_cards.allowed(r))],1,r,rng)[0]
-  elif relic=='random_archetype':relic=archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and ART_INFO.get(k,{}).get('effect')=='archetype_stock'],1,r,rng)[0]
-  elif relic=='random_pack_archetype':relic=rng.choice(pack_relics) if pack_relics else 'none'
+  def roll(relic,owned=()):
+   if relic=='random':return archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and k not in relic_fusions.KEYS and k not in owned and (k!='absolute_random' or random_cards.allowed(r))],1,r,rng)[0]
+   if relic=='random_archetype':return archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and k not in owned and ART_INFO.get(k,{}).get('effect')=='archetype_stock'],1,r,rng)[0]
+   if relic=='random_pack_archetype':
+    left=[k for k in pack_relics if k not in owned]
+    return rng.choice(left) if left else 'none'
+   return relic
+  relic=roll(relic)
   if relic in (None,'none'):r['artifacts']=[];r['starting_relic']='none'
-  else:
-   r['artifacts']=[relic];r['starting_relic']=relic
+  else:r['artifacts']=[relic];r['starting_relic']=relic
+  # More starting relics from mods (Dennis on Discord, Dec 11; user: "fair point will do"): each rolls like the starting
+  # relic, never twice the same. LVL -1 starts with none of them.
+  for extra in ([] if level==-1 else char.get('more_starting_relics') or []):
+   extra=roll(extra,r['artifacts'])
+   if extra not in (None,'none') and extra not in r['artifacts']:r['artifacts'].append(extra)
+  for relic in r['artifacts']:
    if relic=='ankh':r['lp']+=2000
    if relic in ('weighted_coins','weighted_dice'):
     import choice_relics
     choice_relics.queue_weight_pick(r,relic)
   ensure_bounty(r,rng)
-  if relic=='final_hour':r['pool'].append(g.BY_NAME['Final Countdown']['id'])
+  if 'final_hour' in r['artifacts']:r['pool'].append(g.BY_NAME['Final Countdown']['id'])
   # Run rules from mods (mod_hooks.py run.json run_start): LP, coins, relics, cards.
   import mod_hooks
   # A mod mode's starting LP, coins, relics and cards, before mods' run_start rules (which may read {"mode": ...}).

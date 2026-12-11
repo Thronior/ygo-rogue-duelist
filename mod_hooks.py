@@ -116,7 +116,7 @@ CHARACTER_KEYS = {}
 roster_order = None
 SPECIAL_RELICS = ('random', 'random_archetype', 'random_pack_archetype', 'none')
 NOT_STORED = ('key', 'unlock', 'playable', 'loadouts', 'hide_loadouts')
-LOADOUT_FIELDS = ('name', 'cards', 'starting_relic', 'supporting_packs', 'starting_packs', 'background_card')
+LOADOUT_FIELDS = ('name', 'cards', 'starting_relic', 'more_starting_relics', 'supporting_packs', 'starting_packs', 'background_card')
 
 
 def _character_ref(content, ref):
@@ -146,6 +146,24 @@ def _check_relic(content, relic, where):
         raise ValueError(f'{where} starts with the relic "{relic}", which does not exist')
 
 
+def _starting_relics(content, row, where):
+    """More than one starting relic (Dennis on Discord, Dec 11; user: "fair point will do"): "more_starting_relics" is a
+    list of relics the run also starts with, and "starting_relic" may be a list too (its first is the starting relic).
+    campaign_expansion.start gives them; random ones roll like the starting relic."""
+    if isinstance(row.get('starting_relic'), list):
+        relics = [str(r) for r in row['starting_relic']]
+        row['starting_relic'] = relics[0] if relics else 'none'
+        row['more_starting_relics'] = relics[1:] + list(row.get('more_starting_relics') or [])
+    if 'more_starting_relics' in row:
+        if not isinstance(row['more_starting_relics'], list):
+            raise ValueError(f'{where}: "more_starting_relics" must be a list of relics')
+        row['more_starting_relics'] = [str(r) for r in row['more_starting_relics'] if r and r != 'none']
+        for relic in row['more_starting_relics']:
+            _check_relic(content, relic, where)
+    if 'starting_relic' in row:
+        _check_relic(content, row['starting_relic'], where)
+
+
 def _add_character(content, raw):
     key = str(raw.get('key') or '')
     if not key or key in CHARACTER_KEYS:
@@ -168,7 +186,7 @@ def _add_character(content, raw):
     c['mod_key'] = key
     c['starting_packs'] = _own_pack(c['starting_packs'], pack)
     _check_packs(content, [c['pack'], *c['starting_packs']], c['name'])
-    _check_relic(content, c['starting_relic'], c['name'])
+    _starting_relics(content, c, c['name'])
     content.normalize_pack_references(c)
     cid = len(content.CHARACTERS)
     content.CHARACTERS.append(c)
@@ -219,8 +237,7 @@ def _add_loadouts(content, cid, rows):
         if len(row['starting_packs']) < 4:
             row['starting_packs'] = (row['starting_packs'] + [c['pack']] * 4)[:4]
         _check_packs(content, row['starting_packs'], f'{c["name"]}\'s loadout {row["name"]}')
-        if 'starting_relic' in row:
-            _check_relic(content, row['starting_relic'], f'{c["name"]}\'s loadout {row["name"]}')
+        _starting_relics(content, row, f'{c["name"]}\'s loadout {row["name"]}')
         content.normalize_pack_references(row)
         extra.append(row)
 
@@ -276,8 +293,7 @@ def _change_loadout(content, c, variant, row):
     if 'starting_packs' in row:
         row['starting_packs'] = _own_pack(row['starting_packs'], c['pack'])
         _check_packs(content, row['starting_packs'], where)
-    if 'starting_relic' in row:
-        _check_relic(content, row['starting_relic'], where)
+    _starting_relics(content, row, where)
     target.update(row)
     content.normalize_pack_references(target)
 
@@ -318,8 +334,7 @@ def apply_characters(content):
                     fields['starting_packs'] = _own_pack(fields['starting_packs'], fields.get('pack', c['pack']))
                 if 'starting_packs' in fields or 'pack' in fields:
                     _check_packs(content, [fields.get('pack', c['pack']), *fields.get('starting_packs', [])], c['name'])
-                if 'starting_relic' in fields:
-                    _check_relic(content, fields['starting_relic'], c['name'])
+                _starting_relics(content, fields, c['name'])
                 if 'cards' in fields:
                     _check_cards(fields['cards'], c['name'])
                 # A new character pack (user, 2026-12-09: "edit character packs of existing characters and loadouts")

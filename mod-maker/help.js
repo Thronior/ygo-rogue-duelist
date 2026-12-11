@@ -76,6 +76,7 @@ export const GLOSSARY={
 // A label that means different things on different pages has {page id: text} ("*": every other page; none: no help).
 export const helpFor=(label,page)=>{const h=FIELD_HELP[label];return h&&typeof h==='object'?h[page]??h['*']??'':h||''};
 export const FIELD_HELP={
+ 'More starting relics':'Relics the run starts with besides the starting relic. Each one is a different relic, also when random. Challenge LVL -1 starts with none.',
  'Archetypes':'The name already counts: "Red-Eyes Inferno Dragon" is a "Red-Eyes" card. Pick an archetype only when the name does not say it. "New archetype…" makes one of this mod\'s own (Shadow Knight): every card whose name holds it joins it.',
  'Not in the archetypes its name says':'For a card whose name only happens to hold an archetype\'s name: it is then only in the archetypes picked above.',
  'Slots (instead: what each part of the pack draws)':'Exact parts of every pack. "6 commons, 2 rares and 1 Super Rare" is three slots: 6 cards from the common cards; 2 from the rare cards with Rare odds 1; 1 from the rare cards with Super Rare odds 1.',
@@ -186,6 +187,7 @@ export const WHEN_HELP={
 // ---- Search: features found by what they do -------------------------------------------------------------------------
 // [words, page, label to jump to]. Fields of the page forms are found by their labels too (app.js indexes them).
 export const SEARCH_EXTRA=[
+ ['search by name emergency call add from deck to hand named card','cards','Archetypes'],
  ['archetype archetypes set code new archetype family name','cards','Archetypes'],
  ['cpu ai hints priority targets combos how the cpu plays','decks','Deck builder'],
  ['pack slots rarity commons rares super rare ultra how many cards in a pack','packs','Slots (instead: what each part of the pack draws)'],

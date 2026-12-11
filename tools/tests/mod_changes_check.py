@@ -15,4 +15,12 @@ run = dict(artifacts=['seal', 'mage', 'urn'], challenge_level=0, curses=[], roun
 out['script'] = passives.script(run)
 out['deck'] = content.opponent_record(0, 0)['main']  # Yami Yugi, Tier 1: the mod's deck
 out['other'] = content.opponent_record(3, 0)['main']  # Yami Yugi, Tier 2: still the game's
+# More starting relics: the main loadout starts with Dragon, Ankh and a random relic (campaign_expansion new_run).
+import random, character_variants  # noqa: E402
+out['more'] = yugi.get('more_starting_relics')
+out['alternate']['more_starting_relics'] = character_variants.own_more(yugi, yugi['alternate'])
+started = g.new_run(0, random.Random(3), 0, 0)
+out['run'] = {k: started[k] for k in ('artifacts', 'starting_relic', 'lp')}
+yugi['more_starting_relics'], yugi['starting_relic'] = [], 'dragon'
+out['plainLp'] = g.new_run(0, random.Random(3), 0, 0)['lp']
 print(json.dumps(out))

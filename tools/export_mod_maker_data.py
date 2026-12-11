@@ -338,7 +338,9 @@ MOD_PARAMS = {('acts', 'stat_mod_all'): {'duration': list(randomizer.STAT_DURATI
               # What "destroy all cards on the field, except ..." keeps (randomizer.lua real_sel); all empty: all other cards
               # (Puddin' on Discord, Dec 11: Demise). '' and False first, so a new block starts with none of them set.
               ('acts', 'destroy_all_except_sel'): {'kind': ['', 'monster', 'spell', 'trap', 'st'], 'race': [''], 'attr': [''],
-                                                   'faceup': [False], 'normal': [False]}}
+                                                   'faceup': [False], 'normal': [False]},
+              # Search by name (Dennis on Discord, Dec 11): how many and from where; the cards go in its card box.
+              ('acts', 'search_named'): {'n': [1, 2, 3], 'zone': ['deck', 'gy', 'deck_gy']}}
 
 LIMIT_LABEL = {'opt': 'Once per turn', 'hopt': 'Once per turn (by card name)', 'once_duel': 'Once per Duel (by card name)'}
 

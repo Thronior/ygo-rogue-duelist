@@ -1398,6 +1398,9 @@ ACTS['move_all']=dict(fits=ACTIVATED,text='{verb} all {filter}',real_only=True)
 ACTS['move_target']=dict(fits=ACTIVATED,tclause='target {n} {filter}',text='{verb} it',target=True,real_only=True)
 ACTS['move_target_n_if_available']=dict(fits=ACTIVATED,tclause='target {n} {filter} if available',text='{verb} the selected cards',target=True,real_only=True)
 ACTS['search_sel']=dict(fits=ACTIVATED,text='add {n} {filter} from your {zone} to your hand',real_only=True)
+# Search by name (Dennis on Discord, Dec 11: "a card that searches by name? like E - Emergency Call but for a custom
+# name"): the cards it names (a mod's or the game's). By an archetype instead: search_sel's archetype setting (setcode).
+ACTS['search_named']=dict(fits=ACTIVATED,label='Search by card name',text='add {n} {names_or} from your {zone} to your hand',real_only=True)
 ACTS['search_ritual']=dict(fits=ACTIVATED,text='add 1 Ritual Monster or Ritual Spell from your Deck to your hand',real_only=True)
 ACTS['bait_doll']=dict(fits={'s_normal'},target=True,tclause='target 1 Set card in either Spell & Trap Zone',text='reveal it; if it is a Trap Card that can be activated now, apply its effect, otherwise destroy it if its activation is illegal; reveal a non-Trap and leave it Set; shuffle this card into the Deck',real_only=True)
 ACTS['recover_both']=dict(fits=ACTIVATED,text='both players gain {n} LP',real_only=True)

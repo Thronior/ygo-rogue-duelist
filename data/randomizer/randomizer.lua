@@ -4745,6 +4745,8 @@ R.Act.search_sel={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 			if p.zone~='gy' then Duel.ShuffleDeck(tp) end
 		end
 	end}
+--Search by name (Dennis on Discord, Dec 11): search_sel with the named cards (p.codes, real_sel).
+R.Act.search_named=R.Act.search_sel
 R.Act.search_ritual={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 	check=function(e,tp) return Duel.IsExistingMatchingCard(function(c) return c:IsType(TYPE_RITUAL) and c:IsAbleToHand() end,tp,LOCATION_DECK,0,1,nil) end,
 	prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK) end,

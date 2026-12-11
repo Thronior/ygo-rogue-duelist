@@ -22,8 +22,9 @@ def block(part, k):
     for key, kind in C[part][k]['params'].items():
         b[key] = kind[1] if isinstance(kind, tuple) and kind[1] > 0 else (kind[2] if isinstance(kind, tuple) else {'whose': 'each', 'side': 'opponent', 'monster': 'any', 'card': 'Blue-Eyes White Dragon', 'from': 'hand_deck', 'from_field': 'hand_field'}[kind])
     return b
-# Summon procedures, their costs and the "it" blocks have their own test (test_mod_relic_procedure.mjs).
-regular = [block('do', k) for k in C['do'] if k not in m.ALWAYS_ACTIONS | m.CAMPAIGN_ACTIONS | m.IT_ACTIONS]
+# Summon procedures, their costs and the "it" blocks have their own test (test_mod_relic_procedure.mjs), so has
+# redirect_attack (test_mod_redirect_attack.mjs: only at the opponent's attack declaration).
+regular = [block('do', k) for k in C['do'] if k not in m.ALWAYS_ACTIONS | m.CAMPAIGN_ACTIONS | m.IT_ACTIONS | {'redirect_attack'}]
 # "your LP become 1" then "lose 1 LP" at every trigger would end the duel on turn 1.
 regular = [dict(b, n=8000) if b['k'] == 'set_lp' else b for b in regular] + [block('do', k) for k in ('boost_atk', 'weaken_def')]
 # Archetype monsters (player question, Dec 10): "set:<name>" checks the set code and quotes the name in the text.

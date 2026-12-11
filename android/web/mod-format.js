@@ -144,7 +144,7 @@ export function applyPatch(target,patch,key='id'){
 // vanilla stats unless every mod only changes looks or words, never a duelist, deck, card, relic, rule or code. Only
 // these parts count as that; anything else (or a code file anywhere) makes the mod one that changes play.
 // Sleeves, music, opponent lines and Duel Looks (mod-cosmetics.js) change looks and sound only.
-const LOOKS_ONLY=/^(cards\/art\/|assets\/|sound\/|textures\/|ui\/|i18n\/|(sleeves|music|lines|looks)\.json$)/,NOTES=/\.(md|txt)$/i;
+const LOOKS_ONLY=/^(cards\/art\/|(cards\/)?pics\/|assets\/|sound\/|textures\/|ui\/|i18n\/|(sleeves|music|lines|looks)\.json$)/,NOTES=/\.(md|txt)$/i;
 export function looksOnly(files,manifest){
  const icon=String(manifest?.icon||'').replace(/^\.?\//,'');
  return [...files.keys()].every(p=>!CODE_FILE.test(p)&&(p==='mod.json'||p==='changes.json'||p===icon||NOTES.test(p)&&!p.includes('/')||LOOKS_ONLY.test(p)));
