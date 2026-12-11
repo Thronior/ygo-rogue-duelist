@@ -197,6 +197,7 @@ export class TagUI {
   }
 
   constructor({
+    askCopycat = async () => {},
     spinOff = () => false,
     sound = () => {},
     tickSound = () => {},
@@ -224,6 +225,7 @@ export class TagUI {
     onSpectate = () => {}
   }) {
     Object.assign(this, {
+      askCopycat,
       spinOff,
       sound,
       tickSound,
@@ -2407,6 +2409,8 @@ export class TagUI {
             return;
           }
 
+          // Copycat Mirror's relic for this Duel, asked once the opponent is picked (mobile.js askCopycat; user Dec 11).
+          await this.askCopycat(this.view?.run || run);
           run.opponent = id;
           this.saveDraft();
           await this.session.request('ready', { selected: run.selected, opponent: id });

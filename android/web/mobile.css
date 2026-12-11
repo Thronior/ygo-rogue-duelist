@@ -34129,3 +34129,13 @@ button.t-face:hover {
   border-color: #ffc2f4;
   box-shadow: 0 0 10px #ff8ae677;
 }
+/* Watch CPU duel / Free Duels: Exit is a cross at the far right of the header (user, 2026-12-11) */
+.cpu-setup > header .cpu-exit {
+  width: 36px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font:
+    400 24px/1 Arial,
+    sans-serif;
+}

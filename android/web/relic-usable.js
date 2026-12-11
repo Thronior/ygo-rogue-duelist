@@ -60,11 +60,13 @@ const OWN_PROCEDURE = /special summon (?:this card|it)\b|can be special summoned
 export function usableRelics(m, { owned = [], mirrorCopy = null, card = () => null, M, L } = {}) {
   const out = new Set();
   if (!m || m.player !== 0 || !owned.length || !M) return out;
+  // Copycat Mirror (relics_dec10_b) copies through the same field.
   const have = new Set(owned),
-    active = key => have.has(key) || (key === mirrorCopy && have.has('magic_mirror'));
+    mirror = have.has('magic_mirror') ? 'magic_mirror' : have.has('copycat_mirror') ? 'copycat_mirror' : null,
+    active = key => have.has(key) || (key === mirrorCopy && !!mirror);
   const add = key => {
     if (have.has(key)) out.add(key);
-    if (key === mirrorCopy && have.has('magic_mirror')) out.add('magic_mirror');
+    if (key === mirrorCopy && mirror) out.add(mirror);
   };
   const described = list => {
     for (const c of list || []) {

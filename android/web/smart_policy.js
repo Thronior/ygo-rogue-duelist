@@ -10983,6 +10983,17 @@ export function smartContext(e, p, L, prompt = null) {
   // null when it makes no difference. As in the manual switch (duel.js), a visible attacker that beats
   // this monster's ATK means Defense; saferPosition weighs piercing damage.
   function betterPosition(c) {
+    // Under Gaia's Bulwark or Barbarian's Rage a monster summoned in our Main Phase 1 would have to attack this turn: when that
+    // attack loses, Defense Position (forcedBattle below).
+    if (
+      forcedAttacks() &&
+      e.player === p &&
+      e.phase === 4 &&
+      c.location === L.HAND &&
+      !openingTurn &&
+      forcedCost({ ...c, controller: p, position: 1 }, projectedAttack(c)) > 0
+    )
+      return false;
     // A monster that cannot be attacked loses nothing in Attack Position (Discord 2026-11-25: A Legendary Ocean put The Legendary
     // Fisherman in Defense against a stronger monster although Umi kept it safe).
     if (attackLocked({ ...c, position: 1 }, true)) return true;
@@ -11016,6 +11027,64 @@ export function smartContext(e, p, L, prompt = null) {
     return safer !== null ? safer : losesAttack ? false : null;
   }
 
+  // Gaia's Bulwark and Barbarian's Rage (user, 2026-12-10: "also teach the cpu to play around the new relics"). With either
+  // relic on the player's side our Attack Position monsters must attack, if able, and with Gaia's Bulwark the player may turn 1
+  // of our Defense Position monsters to face-up Attack Position at the start of our Battle Phase, which then must attack too.
+  // The Battle Phase itself is not forced, so: weak attackers go to Defense first, and we skip the Battle Phase when what the
+  // forced attacks (and that switch) cost is more than what our attacks win.
+  function forcedAttacks() {
+    return relic(1 - p, 'gaias_bulwark') || relic(0, 'cursed_barbarians_rage') || relic(1, 'cursed_barbarians_rage');
+  }
+  // The least a forced attack by x costs us: 0 when it destroys something, trades evenly or attacks directly (or a Set monster
+  // could be anything); else x itself when it is destroyed, plus the battle damage we take (doubled by Gaia's Bulwark from its
+  // Defense Position EARTH monsters).
+  function forcedCost(x, power = atk(x)) {
+    const targets = enemy.filter(t => !attackLocked(t, false));
+    if (!targets.length) return 0;
+    let least = Infinity;
+    for (const t of targets) {
+      if (!face(t)) return 0;
+      if (t.position & 1) {
+        const d = atk(t) - power;
+        least = Math.min(least, d <= 0 ? 0 : Math.max(500, power, def(x)) + battleDamage(d, 1 - p));
+      } else {
+        const d = def(t) - power;
+        least = Math.min(
+          least,
+          d <= 0 ? 0 : battleDamage(d, 1 - p) * (relic(1 - p, 'gaias_bulwark') && hasAttribute(t, 'EARTH') ? 2 : 1)
+        );
+      }
+    }
+    return least === Infinity ? 0 : least;
+  }
+  // null without the relics or outside our turn; else {losers, loss, flipRisk, gain} for the Battle Phase ahead.
+  function forcedBattle() {
+    if (!forcedAttacks() || e.player !== p) return null;
+    const ready = own.filter(
+      x => face(x) && x.position & 1 && !(x.attack_count > 0) && !attackBlocked(x, p) && attackAllowed(x, !enemy.length)
+    );
+    const losers = ready.filter(x => forcedCost(x) > 0),
+      loss = losers.reduce((n, x) => n + forcedCost(x), 0);
+    // The player picks the Defense Position monster whose forced attack hurts us most.
+    const flipRisk = relic(1 - p, 'gaias_bulwark')
+      ? Math.max(
+          0,
+          ...own.filter(x => !(x.position & 1) && !attackBlocked(x, p)).map(x => forcedCost({ ...x, position: 1 }))
+        )
+      : 0;
+    // What the other attacks win: the damage through their board, and the strongest monster each of them destroys.
+    const beaten = ready
+      .filter(x => !losers.includes(x))
+      .map(x =>
+        Math.max(
+          0,
+          ...enemy
+            .filter(t => face(t) && !attackLocked(t, false) && atk(x) > (t.position & 1 ? atk(t) : def(t)))
+            .map(t => Math.max(500, atk(t)))
+        )
+      );
+    return { losers, loss, flipRisk, gain: planDamage() + beaten.reduce((n, v) => n + v, 0) };
+  }
   // ATK `a` fights with, including the declared-Type bonus of The Hunter with 7 Weapons and Spirit Ryu's +1000 (when a Dragon in hand pays for it).
   function combatPower(a, target = null) {
     const base = atk(a);
@@ -12751,6 +12820,8 @@ export function smartContext(e, p, L, prompt = null) {
   };
   // The object smartContext returns: every scoring function the duel code (duel.js, mobile.js) calls. modHints().wrap applies the mods' CPU hints to them (a no-op when there are none).
   return modHints().wrap({
+    forcedBattle,
+    forcedCost,
     backfireFinishes,
     battleFodder,
     probeAttack,

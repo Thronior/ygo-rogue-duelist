@@ -147,9 +147,9 @@ FUSED = [
     (
         'gaias_bulwark',
         "Gaia's Bulwark",
-        'EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Your opponent must conduct their Battle Phase, if able, and monsters they control must attack, if able. At the start of your opponent\'s Battle Phase, change all monsters they control to face-up Attack Position.',
+        'EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent\'s Battle Phase, you can change 1 Defense Position monster your opponent controls to face-up Attack Position.',
         'Granmarg the Rock Monarch',
-        ('earth', 'bedrock'),
+        ('earth', 'bedrock', 'cursed_barbarians_rage'),
     ),
     (
         'wildfire',
@@ -482,16 +482,20 @@ e:SetOperation(function() --[[relic-ask]] if not Duel.SelectYesNo(0,94) then ret
             (stat('EFFECT_UPDATE_ATTACK', 400, 'c:IsAttribute(ATTRIBUTE_WIND)'), wind_bounce(True, False), direct)
         )
     if key == 'gaias_bulwark':
-        # Berserker's Pact's rules (EFFECT_MUST_ATTACK, EFFECT_CANNOT_EP) on the opponent: no End Phase from Main Phase 1 while
-        # they can conduct a Battle Phase, and no Main Phase 2 or End Phase while a monster of theirs can still attack.
-        force = '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_MUST_ATTACK) e:SetTargetRange(0,LOCATION_MZONE) Duel.RegisterEffect(e,0) end
-do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CANNOT_EP) e:SetProperty(EFFECT_FLAG_PLAYER_TARGET) e:SetTargetRange(0,1) Duel.RegisterEffect(e,0) end'''
-        attack = event(
+        # Discord, Dec 10 (Raka): "forcing the opponent to attack on a two augment fusion of really common peices is borked".
+        # The user added the shadow relic Barbarian's Rage to the recipe and took the effect closer to it: only the opponent's
+        # Attack Position monsters must attack (no forced Battle Phase any more), and once per turn, at the start of their
+        # Battle Phase, you can change 1 of their Defense Position monsters to face-up Attack Position (it must then attack).
+        # Barbarian's Rage's own drawback (your Attack Position monsters must attack too) is gone in the fused relic.
+        force = '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_MUST_ATTACK) e:SetTargetRange(0,LOCATION_MZONE)
+e:SetTarget(function(e,c) return c:IsAttackPos() end) Duel.RegisterEffect(e,0) end'''
+        turn = event(
             'EVENT_PHASE_START|PHASE_BATTLE_START',
-            '--[[relic-hint]] Duel.ChangePosition(Duel.GetMatchingGroup(Card.IsDefensePos,0,0,LOCATION_MZONE,nil),POS_FACEUP_ATTACK)',
+            '''local g=Duel.GetMatchingGroup(Card.IsDefensePos,0,0,LOCATION_MZONE,nil) --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_POSCHANGE) local s=g:Select(0,0,1,nil)
+ if #s==0 then return end Duel.HintSelection(s) --[[relic-hint]] Duel.ChangePosition(s,POS_FACEUP_ATTACK)''',
             'Duel.GetTurnPlayer()==1 and Duel.IsExistingMatchingCard(Card.IsDefensePos,0,0,LOCATION_MZONE,1,nil)',
         )
-        return '\n'.join((both(400, 'c:IsAttribute(ATTRIBUTE_EARTH)'), earth_double(), force, attack))
+        return '\n'.join((both(400, 'c:IsAttribute(ATTRIBUTE_EARTH)'), earth_double(), force, turn))
     if key == 'wildfire':
         pyro = 'function(c) return c:IsControler(0) and c:IsRace(RACE_PYRO) and c:IsStatus(STATUS_OPPO_BATTLE) end'
         burn = event(

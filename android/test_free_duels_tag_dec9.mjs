@@ -92,12 +92,17 @@ const make = initial =>
 let s = make(null);
 assert.match(
   root.innerHTML,
-  /<header><button data-cpu="exit">Exit<\/button><button data-cpu="editor">Deck editor<\/button><button class="sandbox-tag-toggle" data-cpu="tag" role="switch" aria-checked="false">/,
-  'Tag Duel switch sits right after Exit and Deck editor, off by default'
+  /<header><button data-cpu="editor">Deck editor<\/button><button class="sandbox-tag-toggle" data-cpu="tag" role="switch" aria-checked="false">/,
+  'Tag Duel switch sits right after Deck editor, off by default'
 );
 assert.match(
   root.innerHTML,
-  /data-cpu="random"[^>]*>.*<span>Random<\/span><\/button><\/header>/s,
+  /<button class="cpu-exit" data-cpu="exit" aria-label="Exit" title="Exit">×<\/button><\/header>/,
+  'Exit is a cross at the far right of the header (user, 2026-12-11)'
+);
+assert.match(
+  root.innerHTML,
+  /data-cpu="random"[^>]*>.*<span>Random<\/span><\/button><button class="cpu-exit"[^>]*>×<\/button><\/header>/s,
   'Random button in the header'
 );
 assert.equal((root.innerHTML.match(/data-cpu="side"/g) || []).length, 2, 'two seats in a plain Free Duel');

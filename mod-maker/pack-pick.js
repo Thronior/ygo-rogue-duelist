@@ -12,7 +12,8 @@ import { gameURL } from './test-in-game.js';
 // Every rarity a card can have in a pack (user, Dec 10: "add more rarity options to packs"). Common cards come from the
 // pack's common slot, all others from its rare slot; the name is the card's label when the pack opens, and its kind
 // the look: Super, Ultra (also Ultimate, Gold, Platinum) or Secret (also Ghost, Starlight, Collector's, Quarter
-// Century) shine (android/web/pack-opening.js shineOf).
+// Century) shine (android/web/ultra-rarity.js shineOf). Rarer kinds are also pulled less often: RARITY_ODDS is each
+// one's chance against a Rare's (user, Dec 10), the game's own table (android/web/mod-merge.js RARITY_ODDS).
 export const RARITIES = [
   'Common',
   'Rare',
@@ -20,16 +21,36 @@ export const RARITIES = [
   'Super Parallel Rare',
   'Ultra Rare',
   'Ultra Parallel Rare',
-  'Ultimate Rare',
   'Gold Rare',
+  'Ultimate Rare',
   'Platinum Rare',
   'Secret Rare',
   'Prismatic Secret Rare',
-  'Ghost Rare',
-  'Starlight Rare',
   "Collector's Rare",
-  'Quarter Century Secret Rare'
-];
+  'Quarter Century Secret Rare',
+  'Ghost Rare',
+  'Starlight Rare'
+]; // most to least likely
+export const RARITY_ODDS = {
+  'Super Rare': 0.5,
+  'Super Parallel Rare': 0.4,
+  'Ultra Rare': 0.25,
+  'Ultra Parallel Rare': 0.2,
+  'Ultimate Rare': 0.15,
+  'Gold Rare': 0.2,
+  'Platinum Rare': 0.12,
+  'Secret Rare': 0.1,
+  'Prismatic Secret Rare': 0.08,
+  "Collector's Rare": 0.06,
+  'Quarter Century Secret Rare': 0.05,
+  'Ghost Rare': 0.04,
+  'Starlight Rare': 0.025
+};
+// A menu entry: the name and, above Rare, its chance against a Rare's ("Ghost Rare · 4%").
+export const rarityOption = r =>
+  el('option', { value: r, text: RARITY_ODDS[r] ? `${r} · ${+(RARITY_ODDS[r] * 100).toFixed(1)}%` : r });
+export const RARITY_ODDS_HINT =
+  'The % is how likely the card is to be pulled compared with a Rare card of the pack (100%). Common cards come from the common slots.';
 // The mod's own packs: packs.json "add" entries ({id, name, ...}). Their picture is the mod file assets/packs/<id>.jpg.
 const modPacks = () => (project.files['packs.json']?.add || []).filter(p => p.id);
 // Every pack a card can go in: [{id, name, mod}].
@@ -107,11 +128,7 @@ export async function pickPacks({ title, multi = false, exclude = [], confirm, r
     state.q = search.value;
     draw();
   };
-  const pickRarity = el(
-    'select',
-    { 'aria-label': 'Rarity' },
-    ...RARITIES.map(r => el('option', { value: r, text: r }))
-  );
+  const pickRarity = el('select', { 'aria-label': 'Rarity' }, ...RARITIES.map(rarityOption));
   pickRarity.onchange = () => {
     state.rarity = pickRarity.value;
   };
@@ -159,7 +176,7 @@ export function cardPacksField(card, rerender, changed) {
   if (!rows.length)
     box.append(el('p', { class: 'muted', text: 'In no pack yet. Packs list the cards a duelist can open.' }));
   rows.forEach((entry, i) => {
-    const r = el('select', { 'aria-label': 'Rarity' }, ...RARITIES.map(x => el('option', { value: x, text: x })));
+    const r = el('select', { 'aria-label': 'Rarity' }, ...RARITIES.map(rarityOption));
     r.value = entry.rarity || 'Common';
     r.onchange = () => {
       const list = entries();
@@ -190,6 +207,8 @@ export function cardPacksField(card, rerender, changed) {
       )
     );
   });
+  if (rows.some(e => e.rarity && e.rarity !== 'Common'))
+    box.append(el('small', { class: 'hint', text: RARITY_ODDS_HINT }));
   box.append(
     el(
       'button',

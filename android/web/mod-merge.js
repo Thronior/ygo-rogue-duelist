@@ -154,7 +154,7 @@ export function modCards(mods, problems = []) {
     if (!file) continue;
     for (const raw of file.add || []) {
       try {
-        added.push({ mod, ...normalizeCard(raw) });
+        added.push({ mod, raw, ...normalizeCard(raw) });
       } catch (error) {
         problems.push(`${mod.manifest.name}: ${error.message}`);
       }
@@ -185,9 +185,42 @@ const RARITY_SLOT = rarity => (/^common$/i.test(rarity || 'Common') ? 'common' :
 // Rarities a mod names beyond Common and Rare (Super, Ultra, Secret, Starlight...): "mod_rarity" {id: name} gives the
 // pack opening its label and look (pack-opening.js shineOf). Rare-slot cards a mod adds also shine as Rare
 // (rare_display), which mod cards never did (user, Dec 10: "add more rarity options to packs").
+// The rarity also sets how often the card is pulled (user, Dec 10: "the rarities should also change how likely they are
+// to be pulled"): its weight in the pack's rarity_weights (card_rarity.choose, shown by pack_odds.py) against a Rare's 1,
+// unless the mod set that card's weight itself. Unlisted names go by their kind. The Mod Maker shows the same table
+// (mod-maker/pack-pick.js RARITY_ODDS).
+export const RARITY_ODDS = {
+  'Super Rare': 0.5,
+  'Super Parallel Rare': 0.4,
+  'Ultra Rare': 0.25,
+  'Ultra Parallel Rare': 0.2,
+  'Ultimate Rare': 0.15,
+  'Gold Rare': 0.2,
+  'Platinum Rare': 0.12,
+  'Secret Rare': 0.1,
+  'Prismatic Secret Rare': 0.08,
+  "Collector's Rare": 0.06,
+  'Quarter Century Secret Rare': 0.05,
+  'Ghost Rare': 0.04,
+  'Starlight Rare': 0.025
+};
+export const rarityOdds = name => {
+  const key = Object.keys(RARITY_ODDS).find(k => k.toLowerCase() === String(name).trim().toLowerCase());
+  return key
+    ? RARITY_ODDS[key]
+    : /secret|ghost|starlight|collector|prismatic/i.test(name)
+      ? 0.1
+      : /ultra|ultimate|gold|platinum/i.test(name)
+        ? 0.25
+        : /super/i.test(name)
+          ? 0.5
+          : 1;
+};
 const markRarity = (pack, id, rarity) => {
-  if (rarity && !/^(common|rare)$/i.test(rarity))
-    pack.mod_rarity = { ...(pack.mod_rarity || {}), [String(id)]: String(rarity) };
+  if (!rarity || /^(common|rare)$/i.test(rarity)) return;
+  pack.mod_rarity = { ...(pack.mod_rarity || {}), [String(id)]: String(rarity) };
+  const weights = pack.rarity_weights || {};
+  if (!(String(id) in weights)) pack.rarity_weights = { ...weights, [String(id)]: rarityOdds(rarity) };
 };
 const showRare = (pack, id) => {
   pack.rare_display = pack.rare_display || [];
@@ -209,6 +242,7 @@ function markPackPatch(packs, patch, before) {
     const old = before.get(id) || new Set();
     for (const cid of Array.isArray(pack.rare) ? pack.rare : []) if (!old.has(cid)) showRare(pack, cid);
     for (const [cid, r] of Object.entries(change?.rarities || {})) markRarity(pack, cid, Array.isArray(r) ? r[0] : r);
+    if (change && 'shop_chance' in change) pack.shop_chance_slot = true;
   }
   return packs;
 }
@@ -232,6 +266,8 @@ export function normalizePack(pack) {
       if (!out.rarities[String(id)]) out.rarities[String(id)] = [slot === 'common' ? 'Common' : 'Rare'];
   if (!Array.isArray(out.rare_display)) out.rare_display = [...out.rare];
   for (const [id, r] of Object.entries(out.rarities)) markRarity(out, id, Array.isArray(r) ? r[0] : r);
+  // A shop chance a mod sets is the share of shops that stock the pack (campaign_expansion.py: it takes a random slot).
+  if ('shop_chance' in out) out.shop_chance_slot = true;
   delete out.starting;
   return out;
 }
@@ -589,7 +625,11 @@ export function patchContent(content, mods, problems = [], cardArt = new Set()) 
       known.add(card.id);
       return true;
     });
-  content.cards = applyPatch(content.cards, { add: fresh.filter(c => !isToken(c)) });
+  // "mod_card" marks the cards a mod adds: on Chain sometimes they ask when a monster is Summoned, an attack is declared
+  // or an effect is activated, unless they set their own moments (duel-presentation.js MOD_CARD_MOMENTS; user, Dec 11).
+  content.cards = applyPatch(content.cards, {
+    add: fresh.filter(c => !isToken(c)).map(c => ({ ...c, mod_card: true }))
+  });
   const tokens = fresh.filter(isToken);
   if (tokens.length) content.tokenCards = [...(content.tokenCards || []), ...tokens];
   for (const { id, change } of changed) content.cards = applyPatch(content.cards, { change: { [id]: change } });
@@ -606,10 +646,62 @@ export function patchContent(content, mods, problems = [], cardArt = new Set()) 
 }
 
 // ---- Duels ----------------------------------------------------------------------------------------------------------
+// Official EDOPro cards a mod adds by their real ID (the Mod Maker's Add cards window). The released game ships only the
+// scripts and duel data of cards its own duels can reach; the rest are in edopro-cards/ (tools/package_assets.py
+// extra_engine_files): index.json {buckets, ids} and <ID % buckets>.json {s: {"c<id>.lua": Lua}, d: {"<id>": data}}.
+// Discord, Dec 11: every effect of a mod's Elemental HERO cards "ALWAYS reads 'this card's effect activation requirement
+// has not been met'" because none of them had a script. Returns {scripts, data} for the given card IDs and every listed
+// card their scripts name (a token, a card they search by ID), the way the build finds a duel's cards.
+// loadIndex() and loadBucket(n) fetch the files; a full local copy of the game has no index, and needs nothing.
+const CARD_NUMBER = /(?<![A-Za-z0-9_.])c?(\d{4,9})(?![0-9])/g;
+export async function officialCardExtras(ids, loadIndex, loadBucket) {
+  const out = { scripts: {}, data: {} },
+    index = await loadIndex();
+  if (!index?.ids?.length) return out;
+  const listed = new Set(index.ids),
+    n = index.buckets,
+    buckets = new Map(),
+    done = new Set();
+  let wave = [...new Set([...ids].map(Number))].filter(id => listed.has(id));
+  while (wave.length) {
+    const need = [...new Set(wave.map(id => id % n))].filter(b => !buckets.has(b));
+    await Promise.all(need.map(async b => buckets.set(b, await loadBucket(b))));
+    const next = [];
+    for (const id of wave) {
+      if (done.has(id)) continue;
+      done.add(id);
+      const bucket = buckets.get(id % n) || {},
+        row = bucket.d?.[id],
+        script = bucket.s?.[`c${id}.lua`];
+      if (row) {
+        out.data[id] = row;
+        if (row.alias) next.push(Number(row.alias));
+      }
+      if (script) {
+        out.scripts[`c${id}.lua`] = script;
+        for (const m of script.matchAll(CARD_NUMBER)) next.push(Number(m[1]));
+      }
+    }
+    wave = [...new Set(next)].filter(id => listed.has(id) && !done.has(id));
+  }
+  return out;
+}
+// A mod card with a real card's ID but no engine numbers of its own ("data"), as a card list from YGOPRODeck gives:
+// the official card's Type bits (Tuner, Flip...), archetypes (setcodes: "Elemental HERO" searches) and alias, which the
+// readable fields cannot say.
+const OFFICIAL_KEYS = ['type', 'setcodes', 'alias'];
 // Adds the mods' card data to the engine data (data[id]), plus CPU hints.
 export function patchEngineData(data, mods) {
   const { added, changed } = modCards(mods);
-  for (const { card } of added) data[String(card.id)] = card.data;
+  for (const { card, raw } of added) {
+    const official = data[String(card.id)];
+    // The Type bits only when the card stays a Monster, Spell or Trap as the mod wrote it.
+    const keys = OFFICIAL_KEYS.filter(
+      k => k in (official || {}) && (k !== 'type' || (Number(official.type) & 7) === (Number(card.data.type) & 7))
+    );
+    data[String(card.id)] =
+      official && !raw?.data ? { ...card.data, ...Object.fromEntries(keys.map(k => [k, official[k]])) } : card.data;
+  }
   for (const { id, change } of changed) if (change.data && data[id]) data[id] = { ...data[id], ...change.data };
   // CPU hints (cpu.json, mod-cpu.js): on each card's duel data as data[id].cpu.
   attachCpuHints(data, mods);

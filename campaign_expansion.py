@@ -958,6 +958,11 @@ def install(g):
         copy = run.get('mirror_copy')
         if copy and copy in ART_INFO and ART_INFO[copy]['effect'] == kind:
             total += ART_INFO[copy]['amount']
+        # Destiny Draw (relics_dec10_b): 2 more opening cards per copy, a copied one included.
+        if kind == 'opening':
+            import relics_dec10_b
+
+            total += relics_dec10_b.OPENING_BONUS * ar.copies(run, 'destiny_draw')
         # Mod relics' run-wide shop blocks (mod_relic_blocks.PASSIVE_ACTIONS); 0 without mods.
         if mod_hooks.RELIC_PASSIVES or mod_hooks.RELIC_PY or mod_hooks.level_passives():
             total += mod_hooks.relic_amount(run, kind)
@@ -1060,6 +1065,15 @@ def install(g):
             run['curses'].remove(run['charmed_curse'])
         else:
             run.pop('charmed_curse', None)
+        # Royal Guard (fused relic, user 2026-12-11) lifts 2 more, the same way.
+        if ar.has(run, 'royal_guard') and run['curses'] and 'relic_seal' not in run['curses']:
+            run['guarded_curses'] = random.Random(
+                f"{run.get('started_at')}:{run.get('loop', 0)}:{run['round']}:royal"
+            ).sample(run['curses'], min(2, len(run['curses'])))
+            for curse in run['guarded_curses']:
+                run['curses'].remove(curse)
+        else:
+            run.pop('guarded_curses', None)
         run['duel_curses'] = list(run['curses'])
         # Withering Soul is applied last (Discord, 2026-11-27): Wounded Merchant's 1000 LP used to come off after the curse's
         # floor, so stacked copies plus the Merchant started the duel at 1 LP. Under the curse the other starting-LP losses are
@@ -1077,6 +1091,10 @@ def install(g):
             run['mirror_copy'] = rng.choice(others) if others else None
         else:
             run['mirror_copy'] = None
+        # Copycat Mirror (relics_dec10_b, user Dec 11): the relic the player chose becomes this Duel's copy.
+        import relics_dec10_b
+
+        relics_dec10_b.before_duel(run, rng)
         duel_run = ar.duel_run(run)
         run['mirrored_relics'] = passives.mirror_relics(run)
         mirror = ar.mirror_view(run)
@@ -1218,6 +1236,11 @@ def install(g):
         # Run, boss and Challenge Level rules from mods (mod_hooks.duel_setup); their Lua joins passives.script.
         import mod_hooks
 
+        # Sudden Death (fused relic, relics_dec10_c): exactly 2,000 LP each, after every boss, curse and Challenge Level change.
+        if owns(duel_run, 'sudden_death'):
+            import relics_dec10_c
+
+            lp = enemy_lp = request['lp'] = relics_dec10_c.SUDDEN_LP
         lp, enemy_lp, hand0, hand1 = mod_hooks.duel_setup(run, lp, enemy_lp, hand0, hand1, rng)
         # The duel is set up as an EDOPro puzzle script: Debug.SetPlayerInfo(player, LP, starting hand size, cards drawn per
         # turn) and Debug.AddCard(code, owner, controller, location, sequence, position). MR1 = Master Rule 1 rules.
@@ -1268,6 +1291,10 @@ def install(g):
             losses = sum(1 for e in events if e.get('kind') == 'lp_lost')
             if losses:
                 tally['No Pain No Gain'] = losses * amount(run, 'lp_loss_coins')
+        if ar.copies(run, 'retribution_ward'):  # fused relic (user 2026-12-11): No Pain No Gain's payout at 7
+            losses = sum(1 for e in events if e.get('kind') == 'lp_lost')
+            if losses:
+                tally['Retribution Ward'] = losses * 7 * ar.copies(run, 'retribution_ward')
         if amount(run, 'lean_bonus') and sum(not g.is_extra(c) for c in g.deck(run)) == ar.minimum(run):
             tally['Razor Ledger'] = amount(run, 'lean_bonus')
         if amount(run, 'clutch_bonus') and run['lp'] < 2000:
@@ -1352,6 +1379,15 @@ def install(g):
                 tally['Speed Duelist'] = changed - total
                 total = changed
                 notes['Speed Duelist'] = [f'×{factor:g}', '']
+        # Sudden Death (fused relic, relics_dec10_c): x3, or x6 for a win by turn 6; a copy (Magic Mirror) multiplies again.
+        if ar.has(run, 'sudden_death'):
+            import relics_dec10_c
+
+            factor = relics_dec10_c.coin_factor(run, events) ** ar.copies(run, 'sudden_death')
+            changed = int(total * factor)
+            tally['Sudden Death'] = changed - total
+            total = changed
+            notes['Sudden Death'] = [f'×{factor:g}', 'Magic Mirror' if ar.copies(run, 'sudden_death') > 1 else '']
         if run.get('challenge_level', 0) >= 3:
             reduced = total * 3 // 4
             tally['Challenge level penalty'] = reduced - total
@@ -1749,6 +1785,8 @@ def install(g):
         # Magic Mirror copies a relic for one Duel only: once its rewards are paid, the copy ends, so a copied stat relic
         # no longer boosts cards in the shop (Discord 2026-11-12, Kzulu). The next Duel picks a new copy.
         run['mirror_copy'] = None
+        # Copycat Mirror asks again before the next Duel (relics_dec10_b).
+        run.pop('copycat_choice', None)
         run.setdefault('timeline', []).append(
             dict(
                 duel=duel_number,
@@ -2033,8 +2071,16 @@ def install(g):
             and unlocks.available('pack', p['id'], profile)
             and mod_shop.pack_for(relic_affinity.team(run), p)
         ]
-        others = rng.sample(pack_pool, min(len(pack_pool), pack_count - len(tied_ids)))
+        # A mod's pack with a shop chance (mod-merge.js "shop_chance_slot") is in that share of shops: once its roll above
+        # passes, it takes a random slot before the other packs (Byxis on Discord, Dec 10: "even if i put 1 ... it doesnt
+        # appear"; in the pool of ~90 packs it came 1-2% of the time). The game's packs (Stinkers) keep their rarer pool roll.
+        room = max(0, pack_count - len(tied_ids))
+        sure = [pid for pid in pack_pool if PACK_BY_ID.get(pid, {}).get('shop_chance_slot')]
+        sure = rng.sample(sure, min(len(sure), room))
+        rest = [pid for pid in pack_pool if pid not in sure]
+        others = sure + rng.sample(rest, min(len(rest), room - len(sure)))
         pack_ids = tied_ids + others
+        drawn = list(pack_ids)
         personal = CHARACTERS[run.get('shop_pack_character', run['character'])]['pack']
         # A Tag personal pack that is already a guaranteed pack keeps its random slot.
         if (
@@ -2080,6 +2126,15 @@ def install(g):
                 spare = [p for p in pack_pool if p not in pack_ids]
                 if spare:
                     pack_ids[n] = rng.choice(spare)
+        # A sure mod pack the character packs pushed out takes the slot of an ordinary random pack instead.
+        for pid in [p for p in sure if p not in pack_ids]:
+            free = [
+                n
+                for n in range(len(tied_ids), len(pack_ids))
+                if pack_ids[n] == drawn[n] and drawn[n] not in sure and drawn[n] not in tied_ids
+            ]
+            if free:
+                pack_ids[free[-1]] = pid
         # Ryou Bakura's first loadout: a random character booster in his character pack's slot (character_booster_slots).
         if not reroll and not general_stock and not randomized_shop and buys_cards(run):
             for n in character_booster_slots(run, len(pack_ids)):
@@ -2102,7 +2157,9 @@ def install(g):
             and len(pack_ids) >= 3
             and random_cards.team_allowed(run)
             and rng.random() < random_cards.SHOP_CHANCE
+            and pack_ids[1] not in sure
         ):
+            # (Rolled first, so the odds after it stay; a sure mod pack keeps its slot.)
             pack_ids[1] = random_cards.RANDOM_PACK
         items += [
             dict(

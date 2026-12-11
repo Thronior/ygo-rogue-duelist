@@ -112,7 +112,7 @@ REGULAR = [
     (
         'prospector_lens',
         "Prospector's Lens",
-        80,
+        60,
         'Each shop visit and reroll offers 1 additional ultra rare card in the general stock.',
         'The Eye of Truth',
     ),
@@ -1223,7 +1223,7 @@ def mirror_view(run):
         boss_curse=None,
         mirrored_relics=[],
         first_player=0,
-        mirror_copy=run.get('mirror_copy') if 'magic_mirror' in keys else None,
+        mirror_copy=run.get('mirror_copy') if {'magic_mirror', 'copycat_mirror'} & set(keys) else None,
         mirror_only=True,
     )
 
@@ -1273,5 +1273,10 @@ def duel_run(run):
     sealed = set(sealed_relics(run))
     if len(sealed) < len(arts):
         kept = [a for i, a in enumerate(arts) if i not in sealed]
-        return dict(run, artifacts=kept, mirror_copy=run.get('mirror_copy') if 'magic_mirror' in kept else None)
+        # Copycat Mirror (relics_dec10_b) keeps its copy like Magic Mirror.
+        return dict(
+            run,
+            artifacts=kept,
+            mirror_copy=run.get('mirror_copy') if {'magic_mirror', 'copycat_mirror'} & set(kept) else None,
+        )
     return dict(run, artifacts=[], mirror_copy=None, duel_modifications=[], relics_suppressed=True)

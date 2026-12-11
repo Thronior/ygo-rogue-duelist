@@ -4,6 +4,12 @@
 // Ritual Scar / Grand Ritual Altar count Ritual Summons across Duels. The run's count only grows when a Duel ends, so the
 // current Duel's own summons are added while it runs (DrogarMythos, 2026-11-26: the card said -300 while it had -200).
 let liveRitualSummons = 0;
+// Copycat Mirror (relics_dec10_b): its copy counts as one more relic, read through Magic Mirror's copy field (with Magic
+// Mirror also owned, that relic already counts it).
+const withCopycat = (run, keys) =>
+  keys.includes('copycat_mirror') && !keys.includes('magic_mirror') && run.mirror_copy
+    ? [...keys, 'magic_mirror']
+    : keys;
 // Set by the duel screen while a duel runs.
 export const setLiveRitualSummons = n => {
   liveRitualSummons = Number(n) || 0;
@@ -85,7 +91,7 @@ export function effectiveAttributes(c, run, index) {
   // Attribute Mutation and Genetic Override (fused relics): every Attribute.
   if ((run.artifacts || []).some(a => a === 'attribute_mutation' || a === 'genetic_override'))
     return Object.values(attributes);
-  for (const raw of run.artifacts || []) {
+  for (const raw of withCopycat(run, run.artifacts || [])) {
     const id = raw === 'magic_mirror' ? run.mirror_copy : raw;
     if (/^attribute_(light|dark|fire|water|wind|earth)$/.test(id || '')) surgery.add(id.slice(10).toUpperCase());
   }
@@ -291,7 +297,7 @@ export function deckStats(card, run, index, info) {
     ],
     curses = k => sticky.filter(x => x === k).length;
   const usable = curses('relic_seal') ? unsealedArtifacts(run) : run.artifacts || [],
-    swords = usable.filter(
+    swords = withCopycat(run, usable).filter(
       k => k === 'sword_and_shield' || (k === 'magic_mirror' && run.mirror_copy === 'sword_and_shield')
     ).length;
   if ((swords + curses('mirror_stats')) % 2) [a, d] = [d, a];
@@ -301,7 +307,7 @@ export function deckStats(card, run, index, info) {
     inSet = x =>
       !!c.data.setcodes?.some(code => (Number(code) & 0xfff) === x) || (!!(t & 1) && nameChanges(run).has(x));
 
-  for (const raw of usable) {
+  for (const raw of withCopycat(run, usable)) {
     const id = raw === 'magic_mirror' ? run.mirror_copy : raw,
       r = info[id];
     if (!r) continue;

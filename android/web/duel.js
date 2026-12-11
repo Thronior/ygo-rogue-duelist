@@ -525,6 +525,18 @@ export class MobileDuel extends DuelEngine {
     // Secret (time-wizard-growth.js): the giggle plays on the device whose side it is (cuesFor flips PvP seat 1).
     if (m.type === M.HINT && m.hint_type === 2 && Number(m.hint) === GROWTH_HINT)
       this.visuals.push({ kind: 'giggle', player: m.player });
+    // Thousand-Hand Rite (relics_dec10_c.RITE_HINT): the Ritual Monsters waiting outside the Duel as its Extra Deck. -1
+    // starts a new list, then one hint per card; the Extra Deck pile counts and lists them (engine.snapshot, showPile).
+    if (m.type === M.HINT && m.hint_type === 2) {
+      const v = Number(m.hint) - 4200000000000;
+      if (v >= -1 && v < 100000000000) {
+        this.riteVault ??= [[], []];
+        const list = this.riteVault[m.player ? 1 : 0];
+        if (v < 0) list.length = 0;
+        else list.push(v);
+        return;
+      }
+    }
     // A mod's in-duel event happened (mod_events.py HINT + mod index * 1000 + event index): mod-events.js shows it.
     if (m.type === M.HINT && m.hint_type === 2) {
       const ev = Number(m.hint) - 3800000000000;
@@ -2657,6 +2669,19 @@ export class MobileDuel extends DuelEngine {
                   : !(m.to_bp && !smart.attackBlocked(f, p) && enemy.some(x => atk(f) > strength(x))))
               );
             });
+      // Gaia's Bulwark / Barbarian's Rage on the player's side (user, 2026-12-10): our Attack Position monsters must attack. One
+      // whose forced attack loses goes to Defense first; then we skip the Battle Phase when the forced attacks (and the Bulwark's
+      // switch of one of our Defense Position monsters) cost more than our attacks win (smart.forcedBattle).
+      const forced = m.to_bp && !boardLethal ? smart.forcedBattle?.() : null;
+      if (forced) {
+        const loser = m.pos_changes.findIndex(c => {
+          const f = this.query(p, L.MZONE)[c.sequence];
+          return f && f.position & 1 && forced.losers.some(x => x.sequence === c.sequence);
+        });
+        if (loser >= 0) return idle(I.SELECT_POS_CHANGE, loser);
+        if (m.to_ep && forced.loss + forced.flipRisk > 0 && forced.loss + forced.flipRisk >= forced.gain)
+          return idle(I.TO_EP);
+      }
       if (defend >= 0) return idle(I.SELECT_POS_CHANGE, defend);
       return idle(m.to_bp ? I.TO_BP : I.TO_EP);
     }

@@ -101,7 +101,7 @@ def patch_mobile(text):
 def build(root, out, templates, bundle_artwork=False):
     sys.path.insert(0, str(root / 'tools'))
     from mobile_bundle import web_files
-    from package_assets import packaged_files
+    from package_assets import packaged_files, EXTRA_DIR
 
     out.mkdir(parents=True, exist_ok=True)
     if any(out.iterdir()):
@@ -219,14 +219,28 @@ def build(root, out, templates, bundle_artwork=False):
         (out / 'live-version.json').write_text(
             json.dumps(dict(version=(root / 'VERSION').read_text(encoding='utf8').strip())), encoding='utf8'
         )
+    # Mods' EDOPro cards (package_assets.EXTRA_DIR) are fetched only by mods that add such cards: the offline copy leaves
+    # them out, so it stays the size of the game itself.
+    online_only = lambda rel: rel.startswith(EXTRA_DIR + '/')
     (out / 'offline-size.json').write_text(
-        json.dumps(dict(bytes=sum(p.stat().st_size for p in out.rglob('*') if p.is_file()))), encoding='utf8'
+        json.dumps(
+            dict(
+                bytes=sum(
+                    p.stat().st_size
+                    for p in out.rglob('*')
+                    if p.is_file() and not online_only(p.relative_to(out).as_posix())
+                )
+            )
+        ),
+        encoding='utf8',
     )
     worker = templates / ('bundle-sw.js' if bundle_artwork else 'pwa-sw.js')
     files = sorted(
         p.relative_to(out).as_posix()
         for p in out.rglob('*')
-        if p.is_file() and p.name not in ('_headers', 'live-version.json')
+        if p.is_file()
+        and p.name not in ('_headers', 'live-version.json')
+        and not online_only(p.relative_to(out).as_posix())
     )
     # Per-file content hashes let the offline worker keep one shared copy and download only changed files.
     digest = hashlib.sha256()
@@ -252,8 +266,9 @@ def build(root, out, templates, bundle_artwork=False):
     )
     (out / 'sw.js').write_text(sw, encoding='utf8')
     # itch.io refuses a ZIP with 1,000 or more entries and counts folders too (v0.2.54: 956 files + 52 folders = 1,008).
-    folders = {p.as_posix() for f in files for p in Path(f).parents if p.as_posix() != '.'}
-    assert len(files) + len(folders) < (990 if bundle_artwork else 20000), (len(files), len(folders))
+    every = [p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()]
+    folders = {p.as_posix() for f in every for p in Path(f).parents if p.as_posix() != '.'}
+    assert len(every) + len(folders) < (990 if bundle_artwork else 20000), (len(every), len(folders))
     assert all(p.stat().st_size <= 25 * 1024 * 1024 for p in out.rglob('*') if p.is_file())
     report = dict(
         version=version,

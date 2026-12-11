@@ -70,7 +70,7 @@ roster_order = None
 # Values a starting_relic may take besides a relic id.
 SPECIAL_RELICS = ('random', 'random_archetype', 'random_pack_archetype', 'none')
 # Fields of a character entry the mod loader reads itself and does not copy onto the character record.
-NOT_STORED = ('key', 'unlock', 'playable', 'loadouts')
+NOT_STORED = ('key', 'unlock', 'playable', 'loadouts', 'hide_loadouts')
 # Fields a mod may change in an existing loadout.
 LOADOUT_FIELDS = ('name', 'cards', 'starting_relic', 'supporting_packs', 'starting_packs', 'background_card')
 
@@ -109,10 +109,19 @@ def _add_character(content, raw):
     key = str(raw.get('key') or '')
     if not key or key in CHARACTER_KEYS:
         raise ValueError(f'a new character needs a "key" no other character uses (got "{key}")')
-    for field in ('name', 'sprite', 'pack'):
+    for field in ('name', 'sprite'):
         if not raw.get(field):
             raise ValueError(f'the character "{key}" needs a "{field}"')
-    pack = raw['pack']
+    # No character pack (Discord, Dec 11: "an alternate Grandpa" left it blank and the game looked for a pack named
+    # "character"): the first pack its starting packs name is its character pack. Starting packs that only say "the
+    # duelist's character pack" need one picked.
+    pack = raw.get('pack') or next((p for p in raw.get('starting_packs') or [] if p and p != 'character'), None)
+    if not pack:
+        raise ValueError(
+            f'{raw.get("name") or key} needs a Character pack: its starting packs open "the duelist\'s '
+            f'character pack". Pick one in the Mod Maker (Duelists, Character pack)'
+        )
+    raw = dict(raw, pack=pack)
     c = dict(
         name=raw['name'],
         pack=pack,
@@ -252,6 +261,18 @@ def _change_loadout(content, c, variant, row):
     content.normalize_pack_references(target)
 
 
+def _hide_loadouts(c, variants):
+    """Loadouts a mod takes away (X0dia on Discord, Dec 10: "make it so that characters have only one loadout"): 1 is the
+    alternate, 2 and 3 the extra loadouts; the main loadout (0) always stays. Variant numbers keep their meaning."""
+    hide = {int(v) for v in variants}
+    if 0 in hide:
+        raise ValueError(f'{c["name"]}: the main loadout cannot be hidden')
+    if 1 in hide:
+        c.pop('alternate', None)
+    if c.get('extra_loadouts'):
+        c['extra_loadouts'] = [row for i, row in enumerate(c['extra_loadouts']) if i + 2 not in hide]
+
+
 def apply_characters(content):
     """Apply mods/characters.json in load order: new characters, changes to existing ones, extra loadouts and roster hiding/order.
     A bad entry is added to `problems` and skipped."""
@@ -295,6 +316,8 @@ def apply_characters(content):
                 c.update(fields)
                 for variant, row in (change.get('loadouts') or {}).items():
                     _change_loadout(content, c, int(variant), dict(row))
+                if change.get('hide_loadouts'):
+                    _hide_loadouts(c, change['hide_loadouts'])
                 if change.get('unlock'):
                     import mod_unlocks
 
@@ -306,6 +329,10 @@ def apply_characters(content):
         for ref, rows in (data.get('loadouts') or {}).items():
             attempt(lambda ref=ref, rows=rows: _add_loadouts(content, _character_ref(content, ref), rows))
         roster = data.get('roster') or {}
+        if roster.get('one_loadout'):
+            # Every duelist plays its main loadout only (the game's and the mods' added before this one).
+            for c in content.CHARACTERS:
+                attempt(_hide_loadouts, c, [1, 2, 3])
         for ref in roster.get('hide', []):
 
             def hide(ref=ref):

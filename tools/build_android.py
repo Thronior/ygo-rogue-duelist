@@ -127,6 +127,12 @@ def sync():
     # Discord Dec 9 review: content.py imports relics_dec9 (bfbfadf9); without it the web build stops at "Could not start".
     shared.append('relics_dec9.py')
     shared.append('relics_dec9b.py')  # content.py imports it too: the second batch of the user's Dec 9 relic picks
+    shared.append('relics_dec10.py')  # relic_fusions imports it: the user's Dec 10 fused relic picks
+    shared += [
+        'relics_dec10_a.py',
+        'relics_dec10_b.py',
+        'relics_dec10_c.py',
+    ]  # relics_dec10.PARTS: duel scripts of the Dec 11 picks
     shared.extend(
         ['mod_events.py', 'mod_feats.py']
     )  # mod events, rewards, moments, options, boss curses and duel feats (2026-12-09)

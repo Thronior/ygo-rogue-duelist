@@ -335,7 +335,9 @@ def dispatch(raw):
  elif action=='relic-card':
   # Set It Up and Lucky Loot (relics_dec9b, 2026-12-09): {kind, card}.
   import relics_dec9b
-  relics_dec9b.choose(run,value)
+  # Copycat Mirror's relic for the next Duel (relics_dec10_b, user Dec 11): {kind: 'copycat_mirror', relic}.
+  if (value or {}).get('kind')=='copycat_mirror':__import__('relics_dec10_b').choose(run,value)
+  else:relics_dec9b.choose(run,value)
  elif action=='settings':storage.write(storage.ROOT/'settings.json',value)
  elif action=='notices':
   p=storage.profile();result=p.pop('achievement_notices',[]);storage.write(storage.ROOT/'profile.json',p)

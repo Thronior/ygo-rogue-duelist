@@ -227,6 +227,8 @@ import { activationBlock, attackBlock, SET_TURN_TEXT } from './activation-reason
 import { explainOnlineError, explainNetworkError } from './online-status.js';
 import { mountRunProgress } from './run-progress.js';
 import { coinScorecardMarkup } from './coin-scorecard.js';
+// Copycat Mirror's relic for the next Duel (relics_dec10_b, user Dec 11).
+import { pendingCopycatChoice, copycatChoiceMarkup } from './copycat-mirror-ui.js';
 import {
   pendingRelicChoice,
   pendingCardChoice,
@@ -2873,7 +2875,6 @@ function renderTitle() {
       : baseMenu.filter(
           m =>
             !['tutorial', 'achievements'].includes(m[4]) &&
-            (m[4] !== 'cpu' || state.profile.cpu_viewer_unlocked) &&
             (m[4] !== 'duel-bets' || state.profile.shadow_betting_unlocked) &&
             (m[4] !== 'sandbox' || sandboxUnlocked()) &&
             (m[4] !== 'continue' || hasSave)
@@ -6744,8 +6745,25 @@ async function leaveLesson(next = null) {
   go(next || (l.returnTo === 'characters' ? 'title' : l.returnTo) || 'title');
 }
 
+// Copycat Mirror (relics_dec10_b): the relic it copies is chosen once the opponent is picked, just before the Duel loads
+// (user, Dec 11: "let it make you choose after you select your opponent before the duel starts"). Solo and Tag (tag-ui
+// ready) both wait here; the copycat-pick click sends 'relic-card' and closes the window.
+async function askCopycat(run) {
+  const choice = pendingCopycatChoice(run);
+  if (!choice) return;
+  if (modal.open) await new Promise(resolve => modal.addEventListener('close', resolve, { once: true }));
+  dialog(
+    content.artifacts?.copycat_mirror?.[0] || 'Copycat Mirror',
+    copycatChoiceMarkup(content, choice, { relicImage, relicArtwork, btn }),
+    false
+  );
+  modal.dataset.goldenRequired = 'true';
+  modal.querySelector('[data-do=close]')?.remove();
+  await new Promise(resolve => modal.addEventListener('close', resolve, { once: true }));
+}
 // Starts (or resumes) the run's duel: shows the loading screen, creates the engine, applies relics and draws the board.
 async function startDuel(resume = false, opponent = null) {
+  if (!resume) await askCopycat(state.run);
   busy = true;
   app.innerHTML = `<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h1>ENTERING THE DUEL</h1><p>Loading the offline EDOPro core…</p><p class="loading-tip">${esc(loadingTip())}</p></section>`;
   try {
@@ -7327,7 +7345,11 @@ function boardEntry(c) {
 
 // Small badge naming where a selectable card sits (e.g. "Your field", "Opponent's GY").
 function placeBadge(c) {
-  const place = cardPlace(c, L);
+  const place =
+    cardPlace(c, L) ||
+    (c?.location === 0 && (c.controller ?? c.player) === 0 && engine?.riteVault?.[0]?.includes(Number(c.code))
+      ? { own: true, text: 'Extra' }
+      : null);
   return place ? `<small class="card-place ${place.own ? '' : 'enemy'}">${place.text}</small>` : '';
 }
 
@@ -7974,7 +7996,8 @@ function handSizeLimit(s) {
   const usable =
     r.challenge_level === -1 ? [] : r.curses?.includes('relic_seal') ? unsealedArtifacts(r) : r.artifacts || [];
   const copies = key =>
-    usable.filter(x => x === key).length + (r.mirror_copy === key && usable.includes('magic_mirror') ? 1 : 0);
+    usable.filter(x => x === key).length +
+    (r.mirror_copy === key && (usable.includes('magic_mirror') || usable.includes('copycat_mirror')) ? 1 : 0);
   const relics = Math.max(
     0,
     (copies('cursed_starving_library') ? 3 : 6) +
@@ -8233,7 +8256,9 @@ function cueAnchor(c, { hand = true } = {}) {
   if (!c) return null;
   if ([L.MZONE, L.SZONE].includes(c.location)) return cueZone(c);
   if (c.location === L.HAND) return hand ? document.querySelector(c.controller === 0 ? '.hand' : '.enemy-hand') : null;
-  const pile = { [L.DECK]: 'deck', [L.GRAVE]: 'grave', [L.REMOVED]: 'banished', [L.EXTRA]: 'extra' }[c.location];
+  const pile =
+    { [L.DECK]: 'deck', [L.GRAVE]: 'grave', [L.REMOVED]: 'banished', [L.EXTRA]: 'extra' }[c.location] ||
+    (c.location === 0 && engine?.riteVault?.[c.controller ? 1 : 0]?.includes(Number(c.code)) ? 'extra' : null); // Thousand-Hand Rite: from its Extra Deck
   return pile ? document.querySelector(`[data-pile="${c.controller},${pile}"]`) : null;
 }
 
@@ -10334,6 +10359,17 @@ function showGraveActions(el, player) {
     Math.max(3, Math.min(pageWidth() - pop.offsetWidth - 3, r.left + r.width / 2 - pop.offsetWidth / 2)) + 'px';
   pop.style.top = Math.max(4, r.top - h - 8) + 'px';
 }
+// Thousand-Hand Rite's Ritual Monsters wait outside the Duel; the Extra Deck pile shows them as its own cards (no actions:
+// a Ritual Spell summons them).
+const riteExtra = player =>
+  (engine?.riteVault?.[player] || []).map((code, i) => ({
+    code,
+    controller: player,
+    location: L.EXTRA,
+    sequence: 1000 + i,
+    position: 5,
+    rite: true
+  }));
 // Window with the cards of a graveyard, banished zone, Extra Deck or Deck pile (Deck shows only self-summoning cards).
 function showPile(player, kind) {
   previewLocation = null;
@@ -10357,7 +10393,8 @@ function showPile(player, kind) {
     );
   }
   if (kind === 'extra' && player === 1) return toast('This pile is hidden.');
-  let cards = kind === 'extra' ? engine.query(player, L.EXTRA) : snapshot.players[player][kind];
+  let cards =
+    kind === 'extra' ? [...engine.query(player, L.EXTRA), ...riteExtra(player)] : snapshot.players[player][kind];
   cards = cards.filter(Boolean);
   dialog(
     (player ? 'Opponent’s ' : 'Your ') + { extra: 'Extra Deck', grave: 'Graveyard', banished: 'Banished cards' }[kind],
@@ -11336,7 +11373,7 @@ async function action(a, el = { dataset: {} }, silent = false) {
   }
   // Opens the Watch CPU duel screen.
   if (a === 'cpu') {
-    if (state.profile.cpu_viewer_unlocked) await openCPU();
+    await openCPU();
     return;
   }
   // Opens the Shadow Betting minigame.
@@ -12296,21 +12333,8 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
-  if (a === 'device-secret') {
-    if (state.profile.cpu_viewer_unlocked || secretPlaying) return;
-    if (++deviceSecretTaps === 10) {
-      secretPlaying = true;
-      try {
-        await meerkatSecretAnimation();
-        await command('unlock-cpu-viewer');
-        toast('Watch CPU duel unlocked');
-      } finally {
-        secretPlaying = false;
-        deviceSecretTaps = 0;
-      }
-    }
-    return;
-  }
+  if (a === 'device-secret') return;
+  // Watch CPU duel is open from the start (user, 2026-12-11), so the 10-tap unlock is gone.
   // Retries loading the worldwide statistics.
   if (a === 'global-stats-retry') {
     renderGlobalStats();
@@ -12517,6 +12541,15 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
 
+  if (a === 'copycat-pick') {
+    const value = { kind: 'copycat_mirror', relic: el.dataset.relic };
+    if (tagUI) await tagUI.session.request('relic-card', value);
+    else await command('relic-card', value);
+    delete modal.dataset.goldenRequired;
+    modal.close();
+    render();
+    return;
+  }
   // Sends the card the player picked for a relic's card choice (to the Tag room or the backend).
   if (a === 'relic-card') {
     const value = { kind: el.dataset.kind, card: +el.dataset.code };
@@ -13882,6 +13915,7 @@ async function openTag() {
   }
 
   tagUI = new TagUI({
+    askCopycat: run => askCopycat(run),
     onSpectate: spec => openSpectator(spec),
     spinOff,
     onRunMark: keepRunMark,

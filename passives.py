@@ -203,13 +203,19 @@ Duel.RegisterEffect(e,0) end''')
         # Collects operations to run on a turn-start/end event of your turn; they are written out together after the loop.
         events.setdefault(code, []).append(feedback(operation))
 
-    for key in run['artifacts']:
+    # Copycat Mirror (relics_dec10_b): its own effect, then once more as the relic it copies (Magic Mirror's copy field;
+    # with Magic Mirror also owned, that relic already runs the copy).
+    owned = list(run['artifacts'])
+    copycat_copy = len(owned)
+    if 'copycat_mirror' in owned and 'magic_mirror' not in owned:
+        owned.append('copycat_mirror')
+    for pos, key in enumerate(owned):
         current_relic = key
         line_start = len(lines)
         info = ART_INFO[key]
-        if key == 'magic_mirror':
+        if key == 'magic_mirror' or pos == copycat_copy:
             copy = run.get('mirror_copy')
-            if not copy or copy not in ART_INFO or copy == 'magic_mirror':
+            if not copy or copy not in ART_INFO or copy in ('magic_mirror', 'copycat_mirror'):
                 continue
             info = ART_INFO[copy]
         kind = info['effect']
@@ -220,7 +226,7 @@ Duel.RegisterEffect(e,0) end''')
         # Code a mod added to a game relic (mod_hooks.py: a changed relic's relics/<key>.lua or blocks), beside its own effect.
         import mod_hooks
 
-        if mod_hooks.EXTRA_RELIC_LUA.get(key):
+        if mod_hooks.EXTRA_RELIC_LUA.get(key) and pos != copycat_copy:
             lines.append(mod_hooks.EXTRA_RELIC_LUA[key])
         if kind == 'attribute':
             surgery.append(filter)

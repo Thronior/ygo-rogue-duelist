@@ -29,7 +29,7 @@ NEW = {
     'inferno_crown': ('ember', 'funeral_pyre'),
     'maelstrom': ('tide', 'riptide'),
     'cyclone_crown': ('gale', 'tailwind'),
-    'gaias_bulwark': ('earth', 'bedrock'),
+    'gaias_bulwark': ('earth', 'bedrock', 'cursed_barbarians_rage'),
     'wildfire': ('storm_core', 'ember'),
 }
 

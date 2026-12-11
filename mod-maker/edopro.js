@@ -898,6 +898,9 @@ export async function importCustomCards(files) {
     replaced = 0,
     pics = 0,
     scripts = 0;
+  // A real card (a YGOPRODeck list gives words, no engine numbers) takes EDOPro's: its archetypes ("Elemental HERO"
+  // searches found none, Discord Dec 11) and Type bits. The game runs it with its official script.
+  const edoMap = await edoproCards().catch(() => new Map());
   for (const [name, v] of all) {
     if (!/\.json$/i.test(name)) continue;
     let j;
@@ -912,6 +915,12 @@ export async function importCustomCards(files) {
       if (typeof c === 'string') {
         problems.push(c);
         continue;
+      }
+      const e = !c.data && edoMap.get(c.id);
+      if (e) {
+        const official = edoproCard(e);
+        c.data = official.data;
+        if (official.strings && !c.strings) c.strings = official.strings;
       }
       // A game card's ID (or none) gets a free ID of this mod's own; its picture and script follow it.
       if (!(c.id > 0) || gameIds.has(c.id)) {

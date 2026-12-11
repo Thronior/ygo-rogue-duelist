@@ -10,7 +10,7 @@ import { project, followKey, renameDeck, deckUsers } from './store.js';
 import { el } from './form.js';
 import { assetURL, moveAsset } from './assets.js';
 import { cardPicker } from './card-picker.js';
-import { cardPacksField, pickPacks, packPicture, RARITIES } from './pack-pick.js';
+import { cardPacksField, pickPacks, packPicture, RARITIES, rarityOption } from './pack-pick.js';
 import { duelistsField } from './duelist-grid.js';
 import { SHOP_PAGE, setShopChange } from './pages/shop.js';
 import { icon } from './icons.js';
@@ -595,11 +595,7 @@ function rareRarities(p, base, packId, rerender) {
   if (!mine.length && !placed.length) return el('span');
   const names = allCardNames();
   const pick = (value, set) => {
-    const s = el(
-      'select',
-      { 'aria-label': 'Rarity' },
-      ...RARITIES.slice(1).map(r => el('option', { value: r, text: r }))
-    );
+    const s = el('select', { 'aria-label': 'Rarity' }, ...RARITIES.slice(1).map(rarityOption));
     s.value = value || 'Rare';
     s.onchange = () => {
       set(s.value);
@@ -634,7 +630,7 @@ function rareRarities(p, base, packId, rerender) {
     ...rows.map(([id, s]) => el('div', { class: 'row' }, el('span', { text: names.get(id) || `Card ${id}` }), s)),
     el('small', {
       class: 'hint',
-      text: "Every rarity above Common comes from the pack's rare slot. The rarity is the card's label when the pack opens, and sets its shine: Super, Ultra (Ultimate, Gold, Platinum too) or Secret (Ghost, Starlight, Collector's too). Common cards go in the Common list above."
+      text: "Every rarity above Common comes from the pack's rare slot. The rarity is the card's label when the pack opens, sets its shine (Super, Ultra or Secret) and how often it is pulled: the % is its chance against a Rare card of the pack. Common cards go in the Common list above."
     })
   );
 }
@@ -1875,7 +1871,7 @@ const duelistFields = [
     label: 'Character pack',
     type: 'select',
     options: packs,
-    hint: "The duelist's own pack: their shop offers it, and their starting packs below can use it."
+    hint: 'The duelist\'s own pack: their shop offers it, and "The duelist\'s character pack" in the starting packs below opens it. Left empty, the first pack the starting packs name is the character pack.'
   },
   startingPacksField(() => [OWN_PACK, OWN_PACK, OWN_PACK, OWN_PACK]),
   {
@@ -1948,8 +1944,12 @@ function changedLoadouts(c, key, rerender) {
   // The game's list with its character pack written as "character", so it follows a new character pack.
   const own = game.characters.find(x => String(x.id) === key)?.pack;
   const basePacks = () => (base.starting_packs || []).map(p => (p === own ? OWN_PACK : p));
+  // Read live: a loadout with no change yet gets its row on the first pick (X0dia on Discord, Dec 10: a game duelist's
+  // starting packs "reverts back to the default upon choosing a new option").
+  const live = () => c.loadouts?.[v] || {};
   const startPacks = packList(
-    () => row.starting_packs || (row.supporting_packs ? [OWN_PACK, OWN_PACK, ...row.supporting_packs] : undefined),
+    () =>
+      live().starting_packs || (live().supporting_packs ? [OWN_PACK, OWN_PACK, ...live().supporting_packs] : undefined),
     v => {
       delete ensure().supporting_packs;
       set('starting_packs', v);
@@ -2841,7 +2841,16 @@ export const EDITORS = [
             suggest: p => (p.id ? `assets/packs/${p.id}.jpg` : null),
             need: 'Give the pack an ID first.'
           },
-          { key: 'shop_chance', label: 'Shop chance (0-1)', type: 'number', min: 0, max: 1, step: 0.05 },
+          {
+            key: 'shop_chance',
+            label: 'Chance to be in each shop (0 to 1)',
+            type: 'number',
+            min: 0,
+            max: 1,
+            step: 0.05,
+            placeholder: "Like the game's packs",
+            hint: '1: every shop stocks it, in one of its random pack slots; 0.25: one shop in four; empty: it is just one of the ~90 packs a shop picks from at random. Not the same as card rarities (Super, Ultra, Secret…), which say how often a card comes out of the pack.'
+          },
           { key: '_cards', label: 'Cards', type: 'custom', render: p => packCards(p, null) },
           { key: '_rarities', type: 'custom', render: (p, rerender) => rareRarities(p, null, p.id, rerender) },
           // Which duelist has the pack, and which packs a run starts with, are set on the duelist pages only (KooriJoufu on
@@ -2882,7 +2891,16 @@ export const EDITORS = [
           }),
         fields: k => [
           { key: 'name', label: 'Name', type: 'text', placeholder: game.packs.find(p => p.id === k)?.name || '' },
-          { key: 'shop_chance', label: 'Shop chance', type: 'number', step: 0.05 },
+          {
+            key: 'shop_chance',
+            label: 'Chance to be in each shop (0 to 1)',
+            type: 'number',
+            min: 0,
+            max: 1,
+            step: 0.05,
+            placeholder: 'As in the game',
+            hint: '1: every shop stocks it, in one of its random pack slots; 0.25: one shop in four; empty: it is just one of the ~90 packs a shop picks from at random. Not the same as card rarities (Super, Ultra, Secret…), which say how often a card comes out of the pack.'
+          },
           {
             key: '_cards',
             label: 'Cards',
@@ -3002,6 +3020,15 @@ export const EDITORS = [
             label: 'Loadouts',
             type: 'custom',
             render: (c, rerender) => changedLoadouts(c, key, rerender)
+          },
+          // X0dia on Discord, Dec 10: "make it so that characters ... have only one loadout" (mod_hooks._hide_loadouts).
+          {
+            key: 'hide_loadouts',
+            label: 'Loadouts taken away',
+            type: 'chips',
+            options: () => loadoutOptions(key).filter(([v]) => v !== 0),
+            addLabel: 'Take away a loadout…',
+            hint: 'Players can no longer pick them. The main loadout always stays.'
           }
         ]
       },
@@ -3066,6 +3093,7 @@ export const EDITORS = [
         render: (obj, rerender) =>
           group('Character screen', () => [
             { key: 'order', label: 'Show first', type: 'chips', options: duelistOptions, addLabel: 'Add a duelist…' },
+            { key: 'one_loadout', label: 'Every duelist has only its main loadout', type: 'bool' },
             duelistsField({
               key: 'hide',
               label: 'Hidden from the roster',

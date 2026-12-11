@@ -690,7 +690,7 @@ _NOT_PLAYABLE = 0x2000 | 0x800000 | 0x1000000 | 0x4000000 | 0x4000 | 0x8000000
 
 
 def edopro_cards():
-    """data/edopro-cards.json: every EDOPro card (runtime/expansions/cards.cdb) the game does not have, for the Maker's
+    """data/edopro-cards.json: every EDOPro card (runtime/expansions/cards.cdb and the delta's cards.delta.cdb) the game does not have, for the Maker's
     "Add cards" window and its EDOPro export. Rows: [id, name, desc, type, race, attribute, level, atk, def, setcodes
     (the 16-bit codes packed in EDOPro's 64-bit setcode, as a list: JavaScript numbers cannot hold all 64 bits), alias,
     ot, category, strings (the 16 str columns, trailing empty ones left out), script (1: the game ships the card's
@@ -701,13 +701,22 @@ def edopro_cards():
 
     have = {c['id'] for c in g.CARDS}
     scripts = json.loads((ROOT / 'android/web/scripts.json').read_text(encoding='utf8'))
-    db = sqlite3.connect(ROOT / 'runtime/expansions/cards.cdb')
+    # EDOPro's newer cards come in its delta database, which wins over the base one, as in EDOPro (KooriJoufu on Discord,
+    # Dec 11: "Add cards" found nothing for 70405001, Black Luster Soldier - Soldier of Light and Darkness).
+    datas, texts = {}, {}
+    for path in (ROOT / 'runtime/expansions/cards.cdb', ROOT / 'runtime/repositories/delta-bagooska/cards.delta.cdb'):
+        if path.exists():
+            db = sqlite3.connect(path)
+            datas.update((r[0], r) for r in db.execute('select * from datas'))
+            texts.update((r[0], r) for r in db.execute('select * from texts'))
+            db.close()
     rows = []
-    for d, t in zip(db.execute('select * from datas order by id'), db.execute('select * from texts order by id')):
+    for cid in sorted(datas):
+        d, t = datas[cid], texts.get(cid)
         cid, ot, alias, setcode, typ, atk, defense, level, race, attr, cat = d
         # Alternate arts of the game's cards stay in the list: a .ydk often names them, and the Maker reads them as
         # the game's card (edopro.js).
-        if cid != t[0] or cid in have or typ & _NOT_PLAYABLE or ot & 0x200:
+        if not t or cid in have or typ & _NOT_PLAYABLE or ot & 0x200:
             continue
         strings = list(t[3:19])
         while strings and not strings[-1]:

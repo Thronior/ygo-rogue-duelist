@@ -1494,7 +1494,11 @@ class TagCampaign:
         if action == 'relic-card':
             import relics_dec9b
 
-            relics_dec9b.choose(run, value)
+            # Copycat Mirror's relic for the next Duel (relics_dec10_b, user Dec 11) comes the same way.
+            if (value or {}).get('kind') == 'copycat_mirror':
+                __import__('relics_dec10_b').choose(run, value)
+            else:
+                relics_dec9b.choose(run, value)
             run.pop('golden_shop_waiting', None)
             self.try_leave()
 
@@ -1779,9 +1783,14 @@ class TagCampaign:
         for seat, run in enumerate(runs):
             artifacts = self.finale.get('picks', [self.shared['artifacts'][:], self.shared['artifacts'][:]])[seat][:]
 
-            others = [a for a in artifacts if a not in ('magic_mirror', 'blank_relic')]
+            # Copycat Mirror (relics_dec10_b) copies a random relic here too: the finale has no shop to ask in.
+            others = [a for a in artifacts if a not in ('magic_mirror', 'blank_relic', 'copycat_mirror')]
 
-            mirror = self.rng.choice(others) if 'magic_mirror' in artifacts and others else None
+            mirror = (
+                self.rng.choice(others)
+                if ('magic_mirror' in artifacts or 'copycat_mirror' in artifacts) and others
+                else None
+            )
 
             info = [content.ART_INFO[a] for a in artifacts if a != 'magic_mirror'] + (
                 [content.ART_INFO[mirror]] if mirror else []
@@ -1790,7 +1799,9 @@ class TagCampaign:
             opening = (
                 1
                 if any(a['effect'] == 'rulebook' for a in info)
-                else 5 + sum(a['amount'] for a in info if a['effect'] == 'opening')
+                else 5
+                + sum(a['amount'] for a in info if a['effect'] == 'opening')
+                + 2 * info.count(content.ART_INFO.get('destiny_draw'))
             )
 
             draws.append(ar.opening({'artifacts': artifacts, 'mirror_copy': mirror}, opening))

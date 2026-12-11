@@ -468,6 +468,10 @@ FUSED += _DEC9_FUSED
 from relics_dec9b import FUSED as _DEC9B_FUSED, FUSED_KEYS as DEC9B_KEYS
 
 FUSED += _DEC9B_FUSED
+# The user's picks from the Dec 10 fused relic idea sheet (Doomsday Clock): relics_dec10.py.
+from relics_dec10 import FUSED as _DEC10_FUSED, FUSED_KEYS as DEC10_KEYS
+
+FUSED += _DEC10_FUSED
 RECIPES = {key: pieces for key, _, _, _, pieces in FUSED}
 KEYS = frozenset(RECIPES)
 # Sets that fuse once this many of their pieces are owned (2026-11-04: any 3 of the 6 Surgery relics), instead of all of them.
@@ -520,6 +524,7 @@ NEW_KEYS = (
     )
     | DEC9_KEYS
     | DEC9B_KEYS
+    | DEC10_KEYS
 )
 CLONE_TOKEN = 86871615  # Machine Duplication's token (approved_relic_effects.py)
 UMI, LEGENDARY_OCEAN = 22702055, 295517
@@ -823,6 +828,10 @@ e:SetTargetRange(LOCATION_HAND|LOCATION_DECK|LOCATION_EXTRA|LOCATION_GRAVE|LOCAT
         return fused(key)
     if key in DEC9B_KEYS:
         from relics_dec9b import fused
+
+        return fused(key)
+    if key in DEC10_KEYS:
+        from relics_dec10 import fused
 
         return fused(key)
     fused = nov29(key)

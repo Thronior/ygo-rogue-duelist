@@ -139,8 +139,10 @@ Every JSON file a mod ships uses the same shape:
   about this card at those moments only (when it can really be activated): `any` (whenever possible), `summon`,
   `attack`, `damage_step`, `chain` (in answer to a chain), `before_battle` (end of the opponent's Main Phase 1),
   `battle_start`, `draw_phase`, `standby`, `end_phase`, `set`, `destroyed`, `to_grave`, `damage`, `recover`, `draw`,
-  `position`. `"chain_ask_turn": "mine"` or `"theirs"` limits them to one player's turns. Without `chain_ask` the
-  game's own rules decide; Chain always and No chain are not changed. The Mod Maker's card screen sets these.
+  `position`. `"chain_ask_turn": "mine"` or `"theirs"` limits them to one player's turns. Without `chain_ask` a card
+  your mod adds asks whenever it can be activated when a monster is Summoned, an attack is declared or an effect is
+  activated (as `["summon", "attack", "chain"]`); a game card you change keeps the game's rules. Chain always and No
+  chain are not changed. The Mod Maker's card screen sets these.
 - **Ritual Spells:** a `Spell Card` with `race` `Ritual` names the Ritual Monster it summons in `ritual_for` (its ID);
   the player Tributes monsters whose Levels add up to that monster's Level. Its effect blocks happen right after the
   Ritual Summon. In the Mod Maker, a Ritual Monster's "Ritual Spell" box makes one for it or picks one of the mod's.
@@ -185,7 +187,10 @@ Every JSON file a mod ships uses the same shape:
   slots; every other rarity in the rare slot. Any rarity name works and is the card's label when the pack opens; its
   kind sets the shine: Super (Super Rare, Super Parallel Rare), Ultra (Ultra, Ultra Parallel, Ultimate, Gold, Platinum
   Rare) or Secret (Secret, Prismatic Secret, Ghost, Starlight, Collector's, Quarter Century Secret Rare). A pack's
-  `"rarities": {"<id>": ["Ghost Rare"]}` does the same for its own cards.
+  `"rarities": {"<id>": ["Ghost Rare"]}` does the same for its own cards. The rarity also sets how often the card is
+  pulled, against a Rare card's chance: Super 50%, Super Parallel 40%, Ultra 25%, Ultra Parallel and Gold 20%,
+  Ultimate 15%, Platinum 12%, Secret 10%, Prismatic Secret 8%, Collector's 6%, Quarter Century Secret 5%, Ghost 4%,
+  Starlight 2.5% (other names by their kind). A card's own `"rarity_weights": {"<id>": n}` on the pack wins.
 - **decks:** opponent decks by name (`data/decks/index.json`), with `copies` (1-3) and `section` (`main`/`extra`).
 - Whole decks: `decks/<file>.ydk` adds or replaces a deck file. With a game deck's file name it changes that
   opponent's deck (the Mod Maker's "Changed game decks" starts from the game's list). The Maker's Deck builder makes
@@ -387,7 +392,8 @@ from the same seeds.
 ```
 
 - A new pack needs `id`, `name` and its cards (at least nine different ones, with Level 1-4 Normal-Summonable
-  monsters, as the game's packs). It joins the shop's random packs; `shop_chance` (0-1) makes it rarer.
+  monsters, as the game's packs). It joins the shop's random packs; `shop_chance` (0-1) is instead the share of shops that stock it (`1`: every shop,
+  in one of its random pack slots). A changed game pack can take one too.
 - Which packs a duelist starts a run with is set on the duelist: `starting_packs` in `characters.json`. (Older mods
   give a pack with `"starting": [{"character": 0, "loadout": 0, "copies": 1}]` here; the game still reads it, and the
   Mod Maker moves it to the duelist when it opens the mod.)
@@ -496,7 +502,8 @@ Example: `examples/roster-sample`.
   ship `assets/characters/aria.png` and write `"sprite": "characters/aria.png"`. `background` is the big picture
   behind the portrait.
 - `starting_packs` (the packs a run starts with, in order; the game's loadouts have 4: the character pack twice, then
-  two supporting packs). `"character"` in the list means the duelist's own character pack. `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
+  two supporting packs). `"character"` in the list means the duelist's own character pack (`pack`; left out, the
+  first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
   signature cards every run starts with, by name), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
   same fields the game's own duelists have.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
@@ -506,14 +513,15 @@ Example: `examples/roster-sample`.
   `"pack"` gives one a new character pack: their shop offers it, and it takes the old pack's places in every
   loadout's starting packs. `"loadouts": {"0": {...}, "1": {...}}` changes a loadout (0 the main one, 1 the second):
   its `name`, `starting_relic`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
-  pack), `cards` and `background_card`.
+  pack), `cards` and `background_card`. `"hide_loadouts": [1, 2, 3]` takes loadouts away (1 the second, 2 and 3 the
+  extra ones); the main loadout always stays.
 - **loadouts** gives any duelist (by id or key) loadouts 3 and 4: a character has at most 4 (main, alternate and
   two more). Each needs a `name`; `starting_relic`, `supporting_packs` (the 2 packs after the character pack),
   `starting_packs`, `cards` and `background` replace the main loadout's. `unlock_level` is the Challenge Level to
   beat with that duelist first (0 = open from the start; default 2). An `unlock` (see "Unlocks" under Achievements)
   locks the loadout behind an achievement instead.
 - **roster**: `order` puts duelists first on the character screen (ids or keys), `hide` takes duelists off it (not
-  Yami Yugi or Seto Kaiba). More than 36 duelists scroll on the character screen.
+  Yami Yugi or Seto Kaiba), `"one_loadout": true` leaves every duelist only its main loadout. More than 36 duelists scroll on the character screen.
 - New duelists are numbered after the game's own characters. A future game update that adds characters can move
   that number, so the progress of a mod's duelist (levels, unlocks) may not follow it. Mods that add duelists are
   safest on a separate save: suggest one with `"separateSave": true` in `mod.json`.

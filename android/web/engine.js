@@ -157,6 +157,7 @@ export class DuelEngine {
     tagTeams = null,
     rules = null
   ) {
+    this.riteVault = null;
     this.presentationDuel = (this.presentationDuel || 0) + 1;
     startRecording(this, [
       deck,
@@ -359,6 +360,7 @@ export class DuelEngine {
   // The cards in one zone as objects (code, position, attack, defense, level, counters, status, ...) plus controller,
   // location and sequence; empty zones are null.
   query(player, location) {
+    if (!location) return [];
     return (
       this.core
         .duelQueryLocation(this.h, {
@@ -400,7 +402,7 @@ export class DuelEngine {
         grave: this.query(p, L.GRAVE),
         banished: this.query(p, L.REMOVED),
         deck: this.core.duelQueryCount(this.h, p, L.DECK),
-        extra: this.core.duelQueryCount(this.h, p, L.EXTRA),
+        extra: this.core.duelQueryCount(this.h, p, L.EXTRA) + (this.riteVault?.[p]?.length || 0),
         deckTop: this.deckReversed ? this.query(p, L.DECK).filter(Boolean).at(-1)?.code : this.revealedTop[p]
       }))
     };
