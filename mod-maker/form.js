@@ -78,13 +78,21 @@ function field(spec,obj,rerender){
    const box=el('div',{class:'relic-chips'});
    const draw=()=>{
     const list=obj[spec.key]||[],opts=optionsOf(spec,obj).map(o=>Array.isArray(o)?o:[o,o]),name=v=>opts.find(o=>String(o[0])===String(v))?.[1];
-    const pick=el('select',{'aria-label':spec.addLabel||'Add…'},el('option',{value:'',text:spec.addLabel||'Add…'}),...optionEls(opts.filter(o=>!list.some(v=>String(v)===String(o[0])))));
-    pick.onchange=()=>{if(!pick.value)return;const o=opts.find(o=>String(o[0])===pick.value);clean(obj,spec.key,[...list,o?o[0]:pick.value]);changed();draw()};
+    // spec.create {label, run(obj) -> a new value or null}: a last menu choice that makes a new value (New archetype…).
+    const pick=el('select',{'aria-label':spec.addLabel||'Add…'},el('option',{value:'',text:spec.addLabel||'Add…'}),...optionEls(opts.filter(o=>!list.some(v=>String(v)===String(o[0])))),
+     spec.create?el('option',{value:'\u0000new',text:spec.create.label}):null);
+    pick.onchange=async()=>{if(!pick.value)return;let v;
+     if(pick.value==='\u0000new'){pick.value='';v=await spec.create.run(obj);if(v==null||list.some(x=>String(x)===String(v))){draw();return}}
+     else{const o=opts.find(o=>String(o[0])===pick.value);v=o?o[0]:pick.value}
+     clean(obj,spec.key,[...list,v]);changed();draw()};
     box.replaceChildren(el('div',{class:'chips-edit'},...list.map(v=>el('span',{class:'chip'+(name(v)?'':' chip-unknown'),title:name(v)?'':'Not known any more'},el('span',{text:name(v)||String(v)}),
      el('button',{type:'button',class:'icon-button',title:`Take ${name(v)||v} out`,onclick:()=>{const next=list.filter(x=>x!==v);clean(obj,spec.key,next.length?next:undefined);changed();draw()}},icon('close')))),
      list.length?null:el('span',{class:'muted',text:spec.empty||'None'})),pick);
+    // spec.note(obj): a line under the chips that follows them (the archetypes a card's name gives it).
+    const note=spec.note?.(obj);if(note)box.append(el('small',{class:'hint chips-note',text:note}));
    };
-   draw();wrap.classList.add('wide');wrap.append(label,box);if(hint)wrap.append(hint);return wrap;}
+   // box.redraw(): another field changed what the note says (a card's name, schemas.js).
+   box.redraw=draw;draw();wrap.classList.add('wide');wrap.append(label,box);if(hint)wrap.append(hint);return wrap;}
   case 'ids':case 'strings':
    input=el('input',{id,type:'text',placeholder:spec.placeholder||(spec.type==='ids'?'IDs separated by commas':'Separated by commas')});input.value=(value||[]).join(', ');
    if(spec.list)input.setAttribute('list',spec.list);

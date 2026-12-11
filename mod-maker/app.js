@@ -14,6 +14,7 @@ import {renderDeckBuilder} from './deck-builder.js';
 // What each feature does (user, Dec 11): page intros, field help, the guide, search by what a field does.
 import {INTROS,SEARCH_EXTRA,helpFor} from './help.js';
 import {watch,withTerms,openGuide} from './explain.js';
+import {setArchetypeRows} from './archetypes.js';
 
 const main=document.querySelector('#main'),nav=document.querySelector('#nav');
 watch(main);
@@ -430,6 +431,7 @@ addEventListener('keydown',e=>{
 const data=await (await fetch('data/game-data.json')).json();
 // EDOPro's archetype names and set codes for a card's "Archetypes" (tools/export_mod_maker_data.py archetype_names).
 data.archetypes=await fetch('data/archetypes.json').then(r=>r.ok?r.json():[]).catch(()=>[]);
+setArchetypeRows(data.archetypes);
 setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();if(migrateStartingPacks())saveSoon();header();page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
 if(renumbered.length)toast(`Card IDs moved to 201,000,000 and up (the old ones belong to the game's randomized cards): ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}.`,{seconds:12});
 saveState.replaceChildren(icon('check'),el('span',{text:'Saved on this device'}));saveState.className='save-state saved';

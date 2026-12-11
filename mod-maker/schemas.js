@@ -11,6 +11,7 @@ import {SHOP_PAGE,setShopChange} from './pages/shop.js';
 import {icon} from './icons.js';
 import {relicChips,duelistOptions,loadoutOptions,namePicker,relicList,relicOptions,relicKind} from './pickers.js';
 import {ask,toast as say} from './ui.js';
+import {allArchetypes,archetypeCode,cardArchetypes,knownArchetype} from './archetypes.js';
 import {weightsSections,setWeightsChange,categoryOptions} from './weights-editor.js';
 import {cosmeticEditors,COSMETIC_PAGES} from './pages/cosmetics.js';
 import {RANDOMIZER_PAGES,setRandomizerChange} from './randomizer-editor.js';
@@ -88,6 +89,24 @@ const range=(key,label,hint)=>({key,label,type:'custom',narrow:true,render:obj=>
 }});
 const checkbox=(key,label,on,off)=>({key,label,type:'custom',narrow:true,render:o=>{const b=el('input',{type:'checkbox'});b.checked=on(o);b.onchange=()=>{off(o,b.checked);changed()};return el('div',{class:'field field-inline'},b,el('label',{text:label}))}});
 let changed=()=>{};
+// The archetypes a card is in besides those picked: what its name says, and which of them do not fit (EDOPro keeps 4).
+function archetypeNote(c){
+ const all=cardArchetypes(c),named=all.filter(x=>x.how==='name'&&!x.dropped),dropped=all.filter(x=>x.dropped);
+ const q=list=>list.map(x=>`"${x.name}"`).join(', ');
+ return [named.length?`By its name, also in ${q(named)}.`:'',dropped.length?`Left out (4 at most): ${q(dropped)}.`:''].filter(Boolean).join(' ');
+}
+// "New archetype…": a name EDOPro does not have becomes the mod's own archetype, saved by name. Every card of the mod
+// whose name holds it joins it, and relics and card effects can name it.
+async function newArchetype(){
+ const input=el('input',{type:'text',placeholder:'Shadow Knight','aria-label':'Archetype name',spellcheck:'false'});
+ queueMicrotask(()=>input.focus());
+ input.onkeydown=e=>{if(e.key==='Enter')input.closest('.modal')?.querySelector('.primary')?.click()};
+ const ok=await ask({title:'New archetype',text:['Its name, as cards write it in quotes: cards whose name holds it are in it (Shadow Knight: "Shadow Knight Captain").',input],
+  buttons:[{label:'Cancel',value:false},{label:'Make it',value:true,kind:'primary'}]});
+ const name=input.value.trim().replace(/^"|"$/g,'');if(!ok||!name)return null;
+ if(knownArchetype(name))return archetypeCode(name);   // EDOPro has it already: that one
+ return name;
+}
 // After a rename followed into other settings, say so once.
 const followed=n=>{if(n)say(`Also changed it in ${n} other place${n>1?'s':''}.`)};
 export function onSchemaChange(fn){changed=fn;setWeightsChange(fn);setRandomizerChange(fn);setDeckShopChange(fn);setShopChange(fn)}
@@ -252,7 +271,8 @@ const cardArt=id=>id!=null?({key:'_art',label:'Card picture (the whole card)',ty
  hint:'Only the illustration: the card is drawn around it with the game\'s own frames, like its randomized cards. Until then the art box stays empty.'});
 export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
  basics:[
-  {key:'name',label:'Name',type:'text',placeholder:'Skybound Dragon',after:(c,old)=>{if(old&&old!==c.name)retitled(old)}},
+  // The Archetypes note follows the name ("Red-Eyes ..." is a "Red-Eyes" card): its chips redraw (form.js box.redraw).
+  {key:'name',label:'Name',type:'text',placeholder:'Skybound Dragon',after:(c,old)=>{if(old&&old!==c.name)retitled(old);document.querySelectorAll('.relic-chips').forEach(b=>b.redraw?.())}},
   {key:'id',label:'Card ID',type:'number',hint:'Your own range: 201,000,000 to 299,999,999.',after:(c,old)=>{if(old&&old!==c.id)renamed(old)}},
   {key:'type',label:'Card type',type:'select',options:CARD_TYPES,rerender:true,after:c=>{
    // A Spell or Trap has no Attribute, Level or stats, and its "race" is its kind; a monster's is its Type.
@@ -270,9 +290,13 @@ export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
   cardArt(),
   {key:'desc',label:'Card text',type:'textarea',hint:'Leave it empty when the effect is made of blocks: the game writes the text, in every language.'},
   // OCTO on Discord, Dec 11: "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype".
-  // Saved as the set codes (mod-merge.js normalizeCard puts them in the card's engine data).
-  {key:'archetypes',label:'Archetypes',type:'chips',options:()=>(game.archetypes||[]).map(([code,name])=>[code,name]),addLabel:'Add an archetype…',empty:'In no archetype',
-   hint:'Cards and relics that name an archetype ("Red-Eyes" monsters, "Harpie" cards) count this card too. Up to 4.'}],
+  // Saved as set codes, or as names for the mod's own new archetypes (mod-merge.js normalizeCard). User, Dec 11:
+  // "archetypes should work with names only ... it should also work with new archetypes": the name counts too (archetypes.js).
+  {key:'archetypes',label:'Archetypes',type:'chips',options:()=>allArchetypes().map(([code,name])=>[code,name]),addLabel:'Add an archetype…',empty:'None picked',
+   create:{label:'New archetype…',run:newArchetype},note:archetypeNote,
+   hint:'Its name counts already ("Red-Eyes Inferno Dragon" is a "Red-Eyes" card): pick only what the name does not say.'},
+  {...checkbox('archetypes_by_name','Not in the archetypes its name says',c=>c.archetypes_by_name===false,(c,v)=>{if(v)c.archetypes_by_name=false;else delete c.archetypes_by_name}),
+   show:c=>c.archetypes_by_name===false||cardArchetypes({...c,archetypes:[],archetypes_by_name:true}).some(x=>x.how==='name')}],
  where:[
   {key:'_token',type:'custom',show:c=>c.type==='Token',render:c=>el('p',{class:'hint wide',text:`A token is in no pack or deck: card effects make it, e.g. Duel.CreateToken(tp,${c.id||'<its ID>'}) in a card's Lua script. Give it the name, Type, Attribute, Level, ATK and DEF the token should have.`})},
   {key:'_packLists',type:'custom',show:c=>c.type!=='Token',render:c=>{const id=Number(c.id),inPacks=(project.files['packs.json']?.add||[]).filter(p=>[...(Array.isArray(p.common)?p.common:[]),...(Array.isArray(p.rare)?p.rare:[])].map(Number).includes(id));

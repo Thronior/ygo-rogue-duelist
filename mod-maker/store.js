@@ -3,6 +3,7 @@
 import {readZip,writeZip} from './lib/mod-zip.js';
 import {inspectMod,describeMod,checkManifest,CODE_FILE} from './lib/mod-format.js';
 import {refreshTokens} from './tokens.js';
+import {cardArchetypes,ownArchetypes} from './archetypes.js';
 
 export const JSON_FILES=['mod.json','cards/cards.json','packs.json','characters.json','relics.json','curses.json','weights.json','run.json','bosses.json','challenges.json','achievements.json','events.json','menus.json','ui/layout.json','cpu.json'];
 JSON_FILES.push('randomizer.json');   // the card randomizer (randomizer-editor.js), 2026-12-09
@@ -169,9 +170,14 @@ export function check(game){
   if(/Ritual/.test(c.type||'')&&c.type!=='Spell Card'&&!(cards.add||[]).some(x=>Number(x.ritual_for)===Number(c.id)))note(`Card ${c.id} (${c.name||'?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
   const summonOnly=/Fusion/.test(c.type||'')&&c.materials?.length||c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card';
   if(Array.isArray(c.archetypes)&&c.archetypes.length>4)err(`Card ${c.id} (${c.name||'?'}): a card can be in at most 4 archetypes.`);
+  // Archetypes by name too (archetypes.js): past 4, the last ones are left out.
+  else{const dropped=cardArchetypes(c).filter(x=>x.dropped);if(dropped.length)warn(`Card ${c.id} (${c.name||'?'}) is in more than 4 archetypes; left out: ${dropped.map(x=>`"${x.name}"`).join(', ')}. Tick "Not in the archetypes its name says" or pick fewer.`)}
   if(!summonOnly&&!c.effects?.length&&!files.has(`cards/scripts/c${c.id}.lua`)&&c.type&&!/^Normal Monster$/.test(c.type)&&!c.desc)warn(`Card ${c.id} (${c.name}) has no effect blocks, script or text.`);
   for(const e of c.effects||[])for(const cat of ['conds','costs','acts','limits','others'])for(const b of e[cat]||[])if(!b.k)continue;else if(!game.blocks[cat]?.some(x=>x.key===b.k))err(`Card ${c.id}: "${b.k}" is not a ${cat.slice(0,-1)} block.`);
  }
+ // Two of the mod's own archetypes with one set code would be one archetype in the game.
+ {const own=ownArchetypes(),twice=own.filter((x,i)=>own.findIndex(y=>y[0]===x[0])!==i);
+  for(const [code,name] of twice)err(`The archetypes "${own.find(y=>y[0]===code)[1]}" and "${name}" get the same set code (0x${code.toString(16)}): rename one of them.`)}
  const packs=project.files['packs.json']||{},packIds=new Set(game.packs.map(p=>p.id));
  for(const p of packs.add||[]){
   if(!p.id||!p.name)err('A new pack needs an ID and a name.');

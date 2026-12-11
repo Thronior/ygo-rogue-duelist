@@ -21,6 +21,7 @@ import {game,CARD_TYPES,nextCardId} from './schemas.js';
 import {writeZip,readZip} from './lib/mod-zip.js';
 import {addAsset,removeAsset} from './assets.js';
 import {writeCdb} from './cdb-writer.js';
+import {cardSetcodes,ownArchetypes} from './archetypes.js';
 import {storeAllCardImages,splitAlwaysOn,effectText,cardText} from './card-studio.js';
 
 // EDOPro numbers (the game's mod-merge.js and randomizer.py use the same).
@@ -262,7 +263,8 @@ function cdbRow(c){
  const monster=!['Spell Card','Trap Card'].includes(c.type),d=c.data||{};
  let type=d.type;if(type==null){type=c.type==='Spell Card'?0x2|(SPELL_KINDS[c.race]??0):c.type==='Trap Card'?0x4|(TRAP_KINDS[c.race]??0):(MONSTER_TYPES[c.type]??0x21);
   if(c.type==='Fusion Monster'&&(c.effects?.length||project.text[`cards/scripts/c${c.id}.lua`]))type|=0x20}
- let setcode=0n;(d.setcodes||[]).slice(0,4).forEach((s,i)=>{setcode|=BigInt(Number(s)&0xffff)<<BigInt(16*i)});
+ // Its archetypes as the game gives them: picked, and those its name says (archetypes.js).
+ let setcode=0n;cardSetcodes(c).forEach((s,i)=>{setcode|=BigInt(Number(s)&0xffff)<<BigInt(16*i)});
  return {id:Number(c.id),ot:3,alias:Number(d.alias)||0,setcode,type,atk:monster?Number(c.atk)||0:0,def:monster?Number(c.defense??c.def)||0:0,
   level:monster?Number(c.level)||0:0,race:monster?Number(d.race)||RACES[c.race]||0:0,attribute:monster?Number(d.attribute)||ATTRIBUTES[c.attribute]||0:0,category:0,
   name:c.name||'',desc:c.desc||cardText(c)||'',strings:c.strings||[]};
@@ -293,6 +295,7 @@ export async function exportEdopro(){
   'by name or ID in the deck editor.','',
   blocks?'Cards made from effect blocks load expansions/script/randomizer.lua, the game\'s helper for them. Keep it with them.':'',
   noScript.length?`These cards have no script yet, so they have no effect in EDOPro: ${noScript.join(', ')}.`:'',
+  ownArchetypes().length?`The mod's own archetypes have these set codes (for scripts, or as "!setname" lines in a strings.conf): ${ownArchetypes().map(([code,name])=>`0x${code.toString(16)} ${name}`).join(', ')}.`:'',
   skipped?`${skipped} card${skipped===1?'':'s'} added from EDOPro ${skipped===1?'is':'are'} left out: EDOPro already has ${skipped===1?'it':'them'}.`:''].filter((l,i,a)=>l||a[i-1]).join('\r\n')+'\r\n'));
  const blob=await writeZip(out),name=`${id}-${m.version||'1.0.0'}-edopro.zip`;
  const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();

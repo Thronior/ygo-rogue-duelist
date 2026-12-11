@@ -6,6 +6,7 @@ import {toast} from './ui.js';
 import {el} from './form.js';
 import {setTokenGame,tokenSpec,tokenList,tokenOf,applyToken,tokenKeys} from './tokens.js';
 import {project} from './store.js';
+import {archetypeName,cardArchetypes,ownArchetypes,readArchetype} from './archetypes.js';
 // Blocks whose text names cards ({name}, {names}, {names_or}: "you control face-up {names}") get a "cards" box: names or
 // IDs, comma separated, saved as the codes and names the game reads (randomizer.py _fmt, randomizer.lua p.codes; one-card
 // blocks also p.code / p.name). Player feedback, Dec 10 (Sleepy 567, Spyroking): control_named could not take a name.
@@ -68,6 +69,8 @@ function paramsOf(b){
 // never adds a value the effect did not have. Numbers are typed as text for the same reason.
 function fieldFor(k){
  const info=paramInfo[k],name='P_'+k;
+ // An archetype (user, Dec 11): typed as its name, the game's or the mod's own; saved as its set code.
+ if(k==='setcode')return {type:'field_input',name,text:'',spellcheck:false};
  // How long an ATK/DEF change lasts (randomizer.STAT_DURATIONS), in words; empty is the game's default, the End Phase.
  if(k==='duration'&&game.statDurations)return {type:'field_dropdown',name,options:Object.entries(game.statDurations).map(([v,t])=>[t.trim()||'permanently',v==='end_phase'?'':v])};
  if(info?.types.has('boolean'))return {type:'field_checkbox',name,checked:false};
@@ -118,8 +121,9 @@ function defineCardBlocks(){
    return k==='s'?'':`[${k.replace(/_/g,' ')}]`});
   // A text cut short above can lose the placeholder: the box still comes.
   if(namesCards(b)&&!placed.has('CARDS')){args.push({type:'field_input',name:'CARDS',text:''});msg+=` · cards %${args.length}`}
-  for(const p of params)if(!placed.has(p)){args.push(fieldFor(p));msg+=` · ${p.replace(/_/g,' ')} %${args.length}`}
+  for(const p of params)if(!placed.has(p)){args.push(fieldFor(p));msg+=` · ${p==='setcode'?'archetype':p.replace(/_/g,' ')} %${args.length}`}
   const extras=extrasOf(b);let tip=`${b.label?b.label+' ('+b.key+')':b.key}: ${b.text||''}`;
+  if(params.includes('setcode'))tip+=`\n\nArchetype (optional): only cards of that archetype, by its name: one of the game's ("Red-Eyes") or this mod's own ("New archetype…" on a card). The card text then names it unless you write your own.`;
   if(namesCards(b)){delete extras.names;delete extras.codes;tip+=`\n\nCards: ${oneCard(b)?'the card\'s name or ID':'card names or IDs, separated by commas'} (the game's cards or this mod's).`}
   if(Object.keys(extras).length){args.push({type:'field_input',name:'MORE',text:''});msg+=` · extra settings %${args.length}`;
    tip+=`
@@ -143,6 +147,17 @@ const FROM_FIELD=[['hand_field','your hand and/or field'],['hand','your hand'],[
 const PROCEDURES=['summon_procedure','summon_procedure_ignoring'];
 // An archetype reads as the card text writes it: "Harpie" monsters (mod_relic_blocks._monster_name).
 const monsterWord=m=>String(m).startsWith('set:')?`"${m.slice(4)}"`:m;
+// The archetypes a relic's monster menu offers: the mod's own, those its cards are in (by name too), those its relics
+// already name, then the game's list. mod_relic_blocks.py knows every EDOPro archetype and the mods' own.
+function relicArchetypes(){
+ const names=[...ownArchetypes().map(r=>r[1])];
+ for(const c of project.files['cards/cards.json']?.add||[])for(const x of cardArchetypes(c))if(!x.dropped)names.push(x.name);
+ for(const m of JSON.stringify(project.files['relics.json']||{}).matchAll(/"set:([^"]+)"/g))names.push(m[1]);
+ return [...new Set([...names,...(game.relicBlocks.archetypes||[])])];
+}
+function relicMonsters(){
+ return [['any','any'],...game.relicBlocks.races.map(r=>[r,r]),...game.relicBlocks.attributes.map(a=>[a,a]),...relicArchetypes().map(n=>[`"${n}" archetype`,`set:${n}`])];
+}
 function relicField(k,spec){
  const name='P_'+k;
  if(spec.kind==='number')return {type:'field_number',name,value:spec.min??0,min:spec.min,max:spec.max};
@@ -151,7 +166,8 @@ function relicField(k,spec){
  if(spec.kind==='card')return {type:'field_input',name,text:'Blue-Eyes White Dragon',spellcheck:false};
  const options={from:FROM.map(([v,t])=>[t,v]),from_field:FROM_FIELD.map(([v,t])=>[t,v]),whose:[['your','you'],["your opponent's",'opponent'],['each','each']],side:[['your','you'],["your opponent's",'opponent']],
   // Archetypes (player question, Dec 10: "all Harpie monsters gain XX"): "set:<name>", checked by set code in the game.
-  monster:[['any','any'],...game.relicBlocks.races.map(r=>[r,r]),...game.relicBlocks.attributes.map(a=>[a,a]),...(game.relicBlocks.archetypes||[]).map(n=>[`"${n}" archetype`,`set:${n}`])]}[spec.kind];
+  // A menu made each time it opens: the mod's own archetypes and those its cards are in come first (user, Dec 11).
+  monster:relicMonsters}[spec.kind];
  return {type:'field_dropdown',name,options};
 }
 function defineRelicBlocks(){
@@ -199,6 +215,16 @@ function wrapInputs(item){
  if(item.k==='dice_branch'&&item.bands?.length){const c=chain(item.bands,()=>'ygo_band',b=>({LO:String(b.lo),HI:String(b.hi)}),bandInputs);if(c)out.BANDS=c}
  return out;
 }
+// A block keeps to an archetype and says nothing of it: its text names it ("Shadow Knight" monsters), which the player
+// can still change in the block's filter setting.
+function archetypeFilter(item){
+ const spec=Object.values(game.blocks).flat().find(x=>x.key===item.k),text=String(spec?.text||'');
+ if(!text.includes('{filter}'))return;
+ const kind=item.kind,monster=kind==='monster'||!kind&&/monster|summon|ATK|DEF|attack|Level|Tribut/i.test(text);
+ const noun=kind==='spell'?'Spell':kind==='trap'?'Trap':kind==='st'?'Spell/Trap':monster?'monster':'card';
+ const many=/\ball (other )?\{filter\}|\{filter\} (are|must)|any number of \{filter\}|up to \{n\} \{filter\}|\bother \{filter\}/.test(text)||/\{n\} \{filter\}/.test(text)&&Number(item.n)>1;
+ item.filter=`"${archetypeName(item.setcode)||item.setcode}" ${noun}${many?'s':''}`;
+}
 const NESTED=['tails_acts','bands'];
 function cardFields(item,type){
  const fields={},known=new Set(),tok=tokenOf(item),picked=new Set(tok?tokenKeys(item.k):[]);
@@ -209,7 +235,7 @@ function cardFields(item,type){
   if(picked.has(k))continue;
   // A value a dropdown does not offer stays in "extra settings" (or the hidden data), so nothing is lost on save.
   if(v===undefined||v===false||v===''||typeof v==='object'||options&&!options.includes(String(v)))continue;
-  known.add(k);fields[input]=typeof v==='boolean'?(v?'TRUE':'FALSE'):v}
+  known.add(k);fields[input]=k==='setcode'?archetypeName(v)||String(v):typeof v==='boolean'?(v?'TRUE':'FALSE'):v}
  // A coin's Tails and a die's ranges are blocks inside the coin or die block, not settings.
  const nested=WRAP_KEYS.includes(item.k)&&type===blockType('others',item.k);
  const more=Object.fromEntries(Object.entries(item).filter(([k])=>k!=='k'&&!known.has(k)&&!(nested&&NESTED.includes(k)))),json=Object.keys(more).length?JSON.stringify(more):'';
@@ -239,6 +265,7 @@ function readChain(block,prefix){
     if(spec&&boardCard(spec)){item.board=codes[0];item.board_name=names[0];delete item.codes;delete item.names}
     else if(spec&&oneCard(spec)){item.code=codes[0];item.name=names[0];delete item.codes;delete item.names}continue}
    if(f.name==='MORE'){const t=String(f.getValue()||'').trim();if(t)try{Object.assign(item,JSON.parse(t))}catch{throw Error(`The "extra settings" box of ${key} is not valid JSON.`)}continue}
+   if(f.name==='P_setcode'){delete item.setcode;const v=readArchetype(f.getValue());if(v!==undefined)item.setcode=v;continue}
    if(f.name.startsWith('P_')){
     const raw=f.getValue();
     // A checkbox's value is the text TRUE / FALSE; an unticked box leaves the parameter out.
@@ -246,6 +273,7 @@ function readChain(block,prefix){
     const v=typeof raw==='string'?parse(raw):raw;if(v!==undefined)item[f.name.slice(2)]=v}
   }
   const token=b.getField('TOKEN')?.getValue();if(token)applyToken(item,token);
+  if(item.setcode!=null&&!String(item.filter??'').trim())archetypeFilter(item);
   if(b.getInput('TAILS')){const t=readChain(b.getInputTargetBlock('TAILS'));if(t.length)item.tails_acts=t;else delete item.tails_acts}
   if(b.getInput('BANDS')){const bands=[];for(let r=b.getInputTargetBlock('BANDS');r;r=r.getNextBlock()){
     const x={lo:Number(r.getFieldValue('LO')),hi:Number(r.getFieldValue('HI')),acts:readChain(r.getInputTargetBlock('ACTS'))};
