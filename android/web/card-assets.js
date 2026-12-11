@@ -14,6 +14,9 @@ export async function completeImage(blob){
 }
 // Keep stable URLs, not a second in-memory copy of every card's artwork.
 // Installed web builds serve these URLs from the offline service-worker cache.
+// Modded play (mod-loader.js sets these): a mod's picture is never stored in the persistent cache under the game's own
+// path, and the game's art is not dropped as "retired" while mods hide cards, so a start with mods off is unchanged.
+export const artCacheRules={modsOn:false,modPath:()=>false};
 export async function preloadCards(cards,onProgress,{fetchImage=fetch,validateImage=async url=>{
  const image=new Image();image.src=url;try{await image.decode()}finally{image.removeAttribute('src')}
 },makeURL=blob=>URL.createObjectURL(blob),revokeURL=url=>URL.revokeObjectURL(url),workers=4}={}){
@@ -26,7 +29,7 @@ export async function preloadCards(cards,onProgress,{fetchImage=fetch,validateIm
  // Retired card artwork must not accumulate in the persistent browser cache.
  const activeIds=new Set(ids);
  for(const id of cardImages.keys())if(!activeIds.has(id))cardImages.delete(id);
- if(cache){
+ if(cache&&!artCacheRules.modsOn){
   const requests=await cache.keys().catch(()=>[]);
   for(const request of requests){
    const match=new URL(request.url).pathname.match(/\/assets\/cards\/(\d+)\.jpg$/);
@@ -55,7 +58,7 @@ export async function preloadCards(cards,onProgress,{fetchImage=fetch,validateIm
    const blob=await response.blob();bytes+=blob.size;
    // Only previously decoded, validated artwork enters the persistent cache.
    if(!cached&&!trusted&&!await completeImage(blob)){url=makeURL(blob);await validateImage(url);revokeURL(url);url=null;}
-   if(retained)await cache.put(path,retained).catch(()=>{});
+   if(retained&&!artCacheRules.modPath(path))await cache.put(path,retained).catch(()=>{});
   }
   cardImages.set(id,path);loaded++;
  }catch(error){if(url)revokeURL(url);failed.push({id,error:String(error)})}finally{processed++;report()}

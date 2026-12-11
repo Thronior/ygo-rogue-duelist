@@ -207,7 +207,9 @@ export function patchCampaign(files,mods,problems=[],{trusted=m=>!!m.trusted}={}
  // Characters (characters.json): mod_hooks.py adds and changes them while content.py loads.
  files['mods/characters.json']=JSON.stringify(mods.map(mod=>({mod:mod.manifest.name,data:readJSON(mod.files,'characters.json')})).filter(e=>e.data));
  // Python from trusted mods, and the list mod_hooks.py reads.
- for(const mod of mods)if(trusted(mod))for(const [path,bytes] of mod.files)if(/^code\/python\/[\w-]+\.py$/.test(path))files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`]=utf8(bytes);
+ // Its .py modules and the data they read (.json, .txt, .csv), also in subfolders (code/python/data/table.json is
+ // Path(__file__).parent / 'data' / 'table.json' from commands.py).
+ for(const mod of mods)if(trusted(mod))for(const [path,bytes] of mod.files)if(/^code\/python\/(?:[\w-]+\/){0,3}[\w-]+\.(?:py|json|txt|csv)$/.test(path))files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`]=utf8(bytes);
  files['mods/enabled.json']=JSON.stringify(mods.map(m=>({id:m.id,package:pythonPackage(m.id),name:m.manifest.name,version:m.manifest.version,trusted:trusted(m)})));
  files['mods/block-cards.json']=JSON.stringify(blockCards(mods));
  // The shop (shop.json, user 2026-12-10): items, prices and hooks in mod_shop_items.py; its "ui" in patchContent.

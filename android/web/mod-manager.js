@@ -8,6 +8,7 @@ import {modsInfo,usesOwnSave} from './mod-loader.js';
 import {optionsMarkup,readOptionInputs} from './mod-options.js';
 import {canOpenModsFolder,openModsFolder,canChooseModsFolder,chooseModsFolder,resetModsFolder,modsFolderInfo,syncModsFolder} from './mod-folder.js';
 import {updateRowMarkup,updateNotesMarkup,downloadUpdate,checkModUpdates,setAutoUpdate,updateInstalled} from './mod-updates.js';
+import {listBackups,requestRestore,backupsMarkup} from './mod-save-backup.js';
 import {loadCatalogue,catalogueMarkup,myLinks,addLink,removeLink,rememberLink,downloadFromLink,checkLink} from './mod-catalogue.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -37,6 +38,7 @@ async function render(){
  const loaded=new Set(info.mods.map(m=>m.id));
  const folderInfo=canChooseModsFolder()?await modsFolderInfo():null;   // a chosen folder adds "Default mods folder"
  const notes=[];
+ if(info.restored)notes.push(`<p class="mod-note">Your save was put back to the copy from ${esc(new Date(info.restored.at).toLocaleString())}.</p>`);
  if(info.skipped)notes.push(`<p class="mod-note warn">Skipped after a failed start: ${esc(info.skipped.join(', '))}.</p>`);
  for(const p of info.problems)notes.push(`<p class="mod-note warn">${esc(p)}</p>`);
  if(changed)notes.push(`<p class="mod-note">Restart the game to apply your changes.</p>`);
@@ -55,7 +57,7 @@ async function render(){
  }).join('');
  ui.dialog('Mods',`<div class="mod-manager">${notes.join('')}
   <p class="muted">Select a mod's .zip file to install it.</p>
-  <div class="actions">${button('Install a mod…','import','','primary')}${button('Mod catalogue…','catalogue')}${canOpenModsFolder()?button('Open mods folder','folder'):''}${canChooseModsFolder()?button('Change mods folder…','folder-choose'):''}${folderInfo?.custom?button('Default mods folder','folder-reset'):''}${mods.some(m=>m.manifest.updateUrl)?button('Check for updates','check-updates'):''}${button('Make a mod','maker')}${button('Restart game','restart')}</div>
+  <div class="actions">${button('Install a mod…','import','','primary')}${button('Mod catalogue…','catalogue')}${button('Save copies…','backups')}${canOpenModsFolder()?button('Open mods folder','folder'):''}${canChooseModsFolder()?button('Change mods folder…','folder-choose'):''}${folderInfo?.custom?button('Default mods folder','folder-reset'):''}${mods.some(m=>m.manifest.updateUrl)?button('Check for updates','check-updates'):''}${button('Make a mod','maker')}${button('Restart game','restart')}</div>
   <input id="mod-file" type="file" accept=".zip,.ygomod,application/zip" hidden>
   ${mods.length?`<ol class="mod-list">${rows}</ol>`:'<p class="muted">No mods installed yet.</p>'}</div>`);
 }
@@ -129,6 +131,10 @@ document.addEventListener('click',async e=>{
    for(const p of got.problems)ui.toast(p);
    await render();return}
   if(act==='back'){pending=null;saveFor=null;await render();return}
+  if(act==='backups'){ui.dialog('Save copies',backupsMarkup(await listBackups().catch(()=>[]),{esc,button}));return}
+  if(act==='backup-restore'){ui.dialog('Restore a save copy','<div class="mod-manager"><p>Put your save back to this copy? Your current save is kept as a copy too. The game restarts.</p>'
+   +`<div class="actions">${button('Restore','backup-restore-confirm',id,'primary')}${button('Back','backups')}</div></div>`);return}
+  if(act==='backup-restore-confirm'){requestRestore(id);location.reload();return}
   if(act==='catalogue'||act==='catalogue-refresh'){await showCatalogue(act==='catalogue-refresh');return}
   if(act==='link-go'){await installFromLink(document.querySelector('#mod-link')?.value);return}
   if(act==='link-install'){await installFromLink(id);return}

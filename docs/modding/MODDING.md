@@ -1345,6 +1345,13 @@ Maker's "Looks & sound" group has a page for each.
   `dialog`, `go`, `command`, `render`, `state`, `content`, `screen`, `showText(text, seconds)`,
   `playSound(path)`, `asset(path)`, `on(event, fn)` and `mod` (this mod's id, name, version).
 - `code/python/hooks.py`: functions `on_content_loaded(content)` and `on_cards_installed(game)`.
+- `code/python/commands.py`: the mod's own commands, for screens and modes of its own. `api.command('mod:<mod id>:<name>',
+  value)` calls `dispatch(name, value, save)` there and resolves to what it returns.
+  `save.read(default)` and `save.write(data)` keep one JSON file of the mod's own, `saves/mod-<mod id>.json`, at most
+  2 MB; it is kept with the save the mods play on and left alone when the mod is off. The game's own save files are
+  not handed over. Other `code/python/` files sit beside it: `.py` modules (`from . import helper`) and the data they
+  read (`.json`, `.txt`, `.csv`, up to 3 folders deep: `Path(__file__).parent / 'data' / 'tables.json'`). A failing command answers
+  `{"error": ...}` and is listed in the Mod Manager.
 - `code/lua/*.lua`: rules loaded in every duel.
 - `relics/<key>.lua` and `relics/<key>.py`, `curses/<key>.lua`, `cards/scripts/c<id>.lua`: see Relics, Curses and
   Cards above.
@@ -1354,6 +1361,12 @@ Maker's "Looks & sound" group has a page for each.
 
 ## What modded play changes
 
+- Mods never change the game's own files. They are laid over the game while it runs (pictures and sounds from the
+  mod, data and scripts merged as they load, Python files rebuilt at every start), so a start with every mod off is
+  the plain game. A mod's picture never enters the game's card-picture cache.
+- **Save copies:** the first start with mods playing on the normal save keeps a copy of that save first (Mod Manager
+  › **Save copies…**, the newest 12). Restoring one keeps the current save as a copy too. Mods on their own save never
+  touch the normal save.
 - Online rooms (Tag, Draft, Ultimate Collector) only pair players with exactly the same mods, files and option values
   (cpu.json and deck-rules.json included).
 - Only global stats are uploaded; replays, behaviour reports, cloud backup and achievement sync stay on the device.

@@ -12,7 +12,8 @@ import {patchCampaign as patchCampaignFiles,patchContent as patchContentFile,pat
 // Shadow Betting's standalone app (idle-bets-standalone.js isStandalone) never loads mods. Checked here without importing
 // that module, which pulls in cloud code that tests run without a browser cannot load.
 const isStandalone=()=>globalThis.SHADOW_BETTING_APP===true||new URLSearchParams(globalThis.location?.search||'').has('shadow-betting');
-import {cardImages} from './card-assets.js';
+import {cardImages,artCacheRules} from './card-assets.js';
+import {guardSave,applyPendingRestore} from './mod-save-backup.js';
 import {modCardPicture} from './mod-card-picture.js';
 import {patchRandomTable} from './mod-randomizer.js';
 import {keepEnglish,addLanguage,isModLanguage} from './i18n.js';
@@ -32,8 +33,17 @@ const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'
 const mime=path=>MIME[path.split('.').pop().toLowerCase()]||'application/octet-stream';
 
 // ---- Reading the enabled mods --------------------------------------------------------------------------------------
+// Every start: a save restore the Mod Manager asked for comes first (before the game reads the save), then the mods,
+// then the save copy taken before mods first play on the normal save (mod-save-backup.js).
 async function load(){
  if(isStandalone()||params.has('nomods')||!globalThis.indexedDB)return;
+ try{const restored=await applyPendingRestore();if(restored)state.restored=restored}catch(error){state.problems.push('The save copy could not be restored: '+error.message)}
+ await loadMods();
+ if(state.test)return;
+ try{await guardSave({onNormalSave:state.active&&!state.separateSave,mods:state.mods.map(m=>m.manifest.name)})}
+ catch(error){state.problems.push('No copy of your save could be kept before the mods played on it: '+error.message)}
+}
+async function loadMods(){
  // Not released to players yet (user, 2026-12-07: hidden in 0.2.54): only Mod Maker tests and the mod-game test site load mods.
  if(!modsReleased()&&!testRequested())return;
  // A test from the Mod Maker (mod-test.js): only the tested mod and installed mods it needs, never the crash skip.
@@ -82,7 +92,8 @@ async function activate(enabled){
  const ids=state.mods.map(m=>m.id+'@'+m.manifest.version+':'+m.hash+(m.manifest.options?.length?':'+JSON.stringify(optionValues(m)):'')).join('|');
  state.hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ids))),n=>n.toString(16).padStart(2,'0')).join('');
  for(const mod of state.mods)for(const [path,bytes] of mod.files){
-  const art=/^cards\/art\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
+  // cards/art/<id> and the game's own path assets/cards/<id>.jpg both replace a card's picture.
+  const art=/^(?:cards\/art|assets\/cards)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
   if(art){const url=URL.createObjectURL(new Blob([bytes],{type:mime(path)}));state.cardArt.set(Number(art[1]),url);state.assets.set(`assets/cards/${art[1]}.jpg`,url);continue}
   if(ASSET.test(path))state.assets.set(path,URL.createObjectURL(new Blob([bytes],{type:mime(path)})));
   else if(/^ui\/.+\.css$/i.test(path))state.css.push({mod:mod.id,text:utf8(bytes)});
@@ -96,6 +107,7 @@ async function activate(enabled){
   addLanguage(m[1],info.name,info.locale,info.flag?state.assets.get(String(info.flag).replace(/^\.\//,'')):null);
  }
  for(const [id,url] of state.cardArt)cardImages.set(id,url);
+ artCacheRules.modsOn=true;artCacheRules.modPath=path=>state.assets.has(path);
  installFetch();installStyles();if(state.assets.size){observing=true;installObserver()}
 }
 
@@ -203,7 +215,7 @@ export const modIdOf=id=>state.mods.find(x=>x.id===id||x.manifest.name===id)?.id
 export const modIndex=id=>state.mods.findIndex(m=>m.id===id);
 // The Mod Maker's "Test in a duel" setup for this test (mod-test.js), or null.
 export const modTestScenario=()=>state.test?.scenario||null;
-export const modsInfo=()=>({active:state.active,mods:state.mods.map(m=>({id:m.id,name:m.manifest.name,version:m.manifest.version,code:m.code.length>0})),problems:[...state.problems],folder:[...state.folder],skipped:state.skipped,separateSave:state.separateSave,hash:state.hash,test:state.test?{name:state.test.record.manifest.name,origin:state.test.origin}:null});
+export const modsInfo=()=>({active:state.active,restored:state.restored||null,mods:state.mods.map(m=>({id:m.id,name:m.manifest.name,version:m.manifest.version,code:m.code.length>0})),problems:[...state.problems],folder:[...state.folder],skipped:state.skipped,separateSave:state.separateSave,hash:state.hash,test:state.test?{name:state.test.record.manifest.name,origin:state.test.origin}:null});
 // Rooms pair only players with the same mods (developer, 2026-12-01). The rooms Worker accepts versions up to 24
 // characters (/^\d[\w.+-]{0,23}$/), so the mark is "+m" and 12 hex digits of the mod-set hash.
 export const roomVersion=version=>state.active?`${version}+m${state.hash.slice(0,12)}`:version;

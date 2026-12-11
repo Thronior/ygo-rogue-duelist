@@ -53,6 +53,60 @@ def run(point, **context):
             problems.append(f"{mod['name']}: on_{point} failed.\n{traceback.format_exc(limit=3)}")
 
 
+# ---- Commands (code/python/commands.py of a trusted mod; user, 2026-12-11) -------------------------------------------
+# A mod with screens of its own (a new game mode, like nguyendu's TCG Expansion modes) needs Python of its own and a save
+# of its own. The page sends command('mod:<mod id>:<name>', value); this calls dispatch(name, value, save) in the mod's
+# commands.py. save.read(default) and save.write(data) keep one JSON file, saves/mod-<mod id>.json, beside the game's
+# save files (so it goes wherever the mods' save goes: the normal save, or the mods' own save). Nothing else of the
+# game's save is handed over. A failing command is reported and answered with {"error": ...}; the game carries on.
+MOD_SAVE_LIMIT = 2_000_000
+_command_modules = {}
+
+
+class ModSave:
+    def __init__(self, mod_id):
+        import storage
+        self._storage = storage
+        self.path = storage.ROOT / f'mod-{mod_id}.json'
+        self.written = False
+
+    def read(self, default=None):
+        value = self._storage.read(self.path, None) if self.path.exists() else None
+        return default if value is None else value
+
+    def write(self, data):
+        text = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+        if len(text) > MOD_SAVE_LIMIT:
+            raise ValueError(f'a mod save holds at most {MOD_SAVE_LIMIT // 1_000_000} MB')
+        self._storage.write(self.path, json.loads(text))
+        self.written = True
+
+
+def command(action, value):
+    """'<mod id>:<name>' -> {'result': what dispatch returned, 'saved': whether the mod save was written}."""
+    mod_id, _, name = str(action).partition(':')
+    mod = next((m for m in enabled() if m.get('id') == mod_id), None)
+    if not mod or not mod.get('trusted'):
+        return {'result': {'error': f'no trusted mod "{mod_id}" is on'}, 'saved': False}
+    module = _command_modules.get(mod_id)
+    if module is None:
+        if not (ROOT / 'mods' / mod['package'] / 'commands.py').exists():
+            return {'result': {'error': f'{mod["name"]} has no code/python/commands.py'}, 'saved': False}
+        try:
+            module = _command_modules[mod_id] = importlib.import_module('mods.' + mod['package'] + '.commands')
+        except Exception:
+            problems.append(f"{mod['name']}: commands.py failed to load.\n{traceback.format_exc(limit=3)}")
+            return {'result': {'error': f'{mod["name"]}: commands.py failed to load'}, 'saved': False}
+    save = ModSave(mod_id)
+    try:
+        result = module.dispatch(name, value, save)
+        json.dumps(result)
+    except Exception as error:
+        problems.append(f"{mod['name']}: the command {name} failed.\n{traceback.format_exc(limit=3)}")
+        result = {'error': f'{mod["name"]}: {name} failed ({error})'}
+    return {'result': result, 'saved': save.written}
+
+
 # ---- Characters (characters.json in a mod) --------------------------------------------------------------------------
 # mod-merge.js writes mods/characters.json: [{"mod": name, "data": {add, change, loadouts, roster}}] in load order. New
 # characters come after every character and opponent of the game (ids follow CHARACTERS, as content.py requires), so
