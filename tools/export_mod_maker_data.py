@@ -552,6 +552,8 @@ def main(target):
     icons.mkdir(exist_ok=True)
     for f in sorted((Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')):
         (icons / f.name[len('genres-'):]).write_bytes(f.read_bytes())
+    # The modding guide, which the Maker's Guide panel shows (mod-maker/explain.js).
+    Path(target).with_name('guide.md').write_bytes((ROOT / 'docs/modding/MODDING.md').read_bytes())
     print(f'Wrote {target}: {len(data["cards"])} cards, {len(data["relics"])} relics, {len(data["recreations"])} real-card effects')
 
 

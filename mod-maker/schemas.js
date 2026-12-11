@@ -689,7 +689,7 @@ export const EDITORS=[
   {key:'separateSave',label:'Suggest a separate save (players choose when they turn the mod on)',type:'bool',wide:true},
   {key:'requires',label:'Needs these mods on (IDs)',type:'strings'},{key:'loadAfter',label:'Loads after these mods (IDs)',type:'strings'},
   {type:'section',label:'Code for the whole mod (optional)',icon:'code'},
-  fixedCode('code/main.js','JavaScript: runs when the game starts','Can show texts, play sounds and react to events (MODDING.md, "Code").'),
+  fixedCode('code/main.js','JavaScript: runs when the game starts','Can show texts, play sounds and react to events (Guide › Code).'),
   fixedCode('code/python/hooks.py','Python: changes the run data','Hooks into the campaign (cards, relics, rewards).'),
   fixedCode('code/lua/global.lua','Lua: runs in every duel','EDOPro Lua, loaded at the start of every duel.')]},
  {id:'cards',title:'Cards',icon:'card',file:'cards/cards.json',studio:true},
@@ -832,13 +832,14 @@ export const EDITORS=[
    {key:'screen',label:'Only on this screen',type:'select',options:SCREENS},
    {key:'once',label:'How often',type:'select',empty:'Every time',options:[['run','Once per run'],['ever','Once ever']]},
    ifFields,
-   {key:'do',label:'Do',type:'list',itemLabel:'Action',addLabel:'Add an action',fields:ACTION(),title:actionTitle,itemIcon:actionIcon}],title:e=>EVENT_NAMES[e.on]||'Event'},
+   // The actions shown depend on the moment: duel effects for in-duel moments only (pages/events-plus.js actionFields).
+   {key:'do',label:'Do',type:'custom',render:(e,rerender)=>formOf([{key:'do',label:'Do',type:'list',itemLabel:'Action',addLabel:'Add an action',fields:ACTION(PLUS.isDuelOn(e.on)?'duel':'event'),title:actionTitle,itemIcon:actionIcon}],e,rerender)}],title:e=>EVENT_NAMES[e.on]||'Event'},
   {key:'emotes',label:'Emotes (duel emote picker)',icon:'emote',type:'list',itemLabel:'Emote',addLabel:'Add an emote',itemIcon:'emote',thumb:e=>e.image?thumbOf(e.image):null,title:e=>e.text||(e.image?'Picture emote':'Emote'),fields:[{key:'text',label:'Text',type:'text'},picture('image','Or a picture','assets/emotes/'),sound('sound','Sound')]}]},
  {id:'menus',title:'Menus',icon:'menu',file:'menus.json',fields:[
   {key:'menus',label:'Menus',icon:'menu',type:'map',keyLabel:'Menu ID',newKey:'menu',title:(k,m)=>m?.title||'',fields:k=>[{key:'title',label:'Title',type:'text',wide:true},{key:'items',label:'Items',type:'list',itemLabel:'Item',addLabel:'Add an item',title:menuItemTitle,itemIcon:i=>i.image?'image':i.button?'play':i.title?'text':'menu',fields:[
    {key:'title',label:'Heading',type:'text'},{key:'button',label:'Button label',type:'text'},{key:'text',label:'Text',type:'textarea'},picture('image','Picture','assets/menu/'),
    checkbox('close','The button keeps the window open',o=>o.close===false,(o,on)=>{if(on)o.close=false;else delete o.close}),
-   {key:'do',label:'Button actions',type:'list',itemLabel:'Action',addLabel:'Add an action',fields:ACTION(),title:actionTitle,itemIcon:actionIcon}]},
+   {key:'do',label:'Button actions',type:'list',itemLabel:'Action',addLabel:'Add an action',fields:ACTION('menu'),title:actionTitle,itemIcon:actionIcon}]},
    {key:'code',label:'Code for this menu (JavaScript)',type:'code',pathKey:'code',ext:'.js',newPath:()=>`menus/${String(k).replace(/[^\w-]/g,'-')||'menu'}.js`,template:MENU_JS,placeholder:'menus/my-menu.js',
     hint:'Runs each time the menu opens, after its items. It can add its own buttons, texts and pictures, so a menu can be made entirely in code (leave Items empty). Players are asked to trust the mod.'}]},
   {key:'main',label:'Main menu cards',icon:'card',type:'list',itemLabel:'Card',addLabel:'Add a main menu card',thumb:c=>c.art?thumbOf(`assets/menu/${c.art}.jpg`):null,title:c=>c.label||'Card',fields:[{key:'label',label:'Title',type:'text'},{key:'subtitle',label:'Subtitle',type:'text'},{key:'menu',label:'Opens menu',type:'select',options:menuIds},
@@ -853,10 +854,10 @@ export const EDITORS=[
  ...RANDOMIZER_PAGES,
 ];
 const EVENT_NAMES={title:'The game has started',screen:'A screen opens',run_start:'A run starts',duel_start:'A duel starts',duel_won:'A duel is won',duel_lost:'A duel is lost',boss_won:'A boss is beaten',shop:'The shop opens',run_won:'A run is won',run_lost:'A run is lost',...PLUS.eventNames};
-function ACTION(){return [{key:'text',label:'Banner text',type:'text'},{key:'toast',label:'Small message',type:'text'},{key:'bubble',label:'Speech bubble',type:'text'},{key:'side',label:'Bubble side',type:'select',options:[['own','Your portrait'],['opponent','Opponent portrait']]},
+function ACTION(where){return [{key:'text',label:'Banner text',type:'text'},{key:'toast',label:'Small message',type:'text'},{key:'bubble',label:'Speech bubble',type:'text'},{key:'side',label:'Bubble side',type:'select',options:[['own','Your portrait'],['opponent','Opponent portrait']]},
  sound('sound','Sound'),picture('image','Picture','assets/events/'),
  {key:'menu',label:'Open menu',type:'select',options:menuIds},{key:'go',label:'Go to screen',type:'select',options:['title','characters','collection','achievements','settings','gallery','stats']},{key:'seconds',label:'Seconds',type:'number',min:1,max:15},{key:'delay',label:'Wait first (ms)',type:'number',min:0},
- ...PLUS.actionFields()]}
+ ...PLUS.actionFields(where)]}
 function actionTitle(a){return PLUS.actionTitle(a)||(a.text?`Banner: ${a.text}`:a.toast?`Message: ${a.toast}`:a.bubble?`Bubble: ${a.bubble}`:a.menu?`Open menu ${a.menu}`:a.go?`Go to ${a.go}`:a.image?`Picture ${a.image}`:a.sound?`Sound ${a.sound}`:'Action')}
 function actionIcon(a){return a.bubble?'emote':a.image?'image':a.sound?'sound':a.menu?'menu':a.go?'play':'text'}
 function menuItemTitle(i){return i.title?`Heading: ${i.title}`:i.button?`Button: ${i.button}`:i.image?`Picture ${i.image}`:i.text?`Text: ${String(i.text).slice(0,40)}`:'Item'}

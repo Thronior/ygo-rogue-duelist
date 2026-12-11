@@ -1,0 +1,1458 @@
+# Making mods for YGO Rogue Duelist
+
+A mod is a `.zip` file. Players install it from the **Mods** icon under the Discord icon on the main menu, then
+restart the game. In the Windows, Linux and Android apps, ZIPs put in the app's `Mods` folder are installed when the
+game starts (see [README.md](README.md) for where it is). Everything below is optional except `mod.json`. Working examples are in `examples/`:
+`sky-sample` (cards and a pack, no code), `test-mod` (a card and a sound) and `code-test-mod` (code).
+
+## mod.json
+
+```json
+{
+  "format": 1,
+  "id": "my-mod",
+  "name": "My Mod",
+  "version": "1.0.0",
+  "author": "you",
+  "description": "What it changes.",
+  "icon": "icon.png",
+  "separateSave": false,
+  "requires": [],
+  "loadAfter": [],
+  "options": [
+    {"id": "hard_shop", "label": "Hard shop", "type": "bool", "default": false},
+    {"id": "style", "label": "Style", "type": "choice", "choices": ["calm", "wild"], "default": "calm"},
+    {"id": "bonus", "label": "Bonus", "type": "number", "min": 0, "max": 50, "default": 10, "hint": "Coins per shop"}
+  ],
+  "variables": [
+    {"id": "stars", "label": "Stars", "start": 0, "min": 0, "max": 10},
+    {"id": "gems", "label": "Gems", "keep": true}
+  ],
+  "changelog": [{"version": "1.0.0", "date": "2026-12-09", "notes": ["First version."]}],
+  "updateUrl": "https://github.com/you/my-mod"
+}
+```
+
+- `id`: 2-40 lowercase letters, digits, `-` or `_`. Installing a mod with the same `id` replaces it (an update).
+- `icon`: a picture in the mod (PNG, JPG, WebP or GIF, up to 1 MB; square, 256 × 256 is plenty), shown on the
+  left of the mod in the Mod Manager. Without one, the Mods button's plus is shown.
+- `separateSave`: `true` suggests a separate save. Players choose when they turn on a mod that changes the game (Mods
+  window: "A separate save" or "My normal save", and "Change save…" later); this sets which button is suggested. A
+  separate save never touches the normal save, and each set of mods on separate saves has its own.
+- `loadAfter`: ids of mods this one must load after (it wins over them). `requires`: mods that must be on too.
+- `options` (up to 20): settings players change with the Mod Manager's "Options…" button. Each has an `id` (lowercase
+  letters, digits and `_`), a `label`, a `type` (`bool`, `choice` with its `choices`, or `number` with `min` and
+  `max`), a `default` and an optional `hint`. Entries that break these rules are dropped. New values apply after a
+  restart and are kept with the installed mod. Rules, events, boss rules and levels read them with the `option`
+  condition (see Run rules). Online rooms pair only players who use the same values.
+- `variables` (up to 50): numbers the mod keeps. `id` is a lowercase letter, then lowercase letters, digits or `_`
+  (up to 40); `start` (default 0), `min` and `max` are optional. Without `"keep": true` each run has its own value
+  (a new run starts again); with it the value is kept on the device across runs. An action changes them with
+  `"var": {"name": "stars", "add": 1}` (less than 0 takes away) or `{"name": "stars", "set": 5}` (or a list of these),
+  in events, menu buttons and run rules; the `var` condition reads them; any event or menu text (title, text,
+  button, banner, message, bubble) shows one with `{var:stars}`. A text in the same action as the change shows the new
+  value, and an open menu redraws with the new values. Undeclared names are this run's, starting at 0.
+- `changelog` and `updateUrl`: see below.
+
+### Patch notes and updates
+
+- **Patch notes:** `changelog` in mod.json (a list of `{"version", "date", "notes": [...]}`), else `changes.json` in
+  the mod (the same list, or `{"versions": [...]}`), else `CHANGES.md` (`## 1.2.0 (2026-12-09)` headings with
+  `- note` lines). After a player installs another version, the next start shows "What's new in <mod> v<version>"
+  once, with the notes of every version since the one they had.
+- **updateUrl:** updates come from **GitHub only** (the game cannot reach other sites). Use one of:
+  - **The mod's GitHub repository** (easiest), `https://github.com/<you>/<repo>`. Publish each version as a GitHub
+    release: the tag is the version (`v1.2.0` or `1.2.0`), attach the mod ZIP to it, and the release text becomes the
+    update notes. The game reads the latest release and checks the ZIP against the SHA-256 GitHub records for it.
+  - **An update file on GitHub** (a `raw.githubusercontent.com` or `github.com` address):
+    `{"version": "1.2.0", "url": "https://github.com/<you>/<repo>/releases/download/v1.2.0/my-mod.zip", "notes": "What changed", "sha256": "<hex of the ZIP>"}`
+    (`sha256` is optional). The ZIP must be on GitHub too.
+
+  The game reaches GitHub directly or through `gh-proxy.org` (for players where GitHub is blocked). Any other
+  address is reported in the Mod Manager ("updates must come from GitHub") and never contacted.
+- The game checks each mod at most once a day, a few seconds after the title screen is up; it never holds up the
+  start and does not check during a Maker test. The Mod Manager then offers "Update to vX": it downloads the ZIP,
+  checks its sha256, id and version, and opens the normal install window with "What's new". It also has "Update
+  automatically: On/Off" and "Check for updates". An update that adds or changes code must be trusted again.
+- In the Mod Maker, Mod info has a patch-notes editor and the update address. With a repository address,
+  "Get the release ZIP…" exports the ZIP to attach to a release tagged `v<version>`; with an update-file address,
+  "Write the update file…" exports the ZIP and its update file with the sha256.
+
+### Sharing mods: the Mod catalogue
+
+The Mod Manager's **Mod catalogue…** window installs mods from links, with no server of the game's own:
+
+- **From the game:** the list in `docs/modding/catalogue.json` of the game's GitHub repository
+  (`{"format": 1, "mods": [{"id", "name", "author", "description", "url", "tags": [...]}]}`; `url` is the
+  mod's GitHub repository or a `.zip` on GitHub). The game reads it at most once a day; a mod is added by adding a
+  row there, and players see it after the next game release. `id` lets the window show "Installed v1.2.0".
+- **Install from a link:** a player pastes a mod's link: its GitHub repository (the game takes the `.zip` attached
+  to the latest release, checked against GitHub's SHA-256) or a `.zip` file on GitHub. **Keep link** saves it under
+  **My links** on that device, to install or update it again later.
+- Only GitHub works: Google Drive, Dropbox, MEGA and other sites block downloads from other pages (and the game only
+  reaches GitHub, through `gh-proxy.org` where needed), so their links are refused with that reason.
+- Every download opens the normal install window ("This mod contains code" and the save choice included). Publishing
+  a mod as a GitHub release (see **updateUrl** above) gives it updates too.
+
+## Changing game data: add, change, remove
+
+Every JSON file a mod ships uses the same shape:
+
+```json
+{ "add": [ { "id": "...", ... } ],
+  "change": { "<id>": { "field": "new value" } },
+  "remove": [ "<id>" ] }
+```
+
+- Inside `change`, an object merges into the old value, `null` deletes a field, and a list is edited item by item
+  with `{"+": [items to add], "-": [items to take out]}`. Anything else replaces the old value.
+- `{"replace": <whole value>}` replaces a file's value completely.
+- `data/<name>.json` in a mod patches the game's `data/<name>.json` with these rules (for lists the game keeps
+  elsewhere: archetypes, banlist, opponents' tiers...). `data/decks/index.json` maps deck names to files.
+
+## Cards: cards/cards.json
+
+A new card or relic may have `"folder": "Dragons"`: the Mod Maker groups its Cards and Relics lists by it (collapsible,
+renamable folders); the game ignores it.
+
+```json
+{
+  "add": [
+    {
+      "id": 201100002,
+      "name": "Gust Sprite",
+      "type": "Flip Effect Monster",
+      "race": "Winged Beast",
+      "attribute": "WIND",
+      "level": 2, "atk": 300, "defense": 400,
+      "desc": "",
+      "effects": [
+        {"kind": "activated", "conds": [{"k": "flip"}],
+         "acts": [{"k": "move_target", "side": "both", "zone": "field", "kind": "monster", "n": 1, "to": "hand"}]}
+      ],
+      "packs": [{"pack": "EN-LOB", "rarity": "Rare"}, "MOD-SKY"],
+      "decks": [{"deck": "opponent-22-tier-1", "copies": 2}]
+    }
+  ],
+  "change": {
+    "40640057": {"atk": 500, "data": {"attack": 500}}
+  }
+}
+```
+
+- **IDs:** use your own range between 201,000,000 and 299,999,999 so mods do not clash (191,000,000 to 200,999,999
+  are the game's randomized cards: the loader refuses them, and the Mod Maker moves them when it opens the mod). Two mods that add the same
+  ID cannot be on together (the game names both).
+- **Cards from EDOPro:** a card EDOPro has and the game does not keeps its official ID (any ID outside the ranges
+  above). Give it `data` with EDOPro's numbers (`type`, `race`, `attribute`, `setcodes`, `alias`); the game already
+  ships EDOPro's official script for almost every such card, so the card needs no script of its own (a script in
+  `cards/scripts/` would make players trust the mod). The Mod Maker's **Add cards** window does all of this from a
+  pasted list of IDs, names or a `.ydk`: it fills the card from EDOPro's database, fetches its picture from EDOPro's
+  picture server and, for the very few cards the game has no script for, the script from Project Ignis's CardScripts.
+- **Export for EDOPro:** the Maker's **Export the cards for EDOPro** button writes the mod's own cards (201,000,000 to
+  299,999,999) as an EDOPro card pack to unzip in an EDOPro folder: `expansions/<mod>.cdb`, `expansions/pics/` and
+  `expansions/script/` (cards made from blocks load `randomizer.lua`, which comes with them).
+- **Custom cards from JSON:** the Maker's **Import custom cards (JSON)** button takes a JSON list of cards (a
+  `cards.json`, a plain list, or YGOPRODeck-style `{"data": [...]}`, with `type` as words or EDOPro's numbers), their
+  pictures (`<id>.jpg` or `.png`, whole card pictures) and scripts (`c<id>.lua`), picked together or inside ZIPs. A card
+  with a game card's ID gets a free ID of the mod's own (its picture and script follow it); Synchro, Xyz, Pendulum and
+  Link cards are left out.
+- **type:** `Normal Monster`, `Effect Monster`, `Flip Effect Monster`, `Fusion Monster`, `Ritual Monster`,
+  `Ritual Effect Monster`, `Spirit Monster`, `Toon Monster`, `Union Effect Monster`, `Gemini Monster`, `Token`,
+  `Spell Card`, `Trap Card`.
+- **Fusion Materials:** a `Fusion Monster` lists them in `materials`, one entry per material: `{"k": "code", "v": <card ID>}`
+  (that card), `{"k": "race", "v": "Dragon"}` (any monster of a Type), `{"k": "attr", "v": "DARK"}` (any monster of an
+  Attribute), `{"k": "normal"}` (any Normal Monster), `{"k": "low"}` (Level 4 or lower) or `{"k": "high"}` (Level 5 or
+  higher). At least 2. "Polymerization" and other Fusion Spells then Fusion Summon it, and the card text starts with
+  them (`"Koumori Dragon" + 1 Dragon monster`). The Mod Maker's "Fusion Materials" box on a Fusion Monster sets these.
+- **When Chain sometimes asks:** `"chain_ask": ["summon", "attack"]` makes the game's Chain sometimes setting ask
+  about this card at those moments only (when it can really be activated): `any` (whenever possible), `summon`,
+  `attack`, `damage_step`, `chain` (in answer to a chain), `before_battle` (end of the opponent's Main Phase 1),
+  `battle_start`, `draw_phase`, `standby`, `end_phase`, `set`, `destroyed`, `to_grave`, `damage`, `recover`, `draw`,
+  `position`. `"chain_ask_turn": "mine"` or `"theirs"` limits them to one player's turns. Without `chain_ask` a card
+  your mod adds asks whenever it can be activated when a monster is Summoned, an attack is declared or an effect is
+  activated (as `["summon", "attack", "chain"]`); a game card you change keeps the game's rules. Chain always and No
+  chain are not changed. The Mod Maker's card screen sets these.
+- **Ritual Spells:** a `Spell Card` with `race` `Ritual` names the Ritual Monster it summons in `ritual_for` (its ID);
+  the player Tributes monsters whose Levels add up to that monster's Level. Its effect blocks happen right after the
+  Ritual Summon. In the Mod Maker, a Ritual Monster's "Ritual Spell" box makes one for it or picks one of the mod's.
+- **Tokens:** a `Token` card is made only by card effects (`Duel.CreateToken(tp, <its id>)` in a card script). Give it
+  its name, Type, Attribute, Level, ATK and DEF; it goes in no pack or deck and stays out of the Collection.
+  Effect blocks that make a token pick which one: the generic ones (`token_ss`, `tokens_ss_per_opp_monster`,
+  `token_summon_attack`, `union_equipped_kill_token`) hold its code and stats (`tcode`, `n`, `def_n`, `level`, `race`,
+  `attr` for `token_ss`), and the ones with a token of their own (`wicked_token`, `scapegoat_tokens`, `ojama_tokens`...)
+  make another one with `tk` (its ID) and `tk_name`, `tk_atk`, `tk_def`, `tk_level`, `tk_race`, `tk_attr`. The Mod
+  Maker's "token" box on those blocks fills all of this in from your Token cards or the game's tokens.
+- **race:** a monster's Type (`Dragon`, `Winged Beast`, `Beast-Warrior`...). For a Spell: `Normal`, `Quick-Play`,
+  `Continuous`, `Equip`, `Field` or `Ritual`. For a Trap: `Normal`, `Continuous` or `Counter`.
+- **attribute:** `DARK`, `LIGHT`, `EARTH`, `WATER`, `FIRE`, `WIND` or `DIVINE`.
+- The engine data is filled in from these fields. Give `"data": {...}` (EDOPro's numbers) only for something they
+  cannot say.
+- **archetypes:** up to 4 archetype set codes (EDOPro's `!setname` numbers: `59` is "Red-Eyes"), so cards and relics
+  that name an archetype count the card too. The Mod Maker's Archetypes field picks them by name.
+- **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's picture (the whole card).
+  To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
+  picture into the card's own art box and saves the result there; its name, frame and text stay official.
+- **Effects without code:** `effects` is a list of effects built from the game's blocks (`data/randomizer/BLOCKS.md`,
+  the same blocks that rebuild the game's real cards). Each effect has `kind` (`activated`, `continuous` or `rule`)
+  and lists `conds`, `costs`, `acts`, `limits`, `others`. Leave `desc` empty and the game writes the card text from
+  the blocks, and translates it into every language. A block the game does not know is reported and the card has no
+  effect. The Mod Maker edits these as drag-and-drop blocks ("Edit effects as blocks…" on a card), and can start from
+  any of the game's real cards.
+- **Coin tosses and die rolls:** one of these in an effect's `others` wraps its actions. `{"k": "coin"}` runs the
+  actions on Heads and its `tails_acts` (a list of action blocks) on Tails; `coins` (1-5) and `heads` (how many must be
+  Heads, all when left out) toss several coins. `{"k": "call"}` is a called toss: a right call runs the actions, a
+  wrong one runs `tails_acts`. `{"k": "dice_mult"}` multiplies the actions' amounts by a six-sided die. `{"k":
+  "dice_branch", "bands": [{"lo": 1, "hi": 2, "acts": [...]}, {"lo": 3, "hi": 6, "acts": [...]}]}` runs the actions of
+  the range the die lands in (ranges may not share a result; a result no range covers does nothing). A range may also
+  have its own `costs` and `limits`: the costs are paid when that result comes up ("1-2: Pay 500 LP, and if you do,
+  draw 2 cards"; nothing happens if they cannot be), and only paying LP, discarding, sending from the hand,
+  banishing, milling and Tributing work there. Its limits are `opt`/`hopt` (once per turn) or `once_duel`, counted per
+  card name, and the locks `no_bp`, `no_ss` and `self_no_attack` for the rest of the turn. Only activated effects
+  toss or roll, once per effect. In the Mod Maker these are the blocks under "Others", with slots for the Tails
+  actions and for each range's actions, costs and limits.
+- **How long an ATK/DEF change lasts:** `stat_mod_all` takes a `duration`: `end_phase` (when left out),
+  `opp_turn` (until the end of your opponent's turn), `battle_phase` or `permanent`.
+- **Effects with code:** `cards/scripts/c<id>.lua`, an EDOPro card script. Lua is code: players are asked to trust
+  the mod. A script also replaces an official card's script.
+- **packs:** pack ids, or `{"pack": id, "rarity": "Common" | "Rare" | "Super Rare" | ...}`. Common goes in the common
+  slots; every other rarity in the rare slot. Any rarity name works and is the card's label when the pack opens; its
+  kind sets the shine: Super (Super Rare, Super Parallel Rare), Ultra (Ultra, Ultra Parallel, Ultimate, Gold, Platinum
+  Rare) or Secret (Secret, Prismatic Secret, Ghost, Starlight, Collector's, Quarter Century Secret Rare). A pack's
+  `"rarities": {"<id>": ["Ghost Rare"]}` does the same for its own cards. The rarity also sets how often the card is
+  pulled, against a Rare card's chance: Super 50%, Super Parallel 40%, Ultra 25%, Ultra Parallel and Gold 20%,
+  Ultimate 15%, Platinum 12%, Secret 10%, Prismatic Secret 8%, Collector's 6%, Quarter Century Secret 5%, Ghost 4%,
+  Starlight 2.5% (other names by their kind). A card's own `"rarity_weights": {"<id>": n}` on the pack wins.
+- **decks:** opponent decks by name (`data/decks/index.json`), with `copies` (1-3) and `section` (`main`/`extra`).
+- Whole decks: `decks/<file>.ydk` adds or replaces a deck file. With a game deck's file name it changes that
+  opponent's deck (the Mod Maker's "Changed game decks" starts from the game's list). The Maker's Deck builder makes
+  and tests these decks (see "Testing a deck" at the end).
+- **change** edits existing cards. Text and stats are fields (`desc`, `atk`...); what a duel uses is in `data`
+  (`attack`, `defense`, `level`...), so change both.
+
+## CPU hints: cpu.json
+
+How the CPU plays a card: the mod's new cards, or any of the game's cards (a game card needs no other change to get a
+hint). Every CPU reads them: opponents in runs, Watch CPU Duel, Tag and Draft CPUs and the Mod Maker's deck test.
+
+```json
+{
+  "cards": {
+    "201100001": {"activate": "when", "when": [{"k": "opp_monsters", "min": 2}], "priority": 8},
+    "55144522":  {"activate": "never"},
+    "201100002": {"summon": "set", "keep": true, "when": [{"k": "being_attacked"}]},
+    "201100003": {"targets": "weakest", "fodder": "never"},
+    "201100004": {"set": "always", "note": "bait for removal"},
+    "201100005": {"attack_it": "never", "remove_it": "never", "note": "burns whoever attacks it"}
+  },
+  "combos": [
+    {"name": "Sky line", "with": [201100003], "play": [201100002, 201100001]}
+  ]
+}
+```
+
+Card hints (every field is optional; leave it out, or give `"auto"`, and the game decides as before):
+
+- **activate**: `always` (whenever it can), `when` (only while every condition in `when` holds) or `never`.
+- **priority** (1-10, default 5): how early an activated card is played among the CPU's planned plays. It becomes the
+  activation score 80 + 4 × priority (84-120). The game's own planned plays sit at 80 and up, so 10 goes before
+  almost all of them and 1 after most.
+- **set**: `always` (Spells and Traps: Set it rather than activate it from the hand) or `never`.
+- **summon**: `attack`, `defense` (face-up Defense Position) or `set` (face-down Defense Position). A priority also
+  makes an Attack Position Summon come earlier.
+- **targets**: what the card's own effect picks first on the field or in a Graveyard: `strongest`, `weakest`,
+  `face_down`, `face_up`, `spell_trap` or `monster`. The opponent's cards always come before the CPU's own; the hint
+  orders them.
+- **keep**: `true` keeps the card in the hand (not activated, Summoned, Set, Tributed or discarded) until every
+  condition in `when` holds. With no `when` it stays in the hand for good.
+- **fodder**: as a Tribute or a discard or cost, `first` (use this card first) or `never` (keep it; it is still used
+  when nothing else can pay).
+- **attack_it** and **remove_it**: how a CPU treats the card while its opponent controls it face-up. `attack_it`:
+  `never` (its monsters never attack it, for a card like Yubel that punishes attacks) or `first` (attack it rather than
+  another monster, when the attack is a good one anyway). `remove_it`: `never` (its effects pick it last, and it counts
+  as worth nothing to destroy, banish or take) or `first` (picked first, worth more). A face-down card has no hint: the
+  CPU never reads hidden cards.
+- **note**: free text for you; the game ignores it.
+
+Conditions (`when`) are `{"k": "<condition>", ...}`. Every condition also takes `"not": true` for the opposite.
+
+- `opp_monsters`, `own_monsters` (`min`, `max`): the opponent or the CPU controls that many monsters (`min` 1 if
+  neither is given).
+- `opp_backrow`, `own_backrow` (`min`, `max`): that many Spells and Traps on that side.
+- `hand` (`min`, `max`): that many cards in the CPU's hand.
+- `lp_below`, `lp_above` (`n`): the CPU's LP are under or over n. `opp_lp_below` (`n`): the opponent's LP are under n.
+- `turn_min` (`n`): from turn n.
+- `can_win`: the CPU's attacks can win this turn. `opp_stronger`: the opponent has a monster stronger than all of the
+  CPU's.
+- `my_turn`, `their_turn`: whose turn it is. `being_attacked`: an opponent's monster is attacking.
+- `on_field`, `in_grave` (`card`, `side`: `you`, `opponent` or `any`): that card is face-up on the field or in a
+  Graveyard.
+
+**combos** are `{"name", "with": [ids], "play": [ids]}`. While every `with` card is face-up on the CPU's field, the CPU
+plays the `play` cards in that order (Normal or Special Summon, or activate). A step counts as done once that card was
+activated this turn or is face-up on the field. Later steps wait (not played, not Summoned) while an earlier step is
+still in the hand or on the field. A combo with no `with` starts whenever its first card can be played.
+
+- A winning attack the CPU finds itself beats every hint and combo. The game's own rules for its cards (such as cards
+  it always keeps in the hand) still apply, and a hint never makes an illegal play legal.
+- Problems (an unknown field, value, condition or card ID, a priority outside 1-10, `when` without conditions) are
+  listed in the Mod Manager and the Maker's Check page; the rest of the file still works.
+- When two mods hint the same card, the later mod wins field by field.
+- Without a cpu.json the CPU plays exactly as before; with one, each decision costs one lookup per card.
+- cpu.json is not code (no trust question), but it changes play: a mod with it is not "looks only" (see "What modded
+  play changes").
+- In the Mod Maker, every card on the Cards page has "How the CPU plays <card>", and the Deck builder page lists every
+  hint and can add one to any game card.
+
+## The card randomizer: randomizer.json
+
+The randomizer makes the randomized cards of Random Packs (shops, Absolute Random, Tag and Draft rooms) and of
+Copycat's Randomizer loadout. `randomizer.json` changes how it works, without code. Every setting is optional: a
+missing one keeps the game's value (the Mod Maker shows it greyed in each empty box). Settings are read once when the
+game starts, the same way on every device, so Tag and Draft partners (who run the same mods) still make the same cards
+from the same seeds.
+
+```json
+{
+  "appearance": {"shop_chance": 0.1, "pack_size": 9, "copycat_pool": 1000},
+  "shapes": {
+    "kinds": {"monster": 1391, "spell": 418, "trap": 304},
+    "frames": {"normal": 586, "effect": 708, "fusion": 77, "ritual": 20},
+    "spell_types": {"Normal": 192, "Quick-Play": 43, "Continuous": 72, "Equip": 85, "Field": 26},
+    "trap_types": {"Normal": 187, "Continuous": 97, "Counter": 20},
+    "levels": {"effect": {"7": 300, "8": 200}},
+    "types": {"Dragon": 400, "Zombie": 0},
+    "attributes": {"LIGHT": 300},
+    "monster_kinds": {"spirit": 0.02, "toon": 0, "union": 0.01},
+    "type_match": 0.9
+  },
+  "effects": {
+    "count_decay": {"conds": 0.3, "costs": 0.3, "acts": 0.62, "limits": 0.26, "others": 0.08},
+    "max_pieces": {"conds": 2, "costs": 1, "acts": 2, "limits": 1, "others": 1},
+    "effect_chance": {"m_fusion": 0.8, "m_ritual": 0.8, "s_ritual": 0.75},
+    "structure": {"m_main": {"always_on": 0.35, "timing": 0.79, "state": 0.02, "aura_state": 0.01, "cost": 0.19}},
+    "power_decay": {"conds": [0.15, 0.35, 0.8], "costs": [0.12, 0.4, 0.9]},
+    "power_mult": [0.8, 1.3, 1.7],
+    "crazy": 0.03, "stat_jitter": 500, "tilt": -3, "tilt_per_condition": 1.6, "genre_cap": 3,
+    "equip_only": 0.55, "win_min_conditions": 2,
+    "tiers": {"common": 8, "uncommon": 4, "rare": 2, "very rare": 1}, "unique_tier": 0.028,
+    "families": {"burn": 2, "negate": 0.5},
+    "durations": {"end_phase": 6, "opp_turn": 2, "battle_phase": 1, "permanent": 1},
+    "coin": {"coin_tails": {"none": 5, "damage": 4, "skip_turn": 1, "mill_opp_gy": 1},
+             "call_tails": {"none": 8, "damage": 2, "skip_turn": 1, "mill_opp_gy": 1}, "amounts": [500, 1000]}
+  },
+  "blocks": {
+    "blocks": {"draw": 0, "damage": 3, "coin": 2},
+    "texts": {"damage": "inflict {n} damage to your opponent"}
+  },
+  "names": {"exclude": ["Dark Magician"], "exclude_art": [46986414], "extra": [201000001], "only": [], "art_matches_type": true},
+  "dealer": {"real_cards": true, "rolled_share": 0.12, "whimsy": 0.22, "whimsy_copy": 0.9,
+             "free_hand_summon": 0.05, "hand_cost_share": 0.5}
+}
+```
+
+- **appearance**: `shop_chance` is how often a normal shop puts a Random Pack in its second pack slot (0-1;
+  Copycat's Randomizer shops sell only randomized cards anyway). `pack_size` is the cards in a Random Pack (1-15,
+  also Absolute Random's and the Tag and Draft rooms' packs). `copycat_pool` is the cards Copycat's Randomizer makes
+  at the start of a run (30-3000; more is slower on phones). The Absolute Random relic's rarity is a relic weight
+  (weights.json).
+- **shapes**: weights only count against each other, and a table you give is merged into the game's (so
+  `"kinds": {"trap": 0}` keeps monsters and Spells as they are and drops Traps).
+  - `levels` is per monster frame (`normal`, `effect`, `fusion`, `ritual`) and Level 1-12. ATK and DEF then come from
+    real monsters of that Level, and a monster whose effect needs a Tribute Summon is still raised to Level 5 or 7.
+  - `types` and `attributes` are weights per Type and Attribute (0 = never). Type and Attribute are still rolled
+    together the way real monsters pair them (no WATER Fiends), so turning off every Attribute a Type has removes
+    that Type.
+  - `monster_kinds` is the share of Effect Monsters made as Spirit, Toon or Union (0-1, together at most 1; 0 turns
+    the kind off).
+  - `type_match`: how often a monster is the Type or Attribute its own effect names.
+- **effects**:
+  - `count_decay` (0-0.95): how fast more pieces get rarer, per kind of piece (conditions, costs, actions,
+    restrictions, others = coins, dice and upkeep). `max_pieces`: the most of each in one effect (0-5, actions 1-5).
+  - `effect_chance`: how often Fusion and Ritual Monsters have an effect, and Ritual Spells an extra one.
+  - `structure`, per card frame (`m_main`, `m_fusion`, `m_ritual`, `s_normal`, `s_quick`, `s_cont`, `s_equip`,
+    `s_field`, `s_ritual`, `t_normal`, `t_cont`, `t_counter`): the chances an effect is always-on, has a timing, a
+    condition, (always-on) a condition, a cost.
+  - `power_decay` and `power_mult` make costs and conditions likelier on strong effects (ordinary, strong, very
+    strong).
+  - `crazy`: the share of cards allowed to be stronger than real cards. `stat_jitter`: how much rolled ATK changes
+    vary. `tilt`: how much amounts lean to the low end (0 = even); `tilt_per_condition`: how much each condition
+    raises them. `genre_cap`: the most effect category icons on one card. `equip_only`: how often Equip Spells name
+    what they equip to. `win_min_conditions`: the conditions an instant win needs.
+  - `tiers` and `unique_tier` weigh the hand-made blocks by rarity. `families` multiply whole families of effects
+    (gamble, burn, gain LP, draw, search, special summon, destroy, bounce, banish, negate, stats, position, discard,
+    mill, control, attack lock, piercing/direct, upkeep).
+  - `durations`: how long ATK/DEF changes last. `coin`: what a lost toss or a wrong call does (weights) and the
+    damage it deals.
+  - Most of these shape **rolled** cards. With the real-card dealer on (the game's way) most cards copy real cards'
+    layouts, so turn `dealer.real_cards` off, or raise `rolled_share`, for them to shape every card.
+- **blocks**: `blocks` gives any block (the Maker lists them all, with how many real cards use each) a multiplier:
+  2 = twice as often, 0.5 = half. **0 turns it off**: it is never rolled or dealt, and no real-card layout that keeps
+  it whole is dealt. A block another one always brings with it (its "needs") still comes with that one. Dice are the
+  blocks `dice_mult` and `dice_branch`. `texts` rewords a block in English; the new text may only use the block's own
+  `{placeholders}`.
+- **Translating reworded blocks:** other languages translate randomized cards clause by clause, so a reworded clause
+  shows in English unless the mod adds its translation in `i18n/random/<lang>.json`:
+  `{"units": {"Inflict {n1} damage to your opponent with a loud bang.": "Füge deinem Gegner mit lautem Knall {n1} Schaden zu."}}`.
+  A clause is cut at ":", ";", ".", ", then" and ", and if you do,", keeps that separator, and starts with a capital
+  letter when it starts a sentence (so one block can need two keys). Numbers become `{n1}`, `{n2}`..., quoted card
+  names `"{q1}"`, Types `{r1}`, Attributes `{a1}`. In another language the browser console lists each clause it could
+  not translate ("Randomized card clause without a translation: ..."): those are the keys to add.
+- **names**: each randomized card takes its name from one card and its picture from another. `exclude` (names) and
+  `exclude_art` (pictures) take card IDs or exact names. `extra` adds cards, the mod's own new cards with their
+  pictures too. `only` limits names and pictures to those cards (plus `extra`). Each kind (monsters, Spells, Traps)
+  keeps at least 10 cards, or the game's list is used and the problem is reported. `art_matches_type: false` lets a
+  monster's picture come from any monster instead of one of its Type. The names of Exodia's and Destiny Board's pieces
+  are never used.
+- **dealer**: `real_cards` (default on) deals most cards from the real cards' layouts, Levels, stats and effect
+  pieces, shuffled; off, every card is rolled from the blocks. `rolled_share` mixes rolled cards into the deal.
+  `whimsy` and `whimsy_copy` are the chances a dealt effect gets a twist (an extra action, cost or condition, or one
+  less), the second when it came out as an exact copy of a real effect. `free_hand_summon` is the share of "Special
+  Summon this card from your hand" effects left free; `hand_cost_share` how many of their requirements are costs
+  rather than conditions.
+- Later mods win, setting by setting (`names` lists add up). A value out of range, an unknown key or an unknown block
+  is reported in the Mod Manager and the game keeps its own value. If the settings together leave the randomizer
+  nothing to make (every card kind at 0, say), all of them are undone and that is reported.
+- The randomized cards' ID range is fixed.
+- The Mod Maker edits these on 6 pages in its "Randomizer" group. It cannot make random cards itself: use "Test in
+  game" and open a Random Pack.
+
+## Packs: packs.json
+
+```json
+{
+  "add": [
+    {"id": "MOD-SKY", "name": "Skyborne Legends", "common": [23771716, 40387124], "rare": [],
+     "shop_chance": 0.5}
+  ],
+  "change": {"EN-LOB": {"common": {"+": [201100003]}}}
+}
+```
+
+- A new pack needs `id`, `name` and its cards (at least nine different ones, with Level 1-4 Normal-Summonable
+  monsters, as the game's packs). It joins the shop's random packs; `shop_chance` (0-1) is instead the share of shops that stock it (`1`: every shop,
+  in one of its random pack slots). A changed game pack can take one too.
+- Which packs a duelist starts a run with is set on the duelist: `starting_packs` in `characters.json`. (Older mods
+  give a pack with `"starting": [{"character": 0, "loadout": 0, "copies": 1}]` here; the game still reads it, and the
+  Mod Maker moves it to the duelist when it opens the mod.)
+- Pack art: `assets/packs/<id>.jpg`.
+
+More pack fields:
+
+```json
+{"add": [
+  {"id": "MOD-STORM", "name": "Storm Pack", "common": [...], "rare": [...], "price": 50, "characters": [0, "aria"],
+   "slots": [{"from": "rare", "count": 1, "rarity": {"Super Rare": 3, "Ultra Rare": 1}},
+             {"from": "common", "count": 4},
+             {"from": [89631139, 46986414], "count": 1}],
+   "unlock": {"achievement": "boss-hunter"}},
+  {"id": "MOD-MINI", "name": "Mini Pack", "common": [...], "rare": [...], "cards_per_pack": 5}]}
+```
+
+- `price`: coins before discounts (default 35). Discounts, price relics and refunds apply as to the game's packs.
+- `cards_per_pack` (1-30, default 9): the game's pack shape at another size (1 card from the rare list, up to 3
+  Normal-Summonable Level 1-4 monsters, the rest commons).
+- `slots` (instead of `cards_per_pack`): each slot draws `count` cards `from` `common`, `rare`, `any` or a list of
+  card IDs. `rarity` picks the rarity first, by weight, from the rarity names in the pack's `rarities`
+  (`{"<id>": ["Ultra Rare"]}`; cards without one count as Common or Rare by their list), then a card of it. No card
+  comes twice in one pack. The pack window's odds come from 1,200 seeded openings of the pack, so they match.
+- `characters`: only these duelists' shops (and opponents' guaranteed packs) offer it. Their own character pack slot
+  is unchanged.
+- `unlock`: see "Unlocks" under Achievements. Locked packs are not offered, and the pack window says what unlocks them.
+- All of these also work in `change` on a game pack.
+
+## The shop: shop.json
+
+New things to buy, price changes and the shop screen's looks (the Mod Maker's Shop page writes it):
+
+```json
+{
+  "items": [
+    {"id": "tent", "name": "Healer's tent", "text": "Gain 1000 LP.", "price": 30, "icon": "assets/shop/tent.png",
+     "chance": 1, "limit": 2, "characters": [2, "aria"], "unlock": {"achievement": "boss-hunter"},
+     "gives": {"lp": 1000, "lose_lp": 0, "coins": 0, "cards": [46986414], "random_cards": {"from": [89631139], "n": 1},
+               "relic": "mage", "reset_rerolls": true}},
+    {"id": "trader", "name": "Card trader", "text": "Trade cards for coins.", "menu": "card_trader", "button": true}
+  ],
+  "prices": {"single": 1, "pack": 1.5, "deck": 1, "relic": 0.8, "reroll": 0.5},
+  "ui": {"lines": {"welcome": ["Welcome to Pegasus's shop!"], "pack": ["Fresh packs!"]}, "keeper": "assets/shop/keeper.png",
+         "keeper_name": "Pegasus", "background": "assets/shop/bg.jpg", "accent": "#bcdff6",
+         "labels": {"relics": "Trinkets", "specials": "Specials"}, "hide": ["buy_all", "reroll"]}
+}
+```
+
+- **items** are sold in a "Specials" row beside the relics. `chance` (0-1) is how often a shop stock has the item,
+  `limit` how often one run can buy it, `characters` limits it to those duelists' shops, `unlock` locks it behind an
+  achievement (see Unlocks). `gives` is what buying it does; an item without it does what the mod's code does. Not in
+  Tag shops yet.
+- An item with **`menu`** (a menu ID of your menus.json) is free: tapping it opens that menu, as often as the player
+  likes, and it is never bought or sold out (its tile says "Open"; `price`, `limit` and `gives` are not used).
+  `"button": true` shows it as a button beside Coin scorecard instead of a tile. The menu's buttons do the rest, with
+  costs and trades (see Menus), for example a card trader that buys cards for coins or swaps them for random cards.
+- **prices** multiply the game's prices of single cards, packs, decks, relics and rerolls (several mods multiply).
+- **ui** changes the screen only: `lines` replace what the shopkeeper says (`welcome`, `reroll`, `pack`, `single`,
+  `relic`, `premiumRelic`, `ultra`, `mixed`, `poke`, `empty`; one is picked at random), `keeper` / `keeper_name` his
+  picture and name, `background` the shop's background, `accent` the colour of its headings, `labels` the titles
+  (`featured`, `general`, `packs`, `relics`, `specials`, `buy`, `reroll`), `hide` parts of it (`reroll`, `buy_all`,
+  `singles`, `packs`, `relics`, `balance`, `scorecard`, `relic_ledger`, `tour`, `keeper`).
+- **Code:** a trusted mod's `code/python/hooks.py` gets `on_shop_stocked(run, items, rng)` after each new stock (add,
+  change or remove items; an item `{"kind": "mod", "id": "...", "name": "...", "text": "...", "icon": "...",
+  "price": 10, "sold": false, "code": true}` is sold by your code alone) and `on_shop_item_bought(run, item, rng,
+  obtained)` after any purchase. `code/main.js` gets `api.on('shop', ({root, run, content, addButton}) => ...)` after
+  every draw of the shop screen: change `root` as you like, or `addButton('Label', () => ...)` beside the Relics button.
+
+## Starter decks: starter-decks.json
+
+```json
+{
+  "add": [{"id": "MOD-SD-STORM", "name": "Starter Deck: Storm", "cards": [89631139, 89631139, ...]}],
+  "change": {"SDK": {"name": "Starter Deck: Kaiba (Revised)", "cards": [...]}},
+  "remove": ["SDJ"]
+}
+```
+
+- The shop sometimes offers one of these decks; taking it replaces every card the player owns. They are also in the
+  Collection, and the Dueling Engine starts from one.
+- A new deck needs an `id`, a `name` and 40-60 `cards` (IDs, a card listed once per copy, 3 copies at most). Its box
+  picture is `assets/decks/<id>.jpg` (200 × 300; `"art"` names another picture there). The Mod Maker draws one with
+  the deck's name when the mod has none.
+- `change` takes the same fields for a game deck (`SDY`, `SDK`, `YU`, `EN-SD1`... the Mod Maker lists them);
+  `cards` replaces the whole list. `remove` takes game decks out.
+
+## Duelists and loadouts: characters.json
+
+Example: `examples/roster-sample`.
+
+```json
+{
+  "add": [
+    {"key": "aria", "name": "Aria the Skybound", "sprite": "characters/aria.png",
+     "background": "characters/aria-background.jpg", "pack": "DRAFT-ARIA",
+     "starting_packs": ["DRAFT-ARIA", "DRAFT-ARIA", "EN-LOB", "EN-MRD"], "starting_relic": "flame",
+     "cards": ["Harpie Lady"], "race": "Winged Beast", "attribute": "WIND", "theme": "Winged Beast / WIND",
+     "loadout_name": "Skybound",
+     "loadouts": [{"name": "Storm Caller", "starting_relic": "spring", "supporting_packs": ["EN-PSV", "EN-LON"], "unlock_level": 1}]}
+  ],
+  "change": {"1": {"starting_relic": "buckler"}},
+  "loadouts": {"2": [{"name": "Lucky Gambler", "starting_relic": "small", "supporting_packs": ["EN-MRL", "EN-PSV"],
+                      "cards": ["Time Wizard"], "unlock_level": 0}]},
+  "roster": {"order": ["aria"], "hide": [24]}
+}
+```
+
+- **New duelists** need a `key` (how this and other mods name them), `name`, `sprite` and `pack` (their character
+  pack, often a new `draft_only` pack in `packs.json` with a `reward_pack`). Pictures are paths under `assets/`:
+  ship `assets/characters/aria.png` and write `"sprite": "characters/aria.png"`. `background` is the big picture
+  behind the portrait.
+- `starting_packs` (the packs a run starts with, in order; the game's loadouts have 4: the character pack twice, then
+  two supporting packs). `"character"` in the list means the duelist's own character pack (`pack`; left out, the
+  first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
+  signature cards every run starts with, by name; a name no card has is left out and shown as a problem), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
+  same fields the game's own duelists have.
+- A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
+  "description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under
+  Achievements). `"playable": false` keeps it off the roster.
+- **change** edits existing duelists by id (the `id` of the game's characters; 0 is Yami Yugi, 1 Seto Kaiba...).
+  `"pack"` gives one a new character pack: their shop offers it, and it takes the old pack's places in every
+  loadout's starting packs. `"loadouts": {"0": {...}, "1": {...}}` changes a loadout (0 the main one, 1 the second):
+  its `name`, `starting_relic`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
+  pack), `cards` and `background_card`. `"hide_loadouts": [1, 2, 3]` takes loadouts away (1 the second, 2 and 3 the
+  extra ones); the main loadout always stays.
+- **loadouts** gives any duelist (by id or key) loadouts 3 and 4: a character has at most 4 (main, alternate and
+  two more). Each needs a `name`; `starting_relic`, `supporting_packs` (the 2 packs after the character pack),
+  `starting_packs`, `cards` and `background` replace the main loadout's. `unlock_level` is the Challenge Level to
+  beat with that duelist first (0 = open from the start; default 2). An `unlock` (see "Unlocks" under Achievements)
+  locks the loadout behind an achievement instead.
+- **roster**: `order` puts duelists first on the character screen (ids or keys), `hide` takes duelists off it (not
+  Yami Yugi or Seto Kaiba), `"one_loadout": true` leaves every duelist only its main loadout. More than 36 duelists scroll on the character screen.
+- New duelists are numbered after the game's own characters. A future game update that adds characters can move
+  that number, so the progress of a mod's duelist (levels, unlocks) may not follow it. Mods that add duelists are
+  safest on a separate save: suggest one with `"separateSave": true` in `mod.json`.
+- Draft Duels show only the first two loadouts for now.
+
+## Relics: relics.json
+
+Example: `examples/relic-sample`.
+
+```json
+{
+  "add": [
+    {"key": "storm_charm", "name": "Storm Charm", "price": 90, "effect": "atk", "amount": 400,
+     "filter": "Winged Beast", "tag": "offense", "art": "storm-charm.png"}
+  ],
+  "change": {"seal": {"price": 70}},
+  "remove": ["rulebook"]
+}
+```
+
+- **key**: 2-40 lowercase letters, digits or `_`, not a key the game already uses. Mod relics come after the game's.
+- **Effects without code:** `effect` is one of the game's effect kinds, with your own `amount` and `filter` (a monster
+  Type or Attribute; Types joined with `/`). Examples: `atk`, `def`, `both` (ATK/DEF for your monsters), `normal`
+  (Normal Monsters), `tribute` (Level 5+), `small` (Level 3 or lower), `pierce`, `empty_hand`, `solo`, `standby`
+  (gain LP each Standby Phase), `burn` (damage each End Phase), `reduce` (less effect damage), `empty_draw`,
+  `trap_negate`, `spell_negate`, `phoenix`, `gold` (coins after each victory), `victory_heal`, `enemy_lp`,
+  `opening` (extra opening cards). Any effect kind a game relic uses works; relics whose effect is written for that
+  one relic only do their effect when the relic itself is owned. Without `description`, the text is written from
+  the effect.
+- **Effects from blocks (no code):** `blocks` is a list of effects, each `{"when": {...}, "if": [...], "do": [...]}`.
+  The game writes the relic's Lua and its text from them (`mod_relic_blocks.py`), so no trust prompt. Example:
+
+  ```json
+  {"key": "storm_tithe", "name": "Storm Tithe", "price": 80, "blocks": [
+    {"when": {"k": "duel_start"}, "do": [{"k": "gain_lp", "n": 1000}]},
+    {"when": {"k": "standby", "whose": "you"}, "if": [{"k": "lp_at_most", "n": 4000}, {"k": "once_per_turn"}],
+     "do": [{"k": "gain_lp", "n": 500}]},
+    {"when": {"k": "always"}, "do": [{"k": "boost_atk", "monster": "Winged Beast", "n": 100}]}]}
+  ```
+
+  - `when` (one): `duel_start`, `turn_start`, `standby`, `battle_phase`, `end_phase` (`whose`); `summon`,
+    `normal_summon`, `special_summon` (`side`, `monster`); `tribute_summon`, `fusion_summon`, `ritual_summon`, `flipped`, `card_set`,
+    `attack_declared`, `battle_damage`, `battle_destroyed`, `destroyed`, `sent_to_gy`, `banished`, `drawn`,
+    `spell_activated`, `trap_activated`, `monster_effect` (`side`); `damage_taken`, `opponent_damaged`, `lp_gained`;
+    `always` (while the relic is owned). Leave `when` out (or the Mod Maker's "when" slot empty) and the effect is
+    `always`: active during every duel, for relics and curses alike.
+  - `if` (any number, all must hold): `lp_at_most`, `lp_at_least`, `opponent_lp_at_most`, `opponent_lp_at_least`,
+    `monsters_at_least`, `monsters_at_most`, `opponent_monsters_at_least`, `opponent_monsters_at_most`,
+    `hand_at_most`, `hand_at_least`, `opponent_hand_at_most`, `opponent_hand_at_least`, `gy_at_least`,
+    `opponent_gy_at_least`, `banished_at_least`, `spell_trap_at_least`, `opponent_spell_trap_at_least`,
+    `deck_at_most`, `turn_at_least`, `turn_at_most`, `control_atk_at_least`, `opponent_control_atk_at_least` (`n`);
+    `lp_lower`, `lp_higher`, `opponent_more_monsters`, `control_monster` (`monster`), `no_spell_trap`, `your_turn`,
+    `opponent_turn`, `chance` (`n` = percent), `once_per_turn`, `once_per_duel`.
+  - `do` (in order): `gain_lp`, `lose_lp`, `set_lp`, `damage`, `damage_both`, `opponent_gain_lp`, `draw`,
+    `opponent_draw`, `mill_opponent`, `mill_self`, `gy_to_deck` (`n`); `discard_random`, `opponent_discard_random`;
+    `search_deck`, `recover_gy`, `revive`, `summon_from_deck` (`monster`); `search_spell`, `search_trap`,
+    `recover_spell`, `set_spell_trap`; `boost_atk`, `boost_def`, `lower_atk`, `search_deck_choose` (the player picks a
+    Level `n` or lower monster) (`monster`, `n`); `weaken_atk`,
+    `weaken_def`, `opponent_boost_atk`, `opponent_boost_def` (`n`); `destroy_random`, `destroy_random_spell_trap`,
+    `destroy_opponent_spell_traps`, `destroy_own_random`, `banish_random`, `banish_opponent_gy`, `bounce_random`,
+    `opponent_defense`, `opponent_attack_position`.
+  - Only under `always` (they last as long as the relic is owned): `pierce`, `extra_attack`,
+    `indestructible_battle`, `indestructible_effect`, `extra_normal_summon` (`monster`); `halve_battle_damage`,
+    `no_battle_damage`, `double_battle_damage`, `no_effect_damage`.
+  - `whose` is `you`, `opponent` or `each`; `side` is `you` or `opponent`; `monster` is `any`, a Type, an Attribute, or an archetype as `set:<name>`
+    with a name from `data/archetypes.json` (`"set:Harpie"`: "Harpie" monsters, by their set code).
+  - `always` takes only these lasting blocks, ATK/DEF changes and shop blocks, and no once-per or chance.
+  - **Outside duels** (no Lua):
+    - Shop blocks under `always`, with no `if`: `shop_discount` (`n` = percent), `extra_relic_slot`, `duel_coins`
+      (coins after each victory), `interest` (percent of held coins, 90 at most in all), `victory_heal`,
+      `extra_reward_card`, `pack_refund`, `purchase_copy` (percent chance per bought card), `coin_heal`. They add to
+      the same totals as the game's own relics (Bargain, Treasure Map, Golden Urn...), so they stack with them.
+    - Moments: `duel_won`, `boss_won`, `duel_lost`, `acquired` (when the player gets this relic), `shop_opened`,
+      `shop_rerolled`, `item_bought`, `relic_bought`, `pack_bought`, `single_bought`. They take `gain_coins`,
+      `lose_coins`, `gain_coins_percent`, `heal_run`, `lose_lp_run` (`n`; never below 1 LP) and `reset_reroll`
+      (the next shop reroll is free again), and only a `chance` condition.
+
+    ```json
+    {"key": "haggler", "name": "Haggler's Charm", "price": 90, "blocks": [
+      {"when": {"k": "always"}, "do": [{"k": "shop_discount", "n": 10}, {"k": "extra_relic_slot", "n": 1}]},
+      {"when": {"k": "pack_bought"}, "if": [{"k": "chance", "n": 25}], "do": [{"k": "gain_coins", "n": 10}]}]}
+    ```
+  - **Summon procedures** (relics like Blue-Eyes Radiance): the `when` block `summon_procedure` or
+    `summon_procedure_ignoring` (`card`: a card name; `from`: `hand`, `deck`, `hand_deck`, `gy` or `hand_gy`) gives each
+    copy of that card a way to be Special Summoned ("ignoring its Summoning conditions" with the second one). The player
+    sees it as a Special Summon of that card, from the hand or Deck like any other. Its `if` blocks are conditions,
+    `once_per_turn` / `once_per_duel` and costs, paid in order as the summon starts: `cost_send` (`n`, `card`,
+    `from_field`: `hand_field`, `hand` or `field`), `cost_send_monster` (`n`, `monster`, `from_field`), `cost_tribute`
+    (`n`, `monster`), `cost_discard`, `cost_banish_gy` (`n`, `monster`), `cost_lp` (`n`). With no free Monster Zone, a
+    cost that can take a monster from the field takes one there first. Its `do` blocks act after the summon starts: any
+    regular action, and the "it" blocks for the summoned monster: `it_unaffected` (unaffected by other card effects
+    until the end of your opponent's next turn), `it_gain_atk`, `it_gain_def` (`n`), `it_pierce`,
+    `it_indestructible_battle`. The "it" blocks also work in the "When ... is Summoned" moments (`summon`,
+    `normal_summon`, `special_summon`, `tribute_summon`, `fusion_summon`, `ritual_summon`, `flipped`): "it" is the
+    monster that was Summoned. Blue-Eyes Radiance as blocks:
+
+    ```json
+    {"key": "shining_call", "name": "Shining Call", "price": 85, "blocks": [
+      {"when": {"k": "summon_procedure_ignoring", "card": "Blue-Eyes Shining Dragon", "from": "hand_deck"},
+       "if": [{"k": "once_per_turn"}, {"k": "cost_send", "n": 3, "card": "Blue-Eyes White Dragon", "from_field": "hand_field"}],
+       "do": [{"k": "it_unaffected"}]}]}
+    ```
+
+    Its text: "Once per turn: You can send 3 "Blue-Eyes White Dragon" from your hand and/or field to the GY; Special
+    Summon 1 "Blue-Eyes Shining Dragon" from your hand or Deck, ignoring its Summoning conditions. It is unaffected by
+    other card effects until the end of your opponent's next turn."
+  - The Mod Maker edits these as drag-and-drop blocks ("Build an effect from blocks…" on a relic), with a search box.
+- **Effects with code:** `relics/<key>.lua` runs in every duel while the player owns the relic (the player is
+  player 0). Lua is code: players are asked to trust the mod. Give a `description`.
+- **Outside duels with code:** `relics/<key>.py` (Python, so players are asked to trust the mod). Every function is
+  optional:
+
+  ```python
+  def amount(run, kind):          # adds to a total the game reads outside duels: 'discount', 'gold', 'interest'...
+      return 20 if kind == 'discount' else 0
+
+  def on_duel_won(run, info):     # also on_boss_won, on_duel_lost, on_acquired, on_shop_opened, on_shop_rerolled,
+      run['gold'] += 10           # on_item_bought, on_relic_bought, on_pack_bought, on_single_bought
+  ```
+
+  `run` is the run's save (`run['gold']`, `run['lp']`, `run['shop_rerolls']`...); `info` has `rng` (random
+  numbers), `relic` (the key) and, for purchases, `item`. A function that fails is reported and skipped.
+- **Shadow relics:** a key that starts with `cursed_` (or `"shadow": true`, which then needs that key) makes a shadow
+  relic. It is offered after boss duels beside the game's shadow relics and never sold in shops.
+- **Fused relics:** `"fused_from": ["ember", "tide"]` (2 or more relic keys, the game's or the mod's) makes a fused
+  relic: once the player owns its pieces, they fuse into it, like the game's fused relics. `"needed": 2` lets any 2
+  of 3 or more pieces fuse. Without a `price`, it is worth what its pieces cost. A relic is not both shadow and fused.
+
+  ```json
+  {"key": "steam_heart", "name": "Steam Heart", "fused_from": ["ember", "tide"],
+   "blocks": [{"when": {"k": "duel_start"}, "do": [{"k": "gain_lp", "n": 1500}]}]}
+  ```
+- **art:** a picture in the mod's `assets/relics/` (`"storm-charm.png"`) or a card name. A changed game relic keeps
+  the game's picture unless its change gives `art`.
+- **tag:** the relic group (`offense`, `healing`, `draw`, `economy`, `other`...).
+- **Price, rarity, levels and locks** (new relics, and `change` on a game relic):
+
+  ```json
+  {"key": "storm_charm", "name": "Storm Charm", "price": 90, "effect": "atk", "amount": 200,
+   "rarity": "rare", "never_for": [1, "aria"], "levels": 3, "level_up": {"when": "boss_won", "every": 1},
+   "unlock": {"metric": "mod:bosses_beaten", "target": 3, "description": "Beat 3 bosses"}}
+  ```
+
+  - `price`: the shop price (default 80).
+  - `rarity`: how often shops and offers roll it: `common` (1), `uncommon` (1/2), `rare` (1/4), `very_rare` (1/10),
+    `legendary` (1/20), or any number (the game's relic rarity weights).
+  - `never_for`: duelists (ids or keys) never offered this relic (shops, opponents' relics, choices). In Tag the
+    partner's duelist can still get it.
+  - `levels` (2-10): buying it again levels it up, up to that level, and the shop keeps offering it until then. Each
+    level adds the relic's effect once more (its `amount`, blocks or Lua run once per level, like owning another
+    copy). The relic text gets "Buy it again ... to level it up (up to Level N)" and the relic windows show "Lv 2/3".
+  - `level_up` `{"when": "duel_won" | "boss_won" | "duel_lost", "every": n}`: it also gains a level after that many of
+    those moments while owned. Shadow relics have no levels.
+  - `unlock`: not offered (in shops, offers or shadow relic choices) until its achievement is done; the relic's window
+    says "Locked: ...". See "Unlocks" under Achievements.
+- **change** edits a game or mod relic (`name`, `price`, `description`, `amount`, `filter`, `art`...). Its `blocks`,
+  `relics/<key>.lua` and `relics/<key>.py` run beside the relic's own effect; with `"replace": true` they run
+  instead of it, in duels and outside them (the game's own effect stops, shop and reward parts included). A code file
+  alone (`relics/<key>.lua` or `.py` for a game relic) is a change too. The Mod Maker shows each game relic's own
+  Lua, and "Edit a copy" puts it in `relics/<key>.lua` with `replace` on.
+- **remove** keeps relics out of every shop and offer (runs that already own them keep them).
+
+## Curses: curses.json
+
+Curses come with boss duels. A mod adds curses to the same pool, changes the game's, or keeps some out.
+
+```json
+{
+  "add": [
+    {"key": "heavy_chains", "name": "Heavy Chains", "icon": "heavy-chains.png",
+     "blocks": [{"when": {"k": "standby", "whose": "you"}, "do": [{"k": "lose_lp", "n": 300}]}]}
+  ],
+  "change": {"frailty": {"name": "Cracked Sword", "blocks": [{"when": {"k": "duel_start"}, "do": [{"k": "opponent_gain_lp", "n": 1000}]}]}},
+  "remove": ["relic_seal"]
+}
+```
+
+- **key**: 2-40 lowercase letters, digits or `_`, not a curse the game already has.
+- **icon** (new and changed curses): a square picture in the mod's `assets/curses/` (`"heavy-chains.png"`) or the name
+  of one of the game's curse icons (`"reduce-life-points"`, `"increase-decrease-atk-def"`, `"special-summon"`...; the
+  Mod Maker shows them all). Without it, a new curse gets the game's default curse icon.
+- The effect uses the relic blocks above, seen from the player ("you" is the player, "opponent" the boss). A curse
+  lasts the duel it is on, so it takes no shop or after-duel blocks (no moments outside duels, coins, run LP or shop
+  amounts). Without `description`, the text is written from the blocks.
+- **Code:** `curses/<key>.lua` runs in the cursed duel (the player is 0, the boss 1). Players are asked to trust the
+  mod.
+- **change** renames a game curse or rewrites its text (`name`, `description`); its `blocks` and
+  `curses/<key>.lua` run beside the curse's own effect. A Lua file alone is a change too.
+- **remove** keeps curses out of the pool.
+
+## Relic weights: weights.json
+
+How likely each relic is to be offered. Example in `examples/relic-sample`.
+
+```json
+{
+  "categories": {"storm": {"name": "Storm relics", "relics": ["storm_charm", "wing"], "multiplier": 1.2}},
+  "relics": {"gale_ward": {"weight": 0.5}, "wing": {"deck": false}},
+  "rules": [
+    {"category": "storm", "character": 2, "multiplier": 2},
+    {"category": "storm", "character": "aria", "loadout": 1, "multiplier": 3},
+    {"relic": "storm_charm", "card": 76812113, "multiplier": 2, "per_copy": true, "max": 3}
+  ]
+}
+```
+
+- **categories** are your own groups of relics (game relics too). A category's `multiplier` always applies.
+- **relics** sets one relic's own weight (1 = as now, 2 = twice as likely, 0 = never) and `"deck": false` turns off
+  the game's own boosts for it.
+- **rules** multiply a `relic` or a `category` when the run matches: `character` (id or a mod duelist's key),
+  `loadout` (0-3) and `card` (a card ID in the run's card pool; with `per_copy` every copy adds the multiplier's
+  extra, up to `max` copies). Everything that matches multiplies together.
+- Weights from several mods multiply too. The game's own weighting still applies first; mod weights come last.
+
+### The game's own weighting (`mod_weights.py`)
+
+The shop weighs relics and cards by the run's Deck and duelist. Every input of that can be edited in the same file
+(the Mod Maker's weights page shows them all with the game's current values):
+
+- **card_categories** `{"<tag>": {...}}`: the groups cards fall in (`race:Dragon`, `attr:DARK`, `set:<code>`, your
+  own tags). Each takes `name`, a `filter` (`kinds`, `races`, `attributes`, `level_min`/`level_max`,
+  `atk_min`/`atk_max`, `def_min`/`def_max`, `name_has`, `text_has`), exact `cards`, `add` / `remove` card lists,
+  `kind` (`broad`, `common` or `narrow`: how many Deck cards a relic needs before it is favoured), `ceiling` and
+  `boost_cards` (whether owning the category's relics favours its cards in the shop).
+- **Archetype relic lists**: all the relics of one archetype share one card list, `relic:<key>` with the key of the
+  archetype's first relic (`relic:black_chaos_rite` for the Dark Magician relics). Editing it with `add` / `remove`
+  or `cards` changes the list of every relic of that archetype.
+- **relic_themes** `{"<relic>": [{"categories": [...], "kind": "broad|common|narrow|set"}]}`: which categories a
+  relic follows.
+- **loadout_relics** `{"<duelist id or key>:<loadout>": [relics]}`, **named_cards** `{"<relic>": {"cards": [...],
+  "need": 1}}` (relics only offered with those cards), **relic_rarity**, **relic_groups** (`shop_relics`,
+  `heal_between`, `heal_in_duel`, `last_stand`, families: `{"add": [...], "remove": [...]}`), **card_weights**
+  `{"<card id>": n}` and **tuning** `{"NAME": n}` (the numbers behind all of it, listed in the Mod Maker).
+
+## Run rules and progression: run.json
+
+Example: `examples/rules-sample`.
+
+```json
+{
+  "rules": [
+    {"when": "run_start", "if": {"character": 2}, "do": {"coins": 60}},
+    {"when": "duel_start", "if": {"boss": true}, "do": {"enemy_lp": {"add": 1000}, "enemy_atk": 200}},
+    {"when": "duel_start", "if": {"duel": {"min": 1, "max": 3}}, "do": {"hand": 1}},
+    {"when": "boss_won", "do": {"coins": 25, "count": "bosses_beaten"}}
+  ],
+  "duels": {
+    "1": {"remove": [4]},
+    "3": {"decks": {"2": "opponent-2-tier-3"}},
+    "boss": {"add": ["aria"]}
+  }
+}
+```
+
+- A rule is **when** + **if** + **do**. Every `if` must hold; leave `if` out for every run.
+- **when**: `run_start`, `duel_start`, `duel_won`, `duel_lost`, `boss_won`, `run_won`, `run_lost`, and the shop and
+  route moments: `shop_opened`, `shop_rerolled`, `item_bought`, `relic_bought`, `pack_bought`, `single_bought`,
+  `pack_opened` (a bought pack or a reward pack), `shop_left`, `opponent_chosen`. `shop_left` and `opponent_chosen`
+  come once per encounter: a duel start that is refused does not repeat them. Events use the same moments.
+- **if** (these work in run rules, events, boss rules and level rules): `character` (id, key or a list), `loadout`
+  (0-3), `challenge_level`, `duel` (1-9), `loop` (Endless loops), `boss` (true/false), `opponent` (id, key or a list),
+  `relic` (a relic the player owns), `chance` (0-1), and:
+  - `mode`: `"normal"`, `"easy"` or a mod mode's id (see Modes), or a list of them.
+  - `card`: a card ID or a list; the card pool holds the card. `deck_card`: the Deck holds it.
+  - `coins`, `lp`, `deck_size`: the number matches.
+  - `easy`: true or false; the run is or is not in Easy mode.
+  - `counter`: `{"name", "min", "max"}`; the counter `mod:<name>` from the profile plus this run reaches the number.
+  - `achievement`: an id; that achievement is done (your mod's id, or a game id such as `character:3`).
+  - `option`: `{"id", "is"}` or `{"id", "min", "max"}` (with `"mod"` for another mod's option), or a list of these;
+    the mod option has that value (see mod.json).
+  - `var`: `{"name", "is"}` or `{"name", "min", "max"}` (with `"mod"` for another mod's), or a list of these; the
+    mod's variable has that value (see mod.json `variables`).
+- Numbers take a value, a list, or `{"min": 1, "max": 3}`.
+- **do**, by when:
+  - `run_start`: `lp`, `coins`, `relics` (relic keys to start with), `cards` (card IDs added to the card pool).
+  - `duel_start`: `lp` (the player's LP this duel), `enemy_lp`, `hand` / `enemy_hand` (opening hands), `atk`,
+    `def` (your monsters), `enemy_atk`, `enemy_def` (the opponent's monsters), `lua` (a file such as
+    `rules/storm.lua` that runs in the duel: code).
+  - `duel_won`, `duel_lost`, `boss_won`: `coins`, `heal`, `lp`, `count`.
+  - `run_won`, `run_lost`: `count`.
+  - The shop and route moments: `coins`, `heal`, `lp`, `count`.
+  - `run_start`, `duel_won`, `duel_lost`, `boss_won` and the shop and route moments also take every reward key
+    (`relic`, `relic_choice`, `cards`, `pack`, `curse`, `remove_relic`, `remove_card`; see "Rewards" under Events).
+  - Any moment: `python` (a file such as `rules/storm.py` whose `apply(run, info)` runs after the rule's fields: code).
+- Numbers add (`"coins": 60`); `{"add": n}`, `{"set": n}` and `{"multiply": f}` say it exactly.
+- `count` adds 1 to a counter of yours (`"count": "bosses_beaten"` is the profile value `mod:bosses_beaten`) when
+  the run ends. Achievements and duelist unlocks read it like the game's own numbers.
+- **duels**: who may come in a duel (1-9, or `boss` for every boss duel): `opponents` (only these), `add`, `remove`.
+  Only opponents with a deck for that duel's tier stay. `decks` gives an opponent a deck in that duel (a name from
+  `data/decks/index.json` or a `.ydk` file name).
+- Run length (9 duels) and a boss every third duel stay as they are.
+- New duelists can be opponents: add `"opponent": {"decks": ["tier-1 deck", "tier-2 deck", "tier-3 deck"]}` to them
+  in `characters.json` (`"playable": false` for an opponent only).
+
+## Deck rules: deck-rules.json
+
+```json
+{
+  "min": 20, "max": 45, "extra": 10, "copies": 3, "banlist": "opening",
+  "changes": [
+    {"every": "duel", "add": {"min": 1}},
+    {"if": {"duel": {"min": 4}}, "set": {"banlist": "late"}},
+    {"every": "boss", "add": {"min": 5}},
+    {"if": {"character": ["aria", 2]}, "set": {"copies": 2}}
+  ],
+  "banlists": {
+    "opening": {"limited": ["Pot of Greed"]},
+    "late": {"forbidden": [55144522], "limited": ["Raigeki"], "semi_limited": [12580477]}
+  }
+}
+```
+
+- `min` / `max`: the Main Deck size (1-60). `extra`: Extra Deck cards at most (0-15). `copies`: copies of one card
+  (0 = no limit). `banlist`: the list in force (a name from `banlists`). Only the fields a mod sets replace the
+  game's. Without `min` the minimum stays 20, then 30 and 40 after bosses; otherwise 60, 15 and 3, and no list.
+- `changes` apply in order, each time the Deck is checked:
+  - `if` (all must hold): `duel` (the next duel, 1-9), `bosses` (bosses beaten), `challenge_level`, `loop`,
+    `character` (id, key or list), `loadout` (0-3). Numbers take a value, a list or `{"min", "max"}`.
+  - `set`: `min`, `max`, `extra`, `copies`, `banlist` (`""` = no list) replace the value.
+  - `add`: `min`, `max`, `extra`, `copies` add a number (negative to lower). With `every` the number is added once per
+    `duel` played, `boss` beaten, Challenge `level` or Endless `loop` (so `{"every": "duel", "add": {"min": 1}}` is
+    "+1 to the minimum after every duel"). An `add` without a set value starts from the game's value.
+- A banlist has `forbidden` (0 copies), `limited` (1), `semi_limited` (2), each a list of card IDs or names, and/or
+  `limits: {"<id>": n}` (the format of the Ultimate Collector's `data/collector-banlist.json`). A card treated as
+  another (Harpie Lady 1/2/3, A Legendary Ocean, alternate artworks) counts as that card.
+- Relics still work on top: Collector's Burden +10 and Deck Thinning -10 to the minimum, Singleton Pact 1 copy,
+  Broken Limiter no general copy limit (a list's Forbidden and Limited cards stay limited).
+- The deck editor (solo and Tag) shows the rules in force (minimum, maximum, Extra Deck, copies, the banlist's name
+  and counts) and marks Forbidden, Limited and Semi-Limited cards with a 0/1/2 badge. After a duel the minimum's
+  increase shows in the reward tally. When a new list starts, copies over it leave the Deck and auto-fill tops it up.
+- Tag partners share the rules (they have the same mods). Draft Duels keep their own rules.
+- The Mod Maker's Deck rules page (Cards & packs) sets the sizes and banlist from the start, a list of changes (how
+  often, only when, add, set to) and banlists picked like a pack's cards.
+
+## Modes: modes.json
+
+Retunes Easy mode and Endless Mode, and adds new modes that players pick beside Normal and Easy when a run starts.
+
+```json
+{
+  "easy": {"heal": 1000, "coin_bonus": 10, "removal": ["Fissure", "Mystical Space Typhoon"], "curses": 1},
+  "endless": {"final_loop": 20, "attack": 200, "defense": 200, "lp": 3000, "curses_per_loop": 2},
+  "modes": [
+    {"id": "storm-run", "name": "Storm Run", "description": "Start poor, heal after every duel; bosses bring 1, 2, then 3 curses.",
+     "coins": {"set": 0}, "lp": {"add": 2000}, "relics": ["storm_charm"], "cards": ["Harpie Lady"], "heal": 1000,
+     "curses": [1, 2, 3], "skip_shadow": true, "unlocks": true, "endless": false,
+     "order": [null, null, "aria"],
+     "rules": [{"when": "boss_won", "do": {"coins": 30}}],
+     "achievements": [{"id": "storm-won", "name": "Through the Storm", "description": "Win a Storm Run.",
+                       "metric": "mod:mode_storm-run_wins", "target": 1}]}
+  ]
+}
+```
+
+Every key is optional; a missing one keeps the game's value.
+
+- **easy**: `name`, `description` (without one, the text is written from the numbers), `heal` (LP healed after every
+  won duel, default 2,000), `boss_heal`, `coin_bonus` (percent more coins, default 25), `removal` (the removal cards it
+  starts with, by name; default 4), `curses` (default 0), `skip_shadow` (shadow relics can be skipped, default true),
+  `unlocks` (default false: no achievements or unlocks), `hidden` (true takes Easy off the run start window).
+- **endless**: `final_loop` (default 13), `attack` and `defense` (what opponents' monsters gain each loop, default
+  100), `lp` (what opponents gain each loop, default 2,000), `curses_per_loop` (default 3: the curses each loop adds
+  to every boss).
+- **modes**: each new mode needs an `id` (2-40 lowercase letters, digits, `-` or `_`, not `normal`, `easy`, `endless`,
+  `tag`, `solo`, `draft` or `sandbox`) and a `name`. The rest:
+  - `description`; `challenge_level` (a fixed Challenge Level: the player's level choice does not apply).
+  - At the start: `lp` and `coins` (a number sets it, or `{"add" | "set" | "multiply": n}`), `relics` (relic keys),
+    `cards` (IDs or names; they join the card pool, and the Deck while it has room for another copy).
+  - The same keys as Easy: `heal`, `boss_heal`, `coin_bonus`, `curses`, `skip_shadow`, `unlocks`, plus `endless`
+    (false: no Endless Mode offer after the run).
+  - `curses`: one number for every boss, or a list for the 1st, 2nd and 3rd boss (0-10 each). Endless loops add their
+    curses on top of a count above 0.
+  - `order`: up to 9 opponents (ids or keys), one per duel; `null` keeps the normal choice for that duel.
+  - `duels`: run.json's `duels` format.
+  - `rules`: run.json rules that apply only in this mode (they get `"if": {"mode": "<id>"}` by themselves). Their
+    `lua` and `python` files come from `modes/` or `rules/` of a trusted mod.
+  - `blocks` / `opponent_blocks`: the Challenge Level block format (`opponent_blocks` take duel blocks only).
+  - `achievements`: achievements.json rows.
+- A broken mode is reported in the Mod Manager and left out; the game still starts.
+- Rules, events and achievements read the mode with the `mode` condition. Every mode counts its runs and wins, even
+  with `unlocks` off: `mod:mode_<id>_runs` and `mod:mode_<id>_wins`. Run history shows the mode.
+- `"unlocks": false` works like Easy: no game achievements, unlocks, Collection or personal bests.
+- Tag hosts can pick a mod's modes in the Challenge Level list. When a mode has no Endless, the loop vote is refused.
+- In the other languages, a retuned Endless text shows in English.
+- The Mod Maker's Modes page (Runs & rules) edits Easy, Endless and new modes, and every "Only when" has a Mode
+  condition.
+
+## Boss rules: bosses.json
+
+```json
+{"1": {"only_boss": true, "duel_start": {"enemy_hand": 1}, "duel_won": {"coins": 50}}}
+```
+
+Rules for one opponent (by id or a mod duelist's key) with the same `do` actions as `run.json`, under `duel_start`,
+`duel_won`, `duel_lost` and `boss_won`. `only_boss` applies them only when that opponent is the boss. Lua for a boss:
+`"lua": "bosses/kaiba.lua"` (code).
+
+```json
+{"1": {"intro": {"image": "assets/bosses/kaiba-intro.png", "line": "Face the might of the Blue-Eyes!",
+                 "sound": "assets/sfx/kaiba-intro.mp3"},
+       "curses": ["heavy_chains"]}}
+```
+
+- `intro` (`image`, `line`, `sound`): when the boss reel lands on this opponent, the reveal shows the picture and the
+  line and plays the sound. The reveal lasts 2.2 seconds longer.
+- `curses`: curse keys this boss always brings, on top of the ones drawn.
+
+## Challenge Levels: challenges.json
+
+```json
+{"levels": {"2": {"description": "Amplified Boss Curses; bosses gain 300 ATK",
+                  "rules": [{"when": "duel_start", "if": {"boss": true}, "do": {"enemy_atk": 300}}]}}}
+```
+
+A level's `description` replaces its text, and its `rules` (run.json rules) apply from that level up. Levels -1 to 6
+stay the game's; their own effects stay too.
+
+Levels past 6 (`"7"`, `"8"`...) are new levels: each one unlocks by beating the run on the level before it, like the
+game's. A level without a `description` reads "No new modifiers". A level can also hold blocks (the relic block format):
+`blocks` work for the player and `opponent_blocks` for the CPU, in every duel from that level up. The player's
+`blocks` can also use the outside-duel moments and lasting shop effects (a shop discount, more relic slots...).
+
+```json
+{"levels": {"7": {"description": "Cheaper shops; opponents start with 1000 more LP",
+                  "blocks": [{"when": {"k": "always"}, "do": [{"k": "shop_discount", "n": 20}]}],
+                  "opponent_blocks": [{"when": {"k": "duel_start"}, "do": [{"k": "gain_lp", "n": 1000}]}]}}}
+```
+
+A level can also change which curses bosses bring:
+
+```json
+{"levels": {"3": {"curses": {"add": ["heavy_chains"], "remove": ["frailty"], "forced": ["relic_seal"]}}}}
+```
+
+- `add`: the curse joins the pool from this level up. Before that level it is never drawn.
+- `remove`: the curse leaves the pool from this level up.
+- `forced`: every boss duel at this level or higher brings these curses.
+- There are no curse weights here.
+
+## Achievements: achievements.json
+
+```json
+{"add": [{"id": "boss-hunter", "name": "Boss Hunter", "description": "Beat 3 bosses with the Rules Sample on.",
+          "metric": "mod:bosses_beaten", "target": 3, "reward": "Bragging rights", "image": "cards/89631139.jpg"}]}
+```
+
+`metric` is a counter of yours (`mod:<name>`, from `count`), `won_as:<id or key>`, or a number the game keeps
+(`wins`, `runs`, `victories`, `max_gold`...). `image` is a picture under `assets/`. A mod duelist can unlock with the
+same metrics: `"unlock": {"metric": "mod:bosses_beaten", "target": 3}`.
+
+### Unlocks
+
+Anything a mod can lock (duelists, loadouts, packs, relics) takes `unlock` in one of two forms, and every lock is an
+achievement:
+
+- `{"achievement": "boss-hunter"}`: unlocks when that achievement is done: an `id` from any mod's achievements.json
+  (bare, or `mod:<mod name>:<id>`), or `character:<id>` (that duelist's unlock). The achievement's reward text gets
+  "Unlocks the pack Storm Pack, the duelist Aria..." added.
+- `{"metric": "mod:bosses_beaten", "target": 3, "description": "Beat 3 bosses", "name": "Storm Hunter"}`: a condition
+  of its own. The game adds an achievement for it (id `unlock:<kind>:<key>`, named `name` or the thing's name, reward
+  "Unlocks the relic Storm Charm"), shown with the others and announced when done.
+
+What a lock does:
+
+- **Duelist** (characters.json `add` / `change`): not on the character screen. With `achievement` it is linked to that
+  achievement (no second row).
+- **Loadout** (`loadouts` rows 3 and 4): the loadout button is locked with the achievement's text, instead of
+  `unlock_level`.
+- **Pack** (packs.json): not in shops or rewards; the pack window says what unlocks it.
+- **Relic** (relics.json): not in shops, offers or shadow relic choices.
+- **Sleeve** (sleeves.json): sleeves use their own `rule`, which can also wait for an achievement (see Card sleeves).
+
+Once unlocked, a thing stays unlocked. In the Mod Maker, duelists, loadouts, packs and relics have "Locked until" (open,
+until an achievement, or its own condition); loadouts keep "Unlocks at Challenge Level" when no achievement lock is
+set. Each achievement shows what it unlocks.
+
+## Duel feats: feats.json
+
+A mod's own coin rewards for things done in a duel, paid and listed beside the game's coin rewards.
+
+```json
+{"feats": [{"label": "Storm Rider", "metric": "attacks", "threshold": 5, "coins": 20},
+           {"label": "Pot Lover", "metric": "card_activated:55144522", "threshold": 2, "coins": 10, "hidden": true}]}
+```
+
+- `label` (up to 60 characters) is the name in the coin list. An optional `id` names the feat.
+- `metric`: one of the duel numbers the Mod Maker lists (`attacks`, `summons`, `damage`...), or
+  `card_played:<id>`, `card_summoned:<id>` or `card_activated:<id>`. A card is played when it is Summoned, Flip
+  Summoned or activated.
+- When the duel's number reaches `threshold` (default 1), the `coins` are paid (-1000 to 1000).
+- `hidden: true` keeps the feat out of the coin lists until the player earns it once.
+
+## Events, emotes and speech bubbles: events.json
+
+Example: `examples/events-sample`.
+
+```json
+{
+  "events": [
+    {"on": "run_start", "do": [{"text": "A storm gathers over your journey...", "seconds": 3}, {"sound": "assets/sfx/perfect-chime.wav"}]},
+    {"on": "duel_start", "if": {"boss": true}, "do": [{"bubble": "You will not pass this storm!", "side": "opponent", "delay": 900}]},
+    {"on": "duel_won", "if": {"duel": 9}, "do": [{"image": "assets/events/victory.png", "seconds": 4}]},
+    {"on": "shop", "once": "run", "do": [{"menu": "tips"}]}
+  ],
+  "emotes": [{"text": "Bring it on!"}, {"image": "assets/emotes/wave.png", "sound": "assets/sfx/wave.mp3"}]
+}
+```
+
+- **on**: `title` (the game has started), `screen` (any screen; add `"screen": "shop"` for one), `run_start`,
+  `duel_start`, `duel_won`, `duel_lost`, `boss_won`, `shop`, `run_won`, `run_lost`, the shop and route moments of
+  run.json (`shop_rerolled`, `item_bought`, `relic_bought`, `pack_bought`, `single_bought`, `pack_opened`,
+  `shop_left`, `opponent_chosen`; `shop` is `shop_opened`), and the in-duel moments below.
+- **if**: every condition of run.json (`character`, `opponent`, `loadout`, `challenge_level`, `duel`, `boss`,
+  `chance`, `mode`, `card`, `coins`, `counter`, `option`...).
+- **once**: `"run"` (once per run) or `"ever"` (once on this device).
+- **do**: a list of actions, each with an optional `delay` (ms) and `seconds`:
+  `text` (a banner in the middle of the screen, up to 140 characters), `toast`, `bubble` (a speech bubble beside
+  your portrait, or the opponent's with `"side": "opponent"`; a banner when no duel is on screen), `sound`, `image`
+  (a picture over the screen; a tap closes it), `menu` (opens one of your menus), `go` (`title`, `characters`,
+  `collection`, `achievements`, `settings`, `gallery`, `stats`), and the rewards below.
+- **Rewards** work in any event action, in a menu button's `do` and in a run rule's `do`:
+  - `coins`: a number, or `{"add" | "set" | "multiply": n}`; adds, sets or multiplies the run's coins.
+  - `heal`: heals the run's LP; below 0 takes LP away, but never below 1.
+  - `relic`: a relic key or a list; gives the relic (skipped if the player owns it already).
+  - `relic_choice`: a list of relic keys (up to 6), with an optional `title`; the player picks one in the game's
+    relic picker under that title.
+  - `cards`: card IDs added to the card pool.
+  - `pack`: a pack id; opens the pack into the card pool, and the game shows the cards that came out.
+  - `curse`: a curse key or a list; adds curses to the next boss duel.
+  - `remove_relic`: a relic key or a list; takes the relic away.
+  - `remove_card`: a card ID or a list; takes away one copy of each, a copy outside the Deck first.
+  - `random_cards`: `{"n": 1, "from": [ids], "per_card": true}`; random cards into the card pool (any card without
+    `from`), n for each card handed over with `per_card`.
+- **Costs** (menu buttons mostly; the action is refused, and nothing is taken, when the player cannot pay):
+  - `pay`: coins; `pay_lp`: LP (it never leaves 0 LP).
+  - `trade_cards`: `{"n": 2, "up_to": false, "kind": "monster", "from": [ids], "from_deck": false}`; the player
+    picks n cards (1 to n with `up_to`) from their card pool, only monsters, spells or traps with `kind`, only those
+    cards with `from`, and never cards in the Deck unless `from_deck`. They leave the card pool.
+  - `coins_per_card`: coins for each card handed over.
+- The game gives a reward from the mod's own files, never from what the screen sends. It checks the event's run
+  conditions again, but not those about the moment (duel, boss, opponent, turn, chance). The reward is saved with the
+  run and the screen refreshes. `once` is kept by the game too. Rewards need a run in progress: on the title screen
+  they show "Start a run first."
+
+In-duel events happen during a duel:
+
+```json
+{"events": [
+  {"on": "lp_below", "below": 3000, "whose": "opponent", "if": {"boss": true},
+   "do": [{"text": "The storm rages!"}, {"sound": "assets/sfx/thunder.mp3"}, {"atk": 500, "side": "opponent"},
+          {"lp": 2000, "side": "opponent"}]},
+  {"on": "card_played", "card": 55144522, "whose": "you", "repeat": true, "do": [{"toast": "Greedy!"}]},
+  {"on": "turn_start", "whose": "you", "if": {"turn": {"min": 5}, "chance": 0.5}, "do": [{"draw": 1}]}
+]}
+```
+
+- **In-duel moments** (`on`):
+  - `turn_start` (`whose`).
+  - `lp_below`: `below` (n) and `whose` (default: you).
+  - `card_played` (`card` optional, `whose`): a card is Summoned, Flip Summoned or activated.
+  - `monster_destroyed` (`card` optional, `whose`: the monster's controller).
+  - `whose` is `you`, `opponent` or `any`. `repeat: true` lets the event happen more than once in a duel.
+  - `if.turn` (a number, a list or `{"min", "max"}`) and `if.chance` are checked during the duel; every other `if` is
+    checked when the duel starts.
+- **In-duel actions**: `text`, `toast`, `bubble`, `sound`, `image`, the rewards (given once per duel), and duel effects
+  with an optional `side` (`own` or `opponent`): `lp` (gain LP; below 0 loses LP), `atk` / `def` (monsters change ATK
+  or DEF for the rest of the duel), `draw` (up to 5 cards) and `blocks` (relic `do` blocks). The duel effects run in
+  the duel itself, so replays and resumed duels play them the same way.
+- A boss "second phase" is an `lp_below` event on the opponent's side with `if.opponent` or `if.boss`, a banner, a
+  sound, ATK and LP, as in the first example above.
+- **emotes** join the duel emote picker after the three emoji: a short `text` or an `image`, with an optional
+  `sound`. Tag partners see them (they have the same mods). Draft Duels and Ultimate Collector keep the three emoji.
+- Pictures and sounds are paths in your mod (`assets/...`) or the game's.
+
+## Menus: menus.json
+
+```json
+{
+  "menus": {"tips": {"title": "Storm Tips", "items": [
+    {"title": "Welcome to the storm"}, {"text": "Bosses hit harder in this mod."},
+    {"image": "assets/events/victory.png"},
+    {"button": "Play the storm sound", "close": false, "do": [{"sound": "assets/sfx/perfect-chime.wav"}]},
+    {"button": "Close"}]}},
+  "main": [{"label": "Storm Tips", "art": "storm-tips", "subtitle": "Read the tips.", "menu": "tips"}]
+}
+```
+
+- A menu is a window of `title`, `text`, `image` and `button` items. A button runs its `do` actions (the event
+  actions above, so a button can open another menu, play a sound, go to a screen or give a reward) and closes the
+  window unless `"close": false`. A reward needs a run in progress; elsewhere the button says "Start a run first."
+- A card trader: `{"button": "Sell 1 card for 10 coins", "do": [{"trade_cards": {"n": 1}, "coins_per_card": 10}]}`
+  and `{"button": "Trade 3 cards for a random one", "do": [{"trade_cards": {"n": 3}, "random_cards": {"n": 1}}]}`; open
+  it from the shop with a shop.json item that has `"menu"` (the Mod Maker's Shop page adds one with "Add a card
+  trader").
+- **main** adds cards to the main menu that open a menu (`"menu"`), or a page of the mod's code (`"page": "hub"`,
+  see Code below). Card art is `assets/menu/<art>.jpg` in your mod.
+
+## Screen edits: ui/layout.json and ui/*.css
+
+```json
+[{"screen": "title", "selector": ".title-version", "style": {"color": "#bcdff6", "font-weight": "700"}},
+ {"screen": "shop", "selector": ".some-element", "hide": true},
+ {"selector": ".game-logo", "class": "my-logo"}]
+```
+
+- Each entry finds elements by CSS `selector` on one `screen` (or every screen) and can `hide` them, replace their
+  `text`, set `style` properties or add a `class`. They are applied after every screen draw.
+- `ui/*.css` files are added to every screen for anything else (see above).
+
+## Card sleeves: sleeves.json
+
+Card sleeves, music, opponent lines and Duel Looks are not code: they install without a trust question, and a mod made
+only of them (with pictures, sounds, styles and texts) stays "looks only" (see "What modded play changes"). The Mod
+Maker's "Looks & sound" group has a page for each.
+
+```json
+{
+  "add": [
+    {"id": "storm-dragon", "name": "Storm Dragon", "image": "assets/sleeves/storm-dragon.png",
+     "text": "Weather 3 storms.", "rule": {"metric": "mod:storms", "target": 3}, "tier": "silver"},
+    {"id": "storm-starter", "name": "Storm", "rule": {"kind": "default"}}
+  ],
+  "change": {"dark-magician": {"text": "Summon Dark Magician.", "tier": "gold"}},
+  "remove": ["kuriboh"]
+}
+```
+
+- **id**: lowercase letters, digits and `-` (up to 64), with at least one letter, not a sleeve the game has. It is
+  saved with the player's choice, so keep it once the mod is out.
+- **image**: the sleeve picture in the mod (a card back, 2:3; 400 × 580 is plenty). Without it the game looks for
+  `assets/sleeves/cards/<id>.jpg`.
+- **name** is shown in the sleeve picker, **text** when a locked sleeve is pressed and on its achievement. **tier**
+  (`bronze`, `silver`, `gold`, `rainbow`) makes it shine in the picker.
+- **rule** is how it unlocks. Every sleeve that does not start unlocked is also an achievement (Collection ›
+  Achievements) with its progress, like the game's sleeves:
+  - `{"metric": "mod:<counter>", "target": n}` (or `{"kind": "mod", "key": "<counter>", "min": n}`): a counter of the
+    mod (`count` in run.json rules) reaches n.
+  - `{"metric": "achievement:<id>"}` (or `{"kind": "achievement", "id": "<id>"}`): an achievement is done, one of the
+    mod's (an achievements.json id) or one of the game's (`character:5`, `sleeve:dark-magician`...).
+  - `{"metric": "<number>", "target": n}`: a number the game keeps (`wins`, `runs`, `victories`, `max_gold`...).
+  - `{"kind": "default"}`: unlocked from the start (no achievement). A sleeve with no rule is this.
+  - The game's own kinds: `lifetime` (`key`, `min`: a total across runs, such as `draws` or `beat:Yami Marik`), `duel`
+    (`key`, `min`: in one duel), `win` (`key`, optional `min`/`max`: at the winning moment, such as `hand`),
+    `win_control` (`cards`: names on your field when you win), `streak` (`min` wins in a row without damage),
+    `duelists` (`min` duelists with a won run), `duelists_level` (`level`, `min`), `run` (`key`: `no_traps`,
+    `no_equips`, `tag`, `level_minus_one`, `loop3`), `mark` (`key`: `tutorial`, `draft`, `solomon`) and `level6_all`.
+    The Mod Maker lists every key the game counts.
+- **change** edits a game sleeve (`name`, `text`, `tier`, `image`, `rule`). **remove** takes game sleeves out of the
+  picker (a player who chose one gets the normal back while the mod is on).
+- Sleeves show on the player's own face-down cards and Deck piles. Tag partners and online opponents with the same
+  mods see them too.
+- Mod Maker: Card sleeves (picture, unlock rule with the mod's counters and achievements, shine; changed and removed
+  game sleeves).
+
+## Music: music.json
+
+```json
+{
+  "tracks": [{"id": "storm-theme", "title": "Storm Theme", "file": "assets/music/storm-theme.mp3"},
+             {"id": "storm-boss", "title": "Eye of the Storm"}],
+  "screens": {"title": ["storm-theme"], "shop": ["storm-theme", "ygo-tf3-11"], "victory": ["storm-theme"]},
+  "opponents": {"5": "storm-theme", "aria": "storm-theme"},
+  "bosses": {"1": "storm-boss"},
+  "characters": {"0": "storm-theme"}
+}
+```
+
+- **tracks**: new music. `id` is lowercase letters, digits and `-` (up to 40). `file` is an `.mp3`, `.ogg`, `.m4a` or
+  `.wav` in the mod (without `file`, `assets/music/<id>.<ext>`). `title` (and `game`, the line under it) show in the
+  music pickers (Settings › Sound › Music per Opponent, each duelist's own music, the Gallery). Tracks load only when
+  they play; keep them small (a 3-minute MP3 at 128 kbps is about 3 MB).
+- **screens**: the tracks of a screen (several take turns): `title`, `characters` (duelist select), `draft` (draft and
+  route map), `shop`, `duel` (duels with no other track: replaces each opponent's own track), `boss` (the boss route
+  and the cursed shop), `victory` (run won), `defeat` (run lost), `champion` (World Champion encore, Tag PvP), `packs`.
+- **opponents**: the duel track against an opponent. **bosses**: the track when that opponent is the boss (boss
+  music). **characters**: the duel track while playing a duelist. Keys are the game's ids, a mod duelist's `key`, or a
+  name. Tracks can be the mod's or the game's (`ygo-tf3-08`...; the Mod Maker lists them).
+- Order in a duel: the player's own picks (Settings) first in normal duels, then the boss's track (boss duels), the
+  opponent's, the duelist's, the mod's `duel` screen music, then the game's choice. With "Boss music" turned off in
+  Settings › Effects, boss duels keep the game's duel music.
+- A track with the id of a game track and `assets/music/<id>.m4a` in the mod replaces that track everywhere.
+- Mod Maker: Music (tracks with their sound, music per screen, per opponent, per boss and per duelist, picked from the
+  mod's and the game's tracks).
+
+## Opponent lines: lines.json
+
+```json
+{
+  "opponents": {
+    "1": {
+      "start": ["Prepare yourself!", {"text": "The storm answers only to me.", "voice": "assets/voices/kaiba-start.mp3"}],
+      "boss_start": [{"text": "You made it this far? Impressive. It ends here."}],
+      "win": [{"text": "As expected.", "voice": "assets/voices/kaiba-win.mp3"}],
+      "lose": "Impossible...",
+      "win_picture": "assets/opponents/kaiba-win.png",
+      "lose_picture": "assets/opponents/kaiba-lose.png"
+    },
+    "aria": {"start": ["Let the winds decide!"]}
+  }
+}
+```
+
+- Keys are opponents: the game's ids, a mod duelist's `key`, or a name.
+- **start**: said beside the opponent's portrait when a duel against them starts. **boss_start** replaces it in boss
+  duels. **win** when they win the duel, **lose** when they lose. One line is picked at random each time.
+- A line is a text (up to 80 characters) or `{"text", "voice"}`; a voice alone is fine too. Voices play at the Voice
+  Lines volume; a `win` voice plays instead of the game's defeat voice. Lines may use the game's own voice files
+  (`assets/sfx/...`).
+- **win_picture** / **lose_picture** replace the opponent's portrait on the duel screen when the duel ends.
+- Solo runs only (Tag and Draft Duels keep the game's presentation).
+- Mod Maker: Opponent lines (lines and voices per moment, win and lose pictures).
+
+## Duel Looks: looks.json
+
+```json
+{
+  "add": [
+    {"id": "storm-field", "name": "Storm Field", "base": "shadow-realm", "preview": "assets/looks/storm-preview.png",
+     "settings": {
+       "accent": "#bcdff6", "active": "#1d4f73",
+       "buttonBackground": "linear-gradient(#1b2a3a,#0b1420)", "buttonBorder": "#5d8fb0", "buttonRadius": "6px",
+       "duelPicture": "assets/looks/storm-field.jpg", "duelBackground": "#06121acc",
+       "zoneBackground": "#0a1c2a99", "zoneBorder": "#5d8fb0", "zoneRadius": "8px",
+       "lifeMeter": "linear-gradient(#5aa0e6,#1d4f8c)", "enemyLifeMeter": "linear-gradient(#c45b70,#5e1730)",
+       "font": "card", "cardBack": "assets/looks/storm-back.jpg"}}
+  ]
+}
+```
+
+- A Look joins Settings › Look and Cosmetics after the game's. The player's choice is saved as
+  `mod:<mod id>:<look id>`; when the mod is off, the Default look is used.
+- **id**: 2-40 lowercase letters, digits and `-`. **name**: up to 30 characters. **preview**: the picture in the Look
+  picker (the game's are 320 × 200; without one, the base Look's picture shows).
+- **base**: the game's Look it starts from: `""` (Default), `duel-disk`, `shadow-realm`, `clean-tournament`,
+  `millennium-stone`, `kaiba-hologram` or `pixel-art`. Every setting left out keeps the base Look's.
+- **settings** (the Mod Maker shows each base Look's own values):
+  - Colours: `accent` (highlights, selected cards, titles), `active` (chosen tab), `phaseReady`, `completionStart`,
+    `completionEnd`, `completionText`.
+  - Buttons (on a base other than Default): `buttonBackground`, `buttonBorder`, `buttonText`, `buttonRadius`,
+    `buttonActiveBackground`, `buttonActiveBorder`, `buttonActiveText`, `primaryButtonBackground`, `primaryButtonText`.
+  - Duel field: `duelBackground` (a colour or gradient; with `duelPicture`, the tint over the picture), `duelPicture`,
+    `textColour`, `font`, `zoneBackground`, `zoneBorder`, `zoneRadius`, `statBackground`, `statText` (ATK/DEF strip),
+    `phaseBackground`, `phaseText`, `phaseActiveBackground`, `phaseActiveText`, `cardBack` (cards without a sleeve,
+    the opponent's included).
+  - Life Points: `lpBarBackground`, `lifeBackground`, `lifeMeter`, `enemyLifeMeter`, `lifeText`, `turnBackground`,
+    `turnText`.
+  - Card panel: `panelBackground`, `panelBorder`, `panelTitle`, `panelText`.
+  - Duelist select (on a base other than Default): `selectTint`, `selectPanel`, `selectPanelBorder`,
+    `selectTileBorder`, `selectChosenBorder`, `selectName`, `selectTitle`, `selectAccent`, `selectText`.
+- Values: colours (`#bcdff6`, `#06121acc`, `rgba(0, 0, 0, .5)`, `hsl(...)`, colour names), gradients
+  (`linear-gradient(...)`, `radial-gradient(...)`, a few layers separated by commas) where the setting takes a
+  background, lengths (`6px`, `50%`), fonts (`default`, `serif`, `sans`, `mono`, `card`, `display`, `pixel`) and
+  pictures of the mod (`assets/...`). Each value is checked and set on its own; anything else (`url(...)`, `;`,
+  braces) is refused and reported. For changes these settings cannot make, use `ui/*.css` (Screen edits).
+- Mod Maker: Duel Looks (base Look, preview picture, every setting grouped, with a colour picker, the base Look's
+  values as placeholders and a small preview of the duel screen).
+
+## Duel rules
+
+- A `duel_start` rule in run.json can set `"master_rule": 2` (Master Rule 2 instead of the game's Master Rule 1).
+  Speed Duels, Rush Duels and Master Rules 3-5 need screens the game does not have yet.
+
+## Pictures, sounds, styles and texts
+
+- `assets/...`, `sound/...`, `textures/...`: same path as the game's file replaces it, a new path adds a file.
+- `ui/*.css`: styles added to every screen. `url(assets/...)` may point at the mod's own files.
+- `i18n/<lang>.json` (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`):
+  `{"ui": {"English text": "translation"}, "cards": {"<id>": ["name", "text"]}}`.
+- **A new language:** `i18n/<code>.json` with a code the game does not have (2-3 letters, a region may follow:
+  `nl`, `tr`, `pt-pt`) and a `language` entry:
+  `{"language": {"name": "Nederlands", "locale": "nl-NL", "flag": "assets/flags/nl.svg"}, "ui": {...}, "cards": {...}}`.
+  It shows in the game's language picker while the mod is on (the flag is optional; without one the picker shows
+  the code). Texts and cards you do not translate stay in English. The Mod Maker's Translations page has
+  "Add a language".
+
+## Code (players are asked to trust the mod)
+
+- `code/main.js`: `export default function (api) {...}` runs once the title screen is up. `api` has `toast`,
+  `dialog`, `go`, `command`, `render`, `state`, `content`, `screen`, `showText(text, seconds)`,
+  `playSound(path)`, `asset(path)`, `on(event, fn)` and `mod` (this mod's id, name, version).
+- **Pages of your own:** `api.page({id, title, music, render(root, page)})` registers a full-screen page drawn in
+  the game's frame (title bar, settings and close buttons; Esc and the controller's B go back to the main menu).
+  `render` fills `root`; `page.data` is yours to keep between draws and `page.redraw()` draws again.
+  `api.openPage(id, data)` shows it (`data` left out keeps the page's data), and a menus.json main card with
+  `"page": "<id>"` opens it from the main menu. A page that throws is reported in a message; the game goes on.
+- **Duels of your own:** `await api.duel({you, opponent, first, lua})` plays one duel and resolves to
+  `{winner: "you" | "opponent" | "draw" | null, turns, left}`. `you` and `opponent` are
+  `{deck: [ids], extra: [ids], lp, draw, character, relics: [keys]}` (deck 1-200 cards, extra up to 30, `lp` 1 to
+  1,000,000 (8000), `draw` 0-20 (5), `character` an index in characters (0 and 1), relics up to 40). `first` is
+  `"you"`, `"opponent"` or left out for the coin toss; `lua` is extra duel rules for this duel only. Cards must be
+  in the game or in your mod's cards/cards.json. The duel is a Free Duel: nothing is saved, no run changes, and the
+  player comes back to the page that started it (or the main menu). Leaving the duel resolves to
+  `{winner: null, left: true}`; "Restart duel" in its menu plays it again. It is refused (the promise rejects) during
+  another duel, a run's lesson or a Tag room.
+- `code/python/hooks.py`: functions `on_content_loaded(content)` and `on_cards_installed(game)`.
+- `code/python/commands.py`: the mod's own commands, for screens and modes of its own. `api.command('mod:<mod id>:<name>',
+  value)` calls `dispatch(name, value, save)` there and resolves to what it returns.
+  `save.read(default)` and `save.write(data)` keep one JSON file of the mod's own, `saves/mod-<mod id>.json`, at most
+  2 MB; it is kept with the save the mods play on and left alone when the mod is off. The game's own save files are
+  not handed over. Other `code/python/` files sit beside it: `.py` modules (`from . import helper`) and the data they
+  read (`.json`, `.txt`, `.csv`, up to 3 folders deep: `Path(__file__).parent / 'data' / 'tables.json'`). A failing command answers
+  `{"error": ...}` and is listed in the Mod Manager.
+- `code/lua/*.lua`: rules loaded in every duel.
+- `relics/<key>.lua` and `relics/<key>.py`, `curses/<key>.lua`, `cards/scripts/c<id>.lua`: see Relics, Curses and
+  Cards above.
+- Locks from Python (`mod_unlocks`): `register(kind, key, name, unlock, mod)`, `available(kind, key, profile)` and
+  `lock_text(kind, key)`. In the page, `profile.mod_locks["<kind>:<key>"]` is `{id, text, done}` (`modLocked` and
+  `modLockText` in `mod-unlocks.js`).
+
+## Large mods
+
+A mod can be up to 2 GB and 60,000 files (a whole card expansion with its pictures). A ZIP over 32 MB is read a piece
+at a time: its pictures, sounds and other non-text files go straight to the device's storage and are only read when a
+screen shows them, so a large mod starts as fast as a small one and does not fill the phone's memory. ZIP64 archives
+(what ZIP tools write past 65,535 files or 4 GB) are read too. Tips for large mods:
+
+- Install them from the Mods window ("Install a mod…") or the Mod catalogue; the Android mods folder only takes ZIPs
+  up to 64 MB.
+- Card pictures go in `assets/cards/<id>.jpg` (or `cards/art/<id>.jpg`), JPG or WebP, about 30-60 KB each.
+- Keep text in a few large files (cards/cards.json, i18n/*.json) rather than thousands of small ones; text is read
+  into memory at every start.
+- The device needs about the mod's size free. A full device says so when you install, and nothing is changed.
+
+## What modded play changes
+
+- Mods never change the game's own files. They are laid over the game while it runs (pictures and sounds from the
+  mod, data and scripts merged as they load, Python files rebuilt at every start), so a start with every mod off is
+  the plain game. A mod's picture never enters the game's card-picture cache.
+- **Save copies:** the first start with mods playing on the normal save keeps a copy of that save first (Mod Manager
+  › **Save copies…**, the newest 12). Restoring one keeps the current save as a copy too. Mods on their own save never
+  touch the normal save.
+- Online rooms (Tag, Draft, Ultimate Collector) only pair players with exactly the same mods, files and option values
+  (cpu.json and deck-rules.json included).
+- Only global stats are uploaded; replays, behaviour reports, cloud backup and achievement sync stay on the device.
+  Results that name a duelist, an opponent or a relic (Character, CPU and relic stats) are uploaded only while every
+  mod on is "looks only": made of `mod.json`, its icon, `changes.json`, notes (`.md`, `.txt`), `cards/art/`,
+  `assets/`, `sound/`, `textures/`, `ui/`, `i18n/`, `sleeves.json`, `music.json`, `lines.json` and `looks.json`, with
+  no code.
+- If the game does not finish starting with mods on, the next start skips them once.
+- **Tag:** the shared starting coins follow the host's mod rules and mode. Hosts can pick a mod's modes and its
+  Challenge Levels past 6. Mod duel rules come from the host's run, so the second seat's own duel rules are not added.
+  The last Endless loop in Tag stays the game's.
+- **Draft Duels** deal from the game's own cards, packs and duelists (first two loadouts), so a mod's packs, cards,
+  duelists and modes do not reach them yet.
+
+## Testing a mod from the Mod Maker
+
+"Test in game" in the Mod Maker opens the game in a new tab with `?modtest` and sends it the mod (the game's
+`mod-test.js`). The game shows what the mod changes, warns about code, and asks before starting. Then it restarts with
+only that mod (and installed mods it `requires`), on a save of its own: a copy of your save or a new save, your
+choice. Nothing is uploaded during a test, not even global stats, and installed mods are off. A banner at the top says
+a test is running. Click "Test in game" again after a change: the game restarts with the new version straight away
+(it asks again if the new version adds a code file). The game sends its start, the mod's problems and script errors
+back to the Maker's "Check & export" page. The test belongs to that tab; close it to end the test. The Maker's
+"Game to test in" setting picks the game's address (the webapp by default).
+
+"Test in a duel…" (on each card, and on each relic's Code section) tests one card or relic straight away. A window
+sets up both sides, card by card: the hand (up to 10 cards), monsters (up to 5: face-up Attack Position, face-up
+Defense Position or Set; tokens are made on the field), Spells and Traps (up to 5, Set or face-up; Field Spells always
+face-up), the GY and banished cards (up to 30 each, Extra Deck monsters too), cards in the Deck (for search effects),
+LP and relics. A card can be added several times. Each side's Deck is random Level 4 Normal Monsters plus the cards put
+in it (the default), only the cards put in it, or a whole deck: one of the mod's, a starter deck or any game opponent's
+deck (the placed cards come from it first). "Play both sides" lets you make the opponent's choices too: no CPU plays,
+and the board turns around (that side's hand, relics and duelist) whenever the opponent has to act; chain windows where
+the waiting side has nothing to chain pass by themselves. The game then opens a Free Duel on turn 3, in your Main Phase
+1; duel-start effects (relics, mod rules) still apply. "Skip setup" sends the card in your hand (or the relic) and
+fills both hands to 5 with random Level 4 monsters. The window keeps the last setup while the Maker is open. A second
+test duel with the same mod version starts in the open game at once, with no restart or loading (a changed mod still
+restarts the game).
+
+### Testing a deck (Duelists › Deck builder)
+
+The Mod Maker's Deck builder page makes and edits the mod's decks (`decks/<name>.ydk`, picked per tier for a mod
+opponent with "Use it for this tier" or on Opponents & decks), or changes one of the game's decks (a `.ydk` with the
+game deck's file name replaces that deck wherever it is played). It searches the game's cards and the mod's, checks the
+deck rules as you go (40-60 Main Deck cards, at most 15 in the Extra Deck, 3 copies of a card, Fusion Monsters in the
+Extra Deck only), reads and writes `.ydk` text (a card list such as "3x Dark Magician" from the game's deck editor
+reads too) and downloads the `.ydk`.
+
+"Test against…" runs 5-100 quick CPU-against-CPU duels between the deck and a game deck or another mod deck, with the
+mod's cards, scripts and cpu.json hints. It shows wins, losses, draws, the win rate (a draw counts half) and the
+average turns. Each deck goes first in half of the duels; a duel stops at 80 turns (a draw, "reached the turn limit").
+
+The Maker sends the mod to the game as "Test in game" does, with the scenario
+`{"deckTest": {"id", "name", "deck": {"main", "extra"}, "opponent": {"name", "main", "extra"}, "games"}}`. The game
+(`mod-deck-test.js`) checks the decks, plays the duels in a Web Worker (on the main thread where module workers are
+missing), shows a small progress panel, and posts `{"type": "ygo-mod-deck-test", "id", "state": "started" |
+"progress" | "done" | "error", "done", "games", "summary", "warnings", "message"}` back to the Maker's window (only to
+the Maker's origin). `summary` is `{games, wins, losses, draws, failed, capped, winRate, averageTurns, errors}`. A
+second test of the same mod version starts at once without reloading the game. Test duels record no replays and change
+no save or stats.
