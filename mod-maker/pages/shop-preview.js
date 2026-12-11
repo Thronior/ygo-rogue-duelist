@@ -1,0 +1,125 @@
+// What the shop will look like, in 16:9 and in portrait (user, Dec 11: "add an image of what the shop will look like in
+// 16:9 and portrait mode. That way players can see where the new items show up and can edit things as well").
+// A drawing of the game's shop screen (android/web/mobile.js renderShop, mobile.css .shop-compact), not the game
+// itself: the stock is an example, the mod's own things (Specials, titles, lines, pictures, colour, hidden parts,
+// prices) are the mod's. In the drawing: titles and the shopkeeper's line are edited in place, the eye on a part hides
+// or shows it, a Special opens its settings, the pictures lead to their fields.
+import {el,reveal} from '../form.js';
+import {icon} from '../icons.js';
+import {assetURL} from '../assets.js';
+import {game} from '../schemas.js';
+import {gameURL} from '../test-in-game.js';
+
+const fromGame=path=>{try{return new URL(path,gameURL()).href}catch{return ''}};
+const CARDS=[46986414,89631139,40640057,91152256,70781052,15025844,6368038,74677422,76812113,38033121];
+const RELICS=[['Diamond Ankh',75],['Millennium Eye',100],['Fusion Dividend',90]];
+// The game's words (mobile.js), shown when the mod leaves them.
+const TITLES={featured:'Featured stock',general:'General stock',packs:'Booster packs',relics:'Relics',specials:'Specials',buy:'BUY',reroll:'REROLL'};
+const WELCOME='Step right up! Everything is for sale.';
+
+let current=null;   // {box, draw}: the preview on screen, redrawn when the page's fields change
+let timer=0;
+document.addEventListener('input',later,true);document.addEventListener('change',later,true);
+function later(e){if(!current?.box.isConnected||current.box.contains(e.target))return;clearTimeout(timer);timer=setTimeout(()=>current?.box.isConnected&&current.draw(),150)}
+
+// Scrolls to a field of the Shop page by its label and lights it up.
+function goToField(text){
+ const label=[...document.querySelectorAll('main label, main .list-head strong')].find(l=>l.textContent.trim()===text);
+ const field=label?.closest('.field,fieldset')||label;if(!field)return;
+ field.scrollIntoView({block:'center',behavior:'smooth'});field.classList.remove('flash');void field.offsetWidth;field.classList.add('flash');
+ field.querySelector('input,select,textarea,button')?.focus({preventScroll:true});
+}
+
+export function shopPreview(shop,rerender,changed){
+ const box=el('section',{class:'shop-preview wide'});
+ const draw=()=>box.replaceChildren(...view(shop,rerender,changed,draw));
+ current={box,draw};draw();
+ return box;
+}
+
+function view(shop,rerender,changed,draw){
+ const ui=shop.ui||{},hidden=new Set(ui.hide||[]),items=shop.items||[];
+ const title=key=>ui.labels?.[key]||TITLES[key];
+ const price=(base,kind)=>Math.max(0,Math.round(base*(Number(shop.prices?.[kind])||1)));
+ const accent=/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(String(ui.accent||''))?ui.accent:'#bcdff6';
+ const bg=assetURL(ui.background);
+
+ // A title written in place: empty or the game's own word gives the game's back.
+ const heading=(key,tag='h3')=>{
+  const h=el(tag,{class:'sp-title',contenteditable:'plaintext-only',spellcheck:'false',title:'Click to rename',text:title(key)});
+  h.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();h.blur()}};
+  h.onblur=()=>{const t=h.textContent.trim();if(t===title(key))return;const l=(shop.ui??={}).labels??={};if(!t||t===TITLES[key])delete l[key];else l[key]=t;if(!Object.keys(l).length)delete shop.ui.labels;changed();rerender()};
+  return h;
+ };
+ // A part the mod can hide: shown faded with a crossed eye, so it can be brought back.
+ const part=(key,node,cls='')=>{
+  const off=hidden.has(key);
+  const eye=el('button',{type:'button',class:'sp-eye',title:off?'Hidden in this mod: click to show it':'Click to hide this in the shop','aria-pressed':String(off),
+   onclick:e=>{e.stopPropagation();const list=new Set((shop.ui??={}).hide||[]);off?list.delete(key):list.add(key);if(list.size)shop.ui.hide=[...list];else delete shop.ui.hide;changed();rerender()}},
+   icon(off?'eye-off':'eye'));
+  return el('div',{class:'sp-part'+(off?' sp-off':'')+(cls?' '+cls:'')},node,eye);
+ };
+ const badge=n=>el('span',{class:'sp-price'},el('i'),String(n));
+ const card=(id,n)=>el('div',{class:'sp-card'},el('img',{src:fromGame(`assets/cards/${id}.jpg`),alt:'',decoding:'async'}),badge(price(n,'single')));
+ const shelf=ids=>el('div',{class:'sp-shelf'},...ids.map((id,i)=>card(id,i===2?25:15)));
+ const packs=n=>el('div',{class:'sp-packs'},...game.packs.filter(p=>!p.draft_only).slice(0,n).map(p=>el('div',{class:'sp-pack'},
+  el('img',{src:fromGame(`assets/packs/${p.id}.jpg`),alt:'',decoding:'async'}),badge(price(35,'pack')))));
+ const relics=()=>el('div',{class:'sp-relics'},...RELICS.map(([name,n])=>el('div',{class:'sp-relic'},badge(price(n,'relic')),icon('relic'),el('small',{text:name}))));
+ const specials=()=>el('div',{class:'sp-relics sp-specials'},
+  ...items.map(item=>el('button',{type:'button',class:'sp-relic sp-special',title:'Open its settings',onclick:()=>{reveal(item);rerender()}},
+   badge(Math.round(Number(item.price??30))),
+   item.icon&&assetURL(item.icon)?el('img',{src:assetURL(item.icon),alt:''}):el('img',{src:fromGame('assets/ui/coins.png'),alt:''}),
+   el('small',{text:item.name||'New item'}),item.chance!=null&&Number(item.chance)<1?el('span',{class:'sp-chance',text:`${Math.round(Number(item.chance)*100)}%`}):null)),
+  el('button',{type:'button',class:'sp-relic sp-add',title:'Add something to sell',onclick:()=>{const list=shop.items??=[];const item={price:30,gives:{}};list.push(item);reveal(item);changed();rerender()}},icon('plus'),el('small',{text:'Sell something'})));
+ const reroll=()=>part('reroll',el('div',{class:'sp-reroll'},heading('reroll','b'),badge(price(10,'reroll'))));
+ const buy=()=>el('div',{class:'sp-buy'},heading('buy','b'),badge(0));
+ const balance=()=>part('balance',el('div',{class:'sp-balance'},el('img',{src:fromGame('assets/ui/coins.png'),alt:''}),el('strong',{text:'243'})));
+ const keeper=()=>part('keeper',el('button',{type:'button',class:'sp-keeper',title:'The shopkeeper picture (click to change it)',onclick:()=>goToField('Shopkeeper picture')},
+  el('img',{src:assetURL(ui.keeper)||fromGame('assets/shopkeeper.png'),alt:ui.keeper_name||'Shopkeeper'})));
+ const bubble=()=>{
+  const lines=ui.lines?.welcome||[];
+  const p=el('p',{class:'sp-bubble',contenteditable:'plaintext-only',spellcheck:'false',title:'What he says when the shop opens (click to write it)',text:lines[0]||WELCOME});
+  p.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();p.blur()}};
+  p.onblur=()=>{const t=p.textContent.trim();if(t===(lines[0]||WELCOME))return;const u=shop.ui??={};
+   if(!t||t===WELCOME){if(u.lines){const rest=(u.lines.welcome||[]).slice(1);if(rest.length)u.lines.welcome=rest;else delete u.lines.welcome;if(!Object.keys(u.lines).length)delete u.lines}}
+   else (u.lines??={}).welcome=[t,...lines.slice(1)];
+   changed();rerender()};
+  return p;
+ };
+ const buttons=()=>el('div',{class:'sp-buttons'},part('tour',el('span',{class:'sp-button',text:'?'})),part('scorecard',el('span',{class:'sp-button',text:'Coin scorecard'})),
+  part('relic_ledger',el('span',{class:'sp-button',text:'Relics'})),part('buy_all',el('span',{class:'sp-button',text:'Buy all'})));
+ const stock=n=>el('div',{class:'sp-stock'},
+  part('singles',el('div',{class:'sp-section'},heading('featured'),shelf(CARDS.slice(0,5)))),
+  part('singles',el('div',{class:'sp-section'},heading('general'),shelf(CARDS.slice(5)))),
+  part('packs',el('div',{class:'sp-section'},heading('packs'),packs(n))));
+ const shelfSide=()=>[part('relics',el('div',{class:'sp-section'},heading('relics'),relics())),
+  el('div',{class:'sp-section sp-mod',title:'Your things to buy show up here'},heading('specials'),specials())];
+ const screen=(kind,content)=>{
+  const s=el('div',{class:'sp-screen sp-'+kind,style:`--sp-accent:${accent}`},...content);
+  if(bg){s.style.backgroundImage=`linear-gradient(#0b1b2466,#0b1b2466),url("${bg}")`}
+  s.ondblclick=e=>{if(e.target===s)goToField('Background picture')};
+  return s;
+ };
+ const top=()=>el('div',{class:'sp-top'},el('span',{class:'sp-victories',text:'VICTORIES 1 / 9'}),el('span',{class:'sp-grow'}),el('span',{class:'sp-lp',text:'8,000 LP'}));
+
+ const wide=screen('wide',[
+  stock(3),
+  el('aside',{class:'sp-side'},
+   el('div',{class:'sp-topright'},el('span',{class:'sp-lp',text:'8,000 LP'}),balance()),
+   el('div',{class:'sp-counter'},keeper(),bubble(),el('div',{class:'sp-actions'},el('span',{class:'sp-edit',text:'Edit deck'}),reroll(),buy()),el('span',{class:'sp-next'},icon('play'))),
+   ...shelfSide(),buttons())]);
+ const tall=screen('tall',[
+  top(),stock(2),
+  el('aside',{class:'sp-side'},...shelfSide(),buttons()),
+  el('div',{class:'sp-counter'},balance(),el('span',{class:'sp-edit',text:'Edit deck'}),reroll(),buy(),el('span',{class:'sp-next'},icon('play')))]);
+
+ const accentPick=el('input',{type:'color',value:/^#[0-9a-f]{6}$/i.test(accent)?accent:'#bcdff6','aria-label':'Heading colour'});
+ accentPick.onchange=()=>{(shop.ui??={}).accent=accentPick.value;changed();rerender()};
+ return [
+  el('div',{class:'list-head'},icon('coin'),el('strong',{text:'Preview of the shop'}),el('span',{class:'grow'}),
+   el('label',{class:'sp-accent',title:'The colour of the shop\'s titles'},el('span',{text:'Titles'}),accentPick)),
+  el('p',{class:'hint',text:'An example stock with your changes: click a title or the shopkeeper\'s line to rewrite it, the eye on a part to hide or show it, a Special to open its settings, the shopkeeper to change his picture (double-click the background for the background picture). Prices follow your price changes.'}),
+  el('div',{class:'sp-frames'},
+   el('figure',{},el('div',{class:'sp-fit sp-fit-wide'},wide),el('figcaption',{text:'16:9 (computers, phones held sideways)'})),
+   el('figure',{},el('div',{class:'sp-fit sp-fit-tall'},tall),el('figcaption',{text:'Portrait (phones held upright): no shopkeeper picture'})))];
+}
