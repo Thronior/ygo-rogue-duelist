@@ -200,7 +200,7 @@ def run_slots():
   run=read(run_path(slot))
   if isinstance(run,dict) and run.get('stage')=='gameover':archive_run(run);clear_run(slot);run=None
   occupied=run_path(slot).exists() or run_path(slot).with_suffix('.bak').exists()
-  summary={k:run.get(k) for k in ('character','round','loop','stage','lp','challenge_level','easy','last_played_at','cheated')} if isinstance(run,dict) else None
+  summary={k:run.get(k) for k in ('character','round','loop','stage','lp','challenge_level','easy','alternate_rules','last_played_at','cheated')} if isinstance(run,dict) else None
   slots.append(dict(slot=slot,run=summary,occupied=occupied and run is not None))
  return slots
 
@@ -250,6 +250,7 @@ def archive_run(run):
  row.update(id=key,cursed_artifacts=run.get('cursed_artifacts'),secret_challenge=run.get('secret_challenge'),deck=[cid for cid in (run['pool'][i] for i in run.get('selected',[]) if 0<=i<len(run.get('pool',[]))) if not 191_000_000<=cid<201_000_000],mode=run.get('history_mode','solo'),partner=run.get('history_partner'),result='complete' if run.get('round',0)>=9 or run.get('stage')=='complete' else 'lost',timeline=[x for x in run.get('timeline',[]) if x.get('loop',1)==run.get('loop',0)+1])
  if run.get('easy'):row['easy']=True
  if run.get('mode'):row['run_mode']=run['mode']  # a mod mode (mod_modes.py); "mode" here is solo / tag
+ if run.get('alternate_rules'):row['alternate_rules']=run['alternate_rules'];row['duels_lost']=run.get('duels_lost',0)
  p=profile();rows=p.setdefault('run_history',[])
  old=next((i for i,x in enumerate(rows) if x.get('id')==key),None)
  if old is not None:

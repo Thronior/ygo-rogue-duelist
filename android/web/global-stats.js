@@ -34,7 +34,8 @@ export function recordStat(kind,id){if(local||!countsAllowed()||!['runs','duels'
 // cleared, and dying in a later loop keeps it a win; it is lost only when it ends inside the first loop.
 export function runResult(run){
  // Easy runs (easy_mode.py) stay out of the per-duelist and relic win rates.
- if(!run||run.secret_challenge||run.easy||run.history_mode==='tag')return null;
+ // Alternate Rules runs (alternate_rules.py) count like easy runs.
+ if(!run||run.secret_challenge||run.easy||run.alternate_rules||run.history_mode==='tag')return null;
  const character=Number(run.character),level=Number(run.challenge_level??0),looped=Number(run.loop)>0;
  if(!Number.isInteger(character)||character<0||character>999||!Number.isInteger(level)||level<-1||level>6)return null;
  if(run.stage==='complete'||run.stage==='gameover'&&looped)return `${character}:${level}:w`;

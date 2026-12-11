@@ -37,7 +37,7 @@ def state():
 
 def restartable(r):
  """A run can be restarted with R until its first duel ends: first loop, no duel won or lost yet."""
- return bool(r) and not r.get('loop') and int(r.get('round',0))==0 and r.get('stage') not in ('gameover','complete') and not r.get('secret_challenge') and r.get('history_mode')!='tag'
+ return bool(r) and not r.get('loop') and int(r.get('round',0))==0 and not r.get('match') and r.get('stage') not in ('gameover','complete') and not r.get('secret_challenge') and r.get('history_mode')!='tag'
 
 def dispatch(raw):
  global run,tag_session
@@ -174,7 +174,7 @@ def dispatch(raw):
   # Easy mode (easy_mode.py): value['easy'] from the difficulty prompt before the save slot (mobile.js newRun).
   easy=bool(value.get('easy'))
   # A mod mode (modes.json, mod_modes.py): value['mode'] is its id ("easy" is Easy).
-  candidate=g.new_run(int(value['character']),level=int(value.get('level',0)),variant=int(value.get('variant',0)),easy=easy,mode=value.get('mode') or None);candidate['_save_slot']=slot
+  candidate=g.new_run(int(value['character']),level=int(value.get('level',0)),variant=int(value.get('variant',0)),easy=easy,mode=value.get('mode') or None,rules=value.get('alternate_rules'));candidate['_save_slot']=slot
   # The character's saved card marks (Character settings) start every new run.
   if storage.saved_marks(candidate['character']):candidate['card_marks']=storage.saved_marks(candidate['character'])
   g.save(candidate);storage.record_run_start(candidate);storage.select_slot(slot);run=candidate
@@ -185,7 +185,7 @@ def dispatch(raw):
   # only until the first duel of the run has ended.
   if not restartable(run):raise ValueError('The run can only be restarted before the end of its first duel.')
   slot=storage.active_slot()
-  candidate=g.new_run(int(run['character']),level=int(run.get('challenge_level',0)),variant=int(run.get('variant',0)),easy=bool(run.get('easy')),mode=run.get('mode'));candidate['_save_slot']=slot
+  candidate=g.new_run(int(run['character']),level=int(run.get('challenge_level',0)),variant=int(run.get('variant',0)),easy=bool(run.get('easy')),mode=run.get('mode'),rules=run.get('alternate_rules'));candidate['_save_slot']=slot
   # The character's saved card marks (Character settings) start every new run.
   if storage.saved_marks(candidate['character']):candidate['card_marks']=storage.saved_marks(candidate['character'])
   g.save(candidate);storage.record_run_start(candidate);storage.select_slot(slot);run=candidate

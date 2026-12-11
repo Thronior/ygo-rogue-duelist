@@ -56,6 +56,8 @@ def active_modifiers(run):
  if easy_mode.active(run):rows.append(easy_mode.modifier_row())
  import mod_modes
  rows.extend(mod_modes.modifier_rows(run))
+ import alternate_rules
+ if alternate_rules.active(run):rows.extend(alternate_rules.modifier_rows(run))
  keys=run.get('curses') or ([run['boss_curse']] if run.get('boss_curse') else [])
  for key in dict.fromkeys(keys):
   if key in CURSES:
