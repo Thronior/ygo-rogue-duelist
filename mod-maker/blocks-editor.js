@@ -137,12 +137,19 @@ Extra settings (optional) are JSON, for example ${JSON.stringify(extras)}. Leave
 
 // ---- Relic blocks ----------------------------------------------------------------------------------------------------
 const RELIC_PARTS=[['when','When',260],['if','If',200],['do','Do',120]];
+// mod_relic_blocks.FROM and FROM_FIELD: where a summon procedure summons from, where a cost takes cards from.
+const FROM=[['hand','your hand'],['deck','your Deck'],['hand_deck','your hand or Deck'],['gy','your GY'],['hand_gy','your hand or GY']];
+const FROM_FIELD=[['hand_field','your hand and/or field'],['hand','your hand'],['field','your field']];
+const PROCEDURES=['summon_procedure','summon_procedure_ignoring'];
 // An archetype reads as the card text writes it: "Harpie" monsters (mod_relic_blocks._monster_name).
 const monsterWord=m=>String(m).startsWith('set:')?`"${m.slice(4)}"`:m;
 function relicField(k,spec){
  const name='P_'+k;
  if(spec.kind==='number')return {type:'field_number',name,value:spec.min??0,min:spec.min,max:spec.max};
- const options={whose:[['your','you'],["your opponent's",'opponent'],['each','each']],side:[['your','you'],["your opponent's",'opponent']],
+ // A card name (summon procedures and their costs; DwayneHardt, Dec 10: Blue-Eyes Radiance from blocks). The Check page and
+ // the game report a name no card has.
+ if(spec.kind==='card')return {type:'field_input',name,text:'Blue-Eyes White Dragon',spellcheck:false};
+ const options={from:FROM.map(([v,t])=>[t,v]),from_field:FROM_FIELD.map(([v,t])=>[t,v]),whose:[['your','you'],["your opponent's",'opponent'],['each','each']],side:[['your','you'],["your opponent's",'opponent']],
   // Archetypes (player question, Dec 10: "all Harpie monsters gain XX"): "set:<name>", checked by set code in the game.
   monster:[['any','any'],...game.relicBlocks.races.map(r=>[r,r]),...game.relicBlocks.attributes.map(a=>[a,a]),...(game.relicBlocks.archetypes||[]).map(n=>[`"${n}" archetype`,`set:${n}`])]}[spec.kind];
  return {type:'field_dropdown',name,options};
@@ -337,11 +344,21 @@ const curseOnly=(part,key)=>part==='when'?game.relicBlocks.campaignWhens.include
 // The relic's text, as the game writes it (mod_relic_blocks.text).
 export function relicText(effects){
  const W={you:'your',opponent:"your opponent's",each:'each'},cat=part=>Object.fromEntries(game.relicBlocks[part].map(b=>[b.key,b.text]));
- const fill=(text,b,always)=>text.replace('{whose}',W[b.whose||'you']).replace('{side} draws',(b.side||'you')==='you'?'you draw':'your opponent draws').replace('{side}',(b.side||'you')==='you'?'your':"your opponent's")
+ const fill=(text,b,always)=>text.replace('{card}',`"${b.card||''}"`).replace('{from_field}',(FROM_FIELD.find(x=>x[0]===(b.from_field||'hand_field'))||FROM_FIELD[0])[1])
+  .replace('{from}',(FROM.find(x=>x[0]===(b.from||'hand'))||FROM[0])[1]).replace('{whose}',W[b.whose||'you']).replace('{side} draws',(b.side||'you')==='you'?'you draw':'your opponent draws').replace('{side}',(b.side||'you')==='you'?'your':"your opponent's")
   .replace('{monster} monsters',!b.monster||b.monster==='any'?'Monsters':`${monsterWord(b.monster)} monsters`).replace(' {monster} monster',!b.monster||b.monster==='any'?' monster':` ${monsterWord(b.monster)} monster`)
   .replace('{duration}','').replace('{n}',Number(b.n??0).toLocaleString('en-US')).replace('{s}',b.n===1?'':'s').replace(b.n===1?/1 (additional )?coins/:/$^/,'1 $1coin').replace('1 undefinedcoin','1 coin');
  const W2=cat('when'),I=cat('if'),D=cat('do');
  return (effects||[]).map(e=>{
+  // "Once per turn: You can send 3 ... to the GY; Special Summon 1 ..." (mod_relic_blocks._procedure_text).
+  if(PROCEDURES.includes(e.when?.k)){
+   const ifs=e.if||[],limit=ifs.some(b=>b.k==='once_per_turn')?'Once per turn':ifs.some(b=>b.k==='once_per_duel')?'Once per duel':'';
+   const isCost=b=>b.k.startsWith('cost_'),conds=ifs.filter(b=>!isCost(b)&&!['once_per_turn','once_per_duel','chance'].includes(b.k)).map(b=>fill(I[b.k]||b.k,b)),costs=ifs.filter(isCost).map(b=>fill(I[b.k]||b.k,b));
+   const summon=fill(W2[e.when.k],e.when).replace(/^You can /,''),head=[limit,conds.length?(limit?'if ':'If ')+conds.join(' and '):''].filter(Boolean).join(', ');
+   let s=(head?head+': ':'')+'You can '+(costs.length?costs.join(' and ')+'; '+summon:summon)+'.';
+   for(const b of e.do||[]){const a=fill(D[b.k]||b.k,b);s+=' '+(b.k.startsWith('it_')?a.charAt(0).toUpperCase()+a.slice(1):'Then, '+a)+'.'}
+   return s;
+  }
   const always=!e.when||e.when.k==='always',limits=(e.if||[]).filter(b=>['once_per_turn','once_per_duel','chance'].includes(b.k)),conds=(e.if||[]).filter(b=>!limits.includes(b)).map(b=>fill(I[b.k]||b.k,b));
   const acts=(e.do||[]).map(b=>fill(D[b.k]||b.k,b,always));let body=acts.join(', then ');
   // Lasting effects are separate statements ("Shop prices are 10% lower. Shops offer 1 additional relic").
