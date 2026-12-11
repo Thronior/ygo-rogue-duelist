@@ -406,7 +406,8 @@ Example: `examples/roster-sample`.
   ship `assets/characters/aria.png` and write `"sprite": "characters/aria.png"`. `background` is the big picture
   behind the portrait.
 - `starting_packs` (4 packs), `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
-  signature cards every run starts with, by name), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
+  signature cards every run starts with, by name), optional `starter_core` (additional guaranteed cards, also by name),
+  `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
   same fields the game's own duelists have.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
   "description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under

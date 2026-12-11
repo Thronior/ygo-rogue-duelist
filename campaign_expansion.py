@@ -345,7 +345,9 @@ def install(g):
   reload_tuning()
   if index not in PLAYABLE_IDS or index not in storage.profile()['unlocked']:raise ValueError('This duelist is locked.')
   import character_variants
-  char=character_variants.loadout(CHARACTERS,index,variant,storage.profile());signatures=[g.BY_NAME[n]['id'] for n in char['cards']]
+  char=character_variants.loadout(CHARACTERS,index,variant,storage.profile())
+  # Mods may provide an additional fixed starter core besides the short signature list.
+  signatures=[g.BY_NAME[n]['id'] for n in char['cards']+char.get('starter_core',[])]
   pack_ids=char.get('starting_packs') if variant and char.get('starting_packs') else starting_packs(index,rng)
   # Ryou Bakura's Fortune's Favorite (user, 2026-11-18): 4 copies of one random character's draft pack, and a starting
   # archetype relic for an archetype in that pack (pack_archetype_relics).

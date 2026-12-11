@@ -1387,10 +1387,12 @@ def cards_installed(game):
             continue
         rows = [c] + list(c.get('extra_loadouts') or [])
         for row in rows:
-            missing = [n for n in row.get('cards', []) if n not in game.BY_NAME]
+            starter = row.get('cards', []) + row.get('starter_core', [])
+            missing = [n for n in starter if n not in game.BY_NAME]
             if missing:
                 problems.append(f"{c['name']}: unknown signature cards {', '.join(missing)}")
                 row['cards'] = [n for n in row.get('cards', []) if n in game.BY_NAME]
+                row['starter_core'] = [n for n in row.get('starter_core', []) if n in game.BY_NAME]
     run('cards_installed', game=game)
 
 
