@@ -33832,5 +33832,215 @@
   "en": "Search by card name",
   "kind": "exact",
   "ctx": "Dec 12 (search by card name): Mod Maker action block that adds named cards from a zone to the hand"
+ },
+ {
+  "group": "ui",
+  "en": "Tournament settings",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Single elimination",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Double elimination",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Best of {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Starting LP: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turn limit: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Opening hand: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "This tournament has started, so its settings can't change. Start a new tournament to change them.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Settings apply to the next tournament and are remembered on this device.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Format",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Double elimination: a duelist is out after losing two matches.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Match length",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "A drawn duel counts for neither duelist. After 3 draws in one match, a coin toss decides it.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Starting LP",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turn limit",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "After turn {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turns count both duelists. At the limit, more LP wins; equal LP is a draw.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Opening hand",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Duel speed",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "The playback speed the tournament starts at.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Keep current",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Shuffle the bracket at the start",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Start the next duel by itself",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Winners' final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' round {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' bracket",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Grand final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Bracket reset",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Skip match",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "After {0} draws in one match, a coin toss sent {1} through.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Equal LP at the turn limit: a draw, so it is played again.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Equal LP at the turn limit: a draw.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "{0} wins on LP at the turn limit.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "{0}: {1} vs {2}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
  }
 ]

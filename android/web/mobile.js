@@ -4086,6 +4086,8 @@ const watchPresenter=(()=>{
  function status(viewer){
   const s=viewer.state,who=names(viewer.characters);
   if(viewer.error)return viewer.error;
+  // A tournament's turn limit (cpu-tournament.js turnLimitResult, user Dec 12) says why the duel stopped.
+  if(s.finished?.turnLimit)return s.finished.player<2?`${who[s.finished.player]} wins on LP at the turn limit.`:'Equal LP at the turn limit: a draw.';
   if(s.finished)return s.finished.player<2?who[s.finished.player]+' wins':'Tie';
   if(viewer.done?.())return 'End of recording';
   return `Turn ${s.turn} · ${who[s.player]??''}`;

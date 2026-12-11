@@ -5218,6 +5218,28 @@ button.t-face:hover{border-color:#bcdff6;transform:scale(1.06)}
 .t-champion-screen.again *{animation-delay:0s!important}.t-champion-screen.again .t-sparks i{animation-delay:var(--d)!important}
 @media(max-width:560px){.cpu-tournament{padding:8px}.cpu-tournament>header h2{font-size:15px;white-space:normal}.t-bracket{--face:46px}.t-size-16{--face:38px}.t-size-32{--face:32px}}
 @media(prefers-reduced-motion:reduce){.cpu-tournament *{animation-duration:.01s!important;animation-iteration-count:1!important}}
+/* Tournament settings (user, Dec 12): the gear in the header, the rules line, best-of scores, the double-elimination
+   grand final and losers' bracket (plain columns, no lines), and the settings window. White and pastel blue only. */
+.cpu-tournament>header .t-gear{min-width:40px;min-height:40px;padding:6px;color:#fff}
+.t-rules{margin:0;font-size:12px;color:#bcdff6;text-shadow:0 1px 3px #000}.t-rules i{font-style:normal;white-space:nowrap}
+.t-sizes .t-rules{text-align:center;max-width:260px;font-size:13px}
+.t-status-score{margin-left:6px;padding:0 6px;border:1px solid #bcdff6;border-radius:8px;color:#fff;font-variant-numeric:tabular-nums}
+.t-match{position:relative}
+.t-score{position:absolute;top:-7px;right:-7px;z-index:2;padding:0 5px;border:1px solid #bcdff6;border-radius:8px;background:#0c1c2a;color:#fff;font:700 10px/16px sans-serif;font-style:normal;pointer-events:none}
+.t-intro-round b{font-weight:inherit}
+.t-bracket.t-double{flex-direction:column;gap:12px}.t-double>.t-tree,.t-double>.t-losers{flex-shrink:0}.t-double .t-tree{margin:0 auto;min-height:0}
+.t-gf{margin-bottom:4px}
+.t-losers{margin:0 auto;padding:8px 10px 12px;border-top:1px solid #bcdff633}
+.t-losers-title{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#bcdff6;text-shadow:0 1px 3px #000}
+.t-lcols{display:flex;align-items:stretch;gap:calc(var(--face)*.4)}
+.t-losers .t-face{width:calc(var(--face)*.8);height:calc(var(--face)*.8)}
+.t-settings{width:min(520px,78vw);display:flex;flex-direction:column}
+.t-settings .t-settings-note{margin:0 0 4px;font-size:13px;color:#bcdff6}
+.t-settings .set-row{padding:10px 0}.t-settings .set-text b{font-size:14px}.t-settings .set-text small{font-size:12px}
+.t-settings .set-row select{flex:none;max-width:56%}
+.t-set-lp{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:55%}.t-set-lp select{max-width:100%!important}
+.t-set-lp input{width:110px;min-height:38px;padding:0 8px;border-radius:7px;background:#0c222d;color:#f2f6f3;border:1px solid #537984}
+.t-settings.locked .set-row{cursor:default;opacity:.7}
 /* Secret-type rarities a mod names (Secret, Ghost, Starlight, Collector's...; pack-opening.js shineOf, Dec 10): the Ultra
    look and effects with their own pink-and-cyan frame and label. Static colours only (cheap on low-end phones). */
 .pack-pull.turned.secret{border-color:#ffc2f4;box-shadow:0 0 22px #ff8ae699,0 0 6px #9afcffcc}
