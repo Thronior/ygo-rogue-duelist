@@ -4,7 +4,8 @@ Copycat Mirror (#36B, the user's version): before each Duel the player chooses 1
 for that Duel; once per turn, when the opponent Normal or Special Summons a face-up monster, the player can Special
 Summon a copy of it. The copy rides on Magic Mirror's run field, mirror_copy, so every rule that already counts Magic
 Mirror's copy (approved_relics.has/copies, campaign_expansion.amount, the shop and coin relics) counts this one too.
-The choice is run['copycat_choice']: asked in the shop (client: copycat-mirror-ui.js), cleared after each Duel, picked
+The choice is run['copycat_choice']: asked once the opponent is picked, just before the Duel (user, Dec 11; client:
+mobile.js askCopycat with copycat-mirror-ui.js, solo startDuel and Tag ready), cleared after each Duel, picked
 by itself when only one relic can be copied, and random if a Duel starts without one (Draft-like paths with no prompt).
 
 Destiny Draw (#47B): 2 more cards in the opening hand (campaign_expansion.amount 'opening' and the Tag finale add them),

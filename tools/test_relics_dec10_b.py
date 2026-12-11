@@ -1,6 +1,6 @@
 """Copycat Mirror and Destiny Draw (relics_dec10_b.py) in the campaign: the copy choice (asked, checked, taken alone when
 only one relic can be copied, random without an answer, cleared after the Duel), the copy counting like Magic Mirror's
-and running in the duel script, Relic Seal keeping it, the Tag shop waiting for it, and Destiny Draw's 2 opening cards.
+and running in the duel script, Relic Seal keeping it, the pick before the Duel, and Destiny Draw's 2 opening cards.
 Duel rules: android/test_relics_dec10_b.mjs."""
 import sys,tempfile,random,json
 from pathlib import Path
@@ -62,10 +62,13 @@ assert opening(['destiny_draw'])==opening([])+2==7,(opening(['destiny_draw']),op
 assert opening(['destiny_draw','eye'])==8
 assert 'EVENT_PREDRAW' in passives.script(dict(run,artifacts=['destiny_draw']),telemetry=False)
 
-# 7. Tag: the shop waits for the choice, and the pick comes through 'relic-card'.
+# 7. Tag: the shop no longer waits for the choice: it is asked once the opponent is picked, before 'ready' (user, Dec 11:
+# "let it make you choose after you select your opponent before the duel starts"; client mobile.js askCopycat).
 import tag_campaign
 waiting=tag_campaign.TagCampaign.choice_waiting
 class Room:players=[fresh(['copycat_mirror','sword','urn']),fresh(['sword'])]
-assert waiting(Room,0) and not waiting(Room,1)
-Room.players[0]['copycat_choice']='sword';assert not waiting(Room,0)
-print('PASS Copycat Mirror choice, copy and Tag wait; Destiny Draw script')
+assert not waiting(Room,0) and not waiting(Room,1)
+web=(ROOT/'android/web/mobile.js').read_text(encoding='utf-8')
+assert 'if(!resume)await askCopycat(state.run)' in web and 'askCopycat:run=>askCopycat(run)' in web,'asked before the Duel loads'
+assert 'await this.askCopycat(' in (ROOT/'android/web/tag-ui.js').read_text(encoding='utf-8'),'Tag asks before ready'
+print('PASS Copycat Mirror choice, copy and the pick before the Duel (solo and Tag); Destiny Draw script')

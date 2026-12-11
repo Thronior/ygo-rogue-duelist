@@ -4,6 +4,10 @@ dispatches fused() here. Campaign rules: campaign_expansion.prepare_duel (Sudden
 (Sudden Death's coins); Thousand-Hand Rite is all duel script. Recipes are SECRET: no player text names a piece."""
 
 SUDDEN_LP=2000
+# Thousand-Hand Rite tells the duel screen which Ritual Monsters wait in its Extra Deck (user, Dec 11: "make it put ritual
+# monsters in the extra deck somehow, or at least make it look like they are in it"): RITE_HINT-1 starts a new list, then
+# RITE_HINT+code once per waiting card (duel.js riteVault; the Extra Deck pile counts and lists them).
+RITE_HINT=4200000000000
 
 
 def coin_factor(run,events):
@@ -22,7 +26,8 @@ def thousand_hand_rite():
  one of them, monsters in the hand and GY count as material and are banished instead of Tributed; monsters on the field are
  still Tributed. The material check and the release go through Duel.GetRitualMaterial, Card.IsCanBeRitualMaterial and
  Duel.ReleaseRitualMaterial (proc_ritual.lua); Card.SetMaterial, which proc_ritual calls just before the release, names the
- monster being summoned. `rp==0` is the owner (the mirrored copy flips it)."""
+ monster being summoned. `rp==0` is the owner (the mirrored copy flips it). sync() sends the waiting list to the duel
+ screen (RITE_HINT) after each change, so the Extra Deck pile shows them."""
  from approved_relic_effects import event
  ritual='c:IsType(TYPE_RITUAL) and c:IsMonster()'
  procedure='''do local G=(_G and _G.Duel) or Duel
@@ -30,8 +35,12 @@ local vault=Group.CreateGroup() vault:KeepAlive()
 local function mine(rp) return rp==0 end
 local function waiting() return vault:Filter(function(c) return c:GetLocation()==0 end,nil) end
 local function rite(c) return c~=nil and c:GetLocation()==0 and vault:IsContains(c) end
-local function store() local g=Duel.GetMatchingGroup(function(c) return '''+ritual+''' end,0,LOCATION_DECK,0,nil) if #g==0 then return end
- for c in g:Iter() do vault:AddCard(Duel.CreateToken(0,c:GetOriginalCode())) end G.RemoveCards(g) end
+local synced=''
+local function sync() local codes={} for c in waiting():Iter() do codes[#codes+1]=c:GetOriginalCode() end table.sort(codes)
+ local key=table.concat(codes,',') if key==synced then return end synced=key
+ Duel.Hint(HINT_MESSAGE,0,'''+str(RITE_HINT-1)+''') for _,code in ipairs(codes) do Duel.Hint(HINT_MESSAGE,0,'''+str(RITE_HINT)+'''+code) end end
+local function store() local g=Duel.GetMatchingGroup(function(c) return '''+ritual+''' end,0,LOCATION_DECK,0,nil) if #g==0 then return sync() end
+ for c in g:Iter() do vault:AddCard(Duel.CreateToken(0,c:GetOriginalCode())) end G.RemoveCards(g) sync() end
 local function banishable(c) return c:IsControler(0) and c:IsLocation(LOCATION_HAND|LOCATION_GRAVE) and c:IsMonster() and c:IsAbleToRemove() end
 local wrapped=setmetatable({},{__mode='k'})
 local nv=aux.NecroValleyFilter
@@ -62,7 +71,9 @@ local s=Effect.GlobalEffect() s:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS
 s:SetOperation(function(e) e:Reset() store() local g=waiting():Filter(function(c) return c:IsCanBeSpecialSummoned(e,0,0,true,false) end,nil)
  if #g>0 and Duel.GetLocationCount(0,LOCATION_MZONE)>0 then local n,i,sg=Duel.GetRandomNumber(1,#g),0,Group.CreateGroup()
  for c in g:Iter() do i=i+1 if i==n then sg:AddCard(c) end end
- Duel.SpecialSummon(sg,0,0,0,true,false,POS_FACEUP) end end) Duel.RegisterEffect(s,0)
+ Duel.SpecialSummon(sg,0,0,0,true,false,POS_FACEUP) sync() end end) Duel.RegisterEffect(s,0)
+local w=Effect.GlobalEffect() w:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) w:SetCode(EVENT_SPSUMMON_SUCCESS)
+w:SetOperation(function() sync() end) Duel.RegisterEffect(w,0)
 '''+event('EVENT_PHASE_START|PHASE_DRAW','store()')+' end'
  draw=event('EVENT_SPSUMMON_SUCCESS','Duel.Draw(0,2,REASON_EFFECT)','eg:IsExists(function(c) return c:IsControler(0) and '+ritual+' end,1,nil)')
  return '\n'.join((procedure,draw))

@@ -782,14 +782,6 @@ async function offerGoldenCards(){
 
  if(pendingRelicChoice(r)){if(!modal.open)showRelicChoice(r);await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));return offerGoldenCards();}
 
- // Copycat Mirror (relics_dec10_b, user Dec 11): the relic it copies in the next Duel.
- const copycat=pendingCopycatChoice(r);
- if(copycat){
-  if(modal.open){await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));return offerGoldenCards();}
-  dialog(content.artifacts?.copycat_mirror?.[0]||'Copycat Mirror',copycatChoiceMarkup(content,copycat,{relicImage,relicArtwork,btn}),false);
-  modal.dataset.goldenRequired='true';modal.querySelector('[data-do=close]')?.remove();
-  await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));return offerGoldenCards();
- }
  // Set It Up and Lucky Loot (relics_dec9b, 2026-12-09): pick 1 card, like the Golden Card Sleeve.
  const cardChoice=pendingCardChoice(r);
  if(cardChoice){
@@ -1991,7 +1983,17 @@ async function leaveLesson(next=null){
  go(next||(l.returnTo==='characters'?'title':l.returnTo)||'title');
 }
 
-async function startDuel(resume=false,opponent=null){busy=true;app.innerHTML=`<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h1>ENTERING THE DUEL</h1><p>Loading the offline EDOPro core…</p><p class="loading-tip">${esc(loadingTip())}</p></section>`;try{
+// Copycat Mirror (relics_dec10_b): the relic it copies is chosen once the opponent is picked, just before the Duel loads
+// (user, Dec 11: "let it make you choose after you select your opponent before the duel starts"). Solo and Tag (tag-ui
+// ready) both wait here; the copycat-pick click sends 'relic-card' and closes the window.
+async function askCopycat(run){
+ const choice=pendingCopycatChoice(run);if(!choice)return;
+ if(modal.open)await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));
+ dialog(content.artifacts?.copycat_mirror?.[0]||'Copycat Mirror',copycatChoiceMarkup(content,choice,{relicImage,relicArtwork,btn}),false);
+ modal.dataset.goldenRequired='true';modal.querySelector('[data-do=close]')?.remove();
+ await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));
+}
+async function startDuel(resume=false,opponent=null){if(!resume)await askCopycat(state.run);busy=true;app.innerHTML=`<section class="loading"><img class="loading-wizard" src="assets/time-wizard.png" alt="Time Wizard"><h1>ENTERING THE DUEL</h1><p>Loading the offline EDOPro core…</p><p class="loading-tip">${esc(loadingTip())}</p></section>`;try{
 
  if(!resume){resetChainMode();await command('choose',opponent);await command('begin');warmOpponents([state.run.opponent]);warmDeckArt([...(state.run.mobile_duel?.enemy||[]),...(state.run.mobile_duel?.enemyExtra||[])].slice(0,80));await playEncounterReveal({content,run:state.run,collectors:state.run.fallen_routes,players:[state.run.character],opponents:[state.run.opponent],lp:[state.run.mobile_duel.lp,state.run.mobile_duel.enemyLP],sound:duelSound,tickSound:slotTickSound,stopTick:()=>slotTick.pause(),active:()=>screen==='routes'||screen==='ending'})}
 
@@ -2179,7 +2181,7 @@ function fieldEntry(c){return [L.MZONE,L.SZONE].includes(c.location)}
 function handEntry(c){return c.location===L.HAND&&c.controller===0}
 function boardEntry(c){return fieldEntry(c)||handEntry(c)}
 
-function placeBadge(c){const place=cardPlace(c,L);return place?`<small class="card-place ${place.own?'':'enemy'}">${place.text}</small>`:''}
+function placeBadge(c){const place=cardPlace(c,L)||(c?.location===0&&(c.controller??c.player)===0&&engine?.riteVault?.[0]?.includes(Number(c.code))?{own:true,text:'Extra'}:null);return place?`<small class="card-place ${place.own?'':'enemy'}">${place.text}</small>`:''}
 
 function defaultTributeSelection(m){if(m?.player!==0||m.type!==M.SELECT_TRIBUTE||tributeDefaultPrompt===m)return;tributeDefaultPrompt=m;pickSet.clear()}
 
@@ -2474,7 +2476,7 @@ function cueAnchor(c,{hand=true}={}){
  if(!c)return null;
  if([L.MZONE,L.SZONE].includes(c.location))return cueZone(c);
  if(c.location===L.HAND)return hand?document.querySelector(c.controller===0?'.hand':'.enemy-hand'):null;
- const pile={[L.DECK]:'deck',[L.GRAVE]:'grave',[L.REMOVED]:'banished',[L.EXTRA]:'extra'}[c.location];
+ const pile={[L.DECK]:'deck',[L.GRAVE]:'grave',[L.REMOVED]:'banished',[L.EXTRA]:'extra'}[c.location]||(c.location===0&&engine?.riteVault?.[c.controller?1:0]?.includes(Number(c.code))?'extra':null);  // Thousand-Hand Rite: from its Extra Deck
  return pile?document.querySelector(`[data-pile="${c.controller},${pile}"]`):null;
 }
 
@@ -3158,10 +3160,13 @@ function showGraveActions(el,player){removeActions();const pop=document.createEl
  const b=document.createElement('button');b.textContent='Inspect';b.onclick=e=>{e.stopPropagation();removeActions();showPile(player,'grave')};pop.append(b);
  document.body.append(pop);const r=pageRect(el),h=pop.offsetHeight;pop.style.left=Math.max(3,Math.min(pageWidth()-pop.offsetWidth-3,r.left+r.width/2-pop.offsetWidth/2))+'px';pop.style.top=Math.max(4,r.top-h-8)+'px';
 }
+// Thousand-Hand Rite's Ritual Monsters wait outside the Duel; the Extra Deck pile shows them as its own cards (no actions:
+// a Ritual Spell summons them).
+const riteExtra=player=>(engine?.riteVault?.[player]||[]).map((code,i)=>({code,controller:player,location:L.EXTRA,sequence:1000+i,position:5,rite:true}));
 function showPile(player,kind){previewLocation=null;
  // The Deck stays hidden; it only lists the cards that can Special Summon themselves from it right now.
  if(kind==='deck'){const summons=busy?[]:pileSummons(player,'deck');if(!summons.length)return toast('This pile is hidden.');return dialog('Special Summon from your Deck',`<div class="cardgrid pile-inspection">${summons.map(c=>`<div>${cardButton(c.code,`data-inspect="${c.code}"`)}${legalCardActions(0,L.DECK,c.sequence,c.code).map(a=>`<button data-do="pile-action" data-address="0,${L.DECK},${c.sequence},${c.code}" data-action="${a.response.action}" data-index="${a.response.index}">${esc(a.label.split(' · ')[0])}</button>`).join('')}</div>`).join('')}</div>`)}
- if(kind==='extra'&&player===1)return toast('This pile is hidden.');let cards=kind==='extra'?engine.query(player,L.EXTRA):snapshot.players[player][kind];cards=cards.filter(Boolean);dialog((player?'Opponent’s ':'Your ')+({extra:'Extra Deck',grave:'Graveyard',banished:'Banished cards'}[kind]),`<div class="cardgrid pile-inspection">${cards.map(c=>(player===0||kind==='grave'||c.position&5)?`<div>${cardButton(c.code,`data-inspect="${c.code}" data-location="${player},${c.location??({extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind])},${c.sequence}"`)}${!busy?legalCardActions(player,c.location??({extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind]),c.sequence,c.code).map(a=>`<button data-do="pile-action" data-address="${player},${c.location??({extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind])},${c.sequence},${c.code}" data-action="${a.response.action}" data-index="${a.response.index}">${esc(a.label.split(' · ')[0])}</button>`).join(''):''}</div>`:'<img src="assets/card-back.jpg" alt="Face-down banished card">').join('')}</div>${cards.length?'':'<p>This pile is empty.</p>'}`)}
+ if(kind==='extra'&&player===1)return toast('This pile is hidden.');let cards=kind==='extra'?[...engine.query(player,L.EXTRA),...riteExtra(player)]:snapshot.players[player][kind];cards=cards.filter(Boolean);dialog((player?'Opponent’s ':'Your ')+({extra:'Extra Deck',grave:'Graveyard',banished:'Banished cards'}[kind]),`<div class="cardgrid pile-inspection">${cards.map(c=>(player===0||kind==='grave'||c.position&5)?`<div>${cardButton(c.code,`data-inspect="${c.code}" data-location="${player},${c.location??({extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind])},${c.sequence}"`)}${!busy?legalCardActions(player,c.location??({extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind]),c.sequence,c.code).map(a=>`<button data-do="pile-action" data-address="${player},${c.location??({extra:L.EXTRA,grave:L.GRAVE,banished:L.REMOVED}[kind])},${c.sequence},${c.code}" data-action="${a.response.action}" data-index="${a.response.index}">${esc(a.label.split(' · ')[0])}</button>`).join(''):''}</div>`:'<img src="assets/card-back.jpg" alt="Face-down banished card">').join('')}</div>${cards.length?'':'<p>This pile is empty.</p>'}`)}
 
 
 
@@ -3956,7 +3961,7 @@ async function openTag(){
 
  if(desktopToken){document.title='YGO Rogue Tag '+desktopToken.slice(0,12);const initial=await desktopRPC('bootstrap');state={...state,profile:initial.profile}}
 
- tagUI=new TagUI({onSpectate:spec=>openSpectator(spec),spinOff,onRunMark:keepRunMark,randomCards:{add:addDraftRandomCards,prepare:prepareEngine,draw:drawInBackground},sleeve:()=>chosenSleeve(state.settings,state.profile,content),sound:duelSound,tickSound:slotTickSound,stopTick:()=>slotTick.pause(),root:app,content,profile:state.profile,backend:desktopToken?desktopRPC:command,image,inspect,inspectPack,dialog,showRewards:showVictoryReceipt,showScorecard:()=>action('scorecard'),openPacks:presentPacks,onGoldenCards:offerGoldenCards,
+ tagUI=new TagUI({askCopycat:run=>askCopycat(run),onSpectate:spec=>openSpectator(spec),spinOff,onRunMark:keepRunMark,randomCards:{add:addDraftRandomCards,prepare:prepareEngine,draw:drawInBackground},sleeve:()=>chosenSleeve(state.settings,state.profile,content),sound:duelSound,tickSound:slotTickSound,stopTick:()=>slotTick.pause(),root:app,content,profile:state.profile,backend:desktopToken?desktopRPC:command,image,inspect,inspectPack,dialog,showRewards:showVictoryReceipt,showScorecard:()=>action('scorecard'),openPacks:presentPacks,onGoldenCards:offerGoldenCards,
 
  onView:view=>{sendSavedTagMarks(view);const duelEnded=tagCloudPhase==='duel'&&view.phase!=='duel';tagCloudPhase=view.phase;if(duelEnded)void command('tag-profile',view.profile).then(()=>persist(true)).then(()=>deviceBackup.saveNow()).catch(error=>console.warn('Post-duel backup:',error.message));observeTagStats(view);state={...state,run:view.run,profile:view.profile};closeStaleTypeChoice(modal,view.run);rewardPresentation?.refresh();track(view.phase==='duel'?(activeSummonMusic()||(view.duel?.mode==='pvp'?'champion':((view.run.round||0)+1)%3===0?'boss':'duel')):view.phase==='shop'?'shop':view.phase==='complete'?'victory':view.phase==='gameover'?'defeat':view.phase==='draft'?'draft':'characters');if(view.phase!=='duel'){document.querySelectorAll('.float-lp,.float-coins,.victory-settlement,.moving-card,.attack-beam,.duel-cue,.coin-toss,.dice-toss').forEach(el=>el.remove());screen='tag';engine=null;snapshot=null;if(desktopToken)desktopRPC('native-stop').catch(console.error)}},
 

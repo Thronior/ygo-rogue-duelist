@@ -35,12 +35,12 @@ function duel(key,{rituals=0,hand=[],grave=[],from=0,pick=L.GRAVE,late=0}={}){
  for(let i=0;i<4000&&e.pending&&!e.finished&&e.turn<=3;i++){
   const m=e.pending;
   if(m.player===0&&m.type===M.SELECT_IDLECMD){
-   if(!out.first)out.first={turn:e.turn,hand:count(L.HAND),field:e.query(0,L.MZONE).filter(Boolean).map(c=>c.code),deck:count(L.DECK),soldiersLeft:count(L.DECK,SOLDIER)+count(L.HAND,SOLDIER)};
+   if(!out.first)out.first={turn:e.turn,hand:count(L.HAND),field:e.query(0,L.MZONE).filter(Boolean).map(c=>c.code),deck:count(L.DECK),soldiersLeft:count(L.DECK,SOLDIER)+count(L.HAND,SOLDIER),extra:e.snapshot().players[0].extra,vault:[...(e.riteVault?.[0]||[])]};
    const at=(m.activates||[]).findIndex(c=>c.code===RITUAL);
    if(at>=0&&count(L.GRAVE,EYES)+count(L.HAND,EYES)>0)out.offered=true;
    if(at>=0&&!out.activated&&out.first.turn===e.turn&&count(L.HAND,RITUAL)>0&&(count(L.GRAVE,EYES)||pick!==L.GRAVE)){
     out.activated=true;out.handBefore=count(L.HAND);e.respond({type:R.SELECT_IDLECMD,action:I.SELECT_ACTIVATE,index:at});continue}
-   if(out.activated&&out.after==null){out.after={hand:count(L.HAND),soldiers:count(L.MZONE,SOLDIER),removed:count(L.REMOVED,EYES),grave:count(L.GRAVE,EYES)}}
+   if(out.activated&&out.after==null){out.after={hand:count(L.HAND),soldiers:count(L.MZONE,SOLDIER),removed:count(L.REMOVED,EYES),grave:count(L.GRAVE,EYES),vault:[...(e.riteVault?.[0]||[])]}}
    e.respond({type:R.SELECT_IDLECMD,action:m.to_ep?I.TO_EP:I.TO_BP,index:null});continue}
   if(m.player===0&&m.type===M.SELECT_BATTLECMD){e.respond({type:R.SELECT_BATTLECMD,action:m.to_m2?B.TO_M2:B.TO_EP,index:null});continue}
   if(m.player===0&&m.type===M.SELECT_CARD&&m.selects.some(c=>c.code===SOLDIER)){
@@ -65,10 +65,14 @@ assert.deepEqual(rite.first.field,[SOLDIER],'Thousand-Hand Rite: 1 Ritual Monste
 assert.equal(rite.first.soldiersLeft,0,'no Ritual Monster is left in the Deck or drawn');
 assert.equal(rite.first.hand,plain.first.hand+2,'its Special Summon draws 2');
 assert.equal(rite.first.deck,plain.first.deck-2-2,'2 cards fewer in the Deck, 2 more drawn');
+// The duel screen sees the waiting copy in the Extra Deck pile (user, Dec 11: "at least make it look like they are in it").
+assert.deepEqual(rite.first.vault,[SOLDIER],'the waiting Ritual Monster is reported to the screen');
+assert.equal(rite.first.extra,plain.first.extra+1,'the Extra Deck pile counts it');
 // 2. Black Luster Ritual in the hand Ritual Summons the set-aside copy by banishing Blue-Eyes from the GY.
 const extra=duel('thousand_hand_rite',{rituals:2,hand:[RITUAL],grave:[EYES]});
 assert.ok(extra.activated&&extra.graveOffered,'the GY Blue-Eyes is offered as material');
 assert.deepEqual([extra.after.soldiers,extra.after.removed,extra.after.grave],[2,1,0],'summoned; Blue-Eyes banished, not left in the GY');
+assert.deepEqual(extra.after.vault,[],'the summoned copy leaves the Extra Deck pile');
 assert.equal(extra.after.hand,extra.handBefore-1+2,'the Ritual Spell leaves the hand, the summon draws 2');
 // 2b. Hand material is banished too.
 const fromHand=duel('thousand_hand_rite',{rituals:2,hand:[RITUAL,EYES],pick:L.HAND});
