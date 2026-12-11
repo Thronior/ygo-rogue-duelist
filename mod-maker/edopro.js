@@ -257,11 +257,13 @@ export function blockScript(card){
 // effects from s.rand. Players change the values or add effects of their own after Randomizer.BuildReal.
 export function editableBlockScript(card){
  return `-- ${card.name||'My card'}
--- Made from Mod Maker blocks. This script does what the blocks did, and you can change it.
--- s.rand lists the effects the way the game's block helper (randomizer.lua) reads them. Each effect has
--- conds (timings and conditions), costs, acts (actions), limits and others; each block is
--- {k = "<block key>", <its settings>}. Add effects of your own in s.initial_effect, after
--- Randomizer.BuildReal. How to write them: Guide > "Writing Lua card scripts".
+-- Made from Mod Maker blocks. This script does what the blocks did, and you
+-- can change it. s.rand lists the effects the way the game's block helper
+-- (randomizer.lua) reads them. Each effect has conds (timings and
+-- conditions), costs, acts (actions), limits and others; each block is
+-- {k = "<block key>", <its settings>}. Add effects of your own in
+-- s.initial_effect, after Randomizer.BuildReal. How to write them:
+-- Guide > "Writing Lua card scripts".
 if not Randomizer then
     Duel.LoadScript("randomizer.lua")
 end
