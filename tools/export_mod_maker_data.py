@@ -45,8 +45,9 @@ def tokens():
     out, seen = [], set()
     for t in rows:
         e = engine.get(str(t['id']))
-        # Tokens that copy a monster's stats (Clone Token...) have none of their own: not offered.
-        if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0:
+        # Tokens that copy a monster's stats (Clone Token...) have none of their own: not offered. The relics' Machine
+        # Clone Token (190000059, user Dec 12) has 0/0 placeholders for the same reason.
+        if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0 or t['id'] == 190000059:
             continue
         seen.add(t['id'])
         out.append(dict(id=t['id'], name=t['name'], race=name_of(int(e['race']), randomizer.RACES), attr=name_of(int(e['attribute']), randomizer.ATTRIBUTES),

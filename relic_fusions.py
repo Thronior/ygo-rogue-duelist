@@ -130,7 +130,7 @@ NEW_KEYS=frozenset({'spell_counter_engine','level_up_chain','terrorking_magnus',
                     'grimoire_of_greed','machine_kings_coating','living_monolith','storm_conduit','eye_of_the_typhoon',
                     'rallying_banner','overkill_streak','duelist_kingdom_rules','ocean_dominion','labyrinth_bastion','vampires_feast',
                     'pack_of_tyrants','perfect_adaptation'})|DEC9_KEYS|DEC9B_KEYS|DEC10_KEYS
-CLONE_TOKEN=86871615  # Machine Duplication's token (approved_relic_effects.py)
+from approved_relic_effects import CLONE_TOKEN  # Machine Duplication's Machine Clone Token (data/custom-tokens.json, user Dec 12)
 UMI,LEGENDARY_OCEAN=22702055,295517
 
 def have(artifacts,key):
