@@ -38,7 +38,8 @@ export function setupModUI(api){
  });
  for(const {mod,data} of modFiles('menus.json')){
   for(const [id,menu] of Object.entries(data.menus||{}))if(!id.startsWith('_'))menus.set(`${mod.id}:${id}`,{...menu,mod:mod.id});
-  for(const entry of data.main||[])if(entry.label&&entry.menu)api.baseMenu.push([String(entry.label).slice(0,30),entry.art||'mod-menu',entry.frame||'spell',String(entry.subtitle||'').slice(0,80),`mod-menu:${mod.id}:${entry.menu}`]);
+  // A card opens a menu window ("menu"), or a full-screen page of the mod's code ("page", mod-pages.js).
+  for(const entry of data.main||[])if(entry.label&&(entry.menu||entry.page))api.baseMenu.push([String(entry.label).slice(0,30),entry.art||'mod-menu',entry.frame||'spell',String(entry.subtitle||'').slice(0,80),entry.page?`mod-page:${mod.id}:${entry.page}`:`mod-menu:${mod.id}:${entry.menu}`]);
  }
  for(const {data} of modFiles('ui/layout.json'))if(Array.isArray(data))layout.push(...data);
  for(const {mod,data} of modFiles('events.json'))registerModEmotes((data.emotes||[]).map((e,i)=>({id:`mod:${mod.id}:${i}`,text:e.text?String(e.text).slice(0,60):'',image:e.image?modAssetURL(e.image)||e.image:'',sound:e.sound?modAssetURL(e.sound)||e.sound:''})));

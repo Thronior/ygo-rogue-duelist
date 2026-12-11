@@ -16,13 +16,13 @@
 // blocks the start. A newer version is offered in the Mod Manager ("Update to v1.2.0"), or installed straight away when
 // the player turned on "Update automatically" for that mod. The ZIP goes through the normal readZip -> inspectMod ->
 // install path; an update that adds or changes code is not trusted until the player trusts it again.
-import {readZip} from './mod-zip.js';
-import {inspectMod,readJSON,CODE_FILE} from './mod-format.js';
+import {readZip,MAX_MOD_BYTES} from './mod-zip.js';
+import {inspectMod,readJSON,CODE_FILE,sha256Hex} from './mod-format.js';
 import {listMods,getMod,installMod,updateMod} from './mod-store.js';
 import {modsReleased,modsInfo} from './mod-loader.js';
 
 export const NEWS_KEY='ygo-mod-news-v1',CHECKS_KEY='ygo-mod-update-checks-v1',OFFERS_KEY='ygo-mod-update-offers-v1';
-const DAY=86400000,TIMEOUT=10000,MAX_ZIP=64*1024*1024,MAX_INDEX=65536;
+const DAY=86400000,TIMEOUT=10000,MAX_INDEX=65536;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(key){try{return JSON.parse(globalThis.localStorage?.getItem(key)||'{}')||{}}catch{return {}}},set(key,value){try{globalThis.localStorage?.setItem(key,JSON.stringify(value))}catch{}}};
 // Tests replace fetch (a fake update server); the game uses the browser's.
@@ -185,16 +185,16 @@ export async function getJSON(urls,limit){
 export const updateOffers=()=>store.get(OFFERS_KEY);
 export const updateOffer=id=>store.get(OFFERS_KEY)[id]||null;
 
-const hex=buffer=>Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,'0')).join('');
 // A mod ZIP on GitHub, read: {files, info}. Updates and the mod catalogue (mod-catalogue.js) download through it.
 export async function downloadModZip(address,sha256=''){
  const url=downloadURL(address);if(!url)throw Error('the mod is not on GitHub');
  const response=await fetchWithTimeout(url,60000);
  if(!response.ok)throw Error(`the download answered ${response.status}`);
- const bytes=new Uint8Array(await response.arrayBuffer());
- if(bytes.length>MAX_ZIP)throw Error('the mod is larger than 64 MB');
- if(sha256&&hex(await crypto.subtle.digest('SHA-256',bytes))!==sha256)throw Error('the download does not match its sha256');
- const files=await readZip(bytes);return {files,info:await inspectMod(files)};
+ // A Blob, not bytes: a large mod (up to 2 GB, mod-zip.js) stays on disk while it is checked and read.
+ const zip=typeof response.blob==='function'?await response.blob():new Blob([await response.arrayBuffer()]);
+ if(zip.size>MAX_MOD_BYTES)throw Error('the mod is larger than 2 GB');
+ if(sha256&&await sha256Hex(zip)!==String(sha256).toLowerCase())throw Error('the download does not match its sha256');
+ const files=await readZip(zip);return {files,info:await inspectMod(files)};
 }
 // Downloads and reads the offered ZIP: {files, info, old, offer}. Nothing is installed yet.
 export async function downloadUpdate(id){

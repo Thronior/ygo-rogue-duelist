@@ -1159,7 +1159,8 @@ In-duel events happen during a duel:
   and `{"button": "Trade 3 cards for a random one", "do": [{"trade_cards": {"n": 3}, "random_cards": {"n": 1}}]}`; open
   it from the shop with a shop.json item that has `"menu"` (the Mod Maker's Shop page adds one with "Add a card
   trader").
-- **main** adds cards to the main menu that open a menu. Card art is `assets/menu/<art>.jpg` in your mod.
+- **main** adds cards to the main menu that open a menu (`"menu"`), or a page of the mod's code (`"page": "hub"`,
+  see Code below). Card art is `assets/menu/<art>.jpg` in your mod.
 
 ## Screen edits: ui/layout.json and ui/*.css
 
@@ -1344,6 +1345,20 @@ Maker's "Looks & sound" group has a page for each.
 - `code/main.js`: `export default function (api) {...}` runs once the title screen is up. `api` has `toast`,
   `dialog`, `go`, `command`, `render`, `state`, `content`, `screen`, `showText(text, seconds)`,
   `playSound(path)`, `asset(path)`, `on(event, fn)` and `mod` (this mod's id, name, version).
+- **Pages of your own:** `api.page({id, title, music, render(root, page)})` registers a full-screen page drawn in
+  the game's frame (title bar, settings and close buttons; Esc and the controller's B go back to the main menu).
+  `render` fills `root`; `page.data` is yours to keep between draws and `page.redraw()` draws again.
+  `api.openPage(id, data)` shows it (`data` left out keeps the page's data), and a menus.json main card with
+  `"page": "<id>"` opens it from the main menu. A page that throws is reported in a message; the game goes on.
+- **Duels of your own:** `await api.duel({you, opponent, first, lua})` plays one duel and resolves to
+  `{winner: "you" | "opponent" | "draw" | null, turns, left}`. `you` and `opponent` are
+  `{deck: [ids], extra: [ids], lp, draw, character, relics: [keys]}` (deck 1-200 cards, extra up to 30, `lp` 1 to
+  1,000,000 (8000), `draw` 0-20 (5), `character` an index in characters (0 and 1), relics up to 40). `first` is
+  `"you"`, `"opponent"` or left out for the coin toss; `lua` is extra duel rules for this duel only. Cards must be
+  in the game or in your mod's cards/cards.json. The duel is a Free Duel: nothing is saved, no run changes, and the
+  player comes back to the page that started it (or the main menu). Leaving the duel resolves to
+  `{winner: null, left: true}`; "Restart duel" in its menu plays it again. It is refused (the promise rejects) during
+  another duel, a run's lesson or a Tag room.
 - `code/python/hooks.py`: functions `on_content_loaded(content)` and `on_cards_installed(game)`.
 - `code/python/commands.py`: the mod's own commands, for screens and modes of its own. `api.command('mod:<mod id>:<name>',
   value)` calls `dispatch(name, value, save)` there and resolves to what it returns.
@@ -1358,6 +1373,20 @@ Maker's "Looks & sound" group has a page for each.
 - Locks from Python (`mod_unlocks`): `register(kind, key, name, unlock, mod)`, `available(kind, key, profile)` and
   `lock_text(kind, key)`. In the page, `profile.mod_locks["<kind>:<key>"]` is `{id, text, done}` (`modLocked` and
   `modLockText` in `mod-unlocks.js`).
+
+## Large mods
+
+A mod can be up to 2 GB and 60,000 files (a whole card expansion with its pictures). A ZIP over 32 MB is read a piece
+at a time: its pictures, sounds and other non-text files go straight to the device's storage and are only read when a
+screen shows them, so a large mod starts as fast as a small one and does not fill the phone's memory. ZIP64 archives
+(what ZIP tools write past 65,535 files or 4 GB) are read too. Tips for large mods:
+
+- Install them from the Mods window ("Install a mod…") or the Mod catalogue; the Android mods folder only takes ZIPs
+  up to 64 MB.
+- Card pictures go in `assets/cards/<id>.jpg` (or `cards/art/<id>.jpg`), JPG or WebP, about 30-60 KB each.
+- Keep text in a few large files (cards/cards.json, i18n/*.json) rather than thousands of small ones; text is read
+  into memory at every start.
+- The device needs about the mod's size free. A full device says so when you install, and nothing is changed.
 
 ## What modded play changes
 

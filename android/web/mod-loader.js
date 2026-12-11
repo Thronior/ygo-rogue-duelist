@@ -26,7 +26,11 @@ import {testRequested,currentTest,waitForTest,watchTest,reportTest,testSave} fro
 const MODS_RELEASED=true;
 export const modsReleased=()=>MODS_RELEASED||/^mod-game\./.test(globalThis.location?.hostname||'');
 const BOOTING='ygo-mods-booting',params=new URLSearchParams(globalThis.location?.search||'');
-const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,saveKey:'save',assets:new Map(),cardArt:new Map(),js:[],menuCode:new Map(),css:[],generatedScripts:{}};
+// Mod pictures and sounds: path -> blob: URL, made the first time the path is asked for (a large mod has thousands).
+class LazyURLs extends Map{
+ get(path){const v=super.get(path);if(!v||typeof v!=='object')return v;const url=URL.createObjectURL(v.data instanceof Blob&&v.data.type===v.type?v.data:new Blob([v.data],{type:v.type}));super.set(path,url);return url}
+}
+const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,saveKey:'save',assets:new LazyURLs(),cardArt:new Map(),js:[],menuCode:new Map(),css:[],generatedScripts:{}};
 const decoder=new TextDecoder(),utf8=b=>decoder.decode(b).replace(/^﻿/,'');
 const ASSET=/^(assets|sound|textures)\//;
 const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml',m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm',json:'application/json',css:'text/css'};
@@ -94,8 +98,8 @@ async function activate(enabled){
  for(const mod of state.mods)for(const [path,bytes] of mod.files){
   // cards/art/<id> and the game's own path assets/cards/<id>.jpg both replace a card's picture.
   const art=/^(?:cards\/art|assets\/cards)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
-  if(art){const url=URL.createObjectURL(new Blob([bytes],{type:mime(path)}));state.cardArt.set(Number(art[1]),url);state.assets.set(`assets/cards/${art[1]}.jpg`,url);continue}
-  if(ASSET.test(path))state.assets.set(path,URL.createObjectURL(new Blob([bytes],{type:mime(path)})));
+  if(art){const key=`assets/cards/${art[1]}.jpg`;state.assets.set(key,{data:bytes,type:mime(path)});state.cardArt.set(Number(art[1]),()=>state.assets.get(key));continue}
+  if(ASSET.test(path))state.assets.set(path,{data:bytes,type:mime(path)});
   else if(/^ui\/.+\.css$/i.test(path))state.css.push({mod:mod.id,text:utf8(bytes)});
   else if(path==='code/main.js'&&mod.trusted)state.js.push({mod,url:URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}))});
   else if(/^menus\/[\w-]+\.js$/.test(path)&&mod.trusted)state.menuCode.set(`${mod.id}:${path}`,URL.createObjectURL(new Blob([bytes],{type:'text/javascript'})));
@@ -279,9 +283,10 @@ export const modEvents={
  on(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn)},
  emit(name,detail){for(const fn of listeners.get(name)||[])try{fn(detail)}catch(error){console.error('Mod event',name,error)}},
 };
-export async function startCodeMods(api){
+// api.scoped(modId) gives the calls that belong to one mod (pages and duels, mod-pages.js).
+export async function startCodeMods({scoped,...api}){
  for(const {mod,url} of state.js){
-  try{const module=await import(url);await module.default?.({...api,mod:{id:mod.id,name:mod.manifest.name,version:mod.manifest.version},on:modEvents.on,asset:path=>modAssetURL(path)||path})}
+  try{const module=await import(url);await module.default?.({...api,...(scoped?.(mod.id)||{}),mod:{id:mod.id,name:mod.manifest.name,version:mod.manifest.version},on:modEvents.on,asset:path=>modAssetURL(path)||path})}
   catch(error){console.error(error);state.problems.push(`${mod.manifest.name}: its code failed (${error.message}).`)}
  }
 }

@@ -1,4 +1,8 @@
 export const cardImages=new Map();
+// Large mods (mod-loader.js): a mod's card picture gets its blob: URL the first time the card is drawn (making 12,700 at
+// start took 5 s). A value that is a function is called once for the URL.
+const plainGet=Map.prototype.get;
+cardImages.get=function(id){const v=plainGet.call(this,id);if(typeof v!=='function')return v;const url=v();this.set(id,url);return url};
 // A fresh download that is plainly a whole image needs no decode (perf, 2026-12-08: decoding each of ~2,200 images was a
 // large part of a first web visit's art step). True only when the bytes prove a complete file: a WebP whose RIFF size
 // matches, a JPEG that ends with its end-of-image marker, a PNG that ends with its IEND chunk. Anything else (an HTML
