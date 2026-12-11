@@ -1514,9 +1514,11 @@ Randomizer.Act.mill_both={cat=CATEGORY_DECKDES,
   `op`, which does it. `check` and `prep` can be left out. `op` returns 0 or `false` when nothing happened: a next
   action joined with "and if you do" then stops. `m` is 1, or the die result under "multiply by a die roll".
 - **A targeting action** has `target=true`, `loc1` (the zones of the player's own cards it can target, 0 for none),
-  `loc2` (the opponent's), `filter=function(c,e,tp,p) ... end` and `hint` (like `HINTMSG_DESTROY`). The game asks for
-  the target; `op` takes `Duel.GetFirstTarget()` and checks `tc:IsRelateToEffect(e)`. Its text comes in two parts:
-  what it targets ("target 1 monster your opponent controls") and what happens to it ("destroy it").
+  `loc2` (the opponent's) and `filter=function(c,e,tp,p) ... end`; the game marks the effect as targeting. Its `check`
+  asks `Duel.IsExistingTarget(filter,tp,loc1,loc2,1,nil,e,tp,p)`, its `prep` picks with `Duel.SelectTarget` (after
+  `Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_...)`), and `op` takes `Duel.GetFirstTarget()` and checks
+  `tc:IsRelateToEffect(e)`. Its text comes in two parts: a `target:` line in the header says what it targets ("target 1
+  monster your opponent controls") and `text:` what happens to it ("destroy it").
 - **settings** are the block's own values, read from `p`: `p.n` (an amount), `p.race` and `p.attr` (EDOPro's
   numbers), `p.codes` (the cards named in the text by `{names}` or `{names_or}`), `p.setcode` (an archetype),
   `p.zone`... In `text`, `{n}` is the amount, `{s}` an "s" when it is more than 1, `{race}`, `{attr}`, `{names}`
