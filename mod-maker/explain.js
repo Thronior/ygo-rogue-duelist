@@ -14,7 +14,8 @@ const own=label=>label.dataset.text??label.textContent.trim();
 const pageNow=()=>decodeURIComponent(location.hash.slice(1))||'home';
 export function decorate(root){
  const page=pageNow();
- for(const label of root.querySelectorAll('label:not([data-text])')){
+ // Labels, and the titles of lists ("Slots (instead: ...)"), which are a strong in the list's head.
+ for(const label of root.querySelectorAll('label:not([data-text]),.list-head > strong:not([data-text])')){
   const text=label.textContent.trim();label.dataset.text=text;
   const help=helpFor(text,page);
   if(text==='When')whenNote(label);
@@ -23,9 +24,11 @@ export function decorate(root){
   const button=el('button',{type:'button',class:'help-q',title:help,'aria-label':`What is "${text}"?`,'aria-expanded':'false',text:'?'});
   button.addEventListener('click',e=>{
    e.preventDefault();e.stopPropagation();
-   const field=label.closest('.field')||label.parentElement,open=field.querySelector(':scope > .help-text');
+   // A list's help goes under its head; a field's at the end of the field.
+   const head=label.closest('.list-head'),field=head?head.parentElement:label.closest('.field')||label.parentElement;
+   const open=field.querySelector(':scope > .help-text');
    if(open){open.remove();button.setAttribute('aria-expanded','false');return}
-   field.append(el('small',{class:'hint help-text',text:help}));button.setAttribute('aria-expanded','true');
+   const line=el('small',{class:'hint help-text',text:help});if(head)head.after(line);else field.append(line);button.setAttribute('aria-expanded','true');
   });
   label.append(button);
  }

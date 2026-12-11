@@ -25131,18 +25131,26 @@ R.Act.equipped_drain_half_atk_opp_standby={cat=CATEGORY_RECOVER,
 		c:RegisterEffect(recover)
 		return 1
 	end}
+--With no "except" filter (a mod's block, like Demise, King of Armageddon): destroy all other cards on the field. Before,
+--an empty filter kept every card, so the effect could never be activated (Puddin' on Discord, Dec 11).
+local SEL_KEYS={'kind','race','exclude_race','attr','stype','level_max','level_min','level_eq','atk_max','atk_min','def_min','def_max','pos','token','not_token','normal','normal_summonable','frame','codes','exclude_codes','setcode','special','equipped','faceup','facedown'}
+local function sel_empty(p) for _,k in ipairs(SEL_KEYS) do if p[k]~=nil and p[k]~=false then return false end end return true end
+local function except_sel(p) if sel_empty(p) then return function() return false end end return function(c) return real_sel(c,p) end end
 R.Act.destroy_all_except_sel={cat=CATEGORY_DESTROY,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
-		return Duel.IsExistingMatchingCard(function(c) return not real_sel(c,p) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,1,e:GetHandler())
+		local keep=except_sel(p)
+		return Duel.IsExistingMatchingCard(function(c) return not keep(c) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,1,e:GetHandler())
 	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
-		local g=Duel.GetMatchingGroup(function(c) return not real_sel(c,p) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,e:GetHandler())
+		local keep=except_sel(p)
+		local g=Duel.GetMatchingGroup(function(c) return not keep(c) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,e:GetHandler())
 		Duel.SetOperationInfo(0,CATEGORY_DESTROY,g,#g,0,0)
 	end,
 	op=function(e,tp,eg,ep,ev,re,r,rp,p)
-		local g=Duel.GetMatchingGroup(function(c) return not real_sel(c,p) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,nil)
-		local h=e:GetHandler()
-		if h:IsLocation(LOCATION_ONFIELD) and not h:IsRelateToEffect(e) then g:RemoveCard(h) end
+		local keep,h=except_sel(p),e:GetHandler()
+		local g=Duel.GetMatchingGroup(function(c) return not keep(c) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,nil)
+		--A monster's own effect ("all other cards") never destroys itself; a Spell or Trap still goes with the rest.
+		if h:IsLocation(LOCATION_ONFIELD) and (not h:IsRelateToEffect(e) or (h:IsMonster() and sel_empty(p))) then g:RemoveCard(h) end
 		if #g==0 then return 0 end
 		return Duel.Destroy(g,REASON_EFFECT)
 	end}

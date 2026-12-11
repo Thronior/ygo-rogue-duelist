@@ -71,7 +71,7 @@ function fieldFor(k){
  // How long an ATK/DEF change lasts (randomizer.STAT_DURATIONS), in words; empty is the game's default, the End Phase.
  if(k==='duration'&&game.statDurations)return {type:'field_dropdown',name,options:Object.entries(game.statDurations).map(([v,t])=>[t.trim()||'permanently',v==='end_phase'?'':v])};
  if(info?.types.has('boolean'))return {type:'field_checkbox',name,checked:false};
- if(!NUMBER.test(k)&&!info?.types.has('number')&&info&&info.values.size&&info.values.size<=24&&k!=='filter')return {type:'field_dropdown',name,options:[['—',''],...[...info.values].sort().map(v=>[v,v])]};
+ if(!NUMBER.test(k)&&!info?.types.has('number')&&info&&info.values.size&&info.values.size<=24&&k!=='filter')return {type:'field_dropdown',name,options:[['—',''],...[...info.values].filter(Boolean).sort().map(v=>[v,v])]};
  return {type:'field_input',name,text:''};
 }
 // Coin tosses and die rolls (user 2026-12-08: "blocks for dice rolls and coin tosses that then trigger a new effect
@@ -176,7 +176,7 @@ function ensureDefined(){if(defined)return;paramInfo=collectParams();defineCardB
 // A new block from the toolbox starts with the catalogue's example values (blocks loaded from a mod keep exactly theirs).
 function exampleFields(b){
  const fields={};
- for(const p of paramsOf(b)){const allowed=(b.params||{})[p],v=(b.example||{})[p]??(Array.isArray(allowed)?allowed[0]:allowed);if(v===undefined||v===false||typeof v==='object')continue;fields['P_'+p]=typeof v==='boolean'?'TRUE':String(v)}
+ for(const p of paramsOf(b)){const allowed=(b.params||{})[p],v=(b.example||{})[p]??(Array.isArray(allowed)?allowed[0]:allowed);if(v===undefined||v===false||v===''||typeof v==='object')continue;fields['P_'+p]=typeof v==='boolean'?'TRUE':String(v)}
  return fields;
 }
 

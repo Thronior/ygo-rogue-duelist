@@ -40,20 +40,23 @@ function tile(card,{onclick,title,badge,extra,lazy}){
 
 // groups: [{key, label, ids: () => [card ids], add(id), remove(id), max}]; onChange: after every change.
 // A group with "max" holds copies (the test duel: 3 of a card in hand, a field of 5): "+" adds one more copy up to max cards
-// in all, chosen tiles show ×N, and tapping one takes one copy out. Other groups hold each card once (a toggle).
+// in all, chosen tiles show ×N, and tapping one takes one copy out. A group with "copies" holds up to that many of each
+// card the same way, with no limit in all (signature cards: Kaiba's two Blue-Eyes; X0dia on Discord, Dec 11). Other
+// groups hold each card once (a toggle).
 export function cardPicker({groups,onChange=()=>{},empty='No cards yet: add some from All cards.'}){
  const cards=allCards(),state={q:'',kind:0,sort:'name',dir:1,page:0,pane:'chosen'};
  const root=el('div',{class:'card-picker'}),lazy=lazyPictures();
  const has=(g,id)=>g.ids().map(Number).includes(Number(id));
  const count=(g,id)=>g.ids().filter(x=>Number(x)===Number(id)).length,full=g=>g.max!=null&&g.ids().length>=g.max;
- const toggle=(g,id)=>{if(g.max!=null){if(full(g))return;g.add(Number(id))}else if(has(g,id))g.remove(Number(id));else g.add(Number(id));onChange();draw()};
+ const multi=g=>g.max!=null||g.copies!=null,capped=(g,id)=>g.copies!=null&&count(g,id)>=g.copies;
+ const toggle=(g,id)=>{if(multi(g)){if(full(g)||capped(g,id))return;g.add(Number(id))}else if(has(g,id))g.remove(Number(id));else g.add(Number(id));onChange();draw()};
  const takeOne=(g,id)=>{g.remove(Number(id));onChange();draw()};
  function chosen(){
   // hideEmpty: a group listed only once it holds a card (the test duel's many zones).
   return el('section',{class:'cp-chosen'},...groups.filter(g=>!g.hideEmpty||g.ids().length).map(g=>{
    const ids=[...new Set(g.ids().map(Number))].sort((a,b)=>{const x=cards.get(a),y=cards.get(b);return x&&y?typeOrder(x.type)-typeOrder(y.type)||x.name.localeCompare(y.name):a-b});
-   const grid=el('div',{class:'cp-grid'},...ids.map(id=>{const c=cards.get(id)||{id,name:`Unknown card ${id}`,type:''};const n=count(g,id);return tile(c,{title:g.max!=null?`Take one ${c.name} out`:`Take ${c.name} out`,onclick:()=>g.max!=null?takeOne(g,id):toggle(g,id),badge:n>1?'×'+n:'',lazy})}));
-   return el('div',{class:'cp-group'},el('h4',{},el('span',{text:g.label}),el('small',{class:'muted',text:g.max!=null?`${g.ids().length} of ${g.max} · tap one to take a copy out`:`${ids.length} card${ids.length===1?'':'s'} · tap one to take it out`})),ids.length?grid:el('p',{class:'muted',text:empty}));
+   const grid=el('div',{class:'cp-grid'},...ids.map(id=>{const c=cards.get(id)||{id,name:`Unknown card ${id}`,type:''};const n=count(g,id);return tile(c,{title:multi(g)?`Take one ${c.name} out`:`Take ${c.name} out`,onclick:()=>multi(g)?takeOne(g,id):toggle(g,id),badge:n>1?'×'+n:'',lazy})}));
+   return el('div',{class:'cp-group'},el('h4',{},el('span',{text:g.label}),el('small',{class:'muted',text:g.max!=null?`${g.ids().length} of ${g.max} · tap one to take a copy out`:g.copies!=null?`${g.ids().length} card${g.ids().length===1?'':'s'} · up to ${g.copies} of each · tap one to take a copy out`:`${ids.length} card${ids.length===1?'':'s'} · tap one to take it out`})),ids.length?grid:el('p',{class:'muted',text:empty}));
   }));
  }
  function pool(){
@@ -62,7 +65,7 @@ export function cardPicker({groups,onChange=()=>{},empty='No cards yet: add some
    .sort((a,b)=>{const k=state.sort,d=state.dir;const v=k==='name'?a.name.localeCompare(b.name):k==='type'?typeOrder(a.type)-typeOrder(b.type)||a.name.localeCompare(b.name):(Number(a[k])||0)-(Number(b[k])||0)||a.name.localeCompare(b.name);return v*d});
   // One button per group under each card; groups with a row (the test duel's You / Opp.) get compact rows of short labels.
   const addButton=(g,c,text,sign=true)=>{const on=has(g,c.id);
-   if(g.max!=null){const n=count(g,c.id);return el('button',{type:'button',class:n?'on':'',disabled:full(g),title:full(g)?`${g.label} is full (${g.max})`:`Add a copy to ${g.label}`,onclick:()=>toggle(g,c.id)},el('span',{text:(sign?'+':'')+text+(n?' ×'+n:'')}))}
+   if(multi(g)){const n=count(g,c.id);return el('button',{type:'button',class:n?'on':'',disabled:full(g)||capped(g,c.id),title:full(g)?`${g.label} is full (${g.max})`:capped(g,c.id)?`${g.copies} copies at most`:`Add a copy to ${g.label}`,onclick:()=>toggle(g,c.id)},el('span',{text:(sign?'+':'')+text+(n?' ×'+n:'')}))}
    return el('button',{type:'button',class:on?'on':'',title:on?`Take it out of ${g.label}`:`Add it to ${g.label}`,onclick:()=>toggle(g,c.id)},el('span',{text:(sign?(on?'− ':'+ '):'')+text}))};
   const rows=[...new Set(groups.map(g=>g.row).filter(Boolean))];
   // Three buttons a line; a row's further lines start with an empty label cell.

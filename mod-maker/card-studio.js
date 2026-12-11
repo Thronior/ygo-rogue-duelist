@@ -156,6 +156,8 @@ export function effectText(effects,card){
  const blk=(cat,k)=>game.blocks[cat]?.find(x=>x.key===k);
  const fill=(cat,b,field='text')=>{const meta=blk(cat,b.k);let t=fillBlock(meta?.[field]||(field==='text'?b.k:''),b).replace(/\b(\d+) \1\b/g,'$1');
   // Movement blocks name only the verb ("return it"): where the card goes comes from the block's own setting.
+  // No "except" filter: the game destroys all other cards on the field (randomizer.lua; Puddin' on Discord, Dec 11: Demise).
+  if(cat==='acts'&&field==='text'&&b.k==='destroy_all_except_sel'&&!String(b.filter||'').trim())t='destroy all other cards on the field';
   if(cat==='acts'&&field==='text'&&meta?.example&&b.to&&!/ to (the|your|its owner's) (hand|GY)| into (the|your|its owner's) Deck| on top of/.test(t))t+=FROM_PILE(b)?' to your hand':TO_DEST[b.to]||'';
   return tokenText(t,b)};
  const part=(cat,list)=>(list||[]).map(b=>fill(cat,b)).filter(Boolean);
