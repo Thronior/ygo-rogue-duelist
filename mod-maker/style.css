@@ -365,3 +365,4 @@ fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;whit
 .sp-actions{position:absolute;left:0;bottom:2px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .sp-actions .sp-edit,.sp-actions .sp-reroll,.sp-actions .sp-buy{position:static}
 @media (max-width:1100px){.sp-fit-wide{width:480px;height:270px}.sp-fit-wide>.sp-screen{transform:scale(.5)}}
+.sp-price.sp-open{padding:1px 7px}.sp-mod-button{flex:none;font:inherit;font-size:10px;color:#eef6fa;cursor:pointer;border-color:#7fd3a0}

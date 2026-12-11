@@ -219,6 +219,11 @@ export function check(game){
   for(const c of ch.add||[])walk(c,()=>`Duelist ${c.name||c.key||'?'}`);
   for(const [id,c] of Object.entries(ch.change||{}))walk(c,()=>`${game.characters.find(x=>String(x.id)===id)?.name||'Duelist '+id}`);
   for(const [id,rows] of Object.entries(ch.loadouts||{}))walk(rows,r=>`${game.characters.find(x=>String(x.id)===id)?.name||id}'s loadout ${r.name||''}`.trim())}
+ // A shop item that opens a menu needs that menu (pages/shop.js, Dec 11).
+ for(const item of project.files['shop.json']?.items||[]){
+  if(!item?.id||!item?.name)err(`Shop: "${item?.name||item?.id||'an item'}" needs a name and an ID.`);
+  if(item?.menu&&!project.files['menus.json']?.menus?.[item.menu])err(`Shop: "${item.name||item.id}" opens the menu "${item.menu}", which this mod does not have (Menus page).`);
+ }
  const relicKeys=new Set(game.relics.map(r=>r.key));
  const curseKeys=new Set((game.curses||[]).map(c=>c.key));
  // A curse icon is a picture of the mod (assets/curses/) or one of the game's icon names (mod_hooks.CURSE_ICON).

@@ -66,8 +66,8 @@ function view(shop,rerender,changed,draw){
   el('img',{src:fromGame(`assets/packs/${p.id}.jpg`),alt:'',decoding:'async'}),badge(price(35,'pack')))));
  const relics=()=>el('div',{class:'sp-relics'},...RELICS.map(([name,n])=>el('div',{class:'sp-relic'},badge(price(n,'relic')),icon('relic'),el('small',{text:name}))));
  const specials=()=>el('div',{class:'sp-relics sp-specials'},
-  ...items.map(item=>el('button',{type:'button',class:'sp-relic sp-special',title:'Open its settings',onclick:()=>{reveal(item);rerender()}},
-   badge(Math.round(Number(item.price??30))),
+  ...items.filter(item=>!(item.menu&&item.button)).map(item=>el('button',{type:'button',class:'sp-relic sp-special',title:'Open its settings',onclick:()=>{reveal(item);rerender()}},
+   item.menu?el('span',{class:'sp-price sp-open',text:'Open'}):badge(Math.round(Number(item.price??30))),
    item.icon&&assetURL(item.icon)?el('img',{src:assetURL(item.icon),alt:''}):el('img',{src:fromGame('assets/ui/coins.png'),alt:''}),
    el('small',{text:item.name||'New item'}),item.chance!=null&&Number(item.chance)<1?el('span',{class:'sp-chance',text:`${Math.round(Number(item.chance)*100)}%`}):null)),
   el('button',{type:'button',class:'sp-relic sp-add',title:'Add something to sell',onclick:()=>{const list=shop.items??=[];const item={price:30,gives:{}};list.push(item);reveal(item);changed();rerender()}},icon('plus'),el('small',{text:'Sell something'})));
@@ -86,7 +86,9 @@ function view(shop,rerender,changed,draw){
    changed();rerender()};
   return p;
  };
- const buttons=()=>el('div',{class:'sp-buttons'},part('tour',el('span',{class:'sp-button',text:'?'})),part('scorecard',el('span',{class:'sp-button',text:'Coin scorecard'})),
+ // Items that open a menu as a button (shop.json "button"): before the game's buttons, like mod-shop-ui.js menuItems.
+ const modButtons=()=>items.filter(item=>item.menu&&item.button).map(item=>el('button',{type:'button',class:'sp-button sp-mod-button',title:'Opens a menu: click for its settings',onclick:()=>{reveal(item);rerender()}},item.name||'Button'));
+ const buttons=()=>el('div',{class:'sp-buttons'},...modButtons(),part('tour',el('span',{class:'sp-button',text:'?'})),part('scorecard',el('span',{class:'sp-button',text:'Coin scorecard'})),
   part('relic_ledger',el('span',{class:'sp-button',text:'Relics'})),part('buy_all',el('span',{class:'sp-button',text:'Buy all'})));
  const stock=n=>el('div',{class:'sp-stock'},
   part('singles',el('div',{class:'sp-section'},heading('featured'),shelf(CARDS.slice(0,5)))),
