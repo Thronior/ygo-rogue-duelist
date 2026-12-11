@@ -470,6 +470,9 @@ def install(g):
   total=sum(ART_INFO[a]['amount'] for a in run['artifacts'] if ART_INFO[a]['effect']==kind)
   copy=run.get('mirror_copy')
   if copy and copy in ART_INFO and ART_INFO[copy]['effect']==kind:total+=ART_INFO[copy]['amount']
+  # Destiny Draw (relics_dec10_b): 2 more opening cards per copy, a copied one included.
+  if kind=='opening':
+   import relics_dec10_b;total+=relics_dec10_b.OPENING_BONUS*ar.copies(run,'destiny_draw')
   # Mod relics' run-wide shop blocks (mod_relic_blocks.PASSIVE_ACTIONS); 0 without mods.
   if mod_hooks.RELIC_PASSIVES or mod_hooks.RELIC_PY or mod_hooks.level_passives():total+=mod_hooks.relic_amount(run,kind)
   return total
@@ -526,6 +529,11 @@ def install(g):
   if ar.has(run,'protection_charm') and run['curses'] and 'relic_seal' not in run['curses']:
    run['charmed_curse']=random.Random(f"{run.get('started_at')}:{run.get('loop',0)}:{run['round']}").choice(run['curses']);run['curses'].remove(run['charmed_curse'])
   else:run.pop('charmed_curse',None)
+  # Royal Guard (fused relic, user 2026-12-11) lifts 2 more, the same way.
+  if ar.has(run,'royal_guard') and run['curses'] and 'relic_seal' not in run['curses']:
+   run['guarded_curses']=random.Random(f"{run.get('started_at')}:{run.get('loop',0)}:{run['round']}:royal").sample(run['curses'],min(2,len(run['curses'])))
+   for curse in run['guarded_curses']:run['curses'].remove(curse)
+  else:run.pop('guarded_curses',None)
   run['duel_curses']=list(run['curses'])
   # Withering Soul is applied last (Discord, 2026-11-27): Wounded Merchant's 1000 LP used to come off after the curse's
   # floor, so stacked copies plus the Merchant started the duel at 1 LP. Under the curse the other starting-LP losses are
@@ -537,6 +545,8 @@ def install(g):
    others=[a for a in run['artifacts'] if a not in ('magic_mirror','blank_relic','deck_thinning','cursed_singleton_pact',*ar.CHOICE_RELICS)]
    run['mirror_copy']=rng.choice(others) if others else None
   else:run['mirror_copy']=None
+  # Copycat Mirror (relics_dec10_b, user Dec 11): the relic the player chose becomes this Duel's copy.
+  import relics_dec10_b;relics_dec10_b.before_duel(run,rng)
   duel_run=ar.duel_run(run)
   run['mirrored_relics']=passives.mirror_relics(run);mirror=ar.mirror_view(run)
   if duel_run.get('mirror_copy')=='ankh' and ar.can_heal(duel_run,between=True):heal=2000
@@ -608,6 +618,8 @@ def install(g):
   hand1=ar.opening(mirror,1 if owns(duel_run,'rulebook') else 5+amount(mirror,'opening'))
   # Run, boss and Challenge Level rules from mods (mod_hooks.duel_setup); their Lua joins passives.script.
   import mod_hooks
+  # Sudden Death (fused relic, relics_dec10_c): exactly 2,000 LP each, after every boss, curse and Challenge Level change.
+  if owns(duel_run,'sudden_death'):import relics_dec10_c;lp=enemy_lp=request['lp']=relics_dec10_c.SUDDEN_LP
   lp,enemy_lp,hand0,hand1=mod_hooks.duel_setup(run,lp,enemy_lp,hand0,hand1,rng)
   lua=['-- Shadow Run: native EDOPro campaign.','Debug.SetAIName('+json.dumps(enemy_name)+')','Debug.ReloadFieldBegin(DUEL_MODE_MR1|DUEL_SIMPLE_AI,1)',f'Debug.SetPlayerInfo(0,{lp},{hand0},1)',f'Debug.SetPlayerInfo(1,{enemy_lp},{hand1},1)']
   for p,cards,loc in [(0,main,'LOCATION_DECK'),(0,extra,'LOCATION_EXTRA'),(1,enemy,'LOCATION_DECK'),(1,enemy_extra,'LOCATION_EXTRA')]:
@@ -632,6 +644,9 @@ def install(g):
   if amount(run,'lp_loss_coins'):
    losses=sum(1 for e in events if e.get('kind')=='lp_lost')
    if losses:tally['No Pain No Gain']=losses*amount(run,'lp_loss_coins')
+  if ar.copies(run,'retribution_ward'):  # fused relic (user 2026-12-11): No Pain No Gain's payout at 7
+   losses=sum(1 for e in events if e.get('kind')=='lp_lost')
+   if losses:tally['Retribution Ward']=losses*7*ar.copies(run,'retribution_ward')
   if amount(run,'lean_bonus') and sum(not g.is_extra(c) for c in g.deck(run))==ar.minimum(run):tally['Razor Ledger']=amount(run,'lean_bonus')
   if amount(run,'clutch_bonus') and run['lp']<2000:tally['Phoenix IOU']=amount(run,'clutch_bonus')
   if owns(run,'bottomless_purse'):tally['Bottomless Purse']=(80+(80 if (run['round']+1)%BOSS_EVERY==0 else 0))*ar.copies(run,'bottomless_purse')
@@ -686,6 +701,12 @@ def install(g):
    if factor!=1:
     changed=int(total*factor);tally['Speed Duelist']=changed-total;total=changed
     notes['Speed Duelist']=[f'×{factor:g}','']
+  # Sudden Death (fused relic, relics_dec10_c): x3, or x6 for a win by turn 6; a copy (Magic Mirror) multiplies again.
+  if ar.has(run,'sudden_death'):
+   import relics_dec10_c
+   factor=relics_dec10_c.coin_factor(run,events)**ar.copies(run,'sudden_death')
+   changed=int(total*factor);tally['Sudden Death']=changed-total;total=changed
+   notes['Sudden Death']=[f'×{factor:g}','Magic Mirror' if ar.copies(run,'sudden_death')>1 else '']
   if run.get('challenge_level',0)>=3:
    reduced=total*3//4;tally['Challenge level penalty']=reduced-total;total=reduced
    notes['Challenge level penalty']=['−25%','']
@@ -890,6 +911,8 @@ def install(g):
   # Magic Mirror copies a relic for one Duel only: once its rewards are paid, the copy ends, so a copied stat relic
   # no longer boosts cards in the shop (Discord 2026-11-12, Kzulu). The next Duel picks a new copy.
   run['mirror_copy']=None
+  # Copycat Mirror asks again before the next Duel (relics_dec10_b).
+  run.pop('copycat_choice',None)
   run.setdefault('timeline',[]).append(dict(duel=duel_number,loop=run.get('loop',0)+1,opponent=duel_opponent,won=won,lp_before_healing=int(result.get('lp',0)),lp_after_healing=run['lp'],curses=list(run.get('duel_curses') or []),coins=run.get('last_gold',0),turns=next((e.get('turns',0) for e in result.get('events',[]) if e.get('kind')=='duel_metrics'),0)))
   run['last_healing']={'before':int(result.get('lp',0)),'after':run['lp']}
   run['history'].append(result)

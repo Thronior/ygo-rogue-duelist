@@ -866,7 +866,7 @@ def battle_damage_scale(run,scale=1):
  # x1.5 (behaviour flag 061a3450, 2026-11-24: 1400 damage became 2100 and Nutrient Z was never offered).
  from approved_relics import copies
  shield=.5**copies(run,'cursed_defense_proficiency')
- taken=1.5**copies(run,'cursed_duelists_wager')*shield*1.5**copies(run,'cursed_hollow_chalice')
+ taken=1.5**copies(run,'cursed_duelists_wager')*shield*1.5**copies(run,'cursed_hollow_chalice')*.5**copies(run,'retribution_ward')  # fused relic (2026-12-11): halves only the battle damage you take
  dealt=1.5**(copies(run,'cursed_duelists_wager')+copies(run,'battle_proficiency'))*shield
  curses=run.get('curses',[])
  taken*=(2 if scale>=2 else 1.5)**curses.count('exposed')
@@ -885,7 +885,7 @@ def battle_rules(run,relic_hint=lambda key:''):
  # never apply to it; effects on effect damage (Burn Proficiency, Damage Echo, ...) do. Only its own halving applies,
  # whatever order the relics were bought in.
  if copies(run,'cursed_scorching_strikes'):out=1
- inc=1.5**copies(run,'cursed_duelists_wager')*shield
+ inc=1.5**copies(run,'cursed_duelists_wager')*shield*.5**copies(run,'retribution_ward')
  if out==1 and inc==1:return ''
  def shown(*keys):return ''.join(relic_hint(key) for key in keys if copies(run,key))
- return event('EVENT_PRE_BATTLE_DAMAGE',f"if Duel.GetBattleDamage(ep)>0 then if ep==0 then {shown('cursed_duelists_wager','cursed_defense_proficiency')}else {'' if out==1 else shown('cursed_duelists_wager','battle_proficiency','cursed_defense_proficiency')}end end Duel.ChangeBattleDamage(ep,math.floor(Duel.GetBattleDamage(ep)*(ep==0 and {inc} or {out})))")
+ return event('EVENT_PRE_BATTLE_DAMAGE',f"if Duel.GetBattleDamage(ep)>0 then if ep==0 then {shown('cursed_duelists_wager','cursed_defense_proficiency','retribution_ward')}else {'' if out==1 else shown('cursed_duelists_wager','battle_proficiency','cursed_defense_proficiency')}end end Duel.ChangeBattleDamage(ep,math.floor(Duel.GetBattleDamage(ep)*(ep==0 and {inc} or {out})))")

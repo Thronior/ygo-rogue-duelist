@@ -40,6 +40,7 @@ def sync():
  shared.append('relics_dec9.py')
  shared.append('relics_dec9b.py')   # content.py imports it too: the second batch of the user's Dec 9 relic picks
  shared.append('relics_dec10.py')   # relic_fusions imports it: the user's Dec 10 fused relic picks
+ shared+=['relics_dec10_a.py','relics_dec10_b.py','relics_dec10_c.py']   # relics_dec10.PARTS: duel scripts of the Dec 11 picks
  shared.extend(['mod_events.py','mod_feats.py'])  # mod events, rewards, moments, options, boss curses and duel feats (2026-12-09)
  shared.extend(['mod_deck_rules.py','mod_unlocks.py','mod_shop.py'])  # mod deck rules, unlocks tied to achievements, pack/relic shop fields (2026-12-09)
  shared.extend(['mod_modes.py'])  # modes.json: Easy / Endless tuning and new modes (2026-12-09)

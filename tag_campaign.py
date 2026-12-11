@@ -157,7 +157,7 @@ class TagCampaign:
 
   import relics_dec9b
 
-  return run.get('challenge_level')!=-1 and bool(pending(run) or ('dna_rewrite' in run.get('artifacts',[]) and not run.get('monster_type')) or relics_dec9b.pending_choice(run))
+  return run.get('challenge_level')!=-1 and bool(pending(run) or ('dna_rewrite' in run.get('artifacts',[]) and not run.get('monster_type')) or relics_dec9b.pending_choice(run) or __import__('relics_dec10_b').pending(run))
 
  # A Dueling Engine's victory deck still to choose holds both players in the shop, like a golden card: leaving without it
  # left the choice pending, and the next duel then refused both players (IceRain on Discord, 2026-11-28).
@@ -1015,7 +1015,10 @@ class TagCampaign:
 
    import relics_dec9b
 
-   relics_dec9b.choose(run,value);run.pop('golden_shop_waiting',None);self.try_leave()
+   # Copycat Mirror's relic for the next Duel (relics_dec10_b, user Dec 11) comes the same way.
+   if (value or {}).get('kind')=='copycat_mirror':__import__('relics_dec10_b').choose(run,value)
+   else:relics_dec9b.choose(run,value)
+   run.pop('golden_shop_waiting',None);self.try_leave()
 
    return
 
@@ -1207,13 +1210,14 @@ class TagCampaign:
 
    artifacts=self.finale.get('picks',[self.shared['artifacts'][:],self.shared['artifacts'][:]])[seat][:]
 
-   others=[a for a in artifacts if a not in ('magic_mirror','blank_relic')]
+   # Copycat Mirror (relics_dec10_b) copies a random relic here too: the finale has no shop to ask in.
+   others=[a for a in artifacts if a not in ('magic_mirror','blank_relic','copycat_mirror')]
 
-   mirror=self.rng.choice(others) if 'magic_mirror' in artifacts and others else None
+   mirror=self.rng.choice(others) if ('magic_mirror' in artifacts or 'copycat_mirror' in artifacts) and others else None
 
    info=[content.ART_INFO[a] for a in artifacts if a!='magic_mirror']+([content.ART_INFO[mirror]] if mirror else [])
 
-   opening=1 if any(a['effect']=='rulebook' for a in info) else 5+sum(a['amount'] for a in info if a['effect']=='opening')
+   opening=1 if any(a['effect']=='rulebook' for a in info) else 5+sum(a['amount'] for a in info if a['effect']=='opening')+2*info.count(content.ART_INFO.get('destiny_draw'))
 
    draws.append(ar.opening({'artifacts':artifacts,'mirror_copy':mirror},opening));seen.append((artifacts,mirror,any(a['effect']=='rulebook' for a in info)))
 

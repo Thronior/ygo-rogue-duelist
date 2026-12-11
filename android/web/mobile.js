@@ -98,6 +98,8 @@ import {activationBlock,attackBlock,SET_TURN_TEXT} from './activation-reasons.js
 import {explainOnlineError,explainNetworkError} from './online-status.js';
 import {mountRunProgress} from './run-progress.js';
 import {coinScorecardMarkup} from './coin-scorecard.js';
+// Copycat Mirror's relic for the next Duel (relics_dec10_b, user Dec 11).
+import {pendingCopycatChoice,copycatChoiceMarkup} from './copycat-mirror-ui.js';
 import {pendingRelicChoice,pendingCardChoice,relicOfferMarkup,weightPickMarkup,cardPick,cardPickMarkup,cardPickResults,namePick,namePickMarkup,namePickResults} from './choice-relics-ui.js';
 
 import {DraftUI} from './draft-ui.js';
@@ -787,6 +789,14 @@ async function offerGoldenCards(){
   const key=cardChoice.kind==='set_it_up'?'cursed_set_it_up':'lucky_loot',info=content.artifactInfo[key],name=content.artifacts?.[key]?.[0]||key;
   const ask=cardChoice.kind==='set_it_up'?'Choose 1 card in your Deck. At the start of each Duel, it is added from your Deck to your hand.':"Choose 1 card from your opponent's Deck. 3 copies of it are added to your card pool.";
   dialog(name,`<img style="height:140px" src="${relicImage(info.art)}"><p>${esc(ask)}</p><div class="cardgrid">${cardChoice.cards.map(id=>cardButton(id,`data-do="relic-card" data-kind="${cardChoice.kind}" data-code="${id}"`).replace(/data-preview="[^"]*"/,'')).join('')}</div>`);
+ // Copycat Mirror (relics_dec10_b, user Dec 11): the relic it copies in the next Duel.
+ const copycat=pendingCopycatChoice(r);
+ if(copycat){
+  if(modal.open){await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));return offerGoldenCards();}
+  dialog(content.artifacts?.copycat_mirror?.[0]||'Copycat Mirror',copycatChoiceMarkup(content,copycat,{relicImage,relicArtwork,btn}),false);
+  modal.dataset.goldenRequired='true';modal.querySelector('[data-do=close]')?.remove();
+  await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));return offerGoldenCards();
+ }
   modal.dataset.goldenRequired='true';modal.querySelector('[data-do=close]')?.remove();
   await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));return offerGoldenCards();
  }
@@ -2372,7 +2382,7 @@ function handSizeLimit(s){
  const r=state.run;if(snapshot?.tag||!r)return 6;
  if(r.first_player===1&&s.turn===1)return 99;
  const usable=r.challenge_level===-1?[]:r.curses?.includes('relic_seal')?unsealedArtifacts(r):(r.artifacts||[]);
- const copies=key=>usable.filter(x=>x===key).length+(r.mirror_copy===key&&usable.includes('magic_mirror')?1:0);
+ const copies=key=>usable.filter(x=>x===key).length+(r.mirror_copy===key&&(usable.includes('magic_mirror')||usable.includes('copycat_mirror'))?1:0);
  const relics=Math.max(0,(copies('cursed_starving_library')?3:6)+3*copies('deep_pockets')+2*copies('endless_archive')-2*copies('mass_grave')-2*copies('cursed_empty_hand_pact')-4*copies('cursed_crowded_crypt'));
  const limiters=(r.curses||[]).filter(x=>x==='hand_limiter').length;
  return limiters?Math.max(0,relics-(r.challenge_level>=2?3:2)*limiters):relics;
@@ -3565,6 +3575,7 @@ if(a==='difficulty-mode'){confirmModeRun(content,el.dataset.mode,{dialog,btn});r
 
  if(a==='cloud-restore-find'){if(el.disabled)return;const status=modal.querySelector('.cloud-restore-status');el.disabled=true;status.classList.add('muted');status.textContent='Looking for your save…';try{cloudRestore=await deviceBackup.fetchSave(modal.querySelector('#cloud-restore-code')?.value);dialog('Restore from code',cloudFoundMarkup(cloudRestore,btn,esc))}catch(error){const reason=await explainNetworkError(error);if(status.isConnected){status.classList.remove('muted');status.textContent=reason}}finally{el.disabled=false}return}
 
+ if(a==='copycat-pick'){const value={kind:'copycat_mirror',relic:el.dataset.relic};if(tagUI)await tagUI.session.request('relic-card',value);else await command('relic-card',value);delete modal.dataset.goldenRequired;modal.close();render();return}
  if(a==='cloud-restore-confirm'){const found=cloudRestore;if(!found||el.disabled)return;el.disabled=true;deviceBackup.destroy();try{await restoreRecovery(found.recovery,{loadSave:loadDeviceSave,storeSave:storeDeviceSave});if(!found.replaced)deviceBackup.adopt(found.code,found);location.reload()}catch(error){deviceBackup.resume();dialog('Restore from code',`<p>${esc(error.message)}</p>`)}return}
 
  if(a==='cloud-first-on'){localStorage.setItem(CLOUD_ASKED,'true');deviceBackup.setEnabled(true);queueCloudSave();showCloudCode('Cloud save is on. Your code:');return}

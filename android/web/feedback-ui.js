@@ -1,6 +1,9 @@
 // Ritual Scar / Grand Ritual Altar count Ritual Summons across Duels. The run's count only grows when a Duel ends, so the
 // current Duel's own summons are added while it runs (DrogarMythos, 2026-11-26: the card said -300 while it had -200).
 let liveRitualSummons=0;
+// Copycat Mirror (relics_dec10_b): its copy counts as one more relic, read through Magic Mirror's copy field (with Magic
+// Mirror also owned, that relic already counts it).
+const withCopycat=(run,keys)=>keys.includes('copycat_mirror')&&!keys.includes('magic_mirror')&&run.mirror_copy?[...keys,'magic_mirror']:keys;
 export const setLiveRitualSummons=n=>{liveRitualSummons=Number(n)||0};
 export const ritualScarCount=run=>(run?.ritual_scar_count||0)+liveRitualSummons;
 // Name Changer's archetypes (one per copy): monsters count as them for archetype relics, as in the duel (Nistua,
@@ -26,7 +29,7 @@ export function effectiveAttributes(c,run,index){
  const surgery=new Set();
  // Attribute Mutation and Genetic Override (fused relics): every Attribute.
  if((run.artifacts||[]).some(a=>a==='attribute_mutation'||a==='genetic_override'))return Object.values(attributes);
- for(const raw of run.artifacts||[]){const id=raw==='magic_mirror'?run.mirror_copy:raw;if(/^attribute_(light|dark|fire|water|wind|earth)$/.test(id||''))surgery.add(id.slice(10).toUpperCase());}
+ for(const raw of withCopycat(run,run.artifacts||[])){const id=raw==='magic_mirror'?run.mirror_copy:raw;if(/^attribute_(light|dark|fire|water|wind|earth)$/.test(id||''))surgery.add(id.slice(10).toUpperCase());}
  if(surgery.size)return [...surgery];
  const base=attributes[run.card_mods?.[index]?.[3]]||c.attribute;
  return base?[base]:[];
@@ -110,9 +113,9 @@ export function bossCurseNote(run,icon){
 }
 
 export function deckStats(card,run,index,info){let c=modifiedCard(card,run,index),a=c.atk,d=c.defense;if(run.challenge_level===-1){a=card.atk;d=card.defense;if(run.artifacts?.includes('sword_and_shield'))[a,d]=[d,a];return [a,d]}// From Level 6 curses stay for the whole run, so the deck editor shows them too (doubled, as in passives.py).
- const sticky=[...(run.challenge_level>=6?(run.persistent_curses||run.curses||[]):[]),...bossStatCurses(run)],curses=k=>sticky.filter(x=>x===k).length;const usable=curses('relic_seal')?unsealedArtifacts(run):run.artifacts||[],swords=usable.filter(k=>k==='sword_and_shield'||(k==='magic_mirror'&&run.mirror_copy==='sword_and_shield')).length;if((swords+curses('mirror_stats'))%2)[a,d]=[d,a];const t=c.data.type,l=c.level,cardAttributes=effectiveAttributes(card,run,index),inSet=x=>!!c.data.setcodes?.some(code=>(Number(code)&0xfff)===x)||!!(t&1)&&nameChanges(run).has(x);
+ const sticky=[...(run.challenge_level>=6?(run.persistent_curses||run.curses||[]):[]),...bossStatCurses(run)],curses=k=>sticky.filter(x=>x===k).length;const usable=curses('relic_seal')?unsealedArtifacts(run):run.artifacts||[],swords=withCopycat(run,usable).filter(k=>k==='sword_and_shield'||(k==='magic_mirror'&&run.mirror_copy==='sword_and_shield')).length;if((swords+curses('mirror_stats'))%2)[a,d]=[d,a];const t=c.data.type,l=c.level,cardAttributes=effectiveAttributes(card,run,index),inSet=x=>!!c.data.setcodes?.some(code=>(Number(code)&0xfff)===x)||!!(t&1)&&nameChanges(run).has(x);
 
- for(const raw of usable){const id=raw==='magic_mirror'?run.mirror_copy:raw,r=info[id];if(!r)continue;const k=r.effect,n=Number(r.amount)||0,f=r.filter||'';const matches=!f||f.split('/').includes(c.race)||cardAttributes.includes(f)||(c.race==='Beast-Warrior'&&['Warrior','Beast'].includes(f));
+ for(const raw of withCopycat(run,usable)){const id=raw==='magic_mirror'?run.mirror_copy:raw,r=info[id];if(!r)continue;const k=r.effect,n=Number(r.amount)||0,f=r.filter||'';const matches=!f||f.split('/').includes(c.race)||cardAttributes.includes(f)||(c.race==='Beast-Warrior'&&['Warrior','Beast'].includes(f));
 
  if(k==='atk'&&r.parameters?.dark_magician&&(t&1)&&(c.name.includes('Dark Magician')||nameChanges(run).has(0x10a2)))a+=Number(r.parameters.dark_magician)||0;// Magician Staff (2026-11-16)
  if(k==='atk'&&matches)a+=n;else if(k==='def')d+=n;else if(k==='both'&&matches){a+=n;d+=n;}else if(k==='normal'&&(t&16)||k==='tribute'&&l>=5||k==='small'&&l<=3)a+=n;
