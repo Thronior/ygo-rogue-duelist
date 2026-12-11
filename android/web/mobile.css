@@ -4908,6 +4908,10 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
 .duel .duel-tools.duel-tools-right>.duel-square-button,.duel .duel-tools.duel-tools-right>.cheat-button{flex:0 0 auto;width:clamp(34px,6.4vmin,46px);min-width:0;height:clamp(34px,6.4vmin,46px);min-height:0;padding:0;display:inline-grid;place-items:center;border-radius:8px}
 .duel .duel-tools.duel-tools-right>.duel-square-button .navigation-icon{display:block;width:62%;height:62%;pointer-events:none}
 .duel .duel-tools.duel-tools-right>.cheat-button{font-size:clamp(17px,3.4vmin,24px)}
+/* Discord Dec 11 (Prunk44, unfolded phone): on wide screens a full hand reached under these corner buttons, so the last
+   card was partly covered. In landscape the hand row stops before the button column (phones in landscape keep their card
+   size: there the cards are sized by the row's height). */
+@media (orientation:landscape){.duel .hand{padding-inline-end:calc(clamp(34px,6.4vmin,46px) + 8px)}}
 .duel .duel-tools.duel-tools-right>.duel-room-code{padding:2px 0;font-size:11px}
 /* Effect chooser (2026-11-29): one Activate opens this list of the card's effects, each with its own text. An action pop. */
 .action-pop.effect-chooser{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 16px);gap:5px;padding:7px}
