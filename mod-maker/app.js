@@ -102,9 +102,9 @@ function fieldIndex(){
 // After a jump from the search: the field, opened and in view.
 function focusField(label){
  requestAnimationFrame(()=>{
-  const l=[...main.querySelectorAll('label')].find(x=>(x.dataset.text??x.textContent.trim())===label);if(!l)return;
+  const l=[...main.querySelectorAll('label,.list-head > strong')].find(x=>(x.dataset.text??x.textContent.trim())===label);if(!l)return;
   for(let d=l.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;
-  const f=l.closest('.field')||l;f.scrollIntoView({block:'center'});
+  const f=l.closest('.field')||l.closest('fieldset')||l;f.scrollIntoView({block:'center'});
   f.classList.add('found');setTimeout(()=>f.classList.remove('found'),1600);
   f.querySelector('input,select,textarea')?.focus({preventScroll:true});
  });

@@ -378,7 +378,7 @@ details.folder>summary .folder-name input{font:inherit;padding:1px 4px;width:12e
 .item-sum{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px;font-weight:400;margin-left:8px}
 .term{all:unset;cursor:help;border-bottom:1px dotted var(--accent2)}.term:hover,.term:focus-visible{color:var(--accent)}
 h2 .guide-btn{margin-left:auto;font-size:12px;font-weight:500;padding:3px 10px;border-radius:14px;background:#13303d;display:inline-flex;gap:5px;align-items:center}h2 .guide-btn .icon{width:15px;height:15px;color:var(--accent2)}
-.field.found{animation:flash 1.6s;border-radius:8px}
+.field.found,fieldset.found{animation:flash 1.6s;border-radius:8px}
 dialog.guide{margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(560px,100vw);padding:0;border:0;border-left:1px solid var(--line);background:var(--panel);color:var(--text);display:flex;flex-direction:column}
 dialog.guide:not([open]){display:none}dialog.guide::backdrop{background:#0008}
 .guide-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.guide-head select{flex:1;min-width:0}.guide-head .icon{color:var(--accent2)}

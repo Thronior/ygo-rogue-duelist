@@ -8,7 +8,7 @@
 export const INTROS={
  mod:'The mod\'s name, icon and ID. Players see the name, version, author and description in the Mod Manager when they install it.',
  cards:'New cards and changes to the game\'s cards. Pick a card on the left; the preview on the right follows your changes. New cards reach players through packs, decks or rewards.',
- packs:'New boosters and changes to the game\'s packs. They show in the shop and the Collection; cards can also be put in packs from the Cards page.',
+ packs:'New boosters and changes to the game\'s packs. A pack usually gives 9 cards: 1 from its rare list, up to 3 Level 1-4 monsters, the rest commons. "Shop and contents" changes the size, or sets exact slots.',
  shop:'What the run\'s shop sells and how it looks: items of your own, price changes, the shopkeeper and the screen. The preview shows where each part sits.',
  starters:'Starter decks the shop can offer: taking one replaces every card the player owns. They are also in the Collection.',
  deckrules:'How big the Deck must be, how many copies of a card it may hold, and which banlist is in force. Rules can change as the run goes on (after each duel, each boss, by duelist...).',
@@ -75,6 +75,9 @@ export const GLOSSARY={
 // A label that means different things on different pages has {page id: text} ("*": every other page; none: no help).
 export const helpFor=(label,page)=>{const h=FIELD_HELP[label];return h&&typeof h==='object'?h[page]??h['*']??'':h||''};
 export const FIELD_HELP={
+ 'Slots (instead: what each part of the pack draws)':'Exact parts of every pack. "6 commons, 2 rares and 1 Super Rare" is three slots: 6 cards from the common cards; 2 from the rare cards with Rare odds 1; 1 from the rare cards with Super Rare odds 1.',
+ 'Rarity odds (weights; empty: any rarity)':'How likely each rarity is in this slot, against the others you fill in. Only one filled in: always that rarity.',
+ 'Draws from':'Where this slot\'s cards come from: the pack\'s common cards, its rare cards, any of them, or cards you pick.',
  // Mod info
  'Suggest a separate save (players choose when they turn the mod on)':'Players are asked whether this mod plays on its own save, so their normal progress stays as it is. Good for mods that change a lot.',
  'Needs these mods on (IDs)':'The Mod Manager warns players when one of these mods is missing or off. Use for mods built on another mod.',
@@ -181,6 +184,7 @@ export const WHEN_HELP={
 // [words, page, label to jump to]. Fields of the page forms are found by their labels too (app.js indexes them).
 export const SEARCH_EXTRA=[
  ['cpu ai hints priority targets combos how the cpu plays','decks','Deck builder'],
+ ['pack slots rarity commons rares super rare ultra how many cards in a pack','packs','Slots (instead: what each part of the pack draws)'],
  ['cpu ai hints card','cards','Cards'],
  ['heal lp life points','run','Heal LP'],['heal lp life points easy','modes','Heal LP after every duel'],
  ['starting lp life points coins mode','modes','Starting LP'],

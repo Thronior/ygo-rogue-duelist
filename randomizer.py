@@ -3383,6 +3383,8 @@ def _move_select_text(p):
 def _act_text(p,card,mult=False):
  meta={**ACTS,**AURAS}[p['k']];text=meta.get('field_text') if card['slot']=='s_field' and 'field_text' in meta else meta.get('gen_text',meta['text'])
  out=_move_select_text(p) if p['k']=='move_select' else _fmt(text,p,card)
+ # A mod's block with no "except" filter destroys all other cards (randomizer.lua; Puddin' on Discord, Dec 11: Demise).
+ if p['k']=='destroy_all_except_sel' and not str(p.get('filter') or '').strip():out='destroy all other cards on the field'
  if mult and 'n' in p:out=out.replace(str(p['n']),f"{p['n']} × the result",1)
  out=out.rstrip().rstrip('.')
  # Movement blocks name only the verb ("return it"): add where the card goes, from the block's own parameter.

@@ -63,7 +63,8 @@ export const loadoutOptions=ref=>(duelists().find(d=>d.ref===String(ref))?.loado
 export function namePicker(get,set,{label='Signature cards',empty='No signature cards: add some from All cards.'}={}){
  const cards=allCards(),byName=new Map();
  for(const c of cards.values())if(!byName.has(c.name))byName.set(c.name,c.id);
- const group={label,short:'',ids:()=>(get()||[]).map(n=>byName.get(n)).filter(x=>x!=null),
+ // Up to 3 copies of a card, like the game's own lists (Kaiba's two Blue-Eyes; X0dia on Discord, Dec 11).
+ const group={label,short:'',copies:3,ids:()=>(get()||[]).map(n=>byName.get(n)).filter(x=>x!=null),
   add:id=>{const n=cards.get(id)?.name;if(n)set([...(get()||[]),n])},
   remove:id=>{const n=cards.get(id)?.name,l=[...(get()||[])],i=l.indexOf(n);if(i>=0)l.splice(i,1);set(l)}};
  const unknown=(get()||[]).filter(n=>!byName.has(n));
