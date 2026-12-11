@@ -33718,5 +33718,47 @@
   "en": "Your opening hand contains 2 additional cards. Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.",
   "kind": "exact",
   "ctx": "relic effect (destiny_draw)"
+ },
+ {
+  "group": "ui",
+  "en": "Credits",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Art",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Voices",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Translations",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Code contributions",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Engine, data and fonts",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Discord contributors",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
  }
 ]

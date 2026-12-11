@@ -6577,5 +6577,12 @@
  "Both players start each Duel with exactly 2,000 LP; boss and challenge level LP changes do not apply. If you win a Duel, triple its victory coins (x6 if you win by turn 6).": "各デュエル、お互いのLPはちょうど2,000で開始する（ボスやチャレンジレベルによるLPの変更は適用されない）。デュエルに勝利した場合、その勝利コインは3倍になる（6ターン目までに勝利した場合は6倍）。",
  "Your opening hand contains 2 additional cards. Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.": "自分の初期手札は2枚多くなる。デュエル中に1度、自分ドローフェイズに通常のドローを行う代わりに発動できる。自分のデッキから好きなカード1枚を手札に加える。",
  "Choose 1 other relic you own. Copycat Mirror copies its effects during your next Duel.": "自分が所持する他のレリック1つを選ぶ。模倣の鏡は次のデュエル中、その効果をコピーする。",
- "Copy this relic": "このレリックをコピー"
+ "Copy this relic": "このレリックをコピー",
+ "Credits": "クレジット",
+ "Art": "アート",
+ "Voices": "ボイス",
+ "Discord contributors": "Discordの協力者",
+ "Translations": "翻訳",
+ "Code contributions": "コードへの貢献",
+ "Engine, data and fonts": "エンジン・データ・フォント"
 }

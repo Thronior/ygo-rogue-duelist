@@ -6603,5 +6603,12 @@
  "7. Online": "7. 連線對戰",
  "8. Collection": "8. 收藏",
  "9. Other": "9. 其他",
- "Mods change cards, packs, characters, pictures, sounds and more. Mods lower in the list win when two change the same thing. While a mod is on, online rooms only match players with the same mods, and only global stats are uploaded.": "模組可變更卡片、卡包、角色、圖像與音效。若兩個模組變更相同內容，清單下方的模組優先。啟用模組時，線上房間僅配對使用相同模組的玩家，且只會上傳全域統計。"
+ "Mods change cards, packs, characters, pictures, sounds and more. Mods lower in the list win when two change the same thing. While a mod is on, online rooms only match players with the same mods, and only global stats are uploaded.": "模組可變更卡片、卡包、角色、圖像與音效。若兩個模組變更相同內容，清單下方的模組優先。啟用模組時，線上房間僅配對使用相同模組的玩家，且只會上傳全域統計。",
+ "Credits": "製作人員",
+ "Art": "美術",
+ "Voices": "配音",
+ "Discord contributors": "Discord 貢獻者",
+ "Translations": "翻譯",
+ "Code contributions": "程式碼貢獻",
+ "Engine, data and fonts": "引擎、資料與字型"
 }

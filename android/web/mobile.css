@@ -5217,3 +5217,15 @@ button.t-face:hover{border-color:#bcdff6;transform:scale(1.06)}
 .pack-summary-card.secret{border-color:#ffc2f4;box-shadow:0 0 10px #ff8ae677}
 /* Watch CPU duel / Free Duels: Exit is a cross at the far right of the header (user, 2026-12-11) */
 .cpu-setup>header .cpu-exit{width:36px;padding:0;display:inline-grid;place-items:center;font:400 24px/1 Arial,sans-serif}
+/* Credits window, Settings › About and Tutorial (user, 2026-12-11): one folding group per section, pastel blue titles */
+.credits{line-height:1.45}
+.credits>details.credits-group{margin:8px 0;padding:10px 14px;background:#0c222d99;border-radius:10px}
+.credits-group>summary{cursor:pointer;font-weight:700;color:#bcdff6}
+.credits-group[open]>summary{margin-bottom:6px}
+.credits-group ul{margin:6px 0 2px;padding-left:20px}
+.credits-group li{margin:4px 0}
+.credits-group p{margin:6px 0}
+.credits-group a{color:#bcdff6}
+.credits>p.muted{margin-top:12px}
+.credits>h2{margin:0 0 8px;font-size:1.5em;line-height:1.2;color:#fff}
+.credits>p:first-of-type{margin-top:0}

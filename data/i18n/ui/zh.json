@@ -6579,5 +6579,12 @@
  "Both players start each Duel with exactly 2,000 LP; boss and challenge level LP changes do not apply. If you win a Duel, triple its victory coins (x6 if you win by turn 6).": "每场决斗，双方以正好2,000基本分开始（首领和挑战等级的基本分变化不适用）。赢得决斗的场合，那场决斗的胜利金币变成3倍（第6回合以前获胜的场合变成6倍）。",
  "Your opening hand contains 2 additional cards. Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.": "自己的起手手卡多2张。每场决斗1次，自己抽卡阶段代替进行通常抽卡才能发动。从自己卡组把自己选择的1张卡加入手卡。",
  "Choose 1 other relic you own. Copycat Mirror copies its effects during your next Duel.": "选择自己持有的1个其他遗物。模仿之镜在下一场决斗中复制那个遗物的效果。",
- "Copy this relic": "复制这个遗物"
+ "Copy this relic": "复制这个遗物",
+ "Credits": "制作人员",
+ "Art": "美术",
+ "Voices": "配音",
+ "Discord contributors": "Discord 贡献者",
+ "Translations": "翻译",
+ "Code contributions": "代码贡献",
+ "Engine, data and fonts": "引擎、数据与字体"
 }
