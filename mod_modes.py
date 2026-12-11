@@ -26,10 +26,11 @@ EASY_KEYS = ('name', 'description', 'heal', 'boss_heal', 'coin_bonus', 'removal'
 ENDLESS_KEYS = ('final_loop', 'attack', 'defense', 'lp', 'curses_per_loop')
 MODE_KEYS = ('id', 'name', 'description', 'challenge_level', 'lp', 'coins', 'relics', 'cards', 'heal', 'boss_heal',
              'coin_bonus', 'curses', 'skip_shadow', 'unlocks', 'endless', 'order', 'duels', 'rules', 'blocks',
-             'opponent_blocks', 'achievements')
+             'opponent_blocks', 'achievements', 'match')
+MATCH_KEYS = ('games_to_win', 'max_games', 'side_deck', 'reset_lp_between_games', 'shop_between_games')
 BOSS_HEAL = 2000
 # What a run without a mode does (the game's own rules); Easy's defaults come from easy_mode.py.
-NORMAL = dict(heal=0, boss_heal=BOSS_HEAL, coin_bonus=0, curses=None, skip_shadow=False, unlocks=True, endless=True)
+NORMAL = dict(heal=0, boss_heal=BOSS_HEAL, coin_bonus=0, curses=None, skip_shadow=False, unlocks=True, endless=True, match=None)
 _data = None
 
 
@@ -66,6 +67,31 @@ def _curses(value, where):
             raise ValueError(f'{where} needs at least one number')
         return [_int(v, where, 0, 10) for v in value]
     return _int(value, where, 0, 10)
+
+
+def _match(value, where):
+    """Validate the declarative match settings shared by future match engines."""
+    if not isinstance(value, dict):
+        raise ValueError(f'{where} is an object with match settings')
+    unknown = [k for k in value if k not in MATCH_KEYS and not str(k).startswith('_')]
+    if unknown:
+        raise ValueError(f'{where} has unknown fields: {", ".join(map(str, unknown))}')
+    out = dict(games_to_win=2, max_games=3, side_deck=0,
+               reset_lp_between_games=True, shop_between_games=True)
+    if 'games_to_win' in value:
+        out['games_to_win'] = _int(value['games_to_win'], f'{where} "games_to_win"', 1, 9)
+    if 'max_games' in value:
+        out['max_games'] = _int(value['max_games'], f'{where} "max_games"', 1, 17)
+    if out['max_games'] < out['games_to_win']:
+        raise ValueError(f'{where} "max_games" must be at least "games_to_win"')
+    if 'side_deck' in value:
+        out['side_deck'] = _int(value['side_deck'], f'{where} "side_deck"', 0, 15)
+    for key in ('reset_lp_between_games', 'shop_between_games'):
+        if key in value:
+            if not isinstance(value[key], bool):
+                raise ValueError(f'{where} "{key}" is true or false')
+            out[key] = value[key]
+    return out
 
 
 def _check_common(spec, where, out):
@@ -112,6 +138,8 @@ def _check_mode(raw, mod, lua):
             if not isinstance(raw[key], list):
                 raise ValueError(f'{where} "{key}" is a list')
             out[key] = list(raw[key])
+    if raw.get('match') is not None:
+        out['match'] = _match(raw['match'], f'{where} "match"')
     if 'duels' in raw:
         if not isinstance(raw['duels'], dict):
             raise ValueError(f'{where} "duels" is {{"<duel 1-9 or boss>": {{"opponents" | "add" | "remove"}}}}')
@@ -398,6 +426,16 @@ def endless_allowed(run):
     return bool(setting(run, 'endless'))
 
 
+def match(run):
+    """Return normalized match settings for a mode, or None for ordinary runs.
+
+    This is intentionally declarative: the campaign/UI match lifecycle can consume
+    the same validated object without every Mod inventing its own schema.
+    """
+    value = setting(run, 'match')
+    return dict(value) if isinstance(value, dict) else None
+
+
 def count_run(run, won):
     """mod_hooks.run_ended: every mod mode counts its runs and wins (profile "mod:mode_<id>_runs" / "_wins")."""
     m = spec(run)
@@ -504,5 +542,5 @@ def ui():
                      lp=endless.LOOP.get('lp', 2000), curses_per_loop=getattr(endless, 'CURSES_PER_LOOP', 3)),
         modes=[dict(id=m['id'], name=m['name'], description=m.get('description', ''), challenge_level=m.get('challenge_level'),
                     unlocks=bool(m.get('unlocks', True)), endless=bool(m.get('endless', True)),
-                    skip_shadow=bool(m.get('skip_shadow', False)), mod=m['mod'])
+                    skip_shadow=bool(m.get('skip_shadow', False)), match=m.get('match'), mod=m['mod'])
                for m in d['modes'].values()])
