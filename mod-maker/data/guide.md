@@ -225,7 +225,8 @@ renamable folders); the game ignores it.
 - **How long an ATK/DEF change lasts:** `stat_mod_all` takes a `duration`: `end_phase` (when left out),
   `opp_turn` (until the end of your opponent's turn), `battle_phase` or `permanent`.
 - **Effects with code:** `cards/scripts/c<id>.lua`, an EDOPro card script. Lua is code: players are asked to trust
-  the mod. A script also replaces an official card's script.
+  the mod. A script also replaces an official card's script. How to write one: "Writing Lua card scripts" below; a
+  block the game is missing: "Writing a new effect block".
 - **packs:** pack ids, or `{"pack": id, "rarity": "Common" | "Rare" | "Super Rare" | ...}`. Common goes in the common
   slots; every other rarity in the rare slot. Any rarity name works and is the card's label when the pack opens; its
   kind sets the shine: Super (Super Rare, Super Parallel Rare), Ultra (Ultra, Ultra Parallel, Ultimate, Gold, Platinum
@@ -1389,6 +1390,163 @@ Maker's "Looks & sound" group has a page for each.
 - Locks from Python (`mod_unlocks`): `register(kind, key, name, unlock, mod)`, `available(kind, key, profile)` and
   `lock_text(kind, key)`. In the page, `profile.mod_locks["<kind>:<key>"]` is `{id, text, done}` (`modLocked` and
   `modLockText` in `mod-unlocks.js`).
+
+## Writing Lua card scripts
+
+Most effects can be built from blocks (see Cards). An effect the blocks cannot make gets a Lua script:
+`cards/scripts/c<id>.lua`, where `<id>` is the card's ID in `cards/cards.json`. A script is code, so players are asked
+to trust the mod before it runs.
+
+The game duels on EDOPro's engine, so a script is written exactly like an EDOPro card script. The best examples are
+EDOPro's own scripts (the ProjectIgnis/CardScripts repository on GitHub): find a real card that does almost what you
+want and copy it. That repository's `constant.lua` lists every constant (`LOCATION_DECK`, `CATEGORY_DRAW`...) and
+`utility.lua` the helpers (`aux.`...). The game writes card text only for block effects: write the text yourself in
+the card's `desc`.
+
+An example, a monster whose effect searches when it is Normal Summoned:
+
+```lua
+--Gale Scout
+--If this card is Normal Summoned: You can add 1 WIND monster with 1500 or less ATK from your Deck to your hand.
+--You can only use this effect of "Gale Scout" once per turn.
+local s,id=GetID()
+function s.initial_effect(c)
+	local e1=Effect.CreateEffect(c)
+	e1:SetDescription(aux.Stringid(id,0))
+	e1:SetCategory(CATEGORY_TOHAND+CATEGORY_SEARCH)
+	e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_O)
+	e1:SetProperty(EFFECT_FLAG_DELAY)
+	e1:SetCode(EVENT_SUMMON_SUCCESS)
+	e1:SetCountLimit(1,id)
+	e1:SetTarget(s.target)
+	e1:SetOperation(s.operation)
+	c:RegisterEffect(e1)
+end
+function s.filter(c)
+	return c:IsAttribute(ATTRIBUTE_WIND) and c:IsAttackBelow(1500) and c:IsAbleToHand()
+end
+function s.target(e,tp,eg,ep,ev,re,r,rp,chk)
+	if chk==0 then return Duel.IsExistingMatchingCard(s.filter,tp,LOCATION_DECK,0,1,nil) end
+	Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK)
+end
+function s.operation(e,tp,eg,ep,ev,re,r,rp)
+	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_ATOHAND)
+	local g=Duel.SelectMatchingCard(tp,s.filter,tp,LOCATION_DECK,0,1,1,nil)
+	if #g>0 then
+		Duel.SendtoHand(g,nil,REASON_EFFECT)
+		Duel.ConfirmCards(1-tp,g)
+	end
+end
+```
+
+- `local s,id=GetID()` gives the card's table (`s`) and its ID (`id`). `s.initial_effect(c)` runs once for each copy
+  when the duel starts: it makes the card's effects and registers them on `c`.
+- **The kind of effect** is its type (`SetType`) and code (`SetCode`):
+  - A Spell or Trap Card's activation: `EFFECT_TYPE_ACTIVATE`, with `EVENT_FREE_CHAIN` (or an event, for "When ...").
+  - "You can ..." on the field (ignition): `EFFECT_TYPE_IGNITION`, with `SetRange(LOCATION_MZONE)`.
+  - "If/When this card ...: You can": `EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_O` and the event (`EVENT_SUMMON_SUCCESS`,
+    `EVENT_DESTROYED`...); `EFFECT_TYPE_TRIGGER_F` when it must happen.
+  - "If/When (something else) ...": `EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O`, the event and `SetRange`.
+  - A Quick Effect: `EFFECT_TYPE_QUICK_O`, `EVENT_FREE_CHAIN` (or an event) and `SetRange`.
+  - Always-on (gains ATK, cannot be destroyed...): `EFFECT_TYPE_SINGLE` or `EFFECT_TYPE_FIELD`, a code like
+    `EFFECT_UPDATE_ATTACK` and `SetValue`; a field one also `SetRange` and `SetTargetRange`.
+  `EFFECT_FLAG_DELAY` makes a trigger an "If" (it can activate after the chain) instead of a "When".
+- **Target and operation:** the target function is called first with `chk==0`: it only answers whether the effect can
+  be activated (`return true` or `false`) and must change nothing. Then it is called again to choose targets and
+  announce what will happen (`Duel.SetOperationInfo`). The operation does it. `tp` is the player who activated the
+  effect, `1-tp` the opponent.
+- **Targeting** ("target 1 monster..."): `SetProperty(EFFECT_FLAG_CARD_TARGET)`; the target function also answers
+  `chkc` (is this card still a valid target) and picks with `Duel.SelectTarget`; the operation takes
+  `Duel.GetFirstTarget()` and checks `tc:IsRelateToEffect(e)` before using it.
+- **Costs** ("discard 1 card; ..."): `SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk) ... end)`, with the same `chk==0`
+  check, then paying.
+- **Once per turn:** `SetCountLimit(1)` is once per turn for this copy; `SetCountLimit(1,id)` is "You can only use
+  this effect of ... once per turn" (all copies). `aux.Stringid(id,0)` is the effect's label in the menus: the
+  first of the card's `strings` in `cards/cards.json` (`"strings": ["Add a WIND monster"]`).
+- **Archetypes:** `c:IsSetCard(code)`. EDOPro's codes are the `!setname` lines of its `strings.conf`; the codes of
+  a mod's own archetypes are listed in the README of the Mod Maker's "Export the cards for EDOPro".
+- **Duel rules that belong to no card** (`relics/<key>.lua`, `curses/<key>.lua`, `code/lua/*.lua`) use
+  `Effect.GlobalEffect()` and `Duel.RegisterEffect(e, player)`; the player is 0 and the opponent 1.
+- **Testing:** "Test in a duel…" on the card in the Mod Maker plays it at once. "Test in game" sends script errors
+  back to the Maker's Check & export page. A script that fails to load leaves the card without effects.
+- Common mistakes: changing something during the `chk==0` check; forgetting `return` in it; using a target without
+  checking `IsRelateToEffect`; a `SetRange` missing on an effect that works from the field.
+
+A script can also use the game's blocks, which is how cards made from blocks work: see the test card in the next
+section.
+
+## Writing a new effect block
+
+The blocks of "Edit effects as blocks…" are part of the game, not of a mod: a mod cannot add one. If the blocks are
+missing something, write the block and send it to the game's developer (on Discord). Once it is in the game, every mod
+can use it in the Mod Maker, with its card text written and translated by the game. Send one `.lua` file per block,
+in this form:
+
+```lua
+--[[block
+part: acts
+key: mill_both
+text: each player sends the top {n} card{s} of their Deck to the GY
+fits: activated
+settings: n = 1 to 5
+like: (optional) a real card that does this
+]]
+Randomizer.Act.mill_both={cat=CATEGORY_DECKDES,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsPlayerCanDiscardDeck(tp,p.n) and Duel.IsPlayerCanDiscardDeck(1-tp,p.n) end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_DECKDES,nil,0,PLAYER_ALL,p.n) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p,m) return Duel.DiscardDeck(tp,p.n*m,REASON_EFFECT)+Duel.DiscardDeck(1-tp,p.n*m,REASON_EFFECT) end}
+```
+
+- **part** says what the block is, and which table its code goes in:
+  - `acts`, `Randomizer.Act`: what the effect does ("draw 1 card"). Its code is `{cat, check, prep, op}` (below).
+  - `costs`, `Randomizer.Cost`: what is paid ("discard 1 card"):
+    `{check=function(e,tp,p) ... end, pay=function(e,tp,p) ... end}`.
+  - `conds` that are a timing, `Randomizer.Event`: when it activates ("When an opponent's monster declares an
+    attack"): `{code=EVENT_..., con=function(e,tp,eg,ep,ev,re,r,rp) ... end}`, plus `single=true` for an event about
+    this card, `delay=true` for "If", `forced=true` when it must activate, `quick=true` for "During either player's
+    turn".
+  - `conds` that are a state, `Randomizer.State`: what must be true ("you control a Dragon monster"):
+    `function(e,tp,p) return ... end`.
+  - `auras`, `Randomizer.Aura`: an always-on effect ("Dragon monsters you control gain 300 ATK"):
+    `function(e,p,field,c) ... end` sets the effect's type, code, value and target range; the game registers it.
+- **An action** (`acts`) has `cat` (its category, like `CATEGORY_DESTROY`), `check` (can it happen; the first action
+  of an effect and every targeting one must be possible to activate), `prep` (the `Duel.SetOperationInfo` line) and
+  `op`, which does it. `check` and `prep` can be left out. `op` returns 0 or `false` when nothing happened: a next
+  action joined with "and if you do" then stops. `m` is 1, or the die result under "multiply by a die roll".
+- **A targeting action** has `target=true`, `loc1` (the zones of the player's own cards it can target, 0 for none),
+  `loc2` (the opponent's), `filter=function(c,e,tp,p) ... end` and `hint` (like `HINTMSG_DESTROY`). The game asks for
+  the target; `op` takes `Duel.GetFirstTarget()` and checks `tc:IsRelateToEffect(e)`. Its text comes in two parts:
+  what it targets ("target 1 monster your opponent controls") and what happens to it ("destroy it").
+- **settings** are the block's own values, read from `p`: `p.n` (an amount), `p.race` and `p.attr` (EDOPro's
+  numbers), `p.codes` (the cards named in the text by `{names}` or `{names_or}`), `p.setcode` (an archetype),
+  `p.zone`... In `text`, `{n}` is the amount, `{s}` an "s" when it is more than 1, `{race}`, `{attr}`, `{names}`
+  ("A" and "B"), `{names_or}` ("A" or "B"). Say what each setting takes and its range.
+- **text** uses real card wording (see the official cards), in lower case at the start for actions, costs and states:
+  the game adds "Then,", "and if you do," and the capitals.
+- **fits** is where the block can be: `activated` (any activated effect), `monster` (monster effects only), `spell`,
+  `trap`, `continuous` (cards that stay on the field), `equip` or `field`.
+- **Test it before sending it**, in your own mod: give a card a script that adds the block and uses it the way cards
+  made of blocks do. Write the card's `desc` yourself (the game does not know the block's text yet):
+
+```lua
+--Storm Mill (a test card for the mill_both block)
+if not Randomizer then Duel.LoadScript("randomizer.lua") end
+Randomizer.Act.mill_both=Randomizer.Act.mill_both or {cat=CATEGORY_DECKDES,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsPlayerCanDiscardDeck(tp,p.n) and Duel.IsPlayerCanDiscardDeck(1-tp,p.n) end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_DECKDES,nil,0,PLAYER_ALL,p.n) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p,m) return Duel.DiscardDeck(tp,p.n*m,REASON_EFFECT)+Duel.DiscardDeck(1-tp,p.n*m,REASON_EFFECT) end}
+local s,id=GetID()
+s.rand={slot="s_normal",frame="spell",effects={
+	{conds={},costs={{k="lp",n=500}},acts={{k="mill_both",n=3}},limits={{k="hopt"}},others={}}}}
+function s.initial_effect(c) Randomizer.BuildReal(c,s,id) end
+```
+
+  `s.rand` is the card's blocks, as in `cards/cards.json`'s `effects` (each with `conds`, `costs`, `acts`, `limits`,
+  `others`). `slot` is the kind of card: `m_main` (a main deck monster), `m_fusion`, `m_ritual`, `s_normal`,
+  `s_quick`, `s_cont`, `s_equip`, `s_field`, `s_ritual`, `t_normal`, `t_cont` or `t_counter`; `frame` is `effect`,
+  `fusion`, `ritual`, `spell` or `trap`. The other blocks must be the game's: their keys are the `k` of the blocks in
+  your `cards/cards.json` `effects` (make a card of them in the Mod Maker and look there). `Randomizer.Act.mill_both or`
+  keeps the game's own block once it is in the game.
 
 ## Large mods
 
