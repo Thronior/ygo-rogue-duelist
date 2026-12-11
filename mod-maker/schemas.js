@@ -499,7 +499,10 @@ function changedLoadouts(c,key,rerender){
  // The game's list with its character pack written as "character", so it follows a new character pack.
  const own=game.characters.find(x=>String(x.id)===key)?.pack;
  const basePacks=()=>(base.starting_packs||[]).map(p=>p===own?OWN_PACK:p);
- const startPacks=packList(()=>row.starting_packs||(row.supporting_packs?[OWN_PACK,OWN_PACK,...row.supporting_packs]:undefined),v=>{delete ensure().supporting_packs;set('starting_packs',v)},basePacks);
+ // Read live: a loadout with no change yet gets its row on the first pick (X0dia on Discord, Dec 10: a game duelist's
+ // starting packs "reverts back to the default upon choosing a new option").
+ const live=()=>c.loadouts?.[v]||{};
+ const startPacks=packList(()=>live().starting_packs||(live().supporting_packs?[OWN_PACK,OWN_PACK,...live().supporting_packs]:undefined),v=>{delete ensure().supporting_packs;set('starting_packs',v)},basePacks);
  const cards=row.cards||base.cards||[];
  return el('fieldset',{class:'list group'},el('div',{class:'list-head'},el('strong',{text:'Loadout'}),which),
   el('div',{class:'form'},el('div',{class:'field'},el('label',{text:'Name'}),name),el('div',{class:'field'},el('label',{text:'Starting relic'}),relic),
@@ -688,7 +691,7 @@ export const EDITORS=[
   {key:'add',label:'New packs',icon:'pack',type:'list',itemLabel:'Pack',addLabel:'Add a pack',thumb:p=>p.id?thumbOf(`assets/packs/${p.id}.jpg`):null,itemIcon:'pack',fields:[
    {key:'name',label:'Name',type:'text'},{key:'id',label:'Pack ID',type:'text',placeholder:'MOD-SKY',after:(p,old)=>{if(old&&old!==p.id){moveAsset(`assets/packs/${old}.jpg`,`assets/packs/${p.id}.jpg`);followed(followKey(old,p.id,{skip:p}));changed()}}},
    {key:'_pic',label:'Pack picture',type:'asset',kind:'image',own:true,fixed:p=>`assets/packs/${p.id||'?'}.jpg`,suggest:p=>p.id?`assets/packs/${p.id}.jpg`:null,need:'Give the pack an ID first.'},
-   {key:'shop_chance',label:'Shop chance (0-1)',type:'number',min:0,max:1,step:0.05},
+   {key:'shop_chance',label:'Chance to be in each shop (0 to 1)',type:'number',min:0,max:1,step:0.05,placeholder:'Like the game\'s packs',hint:'1: every shop stocks it, in one of its random pack slots; 0.25: one shop in four; empty: it is just one of the ~90 packs a shop picks from at random. Not the same as card rarities (Super, Ultra, Secret…), which say how often a card comes out of the pack.'},
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,null)},
    {key:'_rarities',type:'custom',render:(p,rerender)=>rareRarities(p,null,p.id,rerender)},
    // Which duelist has the pack, and which packs a run starts with, are set on the duelist pages only (KooriJoufu on
@@ -699,7 +702,7 @@ export const EDITORS=[
    title:p=>`${p.name||'New pack'} · ${p.id||'no ID'}`},
   {key:'change',label:'Changed game packs',icon:'rule',type:'map',keyLabel:'Pack',keyOptions:()=>game.packs.map(p=>[p.id,`${p.name} (${p.id})`]),addLabel:'Change a game pack',title:()=>'',
    thumb:({key})=>packPicture(key),pickKey:taken=>pickPacks({title:'Change a game pack',confirm:'Change this pack',exclude:[...taken,...(project.files['packs.json']?.add||[]).map(p=>p.id)]}),fields:k=>[
-   {key:'name',label:'Name',type:'text',placeholder:game.packs.find(p=>p.id===k)?.name||''},{key:'shop_chance',label:'Shop chance',type:'number',step:0.05},
+   {key:'name',label:'Name',type:'text',placeholder:game.packs.find(p=>p.id===k)?.name||''},{key:'shop_chance',label:'Chance to be in each shop (0 to 1)',type:'number',min:0,max:1,step:0.05,placeholder:'As in the game',hint:'1: every shop stocks it, in one of its random pack slots; 0.25: one shop in four; empty: it is just one of the ~90 packs a shop picks from at random. Not the same as card rarities (Super, Ultra, Secret…), which say how often a card comes out of the pack.'},
    {key:'_cards',label:'Cards',type:'custom',render:p=>packCards(p,game.packs.find(x=>x.id===k))},
    {key:'_rarities',type:'custom',render:(p,rerender)=>rareRarities(p,game.packs.find(x=>x.id===k),k,rerender)},
    ...packShopFields]}]},
@@ -716,14 +719,16 @@ export const EDITORS=[
     const s=el('select',{'aria-label':'Character pack'},el('option',{value:'',text:`Game's: ${packLabel(own)}`}),...packs().map(([id,l])=>el('option',{value:id,text:l})));
     s.value=c.pack&&c.pack!==own?c.pack:'';s.onchange=()=>{if(s.value)c.pack=s.value;else delete c.pack;changed();rerender()};
     return el('div',{class:'field'},el('label',{text:'Character pack'}),s,el('small',{class:'hint',text:'Their shop offers it, and it takes the old pack\'s places in every loadout\'s starting packs.'}))}},
-   {key:'_loadouts',label:'Loadouts',type:'custom',render:(c,rerender)=>changedLoadouts(c,key,rerender)}]},
+   {key:'_loadouts',label:'Loadouts',type:'custom',render:(c,rerender)=>changedLoadouts(c,key,rerender)},
+   // X0dia on Discord, Dec 10: "make it so that characters ... have only one loadout" (mod_hooks._hide_loadouts).
+   {key:'hide_loadouts',label:'Loadouts taken away',type:'chips',options:()=>loadoutOptions(key).filter(([v])=>v!==0),addLabel:'Take away a loadout…',hint:'Players can no longer pick them. The main loadout always stays.'}]},
   {key:'loadouts',label:'Loadouts 3 and 4 for game duelists',type:'custom',render:(obj,rerender)=>{
    obj.loadouts??={};const box=el('fieldset',{class:'list'},el('div',{class:'list-head'},el('strong',{text:'Loadouts 3 and 4 for game duelists'})));
    for(const key of Object.keys(obj.loadouts).filter(k=>!k.startsWith('_')))box.append(formOf([{key,label:`${game.characters.find(c=>String(c.id)===key)?.name||'Duelist '+key}`,type:'list',itemLabel:'Loadout',addLabel:'Add a loadout',fields:LOADOUT(),title:l=>l.name||'Loadout'}],obj.loadouts,rerender));
    const who=el('select',{'aria-label':'Duelist'},...characters().map(([v,l])=>el('option',{value:v,text:l})));
    box.append(el('div',{class:'row'},who,el('button',{type:'button',class:'add',text:'+ Add loadouts for this duelist',onclick:()=>{obj.loadouts[who.value]??=[{name:'New loadout',unlock_level:2}];changed();rerender()}})));
    return box}},
-  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first',type:'chips',options:duelistOptions,addLabel:'Add a duelist…'},duelistsField({key:'hide',label:'Hidden from the roster',empty:'Nobody hidden',filter:t=>t.ref!=='0'&&t.ref!=='1',changed:()=>changed(),hint:'Takes the whole duelist off the character screen. Yami Yugi and Seto Kaiba always stay.'})])(obj,rerender,'roster')}]},
+  {key:'roster',label:'Roster',type:'custom',render:(obj,rerender)=>group('Character screen',()=>[{key:'order',label:'Show first',type:'chips',options:duelistOptions,addLabel:'Add a duelist…'},{key:'one_loadout',label:'Every duelist has only its main loadout',type:'bool'},duelistsField({key:'hide',label:'Hidden from the roster',empty:'Nobody hidden',filter:t=>t.ref!=='0'&&t.ref!=='1',changed:()=>changed(),hint:'Takes the whole duelist off the character screen. Yami Yugi and Seto Kaiba always stay.'})])(obj,rerender,'roster')}]},
  {id:'opponents',title:'Opponents & decks',icon:'boss',file:'characters.json',fields:[
   {key:'add',label:'New opponents',icon:'boss',type:'list',itemLabel:'Opponent',addLabel:'Add an opponent',itemIcon:'boss',filter:c=>c.playable===false,make:()=>({playable:false}),empty:'No opponents yet.',thumb:c=>c.sprite?thumbOf('assets/'+c.sprite):null,fields:opponentFields,title:c=>`${c.name||'New opponent'} · ${c.key||'no key'}`},
   decksField,changedDecksField,playableAsOpponents]},

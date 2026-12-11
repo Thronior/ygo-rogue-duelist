@@ -1053,8 +1053,14 @@ def install(g):
   # Character-only mod packs (mod_shop.py "characters") join only their duelists' shops.
   import mod_shop
   pack_pool=[p['id'] for p in PACKS if (not p.get('draft_only') or ar.has(run,'duelist_catalogue')) and p['id'] not in tied_ids and shop_rewards.pack_offered(p,rng) and unlocks.available('pack',p['id'],profile) and mod_shop.pack_for(relic_affinity.team(run),p)]
-  others=rng.sample(pack_pool,min(len(pack_pool),pack_count-len(tied_ids)))
-  pack_ids=tied_ids+others
+  # A mod's pack with a shop chance (mod-merge.js "shop_chance_slot") is in that share of shops: once its roll above
+  # passes, it takes a random slot before the other packs (Byxis on Discord, Dec 10: "even if i put 1 ... it doesnt
+  # appear"; in the pool of ~90 packs it came 1-2% of the time). The game's packs (Stinkers) keep their rarer pool roll.
+  room=max(0,pack_count-len(tied_ids));sure=[pid for pid in pack_pool if PACK_BY_ID.get(pid,{}).get('shop_chance_slot')]
+  sure=rng.sample(sure,min(len(sure),room))
+  rest=[pid for pid in pack_pool if pid not in sure]
+  others=sure+rng.sample(rest,min(len(rest),room-len(sure)))
+  pack_ids=tied_ids+others;drawn=list(pack_ids)
   personal=CHARACTERS[run.get('shop_pack_character',run['character'])]['pack']
   # A Tag personal pack that is already a guaranteed pack keeps its random slot.
   if (not general_stock or ar.has(run,'morphing_jar_2')) and len(pack_ids)>2 and personal in PACK_BY_ID and not (len(tied_ids)>1 and personal in tied_ids) and buys_cards(run):pack_ids[2]=personal
@@ -1078,6 +1084,10 @@ def install(g):
    if n!=twin and pack_ids[n] in pack_ids[:n]:
     spare=[p for p in pack_pool if p not in pack_ids]
     if spare:pack_ids[n]=rng.choice(spare)
+  # A sure mod pack the character packs pushed out takes the slot of an ordinary random pack instead.
+  for pid in [p for p in sure if p not in pack_ids]:
+   free=[n for n in range(len(tied_ids),len(pack_ids)) if pack_ids[n]==drawn[n] and drawn[n] not in sure and drawn[n] not in tied_ids]
+   if free:pack_ids[free[-1]]=pid
   # Ryou Bakura's first loadout: a random character booster in his character pack's slot (character_booster_slots).
   if not reroll and not general_stock and not randomized_shop and buys_cards(run):
    for n in character_booster_slots(run,len(pack_ids)):
@@ -1089,7 +1099,8 @@ def install(g):
   # seeds both devices share (random_cards.tag_pack).
   # It takes the second booster slot only, never the guaranteed pack or the character pack in the last slot (user, 2026-11-16:
   # it replaced the character booster).
-  elif any(not fixed_deck(r) and not CHARACTERS[r['character']].get('engine_deck') for r in relic_affinity.team(run)) and len(tied_ids)==1 and len(pack_ids)>=3 and random_cards.team_allowed(run) and rng.random()<random_cards.SHOP_CHANCE:
+  elif any(not fixed_deck(r) and not CHARACTERS[r['character']].get('engine_deck') for r in relic_affinity.team(run)) and len(tied_ids)==1 and len(pack_ids)>=3 and random_cards.team_allowed(run) and rng.random()<random_cards.SHOP_CHANCE and pack_ids[1] not in sure:
+   # (Rolled first, so the odds after it stay; a sure mod pack keeps its slot.)
    pack_ids[1]=random_cards.RANDOM_PACK
   items += [dict(kind='pack',id=p,price=mod_shop.pack_price(PACK_BY_ID.get(p)),sold=False,opponent_pack=(n<len(tied_ids))) for n,p in enumerate(pack_ids)]
   pre=json.loads((g.ROOT/'data/preconstructed.json').read_text(encoding='utf8'))

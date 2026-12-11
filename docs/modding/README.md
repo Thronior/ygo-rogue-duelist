@@ -132,7 +132,8 @@ id) and `remove` for things to take out. You only write the fields you need; the
 ```
 
 `common` and `rare` list the card IDs in each slot (any of the game's cards and your own). **A pack needs at least
-9 different cards** in all, or it cannot be opened. `shop_chance` is how often the shop offers the pack (0 to 1). Pack
+9 different cards** in all, or it cannot be opened. `shop_chance` is the share of shops that stock the pack (0 to 1): `1` puts it in every shop, in one of the random
+pack slots; `0.25` in one shop in four. Without it, the pack is one of the many the shop picks from at random. Pack
 art goes in `assets/packs/<pack id>.jpg`.
 
 **Starting packs** belong to the duelist, in `characters.json`:

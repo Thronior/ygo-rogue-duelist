@@ -103,6 +103,7 @@ function markPackPatch(packs,patch,before){
   const old=before.get(id)||new Set();
   for(const cid of Array.isArray(pack.rare)?pack.rare:[])if(!old.has(cid))showRare(pack,cid);
   for(const [cid,r] of Object.entries(change?.rarities||{}))markRarity(pack,cid,Array.isArray(r)?r[0]:r);
+  if(change&&'shop_chance' in change)pack.shop_chance_slot=true;
  }
  return packs;
 }
@@ -113,6 +114,8 @@ export function normalizePack(pack){
  for(const slot of ['common','rare'])for(const id of out[slot])if(!out.rarities[String(id)])out.rarities[String(id)]=[slot==='common'?'Common':'Rare'];
  if(!Array.isArray(out.rare_display))out.rare_display=[...out.rare];
  for(const [id,r] of Object.entries(out.rarities))markRarity(out,id,Array.isArray(r)?r[0]:r);
+ // A shop chance a mod sets is the share of shops that stock the pack (campaign_expansion.py: it takes a random slot).
+ if('shop_chance' in out)out.shop_chance_slot=true;
  delete out.starting;return out;
 }
 

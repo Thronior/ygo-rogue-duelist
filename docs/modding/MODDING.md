@@ -390,7 +390,8 @@ from the same seeds.
 ```
 
 - A new pack needs `id`, `name` and its cards (at least nine different ones, with Level 1-4 Normal-Summonable
-  monsters, as the game's packs). It joins the shop's random packs; `shop_chance` (0-1) makes it rarer.
+  monsters, as the game's packs). It joins the shop's random packs; `shop_chance` (0-1) is instead the share of shops that stock it (`1`: every shop,
+  in one of its random pack slots). A changed game pack can take one too.
 - Which packs a duelist starts a run with is set on the duelist: `starting_packs` in `characters.json`. (Older mods
   give a pack with `"starting": [{"character": 0, "loadout": 0, "copies": 1}]` here; the game still reads it, and the
   Mod Maker moves it to the duelist when it opens the mod.)
@@ -499,7 +500,8 @@ Example: `examples/roster-sample`.
   ship `assets/characters/aria.png` and write `"sprite": "characters/aria.png"`. `background` is the big picture
   behind the portrait.
 - `starting_packs` (the packs a run starts with, in order; the game's loadouts have 4: the character pack twice, then
-  two supporting packs). `"character"` in the list means the duelist's own character pack. `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
+  two supporting packs). `"character"` in the list means the duelist's own character pack (`pack`; left out, the
+  first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
   signature cards every run starts with, by name), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
   same fields the game's own duelists have.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
@@ -509,14 +511,15 @@ Example: `examples/roster-sample`.
   `"pack"` gives one a new character pack: their shop offers it, and it takes the old pack's places in every
   loadout's starting packs. `"loadouts": {"0": {...}, "1": {...}}` changes a loadout (0 the main one, 1 the second):
   its `name`, `starting_relic`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
-  pack), `cards` and `background_card`.
+  pack), `cards` and `background_card`. `"hide_loadouts": [1, 2, 3]` takes loadouts away (1 the second, 2 and 3 the
+  extra ones); the main loadout always stays.
 - **loadouts** gives any duelist (by id or key) loadouts 3 and 4: a character has at most 4 (main, alternate and
   two more). Each needs a `name`; `starting_relic`, `supporting_packs` (the 2 packs after the character pack),
   `starting_packs`, `cards` and `background` replace the main loadout's. `unlock_level` is the Challenge Level to
   beat with that duelist first (0 = open from the start; default 2). An `unlock` (see "Unlocks" under Achievements)
   locks the loadout behind an achievement instead.
 - **roster**: `order` puts duelists first on the character screen (ids or keys), `hide` takes duelists off it (not
-  Yami Yugi or Seto Kaiba). More than 36 duelists scroll on the character screen.
+  Yami Yugi or Seto Kaiba), `"one_loadout": true` leaves every duelist only its main loadout. More than 36 duelists scroll on the character screen.
 - New duelists are numbered after the game's own characters. A future game update that adds characters can move
   that number, so the progress of a mod's duelist (levels, unlocks) may not follow it. Mods that add duelists are
   safest on a separate save: suggest one with `"separateSave": true` in `mod.json`.
