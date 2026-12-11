@@ -444,7 +444,7 @@ export function smartContext(e,p,L,prompt=null){
    return stat(live)===(n==='Fissure'?Math.min(...up.map(atk)):Math.max(...up.map(def)));
   }
   if(e.cpuReviewRules?.duplicateRemoval!==false&&n==='Bottomless Trap Hole')return c.controller!==p&&c.location===L.MZONE&&face(c)&&atk(c)>=1500&&(e.lastSummoned||[]).some(t=>same(t,c));
-  return (isRemoval(n)||['Mystical Space Typhoon','Dust Tornado','Breaker the Magical Warrior','De-Spell','Remove Trap'].includes(n))&&(link.targets||[]).some(t=>t.controller===c.controller&&t.location===c.location&&t.sequence===c.sequence);
+  return (isRemoval(n)||['Mystical Space Typhoon','Dust Tornado','Breaker the Magical Warrior','De-Spell','Remove Trap','Old Vindictive Magician'/* flag Dec 11 (dc3cfe46) */].includes(n))&&(link.targets||[]).some(t=>t.controller===c.controller&&t.location===c.location&&t.sequence===c.sequence);
  })}
  const attackStops=new Set(['Sakuretsu Armor','Magic Cylinder','Negate Attack','Mirror Force','Widespread Ruin','Draining Shield','Waboku','Threatening Roar']);
  function castleWallsDefender(){
@@ -912,7 +912,10 @@ export function smartContext(e,p,L,prompt=null){
    const copies=hand.filter(x=>name(x)===n).length-(n===subject?1:0),spells=hand.filter(x=>(data(x).type&0x82)===0x82&&matchesRitual(x,c)).length;
    if(copies>Math.max(1,spells))return 100;
   }
-  return base+(['Marshmallon','Spirit Reaper'].includes(n)&&effectsEnabled(p)&&!c.is_disabled?1000:0);
+  // flag Dec 11 (bc10c98d): a face-up battle floater on the field is a blocker that replaces itself (Pyramid Turtle); Revival
+  // of Dokurorider paid it and Manju while two Dragon Zombies sat in hand. Sangan and Witch trigger on a Tribute anyway.
+  const floater=c.location===L.MZONE&&face(c)&&battleFloaters.has(n)&&!['Sangan','Witch of the Black Forest'].includes(n);
+  return base+((['Marshmallon','Spirit Reaper'].includes(n)||floater)&&effectsEnabled(p)&&!c.is_disabled?1000:0);
  }
  function halfDamage(c){return !!c&&!c.is_disabled&&effectsEnabled(c.controller??p)&&/Battle Damage this card inflicts to your opponent's Life Points is halved/i.test(e.cards.get(c.code)?.desc||'');}
  // Asura Priest: "can attack all monsters your opponent controls once each".
@@ -2020,6 +2023,9 @@ export function smartContext(e,p,L,prompt=null){
    // be destroyed by battle", so she banished a 0/0 Relinquished the battle was destroying anyway and left the field empty
    // (D.D. Warrior Lady deck review, 2026-12-08, T1 game 01).
    const floats=face(foe)&&enabled(foe)&&(battleFloaters.has(name(foe))||/(?:When|If) this (?:card|face-up card) (?:is|was) (?:destroyed|sent (?:from the field )?to the (?:GY|Graveyard))/i.test(e.cards.get(foe.code)?.desc||''));
+   // flag Dec 11 (931bca54): defending and still standing, she waits for a better attacker still to come (she banished a
+   // Shining Angel that only bounced off her, then Chaos Sorcerer and Breaker attacked directly).
+   if(!ddDies&&!foeDies&&!attacking&&e.player!==p&&enemy.some(x=>!same(x,foe)&&face(x)&&(x.position&1)&&!x.attack_disabled&&!(x.attack_count>0)&&!attackBlocked(x,1-p)&&targetValue(x)>targetValue(foe)))return -1;
    return ddDies||!foeDies&&targetValue(foe)>=targetValue(live)-300||foeDies&&floats?90:-1;
   }
   if(n==='Skill Drain'){const own=ownDrainValue(chain);if(own!==null)return own;}
@@ -2169,7 +2175,8 @@ export function smartContext(e,p,L,prompt=null){
     const taken=battleDamage(guard?(guard.position&1?Math.max(0,hit-atk(guard)):pierce(attacker,1-p)?Math.max(0,hit-def(guard)):0):hit,1-p);
     if(!lost&&taken<e.lp[p]*.5&&enemy.some(x=>!same(x,attacker)&&face(x)&&(x.position&1)&&!x.attack_disabled&&!(x.attack_count>0)&&!attackBlocked(x,1-p)&&atk(x)>=hit+1000))return -1;}
    if(e.player!==p)return attacker&&face(attacker)&&(attacker.position&1)&&!moonPending(attacker)&&attackAllowed(attacker,!own.length)&&!reservedForRemoval(attacker)?95:-1;
-   return canBattle&&enemy.some(x=>!moonPending(x)&&face(x)&&(x.position&1)&&moonAttackers().some(a=>atk(a)>(x.defense??0)&&atk(a)<=atk(x)))?85:own.some(x=>!moonPending(x)&&resetValue(x)>=65)?70:-1;
+   // flag Dec 11 (dc3cfe46, edcb2423): not on a monster our own chain already destroys (Old Vindictive Magician, Raigeki Break).
+   return canBattle&&enemy.some(x=>!moonPending(x)&&!reservedForRemoval(x)&&face(x)&&(x.position&1)&&moonAttackers().some(a=>atk(a)>(x.defense??0)&&atk(a)<=atk(x)))?85:own.some(x=>!moonPending(x)&&resetValue(x)>=65)?70:-1;
   }
   // Order to Charge (Quick-Play): Tribute our face-up Normal Monster, destroy one of their monsters. With no rule it was
   // Set 53 times in 50 duels and never used (deck trace, 2026-11-17). In answer to removal aimed at the Normal Monster;
@@ -5386,6 +5393,8 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
     // flag Dec 10 (9eee99c4): a Set monster of theirs we have not seen counts as the usual 1000, not its hidden ATK; Swarm of
     // Scarabs destroyed the Set Exarion Universe (1800 ATK) over a Set Familiar Knight and the face-up Gearfried.
     const shown=cand.location===L.MZONE&&cand.controller!==p&&!known(live)?1000:atk(cand);
+    // flag Dec 11 (dc3cfe46, edcb2423): Book of Moon went on the monster our Old Vindictive Magician / Raigeki Break was destroying.
+    if(fxN==='Book of Moon'&&!stopsAttack&&cand.location===L.MZONE&&cand.controller!==p&&reservedForRemoval(live))return -500000+shown;
     return (cand.controller!==p?20000:-20000)+shown+(stopsAttack?100000:0);
    }
   if(isRemoval(fxN)&&reservedForRemoval(cand))return -1000000000;
