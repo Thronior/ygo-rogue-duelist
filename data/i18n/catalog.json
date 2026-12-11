@@ -33820,5 +33820,11 @@
    "Buy every card, pack and deck you can afford": "Dec 11 evening, Endless shop: tooltip of the Buy all button",
    "Cause of defeat": "Dec 11 evening, run end: button that swaps a lost run's deck back to its cause of defeat"
   }
+ },
+ {
+  "group": "ui",
+  "en": "Ritual Summon these with a Ritual Spell from your hand.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Thousand-Hand Rite, Extra Deck pile note on how its Ritual Monsters are summoned"
  }
 ]
