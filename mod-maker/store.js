@@ -261,7 +261,14 @@ export function check(game){
   }
   if(!r.description&&!r.blocks?.length&&(!r.effect||files.has(`relics/${r.key}.lua`)))warn(`Relic ${r.key} needs a description.`);
   for(const e of r.blocks||[]){
-   if(!e.do?.length)err(`Relic ${r.key}: a block effect has no action.`);
+   const procedure=['summon_procedure','summon_procedure_ignoring'].includes(e.when?.k);
+   if(!e.do?.length&&!procedure)err(`Relic ${r.key}: a block effect has no action.`);
+   // Summon procedures (mod_relic_blocks.check): costs go with them only, "it" blocks need a summoned monster, card names exist.
+   if(!procedure&&(e.if||[]).some(b=>b.k?.startsWith('cost_')))err(`Relic ${r.key}: costs only go with "You can Special Summon".`);
+   if((e.do||[]).some(b=>b.k?.startsWith('it_'))&&!(procedure||['summon','normal_summon','special_summon','tribute_summon','fusion_summon','ritual_summon','flipped'].includes(e.when?.k)))err(`Relic ${r.key}: "it" blocks need "You can Special Summon" or a "When ... is Summoned" moment.`);
+   if(procedure&&(e.if||[]).some(b=>b.k==='chance'))err(`Relic ${r.key}: "You can Special Summon" cannot be random.`);
+   const names=new Set([...game.cards.map(c=>c[1]),...((project.files['cards/cards.json']||{}).add||[]).map(c=>c.name)]);
+   for(const b of [e.when,...(e.if||[])])if(b&&'card' in b&&!names.has(b.card))err(`Relic ${r.key}: no card is named "${b.card}".`);
    for(const [part,list] of [['when',e.when?[e.when]:[]],['if',e.if||[]],['do',e.do||[]]])for(const b of list)if(!game.relicBlocks[part].some(x=>x.key===b.k))err(`Relic ${r.key}: "${b.k}" is not a relic ${part} block.`);
    alwaysCheck(`Relic ${r.key}`,e);
   }

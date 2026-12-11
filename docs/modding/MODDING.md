@@ -631,6 +631,30 @@ Example: `examples/relic-sample`.
       {"when": {"k": "always"}, "do": [{"k": "shop_discount", "n": 10}, {"k": "extra_relic_slot", "n": 1}]},
       {"when": {"k": "pack_bought"}, "if": [{"k": "chance", "n": 25}], "do": [{"k": "gain_coins", "n": 10}]}]}
     ```
+  - **Summon procedures** (relics like Blue-Eyes Radiance): the `when` block `summon_procedure` or
+    `summon_procedure_ignoring` (`card`: a card name; `from`: `hand`, `deck`, `hand_deck`, `gy` or `hand_gy`) gives each
+    copy of that card a way to be Special Summoned ("ignoring its Summoning conditions" with the second one). The player
+    sees it as a Special Summon of that card, from the hand or Deck like any other. Its `if` blocks are conditions,
+    `once_per_turn` / `once_per_duel` and costs, paid in order as the summon starts: `cost_send` (`n`, `card`,
+    `from_field`: `hand_field`, `hand` or `field`), `cost_send_monster` (`n`, `monster`, `from_field`), `cost_tribute`
+    (`n`, `monster`), `cost_discard`, `cost_banish_gy` (`n`, `monster`), `cost_lp` (`n`). With no free Monster Zone, a
+    cost that can take a monster from the field takes one there first. Its `do` blocks act after the summon starts: any
+    regular action, and the "it" blocks for the summoned monster: `it_unaffected` (unaffected by other card effects
+    until the end of your opponent's next turn), `it_gain_atk`, `it_gain_def` (`n`), `it_pierce`,
+    `it_indestructible_battle`. The "it" blocks also work in the "When ... is Summoned" moments (`summon`,
+    `normal_summon`, `special_summon`, `tribute_summon`, `fusion_summon`, `ritual_summon`, `flipped`): "it" is the
+    monster that was Summoned. Blue-Eyes Radiance as blocks:
+
+    ```json
+    {"key": "shining_call", "name": "Shining Call", "price": 85, "blocks": [
+      {"when": {"k": "summon_procedure_ignoring", "card": "Blue-Eyes Shining Dragon", "from": "hand_deck"},
+       "if": [{"k": "once_per_turn"}, {"k": "cost_send", "n": 3, "card": "Blue-Eyes White Dragon", "from_field": "hand_field"}],
+       "do": [{"k": "it_unaffected"}]}]}
+    ```
+
+    Its text: "Once per turn: You can send 3 "Blue-Eyes White Dragon" from your hand and/or field to the GY; Special
+    Summon 1 "Blue-Eyes Shining Dragon" from your hand or Deck, ignoring its Summoning conditions. It is unaffected by
+    other card effects until the end of your opponent's next turn."
   - The Mod Maker edits these as drag-and-drop blocks ("Build an effect from blocks…" on a relic), with a search box.
 - **Effects with code:** `relics/<key>.lua` runs in every duel while the player owns the relic (the player is
   player 0). Lua is code: players are asked to trust the mod. Give a `description`.
