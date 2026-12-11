@@ -78,6 +78,22 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
   "Get the release ZIP…" exports the ZIP to attach to a release tagged `v<version>`; with an update-file address,
   "Write the update file…" exports the ZIP and its update file with the sha256.
 
+### Sharing mods: the Mod catalogue
+
+The Mod Manager's **Mod catalogue…** window installs mods from links, with no server of the game's own:
+
+- **From the game:** the list in `docs/modding/catalogue.json` of the game's GitHub repository
+  (`{"format": 1, "mods": [{"id", "name", "author", "description", "url", "tags": [...]}]}`; `url` is the
+  mod's GitHub repository or a `.zip` on GitHub). The game reads it at most once a day; a mod is added by adding a
+  row there, and players see it after the next game release. `id` lets the window show "Installed v1.2.0".
+- **Install from a link:** a player pastes a mod's link: its GitHub repository (the game takes the `.zip` attached
+  to the latest release, checked against GitHub's SHA-256) or a `.zip` file on GitHub. **Keep link** saves it under
+  **My links** on that device, to install or update it again later.
+- Only GitHub works: Google Drive, Dropbox, MEGA and other sites block downloads from other pages (and the game only
+  reaches GitHub, through `gh-proxy.org` where needed), so their links are refused with that reason.
+- Every download opens the normal install window ("This mod contains code" and the save choice included). Publishing
+  a mod as a GitHub release (see **updateUrl** above) gives it updates too.
+
 ## Changing game data: add, change, remove
 
 Every JSON file a mod ships uses the same shape:

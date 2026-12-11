@@ -105,7 +105,7 @@ async function fetchWithTimeout(url,ms=TIMEOUT){
  try{return await fetcher(url,{cache:'no-store',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',...(ctrl?{signal:ctrl.signal}:{})})}
  finally{if(timer)clearTimeout(timer)}
 }
-const PROXY='https://gh-proxy.org/',GITHUB_HOSTS=/^(github\.com|[\w-]+\.githubusercontent\.com)$/i;
+export const PROXY='https://gh-proxy.org/',GITHUB_HOSTS=/^(github\.com|[\w-]+\.githubusercontent\.com)$/i;
 // Where a mod's updates come from: {kind: 'release', api} for a GitHub repository (or its releases/latest API address),
 // {kind: 'file', url} for an update file on GitHub. Anything else is refused with a plain-language reason.
 export function updateSource(address){
@@ -172,8 +172,8 @@ export async function checkModUpdates({force=false,now=Date.now()}={}){
  out.offers=store.get(OFFERS_KEY);
  return out;
 }
-// The first address that answers (the API directly, then through gh-proxy.org), as JSON.
-async function getJSON(urls,limit){
+// The first address that answers (the API directly, then through gh-proxy.org), as JSON. Also the mod catalogue's.
+export async function getJSON(urls,limit){
  let last;
  for(const url of urls){
   try{const response=await fetchWithTimeout(url);if(!response.ok)throw Error(`GitHub answered ${response.status}`);
@@ -186,17 +186,21 @@ export const updateOffers=()=>store.get(OFFERS_KEY);
 export const updateOffer=id=>store.get(OFFERS_KEY)[id]||null;
 
 const hex=buffer=>Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,'0')).join('');
+// A mod ZIP on GitHub, read: {files, info}. Updates and the mod catalogue (mod-catalogue.js) download through it.
+export async function downloadModZip(address,sha256=''){
+ const url=downloadURL(address);if(!url)throw Error('the mod is not on GitHub');
+ const response=await fetchWithTimeout(url,60000);
+ if(!response.ok)throw Error(`the download answered ${response.status}`);
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ if(bytes.length>MAX_ZIP)throw Error('the mod is larger than 64 MB');
+ if(sha256&&hex(await crypto.subtle.digest('SHA-256',bytes))!==sha256)throw Error('the download does not match its sha256');
+ const files=await readZip(bytes);return {files,info:await inspectMod(files)};
+}
 // Downloads and reads the offered ZIP: {files, info, old, offer}. Nothing is installed yet.
 export async function downloadUpdate(id){
  const old=await getMod(id),offer=updateOffer(id);
  if(!old||!offer)throw Error('No update is waiting for this mod.');
- const url=downloadURL(offer.url);if(!url)throw Error('the update is not on GitHub');
- const response=await fetchWithTimeout(url,60000);
- if(!response.ok)throw Error(`the download answered ${response.status}`);
- const bytes=new Uint8Array(await response.arrayBuffer());
- if(bytes.length>MAX_ZIP)throw Error('the update is larger than 64 MB');
- if(offer.sha256&&hex(await crypto.subtle.digest('SHA-256',bytes))!==offer.sha256)throw Error('the download does not match the update file\'s sha256');
- const files=await readZip(bytes),info=await inspectMod(files);
+ const {files,info}=await downloadModZip(offer.url,offer.sha256);
  if(info.manifest.id!==id)throw Error(`the download is the mod "${info.manifest.id}", not "${id}"`);
  if(compareVersions(info.manifest.version,old.manifest.version)<=0)throw Error(`the download is v${info.manifest.version}, not newer than v${old.manifest.version}`);
  return {files,info,old,offer};
