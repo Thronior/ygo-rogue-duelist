@@ -475,7 +475,7 @@ const duelistFields=[
  {key:'theme',label:'Theme',type:'text'},{key:'bonus',label:'Description',type:'text'},
  {type:'section',label:'Main loadout',icon:'pack'},
  {key:'loadout_name',label:'Name',type:'text'},
- {key:'pack',label:'Character pack',type:'select',options:packs,hint:'The duelist\'s own pack: their shop offers it, and their starting packs below can use it.'},
+ {key:'pack',label:'Character pack',type:'select',options:packs,hint:'The duelist\'s own pack: their shop offers it, and "The duelist\'s character pack" in the starting packs below opens it. Left empty, the first pack the starting packs name is the character pack.'},
  startingPacksField(()=>[OWN_PACK,OWN_PACK,OWN_PACK,OWN_PACK]),
  {key:'starting_relic',label:'Starting relic',type:'select',options:()=>[['random','A random relic'],['none','No relic'],...relics()]},
  signatures(),

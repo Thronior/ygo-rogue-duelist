@@ -56,7 +56,7 @@ export function modCards(mods,problems=[]){
  const added=[],changed=[];
  for(const mod of mods){
   const file=readJSON(mod.files,'cards/cards.json');if(!file)continue;
-  for(const raw of file.add||[]){try{added.push({mod,...normalizeCard(raw)})}catch(error){problems.push(`${mod.manifest.name}: ${error.message}`)}}
+  for(const raw of file.add||[]){try{added.push({mod,raw,...normalizeCard(raw)})}catch(error){problems.push(`${mod.manifest.name}: ${error.message}`)}}
   for(const [id,change] of Object.entries(file.change||{}))changed.push({mod,id:Number(id),change});
  }
  return {added,changed};
@@ -287,9 +287,43 @@ export function patchContent(content,mods,problems=[],cardArt=new Set()){
 }
 
 // ---- Duels ----------------------------------------------------------------------------------------------------------
+// Official EDOPro cards a mod adds by their real ID (the Mod Maker's Add cards window). The released game ships only the
+// scripts and duel data of cards its own duels can reach; the rest are in edopro-cards/ (tools/package_assets.py
+// extra_engine_files): index.json {buckets, ids} and <ID % buckets>.json {s: {"c<id>.lua": Lua}, d: {"<id>": data}}.
+// Discord, Dec 11: every effect of a mod's Elemental HERO cards "ALWAYS reads 'this card's effect activation requirement
+// has not been met'" because none of them had a script. Returns {scripts, data} for the given card IDs and every listed
+// card their scripts name (a token, a card they search by ID), the way the build finds a duel's cards.
+// loadIndex() and loadBucket(n) fetch the files; a full local copy of the game has no index, and needs nothing.
+const CARD_NUMBER=/(?<![A-Za-z0-9_.])c?(\d{4,9})(?![0-9])/g;
+export async function officialCardExtras(ids,loadIndex,loadBucket){
+ const out={scripts:{},data:{}},index=await loadIndex();if(!index?.ids?.length)return out;
+ const listed=new Set(index.ids),n=index.buckets,buckets=new Map(),done=new Set();
+ let wave=[...new Set([...ids].map(Number))].filter(id=>listed.has(id));
+ while(wave.length){
+  const need=[...new Set(wave.map(id=>id%n))].filter(b=>!buckets.has(b));
+  await Promise.all(need.map(async b=>buckets.set(b,await loadBucket(b))));
+  const next=[];
+  for(const id of wave){if(done.has(id))continue;done.add(id);
+   const bucket=buckets.get(id%n)||{},row=bucket.d?.[id],script=bucket.s?.[`c${id}.lua`];
+   if(row){out.data[id]=row;if(row.alias)next.push(Number(row.alias))}
+   if(script){out.scripts[`c${id}.lua`]=script;for(const m of script.matchAll(CARD_NUMBER))next.push(Number(m[1]))}
+  }
+  wave=[...new Set(next)].filter(id=>listed.has(id)&&!done.has(id));
+ }
+ return out;
+}
+// A mod card with a real card's ID but no engine numbers of its own ("data"), as a card list from YGOPRODeck gives:
+// the official card's Type bits (Tuner, Flip...), archetypes (setcodes: "Elemental HERO" searches) and alias, which the
+// readable fields cannot say.
+const OFFICIAL_KEYS=['type','setcodes','alias'];
 export function patchEngineData(data,mods){
  const {added,changed}=modCards(mods);
- for(const {card} of added)data[String(card.id)]=card.data;
+ for(const {card,raw} of added){
+  const official=data[String(card.id)];
+  // The Type bits only when the card stays a Monster, Spell or Trap as the mod wrote it.
+  const keys=OFFICIAL_KEYS.filter(k=>k in (official||{})&&(k!=='type'||(Number(official.type)&7)===(Number(card.data.type)&7)));
+  data[String(card.id)]=official&&!raw?.data?{...card.data,...Object.fromEntries(keys.map(k=>[k,official[k]]))}:card.data;
+ }
  for(const {id,change} of changed)if(change.data&&data[id])data[id]={...data[id],...change.data};
  // CPU hints (cpu.json, mod-cpu.js): on each card's duel data as data[id].cpu.
  attachCpuHints(data,mods);

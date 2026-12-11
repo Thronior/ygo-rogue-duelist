@@ -335,10 +335,14 @@ export async function importCustomCards(files){
  const text=v=>typeof v==='string'?v:new TextDecoder().decode(v);
  const data=file('cards/cards.json');data.add??=[];
  const gameIds=new Set(game.cards.map(c=>c[0])),moved=new Map(),problems=[];let added=0,replaced=0,pics=0,scripts=0;
+ // A real card (a YGOPRODeck list gives words, no engine numbers) takes EDOPro's: its archetypes ("Elemental HERO"
+ // searches found none, Discord Dec 11) and Type bits. The game runs it with its official script.
+ const edoMap=await edoproCards().catch(()=>new Map());
  for(const [name,v] of all){if(!/\.json$/i.test(name))continue;
   let j;try{j=JSON.parse(text(v).replace(/^\uFEFF/,''))}catch{problems.push(`${name} is not valid JSON`);continue}
   for(const o of listOf(j)){
    const c=customCard(o);if(typeof c==='string'){problems.push(c);continue}
+   const e=!c.data&&edoMap.get(c.id);if(e){const official=edoproCard(e);c.data=official.data;if(official.strings&&!c.strings)c.strings=official.strings}
    // A game card's ID (or none) gets a free ID of this mod's own; its picture and script follow it.
    if(!(c.id>0)||gameIds.has(c.id)){const old=c.id;c.id=nextCardId();if(old>0)moved.set(old,c.id)}
    const i=data.add.findIndex(x=>Number(x.id)===c.id);if(i>=0){data.add[i]=c;replaced++}else{data.add.push(c);added++}

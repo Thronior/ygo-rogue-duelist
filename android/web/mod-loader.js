@@ -8,7 +8,7 @@
 // With no mod on, nothing is wrapped and the game runs exactly as before.
 import {listMods,updateMod} from './mod-store.js';
 import {loadOrder,readJSON,looksOnly} from './mod-format.js';
-import {patchCampaign as patchCampaignFiles,patchContent as patchContentFile,patchEngineData as patchEngineFile,patchScripts as patchScriptFile,patchLanguage as patchLanguageFile} from './mod-merge.js';
+import {patchCampaign as patchCampaignFiles,patchContent as patchContentFile,patchEngineData as patchEngineFile,patchScripts as patchScriptFile,patchLanguage as patchLanguageFile,modCards,officialCardExtras} from './mod-merge.js';
 // Shadow Betting's standalone app (idle-bets-standalone.js isStandalone) never loads mods. Checked here without importing
 // that module, which pulls in cloud code that tests run without a browser cannot load.
 const isStandalone=()=>globalThis.SHADOW_BETTING_APP===true||new URLSearchParams(globalThis.location?.search||'').has('shadow-betting');
@@ -112,9 +112,21 @@ const patchContent=content=>{
  }
  return out;
 };
-const patchEngineData=data=>patchEngineFile(data,state.mods);
-// Scripts Python wrote for cards made from blocks (refreshContentFromPython) join the mods' own Lua.
-const patchScripts=scripts=>patchScriptFile(scripts,state.mods,state.generatedScripts);
+// The official EDOPro cards mods add by their real ID: the released game keeps their scripts and data in edopro-cards/
+// (mod-merge.js officialCardExtras), fetched once, only when an active mod adds cards. They fill in what the game's
+// files lack; the mods' own data and scripts still win.
+let extras=null;
+const officialExtras=()=>extras??=(async()=>{
+ const ids=modCards(state.mods).added.map(({card})=>card.id);if(!ids.length)return null;
+ const get=async path=>{const r=await nativeFetch(new URL(path,base()));if(!r.ok)throw Error(`${path}: ${r.status}`);return r.json()};
+ try{return await officialCardExtras(ids,()=>get('edopro-cards/index.json').catch(()=>null),n=>get(`edopro-cards/${n}.json`))}
+ catch(error){console.error('Mods: official card scripts',error);state.problems.push('The official scripts of cards added from EDOPro could not be loaded: '+error.message);return null}
+})();
+const fillIn=(target,from)=>{for(const [k,v] of Object.entries(from||{}))if(!(k in target))target[k]=v;return target};
+const patchEngineData=async data=>patchEngineFile(fillIn(data,(await officialExtras())?.data),state.mods);
+// Scripts Python wrote for cards made from blocks (refreshContentFromPython) join the mods' own Lua. The web build splits
+// scripts.json into parts (scripts-<n>.json): the official extras go in the one with utility.lua.
+const patchScripts=async scripts=>patchScriptFile('utility.lua' in scripts?fillIn(scripts,(await officialExtras())?.scripts):scripts,state.mods,state.generatedScripts);
 const patchLanguage=(bundle,lang)=>patchLanguageFile(bundle,lang,state.mods);
 
 const nativeFetch=globalThis.fetch?.bind(globalThis);
@@ -126,7 +138,7 @@ function relativePath(input){
  }catch{return null}
 }
 const jsonResponse=value=>new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}});
-async function patched(response,fn){if(!response.ok)return response;return jsonResponse(fn(await response.json()))}
+async function patched(response,fn){if(!response.ok)return response;return jsonResponse(await fn(await response.json()))}
 // Passes everything else on to the fetch in place when mods load, never the browser's own: servers.js has wrapped it
 // by then to sign online requests (sibling modules run while this one awaits). Calling the captured native fetch
 // sent them unsigned, and the servers answer those with "Online play needs the latest official version" (Discord,

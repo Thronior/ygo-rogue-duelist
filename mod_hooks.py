@@ -96,10 +96,17 @@ def _add_character(content, raw):
     key = str(raw.get('key') or '')
     if not key or key in CHARACTER_KEYS:
         raise ValueError(f'a new character needs a "key" no other character uses (got "{key}")')
-    for field in ('name', 'sprite', 'pack'):
+    for field in ('name', 'sprite'):
         if not raw.get(field):
             raise ValueError(f'the character "{key}" needs a "{field}"')
-    pack = raw['pack']
+    # No character pack (Discord, Dec 11: "an alternate Grandpa" left it blank and the game looked for a pack named
+    # "character"): the first pack its starting packs name is its character pack. Starting packs that only say "the
+    # duelist's character pack" need one picked.
+    pack = raw.get('pack') or next((p for p in raw.get('starting_packs') or [] if p and p != 'character'), None)
+    if not pack:
+        raise ValueError(f'{raw.get("name") or key} needs a Character pack: its starting packs open "the duelist\'s '
+                         f'character pack". Pick one in the Mod Maker (Duelists, Character pack)')
+    raw = dict(raw, pack=pack)
     c = dict(name=raw['name'], pack=pack, sprite=raw['sprite'], race='', attribute='', cards=[], type=2, bonus='',
              color='#bcdff6', starting_packs=[pack] * 4, starting_relic='random', theme='', loadout_name='Standard')
     c.update({k: v for k, v in raw.items() if k not in NOT_STORED})
