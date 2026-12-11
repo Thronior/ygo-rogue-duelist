@@ -359,6 +359,8 @@ def profile_loaded(profile):
         profile['mod_locks'] = mod_unlocks.client_locks(profile)
     else:
         profile.pop('mod_locks', None)
+    # Trusted mods may inspect or prepare profile state before a screen uses it.
+    run('profile_loaded', profile=profile)
 
 
 # ---- Relics (relics.json) -------------------------------------------------------------------------------------------
@@ -1043,7 +1045,7 @@ def _matching(when, run, ctx=None, rng=None):
     return [r for r in rules if r['when'] == when and _holds(r, run, ctx or {}, rng or random)]
 
 
-def run_started(run, rng=None):
+def run_started(run, rng=None, profile=None):
     """new_run: lp, coins, relics and cards of matching run_start rules."""
     import content
     for rule in _matching('run_start', run, rng=rng):
@@ -1060,6 +1062,10 @@ def run_started(run, rng=None):
             import mod_events
             mod_events.apply_rewards(run, do, rng, skip=('coins', 'heal', 'relics', 'cards'), mod=rule.get('mod', ''))
         _code(rule, run, {'when': 'run_start'})
+    # A trusted hook gets the final run after declarative run_start rules. The
+    # profile is provided so a mod can carry state between runs without
+    # replacing storage.py or campaign_expansion.py.
+    globals()['run']('run_started', run=run, profile=profile, rng=rng)
 
 
 def duel_setup(run, lp, enemy_lp, hand0, hand1, rng=None):
@@ -1176,6 +1182,27 @@ def run_ended(run, profile, won):
         _code(rule, run, {'when': 'run_won' if won else 'run_lost', 'won': won, 'profile': profile})
     for name, n in (run.pop('mod_counts', None) or {}).items():
         profile['mod:' + name] = int(profile.get('mod:' + name, 0)) + int(n)
+    notify_run_ended(run, profile)
+
+
+def run_end_pending(run_state):
+    """A saved run can finish once per loop, after accepting any final reward."""
+    stage = run_state.get('stage')
+    if stage not in ('complete', 'gameover') or run_state.get('mod_ended_loop') == run_state.get('loop', 0):
+        return False
+    if stage == 'complete' and (run_state.get('reward_slots') or {}).get('pending'):
+        return False
+    return bool(enabled()) and any(
+        callable(getattr(module, 'on_run_ended', None)) for _, module in _hook_modules()
+    )
+
+
+def notify_run_ended(run_state, profile):
+    """Dispatch the trusted hook at the terminal boundary, before profile persistence."""
+    if run_end_pending(run_state):
+        won = run_state['stage'] == 'complete'
+        run_state['mod_ended_loop'] = run_state.get('loop', 0)
+        run('run_ended', run=run_state, profile=profile, won=won)
 
 
 def route_override(run, choices, boss):

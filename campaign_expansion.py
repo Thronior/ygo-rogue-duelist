@@ -366,9 +366,10 @@ def install(g):
   if easy:level=0
   level=challenge_levels.validate(index,level) if not (mode and mod_modes.fixed_level(mode,None) is not None) else mod_modes.fixed_level(mode,level)
   reload_tuning()
-  if index not in PLAYABLE_IDS or index not in storage.profile()['unlocked']:raise ValueError('This duelist is locked.')
+  profile=storage.profile()
+  if index not in PLAYABLE_IDS or index not in profile['unlocked']:raise ValueError('This duelist is locked.')
   import character_variants
-  char=character_variants.loadout(CHARACTERS,index,variant,storage.profile());signatures=[g.BY_NAME[n]['id'] for n in char['cards']]
+  char=character_variants.loadout(CHARACTERS,index,variant,profile);signatures=[g.BY_NAME[n]['id'] for n in char['cards']]
   pack_ids=char.get('starting_packs') if variant and char.get('starting_packs') else starting_packs(index,rng)
   # Ryou Bakura's Fortune's Favorite (user, 2026-11-18): 4 copies of one random character's draft pack, and a starting
   # archetype relic for an archetype in that pack (pack_archetype_relics).
@@ -414,7 +415,7 @@ def install(g):
   import mod_hooks
   # A mod mode's starting LP, coins, relics and cards, before mods' run_start rules (which may read {"mode": ...}).
   if mode:mod_modes.start(r,mode,g,lambda run,cid:sum(g.limit_identity(run['pool'][i])==g.limit_identity(cid) for i in run['selected'])<3,fixed=bool(char.get('copycat') or char.get('engine_deck')))
-  mod_hooks.run_started(r,rng)
+  mod_hooks.run_started(r,rng,profile)
   routes(r,rng)
   if char.get('copycat'):copy_deck(r,rng)
   if char.get('engine_deck'):engine_deck(r,rng)

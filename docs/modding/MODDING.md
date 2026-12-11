@@ -1262,7 +1262,12 @@ Maker's "Looks & sound" group has a page for each.
 - `code/main.js`: `export default function (api) {...}` runs once the title screen is up. `api` has `toast`,
   `dialog`, `go`, `command`, `render`, `state`, `content`, `screen`, `showText(text, seconds)`,
   `playSound(path)`, `asset(path)`, `on(event, fn)` and `mod` (this mod's id, name, version).
-- `code/python/hooks.py`: functions `on_content_loaded(content)` and `on_cards_installed(game)`.
+- `code/python/hooks.py`: functions `on_content_loaded(content)`, `on_cards_installed(game)`,
+  `on_profile_loaded(profile)`, `on_run_started(run, profile, rng)` and `on_run_ended(run, profile, won)`.
+  The run hooks execute after declarative rules. `on_run_ended` runs before the profile is written, once per loop on
+  defeat or after the final victory's rewards are accepted. It receives the outcome of the run in `won`.
+  This lets a trusted mod implement profile-backed progression or carry cards between runs without replacing the
+  campaign or storage modules.
 - `code/lua/*.lua`: rules loaded in every duel.
 - `relics/<key>.lua` and `relics/<key>.py`, `curses/<key>.lua`, `cards/scripts/c<id>.lua`: see Relics, Curses and
   Cards above.
