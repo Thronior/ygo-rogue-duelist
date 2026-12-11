@@ -95,7 +95,9 @@ FUSED_STOCK = {
     'toon_kingdom': 'toon_world',
     'final_message': 'destiny_hourglass',
     'ocean_dominion': 'ocean_relic',
-}  # Ocean Dominion (user, 2026-11-29): Umi cards weigh more, not said in its text
+    'oblivion_fusion_destruction': 'fusion_chamber',
+    'thousand_hand_rite': 'ritual_dagger',
+}  # Dec 9/11 fused relics follow the Nov 22 rule; Ocean Dominion (user, 2026-11-29): Umi cards weigh more, not said in its text
 FUSED_STOCK_BOOST, FUSED_STOCK_CAP = 4.0, 30.0
 
 

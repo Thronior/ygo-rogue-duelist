@@ -26,11 +26,15 @@ QUESTIONS = [key for key, _ in survey_report.QUESTIONS]
 MIN_PLACE = 3
 
 
+# Relics renamed after the survey (Dec 10, Deds' art): answers show under today's name so picture and translation resolve.
+RENAMED = {'Amber Fossil': 'Scales and Claws', "Underdog's Banner": "Underdog's Emblem"}
+
+
 def snapshot(text):
     rows = list(csv.DictReader(io.StringIO(text.lstrip('﻿'))))
     questions = {}
     for key in QUESTIONS:
-        counts = Counter(r[key] for r in rows if (r.get(key) or '').strip())
+        counts = Counter(RENAMED.get(r[key], r[key]) for r in rows if (r.get(key) or '').strip())
         questions[key] = {
             'answered': sum(counts.values()),
             'counts': sorted(counts.items(), key=lambda x: (-x[1], x[0])),

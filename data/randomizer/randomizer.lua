@@ -14464,7 +14464,7 @@ end
 R.Cost.remove_spell_counters_cost={check=function(e,tp,p)
 		return Duel.IsCanRemoveCounter(tp,1,0,COUNTER_SPELL,p.n or 10,REASON_COST)
 	end,
-	op=function(e,tp,p) Duel.RemoveCounter(tp,1,0,COUNTER_SPELL,p.n or 10,REASON_COST) end}
+	pay=function(e,tp,p) Duel.RemoveCounter(tp,1,0,COUNTER_SPELL,p.n or 10,REASON_COST) end}
 
 R.Act.spell_absorbing_life={cat=CATEGORY_POSITION+CATEGORY_RECOVER,
 	check=function(e,tp)

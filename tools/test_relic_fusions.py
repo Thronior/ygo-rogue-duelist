@@ -158,7 +158,7 @@ with tempfile.TemporaryDirectory(prefix='fusions-', dir=ROOT / 'temp') as tmp:
     assert run['fusion_events'][-1]['relic'] == 'masterwork_blade'
     # A relic in two sets (Demonic Sword) is still offered until both sets are fused, and the first set completed uses it up.
     assert shop_relic_eligible(run, 'sword'), "Tyrant's Throne still needs Demonic Sword"
-    assert not shop_relic_eligible(run, 'blade')
+    assert shop_relic_eligible(run, 'blade'), 'Banner of the Vanguard (Dec 9) still needs Blade'
     run['artifacts'] += ['cursed_solitary_tyrant', 'solo']
     rf.fuse(run)
     assert 'tyrants_throne' not in run['artifacts'], 'its Demonic Sword went into Masterwork Blade'

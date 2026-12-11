@@ -15,7 +15,7 @@ for key, core, extra in [
     ('jar', ['Pot of Greed', 'Morphing Jar', 'Avatar of The Pot'], ['Book of Moon', 'Graceful Charity']),
     ('exodia', ['Left Arm of the Forbidden One', 'Exodia Necross'], ['Pot of Greed']),
     ('darkmagician', ['Dark Magician', 'Sage\'s Stone', 'Dark Paladin', 'Dark Sage'], ['Mage Power']),
-    ('toon', ['Toon World', 'Toon Mermaid', 'Comic Hand'], ['Jinzo']),
+    ('toon', ['Toon World', 'Toon Mermaid', 'Comic Hand'], []),  # Toon cards only since Dec 10 (Nori): no Jinzo extra
     ('gravekeeper', ["Gravekeeper's Spy", 'Necrovalley'], ['D.D. Warrior Lady']),
     ('guardian', ['Guardian Grarl', 'Gravity Axe - Grarl'], ['Celtic Guardian', 'Shine Palace']),
 ]:

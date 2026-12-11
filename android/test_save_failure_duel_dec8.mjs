@@ -68,6 +68,7 @@ function duel() {
       }
     },
     modSave: { active: () => false },
+    storageWatch: { check() {} },
     storeWithRoom() {},
     localStorage: {},
     noteLocalSave() {},

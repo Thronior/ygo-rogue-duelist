@@ -33591,7 +33591,7 @@ button.fusion-hint:focus-visible b {
 }
 .t-match.current {
   border-color: #bcdff6;
-  animation: t-pulse 1.6s ease-in-out infinite;
+  animation: t-pulse 1.6s steps(16) infinite;
 }
 @keyframes t-pulse {
   50% {
@@ -33747,12 +33747,14 @@ button.t-face:hover {
   padding: 10px;
   background: #000a;
 }
+/* Discord/flag Dec 11: max-height:100% of the picker's auto-sized grid row never held the box, so on phones it grew past the screen and the duelist grid could not scroll. */
 .t-picker-box {
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: min(900px, 100%);
-  max-height: 100%;
+  max-height: calc(100vh - 20px);
+  max-height: calc(100dvh - 20px);
   box-sizing: border-box;
   padding: 10px;
   border: 1px solid #2e4f5b;

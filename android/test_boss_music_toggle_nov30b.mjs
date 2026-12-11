@@ -38,13 +38,14 @@ assert.equal(effectOn('summonMusic'), true, 'on by default');
 
 // 2. mobile.js's own summonTrack / activeSummonMusic, run against a stub engine and a track() spy.
 const mobile = read('android/web/mobile.js');
-const summonCode = functionSource(mobile, 'summonTrack') + '\n' + declarationSource(mobile, 'activeSummonMusic');
+// activeSummonMusic is a function since the 50K-survey fix (the theme ends once its monster leaves the field).
+const summonCode = functionSource(mobile, 'summonTrack') + '\n' + functionSource(mobile, 'activeSummonMusic');
 const make = new Function(
   'effectOn',
   'summonMusic',
   'getEngine',
   'track',
-  `let engine;${summonCode}\nreturn {summonTrack,activeSummonMusic,setEngine:e=>{engine=e}};`
+  `let engine,snapshot;${summonCode}\nreturn {summonTrack,activeSummonMusic,setEngine:e=>{engine=e},setSnapshot:s=>{snapshot=s}};`
 );
 const played = [],
   summonMusic = new WeakMap(),
@@ -91,7 +92,10 @@ assert.ok(
   'Tag duels'
 );
 assert.equal((mobile.match(/summonMusic\.get\(/g) || []).length, 1, 'only activeSummonMusic reads it');
-assert.ok(hasCode(mobile, 'music: summonTrack,'), 'the cut-in uses summonTrack');
+assert.ok(
+  hasCode(mobile, 'music: summonTrack,') || hasCode(mobile, 'music: name => summonTrack(name, code),'),
+  'the cut-in uses summonTrack'
+);
 assert.ok(hasCode(read('android/web/legendary-summon.js'), "music(theme.hearts ? 'summon-cute' : 'summon-epic')"));
 // Boss duel themes are untouched by this option.
 assert.doesNotMatch(read('android/web/music-config.js'), /summonMusic|effectOn/);

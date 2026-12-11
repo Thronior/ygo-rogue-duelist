@@ -556,7 +556,9 @@ import { shuffleCPUMainDecks } from './cpu-deck-model.js';
 import { relicImage, relicArtwork, activeTagCharacters } from './ui-art.js';
 import { relicCard, relicLedger, permanentCurseEntries, fusionHint, setFusionState } from './relic-inspect.js';
 import { usableRelicsCached } from './relic-usable.js';
-import { deckKindsMarkup, extraDeckMarkup, deckTraitsMarkup } from './deck-counts.js';
+import { deckKindsMarkup, extraDeckMarkup, deckTraitsMarkup, useDeckTraits } from './deck-counts.js';
+// 50K survey, Dec 10: the Tag and Draft deck editors read the same "Deck Attribute and Type Counts" toggle.
+useDeckTraits(() => !!state?.settings?.deckTraitCounts);
 import { markAllMarkup, handleMarkAllClick, closeMarkAllMenus } from './mark-all.js';
 import { levelText, levelBadge, relicFreeText } from './challenge-level.js';
 
@@ -1579,6 +1581,8 @@ async function cheatAct(raw) {
   try {
     const act = adminAction(raw),
       tag = !!(snapshot?.tag || tagUI?.session);
+    // No cheats in Quick Match rooms (user, 2026-12-10); the C button is hidden there too (cheatVisible).
+    if (tag && tagUI?.quickRoom) throw Error('Cheat mode is off in Quick Match rooms.');
     if (tag) {
       const result = await tagUI.session.admin(act);
       if (result && !result.ok) throw Error(result.error || 'Not applied.');
@@ -1601,8 +1605,6 @@ function cheatRunValue(field) {
     run = tag ? tagUI?.view?.run : state.run;
   return Number(run?.[field]) || 0;
 }
-// No cheats in Quick Match rooms (user, 2026-12-10); the C button is hidden there too (cheatVisible).
-if (tag && tagUI?.quickRoom) throw Error('Cheat mode is off in Quick Match rooms.');
 modal.addEventListener('close', () => modal.classList.remove('cheat-modal'));
 // The standard page frame of non-duel screens: header with title and tools, body, written to #app.
 function shell(title, body, tools = '', cls = '') {
@@ -7769,9 +7771,14 @@ function fieldSelectionControls(m) {
 }
 
 let partnerHidden = false;
+// The snapshot the board was last drawn from. When it is already the one the cues lead to (a duel's opening, a Tag/Draft
+// update drawn before its cues, a redraw during them), the hand rows already show the result and patchHand leaves them
+// alone (Discord Dec 11: blank cards at the end of the hand at the start of a duel, the opponent's hand count off).
+let handsDrawnFrom = null;
 // Draws (or updates in place) the whole duel board from `snapshot`: both fields, hands, piles, LP, phases, prompt. Hot path: called after every engine message.
 function renderDuel() {
   if (!snapshot) return;
+  if (!partnerHidden) handsDrawnFrom = snapshot;
   if (screen === 'duel' && engine && summonMusic.has(engine) && !activeSummonMusic()) track(screenMusic());
   if (sandbox?.tag) {
     syncFreeTag();
@@ -8961,6 +8968,7 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
 // turn they jumped at the end. Each draw or move now takes the card out of or adds it to its hand row as it lands. The
 // rows list the hand in sequence order, as the engine numbers it, and renderDuel() redraws them properly afterwards.
 function patchHand(cue) {
+  if (handsDrawnFrom === snapshot) return;
   const row = p => document.querySelector(p.controller === 0 ? '.hand' : '.enemy-hand');
   if (cue.from?.location === L.HAND && Number.isInteger(cue.from.sequence))
     row(cue.from)?.children[cue.from.sequence]?.remove();

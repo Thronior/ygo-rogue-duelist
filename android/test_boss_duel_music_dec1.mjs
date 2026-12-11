@@ -18,8 +18,13 @@ assert.match(
   mobile,
   new RegExp(
     looseCode(
-      "const bossDuel=((run?.round??0)+1)%3===0;if(!bossDuel||!effectOn('bossMusic')){if(has(yours))return yours;if(has(mine))return mine}if(bossDuel&&!effectOn('bossMusic'))return 'duel';return"
-    ).source + /\s*\(?\s*(?:modDuelMusic\([^)]*\)\s*\|\|\s*)?duelTheme\(opponent\?\.name\)\s*\)?\s*[;,]?\s*\}/.source
+      "const bossDuel=((run?.round??0)+1)%3===0;if(!bossDuel||!effectOn('bossMusic')){if(has(yours))return yours;if(has(mine))return mine}if(bossDuel&&!effectOn('bossMusic'))return 'duel';"
+    ).source +
+      '\\s*(?:' +
+      looseCode("if(!bossDuel&&screenPicks('duel'))return 'duel';").source +
+      '\\s*)?' +
+      looseCode('return').source +
+      /\s*\(?\s*(?:modDuelMusic\([^)]*\)\s*\|\|\s*)?duelTheme\(opponent\?\.name\)\s*\)?\s*[;,]?\s*\}/.source
   )
 );
 // The logic, replayed: on -> boss theme on boss rounds; off -> chosen music, else 'duel'.

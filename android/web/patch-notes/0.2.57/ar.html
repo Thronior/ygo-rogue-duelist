@@ -1,0 +1,149 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_57,.patch-notes-sheet.pn0_2_57 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_57{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_57 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_57 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_57 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_57 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_57 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_57 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_57 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big .pn0_2_57-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big>*{position:relative}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big p.pn0_2_57-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way img,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-relics .pn0_2_57-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-packs .pn0_2_57-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mark.pn0_2_57-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mark.pn0_2_57-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_57 h1,.patch-notes-sheet.pn0_2_57 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_57 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_57 b{color:#fff}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way img,.patch-notes-sheet.pn0_2_57 .pn0_2_57-way .pn0_2_57-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-row2 .pn0_2_57-big{margin:0}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-note{font-size:16px;color:#b9c8cc;margin:12px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-two .pn0_2_57-bul{margin:0}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fused{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr{background:#ffffff0d;border-radius:12px;padding:10px;display:grid;grid-template-columns:74px 1fr;gap:4px 12px;align-items:start}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr img{grid-row:span 2;width:74px;height:74px;object-fit:cover;border-radius:10px;box-shadow:0 6px 14px #000b}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr b{font:400 23px/1 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-top:2px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-fr span{font-size:14.5px;line-height:1.32;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-watch{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-watch div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-watch div b{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm em{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm h3{color:#c9f7dc}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm .pn0_2_57-bul li{background:#6fe3a014;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_57 .pn0_2_57-mm .pn0_2_57-url{color:#7ee8a8}</style><div class="patch-notes-sheet pn0_2_57" dir="rtl"><div class="pn0_2_57-kick">يو-جي-أو! روغ ديوليست</div><h1>تحديث 0.2.57</h1>
+
+<section class="pn0_2_57-big"><em>شاهد مبارزة وحدة المعالجة المركزية</em><h3>شاهد مبارزة وحدة المعالجة المركزية بحلة جديدة</h3>
+<p class="pn0_2_57-lead">متاح الآن للجميع منذ البداية، دون الحاجة إلى فتحه.</p>
+<div class="pn0_2_57-watch">
+<div><b>شاشة مبارزة حقيقية</b>مبارزات الحاسوب وإعادات سجل الجولات تُعرض بنفس رسوم مبارزاتك: البطاقات تتحرك وتنقلب وتهاجم وتتسلسل.</div>
+<div><b>البطولات</b>جداول من 4 أو 8 أو 16 أو 32 مبارزًا من الحاسوب، مع مقدمة VS قبل كل مبارزة ورسوم فوز وشاشة للبطل.</div>
+<div><b>شريط التشغيل</b>إيقاف مؤقت، خطوة، خطوة للخلف، سرعة 2x وأسرع، كشف الأيدي، السجل وأزرار إعادة البدء / المواجهة القديمة.</div>
+<div><b>خروج سريع</b>زر الخروج أصبح علامة × أعلى اليمين، هنا وفي المبارزات الحرة.</div>
+</div></section>
+
+<section class="pn0_2_57-big"><em>الآثار</em><h3>8 آثار مدمجة جديدة</h3>
+<div class="pn0_2_57-fused"><div class="pn0_2_57-fr"><img src="assets/relics/78783370.jpg" alt=""><b>ساعة يوم القيامة</b><span>يُلحق ضررًا بخصمك في كل Standby Phase له، ويزداد مع كل إصابة، ويوقف أول ضرر تأثير تتلقاه في كل دور.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/62279055.jpg" alt=""><b>درع القصاص</b><span>ضرر التأثيرات الذي تتلقاه ينقص 400 ويصيب خصمك بدلًا منك؛ ضرر المعارك عليك يُنصَّف؛ وعملات عندما تخسر نقاط الحياة.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/33950246.jpg" alt=""><b>الحرس الملكي</b><span>لا يمكن أخذ وحوشك. يُبطَل أول تفعيل قابل للإبطال لخصمك وتُقفل تلك البطاقة طوال المبارزة. يرفع لعنتين.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/35563539.jpg" alt=""><b>مرآة المقلِّد</b><span>اختر أحد آثارك لنسخه قبل كل مبارزة. مرة في كل دور، انسخ وحشًا يستدعيه خصمك.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/53046408.jpg" alt=""><b>كمين السحر</b><span>يمكنك استخدام السحر المُعدّ في دور خصمك، حتى في الدور الذي أعددته فيه، وتعود واحدة إلى يدك كل دور.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/23401839.jpg" alt=""><b>طقس الألف يد</b><span>تنتظر وحوش الطقوس في الـExtra Deck، ويُستدعى واحد منها في البداية، وتستدعي سحر الطقوس البقية. اسحب 2 لكل استدعاء طقوس.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/83555666.jpg" alt=""><b>الموت المفاجئ</b><span>يبدأ اللاعبان كل مبارزة بـ2,000 نقطة حياة بالضبط. يدفع الفوز <b class=gold style='font:inherit;color:#efca79'>ثلاثة أضعاف العملات</b>، أو <b class=gold style='font:inherit;color:#efca79'>x6</b> حتى الدور 6.</span></div><div class="pn0_2_57-fr"><img src="assets/relics/59750328.jpg" alt=""><b>رسم القدر</b><span>تحتوي يدك الافتتاحية على بطاقتين إضافيتين، ومرة في كل مبارزة يمكنك أخذ أي بطاقة من مجموعتك بدل السحب.</span></div></div>
+<ul class="pn0_2_57-bul">
+<li>رسوم جديدة من <b>Deds</b> لـ49 أثرًا. أصبح اسم أحفورة الكهرمان <b>حراشف ومخالب</b> وأصبح اسم راية المستضعف <b>شعار المستضعف</b>. شكرًا يا Deds!</li>
+</ul></section>
+
+<section class="pn0_2_57-big pn0_2_57-mm"><em>التعديلات</em><h3>Mod Maker والتعديلات</h3>
+<div class="pn0_2_57-two">
+<ul class="pn0_2_57-bul">
+<li><b>تعديل المتجر</b>: بِع عناصر جديدة (نقاط حياة، عملات، بطاقات، آثار، إعادة سحب)، وغيّر الأسعار وشكل البائع وعباراته.</li>
+<li><b>15 ندرة للحزم</b>، من Super Rare إلى Starlight Rare. تحدد كل ندرة عدد مرات ظهور البطاقة وطريقة لمعانها.</li>
+<li>أصبحت <b>فرصة المتجر</b> نسبة المتاجر التي تعرض الحزمة: 1 تعني كل متجر.</li>
+<li><b>EDOPro</b>: استورد بطاقات وعدة مجموعات .ydk دفعة واحدة، وصدّر إلى EDOPro، وتحتفظ البطاقات المستوردة بتأثيراتها.</li>
+<li><b>حزم البداية</b> و<b>مجموعات البداية</b> لكل مبارز. أخفِ مبارزين أو انزع تجهيزاتهم الإضافية.</li>
+<li>اختر المبارزين والحزم من <b>شبكات الصور</b>، وضع بطاقة في عدة حزم دفعة واحدة.</li>
+</ul>
+<ul class="pn0_2_57-bul">
+<li><b>مبارزات الاختبار</b>: جهّز ساحة كاملة، واختر كل مجموعة، والعب الجانبين بنفسك، مع وحوش الدمج في الـExtra Deck.</li>
+<li>البطاقات المخصصة: <b>مواد الدمج</b>، <b>سحر الطقوس</b>، إطار <b>الرمز</b>، وتغيير <b>الرسم فقط</b> لبطاقة من اللعبة.</li>
+<li>كتل آثار لـ<b>الأنماط</b> والاستدعاءات العادية والبحث المختار.</li>
+<li><b>السلسلة أحيانًا</b>: اختر متى تسأل كل بطاقة مخصصة. البطاقات بلا اختيار تسأل كلما استطاعت الرد على استدعاء أو هجوم أو تأثير.</li>
+<li>أضف عدة مقاطع <b>موسيقى</b> دفعة واحدة، واختر المقاطع لكل شاشة في الإعدادات.</li>
+<li>يختار اللاعبون <b>مجلد التعديلات</b> والحفظ الذي يعمل عليه كل تعديل. اللعب عبر الإنترنت مع التعديلات يعمل مجددًا.</li>
+</ul>
+</div>
+<div class="pn0_2_57-url">mod-maker.ygo-rogue.pages.dev</div></section>
+<div style="height:18px"></div>
+
+<div class="pn0_2_57-row2">
+<section class="pn0_2_57-big"><em>عبر الإنترنت</em><h3>مباراة سريعة</h3>
+<ul class="pn0_2_57-bul">
+<li>زر <b>مباراة سريعة</b> بجوار يستضيف وينضم في <b>الزوجي</b> و<b>الاختيار</b> (1 ضد 1 و2 ضد 2) و<b>الجامع الأعظم</b> يجد لك شريكًا أو خصمًا.</li>
+<li>الغرف التي لا يتصل بها أحد تختفي من القائمة، وغرف الجامع الأعظم تظهر مجددًا.</li>
+<li><b>الزوجي</b>: نفي أثر من المتجر المشترك أصبح طلبًا يقبله زميلك أو يرفضه.</li>
+</ul></section>
+
+<section class="pn0_2_57-big"><em>وحدة التحكم</em><h3>لعب أفضل بوحدة التحكم</h3>
+<ul class="pn0_2_57-bul">
+<li><b>B</b> يغلق النوافذ، و<b>RB/LB</b> تبدّل التبويبات، و<b>LT/RT</b> تقلب الصفحات.</li>
+<li>القوائم المنسدلة تفتح كقائمة، وأزرار الاتجاه تتحرك في خطوط أكثر استقامة.</li>
+<li>مؤشر كبير متوهج يبيّن مكانك.</li>
+</ul></section>
+</div>
+
+<section class="pn0_2_57-cols">
+<div><h2>التغييرات</h2><ul class="pn0_2_57-small">
+<li><span>💰</span><span>لم تعد مكافآت الآثار محدودة: إنجازات المبارزة وحدها تتوقف عند <b class=gold>400</b> لكل مبارزة. <b>المقياس الذهبي</b> و<b>القبر الذهبي</b> و<b>كم البطاقة الذهبية</b> فقدت حدودها.</span></li>
+<li><span>🌋</span><span>أصبح صنع <b>حصن غايا</b> أصعب. وحوش وضع الهجوم فقط مجبرة على الهجوم، ومرة في كل دور يمكنه قلب وحش في وضع الدفاع إلى وضع الهجوم.</span></li>
+<li><span>🔍</span><span>أصبح سعر <b>عدسة المنقب</b> <b class=gold>60</b> عملة بدل 80.</span></li>
+<li><span>🧠</span><span>يلعب الحاسوب مع مراعاة الهجمات الإجبارية بدل الاصطدام بجدارك.</span></li>
+<li><span>📜</span><span>عندما يتيح لك تأثير الاختيار، يعرض كل خيار نص بطاقته.</span></li>
+<li><span>🔤</span><span>تستخدم البطاقات العشوائية والمترجمة خطوط بطاقات حقيقية.</span></li>
+<li><span>🟡</span><span><b>أوجاماجيك</b> المضخمة تستدعي رموز أوجاما الثلاثة مرة واحدة في بداية المبارزة.</span></li>
+<li><span>🔮</span><span>يحصل التجهيز الأول لباكورا على حزمة شخصية عشوائية في أول متجر من كل جولة.</span></li>
+<li><span>🛒</span><span>أصبحت فئات المتجر باسم "<b>بطاقات X</b>" (مثل بطاقات Toon)، ويستخدمها متجر مُعشِّي المقلّد.</span></li>
+<li><span>🔎</span><span>البحث عن البطاقات يرشّح حسب نوع البطاقة ويعرض كل أنواع الوحوش. تتحدّث الأيدي عند وصول البطاقات.</span></li>
+<li><span>🔥</span><span>الضربة القاضية التي ينجو منها خصمك (ريشة العنقاء) لم تعد تُحسب PERFECT أو ضربة مفرطة.</span></li>
+</ul></div>
+<div><h2>الإصلاحات</h2><ul class="pn0_2_57-small">
+<li><span>🍎</span><span><b>آيفون</b>: لم تعد المبارزات تفشل بخطأ في نواة EDOPro.</span></li>
+<li><span>💾</span><span>إذا مسح المتصفح تخزين اللعبة أثناء اللعب (آيباد)، تُكتب إعداداتك ورمز السحابة وحفظك من جديد.</span></li>
+<li><span>🃏</span><span><b>المثول أمام البلاط</b> يتيح لـقائد الفرسان تجاوز القرابين قبل استدعائك العادي أو بعده، ومع راية الطليعة أيضًا.</span></li>
+<li><span>⚖️</span><span>عدوانية الأمازون تسأل قبل قربانها؛ البلاط السماوي لم يعد يدخل في حلقة مع عكس التأثير؛ إعادة سحب حصيلة الدم تعرض سعرها؛ والساعة المشؤومة تعدّ كل مبارزة في الاختيار.</span></li>
+<li><span>🤖</span><span>الحاسوب: لم يعد يتجمد عند هجوم إجباري لـالنمر المحارب، وأذكى مع خادم الجزع الشرير وصياد القنص والتحول والإبدال الإجباري وإعصار الفضاء الغامض والوحوش المُعدّة.</span></li>
+<li><span>🪟</span><span>لم تعد النوافذ تُغلق عندما ينتهي السحب خارجها أو بعد أن تكتب نصًا.</span></li>
+<li><span>📱</span><span>الضغط المطوّل على عنصر في المتجر يعرض معلوماته على كل الهواتف. وبوحدة التحكم تفتح آثار تعزيز المتجر مجددًا.</span></li>
+<li><span>🎰</span><span><b>الرهان الظل</b>: لا مزيد من الطاولات العالقة عند "خلط المجموعات…" أو مبارزة القدر فارغة.</span></li>
+</ul></div>
+</section></div>

@@ -20,6 +20,12 @@ globalThis.MutationObserver = class {
   }
 };
 globalThis.NodeFilter = { SHOW_TEXT: 4 };
+globalThis.Audio ??= class {
+  play() {
+    return Promise.resolve();
+  }
+  pause() {}
+};
 globalThis.document = {
   hidden: false,
   addEventListener() {},

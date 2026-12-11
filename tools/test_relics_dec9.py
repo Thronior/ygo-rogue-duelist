@@ -57,7 +57,10 @@ def card(art):
 
 mine = {k: str(web['artifactInfo'][k]['art']) for k in [*RELICS, *NEW]}
 for key, art in mine.items():
-    assert (ROOT / 'android/web/assets/relics' / (art + '.jpg')).is_file(), (key, art)
+    assert (ROOT / 'android/web/assets/relics' / (art if art.endswith('.png') else art + '.jpg')).is_file(), (
+        key,
+        art,
+    )  # Deds' cutouts (Dec 10) are .png
 assert len(set(mine.values())) == len(mine), 'each new relic has its own art'
 others = {card(v['art']): k for k, v in web['artifactInfo'].items() if k not in mine}
 clash = {k: others[a] for k, a in mine.items() if a in others}

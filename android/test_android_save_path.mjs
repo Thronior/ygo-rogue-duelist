@@ -41,6 +41,7 @@ function sandbox({ native } = {}) {
     // What persist has called since (mods, upload guard, local save time; storeWithRoom since 2026-12-08, here without a
     // kept replaced save, so a refused write still throws).
     modSave: { active: () => false },
+    storageWatch: { check() {} },
     uploadAllowed: () => true,
     noteLocalSave() {},
     storeWithRoom: (storage, key, text) => storage.setItem(key, text),
