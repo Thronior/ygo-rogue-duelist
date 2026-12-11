@@ -44,6 +44,8 @@ export function diceJarOdds(ownLp,theirLp){const chance=lp=>DICE_JAR_HITS.reduce
 // Summon trigger, so it can attack face-up and be Flip Summoned again next turn.
 // flag Dec 7 (6098d30483): cards with no effect but burning the opponent (see activation).
 const BURN_ONLY=new Set(['Stealth Bird','Cannon Soldier','Catapult Turtle','Bowganian','Ookazi','Hinotama','Tremendous Fire','Just Desserts','Wave-Motion Cannon','Secret Barrel','Sparks','Solar Flare Dragon','Mine Golem']);
+// flag Dec 11 (556a5b17): Field Spells whose whole value is the ATK/DEF change fieldSpellBonus prices (fieldSwapLoses).
+const STAT_FIELDS=new Set(['Yami','Mountain','Forest','Umi','Wasteland','Sogen','Luminous Spark','Mystic Plasma Zone','Rising Air Current','Molten Destruction','Umiiruka','Gaia Power','Jurassic World']);
 export const FLIP_LOOPERS=['Des Lacooda','Golem Sentry','Medusa Worm','Swarm of Scarabs','Swarm of Locusts'];
 export function smartContext(e,p,L,prompt=null){
  const replayRule=key=>e.cpuTrialRules?e.cpuTrialRules.includes(key):acceptedReplayRules.has(key);
@@ -2929,6 +2931,9 @@ export function smartContext(e,p,L,prompt=null){
   // Sergei Ivanoff deck review (Xaddgx's list), 2026-12-08: only DARK monsters already face-up counted, so with the attacker
   // still in hand it was refused 583 of 629 times in 60 duels and Terraforming fetched it for nothing. A DARK monster we can
   // Normal Summon now counts too (duel.js lays the Field Spell before the summon it boosts).
+  // flag Dec 11 (556a5b17): a stat Field Spell that would replace a face-up one (ours always, theirs under Master Rule 1/2)
+  // and leave our face-up monsters worse off against theirs is not played (Wasteland over our own Gaia Power).
+  if((d.type&0x80000)&&fieldSwapLoses(c))return -1;
   if(n==='Mystic Plasma Zone'){
    // Only when our strongest such summon is DARK: an EARTH Goblin Attack Force was summoned after it and the Zone only lifted
    // their Archfiends and Dark Necrofear (same review, sim games 21 and 53).
@@ -3758,11 +3763,21 @@ export function smartContext(e,p,L,prompt=null){
   return 0;
  }
  // Face-up Field Spells, as the card scripts apply them; only positive bonuses are amplified.
- function fieldSpellBonus(c,stat){
+ // flag Dec 11 (556a5b17): activating Field Spell c replaces the face-up one(s). Wasteland replaced the CPU's own Gaia Power:
+ // its Giant Soldier of Stone fell from 1800 to 1500 ATK and its forced attack (Barbarian's Rage) then lost. True when c is a
+ // stat Field Spell and the swap leaves our face-up monsters (their current position's stat) worse off against theirs.
+ function fieldSwapLoses(c){
+  if(!STAT_FIELDS.has(name(c)))return false;
+  const replaced=[...back,...theirBack].filter(x=>face(x)&&!x.is_disabled&&(data(x).type&0x80000)&&!same(x,c));if(!replaced.length)return false;
+  const side=(list,fields)=>list.filter(face).reduce((v,x)=>v+fieldSpellBonus(x,x.position&1?'attack':'defense',fields),0),swing=fields=>side(own,fields)-side(enemy,fields);
+  return swing([{...c,controller:p}])<swing(replaced);
+ }
+ // fields: the Field Spells to count (default: the face-up ones); a list of one prices a single Field Spell (flag Dec 11).
+ function fieldSpellBonus(c,stat,fields=null){
   const races={'Yami':[['Fiend','Spellcaster'],['Fairy']],'Mountain':[['Dragon','Winged Beast','Thunder'],[]],'Forest':[['Insect','Beast','Plant','Beast-Warrior'],[]],'Umi':[['Aqua','Fish','Sea Serpent','Thunder'],['Machine','Pyro']],'Wasteland':[['Dinosaur','Zombie','Rock'],[]],'Sogen':[['Warrior','Beast-Warrior'],[]]};
   const attributes={'Luminous Spark':'LIGHT','Mystic Plasma Zone':'DARK','Rising Air Current':'WIND','Molten Destruction':'FIRE','Umiiruka':'WATER','Gaia Power':'EARTH'};
   const future=fieldAttributes(c,p);let total=0;
-  for(const f of [...back,...theirBack].filter(x=>face(x)&&!x.is_disabled&&(data(x).type&0x80000))){
+  for(const f of fields||[...back,...theirBack].filter(x=>face(x)&&!x.is_disabled&&(data(x).type&0x80000))){
    const n=name(f),r=races[n];let bonus=r?(r[0].includes(race(c))?200:r[1].includes(race(c))?-200:0):0;
    if(n==='A Legendary Ocean'&&future.has('WATER'))bonus+=200;
    if(n==='Necrovalley'&&setMatch(c,0x2e))bonus+=500;
