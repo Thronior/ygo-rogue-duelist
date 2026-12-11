@@ -5,7 +5,6 @@
 // first one added to the game (v0.2.36). Fragments are already in the player's language, so i18n.js skips them.
 import {currentLanguage} from './i18n.js';
 import {replayVersion} from './replay-version.js';
-import {surveyBanner} from './survey.js';
 import {surveyBanner50k,maybeShowSurvey50k,queueSurvey50k} from './survey-50k.js';
 const SEEN_KEY='ygo-patch-notes-seen';
 // The sheets are laid out 1400 px wide, like the image; the window zooms them to fit.
@@ -37,16 +36,14 @@ function fit(box){
 
 // Opens the window with the given entries (newest first). `dialog(title, html)` is mobile.js's window.
 // `onClosed` runs when the player closes this window, not when another window replaces it.
-async function show(dialog,entries,title,onClosed=null,{survey=false}={}){
+async function show(dialog,entries,title,onClosed=null){
  const parts=(await Promise.all(entries.map(sheet))).filter(Boolean);
  const notes=html=>`<div class="patch-notes" data-no-i18n>${html}</div>`;
- // The 10K survey results card (survey.js) only lives in the bell window now, right under the newest update's notes
- // (user, 2026-11-29: no more popup on the main menu).
  // The 50K survey card (survey-50k.js) sits at the very top, above the newest notes, until it is sent (user,
  // 2026-12-10: "put the survey at the top of the patchnotes thing, not under the latest patchnotes image"); it is
  // translated, so Arabic gets it too.
- const top=surveyBanner50k(),results=survey?surveyBanner():'';
- dialog(title,parts.length?top+notes(parts[0])+results+(parts.length>1?notes(parts.slice(1).join('')):''):top+results+'<p class="muted patch-notes">No patch notes yet. They start with the next update.</p>');
+ const top=surveyBanner50k();
+ dialog(title,parts.length?top+notes(parts[0])+(parts.length>1?notes(parts.slice(1).join('')):''):top+'<p class="muted patch-notes">No patch notes yet. They start with the next update.</p>');
  const first=document.querySelector('#modal .patch-notes, dialog[open] .patch-notes');if(!first)return;
  const win=first.closest?.('dialog'),scope=win||document,boxes=typeof scope.querySelectorAll==='function'?[...scope.querySelectorAll('.patch-notes')]:[first];
  win?.classList.add('patch-notes-modal');
@@ -56,11 +53,11 @@ async function show(dialog,entries,title,onClosed=null,{survey=false}={}){
 
 export async function openPatchNotes(dialog){
  const {versions}=await loadIndex();
- // The Arabic edition translates the sheets it has; older sheets stay English upstream, and the
- // survey card is English-only, so Arabic shows just the translated release notes.
+ // The Arabic edition translates the sheets it has; older sheets stay English upstream, so Arabic shows just the
+ // translated release notes.
  const arabic=currentLanguage()==='ar';
  const entries=arabic?versions.filter(v=>v.languages?.includes('ar')):[];
- await show(dialog,entries.length?entries:versions,'Patch notes',null,{survey:!arabic});
+ await show(dialog,entries.length?entries:versions,'Patch notes',null);
 }
 
 // On the main menu, when this version has notes and nothing else is open. It counts as seen only once the player
