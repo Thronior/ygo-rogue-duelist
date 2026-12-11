@@ -11,7 +11,10 @@ html,body{overscroll-behavior:none}
 .web-update-ready{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(46px + 1.2em);z-index:25;border:1px solid #ffe3a6;background:#d8bd76;color:#102936;border-radius:12px;font-size:clamp(11px,1.4vw,15px);font-weight:700;padding:8px 14px;max-width:30vw;box-shadow:0 4px 14px #0008}
 /* Landscape: Download the app takes the top-right corner, so the language flag sits under it (and under Update ready).
    Portrait moves the download button into the page flow (mobile.css), leaving the flag in the corner. */
-@media(orientation:landscape){.title:has(>.web-install-menu)>.language-button{top:calc(max(12px,env(safe-area-inset-top)) + 50px)}.title:has(>.web-update-ready)>.language-button{top:calc(max(12px,env(safe-area-inset-top)) + 98px)}}
+/* The desktop apps are the app: no "Download the app" there (itch.io Dec 11; pwa.js sets data-desktop-app). It stays in
+   the page, hidden, so the update button's placement code still finds it. */
+:root[data-desktop-app] .title>.web-install-menu{display:none}
+@media(orientation:landscape){:root:not([data-desktop-app]) .title:has(>.web-install-menu)>.language-button{top:calc(max(12px,env(safe-area-inset-top)) + 50px)}.title:has(>.web-update-ready)>.language-button{top:calc(max(12px,env(safe-area-inset-top)) + 98px)}}
 
 /* Brave inside the itch.io frame: save warning (pwa.js). */
 #web-brave-warning{max-width:min(480px,92vw);max-height:88dvh;overflow:auto;color:#e5f4f4;background:#102936;border:1px solid #d8bd76;border-radius:16px;padding:22px}#web-brave-warning::backdrop{background:#000b}#web-brave-warning p{line-height:1.5;margin:12px 0}#web-brave-warning .web-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#web-brave-warning .web-android-download{display:inline-block;background:#14323d;color:#ffe3a6;border:1px solid #d8bd76;border-radius:8px;padding:10px 14px;text-decoration:none}
