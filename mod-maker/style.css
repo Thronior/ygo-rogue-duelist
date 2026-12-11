@@ -370,3 +370,27 @@ fieldset.list{grid-template-columns:minmax(0,1fr)}button.add{max-width:100%;whit
 details.folder{border-left:2px solid var(--line);margin:4px 0 4px 2px;padding-left:6px}details.folder>summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:#bcdff6;font-size:13px;padding:3px 0;list-style:none}
 details.folder>summary::-webkit-details-marker{display:none}details.folder>summary .count{margin-left:auto;opacity:.75}details.folder>summary .icon-button{padding:0 4px;min-height:0}
 details.folder>summary .folder-name input{font:inherit;padding:1px 4px;width:12em}details.folder:not([open])>summary{opacity:.8}.folder-rows{display:grid;gap:4px}.folder-add{justify-self:start;font-size:12px}
+/* What each feature does (explain.js, help.js): small and out of the way. */
+.help-q{display:inline-grid;place-items:center;width:17px;height:17px;min-height:0;padding:0;margin-left:5px;border-radius:50%;font-size:11px;font-weight:700;line-height:1;vertical-align:1px;background:transparent;border:1px solid var(--line);color:var(--muted)}
+.help-q:hover,.help-q[aria-expanded=true]{color:var(--accent);border-color:var(--accent2);background:#13303d}
+.help-q.help-wide{width:auto;padding:0 7px;border-radius:9px;font-weight:600}
+.help-text{display:block;max-width:70ch}.when-note{display:block;margin-top:2px}
+.item-sum{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px;font-weight:400;margin-left:8px}
+.term{all:unset;cursor:help;border-bottom:1px dotted var(--accent2)}.term:hover,.term:focus-visible{color:var(--accent)}
+h2 .guide-btn{margin-left:auto;font-size:12px;font-weight:500;padding:3px 10px;border-radius:14px;background:#13303d;display:inline-flex;gap:5px;align-items:center}h2 .guide-btn .icon{width:15px;height:15px;color:var(--accent2)}
+.field.found{animation:flash 1.6s;border-radius:8px}
+dialog.guide{margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(560px,100vw);padding:0;border:0;border-left:1px solid var(--line);background:var(--panel);color:var(--text);display:flex;flex-direction:column}
+dialog.guide:not([open]){display:none}dialog.guide::backdrop{background:#0008}
+.guide-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.guide-head select{flex:1;min-width:0}.guide-head .icon{color:var(--accent2)}
+.guide-body{overflow:auto;padding:4px 18px 30px;font-size:14px}.guide-body h4{color:var(--accent);margin:16px 0 4px}
+.guide-body pre{background:#0a151c;border:1px solid var(--line);border-radius:7px;padding:8px;overflow:auto;font-size:12px}.guide-body code{font-size:12.5px;color:var(--accent)}
+.guide-body ul{padding-left:20px;margin:6px 0}.guide-body li{margin:3px 0}.guide-body a{color:var(--accent)}
+.guide-body dt{font-weight:700;color:var(--accent);margin-top:10px}.guide-body dd{margin:2px 0 0}.flash-term{animation:flash 1.6s;border-radius:4px}
+dialog.texts-preview{max-width:min(460px,94vw);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px}
+dialog.texts-preview h3{margin:0 0 10px;font-size:16px}dialog.texts-preview p{margin:4px 0 12px}
+.tp-screen{position:relative;height:74px;border-radius:8px;background:linear-gradient(#173240,#0b1820);border:1px solid var(--line);overflow:hidden}
+.tp-banner{position:absolute;left:0;right:0;top:22px;padding:6px 10px;text-align:center;font-weight:700;background:#000a;border-block:1px solid var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-toast{position:absolute;right:8px;bottom:8px;max-width:70%;padding:4px 10px;border-radius:8px;font-size:12px;background:#0b1820e6;border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-face{position:absolute;left:10px;top:14px;width:44px;height:44px;border-radius:50%;background:#2c4a57;border:2px solid var(--accent2)}
+.tp-bubble{position:absolute;left:66px;top:16px;max-width:calc(100% - 80px);padding:6px 10px;border-radius:12px;background:#e8f3f7;color:#0b1820;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-end{display:flex;justify-content:flex-end}

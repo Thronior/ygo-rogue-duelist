@@ -125,16 +125,26 @@ export function eventsPlus(d){
  ];
 
  // ---- Actions of events and menu buttons ------------------------------------------------------------------------------
- const actionFields=()=>[
-  ...costs,
-  ...rewards(true),
-  {type:'section',label:'In-duel events only: duel effects',icon:'event'},
-  {key:'lp',label:'Gain LP (less than 0: lose)',type:'number'},
-  {key:'atk',label:'Monsters gain ATK (rest of the duel)',type:'number'},
-  {key:'def',label:'Monsters gain DEF (rest of the duel)',type:'number'},
-  {key:'draw',label:'Draw cards',type:'number',min:0,max:5},
-  {key:'blocks',label:'Relic "do" blocks (JSON)',type:'json',placeholder:'[{"k": "damage", "n": 300}]',hint:'The side above picks who gets them: your side or the opponent\'s.'},
+ // where: 'menu' (a menu button), 'event' (an event outside duels), 'duel' (an in-duel event), or left out (all).
+ // Costs work on menu buttons only and duel effects in in-duel events only, so elsewhere they are hidden, unless the
+ // action already has them (an older mod), so nothing set is lost from view (user, Dec 11: no fields that do nothing).
+ const has=(a,keys)=>keys.some(k=>a?.[k]!==undefined);
+ const only=(fields,on,keys)=>on?fields:fields.map(f=>f.type==='section'?{...f,show:a=>has(a,keys)}:{...f,show:a=>has(a,[f.key])&&(!f.show||f.show(a))});
+ // Random cards are something the action gives, so they open the rewards, not the costs.
+ const randomCards=costs.find(f=>f.key==='random_cards');
+ const COST_KEYS=['pay','pay_lp','trade_cards','coins_per_card'],DUEL_KEYS=['lp','atk','def','draw','blocks'];
+ const actionFields=(where)=>[
+  ...only(costs.filter(f=>f!==randomCards),!where||where==='menu',COST_KEYS),
+  ...rewards(true).flatMap((f,i)=>i===0?[f,randomCards]:[f]),
+  ...only([
+   {type:'section',label:'In-duel events only: duel effects',icon:'event'},
+   {key:'lp',label:'Gain LP (less than 0: lose)',type:'number'},
+   {key:'atk',label:'Monsters gain ATK (rest of the duel)',type:'number'},
+   {key:'def',label:'Monsters gain DEF (rest of the duel)',type:'number'},
+   {key:'draw',label:'Draw cards',type:'number',min:0,max:5},
+   {key:'blocks',label:'Relic "do" blocks (JSON)',type:'json',placeholder:'[{"k": "damage", "n": 300}]',hint:'The side above picks who gets them: your side or the opponent\'s.'}],!where||where==='duel',DUEL_KEYS),
  ];
+ const isDuelOn=on=>DUEL.has(on);
  const actionTitle=a=>a.var?.name&&Object.keys(a).filter(k=>k!=='var').length===0?`${'set' in a.var?'Set':'Change'} ${a.var.name}${'set' in a.var?` to ${a.var.set}`:` by ${a.var.add}`}`:a.trade_cards?`Trade ${a.trade_cards.up_to?'up to ':''}${a.trade_cards.n||1} card${(a.trade_cards.n||1)==1?'':'s'}`:a.pay?`Costs ${a.pay} coins`:a.pay_lp?`Costs ${a.pay_lp} LP`:a.random_cards?'Random cards':a.relic_choice?'Pick a relic':a.relic?`Relic ${[].concat(a.relic).join(', ')}`:a.pack?`Open pack ${a.pack}`:a.cards?'Add cards':a.coins!=null?`Coins ${typeof a.coins==='object'?JSON.stringify(a.coins):a.coins}`:a.heal!=null?`Heal ${a.heal}`:a.curse?'Curse the next boss':a.remove_relic?'Take a relic':a.remove_card?'Take a card':a.lp!=null?`LP ${a.lp}`:a.atk!=null?`ATK ${a.atk}`:a.def!=null?`DEF ${a.def}`:a.draw?`Draw ${a.draw}`:a.blocks?'Blocks':null;
 
  // ---- Event fields ----------------------------------------------------------------------------------------------------
@@ -195,5 +205,5 @@ export function eventsPlus(d){
    {key:'threshold',label:'At least',type:'number',min:1},{key:'coins',label:'Coins',type:'number'},
    {key:'hidden',label:'Hidden until the player earns it once',type:'bool'}]}]};
 
- return {conditions,moments,duelOns,eventNames:Object.fromEntries([...moments.filter(m=>m[0]!=='shop_opened'),...duelOns]),ruleRewards,actionFields,actionTitle,eventFields,optionFields,bossFields,levelCurses,featsEditor};
+ return {isDuelOn,conditions,moments,duelOns,eventNames:Object.fromEntries([...moments.filter(m=>m[0]!=='shop_opened'),...duelOns]),ruleRewards,actionFields,actionTitle,eventFields,optionFields,bossFields,levelCurses,featsEditor};
 }

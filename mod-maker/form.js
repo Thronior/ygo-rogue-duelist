@@ -10,6 +10,7 @@ import {icon} from './icons.js';
 import {groupRows,folderOf,syncFolders} from './folders.js';
 import {toast,ask} from './ui.js';
 import {assetURL,addAsset,removeAsset,extOf,isImage,isAudio,squareImage} from './assets.js';
+import {SUMMARIES} from './help.js';
 
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==undefined&&v!==null&&v!==false)e.setAttribute(k,v===true?'':v)}for(const c of children.flat())if(c!=null)e.append(c);return e};
@@ -138,7 +139,10 @@ function list(spec,obj,rerender,hint){
   const item=items[i],title=spec.title?spec.title(item,v):`${spec.itemLabel||'Item'} ${v+1}`;
   const move=(to,e)=>{e.preventDefault();[items[to],items[i]]=[items[i],items[to]];changed();rerender()};
   const badge=spec.badge?.(item);
-  const row=el('details',{class:'item'+(spec.rowClass?' '+(spec.rowClass(item)||''):'')},el('summary',{},summaryThumb(spec,item),el('span',{class:'item-title',text:title}),badge?el('span',{class:'chip '+(badge[1]||''),text:badge[0]}):null,
+  // A one-line summary of what the item does (help.js SUMMARIES: events and rules), kept up to date as it is edited.
+  const sum=spec.summary||(spec.itemLabel==='Event'||spec.itemLabel==='Rule'?SUMMARIES[spec.itemLabel==='Event'?'events':'rules']:null);
+  const sumEl=sum?el('span',{class:'item-sum',text:sum(item)}):null;
+  const row=el('details',{class:'item'+(spec.rowClass?' '+(spec.rowClass(item)||''):'')},el('summary',{},summaryThumb(spec,item),el('span',{class:'item-title',text:title}),sumEl,badge?el('span',{class:'chip '+(badge[1]||''),text:badge[0]}):null,
    el('span',{class:'item-tools'},
     iconButton('up','Move up',e=>move(shown[v-1],e)),iconButton('down','Move down',e=>move(shown[v+1],e)),
     spec.copy===false?null:iconButton('copy','Duplicate',e=>{e.preventDefault();const twin=spec.copy?spec.copy(item):structuredClone(item);items.splice(i+1,0,twin);reveal(twin);changed();rerender()}),
@@ -146,6 +150,7 @@ function list(spec,obj,rerender,hint){
      toast(`Removed ${title}.`,{action:{label:'Undo',icon:'undo',run:()=>{const now=obj[spec.key]||[];now.splice(Math.min(i,now.length),0,item);obj[spec.key]=now;reveal(item);changed();rerender()}}})},'danger'))));
   row.querySelectorAll('.item-tools button')[0].disabled=v===0;row.querySelectorAll('.item-tools button')[1].disabled=v===shown.length-1;
   row.dataset.find=title.toLowerCase();
+  if(sumEl){const update=()=>{sumEl.textContent=sum(item)};row.addEventListener('input',update);row.addEventListener('change',update)}
   openRow(row,item,spec.open!==false&&shown.length<4);
   row.append(form(spec.fields,item,rerender));rows.push(row);if(!spec.folders)wrap.append(row);
  });
