@@ -33760,5 +33760,17 @@
   "en": "Discord contributors",
   "kind": "exact",
   "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Hold to Read Cards",
+  "kind": "exact",
+  "ctx": "Dec 11, Settings > Gameplay: Hold to Read Cards (touch screens)"
+ },
+ {
+  "group": "ui",
+  "en": "Touch screens: hold a card in a duel to read it, let go to close it.",
+  "kind": "exact",
+  "ctx": "Dec 11, Settings > Gameplay: Hold to Read Cards (touch screens)"
  }
 ]

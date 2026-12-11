@@ -6610,5 +6610,7 @@
  "Discord contributors": "Discord 貢獻者",
  "Translations": "翻譯",
  "Code contributions": "程式碼貢獻",
- "Engine, data and fonts": "引擎、資料與字型"
+ "Engine, data and fonts": "引擎、資料與字型",
+ "Hold to Read Cards": "長按查看卡片",
+ "Touch screens: hold a card in a duel to read it, let go to close it.": "觸控螢幕：決鬥時長按卡片即可查看，放開即關閉。"
 }

@@ -6586,5 +6586,7 @@
  "Discord contributors": "Discord 기여자",
  "Translations": "번역",
  "Code contributions": "코드 기여",
- "Engine, data and fonts": "엔진, 데이터, 글꼴"
+ "Engine, data and fonts": "엔진, 데이터, 글꼴",
+ "Hold to Read Cards": "길게 눌러 카드 보기",
+ "Touch screens: hold a card in a duel to read it, let go to close it.": "터치스크린: 듀얼 중 카드를 길게 누르면 내용을 보고, 손을 떼면 닫힙니다."
 }

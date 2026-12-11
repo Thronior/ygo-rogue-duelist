@@ -71,6 +71,7 @@ export const CREDITS_HTML=`<div class="credits">
 <summary>Code contributions</summary>
 <ul>
   <li><strong>gonferzika</strong>: a fix sent as a GitHub pull request.</li>
+  <li><strong>冷到零度 C</strong>: Hold to Read Cards, first made as a mod.</li>
 </ul>
 </details>
 <details class="set-group credits-group">

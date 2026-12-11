@@ -6584,5 +6584,7 @@
  "Discord contributors": "Discordの協力者",
  "Translations": "翻訳",
  "Code contributions": "コードへの貢献",
- "Engine, data and fonts": "エンジン・データ・フォント"
+ "Engine, data and fonts": "エンジン・データ・フォント",
+ "Hold to Read Cards": "長押しでカードを確認",
+ "Touch screens: hold a card in a duel to read it, let go to close it.": "タッチ画面：デュエル中にカードを長押しすると内容を表示し、指を離すと閉じます。"
 }
