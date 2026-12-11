@@ -67,7 +67,7 @@ run.update(artifacts=["golden_sleeve", "underdog_clause", "glass_shard"],
            golden_card=golden, gold=40, lp=8000, round=0)
 events = [{"kind": "summon", "card": golden} for _ in range(6)]
 tally, total = g.rewards(run, events)
-assert tally["Golden Card"] == 50, tally.get("Golden Card")
+assert tally["Golden Card"] == 60, tally.get("Golden Card")  # 6 uses x10: no 5-use limit since 2026-12-10
 pups = sum(1 for c in g.deck(run) if g.BY_ID[c]["data"]["type"] & 1
            and g.BY_ID[c]["level"] <= 3)
 assert tally.get("Underdog's Clause", 0) == pups * ART_INFO["underdog_clause"]["amount"], (tally.get("Underdog's Clause"), pups)

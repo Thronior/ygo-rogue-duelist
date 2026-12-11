@@ -24,3 +24,8 @@ export function deckTraitsMarkup(cards){
  const sorted=m=>[...m].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
  return `<span class="deck-traits">${sorted(attrs).map(([a,n])=>chip(attributeIconSrc(a),a,n)).join('')}</span><span class="deck-traits">${sorted(races).map(([r,n])=>chip(typeIconSrc(r),r,n)).join('')}</span>`;
 }
+// 50K survey, Dec 10: the Tag and Draft deck editors show the same line as solo, under the same Settings toggle. mobile.js
+// hands the toggle over once (useDeckTraits); until then the line stays off, the toggle's default.
+let traitsOn=()=>false;
+export function useDeckTraits(on){traitsOn=on}
+export function deckTraitsLine(cards){return traitsOn()?`<span class="deck-traits-line">${deckTraitsMarkup(cards)}</span>`:''}

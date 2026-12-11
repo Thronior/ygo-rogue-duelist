@@ -1,6 +1,55 @@
 import {OcgHintTiming as Timing,OcgMessageType as Message,OcgResponseType as Response} from './vendor/package/dist/index.js';
 import {toss3DMarkup} from './toss-3d.js';
 import {wheelMarkup} from './time-wizard-wheel.js';
+// The moments a mod card can ask in on Chain sometimes (cards/cards.json "chain_ask": ["summon", "attack", ...];
+// "chain_ask_turn": "mine" or "theirs" limits them to one player's turns). Timing bits are the core's hint timings
+// for the window; phases are OcgPhase values.
+const ANY_SUMMON=Timing.SUMMON|Timing.SPSUMMON|Timing.FLIPSUMMON;
+export const CHAIN_MOMENTS={
+ any:()=>true,
+ summon:t=>!!(t&ANY_SUMMON),
+ attack:t=>!!(t&Timing.ATTACK),
+ damage_step:t=>!!(t&(Timing.DAMAGE_STEP|Timing.DAMAGE_CAL)),
+ chain:(t,chain)=>chain.length>0,
+ battle_start:(t,chain,phase)=>!!(t&Timing.BATTLE_START)||phase===8,
+ before_battle:(t,chain,phase,mine)=>!mine&&phase===4&&!!(t&Timing.MAIN_END),
+ draw_phase:(t,chain,phase)=>!!(t&Timing.DRAW_PHASE)||phase===1,
+ standby:(t,chain,phase)=>!!(t&Timing.STANDBY_PHASE)||phase===2,
+ end_phase:(t,chain,phase)=>!!(t&Timing.END_PHASE)||phase===512,
+ set:t=>!!(t&(Timing.MSET|Timing.SSET)),
+ destroyed:t=>!!(t&Timing.DESTROY),
+ to_grave:t=>!!(t&Timing.TOGRAVE),
+ damage:t=>!!(t&Timing.DAMAGE),
+ recover:t=>!!(t&Timing.RECOVER),
+ draw:t=>!!(t&Timing.DRAW),
+ position:t=>!!(t&Timing.POS_CHANGE),
+};
+// A card a mod adds with no moments of its own (content.json "mod_card", mod-merge.js) asks whenever it can be activated
+// when a monster is Summoned, when an attack is declared and when an effect is activated (user, Dec 11: "a trap with no
+// chain settings (or any card for that matter) should ask whenever it is able to when: 1. a monster i summoned 2. an
+// attack is declared 3. an effect is activated"). The game's own cards keep the rules in chainWindowAllowed.
+export const MOD_CARD_MOMENTS=['summon','attack','chain'];
+// The window while a monster is being Summoned comes with no timing bits; a card that negates Summons is legal only there.
+const NEGATES_SUMMON=/negate the (?:normal |special |flip |tribute )?summon/i;
+const ownMoments=c=>Array.isArray(c?.chain_ask)&&c.chain_ask.length?c.chain_ask:c?.mod_card?MOD_CARD_MOMENTS:null;
+// true or false when every choice has its own moments (or one of them matches), null to use the game's rules; with
+// cards of both kinds, the game's rules decide for the others.
+function ownChainMoments(m,activeChain,context){
+ let own=0;const rest=[];
+ const timing=Number(m.hint_timing||0)|Number(m.hint_timing_other||0),phase=Number(context.phase||0);
+ const mine=context.turnPlayer===undefined?null:context.turnPlayer===m.player;
+ for(const choice of m.selects){
+  const c=context.card?.(choice.code),moments=ownMoments(c);
+  if(!moments){rest.push(choice);continue}
+  own++;
+  if(moments===MOD_CARD_MOMENTS&&NEGATES_SUMMON.test(c.desc||''))return true;
+  const turn=c.chain_ask_turn;
+  if(mine!==null&&(turn==='mine'&&!mine||turn==='theirs'&&mine))continue;
+  if(moments.some(k=>CHAIN_MOMENTS[k]?.(timing,activeChain,phase,mine)))return true;
+ }
+ if(!own)return null;
+ return rest.length?chainWindowAllowed({...m,selects:rest},'sometimes',activeChain,context):false;
+}
 export function chainWindowAllowed(m,mode,activeChain=[],context={}){
  if(m?.forced||mode==='always')return true;
  if(mode==='never')return false;
@@ -9,6 +58,9 @@ export function chainWindowAllowed(m,mode,activeChain=[],context={}){
  // So they ask before any card's own Sometimes rule below (Discord 2026-11-25, Butterfly Dagger - Elma on Chain
  // sometimes: Blast with Chain's "if destroyed while equipped" trigger fell under its battle-only rule and was passed).
  if(m?.spe_count===0x7f&&m.selects?.length)return true;
+ // A mod card's own moments (Mod Maker, user 2026-12-10: "modify when the game asks to chain on chain sometimes to your
+ // custom cards ... Allow players to choose multiple"). Cards without "chain_ask" keep the rules below.
+ if(mode==='sometimes'&&m?.selects?.length){const own=ownChainMoments(m,activeChain,context);if(own!==null)return own}
  // These effects have important optional timing windows which the core's
  // Sometimes mask does not expose consistently across platforms. The core
  // still supplies only currently legal choices, so honoring these cards here
@@ -62,7 +114,7 @@ export function chainWindowAllowed(m,mode,activeChain=[],context={}){
  // Summon negation (The Selection, Horn of Heaven: "negate the Summon", no "when" in the text) is legal only in the
  // window while a monster is being summoned, which the core sends with no timing bits, so nothing below caught it and
  // Chain sometimes passed it silently (Discord, Lexi, 2026-11-22: The Selection never asked against Summoned Skull).
- if(mode==='sometimes'&&selects.some(choice=>/negate the (?:normal |special |flip |tribute )?summon/i.test(context.card?.(choice.code)?.desc||'')))return true;
+ if(mode==='sometimes'&&selects.some(choice=>NEGATES_SUMMON.test(context.card?.(choice.code)?.desc||'')))return true;
  // The core supplies only legal activations, including the final response window
  // before a phase closes. Continuous Traps retain the existing Sometimes policy:
  // their text often describes a later effect, not a restriction on setting up the Trap.

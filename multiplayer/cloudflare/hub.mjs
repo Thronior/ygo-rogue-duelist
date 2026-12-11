@@ -101,6 +101,8 @@ export class TagHub extends Hub {
   const seat=Number(request.headers.get('X-Seat'));if(seat!==0&&seat!==1)return reply(403,{error:'Invalid seat.'});
   await this.ctx.storage.delete('emptySince');
   this.replace(seat);const {server,response}=this.accept(seat);
+  // The registry names the room (X-Room), so the host's socket can report leaving (webSocketClose, Discord Dec 10).
+  const room=request.headers.get('X-Room');if(seat===0&&/^[A-Z2-9]{5}$/.test(room||''))server.serializeAttachment({...server.deserializeAttachment(),room});
   const watching=this.watchers().length,spectatorLines=(this.chatLog||[]).filter(x=>x.watch!==undefined);
   // A player hears the partner's chat over the partner link; the hub adds only what spectators said (chatLog).
   server.send(JSON.stringify({hub:'welcome',seat,peer:this.online(1-seat),...(seat===0&&watching?{watchers:watching}:{}),chat:1,...(spectatorLines.length?{chatLog:spectatorLines}:{})}));
@@ -156,7 +158,13 @@ export class TagHub extends Hub {
   if(attachment?.over)return;
   if(attachment?.watch){this.tell(0,{hub:'watchers',count:this.watchers().filter(x=>x!==ws).length});return}
   if(attachment?.replaced)return;this.tell(1-attachment.seat,{hub:'peer',online:false});
-  if(attachment.seat===0&&!this.online(0))this.tellWatchers({hub:'host',online:false});
+  if(attachment.seat===0&&!this.online(0)){
+   this.tellWatchers({hub:'host',online:false});
+   // Discord Dec 10 (JP): finished Tag runs stayed in the room list and spectators only saw "Waiting for the host to
+   // connect". The registry hears when the host leaves (one request per host disconnect) and hides a started room
+   // whose host has been away HOST_AWAY_HIDE (registry.mjs); the host's next hub connect clears it.
+   if(attachment.room&&this.env?.ROOMS)return this.env.ROOMS.get(this.env.ROOMS.idFromName('rooms-v1')).fetch(new Request('https://rooms/host-away',{method:'POST',body:JSON.stringify({code:attachment.room,at:Date.now()})})).catch(()=>{});
+  }
  }
 }
 
@@ -335,7 +343,11 @@ export class MatchHub extends Hub {
   }else return;
   await this.save();await this.arm();this.presence();
  }
- async drop(seat){const m=this.meta;if(!m||m.offlineAt[seat]!==null)return;this.settle();m.offlineAt[seat]=Date.now();await this.save();await this.arm();this.presence()}
+ async drop(seat){const m=this.meta;if(!m||m.offlineAt[seat]!==null)return;this.settle();m.offlineAt[seat]=Date.now();await this.save();await this.arm();this.presence();if(seatList(this.size()).every(x=>!this.online(x)))this.reportAway(m.offlineAt[seat])}
+ // Every seat has left (user, 2026-12-10: dead rooms leave the room list). One request to the registry per room that
+ // empties, not waited on and not retried: a lost one only keeps the room listed, as before. collector.mjs hubReport.
+ reportAway(at){const m=this.meta,binding=m?.kind==='draft'?this.env?.DRAFT:this.env?.COLLECTOR;if(!binding)return;
+  const sent=binding.get(binding.idFromName(m.kind==='draft'?'draft-v1':'collectors-v1')).fetch('https://internal/hub-report',{method:'POST',headers:{'X-Hub-Report':'1'},body:JSON.stringify({type:'away',code:m.code,at})}).catch(()=>{});this.ctx.waitUntil?.(sent)}
  async webSocketClose(ws){const attachment=ws.deserializeAttachment();try{ws.close(1000,'Connection closed')}catch{}if(attachment?.watch||attachment?.replaced||!this.meta||this.online(attachment.seat))return;await this.drop(attachment.seat)}
  async webSocketMessage(ws,message){
   const attachment=ws.deserializeAttachment();if(attachment?.replaced)return;const seat=attachment.seat;

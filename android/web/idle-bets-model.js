@@ -138,7 +138,7 @@ export const ITEMS=[
 ];
 // Shop pictures are relic cutouts (assets/relics/<name>.png), one per item.
 const CALL_ART=["Let's Go Gambling",'Weighted Coins','Divine Gambler',"Duelist's Wager",'Golden Scale','Golden Receipt','Merchant Sigil',"Collector's Stamp",'Champion Trophy'];
-const ART={tier1:"Underdog's Banner",tier2:"Warrior's Vow",tier3:'Lone Champion',endless:'Eternal Flame',fee_summon:'Tribute Power',fee_attack:'Battle Proficiency',
+const ART={tier1:'Rallying Banner',tier2:"Warrior's Vow",tier3:'Lone Champion',endless:'Eternal Flame',fee_summon:'Tribute Power',fee_attack:'Battle Proficiency',
  autobet:'Weighted Dice',scout:'Mind Reader',speed:'Sun and Moon Dial',open2:'Grand Bazaar',fee_destroy:'Cracked Sword',fee_direct:'Lancer Spear',exodia:'Legendary Shackles',cheer_tap:'Good Spirits',cheer_auto:'Kindred Bond',cheer_long:'Second Wind',cheer_keep:'Silver Halo',cheer_coin:'Golden Receipt',cheer_cheat:'Ten-thousand Hands',cheer_burn:'Lightning Fire',cheer_mend:'Healing Echo',cheer_draw:'Bottomless Draw',stinker:'Straw Doll',
  open3:'Treasure Map',fee_spell:'Magician Staff',fee_trap:'Trap Weaver',highroller:'Bottomless Purse',open4:'Booster Box',fee_fusion:'Fusion Chamber',
  fee_damage:'Burn Proficiency',open5:'Golden Receipt',deckout:'Starving Library',fee_heal:'Healing Spring',open6:'Merchant Sigil',special:'Premature Triumph',flawless:'Life Shield',
@@ -518,7 +518,8 @@ export function damageDealt(tl){const d=[0,0];for(const f of tl.frames)for(const
 export function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6d2b79f5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
 // pool: [{id,tier,label}] every CPU deck of every tier. Characters don't repeat inside one roster.
 // weight(id): Spotlight makes a character come up more often in brackets too.
-export function pickRoster(pool,random,size=ROSTER_SIZE,weight=()=>1){const out=[],seen=new Set();let guard=0;const total=pool.reduce((t,d)=>t+weight(d.id),0);const draw=()=>{let r=random()*total;for(const d of pool){r-=weight(d.id);if(r<=0)return d}return pool[pool.length-1]};while(out.length<size&&guard++<size*50){const d=draw();if(seen.has(d.id)&&guard<size*40)continue;seen.add(d.id);out.push(d)}return out}
+export function pickRoster(pool,random,size=ROSTER_SIZE,weight=()=>1,who=id=>id){// who: decks that count as one duelist (Ultimate Collectors)
+const out=[],seen=new Set();let guard=0;const total=pool.reduce((t,d)=>t+weight(d.id),0);const draw=()=>{let r=random()*total;for(const d of pool){r-=weight(d.id);if(r<=0)return d}return pool[pool.length-1]};while(out.length<size&&guard++<size*50){const d=draw();if(seen.has(who(d.id))&&guard<size*40)continue;seen.add(who(d.id));out.push(d)}return out}
 export function roundPairs(round,random=Math.random,n=ROSTER_SIZE){const pairs=[];for(let i=0;i<n;i++){const j=(i+round+1)%n;pairs.push(random()<.5?[i,j]:[j,i])}
  for(let i=pairs.length-1;i>0;i--){const k=Math.floor(random()*(i+1));[pairs[i],pairs[k]]=[pairs[k],pairs[i]]}return pairs}
 export function standings(wins,damage){return wins.map((w,i)=>i).sort((a,b)=>wins[b]-wins[a]||damage[b]-damage[a]||a-b)}

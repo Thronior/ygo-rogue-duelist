@@ -63,7 +63,11 @@ function portraitHit(player,tier){
  const el=portraitOf(player),{reduced}=prefs();if(!el||reduced)return;const s=[2,3,5,7,9][tier-1];
  el.animate([{translate:'0 0',rotate:'0deg'},{translate:`${-s}px ${s/3}px`,rotate:`${-s/3}deg`,offset:.2},{translate:`${s*.8}px ${-s/4}px`,rotate:`${s/4}deg`,offset:.45},{translate:`${-s/3}px 0`,rotate:`${-s/8}deg`,offset:.7},{translate:'0 0',rotate:'0deg'}],{duration:wall(260+tier*40),easing:'ease-out',composite:'add'});
 }
-function portraitKO(player){const el=portraitOf(player);if(!el)return;el.animate(prefs().reduced?[{opacity:1},{opacity:.5}]:[{rotate:'0deg',translate:'0 0',opacity:1},{rotate:'-4deg',translate:'0 -6px',opacity:1,offset:.25},{rotate:'14deg',translate:'4px 10px',opacity:.55}],{duration:wall(700),delay:wall(240),easing:'cubic-bezier(.5,0,.75,1)',fill:'forwards'})}
+// The KO pose holds (fill forwards) until the duel screen goes. A player back above 0 LP (Phoenix Feather, flag Dec 10
+// 783c080d) gets up again: portraitRevive drops it, so the portrait no longer sits tilted and faded as if frozen.
+const koPoses=[null,null];
+function portraitRevive(player){koPoses[player]?.cancel();koPoses[player]=null}
+function portraitKO(player){const el=portraitOf(player);if(!el)return;koPoses[player]?.cancel();koPoses[player]=el.animate(prefs().reduced?[{opacity:1},{opacity:.5}]:[{rotate:'0deg',translate:'0 0',opacity:1},{rotate:'-4deg',translate:'0 -6px',opacity:1,offset:.25},{rotate:'14deg',translate:'4px 10px',opacity:.55}],{duration:wall(700),delay:wall(240),easing:'cubic-bezier(.5,0,.75,1)',fill:'forwards'})}
 
 // Flames behind strong monsters: from 2000 ATK a flame burns behind the card and grows with ATK up to
 // 8000; from 5000 it burns blue. All flames live in one layer behind every card on the mat, so they never
@@ -135,11 +139,12 @@ export function scaleNumber(el,amount,heal=false){
  const tier=damageTier(amount);el.classList.add('fx-dmg','t'+(heal?1:tier));
  el.style.scale=String(heal?clamp(.75+.25*Math.log2(amount/250),.75,1.8):clamp(.75+.32*Math.log2(amount/250),.75,2.3));
 }
-export function hit(player,amount,before){
+// survived: the blow took that player to 0 LP but the duel goes on (duel.js zeroBlows): no KO pose and no finisher.
+export function hit(player,amount,before,survived=false){
  const {reduced,lite,compat}=prefs(),tier=damageTier(amount),life=document.querySelector(player?'.lpbar .life.enemy':'.lpbar .life:not(.enemy)');
  // Your own LP loss always buzzes, harder for bigger hits; the opponent's only on big ones (2026-11-03 trial).
  if(player===0)buzz(tier>=4?70:tier>=3?45:20);else if(tier>=3)buzz(30);if(!compat&&effectOn('portrait'))portraitHit(player,tier);
- const killed=Number.isFinite(before)&&before-amount<=0;
+ const killed=!survived&&Number.isFinite(before)&&before-amount<=0;
  if(killed&&effectOn('portrait'))portraitKO(player);
  if(!reduced&&!lite&&effectOn('impact')){
   const {x,y}=life?center(life):{x:pageWidth()/2,y:pageHeight()/2};
@@ -203,6 +208,7 @@ function perfect(reduced,lite){
 
 // Heal: green sparkles rise from the LP bar (more for bigger heals), a green edge, and the portrait bobs.
 export function heal(player,amount){
+ portraitRevive(player);
  const {reduced,lite,compat}=prefs(),life=document.querySelector(player?'.lpbar .life.enemy':'.lpbar .life:not(.enemy)');
  const portrait=portraitOf(player);if(portrait&&!reduced&&!compat&&effectOn('portrait'))portrait.animate([{translate:'0 0'},{translate:'0 -6px',offset:.35},{translate:'0 0'}],{duration:wall(420),easing:'ease-out',composite:'add'});
  if(reduced||lite||!life||!effectOn('impact'))return;

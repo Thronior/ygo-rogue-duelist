@@ -410,12 +410,17 @@ def count_run(run, won):
 
 def counters_only(run, won):
     """update_profile of a run that earns no achievements: a mod mode's own counters (and its mods' run_won / run_lost
-    counters) still go into the profile, so the mode's own achievements can count them. Easy runs touch nothing."""
-    if not spec(run):
-        return
+    counters) still go into the profile, so the mode's own achievements can count them. A trusted terminal hook can
+    write its own data even when regular progression is off."""
     import storage, mod_hooks
+    mode = spec(run)
+    if not mode and not mod_hooks.run_end_pending(run):
+        return
     p = storage.profile()
-    mod_hooks.run_ended(run, p, won)
+    if mode:
+        mod_hooks.run_ended(run, p, won)
+    else:
+        mod_hooks.notify_run_ended(run, p)
     storage.write(storage.ROOT / 'profile.json', p)
 
 

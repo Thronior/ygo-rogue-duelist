@@ -15,7 +15,9 @@ def generate():
     for key,v in content.ART_INFO.items():
         if v['art'] not in campaign.BY_NAME:
             assert key in custom and (ROOT/'assets/relics'/custom[key]).is_file(), f'Missing custom artwork: {key}'
-    relics={campaign.BY_NAME[v['art']]['id'] for v in content.ART_INFO.values() if v['art'] in campaign.BY_NAME}
+    # Only relics shown with their card's art get a crop: one with custom art never shows its card (user, 2026-12-10:
+    # unused relic pictures are removed from the game files to avoid confusion).
+    relics={campaign.BY_NAME[v['art']]['id'] for k,v in content.ART_INFO.items() if v['art'] in campaign.BY_NAME and k not in custom}
     for folder,ids in [('relics',relics),('menu',MENU)]:
         output=ROOT/'assets'/folder;output.mkdir(exist_ok=True)
         for cid in ids:

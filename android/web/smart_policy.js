@@ -515,6 +515,9 @@ export function smartContext(e,p,L,prompt=null){
    // flag Dec 7 (3be4e4067b): Gora Turtle of Illusion negates the opponent's Spells and Traps that target it; Sakuretsu Armor
    // and Tribute to the Doomed were both spent on it.
    if(targeting&&opponentSource&&(sourceType&6)&&/negate the effects? of (?:spell and trap|spell\/trap|spell or trap) cards? controlled by your opponent that targets? this/i.test(text))return false;
+   // Discord Dec 10 (Cezas, #cpu-improvement): Blue-Eyes Shining Dragon negates any card or effect that targets it, with no
+   // limit per turn; Snipe Hunter kept throwing discards at it.
+   if(targeting&&opponentSource&&/when a card or effect is activated that targets this card \(quick effect\): you can negate that effect/i.test(text))return false;
    // Lord of D. (neither player) and King Dragun (its controller's opponent) keep face-up Dragons from being targeted
    // (flag 9ecaf159, 2026-11-29: Black Luster Soldier's banish had only the CPU's own monsters left and took itself).
    if(targeting&&target.location===L.MZONE&&(BigInt(target.race||data(target).race||0)&0x2000n)&&[...own,...enemy].some(x=>face(x)&&enabled(x)&&(name(x)==='Lord of D.'||name(x)==='King Dragun'&&x.controller===targetController&&opponentSource)))return false;
@@ -985,6 +988,9 @@ export function smartContext(e,p,L,prompt=null){
  // flag Dec 7 (41517e2f0b): damage a face-up card deals its controller's opponent when it is sent to the GY (Black Pendant).
  function leaveBurn(c){const m=/sent (?:from the field )?to the (?:GY|Graveyard)[^.]*?inflict (\d+) damage to your opponent/i.exec(e.cards.get(c.code)?.desc||'');return m?burnDamage(Number(m[1])):0;}
  function backValue(c){c=[...back,...theirBack].find(x=>same(x,c))||c;// A lock card whose monster has left holds nothing, it only takes up a zone (behaviour flag becd514f, 2026-11-22).
+  // flag Dec 10 (c4ef44d7): only one Field Spell can be face-up (Master Rule 1/2), so the Field Spell in our hand destroys
+  // theirs when we activate it this turn. Mystical Space Typhoon went on Jurassic World before The Sanctuary in the Sky.
+  if(face(c)&&c.controller!==p&&(data(c).type&0x80000)&&e.player===p&&!spellNegated&&hand.some(x=>(data(x).type&0x80002)===0x80002))return 100;
   // flag Dec 7 (3ad8fd6c4f): a face-up Call of the Haunted (or Limit Reverse) that revived nothing is a dead card: Breaker
   // destroyed it instead of one of the two Set cards, and the Set Magic Cylinder finished the CPU.
   if(face(c)&&['Call of the Haunted','Limit Reverse'].includes(name(c))&&e.queriedTargets?.(c)?.length===0)return 50;
@@ -3682,7 +3688,7 @@ export function smartContext(e,p,L,prompt=null){
    result+=400*knights;
   }
   // The core caps ATK at 1,000,000 (stat-cap.js), so a forecast never goes past it either.
-  return Math.min(STAT_CAP,Math.max(0,result));
+  return Math.min(STAT_CAP,Math.max(0,dreadrootHalved(c,result)));
  }
  // Your own stat curses (passives.py): Cracked Blade, Brittle Guard and Empty Scabbard, doubled from challenge
  // level 2. The opponent's side is already in aiModifiers.enemyAttack.
@@ -3714,7 +3720,14 @@ export function smartContext(e,p,L,prompt=null){
     result+=bonus.reduce((sum,value)=>sum+value,0);
    }
   }
-  return Math.min(STAT_CAP,Math.max(0,result));
+  return Math.min(STAT_CAP,Math.max(0,dreadrootHalved(c,result)));
+ }
+ // flag Dec 10 (50dc7792): a face-up The Wicked Dreadroot (either side) halves every other monster's ATK and DEF, rounded up
+ // as its script does, so a monster forecast to land beside it is halved too (Revival Jam went to Attack Position at 1500
+ // "beating" their halved monsters and landed at 750). Field monsters already show the halved figures.
+ function dreadrootHalved(c,value){
+  let result=value;for(const x of [...own,...enemy])if(enabled(x)&&name(x)==='The Wicked Dreadroot'&&!same(x,c))result=Math.ceil(result/2);
+  return result;
  }
  // Monsters a Tribute Summon from hand sends to the GY before it lands; Gigantes banishes one from the GY as its cost.
  function tributesToGrave(c){if(c.location!==L.HAND)return 0;if(name(c)==='Gigantes')return -1;const level=lvl(c);return level>=7?2:level>=5?1:0}
@@ -4438,8 +4451,8 @@ if(!effectsEnabled(p))return 0;
  let swapTokenProbe=false;
  function swapTokenFirst(){
   if(swapTokenProbe||e.player!==p||e.phase!==4||openingTurn||battleLocked||prompt?.to_bp===false||spellNegated)return null;
-  const swap=hand.find(x=>name(x)==='Creature Swap');if(!swap||own.some(x=>face(x)&&(x.position&1)&&(data(x).type&0x4000)))return null;
-  const token=own.find(x=>face(x)&&!(x.position&1)&&(data(x).type&0x4000)&&(prompt?.pos_changes||[]).some(y=>same(x,y)));
+  const swap=hand.find(x=>name(x)==='Creature Swap');if(!swap||own.some(x=>face(x)&&(x.position&1)&&(data(x).type&0x4000)&&!relinquishedEquipped(x)))return null;
+  const token=own.find(x=>face(x)&&!(x.position&1)&&(data(x).type&0x4000)&&!relinquishedEquipped(x)&&(prompt?.pos_changes||[]).some(y=>same(x,y)));
   if(!token||!own.some(x=>!same(x,token)&&face(x)&&(x.position&1)&&atk(x)>0&&!attackBlocked(x,p)))return null;
   swapTokenProbe=true;let v;try{v=activationValue(swap,false);}finally{swapTokenProbe=false;}
   return v>0?token:null;
@@ -4654,6 +4667,9 @@ if(!effectsEnabled(p))return 0;
  // null when it makes no difference. As in the manual switch (duel.js), a visible attacker that beats
  // this monster's ATK means Defense; saferPosition weighs piercing damage.
  function betterPosition(c){
+  // Under Gaia's Bulwark or Barbarian's Rage a monster summoned in our Main Phase 1 would have to attack this turn: when that
+  // attack loses, Defense Position (forcedBattle below).
+  if(forcedAttacks()&&e.player===p&&e.phase===4&&c.location===L.HAND&&!openingTurn&&forcedCost({...c,controller:p,position:1},projectedAttack(c))>0)return false;
   // A monster that cannot be attacked loses nothing in Attack Position (Discord 2026-11-25: A Legendary Ocean put The Legendary
   // Fisherman in Defense against a stronger monster although Umi kept it safe).
   if(attackLocked({...c,position:1},true))return true;
@@ -4668,6 +4684,36 @@ if(!effectsEnabled(p))return 0;
   return safer!==null?safer:losesAttack?false:null;
  }
 
+ // Gaia's Bulwark and Barbarian's Rage (user, 2026-12-10: "also teach the cpu to play around the new relics"). With either
+ // relic on the player's side our Attack Position monsters must attack, if able, and with Gaia's Bulwark the player may turn 1
+ // of our Defense Position monsters to face-up Attack Position at the start of our Battle Phase, which then must attack too.
+ // The Battle Phase itself is not forced, so: weak attackers go to Defense first, and we skip the Battle Phase when what the
+ // forced attacks (and that switch) cost is more than what our attacks win.
+ function forcedAttacks(){return relic(1-p,'gaias_bulwark')||relic(0,'cursed_barbarians_rage')||relic(1,'cursed_barbarians_rage')}
+ // The least a forced attack by x costs us: 0 when it destroys something, trades evenly or attacks directly (or a Set monster
+ // could be anything); else x itself when it is destroyed, plus the battle damage we take (doubled by Gaia's Bulwark from its
+ // Defense Position EARTH monsters).
+ function forcedCost(x,power=atk(x)){
+  const targets=enemy.filter(t=>!attackLocked(t,false));if(!targets.length)return 0;
+  let least=Infinity;
+  for(const t of targets){
+   if(!face(t))return 0;
+   if(t.position&1){const d=atk(t)-power;least=Math.min(least,d<=0?0:Math.max(500,power,def(x))+battleDamage(d,1-p));}
+   else{const d=def(t)-power;least=Math.min(least,d<=0?0:battleDamage(d,1-p)*(relic(1-p,'gaias_bulwark')&&hasAttribute(t,'EARTH')?2:1));}
+  }
+  return least===Infinity?0:least;
+ }
+ // null without the relics or outside our turn; else {losers, loss, flipRisk, gain} for the Battle Phase ahead.
+ function forcedBattle(){
+  if(!forcedAttacks()||e.player!==p)return null;
+  const ready=own.filter(x=>face(x)&&(x.position&1)&&!(x.attack_count>0)&&!attackBlocked(x,p)&&attackAllowed(x,!enemy.length));
+  const losers=ready.filter(x=>forcedCost(x)>0),loss=losers.reduce((n,x)=>n+forcedCost(x),0);
+  // The player picks the Defense Position monster whose forced attack hurts us most.
+  const flipRisk=relic(1-p,'gaias_bulwark')?Math.max(0,...own.filter(x=>!(x.position&1)&&!attackBlocked(x,p)).map(x=>forcedCost({...x,position:1}))):0;
+  // What the other attacks win: the damage through their board, and the strongest monster each of them destroys.
+  const beaten=ready.filter(x=>!losers.includes(x)).map(x=>Math.max(0,...enemy.filter(t=>face(t)&&!attackLocked(t,false)&&atk(x)>((t.position&1)?atk(t):def(t))).map(t=>Math.max(500,atk(t)))));
+  return {losers,loss,flipRisk,gain:planDamage()+beaten.reduce((n,v)=>n+v,0)};
+ }
  function combatPower(a,target=null){
   const base=atk(a);
   if(name(a)==='The Hunter with 7 Weapons'&&!(a.status&1)&&enabled(a)&&effectsEnabled(a.controller??p)&&!e.inDamageStep){const declared=e.declaredRaces?.get(`${a.controller}:${a.location}:${a.sequence}`);if(declared&&(target?[target]:enemy).some(t=>face(t)&&(BigInt(t.race??data(t).race??0)&declared)!==0n))return base+1000;}
@@ -5304,7 +5350,7 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
   // flag Dec 1 (7e553dacf0): Shadow Spell never goes on a monster our own chain link is already removing.
   if(fxN==='Shadow Spell'&&cand.location===L.MZONE&&cand.controller!==p){const live=enemy.find(x=>same(x,cand))||cand;return reservedForRemoval(live)?-1000000000:20000+atk(live);}
   if(fxN==='Bait Doll')return cand.controller!==p&&cand.location===L.SZONE?10000:-1000000000; // flag Dec 7 (3e06b465a4)
-  if(fxN==='Spellbinding Circle'&&cand.location===L.MZONE&&cand.controller!==p){const live=enemy.find(x=>same(x,cand))||cand;return !removalAffects(source,live,fxN,{destroy:false,targeting:true})||reservedForRemoval(live)?-1000000000:20000+atk(live);}
+  if(fxN==='Spellbinding Circle'&&cand.location===L.MZONE&&cand.controller!==p){const live=enemy.find(x=>same(x,cand))||cand;return !removalAffects(source,live,fxN,{destroy:false,targeting:true})||reservedForRemoval(live)?-1000000000:20000+(known(live)?atk(live):1000);}/* flag Dec 10 (9eee99c4): no hidden ATK */
    if(fxN==='Enemy Controller'&&cand.location===L.MZONE&&cand.controller===p)return null; // Its Tribute: the usual cheapest monster.
    if(fxN==='Enemy Controller'&&cand.location===L.MZONE&&e.player===p)return 20000+atk(cand)+(same(e.controllerChoice?.target,cand)?100000:0);
    if(['Mask of Dispel','Enemy Controller','Book of Moon','Nightmare Wheel','Mask of the Accursed','Spellbinding Circle','Stamping Destruction','Thousand Knives','Guardian Sphinx','Swarm of Scarabs','Swarm of Locusts'].includes(fxN)&&[L.MZONE,L.SZONE].includes(cand.location)){
@@ -5312,7 +5358,10 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
     if(['Nightmare Wheel','Mask of the Accursed','Spellbinding Circle'].includes(fxN)&&cand.location===L.MZONE&&cand.controller!==p&&!removalAffects(source,live,fxN,{destroy:false,targeting:true}))return -1000000000;
     // A position change on the opponent's turn is only worth using on the monster attacking us.
     const stopsAttack=['Enemy Controller','Book of Moon'].includes(fxN)&&e.player!==p&&cand.controller!==p&&same(cand,e.attackCard);
-    return (cand.controller!==p?20000:-20000)+atk(cand)+(stopsAttack?100000:0);
+    // flag Dec 10 (9eee99c4): a Set monster of theirs we have not seen counts as the usual 1000, not its hidden ATK; Swarm of
+    // Scarabs destroyed the Set Exarion Universe (1800 ATK) over a Set Familiar Knight and the face-up Gearfried.
+    const shown=cand.location===L.MZONE&&cand.controller!==p&&!known(live)?1000:atk(cand);
+    return (cand.controller!==p?20000:-20000)+shown+(stopsAttack?100000:0);
    }
   if(isRemoval(fxN)&&reservedForRemoval(cand))return -1000000000;
   // Activation and targeting must agree: generic removal prefers the largest ATK,
@@ -5344,7 +5393,9 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
   if(fxN==='Dark Spirit of the Silent'&&cand.location===L.MZONE)return cand.controller===p?-1000000000:50000-atk(cand);
   // Dandylion deck review (2026-12-08): an Attack Position Token goes first (switched for this, see swapTokenFirst), our
   // Thousand-Eyes Restrict never (it would hold our own monsters back).
-  if(/Creature Swap/.test(fxN||'')){if(cand.controller===p)return nm==='The Bistro Butcher'||nm==='Mushroom Man #2'&&face(cand)?100000:nm==='Stealth Bird'||nm==='Thousand-Eyes Restrict'?-100000:(data(cand).type&0x4000)&&((own.find(x=>same(x,cand))||cand).position&1)?60000:(data(cand).type&0x200)||e.returnsAtEnd?.(cand)?50000:-expendable(cand);return 10000+atk(cand);}
+  // flag Dec 10 (c3754bb2, Tag): a Token holding our equip (a 2600 ATK Lamb Token under United We Stand) is no 0 ATK
+  // Token to hand over; our Equip Spells would go with it. Inaba White Rabbit (a Spirit, back to the hand) went instead.
+  if(/Creature Swap/.test(fxN||'')){if(cand.controller===p)return nm==='The Bistro Butcher'||nm==='Mushroom Man #2'&&face(cand)?100000:nm==='Stealth Bird'||nm==='Thousand-Eyes Restrict'?-100000:(data(cand).type&0x4000)&&((own.find(x=>same(x,cand))||cand).position&1)&&!relinquishedEquipped(own.find(x=>same(x,cand))||cand)?60000:(data(cand).type&0x200)||e.returnsAtEnd?.(cand)?50000:-expendable(cand);return 10000+atk(cand);}
   if(info.maha&&cand.controller===p&&cand.location===L.MZONE)return nm==='Maha Vailo'?30000:10000+atk(cand);
   // A summoning procedure's own Tribute (Toon Summoned Skull, Toon Dark Magician Girl, Blue-Eyes Toon Dragon) comes as a plain
   // card selection with the Release hint and no effect. It fell to the highest-ATK default and Tributed a 1900 ATK Toon Gemini Elf
@@ -5382,5 +5433,5 @@ if(n==='Relinquished'&&effectsEnabled(p))return -1000000;let s=-Math.max(0,(def(
   function position(n,c){/* Cat's Ear Tribe face-up: in Attack Position an attacker made 200 ATK trades with it (it wins with The Seal of
    Orichalcos); in Defense Position its 100 DEF loses (Cats deck review, 2026-12-08). */if(n==="Cat's Ear Tribe"&&effectsEnabled(p))return true;/* Dandylion deck review (Xaddgx, 2026-12-08): Thousand-Eyes Restrict went to Defense Position in 22 of 25 Metamorphosis summons. While its effect works no other monster can attack it, and it takes the stats of the monster it absorbs: Attack Position, to attack this turn. */if(n==='Thousand-Eyes Restrict'&&effectsEnabled(p)&&![...back,...theirBack].some(x=>enabled(x)&&name(x)==='Skill Drain'))return true;/* Lava Golem deck review, 2026-11-30: Lava Golem's own summon (no effect resolving) puts it on their field: in Defense Position they must spend a position change before it attacks us. Attack Position in our Main Phase 1 with Owner's Seal in hand, to take it back and attack with it at once (it cannot change position the turn it is Summoned). */if(n==='Lava Golem'&&!e.effect?.code)return e.player===p&&e.phase===4&&!openingTurn&&!spellNegated&&e.lp[p]>2000&&hand.some(x=>name(x)==="Owner's Seal");if(c&&attackLocked({...c,position:1},true))return true;/* Rescue Cat's two Beasts are destroyed in the End Phase whatever their position, and the Cat is only used on our turn: Attack Position lets them hit (Rescue Cat OTK deck review, 2026-11-30: 11 went to Defense, a Milus Radiant of the OTK among them). */if(c&&e.player===p&&e.phase===4&&e.effect?.player===p&&e.name?.(e.effect.code)==='Rescue Cat'&&projectedAttack(c)>0)return true;if(c&&directLethalSummon(c))return true;if(n==='Relinquished'&&effectsEnabled(p)&&!openingTurn&&e.phase===4&&back.length<5&&!attackBlocked(c,p,true)){const target=enemy.filter(face).sort((a,b)=>atk(b)-atk(a))[0];if(target&&atk(target)>0&&atk(target)>Math.max(0,...enemy.filter(x=>!same(x,target)).map(power)))return true;}const safe=c&&saferPosition(c);if(safe!==null&&safe!==undefined)return safe;if(c&&(data(c).type&0x200000)&&atk(c)<1000)return false;if(n==='Spirit Reaper')return reaperDirectReady(c);if(n==='Reaper on the Nightmare'&&effectsEnabled(p))return directAttackNow(c);if(c&&attackBlocked(c,p,true)){const attackers=enemy.filter(x=>face(x)&&(x.position&1)).map(atk),attack=projectedAttack(c),defense=projectedDefense(c);return attack>=defense&&attackers.every(value=>value<=attack);}if(n==='Shining Angel')return true;if(n==="Queen's Double")return true;if(n==='Reflect Bounder')return true;return null;}
   const deckOutClock={myDeck,oppDeck,myExpectedDraws,oppExpectedDraws,myDeckOutTurns,oppDeckOutTurns,mode:deckOutMode};
-  return modHints().wrap({backfireFinishes,battleFodder,probeAttack,auraValue,forcedLoser,fusionReviveMaterial,openingTurn,lavaGolemTrade,lavaTributeScore,targetValue,guardedRaider,directCapable,directLethalSummon,wanghuDestroys,wallPayment,necrossPlan:necross,necrossSetFirst,necrossPieceSet,swings,halfDamage,attacksAll,attackReadyValue,ritualMaterialCost,attackNowSummon,sharePainPrice,lethalClear,lpCost,lethalCost,lethalUpkeep,releaseUpkeep,coinRedo,ownLossPick,statSources,attackLocked,betterPosition,battleProof,holdHandForBattle,comboChoice:useful=>combos.choose(useful),burnPlan:combos.burnPlan,battleLine:ready=>combos.battleLine(ready),readyAttackers:()=>activeAttackers(p).filter(c=>!c.attack_disabled&&!(c.attack_count>0)),virusRace,attackOpportunity,hiddenDefense,planDamage,battleBeforeSummon,cyberJarFlipUseful,handLimitScore,discardBenefit,handLoss,coffinMonsterLoss,resourceOption,pantherTributeAllowed,pantherTributeCost,combatPower,clearedLane,replayRule,incomingDamage,saferPosition,battleDamage,healingAllowed,effectsEnabled,reaperDirectReady,reaperBattleReady,setAllowed:c=>deck.setAllowed(c)&&!(name(c)==='Shrink'&&e.player===p&&e.phase===4&&prompt?.to_bp===true)/* A Set Shrink cannot be used this turn: keep it in hand through Main Phase 1 for the attack line (cpu-combos battleLine) and Set it in Main Phase 2 (Paul McGregor deck review, 2026-11-28). */,setScore:deck.setScore,summonUtility,attackBlocked,tributeWorth,projectedAttack,projectedDefense,projectedAttributes:c=>[...fieldAttributes(c,p)],activation,expendable,ritualReady,fusionReady,threat,LOCK,preferSet,summonScore,specialOk,flipUseful,pierce,attackBackfires,attackAllowed,attackScore,tributeAdj,targetScore,position,suicideScore,deckOutClock,optionalDrawSafe,optionalMillSafe,spiritStays,sleepFlips});
+  return modHints().wrap({forcedBattle,forcedCost,backfireFinishes,battleFodder,probeAttack,auraValue,forcedLoser,fusionReviveMaterial,openingTurn,lavaGolemTrade,lavaTributeScore,targetValue,guardedRaider,directCapable,directLethalSummon,wanghuDestroys,wallPayment,necrossPlan:necross,necrossSetFirst,necrossPieceSet,swings,halfDamage,attacksAll,attackReadyValue,ritualMaterialCost,attackNowSummon,sharePainPrice,lethalClear,lpCost,lethalCost,lethalUpkeep,releaseUpkeep,coinRedo,ownLossPick,statSources,attackLocked,betterPosition,battleProof,holdHandForBattle,comboChoice:useful=>combos.choose(useful),burnPlan:combos.burnPlan,battleLine:ready=>combos.battleLine(ready),readyAttackers:()=>activeAttackers(p).filter(c=>!c.attack_disabled&&!(c.attack_count>0)),virusRace,attackOpportunity,hiddenDefense,planDamage,battleBeforeSummon,cyberJarFlipUseful,handLimitScore,discardBenefit,handLoss,coffinMonsterLoss,resourceOption,pantherTributeAllowed,pantherTributeCost,combatPower,clearedLane,replayRule,incomingDamage,saferPosition,battleDamage,healingAllowed,effectsEnabled,reaperDirectReady,reaperBattleReady,setAllowed:c=>deck.setAllowed(c)&&!(name(c)==='Shrink'&&e.player===p&&e.phase===4&&prompt?.to_bp===true)/* A Set Shrink cannot be used this turn: keep it in hand through Main Phase 1 for the attack line (cpu-combos battleLine) and Set it in Main Phase 2 (Paul McGregor deck review, 2026-11-28). */,setScore:deck.setScore,summonUtility,attackBlocked,tributeWorth,projectedAttack,projectedDefense,projectedAttributes:c=>[...fieldAttributes(c,p)],activation,expendable,ritualReady,fusionReady,threat,LOCK,preferSet,summonScore,specialOk,flipUseful,pierce,attackBackfires,attackAllowed,attackScore,tributeAdj,targetScore,position,suicideScore,deckOutClock,optionalDrawSafe,optionalMillSafe,spiritStays,sleepFlips});
 }

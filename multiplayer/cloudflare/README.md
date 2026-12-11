@@ -53,3 +53,7 @@ A normal Draft host option since 2026-11-26 ("2v2 (4 players)"). A Draft host wi
   (seat -1) and broadcasts text and emotes.
 - Tests: `admin.test.mjs`, `android/test_room_admin.mjs` and `tools/test_tag_room_admin.py`.
 - Deploy: this Worker goes out before the clients. Then set the secret once, on stdin (see `tools/room-admin/README.md`).
+
+## Quick Match (2026-12-10)
+
+`MatchQueue` (`queue.mjs`) adds Durable Object migration `v9` and the `QUEUE` binding. Waiting players hold one hibernating WebSocket on `/v3/queue?mode=tag|draft|collector&q=<ticket JSON>`, one object per mode. Tickets meet only with the same signed build ID (the `b` parameter the Worker checked), the same room version (game version plus the mods mark) and the same group: Tag Easy / LVL -1 / mod mode / normal, Draft 1v1 / 2v2, Collector anyone. The first queued player gets `{t:'host',settings}` and hosts a private room the normal way, then sends `{t:'room',code}`; the others get `{t:'match'}`, then the code, and join normally. A player leaving before the code, a host's `{t:'fail'}`, or no code within 30 s puts the others back in the queue in their old place. Nothing is stored. Deploy this Worker before clients that show the Quick Match button. Tests: `queue.test.mjs`.

@@ -17,9 +17,10 @@ applyEffectOptions(undefined);assert.equal(effectOn('summonMusic'),true,'on by d
 
 // 2. mobile.js's own summonTrack / activeSummonMusic, run against a stub engine and a track() spy.
 const mobile=read('android/web/mobile.js');
-const start=mobile.indexOf('function summonTrack('),end=mobile.indexOf('\n',mobile.indexOf('const activeSummonMusic='));
+// activeSummonMusic is a function since the 50K-survey fix (the theme ends once its monster leaves the field).
+const start=mobile.indexOf('function summonTrack('),end=mobile.indexOf('\n}',mobile.indexOf('function activeSummonMusic('))+2;
 assert.ok(start>0&&end>start,'found summonTrack and activeSummonMusic');
-const make=new Function('effectOn','summonMusic','getEngine','track',`let engine;${mobile.slice(start,end)}\nreturn {summonTrack,activeSummonMusic,setEngine:e=>{engine=e}};`);
+const make=new Function('effectOn','summonMusic','getEngine','track',`let engine,snapshot;${mobile.slice(start,end)}\nreturn {summonTrack,activeSummonMusic,setEngine:e=>{engine=e},setSnapshot:s=>{snapshot=s}};`);
 const played=[],summonMusic=new WeakMap(),music=make(effectOn,summonMusic,null,name=>played.push(name));
 const duel={};music.setEngine(duel);
 
@@ -44,7 +45,7 @@ applyEffectOptions([]);assert.equal(music.activeSummonMusic(),undefined,'turning
 assert.match(mobile,/if\(activeSummonMusic\(\)\)return activeSummonMusic\(\);/,'screenMusic (solo duels)');
 assert.match(mobile,/track\(view\.phase==='duel'\?\(activeSummonMusic\(\)\|\|/,'Tag duels');
 assert.equal((mobile.match(/summonMusic\.get\(/g)||[]).length,1,'only activeSummonMusic reads it');
-assert.match(mobile,/music:summonTrack,/,'the cut-in uses summonTrack');
+assert.match(mobile,/music:(?:summonTrack|name=>summonTrack\(name,code\)),/,'the cut-in uses summonTrack');
 assert.match(read('android/web/legendary-summon.js'),/music\(theme\.hearts\?'summon-cute':'summon-epic'\)/);
 // Boss duel themes are untouched by this option.
 assert.doesNotMatch(read('android/web/music-config.js'),/summonMusic|effectOn/);

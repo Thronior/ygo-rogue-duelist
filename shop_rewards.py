@@ -34,7 +34,7 @@ BACKROW_REMOVAL=frozenset({
 BACKROW_REMOVAL |= {'Fuh-Rin-Ka-Zan','Infernal Flame Emperor','Ocean Dragon Lord - Neo-Daedalus',
  "Van'Dalgyon the Dark Dragon Lord"}
 
-def removes_backrow(card):return card['name'] in BACKROW_REMOVAL
+def removes_backrow(card):return random_removal(card.get('desc'))[1] if is_randomized(card) else card['name'] in BACKROW_REMOVAL
 
 NEGATION={'Magic Jammer','Seven Tools of the Bandit','Solemn Judgment'}
 DRAW={'Pot of Greed','Graceful Charity','Upstart Goblin','Jar of Greed','Reckless Greed','Card Destruction','Morphing Jar','Cyber Jar','Fiber Jar','Heart of the Underdog','Reload','Monster Recovery','Dragged Down into the Grave','White Magical Hat','Don Zaloog','Airknight Parshath','Sasuke Samurai',"Robbin' Goblin","Robbin' Zombie","Gravekeeper's Vassal"}
@@ -49,7 +49,10 @@ WARRIOR_SUPPORT={'Reinforcement of the Army','Command Knight','The A. Forces','M
 OJAMA_SUPPORT={'Heart of the Underdog','Human-Wave Tactics','The Law of the Normal','Triangle Power','Stumbling','Final Attack Orders','Non-Spellcasting Area','Cost Down','Giant Rat','Mother Grizzly','Flying Kamakiri #1','Shining Angel','Mystic Tomato','UFO Turtle','Pyramid Turtle'}
 DM_SUPPORT={'Dark Magic Curtain','Dark Magic Attack','Thousand Knives','Diffusion Wave-Motion','Magical Dimension','Apprentice Magician','Old Vindictive Magician','Skilled White Magician',"Magician's Valkyria",'Chaos Command Magician','Magical Marionette','Mage Power','Axe of Despair','Book of Secret Arts'}
 # Toon Briefcase, Toon Mask and Comic Hand: later Toon support added to Pegasus' pack (user, 2026-11-23).
-TOON_SUPPORT={'Toon Table of Contents','Toon Briefcase','Toon Mask','Comic Hand','Jinzo','Royal Decree','Trap Jammer','Seven Tools of the Bandit','Magic Jammer','Solemn Judgment','Mystical Space Typhoon','Dust Tornado','Heavy Storm','Giant Trunade'}
+# Discord Dec 10 (Nori): the generic staples that sat here from the first source (Jinzo, Royal Decree, Trap Jammer, Seven
+# Tools of the Bandit, Magic Jammer, Solemn Judgment, Mystical Space Typhoon, Dust Tornado, Heavy Storm, Giant Trunade)
+# made the Toon category look like Pegasus' pack; it now holds Toon cards and their own support only.
+TOON_SUPPORT={'Toon Table of Contents','Toon Briefcase','Toon Mask','Comic Hand'}
 GRAVE_SUPPORT={'Necrovalley','Royal Tribute','Rite of Spirit','Soul Release','Disappear','Kycoo the Ghost Destroyer','D.D. Warrior Lady','D.D. Assailant','Soul Absorption','A Cat of Ill Omen'}
 DICE={'Second Coin Toss','Dice Re-Roll','Dice Jar','Skull Dice','Graceful Dice'}
 MAGICIAN_SUPPORT={"Magician's Circle",'Magical Dimension','Pitch-Black Power Stone','Royal Magical Library','Mage Power'}
@@ -76,14 +79,17 @@ EXODIA_SET={'Exodia the Forbidden One','Exodia Necross','Contract with Exodia','
 CONTROL_EXTRA={'Autonomous Action Unit','Lava Golem','Soul Exchange'}
 # One shared theme list is rolled for every opponent on the encounter screen.
 
-LABELS={'lowlevel':'Level 2 and lower monsters','midlevel':'Level 3-4 monsters','highlevel':'Level 5-6 monsters','toplevel':'Level 7+ monsters','spirit':'Spirit monsters','union':'Union monsters','fusion':'Fusion monsters and Fusion Spells','equip':'Equip Spells and equip Traps','gambling':'Gambling cards','field':'Field Spells','normal_trap':'Normal Traps','draw':'Card draw','burn':'Burn damage','heal':'Life point recovery','stall':'Defensive stalls','pierce':'Piercing damage','harpie':'Harpie cards','gravekeeper':'Gravekeeper cards','darkmagician':'Dark Magician cards','exodia':'Exodia pieces','darkscorpion':'Dark Scorpion cards','guardian':'Guardian monsters and equipment','goblin':'Goblin cards','magician':'Magician cards','dragon':'Dragon monsters','warrior':'Warrior monsters','zombie':'Zombie monsters','machine':'Machine monsters','jar':'Jars and pots','hole':'Staple Traps','book':'Book cards','sword':'Sword cards','shield':'Shield cards','cyber':'Cyber cards','chaos':'Chaos cards','archfiend':'Archfiend cards','insect':'Insect monsters','aqua':'Aqua monsters','FIRE':'FIRE monsters','WATER':'WATER monsters','EARTH':'EARTH monsters','WIND':'WIND monsters','LIGHT':'LIGHT monsters','DARK':'DARK monsters','toon':'Toon monsters','amazoness':'Amazoness monsters','negation':'Negation cards','destruction':'Destruction cards','graveyard':'Graveyard cards','bounce':'Hand return cards','control':'Monster control cards','banish':'Banish cards','discard':'Discard cards','summon':'Summoning cards','normal_spell':'Normal Spells','ritual':'Ritual Monsters and Ritual Spells','normal':'Normal Monsters','effect':'Effect Monsters','flip':'Flip Effect Monsters','continuous':'Continuous Spells and Traps','quick_counter':'Quick-Play Spells and Counter Traps'}
+LABELS={'lowlevel':'Level 2 and lower monsters','midlevel':'Level 3-4 monsters','highlevel':'Level 5-6 monsters','toplevel':'Level 7+ monsters','spirit':'Spirit monsters','union':'Union monsters','fusion':'Fusion monsters and Fusion Spells','equip':'Equip Spells and equip Traps','gambling':'Gambling cards','field':'Field Spells','normal_trap':'Normal Traps','draw':'Card draw','burn':'Burn damage','heal':'Life point recovery','stall':'Defensive stalls','pierce':'Piercing damage','harpie':'Harpie cards','gravekeeper':'Gravekeeper cards','darkmagician':'Dark Magician cards','exodia':'Exodia pieces','darkscorpion':'Dark Scorpion cards','guardian':'Guardian monsters and equipment','goblin':'Goblin cards','magician':'Magician cards','dragon':'Dragon monsters','warrior':'Warrior monsters','zombie':'Zombie monsters','machine':'Machine monsters','jar':'Jars and pots','hole':'Staple Traps','book':'Book cards','sword':'Sword cards','shield':'Shield cards','cyber':'Cyber cards','chaos':'Chaos cards','archfiend':'Archfiend cards','insect':'Insect monsters','aqua':'Aqua monsters','FIRE':'FIRE monsters','WATER':'WATER monsters','EARTH':'EARTH monsters','WIND':'WIND monsters','LIGHT':'LIGHT monsters','DARK':'DARK monsters','toon':'Toon cards','amazoness':'Amazoness monsters','negation':'Negation cards','destruction':'Destruction cards','graveyard':'Graveyard cards','bounce':'Hand return cards','control':'Monster control cards','banish':'Banish cards','discard':'Discard cards','summon':'Summoning cards','normal_spell':'Normal Spells','ritual':'Ritual Monsters and Ritual Spells','normal':'Normal Monsters','effect':'Effect Monsters','flip':'Flip Effect Monsters','continuous':'Continuous Spells and Traps','quick_counter':'Quick-Play Spells and Counter Traps'}
 
 
 # Every monster Type/Attribute represented in the card database can be rolled,
 # except Divine-Beast: it is retired because DIVINE already covers the same Gods.
 MONSTER_TYPES=('Aqua','Beast','Beast-Warrior','Dinosaur','Dragon','Fairy','Fiend','Fish','Insect','Machine','Plant','Pyro','Reptile','Rock','Sea Serpent','Spellcaster','Thunder','Warrior','Winged Beast','Zombie')
 ATTRIBUTES=('LIGHT','DARK','EARTH','WIND','WATER','FIRE','DIVINE')
-LABELS.update({key:key+' monsters' for key in MONSTER_TYPES+ATTRIBUTES})
+# "X cards", not "X monsters" (user, Dec 10, like "Toon cards"): every Type/Attribute shelf also holds the Spells and Traps
+# that support it (supports/matches below). Only the labels changed; the keys saved runs keep are the same, and
+# normalize_reward gives old saves the new label.
+LABELS.update({key:key+' cards' for key in MONSTER_TYPES+ATTRIBUTES})
 # Type/Attribute categories also accept any card whose text names that Type or
 # Attribute (longest name wins, so "Winged Beast" never counts as "Beast").
 _MENTION_PATTERN=re.compile(r'(?<![A-Za-z-])('+'|'.join(re.escape(n) for n in sorted(MONSTER_TYPES+ATTRIBUTES,key=len,reverse=True))+r')(?![A-Za-z])')
@@ -126,7 +132,7 @@ RETIRED_THEMES={'sword':'equip','shield':'stall','book':'Spellcaster',
 RETIRED_THEMES.update({key.lower():key for key in MONSTER_TYPES if key.lower() in LABELS and key.lower()!=key})
 for _key in RETIRED_THEMES:LABELS.pop(_key,None)
 # Divine-Beast keeps a label for race coverage, but is never offered as a reward.
-LABELS['Divine-Beast']='Divine-Beast monsters'
+LABELS['Divine-Beast']='Divine-Beast cards'
 NON_REWARD_KEYS=frozenset({'Divine-Beast'})
 
 def normalize_reward(reward):
@@ -295,7 +301,7 @@ CORE_KEYS=frozenset(CORE_WORDS)|frozenset(CORE_EXTRA)
 _core_cache={}
 def is_core(card,key):
  key=RETIRED_THEMES.get(key,key)
- if key not in CORE_KEYS:return False
+ if key not in CORE_KEYS or is_randomized(card):return False
  name=card['name'];memo=(card.get('id'),name,key)
  if memo in _core_cache:return _core_cache[memo]
  if name in CORE_EXCLUDE.get(key,()):out=False
@@ -313,7 +319,7 @@ def is_core(card,key):
 SUPPORT_WEIGHT=1.5
 def supports(card,key):
  if key not in MONSTER_TYPES and key not in ATTRIBUTES:return False
- name=card['name']
+ name='' if is_randomized(card) else card['name']
  return key in supported(card.get('desc')) or name in RACE_SUPPORT.get(key,()) or name in ATTR_SUPPORT.get(key,()) or (key=='DIVINE' and name in DIVINE_SUPPORT)
 # Weak Normal Monsters (user, 2026-11-26): the Normal Monsters in the Stinkers pack weigh x0.5 on every featured shelf but
 # Normal Monsters'.
@@ -346,8 +352,89 @@ def deck_weighted_slots(key,count=5):
  if key in PARTLY_DECK_WEIGHTED:return min(count,round(PARTLY_DECK_WEIGHTED[key]*count/5))
  return count if key in DECK_WEIGHTED else 0
 
+# Randomized cards in shop categories (itch, Xer7; user 2026-12-10: "put cards that are generated into fitting categories so
+# that when the player chooses one they can show up there"). A randomized card (random_cards.py) borrows its name and art
+# from real cards, so nothing here looks at its name: the name lists above describe what the real card does. It fits a
+# category by its generated card type, Type, Attribute, Level and effect text instead. It has no archetype (no set codes),
+# so the archetype and staple categories hold no randomized cards; Harpie still takes Winged Beast monsters.
+def is_randomized(card):return card.get('randomized') is not None
+_R_KINDS=r"(?:Monster Cards?|monsters?|Spell/Trap Cards?|Spell and Trap Cards?|Spell(?: Card)?s? (?:or|and) Trap Cards?|Spells?/Traps?|Spells?|Traps?|cards?)\b"
+# "all cards in your GY" or "monsters in your Main Monster Zones" are not the opponent's field.
+_R_AWAY=r"(?! (?:in|from) (?:both|your|each|the)[^.;:]{0,30}(?:GY|Deck|hand|Graveyard|Zones?|field))(?! you control)"
+_R_OPP=(r"(?:"+_R_KINDS+r"[^.;:]{0,25}?(?:your opponent controls|on the field|in your opponent's (?:Spell & Trap Zone|Monster Zone))"
+ r"|(?:your |the |that )?opponent's (?:face-up |face-down |Set )?(?:Attack Position |Defense Position )?"+_R_KINDS+r"(?! by battle)"+_R_AWAY+
+ r"|all (?:face-up |face-down |Set |other )?(?:Attack Position |Defense Position )?"+_R_KINDS+_R_AWAY+")")
+_R_VERB=r"\b(?:destroy|banish|return|send)\b(?! this card| control| it to| them to)"
+_R_REMOVE=(re.compile(_R_VERB+r"[^.;:]{0,60}?("+_R_OPP+")",re.I),
+ re.compile(r"\btarget [^.;:]{0,60}?("+_R_OPP+r")[^.:]{0,40}?; [^.:]{0,60}?"+_R_VERB+r" (?:it|them|that|those|the target)",re.I))
+@functools.lru_cache(maxsize=4096)
+def random_removal(text):
+ """(removes monsters, removes Spells/Traps) for a randomized card's text: it destroys, banishes, returns or sends cards
+ on the opponent's side of the field (or anywhere on the field). A plain "card" counts as both."""
+ hit=[m.group(1).lower() for s in re.split(r'(?<=\.)\s+',text or '') for rx in _R_REMOVE for m in rx.finditer(s)]
+ if not hit:return (False,False)
+ objs=' '.join(hit);plain='card' in objs.replace('monster card','').replace('spell/trap card','').replace('trap card','')
+ return ('monster' in objs or plain,'spell' in objs or 'trap' in objs or plain)
+# Categories that are a list of real cards' effects read the generated text instead.
+_R_TEXT={k:re.compile(v,re.I) for k,v in {
+ 'draw':r'\bdraw (?:\d+|one|two|three|a|the same number of) cards?',
+ 'burn':r'inflict[^.;]{0,40}damage to your opponent|inflict \d+ damage\b(?! to you\b)',
+ 'heal':r'\bgain\b[^.;]{0,30}\b(?:LP|Life Points)\b|increase your Life Points',
+ 'stall':r'(?<!this card )(?<!This card )cannot (?:declare an )?attack|negate (?:the |that |an |its |1 )?attack|end the Battle Phase|skip[^.;]{0,20}Battle Phase|neither player can conduct (?:a|their) Battle Phase',
+ 'summon':r'(?<!cannot be )(?<!Cannot be )(?<!must be )(?<!Must be )\bSpecial Summon\b(?! this card from (?:your )?hand by)',
+ 'negation':r'\bnegate\b[^.;]{0,40}(?:effect|activation|Summon|Spell|Trap)',
+ 'direct':r'piercing|attack (?:your opponent )?directly|difference between[^.;]{0,40}DEF',
+ 'fusion':r'Fusion Summon|Fusion Material',
+}.items()}
+# Archetypes and staples are lists of real cards and names: no randomized card is in them.
+_R_NAMED=frozenset({'staple_trap','staple_spell','staple_monster','lv','ninja','blueeyes','chaos','ojama','amazoness','archfiend',
+ 'gravekeeper','guardian','goblin','magician','darkmagician','darkscorpion','sword','book','shield','cyber'})
+def random_matches(card,key):
+ """matches() for a randomized card: its generated card type, Type, Attribute, Level and effect text only."""
+ key=RETIRED_THEMES.get(key,key);t=card['data']['type'];d=card.get('desc') or '';low=d.lower();monster=bool(t&1)
+ if key in _R_NAMED:return False
+ if key in ATTRIBUTES:return (monster and card.get('attribute')==key) or key in supported(d)
+ if key=='normal':return bool(monster and t&16)
+ if key=='effect':return bool(monster and t&32)
+ if key=='flip':return bool(monster and t&0x200000)
+ if key=='spell':return bool(t&2) and not bool(t&0x80)
+ if key=='trap':return bool(t&4)
+ if key=='quick_counter':return bool((t&2 and t&0x10000) or (t&4 and t&0x100000))
+ if key=='continuous':return bool(t&6 and t&0x20000)
+ if key=='ritual':return bool(t&0x80 and t&3)
+ if key=='toon':return bool(monster and t&0x400000)
+ if key=='spirit':return bool(monster and t&0x200)
+ if key=='union':return bool(monster and t&0x400)
+ if key=='equip':return bool(t&0x40000)
+ if key=='field':return bool(t&2 and t&0x80000)
+ if key=='fusion':return bool(t&0x40) or bool(_R_TEXT['fusion'].search(d))
+ if key=='lowlevel':return monster and (card.get('level') or 0)<=2
+ if key=='midlevel':return monster and 3<=(card.get('level') or 0)<=4
+ if key=='highlevel':return monster and 5<=(card.get('level') or 0)<=6
+ if key=='toplevel':return monster and (card.get('level') or 0)>=7
+ if key=='harpie':return monster and card.get('race')=='Winged Beast'
+ if key=='monster_removal':return random_removal(d)[0]
+ if key=='spelltrap_removal':return random_removal(d)[1]
+ if key=='negation':return bool(t&4 and t&0x100000) or bool(_R_TEXT['negation'].search(d))
+ # Exodia and Jars stand for drawing here: the pieces and the Pots are names.
+ if key in ('draw','exodia','jar'):return bool(_R_TEXT['draw'].search(d))
+ if key in _R_TEXT:return bool(_R_TEXT[key].search(d))
+ if key=='tribute':return 'Tribute Summon' in d and not _NO_TRIBUTE.search(d)
+ if key=='spell_counter':return 'Spell Counter' in d
+ if key=='token':return bool(_TOKEN.search(d))
+ if key=='search':return bool(_SEARCH.search(d))
+ if key=='destruction':return 'destroy' in low
+ if key=='graveyard':return 'graveyard' in low or 'GY' in d
+ if key=='bounce':return 'return' in low and 'hand' in low
+ if key=='banish':return 'banish' in low or 'remove from play' in low or 'removed from play' in low
+ if key=='discard':return 'discard' in low
+ if key=='control':return any(w in low for w in ('take control','takes control','gain control','switch control','switches control','change control'))
+ if key=='gambling':return any(w in low for w in ('six-sided die','toss a coin','coin toss','roll a die','die roll','heads or tails','toss','roll a six'))
+ return (monster and (card.get('race') or '').casefold()==key.casefold()) or key in supported(d)
+
 def matches(card,key):
  if card.get('id')==190000050:return False
+ if is_randomized(card):return random_matches(card,key)
  key=RETIRED_THEMES.get(key,key)
  t=card['data']['type']
  if key in CORE_KEYS and is_core(card,key):return True

@@ -17,7 +17,7 @@ function sandbox({native}={}){
   localStorage:{setItem:(k,v)=>ctx.local.set(k,v)},
   // What persist has called since (mods, upload guard, local save time; storeWithRoom since 2026-12-08, here without a
   // kept replaced save, so a refused write still throws).
-  modSave:{active:()=>false},uploadAllowed:()=>true,noteLocalSave(){},storeWithRoom:(storage,key,text)=>storage.setItem(key,text),
+  modSave:{active:()=>false},storageWatch:{check(){}},uploadAllowed:()=>true,noteLocalSave(){},storeWithRoom:(storage,key,text)=>storage.setItem(key,text),
   // The message is shared with the duel's save warning since 2026-12-08 (test_save_failure_duel_dec8.mjs).
   SAVE_FAILED:source.match(/const SAVE_FAILED='([^']+)'/)[1]};
  ctx.window=native?{ShadowNative:native}:{};if(native)ctx.ShadowNative=native;

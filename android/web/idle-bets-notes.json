@@ -2,6 +2,66 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.8",
+   "date": "2026-12-11",
+   "notes": {
+    "en": [
+     "The 85 Ultimate Collectors are now one duelist: shorter pick lists, and each pick plays a random Ultimate Collector deck.",
+     "Fixed boards that stayed on \"Shuffling decks…\" forever and blank Destiny Duels.",
+     "Turning Cheer music off also silences the applause.",
+     "Updated to YGO Rogue Duelist 0.2.57: 8 new fused relics, Deds' new relic art and many fixes."
+    ],
+    "de": [
+     "Die 85 Ultimativen Sammler sind jetzt ein Duellant: kürzere Auswahllisten, und jede Wahl spielt ein zufälliges Deck eines Ultimativen Sammlers.",
+     "Tische, die für immer bei „Decks werden gemischt…“ hingen, und leere Schicksalsduelle sind behoben.",
+     "Wenn die Jubelmusik aus ist, verstummt auch der Applaus.",
+     "Aktualisiert auf YGO Rogue Duelist 0.2.57: 8 neue verschmolzene Relikte, neue Relikt-Bilder von Deds und viele Fehlerbehebungen."
+    ],
+    "es": [
+     "Los 85 Coleccionistas Definitivos ahora son un solo duelista: listas más cortas, y cada elección juega un deck de Coleccionista Definitivo al azar.",
+     "Corregidas las mesas que se quedaban para siempre en «Barajando decks…» y los Duelos del Destino en blanco.",
+     "Al apagar la música de ánimo también se silencian los aplausos.",
+     "Actualizado a YGO Rogue Duelist 0.2.57: 8 reliquias fusionadas nuevas, nuevo arte de reliquias de Deds y muchas correcciones."
+    ],
+    "fr": [
+     "Les 85 Collectionneurs Ultimes ne sont plus qu'un seul duelliste : listes plus courtes, et chaque choix joue un deck de Collectionneur Ultime au hasard.",
+     "Corrigé : les tables bloquées pour toujours sur « Mélange des decks… » et les Duels du Destin vides.",
+     "Couper la musique d'encouragement coupe aussi les applaudissements.",
+     "Mis à jour vers YGO Rogue Duelist 0.2.57 : 8 nouvelles reliques fusionnées, nouvelles illustrations de reliques par Deds et beaucoup de corrections."
+    ],
+    "it": [
+     "Gli 85 Collezionisti Supremi ora sono un solo duellante: liste più corte, e ogni scelta gioca un deck casuale di un Collezionista Supremo.",
+     "Risolti i tavoli fermi per sempre su «Mescolo i deck…» e i Duelli del Destino vuoti.",
+     "Spegnendo la musica del tifo si spengono anche gli applausi.",
+     "Aggiornato a YGO Rogue Duelist 0.2.57: 8 nuove reliquie fuse, nuove illustrazioni delle reliquie di Deds e tante correzioni."
+    ],
+    "ja": [
+     "85人のアルティメットコレクターが1人のデュエリストになりました。選択リストが短くなり、選ぶたびにランダムなアルティメットコレクターのデッキを使います。",
+     "「デッキをシャッフル中…」のまま止まる台と、空の運命のデュエルを修正しました。",
+     "応援BGMをオフにすると拍手も消えます。",
+     "YGO Rogue Duelist 0.2.57に更新：新しい融合レリック8種、Dedsさんによる新しいレリックのイラスト、多数の修正。"
+    ],
+    "ko": [
+     "85명의 얼티밋 컬렉터가 이제 한 명의 듀얼리스트입니다. 선택 목록이 짧아지고, 고를 때마다 무작위 얼티밋 컬렉터 덱을 사용합니다.",
+     "\"덱 셔플 중…\"에서 영원히 멈추던 보드와 빈 운명의 듀얼을 고쳤습니다.",
+     "응원 음악을 끄면 박수 소리도 꺼집니다.",
+     "YGO Rogue Duelist 0.2.57로 업데이트: 새 융합 유물 8종, Deds의 새 유물 그림, 많은 수정."
+    ],
+    "pt": [
+     "Os 85 Colecionadores Supremos agora são um só duelista: listas mais curtas, e cada escolha joga um deck aleatório de Colecionador Supremo.",
+     "Corrigidas as mesas presas para sempre em \"Embaralhando decks…\" e os Duelos do Destino em branco.",
+     "Desligar a música de torcida também silencia os aplausos.",
+     "Atualizado para YGO Rogue Duelist 0.2.57: 8 novas relíquias fundidas, nova arte de relíquias de Deds e muitas correções."
+    ],
+    "zh": [
+     "85位终极收藏家现在合为一名决斗者：选择列表更短，每次选择会随机使用一位终极收藏家的卡组。",
+     "修复了一直停在“正在洗牌…”的桌面和空白的命运决斗。",
+     "关闭助威音乐后，掌声也会一起关闭。",
+     "更新至YGO Rogue Duelist 0.2.57：8个新的融合遗物、Deds绘制的新遗物插图以及大量修复。"
+    ]
+   }
+  },
+  {
    "version": "1.7",
    "date": "2026-12-09",
    "notes": {

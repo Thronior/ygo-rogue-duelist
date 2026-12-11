@@ -69,7 +69,7 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.SHUFFLE_SET_CARD)for(const c of m.cards||[]){memory.delete(key(c.from));memory.delete(key(c.to));}
   }
  }
- start(...args){this.selfReturns=null;this.metalmorphShields=null;this.effectShieldUsed=new Map();this.solvingMoves=null;this.ritualScarSummons=0;this.finalCountdowns=[];this.normalSummonTurn=null;this.ordealKnown=[[],[]];this.handSeen=null;this.handNameGuesses=0;this.misprintedHandStats=[new Map(),new Map()];this.misprintedHands=[new Set(),new Set()];this.cancelledAttacks=new Map();this.tributeSets=new Set();this.releasedForSet=[0,0];this.piercingTurn={};this.piercingCards=new Map();this.feedbackStats=new Map();this.orDealGuesses=0;this.hiddenAttackGuesses=[0,0];this.reasoningSeed=Number(args[5])>>>0;this.questionGuesses=0;this.summoningPlayer=null;this.expertTarget=null;this.attackLocks=new Map();this.cardTargets=new Map();this.limiterDoom=new Set();this.cardTurnCounts=new Map();this.activationCounts=new Map();this.disabledField=0;this.trapMonsterZones=[new Map(),new Map()];this.declaredRaces=new Map();this.rebornMonsters=new Map();this.summonedMonsters=new Map();this.specialMonsters=new Map();this.resolvingChain=0;this.fieldKnowledge=new FieldKnowledge();this.exodiaPlan=[false,false];this.fieldToGraveTurn=[0,0];this.aiModifiers=JSON.parse(String(args[8]||'').match(/^-- SHADOW_RUN_AI (.+)$/m)?.[1]||'{}');this.fusionSupport={};this.fusionMaterialCandidates=[];this.fusionMaterialCandidateKeys=new Set();this.pendingSummons=[];this.events=[];this.visuals=[];this.selectionHint=null;this.peak={peak_attack:0,peak_defense:0,peak_field:0,turns:0};this.sleeveMetrics=null;this.effect=null;this.materialSubject=null;this.attacker=null;this.chainDepth=0;this.battleOpen=false;this.chainedSinceAttack=false;this.activeChain=[];this.effectTargets=[];this.battleProtected=[false,false];this.attackCard=null;this.attackTarget=null;this.inDamageStep=false;this.lastSummoned=[];this.revealedHands=[{},{}];this.resolutionSource=0;
+ start(...args){this.selfReturns=null;this.zeroBlows=null;this.metalmorphShields=null;this.effectShieldUsed=new Map();this.solvingMoves=null;this.ritualScarSummons=0;this.finalCountdowns=[];this.normalSummonTurn=null;this.ordealKnown=[[],[]];this.handSeen=null;this.handNameGuesses=0;this.misprintedHandStats=[new Map(),new Map()];this.misprintedHands=[new Set(),new Set()];this.cancelledAttacks=new Map();this.tributeSets=new Set();this.releasedForSet=[0,0];this.piercingTurn={};this.piercingCards=new Map();this.feedbackStats=new Map();this.orDealGuesses=0;this.hiddenAttackGuesses=[0,0];this.reasoningSeed=Number(args[5])>>>0;this.questionGuesses=0;this.summoningPlayer=null;this.expertTarget=null;this.attackLocks=new Map();this.cardTargets=new Map();this.limiterDoom=new Set();this.cardTurnCounts=new Map();this.activationCounts=new Map();this.disabledField=0;this.trapMonsterZones=[new Map(),new Map()];this.declaredRaces=new Map();this.rebornMonsters=new Map();this.summonedMonsters=new Map();this.specialMonsters=new Map();this.resolvingChain=0;this.fieldKnowledge=new FieldKnowledge();this.exodiaPlan=[false,false];this.fieldToGraveTurn=[0,0];this.aiModifiers=JSON.parse(String(args[8]||'').match(/^-- SHADOW_RUN_AI (.+)$/m)?.[1]||'{}');this.fusionSupport={};this.fusionMaterialCandidates=[];this.fusionMaterialCandidateKeys=new Set();this.pendingSummons=[];this.events=[];this.visuals=[];this.selectionHint=null;this.peak={peak_attack:0,peak_defense:0,peak_field:0,turns:0};this.sleeveMetrics=null;this.effect=null;this.materialSubject=null;this.attacker=null;this.chainDepth=0;this.battleOpen=false;this.chainedSinceAttack=false;this.activeChain=[];this.effectTargets=[];this.battleProtected=[false,false];this.attackCard=null;this.attackTarget=null;this.inDamageStep=false;this.lastSummoned=[];this.revealedHands=[{},{}];this.resolutionSource=0;
   // Secret (time-wizard-growth.js): only for human seats (humanSeats) holding a Time Wizard; recorded with the duel.
   if(this.humanSeats?.length)args[8]=withGrowth(args[8],args,this.humanSeats,this.data);
   return super.start(...args)}
@@ -188,6 +188,9 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.HINT&&m.hint_type===2&&Number(m.hint)===1900000050&&m.player===0)this.events.push({kind:'ancient_treasure',card:190000050});
   // Secret (time-wizard-growth.js): the giggle plays on the device whose side it is (cuesFor flips PvP seat 1).
   if(m.type===M.HINT&&m.hint_type===2&&Number(m.hint)===GROWTH_HINT)this.visuals.push({kind:'giggle',player:m.player});
+  // Thousand-Hand Rite (relics_dec10_c.RITE_HINT): the Ritual Monsters waiting outside the Duel as its Extra Deck. -1
+  // starts a new list, then one hint per card; the Extra Deck pile counts and lists them (engine.snapshot, showPile).
+  if(m.type===M.HINT&&m.hint_type===2){const v=Number(m.hint)-4200000000000;if(v>=-1&&v<100000000000){this.riteVault??=[[],[]];const list=this.riteVault[m.player?1:0];if(v<0)list.length=0;else list.push(v);return;}}
   // A mod's in-duel event happened (mod_events.py HINT + mod index * 1000 + event index): mod-events.js shows it.
   if(m.type===M.HINT&&m.hint_type===2){const ev=Number(m.hint)-3800000000000;if(ev>=0&&ev<100000000){this.visuals.push({kind:'mod-event',index:ev,player:m.player});return;}}
   if(m.type===M.HINT&&m.hint_type===2&&Number(m.hint)===1900000051&&m.player===0){this.events.push({kind:'ritual_scar'});this.ritualScarSummons=(this.ritualScarSummons||0)+1;}
@@ -359,6 +362,10 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.HINT&&m.hint_type===3)this.selectionHint=Number(m.hint);
   // Card sleeve feats (sleeve-metrics.js), read before this damage lowers the LP.
   observeSleeveMessage(this,m);
+  // flag Dec 10 (783c080d): a blow that takes a player to 0 LP. Phoenix Feather (the CPU's copy through Relic Mirror, too)
+  // gives 1000 LP back right after it, so that blow ended nothing: when the LP comes back (end of this handler), its
+  // exact_lethal / overkill records and its lethal-hit cue are taken back and its LP cue is marked survived (no KO, no banner).
+  const blowToZero=m.type===M.DAMAGE&&m.amount>0&&this.lp[m.player]>0&&m.amount>=this.lp[m.player],blowEvents=this.events.length,blowVisuals=this.visuals.length;
   // How far the final blow went past the opponent's remaining LP (Overkill Bounty, approved_relics.rewards).
   if(m.type===M.DAMAGE&&m.player===1&&this.lp[1]>0&&m.amount>this.lp[1])this.events.push({kind:'overkill',amount:m.amount-this.lp[1]});
   if(m.type===M.DAMAGE&&m.player===1&&m.amount>0&&m.amount===this.lp[1]){this.events.push({kind:'exact_lethal'});this.visuals.push({kind:'lethal-hit',player:m.player});}
@@ -403,6 +410,15 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.RECOVER&&m.player===0)add('recover',{amount:m.amount});
   if(m.type===M.DRAW&&m.player===0)add('draw',{amount:m.drawn?.length??m.cards?.length??m.count??1});
   if(m.type===M.SET&&m.controller===0)add('set',{card:m.code});
+  if(blowToZero)(this.zeroBlows??=[null,null])[m.player]={events:this.events.slice(blowEvents).filter(x=>x.kind==='exact_lethal'||x.kind==='overkill'),visuals:this.visuals.slice(blowVisuals).filter(v=>v.kind==='lethal-hit'||v.kind==='lp')};
+  // That player is back above 0 LP (Phoenix Feather's Duel.SetLP, or any gain at 0): the blow did not end the duel.
+  // this.lp is still the LP before this message here (engine.advance applies it after onMessage).
+  const blow=this.zeroBlows?.[m.player];
+  if(blow&&this.lp[m.player]<=0&&(m.type===M.LPUPDATE&&m.lp>0||m.type===M.RECOVER&&m.amount>0)){
+   this.zeroBlows[m.player]=null;
+   for(const x of blow.events){const i=this.events.indexOf(x);if(i>=0)this.events.splice(i,1)}
+   for(const v of blow.visuals){if(v.kind==='lp')v.survived=true;else{const i=this.visuals.indexOf(v);if(i>=0)this.visuals.splice(i,1)}}
+  }
  }
  snapshot(){const s=super.snapshot();s.effectTargets=(this.effectTargets||[]).map(t=>({...t}));
   // players[p].locked: that player's locked zones as bits, Monster Zones 0-4 and Spell & Trap Zones 8-13 (mobile.js zone()).
@@ -615,6 +631,9 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    const seq=this.attacker?.player===p?this.attacker.sequence:this.attackCard?.sequence,attacker=own.find(c=>c.sequence===seq&&this.name(c.code)==='Panther Warrior')||own.find(c=>this.name(c.code)==='Panther Warrior');
    const choices=(m.select_cards||[]).map((c,i)=>({c:live(c)||c,i})).filter(x=>attacker&&smart.pantherTributeAllowed(attacker,x.c,!enemy.length)).sort((a,b)=>smart.pantherTributeCost(a.c)-smart.pantherTributeCost(b.c));
    if(choices.length)return {type:R.SELECT_UNSELECT_CARD,index:choices[0].i};
+   // flag Dec 10 (3ac80e45): under a must-attack effect (Barbarian's Rage, Berserker's Pact) the core offers no Main Phase 2 /
+   // End Phase, so a cancelled declaration came straight back and the duel stood still. A forced attack pays the cheapest cost.
+   if(this.attacker?.player===p&&this.attacker.canStop===false){const any=(m.select_cards||[]).map((c,i)=>({c:live(c)||c,i})).filter(x=>!attacker||x.c.sequence!==attacker.sequence).sort((a,b)=>smart.pantherTributeCost(a.c)-smart.pantherTributeCost(b.c));if(any.length)return {type:R.SELECT_UNSELECT_CARD,index:any[0].i};}
    if(m.can_cancel||m.can_finish){if(this.attacker?.player===p)this.cancelledAttacks?.set(p+':'+this.attacker.sequence,this.attackBoardKey());return {type:R.SELECT_UNSELECT_CARD,index:null};}
   }
   // Obelisk's cost: Tribute 2 other monsters, never Obelisk itself (flag 38896d7b, 2026-11-26: it Tributed itself and lost a
@@ -863,6 +882,12 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    // the piercing damage (flag e287cd5e: Nin-Ken Dog 1800/1000 went to Defense before a piercing 2300 Luster Dragon).
    const piercedAnyway=f=>{const beats=enemy.filter(x=>visible(x)&&(x.position&1)&&atk(x)>atk(f));return beats.length>0&&beats.every(x=>atk(x)>def(f)&&smart.pierce(x,1-p,true))};
    const defend=boardLethal||attackPlan?-1:m.pos_changes.findIndex(c=>{const f=this.query(p,L.MZONE)[c.sequence];return f&&(f.position&1)&&smart.saferPosition(f)!==true&&!clearedFirst(f)&&!piercedAnyway(f)&&/* Guarded by our back row (Paul McGregor deck review, 2026-11-28). */!smart.guardedRaider({controller:p,location:L.MZONE,...f,sequence:c.sequence})&&/* Overpowering Eye let it attack directly (Ethan Shark T1 deck review, 2026-11-29). */!(m.to_bp&&!(f.attack_count>0)&&!smart.attackBlocked(f,p)&&this.directAttackers?.has(`${p}:${c.sequence}`))&&(/* flag/Discord Nov 30b (flag 06172016): a 0-ATK monster with DEF never wins a battle in Attack Position (Ojama Yellow took 1,500 for lethal), even before the opponent has a monster out. */(atk(f)<=0&&def(f)>0&&!/(declares an attack|this card attacks|attacks directly)/i.test(desc(f)))||(this.name(f.code)==='Spirit Reaper'&&!smart.reaperDirectReady(f))||(smart.attackBlocked(f,p)&&def(f)>atk(f))||enemy.some(x=>(x.position&1)&&atk(x)>atk(f)))&&(this.name(f.code)==='Spirit Reaper'?!smart.reaperBattleReady(f):!(m.to_bp&&!smart.attackBlocked(f,p)&&enemy.some(x=>atk(f)>strength(x))));});
+   // Gaia's Bulwark / Barbarian's Rage on the player's side (user, 2026-12-10): our Attack Position monsters must attack. One
+   // whose forced attack loses goes to Defense first; then we skip the Battle Phase when the forced attacks (and the Bulwark's
+   // switch of one of our Defense Position monsters) cost more than our attacks win (smart.forcedBattle).
+   const forced=m.to_bp&&!boardLethal?smart.forcedBattle?.():null;
+   if(forced){const loser=m.pos_changes.findIndex(c=>{const f=this.query(p,L.MZONE)[c.sequence];return f&&(f.position&1)&&forced.losers.some(x=>x.sequence===c.sequence)});if(loser>=0)return idle(I.SELECT_POS_CHANGE,loser);
+    if(m.to_ep&&forced.loss+forced.flipRisk>0&&forced.loss+forced.flipRisk>=forced.gain)return idle(I.TO_EP);}
    if(defend>=0)return idle(I.SELECT_POS_CHANGE,defend);
    return idle(m.to_bp?I.TO_BP:I.TO_EP);
   }

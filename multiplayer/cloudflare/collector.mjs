@@ -3,7 +3,7 @@ import {draftStarter,loadoutStarter,dealStarter} from '../../android/web/draft-s
 import {validateDeck,validateDraftDeck,deckCards,rankFor,randomAllowance,roomSize,teamOf,teamSeats,duelOrder,teamsFromSlots,moveSlot} from '../../android/web/collector-rules.js';
 import cards from './collector-cards.json' with {type:'json'};
 import {isDuelAdmin,isShowAdmin} from '../../android/web/room-admin.js';
-import {cleanRoomName,LIST_LIMIT,parsePlace,estimatePing} from './registry.mjs';
+import {cleanRoomName,LIST_LIMIT,parsePlace,estimatePing,ROOM_AWAY_HIDE} from './registry.mjs';
 const DRAFT_RELIC_KEYS=new Set(DRAFT_RELICS);
 // Draft relics whose "When acquired, add ... to your card pool" happens at the Draft Screen pick (draftOp 'pick').
 const RELIC_POOL_CARDS={final_hour:cards.filter(c=>c.name==='Final Countdown').map(c=>c.id)};
@@ -43,9 +43,16 @@ const PRUNE_KEY='draftprune:budget',PRUNE_DAILY=20000;
 // spectator's client replay the duel like a player's. The key lets the spectator onto the match hub (hub.mjs), which
 // never lets it act. Rooms from before the hub (no room.hub) cannot be watched. Older clients send no watch flag.
 const watchable=r=>!!r&&r.phase!=='complete'&&!r.cancelled&&!!r.hub;
+// Dead rooms (user, 2026-12-10: "inactive rooms where the players are disconnected don't show on the room list"). A hub
+// room carries `away` (when its last player socket closed; the match hub reports it, hub.mjs MatchHub.drop) from the
+// moment it is made until a player's first hub connect, and again whenever every seat has left. The list skips rooms
+// away for ROOM_AWAY_HIDE (90 s, registry.mjs); any player's hub connect clears it and lists the room again. Nothing
+// else changes: the room, its seats and joins with the code stay as they were. `away` rides in the small timing row.
+const TIMING=['seen','charged','disconnectLeft','turnLeft','clockAt','away'];
+const deadRoom=(r,now)=>!!r.hub&&!!r.away&&now-r.away>=ROOM_AWAY_HIDE;
 const WATCH_FIELDS=['code','phase','game','score','first','seed','size','slots','teams','loop','relics','starters','noRelics','starterRelics','randomPack','round','target','winner','reason','ended','games','listed','name'];
 export class CollectorRegistry {
- constructor(ctx,env){this.validate=validateDeck;this.ctx=ctx;this.env=env;this.tail=Promise.resolve();this.cache=new Map();this.timingCache=new Map();this.alarmAt=null;ctx.blockConcurrencyWhile(async()=>{
+ constructor(ctx,env){this.validate=validateDeck;this.ctx=ctx;this.env=env;this.tail=Promise.resolve();this.liveAt=new Map();this.cache=new Map();this.timingCache=new Map();this.alarmAt=null;ctx.blockConcurrencyWhile(async()=>{
  this.data={players:{},rooms:{}};const stored=await ctx.storage.list({prefix:'collector:'});
  for(const [key,meta] of stored){if(!key.endsWith(':meta'))continue;const base=key.slice(0,-5);let text='';for(let i=0;i<meta.count;i++)text+=stored.get(base+':'+i);const value=JSON.parse(text),[,kind,id]=base.split(':');this.data[kind][id]=value;this.cache.set(base,{text,count:meta.count});}
  for(const [id,room] of Object.entries(this.data.rooms)){const timing=stored.get('collector:timing:'+id);if(timing){Object.assign(room,timing);this.timingCache.set(id,JSON.stringify(timing));}}
@@ -73,8 +80,8 @@ export class CollectorRegistry {
  }
  async persist(){
  this.prune();
- const timingChanges=[];const changes=[];for(const kind of ['players','rooms'])for(const [id,value] of Object.entries(this.data[kind])){const base=`collector:${kind}:${id}`,text=JSON.stringify(kind==='rooms'?Object.fromEntries(Object.entries(value).filter(([k])=>!['seen','charged','disconnectLeft','turnLeft','clockAt'].includes(k))):value),previous=this.cache.get(base);if(previous?.text===text)continue;changes.push({base,text,count:Math.ceil(text.length/30000),oldCount:previous?.count||0});}
- for(const [id,room] of Object.entries(this.data.rooms)){const timing=Object.fromEntries(['seen','charged','disconnectLeft','turnLeft','clockAt'].filter(k=>k in room).map(k=>[k,room[k]])),text=JSON.stringify(timing);if(this.timingCache.get(id)!==text)timingChanges.push({id,timing,text});}
+ const timingChanges=[];const changes=[];for(const kind of ['players','rooms'])for(const [id,value] of Object.entries(this.data[kind])){const base=`collector:${kind}:${id}`,text=JSON.stringify(kind==='rooms'?Object.fromEntries(Object.entries(value).filter(([k])=>!TIMING.includes(k))):value),previous=this.cache.get(base);if(previous?.text===text)continue;changes.push({base,text,count:Math.ceil(text.length/30000),oldCount:previous?.count||0});}
+ for(const [id,room] of Object.entries(this.data.rooms)){const timing=Object.fromEntries(TIMING.filter(k=>k in room).map(k=>[k,room[k]])),text=JSON.stringify(timing);if(this.timingCache.get(id)!==text)timingChanges.push({id,timing,text});}
  // Rows of pruned rooms and players, within today's budget.
  const day=new Date().toISOString().slice(0,10);if(this.pruneBudget.day!==day)this.pruneBudget={day,rows:0};
  const gone=[];let budget=PRUNE_DAILY-this.pruneBudget.rows;
@@ -123,11 +130,15 @@ export class CollectorRegistry {
  const p=this.data.players[id],room=p?.room?this.data.rooms[p.room]:null,seat=room?.players.indexOf(p.id);
  if(!token||!p||p.token!==token||!room?.hub||room.phase==='complete'||seat<0)return this.reply({error:'Invalid hub session.'},403);
  headers.set('X-Seat',String(seat));headers.set('X-Hub-Summary',JSON.stringify(this.hubSummary(room)));
+ // A player is here: the room is live (memory), and one that was marked away is listed again (one timing row).
+ this.liveAt.set(room.code,Date.now());if(room.away){delete room.away;await this.persist();}
  return this.hubStub(room.code).fetch(new Request(request,{headers}));
  }
  // Only hub objects can reach this: the Worker refuses the path from outside.
  async hubReport(request){
  const v=await request.json(),room=this.data.rooms[v.code];if(!room?.hub||room.phase==='complete')return this.reply({ok:true});
+ // Every seat left the match hub at v.at. A report older than a player's latest connect is late and ignored.
+ if(v.type==='away'){if(!room.away&&Number.isFinite(v.at)&&(this.liveAt.get(room.code)||0)<v.at){room.away=Date.now();await this.persist();}return this.reply({ok:true});}
  if(v.type==='game'){if(room.phase==='duel'&&v.game===room.game){room.turn=v.turns;this.finishDuel(room,v.winner);}}
  else if(v.type==='forfeit')this.finish(room,teamOf(room,v.seat),v.reason);
  // A Collector player out of turn time loses that duel; the match goes on (hub.mjs enforce, 2026-11-24).
@@ -138,9 +149,11 @@ export class CollectorRegistry {
  async handle(request){try{const reader=request.body?.getReader();if(!reader)throw Error('Empty request.');let raw='',size=0;const decoder=new TextDecoder();for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1000000){await reader.cancel();throw Error('Request too large.')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode();const v=JSON.parse(raw),op=new URL(request.url).pathname.split('/').pop();this.expire();let p=this.data.players[v.id];
  // Room list (user, 2026-11-26; built 2026-11-27): listed rooms still waiting for players, on the asker's version and
  // connection type only. Answered from memory with no player check and nothing stored.
- if(op==='rooms'){const here=parsePlace(request.headers.get('X-Place')),version=gameVersion(v),hub=v.net===3,loop=this.draftMode&&draftProtocol(v)>=2;const open=r=>r.phase==='waiting'&&r.players.length<roomSize(r),watching=v.watch===true&&hub;
+ if(op==='rooms'){const here=parsePlace(request.headers.get('X-Place')),version=gameVersion(v),hub=v.net===3,loop=!!this.draftMode&&draftProtocol(v)>=2;const open=r=>r.phase==='waiting'&&r.players.length<roomSize(r),watching=v.watch===true&&hub;
  // A client that can spectate (watch:true) also gets listed rooms that are full or playing, marked watch, after the open ones.
- const rooms=Object.values(this.data.rooms).filter(r=>r.listed&&(open(r)?!!r.hub===hub:watching&&watchable(r))&&(r.version??null)===version&&!!r.loop===loop&&(r.size!==4||draftProtocol(v)>=5)).sort((a,b)=>(open(a)?0:1)-(open(b)?0:1)||(b.listedAt||0)-(a.listedAt||0)).slice(0,LIST_LIMIT).map(r=>{const h=this.data.players[r.players[0]];return {code:r.code,name:r.name,host:h?.name||'',character:h?.character??null,players:r.players.length,size:roomSize(r),...(open(r)?{}:{watch:true}),...(r.noRelics?{noRelics:true}:{}),...(r.starterRelics?{starterRelics:true}:{}),...(r.randomPack?{randomPack:true}:{}),ping:estimatePing(here,parsePlace(r.place))}});return this.reply({rooms});}
+ // `loop` is a boolean (Dec 10): it was undefined in Ultimate Collector, so no UC room ever matched !!r.loop and the UC
+ // list was always empty.
+ const now=Date.now(),rooms=Object.values(this.data.rooms).filter(r=>r.listed&&!deadRoom(r,now)&&(open(r)?!!r.hub===hub:watching&&watchable(r))&&(r.version??null)===version&&!!r.loop===loop&&(r.size!==4||draftProtocol(v)>=5)).sort((a,b)=>(open(a)?0:1)-(open(b)?0:1)||(b.listedAt||0)-(a.listedAt||0)).slice(0,LIST_LIMIT).map(r=>{const h=this.data.players[r.players[0]];return {code:r.code,name:r.name,host:h?.name||'',character:h?.character??null,players:r.players.length,size:roomSize(r),...(open(r)?{}:{watch:true}),...(r.noRelics?{noRelics:true}:{}),...(r.starterRelics?{starterRelics:true}:{}),...(r.randomPack?{randomPack:true}:{}),ping:estimatePing(here,parsePlace(r.place))}});return this.reply({rooms});}
  if(op==='watch')return this.reply(await this.watchTicket(this.data.rooms[String(v.code||'').toUpperCase()],v));
  if(op==='fallen'){const fallen=Object.values(this.data.players).filter(x=>x.status==='eliminated'&&x.defeatedDeck?.main?.length>=40).sort((a,b)=>(b.defeatedAt||0)-(a.defeatedAt||0)).slice(0,200).map(x=>({id:x.id,name:x.name,character:x.character,deck:x.defeatedDeck}));return this.reply({fallen});}
  if(this.draftMode&&op==='prizes')throw Error('Draft matches do not award Collector prizes.');
@@ -162,7 +175,7 @@ export class CollectorRegistry {
  if(op==='deck'){if(room&&room.phase!=='complete'&&!(this.draftMode&&room.phase==='drafting'&&!room.ready?.[seat]))throw Error('Finish your active match first.');const errors=this.deckErrors(v.deck,p,room);if(errors.length)throw Error(errors.join(' '));p.deck=v.deck;}
  if(op==='host'||op==='join'){
  if(room&&room.phase!=='complete')throw Error('Reconnect to your existing room.');if(!this.draftMode){const errors=this.validate(p.deck,p.pool,cards);if(errors.length)throw Error(errors.join(' '));}
- if(op==='host'){let code;do{code=Array.from(crypto.getRandomValues(new Uint8Array(5)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%31]).join('')}while(this.data.rooms[code]);room={code,players:[p.id],phase:'waiting',score:[0,0],seen:[Date.now()],events:[],game:0,version:gameVersion(v),...(v.net===3?{hub:true}:{}),...(v.listed===true&&cleanRoomName(v.name)?{listed:true,name:cleanRoomName(v.name),listedAt:Date.now(),...(parsePlace(request.headers.get('X-Place'))?{place:request.headers.get('X-Place')}:{})}:{}),...(this.draftMode&&p.loop?{loop:true}:{}),...(this.draftMode&&p.loop&&v.noRelics===true&&draftProtocol(v)>=3?{noRelics:true}:{}),...(this.draftMode&&p.loop&&v.starterRelics===true&&v.noRelics!==true&&draftProtocol(v)>=6?{starterRelics:true}:{}),...(this.draftMode&&p.loop&&draftProtocol(v)>=4?{randomPack:true}:{}),...(this.draftMode&&p.loop&&v.size===4&&v.net===3&&draftProtocol(v)>=5?{size:4,slots:[0,null,null,null],teams:teamsFromSlots([0,null,null,null])}:{})};this.data.rooms[code]=room;p.room=code;seat=0;}
+ if(op==='host'){let code;do{code=Array.from(crypto.getRandomValues(new Uint8Array(5)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%31]).join('')}while(this.data.rooms[code]);room={code,players:[p.id],phase:'waiting',score:[0,0],seen:[Date.now()],events:[],game:0,version:gameVersion(v),...(v.net===3?{hub:true,away:Date.now()}:{}),...(v.listed===true&&cleanRoomName(v.name)?{listed:true,name:cleanRoomName(v.name),listedAt:Date.now(),...(parsePlace(request.headers.get('X-Place'))?{place:request.headers.get('X-Place')}:{})}:{}),...(this.draftMode&&p.loop?{loop:true}:{}),...(this.draftMode&&p.loop&&v.noRelics===true&&draftProtocol(v)>=3?{noRelics:true}:{}),...(this.draftMode&&p.loop&&v.starterRelics===true&&v.noRelics!==true&&draftProtocol(v)>=6?{starterRelics:true}:{}),...(this.draftMode&&p.loop&&draftProtocol(v)>=4?{randomPack:true}:{}),...(this.draftMode&&p.loop&&v.size===4&&v.net===3&&draftProtocol(v)>=5?{size:4,slots:[0,null,null,null],teams:teamsFromSlots([0,null,null,null])}:{})};this.data.rooms[code]=room;p.room=code;seat=0;}
  else{room=this.data.rooms[String(v.code).toUpperCase()];if(!room||room.phase!=='waiting'||room.players.length>=roomSize(room)||room.players.includes(p.id))throw Error(room?.size===4&&room.phase==='waiting'&&room.players.length>=4?'This 2v2 room already has four players.':'Room unavailable.');if(room.size===4&&draftProtocol(v)<5)throw Error('This is a 2v2 room. Update or refresh the game to join it.');if(!!room.hub!==(v.net===3)||(room.version??null)!==gameVersion(v)||!!room.loop!==!!(this.draftMode&&p.loop))throw Error(`This room is on ${room.version?'version '+room.version:'an older version'} of the game. Both players need the same version: update or refresh the game.`);if(room.noRelics&&draftProtocol(v)<3)throw Error('This room is played without relics. Update or refresh the game to join it.');if(room.randomPack&&draftProtocol(v)<4)throw Error('This room offers Random Packs. Update or refresh the game to join it.');if(room.starterRelics&&draftProtocol(v)<6)throw Error('This room gives starter relics. Update or refresh the game to join it.');room.players.push(p.id);p.room=room.code;seat=room.players.length-1;if(room.size===4){room.seen=room.players.map((_,i)=>i===seat?Date.now():room.seen?.[i]??Date.now());room.ready=Array(4).fill(false);room.slots??=[0,null,null,null];room.slots[room.slots.indexOf(null)]=seat;room.teams=teamsFromSlots(room.slots);}else{room.seen=[Date.now(),Date.now()];room.startDecks=room.players.map(id=>structuredClone(this.data.players[id].deck));room.decks=room.startDecks.map(deck=>shuffleCollectorDeck(deck));room.first=crypto.getRandomValues(new Uint8Array(1))[0]%2;room.seed=crypto.getRandomValues(new Uint32Array(1))[0];room.phase='duel';room.game=1;room.votes={};room.disconnectLeft=[300000,300000];room.charged=[0,0];room.turnLeft=[180000,180000];room.clockAt=Date.now();room.actor=room.first;room.turn=1;room.clockVotes={};if(this.draftMode){room.phase='waiting';room.game=0;room.ready??=[false,false];room.actor=null;}}}
  }
  if(room&&room.phase!=='complete'){
@@ -216,7 +229,7 @@ export class DraftRegistry extends CollectorRegistry {
  // 2v2 (room.size 4): the teams take turns, losing team first, and partners take turns leading their team's picks.
  startPicking(room,winner){const first=winner===2?(room.pickOrder?teamOf(room,room.pickOrder[1]):room.first):1-winner,n=roomSize(room),round=(room.round||0)+1;
   let pickOrder=[first,1-first];if(n===4){const [a,b]=[first,1-first].map(t=>{const s=teamSeats(room,t);return round%2?s:s.reverse()});pickOrder=[a[0],b[0],a[1],b[1]];}
-  Object.assign(room,{phase:'picking',round,offer:draftOffer(undefined,{relics:!room.noRelics,randomPack:!!room.randomPack,count:n===4?5:3,allRandom:room.players.every(id=>{const x=this.data.players[id];return !!x&&randomizedLoadout(x.character,x.variant)})}),pickOrder,picks:Array(n).fill(null),ready:Array(n).fill(false),nextFirst:winner===2?room.first:1-winner,votes:{}});}
+  Object.assign(room,{phase:'picking',round,offer:draftOffer(undefined,{version:room.version??null,relics:!room.noRelics,randomPack:!!room.randomPack,count:n===4?5:3,allRandom:room.players.every(id=>{const x=this.data.players[id];return !!x&&randomizedLoadout(x.character,x.variant)})}),pickOrder,picks:Array(n).fill(null),ready:Array(n).fill(false),nextFirst:winner===2?room.first:1-winner,votes:{}});}
  // "Starter relics" rooms (user, 2026-12-01): when the draft starts, each player's loadout brings its starter relic, or the
  // duel relic that replaces a starter acting outside duels (android/web/draft-starters.js). Drawn once here (Ryou Bakura's
  // random one too), so every client reads the same relics from room.relics; room.starters keeps them apart from picks.

@@ -591,7 +591,10 @@ export function comboPlanner(x){
   // The Last Warrior from Another Planet destroys every other monster we control when it arrives: only as our last
   // monster (Creator of Chaos deck review, 2026-12-08).
   const lonely=(f,body)=>name(f)!=='The Last Warrior from Another Planet'||!own.some(x=>!same(x,body));
-  for(const body of bodies)for(const f of extra())if(lvl(f)===lvl(body)&&specialOk(f)&&lonely(f,body)&&!(name(f)==='Thousand-Eyes Restrict'&&terUp(body))){
+  // flag Dec 10 (7c3c3431): our Thousand-Eyes Restrict that can still take a monster itself (its effect is offered now, or
+  // outside the idle prompt it holds none) uses that first; Metamorphosis on it made a new TER that took the same one.
+  const terReady=c=>c.controller===p&&name(c)==='Thousand-Eyes Restrict'&&face(c)&&!c.is_disabled&&(prompt?.activates?list('activates').some(y=>same(y,c)):!(c.equip_cards?.length||[...back,...theirBack].some(y=>same(y.equipCard||y.equip_card,c))));
+  for(const body of bodies)if(!terReady(body))for(const f of extra())if(lvl(f)===lvl(body)&&specialOk(f)&&lonely(f,body)&&!(name(f)==='Thousand-Eyes Restrict'&&terUp(body))){
    const removal=taken?targetValue(body):0,gain=metaWorth(f)+removal-(taken||lent(body)?0:Math.max(0,atk(body)))-terLock(f,body);
    // On a tie a Token goes first: a 0/0 Relinquished was paid beside Sheep Tokens (Relinquished deck review, 2026-11-30).
    if(!best||gain>best.gain||gain===best.gain&&(data(body).type&0x4000)&&!(data(best.body).type&0x4000))best={body,fusion:f,gain,bonus:(name(f)==='Thousand-Eyes Restrict'?enemyBest():0)+weaponUp(f)+removal};

@@ -39,9 +39,12 @@ def sync():
  # Discord Dec 9 review: content.py imports relics_dec9 (bfbfadf9); without it the web build stops at "Could not start".
  shared.append('relics_dec9.py')
  shared.append('relics_dec9b.py')   # content.py imports it too: the second batch of the user's Dec 9 relic picks
+ shared.append('relics_dec10.py')   # relic_fusions imports it: the user's Dec 10 fused relic picks
+ shared+=['relics_dec10_a.py','relics_dec10_b.py','relics_dec10_c.py']   # relics_dec10.PARTS: duel scripts of the Dec 11 picks
  shared.extend(['mod_events.py','mod_feats.py'])  # mod events, rewards, moments, options, boss curses and duel feats (2026-12-09)
  shared.extend(['mod_deck_rules.py','mod_unlocks.py','mod_shop.py'])  # mod deck rules, unlocks tied to achievements, pack/relic shop fields (2026-12-09)
  shared.extend(['mod_modes.py'])  # modes.json: Easy / Endless tuning and new modes (2026-12-09)
+ shared.append('mod_shop_items.py')  # shop.json: mods' shop items, price changes and shop hooks (2026-12-10)
  files={name:(ROOT/name).read_text(encoding='utf8') for name in shared}
  files['mobile_backend.py']=(A/'mobile_backend.py').read_text(encoding='utf8')
  # data/cards.json is not read by the game: campaign_expansion loads the pool from data/era-cards.json.
@@ -126,7 +129,8 @@ def sync():
  # 29389368 Nutrient Z: scales its 2000 check by the run's battle damage changes (SR_BATTLE_SCALE, passives.py).
  # 17078030 Wall of Revealing Light: picks large LP amounts in two steps (the core's number prompt holds 255 choices).
  # 5703682 Thousand Energy: its +1000 ends with the End Phase even if the destruction fails (Discord 2026-11-28).
- for card in (78637313,53119267,93599951,85562745,94585852,49511705,29389368,17078030,5703682):
+ # 65475294 The Unfriendly Amazon: the Standby Phase Tribute is a choice, as the official ruling says (flag Dec 10).
+ for card in (78637313,53119267,93599951,85562745,94585852,49511705,29389368,17078030,5703682,65475294):
   scripts[f'c{card}.lua']=(ROOT/f'runtime/script/official/c{card}.lua').read_text(encoding='utf8')
  if 'Duel.LoadScript("rogue-rng.lua")' not in scripts['utility.lua']:scripts['utility.lua']+='\nDuel.LoadScript("rogue-rng.lua")\n'
  # Negated Equip Spells still equip, as in EDOPro (user, 2026-11-29: a game-wide "never equips" rule was reverted). Local

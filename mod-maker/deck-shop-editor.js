@@ -5,6 +5,9 @@ import {project} from './store.js';
 import {el,form} from './form.js';
 import {cardPicker} from './card-picker.js';
 import {game} from './schemas.js';
+import {loadoutOptions} from './pickers.js';
+import {duelistsField} from './duelist-grid.js';
+import {RARITIES as RARITY_NAMES} from './pack-pick.js';
 
 let changed=()=>{};
 export function setDeckShopChange(fn){changed=fn}
@@ -15,7 +18,8 @@ const duelists=()=>[...game.characters.map(c=>[String(c.id),`${c.name} (${c.id})
 // ---- Unlocks tied to achievements (mod_unlocks.py) -----------------------------------------------------------------------
 // The achievements an unlock can wait for: this mod's own, and a game duelist's unlock ("character:<id>").
 export function achievementOptions(){
- const mine=(project.files['achievements.json']?.add||[]).filter(a=>a.id||a.name).map(a=>[String(a.id||a.name),`${a.name||a.id} (this mod)`]);
+ // Only achievements with an ID: a link to a name would break as soon as the ID is typed (UX pass, Dec 10).
+ const mine=(project.files['achievements.json']?.add||[]).filter(a=>a.id).map(a=>[String(a.id),`${a.name||a.id} (this mod)`]);
  return [...mine,...game.characters.slice(2).map(c=>[`character:${c.id}`,`Unlock ${c.name}`])];
 }
 // A form field for "unlock": open from the start, when an achievement is done, or with its own condition (which makes an
@@ -73,7 +77,7 @@ const group=(key,title,fields)=>({key,type:'custom',render:(obj,rerender)=>{cons
 const STEP=[
  {key:'every',label:'How often',type:'select',options:EVERY.slice(1),empty:EVERY[0][1]},
  group('if','Only when (empty: always)',[range('duel','Duel number (1-9)'),range('bosses','Bosses beaten'),range('challenge_level','Challenge Level'),range('loop','Endless loop'),
-  {key:'character',label:'Duelist',type:'select',options:duelists},{key:'loadout',label:'Loadout',type:'select',numeric:true,options:[[0,'1 (main)'],[1,'2'],[2,'3'],[3,'4']]}]),
+  {key:'character',label:'Duelist',type:'select',options:duelists,rerender:true},{key:'loadout',label:'Loadout',type:'select',numeric:true,options:o=>loadoutOptions(o.character)}]),
  group('add','Add (each time, with "How often")',SIZE_FIELDS.map(f=>({...f,min:undefined,placeholder:'+1 or -1'}))),
  group('set','Set to',[...SIZE_FIELDS,banlistSelect('banlist','Banlist')])];
 const stepTitle=s=>{const e=EVERY.find(x=>x[0]===(s.every||''))?.[1]||'',parts=[...Object.entries(s.add||{}).map(([k,v])=>`${k} ${v>=0?'+':''}${v}`),...Object.entries(s.set||{}).map(([k,v])=>`${k} = ${v===''?'none':v}`)];
@@ -96,7 +100,6 @@ export const deckRulesEditor={id:'deckrules',title:'Deck rules',icon:'card',file
  {key:'banlists',label:'Banlists',type:'map',keyLabel:'List name',newKey:'my-list',addLabel:'Add a banlist',title:()=>'',fields:[{key:'_cards',type:'custom',render:l=>banlistCards(l)}]}]};
 
 // ---- Packs (packs.json) ----------------------------------------------------------------------------------------------------
-const RARITY_NAMES=['Common','Rare','Super Rare','Ultra Rare','Secret Rare'];
 const slotFrom={key:'from',label:'Draws from',type:'custom',render:(slot,rerender)=>{
  const s=el('select',{'aria-label':'Draws from'},...[['common','The common cards'],['rare','The rare cards'],['any','Any card of the pack'],['list','These cards only']].map(([v,t])=>el('option',{value:v,text:t})));
  s.value=Array.isArray(slot.from)?'list':slot.from||'common';
@@ -115,14 +118,14 @@ export const packShopFields=[
  {key:'cards_per_pack',label:'Cards per pack',type:'number',min:1,max:30,placeholder:'9',show:p=>!p.slots?.length,hint:'1 from the rare cards, up to 3 Level 1-4 monsters, the rest commons, like the game\'s packs.'},
  {key:'slots',label:'Slots (instead: what each part of the pack draws)',type:'list',itemLabel:'Slot',addLabel:'Add a slot',make:()=>({from:'common',count:1}),fields:[slotFrom,{key:'count',label:'Cards',type:'number',min:1,max:30},rarityOdds],
   title:s=>`${s.count||1} × ${Array.isArray(s.from)?'chosen cards':s.from||'common'}${s.rarity?' · '+Object.keys(s.rarity).join('/'):''}`},
- {key:'characters',label:'Only in these duelists\' shops (IDs or keys)',type:'strings',hint:'Empty: every duelist. Example: 0, aria.'},
+ duelistsField({key:'characters',label:'Only in these duelists\' shops',empty:'Every duelist',changed:()=>changed()}),
  unlockField('Locked until')];
 
 // ---- Relics (relics.json) --------------------------------------------------------------------------------------------------
 export const relicShopFields=[
  {type:'section',label:'Shop',icon:'odds'},
  {key:'rarity',label:'How often it is offered',type:'select',empty:'Normal',options:[['uncommon','Uncommon (half as often)'],['rare','Rare (a quarter)'],['very_rare','Very rare (a tenth)'],['legendary','Legendary (a twentieth)']]},
- {key:'never_for',label:'Never offered to (duelist IDs or keys)',type:'strings'},
+ duelistsField({key:'never_for',label:'Never offered to',empty:'Nobody',changed:()=>changed()}),
  unlockField('Locked until'),
  {key:'levels',label:'Levels (buy it again to level it up)',type:'number',min:2,max:10,placeholder:'1: no levels',hint:'Each level adds the relic\'s effect once more; the shop offers it until its top level.'},
  {key:'level_up',label:'Also levels up',type:'custom',show:r=>r.levels>1,render:r=>{

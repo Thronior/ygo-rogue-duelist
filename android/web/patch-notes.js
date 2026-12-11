@@ -42,9 +42,11 @@ async function show(dialog,entries,title,onClosed=null,{survey=false}={}){
  const notes=html=>`<div class="patch-notes" data-no-i18n>${html}</div>`;
  // The 10K survey results card (survey.js) only lives in the bell window now, right under the newest update's notes
  // (user, 2026-11-29: no more popup on the main menu).
- // The 50K survey card (survey-50k.js) comes first, until it is sent; it is translated, so Arabic gets it too.
- const banner=surveyBanner50k()+(survey?surveyBanner():'');
- dialog(title,parts.length?notes(parts[0])+banner+(parts.length>1?notes(parts.slice(1).join('')):''):banner+'<p class="muted patch-notes">No patch notes yet. They start with the next update.</p>');
+ // The 50K survey card (survey-50k.js) sits at the very top, above the newest notes, until it is sent (user,
+ // 2026-12-10: "put the survey at the top of the patchnotes thing, not under the latest patchnotes image"); it is
+ // translated, so Arabic gets it too.
+ const top=surveyBanner50k(),results=survey?surveyBanner():'';
+ dialog(title,parts.length?top+notes(parts[0])+results+(parts.length>1?notes(parts.slice(1).join('')):''):top+results+'<p class="muted patch-notes">No patch notes yet. They start with the next update.</p>');
  const first=document.querySelector('#modal .patch-notes, dialog[open] .patch-notes');if(!first)return;
  const win=first.closest?.('dialog'),scope=win||document,boxes=typeof scope.querySelectorAll==='function'?[...scope.querySelectorAll('.patch-notes')]:[first];
  win?.classList.add('patch-notes-modal');

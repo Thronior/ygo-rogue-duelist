@@ -61,7 +61,7 @@ ALWAYS_UNLOCKED = set()
 CHARACTER_KEYS = {}
 roster_order = None
 SPECIAL_RELICS = ('random', 'random_archetype', 'random_pack_archetype', 'none')
-NOT_STORED = ('key', 'unlock', 'playable', 'loadouts')
+NOT_STORED = ('key', 'unlock', 'playable', 'loadouts', 'hide_loadouts')
 LOADOUT_FIELDS = ('name', 'cards', 'starting_relic', 'supporting_packs', 'starting_packs', 'background_card')
 
 
@@ -81,6 +81,12 @@ def _check_packs(content, packs, where):
         raise ValueError(f'{where} names packs that do not exist: {", ".join(missing)}')
 
 
+def _own_pack(packs, pack):
+    """Starting packs may say "character" for the duelist's own character pack (the Mod Maker writes it, 2026-12-09), so
+    a list stays right when the character pack changes."""
+    return [pack if p == 'character' else p for p in packs]
+
+
 def _check_relic(content, relic, where):
     if relic not in SPECIAL_RELICS and relic not in content.ART_INFO:
         raise ValueError(f'{where} starts with the relic "{relic}", which does not exist')
@@ -90,15 +96,23 @@ def _add_character(content, raw):
     key = str(raw.get('key') or '')
     if not key or key in CHARACTER_KEYS:
         raise ValueError(f'a new character needs a "key" no other character uses (got "{key}")')
-    for field in ('name', 'sprite', 'pack'):
+    for field in ('name', 'sprite'):
         if not raw.get(field):
             raise ValueError(f'the character "{key}" needs a "{field}"')
-    pack = raw['pack']
+    # No character pack (Discord, Dec 11: "an alternate Grandpa" left it blank and the game looked for a pack named
+    # "character"): the first pack its starting packs name is its character pack. Starting packs that only say "the
+    # duelist's character pack" need one picked.
+    pack = raw.get('pack') or next((p for p in raw.get('starting_packs') or [] if p and p != 'character'), None)
+    if not pack:
+        raise ValueError(f'{raw.get("name") or key} needs a Character pack: its starting packs open "the duelist\'s '
+                         f'character pack". Pick one in the Mod Maker (Duelists, Character pack)')
+    raw = dict(raw, pack=pack)
     c = dict(name=raw['name'], pack=pack, sprite=raw['sprite'], race='', attribute='', cards=[], type=2, bonus='',
              color='#bcdff6', starting_packs=[pack] * 4, starting_relic='random', theme='', loadout_name='Standard')
     c.update({k: v for k, v in raw.items() if k not in NOT_STORED})
     c.setdefault('background', 'character-select-background.png')
     c['mod_key'] = key
+    c['starting_packs'] = _own_pack(c['starting_packs'], pack)
     _check_packs(content, [c['pack'], *c['starting_packs']], c['name'])
     _check_relic(content, c['starting_relic'], c['name'])
     content.normalize_pack_references(c)
@@ -147,6 +161,7 @@ def _add_loadouts(content, cid, rows):
             raise ValueError(f'a loadout of {c["name"]} needs a "name"')
         row = dict(raw)
         row.setdefault('starting_packs', [c['pack']] * 2 + list(row.get('supporting_packs', [])))
+        row['starting_packs'] = _own_pack(row['starting_packs'], c['pack'])
         if len(row['starting_packs']) < 4:
             row['starting_packs'] = (row['starting_packs'] + [c['pack']] * 4)[:4]
         _check_packs(content, row['starting_packs'], f'{c["name"]}\'s loadout {row["name"]}')
@@ -201,11 +216,24 @@ def _change_loadout(content, c, variant, row):
     if 'supporting_packs' in row and 'starting_packs' not in row:
         row['starting_packs'] = [c['pack']] * 2 + list(row['supporting_packs'])[:2]
     if 'starting_packs' in row:
+        row['starting_packs'] = _own_pack(row['starting_packs'], c['pack'])
         _check_packs(content, row['starting_packs'], where)
     if 'starting_relic' in row:
         _check_relic(content, row['starting_relic'], where)
     target.update(row)
     content.normalize_pack_references(target)
+
+
+def _hide_loadouts(c, variants):
+    """Loadouts a mod takes away (X0dia on Discord, Dec 10: "make it so that characters have only one loadout"): 1 is the
+    alternate, 2 and 3 the extra loadouts; the main loadout (0) always stays. Variant numbers keep their meaning."""
+    hide = {int(v) for v in variants}
+    if 0 in hide:
+        raise ValueError(f'{c["name"]}: the main loadout cannot be hidden')
+    if 1 in hide:
+        c.pop('alternate', None)
+    if c.get('extra_loadouts'):
+        c['extra_loadouts'] = [row for i, row in enumerate(c['extra_loadouts']) if i + 2 not in hide]
 
 
 def apply_characters(content):
@@ -228,15 +256,27 @@ def apply_characters(content):
                 cid = _character_ref(content, ref)
                 c = content.CHARACTERS[cid]
                 fields = {k: v for k, v in change.items() if k not in NOT_STORED}
+                if 'starting_packs' in fields:
+                    fields['starting_packs'] = _own_pack(fields['starting_packs'], fields.get('pack', c['pack']))
                 if 'starting_packs' in fields or 'pack' in fields:
                     _check_packs(content, [fields.get('pack', c['pack']), *fields.get('starting_packs', [])], c['name'])
                 if 'starting_relic' in fields:
                     _check_relic(content, fields['starting_relic'], c['name'])
                 if 'cards' in fields:
                     _check_cards(fields['cards'], c['name'])
+                # A new character pack (user, 2026-12-09: "edit character packs of existing characters and loadouts")
+                # takes the old one's places in every loadout's starting packs (2 of the 4 in the game's loadouts);
+                # starting_packs given here or in "loadouts" below still win.
+                old_pack, new_pack = c.get('pack'), fields.get('pack')
+                if new_pack and new_pack != old_pack:
+                    for row in [c, c.get('alternate') or {}, *(c.get('extra_loadouts') or [])]:
+                        if row.get('starting_packs'):
+                            row['starting_packs'] = [new_pack if p == old_pack else p for p in row['starting_packs']]
                 c.update(fields)
                 for variant, row in (change.get('loadouts') or {}).items():
                     _change_loadout(content, c, int(variant), dict(row))
+                if change.get('hide_loadouts'):
+                    _hide_loadouts(c, change['hide_loadouts'])
                 if change.get('unlock'):
                     import mod_unlocks
                     content.PROGRESSION['unlocks'][str(cid)] = mod_unlocks.character_rule(change['unlock'], mod)
@@ -246,6 +286,10 @@ def apply_characters(content):
         for ref, rows in (data.get('loadouts') or {}).items():
             attempt(lambda ref=ref, rows=rows: _add_loadouts(content, _character_ref(content, ref), rows))
         roster = data.get('roster') or {}
+        if roster.get('one_loadout'):
+            # Every duelist plays its main loadout only (the game's and the mods' added before this one).
+            for c in content.CHARACTERS:
+                attempt(_hide_loadouts, c, [1, 2, 3])
         for ref in roster.get('hide', []):
             def hide(ref=ref):
                 cid = _character_ref(content, ref)
@@ -1138,9 +1182,27 @@ def run_ended(run, profile, won):
         _code(rule, run, {'when': 'run_won' if won else 'run_lost', 'won': won, 'profile': profile})
     for name, n in (run.pop('mod_counts', None) or {}).items():
         profile['mod:' + name] = int(profile.get('mod:' + name, 0)) + int(n)
-    # This runs after declarative run_won/run_lost rules and before the caller
-    # persists the profile, so trusted mods can save their own carry data.
-    globals()['run']('run_ended', run=run, profile=profile, won=won)
+    notify_run_ended(run, profile)
+
+
+def run_end_pending(run_state):
+    """A saved run can finish once per loop, after accepting any final reward."""
+    stage = run_state.get('stage')
+    if stage not in ('complete', 'gameover') or run_state.get('mod_ended_loop') == run_state.get('loop', 0):
+        return False
+    if stage == 'complete' and (run_state.get('reward_slots') or {}).get('pending'):
+        return False
+    return bool(enabled()) and any(
+        callable(getattr(module, 'on_run_ended', None)) for _, module in _hook_modules()
+    )
+
+
+def notify_run_ended(run_state, profile):
+    """Dispatch the trusted hook at the terminal boundary, before profile persistence."""
+    if run_end_pending(run_state):
+        won = run_state['stage'] == 'complete'
+        run_state['mod_ended_loop'] = run_state.get('loop', 0)
+        run('run_ended', run=run_state, profile=profile, won=won)
 
 
 def route_override(run, choices, boss):
@@ -1348,6 +1410,70 @@ def split_always_on(effects, randomizer):
     return out
 
 
+def card_frame(card):
+    """The frame a built mod card gets (randomizer.lua R.Build): a Fusion Monster with Fusion Materials gets its Fusion
+    procedure, a Ritual Monster can only come back from the GY once properly Ritual Summoned (official rules)."""
+    kind = card.get('type') or ''
+    if card.get('frame'):
+        return card['frame']
+    if 'Fusion' in kind and card.get('materials'):
+        return 'fusion'
+    if 'Ritual' in kind and kind != 'Spell Card':
+        return 'ritual'
+    return ''
+
+
+def summon_spec(card, spec, game, randomizer):
+    """Fusion Materials and a Ritual Spell's monster, as the Mod Maker sets them (user, Dec 10: "allow players to choose
+    which materials or ritual spells have to be used to summon them"). Materials use words in the mod ({"k": "race", "v":
+    "Dragon"}) and engine numbers in the script; each gets its card text, as randomized Fusions. Returns a problem or None."""
+    if spec['frame'] == 'fusion':
+        mats = []
+        for m in card.get('materials') or []:
+            k, v = m.get('k'), m.get('v')
+            if k == 'code':
+                found = game.BY_ID.get(int(v)) if str(v or '').isdigit() else None
+                if not found:
+                    return f'its Fusion Material {v!r} is not a card'
+                mats.append({'k': 'code', 'v': int(found['id']), 'text': f'"{found["name"]}"'})
+            elif k == 'race' and (v in randomizer.RACES or isinstance(v, int)):
+                name = v if isinstance(v, str) else next((n for n, b in randomizer.RACES.items() if b == v), str(v))
+                mats.append({'k': 'race', 'v': randomizer.RACES.get(v, v), 'text': f'1 {name} monster'})
+            elif k == 'attr' and (v in randomizer.ATTRIBUTES or isinstance(v, int)):
+                name = v if isinstance(v, str) else next((n for n, b in randomizer.ATTRIBUTES.items() if b == v), str(v))
+                mats.append({'k': 'attr', 'v': randomizer.ATTRIBUTES.get(v, v), 'text': f'1 {name} monster'})
+            elif k in ('normal', 'low', 'high'):
+                mats.append({'k': k, 'text': {'normal': '1 Normal Monster', 'low': '1 Level 4 or lower monster',
+                                              'high': '1 Level 5 or higher monster'}[k]})
+            else:
+                return f'its Fusion Material {m!r} is not one the game knows'
+        if len(mats) < 2:
+            return 'a Fusion Monster needs at least 2 Fusion Materials'
+        spec['materials'] = mats
+    if card.get('type') == 'Spell Card' and card.get('ritual_for'):
+        monster = game.BY_ID.get(int(card['ritual_for'])) if str(card['ritual_for']).isdigit() else None
+        if not monster or 'Ritual' not in (monster.get('type') or ''):
+            return f'the Ritual Monster it summons ({card["ritual_for"]}) is not a Ritual Monster'
+        spec['ritual_for'], spec['ritual_level'], spec['ritual_monster'] = int(monster['id']), int(monster.get('level') or 0), monster
+    return None
+
+
+def block_card_text(card, spec, randomizer):
+    """The card's text when the mod leaves it empty: its Fusion Materials or Ritual line first, as the game's own cards."""
+    lines = []
+    if spec.get('materials'):
+        lines.append(randomizer._materials_text(spec['materials']))
+    if spec.get('ritual_for'):
+        first = spec['effects'][0] if spec['effects'] else {}
+        parts = {c: first.get(c, []) for c in randomizer.CATEGORIES}
+        lines.append(randomizer.ritual_text({'parts': parts, 'name': card['name'], 'slot': spec['slot']}, spec['ritual_monster']))
+        if len(spec['effects']) > 1:
+            lines.append(randomizer._deal_text({**spec, 'effects': spec['effects'][1:]}))
+    elif spec['effects']:
+        lines.append(randomizer._deal_text(spec))
+    return '\n'.join(x for x in lines if x)
+
+
 def build_block_cards(game):
     path = ROOT / 'mods/block-cards.json'
     ids = json.loads(path.read_text(encoding='utf8')) if path.exists() else []
@@ -1358,22 +1484,22 @@ def build_block_cards(game):
         card = game.BY_ID.get(int(cid))
         if not card:
             continue
-        spec = dict(name=card['name'], slot=card.get('slot') or card_slot(card), frame=card.get('frame', ''),
+        spec = dict(name=card['name'], slot=card.get('slot') or card_slot(card), frame=card_frame(card),
                     # An empty block ({} or no "k") is left out: an effect without conditions can always be activated (or
             # is always on), as the user asked on 2026-12-07; it is not a broken card.
             effects=[{'kind': e.get('kind', 'activated'), **{k: [b for b in e.get(k, []) if not (isinstance(b, dict) and not b.get('k'))] for k in EFFECT_KEYS}}
-                             for e in card['effects']])
+                             for e in card.get('effects') or []])
         spec['effects'] = [band_acts(e) for e in split_always_on(spec['effects'], randomizer)]
-        for key in ('materials', 'monster_kind', 'union'):
+        for key in ('monster_kind', 'union'):
             if card.get(key):
                 spec[key] = card[key]
-        problem = block_problem(spec, randomizer)
+        problem = block_problem(spec, randomizer) or summon_spec(card, spec, game, randomizer)
         if problem:
             problems.append(f"{card['name']} ({cid}): {problem}. The card has no effect.")
             continue
         try:
-            script = randomizer._deal_script(spec)
-            text = card['desc'] or randomizer._deal_text(spec)
+            script = randomizer._deal_script({k: v for k, v in spec.items() if k != 'ritual_monster'})
+            text = card['desc'] or block_card_text(card, spec, randomizer)
         except Exception:
             problems.append(f"{card['name']} ({cid}): its effect blocks could not be built.\n{traceback.format_exc(limit=3)}")
             continue

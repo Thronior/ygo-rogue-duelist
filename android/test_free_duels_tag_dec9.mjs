@@ -19,8 +19,9 @@ const content={characters:{3:{name:'A',sprite:'a.png'},5:{name:'B',sprite:'b.png
 const root={innerHTML:'',addEventListener(){},removeEventListener(){}};let sent=null;
 const make=initial=>new SandboxSetup({root,content,inspect(){},dialog(title,body){throw Error(title+': '+body)},onExit(){},initial,onDuel:setup=>{sent=setup}});
 let s=make(null);
-assert.match(root.innerHTML,/<header><button data-cpu="exit">Exit<\/button><button data-cpu="editor">Deck editor<\/button><button class="sandbox-tag-toggle" data-cpu="tag" role="switch" aria-checked="false">/,'Tag Duel switch sits right after Exit and Deck editor, off by default');
-assert.match(root.innerHTML,/data-cpu="random"[^>]*>.*<span>Random<\/span><\/button><\/header>/s,'Random button in the header');
+assert.match(root.innerHTML,/<header><button data-cpu="editor">Deck editor<\/button><button class="sandbox-tag-toggle" data-cpu="tag" role="switch" aria-checked="false">/,'Tag Duel switch sits right after Deck editor, off by default');
+assert.match(root.innerHTML,/<button class="cpu-exit" data-cpu="exit" aria-label="Exit" title="Exit">×<\/button><\/header>/,'Exit is a cross at the far right of the header (user, 2026-12-11)');
+assert.match(root.innerHTML,/data-cpu="random"[^>]*>.*<span>Random<\/span><\/button><button class="cpu-exit"[^>]*>×<\/button><\/header>/s,'Random button in the header');
 assert.equal((root.innerHTML.match(/data-cpu="side"/g)||[]).length,2,'two seats in a plain Free Duel');
 await s.action('start');assert.equal(sent.tag,undefined);assert.equal(sent.decks.length,2);assert.equal(sent.characters.length,2);
 s.characters[0]=3;

@@ -3,6 +3,9 @@ import {pagedGrid} from './deck-paging.js';
 import {isRandomId} from './collector-rules.js';
 import {cardMark} from './card-marks.js';
 import {cardMatchesQuery} from './i18n.js';
+// Every monster Type in the game's card pool (50K survey, Dec 10: Plant and Reptile looked missing because the list only
+// held Types the player already owned). Types a mod adds still join from the cards given.
+const MONSTER_RACES=['Aqua','Beast','Beast-Warrior','Dinosaur','Divine-Beast','Dragon','Fairy','Fiend','Fish','Insect','Machine','Plant','Pyro','Reptile','Rock','Sea Serpent','Spellcaster','Thunder','Warrior','Winged Beast','Zombie'];
 export {GENRES,TYPES};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tests=GENRES.map(g=>[g,g.pattern?new RegExp(g.pattern,'i'):null]);
@@ -18,15 +21,40 @@ export const LEVEL_RANGES=[[1,4],[5,6],[7,8],[9,12]];
 export const LEVEL_FILTERS=[...LEVEL_RANGES.map(([a,b])=>[`${a}-${b}`,`Levels ${a}-${b}`]),...Array.from({length:12},(_,i)=>[String(i+1),`Level ${i+1}`])];
 const levelBounds=new Map();
 export function inLevel(c,value){if(!(c.data.type&1))return false;let b=levelBounds.get(value);if(!b){const [lo,hi=lo]=String(value).split('-').map(Number);levelBounds.set(value,b=[lo,hi])}return c.level>=b[0]&&c.level<=b[1]}
+// Card type filter (Discord Dec 10, Sigma: Field Spells, Quick-Play, Continuous, only Effect or only Normal Monsters):
+// one value per printed card type, read from the type bits. Effect Monster means a Main Deck one (no Fusion or Ritual
+// Monsters); Normal Spell and Normal Trap have no other Spell or Trap type. Labels are existing translated terms.
+const MON=1,SPELL=2,TRAP=4,NORMAL=0x10,EFFECT=0x20,FUSION_T=0x40,RITUAL=0x80,TOKEN=0x4000,QUICK=0x10000,CONT=0x20000,EQUIP_T=0x40000,FIELD=0x80000,COUNTER=0x100000,EXTRA_T=0x40|0x2000|0x800000|0x4000000;
+const kindOf=(t,whole,bits,none=0)=>(t&whole)===whole&&(!bits||!!(t&bits))&&!(t&none);
+export const CARD_KINDS=[
+ ['monster','Monster',t=>kindOf(t,MON,0,TOKEN)],
+ ['normal-monster','Normal Monster',t=>kindOf(t,MON|NORMAL,0,TOKEN)],
+ ['effect-monster','Effect Monster',t=>kindOf(t,MON|EFFECT,0,EXTRA_T|RITUAL|TOKEN)],
+ ['fusion-monster','Fusion Monster',t=>kindOf(t,MON|FUSION_T)],
+ ['ritual-monster','Ritual Monster',t=>kindOf(t,MON|RITUAL)],
+ ['spell','Spell Card',t=>kindOf(t,SPELL)],
+ ['normal-spell','Normal Spell',t=>kindOf(t,SPELL,0,QUICK|CONT|EQUIP_T|FIELD|RITUAL)],
+ ['quick-play-spell','Quick-Play Spell',t=>kindOf(t,SPELL|QUICK)],
+ ['continuous-spell','Continuous Spell',t=>kindOf(t,SPELL|CONT)],
+ ['equip-spell','Equip Spell',t=>kindOf(t,SPELL|EQUIP_T)],
+ ['field-spell','Field Spell',t=>kindOf(t,SPELL|FIELD)],
+ ['ritual-spell','Ritual Spell',t=>kindOf(t,SPELL|RITUAL)],
+ ['trap','Trap Card',t=>kindOf(t,TRAP)],
+ ['normal-trap','Normal Trap',t=>kindOf(t,TRAP,0,CONT|COUNTER)],
+ ['continuous-trap','Continuous Trap',t=>kindOf(t,TRAP|CONT)],
+ ['counter-trap','Counter Trap',t=>kindOf(t,TRAP|COUNTER)],
+];
+const KIND_TESTS=new Map(CARD_KINDS.map(([v,,test])=>[v,test]));
+export const isCardKind=(c,value)=>!!KIND_TESTS.get(value)?.(c?.data?.type|0);
 export const searches={};
 // ★ and ? in the search window (user, 2026-11-20, for CITYDRIVER's Favourites and Nori's randomized-cards asks): cards
 // marked ★ Yes, and randomized (rainbow) cards. Marks live in a run, so a deck editor names its run with searchMarks.
 const markRuns={};
 export function searchMarks(key,run){markRuns[key]=run}
 const FLAGS=[['marked','★','Marked Yes'],['random','?','Randomized only']];
-export function matchesSearch(c,key){const s=searches[key]||{};if(!c)return false;if(s.random&&!isRandomId(c.id))return false;if(s.marked&&cardMark(markRuns[key]?.(),c.id)!==1)return false;if(s.q&&!cardMatchesQuery(c,s.q))return false;if(s.race&&c.race!==s.race)return false;if(s.attribute&&c.attribute!==s.attribute)return false;if(s.level&&!inLevel(c,s.level))return false;if(!s.effects?.length)return true;const tags=genres(c).map(g=>g.id);return s.all?s.effects.every(id=>tags.includes(id)):s.effects.some(id=>tags.includes(id))}
+export function matchesSearch(c,key){const s=searches[key]||{};if(!c)return false;if(s.random&&!isRandomId(c.id))return false;if(s.marked&&cardMark(markRuns[key]?.(),c.id)!==1)return false;if(s.q&&!cardMatchesQuery(c,s.q))return false;if(s.race&&c.race!==s.race)return false;if(s.attribute&&c.attribute!==s.attribute)return false;if(s.level&&!inLevel(c,s.level))return false;if(s.kind&&!isCardKind(c,s.kind))return false;if(!s.effects?.length)return true;const tags=genres(c).map(g=>g.id);return s.all?s.effects.every(id=>tags.includes(id)):s.effects.some(id=>tags.includes(id))}
 // While filters are on, a clear button sits next to the search button so one tap resets them.
-export function searchButton(key){const s=searches[key],n=s?(s.effects?.length||0)+!!s.q+!!s.race+!!s.attribute+!!s.level+!!s.marked+!!s.random:0;return `<button type="button" data-effect-search="${key}" title="Search card text and effects" aria-label="Search card text and effects${n?', '+n+' filters active':''}"><img class="genre-icon" src="assets/icons/yugipedia/genres-search-deck.png" alt="">${n?`<small>${n}</small>`:''}</button>${n?`<button type="button" class="effect-search-clear" data-effect-search-clear="${key}" title="Clear filters" aria-label="Clear filters">×</button>`:''}`}
+export function searchButton(key){const s=searches[key],n=s?(s.effects?.length||0)+!!s.q+!!s.race+!!s.attribute+!!s.level+!!s.kind+!!s.marked+!!s.random:0;return `<button type="button" data-effect-search="${key}" title="Search card text and effects" aria-label="Search card text and effects${n?', '+n+' filters active':''}"><img class="genre-icon" src="assets/icons/yugipedia/genres-search-deck.png" alt="">${n?`<small>${n}</small>`:''}</button>${n?`<button type="button" class="effect-search-clear" data-effect-search-clear="${key}" title="Clear filters" aria-label="Clear filters">×</button>`:''}`}
 export function clearSearch(key){delete searches[key]}
 // Deck editors (solo and Tag) share the deck-status dropdown, the Deselect icon and the reset button.
 export const DECK_STATUS_OPTIONS=[['Any','Any card'],['In','In deck'],['Out','Not in deck'],['First','Deck first'],['Marked','Marked first']];
@@ -98,7 +126,7 @@ export const LIVE_SEARCH_MS=300;
 export function openSearch(key,cards,onApply){
  const s=structuredClone(searches[key]||{effects:[]}),d=document.createElement('dialog');d.className='effect-search';
  const options=(values,value)=>'<option value="">—</option>'+values.map(v=>`<option value="${escape(v)}" ${v===value?'selected':''}>${escape(v)}</option>`).join('');
- d.innerHTML=`<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(s.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="race" title="Monster Type" aria-label="Monster Type">${options([...new Set(cards.filter(c=>c.data.type&1).map(c=>c.race))].sort(),s.race)}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options(['EARTH','WATER','FIRE','WIND','LIGHT','DARK','DIVINE'],s.attribute)}</select><select name="level" title="Level" aria-label="Level"><option value="">—</option>${LEVEL_FILTERS.map(([v,label])=>`<option value="${v}" ${v===s.level?'selected':''}>${label}</option>`).join('')}</select><select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${s.all?'selected':''}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(([f])=>s[f]||(f==='marked'?!!markRuns[key]?.():cards.some(c=>isRandomId(c.id)))).map(([f,sym,label])=>`<button type="button" class="search-flag" data-search-flag="${f}" title="${label}" aria-label="${label}" aria-pressed="${!!s[f]}"><span aria-hidden="true">${sym}</span></button>`).join('')}${GENRES.map(g=>`<button type="button" data-genre="${g.id}" title="${escape(g.name)}" aria-label="${escape(g.name)}" aria-pressed="${s.effects.includes(g.id)}"><img src="assets/icons/yugipedia/${g.icon}" alt=""></button>`).join('')}</div><footer><output></output><button type="button" data-reset>Reset</button><button value="apply">Apply</button></footer></form>`;
+ d.innerHTML=`<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(s.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="kind" title="Card type" aria-label="Card type"><option value="">—</option>${CARD_KINDS.map(([v,label])=>`<option value="${v}" ${v===s.kind?'selected':''}>${label}</option>`).join('')}</select><select name="race" title="Monster Type" aria-label="Monster Type">${options([...new Set([...MONSTER_RACES,...cards.filter(c=>c.data.type&1).map(c=>c.race)])].filter(Boolean).sort(),s.race)}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options(['EARTH','WATER','FIRE','WIND','LIGHT','DARK','DIVINE'],s.attribute)}</select><select name="level" title="Level" aria-label="Level"><option value="">—</option>${LEVEL_FILTERS.map(([v,label])=>`<option value="${v}" ${v===s.level?'selected':''}>${label}</option>`).join('')}</select><select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${s.all?'selected':''}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(([f])=>s[f]||(f==='marked'?!!markRuns[key]?.():cards.some(c=>isRandomId(c.id)))).map(([f,sym,label])=>`<button type="button" class="search-flag" data-search-flag="${f}" title="${label}" aria-label="${label}" aria-pressed="${!!s[f]}"><span aria-hidden="true">${sym}</span></button>`).join('')}${GENRES.map(g=>`<button type="button" data-genre="${g.id}" title="${escape(g.name)}" aria-label="${escape(g.name)}" aria-pressed="${s.effects.includes(g.id)}"><img src="assets/icons/yugipedia/${g.icon}" alt=""></button>`).join('')}</div><footer><output></output><button type="button" data-reset>Reset</button><button value="apply">Apply</button></footer></form>`;
  const form=d.querySelector('form');const read=()=>({...Object.fromEntries(new FormData(form)),all:form.elements.match.value==='all',effects:[...s.effects],marked:!!s.marked,random:!!s.random});
  // Live search (CITYDRIVER, user 2026-11-24): the cards behind the window follow it as you type or tap, LIVE_SEARCH_MS
  // after the last change so a big collection is not filtered and drawn on every letter. Closing it any way keeps what
@@ -106,7 +134,7 @@ export function openSearch(key,cards,onApply){
  let live=0,shown='';
  const apply=()=>{clearTimeout(live);live=0;const next=read(),text=JSON.stringify(next);if(text===shown)return;shown=text;searches[key]=next;onApply()};
  const count=()=>{const old=searches[key];searches[key]=read();d.querySelector('output').textContent=cards.filter(c=>matchesSearch(c,key)).length+' cards';searches[key]=old;if(shown){clearTimeout(live);live=setTimeout(apply,LIVE_SEARCH_MS)}};
- d.addEventListener('click',e=>{const flag=e.target.closest('[data-search-flag]');if(flag){const f=flag.dataset.searchFlag;s[f]=!s[f];flag.setAttribute('aria-pressed',String(s[f]));count()}const b=e.target.closest('[data-genre]');if(b){const id=b.dataset.genre;s.effects=s.effects.includes(id)?s.effects.filter(x=>x!==id):[...s.effects,id];b.setAttribute('aria-pressed',String(s.effects.includes(id)));count()}if(e.target.closest('[data-reset]')){form.reset();for(const k of ['q','race','attribute','level'])form.elements[k].value='';form.elements.match.value='any';s.effects=[];s.marked=s.random=false;d.querySelectorAll('[data-genre],[data-search-flag]').forEach(b=>b.setAttribute('aria-pressed','false'));count()}});
+ d.addEventListener('click',e=>{const flag=e.target.closest('[data-search-flag]');if(flag){const f=flag.dataset.searchFlag;s[f]=!s[f];flag.setAttribute('aria-pressed',String(s[f]));count()}const b=e.target.closest('[data-genre]');if(b){const id=b.dataset.genre;s.effects=s.effects.includes(id)?s.effects.filter(x=>x!==id):[...s.effects,id];b.setAttribute('aria-pressed',String(s.effects.includes(id)));count()}if(e.target.closest('[data-reset]')){form.reset();for(const k of ['q','kind','race','attribute','level'])form.elements[k].value='';form.elements.match.value='any';s.effects=[];s.marked=s.random=false;d.querySelectorAll('[data-genre],[data-search-flag]').forEach(b=>b.setAttribute('aria-pressed','false'));count()}});
  // Enter in the text box applies the search (user, 2026-11-18). Without this the form's first button, the × close,
  // took the Enter and closed the window without applying. Not while an IME is still composing (Japanese, Chinese, Korean).
  form.elements.q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();d.close('apply')}});

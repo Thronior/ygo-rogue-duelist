@@ -5,6 +5,27 @@ import {toast} from './ui.js';
 // Nothing here makes code: the game turns these blocks into its own Lua.
 import {el} from './form.js';
 import {setTokenGame,tokenSpec,tokenList,tokenOf,applyToken,tokenKeys} from './tokens.js';
+import {project} from './store.js';
+// Blocks whose text names cards ({name}, {names}, {names_or}: "you control face-up {names}") get a "cards" box: names or
+// IDs, comma separated, saved as the codes and names the game reads (randomizer.py _fmt, randomizer.lua p.codes; one-card
+// blocks also p.code / p.name). Player feedback, Dec 10 (Sleepy 567, Spyroking): control_named could not take a name.
+const NAME_KEYS=['name','names','names_or'];
+const namesCards=b=>NAME_KEYS.some(k=>String(b.text||'').includes(`{${k}}`));
+const oneCard=b=>String(b.text||'').includes('{name}')&&!/\{names(_or)?\}/.test(String(b.text||''));
+function cardLookup(){
+ const byName=new Map(),byId=new Map();
+ for(const c of game.cards||[]){byName.set(String(c[1]).toLowerCase(),[c[0],c[1]]);byId.set(c[0],c[1])}
+ for(const c of project.files['cards/cards.json']?.add||[])if(c.id&&c.name){byName.set(String(c.name).toLowerCase(),[Number(c.id),c.name]);byId.set(Number(c.id),c.name)}
+ return {byName,byId};
+}
+function readCards(text,key){
+ const {byName,byId}=cardLookup(),codes=[],names=[];
+ for(const raw of String(text||'').split(/[,;\n]+/)){const t=raw.trim().replace(/^"|"$/g,'');if(!t)continue;
+  const hit=/^\d+$/.test(t)&&byId.has(Number(t))?[Number(t),byId.get(Number(t))]:byName.get(t.toLowerCase());
+  if(!hit)throw Error(`${key}: no card is named "${t}" (use the card's exact name or its ID).`);
+  codes.push(hit[0]);names.push(hit[1])}
+ return {codes,names};
+}
 const B=()=>globalThis.Blockly;
 const CATS=[['conds','Conditions',200],['costs','Costs',20],['acts','Actions',120],['limits','Limits',290],['others','Others',60]];
 const SLOTS_BY_TYPE=c=>c.type==='Spell Card'?({Normal:'s_normal','Quick-Play':'s_quick',Continuous:'s_cont',Equip:'s_equip',Field:'s_field',Ritual:'s_ritual'}[c.race]||'s_normal'):c.type==='Trap Card'?({Normal:'t_normal',Continuous:'t_cont',Counter:'t_counter'}[c.race]||'t_normal'):/Fusion/.test(c.type)?'m_fusion':/Ritual/.test(c.type)?'m_ritual':'m_main';
@@ -37,7 +58,7 @@ function paramsOf(b){
  const keys=new Set([...Object.keys(b.params||{}),...Object.keys(b.example||{})]);
  for(const m of String(b.text||'').matchAll(/\{(\w+)\}/g))if(!['s','verb','summon_side'].includes(m[1])&&paramInfo[m[1]])keys.add(m[1]);
  // Lists and objects (names, codes, methods...) go in the "extra settings" box as JSON.
- return [...keys].filter(k=>paramInfo[k]&&!paramInfo[k].types.has('list')&&!paramInfo[k].types.has('object'));
+ return [...keys].filter(k=>paramInfo[k]&&!paramInfo[k].types.has('list')&&!paramInfo[k].types.has('object')&&!(namesCards(b)&&NAME_KEYS.includes(k)));
 }
 // Fields start empty: an empty field (or an unticked box, or "—") means the parameter is not set, so loading and saving
 // never adds a value the effect did not have. Numbers are typed as text for the same reason.
@@ -88,9 +109,14 @@ function defineCardBlocks(){
   const params=paramsOf(b),args=[],placed=new Set();
   let text=(String(b.text||'').trim()||b.label||b.key.replace(/_/g,' ')).replace('{duration_text}',' {duration}');
   if(text.length>72)text=text.slice(0,72).replace(/\s+\S*$/,'')+'…';
-  let msg=text.replace(/%/g,'%%').replace(/\{(\w+)\}/g,(all,k)=>{if(params.includes(k)&&!placed.has(k)){placed.add(k);args.push(fieldFor(k));return `%${args.length}`}return k==='s'?'':`[${k.replace(/_/g,' ')}]`});
+  let msg=text.replace(/%/g,'%%').replace(/\{(\w+)\}/g,(all,k)=>{if(params.includes(k)&&!placed.has(k)){placed.add(k);args.push(fieldFor(k));return `%${args.length}`}
+   if(NAME_KEYS.includes(k)&&!placed.has('CARDS')){placed.add('CARDS');args.push({type:'field_input',name:'CARDS',text:''});return `%${args.length}`}
+   return k==='s'?'':`[${k.replace(/_/g,' ')}]`});
+  // A text cut short above can lose the placeholder: the box still comes.
+  if(namesCards(b)&&!placed.has('CARDS')){args.push({type:'field_input',name:'CARDS',text:''});msg+=` · cards %${args.length}`}
   for(const p of params)if(!placed.has(p)){args.push(fieldFor(p));msg+=` · ${p.replace(/_/g,' ')} %${args.length}`}
   const extras=extrasOf(b);let tip=`${b.label?b.label+' ('+b.key+')':b.key}: ${b.text||''}`;
+  if(namesCards(b)){delete extras.names;delete extras.codes;tip+=`\n\nCards: ${oneCard(b)?'the card\'s name or ID':'card names or IDs, separated by commas'} (the game's cards or this mod's).`}
   if(Object.keys(extras).length){args.push({type:'field_input',name:'MORE',text:''});msg+=` · extra settings %${args.length}`;
    tip+=`
 
@@ -107,11 +133,14 @@ Extra settings (optional) are JSON, for example ${JSON.stringify(extras)}. Leave
 
 // ---- Relic blocks ----------------------------------------------------------------------------------------------------
 const RELIC_PARTS=[['when','When',260],['if','If',200],['do','Do',120]];
+// An archetype reads as the card text writes it: "Harpie" monsters (mod_relic_blocks._monster_name).
+const monsterWord=m=>String(m).startsWith('set:')?`"${m.slice(4)}"`:m;
 function relicField(k,spec){
  const name='P_'+k;
  if(spec.kind==='number')return {type:'field_number',name,value:spec.min??0,min:spec.min,max:spec.max};
  const options={whose:[['your','you'],["your opponent's",'opponent'],['each','each']],side:[['your','you'],["your opponent's",'opponent']],
-  monster:[['any','any'],...game.relicBlocks.races.map(r=>[r,r]),...game.relicBlocks.attributes.map(a=>[a,a])]}[spec.kind];
+  // Archetypes (player question, Dec 10: "all Harpie monsters gain XX"): "set:<name>", checked by set code in the game.
+  monster:[['any','any'],...game.relicBlocks.races.map(r=>[r,r]),...game.relicBlocks.attributes.map(a=>[a,a]),...(game.relicBlocks.archetypes||[]).map(n=>[`"${n}" archetype`,`set:${n}`])]}[spec.kind];
  return {type:'field_dropdown',name,options};
 }
 function defineRelicBlocks(){
@@ -163,6 +192,7 @@ const NESTED=['tails_acts','bands'];
 function cardFields(item,type){
  const fields={},known=new Set(),tok=tokenOf(item),picked=new Set(tok?tokenKeys(item.k):[]);
  if(tok){fields.TOKEN=String(tok.id);picked.forEach(k=>known.add(k))}
+ if(blockArgs(type).includes('CARDS')){const names=item.names||(item.name?[item.name]:[]);if(names.length)fields.CARDS=names.join(', ');['names','codes','name','code'].forEach(k=>known.add(k))}
  for(const input of B().Blocks[type]&&blockArgs(type))if(input.startsWith('P_')){
   const k=input.slice(2),v=item[k],options=dropdowns.get(type)?.get(input);
   if(picked.has(k))continue;
@@ -192,6 +222,10 @@ function readChain(block,prefix){
   if(b.data)try{Object.assign(item,JSON.parse(b.data))}catch{}
   for(const input of b.inputList)for(const f of input.fieldRow){
    if(!f.name)continue;
+   if(f.name==='CARDS'){delete item.names;delete item.codes;delete item.name;delete item.code;const t=String(f.getValue()||'').trim();if(!t)continue;
+    const {codes,names}=readCards(t,key);item.codes=codes;item.names=names;
+    const spec=game.blocks[prefix]?.find(x=>x.key===key)||Object.values(game.blocks).flat().find(x=>x.key===key);
+    if(spec&&oneCard(spec)){item.code=codes[0];item.name=names[0];delete item.codes;delete item.names}continue}
    if(f.name==='MORE'){const t=String(f.getValue()||'').trim();if(t)try{Object.assign(item,JSON.parse(t))}catch{throw Error(`The "extra settings" box of ${key} is not valid JSON.`)}continue}
    if(f.name.startsWith('P_')){
     const raw=f.getValue();
@@ -299,7 +333,7 @@ const curseOnly=(part,key)=>part==='when'?game.relicBlocks.campaignWhens.include
 export function relicText(effects){
  const W={you:'your',opponent:"your opponent's",each:'each'},cat=part=>Object.fromEntries(game.relicBlocks[part].map(b=>[b.key,b.text]));
  const fill=(text,b,always)=>text.replace('{whose}',W[b.whose||'you']).replace('{side} draws',(b.side||'you')==='you'?'you draw':'your opponent draws').replace('{side}',(b.side||'you')==='you'?'your':"your opponent's")
-  .replace('{monster} monsters',!b.monster||b.monster==='any'?'Monsters':`${b.monster} monsters`).replace(' {monster} monster',!b.monster||b.monster==='any'?' monster':` ${b.monster} monster`)
+  .replace('{monster} monsters',!b.monster||b.monster==='any'?'Monsters':`${monsterWord(b.monster)} monsters`).replace(' {monster} monster',!b.monster||b.monster==='any'?' monster':` ${monsterWord(b.monster)} monster`)
   .replace('{duration}','').replace('{n}',Number(b.n??0).toLocaleString('en-US')).replace('{s}',b.n===1?'':'s').replace(b.n===1?/1 (additional )?coins/:/$^/,'1 $1coin').replace('1 undefinedcoin','1 coin');
  const W2=cat('when'),I=cat('if'),D=cat('do');
  return (effects||[]).map(e=>{

@@ -106,8 +106,8 @@ open(os.path.join(out, 'packed.7z'), 'wb').write(b'7z\xbc\xaf\x27\x1c' + b'\0' *
 }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 
 // ---- 3. It loads and plays ------------------------------------------------------------------------------------------------------
-assert.deepEqual(describeMod(folder),['2 new cards, 1 changed card','1 new pack'],'the install window\'s summary');
-assert.ok(guide.includes('"2 new cards, 1 changed card · 1 new pack"'),'the guide quotes the install summary');
+assert.deepEqual(describeMod(folder),['2 new cards, 1 changed card','1 new pack','1 changed duelist'],'the install window\'s summary');
+assert.ok(guide.includes('"2 new cards, 1 changed card · 1 new pack · 1 changed duelist"'),'the guide quotes the install summary');
 const mod={id:want.manifest.id,manifest:want.manifest,trusted:false,files:folder},problems=[];
 const content=patchContent(readJson(path.join(WEB,'content.json')),[mod],problems,new Set([201990001,201990002]));
 assert.equal(content.cards.find(c=>Number(c.id)===201990001)?.name,'Lantern Knight','new card in content.json');
