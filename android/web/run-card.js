@@ -328,7 +328,7 @@ export function drawRunCard(canvas,d){
  header(ctx,d,t);
  if(d.tag){duo(ctx,d,t,L,top+8,356,414);tagIdentity(ctx,d,t,L+380,top,R-L-380)}
  else{portrait(ctx,d,t,L,top+8,356,414);identity(ctx,d,t,L+380,top,R-L-380)}
- (d.won?finalDeck:defeat)(ctx,d,t,L,top+430,356,336);
+ (d.won||d.showDeck?finalDeck:defeat)(ctx,d,t,L,top+430,356,336);
  drawRelics(ctx,d,t,relicGrid(ctx,d,t,L+380,top+430,R-L-380,336));
  duelRecord(ctx,d,t,L,top+804,R-L);
  text(ctx,t,d.footerLeft,L,H-t.rim-34,{size:18,weight:'normal',color:t.soft});
@@ -395,14 +395,18 @@ export function runCardData(r,{content,character,card,cardImage,relicImage,asset
   const other=content.characters[mate],deckSize=(r.selected||[]).filter(i=>r.pool?.[i]!=null).length;
   d.tag={name:other?.name||'Teammate',portrait:other?.sprite?assetURL(`assets/${other.sprite}`):null,own:[['PACKS BOUGHT',count(s.packs_bought)],['COINS SPENT',count(s.coins_spent)],['DECK',deckSize?`${deckSize} cards`:'—']]};
  }
+ // Card artwork is already cached by the startup preload, so the deck uses the same images as the rest of the game.
+ const ids=(r.selected||[]).map(i=>r.pool?.[i]).filter(id=>card(id)),isExtra=id=>card(id).data.type&64;
+ const deck={main:deckOrder(ids.filter(id=>!isExtra(id)),card).map(cardImage),extra:deckOrder(ids.filter(isExtra),card).map(cardImage)};
+ // Discord Dec 11 (Iceberg): a lost run keeps its final deck too, shown in place of the cause of defeat on request
+ // (showRunCardDeck); its artwork loads only then.
+ if(!won&&ids.length)d.lostDeck=deck;
  if(won){
   if(variant==='flawless')d.eyebrow=d.tag?'FLAWLESS TAG RUN · NO DAMAGE TAKEN':'FLAWLESS RUN · NO DAMAGE TAKEN';
   else if(d.tag)d.eyebrow='TAG RUN';
   else if(r.easy)d.eyebrow='EASY MODE';
   d.title=r.secret_challenge?'SECRET CHALLENGE CLEARED':r.encore_won?`${finalChallengeName(r)} DEFEATED`:r.easy?'EASY RUN CLEARED':level<0?'RELICLESS RUN CLEARED':`CHALLENGE LEVEL ${level} CLEARED`;
-  // Card artwork is already cached by the startup preload, so the deck uses the same images as the rest of the game.
-  const ids=(r.selected||[]).map(i=>r.pool?.[i]).filter(id=>card(id)),extra=id=>card(id).data.type&64;
-  d.deck={main:deckOrder(ids.filter(id=>!extra(id)),card).map(cardImage),extra:deckOrder(ids.filter(extra),card).map(cardImage)};
+  d.deck=deck;
   d.label=`${d.tag?`${d.name} and ${d.tag.name} won the Tag run`:`${d.name} won the run`} ${r.easy?'in Easy mode':`at Challenge Level ${level}`} with ${d.victories} of ${runLength} victories: ${d.title.toLowerCase()}.`
  }else{
   d.eyebrow=`${d.tag?'TAG RUN':'RUN'} LOST · DUEL ${lostDuel} OF ${runLength}`;d.title='THE SHADOWS CLAIM THIS RUN';d.subtitle=r.easy?'Easy mode':`${d.tag?'Tag · ':''}Challenge LVL ${level}`;
@@ -433,11 +437,32 @@ export function displayFont(){
 export async function mountRunCard(canvas,run,deps){
  const data=runCardData(run,deps);canvas.setAttribute('aria-label',data.label);
  const [ready]=await Promise.all([withImages(data),displayFont()]);if(!canvas.isConnected)return;
- drawRunCard(canvas,ready);canvas.dataset.ready='1';
+ drawRunCard(canvas,ready);canvas.dataset.ready='1';canvas.runCard=ready;
  // The finished card is shown as an <img>, so the browser's own "Copy image" works even where scripts may not copy (itch.io's embed).
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
  if(blob&&canvas.isConnected){const img=new Image();img.className='run-card-image';img.alt=data.label;img.src=URL.createObjectURL(blob);await img.decode().catch(()=>{});if(canvas.isConnected){canvas.style.display='none';canvas.after(img)}}
  return ready
+}
+// Discord Dec 11 (Iceberg): "Can the decklist be shown on the game loss screen?" A lost run's card swaps its cause of
+// defeat for the final deck, drawn exactly as a won run's card draws it. Copy and Download take the card as shown.
+// The deck's artwork loads on the first swap only; each swap is one redraw.
+export const runCardHasDeck=canvas=>!!canvas?.runCard?.lostDeck;
+export async function showRunCardDeck(canvas,show){
+ const d=canvas?.runCard;if(!d?.lostDeck)return false;
+ if(show&&!d.lostDeckImages){const {main,extra}=d.lostDeck;d.lostDeckImages={main:await Promise.all(main.map(load)),extra:await Promise.all(extra.map(load))}}
+ if(!canvas.isConnected)return false;
+ d.showDeck=!!show;drawRunCard(canvas,{...d,deck:d.lostDeckImages});
+ const img=canvas.nextElementSibling?.classList.contains('run-card-image')?canvas.nextElementSibling:null;
+ if(img){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(blob){const old=img.src;img.src=URL.createObjectURL(blob);await img.decode().catch(()=>{});URL.revokeObjectURL(old)}}
+ return d.showDeck
+}
+// The swap button for the share row, hidden until the card is drawn and has a lost deck (offerRunCardDeck).
+// Tag's screen (tag-ui.js) reads its own data-tag actions.
+export const runCardDeckButton=(attr='data-do')=>`<button class="run-card-copy run-card-deck" ${attr}="run-card-deck" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="3" width="12" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/></svg><span>Decklist</span></button>`;
+export function offerRunCardDeck(root){const b=root?.querySelector('.run-card-deck');if(b)b.hidden=!runCardHasDeck(root.querySelector('.run-card-canvas'))}
+export async function toggleRunCardDeck(root){
+ const b=root?.querySelector('.run-card-deck');if(!b||b.disabled)return;
+ b.disabled=true;try{const shown=await showRunCardDeck(root.querySelector('.run-card-canvas'),b.getAttribute('aria-pressed')!=='true');b.setAttribute('aria-pressed',String(shown));b.querySelector('span').textContent=tr(shown?'Cause of defeat':'Decklist')}finally{b.disabled=false}
 }
 
 const base64=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(Error('Could not prepare the image.'));r.readAsDataURL(blob)});

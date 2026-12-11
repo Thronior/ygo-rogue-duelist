@@ -6591,5 +6591,7 @@
  "Pick nothing": "何も選ばない",
  "If you pick no cards, this relic's effect does nothing.": "カードを選ばない場合、このレリックの効果は何も起こりません。",
  "{0} of {1} slots still empty. Tap one to choose a duelist.": "{1}枠中{0}枠が空いています。枠をタップしてデュエリストを選択。",
- "Don't show this again": "今後は表示しない"
+ "Don't show this again": "今後は表示しない",
+ "Buy every card, pack and deck you can afford": "買えるカード、パック、デッキをすべて購入",
+ "Cause of defeat": "敗因"
 }

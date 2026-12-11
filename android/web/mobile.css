@@ -2351,6 +2351,8 @@ body.toss-animating :is(.selection-dialog,.field-selection,.return-prompt,.react
 .run-card-copy{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:180px;font-size:16px;font-weight:700}
 .run-card-copy svg{width:18px;height:18px}
 .run-card-status{min-height:18px;margin:0;text-align:center;color:#b9d7c4}
+/* Discord Dec 11 (Iceberg): a lost run's Decklist button (run-card.js) gets a row of its own under Copy and Download. */
+.run-card-share .run-card-deck[hidden]{display:none}.run-card-share .run-card-copy.run-card-deck{flex:1 1 100%}
 
 /* Menu feel: shared press, hover and focus states, then dialog, overlay and toast transitions.
    Compositor-only properties. :where() keeps these below any button's own filter or scale,
@@ -4913,6 +4915,10 @@ button.fusion-hint:hover b,button.fusion-hint:focus-visible b{text-decoration:un
    card was partly covered. In landscape the hand row stops before the button column (phones in landscape keep their card
    size: there the cards are sized by the row's height). */
 @media (orientation:landscape){.duel .hand{padding-inline-end:calc(clamp(34px,6.4vmin,46px) + 8px)}}
+/* Dec 11 review (ui2): in portrait the stacked Log button reached up over the last hand card's lower-right corner
+   (412x915, 360x800). There the buttons sit side by side in the strip under the hand (Options keeps the corner), so the
+   cards keep their full width. */
+@media (orientation:portrait){.duel .duel-tools.duel-tools-right{flex-direction:row;align-items:flex-end}}
 .duel .duel-tools.duel-tools-right>.duel-room-code{padding:2px 0;font-size:11px}
 /* Effect chooser (2026-11-29): one Activate opens this list of the card's effects, each with its own text. An action pop. */
 .action-pop.effect-chooser{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 16px);gap:5px;padding:7px}
