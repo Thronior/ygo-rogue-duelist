@@ -13,7 +13,9 @@ DEDS={'dark_lotus':'Dark Lotus.png','overkill_streak':'XxOverkillstreak420xX.png
  'titans_covenant':"Titan's Covenant.png",'toon_kingdom':'Toon Kingdom.png','parasite_infestation':'Parasite Infestation.png',
  'insect_swarm':'Insect Swarm.png','perfect_adaptation':'Perfect Adaptation.png','pack_of_tyrants':'Pack of Tyrants.png',
  'terrorking_magnus':'Terrorking Magnus.png','storm_conduit':'Storm Conduit.png','overwhelming_power':'Overwhelming Power.png',
- 'sacred_phoenix':'Sacred Phoenix.png'}
+ 'sacred_phoenix':'Sacred Phoenix.png',
+ # Deds posted two Solar Covenant cuts; the user picked the Solar Ray angel (Dec 11: "A: angel"), not the floating island.
+ 'solar_covenant':'Solar Covenant.png'}
 custom=json.loads((ROOT/'data/relic-custom-art.json').read_text(encoding='utf8'))
 checks=0
 for key,name in {**NORI,**DEDS}.items():
@@ -30,9 +32,9 @@ for key,name in {**NORI,**DEDS}.items():
     if art in campaign.BY_NAME:assert not (ROOT/f"assets/relics/{campaign.BY_NAME[art]['id']}.jpg").exists() or any(
         k not in custom and v['art']==art for k,v in content.ART_INFO.items()),f'{key}: leftover crop'
     checks+=5
-# Left for the user's call (Dec 11): Solar Covenant (Deds posted two cuts), Absolute Random (the dev has his own crop),
-# Masterwork Blade (its Legendary Sword is Warrior Blade's picture too; the dev will change the artwork).
-for key in ('solar_covenant','absolute_random','masterwork_blade'):
+# Left as they are (Dec 11): Absolute Random (the dev has his own crop), Masterwork Blade (its Legendary Sword is
+# Warrior Blade's picture too; the dev will change the artwork).
+for key in ('absolute_random','masterwork_blade'):
     assert key in content.ART_INFO and key not in NORI and key not in DEDS
     checks+=1
 print(f'PASS relic cutouts Dec 11: {len(NORI)} by Nori, {len(DEDS)} by Deds, {checks} checks')
