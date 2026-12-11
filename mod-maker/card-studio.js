@@ -24,7 +24,8 @@ import { gameURL } from './test-in-game.js';
 import { tokenText } from './tokens.js';
 import { cpuSection } from './cpu-hints-editor.js';
 import { chainAskBox } from './chain-ask.js';
-import { edoproButtons, fetchCardPicture, isRealCard, edoproPictureURL } from './edopro.js';
+import { groupRows, folderOf, folderField, syncFolders } from './folders.js';
+import { edoproButtons, fetchCardPicture, isRealCard, edoproPictureURL, officialScript } from './edopro.js';
 
 // Page state while the Maker is open (not saved): which card is open, which cards were switched to Lua before a script exists, and the list's search text.
 let selected = null; // {kind: 'add', index} or {kind: 'change', id}
@@ -90,6 +91,91 @@ export function cardCanvas(c, { art = null, text = '', whole = null, fromCard = 
 }
 // The game's row for a card id: [id, name, type, race, attribute, level, atk, def, desc].
 const gameCard = id => game.cards.find(c => c[0] === Number(id));
+// Help for a card's Lua box (sandmars on Discord, Dec 11: "hard to look for good information on how to make my own card
+// using Lua ... the example code that pop up by default isn't terribly useful"): where real scripts are, and a real card's
+// script copied in to start from. Scripts start with GetID(), so a copied one works under the new card's ID as it is.
+const CARD_SCRIPTS = 'https://github.com/ProjectIgnis/CardScripts';
+function luaHelp(script, id, name, rerender, lead) {
+  const input = el('input', {
+    type: 'text',
+    list: 'dl-card-names',
+    placeholder: 'A card with a similar effect (name or ID)',
+    'aria-label': 'Card to copy the script of'
+  });
+  const copy = async () => {
+    const t = input.value.trim();
+    if (!t) return;
+    const hit = /^\d+$/.test(t)
+      ? gameCard(t) || [Number(t), t]
+      : game.cards.find(c => String(c[1]).toLowerCase() === t.toLowerCase());
+    if (!hit) {
+      toast(`No card is named "${t}". Use its exact name or its ID.`, { level: 'error' });
+      return;
+    }
+    const old = project.text[script];
+    if (old && old.trim() && old !== LUA_TEMPLATE(id, name)) {
+      const ok = await ask({
+        title: 'Replace the script?',
+        icon: 'code',
+        text: `The script in the box is replaced by ${hit[1]}'s (you can undo).`,
+        buttons: [
+          { label: 'Replace it', value: true, kind: 'primary' },
+          { label: 'Keep mine', value: false }
+        ]
+      });
+      if (!ok) return;
+    }
+    const text = await officialScript(hit[0]);
+    if (!text) {
+      toast(`${hit[1]}'s script could not be loaded (no internet, or no script for this card).`, { level: 'error' });
+      return;
+    }
+    project.text[script] =
+      `-- ${name || 'My card'}: started from ${hit[1]} (${hit[0]}), Project Ignis CardScripts.\n` + text;
+    changed();
+    rerender();
+    toast(`Copied ${hit[1]}'s script. Change it to make your effect.`, {
+      level: 'ok',
+      action: {
+        label: 'Undo',
+        icon: 'undo',
+        run: () => {
+          if (old === undefined) delete project.text[script];
+          else project.text[script] = old;
+          changed();
+          rerender();
+        }
+      }
+    });
+  };
+  input.onkeydown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      copy();
+    }
+  };
+  return el(
+    'div',
+    { class: 'lua-help' },
+    el(
+      'p',
+      { class: 'hint' },
+      el('span', {
+        text:
+          lead +
+          " The easiest start is a real card with a similar effect: copy its script, then change it. Every card's script is in "
+      }),
+      el('a', { href: CARD_SCRIPTS, target: '_blank', rel: 'noopener', text: 'Project Ignis CardScripts' }),
+      el('span', { text: ' (folder "official", file c<card ID>.lua).' })
+    ),
+    el(
+      'div',
+      { class: 'row wrap' },
+      input,
+      el('button', { type: 'button', onclick: copy }, icon('copy'), el('span', { text: 'Start from its script' }))
+    )
+  );
+}
 // The example script offered for a new Lua card (EDOPro Lua; Duel.Draw with REASON_EFFECT).
 const LUA_TEMPLATE = (id, name) =>
   `-- ${name || 'My card'}\nlocal s,id=GetID()\nfunction s.initial_effect(c)\n  -- Example: when this card is Normal Summoned, draw 1 card.\n  local e1=Effect.CreateEffect(c)\n  e1:SetCategory(CATEGORY_DRAW)\n  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_O)\n  e1:SetCode(EVENT_SUMMON_SUCCESS)\n  e1:SetTarget(s.target)\n  e1:SetOperation(s.operation)\n  c:RegisterEffect(e1)\nend\nfunction s.target(e,tp,eg,ep,ev,re,r,chk)\n  if chk==0 then return Duel.IsPlayerCanDraw(tp,1) end\n  Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,tp,1)\nend\nfunction s.operation(e,tp,eg,ep,ev,re,r,rp)\n  Duel.Draw(tp,1,REASON_EFFECT)\nend\n`;
@@ -196,6 +282,8 @@ function fillBlock(text, p) {
       extreme: { high: 'highest', low: 'lowest' }[p.extreme] || p.extreme || 'highest',
       deck_dest: p.to === 'decktop' ? 'on top of your Deck' : 'into your Deck',
       card_type_name: p.card_type || p.kind || 'Spell/Trap',
+      // The card named by "Must be Special Summoned by" (blocks-editor.js saves its code and name).
+      board: p.board_name || (typeof p.board === 'string' ? p.board : ''),
       // randomizer._fmt's zone names and "increase"/"gain" words ("from your GY", "Increase the ATK of ...").
       zone:
         {
@@ -570,11 +658,12 @@ export function renderCards(main, rerender) {
 }
 
 // Adds a new empty card (or a copy of `from`) with the next free mod card id.
-export function addCard(rerender, from = null) {
+export function addCard(rerender, from = null, folder = '') {
   const data = cards(),
     card = from
       ? structuredClone(from)
       : { type: 'Effect Monster', race: 'Warrior', attribute: 'DARK', level: 4, atk: 1500, defense: 1000 };
+  if (folder) card.folder = folder;
   card.id = nextCardId();
   if (from) card.name = (from.name || 'Card') + ' (copy)';
   (data.add ??= []).push(card);
@@ -624,15 +713,29 @@ function cardList(data, rerender) {
       el('strong', { text: 'New cards' }),
       el('span', { class: 'count', text: String(adds.length || '') })
     ),
-    ...adds.map((c, i) =>
-      row(
-        c.name || 'New card',
-        `${c.id || 'no ID'} · ${c.type || ''}`,
-        cardArtURL(c.id),
-        { kind: 'add', index: i },
-        selected?.kind === 'add' && selected.index === i,
-        c
-      )
+    // Folders (folders.js): new cards grouped by their "folder".
+    ...groupRows(
+      adds.map((c, i) => [
+        c,
+        row(
+          c.name || 'New card',
+          `${c.id || 'no ID'} · ${c.type || ''}`,
+          cardArtURL(c.id),
+          { kind: 'add', index: i },
+          selected?.kind === 'add' && selected.index === i,
+          c
+        )
+      ]),
+      {
+        scope: 'cards',
+        addLabel: 'New card here',
+        onRename: (old, name) => {
+          for (const c of adds) if (folderOf(c) === old) c.folder = name;
+          changed();
+          rerender();
+        },
+        onAdd: name => addCard(rerender, null, name)
+      }
     ),
     el(
       'button',
@@ -691,6 +794,7 @@ function cardList(data, rerender) {
     query.text = search.value;
     const t = search.value.trim().toLowerCase();
     for (const r of items) r.hidden = !!t && !r.dataset.find.includes(t);
+    syncFolders(list);
   };
   queueMicrotask(() => search.oninput());
   return el('aside', { class: 'studio-list' }, search, list);
@@ -1262,10 +1366,13 @@ function effectBox(card, rerender) {
     );
   } else
     box.append(
-      el('p', {
-        class: 'hint',
-        text: 'An EDOPro card script. The whole effect is this one file; paste it or open a .lua file.'
-      }),
+      luaHelp(
+        script,
+        id,
+        card.name,
+        rerender,
+        'An EDOPro card script: the whole effect is this one file; paste it or open a .lua file.'
+      ),
       codeEditor(script, { template: LUA_TEMPLATE(id, card.name) })
     );
   return box;
@@ -1513,6 +1620,11 @@ function editNew(card, rerender) {
         el('span', { text: 'Remove' })
       )
     ),
+    form(
+      [folderField(() => cards().add || [], { hint: 'Groups it in the card list. Type a new name to make a folder.' })],
+      card,
+      rerender
+    ),
     form(fields.basics, card, rerender),
     summonBox(card, rerender),
     effectBox(card, rerender),
@@ -1673,7 +1785,7 @@ function editChange(id, c, rerender) {
         el('span', { text: 'Replace its effect with a Lua script' }),
         el('span', { class: 'muted', text: 'optional' })
       ),
-      el('p', { class: 'hint', text: "One EDOPro script replaces the card's whole effect." }),
+      luaHelp(script, id, base.name, rerender, "One EDOPro script replaces the card's whole effect."),
       codeEditor(script, { template: LUA_TEMPLATE(id, base.name) })
     ),
     cpuSection(id, rerender)

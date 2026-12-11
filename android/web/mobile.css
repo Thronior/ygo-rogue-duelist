@@ -33372,6 +33372,35 @@ button.fusion-hint:focus-visible b {
   justify-self: center;
   border-radius: 8px;
 }
+/* Shop items that open a mod menu, and menu buttons that trade cards (mod-shop-ui.js menuItems, mod-events.js pickTrade). */
+.shop-product.mod-menu-item {
+  cursor: pointer;
+}
+.shop-product.mod-menu-item .price-badge {
+  border-color: #bcdff6;
+  color: #bcdff6;
+}
+.mod-trade {
+  display: grid;
+  gap: 10px;
+  max-width: min(760px, 92vw);
+}
+.mod-trade p {
+  margin: 0;
+}
+.mod-trade .cardgrid {
+  max-height: min(56vh, 520px);
+  overflow: auto;
+}
+.mod-trade .cardbtn.selected {
+  outline: 3px solid #bcdff6;
+  outline-offset: -3px;
+  filter: brightness(1.1);
+}
+.mod-trade > button {
+  justify-self: end;
+  min-width: 140px;
+}
 /* Device stats → Online (Discord Dec 9): one tile per online mode, no portrait. */
 .online-record-grid {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -34345,4 +34374,47 @@ button.t-face:hover {
   font:
     400 24px/1 Arial,
     sans-serif;
+}
+/* Credits window, Settings › About and Tutorial (user, 2026-12-11): one folding group per section, pastel blue titles */
+.credits {
+  line-height: 1.45;
+}
+.credits > details.credits-group {
+  margin: 8px 0;
+  padding: 10px 14px;
+  background: #0c222d99;
+  border-radius: 10px;
+}
+.credits-group > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #bcdff6;
+}
+.credits-group[open] > summary {
+  margin-bottom: 6px;
+}
+.credits-group ul {
+  margin: 6px 0 2px;
+  padding-left: 20px;
+}
+.credits-group li {
+  margin: 4px 0;
+}
+.credits-group p {
+  margin: 6px 0;
+}
+.credits-group a {
+  color: #bcdff6;
+}
+.credits > p.muted {
+  margin-top: 12px;
+}
+.credits > h2 {
+  margin: 0 0 8px;
+  font-size: 1.5em;
+  line-height: 1.2;
+  color: #fff;
+}
+.credits > p:first-of-type {
+  margin-top: 0;
 }

@@ -22,7 +22,8 @@ import {
 const isStandalone = () =>
   globalThis.SHADOW_BETTING_APP === true ||
   new URLSearchParams(globalThis.location?.search || '').has('shadow-betting');
-import { cardImages } from './card-assets.js';
+import { cardImages, artCacheRules } from './card-assets.js';
+import { guardSave, applyPendingRestore } from './mod-save-backup.js';
 import { modCardPicture } from './mod-card-picture.js';
 import { patchRandomTable } from './mod-randomizer.js';
 import { keepEnglish, addLanguage, isModLanguage } from './i18n.js';
@@ -36,6 +37,18 @@ const MODS_RELEASED = true;
 export const modsReleased = () => MODS_RELEASED || /^mod-game\./.test(globalThis.location?.hostname || '');
 const BOOTING = 'ygo-mods-booting',
   params = new URLSearchParams(globalThis.location?.search || '');
+// Mod pictures and sounds: path -> blob: URL, made the first time the path is asked for (a large mod has thousands).
+class LazyURLs extends Map {
+  get(path) {
+    const v = super.get(path);
+    if (!v || typeof v !== 'object') return v;
+    const url = URL.createObjectURL(
+      v.data instanceof Blob && v.data.type === v.type ? v.data : new Blob([v.data], { type: v.type })
+    );
+    super.set(path, url);
+    return url;
+  }
+}
 const state = {
   test: null,
   active: false,
@@ -46,7 +59,7 @@ const state = {
   hash: '',
   separateSave: false,
   saveKey: 'save',
-  assets: new Map(),
+  assets: new LazyURLs(),
   cardArt: new Map(),
   js: [],
   menuCode: new Map(),
@@ -75,8 +88,25 @@ const MIME = {
 const mime = path => MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
 // ---- Reading the enabled mods --------------------------------------------------------------------------------------
+// Every start: a save restore the Mod Manager asked for comes first (before the game reads the save), then the mods,
+// then the save copy taken before mods first play on the normal save (mod-save-backup.js).
 async function load() {
   if (isStandalone() || params.has('nomods') || !globalThis.indexedDB) return;
+  try {
+    const restored = await applyPendingRestore();
+    if (restored) state.restored = restored;
+  } catch (error) {
+    state.problems.push('The save copy could not be restored: ' + error.message);
+  }
+  await loadMods();
+  if (state.test) return;
+  try {
+    await guardSave({ onNormalSave: state.active && !state.separateSave, mods: state.mods.map(m => m.manifest.name) });
+  } catch (error) {
+    state.problems.push('No copy of your save could be kept before the mods played on it: ' + error.message);
+  }
+}
+async function loadMods() {
   // Not released to players yet (user, 2026-12-07: hidden in 0.2.54): only Mod Maker tests and the mod-game test site load mods.
   if (!modsReleased() && !testRequested()) return;
   // A test from the Mod Maker (mod-test.js): only the tested mod and installed mods it needs, never the crash skip.
@@ -181,14 +211,15 @@ async function activate(enabled) {
   ).join('');
   for (const mod of state.mods)
     for (const [path, bytes] of mod.files) {
-      const art = /^cards\/art\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
+      // cards/art/<id> and the game's own path assets/cards/<id>.jpg both replace a card's picture.
+      const art = /^(?:cards\/art|assets\/cards)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
       if (art) {
-        const url = URL.createObjectURL(new Blob([bytes], { type: mime(path) }));
-        state.cardArt.set(Number(art[1]), url);
-        state.assets.set(`assets/cards/${art[1]}.jpg`, url);
+        const key = `assets/cards/${art[1]}.jpg`;
+        state.assets.set(key, { data: bytes, type: mime(path) });
+        state.cardArt.set(Number(art[1]), () => state.assets.get(key));
         continue;
       }
-      if (ASSET.test(path)) state.assets.set(path, URL.createObjectURL(new Blob([bytes], { type: mime(path) })));
+      if (ASSET.test(path)) state.assets.set(path, { data: bytes, type: mime(path) });
       else if (/^ui\/.+\.css$/i.test(path)) state.css.push({ mod: mod.id, text: utf8(bytes) });
       else if (path === 'code/main.js' && mod.trusted)
         state.js.push({ mod, url: URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' })) });
@@ -210,6 +241,8 @@ async function activate(enabled) {
       );
     }
   for (const [id, url] of state.cardArt) cardImages.set(id, url);
+  artCacheRules.modsOn = true;
+  artCacheRules.modPath = path => state.assets.has(path);
   installFetch();
   installStyles();
   if (state.assets.size) {
@@ -413,12 +446,16 @@ export const modOptionValues = id => {
   const m = state.mods.find(x => x.id === id);
   return m ? optionValues(m) : {};
 };
+// A mod's variables (mod.json "variables", mod-options.js), by its id or its name.
+export const modVariables = id => state.mods.find(x => x.id === id || x.manifest.name === id)?.manifest.variables || [];
+export const modIdOf = id => state.mods.find(x => x.id === id || x.manifest.name === id)?.id || id;
 // A loaded mod's place in the load order (in-duel event hints carry it; mod-events-merge.js writes the same index).
 export const modIndex = id => state.mods.findIndex(m => m.id === id);
 // The Mod Maker's "Test in a duel" setup for this test (mod-test.js), or null.
 export const modTestScenario = () => state.test?.scenario || null;
 export const modsInfo = () => ({
   active: state.active,
+  restored: state.restored || null,
   mods: state.mods.map(m => ({
     id: m.id,
     name: m.manifest.name,
@@ -508,8 +545,10 @@ export async function refreshContentFromPython(py, content) {
   if (modCoinRules.length)
     content.battleCoinRules = [...(content.battleCoinRules || []).filter(r => !r.mod), ...modCoinRules];
   // Relics mods added (at the end, as in Python) or changed; the rest of content.artifacts stays as built.
+  // A changed game relic comes without "art" unless the mod sets a picture, so it keeps the game's (mod_hooks.relic_ui).
   Object.assign(content.artifacts, relicUi.artifacts || {});
-  Object.assign(content.artifactInfo, relicUi.artifactInfo || {});
+  for (const [key, info] of Object.entries(relicUi.artifactInfo || {}))
+    content.artifactInfo[key] = { ...(content.artifactInfo[key] || {}), ...info };
   // Fused relics a mod adds: their Fusion Material (shown once fused) and the fused-relic list (user 2026-12-07).
   if (relicUi.fusions && Object.keys(relicUi.fusions).length) {
     content.fusionMaterials = { ...(content.fusionMaterials || {}), ...relicUi.fusions };
@@ -552,12 +591,14 @@ export const modEvents = {
       }
   }
 };
-export async function startCodeMods(api) {
+// api.scoped(modId) gives the calls that belong to one mod (pages and duels, mod-pages.js).
+export async function startCodeMods({ scoped, ...api }) {
   for (const { mod, url } of state.js) {
     try {
       const module = await import(url);
       await module.default?.({
         ...api,
+        ...(scoped?.(mod.id) || {}),
         mod: { id: mod.id, name: mod.manifest.name, version: mod.manifest.version },
         on: modEvents.on,
         asset: path => modAssetURL(path) || path

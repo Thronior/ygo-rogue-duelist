@@ -27,7 +27,7 @@ import { comboPlanner } from './cpu-combos.js';
 import { coinSpellValue } from './custom-card-policy.js';
 import { acceptedReplayRules } from './replay-rules.js';
 import { deckPolicy } from './deck_policy.js';
-import { cpuHints } from './cpu-hints.js';
+import { cpuHints, hasCpuHints } from './cpu-hints.js';
 import { STAT_CAP } from './stat-cap.js';
 // Shared vintage policy. Adapted decision principles from the supplied Classic2004SmartExecutor
 // and WindBot DefaultExecutor; see data/ai-source for attribution and the original source.
@@ -120,6 +120,22 @@ const BURN_ONLY = new Set([
   'Sparks',
   'Solar Flare Dragon',
   'Mine Golem'
+]);
+// flag Dec 11 (556a5b17): Field Spells whose whole value is the ATK/DEF change fieldSpellBonus prices (fieldSwapLoses).
+const STAT_FIELDS = new Set([
+  'Yami',
+  'Mountain',
+  'Forest',
+  'Umi',
+  'Wasteland',
+  'Sogen',
+  'Luminous Spark',
+  'Mystic Plasma Zone',
+  'Rising Air Current',
+  'Molten Destruction',
+  'Umiiruka',
+  'Gaia Power',
+  'Jurassic World'
 ]);
 // Monsters that flip themselves face-down once per turn and Flip Summon again (Pacman deck review note above).
 export const FLIP_LOOPERS = ['Des Lacooda', 'Golem Sentry', 'Medusa Worm', 'Swarm of Scarabs', 'Swarm of Locusts'];
@@ -1527,6 +1543,17 @@ export function smartContext(e, p, L, prompt = null) {
         highest = Math.max(0, ...field.map(atk));
       if (atk(target) === highest) return false;
     }
+    // flag Dec 11 (9459cb3b): Non-Spellcasting Area leaves face-up monsters other than Effect Monsters unaffected by other
+    // Spell effects; Tribute to the Doomed was spent on a Luster Dragon under it.
+    if (
+      sourceType & 2 &&
+      target.location === L.MZONE &&
+      data(target).type & 1 &&
+      !(data(target).type & 0x20) &&
+      (!sourceCard || name(sourceCard) !== 'Non-Spellcasting Area') &&
+      activeLocks.some(x => name(x) === 'Non-Spellcasting Area')
+    )
+      return false;
     if (
       targeting &&
       opponentSource &&
@@ -2050,9 +2077,22 @@ export function smartContext(e, p, L, prompt = null) {
       name(c) === 'Lava Golem'
     );
   }
+  // A mod's cpu.json "attack_it" / "remove_it" (mod-cpu.js) for a card the other side controls face-up: Yubel takes no battle
+  // damage and burns the attacker's controller, so the CPU attacking it as a 0/0 lost to it (Sairox, Discord, Dec 2026).
+  // One cached check with no hints in the duel data.
+  const theirHint = c => {
+    if (!c || !hasCpuHints(e.data)) return null;
+    const t = enemy.find(x => same(x, c));
+    return (t && face(t) && e.data[t.code]?.cpu) || null;
+  };
   // How worth removing or beating a card is: the highest of its power / ATK-based figure and 600, plus effect threat, resilience,
   // an unequipped Relinquished and 450 per Equip Card. Unknown face-down cards count 1000.
   function targetValue(c) {
+    const v = printedTargetValue(c),
+      h = theirHint(c)?.remove_it;
+    return !h ? v : h === 'never' ? 0 : v + 4000;
+  }
+  function printedTargetValue(c) {
     c = [...own, ...enemy, ...back, ...theirBack].find(x => same(x, c)) || c;
     if (burningGolem(c)) return attackBlocked(c, 1 - p) || e.lp[1 - p] <= 2000 ? 300 : Math.max(600, power(c) - 1000);
     return !known(c)
@@ -6837,6 +6877,9 @@ export function smartContext(e, p, L, prompt = null) {
     // Sergei Ivanoff deck review (Xaddgx's list), 2026-12-08: only DARK monsters already face-up counted, so with the attacker
     // still in hand it was refused 583 of 629 times in 60 duels and Terraforming fetched it for nothing. A DARK monster we can
     // Normal Summon now counts too (duel.js lays the Field Spell before the summon it boosts).
+    // flag Dec 11 (556a5b17): a stat Field Spell that would replace a face-up one (ours always, theirs under Master Rule 1/2)
+    // and leave our face-up monsters worse off against theirs is not played (Wasteland over our own Gaia Power).
+    if (d.type & 0x80000 && fieldSwapLoses(c)) return -1;
     if (n === 'Mystic Plasma Zone') {
       // Only when our strongest such summon is DARK: an EARTH Goblin Attack Force was summoned after it and the Zone only lifted
       // their Archfiends and Dark Necrofear (same review, sim games 21 and 53).
@@ -8638,8 +8681,23 @@ export function smartContext(e, p, L, prompt = null) {
     return 0;
   }
   // Face-up Field Spells, as the card scripts apply them; only positive bonuses are amplified.
+  // flag Dec 11 (556a5b17): activating Field Spell c replaces the face-up one(s). Wasteland replaced the CPU's own Gaia Power:
+  // its Giant Soldier of Stone fell from 1800 to 1500 ATK and its forced attack (Barbarian's Rage) then lost. True when c is a
+  // stat Field Spell and the swap leaves our face-up monsters (their current position's stat) worse off against theirs.
+  function fieldSwapLoses(c) {
+    if (!STAT_FIELDS.has(name(c))) return false;
+    const replaced = [...back, ...theirBack].filter(
+      x => face(x) && !x.is_disabled && data(x).type & 0x80000 && !same(x, c)
+    );
+    if (!replaced.length) return false;
+    const side = (list, fields) =>
+        list.filter(face).reduce((v, x) => v + fieldSpellBonus(x, x.position & 1 ? 'attack' : 'defense', fields), 0),
+      swing = fields => side(own, fields) - side(enemy, fields);
+    return swing([{ ...c, controller: p }]) < swing(replaced);
+  }
+  // fields: the Field Spells to count (default: the face-up ones); a list of one prices a single Field Spell (flag Dec 11).
   // Field Spell boosts as the card scripts apply them: +200/-200 per Type, +500 ATK / -400 DEF per Attribute, plus a few special cases. Relic amplification and the Almighty relic are applied at the end.
-  function fieldSpellBonus(c, stat) {
+  function fieldSpellBonus(c, stat, fields = null) {
     const races = {
       'Yami': [['Fiend', 'Spellcaster'], ['Fairy']],
       'Mountain': [['Dragon', 'Winged Beast', 'Thunder'], []],
@@ -8661,7 +8719,8 @@ export function smartContext(e, p, L, prompt = null) {
     };
     const future = fieldAttributes(c, p);
     let total = 0;
-    for (const f of [...back, ...theirBack].filter(x => face(x) && !x.is_disabled && data(x).type & 0x80000)) {
+    for (const f of fields ||
+      [...back, ...theirBack].filter(x => face(x) && !x.is_disabled && data(x).type & 0x80000)) {
       const n = name(f),
         r = races[n];
       let bonus = r ? (r[0].includes(race(c)) ? 200 : r[1].includes(race(c)) ? -200 : 0) : 0;
@@ -11329,6 +11388,12 @@ export function smartContext(e, p, L, prompt = null) {
   }
   // Score for attacking `t` (null = direct attack) with `a`: -100000 = never, high = take it. ctx: dmg = battle damage we would deal, deckOut = deck-out mode, alternativeCheck (internal) stops recursion. Many card-specific traps and drawbacks are checked first; the plain value comes from the callers.
   function attackScore(a, t, ctx) {
+    const h = theirHint(t)?.attack_it;
+    if (h === 'never') return -100000;
+    const s = printedAttackScore(a, t, ctx);
+    return h === 'first' && s > -99999 ? s + 3000 : s;
+  }
+  function printedAttackScore(a, t, ctx) {
     const n = name(a),
       dmg = (ctx && ctx.dmg) || 0,
       deckOut = !!(ctx && ctx.deckOut);

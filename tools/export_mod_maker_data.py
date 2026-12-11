@@ -727,6 +727,26 @@ def edopro_cards():
     return rows
 
 
+def archetype_names():
+    """data/archetypes.json for the Maker: [[set code, name]] from EDOPro's strings.conf ("!setname 0x3b Red-Eyes"), the
+    delta's after the base's. A custom card's "archetypes" (its set codes) put it in an archetype (OCTO on Discord, Dec 11:
+    "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype")."""
+    names = {}
+    for path in (ROOT / 'runtime/config/strings.conf', ROOT / 'runtime/repositories/delta-bagooska/strings.conf'):
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding='utf8', errors='replace').splitlines():
+            parts = line.strip().split(None, 2)
+            if len(parts) == 3 and parts[0] == '!setname':
+                try:
+                    code = int(parts[1], 16)
+                except ValueError:
+                    continue
+                if 0 < code <= 0xFFFF:
+                    names[code] = parts[2].split('|')[0].strip()
+    return sorted(([c, n] for c, n in names.items() if n), key=lambda x: (x[1].lower(), x[0]))
+
+
 def main(target):
     index = json.loads((ROOT / 'data/decks/index.json').read_text(encoding='utf8'))
     data = dict(
@@ -786,6 +806,9 @@ def main(target):
     )
     Path(target).parent.mkdir(parents=True, exist_ok=True)
     Path(target).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    Path(target).with_name('archetypes.json').write_text(
+        json.dumps(archetype_names(), ensure_ascii=False, separators=(',', ':')), encoding='utf8'
+    )
     Path(target).with_name('edopro-cards.json').write_text(
         json.dumps(edopro_cards(), ensure_ascii=False, separators=(',', ':')), encoding='utf8'
     )

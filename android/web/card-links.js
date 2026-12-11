@@ -42,7 +42,7 @@ function build(content) {
   for (const c of content.cards) names.set(t(c.name), c.name);
   for (const a of content.archetypes || []) if (!names.has(t(a.name))) names.set(t(a.name), a.name);
   // Chinese, Japanese and Korean words run together, so those languages match without word edges.
-  const cjk = ['ja', 'ko', 'zh'].includes(lang),
+  const cjk = ['ja', 'ko', 'zh', 'zh-tw'].includes(lang),
     before = cjk ? '' : '(?<![\\p{L}\\p{N}-])',
     after = cjk ? '' : '(?![\\p{L}\\p{N}])';
   const words = [...terms.keys()]
@@ -103,7 +103,7 @@ export const linkSearch = ({ cardLink, value }) => ({
 // `base` is a Millennium Puzzle pack's own sentence (pack-inspection.js), shown before its archetype list.
 export function packSummaryHtml(parts, base = '') {
   if (!parts) return '';
-  const cjk = ['ja', 'zh'].includes(currentLanguage()),
+  const cjk = ['ja', 'zh', 'zh-tw'].includes(currentLanguage()),
     sep = cjk ? '、' : ', ',
     end = cjk ? '。' : '. ';
   const label = en => {

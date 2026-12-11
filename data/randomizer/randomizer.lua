@@ -2519,8 +2519,8 @@ R.Act.trap_of_board_eraser={cat=CATEGORY_HANDES,op=function(e,tp,eg,ep,ev)
 		local cc=Duel.GetCurrentChain()
 		if cc==0 or (r&REASON_EFFECT)==0 then return val end
 		local chain_id=Duel.GetChainInfo(0,CHAININFO_CHAIN_ID)
-		if chain_id==se:GetLabel() then return val end
-		return 0
+		if chain_id==se:GetLabel() then return 0 end
+		return val
 	end)
 	e1:SetReset(RESET_CHAIN)
 	Duel.RegisterEffect(e1,tp)

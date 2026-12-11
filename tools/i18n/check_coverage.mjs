@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   web = path.join(root, 'android/web');
-const LANGS = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh', 'ar'];
+const LANGS = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh', 'zh-tw', 'ar'];
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const norm = s => String(s).replace(/\s+/g, ' ').trim();
 const LETTER = /[A-Za-z]/;
@@ -602,7 +602,7 @@ globalThis.document = {
   }
 };
 globalThis.fetch = async p => {
-  const m = /i18n\/([a-z]{2})\.json/.exec(String(p));
+  const m = /i18n\/([a-z]{2}(?:-[a-z]{2})?)\.json/.exec(String(p));
   return m
     ? { ok: true, json: async () => JSON.parse(read(`android/web/i18n/${m[1]}.json`)) }
     : { ok: false, status: 404 };

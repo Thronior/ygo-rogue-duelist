@@ -8,6 +8,7 @@
 // Imported by app.js and nearly every editor module; it imports the editors, so keep new shared helpers out of cycles.
 import { project, followKey, renameDeck, deckUsers } from './store.js';
 import { el } from './form.js';
+import { folderField } from './folders.js';
 import { assetURL, moveAsset } from './assets.js';
 import { cardPicker } from './card-picker.js';
 import { cardPacksField, pickPacks, packPicture, RARITIES, rarityOption } from './pack-pick.js';
@@ -988,6 +989,17 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       label: 'Card text',
       type: 'textarea',
       hint: 'Leave it empty when the effect is made of blocks: the game writes the text, in every language.'
+    },
+    // OCTO on Discord, Dec 11: "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype".
+    // Saved as the set codes (mod-merge.js normalizeCard puts them in the card's engine data).
+    {
+      key: 'archetypes',
+      label: 'Archetypes',
+      type: 'chips',
+      options: () => (game.archetypes || []).map(([code, name]) => [code, name]),
+      addLabel: 'Add an archetype…',
+      empty: 'In no archetype',
+      hint: 'Cards and relics that name an archetype ("Red-Eyes" monsters, "Harpie" cards) count this card too. Up to 4.'
     }
   ],
   where: [
@@ -1301,6 +1313,7 @@ const relicPyField = (path, name, base, hint) => ({
 const relicFields = [
   { key: 'name', label: 'Name', type: 'text', placeholder: 'Storm Charm' },
   relicKindField,
+  folderField(() => project.files['relics.json']?.add || []),
   {
     key: 'key',
     label: 'Key',
@@ -3145,6 +3158,7 @@ export const EDITORS = [
         label: 'New relics',
         icon: 'relic',
         type: 'list',
+        folders: true,
         itemLabel: 'Relic',
         addLabel: 'Add a relic',
         itemIcon: 'relic',
@@ -3189,6 +3203,14 @@ export const EDITORS = [
             label: 'Text',
             type: 'textarea',
             placeholder: game.relics.find(r => r.key === k)?.description || ''
+          },
+          // Dennis on Discord, Dec 11: "I cant also see an option in the mod maker for a relic picture" (game: mod_hooks.relic_ui).
+          {
+            ...relicArt,
+            suggest: (r, f, ext) => `assets/relics/${k}.${ext}`,
+            need: undefined,
+            placeholder: "The game's picture",
+            hint: "Empty: the game's picture. Upload one (assets/relics/), or write a card's name to use that card's art."
           },
           { type: 'section', label: 'Code', icon: 'code' },
           {

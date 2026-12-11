@@ -1,20 +1,21 @@
-"""World map for the 10K survey results page (android/web/survey-results.js, user 2026-11-27: "an interactive map that
-on click or hover shows the number of players from a country").
+"""World map for the survey results page (tools/survey_report_template.html). First made for the in-game 10K results
+(user 2026-11-27: "an interactive map that on click or hover shows the number of players from a country"); since
+2026-12-11 it is on the 50K results page (user: "add a map like the one in the 10k survey results").
 
 Usage:
   python -B tools/survey_map.py <ne_50m_admin_0_countries.geojson>
 
 Source: Natural Earth 1:50m Admin 0 countries (public domain), from github.com/nvkelso/natural-earth-vector. Writes
-android/web/survey-map.json: {"w","h","paths":[[ISO2, d], ...],"dots":[[ISO2, x, y], ...]}. Equal Earth projection,
+tools/survey-map.json: {"w","h","paths":[[ISO2, d], ...],"dots":[[ISO2, x, y], ...]}. Equal Earth projection,
 Antarctica left out, simplified to whole-ish pixels at 1000 px wide. Countries too small to see (Singapore, Malta…)
-also get a dot so they can be hovered or tapped. Loaded only when the results page opens.
+also get a dot so they can be hovered or tapped. tools/survey_report.py embeds it in the page.
 """
 
 import json, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'android/web/survey-map.json'
+OUT = ROOT / 'tools/survey-map.json'
 WIDTH, TOLERANCE, MIN_RING = (
     1000,
     0.45,

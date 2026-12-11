@@ -54,6 +54,8 @@ import {
   modEvents,
   modTestScenario
 } from './mod-loader.js';
+// Full-screen pages and duels for code mods (mod-pages.js, user 2026-12-11).
+import { registerPage, openPage, currentPage, drawPage, duelSetup, duelResult } from './mod-pages.js';
 import { openModManager } from './mod-manager.js';
 import {
   easyRowMarkup,
@@ -93,6 +95,7 @@ import { SLEEVE_SORTS, sortSleeves, savedSleeveSort, saveSleeveSort } from './sl
 import { activeEffectsMarkup, changesStats } from './active-effects.js';
 import { loadingTip } from './loading-tips.js';
 import { relicEyeIcon } from './relic-eye-icon.js';
+import { CREDITS_HTML } from './credits.js';
 import { replayVersion } from './replay-version.js';
 import { loadEngineData, engineErrorText, isCoreCrash, isCoreTrap, dropSharedCore } from './engine.js';
 import { setLiveRitualSummons, ritualScarCount, unsealedArtifacts } from './feedback-ui.js';
@@ -400,7 +403,6 @@ import {
   migrateFavouritePacks
 } from './character-settings.js';
 import { openPatchNotes, maybeShowNewPatchNotes } from './patch-notes.js';
-import { initSurvey } from './survey.js';
 import { initSurvey50k } from './survey-50k.js';
 import {
   savedDeckSort,
@@ -664,6 +666,7 @@ bindStackSettings(
 import { installAttackDrag } from './attack-drag.js';
 import { shopTourAfterRender, startShopTour, closeShopTour } from './shop-tour.js';
 import { installHandDrag, resetHandDrag } from './hand-drag.js';
+import { installHoldToRead } from './hold-to-read.js';
 import { installCardNav, cardNavAttach, closeCardArt, noteCardNavSource } from './card-nav.js';
 import { lpText } from './lp-cap.js';
 // ATK, DEF and damage show ∞ at the 1,000,000 cap (stat-cap.js, 2026-12-01).
@@ -1211,10 +1214,24 @@ async function modStartup() {
     pendingChoices: () => void offerGoldenCards(),
     curseName: key => content.curses?.[key]?.[0],
     showCards: (title, ids) =>
-      dialog(title, `<div class="cardgrid">${ids.map(id => cardButton(id, `data-inspect="${id}"`)).join('')}</div>`)
+      dialog(title, `<div class="cardgrid">${ids.map(id => cardButton(id, `data-inspect="${id}"`)).join('')}</div>`),
+    // Menu buttons that trade cards (mod-events.js pickTrade, user Dec 11): the run's cards to pick from.
+    run: () => state.run,
+    card,
+    cardTile: (id, extra) => cardButton(id, extra),
+    // Mod variables kept across runs (mod-options.js variableValue, Dec 11) live in the profile.
+    profile: () => state.profile
   });
   if (screen === 'title') render();
   await startCodeMods({
+    scoped: modId => ({
+      page: def => registerPage(modId, def),
+      openPage: (id, data) => {
+        openPage(modId, id, data);
+        go('mod-page');
+      },
+      duel: opts => modDuel(modId, opts)
+    }),
     toast,
     dialog,
     go,
@@ -1352,14 +1369,12 @@ document.addEventListener('visibilitychange', () => {
 let musicContext = '',
   previousTrack = {};
 
-// The 10K survey results quiz (survey-results.js) plays its own track over the main menu while it is open.
-let surveyTrack = null;
 // Decides which track belongs to the current screen (previews, gallery, duel, boss, title ...).
 function screenMusic() {
   if (musicPreview) return musicPreview;
+  if (screen === 'mod-page') return currentPage()?.music || 'title';
   if (screen === 'gallery' && galleryTrack) return galleryTrack;
   if (screen === 'duel-bets') return duelBetsMusic();
-  if (screen === 'title' && surveyTrack) return surveyTrack;
   if (screen === 'duel' || screen === 'cpu') {
     if (screen === 'cpu') return 'duel';
     if (activeSummonMusic()) return activeSummonMusic();
@@ -2758,7 +2773,8 @@ function render() {
     stats: renderStats,
     gallery: renderGallery,
     ending: renderEnding,
-    duel: renderDuel
+    duel: renderDuel,
+    'mod-page': renderModPage
   })[screen]();
   track(screenMusic());
   observeModEvents(screen, state);
@@ -2914,12 +2930,6 @@ function renderTitle() {
     menuIndex = index;
   });
   fitMenuTitles();
-  initSurvey(dialog, content, {
-    music: id => {
-      surveyTrack = id;
-      track(screenMusic());
-    }
-  });
   initSurvey50k(dialog, content, { unmodded: resultsAllowed });
   void maybeShowNewPatchNotes(dialog, () => screen === 'title' && !modal.open);
 }
@@ -5257,6 +5267,11 @@ document.addEventListener('change', async e => {
 });
 // Deck columns Auto checkbox.
 document.addEventListener('change', async e => {
+  if (!e.target.matches('[data-hold-read]')) return;
+  state.settings.holdToRead = e.target.checked;
+  await command('settings', state.settings);
+});
+document.addEventListener('change', async e => {
   if (!e.target.matches('[data-deck-columns-auto]')) return;
   const auto = e.target.checked,
     slider = document.getElementById('deck-columns');
@@ -5767,6 +5782,12 @@ function gameplaySettings() {
     ) +
     settingToggle('Pause When Tabbed Out', '', 'data-pause-hidden', state.settings.pauseWhenHidden !== false) +
     settingToggle(
+      'Hold to Read Cards',
+      'Touch screens: hold a card in a duel to read it, let go to close it.',
+      'data-hold-read',
+      state.settings.holdToRead !== false
+    ) +
+    settingToggle(
       'Faster Animations',
       'Only your own actions.',
       'data-faster-animations',
@@ -6117,7 +6138,7 @@ function renderSettings() {
     saves: `<h3 class="saved-data-head">Saved Data</h3><p class="muted">Your progress is always saved on this device, and updating the app keeps it.</p><div class="set-group">${cloudSettingsMarkup({ enabled: deviceBackup.isEnabled(), ...deviceBackup.status() }, btn, esc)}</div><details class="set-group"><summary>Other recovery options</summary><label class="set-file">Import a save file <input id="device-recovery-file" type="file" accept=".json,application/json"></label><p class="muted">A save backup exported from the browser version, or a recovery file from the admin.</p></details><details class="set-group settings-danger"><summary>Reset Progress</summary><p>Remove all saved progress on this device.</p>${btn('Delete All Progress', 'reset-progress', '', 'danger')}${deviceBackup.status().code ? `<p>Remove your cloud save from the server. Progress on this device stays.</p>${btn('Delete My Cloud Save', 'cloud-delete', '', 'danger')}` : ''}</details>`,
     devices: `<h2>Devices &amp; App</h2><p class="muted">Link Devices shares unlocks, achievements, card sleeves and challenge levels between your devices.</p><div class="settings-actions">${window.ShadowNative?.openUpdate ? btn('Check for Updates', 'android-update') : ''}${btn('Link Devices', 'device-sync-open')}</div>`,
     replays: `<h2>Replays &amp; Stats</h2><div class="set-row"><span class="set-text"><b>Duel Replays</b><small>Your last 100 duels. Uploading them helps improve the CPU; no account details are sent.</small></span>${btn('Upload Replays', 'upload-replays')}</div><p id="replay-status" role="status" aria-live="polite"></p>${settingToggle('Share Global Statistics', 'Anonymous totals only.', 'data-usage-stats', statsEnabled())}`,
-    about: `<h2>About and Tutorial</h2><div class="settings-actions">${btn('Tutorial Duel', 'lesson-start')}${btn('How to Play', 'tutorial')}</div><p class="notice settings-about">Yu-Gi-Oh: Rogue Duelist · A private fan experiment.<br>Card and character artwork © Konami. Duel rules: Project Ignis / ocgcore-wasm.</p><details class="set-group settings-advanced"><summary>Advanced</summary><label for="cheat-code">Testing Code</label><div class="settings-code"><input id="cheat-code" placeholder="Enter code">${btn('Apply', 'cheat')}</div></details>`
+    about: `<h2>About and Tutorial</h2><div class="settings-actions">${btn('Tutorial Duel', 'lesson-start')}${btn('How to Play', 'tutorial')}${btn('Credits', 'credits')}</div><p class="notice settings-about">Yu-Gi-Oh: Rogue Duelist · A private fan experiment.<br>Card and character artwork © Konami. Duel rules: Project Ignis / ocgcore-wasm.</p><details class="set-group settings-advanced"><summary>Advanced</summary><label for="cheat-code">Testing Code</label><div class="settings-code"><input id="cheat-code" placeholder="Enter code">${btn('Apply', 'cheat')}</div></details>`
   };
   panes.devices += panes.saves;
   const keyboard = matchMedia('(any-pointer:fine)').matches;
@@ -6674,10 +6695,12 @@ async function startSandbox(setup) {
   } catch (e) {
     console.error('Sandbox duel could not start', e);
     busy = false;
+    if (setup.modDuel) setup.modDuel.error = engineErrorText(e, engine);
     if (sandbox) await leaveSandbox('setup');
     else {
       state = saved;
-      if (setup.destiny) await openDuelBets();
+      if (setup.modDuel) returnFromModDuel(setup.modDuel, duelResult(null, 0, { error: setup.modDuel.error }));
+      else if (setup.destiny) await openDuelBets();
       else await openSandbox();
     }
     toast('Free Duel could not start: ' + engineErrorText(e, engine));
@@ -6695,6 +6718,39 @@ function turnSides(seat) {
   }
   lastLP = [...(lastLP || [])].reverse();
   toast(seat ? 'The opponent acts: you play their side now.' : 'Back to your side.');
+}
+// A code mod's page (mod-pages.js) in the game's page frame; and its duels, Free Duels that hand the result back and
+// return to the page that started them (or the main menu). Nothing of them is saved.
+function renderModPage() {
+  if (!drawPage({ app, shell, esc, toast })) go('title');
+}
+function modDuel(mod, opts) {
+  if (sandbox || lesson || tagUI || busy || screen === 'duel')
+    return Promise.reject(Error('a duel is already running'));
+  let setup;
+  try {
+    setup = duelSetup(opts, { has: id => !!card(id), characters: content.characters.length });
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return new Promise(resolve => {
+    setup.modDuel = { mod, page: screen === 'mod-page' ? currentPage() : null, resolve };
+    if (modal.open) modal.close();
+    void startSandbox(setup);
+  });
+}
+function returnFromModDuel(md, result) {
+  if (md.done) return;
+  md.done = true;
+  try {
+    if (md.page) {
+      openPage(md.page.mod, md.page.id, md.page.data);
+      go('mod-page');
+    } else go('title');
+  } catch {
+    go('title');
+  }
+  md.resolve(result);
 }
 // Ends a free duel and shows the result window.
 async function finishSandbox(winner) {
@@ -6721,6 +6777,13 @@ async function finishSandbox(winner) {
     const record = sandbox.setup.destiny.record;
     await leaveSandbox('destiny');
     await openDuelBets({ destinyResult: { winner, record } });
+    return;
+  }
+  if (sandbox.setup.modDuel) {
+    const md = sandbox.setup.modDuel,
+      turns = snapshot?.turn || 0;
+    await leaveSandbox('mod');
+    returnFromModDuel(md, duelResult(winner, turns));
     return;
   }
   if (winner !== 0) track('defeat');
@@ -6756,6 +6819,19 @@ async function leaveSandbox(next = 'leave') {
   // A Destiny Duel goes back to Shadow Betting (with its result from finishSandbox, or, left unfinished, the stake refunded).
   if (s.setup.destiny) {
     if (next !== 'destiny') await openDuelBets();
+    return;
+  }
+  // A mod's duel left before its end (or that could not start) hands back winner null.
+  if (s.setup.modDuel) {
+    if (next === 'rematch') return startSandbox(s.setup);
+    if (next !== 'mod')
+      returnFromModDuel(
+        s.setup.modDuel,
+        duelResult(null, 0, {
+          left: !s.setup.modDuel.error,
+          ...(s.setup.modDuel.error ? { error: s.setup.modDuel.error } : {})
+        })
+      );
     return;
   }
   if (next === 'rematch') return startSandbox(s.setup);
@@ -10527,6 +10603,17 @@ document.addEventListener(
   true
 );
 
+// Hold to read a card on a touch screen (hold-to-read.js; 冷到零度 C's mod, built in with permission, user 2026-12-11).
+const holdToRead = installHoldToRead({
+  modal,
+  enabled: () => state?.settings?.holdToRead !== false,
+  inDuel: () => screen === 'duel',
+  open: el => (inspectElement(el) && modal.open ? modal.querySelector('.inspect') : null),
+  close: panel => {
+    if (modal.open && modal.contains(panel)) closeDialog();
+  }
+});
+
 document.addEventListener(
   'pointerdown',
   e => {
@@ -10537,7 +10624,8 @@ document.addEventListener(
       rightClickNoChain ||
       e.button !== 0 ||
       !['mouse', 'touch'].includes(e.pointerType) ||
-      e.target.closest('[data-do="toggle-chain"]')
+      e.target.closest('[data-do="toggle-chain"]') ||
+      holdToRead.startsHold(e)
     )
       return;
     heldChainPointer = e.pointerId;
@@ -11286,8 +11374,8 @@ async function action(a, el = { dataset: {} }, silent = false) {
       if (a !== 'duel-options') modal.dataset.duelOptionsPause = '1';
       clearTimeout(aiTimer);
       dialog(
-        'Free Duel',
-        `<div class="duel-options-grid">${btn('Your relics', 'relic-ledger')}${btn('Opponent relics', 'active-curses')}${btn('Log', 'log')}${btn('Flag behaviour', 'flag-behaviour')}${btn('Settings', 'duel-settings')}${sandbox.setup.destiny ? '' : `${btn('Restart duel', 'sandbox-rematch')}${btn('Change setup', 'sandbox-setup')}${btn('Leave Free Duels', 'sandbox-leave')}`}</div>`
+        sandbox.setup.modDuel ? 'Duel' : 'Free Duel',
+        `<div class="duel-options-grid">${btn('Your relics', 'relic-ledger')}${btn('Opponent relics', 'active-curses')}${btn('Log', 'log')}${btn('Flag behaviour', 'flag-behaviour')}${btn('Settings', 'duel-settings')}${sandbox.setup.destiny ? '' : sandbox.setup.modDuel ? `${btn('Restart duel', 'sandbox-rematch')}${btn('Leave duel', 'sandbox-leave')}` : `${btn('Restart duel', 'sandbox-rematch')}${btn('Change setup', 'sandbox-setup')}${btn('Leave Free Duels', 'sandbox-leave')}`}</div>`
       );
       return;
     }
@@ -11839,6 +11927,10 @@ async function action(a, el = { dataset: {} }, silent = false) {
     go('tutorial');
     return;
   }
+  if (a === 'credits') {
+    dialog('Credits', CREDITS_HTML);
+    return;
+  }
   // Goes to a tutorial page.
   if (a === 'tutorial-page') {
     tutorialPage = +el.dataset.index;
@@ -11946,6 +12038,16 @@ async function action(a, el = { dataset: {} }, silent = false) {
   // Opens the mod manager.
   if (a === 'mods') {
     void openModManager({ dialog, toast, close: () => modal.close() });
+    return;
+  }
+  if (typeof a === 'string' && a.startsWith('mod-page:')) {
+    const [, m, ...p] = a.split(':');
+    try {
+      openPage(m, p.join(':'));
+      go('mod-page');
+    } catch (error) {
+      toast(error.message);
+    }
     return;
   }
   if (isModMenuAction(a)) {
@@ -13243,7 +13345,16 @@ document.addEventListener('input', async e => {
 // Escape (and a right-click on empty space) also closes menus on PC (Prunk44, 2026-11-12): it presses the open window's
 // visible Close button, or on a menu screen its Back/close button. Never during a run's screens or a duel, where the
 // header close leaves to the main menu; right-click on cards keeps inspecting them.
-const MENU_SCREENS = ['settings', 'cosmetics', 'collection', 'achievements', 'stats', 'tutorial', 'gallery'];
+const MENU_SCREENS = [
+  'settings',
+  'cosmetics',
+  'collection',
+  'achievements',
+  'stats',
+  'tutorial',
+  'gallery',
+  'mod-page'
+];
 // The function Escape/right-click should run now: close the topmost window, or the menu screen's Back/close button; null when nothing applies.
 function escapeTarget() {
   if (modal.open) {

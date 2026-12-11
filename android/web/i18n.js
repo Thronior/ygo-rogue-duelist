@@ -16,6 +16,7 @@ export const LANGUAGES = [
   ['ja', '日本語', 'ja-JP'],
   ['ko', '한국어', 'ko-KR'],
   ['zh', '简体中文', 'zh-CN'],
+  ['zh-tw', '繁體中文', 'zh-TW'],
   ['ar', 'العربية', 'ar']
 ];
 // KEY: localStorage key holding the chosen language code (save data, keep the name). codes: every known code.
@@ -46,10 +47,13 @@ export function savedLanguage() {
     return null;
   }
 }
-// The browser's preferred languages pick the default; Chinese variants all use Simplified Chinese.
+// The browser's preferred languages pick the default. Traditional Chinese (zh-Hant, Taiwan, Hong Kong, Macau) gets
+// zh-tw (冷到零度 C's translation, Discord 2026-12-11); every other Chinese variant Simplified Chinese.
 export function browserLanguage() {
   for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language || 'en']) {
-    const code = String(tag).toLowerCase().split(/[-_]/)[0];
+    const full = String(tag).toLowerCase().replace(/_/g, '-');
+    if (/^zh-(hant|tw|hk|mo)\b/.test(full)) return 'zh-tw';
+    const code = full.split('-')[0];
     if (codes.has(code)) return code;
   }
   return 'en';

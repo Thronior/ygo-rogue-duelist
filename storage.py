@@ -250,6 +250,7 @@ def settings():
     compatibility = p.get('compatibilityMode')
     return dict(
         pauseWhenHidden=bool(p.get('pauseWhenHidden', True)),
+        holdToRead=bool(p.get('holdToRead', True)),
         performanceMode=bool(p.get('performanceMode', False)),
         fasterAnimations=bool(p.get('fasterAnimations', False)),
         skipPackAnimations=bool(p.get('skipPackAnimations', False)),

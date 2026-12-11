@@ -91,7 +91,9 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
   // does not create an illegal activation window. Numinous Healer is only legal right after its owner takes
   // damage, so the player is offered it every time (user request 2026-11-03). Drop Off is only legal right after the
   // opponent's normal draw (Discord, 2026-11-23: it never asked on Chain sometimes). Attack and Receive is only legal
-  // right after you take damage, battle or effect (Discord, 2026-11-24: not offered after Hinotama).
+  // right after you take damage, battle or effect (Discord, 2026-11-24: not offered after Hinotama). Appropriate (a
+  // Continuous Trap) is only legal right after the opponent draws outside the Draw Phase; as a Continuous Trap it fell
+  // through every rule below, so Chain sometimes passed it (flag Dec 11, 5e2ca312: Card of Safe Return's draws).
   const sometimesExceptions = new Set([
     'Pinch Hopper',
     'Hannibal Necromancer',
@@ -101,7 +103,8 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
     'Michizure',
     'Numinous Healer',
     'Drop Off',
-    'Attack and Receive'
+    'Attack and Receive',
+    'Appropriate'
   ]);
   if (
     mode === 'sometimes' &&

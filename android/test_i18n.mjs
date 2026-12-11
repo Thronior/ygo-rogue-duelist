@@ -8,7 +8,7 @@ const { resolve, dirname } = path;
 const { fileURLToPath } = url;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const langs = ['de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'ar'];
+const langs = ['de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'zh-tw', 'ar'];
 const catalog = JSON.parse(readFileSync(resolve(root, 'data/i18n/catalog.json'), 'utf8'));
 const catalogKeys = [...new Set(catalog.map(row => row.en))];
 const slots = value => (String(value).match(/\{\d+\}/g) || []).sort();
@@ -83,7 +83,7 @@ globalThis.window = {
   }
 };
 globalThis.fetch = async path => {
-  const match = /i18n\/([a-z]{2})\.json/.exec(String(path));
+  const match = /i18n\/([a-z]{2}(?:-[a-z]{2})?)\.json/.exec(String(path));
   if (!match) return { ok: false, status: 404 };
   const data = JSON.parse(readFileSync(resolve(root, `android/web/i18n/${match[1]}.json`), 'utf8'));
   return { ok: true, json: async () => data };
@@ -96,7 +96,13 @@ Object.defineProperty(globalThis, 'navigator', {
   configurable: true,
   value: { languages: ['zh-Hant-TW'], language: 'en-US' }
 });
-assert.equal(i18n.browserLanguage(), 'zh', 'Chinese regional variants should select the supported zh locale');
+assert.equal(i18n.browserLanguage(), 'zh-tw', 'Traditional Chinese variants select zh-tw');
+for (const tag of ['zh-TW', 'zh_HK', 'zh-MO', 'zh-Hant'])
+  (Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { languages: [tag] } }),
+    assert.equal(i18n.browserLanguage(), 'zh-tw', tag));
+for (const tag of ['zh-CN', 'zh-Hans-SG', 'zh'])
+  (Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { languages: [tag] } }),
+    assert.equal(i18n.browserLanguage(), 'zh', tag));
 local.setItem('ygo-language', 'it');
 assert.equal(i18n.savedLanguage() ?? i18n.browserLanguage(), 'it', 'saved preference should beat browser language');
 local.setItem('ygo-language', 'not-a-language');

@@ -10,11 +10,16 @@ import { project } from './store.js';
 // Blocks whose text names cards ({name}, {names}, {names_or}: "you control face-up {names}") get a "cards" box: names or
 // IDs, comma separated, saved as the codes and names the game reads (randomizer.py _fmt, randomizer.lua p.codes; one-card
 // blocks also p.code / p.name). Player feedback, Dec 10 (Sleepy 567, Spyroking): control_named could not take a name.
-const NAME_KEYS = ['name', 'names', 'names_or'];
+// "{board}" (Must be Special Summoned by "{board}") names one card too, saved as p.board (its code) and p.board_name, which
+// randomizer.lua and randomizer.py read (Leeeeecher on Discord, Dec 11: the box took text, so the card read "" and could
+// never be Summoned).
+const NAME_KEYS = ['name', 'names', 'names_or', 'board'];
 // True for a block whose text has a {name}/{names}/{names_or} slot: it gets the "cards" box.
 const namesCards = b => NAME_KEYS.some(k => String(b.text || '').includes(`{${k}}`));
-// True when the slot names exactly one card ({name} only).
-const oneCard = b => String(b.text || '').includes('{name}') && !/\{names(_or)?\}/.test(String(b.text || ''));
+const boardCard = b => String(b.text || '').includes('{board}');
+// True when the slot names exactly one card: {name} or {board}, and no {names}/{names_or}.
+const oneCard = b =>
+  (String(b.text || '').includes('{name}') || boardCard(b)) && !/\{names(_or)?\}/.test(String(b.text || ''));
 // Lower-cased card name -> [id, name], and id -> name, for the game's cards and this mod's own.
 function cardLookup() {
   const byName = new Map(),
@@ -129,7 +134,8 @@ function paramsOf(b) {
       paramInfo[k] &&
       !paramInfo[k].types.has('list') &&
       !paramInfo[k].types.has('object') &&
-      !(namesCards(b) && NAME_KEYS.includes(k))
+      !(namesCards(b) && NAME_KEYS.includes(k)) &&
+      !(boardCard(b) && k === 'board_name')
   );
 }
 // Fields start empty: an empty field (or an unticked box, or "—") means the parameter is not set, so loading and saving
@@ -343,13 +349,32 @@ const RELIC_PARTS = [
   ['if', 'If', 200],
   ['do', 'Do', 120]
 ];
+// mod_relic_blocks.FROM and FROM_FIELD: where a summon procedure summons from, where a cost takes cards from.
+const FROM = [
+  ['hand', 'your hand'],
+  ['deck', 'your Deck'],
+  ['hand_deck', 'your hand or Deck'],
+  ['gy', 'your GY'],
+  ['hand_gy', 'your hand or GY']
+];
+const FROM_FIELD = [
+  ['hand_field', 'your hand and/or field'],
+  ['hand', 'your hand'],
+  ['field', 'your field']
+];
+const PROCEDURES = ['summon_procedure', 'summon_procedure_ignoring'];
 // An archetype reads as the card text writes it: "Harpie" monsters (mod_relic_blocks._monster_name).
 const monsterWord = m => (String(m).startsWith('set:') ? `"${m.slice(4)}"` : m);
 // Blockly field definition for one relic block setting `k` described by `spec` (game-data.json relicBlocks).
 function relicField(k, spec) {
   const name = 'P_' + k;
   if (spec.kind === 'number') return { type: 'field_number', name, value: spec.min ?? 0, min: spec.min, max: spec.max };
+  // A card name (summon procedures and their costs; DwayneHardt, Dec 10: Blue-Eyes Radiance from blocks). The Check page and
+  // the game report a name no card has.
+  if (spec.kind === 'card') return { type: 'field_input', name, text: 'Blue-Eyes White Dragon', spellcheck: false };
   const options = {
+    from: FROM.map(([v, t]) => [t, v]),
+    from_field: FROM_FIELD.map(([v, t]) => [t, v]),
     whose: [
       ['your', 'you'],
       ["your opponent's", 'opponent'],
@@ -518,9 +543,10 @@ function cardFields(item, type) {
     picked.forEach(k => known.add(k));
   }
   if (blockArgs(type).includes('CARDS')) {
-    const names = item.names || (item.name ? [item.name] : []);
+    const board = item.board_name || (item.board != null && item.board !== '' ? String(item.board) : '');
+    const names = item.names || (item.name ? [item.name] : board ? [board] : []);
     if (names.length) fields.CARDS = names.join(', ');
-    ['names', 'codes', 'name', 'code'].forEach(k => known.add(k));
+    ['names', 'codes', 'name', 'code', 'board', 'board_name'].forEach(k => known.add(k));
   }
   for (const input of B().Blocks[type] && blockArgs(type))
     if (input.startsWith('P_')) {
@@ -594,6 +620,8 @@ function readChain(block, prefix) {
           delete item.codes;
           delete item.name;
           delete item.code;
+          delete item.board;
+          delete item.board_name;
           const t = String(f.getValue() || '').trim();
           if (!t) continue;
           const { codes, names } = readCards(t, key);
@@ -604,7 +632,12 @@ function readChain(block, prefix) {
             Object.values(game.blocks)
               .flat()
               .find(x => x.key === key);
-          if (spec && oneCard(spec)) {
+          if (spec && boardCard(spec)) {
+            item.board = codes[0];
+            item.board_name = names[0];
+            delete item.codes;
+            delete item.names;
+          } else if (spec && oneCard(spec)) {
             item.code = codes[0];
             item.name = names[0];
             delete item.codes;
@@ -977,6 +1010,9 @@ export function relicText(effects) {
     cat = part => Object.fromEntries(game.relicBlocks[part].map(b => [b.key, b.text]));
   const fill = (text, b, always) =>
     text
+      .replace('{card}', `"${b.card || ''}"`)
+      .replace('{from_field}', (FROM_FIELD.find(x => x[0] === (b.from_field || 'hand_field')) || FROM_FIELD[0])[1])
+      .replace('{from}', (FROM.find(x => x[0] === (b.from || 'hand')) || FROM[0])[1])
       .replace('{whose}', W[b.whose || 'you'])
       .replace('{side} draws', (b.side || 'you') === 'you' ? 'you draw' : 'your opponent draws')
       .replace('{side}', (b.side || 'you') === 'you' ? 'your' : "your opponent's")
@@ -998,6 +1034,29 @@ export function relicText(effects) {
     D = cat('do');
   return (effects || [])
     .map(e => {
+      // "Once per turn: You can send 3 ... to the GY; Special Summon 1 ..." (mod_relic_blocks._procedure_text).
+      if (PROCEDURES.includes(e.when?.k)) {
+        const ifs = e.if || [],
+          limit = ifs.some(b => b.k === 'once_per_turn')
+            ? 'Once per turn'
+            : ifs.some(b => b.k === 'once_per_duel')
+              ? 'Once per duel'
+              : '';
+        const isCost = b => b.k.startsWith('cost_'),
+          conds = ifs
+            .filter(b => !isCost(b) && !['once_per_turn', 'once_per_duel', 'chance'].includes(b.k))
+            .map(b => fill(I[b.k] || b.k, b)),
+          costs = ifs.filter(isCost).map(b => fill(I[b.k] || b.k, b));
+        const summon = fill(W2[e.when.k], e.when).replace(/^You can /, ''),
+          head = [limit, conds.length ? (limit ? 'if ' : 'If ') + conds.join(' and ') : ''].filter(Boolean).join(', ');
+        let s =
+          (head ? head + ': ' : '') + 'You can ' + (costs.length ? costs.join(' and ') + '; ' + summon : summon) + '.';
+        for (const b of e.do || []) {
+          const a = fill(D[b.k] || b.k, b);
+          s += ' ' + (b.k.startsWith('it_') ? a.charAt(0).toUpperCase() + a.slice(1) : 'Then, ' + a) + '.';
+        }
+        return s;
+      }
       const always = !e.when || e.when.k === 'always',
         limits = (e.if || []).filter(b => ['once_per_turn', 'once_per_duel', 'chance'].includes(b.k)),
         conds = (e.if || []).filter(b => !limits.includes(b)).map(b => fill(I[b.k] || b.k, b));

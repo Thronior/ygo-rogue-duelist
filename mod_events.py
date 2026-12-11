@@ -26,13 +26,30 @@ HINT = 3800000000000
 # The "on" moments that run inside the duel engine (as Lua); the others are run by the client or the campaign.
 DUEL_ONS = ('turn_start', 'lp_below', 'card_played', 'monster_destroyed')
 # The keys of a "do" that give the player something (apply_rewards handles each); an action with none is only cosmetic.
-REWARD_KEYS = ('coins', 'heal', 'relic', 'relic_choice', 'cards', 'pack', 'curse', 'remove_relic', 'remove_card')
+REWARD_KEYS = (
+    'coins',
+    'heal',
+    'relic',
+    'relic_choice',
+    'cards',
+    'pack',
+    'curse',
+    'remove_relic',
+    'remove_card',
+    'random_cards',
+    'var',
+)
+# What a menu button or event action costs (_pay): coins, LP, or cards the player picks ("trade_cards"), with
+# "coins_per_card" for each card handed over (user, Dec 11: "a button to the shop that lets them trade cards for money
+# or random other cards").
+COST_KEYS = ('pay', 'pay_lp', 'trade_cards')
 # Keys of an in-duel action (_duel_actions): life points, ATK/DEF boost, cards drawn, and relic-block effects.
 DUEL_KEYS = ('lp', 'atk', 'def', 'draw', 'blocks')
 USES_PER_TURN = 20  # safety cap: one in-duel event fires at most this often per turn (stops endless trigger loops)
 # Caches of the mods' files, filled on first use (the mod list does not change while the game runs).
 _events = None
 _options = None
+_variables = None
 _depth = 0  # how deep apply_rewards is inside a pack_opened rule (see the guard there)
 
 
@@ -72,6 +89,67 @@ def options():
 
         _options = _read('options.json', {}) if mod_hooks.enabled() else {}
     return _options
+
+
+# ---- Variables (mod.json "variables"; 电狗 on Discord, Dec 11: "variables for the modmaker") -------------------------
+# Numbers a mod keeps: this run's in run['mod_vars'], kept ones ("keep": true) in the profile's mod_vars, both keyed
+# "<mod id>:<name>". Undeclared names are this run's, starting at 0. android/web/mod-options.js reads the same values.
+def variables():
+    global _variables
+    if _variables is None:
+        import mod_hooks
+
+        _variables = _read('variables.json', {}) if mod_hooks.enabled() else {}
+    return _variables
+
+
+def _var_spec(mod, name):
+    return next((v for v in variables().get(_mod_id(mod), []) if v.get('id') == name), {})
+
+
+def var_value(run, mod, name, profile=None):
+    spec, key = _var_spec(mod, name), f'{_mod_id(mod)}:{name}'
+    if spec.get('keep'):
+        if profile is None:
+            import storage
+
+            profile = storage.profile()
+        store = profile.get('mod_vars') or {}
+    else:
+        store = (run or {}).get('mod_vars') or {}
+    value = store.get(key)
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else spec.get('start', 0)
+
+
+def change_vars(run, mod, specs):
+    """{"name", "set": n} or {"name", "add": n} (or a list): changes the mod's variables, kept within the declared min and
+    max. Returns {name: new value}."""
+    import storage
+
+    out, profile = {}, None
+    for spec in specs if isinstance(specs, list) else [specs]:
+        name = str((spec or {}).get('name', '')) if isinstance(spec, dict) else ''
+        if not name:
+            continue
+        decl = _var_spec(mod, name)
+        if decl.get('keep') and profile is None:
+            profile = storage.profile()
+        old = var_value(run, mod, name, profile)
+        try:
+            new = float(spec['set']) if 'set' in spec else old + float(spec.get('add', 0))
+        except (TypeError, ValueError):
+            continue
+        if 'max' in decl:
+            new = min(new, decl['max'])
+        if 'min' in decl:
+            new = max(new, decl['min'])
+        new = int(new) if float(new).is_integer() else round(new, 4)
+        store = profile.setdefault('mod_vars', {}) if decl.get('keep') else run.setdefault('mod_vars', {})
+        store[f'{_mod_id(mod)}:{name}'] = new
+        out[name] = new
+    if profile is not None:
+        storage.write(storage.ROOT / 'profile.json', profile)
+    return out
 
 
 def _mod_id(mod):
@@ -120,7 +198,7 @@ def _achievement_done(ref, profile):
 
 def holds(cond, run, mod=None):
     """The conditions mod_hooks._holds does not know: card, deck_card, coins, lp, deck_size, easy, counter, achievement,
-    option. All must hold."""
+    option, var. All must hold."""
     if not cond:
         return True
     if 'card' in cond:
@@ -155,6 +233,17 @@ def holds(cond, run, mod=None):
                 return False
         if 'achievement' in cond and not _achievement_done(cond['achievement'], profile):
             return False
+    if 'var' in cond:
+        for spec in cond['var'] if isinstance(cond['var'], list) else [cond['var']]:
+            if not isinstance(spec, dict):
+                return False
+            value = var_value(run, spec.get('mod') or mod or '', str(spec.get('name', '')))
+            if 'is' in spec and value != spec['is']:
+                return False
+            if ('min' in spec or 'max' in spec) and not _number(
+                {k: spec[k] for k in ('min', 'max') if k in spec}, value
+            ):
+                return False
     if 'option' in cond:
         for spec in cond['option'] if isinstance(cond['option'], list) else [cond['option']]:
             if not isinstance(spec, dict):
@@ -199,7 +288,7 @@ def _list(value):
     return value if isinstance(value, list) else [value]
 
 
-def apply_rewards(run, do, rng=None, skip=(), mod=''):
+def apply_rewards(run, do, rng=None, skip=(), mod='', traded=()):
     """Applies the reward keys of a "do" (event action or rule) to the run. Returns what the client shows:
     {"pack": id, "cards": [...]} for an opened pack, {"relic_choice": True} when a relic choice waits."""
     import content
@@ -208,6 +297,8 @@ def apply_rewards(run, do, rng=None, skip=(), mod=''):
     out = {}
     if not isinstance(do, dict):
         return out
+    if do.get('var') and 'var' not in skip:
+        out['vars'] = change_vars(run, mod, do['var'])
     if 'coins' in do and 'coins' not in skip:
         import mod_hooks
 
@@ -242,6 +333,18 @@ def apply_rewards(run, do, rng=None, skip=(), mod=''):
         cards = [int(c) for c in _list(do['cards']) if int(c) in g.BY_ID]
         run['pool'] = list(run.get('pool') or []) + cards
         out.setdefault('cards', []).extend(cards)
+    if do.get('coins_per_card') and traded:
+        run['gold'] = max(0, int(run.get('gold') or 0) + int(do['coins_per_card']) * len(traded))
+    pick = do.get('random_cards')
+    if isinstance(pick, dict) and 'random_cards' not in skip:
+        # {"n": 1, "from": [ids], "per_card": true}: random cards (any card without "from"), n for each traded card.
+        import campaign as g
+
+        pool = [int(c) for c in _list(pick.get('from', [])) if int(c) in g.BY_ID] or [c['id'] for c in g.CARDS]
+        n = max(0, min(30, int(pick.get('n', 1)))) * (len(traded) if pick.get('per_card') else 1)
+        cards = [rng.choice(pool) for _ in range(n)]
+        run['pool'] = list(run.get('pool') or []) + cards
+        out.setdefault('cards', []).extend(cards)
     for cid in _list(do.get('remove_card', [])) if 'remove_card' not in skip else []:
         _remove_card(run, int(cid))
     if do.get('pack') and 'pack' not in skip:
@@ -268,6 +371,59 @@ def apply_rewards(run, do, rng=None, skip=(), mod=''):
         run['mod_boss_curses'] = plan
         out['curses'] = curses
     return out
+
+
+def trade_allowed(run, rule, index):
+    """Can the card at this card pool index be handed over in a "trade_cards" ({"n", "up_to", "from": [ids], "kind":
+    "monster" | "spell" | "trap", "from_deck": bool})? Deck cards only with from_deck."""
+    import campaign as g
+
+    pool = run.get('pool') or []
+    if not 0 <= index < len(pool) or (index in set(run.get('selected') or []) and not rule.get('from_deck')):
+        return False
+    cid = int(pool[index])
+    if rule.get('from') and cid not in {int(c) for c in _list(rule['from'])}:
+        return False
+    kind = rule.get('kind')
+    ctype = int((g.BY_ID.get(cid) or {}).get('data', {}).get('type', 0))
+    return not kind or bool(ctype & {'monster': 1, 'spell': 2, 'trap': 4}.get(kind, 0))
+
+
+def _pay(run, do, picked):
+    """Takes what an action costs (COST_KEYS) after checking all of it, so a refused trade costs nothing. Returns the
+    card ids handed over."""
+    pay, pay_lp = max(0, int(do.get('pay') or 0)), max(0, int(do.get('pay_lp') or 0))
+    if pay > int(run.get('gold') or 0):
+        raise ValueError(f'This costs {pay} coins.')
+    if pay_lp and pay_lp >= int(run.get('lp') or 0):
+        raise ValueError(f'This costs {pay_lp} LP.')
+    rule, indexes = do.get('trade_cards'), []
+    if isinstance(rule, dict):
+        n = max(1, int(rule.get('n', 1)))
+        try:
+            indexes = sorted({int(i) for i in picked or []})
+        except (TypeError, ValueError):
+            raise ValueError('Pick the cards to trade.')
+        if len(indexes) != len(picked or []) or not (
+            1 <= len(indexes) <= n if rule.get('up_to') else len(indexes) == n
+        ):
+            raise ValueError(f"Pick {'up to ' if rule.get('up_to') else ''}{n} card{'s' if n != 1 else ''} to trade.")
+        if not all(trade_allowed(run, rule, i) for i in indexes):
+            raise ValueError('One of these cards cannot be traded.')
+    run['gold'] = int(run.get('gold') or 0) - pay
+    run['lp'] = int(run.get('lp') or 0) - pay_lp
+    traded = [int(run['pool'][i]) for i in indexes]
+    for i in reversed(indexes):
+        _remove_index(run, i)
+    return traded
+
+
+def _remove_index(run, i):
+    """One card out of the card pool by its index; the deck and the misprints keep pointing at the same cards."""
+    run['pool'].pop(i)
+    run['selected'] = [j - (j > i) for j in run.get('selected') or [] if j != i]
+    if run.get('card_mods'):
+        run['card_mods'] = {str(int(k) - (int(k) > i)): v for k, v in run['card_mods'].items() if int(k) != i}
 
 
 def _find(ref):
@@ -298,7 +454,7 @@ def reward(run, value, rng=None):
     if not 0 <= index < len(actions) or not isinstance(actions[index], dict):
         raise ValueError('This mod event has no such action.')
     action = actions[index]
-    if not any(k in action for k in REWARD_KEYS):
+    if not any(k in action for k in REWARD_KEYS + COST_KEYS + ('coins_per_card',)):
         return {}
     import mod_hooks
 
@@ -324,7 +480,11 @@ def reward(run, value, rng=None):
         if key in run.get('mod_rewards_taken', []):
             raise ValueError('This reward was already taken.')
         run['mod_rewards_taken'] = (run.get('mod_rewards_taken', []) + [key])[-200:]
-    return apply_rewards(run, action, rng or random, mod=entry.get('mod', ''))
+    traded = _pay(run, action, (value or {}).get('cards'))
+    out = apply_rewards(run, action, rng or random, mod=entry.get('mod', ''), traded=traded)
+    if traded:
+        out['traded'] = traded
+    return out
 
 
 # ---- More moments for run rules (item 13) ---------------------------------------------------------------------------

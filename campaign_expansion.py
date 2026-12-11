@@ -469,8 +469,11 @@ def install(g):
             # 2026-11-27: two rows showed none) gets them now.
             if r['stage'] != 'duel' and shop_rewards.fill_route_relics(r, random):
                 save(r)
+            # Discord Dec 11 (totoye): a single from a mod that is now off is not in the card pool (sold or not: the shop screen
+            # draws sold ones too); restock instead of failing to start.
             if r['stage'] == 'shop' and (
                 not r['shop']
+                or any(item['kind'] == 'single' and item['id'] not in g.BY_ID for item in r['shop'])
                 or any(
                     not item['sold']
                     and (
@@ -2050,7 +2053,12 @@ def install(g):
                 else pid
             )
 
-        tied_ids = [usable(run.get('shop_reward', shop_rewards.reward_for(run['opponent']))['pack'])]
+        # Discord Dec 11 (MasterC0re): a Tag loop's first shop has no current opponent (TagCampaign.routes clears it), and the
+        # old .get default ran reward_for(None) even with a saved shop_reward, so the second Reroll lock crashed.
+        reward = run.get('shop_reward') or (
+            shop_rewards.reward_for(run['opponent']) if run.get('opponent') is not None else {}
+        )
+        tied_ids = [usable(reward.get('pack', 'EN-LOB'))]
         if run.get('history_mode') == 'tag' and len(tag_rewards) == 2:
             # Each seat chose an opponent for its guaranteed pack; the shared shop offers both.
             tied_ids = []

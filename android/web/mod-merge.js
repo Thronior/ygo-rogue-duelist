@@ -141,6 +141,11 @@ export function normalizeCard(input) {
     link_marker: 0
   };
   card.data = { ...made, ...(card.data || {}), code: id };
+  // "archetypes": set codes the Mod Maker picks (OCTO on Discord, Dec 11); they join the engine data's, at most 4.
+  if (Array.isArray(card.archetypes)) {
+    const codes = card.archetypes.map(Number).filter(n => Number.isInteger(n) && n > 0 && n <= 0xffff);
+    card.data.setcodes = [...new Set([...(card.data.setcodes || []).map(Number), ...codes])].slice(0, 4);
+  }
   return { card, placement };
 }
 
@@ -476,10 +481,12 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
     mods.map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'characters.json') })).filter(e => e.data)
   );
   // Python from trusted mods, and the list mod_hooks.py reads.
+  // Its .py modules and the data they read (.json, .txt, .csv), also in subfolders (code/python/data/table.json is
+  // Path(__file__).parent / 'data' / 'table.json' from commands.py).
   for (const mod of mods)
     if (trusted(mod))
       for (const [path, bytes] of mod.files)
-        if (/^code\/python\/[\w-]+\.py$/.test(path))
+        if (/^code\/python\/(?:[\w-]+\/){0,3}[\w-]+\.(?:py|json|txt|csv)$/.test(path))
           files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`] = utf8(bytes);
   files['mods/enabled.json'] = JSON.stringify(
     mods.map(m => ({

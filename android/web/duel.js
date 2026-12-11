@@ -3191,6 +3191,20 @@ export class MobileDuel extends DuelEngine {
         candidates.every(x => x.score === -Infinity)
       )
         return { type: R.SELECT_CARD, indicies: null };
+      // flag Dec 11 (556a5b17): a forced attack (Barbarian's Rage, Gaia's Bulwark) where every target wins went into the 2150 ATK
+      // Crass Clown, not the 1600 ATK Mystic Tomato: the cheapest loss then, a Defense Position target first (our monster lives).
+      if (targetAttack && candidates.every(x => x.score === -Infinity)) {
+        const attacker = this.query(p, L.MZONE)[this.attacker.sequence] || this.attacker,
+          power = smart.combatPower(attacker);
+        for (const x of candidates) {
+          const f = this.query(x.c.controller, L.MZONE)[x.c.sequence];
+          if (!f) continue;
+          const opposing = strength(f),
+            attackPos = visible(f) && f.position & 1;
+          x.loss = (attackPos && opposing > power ? 100000 : 0) + Math.max(0, opposing - power);
+        }
+        candidates.sort((a, b) => (a.loss ?? Infinity) - (b.loss ?? Infinity));
+      }
       // Face-down monsters it cannot tell apart (Magical Hats; user, 2026-11-23, after idkjustputagoodname on Discord): when the
       // chosen attack target is a face-down card the CPU has not seen, it attacks a random one of the face-down cards that
       // look the same to it (same public DEF guess), so the decoys' real stats never steer it. Seeded like its other guesses.

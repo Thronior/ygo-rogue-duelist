@@ -1885,6 +1885,10 @@ export function deckPolicy(x) {
     if (n === 'Amazoness Village') return [...own, ...hand].some(x => /Amazoness/.test(name(x))) ? 70 : -1;
     if (n === "Harpies' Hunting Ground") {
       const winged = a => live(a).filter(x => race(x) === 'Winged Beast').length;
+      // flag Dec 11 (c00c2501): its "destroy 1 Spell/Trap" when a Harpie Lady is summoned is not optional. Activated before the
+      // Normal Summon of a Cyber Harpie Lady with no Spell/Trap on their side, it had to destroy itself: summon first then.
+      if (e.player === p && !theirBack.length && (prompt?.summons || []).some(x => /Harpie Lady/.test(name(x))))
+        return -1;
       return winged(own) > winged(enemy) || hand.some(x => /Harpie Lady/.test(name(x))) ? 70 : -1;
     }
     if (n === 'Burst Breath') {

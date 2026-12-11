@@ -6521,5 +6521,14 @@
  "Both players start each Duel with exactly 2,000 LP; boss and challenge level LP changes do not apply. If you win a Duel, triple its victory coins (x6 if you win by turn 6).": "Entrambi i giocatori iniziano ogni Duello con esattamente 2000 LP; le modifiche ai LP dei Boss e dei livelli di sfida non si applicano. Se vinci un Duello, triplica le sue monete di vittoria (x6 se vinci entro il turno 6).",
  "Your opening hand contains 2 additional cards. Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.": "La tua mano iniziale contiene 2 carte aggiuntive. Una volta per Duello, durante la tua Draw Phase, invece di effettuare la tua pescata normale: puoi aggiungere alla tua mano 1 carta a tua scelta dal tuo Deck.",
  "Choose 1 other relic you own. Copycat Mirror copies its effects during your next Duel.": "Scegli 1 altra reliquia che possiedi. Specchio Imitatore ne copia gli effetti durante il tuo prossimo Duello.",
- "Copy this relic": "Copia questa reliquia"
+ "Copy this relic": "Copia questa reliquia",
+ "Credits": "Riconoscimenti",
+ "Art": "Grafica",
+ "Voices": "Voci",
+ "Discord contributors": "Collaboratori di Discord",
+ "Translations": "Traduzioni",
+ "Code contributions": "Contributi al codice",
+ "Engine, data and fonts": "Motore, dati e font",
+ "Hold to Read Cards": "Tieni premuto per leggere le carte",
+ "Touch screens: hold a card in a duel to read it, let go to close it.": "Schermi touch: tieni premuta una carta in un duello per leggerla, rilascia per chiuderla."
 }

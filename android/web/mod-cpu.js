@@ -6,6 +6,8 @@
 //   hint: activate (auto | always | when | never), when ([conditions], all must hold), priority (1-10), set (auto |
 //   always | never), targets (auto | strongest | weakest | face_down | face_up | spell_trap | monster), summon (auto |
 //   attack | defense | set), keep (true: stays in hand until "when" holds), fodder (auto | first | never).
+//   While the other side controls it face-up (Sairox, Discord Dec 2026: the CPU attacked Yubel as a 0/0): attack_it (auto |
+//   never | first) and remove_it (auto | never | first), read in smart_policy.js attackScore and targetValue.
 import { readJSON } from './mod-format.js';
 
 export const CPU_FILE = 'cpu.json';
@@ -14,6 +16,7 @@ export const SET = ['auto', 'always', 'never'];
 export const TARGETS = ['auto', 'strongest', 'weakest', 'face_down', 'face_up', 'spell_trap', 'monster'];
 export const SUMMON = ['auto', 'attack', 'defense', 'set'];
 export const FODDER = ['auto', 'first', 'never'];
+export const AGAINST = ['auto', 'never', 'first'];
 // Conditions ("when"): k plus its numbers. Every condition takes "not": true to mean the opposite.
 export const CONDITIONS = {
   opp_monsters: ['min', 'max'],
@@ -94,6 +97,8 @@ export function normalizeHint(raw, where, problems = []) {
   pick('targets', TARGETS);
   pick('summon', SUMMON);
   pick('fodder', FODDER);
+  pick('attack_it', AGAINST);
+  pick('remove_it', AGAINST);
   if (raw.keep === true) out.keep = true;
   if (raw.priority !== undefined) {
     const n = Number(raw.priority);
@@ -116,7 +121,21 @@ export function normalizeHint(raw, where, problems = []) {
   if (out.activate === 'when' && !out.when)
     problems.push(`${where}: activate "when" needs at least one condition in "when".`);
   for (const key of Object.keys(raw))
-    if (!['activate', 'when', 'priority', 'set', 'targets', 'summon', 'keep', 'fodder', 'note'].includes(key))
+    if (
+      ![
+        'activate',
+        'when',
+        'priority',
+        'set',
+        'targets',
+        'summon',
+        'keep',
+        'fodder',
+        'attack_it',
+        'remove_it',
+        'note'
+      ].includes(key)
+    )
       problems.push(`${where}: "${key}" is not a CPU hint field.`);
   return out;
 }

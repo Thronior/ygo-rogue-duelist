@@ -1,6 +1,6 @@
 // Mod format (docs/modding/DESIGN.md, 2026-12-01): the manifest, code detection and the one merge rule every mod JSON
 // file uses. Pure functions: the loader, the Mod Manager and tests share them.
-import { cleanOptions } from './mod-options.js';
+import { cleanOptions, cleanVariables } from './mod-options.js';
 // Mod format version this game reads; a mod.json with a higher "format" is refused.
 export const FORMAT = 1;
 // A mod id: 2-40 characters, lowercase letters, digits, "-" or "_", starting with a letter or digit.
@@ -8,6 +8,9 @@ const ID = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 // Any of these is code that runs with the game's own rights, so the player is asked to trust the mod first.
 export const CODE_FILE = /\.(js|mjs|py|lua)$/i;
 const text = bytes => new TextDecoder().decode(bytes);
+// A mod file is bytes (Uint8Array) or, in a large mod, a Blob kept on disk (mod-zip.js readZipBlob).
+const isBlob = v => typeof Blob !== 'undefined' && v instanceof Blob;
+export const fileSize = v => (v == null ? 0 : isBlob(v) ? v.size : v.length);
 // Parses a JSON file from the mod's file map (Map path -> bytes). Undefined when missing; throws a readable error when invalid.
 // A leading BOM is removed.
 export const readJSON = (files, path) => {
@@ -46,6 +49,9 @@ export function checkManifest(m) {
   // Options the player sets in the Mod Manager (mod-options.js, 2026-12-09).
   const options = cleanOptions(m.options);
   if (options.length) clean.options = options;
+  // Variables (mod-options.js cleanVariables, Dec 11).
+  const variables = cleanVariables(m.variables);
+  if (variables.length) clean.variables = variables;
   // Updates and patch notes (mod-updates.js, 2026-12-09): "updateUrl" is an https address of the mod's update file;
   // "changelog" is [{version, date, notes: [...]}].
   if (typeof m.updateUrl === 'string' && /^https:\/\/\S{3,500}$/.test(m.updateUrl.trim()))
@@ -75,7 +81,7 @@ export function modIcon(files, manifest) {
   const path = String(manifest?.icon || '').replace(/^\.?\//, ''),
     type = ICON_TYPES[path.split('.').pop().toLowerCase()],
     bytes = type && files.get(path);
-  return bytes && bytes.length <= ICON_MAX_BYTES ? new Blob([bytes], { type }) : null;
+  return bytes && fileSize(bytes) <= ICON_MAX_BYTES ? new Blob([bytes], { type }) : null;
 }
 
 // Reads a mod's files and returns {manifest, code: [code file paths], hash, size}; throws when mod.json or any .json file is broken.
@@ -87,7 +93,7 @@ export async function inspectMod(files) {
   const manifest = checkManifest(readJSON(files, 'mod.json'));
   for (const [path] of files) if (path.endsWith('.json')) readJSON(files, path);
   const code = [...files.keys()].filter(p => CODE_FILE.test(p)).sort();
-  const size = [...files.values()].reduce((n, b) => n + b.length, 0);
+  const size = [...files.values()].reduce((n, b) => n + fileSize(b), 0);
   return { manifest, code, hash: await modHash(files), size };
 }
 
@@ -96,9 +102,111 @@ const hex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16).pad
 // SHA-256 over every file path and its SHA-256, sorted by path: changes whenever any file changes. Used to recognise a changed mod.
 export async function modHash(files) {
   const rows = [];
-  for (const path of [...files.keys()].sort())
-    rows.push(path + ':' + hex(await crypto.subtle.digest('SHA-256', files.get(path))));
+  for (const path of [...files.keys()].sort()) rows.push(path + ':' + (await sha256Hex(files.get(path))));
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rows.join('\n'))));
+}
+
+// SHA-256 of bytes or a Blob, as hex. A Blob over 16 MB is read 4 MB at a time through sha256Stream, so a large mod or
+// download is never held in memory whole.
+export async function sha256Hex(value) {
+  if (!isBlob(value)) return hex(await crypto.subtle.digest('SHA-256', value));
+  if (value.size <= 16777216) return hex(await crypto.subtle.digest('SHA-256', await value.arrayBuffer()));
+  const h = sha256Stream();
+  for (let at = 0; at < value.size; at += 4194304)
+    h.update(new Uint8Array(await value.slice(at, at + 4194304).arrayBuffer()));
+  return h.hex();
+}
+// SHA-256 fed piece by piece (crypto.subtle has no streaming form). FIPS 180-4.
+const K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+  0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
+  0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
+  0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+]);
+export function sha256Stream() {
+  const H = new Uint32Array([
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+    ]),
+    W = new Uint32Array(64),
+    buf = new Uint8Array(64);
+  let fill = 0,
+    total = 0;
+  const block = (b, o) => {
+    for (let i = 0; i < 16; i++)
+      W[i] = (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      const x = W[i - 15],
+        y = W[i - 2];
+      W[i] =
+        (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) +
+        W[i - 7] +
+        (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10)) +
+        W[i - 16];
+    }
+    let a = H[0],
+      b2 = H[1],
+      c = H[2],
+      d = H[3],
+      e = H[4],
+      f = H[5],
+      g = H[6],
+      h = H[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 =
+        (h +
+          (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) +
+          ((e & f) ^ (~e & g)) +
+          K[i] +
+          W[i]) |
+        0;
+      const t2 =
+        ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) +
+          ((a & b2) ^ (a & c) ^ (b2 & c))) |
+        0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + t1) | 0;
+      d = c;
+      c = b2;
+      b2 = a;
+      a = (t1 + t2) | 0;
+    }
+    H[0] += a;
+    H[1] += b2;
+    H[2] += c;
+    H[3] += d;
+    H[4] += e;
+    H[5] += f;
+    H[6] += g;
+    H[7] += h;
+  };
+  const update = bytes => {
+    let i = 0;
+    total += bytes.length;
+    if (fill) {
+      while (fill < 64 && i < bytes.length) buf[fill++] = bytes[i++];
+      if (fill < 64) return;
+      block(buf, 0);
+      fill = 0;
+    }
+    for (; i + 64 <= bytes.length; i += 64) block(bytes, i);
+    while (i < bytes.length) buf[fill++] = bytes[i++];
+  };
+  const hexOut = () => {
+    const bits = total * 8,
+      pad = new Uint8Array((fill < 56 ? 56 : 120) - fill + 8);
+    pad[0] = 0x80;
+    const v = new DataView(pad.buffer);
+    v.setUint32(pad.length - 8, Math.floor(bits / 4294967296));
+    v.setUint32(pad.length - 4, bits >>> 0);
+    update(pad);
+    return Array.from(H, n => n.toString(16).padStart(8, '0')).join('');
+  };
+  return { update, hex: hexOut };
 }
 
 // Order: "loadAfter" first, then the player's order. A missing "requires" mod is reported, not guessed.

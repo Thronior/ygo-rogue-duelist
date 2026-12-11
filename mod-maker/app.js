@@ -1803,6 +1803,10 @@ addEventListener('keydown', e => {
 // ---- Start -------------------------------------------------------------------------------------------------------------
 // Start: the game's data (cards, relics, packs, duelists, block lists...; written by the game's tools/export_mod_maker_data.py) is loaded and handed to the schemas and the block editor before anything is drawn.
 const data = await (await fetch('data/game-data.json')).json();
+// EDOPro's archetype names and set codes for a card's "Archetypes" (tools/export_mod_maker_data.py archetype_names).
+data.archetypes = await fetch('data/archetypes.json')
+  .then(r => (r.ok ? r.json() : []))
+  .catch(() => []);
 setGame(data);
 setupBlocks(data);
 setBlockEditor(openBlockEditor, relicText);

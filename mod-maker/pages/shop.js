@@ -5,10 +5,14 @@
 // Writes the mod's shop.json: {"items": [...], "prices": {...}, "ui": {...}}. The game reads "items" and "prices" in
 // mod_shop_items.py and "ui" in android/web/mod-shop-ui.js (keys: lines, keeper_name, keeper, background, accent, hide,
 // labels), so those field names must not change. Imported by schemas.js, which lists SHOP_PAGE with the other pages.
-import { el, form } from '../form.js';
+import { el, form, reveal } from '../form.js';
 import { cardPicker } from '../card-picker.js';
 import { duelistsField } from '../duelist-grid.js';
 import { relicOptions } from '../pickers.js';
+import { shopPreview } from './shop-preview.js';
+import { project } from '../store.js';
+import { toast } from '../ui.js';
+import { icon } from '../icons.js';
 
 // Marks the project changed (schemas.js hands in its own function); used by the pickers that edit data directly.
 let changed = () => {};
@@ -110,6 +114,39 @@ function givesBox(item, rerender) {
   );
 }
 
+// Items that open a menu (user, Dec 11: "added items in the shop can also open a menu and be free to access. For example
+// players should be able to add a button to the shop that lets them trade cards for money or random other cards"): the
+// mod's menus (Menus page), and a ready-made card trader to start from.
+const menuOptions = () =>
+  Object.entries(project.files['menus.json']?.menus || {}).map(([k, m]) => [k, m?.title ? `${m.title} (${k})` : k]);
+const TRADER = {
+  title: 'Card trader',
+  items: [
+    { text: 'Trade the cards you do not need. Cards in your deck stay.' },
+    { button: 'Sell 1 card for 10 coins', do: [{ trade_cards: { n: 1 }, coins_per_card: 10 }] },
+    { button: 'Trade 3 cards for 1 random card', do: [{ trade_cards: { n: 3 }, random_cards: { n: 1 } }] },
+    {
+      button: 'Sell up to 5 monsters for 5 coins each',
+      do: [{ trade_cards: { n: 5, up_to: true, kind: 'monster' }, coins_per_card: 5 }]
+    }
+  ]
+};
+function addTrader(shop, rerender) {
+  const menus = ((project.files['menus.json'] ??= {}).menus ??= {});
+  let id = 'card_trader';
+  for (let n = 2; menus[id]; n++) id = `card_trader_${n}`;
+  menus[id] = structuredClone(TRADER);
+  const item = { id, name: 'Card trader', text: 'Trade cards for coins or new cards.', menu: id, button: true };
+  (shop.items ??= []).push(item);
+  reveal(item);
+  changed();
+  rerender();
+  toast(`Added a Card trader button and its menu "${id}" (Menus page: change what it trades).`, {
+    level: 'ok',
+    seconds: 6
+  });
+}
+
 // [key, label] of each shopkeeper speech moment: the keys of ui.lines in shop.json.
 const LINE_KINDS = [
   ['welcome', 'When the shop opens'],
@@ -172,6 +209,23 @@ export const SHOP_PAGE = {
   icon: 'coin',
   file: 'shop.json',
   fields: [
+    // The shop in 16:9 and portrait, edited in place (shop-preview.js).
+    { key: '_preview', type: 'custom', render: (o, rerender) => shopPreview(o, rerender, () => changed()) },
+    {
+      key: '_trader',
+      type: 'custom',
+      render: (o, rerender) =>
+        el(
+          'div',
+          { class: 'row wrap wide' },
+          el(
+            'button',
+            { type: 'button', onclick: () => addTrader(o, rerender) },
+            icon('plus'),
+            el('span', { text: 'Add a card trader (sell cards, trade them for random cards)' })
+          )
+        )
+    },
     {
       key: 'items',
       label: 'Things to buy',
@@ -181,12 +235,28 @@ export const SHOP_PAGE = {
       addLabel: 'Add something to sell',
       make: () => ({ price: 30, gives: {} }),
       thumb: () => null,
-      title: i => `${i.name || 'New item'} · ${i.price ?? 30} coins`,
+      title: i =>
+        `${i.name || 'New item'} · ${i.menu ? (i.button ? 'button, opens a menu' : 'free, opens a menu') : `${i.price ?? 30} coins`}`,
       fields: [
         { key: 'name', label: 'Name', type: 'text', placeholder: "Healer's tent" },
         { key: 'id', label: 'ID', type: 'text', placeholder: 'tent' },
         { key: 'text', label: 'Text', type: 'textarea', placeholder: 'Gain 1000 LP.' },
-        { key: 'price', label: 'Price (coins)', type: 'number', min: 0 },
+        {
+          key: 'menu',
+          label: 'Opens a menu (free)',
+          type: 'select',
+          empty: 'No: it is bought',
+          options: menuOptions,
+          rerender: true,
+          hint: "A menu of this mod (Menus page). The item is free and opens it as often as the player likes; the menu's buttons cost and give things (Costs: coins, LP, cards handed over)."
+        },
+        {
+          key: 'button',
+          label: 'Show it as a button (beside Coin scorecard) instead of a tile',
+          type: 'bool',
+          show: i => !!i.menu
+        },
+        { key: 'price', label: 'Price (coins)', type: 'number', min: 0, show: i => !i.menu },
         picture('icon', 'Picture'),
         {
           key: 'chance',
@@ -197,7 +267,14 @@ export const SHOP_PAGE = {
           step: 0.05,
           placeholder: '1'
         },
-        { key: 'limit', label: 'Bought at most (per run)', type: 'number', min: 1, placeholder: 'No limit' },
+        {
+          key: 'limit',
+          label: 'Bought at most (per run)',
+          type: 'number',
+          min: 1,
+          placeholder: 'No limit',
+          show: i => !i.menu
+        },
         duelistsField({
           key: 'characters',
           label: "Only in these duelists' shops",
@@ -210,7 +287,7 @@ export const SHOP_PAGE = {
           type: 'json',
           placeholder: '{"achievement": "boss-hunter"}'
         },
-        { key: '_gives', type: 'custom', render: (i, rerender) => givesBox(i, rerender) }
+        { key: '_gives', type: 'custom', show: i => !i.menu, render: (i, rerender) => givesBox(i, rerender) }
       ]
     },
     {

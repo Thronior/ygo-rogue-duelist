@@ -12,17 +12,51 @@ const CRC_TABLE = (() => {
   return t;
 })();
 // CRC-32 of the bytes, as an unsigned number
-export function crc32(bytes) {
-  let c = 0xffffffff;
+export function crc32(bytes, previous = 0) {
+  let c = (previous ^ 0xffffffff) >>> 0;
   for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
+}
+// A Blob's CRC, read 4 MB at a time.
+export async function crc32Blob(blob) {
+  let c = 0;
+  for (let at = 0; at < blob.size; at += 4194304)
+    c = crc32(new Uint8Array(await blob.slice(at, at + 4194304).arrayBuffer()), c);
+  return c;
 }
 // Runs bytes through a (De)CompressionStream and returns the result
 const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-// Limits for one mod ZIP: 256 MB unpacked, 20000 files
-export const MAX_MOD_BYTES = 256 * 1024 * 1024,
-  MAX_MOD_FILES = 20000;
+// Large mods (user, 2026-12-11: "make it possible for the mod loader to load larger files too ... even something as
+// expansive as the TCG expansion", ~600 MB and 12,700 files): up to 2 GB and 60,000 files. A ZIP picked or downloaded
+// as a Blob over 32 MB is read in slices (readZipBlob): its pictures, sounds and other non-text files stay Blobs, which
+// IndexedDB keeps on disk, so neither installing nor starting the game holds the mod in memory.
+export const MAX_MOD_BYTES = 2 * 1024 * 1024 * 1024,
+  MAX_MOD_FILES = 60000,
+  BIG_ZIP = 32 * 1024 * 1024;
+const SIZE_TEXT = n => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : `${Math.round(n / 1048576)} MB`);
+const MIME = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  m4a: 'audio/mp4',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  woff: 'font/woff',
+  woff2: 'font/woff2'
+};
+export const mimeOf = path => MIME[String(path).split('.').pop().toLowerCase()] || 'application/octet-stream';
+// A mod file's size, whether bytes or a Blob.
+export const fileSize = v =>
+  v == null ? 0 : typeof v.size === 'number' && !(v instanceof Uint8Array) ? v.size : v.length;
 
 // A path inside a mod: forward slashes, no leading slash, no "." or ".." parts, no drive letters.
 // Normalises a ZIP entry name; returns null for a path that tries to leave the mod folder or has characters Windows forbids.
@@ -91,10 +125,11 @@ function tidy(files) {
 // options (the Mod Maker's card import, Dec 10): maxFiles, and keep(name) to skip files it has no use for.
 // Reads the central directory (EOCD signature 0x06054b50, entry 0x02014b50, local header 0x04034b50), checks size limits and the CRC of each file,
 // and inflates deflated entries (method 8; method 0 = stored).
-export async function readZip(input, { maxFiles = MAX_MOD_FILES, keep = null } = {}) {
+export async function readZip(input, { maxFiles = MAX_MOD_FILES, keep = null, blobs } = {}) {
+  if (input instanceof Blob && (blobs ?? input.size > BIG_ZIP)) return readZipBlob(input, { maxFiles, keep });
   const bytes =
     input instanceof Uint8Array ? input : new Uint8Array(input instanceof Blob ? await input.arrayBuffer() : input);
-  if (bytes.length > MAX_MOD_BYTES) throw Error('This mod is larger than 256 MB.');
+  if (bytes.length > MAX_MOD_BYTES) throw Error(`This mod is larger than ${SIZE_TEXT(MAX_MOD_BYTES)}.`);
   for (const [magic, what] of NOT_ZIP)
     if (magic.every((b, i) => bytes[i] === b))
       throw Error(
@@ -156,7 +191,7 @@ export async function readZip(input, { maxFiles = MAX_MOD_FILES, keep = null } =
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true),
       packed = bytes.subarray(start, start + size);
     total += plain;
-    if (total > MAX_MOD_BYTES) throw Error('This mod unpacks to more than 256 MB.');
+    if (total > MAX_MOD_BYTES) throw Error(`This mod unpacks to more than ${SIZE_TEXT(MAX_MOD_BYTES)}.`);
     let data;
     if (method === 0) data = packed.slice();
     else if (method === 8) data = await pipe(packed, new DecompressionStream('deflate-raw'));
@@ -172,9 +207,126 @@ export async function readZip(input, { maxFiles = MAX_MOD_FILES, keep = null } =
   return tidy(files);
 }
 
+// A big ZIP read in slices: the end record and the file list, then each file. Text files (JSON, Lua, code, ...) are
+// unpacked into bytes as usual; every other file becomes a Blob (a slice of the ZIP when stored, unpacked as a stream
+// when deflated), checked by size. ZIP64 archives (what ZIP tools write past 65,535 files or 4 GB, and some always) are
+// read too.
+async function readZipBlob(blob, { maxFiles, keep }) {
+  if (blob.size > MAX_MOD_BYTES) throw Error(`This mod is larger than ${SIZE_TEXT(MAX_MOD_BYTES)}.`);
+  const at = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer());
+  const head = await at(0, 4);
+  for (const [magic, what] of NOT_ZIP)
+    if (magic.every((b, i) => head[i] === b))
+      throw Error(
+        `This file is ${what}, not a ZIP. Unpack it and zip the mod's files again as a .zip (Deflate compression).`
+      );
+  const tailStart = Math.max(0, blob.size - 65557),
+    tail = await at(tailStart, blob.size),
+    tv = new DataView(tail.buffer);
+  let end = -1;
+  for (let i = tail.length - 22; i >= 0; i--)
+    if (tv.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  if (end < 0) throw Error('This file is not a ZIP archive.');
+  let count = tv.getUint16(end + 10, true),
+    dirSize = tv.getUint32(end + 12, true),
+    dirOffset = tv.getUint32(end + 16, true);
+  // ZIP64: a locator just before the end record points to the ZIP64 end record with the real counts.
+  if (end >= 20 && tv.getUint32(end - 20, true) === 0x07064b50) {
+    const off = Number(tv.getBigUint64(end - 12, true)),
+      z = await at(off, off + 56),
+      zv = new DataView(z.buffer);
+    if (z.length < 56 || zv.getUint32(0, true) !== 0x06064b50) throw Error('The ZIP archive is damaged.');
+    count = Number(zv.getBigUint64(32, true));
+    dirSize = Number(zv.getBigUint64(40, true));
+    dirOffset = Number(zv.getBigUint64(48, true));
+  } else if (count === 0xffff || dirOffset === 0xffffffff) throw Error('The ZIP archive is damaged.');
+  if (count > maxFiles)
+    throw Error(
+      `This ZIP has ${count.toLocaleString('en')} files; a mod can have at most ${maxFiles.toLocaleString('en')}.`
+    );
+  const dir = await at(dirOffset, dirOffset + dirSize),
+    view = new DataView(dir.buffer),
+    utf8 = new TextDecoder(),
+    files = new Map();
+  let p = 0,
+    total = 0;
+  for (let n = 0; n < count; n++) {
+    if (p + 46 > dir.length || view.getUint32(p, true) !== 0x02014b50) throw Error('The ZIP archive is damaged.');
+    const flags = view.getUint16(p + 8, true),
+      method = view.getUint16(p + 10, true),
+      crc = view.getUint32(p + 16, true),
+      nameLength = view.getUint16(p + 28, true),
+      extraLength = view.getUint16(p + 30, true),
+      commentLength = view.getUint16(p + 32, true);
+    let size = view.getUint32(p + 20, true),
+      plain = view.getUint32(p + 24, true),
+      local = view.getUint32(p + 42, true);
+    const rawName = utf8.decode(dir.subarray(p + 46, p + 46 + nameLength));
+    // ZIP64 sizes and offsets: 0xFFFFFFFF in the entry, the real value in its extra field 0x0001, in this order.
+    if (size === 0xffffffff || plain === 0xffffffff || local === 0xffffffff)
+      for (let x = p + 46 + nameLength, stop = x + extraLength; x + 4 <= stop;) {
+        const id = view.getUint16(x, true),
+          len = view.getUint16(x + 2, true);
+        if (id === 1) {
+          let y = x + 4;
+          const next = () => {
+            const v = Number(view.getBigUint64(y, true));
+            y += 8;
+            return v;
+          };
+          if (plain === 0xffffffff) plain = next();
+          if (size === 0xffffffff) size = next();
+          if (local === 0xffffffff) local = next();
+          break;
+        }
+        x += 4 + len;
+      }
+    p += 46 + nameLength + extraLength + commentLength;
+    if (/[\/\\]$/.test(rawName)) continue;
+    if (flags & 1) throw Error('Encrypted ZIP archives are not supported.');
+    const name = cleanPath(rawName);
+    if (!name) throw Error('The mod contains an unsafe file path: ' + rawName);
+    if (keep && !keep(name)) continue;
+    if (JUNK.test(name)) continue;
+    if (method !== 0 && method !== 8)
+      throw Error(
+        'Unsupported compression in ' +
+          name +
+          '. Save the ZIP with normal (Deflate) compression (in 7-Zip: Archive format "zip", Compression method "Deflate").'
+      );
+    total += plain;
+    if (total > MAX_MOD_BYTES) throw Error(`This mod unpacks to more than ${SIZE_TEXT(MAX_MOD_BYTES)}.`);
+    const lh = await at(local, local + 30),
+      lv = new DataView(lh.buffer);
+    if (lv.getUint32(0, true) !== 0x04034b50) throw Error('The ZIP archive is damaged.');
+    const start = local + 30 + lv.getUint16(26, true) + lv.getUint16(28, true),
+      packed = blob.slice(start, start + size);
+    let data;
+    if (TEXT.test(name) || /\.csv$/i.test(name)) {
+      const raw = new Uint8Array(await packed.arrayBuffer());
+      data = method === 0 ? raw : await pipe(raw, new DecompressionStream('deflate-raw'));
+      if (data.length !== plain || crc32(data) !== crc) throw Error('The ZIP archive is damaged: ' + name);
+    } else {
+      const type = mimeOf(name);
+      data =
+        method === 0
+          ? packed.slice(0, size, type)
+          : new Blob([await new Response(packed.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob()], {
+              type
+            });
+      if (data.size !== plain) throw Error('The ZIP archive is damaged: ' + name);
+    }
+    files.set(name, data);
+  }
+  return tidy(files);
+}
+
 // File types that are already compressed, so they are stored without deflating
 const STORED = /\.(jpe?g|png|webp|gif|m4a|mp3|ogg|mp4|webm|zip|gz)$/i;
-// entries: Map or object of path -> Uint8Array | string. Returns a Blob (application/zip).
+// entries: Map or object of path -> Uint8Array | string | Blob (stored as it is). Returns a Blob (application/zip).
 // Builds a ZIP Blob. Names are written as UTF-8 (flag 0x800); small and already-compressed files are stored.
 export async function writeZip(entries) {
   const list = entries instanceof Map ? [...entries] : Object.entries(entries),
@@ -188,11 +340,13 @@ export async function writeZip(entries) {
   for (const [rawName, value] of list) {
     const name = cleanPath(rawName);
     if (!name) throw Error('Unsafe file path: ' + rawName);
-    const data = typeof value === 'string' ? encoder.encode(value) : value,
-      crc = crc32(data);
+    const blob = value instanceof Blob,
+      data = typeof value === 'string' ? encoder.encode(value) : value,
+      crc = blob ? await crc32Blob(data) : crc32(data),
+      plain = fileSize(data);
     let method = 0,
       packed = data;
-    if (!STORED.test(name) && data.length > 64) {
+    if (!blob && !STORED.test(name) && data.length > 64) {
       const deflated = await pipe(data, new CompressionStream('deflate-raw'));
       if (deflated.length < data.length) {
         method = 8;
@@ -209,8 +363,8 @@ export async function writeZip(entries) {
     h.setUint16(10, time, true);
     h.setUint16(12, date, true);
     h.setUint32(14, crc, true);
-    h.setUint32(18, packed.length, true);
-    h.setUint32(22, data.length, true);
+    h.setUint32(18, fileSize(packed), true);
+    h.setUint32(22, plain, true);
     h.setUint16(26, nameBytes.length, true);
     header.set(nameBytes, 30);
     const entry = new Uint8Array(46 + nameBytes.length),
@@ -223,14 +377,14 @@ export async function writeZip(entries) {
     c.setUint16(12, time, true);
     c.setUint16(14, date, true);
     c.setUint32(16, crc, true);
-    c.setUint32(20, packed.length, true);
-    c.setUint32(24, data.length, true);
+    c.setUint32(20, fileSize(packed), true);
+    c.setUint32(24, plain, true);
     c.setUint16(28, nameBytes.length, true);
     c.setUint32(42, offset, true);
     entry.set(nameBytes, 46);
     parts.push(header, packed);
     central.push(entry);
-    offset += header.length + packed.length;
+    offset += header.length + fileSize(packed);
   }
   const size = central.reduce((n, e) => n + e.length, 0),
     end = new Uint8Array(22),

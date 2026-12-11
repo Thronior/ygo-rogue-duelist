@@ -51,8 +51,29 @@ export const listMods = async () =>
   ((await run('readonly', s => s.getAll())) || []).sort((a, b) => a.order - b.order || a.installedAt - b.installedAt);
 // One mod record by id (undefined when not installed).
 export const getMod = id => run('readonly', s => s.get(id));
+// A full device says so in words. Large mods (mod-zip.js, up to 2 GB) ask the browser to keep the mods' storage, so it
+// is not cleared when the device runs low on space.
+const BIG = 64 * 1024 * 1024;
 // Saves a whole record (insert or replace).
-export const putMod = record => run('readwrite', s => s.put(record));
+export const putMod = async record => {
+  if ((record?.size || 0) > BIG)
+    try {
+      await navigator.storage?.persist?.();
+    } catch {}
+  try {
+    return await run('readwrite', s => s.put(record));
+  } catch (error) {
+    if (error?.name !== 'QuotaExceededError') throw error;
+    let room = '';
+    try {
+      const e = await navigator.storage?.estimate?.();
+      if (e?.quota) room = ` (about ${Math.max(0, Math.round((e.quota - e.usage) / 1048576))} MB free for the game)`;
+    } catch {}
+    throw Error(
+      `There is not enough space on this device for this mod${room}. Free some space or remove other mods, then try again.`
+    );
+  }
+};
 // Removes an installed mod.
 export const deleteMod = id => run('readwrite', s => s.delete(id));
 // Merges `change` into a mod's record (for example enabled or trusted); null when the mod is not installed.

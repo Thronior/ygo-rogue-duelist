@@ -46,6 +46,17 @@ const FODDER = [
   ['first', 'Use it first'],
   ['never', 'Never (keep it)']
 ];
+// When the other side controls it face-up (Sairox, Discord: the CPU attacked Yubel as a 0/0): attack_it, remove_it.
+const ATTACK_IT = [
+  ['', 'The game decides'],
+  ['never', 'Never attack it'],
+  ['first', 'Attack it first']
+];
+const REMOVE_IT = [
+  ['', 'The game decides'],
+  ['never', 'Leave it alone (pick it last)'],
+  ['first', 'Remove it first']
+];
 // The conditions of cpu-hints.js, with the numbers each one takes.
 export const CONDITIONS = [
   ['opp_monsters', 'The opponent controls monsters', ['min', 'max']],
@@ -112,6 +123,8 @@ export function hintSummary(h) {
   if (h.priority) out.push(`priority ${h.priority}`);
   if (h.set) out.push(h.set === 'always' ? 'Set' : 'never Set');
   if (h.summon) out.push(SUMMON.find(x => x[0] === h.summon)[1]);
+  if (h.attack_it) out.push(h.attack_it === 'never' ? 'never attacked by the CPU' : 'attacked first');
+  if (h.remove_it) out.push(h.remove_it === 'never' ? 'left alone by CPU effects' : 'removed first');
   if (h.targets) out.push('targets: ' + TARGETS.find(x => x[0] === h.targets)[1].toLowerCase());
   if (h.fodder) out.push(h.fodder === 'first' ? 'Tribute/discard first' : 'never Tributed/discarded');
   return out.join(' · ') || 'The game decides';
@@ -405,6 +418,14 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
         field(
           'As a Tribute or discard',
           select(FODDER, h.fodder, v => set('fodder', v), 'Fodder')
+        ),
+        field(
+          "When the CPU's opponent has it face-up: attack it",
+          select(ATTACK_IT, h.attack_it, v => set('attack_it', v), 'Attack it')
+        ),
+        field(
+          "When the CPU's opponent has it face-up: its effects",
+          select(REMOVE_IT, h.remove_it, v => set('remove_it', v), 'Remove it')
         ),
         el(
           'div',

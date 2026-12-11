@@ -166,7 +166,7 @@ function infoFor(c) {
   if (type & 0x20) parts.push(t('Effect'));
   else if (parts.length === 1) parts.push(t('Normal'));
   // Japanese and Chinese join the type words with a full-width slash.
-  const cjk = ['ja', 'zh'].includes(lang);
+  const cjk = ['ja', 'zh', 'zh-tw'].includes(lang);
   return {
     kind: 'monster',
     name: local.name,

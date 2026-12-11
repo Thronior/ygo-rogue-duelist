@@ -8,7 +8,8 @@
 // remove_card asks the game's Python for it by reference ('mod-event', mod_events.reward), which reads it from the
 // mods' own data. In-duel events (turn_start, lp_below, card_played, monster_destroyed) are decided by the duel's Lua
 // (mod_events.duel_lua); its hint becomes a 'mod-event' duel cue and modDuelEvent shows the event's actions here.
-import { modFiles, modAssetURL, modMenuCodeURL, modIndex } from './mod-loader.js';
+import { modFiles, modAssetURL, modMenuCodeURL, modIndex, modVariables } from './mod-loader.js';
+import { variableValue } from './mod-options.js';
 import { registerModEmotes } from './duel-emotes.js';
 import { moreHolds, num } from './mod-conditions.js';
 
@@ -56,8 +57,22 @@ export const REWARD_KEYS = [
   'pack',
   'curse',
   'remove_relic',
-  'remove_card'
+  'remove_card',
+  'random_cards',
+  // costs (mod_events._pay): coins, LP, cards the player picks; coins_per_card pays for each card traded
+  'pay',
+  'pay_lp',
+  'trade_cards',
+  'coins_per_card',
+  // a mod variable (mod-options.js; mod_events.change_vars)
+  'var'
 ];
+// "{var:stars}" in a text shows the mod's variable (Dec 11).
+const fill = (text, mod) =>
+  String(text ?? '').replace(/\{var:([a-z][a-z0-9_]{0,39})\}/g, (_, name) => {
+    const v = variableValue(modVariables(mod), game?.run?.(), game?.profile?.(), mod, name);
+    return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+  });
 // game: the host api from setupModUI. events/duelEvents/menus/layout: the loaded mod data. last: what observe() saw on
 // the previous render (screen, run start time, number of finished duels, stage) to find what just changed.
 let game = null,
@@ -86,14 +101,15 @@ export function setupModUI(api) {
   for (const { mod, data } of modFiles('menus.json')) {
     for (const [id, menu] of Object.entries(data.menus || {}))
       if (!id.startsWith('_')) menus.set(`${mod.id}:${id}`, { ...menu, mod: mod.id });
+    // A card opens a menu window ("menu"), or a full-screen page of the mod's code ("page", mod-pages.js).
     for (const entry of data.main || [])
-      if (entry.label && entry.menu)
+      if (entry.label && (entry.menu || entry.page))
         api.baseMenu.push([
           String(entry.label).slice(0, 30),
           entry.art || 'mod-menu',
           entry.frame || 'spell',
           String(entry.subtitle || '').slice(0, 80),
-          `mod-menu:${mod.id}:${entry.menu}`
+          entry.page ? `mod-page:${mod.id}:${entry.page}` : `mod-menu:${mod.id}:${entry.menu}`
         ]);
   }
   for (const { data } of modFiles('ui/layout.json')) if (Array.isArray(data)) layout.push(...data);
@@ -262,9 +278,13 @@ const CURSE_NAME = key => game.curseName?.(key) || String(key).replace(/_/g, ' '
 // Asks the game's Python for the reward of action `i` of event/menu `ref`, then redraws and shows what came of it.
 async function reward(a, ref, i) {
   if (!game.command) return;
-  let got;
+  let got, cards;
+  if (a.trade_cards && typeof a.trade_cards === 'object') {
+    cards = await pickTrade(a);
+    if (!cards) return;
+  }
   try {
-    got = await game.command('mod-event', { ref, action: i });
+    got = await game.command('mod-event', { ref, action: i, ...(cards ? { cards } : {}) });
   } catch (error) {
     game.toast(
       String(error?.message || error)
@@ -279,14 +299,114 @@ async function reward(a, ref, i) {
   if (got?.cards?.length) game.showCards?.(got.pack ? 'Pack opened' : 'New cards', got.cards);
   if (got?.curses?.length) game.toast('The next boss duel gets: ' + got.curses.map(CURSE_NAME).join(', '));
   if (got?.relic_choice) game.pendingChoices?.();
+  if (got?.traded?.length && !got?.cards?.length)
+    game.toast(`Traded ${got.traded.length} card${got.traded.length === 1 ? '' : 's'}.`);
+  // A menu still open (a button with "close": false) shows the new values of its variables.
+  if (got?.vars && ref.startsWith('menu:')) {
+    const id = ref.split(':').slice(1, -1).join(':');
+    if (document.querySelector('#modal')?.open && document.querySelector('#modal .mod-menu')?.dataset.menu === id)
+      openModMenu(id);
+  }
+  return got;
+}
+// The cards a "trade_cards" button takes ({n, up_to, from: [ids], kind, from_deck}; mod_events.trade_allowed checks the
+// same): the player picks them from the run's card pool. Resolves to their pool indexes, or null when closed.
+function pickTrade(a) {
+  const rule = a.trade_cards,
+    r = game.run?.(),
+    n = Math.max(1, Number(rule.n) || 1);
+  if (!r?.pool || !game.cardTile) {
+    game.toast('Start a run first.');
+    return Promise.resolve(null);
+  }
+  const deck = new Set(r.selected || []),
+    from = Array.isArray(rule.from) && rule.from.length ? new Set(rule.from.map(Number)) : null;
+  const kindOf = id => {
+    const t = String(game.card?.(id)?.type || '');
+    return /Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster';
+  };
+  const open = r.pool
+    .map((id, i) => ({ id, i }))
+    .filter(
+      ({ id, i }) =>
+        (rule.from_deck || !deck.has(i)) && (!from || from.has(Number(id))) && (!rule.kind || kindOf(id) === rule.kind)
+    );
+  const what = `${rule.up_to ? 'up to ' : ''}${n} card${n === 1 ? '' : 's'}`;
+  if (open.length < (rule.up_to ? 1 : n)) {
+    game.toast(
+      `You have no${open.length ? 't enough' : ''} cards to trade here${rule.from_deck ? '' : ' (cards in your deck stay)'}.`
+    );
+    return Promise.resolve(null);
+  }
+  return new Promise(done => {
+    const chosen = new Set();
+    let settled = false,
+      onClose = null;
+    const finish = v => {
+      if (settled) return;
+      settled = true;
+      document.querySelector('#modal')?.removeEventListener('close', onClose);
+      done(v);
+    };
+    game.dialog(
+      String(a.title || 'Trade cards').slice(0, 60),
+      `<div class="mod-trade"><p>Pick ${what} to trade${rule.from_deck ? '' : ' (cards in your deck are not offered)'}.</p><div class="cardgrid">${open.map(({ id, i }) => game.cardTile(id, `data-trade-pick="${i}"`)).join('')}</div><button class="primary" type="button" data-trade-confirm disabled>Trade</button></div>`
+    );
+    const box = document.querySelector('#modal .mod-trade'),
+      modal = document.querySelector('#modal');
+    if (!box) {
+      finish(null);
+      return;
+    }
+    const ok = box.querySelector('[data-trade-confirm]');
+    const update = () => {
+      ok.disabled = rule.up_to ? !chosen.size : chosen.size !== n;
+      ok.textContent = `Trade ${chosen.size} / ${n}`;
+    };
+    update();
+    box.addEventListener(
+      'click',
+      e => {
+        const tile = e.target.closest('[data-trade-pick]');
+        if (tile) {
+          e.preventDefault();
+          e.stopPropagation();
+          const i = Number(tile.dataset.tradePick);
+          if (chosen.has(i)) chosen.delete(i);
+          else if (chosen.size < n) chosen.add(i);
+          tile.classList.toggle('selected', chosen.has(i));
+          update();
+          return;
+        }
+        if (e.target.closest('[data-trade-confirm]') && !ok.disabled) {
+          e.preventDefault();
+          e.stopPropagation();
+          finish([...chosen]);
+          modal?.close?.();
+        }
+      },
+      true
+    );
+    // The menu button closed the window just before this picker opened in it; that close event comes after, so only a
+    // window that is really shut, or shows something else now, cancels the trade.
+    onClose = () => {
+      if (!modal.open || !box.isConnected) finish(null);
+    };
+    modal?.addEventListener('close', onClose);
+  });
 }
 // One action: texts, toast, bubble, sound, picture, menu or screen change; anything giving rewards is sent to Python.
 function act(a, mod, ref, i) {
-  if (ref && REWARD_KEYS.some(k => k in a)) void reward(a, ref, i);
+  const asked = ref && REWARD_KEYS.some(k => k in a) ? reward(a, ref, i) : null;
   const seconds = Math.max(1, Math.min(15, Number(a.seconds) || 4));
-  if (a.text) game.showText(String(a.text).slice(0, 140), seconds);
-  if (a.toast) game.toast(String(a.toast).slice(0, 200));
-  if (a.bubble) game.showBubble(String(a.bubble).slice(0, 80), a.side !== 'opponent', seconds);
+  const words = () => {
+    if (a.text) game.showText(fill(a.text, mod).slice(0, 140), seconds);
+    if (a.toast) game.toast(fill(a.toast, mod).slice(0, 200));
+    if (a.bubble) game.showBubble(fill(a.bubble, mod).slice(0, 80), a.side !== 'opponent', seconds);
+  };
+  // Texts in the same action as a variable change show the new value.
+  if (a.var && asked) asked.then(words);
+  else words();
   if (a.sound) game.playSound(asset(String(a.sound)), Number(a.volume) || 1);
   if (a.image) showImage(asset(String(a.image)), seconds);
   if (a.menu) openModMenu(String(a.menu).includes(':') ? String(a.menu) : `${mod}:${a.menu}`);
@@ -319,17 +439,17 @@ export function openModMenu(id) {
   const items = (menu.items || [])
     .map((item, i) =>
       item.title
-        ? `<h3>${esc(item.title)}</h3>`
+        ? `<h3>${esc(fill(item.title, menu.mod))}</h3>`
         : item.text
-          ? `<p>${esc(item.text)}</p>`
+          ? `<p>${esc(fill(item.text, menu.mod))}</p>`
           : item.image
             ? `<img class="mod-menu-image" src="${esc(asset(item.image))}" alt="">`
             : item.button
-              ? `<button data-mod-menu="${esc(id)}" data-item="${i}">${esc(item.button)}</button>`
+              ? `<button data-mod-menu="${esc(id)}" data-item="${i}">${esc(fill(item.button, menu.mod))}</button>`
               : ''
     )
     .join('');
-  game.dialog(String(menu.title || 'Mod'), `<div class="mod-menu">${items}</div>`);
+  game.dialog(fill(menu.title || 'Mod', menu.mod), `<div class="mod-menu" data-menu="${esc(id)}">${items}</div>`);
   if (menu.code) runMenuCode(id, menu);
   return true;
 }

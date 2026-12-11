@@ -419,6 +419,8 @@ export function check(game) {
       (/Fusion/.test(c.type || '') && c.materials?.length) ||
       c.ritual_for ||
       (/Ritual/.test(c.type || '') && c.type !== 'Spell Card');
+    if (Array.isArray(c.archetypes) && c.archetypes.length > 4)
+      err(`Card ${c.id} (${c.name || '?'}): a card can be in at most 4 archetypes.`);
     if (
       !summonOnly &&
       !c.effects?.length &&
@@ -525,6 +527,39 @@ export function check(game) {
           );
       }
   }
+  // Signature cards are kept by name: one renamed or removed after it was picked matches nothing, and the game leaves it
+  // out (Spyroking on Discord, Dec 11: "unknown signature cards Speed Magician Girl").
+  {
+    const known = new Set([
+      ...(game.cards || []).map(c => String(c[1])),
+      ...((project.files['cards/cards.json'] || {}).add || []).map(c => String(c.name || ''))
+    ]);
+    const walk = (v, where) => {
+      if (Array.isArray(v)) v.forEach(x => walk(x, where));
+      else if (v && typeof v === 'object')
+        for (const [k, x] of Object.entries(v)) {
+          if (k === 'cards' && Array.isArray(x) && x.every(n => typeof n === 'string')) {
+            const bad = x.filter(n => !known.has(n));
+            if (bad.length)
+              err(
+                `${where(v)}: no card is named ${bad.map(n => `"${n}"`).join(', ')} (a signature card renamed or removed?). Pick it again.`
+              );
+          } else walk(x, where);
+        }
+    };
+    const ch = project.files['characters.json'] || {};
+    for (const c of ch.add || []) walk(c, () => `Duelist ${c.name || c.key || '?'}`);
+    for (const [id, c] of Object.entries(ch.change || {}))
+      walk(c, () => `${game.characters.find(x => String(x.id) === id)?.name || 'Duelist ' + id}`);
+    for (const [id, rows] of Object.entries(ch.loadouts || {}))
+      walk(rows, r => `${game.characters.find(x => String(x.id) === id)?.name || id}'s loadout ${r.name || ''}`.trim());
+  }
+  // A shop item that opens a menu needs that menu (pages/shop.js, Dec 11).
+  for (const item of project.files['shop.json']?.items || []) {
+    if (!item?.id || !item?.name) err(`Shop: "${item?.name || item?.id || 'an item'}" needs a name and an ID.`);
+    if (item?.menu && !project.files['menus.json']?.menus?.[item.menu])
+      err(`Shop: "${item.name || item.id}" opens the menu "${item.menu}", which this mod does not have (Menus page).`);
+  }
   const relicKeys = new Set(game.relics.map(r => r.key));
   const curseKeys = new Set((game.curses || []).map(c => c.key));
   // A curse icon is a picture of the mod (assets/curses/) or one of the game's icon names (mod_hooks.CURSE_ICON).
@@ -589,7 +624,35 @@ export function check(game) {
     if (!r.description && !r.blocks?.length && (!r.effect || files.has(`relics/${r.key}.lua`)))
       warn(`Relic ${r.key} needs a description.`);
     for (const e of r.blocks || []) {
-      if (!e.do?.length) err(`Relic ${r.key}: a block effect has no action.`);
+      const procedure = ['summon_procedure', 'summon_procedure_ignoring'].includes(e.when?.k);
+      if (!e.do?.length && !procedure) err(`Relic ${r.key}: a block effect has no action.`);
+      // Summon procedures (mod_relic_blocks.check): costs go with them only, "it" blocks need a summoned monster, card names exist.
+      if (!procedure && (e.if || []).some(b => b.k?.startsWith('cost_')))
+        err(`Relic ${r.key}: costs only go with "You can Special Summon".`);
+      if (
+        (e.do || []).some(b => b.k?.startsWith('it_')) &&
+        !(
+          procedure ||
+          [
+            'summon',
+            'normal_summon',
+            'special_summon',
+            'tribute_summon',
+            'fusion_summon',
+            'ritual_summon',
+            'flipped'
+          ].includes(e.when?.k)
+        )
+      )
+        err(`Relic ${r.key}: "it" blocks need "You can Special Summon" or a "When ... is Summoned" moment.`);
+      if (procedure && (e.if || []).some(b => b.k === 'chance'))
+        err(`Relic ${r.key}: "You can Special Summon" cannot be random.`);
+      const names = new Set([
+        ...game.cards.map(c => c[1]),
+        ...((project.files['cards/cards.json'] || {}).add || []).map(c => c.name)
+      ]);
+      for (const b of [e.when, ...(e.if || [])])
+        if (b && 'card' in b && !names.has(b.card)) err(`Relic ${r.key}: no card is named "${b.card}".`);
       for (const [part, list] of [
         ['when', e.when ? [e.when] : []],
         ['if', e.if || []],

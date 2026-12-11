@@ -17,8 +17,8 @@
 // the player turned on "Update automatically" for that mod. The ZIP goes through the normal readZip -> inspectMod ->
 // install path; an update that adds or changes code is not trusted until the player trusts it again.
 // Imported by mobile.js (startModUpdates), mod-manager.js (the update row and notes), mod-maker/schemas.js and tools/tests/test_mod_updates.mjs.
-import { readZip } from './mod-zip.js';
-import { inspectMod, readJSON, CODE_FILE } from './mod-format.js';
+import { readZip, MAX_MOD_BYTES } from './mod-zip.js';
+import { inspectMod, readJSON, CODE_FILE, sha256Hex } from './mod-format.js';
 import { listMods, getMod, installMod, updateMod } from './mod-store.js';
 import { modsReleased, modsInfo } from './mod-loader.js';
 
@@ -31,7 +31,6 @@ export const NEWS_KEY = 'ygo-mod-news-v1',
 // MAX_INDEX: biggest accepted update file.
 const DAY = 86400000,
   TIMEOUT = 10000,
-  MAX_ZIP = 64 * 1024 * 1024,
   MAX_INDEX = 65536;
 const esc = s =>
   String(s ?? '').replace(
@@ -228,7 +227,7 @@ async function fetchWithTimeout(url, ms = TIMEOUT) {
   }
 }
 // PROXY: the relay for GitHub hosts (see the header). GITHUB_HOSTS: addresses it may relay.
-const PROXY = 'https://gh-proxy.org/',
+export const PROXY = 'https://gh-proxy.org/',
   GITHUB_HOSTS = /^(github\.com|[\w-]+\.githubusercontent\.com)$/i;
 // Where a mod's updates come from: {kind: 'release', api} for a GitHub repository (or its releases/latest API address),
 // {kind: 'file', url} for an update file on GitHub. Anything else is refused with a plain-language reason.
@@ -351,9 +350,9 @@ export async function checkModUpdates({ force = false, now = Date.now() } = {}) 
   out.offers = store.get(OFFERS_KEY);
   return out;
 }
-// The first address that answers (the API directly, then through gh-proxy.org), as JSON.
+// The first address that answers (the API directly, then through gh-proxy.org), as JSON. Also the mod catalogue's.
 // `limit` is the biggest accepted answer in characters.
-async function getJSON(urls, limit) {
+export async function getJSON(urls, limit) {
   let last;
   for (const url of urls) {
     try {
@@ -372,23 +371,26 @@ async function getJSON(urls, limit) {
 export const updateOffers = () => store.get(OFFERS_KEY);
 export const updateOffer = id => store.get(OFFERS_KEY)[id] || null;
 
-// Bytes to lowercase hex, for comparing the SHA-256.
-const hex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16).padStart(2, '0')).join('');
+// A mod ZIP on GitHub, read: {files, info}. Updates and the mod catalogue (mod-catalogue.js) download through it.
+export async function downloadModZip(address, sha256 = '') {
+  const url = downloadURL(address);
+  if (!url) throw Error('the mod is not on GitHub');
+  const response = await fetchWithTimeout(url, 60000);
+  if (!response.ok) throw Error(`the download answered ${response.status}`);
+  // A Blob, not bytes: a large mod (up to 2 GB, mod-zip.js) stays on disk while it is checked and read.
+  const zip = typeof response.blob === 'function' ? await response.blob() : new Blob([await response.arrayBuffer()]);
+  if (zip.size > MAX_MOD_BYTES) throw Error('the mod is larger than 2 GB');
+  if (sha256 && (await sha256Hex(zip)) !== String(sha256).toLowerCase())
+    throw Error('the download does not match its sha256');
+  const files = await readZip(zip);
+  return { files, info: await inspectMod(files) };
+}
 // Downloads and reads the offered ZIP: {files, info, old, offer}. Nothing is installed yet.
 export async function downloadUpdate(id) {
   const old = await getMod(id),
     offer = updateOffer(id);
   if (!old || !offer) throw Error('No update is waiting for this mod.');
-  const url = downloadURL(offer.url);
-  if (!url) throw Error('the update is not on GitHub');
-  const response = await fetchWithTimeout(url, 60000);
-  if (!response.ok) throw Error(`the download answered ${response.status}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > MAX_ZIP) throw Error('the update is larger than 64 MB');
-  if (offer.sha256 && hex(await crypto.subtle.digest('SHA-256', bytes)) !== offer.sha256)
-    throw Error("the download does not match the update file's sha256");
-  const files = await readZip(bytes),
-    info = await inspectMod(files);
+  const { files, info } = await downloadModZip(offer.url, offer.sha256);
   if (info.manifest.id !== id) throw Error(`the download is the mod "${info.manifest.id}", not "${id}"`);
   if (compareVersions(info.manifest.version, old.manifest.version) <= 0)
     throw Error(`the download is v${info.manifest.version}, not newer than v${old.manifest.version}`);

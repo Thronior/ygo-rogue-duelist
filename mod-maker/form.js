@@ -9,6 +9,7 @@
 // not file fields (custom fields that draw themselves or notes). Used by almost every other Mod Maker file.
 import { project } from './store.js';
 import { icon } from './icons.js';
+import { groupRows, folderOf, syncFolders } from './folders.js';
 import { toast, ask } from './ui.js';
 import { assetURL, addAsset, removeAsset, extOf, isImage, isAudio, squareImage } from './assets.js';
 
@@ -40,6 +41,7 @@ let changed = () => {};
 export function onChange(fn) {
   changed = fn;
 }
+export const markChanged = () => changed();
 // Writes value into obj[key], or deletes the key when it is empty ('', null, [], undefined), so the exported mod files hold only what the maker set.
 const clean = (obj, key, value) => {
   if (value === '' || value === undefined || value === null || (Array.isArray(value) && !value.length)) delete obj[key];
@@ -334,6 +336,8 @@ function listHead(spec, count, rows) {
       const t = q.value.trim().toLowerCase();
       queries.set(spec.label, q.value);
       for (const r of rows()) r.hidden = !!t && !r.dataset.find.includes(t);
+      const w = rows()[0]?.closest('.list');
+      if (w) syncFolders(w);
     };
     q.oninput = filter;
     queueMicrotask(filter);
@@ -452,9 +456,34 @@ function list(spec, obj, rerender, hint) {
     row.dataset.find = title.toLowerCase();
     openRow(row, item, spec.open !== false && shown.length < 4);
     row.append(form(spec.fields, item, rerender));
-    wrap.append(row);
     rows.push(row);
+    if (!spec.folders) wrap.append(row);
   });
+  // Folders (folders.js, spec.folders): the rows grouped under collapsible folder heads.
+  if (spec.folders)
+    wrap.append(
+      ...groupRows(
+        shown.map((i, v) => [items[i], rows[v]]),
+        {
+          scope: spec.key + ':' + (spec.label || ''),
+          addLabel: spec.addLabel,
+          onRename: (old, name) => {
+            for (const x of items) if (folderOf(x) === old) x.folder = name;
+            changed();
+            rerender();
+          },
+          onAdd: name => {
+            obj[spec.key] = items;
+            const item = typeof spec.make === 'function' ? spec.make() : {};
+            item.folder = name;
+            items.push(item);
+            reveal(item);
+            changed();
+            rerender();
+          }
+        }
+      )
+    );
   if (!shown.length && spec.empty) wrap.append(el('p', { class: 'muted', text: spec.empty }));
   wrap.append(
     el(

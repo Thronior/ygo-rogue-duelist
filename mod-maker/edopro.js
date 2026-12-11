@@ -208,6 +208,14 @@ export const fetchCardPicture = id => fetchPicture(id);
 export const edoproPictureURL = id => PICS(id);
 // A real card's ID: below the mods' own range (191,000,000 and up).
 export const isRealCard = id => Number(id) > 0 && Number(id) < 191000000;
+// A real card's script as text (card-studio.js "Start from a real card's script"), or null.
+export async function officialScript(id) {
+  for (const dir of SCRIPT_DIRS) {
+    const r = await fetch(SCRIPT(dir, id)).catch(() => null);
+    if (r?.ok) return r.text();
+  }
+  return null;
+}
 async function fetchScript(id) {
   for (const dir of SCRIPT_DIRS) {
     const r = await fetch(SCRIPT(dir, id));

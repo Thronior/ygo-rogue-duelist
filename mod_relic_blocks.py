@@ -8,6 +8,12 @@ The relic's owner is player 0, as in every relic script (passives.py). Challenge
 the player (owner 0) or for the opponent as if it owned a relic (owner 1): lua(effects, owner). Blocks whose "when" is
 a campaign moment (CAMPAIGN_WHENS: after a duel) have no Lua; mod_hooks.py applies them to the run. An effect with no
 "when" block is always active ("always": during every duel, and its shop blocks for the whole run; user, 2026-12-07).
+
+Summon procedures (DwayneHardt on Discord, Dec 10: "a relic much like the blue eyes radiance relic with the blocks";
+"I will make it possible with blocks i promise"): the "when" blocks summon_procedure(_ignoring) give each copy of a card
+a way to be Special Summoned, the game's own method for Blue-Eyes Radiance (approved_relic_effects.summon_proc). Their
+costs are "if" blocks (cost_*), paid as the summon starts; "it" blocks (it_*) act on the summoned monster, and on the
+monster of a "When ... is Summoned" moment.
 """
 
 # Monster Type name (as the card data and the Mod Maker spell it) -> the EDOPro Lua constant.
@@ -56,6 +62,55 @@ def archetypes():
     return {a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None}
 
 
+# Card names (a "card" parameter): the card pool's names (campaign.BY_NAME, mods' cards included once the run content is
+# loaded), else the card database. The Lua checks the card's code (c:IsCode also matches its alternate artworks).
+_names = None
+
+
+def card_codes():
+    global _names
+    try:
+        import campaign
+
+        if campaign.BY_NAME:
+            return {name: int(c['id']) for name, c in campaign.BY_NAME.items() if isinstance(c, dict) and c.get('id')}
+    except Exception:
+        pass
+    if _names is None:
+        import json
+        from pathlib import Path
+
+        _names = {}
+        for name in ('era-cards', 'custom-cards'):
+            try:
+                for c in json.loads((Path(__file__).parent / f'data/{name}.json').read_text(encoding='utf8')):
+                    _names.setdefault(c['name'], int(c['id']))
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+    return _names
+
+
+def card_code(name):
+    code = card_codes().get(str(name or ''))
+    if not code:
+        raise ValueError(f'no card is named "{name}"')
+    return code
+
+
+FROM = {
+    'hand': ('your hand', 'LOCATION_HAND'),
+    'deck': ('your Deck', 'LOCATION_DECK'),
+    'hand_deck': ('your hand or Deck', 'LOCATION_HAND|LOCATION_DECK'),
+    'gy': ('your GY', 'LOCATION_GRAVE'),
+    'hand_gy': ('your hand or GY', 'LOCATION_HAND|LOCATION_GRAVE'),
+}
+FROM_FIELD = {
+    'hand': ('your hand', 'LOCATION_HAND'),
+    'field': ('your field', 'LOCATION_MZONE'),
+    'hand_field': ('your hand and/or field', 'LOCATION_HAND|LOCATION_MZONE'),
+}
+
+
 def _monster_name(m):
     # The monster parameter as shown in text: None for 'any', a quoted name for 'set:<name>', else the Type/Attribute.
     if not m or m == 'any':
@@ -101,6 +156,14 @@ CATALOGUE = {
         'banished': dict(text='When {side} card is banished', params={'side': 'side'}),
         'monster_effect': dict(text='When {side} monster effect resolves', params={'side': 'side'}),
         'always': dict(text='While you own this relic', params={}),
+        # Summon procedures (Blue-Eyes Radiance): the card gets a way to be Special Summoned. Costs are cost_* "if" blocks.
+        'summon_procedure': dict(
+            text='You can Special Summon 1 {card} from {from}', params={'card': 'card', 'from': 'from'}
+        ),
+        'summon_procedure_ignoring': dict(
+            text='You can Special Summon 1 {card} from {from}, ignoring its Summoning conditions',
+            params={'card': 'card', 'from': 'from'},
+        ),
         # Campaign moments (no Lua): mod_hooks.py applies their "do" to the run.
         'duel_won': dict(text='After you win a duel', params={}),
         'boss_won': dict(text='After you beat a boss', params={}),
@@ -158,6 +221,21 @@ CATALOGUE = {
         'chance': dict(text='{n}% of the time', params={'n': N(1, 100)}),
         'once_per_turn': dict(text='once per turn', params={}),
         'once_per_duel': dict(text='once per duel', params={}),
+        # Costs of a summon procedure, paid as the summon starts (in this order).
+        'cost_send': dict(
+            text='send {n} {card} from {from_field} to the GY',
+            params={'n': N(1, 5), 'card': 'card', 'from_field': 'from_field'},
+        ),
+        'cost_send_monster': dict(
+            text='send {n} {monster} monster{s} from {from_field} to the GY',
+            params={'n': N(1, 5), 'monster': 'monster', 'from_field': 'from_field'},
+        ),
+        'cost_tribute': dict(text='Tribute {n} {monster} monster{s}', params={'n': N(1, 5), 'monster': 'monster'}),
+        'cost_discard': dict(text='discard {n} card{s}', params={'n': N(1, 5)}),
+        'cost_banish_gy': dict(
+            text='banish {n} {monster} monster{s} from your GY', params={'n': N(1, 5), 'monster': 'monster'}
+        ),
+        'cost_lp': dict(text='pay {n} LP', params={'n': N(1, 100000)}),
     },
     'do': {
         'gain_lp': dict(text='gain {n} LP', params={'n': N(1, 100000)}),
@@ -223,6 +301,14 @@ CATALOGUE = {
         ),
         'destroy_opponent_spell_traps': dict(text='destroy all Spells and Traps your opponent controls', params={}),
         'damage_both': dict(text='inflict {n} damage to each player', params={'n': N(1, 100000)}),
+        # The summoned monster: of a summon procedure, or of a "When ... is Summoned" moment.
+        'it_unaffected': dict(
+            text="it is unaffected by other card effects until the end of your opponent's next turn", params={}
+        ),
+        'it_gain_atk': dict(text='it gains {n} ATK', params={'n': N(1, 10000)}),
+        'it_gain_def': dict(text='it gains {n} DEF', params={'n': N(1, 10000)}),
+        'it_pierce': dict(text='it inflicts piercing battle damage', params={}),
+        'it_indestructible_battle': dict(text='it cannot be destroyed by battle', params={}),
         # Continuous ("While you own this relic") only.
         'pierce': dict(
             text='{monster} monsters you control inflict piercing battle damage', params={'monster': 'monster'}
@@ -331,6 +417,19 @@ CAMPAIGN_WHENS = {
 CAMPAIGN_ACTIONS = {'gain_coins', 'lose_coins', 'heal_run', 'gain_coins_percent', 'lose_lp_run', 'reset_reroll'}
 # "if" blocks that limit how often an effect fires instead of testing the board.
 LIMITS = ('once_per_turn', 'once_per_duel', 'chance')
+PROCEDURES = {'summon_procedure', 'summon_procedure_ignoring'}
+COSTS = {'cost_send', 'cost_send_monster', 'cost_tribute', 'cost_discard', 'cost_banish_gy', 'cost_lp'}
+IT_ACTIONS = {'it_unaffected', 'it_gain_atk', 'it_gain_def', 'it_pierce', 'it_indestructible_battle'}
+# Moments with a summoned monster for the "it" blocks.
+SUMMON_WHENS = PROCEDURES | {
+    'summon',
+    'normal_summon',
+    'special_summon',
+    'tribute_summon',
+    'fusion_summon',
+    'ritual_summon',
+    'flipped',
+}
 # Safety cap on how many times one effect may fire in a single turn (see lua()).
 USES_PER_TURN = 20
 
@@ -363,6 +462,12 @@ def _check(block, part):
             raise ValueError(f'"{block["k"]}": whose must be you, opponent or each')
         elif kind == 'side' and block.get(key, 'you') not in ('you', 'opponent'):
             raise ValueError(f'"{block["k"]}": side must be you or opponent')
+        elif kind == 'card':
+            card_code(block.get(key))
+        elif kind == 'from' and block.get(key, 'hand') not in FROM:
+            raise ValueError(f'"{block["k"]}": from must be one of {", ".join(FROM)}')
+        elif kind == 'from_field' and block.get(key, 'hand_field') not in FROM_FIELD:
+            raise ValueError(f'"{block["k"]}": from_field must be one of {", ".join(FROM_FIELD)}')
         elif kind == 'monster':
             m = block.get(key, 'any')
             if str(m).startswith('set:'):
@@ -389,6 +494,11 @@ def _fill(text, block):
     out = text
     side = block.get('side', 'you')
     out = out.replace('{whose}', WHOSE_TEXT.get(block.get('whose', 'you'), 'your'))
+    out = out.replace('{card}', f'"{block.get("card", "")}"')
+    out = out.replace('{from}', FROM.get(block.get('from', 'hand'), FROM['hand'])[0])
+    out = out.replace(
+        '{from_field}', FROM_FIELD.get(block.get('from_field', 'hand_field'), FROM_FIELD['hand_field'])[0]
+    )
     out = out.replace('{side} draws', 'you draw' if side == 'you' else 'your opponent draws')
     out = out.replace('{side}', 'your' if side == 'you' else "your opponent's")
     m = _monster_name(block.get('monster', 'any'))
@@ -406,6 +516,9 @@ def text(effects):
     effects = normalize(effects)
     sentences = []
     for e in effects:
+        if e['when']['k'] in PROCEDURES:
+            sentences.append(_procedure_text(e))
+            continue
         when = _fill(CATALOGUE['when'][e['when']['k']]['text'], e['when'])
         limits = [b for b in e.get('if', []) if b['k'] in LIMITS]
         conds = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in e.get('if', []) if b not in limits]
@@ -425,6 +538,30 @@ def text(effects):
         extra = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in limits]
         sentences.append(sentence + (f" ({', '.join(extra)})" if extra else '') + '.')
     return ' '.join(sentences)
+
+
+def _procedure_text(e):
+    """'Once per turn: You can send 3 "Blue-Eyes White Dragon" from your hand and/or field to the GY; Special Summon 1
+    "Blue-Eyes Shining Dragon" from your hand or Deck, ignoring its Summoning conditions. It is unaffected ...'"""
+    ifs = e.get('if', [])
+    limit = next(
+        (
+            {'once_per_turn': 'Once per turn', 'once_per_duel': 'Once per duel'}[b['k']]
+            for b in ifs
+            if b['k'] in ('once_per_turn', 'once_per_duel')
+        ),
+        None,
+    )
+    conds = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in ifs if b['k'] not in LIMITS and b['k'] not in COSTS]
+    costs = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in ifs if b['k'] in COSTS]
+    summon = _fill(CATALOGUE['when'][e['when']['k']]['text'], e['when'])[len('You can ') :]
+    head = ', '.join(x for x in (limit, ('if ' if limit else 'If ') + ' and '.join(conds) if conds else None) if x)
+    body = 'You can ' + (' and '.join(costs) + '; ' + summon if costs else summon)
+    out = (head + ': ' if head else '') + body + '.'
+    for b in e.get('do', []):
+        act = _fill(CATALOGUE['do'][b['k']]['text'], b)
+        out += ' ' + (act[0].upper() + act[1:] if b['k'] in IT_ACTIONS else 'Then, ' + act) + '.'
+    return out
 
 
 # ---- Lua ------------------------------------------------------------------------------------------------------------
@@ -615,6 +752,25 @@ def _action(block, me, op):
         return f'local g=Duel.GetFieldGroup({op},LOCATION_SZONE,0) if #g>0 then Duel.Destroy(g,REASON_EFFECT) end'
     if k == 'damage_both':
         return f'Duel.Damage({me},{n},REASON_EFFECT,true) Duel.Damage({op},{n},REASON_EFFECT,true) Duel.RDComplete()'
+    if k in IT_ACTIONS:
+        # it: the summoned monsters (a group); it_reset: how long (a summon procedure registers before the card is on
+        # the field, so leaving the hand or Deck must not end it).
+        code, value, until = {
+            'it_unaffected': (
+                'EFFECT_IMMUNE_EFFECT',
+                'function(x,te) local o=te:GetOwner() return o~=x:GetOwner() and o:GetOriginalCode()>0 end',
+                True,
+            ),
+            'it_gain_atk': ('EFFECT_UPDATE_ATTACK', n, False),
+            'it_gain_def': ('EFFECT_UPDATE_DEFENSE', n, False),
+            'it_pierce': ('EFFECT_PIERCE', 1, False),
+            'it_indestructible_battle': ('EFFECT_INDESTRUCTABLE_BATTLE', 1, False),
+        }[k]
+        reset = 'it_reset|RESET_PHASE|PHASE_END|RESET_OPPO_TURN' if until else 'it_reset'
+        return (
+            f'for tc in it:Iter() do local x=Effect.CreateEffect(tc) x:SetType(EFFECT_TYPE_SINGLE) x:SetCode({code}) '
+            f'x:SetProperty(EFFECT_FLAG_CANNOT_DISABLE) x:SetValue({value}) x:SetReset({reset}) tc:RegisterEffect(x) end'
+        )
     raise ValueError(f'"{k}" only works in a "While you own this relic" or "After a duel" effect')
 
 
@@ -704,11 +860,27 @@ def check(effects):
         _check(e.get('when') or {}, 'when')
         for b in e.get('if', []):
             _check(b, 'if')
-        if not e.get('do'):
+        if not e.get('do') and e['when'].get('k') not in PROCEDURES:
             raise ValueError('each effect needs at least one action in "do"')
-        for b in e['do']:
+        for b in e.get('do', []):
             _check(b, 'do')
         k, acts = e['when']['k'], {b['k'] for b in e['do']}
+        ifs = {b['k'] for b in e.get('if', [])}
+        if ifs & COSTS and k not in PROCEDURES:
+            raise ValueError('costs ("send ... to the GY", "pay ... LP"...) only go with "You can Special Summon"')
+        if acts & IT_ACTIONS and k not in SUMMON_WHENS:
+            raise ValueError(
+                '"it" blocks need a moment with a summoned monster ("You can Special Summon", "When ... is Summoned")'
+            )
+        if k in PROCEDURES:
+            if 'chance' in ifs:
+                raise ValueError(
+                    '"You can Special Summon" cannot be random: give it "once per turn" or "once per duel"'
+                )
+            bad = acts & (CONTINUOUS_ONLY | CAMPAIGN_ACTIONS | set(PASSIVE_ACTIONS) | STAT_ACTIONS)
+            if bad:
+                raise ValueError(f'"{sorted(bad)[0]}" does not work after "You can Special Summon"')
+            continue
         if k == 'always':
             if acts - ALWAYS_ACTIONS:
                 raise ValueError(
@@ -806,9 +978,19 @@ def lua(effects, owner=0):
         if e['when']['k'] == 'always':
             out.extend(_always(b, conds, me, op) for b in e['do'] if b['k'] not in PASSIVE_ACTIONS)
             continue
+        if e['when']['k'] in PROCEDURES:
+            out.append(_procedure(e, me, op))
+            continue
         events, trigger = _event_lines(e['when'], me, op)
         cond = ' and '.join([trigger] + conds)
         acts = ' '.join(_action(b, me, op) for b in e['do'])
+        if any(b['k'] in IT_ACTIONS for b in e['do']):
+            p = me if e['when'].get('side', 'you') == 'you' else op
+            flt = _monster_filter(e['when'].get('monster'))
+            acts = (
+                f'local it=eg:Filter(function(c) return c:IsControler({p}) and c:IsFaceup() and c:IsLocation(LOCATION_MZONE) and {flt} end,nil) '
+                f'local it_reset=RESET_EVENT|RESETS_STANDARD {acts}'
+            )
         roll = f'if Duel.GetRandomNumber(1,100)>{chance} then return end ' if chance else ''
         # At most USES_PER_TURN times a turn: "When you draw: draw 1" or "When a card is sent to the GY: mill 1" would
         # otherwise feed itself until the duel runs out of memory.
@@ -827,6 +1009,106 @@ def lua(effects, owner=0):
         )
         out.append(f'do {body}{regs} end')
     return '\n'.join(out)
+
+
+# Each cost: (candidates filter on x, where, how it is paid). The summoned card c is never a cost.
+def _cost(b):
+    k, n = b['k'], b.get('n', 1)
+    flt = _monster_filter(b.get('monster')).replace('c:', 'x:')
+    if k in ('cost_send', 'cost_send_monster'):
+        what = f'x:IsCode({card_code(b["card"])})' if k == 'cost_send' else f'x:IsMonster() and {flt}'
+        return (
+            f'{what} and (x:IsLocation(LOCATION_HAND) or x:IsFaceup()) and x:IsAbleToGraveAsCost()',
+            FROM_FIELD[b.get('from_field', 'hand_field')][1],
+            'Duel.SendtoGrave(g,REASON_COST)',
+            'HINTMSG_TOGRAVE',
+            n,
+        )
+    if k == 'cost_tribute':
+        return f'{flt} and x:IsReleasable()', 'LOCATION_MZONE', 'Duel.Release(g,REASON_COST)', 'HINTMSG_RELEASE', n
+    if k == 'cost_discard':
+        return (
+            'x:IsDiscardable(REASON_COST)',
+            'LOCATION_HAND',
+            'Duel.SendtoGrave(g,REASON_COST|REASON_DISCARD)',
+            'HINTMSG_DISCARD',
+            n,
+        )
+    if k == 'cost_banish_gy':
+        return (
+            f'x:IsMonster() and {flt} and x:IsAbleToRemoveAsCost()',
+            'LOCATION_GRAVE',
+            'Duel.Remove(g,POS_FACEUP,REASON_COST)',
+            'HINTMSG_REMOVE',
+            n,
+        )
+    raise ValueError(k)
+
+
+def _procedure(e, me, op):
+    """A summon procedure (EFFECT_SPSUMMON_PROC) on each copy of the card, as approved_relic_effects.summon_proc does
+    for Blue-Eyes Radiance: offered from the hand or Deck like any Special Summon, its costs chosen in the target and paid
+    in the operation. With no free Monster Zone, a cost that can take a monster from the field takes one there first."""
+    w, ifs = e['when'], e.get('if', [])
+    code, where = card_code(w['card']), FROM[w.get('from', 'hand')][1]
+    ignoring = w['k'] == 'summon_procedure_ignoring'
+    conds = [c for c in (_condition(b, me, op) for b in ifs if b['k'] not in COSTS) if c]
+    costs = [_cost(b) for b in ifs if b['k'] in COSTS and b['k'] != 'cost_lp']
+    lp = sum(b['n'] for b in ifs if b['k'] == 'cost_lp')
+    lines = [f'local function f{i}(x,c) return x~=c and {flt} end' for i, (flt, *_) in enumerate(costs)]
+    enough = ' and '.join(
+        [f'D.IsExistingMatchingCard(f{i},tp,{loc},0,{n},nil,c)' for i, (_, loc, _, _, n) in enumerate(costs)]
+        + ([f'D.CheckLPCost(tp,{lp})'] if lp else [])
+        + ['true']
+    )
+    # A free Monster Zone, or a cost that can free one (a monster of ours on the field it takes).
+    frees = (
+        ' or '.join(
+            f'D.IsExistingMatchingCard(function(x) return f{i}(x,c) and x:IsLocation(LOCATION_MZONE) end,tp,LOCATION_MZONE,0,1,nil)'
+            for i, (_, loc, *_x) in enumerate(costs)
+            if 'MZONE' in loc
+        )
+        or 'false'
+    )
+    pick = []
+    for i, (_, loc, _, hint, n) in enumerate(costs):
+        field = 'MZONE' in loc
+        pick.append(
+            f'do local g=D.GetMatchingGroup(function(x) return f{i}(x,c) and not taken:IsContains(x) end,tp,{loc},0,nil) local s=Group.CreateGroup() '
+            + (
+                f'if zone<=0 then local f=g:Filter(Card.IsLocation,nil,LOCATION_MZONE) if #f>0 then D.Hint(HINT_SELECTMSG,tp,{hint}) local one=f:Select(tp,1,1,true,nil) '
+                f'if not one or #one==0 then return false end s:Merge(one) zone=1 end end '
+                if field
+                else ''
+            )
+            + f'if #s<{n} then D.Hint(HINT_SELECTMSG,tp,{hint}) local rest=g:Filter(function(x) return not s:IsContains(x) end,nil):Select(tp,{n}-#s,{n}-#s,true,nil) '
+            f'if not rest or #rest==0 then return false end s:Merge(rest) end if #s~={n} then return false end '
+            f's:KeepAlive() parts[{i + 1}]=s taken:Merge(s) end'
+        )
+    pay = ' '.join(
+        f'do local g=parts[{i + 1}] if g then {how} g:DeleteGroup() end end'
+        for i, (_, _, how, _, _) in enumerate(costs)
+    )
+    after = ' '.join(_action(b, me, op) for b in e.get('do', []))
+    can = 'true' if ignoring else 'c:IsCanBeSpecialSummoned(e,0,tp,false,false)'
+    cond = ' and '.join(conds) or 'true'
+    return (
+        f'do local D=(_G and _G.Duel) or Duel local used,last_turn,parts=false,-1,{{}} {" ".join(lines)} '
+        f'local given={{}} local function give() for c in D.GetMatchingGroup(function(c) return c:GetOriginalCode()=={code} or c:IsCode({code}) end,{me},'
+        f'LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE|LOCATION_REMOVED,0,nil):Iter() do if not given[c] then given[c]=true '
+        f'local e=Effect.CreateEffect(c) e:SetDescription(1104) e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_SPSUMMON_PROC) '
+        f'e:SetProperty(EFFECT_FLAG_UNCOPYABLE) e:SetRange({where}) '
+        f'e:SetCondition(function(e,c) if c==nil then return true end local tp=c:GetControler() if tp~={me} then return false end '
+        f'return {cond} and {can} and {enough} and (D.GetLocationCount(tp,LOCATION_MZONE)>0 or {frees}) end) '
+        f'e:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk,c) parts={{}} local taken=Group.CreateGroup() local zone=D.GetLocationCount(tp,LOCATION_MZONE) '
+        f'{" ".join(pick)} taken:KeepAlive() e:SetLabelObject(taken) return true end) '
+        f'e:SetOperation(function(e,tp,eg,ep,ev,re,r,rp,c) local taken=e:GetLabelObject() if taken then taken:DeleteGroup() e:SetLabelObject(nil) end '
+        f'used=true last_turn=Duel.GetTurnCount() --[[relic-hint]] {f"Duel.PayLPCost(tp,{lp}) " if lp else ""}{pay} parts={{}} '
+        f'local it=Group.FromCards(c) local it_reset=RESET_EVENT|(RESETS_STANDARD&~RESET_TOFIELD) {after} end) '
+        f'c:RegisterEffect(e) end end end give() '
+        f'local again=Effect.GlobalEffect() again:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) again:SetCode(EVENT_PHASE_START|PHASE_DRAW) '
+        f'again:SetOperation(function() give() end) Duel.RegisterEffect(again,{me}) end'
+    )
 
 
 def passives(effects):

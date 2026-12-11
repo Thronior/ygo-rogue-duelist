@@ -1,6 +1,6 @@
 // 50K player survey (user, 2026-12-09: "add a 50k player survey ... make it the same as the 10k one but with an
 // updated list for everything ... collect the replies separately, not in the same replies file as the old survey").
-// The 10K survey's form (closed 2026-11-27; survey.js now only shows its results) with its own ID, storage keys and
+// The 10K survey's form (closed 2026-11-27; its results were removed on 2026-12-11) with its own ID, storage keys and
 // Worker route: answers go to POST /v1/survey-50k, which keeps them in their own Durable Object ("survey-50k", next to
 // the 10K "survey-v1"), exported on their own by tools/export_survey.mjs --survey 50k.
 // It opens once on the main menu, after the new version's patch notes, and stays in the bell's patch notes window until

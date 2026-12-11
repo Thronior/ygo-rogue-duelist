@@ -42,6 +42,11 @@ def restartable(r):
 def dispatch(raw):
  global run,tag_session
  req=json.loads(raw);action=req['action'];value=req.get('value');result=None
+ # A trusted mod's own commands (mod_hooks.command): 'mod:<mod id>:<name>', with a save file of its own.
+ if action.startswith('mod:'):
+  import mod_hooks
+  r=mod_hooks.command(action[4:],value)
+  return partial(r['result'],persist=r['saved'])
  if action in ('relic-pick','relic-pick-reroll','card-pick','name-change','weight-pick'):
   import choice_relics
   {'relic-pick':lambda:choice_relics.choose_relic(run,str(value)),'relic-pick-reroll':lambda:choice_relics.reroll_relic(run),
