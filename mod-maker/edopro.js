@@ -63,14 +63,15 @@ export function edoproCard(e){
 const PICS=id=>`https://pics.projectignis.org:2096/pics/${id}.jpg`;
 const SCRIPT_DIRS=['official','pre-errata','unofficial','pre-release','goat'];
 const SCRIPT=(dir,id)=>`https://raw.githubusercontent.com/ProjectIgnis/CardScripts/master/${dir}/c${id}.lua`;
-async function fetchPicture(id){
+// as: the mod card it is for (a real card imported under an ID of the mod's own).
+async function fetchPicture(id,as=id){
  const r=await fetch(PICS(id));if(!r.ok)throw Error(`picture ${id}: ${r.status}`);
  const img=await createImageBitmap(await r.blob()),canvas=document.createElement('canvas');canvas.width=288;canvas.height=420;
  const g=canvas.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(img,0,0,288,420);img.close?.();
  const blob=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',0.9));
  // Not "made": the Maker keeps it instead of drawing the card (card-studio.js storeCardImage).
  // addAsset also forgets the preview of the picture drawn before.
- await addAsset(`cards/art/${id}.jpg`,blob);project.assets[`cards/art/${id}.jpg`].fetched=true;removeAsset(`cards/art/${id}.png`);
+ await addAsset(`cards/art/${as}.jpg`,blob);project.assets[`cards/art/${as}.jpg`].fetched=true;removeAsset(`cards/art/${as}.png`);
 }
 // A card's real picture (a card typed in by hand with a real ID, or one whose picture could not be fetched before).
 export const fetchCardPicture=id=>fetchPicture(id);
@@ -408,6 +409,10 @@ export async function importCustomCards(files){
  // new one, so the card keeps its effect and its Lua can be edited in the card's Lua box. Scripts start with GetID().
  for(const [old,id] of moved){const path=`cards/scripts/c${id}.lua`;if(project.text[path]||!isRealCard(old))continue;
   const official=await officialScript(old);if(official){project.text[path]=official;scripts++}}
+ // Its real picture too, unless the import brought one (user, Dec 12: imported cards get their pictures by themselves;
+ // cards that kept a real ID get theirs from card-studio.js fetchRealPictures).
+ const art=id=>project.assets[`cards/art/${id}.jpg`]||project.assets[`cards/art/${id}.png`];
+ await Promise.all([...moved].filter(([old,id])=>isRealCard(old)&&!art(id)).map(([old,id])=>fetchPicture(old,id).then(()=>pics++,()=>{})));
  await storeAllCardImages();saveSoon();
  return {added,replaced,pics,scripts,moved:moved.size,problems,jsonFiles:[...all.keys()].filter(k=>/\.json$/i.test(k)).length};
 }
@@ -417,7 +422,7 @@ async function openImportCustom(rerender,changed){
  changed();rerender();
  if(!r.added&&!r.replaced){toast(r.jsonFiles?`No cards found in the JSON${r.problems.length?': '+r.problems.slice(0,3).join('; '):''}.`:'Pick a JSON list of cards (with their pictures and c<ID>.lua scripts, or a ZIP of them).',{level:'error',seconds:10});return}
  toast([`Imported ${r.added} card${r.added===1?'':'s'}${r.replaced?` and updated ${r.replaced}`:''}.`,
-  r.pics?`${r.pics} picture${r.pics===1?'':'s'}.`:'No pictures (the Maker drew the cards).',r.scripts?`${r.scripts} script${r.scripts===1?'':'s'}.`:'',
+  r.pics?`${r.pics} picture${r.pics===1?'':'s'}.`:'No pictures in it: real cards get theirs from EDOPro, the Maker draws the rest.',r.scripts?`${r.scripts} script${r.scripts===1?'':'s'}.`:'',
   r.moved?`${r.moved} had a game card's ID and got a new one.`:'',
   r.problems.length?`Left out ${r.problems.length}: ${r.problems.slice(0,3).join('; ')}${r.problems.length>3?'…':''}.`:''].filter(Boolean).join(' '),
   {level:r.problems.length?'warning':'ok',seconds:r.problems.length?12:6});
