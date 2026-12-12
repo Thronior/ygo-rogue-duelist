@@ -78,17 +78,14 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
   "Get the release ZIP…" exports the ZIP to attach to a release tagged `v<version>`; with an update-file address,
   "Write the update file…" exports the ZIP and its update file with the sha256.
 
-### Sharing mods: the Mod catalogue
+### Sharing mods: GitHub links
 
-The Mod Manager's **Mod catalogue…** window installs mods from links, with no server of the game's own:
+Players can install a mod from a GitHub link instead of a `.zip` file: the Mods window has a link field under its
+buttons ("Or paste a mod's GitHub link"), with no server of the game's own.
 
-- **From the game:** the list in `docs/modding/catalogue.json` of the game's GitHub repository
-  (`{"format": 1, "mods": [{"id", "name", "author", "description", "url", "tags": [...]}]}`; `url` is the
-  mod's GitHub repository or a `.zip` on GitHub). The game reads it at most once a day; a mod is added by adding a
-  row there, and players see it after the next game release. `id` lets the window show "Installed v1.2.0".
-- **Install from a link:** a player pastes a mod's link: its GitHub repository (the game takes the `.zip` attached
-  to the latest release, checked against GitHub's SHA-256) or a `.zip` file on GitHub. **Keep link** saves it under
-  **My links** on that device, to install or update it again later.
+- **A repository** (`https://github.com/<owner>/<repo>`): the game takes the `.zip` attached to its latest release,
+  checked against GitHub's SHA-256.
+- **A `.zip` file on GitHub**: a release download or a `.zip` in a repository.
 - Only GitHub works: Google Drive, Dropbox, MEGA and other sites block downloads from other pages (and the game only
   reaches GitHub, through `gh-proxy.org` where needed), so their links are refused with that reason.
 - Every download opens the normal install window ("This mod contains code" and the save choice included). Publishing
@@ -1638,7 +1635,7 @@ at a time: its pictures, sounds and other non-text files go straight to the devi
 screen shows them, so a large mod starts as fast as a small one and does not fill the phone's memory. ZIP64 archives
 (what ZIP tools write past 65,535 files or 4 GB) are read too. Tips for large mods:
 
-- Install them from the Mods window ("Install a mod…") or the Mod catalogue; the Android mods folder only takes ZIPs
+- Install them from the Mods window ("Install a mod…" or a GitHub link); the Android mods folder only takes ZIPs
   up to 64 MB.
 - Card pictures go in `assets/cards/<id>.jpg` (or `cards/art/<id>.jpg`), JPG or WebP, about 30-60 KB each.
 - Keep text in a few large files (cards/cards.json, i18n/*.json) rather than thousands of small ones; text is read
