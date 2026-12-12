@@ -12,6 +12,7 @@ import {tokenText} from './tokens.js';
 import {cpuSection} from './cpu-hints-editor.js';
 import {chainAskBox} from './chain-ask.js';
 import {groupRows,folderOf,folderField,syncFolders} from './folders.js';
+import {allArchetypes} from './archetypes.js';
 import {edoproButtons,fetchCardPicture,isRealCard,edoproPictureURL,officialScript,editableBlockScript} from './edopro.js';
 
 let selected=null;               // {kind: 'add', index} or {kind: 'change', id}
@@ -273,8 +274,12 @@ function cardList(data,rerender){
 // (card.ritual_for). A Ritual Monster's "Ritual Spell" panel shows and edits the same ritual_for of the mod's Ritual
 // Spells, so both sides always agree (user: "settings and selections inside the modmaker should be synched with each
 // other"). The game builds both (mod_hooks.build_block_cards) and writes the card text.
-export const MATERIAL_KINDS=[['code','A specific card'],['race','Any monster of a Type'],['attr','Any monster of an Attribute'],
- ['normal','Any Normal Monster'],['low','Any Level 4 or lower monster'],['high','Any Level 5 or higher monster']];
+// itch.io, Dec 11: "Elemental HERO Nova Master" ("1 'Elemental HERO' monster + 1 FIRE monster") and the Neos Fusions
+// ("Elemental HERO Neos (or 1 Fusion Monster that mentions it) + 1 Effect Monster") could not be made: archetypes
+// ({k:'arch', v:'Elemental HERO'}), any Effect Monster and "a card, or a Fusion Monster that mentions it" ({k:'mentions', v:id}).
+export const MATERIAL_KINDS=[['code','A specific card'],['mentions','A card, or a Fusion Monster that mentions it'],
+ ['arch','Any monster of an archetype'],['race','Any monster of a Type'],['attr','Any monster of an Attribute'],
+ ['effect','Any Effect Monster'],['normal','Any Normal Monster'],['low','Any Level 4 or lower monster'],['high','Any Level 5 or higher monster']];
 const isFusion=c=>/Fusion/.test(c?.type||'');
 const isRitualMonster=c=>/Ritual/.test(c?.type||'')&&c?.type!=='Spell Card';
 const isRitualSpell=c=>c?.type==='Spell Card'&&c?.race==='Ritual';
@@ -287,7 +292,8 @@ function cardIndex(){
 // "Blue-Eyes White Dragon" + 1 Dragon monster, as the game writes it (randomizer._materials_text).
 export function materialsText(materials,index=cardIndex()){
  const one=m=>m.k==='code'?`"${index.get(Number(m.v))?.name||m.v}"`:m.k==='race'?`1 ${m.v} monster`:m.k==='attr'?`1 ${m.v} monster`:
-  m.k==='normal'?'1 Normal Monster':m.k==='low'?'1 Level 4 or lower monster':m.k==='high'?'1 Level 5 or higher monster':'';
+  m.k==='mentions'?`"${index.get(Number(m.v))?.name||m.v}" (or 1 Fusion Monster that mentions it)`:m.k==='arch'?(m.v?`1 "${m.v}" monster`:''):
+  m.k==='effect'?'1 Effect Monster':m.k==='normal'?'1 Normal Monster':m.k==='low'?'1 Level 4 or lower monster':m.k==='high'?'1 Level 5 or higher monster':'';
  const texts=(materials||[]).map(one).filter(Boolean),counts=new Map();for(const t of texts)counts.set(t,(counts.get(t)||0)+1);
  const out=[];
  for(const t of texts){
@@ -299,6 +305,7 @@ export function materialsText(materials,index=cardIndex()){
 }
 // The line the game puts first on the card (mod_hooks.summon_text).
 export function summonText(card,index=cardIndex()){
+ if(isRealCard(card.id)&&!card.effects?.length)return '';  // its official script and text (officialSummonBox)
  if(isFusion(card)&&card.materials?.length)return materialsText(card.materials,index);
  if(isRitualSpell(card)&&card.ritual_for){const m=index.get(Number(card.ritual_for));
   return `This card is used to Ritual Summon "${m?.name||card.ritual_for}". You must also Tribute monsters from your hand or field whose total Levels equal ${m?.level||'its Level'} or more.`}
@@ -362,18 +369,42 @@ export function followCardName(id,oldName,newName){
 }
 const cardIndexHasName=(name,except)=>[...cardIndex().values()].some(c=>c.id!==except&&c.name===name);
 
+// An imported real card (EDOPro's ID) with no effect blocks runs its official script, which already summons it the
+// official way (mod-merge.js builtFromBlocks): the box says so instead of asking for materials (itch.io, Dec 11: imported
+// Elemental HERO Fusions "need manual fixing").
+function officialSummonBox(card,rerender,title,says){
+ const stale=isFusion(card)&&card.materials?.length||isRitualSpell(card)&&card.ritual_for;
+ const first=String(card.desc||'').split('\n')[0].trim(),own=!!project.text[scriptPath(card.id)];
+ return el('section',{class:'panel summon-box'},el('h4',{class:'section'},icon('card'),el('span',{text:title})),
+  el('p',{class:'hint',text:says}),
+  isFusion(card)&&first?el('p',{class:'hint',text:'On the card: '+first}):null,
+  stale?el('p',{class:'warn-text',text:'The choices made here before are not used: its official script has its own.'}):null,
+  own?el('p',{class:'hint',text:'It runs the Lua script in the Effect box below: change them there.'}):null,
+  el('div',{class:'row wrap'},
+   own?null:el('button',{type:'button',title:'Load the card\'s official EDOPro script into the Lua editor',onclick:()=>editOfficial(card,rerender)},icon('code'),el('span',{text:'Change them in its Lua…'})),
+   stale?el('button',{type:'button',onclick:()=>{delete card.materials;delete card.ritual_for;changed();rerender()}},icon('trash'),el('span',{text:'Clear the old choices'})):null));
+}
 function summonBox(card,rerender){
  const index=cardIndex(),all=[...index.values()];
  const monsters=all.filter(c=>c.type&&!/Spell|Trap|Token/.test(c.type));
+ const official=isRealCard(card.id)&&!card.effects?.length;
+ if(official&&isFusion(card))return officialSummonBox(card,rerender,'Fusion Materials','Its official EDOPro script gives it the Fusion Materials its text names: "Polymerization" and other Fusion Spells use them.');
+ if(official&&isRitualSpell(card))return officialSummonBox(card,rerender,'Ritual Summons','Its official EDOPro script Ritual Summons the monster its text names.');
  if(isFusion(card)){
   const mats=card.materials||[];
   const set=list=>{if(list.length)card.materials=list;else delete card.materials;changed();rerender()};
   const rows=mats.map((m,i)=>{
    const update=next=>{const list=[...mats];list[i]=next;set(list)};
    const kind=el('select',{'aria-label':'Material'},...MATERIAL_KINDS.map(([k,label])=>el('option',{value:k,text:label,selected:m.k===k})));
-   kind.onchange=()=>update(kind.value==='race'?{k:'race',v:'Dragon'}:kind.value==='attr'?{k:'attr',v:'DARK'}:{k:kind.value});
+   kind.onchange=()=>update(kind.value==='race'?{k:'race',v:'Dragon'}:kind.value==='attr'?{k:'attr',v:'DARK'}:kind.value==='arch'?{k:'arch',v:''}:{k:kind.value});
    let value=null;
-   if(m.k==='code')value=cardNameInput(index.get(Number(m.v))?.name,monsters,id=>update(id?{k:'code',v:id}:{k:'code'}),'Card name');
+   if(m.k==='code'||m.k==='mentions')value=cardNameInput(index.get(Number(m.v))?.name,monsters,id=>update(id?{k:m.k,v:id}:{k:m.k}),'Card name');
+   else if(m.k==='arch'){
+    const listId='arch-'+Math.random().toString(36).slice(2);
+    const input=el('input',{type:'text',list:listId,placeholder:'Archetype, like Elemental HERO','aria-label':'Archetype',value:m.v||''});
+    input.onchange=()=>update({k:'arch',v:input.value.trim()});
+    value=el('span',{class:'card-name-input'},input,el('datalist',{id:listId},...[...new Set(allArchetypes().map(([,name])=>name))].map(n=>el('option',{value:n}))));
+   }
    else if(m.k==='race'||m.k==='attr'){
     const options=m.k==='race'?RACES:ATTRIBUTES.filter(a=>a!=='DIVINE');
     value=el('select',{'aria-label':m.k==='race'?'Type':'Attribute'},...options.map(o=>el('option',{value:o,text:o,selected:m.v===o})));
@@ -382,14 +413,14 @@ function summonBox(card,rerender){
    return el('div',{class:'summon-row'},el('b',{class:'summon-n',text:`${i+1}`}),kind,value,
     el('button',{type:'button',class:'icon-button',title:'Remove this material','aria-label':'Remove this material',onclick:()=>set(mats.filter((_,j)=>j!==i))},icon('trash')));
   });
-  const missing=mats.filter(m=>m.k==='code'&&!index.has(Number(m.v))).length;
+  const missing=mats.filter(m=>(m.k==='code'||m.k==='mentions')&&!index.has(Number(m.v))||m.k==='arch'&&!String(m.v||'').trim()).length;
   return el('section',{class:'panel summon-box'},el('h4',{class:'section'},icon('card'),el('span',{text:'Fusion Materials'})),
    el('p',{class:'hint',text:'The monsters a Fusion Summon of this card uses ("Polymerization" or any other Fusion Spell).'}),
    ...rows,
    el('div',{class:'row'},el('button',{type:'button',onclick:()=>set([...mats,{k:'code'}])},icon('plus'),el('span',{text:'Add a material'}))),
    mats.length===1?el('p',{class:'warn-text',text:'A Fusion Monster needs at least 2 materials.'}):null,
    !mats.length?el('p',{class:'warn-text',text:'Without materials it cannot be Fusion Summoned.'}):null,
-   missing?el('p',{class:'error',text:'Type a card name from the list for each "A specific card".'}):null,
+   missing?el('p',{class:'error',text:'Type a card name from the list for each card material, and an archetype for each archetype material.'}):null,
    mats.length>=2&&!missing?el('p',{class:'hint',text:'On the card: '+materialsText(mats,index)}):null);
  }
  if(isRitualSpell(card)){
@@ -414,7 +445,8 @@ function summonBox(card,rerender){
   };
   return el('section',{class:'panel summon-box'},el('h4',{class:'section'},icon('card'),el('span',{text:'Ritual Spell'})),
    el('p',{class:'hint',text:'The Ritual Spell that Ritual Summons this card.'}),
-   mine.length?el('div',{class:'row'},...mine.map(s=>el('button',{type:'button',class:'chip',title:'Open this Spell',onclick:()=>open(s)},icon('open'),el('span',{text:s.name||'New card'})))):el('p',{class:'warn-text',text:'No Ritual Spell summons it yet.'}),
+   official?el('p',{class:'hint',text:'Its official EDOPro script lets the Ritual Spell its text names summon it. Your own Ritual Spells can summon it too.'}):null,
+   mine.length?el('div',{class:'row'},...mine.map(s=>el('button',{type:'button',class:'chip',title:'Open this Spell',onclick:()=>open(s)},icon('open'),el('span',{text:s.name||'New card'})))):official?null:el('p',{class:'warn-text',text:'No Ritual Spell summons it yet.'}),
    el('div',{class:'row'},el('button',{type:'button',onclick:make},icon('plus'),el('span',{text:'Make a Ritual Spell for it'})),spells.length>mine.length?use:null),
    mine.length?el('p',{class:'hint',text:'To stop a Spell summoning it, open the Spell and pick another monster.'}):null);
  }

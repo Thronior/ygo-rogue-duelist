@@ -21,7 +21,7 @@ import {game,CARD_TYPES,nextCardId} from './schemas.js';
 import {writeZip,readZip} from './lib/mod-zip.js';
 import {addAsset,removeAsset} from './assets.js';
 import {writeCdb} from './cdb-writer.js';
-import {cardSetcodes,ownArchetypes} from './archetypes.js';
+import {cardSetcodes,ownArchetypes,archetypeCode} from './archetypes.js';
 import {storeAllCardImages,splitAlwaysOn,effectText,cardText} from './card-studio.js';
 
 // EDOPro numbers (the game's mod-merge.js and randomizer.py use the same).
@@ -241,9 +241,10 @@ function bandActs(e){
 }
 // The script the game writes for a card made from blocks (mod_hooks.build_block_cards, randomizer._deal_script).
 // Cards the game builds from blocks (mod-merge.js blockCards): effect blocks, Fusion Materials, a Ritual Spell's monster,
-// and Ritual Monsters (only properly Ritual Summoned ones can come back from the GY, as on real cards).
-export const builtFromBlocks=c=>c.type!=='Token'&&(!!c.effects?.length||/Fusion/.test(c.type||'')&&!!c.materials?.length
- ||c.type==='Spell Card'&&c.race==='Ritual'&&!!c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card');
+// and Ritual Monsters (only properly Ritual Summoned ones can come back from the GY, as on real cards). A real card with
+// no effect blocks keeps its official script, which already summons it (itch.io, Dec 11).
+export const builtFromBlocks=c=>c.type!=='Token'&&(!!c.effects?.length||!isRealCard(c.id)&&(/Fusion/.test(c.type||'')&&!!c.materials?.length
+ ||c.type==='Spell Card'&&c.race==='Ritual'&&!!c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card'));
 // The frame the game gives a built card (mod_hooks.card_frame): a Fusion with materials gets its Fusion procedure.
 // A Ritual Spell's Tribute total is its monster's Level (the mod's card or the game's).
 const ritualLevel=id=>{const m=(file('cards/cards.json').add||[]).find(c=>Number(c.id)===Number(id));if(m)return Number(m.level)||0;
@@ -290,7 +291,9 @@ function blockRand(card){
    if(Array.isArray(p.attrs)){p.attr=p.attrs.reduce((n,x)=>n+(ATTRIBUTES[x]||0),0);delete p.attrs}
   }
   return ne})};
- if(card.materials?.length&&rand.frame==='fusion')rand.mats=card.materials.map(({text,...m})=>m.k==='race'?{k:'race',v:RACES[m.v]??m.v}:m.k==='attr'?{k:'attr',v:ATTRIBUTES[m.v]??m.v}:m.k==='code'?{k:'code',v:Number(m.v)}:m).filter(m=>m.k!=='code'||m.v);
+ // Materials as the game's Lua reads them (mod_hooks.summon_spec): engine numbers, an archetype's set code.
+ if(card.materials?.length&&rand.frame==='fusion')rand.mats=card.materials.map(({text,set,...m})=>m.k==='race'?{k:'race',v:RACES[m.v]??m.v}:m.k==='attr'?{k:'attr',v:ATTRIBUTES[m.v]??m.v}:
+  m.k==='code'||m.k==='mentions'?{k:m.k,v:Number(m.v)}:m.k==='arch'?{k:'arch',v:String(m.v||'').trim()?archetypeCode(m.v):0}:m).filter(m=>!['code','mentions','arch'].includes(m.k)||m.v);
  if(card.type==='Spell Card'&&card.ritual_for){rand.ritual_for=Number(card.ritual_for);rand.ritual_level=ritualLevel(card.ritual_for)}
  if(card.monster_kind==='union'&&card.union)rand.kind='union',rand.union={race:RACES[card.union.race],n:card.union.n};
  return rand;

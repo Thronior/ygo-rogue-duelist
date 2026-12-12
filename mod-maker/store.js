@@ -159,15 +159,18 @@ export function check(game){
   if(!project.assets[`cards/art-source/${c.id}.png`]&&!project.assets[`cards/art-source/${c.id}.jpg`]&&!files.has(`cards/art/${c.id}.jpg`)&&!files.has(`cards/art/${c.id}.png`))note(`Card ${c.id} (${c.name||'?'}) has no art yet: its art box is empty.`);
   // Fusion Materials and Ritual Spells (card-studio.js summonBox, mod_hooks.summon_spec).
   const known=id=>gameIds.has(Number(id))||(cards.add||[]).some(x=>Number(x.id)===Number(id));
-  if(/Fusion/.test(c.type||'')){const m=c.materials||[];
+  // An imported real card (EDOPro's ID) with no effect blocks summons itself with its official script (mod-merge.js builtFromBlocks).
+  const official=Number(c.id)>0&&Number(c.id)<191000000&&!c.effects?.length;
+  if(/Fusion/.test(c.type||'')&&!official){const m=c.materials||[];
    if(!m.length)warn(`Card ${c.id} (${c.name||'?'}): a Fusion Monster without Fusion Materials cannot be Fusion Summoned.`);
    else if(m.length<2)err(`Card ${c.id} (${c.name||'?'}): a Fusion Monster needs at least 2 Fusion Materials.`);
-   for(const x of m)if(x.k==='code'&&!known(x.v))err(`Card ${c.id} (${c.name||'?'}): its Fusion Material ${x.v??'(no card picked)'} is not a card.`)}
-  if(c.type==='Spell Card'&&c.race==='Ritual'){const target=(cards.add||[]).find(x=>Number(x.id)===Number(c.ritual_for))||game.cards.find(r=>Number(r[0])===Number(c.ritual_for));
+   for(const x of m)if((x.k==='code'||x.k==='mentions')&&!known(x.v))err(`Card ${c.id} (${c.name||'?'}): its Fusion Material ${x.v??'(no card picked)'} is not a card.`);
+   else if(x.k==='arch'&&!String(x.v||'').trim())err(`Card ${c.id} (${c.name||'?'}): one of its Fusion Materials needs an archetype.`)}
+  if(c.type==='Spell Card'&&c.race==='Ritual'&&!official){const target=(cards.add||[]).find(x=>Number(x.id)===Number(c.ritual_for))||game.cards.find(r=>Number(r[0])===Number(c.ritual_for));
    const type=target?.type??target?.[2];
    if(!c.ritual_for)warn(`Card ${c.id} (${c.name||'?'}): pick the Ritual Monster this Ritual Spell summons.`);
    else if(!target||!/Ritual/.test(type||''))err(`Card ${c.id} (${c.name||'?'}): it Ritual Summons ${c.ritual_for}, which is not a Ritual Monster.`)}
-  if(/Ritual/.test(c.type||'')&&c.type!=='Spell Card'&&!(cards.add||[]).some(x=>Number(x.ritual_for)===Number(c.id)))note(`Card ${c.id} (${c.name||'?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
+  if(/Ritual/.test(c.type||'')&&c.type!=='Spell Card'&&!official&&!(cards.add||[]).some(x=>Number(x.ritual_for)===Number(c.id)))note(`Card ${c.id} (${c.name||'?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
   const summonOnly=/Fusion/.test(c.type||'')&&c.materials?.length||c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card';
   if(Array.isArray(c.archetypes)&&c.archetypes.length>4)err(`Card ${c.id} (${c.name||'?'}): a card can be in at most 4 archetypes.`);
   // Archetypes by name too (archetypes.js): past 4, the last ones are left out.
