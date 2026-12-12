@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.10",
+   "date": "2026-12-12",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.59: New Run works again and the main menu answers clicks again."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.59: Neuer Lauf funktioniert wieder und das Hauptmenü reagiert wieder auf Klicks."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.59: Nueva partida vuelve a funcionar y el menú principal responde de nuevo a los clics."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.59 : Nouvelle partie fonctionne à nouveau et le menu principal répond de nouveau aux clics."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.59: Nuova run funziona di nuovo e il menu principale risponde di nuovo ai clic."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.59 に更新：ニューランが再び使え、メインメニューがクリックに反応するようになりました。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.59로 업데이트: 새 런이 다시 되고 메인 메뉴가 다시 클릭에 반응합니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.59: Nova run funciona de novo e o menu principal volta a responder aos cliques."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.59：新的一局恢复正常，主菜单也重新响应点击。"
+    ]
+   }
+  },
+  {
    "version": "1.9",
    "date": "2026-12-12",
    "notes": {
