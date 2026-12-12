@@ -2709,7 +2709,10 @@ async function playBoardCue(cue,{field,playerAction,quick,owner,motion}){
  }
  if(cue.kind==='move'||cue.kind==='draw'){
   // A card dropped on the field by hand-drag.js lands where it was dropped: no flight from the hand (user, 2026-11-23).
-  const landed=cue.kind==='move'?handDrag.landing(cue):null,source=landed?.el||cueAnchor(cue.from),target=cueAnchor(cue.to),duration=cue.kind==='draw'?35:quick?100:260;let hold=0;
+  // Dec 12 hand audit: a card leaving a hand flew from the middle of the row and stayed in it until it landed, so it showed
+  // twice. On a board drawn before this step it now flies from its own slot, which is hidden while it flies (patchHand
+  // removes it when it lands).
+  const landed=cue.kind==='move'?handDrag.landing(cue):null,handCard=cue.kind==='move'&&!landed&&handsDrawnFrom!==snapshot&&cue.from?.location===L.HAND?handChild(cue.from,cue.code):null,source=landed?.el||handCard||cueAnchor(cue.from),target=cueAnchor(cue.to),duration=cue.kind==='draw'?35:quick?100:260;let hold=0;
   if(landed?.same){showMovedCard(cue);landed.done()}
   // Only a destruction or Tribute gets a caption, where it was readable (CPU moves), fading instead of popping. A plain
   // move or draw has none: the flight shows it (user, Dec 12: no "Card moved to hand" / "Draw card").
@@ -2720,7 +2723,7 @@ async function playBoardCue(cue,{field,playerAction,quick,owner,motion}){
    // A card that lands face-down flies face-down; one landing in Defense Position flies sideways.
    const faceDown=[L.MZONE,L.SZONE].includes(cue.to?.location)&&!(cue.to.position&5),sideways=cue.to?.location===L.MZONE&&!!(cue.to.position&12);
    const flight=cardFlight(source,target,{src:cue.code&&!faceDown?image(cue.code):backFor(cue.to?.controller??cue.from?.controller,cue.to?.location,cue.to?.sequence),duration,hold,turn:sideways?90:0,endScale:sideways?.85:1,reduced,simple:motion.compat});
-   moving=flight.el;cueAnimations.push(flight.animation);landed?.done();
+   moving=flight.el;cueAnimations.push(flight.animation);landed?.done();if(handCard)handCard.style.visibility='hidden';
    if([L.DECK,L.GRAVE,L.REMOVED,L.EXTRA].includes(cue.to?.location))flight.animation.finished.then(()=>trackMotion(owner,landingPulse(target,{reduced})),()=>{});
   }
  }
@@ -2741,7 +2744,7 @@ async function playBoardCue(cue,{field,playerAction,quick,owner,motion}){
  if(engine!==owner||screen!=='duel'){clear();return false}
  if(cue.kind==='move'&&[L.MZONE,L.SZONE].includes(cue.from?.location)){const source=cueZone(cue.from);source?.querySelector('img')?.remove();source?.classList.add('empty')}
  if(cue.kind==='move'&&[L.MZONE,L.SZONE].includes(cue.to?.location))showMovedCard(cue);
- if(cue.kind==='move'||cue.kind==='draw')patchHand(cue);
+ if(cue.kind==='move'||cue.kind==='draw'||cue.kind==='tag')patchHand(cue);
  clear();return true;
 }
 // Draws a moved card on its new field zone until the next render redraws the board.
@@ -2751,12 +2754,30 @@ async function playBoardCue(cue,{field,playerAction,quick,owner,motion}){
 function patchHand(cue){
  if(handsDrawnFrom===snapshot)return;
  const row=p=>document.querySelector(p.controller===0?'.hand':'.enemy-hand');
- if(cue.from?.location===L.HAND&&Number.isInteger(cue.from.sequence))row(cue.from)?.children[cue.from.sequence]?.remove();
+ // A Tag Duel swap (tag-duel.js) hands the team's row to the incoming duelist: its cards replace the row's.
+ if(cue.kind==='tag'){const hand=Number.isInteger(cue.count)&&row({controller:cue.player});if(hand){hand.replaceChildren();if(cue.count)patchHand({kind:'draw',to:{controller:cue.player,location:L.HAND},count:cue.count,codes:cue.codes})}return}
+ if(cue.from?.location===L.HAND&&Number.isInteger(cue.from.sequence))handChild(cue.from,cue.code)?.remove();
  if(cue.to?.location!==L.HAND)return;
  const hand=row(cue.to);if(!hand)return;
- const img=document.createElement('img');img.alt='';img.src=cue.to.controller===0&&cue.code?image(cue.code):backFor(cue.to.controller);
- if(cue.to.controller!==0){img.className='hand-temp';return void hand.append(img)}
- const slot=document.createElement('button');slot.className='hand-temp';slot.type='button';slot.tabIndex=-1;slot.setAttribute('aria-hidden','true');slot.append(img);hand.append(slot);
+ // Dec 12 hand audit: a draw cue stands for every card of its draw (duel.js count). One stand-in per draw showed Pot of
+ // Greed's 2 cards as 1, and Card Destruction left both hands at 1 card until the redraw; your own draws showed a card
+ // back (only the solo engine's own cues carry codes: non-enumerable, so Tag and hotseat copies lose them).
+ const codes=cue.kind==='draw'?Array.from({length:Math.max(1,Number(cue.count)||1)},(_,i)=>Number(cue.codes?.[i])||0):[cue.code];
+ for(const code of codes){
+  const img=document.createElement('img');img.alt='';img.src=cue.to.controller===0&&code?image(code):backFor(cue.to.controller);
+  if(cue.to.controller!==0){img.className='hand-temp';hand.append(img);continue}
+  // order: a hand the player rearranged (hand-drag.js, CSS order) still shows a new card at its end.
+  const slot=document.createElement('button');slot.className='hand-temp';slot.type='button';slot.tabIndex=-1;slot.style.order='999';slot.setAttribute('aria-hidden','true');if(code)slot.setAttribute('data-code',code);slot.append(img);hand.append(slot);
+ }
+}
+// The row's card for a cue leaving a hand: the one at its engine sequence, unless a hand shuffle (Robbin' Goblin, Great
+// Phantom Thief) reordered the hand since the row was drawn; then the card with its code (Dec 12 hand audit, 7973ab68:
+// Robbin' Goblin took Cannon Soldier and the row lost Guardian of the Throne Room until the redraw).
+function handChild(from,code){
+ const cards=document.querySelector(from.controller===0?'.hand':'.enemy-hand')?.children;if(!cards)return null;
+ const at=cards[from.sequence]||null,c=Number(code)||0;if(!c||Number(at?.dataset?.code)===c)return at;
+ for(const el of cards)if(Number(el.dataset?.code)===c)return el;
+ return at;
 }
 function showMovedCard(cue){const z=cueZone(cue.to);if(z){const old=z.querySelector('img');old?.remove();const img=document.createElement('img');img.src=(cue.to.position&5)&&cue.code?image(cue.code):backFor(cue.to.controller,cue.to.location,cue.to.sequence);z.prepend(img);z.classList.remove('empty');z.classList.toggle('defense',cue.to.location===L.MZONE&&!!(cue.to.position&12))}}
 

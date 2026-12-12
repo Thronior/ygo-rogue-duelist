@@ -19,7 +19,7 @@ const body=src.slice(start,end);
 function row(){const children=[];return {children,append(n){children.push(n);n.remove=()=>children.splice(children.indexOf(n),1)}}}
 function setup(){
  const own=row(),enemy=row();for(let i=0;i<5;i++){own.append({tag:'real'});enemy.append({tag:'real'})}
- const el=()=>({className:'',append(){},setAttribute(){}});
+ const el=()=>({className:'',style:{},append(){},setAttribute(){}});
  const document={querySelector:q=>q==='.hand'?own:q==='.enemy-hand'?enemy:null,createElement:el};
  return {own,enemy,document};
 }

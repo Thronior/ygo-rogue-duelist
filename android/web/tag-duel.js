@@ -35,7 +35,11 @@ export class TagDuel extends MobileDuel {
    this.activeSeats[message.player]=1-this.activeSeats[message.player];
    // The field is shared, but plans using the outgoing hand must not survive a swap.
    this.effect=null;this.materialSubject=null;this.selectionHint=null;this.attacker=null;
-   this.visuals.push({kind:'tag',player:message.player,text:this.tagNames[message.player][this.activeSeats[message.player]]});
+   // count (public) and, for your own team, the new hand's codes (non-enumerable, never sent): a Free Duels Tag Duel's
+   // hand row takes the incoming duelist's hand when the swap plays (mobile.js patchHand, Dec 12 hand audit).
+   const cue={kind:'tag',player:message.player,text:this.tagNames[message.player][this.activeSeats[message.player]],count:(message.hand||[]).length};
+   if(message.player===0)Object.defineProperty(cue,'codes',{value:(message.hand||[]).map(c=>Number(c.code)||0)});
+   this.visuals.push(cue);
   }
   super.onMessage(message);
  }
