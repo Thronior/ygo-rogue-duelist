@@ -341,6 +341,9 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.CHAIN_END)this.chainedSinceAttack=false;
   if(m.type===M.NEW_PHASE){this.battleOpen=false;this.chainedSinceAttack=false;}
   if(m.type===M.CHAIN_SOLVED){const x=this.activeChain?.find(c=>c.link===m.chain_size);if(x&&!x.inactive&&this.name(x.code)==='Cybernetic Fusion Support')(this.fusionSupport??={})[x.player]=this.turn;if(x&&!x.inactive&&['Waboku','Threatening Roar','Negate Attack'].includes(this.name(x.code)))(this.battleProtected??=[false,false])[x.player]=true;}
+  // flag Dec 12 (6ae9e3e3): Aegis of the Ocean Dragon Lord leaves its activator's face-up Level 3 or lower WATER monsters
+  // indestructible until the End Phase. Stamped with the turn and duel, so smart_policy's removalAffects and battleProof see it.
+  if(m.type===M.CHAIN_SOLVED){const x=this.activeChain?.find(c=>c.link===m.chain_size);if(x&&!x.inactive&&this.name(x.code)==='Aegis of the Ocean Dragon Lord')(this.oceanAegis??=[null,null])[x.player]=`${this.turn}/${this.presentationDuel}`;}
   if(m.type===M.HINT&&m.player===0&&Number(m.hint)===900000003)this.events.push({kind:'fusion_dividend'});
   if(m.type===M.HINT&&Number(m.hint)===900000002)this.events.push({kind:'tribute_dividend'});
   if(m.type===M.HINT&&Number(m.hint)===900000001)this.events.push({kind:'relic_used',relic:'phoenix_rebirth'});
@@ -558,6 +561,12 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    // (and above 800 LP, see mushroomKept) it is handed over at this End Phase, so it is Normal Summoned face-up instead.
    if(m?.type===M.SELECT_IDLECMD&&r?.action===I.SELECT_MONSTER_SET&&this.name(m.monster_sets[r.index]?.code)==='Mushroom Man #2'&&this.cpuReviewRules?.mushroom!==false&&this.query(m.player,L.MZONE).some(x=>x&&this.name(x.code)!=='Mushroom Man #2')){
     const index=m.summons.findIndex(c=>this.name(c.code)==='Mushroom Man #2');if(index>=0)r={...r,action:I.SELECT_SUMMON,index};
+   }
+   // flag Dec 12 (8f64fc8e): the CPU never takes back a card it picked. Kaiser Sea Horse alone pays both Tributes for
+   // Blue-Eyes White Dragon, so its pick left only "Unselect" and "Finish"; no rule matched an empty pick list, the first
+   // choice (Unselect) went, and Select / Unselect repeated forever. Finish when it can, else pick a card.
+   if(m?.type===M.SELECT_UNSELECT_CARD&&r?.index!=null&&r.index>=(m.select_cards?.length||0)){
+    if(m.can_finish)r={type:R.SELECT_UNSELECT_CARD,index:null};else if(m.select_cards?.length)r={type:R.SELECT_UNSELECT_CARD,index:0};
    }
    return r;
   }finally{this.decisionQueries=previous;this.decisionViewer=previousViewer;}

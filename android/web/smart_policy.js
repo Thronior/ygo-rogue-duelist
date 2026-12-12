@@ -768,6 +768,7 @@ export function smartContext(e,p,L,prompt=null){
  function oceanAegis(c){return !!c&&c.location===L.MZONE&&face(c)&&lvl(c)<=3&&hasAttribute(c,'WATER')&&e.oceanAegis?.[c.controller??1-p]===`${e.turn}/${e.presentationDuel}`;}
  function battleProof(c,attacker=null,turn=e.player){
   const n=name(c);
+  if(oceanAegis(c))return true;
   if((data(c).type&0x100)&&relic(c.controller??p,'cursed_trapbound_idol'))return true;
   if(n==='Rocket Warrior')return turn===(c.controller??p);
   if(attacker){
