@@ -34,6 +34,8 @@ export async function storeCardImage(card){
  if(!artSourcePath(card.id)&&artPath(card.id)&&!madeHere(card.id))return;
  const blob=await renderCardJPEG(card,{art:artSourcePath(card.id)?assetURL(artSourcePath(card.id)):null,text:card.desc||cardText(card)});
  const bytes=new Uint8Array(await blob.arrayBuffer());
+ // A real picture that came while drawing (fetchRealPictures) wins over the drawn one.
+ if(!artSourcePath(card.id)&&artPath(card.id)&&!madeHere(card.id))return;
  // removeAsset also forgets the preview URL of the picture before (the list and Overview showed the old one).
  removeAsset(`cards/art/${card.id}.jpg`);removeAsset(`cards/art/${card.id}.png`);project.assets[`cards/art/${card.id}.jpg`]={bytes,type:'image/jpeg',made:true};
 }
@@ -223,6 +225,7 @@ export function cardFace(c,{art=null,text=''}={}){
 // ---- The page --------------------------------------------------------------------------------------------------------
 export function renderCards(main,rerender){
  const data=cards(),adds=data.add||[],changes=data.change||{};
+ fetchRealPicturesSoon(rerender);
  if(selected?.kind==='add'&&!adds[selected.index])selected=null;
  if(selected?.kind==='change'&&!changes[selected.id])selected=null;
  if(!selected&&adds.length)selected={kind:'add',index:0};
@@ -610,6 +613,25 @@ function editChange(id,c,rerender){
 }
 // A card with a real card's ID (below the mods' own IDs) and no art of its own: its real picture can come from EDOPro.
 const needsRealPicture=card=>isRealCard(card.id)&&!artSourcePath(card.id)&&(!artPath(card.id)||madeHere(card.id));
+// Real cards (EDOPro IDs) the Maker had to draw get their real picture from EDOPro by themselves, not only from "Add
+// cards" (user, Dec 12: "make imported cards from the existing database also autoimport their card images as well, that
+// way you don't have to use placeholders"): cards from a card list, typed in by hand, in a mod opened from a ZIP, or whose
+// fetch failed before. Each card is tried once while the Maker is open; six at a time. Resolves to how many it got.
+const triedPictures=new Set();let picturesRunning=null;
+export function fetchRealPictures(){
+ if(picturesRunning)return picturesRunning;
+ const queue=(cards().add||[]).filter(c=>needsRealPicture(c)&&!triedPictures.has(Number(c.id))).map(c=>Number(c.id));
+ if(!queue.length)return Promise.resolve(0);
+ for(const id of queue)triedPictures.add(id);
+ let got=0;
+ picturesRunning=Promise.all(Array.from({length:6},async()=>{while(queue.length){try{await fetchCardPicture(queue.shift());got++}catch{}}}))
+  .then(()=>{picturesRunning=null;if(got)changed();return got});
+ return picturesRunning;
+}
+// The same in the background, drawing the page again when pictures came.
+export function fetchRealPicturesSoon(rerender){
+ fetchRealPictures().then(got=>{if(got){toast(`Got the real picture${got===1?'':'s'} of ${got} card${got===1?'':'s'} from EDOPro.`,{level:'ok'});rerender?.()}});
+}
 async function getRealPicture(card,rerender){
  try{await fetchCardPicture(Number(card.id));toast(`Got the real picture of ${card.name||card.id}.`)}
  catch{toast(`EDOPro has no picture for ${card.id}. Upload its art in "Card art".`,{level:'error'});return}

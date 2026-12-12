@@ -6,7 +6,7 @@ import {drawMissingBoxes} from './pages/starter-decks.js';
 import {testDuelSetup} from './test-duel.js';
 import {setupBlocks,openBlockEditor,relicText} from './blocks-editor.js';
 import {testInGame,testState,onTestChange,gameURL,setGameURL} from './test-in-game.js';
-import {renderCards,addCard,setCardChanged,selectCard,cardArtURL,effectText,cardText,cardCanvas,storeAllCardImages} from './card-studio.js';
+import {renderCards,addCard,setCardChanged,selectCard,cardArtURL,effectText,cardText,cardCanvas,storeAllCardImages,fetchRealPictures,fetchRealPicturesSoon} from './card-studio.js';
 import {icon} from './icons.js';
 import {ask,toast} from './ui.js';
 import {assetURL,addAsset,removeAsset,forgetURLs,isImage,isAudio,FOLDERS,squareImage} from './assets.js';
@@ -376,7 +376,7 @@ const testStatus=document.querySelector('#test-status');
 onTestChange(()=>{testStatus.hidden=!testState.text;testStatus.textContent=testState.text;testStatus.className='test-status '+testState.level;if(page==='check')render()});
 async function download(){
  if(!await errorsOK('Export'))return;
- await storeAllCardImages();await drawMissingBoxes();await save();
+ await fetchRealPictures();await storeAllCardImages();await drawMissingBoxes();await save();
  const blob=await exportZip(),m=project.files['mod.json']||{},name=`${m.id||'mod'}-${m.version||'1.0.0'}.zip`;
  const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();
  toast(`Exported ${name}.`,{level:'ok'});
@@ -416,12 +416,12 @@ async function loadExample(id,name){
  try{const blob=await fetch(`examples/${x.id}.zip`).then(r=>{if(!r.ok)throw Error('The example could not be loaded.');return r.blob()});
   // Its cards come with their art only (cards/art-source): the pictures are drawn here, as for a card made in the Maker
   // (user, 2026-12-09: "the images should be generated on the spot to show players how it usually works").
-  await importZip(new File([blob],x.id+'.zip'));migrateStartingPacks();await storeAllCardImages();forgetURLs();selectCard(null);changed();go('home');toast(`Opened the example ${x.name}.`,{level:'ok'})}
+  await importZip(new File([blob],x.id+'.zip'));migrateStartingPacks();await storeAllCardImages();forgetURLs();selectCard(null);changed();go('home');fetchRealPicturesSoon(render);toast(`Opened the example ${x.name}.`,{level:'ok'})}
  catch(error){toast(error.message,{level:'error'})}
 }
 document.querySelector('#import-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  const v=await ask({title:`Open ${f.name}?`,icon:'open',text:'It replaces the mod you are making. Export that one first to keep a copy.',buttons:[{label:'Open it',value:true,kind:'primary'},{label:'Cancel',value:null}]});if(!v)return;
- try{await importZip(f);const moved=migrateStartingPacks();await storeAllCardImages();if(moved)toast(`${moved} duelist starting pack${moved===1?'':'s'} moved from the Packs page to Playable duelists, where starting packs are now edited.`,{seconds:8});forgetURLs();selectCard(null);changed();go('home');toast(renumbered.length?`Opened ${f.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}. Export it again for the game.`:`Opened ${f.name}.`,{level:'ok',seconds:renumbered.length?12:3.5})}catch(error){toast(error.message,{level:'error'})}};
+ try{await importZip(f);const moved=migrateStartingPacks();await storeAllCardImages();fetchRealPicturesSoon(render);if(moved)toast(`${moved} duelist starting pack${moved===1?'':'s'} moved from the Packs page to Playable duelists, where starting packs are now edited.`,{seconds:8});forgetURLs();selectCard(null);changed();go('home');toast(renumbered.length?`Opened ${f.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}. Export it again for the game.`:`Opened ${f.name}.`,{level:'ok',seconds:renumbered.length?12:3.5})}catch(error){toast(error.message,{level:'error'})}};
 addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();toast('Saved on this device.',{level:'ok'})}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.querySelector('#nav-search')?.focus()}
@@ -432,7 +432,7 @@ const data=await (await fetch('data/game-data.json')).json();
 // EDOPro's archetype names and set codes for a card's "Archetypes" (tools/export_mod_maker_data.py archetype_names).
 data.archetypes=await fetch('data/archetypes.json').then(r=>r.ok?r.json():[]).catch(()=>[]);
 setArchetypeRows(data.archetypes);
-setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();if(migrateStartingPacks())saveSoon();header();page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
+setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();if(migrateStartingPacks())saveSoon();header();fetchRealPicturesSoon(()=>render());page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
 if(renumbered.length)toast(`Card IDs moved to 201,000,000 and up (the old ones belong to the game's randomized cards): ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}.`,{seconds:12});
 saveState.replaceChildren(icon('check'),el('span',{text:'Saved on this device'}));saveState.className='save-state saved';
 globalThis.modMaker={project,game:()=>game,render,cardId,go};
