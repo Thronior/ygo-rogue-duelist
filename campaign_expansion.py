@@ -608,7 +608,8 @@ def install(g):
   if owns(duel_run,'level_up_relic'):
    level_up=g.BY_NAME['Level Up!']['id']
    if level_up not in main:main.append(level_up)
-  if owns(duel_run,'metal_coating') and variant_relics.METALMORPH not in main:main.append(variant_relics.METALMORPH)
+  # Machine King's Coating (the fused relic) runs Metal Coating's startup effect too since 2026-12-12 (user).
+  if (owns(duel_run,'metal_coating') or owns(duel_run,'machine_kings_coating')) and variant_relics.METALMORPH not in main:main.append(variant_relics.METALMORPH)
   # Gadget Stronghold (2026-11-13), the same way: its script moves the copy to the starting hand.
   from approved_relic_effects import STRONGHOLD
   # Gadget Gadget (the fused relic) searches Stronghold from the Deck on a Gadget Normal Summon. The piece's copy used to

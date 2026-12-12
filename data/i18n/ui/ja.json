@@ -6629,5 +6629,6 @@
  "After {0} draws in one match, a coin toss sent {1} through.": "1試合で{0}回引き分けたため、コイントスで{1}が勝ち上がりました。",
  "Equal LP at the turn limit: a draw, so it is played again.": "ターン制限時にLPが同じため引き分け。もう一度行います。",
  "Equal LP at the turn limit: a draw.": "ターン制限時にLPが同じため引き分け。",
- "{0} wins on LP at the turn limit.": "ターン制限でLPの多い{0}の勝ち。"
+ "{0} wins on LP at the turn limit.": "ターン制限でLPの多い{0}の勝ち。",
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "「メタル化・魔法反射装甲」1枚を初期手札に加える。自分フィールドの機械族モンスターの攻撃力は600アップする。1ターンに1度、自分エンドフェイズに、自分フィールドの表側表示の機械族モンスター1体を対象にできる。そのモンスターと同じ元々の攻撃力・守備力を持つ「クローントークン」1体を特殊召喚する。自分フィールドの機械族モンスターが戦闘で相手モンスターを破壊する度に、「メタル化・魔法反射装甲」のカード名が記されたモンスター1体を手札・デッキから召喚条件を無視して特殊召喚する。"
 }

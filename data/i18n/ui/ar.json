@@ -5976,5 +5976,6 @@
  "Equal LP at the turn limit: a draw, so it is played again.": "تساوت نقاط الحياة عند حد الأدوار: تعادل، لذا تُعاد المبارزة.",
  "Equal LP at the turn limit: a draw.": "تساوت نقاط الحياة عند حد الأدوار: تعادل.",
  "{0} wins on LP at the turn limit.": "يفوز {0} بنقاط الحياة عند حد الأدوار.",
- "{0}: {1} vs {2}": "{0}: {1} ضد {2}"
+ "{0}: {1} vs {2}": "{0}: {1} ضد {2}",
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "أضف 1 \"التشكل المعدني\" إلى يدك التي تبدأ بها. الوحوش الآلية التي تتحكم فيها تكسب 600 هجوم. مرة واحدة كل دور، خلال مرحلة النهاية: يمكنك استهداف وحش آلي واحد مكشوف تتحكم فيه؛ قم باستدعاء خاص 1 \"رمز الاستنساخ\" بنفس قوة الهجوم/الدفاع الأصلية لهذا الوحش. في كل مرة يقوم وحش آلي تتحكم فيه بتدمير وحش الخصم بالمعركة: قم باستدعاء وحش 1 بشكل خاص الذي يذكر \"التشكل المعدني\" من يدك أو مجموعتك، متجاهلاً شروط الاستدعاء الخاصة به."
 }

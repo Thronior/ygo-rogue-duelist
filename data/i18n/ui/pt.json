@@ -6572,5 +6572,6 @@
  "After {0} draws in one match, a coin toss sent {1} through.": "Depois de {0} empates numa partida, um cara ou coroa levou {1} adiante.",
  "Equal LP at the turn limit: a draw, so it is played again.": "PV iguais no limite de turnos: empate, então é jogado de novo.",
  "Equal LP at the turn limit: a draw.": "PV iguais no limite de turnos: empate.",
- "{0} wins on LP at the turn limit.": "{0} vence por PV no limite de turnos."
+ "{0} wins on LP at the turn limit.": "{0} vence por PV no limite de turnos.",
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "Adicione 1 \"Metalmorfo\" à sua mão inicial. Os monstros Máquina que você controla ganham 600 de ATK. Uma vez por turno, durante sua Fase Final, você pode escolher 1 monstro Máquina com a face para cima que você controla como alvo: Invoque por Invocação-Especial 1 \"Ficha de Clone\" com o ATK/DEF original daquele monstro. Sempre que um monstro Máquina que você controla destruir um monstro do seu oponente em batalha: Invoque por Invocação-Especial 1 monstro que mencione \"Metalmorfo\" da sua mão ou Deck, ignorando as condições de Invocação dele."
 }

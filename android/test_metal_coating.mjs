@@ -10,11 +10,12 @@ const ZOA=id('Zoa'),METALZOA=id('Metalzoa'),MORPH=id('Metalmorph'),REDEYES=id('R
 let checks=0;
 
 // Metalmorph sits at the bottom of the Deck, far from the opening hand (the last five cards).
-for(const relic of [true,false]){
+// Machine King's Coating keeps the piece's starting-hand Metalmorph (user, 2026-12-12).
+for(const relic of ['metal_coating','machine_kings_coating',null]){
  const e=await new MobileDuel([...meta.cards,...meta.tokenCards]).init([data,scripts]);
- e.start([MORPH,...Array(39).fill(FILLER)],Array(40).fill(FILLER),8000,8000,5,7,[],[],script(relic?['metal_coating']:[]));
+ e.start([MORPH,...Array(39).fill(FILLER)],Array(40).fill(FILLER),8000,8000,5,7,[],[],script(relic?[relic]:[]));
  const hand=e.query(0,L.HAND).filter(Boolean).map(c=>c.code);
- assert.equal(hand.includes(MORPH),relic,relic?'Metal Coating puts Metalmorph in the starting hand':'without the relic Metalmorph stays in the Deck');checks++;
+ assert.equal(hand.filter(c=>c===MORPH).length,relic?1:0,relic?`${relic} puts Metalmorph in the starting hand`:'without the relic Metalmorph stays in the Deck');checks++;
  assert.deepEqual(e.errors.filter(x=>x.trim()),[]);checks++;e.destroy();
 }
 

@@ -6576,5 +6576,6 @@
  "After {0} draws in one match, a coin toss sent {1} through.": "Après {0} nuls dans un match, un tirage à pile ou face a qualifié {1}.",
  "Equal LP at the turn limit: a draw, so it is played again.": "LP égaux à la limite de tours : match nul, il est donc rejoué.",
  "Equal LP at the turn limit: a draw.": "LP égaux à la limite de tours : match nul.",
- "{0} wins on LP at the turn limit.": "{0} gagne aux LP à la limite de tours."
+ "{0} wins on LP at the turn limit.": "{0} gagne aux LP à la limite de tours.",
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "Ajoutez 1 \"Métalmorphe\" à votre main de départ. Les monstres Machine que vous contrôlez gagnent 600 ATK. Une fois par tour, durant votre End Phase, vous pouvez cibler 1 monstre Machine face recto que vous contrôlez : Invoquez Spécialement 1 « Jeton Clone » avec l'ATK/DEF d'origine de ce monstre. Chaque fois qu'un monstre Machine que vous contrôlez détruit un monstre de votre adversaire au combat : Invoquez Spécialement 1 monstre qui mentionne \"Métalmorphe\" depuis votre main ou Deck, en ignorant ses conditions d'Invocation."
 }

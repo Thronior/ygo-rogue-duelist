@@ -34042,5 +34042,11 @@
   "en": "{0}: {1} vs {2}",
   "kind": "exact",
   "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.",
+  "kind": "exact",
+  "ctx": "relic_fusions.py machine_kings_coating description (Dec 12: starting-hand Metalmorph)"
  }
 ]

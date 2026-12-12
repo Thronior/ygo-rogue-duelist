@@ -6655,5 +6655,6 @@
  "After {0} draws in one match, a coin toss sent {1} through.": "同一場比賽平手{0}次後，擲硬幣讓{1}晉級。",
  "Equal LP at the turn limit: a draw, so it is played again.": "到達回合上限時LP相同：平手，將重新進行。",
  "Equal LP at the turn limit: a draw.": "到達回合上限時LP相同：平手。",
- "{0} wins on LP at the turn limit.": "到達回合上限，{0}以LP獲勝。"
+ "{0} wins on LP at the turn limit.": "到達回合上限，{0}以LP獲勝。",
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "把1張「金屬化・魔法反射裝甲」加入自己的起手手牌。自己場上的機械族怪獸的攻擊力上升600。1回合1次，自己結束階段，可以以自己場上1隻正面表示的機械族怪獸為對象。把原本攻擊力·守備力和那隻怪獸相同的1隻「克隆衍生物」特殊召喚。每次自己場上的機械族怪獸戰鬥破壞對方怪獸，從自己的手牌·牌組把1隻有「金屬化・魔法反射裝甲」的卡名記述的怪獸無視召喚條件特殊召喚。"
 }

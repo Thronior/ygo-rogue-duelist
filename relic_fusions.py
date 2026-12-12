@@ -83,7 +83,8 @@ FUSED=[
  # The user's picks from the Nov 29 fused relic ideas (exports/fused-relic-ideas-nov29), with the user's own effects.
  # Grimoire of Greed is DeathzTheAwesome's Discord idea, rewritten by the user; Saryuja Skull Dread art (user's pick).
  ('grimoire_of_greed','Grimoire of Greed','At the start of each Duel, draw 6 cards, then discard 5 cards.','Saryuja Skull Dread',('eye','cursed_mulligans_offer')),
- ('machine_kings_coating',"Machine King's Coating",'Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 "Clone Token" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent\'s monster by battle: Special Summon 1 monster that mentions "Metalmorph" from your hand or Deck, ignoring its Summoning conditions.','Perfect Machine King',('gear','machine_duplication','metal_coating')),
+ # Metal Coating's starting-hand Metalmorph kept (user, 2026-12-12), as Gadget Gadget keeps Gadget Stronghold's.
+ ('machine_kings_coating',"Machine King's Coating",'Add 1 "Metalmorph" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 "Clone Token" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent\'s monster by battle: Special Summon 1 monster that mentions "Metalmorph" from your hand or Deck, ignoring its Summoning conditions.','Perfect Machine King',('gear','machine_duplication','metal_coating')),
  ('living_monolith','Living Monolith','Rock monsters you control gain 600 ATK/DEF and can change their battle positions the turn they are Summoned or Set. Twice per turn, during your Main Phase: You can change 1 face-up monster you control to face-down Defense Position.','Megarock Dragon',('stone','restless_stone','jar_of_echoes')),
  ('storm_conduit','Storm Conduit','Thunder monsters you control gain 600 ATK, plus 300 ATK for each other face-up Thunder monster on the field. Once per turn, when a Thunder monster you control leaves the field: Special Summon 1 Thunder monster from your Deck.','Twin-Headed Thunder Dragon',('storm_core','overcharge')),
  ('eye_of_the_typhoon','Eye of the Typhoon',"Once per turn, during your opponent's End Phase: You can target 1 Spell/Trap your opponent controls; destroy it, then look at all face-down monsters your opponent controls. They stay face-down, and their FLIP effects do not activate.",'Heavy Storm',('mind_reader','typhoon')),
@@ -632,7 +633,10 @@ give(EFFECT_SET_BASE_ATTACK,math.max(0,c:GetBaseAttack())) give(EFFECT_SET_BASE_
    f'Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({machine},0,LOCATION_MZONE,0,1,nil)')
   summon=event('EVENT_BATTLE_DESTROYING',f'--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local g=Duel.SelectMatchingCard(0,{can},0,LOCATION_HAND|LOCATION_DECK,0,1,1,nil,e) if #g>0 then --[[relic-hint]] Duel.SpecialSummon(g,0,0,0,true,false,POS_FACEUP) end',
    f'eg:IsExists(function(c) return c:IsControler(0) and c:IsRace(RACE_MACHINE) and c:IsStatus(STATUS_OPPO_BATTLE) end,1,nil) and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({can},0,LOCATION_HAND|LOCATION_DECK,0,1,nil,e)')
-  return '\n'.join((stat('EFFECT_UPDATE_ATTACK',600,'c:IsRace(RACE_MACHINE)'),clone,summon))
+  # Metal Coating's own startup effect (user, 2026-12-12): the Deck's Metalmorph (campaign_expansion adds one when the Deck
+  # has none) goes to the starting hand, unless one is already there, so a Mirror copy of the piece never adds a second.
+  from variant_relics import effect as variant
+  return '\n'.join((variant('variant_metal_coating'),stat('EFFECT_UPDATE_ATTACK',600,'c:IsRace(RACE_MACHINE)'),clone,summon))
  if key=='living_monolith':
   # Restless Stone's status clearing for every Rock you Summon or Set, with no once-per-turn spend; Jar of Echoes becomes
   # an action on each of your monsters, shared twice per turn (an Ignition Effect, so your Main Phase only).
