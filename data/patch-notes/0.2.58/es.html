@@ -1,0 +1,144 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_58,.patch-notes-sheet.pn0_2_58 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_58{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_58 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_58 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_58 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_58 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_58 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_58 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_58 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big .pn0_2_58-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big>*{position:relative}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big p.pn0_2_58-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way img,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-relics .pn0_2_58-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-packs .pn0_2_58-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mark.pn0_2_58-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mark.pn0_2_58-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_58 h1,.patch-notes-sheet.pn0_2_58 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_58 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_58 b{color:#fff}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way img,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-row2 .pn0_2_58-big{margin:0}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-two .pn0_2_58-bul{margin:0}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-lead{font-size:17px;color:#dfe9ec;margin:8px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-tiles div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-tiles div b{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-art{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-top:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-art img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 10px #000c)}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm em{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm h3{color:#c9f7dc}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm .pn0_2_58-bul li{background:#6fe3a014;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm .pn0_2_58-url{color:#7ee8a8}</style><div class="patch-notes-sheet pn0_2_58"><div class="pn0_2_58-kick">YGO Rogue Duelist</div><h1>Actualización 0.2.58</h1>
+
+<section class="pn0_2_58-big"><em>Duelos</em><h3>Las manos vuelven a mostrar las cartas correctas</h3>
+<p class="pn0_2_58-lead">Desde la 0.2.57, las manos podían mostrar cartas en blanco, una carta dos veces o al rival con una sola carta hasta que jugabas algo. Ya está arreglado, junto con todos los demás fallos de la mano que encontré revisando 17.000 repeticiones:</p>
+<div class="pn0_2_58-tiles">
+<div><b>Robos de varias cartas</b>Olla de la Codicia, Destrucción de la Carta y otros robos de varias cartas muestran cada carta boca arriba.</div>
+<div><b>Cartas que salen</b>Una carta que juegas o descartas sale de tu mano al volar, en vez de quedarse atrás.</div>
+<div><b>Barajados</b>Tras Goblin Robando o Gran Ladrón Fantasma, desaparece la carta correcta.</div>
+<div><b>Reliquias y Tag</b>Las cartas que añade una reliquia aparecen al instante, y en Duelos libres las manos de Tag cambian con el compañero.</div>
+</div></section>
+
+<section class="pn0_2_58-big pn0_2_58-mm"><em>Mods</em><h3>Mod Maker y mods</h3>
+<div class="pn0_2_58-two">
+<ul class="pn0_2_58-bul">
+<li>Instala un mod desde su <b>enlace de GitHub</b> en la ventana de mods, no solo desde un archivo .zip.</li>
+<li><b>Variables</b> y <b>carpetas</b> para tus cartas y reliquias.</li>
+<li>Las cartas entran en un <b>arquetipo por su nombre</b>, como las reales, y los mods pueden crear <b>arquetipos nuevos</b>.</li>
+<li>Bloques nuevos: <b>buscar por nombre de carta</b>, destruir todas las cartas <b>excepto</b> algunas, procedimientos de invocación y costes para reliquias (crea Blue-Eyes Radiance) y una reliquia que <b>redirige un ataque</b>.</li>
+<li>Los duelistas pueden empezar con <b>más de una reliquia</b> y las cartas insignia pueden tener varias copias.</li>
+<li><b>Editar como Lua</b>: convierte una carta de bloques en un script o edita el script oficial de una carta importada.</li>
+<li>Las reliquias Lua pueden mostrar su icono y destellar al activarse.</li>
+</ul>
+<ul class="pn0_2_58-bul">
+<li><b>Importar de EDOPro</b>: las Fusiones y los Monstruos de Ritual conservan sus scripts y materiales oficiales, y las cartas reales obtienen su imagen solas.</li>
+<li>Los objetos de la tienda pueden abrir un <b>menú</b> gratis y sus botones pueden <b>intercambiar cartas</b>. Ve la tienda en 16:9 y en vertical mientras la editas.</li>
+<li>Pistas para la CPU con cartas como Yubel: <b>atacarla</b> o <b>quitarla</b>.</li>
+<li>Los mods pueden añadir sus propias <b>páginas y duelos</b> y ocupar hasta <b>2 GB</b>.</li>
+<li>Desactivar los mods siempre te devuelve el <b>juego normal</b>.</li>
+<li>Cada función se explica sola, y la <b>Guía</b> ahora enseña scripts Lua de cartas paso a paso.</li>
+</ul>
+</div>
+<div class="pn0_2_58-url">mod-maker.ygo-rogue.pages.dev</div></section>
+<div style="height:18px"></div>
+
+<div class="pn0_2_58-row2">
+<section class="pn0_2_58-big"><em>Novedades</em><h3>Aportes de la comunidad</h3>
+<ul class="pn0_2_58-bul">
+<li><b>繁體中文</b>: el chino tradicional ya es un idioma integrado, traducido por <b>冷到零度 C</b>.</li>
+<li><b>Mantener para leer cartas</b>: en pantallas táctiles, mantén pulsada una carta en un duelo para leerla. Del mod de 冷到零度 C (Ajustes › Jugabilidad).</li>
+<li>Una ventana de <b>Créditos</b> en Ajustes › Acerca de y tutorial.</li>
+<li>De vez en cuando una carta aleatoria lleva un <b>nombre pirata</b>, de las listas de LittleFadeleaf y Max!.</li>
+</ul></section>
+
+<section class="pn0_2_58-big"><em>Ver duelo de CPU</em><h3>Ajustes del torneo</h3>
+<ul class="pn0_2_58-bul">
+<li>Eliminación simple o <b>doble</b>, <b>al mejor de 1, 3 o 5</b>, LP iniciales, límite de turnos y más.</li>
+<li>Los cuadros que rellenas a mano pueden empezar en móviles, y el selector de duelistas se desplaza.</li>
+</ul></section>
+</div>
+
+<section class="pn0_2_58-big"><em>Reliquias</em><h3>Nuevo arte de reliquias de Nori y Deds</h3>
+<div class="pn0_2_58-art"><img src="assets/relics/Court%20Audience.png" alt=""><img src="assets/relics/Solar%20Covenant.png" alt=""><img src="assets/relics/Sacred%20Phoenix.png" alt=""><img src="assets/relics/Bond%20of%20Egypt.png" alt=""><img src="assets/relics/Field%20of%20Attraction.png" alt=""><img src="assets/relics/Storm%20Conduit.png" alt=""><img src="assets/relics/Toon%20Kingdom.png" alt=""><img src="assets/relics/Dark%20Lotus.png" alt=""></div>
+<p class="pn0_2_58-lead">24 reliquias reciben recortes nuevos, entre ellas Audiencia Real, Pacto Solar, Fénix Sagrado y Vínculo de Egipto. ¡Gracias, Nori y Deds!</p></section>
+
+<section class="pn0_2_58-cols">
+<div><h2>Cambios</h2><ul class="pn0_2_58-small">
+<li><span>⚙️</span><span><b>Revestimiento del Rey Máquina</b> añade 1 "Metalmorph" a tu mano inicial, como Revestimiento Metálico.</span></li>
+<li><span>🤖</span><span>La Ficha Clon Máquina de <b>Duplicación de Máquina</b> tiene su propia imagen.</span></li>
+<li><span>📋</span><span><b>Lista de Encargos</b> solo ofrece recompensas de Fusión y Ritual que de verdad puedes hacer.</span></li>
+<li><span>🧬</span><span><b>Dominio Genético</b> puede elegir DIVINIDAD como Atributo del rival.</span></li>
+<li><span>🕯️</span><span><b>Rito de las Mil Manos</b>: la pila del Deck Extra explica cómo Invocar por Ritual sus monstruos y muestra tus Mágicas de Ritual.</span></li>
+<li><span>❔</span><span>Cancelar una elección de reliquia que puede quedar vacía pregunta antes de que no elijas nada.</span></li>
+<li><span>🧠</span><span>La CPU entiende las reliquias más nuevas y las juega mejor.</span></li>
+<li><span>✨</span><span>Los movimientos y robos de cartas ya no tienen rótulo: el vuelo los muestra.</span></li>
+<li><span>🃏</span><span>La tarjeta de una partida perdida tiene un botón <b>Lista del deck</b> que muestra tu mazo final.</span></li>
+<li><span>🛒</span><span><b>Comprar todo</b> en Infinito también compra las barajas de estructura de la tienda.</span></li>
+<li><span>📱</span><span>Desplegar un móvil plegable ya no recarga el juego.</span></li>
+<li><span>🪟</span><span>App de Windows: un fallo del controlador gráfico ya no te devuelve al menú, y las apps ya no muestran "Descargar la app".</span></li>
+</ul></div>
+<div><h2>Correcciones</h2><ul class="pn0_2_58-small">
+<li><span>🖐️</span><span>Los botones de Cadena y Registro ya no tapan tu mano tras girar o cambiar el tamaño.</span></li>
+<li><span>🔗</span><span><b>Encadenar a veces</b> ofrece Apropiación tras robos fuera de la Draw Phase.</span></li>
+<li><span>🎲</span><span>Aleatorizador: el coste de Contadores de Magia se puede pagar y Trampa Borra Tablero vuelve a parar el daño.</span></li>
+<li><span>👥</span><span><b>Duelo Tag</b>: volver a tirar la primera tienda de un nuevo ciclo funciona para ambos jugadores.</span></li>
+<li><span>🦊</span><span>El aviso de Firefox tiene "No volver a mostrar".</span></li>
+<li><span>🤖</span><span>CPU: Hechizo de Sombra antes de tu ataque, Dama Arpía antes de Territorio de Caza de las Arpías, sin Mágicas contra Área Anti-Magia o Égida del Señor Dragón del Océano, sin Libro de la Luna sobre un monstruo que ya destruye, mejor uso de D.D. Dama Guerrera, materiales de Ritual y Cuerno de los Cielos, sin Mágicas de Campo sobre la suya y sin bloqueo con Caballo de Mar Kaiser.</span></li>
+</ul></div>
+</section></div>
