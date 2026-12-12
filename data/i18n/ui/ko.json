@@ -6632,5 +6632,12 @@
  "Equal LP at the turn limit: a draw, so it is played again.": "턴 제한에서 LP가 같아 무승부이므로 다시 합니다.",
  "Equal LP at the turn limit: a draw.": "턴 제한에서 LP가 같아 무승부입니다.",
  "{0} wins on LP at the turn limit.": "턴 제한에서 LP가 더 많은 {0}의 승리.",
- "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "「메탈화 마법반사장갑」 1장을 자신의 첫 패에 넣는다. 자신 필드의 기계족 몬스터의 공격력은 600 올린다. 1턴에 1번, 자신 엔드 페이즈에, 자신 필드의 앞면 표시 기계족 몬스터 1장을 대상으로 할 수 있다. 그 몬스터와 같은 원래 공격력 / 수비력을 가진 \"클론 토큰\" 1장을 특수 소환한다. 자신 필드의 기계족 몬스터가 전투로 상대 몬스터를 파괴할 때마다, 「메탈화 마법반사장갑」의 카드명이 쓰여진 몬스터 1장을 패 / 덱에서 소환 조건을 무시하고 특수 소환한다."
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "「메탈화 마법반사장갑」 1장을 자신의 첫 패에 넣는다. 자신 필드의 기계족 몬스터의 공격력은 600 올린다. 1턴에 1번, 자신 엔드 페이즈에, 자신 필드의 앞면 표시 기계족 몬스터 1장을 대상으로 할 수 있다. 그 몬스터와 같은 원래 공격력 / 수비력을 가진 \"클론 토큰\" 1장을 특수 소환한다. 자신 필드의 기계족 몬스터가 전투로 상대 몬스터를 파괴할 때마다, 「메탈화 마법반사장갑」의 카드명이 쓰여진 몬스터 1장을 패 / 덱에서 소환 조건을 무시하고 특수 소환한다.",
+ "Or paste a mod's GitHub link: its repository (the .zip of its latest release) or a .zip on GitHub.": "또는 모드의 GitHub 링크를 붙여 넣으세요: 저장소(최신 릴리스의 .zip) 또는 GitHub에 있는 .zip.",
+ "Install from link": "링크로 설치",
+ "Mod's GitHub link": "모드의 GitHub 링크",
+ "Paste a mod's GitHub link first.": "먼저 모드의 GitHub 링크를 붙여 넣으세요.",
+ "Downloading the mod…": "모드 다운로드 중…",
+ "The game can only download mods from GitHub (other sites block it). Put the mod's .zip on GitHub: a release of a repository, or the .zip in it.": "게임은 GitHub에서만 모드를 내려받을 수 있습니다(다른 사이트는 이를 막습니다). 모드의 .zip을 GitHub에 올리세요: 저장소의 릴리스 또는 저장소 안의 .zip으로.",
+ "A GitHub link must be the mod's repository (https://github.com/<owner>/<repo>, with the .zip attached to its latest release) or a .zip file on GitHub.": "GitHub 링크는 모드의 저장소(https://github.com/<owner>/<repo>, 최신 릴리스에 .zip 첨부) 또는 GitHub에 있는 .zip 파일이어야 합니다."
 }

@@ -6656,5 +6656,12 @@
  "Equal LP at the turn limit: a draw, so it is played again.": "到達回合上限時LP相同：平手，將重新進行。",
  "Equal LP at the turn limit: a draw.": "到達回合上限時LP相同：平手。",
  "{0} wins on LP at the turn limit.": "到達回合上限，{0}以LP獲勝。",
- "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "把1張「金屬化・魔法反射裝甲」加入自己的起手手牌。自己場上的機械族怪獸的攻擊力上升600。1回合1次，自己結束階段，可以以自己場上1隻正面表示的機械族怪獸為對象。把原本攻擊力·守備力和那隻怪獸相同的1隻「克隆衍生物」特殊召喚。每次自己場上的機械族怪獸戰鬥破壞對方怪獸，從自己的手牌·牌組把1隻有「金屬化・魔法反射裝甲」的卡名記述的怪獸無視召喚條件特殊召喚。"
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "把1張「金屬化・魔法反射裝甲」加入自己的起手手牌。自己場上的機械族怪獸的攻擊力上升600。1回合1次，自己結束階段，可以以自己場上1隻正面表示的機械族怪獸為對象。把原本攻擊力·守備力和那隻怪獸相同的1隻「克隆衍生物」特殊召喚。每次自己場上的機械族怪獸戰鬥破壞對方怪獸，從自己的手牌·牌組把1隻有「金屬化・魔法反射裝甲」的卡名記述的怪獸無視召喚條件特殊召喚。",
+ "Or paste a mod's GitHub link: its repository (the .zip of its latest release) or a .zip on GitHub.": "或貼上模組的 GitHub 連結：它的儲存庫（最新發行版的 .zip）或 GitHub 上的 .zip 檔案。",
+ "Install from link": "從連結安裝",
+ "Mod's GitHub link": "模組的 GitHub 連結",
+ "Paste a mod's GitHub link first.": "請先貼上模組的 GitHub 連結。",
+ "Downloading the mod…": "正在下載模組…",
+ "The game can only download mods from GitHub (other sites block it). Put the mod's .zip on GitHub: a release of a repository, or the .zip in it.": "遊戲只能從 GitHub 下載模組（其他網站會阻擋下載）。請把模組的 .zip 放到 GitHub：作為儲存庫的發行版，或放在儲存庫中。",
+ "A GitHub link must be the mod's repository (https://github.com/<owner>/<repo>, with the .zip attached to its latest release) or a .zip file on GitHub.": "GitHub 連結必須是模組的儲存庫（https://github.com/<owner>/<repo>，最新發行版附有 .zip）或 GitHub 上的 .zip 檔案。"
 }

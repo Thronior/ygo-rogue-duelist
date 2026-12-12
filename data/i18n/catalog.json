@@ -34048,5 +34048,47 @@
   "en": "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.",
   "kind": "exact",
   "ctx": "relic_fusions.py machine_kings_coating description (Dec 12: starting-hand Metalmorph)"
+ },
+ {
+  "group": "ui",
+  "en": "Or paste a mod's GitHub link: its repository (the .zip of its latest release) or a .zip on GitHub.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Install from link",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Mod's GitHub link",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Paste a mod's GitHub link first.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Downloading the mod…",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "The game can only download mods from GitHub (other sites block it). Put the mod's .zip on GitHub: a release of a repository, or the .zip in it.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "A GitHub link must be the mod's repository (https://github.com/<owner>/<repo>, with the .zip attached to its latest release) or a .zip file on GitHub.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
  }
 ]

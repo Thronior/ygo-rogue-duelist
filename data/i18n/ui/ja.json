@@ -6630,5 +6630,12 @@
  "Equal LP at the turn limit: a draw, so it is played again.": "ターン制限時にLPが同じため引き分け。もう一度行います。",
  "Equal LP at the turn limit: a draw.": "ターン制限時にLPが同じため引き分け。",
  "{0} wins on LP at the turn limit.": "ターン制限でLPの多い{0}の勝ち。",
- "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "「メタル化・魔法反射装甲」1枚を初期手札に加える。自分フィールドの機械族モンスターの攻撃力は600アップする。1ターンに1度、自分エンドフェイズに、自分フィールドの表側表示の機械族モンスター1体を対象にできる。そのモンスターと同じ元々の攻撃力・守備力を持つ「クローントークン」1体を特殊召喚する。自分フィールドの機械族モンスターが戦闘で相手モンスターを破壊する度に、「メタル化・魔法反射装甲」のカード名が記されたモンスター1体を手札・デッキから召喚条件を無視して特殊召喚する。"
+ "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.": "「メタル化・魔法反射装甲」1枚を初期手札に加える。自分フィールドの機械族モンスターの攻撃力は600アップする。1ターンに1度、自分エンドフェイズに、自分フィールドの表側表示の機械族モンスター1体を対象にできる。そのモンスターと同じ元々の攻撃力・守備力を持つ「クローントークン」1体を特殊召喚する。自分フィールドの機械族モンスターが戦闘で相手モンスターを破壊する度に、「メタル化・魔法反射装甲」のカード名が記されたモンスター1体を手札・デッキから召喚条件を無視して特殊召喚する。",
+ "Or paste a mod's GitHub link: its repository (the .zip of its latest release) or a .zip on GitHub.": "またはMODのGitHubリンクを貼り付けます：リポジトリ（最新リリースの.zip）またはGitHub上の.zip。",
+ "Install from link": "リンクからインストール",
+ "Mod's GitHub link": "MODのGitHubリンク",
+ "Paste a mod's GitHub link first.": "先にMODのGitHubリンクを貼り付けてください。",
+ "Downloading the mod…": "MODをダウンロード中…",
+ "The game can only download mods from GitHub (other sites block it). Put the mod's .zip on GitHub: a release of a repository, or the .zip in it.": "ゲームはGitHubからしかMODをダウンロードできません（他のサイトはブロックします）。MODの.zipをGitHubに置いてください：リポジトリのリリース、またはリポジトリ内の.zipとして。",
+ "A GitHub link must be the mod's repository (https://github.com/<owner>/<repo>, with the .zip attached to its latest release) or a .zip file on GitHub.": "GitHubリンクは、MODのリポジトリ（https://github.com/<owner>/<repo>、最新リリースに.zipを添付）か、GitHub上の.zipファイルである必要があります。"
 }

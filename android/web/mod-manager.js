@@ -9,7 +9,7 @@ import {optionsMarkup,readOptionInputs} from './mod-options.js';
 import {canOpenModsFolder,openModsFolder,canChooseModsFolder,chooseModsFolder,resetModsFolder,modsFolderInfo,syncModsFolder} from './mod-folder.js';
 import {updateRowMarkup,updateNotesMarkup,downloadUpdate,checkModUpdates,setAutoUpdate,updateInstalled} from './mod-updates.js';
 import {listBackups,requestRestore,backupsMarkup} from './mod-save-backup.js';
-import {loadCatalogue,catalogueMarkup,myLinks,addLink,removeLink,rememberLink,downloadFromLink,checkLink} from './mod-catalogue.js';
+import {downloadFromLink,checkLink,linkRowMarkup} from './mod-link.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // "Make a mod" opens the Mod Maker outside the game (user 2026-12-09: "a 'make a mod' button that sends to the mod maker
@@ -57,7 +57,8 @@ async function render(){
  }).join('');
  ui.dialog('Mods',`<div class="mod-manager">${notes.join('')}
   <p class="muted">Select a mod's .zip file to install it.</p>
-  <div class="actions">${button('Install a mod…','import','','primary')}${button('Mod catalogue…','catalogue')}${button('Save copies…','backups')}${canOpenModsFolder()?button('Open mods folder','folder'):''}${canChooseModsFolder()?button('Change mods folder…','folder-choose'):''}${folderInfo?.custom?button('Default mods folder','folder-reset'):''}${mods.some(m=>m.manifest.updateUrl)?button('Check for updates','check-updates'):''}${button('Make a mod','maker')}${button('Restart game','restart')}</div>
+  <div class="actions">${button('Install a mod…','import','','primary')}${button('Save copies…','backups')}${canOpenModsFolder()?button('Open mods folder','folder'):''}${canChooseModsFolder()?button('Change mods folder…','folder-choose'):''}${folderInfo?.custom?button('Default mods folder','folder-reset'):''}${mods.some(m=>m.manifest.updateUrl)?button('Check for updates','check-updates'):''}${button('Make a mod','maker')}${button('Restart game','restart')}</div>
+  ${linkRowMarkup(button)}
   <input id="mod-file" type="file" accept=".zip,.ygomod,application/zip" hidden>
   ${mods.length?`<ol class="mod-list">${rows}</ol>`:'<p class="muted">No mods installed yet.</p>'}</div>`);
 }
@@ -85,16 +86,15 @@ function chooseSave(mod,then){
   <div class="actions">${button('A separate save','save-own',mod.id,own?'primary':'')}${button('My normal save','save-normal',mod.id,own?'':'primary')}${button(then==='toggle'?'Cancel':'Back','back')}</div></div>`);
 }
 
-// The mod catalogue (mod-catalogue.js): the game's list and the player's GitHub links; installs go through confirmInstall.
-async function showCatalogue(force=false){
- const catalogue=await loadCatalogue({force}),installed=new Map((await listMods().catch(()=>[])).map(m=>[m.id,m]));freeIcons();
- ui.dialog('Mod catalogue',catalogueMarkup({catalogue,links:myLinks(),installed,esc,button}));
-}
+// Installing from a GitHub link (mod-link.js): the download opens the same install window as a .zip file.
 async function installFromLink(url){
  if(!String(url||'').trim())throw Error('Paste a mod\'s GitHub link first.');
  checkLink(url);ui.toast('Downloading the mod…');const {files,info}=await downloadFromLink(url);
- pending={files,info,link:String(url).trim()};confirmInstall(info,files,await getMod(info.manifest.id));
+ pending={files,info};confirmInstall(info,files,await getMod(info.manifest.id));
 }
+
+// Enter in the link field installs, like the button next to it.
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='mod-link'){e.preventDefault();document.querySelector('[data-mod-do="link-go"]')?.click()}});
 
 async function importFile(file){
  if(/\.rar$/i.test(file.name))throw Error('RAR mods cannot be read yet. Ask the mod maker for the ZIP version.');
@@ -135,12 +135,8 @@ document.addEventListener('click',async e=>{
   if(act==='backup-restore'){ui.dialog('Restore a save copy','<div class="mod-manager"><p>Put your save back to this copy? Your current save is kept as a copy too. The game restarts.</p>'
    +`<div class="actions">${button('Restore','backup-restore-confirm',id,'primary')}${button('Back','backups')}</div></div>`);return}
   if(act==='backup-restore-confirm'){requestRestore(id);location.reload();return}
-  if(act==='catalogue'||act==='catalogue-refresh'){await showCatalogue(act==='catalogue-refresh');return}
   if(act==='link-go'){await installFromLink(document.querySelector('#mod-link')?.value);return}
-  if(act==='link-install'){await installFromLink(id);return}
-  if(act==='link-add'){addLink(document.querySelector('#mod-link')?.value||'');ui.toast('Link kept in My links.');await showCatalogue();return}
-  if(act==='link-remove'){removeLink(id);await showCatalogue();return}
-  if(act==='install-confirm'&&pending){const {files,info,update,link}=pending;pending=null;const old=await getMod(info.manifest.id);await installMod({files,...info},{trusted:info.code.length>0});if(update)updateInstalled(update);if(link)rememberLink(link,info.manifest);changed=true;ui.toast(`${info.manifest.name} installed.`);
+  if(act==='install-confirm'&&pending){const {files,info,update}=pending;pending=null;const old=await getMod(info.manifest.id);await installMod({files,...info},{trusted:info.code.length>0});if(update)updateInstalled(update);changed=true;ui.toast(`${info.manifest.name} installed.`);
    // A new mod that changes the game asks which save it plays on (an update keeps the choice made before).
    const mod=await getMod(info.manifest.id);if(mod?.enabled&&!old?.saveChoice&&!looksOnly(mod.files,mod.manifest)){chooseSave(mod,'install');return}
    await render();return}
