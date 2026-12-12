@@ -5266,14 +5266,3 @@ button.t-face:hover{border-color:#bcdff6;transform:scale(1.06)}
 .credits>p.muted{margin-top:12px}
 .credits>h2{margin:0 0 8px;font-size:1.5em;line-height:1.2;color:#fff}
 .credits>p:first-of-type{margin-top:0}
-/* Dec 11 ritual confirm (Discord Dec 11, R.Pfunden): the Confirm/Cancel of a hand + field material pick take only their
-   orb's room (the hidden label made a 140px strip over the hand cards). In portrait they stay under the hint, where the
-   hand has ended; in landscape the hint lies over the hand, so they sit inside its right end and never cover more of a
-   card than the hint already does. The hint stays clear of the Log/Options buttons. */
-.duel .field-selection.field-hint>.selection-actions button:is(.duel-confirm,.duel-cancel){width:clamp(44px,5vmin,60px);min-width:0;padding:0}
-.duel .field-selection.field-hint>.selection-actions .duel-decision-label{display:none}
-@media (orientation:landscape){
-.duel .field-selection.field-hint:has(>.selection-actions){max-width:80%}
-.duel .field-selection.field-hint:has(>.selection-actions)>.field-selection-panel{padding-right:calc(clamp(44px,5vmin,60px) + 18px)}
-.duel .field-selection.field-hint:has(>.selection-actions>button+button)>.field-selection-panel{padding-right:calc(2 * clamp(44px,5vmin,60px) + 22px)}
-.duel .field-selection.field-hint>.selection-actions{position:absolute;right:8px;top:50%;transform:translateY(-50%);gap:4px;flex-wrap:nowrap}}
