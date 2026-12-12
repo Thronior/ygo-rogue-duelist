@@ -10,13 +10,15 @@ from collections import Counter
 ROOT = Path(__file__).parent / 'data/decks'
 # Card lists by file: path -> (file mtime, {card id: card}); see _era_cards.
 _ERA_CARDS = {}
+MIN_MAIN_CARDS = 20  # an opponent deck file needs at least this many Main Deck cards
+MAX_COPIES = 3  # Ultimate Collector's copy limit per card name, before its banlist
 
 
 def _era_cards(path):
     # Parsed once per file version: opponent records, catalogs and reward slots read many decks.
     stamp = path.stat().st_mtime_ns
     if _ERA_CARDS.get(path, (None,))[0] != stamp:
-        _ERA_CARDS[path] = (stamp, {c['id']: c for c in json.loads(path.read_text(encoding='utf8'))})
+        _ERA_CARDS[path] = (stamp, {card['id']: card for card in json.loads(path.read_text(encoding='utf8'))})
     return _ERA_CARDS[path][1]
 
 
@@ -26,14 +28,14 @@ def read(name, fallback):
     Raises ValueError for a missing file, bad id, unknown card, too few cards or too many copies."""
 
     mapping = json.loads((ROOT / 'index.json').read_text(encoding='utf8')) if (ROOT / 'index.json').exists() else {}
-    p = ROOT / (mapping.get(name, name) + '.ydk')
-    if not p.exists():
-        raise ValueError('Missing opponent deck: ' + str(p))
+    deck_path = ROOT / (mapping.get(name, name) + '.ydk')
+    if not deck_path.exists():
+        raise ValueError('Missing opponent deck: ' + str(deck_path))
     result = dict(fallback)
     result.update(main=[], extra=[], side=[])
     # .ydk layout: '#main', '#extra' and '!side' mark sections; other '#' lines are comments; the rest are card ids.
     section = 'main'
-    for line in p.read_text(encoding='utf-8-sig').splitlines():
+    for line in deck_path.read_text(encoding='utf-8-sig').splitlines():
         line = line.strip()
         if line == '#main':
             section = 'main'
@@ -43,31 +45,34 @@ def read(name, fallback):
             section = 'side'
         elif line and not line.startswith(('#', '!')):
             if not line.isdecimal():
-                raise ValueError('Invalid card ID in ' + str(p) + ': ' + line)
+                raise ValueError('Invalid card ID in ' + str(deck_path) + ': ' + line)
             result[section].append(int(line))
-    if len(result['main']) < 20:
-        raise ValueError(str(p) + ' needs at least 20 main-deck cards.')
+    if len(result['main']) < MIN_MAIN_CARDS:
+        raise ValueError(str(deck_path) + ' needs at least 20 main-deck cards.')
     # Invalid edits should stop before launching the core, rather than strand a run.
     # Custom cards (data/custom-cards.json, including cards a mod adds) may be in opponent decks too (2026-12-01).
     cards = {**_era_cards(ROOT.parent / 'era-cards.json'), **_era_cards(ROOT.parent / 'custom-cards.json')}
-    aliases = {int(k): v for k, v in json.loads((ROOT.parent / 'card-aliases.json').read_text(encoding='utf8')).items()}
+    aliases = {
+        int(written): cid
+        for written, cid in json.loads((ROOT.parent / 'card-aliases.json').read_text(encoding='utf8')).items()
+    }
     # card-aliases.json maps an id written in a deck file to the id of the card in the card list.
     all_cards = result['main'] + result['extra'] + result['side']
-    missing = [c for c in all_cards if aliases.get(c, c) not in cards]
+    missing = [cid for cid in all_cards if aliases.get(cid, cid) not in cards]
     if missing:
-        raise ValueError(p.name + ': unknown/out-of-pool card ID ' + str(missing[0]))
-    counts = Counter(aliases.get(c, c) for c in all_cards)
+        raise ValueError(deck_path.name + ': unknown/out-of-pool card ID ' + str(missing[0]))
+    counts = Counter(aliases.get(cid, cid) for cid in all_cards)
     # Match Ultimate Collector: named copies count across Main, Extra and Side.
     limits = json.loads((ROOT.parent / 'collector-banlist.json').read_text(encoding='utf8'))['names']
-    named_counts = Counter(cards[c]['name'] for c in counts for _ in range(counts[c]))
-    for card_name, n in named_counts.items():
+    named_counts = Counter(cards[cid]['name'] for cid in counts for _ in range(counts[cid]))
+    for card_name, copies in named_counts.items():
         maximum = (
-            3
+            MAX_COPIES
             if fallback.get('ignore_limited_list')
-            else min(3, fallback.get('limit_exceptions', {}).get(card_name, limits.get(card_name, 3)))
+            else min(MAX_COPIES, fallback.get('limit_exceptions', {}).get(card_name, limits.get(card_name, MAX_COPIES)))
         )
-        if n > maximum:
-            raise ValueError(f'{p.name}: {card_name} has {n} copies; Ultimate Collector allows {maximum}.')
+        if copies > maximum:
+            raise ValueError(f'{deck_path.name}: {card_name} has {copies} copies; Ultimate Collector allows {maximum}.')
     for section in ('main', 'extra', 'side'):
-        result[section] = [aliases.get(c, c) for c in result[section]]
+        result[section] = [aliases.get(cid, cid) for cid in result[section]]
     return result

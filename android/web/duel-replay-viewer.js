@@ -6,10 +6,11 @@ import { MobileDuel } from './duel.js';
 import { replayVersion } from './replay-version.js';
 import { relicArtwork, relicImage } from './ui-art.js';
 import { curseIconFile, curseStacks, curseCountBadge } from './experience-ui.js';
-const esc = s =>
-  String(s ?? '').replace(
+const PASSIVES_ARGUMENT = 8; // engine.start's passives script, whose header records the duel's relics and curses
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
 // Plays a stored duel (Run History, flagged replays). `record` = {start: the arguments of engine.start, responses: the
 // recorded answers, build: version it was recorded in}. Reuses CPUViewer's board; seeking works by restarting and
@@ -55,6 +56,7 @@ export class ReplayViewer extends CPUViewer {
     try {
       for (let i = 0; i < replay.length; i++) {
         this.applyDecision(replay[i]);
+        // Every 25 answers, let the page breathe (and notice a newer start).
         if (i % 25 === 24) {
           await new Promise(resolve => setTimeout(resolve, 0));
           if (generation !== this.generation) return;
@@ -71,7 +73,7 @@ export class ReplayViewer extends CPUViewer {
   // The relics and curses active in this duel, as recorded in its script header.
   modifiers() {
     try {
-      const info = JSON.parse(String(this.record.start?.[8] || '').match(/SHADOW_RUN_AI (\{.*\})/)[1]);
+      const info = JSON.parse(String(this.record.start?.[PASSIVES_ARGUMENT] || '').match(/SHADOW_RUN_AI (\{.*\})/)[1]);
       return {
         relics: [...new Set(info.activeRelics?.[0] || [])].filter(id => this.content.artifacts?.[id]),
         curses: curseStacks(info.activeCurses).filter(({ key }) => this.content.curses?.[key])
@@ -160,7 +162,7 @@ export class ReplayViewer extends CPUViewer {
       this.render();
       return this.dialog(
         'Duel log',
-        `<pre class="cpu-log">${this.history.map(x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])).join('\n')}</pre>`
+        `<pre class="cpu-log">${this.history.map(line => String(line).replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char])).join('\n')}</pre>`
       );
     }
     if (action === 'relic' || action === 'curse') {

@@ -17,35 +17,40 @@ export const BEFORE_LINK_KEY = 'ygo-duel-bets-v1-before-link';
 // Set by idle-bets.js reset() (RESET_MARK there).
 export const RESET_KEY = 'sb-link-reset';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+const ALPHABET_SIZE = 31; // ALPHABET.length
+const UNBIASED_BYTES = 248; // 8 x 31: bytes from 248 up are skipped, so every letter is equally likely
+const CODE_LENGTH = 10; // letters, shown as two groups of 5
+const REQUEST_TIMEOUT_MS = 30000;
+const hex = bytes => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 const sha256 = async text => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 
 // The link's Shadow Betting code: K7QXM-4TB9R style, from the link's group id and token.
 export async function linkCode({ group, token }) {
   let out = '';
-  for (let round = 0; out.length < 10; round++)
-    for (const b of await sha256(`shadow-betting-link-v1\n${group}\n${token}\n${round}`))
-      if (b < 248 && out.length < 10) out += ALPHABET[b % 31];
+  for (let round = 0; out.length < CODE_LENGTH; round++)
+    for (const byte of await sha256(`shadow-betting-link-v1\n${group}\n${token}\n${round}`))
+      if (byte < UNBIASED_BYTES && out.length < CODE_LENGTH) out += ALPHABET[byte % ALPHABET_SIZE];
   return out.slice(0, 5) + '-' + out.slice(5);
 }
 
-const num = x => (Number.isFinite(Number(x)) ? Number(x) : 0);
+const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
 // Progress of a save: money earned over all runs (lifetime; older saves only have this run's), bets placed, this run's money.
 export function progressOf(text) {
-  let s;
+  let save;
   try {
-    s = JSON.parse(text);
+    save = JSON.parse(text);
   } catch {
     return [-1, -1, -1];
   }
-  if (!s || typeof s !== 'object') return [-1, -1, -1];
-  return [Math.max(num(s.lifetime), num(s.earned)), num(s.stats?.bets), num(s.earned)];
+  if (!save || typeof save !== 'object') return [-1, -1, -1];
+  return [Math.max(num(save.lifetime), num(save.earned)), num(save.stats?.bets), num(save.earned)];
 }
 // 1 when save a has more progress than save b, -1 when less, 0 when equal (progressOf, compared field by field).
 export function compareSaves(a, b) {
-  const x = progressOf(a),
-    y = progressOf(b);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+  const progressA = progressOf(a),
+    progressB = progressOf(b);
+  for (let i = 0; i < progressA.length; i++)
+    if (progressA[i] !== progressB[i]) return progressA[i] > progressB[i] ? 1 : -1;
   return 0;
 }
 
@@ -61,9 +66,9 @@ export function createSbLink({
   // POSTs one /backup/ operation to the rooms Worker (its address read once from multiplayer-config.json).
   async function post(op, body) {
     if (!base) {
-      const config = await request(configUrl).then(r => {
-        if (!r.ok) throw Error('Shadow Betting could not sync right now.');
-        return r.json();
+      const config = await request(configUrl).then(response => {
+        if (!response.ok) throw Error('Shadow Betting could not sync right now.');
+        return response.json();
       });
       base = String(config.signalingUrl).replace(/\/$/, '') + '/backup/';
     }
@@ -72,14 +77,14 @@ export function createSbLink({
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30000)
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
   }
   // This device's { code, epoch } for the link's save, or null.
   const record = () => {
     try {
-      const v = JSON.parse(storage.getItem(LINK_KEYS.epoch) || 'null');
-      return v && typeof v.code === 'string' ? v : null;
+      const entry = JSON.parse(storage.getItem(LINK_KEYS.epoch) || 'null');
+      return entry && typeof entry.code === 'string' ? entry : null;
     } catch {
       return null;
     }
@@ -92,8 +97,8 @@ export function createSbLink({
     const code = await linkCode(link),
       { id, auth } = await cloudKeys(code),
       local = storage.getItem(SAVE_KEY),
-      rec = record(),
-      onLink = rec?.code === code;
+      saved = record(),
+      onLink = saved?.code === code;
     const reset = onLink && !!storage.getItem(RESET_KEY),
       hashOf = async text => hex(await sha256(code + '\n' + text)),
       localHash = local ? await hashOf(local) : '';
@@ -101,9 +106,9 @@ export function createSbLink({
     if (adopt === null && local && !reset && onLink && storage.getItem(LINK_KEYS.sent) === localHash)
       return { status: 'unchanged', hasSave: true };
     let remote = null;
-    const r = await post('load', { id, auth });
-    if (r.ok) {
-      const { blob, savedAt } = await r.json(),
+    const response = await post('load', { id, auth });
+    if (response.ok) {
+      const { blob, savedAt } = await response.json(),
         value = await openSave(code, blob);
       if (value?.format === SAVE_FORMAT && typeof value.save === 'string') {
         JSON.parse(value.save);
@@ -113,13 +118,13 @@ export function createSbLink({
           epoch: Math.max(0, Math.floor(num(value.epoch)))
         };
       }
-    } else if (r.status !== 404) throw Error('Shadow Betting could not sync right now.');
+    } else if (response.status !== 404) throw Error('Shadow Betting could not sync right now.');
     // A device new to this link compares progress only; one that reset here starts the next generation.
-    let epoch = onLink ? Math.max(0, Math.floor(num(rec.epoch))) : remote?.epoch || 0;
+    let epoch = onLink ? Math.max(0, Math.floor(num(saved.epoch))) : remote?.epoch || 0;
     if (reset) epoch = Math.max(epoch, remote?.epoch || 0) + 1;
     // Records the epoch this device is on and clears the reset mark.
-    const keep = e => {
-      storage.setItem(LINK_KEYS.epoch, JSON.stringify({ code, epoch: e }));
+    const keep = kept => {
+      storage.setItem(LINK_KEYS.epoch, JSON.stringify({ code, epoch: kept }));
       storage.removeItem(RESET_KEY);
     };
     if (!local && !remote) {
@@ -149,10 +154,10 @@ export function createSbLink({
       return { status: 'same', hasSave: true };
     }
     const blob = await sealSave(code, { format: SAVE_FORMAT, save: local, savedAt: now(), epoch }),
-      w = await post('save', { id, auth, blob });
+      upload = await post('save', { id, auth, blob });
     // The server takes one save per code every 20 seconds: the next sync sends it.
-    if (w.status === 429) return { status: 'later', hasSave: !!remote };
-    if (!w.ok) throw Error('Shadow Betting could not sync right now.');
+    if (upload.status === 429) return { status: 'later', hasSave: !!remote };
+    if (!upload.ok) throw Error('Shadow Betting could not sync right now.');
     storage.setItem(LINK_KEYS.sent, localHash);
     keep(epoch);
     return { status: 'sent', hasSave: true };

@@ -6,14 +6,15 @@
 // Cost: a few listeners that do nothing until a finger rests on a card; one timer per press.
 export const HOLD_MS = 450,
   MOVE_PX = 10; // MOVE_PX stays under attack-drag.js DRAG_START_PX, so a drag always cancels the hold
+const CLICK_SUPPRESS_MS = 600; // how long after lifting the finger its click is still swallowed
 
 // The duel card a hold at this target reads, or null.
 export function readableCard(target, modal) {
-  const el = target?.closest?.('.duel [data-preview]');
-  return el && Number(el.dataset.preview) > 0 && !modal?.contains(el) ? el : null;
+  const card = target?.closest?.('.duel [data-preview]');
+  return card && Number(card.dataset.preview) > 0 && !modal?.contains(card) ? card : null;
 }
 
-// open(el) opens the card window and returns it (null if it did not open); close(panel) closes that window if it is still
+// open(card) opens the card window and returns it (null if it did not open); close(panel) closes that window if it is still
 // the one shown. enabled() is the setting, inDuel() is true while a duel is on screen.
 export function installHoldToRead({
   doc = document,
@@ -29,13 +30,13 @@ export function installHoldToRead({
     suppressUntil = 0;
   const finish = () => {
     if (!press) return;
-    const p = press;
+    const ended = press;
     press = null;
-    clearTimeout(p.timer);
+    clearTimeout(ended.timer);
     // The click that follows lifting the finger is not a tap on the card (it would open its actions).
-    if (p.panel) {
-      suppressUntil = performance.now() + 600;
-      close(p.panel);
+    if (ended.panel) {
+      suppressUntil = performance.now() + CLICK_SUPPRESS_MS;
+      close(ended.panel);
     }
   };
   doc.addEventListener(
@@ -47,14 +48,14 @@ export function installHoldToRead({
         return;
       } // a second finger ends the hold
       if (e.pointerType !== 'touch' || !e.isPrimary || modal.open || !inDuel() || !enabled()) return;
-      const el = readableCard(e.target, modal);
-      if (!el) return;
-      const code = el.dataset.preview,
-        p = (press = { id: e.pointerId, x: e.clientX, y: e.clientY, panel: null });
-      p.timer = setTimeout(() => {
-        if (press !== p || !el.isConnected || el.dataset.preview !== code || modal.open || !inDuel()) return;
-        p.panel = open(el) || null;
-        if (!p.panel) press = null;
+      const card = readableCard(e.target, modal);
+      if (!card) return;
+      const code = card.dataset.preview,
+        held = (press = { id: e.pointerId, x: e.clientX, y: e.clientY, panel: null });
+      held.timer = setTimeout(() => {
+        if (press !== held || !card.isConnected || card.dataset.preview !== code || modal.open || !inDuel()) return;
+        held.panel = open(card) || null;
+        if (!held.panel) press = null;
       }, holdMs);
     },
     true

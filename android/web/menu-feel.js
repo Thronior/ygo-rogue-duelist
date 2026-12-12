@@ -3,6 +3,12 @@
 // Menu screen entrances and button press depth, shared by solo and online screens.
 // Opacity and translate only, input is never blocked, and the duel board keeps its own presentation.
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const FADE_MS = 200;
+const QUIET_FADE_MS = 140; // reduced motion or Performance mode: the fade only, shorter
+const SETTLE_MS = 220;
+const PRESS_DEPTH_PX = 5; // how far a pressed button sinks, whatever its size
+const MIN_PRESS_SCALE = 0.95; // large tiles barely sink, small icons no more than this
+const MAX_PRESS_SCALE = 0.99;
 // One fade on the screen root plus translate-only settles: fading children separately promotes
 // their scrolling content to new layers, which tripled the first-frame cost of a page in profiling.
 const settles = [
@@ -13,14 +19,16 @@ const settles = [
 // One fade on the screen root plus the header / logo / carousel settles; `progress` (ms) starts them part-way through.
 function enter(root, progress) {
   const quiet = reduced.matches || document.documentElement.classList.contains('performance-mode');
-  const list = [root.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: quiet ? 140 : 200, easing: 'ease-out' })];
+  const list = [
+    root.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: quiet ? QUIET_FADE_MS : FADE_MS, easing: 'ease-out' })
+  ];
   if (!quiet)
-    for (const [selector, y] of settles) {
-      const el = root.querySelector(selector);
-      if (el)
+    for (const [selector, offsetY] of settles) {
+      const element = root.querySelector(selector);
+      if (element)
         list.push(
-          el.animate([{ translate: `0 ${y}px` }, { translate: '0 0' }], {
-            duration: 220,
+          element.animate([{ translate: `0 ${offsetY}px` }, { translate: '0 0' }], {
+            duration: SETTLE_MS,
             easing: 'cubic-bezier(.2,.7,.3,1)'
           })
         );
@@ -41,9 +49,10 @@ export function mountMenuFeel(app, screenKey) {
     const nextKey = screenKey(next);
     // A re-render during an entrance continues it from its real progress; any other re-render
     // of the same screen stays still.
-    const live = nextKey === key ? running.filter(a => a.pending || a.playState === 'running') : [];
-    const progress = live.length ? Math.max(...live.map(a => a.currentTime || 0)) : 0;
-    running.forEach(a => a.cancel());
+    const live =
+      nextKey === key ? running.filter(animation => animation.pending || animation.playState === 'running') : [];
+    const progress = live.length ? Math.max(...live.map(animation => animation.currentTime || 0)) : 0;
+    running.forEach(animation => animation.cancel());
     running = [];
     if (nextKey === key && !live.length) return;
     key = nextKey;
@@ -56,10 +65,13 @@ export function mountMenuFeel(app, screenKey) {
     e => {
       const button = e.target.closest?.('button');
       if (!button || button.disabled || button.style.getPropertyValue('--press') || button.closest('.duel')) return;
-      const r = button.getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
       button.style.setProperty(
         '--press',
-        Math.min(0.99, Math.max(0.95, 1 - 5 / Math.max(r.width, r.height, 1))).toFixed(3)
+        Math.min(
+          MAX_PRESS_SCALE,
+          Math.max(MIN_PRESS_SCALE, 1 - PRESS_DEPTH_PX / Math.max(rect.width, rect.height, 1))
+        ).toFixed(3)
       );
     },
     { capture: true, passive: true }

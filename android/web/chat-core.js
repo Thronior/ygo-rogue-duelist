@@ -14,6 +14,8 @@ export const CHAT_MAX = 200,
   CHAT_BURST = 5,
   CHAT_FRAME_MAX = 2048;
 const ID = /^[A-Za-z0-9_-]{1,24}$/;
+const ID_MAX = 24; // characters of a message id (the ID pattern above)
+const MAX_PLAYER_SEAT = 3; // player seats are 0-3 (2v2 rooms)
 // Control characters (C0, DEL, C1), zero-width and invisible format characters, line and paragraph separators, and
 // every bidirectional override, embedding and isolate (U+202A-202E, U+2066-2069, U+200E/200F, U+061C), so text and
 // names cannot be spoofed visually. Newlines become spaces: chat is one line per message.
@@ -39,26 +41,29 @@ export const validChatId = id => typeof id === 'string' && ID.test(id);
 // SPECTATOR_SEAT + number (101..108), so player seats (0-3) and spectators never collide; mute and dedupe work alike.
 export const SPECTATOR_SEAT = 100,
   WATCH_MAX = 8;
-export const spectatorSeat = n => (Number.isInteger(n) && n >= 1 && n <= WATCH_MAX ? SPECTATOR_SEAT + n : null);
+export const spectatorSeat = number =>
+  Number.isInteger(number) && number >= 1 && number <= WATCH_MAX ? SPECTATOR_SEAT + number : null;
 // True for a spectator sender (SPECTATOR_SEAT + 1 .. SPECTATOR_SEAT + WATCH_MAX).
 export const isSpectatorSeat = seat =>
   Number.isInteger(seat) && seat > SPECTATOR_SEAT && seat <= SPECTATOR_SEAT + WATCH_MAX;
 export const spectatorNumber = seat => (isSpectatorSeat(seat) ? seat - SPECTATOR_SEAT : null);
 // A valid chat sender: a player seat 0-3 or a spectator sender.
-export const validSender = seat => (Number.isInteger(seat) && seat >= 0 && seat <= 3) || isSpectatorSeat(seat);
+export const validSender = seat =>
+  (Number.isInteger(seat) && seat >= 0 && seat <= MAX_PLAYER_SEAT) || isSpectatorSeat(seat);
 // The sender of a line from a room hub: a player's seat, or a spectator (never both). The hub sets these from the
 // socket; anything else is no sender at all.
-export function hubChatSender(m) {
-  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
-  if (m.watch === undefined) return Number.isInteger(m.seat) && m.seat >= 0 && m.seat <= 3 ? m.seat : null;
-  return m.seat === undefined ? spectatorSeat(m.watch) : null;
+export function hubChatSender(message) {
+  if (!message || typeof message !== 'object' || Array.isArray(message)) return null;
+  if (message.watch === undefined)
+    return Number.isInteger(message.seat) && message.seat >= 0 && message.seat <= MAX_PLAYER_SEAT ? message.seat : null;
+  return message.seat === undefined ? spectatorSeat(message.watch) : null;
 }
 let counter = 0;
 // Short random id (24 characters at most) for a new message; with the seat it identifies a message for de-duplication.
 export function newChatId() {
   counter = (counter + 1) % 1e6;
   return (Date.now().toString(36) + counter.toString(36) + Math.random().toString(36).slice(2, 6))
-    .slice(0, 24)
+    .slice(0, ID_MAX)
     .replace(/[^A-Za-z0-9]/g, 'x');
 }
 // A chat frame from the partner (Tag) or the hub (Draft, Collector). Anything that is not exactly this shape is dropped:
@@ -121,14 +126,14 @@ export class ChatLog {
   }
   // True when this message was already added (retransmits are ignored).
   has(id, seat) {
-    return this.items.some(m => m.id === id && m.seat === seat);
+    return this.items.some(message => message.id === id && message.seat === seat);
   }
   // Adds a message and returns it, or null when it is invalid, empty, a duplicate (a pending one is then marked sent) or from a muted seat.
   add({ id, seat, text, at = Date.now(), mine = false, pending = false, team = false }) {
     if (!validChatId(id) || !validSender(seat)) return null;
     const clean = cleanChat(text);
     if (!clean) return null;
-    const known = this.items.find(m => m.id === id && m.seat === seat);
+    const known = this.items.find(message => message.id === id && message.seat === seat);
     if (known) {
       if (known.pending && !pending) known.pending = false;
       return null;
@@ -152,7 +157,7 @@ export class ChatLog {
   mute(seat) {
     if (Number.isInteger(seat)) {
       this.muted.add(seat);
-      this.items = this.items.filter(m => m.mine || m.seat !== seat);
+      this.items = this.items.filter(message => message.mine || message.seat !== seat);
     }
   }
   unmute(seat) {
@@ -162,8 +167,8 @@ export class ChatLog {
     this.items = [];
     this.muted.clear();
   }
-  recent(n = CHAT_HISTORY) {
-    return this.items.slice(-n);
+  recent(count = CHAT_HISTORY) {
+    return this.items.slice(-count);
   }
 }
 // Unread count and the once-per-10-seconds alert (a short sound and a badge pulse).

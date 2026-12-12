@@ -296,7 +296,8 @@ Duel.RegisterEffect(e,0) end'''
         )
         return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CHANGE_LEVEL) e:SetTargetRange(LOCATION_HAND,0)
 e:SetTarget(function(e,c) return c:IsMonster() and c:IsSetCard({SET_SPHINX}) end){condition} e:SetValue(4) Duel.RegisterEffect(e,0) end'''
-    # Toon Premiere: a Toon World from the Deck goes face-up into the Spell & Trap Zone, so no 1000 LP is paid (no activation).
+    # Toon Premiere: a Toon World (15259703) from the Deck goes face-up into the Spell & Trap Zone, so no 1000 LP is paid
+    # (no activation).
     if kind == 'starting_toon_world':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_STARTUP)
 e:SetOperation(function(e) e:Reset() local tc=Duel.GetFirstMatchingCard(Card.IsCode,0,LOCATION_DECK,0,nil,15259703) if tc and Duel.GetLocationCount(0,LOCATION_SZONE)>0 then --[[relic-hint]] Duel.MoveToField(tc,0,0,LOCATION_SZONE,POS_FACEUP,true) end end) Duel.RegisterEffect(e,0) end'''
@@ -310,7 +311,7 @@ e:SetOperation(function(e) e:Reset() local tc=Duel.GetFirstMatchingCard(Card.IsC
 t:SetTargetRange(LOCATION_SZONE,0) t:SetTarget(function(e,c) return c:IsCode(94212438,31893528,67287533,94772232,30170981) end) t:SetValue(1) Duel.RegisterEffect(t,0) end'''
     # starting_field_spell, starting_low_level, starting_union and starting_ritual each add one random matching card from the
     # Deck to the opening hand (REASON_RULE: not a card effect). TEAM_HAND_KINDS below runs the starting-hand kinds once for each
-    # Tag team member.
+    # Tag team member. starting_low_level takes a Level 1-4 "LV" monster (set code 0x41).
     if kind == 'starting_field_spell':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_STARTUP)
 e:SetOperation(function(e) e:Reset() local g=Duel.GetMatchingGroup(function(c) return c:IsSpell() and c:IsType(TYPE_FIELD) and c:IsAbleToHand() end,0,LOCATION_DECK,0,nil) if #g>0 then Duel.SendtoHand(g:RandomSelect(0,1),0,REASON_RULE) end end) Duel.RegisterEffect(e,0) end'''
@@ -329,7 +330,7 @@ e:SetOperation(function(e) e:Reset() local g=Duel.GetMatchingGroup(function(c) r
     if kind == 'starting_ritual':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_STARTUP)
 e:SetOperation(function(e) e:Reset() local g=Duel.GetMatchingGroup(function(c) return c:IsType(TYPE_RITUAL) and (c:IsMonster() or c:IsSpell()) and c:IsAbleToHand() end,0,LOCATION_DECK,0,nil) if #g>0 then Duel.SendtoHand(g:RandomSelect(0,1),0,REASON_RULE) end end) Duel.RegisterEffect(e,0) end'''
-    # LEVEL UP (user, 2026-11-29): the Deck's "Level Up!" if there is one, otherwise a new one from outside the Duel, so the
+    # LEVEL UP (user, 2026-11-29): the Deck's "Level Up!" (25290459) if there is one, otherwise a new one from outside the Duel, so the
     # relic works in every mode (Free Duels and Draft build their Decks without the copy campaign_expansion adds).
     if kind == 'starting_level_up':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_STARTUP)
@@ -445,7 +446,7 @@ e:SetOperation(function()
  local chosen=g:Select(0,1,1,nil)
  Duel.SendtoHand(chosen,nil,REASON_EFFECT)
 end) Duel.RegisterEffect(e,0) end'''
-    # Final Hour (itch Dec 9, Voidmaster94; the user: "will change it"): the Deck's "Final Countdown", not a new one from outside
+    # Final Hour (itch Dec 9, Voidmaster94; the user: "will change it"): the Deck's "Final Countdown" (95308449), not a new one from outside
     # the Duel, so the copy the relic adds to the card pool matters. Nothing when the Deck has none. Once per Tag member.
     if kind == 'countdown':
         return '''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_STARTUP)
@@ -543,11 +544,11 @@ def each_team_member(lua):
     tail = ' end) Duel.RegisterEffect(e,0) end'
     if not lua or head not in lua or not lua.endswith(tail):
         return lua
-    at = lua.index(head) + len(head)
+    body_start = lua.index(head) + len(head)
     return (
-        lua[:at]
+        lua[:body_start]
         + 'local function add() '
-        + lua[at : -len(tail)]
+        + lua[body_start : -len(tail)]
         + ' end local n=Duel.GetPlayersCount(0) for i=1,n do add() if n>1 then Duel.TagSwap(0) end end'
         + tail
     )

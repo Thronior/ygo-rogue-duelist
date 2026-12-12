@@ -18,6 +18,22 @@ BY_NAME = {}
 # CHARACTERS, OPPONENTS, ARTIFACTS and the run actions (new_run, save, open_pack, opponent_deck,
 # prepare_duel, finish_duel, restock, buy) are installed by campaign_expansion.install() below.
 
+# EDOPro card type bits (a card's data['type']).
+TYPE_MONSTER = 0x1
+TYPE_FUSION = 0x40
+# Types that keep a monster out of a starting deck: TYPE_FUSION 0x40, TYPE_RITUAL 0x80 and TYPE_SPSUMMON 0x2000000
+# (monsters that need a Special Summon).
+NOT_STARTER_TYPES = 0x40 | 0x80 | 0x2000000
+MAX_COPIES = 3  # the usual copy limit of one card name
+# Largest Main and Extra Deck of a fixed player deck (legal_fixed_cards).
+FIXED_MAIN_MAX = 60
+FIXED_EXTRA_MAX = 15
+# auto_score: Extra Deck cards are never auto-picked; Normal-Summonable starters come first (stronger first), then
+# Spells and Traps, then other monsters (their ATK minus the Spell/Trap score).
+EXTRA_DECK_SCORE = -10000
+STARTER_SCORE = 3000
+SPELL_TRAP_SCORE = 2500
+
 
 def deck(run):
     """The card ids of the chosen deck (run['selected'] holds indices into run['pool'])."""
@@ -26,14 +42,13 @@ def deck(run):
 
 def is_extra(cid):
     """Whether the card goes in the Extra Deck (checks only TYPE_FUSION)."""
-    # 64 = TYPE_FUSION (0x40).
-    return bool(BY_ID[cid]['data']['type'] & 64)
+    return bool(BY_ID[cid]['data']['type'] & TYPE_FUSION)
 
 
 def card_identity(cid):
     """Lower-cased name of the card, or of the card it is an alias of (alternate artwork shares its original's name)."""
-    c = BY_ID[cid]
-    return BY_ID.get(c['data'].get('alias', 0), c)['name'].casefold()
+    card = BY_ID[cid]
+    return BY_ID.get(card['data'].get('alias', 0), card)['name'].casefold()
 
 
 def print_identity(cid):
@@ -53,21 +68,21 @@ def limit_identity(cid):
 def legal_fixed_cards(main, extra):
     """Apply shared-name limits to fixed player decks before presenting them."""
     counts = Counter()
-    out = [[], []]
+    kept = [[], []]
     for zone, cards in enumerate((main, extra)):
         for cid in cards:
-            key = limit_identity(cid)
-            if counts[key] >= 3 or len(out[zone]) >= (60 if zone == 0 else 15):
+            identity = limit_identity(cid)
+            if counts[identity] >= MAX_COPIES or len(kept[zone]) >= (FIXED_MAIN_MAX if zone == 0 else FIXED_EXTRA_MAX):
                 continue
-            counts[key] += 1
-            out[zone].append(cid)
-    return out
+            counts[identity] += 1
+            kept[zone].append(cid)
+    return kept
 
 
 def validate(run):
     """None if the run's deck is legal, else the sentence telling the player what is wrong."""
     cards = deck(run)
-    main = sum(not is_extra(c) for c in cards)
+    main = sum(not is_extra(cid) for cid in cards)
     extra = len(cards) - main
     from approved_relics import minimum
 
@@ -83,24 +98,24 @@ def validate(run):
 
     limit = copy_limit(run)
     if mod_deck_rules.current(run).get('limits'):
-        counts = Counter(limit_identity(c) for c in cards)
-        for c in cards:
-            most = card_limit(run, c)
-            if most is not None and counts[limit_identity(c)] > most:
-                name = BY_ID.get(BY_ID[c]['data'].get('alias', 0), BY_ID[c])['name']
+        counts = Counter(limit_identity(cid) for cid in cards)
+        for cid in cards:
+            most = card_limit(run, cid)
+            if most is not None and counts[limit_identity(cid)] > most:
+                name = BY_ID.get(BY_ID[cid]['data'].get('alias', 0), BY_ID[cid])['name']
                 return (
                     f'{name} is Forbidden: take it out of your Deck.'
                     if most == 0
-                    else f'You have {counts[limit_identity(c)]} copies of {name}. You can use at most {most}.'
+                    else f'You have {counts[limit_identity(cid)]} copies of {name}. You can use at most {most}.'
                 )
     if limit is not None:
-        counts = Counter(limit_identity(c) for c in cards)
-        over = next((c for c in cards if counts[limit_identity(c)] > limit), None)
+        counts = Counter(limit_identity(cid) for cid in cards)
+        over = next((cid for cid in cards if counts[limit_identity(cid)] > limit), None)
         # Name the card (Discord, 2026-11-15: four Fire Princess blocked a Tag lock-in and the message did not say which).
         if over is not None:
             return (
                 f"You have {counts[limit_identity(over)]} copies of {BY_ID.get(BY_ID[over]['data'].get('alias', 0), BY_ID[over])['name']}. You can use at most three copies of a card."
-                if limit == 3
+                if limit == MAX_COPIES
                 else 'Singleton Pact: your Deck can contain only 1 copy of each card.'
                 if 'cursed_singleton_pact' in run.get('artifacts', [])
                 else f"You have {counts[limit_identity(over)]} copies of {BY_ID.get(BY_ID[over]['data'].get('alias', 0), BY_ID[over])['name']}. You can use at most {limit}."
@@ -115,7 +130,7 @@ def auto_deck(run):
     if fixed_deck(run):
         return
     # Every signature card stays in the deck; they fill the first pool slots (the Deck Assembler variant has none).
-    chosen, counts = list(range(len(run['guaranteed']))), Counter(limit_identity(c) for c in run['guaranteed'])
+    chosen, counts = list(range(len(run['guaranteed']))), Counter(limit_identity(cid) for cid in run['guaranteed'])
     options = list(range(len(chosen), len(run['pool'])))
     score = lambda i: auto_score(run, i)
     for i in sorted(options, key=score, reverse=True):
@@ -131,12 +146,16 @@ def auto_deck(run):
 
 # A playable draft needs enough low-level monsters, then useful spells/traps.
 def auto_score(run, i):
-    c = BY_ID[run['pool'][i]]
-    if is_extra(c['id']):
-        return -10000
-    if c['data']['type'] & 1:
-        return 3000 + max(c['atk'], c['defense']) if normal_starter(c['id']) else c['atk'] - 2500
-    return 2500
+    card = BY_ID[run['pool'][i]]
+    if is_extra(card['id']):
+        return EXTRA_DECK_SCORE
+    if card['data']['type'] & TYPE_MONSTER:
+        return (
+            STARTER_SCORE + max(card['atk'], card['defense'])
+            if normal_starter(card['id'])
+            else card['atk'] - SPELL_TRAP_SCORE
+        )
+    return SPELL_TRAP_SCORE
 
 
 # Auto-fill (user, 2026-11-23): the pool indices that bring the Main Deck up to its minimum, best first by auto_deck's
@@ -181,12 +200,11 @@ install(sys.modules[__name__])
 
 def normal_starter(cid):
     """Whether the card is a plain Normal-Summonable monster of level 1-4 (what a starting deck needs)."""
-    # 0x40 fusion, 0x80 ritual, 0x2000000 TYPE_SPSUMMON (monsters that need a Special Summon).
-    c = BY_ID[cid]
-    t = c['data']['type']
+    card = BY_ID[cid]
+    card_type = card['data']['type']
     return (
-        bool(t & 1)
-        and not bool(t & (0x40 | 0x80 | 0x2000000))
-        and 1 <= c['level'] <= 4
-        and 'cannot be normal summoned' not in c.get('desc', '').lower()
+        bool(card_type & TYPE_MONSTER)
+        and not bool(card_type & NOT_STARTER_TYPES)
+        and 1 <= card['level'] <= 4
+        and 'cannot be normal summoned' not in card.get('desc', '').lower()
     )

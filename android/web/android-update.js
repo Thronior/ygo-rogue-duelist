@@ -2,12 +2,13 @@
 // tools/test_android_update.mjs.
 // True when `remote` is a higher x.y.z than `local` (a leading "v" is fine); false for anything that is not x.y.z.
 export function newerVersion(remote, local) {
-  const parse = v => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v));
-  const a = parse(remote),
-    b = parse(local);
-  if (!a || !b) return false;
+  const parse = version => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(version));
+  const remoteParts = parse(remote),
+    localParts = parse(local);
+  if (!remoteParts || !localParts) return false;
+  // Match groups 1-3: major, minor, patch.
   for (let i = 1; i < 4; i++) {
-    if (+a[i] !== +b[i]) return +a[i] > +b[i];
+    if (+remoteParts[i] !== +localParts[i]) return +remoteParts[i] > +localParts[i];
   }
   return false;
 }
@@ -20,47 +21,48 @@ const MANIFEST = 'https://github.com/Thronior/ygo-rogue-duelist/releases/latest/
 // The native updater checks the APK's SHA-256 and signing key, so a mirror can't swap the game (UpdatePolicy.MIRRORS).
 export const MANIFEST_MIRRORS = ['https://gh-proxy.org/'];
 const NONE = 'No Android update is available from the release service.';
+const TIMEOUT_MS = 15000;
 // Returns the latest release tag, only if it is a real release that carries the Android APK.
 async function fromApi(fetcher) {
-  const r = await fetcher(API, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw Error('Could not check for updates. Please try again later.');
-  const release = await r.json();
-  if (release.draft || release.prerelease || !release.assets?.some(a => a.name === 'YGO-Rogue-Android.apk'))
+  const response = await fetcher(API, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!response.ok) throw Error('Could not check for updates. Please try again later.');
+  const release = await response.json();
+  if (release.draft || release.prerelease || !release.assets?.some(asset => asset.name === 'YGO-Rogue-Android.apk'))
     throw Error(NONE);
   return release.tag_name;
 }
 // Same answer from the release manifest fetched through a mirror; returns "v<version>".
 async function fromMirror(fetcher, mirror) {
-  const r = await fetcher(`${mirror}${MANIFEST}?t=${Date.now()}`, {
+  const response = await fetcher(`${mirror}${MANIFEST}?t=${Date.now()}`, {
     cache: 'no-store',
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(TIMEOUT_MS)
   });
-  if (!r.ok) throw Error('Could not check for updates. Please try again later.');
-  const manifest = await r.json();
+  if (!response.ok) throw Error('Could not check for updates. Please try again later.');
+  const manifest = await response.json();
   if (!/^\d+\.\d+\.\d+$/.test(manifest.version) || !manifest.files?.['YGO-Rogue-Android.apk']) throw Error(NONE);
   return `v${manifest.version}`;
 }
 // Asks each source in turn (the first that answers wins; for language "zh" the mirror is tried first) and compares with the
 // installed version from build.json. Returns { installed, latest, available }; throws the first error if every source failed.
 export async function checkAndroidUpdate(fetcher = fetch, language = 'en') {
-  const sources = [() => fromApi(fetcher), ...MANIFEST_MIRRORS.map(m => () => fromMirror(fetcher, m))];
+  const sources = [() => fromApi(fetcher), ...MANIFEST_MIRRORS.map(mirror => () => fromMirror(fetcher, mirror))];
   if (language === 'zh') sources.push(sources.shift());
-  const build = fetcher('build.json').then(r => {
-    if (!r.ok) throw Error('Could not read installed version.');
-    return r.json();
+  const build = fetcher('build.json').then(response => {
+    if (!response.ok) throw Error('Could not read installed version.');
+    return response.json();
   });
   build.catch(() => {});
-  let latest, first;
+  let latest, firstError;
   for (const source of sources) {
     try {
       latest = await source();
       break;
     } catch (error) {
-      first ??= error;
+      firstError ??= error;
     }
   }
   const installed = (await build).version;
-  if (latest === undefined) throw first;
+  if (latest === undefined) throw firstError;
   return { installed, latest, available: newerVersion(latest, installed) };
 }
 

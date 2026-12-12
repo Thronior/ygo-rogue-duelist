@@ -7,6 +7,26 @@ matching they read. Mods change the numbers through mod_weights.py (last lines o
 
 import re
 
+# EDOPro TYPE_ bits of a card record's c['data']['type'].
+TYPE_MONSTER = 0x1
+TYPE_FUSION = 0x40
+TYPE_RITUAL = 0x80
+TYPE_UNION = 0x400
+# EDOPro set codes of the archetypes some relics follow.
+ARCHFIEND_SETCODE = 0x45
+DARK_SCORPION_SETCODE = 0x1A
+LV_SETCODE = 0x41
+SPHINX_SETCODE = 0x5C
+MAGNET_WARRIOR_SETCODE = 0x3066  # "Magnet Warrior" (Alpha, Beta, Gamma, Valkyrion)
+MAGNA_WARRIOR_SETCODE = 0x1066  # "Magna Warrior"
+SETCODE_ARCHETYPE_BITS = 0xFFF  # the low 12 bits of a set code name the archetype, higher bits a sub-archetype
+HARPIE_LADY_ID = 76812113  # "Harpie Lady", also the alias of the cards always treated as it
+# LP the run can heal up to between duels (healing_limit).
+HEALING_LIMIT = 8000
+HARD_HEALING_LIMIT = 4000  # the limit from Challenge Level HARD_HEALING_LEVEL up
+HARD_HEALING_LEVEL = 4
+ANKH_HEALING = 2000  # each Diamond Ankh raises the limit by this
+
 # One row per archetype relic: (relic id, name, what its extra card pool holds (shown in the text), card name whose art it uses).
 DEFINITIONS = [
     (
@@ -107,14 +127,13 @@ FUSED_STOCK_BOOST, FUSED_STOCK_CAP = 4.0, 30.0
 
 def is_archfiend(c):
     """Whether card record c is an Archfiend card (by name or set code)."""
-    # Setcode 0x45 is the Archfiend archetype.
-    return 'archfiend' in c['name'].lower() or _setcode(c, 0x45)
+    return 'archfiend' in c['name'].lower() or _setcode(c, ARCHFIEND_SETCODE)
 
 
 def fused_stock_test(run):
     """The card test for the run's fused bonus-stock relics, or None when it owns none."""
     owned = set(run.get('artifacts', [])) | {run.get('mirror_copy')}
-    pieces = [FUSED_STOCK[k] for k in FUSED_STOCK if k in owned]
+    pieces = [FUSED_STOCK[fused] for fused in FUSED_STOCK if fused in owned]
     if not pieces:
         return None
     import campaign as g
@@ -124,7 +143,7 @@ def fused_stock_test(run):
     pool = (
         [
             (g.BY_ID[cid])
-            for cid in set().union(*(r.get('pool', []) for r in relic_affinity.team(run)))
+            for cid in set().union(*(player_run.get('pool', []) for player_run in relic_affinity.team(run)))
             if cid in g.BY_ID
         ]
         if 'fusion_chamber' in pieces
@@ -153,9 +172,9 @@ def fused_stock_boost(boost, cards, run):
     if not test:
         return boost
     out = dict(boost)
-    for c in cards:
-        if test(c):
-            out[c['id']] = min(FUSED_STOCK_CAP, out.get(c['id'], 1.0) * FUSED_STOCK_BOOST)
+    for card in cards:
+        if test(card):
+            out[card['id']] = min(FUSED_STOCK_CAP, out.get(card['id'], 1.0) * FUSED_STOCK_BOOST)
     return out
 
 
@@ -214,7 +233,7 @@ def last_piece(key, run):
         bool(fused)
         and key not in owned
         and not relic_fusions.have(owned, fused)
-        and all(p in owned for p in relic_fusions.RECIPES[fused] if p != key)
+        and all(piece in owned for piece in relic_fusions.RECIPES[fused] if piece != key)
     )
 
 
@@ -257,7 +276,8 @@ def owns_named_cards(key, run):
     owned = {g.BY_ID[cid]['name'] for cid in set(run.get('pool', [])) if cid in g.BY_ID}
     # Mods may list cards by id (mod_weights.py named_cards).
     names = {
-        g.BY_ID[int(n)]['name'] if (isinstance(n, int) or str(n).isdigit()) and int(n) in g.BY_ID else n for n in names
+        g.BY_ID[int(name)]['name'] if (isinstance(name, int) or str(name).isdigit()) and int(name) in g.BY_ID else name
+        for name in names
     }
     return len(owned.intersection(names)) >= count
 
@@ -280,7 +300,9 @@ def healing_limit(run):
     """The most LP the run can heal up to between duels: 8000 (4000 from Challenge Level 4), +2000 per Diamond Ankh."""
     import approved_relics as ar
 
-    return (4000 if int(run.get('challenge_level', 0) or 0) >= 4 else 8000) + 2000 * ar.copies(run, 'ankh')
+    return (
+        HARD_HEALING_LIMIT if int(run.get('challenge_level', 0) or 0) >= HARD_HEALING_LEVEL else HEALING_LIMIT
+    ) + ANKH_HEALING * ar.copies(run, 'ankh')
 
 
 def low_lp_factor(key, run):
@@ -313,8 +335,8 @@ def copies_factor(key, run):
         return 1.0
     from collections import Counter
 
-    most = max(Counter(run.get('pool') or []).values(), default=0)
-    return 1.0 if most < 4 else min(BOOST_CAP, float(most - 2))
+    most_copies = max(Counter(run.get('pool') or []).values(), default=0)
+    return 1.0 if most_copies < 4 else min(BOOST_CAP, float(most_copies - 2))
 
 
 # Shop only: weight x0.5 for 2 shop visits after a relic was offered and not bought; x0.5 in the first 3 shops for a relic
@@ -409,9 +431,11 @@ def offer_weights(options, run, favored=(), favor=1, prices=None, shop=False):
     # Family relics: each Deck adds half of its family weight (the rest of the base, rarity and shop modifiers, is the host's).
     family = [k for k in mine if k in FAMILY]
     if family:
-        m, t = relic_affinity.details(family, run), relic_affinity.details(family, other)
+        own_details, partner_details = relic_affinity.details(family, run), relic_affinity.details(family, other)
         share = {
-            k: (0.5 * family_weight(m[k][1]) + 0.5 * family_weight(t[k][1])) / family_weight(m[k][1]) for k in family
+            k: (0.5 * family_weight(own_details[k][1]) + 0.5 * family_weight(partner_details[k][1]))
+            / family_weight(own_details[k][1])
+            for k in family
         }
     # The card pool's factors (named cards missing, Broken Limiter's copies) likewise take half from each player (DwayneHardt on
     # itch, user 2026-12-07: they were the host's alone).
@@ -455,13 +479,13 @@ def _offer_weights_one(options, run, favored=(), favor=1, prices=None, shop=Fals
         if key in SHOP_RELICS:
             boost[key] = 1.0
             continue
-        cat = tier_boost(tiers[key], favor) if key in tiers else 1
+        category_boost = tier_boost(tiers[key], favor) if key in tiers else 1
         if key in loadout:
-            value = LOADOUT_MIN * cat
+            value = LOADOUT_MIN * category_boost
             givers.add(key)
             boost[key] = min(BOOST_CAP, value)
             continue
-        value = cat
+        value = category_boost
         # Family relics weigh their Deck cards in weight(), so they skip the missing-cards factor.
         if rule and not matches and key not in FAMILY:
             value *= DEAD_RELIC
@@ -500,13 +524,13 @@ def team_theme_chances(run):
         return chances
     theirs = ra.theme_chances(other)
     return {
-        gid: (
-            0.5 * chances.get(gid, (0,))[0] + 0.5 * theirs.get(gid, (0,))[0],
-            (chances.get(gid) or theirs[gid])[1],
-            max(chances.get(gid, (0, 0, 0))[2], theirs.get(gid, (0, 0, 0))[2]),
-            (chances.get(gid) or theirs[gid])[3],
+        theme: (
+            0.5 * chances.get(theme, (0,))[0] + 0.5 * theirs.get(theme, (0,))[0],
+            (chances.get(theme) or theirs[theme])[1],
+            max(chances.get(theme, (0, 0, 0))[2], theirs.get(theme, (0, 0, 0))[2]),
+            (chances.get(theme) or theirs[theme])[3],
         )
-        for gid in set(chances) | set(theirs)
+        for theme in set(chances) | set(theirs)
     }
 
 
@@ -522,10 +546,12 @@ def themed_picks(remaining, count, run, rng, w, favored=()):
     lifts = {'strong': ra.THEME_CATEGORY, 'medium': ra.THEME_CATEGORY_MEDIUM}
     picks = []
     total = len(remaining)
-    n = min(count, total)
+    wanted = min(count, total)
     # Most specific themes roll first (archetypes, then gambling/burn-style themes, then Levels, then Attributes and Types).
-    for gid, (p, members, x, rank) in sorted(chances.items(), key=lambda item: (item[1][3], -item[1][0], str(item[0]))):
-        if len(picks) >= n:
+    for theme, (chance, members, strength, rank) in sorted(
+        chances.items(), key=lambda item: (item[1][3], -item[1][0], str(item[0]))
+    ):
+        if len(picks) >= wanted:
             break
         candidates = [k for k in members if k in remaining]
         if not candidates:
@@ -533,13 +559,13 @@ def themed_picks(remaining, count, run, rng, w, favored=()):
         if tiers:
             lift = max((lifts.get(tiers[k], 0.0) for k in members if k in tiers), default=0.0)
             if lift:
-                p = max(p, lift * min(1.0, x))
+                chance = max(chance, lift * min(1.0, strength))
         # How often the stock offers the theme unaided, from the real weights (rarity, hold-backs, the category).
         share = sum(w[k][0] * w[k][1] for k in candidates) / max(1e-9, sum(w[k][0] * w[k][1] for k in remaining))
         # Counted at 60%: other themes' picks and the random slots make the stock offer it a little less often than this.
-        natural = 0.6 * (1 - (1 - min(1.0, share)) ** (n - len(picks)))
-        q = (p - natural) / (1 - natural) if natural < 1 else 0.0
-        if q > 0 and rng.random() < q:
+        natural = 0.6 * (1 - (1 - min(1.0, share)) ** (wanted - len(picks)))
+        extra_chance = (chance - natural) / (1 - natural) if natural < 1 else 0.0
+        if extra_chance > 0 and rng.random() < extra_chance:
             pick = rng.choices(candidates, weights=[max(1e-9, w[k][0]) for k in candidates], k=1)[0]
             picks.append(pick)
             remaining.remove(pick)
@@ -557,10 +583,10 @@ def sample(options, count, run, rng, favored=(), favor=1):
     """Pick `count` different relic keys from options by weight (theme picks first), for any non-shop offer."""
     remaining = list(options)
     result = []
-    w = offer_weights(remaining, run, favored, favor)
-    picks = themed_picks(remaining, count, run, rng, w, favored)
+    relic_weights = offer_weights(remaining, run, favored, favor)
+    picks = themed_picks(remaining, count, run, rng, relic_weights, favored)
     for _ in range(min(count - len(picks), len(remaining))):
-        key = rng.choices(remaining, weights=[w[k][0] * w[k][1] for k in remaining], k=1)[0]
+        key = rng.choices(remaining, weights=[relic_weights[k][0] * relic_weights[k][1] for k in remaining], k=1)[0]
         result.append(key)
         remaining.remove(key)
     return _place(picks, result, rng)
@@ -580,16 +606,16 @@ def shop_sample(options, count, run, rng, favored=(), favor=1, prices=None, weig
     """Pick the shop's relic stock: like sample(), but only the first WEIGHTED_SHOP_SLOTS slots use the full weights."""
     remaining = list(options)
     result = []
-    w = offer_weights(remaining, run, favored, favor, prices, shop=True)
-    picks = themed_picks(remaining, count, run, rng, w, favored)
+    relic_weights = offer_weights(remaining, run, favored, favor, prices, shop=True)
+    picks = themed_picks(remaining, count, run, rng, relic_weights, favored)
 
     def random_slot(k):
-        base, boost, giver = w[k]
+        base, boost, giver = relic_weights[k]
         return base * (1.0 if not giver else RANDOM_SLOT_BOOSTED if boost > 1 else min(1.0, boost))
 
     for slot in range(len(picks), len(picks) + min(count - len(picks), len(remaining))):
         weights = (
-            [w[k][0] * w[k][1] for k in remaining]
+            [relic_weights[k][0] * relic_weights[k][1] for k in remaining]
             if slot + weighted_taken < WEIGHTED_SHOP_SLOTS
             else [random_slot(k) for k in remaining]
         )
@@ -610,15 +636,15 @@ def note_skipped(run, previous_stock):
 
 def matches(key, c):
     """True when card record c belongs to archetype relic `key`'s pool (c['data']['type'] holds EDOPro TYPE_ bits)."""
-    n = c['name']
-    t = c.get('desc', '')
-    typ = c['data']['type']
+    name = c['name']
+    text = c.get('desc', '')
+    card_type = c['data']['type']
     if key == 'ritual_dagger':
-        # TYPE_RITUAL (0x80) on a monster (1) or a Spell (2).
-        return bool(typ & 0x80 and typ & 3)
+        # TYPE_RITUAL on a monster (1) or a Spell (2).
+        return bool(card_type & TYPE_RITUAL and card_type & 3)
     if key == 'fusion_chamber':
-        # TYPE_FUSION (0x40), or support cards and Fusion-related monsters listed by name.
-        return bool(typ & 0x40) or n in {
+        # TYPE_FUSION, or support cards and Fusion-related monsters listed by name.
+        return bool(card_type & TYPE_FUSION) or name in {
             'Polymerization',
             'Fusion Sage',
             'Fusion Gate',
@@ -634,9 +660,9 @@ def matches(key, c):
             'Beastking of the Swamps',
         }
     if key == 'amazoness_standard':
-        return 'Amazoness' in n or n == 'Dramatic Rescue'
+        return 'Amazoness' in name or name == 'Dramatic Rescue'
     if key == 'necrovalley_tablet':
-        return n.startswith("Gravekeeper's") or n in {
+        return name.startswith("Gravekeeper's") or name in {
             'Necrovalley',
             'Royal Tribute',
             'Rite of Spirit',
@@ -645,16 +671,20 @@ def matches(key, c):
             'An Owl of Luck',
         }
     if key == 'harpie_feather':
-        return 'Harpie' in n or n in {'Birdface', 'Elegant Egotist', 'Cyber Shield', 'Triangle Ecstasy Spark'}
+        return 'Harpie' in name or name in {'Birdface', 'Elegant Egotist', 'Cyber Shield', 'Triangle Ecstasy Spark'}
     if key == 'scorpion_emblem':
-        return 'Dark Scorpion' in n or n == 'Don Zaloog'
+        return 'Dark Scorpion' in name or name == 'Don Zaloog'
     if key == 'ninja_scroll':
-        return (bool(typ & 1) and 'Ninja' in n) or n.startswith('Ninjitsu Art') or n == 'Fuhma Shuriken'
+        return (
+            (bool(card_type & TYPE_MONSTER) and 'Ninja' in name)
+            or name.startswith('Ninjitsu Art')
+            or name == 'Fuhma Shuriken'
+        )
     if key == 'guardian_arsenal':
-        return n in GUARDIAN_ARSENAL
+        return name in GUARDIAN_ARSENAL
     if key == 'union_dock':
-        # TYPE_UNION (0x400), or the XYZ Fusion Monsters, their Spells and Union Rider by name.
-        return bool(typ & 0x400) or n in {
+        # TYPE_UNION, or the XYZ Fusion Monsters, their Spells and Union Rider by name.
+        return bool(card_type & TYPE_UNION) or name in {
             'X-Head Cannon',
             'XY-Dragon Cannon',
             'XZ-Tank Cannon',
@@ -666,15 +696,15 @@ def matches(key, c):
             'Frontline Base',
         }
     if key == 'ocean_relic':
-        return n == 'Umi' or '"Umi"' in t or n == 'Ocean Dragon Lord - Neo-Daedalus'
+        return name == 'Umi' or '"Umi"' in text or name == 'Ocean Dragon Lord - Neo-Daedalus'
     if key == 'evolution_tablet':
-        return (bool(typ & 1) and bool(re.search(r' LV[0-9]+$', n))) or n in {
+        return (bool(card_type & TYPE_MONSTER) and bool(re.search(r' LV[0-9]+$', name))) or name in {
             'Level Up!',
             'The Graveyard in the Fourth Dimension',
             "Horus' Servant",
         }
     if key == 'destiny_hourglass':
-        return n in DESTINY_PIECES | {'Final Countdown'}
+        return name in DESTINY_PIECES | {'Final Countdown'}
     return False
 
 
@@ -691,10 +721,13 @@ def fusion_materials(c):
 
 def fusion_offerable(c, owned):
     """True for any non-Fusion card, and for a Fusion Monster when one of its materials is among the `owned` card records."""
-    if not c['data']['type'] & 0x40:
+    if not c['data']['type'] & TYPE_FUSION:
         return True
     names, races = fusion_materials(c)
-    return any(o['name'] in names or (o['data']['type'] & 1 and o.get('race') in races) for o in owned)
+    return any(
+        owned_card['name'] in names or (owned_card['data']['type'] & TYPE_MONSTER and owned_card.get('race') in races)
+        for owned_card in owned
+    )
 
 
 # Archetype relics only appear once your card pool holds a card they help (Thronior, 2026-10-28).
@@ -709,8 +742,8 @@ EXODIA = {
 
 
 def _setcode(c, code):
-    # EDOPro setcode: the low 12 bits name the archetype, higher bits a sub-archetype; this matches the whole archetype.
-    return any(int(x) & 0xFFF == code for x in c.get('data', {}).get('setcodes', []))
+    # Matches the whole archetype, every sub-archetype included.
+    return any(int(x) & SETCODE_ARCHETYPE_BITS == code for x in c.get('data', {}).get('setcodes', []))
 
 
 # 2026-11-15 relics that weigh with an archetype (user): the Dark Magician ones with the Dark Magician shop category's cards,
@@ -723,7 +756,7 @@ def _dark_magician(c):
 
 def _eyes(*names):
     """Card test: the name contains one of `names`, or the text quotes one (\"Blue-Eyes ...\")."""
-    return lambda c: any(n in c['name'] or f'"{n}' in (c.get('desc') or '') for n in names)
+    return lambda c: any(name in c['name'] or f'"{name}' in (c.get('desc') or '') for name in names)
 
 
 # relic key -> card test, for relics that weigh with a group of cards instead of a relic_affinity.RULES tag (member_test).
@@ -739,13 +772,13 @@ CARD_THEMES = {
 
 # Sphinx relics (2026-11-23): "Sphinx" monsters (set code 0x5c) and the cards that mention them, Pyramid of Light and Exxod.
 def _sphinx(c):
-    return _setcode(c, 0x5C) or c['name'] in ('Pyramid of Light', 'Exxod, Master of The Guard')
+    return _setcode(c, SPHINX_SETCODE) or c['name'] in ('Pyramid of Light', 'Exxod, Master of The Guard')
 
 
 CARD_THEMES.update({key: _sphinx for key in ('pyramid_of_lightning', 'bond_of_egypt', 'shadow_of_anubis')})
 # Harpie's Call (user, 2026-12-01): "Harpie Lady" and the cards always treated as it (alias: Harpie Lady 1/2/3, Cyber Harpie
 # Lady). Its card list sits inside Harpie Feather's, so it joins the Harpie theme (relic_affinity.theme_groups).
-CARD_THEMES['harpies_call'] = lambda c: 76812113 in (c['id'], c.get('data', {}).get('alias'))
+CARD_THEMES['harpies_call'] = lambda c: HARPIE_LADY_ID in (c['id'], c.get('data', {}).get('alias'))
 # Ninja, Knights and Agents relics of the second 2026-12-09 batch (relics_dec9b.THEMES).
 from relics_dec9b import THEMES as _DEC9B_THEMES
 
@@ -759,17 +792,17 @@ NAME_CHANGER_MEMBERS = {
     'master_and_apprentice': (0x10A2,),
     'twin_eyes': (0xDD, 0x3B),
     'dragon_blood_fusion': (0xDD, 0x3B),
-    'bond_of_egypt': (0x5C,),
-    'shadow_of_anubis': (0x5C,),
-    'level_one': (0x41,),
-    'demonic_pact': (0x45,),
+    'bond_of_egypt': (SPHINX_SETCODE,),
+    'shadow_of_anubis': (SPHINX_SETCODE,),
+    'level_one': (LV_SETCODE,),
+    'demonic_pact': (ARCHFIEND_SETCODE,),
     'field_of_attraction': (0x2066,),
 }
 
 
 def _in_set(check, code):
     # True when setcode `code` is `check` itself or a sub-archetype of it (same low 12 bits, and it contains check's higher bits).
-    return (code & 0xFFF) == (check & 0xFFF) and (code & check) == check
+    return (code & SETCODE_ARCHETYPE_BITS) == (check & SETCODE_ARCHETYPE_BITS) and (code & check) == check
 
 
 def name_changed(key, run):
@@ -781,10 +814,10 @@ def name_changed(key, run):
     if effect == 'archetype_atk':
         codes = (int(info.get('filter') or '0', 16),)
     elif effect == 'variant_swordsman_oath':
-        codes = (0x41,)
+        codes = (LV_SETCODE,)
     else:
         codes = NAME_CHANGER_MEMBERS.get(key, ())
-    picks = [int(x) for x in run.get('name_changes') or []]
+    picks = [int(name_change) for name_change in run.get('name_changes') or []]
     return any(_in_set(code, pick) for code in codes for pick in picks)
 
 
@@ -808,7 +841,7 @@ def member_test(key, run):
     elif effect == 'like_exodia':
         test = lambda c: c['name'] in EXODIA
     elif effect in ('like_archfiend', 'archfiend_cost'):
-        test = lambda c: 'archfiend' in c['name'].lower() or _setcode(c, 0x45)
+        test = lambda c: 'archfiend' in c['name'].lower() or _setcode(c, ARCHFIEND_SETCODE)
     elif effect in ('starting_low_level', 'starting_level_up'):
         test = lambda c: matches('evolution_tablet', c)
     elif effect == 'terrorking_atk':
@@ -818,8 +851,12 @@ def member_test(key, run):
     # Panther Warrior and Ryu Senshi (0x2066), which the relic itself ignores (variant_relics.py).
     elif effect == 'variant_field_of_attraction':
         test = lambda c: (
-            bool(c['data']['type'] & 1)
-            and any(_in_set(code, int(x)) for code in (0x3066, 0x1066) for x in c.get('data', {}).get('setcodes', []))
+            bool(c['data']['type'] & TYPE_MONSTER)
+            and any(
+                _in_set(code, int(setcode))
+                for code in (MAGNET_WARRIOR_SETCODE, MAGNA_WARRIOR_SETCODE)
+                for setcode in c.get('data', {}).get('setcodes', [])
+            )
         )
     # Metal Coating (Bandit Keith's Metalmorph loadout): Metalmorph, the monsters it turns into, and what they Tribute.
     elif effect == 'variant_metal_coating':
@@ -827,9 +864,10 @@ def member_test(key, run):
     elif key in CARD_THEMES:
         test = CARD_THEMES[key]
     elif effect in ('archetype_atk', 'variant_swordsman_oath'):
-        code = 0x41 if effect == 'variant_swordsman_oath' else int(info.get('filter') or '0', 16)
+        code = LV_SETCODE if effect == 'variant_swordsman_oath' else int(info.get('filter') or '0', 16)
         test = lambda c: (
-            bool(c['data']['type'] & 1) and (_setcode(c, code) or (code == 0x1A and c['name'] == 'Don Zaloog'))
+            bool(c['data']['type'] & TYPE_MONSTER)
+            and (_setcode(c, code) or (code == DARK_SCORPION_SETCODE and c['name'] == 'Don Zaloog'))
         )
     else:
         return None

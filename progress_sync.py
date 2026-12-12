@@ -8,22 +8,26 @@ from content import PLAYABLE_IDS
 
 # Profile flags (all true/false) that sync between devices.
 FLAGS = ('gallery_unlocked', 'relicless_unlocked', 'cpu_viewer_unlocked', 'shadow_betting_unlocked', 'sleeves_all')
+TOP_LEVEL = 6  # the highest Challenge Level that syncs
 
 
 def export():
     """Return this device's syncable unlocks as characters, achievements, levels (0-6 per duelist) and flags."""
     import achievement_model
 
-    p = storage.profile()
+    profile = storage.profile()
     return dict(
-        characters=sorted(set(p['unlocked']) & set(PLAYABLE_IDS)),
-        achievements=sorted({r['id'] for r in achievement_model.entries(p) if r['done']}),
+        characters=sorted(set(profile['unlocked']) & set(PLAYABLE_IDS)),
+        achievements=sorted({row['id'] for row in achievement_model.entries(profile) if row['done']}),
         levels={
-            str(i): min(6, int(v))
-            for i, v in p.get('character_levels', {}).items()
-            if str(i).isdigit() and int(i) in PLAYABLE_IDS and isinstance(v, int) and 0 <= v <= 6
+            str(duelist): min(TOP_LEVEL, int(level))
+            for duelist, level in profile.get('character_levels', {}).items()
+            if str(duelist).isdigit()
+            and int(duelist) in PLAYABLE_IDS
+            and isinstance(level, int)
+            and 0 <= level <= TOP_LEVEL
         },
-        flags=[k for k in FLAGS if p.get(k)],
+        flags=[flag for flag in FLAGS if profile.get(flag)],
     )
 
 
@@ -31,30 +35,42 @@ def merge(data):
     """Add the unlocks in data (an export() dict from another device) to this profile, never removing any; returns export()."""
     if not isinstance(data, dict):
         raise ValueError('Invalid unlock data')
-    p = storage.profile()
+    profile = storage.profile()
     valid = set(PLAYABLE_IDS)
-    p['unlocked'] = sorted(
-        set(p['unlocked']) | {i for i in data.get('characters', []) if type(i) == int and i in valid}
+    profile['unlocked'] = sorted(
+        set(profile['unlocked'])
+        | {duelist for duelist in data.get('characters', []) if type(duelist) == int and duelist in valid}
     )
     import sleeve_progress
 
-    sleeves = {s['id'] for s in sleeve_progress.SLEEVES}
+    sleeves = {sleeve['id'] for sleeve in sleeve_progress.SLEEVES}
     # Duelist unlocks and card-art sleeves (user, 2026-11-14). Duelist sleeves follow the synced challenge levels.
+    # [7:] cuts the 'sleeve:' prefix off an achievement id.
     earned = {
-        str(x)
-        for x in data.get('achievements', [])
-        if str(x) in {'character:' + str(i) for i in valid} or str(x).startswith('sleeve:') and str(x)[7:] in sleeves
+        str(achievement)
+        for achievement in data.get('achievements', [])
+        if str(achievement) in {'character:' + str(duelist) for duelist in valid}
+        or str(achievement).startswith('sleeve:')
+        and str(achievement)[7:] in sleeves
     }
-    p['synced_achievements'] = sorted(set(p.get('synced_achievements', [])) | earned)
-    p['unlocked'] = sorted(set(p['unlocked']) | {int(x.split(':')[1]) for x in earned if x.startswith('character:')})
-    p['sleeves_earned'] = sorted(set(p.get('sleeves_earned', [])) | {x[7:] for x in earned if x.startswith('sleeve:')})
-    for key, v in data.get('levels', {}).items():
-        if str(key).isdigit() and int(key) in valid and type(v) == int and 0 <= v <= 6:
-            p.setdefault('character_levels', {})[str(key)] = max(p.get('character_levels', {}).get(str(key), -1), v)
+    profile['synced_achievements'] = sorted(set(profile.get('synced_achievements', [])) | earned)
+    profile['unlocked'] = sorted(
+        set(profile['unlocked'])
+        | {int(achievement.split(':')[1]) for achievement in earned if achievement.startswith('character:')}
+    )
+    profile['sleeves_earned'] = sorted(
+        set(profile.get('sleeves_earned', []))
+        | {achievement[7:] for achievement in earned if achievement.startswith('sleeve:')}
+    )
+    for key, level in data.get('levels', {}).items():
+        if str(key).isdigit() and int(key) in valid and type(level) == int and 0 <= level <= TOP_LEVEL:
+            profile.setdefault('character_levels', {})[str(key)] = max(
+                profile.get('character_levels', {}).get(str(key), -1), level
+            )
     for key in data.get('flags', []):
         if key in FLAGS:
-            p[key] = True
-    storage.write(storage.ROOT / 'profile.json', p)
+            profile[key] = True
+    storage.write(storage.ROOT / 'profile.json', profile)
     return export()
 
 

@@ -8,16 +8,18 @@ function presentation(run) {
     source = offer.source || offer.choices;
   return {
     ...run,
-    last_reward_cards: offer.choices.map(d =>
-      source.findIndex(s => s.opponent === d.opponent && s.id === d.id && s.sprite === d.sprite)
+    last_reward_cards: offer.choices.map(choice =>
+      source.findIndex(
+        deck => deck.opponent === choice.opponent && deck.id === choice.id && deck.sprite === choice.sprite
+      )
     ),
-    reward_slots: { ...offer, source: source.map((_, i) => i) }
+    reward_slots: { ...offer, source: source.map((_, index) => index) }
   };
 }
 // Reward screen markup with the "engine-rewards" class and a View Deck button in each slot.
 export function deckRewardMarkup(run, { esc }) {
   // Opponent decks stay anonymous; starter and structure decks print their name.
-  const named = run.reward_slots.choices.some(d => d.id) ? ' named-decks' : '';
+  const named = run.reward_slots.choices.some(choice => choice.id) ? ' named-decks' : '';
   return rewardMarkup(presentation(run), { esc })
     .replace('class="reward-screen', 'class="reward-screen engine-rewards' + named)
     .replaceAll('</article>', '<button class="reward-view" data-reward-view disabled>View Deck</button></article>');
@@ -45,9 +47,9 @@ export function mountDeckRewards(root, { getRun, reroll, volume, reduced = false
     }
   });
   function mark() {
-    root.querySelectorAll('.reward-slot').forEach((el, i) => {
-      el.classList.toggle('deck-selected', selected === i);
-      const button = el.querySelector('.reward-card');
+    root.querySelectorAll('.reward-slot').forEach((slot, i) => {
+      slot.classList.toggle('deck-selected', selected === i);
+      const button = slot.querySelector('.reward-card');
       button.setAttribute('aria-pressed', String(selected === i));
       if (button.dataset.rewardSelect !== undefined) button.setAttribute('aria-label', 'Select deck ' + (i + 1));
     });

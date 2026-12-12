@@ -12,6 +12,9 @@ starts. The plan then keeps one roll per opening curse ('variants') and settles 
 
 from content import BOSS_EVERY, CURSES, RUN_LENGTH, eligible_opponents
 
+PERSISTENT_LEVEL = 6  # from this Challenge Level curses persist and each boss brings 1
+MAX_BOSS_CURSES = 3  # below that level a boss brings 1 more curse per boss beaten, up to this many
+
 
 def boss_round(rd):
     """The (0-based) round of the boss that ends round `rd`'s stretch: every BOSS_EVERY-th duel, so 2, 5, 8."""
@@ -33,7 +36,9 @@ def curse_count(run, rd):
 
     return mod_modes.curse_count(
         run,
-        1 if run.get('challenge_level', 0) >= 6 else min(3, (rd + 1) // BOSS_EVERY) + mod_modes.loop_curses(run),
+        1
+        if run.get('challenge_level', 0) >= PERSISTENT_LEVEL
+        else min(MAX_BOSS_CURSES, (rd + 1) // BOSS_EVERY) + mod_modes.loop_curses(run),
         rd,
     )
 
@@ -66,10 +71,10 @@ def fits(run, curses):
     return (
         isinstance(curses, list)
         and len(curses) == curse_count(run, boss_round(run['round']))
-        and all(k in CURSES for k in curses)
+        and all(key in CURSES for key in curses)
         and curses == dedupe_curses(curses, level, per_encounter=True)
         and not set(curses) & held & nonstackable_curses(level)
-        and not any(CLASHES.get(k, set()) & (held | set(curses)) for k in curses)
+        and not any(CLASHES.get(key, set()) & (held | set(curses)) for key in curses)
     )
 
 
@@ -125,15 +130,15 @@ def ensure_curses(run, rng, block):
     if (
         run['round'] == 0
         and not run.get('loop')
-        and run.get('challenge_level', 0) >= 6
+        and run.get('challenge_level', 0) >= PERSISTENT_LEVEL
         and not run.get('persistent_curses')
     ):
         # Duel 1's curse is one of the opening routes' curses: keep the boss roll that goes with each of them.
         plan['curses'] = None
         plan['variants'] = {
-            ','.join(c): draw(run, plan['opponent'], rng, block, extra=c)
-            for c in (run.get('route_curses') or {}).values()
-            if c
+            ','.join(opening): draw(run, plan['opponent'], rng, block, extra=opening)
+            for opening in (run.get('route_curses') or {}).values()
+            if opening
         }
         if plan['variants']:
             return

@@ -40,6 +40,10 @@ RANDOMIZER_POOL = 1000  # cards Copycat's Randomizer makes at run start (mods ca
 # How often a normal shop puts a Random Pack in one of its random pack slots (not in Tag).
 SHOP_CHANCE = 0.05  # 1 in 20 normal shops (user, 2026-11-15; was 1 in 5)
 VERSION = 1  # format version stored in run['random_cards']['version']
+# Ids a run's randomized cards may use, counted from randomizer.FIRST_ID.
+RANDOM_ID_SPAN = 10_000_000
+TRIES_PER_CARD = 40  # card makings tried per card wanted before giving up
+COMPRESSION_LEVEL = 6  # zlib level of the saved card store
 
 
 # The shop's Random Pack and the Absolute Random relic are open at every challenge level again (user, 2026-12-07: "undo the
@@ -67,12 +71,14 @@ _client = None  # cached client_cards() result
 
 def is_random(cid):
     """True for a randomized card id (they are numbered from randomizer.FIRST_ID, above every real card id)."""
-    return isinstance(cid, int) and randomizer.FIRST_ID <= cid < randomizer.FIRST_ID + 10_000_000
+    return isinstance(cid, int) and randomizer.FIRST_ID <= cid < randomizer.FIRST_ID + RANDOM_ID_SPAN
 
 
 def _encode(cards):
     """Cards -> compact text (JSON, zlib, base64) so a run's save stays small."""
-    return base64.b64encode(zlib.compress(json.dumps(cards, separators=(',', ':')).encode('utf8'), 6)).decode('ascii')
+    return base64.b64encode(
+        zlib.compress(json.dumps(cards, separators=(',', ':')).encode('utf8'), COMPRESSION_LEVEL)
+    ).decode('ascii')
 
 
 def _decode(blob):
@@ -82,15 +88,14 @@ def _decode(blob):
 
 def _clean(card):
     # The parts that make the card; its text, script and engine row are rebuilt from them.
-    return {k: v for k, v in card.items() if k not in ('log', 'strings')}
+    return {field: value for field, value in card.items() if field not in ('log', 'strings')}
 
 
 def _register(cards):
     """Puts randomized cards into g.BY_ID (not g.CARDS) and the in-memory cache; clears the client-cards cache."""
     global _client
-    randomizer.add_missing_upkeep(
-        cards
-    )  # older dealt cards: the upkeep their script charges (Discord, Dennis, 2026-11-29)
+    # Older dealt cards: the upkeep their script charges (Discord, Dennis, 2026-11-29).
+    randomizer.add_missing_upkeep(cards)
     for card in cards:
         card.setdefault('strings', randomizer._strings(card))
         _cards[card['id']] = card
@@ -130,9 +135,8 @@ def install(run):
         return
     uninstall()
     cards = _decode(store.get('blob'))
-    randomizer.rename_win_pieces(
-        cards
-    )  # older runs: no randomized card keeps an Exodia / Destiny Board piece's name (Nov 28)
+    # Older runs: no randomized card keeps an Exodia / Destiny Board piece's name (Nov 28).
+    randomizer.rename_win_pieces(cards)
     _register(cards)
     _key = store.get('key')
 
@@ -155,7 +159,7 @@ def _store(run, rng=random):
 def _save_cards(run):
     """Writes all in-memory cards back into the run's compressed store."""
     store = run['random_cards']
-    store['blob'] = _encode([_clean(c) for c in sorted(_cards.values(), key=lambda c: c['id'])])
+    store['blob'] = _encode([_clean(card) for card in sorted(_cards.values(), key=lambda c: c['id'])])
     store['count'] = len(_cards)
 
 
@@ -163,14 +167,14 @@ def _make_bundles(run, count_cards, rng):
     """New bundles totalling exactly count_cards cards, registered and saved in the run."""
     store = _store(run, rng)
     # Ids count up from store['next'], so a run never reuses an id even when a made card is thrown away below.
-    counter = iter(range(store['next'], store['next'] + 10_000_000))
+    counter = iter(range(store['next'], store['next'] + RANDOM_ID_SPAN))
     # Names and art already taken by this run's cards: a new card must borrow a different real card's name and art.
-    used = set(c['name_from'] for c in _cards.values()) | set(c['art_from'] for c in _cards.values())
+    used = set(card['name_from'] for card in _cards.values()) | set(card['art_from'] for card in _cards.values())
     bundles = []
     made = 0
     last = store['next']
-    taken = {c.get('name') for c in _cards.values()}  # bootleg names this run already shows (Discord Dec 11)
-    for _ in range(count_cards * 40):
+    taken = {card.get('name') for card in _cards.values()}  # bootleg names this run already shows (Discord Dec 11)
+    for _ in range(count_cards * TRIES_PER_CARD):
         if made >= count_cards:
             break
         batch_ids = []
@@ -186,11 +190,10 @@ def _make_bundles(run, count_cards, rng):
         if made + len(batch) > count_cards:
             randomizer.forget(batch, used)
             continue  # no card may name these (Nov 24)
-        randomizer.bootleg_names(
-            batch, seed, taken
-        )  # now and then a bootleg card's name (Discord Dec 11, LittleFadeleaf)
+        # Now and then a bootleg card's name (Discord Dec 11, LittleFadeleaf).
+        randomizer.bootleg_names(batch, seed, taken)
         _register(batch)
-        bundles.append([c['id'] for c in batch])
+        bundles.append([card['id'] for card in batch])
         made += len(batch)
     store['next'] = last
     _save_cards(run)
@@ -237,12 +240,12 @@ def shop_cards(run):
     if not has_pool(run):
         return []
     _store(run)
-    return [g.BY_ID[b[0]] for b in run['random_cards']['bundles'] if b and b[0] in g.BY_ID]
+    return [g.BY_ID[bundle[0]] for bundle in run['random_cards']['bundles'] if bundle and bundle[0] in g.BY_ID]
 
 
 def bundle_map(run):
     """{main card id: its bundle} for the run's pool."""
-    return {b[0]: list(b) for b in (run.get('random_cards') or {}).get('bundles') or () if b}
+    return {bundle[0]: list(bundle) for bundle in (run.get('random_cards') or {}).get('bundles') or () if bundle}
 
 
 def bundle_of(run, cid):
@@ -266,7 +269,7 @@ def client_cards():
     if _client is None:
         _client = [
             dict(card=game['card'], script=game['script'])
-            for game in (randomizer.as_game_card(c) for c in sorted(_cards.values(), key=lambda c: c['id']))
+            for game in (randomizer.as_game_card(card) for card in sorted(_cards.values(), key=lambda c: c['id']))
         ]
     return _client
 
@@ -295,7 +298,7 @@ def draft_booster(seed, first):
     used = set()
     out = []
     taken = set()
-    for _ in range(PACK_SIZE * 40):
+    for _ in range(PACK_SIZE * TRIES_PER_CARD):
         if len(out) >= PACK_SIZE:
             break
         batch_seed = rng.random()
@@ -306,9 +309,8 @@ def draft_booster(seed, first):
         if len(out) + len(batch) > PACK_SIZE:
             randomizer.forget(batch, used)
             continue  # no card may name these (Nov 24)
-        randomizer.bootleg_names(
-            batch, batch_seed, taken
-        )  # Discord Dec 11: from the booster's seed, the same on both devices
+        # Discord Dec 11: from the booster's seed, the same on both devices.
+        randomizer.bootleg_names(batch, batch_seed, taken)
         out += batch
     for card in out:
         card.setdefault('strings', randomizer._strings(card))
@@ -321,11 +323,12 @@ def draft_cards(value):
     cards = []
     for seat, seeds in enumerate(value.get('players') or []):
         ids = []
-        for k, seed in enumerate((seeds or [])[:DRAFT_MAX]):
-            made = draft_booster(seed, draft_first(seat, k))
-            ids.append([c['id'] for c in made])
+        for booster, seed in enumerate((seeds or [])[:DRAFT_MAX]):
+            made = draft_booster(seed, draft_first(seat, booster))
+            ids.append([card['id'] for card in made])
             cards += [
-                dict(card=game['card'], script=game['script']) for game in (randomizer.as_game_card(c) for c in made)
+                dict(card=game['card'], script=game['script'])
+                for game in (randomizer.as_game_card(card) for card in made)
             ]
         boosters.append(ids)
     return {'boosters': boosters, 'cards': cards}
@@ -345,21 +348,21 @@ def tag_pack(run, rng=random):
     """A Random Pack in a Tag run: stores a new seed in run['random_boosters'] and returns the 9 card ids it makes."""
     seeds = run.setdefault('random_boosters', [])
     seat = int(run.get('tag_seat', 0))
-    k = len(seeds)
-    if k >= DRAFT_MAX:
+    booster = len(seeds)
+    if booster >= DRAFT_MAX:
         raise ValueError('Too many Random Packs in this run.')
     seed = rng.getrandbits(32)
     seeds.append(seed)
-    cards = draft_booster(seed, draft_first(seat, k))
+    cards = draft_booster(seed, draft_first(seat, booster))
     _register_shared(cards)
-    return [c['id'] for c in cards]
+    return [card['id'] for card in cards]
 
 
 def install_tag(runs):
     """Registers every Random Pack card of a Tag campaign's two runs (after a restore or a reload)."""
     for seat, run in enumerate(runs):
-        for k, seed in enumerate(run.get('random_boosters') or ()):
-            _register_shared(draft_booster(seed, draft_first(seat, k)))
+        for booster, seed in enumerate(run.get('random_boosters') or ()):
+            _register_shared(draft_booster(seed, draft_first(seat, booster)))
 
 
 def free_pack(run, rng=random):

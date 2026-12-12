@@ -27,6 +27,7 @@ ROOT = Path(__file__).parent
 # Shop sections a mod's "prices" can scale (a mod's "artifact" is the old name for "relic").
 KINDS = ('single', 'pack', 'deck', 'relic', 'reroll')
 _loaded = None  # cache of _load(): read mods/shop.json once per session
+DEFAULT_ITEM_PRICE = 30  # coins for a shop item whose mod gives no "price"
 
 
 def _problem(text):
@@ -54,36 +55,36 @@ def _load():
     from mod_shop import _refs
 
     for row in rows:
-        data, name, mid = row.get('data') or {}, row.get('mod', ''), row.get('id', '')
+        data, mod_name, mod_id = row.get('data') or {}, row.get('mod', ''), row.get('id', '')
         for kind, factor in (data.get('prices') or {}).items():
             kind = 'relic' if kind == 'artifact' else kind
             try:
                 factor = float(factor)
             except (TypeError, ValueError):
-                _problem(f'{name}: shop.json price "{kind}" is a number (1 = the game\'s price)')
+                _problem(f'{mod_name}: shop.json price "{kind}" is a number (1 = the game\'s price)')
                 continue
             if kind in KINDS and factor >= 0:
                 _loaded['prices'][kind] = _loaded['prices'].get(kind, 1) * factor
         for raw in data.get('items') or []:
             if not isinstance(raw, dict) or not raw.get('id') or not raw.get('name'):
-                _problem(f'{name}: a shop item needs an "id" and a "name"')
+                _problem(f'{mod_name}: a shop item needs an "id" and a "name"')
                 continue
             # key is unique across mods: the mod's id and the item's id; it is the shop item's id and the key of run['mod_shop_bought'].
-            item = dict(raw, key=f'{mid}:{raw["id"]}', mod=name)
+            item = dict(raw, key=f'{mod_id}:{raw["id"]}', mod=mod_name)
             try:
-                item['price'] = max(0, int(raw.get('price', 30)))
+                item['price'] = max(0, int(raw.get('price', DEFAULT_ITEM_PRICE)))
                 item['chance'] = max(0.0, min(1.0, float(raw.get('chance', 1))))
             except (TypeError, ValueError):
-                _problem(f'{name}: shop item "{raw["id"]}" needs a whole-number "price" and a "chance" from 0 to 1')
+                _problem(f'{mod_name}: shop item "{raw["id"]}" needs a whole-number "price" and a "chance" from 0 to 1')
                 continue
             if raw.get('menu'):
                 menu = str(raw['menu'])
-                item.update(price=0, menu=menu if ':' in menu else f'{mid}:{menu}', button=bool(raw.get('button')))
+                item.update(price=0, menu=menu if ':' in menu else f'{mod_id}:{menu}', button=bool(raw.get('button')))
                 item.pop('limit', None)
             if raw.get('characters'):
-                item['only'] = _refs(raw['characters'], f'{name}: shop item "{raw["id"]}"')
+                item['only'] = _refs(raw['characters'], f'{mod_name}: shop item "{raw["id"]}"')
             if raw.get('unlock'):
-                mod_unlocks.register('shop_item', item['key'], raw['name'], raw['unlock'], name)
+                mod_unlocks.register('shop_item', item['key'], raw['name'], raw['unlock'], mod_name)
             _loaded['items'].append(item)
     return _loaded
 
@@ -148,7 +149,7 @@ def stock(run, items, rng=random, modifier=1.0):
 
 def buy(run, item, rng=random):
     """A "mod" item is bought: its gives (the code does the rest in on_shop_item_bought). Returns the card ids it gave."""
-    spec = next((s for s in _load()['items'] if s['key'] == item.get('id')), None)
+    spec = next((entry for entry in _load()['items'] if entry['key'] == item.get('id')), None)
     if spec is None and not item.get('code'):
         raise ValueError('This item is no longer sold (its mod is off).')
     if (spec or {}).get('menu'):
@@ -162,10 +163,10 @@ def buy(run, item, rng=random):
         run['lp'] = int(run.get('lp', 0)) + int(gives['lp'])
     if gives.get('lose_lp'):
         run['lp'] = max(1, int(run.get('lp', 0)) - int(gives['lose_lp']))
-    obtained += [int(c) for c in gives.get('cards') or [] if int(c) in g.BY_ID]
+    obtained += [int(cid) for cid in gives.get('cards') or [] if int(cid) in g.BY_ID]
     pick = gives.get('random_cards')
     if isinstance(pick, dict) and (pick.get('from') or pick.get('n')):
-        pool = [int(c) for c in pick.get('from') or [] if int(c) in g.BY_ID] or [c['id'] for c in g.CARDS]
+        pool = [int(cid) for cid in pick.get('from') or [] if int(cid) in g.BY_ID] or [card['id'] for card in g.CARDS]
         obtained += [rng.choice(pool) for _ in range(max(0, int(pick.get('n', 1))))]
     if gives.get('reset_rerolls'):
         run['shop_rerolls'] = 0

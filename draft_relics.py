@@ -10,6 +10,7 @@ import campaign as g, content, passives, approved_relics as ar, relic_fusions
 
 # Opening-hand relics act through the draw count, not the script, so the script test below misses them.
 OPENING = ('rulebook',)
+OPENING_HAND = 5  # cards in a normal opening hand
 
 
 def _base(character):
@@ -89,7 +90,7 @@ def tier(key):
     price = content.ARTIFACTS[key][1]
     if key in ar.CURSED_IDS and not price:
         return TIERS[1][1:]
-    return next((t[1:] for t in TIERS if price < t[0]), VERY_RARE)
+    return next((row[1:] for row in TIERS if price < row[0]), VERY_RARE)
 
 
 def weight(key):
@@ -111,19 +112,21 @@ def duel_setup(value):
     draws = []
     sides = []
     for side in (0, 1):
-        artifacts = [a for a in value['relics'][side] if a in content.ART_INFO]
-        others = [a for a in artifacts if a not in ('magic_mirror', 'blank_relic')]
+        artifacts = [key for key in value['relics'][side] if key in content.ART_INFO]
+        others = [key for key in artifacts if key not in ('magic_mirror', 'blank_relic')]
         mirror = (
             random.Random(f"{value['seed']}:{side}").choice(others) if 'magic_mirror' in artifacts and others else None
         )
-        info = [content.ART_INFO[a] for a in artifacts if a != 'magic_mirror'] + (
+        info = [content.ART_INFO[key] for key in artifacts if key != 'magic_mirror'] + (
             [content.ART_INFO[mirror]] if mirror else []
         )
         sides.append((artifacts, mirror, info))
     # Broke Man's Rulebook: "Both players open with 1 card", whichever human owns it, as in the campaign (Nori, Discord 2026-11-21).
-    rulebook = any(a['effect'] == 'rulebook' for _, _, info in sides for a in info)
+    rulebook = any(relic['effect'] == 'rulebook' for _, _, info in sides for relic in info)
     for side, (artifacts, mirror, info) in enumerate(sides):
-        opening = 1 if rulebook else 5 + sum(a['amount'] for a in info if a['effect'] == 'opening')
+        opening = (
+            1 if rulebook else OPENING_HAND + sum(relic['amount'] for relic in info if relic['effect'] == 'opening')
+        )
         draws.append(ar.opening({'artifacts': artifacts, 'mirror_copy': mirror}, opening))
         deck = value['decks'][side]
         cards = list(deck.get('main', [])) + list(deck.get('extra', []))
@@ -141,7 +144,7 @@ def duel_setup(value):
     # Every Draft duel gets the mixed seed (engine.js expandedSeed), relics or not (2026-11-23): without the marker the
     # core is seeded [seed,17,71,31] and its first dice rolls and coin tosses came out the same in every duel.
     return {
-        'passives': '\n'.join(['-- SHADOW_RUN_RNG 2'] + [s for s in scripts if s]),
+        'passives': '\n'.join(['-- SHADOW_RUN_RNG 2'] + [script for script in scripts if script]),
         'draw': draws[0],
         'enemyDraw': draws[1],
     }

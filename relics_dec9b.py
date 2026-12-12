@@ -217,20 +217,27 @@ FUSED_KEYS = frozenset(k for k, *_ in FUSED)
 SANCTUARY = 56433456  # The Sanctuary in the Sky
 # Archetype set codes (the low 12 bits of a card's setcodes): "Ninja" and "Agent".
 NINJA, AGENT = 0x2B, 0x44
+ARCHETYPE_BITS = 0xFFF  # the low 12 bits of a setcode: its archetype
+TYPE_MONSTER = 0x1  # EDOPro type bit of every monster card
 KNIGHTS = (25652259, 64788463, 90876561)  # Queen's Knight, King's Knight, Jack's Knight
 JACK = 90876561  # Jack's Knight
 # Shop offers: an archetype relic only once the card pool holds one of its cards (archetype_relics.CARD_THEMES).
 THEMES = {
     'substitution_jutsu': lambda c: (
-        bool(c['data']['type'] & 1) and NINJA in [int(x) & 0xFFF for x in c.get('data', {}).get('setcodes', [])]
+        bool(c['data']['type'] & TYPE_MONSTER)
+        and NINJA in [int(code) & ARCHETYPE_BITS for code in c.get('data', {}).get('setcodes', [])]
     ),
     'court_audience': lambda c: c['id'] in KNIGHTS,
     'divine_knowledge': lambda c: (
         c['id'] == SANCTUARY
-        or (bool(c['data']['type'] & 1) and AGENT in [int(x) & 0xFFF for x in c.get('data', {}).get('setcodes', [])])
+        or (
+            bool(c['data']['type'] & TYPE_MONSTER)
+            and AGENT in [int(code) & ARCHETYPE_BITS for code in c.get('data', {}).get('setcodes', [])]
+        )
     ),
     'blessing_of_mars': lambda c: (
-        bool(c['data']['type'] & 1) and AGENT in [int(x) & 0xFFF for x in c.get('data', {}).get('setcodes', [])]
+        bool(c['data']['type'] & TYPE_MONSTER)
+        and AGENT in [int(code) & ARCHETYPE_BITS for code in c.get('data', {}).get('setcodes', [])]
     ),
 }
 # Relics whose effect lives outside the duel, or asks for a campaign choice: never in Draft (draft_relics.NOT_IN_DUEL).
@@ -240,8 +247,8 @@ NOT_IN_DUEL = ('cursed_set_it_up', 'cursed_speed_duelist')
 def install(artifact):
     """Register the 12 relics of ROWS with the relic table (artifact is the relic builder it is given)."""
     # 'dec9b_<key>' is the effect kind effect() below recognises.
-    for key, name, price, text, art, filter, tag in ROWS:
-        artifact(key, name, price, text, art, 'dec9b_' + key, 0, tag, filter)
+    for key, name, price, text, art, type_filter, tag in ROWS:
+        artifact(key, name, price, text, art, 'dec9b_' + key, 0, tag, type_filter)
 
 
 # ---- shared pieces ----------------------------------------------------------------------------------------------------
@@ -673,6 +680,9 @@ Duel.RegisterEffect(e,0) end'''
 
 # ---- campaign choices (Set It Up, Lucky Loot) -------------------------------------------------------------------------
 LUCKY_COPIES = 3  # copies added to the pool per Lucky Loot choice
+# Speed Duelist: a win by this turn doubles the victory coins, a win after SLOW_WIN_TURN halves them.
+FAST_WIN_TURN = 8
+SLOW_WIN_TURN = 12
 
 
 def set_it_up_cards(run):
@@ -723,20 +733,20 @@ def after_victory(run, defeated_deck, copycat, engine):
     """Lucky Loot: one choice per copy from the defeated Deck (its distinct cards), unless Copycat or Dueling Engine."""
     import approved_relics as ar
 
-    n = ar.copies(run, 'lucky_loot')
+    copies = ar.copies(run, 'lucky_loot')
     run.pop('lucky_loot', None)
-    if n and defeated_deck and not copycat and not engine:
-        run['lucky_loot'] = dict(cards=sorted(set(defeated_deck)), left=n, duel=(run.get('duel') or {}).get('id'))
+    if copies and defeated_deck and not copycat and not engine:
+        run['lucky_loot'] = dict(cards=sorted(set(defeated_deck)), left=copies, duel=(run.get('duel') or {}).get('id'))
 
 
 def speed_factor(run, events):
     """Speed Duelist: x2 for a win by turn 8, x0.5 after turn 12 (one turn more when going second, as duel_rewards counts)."""
-    turns = max([int(e.get('turns', 0) or 0) for e in events if e.get('kind') == 'duel_metrics'] or [0])
+    turns = max([int(event.get('turns', 0) or 0) for event in events if event.get('kind') == 'duel_metrics'] or [0])
     if not turns:
         return 1
-    offset = int(run.get('first_player') == 1)
-    if turns <= 8 + offset:
+    turn_offset = int(run.get('first_player') == 1)
+    if turns <= FAST_WIN_TURN + turn_offset:
         return 2
-    if turns > 12 + offset:
+    if turns > SLOW_WIN_TURN + turn_offset:
         return 0.5
     return 1

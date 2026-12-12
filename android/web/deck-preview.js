@@ -1,9 +1,13 @@
 // Read-only deck viewer opened from the deck lists in mobile.js: a card grid, and tapping a card shows its details.
-// Main deck then Extra Deck, ordered Monsters (TYPE_MONSTER 1), Spells (2), Traps (4), then anything else.
+const TYPE_MONSTER = 1; // EDOPro card type bits
+const TYPE_SPELL = 2;
+const TYPE_TRAP = 4;
+
+// Main deck then Extra Deck, ordered Monsters, Spells, Traps, then anything else.
 export function deckPreviewCards(deck, card) {
   const group = id => {
-    const t = Number(card(id)?.data?.type || 0);
-    return t & 1 ? 0 : t & 2 ? 1 : t & 4 ? 2 : 3;
+    const cardType = Number(card(id)?.data?.type || 0);
+    return cardType & TYPE_MONSTER ? 0 : cardType & TYPE_SPELL ? 1 : cardType & TYPE_TRAP ? 2 : 3;
   };
   return [...deck.main, ...(deck.extra || [])].sort((a, b) => group(a) - group(b));
 }
@@ -11,7 +15,7 @@ export function deckPreviewCards(deck, card) {
 // card(id) -> card data, cardButton(id, attrs) -> markup, details(card) -> detail markup. The returned overlay has
 // closePreview(), which closeDialog() in mobile.js calls: first it leaves the card detail, then closes.
 export function openDeckPreview(modal, deck, { card, cardButton, esc, details, sound = () => {} }) {
-  const focus = document.activeElement,
+  const previousFocus = document.activeElement,
     background = [...modal.children];
   const overlay = document.createElement('section');
   overlay.className = 'deck-preview-overlay';
@@ -30,9 +34,9 @@ export function openDeckPreview(modal, deck, { card, cardButton, esc, details, s
   };
   const cleanup = () => {
     overlay.remove();
-    background.forEach(el => (el.inert = false));
+    background.forEach(element => (element.inert = false));
     modal.removeEventListener('close', cleanup);
-    focus?.focus?.({ preventScroll: true });
+    previousFocus?.focus?.({ preventScroll: true });
   };
   overlay.closePreview = () => {
     sound('window-close');
@@ -44,14 +48,14 @@ export function openDeckPreview(modal, deck, { card, cardButton, esc, details, s
     if (event.target.closest('[data-preview-close]')) return overlay.closePreview();
     const button = event.target.closest('[data-deck-inspect]');
     if (!button) return;
-    const c = card(Number(button.dataset.deckInspect));
-    if (!c) return;
+    const inspected = card(Number(button.dataset.deckInspect));
+    if (!inspected) return;
     inspecting = true;
     sound('inspect-open');
-    overlay.innerHTML = `<div class="modal-head"><h2>${esc(c.name)}</h2><button data-preview-close>Back</button></div>${details(c)}`;
+    overlay.innerHTML = `<div class="modal-head"><h2>${esc(inspected.name)}</h2><button data-preview-close>Back</button></div>${details(inspected)}`;
     overlay.querySelector('button').focus();
   });
-  background.forEach(el => (el.inert = true));
+  background.forEach(element => (element.inert = true));
   modal.append(overlay);
   modal.addEventListener('close', cleanup);
   show();

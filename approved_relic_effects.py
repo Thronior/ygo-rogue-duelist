@@ -83,11 +83,14 @@ HARPIES_PET_DRAGON = 52040216  # Harpie's Pet Dragon (Harpie Lady Sisters' Nest)
 CLONE_TOKEN = 190000059
 
 
+APPROVED_KIND_PREFIX_LENGTH = 9  # len('approved_'), the start of an approved relic's effect kind
+
+
 def effect(kind):
     """The Lua script of an approved relic from its effect kind 'approved_<id>'; None for any other kind."""
     if not kind.startswith('approved_'):
         return None
-    key = kind[9:]
+    key = kind[APPROVED_KIND_PREFIX_LENGTH:]
     out = []
 
     def atk(v, t='true'):
@@ -598,7 +601,7 @@ e:SetOperation(function(e) e:Reset() local g=Duel.GetMatchingGroup(function(c) r
     elif key == 'guardians_call':
         # A summon procedure on each Guardian the player owns. The Guardian's own rule (it cannot be Summoned unless you control
         # its Equip Spell face-up) still applies, so the procedure only adds the summon from the hand.
-        pairs = ','.join(f'[{g}]={e}' for g, e in GUARDIAN_EQUIPS.items())
+        pairs = ','.join(f'[{guardian}]={equip}' for guardian, equip in GUARDIAN_EQUIPS.items())
         start, finish = each_card(
             'c',
             'Duel.GetMatchingGroup(function(c) return equip[c:GetOriginalCode()]~=nil end,0,LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE|LOCATION_REMOVED,0,nil)',
@@ -724,10 +727,10 @@ Duel.RegisterEffect(e,0) local special=e:Clone() special:SetCode(EVENT_SPSUMMON_
         )
     elif key == 'master_and_apprentice':
         # Battle or card effect; the summon waits for no chain, like Gate Calling's.
-        dm = codes(DARK_MAGICIANS)
+        dark_magician_codes = codes(DARK_MAGICIANS)
         out.append(f'''do local used=-1
-local function lost(c) return c:IsPreviousControler(0) and c:IsPreviousLocation(LOCATION_MZONE) and (c:IsCode({dm}) or c:IsPreviousCodeOnField({dm}) or c:IsPreviousSetCard({DARK_MAGICIAN_SET})) end
-local function can(c,e,tp) return (c:IsCode({dm}) or c:IsSetCard({DARK_MAGICIAN_SET})) and c:IsCanBeSpecialSummoned(e,0,tp,true,false) end
+local function lost(c) return c:IsPreviousControler(0) and c:IsPreviousLocation(LOCATION_MZONE) and (c:IsCode({dark_magician_codes}) or c:IsPreviousCodeOnField({dark_magician_codes}) or c:IsPreviousSetCard({DARK_MAGICIAN_SET})) end
+local function can(c,e,tp) return (c:IsCode({dark_magician_codes}) or c:IsSetCard({DARK_MAGICIAN_SET})) and c:IsCanBeSpecialSummoned(e,0,tp,true,false) end
 local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_DESTROYED)
 e:SetCondition(function(e,tp,eg) return used~=Duel.GetTurnCount() and eg:IsExists(lost,1,nil) and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard(can,0,LOCATION_HAND,0,1,nil,e,tp) end)
 e:SetOperation(function(e,tp,eg) local g=Duel.GetMatchingGroup(can,0,LOCATION_HAND,0,nil,e,tp) if #g==0 or Duel.GetLocationCount(0,LOCATION_MZONE)<1 then return end
@@ -960,7 +963,7 @@ def jin_trio(fused=False):
     the Deck, ignoring its Summoning conditions.
     D.NegateEffect / D.SendtoHand keep passives' automatic relic hint out of the `if` (one hint, from the marker)."""
     holders = GATE_TRIO + ((GATE_GUARDIAN, GATE_GUARDIAN_F) if fused else ())
-    holder = ','.join(f'[{c}]=true' for c in holders)
+    holder = ','.join(f'[{code}]=true' for code in holders)
     tier = '3' if fused else 'n'
     start, finish = each_card(
         'c',
@@ -1046,16 +1049,16 @@ def immortal_dark_magic():
     No once-per-turn limits, as the text has none: the Normal Summon effect only Special Summons, so it cannot set itself off
     again, and each Deck/Extra Deck summon needs a new "Dark Magician" monster destroyed. "Dark Magician" monsters and cards that
     mention it are Magician's Bond's and Master and Apprentice's (DARK_MAGICIANS or the archetype, DARK_MAGICIAN_MENTIONS)."""
-    dm, mentions = codes(DARK_MAGICIANS), codes(DARK_MAGICIAN_MENTIONS)
+    dark_magician_codes, mentions = codes(DARK_MAGICIANS), codes(DARK_MAGICIAN_MENTIONS)
     # Discord Dec 9 (TimeLord): "Dark Magician" monsters of every Type gain the 600 ATK too.
     return (
         stat(
             'EFFECT_UPDATE_ATTACK',
             600,
-            f'(c:IsRace(RACE_SPELLCASTER) or c:IsCode({dm}) or c:IsSetCard({DARK_MAGICIAN_SET}))',
+            f'(c:IsRace(RACE_SPELLCASTER) or c:IsCode({dark_magician_codes}) or c:IsSetCard({DARK_MAGICIAN_SET}))',
         )
         + f'''
-do local function magician(c,e,tp) return c:IsMonster() and (c:IsCode({dm}) or c:IsSetCard({DARK_MAGICIAN_SET})) and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end
+do local function magician(c,e,tp) return c:IsMonster() and (c:IsCode({dark_magician_codes}) or c:IsSetCard({DARK_MAGICIAN_SET})) and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end
 local function search(c) return c:IsCode({mentions}) and c:IsAbleToHand() end
 local function caster(c) return c:IsControler(0) and c:IsFaceup() and c:IsRace(RACE_SPELLCASTER) end
 local n=Effect.GlobalEffect() n:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) n:SetCode(EVENT_SUMMON_SUCCESS)
@@ -1068,7 +1071,7 @@ n:SetOperation(function(e,tp,eg)
  local s=Duel.GetMatchingGroup(search,0,LOCATION_DECK,0,nil)
  if #s>0 then Duel.Hint(HINT_SELECTMSG,0,HINTMSG_ATOHAND) local h=s:Select(0,1,1,nil) Duel.SendtoHand(h,0,REASON_EFFECT) Duel.ConfirmCards(1,h) end end)
 Duel.RegisterEffect(n,0)
-local function lost(c) return c:IsPreviousControler(0) and c:IsPreviousLocation(LOCATION_MZONE) and c:IsReason(REASON_DESTROY) and (c:IsCode({dm}) or c:IsPreviousCodeOnField({dm}) or c:IsPreviousSetCard({DARK_MAGICIAN_SET})) end
+local function lost(c) return c:IsPreviousControler(0) and c:IsPreviousLocation(LOCATION_MZONE) and c:IsReason(REASON_DESTROY) and (c:IsCode({dark_magician_codes}) or c:IsPreviousCodeOnField({dark_magician_codes}) or c:IsPreviousSetCard({DARK_MAGICIAN_SET})) end
 local function called(c,e,tp) return c:IsMonster() and c:IsCode({mentions}) and c:IsCanBeSpecialSummoned(e,0,tp,true,true)
  and (c:IsLocation(LOCATION_EXTRA) and Duel.GetLocationCountFromEx(tp,tp,nil,c)>0 or c:IsLocation(LOCATION_DECK) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0) end
 local d=Effect.GlobalEffect() d:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) d:SetCode(EVENT_TO_GRAVE)
@@ -1171,6 +1174,9 @@ e:SetOperation(function() {hint}local amount=600-100*math.floor(({base}+Duel.Get
     )
 
 
+AMPLIFIED_SCALE = 2  # a curse's scale when amplified (from Challenge Level 2)
+
+
 def effect_reverser(scale):
     """The Effect Reverser curse (scale 2 from Challenge Level 2 flips only what you do to the opponent); the Lua is run after
     the relics so it can cancel Reversed Remedy."""
@@ -1183,7 +1189,7 @@ def effect_reverser(scale):
     reverse = lambda players, only: (
         f'local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_REVERSE_DAMAGE) e:SetProperty(EFFECT_FLAG_PLAYER_TARGET) e:SetTargetRange({players}) e:SetValue(function(e,re,r,rp,rc) return {only}(r&REASON_EFFECT)~=0 and (r&REASON_RRECOVER)==0 end) D.RegisterEffect(e,0)'
     )
-    if scale >= 2:
+    if scale >= AMPLIFIED_SCALE:
         wrapper = (
             f'local recover=D.Recover D.Recover=function(p,val,r,...) {side} if p==1 and rp==0 then return damage(p,val,(r or REASON_EFFECT)|REASON_RRECOVER,...) end return recover(p,val,r,...) end '
             + reverse('0,1', 'rp==0 and ')
@@ -1207,7 +1213,7 @@ def effect_reverser(scale):
 def shield_breaker(scale):
     """The Shield Breaker curse: you cannot Set monsters; amplified, your Special Summons also go only to Attack Position."""
     out = [player_rule('EFFECT_CANNOT_MSET', '1')]
-    if scale >= 2:
+    if scale >= AMPLIFIED_SCALE:
         out.extend(
             [
                 ATTACK_ONLY_SUMMONS,
@@ -1226,7 +1232,17 @@ def shield_breaker(scale):
 
 def no_specials(scale):
     """The No Specials Allowed curse: neither player can Special Summon; amplified, only you cannot."""
-    return f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CANNOT_SPECIAL_SUMMON) e:SetProperty(EFFECT_FLAG_PLAYER_TARGET) e:SetTargetRange(1,{0 if scale >= 2 else 1}) Duel.RegisterEffect(e,0) end'
+    return f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CANNOT_SPECIAL_SUMMON) e:SetProperty(EFFECT_FLAG_PLAYER_TARGET) e:SetTargetRange(1,{0 if scale >= AMPLIFIED_SCALE else 1}) Duel.RegisterEffect(e,0) end'
+
+
+# End-of-turn hand size limit and the relics that change it (per copy).
+BASE_HAND_LIMIT = 6
+STARVING_LIBRARY_HAND_LIMIT = 3  # replaces BASE_HAND_LIMIT
+DEEP_POCKETS_HAND_BONUS = 3
+ENDLESS_ARCHIVE_HAND_BONUS = 2
+MASS_GRAVE_HAND_PENALTY = 2
+EMPTY_HAND_PACT_HAND_PENALTY = 2
+CROWDED_CRYPT_HAND_PENALTY = 4
 
 
 def relic_hand_limit(run):
@@ -1235,13 +1251,17 @@ def relic_hand_limit(run):
 
     return max(
         0,
-        (3 if has(run, 'cursed_starving_library') else 6)
-        + 3 * copies(run, 'deep_pockets')
-        + 2 * copies(run, 'endless_archive')
-        - 2 * copies(run, 'mass_grave')
-        - 2 * copies(run, 'cursed_empty_hand_pact')
-        - 4 * copies(run, 'cursed_crowded_crypt'),
+        (STARVING_LIBRARY_HAND_LIMIT if has(run, 'cursed_starving_library') else BASE_HAND_LIMIT)
+        + DEEP_POCKETS_HAND_BONUS * copies(run, 'deep_pockets')
+        + ENDLESS_ARCHIVE_HAND_BONUS * copies(run, 'endless_archive')
+        - MASS_GRAVE_HAND_PENALTY * copies(run, 'mass_grave')
+        - EMPTY_HAND_PACT_HAND_PENALTY * copies(run, 'cursed_empty_hand_pact')
+        - CROWDED_CRYPT_HAND_PENALTY * copies(run, 'cursed_crowded_crypt'),
     )
+
+
+HAND_LIMITER_CUT = 2  # hand limit cut per Hand Limiter curse
+HAND_LIMITER_AMPLIFIED_CUT = 3
 
 
 def hand_limiter(run, scale):
@@ -1249,13 +1269,18 @@ def hand_limiter(run, scale):
     # The core uses the last hand limit registered, so this one starts from any relic's limit.
     return player_rule(
         'EFFECT_HAND_LIMIT',
-        max(0, relic_hand_limit(run) - (3 if scale >= 2 else 2) * run['curses'].count('hand_limiter')),
+        max(
+            0,
+            relic_hand_limit(run)
+            - (HAND_LIMITER_AMPLIFIED_CUT if scale >= AMPLIFIED_SCALE else HAND_LIMITER_CUT)
+            * run['curses'].count('hand_limiter'),
+        ),
     )
 
 
 def miller(scale):
     """The Miller curse: at the start of your first Standby Phase, send cards from the top of your Deck to the GY (10, or half the Deck amplified)."""
-    count = 'math.floor(Duel.GetFieldGroupCount(0,LOCATION_DECK,0)/2)' if scale >= 2 else '10'
+    count = 'math.floor(Duel.GetFieldGroupCount(0,LOCATION_DECK,0)/2)' if scale >= AMPLIFIED_SCALE else '10'
     return f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCondition(function() return Duel.GetTurnPlayer()==0 end) e:SetOperation(function(e) e:Reset() Duel.DiscardDeck(0,{count},REASON_EFFECT) end) Duel.RegisterEffect(e,0) end'
 
 
@@ -1265,6 +1290,9 @@ FINAL_COUNTDOWN = 95308449  # card id of Final Countdown
 TIME_LIMIT_HINT = 900000200  # the client's hint code base for Time Limit; the turns already passed are added to it
 
 
+TIME_LIMIT_AMPLIFIED_TURNS_PASSED = 5  # amplified Time Limit starts Final Countdown's count here
+
+
 def time_limit(scale):
     """Time Limit (scale 2 = amplified, from Challenge Level 2): at the start of the opponent's first turn their Final Countdown applies, without a chain or its 2000 LP.
     The real card's script does the counting and the win (c95308449.lua: its player effect counts turn ends, the activation
@@ -1272,7 +1300,7 @@ def time_limit(scale):
     activation operation runs as if it resolved; amplified, the count starts at 5 (that turn is the 6th). The copy is in no
     zone, so nothing can take it. The opponent's first turn is turn 2 either way: going second, the player's turn 1 is
     skipped (passives.script)."""
-    passed = 5 if scale >= 2 else 0
+    passed = TIME_LIMIT_AMPLIFIED_TURNS_PASSED if scale >= AMPLIFIED_SCALE else 0
     return f'''do local done=false local function apply()
  if done then return end done=true
  local c=Duel.CreateToken(1,{FINAL_COUNTDOWN}) local s=c{FINAL_COUNTDOWN} local p=c:GetOwner()
@@ -1312,10 +1340,14 @@ def junk_cards(run, count):
     return rng.sample(pool, count) if count <= len(pool) else [rng.choice(pool) for _ in range(count)]
 
 
+JUNK_CARDS = 5  # Junk cards per Junk curse
+JUNK_AMPLIFIED_CARDS = 10
+
+
 def junk(run, scale):
     """Junk: at the start of the Duel the cards are made for this Duel only (Duel.CreateToken) and shuffled into the Deck, so
     they never join the run's deck or collection. Stacked copies add their cards together. In Tag each duelist's Deck gets them."""
-    count = (10 if scale >= 2 else 5) * run.get('curses', []).count('junk')
+    count = (JUNK_AMPLIFIED_CARDS if scale >= AMPLIFIED_SCALE else JUNK_CARDS) * run.get('curses', []).count('junk')
     codes = junk_cards(run, count)
     if not codes:
         return ''
@@ -1341,7 +1373,7 @@ def tribute_payment(scale, copies=1):  # scale 2 = amplified curse; `copies` = h
     card's own (the Gods' 3 Tributes, Barbaros's 3) go through Duel.CheckTribute/SelectTribute, which ask for the curse's
     Tributes too; they are marked (TRIBUTE_PROC_MARK) so the shut-off does not catch them. A double-Tribute monster still
     counts as 2 (the core counts each monster's Tribute value)."""
-    if scale >= 2:
+    if scale >= AMPLIFIED_SCALE:
         block = 'function(e,c,sp,st) return (st&SUMMON_TYPE_TRIBUTE)==SUMMON_TYPE_TRIBUTE end'
         return f'''do local D=(_G and _G.Duel) or Duel local check=D.CheckTribute
 D.CheckTribute=function(c,mi,...) if c and c:IsControler(0) and mi and mi>0 then return false end return check(c,mi,...) end
@@ -1386,11 +1418,11 @@ def ashen_droll(scale):
     Phase, 1 card: every other draw is stopped (EFFECT_CANNOT_DRAW), and the normal draw is 1 whatever raises it (the core
     keeps the highest EFFECT_DRAW_COUNT, so the others, such as Endless Archive's 2, are switched off as each Draw Phase starts).
     Both start from turn 1, so the opening hand and the relics that put cards in it at the start of the Duel are untouched."""
-    where = 'not c:IsLocation(LOCATION_ONFIELD)' if scale >= 2 else 'c:IsLocation(LOCATION_DECK)'
+    where = 'not c:IsLocation(LOCATION_ONFIELD)' if scale >= AMPLIFIED_SCALE else 'c:IsLocation(LOCATION_DECK)'
     out = f'''do local function open() return Duel.GetTurnCount()>0 end
 local t=Effect.GlobalEffect() t:SetType(EFFECT_TYPE_FIELD) t:SetCode(EFFECT_CANNOT_TO_HAND) t:SetProperty(EFFECT_FLAG_PLAYER_TARGET) t:SetTargetRange(1,0)
 t:SetCondition(open) t:SetTarget(function(e,c) return {where} end) Duel.RegisterEffect(t,0)'''
-    if scale >= 2:
+    if scale >= AMPLIFIED_SCALE:
         out += '''
 local last=-1
 local w=Effect.GlobalEffect() w:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) w:SetCode(EVENT_DRAW) w:SetOperation(function(e,tp,eg,ep) if ep==0 and open() then last=Duel.GetTurnCount() end end) Duel.RegisterEffect(w,0)
@@ -1405,6 +1437,11 @@ s:SetOperation(function() for _,te in ipairs({Duel.GetPlayerEffect(Duel.GetTurnP
 OJAMA_TOKEN = 29843092  # Ojama Trio's "Ojama Token" (Beast/LIGHT/Level 2/ATK 0/DEF 1000)
 
 
+OJAMAGIC_AMPLIFIED_TOKENS = 3  # Tokens per copy, once, when amplified (1 per Standby Phase otherwise)
+OJAMAGIC_DAMAGE = 500  # damage when a Token leaves the field
+OJAMAGIC_AMPLIFIED_DAMAGE = 1000
+
+
 def ojamagic(scale, copies=1):
     """Ojamagic: at the start of each of your Standby Phases, Ojama Trio's Tokens are Special Summoned to your field in
     Defense Position, 1 per copy, as many as your free Main Monster Zones hold. Like Ojama Trio's they cannot be Tributed
@@ -1413,16 +1450,16 @@ def ojamagic(scale, copies=1):
     the start of the Duel" relics), and none in the Standby Phases after that; 1000 damage each. Nothing happens while you
     cannot Special Summon it (No Specials Allowed; amplified Shield Breaker's Defense Position ban), so those never roll with
     it (feedback_update.CLASHES)."""
-    count = (3 if scale >= 2 else 1) * max(1, int(copies))
-    damage = 1000 if scale >= 2 else 500
+    count = (OJAMAGIC_AMPLIFIED_TOKENS if scale >= AMPLIFIED_SCALE else 1) * max(1, int(copies))
+    damage = OJAMAGIC_AMPLIFIED_DAMAGE if scale >= AMPLIFIED_SCALE else OJAMAGIC_DAMAGE
     when = (
         'e:SetCode(EVENT_STARTUP)'
-        if scale >= 2
+        if scale >= AMPLIFIED_SCALE
         else 'e:SetCode(EVENT_PHASE_START|PHASE_STANDBY) e:SetCountLimit(1)\ne:SetCondition(function() return Duel.GetTurnPlayer()==0 end)'
     )
     return f'''do local T={OJAMA_TOKEN}
 local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) {when}
-e:SetOperation(function(e){' e:Reset()' if scale >= 2 else ''}
+e:SetOperation(function(e){' e:Reset()' if scale >= AMPLIFIED_SCALE else ''}
  local n=math.min({count},Duel.GetLocationCount(0,LOCATION_MZONE))
  if n<=0 or not Duel.IsPlayerCanSpecialSummonMonster(0,T,0,TYPES_TOKEN,0,1000,2,RACE_BEAST,ATTRIBUTE_LIGHT,POS_FACEUP_DEFENSE) then return end
  for i=1,n do local c=Duel.CreateToken(0,T)
@@ -1436,6 +1473,16 @@ e:SetOperation(function(e){' e:Reset()' if scale >= 2 else ''}
 end) Duel.RegisterEffect(e,0) end'''
 
 
+# Battle damage factors per copy: Duelist's Wager, Battle Proficiency and Hollow Chalice raise it by half, Defense
+# Proficiency and Retribution Ward halve it. The Exposed curse multiplies the damage you take, Mercy divides yours.
+BATTLE_DAMAGE_UP = 1.5
+BATTLE_DAMAGE_HALVED = 0.5
+EXPOSED_FACTOR = 1.5
+EXPOSED_AMPLIFIED_FACTOR = 2
+MERCY_DIVISOR = 2
+MERCY_AMPLIFIED_DIVISOR = 3
+
+
 def battle_damage_scale(run, scale=1):
     """How much the battle damage each player takes is scaled after damage calculation, by battle_rules, Hollow Chalice
     and the Exposed and Mercy curses: (you take, your opponent takes). Nutrient Z checks the damage before those changes,
@@ -1444,17 +1491,17 @@ def battle_damage_scale(run, scale=1):
     # x1.5 (behaviour flag 061a3450, 2026-11-24: 1400 damage became 2100 and Nutrient Z was never offered).
     from approved_relics import copies
 
-    shield = 0.5 ** copies(run, 'cursed_defense_proficiency')
+    shield = BATTLE_DAMAGE_HALVED ** copies(run, 'cursed_defense_proficiency')
     taken = (
-        1.5 ** copies(run, 'cursed_duelists_wager')
+        BATTLE_DAMAGE_UP ** copies(run, 'cursed_duelists_wager')
         * shield
-        * 1.5 ** copies(run, 'cursed_hollow_chalice')
-        * 0.5 ** copies(run, 'retribution_ward')
+        * BATTLE_DAMAGE_UP ** copies(run, 'cursed_hollow_chalice')
+        * BATTLE_DAMAGE_HALVED ** copies(run, 'retribution_ward')
     )  # fused relic (2026-12-11): halves only the battle damage you take
-    dealt = 1.5 ** (copies(run, 'cursed_duelists_wager') + copies(run, 'battle_proficiency')) * shield
+    dealt = BATTLE_DAMAGE_UP ** (copies(run, 'cursed_duelists_wager') + copies(run, 'battle_proficiency')) * shield
     curses = run.get('curses', [])
-    taken *= (2 if scale >= 2 else 1.5) ** curses.count('exposed')
-    dealt /= (3 if scale >= 2 else 2) ** curses.count('mercy')
+    taken *= (EXPOSED_AMPLIFIED_FACTOR if scale >= AMPLIFIED_SCALE else EXPOSED_FACTOR) ** curses.count('exposed')
+    dealt /= (MERCY_AMPLIFIED_DIVISOR if scale >= AMPLIFIED_SCALE else MERCY_DIVISOR) ** curses.count('mercy')
     # Scorching Strikes replaces the opponent's battle damage before any of these change it (see battle_rules).
     if copies(run, 'cursed_scorching_strikes'):
         dealt = 1
@@ -1465,17 +1512,21 @@ def battle_rules(run, relic_hint=lambda key: ''):
     """Lua that scales the battle damage each player takes for the damage relics and curses (see battle_damage_scale); '' if none apply."""
     from approved_relics import copies
 
-    shield = 0.5 ** copies(run, 'cursed_defense_proficiency')
-    out = 1.5 ** (copies(run, 'cursed_duelists_wager') + copies(run, 'battle_proficiency')) * shield
+    shield = BATTLE_DAMAGE_HALVED ** copies(run, 'cursed_defense_proficiency')
+    dealt = BATTLE_DAMAGE_UP ** (copies(run, 'cursed_duelists_wager') + copies(run, 'battle_proficiency')) * shield
     # itch.io, 2026-12-07: Scorching Strikes + Defense Proficiency left the opponent 1/4 of the damage. Scorching Strikes
     # replaces the battle damage your opponent would take, so they take effect damage, never battle damage: effects that
     # change "battle damage your opponent takes" (Defense Proficiency, Battle Proficiency, Duelist's Wager, the Mercy curse)
     # never apply to it; effects on effect damage (Burn Proficiency, Damage Echo, ...) do. Only its own halving applies,
     # whatever order the relics were bought in.
     if copies(run, 'cursed_scorching_strikes'):
-        out = 1
-    inc = 1.5 ** copies(run, 'cursed_duelists_wager') * shield * 0.5 ** copies(run, 'retribution_ward')
-    if out == 1 and inc == 1:
+        dealt = 1
+    taken = (
+        BATTLE_DAMAGE_UP ** copies(run, 'cursed_duelists_wager')
+        * shield
+        * BATTLE_DAMAGE_HALVED ** copies(run, 'retribution_ward')
+    )
+    if dealt == 1 and taken == 1:
         return ''
 
     def shown(*keys):
@@ -1483,5 +1534,5 @@ def battle_rules(run, relic_hint=lambda key: ''):
 
     return event(
         'EVENT_PRE_BATTLE_DAMAGE',
-        f"if Duel.GetBattleDamage(ep)>0 then if ep==0 then {shown('cursed_duelists_wager', 'cursed_defense_proficiency', 'retribution_ward')}else {'' if out == 1 else shown('cursed_duelists_wager', 'battle_proficiency', 'cursed_defense_proficiency')}end end Duel.ChangeBattleDamage(ep,math.floor(Duel.GetBattleDamage(ep)*(ep==0 and {inc} or {out})))",
+        f"if Duel.GetBattleDamage(ep)>0 then if ep==0 then {shown('cursed_duelists_wager', 'cursed_defense_proficiency', 'retribution_ward')}else {'' if dealt == 1 else shown('cursed_duelists_wager', 'battle_proficiency', 'cursed_defense_proficiency')}end end Duel.ChangeBattleDamage(ep,math.floor(Duel.GetBattleDamage(ep)*(ep==0 and {taken} or {dealt})))",
     )

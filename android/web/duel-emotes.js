@@ -3,6 +3,17 @@
 // plain divs on document.body positioned over the .field-character portrait, so positionDuelEmotes runs on resize.
 import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 import { bufferedEffects } from './audio-balance.js';
+
+const EMOTE_MS = 1400; // how long a built-in emote bubble stays
+const MOD_EMOTE_MS = 2400; // mod emotes stay longer
+const PICKER_MS = 8000; // the picker closes itself after this long
+const MOD_EMOTE_TEXT_MAX = 60; // characters
+const SPEECH_TEXT_MAX = 80;
+const MAX_SPEECH_SECONDS = 15;
+const BUBBLE_GAP = 8; // px between a bubble and its portrait
+const PAGE_MARGIN = 4; // px kept free at the page edges
+const EMOTE_EMPHASIS = 5; // bufferedEffects play() emphasis for emote sounds
+const HEART_RATE = 1.5; // the heart plays faster and higher
 // The ids the picker offers; registerModEmotes appends mod ids. The emoji ids travel in room messages, so they stay.
 export const EMOTES = ['❤️', '😜', '🍆'];
 // True for one of the three built-in emoji emotes.
@@ -12,28 +23,28 @@ export const validEmote = emoji => EMOTES.includes(emoji);
 const MOD_EMOTES = new Map();
 // Adds the mod's emotes ({id, text|image, sound}) to the picker once; later copies of an id are ignored.
 export function registerModEmotes(list) {
-  for (const e of list) {
-    if (!e?.id || MOD_EMOTES.has(e.id) || !(e.text || e.image)) continue;
-    MOD_EMOTES.set(e.id, e);
-    EMOTES.push(e.id);
-    if (e.sound) emotePaths[e.id] = e.sound;
+  for (const emote of list) {
+    if (!emote?.id || MOD_EMOTES.has(emote.id) || !(emote.text || emote.image)) continue;
+    MOD_EMOTES.set(emote.id, emote);
+    EMOTES.push(emote.id);
+    if (emote.sound) emotePaths[emote.id] = emote.sound;
   }
 }
 // Shows an emote id in an element: the emoji itself, or the mod's picture or text (up to 60 characters).
-function fillEmote(el, id) {
-  const m = MOD_EMOTES.get(id);
-  if (!m) {
-    el.textContent = id;
+function fillEmote(target, id) {
+  const emote = MOD_EMOTES.get(id);
+  if (!emote) {
+    target.textContent = id;
     return;
   }
-  if (m.image) {
+  if (emote.image) {
     const img = document.createElement('img');
-    img.src = m.image;
-    img.alt = m.text || '';
-    el.append(img);
+    img.src = emote.image;
+    img.alt = emote.text || '';
+    target.append(img);
   } else {
-    el.textContent = String(m.text).slice(0, 60);
-    el.classList.add('duel-speech');
+    target.textContent = String(emote.text).slice(0, MOD_EMOTE_TEXT_MAX);
+    target.classList.add('duel-speech');
   }
 }
 // A mod emote's text, or the id itself (the emoji).
@@ -58,12 +69,17 @@ export function positionDuelEmotes() {
       continue;
     }
     el.hidden = false;
-    const r = pageRect(anchor),
+    const rect = pageRect(anchor),
       size = el.offsetWidth || 80,
       friendly = own || ally;
     el.style.left =
-      clamp(friendly ? r.right + size / 2 + 8 : r.left - size / 2 - 8, size / 2 + 4, pageWidth() - size / 2 - 4) + 'px';
-    el.style.top = clamp(r.top + r.height / 2, size / 2 + 4, pageHeight() - size / 2 - 4) + 'px';
+      clamp(
+        friendly ? rect.right + size / 2 + BUBBLE_GAP : rect.left - size / 2 - BUBBLE_GAP,
+        size / 2 + PAGE_MARGIN,
+        pageWidth() - size / 2 - PAGE_MARGIN
+      ) + 'px';
+    el.style.top =
+      clamp(rect.top + rect.height / 2, size / 2 + PAGE_MARGIN, pageHeight() - size / 2 - PAGE_MARGIN) + 'px';
   }
   if (picker) {
     const anchor = portrait(true);
@@ -71,10 +87,10 @@ export function positionDuelEmotes() {
       closeEmotePicker();
       return;
     }
-    const r = pageRect(anchor),
+    const rect = pageRect(anchor),
       box = pageRect(picker);
-    picker.style.left = clamp(r.left, 4, pageWidth() - box.width - 4) + 'px';
-    picker.style.top = clamp(r.top - box.height - 6, 4, pageHeight() - box.height - 4) + 'px';
+    picker.style.left = clamp(rect.left, PAGE_MARGIN, pageWidth() - box.width - PAGE_MARGIN) + 'px';
+    picker.style.top = clamp(rect.top - box.height - 6, PAGE_MARGIN, pageHeight() - box.height - PAGE_MARGIN) + 'px';
   }
 }
 // Shows an emote bubble for the local player (own), the opponent, or a Tag teammate (ally). Only valid emotes, only
@@ -99,7 +115,7 @@ export function showDuelEmote(emoji, own = true, { ally = false } = {}) {
       el.remove();
       if (bubbles.get(key)?.el === el) bubbles.delete(key);
     },
-    MOD_EMOTES.has(emoji) ? 2400 : 1400
+    MOD_EMOTES.has(emoji) ? MOD_EMOTE_MS : EMOTE_MS
   );
   bubbles.set(key, { el, timer, own, ally });
   positionDuelEmotes();
@@ -115,7 +131,7 @@ export function showSpeechBubble(text, own = true, seconds = 3) {
   }
   const el = document.createElement('div');
   el.className = 'duel-emote duel-speech ' + (own ? 'local' : 'remote');
-  el.textContent = String(text).slice(0, 80);
+  el.textContent = String(text).slice(0, SPEECH_TEXT_MAX);
   el.setAttribute('role', 'status');
   document.body.append(el);
   const timer = setTimeout(
@@ -123,7 +139,7 @@ export function showSpeechBubble(text, own = true, seconds = 3) {
       el.remove();
       if (bubbles.get(key)?.el === el) bubbles.delete(key);
     },
-    Math.max(1, Math.min(15, seconds)) * 1000
+    Math.max(1, Math.min(MAX_SPEECH_SECONDS, seconds)) * 1000
   );
   bubbles.set(key, { el, timer, own, ally: false });
   positionDuelEmotes();
@@ -148,14 +164,14 @@ export function openEmotePicker(send, { builtInOnly = false } = {}) {
   picker.setAttribute('aria-label', 'Choose an emote');
   for (const emoji of EMOTES) {
     if (builtInOnly && MOD_EMOTES.has(emoji)) continue;
-    const b = document.createElement('button');
-    fillEmote(b, emoji);
-    b.setAttribute('aria-label', 'Send ' + emoteLabel(emoji));
-    b.onclick = () => {
+    const button = document.createElement('button');
+    fillEmote(button, emoji);
+    button.setAttribute('aria-label', 'Send ' + emoteLabel(emoji));
+    button.onclick = () => {
       closeEmotePicker();
       send(emoji);
     };
-    picker.append(b);
+    picker.append(button);
   }
   const cancel = document.createElement('button');
   cancel.textContent = '×';
@@ -163,7 +179,7 @@ export function openEmotePicker(send, { builtInOnly = false } = {}) {
   cancel.onclick = closeEmotePicker;
   picker.append(cancel);
   document.body.append(picker);
-  pickerTimer = setTimeout(closeEmotePicker, 8000);
+  pickerTimer = setTimeout(closeEmotePicker, PICKER_MS);
   positionDuelEmotes();
 }
 // Removes every bubble and the picker and stops the sound; also runs when the tab is hidden.
@@ -203,7 +219,7 @@ function playEmoteSound(emoji) {
   unlockEmoteSound();
   emoteAudio.stopAll();
   // AudioBufferSource playback rate naturally changes both speed and pitch.
-  emoteAudio.play(emoji, 5, emoji === '❤️' ? 1.5 : 1);
+  emoteAudio.play(emoji, EMOTE_EMPHASIS, emoji === '❤️' ? HEART_RATE : 1);
 }
 
 window.addEventListener('resize', positionDuelEmotes);

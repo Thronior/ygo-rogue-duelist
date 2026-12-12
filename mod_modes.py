@@ -70,6 +70,15 @@ BOSS_HEAL = 2000  # LP healed after beating a boss unless the mode says otherwis
 # What a run without a mode does (the game's own rules); Easy's defaults come from easy_mode.py.
 NORMAL = dict(heal=0, boss_heal=BOSS_HEAL, coin_bonus=0, curses=None, skip_shadow=False, unlocks=True, endless=True)
 _data = None  # cache of data(): the checked modes.json of all enabled mods, filled on the first call
+MAX_CURSES = 10  # most curses a mode's boss, or an Endless loop, may add
+MAX_LP_AMOUNT = 100000  # largest LP number a mod may set: a mode's heals, Endless's "lp"
+MIN_COIN_BONUS = -100  # coin bonus range of a mode, in percent
+MAX_COIN_BONUS = 1000
+MAX_NAME_LENGTH = 60  # characters kept of a mode's name
+MAX_DESCRIPTION_LENGTH = 600  # characters kept of a mode's description
+RUN_DUELS = 9  # duels in one run: "order" names one opponent for each at most
+DUELS_PER_BOSS = 3  # every third duel is a boss
+DEFAULT_LOOP_CURSES = 3  # curses each Endless loop adds to a boss, unless a mod changes endless.CURSES_PER_LOOP
 
 
 def _problem(text):
@@ -111,17 +120,17 @@ def _curses(value, where):
     if isinstance(value, list):
         if not value:
             raise ValueError(f'{where} needs at least one number')
-        return [_int(v, where, 0, 10) for v in value]
-    return _int(value, where, 0, 10)
+        return [_int(count, where, 0, MAX_CURSES) for count in value]
+    return _int(value, where, 0, MAX_CURSES)
 
 
 def _check_common(spec, where, out):
     """Keys Easy and new modes share."""
     for key in ('heal', 'boss_heal'):
         if key in spec:
-            out[key] = _int(spec[key], f'{where} "{key}"', 0, 100000)
+            out[key] = _int(spec[key], f'{where} "{key}"', 0, MAX_LP_AMOUNT)
     if 'coin_bonus' in spec:
-        out['coin_bonus'] = _int(spec['coin_bonus'], f'{where} "coin_bonus"', -100, 1000)
+        out['coin_bonus'] = _int(spec['coin_bonus'], f'{where} "coin_bonus"', MIN_COIN_BONUS, MAX_COIN_BONUS)
     if 'curses' in spec:
         out['curses'] = _curses(spec['curses'], f'{where} "curses"')
     for key in ('skip_shadow', 'unlocks', 'hidden', 'endless'):
@@ -133,25 +142,25 @@ def _check_common(spec, where, out):
         if key in spec:
             if not isinstance(spec[key], str) or (key == 'name' and not spec[key].strip()):
                 raise ValueError(f'{where} "{key}" is a text')
-            out[key] = spec[key].strip()[: 60 if key == 'name' else 600]
+            out[key] = spec[key].strip()[: MAX_NAME_LENGTH if key == 'name' else MAX_DESCRIPTION_LENGTH]
 
 
 def _check_mode(raw, mod, lua):
     """Checks one entry of "modes" and returns the cleaned mode; raises ValueError with a message for the mod author."""
     import mod_hooks, mod_relic_blocks
 
-    mid = str(raw.get('id', ''))
-    if not MODE_ID.match(mid) or mid in RESERVED:
+    mode_id = str(raw.get('id', ''))
+    if not MODE_ID.match(mode_id) or mode_id in RESERVED:
         raise ValueError(
-            f'a mode needs an "id" of 2-40 lowercase letters, digits, "-" or "_", not {", ".join(RESERVED)} (got "{mid}")'
+            f'a mode needs an "id" of 2-40 lowercase letters, digits, "-" or "_", not {", ".join(RESERVED)} (got "{mode_id}")'
         )
-    where = f'the mode "{mid}"'
-    unknown = [k for k in raw if k not in MODE_KEYS and not str(k).startswith('_')]
+    where = f'the mode "{mode_id}"'
+    unknown = [key for key in raw if key not in MODE_KEYS and not str(key).startswith('_')]
     if unknown:
         raise ValueError(f'{where} has unknown fields: {", ".join(map(str, unknown))}')
     if not str(raw.get('name') or '').strip():
         raise ValueError(f'{where} needs a "name"')
-    out = dict(id=mid, mod=mod, name='', description='')
+    out = dict(id=mode_id, mod=mod, name='', description='')
     _check_common(raw, where, out)
     if raw.get('challenge_level') is not None:
         out['challenge_level'] = _int(raw['challenge_level'], f'{where} "challenge_level"', -1, 99)
@@ -167,15 +176,17 @@ def _check_mode(raw, mod, lua):
         if not isinstance(raw['duels'], dict):
             raise ValueError(f'{where} "duels" is {{"<duel 1-9 or boss>": {{"opponents" | "add" | "remove"}}}}')
         out['duels'] = {
-            str(k): v for k, v in raw['duels'].items() if not str(k).startswith('_') and isinstance(v, dict)
+            str(duel): plan
+            for duel, plan in raw['duels'].items()
+            if not str(duel).startswith('_') and isinstance(plan, dict)
         }
-    if len(out.get('order', [])) > 9:
+    if len(out.get('order', [])) > RUN_DUELS:
         raise ValueError(f'{where} "order" names at most 9 opponents (one per duel)')
     for key in ('blocks', 'opponent_blocks'):
         if out.get(key):
             mod_relic_blocks.check(out[key])
     if out.get('opponent_blocks'):
-        whens = {e['when']['k'] for e in mod_relic_blocks.normalize(out['opponent_blocks'])}
+        whens = {entry['when']['k'] for entry in mod_relic_blocks.normalize(out['opponent_blocks'])}
         if whens & mod_relic_blocks.CAMPAIGN_WHENS or mod_relic_blocks.passives(out['opponent_blocks']):
             raise ValueError(f'{where} "opponent_blocks" take duel blocks only')
     # Each rule only fires in this mode: its condition gets {"mode": id} added below.
@@ -189,8 +200,10 @@ def _check_mode(raw, mod, lua):
         rule = dict(rule, mod=mod, lua_text=lua.get(do.get('lua')), py_text=lua.get(do.get('python')))
         for key, text, name in (('lua', 'lua_text', 'Lua'), ('python', 'py_text', 'Python')):
             if do.get(key) and rule[text] is None:
-                _problem(f'{mod}: the rule {name} {do[key]} of the mode "{mid}" is missing, or the mod is not trusted')
-        rule['if'] = {**(rule.get('if') or {}), 'mode': mid}
+                _problem(
+                    f'{mod}: the rule {name} {do[key]} of the mode "{mode_id}" is missing, or the mod is not trusted'
+                )
+        rule['if'] = {**(rule.get('if') or {}), 'mode': mode_id}
         rules.append(rule)
     out['rules'] = rules
     for row in out.get('achievements', []):
@@ -220,14 +233,14 @@ def data():
             if easy is not None:
                 if not isinstance(easy, dict):
                     raise ValueError('"easy" is an object of Easy mode settings')
-                unknown = [k for k in easy if k not in EASY_KEYS and not str(k).startswith('_')]
+                unknown = [key for key in easy if key not in EASY_KEYS and not str(key).startswith('_')]
                 if unknown:
                     raise ValueError(f'"easy" has unknown fields: {", ".join(map(str, unknown))}')
                 out = {}
                 _check_common(easy, 'Easy mode', out)
                 if 'removal' in easy:
                     names = easy['removal']
-                    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+                    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
                         raise ValueError('Easy mode "removal" is a list of card names')
                     mod_hooks._check_cards(names, 'Easy mode "removal"')
                     out['removal'] = list(names)
@@ -236,14 +249,22 @@ def data():
             if endless is not None:
                 if not isinstance(endless, dict):
                     raise ValueError('"endless" is an object of Endless Mode settings')
-                unknown = [k for k in endless if k not in ENDLESS_KEYS and not str(k).startswith('_')]
+                unknown = [key for key in endless if key not in ENDLESS_KEYS and not str(key).startswith('_')]
                 if unknown:
                     raise ValueError(f'"endless" has unknown fields: {", ".join(map(str, unknown))}')
                 limits = dict(
-                    final_loop=(1, 999), attack=(0, 10000), defense=(0, 10000), lp=(0, 100000), curses_per_loop=(0, 10)
+                    final_loop=(1, 999),
+                    attack=(0, 10000),
+                    defense=(0, 10000),
+                    lp=(0, MAX_LP_AMOUNT),
+                    curses_per_loop=(0, MAX_CURSES),
                 )
                 _data['endless'].update(
-                    {k: _int(endless[k], f'Endless "{k}"', *limits[k]) for k in ENDLESS_KEYS if k in endless}
+                    {
+                        key: _int(endless[key], f'Endless "{key}"', *limits[key])
+                        for key in ENDLESS_KEYS
+                        if key in endless
+                    }
                 )
         except (ValueError, TypeError) as error:
             _problem(f'{mod}: {error}')
@@ -290,40 +311,40 @@ def easy_description(t):
 
 def content_loaded():
     """Sets easy_mode.py's and endless.py's numbers from the mods' tuning."""
-    d = data()
+    merged = data()
     import easy_mode, endless
 
     global _EASY_TEXT
     if _EASY_TEXT is None:
         _EASY_TEXT = easy_mode.DESCRIPTION
-    e = d['easy']
-    if e:
-        if 'heal' in e:
-            easy_mode.HEAL = e['heal']
-        if 'coin_bonus' in e:
-            easy_mode.COIN_BONUS = e['coin_bonus']
-        if 'removal' in e:
-            easy_mode.REMOVAL = tuple(e['removal'])
-        if 'name' in e:
-            easy_mode.NAME = e['name']
+    easy = merged['easy']
+    if easy:
+        if 'heal' in easy:
+            easy_mode.HEAL = easy['heal']
+        if 'coin_bonus' in easy:
+            easy_mode.COIN_BONUS = easy['coin_bonus']
+        if 'removal' in easy:
+            easy_mode.REMOVAL = tuple(easy['removal'])
+        if 'name' in easy:
+            easy_mode.NAME = easy['name']
         numbers = dict(
             heal=easy_mode.HEAL,
             coin_bonus=easy_mode.COIN_BONUS,
             removal=easy_mode.REMOVAL,
-            curses=e.get('curses', 0),
-            skip_shadow=e.get('skip_shadow', True),
-            unlocks=e.get('unlocks', False),
+            curses=easy.get('curses', 0),
+            skip_shadow=easy.get('skip_shadow', True),
+            unlocks=easy.get('unlocks', False),
         )
-        tuned = any(k in e for k in ('heal', 'coin_bonus', 'removal', 'curses', 'skip_shadow', 'unlocks'))
-        easy_mode.DESCRIPTION = e.get('description') or (easy_description(numbers) if tuned else _EASY_TEXT)
-    t = d['endless']
-    if 'final_loop' in t:
-        endless.FINAL_LOOP = t['final_loop']
+        tuned = any(key in easy for key in ('heal', 'coin_bonus', 'removal', 'curses', 'skip_shadow', 'unlocks'))
+        easy_mode.DESCRIPTION = easy.get('description') or (easy_description(numbers) if tuned else _EASY_TEXT)
+    endless_tuning = merged['endless']
+    if 'final_loop' in endless_tuning:
+        endless.FINAL_LOOP = endless_tuning['final_loop']
     for key in ('attack', 'defense', 'lp'):
-        if key in t:
-            endless.LOOP[key] = t[key]  # the same dict passives.py imported
-    if 'curses_per_loop' in t:
-        endless.CURSES_PER_LOOP = t['curses_per_loop']
+        if key in endless_tuning:
+            endless.LOOP[key] = endless_tuning[key]  # the same dict passives.py imported
+    if 'curses_per_loop' in endless_tuning:
+        endless.CURSES_PER_LOOP = endless_tuning['curses_per_loop']
 
 
 # ---- The run's mode ---------------------------------------------------------------------------------------------------
@@ -345,9 +366,9 @@ def modes():
 
 def setting(run, key):
     """One setting of the run's mode: a mod mode's own value, Easy's tuning, or the game's."""
-    m = spec(run)
-    if m:
-        return m.get(key, NORMAL[key])
+    mode_spec = spec(run)
+    if mode_spec:
+        return mode_spec.get(key, NORMAL[key])
     if (run or {}).get('easy'):
         import easy_mode
 
@@ -367,7 +388,7 @@ def setting(run, key):
 def matches(cond, run):
     """The rule condition {"mode": "id" | ["id", ...]}: "normal", "easy" or a mod mode's id."""
     wanted = cond if isinstance(cond, list) else [cond]
-    return mode_of(run) in [str(w) for w in wanted]
+    return mode_of(run) in [str(mode_id) for mode_id in wanted]
 
 
 def check_new(mode):
@@ -383,8 +404,8 @@ def check_new(mode):
 
 def fixed_level(mode, level):
     """The Challenge Level a mode forces ("challenge_level"), or `level` when it sets none."""
-    m = spec(mode)
-    return m['challenge_level'] if m and m.get('challenge_level') is not None else level
+    mode_spec = spec(mode)
+    return mode_spec['challenge_level'] if mode_spec and mode_spec.get('challenge_level') is not None else level
 
 
 def _resolve_card(g, ref, where):
@@ -398,32 +419,33 @@ def _resolve_card(g, ref, where):
 def start(r, mode, g, fits=lambda run, cid: True, fixed=False):
     """new_run, before mod rules: a mod mode's starting LP, coins, relics and cards (cards join the pool, and the deck while
     it has room for another copy, like Easy's removal cards)."""
-    m = spec(mode)
-    if not m:
+    mode_spec = spec(mode)
+    if not mode_spec:
         return r
-    r['mode'] = m['id']
+    r['mode'] = mode_spec['id']
     import mod_hooks, content
 
-    if 'lp' in m:
-        r['lp'] = max(1, int(mod_hooks._apply(r['lp'], m['lp'])))
-    if 'coins' in m:
-        r['gold'] = max(0, int(mod_hooks._apply(r['gold'], m['coins'])))
-    for key in m.get('relics', []):
+    if 'lp' in mode_spec:
+        r['lp'] = max(1, int(mod_hooks._apply(r['lp'], mode_spec['lp'])))
+    if 'coins' in mode_spec:
+        r['gold'] = max(0, int(mod_hooks._apply(r['gold'], mode_spec['coins'])))
+    for key in mode_spec.get('relics', []):
         if key in content.ARTIFACTS and key not in r['artifacts']:
             r['artifacts'].append(key)
         elif key not in content.ARTIFACTS:
-            _problem(f'{m["mod"]}: the mode "{m["id"]}" starts with the relic "{key}", which does not exist')
-    for ref in m.get(
-        'cards', []
-    ):  # fixed: Copycat and the Dueling Engine rebuild their decks, so the cards only join the pool
+            _problem(
+                f'{mode_spec["mod"]}: the mode "{mode_spec["id"]}" starts with the relic "{key}", which does not exist'
+            )
+    # fixed: Copycat and the Dueling Engine rebuild their decks, so the cards only join the pool
+    for ref in mode_spec.get('cards', []):
         try:
-            cid = _resolve_card(g, ref, f'the mode "{m["id"]}"')
+            cid = _resolve_card(g, ref, f'the mode "{mode_spec["id"]}"')
         except ValueError as error:
-            _problem(f'{m["mod"]}: {error}')
+            _problem(f'{mode_spec["mod"]}: {error}')
             continue
-        ok = not fixed and fits(r, cid)
+        in_deck = not fixed and fits(r, cid)
         r['pool'].append(cid)
-        if ok:
+        if in_deck:
             r['selected'].append(len(r['pool']) - 1)
     return r
 
@@ -436,10 +458,10 @@ def after_duel_heal(run, boss):
 
 def coin_bonus(run):
     """Payout lines of a mod mode's coin bonus (Easy has its own line: easy_mode.BONUS_LINE)."""
-    m = spec(run)
-    if not m or not m.get('coin_bonus'):
+    mode_spec = spec(run)
+    if not mode_spec or not mode_spec.get('coin_bonus'):
         return []
-    return [(m['name'], int(m['coin_bonus']))]
+    return [(mode_spec['name'], int(mode_spec['coin_bonus']))]
 
 
 def curse_count(run, default, rd=None):
@@ -449,17 +471,17 @@ def curse_count(run, default, rd=None):
     if value is None:
         return default
     rd = int(run.get('round', 0) if rd is None else rd)
-    n = value[min(len(value) - 1, rd // 3)] if isinstance(value, list) else value
-    if not n:
+    count = value[min(len(value) - 1, rd // DUELS_PER_BOSS)] if isinstance(value, list) else value
+    if not count:
         return 0
-    return int(n) + loop_curses(run)
+    return int(count) + loop_curses(run)
 
 
 def loop_curses(run):
     """The curses Endless loops add to each boss (3 per loop, or endless.curses_per_loop of a mod)."""
     import endless
 
-    return getattr(endless, 'CURSES_PER_LOOP', 3) * int(run.get('loop', 0) or 0)
+    return getattr(endless, 'CURSES_PER_LOOP', DEFAULT_LOOP_CURSES) * int(run.get('loop', 0) or 0)
 
 
 def suppress(run):
@@ -491,11 +513,11 @@ def endless_allowed(run):
 
 def count_run(run, won):
     """mod_hooks.run_ended: every mod mode counts its runs and wins (profile "mod:mode_<id>_runs" / "_wins")."""
-    m = spec(run)
-    if not m:
+    mode_spec = spec(run)
+    if not mode_spec:
         return
     counts = run.setdefault('mod_counts', {})
-    for name in [f'mode_{m["id"]}_runs'] + ([f'mode_{m["id"]}_wins'] if won else []):
+    for name in [f'mode_{mode_spec["id"]}_runs'] + ([f'mode_{mode_spec["id"]}_wins'] if won else []):
         counts[name] = counts.get(name, 0) + 1
 
 
@@ -513,28 +535,28 @@ def counters_only(run, won):
 
 def fixed_order(run):
     """True when the mode names this duel's opponent ("order"): route_choices then offers no others."""
-    m = spec(run)
-    if not m or not m.get('order'):
+    mode_spec = spec(run)
+    if not mode_spec or not mode_spec.get('order'):
         return False
     rd = int(run.get('round', 0))
-    return rd < len(m['order']) and m['order'][rd] is not None
+    return rd < len(mode_spec['order']) and mode_spec['order'][rd] is not None
 
 
 def route_override(run, choices, boss):
     """mod_hooks.route_override: the mode's "duels" (run.json's format) and "order" (one opponent per duel)."""
-    m = spec(run)
-    if not m:
+    mode_spec = spec(run)
+    if not mode_spec:
         return choices
     import mod_hooks
 
     duel = str(int(run.get('round', 0)) + 1)
     for key in (['boss'] if boss else []) + [duel]:
-        if key in m.get('duels', {}):
-            choices = mod_hooks._route_spec(m['duels'][key], choices)
+        if key in mode_spec.get('duels', {}):
+            choices = mod_hooks._route_spec(mode_spec['duels'][key], choices)
     if fixed_order(run):
-        ref = m['order'][int(run.get('round', 0))]
+        ref = mode_spec['order'][int(run.get('round', 0))]
         refs = ref if isinstance(ref, list) else [ref]
-        picked = [i for i in (mod_hooks._ref_id(r) for r in refs) if i is not None]
+        picked = [opponent for opponent in (mod_hooks._ref_id(item) for item in refs) if opponent is not None]
         if picked:
             choices = picked
     return choices
@@ -546,42 +568,46 @@ def add_rules(rules):
     mods' own; a mode's player blocks with shop or after-duel effects turn on mod_hooks.LEVEL_PASSIVES."""
     import mod_hooks, mod_relic_blocks
 
-    for m in modes().values():
-        rules['rules'].extend(m['rules'])
-        for row in m.get('achievements', []):
-            rules['achievements'].append(dict(row, mod=m['mod']))
+    for mode_spec in modes().values():
+        rules['rules'].extend(mode_spec['rules'])
+        for row in mode_spec.get('achievements', []):
+            rules['achievements'].append(dict(row, mod=mode_spec['mod']))
         if any(
-            e['when']['k'] in mod_relic_blocks.CAMPAIGN_WHENS or mod_relic_blocks.passives([e])
-            for e in mod_relic_blocks.normalize(m.get('blocks') or [])
+            entry['when']['k'] in mod_relic_blocks.CAMPAIGN_WHENS or mod_relic_blocks.passives([entry])
+            for entry in mod_relic_blocks.normalize(mode_spec.get('blocks') or [])
         ):
             mod_hooks.LEVEL_PASSIVES = True
 
 
 def player_blocks(run):
     """The mode's "blocks" (effect blocks for the player) as a list for the duel setup, empty without a mode."""
-    m = spec(run)
-    return [m['blocks']] if m and m.get('blocks') else []
+    mode_spec = spec(run)
+    return [mode_spec['blocks']] if mode_spec and mode_spec.get('blocks') else []
 
 
 def duel_lua(run):
     """Lua text for the mode's player and opponent blocks (owner 0 = player, 1 = opponent) added to the duel."""
-    m = spec(run)
-    if not m:
+    mode_spec = spec(run)
+    if not mode_spec:
         return []
     import mod_relic_blocks
 
     return [
-        f'-- mod mode {m["id"]} ({m["mod"]}), {who}\n' + mod_relic_blocks.lua(m[key], owner)
+        f'-- mod mode {mode_spec["id"]} ({mode_spec["mod"]}), {who}\n' + mod_relic_blocks.lua(mode_spec[key], owner)
         for key, owner, who in (('blocks', 0, 'player'), ('opponent_blocks', 1, 'opponent'))
-        if m.get(key)
+        if mode_spec.get(key)
     ]
 
 
 # ---- The interface ------------------------------------------------------------------------------------------------------
 def modifier_rows(run):
     """challenge_levels.active_modifiers: a mod mode's row beside the curses and levels."""
-    m = spec(run)
-    return [dict(kind='mode', key=m['id'], name=m['name'], description=m.get('description') or '')] if m else []
+    mode_spec = spec(run)
+    return (
+        [dict(kind='mode', key=mode_spec['id'], name=mode_spec['name'], description=mode_spec.get('description') or '')]
+        if mode_spec
+        else []
+    )
 
 
 def defaults():
@@ -615,34 +641,34 @@ def ui():
     """content.modModes (mod_hooks.ui_content_json): what the New run window, the run end and Tag show."""
     import easy_mode, endless
 
-    d = data()
+    merged = data()
     return dict(
         easy=dict(
             name=easy_mode.NAME,
             description=easy_mode.DESCRIPTION,
-            hidden=bool(d['easy'].get('hidden')),
-            unlocks=bool(d['easy'].get('unlocks', False)),
-            skip_shadow=bool(d['easy'].get('skip_shadow', True)),
-            changed=bool(d['easy']),
+            hidden=bool(merged['easy'].get('hidden')),
+            unlocks=bool(merged['easy'].get('unlocks', False)),
+            skip_shadow=bool(merged['easy'].get('skip_shadow', True)),
+            changed=bool(merged['easy']),
         ),
         endless=dict(
             final_loop=endless.FINAL_LOOP,
             attack=endless.LOOP.get('attack', 100),
             defense=endless.LOOP.get('defense', 100),
             lp=endless.LOOP.get('lp', 2000),
-            curses_per_loop=getattr(endless, 'CURSES_PER_LOOP', 3),
+            curses_per_loop=getattr(endless, 'CURSES_PER_LOOP', DEFAULT_LOOP_CURSES),
         ),
         modes=[
             dict(
-                id=m['id'],
-                name=m['name'],
-                description=m.get('description', ''),
-                challenge_level=m.get('challenge_level'),
-                unlocks=bool(m.get('unlocks', True)),
-                endless=bool(m.get('endless', True)),
-                skip_shadow=bool(m.get('skip_shadow', False)),
-                mod=m['mod'],
+                id=mode_spec['id'],
+                name=mode_spec['name'],
+                description=mode_spec.get('description', ''),
+                challenge_level=mode_spec.get('challenge_level'),
+                unlocks=bool(mode_spec.get('unlocks', True)),
+                endless=bool(mode_spec.get('endless', True)),
+                skip_shadow=bool(mode_spec.get('skip_shadow', False)),
+                mod=mode_spec['mod'],
             )
-            for m in d['modes'].values()
+            for mode_spec in merged['modes'].values()
         ],
     )

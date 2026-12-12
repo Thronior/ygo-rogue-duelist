@@ -875,8 +875,8 @@ REMOVED = frozenset({'purse', 'cursed_shared_hex', 'cursed_champions_burden', 'o
 
 def drop_removed(run):
     """Takes REMOVED relics out of a loaded run: owned, in the shop, the Magic Mirror copy and the starting relic."""
-    run['artifacts'] = [a for a in run.get('artifacts', []) if a not in REMOVED]
-    run['cursed_artifacts'] = [a for a in run.get('cursed_artifacts', []) if a not in REMOVED]
+    run['artifacts'] = [key for key in run.get('artifacts', []) if key not in REMOVED]
+    run['cursed_artifacts'] = [key for key in run.get('cursed_artifacts', []) if key not in REMOVED]
     run['shop'] = [
         item for item in run.get('shop', []) if not (item.get('kind') == 'artifact' and item.get('id') in REMOVED)
     ]
@@ -921,6 +921,9 @@ def use_free(run, kind):
 
 # Cursed Restock (2026-11-12): 2 free rerolls in each shop, counted per encounter like Dice Jar's, and one purchase per
 # stock. Greed's free relic is not a purchase.
+RESTOCK_FREE_REROLLS = 2  # free rerolls per Cursed Restock copy per shop
+
+
 def restock_free_left(run):
     """Free rerolls Cursed Restock still gives in this shop (2 per copy per encounter)."""
     if not has(run, 'cursed_cursed_restock'):
@@ -928,7 +931,7 @@ def restock_free_left(run):
     used = run.get('restock_rerolls') or {}
     return max(
         0,
-        2 * copies(run, 'cursed_cursed_restock')
+        RESTOCK_FREE_REROLLS * copies(run, 'cursed_cursed_restock')
         - (int(used.get('n', 0)) if used.get('at') == encounter_key(run) else 0),
     )
 
@@ -956,7 +959,7 @@ def self_lp_lost(run, events):
     """Ring of Defense: LP lost to the player's own card effects and costs this Duel, from duel.js 'self_lp_loss' events."""
     if not copies(run, 'ring_of_defense'):
         return 0
-    return sum(max(0, int(e.get('amount', 0) or 0)) for e in events if e.get('kind') == 'self_lp_loss')
+    return sum(max(0, int(event.get('amount', 0) or 0)) for event in events if event.get('kind') == 'self_lp_loss')
 
 
 def copies(run, key):
@@ -968,32 +971,40 @@ def copies(run, key):
     )
 
 
+# Main Deck minimum steps: 20 at the start, +10 after each boss, at most 40.
+DECK_MINIMUM_START = 20
+DECK_MINIMUM_STEP = 10
+DECK_MINIMUM_MAX = 40
+# Deck size change per copy of Collector's Burden (+) and Deck Thinning (-).
+DECK_RELIC_STEP = 10
+
+
 def minimum(run):
     """The smallest Main Deck the run may play: 20, +10 for every 3 duels (each boss) up to 40, then 40 in every later loop, changed by relics."""
     from content import BOSS_EVERY, fixed_deck
 
     if fixed_deck(run):
-        return 20
+        return DECK_MINIMUM_START
     # Derive from completed rounds so existing saves and repeat loops agree.
     progress = (
-        run.get('secret_deck_minimum', 40)
+        run.get('secret_deck_minimum', DECK_MINIMUM_MAX)
         if run.get('secret_challenge')
-        else 40
+        else DECK_MINIMUM_MAX
         if run.get('loop', 0) > 0
-        else min(40, 20 + 10 * (max(0, run.get('round', 0)) // BOSS_EVERY))
+        else min(DECK_MINIMUM_MAX, DECK_MINIMUM_START + DECK_MINIMUM_STEP * (max(0, run.get('round', 0)) // BOSS_EVERY))
     )
     # A mod's deck rules (mod_deck_rules.py, deck-rules.json) replace the 20/30/40 steps; the relics below still apply.
     import mod_deck_rules
 
     modded = None if run.get('secret_challenge') else mod_deck_rules.current(run).get('min')
-    floor = 20 if modded is None else min(20, modded)
+    floor = DECK_MINIMUM_START if modded is None else min(DECK_MINIMUM_START, modded)
     if modded is not None:
         progress = modded
     if has(run, 'cursed_singleton_pact'):
         return floor
     # A secret challenge keeps its own minimum, so Deck Thinning does not lower it.
     thinning = 0 if run.get('secret_challenge') else copies(run, 'deck_thinning')
-    return max(floor, progress + 10 * copies(run, 'cursed_collectors_burden') - 10 * thinning)
+    return max(floor, progress + DECK_RELIC_STEP * copies(run, 'cursed_collectors_burden') - DECK_RELIC_STEP * thinning)
 
 
 def trim_to_copy_limit(run):
@@ -1010,14 +1021,14 @@ def trim_to_copy_limit(run):
         return 0
     counts = Counter()
     kept = []
-    for i in sorted(set(run.get('selected', []))):
-        if i >= len(run.get('pool', [])):
+    for pool_index in sorted(set(run.get('selected', []))):
+        if pool_index >= len(run.get('pool', [])):
             continue
-        key = campaign.limit_identity(run['pool'][i])
+        key = campaign.limit_identity(run['pool'][pool_index])
         # A mod's banlist lowers some cards' limits (card_limit); None is no limit.
-        most = card_limit(run, run['pool'][i]) if listed else limit
-        if most is None or counts[key] < most:
-            kept.append(i)
+        allowed = card_limit(run, run['pool'][pool_index]) if listed else limit
+        if allowed is None or counts[key] < allowed:
+            kept.append(pool_index)
             counts[key] += 1
     removed = len(run.get('selected', [])) - len(kept)
     run['selected'] = kept
@@ -1054,9 +1065,14 @@ CONSUMED_RELICS = ('relic_picker', 'card_picker')
 
 # The opening hand can go down to 0 cards (user, 2026-11-11), like the hand size limit.
 # Set It Up (2026-12-09): 3 cards smaller; its chosen card comes from the Deck at the start of the Duel (relics_dec9b).
+SET_IT_UP_HAND_PENALTY = 3  # opening hand cards fewer per Set It Up copy
+
+
 def opening(run, normal):
     """The opening hand size: `normal` minus relic penalties, never below 0."""
-    return max(0, normal - copies(run, 'cursed_premature_triumph') - 3 * copies(run, 'cursed_set_it_up'))
+    return max(
+        0, normal - copies(run, 'cursed_premature_triumph') - SET_IT_UP_HAND_PENALTY * copies(run, 'cursed_set_it_up')
+    )
 
 
 def first(run, random_first):
@@ -1079,12 +1095,21 @@ def can_heal(run, between=False):
     return not has(run, 'cursed_zombies_bargain') and not (between and has(run, 'cursed_glass_treasury'))
 
 
+# Shop price factors per relic copy (below 1 is a discount, above 1 a markup).
+WOUNDED_MERCHANT_PRICE = 0.5
+RUSTED_COMPASS_PRICE = 1.15
+GRAND_BAZAAR_PRICE = 0.85
+CURSED_REFUND_SINGLE_PRICE = 1.5
+BLACK_MARKET_SEAL_SINGLE_PRICE = 0.6
+BLACK_MARKET_SEAL_PACK_PRICE = 1.4
+
+
 def price_mult(run):
     """The shop-wide price multiplier from relics (discounts below 1, markups above 1)."""
     return (
-        (0.5 ** copies(run, 'cursed_wounded_merchant'))
-        * (1.15 ** copies(run, 'cursed_rusted_compass'))
-        * (0.85 ** copies(run, 'grand_bazaar'))
+        (WOUNDED_MERCHANT_PRICE ** copies(run, 'cursed_wounded_merchant'))
+        * (RUSTED_COMPASS_PRICE ** copies(run, 'cursed_rusted_compass'))
+        * (GRAND_BAZAAR_PRICE ** copies(run, 'grand_bazaar'))
     )
 
 
@@ -1092,10 +1117,16 @@ def price(run, kind, value):
     """A shop price after relics; `kind` is 'single' or 'pack' (some relics only change one of them). At least 1 coin."""
     mult = price_mult(run)
     if kind == 'single':
-        mult *= 1.5 ** copies(run, 'cursed_cursed_refund') * 0.6 ** copies(run, 'cursed_black_market_seal')
+        mult *= (CURSED_REFUND_SINGLE_PRICE ** copies(run, 'cursed_cursed_refund')) * (
+            BLACK_MARKET_SEAL_SINGLE_PRICE ** copies(run, 'cursed_black_market_seal')
+        )
     if kind == 'pack':
-        mult *= 1.4 ** copies(run, 'cursed_black_market_seal')
+        mult *= BLACK_MARKET_SEAL_PACK_PRICE ** copies(run, 'cursed_black_market_seal')
     return max(1, round(value * mult))
+
+
+COLLECTORS_BURDEN_FIRST_ROUND = 6  # Collector's Burden is not offered before this round
+NORMAL_COPY_LIMIT = 3  # copies of one card a deck normally holds
 
 
 def eligible(run, key):
@@ -1111,11 +1142,14 @@ def eligible(run, key):
         return False
     from content import CHARACTERS, fixed_deck, copies_deck
 
-    fixed = CHARACTERS[run.get('character', 0)]
-    if (copies_deck(run) or fixed.get('engine_deck')) and key in {'cursed_cursed_refund', 'cursed_black_market_seal'}:
+    character = CHARACTERS[run.get('character', 0)]
+    if (copies_deck(run) or character.get('engine_deck')) and key in {
+        'cursed_cursed_refund',
+        'cursed_black_market_seal',
+    }:
         return False
     if key == 'cursed_collectors_burden':
-        if run.get('round', 0) < 6 or has(run, 'cursed_singleton_pact'):
+        if run.get('round', 0) < COLLECTORS_BURDEN_FIRST_ROUND or has(run, 'cursed_singleton_pact'):
             return False
         # Never impose an impossible minimum on the two characters with fixed decks.
         if fixed_deck(run):
@@ -1125,12 +1159,12 @@ def eligible(run, key):
 
         if (
             sum(
-                min(3, n)
-                for n in Counter(
-                    campaign.card_identity(c) for c in run.get('pool', []) if not campaign.is_extra(c)
+                min(NORMAL_COPY_LIMIT, count)
+                for count in Counter(
+                    campaign.card_identity(card) for card in run.get('pool', []) if not campaign.is_extra(card)
                 ).values()
             )
-            < minimum(run) + 10
+            < minimum(run) + DECK_RELIC_STEP
         ):
             return False
     if key == 'cursed_singleton_pact':
@@ -1141,7 +1175,10 @@ def eligible(run, key):
             return False
         import campaign
 
-        if len({campaign.card_identity(c) for c in run.get('pool', []) if not campaign.is_extra(c)}) < 20:
+        if (
+            len({campaign.card_identity(card) for card in run.get('pool', []) if not campaign.is_extra(card)})
+            < DECK_MINIMUM_START
+        ):
             return False
     if key == 'cursed_blind_fortune' and has(run, 'cursed_premature_triumph'):
         return False
@@ -1165,50 +1202,68 @@ def eligible(run, key):
     return True
 
 
+# Relic coin payouts after a duel, per relic copy.
+LOADED_PURSE_COINS = 60
+BLIND_FORTUNE_COINS = 20
+TRIBUTE_DIVIDEND_COINS = 15  # per Tribute Summon
+OVERKILL_STEP = 1000  # overkill relics pay for each full 1,000 damage past 0 LP
+OVERKILL_BOUNTY_COINS = 20  # per OVERKILL_STEP
+OVERKILL_STREAK_MIN_COINS = 20  # random coins per OVERKILL_STEP, from MIN to MAX
+OVERKILL_STREAK_MAX_COINS = 100
+GOLDEN_GRAVE_COINS = 6  # per monster in the GY at the end of the duel
+
+
 def rewards(run, events, boss):
     """Extra coins won by relics after a duel: {line name: coins}. `events` are the duel's client events."""
     out = {}
     for key, name in [('loaded_purse', 'Loaded Purse'), ('blind_fortune', 'Blind Fortune')]:
         if has(run, 'cursed_' + key):
-            out[name] = (60 if key == 'loaded_purse' else 20) * copies(run, 'cursed_' + key)
+            out[name] = (LOADED_PURSE_COINS if key == 'loaded_purse' else BLIND_FORTUNE_COINS) * copies(
+                run, 'cursed_' + key
+            )
     if has(run, 'tribute_dividend'):
-        summons = sum(e.get('kind') == 'summon' and e.get('method') == 'tribute' for e in events)
-        hints = sum(e.get('kind') == 'tribute_dividend' for e in events)
+        summons = sum(event.get('kind') == 'summon' and event.get('method') == 'tribute' for event in events)
+        hints = sum(event.get('kind') == 'tribute_dividend' for event in events)
         count = summons or hints // max(
             1, copies(run, 'tribute_dividend')
         )  # Each relic copy emits its own fallback hint.
         if count:
-            out['Tribute Dividend'] = 15 * count * copies(run, 'tribute_dividend')
+            out['Tribute Dividend'] = TRIBUTE_DIVIDEND_COINS * count * copies(run, 'tribute_dividend')
     if has(run, 'overkill_bounty'):
         # The client reports how far the final blow went past the opponent's remaining LP (duel.js 'overkill').
-        excess = next((int(e.get('amount', 0)) for e in reversed(events) if e.get('kind') == 'overkill'), 0)
-        if excess >= 1000:
-            out['Overkill Bounty'] = 20 * (excess // 1000) * copies(run, 'overkill_bounty')
+        excess = next((int(event.get('amount', 0)) for event in reversed(events) if event.get('kind') == 'overkill'), 0)
+        if excess >= OVERKILL_STEP:
+            out['Overkill Bounty'] = OVERKILL_BOUNTY_COINS * (excess // OVERKILL_STEP) * copies(run, 'overkill_bounty')
     if has(run, 'overkill_streak'):
         # XxOverkillstreak420xX (fused, user 2026-11-29): a random 20-100 coins for each full 1,000 of overkill.
         import random
 
-        excess = next((int(e.get('amount', 0)) for e in reversed(events) if e.get('kind') == 'overkill'), 0)
-        if excess >= 1000:
+        excess = next((int(event.get('amount', 0)) for event in reversed(events) if event.get('kind') == 'overkill'), 0)
+        if excess >= OVERKILL_STEP:
             out['XxOverkillstreak420xX'] = sum(
-                random.randint(20, 100) for _ in range((excess // 1000) * copies(run, 'overkill_streak'))
+                random.randint(OVERKILL_STREAK_MIN_COINS, OVERKILL_STREAK_MAX_COINS)
+                for _ in range((excess // OVERKILL_STEP) * copies(run, 'overkill_streak'))
             )
     if has(run, 'cursed_golden_grave'):
-        n = next((e.get('grave_monsters', 0) for e in reversed(events) if e.get('kind') == 'duel_metrics'), 0)
-        out['Golden Grave'] = 6 * n * copies(run, 'cursed_golden_grave')  # no 90 limit since 2026-12-10 (user)
+        grave_monsters = next(
+            (event.get('grave_monsters', 0) for event in reversed(events) if event.get('kind') == 'duel_metrics'), 0
+        )
+        out['Golden Grave'] = (
+            GOLDEN_GRAVE_COINS * grave_monsters * copies(run, 'cursed_golden_grave')
+        )  # no 90 limit since 2026-12-10 (user)
     return out
 
 
 def reconcile_turn_order(run):
     """Blind Fortune and Premature Triumph cancel each other: only the newest of the two stays."""
     pair = {'cursed_blind_fortune', 'cursed_premature_triumph'}
-    found = [a for a in run.get('artifacts', []) if a in pair]
+    found = [key for key in run.get('artifacts', []) if key in pair]
     if not found:
         return
     newest = found[-1]
     for field in ('artifacts', 'cursed_artifacts'):
         if field in run:
-            run[field] = [a for a in run[field] if a not in pair or a == newest]
+            run[field] = [key for key in run[field] if key not in pair or key == newest]
     if run.get('mirror_copy') in pair and run['mirror_copy'] != newest:
         run.pop('mirror_copy', None)
 
@@ -1228,26 +1283,35 @@ def mirror_view(run):
     )
 
 
+FNV_OFFSET_BASIS = 0x811C9DC5  # 32-bit FNV-1a start value
+FNV_PRIME = 0x01000193  # 32-bit FNV-1a multiplier
+UINT32_MASK = 0xFFFFFFFF  # keeps the hash to 32 bits, as in JavaScript
+
+
 def _seal_hash(text):
     """32-bit FNV-1a hash; feedback-ui.js sealPick must compute the same value."""
-    h = 0x811C9DC5
-    for b in text.encode('utf8'):
-        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
-    return h
+    hash_value = FNV_OFFSET_BASIS
+    for byte in text.encode('utf8'):
+        hash_value = ((hash_value ^ byte) * FNV_PRIME) & UINT32_MASK
+    return hash_value
+
+
+RELIC_SEAL_ALL_LEVEL = 2  # from this Challenge Level, Relic Seal seals every relic
 
 
 def seal_pick(run):
     """Relic Seal (user, Discord 2026-11-26): below Challenge Level 2 it seals half of the relics, rounded up; from Level 2 on,
     all of them. The half is the same all Duel long and the client works it out the same way (feedback-ui.js sealPick):
     relic indices ordered by an FNV-1a hash of the run start, loop, round and index. Returns indices into artifacts."""
-    n = len(run.get('artifacts', []))
-    if run.get('challenge_level', 0) >= 2:
-        return list(range(n))
+    relic_count = len(run.get('artifacts', []))
+    if run.get('challenge_level', 0) >= RELIC_SEAL_ALL_LEVEL:
+        return list(range(relic_count))
     start = int(run.get('started_at') or 0)
     order = sorted(
-        range(n), key=lambda i: (_seal_hash(f"seal:{start}:{run.get('loop', 0)}:{run.get('round', 0)}:{i}"), i)
+        range(relic_count),
+        key=lambda i: (_seal_hash(f"seal:{start}:{run.get('loop', 0)}:{run.get('round', 0)}:{i}"), i),
     )
-    return sorted(order[: (n + 1) // 2])
+    return sorted(order[: (relic_count + 1) // 2])
 
 
 def sealed_relics(run):
@@ -1269,10 +1333,10 @@ def duel_run(run):
         )
     if 'relic_seal' not in run.get('curses', []):
         return run
-    arts = run.get('artifacts', [])
+    relics = run.get('artifacts', [])
     sealed = set(sealed_relics(run))
-    if len(sealed) < len(arts):
-        kept = [a for i, a in enumerate(arts) if i not in sealed]
+    if len(sealed) < len(relics):
+        kept = [key for i, key in enumerate(relics) if i not in sealed]
         # Copycat Mirror (relics_dec10_b) keeps its copy like Magic Mirror.
         return dict(
             run,

@@ -18,18 +18,18 @@ export function patchEventFiles(files, mods) {
         events: readJSON(mod.files, 'events.json')?.events || [],
         menus: readJSON(mod.files, 'menus.json')?.menus || {}
       }))
-      .filter(e => e.events.length || Object.keys(e.menus).length)
+      .filter(entry => entry.events.length || Object.keys(entry.menus).length)
   );
   files['mods/feats.json'] = JSON.stringify(
     mods
       .map(mod => ({ mod: mod.manifest.name, id: mod.id, feats: readJSON(mod.files, 'feats.json')?.feats || [] }))
-      .filter(e => e.feats.length)
+      .filter(entry => entry.feats.length)
   );
   files['mods/options.json'] = JSON.stringify(
-    Object.fromEntries(mods.filter(m => m.manifest.options?.length).map(m => [m.id, optionValues(m)]))
+    Object.fromEntries(mods.filter(mod => mod.manifest.options?.length).map(mod => [mod.id, optionValues(mod)]))
   );
   files['mods/variables.json'] = JSON.stringify(
-    Object.fromEntries(mods.filter(m => m.manifest.variables?.length).map(m => [m.id, m.manifest.variables]))
+    Object.fromEntries(mods.filter(mod => mod.manifest.variables?.length).map(mod => [mod.id, mod.manifest.variables]))
   );
   return files;
 }

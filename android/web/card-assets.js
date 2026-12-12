@@ -7,9 +7,9 @@ export const cardImages = new Map();
 // start took 5 s). A value that is a function is called once for the URL.
 const plainGet = Map.prototype.get;
 cardImages.get = function (id) {
-  const v = plainGet.call(this, id);
-  if (typeof v !== 'function') return v;
-  const url = v();
+  const value = plainGet.call(this, id);
+  if (typeof value !== 'function') return value;
+  const url = value();
   this.set(id, url);
   return url;
 };
@@ -21,7 +21,7 @@ export async function completeImage(blob) {
   if (!blob?.slice || blob.size < 16) return false;
   const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer()),
     tail = new Uint8Array(await blob.slice(blob.size - 12).arrayBuffer());
-  const text = (a, from, to) => String.fromCharCode(...a.subarray(from, to));
+  const text = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
   if (text(head, 0, 4) === 'RIFF' && text(head, 8, 12) === 'WEBP')
     return (head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24)) >>> 0 === blob.size - 8;
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return tail[10] === 0xff && tail[11] === 0xd9;
@@ -33,6 +33,7 @@ export async function completeImage(blob) {
 // Modded play (mod-loader.js sets these): a mod's picture is never stored in the persistent cache under the game's own
 // path, and the game's art is not dropped as "retired" while mods hide cards, so a start with mods off is unchanged.
 export const artCacheRules = { modsOn: false, modPath: () => false };
+const REPORT_INTERVAL_MS = 50; // progress reports at most this often (the last one always goes out)
 // Loads all card pictures, reporting { loaded, total, processed, failed, bytes } to onProgress. The options are
 // replaceable so tests can run it without a browser. Resolves with { loaded, total }; throws if any picture failed.
 // Android (window.ShadowNative) skips reading: the pictures ship inside the APK.
@@ -84,7 +85,7 @@ export async function preloadCards(
   let lastReport = -Infinity;
   const report = () => {
     const now = performance.now();
-    if (processed !== ids.length && now - lastReport < 50) return;
+    if (processed !== ids.length && now - lastReport < REPORT_INTERVAL_MS) return;
     lastReport = now;
     onProgress({ loaded, total: ids.length, processed, failed: failed.length, bytes });
   };

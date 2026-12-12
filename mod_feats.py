@@ -15,6 +15,8 @@ ROOT = Path(__file__).parent
 CARD_METRICS = ('card_played', 'card_summoned', 'card_activated')
 # Cache of feats(): None until the first call.
 _feats = None
+MAX_LABEL_LENGTH = 60  # characters of a feat's label
+MAX_FEAT_COINS = 1000  # a feat pays between -1000 and 1000 coins
 
 
 def public_metrics():
@@ -60,12 +62,12 @@ def public_metrics():
         'continuous',
         'counter',
     }
-    return sorted(k for k in counted | {r[0] for r in duel_rewards.RULES} if k not in hidden)
+    return sorted(metric for metric in counted | {rule[0] for rule in duel_rewards.RULES} if metric not in hidden)
 
 
 def labels():
     """{metric: a plain name} for the Mod Maker's list."""
-    return {k: k.replace('_', ' ').capitalize() for k in public_metrics()}
+    return {metric: metric.replace('_', ' ').capitalize() for metric in public_metrics()}
 
 
 def feats():
@@ -81,31 +83,31 @@ def feats():
         return _feats
     allowed = set(public_metrics())
     for entry in json.loads(path.read_text(encoding='utf8')):
-        for n, f in enumerate(entry.get('feats') or []):
+        for index, feat in enumerate(entry.get('feats') or []):
             try:
-                metric = str(f.get('metric', ''))
+                metric = str(feat.get('metric', ''))
                 kind, _, card = metric.partition(':')
                 if metric not in allowed and not (kind in CARD_METRICS and card.isdigit()):
                     raise ValueError(f'counts "{metric}", which is not a duel number mods can use')
-                label = str(f.get('label') or '').strip()[:60]
+                label = str(feat.get('label') or '').strip()[:MAX_LABEL_LENGTH]
                 if not label:
                     raise ValueError('needs a "label"')
                 _feats.append(
                     dict(
                         mod=entry.get('mod'),
-                        id=str(f.get('id') or n),
+                        id=str(feat.get('id') or index),
                         label=label,
                         metric=metric,
-                        threshold=max(1, int(f.get('threshold', 1))),
+                        threshold=max(1, int(feat.get('threshold', 1))),
                         # Coins are kept between -1000 and 1000 and the threshold at 1 or more.
-                        coins=max(-1000, min(1000, int(f.get('coins', 0)))),
-                        hidden=bool(f.get('hidden')),
+                        coins=max(-MAX_FEAT_COINS, min(MAX_FEAT_COINS, int(feat.get('coins', 0)))),
+                        hidden=bool(feat.get('hidden')),
                     )
                 )
             except (ValueError, TypeError) as error:
-                msg = f"{entry.get('mod')}: duel feat {n + 1} {error}"
-                if msg not in mod_hooks.problems:
-                    mod_hooks.problems.append(msg)
+                message = f"{entry.get('mod')}: duel feat {index + 1} {error}"
+                if message not in mod_hooks.problems:
+                    mod_hooks.problems.append(message)
     return _feats
 
 
@@ -116,7 +118,7 @@ def _value(feat, m, events):
     if kind not in CARD_METRICS or not card.isdigit():
         return m.get(feat['metric'], 0)
     kinds = {'card_played': ('summon', 'activate'), 'card_summoned': ('summon',), 'card_activated': ('activate',)}[kind]
-    return sum(1 for e in events if e.get('kind') in kinds and e.get('card') == int(card))
+    return sum(1 for event in events if event.get('kind') in kinds and event.get('card') == int(card))
 
 
 def add(tally, m, run, events, victory=True):
@@ -125,18 +127,18 @@ def add(tally, m, run, events, victory=True):
         return
     import duel_rewards
 
-    for f in feats():
-        if not victory and f['metric'] in duel_rewards.VICTORY_ONLY:
+    for feat in feats():
+        if not victory and feat['metric'] in duel_rewards.VICTORY_ONLY:
             continue
-        if _value(f, m, events) >= f['threshold'] and f['label'] not in tally:
-            tally[f['label']] = f['coins']
+        if _value(feat, m, events) >= feat['threshold'] and feat['label'] not in tally:
+            tally[feat['label']] = feat['coins']
 
 
 def found(profile, earned):
     """update_profile: hidden mod feats earned in the last duel ({label: coins}) are remembered, so the lists show them."""
     if not feats():
         return
-    new = {f['label'] for f in feats() if f['hidden'] and f['label'] in earned}
+    new = {feat['label'] for feat in feats() if feat['hidden'] and feat['label'] in earned}
     if new - set(profile.get('mod_feats_found', [])):
         profile['mod_feats_found'] = sorted(set(profile.get('mod_feats_found', [])) | new)
 
@@ -150,13 +152,13 @@ def ui():
     seen = set(storage.profile().get('mod_feats_found', []))
     return [
         dict(
-            label=f['label'],
-            coins=f['coins'],
-            metric=f['metric'],
-            threshold=f['threshold'],
-            mod=f['mod'],
-            victoryOnly=f['metric'] in duel_rewards.VICTORY_ONLY,
+            label=feat['label'],
+            coins=feat['coins'],
+            metric=feat['metric'],
+            threshold=feat['threshold'],
+            mod=feat['mod'],
+            victoryOnly=feat['metric'] in duel_rewards.VICTORY_ONLY,
         )
-        for f in feats()
-        if not f['hidden'] or f['label'] in seen
+        for feat in feats()
+        if not feat['hidden'] or feat['label'] in seen
     ]

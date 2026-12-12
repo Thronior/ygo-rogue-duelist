@@ -1,6 +1,16 @@
 // The shop's speech bubble (imported by mobile.js, tag-ui.js and mod-shop-ui.js). Call say(kind) with a LINES key; the bubble is
 // a .keeper-bubble element placed over the .secret-shopkeeper button, styled in mobile.css.
 import { pageRect, pageWidth } from './ui-zoom.js';
+
+const PREMIUM_RELIC_PRICE = 120; // a relic at this price or more gets the premiumRelic lines
+const SAY_DELAY_MS = 120; // lets a dialog opened by the same action claim the screen first
+const AFTER_DIALOG_MS = 350;
+const AFTER_TOAST_MS = 300;
+const ART_WIDTH = 561; // the shopkeeper picture, in pixels
+const ART_HEIGHT = 592;
+const CROWN_X = 0.61; // his crown, as a share of the drawn picture from its left and top
+const CROWN_Y = 0.04;
+const PAGE_MARGIN = 8; // px kept free at the page edges
 // The shopkeeper talks: one line at a time in a pixel-art speech bubble above his head, for 4 seconds.
 // A new line replaces the old one. Lines wait while a dialog (receipt, purchases, pack opening) covers the
 // shop, so they are seen. Landscape only: mobile.css hides the bubble in portrait, where he is hidden too,
@@ -126,13 +136,13 @@ const LINES = {
 };
 // A mod's own lines (shop.json "ui": {"lines": {"welcome": [...], "pack": [...]}}, mod-shop-ui.js, user 2026-12-10)
 // replace those kinds; the game's lines come back when no mod gives any.
-const GAME_LINES = Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k, v]));
+const GAME_LINES = Object.fromEntries(Object.entries(LINES).map(([kind, lines]) => [kind, lines]));
 // Installs a mod's lines over the game's for the kinds it gives, and restores the game's lines for the others.
 export function setLines(extra) {
-  for (const k of Object.keys(GAME_LINES)) LINES[k] = GAME_LINES[k];
-  for (const [k, v] of Object.entries(extra || {}))
-    if (k in GAME_LINES && Array.isArray(v) && v.some(x => typeof x === 'string' && x.trim()))
-      LINES[k] = v.filter(x => typeof x === 'string' && x.trim()).map(String);
+  for (const kind of Object.keys(GAME_LINES)) LINES[kind] = GAME_LINES[kind];
+  for (const [kind, lines] of Object.entries(extra || {}))
+    if (kind in GAME_LINES && Array.isArray(lines) && lines.some(line => typeof line === 'string' && line.trim()))
+      LINES[kind] = lines.filter(line => typeof line === 'string' && line.trim()).map(String);
 }
 // The valid kinds (for mod.json validation).
 export const LINE_KINDS = Object.keys(LINES);
@@ -146,18 +156,20 @@ let bubble = null,
 // A random line of this kind, never the one used just before.
 function pick(kind) {
   const list = LINES[kind];
-  let i;
-  do i = Math.floor(Math.random() * list.length);
-  while (list.length > 1 && i === last[kind]);
-  last[kind] = i;
-  return list[i];
+  let index;
+  do index = Math.floor(Math.random() * list.length);
+  while (list.length > 1 && index === last[kind]);
+  last[kind] = index;
+  return list[index];
 }
 
 // What a purchase says: an Ultra Rare first, then a relic of 120+ coins, then the mix of kinds bought.
 export function purchaseLine(items) {
-  if (items.some(x => x.ultra)) return 'ultra';
-  if (items.some(x => x.kind === 'artifact' && x.price >= 120)) return 'premiumRelic';
-  const kinds = new Set(items.map(x => (x.kind === 'artifact' ? 'relic' : x.kind === 'single' ? 'single' : 'pack')));
+  if (items.some(item => item.ultra)) return 'ultra';
+  if (items.some(item => item.kind === 'artifact' && item.price >= PREMIUM_RELIC_PRICE)) return 'premiumRelic';
+  const kinds = new Set(
+    items.map(item => (item.kind === 'artifact' ? 'relic' : item.kind === 'single' ? 'single' : 'pack'))
+  );
   return kinds.size === 1 ? [...kinds][0] : 'mixed';
 }
 
@@ -177,7 +189,7 @@ export function say(kind) {
   if (!LINES[kind]) return;
   hush();
   queued = kind;
-  flushTimer = setTimeout(flush, 120);
+  flushTimer = setTimeout(flush, SAY_DELAY_MS);
 }
 // Shows the queued line if it can be seen: waits for open dialogs and the top-corner toast, drops it when he is hidden.
 function flush() {
@@ -190,7 +202,7 @@ function flush() {
       () => {
         if (!queued) return;
         clearTimeout(flushTimer);
-        flushTimer = setTimeout(flush, 350);
+        flushTimer = setTimeout(flush, AFTER_DIALOG_MS);
       },
       { once: true }
     );
@@ -204,7 +216,7 @@ function flush() {
       watch.disconnect();
       if (!queued) return;
       clearTimeout(flushTimer);
-      flushTimer = setTimeout(flush, 300);
+      flushTimer = setTimeout(flush, AFTER_TOAST_MS);
     });
     watch.observe(toast, { attributes: true, attributeFilter: ['class'] });
     return;
@@ -226,9 +238,9 @@ function flush() {
   if (keeper.closest('.relic-only-shop')) bubble.classList.add('portrait-ok');
   document.body.append(bubble);
   place();
-  const el = bubble;
+  const shown = bubble;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-    el.animate(
+    shown.animate(
       [
         { opacity: 0, transform: 'translateY(6px) scale(.85)' },
         { opacity: 1, transform: 'none' }
@@ -236,16 +248,16 @@ function flush() {
       { duration: 180, easing: 'steps(4,end)' }
     );
   hideTimer = setTimeout(() => {
-    const out = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+    const fadeOut = shown.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: 200,
       easing: 'steps(4,end)',
       fill: 'forwards'
     });
-    out.finished
+    fadeOut.finished
       .catch(() => {})
       .finally(() => {
-        el.remove();
-        if (bubble === el) bubble = null;
+        shown.remove();
+        if (bubble === shown) bubble = null;
       });
   }, SHOW_MS);
 }
@@ -265,38 +277,38 @@ export function place() {
     return;
   }
   bubble.hidden = false;
-  const ratio = 561 / 592,
+  const ratio = ART_WIDTH / ART_HEIGHT,
     drawnW = Math.min(box.width, box.height * ratio),
     drawnH = drawnW / ratio,
     left = box.left + (box.width - drawnW) / 2,
     top = box.bottom - drawnH;
-  const tipX = left + drawnW * 0.61,
-    tipY = top + drawnH * 0.04,
+  const tipX = left + drawnW * CROWN_X,
+    tipY = top + drawnH * CROWN_Y,
     width = bubble.offsetWidth,
     height = bubble.offsetHeight,
     tail = 12;
-  const x = Math.max(8, Math.min(pageWidth() - 8 - width, tipX - width / 2)),
-    y = Math.max(6, tipY - height - tail);
-  bubble.style.left = Math.round(x) + 'px';
-  bubble.style.top = Math.round(y) + 'px';
-  bubble.style.setProperty('--tail-x', Math.round(Math.max(14, Math.min(width - 14, tipX - x))) + 'px');
+  const bubbleLeft = Math.max(PAGE_MARGIN, Math.min(pageWidth() - PAGE_MARGIN - width, tipX - width / 2)),
+    bubbleTop = Math.max(6, tipY - height - tail);
+  bubble.style.left = Math.round(bubbleLeft) + 'px';
+  bubble.style.top = Math.round(bubbleTop) + 'px';
+  bubble.style.setProperty('--tail-x', Math.round(Math.max(14, Math.min(width - 14, tipX - bubbleLeft))) + 'px');
 }
 
 // Where the shopkeeper can be poked: his head and body, not the empty corners of his picture.
 export function placeHitArea(keeper) {
   const hit = keeper?.querySelector(':scope>.keeper-hit');
   if (!hit) return;
-  const w = keeper.clientWidth,
-    h = keeper.clientHeight;
-  if (!w || !h) return;
-  const ratio = 561 / 592,
-    drawnW = Math.min(w, h * ratio),
+  const width = keeper.clientWidth,
+    height = keeper.clientHeight;
+  if (!width || !height) return;
+  const ratio = ART_WIDTH / ART_HEIGHT,
+    drawnW = Math.min(width, height * ratio),
     drawnH = drawnW / ratio,
-    left = (w - drawnW) / 2,
-    top = h - drawnH;
+    left = (width - drawnW) / 2,
+    top = height - drawnH;
   Object.assign(hit.style, {
     left: Math.round(left + drawnW * 0.3) + 'px',
-    top: Math.round(top + drawnH * 0.04) + 'px',
+    top: Math.round(top + drawnH * CROWN_Y) + 'px',
     width: Math.round(drawnW * 0.55) + 'px',
     height: Math.round(drawnH * 0.6) + 'px'
   });

@@ -5,12 +5,13 @@
 // Never consult hidden engine zones to enrich an entry.
 // Per card list: the name->id map and the name regex, built once because logs are re-read on every open.
 const indexes = new WeakMap();
+const MAX_THUMBS = 3;
 // Escapes regex characters so a card name can be matched literally.
-const escapePattern = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const esc = s =>
-  String(s ?? '').replace(
+const escapePattern = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
 // Ids of the cards whose names appear in one log line. Names match only as whole words (letters/digits around them
 // do not count) and the longest name wins, so "Dark Magician Girl" is not read as "Dark Magician".
@@ -41,7 +42,7 @@ const side = text => (/^You\b/.test(text) ? ' log-you' : /^Opponent\b/.test(text
 // Up to three card pictures for a log row.
 const thumbs = (ids, image) =>
   `<span class="log-thumbs">${ids
-    .slice(0, 3)
+    .slice(0, MAX_THUMBS)
     .map(id => `<img src="${image(id)}" alt="" loading="lazy" decoding="async">`)
     .join('')}</span>`;
 // HTML of the whole log. Lines like "Turn 3 · ..." become headings. `image(id)` gives a card picture URL, or null for

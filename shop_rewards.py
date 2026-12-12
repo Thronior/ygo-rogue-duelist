@@ -17,6 +17,39 @@ there is no longer a per-opponent theme table.
 """
 from content import CHARACTERS, PACK_BY_ID, ART_INFO
 
+# EDOPro card type bits (TYPE_*) of card['data']['type'], read by matches, random_matches and the shelf weights.
+TYPE_MONSTER = 0x1
+TYPE_SPELL = 0x2
+TYPE_TRAP = 0x4
+TYPE_NORMAL = 0x10
+TYPE_EFFECT = 0x20
+TYPE_FUSION = 0x40
+TYPE_RITUAL = 0x80
+TYPE_SPIRIT = 0x200
+TYPE_UNION = 0x400
+TYPE_QUICKPLAY = 0x10000
+TYPE_CONTINUOUS = 0x20000
+TYPE_EQUIP = 0x40000
+TYPE_FIELD = 0x80000
+TYPE_COUNTER = 0x100000
+TYPE_FLIP = 0x200000
+TYPE_TOON = 0x400000
+SPELL_OR_TRAP = 0x6  # TYPE_SPELL | TYPE_TRAP
+MONSTER_OR_SPELL = 0x3  # TYPE_MONSTER | TYPE_SPELL: with TYPE_RITUAL, a Ritual Monster or a Ritual Spell
+# The archetype id in the low 12 bits of a set code; the bits above it mark a sub-archetype.
+ARCHETYPE_ID_BITS = 0xFFF
+# Ancient Treasure (data/custom-cards.json): a custom card that no category may feature.
+ANCIENT_TREASURE_ID = 190000050
+# reward_from_deck: a category needs at least DECK_CATEGORY_CARDS of the Deck's cards, the best TOP_DECK_CATEGORIES of
+# them are drawn from, and the broad Effect and Normal categories count GENERIC_CATEGORY_SHARE of their cards.
+DECK_CATEGORY_CARDS = 2
+TOP_DECK_CATEGORIES = 4
+GENERIC_CATEGORY_SHARE = 0.45
+# Rolls fill_route_relics tries for an opponent before it leaves the opponent without a guaranteed relic.
+ROUTE_RELIC_TRIES = 4
+# Longest name a mod may give a shop category.
+MOD_CATEGORY_NAME_LENGTH = 60
+
 # Reviewed against the card text in era-cards.json: these can remove opposing
 # back row already on the field, including conditional and general-card removal.
 # Do not infer this from keywords alone: protection, self-removal, graveyard
@@ -974,15 +1007,15 @@ def normalize_run(run):
     if run.get('shop_reward'):
         run['shop_reward'] = normalize_reward(run['shop_reward'])
     if 'route_rewards' in run:
-        run['route_rewards'] = {k: normalize_reward(v) for k, v in run['route_rewards'].items()}
+        run['route_rewards'] = {opponent: normalize_reward(reward) for opponent, reward in run['route_rewards'].items()}
     if run.get('tag_shop_rewards'):
-        run['tag_shop_rewards'] = [normalize_reward(r) for r in run['tag_shop_rewards']]
+        run['tag_shop_rewards'] = [normalize_reward(reward) for reward in run['tag_shop_rewards']]
 
 
 def tag_featured(cards, rewards, rng, boost=None):
     """Tag shop: 5 featured cards for the team's two categories. Three A offers, then two B offers; reserve scarce matches before overlaps. `boost` is the Decks' card weighting
     ({card id: multiplier}); broad categories use it on their deck-weighted slots (deck_weighted_slots)."""
-    pools = [[c for c in cards if matches(c, r['key'])] for r in rewards]
+    pools = [[card for card in cards if matches(card, reward['key'])] for reward in rewards]
     # Five shelf slots: slots 0-2 draw from the first category's pool, slots 3-4 from the second's.
     slots = [pools[0]] * 3 + [pools[1]] * 2
     keys = [rewards[0]['key']] * 3 + [rewards[1]['key']] * 2
@@ -999,7 +1032,7 @@ def tag_featured(cards, rewards, rng, boost=None):
         if depth == 5:
             return True
         i = order[depth]
-        available = [c for c in slots[i] if c['id'] not in used]
+        available = [card for card in slots[i] if card['id'] not in used]
         available.sort(
             key=lambda c: (
                 # Weighted random order without replacement: random() ** (1 / weight) sorted high-first.
@@ -1015,12 +1048,12 @@ def tag_featured(cards, rewards, rng, boost=None):
             ),
             reverse=True,
         )
-        for c in available:
-            chosen[i] = c
-            used.add(c['id'])
+        for card in available:
+            chosen[i] = card
+            used.add(card['id'])
             if choose(depth + 1):
                 return True
-            used.remove(c['id'])
+            used.remove(card['id'])
         return False
 
     if choose(0):
@@ -1030,9 +1063,9 @@ def tag_featured(cards, rewards, rng, boost=None):
     chosen = []
     for pool in slots:
         pool = pool or cards
-        unused = [c for c in pool if c['id'] not in {x['id'] for x in chosen}]
+        unused = [card for card in pool if card['id'] not in {picked['id'] for picked in chosen}]
         options = unused or pool
-        chosen.append(rng.choices(options, weights=[card_rarity.weight(c['id']) for c in options], k=1)[0])
+        chosen.append(rng.choices(options, weights=[card_rarity.weight(card['id']) for card in options], k=1)[0])
     return chosen
 
 
@@ -1056,7 +1089,9 @@ def reward_pack(index):
         return pack
     from content import PACKS
 
-    pool = sorted(p['id'] for p in PACKS if not p.get('shop_chance') and not p.get('draft_only'))
+    pool = sorted(
+        booster['id'] for booster in PACKS if not booster.get('shop_chance') and not booster.get('draft_only')
+    )
     return random.Random(f'reward-pack-{index}').choice(pool)
 
 
@@ -1495,9 +1530,9 @@ def _in_core_set(card, key):
     """Whether the card belongs to an official archetype by set code. A set code is a 16-bit archetype id (low 12 bits)
     plus subset bits above it, so both parts are compared."""
     return any(
-        (int(x) & 0xFFF) == (code & 0xFFF) and (int(x) & code) == code
+        (int(setcode) & ARCHETYPE_ID_BITS) == (code & ARCHETYPE_ID_BITS) and (int(setcode) & code) == code
         for code in CORE_SETS.get(key, ())
-        for x in card.get('data', {}).get('setcodes', [])
+        for setcode in card.get('data', {}).get('setcodes', [])
     )
 
 
@@ -1525,7 +1560,7 @@ def is_core(card, key):
         from archetype_relics import GUARDIAN_EQUIPS
 
         out = name in GUARDIAN_EQUIPS
-    elif key == 'toon' and card['data']['type'] & 1 and card['data']['type'] & 0x400000:
+    elif key == 'toon' and card['data']['type'] & TYPE_MONSTER and card['data']['type'] & TYPE_TOON:
         out = True
     elif key in CORE_PATTERNS:
         out = bool(
@@ -1570,8 +1605,8 @@ def weak_normal(card):
     if _weak_normals is None:
         pack = PACK_BY_ID.get(STINKERS_PACK) or {}
         _weak_normals = frozenset(pack.get('common', [])) | frozenset(pack.get('rare', []))
-    t = card['data']['type']
-    return bool(t & 1 and t & 16) and card.get('id') in _weak_normals
+    card_type = card['data']['type']
+    return bool(card_type & TYPE_MONSTER and card_type & TYPE_NORMAL) and card.get('id') in _weak_normals
 
 
 def focus_weight(card, key):
@@ -1671,18 +1706,21 @@ _R_REMOVE = (
 def random_removal(text):
     """(removes monsters, removes Spells/Traps) for a randomized card's text: it destroys, banishes, returns or sends cards
     on the opponent's side of the field (or anywhere on the field). A plain "card" counts as both."""
-    hit = [m.group(1).lower() for s in re.split(r'(?<=\.)\s+', text or '') for rx in _R_REMOVE for m in rx.finditer(s)]
+    hit = [
+        match.group(1).lower()
+        for sentence in re.split(r'(?<=\.)\s+', text or '')
+        for pattern in _R_REMOVE
+        for match in pattern.finditer(sentence)
+    ]
     if not hit:
         return (False, False)
-    objs = ' '.join(hit)
-    plain = 'card' in objs.replace('monster card', '').replace('spell/trap card', '').replace('trap card', '')
-    return ('monster' in objs or plain, 'spell' in objs or 'trap' in objs or plain)
+    targets = ' '.join(hit)
+    plain = 'card' in targets.replace('monster card', '').replace('spell/trap card', '').replace('trap card', '')
+    return ('monster' in targets or plain, 'spell' in targets or 'trap' in targets or plain)
 
 
 # Categories that are a list of real cards' effects read the generated text instead.
-# Card type bits used by random_matches and matches (EDOPro TYPE_*): 1 monster, 2 Spell, 4 Trap, 0x10 Normal, 0x20 Effect,
-# 0x40 Fusion, 0x80 Ritual, 0x200 Spirit, 0x400 Union, 0x10000 Quick-Play, 0x20000 Continuous, 0x40000 Equip,
-# 0x80000 Field, 0x100000 Counter, 0x200000 Flip, 0x400000 Toon.
+# random_matches and matches test card types with the TYPE_* bits at the top of the file.
 _R_TEXT = {
     k: re.compile(v, re.I)
     for k, v in {
@@ -1726,42 +1764,45 @@ _R_NAMED = frozenset(
 def random_matches(card, key):
     """matches() for a randomized card: its generated card type, Type, Attribute, Level and effect text only."""
     key = RETIRED_THEMES.get(key, key)
-    t = card['data']['type']
-    d = card.get('desc') or ''
-    low = d.lower()
-    monster = bool(t & 1)
+    card_type = card['data']['type']
+    text = card.get('desc') or ''
+    lower_text = text.lower()
+    monster = bool(card_type & TYPE_MONSTER)
     if key in _R_NAMED:
         return False
     if key in ATTRIBUTES:
-        return (monster and card.get('attribute') == key) or key in supported(d)
+        return (monster and card.get('attribute') == key) or key in supported(text)
     if key == 'normal':
-        return bool(monster and t & 16)
+        return bool(monster and card_type & TYPE_NORMAL)
     if key == 'effect':
-        return bool(monster and t & 32)
+        return bool(monster and card_type & TYPE_EFFECT)
     if key == 'flip':
-        return bool(monster and t & 0x200000)
+        return bool(monster and card_type & TYPE_FLIP)
     if key == 'spell':
-        return bool(t & 2) and not bool(t & 0x80)
+        return bool(card_type & TYPE_SPELL) and not bool(card_type & TYPE_RITUAL)
     if key == 'trap':
-        return bool(t & 4)
+        return bool(card_type & TYPE_TRAP)
     if key == 'quick_counter':
-        return bool((t & 2 and t & 0x10000) or (t & 4 and t & 0x100000))
+        return bool(
+            (card_type & TYPE_SPELL and card_type & TYPE_QUICKPLAY)
+            or (card_type & TYPE_TRAP and card_type & TYPE_COUNTER)
+        )
     if key == 'continuous':
-        return bool(t & 6 and t & 0x20000)
+        return bool(card_type & SPELL_OR_TRAP and card_type & TYPE_CONTINUOUS)
     if key == 'ritual':
-        return bool(t & 0x80 and t & 3)
+        return bool(card_type & TYPE_RITUAL and card_type & MONSTER_OR_SPELL)
     if key == 'toon':
-        return bool(monster and t & 0x400000)
+        return bool(monster and card_type & TYPE_TOON)
     if key == 'spirit':
-        return bool(monster and t & 0x200)
+        return bool(monster and card_type & TYPE_SPIRIT)
     if key == 'union':
-        return bool(monster and t & 0x400)
+        return bool(monster and card_type & TYPE_UNION)
     if key == 'equip':
-        return bool(t & 0x40000)
+        return bool(card_type & TYPE_EQUIP)
     if key == 'field':
-        return bool(t & 2 and t & 0x80000)
+        return bool(card_type & TYPE_SPELL and card_type & TYPE_FIELD)
     if key == 'fusion':
-        return bool(t & 0x40) or bool(_R_TEXT['fusion'].search(d))
+        return bool(card_type & TYPE_FUSION) or bool(_R_TEXT['fusion'].search(text))
     if key == 'lowlevel':
         return monster and (card.get('level') or 0) <= 2
     if key == 'midlevel':
@@ -1773,38 +1814,38 @@ def random_matches(card, key):
     if key == 'harpie':
         return monster and card.get('race') == 'Winged Beast'
     if key == 'monster_removal':
-        return random_removal(d)[0]
+        return random_removal(text)[0]
     if key == 'spelltrap_removal':
-        return random_removal(d)[1]
+        return random_removal(text)[1]
     if key == 'negation':
-        return bool(t & 4 and t & 0x100000) or bool(_R_TEXT['negation'].search(d))
+        return bool(card_type & TYPE_TRAP and card_type & TYPE_COUNTER) or bool(_R_TEXT['negation'].search(text))
     # Exodia and Jars stand for drawing here: the pieces and the Pots are names.
     if key in ('draw', 'exodia', 'jar'):
-        return bool(_R_TEXT['draw'].search(d))
+        return bool(_R_TEXT['draw'].search(text))
     if key in _R_TEXT:
-        return bool(_R_TEXT[key].search(d))
+        return bool(_R_TEXT[key].search(text))
     if key == 'tribute':
-        return 'Tribute Summon' in d and not _NO_TRIBUTE.search(d)
+        return 'Tribute Summon' in text and not _NO_TRIBUTE.search(text)
     if key == 'spell_counter':
-        return 'Spell Counter' in d
+        return 'Spell Counter' in text
     if key == 'token':
-        return bool(_TOKEN.search(d))
+        return bool(_TOKEN.search(text))
     if key == 'search':
-        return bool(_SEARCH.search(d))
+        return bool(_SEARCH.search(text))
     if key == 'destruction':
-        return 'destroy' in low
+        return 'destroy' in lower_text
     if key == 'graveyard':
-        return 'graveyard' in low or 'GY' in d
+        return 'graveyard' in lower_text or 'GY' in text
     if key == 'bounce':
-        return 'return' in low and 'hand' in low
+        return 'return' in lower_text and 'hand' in lower_text
     if key == 'banish':
-        return 'banish' in low or 'remove from play' in low or 'removed from play' in low
+        return 'banish' in lower_text or 'remove from play' in lower_text or 'removed from play' in lower_text
     if key == 'discard':
-        return 'discard' in low
+        return 'discard' in lower_text
     if key == 'control':
         return any(
-            w in low
-            for w in (
+            phrase in lower_text
+            for phrase in (
                 'take control',
                 'takes control',
                 'gain control',
@@ -1815,8 +1856,8 @@ def random_matches(card, key):
         )
     if key == 'gambling':
         return any(
-            w in low
-            for w in (
+            phrase in lower_text
+            for phrase in (
                 'six-sided die',
                 'toss a coin',
                 'coin toss',
@@ -1827,35 +1868,34 @@ def random_matches(card, key):
                 'roll a six',
             )
         )
-    return (monster and (card.get('race') or '').casefold() == key.casefold()) or key in supported(d)
+    return (monster and (card.get('race') or '').casefold() == key.casefold()) or key in supported(text)
 
 
 def matches(card, key):
     """Whether a card belongs to category `key`: by name list, card type bits or effect text, depending on the category.
     (The mod-aware version defined near the end of the file replaces this one.)"""
-    # 190000050 is Ancient Treasure (data/custom-cards.json): a custom card that no category may feature.
-    if card.get('id') == 190000050:
+    if card.get('id') == ANCIENT_TREASURE_ID:
         return False
     if is_randomized(card):
         return random_matches(card, key)
     key = RETIRED_THEMES.get(key, key)
-    t = card['data']['type']
+    card_type = card['data']['type']
     if key in CORE_KEYS and is_core(card, key):
         return True
     if key in ATTRIBUTES:
         if key == 'DIVINE' and card['name'] in DIVINE_SUPPORT:
             return True
-        return (bool(t & 1) and card['attribute'] == key) or key in supported(card.get('desc'))
+        return (bool(card_type & TYPE_MONSTER) and card['attribute'] == key) or key in supported(card.get('desc'))
     if key == 'normal':
-        return bool(t & 1 and t & 16)
+        return bool(card_type & TYPE_MONSTER and card_type & TYPE_NORMAL)
     if key == 'effect':
-        return bool(t & 1 and t & 32)
+        return bool(card_type & TYPE_MONSTER and card_type & TYPE_EFFECT)
     if key == 'flip':
-        return bool(t & 1 and t & 0x200000)
+        return bool(card_type & TYPE_MONSTER and card_type & TYPE_FLIP)
     if key == 'spell':
-        return bool(t & 2) and not bool(t & 0x80)
+        return bool(card_type & TYPE_SPELL) and not bool(card_type & TYPE_RITUAL)
     if key == 'trap':
-        return bool(t & 4)
+        return bool(card_type & TYPE_TRAP)
     if key in ('staple_trap', 'staple_spell', 'staple_monster'):
         return (
             card['name']
@@ -1870,8 +1910,8 @@ def matches(card, key):
 
         return archetype_relics.matches('ninja_scroll', card)
     if key == 'tribute':
-        d = card.get('desc') or ''
-        return 'Monarch' in card['name'] or ('Tribute Summon' in d and not _NO_TRIBUTE.search(d))
+        text = card.get('desc') or ''
+        return 'Monarch' in card['name'] or ('Tribute Summon' in text and not _NO_TRIBUTE.search(text))
     if key == 'spell_counter':
         return 'Spell Counter' in (card.get('desc') or '')
     if key == 'token':
@@ -1888,18 +1928,21 @@ def matches(card, key):
     if key == 'ojama':
         return card['name'] in OJAMA_SUPPORT
     if key == 'quick_counter':
-        return bool((t & 2 and t & 0x10000) or (t & 4 and t & 0x100000))
+        return bool(
+            (card_type & TYPE_SPELL and card_type & TYPE_QUICKPLAY)
+            or (card_type & TYPE_TRAP and card_type & TYPE_COUNTER)
+        )
     if key == 'continuous':
-        return bool(t & 6 and t & 0x20000)
+        return bool(card_type & SPELL_OR_TRAP and card_type & TYPE_CONTINUOUS)
     if key == 'ritual':
-        return bool(t & 0x80 and t & 3)
+        return bool(card_type & TYPE_RITUAL and card_type & MONSTER_OR_SPELL)
     if key == 'toon':
-        return bool(t & 1 and t & 0x400000) or card['name'] in TOON_SUPPORT
+        return bool(card_type & TYPE_MONSTER and card_type & TYPE_TOON) or card['name'] in TOON_SUPPORT
     if key == 'amazoness':
         return 'amazoness' in card['name'].lower() or card['name'] in WARRIOR_SUPPORT
     if key == 'negation':
         return (
-            bool(t & 4 and t & 0x100000)
+            bool(card_type & TYPE_TRAP and card_type & TYPE_COUNTER)
             or card['name'] in NEGATION
             or card['name'] in ('Dark Balter the Terrible', 'Ryu Senshi')
         )
@@ -1908,58 +1951,62 @@ def matches(card, key):
     if key == 'graveyard':
         return 'graveyard' in (card.get('desc') or '').lower() or 'GY' in (card.get('desc') or '')
     if key == 'bounce':
-        d = (card.get('desc') or '').lower()
-        return 'return' in d and 'hand' in d and card['name'] not in BOUNCE_EXCLUDE
+        text = (card.get('desc') or '').lower()
+        return 'return' in text and 'hand' in text and card['name'] not in BOUNCE_EXCLUDE
     if key == 'banish':
-        d = (card.get('desc') or '').lower()
+        text = (card.get('desc') or '').lower()
         return (
-            'remove from play' in d
-            or 'removed from play' in d
-            or 'banish' in d
-            or 'remove from the game' in d
-            or 'removed from the game' in d
+            'remove from play' in text
+            or 'removed from play' in text
+            or 'banish' in text
+            or 'remove from the game' in text
+            or 'removed from the game' in text
         )
     if key == 'discard':
         return 'discard' in (card.get('desc') or '').lower() and card['name'] not in DISCARD_EXCLUDE
     if key == 'control':
         if card['name'] in CONTROL_EXTRA:
             return True
-        d = (card.get('desc') or '').lower()
-        return 'control' in d and (
-            'take control' in d
-            or 'takes control' in d
-            or 'gain control' in d
-            or 'switch control' in d
-            or 'switches control' in d
-            or 'change control' in d
-            or 'shifts to your opponent' in d
-            or 'returns to the owner' in d
-            or 'return control' in d
+        text = (card.get('desc') or '').lower()
+        return 'control' in text and (
+            'take control' in text
+            or 'takes control' in text
+            or 'gain control' in text
+            or 'switch control' in text
+            or 'switches control' in text
+            or 'change control' in text
+            or 'shifts to your opponent' in text
+            or 'returns to the owner' in text
+            or 'return control' in text
         )
     if key == 'summon':
         return card['name'] in SUMMON
     if key == 'lowlevel':
-        return bool(t & 1) and (card.get('level') or 0) <= 2
+        return bool(card_type & TYPE_MONSTER) and (card.get('level') or 0) <= 2
     if key == 'midlevel':
-        return bool(t & 1) and 3 <= (card.get('level') or 0) <= 4
+        return bool(card_type & TYPE_MONSTER) and 3 <= (card.get('level') or 0) <= 4
     if key == 'highlevel':
-        return bool(t & 1) and 5 <= (card.get('level') or 0) <= 6
+        return bool(card_type & TYPE_MONSTER) and 5 <= (card.get('level') or 0) <= 6
     if key == 'toplevel':
-        return bool(t & 1) and (card.get('level') or 0) >= 7
+        return bool(card_type & TYPE_MONSTER) and (card.get('level') or 0) >= 7
     if key == 'spirit':
-        return (bool(t & 1) and 'spirit' in (card.get('type') or '').lower()) or card['name'] in SPIRIT_SUPPORT
+        return (bool(card_type & TYPE_MONSTER) and 'spirit' in (card.get('type') or '').lower()) or card[
+            'name'
+        ] in SPIRIT_SUPPORT
     if key == 'union':
-        return (bool(t & 1) and 'union' in (card.get('type') or '').lower()) or card['name'] in UNION_SUPPORT
+        return (bool(card_type & TYPE_MONSTER) and 'union' in (card.get('type') or '').lower()) or card[
+            'name'
+        ] in UNION_SUPPORT
     if key == 'fusion':
-        return bool(t & 0x40) or card['name'] in FUSION_SUPPORT
+        return bool(card_type & TYPE_FUSION) or card['name'] in FUSION_SUPPORT
     if key == 'equip':
-        return bool(t & 0x40000) or card['name'] in EQUIPTRAP
+        return bool(card_type & TYPE_EQUIP) or card['name'] in EQUIPTRAP
     if key == 'direct':
         return (
             card['name'] in DIRECT_ATTACKS or card['name'] in PIERCE or 'piercing' in (card.get('desc') or '').lower()
         )
     if key == 'field':
-        return bool(t & 2 and t & 0x80000) or card['name'] in FIELD_SUPPORT
+        return bool(card_type & TYPE_SPELL and card_type & TYPE_FIELD) or card['name'] in FIELD_SUPPORT
     if key == 'draw':
         return card['name'] in DRAW
     if key == 'burn':
@@ -1973,7 +2020,9 @@ def matches(card, key):
     if key == 'archfiend':
         return 'archfiend' in card['name'].lower() or card['name'] in ARCHFIEND_SUPPORT
     if key == 'harpie':
-        return 'harpie' in card['name'].lower() or (bool(t & 1) and card.get('race') == 'Winged Beast')
+        return 'harpie' in card['name'].lower() or (
+            bool(card_type & TYPE_MONSTER) and card.get('race') == 'Winged Beast'
+        )
     if key == 'exodia':
         return card['name'] in EXODIA_SET or card['name'] in DRAW or card['name'] in NORMAL_RECOVERY
     if key == 'gravekeeper':
@@ -2020,16 +2069,18 @@ def matches(card, key):
     if card['name'] in ATTR_SUPPORT.get(key, ()):
         return True
     if key == 'gambling':
-        d = (card.get('desc') or '').lower()
+        text = (card.get('desc') or '').lower()
         return (
-            'six-sided die' in d
-            or 'toss a coin' in d
-            or 'coin toss' in d
-            or 'roll a die' in d
-            or 'die roll' in d
-            or 'heads or tails' in d
+            'six-sided die' in text
+            or 'toss a coin' in text
+            or 'coin toss' in text
+            or 'roll a die' in text
+            or 'die roll' in text
+            or 'heads or tails' in text
         )
-    return (bool(t & 1) and card.get('race', '').casefold() == key.casefold()) or key in supported(card.get('desc'))
+    return (bool(card_type & TYPE_MONSTER) and card.get('race', '').casefold() == key.casefold()) or key in supported(
+        card.get('desc')
+    )
 
 
 # Relics that suit each reward category. After a duel the chosen category makes them more likely in that shop's weighted
@@ -2302,10 +2353,10 @@ def category_tiers(*keys):
     for key in keys:
         key = RETIRED_THEMES.get(key, key)
         tiers = CATEGORY_RELIC_TIERS.get(key, {})
-        for r in CATEGORY_RELICS.get(key, ()):
-            tier = tiers.get(r, 'strong')
-            if r not in out or CATEGORY_TIERS_SHARE[tier] > CATEGORY_TIERS_SHARE[out[r]]:
-                out[r] = tier
+        for relic in CATEGORY_RELICS.get(key, ()):
+            tier = tiers.get(relic, 'strong')
+            if relic not in out or CATEGORY_TIERS_SHARE[tier] > CATEGORY_TIERS_SHARE[out[relic]]:
+                out[relic] = tier
     return out
 
 
@@ -2323,12 +2374,12 @@ def _tied_pack(deck, rng=None):
 
     frequency = Counter(deck)
     total = max(1, sum(frequency.values()))
-    eligible = [p for p in PACKS if not p.get('draft_only') and not p.get('shop_chance')]
+    eligible = [pack for pack in PACKS if not pack.get('draft_only') and not pack.get('shop_chance')]
     # Reward both deck coverage and concentration. Broad all-card packs remain
     # possible without always winning merely because they contain more cards.
     weights = []
-    for p in eligible:
-        ids = set(p['common'] + p['rare'])
+    for pack in eligible:
+        ids = set(pack['common'] + pack['rare'])
         hits = sum(frequency[cid] for cid in ids)
         weights.append((hits / total) ** 2 * (100 / (100 + len(ids))) ** 0.75)
     if not any(weights):
@@ -2347,23 +2398,23 @@ def reward_from_deck(deck, byid, rng, options=None):
 
     cards = [byid[cid] for cid in deck if cid in byid]
     keys = (
-        [k for k in LABELS if k not in NON_REWARD_KEYS]
+        [category for category in LABELS if category not in NON_REWARD_KEYS]
         + ['LIGHT', 'DARK', 'EARTH', 'WIND', 'WATER', 'FIRE']
-        + sorted({c['race'] for c in cards if c['data']['type'] & 1})
+        + sorted({card['race'] for card in cards if card['data']['type'] & TYPE_MONSTER})
     )
-    counts = {key: sum(matches(c, key) for c in cards) for key in keys}
+    counts = {key: sum(matches(card, key) for card in cards) for key in keys}
     # Generic effect/normal tags should not crowd out specific attributes or mechanics.
     if options:
         # Intentional: the theme reward stays fully random within the
         # opponent's theme list, even when the picked theme is absent
         # from the actual deck. Do not 'fix' this into a best-match pick.
-        key = rng.choice(list(dict.fromkeys(RETIRED_THEMES.get(k, k) for k in options)))
+        key = rng.choice(list(dict.fromkeys(RETIRED_THEMES.get(category, category) for category in options)))
         return dict(key=key, label=LABELS.get(key, key + ' monsters'), pack=_tied_pack(deck, rng))
     ranked = sorted(
-        (k for k in keys if counts[k] >= 2),
-        key=lambda k: counts[k] * (0.45 if k in ('effect', 'normal') else 1),
+        (category for category in keys if counts[category] >= DECK_CATEGORY_CARDS),
+        key=lambda k: counts[k] * (GENERIC_CATEGORY_SHARE if k in ('effect', 'normal') else 1),
         reverse=True,
-    )[:4]
+    )[:TOP_DECK_CATEGORIES]
     key = rng.choice(ranked) if ranked else 'normal'
     tied = _tied_pack(deck, rng)
     return dict(key=key, label=LABELS.get(key, key + ' monsters'), pack=tied)
@@ -2395,12 +2446,12 @@ def random_reward(rng, profile=None):
     key = rng.choices(keys, weights=reward_weights(keys), k=1)[0]
     # Character-only mod packs (mod_shop.py) need a run to know the duelist, so they are left out here.
     packs = [
-        p['id']
-        for p in PACKS
-        if not p.get('draft_only')
-        and pack_offered(p, rng)
-        and unlocks.available('pack', p['id'], profile)
-        and __import__('mod_shop').pack_for(None, p)
+        pack['id']
+        for pack in PACKS
+        if not pack.get('draft_only')
+        and pack_offered(pack, rng)
+        and unlocks.available('pack', pack['id'], profile)
+        and __import__('mod_shop').pack_for(None, pack)
     ]
     return dict(key=key, label=LABELS.get(key, key + ' monsters'), pack=rng.choice(packs or ['EN-LOB']))
 
@@ -2418,13 +2469,15 @@ def category_weights(keys, runs):
     """{category key: weight multiplier} from the Deck(s) of `runs` (one run, or both Tag players, who average)."""
     import relic_affinity
 
-    runs = [r for r in ([runs] if isinstance(runs, dict) else runs or []) if r]
+    runs = [player_run for player_run in ([runs] if isinstance(runs, dict) else runs or []) if player_run]
     if not runs:
-        return {k: 1.0 for k in keys}
-    per = [relic_affinity.category_multipliers(keys, r) for r in runs]
+        return {key: 1.0 for key in keys}
+    per = [relic_affinity.category_multipliers(keys, player_run) for player_run in runs]
     out = {}
-    for k in keys:
-        out[k] = REMOVAL_WEIGHT if k in REMOVAL_KEYS else 1 + sum(m[k] - 1 for m in per) / len(per)
+    for key in keys:
+        out[key] = (
+            REMOVAL_WEIGHT if key in REMOVAL_KEYS else 1 + sum(multipliers[key] - 1 for multipliers in per) / len(per)
+        )
     return out
 
 
@@ -2443,7 +2496,10 @@ def route_rewards(routes, rng, profile=None, runs=None):
         if not keys:
             keys = reward_keys()
             weights = reward_weights(keys)
-        use = [w * (deck.get(k, 1.0) if slot < CATEGORY_WEIGHTED_SLOTS else 1.0) for k, w in zip(keys, weights)]
+        use = [
+            weight * (deck.get(category, 1.0) if slot < CATEGORY_WEIGHTED_SLOTS else 1.0)
+            for category, weight in zip(keys, weights)
+        ]
         pick = rng.choices(range(len(keys)), weights=use, k=1)[0]
         chosen_keys.append(keys.pop(pick))
         weights.pop(pick)
@@ -2456,12 +2512,12 @@ def route_rewards(routes, rng, profile=None, runs=None):
         rng.shuffle(pairs)
     # Character-only mod packs (mod_shop.py "characters") go only to their duelists.
     packs = [
-        p['id']
-        for p in PACKS
-        if not p.get('draft_only')
-        and pack_offered(p, rng)
-        and unlocks.available('pack', p['id'], profile)
-        and __import__('mod_shop').pack_for(runs, p)
+        pack['id']
+        for pack in PACKS
+        if not pack.get('draft_only')
+        and pack_offered(pack, rng)
+        and unlocks.available('pack', pack['id'], profile)
+        and __import__('mod_shop').pack_for(runs, pack)
     ]
     if len(packs) >= count:
         chosen_packs = rng.sample(packs, count)
@@ -2482,7 +2538,7 @@ def route_rewards(routes, rng, profile=None, runs=None):
 # it like the shop's first relic slot: the Deck's relic themes plus that opponent's category relics x CATEGORY_RELIC_BOOST
 # (archetype_relics.shop_sample). The others roll a plain relic by rarity. No two opponents share a relic.
 def route_relics(keys, weighted, runs, rng):
-    runs = [r for r in ([runs] if isinstance(runs, dict) else runs or []) if r]
+    runs = [player_run for player_run in ([runs] if isinstance(runs, dict) else runs or []) if player_run]
     if not runs or 'artifacts' not in runs[0] or 'character' not in runs[0]:
         return [None] * len(keys)
     # Tag: the teammate's run weighs in, as in the shared shop (user, 2026-12-07: these rolled from the host's alone).
@@ -2499,15 +2555,15 @@ def _route_relics(keys, weighted, runs, rng):
     if not hasattr(g, 'shop_relic_pool'):
         return [None] * len(keys)
     run = runs[0]
-    locked = {k for x in runs for k in (x.get('relic_locks') or [])}
+    locked = {relic_key for player_run in runs for relic_key in (player_run.get('relic_locks') or [])}
     # A locked relic already returns in the next shop, so no opponent previews it (Nori, Discord 2026-11-28).
-    pool = [a for a in g.shop_relic_pool(run) if a not in locked]
+    pool = [relic for relic in g.shop_relic_pool(run) if relic not in locked]
     if not pool:
         return [None] * len(keys)
-    base = {k: v[0] for k, v in archetype_relics.offer_weights(pool, run, shop=True).items()}
+    base = {relic_key: offer[0] for relic_key, offer in archetype_relics.offer_weights(pool, run, shop=True).items()}
     out = []
     for key, deck_weighted in zip(keys, weighted):
-        left = [a for a in pool if a not in out]
+        left = [relic for relic in pool if relic not in out]
         if not left:
             out.append(None)
             continue
@@ -2515,8 +2571,8 @@ def _route_relics(keys, weighted, runs, rng):
             pick = archetype_relics.shop_sample(left, 1, run, rng, category_tiers(key), CATEGORY_RELIC_BOOST)
             out.append(pick[0] if pick else None)
         else:
-            w = [base.get(a, 1.0) for a in left]
-            out.append(rng.choices(left, weights=w if sum(w) > 0 else None, k=1)[0])
+            left_weights = [base.get(relic, 1.0) for relic in left]
+            out.append(rng.choices(left, weights=left_weights if sum(left_weights) > 0 else None, k=1)[0])
     return out
 
 
@@ -2524,17 +2580,21 @@ def fill_route_relics(run, rng):
     """Opponents on the encounter screen without a guaranteed relic (a screen saved before v0.2.47, or one entry rebuilt
     without it) get one, never one another opponent already shows. True when something changed."""
     rewards = run.get('route_rewards') or {}
-    gaps = [k for k in run.get('routes') or [] if str(k) in rewards and not rewards[str(k)].get('relic')]
+    gaps = [
+        opponent
+        for opponent in run.get('routes') or []
+        if str(opponent) in rewards and not rewards[str(opponent)].get('relic')
+    ]
     if not gaps:
         return False
-    taken = {v['relic'] for v in rewards.values() if v.get('relic')} | set(run.get('relic_locks') or [])
+    taken = {reward['relic'] for reward in rewards.values() if reward.get('relic')} | set(run.get('relic_locks') or [])
     changed = False
-    for k in gaps:
-        for _ in range(4):
-            rel = (route_relics([rewards[str(k)].get('key')], [False], run, rng) or [None])[0]
-            if rel and rel not in taken:
-                rewards[str(k)]['relic'] = rel
-                taken.add(rel)
+    for opponent in gaps:
+        for _ in range(ROUTE_RELIC_TRIES):
+            relic = (route_relics([rewards[str(opponent)].get('key')], [False], run, rng) or [None])[0]
+            if relic and relic not in taken:
+                rewards[str(opponent)]['relic'] = relic
+                taken.add(relic)
                 changed = True
                 break
     return changed
@@ -2553,9 +2613,13 @@ def refresh_route_relics(run, rng):
         return False
     pool = set(g.shop_relic_pool(run))
     locked = set(run.get('relic_locks') or [])
-    stale = [k for k, v in rewards.items() if v.get('relic') and (v['relic'] not in pool or v['relic'] in locked)]
-    for k in stale:
-        rewards[k].pop('relic', None)
+    stale = [
+        opponent
+        for opponent, reward in rewards.items()
+        if reward.get('relic') and (reward['relic'] not in pool or reward['relic'] in locked)
+    ]
+    for opponent in stale:
+        rewards[opponent].pop('relic', None)
     if stale:
         fill_route_relics(run, rng)
     return bool(stale)
@@ -2563,13 +2627,13 @@ def refresh_route_relics(run, rng):
 
 def guarantee_exodia(offers, pool, rng, slots=None):
     """Force one Forbidden One piece into the featured stock when Exodia is offered."""
-    pieces = [c for c in pool if c['name'] in EXODIA_PIECES]
+    pieces = [card for card in pool if card['name'] in EXODIA_PIECES]
     if not pieces:
         return offers
     slots = list(range(len(offers))) if slots is None else [i for i in slots if i < len(offers)]
     if any(offers[i]['name'] in EXODIA_PIECES for i in slots):
         return offers
-    available = [c for c in pieces if c['id'] not in {offer['id'] for offer in offers}] or pieces
+    available = [card for card in pieces if card['id'] not in {offer['id'] for offer in offers}] or pieces
     pick = rng.choice(available)
     if slots:
         offers[slots[0]] = pick
@@ -2600,29 +2664,29 @@ def matches(card, key):
 
 def apply_mod_categories(spec, boost=None):
     global CATEGORY_RELIC_BOOST
-    for key, cat in (spec or {}).items():
-        if str(key).startswith('_') or not isinstance(cat, dict):
+    for key, category in (spec or {}).items():
+        if str(key).startswith('_') or not isinstance(category, dict):
             continue
         key = RETIRED_THEMES.get(key, key)
-        if cat.get('name'):
-            LABELS[key] = str(cat['name'])[:60]
+        if category.get('name'):
+            LABELS[key] = str(category['name'])[:MOD_CATEGORY_NAME_LENGTH]
         elif key not in LABELS:
             LABELS[key] = key
-        _MOD_ADD.setdefault(key, set()).update(int(c) for c in cat.get('add_cards', []))
-        _MOD_REMOVE.setdefault(key, set()).update(int(c) for c in cat.get('remove_cards', []))
-        if cat.get('only_cards'):
+        _MOD_ADD.setdefault(key, set()).update(int(card_id) for card_id in category.get('add_cards', []))
+        _MOD_REMOVE.setdefault(key, set()).update(int(card_id) for card_id in category.get('remove_cards', []))
+        if category.get('only_cards'):
             _MOD_ONLY.add(key)
-        relics = list(cat['relics']) if 'relics' in cat else list(CATEGORY_RELICS.get(key, ()))
-        relics += [r for r in cat.get('add_relics', []) if r not in relics]
-        CATEGORY_RELICS[key] = tuple(r for r in relics if r not in set(cat.get('remove_relics', [])))
+        relics = list(category['relics']) if 'relics' in category else list(CATEGORY_RELICS.get(key, ()))
+        relics += [relic for relic in category.get('add_relics', []) if relic not in relics]
+        CATEGORY_RELICS[key] = tuple(relic for relic in relics if relic not in set(category.get('remove_relics', [])))
         # A relic new to the category is strong; one already in it keeps its tier (the Mod Maker writes the whole "relics" list
         # whenever one relic changes). "relic_tiers" ({relic: strong, medium or light}) sets tiers outright.
         tiers = CATEGORY_RELIC_TIERS.setdefault(key, {})
-        for r in CATEGORY_RELICS[key]:
-            tiers.setdefault(r, 'strong')
-        for r, tier in (cat.get('relic_tiers') or {}).items():
+        for relic in CATEGORY_RELICS[key]:
+            tiers.setdefault(relic, 'strong')
+        for relic, tier in (category.get('relic_tiers') or {}).items():
             if tier in CATEGORY_TIERS_SHARE:
-                tiers[r] = tier
+                tiers[relic] = tier
     if boost is not None:
         CATEGORY_RELIC_BOOST = max(0.0, float(boost))
 
@@ -2647,12 +2711,12 @@ def category_cards(key, profile=None):
         return []
     seen = set()
     out = []
-    for c in g.CARDS:
-        if not unlocks.card_allowed(c, profile) or not matches(c, key):
+    for card in g.CARDS:
+        if not unlocks.card_allowed(card, profile) or not matches(card, key):
             continue
-        identity = c['name'].casefold()
+        identity = card['name'].casefold()
         if identity in seen:
             continue
         seen.add(identity)
-        out.append(c['id'])
+        out.append(card['id'])
     return out

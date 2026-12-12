@@ -549,11 +549,11 @@ def install(artifact, new=False):
         if (key in NEW_KEYS) != new:
             continue
         effect, amount = SHARED_EFFECT.get(key, ('fused_' + key, 0))
-        tag = next((ART_INFO[p]['tag'] for p in pieces if ART_INFO[p]['tag'] != 'economy'), 'economy')
+        tag = next((ART_INFO[piece]['tag'] for piece in pieces if ART_INFO[piece]['tag'] != 'economy'), 'economy')
         need = REQUIRED.get(key, ())
-        price = [ARTIFACTS[p][1] for p in need] + sorted(ARTIFACTS[p][1] for p in pieces if p not in need)[
-            : NEEDED.get(key, len(pieces)) - len(need)
-        ]
+        price = [ARTIFACTS[piece][1] for piece in need] + sorted(
+            ARTIFACTS[piece][1] for piece in pieces if piece not in need
+        )[: NEEDED.get(key, len(pieces)) - len(need)]
         artifact(key, name, sum(price), text, art, effect, amount, tag)
 
 
@@ -570,7 +570,7 @@ def absorbed(run, key):
     # A set with fixed pieces (Unstable DNA) only keeps its optional pieces wanted once all its fixed pieces are owned.
     closed = lambda fused: (
         have(owned, fused)
-        or (fused in REQUIRED and key not in REQUIRED[fused] and not all(p in owned for p in REQUIRED[fused]))
+        or (fused in REQUIRED and key not in REQUIRED[fused] and not all(piece in owned for piece in REQUIRED[fused]))
     )
     return bool(sets) and all(closed(fused) for fused in sets)
 
@@ -581,32 +581,32 @@ def fuse(run):
     for key in ORDER:
         pieces = RECIPES[key]
         artifacts = run.get('artifacts', [])
-        owned = [p for p in pieces if p in artifacts]
+        owned = [piece for piece in pieces if piece in artifacts]
         if key in REQUIRED:
             need = REQUIRED[key]
-            if have(artifacts, key) or not all(p in artifacts for p in need):
+            if have(artifacts, key) or not all(piece in artifacts for piece in need):
                 continue
-            owned = list(need) + [p for p in owned if p not in need][: NEEDED[key] - len(need)]
+            owned = list(need) + [piece for piece in owned if piece not in need][: NEEDED[key] - len(need)]
         if have(artifacts, key):
             if key not in NEEDED:
                 continue
             # A Surgery that arrives after its set fused (Blank Relic) joins the fused relic quietly.
-            for p in owned:
-                artifacts.remove(p)
+            for piece in owned:
+                artifacts.remove(piece)
             continue
         if len(owned) < NEEDED.get(key, len(pieces)):
             continue
-        for p in owned:
-            artifacts.remove(p)
-            if p in run.get('cursed_artifacts', []):
-                run['cursed_artifacts'].remove(p)
+        for piece in owned:
+            artifacts.remove(piece)
+            if piece in run.get('cursed_artifacts', []):
+                run['cursed_artifacts'].remove(piece)
         artifacts.append(key)
-        for p in owned:
-            if p in ('weighted_coins', 'weighted_dice'):
+        for piece in owned:
+            if piece in ('weighted_coins', 'weighted_dice'):
                 import choice_relics
 
-                choice_relics.clear_weight(run, p)
-            if run.get('mirror_copy') == p:
+                choice_relics.clear_weight(run, piece)
+            if run.get('mirror_copy') == piece:
                 run.pop('mirror_copy', None)
         made.append(dict(relic=key, pieces=owned))
     # A Tag seat copies the shared 'fusion_events' back, which is None until a fusion happened, so setdefault returned None
@@ -623,12 +623,12 @@ def fuse(run):
         try:
             import storage
 
-            prof = storage.profile()
-            known = set(prof.get('fused_relics', []))
-            new = {m['relic'] for m in made} - known
+            profile = storage.profile()
+            known = set(profile.get('fused_relics', []))
+            new = {fusion['relic'] for fusion in made} - known
             if new:
-                prof['fused_relics'] = sorted(known | new)
-                storage.write(storage.ROOT / 'profile.json', prof)
+                profile['fused_relics'] = sorted(known | new)
+                storage.write(storage.ROOT / 'profile.json', profile)
         except Exception:
             pass
     return made
@@ -657,6 +657,8 @@ def greed_free_relic(run, rng):
 
 
 _UNSTABLE_RACES = None
+ALL_RACES_MASK = 0xFFFFFFFF  # every Type bit, when no Type could be read
+FUSED_KIND_PREFIX_LENGTH = 6  # len('fused_'), the start of a fused relic's effect kind
 
 
 def unstable_races():
@@ -666,8 +668,10 @@ def unstable_races():
         import campaign as g
         from feedback_update import RACE_VALUES
 
-        races = {c['race'] for c in g.BY_ID.values() if c['data']['type'] & 1}
-        _UNSTABLE_RACES = sum(v for k, v in RACE_VALUES.items() if k in races) or 0xFFFFFFFF
+        races = {card['race'] for card in g.BY_ID.values() if card['data']['type'] & 1}
+        _UNSTABLE_RACES = (
+            sum(race_value for race_name, race_value in RACE_VALUES.items() if race_name in races) or ALL_RACES_MASK
+        )
     return hex(_UNSTABLE_RACES)
 
 
@@ -677,7 +681,7 @@ def effect(kind):
         return None
     from approved_relic_effects import stat, phase, event, player_rule, STRONGHOLD
 
-    key = kind[6:]
+    key = kind[FUSED_KIND_PREFIX_LENGTH:]
     both = lambda v, t='true': stat('EFFECT_UPDATE_ATTACK', v, t) + '\n' + stat('EFFECT_UPDATE_DEFENSE', v, t)
     if key == 'chaos_orb':
         return stat('EFFECT_UPDATE_ATTACK', 400, 'c:IsAttribute(ATTRIBUTE_LIGHT|ATTRIBUTE_DARK)')
@@ -740,11 +744,11 @@ e:SetTarget(function(e,c) return c:IsFaceup() and c:IsType(TYPE_FIELD) end) e:Se
         # A proper Fusion Summon, so the monster can be revived later. It keeps summoning conditions (Discord 2026-12-06, Syn;
         # the user: "fair point will fix", not "ignoring its summoning conditions"): XYZ-Dragon Cannon and other monsters
         # that can only be Special Summoned from the Fusion Deck by their own procedure are not offered.
-        can = 'function(c,e) return c:IsType(TYPE_FUSION) and c:IsCanBeSpecialSummoned(e,SUMMON_TYPE_FUSION,0,false,false) end'
+        summonable = 'function(c,e) return c:IsType(TYPE_FUSION) and c:IsCanBeSpecialSummoned(e,SUMMON_TYPE_FUSION,0,false,false) end'
         return phase(
             'STANDBY',
-            f'--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local c=Duel.SelectMatchingCard(0,{can},0,LOCATION_EXTRA,0,1,1,nil,e):GetFirst() if c and Duel.SpecialSummon(c,SUMMON_TYPE_FUSION,0,0,false,false,POS_FACEUP)>0 then c:CompleteProcedure() end',
-            f'Duel.GetFieldGroupCount(0,LOCATION_MZONE,0)==0 and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({can},0,LOCATION_EXTRA,0,1,nil,e)',
+            f'--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local c=Duel.SelectMatchingCard(0,{summonable},0,LOCATION_EXTRA,0,1,1,nil,e):GetFirst() if c and Duel.SpecialSummon(c,SUMMON_TYPE_FUSION,0,0,false,false,POS_FACEUP)>0 then c:CompleteProcedure() end',
+            f'Duel.GetFieldGroupCount(0,LOCATION_MZONE,0)==0 and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({summonable},0,LOCATION_EXTRA,0,1,nil,e)',
         )
     if key == 'jar_of_greed':
         return 'do local used=false ' + phase('STANDBY', 'used=true Duel.Draw(0,1,REASON_EFFECT)', 'not used') + ' end'
@@ -896,12 +900,12 @@ e:SetOperation(function(e) e:Reset() local tc=Duel.GetFirstMatchingCard(function
         from artifact_effects import effect as base, SET_SPHINX, PYRAMID_OF_LIGHT, SPHINX_MONSTER_MENTIONS
 
         keep = f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_INDESTRUCTABLE_EFFECT) e:SetTargetRange(LOCATION_SZONE,0) e:SetTarget(function(e,c) return c:IsFaceup() and c:IsCode({PYRAMID_OF_LIGHT}) end) e:SetValue(1) Duel.RegisterEffect(e,0) end'''
-        can = f'function(c,e) return c:IsMonster() and (c:IsSetCard({SET_SPHINX}) or c:IsCode({SPHINX_MONSTER_MENTIONS})) and c:IsCanBeSpecialSummoned(e,0,0,true,false) end'
+        summonable = f'function(c,e) return c:IsMonster() and (c:IsSetCard({SET_SPHINX}) or c:IsCode({SPHINX_MONSTER_MENTIONS})) and c:IsCanBeSpecialSummoned(e,0,0,true,false) end'
         summon = event(
             'EVENT_SUMMON_SUCCESS',
-            f'''--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local g=Duel.SelectMatchingCard(0,{can},0,LOCATION_DECK,0,1,1,nil,e)
+            f'''--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local g=Duel.SelectMatchingCard(0,{summonable},0,LOCATION_DECK,0,1,1,nil,e)
 if #g>0 then Duel.SpecialSummon(g,0,0,0,true,false,POS_FACEUP) end''',
-            f'eg:IsExists(function(c) return c:IsControler(0) and c:IsFaceup() and c:IsSetCard({SET_SPHINX}) end,1,nil) and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({can},0,LOCATION_DECK,0,1,nil,e)',
+            f'eg:IsExists(function(c) return c:IsControler(0) and c:IsFaceup() and c:IsSetCard({SET_SPHINX}) end,1,nil) and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({summonable},0,LOCATION_DECK,0,1,nil,e)',
         )
         return '\n'.join((base('starting_pyramid', 0, ''), keep, summon, base('sphinx_hand_level', 1, '')))
     if key == 'titans_covenant':
@@ -1056,14 +1060,14 @@ Duel.RegisterEffect(e,0) end'''
     if key == 'level_up_chain':
         from artifact_effects import effect as base
 
-        lv = 'c:IsSetCard(SET_LV)'
+        lv_filter = 'c:IsSetCard(SET_LV)'
         # LEVEL UP's own opening already takes a new "Level Up!" from outside the Duel when the Deck has none (2026-11-29).
         opening = base('starting_level_up', 0)
         return '\n'.join(
             [
                 base('starting_low_level', 0),
                 opening,
-                stat('EFFECT_UPDATE_ATTACK', 500, lv),
+                stat('EFFECT_UPDATE_ATTACK', 500, lv_filter),
                 # The opponent's monster effects only (user, 2026-11-22). Immune to every monster effect, Silent Magician LV4 never
                 # took a Spell Counter from its own effect (Discord, Nameless).
                 # The effect's controller against the protected monster's, so it holds in any seat and for tokens whose effects the
@@ -1071,7 +1075,7 @@ Duel.RegisterEffect(e,0) end'''
                 stat(
                     'EFFECT_IMMUNE_EFFECT',
                     'function(e,te,c) return te:IsActiveType(TYPE_MONSTER) and te:GetHandlerPlayer()~=c:GetControler() end',
-                    lv,
+                    lv_filter,
                 ),
             ]
         )
@@ -1277,9 +1281,9 @@ def _metalmorph_monsters():
     import campaign as g
 
     return sorted(
-        c['id']
-        for c in g.CARDS
-        if c['data']['type'] & 1 and 'Metalmorph' in (c.get('desc') or '') and c['name'] != 'Metalmorph'
+        card['id']
+        for card in g.CARDS
+        if card['data']['type'] & 1 and 'Metalmorph' in (card.get('desc') or '') and card['name'] != 'Metalmorph'
     )
 
 
@@ -1302,7 +1306,7 @@ Duel.RegisterEffect(e,0) end'''
         # any other relic) lands on both alike and they show the same ATK, without a token copying a copy's bonus again.
         machine = 'function(c) return c:IsFaceup() and c:IsRace(RACE_MACHINE) end'
         metal = ','.join(map(str, _metalmorph_monsters()))
-        can = f'function(c,e) return c:IsMonster() and c:IsCode({metal}) and c:IsCanBeSpecialSummoned(e,0,0,true,false) end'
+        summonable = f'function(c,e) return c:IsMonster() and c:IsCode({metal}) and c:IsCanBeSpecialSummoned(e,0,0,true,false) end'
         clone = phase(
             'END',
             f'''local p=Duel.GetTurnPlayer() local g=Duel.GetMatchingGroup({machine},0,LOCATION_MZONE,0,nil) --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_TARGET) local c=g:Select(0,0,1,nil):GetFirst() if not c then return end
@@ -1314,8 +1318,8 @@ give(EFFECT_SET_BASE_ATTACK,math.max(0,c:GetBaseAttack())) give(EFFECT_SET_BASE_
         )
         summon = event(
             'EVENT_BATTLE_DESTROYING',
-            f'--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local g=Duel.SelectMatchingCard(0,{can},0,LOCATION_HAND|LOCATION_DECK,0,1,1,nil,e) if #g>0 then --[[relic-hint]] Duel.SpecialSummon(g,0,0,0,true,false,POS_FACEUP) end',
-            f'eg:IsExists(function(c) return c:IsControler(0) and c:IsRace(RACE_MACHINE) and c:IsStatus(STATUS_OPPO_BATTLE) end,1,nil) and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({can},0,LOCATION_HAND|LOCATION_DECK,0,1,nil,e)',
+            f'--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local g=Duel.SelectMatchingCard(0,{summonable},0,LOCATION_HAND|LOCATION_DECK,0,1,1,nil,e) if #g>0 then --[[relic-hint]] Duel.SpecialSummon(g,0,0,0,true,false,POS_FACEUP) end',
+            f'eg:IsExists(function(c) return c:IsControler(0) and c:IsRace(RACE_MACHINE) and c:IsStatus(STATUS_OPPO_BATTLE) end,1,nil) and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({summonable},0,LOCATION_HAND|LOCATION_DECK,0,1,nil,e)',
         )
         # Metal Coating's own startup effect (user, 2026-12-12): the Deck's Metalmorph (campaign_expansion adds one when the Deck
         # has none) goes to the starting hand, unless one is already there, so a Mirror copy of the piece never adds a second.
@@ -1353,7 +1357,7 @@ give(EFFECT_SET_BASE_ATTACK,math.max(0,c:GetBaseAttack())) give(EFFECT_SET_BASE_
         # Leaving the field can be a Tribute or a cost in the middle of another Summon, so the Summon waits for the next
         # adjustment outside a chain (one per turn, spent when it happens).
         thunder = 'function(x) return x:IsFaceup() and x:IsRace(RACE_THUNDER) end'
-        can = 'function(c,e) return c:IsMonster() and c:IsRace(RACE_THUNDER) and c:IsCanBeSpecialSummoned(e,0,0,false,false) end'
+        summonable = 'function(c,e) return c:IsMonster() and c:IsRace(RACE_THUNDER) and c:IsCanBeSpecialSummoned(e,0,0,false,false) end'
         gone = 'function(c) return c:IsPreviousControler(0) and c:IsPreviousLocation(LOCATION_MZONE) and (c:GetPreviousRaceOnField()&RACE_THUNDER)~=0 end'
         return (
             stat(
@@ -1369,17 +1373,17 @@ l:SetOperation(function() pending=true end) Duel.RegisterEffect(l,0)
 local a=Effect.GlobalEffect() a:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) a:SetCode(EVENT_ADJUST)
 a:SetCondition(function() return pending and Duel.GetCurrentChain()==0 end)
 a:SetOperation(function(e) pending=false if used==Duel.GetTurnCount() or Duel.GetLocationCount(0,LOCATION_MZONE)<1 then return end
- local g=Duel.GetMatchingGroup({can},0,LOCATION_DECK,0,nil,e) if #g==0 then return end used=Duel.GetTurnCount()
+ local g=Duel.GetMatchingGroup({summonable},0,LOCATION_DECK,0,nil,e) if #g==0 then return end used=Duel.GetTurnCount()
  --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local s=g:Select(0,1,1,nil)
  --[[relic-hint]] Duel.SpecialSummon(s,0,0,0,false,false,POS_FACEUP) end) Duel.RegisterEffect(a,0) end'''
         )
     if key == 'eye_of_the_typhoon':
-        st = 'function(c) return c:IsSpellTrap() end'
+        spell_trap = 'function(c) return c:IsSpellTrap() end'
         return event(
             'EVENT_PHASE_START|PHASE_END',
-            f'''local g=Duel.GetMatchingGroup({st},0,0,LOCATION_SZONE,nil) --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_DESTROY) local s=g:Select(0,0,1,nil) if #s==0 then return end
+            f'''local g=Duel.GetMatchingGroup({spell_trap},0,0,LOCATION_SZONE,nil) --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_DESTROY) local s=g:Select(0,0,1,nil) if #s==0 then return end
 --[[relic-hint]] Duel.Destroy(s,REASON_EFFECT) local fd=Duel.GetMatchingGroup(Card.IsFacedown,0,0,LOCATION_MZONE,nil) if #fd>0 then Duel.ConfirmCards(0,fd) end''',
-            f'Duel.GetTurnPlayer()==1 and Duel.IsExistingMatchingCard({st},0,0,LOCATION_SZONE,1,nil)',
+            f'Duel.GetTurnPlayer()==1 and Duel.IsExistingMatchingCard({spell_trap},0,0,LOCATION_SZONE,1,nil)',
             True,
         )
     if key == 'rallying_banner':

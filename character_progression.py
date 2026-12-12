@@ -7,6 +7,8 @@ unlock rules and sleeve rewards read). duel() runs after each duel. Both are cal
 from collections import Counter
 import duel_rewards
 
+TYPE_MONSTER = 0x1  # EDOPro type bit of every monster card
+
 
 def observe(profile, run):
     """Updates the profile's progress counters from this run; safe to call repeatedly (see the watermark below)."""
@@ -39,23 +41,25 @@ def observe(profile, run):
 def duel(game, run, result, won, boss):
     """Records which challenge conditions a finished duel met in run['character_challenges'] and feeds sleeve
     progress. `result` is the duel result (lp = the player's final life points, events = the duel event log)."""
-    cards = [game.BY_ID[c] for c in game.deck(run) if not game.is_extra(c)]
+    cards = [game.BY_ID[cid] for cid in game.deck(run) if not game.is_extra(cid)]
     metrics = duel_rewards.metrics(run, result.get('events', []), game.BY_ID)
-    # Challenge name -> met in this duel. In EDOPro, `type & 1` is TYPE_MONSTER; level 5+ monsters need a Tribute.
+    # Challenge name -> met in this duel. Level 5+ monsters need a Tribute.
     conditions = {
         'six_attributes': {'LIGHT', 'DARK', 'FIRE', 'WATER', 'WIND', 'EARTH'}
-        <= set(c.get('attribute') for c in cards if c['data']['type'] & 1),
-        'tribute_roster': sum(c.get('level', 0) >= 5 and bool(c['data']['type'] & 1) for c in cards) >= 6,
+        <= set(card.get('attribute') for card in cards if card['data']['type'] & TYPE_MONSTER),
+        'tribute_roster': sum(card.get('level', 0) >= 5 and bool(card['data']['type'] & TYPE_MONSTER) for card in cards)
+        >= 6,
         'ten_thousand_lp': result['lp'] >= 10000,
-        'singleton_win': bool(cards) and len({c['id'] for c in cards}) == len(cards),
+        'singleton_win': bool(cards) and len({card['id'] for card in cards}) == len(cards),
         'clutch_boss': boss and 0 < result['lp'] <= 500,
         'two_rituals': metrics['ritual'] >= 2,
         'five_banished': any(
-            e.get('kind') == 'duel_metrics' and e.get('banished_count', 0) >= 5 for e in result.get('events', [])
+            event.get('kind') == 'duel_metrics' and event.get('banished_count', 0) >= 5
+            for event in result.get('events', [])
         ),
         'fusion_win': metrics['fusion'] > 0,
         'sixty_win': len(cards) == 60,
-        'normal_win': bool(cards) and all(c['data']['type'] & 1 for c in cards),
+        'normal_win': bool(cards) and all(card['data']['type'] & TYPE_MONSTER for card in cards),
         'champion_win': bool(run.get('encore_active')),
     }
     import sleeve_progress
@@ -72,5 +76,5 @@ def duel(game, run, result, won, boss):
     sleeve_progress.duel(run, result, won, metrics, cards=cards, boss=boss, opponent=opponent)
     run['character_challenges'] = sorted(
         set(run.get('character_challenges', []))
-        | {k for k, v in conditions.items() if v and (won or k == 'two_rituals')}
+        | {name for name, met in conditions.items() if met and (won or name == 'two_rituals')}
     )

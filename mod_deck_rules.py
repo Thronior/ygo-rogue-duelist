@@ -27,6 +27,13 @@ FIELDS = ('min', 'max', 'extra', 'copies')
 EVERY = ('duel', 'boss', 'level', 'loop')
 # The game's own Main Deck maximum and Extra Deck size; a mod can lower them but never raise them above these.
 MAIN_MAX, EXTRA_MAX = 60, 15
+# The game's own Main Deck minimum: 20, then 10 more per boss beaten, up to 40 (always 40 in Endless loops).
+MAIN_MIN_START = 20
+MAIN_MIN_PER_BOSS = 10
+MAIN_MIN_TOP = 40
+DEFAULT_COPIES = 3  # the game's copies per card
+DUELS_PER_LOOP = 9  # an Endless loop is 9 duels
+DUELS_PER_BOSS = 3  # every 3rd duel is a boss
 _entries = None  # [(mod name, checked data)] once loaded; None until the first use
 # (list name, list contents) -> {card identity: copies allowed}, so a list is worked out once.
 _identity_cache = {}
@@ -113,8 +120,10 @@ def counts(run):
     """What "every" counts: duels played, bosses beaten, the Challenge Level and Endless loops."""
     # An Endless loop is 9 duels (3 bosses); 'boss' counts a boss every 3rd duel.
     loop = max(0, int(run.get('loop', 0) or 0))
-    duels = max(0, int(run.get('round', 0) or 0)) + 9 * loop
-    return dict(duel=duels, boss=duels // 3, level=max(0, int(run.get('challenge_level', 0) or 0)), loop=loop)
+    duels = max(0, int(run.get('round', 0) or 0)) + DUELS_PER_LOOP * loop
+    return dict(
+        duel=duels, boss=duels // DUELS_PER_BOSS, level=max(0, int(run.get('challenge_level', 0) or 0)), loop=loop
+    )
 
 
 def _holds(cond, run):
@@ -124,7 +133,7 @@ def _holds(cond, run):
     if not cond:
         return True
     # Here 'duel' is the number of the duel being played (1 = first), unlike counts(), which counts duels already played.
-    ctx = dict(
+    context = dict(
         duel=int(run.get('round', 0) or 0) + 1,
         bosses=counts(run)['boss'],
         challenge_level=int(run.get('challenge_level', 0) or 0),
@@ -134,10 +143,10 @@ def _holds(cond, run):
     for key, spec in cond.items():
         if key == 'character':
             refs = spec if isinstance(spec, list) else [spec]
-            if run.get('character') not in {mod_hooks._ref_id(r) for r in refs}:
+            if run.get('character') not in {mod_hooks._ref_id(ref) for ref in refs}:
                 return False
-        elif key in ctx:
-            if not mod_hooks._match_number(spec, ctx[key]):
+        elif key in context:
+            if not mod_hooks._match_number(spec, context[key]):
                 return False
         else:
             return False
@@ -151,7 +160,7 @@ def current(run):
     if not entries:
         return {}
     out, banlists = {}, {}
-    n = counts(run)
+    counted = counts(run)
     for mod, data in entries:
         banlists.update(data.get('banlists') or {})
         for key in (*FIELDS, 'banlist'):
@@ -160,7 +169,7 @@ def current(run):
         for step in data.get('changes') or []:
             if not _holds(step.get('if'), run):
                 continue
-            times = n[step['every']] if step.get('every') else 1
+            times = counted[step['every']] if step.get('every') else 1
             for key, value in (step.get('set') or {}).items():
                 out[key] = value
             if 'banlist' in step:
@@ -187,8 +196,12 @@ def _game_default(key, run):
     if key == 'min':
         from content import BOSS_EVERY
 
-        return 40 if run.get('loop', 0) else min(40, 20 + 10 * (max(0, run.get('round', 0)) // BOSS_EVERY))
-    return dict(max=MAIN_MAX, extra=EXTRA_MAX, copies=3).get(key)
+        return (
+            MAIN_MIN_TOP
+            if run.get('loop', 0)
+            else min(MAIN_MIN_TOP, MAIN_MIN_START + MAIN_MIN_PER_BOSS * (max(0, run.get('round', 0)) // BOSS_EVERY))
+        )
+    return dict(max=MAIN_MAX, extra=EXTRA_MAX, copies=DEFAULT_COPIES).get(key)
 
 
 def _limits(name, spec):
@@ -211,11 +224,11 @@ def _limits(name, spec):
             identity = g.limit_identity(cid)
             out[identity] = min(n, out.get(identity, n))
 
-    for ref, n in (spec.get('limits') or {}).items():
-        put(ref, max(0, int(n)))
-    for field, n in (('forbidden', 0), ('limited', 1), ('semi_limited', 2)):
+    for ref, copies in (spec.get('limits') or {}).items():
+        put(ref, max(0, int(copies)))
+    for field, copies in (('forbidden', 0), ('limited', 1), ('semi_limited', 2)):
         for ref in spec.get(field) or []:
-            put(ref, n)
+            put(ref, copies)
     _identity_cache[key] = out
     return out
 
@@ -241,7 +254,7 @@ def client(run):
         return None
     import campaign as g
 
-    view = {k: rules[k] for k in (*FIELDS, 'banlist') if k in rules}
+    view = {field: rules[field] for field in (*FIELDS, 'banlist') if field in rules}
     limits = rules.get('limits') or {}
     if limits:
         ids = set(run.get('pool') or [])
@@ -249,9 +262,9 @@ def client(run):
             str(cid): limits[g.limit_identity(cid)] for cid in ids if cid in g.BY_ID and g.limit_identity(cid) in limits
         }
         view['listed'] = {
-            'forbidden': sum(1 for v in limits.values() if v == 0),
-            'limited': sum(1 for v in limits.values() if v == 1),
-            'semi_limited': sum(1 for v in limits.values() if v == 2),
+            'forbidden': sum(1 for copies in limits.values() if copies == 0),
+            'limited': sum(1 for copies in limits.values() if copies == 1),
+            'semi_limited': sum(1 for copies in limits.values() if copies == 2),
         }
     return view
 

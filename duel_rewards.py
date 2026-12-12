@@ -6,6 +6,18 @@ after a duel; mod_feats.py adds the mods' own feats to the same list; build_andr
 
 from collections import Counter
 
+# EDOPro card type bits (a card's data['type']).
+TYPE_MONSTER = 0x1
+TYPE_SPELL = 0x2
+TYPE_TRAP = 0x4
+TYPE_SPELL_OR_TRAP = 0x6
+SPELL_TRAP_SUBTYPES = 0x1F0000  # the Quick-Play, Continuous, Equip, Field and Counter bits together
+OPENING_HAND = 5  # cards in a normal opening hand
+DUELS_PER_BOSS = 3  # every third duel is a boss
+VICTORY_COINS = 30  # the base award of every won duel, and the least a win pays
+MAX_DUEL_COINS = 400  # the most one won duel pays
+ANCIENT_TREASURE_COINS = 50  # coins per Ancient Treasure event
+
 # One row per coin bonus: (metric name, threshold the metric must reach, label shown to the player, coins).
 RULES = []
 
@@ -79,10 +91,13 @@ import json
 _calibration = Path(__file__).resolve().parent / 'data/reward-rarity.json'
 if _calibration.exists():
     _payouts = json.loads(_calibration.read_text(encoding='utf8')).get('payouts', {})
-    RULES[:] = [(m, t, l, int(_payouts.get(l, c))) for m, t, l, c in RULES]
+    RULES[:] = [(name, threshold, label, int(_payouts.get(label, coins))) for name, threshold, label, coins in RULES]
 
 # Pace bonuses stack to 205/105/70/60/50/5 coins by total turns 2/4/6/8/10/20.
-RULES[:] = [(m, t, l, 35 if m == 'swift' else 100 if m == 'blitz' else c) for m, t, l, c in RULES]
+RULES[:] = [
+    (name, threshold, label, 35 if name == 'swift' else 100 if name == 'blitz' else coins)
+    for name, threshold, label, coins in RULES
+]
 for metric, turns, coins in [('quick', 6, 10), ('early_eight', 8, 10), ('early_ten', 10, 45), ('early_twenty', 20, 5)]:
     RULES.append((metric, 1, f'Win within {turns} total turns', coins))
 
@@ -164,8 +179,8 @@ def secret_metrics(m, e, by_id, run):
     m['little_finish'] = int(lp_win and bool(e.get('weakFinish')))
     m['one_turn_kill'] = int(lp_win and bool(e.get('oneTurnKill')))
     m['godlike'] = int(lp_win and e.get('bestOverkill', 0) >= 7000)
-    low = e.get('lowestLp')
-    m['brink'] = int(low is not None and low <= 1000 and run.get('lp', 0) >= 4000)
+    lowest_lp = e.get('lowestLp')
+    m['brink'] = int(lowest_lp is not None and lowest_lp <= 1000 and run.get('lp', 0) >= 4000)
     m['outnumbered'] = int('oppMonsters' in e and e['oppMonsters'] > e.get('monsters', 0))
     m['last_draw'] = int(e.get('deck', -1) == 0)
     m['no_monster_summary'] = int('summons' in e and e['summons'] == 0)
@@ -180,53 +195,52 @@ def metrics(run, events, by_id):
     """Count what happened in a duel from its event list; returns a Counter of metric name -> number.
 
     by_id maps card id to card record. Yes/no metrics are 1 or 0 and may be missing (Counter gives 0)."""
-    m = Counter()
+    counts = Counter()
     summoned = set()
     races = set()
-    attrs = set()
+    attributes_seen = set()
     # True once the page sent its 'duel_metrics' summary; turn and no-damage bonuses need it.
     known = False
-    spell_names = set()
-    trap_names = set()
-    effect_names = set()
+    spell_ids = set()
+    trap_ids = set()
+    effect_ids = set()
     spell_types = set()
     signatures = set(run.get('guaranteed', []))
-    for e in events:
-        if e.get('kind') in ('summon', 'activate') and e.get('card') in signatures:
-            m['signature_played'] = 1
-        kind = e.get('kind')
-        card = by_id.get(e.get('card'))
-        typ = card['data']['type'] if card else 0
+    for event in events:
+        if event.get('kind') in ('summon', 'activate') and event.get('card') in signatures:
+            counts['signature_played'] = 1
+        kind = event.get('kind')
+        card = by_id.get(event.get('card'))
+        card_type = card['data']['type'] if card else 0
         if kind == 'duel_metrics':
             known = True
             for key in ('peak_attack', 'peak_defense', 'peak_field', 'turns'):
-                m[key] = max(m[key], e.get(key, 0))
+                counts[key] = max(counts[key], event.get(key, 0))
         elif kind == 'summon':
-            m['summons'] += 1
-            m[e.get('method', 'normal') + '_summons'] += 1
+            counts['summons'] += 1
+            counts[event.get('method', 'normal') + '_summons'] += 1
             if card:
                 summoned.add(card['id'])
                 races.add(card['race'])
-                attrs.add(card['attribute'])
-                m['high_level'] += card['level'] >= 5
-                m['low_level'] += 1 <= card['level'] <= 3
-                m['level_eight'] += card['level'] >= 8
+                attributes_seen.add(card['attribute'])
+                counts['high_level'] += card['level'] >= 5
+                counts['low_level'] += 1 <= card['level'] <= 3
+                counts['level_eight'] += card['level'] >= 8
                 # EDOPro TYPE_ bits: 0x10 Normal, 0x20 Effect, 0x40 Fusion, 0x80 Ritual.
                 for key, mask in [('normal_monsters', 16), ('effect_monsters', 32), ('fusion', 64), ('ritual', 128)]:
-                    m[key] += bool(typ & mask)
+                    counts[key] += bool(card_type & mask)
         elif kind == 'activate':
-            # TYPE_ bits: 1 monster, 2 spell, 4 trap.
-            if typ & 1:
-                m['effects'] += 1
-                effect_names.add(card['id'])
-            if typ & 2:
-                m['spells'] += 1
-                spell_names.add(card['id'])
-                spell_types.add(typ & 0x1F0000)
-            if typ & 4:
-                m['traps'] += 1
-                trap_names.add(card['id'])
-            if typ & 6:
+            if card_type & TYPE_MONSTER:
+                counts['effects'] += 1
+                effect_ids.add(card['id'])
+            if card_type & TYPE_SPELL:
+                counts['spells'] += 1
+                spell_ids.add(card['id'])
+                spell_types.add(card_type & SPELL_TRAP_SUBTYPES)
+            if card_type & TYPE_TRAP:
+                counts['traps'] += 1
+                trap_ids.add(card['id'])
+            if card_type & TYPE_SPELL_OR_TRAP:
                 # Spell/Trap subtypes: 0x10000 Quick-Play, 0x20000 Continuous, 0x40000 Equip, 0x80000 Field, 0x100000 Counter.
                 for key, mask in [
                     ('quick_spells', 0x10000),
@@ -235,104 +249,109 @@ def metrics(run, events, by_id):
                     ('continuous', 0x20000),
                     ('counter', 0x100000),
                 ]:
-                    m[key] += bool(typ & mask)
+                    counts[key] += bool(card_type & mask)
         elif kind == 'tribute_summons':
-            m['tribute_summons'] += 1
+            counts['tribute_summons'] += 1
         elif kind == 'exact_lethal':
-            m['exact_lethal'] = 1
+            counts['exact_lethal'] = 1
         elif kind == 'damage':
-            m['damage'] += e.get('amount', 0)
-            m['big_hit'] = max(m['big_hit'], e.get('amount', 0))
+            counts['damage'] += event.get('amount', 0)
+            counts['big_hit'] = max(counts['big_hit'], event.get('amount', 0))
         elif kind in ('damage_taken', 'draw', 'recover'):
-            m[kind] += e.get('amount', 0)
+            counts[kind] += event.get('amount', 0)
         elif kind in ('attack', 'battle_destroy', 'destroy', 'banish'):
-            m[{'attack': 'attacks'}.get(kind, kind)] += 1
+            counts[{'attack': 'attacks'}.get(kind, kind)] += 1
         elif kind == 'set':
-            m['sets'] += 1
-            if card and typ & 1:
-                m['monster_sets'] += 1
-            if card and typ & 6:
-                m['spell_trap_sets'] += 1
+            counts['sets'] += 1
+            if card and card_type & TYPE_MONSTER:
+                counts['monster_sets'] += 1
+            if card and card_type & TYPE_SPELL_OR_TRAP:
+                counts['spell_trap_sets'] += 1
         elif kind == 'effect_damage':
-            m['effect_damage'] += e.get('amount', 0)
+            counts['effect_damage'] += event.get('amount', 0)
         # The blow must be the one that won: a later card win (Exodia, Final Countdown) does not count.
         elif kind == 'sleeve_metrics':
-            m['stolen_finish'] = int(bool(e.get('stolenFinish')) and e.get('winReason') in (None, 1))
-            secret_metrics(m, e, by_id, run)
-    m.update(
+            counts['stolen_finish'] = int(bool(event.get('stolenFinish')) and event.get('winReason') in (None, 1))
+            secret_metrics(counts, event, by_id, run)
+    counts.update(
         unique_monsters=len(summoned),
         races=len(races),
-        attributes=len(attrs),
-        mixed=int(m['spells'] > 0 and m['traps'] > 0),
-        healed=m['recover'],
-        no_spells=int(m['spells'] == 0),
-        no_traps=int(m['traps'] == 0),
-        no_summons=int(m['summons'] == 0 and m['monster_sets'] == 0),
-        effect_win=int(m['effect_damage'] > 0),
+        attributes=len(attributes_seen),
+        mixed=int(counts['spells'] > 0 and counts['traps'] > 0),
+        healed=counts['recover'],
+        no_spells=int(counts['spells'] == 0),
+        no_traps=int(counts['traps'] == 0),
+        no_summons=int(counts['summons'] == 0 and counts['monster_sets'] == 0),
+        effect_win=int(counts['effect_damage'] > 0),
     )
     # Cards of the opening hand, so 'draws' counts only cards drawn beyond it (the 'rulebook' and 'eye' relics change its size).
-    opening = (1 if 'rulebook' in run.get('artifacts', []) else 5) + (1 if 'eye' in run.get('artifacts', []) else 0)
-    m['draws'] = max(0, m['draw'] - opening)
-    m['untouched'] = int(known and m['damage_taken'] == 0)
-    m['close_call'] = int(0 < run['lp'] <= 500)
-    m['healthy'] = int(run['lp'] >= 8000)
+    opening = (1 if 'rulebook' in run.get('artifacts', []) else OPENING_HAND) + (
+        1 if 'eye' in run.get('artifacts', []) else 0
+    )
+    counts['draws'] = max(0, counts['draw'] - opening)
+    counts['untouched'] = int(known and counts['damage_taken'] == 0)
+    counts['close_call'] = int(0 < run['lp'] <= 500)
+    counts['healthy'] = int(run['lp'] >= 8000)
     # Going second displays the opponent's opening turn as 0, so extend every
     # turn-based coin threshold by one backend turn while keeping its label intact.
     turn_offset = int(run.get('first_player') == 1)
-    m['swift'] = int(known and 0 < m['turns'] <= 4 + turn_offset)
-    m['blitz'] = int(known and 0 < m['turns'] <= 2 + turn_offset)
-    m['quick'] = int(known and 0 < m['turns'] <= 6 + turn_offset)
-    m['early_eight'] = int(known and 0 < m['turns'] <= 8 + turn_offset)
-    m['early_ten'] = int(known and 0 < m['turns'] <= 10 + turn_offset)
-    m['early_twenty'] = int(known and 0 < m['turns'] <= 20 + turn_offset)
-    m['slow_turns'] = max(0, m['turns'] - 10 - turn_offset)
-    m['destroyed_total'] = m['battle_destroy'] + m['destroy']
-    m['unique_activations'] = len(spell_names | trap_names | effect_names)
-    battle = max(0, m['damage'] - m['effect_damage'])
+    counts['swift'] = int(known and 0 < counts['turns'] <= 4 + turn_offset)
+    counts['blitz'] = int(known and 0 < counts['turns'] <= 2 + turn_offset)
+    counts['quick'] = int(known and 0 < counts['turns'] <= 6 + turn_offset)
+    counts['early_eight'] = int(known and 0 < counts['turns'] <= 8 + turn_offset)
+    counts['early_ten'] = int(known and 0 < counts['turns'] <= 10 + turn_offset)
+    counts['early_twenty'] = int(known and 0 < counts['turns'] <= 20 + turn_offset)
+    counts['slow_turns'] = max(0, counts['turns'] - 10 - turn_offset)
+    counts['destroyed_total'] = counts['battle_destroy'] + counts['destroy']
+    counts['unique_activations'] = len(spell_ids | trap_ids | effect_ids)
+    battle = max(0, counts['damage'] - counts['effect_damage'])
     # Every third duel is a boss (round is counted from 0).
-    boss = (run.get('round', 0) + 1) % 3 == 0
+    boss = (run.get('round', 0) + 1) % DUELS_PER_BOSS == 0
     conditions = {
-        'battle_and_effect': battle > 0 and m['effect_damage'] > 0,
-        'spell_and_monster': m['spells'] and m['effects'],
-        'trap_and_monster': m['traps'] and m['effects'],
-        'all_tools': m['spells'] and m['traps'] and m['effects'],
-        'normal_and_effect': m['normal_monsters'] and m['effect_monsters'],
-        'normal_and_special': m['normal_summons'] and m['special_summons'],
-        'all_summons': m['normal_summons'] and m['special_summons'] and m['flip_summons'],
-        'fusion_and_ritual': m['fusion'] and m['ritual'],
-        'low_and_high': m['low_level'] and m['high_level'],
-        'light_and_dark': {'LIGHT', 'DARK'} <= attrs,
-        'four_elements': {'EARTH', 'WATER', 'FIRE', 'WIND'} <= attrs,
-        'six_attributes': {'EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'} <= attrs,
+        'battle_and_effect': battle > 0 and counts['effect_damage'] > 0,
+        'spell_and_monster': counts['spells'] and counts['effects'],
+        'trap_and_monster': counts['traps'] and counts['effects'],
+        'all_tools': counts['spells'] and counts['traps'] and counts['effects'],
+        'normal_and_effect': counts['normal_monsters'] and counts['effect_monsters'],
+        'normal_and_special': counts['normal_summons'] and counts['special_summons'],
+        'all_summons': counts['normal_summons'] and counts['special_summons'] and counts['flip_summons'],
+        'fusion_and_ritual': counts['fusion'] and counts['ritual'],
+        'low_and_high': counts['low_level'] and counts['high_level'],
+        'light_and_dark': {'LIGHT', 'DARK'} <= attributes_seen,
+        'four_elements': {'EARTH', 'WATER', 'FIRE', 'WIND'} <= attributes_seen,
+        'six_attributes': {'EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'} <= attributes_seen,
         'spell_variety': len(spell_types) >= 3,
-        'unique_spells': len(spell_names) >= 3,
-        'unique_traps': len(trap_names) >= 2,
-        'unique_effects': len(effect_names) >= 3,
-        'battle_and_removal': m['battle_destroy'] and m['destroy'],
-        'healing_offense': m['recover'] > 0 and m['damage'] >= 3000,
-        'recovery': m['damage_taken'] > 0 and m['recover'] >= 1000,
-        'survivor': m['damage_taken'] >= 4000,
+        'unique_spells': len(spell_ids) >= 3,
+        'unique_traps': len(trap_ids) >= 2,
+        'unique_effects': len(effect_ids) >= 3,
+        'battle_and_removal': counts['battle_destroy'] and counts['destroy'],
+        'healing_offense': counts['recover'] > 0 and counts['damage'] >= 3000,
+        'recovery': counts['damage_taken'] > 0 and counts['recover'] >= 1000,
+        'survivor': counts['damage_taken'] >= 4000,
         'last_stand': 0 < run['lp'] <= 100,
-        'no_special': m['summons'] > 0 and m['special_summons'] == 0,
-        'normal_team': m['normal_monsters'] >= 3 and m['effect_monsters'] == 0,
-        'spell_specialist': m['spells'] >= 5 and m['traps'] == 0,
-        'trap_specialist': m['traps'] >= 3 and m['spells'] == 0,
-        'monster_specialist': m['effects'] >= 3 and m['spells'] == 0 and m['traps'] == 0,
-        'all_battle': battle >= 3000 and m['effect_damage'] == 0,
-        'all_effect': m['effect_damage'] >= 1000 and battle == 0,
-        'no_attacks': known and m['attacks'] == 0,
-        'minimalist': m['summons'] == 1 and m['monster_sets'] == 0,
-        'full_house': m['peak_field'] >= 5 and m['spells'] and m['traps'],
+        'no_special': counts['summons'] > 0 and counts['special_summons'] == 0,
+        'normal_team': counts['normal_monsters'] >= 3 and counts['effect_monsters'] == 0,
+        'spell_specialist': counts['spells'] >= 5 and counts['traps'] == 0,
+        'trap_specialist': counts['traps'] >= 3 and counts['spells'] == 0,
+        'monster_specialist': counts['effects'] >= 3 and counts['spells'] == 0 and counts['traps'] == 0,
+        'all_battle': battle >= 3000 and counts['effect_damage'] == 0,
+        'all_effect': counts['effect_damage'] >= 1000 and battle == 0,
+        'no_attacks': known and counts['attacks'] == 0,
+        'minimalist': counts['summons'] == 1 and counts['monster_sets'] == 0,
+        'full_house': counts['peak_field'] >= 5 and counts['spells'] and counts['traps'],
         'boss_victory': boss,
-        'boss_untouched': boss and m['untouched'],
-        'boss_swift': boss and m['quick'],
+        'boss_untouched': boss and counts['untouched'],
+        'boss_swift': boss and counts['quick'],
         'champion_victory': run.get('encore_active', False),
-        'comeback_damage': m['damage_taken'] > m['damage'] > 0,
+        'comeback_damage': counts['damage_taken'] > counts['damage'] > 0,
         # Hidden: no summon or set events and a duel summary that saw no summon of yours either.
-        'no_monsters': known and m['no_monster_summary'] and m['summons'] == 0 and m['monster_sets'] == 0,
+        'no_monsters': known
+        and counts['no_monster_summary']
+        and counts['summons'] == 0
+        and counts['monster_sets'] == 0,
     }
-    m.update({k: int(bool(v)) for k, v in conditions.items()})
-    return m
+    counts.update({name: int(bool(met)) for name, met in conditions.items()})
+    return counts
 
 
 # These conditions can only be decided at victory; all other thresholds are monotonic.
@@ -383,6 +402,9 @@ def pace_penalty(turns, turn_offset=0):
     when the player went second."""
     turns = int(turns)
     offset = int(bool(turn_offset))
+    # extra: turns past 10. Each full ten of them (a block) costs 70 coins plus 30 per earlier block (the 70 * blocks +
+    # 15 * blocks * (blocks - 1) part); each turn of the unfinished block costs 7 plus 3 per full block; and every turn
+    # past 20 costs 2 more.
     extra = max(0, turns - 10 - offset)
     blocks, remainder = divmod(extra, 10)
     return 70 * blocks + 15 * blocks * (blocks - 1) + remainder * (7 + 3 * blocks) + 2 * max(0, turns - 20 - offset)
@@ -390,16 +412,16 @@ def pace_penalty(turns, turn_offset=0):
 
 def progress(run, events, by_id, victory=False):
     """Bonuses {label: coins} reached so far; unless victory is True, bonuses that can only be judged at the end are left out."""
-    m = metrics(run, events, by_id)
+    counts = metrics(run, events, by_id)
     out = {
         label: coins
         for metric, threshold, label, coins in RULES
-        if (victory or metric not in VICTORY_ONLY) and m[metric] >= threshold
+        if (victory or metric not in VICTORY_ONLY) and counts[metric] >= threshold
     }
     import mod_feats
 
-    mod_feats.add(out, m, run, events, victory)  # mods' own duel feats (feats.json, 2026-12-09)
-    slow = -pace_penalty(m['turns'], run.get('first_player') == 1)
+    mod_feats.add(out, counts, run, events, victory)  # mods' own duel feats (feats.json, 2026-12-09)
+    slow = -pace_penalty(counts['turns'], run.get('first_player') == 1)
     if slow:
         out['Slow duel'] = slow
     if victory and sum(out.values()) < 0:
@@ -408,27 +430,27 @@ def progress(run, events, by_id, victory=False):
 
     # Each Ancient Treasure event in the duel pays 50 coins (custom_cards.coins).
     bonus = coins(events)
-    for i in range(bonus // 50):
-        out['Ancient Treasure' + (f' · {i + 1}' if i else '')] = 50
+    for i in range(bonus // ANCIENT_TREASURE_COINS):
+        out['Ancient Treasure' + (f' · {i + 1}' if i else '')] = ANCIENT_TREASURE_COINS
     return out
 
 
 def score(run, events, by_id):
     """After a won duel: returns (tally {label: coins}, total). The total is at least the 30-coin victory award and at most 400."""
-    m = metrics(run, events, by_id)
-    tally = {'Victory': 30}
+    counts = metrics(run, events, by_id)
+    tally = {'Victory': VICTORY_COINS}
     for metric, threshold, label, coins in RULES:
-        if m[metric] >= threshold:
+        if counts[metric] >= threshold:
             tally[label] = coins
     import mod_feats
 
-    mod_feats.add(tally, m, run, events)  # mods' own duel feats (feats.json, 2026-12-09)
-    slow = -pace_penalty(m['turns'], run.get('first_player') == 1)
+    mod_feats.add(tally, counts, run, events)  # mods' own duel feats (feats.json, 2026-12-09)
+    slow = -pace_penalty(counts['turns'], run.get('first_player') == 1)
     if slow:
         tally['Slow duel'] = slow
     # Pace can remove milestone earnings, never the base victory award.
     total = sum(tally.values())
-    if total < 30:
-        tally['Victory minimum'] = 30 - total
-        total = 30
-    return tally, min(400, total)
+    if total < VICTORY_COINS:
+        tally['Victory minimum'] = VICTORY_COINS - total
+        total = VICTORY_COINS
+    return tally, min(MAX_DUEL_COINS, total)

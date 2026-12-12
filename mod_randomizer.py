@@ -483,6 +483,8 @@ PIECES = {
 TAILS = ('none', 'damage', 'skip_turn', 'mill_opp_gy')
 LEVEL_FRAMES = ('normal', 'effect', 'fusion', 'ritual')  # monster frames that have their own Level weights
 MAX_WEIGHT = 1e6  # the largest weight a mod may give; only the weights' sizes against each other matter
+MIN_POOL_CARDS = 10  # a names or art pool smaller than this is refused and the game's own is kept
+TEST_SEED = 20261209  # seed of install_randomizer's test batch
 
 
 def _report(text):
@@ -512,10 +514,10 @@ def _keyed(value, keys, lo, hi, integer=False):
     if not isinstance(value, dict):
         raise ValueError('it must be an object of {name: number}')
     out = {}
-    for k, v in value.items():
-        if keys is not None and k not in keys:
-            raise ValueError(f'"{k}" is not one of {", ".join(map(str, keys))}')
-        out[k] = _number(v, lo, hi, integer)
+    for name, number in value.items():
+        if keys is not None and name not in keys:
+            raise ValueError(f'"{name}" is not one of {", ".join(map(str, keys))}')
+        out[name] = _number(number, lo, hi, integer)
     return out
 
 
@@ -564,7 +566,7 @@ def _check(section, key, value):
                 raise ValueError(f'"{k}" is not one of {", ".join(bounds)}')
             if not isinstance(v, list) or len(v) != 3:
                 raise ValueError(f'{k} must be a list of 3 numbers')
-            out[k] = [_number(x, 0, 0.95) for x in v]
+            out[k] = [_number(number, 0, 0.95) for number in v]
         return out
     if kind == 'levels':
         if not isinstance(value, dict):
@@ -576,9 +578,9 @@ def _check(section, key, value):
             if not isinstance(table, dict):
                 raise ValueError(f'{frame} must be an object of {{Level: weight}}')
             row = {}
-            for level, w in table.items():
-                lv = _number(int(level) if str(level).isdigit() else level, 1, 12, True)
-                row[lv] = _number(w, 0, MAX_WEIGHT)
+            for level, weight in table.items():
+                level_number = _number(int(level) if str(level).isdigit() else level, 1, 12, True)
+                row[level_number] = _number(weight, 0, MAX_WEIGHT)
             out[frame] = row
         return out
     if kind == 'structure':
@@ -602,17 +604,17 @@ def _check(section, key, value):
             elif k == 'amounts':
                 if not isinstance(v, list) or not v:
                     raise ValueError('amounts must be a list of numbers')
-                out[k] = [_number(x, 100, 10000, True) for x in v]
+                out[k] = [_number(number, 100, 10000, True) for number in v]
             else:
                 raise ValueError(f'"{k}" is not one of coin_tails, call_tails, amounts')
         return out
     if kind == 'blocks':
         if not isinstance(value, dict):
             raise ValueError('it must be an object of {block: multiplier}')
-        cats = R.CATEGORIES
+        categories = R.CATEGORIES
         out = {}
         for k, v in value.items():
-            if not any(k in t for t in cats.values()):
+            if not any(k in category_blocks for category_blocks in categories.values()):
                 raise ValueError(f'there is no block "{k}"')
             out[k] = _number(v, 0, 100)
         return out
@@ -621,7 +623,7 @@ def _check(section, key, value):
             raise ValueError('it must be an object of {block: text}')
         out = {}
         for k, text in value.items():
-            meta = next((t[k] for t in R.CATEGORIES.values() if k in t), None)
+            meta = next((category_blocks[k] for category_blocks in R.CATEGORIES.values() if k in category_blocks), None)
             if meta is None:
                 raise ValueError(f'there is no block "{k}"')
             field = 'gen_text' if 'gen_text' in meta else 'text'
@@ -641,10 +643,10 @@ def _check(section, key, value):
             raise ValueError('it must be a list of card IDs or names')
         out = []
         for v in value:
-            c = _card(v)
-            if c is None:
+            card = _card(v)
+            if card is None:
                 raise ValueError(f'there is no card {v!r}')
-            out.append(c['id'])
+            out.append(card['id'])
         return out
     raise ValueError('unknown setting')
 
@@ -662,23 +664,27 @@ def _all_cards():
                 rows = json.loads((ROOT / name).read_text(encoding='utf8'))
             except (OSError, ValueError):
                 continue
-            for r in rows if isinstance(rows, list) else []:
+            for row in rows if isinstance(rows, list) else []:
                 try:
-                    cid = int(r['id'])
+                    cid = int(row['id'])
                 except (KeyError, TypeError, ValueError):
                     continue
                 kind = (
-                    'spell' if r.get('type') == 'Spell Card' else 'trap' if r.get('type') == 'Trap Card' else 'monster'
+                    'spell'
+                    if row.get('type') == 'Spell Card'
+                    else 'trap'
+                    if row.get('type') == 'Trap Card'
+                    else 'monster'
                 )
-                if 'Token' in str(r.get('type', '')):
+                if 'Token' in str(row.get('type', '')):
                     continue
                 _CARDS[cid] = dict(
                     id=cid,
-                    name=str(r.get('name', '')),
-                    desc=str(r.get('desc', '')),
-                    type=str(r.get('type', '')),
-                    race=str(r.get('race', '')),
-                    attribute=str(r.get('attribute', '')),
+                    name=str(row.get('name', '')),
+                    desc=str(row.get('desc', '')),
+                    type=str(row.get('type', '')),
+                    race=str(row.get('race', '')),
+                    attribute=str(row.get('attribute', '')),
                     kind=kind,
                 )
     return _CARDS
@@ -692,8 +698,8 @@ def _card(ref):
     if isinstance(ref, int) or (isinstance(ref, str) and ref.strip().isdigit()):
         return cards.get(int(ref))
     if isinstance(ref, str):
-        low = ref.strip().lower()
-        return next((c for c in cards.values() if c['name'].lower() == low), None)
+        wanted_name = ref.strip().lower()
+        return next((card for card in cards.values() if card['name'].lower() == wanted_name), None)
     return None
 
 
@@ -731,16 +737,16 @@ def data():
         return _data
     _data = {}
     for entry in _entries():
-        mod, d = entry.get('mod', 'A mod'), entry.get('data')
-        if not isinstance(d, dict):
+        mod, settings = entry.get('mod', 'A mod'), entry.get('data')
+        if not isinstance(settings, dict):
             _report(f'{mod}: randomizer.json must be a JSON object.')
             continue
-        for section, values in d.items():
+        for section, values in settings.items():
             if section.startswith('_'):
                 continue
             if section not in dict(SECTIONS):
                 _report(
-                    f'{mod}: randomizer.json has the unknown section "{section}" ({", ".join(s for s, _ in SECTIONS)}).'
+                    f'{mod}: randomizer.json has the unknown section "{section}" ({", ".join(section_id for section_id, _ in SECTIONS)}).'
                 )
                 continue
             if not isinstance(values, dict):
@@ -778,8 +784,8 @@ class _Undo(list):
 
     # Undoes every change, newest first.
     def run(self):
-        for fn in reversed(self):
-            fn()
+        for restore in reversed(self):
+            restore()
         self.clear()
 
 
@@ -815,10 +821,10 @@ def _apply(R, undo):
         levels = dict(R.LEVELS)
         for frame, row in shapes['levels'].items():
             table = Counter(R.LEVELS[frame])
-            table.update({lv: 0 for lv in row})
-            for lv, w in row.items():
-                table[lv] = w
-            table = Counter({lv: w for lv, w in table.items() if w > 0})
+            table.update({level: 0 for level in row})
+            for level, weight in row.items():
+                table[level] = weight
+            table = Counter({level: weight for level, weight in table.items() if weight > 0})
             if not table:
                 raise ValueError(f'shapes.levels.{frame}: at least one Level must have a weight above 0')
             levels[frame] = table
@@ -827,26 +833,33 @@ def _apply(R, undo):
     if 'types' in shapes or 'attributes' in shapes:
         races = Counter(R.RACE_WEIGHTS)
         races.update({k: 0 for k in shapes.get('types', {})})
-        for k, w in shapes.get('types', {}).items():
-            races[k] = w
-        attrs = Counter(R.ATTR_WEIGHTS)
-        for k, w in shapes.get('attributes', {}).items():
-            attrs[k] = w
+        for k, weight in shapes.get('types', {}).items():
+            races[k] = weight
+        attributes = Counter(R.ATTR_WEIGHTS)
+        for k, weight in shapes.get('attributes', {}).items():
+            attributes[k] = weight
         # A Type or Attribute weight of 0 removes every pair that uses it; the other weights scale the real-monster
         # pair table (PAIR_WEIGHTS), so a Type and Attribute still go together as on real cards.
-        fr = {k: (races[k] / R.RACE_WEIGHTS[k] if R.RACE_WEIGHTS.get(k) else 0) for k in races}
-        fa = {k: (attrs[k] / R.ATTR_WEIGHTS[k] if R.ATTR_WEIGHTS.get(k) else 0) for k in attrs}
-        pairs = Counter({p: w * fr.get(p[0], 0) * fa.get(p[1], 0) for p, w in R.PAIR_WEIGHTS.items()})
-        pairs = Counter({p: w for p, w in pairs.items() if w > 0})
+        race_scale = {k: (races[k] / R.RACE_WEIGHTS[k] if R.RACE_WEIGHTS.get(k) else 0) for k in races}
+        attribute_scale = {k: (attributes[k] / R.ATTR_WEIGHTS[k] if R.ATTR_WEIGHTS.get(k) else 0) for k in attributes}
+        pairs = Counter(
+            {
+                pair: weight * race_scale.get(pair[0], 0) * attribute_scale.get(pair[1], 0)
+                for pair, weight in R.PAIR_WEIGHTS.items()
+            }
+        )
+        pairs = Counter({pair: weight for pair, weight in pairs.items() if weight > 0})
         if not pairs:
             raise ValueError(
                 'shapes.types / attributes: no Type and Attribute pair is left (real monsters pair them, e.g. no WATER Fiends)'
             )
-        undo.set(R, 'RACE_WEIGHTS', Counter({k: w for k, w in races.items() if w > 0}))
-        undo.set(R, 'ATTR_WEIGHTS', Counter({k: w for k, w in attrs.items() if w > 0}))
+        undo.set(R, 'RACE_WEIGHTS', Counter({k: weight for k, weight in races.items() if weight > 0}))
+        undo.set(R, 'ATTR_WEIGHTS', Counter({k: weight for k, weight in attributes.items() if weight > 0}))
         undo.set(R, 'PAIR_WEIGHTS', pairs)
         undo.set(
-            R, 'MATERIAL_RACES', {r: w for r, w in R.MATERIAL_RACES.items() if races.get(r, 0) > 0} or R.MATERIAL_RACES
+            R,
+            'MATERIAL_RACES',
+            {race: weight for race, weight in R.MATERIAL_RACES.items() if races.get(race, 0) > 0} or R.MATERIAL_RACES,
         )
         undo.set(R, 'PAIR_PICK', True)
     if 'effect_chance' in effects:
@@ -863,13 +876,15 @@ def _apply(R, undo):
         old = dict(R.TIERS)
         new = dict(old, **effects.get('tiers', {}))
         new['unique'] = effects.get('unique_tier', old['unique'])
-        for k, t in R.RARITY.items():
-            if R.BLOCK_WEIGHTS.get(k) == old.get(t) and new[t] != old[t]:
-                undo.item(R.BLOCK_WEIGHTS, k, new[t])
-        for t, v in new.items():
-            undo.item(R.TIERS, t, v)
+        for k, tier in R.RARITY.items():
+            if R.BLOCK_WEIGHTS.get(k) == old.get(tier) and new[tier] != old[tier]:
+                undo.item(R.BLOCK_WEIGHTS, k, new[tier])
+        for tier, v in new.items():
+            undo.item(R.TIERS, tier, v)
     if 'durations' in effects:
-        weights = tuple(effects['durations'].get(k, w) for k, w in zip(R.STAT_DURATIONS, R.STAT_DURATION_WEIGHTS))
+        weights = tuple(
+            effects['durations'].get(k, weight) for k, weight in zip(R.STAT_DURATIONS, R.STAT_DURATION_WEIGHTS)
+        )
         if not any(weights):
             raise ValueError('effects.durations: at least one weight must be above 0')
         undo.set(R, 'STAT_DURATION_WEIGHTS', weights)
@@ -891,7 +906,7 @@ def _apply(R, undo):
         undo.set(R, 'DEAL_OFF', set(R.DEAL_OFF) | off)
     if 'texts' in blocks:
         for k, text in blocks['texts'].items():
-            meta = next(t[k] for t in R.CATEGORIES.values() if k in t)
+            meta = next(category_blocks[k] for category_blocks in R.CATEGORIES.values() if k in category_blocks)
             undo.item(meta, 'gen_text' if 'gen_text' in meta else 'text', text)
     if names:
         _names(R, undo, names)
@@ -910,16 +925,18 @@ def _names(R, undo, names):
     name_pools, art_pools, by_race = {}, {}, {}
 
     def pool(kind, group, off):
-        have = {c['id'] for c in group}
-        rows = [c for c in group if c['id'] not in off and (not only or c['id'] in only)]
-        rows += [dict(c) for c in extra if c['kind'] == kind and c['id'] not in have and c['id'] not in off]
+        have = {card['id'] for card in group}
+        rows = [card for card in group if card['id'] not in off and (not only or card['id'] in only)]
         rows += [
-            dict(c)
-            for c in (cards[i] for i in only if i in cards)
-            if c['kind'] == kind
-            and c['id'] not in have
-            and c['id'] not in off
-            and c['id'] not in {x['id'] for x in rows}
+            dict(card) for card in extra if card['kind'] == kind and card['id'] not in have and card['id'] not in off
+        ]
+        rows += [
+            dict(card)
+            for card in (cards[i] for i in only if i in cards)
+            if card['kind'] == kind
+            and card['id'] not in have
+            and card['id'] not in off
+            and card['id'] not in {row['id'] for row in rows}
         ]
         return rows
 
@@ -927,13 +944,13 @@ def _names(R, undo, names):
         changed = no_name or no_art or extra or only
         if not changed:
             continue
-        n, a = pool(kind, group, no_name), pool(kind, group, no_art)
-        for label, rows, target in (('names', n, name_pools), ('art', a, art_pools)):
-            if len(rows) < 10:
+        name_rows, art_rows = pool(kind, group, no_name), pool(kind, group, no_art)
+        for label, rows, target in (('names', name_rows, name_pools), ('art', art_rows, art_pools)):
+            if len(rows) < MIN_POOL_CARDS:
                 _report(
                     f'Randomizer mods: only {len(rows)} {kind} cards are left for {label} (at least 10 are needed), so the game\'s {kind} {label} are kept.'
                 )
-            elif [c['id'] for c in rows] != [c['id'] for c in group]:
+            elif [card['id'] for card in rows] != [card['id'] for card in group]:
                 target[id(group)] = rows
     art_monsters = art_pools.get(id(R.MONSTERS))
     if names.get('art_matches_type', True) is False:
@@ -941,10 +958,10 @@ def _names(R, undo, names):
             by_race[race] = art_monsters or R.MONSTERS
     elif art_monsters is not None:
         for race in R.RACES:
-            by_race[race] = [c for c in art_monsters if c.get('race') == race]
+            by_race[race] = [card for card in art_monsters if card.get('race') == race]
     undo.set(R, 'NAME_POOLS', name_pools)
     undo.set(R, 'ART_POOLS', art_pools)
-    undo.set(R, 'ART_BY_RACE', {r: rows for r, rows in by_race.items() if rows})
+    undo.set(R, 'ART_BY_RACE', {race: rows for race, rows in by_race.items() if rows})
 
 
 def _clear_caches(R):
@@ -963,7 +980,7 @@ def install_randomizer(R):
         _apply(R, undo)
         _clear_caches(R)
         # A test batch: settings that leave a card frame nothing to roll fail here, not in a player's run.
-        R.make_cards(20261209, [(None, None)] * 12 + [('monster', 'effect'), ('spell', None), ('trap', None)])
+        R.make_cards(TEST_SEED, [(None, None)] * 12 + [('monster', 'effect'), ('spell', None), ('trap', None)])
     except Exception as error:  # noqa: BLE001 - any failure undoes every setting
         undo.run()
         _report(
@@ -1004,15 +1021,17 @@ def catalogue():
     mods = {_R: R, _C: C}
     knobs = []
     for section, key, module, name, kind, bounds, label, help_text in KNOBS:
-        m = mods[module]
+        module_object = mods[module]
         if kind == 'levels':
-            default = {f: dict(sorted(R.LEVELS[f].items())) for f in LEVEL_FRAMES}
+            default = {frame: dict(sorted(R.LEVELS[frame].items())) for frame in LEVEL_FRAMES}
         elif kind == 'durations':
             default = dict(zip(R.STAT_DURATIONS, R.STAT_DURATION_WEIGHTS))
         elif kind == 'coin':
             default = dict(coin_tails=R.COIN_TAILS, call_tails=R.CALL_TAILS, amounts=list(R.COIN_AMOUNTS))
         elif kind == 'structure':
-            default = {s: {k: v for k, v in R.STRUCTURE[s].items() if k in bounds} for s in sorted(R.STRUCTURE)}
+            default = {
+                slot: {k: v for k, v in R.STRUCTURE[slot].items() if k in bounds} for slot in sorted(R.STRUCTURE)
+            }
         elif kind == 'triples':
             default = {k: R.POWER_DECAY[k] for k in bounds}
         elif kind == 'tiers':
@@ -1024,7 +1043,7 @@ def catalogue():
         elif key == 'real_cards':
             default = bool(R.DEAL_MODE)
         else:
-            default = getattr(m, name)
+            default = getattr(module_object, name)
         row = dict(section=section, key=key, kind=kind, label=label, help=help_text, default=_plain(default))
         if kind in ('number', 'int', 'triple'):
             row.update(min=bounds[0], max=bounds[1])
@@ -1040,16 +1059,16 @@ def catalogue():
             row['keys'] = list(R.STAT_DURATIONS)
         knobs.append(row)
     # Per block: [category, pieces in the real-card deal, rolled by the generator in some frame].
-    dealt = Counter(q['k'] for bag in ((R.DECK or {}).get('bags') or {}).values() for q in bag)
-    rolled = {k for cat in R.CATEGORIES for slot in SLOT_NAMES for k in R._find_candidates(cat, slot)}
+    dealt = Counter(piece['k'] for bag in ((R.DECK or {}).get('bags') or {}).values() for piece in bag)
+    rolled = {k for category in R.CATEGORIES for slot in SLOT_NAMES for k in R._find_candidates(category, slot)}
     blocks = {
-        k: [cat, dealt.get(k, 0), int(k in rolled)]
-        for cat, table in R.CATEGORIES.items()
+        k: [category, dealt.get(k, 0), int(k in rolled)]
+        for category, table in R.CATEGORIES.items()
         for k in table
         if dealt.get(k) or k in rolled
     }
     return dict(
-        sections=[dict(id=s, title=t) for s, t in SECTIONS],
+        sections=[dict(id=section_id, title=title) for section_id, title in SECTIONS],
         knobs=knobs,
         blocks=blocks,
         slots=SLOT_NAMES,

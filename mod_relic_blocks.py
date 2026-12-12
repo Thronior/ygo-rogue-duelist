@@ -76,7 +76,11 @@ def archetypes():
         rows = []
     return {
         **_edopro_archetypes,
-        **{a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None},
+        **{
+            archetype['name']: int(archetype['setcode'])
+            for archetype in rows
+            if archetype.get('name') and archetype.get('setcode') is not None
+        },
     }
 
 
@@ -88,11 +92,11 @@ def _game_archetypes():
 
     try:
         return [
-            a['name']
-            for a in json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))[
+            archetype['name']
+            for archetype in json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))[
                 'archetypes'
             ]
-            if a.get('name')
+            if archetype.get('name')
         ]
     except (OSError, ValueError, KeyError):
         return []
@@ -110,7 +114,11 @@ def card_codes():
         import campaign
 
         if campaign.BY_NAME:
-            return {name: int(c['id']) for name, c in campaign.BY_NAME.items() if isinstance(c, dict) and c.get('id')}
+            return {
+                name: int(card['id'])
+                for name, card in campaign.BY_NAME.items()
+                if isinstance(card, dict) and card.get('id')
+            }
     except Exception:
         pass
     if _names is None:
@@ -120,8 +128,8 @@ def card_codes():
         _names = {}
         for name in ('era-cards', 'custom-cards'):
             try:
-                for c in json.loads((Path(__file__).parent / f'data/{name}.json').read_text(encoding='utf8')):
-                    _names.setdefault(c['name'], int(c['id']))
+                for card in json.loads((Path(__file__).parent / f'data/{name}.json').read_text(encoding='utf8')):
+                    _names.setdefault(card['name'], int(card['id']))
             except (OSError, ValueError, KeyError, TypeError):
                 pass
     return _names
@@ -487,10 +495,10 @@ USES_PER_TURN = 20
 
 def _number(block, key, spec):
     # Return block[key] as an int, or raise ValueError if it is missing, not a number or outside the allowed range.
-    _, lo, hi = spec
+    _, low, high = spec
     value = block.get(key)
-    if not isinstance(value, (int, float)) or isinstance(value, bool) or not lo <= value <= hi:
-        raise ValueError(f'"{block["k"]}" needs {key} between {lo} and {hi}')
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not low <= value <= high:
+        raise ValueError(f'"{block["k"]}" needs {key} between {low} and {high}')
     return int(value)
 
 
@@ -498,7 +506,10 @@ def normalize(effects):
     """The effects with an empty "when" filled in as "always" (an effect without one is always active)."""
     if not isinstance(effects, list):
         return effects
-    return [dict(e, when=e.get('when') or {'k': 'always'}) if isinstance(e, dict) else e for e in effects]
+    return [
+        dict(effect, when=effect.get('when') or {'k': 'always'}) if isinstance(effect, dict) else effect
+        for effect in effects
+    ]
 
 
 def _check(block, part):
@@ -520,12 +531,12 @@ def _check(block, part):
         elif kind == 'from_field' and block.get(key, 'hand_field') not in FROM_FIELD:
             raise ValueError(f'"{block["k"]}": from_field must be one of {", ".join(FROM_FIELD)}')
         elif kind == 'monster':
-            m = block.get(key, 'any')
-            if str(m).startswith('set:'):
-                if m[4:] not in archetypes():
-                    raise ValueError(f'"{block["k"]}": {m[4:]} is not an archetype the game knows')
-            elif m != 'any' and m not in RACE_CONST and m not in ATTRIBUTES:
-                raise ValueError(f'"{block["k"]}": {m} is not a Type, Attribute or archetype')
+            monster = block.get(key, 'any')
+            if str(monster).startswith('set:'):
+                if monster[4:] not in archetypes():
+                    raise ValueError(f'"{block["k"]}": {monster[4:]} is not an archetype the game knows')
+            elif monster != 'any' and monster not in RACE_CONST and monster not in ATTRIBUTES:
+                raise ValueError(f'"{block["k"]}": {monster} is not a Type, Attribute or archetype')
     return spec
 
 
@@ -553,9 +564,9 @@ def _fill(text, block):
     )
     out = out.replace('{side} draws', 'you draw' if side == 'you' else 'your opponent draws')
     out = out.replace('{side}', 'your' if side == 'you' else "your opponent's")
-    m = _monster_name(block.get('monster', 'any'))
-    out = out.replace('{monster} monsters', 'Monsters' if m is None else f'{m} monsters')
-    out = out.replace(' {monster} monster', ' monster' if m is None else f' {m} monster')
+    monster_name = _monster_name(block.get('monster', 'any'))
+    out = out.replace('{monster} monsters', 'Monsters' if monster_name is None else f'{monster_name} monsters')
+    out = out.replace(' {monster} monster', ' monster' if monster_name is None else f' {monster_name} monster')
     n = block.get('n')
     out = out.replace('{n}', f'{n:,}' if isinstance(n, int) else str(n)).replace('{s}', '' if n == 1 else 's')
     if n == 1:
@@ -567,27 +578,29 @@ def text(effects):
     """English text of a relic's block effects."""
     effects = normalize(effects)
     sentences = []
-    for e in effects:
-        if e['when']['k'] in PROCEDURES:
-            sentences.append(_procedure_text(e))
+    for effect in effects:
+        if effect['when']['k'] in PROCEDURES:
+            sentences.append(_procedure_text(effect))
             continue
-        when = _fill(CATALOGUE['when'][e['when']['k']]['text'], e['when'])
-        limits = [b for b in e.get('if', []) if b['k'] in LIMITS]
-        conds = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in e.get('if', []) if b not in limits]
-        acts = [_fill(CATALOGUE['do'][b['k']]['text'], b) for b in e.get('do', [])]
-        body = ', then '.join(acts)
-        if conds:
-            body = 'if ' + ' and '.join(conds) + ', ' + body
-        if e['when']['k'] == 'always':
+        when = _fill(CATALOGUE['when'][effect['when']['k']]['text'], effect['when'])
+        limits = [block for block in effect.get('if', []) if block['k'] in LIMITS]
+        conditions = [
+            _fill(CATALOGUE['if'][block['k']]['text'], block) for block in effect.get('if', []) if block not in limits
+        ]
+        actions = [_fill(CATALOGUE['do'][block['k']]['text'], block) for block in effect.get('do', [])]
+        body = ', then '.join(actions)
+        if conditions:
+            body = 'if ' + ' and '.join(conditions) + ', ' + body
+        if effect['when']['k'] == 'always':
             # Lasting effects are separate statements ("Shop prices are 10% lower. Shops offer 1 additional relic").
             sentence = (
-                '. '.join(a[0].upper() + a[1:] for a in acts)
-                if not conds
-                else 'While ' + ' and '.join(conds) + ', ' + ', and '.join(acts)
+                '. '.join(act[0].upper() + act[1:] for act in actions)
+                if not conditions
+                else 'While ' + ' and '.join(conditions) + ', ' + ', and '.join(actions)
             )
         else:
             sentence = f'{when}: {body}'
-        extra = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in limits]
+        extra = [_fill(CATALOGUE['if'][block['k']]['text'], block) for block in limits]
         sentences.append(sentence + (f" ({', '.join(extra)})" if extra else '') + '.')
     return ' '.join(sentences)
 
@@ -598,21 +611,27 @@ def _procedure_text(e):
     ifs = e.get('if', [])
     limit = next(
         (
-            {'once_per_turn': 'Once per turn', 'once_per_duel': 'Once per duel'}[b['k']]
-            for b in ifs
-            if b['k'] in ('once_per_turn', 'once_per_duel')
+            {'once_per_turn': 'Once per turn', 'once_per_duel': 'Once per duel'}[block['k']]
+            for block in ifs
+            if block['k'] in ('once_per_turn', 'once_per_duel')
         ),
         None,
     )
-    conds = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in ifs if b['k'] not in LIMITS and b['k'] not in COSTS]
-    costs = [_fill(CATALOGUE['if'][b['k']]['text'], b) for b in ifs if b['k'] in COSTS]
+    conds = [
+        _fill(CATALOGUE['if'][block['k']]['text'], block)
+        for block in ifs
+        if block['k'] not in LIMITS and block['k'] not in COSTS
+    ]
+    costs = [_fill(CATALOGUE['if'][block['k']]['text'], block) for block in ifs if block['k'] in COSTS]
     summon = _fill(CATALOGUE['when'][e['when']['k']]['text'], e['when'])[len('You can ') :]
-    head = ', '.join(x for x in (limit, ('if ' if limit else 'If ') + ' and '.join(conds) if conds else None) if x)
+    head = ', '.join(
+        part for part in (limit, ('if ' if limit else 'If ') + ' and '.join(conds) if conds else None) if part
+    )
     body = 'You can ' + (' and '.join(costs) + '; ' + summon if costs else summon)
     out = (head + ': ' if head else '') + body + '.'
-    for b in e.get('do', []):
-        act = _fill(CATALOGUE['do'][b['k']]['text'], b)
-        out += ' ' + (act[0].upper() + act[1:] if b['k'] in IT_ACTIONS else 'Then, ' + act) + '.'
+    for block in e.get('do', []):
+        act = _fill(CATALOGUE['do'][block['k']]['text'], block)
+        out += ' ' + (act[0].upper() + act[1:] if block['k'] in IT_ACTIONS else 'Then, ' + act) + '.'
     return out
 
 
@@ -707,8 +726,8 @@ def _action(block, me, op):
     if k == 'opponent_draw':
         return f'Duel.Draw({op},{n},REASON_EFFECT)'
     if k in ('discard_random', 'opponent_discard_random'):
-        who = me if k == 'discard_random' else op
-        return _random('LOCATION_HAND', who, 'true', 'Duel.SendtoGrave(sel,REASON_EFFECT+REASON_DISCARD)')
+        player = me if k == 'discard_random' else op
+        return _random('LOCATION_HAND', player, 'true', 'Duel.SendtoGrave(sel,REASON_EFFECT+REASON_DISCARD)')
     if k in ('search_deck', 'search_spell', 'search_trap', 'recover_gy'):
         where = 'LOCATION_GRAVE' if k == 'recover_gy' else 'LOCATION_DECK'
         kind = {'search_spell': 'c:IsType(TYPE_SPELL)', 'search_trap': 'c:IsType(TYPE_TRAP)'}.get(
@@ -837,9 +856,9 @@ def _action(block, me, op):
 
 def _event_lines(when, me, op):
     # For a "when" block: (EDOPro event codes to listen to, Lua condition on that event). eg/ep/re/rp are the usual
-    # EDOPro event arguments (cards, player, effect, effect's player); p is the player whose cards count.
+    # EDOPro event arguments (cards, player, effect, effect's player); `player` is the one whose cards count.
     k, side = when['k'], when.get('side', 'you')
-    p = me if side == 'you' else op
+    player = me if side == 'you' else op
     whose = {'you': f'Duel.GetTurnPlayer()=={me}', 'opponent': f'Duel.GetTurnPlayer()=={op}', 'each': 'true'}[
         when.get('whose', 'you')
     ]
@@ -858,31 +877,31 @@ def _event_lines(when, me, op):
         flt = _monster_filter(when.get('monster'))
         return (
             ['EVENT_SUMMON_SUCCESS', 'EVENT_SPSUMMON_SUCCESS', 'EVENT_FLIP_SUMMON_SUCCESS'],
-            f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsFaceup() and {flt} end,1,nil)',
+            f'eg:IsExists(function(c) return c:IsControler({player}) and c:IsFaceup() and {flt} end,1,nil)',
         )
     if k == 'normal_summon':
         flt = _monster_filter(when.get('monster'))
         return [
             'EVENT_SUMMON_SUCCESS'
-        ], f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsFaceup() and {flt} end,1,nil)'
+        ], f'eg:IsExists(function(c) return c:IsControler({player}) and c:IsFaceup() and {flt} end,1,nil)'
     if k == 'tribute_summon':
         return [
             'EVENT_SUMMON_SUCCESS'
-        ], f'eg:IsExists(function(c) return c:IsControler({p}) and c:IsSummonType(SUMMON_TYPE_TRIBUTE) end,1,nil)'
+        ], f'eg:IsExists(function(c) return c:IsControler({player}) and c:IsSummonType(SUMMON_TYPE_TRIBUTE) end,1,nil)'
     if k == 'flipped':
-        return ['EVENT_FLIP'], f'eg:IsExists(function(c) return c:IsControler({p}) end,1,nil)'
+        return ['EVENT_FLIP'], f'eg:IsExists(function(c) return c:IsControler({player}) end,1,nil)'
     if k == 'attack_declared':
-        return ['EVENT_ATTACK_ANNOUNCE'], f'Duel.GetAttacker():IsControler({p})'
+        return ['EVENT_ATTACK_ANNOUNCE'], f'Duel.GetAttacker():IsControler({player})'
     if k == 'battle_damage':
         return ['EVENT_BATTLE_DAMAGE'], f'ep=={op if side == "you" else me}'
     if k == 'battle_destroyed':
-        return ['EVENT_BATTLE_DESTROYED'], f'eg:IsExists(function(c) return c:IsPreviousControler({p}) end,1,nil)'
+        return ['EVENT_BATTLE_DESTROYED'], f'eg:IsExists(function(c) return c:IsPreviousControler({player}) end,1,nil)'
     if k == 'destroyed':
-        return ['EVENT_DESTROYED'], f'eg:IsExists(function(c) return c:IsPreviousControler({p}) end,1,nil)'
+        return ['EVENT_DESTROYED'], f'eg:IsExists(function(c) return c:IsPreviousControler({player}) end,1,nil)'
     if k == 'sent_to_gy':
-        return ['EVENT_TO_GRAVE'], f'eg:IsExists(function(c) return c:IsControler({p}) end,1,nil)'
+        return ['EVENT_TO_GRAVE'], f'eg:IsExists(function(c) return c:IsControler({player}) end,1,nil)'
     if k == 'drawn':
-        return ['EVENT_DRAW'], f'ep=={p}'
+        return ['EVENT_DRAW'], f'ep=={player}'
     if k == 'damage_taken':
         return ['EVENT_DAMAGE'], f'ep=={me}'
     if k == 'opponent_damaged':
@@ -890,22 +909,24 @@ def _event_lines(when, me, op):
     if k == 'lp_gained':
         return ['EVENT_RECOVER'], f'ep=={me}'
     if k == 'spell_activated':
-        return ['EVENT_CHAIN_SOLVED'], f're and re:IsActiveType(TYPE_SPELL) and rp=={p}'
+        return ['EVENT_CHAIN_SOLVED'], f're and re:IsActiveType(TYPE_SPELL) and rp=={player}'
     if k == 'trap_activated':
-        return ['EVENT_CHAIN_SOLVED'], f're and re:IsActiveType(TYPE_TRAP) and rp=={p}'
+        return ['EVENT_CHAIN_SOLVED'], f're and re:IsActiveType(TYPE_TRAP) and rp=={player}'
     if k == 'monster_effect':
-        return ['EVENT_CHAIN_SOLVED'], f're and re:IsActiveType(TYPE_MONSTER) and rp=={p}'
+        return ['EVENT_CHAIN_SOLVED'], f're and re:IsActiveType(TYPE_MONSTER) and rp=={player}'
     if k in ('special_summon', 'fusion_summon', 'ritual_summon'):
         kind = {
             'special_summon': _monster_filter(when.get('monster')),
             'fusion_summon': 'c:IsSummonType(SUMMON_TYPE_FUSION)',
             'ritual_summon': 'c:IsSummonType(SUMMON_TYPE_RITUAL)',
         }[k]
-        return ['EVENT_SPSUMMON_SUCCESS'], f'eg:IsExists(function(c) return c:IsControler({p}) and {kind} end,1,nil)'
+        return [
+            'EVENT_SPSUMMON_SUCCESS'
+        ], f'eg:IsExists(function(c) return c:IsControler({player}) and {kind} end,1,nil)'
     if k == 'card_set':
-        return ['EVENT_MSET', 'EVENT_SSET'], f'eg:IsExists(function(c) return c:IsControler({p}) end,1,nil)'
+        return ['EVENT_MSET', 'EVENT_SSET'], f'eg:IsExists(function(c) return c:IsControler({player}) end,1,nil)'
     if k == 'banished':
-        return ['EVENT_REMOVE'], f'eg:IsExists(function(c) return c:IsPreviousControler({p}) end,1,nil)'
+        return ['EVENT_REMOVE'], f'eg:IsExists(function(c) return c:IsPreviousControler({player}) end,1,nil)'
     raise ValueError(f'unknown trigger {k}')
 
 
@@ -915,59 +936,61 @@ def check(effects):
     effects = normalize(effects)
     if not isinstance(effects, list) or not effects:
         raise ValueError('"blocks" needs at least one effect')
-    for e in effects:
-        if not isinstance(e, dict):
+    for effect in effects:
+        if not isinstance(effect, dict):
             raise ValueError('each effect is {"when", "if", "do"}')
-        _check(e.get('when') or {}, 'when')
-        for b in e.get('if', []):
-            _check(b, 'if')
-        if not e.get('do') and e['when'].get('k') not in PROCEDURES:
+        _check(effect.get('when') or {}, 'when')
+        for block in effect.get('if', []):
+            _check(block, 'if')
+        if not effect.get('do') and effect['when'].get('k') not in PROCEDURES:
             raise ValueError('each effect needs at least one action in "do"')
-        for b in e.get('do', []):
-            _check(b, 'do')
-        k, acts = e['when']['k'], {b['k'] for b in e['do']}
-        ifs = {b['k'] for b in e.get('if', [])}
-        if ifs & COSTS and k not in PROCEDURES:
+        for block in effect.get('do', []):
+            _check(block, 'do')
+        k, action_keys = effect['when']['k'], {block['k'] for block in effect['do']}
+        if_keys = {block['k'] for block in effect.get('if', [])}
+        if if_keys & COSTS and k not in PROCEDURES:
             raise ValueError('costs ("send ... to the GY", "pay ... LP"...) only go with "You can Special Summon"')
-        if 'redirect_attack' in acts and not (k == 'attack_declared' and e['when'].get('side') == 'opponent'):
+        if 'redirect_attack' in action_keys and not (
+            k == 'attack_declared' and effect['when'].get('side') == 'opponent'
+        ):
             raise ValueError(
                 '"change the attack target" needs the moment "When your opponent\'s monster declares an attack"'
             )
-        if acts & IT_ACTIONS and k not in SUMMON_WHENS:
+        if action_keys & IT_ACTIONS and k not in SUMMON_WHENS:
             raise ValueError(
                 '"it" blocks need a moment with a summoned monster ("You can Special Summon", "When ... is Summoned")'
             )
         if k in PROCEDURES:
-            if 'chance' in ifs:
+            if 'chance' in if_keys:
                 raise ValueError(
                     '"You can Special Summon" cannot be random: give it "once per turn" or "once per duel"'
                 )
-            bad = acts & (CONTINUOUS_ONLY | CAMPAIGN_ACTIONS | set(PASSIVE_ACTIONS) | STAT_ACTIONS)
-            if bad:
-                raise ValueError(f'"{sorted(bad)[0]}" does not work after "You can Special Summon"')
+            wrong_moment = action_keys & (CONTINUOUS_ONLY | CAMPAIGN_ACTIONS | set(PASSIVE_ACTIONS) | STAT_ACTIONS)
+            if wrong_moment:
+                raise ValueError(f'"{sorted(wrong_moment)[0]}" does not work after "You can Special Summon"')
             continue
         if k == 'always':
-            if acts - ALWAYS_ACTIONS:
+            if action_keys - ALWAYS_ACTIONS:
                 raise ValueError(
                     '"While you own this relic" only takes ATK and DEF changes, piercing, battle damage and shop blocks'
                 )
-            if acts & set(PASSIVE_ACTIONS) and e.get('if'):
+            if action_keys & set(PASSIVE_ACTIONS) and effect.get('if'):
                 raise ValueError(
                     'shop and after-victory blocks ("shop prices are lower"...) always apply: they take no condition'
                 )
-            if any(b['k'] in LIMITS for b in e.get('if', [])):
+            if any(block['k'] in LIMITS for block in effect.get('if', [])):
                 raise ValueError('"While you own this relic" cannot be once per turn, once per duel or random')
         elif k in CAMPAIGN_WHENS:
-            if acts - CAMPAIGN_ACTIONS:
+            if action_keys - CAMPAIGN_ACTIONS:
                 raise ValueError(
                     'effects outside duels (after a duel, in the shop) only take coins, LP and shop reroll blocks'
                 )
-            if any(b['k'] != 'chance' for b in e.get('if', [])):
+            if any(block['k'] != 'chance' for block in effect.get('if', [])):
                 raise ValueError('effects outside duels (after a duel, in the shop) only take a chance condition')
         else:
-            bad = acts & (CONTINUOUS_ONLY | CAMPAIGN_ACTIONS | set(PASSIVE_ACTIONS))
-            if bad:
-                raise ValueError(f'"{sorted(bad)[0]}" does not work at that moment')
+            wrong_moment = action_keys & (CONTINUOUS_ONLY | CAMPAIGN_ACTIONS | set(PASSIVE_ACTIONS))
+            if wrong_moment:
+                raise ValueError(f'"{sorted(wrong_moment)[0]}" does not work at that moment')
 
 
 def _always(b, conds, me, op):
@@ -977,9 +1000,9 @@ def _always(b, conds, me, op):
     flt = _monster_filter(b.get('monster'))
     if k in STATS:
         code, sign, whose, filtered = STATS[k]
-        rng = 'LOCATION_MZONE,0' if whose == 'me' else '0,LOCATION_MZONE'
+        target_range = 'LOCATION_MZONE,0' if whose == 'me' else '0,LOCATION_MZONE'
         return (
-            f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode({code}) e:SetTargetRange({rng}) '
+            f'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode({code}) e:SetTargetRange({target_range}) '
             f"e:SetTarget(function(e,c) return {flt if filtered else 'true'} end) {cond}"
             f'e:SetValue({sign * b["n"]}) Duel.RegisterEffect(e,{me}) end'
         )
@@ -1035,26 +1058,30 @@ def lua(effects, owner=0):
     effects = normalize(effects)
     me, op = owner, 1 - owner
     out = []
-    for e in effects:
-        if e['when']['k'] in CAMPAIGN_WHENS:
+    for effect in effects:
+        if effect['when']['k'] in CAMPAIGN_WHENS:
             continue
-        conds = [c for c in (_condition(b, me, op) for b in e.get('if', [])) if c]
-        chance = next((b['n'] for b in e.get('if', []) if b['k'] == 'chance'), None)
-        if e['when']['k'] == 'always':
-            out.extend(_always(b, conds, me, op) for b in e['do'] if b['k'] not in PASSIVE_ACTIONS)
+        conditions = [
+            condition for condition in (_condition(block, me, op) for block in effect.get('if', [])) if condition
+        ]
+        chance = next((block['n'] for block in effect.get('if', []) if block['k'] == 'chance'), None)
+        if effect['when']['k'] == 'always':
+            out.extend(
+                _always(block, conditions, me, op) for block in effect['do'] if block['k'] not in PASSIVE_ACTIONS
+            )
             continue
-        if e['when']['k'] in PROCEDURES:
-            out.append(_procedure(e, me, op))
+        if effect['when']['k'] in PROCEDURES:
+            out.append(_procedure(effect, me, op))
             continue
-        events, trigger = _event_lines(e['when'], me, op)
-        cond = ' and '.join([trigger] + conds)
-        acts = ' '.join(_action(b, me, op) for b in e['do'])
-        if any(b['k'] in IT_ACTIONS for b in e['do']):
-            p = me if e['when'].get('side', 'you') == 'you' else op
-            flt = _monster_filter(e['when'].get('monster'))
-            acts = (
-                f'local it=eg:Filter(function(c) return c:IsControler({p}) and c:IsFaceup() and c:IsLocation(LOCATION_MZONE) and {flt} end,nil) '
-                f'local it_reset=RESET_EVENT|RESETS_STANDARD {acts}'
+        events, trigger = _event_lines(effect['when'], me, op)
+        cond = ' and '.join([trigger] + conditions)
+        actions = ' '.join(_action(block, me, op) for block in effect['do'])
+        if any(block['k'] in IT_ACTIONS for block in effect['do']):
+            player = me if effect['when'].get('side', 'you') == 'you' else op
+            flt = _monster_filter(effect['when'].get('monster'))
+            actions = (
+                f'local it=eg:Filter(function(c) return c:IsControler({player}) and c:IsFaceup() and c:IsLocation(LOCATION_MZONE) and {flt} end,nil) '
+                f'local it_reset=RESET_EVENT|RESETS_STANDARD {actions}'
             )
         roll = f'if Duel.GetRandomNumber(1,100)>{chance} then return end ' if chance else ''
         # At most USES_PER_TURN times a turn: "When you draw: draw 1" or "When a card is sent to the GY: mill 1" would
@@ -1065,7 +1092,7 @@ def lua(effects, owner=0):
             f'local used,started,last_turn,uses,use_turn,busy=false,false,-1,0,-1,false '
             f'local function cond(e,tp,eg,ep,ev,re,r,rp) if busy or (use_turn==Duel.GetTurnCount() and uses>={USES_PER_TURN}) then return false end return {cond} end '
             f'local function op(e,tp,eg,ep,ev,re,r,rp) started=true used=true last_turn=Duel.GetTurnCount() '
-            f'if use_turn~=last_turn then use_turn,uses=last_turn,0 end uses=uses+1 {roll}busy=true {acts} busy=false end '
+            f'if use_turn~=last_turn then use_turn,uses=last_turn,0 end uses=uses+1 {roll}busy=true {actions} busy=false end '
         )
         regs = ' '.join(
             f'local e{i}=Effect.GlobalEffect() e{i}:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) '
@@ -1114,40 +1141,43 @@ def _procedure(e, me, op):
     """A summon procedure (EFFECT_SPSUMMON_PROC) on each copy of the card, as approved_relic_effects.summon_proc does
     for Blue-Eyes Radiance: offered from the hand or Deck like any Special Summon, its costs chosen in the target and paid
     in the operation. With no free Monster Zone, a cost that can take a monster from the field takes one there first."""
-    w, ifs = e['when'], e.get('if', [])
-    code, where = card_code(w['card']), FROM[w.get('from', 'hand')][1]
-    ignoring = w['k'] == 'summon_procedure_ignoring'
+    when, ifs = e['when'], e.get('if', [])
+    code, where = card_code(when['card']), FROM[when.get('from', 'hand')][1]
+    ignoring = when['k'] == 'summon_procedure_ignoring'
     conds = [c for c in (_condition(b, me, op) for b in ifs if b['k'] not in COSTS) if c]
     costs = [_cost(b) for b in ifs if b['k'] in COSTS and b['k'] != 'cost_lp']
-    lp = sum(b['n'] for b in ifs if b['k'] == 'cost_lp')
-    lines = [f'local function f{i}(x,c) return x~=c and {flt} end' for i, (flt, *_) in enumerate(costs)]
+    lp_cost = sum(b['n'] for b in ifs if b['k'] == 'cost_lp')
+    lines = [f'local function f{i}(x,c) return x~=c and {cost_filter} end' for i, (cost_filter, *_) in enumerate(costs)]
     enough = ' and '.join(
-        [f'D.IsExistingMatchingCard(f{i},tp,{loc},0,{n},nil,c)' for i, (_, loc, _, _, n) in enumerate(costs)]
-        + ([f'D.CheckLPCost(tp,{lp})'] if lp else [])
+        [
+            f'D.IsExistingMatchingCard(f{i},tp,{location},0,{count},nil,c)'
+            for i, (_, location, _, _, count) in enumerate(costs)
+        ]
+        + ([f'D.CheckLPCost(tp,{lp_cost})'] if lp_cost else [])
         + ['true']
     )
     # A free Monster Zone, or a cost that can free one (a monster of ours on the field it takes).
     frees = (
         ' or '.join(
             f'D.IsExistingMatchingCard(function(x) return f{i}(x,c) and x:IsLocation(LOCATION_MZONE) end,tp,LOCATION_MZONE,0,1,nil)'
-            for i, (_, loc, *_x) in enumerate(costs)
-            if 'MZONE' in loc
+            for i, (_, location, *_x) in enumerate(costs)
+            if 'MZONE' in location
         )
         or 'false'
     )
     pick = []
-    for i, (_, loc, _, hint, n) in enumerate(costs):
-        field = 'MZONE' in loc
+    for i, (_, location, _, hint, count) in enumerate(costs):
+        field = 'MZONE' in location
         pick.append(
-            f'do local g=D.GetMatchingGroup(function(x) return f{i}(x,c) and not taken:IsContains(x) end,tp,{loc},0,nil) local s=Group.CreateGroup() '
+            f'do local g=D.GetMatchingGroup(function(x) return f{i}(x,c) and not taken:IsContains(x) end,tp,{location},0,nil) local s=Group.CreateGroup() '
             + (
                 f'if zone<=0 then local f=g:Filter(Card.IsLocation,nil,LOCATION_MZONE) if #f>0 then D.Hint(HINT_SELECTMSG,tp,{hint}) local one=f:Select(tp,1,1,true,nil) '
                 f'if not one or #one==0 then return false end s:Merge(one) zone=1 end end '
                 if field
                 else ''
             )
-            + f'if #s<{n} then D.Hint(HINT_SELECTMSG,tp,{hint}) local rest=g:Filter(function(x) return not s:IsContains(x) end,nil):Select(tp,{n}-#s,{n}-#s,true,nil) '
-            f'if not rest or #rest==0 then return false end s:Merge(rest) end if #s~={n} then return false end '
+            + f'if #s<{count} then D.Hint(HINT_SELECTMSG,tp,{hint}) local rest=g:Filter(function(x) return not s:IsContains(x) end,nil):Select(tp,{count}-#s,{count}-#s,true,nil) '
+            f'if not rest or #rest==0 then return false end s:Merge(rest) end if #s~={count} then return false end '
             f's:KeepAlive() parts[{i + 1}]=s taken:Merge(s) end'
         )
     pay = ' '.join(
@@ -1168,7 +1198,7 @@ def _procedure(e, me, op):
         f'e:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk,c) parts={{}} local taken=Group.CreateGroup() local zone=D.GetLocationCount(tp,LOCATION_MZONE) '
         f'{" ".join(pick)} taken:KeepAlive() e:SetLabelObject(taken) return true end) '
         f'e:SetOperation(function(e,tp,eg,ep,ev,re,r,rp,c) local taken=e:GetLabelObject() if taken then taken:DeleteGroup() e:SetLabelObject(nil) end '
-        f'used=true last_turn=Duel.GetTurnCount() --[[relic-hint]] {f"Duel.PayLPCost(tp,{lp}) " if lp else ""}{pay} parts={{}} '
+        f'used=true last_turn=Duel.GetTurnCount() --[[relic-hint]] {f"Duel.PayLPCost(tp,{lp_cost}) " if lp_cost else ""}{pay} parts={{}} '
         f'local it=Group.FromCards(c) local it_reset=RESET_EVENT|(RESETS_STANDARD&~RESET_TOFIELD) {after} end) '
         f'c:RegisterEffect(e) end end end give() '
         f'local again=Effect.GlobalEffect() again:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) again:SetCode(EVENT_PHASE_START|PHASE_DRAW) '
@@ -1179,37 +1209,37 @@ def _procedure(e, me, op):
 def passives(effects):
     """{effect kind: amount} of a relic's run-wide shop blocks (campaign_expansion.amount adds them)."""
     out = {}
-    for e in normalize(effects or []):
-        if e['when']['k'] == 'always':
-            for b in e.get('do', []):
-                if b['k'] in PASSIVE_ACTIONS:
-                    out[PASSIVE_ACTIONS[b['k']]] = out.get(PASSIVE_ACTIONS[b['k']], 0) + int(b['n'])
+    for effect in normalize(effects or []):
+        if effect['when']['k'] == 'always':
+            for block in effect.get('do', []):
+                if block['k'] in PASSIVE_ACTIONS:
+                    out[PASSIVE_ACTIONS[block['k']]] = out.get(PASSIVE_ACTIONS[block['k']], 0) + int(block['n'])
     return out
 
 
 def campaign_effects(effects, when):
     """The effects at a moment outside duels (CAMPAIGN_WHENS), for mod_hooks.py."""
-    return [e for e in normalize(effects or []) if e['when']['k'] == when]
+    return [effect for effect in normalize(effects or []) if effect['when']['k'] == when]
 
 
 def apply_campaign(effects, when, run, rng):
     """Coins and healing of a relic's effects outside duels (mod_hooks.relic_moment)."""
-    for e in campaign_effects(effects, when):
-        chance = next((b['n'] for b in e.get('if', []) if b['k'] == 'chance'), None)
+    for effect in campaign_effects(effects, when):
+        chance = next((block['n'] for block in effect.get('if', []) if block['k'] == 'chance'), None)
         if chance is not None and rng.random() * 100 >= chance:
             continue
-        for b in e['do']:
-            if b['k'] == 'gain_coins':
-                run['gold'] = int(run.get('gold', 0)) + b['n']
-            elif b['k'] == 'lose_coins':
-                run['gold'] = max(0, int(run.get('gold', 0)) - b['n'])
-            elif b['k'] == 'heal_run':
-                run['lp'] = int(run.get('lp', 0)) + b['n']
-            elif b['k'] == 'gain_coins_percent':
-                run['gold'] = int(run.get('gold', 0)) + int(run.get('gold', 0)) * b['n'] // 100
-            elif b['k'] == 'lose_lp_run':
-                run['lp'] = max(1, int(run.get('lp', 0)) - b['n'])
-            elif b['k'] == 'reset_reroll':
+        for block in effect['do']:
+            if block['k'] == 'gain_coins':
+                run['gold'] = int(run.get('gold', 0)) + block['n']
+            elif block['k'] == 'lose_coins':
+                run['gold'] = max(0, int(run.get('gold', 0)) - block['n'])
+            elif block['k'] == 'heal_run':
+                run['lp'] = int(run.get('lp', 0)) + block['n']
+            elif block['k'] == 'gain_coins_percent':
+                run['gold'] = int(run.get('gold', 0)) + int(run.get('gold', 0)) * block['n'] // 100
+            elif block['k'] == 'lose_lp_run':
+                run['lp'] = max(1, int(run.get('lp', 0)) - block['n'])
+            elif block['k'] == 'reset_reroll':
                 run['shop_rerolls'] = 0
 
 
@@ -1223,7 +1253,7 @@ def catalogue():
         return out
 
     return {
-        part: [dict(key=k, text=v['text'], params=params(v)) for k, v in blocks.items()]
+        part: [dict(key=block_key, text=block['text'], params=params(block)) for block_key, block in blocks.items()]
         for part, blocks in CATALOGUE.items()
     } | dict(
         races=sorted(RACE_CONST),

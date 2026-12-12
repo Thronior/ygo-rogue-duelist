@@ -11,6 +11,9 @@ import hashlib, json, os, shutil, uuid
 from pathlib import Path
 
 ROOT = Path(__file__).parent / 'saves'
+MAX_SAVE_BYTES = 8_000_000  # a save file (or a profile to import) larger than 8 MB is refused
+RANDOMIZED_IDS_START = 191_000_000  # randomized cards (random_cards.py) have ids from here up to MOD_CARD_IDS_START
+MOD_CARD_IDS_START = 201_000_000  # mod cards' ids start here
 
 
 def encoded(value):
@@ -40,21 +43,21 @@ def read(path, default=None, validate=None):
     path = Path(path)
     for candidate in (path, path.with_suffix('.bak')):
         try:
-            if candidate.stat().st_size > 8_000_000:
+            if candidate.stat().st_size > MAX_SAVE_BYTES:
                 continue
             text = candidate.read_text(encoding='utf-8-sig')
-            obj = json.loads(text)
-            if 'payload' in obj:
+            saved = json.loads(text)
+            if 'payload' in saved:
                 if _checked.get(str(candidate)) != text:
-                    if obj.get('schema') != 1 or hashlib.sha256(encoded(obj['payload'])).hexdigest() != obj.get(
+                    if saved.get('schema') != 1 or hashlib.sha256(encoded(saved['payload'])).hexdigest() != saved.get(
                         'sha256'
                     ):
                         continue
                     _checked[str(candidate)] = text
-                obj = obj['payload']
-            if validate and not validate(obj):
+                saved = saved['payload']
+            if validate and not validate(saved):
                 continue
-            return obj
+            return saved
         except (OSError, ValueError, TypeError, KeyError):
             pass
     return default
@@ -67,15 +70,15 @@ def write(path, value):
     if path.parent == ROOT and path.name in ('run.json', 'run-2.json', 'run-3.json', 'collector.json'):
         register_collection(value)  # owned cards join the collection whenever a run is saved
     body = _envelope(encoded(value))
-    tmp = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
+    temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
     try:
-        with tmp.open('wb') as f:
-            f.write(body)
-            f.flush()
-            os.fsync(f.fileno())
-        last = _written.get(str(path))
-        if last is not None and path.exists() and path.read_bytes() == last:
-            previous = last
+        with temporary.open('wb') as file:
+            file.write(body)
+            file.flush()
+            os.fsync(file.fileno())
+        last_written = _written.get(str(path))
+        if last_written is not None and path.exists() and path.read_bytes() == last_written:
+            previous = last_written
         else:
             previous = read(path) if path.exists() else None
             if previous is not None:
@@ -83,22 +86,22 @@ def write(path, value):
         if previous is not None:
             # Back up validated data, never replace a good backup with corrupt bytes.
             backup = path.with_suffix('.bak')
-            bt = backup.with_suffix('.tmp')
-            bt.write_bytes(previous)
-            os.replace(bt, backup)
+            backup_temporary = backup.with_suffix('.tmp')
+            backup_temporary.write_bytes(previous)
+            os.replace(backup_temporary, backup)
             _written[str(backup)] = previous
-        os.replace(tmp, path)
+        os.replace(temporary, path)
         _written[str(path)] = body
     finally:
-        tmp.unlink(missing_ok=True)
+        temporary.unlink(missing_ok=True)
 
 
 def profile():
     """The player's profile with defaults filled in; mod duelists and the Dueling Engine unlock are applied on top."""
-    p = read(ROOT / 'profile.json', {})
-    if not isinstance(p, dict):
-        p = {}
-    for k, v in {
+    player_profile = read(ROOT / 'profile.json', {})
+    if not isinstance(player_profile, dict):
+        player_profile = {}
+    for key, default in {
         'unlocked': [0, 1],
         'wins': 0,
         'runs': 0,
@@ -109,30 +112,34 @@ def profile():
         'max_artifacts': 0,
         'decks_bought': 0,
     }.items():
-        p.setdefault(k, v)
+        player_profile.setdefault(key, default)
     import challenge_levels
 
-    challenge_levels.sync_engine_unlock(p)
+    challenge_levels.sync_engine_unlock(player_profile)
     # Characters a mod adds unlocked from the start (mod_hooks.py), like the Dueling Engine above.
     import mod_hooks
 
-    mod_hooks.profile_loaded(p)
-    if 'achievement_notices' in p:
-        p['achievement_notices'] = [
-            n for n in p['achievement_notices'] if not str(n.get('id', '')).startswith(('card:', 'pack:'))
+    mod_hooks.profile_loaded(player_profile)
+    if 'achievement_notices' in player_profile:
+        player_profile['achievement_notices'] = [
+            notice
+            for notice in player_profile['achievement_notices']
+            if not str(notice.get('id', '')).startswith(('card:', 'pack:'))
         ]
-    return p
+    return player_profile
 
 
 def record_run_start(run):
     """Counts a new run once in profile['runs']; the same run (started_at and duelist) is never counted twice."""
-    p = profile()
-    ident = str(run.get('started_at')) + ':' + str(run.get('character'))
-    if p.get('last_counted_run') != ident:
-        history = p.get('run_history', [])
-        p['runs'] = max(int(p.get('runs', 0)), len(history), int(p.get('wins', 0))) + 1
-        p['last_counted_run'] = ident
-        write(ROOT / 'profile.json', p)
+    player_profile = profile()
+    run_key = str(run.get('started_at')) + ':' + str(run.get('character'))
+    if player_profile.get('last_counted_run') != run_key:
+        history = player_profile.get('run_history', [])
+        player_profile['runs'] = (
+            max(int(player_profile.get('runs', 0)), len(history), int(player_profile.get('wins', 0))) + 1
+        )
+        player_profile['last_counted_run'] = run_key
+        write(ROOT / 'profile.json', player_profile)
 
 
 # Character settings (itch.io request, user 2026-11-18): per character, saved card marks ({card id: 1 or -1}) that every
@@ -162,9 +169,9 @@ def character_settings(raw):
         # Favourite packs per character (magna98, user 2026-11-21).
         packs = list(
             dict.fromkeys(
-                k
-                for k in (row.get('packs') if isinstance(row.get('packs'), list) else [])
-                if isinstance(k, str) and 0 < len(k) <= 64
+                pack
+                for pack in (row.get('packs') if isinstance(row.get('packs'), list) else [])
+                if isinstance(pack, str) and 0 < len(pack) <= 64
             )
         )[:300]
         if packs:
@@ -188,8 +195,8 @@ def hotkeys_setting(raw):
         if not isinstance(action, str) or not re.fullmatch(r'[a-z0-9.-]{1,32}', action) or not isinstance(keys, list):
             continue
         row = [
-            k if isinstance(k, str) and (k == '' or re.fullmatch(r'[^\s\x00-\x1f\x7f]{1,24}', k)) else ''
-            for k in keys[:2]
+            key if isinstance(key, str) and (key == '' or re.fullmatch(r'[^\s\x00-\x1f\x7f]{1,24}', key)) else ''
+            for key in keys[:2]
         ]
         out[action] = row + [''] * (2 - len(row))
     return out
@@ -219,7 +226,11 @@ def _screen_music(value):
         ids = value.get(key)
         if isinstance(ids, list):
             ids = [
-                t for t in ids if isinstance(t, str) and 0 < len(t) <= 40 and all(c.isalnum() or c == '-' for c in t)
+                track
+                for track in ids
+                if isinstance(track, str)
+                and 0 < len(track) <= 40
+                and all(char.isalnum() or char == '-' for char in track)
             ]
             if ids:
                 out[key] = list(dict.fromkeys(ids))[:60]
@@ -228,88 +239,94 @@ def _screen_music(value):
 
 def settings():
     """The player's settings with every value checked and bounded; bad or missing values fall back to the defaults."""
-    p = read(ROOT / 'settings.json', {})
-    if not isinstance(p, dict):
-        p = {}
+    saved = read(ROOT / 'settings.json', {})
+    if not isinstance(saved, dict):
+        saved = {}
 
     def volume(key, default):
         try:
-            return max(0, min(100, int(p.get(key, default))))
+            return max(0, min(100, int(saved.get(key, default))))
         except (ValueError, TypeError):
             return default
 
     def bounded(key, default, minimum, maximum):
         try:
-            return max(minimum, min(maximum, int(p.get(key, default))))
+            return max(minimum, min(maximum, int(saved.get(key, default))))
         except (ValueError, TypeError):
             return default
 
-    resolution = p.get('resolution', '1280x880')
+    resolution = saved.get('resolution', '1280x880')
     if resolution not in ['1024x768', '1280x720', '1280x880', '1600x900', '1920x1080']:
         resolution = '1280x880'
-    compatibility = p.get('compatibilityMode')
+    compatibility = saved.get('compatibilityMode')
     return dict(
-        pauseWhenHidden=bool(p.get('pauseWhenHidden', True)),
-        holdToRead=bool(p.get('holdToRead', True)),
-        performanceMode=bool(p.get('performanceMode', False)),
-        fasterAnimations=bool(p.get('fasterAnimations', False)),
-        skipPackAnimations=bool(p.get('skipPackAnimations', False)),
-        autoPickSingle=bool(p.get('autoPickSingle', True)),
-        spinEffects=bool(p.get('spinEffects', True)),
-        orientation=p.get('orientation') if p.get('orientation') in ('portrait', 'landscape') else 'auto',
-        autoPlacement=bool(p.get('autoPlacement', False)) if p.get('autoPlacementSet') else True,
-        autoPlacementSet=bool(p.get('autoPlacementSet', False)),
-        explainActions=bool(p.get('explainActions', True)),
-        deckStacks=p.get('deckStacks') if isinstance(p.get('deckStacks'), bool) else None,
-        reduceMotion=bool(p.get('reduceMotion', False)),
-        japaneseNames=bool(p.get('japaneseNames', False)),
+        pauseWhenHidden=bool(saved.get('pauseWhenHidden', True)),
+        holdToRead=bool(saved.get('holdToRead', True)),
+        performanceMode=bool(saved.get('performanceMode', False)),
+        fasterAnimations=bool(saved.get('fasterAnimations', False)),
+        skipPackAnimations=bool(saved.get('skipPackAnimations', False)),
+        autoPickSingle=bool(saved.get('autoPickSingle', True)),
+        spinEffects=bool(saved.get('spinEffects', True)),
+        orientation=saved.get('orientation') if saved.get('orientation') in ('portrait', 'landscape') else 'auto',
+        autoPlacement=bool(saved.get('autoPlacement', False)) if saved.get('autoPlacementSet') else True,
+        autoPlacementSet=bool(saved.get('autoPlacementSet', False)),
+        explainActions=bool(saved.get('explainActions', True)),
+        deckStacks=saved.get('deckStacks') if isinstance(saved.get('deckStacks'), bool) else None,
+        reduceMotion=bool(saved.get('reduceMotion', False)),
+        japaneseNames=bool(saved.get('japaneseNames', False)),
         duelMusic=(
-            lambda v: v if isinstance(v, str) and 0 < len(v) <= 40 and all(c.isalnum() or c == '-' for c in v) else ''
-        )(p.get('duelMusic')),
-        screenMusic=_screen_music(p.get('screenMusic')),
+            lambda v: (
+                v
+                if isinstance(v, str) and 0 < len(v) <= 40 and all(char.isalnum() or char == '-' for char in v)
+                else ''
+            )
+        )(saved.get('duelMusic')),
+        screenMusic=_screen_music(saved.get('screenMusic')),
         characterMusic=(
             lambda v: (
                 {
-                    str(k): t
-                    for k, t in list(v.items())[:200]
-                    if str(k).isdigit()
-                    and isinstance(t, str)
-                    and 0 < len(t) <= 40
-                    and all(c.isalnum() or c == '-' for c in t)
+                    str(item): track
+                    for item, track in list(v.items())[:200]
+                    if str(item).isdigit()
+                    and isinstance(track, str)
+                    and 0 < len(track) <= 40
+                    and all(char.isalnum() or char == '-' for char in track)
                 }
                 if isinstance(v, dict)
                 else {}
             )
-        )(p.get('characterMusic')),
+        )(saved.get('characterMusic')),
         opponentMusic=(
             lambda v: (
                 {
-                    str(k)[:60]: t
-                    for k, t in list(v.items())[:300]
-                    if isinstance(t, str) and 0 < len(t) <= 40 and all(c.isalnum() or c == '-' for c in t)
+                    str(item)[:60]: track
+                    for item, track in list(v.items())[:300]
+                    if isinstance(track, str)
+                    and 0 < len(track) <= 40
+                    and all(char.isalnum() or char == '-' for char in track)
                 }
                 if isinstance(v, dict)
                 else {}
             )
-        )(p.get('opponentMusic')),
-        deckTraitCounts=bool(p.get('deckTraitCounts', False)),
-        deckSplit=bool(p.get('deckSplit', False)) if p.get('deckSplitSet') else True,
-        deckSplitSet=bool(p.get('deckSplitSet', False)),
+        )(saved.get('opponentMusic')),
+        deckTraitCounts=bool(saved.get('deckTraitCounts', False)),
+        deckSplit=bool(saved.get('deckSplit', False)) if saved.get('deckSplitSet') else True,
+        deckSplitSet=bool(saved.get('deckSplitSet', False)),
         deckColumns=bounded('deckColumns', 0, 0, 20),
-        duelTheme=p.get('duelTheme')
-        if p.get('duelTheme')
+        duelTheme=saved.get('duelTheme')
+        if saved.get('duelTheme')
         in ('duel-disk', 'shadow-realm', 'clean-tournament', 'millennium-stone', 'kaiba-hologram', 'pixel-art')
-        or isinstance(p.get('duelTheme'), str)
-        and __import__('re').fullmatch(r'mod:[a-z0-9][a-z0-9_-]{1,39}:[a-z0-9][a-z0-9-]{1,39}', p.get('duelTheme'))
+        or isinstance(saved.get('duelTheme'), str)
+        and __import__('re').fullmatch(r'mod:[a-z0-9][a-z0-9_-]{1,39}:[a-z0-9][a-z0-9-]{1,39}', saved.get('duelTheme'))
         else '',
         textSize=bounded('textSize', 100, 50, 150),
         uiScale=(lambda v: v if v >= 50 else 0)(bounded('uiScale', 0, 0, 200)),
         fpsCap=bounded('fpsCap', 120, 30, 120),
-        simpleBackgrounds=bool(p.get('simpleBackgrounds', False)),
-        notchSpace=bool(p.get('notchSpace', True)),
+        simpleBackgrounds=bool(saved.get('simpleBackgrounds', False)),
+        notchSpace=bool(saved.get('notchSpace', True)),
         compatibilityMode=None if compatibility is None else bool(compatibility),
         resolution=resolution,
-        fullscreen=bool(p.get('fullscreen', False)),
+        fullscreen=bool(saved.get('fullscreen', False)),
         master=volume('master', 100),
         unmuteMaster=volume('unmuteMaster', 100),
         music=volume('music', 40),
@@ -317,21 +334,23 @@ def settings():
         voice=volume('voice', volume('sound', 30)),
         menu=volume('menu', volume('sound', 30)),
         effectsOff=[
-            k for k in (p.get('effectsOff') if isinstance(p.get('effectsOff'), list) else []) if isinstance(k, str)
+            item
+            for item in (saved.get('effectsOff') if isinstance(saved.get('effectsOff'), list) else [])
+            if isinstance(item, str)
         ][:32],
         favoritePacks=list(
             dict.fromkeys(
-                k
-                for k in (p.get('favoritePacks') if isinstance(p.get('favoritePacks'), list) else [])
-                if isinstance(k, str) and len(k) <= 64
+                item
+                for item in (saved.get('favoritePacks') if isinstance(saved.get('favoritePacks'), list) else [])
+                if isinstance(item, str) and len(item) <= 64
             )
         )[:300],
         manualResponseWindow=bounded('manualResponseWindow', 200, 0, 2000),
         cpuDelay=bounded('cpuDelay', 0, 0, 1000),
-        sleeve=sleeve_setting(p.get('sleeve')),
-        sleeveUnlockedFirst=bool(p.get('sleeveUnlockedFirst', False)),
-        characterSettings=character_settings(p.get('characterSettings')),
-        hotkeys=hotkeys_setting(p.get('hotkeys')),
+        sleeve=sleeve_setting(saved.get('sleeve')),
+        sleeveUnlockedFirst=bool(saved.get('sleeveUnlockedFirst', False)),
+        characterSettings=character_settings(saved.get('characterSettings')),
+        hotkeys=hotkeys_setting(saved.get('hotkeys')),
     )
 
 
@@ -350,14 +369,14 @@ def sleeve_setting(value):
 
 def migrate_previous_install():
     """Keep progress when the installer creates a newer versioned folder on D:."""
-    app = Path(__file__).parent
-    if not app.name.startswith('Shadow Run Playable ') or any(
-        (ROOT / n).exists() for n in ('run.json', 'profile.json', 'settings.json')
+    app_folder = Path(__file__).parent
+    if not app_folder.name.startswith('Shadow Run Playable ') or any(
+        (ROOT / file_name).exists() for file_name in ('run.json', 'profile.json', 'settings.json')
     ):
         return
     candidates = []
-    for other in app.parent.glob('Shadow Run Playable *'):
-        if other == app or not other.is_dir():
+    for other in app_folder.parent.glob('Shadow Run Playable *'):
+        if other == app_folder or not other.is_dir():
             continue
         try:
             version = tuple(map(int, (other / 'VERSION').read_text().strip().split('.')))
@@ -546,14 +565,14 @@ def archive_run(run):
     if returned_secret(run):
         return
     # history_id identifies the run across saves; each loop of a run is its own history row (key = id:loop).
-    stable = (
+    history_id = (
         run.get('history_id')
         or hashlib.sha256(
             encoded([run.get('started_at'), run.get('character'), run.get('_save_slot'), run.get('packs', [])])
         ).hexdigest()[:24]
     )
-    run['history_id'] = stable
-    key = stable + ':' + str(run.get('loop', 0))
+    run['history_id'] = history_id
+    key = history_id + ':' + str(run.get('loop', 0))
     row = {
         k: run.get(k)
         for k in (
@@ -581,28 +600,28 @@ def archive_run(run):
         deck=[
             cid
             for cid in (run['pool'][i] for i in run.get('selected', []) if 0 <= i < len(run.get('pool', [])))
-            if not 191_000_000 <= cid < 201_000_000
+            if not RANDOMIZED_IDS_START <= cid < MOD_CARD_IDS_START
         ],
         mode=run.get('history_mode', 'solo'),
         partner=run.get('history_partner'),
         # A run past the 9th duel or at stage 'complete' counts as completed, anything else as lost.
         result='complete' if run.get('round', 0) >= 9 or run.get('stage') == 'complete' else 'lost',
-        timeline=[x for x in run.get('timeline', []) if x.get('loop', 1) == run.get('loop', 0) + 1],
+        timeline=[entry for entry in run.get('timeline', []) if entry.get('loop', 1) == run.get('loop', 0) + 1],
     )
     if run.get('easy'):
         row['easy'] = True
     if run.get('mode'):
         row['run_mode'] = run['mode']  # a mod mode (mod_modes.py); "mode" here is solo / tag
-    p = profile()
-    rows = p.setdefault('run_history', [])
-    old = next((i for i, x in enumerate(rows) if x.get('id') == key), None)
-    if old is not None:
-        if rows[old] == row:
+    player_profile = profile()
+    rows = player_profile.setdefault('run_history', [])
+    old_index = next((i for i, entry in enumerate(rows) if entry.get('id') == key), None)
+    if old_index is not None:
+        if rows[old_index] == row:
             return
-        rows[old] = row
+        rows[old_index] = row
     else:
         rows.append(row)
-    write(ROOT / 'profile.json', p)
+    write(ROOT / 'profile.json', player_profile)
 
 
 def returned_secret(row):
@@ -619,12 +638,14 @@ def run_history():
         run = read(run_path(slot))
         if isinstance(run, dict) and run.get('stage') in ('complete', 'gameover'):
             archive_run(run)
-    p = profile()
-    rows = p.get('run_history', [])
+    player_profile = profile()
+    rows = player_profile.get('run_history', [])
     # Rows saved by a won secret duel before Nov 24 showed it as a completed LVL -1 run with the copied run's duels.
     if any(isinstance(row, dict) and returned_secret(row) for row in rows):
-        p['run_history'] = rows = [row for row in rows if not (isinstance(row, dict) and returned_secret(row))]
-        write(ROOT / 'profile.json', p)
+        player_profile['run_history'] = rows = [
+            row for row in rows if not (isinstance(row, dict) and returned_secret(row))
+        ]
+        write(ROOT / 'profile.json', player_profile)
     return sorted(rows, key=lambda row: row.get('finished_at') or row.get('started_at') or 0, reverse=True)
 
 
@@ -665,9 +686,9 @@ def merge_online_records(a, b):
             if mode not in ONLINE_MODES or not isinstance(row, dict):
                 continue
             mine = out.setdefault(mode, {'w': 0, 'l': 0})
-            for k in ('w', 'l'):
-                if type(row.get(k)) is int and 0 <= row[k] <= 10**9:
-                    mine[k] = max(mine[k], row[k])
+            for tally in ('w', 'l'):
+                if type(row.get(tally)) is int and 0 <= row[tally] <= 10**9:
+                    mine[tally] = max(mine[tally], row[tally])
     return out
 
 
@@ -690,9 +711,9 @@ def merge_room_profile(incoming, current=None):
     if levels:
         merged['character_levels'] = levels
     for key in ('unlocked', 'won_as', 'sleeves_earned', 'achievements', 'loadouts_unlocked'):
-        a, b = incoming.get(key), current.get(key)
-        if isinstance(a, list) and isinstance(b, list):
-            merged[key] = a + [x for x in b if x not in a]
+        incoming_list, current_list = incoming.get(key), current.get(key)
+        if isinstance(incoming_list, list) and isinstance(current_list, list):
+            merged[key] = incoming_list + [item for item in current_list if item not in incoming_list]
     for key in (
         'gallery_unlocked',
         'relicless_unlocked',
@@ -718,8 +739,10 @@ def merge_room_profile(incoming, current=None):
     rows = incoming.get('run_history')
     old = current.get('run_history')
     if isinstance(rows, list) and isinstance(old, list):
-        ids = {r.get('id') for r in rows if isinstance(r, dict) and r.get('id')}
-        merged['run_history'] = rows + [r for r in old if isinstance(r, dict) and r.get('id') and r['id'] not in ids]
+        ids = {row.get('id') for row in rows if isinstance(row, dict) and row.get('id')}
+        merged['run_history'] = rows + [
+            row for row in old if isinstance(row, dict) and row.get('id') and row['id'] not in ids
+        ]
     return merged
 
 
@@ -730,7 +753,7 @@ def merge_desktop_profile(raw, metrics=()):
     are the achievement counters to merge. Nothing is written unless every check passes. Returns how many history rows
     and unlocks were added.
     """
-    if not isinstance(raw, str) or len(raw.encode('utf8')) > 8_000_000:
+    if not isinstance(raw, str) or len(raw.encode('utf8')) > MAX_SAVE_BYTES:
         raise ValueError('Choose a profile.json file smaller than 8 MB.')
     try:
         incoming = json.loads(raw.lstrip('\ufeff'))
@@ -748,7 +771,7 @@ def merge_desktop_profile(raw, metrics=()):
     merged = json.loads(json.dumps(current))
     for key in ('unlocked', 'won_as'):
         values = incoming.get(key, [])
-        if not isinstance(values, list) or any(type(x) != int or x < 0 or x > 1000 for x in values):
+        if not isinstance(values, list) or any(type(item) != int or item < 0 or item > 1000 for item in values):
             raise ValueError('Invalid character unlock data.')
         merged[key] = sorted(set(current.get(key, [])) | set(values))
     keys = set(metrics) | {
@@ -816,8 +839,8 @@ def merge_desktop_profile(raw, metrics=()):
             if key in row and not isinstance(row[key], list):
                 raise ValueError('Invalid run history details.')
         if any(
-            not isinstance(x, dict) or type(x.get('lp_after_healing')) not in (int, float)
-            for x in row.get('timeline', [])
+            not isinstance(item, dict) or type(item.get('lp_after_healing')) not in (int, float)
+            for item in row.get('timeline', [])
         ):
             raise ValueError('Invalid run timeline.')
         if row.get('loss') is not None and not isinstance(row['loss'], dict):
@@ -852,19 +875,25 @@ def register_collection(value):
         for key in ('pool', 'guaranteed'):
             # Randomized cards (191000000-200999999, random_cards.py) last for their run only and never join the collection;
             # mod cards (201000000+) do.
-            ids.update(x for x in row.get(key, []) if type(x) == int and x > 0 and not 191000000 <= x < 201000000)
+            ids.update(
+                cid
+                for cid in row.get(key, [])
+                if type(cid) == int and cid > 0 and not RANDOMIZED_IDS_START <= cid < MOD_CARD_IDS_START
+            )
         for key in ('deck', 'draftDeck', 'defeatedDeck'):
             deck = row.get(key)
             if isinstance(deck, dict):
                 for zone in ('main', 'side', 'extra'):
                     ids.update(
-                        x for x in deck.get(zone, []) if type(x) == int and x > 0 and not 191000000 <= x < 201000000
+                        cid
+                        for cid in deck.get(zone, [])
+                        if type(cid) == int and cid > 0 and not RANDOMIZED_IDS_START <= cid < MOD_CARD_IDS_START
                     )
 
     collect(value)
     for row in value.get('duelists', []):
         collect(row)
-    ids.update(_collection_aliases.get(x, x) for x in list(ids))
+    ids.update(_collection_aliases.get(cid, cid) for cid in list(ids))
     if not ids:
         return
     path = ROOT / 'registered-cards.json'

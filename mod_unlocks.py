@@ -70,8 +70,8 @@ def find_achievement(aid, mod=''):
     for row in rows:
         if aid == f"mod:{row['mod']}:{row.get('id', row.get('name'))}":
             return row
-    bare = [r for r in rows if str(r.get('id', r.get('name'))) == aid]
-    return next((r for r in bare if r['mod'] == mod), bare[0] if bare else None)
+    bare = [row for row in rows if str(row.get('id', row.get('name'))) == aid]
+    return next((row for row in bare if row['mod'] == mod), bare[0] if bare else None)
 
 
 def full_id(aid, mod=''):
@@ -86,6 +86,7 @@ def metric_value(metric, profile):
 
     metric = str(metric)
     if metric.startswith('won_as:'):
+        # [7:] is the duelist after the 'won_as:' prefix.
         return int(mod_hooks._ref_id(metric[7:]) in (profile.get('won_as') or []))
     try:
         return int(profile.get(metric, 0) or 0)
@@ -98,11 +99,11 @@ def achievement_done(aid, profile, mod=''):
     if aid in (profile.get('synced_achievements') or []):
         return True
     if aid.startswith('unlock:'):
-        lock = next((v for v in LOCKS.values() if v['id'] == aid), None)
+        lock = next((entry for entry in LOCKS.values() if entry['id'] == aid), None)
         if not lock:
             return None
-        u = lock['unlock']
-        return metric_value(u['metric'], profile) >= int(u.get('target', 1))
+        unlock = lock['unlock']
+        return metric_value(unlock['metric'], profile) >= int(unlock.get('target', 1))
     if aid.startswith('character:'):
         ref = aid.split(':', 1)[1]
         return ref.isdigit() and int(ref) in (profile.get('unlocked') or [0, 1])
@@ -114,10 +115,10 @@ def achievement_done(aid, profile, mod=''):
 
 def _text(lock):
     """The sentence shown on a locked thing: how to unlock it."""
-    u = lock['unlock']
-    if u.get('metric'):
-        return str(u.get('description') or f"Reach {int(u.get('target', 1))} {u['metric']}")
-    aid = u['achievement']
+    unlock = lock['unlock']
+    if unlock.get('metric'):
+        return str(unlock.get('description') or f"Reach {int(unlock.get('target', 1))} {unlock['metric']}")
+    aid = unlock['achievement']
     if aid.startswith('character:') and aid.split(':', 1)[1].isdigit():
         try:
             from content import CHARACTERS
@@ -151,8 +152,8 @@ def _profile():
     import storage
 
     try:
-        st = (storage.ROOT / 'profile.json').stat()
-        stamp = (st.st_mtime_ns, st.st_size)
+        info = (storage.ROOT / 'profile.json').stat()
+        stamp = (info.st_mtime_ns, info.st_size)
     except OSError:
         stamp = None
     if _cached[1] is None or stamp is None or stamp != _cached[0]:
@@ -192,13 +193,15 @@ def rows(achievement_rows, profile):
     for row in achievement_rows:
         if row['id'] in unlocks:
             row['unlocks'] = unlocks[row['id']]
-            row['reward'] = '; '.join(x for x in (row.get('reward'), 'Unlocks ' + ', '.join(unlocks[row['id']])) if x)
+            row['reward'] = '; '.join(
+                part for part in (row.get('reward'), 'Unlocks ' + ', '.join(unlocks[row['id']])) if part
+            )
     for (kind, key), lock in LOCKS.items():
-        u = lock['unlock']
-        if not u.get('metric'):
+        unlock = lock['unlock']
+        if not unlock.get('metric'):
             continue
-        target = int(u.get('target', 1))
-        value = metric_value(u['metric'], profile)
+        target = int(unlock.get('target', 1))
+        value = metric_value(unlock['metric'], profile)
         done = (
             value >= target
             or lock['id'] in (profile.get('synced_achievements') or [])
@@ -207,7 +210,7 @@ def rows(achievement_rows, profile):
         achievement_rows.append(
             dict(
                 id=lock['id'],
-                name=str(u.get('name') or lock['name']),
+                name=str(unlock.get('name') or lock['name']),
                 reward='Unlocks ' + what(kind, key, lock),
                 unlocks=[what(kind, key, lock)],
                 description=_text(lock),
@@ -216,7 +219,7 @@ def rows(achievement_rows, profile):
                 done=bool(done),
                 cumulative=True,
                 testing=False,
-                image=str(u.get('image', 'card-back.jpg')),
+                image=str(unlock.get('image', 'card-back.jpg')),
             )
         )
     return achievement_rows
@@ -261,13 +264,13 @@ def content_loaded(content):
     for pack in content.PACKS:
         if pack.get('unlock'):
             register('pack', pack['id'], pack.get('name'), pack['unlock'], pack.get('unlock_mod', ''))
-    for cid, c in enumerate(content.CHARACTERS):
-        for row in c.get('extra_loadouts') or []:
+    for cid, character in enumerate(content.CHARACTERS):
+        for row in character.get('extra_loadouts') or []:
             if row.get('unlock'):
                 register(
                     'loadout',
                     f"{cid}:{row.get('name')}",
-                    f"{row.get('name')} ({c.get('name')})",
+                    f"{row.get('name')} ({character.get('name')})",
                     row['unlock'],
                     row.get('unlock_mod', ''),
                 )

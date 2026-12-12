@@ -19,59 +19,67 @@ export function compactLifeBursts(cues, limit = LP_BURST_LIMIT) {
     }
     let j = i;
     while (j < cues.length && isBurstCue(cues[j])) j++;
-    const run = cues.slice(i, j);
+    const group = cues.slice(i, j);
     i = j;
-    if (run.filter(c => c.kind === 'lp').length <= limit) {
-      out.push(...run);
+    if (group.filter(cue => cue.kind === 'lp').length <= limit) {
+      out.push(...group);
       continue;
     }
     const relics = new Set(),
       players = new Map();
-    for (const c of run) {
-      if (c.kind === 'relic') {
-        const key = c.relic + ':' + (c.player ?? 0);
+    for (const cue of group) {
+      if (cue.kind === 'relic') {
+        const key = cue.relic + ':' + (cue.player ?? 0);
         if (!relics.has(key)) {
           relics.add(key);
-          out.push(c);
+          out.push(cue);
         }
         continue;
       }
-      let p = players.get(c.player);
-      if (!p)
+      let totals = players.get(cue.player);
+      if (!totals)
         players.set(
-          c.player,
-          (p = { start: Number(c.before) || 0, gain: 0, loss: 0, gains: 0, losses: 0, costOnly: true, direct: false })
+          cue.player,
+          (totals = {
+            start: Number(cue.before) || 0,
+            gain: 0,
+            loss: 0,
+            gains: 0,
+            losses: 0,
+            costOnly: true,
+            direct: false
+          })
         );
-      const amount = Number(c.amount) || 0;
+      const amount = Number(cue.amount) || 0;
       if (amount > 0) {
-        p.gain += amount;
-        p.gains++;
+        totals.gain += amount;
+        totals.gains++;
       } else if (amount < 0) {
-        p.loss -= amount;
-        p.losses++;
-        if (!c.cost) p.costOnly = false;
-        if (c.directDamage) p.direct = true;
-        if (c.survived) p.survived = true;
+        totals.loss -= amount;
+        totals.losses++;
+        if (!cue.cost) totals.costOnly = false;
+        if (cue.directDamage) totals.direct = true;
+        if (cue.survived) totals.survived = true;
       }
     }
-    for (const [player, p] of players) {
-      if (p.gain) out.push({ kind: 'lp', player, amount: p.gain, before: p.start, burst: p.gains });
+    for (const [player, totals] of players) {
+      if (totals.gain) out.push({ kind: 'lp', player, amount: totals.gain, before: totals.start, burst: totals.gains });
       // The loss plays after the gain, from the LP the gain reached, so a lethal total still reads as lethal.
       // A blow survived at 0 LP (Phoenix Feather, duel.js zeroBlows) keeps its mark: no KO or finisher for the total either.
-      if (p.loss)
+      if (totals.loss)
         out.push({
           kind: 'lp',
           player,
-          amount: -p.loss,
-          before: p.start + p.gain,
-          cost: p.costOnly,
-          directDamage: p.direct,
-          burst: p.losses,
-          ...(p.survived ? { survived: true } : {})
+          amount: -totals.loss,
+          before: totals.start + totals.gain,
+          cost: totals.costOnly,
+          directDamage: totals.direct,
+          burst: totals.losses,
+          ...(totals.survived ? { survived: true } : {})
         });
     }
   }
   return out;
 }
 // Only LP and relic-pulse cues take part in merging; any other cue ends a run.
-const isBurstCue = c => c?.kind === 'lp' || c?.kind === 'relic';
+const isBurstCue = cue => cue?.kind === 'lp' || cue?.kind === 'relic';

@@ -5,8 +5,8 @@
 // Pack ids the player starred; filled from settings by loadFavouritePacks.
 const favourites = new Set();
 // Escapes text for use inside an HTML attribute.
-const attr = s =>
-  String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const escapeAttribute = text =>
+  String(text ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
 // Replaces the favourites with the saved list (ignores anything that is not a string id).
 export function loadFavouritePacks(list) {
   favourites.clear();
@@ -25,17 +25,19 @@ export const favouritesFirst = (list, idOf = x => x) =>
   list
     .map((x, i) => ({ x, i, f: favourites.has(idOf(x)) ? 1 : 0 }))
     .sort((a, b) => b.f - a.f || a.i - b.i)
-    .map(o => o.x);
+    .map(entry => entry.x);
 // Small star button for shop offers and Collection tiles; data-do="pack-favourite" is handled by the screens' click handlers.
 export function packStar(id, name, cls = '') {
   const on = favourites.has(id);
-  return `<button type="button" class="pack-fav ${cls}" data-do="pack-favourite" data-pack="${attr(id)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}: ${attr(name)}" title="${on ? 'Favourite pack' : 'Add to favourites'}"><span aria-hidden="true">${on ? '★' : '☆'}</span></button>`;
+  return `<button type="button" class="pack-fav ${cls}" data-do="pack-favourite" data-pack="${escapeAttribute(id)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}: ${escapeAttribute(name)}" title="${on ? 'Favourite pack' : 'Add to favourites'}"><span aria-hidden="true">${on ? '★' : '☆'}</span></button>`;
 }
 // Wider star + text toggle used in the pack details window.
 export function packFavouriteToggle(id) {
   const on = favourites.has(id);
-  return `<button type="button" class="pack-fav-toggle" data-do="pack-favourite" data-pack="${attr(id)}" aria-pressed="${on}"><span aria-hidden="true">${on ? '★' : '☆'}</span> <span>${on ? 'Favourite pack' : 'Add to favourites'}</span></button>`;
+  return `<button type="button" class="pack-fav-toggle" data-do="pack-favourite" data-pack="${escapeAttribute(id)}" aria-pressed="${on}"><span aria-hidden="true">${on ? '★' : '☆'}</span> <span>${on ? 'Favourite pack' : 'Add to favourites'}</span></button>`;
 }
 // Shelf heading badge, empty when no favourite pack is in stock.
-export const favouritesInStock = n =>
-  n ? `<span class="fav-instock"><span aria-hidden="true">★</span> <span>Favourites in stock: ${n}</span></span>` : '';
+export const favouritesInStock = count =>
+  count
+    ? `<span class="fav-instock"><span aria-hidden="true">★</span> <span>Favourites in stock: ${count}</span></span>`
+    : '';

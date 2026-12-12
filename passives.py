@@ -11,6 +11,15 @@ relic ones (1800000000 + the relic's index in ART_INFO says which relic acted).
 from content import ART_INFO
 from artifact_effects import effect as expanded_effect
 
+# Hint numbers for the client (duel.js): one of these plus the relic's index in ART_INFO says which relic it is about.
+RELIC_HINT = 1800000000  # the relic acted
+RELIC_ASK_HINT = 1850000000  # a prompt of the relic's own: the client shows the relic's art first
+RELIC_PROMPT_HINT = 1860000000  # any other prompt of the relic, so the client's prompt names it
+AMPLIFIED_LEVEL = 2  # Challenge Level from which curses are amplified
+TOON_SETCODE = 0x62  # the "Toon" archetype
+MIRROR_RELICS = 2  # relics Relic Mirror gives the opponent
+AMPLIFIED_MIRROR_RELICS = 4  # the same when amplified (duplicates counting)
+
 # Relic filter text (content.ART_INFO[key]['filter']) -> EDOPro race constants. Warrior and Beast also include
 # Beast-Warrior in script() below.
 RACES = {
@@ -41,10 +50,10 @@ def _copycat_stats(run):
     # Copycat Mirror (relics_dec10_b) runs the relic it copies as well (script() below); the CPU's stat forecasts see it too,
     # as Magic Mirror's copy (CPU sees the new relics, Dec 12).
     copy = run.get('mirror_copy')
-    arts = run.get('artifacts', [])
+    owned = run.get('artifacts', [])
     if (
-        'copycat_mirror' not in arts
-        or 'magic_mirror' in arts
+        'copycat_mirror' not in owned
+        or 'magic_mirror' in owned
         or copy not in ART_INFO
         or copy in ('magic_mirror', 'copycat_mirror')
     ):
@@ -84,14 +93,18 @@ def ai_modifiers(run):
         'activeRelics': [run.get('artifacts', []) + ([run['mirror_copy']] if run.get('mirror_copy') else []), rivals],
         'activeCurses': list(run.get('curses', [])),
         'nameChanges': [
-            [int(x) for x in run.get('name_changes', [])[: run.get('artifacts', []).count('name_changer')]],
+            [int(setcode) for setcode in run.get('name_changes', [])[: run.get('artifacts', []).count('name_changer')]],
             [],
         ],
         'challengeLevel': run.get('challenge_level', 0),
         'spellTrapZones': 3 if has(run, 'cursed_narrow_gate') else 5,
         'enemyAttack': (300 if has(run, 'cursed_champions_burden') and (run.get('round', 0) + 1) % 3 == 0 else 0)
         + int(run.get('loop', 0)) * LOOP['attack']
-        + (200 * (2 if run.get('challenge_level', 0) >= 2 else 1) * run.get('curses', []).count('enemy_power')),
+        + (
+            200
+            * (2 if run.get('challenge_level', 0) >= AMPLIFIED_LEVEL else 1)
+            * run.get('curses', []).count('enemy_power')
+        ),
     }
 
 
@@ -111,7 +124,7 @@ def script(run, telemetry=True):
     ]
     recovery = run.get('curses', []).count('no_recovery')
     if recovery:
-        factor = 0 if run.get('challenge_level', 0) >= 2 else 0.5**recovery
+        factor = 0 if run.get('challenge_level', 0) >= AMPLIFIED_LEVEL else 0.5**recovery
         lines.append(f'''do local recover=Duel.Recover
 Duel.Recover=function(p,val,...) if p==0 then val=math.floor(val*{factor}) if val<=0 then return 0 end end return recover(p,val,...) end end''')
     if run.get('first_player') == 1:
@@ -154,16 +167,16 @@ end""")
     )
     from approved_relics import has
 
-    relic_hint = lambda key: f'Duel.Hint(HINT_MESSAGE,0,{1800000000 + list(ART_INFO).index(key)}) '
+    relic_hint = lambda key: f'Duel.Hint(HINT_MESSAGE,0,{RELIC_HINT + list(ART_INFO).index(key)}) '
     # Faulty Printer misprints. The core applies Type/Attribute changes in registration order, so a misprint's own
     # Type and Attribute go in before every relic: Genetic Override, Attribute Mutation and the like still add to it
     # (flag 5401ea29, 2026-11-29: a misprinted Blue-Eyes Ultimate Dragon kept one Type and Attribute). Relic Mirror's copy
     # (mirror_only) is the opponent's side, so the player's misprints stay out of it.
     misprints = [] if run.get('mirror_only') else run.get('duel_modifications', [])
-    for mod in misprints:
-        race, attribute = int(mod.get('race', 0)), int(mod.get('attribute', 0))
+    for misprint in misprints:
+        race, attribute = int(misprint.get('race', 0)), int(misprint.get('attribute', 0))
         if race > 0 or attribute > 0:
-            lines.append(f"""do local c=Duel.GetFieldCard(0,LOCATION_{mod['location']},{int(mod['sequence'])}) if c then
+            lines.append(f"""do local c=Duel.GetFieldCard(0,LOCATION_{misprint['location']},{int(misprint['sequence'])}) if c then
 local r=Effect.CreateEffect(c) r:SetType(EFFECT_TYPE_SINGLE) r:SetProperty(EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_UNCOPYABLE) r:SetCode(EFFECT_CHANGE_RACE) r:SetValue({race}) if {race}>0 then c:RegisterEffect(r) end
 local t=r:Clone() t:SetCode(EFFECT_CHANGE_ATTRIBUTE) t:SetValue({attribute}) if {attribute}>0 then c:RegisterEffect(t) end end end""")
     lines.append(battle_rules(run, relic_hint))
@@ -178,15 +191,15 @@ local t=r:Clone() t:SetCode(EFFECT_CHANGE_ATTRIBUTE) t:SetValue({attribute}) if 
             return text
         import re
 
-        hint = f'Duel.Hint(HINT_MESSAGE,0,{1800000000 + list(ART_INFO).index(current_relic)}) '
+        hint = f'Duel.Hint(HINT_MESSAGE,0,{RELIC_HINT + list(ART_INFO).index(current_relic)}) '
         text = text.replace('--[[relic-hint]]', hint)
         # A prompt of the relic's own: the client shows the relic's art first (visual only).
         text = text.replace(
-            '--[[relic-ask]]', f'Duel.Hint(HINT_MESSAGE,0,{1850000000 + list(ART_INFO).index(current_relic)}) '
+            '--[[relic-ask]]', f'Duel.Hint(HINT_MESSAGE,0,{RELIC_ASK_HINT + list(ART_INFO).index(current_relic)}) '
         )
         # Every other prompt of the relic gets a name-only hint, so the client's prompt names the relic (duel.js
         # trackPromptRelic; Discord, Deds, 2026-11-21). Prompts follow a selection hint or are a yes/no in an if.
-        label = f'Duel.Hint(HINT_MESSAGE,0,{1860000000 + list(ART_INFO).index(current_relic)}) '
+        label = f'Duel.Hint(HINT_MESSAGE,0,{RELIC_PROMPT_HINT + list(ART_INFO).index(current_relic)}) '
         text = re.sub(
             r'(?<!'
             + re.escape(label)
@@ -385,10 +398,10 @@ Duel.RegisterEffect(e,0) end''')
     current_relic = None
     if misprints:
         lines.append('do local misprinted={} local previous={{},{}}')
-    for mod in misprints:
-        lines.append(f"""do local c=Duel.GetFieldCard(0,LOCATION_{mod['location']},{int(mod['sequence'])}) if c then misprinted[c]={{{int(mod["atk"])},{int(mod["defense"])}}}
-local a=Effect.CreateEffect(c) a:SetType(EFFECT_TYPE_SINGLE) a:SetCode(EFFECT_SET_BASE_ATTACK) a:SetProperty(EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_UNCOPYABLE) a:SetValue({int(mod['atk'])}) c:RegisterEffect(a)
-local d=a:Clone() d:SetCode(EFFECT_SET_BASE_DEFENSE) d:SetValue({int(mod['defense'])}) c:RegisterEffect(d) end end""")
+    for misprint in misprints:
+        lines.append(f"""do local c=Duel.GetFieldCard(0,LOCATION_{misprint['location']},{int(misprint['sequence'])}) if c then misprinted[c]={{{int(misprint["atk"])},{int(misprint["defense"])}}}
+local a=Effect.CreateEffect(c) a:SetType(EFFECT_TYPE_SINGLE) a:SetCode(EFFECT_SET_BASE_ATTACK) a:SetProperty(EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_UNCOPYABLE) a:SetValue({int(misprint['atk'])}) c:RegisterEffect(a)
+local d=a:Clone() d:SetCode(EFFECT_SET_BASE_DEFENSE) d:SetValue({int(misprint['defense'])}) c:RegisterEffect(d) end end""")
     if misprints:
         lines.append("""
 local tracker=Effect.GlobalEffect()
@@ -423,7 +436,7 @@ end
         )
         # "Toon" also makes them Toon monsters, so Toon relics and cards that need a Toon monster treat them as one
         # (Badaaron, 2026-11-26: they were "Toon" by name only, unlike real Toon monsters).
-        if int(setcode) == 0x62:
+        if int(setcode) == TOON_SETCODE:
             lines.append(
                 'do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_ADD_TYPE) e:SetTargetRange(LOCATION_HAND|LOCATION_DECK|LOCATION_EXTRA|LOCATION_GRAVE|LOCATION_REMOVED|LOCATION_MZONE,0) e:SetTarget(function(e,c) return c:IsMonster() end) e:SetValue(TYPE_TOON) Duel.RegisterEffect(e,0) end'
             )
@@ -440,7 +453,7 @@ end
 
         stat('EFFECT_UPDATE_ATTACK', run['loop'] * LOOP['attack'], enemy=True)
         stat('EFFECT_UPDATE_DEFENSE', run['loop'] * LOOP['defense'], enemy=True)
-    scale = 2 if run.get('challenge_level', 0) >= 2 else 1
+    scale = 2 if run.get('challenge_level', 0) >= AMPLIFIED_LEVEL else 1
     from feedback_update import opponent_script
 
     if not run.get('mirror_only'):
@@ -604,10 +617,10 @@ def mirror_relics(run):
         ]
     rng = random.Random(f"{run.get('started_at')}:{run.get('loop', 0)}:{run.get('round', 0)}:relic-mirror")
     # Amplified (LVL 2+): 4 random relics, duplicates counting, instead of all of them (user, 2026-11-05).
-    if run.get('challenge_level', 0) >= 2:
-        return rng.sample(usable, min(4, len(usable)))
+    if run.get('challenge_level', 0) >= AMPLIFIED_LEVEL:
+        return rng.sample(usable, min(AMPLIFIED_MIRROR_RELICS, len(usable)))
     usable = list(dict.fromkeys(usable))
-    return rng.sample(usable, min(2, len(usable)))
+    return rng.sample(usable, min(MIRROR_RELICS, len(usable)))
 
 
 def mirrored_script(run):
@@ -626,40 +639,40 @@ def _flip_literal_players(src, slots):
     import re
 
     out = []
-    pos = 0
-    for m in re.finditer(r'\bDuel\.(' + '|'.join(sorted(slots, key=len, reverse=True)) + r')\(', src):
-        if m.start() < pos:
+    emitted = 0
+    for call in re.finditer(r'\bDuel\.(' + '|'.join(sorted(slots, key=len, reverse=True)) + r')\(', src):
+        if call.start() < emitted:
             continue
-        i = m.end()
+        i = call.end()
         depth = 0
         start = i
         spans = []
         while i < len(src):
-            ch = src[i]
-            if ch in '([{':
+            char = src[i]
+            if char in '([{':
                 depth += 1
-            elif ch in ')]}':
+            elif char in ')]}':
                 if depth == 0:
                     spans.append((start, i))
                     break
                 depth -= 1
-            elif ch == ',' and depth == 0:
+            elif char == ',' and depth == 0:
                 spans.append((start, i))
                 start = i + 1
             i += 1
         else:
             continue
-        piece = src[pos : m.end()]
-        cur = m.end()
-        for k, (a, b) in enumerate(spans, 1):
-            arg = src[a:b]
-            if k in slots[m[1]] and arg.strip() in ('0', '1'):
+        piece = src[emitted : call.end()]
+        copied = call.end()
+        for slot, (arg_start, arg_end) in enumerate(spans, 1):
+            arg = src[arg_start:arg_end]
+            if slot in slots[call[1]] and arg.strip() in ('0', '1'):
                 arg = arg.replace(arg.strip(), str(1 - int(arg.strip())))
-            piece += src[cur:a] + arg
-            cur = b
+            piece += src[copied:arg_start] + arg
+            copied = arg_end
         out.append(piece)
-        pos = cur
-    out.append(src[pos:])
+        emitted = copied
+    out.append(src[emitted:])
     return ''.join(out)
 
 
@@ -671,40 +684,40 @@ def _keep_computed_players(src, slots):
     import re
 
     out = []
-    pos = 0
-    for m in re.finditer(r'\bDuel\.(' + '|'.join(sorted(slots, key=len, reverse=True)) + r')\(', src):
-        if m.start() < pos:
+    emitted = 0
+    for call in re.finditer(r'\bDuel\.(' + '|'.join(sorted(slots, key=len, reverse=True)) + r')\(', src):
+        if call.start() < emitted:
             continue
-        i = m.end()
+        i = call.end()
         depth = 0
         start = i
         spans = []
         while i < len(src):
-            ch = src[i]
-            if ch in '([{':
+            char = src[i]
+            if char in '([{':
                 depth += 1
-            elif ch in ')]}':
+            elif char in ')]}':
                 if depth == 0:
                     spans.append((start, i))
                     break
                 depth -= 1
-            elif ch == ',' and depth == 0:
+            elif char == ',' and depth == 0:
                 spans.append((start, i))
                 start = i + 1
             i += 1
         else:
             continue
-        piece = src[pos : m.end()]
-        cur = m.end()
-        for k, (a, b) in enumerate(spans, 1):
-            arg = src[a:b]
-            if k in slots[m[1]] and arg.strip() not in ('0', '1', 'nil', ''):
+        piece = src[emitted : call.end()]
+        copied = call.end()
+        for slot, (arg_start, arg_end) in enumerate(spans, 1):
+            arg = src[arg_start:arg_end]
+            if slot in slots[call[1]] and arg.strip() not in ('0', '1', 'nil', ''):
                 arg = f'1-({arg.strip()})'
-            piece += src[cur:a] + arg
-            cur = b
+            piece += src[copied:arg_start] + arg
+            copied = arg_end
         out.append(piece)
-        pos = cur
-    out.append(src[pos:])
+        emitted = copied
+    out.append(src[emitted:])
     return ''.join(out)
 
 

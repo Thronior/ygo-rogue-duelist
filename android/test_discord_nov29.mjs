@@ -2,7 +2,7 @@
 // reloads on phones), and the end of a duel no longer waits up to 8 s for the finisher banner (GH-500).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 globalThis.localStorage = {
   store: {},
   getItem(k) {
@@ -37,7 +37,7 @@ assert.equal(stacksOn(), false);
 
 const storage = fs.readFileSync(new URL('../storage.py', import.meta.url), 'utf8');
 assert.ok(
-  hasCode(storage, "deckStacks=p.get('deckStacks') if isinstance(p.get('deckStacks'),bool) else None"),
+  hasCodeAnyName(storage, "deckStacks=NAME.get('deckStacks') if isinstance(NAME.get('deckStacks'),bool) else None"),
   'settings.json keeps it'
 );
 const mobile = fs.readFileSync(new URL('./web/mobile.js', import.meta.url), 'utf8');

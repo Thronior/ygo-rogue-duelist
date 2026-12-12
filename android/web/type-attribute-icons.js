@@ -5,29 +5,31 @@
 import { TYPES } from './card-genres.js';
 import { monsterTypes, attributes } from './feedback-ui.js';
 
+const TYPE_MONSTER = 1; // EDOPro TYPE_MONSTER bit of a card's type
+
 // Both lists are in the engine's bit order: Warrior is bit 0, EARTH is bit 0.
 export const ATTRIBUTE_NAMES = Object.values(attributes);
 // The Attribute Orb relics, shrunk to icons (tools/make_attribute_orb_icons.py). DIVINE has no Orb, so it gets a matching gold one.
 // Image path for an Attribute name.
-export const attributeOrbSrc = a => `assets/icons/attribute-orbs/${String(a).toLowerCase()}.png`;
+export const attributeOrbSrc = attribute => `assets/icons/attribute-orbs/${String(attribute).toLowerCase()}.png`;
 // Image path for a Type (race) name, or '' when the Type has no icon.
 export const typeIconSrc = race => {
   const file = TYPES[String(race).replace(/[^a-z]/gi, '')];
   return file ? `assets/icons/yugipedia/${file}` : '';
 };
 
-let seen = null;
+let cachedBits = null;
 // Type and Attribute bits carried by at least one monster in the card list, worked out once per list.
 export function cardlistBits(cards) {
-  if (seen?.cards === cards) return seen;
+  if (cachedBits?.cards === cards) return cachedBits;
   let races = 0n,
-    attrs = 0;
-  for (const c of cards || [])
-    if (c.data?.type & 1) {
-      races |= BigInt(c.data.race || 0);
-      attrs |= Number(c.data.attribute) || 0;
+    attributeBits = 0;
+  for (const card of cards || [])
+    if (card.data?.type & TYPE_MONSTER) {
+      races |= BigInt(card.data.race || 0);
+      attributeBits |= Number(card.data.attribute) || 0;
     }
-  return (seen = { cards, races, attributes: attrs });
+  return (cachedBits = { cards, races, attributes: attributeBits });
 }
 
 // kind is 'race' or 'attribute'. allowed is the engine's mask (every choice when omitted).
@@ -41,17 +43,17 @@ export function iconChoices(kind, cards, allowed = null, need = 1) {
     if (allowed == null || (BigInt(allowed) >> BigInt(bit)) & 1n)
       all.push({ bit, name, icon: race ? typeIconSrc(name) : attributeOrbSrc(name) });
   });
-  const used = all.filter(x => (have >> BigInt(x.bit)) & 1n);
+  const used = all.filter(choice => (have >> BigInt(choice.bit)) & 1n);
   return used.length >= need ? used : all;
 }
 
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
 // One button per choice with its icon over its name. extra(choice) adds the button's data attributes.
 // The markup is a grid of <button class="icon-choice">; the class names are styled in mobile.css.
 export function iconChoiceGrid(choices, kind, extra) {
-  return `<div class="type-choice-grid ${kind === 'race' ? 'race-choice' : 'attribute-choice'}">${choices.map(x => `<button type="button" class="icon-choice" title="${esc(x.name)}" ${extra(x)}><img class="${kind === 'race' ? 'genre-icon' : 'attribute-orb'}" src="${x.icon}" alt="" decoding="async"><span>${esc(x.name)}</span></button>`).join('')}</div>`;
+  return `<div class="type-choice-grid ${kind === 'race' ? 'race-choice' : 'attribute-choice'}">${choices.map(choice => `<button type="button" class="icon-choice" title="${esc(choice.name)}" ${extra(choice)}><img class="${kind === 'race' ? 'genre-icon' : 'attribute-orb'}" src="${choice.icon}" alt="" decoding="async"><span>${esc(choice.name)}</span></button>`).join('')}</div>`;
 }

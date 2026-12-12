@@ -8,6 +8,9 @@ in step: a change to the draw there needs the same change here."""
 from collections import defaultdict
 from functools import lru_cache
 
+PACK_SIZE = 9  # cards in a booster
+PACK_STARTERS = 3  # Normal Monster starters a booster holds at most
+
 
 @lru_cache(maxsize=128)
 def group_odds(groups):
@@ -15,17 +18,18 @@ def group_odds(groups):
     # group = (population, common weight, premium weight, starter weight, normal): cards that are drawn alike are one
     # group. normal is 1 when the group's premium card is itself a starter (it then counts toward the 3 starters).
     # The state is (cards used per group, starters still owed); left == -1 is the premium draw, 0 the common draws.
-    n = len(groups)
-    zero = (0,) * n
+    # column: the group field whose weight this draw uses (2 premium, 3 starter, 1 common).
+    group_count = len(groups)
+    zero = (0,) * group_count
     states = {(zero, -1): 1.0}
-    for drawn in range(9):
+    for drawn in range(PACK_SIZE):
         next_states = defaultdict(float)
         for (used, left), probability in states.items():
-            pool = 2 if left == -1 else 3 if left > 0 else 1
-            weights = [(g[0] - used[i]) * g[pool] for i, g in enumerate(groups)]
+            column = 2 if left == -1 else 3 if left > 0 else 1
+            weights = [(group[0] - used[i]) * group[column] for i, group in enumerate(groups)]
             if not sum(weights):
                 # Common exhaustion falls back to all identities, with their standard weight.
-                weights = [(g[0] - used[i]) * max(g[1:4]) for i, g in enumerate(groups)]
+                weights = [(group[0] - used[i]) * max(group[1:4]) for i, group in enumerate(groups)]
             total = sum(weights)
             for i, weight in enumerate(weights):
                 if not weight:
@@ -34,32 +38,39 @@ def group_odds(groups):
                 taken[i] += 1
                 taken = tuple(taken)
                 if left == -1:
-                    basic = sum(g[0] for g in groups if g[3])
-                    remaining = sum(g[0] - taken[j] for j, g in enumerate(groups) if g[3])
-                    newleft = min(remaining, max(0, min(3, basic) - groups[i][4]))
+                    starter_cards = sum(group[0] for group in groups if group[3])
+                    remaining = sum(group[0] - taken[j] for j, group in enumerate(groups) if group[3])
+                    new_left = min(remaining, max(0, min(PACK_STARTERS, starter_cards) - groups[i][4]))
                 else:
-                    newleft = max(0, left - 1)
-                next_states[(taken, newleft)] += probability * weight / total
+                    new_left = max(0, left - 1)
+                next_states[(taken, new_left)] += probability * weight / total
         states = next_states
-    return tuple(sum(p * used[i] for (used, left), p in states.items()) / g[0] for i, g in enumerate(groups))
+    return tuple(
+        sum(chance * used[i] for (used, left), chance in states.items()) / group[0] for i, group in enumerate(groups)
+    )
 
 
 def inspect_pack(pid, profile):
     """Rows {'id', 'chance'} (plus 'locked': True for cards the profile has not unlocked) for pack `pid`."""
     import campaign as g, content, unlocks, card_rarity
 
-    p = content.PACK_BY_ID[pid]
+    pack = content.PACK_BY_ID[pid]
     # A mod pack with its own slots or size (mod_shop.py): the chances come from seeded opens of that pack.
     import mod_shop
 
-    if mod_shop.custom(p):
-        odds = mod_shop.pack_odds(p, profile)
+    if mod_shop.custom(pack):
+        odds = mod_shop.pack_odds(pack, profile)
         seen = set()
         rows = []
         for cid in (
-            p['common']
-            + p['rare']
-            + [int(c) for s in p.get('slots') or [] if isinstance(s.get('from'), list) for c in s['from']]
+            pack['common']
+            + pack['rare']
+            + [
+                int(card)
+                for slot in pack.get('slots') or []
+                if isinstance(slot.get('from'), list)
+                for card in slot['from']
+            ]
         ):
             identity = g.print_identity(cid) if cid in g.BY_ID else None
             if identity is None or identity in seen:
@@ -67,21 +78,26 @@ def inspect_pack(pid, profile):
             seen.add(identity)
             rows.append({'id': cid, 'chance': odds.get(cid, 0)})
         return rows
-    overrides = p.get('rarity_weights', {})
+    overrides = pack.get('rarity_weights', {})
 
     def unique(ids):
-        out = {}
+        # print identity -> the first allowed card id of that print
+        by_identity = {}
         for cid in ids:
             if unlocks.card_allowed(g.BY_ID[cid], profile):
-                out.setdefault(g.print_identity(cid), cid)
-        return out
+                by_identity.setdefault(g.print_identity(cid), cid)
+        return by_identity
 
-    common = unique(p['common'])
-    rare = unique(p['rare'])
+    common = unique(pack['common'])
+    rare = unique(pack['rare'])
     basic = unique(
         [
             cid
-            for cid in (p['common'] if p.get('draft_only') else p['common'] + p['rare'] + p.get('starter_support', []))
+            for cid in (
+                pack['common']
+                if pack.get('draft_only')
+                else pack['common'] + pack['rare'] + pack.get('starter_support', [])
+            )
             if g.normal_starter(cid)
         ]
     )
@@ -105,12 +121,12 @@ def inspect_pack(pid, profile):
         )
         buckets.setdefault(key, []).append(cid)
     groups = tuple((len(ids), *key) for key, ids in buckets.items())
-    if len(all_cards) < 9:
+    if len(all_cards) < PACK_SIZE:
         return []
     odds = group_odds(groups)
     rows = [{'id': cid, 'chance': odds[i]} for i, ids in enumerate(buckets.values()) for cid in ids]
     seen = set(all_cards)
-    for cid in p['common'] + p['rare'] + p.get('starter_support', []):
+    for cid in pack['common'] + pack['rare'] + pack.get('starter_support', []):
         identity = g.print_identity(cid)
         if identity not in seen:
             rows.append({'id': cid, 'chance': 0, 'locked': True})

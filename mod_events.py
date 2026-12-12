@@ -20,7 +20,7 @@ import json, random, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-# Base of the duel hints a mod event sends (HINT + mod index * 1000 + event index); duel.js reads this range, so the
+# Base of the duel hints a mod event sends (HINT + mod index * EVENTS_PER_MOD + event index); duel.js reads this range, so the
 # number must not change. At most 1000 events per mod fit in one mod's slice.
 HINT = 3800000000000
 # The "on" moments that run inside the duel engine (as Lua); the others are run by the client or the campaign.
@@ -46,6 +46,12 @@ COST_KEYS = ('pay', 'pay_lp', 'trade_cards')
 # Keys of an in-duel action (_duel_actions): life points, ATK/DEF boost, cards drawn, and relic-block effects.
 DUEL_KEYS = ('lp', 'atk', 'def', 'draw', 'blocks')
 USES_PER_TURN = 20  # safety cap: one in-duel event fires at most this often per turn (stops endless trigger loops)
+EVENTS_PER_MOD = 1000  # each mod's slice of the hint numbers above HINT
+REWARDS_KEPT_EVER = 500  # "once": "ever" rewards the profile remembers (the oldest are forgotten)
+REWARDS_KEPT_RUN = 200  # "once": "run" rewards the run remembers
+RELIC_CHOICE_MAX = 6  # most relics one "relic_choice" reward offers
+RANDOM_CARDS_MAX = 30  # most cards one "random_cards" reward gives (per traded card with "per_card")
+EVENT_DRAW_MAX = 5  # most cards one in-duel event action draws
 # Caches of the mods' files, filled on first use (the mod list does not change while the game runs).
 _events = None
 _options = None
@@ -105,7 +111,7 @@ def variables():
 
 def _var_spec(mod, name):
     """The mod's declaration of variable `name` (its mod.json "variables" row), or {} when it is undeclared."""
-    return next((v for v in variables().get(_mod_id(mod), []) if v.get('id') == name), {})
+    return next((row for row in variables().get(_mod_id(mod), []) if row.get('id') == name), {})
 
 
 def var_value(run, mod, name, profile=None):
@@ -128,39 +134,39 @@ def change_vars(run, mod, specs):
     max. Returns {name: new value}."""
     import storage
 
-    out, profile = {}, None
+    changed, profile = {}, None
     for spec in specs if isinstance(specs, list) else [specs]:
         name = str((spec or {}).get('name', '')) if isinstance(spec, dict) else ''
         if not name:
             continue
-        decl = _var_spec(mod, name)
-        if decl.get('keep') and profile is None:
+        declaration = _var_spec(mod, name)
+        if declaration.get('keep') and profile is None:
             profile = storage.profile()
         old = var_value(run, mod, name, profile)
         try:
             new = float(spec['set']) if 'set' in spec else old + float(spec.get('add', 0))
         except (TypeError, ValueError):
             continue
-        if 'max' in decl:
-            new = min(new, decl['max'])
-        if 'min' in decl:
-            new = max(new, decl['min'])
+        if 'max' in declaration:
+            new = min(new, declaration['max'])
+        if 'min' in declaration:
+            new = max(new, declaration['min'])
         new = int(new) if float(new).is_integer() else round(new, 4)
-        store = profile.setdefault('mod_vars', {}) if decl.get('keep') else run.setdefault('mod_vars', {})
+        store = profile.setdefault('mod_vars', {}) if declaration.get('keep') else run.setdefault('mod_vars', {})
         store[f'{_mod_id(mod)}:{name}'] = new
-        out[name] = new
+        changed[name] = new
     if profile is not None:
         storage.write(storage.ROOT / 'profile.json', profile)
-    return out
+    return changed
 
 
 def _mod_id(mod):
     """A mod's id from its id or its name (mods/rules.json names mods by their name)."""
     import mod_hooks
 
-    for m in mod_hooks.enabled():
-        if mod in (m.get('id'), m.get('name')):
-            return m.get('id')
+    for entry in mod_hooks.enabled():
+        if mod in (entry.get('id'), entry.get('name')):
+            return entry.get('id')
     return mod
 
 
@@ -191,11 +197,11 @@ def _achievement_done(ref, profile):
 
     ref = str(ref)
     rows = mod_hooks.achievements(profile)
-    if not any(r['id'] == ref or r['id'].endswith(':' + ref) for r in rows):
+    if not any(row['id'] == ref or row['id'].endswith(':' + ref) for row in rows):
         import achievement_model
 
         rows = achievement_model.entries(profile)
-    return any(r.get('done') for r in rows if r['id'] == ref or r['id'].endswith(':' + ref))
+    return any(row.get('done') for row in rows if row['id'] == ref or row['id'].endswith(':' + ref))
 
 
 def holds(cond, run, mod=None):
@@ -205,12 +211,15 @@ def holds(cond, run, mod=None):
         return True
     if 'card' in cond:
         pool = run.get('pool') or []
-        if not all(int(c) in pool for c in (cond['card'] if isinstance(cond['card'], list) else [cond['card']])):
+        if not all(
+            int(card_id) in pool for card_id in (cond['card'] if isinstance(cond['card'], list) else [cond['card']])
+        ):
             return False
     if 'deck_card' in cond:
         deck = _deck(run)
         if not all(
-            int(c) in deck for c in (cond['deck_card'] if isinstance(cond['deck_card'], list) else [cond['deck_card']])
+            int(card_id) in deck
+            for card_id in (cond['deck_card'] if isinstance(cond['deck_card'], list) else [cond['deck_card']])
         ):
             return False
     for key, value in (
@@ -264,24 +273,24 @@ def holds(cond, run, mod=None):
 def _boss_round(run):
     import boss_preview
 
-    rd = int(run.get('round', 0)) + (1 if run.get('stage') == 'duel' else 0)
-    return boss_preview.boss_round(rd)
+    duel_round = int(run.get('round', 0)) + (1 if run.get('stage') == 'duel' else 0)
+    return boss_preview.boss_round(duel_round)
 
 
 def _remove_card(run, cid):
     """Takes one copy of a card out of the card pool: a copy outside the deck first. The deck and the misprints keep
     pointing at the same cards (they hold pool indexes)."""
     pool = run.get('pool') or []
-    copies = [i for i, c in enumerate(pool) if c == cid]
+    copies = [index for index, card in enumerate(pool) if card == cid]
     if not copies:
         return False
     selected = set(run.get('selected') or [])
-    spare = [i for i in copies if i not in selected]
-    i = (spare or copies)[-1]
-    pool.pop(i)
-    run['selected'] = [j - (j > i) for j in run.get('selected') or [] if j != i]
+    spare = [index for index in copies if index not in selected]
+    index = (spare or copies)[-1]
+    pool.pop(index)
+    run['selected'] = [j - (j > index) for j in run.get('selected') or [] if j != index]
     if run.get('card_mods'):
-        run['card_mods'] = {str(int(k) - (int(k) > i)): v for k, v in run['card_mods'].items() if int(k) != i}
+        run['card_mods'] = {str(int(k) - (int(k) > index)): v for k, v in run['card_mods'].items() if int(k) != index}
     return True
 
 
@@ -306,8 +315,8 @@ def apply_rewards(run, do, rng=None, skip=(), mod='', traded=()):
 
         run['gold'] = max(0, int(mod_hooks._apply(int(run.get('gold') or 0), do['coins'])))
     if 'heal' in do and 'heal' not in skip:
-        n = int(do['heal'])
-        run['lp'] = int(run.get('lp') or 0) + n if n >= 0 else max(1, int(run.get('lp') or 0) + n)
+        amount = int(do['heal'])
+        run['lp'] = int(run.get('lp') or 0) + amount if amount >= 0 else max(1, int(run.get('lp') or 0) + amount)
     # challenge_level -1 is Easy mode, which gives no relics, so relic rewards are skipped there.
     if run.get('challenge_level') != -1:
         import campaign as g
@@ -323,7 +332,9 @@ def apply_rewards(run, do, rng=None, skip=(), mod='', traded=()):
             ]
             if options and not (run.get('relic_offer') or {}).get('options'):
                 run['relic_offer'] = dict(
-                    options=options[:6], rerolls_left=0, title=str(do.get('title') or 'Choose a relic')[:60]
+                    options=options[:RELIC_CHOICE_MAX],
+                    rerolls_left=0,
+                    title=str(do.get('title') or 'Choose a relic')[:60],
                 )
                 out['relic_choice'] = True
     for key in _list(do.get('remove_relic', [])) if 'remove_relic' not in skip else []:
@@ -343,8 +354,8 @@ def apply_rewards(run, do, rng=None, skip=(), mod='', traded=()):
         import campaign as g
 
         pool = [int(c) for c in _list(pick.get('from', [])) if int(c) in g.BY_ID] or [c['id'] for c in g.CARDS]
-        n = max(0, min(30, int(pick.get('n', 1)))) * (len(traded) if pick.get('per_card') else 1)
-        cards = [rng.choice(pool) for _ in range(n)]
+        amount = max(0, min(RANDOM_CARDS_MAX, int(pick.get('n', 1)))) * (len(traded) if pick.get('per_card') else 1)
+        cards = [rng.choice(pool) for _ in range(amount)]
         run['pool'] = list(run.get('pool') or []) + cards
         out.setdefault('cards', []).extend(cards)
     for cid in _list(do.get('remove_card', [])) if 'remove_card' not in skip else []:
@@ -387,8 +398,8 @@ def trade_allowed(run, rule, index):
     if rule.get('from') and cid not in {int(c) for c in _list(rule['from'])}:
         return False
     kind = rule.get('kind')
-    ctype = int((g.BY_ID.get(cid) or {}).get('data', {}).get('type', 0))
-    return not kind or bool(ctype & {'monster': 1, 'spell': 2, 'trap': 4}.get(kind, 0))
+    card_type = int((g.BY_ID.get(cid) or {}).get('data', {}).get('type', 0))
+    return not kind or bool(card_type & {'monster': 1, 'spell': 2, 'trap': 4}.get(kind, 0))
 
 
 def _pay(run, do, picked):
@@ -401,15 +412,17 @@ def _pay(run, do, picked):
         raise ValueError(f'This costs {pay_lp} LP.')
     rule, indexes = do.get('trade_cards'), []
     if isinstance(rule, dict):
-        n = max(1, int(rule.get('n', 1)))
+        count = max(1, int(rule.get('n', 1)))
         try:
             indexes = sorted({int(i) for i in picked or []})
         except (TypeError, ValueError):
             raise ValueError('Pick the cards to trade.')
         if len(indexes) != len(picked or []) or not (
-            1 <= len(indexes) <= n if rule.get('up_to') else len(indexes) == n
+            1 <= len(indexes) <= count if rule.get('up_to') else len(indexes) == count
         ):
-            raise ValueError(f"Pick {'up to ' if rule.get('up_to') else ''}{n} card{'s' if n != 1 else ''} to trade.")
+            raise ValueError(
+                f"Pick {'up to ' if rule.get('up_to') else ''}{count} card{'s' if count != 1 else ''} to trade."
+            )
         if not all(trade_allowed(run, rule, i) for i in indexes):
             raise ValueError('One of these cards cannot be traded.')
     run['gold'] = int(run.get('gold') or 0) - pay
@@ -476,12 +489,12 @@ def reward(run, value, rng=None):
         profile = storage.profile()
         if key in profile.get('mod_rewards_taken', []):
             raise ValueError('This reward was already taken.')
-        profile['mod_rewards_taken'] = (profile.get('mod_rewards_taken', []) + [key])[-500:]
+        profile['mod_rewards_taken'] = (profile.get('mod_rewards_taken', []) + [key])[-REWARDS_KEPT_EVER:]
         storage.write(storage.ROOT / 'profile.json', profile)
     elif once == 'run':
         if key in run.get('mod_rewards_taken', []):
             raise ValueError('This reward was already taken.')
-        run['mod_rewards_taken'] = (run.get('mod_rewards_taken', []) + [key])[-200:]
+        run['mod_rewards_taken'] = (run.get('mod_rewards_taken', []) + [key])[-REWARDS_KEPT_RUN:]
     traded = _pay(run, action, (value or {}).get('cards'))
     out = apply_rewards(run, action, rng or random, mod=entry.get('mod', ''), traded=traded)
     if traded:
@@ -541,60 +554,63 @@ def _triggers(e):
     on, who = e['on'], _side(e.get('whose'), 'you' if e['on'] == 'lp_below' else 'any')
     code = int(e['card']) if str(e.get('card', '')).isdigit() else None
     is_code = f' and c:IsCode({code})' if code else ''
-    ctrl = f'c:IsControler({who})' if who else 'true'
+    controller_check = f'c:IsControler({who})' if who else 'true'
     if on == 'turn_start':
         return [('EVENT_PHASE_START+PHASE_DRAW', f'Duel.GetTurnPlayer()=={who}' if who else 'true')]
     if on == 'lp_below':
-        p, n = who or '0', int(e.get('below', 0))
-        return [('EVENT_ADJUST', f'Duel.GetLP({p})<{n}'), ('EVENT_DAMAGE', f'Duel.GetLP({p})<{n}')]
+        player, limit = who or '0', int(e.get('below', 0))
+        return [('EVENT_ADJUST', f'Duel.GetLP({player})<{limit}'), ('EVENT_DAMAGE', f'Duel.GetLP({player})<{limit}')]
     if on == 'card_played':
-        summon = f'eg:IsExists(function(c) return {ctrl}{is_code} end,1,nil)'
+        summon = f'eg:IsExists(function(c) return {controller_check}{is_code} end,1,nil)'
         played = (
             f're and re:IsHasType(EFFECT_TYPE_ACTIVATE)'
             + (f' and rp=={who}' if who else '')
             + (f' and re:GetHandler():IsCode({code})' if code else '')
         )
         return [
-            (c, summon) for c in ('EVENT_SUMMON_SUCCESS', 'EVENT_SPSUMMON_SUCCESS', 'EVENT_FLIP_SUMMON_SUCCESS')
+            (event_code, summon)
+            for event_code in ('EVENT_SUMMON_SUCCESS', 'EVENT_SPSUMMON_SUCCESS', 'EVENT_FLIP_SUMMON_SUCCESS')
         ] + [('EVENT_CHAINING', played)]
     if on == 'monster_destroyed':
-        prev = f'c:IsPreviousControler({who}) and ' if who else ''
+        previous_controller = f'c:IsPreviousControler({who}) and ' if who else ''
         return [
             (
                 'EVENT_DESTROYED',
-                f'eg:IsExists(function(c) return {prev}c:IsPreviousLocation(LOCATION_MZONE){is_code} end,1,nil)',
+                f'eg:IsExists(function(c) return {previous_controller}c:IsPreviousLocation(LOCATION_MZONE){is_code} end,1,nil)',
             )
         ]
     raise ValueError(f'unknown in-duel moment {on}')
 
 
 def _duel_actions(actions):
-    """Lua lines for an in-duel event's actions. `p` is the player they happen to (0 = you, 1 = opponent)."""
+    """Lua lines for an in-duel event's actions. `player` is the player they happen to (0 = you, 1 = opponent)."""
     import mod_relic_blocks as mrb
 
     out = []
-    for a in actions:
-        if not isinstance(a, dict):
+    for action in actions:
+        if not isinstance(action, dict):
             continue
-        p = 1 if a.get('side') == 'opponent' else 0
-        if 'lp' in a:
-            n = int(a['lp'])
+        player = 1 if action.get('side') == 'opponent' else 0
+        if 'lp' in action:
+            amount = int(action['lp'])
             out.append(
-                f'Duel.Recover({p},{n},REASON_EFFECT)' if n > 0 else f'Duel.SetLP({p},math.max(0,Duel.GetLP({p})-{-n}))'
+                f'Duel.Recover({player},{amount},REASON_EFFECT)'
+                if amount > 0
+                else f'Duel.SetLP({player},math.max(0,Duel.GetLP({player})-{-amount}))'
             )
         for key, code in (('atk', 'EFFECT_UPDATE_ATTACK'), ('def', 'EFFECT_UPDATE_DEFENSE')):
-            if key in a:
+            if key in action:
                 out.append(
                     f'do local x=Effect.GlobalEffect() x:SetType(EFFECT_TYPE_FIELD) x:SetCode({code}) '
-                    f'x:SetTargetRange(LOCATION_MZONE,0) x:SetValue({int(a[key])}) Duel.RegisterEffect(x,{p}) end'
+                    f'x:SetTargetRange(LOCATION_MZONE,0) x:SetValue({int(action[key])}) Duel.RegisterEffect(x,{player}) end'
                 )
-        if 'draw' in a and int(a['draw']) > 0:
-            out.append(f'Duel.Draw({p},{min(5, int(a["draw"]))},REASON_EFFECT)')
-        for b in a.get('blocks') or []:
-            mrb._check(b, 'do')
-            if b['k'] in mrb.CONTINUOUS_ONLY | mrb.CAMPAIGN_ACTIONS | set(mrb.PASSIVE_ACTIONS):
-                raise ValueError(f'the block "{b["k"]}" does not work in an in-duel event')
-            out.append(mrb._action(b, p, 1 - p))
+        if 'draw' in action and int(action['draw']) > 0:
+            out.append(f'Duel.Draw({player},{min(EVENT_DRAW_MAX, int(action["draw"]))},REASON_EFFECT)')
+        for block in action.get('blocks') or []:
+            mrb._check(block, 'do')
+            if block['k'] in mrb.CONTINUOUS_ONLY | mrb.CAMPAIGN_ACTIONS | set(mrb.PASSIVE_ACTIONS):
+                raise ValueError(f'the block "{block["k"]}" does not work in an in-duel event')
+            out.append(mrb._action(block, player, 1 - player))
     return out
 
 
@@ -605,9 +621,9 @@ def _turn_lua(spec):
             f'Duel.GetTurnCount()>={int(spec["min"])}' if 'min' in spec else '',
             f'Duel.GetTurnCount()<={int(spec["max"])}' if 'max' in spec else '',
         ]
-        return ' and '.join(p for p in parts if p) or 'true'
+        return ' and '.join(part for part in parts if part) or 'true'
     if isinstance(spec, list):
-        return '(' + ' or '.join(f'Duel.GetTurnCount()=={int(t)}' for t in spec) + ')' if spec else 'true'
+        return '(' + ' or '.join(f'Duel.GetTurnCount()=={int(turn)}' for turn in spec) + ')' if spec else 'true'
     return f'Duel.GetTurnCount()=={int(spec)}'
 
 
@@ -621,12 +637,12 @@ def event_lua(e, hint):
         if chance is not None and chance < 1
         else ''
     )
-    acts = ' '.join(_duel_actions(e.get('do') or []))
+    actions_lua = ' '.join(_duel_actions(e.get('do') or []))
     repeat = bool(e.get('repeat'))
     lp_rearm = e['on'] == 'lp_below' and repeat
-    regs = []
+    registrations = []
     for i, (code, trigger) in enumerate(_triggers(e)):
-        regs.append(
+        registrations.append(
             f'local function c{i}(e,tp,eg,ep,ev,re,r,rp) if not ok() then return false end '
             + (
                 f'if not ({trigger}) then armed=true return false end return armed '
@@ -645,7 +661,7 @@ def event_lua(e, hint):
         f'local function ok() if busy or {once} or (use_turn==Duel.GetTurnCount() and uses>={USES_PER_TURN}) then return false end return {turn} end '
         f'local function op(e,tp,eg,ep,ev,re,r,rp) used=true armed=false '
         f'if use_turn~=Duel.GetTurnCount() then use_turn,uses=Duel.GetTurnCount(),0 end uses=uses+1 {roll}'
-        f'busy=true Duel.Hint(HINT_MESSAGE,0,{hint}) {acts} busy=false end ' + ' '.join(regs) + ' end'
+        f'busy=true Duel.Hint(HINT_MESSAGE,0,{hint}) {actions_lua} busy=false end ' + ' '.join(registrations) + ' end'
     )
 
 
@@ -660,31 +676,31 @@ def duel_lua(run):
     ctx = dict(duel=duel, boss=duel % content.BOSS_EVERY == 0, opponent=run.get('opponent'))
     lines = []
     for entry in entries:
-        for n, e in enumerate(entry.get('events') or []):
-            if not isinstance(e, dict) or e.get('on') not in DUEL_ONS:
+        for index, event in enumerate(entry.get('events') or []):
+            if not isinstance(event, dict) or event.get('on') not in DUEL_ONS:
                 continue
-            cond = {k: v for k, v in (e.get('if') or {}).items() if k not in ('turn', 'chance')}
+            cond = {k: v for k, v in (event.get('if') or {}).items() if k not in ('turn', 'chance')}
             try:
                 if not mod_hooks._holds({'if': cond, 'mod': entry.get('id')}, run, ctx, random):
                     continue
                 lines.append(
-                    f'-- mod event {entry.get("mod")} #{n}\n'
-                    + event_lua(e, HINT + int(entry.get('index', 0)) * 1000 + n)
+                    f'-- mod event {entry.get("mod")} #{index}\n'
+                    + event_lua(event, HINT + int(entry.get('index', 0)) * EVENTS_PER_MOD + index)
                 )
             except (ValueError, TypeError, KeyError) as error:
-                _problem(f'{entry.get("mod")}: in-duel event {n + 1}: {error}')
+                _problem(f'{entry.get("mod")}: in-duel event {index + 1}: {error}')
     return lines
 
 
 def check_events():
     """Reports in-duel events that cannot be written (bad blocks or moments), once, at start (ui_content_json)."""
     for entry in events_files():
-        for n, e in enumerate(entry.get('events') or []):
-            if isinstance(e, dict) and e.get('on') in DUEL_ONS:
+        for index, event in enumerate(entry.get('events') or []):
+            if isinstance(event, dict) and event.get('on') in DUEL_ONS:
                 try:
-                    event_lua(e, HINT)
+                    event_lua(event, HINT)
                 except (ValueError, TypeError, KeyError) as error:
-                    _problem(f'{entry.get("mod")}: in-duel event {n + 1}: {error}')
+                    _problem(f'{entry.get("mod")}: in-duel event {index + 1}: {error}')
 
 
 # ---- Curses per Challenge Level and per boss (item 17) --------------------------------------------------------------
@@ -720,18 +736,20 @@ def curse_block(level):
     levels, _ = curse_specs()
     if not levels:
         return set()
-    added = {k for _, spec in levels for k in _list(spec.get('add', []))}
+    added = {curse for _, spec in levels for curse in _list(spec.get('add', []))}
     present = {
-        k: k not in added for _, spec in levels for k in _list(spec.get('add', [])) + _list(spec.get('remove', []))
+        curse: curse not in added
+        for _, spec in levels
+        for curse in _list(spec.get('add', [])) + _list(spec.get('remove', []))
     }
     for at, spec in levels:
         if at > int(level or 0):
             break
-        for k in _list(spec.get('add', [])):
-            present[k] = True
-        for k in _list(spec.get('remove', [])):
-            present[k] = False
-    return {k for k, on in present.items() if not on}
+        for curse in _list(spec.get('add', [])):
+            present[curse] = True
+        for curse in _list(spec.get('remove', [])):
+            present[curse] = False
+    return {curse for curse, is_present in present.items() if not is_present}
 
 
 def boss_curses(run, curses):
@@ -744,15 +762,18 @@ def boss_curses(run, curses):
     if not levels and not bosses and not plan:
         return curses
     extra = [
-        k for at, spec in levels if at <= int(run.get('challenge_level') or 0) for k in _list(spec.get('forced', []))
+        curse
+        for at, spec in levels
+        if at <= int(run.get('challenge_level') or 0)
+        for curse in _list(spec.get('forced', []))
     ]
     extra += bosses.get(run.get('opponent'), [])
     if plan.get('loop') == int(run.get('loop') or 0) and plan.get('round') == int(run.get('round', 0)):
         extra += plan.get('curses', [])
     out = list(curses)
-    for k in extra:
-        if k in content.CURSES and k not in out:
-            out.append(k)
+    for curse in extra:
+        if curse in content.CURSES and curse not in out:
+            out.append(curse)
     return out
 
 
@@ -765,13 +786,13 @@ def ui_data():
         check_events()
         levels, bosses = curse_specs()
         for _, spec in levels:
-            for k in [k for part in ('add', 'remove', 'forced') for k in _list(spec.get(part, []))]:
-                if k not in content.CURSES:
-                    _problem(f'A Challenge Level names the curse "{k}", which does not exist')
+            for curse in [curse for part in ('add', 'remove', 'forced') for curse in _list(spec.get(part, []))]:
+                if curse not in content.CURSES:
+                    _problem(f'A Challenge Level names the curse "{curse}", which does not exist')
         for opponent, keys in bosses.items():
-            for k in keys:
-                if k not in content.CURSES:
-                    _problem(f'The boss {opponent} has the curse "{k}", which does not exist')
+            for curse in keys:
+                if curse not in content.CURSES:
+                    _problem(f'The boss {opponent} has the curse "{curse}", which does not exist')
     except Exception:
         _problem('Mod events could not be checked.\n' + traceback.format_exc(limit=3))
     intros = {}
@@ -781,7 +802,9 @@ def ui_data():
             opponent = mod_hooks._ref_id(ref)
             if isinstance(intro, dict) and opponent is not None:
                 shown = {
-                    k: str(intro[k])[: 200 if k == 'line' else 300] for k in ('image', 'line', 'sound') if intro.get(k)
+                    field: str(intro[field])[: 200 if field == 'line' else 300]
+                    for field in ('image', 'line', 'sound')
+                    if intro.get(field)
                 }
                 if shown:
                     intros[str(opponent)] = shown

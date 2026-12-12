@@ -4,6 +4,11 @@
 // the device with that code (device-backup.js), so the wording promises only what the design guarantees.
 import { saveDeckImage } from './save-deck-image.js';
 
+const CODE_IMAGE_WIDTH = 1000; // the code image saved on Android
+const CODE_IMAGE_HEIGHT = 420;
+const CODE_IMAGE_CENTER = 500; // half of CODE_IMAGE_WIDTH: the text is centred there
+const REVOKE_DELAY_MS = 30000; // keeps the text file's URL alive while the download starts
+
 const PRIVACY =
   '<p>Cloud save is off unless you turn it on.</p><p>Your save is encrypted on this device with your code before it is uploaded. The server only keeps that encrypted file and when it was last updated: no name, email or account. It cannot read your save or work out your code.</p><p>Only someone with your code can open your save, so keep it private. If you lose it, nobody can recover your cloud save for you, not even the developer.</p><p>A cloud save that has not been updated for a year is deleted. You can delete yours at any time under Reset Progress.</p>';
 
@@ -41,30 +46,32 @@ export function cloudRestoreMarkup(btn, message = '') {
 
 // Summary of a save found for the typed code (wins, runs, characters, run in progress), with the confirm button.
 export function cloudFoundMarkup(found, btn, esc) {
-  const s = found.summary,
+  const summary = found.summary,
     when = found.savedAt ? new Date(found.savedAt).toLocaleString() : 'an unknown time';
   const facts = [
-    `${s.wins} ${s.wins === 1 ? 'win' : 'wins'}`,
-    `${s.runs} ${s.runs === 1 ? 'run' : 'runs'}`,
-    `${s.characters} ${s.characters === 1 ? 'character' : 'characters'} unlocked`
+    `${summary.wins} ${summary.wins === 1 ? 'win' : 'wins'}`,
+    `${summary.runs} ${summary.runs === 1 ? 'run' : 'runs'}`,
+    `${summary.characters} ${summary.characters === 1 ? 'character' : 'characters'} unlocked`
   ];
-  if (s.inRun) facts.push('a run in progress');
+  if (summary.inRun) facts.push('a run in progress');
   return `<p>${found.replaced ? 'The replaced save from' : 'Found your cloud save from'} <strong>${esc(when)}</strong>: ${esc(facts.join(', '))}.</p><p>${found.replaced ? 'Restoring replaces the progress on this device with it, and the next upload sends it to your cloud save.' : 'Restoring replaces the progress on this device with it, and this device keeps saving to the same code.'}</p><div class="settings-actions">${btn('Restore this save', 'cloud-restore-confirm', '', 'danger')}${btn('Cancel', 'close')}</div>`;
 }
 
 // Two devices on one code (NickDemon, Discord 2026-12-01): both saves changed since they last matched, so the player
 // picks one before anything uploads or downloads. Each line is its own text so the 8 languages translate it.
-const count = n => Math.max(0, Math.floor(Number(n) || 0)).toLocaleString('en-US');
+const count = value => Math.max(0, Math.floor(Number(value) || 0)).toLocaleString('en-US');
 // Shadow Betting's own short form (K, M, B, T...) without loading the minigame's model at the start.
-const coins = n => {
+const coins = value => {
   const units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
-  let v = Math.max(0, Number(n) || 0),
-    i = 0;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1000;
-    i++;
+  let amount = Math.max(0, Number(value) || 0),
+    unit = 0;
+  while (amount >= 1000 && unit < units.length - 1) {
+    amount /= 1000;
+    unit++;
   }
-  return i ? (Math.floor(v * 100) / 100).toLocaleString('en-US') + units[i] : Math.floor(v).toLocaleString('en-US');
+  return unit
+    ? (Math.floor(amount * 100) / 100).toLocaleString('en-US') + units[unit]
+    : Math.floor(amount).toLocaleString('en-US');
 };
 // One side (this device or the cloud) of the "saves are different" choice, listing what that save has.
 export function cloudSyncSideMarkup(title, side, esc) {
@@ -77,7 +84,7 @@ export function cloudSyncSideMarkup(title, side, esc) {
     side.coins !== null && side.coins !== undefined ? `Shadow Betting coins: ${coins(side.coins)}` : '',
     side.inRun ? 'A run in progress' : ''
   ].filter(Boolean);
-  return `<section class="cloud-sync-side"><h3>${esc(title)}</h3>${side.platform && title === 'Cloud save' ? `<p class="muted">${esc(`Saved from: ${side.platform}`)}</p>` : ''}<ul>${rows.map(r => `<li>${esc(r)}</li>`).join('')}</ul></section>`;
+  return `<section class="cloud-sync-side"><h3>${esc(title)}</h3>${side.platform && title === 'Cloud save' ? `<p class="muted">${esc(`Saved from: ${side.platform}`)}</p>` : ''}<ul>${rows.map(row => `<li>${esc(row)}</li>`).join('')}</ul></section>`;
 }
 // The "saves are different" choice (see the comment above): keep the cloud save or the one on this device.
 export function cloudSyncMarkup(found, esc) {
@@ -104,35 +111,35 @@ export async function copyCloudCode(code) {
 export async function saveCloudCode(code) {
   if (globalThis.ShadowNative?.saveDeckImage) {
     const canvas = document.createElement('canvas');
-    canvas.width = 1000;
-    canvas.height = 420;
-    const g = canvas.getContext('2d');
-    g.fillStyle = '#102833';
-    g.fillRect(0, 0, 1000, 420);
-    g.fillStyle = '#ffffff';
-    g.font = '600 40px Georgia,serif';
-    g.textAlign = 'center';
-    g.fillText('YGO Rogue Duelist cloud save code', 500, 90);
-    g.fillStyle = '#ffffff';
-    g.font = '800 96px "Courier New",monospace';
-    g.fillText(code, 500, 230);
-    g.fillStyle = '#b9d2da';
-    g.font = '28px Arial,sans-serif';
-    g.fillText('Settings › Saved Data › Restore from code', 500, 320);
-    g.fillText('Keep this private: it unlocks your save.', 500, 365);
+    canvas.width = CODE_IMAGE_WIDTH;
+    canvas.height = CODE_IMAGE_HEIGHT;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#102833';
+    context.fillRect(0, 0, CODE_IMAGE_WIDTH, CODE_IMAGE_HEIGHT);
+    context.fillStyle = '#ffffff';
+    context.font = '600 40px Georgia,serif';
+    context.textAlign = 'center';
+    context.fillText('YGO Rogue Duelist cloud save code', CODE_IMAGE_CENTER, 90);
+    context.fillStyle = '#ffffff';
+    context.font = '800 96px "Courier New",monospace';
+    context.fillText(code, CODE_IMAGE_CENTER, 230);
+    context.fillStyle = '#b9d2da';
+    context.font = '28px Arial,sans-serif';
+    context.fillText('Settings › Saved Data › Restore from code', CODE_IMAGE_CENTER, 320);
+    context.fillText('Keep this private: it unlocks your save.', CODE_IMAGE_CENTER, 365);
     const blob = await new Promise((resolve, reject) =>
-      canvas.toBlob(b => (b ? resolve(b) : reject(Error('Could not prepare the image.'))), 'image/png')
+      canvas.toBlob(blob => (blob ? resolve(blob) : reject(Error('Could not prepare the image.'))), 'image/png')
     );
     return saveDeckImage(blob, 'YGO Rogue cloud save code');
   }
   const text = `YGO Rogue Duelist cloud save code: ${code}\r\n\r\nTo get your save back, open Settings, Saved Data, Restore from code and type it in.\r\nKeep this code private: anyone with it can open your save.\r\n`;
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' })),
-    a = document.createElement('a');
-  a.href = url;
-  a.download = 'YGO Rogue cloud save code.txt';
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+    link = document.createElement('a');
+  link.href = url;
+  link.download = 'YGO Rogue cloud save code.txt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   return 'Text file download started.';
 }

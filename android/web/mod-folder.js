@@ -67,9 +67,9 @@ export const hasModsFolder = () => !!bridge();
 export const canOpenModsFolder = () => !!bridge()?.open;
 // Opens the folder in the system file manager; false when not possible.
 export async function openModsFolder() {
-  const b = bridge();
-  if (!b?.open) return false;
-  return !!(await b.open());
+  const native = bridge();
+  if (!native?.open) return false;
+  return !!(await native.open());
 }
 // The folder's path as text, or '' when unknown.
 export async function modsFolderPath() {
@@ -84,25 +84,25 @@ export const canChooseModsFolder = () => !!bridge()?.choose;
 // {path, custom} of the folder in use, or null when it can't be read.
 export async function modsFolderInfo() {
   try {
-    const f = await bridge()?.list();
-    return f ? { path: String(f.path || ''), custom: !!f.custom } : null;
+    const folder = await bridge()?.list();
+    return folder ? { path: String(folder.path || ''), custom: !!folder.custom } : null;
   } catch {
     return null;
   }
 }
 // The app's folder picker: the chosen folder's path, or '' when cancelled. Its ZIPs are installed by the caller (syncModsFolder).
 export async function chooseModsFolder() {
-  const b = bridge();
-  if (!b?.choose) return '';
-  const r = await b.choose();
-  return r?.path ? String(r.path) : '';
+  const native = bridge();
+  if (!native?.choose) return '';
+  const chosen = await native.choose();
+  return chosen?.path ? String(chosen.path) : '';
 }
 // Back to the app's own folder: its path.
 export async function resetModsFolder() {
-  const b = bridge();
-  if (!b?.reset) return '';
-  const r = await b.reset();
-  return r?.path ? String(r.path) : '';
+  const native = bridge();
+  if (!native?.reset) return '';
+  const folder = await native.reset();
+  return folder?.path ? String(folder.path) : '';
 }
 
 // Decodes the base64 text the native side sends back for a file.
@@ -116,16 +116,16 @@ function bytesOf(base64) {
 // Returns {installed:[names], problems:[text]}. Never throws: a folder that can't be read only skips this step.
 export async function syncModsFolder() {
   const out = { installed: [], problems: [] },
-    b = bridge();
-  if (!b) return out;
+    native = bridge();
+  if (!native) return out;
   let folder;
   try {
-    folder = await b.list();
+    folder = await native.list();
   } catch {
     return out;
   }
   const files = Array.isArray(folder?.files)
-    ? folder.files.filter(f => /\.(zip|ygomod)$/i.test(String(f?.name || '')))
+    ? folder.files.filter(file => /\.(zip|ygomod)$/i.test(String(file?.name || '')))
     : [];
   let seen = {};
   try {
@@ -139,7 +139,7 @@ export async function syncModsFolder() {
     if (seen[name] === mark) continue;
     try {
       if (Number(file.size) > MAX_BYTES) throw Error('larger than 64 MB. Install it from the Mods window instead.');
-      const files = await readZip(bytesOf(await b.read(name))),
+      const files = await readZip(bytesOf(await native.read(name))),
         info = await inspectMod(files);
       // `old.hash` is the mod's content hash (mod-format.js inspectMod).
       const old = await getMod(info.manifest.id);

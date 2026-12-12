@@ -308,7 +308,9 @@ ok(
 );
 const ce = fs.readFileSync(root + 'campaign_expansion.py', 'utf8');
 ok(
-  /pack_ids\s*=\s*\[one\]\s*\*\s*4\s*;?\s*pack_relics\s*=\s*pack_main_relics\(one\)/.test(ce),
+  // One statement per line, or both on one line with ';' (older layout).
+  hasCodeAnyName(ce, 'pack_ids = [NAME] * 4 pack_relics = pack_main_relics(NAME)') ||
+    hasCodeAnyName(ce, 'pack_ids = [NAME] * 4; pack_relics = pack_main_relics(NAME)'),
   'new_run draws from pack_main_relics'
 );
 

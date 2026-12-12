@@ -5,11 +5,16 @@ import { freeJarUse, restockFreeLeft } from './jar-relics.js';
 import { packSummaryParts } from './pack-summary.js';
 import { modCurseIcon } from './mod-loader.js';
 import { assetURL } from './startup-assets.js';
+
+const TYPE_MONSTER = 1; // EDOPro card type bits
+const TYPE_SPELL = 2;
+const TYPE_TRAP = 4;
+const LOW_AMOUNT = 0xffff; // a sum selection's amount: one value in the low 16 bits, an optional second above them
 // Escapes text for the HTML strings built in this module.
-export const safe = s =>
-  String(s ?? '').replace(
+export const safe = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
 // Short local date and time from a save's Unix-seconds timestamp, or "Not recorded".
 export function lastPlayed(value) {
@@ -55,26 +60,30 @@ export const EFFECT_FILTERS = {
   'Summoning': /Special Summon|Ritual Summon|Fusion Summon/i,
   'ATK / DEF': /ATK|DEF/i
 };
-// True when card `c` passes the Type (Monster/Spell/Trap by the card's type bits 1/2/4), Attribute and effect filters.
-export function matchesFilters(c, type, attribute, effect) {
+// True when `card` passes the Type (Monster/Spell/Trap by the card's type bits), Attribute and effect filters.
+export function matchesFilters(card, type, attribute, effect) {
   return (
     (!type ||
       type === 'All types' ||
-      (type === 'Monster' ? c.data.type & 1 : type === 'Spell' ? c.data.type & 2 : c.data.type & 4)) &&
-    (!attribute || attribute === 'All attributes' || c.attribute === attribute) &&
-    (!EFFECT_FILTERS[effect] || EFFECT_FILTERS[effect].test(c.desc || ''))
+      (type === 'Monster'
+        ? card.data.type & TYPE_MONSTER
+        : type === 'Spell'
+          ? card.data.type & TYPE_SPELL
+          : card.data.type & TYPE_TRAP)) &&
+    (!attribute || attribute === 'All attributes' || card.attribute === attribute) &&
+    (!EFFECT_FILTERS[effect] || EFFECT_FILTERS[effect].test(card.desc || ''))
   );
 }
 // Status line for a material/tribute picker: whether the current selection is valid and what is still missing.
-// `m` is the engine's select message, `selected` the chosen indices, `M` the message-type table.
-export function materialStatus(m, selected, engine, M) {
+// `message` is the engine's select message, `selected` the chosen indices, `M` the message-type table.
+export function materialStatus(message, selected, engine, M) {
   const indices = [...selected];
   // Fixed-count pickers (Five-Headed Dragon's 5 materials, flag dd908c58, 2026-11-27) say how many are chosen and how many
   // are still needed: with no Cancel once a material is picked, players kept toggling the same cards.
-  if (m.type === M.SELECT_UNSELECT_CARD) {
-    if (m.can_finish) return { valid: true, text: 'Selection is valid.' };
-    const chosen = (m.unselect_cards || []).length,
-      need = Number(m.min) || 0,
+  if (message.type === M.SELECT_UNSELECT_CARD) {
+    if (message.can_finish) return { valid: true, text: 'Selection is valid.' };
+    const chosen = (message.unselect_cards || []).length,
+      need = Number(message.min) || 0,
       left = need - chosen;
     return {
       valid: false,
@@ -86,23 +95,30 @@ export function materialStatus(m, selected, engine, M) {
           : 'Choose or remove materials to complete the selection.'
     };
   }
-  if (m.type === M.SELECT_SUM) {
-    const chosen = [...(m.selects_must || []), ...indices.map(i => m.selects[i])];
-    const low = chosen.reduce((n, c) => n + Math.min(c.amount & 65535, c.amount >>> 16 || c.amount & 65535), 0),
-      high = chosen.reduce((n, c) => n + Math.max(c.amount & 65535, c.amount >>> 16), 0);
-    const valid = engine.sumValid(m, indices);
+  if (message.type === M.SELECT_SUM) {
+    const chosen = [...(message.selects_must || []), ...indices.map(i => message.selects[i])];
+    const low = chosen.reduce(
+        (total, select) =>
+          total + Math.min(select.amount & LOW_AMOUNT, select.amount >>> 16 || select.amount & LOW_AMOUNT),
+        0
+      ),
+      high = chosen.reduce((total, select) => total + Math.max(select.amount & LOW_AMOUNT, select.amount >>> 16), 0);
+    const valid = engine.sumValid(message, indices);
     return {
       valid,
-      text: `Selected Levels: ${low === high ? low : low + '–' + high} / ${m.amount}${m.select_max ? ' or more' : ''}. ${valid ? 'Valid materials.' : 'Choose a valid combination; extra unnecessary materials cannot be used.'}`
+      text: `Selected Levels: ${low === high ? low : low + '–' + high} / ${message.amount}${message.select_max ? ' or more' : ''}. ${valid ? 'Valid materials.' : 'Choose a valid combination; extra unnecessary materials cannot be used.'}`
     };
   }
-  const units = indices.reduce((n, i) => n + (m.type === M.SELECT_TRIBUTE ? m.selects[i].release_param || 1 : 1), 0);
-  const valid = units >= m.min && indices.length <= m.max;
+  const units = indices.reduce(
+    (total, i) => total + (message.type === M.SELECT_TRIBUTE ? message.selects[i].release_param || 1 : 1),
+    0
+  );
+  const valid = units >= message.min && indices.length <= message.max;
   return {
     valid,
     text: valid
       ? 'Selection is valid.'
-      : `Selected ${units}; choose ${m.min}–${m.max}${m.type === M.SELECT_TRIBUTE ? ' tribute value' : ' cards'}.`
+      : `Selected ${units}; choose ${message.min}–${message.max}${message.type === M.SELECT_TRIBUTE ? ' tribute value' : ' cards'}.`
   };
 }
 
@@ -253,8 +269,8 @@ export function victoryRewardsMarkup(rewards, bonusLabels, secretLabels, notes =
 // use or a restock is available; a mod can scale it with run.mod_reroll_factor (rounded to nearest).
 export function shopRerollPrice(run) {
   if (freeJarUse(run, 'dice_jar', 'shop') || restockFreeLeft(run) > 0) return 0;
-  const n = Math.max(0, Math.trunc(run.shop_rerolls || 0)),
-    price = n < 6 ? [10, 20, 40, 60, 100, 150][n] : 200 + 50 * (n - 6);
-  /* a mod's reroll price (mod_shop_items.py) */ const f = Number(run.mod_reroll_factor);
-  return f >= 0 && run.mod_reroll_factor != null ? Math.max(0, Math.floor(price * f + 0.5)) : price;
+  const rerolls = Math.max(0, Math.trunc(run.shop_rerolls || 0)),
+    price = rerolls < 6 ? [10, 20, 40, 60, 100, 150][rerolls] : 200 + 50 * (rerolls - 6);
+  /* a mod's reroll price (mod_shop_items.py) */ const factor = Number(run.mod_reroll_factor);
+  return factor >= 0 && run.mod_reroll_factor != null ? Math.max(0, Math.floor(price * factor + 0.5)) : price;
 }

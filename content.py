@@ -45,41 +45,49 @@ PACK_BY_ID.update({old: PACK_BY_ID[new] for old, new in PACK_ALIASES.items()})
 def _fill_millennium_puzzles():
     root = Path(__file__).parent
     rows = json.loads((root / 'data/era-cards.json').read_text(encoding='utf8'))
-    era = {c['id']: c['type'] for c in rows}
+    card_types = {c['id']: c['type'] for c in rows}
     names = {c['id']: c['name'] for c in rows}
     aliases = {int(k): v for k, v in json.loads((root / 'data/card-aliases.json').read_text(encoding='utf8')).items()}
     # The four Millennium Puzzle pack ids -> the kind of card each holds (None = every card).
     kinds = {'WC4-20': 'Spell', 'WC4-21': 'Trap', 'WC4-22': 'Monster', 'WC4-23': None}
-    puzzles = {p['id']: p for p in PACKS if p['id'] in kinds}
+    puzzles = {booster['id']: booster for booster in PACKS if booster['id'] in kinds}
 
     def kind(cid):
-        if cid in era:
-            return {'Spell Card': 'Spell', 'Trap Card': 'Trap'}.get(era[cid], 'Monster')
+        if cid in card_types:
+            return {'Spell Card': 'Spell', 'Trap Card': 'Trap'}.get(card_types[cid], 'Monster')
         # Custom cards are not in era-cards.json: their kind is the puzzle pack that already prints them.
-        return next((k for pid, k in kinds.items() if k and cid in puzzles[pid]['common'] + puzzles[pid]['rare']), None)
+        return next(
+            (
+                puzzle_kind
+                for pack_id, puzzle_kind in kinds.items()
+                if puzzle_kind and cid in puzzles[pack_id]['common'] + puzzles[pack_id]['rare']
+            ),
+            None,
+        )
 
     order, rare, rarities = [], set(), {}
-    for p in sorted(PACKS, key=lambda p: p['id'] not in kinds):
-        for cid in p['common'] + p['rare'] + p.get('starter_support', []):
+    for booster in sorted(PACKS, key=lambda p: p['id'] not in kinds):
+        for cid in booster['common'] + booster['rare'] + booster.get('starter_support', []):
             if cid not in rarities:
                 order.append(cid)
                 rarities[cid] = []
-            if cid in p['rare']:
+            if cid in booster['rare']:
                 rare.add(cid)
-            for r in p.get('rarities', {}).get(str(cid), []):
-                if r not in rarities[cid]:
-                    rarities[cid].append(r)
+            for rarity in booster.get('rarities', {}).get(str(cid), []):
+                if rarity not in rarities[cid]:
+                    rarities[cid].append(rarity)
     present, named = set(order), set()
     order = [cid for cid in order if not (cid in aliases and aliases[cid] in present)]
     # Some reprints carry their own ID without an alias entry: keep the first printing of each name.
     order = [cid for cid in order if names.get(cid, cid) not in named and not named.add(names.get(cid, cid))]
-    for pid, want in kinds.items():
+    for pack_id, wanted_kind in kinds.items():
         # Ancient Treasure stays the Green pack's own special pull (card_rarity.ANCIENT_TREASURE_WEIGHT keeps it near 1%).
-        pack = puzzles[pid]
+        pack = puzzles[pack_id]
         pool = [
             cid
             for cid in order
-            if (want is None or kind(cid) == want) and (pid == 'WC4-20' or cid != custom_cards.ANCIENT_TREASURE)
+            if (wanted_kind is None or kind(cid) == wanted_kind)
+            and (pack_id == 'WC4-20' or cid != custom_cards.ANCIENT_TREASURE)
         ]
         pack['common'] = [cid for cid in pool if cid not in rare]
         pack['rare'] = [cid for cid in pool if cid in rare]
@@ -664,6 +672,7 @@ MAX_LP = 999999
 # then "This slot has no valid saved run." A 100,000-card pool is under 1 MB, well inside storage.read's 8 MB file limit.
 MAX_POOL = 100000
 BOSS_EVERY = 3  # every third duel is a boss duel
+DUELS_PER_TIER = 3  # a duel tier lasts three rounds: tier = round // DUELS_PER_TIER + 1, up to Tier 3
 # Keep stable save/opponent IDs; the three retired TP slots are not selectable.
 PLAYABLE_IDS = [i for i in range(len(CHARACTERS)) if i not in (25, 26, 27)]
 
@@ -678,7 +687,7 @@ def starting_packs(index, rng=None):
 
         rng = rng or random
         # Bakura can draw any pack, including character and shop boosters.
-        return [p['id'] for p in rng.sample([p for p in PACKS if not p.get('shop_chance')], 4)]
+        return [pack['id'] for pack in rng.sample([pack for pack in PACKS if not pack.get('shop_chance')], 4)]
     return CHARACTERS[index].get('starting_packs', DRAFTS.get(str(index), [CHARACTERS[index]['pack']] * 4))
 
 
@@ -696,8 +705,8 @@ def copies_deck(run):
 def fixed_deck(run):
     """True when the run's deck cannot be edited by the player."""
     # Copycat and the Standard Dueling Engine play a deck they cannot edit.
-    c = CHARACTERS[run.get('character', 0)]
-    return bool(copies_deck(run) or (c.get('engine_deck') and not run.get('variant')))
+    character = CHARACTERS[run.get('character', 0)]
+    return bool(copies_deck(run) or (character.get('engine_deck') and not run.get('variant')))
 
 
 OPPONENT_TIERS = FIXED_OPPONENTS
@@ -713,7 +722,13 @@ def opponent_record(round_index, index, loop=0):
     override = None if loop else mod_hooks.deck_override(round_index, index)
     if override:
         rows = OPPONENT_TIERS.get(str(index))
-        return read(override, dict(rows[min(2, round_index // 3)] if rows else {}, tier=min(3, round_index // 3 + 1)))
+        return read(
+            override,
+            dict(
+                rows[min(2, round_index // DUELS_PER_TIER)] if rows else {},
+                tier=min(3, round_index // DUELS_PER_TIER + 1),
+            ),
+        )
     if index in UC_OPPONENTS:
         if not loop:
             raise ValueError('UC opponents require a later loop.')
@@ -723,23 +738,23 @@ def opponent_record(round_index, index, loop=0):
         if loop:
             if index not in eligible_opponents(round_index, loop):
                 raise ValueError('Opponent is not eligible for this duel tier.')
-            row4 = json.loads((Path(__file__).parent / 'data/tier4-decks.json').read_text(encoding='utf8')).get(
+            tier4_row = json.loads((Path(__file__).parent / 'data/tier4-decks.json').read_text(encoding='utf8')).get(
                 str(index)
             )
-            if not row4:
+            if not tier4_row:
                 raise ValueError('Opponent has no Tier 4 deck.')
             record = dict(row)
-            record.update(row4)
+            record.update(tier4_row)
             record['tier'] = 4
             return read(record.get('deck') or row.get('tier_decks', {}).get('4'), record)
         if index not in eligible_opponents(round_index, loop):
             raise ValueError('Opponent is not eligible for this duel tier.')
-        tier = min(3, round_index // 3 + 1)
+        tier = min(3, round_index // DUELS_PER_TIER + 1)
         return read(row.get('tier_decks', {}).get(str(tier), row['deck']), dict(row, tier=tier))
     row = (
         json.loads((Path(__file__).parent / 'data/tier4-decks.json').read_text(encoding='utf8'))[str(index)]
         if loop >= 1
-        else OPPONENT_TIERS[str(index)][min(2, round_index // 3)]
+        else OPPONENT_TIERS[str(index)][min(2, round_index // DUELS_PER_TIER)]
     )
     return read(row['deck'], row)
 
@@ -1111,7 +1126,7 @@ def eligible_opponents(round_index, loop=0):
     """Opponent indexes that may be drawn for this round: only the tutorial opponents in the first duel, Tier 4 ones in a later loop."""
     if round_index == 0 and not loop:
         return list(TUTORIAL_OPPONENTS)
-    tier = min(3, round_index // 3 + 1)
+    tier = min(3, round_index // DUELS_PER_TIER + 1)
     if loop:
         tier4 = json.loads((Path(__file__).parent / 'data/tier4-decks.json').read_text(encoding='utf8'))
         tier4_only = [i for i, row in TIER_EXCLUSIVE_OPPONENTS.items() if row.get('tier') == 4 and str(i) in tier4]

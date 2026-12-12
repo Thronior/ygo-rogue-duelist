@@ -35,6 +35,10 @@ LEVELS = {}  # relic key -> (max level, level_up spec or None)
 # Moments a relic's "level_up" may name.
 LEVEL_WHENS = ('duel_won', 'boss_won', 'duel_lost')
 PACK_CHARACTERS = {}  # pack id -> {character ids}; filled by packs_loaded, read by pack_for
+MAX_CARDS_PER_PACK = 30  # the largest "cards_per_pack" a mod may set
+PACK_STARTERS = 3  # Normal-Summonable starters a cards_per_pack pack holds at most, as the game's packs
+ODDS_SEED = 20261209  # fixed seed of pack_odds' trial opens, so the odds window shows the same numbers every time
+MAX_RELIC_LEVEL = 10  # the highest "levels" a mod relic may have
 
 
 def _problem(text):
@@ -63,16 +67,16 @@ def _refs(refs, where):
 def packs_loaded(content):
     """Checks the packs' own fields once the characters exist (mod_hooks.content_loaded)."""
     PACK_CHARACTERS.clear()
-    for p in content.PACKS:
-        where = f'The pack {p.get("name") or p["id"]}'
-        if p.get('characters'):
-            PACK_CHARACTERS[p['id']] = _refs(p['characters'], where)
+    for pack in content.PACKS:
+        where = f'The pack {pack.get("name") or pack["id"]}'
+        if pack.get('characters'):
+            PACK_CHARACTERS[pack['id']] = _refs(pack['characters'], where)
         try:
-            if 'price' in p:
-                p['price'] = max(0, int(p['price']))
-            if 'cards_per_pack' in p:
-                p['cards_per_pack'] = max(1, min(30, int(p['cards_per_pack'])))
-            for slot in p.get('slots') or []:
+            if 'price' in pack:
+                pack['price'] = max(0, int(pack['price']))
+            if 'cards_per_pack' in pack:
+                pack['cards_per_pack'] = max(1, min(MAX_CARDS_PER_PACK, int(pack['cards_per_pack'])))
+            for slot in pack.get('slots') or []:
                 if not isinstance(slot, dict) or not (
                     slot.get('from') in ('common', 'rare', 'any') or isinstance(slot.get('from'), list)
                 ):
@@ -83,8 +87,8 @@ def packs_loaded(content):
                     raise ValueError('a slot\'s "rarity" maps rarity names to weights')
         except (ValueError, TypeError) as error:
             _problem(f'{where}: {error}')
-            p.pop('slots', None)
-            p.pop('cards_per_pack', None)
+            pack.pop('slots', None)
+            pack.pop('cards_per_pack', None)
 
 
 def custom(p):
@@ -107,8 +111,8 @@ def pack_for(runs, p):
     only = PACK_CHARACTERS.get(p.get('id'))
     if not only:
         return True
-    runs = [runs] if isinstance(runs, dict) else [r for r in runs or [] if r]
-    return any(r.get('character') in only for r in runs)
+    runs = [runs] if isinstance(runs, dict) else [run for run in runs or [] if run]
+    return any(run.get('character') in only for run in runs)
 
 
 def _rarity(p, cid):
@@ -124,8 +128,8 @@ def open_pack(p, rng=random, profile=None):
     import campaign as g, card_rarity, unlocks
 
     allowed = lambda cid: cid in g.BY_ID and unlocks.card_allowed(g.BY_ID[cid], profile)
-    common = [c for c in p.get('common', []) if allowed(c)]
-    rare = [c for c in p.get('rare', []) if allowed(c)]
+    common = [cid for cid in p.get('common', []) if allowed(cid)]
+    rare = [cid for cid in p.get('rare', []) if allowed(cid)]
     used, out = set(), []  # used: print identities already in this pack (no card twice); out: the cards drawn
 
     def fresh(pool):
@@ -141,12 +145,12 @@ def open_pack(p, rng=random, profile=None):
         # Draws one card not yet in the pack (a slot's "rarity" first picks the rarity by weight); None if the pool is empty.
         pool = fresh(pool)
         if rarity:
-            have = {}
+            by_rarity = {}
             for cid in pool:
-                have.setdefault(_rarity(p, cid), []).append(cid)
-            names = [n for n in rarity if have.get(n) and float(rarity[n]) > 0]
+                by_rarity.setdefault(_rarity(p, cid), []).append(cid)
+            names = [name for name in rarity if by_rarity.get(name) and float(rarity[name]) > 0]
             if names:
-                pool = have[rng.choices(names, weights=[float(rarity[n]) for n in names], k=1)[0]]
+                pool = by_rarity[rng.choices(names, weights=[float(rarity[name]) for name in names], k=1)[0]]
         if not pool:
             return None
         cid = card_rarity.choose(pool, rng, p.get('rarity_weights'))
@@ -156,15 +160,15 @@ def open_pack(p, rng=random, profile=None):
 
     if p.get('slots'):
         for slot in p['slots']:
-            src = slot['from']
+            source = slot['from']
             pool = (
                 common
-                if src == 'common'
+                if source == 'common'
                 else rare
-                if src == 'rare'
+                if source == 'rare'
                 else common + rare
-                if src == 'any'
-                else [int(c) for c in src if allowed(int(c))]
+                if source == 'any'
+                else [int(cid) for cid in source if allowed(int(cid))]
             )
             for _ in range(int(slot.get('count', 1))):
                 if draw(pool, slot.get('rarity')) is None:
@@ -175,12 +179,12 @@ def open_pack(p, rng=random, profile=None):
     # cards_per_pack: the game's pack (1 premium, up to 3 Normal-Summonable starters, commons) at another size.
     size = int(p['cards_per_pack'])
     basic = [
-        c
-        for c in (common if p.get('draft_only') else common + rare + p.get('starter_support', []))
-        if allowed(c) and g.normal_starter(c)
+        cid
+        for cid in (common if p.get('draft_only') else common + rare + p.get('starter_support', []))
+        if allowed(cid) and g.normal_starter(cid)
     ]
     premium = draw(rare or common)
-    starters = max(0, min(3, len(set(basic)), size - 1) - int(bool(premium) and g.normal_starter(premium)))
+    starters = max(0, min(PACK_STARTERS, len(set(basic)), size - 1) - int(bool(premium) and g.normal_starter(premium)))
     for _ in range(starters):
         if draw(basic) is None:
             break
@@ -201,11 +205,11 @@ def pack_odds(p, profile, trials=1200):
     """The odds window's chances for a custom pack, from opens with a fixed seed (the same every time)."""
     key = (p['id'], repr(p.get('slots')), p.get('cards_per_pack'), len(p.get('common', [])), len(p.get('rare', [])))
     if key not in _odds:
-        rng, seen = random.Random(20261209), {}
+        rng, seen = random.Random(ODDS_SEED), {}
         for _ in range(trials):
             for cid in set(open_pack(p, rng, profile)):
                 seen[cid] = seen.get(cid, 0) + 1
-        _odds[key] = {cid: n / trials for cid, n in seen.items()}
+        _odds[key] = {cid: count / trials for cid, count in seen.items()}
     return _odds[key]
 
 
@@ -218,8 +222,10 @@ def relics_loaded(content, entries):
     LEVELS.clear()
     for entry in entries:
         mod, data = entry['mod'], entry.get('data') or {}
-        rows = [(str(r.get('key', '')), r) for r in data.get('add', []) if isinstance(r, dict)]
-        rows += [(str(k), v) for k, v in (data.get('change') or {}).items() if isinstance(v, dict)]
+        rows = [(str(row.get('key', '')), row) for row in data.get('add', []) if isinstance(row, dict)]
+        rows += [
+            (str(relic), change) for relic, change in (data.get('change') or {}).items() if isinstance(change, dict)
+        ]
         for key, raw in rows:
             if key not in content.ARTIFACTS:
                 continue
@@ -237,7 +243,7 @@ def relics_loaded(content, entries):
                 mod_unlocks.register('relic', key, name, raw['unlock'], mod)
             if raw.get('levels'):
                 try:
-                    top = max(1, min(10, int(raw['levels'])))
+                    top = max(1, min(MAX_RELIC_LEVEL, int(raw['levels'])))
                     spec = raw.get('level_up')
                     if spec is not None and (not isinstance(spec, dict) or spec.get('when') not in LEVEL_WHENS):
                         raise ValueError(f'"level_up" needs "when": one of {", ".join(LEVEL_WHENS)}')
@@ -262,14 +268,14 @@ def relics_loaded(content, entries):
 
 
 def _level_text(spec):
-    # The phrase added to a relic's text, e.g. "beat 2 bosses" (n = spec['every']).
-    n = max(1, int(spec.get('every', 1)))
-    what = {
+    # The phrase added to a relic's text, e.g. "beat 2 bosses" (count = spec['every']).
+    count = max(1, int(spec.get('every', 1)))
+    phrases = {
         'duel_won': ('win a duel', 'win {n} duels'),
         'boss_won': ('beat a boss', 'beat {n} bosses'),
         'duel_lost': ('lose a duel', 'lose {n} duels'),
     }[spec['when']]
-    return what[0] if n == 1 else what[1].format(n=n)
+    return phrases[0] if count == 1 else phrases[1].format(n=count)
 
 
 def level(run, key):

@@ -48,8 +48,8 @@ function applyReducedCSS() {
 applyReducedCSS();
 // Stylesheets added later (a <link> that loads after boot, or a module's own <style>) get the same treatment.
 new MutationObserver(records => {
-  for (const r of records)
-    for (const node of r.addedNodes) {
+  for (const record of records)
+    for (const node of record.addedNodes) {
       if (node.nodeName === 'STYLE') applyReducedCSS();
       else if (node.nodeName === 'LINK' && node.rel === 'stylesheet')
         node.addEventListener('load', applyReducedCSS, { once: true });
@@ -76,7 +76,7 @@ function findTextRules(rules, out) {
     const style = rule.style,
       size = style?.getPropertyValue('font-size');
     if (size && SCALABLE.test(size) && !FIXED_TEXT.test(rule.selectorText || '')) {
-      const px = [...size.matchAll(/([\d.]+)px/g)].map(m => +m[1]);
+      const px = [...size.matchAll(/([\d.]+)px/g)].map(match => +match[1]);
       if (!(px.length && Math.min(...px) >= LARGE_TEXT)) {
         out.push([style, 'font-size', size, style.getPropertyPriority('font-size')]);
         const line = style.getPropertyValue('line-height');
@@ -112,14 +112,26 @@ function scaleText(on) {
 // UI Scale setting range in percent (0 stored = Auto).
 export const UI_SCALE_MIN = 50,
   UI_SCALE_MAX = 200;
+const UI_SCALE_STEP = 5; // percent
+const AUTO_SCALE_WIDTH = 2600; // Auto stays at 100% up to this window width or AUTO_SCALE_HEIGHT
+const AUTO_SCALE_HEIGHT = 1300;
+const BASE_WIDTH = 1920; // Auto grows relative to a 1920x1080 window
+const BASE_HEIGHT = 1080;
+const STEPS_PER_WHOLE = 20; // 100% / UI_SCALE_STEP
 // Auto UI Scale: 100% up to 2600 px wide (or 1300 px high), above that grows in 5% steps relative to a 1920x1080 window.
 export const autoUiScale = () =>
-  innerWidth <= 2600 || innerHeight <= 1300
+  innerWidth <= AUTO_SCALE_WIDTH || innerHeight <= AUTO_SCALE_HEIGHT
     ? 100
-    : Math.min(UI_SCALE_MAX, Math.max(100, Math.floor(Math.min(innerWidth / 1920, innerHeight / 1080) * 20) * 5));
+    : Math.min(
+        UI_SCALE_MAX,
+        Math.max(
+          100,
+          Math.floor(Math.min(innerWidth / BASE_WIDTH, innerHeight / BASE_HEIGHT) * STEPS_PER_WHOLE) * UI_SCALE_STEP
+        )
+      );
 // A saved UI Scale as 50-200 in steps of 5, or 0 for Auto (also for a missing or too small value).
 export const uiScaleValue = value =>
-  Number(value) >= UI_SCALE_MIN ? Math.min(UI_SCALE_MAX, Math.round(Number(value) / 5) * 5) : 0;
+  Number(value) >= UI_SCALE_MIN ? Math.min(UI_SCALE_MAX, Math.round(Number(value) / UI_SCALE_STEP) * UI_SCALE_STEP) : 0;
 const VIEWPORT = /(-?\d*\.?\d+)(dvh|svh|lvh|vh|dvw|svw|lvw|vw|vmin|vmax)\b/g,
   VIEWPORT_TEST = /\d(dvh|svh|lvh|vh|dvw|svw|lvw|vw|vmin|vmax)\b/;
 let viewportFixed = false,
@@ -135,10 +147,10 @@ function findViewportRules(rules, out, skip) {
     const style = rule.style;
     if (style)
       for (let i = 0; i < style.length; i++) {
-        const prop = style[i],
-          value = style.getPropertyValue(prop);
-        if (VIEWPORT_TEST.test(value) && !skip.get(style)?.has(prop))
-          out.push([style, prop, value, style.getPropertyPriority(prop)]);
+        const property = style[i],
+          value = style.getPropertyValue(property);
+        if (VIEWPORT_TEST.test(value) && !skip.get(style)?.has(property))
+          out.push([style, property, value, style.getPropertyPriority(property)]);
       }
     if (rule.cssRules?.length) findViewportRules(rule.cssRules, out, skip);
   }
@@ -146,12 +158,12 @@ function findViewportRules(rules, out, skip) {
 }
 // Rewrites every collected rule from its original value with the current Text Size and viewport fix.
 function restyle() {
-  for (const [style, prop, value, priority] of textRules || []) {
-    const v = fitViewport(value);
-    style.setProperty(prop, textScaled ? `calc(${v} * var(--text-scale,1))` : v, priority);
+  for (const [style, property, value, priority] of textRules || []) {
+    const fitted = fitViewport(value);
+    style.setProperty(property, textScaled ? `calc(${fitted} * var(--text-scale,1))` : fitted, priority);
   }
-  for (const [style, prop, value, priority] of viewportRules || [])
-    style.setProperty(prop, fitViewport(value), priority);
+  for (const [style, property, value, priority] of viewportRules || [])
+    style.setProperty(property, fitViewport(value), priority);
 }
 // Collects and rewrites viewport-unit declarations the first time the UI is zoomed.
 function fixViewport(on) {
@@ -160,9 +172,9 @@ function fixViewport(on) {
   if (on && !viewportRules) {
     textRules ??= collectText();
     const skip = new WeakMap();
-    for (const [style, prop] of textRules) {
+    for (const [style, property] of textRules) {
       if (!skip.has(style)) skip.set(style, new Set());
-      skip.get(style).add(prop);
+      skip.get(style).add(property);
     }
     viewportRules = [];
     for (const sheet of document.styleSheets) {

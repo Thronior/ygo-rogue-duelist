@@ -11,6 +11,9 @@ import approved_relics as ar
 import archetype_relics
 from content import ARTIFACTS
 
+OFFER_SIZE = 3  # shadow relics in one offer
+MIN_CHOICES = 6  # an offer needs at least this many eligible shadow relics
+
 
 def approved():
     """Keys of the shadow relics that can be offered: data/cursed-relics.json's `approved` list plus mods' own."""
@@ -19,7 +22,7 @@ def approved():
     # Shadow relics a mod adds (mod_hooks.SHADOW_RELICS, user 2026-12-07) are offered with the game's.
     import mod_hooks
 
-    return base + tuple(sorted(k for k in mod_hooks.SHADOW_RELICS if k not in base))
+    return base + tuple(sorted(key for key in mod_hooks.SHADOW_RELICS if key not in base))
 
 
 def pending(run):
@@ -46,13 +49,15 @@ def create_offer(run, rng=random):
         return
     if pending(run):
         offer = run['cursed_offer']
-        if all(team_eligible(run, k) for k in offer['options']):
+        if all(team_eligible(run, option) for option in offer['options']):
             return
         choices = [
-            k for k in approved() if k in ARTIFACTS and team_eligible(run, k) and k not in run.get('artifacts', [])
+            option
+            for option in approved()
+            if option in ARTIFACTS and team_eligible(run, option) and option not in run.get('artifacts', [])
         ]
         # A Champion Trophy second pick keeps its smaller list; a first pick needs a full 3.
-        count = min(len(offer['options']), 3) if offer.get('picked') else 3
+        count = min(len(offer['options']), OFFER_SIZE) if offer.get('picked') else OFFER_SIZE
         if count and len(choices) >= count:
             offer['options'] = archetype_relics.sample(choices, count, run, rng)
         elif offer.get('picked'):
@@ -60,11 +65,15 @@ def create_offer(run, rng=random):
         else:
             run.pop('cursed_offer', None)
         return
-    choices = [k for k in approved() if k in ARTIFACTS and team_eligible(run, k) and k not in run.get('artifacts', [])]
-    if len(choices) < 6:
+    choices = [
+        option
+        for option in approved()
+        if option in ARTIFACTS and team_eligible(run, option) and option not in run.get('artifacts', [])
+    ]
+    if len(choices) < MIN_CHOICES:
         return
     run['cursed_offer'] = {
-        'options': archetype_relics.sample(choices, 3, run, rng),
+        'options': archetype_relics.sample(choices, OFFER_SIZE, run, rng),
         'rerolls_left': 1 + int(ar.has(run, 'dice_jar')),
         'boss_round': run['round'],
     }
@@ -76,12 +85,15 @@ def reroll(run, rng=random):
     if not offer or offer['rerolls_left'] <= 0:
         raise ValueError('No shadow-relic reroll remains.')
     eligible = [
-        k
-        for k in approved()
-        if k in ARTIFACTS and team_eligible(run, k) and k not in run.get('artifacts', []) and k not in offer['options']
+        option
+        for option in approved()
+        if option in ARTIFACTS
+        and team_eligible(run, option)
+        and option not in run.get('artifacts', [])
+        and option not in offer['options']
     ]
     # A full fresh set of 3, also on a Champion Trophy second pick that shows only the 2 relics left over (user, 2026-11-25).
-    count = 3
+    count = OFFER_SIZE
     if len(eligible) < count:
         raise ValueError('There are not enough different shadow relics to reroll.')
     offer['options'] = archetype_relics.sample(eligible, count, run, rng)
@@ -112,9 +124,9 @@ def choose(run, key, rng=random):
     ar.reconcile_turn_order(run)
     if offer['extra_picks'] > 0:
         rest = [
-            k
-            for k in offer['options']
-            if k != key and k in ARTIFACTS and team_eligible(run, k) and k not in run['artifacts']
+            option
+            for option in offer['options']
+            if option != key and option in ARTIFACTS and team_eligible(run, option) and option not in run['artifacts']
         ]
         if rest:
             offer['options'] = rest

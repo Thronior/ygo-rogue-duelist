@@ -7,6 +7,10 @@ from the Collector screen, collector-ui.js); the online side lives in the rooms 
 import copy, time, uuid
 import storage, content, random_cards
 
+MAX_NAME_LENGTH = 32  # characters in a duelist's name
+# Sanity cap on client-sent card lists: marked cards per duelist, and cards per zone of a deck draft.
+MAX_LIST_LENGTH = 30000
+
 
 def load():
     """Read collector.json (finishing any interrupted import first) and return its dict {'duelists': [...]}."""
@@ -48,9 +52,9 @@ def dispatch(action, value):
     value = value or {}
     # Card marks (★/✕, card-marks.js) in Ultimate Collector (CITYDRIVER, user 2026-11-24): each duelist keeps the marks of
     # the run it came from. Duelists imported before that start from their character's saved marks (Character settings).
-    for d in data['duelists']:
-        if d.get('status') == 'alive' and not isinstance(d.get('card_marks'), dict):
-            d['card_marks'] = storage.saved_marks(d.get('character'))
+    for entry in data['duelists']:
+        if entry.get('status') == 'alive' and not isinstance(entry.get('card_marks'), dict):
+            entry['card_marks'] = storage.saved_marks(entry.get('character'))
     if action == 'list':
         return data
     if action == 'import':
@@ -74,14 +78,14 @@ def dispatch(action, value):
             raise ValueError(CHEATED)
         source_pool = [cid for cid in source['pool'] if not random_cards.is_random(cid)]
         name = str(value.get('name', '')).strip()
-        if not name or len(name) > 32:
+        if not name or len(name) > MAX_NAME_LENGTH:
             raise ValueError('Use a duelist name with 1–32 characters.')
         # Collector slots are numbered 1-9; a slot is taken while its duelist is alive.
-        occupied = {d['slot'] for d in data['duelists'] if d['status'] == 'alive'}
+        occupied = {entry['slot'] for entry in data['duelists'] if entry['status'] == 'alive'}
         target = int(value['slot'])
         if target not in range(1, 10) or target in occupied:
             raise ValueError('Choose an empty Collector slot.')
-        marks = {str(k): v for k, v in (source.get('card_marks') or {}).items() if v in (1, -1)}
+        marks = {str(card): value for card, value in (source.get('card_marks') or {}).items() if value in (1, -1)}
         duelist = dict(
             id=uuid.uuid4().hex,
             token=uuid.uuid4().hex + uuid.uuid4().hex,  # auth secret sent to the rooms server for this duelist
@@ -104,14 +108,14 @@ def dispatch(action, value):
         data.pop('pending_move')
         save(data)
         return data
-    duelist = next((d for d in data['duelists'] if d['id'] == value.get('id')), None)
+    duelist = next((entry for entry in data['duelists'] if entry['id'] == value.get('id')), None)
     if not duelist:
         raise ValueError('Collector not found.')
     if action == 'delete':
         if duelist.get('status') != 'deleted':
             # Only a duelist the server already marked 'deleted' may be removed locally.
             raise ValueError('Confirm deletion with the server first.')
-        data['duelists'] = [d for d in data['duelists'] if d['id'] != duelist['id']]
+        data['duelists'] = [entry for entry in data['duelists'] if entry['id'] != duelist['id']]
         save(data)
         storage.write((storage.ROOT / 'collector.json').with_suffix('.bak'), data)
         return data
@@ -125,8 +129,8 @@ def dispatch(action, value):
         if (
             mark not in (-1, 0, 1)
             or not ids
-            or len(ids) > 30000
-            or any(not isinstance(i, int) or isinstance(i, bool) for i in ids)
+            or len(ids) > MAX_LIST_LENGTH
+            or any(not isinstance(cid, int) or isinstance(cid, bool) for cid in ids)
         ):
             raise ValueError('Unknown card')
         marks = dict(duelist.get('card_marks') or {})
@@ -135,7 +139,7 @@ def dispatch(action, value):
                 marks[str(cid)] = mark
             else:
                 marks.pop(str(cid), None)
-        if len(marks) > 30000:
+        if len(marks) > MAX_LIST_LENGTH:
             raise ValueError('Too many marked cards.')
         duelist['card_marks'] = marks
         save(data)
@@ -145,8 +149,10 @@ def dispatch(action, value):
             raise ValueError('This duelist has been eliminated.')
         deck = value.get('deck', {})
         if any(
-            not isinstance(deck.get(k), list) or len(deck[k]) > 30000 or any(not isinstance(i, int) for i in deck[k])
-            for k in ('main', 'side', 'extra')
+            not isinstance(deck.get(zone), list)
+            or len(deck[zone]) > MAX_LIST_LENGTH
+            or any(not isinstance(cid, int) for cid in deck[zone])
+            for zone in ('main', 'side', 'extra')
         ):
             raise ValueError('Invalid deck draft.')
         duelist['draftDeck'] = copy.deepcopy(deck)

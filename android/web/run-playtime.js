@@ -10,14 +10,14 @@ const KEY = 'ygo-run-active-seconds-v1',
 // The stored {id, seconds} entry, or null when missing or damaged.
 const read = storage => {
   try {
-    const v = JSON.parse(storage.getItem(KEY) || 'null');
-    return v && typeof v.id === 'string' && Number.isFinite(v.seconds) ? v : null;
+    const entry = JSON.parse(storage.getItem(KEY) || 'null');
+    return entry && typeof entry.id === 'string' && Number.isFinite(entry.seconds) ? entry : null;
   } catch {
     return null;
   }
 };
 // The run's id: when it started, and its save slot.
-export const runPlayId = r => (r?.started_at ? `${r.started_at}:${r._save_slot ?? ''}` : null);
+export const runPlayId = run => (run?.started_at ? `${run.started_at}:${run._save_slot ?? ''}` : null);
 // Seconds one tick adds: the time since the previous tick (at most one tick and a little), only while visible and recently used.
 export function tickSeconds({ now, previous, input, hidden }) {
   if (hidden || now - input >= IDLE) return 0;
@@ -26,22 +26,22 @@ export function tickSeconds({ now, previous, input, hidden }) {
 // Adds seconds to the waiting total of run `id` (starts over when the stored id is another run).
 export function addRunSeconds(id, seconds, storage = localStorage) {
   if (!id || !(seconds > 0)) return;
-  const v = read(storage);
+  const entry = read(storage);
   try {
-    storage.setItem(KEY, JSON.stringify({ id, seconds: (v?.id === id ? v.seconds : 0) + seconds }));
+    storage.setItem(KEY, JSON.stringify({ id, seconds: (entry?.id === id ? entry.seconds : 0) + seconds }));
   } catch {}
 }
 // Whole seconds waiting for run `id` (0 for another run).
 export function pendingRunSeconds(id, storage = localStorage) {
-  const v = read(storage);
-  return id && v?.id === id ? Math.floor(v.seconds) : 0;
+  const entry = read(storage);
+  return id && entry?.id === id ? Math.floor(entry.seconds) : 0;
 }
 // After the campaign took `seconds`, only what was counted since stays waiting.
 export function clearRunSeconds(id, seconds, storage = localStorage) {
-  const v = read(storage);
-  if (!id || v?.id !== id) return;
+  const entry = read(storage);
+  if (!id || entry?.id !== id) return;
   try {
-    storage.setItem(KEY, JSON.stringify({ id, seconds: Math.max(0, v.seconds - seconds) }));
+    storage.setItem(KEY, JSON.stringify({ id, seconds: Math.max(0, entry.seconds - seconds) }));
   } catch {}
 }
 // currentRun() gives the id of the run being played, or null (title screen, finished run, tutorial, sandbox).
@@ -50,10 +50,10 @@ let started = false;
 export function startRunPlaytime(currentRun) {
   if (started || typeof document === 'undefined') return;
   started = true;
-  let last = Date.now(),
+  let lastTick = Date.now(),
     input = Date.now();
   document.addEventListener('visibilitychange', () => {
-    last = Date.now();
+    lastTick = Date.now();
     if (!document.hidden) input = Date.now();
   });
   // click also catches controller presses (gamepad.js clicks the focused button).
@@ -67,8 +67,8 @@ export function startRunPlaytime(currentRun) {
     );
   setInterval(() => {
     const now = Date.now(),
-      previous = last;
-    last = now;
+      previous = lastTick;
+    lastTick = now;
     let id = null;
     try {
       id = currentRun();

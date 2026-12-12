@@ -35,6 +35,97 @@ import cursed_relics, approved_relics as ar
 import relic_fusions
 import random_cards
 
+# EDOPro card type bits (TYPE_*) of card['data']['type'], alone and in the pairs the Bounty List looks for.
+TYPE_MONSTER = 0x1
+TYPE_FUSION = 0x40
+TYPE_RITUAL = 0x80
+FUSION_MONSTER = 0x41  # TYPE_MONSTER | TYPE_FUSION
+RITUAL_MONSTER = 0x81  # TYPE_MONSTER | TYPE_RITUAL
+RITUAL_SPELL = 0x82  # TYPE_SPELL (0x2) | TYPE_RITUAL
+# Copies of one card a Deck may hold (the official limit; Broken Limiter lifts it).
+MAX_COPIES = 3
+# A new run's LP and coins. From Challenge Level LOW_LP_LEVEL a run starts at LOW_LP, and after-duel healing stops there.
+STARTING_LP = 8000
+STARTING_GOLD = 40
+LOW_LP_LEVEL = 4
+LOW_LP = 4000
+# LP Ankh adds when it is got, and to the healing limit for each copy.
+ANKH_LP = 2000
+# From this Challenge Level the bosses' curses stay for the rest of the run, and the first duel of a run brings one.
+PERSISTENT_CURSE_LEVEL = 6
+# Opponents on an ordinary duel's encounter screen (a boss duel offers 1), and the most curses one boss brings.
+ROUTE_CHOICES = 5
+MAX_BOSS_CURSES = 3
+# Highest run['round'] a saved run may hold (load_run's check).
+MAX_SAVED_ROUND = 12
+# Rule-set marks a run saves (version, boss_rules, campaign_rules, reward_rules): load_run redraws the parts of an older
+# save that followed older rules.
+RUN_VERSION = 3
+BOSS_RULES_VERSION = 3
+CAMPAIGN_RULES_VERSION = 4
+REWARD_RULES_VERSION = 5
+# new_run opens the starting packs again, up to this many times, until they make a legal draft: DRAFT_CARDS cards
+# (MAX_COPIES of each at most), DRAFT_STARTERS of them playable starter monsters.
+DRAFT_ATTEMPTS = 500
+DRAFT_CARDS = 20
+DRAFT_STARTERS = 9
+# Cards in an opening hand before relics.
+OPENING_HAND = 5
+# LP the shadow relics Wounded Merchant takes and Loaded Purse gives at the start of a duel, per copy.
+WOUNDED_MERCHANT_LP = 1000
+LOADED_PURSE_LP = 4000
+# EDOPro win reasons (the duel's "reason"): a deck-out, Exodia and Final Countdown.
+WIN_REASON_DECK_OUT = 2
+WIN_REASON_EXODIA = 0x10
+WIN_REASON_FINAL_COUNTDOWN = 0x11
+# The least a won duel pays when a deck-out win gives coins back, and the most the duel feats pay together.
+VICTORY_MINIMUM = 30
+FEAT_PAYOUT_CAP = 400
+# Coins of relic payout lines (rewards): per LP loss for Retribution Ward, per duel for Bottomless Purse (twice after a
+# boss), Pharaoh's Hoard and Sacred Phoenix, and per use of a Golden Card.
+RETRIBUTION_WARD_COINS = 7
+BOTTOMLESS_PURSE_COINS = 80
+PHARAOHS_HOARD_COINS = 50
+SACRED_PHOENIX_COINS = 40
+GOLDEN_CARD_COINS = 10
+# Phoenix IOU pays when the duel ends below this LP; Underdog's Clause counts monsters of this Level or lower.
+CLUTCH_LP = 2000
+UNDERDOG_LEVEL = 3
+# Glass Treasury multiplies the payout by this for each copy; from CHALLENGE_PENALTY_LEVEL the payout loses a quarter.
+GLASS_TREASURY_RATE = 1.25
+CHALLENGE_PENALTY_LEVEL = 3
+# A Tag win at this LP or less counts as Phoenix Rebirth's save (Tag duels send no save signal).
+PHOENIX_SAVE_LP = 1000
+# Cards taken from a beaten boss's Deck (1 from other opponents), and the extra ones per Collector's Burden.
+BOSS_REWARD_CARDS = 5
+COLLECTORS_BURDEN_CARDS = 2
+# Silver Chalice: every CHALICE_STEP LP of healing past the limit becomes CHALICE_COINS coins.
+CHALICE_STEP = 100
+CHALICE_COINS = 3
+# Coins Cursed Refund gives back for each booster pack bought.
+CURSED_REFUND_COINS = 20
+# Shop stock: featured singles, general singles (plus the removal card), and a single's price (more from Level
+# TRIBUTE_LEVEL on).
+FEATURED_SINGLES = 5
+GENERAL_SINGLES = 4
+SINGLE_PRICE = 15
+TRIBUTE_SINGLE_EXTRA = 10
+TRIBUTE_LEVEL = 5
+# The least chance of a starter deck in the shop with Structured Approach.
+STRUCTURED_APPROACH_CHANCE = 0.2
+# Relic slots of a shop, and the extra ones each Rusted Compass and Grand Bazaar adds.
+SHOP_RELIC_SLOTS = 3
+RUSTED_COMPASS_SLOTS = 2
+GRAND_BAZAAR_SLOTS = 3
+# Faulty Printer changes a misprint's ATK and DEF by up to this much each way.
+MISPRINT_RANGE = 1000
+# Bounty List: the coins an objective pays (rolled when it is drawn) and the numbers its objectives name.
+BOUNTY_REWARD_MIN = 50
+BOUNTY_REWARD_MAX = 120
+BOUNTY_FIELD_MONSTERS = 5
+BOUNTY_ACTIVATIONS = 11
+BOUNTY_ATK = 3000
+
 BOUNTY_OBJECTIVES = (
     {'id': 'ritual_summon', 'title': 'Ritual Summon', 'description': 'Ritual Summon a monster this Duel.'},
     {'id': 'fusion_summon', 'title': 'Fusion Summon', 'description': 'Fusion Summon a monster this Duel.'},
@@ -62,28 +153,30 @@ def bounty_possible(run, key, by_id):
     if key not in ('ritual_summon', 'fusion_summon'):
         return True
     relics = set(run.get('artifacts') or [])
-    cards = [c for c in (by_id.get(int(i)) for i in set(run.get('pool') or [])) if c]
+    cards = [card for card in (by_id.get(int(card_id)) for card_id in set(run.get('pool') or [])) if card]
     kind = lambda c: int(c.get('data', {}).get('type', 0))
     if key == 'fusion_summon':
-        if not any(kind(c) & 0x41 == 0x41 for c in cards):
+        if not any(kind(card) & FUSION_MONSTER == FUSION_MONSTER for card in cards):
             return False
         return bool(relics & FUSION_RELICS) or any(
-            not kind(c) & 0x40 and any(w in c.get('desc', '') for w in FUSION_MAKER) and 'Summon' in c.get('desc', '')
-            for c in cards
+            not kind(card) & TYPE_FUSION
+            and any(word in card.get('desc', '') for word in FUSION_MAKER)
+            and 'Summon' in card.get('desc', '')
+            for card in cards
         )
-    monsters = [c for c in cards if kind(c) & 0x81 == 0x81]
+    monsters = [card for card in cards if kind(card) & RITUAL_MONSTER == RITUAL_MONSTER]
     if not monsters:
         return False
     if relics & RITUAL_RELICS:
         return True
-    spells = [c for c in cards if kind(c) & 0x82 == 0x82]
+    spells = [card for card in cards if kind(card) & RITUAL_SPELL == RITUAL_SPELL]
     if relics & ANY_RITUAL_SPELL and spells:
         return True
     # A Ritual Spell that names its Ritual Monsters needs one of them; one that names none works for any.
-    names = {c['name'] for c in by_id.values() if kind(c) & 0x81 == 0x81}
-    for s in spells:
-        named = {n for n in names if f'"{n}"' in s.get('desc', '')}
-        if not named or any(m['name'] in named for m in monsters):
+    names = {card['name'] for card in by_id.values() if kind(card) & RITUAL_MONSTER == RITUAL_MONSTER}
+    for spell in spells:
+        named = {name for name in names if f'"{name}"' in spell.get('desc', '')}
+        if not named or any(monster['name'] in named for monster in monsters):
             return True
     return False
 
@@ -94,20 +187,24 @@ def bounty_complete(objective, events, by_id):
         return False
     key = objective.get('id')
     if key in ('ritual_summon', 'fusion_summon'):
-        mask = 0x80 if key == 'ritual_summon' else 0x40  # EDOPro TYPE_RITUAL / TYPE_FUSION
+        mask = TYPE_RITUAL if key == 'ritual_summon' else TYPE_FUSION
         return any(
-            e.get('kind') == 'summon' and (by_id.get(int(e.get('card', 0)), {}).get('data', {}).get('type', 0) & mask)
-            for e in events
+            event.get('kind') == 'summon'
+            and (by_id.get(int(event.get('card', 0)), {}).get('data', {}).get('type', 0) & mask)
+            for event in events
         )
     if key == 'five_monsters':
         return any(
-            e.get('kind') == 'duel_metrics' and max(int(e.get('peak_monsters', 0)), int(e.get('peak_field', 0))) >= 5
-            for e in events
+            event.get('kind') == 'duel_metrics'
+            and max(int(event.get('peak_monsters', 0)), int(event.get('peak_field', 0))) >= BOUNTY_FIELD_MONSTERS
+            for event in events
         )
     if key == 'eleven_activations':
-        return sum(1 for e in events if e.get('kind') == 'activate') >= 11
+        return sum(1 for event in events if event.get('kind') == 'activate') >= BOUNTY_ACTIVATIONS
     if key == 'over_3000_atk':
-        return any(e.get('kind') == 'duel_metrics' and int(e.get('peak_attack', 0)) > 3000 for e in events)
+        return any(
+            event.get('kind') == 'duel_metrics' and int(event.get('peak_attack', 0)) > BOUNTY_ATK for event in events
+        )
     return False
 
 
@@ -141,7 +238,7 @@ GATE_TRIO = frozenset({25955164, 62340868, 98434877})
 DECK_NEEDS = {
     # 0xA2 is the "Dark Magician" archetype code, 0x1000 its "counts as" flag.
     'magicians_bond': lambda c: (
-        bool(c['data']['type'] & 1)
+        bool(c['data']['type'] & TYPE_MONSTER)
         and (
             'Dark Magician' in c['name']
             or any(int(x) & 0xFFF == 0xA2 and int(x) & 0x1000 for x in c['data'].get('setcodes', []))
@@ -225,7 +322,10 @@ def _deck_eligible(run, key):
 def buys_cards(run):
     """Whether a player of this shop can buy cards: the run's character, or in Tag either player's (Copycat and the Dueling
     Engine buy relics only). The shop then stocks packs and starter decks for them (user, 2026-12-07)."""
-    return any(not (copies_deck(r) or CHARACTERS[r['character']].get('engine_deck')) for r in relic_affinity.team(run))
+    return any(
+        not (copies_deck(player_run) or CHARACTERS[player_run['character']].get('engine_deck'))
+        for player_run in relic_affinity.team(run)
+    )
 
 
 # Fortune's Favorite (user, 2026-11-18): the archetype relics a pack supports, an archetype counting as present when the
@@ -257,10 +357,10 @@ def character_booster_slots(run, count):
     if run.get('history_mode') == 'tag' and len(run.get('shop_pack_characters') or []) == 2:
         runs = relic_affinity.team(run)
         out = []
-        for n, char in zip((2, 3), run['shop_pack_characters']):
-            who = [r for r in runs if r.get('character') == char]
-            if who and n < count and random_pack_loadout(who[0] if n == 2 else who[-1]):
-                out.append(n)
+        for slot, character in zip((2, 3), run['shop_pack_characters']):
+            players = [player_run for player_run in runs if player_run.get('character') == character]
+            if players and slot < count and random_pack_loadout(players[0] if slot == 2 else players[-1]):
+                out.append(slot)
         return out
     return [2] if count > 2 and random_pack_loadout(run) else []
 
@@ -269,14 +369,14 @@ def character_boosters(run, profile=None):
     """Every character's own booster pack (draft packs) the shop may offer this run."""
     import mod_shop
 
-    own = {c.get('pack') for c in CHARACTERS}
+    own = {character.get('pack') for character in CHARACTERS}
     return [
-        p['id']
-        for p in PACKS
-        if p['id'] in own
-        and p.get('draft_only')
-        and unlocks.available('pack', p['id'], profile)
-        and mod_shop.pack_for(relic_affinity.team(run), p)
+        pack['id']
+        for pack in PACKS
+        if pack['id'] in own
+        and pack.get('draft_only')
+        and unlocks.available('pack', pack['id'], profile)
+        and mod_shop.pack_for(relic_affinity.team(run), pack)
     ]
 
 
@@ -307,7 +407,7 @@ def pack_archetype_relics(pack_id):
         test = archetype_relics.weight_test(key, {'pool': [], 'artifacts': []})
         if test is None or test is True:
             continue
-        if len({c['name'] for c in cards if test(c)}) >= PACK_ARCHETYPE_CARDS:
+        if len({card['name'] for card in cards if test(card)}) >= PACK_ARCHETYPE_CARDS:
             out.append(key)
     _pack_relics[pack_id] = out
     return out
@@ -321,11 +421,13 @@ def pack_main_relics(pack_id):
     pack = PACK_BY_ID.get(pack_id) or {}
     cards = [g.BY_ID[cid] for cid in {*pack.get('common', []), *pack.get('rare', [])} if cid in g.BY_ID]
     fit = {
-        key: len({c['name'] for c in cards if archetype_relics.weight_test(key, {'pool': [], 'artifacts': []})(c)})
+        key: len(
+            {card['name'] for card in cards if archetype_relics.weight_test(key, {'pool': [], 'artifacts': []})(card)}
+        )
         for key in pack_archetype_relics(pack_id)
     }
     best = max(fit.values(), default=0)
-    return [key for key, n in fit.items() if 2 * n >= best]
+    return [key for key, count in fit.items() if 2 * count >= best]
 
 
 def install(g):
@@ -370,10 +472,12 @@ def install(g):
             possible = [item for item in BOUNTY_OBJECTIVES if bounty_possible(run, item['id'], g.BY_ID)]
             choices = [item for item in possible if item['id'] != previous] or possible or list(BOUNTY_OBJECTIVES)
             objective = dict(rng.choice(choices))
-            objective['reward'] = rng.randint(50, 120)
+            objective['reward'] = rng.randint(BOUNTY_REWARD_MIN, BOUNTY_REWARD_MAX)
             run['bounty_objective'] = objective
         elif 'reward' not in run['bounty_objective']:
-            run['bounty_objective'] = dict(run['bounty_objective'], reward=rng.randint(50, 120))
+            run['bounty_objective'] = dict(
+                run['bounty_objective'], reward=rng.randint(BOUNTY_REWARD_MIN, BOUNTY_REWARD_MAX)
+            )
         return run['bounty_objective']
 
     def load_run(slot=None):
@@ -387,49 +491,49 @@ def install(g):
                 return (
                     isinstance(r, dict)
                     and 0 <= r['character'] < len(CHARACTERS)
-                    and 0 <= r['round'] <= 12
+                    and 0 <= r['round'] <= MAX_SAVED_ROUND
                     and 0 <= r['lp']
                     and 0 <= r['gold']
                     and len(r['pool']) <= MAX_POOL
-                    and all(aliases.get(c, c) in g.BY_ID for c in r['pool'])
+                    and all(aliases.get(card_id, card_id) in g.BY_ID for card_id in r['pool'])
                     and all(isinstance(i, int) and 0 <= i < len(r['pool']) for i in r['selected'])
                     and len(set(r['selected'])) == len(r['selected'])
-                    and all(a in ARTIFACTS or a in ar.REMOVED for a in r.get('artifacts', []))
+                    and all(relic in ARTIFACTS or relic in ar.REMOVED for relic in r.get('artifacts', []))
                     and r.get('stage', 'draft') in ('draft', 'shop', 'duel', 'gameover', 'complete')
                 )
             except (KeyError, TypeError):
                 return False
 
         # (A run needs round 0-12, a valid pool and selection, and only known relics.)
-        r = storage.read(storage.run_path(slot), None, valid)
+        run = storage.read(storage.run_path(slot), None, valid)
         # Older runs could outgrow the caps; bring them back in rather than refuse the save.
-        if r:
-            r['gold'] = min(r['gold'], MAX_COINS)
-            r['lp'] = min(r['lp'], MAX_LP)
-        if r and r.get('stage') == 'gameover':
-            storage.archive_run(r)
+        if run:
+            run['gold'] = min(run['gold'], MAX_COINS)
+            run['lp'] = min(run['lp'], MAX_LP)
+        if run and run.get('stage') == 'gameover':
+            storage.archive_run(run)
             storage.clear_run(slot)
             return None
-        if r:
-            normalize_pack_references(r)
-            if r.get('challenge_level', 0) >= 6:
-                r.setdefault('persistent_curses', list(r.get('curses', [])))
-            shop_rewards.normalize_run(r)
+        if run:
+            normalize_pack_references(run)
+            if run.get('challenge_level', 0) >= PERSISTENT_CURSE_LEVEL:
+                run.setdefault('persistent_curses', list(run.get('curses', [])))
+            shop_rewards.normalize_run(run)
             # Retire removed relics without invalidating an existing run.
-            ar.drop_removed(r)
-            ar.reconcile_turn_order(r)
-            if r.get('stage') == 'shop':
-                settle_lp_refunds(r)  # Blood Toll shops saved before pack refunds lowered LP prices
-            r['_save_slot'] = slot
-            r['content_unlocks_earned'] = []
-            r['pool'] = [aliases.get(c, c) for c in r['pool']]
-            r['guaranteed'] = [aliases.get(c, c) for c in r['guaranteed']]
-            r['packs'] = [[aliases.get(c, c) for c in p] for p in r.get('packs', [])]
-            for item in r.get('shop', []):
+            ar.drop_removed(run)
+            ar.reconcile_turn_order(run)
+            if run.get('stage') == 'shop':
+                settle_lp_refunds(run)  # Blood Toll shops saved before pack refunds lowered LP prices
+            run['_save_slot'] = slot
+            run['content_unlocks_earned'] = []
+            run['pool'] = [aliases.get(card_id, card_id) for card_id in run['pool']]
+            run['guaranteed'] = [aliases.get(card_id, card_id) for card_id in run['guaranteed']]
+            run['packs'] = [[aliases.get(card_id, card_id) for card_id in pack] for pack in run.get('packs', [])]
+            for item in run.get('shop', []):
                 if item['kind'] == 'single':
                     item['id'] = aliases.get(item['id'], item['id'])
-            for k, v in dict(
-                version=3,
+            for field, default in dict(
+                version=RUN_VERSION,
                 stage='draft',
                 curses=[],
                 boss_cursed=[],
@@ -441,100 +545,100 @@ def install(g):
                 routes=[],
                 opponent=None,
             ).items():
-                r.setdefault(k, v)
-            if r.get('stage') != 'duel' and (r['round'] + 1) % 3 == 0 and len(r.get('routes', [])) > 1:
-                r['routes'] = r['routes'][:1]
-                r['opponent'] = r['routes'][0]
+                run.setdefault(field, default)
+            if run.get('stage') != 'duel' and (run['round'] + 1) % 3 == 0 and len(run.get('routes', [])) > 1:
+                run['routes'] = run['routes'][:1]
+                run['opponent'] = run['routes'][0]
             # version / boss_rules / campaign_rules mark old rule sets; a save from before them has its shop, routes and
             # curses redrawn so it follows the current rules.
-            if r['version'] < 3:
-                r['shop'] = []
-                r['version'] = 3
-            if r.get('boss_rules') != 3:
-                r['boss_rules'] = 3
-                if r['stage'] != 'duel':
-                    r['routes'] = []
-                    r['curses'] = []
-                    r['boss_curse'] = None
-            if r.get('campaign_rules') != 4:
-                r['campaign_rules'] = 4
-                r['routes'] = []
-                r['curses'] = []
-                r['boss_curse'] = None
-                if r['round'] >= RUN_LENGTH and r['stage'] != 'gameover':
-                    r['round'] = RUN_LENGTH
-                    r['stage'] = 'complete'
-            r.setdefault('stats', {})
-            r.setdefault('unlocks_earned', [])
-            r.setdefault('started_at', time.time())
+            if run['version'] < RUN_VERSION:
+                run['shop'] = []
+                run['version'] = RUN_VERSION
+            if run.get('boss_rules') != BOSS_RULES_VERSION:
+                run['boss_rules'] = BOSS_RULES_VERSION
+                if run['stage'] != 'duel':
+                    run['routes'] = []
+                    run['curses'] = []
+                    run['boss_curse'] = None
+            if run.get('campaign_rules') != CAMPAIGN_RULES_VERSION:
+                run['campaign_rules'] = CAMPAIGN_RULES_VERSION
+                run['routes'] = []
+                run['curses'] = []
+                run['boss_curse'] = None
+                if run['round'] >= RUN_LENGTH and run['stage'] != 'gameover':
+                    run['round'] = RUN_LENGTH
+                    run['stage'] = 'complete'
+            run.setdefault('stats', {})
+            run.setdefault('unlocks_earned', [])
+            run.setdefault('started_at', time.time())
             bounty_reward_migrated = (
-                r.get('stage') != 'duel'
-                and 'bounty_list' in r.get('artifacts', [])
-                and 'reward' not in (r.get('bounty_objective') or {})
+                run.get('stage') != 'duel'
+                and 'bounty_list' in run.get('artifacts', [])
+                and 'reward' not in (run.get('bounty_objective') or {})
             )
-            if r.get('stage') != 'duel':
-                ensure_bounty(r)
+            if run.get('stage') != 'duel':
+                ensure_bounty(run)
             # Repair old over-limit decks without discarding owned cards or resetting a run.
             counts = Counter()
             selected = []
-            for i in sorted(set(r['selected'])):
-                key = g.limit_identity(r['pool'][i])
-                if ar.copy_limit(r) is None or counts[key] < ar.copy_limit(r):
+            for i in sorted(set(run['selected'])):
+                key = g.limit_identity(run['pool'][i])
+                if ar.copy_limit(run) is None or counts[key] < ar.copy_limit(run):
                     selected.append(i)
                     counts[key] += 1
-            r['selected'] = selected
+            run['selected'] = selected
             if (
-                r['stage'] != 'duel'
-                and not r.get('encore_active')
+                run['stage'] != 'duel'
+                and not run.get('encore_active')
                 and (
-                    len(r['routes']) != (1 if (r['round'] + 1) % BOSS_EVERY == 0 else 5)
+                    len(run['routes']) != (1 if (run['round'] + 1) % BOSS_EVERY == 0 else ROUTE_CHOICES)
                     or any(
-                        i not in eligible_opponents(deck_round(r), r.get('loop', 0))
-                        or i == r['character']
-                        or i in r.get('defeated_opponents', [])
-                        for i in r['routes']
+                        i not in eligible_opponents(deck_round(run), run.get('loop', 0))
+                        or i == run['character']
+                        or i in run.get('defeated_opponents', [])
+                        for i in run['routes']
                     )
                 )
-                and r['round'] < RUN_LENGTH
+                and run['round'] < RUN_LENGTH
             ):
-                routes(r)
+                routes(run)
             import boss_preview
 
-            if boss_preview.ensure(r, random, route_choices, boss_curse_block):
-                save(r)
-            if r.get('reward_rules') != 5 and r['stage'] != 'duel':
-                r['route_rewards'] = shop_rewards.route_rewards(r['routes'], random, storage.profile(), r)
-                r['reward_rules'] = 5
-                save(r)
+            if boss_preview.ensure(run, random, route_choices, boss_curse_block):
+                save(run)
+            if run.get('reward_rules') != REWARD_RULES_VERSION and run['stage'] != 'duel':
+                run['route_rewards'] = shop_rewards.route_rewards(run['routes'], random, storage.profile(), run)
+                run['reward_rules'] = REWARD_RULES_VERSION
+                save(run)
             # Every opponent shows a guaranteed shop relic (v0.2.47): an encounter screen saved without some (Nori, Discord
             # 2026-11-27: two rows showed none) gets them now.
-            if r['stage'] != 'duel' and shop_rewards.fill_route_relics(r, random):
-                save(r)
+            if run['stage'] != 'duel' and shop_rewards.fill_route_relics(run, random):
+                save(run)
             # Discord Dec 11 (totoye): a single from a mod that is now off is not in the card pool (sold or not: the shop screen
             # draws sold ones too); restock instead of failing to start.
-            if r['stage'] == 'shop' and (
-                not r['shop']
-                or any(item['kind'] == 'single' and item['id'] not in g.BY_ID for item in r['shop'])
+            if run['stage'] == 'shop' and (
+                not run['shop']
+                or any(item['kind'] == 'single' and item['id'] not in g.BY_ID for item in run['shop'])
                 or any(
                     not item['sold']
                     and (
                         (item['kind'] == 'single' and not unlocks.card_allowed(g.BY_ID[item['id']]))
                         or (item['kind'] == 'pack' and not unlocks.available('pack', item['id']))
                     )
-                    for item in r['shop']
+                    for item in run['shop']
                 )
             ):
-                restock(r)
-            if r['stage'] == 'shop' and ensure_shop_packs(r):
-                save(r)
+                restock(run)
+            if run['stage'] == 'shop' and ensure_shop_packs(run):
+                save(run)
             if bounty_reward_migrated:
-                save(r)
-        if r:
-            challenge_levels.suppress(r)
-            endless.mark_final(r)
-            if cursed_relics.pending(r):
-                cursed_relics.create_offer(r)
-        return r
+                save(run)
+        if run:
+            challenge_levels.suppress(run)
+            endless.mark_final(run)
+            if cursed_relics.pending(run):
+                cursed_relics.create_offer(run)
+        return run
 
     def save(run):
         # Write the run to its slot (coins capped), archive it, and delete the file once the run is over.
@@ -551,27 +655,29 @@ def install(g):
     def open_pack(name, rng=random):
         """Open a booster and return its 9 card ids: 8 draws (up to 3 of them playable starter monsters) and the premium
         card last, drawn from the rare list. No two cards share a print. Mod packs with their own slots go to mod_shop."""
-        p = PACK_BY_ID.get(name) or next((p for p in PACKS if p['name'] == name and p['region'] == 'EN'), None)
-        if not p:
+        pack = PACK_BY_ID.get(name) or next(
+            (pack for pack in PACKS if pack['name'] == name and pack['region'] == 'EN'), None
+        )
+        if not pack:
             raise ValueError('Unknown booster')
         # Expanded draft boosters: nine cards even for five-card OCG originals,
         # otherwise four packs cannot reliably make a legal 20-card draft.
         profile = storage.profile()
-        if not unlocks.available('pack', p['id'], profile):
+        if not unlocks.available('pack', pack['id'], profile):
             raise ValueError('This booster is still locked. See Collection unlocks.')
-        common = [cid for cid in p['common'] if unlocks.card_allowed(g.BY_ID[cid], profile)]
-        rare = [cid for cid in p['rare'] if unlocks.card_allowed(g.BY_ID[cid], profile)]
+        common = [cid for cid in pack['common'] if unlocks.card_allowed(g.BY_ID[cid], profile)]
+        rare = [cid for cid in pack['rare'] if unlocks.card_allowed(g.BY_ID[cid], profile)]
         basic = [
             cid
-            for cid in set(common if p.get('draft_only') else common + rare + p.get('starter_support', []))
+            for cid in set(common if pack.get('draft_only') else common + rare + pack.get('starter_support', []))
             if g.normal_starter(cid) and unlocks.card_allowed(g.BY_ID[cid], profile)
         ]
         # A mod pack with its own slots or size (mod_shop.py).
         import mod_shop
 
-        if mod_shop.custom(p):
-            return mod_shop.open_pack(p, rng, profile)
-        if not basic and not p.get('shop_only'):
+        if mod_shop.custom(pack):
+            return mod_shop.open_pack(pack, rng, profile)
+        if not basic and not pack.get('shop_only'):
             raise ValueError('Booster has no playable starter monsters.')
 
         # Reserve the premium slot first; exclude already-pulled identities everywhere.
@@ -589,7 +695,7 @@ def install(g):
         all_cards = unique(common + rare + basic)
         if len(all_cards) < 9:
             raise ValueError('Booster needs at least nine different cards.')
-        premium = card_rarity.choose(rare or common, rng, p.get('rarity_weights'))
+        premium = card_rarity.choose(rare or common, rng, pack.get('rarity_weights'))
         used = {g.print_identity(premium)}
         starters = [cid for cid in basic if g.print_identity(cid) not in used]
         count = max(0, min(3, len(basic)) - int(g.normal_starter(premium)))
@@ -600,15 +706,15 @@ def install(g):
             if not available:
                 available = [cid for cid in all_cards if g.print_identity(cid) not in used]
             # A pack's rarity_weights also tune its common draws, e.g. Polymerization in fusion packs.
-            cid = card_rarity.choose(available, rng, p.get('rarity_weights'))
+            cid = card_rarity.choose(available, rng, pack.get('rarity_weights'))
             pulls.append(cid)
             used.add(g.print_identity(cid))
         return pulls + [premium]
 
     def route_choices(run, rng=random, avoid=()):
         """Who routes() may offer on run['round']; avoid keeps a stretch's planned boss out of its ordinary duels."""
-        rd = run['round']
-        boss = (rd + 1) % BOSS_EVERY == 0
+        round_index = run['round']
+        boss = (round_index + 1) % BOSS_EVERY == 0
         tutorial = deck_round(run) == 0 and not run.get('loop')
         if tutorial:
             choices = list(TUTORIAL_OPPONENTS)
@@ -619,20 +725,28 @@ def install(g):
         else:
             choices = list(GAME_DECKS)
         eligible = eligible_opponents(deck_round(run), run.get('loop', 0))
-        choices += [i for i in eligible if (i in TIER_EXCLUSIVE_OPPONENTS or i in UC_OPPONENTS) and i not in choices]
+        choices += [
+            opponent
+            for opponent in eligible
+            if (opponent in TIER_EXCLUSIVE_OPPONENTS or opponent in UC_OPPONENTS) and opponent not in choices
+        ]
         # Mods name who may come in which duel (mod_hooks.route_override); the tier check below still applies.
         import mod_hooks
 
         choices = mod_hooks.route_override(run, choices, boss)
-        choices = [i for i in choices if i in eligible]
+        choices = [opponent for opponent in choices if opponent in eligible]
         defeated = set(run.get('defeated_opponents', [])) | set(avoid)
-        choices = [i for i in choices if i not in defeated and i != run['character']]
+        choices = [opponent for opponent in choices if opponent not in defeated and opponent != run['character']]
         # A mod mode's fixed opponent for this duel (modes.json "order") is offered alone (mod_modes.fixed_order).
-        if len(choices) < 5 and not (choices and mod_modes.fixed_order(run)):
-            extra = [i for i in eligible if i not in defeated and i != run['character'] and i not in choices]
-            choices += rng.sample(extra, min(5 - len(choices), len(extra)))
+        if len(choices) < ROUTE_CHOICES and not (choices and mod_modes.fixed_order(run)):
+            extra = [
+                opponent
+                for opponent in eligible
+                if opponent not in defeated and opponent != run['character'] and opponent not in choices
+            ]
+            choices += rng.sample(extra, min(ROUTE_CHOICES - len(choices), len(extra)))
         if not choices:
-            choices = [i for i in eligible if i not in defeated and i != run['character']]
+            choices = [opponent for opponent in eligible if opponent not in defeated and opponent != run['character']]
         if not choices and avoid:
             return route_choices(run, rng)
         if not choices:
@@ -641,8 +755,8 @@ def install(g):
 
     def routes(run, rng=random, exclude=(), avoid_curses=()):
         """Draw the opponent routes for this duel (5 choices, or the single planned boss every 3rd duel) and their curses."""
-        rd = run['round']
-        boss = (rd + 1) % BOSS_EVERY == 0
+        round_index = run['round']
+        boss = (round_index + 1) % BOSS_EVERY == 0
         tutorial = deck_round(run) == 0 and not run.get('loop')
         # Next boss preview (2026-11-15): the stretch's boss is rolled when it starts and used when its round arrives.
         import boss_preview
@@ -657,7 +771,7 @@ def install(g):
                 if not alternatives:
                     raise ValueError('No different eligible opponent remains. Your coins were not spent.')
                 choices = alternatives
-            run['routes'] = rng.sample(choices, min(1 if boss else 5, len(choices)))
+            run['routes'] = rng.sample(choices, min(1 if boss else ROUTE_CHOICES, len(choices)))
         run['opponent'] = run['routes'][0]
         if tutorial:
             run['tutorial_variants'] = {str(i): TUTORIAL_OPPONENTS[i] for i in run['routes']}
@@ -668,14 +782,21 @@ def install(g):
         fallen_collectors.add_route(run, rng)
         run['route_rewards'] = shop_rewards.route_rewards(run['routes'], rng, storage.profile(), run)
         # Curses per boss: 1 for the first boss, 2 for the second, 3 after that (Challenge Level 6 and up always gives 1).
-        count = min(3, (rd + 1) // BOSS_EVERY) + mod_modes.loop_curses(run)
+        count = min(MAX_BOSS_CURSES, (round_index + 1) // BOSS_EVERY) + mod_modes.loop_curses(run)
         from feedback_update import draw_curses
 
-        if run.get('challenge_level', 0) >= 6:
+        if run.get('challenge_level', 0) >= PERSISTENT_CURSE_LEVEL:
             count = 1
-        count = mod_modes.curse_count(run, count, rd)  # Easy: none (or its modes.json tuning); a mod mode's own count
-        draw_routes = bool(boss or (rd == 0 and not run.get('loop') and run.get('challenge_level', 0) >= 6))
-        distinct_opening = bool(rd == 0 and not run.get('loop') and run.get('challenge_level', 0) >= 6)
+        count = mod_modes.curse_count(
+            run, count, round_index
+        )  # Easy: none (or its modes.json tuning); a mod mode's own count
+        draw_routes = bool(
+            boss
+            or (round_index == 0 and not run.get('loop') and run.get('challenge_level', 0) >= PERSISTENT_CURSE_LEVEL)
+        )
+        distinct_opening = bool(
+            round_index == 0 and not run.get('loop') and run.get('challenge_level', 0) >= PERSISTENT_CURSE_LEVEL
+        )
         choices = []
         if boss and plan and not exclude and boss_preview.fits(run, plan.get('curses')):
             choices = [list(plan['curses'])]
@@ -694,14 +815,14 @@ def install(g):
                         excluded=boss_curse_block(run, opponent) | set(avoid_curses),
                     )
                 )
-        run['route_curses'] = {str(i): list(c) for i, c in zip(run['routes'], choices)}
+        run['route_curses'] = {str(i): list(curse_keys) for i, curse_keys in zip(run['routes'], choices)}
         run['boss_curse'] = choices[0][0] if choices and choices[0] else None
         challenge_levels.suppress(run)
         if boss:
             boss_preview.record(run)
         else:
             boss_preview.ensure_curses(run, rng, boss_curse_block)
-        run['reward_rules'] = 5
+        run['reward_rules'] = REWARD_RULES_VERSION
         run['revealed_opponents'] = []
 
     def new_run(index, rng=random, level=0, variant=0, easy=False, mode=None):
@@ -722,52 +843,60 @@ def install(g):
             raise ValueError('This duelist is locked.')
         import character_variants
 
-        char = character_variants.loadout(CHARACTERS, index, variant, storage.profile())
-        signatures = [g.BY_NAME[n]['id'] for n in char['cards']]
-        pack_ids = char.get('starting_packs') if variant and char.get('starting_packs') else starting_packs(index, rng)
+        character = character_variants.loadout(CHARACTERS, index, variant, storage.profile())
+        signatures = [g.BY_NAME[n]['id'] for n in character['cards']]
+        pack_ids = (
+            character.get('starting_packs')
+            if variant and character.get('starting_packs')
+            else starting_packs(index, rng)
+        )
         # Ryou Bakura's Fortune's Favorite (user, 2026-11-18): 4 copies of one random character's draft pack, and a starting
         # archetype relic for an archetype in that pack (pack_archetype_relics).
         pack_relics = []
-        if char.get('one_character_packs'):
-            choices = [p['id'] for p in PACKS if p['id'].startswith('DRAFT-') and pack_archetype_relics(p['id'])]
-            one = rng.choice(choices)
-            pack_ids = [one] * 4
-            pack_relics = pack_main_relics(one)
+        if character.get('one_character_packs'):
+            choices = [
+                draft_pack['id']
+                for draft_pack in PACKS
+                if draft_pack['id'].startswith('DRAFT-') and pack_archetype_relics(draft_pack['id'])
+            ]
+            chosen_pack = rng.choice(choices)
+            pack_ids = [chosen_pack] * 4
+            pack_relics = pack_main_relics(chosen_pack)
         # Copycat's Randomizer: its packs come from the run's own randomized cards, made once the run exists (below).
-        if char.get('randomized'):
+        if character.get('randomized'):
             random_cards.uninstall()
-        for _ in range(0 if char.get('randomized') else 500):
+        for _ in range(0 if character.get('randomized') else DRAFT_ATTEMPTS):
             packs = [open_pack(pack, rng) for pack in pack_ids]
             counts = Counter(g.card_identity(cid) for cid in signatures + sum(packs, []) if not g.is_extra(cid))
             if (
-                char.get('copycat')
-                or char.get('engine_deck')
+                character.get('copycat')
+                or character.get('engine_deck')
                 or (
-                    sum(min(3, n) for n in counts.values()) >= 20
+                    sum(min(MAX_COPIES, n) for n in counts.values()) >= DRAFT_CARDS
                     and (
-                        char.get('random_packs')
+                        character.get('random_packs')
                         or sum(
-                            min(3, n)
+                            min(MAX_COPIES, n)
                             for cid, n in Counter(
                                 cid for cid in signatures + sum(packs, []) if g.normal_starter(cid)
                             ).items()
                         )
-                        >= 9
+                        >= DRAFT_STARTERS
                     )
                 )
             ):
                 break
         else:
-            if not char.get('randomized'):
+            if not character.get('randomized'):
                 raise ValueError('This pack could not provide a legal draft. Please try another duelist.')
             packs = []
         # A new run: 8000 LP and 40 coins; 'guaranteed' are the duelist's signature cards, always in the deck.
-        r = dict(
-            version=3,
+        run = dict(
+            version=RUN_VERSION,
             shop_rerolls=0,
             character=index,
-            lp=8000,
-            gold=40,
+            lp=STARTING_LP,
+            gold=STARTING_GOLD,
             round=0,
             stage='draft',
             pool=signatures + sum(packs, []),
@@ -780,130 +909,130 @@ def install(g):
             duel=None,
             curses=[],
             boss_cursed=[],
-            boss_rules=3,
+            boss_rules=BOSS_RULES_VERSION,
             boss_curse=None,
             purchased=0,
         )
-        r['new_cards_from'] = 0
-        r.update(
+        run['new_cards_from'] = 0
+        run.update(
             variant=variant,
             variant_name=character_variants.loadout_name(CHARACTERS[index], variant) or 'Standard',
-            campaign_rules=4,
+            campaign_rules=CAMPAIGN_RULES_VERSION,
             started_at=time.time(),
             unlocks_earned=[],
             stats={},
             pack_ids=pack_ids,
         )
         # Copycat and the Dueling Engine start with no cards; their deck is filled by copy_deck / engine_deck below.
-        if char.get('copycat') or char.get('engine_deck'):
-            r['selected'] = []
-            r['guaranteed'] = []
-            r['stage'] = 'draft'
-        if char.get('randomized'):
+        if character.get('copycat') or character.get('engine_deck'):
+            run['selected'] = []
+            run['guaranteed'] = []
+            run['stage'] = 'draft'
+        if character.get('randomized'):
             # "Randomizing cards" (user, 2026-11-15): the run's cards are made now, and the 4 starting packs come from them.
-            random_cards.start_pool(r, rng)
-            r['packs'] = [random_cards.open_pack(r, rng) for _ in pack_ids]
-            r['pool'] = sum(r['packs'], [])
-            r['selected'] = []
-            r['guaranteed'] = []
-        r['challenge_level'] = level
+            random_cards.start_pool(run, rng)
+            run['packs'] = [random_cards.open_pack(run, rng) for _ in pack_ids]
+            run['pool'] = sum(run['packs'], [])
+            run['selected'] = []
+            run['guaranteed'] = []
+        run['challenge_level'] = level
         if easy:
             easy_mode.start(
-                r,
+                run,
                 []
-                if char.get('copycat') or char.get('engine_deck')
+                if character.get('copycat') or character.get('engine_deck')
                 else [g.BY_NAME[n]['id'] for n in easy_mode.REMOVAL],
                 lambda run, cid: (
-                    sum(g.limit_identity(run['pool'][i]) == g.limit_identity(cid) for i in run['selected']) < 3
+                    sum(g.limit_identity(run['pool'][i]) == g.limit_identity(cid) for i in run['selected']) < MAX_COPIES
                 ),
             )
         # From Challenge Level 4 the run starts at 4000 LP; level -1 starts with no relic.
-        if level >= 4:
-            r['lp'] = 4000
-        relic = 'none' if level == -1 else char['starting_relic']
+        if level >= LOW_LP_LEVEL:
+            run['lp'] = LOW_LP
+        relic = 'none' if level == -1 else character['starting_relic']
         cursed = cursed_relics.approved()
 
         def roll(relic, owned=()):
             if relic == 'random':
                 return archetype_relics.sample(
                     [
-                        k
-                        for k in ARTIFACTS
-                        if k not in RETIRED_ARTIFACTS
-                        and k not in cursed
-                        and k not in relic_fusions.KEYS
-                        and k not in owned
-                        and (k != 'absolute_random' or random_cards.allowed(r))
+                        relic_key
+                        for relic_key in ARTIFACTS
+                        if relic_key not in RETIRED_ARTIFACTS
+                        and relic_key not in cursed
+                        and relic_key not in relic_fusions.KEYS
+                        and relic_key not in owned
+                        and (relic_key != 'absolute_random' or random_cards.allowed(run))
                     ],
                     1,
-                    r,
+                    run,
                     rng,
                 )[0]
             if relic == 'random_archetype':
                 return archetype_relics.sample(
                     [
-                        k
-                        for k in ARTIFACTS
-                        if k not in RETIRED_ARTIFACTS
-                        and k not in cursed
-                        and k not in owned
-                        and ART_INFO.get(k, {}).get('effect') == 'archetype_stock'
+                        relic_key
+                        for relic_key in ARTIFACTS
+                        if relic_key not in RETIRED_ARTIFACTS
+                        and relic_key not in cursed
+                        and relic_key not in owned
+                        and ART_INFO.get(relic_key, {}).get('effect') == 'archetype_stock'
                     ],
                     1,
-                    r,
+                    run,
                     rng,
                 )[0]
             if relic == 'random_pack_archetype':
-                left = [k for k in pack_relics if k not in owned]
+                left = [relic_key for relic_key in pack_relics if relic_key not in owned]
                 return rng.choice(left) if left else 'none'
             return relic
 
         relic = roll(relic)
         if relic in (None, 'none'):
-            r['artifacts'] = []
-            r['starting_relic'] = 'none'
+            run['artifacts'] = []
+            run['starting_relic'] = 'none'
         else:
-            r['artifacts'] = [relic]
-            r['starting_relic'] = relic
+            run['artifacts'] = [relic]
+            run['starting_relic'] = relic
         # More starting relics from mods (Dennis on Discord, Dec 11; user: "fair point will do"): each rolls like the starting
         # relic, never twice the same. LVL -1 starts with none of them.
-        for extra in [] if level == -1 else char.get('more_starting_relics') or []:
-            extra = roll(extra, r['artifacts'])
-            if extra not in (None, 'none') and extra not in r['artifacts']:
-                r['artifacts'].append(extra)
-        for relic in r['artifacts']:
+        for extra in [] if level == -1 else character.get('more_starting_relics') or []:
+            extra = roll(extra, run['artifacts'])
+            if extra not in (None, 'none') and extra not in run['artifacts']:
+                run['artifacts'].append(extra)
+        for relic in run['artifacts']:
             # Ankh adds 2000 starting LP.
             if relic == 'ankh':
-                r['lp'] += 2000
+                run['lp'] += ANKH_LP
             if relic in ('weighted_coins', 'weighted_dice'):
                 import choice_relics
 
-                choice_relics.queue_weight_pick(r, relic)
-        ensure_bounty(r, rng)
+                choice_relics.queue_weight_pick(run, relic)
+        ensure_bounty(run, rng)
         # Final Hour starts with a Final Countdown in the pool.
-        if 'final_hour' in r['artifacts']:
-            r['pool'].append(g.BY_NAME['Final Countdown']['id'])
+        if 'final_hour' in run['artifacts']:
+            run['pool'].append(g.BY_NAME['Final Countdown']['id'])
         # Run rules from mods (mod_hooks.py run.json run_start): LP, coins, relics, cards.
         import mod_hooks
 
         # A mod mode's starting LP, coins, relics and cards, before mods' run_start rules (which may read {"mode": ...}).
         if mode:
             mod_modes.start(
-                r,
+                run,
                 mode,
                 g,
                 lambda run, cid: (
-                    sum(g.limit_identity(run['pool'][i]) == g.limit_identity(cid) for i in run['selected']) < 3
+                    sum(g.limit_identity(run['pool'][i]) == g.limit_identity(cid) for i in run['selected']) < MAX_COPIES
                 ),
-                fixed=bool(char.get('copycat') or char.get('engine_deck')),
+                fixed=bool(character.get('copycat') or character.get('engine_deck')),
             )
-        mod_hooks.run_started(r, rng)
-        routes(r, rng)
-        if char.get('copycat'):
-            copy_deck(r, rng)
-        if char.get('engine_deck'):
-            engine_deck(r, rng)
-        return r
+        mod_hooks.run_started(run, rng)
+        routes(run, rng)
+        if character.get('copycat'):
+            copy_deck(run, rng)
+        if character.get('engine_deck'):
+            engine_deck(run, rng)
+        return run
 
     def opponent_deck(round_index, rng=random, opponent=None, tutorial_variant=0, loop=0):
         """The shuffled main deck (card ids) an opponent plays at this round of the run."""
@@ -911,8 +1040,8 @@ def install(g):
         if round_index == 0 and not loop:
             from deck_files import read
 
-            n = tutorial_variant % len(encounters.TUTORIALS)
-            result = read('tutorial-' + str(n + 1), encounters.TUTORIALS[n])['main'][:]
+            tutorial_index = tutorial_variant % len(encounters.TUTORIALS)
+            result = read('tutorial-' + str(tutorial_index + 1), encounters.TUTORIALS[tutorial_index])['main'][:]
         else:
             # One exact deck for this opponent and tier. Only draw order changes.
             result = opponent_record(round_index, opponent if opponent is not None else 2, loop)['main'][:]
@@ -993,10 +1122,10 @@ def install(g):
 
         decks = reward_slots.engine_decks()
         choice = rng.choice(
-            [d for d in decks if d['name'].startswith('Structure Deck')] if run.get('variant') else decks
+            [deck for deck in decks if deck['name'].startswith('Structure Deck')] if run.get('variant') else decks
         )
-        main = [c for c in choice['cards'] if not g.is_extra(c)]
-        extra = [c for c in choice['cards'] if g.is_extra(c)]
+        main = [card_id for card_id in choice['cards'] if not g.is_extra(card_id)]
+        extra = [card_id for card_id in choice['cards'] if g.is_extra(card_id)]
         main, extra = g.legal_fixed_cards(main, extra)
         run['pool'] = main + extra
         run['selected'] = list(range(len(run['pool'])))
@@ -1013,7 +1142,7 @@ def install(g):
         """Total of the run's relic amounts for one effect kind (0 at Challenge Level -1, where relics are off)."""
         if run.get('challenge_level') == -1:
             return 0
-        total = sum(ART_INFO[a]['amount'] for a in run['artifacts'] if ART_INFO[a]['effect'] == kind)
+        total = sum(ART_INFO[relic]['amount'] for relic in run['artifacts'] if ART_INFO[relic]['effect'] == kind)
         copy = run.get('mirror_copy')
         if copy and copy in ART_INFO and ART_INFO[copy]['effect'] == kind:
             total += ART_INFO[copy]['amount']
@@ -1070,20 +1199,20 @@ def install(g):
         from feedback_update import draw_curses, dedupe_curses, require_type_choice
 
         require_type_choice(run)
-        persistent = run.get('challenge_level', 0) >= 6
+        persistent = run.get('challenge_level', 0) >= PERSISTENT_CURSE_LEVEL
         # Easy (and a mod mode with "curses": 0) has no boss curses (mod_modes.curse_count; Easy's count is tunable).
         boss = (
             number % BOSS_EVERY == 0 or (persistent and number == 1 and not run.get('loop'))
         ) and mod_modes.curse_count(run, 1) > 0
         if boss:
             count = mod_modes.curse_count(
-                run, 1 if persistent else min(3, number // BOSS_EVERY) + mod_modes.loop_curses(run)
+                run, 1 if persistent else min(MAX_BOSS_CURSES, number // BOSS_EVERY) + mod_modes.loop_curses(run)
             )
             selected = run.get('route_curses', {}).get(str(run['opponent']))
             if (
                 not selected
                 or len(selected) != count
-                or any(c not in CURSES for c in selected)
+                or any(curse not in CURSES for curse in selected)
                 or selected != dedupe_curses(selected, run.get('challenge_level', 0), per_encounter=True)
             ):
                 selected = draw_curses(
@@ -1143,9 +1272,10 @@ def install(g):
         if 'magic_mirror' in run.get('artifacts', []):
             # Run-level deck rules and choice relics have nothing to copy for one duel.
             others = [
-                a
-                for a in run['artifacts']
-                if a not in ('magic_mirror', 'blank_relic', 'deck_thinning', 'cursed_singleton_pact', *ar.CHOICE_RELICS)
+                relic
+                for relic in run['artifacts']
+                if relic
+                not in ('magic_mirror', 'blank_relic', 'deck_thinning', 'cursed_singleton_pact', *ar.CHOICE_RELICS)
             ]
             run['mirror_copy'] = rng.choice(others) if others else None
         else:
@@ -1158,16 +1288,16 @@ def install(g):
         run['mirrored_relics'] = passives.mirror_relics(run)
         mirror = ar.mirror_view(run)
         if duel_run.get('mirror_copy') == 'ankh' and ar.can_heal(duel_run, between=True):
-            heal = 2000
+            heal = ANKH_LP
         if owns(duel_run, 'glass_shard'):
             lp, heal = ART_INFO['glass_shard']['amount'], 0
         run['golden_hits'] = 0
         # first_player: 0 = the player goes first, 1 = the opponent (a relic may force it).
         run['first_player'] = ar.first(duel_run, 0 if rng.random() < 0.5 else 1)
         merchant, seal, purse = (
-            1000 * ar.copies(duel_run, 'cursed_wounded_merchant'),
+            WOUNDED_MERCHANT_LP * ar.copies(duel_run, 'cursed_wounded_merchant'),
             amount(mirror, 'enemy_lp'),
-            4000 * ar.copies(mirror, 'cursed_loaded_purse'),
+            LOADED_PURSE_LP * ar.copies(mirror, 'cursed_loaded_purse'),
         )
         if 'drain' in run.get('curses', []):
             lp = challenge_levels.drained_lp(run, max(1, lp - merchant - seal)) + heal + purse
@@ -1176,14 +1306,18 @@ def install(g):
         request = dict(protocol=1, id=uuid.uuid4().hex, lp=lp, round=run['round'], opponent=run['opponent'])
         char = CHARACTERS[run['opponent']]
         enemy_lp = (
-            (8000 if run.get('encore_active') or run.get('challenge_level', 0) >= 1 else encounters.LP[run['round']])
+            (
+                STARTING_LP
+                if run.get('encore_active') or run.get('challenge_level', 0) >= 1
+                else encounters.LP[run['round']]
+            )
             + run.get('loop', 0) * endless.LOOP['lp']
             - amount(duel_run, 'enemy_lp')
         )
-        enemy_lp = max(1, enemy_lp + 4000 * ar.copies(duel_run, 'cursed_loaded_purse'))
+        enemy_lp = max(1, enemy_lp + LOADED_PURSE_LP * ar.copies(duel_run, 'cursed_loaded_purse'))
         if owns(mirror, 'glass_shard'):
             enemy_lp = ART_INFO['glass_shard']['amount']
-        enemy_lp = max(1, enemy_lp - 1000 * ar.copies(mirror, 'cursed_wounded_merchant'))
+        enemy_lp = max(1, enemy_lp - WOUNDED_MERCHANT_LP * ar.copies(mirror, 'cursed_wounded_merchant'))
         main_pairs = [(i, run['pool'][i]) for i in sorted(run['selected']) if not g.is_extra(run['pool'][i])]
         extra_pairs = [(i, run['pool'][i]) for i in sorted(run['selected']) if g.is_extra(run['pool'][i])]
         rng.shuffle(main_pairs)
@@ -1219,14 +1353,14 @@ def install(g):
         for location, pairs in [('DECK', main_pairs), ('EXTRA', extra_pairs)]:
             for sequence, (i, cid) in enumerate(pairs):
                 if str(i) in mods:
-                    a, d = mods[str(i)][:2]
+                    atk_change, def_change = mods[str(i)][:2]
                     card = g.BY_ID[cid]
                     run['duel_modifications'].append(
                         dict(
                             location=location,
                             sequence=sequence,
-                            atk=max(0, card['atk'] + a),
-                            defense=max(0, card['defense'] + d),
+                            atk=max(0, card['atk'] + atk_change),
+                            defense=max(0, card['defense'] + def_change),
                             race=mods[str(i)][2] if len(mods[str(i)]) > 2 else int(card['data']['race']),
                             attribute=mods[str(i)][3] if len(mods[str(i)]) > 3 else card['data']['attribute'],
                         )
@@ -1279,7 +1413,7 @@ def install(g):
             (
                 'BOSS: '
                 + char['name']
-                + (' - ' + ' + '.join(CURSES[c][0] for c in run['curses']) if run['curses'] else '')
+                + (' - ' + ' + '.join(CURSES[curse][0] for curse in run['curses']) if run['curses'] else '')
             )
             if number % BOSS_EVERY == 0
             else char['name']
@@ -1292,9 +1426,9 @@ def install(g):
         if run.get('secret_challenge') == 'relicless':
             enemy_name = 'Angry Grandpa'
         # Starting hand: 5 cards plus relic bonuses (1 with Rulebook).
-        hand0 = ar.opening(duel_run, 1 if owns(duel_run, 'rulebook') else 5 + amount(duel_run, "opening"))
+        hand0 = ar.opening(duel_run, 1 if owns(duel_run, 'rulebook') else OPENING_HAND + amount(duel_run, "opening"))
         hand0 = challenge_levels.curse_opening_hand(run, hand0)
-        hand1 = ar.opening(mirror, 1 if owns(duel_run, 'rulebook') else 5 + amount(mirror, 'opening'))
+        hand1 = ar.opening(mirror, 1 if owns(duel_run, 'rulebook') else OPENING_HAND + amount(mirror, 'opening'))
         # Run, boss and Challenge Level rules from mods (mod_hooks.duel_setup); their Lua joins passives.script.
         import mod_hooks
 
@@ -1313,21 +1447,21 @@ def install(g):
             f'Debug.SetPlayerInfo(0,{lp},{hand0},1)',
             f'Debug.SetPlayerInfo(1,{enemy_lp},{hand1},1)',
         ]
-        for p, cards, loc in [
+        for player, cards, zone in [
             (0, main, 'LOCATION_DECK'),
             (0, extra, 'LOCATION_EXTRA'),
             (1, enemy, 'LOCATION_DECK'),
             (1, enemy_extra, 'LOCATION_EXTRA'),
         ]:
-            lua += [f'Debug.AddCard({cid},{p},{p},{loc},0,POS_FACEDOWN_DEFENSE)' for cid in cards]
+            lua += [f'Debug.AddCard({cid},{player},{player},{zone},0,POS_FACEDOWN_DEFENSE)' for cid in cards]
         # Legacy native result events do not include damage-tracker hint messages.
         lua += ['Debug.ReloadFieldEnd()', passives.script(run, telemetry=False)]
         (g.RUNTIME / 'puzzles').mkdir(exist_ok=True)
         (g.RUNTIME / 'puzzles/shadow-run.lua').write_text('\n'.join(lua), encoding='utf8')
         (g.RUNTIME / 'campaign-result.json').unlink(missing_ok=True)
-        tmp = g.RUNTIME / 'campaign-request.tmp'
-        tmp.write_text(json.dumps(request), encoding='utf8')
-        tmp.replace(g.RUNTIME / 'campaign-request.json')
+        request_file = g.RUNTIME / 'campaign-request.tmp'
+        request_file.write_text(json.dumps(request), encoding='utf8')
+        request_file.replace(g.RUNTIME / 'campaign-request.json')
         run['duel'] = request
         run['stage'] = 'duel'
         save(run)
@@ -1350,41 +1484,45 @@ def install(g):
                 run['gold'] * amount(run, 'interest') / 100
             )  # no limit since 2026-12-10 (user: relic payouts uncapped)
         if amount(run, 'lp_loss_coins'):
-            losses = sum(1 for e in events if e.get('kind') == 'lp_lost')
+            losses = sum(1 for event in events if event.get('kind') == 'lp_lost')
             if losses:
                 tally['No Pain No Gain'] = losses * amount(run, 'lp_loss_coins')
         if ar.copies(run, 'retribution_ward'):  # fused relic (user 2026-12-11): No Pain No Gain's payout at 7
-            losses = sum(1 for e in events if e.get('kind') == 'lp_lost')
+            losses = sum(1 for event in events if event.get('kind') == 'lp_lost')
             if losses:
-                tally['Retribution Ward'] = losses * 7 * ar.copies(run, 'retribution_ward')
-        if amount(run, 'lean_bonus') and sum(not g.is_extra(c) for c in g.deck(run)) == ar.minimum(run):
+                tally['Retribution Ward'] = losses * RETRIBUTION_WARD_COINS * ar.copies(run, 'retribution_ward')
+        if amount(run, 'lean_bonus') and sum(not g.is_extra(card_id) for card_id in g.deck(run)) == ar.minimum(run):
             tally['Razor Ledger'] = amount(run, 'lean_bonus')
-        if amount(run, 'clutch_bonus') and run['lp'] < 2000:
+        if amount(run, 'clutch_bonus') and run['lp'] < CLUTCH_LP:
             tally['Phoenix IOU'] = amount(run, 'clutch_bonus')
         if owns(run, 'bottomless_purse'):
-            tally['Bottomless Purse'] = (80 + (80 if (run['round'] + 1) % BOSS_EVERY == 0 else 0)) * ar.copies(
-                run, 'bottomless_purse'
-            )
+            tally['Bottomless Purse'] = (
+                BOTTOMLESS_PURSE_COINS + (BOTTOMLESS_PURSE_COINS if (run['round'] + 1) % BOSS_EVERY == 0 else 0)
+            ) * ar.copies(run, 'bottomless_purse')
         if owns(run, 'gold_sarcophagus'):
-            tally["Pharaoh's Hoard"] = 50 * ar.copies(run, 'gold_sarcophagus')
+            tally["Pharaoh's Hoard"] = PHARAOHS_HOARD_COINS * ar.copies(run, 'gold_sarcophagus')
         if owns(run, 'sacred_phoenix') and any(
-            e.get('kind') == 'relic_used' and e.get('relic') == 'phoenix_rebirth' for e in events
+            event.get('kind') == 'relic_used' and event.get('relic') == 'phoenix_rebirth' for event in events
         ):
-            tally['Sacred Phoenix'] = 40
+            tally['Sacred Phoenix'] = SACRED_PHOENIX_COINS
         if owns(run, 'golden_sleeve'):
             from golden_cards import choices
 
             hits = sum(
-                sum(1 for e in events if e.get('kind') in ('summon', 'set', 'activate') and e.get('card') == cid)
+                sum(
+                    1
+                    for event in events
+                    if event.get('kind') in ('summon', 'set', 'activate') and event.get('card') == cid
+                )
                 for cid in choices(run)
             )  # no 5-per-card limit since 2026-12-10
             if hits:
-                tally['Golden Card'] = hits * 10
+                tally['Golden Card'] = hits * GOLDEN_CARD_COINS
         if owns(run, 'underdog_clause'):
             pups = 0
-            for _cid in g.deck(run):
-                _c = g.BY_ID.get(_cid)
-                if _c and _c['data']['type'] & 1 and _c['level'] <= 3:
+            for card_id in g.deck(run):
+                card = g.BY_ID.get(card_id)
+                if card and card['data']['type'] & TYPE_MONSTER and card['level'] <= UNDERDOG_LEVEL:
                     pups += 1
             if pups:
                 tally["Underdog's Clause"] = pups * amount(run, 'underdog_gold')
@@ -1392,28 +1530,29 @@ def install(g):
         # Deck-out wins (user, 2026-11-13): stall decks keep a third of the duel's coins whatever the slow duel penalty says.
         # The penalty line stays as it was; 'Deck-out win' gives back what it took beyond two thirds of the earnings.
         if reason is None:
-            reason = next((e.get('winReason') for e in events if e.get('kind') == 'sleeve_metrics'), None)
-        if reason == 2 and tally.get('Slow duel', 0) < 0:
+            reason = next((event.get('winReason') for event in events if event.get('kind') == 'sleeve_metrics'), None)
+        if reason == WIN_REASON_DECK_OUT and tally.get('Slow duel', 0) < 0:
             tally.pop('Victory minimum', None)
-            earned = sum(v for k, v in tally.items() if k != 'Slow duel' and v > 0)
+            earned = sum(coins for label, coins in tally.items() if label != 'Slow duel' and coins > 0)
             back = max(0, -(earned - earned // 3) - tally['Slow duel'])
             if back:
                 tally['Deck-out win'] = back
-            if sum(tally.values()) < 30:
-                tally['Victory minimum'] = 30 - sum(tally.values())
+            if sum(tally.values()) < VICTORY_MINIMUM:
+                tally['Victory minimum'] = VICTORY_MINIMUM - sum(tally.values())
         # Final Countdown (0x11, user 2026-11-18) and Exodia (0x10, user 2026-11-20) wins: no slow duel penalty, and at least
         # their floor after every deduction (the line 'Final Countdown win' / 'Exodia win' tops the total up, below).
-        card_win = {0x11: ('Final Countdown win', FINAL_COUNTDOWN_COINS), 0x10: ('Exodia win', EXODIA_COINS)}.get(
-            reason
-        )
+        card_win = {
+            WIN_REASON_FINAL_COUNTDOWN: ('Final Countdown win', FINAL_COUNTDOWN_COINS),
+            WIN_REASON_EXODIA: ('Exodia win', EXODIA_COINS),
+        }.get(reason)
         if card_win:
             tally.pop('Slow duel', None)
             tally.pop('Victory minimum', None)
         # Only the duel feats are capped (user, 2026-12-10: "remove the payout caps from relic payouts, only keep the cap for
         # duel feats payouts"): the lines from duel_rewards.score pay at most 400 together; relic coins add on top uncapped.
-        feats = sum(v for k, v in tally.items() if k in feat_lines)
-        if feats > 400:
-            tally['Payout cap'] = 400 - feats
+        feats = sum(coins for label, coins in tally.items() if label in feat_lines)
+        if feats > FEAT_PAYOUT_CAP:
+            tally['Payout cap'] = FEAT_PAYOUT_CAP - feats
         total = sum(tally.values())
         # How the multiplying lines were worked out, shown beside them on the payout card (Discord 2026-11-23: "+1704" from a
         # mirrored Glass Shard looked wrong without its x9). label: [multiplier text, relic that added to it].
@@ -1427,10 +1566,13 @@ def install(g):
             total *= multiplier
             notes['Glass Shard'] = [f'×{multiplier}', 'Magic Mirror' if mirrored else '']
         if ar.has(run, 'cursed_glass_treasury'):
-            bonus = int(total * ((1.25 ** ar.copies(run, 'cursed_glass_treasury')) - 1))
+            bonus = int(total * ((GLASS_TREASURY_RATE ** ar.copies(run, 'cursed_glass_treasury')) - 1))
             tally['Glass Treasury'] = bonus
             total += bonus
-            notes['Glass Treasury'] = [f'+{round((1.25 ** ar.copies(run, "cursed_glass_treasury") - 1) * 100)}%', '']
+            notes['Glass Treasury'] = [
+                f'+{round((GLASS_TREASURY_RATE ** ar.copies(run, "cursed_glass_treasury") - 1) * 100)}%',
+                '',
+            ]
         # Speed Duelist (shadow relic, 2026-12-09): x2 by turn 8, x0.5 after turn 12, each copy.
         if ar.has(run, 'cursed_speed_duelist'):
             import relics_dec9b
@@ -1450,7 +1592,7 @@ def install(g):
             tally['Sudden Death'] = changed - total
             total = changed
             notes['Sudden Death'] = [f'×{factor:g}', 'Magic Mirror' if ar.copies(run, 'sudden_death') > 1 else '']
-        if run.get('challenge_level', 0) >= 3:
+        if run.get('challenge_level', 0) >= CHALLENGE_PENALTY_LEVEL:
             reduced = total * 3 // 4
             tally['Challenge level penalty'] = reduced - total
             total = reduced
@@ -1486,7 +1628,7 @@ def install(g):
         if bonus:
             tally['Fusion Dividend'] = bonus
             total += bonus
-        return {k: v for k, v in tally.items() if v}, total
+        return {label: coins for label, coins in tally.items() if coins}, total
 
     def update_profile(run, won=False):
         # Fold a finished run into the player's profile (records, achievements, unlocks, level progress).
@@ -1497,40 +1639,42 @@ def install(g):
         # counters still count (counters_only).
         if mod_modes.no_progress(run):
             return mod_modes.counters_only(run, won)
-        p = storage.profile()
-        previous = {x['id'] for x in achievement_model.entries(p) if x['done']}
+        profile = storage.profile()
+        previous = {entry['id'] for entry in achievement_model.entries(profile) if entry['done']}
         import mod_hooks
 
-        mod_hooks.run_ended(run, p, won)
-        had_variant = character_variants.unlocked(p, run['character'])
-        p['max_gold'] = max(p['max_gold'], run['gold'])
-        p['max_bought'] = max(p['max_bought'], run.get('purchased', 0))
-        p['max_artifacts'] = max(p['max_artifacts'], len(run['artifacts']))
+        mod_hooks.run_ended(run, profile, won)
+        had_variant = character_variants.unlocked(profile, run['character'])
+        profile['max_gold'] = max(profile['max_gold'], run['gold'])
+        profile['max_bought'] = max(profile['max_bought'], run.get('purchased', 0))
+        profile['max_artifacts'] = max(profile['max_artifacts'], len(run['artifacts']))
         if won:
-            p['victories'] += 1
+            profile['victories'] += 1
         # Hidden coin feats earned (user, 2026-11-20): from then on the shop Coin scorecard lists them.
         import duel_rewards
 
         earned = run.get('last_rewards') or {}
         feats = sorted(
-            set(p.get('secret_coin_feats', [])) | {k for k, label in duel_rewards.SECRET.items() if label in earned}
+            set(profile.get('secret_coin_feats', []))
+            | {key for key, label in duel_rewards.SECRET.items() if label in earned}
         )
         if feats:
-            p['secret_coin_feats'] = feats
+            profile['secret_coin_feats'] = feats
         import mod_feats
 
-        mod_feats.found(p, earned)  # hidden duel feats of mods, listed once found (feats.json, 2026-12-09)
+        mod_feats.found(profile, earned)  # hidden duel feats of mods, listed once found (feats.json, 2026-12-09)
         # Fused relics stay out of the collection until this player has made one.
         found = sorted(
-            set(p.get('fused_relics', [])) | {a for a in run.get('artifacts', []) if a in relic_fusions.KEYS}
+            set(profile.get('fused_relics', []))
+            | {relic for relic in run.get('artifacts', []) if relic in relic_fusions.KEYS}
         )
         if found:
-            p['fused_relics'] = found
+            profile['fused_relics'] = found
         if run['stage'] == 'complete' and not run.get('profile_complete') and not run.get('secret_challenge'):
-            challenge_levels.award(p, run)
-            p['highest_challenge_level'] = max(challenge_levels.highest(p, i) for i in PLAYABLE_IDS)
-            p['wins'] += 1
-            p['won_as'] = list(set(p['won_as'] + [run['character']]))
+            challenge_levels.award(profile, run)
+            profile['highest_challenge_level'] = max(challenge_levels.highest(profile, i) for i in PLAYABLE_IDS)
+            profile['wins'] += 1
+            profile['won_as'] = list(set(profile['won_as'] + [run['character']]))
             run['profile_complete'] = True
         # The end screen celebrates the run that unlocked the second variant (Challenge LVL 2, or a full LVL -1 run).
         if (
@@ -1538,34 +1682,38 @@ def install(g):
             and str(run['character']) in character_variants.VARIANTS
             and run['stage'] == 'complete'
             and (
-                character_variants.unlocked(p, run['character'])
+                character_variants.unlocked(profile, run['character'])
                 or (run.get('challenge_level') == -1 and not run.get('secret_challenge') and run.get('round', 0) >= 9)
             )
         ):
             run['variant_unlocked'] = True
         import character_progression
 
-        character_progression.observe(p, run)
-        unlocked = set(p['unlocked']) | {0, 1}
+        character_progression.observe(profile, run)
+        unlocked = set(profile['unlocked']) | {0, 1}
         for i in PLAYABLE_IDS[2:]:
             metric, target = unlock_rule(i)
-            value = (int(metric.split(':')[1]) in p['won_as']) if metric.startswith('won_as:') else p.get(metric, 0)
+            value = (
+                (int(metric.split(':')[1]) in profile['won_as'])
+                if metric.startswith('won_as:')
+                else profile.get(metric, 0)
+            )
             if value >= target:
                 unlocked.add(i)
-        run['unlocks_earned'] = sorted(set(run.get('unlocks_earned', [])) | (unlocked - set(p['unlocked'])))
-        p['unlocked'] = sorted(unlocked)
-        unlocks.award(p, run, run.get('opponent') if won else None)
+        run['unlocks_earned'] = sorted(set(run.get('unlocks_earned', [])) | (unlocked - set(profile['unlocked'])))
+        profile['unlocked'] = sorted(unlocked)
+        unlocks.award(profile, run, run.get('opponent') if won else None)
         # Losing an Opening Duel unlocks Shadow Betting once (user, 2026-11-29); the end screen lists it with this run's unlocks.
-        if not p.get('shadow_betting_unlocked') and achievement_model.opening_duel_loss(run, won):
-            p['shadow_betting_unlocked'] = True
+        if not profile.get('shadow_betting_unlocked') and achievement_model.opening_duel_loss(run, won):
+            profile['shadow_betting_unlocked'] = True
             run.setdefault('content_unlocks_earned', []).append(achievement_model.SHADOW_BETTING)
         notices = [
-            dict(id=x['id'], name=x['name'], reward=x['reward'])
-            for x in achievement_model.entries(p)
-            if x['done'] and x['id'] not in previous and not x['id'].startswith('sleeve:')
+            dict(id=entry['id'], name=entry['name'], reward=entry['reward'])
+            for entry in achievement_model.entries(profile)
+            if entry['done'] and entry['id'] not in previous and not entry['id'].startswith('sleeve:')
         ]
-        p.setdefault('achievement_notices', []).extend(notices)
-        storage.write(storage.ROOT / 'profile.json', p)
+        profile.setdefault('achievement_notices', []).extend(notices)
+        storage.write(storage.ROOT / 'profile.json', profile)
 
     def unlock_rule(i):
         """(profile metric, target) that unlocks playable duelist `i` (from the progression data)."""
@@ -1596,12 +1744,13 @@ def install(g):
         # Solo duels report the save itself (passives.py hint 900000001). Only Tag duels, whose relic scripts carry no
         # such signal, still treat a win at 1,000 LP or less as the save; a plain low-LP win must not spend it.
         saved = any(
-            e.get('kind') == 'relic_used' and e.get('relic') == 'phoenix_rebirth' for e in result.get('events', [])
+            event.get('kind') == 'relic_used' and event.get('relic') == 'phoenix_rebirth'
+            for event in result.get('events', [])
         )
         if not saved and result.get('phoenix_signal') is False:
-            saved = result.get('winner') == 0 and run['lp'] <= 1000
+            saved = result.get('winner') == 0 and run['lp'] <= PHOENIX_SAVE_LP
         if 'phoenix_rebirth' in ar.duel_run(run).get('artifacts', []) and saved:
-            run['artifacts'] = [a for a in run['artifacts'] if a != 'phoenix_rebirth']
+            run['artifacts'] = [relic for relic in run['artifacts'] if relic != 'phoenix_rebirth']
             run['phoenix_spent'] = True
         import character_progression
 
@@ -1610,7 +1759,7 @@ def install(g):
 
         mod_hooks.duel_ended(run, won, boss, duel_number, duel_opponent, rng)
         run['ritual_scar_count'] = run.get('ritual_scar_count', 0) + sum(
-            e.get('kind') == 'ritual_scar' for e in result.get('events', [])
+            event.get('kind') == 'ritual_scar' for event in result.get('events', [])
         )
         run['last_rewards'] = {}
         run['last_gold'] = 0
@@ -1621,7 +1770,9 @@ def install(g):
         active_bounty = dict(run.get('bounty_objective') or {}) if 'bounty_list' in run.get('artifacts', []) else None
         run['shop_rerolls'] = 0
         # Curses end with this encounter, including defeats and the final boss.
-        run['curses'] = run.get('persistent_curses', [])[:] if run.get('challenge_level', 0) >= 6 else []
+        run['curses'] = (
+            run.get('persistent_curses', [])[:] if run.get('challenge_level', 0) >= PERSISTENT_CURSE_LEVEL else []
+        )
         run['boss_curse'] = None
         if not won:
             import loss_reason
@@ -1649,7 +1800,9 @@ def install(g):
             defeated_deck = [] if copies_deck(run) else [cid for cid in defeated_deck if cid not in custom_cards.IDS]
             # A custom-only test/imported deck has no eligible post-duel card reward.
             reward_start = len(run['pool'])
-            run['last_reward_cards'] = rng.sample(defeated_deck, min(5 if boss else 1, len(defeated_deck)))
+            run['last_reward_cards'] = rng.sample(
+                defeated_deck, min(BOSS_REWARD_CARDS if boss else 1, len(defeated_deck))
+            )
             run['last_reward_card'] = next(iter(run['last_reward_cards']), None)
             run['pool'].extend(run['last_reward_cards'])
             run['defeated_opponents'] = sorted(set(run.get('defeated_opponents', [])) | {run['opponent']})
@@ -1669,7 +1822,9 @@ def install(g):
                 run['last_deck_minimum_increase'] = max(0, ar.minimum(run) - minimum_before)
             if mod_deck_rules.current(run).get('limits'):
                 ar.trim_to_copy_limit(run)
-            cap = (4000 if run.get('challenge_level', 0) >= 4 else 8000) + 2000 * ar.copies(run, 'ankh')
+            cap = (LOW_LP if run.get('challenge_level', 0) >= LOW_LP_LEVEL else STARTING_LP) + ANKH_LP * ar.copies(
+                run, 'ankh'
+            )
             overflow = 0
             # Easy mode heals the boss's 2,000 LP after every won duel (mod_modes.after_duel_heal: tunable, and mod modes' own).
             base_heal = mod_modes.after_duel_heal(run, boss)
@@ -1695,8 +1850,8 @@ def install(g):
             # 100 LP over becomes 3 coins.
             overflow += max(0, run['lp'] + heal - max(cap, run['lp']))
             run['lp'] = max(run['lp'], min(cap, run['lp'] + heal))
-            if ar.has(run, 'chalice') and overflow >= 100:
-                coins = 3 * (overflow // 100)
+            if ar.has(run, 'chalice') and overflow >= CHALICE_STEP:
+                coins = CHALICE_COINS * (overflow // CHALICE_STEP)
                 run['gold'] += coins
                 run['last_gold'] = run.get('last_gold', 0) + coins
                 run['last_rewards']['Silver Chalice'] = run['last_rewards'].get('Silver Chalice', 0) + coins
@@ -1710,7 +1865,9 @@ def install(g):
                 bonus = rng.choice(defeated_deck)
                 run['pool'].append(bonus)
                 run['last_reward_cards'].append(bonus)
-            for _ in range(2 * ar.copies(run, 'cursed_collectors_burden') if defeated_deck else 0):
+            for _ in range(
+                COLLECTORS_BURDEN_CARDS * ar.copies(run, 'cursed_collectors_burden') if defeated_deck else 0
+            ):
                 bonus = rng.choice(defeated_deck)
                 run['pool'].append(bonus)
                 run['last_reward_cards'].append(bonus)
@@ -1725,7 +1882,11 @@ def install(g):
             if CHARACTERS[run['character']].get('engine_deck'):
                 del run['pool'][reward_start:]
                 reward_slots.prepare_decks(
-                    run, 1 + int(amount(run, 'reward_card')) + 2 * ar.copies(run, 'cursed_collectors_burden'), rng
+                    run,
+                    1
+                    + int(amount(run, 'reward_card'))
+                    + COLLECTORS_BURDEN_CARDS * ar.copies(run, 'cursed_collectors_burden'),
+                    rng,
                 )
             else:
                 reward_slots.prepare(run, defeated_deck, reward_start)
@@ -1733,10 +1894,10 @@ def install(g):
             run['free_packs'] = (
                 random_cards.free_pack(run, rng) if ar.has(run, 'absolute_random') and not copies_deck(run) else []
             )
-            _base = len(run['pool']) - sum(len(x['cards']) for x in run['free_packs'])
-            for _pack in run['free_packs']:
-                _pack['misprints'] = roll_misprints(run, _pack['cards'], _base, rng)
-                _base += len(_pack['cards'])
+            pool_index = len(run['pool']) - sum(len(free_pack['cards']) for free_pack in run['free_packs'])
+            for free_pack in run['free_packs']:
+                free_pack['misprints'] = roll_misprints(run, free_pack['cards'], pool_index, rng)
+                pool_index += len(free_pack['cards'])
             if run.get('encore_active'):
                 run.update(encore_active=False, encore_won=True)
             run['stage'] = 'complete' if run['round'] == RUN_LENGTH or run.get('secret_challenge') else 'shop'
@@ -1749,7 +1910,7 @@ def install(g):
                     restock(run, rng)
                     mod_hooks.relic_moment(run, 'shop_opened', rng)
         if active_bounty and bounty_complete(active_bounty, result.get('events', []), g.BY_ID):
-            reward = max(50, min(120, int(active_bounty.get('reward', 50))))
+            reward = max(BOUNTY_REWARD_MIN, min(BOUNTY_REWARD_MAX, int(active_bounty.get('reward', BOUNTY_REWARD_MIN))))
             run['last_rewards']['Bounty List'] = reward
             run['last_gold'] += reward
             run['gold'] += reward
@@ -1771,13 +1932,13 @@ def install(g):
         elif 'bounty_list' not in run.get('artifacts', []):
             run.pop('bounty_objective', None)
         if 'blank_relic' in run.get('artifacts', []):
-            _attrs = {}
+            attribute_counts = {}
             # Attribute Surgery relics make every monster those Attributes (Discord, Nov 15: Blank Relic used to count the
             # printed ones), so with any of them owned each monster counts for each Surgery Attribute instead.
-            _surgery = [
-                a[len('attribute_') :].upper()
-                for a in run.get('artifacts', [])
-                if a
+            surgery_attributes = [
+                relic[len('attribute_') :].upper()
+                for relic in run.get('artifacts', [])
+                if relic
                 in (
                     'attribute_light',
                     'attribute_dark',
@@ -1787,23 +1948,29 @@ def install(g):
                     'attribute_earth',
                 )
             ]
-            for _cid in g.deck(run):
-                _c = g.BY_ID.get(_cid)
-                if not (_c and _c['data']['type'] & 1):
+            for card_id in g.deck(run):
+                card = g.BY_ID.get(card_id)
+                if not (card and card['data']['type'] & TYPE_MONSTER):
                     continue
-                for _a in dict.fromkeys(_surgery) if _surgery else [_c.get('attribute')] if _c.get('attribute') else []:
-                    _attrs[_a] = _attrs.get(_a, 0) + 1
-            _orb = {
+                for attribute in (
+                    dict.fromkeys(surgery_attributes)
+                    if surgery_attributes
+                    else [card.get('attribute')]
+                    if card.get('attribute')
+                    else []
+                ):
+                    attribute_counts[attribute] = attribute_counts.get(attribute, 0) + 1
+            orb = {
                 'LIGHT': 'light',
                 'DARK': 'dark',
                 'FIRE': 'ember',
                 'WATER': 'tide',
                 'WIND': 'gale',
                 'EARTH': 'earth',
-            }.get(max(_attrs, key=_attrs.get) if _attrs else None)
-            _new = _orb or 'earth'
-            run['artifacts'] = [_new if a == 'blank_relic' else a for a in run['artifacts']]
-            run['blank_became'] = _new
+            }.get(max(attribute_counts, key=attribute_counts.get) if attribute_counts else None)
+            became = orb or 'earth'
+            run['artifacts'] = [became if relic == 'blank_relic' else relic for relic in run['artifacts']]
+            run['blank_became'] = became
             relic_fusions.fuse(run)
         stats = run.setdefault('stats', {})
         stats['coins_earned'] = stats.get('coins_earned', 0) + run['last_gold']
@@ -1827,22 +1994,33 @@ def install(g):
         run['personal_bests'] = []
         if won and not mod_modes.no_progress(run):
             # A first win only sets the records: there is nothing to beat yet.
-            p = storage.profile()
-            hit = max([e.get('amount', 0) for e in result.get('events', []) if e.get('kind') == 'damage'], default=0)
+            profile = storage.profile()
+            biggest_hit = max(
+                [event.get('amount', 0) for event in result.get('events', []) if event.get('kind') == 'damage'],
+                default=0,
+            )
             for key, label, value in (
                 ('best_payout', 'New best payout!', run['last_gold']),
-                ('best_hit', 'New biggest hit!', hit),
+                ('best_hit', 'New biggest hit!', biggest_hit),
             ):
-                if value > p.get(key, 0):
-                    if p.get(key):
+                if value > profile.get(key, 0):
+                    if profile.get(key):
                         run['personal_bests'].append(label)
-                    p[key] = value
-            storage.write(storage.ROOT / 'profile.json', p)
+                    profile[key] = value
+            storage.write(storage.ROOT / 'profile.json', profile)
         if run['stage'] in ('complete', 'gameover'):
             run['finished_at'] = time.time()
         if ar.has(run, 'cursed_ominous_clock'):
             run['clock_turns'] = run.get('clock_turns', 0) + int(
-                next((e.get('turns', 0) for e in result.get('events', []) if e.get('kind') == 'duel_metrics'), 0) or 0
+                next(
+                    (
+                        event.get('turns', 0)
+                        for event in result.get('events', [])
+                        if event.get('kind') == 'duel_metrics'
+                    ),
+                    0,
+                )
+                or 0
             )
         # Magic Mirror copies a relic for one Duel only: once its rewards are paid, the copy ends, so a copied stat relic
         # no longer boosts cards in the shop (Discord 2026-11-12, Kzulu). The next Duel picks a new copy.
@@ -1859,7 +2037,14 @@ def install(g):
                 lp_after_healing=run['lp'],
                 curses=list(run.get('duel_curses') or []),
                 coins=run.get('last_gold', 0),
-                turns=next((e.get('turns', 0) for e in result.get('events', []) if e.get('kind') == 'duel_metrics'), 0),
+                turns=next(
+                    (
+                        event.get('turns', 0)
+                        for event in result.get('events', [])
+                        if event.get('kind') == 'duel_metrics'
+                    ),
+                    0,
+                ),
             )
         )
         run['last_healing'] = {'before': int(result.get('lp', 0)), 'after': run['lp']}
@@ -1879,7 +2064,7 @@ def install(g):
         # Top the shop's booster row up to shop_pack_count(run); returns whether packs could be offered (None if nothing to do).
         if run.get('stage') != 'shop' or not buys_cards(run):
             return
-        current = [x['id'] for x in run.get('shop', []) if x['kind'] == 'pack']
+        current = [item['id'] for item in run.get('shop', []) if item['kind'] == 'pack']
         count = shop_pack_count(run) - len(current)
         if count <= 0:
             return
@@ -1887,19 +2072,21 @@ def install(g):
         import mod_shop
 
         options = [
-            p['id']
-            for p in PACKS
-            if (not p.get('draft_only') or ar.has(run, 'duelist_catalogue'))
-            and p['id'] not in current
-            and shop_rewards.pack_offered(p, rng)
-            and unlocks.available('pack', p['id'], profile)
-            and mod_shop.pack_for(relic_affinity.team(run), p)
+            pack['id']
+            for pack in PACKS
+            if (not pack.get('draft_only') or ar.has(run, 'duelist_catalogue'))
+            and pack['id'] not in current
+            and shop_rewards.pack_offered(pack, rng)
+            and unlocks.available('pack', pack['id'], profile)
+            and mod_shop.pack_for(relic_affinity.team(run), pack)
         ]
         # Copycat's Randomizer sells Random Packs only.
         if random_cards.has_pool(run):
             options = [random_cards.RANDOM_PACK] * count
-        for pid in options if random_cards.has_pool(run) else rng.sample(options, min(count, len(options))):
-            run['shop'].append(dict(kind='pack', id=pid, price=pack_price(run, pid), sold=False, opponent_pack=False))
+        for pack_id in options if random_cards.has_pool(run) else rng.sample(options, min(count, len(options))):
+            run['shop'].append(
+                dict(kind='pack', id=pack_id, price=pack_price(run, pack_id), sold=False, opponent_pack=False)
+            )
         settle_lp_refunds(run)
         return bool(options)
 
@@ -1915,7 +2102,9 @@ def install(g):
 
     def pack_refund(run, price):
         """Coins buying a booster pack gives back (Golden Receipt, Cursed Refund), at most its price minus 1."""
-        return max(0, min(price - 1, amount(run, 'pack_refund') + 20 * ar.copies(run, 'cursed_cursed_refund')))
+        return max(
+            0, min(price - 1, amount(run, 'pack_refund') + CURSED_REFUND_COINS * ar.copies(run, 'cursed_cursed_refund'))
+        )
 
     def settle_lp_refunds(run):
         """Blood Toll (Lawzt, Discord 2026-12-01; user: "discounts should lower LP costs"): coins are worth nothing while the
@@ -1926,14 +2115,14 @@ def install(g):
         import payment
 
         lp = payment.in_lp(run)
-        for it in run.get('shop') or []:
-            if it.get('kind') != 'pack' or it.get('sold'):
+        for item in run.get('shop') or []:
+            if item.get('kind') != 'pack' or item.get('sold'):
                 continue
-            full = it['price'] + int(it.pop('lp_refund', 0) or 0)
+            full = item['price'] + int(item.pop('lp_refund', 0) or 0)
             cut = pack_refund(run, full) if lp else 0
-            it['price'] = full - cut
+            item['price'] = full - cut
             if cut:
-                it['lp_refund'] = cut
+                item['lp_refund'] = cut
 
     def restock(run, rng=random, general_stock=False, spend=0, reroll=False):
         """Fill run['shop'] with a new stock: the encounter's featured singles (or general stock), packs, relics and decks.
@@ -1952,15 +2141,17 @@ def install(g):
         eligible = (
             random_cards.shop_cards(run)
             if randomized_shop
-            else [c for c in g.CARDS if unlocks.card_allowed(c, profile)]
+            else [card for card in g.CARDS if unlocks.card_allowed(card, profile)]
         )
-        removal_pool = [c for c in eligible if shop_rewards.removes_backrow(c)] or (eligible if randomized_shop else [])
-        removal = rng.choices(removal_pool, weights=[card_rarity.weight(c['id']) for c in removal_pool], k=1)[0]
-        eligible = [c for c in eligible if c['id'] != removal['id']]
+        removal_pool = [card for card in eligible if shop_rewards.removes_backrow(card)] or (
+            eligible if randomized_shop else []
+        )
+        removal = rng.choices(removal_pool, weights=[card_rarity.weight(card['id']) for card in removal_pool], k=1)[0]
+        eligible = [card for card in eligible if card['id'] != removal['id']]
         bias = run.get('bias', '')
-        preferred = [c for c in eligible if shop_rewards.matches(c, bias)]
+        preferred = [card for card in eligible if shop_rewards.matches(card, bias)]
         like = set()
-        _arts = set(run.get('artifacts', [])) | {run.get('mirror_copy')}
+        held_relics = set(run.get('artifacts', [])) | {run.get('mirror_copy')}
         # Legendary Shackles likewise grants its own slot below.
         # Toon World now grants a separate guaranteed slot instead of weighting general stock.
         # One Deck weighting per restock, shared by the stock_sample calls below (relic_affinity.card_multipliers memo).
@@ -1995,10 +2186,10 @@ def install(g):
                 reverse=True,
             )[:count]
 
-        themed = [c for c in eligible if c['id'] not in custom_cards.IDS]
+        themed = [card for card in eligible if card['id'] not in custom_cards.IDS]
         pool = preferred or themed
         if general_stock:
-            top = stock_sample(eligible, 5, affinity=True)
+            top = stock_sample(eligible, FEATURED_SINGLES, affinity=True)
         elif run.get('history_mode') == 'tag' and len(run.get('tag_shop_rewards', [])) == 2:
             offered = themed + [removal]
             # Broad Tag categories follow both Decks too (shop_rewards.deck_weighted_slots, user 2026-11-26).
@@ -2011,11 +2202,11 @@ def install(g):
         else:
             # Broad categories (Types, Attributes, Levels, Spells, Traps...) pick some or all of their featured cards with the
             # Deck weighting as well (user, 2026-11-26); the rest of the shelf stays random within the category.
-            count = min(5, len(pool))
+            count = min(FEATURED_SINGLES, len(pool))
             weighted = shop_rewards.deck_weighted_slots(bias, count) if preferred else 0
             top = stock_sample(pool, weighted, affinity=True, focus=bias) if weighted else []
-            top += stock_sample([c for c in pool if c not in top], count - len(top), focus=bias)
-            top += stock_sample([c for c in themed if c not in top], 5 - len(top))
+            top += stock_sample([card for card in pool if card not in top], count - len(top), focus=bias)
+            top += stock_sample([card for card in themed if card not in top], FEATURED_SINGLES - len(top))
         # Exodia always shows at least one Forbidden One piece in its featured stock.
         tag_rewards = run.get('tag_shop_rewards', [])
         if 'exodia' in {bias} | {r['key'] for r in tag_rewards}:
@@ -2027,8 +2218,8 @@ def install(g):
                 if tag_rewards[1]['key'] == 'exodia':
                     slots += [3, 4]
             top = shop_rewards.guarantee_exodia(top, eligible, rng, slots)
-        remaining = [c for c in eligible if c not in top]
-        rest = stock_sample(remaining, 4, affinity=True)
+        remaining = [card for card in eligible if card not in top]
+        rest = stock_sample(remaining, GENERAL_SINGLES, affinity=True)
         lens_count = ar.copies(run, 'prospector_lens')
         if lens_count:
             # The same cards the shop shows with the ultra rare finish (shop-ultra.js).
@@ -2036,8 +2227,10 @@ def install(g):
                 c['id'] in card_rarity.ULTRA
                 or any(str(printing.get('rarity', '')) == 'Ultra Rare' for printing in c.get('sets', []))
             )
-            ultra_pool = [c for c in eligible if is_ultra(c)]
-            ultra_bonus = stock_sample([c for c in ultra_pool if c not in top and c not in rest], lens_count)
+            ultra_pool = [card for card in eligible if is_ultra(card)]
+            ultra_bonus = stock_sample(
+                [card for card in ultra_pool if card not in top and card not in rest], lens_count
+            )
             while len(ultra_bonus) < lens_count and ultra_pool:
                 ultra_bonus.append(rng.choice(ultra_pool))
             rest.extend(ultra_bonus)
@@ -2048,7 +2241,7 @@ def install(g):
         # A randomized card's name is borrowed from a real card, so in the Randomizer shop these slots take the cards of the
         # matching category (shop_rewards.random_matches) and the archetype relics' tests skip the name.
         def relic_stock(test, key):
-            return [c for c in eligible if (shop_rewards.matches(c, key) if randomized_shop else test(c))]
+            return [card for card in eligible if (shop_rewards.matches(card, key) if randomized_shop else test(card))]
 
         for relic, bonus in [
             (
@@ -2060,18 +2253,18 @@ def install(g):
                     ),
                     'archfiend',
                 )
-                if 'archfiend_contract' in _arts
+                if 'archfiend_contract' in held_relics
                 else [],
             ),
             (
                 'toon_world',
                 relic_stock(lambda c: 'toon' in c['name'].lower() or c['name'] == 'Comic Hand', 'toon')
-                if 'toon_world' in _arts
+                if 'toon_world' in held_relics
                 else [],
             ),
             ('legendary_shackles', shackles_stock(run, eligible + [removal])),
         ]:
-            if relic in _arts and bonus:
+            if relic in held_relics and bonus:
                 singles.append(rng.choice(bonus))
         # Tag: Fusion Chamber offers a Fusion Monster either player owns a material for (user, 2026-12-07).
         owned = [
@@ -2082,20 +2275,26 @@ def install(g):
         # Oblivion Fusion Destruction keeps Fusion Chamber's slot (user, 2026-12-09).
         for relic in sorted(
             archetype_relics.NEW_IDS
-            & (_arts | ({'fusion_chamber'} if 'oblivion_fusion_destruction' in _arts else set()))
+            & (held_relics | ({'fusion_chamber'} if 'oblivion_fusion_destruction' in held_relics else set()))
         ):
             bonus = [
-                c
-                for c in eligible + [removal]
-                if archetype_relics.matches(relic, dict(c, name='') if randomized_shop else c)
-                and (relic != 'fusion_chamber' or archetype_relics.fusion_offerable(c, owned))
+                card
+                for card in eligible + [removal]
+                if archetype_relics.matches(relic, dict(card, name='') if randomized_shop else card)
+                and (relic != 'fusion_chamber' or archetype_relics.fusion_offerable(card, owned))
             ]
             if relic == 'destiny_hourglass':
                 bonus = destiny_stock(run, bonus, team=True)
             if bonus:
                 singles.append(rng.choice(bonus))
         items = [
-            dict(kind='single', id=c['id'], price=15 + (10 if c['level'] >= 5 else 0), sold=False) for c in singles
+            dict(
+                kind='single',
+                id=card['id'],
+                price=SINGLE_PRICE + (TRIBUTE_SINGLE_EXTRA if card['level'] >= TRIBUTE_LEVEL else 0),
+                sold=False,
+            )
+            for card in singles
         ]
         # Copycat's Randomizer: each single is sold with the rest of its bundle.
         if randomized_shop:
@@ -2122,29 +2321,29 @@ def install(g):
             # Each seat chose an opponent for its guaranteed pack; the shared shop offers both.
             tied_ids = []
             for reward in tag_rewards:
-                pid = usable(reward.get('pack', 'EN-LOB'))
-                if pid not in tied_ids:
-                    tied_ids.append(pid)
+                pack_id = usable(reward.get('pack', 'EN-LOB'))
+                if pack_id not in tied_ids:
+                    tied_ids.append(pack_id)
         pack_count = shop_pack_count(run)
         # Character-only mod packs (mod_shop.py "characters") join only their duelists' shops.
         import mod_shop
 
         pack_pool = [
-            p['id']
-            for p in PACKS
-            if (not p.get('draft_only') or ar.has(run, 'duelist_catalogue'))
-            and p['id'] not in tied_ids
-            and shop_rewards.pack_offered(p, rng)
-            and unlocks.available('pack', p['id'], profile)
-            and mod_shop.pack_for(relic_affinity.team(run), p)
+            pack_id['id']
+            for pack_id in PACKS
+            if (not pack_id.get('draft_only') or ar.has(run, 'duelist_catalogue'))
+            and pack_id['id'] not in tied_ids
+            and shop_rewards.pack_offered(pack_id, rng)
+            and unlocks.available('pack', pack_id['id'], profile)
+            and mod_shop.pack_for(relic_affinity.team(run), pack_id)
         ]
         # A mod's pack with a shop chance (mod-merge.js "shop_chance_slot") is in that share of shops: once its roll above
         # passes, it takes a random slot before the other packs (Byxis on Discord, Dec 10: "even if i put 1 ... it doesnt
         # appear"; in the pool of ~90 packs it came 1-2% of the time). The game's packs (Stinkers) keep their rarer pool roll.
         room = max(0, pack_count - len(tied_ids))
-        sure = [pid for pid in pack_pool if PACK_BY_ID.get(pid, {}).get('shop_chance_slot')]
+        sure = [pack_id for pack_id in pack_pool if PACK_BY_ID.get(pack_id, {}).get('shop_chance_slot')]
         sure = rng.sample(sure, min(len(sure), room))
-        rest = [pid for pid in pack_pool if pid not in sure]
+        rest = [pack_id for pack_id in pack_pool if pack_id not in sure]
         others = sure + rng.sample(rest, min(len(rest), room - len(sure)))
         pack_ids = tied_ids + others
         drawn = list(pack_ids)
@@ -2188,27 +2387,27 @@ def install(g):
                     twin = 3
         # The slots after the character pack (Booster Shelf, Tag's extra packs) never repeat a pack already on the shelf, except
         # the same-character twin above.
-        for n in range(3, len(pack_ids)):
-            if n != twin and pack_ids[n] in pack_ids[:n]:
-                spare = [p for p in pack_pool if p not in pack_ids]
+        for slot in range(3, len(pack_ids)):
+            if slot != twin and pack_ids[slot] in pack_ids[:slot]:
+                spare = [pack_id for pack_id in pack_pool if pack_id not in pack_ids]
                 if spare:
-                    pack_ids[n] = rng.choice(spare)
+                    pack_ids[slot] = rng.choice(spare)
         # A sure mod pack the character packs pushed out takes the slot of an ordinary random pack instead.
-        for pid in [p for p in sure if p not in pack_ids]:
+        for pack_id in [pack_id for pack_id in sure if pack_id not in pack_ids]:
             free = [
-                n
-                for n in range(len(tied_ids), len(pack_ids))
-                if pack_ids[n] == drawn[n] and drawn[n] not in sure and drawn[n] not in tied_ids
+                slot
+                for slot in range(len(tied_ids), len(pack_ids))
+                if pack_ids[slot] == drawn[slot] and drawn[slot] not in sure and drawn[slot] not in tied_ids
             ]
             if free:
-                pack_ids[free[-1]] = pid
+                pack_ids[free[-1]] = pack_id
         # Ryou Bakura's first loadout: a random character booster in his character pack's slot (character_booster_slots).
         if not reroll and not general_stock and not randomized_shop and buys_cards(run):
-            for n in character_booster_slots(run, len(pack_ids)):
+            for slot in character_booster_slots(run, len(pack_ids)):
                 boosters = character_boosters(run, profile)
-                boosters = [p for p in boosters if p not in pack_ids] or boosters
+                boosters = [pack_id for pack_id in boosters if pack_id not in pack_ids] or boosters
                 if boosters:
-                    pack_ids[n] = rng.choice(boosters)
+                    pack_ids[slot] = rng.choice(boosters)
         if randomized_shop:
             pack_ids = [random_cards.RANDOM_PACK] * len(pack_ids)
         # Elsewhere a Random Pack sometimes takes one of the random pack slots. Tag too since 2026-11-16: its cards come from
@@ -2231,28 +2430,31 @@ def install(g):
         items += [
             dict(
                 kind='pack',
-                id=p,
-                price=mod_shop.pack_price(PACK_BY_ID.get(p)),
+                id=pack_id,
+                price=mod_shop.pack_price(PACK_BY_ID.get(pack_id)),
                 sold=False,
-                opponent_pack=(n < len(tied_ids)),
+                opponent_pack=(slot < len(tied_ids)),
             )
-            for n, p in enumerate(pack_ids)
+            for slot, pack_id in enumerate(pack_ids)
         ]
-        pre = json.loads((g.ROOT / 'data/preconstructed.json').read_text(encoding='utf8'))
+        starter_decks = json.loads((g.ROOT / 'data/preconstructed.json').read_text(encoding='utf8'))
         chance = min(
-            pre['max_chance'], pre['base_chance'] + max(0, run.get('gold_leaving_shop', 0)) * pre['chance_per_gold']
+            starter_decks['max_chance'],
+            starter_decks['base_chance'] + max(0, run.get('gold_leaving_shop', 0)) * starter_decks['chance_per_gold'],
         )
         # Structured Approach (2026-12-09): at least 20%.
         if owns(run, 'structured_approach'):
-            chance = max(chance, 0.2)
+            chance = max(chance, STRUCTURED_APPROACH_CHANCE)
         if buys_cards(run) and rng.random() < chance:
-            choice = rng.choice(pre['decks'])
+            choice = rng.choice(starter_decks['decks'])
             # A starter deck the player cannot pay for is not offered (Discord via the user, 2026-11-19: runs felt decided by
             # whether a deck showed up when it was affordable). The roll still happens, so no other odds or later draws move,
             # and nothing takes its place. The check uses the deck's final price (discounts and price relics below) and the
             # coins (LP with Blood Toll) left once `spend` (a reroll's price, charged after the new stock) is paid. In Tag the
             # host's run rolls the shared shop and holds the team's shared coins, which both carts are paid from.
-            deck_price = ar.price(run, 'deck', max(1, round(pre['price'] * max(0, 1 - amount(run, 'discount') / 100))))
+            deck_price = ar.price(
+                run, 'deck', max(1, round(starter_decks['price'] * max(0, 1 - amount(run, 'discount') / 100)))
+            )
             # A run with no purse yet (bare test or legacy runs) keeps the old behaviour and is offered the deck.
             if (
                 'gold' not in run
@@ -2266,7 +2468,7 @@ def install(g):
                         name=choice['name'],
                         art=choice['art'],
                         cards=choice['cards'][:],
-                        price=pre['price'],
+                        price=starter_decks['price'],
                         sold=False,
                     )
                 )
@@ -2282,10 +2484,10 @@ def install(g):
         if not general_stock and run.get('history_mode') == 'tag' and len(tag_rewards) == 2:
             favored = shop_rewards.category_tiers(*(r.get('key', '') for r in tag_rewards))
         count = min(
-            3
+            SHOP_RELIC_SLOTS
             + amount(run, 'extra_artifact')
-            + 2 * ar.copies(run, 'cursed_rusted_compass')
-            + 3 * ar.copies(run, 'grand_bazaar'),
+            + RUSTED_COMPASS_SLOTS * ar.copies(run, 'cursed_rusted_compass')
+            + GRAND_BAZAAR_SLOTS * ar.copies(run, 'grand_bazaar'),
             len(available),
         )
         # Two weighted relic slots, then random ones (archetype_relics.shop_sample).
@@ -2293,7 +2495,7 @@ def install(g):
         archetype_relics.note_skipped(run, run.get('shop'))
         # Locked relics (user, 2026-11-13) stay through rerolls and into the next shop until bought or unlocked. A relic that can
         # no longer be offered (owned, fused away) drops its lock; they take relic slots first, the rest are rolled as usual.
-        kept = [a for a in dict.fromkeys(run.get('relic_locks') or []) if a in available][:count]
+        kept = [relic for relic in dict.fromkeys(run.get('relic_locks') or []) if relic in available][:count]
         run['relic_locks'] = kept
         # The beaten opponent's guaranteed relic (shop_rewards.route_relics, user 2026-11-26) takes the next relic slot; in Tag
         # each of the two opponents' relics does. Rerolls don't keep it: players lock it themselves.
@@ -2305,15 +2507,19 @@ def install(g):
         guaranteed = (
             []
             if general_stock
-            else [a for a in dict.fromkeys(r.get('relic') for r in beaten) if a and a in available and a not in kept][
-                : max(0, count - len(kept))
-            ]
+            else [
+                relic
+                for relic in dict.fromkeys(r.get('relic') for r in beaten)
+                if relic and relic in available and relic not in kept
+            ][: max(0, count - len(kept))]
         )
         kept = kept + guaranteed
-        prices = {a: ar.price(run, 'artifact', max(1, round(ARTIFACTS[a][1] * modifier))) for a in available}
+        prices = {
+            relic: ar.price(run, 'artifact', max(1, round(ARTIFACTS[relic][1] * modifier))) for relic in available
+        }
         # The guaranteed relics fill weighted slots, not the random one (archetype_relics.shop_sample weighted_taken).
         chosen = kept + archetype_relics.shop_sample(
-            [a for a in available if a not in kept],
+            [relic for relic in available if relic not in kept],
             count - len(kept),
             run,
             rng,
@@ -2322,7 +2528,7 @@ def install(g):
             prices,
             weighted_taken=len(guaranteed),
         )
-        items += [dict(kind='artifact', id=a, price=ARTIFACTS[a][1], sold=False) for a in chosen]
+        items += [dict(kind='artifact', id=relic, price=ARTIFACTS[relic][1], sold=False) for relic in chosen]
         for item in items:
             item['price'] = max(1, round(item['price'] * modifier))
         for item in items:
@@ -2345,13 +2551,13 @@ def install(g):
         import mod_shop
 
         return [
-            a
-            for a in ARTIFACTS
-            if shop_relic_eligible(run, a)
-            and a not in RETIRED_ARTIFACTS
-            and a not in cursed
-            and (a not in run['artifacts'] or a == 'golden_sleeve' or mod_shop.can_level(run, a))
-            and a not in banished
+            relic
+            for relic in ARTIFACTS
+            if shop_relic_eligible(run, relic)
+            and relic not in RETIRED_ARTIFACTS
+            and relic not in cursed
+            and (relic not in run['artifacts'] or relic == 'golden_sleeve' or mod_shop.can_level(run, relic))
+            and relic not in banished
         ]
 
     def banish_relic(run, index, rng=random):
@@ -2452,7 +2658,7 @@ def install(g):
             raise ValueError('Shadow relics cannot be sold.')
         if key == 'broken_limiter' and run['artifacts'].count(key) == 1:
             counts = Counter(g.limit_identity(run['pool'][i]) for i in run.get('selected', []))
-            if max(counts.values(), default=0) > 3:
+            if max(counts.values(), default=0) > MAX_COPIES:
                 raise ValueError('Remove extra copies from your deck before selling Broken Limiter.')
         price = ARTIFACTS[key][1] // 2
         run['artifacts'].remove(key)
@@ -2479,15 +2685,20 @@ def install(g):
         # Exodia support cards (the Exodia shop category's other cards) instead.
         # Tag: a piece counts as missing while either player's card pool lacks it (user, 2026-12-07).
         held = team_held(run)
-        missing = [g.BY_NAME[n] for n in sorted(archetype_relics.EXODIA - held)]
+        missing = [g.BY_NAME[name] for name in sorted(archetype_relics.EXODIA - held)]
         return missing or [
-            c for c in cards if shop_rewards.matches(c, 'exodia') and c['name'] not in archetype_relics.EXODIA
+            card
+            for card in cards
+            if shop_rewards.matches(card, 'exodia') and card['name'] not in archetype_relics.EXODIA
         ]
 
     def team_held(run):
         """Card names every player's card pool holds: the run's alone, or in Tag both players' (relic_affinity.team)."""
         return set.intersection(
-            *({g.BY_ID[cid]['name'] for cid in r.get('pool', []) if cid in g.BY_ID} for r in relic_affinity.team(run))
+            *(
+                {g.BY_ID[cid]['name'] for cid in player_run.get('pool', []) if cid in g.BY_ID}
+                for player_run in relic_affinity.team(run)
+            )
         )
 
     def destiny_stock(run, cards, team=False):
@@ -2497,9 +2708,9 @@ def install(g):
         # it; the card it adds when bought goes by the buyer's own pool.
         held = team_held(run) if team else {g.BY_ID[cid]['name'] for cid in run.get('pool', []) if cid in g.BY_ID}
         missing = [
-            g.BY_NAME[n]
-            for n in sorted(archetype_relics.DESTINY_PIECES - held)
-            if n in g.BY_NAME and unlocks.card_allowed(g.BY_NAME[n])
+            g.BY_NAME[name]
+            for name in sorted(archetype_relics.DESTINY_PIECES - held)
+            if name in g.BY_NAME and unlocks.card_allowed(g.BY_NAME[name])
         ]
         return missing or cards
 
@@ -2507,13 +2718,13 @@ def install(g):
         """Add a relic and run its on-acquire effects; returns any cards it grants."""
         import choice_relics
 
-        _price_mod = lambda: max(0, 1 - amount(run, 'discount') / 100) * ar.price_mult(run)
-        _pre_mod = _price_mod()
+        price_factor = lambda: max(0, 1 - amount(run, 'discount') / 100) * ar.price_mult(run)
+        factor_before = price_factor()
         obtained = []
         # Only stock priced under the old relics is rescaled below. Packs Booster Box or a Grand Bazaar fusion add here were
         # priced partway through (ensure_shop_packs) and rescaling them too discounted them twice: they get the price a pack
         # made now would have instead.
-        _old_stock = {id(_it) for _it in run.get('shop') or []}
+        old_stock = {id(item) for item in run.get('shop') or []}
         run['artifacts'].append(key)
         if key == 'bounty_list':
             ensure_bounty(run, rng, force=True)
@@ -2526,39 +2737,41 @@ def install(g):
         if key in archetype_relics.STARTER_CARD and not (
             copies_deck(run) or CHARACTERS[run['character']].get('engine_deck') or random_cards.has_pool(run)
         ):
-            cards = [c for c in g.CARDS if unlocks.card_allowed(c) and archetype_relics.matches(key, c)]
+            cards = [card for card in g.CARDS if unlocks.card_allowed(card) and archetype_relics.matches(key, card)]
             if key == 'destiny_hourglass':
                 cards = destiny_stock(run, cards)
             if cards:
-                obtained.append(rng.choices(cards, weights=[card_rarity.weight(c['id']) for c in cards], k=1)[0]['id'])
+                obtained.append(
+                    rng.choices(cards, weights=[card_rarity.weight(card['id']) for card in cards], k=1)[0]['id']
+                )
         if key == 'stamp':
             run['stamped_singles'] = 0
         if key == 'ankh' and ar.can_heal(run, between=True):
-            run['lp'] = run['lp'] + 2000
-        if any(f['relic'] == 'grand_bazaar' for f in relic_fusions.fuse(run)):
+            run['lp'] = run['lp'] + ANKH_LP
+        if any(fusion['relic'] == 'grand_bazaar' for fusion in relic_fusions.fuse(run)):
             ensure_shop_packs(run, rng)
         # A new discount relic, or a fusion that changes the total discount, reprices the unsold stock.
-        if _price_mod() != _pre_mod:
-            _new_mod = _price_mod()
-            _old_mod = _pre_mod
-            if _old_mod > 0:
-                for _it in run['shop']:
+        if price_factor() != factor_before:
+            new_factor = price_factor()
+            old_factor = factor_before
+            if old_factor > 0:
+                for item in run['shop']:
                     if (
-                        id(_it) in _old_stock
-                        and _it.get('kind') != 'pack'
-                        and not _it.get('sold')
-                        and not _it.get('greed')
+                        id(item) in old_stock
+                        and item.get('kind') != 'pack'
+                        and not item.get('sold')
+                        and not item.get('greed')
                     ):
-                        _it['price'] = max(
-                            1, round((_it['price'] + int(_it.pop('lp_refund', 0) or 0)) * _new_mod / _old_mod)
+                        item['price'] = max(
+                            1, round((item['price'] + int(item.pop('lp_refund', 0) or 0)) * new_factor / old_factor)
                         )
         # Every pack costs the same, so packs get the exact fresh price instead of a rescaled one (rescaling a rounded price
         # drifted by 1: 16 beside a new 15 after Grand Bazaar fused).
-        _mod_changed = _price_mod() != _pre_mod
-        for _it in run.get('shop') or []:
-            if _it.get('kind') == 'pack' and not _it.get('sold') and (_mod_changed or id(_it) not in _old_stock):
-                _it.pop('lp_refund', None)
-                _it['price'] = pack_price(run, _it.get('id'))
+        factor_changed = price_factor() != factor_before
+        for item in run.get('shop') or []:
+            if item.get('kind') == 'pack' and not item.get('sold') and (factor_changed or id(item) not in old_stock):
+                item.pop('lp_refund', None)
+                item['price'] = pack_price(run, item.get('id'))
         # Blood Toll: a new refund relic (Golden Receipt) lowers the LP price of the packs in stock, one fused away raises it.
         settle_lp_refunds(run)
         # Choice relics wait for the player's pick; Relic Picker and Card Picker are used up by it.
@@ -2586,42 +2799,48 @@ def install(g):
             return []
         from feedback_update import RACE_VALUES, ATTRIBUTE_VALUES
 
-        _chance = amount(run, 'faulty') / 100
-        _faulty = run.setdefault('card_mods', {})
-        _fresh = []
-        for _offset, _cid in enumerate(obtained):
-            _c = g.BY_ID.get(_cid)
-            if not _c or not _c['data']['type'] & 1:
+        chance = amount(run, 'faulty') / 100
+        card_mods = run.setdefault('card_mods', {})
+        fresh = []
+        for offset, card_id in enumerate(obtained):
+            card = g.BY_ID.get(card_id)
+            if not card or not card['data']['type'] & TYPE_MONSTER:
                 continue
-            if rng.random() < _chance:
-                _delta = [
-                    max(-(_c['atk'] or 0), rng.randint(-1000, 1000)),
-                    max(-(_c['defense'] or 0), rng.randint(-1000, 1000)),
+            if rng.random() < chance:
+                change = [
+                    max(-(card['atk'] or 0), rng.randint(-MISPRINT_RANGE, MISPRINT_RANGE)),
+                    max(-(card['defense'] or 0), rng.randint(-MISPRINT_RANGE, MISPRINT_RANGE)),
                 ]
                 # Only Types that monsters in the card pool actually have (no Psychic, Wyrm, Cyberse...).
-                _pool_types = sorted(
-                    {RACE_VALUES[c['race']] for c in g.CARDS if c['data']['type'] & 1 and c['race'] in RACE_VALUES}
+                pool_types = sorted(
+                    {
+                        RACE_VALUES[pool_card['race']]
+                        for pool_card in g.CARDS
+                        if pool_card['data']['type'] & TYPE_MONSTER and pool_card['race'] in RACE_VALUES
+                    }
                 )
-                _delta.extend([rng.choice(_pool_types), rng.choice(list(ATTRIBUTE_VALUES.values()))])
-                _faulty[str(base + _offset)] = _delta
-                _race = {v: k for k, v in RACE_VALUES.items()}.get(_delta[2], _c['race'])
-                _attribute = {v: k for k, v in ATTRIBUTE_VALUES.items()}.get(_delta[3], _c['attribute'])
-                _fresh.append(
+                change.extend([rng.choice(pool_types), rng.choice(list(ATTRIBUTE_VALUES.values()))])
+                card_mods[str(base + offset)] = change
+                new_race = {value: name for name, value in RACE_VALUES.items()}.get(change[2], card['race'])
+                new_attribute = {value: name for name, value in ATTRIBUTE_VALUES.items()}.get(
+                    change[3], card['attribute']
+                )
+                fresh.append(
                     dict(
-                        pool=base + _offset,
-                        id=_cid,
-                        name=_c['name'],
-                        atk=_c['atk'] or 0,
-                        defense=_c['defense'] or 0,
-                        datk=_delta[0],
-                        ddef=_delta[1],
-                        race=_c['race'],
-                        new_race=_race,
-                        attribute=_c['attribute'],
-                        new_attribute=_attribute,
+                        pool=base + offset,
+                        id=card_id,
+                        name=card['name'],
+                        atk=card['atk'] or 0,
+                        defense=card['defense'] or 0,
+                        datk=change[0],
+                        ddef=change[1],
+                        race=card['race'],
+                        new_race=new_race,
+                        attribute=card['attribute'],
+                        new_attribute=new_attribute,
                     )
                 )
-        return _fresh
+        return fresh
 
     def buy(run, index, rng=random):
         """Buy shop item `index` and return the cards it gives; raises ValueError when it cannot be bought."""
@@ -2660,7 +2879,7 @@ def install(g):
             if amount(run, 'single_stamp'):
                 run['stamped_singles'] = run.get('stamped_singles', 0) + 1
                 if run['stamped_singles'] % max(1, amount(run, 'single_stamp')) == 0:
-                    obtained.append(rng.choice([c for c in g.CARDS if unlocks.card_allowed(c)])['id'])
+                    obtained.append(rng.choice([card for card in g.CARDS if unlocks.card_allowed(card)])['id'])
         elif item['kind'] == 'pack':
             obtained = (
                 random_cards.open_pack(run, rng)
@@ -2672,9 +2891,9 @@ def install(g):
             if not obtained or any(cid not in g.BY_ID for cid in obtained):
                 raise ValueError('This starter deck is invalid.')
         if item['kind'] == 'deck':
-            _prof = storage.profile()
-            _prof['decks_bought'] = _prof.get('decks_bought', 0) + 1
-            storage.write(storage.ROOT / 'profile.json', _prof)
+            profile = storage.profile()
+            profile['decks_bought'] = profile.get('decks_bought', 0) + 1
+            storage.write(storage.ROOT / 'profile.json', profile)
         elif item['kind'] == 'artifact':
             obtained += acquire_relic(run, item['id'], rng)
         elif item['kind'] == 'mod':
@@ -2744,28 +2963,28 @@ def install(g):
 
         if run.get('stage') == 'shop':
             settle_lp_refunds(run)
-        if not payment.can_pay(run, sum(x['price'] for x in items)):
-            payment.pay(run, sum(x['price'] for x in items), 'these items')
-        if run['stage'] != 'shop' or any(x['sold'] for x in items):
+        if not payment.can_pay(run, sum(item['price'] for item in items)):
+            payment.pay(run, sum(item['price'] for item in items), 'these items')
+        if run['stage'] != 'shop' or any(item['sold'] for item in items):
             raise ValueError('Item unavailable.')
         if ar.has(run, 'cursed_cursed_restock') and (
-            sum(not x.get('greed') for x in items) > 1 or any(ar.restock_locked(run, x) for x in items)
+            sum(not item.get('greed') for item in items) > 1 or any(ar.restock_locked(run, item) for item in items)
         ):
             raise ValueError('Cursed Restock: you can only buy 1 item from each shop stock.')
-        if copies_deck(run) and any(x['kind'] != 'artifact' for x in items):
+        if copies_deck(run) and any(item['kind'] != 'artifact' for item in items):
             raise ValueError('Copycat can only buy relics.')
-        if CHARACTERS[run['character']].get('engine_deck') and any(x['kind'] != 'artifact' for x in items):
+        if CHARACTERS[run['character']].get('engine_deck') and any(item['kind'] != 'artifact' for item in items):
             raise ValueError('The Dueling Engine can only buy relics.')
-        if any(x['kind'] == 'single' and not unlocks.card_allowed(g.BY_ID[x['id']]) for x in items):
+        if any(item['kind'] == 'single' and not unlocks.card_allowed(g.BY_ID[item['id']]) for item in items):
             raise ValueError('Card is locked.')
-        _out = []
-        _all_mis = []
+        bought = []
+        misprints = []
         for i in indices:
-            _cards = buy(run, i, rng)
-            _all_mis += run.get('last_misprints', [])
-            _out.append(dict(kind=run['shop'][i]['kind'], id=run['shop'][i]['id'], cards=_cards))
-        run['last_misprints'] = _all_mis
-        return _out
+            cards = buy(run, i, rng)
+            misprints += run.get('last_misprints', [])
+            bought.append(dict(kind=run['shop'][i]['kind'], id=run['shop'][i]['id'], cards=cards))
+        run['last_misprints'] = misprints
+        return bought
 
     # Publish the inner functions on the campaign module, so callers use them as campaign.buy(...), campaign.save(...).
     for name in [

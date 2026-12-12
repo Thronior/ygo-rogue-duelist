@@ -14,13 +14,15 @@ const ZONES = {
   [L.GRAVE]: 'grave',
   [L.REMOVED]: 'banished'
 };
+const MAX_AUTO_ANSWERS = 200; // prompts answered for the player in one go, so a loop cannot hang the screen
+const FIRST_OPEN_TURN = 3; // turns 1-2 are the test duel's set-up turns (mod-test-duel.js)
 
 // Returns { engine, real }: engine is the stand-in the duel screen draws (it copies MobileDuel's prototype), real
 // is the PvP TagDuel that holds the actual duel. onTurn(seat) is called when the shown side changes.
 export async function hotseatEngine(cards, onTurn) {
   const real = await new TagDuel(cards).init();
-  const f = Object.create(MobileDuel.prototype);
-  Object.assign(f, {
+  const facade = Object.create(MobileDuel.prototype);
+  Object.assign(facade, {
     tagFacade: true,
     hotseat: real,
     cards: real.cards,
@@ -32,62 +34,66 @@ export async function hotseatEngine(cards, onTurn) {
     view: null
   });
   // The screen's card lookup, answered from the current snapshot (the extra deck is side.extraCards).
-  f.query = (p, loc) => {
-    const side = f.view.players[p];
-    return loc === L.EXTRA ? side.extraCards || [] : side[ZONES[loc]] || [];
+  facade.query = (player, location) => {
+    const side = facade.view.players[player];
+    return location === L.EXTRA ? side.extraCards || [] : side[ZONES[location]] || [];
   };
   // Only the pile-size call the screen makes on its engine.
-  f.core = {
-    duelQueryCount: (_, p, loc) =>
-      loc === L.DECK ? f.view.players[p].deck : loc === L.EXTRA ? f.view.players[p].extra : f.query(p, loc).length
+  facade.core = {
+    duelQueryCount: (_, player, location) =>
+      location === L.DECK
+        ? facade.view.players[player].deck
+        : location === L.EXTRA
+          ? facade.view.players[player].extra
+          : facade.query(player, location).length
   };
   // Closing the screen frees the real duel.
-  f.destroy = () => real.destroy();
+  facade.destroy = () => real.destroy();
   // The screen's automatic answers (zone placement: mobile.js autoPlacement) for the side shown now; no CPU turn uses it,
   // as the shown side always holds the prompt.
-  f.auto = () => {
-    const r = real.auto(real.pending);
-    return f.seat === 1 ? flipPerspective(r) : r;
+  facade.auto = () => {
+    const answer = real.auto(real.pending);
+    return facade.seat === 1 ? flipPerspective(answer) : answer;
   };
   // The screen's snapshot for the side that answers next (side 0 once the duel is over).
-  f.show = () => {
+  facade.show = () => {
     // Before turn 3 (the test duel's set-up turns, mod-test-duel.js) the opponent's prompts are answered as the CPU
     // answered them in a normal test duel; yours stay yours (a start-of-duel relic's choice, say).
-    for (let n = 0; n < 200 && !real.finished && real.pending; n++) {
-      const m = real.pending,
-        emptyChain = m.type === M.SELECT_CHAIN && !m.forced && !m.selects?.length,
-        setup = (real.turn || 0) < 3 && m.player === 1;
+    for (let step = 0; step < MAX_AUTO_ANSWERS && !real.finished && real.pending; step++) {
+      const message = real.pending,
+        emptyChain = message.type === M.SELECT_CHAIN && !message.forced && !message.selects?.length,
+        setup = (real.turn || 0) < FIRST_OPEN_TURN && message.player === 1;
       if (!emptyChain && !setup) break;
       real.respondFor(
         real.respondingSeat,
         real.responseNumber,
-        emptyChain ? { type: R.SELECT_CHAIN, index: null } : flipPerspective(real.auto(m))
+        emptyChain ? { type: R.SELECT_CHAIN, index: null } : flipPerspective(real.auto(message))
       );
     }
-    const seat = real.finished ? 0 : (real.respondingSeat ?? f.seat);
-    f.turned = seat !== f.seat;
-    f.seat = seat;
-    const s = real.pvpSnapshot(seat),
-      ui = s.tag.ui,
+    const seat = real.finished ? 0 : (real.respondingSeat ?? facade.seat);
+    facade.turned = seat !== facade.seat;
+    facade.seat = seat;
+    const snapshot = real.pvpSnapshot(seat),
+      ui = snapshot.tag.ui,
       cues = real.visuals.splice(0);
     // The screen reads snapshot.tag as an online room's (tagUI), so it is left out here.
-    delete s.tag;
-    f.visuals.push(...(seat === 1 ? flipPerspective(cues) : cues));
-    Object.assign(f, ui, {
-      pending: s.pending,
-      turn: s.turn,
-      phase: s.phase,
-      player: s.player,
-      lp: s.lp,
-      finished: s.finished || null
+    delete snapshot.tag;
+    facade.visuals.push(...(seat === 1 ? flipPerspective(cues) : cues));
+    Object.assign(facade, ui, {
+      pending: snapshot.pending,
+      turn: snapshot.turn,
+      phase: snapshot.phase,
+      player: snapshot.player,
+      lp: snapshot.lp,
+      finished: snapshot.finished || null
     });
-    f.view = s;
-    if (f.turned) onTurn?.(seat);
-    return s;
+    facade.view = snapshot;
+    if (facade.turned) onTurn?.(seat);
+    return snapshot;
   };
   // args: as MobileDuel.start, for the PvP Tag engine.
   // Starts a one-player-per-team Tag duel in 'pvp' mode; the duel is never stored as a replay (noStore).
-  f.begin = ({ main, extra, lp, enemyLP, draw, enemyDraw, seed, passives, names }) => {
+  facade.begin = ({ main, extra, lp, enemyLP, draw, enemyDraw, seed, passives, names }) => {
     real.startTag({
       teams: [[{ main: main[0], extra: extra[0] }], [{ main: main[1], extra: extra[1] }]],
       lp,
@@ -100,11 +106,11 @@ export async function hotseatEngine(cards, onTurn) {
       mode: 'pvp'
     });
     if (real.replayRecord) real.replayRecord.noStore = true;
-    return f.show();
+    return facade.show();
   };
-  f.respond = response => {
-    real.respondFor(f.seat, real.responseNumber, response);
-    return f.show();
+  facade.respond = response => {
+    real.respondFor(facade.seat, real.responseNumber, response);
+    return facade.show();
   };
-  return { engine: f, real };
+  return { engine: facade, real };
 }

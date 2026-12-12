@@ -11,9 +11,11 @@ let cache = null;
 // The entries that have a version and notes; [] when the file cannot be read.
 export function loadNotes(request = fetch) {
   cache ??= request('idle-bets-notes.json', { cache: 'no-cache' })
-    .then(r => (r.ok ? r.json() : { entries: [] }))
+    .then(response => (response.ok ? response.json() : { entries: [] }))
     .catch(() => ({ entries: [] }))
-    .then(d => (Array.isArray(d?.entries) ? d.entries.filter(e => e && e.version && e.notes) : []));
+    .then(data =>
+      Array.isArray(data?.entries) ? data.entries.filter(entry => entry && entry.version && entry.notes) : []
+    );
   return cache;
 }
 export const resetNotesCache = () => {
@@ -21,15 +23,15 @@ export const resetNotesCache = () => {
 };
 // An entry's lines in the player's language (English when that language is missing).
 export const linesFor = (entry, lang) => {
-  const l = entry.notes?.[lang];
-  return Array.isArray(l) && l.length ? l : entry.notes?.en || [];
+  const lines = entry.notes?.[lang];
+  return Array.isArray(lines) && lines.length ? lines : entry.notes?.en || [];
 };
 // Version string of the newest entry, or null when there are none.
 export const newest = entries => entries[0]?.version || null;
 // What the player has not seen yet: the entries newer than the last one seen (just the newest if that one is gone).
 export const unseen = (entries, seen) => {
-  const i = entries.findIndex(e => e.version === seen);
-  return i < 0 ? entries.slice(0, 1) : entries.slice(0, i);
+  const seenIndex = entries.findIndex(entry => entry.version === seen);
+  return seenIndex < 0 ? entries.slice(0, 1) : entries.slice(0, seenIndex);
 };
 // Something the player has not seen yet: the newest entry differs from the last one they saw.
 export const hasUnread = (entries, seen) => !!newest(entries) && newest(entries) !== seen;
@@ -43,19 +45,22 @@ export function popupDecision(entries, seen, { freshPlayer = false } = {}) {
 export function notesHtml(entries, lang, esc) {
   if (!entries.length) return '<p>No update notes yet.</p>';
   // A "YYYY-MM-DD" date in the player's language (read at noon, so no time zone moves it to another day).
-  const date = d => {
+  const date = day => {
     try {
-      return new Date(d + 'T12:00:00').toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' });
+      return new Date(day + 'T12:00:00').toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' });
     } catch {
-      return d;
+      return day;
     }
   };
   // Already in the player's language: the page's translation layer skips it (data-no-i18n).
   return `<div class="db-notes" data-no-i18n>${entries
     .map(
-      e =>
-        `<article class="db-note"><h3>${esc(date(e.date))} <small>v${esc(e.version)}</small></h3><ul>${linesFor(e, lang)
-          .map(l => `<li>${esc(l)}</li>`)
+      entry =>
+        `<article class="db-note"><h3>${esc(date(entry.date))} <small>v${esc(entry.version)}</small></h3><ul>${linesFor(
+          entry,
+          lang
+        )
+          .map(line => `<li>${esc(line)}</li>`)
           .join('')}</ul></article>`
     )
     .join('')}</div>`;

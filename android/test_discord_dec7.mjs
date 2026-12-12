@@ -168,7 +168,9 @@ for (const lang of ['de', 'ja']) {
 const modesUi = fs.readFileSync(new URL('./web/mod-modes-ui.js', import.meta.url), 'utf8');
 assert.ok(hasCode(mobile, '${easyRowMarkup(content)}${modeRowsMarkup(content)}'));
 assert.ok(hasCode(modesUi, 'data-do="difficulty-easy">${esc(name)}</button>${warn?`<small class="difficulty-warn">'));
-assert.ok(hasCode(modesUi, "'Easy mode',warn=e?.changed&&e.unlocks?'':'Disables all unlocks and achievements'"));
+assert.ok(
+  hasCodeAnyName(modesUi, "'Easy mode',warn=NAME?.changed&&NAME.unlocks?'':'Disables all unlocks and achievements'")
+);
 assert.ok(hasCode(mobile, '<div class="difficulty-or" role="separator">or</div>'));
 assert.ok(hasCode(mobile, 'data-do="difficulty" data-easy="0">Start a normal run</button>'));
 assert.ok(hasCode(mobile, "if(a==='difficulty-easy'){confirmEasyRun();return}"));

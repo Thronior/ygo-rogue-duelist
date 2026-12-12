@@ -6,6 +6,17 @@ campaign_expansion.py checks and awards levels, android/mobile_backend.py serves
 
 import storage
 
+AMPLIFIED_LEVEL = 2  # Amplified Boss Curses: curses count twice from this level
+ENGINE_UNLOCK_LEVEL = 5  # clearing this level with any duelist unlocks the Dueling Engine duelists
+SLEEVE_LEVEL = 6  # clearing this level gives the duelist's card sleeve
+# Short-Handed: cards lost from the opening hand per copy (more when amplified).
+SHORT_HANDED_CARDS = 2
+AMPLIFIED_SHORT_HANDED_CARDS = 3
+# Withering Soul: LP lost per copy (times the curse scale), and the LP it never takes you below (lower when amplified).
+DRAIN_LP = 1000
+DRAIN_FLOOR = 2000
+AMPLIFIED_DRAIN_FLOOR = 1000
+
 # Player-facing text of each level, indexed by level number.
 DESCRIPTIONS = [
     "No modifiers",
@@ -49,7 +60,14 @@ def shared_start(profile):
     # is never shared). Before, they could only start at X itself.
     return min(
         SHARED_CAP,
-        max([x + 1 for x in range(0, SHARED_CAP + 1) if sum(l >= x for l in levels) >= SHARED_CHARACTERS], default=0),
+        max(
+            [
+                level + 1
+                for level in range(0, SHARED_CAP + 1)
+                if sum(best >= level for best in levels) >= SHARED_CHARACTERS
+            ],
+            default=0,
+        ),
     )
 
 
@@ -78,7 +96,7 @@ def award(profile, run):
     levels = profile.setdefault('character_levels', {})
     levels[str(run['character'])] = new
     # Level 6 cleared for the first time: this character's card sleeve (android/web/sleeves.js).
-    if new >= 6 > before:
+    if new >= SLEEVE_LEVEL > before:
         run['sleeve_unlocked'] = True
     if new > before and new + 1 <= top():
         run['level_unlocked'] = new + 1
@@ -87,18 +105,18 @@ def award(profile, run):
 
 def curse_scale(run):
     """Curse strength multiplier: 2 from Level 2 up (Amplified Boss Curses), else 1."""
-    return 2 if run.get('challenge_level', 0) >= 2 else 1
+    return 2 if run.get('challenge_level', 0) >= AMPLIFIED_LEVEL else 1
 
 
 def curse_opening_hand(run, hand):
     """Opening hand size after the 'short_handed' curse (2 fewer cards per copy, 3 from Level 2)."""
-    penalty = 3 if run.get('challenge_level', 0) >= 2 else 2
+    penalty = AMPLIFIED_SHORT_HANDED_CARDS if run.get('challenge_level', 0) >= AMPLIFIED_LEVEL else SHORT_HANDED_CARDS
     return max(0, int(hand) - penalty * run.get('curses', []).count('short_handed'))
 
 
 def curse_description(run, key, default):
     """Text of curse `key` for this run: the amplified wording from Level 2 up, else `default`."""
-    if run.get('challenge_level', 0) < 2:
+    if run.get('challenge_level', 0) < AMPLIFIED_LEVEL:
         return default
     # Discord Dec 9 (Nori): amplified Time Limit reads "after 15 turns ... (counting that turn as the 1st turn)", not "20 turns
     # (counting that turn as the 6th turn)"; same count (approved_relic_effects.time_limit starts at 5 passed).
@@ -150,14 +168,14 @@ def active_modifiers(run):
     keys = run.get('curses') or ([run['boss_curse']] if run.get('boss_curse') else [])
     for key in dict.fromkeys(keys):
         if key in CURSES:
-            name, desc = CURSES[key]
+            name, description = CURSES[key]
             count = keys.count(key)
             rows.append(
                 dict(
                     kind='curse',
                     key=key,
                     name=name + (' ×' + str(count) if count > 1 else ''),
-                    description=curse_description(run, key, desc)
+                    description=curse_description(run, key, description)
                     + (' Applies ' + str(count) + ' times.' if count > 1 else ''),
                 )
             )
@@ -194,7 +212,7 @@ def suppress(run):
         starting_relic='none',
     )
     run.pop('cursed_offer', None)
-    run['shop'] = [x for x in run.get('shop', []) if x.get('kind') != 'artifact']
+    run['shop'] = [item for item in run.get('shop', []) if item.get('kind') != 'artifact']
     return run
 
 
@@ -204,14 +222,15 @@ def sync_engine_unlock(profile):
 
     best = max((highest(profile, i) for i in range(len(CHARACTERS))), default=-1)
     profile['highest_challenge_level'] = best
-    if best >= 5:
+    if best >= ENGINE_UNLOCK_LEVEL:
         profile['unlocked'] = sorted(
-            set(profile.get('unlocked', [0, 1])) | {i for i, c in enumerate(CHARACTERS) if c.get('engine_deck')}
+            set(profile.get('unlocked', [0, 1]))
+            | {index for index, character in enumerate(CHARACTERS) if character.get('engine_deck')}
         )
 
 
 def drained_lp(run, start):
     """Starting LP after Withering Soul. It never takes you below its floor, and LP already below that stay put."""
     scale = curse_scale(run)
-    cost = 1000 * scale * run.get('curses', []).count('drain')
-    return max(min(start, 1000 if scale >= 2 else 2000), start - cost) if cost else start
+    cost = DRAIN_LP * scale * run.get('curses', []).count('drain')
+    return max(min(start, AMPLIFIED_DRAIN_FLOOR if scale >= 2 else DRAIN_FLOOR), start - cost) if cost else start

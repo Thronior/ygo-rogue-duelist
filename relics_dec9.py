@@ -167,8 +167,8 @@ SANCTUARY = 56433456  # card id of The Sanctuary in the Sky
 
 def install(artifact):
     """Adds each ROWS relic to content.ARTIFACTS; its effect kind is 'dec9_<key>' (see effect())."""
-    for key, name, price, text, art, filter, tag in ROWS:
-        artifact(key, name, price, text, art, 'dec9_' + key, 0, tag, filter)
+    for key, name, price, text, art, type_filter, tag in ROWS:
+        artifact(key, name, price, text, art, 'dec9_' + key, 0, tag, type_filter)
 
 
 # ---- shared pieces ----------------------------------------------------------------------------------------------------

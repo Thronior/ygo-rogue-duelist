@@ -39,19 +39,19 @@ export const GROWTH_PAIRS = [
 ];
 
 const isTimeWizard = (code, data) => {
-  const n = Number(code);
-  return n === TIME_WIZARD || Number(data?.[n]?.alias) === TIME_WIZARD;
+  const id = Number(code);
+  return id === TIME_WIZARD || Number(data?.[id]?.alias) === TIME_WIZARD;
 };
 
 // The human seats (engine players 0/1) whose decks hold a Time Wizard. args are DuelEngine.start's arguments.
 export function growthSeats(args, humanSeats, data) {
   const [deck, enemy, , , , , extra, enemyExtra, , , teams] = args;
   return [...new Set(humanSeats || [])]
-    .filter(p => p === 0 || p === 1)
-    .filter(p => {
+    .filter(seat => seat === 0 || seat === 1)
+    .filter(seat => {
       const lists = Array.isArray(teams)
-        ? (teams[p] || []).flatMap(d => [d?.main, d?.extra])
-        : p === 0
+        ? (teams[seat] || []).flatMap(member => [member?.main, member?.extra])
+        : seat === 0
           ? [deck, extra]
           : [enemy, enemyExtra];
       return lists.some(list => (list || []).some(code => isTimeWizard(code, data)));
@@ -63,8 +63,8 @@ export function growthSeats(args, humanSeats, data) {
 // operated group that Time Wizard's script reads right after for its damage.
 export function growthScript(seats) {
   if (!seats.length) return '';
-  const humans = seats.map(p => `[${p}]=true`).join(',');
-  const pairs = GROWTH_PAIRS.map(([a, b]) => `{${a},${b}}`).join(',');
+  const humans = seats.map(seat => `[${seat}]=true`).join(',');
+  const pairs = GROWTH_PAIRS.map(([first, second]) => `{${first},${second}}`).join(',');
   return `${GROWTH_MARK}
 do
  local humans={${humans}}

@@ -40,6 +40,11 @@ RACE_VALUES = dict(
 )
 # EDOPro ATTRIBUTE_ bit flags.
 ATTRIBUTE_VALUES = {'EARTH': 1, 'WATER': 2, 'FIRE': 4, 'WIND': 8, 'LIGHT': 16, 'DARK': 32, 'DIVINE': 64}
+# EDOPro type bits: TYPE_MONSTER 0x1; a Ritual Spell has TYPE_SPELL 0x2 + TYPE_RITUAL 0x80.
+TYPE_MONSTER = 0x1
+RITUAL_SPELL = 0x82
+AMPLIFIED_LEVEL = 2  # Challenge Level of Amplified Boss Curses, which changes the curse rules below
+OPPONENT_RELIC_LEVEL = 5  # from this Challenge Level opponents get a combat relic
 
 
 def nonstackable_curses(challenge_level=0):
@@ -55,7 +60,7 @@ def nonstackable_curses(challenge_level=0):
         'time_limit',
         'ashen_droll',
     }
-    if challenge_level >= 2:
+    if challenge_level >= AMPLIFIED_LEVEL:
         keys |= {'no_recovery', 'fireproof_vest'}
     return keys
 
@@ -79,12 +84,11 @@ def dedupe_curses(curses, challenge_level=0, per_encounter=False):
 def ritual_curse_block(deck, challenge_level=0):
     """Curses a boss with this deck never rolls. Below LVL 2 No Specials Allowed stops both players, so a deck holding
     Ritual Spells could never use them (Discord 2026-11-06, Kemo; user's call). From LVL 2 it only stops the player."""
-    if challenge_level >= 2:
+    if challenge_level >= AMPLIFIED_LEVEL:
         return set()
     import campaign
 
-    # EDOPro type bits: TYPE_SPELL 0x2 + TYPE_RITUAL 0x80 = a Ritual Spell.
-    ritual_spell = lambda cid: campaign.BY_ID.get(cid, {}).get('data', {}).get('type', 0) & 0x82 == 0x82
+    ritual_spell = lambda cid: campaign.BY_ID.get(cid, {}).get('data', {}).get('type', 0) & RITUAL_SPELL == RITUAL_SPELL
     return {'no_specials'} if any(ritual_spell(cid) for cid in deck) else set()
 
 
@@ -125,18 +129,22 @@ def draw_curses(rng, count, challenge_level=0, existing=(), distinct=False, excl
     for _ in range(count):
         held = set(existing) | set(out)
         pool = [
-            k
-            for k in CURSES
-            if k not in excluded
-            and (k not in encounter_unique or k not in blocked)
-            and (not distinct or k not in blocked)
-            and not CLASHES.get(k, set()) & held
+            curse
+            for curse in CURSES
+            if curse not in excluded
+            and (curse not in encounter_unique or curse not in blocked)
+            and (not distinct or curse not in blocked)
+            and not CLASHES.get(curse, set()) & held
         ]
         if not pool and not distinct:
-            pool = [k for k in CURSES if k not in unique and k not in excluded and not CLASHES.get(k, set()) & held]
+            pool = [
+                curse
+                for curse in CURSES
+                if curse not in unique and curse not in excluded and not CLASHES.get(curse, set()) & held
+            ]
         if not pool:
             break
-        key = rng.choices(pool, weights=[RARE_CURSE_WEIGHT if k in RARE_CURSES else 1 for k in pool], k=1)[0]
+        key = rng.choices(pool, weights=[RARE_CURSE_WEIGHT if curse in RARE_CURSES else 1 for curse in pool], k=1)[0]
         out.append(key)
         if distinct or key in encounter_unique:
             blocked.add(key)
@@ -174,7 +182,7 @@ e:SetValue({RACE_VALUES[run['monster_type']]}) Duel.RegisterEffect(e,0) end'''
 def opponent_relic(run):
     """Key of the combat relic this run's opponent has (Challenge Level 5 and up), picked from their deck's most common
     monster Type; None below Level 5 or when no opponent is chosen yet."""
-    if run.get('challenge_level', 0) < 5:
+    if run.get('challenge_level', 0) < OPPONENT_RELIC_LEVEL:
         return None
     if run.get('opponent_relic') and 'opponent_cards' not in run:
         return run['opponent_relic']
@@ -197,9 +205,9 @@ def opponent_relic(run):
             else opponent_record(run.get('round', 0), run['opponent'], run.get('loop', 0))
         )
         races = Counter(
-            g.BY_ID[c]['race']
-            for c in run.get('opponent_cards', deck['main'] + deck.get('extra', []))
-            if c in g.BY_ID and g.BY_ID[c]['data']['type'] & 1
+            g.BY_ID[cid]['race']
+            for cid in run.get('opponent_cards', deck['main'] + deck.get('extra', []))
+            if cid in g.BY_ID and g.BY_ID[cid]['data']['type'] & TYPE_MONSTER
         )
     except (KeyError, IndexError, TypeError):
         races = Counter({CHARACTERS[run.get('opponent', 0)].get('race', 'Spellcaster'): 1})
@@ -240,7 +248,7 @@ def opponent_script(run):
     races = info['filter'].split('/') if info['filter'] else []
     if races and races[0] in ('Warrior', 'Beast'):
         races.append('Beast-Warrior')
-    mask = sum(RACE_VALUES[r] for r in set(races) if r in RACE_VALUES)
+    mask = sum(RACE_VALUES[race] for race in set(races) if race in RACE_VALUES)
     condition = f'c:IsRace({mask})' if mask else 'true'
     return f'''do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_UPDATE_ATTACK)
 e:SetTargetRange(LOCATION_MZONE,0) e:SetTarget(function(e,c) return {condition} end)

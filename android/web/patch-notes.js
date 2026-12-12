@@ -16,8 +16,8 @@ let index = null;
 async function loadIndex() {
   if (index) return index;
   try {
-    const r = await fetch('patch-notes/index.json', { cache: 'no-cache' });
-    index = r.ok ? await r.json() : { versions: [] };
+    const response = await fetch('patch-notes/index.json', { cache: 'no-cache' });
+    index = response.ok ? await response.json() : { versions: [] };
   } catch {
     index = { versions: [] };
   }
@@ -32,13 +32,13 @@ async function sheet(entry) {
   const lang = entry.languages?.includes(currentLanguage()) ? currentLanguage() : 'en';
   if (index?.bundled) {
     bundled ??= fetch('patch-notes/sheets.json')
-      .then(r => (r.ok ? r.json() : {}))
+      .then(response => (response.ok ? response.json() : {}))
       .catch(() => ({}));
     return (await bundled)[`${entry.version}/${lang}`] || '';
   }
   try {
-    const r = await fetch(`patch-notes/${entry.version}/${lang}.html`);
-    if (r.ok) return r.text();
+    const response = await fetch(`patch-notes/${entry.version}/${lang}.html`);
+    if (response.ok) return response.text();
   } catch {}
   return '';
 }
@@ -46,7 +46,8 @@ async function sheet(entry) {
 function fit(box) {
   const width = box.clientWidth;
   if (!width) return;
-  for (const s of box.querySelectorAll('.patch-notes-sheet')) s.style.zoom = String(Math.min(1, width / SHEET_WIDTH));
+  for (const sheetElement of box.querySelectorAll('.patch-notes-sheet'))
+    sheetElement.style.zoom = String(Math.min(1, width / SHEET_WIDTH));
 }
 
 // Opens the window with the given entries (newest first). `dialog(title, html)` is mobile.js's window.
@@ -66,19 +67,19 @@ async function show(dialog, entries, title, onClosed = null) {
   );
   const first = document.querySelector('#modal .patch-notes, dialog[open] .patch-notes');
   if (!first) return;
-  const win = first.closest?.('dialog'),
-    scope = win || document,
+  const modal = first.closest?.('dialog'),
+    scope = modal || document,
     boxes = typeof scope.querySelectorAll === 'function' ? [...scope.querySelectorAll('.patch-notes')] : [first];
-  win?.classList.add('patch-notes-modal');
+  modal?.classList.add('patch-notes-modal');
   const fitAll = () => boxes.forEach(fit);
   fitAll();
-  const ro = new ResizeObserver(fitAll);
-  boxes.forEach(b => ro.observe(b));
-  win?.addEventListener(
+  const resizeObserver = new ResizeObserver(fitAll);
+  boxes.forEach(box => resizeObserver.observe(box));
+  modal?.addEventListener(
     'close',
     () => {
-      ro.disconnect();
-      win.classList.remove('patch-notes-modal');
+      resizeObserver.disconnect();
+      modal.classList.remove('patch-notes-modal');
       if (first.isConnected) onClosed?.();
     },
     { once: true }
@@ -91,7 +92,7 @@ export async function openPatchNotes(dialog) {
   // The Arabic edition translates the sheets it has; older sheets stay English upstream, so Arabic shows just the
   // translated release notes.
   const arabic = currentLanguage() === 'ar';
-  const entries = arabic ? versions.filter(v => v.languages?.includes('ar')) : [];
+  const entries = arabic ? versions.filter(entry => entry.languages?.includes('ar')) : [];
   await show(dialog, entries.length ? entries : versions, 'Patch notes', null);
 }
 
@@ -113,7 +114,7 @@ export async function maybeShowNewPatchNotes(dialog, canShow) {
     return;
   }
   const { versions } = await loadIndex(),
-    entry = versions.find(v => v.version === replayVersion);
+    entry = versions.find(candidate => candidate.version === replayVersion);
   if (!entry) {
     maybeShowSurvey50k(canShow);
     return;

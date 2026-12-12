@@ -2,7 +2,7 @@
 // Duel Music setting (Yoshi), Buy all in endless shops (ExFlow), and the difficulty dialog's level badge starting a run.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { hasCode, looseCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, looseCode } from './source-text.mjs';
 globalThis.window ??= globalThis;
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 globalThis.document ??= {
@@ -107,14 +107,19 @@ assert.ok(
   'Buy all sits in the shop button row'
 );
 const storage = fs.readFileSync(new URL('../storage.py', import.meta.url), 'utf8');
-assert.ok(hasCode(storage, 'duelMusic=(lambda v:v if isinstance(v,str)'), 'the setting is saved');
 assert.ok(
-  hasCode(storage, 'opponentMusic=(lambda v:{str(k)[:60]:t') ||
-    hasCode(storage, 'opponentMusic=(lambda v:({str(k)[:60]:t'),
+  hasCode(storage, 'duelMusic=(lambda v:v if isinstance(v,str)') ||
+    hasCode(storage, 'duelMusic=(lambda v:(v if isinstance(v,str)'),
+  'the setting is saved'
+);
+assert.ok(
+  hasCodeAnyName(storage, 'opponentMusic=(lambda v:{str(NAME)[:60]:NAME2') ||
+    hasCodeAnyName(storage, 'opponentMusic=(lambda v:({str(NAME)[:60]:NAME2'),
   'per-opponent picks are saved'
 );
 assert.ok(
-  hasCode(storage, 'characterMusic=(lambda v:{str(k):t') || hasCode(storage, 'characterMusic=(lambda v:({str(k):t'),
+  hasCodeAnyName(storage, 'characterMusic=(lambda v:{str(NAME):NAME2') ||
+    hasCodeAnyName(storage, 'characterMusic=(lambda v:({str(NAME):NAME2'),
   'per-duelist picks are saved'
 );
 console.log('PASS Nov 27 evening fixes: fusion hint button, Cancel attack, level badge start, Duel Music, Buy all');

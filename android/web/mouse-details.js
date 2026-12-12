@@ -1,9 +1,12 @@
 // Hover tooltips and card grow-on-hover for desktop mouse users.
 import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
+
+const HOVER_DELAY_MS = 160; // steady hover before the tooltip appears
+const SCREEN_MARGIN = 8; // the tooltip keeps this far from the screen edges
 // Delegated pointer events keep touch taps/dragging and existing click handlers unchanged.
 // showTip can turn the tooltip off while the hovered card still grows.
-// `root` is the screen container, `describe(el)` returns the tooltip HTML for a hovered element (or nothing), and
-// `showTip(el)` can veto the tooltip. Mouse only (pointerType "mouse"); returns the clear function. Imported by mobile.js.
+// `root` is the screen container, `describe(element)` returns the tooltip HTML for a hovered element (or nothing), and
+// `showTip(element)` can veto the tooltip. Mouse only (pointerType "mouse"); returns the clear function. Imported by mobile.js.
 export function installMouseDetails(root, describe, showTip = () => true) {
   // growSelector: cards that also grow on hover (.mouse-card-hover); selector adds packs, curses and relics that only get a tooltip.
   const growSelector =
@@ -24,18 +27,17 @@ export function installMouseDetails(root, describe, showTip = () => true) {
   }
   root.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse' || event.buttons) return;
-    const el = event.target.closest(growSelector) || event.target.closest(selector);
-    if (!el || el === active) return;
+    const hovered = event.target.closest(growSelector) || event.target.closest(selector);
+    if (!hovered || hovered === active) return;
     clear();
-    const info = describe(el);
+    const info = describe(hovered);
     if (!info) return;
-    active = el;
+    active = hovered;
     observer.observe(root, { childList: true, subtree: true });
-    if (el.matches(growSelector)) el.classList.add('mouse-card-hover');
-    // The tooltip appears after 160 ms of steady hover.
+    if (hovered.matches(growSelector)) hovered.classList.add('mouse-card-hover');
     timer = setTimeout(() => {
-      if (active !== el || !el.isConnected) return clear();
-      if (!showTip(el)) return;
+      if (active !== hovered || !hovered.isConnected) return clear();
+      if (!showTip(hovered)) return;
       tip = document.createElement('aside');
       tip.className = 'mouse-details';
       tip.setAttribute('role', 'tooltip');
@@ -45,21 +47,22 @@ export function installMouseDetails(root, describe, showTip = () => true) {
       // made the tip taller after placing it, so its last line went below the screen (.venxm., Discord 2026-11-27).
       const place = () => {
         if (!tip) return;
-        const r = pageRect(el),
+        const anchor = pageRect(hovered),
           gap = 12,
-          vw = pageWidth(),
-          vh = pageHeight();
-        tip.style.maxHeight = vh - 16 + 'px';
-        const t = pageRect(tip);
-        let x = r.right + gap;
-        if (x + t.width > vw - 8) x = r.left - t.width - gap;
-        tip.style.left = Math.max(8, Math.min(x, vw - t.width - 8)) + 'px';
-        tip.style.top = Math.max(8, Math.min(r.top, vh - t.height - 8)) + 'px';
+          viewWidth = pageWidth(),
+          viewHeight = pageHeight();
+        tip.style.maxHeight = viewHeight - 16 + 'px'; // SCREEN_MARGIN above and below
+        const tipRect = pageRect(tip);
+        let left = anchor.right + gap;
+        if (left + tipRect.width > viewWidth - SCREEN_MARGIN) left = anchor.left - tipRect.width - gap;
+        tip.style.left = Math.max(SCREEN_MARGIN, Math.min(left, viewWidth - tipRect.width - SCREEN_MARGIN)) + 'px';
+        tip.style.top =
+          Math.max(SCREEN_MARGIN, Math.min(anchor.top, viewHeight - tipRect.height - SCREEN_MARGIN)) + 'px';
       };
       place();
       for (const img of tip.querySelectorAll('img'))
         if (!img.complete) img.addEventListener('load', place, { once: true });
-    }, 160);
+    }, HOVER_DELAY_MS);
   });
   root.addEventListener('pointerout', e => {
     if (active && active.contains(e.target) && !active.contains(e.relatedTarget)) clear();

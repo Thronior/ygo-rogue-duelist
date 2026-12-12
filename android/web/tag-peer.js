@@ -22,7 +22,15 @@ const ACK_DIRECT = 150,
   PROBE_AFTER = 4000,
   PARTNER_CHECK = 15000,
   QUIET_PROBE = 5000;
-// Imported by tag-session.js. Wire format between the two players (JSON text, over the hub or the data channel):
+const REQUEST_TIMEOUT_MS = 10000;
+const FAILING_CHECK_EVERY = 4; // failed hub connects between two asks to the room service
+const SEAT_TAKEN = 4001; // hub close code: the same seat connected from somewhere else
+const FAST_DIRECT_TRIES = 3; // direct tries with a short back-off before the slow retry
+const DIRECT_FIRST_RETRY = 15000; // ms, doubled after each failure (15 s, 30 s, 60 s)
+const DIRECT_SLOW_RETRY = 600000; // 10 minutes
+const RESEND_RTT_FACTOR = 3; // frames are resent after RESEND_AFTER or 3 round trips, whichever is longer
+const MAX_FRAME = 1048000; // characters of one encoded frame
+// Wire format between the two players (JSON text, over the hub or the data channel):
 //   {s: sender sid, t: target sid, q: sequence number, a: highest sequence received, d: payload}  a data frame
 //   {l: sid, to: partner sid}  link announcement (resets numbering when the partner's sid changed)
 //   {ping: ms} / {pong: ms}  direct channel round trip
@@ -63,7 +71,7 @@ export class TagPeer {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
       body: JSON.stringify({ code: this.code, ...body }),
-      signal: AbortSignal.timeout(10000)
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
     const result = await response.json();
     if (!response.ok) {
@@ -142,7 +150,7 @@ export class TagPeer {
   }
   // A connect that keeps failing may mean the room is gone; only the room service can say so.
   async hubFailing(count) {
-    if (this.closed || count < 4 || count % 4) return;
+    if (this.closed || count < FAILING_CHECK_EVERY || count % FAILING_CHECK_EVERY) return;
     this.onState('signaling-error', 'Reconnecting to the room');
     try {
       await this.request('join', { code: this.code, resumeToken: this.token });
@@ -155,7 +163,7 @@ export class TagPeer {
   }
   // Close code 4001 means the same seat connected from somewhere else.
   hubClosed(code) {
-    if (code === 4001) {
+    if (code === SEAT_TAKEN) {
       this.suspend();
       this.onState('error', 'This room was opened somewhere else.');
       return;
@@ -255,7 +263,7 @@ export class TagPeer {
     }
     if (packet.l) {
       const fresh = packet.l !== this.peerSid,
-        was = this.linked;
+        wasLinked = this.linked;
       if (fresh) {
         this.peerSid = packet.l;
         this.outSeq = 0;
@@ -264,10 +272,10 @@ export class TagPeer {
         this.early.clear();
         this.closeDirect();
       }
-      if (packet.to !== this.sid || !was) this.announce();
+      if (packet.to !== this.sid || !wasLinked) this.announce();
       this.linked = true;
       this.resend();
-      if (fresh || !was) this.onState('connected');
+      if (fresh || !wasLinked) this.onState('connected');
       this.planDirect(0);
       return;
     }
@@ -353,7 +361,7 @@ export class TagPeer {
       this.probedAt = now;
       this.hub?.ping();
     }
-    if (oldest && now - oldest.at >= Math.max(RESEND_AFTER, (this.rtt() || 0) * 3)) this.resend();
+    if (oldest && now - oldest.at >= Math.max(RESEND_AFTER, (this.rtt() || 0) * RESEND_RTT_FACTOR)) this.resend();
     if (oldest && now - (oldest.first || now) >= PARTNER_CHECK && now - (this.checkAt || 0) >= PARTNER_CHECK) {
       this.checkAt = now;
       this.hub?.send('check');
@@ -444,7 +452,8 @@ export class TagPeer {
         this.directTimer = null;
         this.offer().catch(() => this.directFailed());
       },
-      wait ?? (this.directFailures >= 3 ? 600000 : 15000 * 2 ** this.directFailures)
+      wait ??
+        (this.directFailures >= FAST_DIRECT_TRIES ? DIRECT_SLOW_RETRY : DIRECT_FIRST_RETRY * 2 ** this.directFailures)
     );
   }
   // A direct try failed: closes it and plans the next one (planDirect backs off: 15 s, 30 s, 60 s, then every 10 min).
@@ -527,7 +536,7 @@ export class TagPeer {
     const now = Date.now(),
       item = { q: this.outSeq + 1, d: payload, at: now, first: now },
       text = this.encode(item);
-    if (text.length > 1048000) throw Error('Peer packet too large.');
+    if (text.length > MAX_FRAME) throw Error('Peer packet too large.');
     this.outSeq++;
     this.outbox.push(item);
     clearTimeout(this.ackTimer);

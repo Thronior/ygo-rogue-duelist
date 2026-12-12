@@ -9,6 +9,7 @@ import content, passives, approved_relics as ar, relic_fusions, draft_relics
 
 # Relics per side. Duplicates are not offered.
 LIMIT = 30
+MAX_ZONE_CARDS = 200  # cards per deck zone a client-sent deck may hold
 AI_LINE = re.compile(r'^-- SHADOW_RUN_AI .*$\n?', re.M)
 # passives.script's coin-toss lines: the player (seat 0) loses their first turn, so the CPU starts.
 CPU_FIRST = '''-- Coin toss: opponent starts
@@ -24,7 +25,7 @@ def relics():
     Shop, coin and deck-building relics stay out: they do nothing in a single duel."""
     keys = list(draft_relics.eligible())
     # Blank lines don't count: Bottomless Purse and Grand Bazaar (coins and shop only) add nothing else to the script.
-    strip = lambda s: '\n'.join(l for l in AI_LINE.sub('', s).splitlines() if l.strip())
+    strip = lambda s: '\n'.join(line for line in AI_LINE.sub('', s).splitlines() if line.strip())
     base = draft_relics._base(0)
     plain = strip(passives.multiplayer_script(base, 1))
     for key in sorted(relic_fusions.KEYS):
@@ -61,7 +62,7 @@ def _deck(value):
 
     deck = value if isinstance(value, dict) else {}
     return {
-        zone: [int(c) for c in deck.get(zone, []) if isinstance(c, int) and c in g.BY_ID][:200]
+        zone: [int(cid) for cid in deck.get(zone, []) if isinstance(cid, int) and cid in g.BY_ID][:MAX_ZONE_CARDS]
         for zone in ('main', 'extra')
     }
 
@@ -80,13 +81,13 @@ def duel_setup(value):
     # activeRelics are [player's, CPU's]. Draft's per-side lines would tell the CPU its own relics are the player's.
     sides = []
     for side in (0, 1):
-        others = [a for a in picked[side] if a not in ('magic_mirror', 'blank_relic')]
+        others = [key for key in picked[side] if key not in ('magic_mirror', 'blank_relic')]
         mirror = random.Random(f"{seed}:{side}").choice(others) if 'magic_mirror' in picked[side] and others else None
         sides.append((picked[side], mirror))
     run = draft_relics._base(value['characters'][0])
     run.update(artifacts=sides[0][0], mirror_copy=sides[0][1], first_player=first)
     ai = passives.ai_modifiers(run)
-    rival = [a for a in sides[1][0] if a != 'magic_mirror'] + ([sides[1][1]] if sides[1][1] else [])
+    rival = [key for key in sides[1][0] if key != 'magic_mirror'] + ([sides[1][1]] if sides[1][1] else [])
     ai['statRelics'][1] = [dict(content.ART_INFO[key], key=key) for key in rival]
     ai['activeRelics'][1] = rival
     ai['firstPlayer'] = first

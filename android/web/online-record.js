@@ -24,16 +24,16 @@ export function setOnlineResultSink(fn) {
 }
 // Sends results whose key is new. Returns how many were sent; a failed call forgets the keys so a retry can send them.
 export function noteOnlineResults(entries) {
-  const fresh = (entries || []).filter(e => e && typeof e.key === 'string' && !sent.has(e.key));
+  const fresh = (entries || []).filter(entry => entry && typeof entry.key === 'string' && !sent.has(entry.key));
   if (!fresh.length || !sink) return 0;
-  for (const e of fresh) sent.add(e.key);
+  for (const entry of fresh) sent.add(entry.key);
   try {
     Promise.resolve(sink(fresh)).catch(error => {
-      for (const e of fresh) sent.delete(e.key);
+      for (const entry of fresh) sent.delete(entry.key);
       console.warn('Online stats:', error?.message || error);
     });
   } catch (error) {
-    for (const e of fresh) sent.delete(e.key);
+    for (const entry of fresh) sent.delete(entry.key);
   }
   return fresh.length;
 }
@@ -44,33 +44,33 @@ export function noteOnlineResults(entries) {
 // nothing.
 // Turns a finished Draft / Ultimate Collector room into result entries for the local seat.
 export function roomResults(draft, result) {
-  const r = result?.room,
+  const room = result?.room,
     seat = result?.seat;
   if (
-    !r ||
-    typeof r.code !== 'string' ||
-    r.cancelled ||
+    !room ||
+    typeof room.code !== 'string' ||
+    room.cancelled ||
     !Number.isInteger(seat) ||
     seat < 0 ||
-    !Array.isArray(r.players) ||
-    seat >= r.players.length ||
-    r.players.length !== roomSize(r)
+    !Array.isArray(room.players) ||
+    seat >= room.players.length ||
+    room.players.length !== roomSize(room)
   )
     return [];
-  const mode = draft ? (r.size === 4 ? 'draft-2v2' : 'draft') : 'collector',
-    team = teamOf(r, seat),
-    games = Array.isArray(r.games) ? r.games : [],
+  const mode = draft ? (room.size === 4 ? 'draft-2v2' : 'draft') : 'collector',
+    team = teamOf(room, seat),
+    games = Array.isArray(room.games) ? room.games : [],
     out = [];
-  for (const g of games)
-    if (g && (g.winner === 0 || g.winner === 1))
-      out.push({ mode, key: `${mode}:${r.code}:${g.game}:${g.at || 0}`, won: g.winner === team });
+  for (const game of games)
+    if (game && (game.winner === 0 || game.winner === 1))
+      out.push({ mode, key: `${mode}:${room.code}:${game.game}:${game.at || 0}`, won: game.winner === team });
   if (
-    r.phase === 'complete' &&
-    (r.winner === 0 || r.winner === 1) &&
-    r.game > 0 &&
-    !games.some(g => g?.game === r.game)
+    room.phase === 'complete' &&
+    (room.winner === 0 || room.winner === 1) &&
+    room.game > 0 &&
+    !games.some(game => game?.game === room.game)
   )
-    out.push({ mode, key: `${mode}:${r.code}:${r.game}:end:${r.seed || 0}`, won: r.winner === team });
+    out.push({ mode, key: `${mode}:${room.code}:${room.game}:end:${room.seed || 0}`, won: room.winner === team });
   return out;
 }
 // Counts a Draft or Ultimate Collector room's finished games (draft: true for Draft).
@@ -86,18 +86,18 @@ export function noteTagResult({ code, seed, pvp, seat, winner }) {
 }
 // Device stats tab. record: profile.online_record {mode: {w, l}}.
 // The Stats page block; the percent is wins over finished duels.
-export function onlineRecordMarkup(record, esc = s => String(s)) {
+export function onlineRecordMarkup(record, esc = text => String(text)) {
   const rows = ONLINE_MODES.map(([mode, label]) => {
-    const t = record?.[mode] || {},
-      w = Math.max(0, t.w | 0),
-      l = Math.max(0, t.l | 0);
+    const saved = record?.[mode] || {},
+      w = Math.max(0, saved.w | 0),
+      l = Math.max(0, saved.l | 0);
     return { label, w, l };
-  }).filter(t => t.w + t.l > 0);
+  }).filter(row => row.w + row.l > 0);
   const intro =
     '<h2>Online duels</h2><p>Wins and losses in online duels on this device. Every finished duel counts once; watching a room never counts.</p>';
   if (!rows.length) return intro + '<p>No online duels yet.</p>';
   return (
     intro +
-    `<div class="opponent-record-grid online-record-grid">${rows.map(t => `<article class="opponent-record online-record"><b>${esc(t.label)}</b><span><em class="cs-w">${t.w}</em> W · <em class="cs-l">${t.l}</em> L</span><small>${Math.round((100 * t.w) / (t.w + t.l))}% win rate</small></article>`).join('')}</div>`
+    `<div class="opponent-record-grid online-record-grid">${rows.map(row => `<article class="opponent-record online-record"><b>${esc(row.label)}</b><span><em class="cs-w">${row.w}</em> W · <em class="cs-l">${row.l}</em> L</span><small>${Math.round((100 * row.w) / (row.w + row.l))}% win rate</small></article>`).join('')}</div>`
   );
 }

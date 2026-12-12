@@ -13,6 +13,8 @@ import importlib, json, re, sys, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# Stack frames kept in the traceback of a mod problem (the Mods window shows these texts).
+TRACE_FRAMES = 3
 # Caches: the mods/enabled.json list ([{name, package, trusted, ...}]) and the loaded hooks modules.
 _enabled = None
 _modules = None
@@ -40,7 +42,7 @@ def _hook_modules():
             try:
                 _modules.append((mod, importlib.import_module('mods.' + mod['package'] + '.hooks')))
             except Exception:
-                problems.append(f"{mod['name']}: hooks.py failed to load.\n{traceback.format_exc(limit=3)}")
+                problems.append(f"{mod['name']}: hooks.py failed to load.\n{traceback.format_exc(limit=TRACE_FRAMES)}")
     return _modules
 
 
@@ -49,13 +51,13 @@ def run(point, **context):
     if not enabled():
         return
     for mod, module in _hook_modules():
-        fn = getattr(module, 'on_' + point, None)
-        if fn is None:
+        hook = getattr(module, 'on_' + point, None)
+        if hook is None:
             continue
         try:
-            fn(**context)
+            hook(**context)
         except Exception:
-            problems.append(f"{mod['name']}: on_{point} failed.\n{traceback.format_exc(limit=3)}")
+            problems.append(f"{mod['name']}: on_{point} failed.\n{traceback.format_exc(limit=TRACE_FRAMES)}")
 
 
 # ---- Commands (code/python/commands.py of a trusted mod; user, 2026-12-11) -------------------------------------------
@@ -97,7 +99,7 @@ class ModSave:
 def command(action, value):
     """'<mod id>:<name>' -> {'result': what dispatch returned, 'saved': whether the mod save was written}."""
     mod_id, _, name = str(action).partition(':')
-    mod = next((m for m in enabled() if m.get('id') == mod_id), None)
+    mod = next((entry for entry in enabled() if entry.get('id') == mod_id), None)
     if not mod or not mod.get('trusted'):
         return {'result': {'error': f'no trusted mod "{mod_id}" is on'}, 'saved': False}
     module = _command_modules.get(mod_id)
@@ -107,14 +109,14 @@ def command(action, value):
         try:
             module = _command_modules[mod_id] = importlib.import_module('mods.' + mod['package'] + '.commands')
         except Exception:
-            problems.append(f"{mod['name']}: commands.py failed to load.\n{traceback.format_exc(limit=3)}")
+            problems.append(f"{mod['name']}: commands.py failed to load.\n{traceback.format_exc(limit=TRACE_FRAMES)}")
             return {'result': {'error': f'{mod["name"]}: commands.py failed to load'}, 'saved': False}
     save = ModSave(mod_id)
     try:
         result = module.dispatch(name, value, save)
         json.dumps(result)
     except Exception as error:
-        problems.append(f"{mod['name']}: the command {name} failed.\n{traceback.format_exc(limit=3)}")
+        problems.append(f"{mod['name']}: the command {name} failed.\n{traceback.format_exc(limit=TRACE_FRAMES)}")
         result = {'error': f'{mod["name"]}: {name} failed ({error})'}
     return {'result': result, 'saved': save.written}
 
@@ -156,7 +158,7 @@ def _character_ref(content, ref):
 
 def _check_packs(content, packs, where):
     """Raise ValueError if any pack id is not a pack of the game (or a mod's)."""
-    missing = [p for p in packs if p not in content.PACK_BY_ID]
+    missing = [pack for pack in packs if pack not in content.PACK_BY_ID]
     if missing:
         raise ValueError(f'{where} names packs that do not exist: {", ".join(missing)}')
 
@@ -164,7 +166,7 @@ def _check_packs(content, packs, where):
 def _own_pack(packs, pack):
     """Starting packs may say "character" for the duelist's own character pack (the Mod Maker writes it, 2026-12-09), so
     a list stays right when the character pack changes."""
-    return [pack if p == 'character' else p for p in packs]
+    return [pack if listed == 'character' else listed for listed in packs]
 
 
 def _check_relic(content, relic, where):
@@ -178,13 +180,15 @@ def _starting_relics(content, row, where):
     list of relics the run also starts with, and "starting_relic" may be a list too (its first is the starting relic).
     campaign_expansion.start gives them; random ones roll like the starting relic."""
     if isinstance(row.get('starting_relic'), list):
-        relics = [str(r) for r in row['starting_relic']]
+        relics = [str(relic_key) for relic_key in row['starting_relic']]
         row['starting_relic'] = relics[0] if relics else 'none'
         row['more_starting_relics'] = relics[1:] + list(row.get('more_starting_relics') or [])
     if 'more_starting_relics' in row:
         if not isinstance(row['more_starting_relics'], list):
             raise ValueError(f'{where}: "more_starting_relics" must be a list of relics')
-        row['more_starting_relics'] = [str(r) for r in row['more_starting_relics'] if r and r != 'none']
+        row['more_starting_relics'] = [
+            str(relic_key) for relic_key in row['more_starting_relics'] if relic_key and relic_key != 'none'
+        ]
         for relic in row['more_starting_relics']:
             _check_relic(content, relic, where)
     if 'starting_relic' in row:
@@ -202,14 +206,16 @@ def _add_character(content, raw):
     # No character pack (Discord, Dec 11: "an alternate Grandpa" left it blank and the game looked for a pack named
     # "character"): the first pack its starting packs name is its character pack. Starting packs that only say "the
     # duelist's character pack" need one picked.
-    pack = raw.get('pack') or next((p for p in raw.get('starting_packs') or [] if p and p != 'character'), None)
+    pack = raw.get('pack') or next(
+        (listed for listed in raw.get('starting_packs') or [] if listed and listed != 'character'), None
+    )
     if not pack:
         raise ValueError(
             f'{raw.get("name") or key} needs a Character pack: its starting packs open "the duelist\'s '
             f'character pack". Pick one in the Mod Maker (Duelists, Character pack)'
         )
     raw = dict(raw, pack=pack)
-    c = dict(
+    character = dict(
         name=raw['name'],
         pack=pack,
         sprite=raw['sprite'],
@@ -224,68 +230,71 @@ def _add_character(content, raw):
         theme='',
         loadout_name='Standard',
     )
-    c.update({k: v for k, v in raw.items() if k not in NOT_STORED})
-    c.setdefault('background', 'character-select-background.png')
-    c['mod_key'] = key
-    c['starting_packs'] = _own_pack(c['starting_packs'], pack)
-    _check_packs(content, [c['pack'], *c['starting_packs']], c['name'])
-    _starting_relics(content, c, c['name'])
-    content.normalize_pack_references(c)
-    cid = len(content.CHARACTERS)
-    content.CHARACTERS.append(c)
-    CHARACTER_KEYS[key] = cid
+    character.update({entry_key: entry_value for entry_key, entry_value in raw.items() if entry_key not in NOT_STORED})
+    character.setdefault('background', 'character-select-background.png')
+    character['mod_key'] = key
+    character['starting_packs'] = _own_pack(character['starting_packs'], pack)
+    _check_packs(content, [character['pack'], *character['starting_packs']], character['name'])
+    _starting_relics(content, character, character['name'])
+    content.normalize_pack_references(character)
+    character_id = len(content.CHARACTERS)
+    content.CHARACTERS.append(character)
+    CHARACTER_KEYS[key] = character_id
     if raw.get('playable', True):
-        content.PLAYABLE_IDS.append(cid)
+        content.PLAYABLE_IDS.append(character_id)
     # As an opponent (step 5): one deck per tier, by name (data/decks/index.json) or .ydk file name.
     opponent = raw.get('opponent')
     if opponent:
         decks = list(opponent.get('decks') or [])
         if len(decks) != 3:
-            raise ValueError(f'{c["name"]} as an opponent needs 3 decks (tiers 1, 2 and 3)')
+            raise ValueError(f'{character["name"]} as an opponent needs 3 decks (tiers 1, 2 and 3)')
         index = json.loads((ROOT / 'data/decks/index.json').read_text(encoding='utf8'))
-        missing = [d for d in decks if not (ROOT / 'data/decks' / (index.get(d, d) + '.ydk')).exists()]
+        missing = [deck for deck in decks if not (ROOT / 'data/decks' / (index.get(deck, deck) + '.ydk')).exists()]
         if missing:
-            raise ValueError(f'{c["name"]} names decks that do not exist: {", ".join(missing)}')
-        rows = [dict(character=cid, name=c['name'], tier=t + 1, deck=d) for t, d in enumerate(decks)]
-        content.FIXED_OPPONENTS[str(cid)] = rows
-        content.GAME_DECKS[cid] = rows
+            raise ValueError(f'{character["name"]} names decks that do not exist: {", ".join(missing)}')
+        rows = [
+            dict(character=character_id, name=character['name'], tier=tier + 1, deck=deck)
+            for tier, deck in enumerate(decks)
+        ]
+        content.FIXED_OPPONENTS[str(character_id)] = rows
+        content.GAME_DECKS[character_id] = rows
     unlock = raw.get('unlock')
     if unlock:
         # {"metric", "target"} or {"achievement": id} (mod_unlocks.py: the duelist unlocks with that achievement).
         import mod_unlocks
 
-        content.PROGRESSION['unlocks'][str(cid)] = mod_unlocks.character_rule(unlock)
+        content.PROGRESSION['unlocks'][str(character_id)] = mod_unlocks.character_rule(unlock)
         if unlock.get('achievement'):
-            mod_unlocks.register('duelist', cid, c['name'], unlock)
+            mod_unlocks.register('duelist', character_id, character['name'], unlock)
     else:
-        content.PROGRESSION['unlocks'][str(cid)] = dict(
+        content.PROGRESSION['unlocks'][str(character_id)] = dict(
             metric='runs', target=0, description='Available from the beginning'
         )
-        ALWAYS_UNLOCKED.add(cid)
+        ALWAYS_UNLOCKED.add(character_id)
     if raw.get('loadouts'):
-        _add_loadouts(content, cid, raw['loadouts'])
-    return cid
+        _add_loadouts(content, character_id, raw['loadouts'])
+    return character_id
 
 
 def _add_loadouts(content, cid, rows):
     """Add extra loadouts (variants 2 and 3) to character cid; at most character_variants.MAX_LOADOUTS in all."""
     import character_variants
 
-    c = content.CHARACTERS[cid]
-    extra = c.setdefault('extra_loadouts', [])
+    character = content.CHARACTERS[cid]
+    extra = character.setdefault('extra_loadouts', [])
     room = character_variants.MAX_LOADOUTS - 2 - len(extra)
     if len(rows) > room:
-        raise ValueError(f'{c["name"]} can have {character_variants.MAX_LOADOUTS} loadouts at most')
+        raise ValueError(f'{character["name"]} can have {character_variants.MAX_LOADOUTS} loadouts at most')
     for raw in rows:
         if not raw.get('name'):
-            raise ValueError(f'a loadout of {c["name"]} needs a "name"')
+            raise ValueError(f'a loadout of {character["name"]} needs a "name"')
         row = dict(raw)
-        row.setdefault('starting_packs', [c['pack']] * 2 + list(row.get('supporting_packs', [])))
-        row['starting_packs'] = _own_pack(row['starting_packs'], c['pack'])
+        row.setdefault('starting_packs', [character['pack']] * 2 + list(row.get('supporting_packs', [])))
+        row['starting_packs'] = _own_pack(row['starting_packs'], character['pack'])
         if len(row['starting_packs']) < 4:
-            row['starting_packs'] = (row['starting_packs'] + [c['pack']] * 4)[:4]
-        _check_packs(content, row['starting_packs'], f'{c["name"]}\'s loadout {row["name"]}')
-        _starting_relics(content, row, f'{c["name"]}\'s loadout {row["name"]}')
+            row['starting_packs'] = (row['starting_packs'] + [character['pack']] * 4)[:4]
+        _check_packs(content, row['starting_packs'], f'{character["name"]}\'s loadout {row["name"]}')
+        _starting_relics(content, row, f'{character["name"]}\'s loadout {row["name"]}')
         content.normalize_pack_references(row)
         extra.append(row)
 
@@ -300,20 +309,20 @@ def _check_cards(names, where):
     if _card_names is None:
         try:
             _card_names = {
-                c['name']
+                card['name']
                 for name in ('era-cards', 'custom-cards')
-                for c in json.loads((ROOT / f'data/{name}.json').read_text(encoding='utf8'))
+                for card in json.loads((ROOT / f'data/{name}.json').read_text(encoding='utf8'))
             }
         except (OSError, ValueError, KeyError, TypeError):
             _card_names = set()
     known = _card_names
     if not known:
         return
-    missing = [n for n in names if n not in known]
+    missing = [card_name for card_name in names if card_name not in known]
     if missing:
         # Left out, and the rest of the change still applies (Spyroking on Discord, Dec 11: a mod could not be used
         # because of "unknown signature cards Speed Magician Girl"); a card renamed after it was picked is the usual cause.
-        names[:] = [n for n in names if n in known]
+        names[:] = [card_name for card_name in names if card_name in known]
         problems.append(
             f'{where}: unknown signature cards {", ".join(missing)} (left out: no card has that name; '
             'pick them again in the Mod Maker)'
@@ -323,7 +332,7 @@ def _check_cards(names, where):
 def _change_loadout(content, c, variant, row):
     """A game character's loadout changed by a mod ("change": {"<id>": {"loadouts": {"0" | "1" | "2" | "3": {...}}}}): its
     name, signature cards (names), starting relic and supporting packs (2) or all 4 starting packs."""
-    unknown = [k for k in row if k not in LOADOUT_FIELDS]
+    unknown = [field for field in row if field not in LOADOUT_FIELDS]
     if unknown:
         raise ValueError(f'{c["name"]}, loadout {variant + 1}: unknown fields {", ".join(unknown)}')
     if variant == 0:
@@ -355,7 +364,7 @@ def _change_loadout(content, c, variant, row):
 def _hide_loadouts(c, variants):
     """Loadouts a mod takes away (X0dia on Discord, Dec 10: "make it so that characters have only one loadout"): 1 is the
     alternate, 2 and 3 the extra loadouts; the main loadout (0) always stays. Variant numbers keep their meaning."""
-    hide = {int(v) for v in variants}
+    hide = {int(variant) for variant in variants}
     if 0 in hide:
         raise ValueError(f'{c["name"]}: the main loadout cannot be hidden')
     if 1 in hide:
@@ -385,35 +394,47 @@ def apply_characters(content):
         for ref, change in (data.get('change') or {}).items():
 
             def change_character(ref=ref, change=change):
-                cid = _character_ref(content, ref)
-                c = content.CHARACTERS[cid]
-                fields = {k: v for k, v in change.items() if k not in NOT_STORED}
+                character_id = _character_ref(content, ref)
+                character = content.CHARACTERS[character_id]
+                fields = {
+                    entry_key: entry_value for entry_key, entry_value in change.items() if entry_key not in NOT_STORED
+                }
                 if 'starting_packs' in fields:
-                    fields['starting_packs'] = _own_pack(fields['starting_packs'], fields.get('pack', c['pack']))
+                    fields['starting_packs'] = _own_pack(
+                        fields['starting_packs'], fields.get('pack', character['pack'])
+                    )
                 if 'starting_packs' in fields or 'pack' in fields:
-                    _check_packs(content, [fields.get('pack', c['pack']), *fields.get('starting_packs', [])], c['name'])
-                _starting_relics(content, fields, c['name'])
+                    _check_packs(
+                        content,
+                        [fields.get('pack', character['pack']), *fields.get('starting_packs', [])],
+                        character['name'],
+                    )
+                _starting_relics(content, fields, character['name'])
                 if 'cards' in fields:
-                    _check_cards(fields['cards'], c['name'])
+                    _check_cards(fields['cards'], character['name'])
                 # A new character pack (user, 2026-12-09: "edit character packs of existing characters and loadouts")
                 # takes the old one's places in every loadout's starting packs (2 of the 4 in the game's loadouts);
                 # starting_packs given here or in "loadouts" below still win.
-                old_pack, new_pack = c.get('pack'), fields.get('pack')
+                old_pack, new_pack = character.get('pack'), fields.get('pack')
                 if new_pack and new_pack != old_pack:
-                    for row in [c, c.get('alternate') or {}, *(c.get('extra_loadouts') or [])]:
+                    for row in [character, character.get('alternate') or {}, *(character.get('extra_loadouts') or [])]:
                         if row.get('starting_packs'):
-                            row['starting_packs'] = [new_pack if p == old_pack else p for p in row['starting_packs']]
-                c.update(fields)
+                            row['starting_packs'] = [
+                                new_pack if listed == old_pack else listed for listed in row['starting_packs']
+                            ]
+                character.update(fields)
                 for variant, row in (change.get('loadouts') or {}).items():
-                    _change_loadout(content, c, int(variant), dict(row))
+                    _change_loadout(content, character, int(variant), dict(row))
                 if change.get('hide_loadouts'):
-                    _hide_loadouts(c, change['hide_loadouts'])
+                    _hide_loadouts(character, change['hide_loadouts'])
                 if change.get('unlock'):
                     import mod_unlocks
 
-                    content.PROGRESSION['unlocks'][str(cid)] = mod_unlocks.character_rule(change['unlock'], mod)
+                    content.PROGRESSION['unlocks'][str(character_id)] = mod_unlocks.character_rule(
+                        change['unlock'], mod
+                    )
                     if change['unlock'].get('achievement'):
-                        mod_unlocks.register('duelist', cid, c['name'], change['unlock'], mod)
+                        mod_unlocks.register('duelist', character_id, character['name'], change['unlock'], mod)
 
             attempt(change_character)
         for ref, rows in (data.get('loadouts') or {}).items():
@@ -421,8 +442,8 @@ def apply_characters(content):
         roster = data.get('roster') or {}
         if roster.get('one_loadout'):
             # Every duelist plays its main loadout only (the game's and the mods' added before this one).
-            for c in content.CHARACTERS:
-                attempt(_hide_loadouts, c, [1, 2, 3])
+            for character in content.CHARACTERS:
+                attempt(_hide_loadouts, character, [1, 2, 3])
         for ref in roster.get('hide', []):
 
             def hide(ref=ref):
@@ -456,11 +477,11 @@ def content_loaded(content):
     try:
         apply_characters(content)
     except Exception:
-        problems.append('The characters of a mod could not be added.\n' + traceback.format_exc(limit=3))
+        problems.append('The characters of a mod could not be added.\n' + traceback.format_exc(limit=TRACE_FRAMES))
     try:
         curses_loaded(content)
     except Exception:
-        problems.append('The curses of a mod could not be added.\n' + traceback.format_exc(limit=3))
+        problems.append('The curses of a mod could not be added.\n' + traceback.format_exc(limit=TRACE_FRAMES))
     # Packs and loadouts locked behind achievements (mod_unlocks.py), and packs' own shop fields (mod_shop.py).
     try:
         import mod_unlocks, mod_shop
@@ -468,7 +489,7 @@ def content_loaded(content):
         mod_unlocks.content_loaded(content)
         mod_shop.packs_loaded(content)
     except Exception:
-        problems.append('The unlocks or packs of a mod could not be read.\n' + traceback.format_exc(limit=3))
+        problems.append('The unlocks or packs of a mod could not be read.\n' + traceback.format_exc(limit=TRACE_FRAMES))
     # Challenge Level texts a mod rewrites (challenges.json); the screen gets them from ui_content_json.
     import challenge_levels
 
@@ -485,7 +506,7 @@ def content_loaded(content):
 
         mod_modes.content_loaded()
     except Exception:
-        problems.append('The modes of a mod could not be read.\n' + traceback.format_exc(limit=3))
+        problems.append('The modes of a mod could not be read.\n' + traceback.format_exc(limit=TRACE_FRAMES))
     run('content_loaded', content=content)
 
 
@@ -508,6 +529,8 @@ def profile_loaded(profile):
 # an effect kind the game already has (atk, burn, standby, ...: passives.py, written as text by artifact_text.py) with
 # its own amount and filter, or a Lua file (relics/<key>.lua, code) that runs in every duel while the player owns it.
 RELIC_KEY = re.compile(r'^[a-z0-9_]{2,40}$')
+# Coins a new mod relic costs when it names no price (a fused one takes its pieces' price instead: install_fusions).
+MOD_RELIC_PRICE = 80
 # Relics a mod added: key -> the name of the mod (named in its problem messages).
 MOD_RELICS = {}
 # Relics a mod's "change" touched (or gave code to); relic_ui sends their changed entries to the page.
@@ -549,7 +572,7 @@ def _relic_python(mod, key, source):
         exec(compile(source, f'{mod}/relics/{key}.py', 'exec'), namespace)
         RELIC_PY[key] = namespace
     except Exception:
-        problems.append(f'{mod}: relics/{key}.py failed to load.\n{traceback.format_exc(limit=3)}')
+        problems.append(f'{mod}: relics/{key}.py failed to load.\n{traceback.format_exc(limit=TRACE_FRAMES)}')
 
 
 def install_fusions(content):
@@ -559,14 +582,14 @@ def install_fusions(content):
     import relic_fusions
 
     for key, (pieces, needed) in list(MOD_FUSIONS.items()):
-        bad = [p for p in pieces if p not in content.ARTIFACTS or p == key]
+        bad = [piece for piece in pieces if piece not in content.ARTIFACTS or piece == key]
         if bad or len(pieces) < 2:
-            msg = (
+            message = (
                 f'{MOD_RELICS.get(key, "A mod")}: the fused relic "{key}" needs 2 or more existing relics to fuse from'
                 + (f' ({", ".join(bad)} do not exist)' if bad else '')
             )
-            if msg not in problems:
-                problems.append(msg)
+            if message not in problems:
+                problems.append(message)
             MOD_FUSIONS.pop(key)
             continue
         relic_fusions.RECIPES[key] = tuple(pieces)
@@ -579,7 +602,7 @@ def install_fusions(content):
     for key, (pieces, needed) in MOD_FUSIONS.items():
         name, price, text = content.ARTIFACTS[key]
         if price <= 0:
-            costs = sorted(content.ARTIFACTS[p][1] for p in pieces)[: int(needed or len(pieces))]
+            costs = sorted(content.ARTIFACTS[piece][1] for piece in pieces)[: int(needed or len(pieces))]
             content.ARTIFACTS[key] = (name, sum(costs), text)
 
 
@@ -599,7 +622,9 @@ def relics_reloaded(content):
         return
     from artifact_text import description
 
-    effects = {v['effect'] for k, v in content.ART_INFO.items() if k not in MOD_RELICS} | {''}
+    effects = {
+        relic_info['effect'] for relic_key, relic_info in content.ART_INFO.items() if relic_key not in MOD_RELICS
+    } | {''}
     import approved_relics
 
     for entry in entries:
@@ -619,7 +644,9 @@ def relics_reloaded(content):
                 if raw.get('shadow') and not key.startswith('cursed_'):
                     raise ValueError(f'a shadow relic\'s key starts with "cursed_" (got "{key}")')
                 pieces = raw.get('fused_from')
-                if pieces is not None and (not isinstance(pieces, list) or not all(isinstance(p, str) for p in pieces)):
+                if pieces is not None and (
+                    not isinstance(pieces, list) or not all(isinstance(piece, str) for piece in pieces)
+                ):
                     raise ValueError(f'"fused_from" of "{key}" is a list of relic keys')
                 if pieces and key.startswith('cursed_'):
                     raise ValueError(f'"{key}" cannot be both a shadow relic and a fused relic')
@@ -638,8 +665,8 @@ def relics_reloaded(content):
                     RELIC_LUA[key] = lua[key]
                 if key in python:
                     _relic_python(mod, key, python[key])
-                # Fused relics with no price take their pieces' (install_fusions); others default to 80.
-                price = int(raw.get('price', 0 if pieces else 80))
+                # Fused relics with no price take their pieces' (install_fusions); others default to MOD_RELIC_PRICE.
+                price = int(raw.get('price', 0 if pieces else MOD_RELIC_PRICE))
                 info = dict(
                     art=raw.get('art', 'Pot of Greed'),
                     effect=effect,
@@ -662,7 +689,7 @@ def relics_reloaded(content):
                 if f'{mod}: {error}' not in problems:
                     problems.append(f'{mod}: {error}')
         # A game relic with only code (relics/<key>.lua or .py, nothing else changed) is a change too.
-        added = {str(r.get('key', '')) for r in data.get('add', [])}
+        added = {str(added_raw.get('key', '')) for added_raw in data.get('add', [])}
         changes = dict(data.get('change') or {})
         for key in [*lua, *python]:
             if key not in changes and key not in added and key in content.ARTIFACTS and key not in MOD_RELICS:
@@ -706,16 +733,21 @@ def relics_reloaded(content):
                 EXTRA_RELIC_LUA[key] = code
             if 'description' in change:
                 text = change['description']
-            elif any(f in change for f in ('amount', 'filter', 'effect')):
+            elif any(changed_field in change for changed_field in ('amount', 'filter', 'effect')):
                 text = description(key, info, text)
             content.ARTIFACTS[key] = (change.get('name', name), int(change.get('price', price)), text)
             CHANGED_RELICS.add(key)
-        REMOVED_RELICS.update(str(k) for k in data.get('remove', []))
+        REMOVED_RELICS.update(str(relic_key) for relic_key in data.get('remove', []))
     install_fusions(content)
     # Shop fields: rarity, never_for, unlock and levels (mod_shop.py).
     import mod_shop
 
     mod_shop.relics_loaded(content, entries)
+
+
+# Duel hints the page reads as relic cues (passives.py, duel.js): one of these plus the relic's place in ART_INFO.
+RELIC_ACTED_HINT = 1800000000  # the relic acted: its icon flashes
+RELIC_ASKS_HINT = 1850000000  # the relic is about to ask something: its picture shows
 
 
 def relic_lua(key):
@@ -736,10 +768,10 @@ def relic_block(owner, code):
         return ''
     import content
 
-    i = list(content.ART_INFO).index(owner)
+    relic_index = list(content.ART_INFO).index(owner)
     return (
-        f'do local Relic={{key="{owner}",Flash=function() Duel.Hint(HINT_MESSAGE,0,{1800000000 + i}) end,'
-        f'Show=function() Duel.Hint(HINT_MESSAGE,0,{1850000000 + i}) end}}\n{code}\nend'
+        f'do local Relic={{key="{owner}",Flash=function() Duel.Hint(HINT_MESSAGE,0,{RELIC_ACTED_HINT + relic_index}) end,'
+        f'Show=function() Duel.Hint(HINT_MESSAGE,0,{RELIC_ASKS_HINT + relic_index}) end}}\n{code}\nend'
     )
 
 
@@ -781,8 +813,8 @@ def _curse_lua(key, blocks, code=''):
 
     if blocks:
         mod_relic_blocks.check(blocks)
-        whens = {e['when']['k'] for e in mod_relic_blocks.normalize(blocks)}
-        acts = {b['k'] for e in blocks for b in e.get('do', [])}
+        whens = {effect['when']['k'] for effect in mod_relic_blocks.normalize(blocks)}
+        acts = {block['k'] for effect in blocks for block in effect.get('do', [])}
         if whens & mod_relic_blocks.CAMPAIGN_WHENS or acts & set(mod_relic_blocks.PASSIVE_ACTIONS):
             raise ValueError('a curse lasts one duel: it takes no shop or after-duel blocks')
         code = (code + '\n' if code else '') + mod_relic_blocks.lua(blocks, 0)
@@ -819,7 +851,7 @@ def curses_loaded(content):
                 if f'{mod}: {error}' not in problems:
                     problems.append(f'{mod}: {error}')
         # A game curse with only curses/<key>.lua is a change too.
-        added = {str(r.get('key', '')) for r in data.get('add', [])}
+        added = {str(added_raw.get('key', '')) for added_raw in data.get('add', [])}
         changes = dict(data.get('change') or {})
         for key in lua:
             if key not in changes and key not in added and key in content.CURSES and key not in MOD_CURSES:
@@ -841,12 +873,14 @@ def curses_loaded(content):
                 _curse_icon(key, change.get('icon'))
             except ValueError as error:
                 problems.append(f'{mod}: {error}')
-        REMOVED_CURSES.update(str(k) for k in data.get('remove', []) if str(k) in content.CURSES)
+        REMOVED_CURSES.update(
+            str(removed_key) for removed_key in data.get('remove', []) if str(removed_key) in content.CURSES
+        )
 
 
 def curse_lua(run):
     """Lua of the run's curses from mods (passives.script)."""
-    return [CURSE_LUA[c] for c in run.get('curses', []) if c in CURSE_LUA] if CURSE_LUA else []
+    return [CURSE_LUA[curse] for curse in run.get('curses', []) if curse in CURSE_LUA] if CURSE_LUA else []
 
 
 def _keep_blocks(key, blocks):
@@ -888,12 +922,16 @@ def level_passives():
 def relic_amount(run, kind):
     """campaign_expansion.amount: what the run's mod relics, and its Challenge Level's shop blocks, add to an effect total
     (discount, extra_artifact, gold...)."""
-    total = sum(RELIC_PASSIVES[a].get(kind, 0) for a in _owned(run) if a in RELIC_PASSIVES) if RELIC_PASSIVES else 0
+    total = (
+        sum(RELIC_PASSIVES[relic].get(kind, 0) for relic in _owned(run) if relic in RELIC_PASSIVES)
+        if RELIC_PASSIVES
+        else 0
+    )
     for key in _owned(run) if RELIC_PY else ():
-        fn = RELIC_PY.get(key, {}).get('amount')
-        if fn:
+        amount_hook = RELIC_PY.get(key, {}).get('amount')
+        if amount_hook:
             try:
-                total += int(fn(run, kind) or 0)
+                total += int(amount_hook(run, kind) or 0)
             except Exception:
                 _relic_py_failed(key, 'amount')
     if level_passives():
@@ -905,9 +943,9 @@ def relic_amount(run, kind):
 
 def _relic_py_failed(key, name):
     """Report that function `name` of relics/<key>.py raised (once per distinct message)."""
-    msg = f'{MOD_RELICS.get(key) or "A mod"}: {name} of relics/{key}.py failed.\n{traceback.format_exc(limit=3)}'
-    if msg not in problems:
-        problems.append(msg)
+    message = f'{MOD_RELICS.get(key) or "A mod"}: {name} of relics/{key}.py failed.\n{traceback.format_exc(limit=TRACE_FRAMES)}'
+    if message not in problems:
+        problems.append(message)
 
 
 def relic_moment(run, when, rng=None, only=None, item=None):
@@ -928,10 +966,10 @@ def relic_moment(run, when, rng=None, only=None, item=None):
     for key in [only] if only else _owned(run):
         if key in RELIC_BLOCKS:
             mod_relic_blocks.apply_campaign(RELIC_BLOCKS[key], when, run, rng)
-        fn = RELIC_PY.get(key, {}).get('on_' + when)
-        if fn:
+        hook = RELIC_PY.get(key, {}).get('on_' + when)
+        if hook:
             try:
-                fn(run, dict(rng=rng, item=item, relic=key))
+                hook(run, dict(rng=rng, item=item, relic=key))
             except Exception:
                 _relic_py_failed(key, 'on_' + when)
     if level_passives() and when != 'acquired':
@@ -954,7 +992,7 @@ def relic_ui():
     """content.json's artifacts / artifactInfo entries for relics mods added or changed (art as a card id or file)."""
     import content, campaign as g
 
-    out_a, out_i = {}, {}
+    artifacts, artifact_info = {}, {}
     for key in list(MOD_RELICS) + sorted(CHANGED_RELICS - set(MOD_RELICS)):
         if key not in content.ARTIFACTS:
             continue
@@ -969,8 +1007,8 @@ def relic_ui():
             if isinstance(art, str) and not re.search(r'\.(png|svg|jpe?g|webp|gif)$', art, re.I):
                 art = g.BY_NAME.get(art, g.BY_NAME['Pot of Greed'])['id'] if not art.isdigit() else int(art)
             info['art'] = art
-        out_a[key], out_i[key] = list(content.ARTIFACTS[key]), info
-    return out_a, out_i
+        artifacts[key], artifact_info[key] = list(content.ARTIFACTS[key]), info
+    return artifacts, artifact_info
 
 
 # ---- Relic weights (weights.json) -----------------------------------------------------------------------------------
@@ -995,16 +1033,16 @@ def weight_rules():
         path = ROOT / 'mods/weights.json'
         for entry in json.loads(path.read_text(encoding='utf8')) if path.exists() and enabled() else []:
             data = entry['data']
-            for cid, cat in (data.get('categories') or {}).items():
-                old = _weights['categories'].get(cid, dict(relics=[], multiplier=1))
-                _weights['categories'][cid] = dict(
-                    name=cat.get('name', cid),
-                    relics=old['relics'] + list(cat.get('relics', [])),
-                    multiplier=float(cat.get('multiplier', old['multiplier'])),
+            for category_id, category in (data.get('categories') or {}).items():
+                old = _weights['categories'].get(category_id, dict(relics=[], multiplier=1))
+                _weights['categories'][category_id] = dict(
+                    name=category.get('name', category_id),
+                    relics=old['relics'] + list(category.get('relics', [])),
+                    multiplier=float(category.get('multiplier', old['multiplier'])),
                 )
             for key, spec in (data.get('relics') or {}).items():
                 _weights['relics'][key] = spec if isinstance(spec, dict) else dict(weight=spec)
-            _weights['rules'].extend(dict(r, mod=entry['mod']) for r in data.get('rules') or [])
+            _weights['rules'].extend(dict(rule, mod=entry['mod']) for rule in data.get('rules') or [])
     return _weights
 
 
@@ -1044,14 +1082,14 @@ def _rule_conditions(rule, run):
 
 def _rule_multiplier(rule, run):
     """The rule's multiplier, or None when its "card" condition fails (the card pool lacks the card)."""
-    m = float(rule.get('multiplier', 1))
+    multiplier = float(rule.get('multiplier', 1))
     if 'card' in rule:
         copies = (run.get('pool') or []).count(int(rule['card']))
         if not copies:
             return None
         if rule.get('per_copy'):
-            m = 1 + (m - 1) * min(copies, int(rule.get('max', copies)))
-    return m
+            multiplier = 1 + (multiplier - 1) * min(copies, int(rule.get('max', copies)))
+    return multiplier
 
 
 def relic_factor(key, run):
@@ -1059,22 +1097,26 @@ def relic_factor(key, run):
     rules = weight_rules()
     spec = rules['relics'].get(key, {})
     factor = float(spec.get('weight', 1))
-    for cat in rules['categories'].values():
-        if key in cat['relics']:
-            factor *= cat['multiplier']
+    for category in rules['categories'].values():
+        if key in category['relics']:
+            factor *= category['multiplier']
     for rule in rules['rules']:
         if not _rule_matches(rule, key, run, rules):
             continue
-        m = _rule_multiplier(rule, run)
-        if m is not None:
-            factor *= m
+        multiplier = _rule_multiplier(rule, run)
+        if multiplier is not None:
+            factor *= multiplier
     return max(WEIGHT_FLOOR, factor)
 
 
 def card_factors(cards, run):
     """{card id: factor} for shop singles from the mods' rules that name a "card_category" (a weight category such as
     "race:Dragon" or "burn") or a "single" card, with the same character / loadout / card conditions as relic rules."""
-    rules = [r for r in weight_rules()['rules'] if 'card_category' in r or 'single' in r]
+    rules = [
+        weight_rule
+        for weight_rule in weight_rules()['rules']
+        if 'card_category' in weight_rule or 'single' in weight_rule
+    ]
     if not rules:
         return {}
     import relic_affinity
@@ -1083,14 +1125,14 @@ def card_factors(cards, run):
     for rule in rules:
         if not _rule_conditions(rule, run):
             continue
-        m = _rule_multiplier(rule, run)
-        if m is None:
+        multiplier = _rule_multiplier(rule, run)
+        if multiplier is None:
             continue
-        for c in cards:
-            if ('single' in rule and int(rule['single']) == c['id']) or (
-                'card_category' in rule and rule['card_category'] in relic_affinity.card_weight_tags(c, raw=True)
+        for card in cards:
+            if ('single' in rule and int(rule['single']) == card['id']) or (
+                'card_category' in rule and rule['card_category'] in relic_affinity.card_weight_tags(card, raw=True)
             ):
-                out[c['id']] = max(WEIGHT_FLOOR, out.get(c['id'], 1.0) * m)
+                out[card['id']] = max(WEIGHT_FLOOR, out.get(card['id'], 1.0) * multiplier)
     return out
 
 
@@ -1130,6 +1172,8 @@ MOMENTS = (
     'opponent_chosen',
 )
 # Triggers a rule's "when" may name (rules.json); the first ones are duel and run events, then MOMENTS.
+# The game's own Challenge Levels end here; a mod level above it always gets a text (a plain one when it names none).
+LAST_GAME_LEVEL = 6
 WHENS = ('run_start', 'duel_start', 'duel_won', 'duel_lost', 'boss_won', 'run_won', 'run_lost') + MOMENTS
 _rules = None
 
@@ -1176,7 +1220,7 @@ def _rule_files():
                     if isinstance(boss.get(when), dict):
                         add(dict(when=when, do=boss[when]), condition)
             for level, spec in entries((entry.get('challenges') or {}).get('levels')):
-                if spec.get('description') or int(level) > 6:
+                if spec.get('description') or int(level) > LAST_GAME_LEVEL:
                     _rules['levels'][int(level)] = str(spec.get('description') or f'Level {int(level)}')
                 # Codeless modifiers: relic blocks for the player ("blocks") or for the opponent as if it owned a relic
                 # ("opponent_blocks"), in every duel at this level or higher (user 2026-12-07).
@@ -1190,8 +1234,9 @@ def _rule_files():
                                 dict(level=int(level), owner=owner, effects=spec[key], mod=mod)
                             )
                             if owner == 0 and any(
-                                e['when']['k'] in mod_relic_blocks.CAMPAIGN_WHENS or mod_relic_blocks.passives([e])
-                                for e in mod_relic_blocks.normalize(spec[key])
+                                effect['when']['k'] in mod_relic_blocks.CAMPAIGN_WHENS
+                                or mod_relic_blocks.passives([effect])
+                                for effect in mod_relic_blocks.normalize(spec[key])
                             ):
                                 LEVEL_PASSIVES = True
                         except ValueError as error:
@@ -1229,11 +1274,11 @@ def _holds(rule, run, ctx, rng):
     cond = rule.get('if') or {}
     if 'character' in cond:
         refs = cond['character'] if isinstance(cond['character'], list) else [cond['character']]
-        if run.get('character') not in [_ref_id(r) for r in refs]:
+        if run.get('character') not in [_ref_id(ref) for ref in refs]:
             return False
     if 'opponent' in cond:
         refs = cond['opponent'] if isinstance(cond['opponent'], list) else [cond['opponent']]
-        if ctx.get('opponent', run.get('opponent')) not in [_ref_id(r) for r in refs]:
+        if ctx.get('opponent', run.get('opponent')) not in [_ref_id(ref) for ref in refs]:
             return False
     checks = (
         ('loadout', int(run.get('variant') or 0)),
@@ -1305,7 +1350,7 @@ def _code(rule, run, info):
         if _compiled[key]:
             _compiled[key](run, info)
     except Exception:
-        problems.append(f'{rule["mod"]}: {path} failed.\n{traceback.format_exc(limit=3)}')
+        problems.append(f'{rule["mod"]}: {path} failed.\n{traceback.format_exc(limit=TRACE_FRAMES)}')
 
 
 def _matching(when, run, ctx=None, rng=None):
@@ -1313,7 +1358,7 @@ def _matching(when, run, ctx=None, rng=None):
     import random
 
     rules = _rule_files()['rules'] if enabled() else []
-    return [r for r in rules if r['when'] == when and _holds(r, run, ctx or {}, rng or random)]
+    return [rule for rule in rules if rule['when'] == when and _holds(rule, run, ctx or {}, rng or random)]
 
 
 def run_started(run, rng=None):
@@ -1329,12 +1374,16 @@ def run_started(run, rng=None):
         for key in do.get('relics', []):
             if key in content.ARTIFACTS and key not in run['artifacts']:
                 run['artifacts'].append(key)
-        run['pool'].extend(int(c) for c in do.get('cards', []))
+        run['pool'].extend(int(card) for card in do.get('cards', []))
         if do.keys() & {'relic', 'relic_choice', 'pack', 'curse', 'remove_relic', 'remove_card', 'random_cards', 'var'}:
             import mod_events
 
             mod_events.apply_rewards(run, do, rng, skip=('coins', 'heal', 'relics', 'cards'), mod=rule.get('mod', ''))
         _code(rule, run, {'when': 'run_start'})
+
+
+# Most cards an opening hand may hold after mods' rules (a Deck's largest size).
+MAX_OPENING_HAND = 60
 
 
 def duel_setup(run, lp, enemy_lp, hand0, hand1, rng=None):
@@ -1356,13 +1405,13 @@ def duel_setup(run, lp, enemy_lp, hand0, hand1, rng=None):
         if rule.get('py_text'):
             info = dict(ctx, when='duel_start', lp=lp, enemy_lp=enemy_lp, hand=hand0, enemy_hand=hand1)
             _code(rule, run, info)
-            lp, enemy_lp, hand0, hand1 = (int(info[k]) for k in ('lp', 'enemy_lp', 'hand', 'enemy_hand'))
+            lp, enemy_lp, hand0, hand1 = (int(info[field]) for field in ('lp', 'enemy_lp', 'hand', 'enemy_hand'))
         chosen.append(rules_index(rule))
     if chosen:
         run['mod_duel_rules'] = chosen
     else:
         run.pop('mod_duel_rules', None)
-    return max(1, lp), max(1, enemy_lp), max(0, min(60, hand0)), max(0, min(60, hand1))
+    return max(1, lp), max(1, enemy_lp), max(0, min(MAX_OPENING_HAND, hand0)), max(0, min(MAX_OPENING_HAND, hand1))
 
 
 def rules_index(rule):
@@ -1402,10 +1451,10 @@ def duel_lua(run):
     import mod_events  # in-duel events (events.json turn_start, lp_below, card_played, monster_destroyed)
 
     lines.extend(mod_events.duel_lua(run))
-    for i in run.get('mod_duel_rules') or []:
-        if i >= len(rules):
+    for rule_index in run.get('mod_duel_rules') or []:
+        if rule_index >= len(rules):
             continue
-        rule = rules[i]
+        rule = rules[rule_index]
         do = rule.get('do') or {}
         for key, code, mine in (
             ('atk', 'EFFECT_UPDATE_ATTACK', True),
@@ -1425,9 +1474,9 @@ def master_rule(run):
     if not enabled() or not run.get('mod_duel_rules'):
         return None
     rules, chosen = _rule_files()['rules'], None
-    for i in run['mod_duel_rules']:
-        if i < len(rules) and (rules[i].get('do') or {}).get('master_rule') in (1, 2):
-            chosen = rules[i]['do']['master_rule']
+    for rule_index in run['mod_duel_rules']:
+        if rule_index < len(rules) and (rules[rule_index].get('do') or {}).get('master_rule') in (1, 2):
+            chosen = rules[rule_index]['do']['master_rule']
     return chosen
 
 
@@ -1478,8 +1527,8 @@ def run_ended(run, profile, won):
             counts = run.setdefault('mod_counts', {})
             counts[str(rule['do']['count'])] = counts.get(str(rule['do']['count']), 0) + 1
         _code(rule, run, {'when': 'run_won' if won else 'run_lost', 'won': won, 'profile': profile})
-    for name, n in (run.pop('mod_counts', None) or {}).items():
-        profile['mod:' + name] = int(profile.get('mod:' + name, 0)) + int(n)
+    for name, count in (run.pop('mod_counts', None) or {}).items():
+        profile['mod:' + name] = int(profile.get('mod:' + name, 0)) + int(count)
 
 
 def route_override(run, choices, boss):
@@ -1500,10 +1549,14 @@ def route_override(run, choices, boss):
 def _route_spec(spec, choices):
     """Apply a route rule's "opponents", "add" and "remove" to the list of opponent ids offered."""
     if 'opponents' in spec:
-        choices = [i for i in (_ref_id(r) for r in spec['opponents']) if i is not None]
-    choices = choices + [i for i in (_ref_id(r) for r in spec.get('add', [])) if i is not None and i not in choices]
-    gone = {_ref_id(r) for r in spec.get('remove', [])}
-    return [i for i in choices if i not in gone]
+        choices = [opponent for opponent in (_ref_id(ref) for ref in spec['opponents']) if opponent is not None]
+    choices = choices + [
+        opponent
+        for opponent in (_ref_id(ref) for ref in spec.get('add', []))
+        if opponent is not None and opponent not in choices
+    ]
+    gone = {_ref_id(ref) for ref in spec.get('remove', [])}
+    return [opponent for opponent in choices if opponent not in gone]
 
 
 def deck_override(round_index, opponent):
@@ -1511,7 +1564,9 @@ def deck_override(round_index, opponent):
     if not enabled():
         return None
     decks = _rule_files()['decks']
-    for ref in (str(opponent),) + tuple(k for k, v in CHARACTER_KEYS.items() if v == opponent):
+    for ref in (str(opponent),) + tuple(
+        key for key, character_id in CHARACTER_KEYS.items() if character_id == opponent
+    ):
         deck = decks.get((str(round_index + 1), ref))
         if deck:
             return deck
@@ -1583,16 +1638,16 @@ def card_slot(card):
 
 def block_problem(card, randomizer):
     """Why a block card cannot be built (an unknown block or effect kind), or None."""
-    for n, effect in enumerate(card['effects'], 1):
+    for number, effect in enumerate(card['effects'], 1):
         if effect.get('kind', 'activated') not in ('activated', 'continuous', 'rule'):
-            return f"effect {n} has an unknown kind \"{effect.get('kind')}\""
+            return f"effect {number} has an unknown kind \"{effect.get('kind')}\""
         for key in EFFECT_KEYS:
             for piece in effect.get(key, []):
                 if not isinstance(piece, dict) or piece.get('k') not in randomizer.CATEGORIES[key]:
-                    return f"effect {n} uses an unknown {key[:-1]} block {piece.get('k') if isinstance(piece, dict) else piece!r}"
+                    return f"effect {number} uses an unknown {key[:-1]} block {piece.get('k') if isinstance(piece, dict) else piece!r}"
         problem = wrap_problem(effect, randomizer)
         if problem:
-            return f"effect {n}: {problem}"
+            return f"effect {number}: {problem}"
     return None
 
 
@@ -1602,6 +1657,9 @@ def block_problem(card, randomizer):
 # ({"lo": 1, "hi": 3, "acts": [...]}). randomizer.lua runs them all; these checks keep a mod's card from breaking.
 # Blocks that toss a coin or roll a die around an effect's actions.
 WRAPS = ('coin', 'call', 'dice_mult', 'dice_branch')
+# A coin block tosses 1 to MOST_COINS coins; a die shows 1 to DIE_FACES.
+MOST_COINS = 5
+DIE_FACES = 6
 
 
 def wrap_problem(effect, randomizer):
@@ -1611,50 +1669,54 @@ def wrap_problem(effect, randomizer):
         return None
     if len(wraps) > 1:
         return 'it has two coin tosses or die rolls'
-    w = wraps[0]
+    wrap = wraps[0]
     if effect.get('kind', 'activated') != 'activated':
         return 'only an activated effect can toss a coin or roll a die'
 
     def acts_problem(acts, where):
         if not isinstance(acts, list):
             return f'{where} must be a list of action blocks'
-        for a in acts:
-            if not isinstance(a, dict) or a.get('k') not in randomizer.ACTS:
-                return f"{where} uses an unknown action block {a.get('k') if isinstance(a, dict) else a!r}"
+        for act in acts:
+            if not isinstance(act, dict) or act.get('k') not in randomizer.ACTS:
+                return f"{where} uses an unknown action block {act.get('k') if isinstance(act, dict) else act!r}"
         return None
 
     def number(v, lo, hi):
         return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
 
-    if w['k'] in ('coin', 'call'):
-        if w.get('coins') is not None and not number(w['coins'], 1, 5):
+    if wrap['k'] in ('coin', 'call'):
+        if wrap.get('coins') is not None and not number(wrap['coins'], 1, MOST_COINS):
             return 'a coin toss tosses 1 to 5 coins'
-        if w.get('heads') is not None and not number(w['heads'], 1, w.get('coins') or 1):
+        if wrap.get('heads') is not None and not number(wrap['heads'], 1, wrap.get('coins') or 1):
             return 'the Heads needed must be between 1 and the number of coins'
-        problem = acts_problem(w.get('tails_acts', []), 'Tails')
+        problem = acts_problem(wrap.get('tails_acts', []), 'Tails')
         if problem:
             return problem
-        if not effect.get('acts') and not w.get('tails_acts'):
+        if not effect.get('acts') and not wrap.get('tails_acts'):
             return 'the coin toss has nothing to do'
-    if w['k'] == 'dice_branch' and w.get('bands') is not None:
-        bands = w['bands']
+    if wrap['k'] == 'dice_branch' and wrap.get('bands') is not None:
+        bands = wrap['bands']
         if not isinstance(bands, list) or not bands:
             return 'the die roll needs at least one range of results'
-        for b in bands:
-            if not isinstance(b, dict) or not number(b.get('lo'), 1, 6) or not number(b.get('hi'), b.get('lo') or 1, 6):
+        for band in bands:
+            if (
+                not isinstance(band, dict)
+                or not number(band.get('lo'), 1, DIE_FACES)
+                or not number(band.get('hi'), band.get('lo') or 1, DIE_FACES)
+            ):
                 return 'each range of the die needs a low and a high result from 1 to 6 (low first)'
-            problem = acts_problem(b.get('acts', []), f"the die's {b['lo']}-{b['hi']}")
+            problem = acts_problem(band.get('acts', []), f"the die's {band['lo']}-{band['hi']}")
             if problem:
                 return problem
-            problem = band_extras_problem(b, randomizer, f"the die's {b['lo']}-{b['hi']}")
+            problem = band_extras_problem(band, randomizer, f"the die's {band['lo']}-{band['hi']}")
             if problem:
                 return problem
-        seen = [d for b in bands for d in range(b['lo'], b['hi'] + 1)]
+        seen = [result for band in bands for result in range(band['lo'], band['hi'] + 1)]
         if len(seen) != len(set(seen)):
             return 'two ranges of the die share a result'
-    elif w['k'] == 'dice_branch' and len(effect.get('acts', [])) not in (1, 2):
+    elif wrap['k'] == 'dice_branch' and len(effect.get('acts', [])) not in (1, 2):
         return 'a die roll without ranges needs 1 or 2 actions (1-3 runs the first, 4-6 the second)'
-    if w['k'] == 'dice_mult' and not effect.get('acts'):
+    if wrap['k'] == 'dice_mult' and not effect.get('acts'):
         return 'the die has no action whose amount it multiplies'
     return None
 
@@ -1665,24 +1727,27 @@ def band_extras_problem(b, randomizer, where):
     costs, limits = b.get('costs', []), b.get('limits', [])
     if not isinstance(costs, list) or not isinstance(limits, list):
         return f'{where}: its costs and limits must be lists of blocks'
-    for p in costs:
-        k = p.get('k') if isinstance(p, dict) else p
-        if k not in randomizer.BAND_COSTS:
+    for piece in costs:
+        block_key = piece.get('k') if isinstance(piece, dict) else piece
+        if block_key not in randomizer.BAND_COSTS:
             return (
-                f'{where} uses the cost {k!r}, which a die result cannot pay (it can: '
+                f'{where} uses the cost {block_key!r}, which a die result cannot pay (it can: '
                 + ', '.join(randomizer.BAND_COSTS)
                 + ')'
             )
-        if '{n}' in randomizer.COSTS[k].get('text', '') and not (
-            isinstance(p.get('n'), int) and not isinstance(p.get('n'), bool) and p['n'] > 0
+        if '{n}' in randomizer.COSTS[block_key].get('text', '') and not (
+            isinstance(piece.get('n'), int) and not isinstance(piece.get('n'), bool) and piece['n'] > 0
         ):
-            return f'{where}: the cost {k!r} needs a number above 0'
-    ks = [p.get('k') if isinstance(p, dict) else p for p in limits]
+            return f'{where}: the cost {block_key!r} needs a number above 0'
+    limit_keys = [piece.get('k') if isinstance(piece, dict) else piece for piece in limits]
     allowed = {*randomizer.BAND_ONCE, *randomizer.BAND_LOCKS}
-    for k in ks:
-        if k not in allowed:
-            return f'{where} uses the limit {k!r}; a die result can use: ' + ', '.join(sorted(allowed))
-    if len(set(ks)) != len(ks) or sum(k in randomizer.BAND_ONCE for k in ks) > 1:
+    for block_key in limit_keys:
+        if block_key not in allowed:
+            return f'{where} uses the limit {block_key!r}; a die result can use: ' + ', '.join(sorted(allowed))
+    if (
+        len(set(limit_keys)) != len(limit_keys)
+        or sum(block_key in randomizer.BAND_ONCE for block_key in limit_keys) > 1
+    ):
         return f'{where} repeats a limit or has both once per turn and once per Duel'
     return None
 
@@ -1691,17 +1756,21 @@ def band_acts(effect):
     """A die with ranges and no actions of its own: the effect's actions become the ranges' actions (each once). The
     game runs only the ranges' actions, but takes the effect's actions for its targets ("Target 1 monster ...; roll a
     six-sided die"), its categories and its text."""
-    w = next(
-        (p for p in effect.get('others', []) if isinstance(p, dict) and p.get('k') == 'dice_branch' and p.get('bands')),
+    wrap = next(
+        (
+            piece
+            for piece in effect.get('others', [])
+            if isinstance(piece, dict) and piece.get('k') == 'dice_branch' and piece.get('bands')
+        ),
         None,
     )
-    if not w or effect.get('acts'):
+    if not wrap or effect.get('acts'):
         return effect
     acts = []
-    for b in w['bands']:
-        for a in b.get('acts', []):
-            if a not in acts:
-                acts.append(a)
+    for band in wrap['bands']:
+        for act in band.get('acts', []):
+            if act not in acts:
+                acts.append(act)
     return {**effect, 'acts': acts}
 
 
@@ -1713,12 +1782,12 @@ def split_always_on(effects, randomizer):
     out = []
     for effect in effects:
         acts = effect.get('acts', [])
-        always = [b for b in acts if isinstance(b, dict) and b.get('k') in randomizer.AURAS]
+        always = [block for block in acts if isinstance(block, dict) and block.get('k') in randomizer.AURAS]
         if effect.get('kind', 'activated') != 'activated' or not always or len(always) == len(acts):
             out.append(effect)
             continue
-        out.append({**effect, 'acts': [b for b in acts if b not in always]})
-        out.append({'kind': 'continuous', **{k: [] for k in EFFECT_KEYS}, 'acts': always})
+        out.append({**effect, 'acts': [block for block in acts if block not in always]})
+        out.append({'kind': 'continuous', **{key: [] for key in EFFECT_KEYS}, 'acts': always})
     return out
 
 
@@ -1740,43 +1809,53 @@ def summon_spec(card, spec, game, randomizer):
     which materials or ritual spells have to be used to summon them"). Materials use words in the mod ({"k": "race", "v":
     "Dragon"}) and engine numbers in the script; each gets its card text, as randomized Fusions. Returns a problem or None."""
     if spec['frame'] == 'fusion':
-        mats = []
-        for m in card.get('materials') or []:
-            k, v = m.get('k'), m.get('v')
-            if k == 'code':
-                found = game.BY_ID.get(int(v)) if str(v or '').isdigit() else None
+        materials = []
+        for material in card.get('materials') or []:
+            kind, value = material.get('k'), material.get('v')
+            if kind == 'code':
+                found = game.BY_ID.get(int(value)) if str(value or '').isdigit() else None
                 if not found:
-                    return f'its Fusion Material {v!r} is not a card'
-                mats.append({'k': 'code', 'v': int(found['id']), 'text': f'"{found["name"]}"'})
-            elif k == 'race' and (v in randomizer.RACES or isinstance(v, int)):
-                name = v if isinstance(v, str) else next((n for n, b in randomizer.RACES.items() if b == v), str(v))
-                mats.append({'k': 'race', 'v': randomizer.RACES.get(v, v), 'text': f'1 {name} monster'})
-            elif k == 'attr' and (v in randomizer.ATTRIBUTES or isinstance(v, int)):
+                    return f'its Fusion Material {value!r} is not a card'
+                materials.append({'k': 'code', 'v': int(found['id']), 'text': f'"{found["name"]}"'})
+            elif kind == 'race' and (value in randomizer.RACES or isinstance(value, int)):
                 name = (
-                    v if isinstance(v, str) else next((n for n, b in randomizer.ATTRIBUTES.items() if b == v), str(v))
+                    value
+                    if isinstance(value, str)
+                    else next((known_name for known_name, bit in randomizer.RACES.items() if bit == value), str(value))
                 )
-                mats.append({'k': 'attr', 'v': randomizer.ATTRIBUTES.get(v, v), 'text': f'1 {name} monster'})
-            elif k in ('normal', 'low', 'high', 'effect'):
-                mats.append(
+                materials.append({'k': 'race', 'v': randomizer.RACES.get(value, value), 'text': f'1 {name} monster'})
+            elif kind == 'attr' and (value in randomizer.ATTRIBUTES or isinstance(value, int)):
+                name = (
+                    value
+                    if isinstance(value, str)
+                    else next(
+                        (known_name for known_name, bit in randomizer.ATTRIBUTES.items() if bit == value), str(value)
+                    )
+                )
+                materials.append(
+                    {'k': 'attr', 'v': randomizer.ATTRIBUTES.get(value, value), 'text': f'1 {name} monster'}
+                )
+            elif kind in ('normal', 'low', 'high', 'effect'):
+                materials.append(
                     {
-                        'k': k,
+                        'k': kind,
                         'text': {
                             'normal': '1 Normal Monster',
                             'low': '1 Level 4 or lower monster',
                             'high': '1 Level 5 or higher monster',
                             'effect': '1 Effect Monster',
-                        }[k],
+                        }[kind],
                     }
                 )
             # An archetype and "a card, or a Fusion Monster that mentions it" (itch.io, Dec 11: "Elemental HERO Nova
             # Master" and the Neos Fusions). mod-merge.js normalizeCard gave the archetype its set code ("set").
-            elif k == 'arch' and str(v or '').strip() and isinstance(m.get('set'), int):
-                mats.append({'k': 'arch', 'v': m['set'], 'text': f'1 "{str(v).strip()}" monster'})
-            elif k == 'mentions':
-                found = game.BY_ID.get(int(v)) if str(v or '').isdigit() else None
+            elif kind == 'arch' and str(value or '').strip() and isinstance(material.get('set'), int):
+                materials.append({'k': 'arch', 'v': material['set'], 'text': f'1 "{str(value).strip()}" monster'})
+            elif kind == 'mentions':
+                found = game.BY_ID.get(int(value)) if str(value or '').isdigit() else None
                 if not found:
-                    return f'its Fusion Material {v!r} is not a card'
-                mats.append(
+                    return f'its Fusion Material {value!r} is not a card'
+                materials.append(
                     {
                         'k': 'mentions',
                         'v': int(found['id']),
@@ -1784,10 +1863,10 @@ def summon_spec(card, spec, game, randomizer):
                     }
                 )
             else:
-                return f'its Fusion Material {m!r} is not one the game knows'
-        if len(mats) < 2:
+                return f'its Fusion Material {material!r} is not one the game knows'
+        if len(materials) < 2:
             return 'a Fusion Monster needs at least 2 Fusion Materials'
-        spec['materials'] = mats
+        spec['materials'] = materials
     if card.get('type') == 'Spell Card' and card.get('ritual_for'):
         monster = game.BY_ID.get(int(card['ritual_for'])) if str(card['ritual_for']).isdigit() else None
         if not monster or 'Ritual' not in (monster.get('type') or ''):
@@ -1830,11 +1909,11 @@ def resolve_boards(spec, game):
                 piece['board'], piece['board_name'] = card['id'], card['name']
             problem = walk(piece.get('tails_acts')) or next(
                 (
-                    x
+                    band_problem
                     for band in piece.get('bands') or []
                     if isinstance(band, dict)
-                    for x in [walk(band.get('acts'))]
-                    if x
+                    for band_problem in [walk(band.get('acts'))]
+                    if band_problem
                 ),
                 None,
             )
@@ -1857,7 +1936,7 @@ def block_card_text(card, spec, randomizer):
         lines.append(randomizer._materials_text(spec['materials']))
     if spec.get('ritual_for'):
         first = spec['effects'][0] if spec['effects'] else {}
-        parts = {c: first.get(c, []) for c in randomizer.CATEGORIES}
+        parts = {category: first.get(category, []) for category in randomizer.CATEGORIES}
         lines.append(
             randomizer.ritual_text({'parts': parts, 'name': card['name'], 'slot': spec['slot']}, spec['ritual_monster'])
         )
@@ -1865,7 +1944,7 @@ def block_card_text(card, spec, randomizer):
             lines.append(randomizer._deal_text({**spec, 'effects': spec['effects'][1:]}))
     elif spec['effects']:
         lines.append(randomizer._deal_text(spec))
-    return '\n'.join(x for x in lines if x)
+    return '\n'.join(line for line in lines if line)
 
 
 def build_block_cards(game):
@@ -1889,16 +1968,20 @@ def build_block_cards(game):
             # is always on), as the user asked on 2026-12-07; it is not a broken card.
             effects=[
                 {
-                    'kind': e.get('kind', 'activated'),
+                    'kind': effect.get('kind', 'activated'),
                     **{
-                        k: [b for b in e.get(k, []) if not (isinstance(b, dict) and not b.get('k'))]
-                        for k in EFFECT_KEYS
+                        field: [
+                            block
+                            for block in effect.get(field, [])
+                            if not (isinstance(block, dict) and not block.get('k'))
+                        ]
+                        for field in EFFECT_KEYS
                     },
                 }
-                for e in card.get('effects') or []
+                for effect in card.get('effects') or []
             ],
         )
-        spec['effects'] = [band_acts(e) for e in split_always_on(spec['effects'], randomizer)]
+        spec['effects'] = [band_acts(effect) for effect in split_always_on(spec['effects'], randomizer)]
         for key in ('monster_kind', 'union'):
             if card.get(key):
                 spec[key] = card[key]
@@ -1909,11 +1992,13 @@ def build_block_cards(game):
             problems.append(f"{card['name']} ({cid}): {problem}. The card has no effect.")
             continue
         try:
-            script = randomizer._deal_script({k: v for k, v in spec.items() if k != 'ritual_monster'})
+            script = randomizer._deal_script(
+                {field: value for field, value in spec.items() if field != 'ritual_monster'}
+            )
             text = card['desc'] or block_card_text(card, spec, randomizer)
         except Exception:
             problems.append(
-                f"{card['name']} ({cid}): its effect blocks could not be built.\n{traceback.format_exc(limit=3)}"
+                f"{card['name']} ({cid}): its effect blocks could not be built.\n{traceback.format_exc(limit=TRACE_FRAMES)}"
             )
             continue
         card['desc'] = text
@@ -1927,25 +2012,27 @@ def cards_installed(game):
     try:
         build_block_cards(game)
     except Exception:
-        problems.append('Cards made from effect blocks could not be built.\n' + traceback.format_exc(limit=3))
+        problems.append(
+            'Cards made from effect blocks could not be built.\n' + traceback.format_exc(limit=TRACE_FRAMES)
+        )
     # Signature cards of characters and loadouts a mod added must exist (new_run looks them up by name).
     import content
 
-    for c in content.CHARACTERS:
+    for character in content.CHARACTERS:
         # Every duelist: a mod can also change a game duelist's loadouts (main and alternate) and their cards.
         rows = (
-            [c]
-            + ([c['alternate']] if isinstance(c.get('alternate'), dict) else [])
-            + list(c.get('extra_loadouts') or [])
+            [character]
+            + ([character['alternate']] if isinstance(character.get('alternate'), dict) else [])
+            + list(character.get('extra_loadouts') or [])
         )
         for row in rows:
-            missing = [n for n in row.get('cards', []) if n not in game.BY_NAME]
+            missing = [name for name in row.get('cards', []) if name not in game.BY_NAME]
             if missing:
                 # The duelist still plays, without them (Spyroking on Discord, Dec 11: a mod could not be used because of
                 # "unknown signature cards Speed Magician Girl"); a card renamed after it was picked is the usual cause.
-                row['cards'] = [n for n in row.get('cards', []) if n in game.BY_NAME]
+                row['cards'] = [name for name in row.get('cards', []) if name in game.BY_NAME]
                 problems.append(
-                    f"{c['name']}: unknown signature cards {', '.join(missing)} (left out: no card has that name; "
+                    f"{character['name']}: unknown signature cards {', '.join(missing)} (left out: no card has that name; "
                     "pick them again in the Mod Maker)"
                 )
     run('cards_installed', game=game)
@@ -1959,11 +2046,12 @@ def ui_content_json():
     import relic_fusions
 
     fusions = {
-        k: dict(
-            pieces=list(relic_fusions.RECIPES[k]), needed=relic_fusions.NEEDED.get(k, len(relic_fusions.RECIPES[k]))
+        key: dict(
+            pieces=list(relic_fusions.RECIPES[key]),
+            needed=relic_fusions.NEEDED.get(key, len(relic_fusions.RECIPES[key])),
         )
-        for k in MOD_FUSIONS
-        if k in relic_fusions.RECIPES
+        for key in MOD_FUSIONS
+        if key in relic_fusions.RECIPES
     }
     import mod_events, mod_feats  # in-duel events checked now; the mods' duel feats for the coin lists (user 2026-12-09)
 
@@ -1979,9 +2067,9 @@ def ui_content_json():
             modProblems=problems,
             blockCards=block_results,
             relicUi=dict(artifacts=artifacts, artifactInfo=artifact_info, fusions=fusions),
-            modCurses={k: list(v) for k, v in content.CURSES.items()},
+            modCurses={key: list(value) for key, value in content.CURSES.items()},
             curseIcons=CURSE_ICONS,
-            levelTexts={str(k): v for k, v in level_texts().items()},
+            levelTexts={str(key): value for key, value in level_texts().items()},
             modModes=__import__('mod_modes').ui(),
         ),
         ensure_ascii=False,

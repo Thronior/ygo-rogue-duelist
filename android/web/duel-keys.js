@@ -5,20 +5,24 @@ import { ACTIONS, current, eventKey, typing } from './hotkeys.js';
 const usable = button => !!button && !button.disabled && button.checkVisibility();
 // A button reached with Tab keeps its own Enter and Space; one left focused by a click does not.
 const keyboardFocused = target => target !== document.body && !!target?.matches?.(':focus-visible');
-const DUEL = ACTIONS.filter(a => a.scopes.includes('duel') && (a.id.startsWith('duel.') || a.id.startsWith('choice-')));
+const DUEL = ACTIONS.filter(
+  action => action.scopes.includes('duel') && (action.id.startsWith('duel.') || action.id.startsWith('choice-'))
+);
 // EDOPro phase values on the phase buttons' data-phase: Battle 0x8, Main Phase 2 0x100, End 0x200.
 const PHASES = { 'duel.battle': 8, 'duel.main2': 256, 'duel.end-turn': 512 };
 // The first usable phase button after the active one.
 export function nextPhaseButton(root) {
   const buttons = [...root.querySelectorAll('.phases [data-phase]')],
-    current = buttons.findIndex(button => button.classList.contains('active'));
-  return buttons.slice(current + 1).find(usable) || null;
+    activeIndex = buttons.findIndex(button => button.classList.contains('active'));
+  return buttons.slice(activeIndex + 1).find(usable) || null;
 }
 // A later phase only (Battle from Main Phase 1, Main Phase 2 from Battle, End from any): never back to an earlier one.
 export function phaseButton(root, phase) {
   const buttons = [...root.querySelectorAll('.phases [data-phase]')],
-    current = buttons.findIndex(button => button.classList.contains('active'));
-  return buttons.slice(current + 1).find(b => Number(b.dataset.phase) === phase && usable(b)) || null;
+    activeIndex = buttons.findIndex(button => button.classList.contains('active'));
+  return (
+    buttons.slice(activeIndex + 1).find(button => Number(button.dataset.phase) === phase && usable(button)) || null
+  );
 }
 // The one usable confirm button, or null when there is none or more than one.
 export function confirmButton(root) {
@@ -44,7 +48,7 @@ function duelAction(e) {
   const key = eventKey(e);
   if (!key) return null;
   const map = current();
-  return DUEL.find(a => map[a.id].includes(key))?.id || null;
+  return DUEL.find(action => map[action.id].includes(key))?.id || null;
 }
 // Listens for duel shortcuts on window: inDuel and canAct gate them, logOpen / openLog / closeLog drive the Duel log
 // key, options() opens the duel options. Returns a function that removes the listener.
@@ -64,19 +68,19 @@ export function installDuelKeys({ root, inDuel, canAct, logOpen, openLog, closeL
     // Cancel and the numbered choices also work in a duel's selection window.
     if (id === 'duel.cancel') {
       if (e.repeat || !canAct()) return;
-      const b = cancelButton(dialogOpen ? dialog : root);
-      if (b) {
+      const button = cancelButton(dialogOpen ? dialog : root);
+      if (button) {
         e.preventDefault();
-        b.click();
+        button.click();
       }
       return;
     }
     if (id.startsWith('choice-')) {
       if (e.repeat || !canAct()) return;
-      const b = choiceButtons(root, dialog)[Number(id.slice(7)) - 1];
-      if (b) {
+      const button = choiceButtons(root, dialog)[Number(id.slice(7)) - 1]; // the number after "choice-"
+      if (button) {
         e.preventDefault();
-        b.click();
+        button.click();
       }
       return;
     }

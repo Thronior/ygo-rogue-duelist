@@ -11,6 +11,21 @@ build shops, relic offers and the encounter screen. The ceilings come from data/
 import re
 from collections import Counter
 
+# EDOPro TYPE_ bits of a card record's c['data']['type'] (card_tags).
+TYPE_MONSTER = 0x1
+TYPE_TRAP = 0x4
+TYPE_NORMAL = 0x10
+TYPE_FUSION = 0x40
+TYPE_RITUAL = 0x80
+TYPE_SPIRIT = 0x200
+TYPE_UNION = 0x400
+TYPE_TOKEN = 0x4000
+TYPE_CONTINUOUS = 0x20000
+TYPE_EQUIP = 0x40000
+TYPE_FIELD = 0x80000
+TYPE_FLIP = 0x200000
+TYPE_TOON = 0x400000
+SETCODE_ARCHETYPE_BITS = 0xFFF  # the low 12 bits of a set code name the archetype, higher bits a sub-archetype
 # Single cards and shop categories gain more the more specific their feature is (user, 2026-11-13): a ceiling from the share
 # of the game's cards with that feature (monster-only tags such as Types and Attributes are measured among monsters): 30%
 # of cards gives x2, every halving adds CEILING_SLOPE, clamped to CEILING_MIN..CEILING_MAX.
@@ -52,10 +67,10 @@ def narrow_progress(count, run):
         minimum = max(1, int(approved_relics.minimum(run)))
     except Exception:
         minimum = NARROW_BASE_DECK
-    x = count * NARROW_BASE_DECK / minimum
-    if x <= NARROW_HALF:
-        return 0.5 * x / NARROW_HALF
-    return min(1.0, 0.5 + 0.5 * (x - NARROW_HALF) / (NARROW_FULL - NARROW_HALF))
+    scaled_count = count * NARROW_BASE_DECK / minimum
+    if scaled_count <= NARROW_HALF:
+        return 0.5 * scaled_count / NARROW_HALF
+    return min(1.0, 0.5 + 0.5 * (scaled_count - NARROW_HALF) / (NARROW_FULL - NARROW_HALF))
 
 
 # Tag (user, 2026-11-13): the shared shop weighs both Decks, each adding half of the change its Deck alone would make.
@@ -356,10 +371,10 @@ def card_tags(c):
     cached = _tags.get(c['id'])
     if cached is not None:
         return cached
-    kind = c['data']['type']
+    card_type = c['data']['type']
     desc = c.get('desc', '')
     tags = set()
-    if kind & 1:
+    if card_type & TYPE_MONSTER:
         level = c.get('level', 0)
         tags |= {'race:' + c.get('race', ''), 'attr:' + c.get('attribute', '')}
         if level <= 3:
@@ -371,23 +386,21 @@ def card_tags(c):
         if level >= 7:
             tags.add('level:7+')
         # Dragon Lord's Decree: Level 7 or higher Dragons (a "level:" tag, so single-card weights skip it).
-        # (Tags also use EDOPro type bits: 0x10 Normal, 0x200 Spirit, 0x400 Union, 0x200000 Flip, 0x40 Fusion, 0x80 Ritual,
-        # 0x400000 Toon, 0x40000 Equip, 0x80000 Field, 0x20000 Continuous, 0x4000 Token; type 4 is a Trap.)
         if level >= 7 and c.get('race') == 'Dragon':
             tags.add('level:7+dragon')
-        if kind & 0x10:
+        if card_type & TYPE_NORMAL:
             tags.add('normal')
             if level <= 3:
                 tags.add('normal:small')
-        if kind & 0x200:
+        if card_type & TYPE_SPIRIT:
             tags.add('spirit')
-        if kind & 0x400:
+        if card_type & TYPE_UNION:
             tags.add('union')
-        if kind & 0x200000:
+        if card_type & TYPE_FLIP:
             tags.add('flip')
-    if kind & 0x40 or c['name'] == 'Polymerization':
+    if card_type & TYPE_FUSION or c['name'] == 'Polymerization':
         tags.add('fusion')
-    if kind & 0x80:
+    if card_type & TYPE_RITUAL:
         tags.add('ritual')
     if 'Gadget' in c['name'] or c['name'] == 'Stronghold the Moving Fortress':
         tags.add('gadget')
@@ -397,31 +410,35 @@ def card_tags(c):
         tags.add('gate_trio')
     if c['name'] in CHAOS_NAMES:
         tags.add('chaos')
-    if kind & 0x400000 or c['name'] == 'Toon World':
+    if card_type & TYPE_TOON or c['name'] == 'Toon World':
         tags.add('toon')
     if c['name'] == 'Destiny Board' or c['name'].startswith('Spirit Message "'):
         tags.add('destiny')
     # Walls: monsters built to defend (DEF 1500+ and above their ATK).
-    if kind & 1 and int(c.get('defense') or 0) >= 1500 and int(c.get('defense') or 0) > int(c.get('atk') or 0):
+    if (
+        card_type & TYPE_MONSTER
+        and int(c.get('defense') or 0) >= 1500
+        and int(c.get('defense') or 0) > int(c.get('atk') or 0)
+    ):
         tags.add('wall')
     # High DEF (user, 2026-12-01): DEF 2000+ at Level 4 or lower, DEF 2500+ at Level 5 or higher, whatever the ATK. The DEF
     # relics (Shield Bash and the like, HIGH_DEF_RELICS) scale with how many of these the Deck holds.
-    if kind & 1 and not kind & 0x4000:
-        lvl, dfn = int(c.get('level') or 0), int(c.get('defense') or 0)
-        if (lvl <= 4 and dfn >= 2000) or (lvl >= 5 and dfn >= 2500):
+    if card_type & TYPE_MONSTER and not card_type & TYPE_TOKEN:
+        monster_level, defense = int(c.get('level') or 0), int(c.get('defense') or 0)
+        if (monster_level <= 4 and defense >= 2000) or (monster_level >= 5 and defense >= 2500):
             tags.add('high_def')
-    if not kind & 0x10 and re.search(r'\bGraveyard\b|\bGY\b', desc):
+    if not card_type & TYPE_NORMAL and re.search(r'\bGraveyard\b|\bGY\b', desc):
         tags.add('graveyard')
-    if kind & 0x40000:
+    if card_type & TYPE_EQUIP:
         tags.add('equip')
-    if kind & 0x80000:
+    if card_type & TYPE_FIELD:
         tags.add('field')
-    if kind & 0x20000:
+    if card_type & TYPE_CONTINUOUS:
         tags.add('continuous')
-    if kind & 4 and re.search(r'this card[^.]{0,60}\bas an? [^.]{0,20}Monster', desc):
+    if card_type & TYPE_TRAP and re.search(r'this card[^.]{0,60}\bas an? [^.]{0,20}Monster', desc):
         tags.add('trap_monster')
     # Normal Monster flavor text is not an effect ("rolls up to form a dice-like shape").
-    if not kind & 0x10:
+    if not card_type & TYPE_NORMAL:
         if re.search(r'\b(?:inflict|deal)s?\b[^.]{0,60}\bdamage\b', desc, re.I):
             tags.add('burn')
         if re.search(r'\b(?:gain|increase|recover)s?\b[^.]{0,40}\b(?:LP|Life Points)\b', desc):
@@ -504,7 +521,7 @@ except (OSError, ValueError):
 RED_EYES = 0x3B
 # card id -> extra archetype set codes it weighs with.
 CARD_EXTRA_SETS = {
-    23171610: (100,),  # Limiter Removal -> Harpie (set code 0x64)
+    23171610: (0x64,),  # Limiter Removal -> Harpie
     74677422: (RED_EYES,),  # Red-Eyes B. Dragon
     64335804: (RED_EYES,),  # Red-Eyes Black Metal Dragon
     11901678: (RED_EYES,),  # Black Skull Dragon
@@ -519,18 +536,22 @@ def card_weight_tags(c, raw=False):
     cached = _wtags.get(key)
     if cached is not None:
         return cached
-    tags = [t for t in card_tags(c) if raw or _mods or not t.startswith(CARD_TAG_SKIP)]
+    tags = [tag for tag in card_tags(c) if raw or _mods or not tag.startswith(CARD_TAG_SKIP)]
     tags += [
-        'set:' + str(int(x) & 0xFFF)
-        for x in c.get('data', {}).get('setcodes', [])
-        if int(x) & 0xFFF and 'set:' + str(int(x) & 0xFFF) not in tags
+        'set:' + str(int(setcode) & SETCODE_ARCHETYPE_BITS)
+        for setcode in c.get('data', {}).get('setcodes', [])
+        if int(setcode) & SETCODE_ARCHETYPE_BITS and 'set:' + str(int(setcode) & SETCODE_ARCHETYPE_BITS) not in tags
     ]
-    tags += ['set:' + str(s) for s in CARD_EXTRA_SETS.get(c.get('id'), ()) if 'set:' + str(s) not in tags]
+    tags += [
+        'set:' + str(extra_set)
+        for extra_set in CARD_EXTRA_SETS.get(c.get('id'), ())
+        if 'set:' + str(extra_set) not in tags
+    ]
     # Mods (mod_weights.py) may change archetype membership and which categories boost singles.
     if _mods:
         tags = _mod_weights.adjust_set_tags(c, tags)
         if not raw:
-            tags = [t for t in tags if _mod_weights.boosts_cards(t, not t.startswith(CARD_TAG_SKIP))]
+            tags = [tag for tag in tags if _mod_weights.boosts_cards(tag, not tag.startswith(CARD_TAG_SKIP))]
     _wtags[key] = tags
     return tags
 
@@ -552,19 +573,19 @@ def compute_card_ceilings():
     import math
     import campaign as g
 
-    monsters = [c for c in g.CARDS if c['data']['type'] & 1]
+    monsters = [card for card in g.CARDS if card['data']['type'] & TYPE_MONSTER]
     counts = {}
-    for c in g.CARDS:
-        for t in set(card_weight_tags(c)):
-            counts[t] = counts.get(t, 0) + 1
+    for card in g.CARDS:
+        for tag in set(card_weight_tags(card)):
+            counts[tag] = counts.get(tag, 0) + 1
     out = {}
-    for t, n in counts.items():
-        if t.startswith('set:'):
-            out[t] = ARCHETYPE_CEILING
+    for tag, count in counts.items():
+        if tag.startswith('set:'):
+            out[tag] = ARCHETYPE_CEILING
             continue
-        base = len(monsters) if t.startswith(('race:', 'attr:', 'spirit', 'union', 'flip')) else len(g.CARDS)
-        share = n / max(1, base)
-        out[t] = round(
+        base = len(monsters) if tag.startswith(('race:', 'attr:', 'spirit', 'union', 'flip')) else len(g.CARDS)
+        share = count / max(1, base)
+        out[tag] = round(
             min(CEILING_MAX, max(CEILING_MIN, 2 + CEILING_SLOPE * math.log2(CEILING_BASE_SHARE / max(share, 1e-4)))), 3
         )
     return dict(sorted(out.items()))
@@ -592,9 +613,9 @@ def _card_multipliers_one(cards, run, memo=None):
     # Mods that change card categories: their ceilings follow the new membership once (or their own "ceiling").
     if _mods and not _mod_ceilings:
         _card_ceilings = dict(compute_card_ceilings() if _mod_weights.card_category_specs() else _card_ceilings)
-        for t in _mod_weights.card_category_specs():
-            if _mod_weights.ceiling_of(t) is not None:
-                _card_ceilings[t] = _mod_weights.ceiling_of(t)
+        for tag in _mod_weights.card_category_specs():
+            if _mod_weights.ceiling_of(tag) is not None:
+                _card_ceilings[tag] = _mod_weights.ceiling_of(tag)
         _mod_ceilings = True
     if memo and 'pool' in memo:
         pool, total, gain, related, raw = memo['pool'], memo['total'], memo['gain'], memo['related'], memo['raw']
@@ -604,15 +625,19 @@ def _card_multipliers_one(cards, run, memo=None):
         have = Counter()
         if total:
             for cid, copies in pool.items():
-                for t in set(card_weight_tags(g.BY_ID[cid])):
-                    have[t] += copies
+                for tag in set(card_weight_tags(g.BY_ID[cid])):
+                    have[tag] += copies
         # What each of the Deck's tags gives a card that has it, worked out once per tag instead of once per card and tag.
         gain = {
-            t: 1
-            + (_card_ceilings.get(t, CEILING_MIN) - 1)
-            * (narrow_progress(n, run) if _tag_threshold(t) == NARROW else min(1, n / total / _tag_threshold(t)))
-            for t, n in have.items()
-            if n
+            tag: 1
+            + (_card_ceilings.get(tag, CEILING_MIN) - 1)
+            * (
+                narrow_progress(count, run)
+                if _tag_threshold(tag) == NARROW
+                else min(1, count / total / _tag_threshold(tag))
+            )
+            for tag, count in have.items()
+            if count
         }
         # Related cards (user, 2026-11-16): a single whose text names a Deck or Yes-marked card, or that one of them names, is
         # RELATED_BOOST times as likely, so combo pieces (rituals, fusions) turn up for the cards the player builds around.
@@ -621,33 +646,33 @@ def _card_multipliers_one(cards, run, memo=None):
         if memo is not None:
             memo.update(pool=pool, total=total, gain=gain, related=related, raw=raw)
     if not total:
-        return {c['id']: 1.0 for c in cards}
+        return {card['id']: 1.0 for card in cards}
     out, boosted = {}, []
-    for c in cards:
+    for card in cards:
         # Each card's own multiplier (None: no weight tags) depends only on the card and the Deck.
-        cid = c['id']
+        cid = card['id']
         if cid in raw:
-            v = raw[cid]
+            multiplier = raw[cid]
         else:
-            tags = card_weight_tags(c)
+            tags = card_weight_tags(card)
             if not tags:
-                v = None
+                multiplier = None
             else:
                 # A card none of whose features is in the Deck counts DEAD_CARD, like a relic for cards the Deck lacks.
-                best = DEAD_CARD if not any(t in gain for t in tags) else 1.0
-                for t in tags:
-                    if t in gain:
-                        best = max(best, gain[t])
-                v = min(CARD_BOOST_CAP, best)
-            raw[cid] = v
-        out[cid] = v
-        if v is not None:
-            boosted.append(v)
-    average = sum(min(NEUTRAL_CARD_CAP, v) for v in boosted) / len(boosted) if boosted else 1.0
-    out = {k: (average if v is None else v) for k, v in out.items()}
-    for c in cards:
-        if canonical_id(c['id']) in related:
-            out[c['id']] = min(CARD_BOOST_CAP, out[c['id']] * RELATED_BOOST)
+                best = DEAD_CARD if not any(tag in gain for tag in tags) else 1.0
+                for tag in tags:
+                    if tag in gain:
+                        best = max(best, gain[tag])
+                multiplier = min(CARD_BOOST_CAP, best)
+            raw[cid] = multiplier
+        out[cid] = multiplier
+        if multiplier is not None:
+            boosted.append(multiplier)
+    average = sum(min(NEUTRAL_CARD_CAP, multiplier) for multiplier in boosted) / len(boosted) if boosted else 1.0
+    out = {k: (average if multiplier is None else multiplier) for k, multiplier in out.items()}
+    for card in cards:
+        if canonical_id(card['id']) in related:
+            out[card['id']] = min(CARD_BOOST_CAP, out[card['id']] * RELATED_BOOST)
     return out
 
 
@@ -659,7 +684,7 @@ _related_index = None
 
 def _inset(setcode, code):
     """Whether set code `code` belongs to archetype `setcode` (same low 12 bits, and all of its subset bits)."""
-    return (code & 0xFFF) == (setcode & 0xFFF) and (code & setcode) == setcode
+    return (code & SETCODE_ARCHETYPE_BITS) == (setcode & SETCODE_ARCHETYPE_BITS) and (code & setcode) == setcode
 
 
 def related_index():
@@ -672,15 +697,15 @@ def related_index():
 
     by_name = {}
     canon = {}
-    for c in g.CARDS:
-        by_name.setdefault(c['name'].strip().lower(), c['id'])
-    for c in g.CARDS:
-        canon[c['id']] = by_name[c['name'].strip().lower()]
+    for card in g.CARDS:
+        by_name.setdefault(card['name'].strip().lower(), card['id'])
+    for card in g.CARDS:
+        canon[card['id']] = by_name[card['name'].strip().lower()]
     # The archetype list choice_relics.py reads (data/archetypes.json, shipped with the campaign files).
     try:
         sets = {
-            a['name'].strip().lower(): int(a['setcode'])
-            for a in json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))[
+            row['name'].strip().lower(): int(row['setcode'])
+            for row in json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))[
                 'archetypes'
             ]
         }
@@ -691,7 +716,9 @@ def related_index():
     def archetype(code):
         if code not in members:
             members[code] = [
-                canon[c['id']] for c in g.CARDS if any(_inset(code, int(x)) for x in c['data'].get('setcodes', []))
+                canon[card['id']]
+                for card in g.CARDS
+                if any(_inset(code, int(setcode)) for setcode in card['data'].get('setcodes', []))
             ]
         return members[code]
 
@@ -702,15 +729,15 @@ def related_index():
             links.setdefault(a, set()).add(b)
             links.setdefault(b, set()).add(a)
 
-    for c in g.CARDS:
-        me = canon[c['id']]
-        for quoted in re.findall(r'["“”]([^"“”]{2,60})["“”]', c.get('desc') or ''):
-            k = quoted.strip().lower()
-            if k in by_name:
-                link(me, by_name[k])
-            elif k in sets:
-                for other in archetype(sets[k]):
-                    link(me, other)
+    for card in g.CARDS:
+        canonical = canon[card['id']]
+        for quoted in re.findall(r'["“”]([^"“”]{2,60})["“”]', card.get('desc') or ''):
+            name = quoted.strip().lower()
+            if name in by_name:
+                link(canonical, by_name[name])
+            elif name in sets:
+                for other in archetype(sets[name]):
+                    link(canonical, other)
     _related_index = (canon, links)
     return _related_index
 
@@ -770,14 +797,14 @@ def compute_category_ceilings():
     import math
     import campaign as g, shop_rewards
 
-    monsters = [c for c in g.CARDS if c['data']['type'] & 1]
+    monsters = [card for card in g.CARDS if card['data']['type'] & TYPE_MONSTER]
     out = {}
     for key in shop_rewards.reward_keys():
         if key in ARCHETYPE_CATEGORIES:
             out[key] = ARCHETYPE_CEILING
             continue
         base = monsters if _broad_category(key) else g.CARDS
-        share = sum(1 for c in base if shop_rewards.matches(c, key)) / max(1, len(base))
+        share = sum(1 for card in base if shop_rewards.matches(card, key)) / max(1, len(base))
         out[key] = round(
             min(CEILING_MAX, max(CEILING_MIN, 2 + CEILING_SLOPE * math.log2(CEILING_BASE_SHARE / max(share, 1e-4)))), 3
         )
@@ -794,15 +821,15 @@ def category_multipliers(keys, run):
     deck = deck_cards(run)
     total = sum(deck.values())
     if not total:
-        return {k: 1.0 for k in keys}
+        return {category: 1.0 for category in keys}
     out = {}
-    for k in keys:
-        n = sum(copies for cid, copies in deck.items() if shop_rewards.matches(g.BY_ID[cid], k))
-        if not n:
-            out[k] = DEAD_CARD
+    for category in keys:
+        count = sum(copies for cid, copies in deck.items() if shop_rewards.matches(g.BY_ID[cid], category))
+        if not count:
+            out[category] = DEAD_CARD
             continue
-        progress = min(1, n / total / BROAD) if _broad_category(k) else narrow_progress(n, run)
-        out[k] = 1 + (_category_ceilings.get(k, CEILING_MIN) - 1) * progress
+        progress = min(1, count / total / BROAD) if _broad_category(category) else narrow_progress(count, run)
+        out[category] = 1 + (_category_ceilings.get(category, CEILING_MIN) - 1) * progress
     return out
 
 
@@ -857,16 +884,16 @@ def theme_groups():
         ids = lists.get(key)
         if ids:
             entries.append((('set', ids), 'set', ids))
-        for wanted, full in ([RULES[key]] if key in RULES else []) + list(EXTRA_RULES.get(key, ())):
-            kind = 'broad' if full == BROAD else 'common' if full == COMMON else 'narrow'
+        for wanted, share in ([RULES[key]] if key in RULES else []) + list(EXTRA_RULES.get(key, ())):
+            kind = 'broad' if share == BROAD else 'common' if share == COMMON else 'narrow'
             entries.append((('rule', tuple(sorted(wanted)), kind), kind, tuple(wanted)))
-        for gid, kind, spec in entries:
-            out.setdefault(gid, (kind, spec, []))[2].append(key)
+        for group, kind, spec in entries:
+            out.setdefault(group, (kind, spec, []))[2].append(key)
     # One theme rolls once: card-count groups sharing a card feature (coin, dice and coin-or-dice are all gambling) and
     # archetype lists with mostly the same cards (two Amazoness lists) merge. A relic in two themes (Dark Lotus: Level 7+ and
     # Fusion) can be offered by either. A theme is {component group id: (kind, spec)} plus its relics.
     ids = list(out)
-    parent = {gid: gid for gid in ids}
+    parent = {group: group for group in ids}
 
     def root(x):
         while parent[x] != x:
@@ -874,20 +901,20 @@ def theme_groups():
             x = parent[x]
         return x
 
-    for i, a in enumerate(ids):
-        for b in ids[i + 1 :]:
-            ka, kb = out[a][0], out[b][0]
-            if ka == 'set' and kb == 'set':
-                same = len(out[a][1] & out[b][1]) * 2 >= min(len(out[a][1]), len(out[b][1]))
+    for i, first in enumerate(ids):
+        for second in ids[i + 1 :]:
+            kind_a, kind_b = out[first][0], out[second][0]
+            if kind_a == 'set' and kind_b == 'set':
+                same = len(out[first][1] & out[second][1]) * 2 >= min(len(out[first][1]), len(out[second][1]))
             else:
-                same = ka == 'narrow' and kb == 'narrow' and bool(set(out[a][1]) & set(out[b][1]))
+                same = kind_a == 'narrow' and kind_b == 'narrow' and bool(set(out[first][1]) & set(out[second][1]))
             if same:
-                parent[root(a)] = root(b)
+                parent[root(first)] = root(second)
     merged = {}
-    for gid in ids:
-        theme = merged.setdefault(root(gid), ({}, []))
-        theme[0][gid] = out[gid][:2]
-        theme[1].extend(k for k in out[gid][2] if k not in theme[1])
+    for group in ids:
+        theme = merged.setdefault(root(group), ({}, []))
+        theme[0][group] = out[group][:2]
+        theme[1].extend(k for k in out[group][2] if k not in theme[1])
     _groups = {key: (parts, members) for key, (parts, members) in merged.items()}
     return _groups
 
@@ -907,7 +934,7 @@ def compute_theme_card_lists():
     for key in ARTIFACTS:
         test = archetype_relics.member_test(key, empty)
         if test is not None and test is not True:
-            ids = sorted(c['id'] for c in g.CARDS if test(c))
+            ids = sorted(card['id'] for card in g.CARDS if test(card))
             if ids:
                 out[key] = ids
     return out
@@ -937,23 +964,23 @@ def theme_card_lists():
             x = parent[x]
         return x
 
-    for i, a in enumerate(keys):
-        for b in keys[i + 1 :]:
-            if len(base[a] & base[b]) * 2 >= min(len(base[a]), len(base[b])):
-                parent[root(a)] = root(b)
-    fams = {}
+    for i, first in enumerate(keys):
+        for second in keys[i + 1 :]:
+            if len(base[first] & base[second]) * 2 >= min(len(base[first]), len(base[second])):
+                parent[root(first)] = root(second)
+    families = {}
     for k in keys:
-        fams.setdefault(root(k), []).append(k)
-    _families = {k: tuple(f) for f in fams.values() for k in f}
-    stacked = {k: frozenset().union(*(base[m] for m in _families[k])) for k in keys}
+        families.setdefault(root(k), []).append(k)
+    _families = {k: tuple(members) for members in families.values() for k in members}
+    stacked = {k: frozenset().union(*(base[member] for member in _families[k])) for k in keys}
     # Mods (mod_weights.py) may edit an archetype list ("relic:<key>", any relic of the archetype) or give a relic "set"
     # themes. An edited list goes to the whole archetype.
     if _mods:
         edited = _mod_weights.theme_lists(stacked)
-        for fam in set(_families.values()):
-            changed = [k for k in fam if edited.get(k) != stacked.get(k)]
+        for family in set(_families.values()):
+            changed = [k for k in family if edited.get(k) != stacked.get(k)]
             if changed:
-                for k in fam:
+                for k in family:
                     if edited.get(changed[0]):
                         edited[k] = edited[changed[0]]
                     else:
@@ -997,39 +1024,41 @@ def theme_chances(run):
         minimum = max(1, int(approved_relics.minimum(run)))
     except Exception:
         minimum = NARROW_BASE_DECK * 2
-    monsters = sum(n for cid, n in pool.items() if g.BY_ID[cid]['data']['type'] & 1)
-    cards = [(g.BY_ID[cid], n) for cid, n in pool.items()]
+    monsters = sum(copies for cid, copies in pool.items() if g.BY_ID[cid]['data']['type'] & TYPE_MONSTER)
+    cards = [(g.BY_ID[cid], copies) for cid, copies in pool.items()]
     owned = set(run.get('artifacts', [])) | set(run.get('cursed_artifacts', []))
     out = {}
 
     def strength(kind, spec):
         if kind == 'set':
-            count = sum(n for c, n in cards if c['id'] in spec)
-            mons = sum(n for c, n in cards if c['id'] in spec and c['data']['type'] & 1)
-            return max(mons / (monsters * 0.5) if monsters else 0, count / (minimum / 4))
+            count = sum(copies for card, copies in cards if card['id'] in spec)
+            monster_count = sum(
+                copies for card, copies in cards if card['id'] in spec and card['data']['type'] & TYPE_MONSTER
+            )
+            return max(monster_count / (monsters * 0.5) if monsters else 0, count / (minimum / 4))
         else:
             wanted = set(spec)
-            mon = all(w.startswith(MONSTER_TAGS) for w in wanted)
-            count = sum(n for c, n in cards if card_tags(c) & wanted)
+            monsters_only = all(tag.startswith(MONSTER_TAGS) for tag in wanted)
+            count = sum(copies for card, copies in cards if card_tags(card) & wanted)
             if kind == 'narrow':
                 return count / (minimum / 4)
             share = (
                 count
-                / max(1, monsters if mon else total)
-                * THEME_DAMPEN.get('+'.join(sorted(wanted)), min(THEME_DAMPEN.get(w, 1) for w in wanted))
+                / max(1, monsters if monsters_only else total)
+                * THEME_DAMPEN.get('+'.join(sorted(wanted)), min(THEME_DAMPEN.get(tag, 1) for tag in wanted))
             )
             # Broad themes (Attributes, Types, Levels, walls, GY) top out at 25% for a Deck made only of them.
             return share
 
-    for gid, (parts, members) in theme_groups().items():
+    for theme, (parts, members) in theme_groups().items():
         members = [k for k in members if k not in owned]
         if not members:
             continue
         # A theme is as strong as its best-fitting part (the strongest group applies, never several at once).
-        x = max(strength(kind, spec) for kind, spec in parts.values())
-        p = theme_chance(x)
-        if p > 0:
-            out[gid] = (p, members, x, min(THEME_RANK[kind] for kind, _ in parts.values()))
+        theme_strength = max(strength(kind, spec) for kind, spec in parts.values())
+        chance = theme_chance(theme_strength)
+        if chance > 0:
+            out[theme] = (chance, members, theme_strength, min(THEME_RANK[kind] for kind, _ in parts.values()))
     return out
 
 
