@@ -4,7 +4,11 @@
 // which drops comments and whitespace and prints quotes and parentheses its own way. A pure formatting change gives
 // byte-identical output. Python files go to same_program.py, which compares their syntax trees.
 //
-// Usage: node tools/style/same_program.mjs [--base <git ref>] <file> [<file> ...]
+// --renames is for the hand clean-up (section 8, step 3): local and private names are replaced by neutral ones and
+// constants set to a plain literal are written into their reads before minifying (canonical_js.mjs; for Python,
+// same_program.py --renames), so renaming a local or naming a magic number compares equal. Public names still count.
+//
+// Usage: node tools/style/same_program.mjs [--base <git ref>] [--renames] <file> [<file> ...]
 // Exit code 1 if any file differs or fails to parse.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,15 +16,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transformSync } from 'esbuild';
+import { canonicalJs } from './canonical_js.mjs';
 
 const STYLE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(STYLE_DIR, '..', '..');
 
 function parseArguments(argv) {
-  const options = { base: 'HEAD', files: [], ignoreDocstrings: false };
+  const options = { base: 'HEAD', files: [], ignoreDocstrings: false, renames: false };
   for (let index = 0; index < argv.length; index++) {
     if (argv[index] === '--base') options.base = argv[++index];
     else if (argv[index] === '--ignore-docstrings') options.ignoreDocstrings = true;
+    else if (argv[index] === '--renames') options.renames = true;
     else if (argv[index] === '--files-from') options.files.push(...readList(argv[++index]));
     else options.files.push(argv[index]);
   }
@@ -81,13 +87,14 @@ function firstDifference(before, after) {
   return `\n    before: ${before.slice(start, index + 80)}\n    after:  ${after.slice(start, index + 80)}`;
 }
 
-function checkScriptOrStyle(base, file) {
-  const before = minify(readAtRef(base, file), file);
-  const after = minify(fs.readFileSync(file, 'utf8'), file);
+function checkScriptOrStyle(base, file, renames) {
+  const prepare = source => (renames && !file.endsWith('.css') ? canonicalJs(source) : source);
+  const before = minify(prepare(readAtRef(base, file)), file);
+  const after = minify(prepare(fs.readFileSync(file, 'utf8')), file);
   return before === after ? null : `program changed${firstDifference(before, after)}`;
 }
 
-function checkPython(base, files, ignoreDocstrings) {
+function checkPython(base, files, ignoreDocstrings, renames) {
   if (!files.length) return 0;
   const python = path.join(STYLE_DIR, '.venv', 'Scripts', 'python.exe');
   const listFile = path.join(os.tmpdir(), `same-program-${process.pid}.txt`);
@@ -100,7 +107,8 @@ function checkPython(base, files, ignoreDocstrings) {
       base,
       '--files-from',
       listFile,
-      ...(ignoreDocstrings ? ['--ignore-docstrings'] : [])
+      ...(ignoreDocstrings ? ['--ignore-docstrings'] : []),
+      ...(renames ? ['--renames'] : [])
     ],
     {
       cwd: REPO_ROOT,
@@ -110,13 +118,13 @@ function checkPython(base, files, ignoreDocstrings) {
   return result.status ?? 1;
 }
 
-const { base, files, ignoreDocstrings } = parseArguments(process.argv.slice(2));
+const { base, files, ignoreDocstrings, renames } = parseArguments(process.argv.slice(2));
 const pythonFiles = files.filter(file => file.endsWith('.py'));
 let failures = 0;
 for (const file of files.filter(name => !name.endsWith('.py'))) {
   let problem;
   try {
-    problem = checkScriptOrStyle(base, file);
+    problem = checkScriptOrStyle(base, file, renames);
   } catch (error) {
     problem = `could not check: ${error.message.split('\n')[0]}`;
   }
@@ -125,7 +133,7 @@ for (const file of files.filter(name => !name.endsWith('.py'))) {
     console.log(`DIFFERENT ${repoPath(file)}: ${problem}`);
   }
 }
-const pythonStatus = checkPython(base, pythonFiles, ignoreDocstrings);
+const pythonStatus = checkPython(base, pythonFiles, ignoreDocstrings, renames);
 const checked = files.length - pythonFiles.length;
 console.log(`${checked - failures}/${checked} JS/CSS files are the same program`);
 process.exit(failures || pythonStatus ? 1 : 0);

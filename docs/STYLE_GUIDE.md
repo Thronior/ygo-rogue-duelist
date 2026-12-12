@@ -114,6 +114,8 @@ From Clean Code, applied where it helps and never at the cost of section 1:
 3. **Clean-up by hand**, file by file: clearer local names, named constants, split long functions, remove dead
    code, tidy comments. Public names stay (section 1). Each commit runs the full test suite, the mod loader tests
    (`android/test_mod_*.mjs`, `tools/tests/mod_*_check.py`), the save-import tests and the Worker tests.
+   Renamed locals and named constants are proven with `same_program.mjs --renames` (tools/style/README.md); a split
+   function or removed code is proven by the tests alone, so those go in their own commits.
 4. **Large files are split** by area into new modules (`mobile.js`, `smart_policy.js`, `duel.js`, `idle-bets.js`,
    `mobile.css`, `randomizer.py`); the original file keeps its path and re-exports what moved.
 5. `main` is merged into the branch regularly. The branch is merged into `main` only when the user says so, after
