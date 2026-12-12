@@ -57,6 +57,20 @@ export function cardArchetypes(card){
  return kept.map(x=>({...x,name:archetypeName(x.code)||`0x${x.code.toString(16)}`,dropped:kept.indexOf(x)>=4}));
 }
 export const cardSetcodes=card=>cardArchetypes(card).filter(x=>!x.dropped).map(x=>x.code);
+// Archetypes a card's name has in other capitals ("Elemental Hero Blaze" for "Elemental HERO"): the game, like EDOPro,
+// counts only the exact name, so those cards are not in it (itch.io, Dec 11: an imported "Elemental HERO Ocean" could
+// not pick the player's HERO monsters in the GY). Longest first, only names its exact archetypes do not cover.
+export function nearArchetypes(card){
+ if(card.archetypes_by_name===false||!card.name)return [];
+ const lower=String(card.name).toLowerCase(),exact=cardArchetypes(card).map(x=>x.name.toLowerCase());
+ const out=[];
+ for(const [,name] of [...tables().byName,...ownArchetypes()].sort((a,b)=>b[1].length-a[1].length)){
+  const l=name.toLowerCase();
+  if(!nameHas(lower,l)||nameHas(card.name,name)||exact.some(x=>x.includes(l))||out.some(x=>x.toLowerCase().includes(l)))continue;
+  out.push(name);
+ }
+ return out;
+}
 // An archetype written in a block's setting: a set code, or a name (EDOPro's or the mod's own).
 export function readArchetype(text){
  const t=String(text??'').trim();if(!t)return undefined;
