@@ -21,6 +21,7 @@ const modes={
  modes:[
   {id:'gauntlet',name:'Gauntlet',description:'Level 2, 6,000 LP, no unlocks.',challenge_level:2,lp:6000,coins:100,relics:['urn'],cards:['Fissure'],
    heal:500,coin_bonus:10,curses:[0,1,2],skip_shadow:true,unlocks:false,endless:false,
+   match:{games_to_win:2,max_games:3,side_deck:15,shop_between_games:false},
    rules:[{when:'duel_start',do:{enemy_lp:{add:500}}},{when:'run_start',do:{coins:5}}],
    blocks:[{when:{k:'always'},do:[{k:'shop_discount',n:10}]}],
    opponent_blocks:[{when:{k:'duel_start'},do:[{k:'gain_lp',n:700}]}],
@@ -79,6 +80,9 @@ assert.deepEqual(out.tag.modes,['gauntlet','gauntlet']);assert.deepEqual(out.tag
 // Interface data and helpers.
 const content={modModes:out.ui};
 assert.equal(out.ui.endless.final_loop,5);assert.equal(out.ui.modes.length,1);
+const match={games_to_win:2,max_games:3,side_deck:15,reset_lp_between_games:true,shop_between_games:false};
+assert.deepEqual(out.ui.modes[0].match,match,'normalized match metadata reaches the client');
+assert.deepEqual(out.match,{mod:match,normal:null,easy:null},'only the mode opting in has match settings');
 assert.match(modeRowsMarkup(content),/data-mode="gauntlet"[^>]*>Gauntlet<\/button>.*Challenge Level 2 · no unlocks/);
 assert.match(easyRowMarkup(content),/>Easy mode<\/button>/);
 assert.equal(easyRowMarkup({modModes:{...out.ui,easy:{...out.ui.easy,hidden:true}}}),'');

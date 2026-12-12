@@ -34,6 +34,7 @@ out['easy_coins'] = dict(line=tally.get(easy_mode.BONUS_LINE), plain=plain_total
 
 # A new mode: Gauntlet.
 run = g.new_run(0, random.Random(5), 0, 0, mode='gauntlet')
+out['match'] = dict(mod=mod_modes.match(run), normal=mod_modes.match(plain), easy=mod_modes.match(easy))
 out['gauntlet'] = dict(mode=run.get('mode'), level=run['challenge_level'], lp=run['lp'], gold=run['gold'], urn='urn' in run['artifacts'],
                        fissure=g.BY_NAME['Fissure']['id'] in run['pool'], no_progress=mod_modes.no_progress(run),
                        skip=mod_modes.skip_shadow(run), heal=mod_modes.after_duel_heal(run, False), boss_heal=mod_modes.after_duel_heal(run, True),

@@ -955,6 +955,12 @@ Every key is optional; a missing one keeps the game's value.
     curses on top of a count above 0.
   - `order`: up to 9 opponents (ids or keys), one per duel; `null` keeps the normal choice for that duel.
   - `duels`: run.json's `duels` format.
+  - `match`: optional match metadata for a mode. It is normalized to
+    `games_to_win` (default 2), `max_games` (default 3), `side_deck` (0-15 cards),
+    `reset_lp_between_games` (default true) and `shop_between_games` (default true).
+    The current campaign remains single-duel unless a match-capable frontend/backend
+    consumes this object; keeping the schema in the core lets that implementation
+    arrive independently and keeps Mods from inventing incompatible fields.
   - `rules`: run.json rules that apply only in this mode (they get `"if": {"mode": "<id>"}` by themselves). Their
     `lua` and `python` files come from `modes/` or `rules/` of a trusted mod.
   - `blocks` / `opponent_blocks`: the Challenge Level block format (`opponent_blocks` take duel blocks only).
