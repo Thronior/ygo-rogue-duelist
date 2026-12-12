@@ -2711,10 +2711,10 @@ async function playBoardCue(cue,{field,playerAction,quick,owner,motion}){
   // A card dropped on the field by hand-drag.js lands where it was dropped: no flight from the hand (user, 2026-11-23).
   const landed=cue.kind==='move'?handDrag.landing(cue):null,source=landed?.el||cueAnchor(cue.from),target=cueAnchor(cue.to),duration=cue.kind==='draw'?35:quick?100:260;let hold=0;
   if(landed?.same){showMovedCard(cue);landed.done()}
-  // The move caption stays where it was readable (CPU moves) and fades instead of popping;
-  // shorter windows only ever flashed it.
+  // Only a destruction or Tribute gets a caption, where it was readable (CPU moves), fading instead of popping. A plain
+  // move or draw has none: the flight shows it (user, Dec 12: no "Card moved to hand" / "Draw card").
   const shown=Math.max(pace,duration*(globalThis.presentationScale||1));
-  if(shown>=200){const destinations={[L.HAND]:'hand',[L.DECK]:'Deck',[L.GRAVE]:'Graveyard',[L.REMOVED]:'banished cards',[L.EXTRA]:'Extra Deck',[L.MZONE]:'monster zone',[L.SZONE]:'Spell/Trap zone'};caption=document.createElement('div');caption.className='duel-cue';caption.textContent=cue.kind==='draw'?'Draw card':removal==='destroy'?'Destroyed':removal==='tribute'?'Tributed':`Card moved to ${destinations[cue.to?.location]||'another zone'}`;field.append(caption);fadeOutWithin(caption,shown,80)}
+  if(shown>=200&&(removal==='destroy'||removal==='tribute')){caption=document.createElement('div');caption.className='duel-cue';caption.textContent=removal==='destroy'?'Destroyed':'Tributed';field.append(caption);fadeOutWithin(caption,shown,80)}
   if(removal&&source){const fx=playRemovalFeedback(removal,source,motion);trackMotion(owner,fx.animations);if(fx.hide){cueAnimations.push(fx.hide);hold=removal==='destroy'?.32:.22}}
   if(source&&target&&!landed?.same){
    // A card that lands face-down flies face-down; one landing in Defense Position flies sideways.
