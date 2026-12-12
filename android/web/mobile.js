@@ -3677,6 +3677,14 @@ function renderCharacters() {
         .join('')
     : `<img src="assets/card-back.jpg" style="--n:1" alt="${duelist.copycat ? 'Borrowed deck' : duelist.engine_deck ? 'Victory deck choices' : 'Random boosters'}"><span>${duelist.copycat ? 'Borrowed deck' : duelist.engine_deck ? 'Victory deck choices' : '4 random packs'}</span>`;
 
+  // A mod's more starting relics (mod_hooks._starting_relics): named under the starting relic.
+  const moreRelics = (duelist.more_starting_relics || []).map(key =>
+    key === 'random'
+      ? 'a random relic'
+      : String(key).startsWith('random_')
+        ? 'a random archetype relic'
+        : content.artifacts[key]?.[0] || key
+  );
   const markup = `<div class="char-layout"><div class="roster${content.playable.length > 36 ? ' roster-many' : ''}" style="--roster-rows:${Math.min(6, Math.ceil(content.playable.length / 6))}">${content.playable
     .map(i => {
       const x = content.characters[i];
@@ -3697,14 +3705,6 @@ function renderCharacters() {
           )}</div></div><div class="starting-relic"><div class="starting-relic-art">${info ? relicArtwork(relicImage(info.art)) : relic === 'none' ? '' : '<img class="random-relic" src="assets/card-back.jpg" alt="Random relic">'}</div><div><h3>${esc(relicName)}</h3><p>${esc(relicText)}</p>${moreRelics.length ? `<p>Also starts with ${esc(moreRelics.join(', '))}.</p>` : ''}</div></div>`
   }${duelist.copycat ? '<p class="duelist-special">Opponent deck + one Copycat. Relics only.</p>' : ''}</aside>${locked && row?.description ? btn(esc(row.description), 'new', 'disabled', 'start-run start-run-unlock') : btn(locked ? 'LOCKED' : 'START RUN', 'new', locked ? 'disabled' : '', 'start-run')}</div></div>`;
   // Picking another duelist swaps only the details panel; rebuilding the roster reloaded every portrait and flickered the screen (2026-11-05).
-  // A mod's more starting relics (mod_hooks._starting_relics): named under the starting relic.
-  const moreRelics = (duelist.more_starting_relics || []).map(key =>
-    key === 'random'
-      ? 'a random relic'
-      : String(key).startsWith('random_')
-        ? 'a random archetype relic'
-        : content.artifacts[key]?.[0] || key
-  );
   const layout = screen === 'characters' && app.querySelector('.character-select-page .char-layout'),
     panel = layout?.querySelector(':scope>.duelist-selection');
   if (panel && layout.querySelector('.roster')) {
