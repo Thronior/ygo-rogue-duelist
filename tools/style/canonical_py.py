@@ -8,8 +8,8 @@ the order they first appear in. These keep their names, so renaming one still sh
 - names declared global, attributes, and every name the file does not bind.
 A function that calls locals(), vars(), eval() or exec() keeps all its names, because they can be looked up by text.
 
-A module-level UPPER_CASE name set once to a plain number, string, boolean or None is written into each place that
-reads it and its assignment dropped, so naming a magic number compares equal. Only for names the version before the
+A module-level UPPER_CASE name set once to a plain number, string, boolean or None, or to arithmetic on plain numbers
+only (CHUNK_BYTES = 8 * 1024 * 1024), is written into each place that reads it and its assignment dropped, so naming a magic number compares equal. Only for names the version before the
 clean-up did not have (an existing module name may be imported by a mod and must stay), and only when the
 assignment comes before every read in the source.
 """
@@ -38,6 +38,34 @@ def module_names(tree: ast.Module) -> set[str]:
             elif isinstance(node, ast.alias):
                 names.add(node.asname or node.name.split(".")[0])
     return names
+
+
+# Operators a constant made of number arithmetic may use.
+NUMBER_OPERATORS = (
+    ast.Add,
+    ast.Sub,
+    ast.Mult,
+    ast.Div,
+    ast.FloorDiv,
+    ast.Mod,
+    ast.Pow,
+    ast.LShift,
+    ast.RShift,
+    ast.BitOr,
+    ast.BitAnd,
+    ast.BitXor,
+)
+
+
+def number_arithmetic(node) -> bool:
+    """Whether a node is a number (not a bool), or minus or arithmetic applied only to numbers."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (int, float)) and not isinstance(node.value, bool)
+    if isinstance(node, ast.UnaryOp):
+        return isinstance(node.op, ast.USub) and number_arithmetic(node.operand)
+    if isinstance(node, ast.BinOp):
+        return isinstance(node.op, NUMBER_OPERATORS) and number_arithmetic(node.left) and number_arithmetic(node.right)
+    return False
 
 
 class Scope:
@@ -247,6 +275,7 @@ class Canonicalizer:
         self.rename(node, inner)
 
     def inline_new_constants(self, old_names: set[str]):
+        """Writes each new module constant into its reads and drops its assignment (see the module docstring)."""
         reads: dict[str, list] = {}
         stores: dict[str, int] = {}
         for node in ast.walk(self.tree):
@@ -274,12 +303,8 @@ class Canonicalizer:
                 else None
             )
             literal = value if isinstance(value, ast.Constant) and not isinstance(value.value, bytes) else None
-            if (
-                isinstance(value, ast.UnaryOp)
-                and isinstance(value.op, ast.USub)
-                and isinstance(value.operand, ast.Constant)
-            ):
-                literal = value if isinstance(value.operand.value, (int, float)) else None
+            if isinstance(value, (ast.UnaryOp, ast.BinOp)) and number_arithmetic(value):
+                literal = value
             usable = (
                 name
                 and literal is not None

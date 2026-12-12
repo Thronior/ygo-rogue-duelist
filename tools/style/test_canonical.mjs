@@ -72,6 +72,24 @@ const cases = [
     'const helper = x => x + 1;\nexport const f = y => helper(y) & 64;',
     'const EXTRA_DECK = 32;\nconst addOne = x => x + 1;\nexport const f = y => addOne(y) & EXTRA_DECK;'
   ],
+  [
+    'arithmetic constant',
+    'SAME',
+    'export const f = size => size > 8 * 1024 * 1024;',
+    'const MAX_BYTES = 8 * 1024 * 1024;\nexport const f = size => size > MAX_BYTES;'
+  ],
+  [
+    'arithmetic constant changes grouping',
+    'DIFF',
+    'export const f = count => count * 60 * 1000;',
+    'const MINUTE = 60 * 1000;\nexport const f = count => count * 2 * MINUTE;'
+  ],
+  [
+    'constant reading another name',
+    'DIFF',
+    'export const f = (n, k) => n * k;',
+    'const scale = 2;\nexport const f = (n, k) => n * (k * scale);'
+  ],
   ['export rename', 'DIFF', 'export function helper(a){return a+1}', 'export function addOne(a){return a+1}'],
   ['export specifier rename', 'DIFF', 'function a(){}export {a}', 'function b(){}export {b}'],
   ['export specifier keep name', 'SAME', 'function a(){}export {a}', 'function b(){}export {b as a}'],

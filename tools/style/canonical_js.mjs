@@ -7,8 +7,10 @@
 // names, so renaming one still shows up as a change: exported names, a classic script's top-level names (globals that
 // other scripts and mods use), property names, labels and every name the file does not declare.
 //
-// A `const` set to a plain number, string, boolean or null (`const BOSS_EVERY_N_DUELS = 5`) is written into each place
-// that reads it and its declaration dropped, so naming a magic number compares equal too. Only when the declaration
+// A `const` set to a plain number, string, boolean or null (`const BOSS_EVERY_N_DUELS = 5`), or to arithmetic on plain
+// numbers only (`const CHUNK_BYTES = 8 * 1024 * 1024`, inlined in brackets, which esbuild drops again where they change
+// nothing), is written into each place that reads it and its declaration dropped, so naming a magic number compares
+// equal too. Only when the declaration
 // comes before every read in the source, so the inlined copy cannot hide a read before the constant exists.
 //
 // A file that uses `with` or calls `eval` directly is refused: names there can be looked up by text at runtime.
@@ -16,6 +18,8 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
+// Operators a constant made of number arithmetic may use (no `+` on strings: only number literals are allowed).
+const NUMBER_OPERATORS = new Set(['+', '-', '*', '/', '%', '**', '<<', '>>', '>>>', '|', '&', '^']);
 const acornPlugin = await import(pathToFileURL(require.resolve('prettier/plugins/acorn')).href);
 const parser = (acornPlugin.parsers || acornPlugin.default.parsers).acorn;
 
@@ -146,9 +150,16 @@ export function canonicalJs(source) {
   // The source text a literal is inlined as, or undefined for anything else.
   function plainLiteral(node) {
     if (node.type === 'Literal' && !node.regex && node.bigint === undefined) return source.slice(node.start, node.end);
-    if (node.type === 'UnaryExpression' && node.operator === '-' && node.argument.type === 'Literal')
-      return typeof node.argument.value === 'number' ? `(${source.slice(node.start, node.end)})` : undefined;
-    return undefined;
+    return numberArithmetic(node) ? `(${source.slice(node.start, node.end)})` : undefined;
+  }
+
+  // Whether a node is a number literal, or minus, arithmetic or bit operators applied only to number literals.
+  function numberArithmetic(node) {
+    if (node.type === 'Literal') return typeof node.value === 'number';
+    if (node.type === 'UnaryExpression') return node.operator === '-' && numberArithmetic(node.argument);
+    if (node.type === 'BinaryExpression')
+      return NUMBER_OPERATORS.has(node.operator) && numberArithmetic(node.left) && numberArithmetic(node.right);
+    return false;
   }
 
   function resolve(scope, name) {

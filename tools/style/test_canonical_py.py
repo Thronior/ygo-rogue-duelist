@@ -29,6 +29,18 @@ cases = [
         'EXTRA = 64\ndef f(a):\n    return a & EXTRA',
         'EXTRA_DECK = 64\ndef f(a):\n    return a & EXTRA_DECK',
     ),
+    (
+        'arithmetic constant',
+        'SAME',
+        'def f(size):\n    return size > 8 * 1024 * 1024',
+        'MAX_BYTES = 8 * 1024 * 1024\n\ndef f(size):\n    return size > MAX_BYTES',
+    ),
+    (
+        'arithmetic constant changes grouping',
+        'DIFF',
+        'def f(count):\n    return count * 60 * 1000',
+        'MINUTE = 60 * 1000\n\ndef f(count):\n    return count * MINUTE',
+    ),
     ('constant used before', 'DIFF', 'V = 5 * 2', 'V = N * 2\nN = 5'),
     (
         'closure rename',
