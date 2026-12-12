@@ -2,6 +2,7 @@
 // nothing changed, the standalone opt-in question asked once, restore by code, and volume/mute reaching every sound.
 // Inside the main game the minigame's save rides along in the game's cloud save (device-backup.js EXTRAS).
 import assert from 'node:assert/strict';
+import { hasCode } from './source-text.mjs';
 const rows = new Map();
 globalThis.localStorage = {
   getItem: k => rows.get(k) ?? null,
@@ -283,7 +284,8 @@ assert.equal(cloudA.setEnabled(true), code, 'turning it on again keeps the code'
   const src = await import('node:fs').then(fs =>
     fs.readFileSync(new URL('./web/device-backup.js', import.meta.url), 'utf8')
   );
-  if (src.includes("DUEL_BETS_SAVE='ygo-duel-bets-v1'")) {
+  // hasCode: matches however the line is laid out (a plain includes() missed the formatted source and skipped this).
+  if (hasCode(src, "DUEL_BETS_SAVE='ygo-duel-bets-v1'")) {
     const value = x => ({
       format: 'ygo-device-recovery-v1',
       backup: { schema: 1, files: { 'profile.json': '{}' }, extras: x }

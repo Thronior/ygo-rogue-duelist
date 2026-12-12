@@ -16,36 +16,42 @@ const jobs = new Map(),
 let frame = 0,
   shopKey,
   shopValue;
+// Count-up timings in milliseconds: the least time between two paints of a number, and how long the shop's coins, the
+// LP and an ATK/DEF number take to count.
+const PAINT_INTERVAL = 32;
+const SHOP_COUNT_DURATION = 560;
+const LP_COUNT_DURATION = 620;
+const STAT_COUNT_DURATION = 130;
 // Players who ask for less motion get the final number at once.
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // One animation frame for all jobs: eased (cubic) count at most every 32 ms, with a counter tick sound per whole step.
 function tick(now) {
   frame = 0;
-  for (const [el, j] of jobs) {
-    if (!el.isConnected) {
-      jobs.delete(el);
+  for (const [element, job] of jobs) {
+    if (!element.isConnected) {
+      jobs.delete(element);
       continue;
     }
-    if (now - (j.lastPaint || 0) < 32 && now < j.start + j.duration) continue;
-    j.lastPaint = now;
-    const t = Math.min(1, (now - j.start) / j.duration),
-      v = j.from + (j.to - j.from) * (1 - (1 - t) ** 3);
-    if (j.sound && Math.round(v) !== Math.round(j.state.value)) counterTick(j.sound);
-    j.state.value = v;
-    j.paint(v);
-    if (t === 1) jobs.delete(el);
+    if (now - (job.lastPaint || 0) < PAINT_INTERVAL && now < job.start + job.duration) continue;
+    job.lastPaint = now;
+    const progress = Math.min(1, (now - job.start) / job.duration),
+      value = job.from + (job.to - job.from) * (1 - (1 - progress) ** 3);
+    if (job.sound && Math.round(value) !== Math.round(job.state.value)) counterTick(job.sound);
+    job.state.value = value;
+    job.paint(value);
+    if (progress === 1) jobs.delete(element);
   }
   if (jobs.size) frame = requestAnimationFrame(tick);
   else stopCounterAudio();
 }
 // Counts `state.value` to `target` in `duration` ms, calling paint(value) each frame. Jumps straight there when the
 // page is hidden, motion is reduced or nothing changes. A repeat call for the same target keeps the running timing.
-function count(el, state, target, paint, duration = 440, sound) {
-  if (!el) return;
+function count(element, state, target, paint, duration = 440, sound) {
+  if (!element) return;
   let previous;
-  for (const [node, j] of jobs)
-    if (j.state === state) {
-      previous = j;
+  for (const [node, job] of jobs)
+    if (job.state === state) {
+      previous = job;
       jobs.delete(node);
     }
   const from = state.value;
@@ -58,7 +64,7 @@ function count(el, state, target, paint, duration = 440, sound) {
   if (previous?.to === target) duration = Math.max(1, previous.start + previous.duration - now);
   paint(from);
   jobs.set(
-    el,
+    element,
     previous?.to === target ? { ...previous, paint } : { state, from, to: target, paint, start: now, duration, sound }
   );
   if (!frame) frame = requestAnimationFrame(tick);
@@ -73,52 +79,56 @@ export function polishShop(root, key, gold) {
     root.querySelector('.shop-balance strong'),
     shopValue,
     gold,
-    v => {
-      const el = root.querySelector('.shop-balance strong');
-      if (el) el.textContent = coinLabel(Math.round(v));
+    value => {
+      const balance = root.querySelector('.shop-balance strong');
+      if (balance) balance.textContent = coinLabel(Math.round(value));
     },
-    560,
+    SHOP_COUNT_DURATION,
     'coins'
   );
 }
 // The LP bar is full at 8,000 LP; the extra bar shows LP above that (full at 16,000).
 const LP_BAR = 8000;
-// Called on each duel render. `owner` holds presentationDuel (which duel this is), `s` is the duel state (s.lp = both
-// players' LP) and lookup(code) gives card data. Counts the LP and stat numbers, animates the LP bars and marks
-// boosted or reduced ATK/DEF (stat-up / stat-down classes).
-export function polishDuel(root, owner, s, lookup) {
-  let d = duels.get(owner);
-  const fresh = !d || d.duel !== owner.presentationDuel;
-  if (!d || d.duel !== owner.presentationDuel) {
-    if (d)
-      for (const [el, j] of jobs)
-        if (d.lp.includes(j.state) || [...d.stats.values()].includes(j.state)) jobs.delete(el);
-    d = {
+// Easing of the LP bars as they slide to a new length.
+const LP_BAR_EASING = 'cubic-bezier(.22,.61,.36,1)';
+// Milliseconds a player's portrait flashes when their LP changes.
+const PORTRAIT_FLASH = 480;
+// Called on each duel render. `owner` holds presentationDuel (which duel this is), `duelState` is the duel state
+// (duelState.lp = both players' LP) and lookup(code) gives card data. Counts the LP and stat numbers, animates the LP
+// bars and marks boosted or reduced ATK/DEF (stat-up / stat-down classes).
+export function polishDuel(root, owner, duelState, lookup) {
+  let shown = duels.get(owner);
+  const fresh = !shown || shown.duel !== owner.presentationDuel;
+  if (!shown || shown.duel !== owner.presentationDuel) {
+    if (shown)
+      for (const [element, job] of jobs)
+        if (shown.lp.includes(job.state) || [...shown.stats.values()].includes(job.state)) jobs.delete(element);
+    shown = {
       duel: owner.presentationDuel,
-      lp: s.lp.map(value => ({ value, target: value, max: Math.max(1, value) })),
+      lp: duelState.lp.map(value => ({ value, target: value, max: Math.max(1, value) })),
       stats: new Map()
     };
-    duels.set(owner, d);
+    duels.set(owner, shown);
   }
-  root.querySelectorAll('.life').forEach((el, i) => {
-    const state = d.lp[i],
-      target = s.lp[i],
+  root.querySelectorAll('.life').forEach((life, i) => {
+    const state = shown.lp[i],
+      target = duelState.lp[i],
       changed = state.target !== target,
       healed = target > state.value;
     state.max = Math.max(state.max, target);
     state.target = target;
-    const number = el.querySelector('strong');
-    let meter = el.querySelector('.life-meter');
+    const number = life.querySelector('strong');
+    let meter = life.querySelector('.life-meter');
     if (!meter) {
       meter = document.createElement('span');
       meter.className = 'life-meter';
       meter.setAttribute('aria-hidden', 'true');
-      el.prepend(meter);
-      el.classList.add('has-life-meter');
+      life.prepend(meter);
+      life.classList.add('has-life-meter');
     }
     // The bar always reads LP out of 8,000; LP above 8,000 fills a second bar of another colour over it (Ace39, Discord
     // 2026-11-28). Over 16,000 the over bar stays full.
-    let over = el.querySelector('.life-meter-over');
+    let over = life.querySelector('.life-meter-over');
     if (!over) {
       over = document.createElement('span');
       over.className = 'life-meter-over';
@@ -126,73 +136,73 @@ export function polishDuel(root, owner, s, lookup) {
       meter.after(over);
     }
     // bar: how full the 8,000 LP bar is (0..1); extra: how full the second bar for LP over 8,000 is.
-    const bar = v => Math.max(0, Math.min(1, v / LP_BAR)),
-      extra = v => Math.max(0, Math.min(1, (v - LP_BAR) / LP_BAR));
+    const bar = value => Math.max(0, Math.min(1, value / LP_BAR)),
+      extra = value => Math.max(0, Math.min(1, (value - LP_BAR) / LP_BAR));
     const from = bar(state.value),
       to = bar(target),
       overFrom = extra(state.value),
       overTo = extra(target);
     count(
-      el,
+      life,
       state,
       target,
-      v => {
-        const text = lpText(Math.round(v));
+      value => {
+        const text = lpText(Math.round(value));
         if (number.textContent !== text) number.textContent = text;
       },
-      620,
+      LP_COUNT_DURATION,
       healed ? 'lp-heal' : 'lp-damage'
     );
     // Keep the bar on the compositor: no inherited CSS variable updates per frame.
     if (fresh || changed || !meter.dataset.target) {
-      meter.getAnimations().forEach(a => a.cancel());
+      meter.getAnimations().forEach(animation => animation.cancel());
       meter.style.transform = `scaleX(${to})`;
       meter.dataset.target = String(target);
-      over.getAnimations().forEach(a => a.cancel());
+      over.getAnimations().forEach(animation => animation.cancel());
       over.style.transform = `scaleX(${overTo})`;
-      const job = jobs.get(el),
+      const job = jobs.get(life),
         remaining = job ? Math.max(0, job.start + job.duration - performance.now()) : 0;
       if (!reduced() && from !== to && remaining)
         meter.animate([{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }], {
           duration: remaining,
-          easing: 'cubic-bezier(.22,.61,.36,1)'
+          easing: LP_BAR_EASING
         });
       if (!reduced() && overFrom !== overTo && remaining)
         over.animate([{ transform: `scaleX(${overFrom})` }, { transform: `scaleX(${overTo})` }], {
           duration: remaining,
-          easing: 'cubic-bezier(.22,.61,.36,1)'
+          easing: LP_BAR_EASING
         });
       // Damage leaves a pale ghost of the old length that drains a beat later.
-      if (!fresh && changed) lpGhost(el, from, to);
+      if (!fresh && changed) lpGhost(life, from, to);
     }
     if (changed && !reduced()) {
       const portrait = root.querySelector(i ? '.field-character:not(.own)' : '.field-character.own');
-      portrait?.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 480 });
+      portrait?.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: PORTRAIT_FLASH });
     }
   });
   // Each side of the field reddens as that player's LP drains, against the most LP they have had.
   lpDanger(
     root.querySelector('.duel-main'),
-    s.lp,
-    d.lp.map(x => x.max)
+    duelState.lp,
+    shown.lp.map(lp => lp.max)
   );
   const live = new Set();
-  root.querySelectorAll('.zone[data-code] .power [data-stat]').forEach(el => {
-    const zone = el.closest('.zone'),
+  root.querySelectorAll('.zone[data-code] .power [data-stat]').forEach(statElement => {
+    const zone = statElement.closest('.zone'),
       code = Number(zone.dataset.code),
-      stat = el.dataset.stat,
+      stat = statElement.dataset.stat,
       key = zone.dataset.zone + ':' + code + ':' + stat,
-      target = Number(el.dataset.value);
+      target = Number(statElement.dataset.value);
     // ATK/DEF printed on the card, to tell whether the shown value is boosted or lowered.
     const base = Number(lookup(code)?.[stat === 'attack' ? 'atk' : 'defense']),
       knownBase = Number.isFinite(base) && base >= 0;
-    el.classList.toggle('stat-up', knownBase && target > base);
-    el.classList.toggle('stat-down', knownBase && target < base);
+    statElement.classList.toggle('stat-up', knownBase && target > base);
+    statElement.classList.toggle('stat-down', knownBase && target < base);
     live.add(key);
-    let state = d.stats.get(key);
+    let state = shown.stats.get(key);
     if (!state) {
       state = { value: knownBase ? base : target, target };
-      d.stats.set(key, state);
+      shown.stats.set(key, state);
     }
     // A change to a monster already on the field pops over it, sized by the change.
     else if (stat === 'attack' && state.target !== target) statPop(zone, target - state.target);
@@ -201,18 +211,22 @@ export function polishDuel(root, owner, s, lookup) {
     // the card's stat line for a moment.
     if (target >= STAT_CAP || state.value >= STAT_CAP) state.value = target;
     count(
-      el,
+      statElement,
       state,
       target,
-      v => (el.textContent = statText(Math.round(v))),
-      130,
+      value => (statElement.textContent = statText(Math.round(value))),
+      STAT_COUNT_DURATION,
       target > state.value ? 'stat-boost' : 'stat-nerf'
     );
   });
-  for (const key of d.stats.keys()) if (!live.has(key)) d.stats.delete(key);
+  for (const key of shown.stats.keys()) if (!live.has(key)) shown.stats.delete(key);
 }
 // The defeat overlay promise while it plays, so a second call shares it.
 let defeatPresentation = null;
+// Milliseconds the DEFEAT overlay fades in (shorter when motion is reduced), then stays before it is removed.
+const DEFEAT_FADE = 1400;
+const DEFEAT_FADE_REDUCED = 300;
+const DEFEAT_HOLD = 150;
 // Plays the "DEFEAT" overlay when the CPU/opponent (winner 1) wins; nothing when the player wins. `settled` is a promise
 // to wait for first (other end-of-duel animations). The overlay uses the .duel-defeat-transition classes in mobile.css.
 export async function duelFinish(winner, reason = 0, settled = Promise.resolve()) {
@@ -231,12 +245,12 @@ export async function duelFinish(winner, reason = 0, settled = Promise.resolve()
   defeatPresentation = (async () => {
     try {
       const animation = overlay.animate([{ opacity: 0 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], {
-        duration: reduced() ? 300 : 1400,
+        duration: reduced() ? DEFEAT_FADE_REDUCED : DEFEAT_FADE,
         fill: 'forwards',
         easing: 'ease-out'
       });
       await animation.finished.catch(() => {});
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise(resolve => setTimeout(resolve, DEFEAT_HOLD));
     } finally {
       overlay.remove();
       defeatPresentation = null;
@@ -250,9 +264,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    for (const [el, j] of jobs) {
-      j.state.value = j.to;
-      if (el.isConnected) j.paint(j.to);
+    for (const [element, job] of jobs) {
+      job.state.value = job.to;
+      if (element.isConnected) job.paint(job.to);
     }
     jobs.clear();
     stopCounterAudio();

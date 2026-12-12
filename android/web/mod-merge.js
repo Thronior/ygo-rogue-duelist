@@ -9,7 +9,26 @@ import { ARCHETYPES } from './archetype-names.js';
 
 // utf8: bytes to text, without a leading BOM
 const decoder = new TextDecoder(),
-  utf8 = b => decoder.decode(b).replace(/^﻿/, '');
+  utf8 = bytes => decoder.decode(bytes).replace(/^﻿/, '');
+const TYPE_MONSTER = 1; // EDOPro type bit
+const TYPE_FUSION = 0x40; // EDOPro type bit
+const CARD_KIND_BITS = 7; // Monster 1 | Spell 2 | Trap 4
+// Randomized cards' IDs (random_cards.py): 191,000,000 up to, not including, 201,000,000. Real cards are below.
+const RANDOM_ID_FIRST = 191000000;
+const RANDOM_ID_END = 201000000;
+const SETCODE_BASE_MASK = 0xfff; // the low 12 bits: an archetype's base; the high bits mark a sub-archetype
+const MAX_SETCODE = 0xffff;
+const MAX_SETCODES = 4; // EDOPro keeps 4 set codes per card
+// New archetype names get a set code from NEW_ARCHETYPE_FIRST on, in a range of NEW_ARCHETYPE_SPAN (0xa00 to 0xfff),
+// picked by a 32-bit FNV-1a hash of the name.
+const NEW_ARCHETYPE_FIRST = 0xa00;
+const NEW_ARCHETYPE_SPAN = 0x600;
+const FNV_OFFSET_BASIS = 0x811c9dc5;
+const FNV_PRIME = 0x01000193;
+const MAX_DECK_COPIES = 3; // copies of one card in a deck; more makes the game refuse the whole deck
+const MIN_PACK_CARDS = 9; // different cards a pack needs (campaign_expansion.open_pack)
+const MIN_DECK_SIZE = 40;
+const MAX_STARTING_PACK_COPIES = 4;
 
 // ---- Cards ---------------------------------------------------------------------------------------------------------
 // EDOPro bits, so a mod can write "race": "Dragon" instead of "race": "8192".
@@ -96,80 +115,83 @@ export function typeBits(card) {
 const isWord = ch => !!ch && /[\p{L}\p{N}]/u.test(ch);
 // The name as whole words: "Red-Eyes" is in "Red-Eyes Black Dragon", "Harpie" in "Harpie's Brother", "Cat" not in
 // "Catapult Turtle" (tools/archetype_names.py name_has, the same rule).
-export function nameHas(cardName, arch) {
+export function nameHas(cardName, archetype) {
   const name = String(cardName || '');
-  if (!arch) return false;
-  for (let i = name.indexOf(arch); i >= 0; i = name.indexOf(arch, i + 1))
+  if (!archetype) return false;
+  for (let at = name.indexOf(archetype); at >= 0; at = name.indexOf(archetype, at + 1))
     if (
-      (!isWord(name[i - 1]) || !isWord(arch[0])) &&
-      (!isWord(name[i + arch.length]) || !isWord(arch[arch.length - 1]))
+      (!isWord(name[at - 1]) || !isWord(archetype[0])) &&
+      (!isWord(name[at + archetype.length]) || !isWord(archetype[archetype.length - 1]))
     )
       return true;
   return false;
 }
 const ARCHETYPE_CODES = new Map(),
-  EDOPRO_BASES = new Set(ARCHETYPES.map(([code]) => code & 0xfff));
+  EDOPRO_BASES = new Set(ARCHETYPES.map(([code]) => code & SETCODE_BASE_MASK));
 for (const [code, name] of ARCHETYPES)
   if (!ARCHETYPE_CODES.has(name.toLowerCase())) ARCHETYPE_CODES.set(name.toLowerCase(), code);
 // EDOPro's set code for a name it knows; a new name gets one from 0xa00 to 0xfff (EDOPro's own end near 0x600).
 export function archetypeCode(name) {
   const key = String(name).trim().toLowerCase();
   if (ARCHETYPE_CODES.has(key)) return ARCHETYPE_CODES.get(key);
-  let h = 0x811c9dc5;
-  for (const ch of key) {
-    h ^= ch.codePointAt(0);
-    h = Math.imul(h, 0x01000193) >>> 0;
+  let hash = FNV_OFFSET_BASIS;
+  for (const character of key) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, FNV_PRIME) >>> 0;
   }
-  let code = 0xa00 + (h % 0x600);
-  while (EDOPRO_BASES.has(code)) code = 0xa00 + ((code - 0xa00 + 1) % 0x600);
+  let code = NEW_ARCHETYPE_FIRST + (hash % NEW_ARCHETYPE_SPAN);
+  while (EDOPRO_BASES.has(code)) code = NEW_ARCHETYPE_FIRST + ((code - NEW_ARCHETYPE_FIRST + 1) % NEW_ARCHETYPE_SPAN);
   return code;
 }
-const isCode = a => typeof a === 'number' || /^\s*(0x[\da-f]+|\d+)\s*$/i.test(String(a));
+// True for a set code (a number, or a decimal or 0x hex number in text) rather than an archetype name.
+const isCode = value => typeof value === 'number' || /^\s*(0x[\da-f]+|\d+)\s*$/i.test(String(value));
 // The mods' own archetypes, [[set code, name]]: a card joins them by its name too.
 export function modArchetypes(mods) {
-  const out = new Map(),
+  const byName = new Map(),
     add = name => {
-      const n = String(name ?? '').trim();
-      if (n && !out.has(n.toLowerCase())) out.set(n.toLowerCase(), [archetypeCode(n), n]);
+      const trimmed = String(name ?? '').trim();
+      if (trimmed && !byName.has(trimmed.toLowerCase()))
+        byName.set(trimmed.toLowerCase(), [archetypeCode(trimmed), trimmed]);
     };
   for (const mod of mods) {
     const file = readJSON(mod.files, 'cards/cards.json');
     if (!file) continue;
     for (const name of Array.isArray(file.archetypes) ? file.archetypes : []) add(name);
     for (const card of file.add || [])
-      for (const a of Array.isArray(card?.archetypes) ? card.archetypes : [])
-        if (!isCode(a) && !ARCHETYPE_CODES.has(String(a).trim().toLowerCase())) add(a);
+      for (const archetype of Array.isArray(card?.archetypes) ? card.archetypes : [])
+        if (!isCode(archetype) && !ARCHETYPE_CODES.has(String(archetype).trim().toLowerCase())) add(archetype);
   }
-  return [...out.values()];
+  return [...byName.values()];
 }
-const inSet = (base, code) => (code & 0xfff) === (base & 0xfff) && (code & base) === base;
-const BY_NAME = ARCHETYPES.filter(r => r[2]).map(([code, name]) => [code, name]);
+// True when `code` is `base` or one of its sub-archetypes.
+const inSet = (base, code) => (code & SETCODE_BASE_MASK) === (base & SETCODE_BASE_MASK) && (code & base) === base;
+// [code, name] of the EDOPro archetypes a card joins by its name (the third field of an ARCHETYPES entry).
+const BY_NAME = ARCHETYPES.filter(entry => entry[2]).map(([code, name]) => [code, name]);
 // A card's set codes: its engine data's, the archetypes it lists, then those its name says (longest name first). A base
 // archetype goes when one of its sub-archetypes is there ("Elemental HERO" is a "HERO"). At most 4, as EDOPro keeps.
 export function cardSetcodes(card, own = []) {
   const codes = (card.data?.setcodes || []).map(Number);
-  for (const a of Array.isArray(card.archetypes) ? card.archetypes : [])
-    codes.push(isCode(a) ? Number(a) : archetypeCode(a));
+  for (const archetype of Array.isArray(card.archetypes) ? card.archetypes : [])
+    codes.push(isCode(archetype) ? Number(archetype) : archetypeCode(archetype));
   if (card.archetypes_by_name !== false)
     codes.push(
       ...[...BY_NAME, ...own]
         .filter(([, name]) => nameHas(card.name, name))
-        .sort((a, b) => b[1].length - a[1].length)
-        .map(r => r[0])
+        .sort((archetype, b) => b[1].length - archetype[1].length)
+        .map(entry => entry[0])
     );
-  const valid = [...new Set(codes.filter(n => Number.isInteger(n) && n > 0 && n <= 0xffff))];
-  return valid.filter(c => !valid.some(o => o !== c && inSet(c, o))).slice(0, 4);
+  const valid = [...new Set(codes.filter(code => Number.isInteger(code) && code > 0 && code <= MAX_SETCODE))];
+  return valid.filter(code => !valid.some(other => other !== code && inSet(code, other))).slice(0, MAX_SETCODES);
 }
 
-// A card as the game stores it (data/custom-cards.json shape), with its engine data filled in from the readable fields
-// when the mod leaves it out. Returns {card, placement}.
-// Validates a mod card and fills in the fields the game needs; the engine data (card.data) is built from the readable fields unless the mod gave its own.
-// Spells and Traps get zero stats and the kind in `race`.
+// Validates a mod card and returns it as the game stores it (data/custom-cards.json shape): {card, placement}. The engine
+// data (card.data) is built from the readable fields unless the mod gave its own. Spells and Traps get zero stats and
+// the kind in `race`.
 export function normalizeCard(input, own = []) {
   const id = Number(input.id);
   if (!Number.isInteger(id) || id <= 0) throw Error(`a card needs a whole-number "id" (got ${input.id})`);
   // 191,000,000-200,999,999 are randomized cards (random_cards.py): the game drops them from collections and run history.
-  if (id >= 191000000 && id < 201000000)
+  if (id >= RANDOM_ID_FIRST && id < RANDOM_ID_END)
     throw Error(
       `card ${id}: IDs 191,000,000 to 200,999,999 belong to the game's randomized cards; use 201,000,000 to 299,999,999 (opening the mod in the Mod Maker moves them)`
     );
@@ -221,14 +243,15 @@ export function normalizeCard(input, own = []) {
   card.data.setcodes = cardSetcodes(card, own);
   // An archetype Fusion Material ("1 'Elemental HERO' monster") carries its set code for the Fusion procedure.
   if (Array.isArray(card.materials))
-    card.materials = card.materials.map(m =>
-      m?.k === 'arch' && String(m.v ?? '').trim() ? { ...m, set: archetypeCode(m.v) } : m
+    card.materials = card.materials.map(material =>
+      material?.k === 'arch' && String(material.v ?? '').trim()
+        ? { ...material, set: archetypeCode(material.v) }
+        : material
     );
   return { card, placement };
 }
 
-// Every card a mod adds or changes, in load order: {mod, card, placement} and {mod, id, change}.
-// Collects every card the mods add or change, in load order.
+// Every card the mods add or change, in load order: {added: [{mod, raw, card, placement}], changed: [{mod, id, change}]}.
 export function modCards(mods, problems = []) {
   const added = [],
     changed = [],
@@ -253,7 +276,7 @@ export function modCards(mods, problems = []) {
 // A real card (an EDOPro card's ID) with no effect blocks keeps its official script, which already has its Fusion
 // Materials, Ritual Summon and effects (itch.io, Dec 11: imported Elemental HERO Fusions "need manual fixing"; filling in
 // their materials made a script with the materials only, and every imported Ritual Monster lost its effects).
-export const isRealCardId = id => Number(id) > 0 && Number(id) < 191000000;
+export const isRealCardId = id => Number(id) > 0 && Number(id) < RANDOM_ID_FIRST;
 // true for cards whose script Python writes at start-up from the Mod Maker's effect blocks
 export const builtFromBlocks = card =>
   !isToken(card) &&
@@ -270,7 +293,7 @@ export const blockCards = mods =>
 
 // ---- Packs ---------------------------------------------------------------------------------------------------------
 // Pack slot a rarity belongs to: Common goes to "common"; every other rarity to "rare"
-const RARITY_SLOT = rarity => (/^common$/i.test(rarity || 'Common') ? 'common' : 'rare');
+const raritySlot = rarity => (/^common$/i.test(rarity || 'Common') ? 'common' : 'rare');
 // Rarities a mod names beyond Common and Rare (Super, Ultra, Secret, Starlight...): "mod_rarity" {id: name} gives the
 // pack opening its label and look (pack-opening.js shineOf). Rare-slot cards a mod adds also shine as Rare
 // (rare_display), which mod cards never did (user, Dec 10: "add more rarity options to packs").
@@ -320,7 +343,7 @@ const showRare = (pack, id) => {
 };
 // Puts a card in a pack in the slot its rarity needs and records its rarity.
 function addToPack(pack, id, rarity = 'Common') {
-  const slot = RARITY_SLOT(rarity);
+  const slot = raritySlot(rarity);
   if (!pack[slot].includes(id)) pack[slot].push(id);
   pack.rarities = { ...(pack.rarities || {}), [String(id)]: [rarity] };
   if (slot === 'rare') showRare(pack, id);
@@ -329,19 +352,19 @@ function addToPack(pack, id, rarity = 'Common') {
 // After a packs.json patch: the rare cards it put in game packs shine as Rare, and the rarities it names are marked.
 function markPackPatch(packs, patch, before) {
   for (const [id, change] of Object.entries(patch.change || {})) {
-    const pack = packs.find(p => p.id === id);
+    const pack = packs.find(pack => pack.id === id);
     if (!pack) continue;
     const old = before.get(id) || new Set();
-    for (const cid of Array.isArray(pack.rare) ? pack.rare : []) if (!old.has(cid)) showRare(pack, cid);
-    for (const [cid, r] of Object.entries(change?.rarities || {})) markRarity(pack, cid, Array.isArray(r) ? r[0] : r);
+    for (const cardId of Array.isArray(pack.rare) ? pack.rare : []) if (!old.has(cardId)) showRare(pack, cardId);
+    for (const [cardId, rarity] of Object.entries(change?.rarities || {}))
+      markRarity(pack, cardId, Array.isArray(rarity) ? rarity[0] : rarity);
     if (change && 'shop_chance' in change) pack.shop_chance_slot = true;
   }
   return packs;
 }
-// A new pack only needs id, name and cards; the rest takes the game's defaults.
-// Fills a mod's new pack with the game's defaults (EN, 9 cards per pack, ...).
+// A new pack only needs id, name and cards: fills in the rest with the game's defaults (EN, 9 cards per pack, ...).
 export function normalizePack(pack) {
-  const out = {
+  const filled = {
     region: 'EN',
     code: pack.id,
     date: '2026-01-01',
@@ -352,29 +375,30 @@ export function normalizePack(pack) {
     rarities: {},
     ...pack
   };
-  for (const slot of ['common', 'rare']) out[slot] = (out[slot] || []).map(Number);
+  for (const slot of ['common', 'rare']) filled[slot] = (filled[slot] || []).map(Number);
   for (const slot of ['common', 'rare'])
-    for (const id of out[slot])
-      if (!out.rarities[String(id)]) out.rarities[String(id)] = [slot === 'common' ? 'Common' : 'Rare'];
-  if (!Array.isArray(out.rare_display)) out.rare_display = [...out.rare];
-  for (const [id, r] of Object.entries(out.rarities)) markRarity(out, id, Array.isArray(r) ? r[0] : r);
+    for (const id of filled[slot])
+      if (!filled.rarities[String(id)]) filled.rarities[String(id)] = [slot === 'common' ? 'Common' : 'Rare'];
+  if (!Array.isArray(filled.rare_display)) filled.rare_display = [...filled.rare];
+  for (const [id, rarity] of Object.entries(filled.rarities))
+    markRarity(filled, id, Array.isArray(rarity) ? rarity[0] : rarity);
   // A shop chance a mod sets is the share of shops that stock the pack (campaign_expansion.py: it takes a random slot).
-  if ('shop_chance' in out) out.shop_chance_slot = true;
-  delete out.starting;
-  return out;
+  if ('shop_chance' in filled) filled.shop_chance_slot = true;
+  delete filled.starting;
+  return filled;
 }
 
 // ---- The campaign files (campaign-files.json: {path: text}) -----------------------------------------------------------
 // Applies all mod files to the campaign data files (files = {path: text}) and writes the mods/*.json files Python reads at start-up.
 // `trusted(mod)` decides whether a mod's code (Lua, Python) is passed on. Problems are collected for the Mods window.
-export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.trusted } = {}) {
+export function patchCampaign(files, mods, problems = [], { trusted = mod => !!mod.trusted } = {}) {
   // read/write/edit: the campaign files are JSON text keyed by path; edit only touches files that exist.
   const read = name => (name in files ? JSON.parse(files[name]) : undefined);
   const write = (name, value) => {
     files[name] = JSON.stringify(value);
   };
-  const edit = (name, fn) => {
-    if (name in files) write(name, fn(read(name)));
+  const edit = (name, change) => {
+    if (name in files) write(name, change(read(name)));
   };
   // Any data/*.json file (and data/decks/index.json) takes add/change/remove patches.
   for (const mod of mods)
@@ -393,20 +417,23 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
   for (const mod of mods) {
     const patch = readJSON(mod.files, 'packs.json');
     if (!patch) continue;
-    const starting = (patch.add || []).flatMap(p => (p.starting || []).map(s => ({ pack: p.id, ...s })));
-    const before = new Map((read('data/packs.json') || []).map(p => [p.id, new Set(p.rare || [])]));
+    const starting = (patch.add || []).flatMap(pack =>
+      (pack.starting || []).map(start => ({ pack: pack.id, ...start }))
+    );
+    const before = new Map((read('data/packs.json') || []).map(pack => [pack.id, new Set(pack.rare || [])]));
     edit('data/packs.json', packs =>
       markPackPatch(applyPatch(packs, { ...patch, add: (patch.add || []).map(normalizePack) }), patch, before)
     );
-    for (const s of starting) giveStartingPack(files, s, problems, mod);
+    for (const start of starting) giveStartingPack(files, start, problems, mod);
   }
   // Starter and Structure Decks (starter-decks.json; user, 2026-12-09): the shop's deck offers, the Collection's
   // decks and the Dueling Engine's starting decks.
   edit('data/preconstructed.json', pre => ({ ...pre, decks: starterDecks(pre.decks || [], mods, problems) }));
   // Cards: new ones join the custom-card pool, changes apply to whichever file holds the card.
   const { added, changed } = modCards(mods, problems);
-  const pooled = added.filter(a => !isToken(a.card));
-  if (pooled.length) edit('data/custom-cards.json', cards => applyPatch(cards, { add: pooled.map(a => a.card) }));
+  const pooled = added.filter(entry => !isToken(entry.card));
+  if (pooled.length)
+    edit('data/custom-cards.json', cards => applyPatch(cards, { add: pooled.map(entry => entry.card) }));
   for (const { id, change } of changed) {
     const { data, ...fields } = change;
     for (const name of ['data/era-cards.json', 'data/custom-cards.json'])
@@ -426,7 +453,7 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
       }
       for (const entry of placement.packs || []) {
         const { pack: id, rarity } = typeof entry === 'string' ? { pack: entry } : entry,
-          pack = packs?.find(p => p.id === id);
+          pack = packs?.find(candidate => candidate.id === id);
         if (pack) addToPack(pack, card.id, rarity);
         else problems.push(`${mod.manifest.name}: card ${card.id} names the pack ${id}, which does not exist.`);
       }
@@ -440,14 +467,14 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
         // A deck holds at most 3 copies in all (more makes the game refuse the whole deck), and only Fusion Monsters go
         // in the Extra Deck.
         const extra = section === 'extra';
-        if (extra && !(Number(card.data?.type) & 0x40)) {
+        if (extra && !(Number(card.data?.type) & TYPE_FUSION)) {
           problems.push(
             `${mod.manifest.name}: card ${card.id} is not a Fusion Monster, so it cannot go in the Extra Deck of ${deck}.`
           );
           continue;
         }
-        const have = files[name].split(/\r?\n/).filter(l => l.trim() === String(card.id)).length,
-          room = 3 - have;
+        const copiesHeld = files[name].split(/\r?\n/).filter(line => line.trim() === String(card.id)).length,
+          room = MAX_DECK_COPIES - copiesHeld;
         if (room <= 0) {
           problems.push(`${mod.manifest.name}: the deck ${deck} already holds 3 copies of card ${card.id}.`);
           continue;
@@ -455,7 +482,7 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
         files[name] = addToDeck(
           files[name],
           card.id,
-          Math.min(room, Math.max(1, Math.min(3, Number(copies) || 1))),
+          Math.min(room, Math.max(1, Math.min(MAX_DECK_COPIES, Number(copies) || 1))),
           extra ? 'extra' : 'main'
         );
       }
@@ -468,13 +495,13 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
     const patch = readJSON(mod.files, 'packs.json');
     if (!patch) continue;
     const packs = read('data/packs.json') || [];
-    for (const id of new Set([...(patch.add || []).map(p => p?.id), ...Object.keys(patch.change || {})])) {
-      const pack = packs.find(p => p.id === id);
+    for (const id of new Set([...(patch.add || []).map(pack => pack?.id), ...Object.keys(patch.change || {})])) {
+      const pack = packs.find(candidate => candidate.id === id);
       if (!pack) continue;
-      const n = new Set(['common', 'rare', 'basic'].flatMap(slot => pack[slot] || []).map(Number)).size;
-      if (n < 9)
+      const cardCount = new Set(['common', 'rare', 'basic'].flatMap(slot => pack[slot] || []).map(Number)).size;
+      if (cardCount < MIN_PACK_CARDS)
         problems.push(
-          `${mod.manifest.name}: the pack ${id} has ${n} different card${n === 1 ? '' : 's'}; a pack needs at least 9.`
+          `${mod.manifest.name}: the pack ${id} has ${cardCount} different card${cardCount === 1 ? '' : 's'}; a pack needs at least 9.`
         );
     }
   }
@@ -484,23 +511,26 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
       .map(mod => ({
         mod: mod.manifest.name,
         data: readJSON(mod.files, 'relics.json') || {},
+        // Keyed by the relic's key: the path without "relics/" (7 characters) and ".lua" (4).
         lua: trusted(mod)
           ? Object.fromEntries(
               [...mod.files]
-                .filter(([p]) => /^relics\/[a-z0-9_]{2,40}\.lua$/.test(p))
-                .map(([p, b]) => [p.slice(7, -4), utf8(b)])
+                .filter(([path]) => /^relics\/[a-z0-9_]{2,40}\.lua$/.test(path))
+                .map(([path, bytes]) => [path.slice(7, -4), utf8(bytes)])
             )
           : {},
         // A relic's Python (relics/<key>.py, user 2026-12-07): its moments outside duels and run-wide totals; trusted mods only.
         python: trusted(mod)
           ? Object.fromEntries(
               [...mod.files]
-                .filter(([p]) => /^relics\/[a-z0-9_]{2,40}\.py$/.test(p))
-                .map(([p, b]) => [p.slice(7, -3), utf8(b)])
+                .filter(([path]) => /^relics\/[a-z0-9_]{2,40}\.py$/.test(path))
+                .map(([path, bytes]) => [path.slice(7, -3), utf8(bytes)])
             )
           : {}
       }))
-      .filter(e => Object.keys(e.data).length || Object.keys(e.lua).length || Object.keys(e.python).length)
+      .filter(
+        entry => Object.keys(entry.data).length || Object.keys(entry.lua).length || Object.keys(entry.python).length
+      )
   );
   // Curses (curses.json, user 2026-12-07): new ones join the bosses' curse pool; Lua in curses/<key>.lua from trusted mods.
   files['mods/curses.json'] = JSON.stringify(
@@ -511,23 +541,27 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
         lua: trusted(mod)
           ? Object.fromEntries(
               [...mod.files]
-                .filter(([p]) => /^curses\/[a-z0-9_]{2,40}\.lua$/.test(p))
-                .map(([p, b]) => [p.slice(7, -4), utf8(b)])
+                .filter(([path]) => /^curses\/[a-z0-9_]{2,40}\.lua$/.test(path))
+                .map(([path, bytes]) => [path.slice(7, -4), utf8(bytes)])
             )
           : {}
       }))
-      .filter(e => Object.keys(e.data).length || Object.keys(e.lua).length)
+      .filter(entry => Object.keys(entry.data).length || Object.keys(entry.lua).length)
   );
   files['mods/weights.json'] = JSON.stringify(
-    mods.map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'weights.json') })).filter(e => e.data)
+    mods.map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'weights.json') })).filter(entry => entry.data)
   );
   // The card randomizer's settings (randomizer.json, mod_randomizer.py; 2026-12-09).
   files['mods/randomizer.json'] = JSON.stringify(
-    mods.map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'randomizer.json') })).filter(e => e.data)
+    mods
+      .map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'randomizer.json') }))
+      .filter(entry => entry.data)
   );
   // Deck rules (deck-rules.json, user 2026-12-09): deck sizes, copies and banlists that change during a run (mod_deck_rules.py).
   files['mods/deck-rules.json'] = JSON.stringify(
-    mods.map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'deck-rules.json') })).filter(e => e.data)
+    mods
+      .map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'deck-rules.json') }))
+      .filter(entry => entry.data)
   );
   // Run rules, progression, bosses, Challenge Levels and achievements (mod_hooks.py); rule Lua and Python only from
   // trusted mods.
@@ -542,12 +576,12 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
         lua: trusted(mod)
           ? Object.fromEntries(
               [...mod.files]
-                .filter(([p]) => /^(rules|bosses|challenges)\/[\w-]+\.(lua|py)$/.test(p))
-                .map(([p, b]) => [p, utf8(b)])
+                .filter(([path]) => /^(rules|bosses|challenges)\/[\w-]+\.(lua|py)$/.test(path))
+                .map(([path, bytes]) => [path, utf8(bytes)])
             )
           : {}
       }))
-      .filter(e => e.run || e.bosses || e.challenges || e.achievements)
+      .filter(entry => entry.run || entry.bosses || entry.challenges || entry.achievements)
   );
   // Modes (modes.json, 2026-12-09): Easy / Endless tuning and new modes (mod_modes.py); modes/*.lua|py and rules/*.lua|py
   // of trusted mods are the Lua and Python their rules name (the Mod Maker's rule editor suggests rules/).
@@ -558,15 +592,19 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
         data: readJSON(mod.files, 'modes.json'),
         lua: trusted(mod)
           ? Object.fromEntries(
-              [...mod.files].filter(([p]) => /^(modes|rules)\/[\w-]+\.(lua|py)$/.test(p)).map(([p, b]) => [p, utf8(b)])
+              [...mod.files]
+                .filter(([path]) => /^(modes|rules)\/[\w-]+\.(lua|py)$/.test(path))
+                .map(([path, bytes]) => [path, utf8(bytes)])
             )
           : {}
       }))
-      .filter(e => e.data)
+      .filter(entry => entry.data)
   );
   // Characters (characters.json): mod_hooks.py adds and changes them while content.py loads.
   files['mods/characters.json'] = JSON.stringify(
-    mods.map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'characters.json') })).filter(e => e.data)
+    mods
+      .map(mod => ({ mod: mod.manifest.name, data: readJSON(mod.files, 'characters.json') }))
+      .filter(entry => entry.data)
   );
   // Python from trusted mods, and the list mod_hooks.py reads.
   // Its .py modules and the data they read (.json, .txt, .csv), also in subfolders (code/python/data/table.json is
@@ -575,14 +613,14 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
     if (trusted(mod))
       for (const [path, bytes] of mod.files)
         if (/^code\/python\/(?:[\w-]+\/){0,3}[\w-]+\.(?:py|json|txt|csv)$/.test(path))
-          files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`] = utf8(bytes);
+          files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`] = utf8(bytes); // without "code/python/" (12 characters)
   files['mods/enabled.json'] = JSON.stringify(
-    mods.map(m => ({
-      id: m.id,
-      package: pythonPackage(m.id),
-      name: m.manifest.name,
-      version: m.manifest.version,
-      trusted: trusted(m)
+    mods.map(mod => ({
+      id: mod.id,
+      package: pythonPackage(mod.id),
+      name: mod.manifest.name,
+      version: mod.manifest.version,
+      trusted: trusted(mod)
     }))
   );
   files['mods/block-cards.json'] = JSON.stringify(blockCards(mods));
@@ -590,7 +628,7 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
   files['mods/shop.json'] = JSON.stringify(
     mods
       .map(mod => ({ mod: mod.manifest.name, id: mod.id, data: readJSON(mod.files, 'shop.json') }))
-      .filter(e => e.data)
+      .filter(entry => entry.data)
   );
   // Events and menus (their rewards and in-duel events), duel feats and the players' mod options (mod-events-merge.js).
   patchEventFiles(files, mods);
@@ -601,15 +639,15 @@ export function patchCampaign(files, mods, problems = [], { trusted = m => !!m.t
 // mod cards are in: relic blocks ("set:<name>", mod_relic_blocks.py), effect texts and pack summaries then know them by
 // name. Name Changer never offers them (name_changer false).
 export function withModArchetypes(list, mods) {
-  const have = new Set(list.map(a => Number(a.setcode))),
+  const have = new Set(list.map(archetype => Number(archetype.setcode))),
     names = new Map(ARCHETYPES.map(([code, name]) => [code, name])),
     monsters = new Map(),
     own = modArchetypes(mods);
   for (const [code, name] of own) names.set(code, name);
   for (const { card } of modCards(mods).added)
     for (const code of card.data.setcodes || [])
-      monsters.set(code, (monsters.get(code) || 0) + (card.data.type & 1 ? 1 : 0));
-  const codes = [...new Set([...own.map(r => r[0]), ...monsters.keys()])].filter(
+      monsters.set(code, (monsters.get(code) || 0) + (card.data.type & TYPE_MONSTER ? 1 : 0));
+  const codes = [...new Set([...own.map(entry => entry[0]), ...monsters.keys()])].filter(
     code => !have.has(code) && names.has(code)
   );
   return [
@@ -626,12 +664,12 @@ export function withModArchetypes(list, mods) {
 // Python package name for a mod's code, from its id
 export const pythonPackage = id => 'm_' + id.replace(/-/g, '_');
 
+// Merges the mods' starter-decks.json into the list of preconstructed decks.
 // starter-decks.json: {"add": [{"id", "name", "cards": [ids, 40-60]}], "change": {"<id>": {...}}, "remove": [ids]}. A new
 // deck's box picture is assets/decks/<id>.jpg ("art" names another). A deck under 40 cards would leave the player who
-// takes it unable to duel, so it is left out and named.
-// Merges the mods' starter-decks.json into the list of preconstructed decks; decks under 40 cards are skipped with a message.
+// takes it unable to duel, so it is left out and named in `problems`.
 export function starterDecks(decks, mods, problems = []) {
-  let out = decks;
+  let merged = decks;
   for (const mod of mods) {
     const patch = readJSON(mod.files, 'starter-decks.json');
     if (!patch) continue;
@@ -647,7 +685,7 @@ export function starterDecks(decks, mods, problems = []) {
         problems.push(`${mod.manifest.name}: a starter deck needs an "id" and a "name".`);
         continue;
       }
-      if (deck.cards.length < 40) {
+      if (deck.cards.length < MIN_DECK_SIZE) {
         problems.push(
           `${mod.manifest.name}: the starter deck ${deck.name} has ${deck.cards.length} cards; it needs at least 40.`
         );
@@ -656,14 +694,14 @@ export function starterDecks(decks, mods, problems = []) {
       deck.art = deck.art || deck.id;
       add.push(deck);
     }
-    out = applyPatch(out, { ...patch, add });
+    merged = applyPatch(merged, { ...patch, add });
   }
-  return out;
+  return merged;
 }
 
 // Adds a pack to a duelist's starting packs (loadout 0 = character-drafts.json) or to the second loadout's supporting packs (loadout 1).
 function giveStartingPack(files, { pack, character, loadout = 0, copies = 1 }, problems, mod) {
-  const n = Math.max(1, Math.min(4, Number(copies) || 1)),
+  const count = Math.max(1, Math.min(MAX_STARTING_PACK_COPIES, Number(copies) || 1)),
     key = String(character);
   if (Number(loadout) === 0) {
     if (!('data/character-drafts.json' in files)) return;
@@ -672,16 +710,16 @@ function giveStartingPack(files, { pack, character, loadout = 0, copies = 1 }, p
       problems.push(`${mod.manifest.name}: character ${character} has no starting packs to add to.`);
       return;
     }
-    drafts[key] = [...drafts[key], ...Array(n).fill(pack)];
+    drafts[key] = [...drafts[key], ...Array(count).fill(pack)];
     files['data/character-drafts.json'] = JSON.stringify(drafts);
   } else if (Number(loadout) === 1) {
     const variants = JSON.parse(files['data/character-variants.json'] || '{}'),
-      v = variants.variants?.[key];
-    if (!v) {
+      variant = variants.variants?.[key];
+    if (!variant) {
       problems.push(`${mod.manifest.name}: character ${character} has no second loadout.`);
       return;
     }
-    v.supporting_packs = [...(v.supporting_packs || []), ...Array(n).fill(pack)];
+    variant.supporting_packs = [...(variant.supporting_packs || []), ...Array(count).fill(pack)];
     files['data/character-variants.json'] = JSON.stringify(variants);
   } else
     problems.push(
@@ -692,12 +730,12 @@ function giveStartingPack(files, { pack, character, loadout = 0, copies = 1 }, p
 export function addToDeck(text, id, copies, section) {
   const lines = text.replace(/\r\n/g, '\n').split('\n'),
     marker = section === 'extra' ? '#extra' : '#main';
-  let at = lines.findIndex(l => l.trim() === marker);
-  if (at < 0) {
+  let header = lines.findIndex(line => line.trim() === marker);
+  if (header < 0) {
     lines.push(marker);
-    at = lines.length - 1;
+    header = lines.length - 1;
   }
-  let end = at + 1;
+  let end = header + 1;
   while (end < lines.length && /^\d+$/.test(lines[end].trim())) end++;
   lines.splice(end, 0, ...Array(copies).fill(String(id)));
   return lines.join('\n');
@@ -721,24 +759,25 @@ const SHOP_HIDE = [
 ];
 // Merges the shop screen settings of all mods: later mods win, hide lists add up.
 export function mergeShopLooks(list) {
-  const out = { labels: {}, hide: [] };
+  const looks = { labels: {}, hide: [] };
   for (const ui of list)
     if (ui && typeof ui === 'object') {
-      for (const k of ['keeper', 'keeper_name', 'background', 'accent']) if (ui[k] != null) out[k] = String(ui[k]);
-      Object.assign(out.labels, ui.labels || {});
-      if (ui.lines && typeof ui.lines === 'object') out.lines = { ...(out.lines || {}), ...ui.lines };
-      out.hide.push(...(Array.isArray(ui.hide) ? ui.hide : []).filter(h => SHOP_HIDE.includes(h)));
+      for (const key of ['keeper', 'keeper_name', 'background', 'accent'])
+        if (ui[key] != null) looks[key] = String(ui[key]);
+      Object.assign(looks.labels, ui.labels || {});
+      if (ui.lines && typeof ui.lines === 'object') looks.lines = { ...(looks.lines || {}), ...ui.lines };
+      looks.hide.push(...(Array.isArray(ui.hide) ? ui.hide : []).filter(part => SHOP_HIDE.includes(part)));
     }
-  out.hide = [...new Set(out.hide)];
-  return out;
+  looks.hide = [...new Set(looks.hide)];
+  return looks;
 }
 // Applies mod cards, tokens, starter decks, shop looks, sleeves and music to content.json; `cardArt` = ids of cards with a picture in the mod.
 export function patchContent(content, mods, problems = [], cardArt = new Set()) {
-  const known = new Set(content.cards.map(c => Number(c.id)));
+  const known = new Set(content.cards.map(card => Number(card.id)));
   const { added, changed } = modCards(mods);
-  for (const t of content.tokenCards || []) known.add(Number(t.id));
+  for (const token of content.tokenCards || []) known.add(Number(token.id));
   const fresh = added
-    .map(a => a.card)
+    .map(entry => entry.card)
     .filter(card => {
       if (known.has(card.id)) {
         problems.push(`Card ${card.id} already exists; change it with "change" instead of "add".`);
@@ -750,7 +789,7 @@ export function patchContent(content, mods, problems = [], cardArt = new Set()) 
   // "mod_card" marks the cards a mod adds: on Chain sometimes they ask when a monster is Summoned, an attack is declared
   // or an effect is activated, unless they set their own moments (duel-presentation.js MOD_CARD_MOMENTS; user, Dec 11).
   content.cards = applyPatch(content.cards, {
-    add: fresh.filter(c => !isToken(c)).map(c => ({ ...c, mod_card: true }))
+    add: fresh.filter(card => !isToken(card)).map(card => ({ ...card, mod_card: true }))
   });
   const tokens = fresh.filter(isToken);
   if (tokens.length) content.tokenCards = [...(content.tokenCards || []), ...tokens];
@@ -775,40 +814,40 @@ export function patchContent(content, mods, problems = [], cardArt = new Set()) 
 // Discord, Dec 11: every effect of a mod's Elemental HERO cards "ALWAYS reads 'this card's effect activation requirement
 // has not been met'" because none of them had a script. Returns {scripts, data} for the given card IDs and every listed
 // card their scripts name (a token, a card they search by ID), the way the build finds a duel's cards.
-// loadIndex() and loadBucket(n) fetch the files; a full local copy of the game has no index, and needs nothing.
+// loadIndex() and loadBucket(number) fetch the files; a full local copy of the game has no index, and needs nothing.
 const CARD_NUMBER = /(?<![A-Za-z0-9_.])c?(\d{4,9})(?![0-9])/g;
 // Collects in waves: each wave's scripts and aliases name the cards of the next one.
 export async function officialCardExtras(ids, loadIndex, loadBucket) {
-  const out = { scripts: {}, data: {} },
+  const found = { scripts: {}, data: {} },
     index = await loadIndex();
-  if (!index?.ids?.length) return out;
+  if (!index?.ids?.length) return found;
   const listed = new Set(index.ids),
-    n = index.buckets,
+    bucketCount = index.buckets,
     buckets = new Map(),
     done = new Set();
   let wave = [...new Set([...ids].map(Number))].filter(id => listed.has(id));
   while (wave.length) {
-    const need = [...new Set(wave.map(id => id % n))].filter(b => !buckets.has(b));
-    await Promise.all(need.map(async b => buckets.set(b, await loadBucket(b))));
+    const need = [...new Set(wave.map(id => id % bucketCount))].filter(number => !buckets.has(number));
+    await Promise.all(need.map(async number => buckets.set(number, await loadBucket(number))));
     const next = [];
     for (const id of wave) {
       if (done.has(id)) continue;
       done.add(id);
-      const bucket = buckets.get(id % n) || {},
+      const bucket = buckets.get(id % bucketCount) || {},
         row = bucket.d?.[id],
         script = bucket.s?.[`c${id}.lua`];
       if (row) {
-        out.data[id] = row;
+        found.data[id] = row;
         if (row.alias) next.push(Number(row.alias));
       }
       if (script) {
-        out.scripts[`c${id}.lua`] = script;
-        for (const m of script.matchAll(CARD_NUMBER)) next.push(Number(m[1]));
+        found.scripts[`c${id}.lua`] = script;
+        for (const match of script.matchAll(CARD_NUMBER)) next.push(Number(match[1]));
       }
     }
     wave = [...new Set(next)].filter(id => listed.has(id) && !done.has(id));
   }
-  return out;
+  return found;
 }
 // A mod card with a real card's ID but no engine numbers of its own ("data"), as a card list from YGOPRODeck gives:
 // the official card's Type bits (Tuner, Flip...), archetypes (setcodes: "Elemental HERO" searches) and alias, which the
@@ -821,10 +860,14 @@ export function patchEngineData(data, mods) {
     const official = data[String(card.id)];
     // The Type bits only when the card stays a Monster, Spell or Trap as the mod wrote it.
     const keys = OFFICIAL_KEYS.filter(
-      k => k in (official || {}) && (k !== 'type' || (Number(official.type) & 7) === (Number(card.data.type) & 7))
+      key =>
+        key in (official || {}) &&
+        (key !== 'type' || (Number(official.type) & CARD_KIND_BITS) === (Number(card.data.type) & CARD_KIND_BITS))
     );
     data[String(card.id)] =
-      official && !raw?.data ? { ...card.data, ...Object.fromEntries(keys.map(k => [k, official[k]])) } : card.data;
+      official && !raw?.data
+        ? { ...card.data, ...Object.fromEntries(keys.map(key => [key, official[key]])) }
+        : card.data;
   }
   for (const { id, change } of changed) if (change.data && data[id]) data[id] = { ...data[id], ...change.data };
   // CPU hints (cpu.json, mod-cpu.js): on each card's duel data as data[id].cpu.
@@ -836,7 +879,7 @@ export function patchEngineData(data, mods) {
 // Global rules are loaded by an extra Duel.LoadScript line appended to utility.lua (only in the chunk that has it).
 export function patchScripts(scripts, mods, generated = {}, { trusted = m => !!m.trusted } = {}) {
   Object.assign(scripts, generated);
-  const global = [];
+  const ruleScripts = [];
   for (const mod of mods)
     for (const [path, bytes] of mod.files) {
       if (!trusted(mod)) continue;
@@ -846,12 +889,12 @@ export function patchScripts(scripts, mods, generated = {}, { trusted = m => !!m
       if (rule) {
         const name = `mod-${mod.id}-${rule[1]}`;
         scripts[name] = utf8(bytes);
-        global.push(name);
+        ruleScripts.push(name);
       }
     }
   // Global Lua rules load with the game's own helpers (like rogue-rng.lua). Only the chunk that has utility.lua.
   if ('utility.lua' in scripts)
-    for (const name of global)
+    for (const name of ruleScripts)
       if (!scripts['utility.lua'].includes(`"${name}"`)) scripts['utility.lua'] += `\nDuel.LoadScript("${name}")\n`;
   return scripts;
 }

@@ -21,6 +21,25 @@ const REASON_DESTROY = 0x1,
   REASON_SUMMON = 0x10,
   REASON_BATTLE = 0x20,
   REASON_DISCARD = 0x4000;
+// Position bits: face-up (POS_FACEUP_ATTACK 1 | POS_FACEUP_DEFENSE 4), face-down (POS_FACEDOWN_ATTACK 2 |
+// POS_FACEDOWN_DEFENSE 8) and face-down Defense alone.
+const POS_FACEUP = 5,
+  POS_FACEDOWN = 10,
+  POS_FACEDOWN_DEFENSE = 8;
+// Finishing-blow ATK limits of the finish sleeves: weakFinish (at most), bigFinish (at least), lowFinish (at most).
+const WEAK_FINISH_ATK = 500,
+  BIG_FINISH_ATK = 3000,
+  LOW_FINISH_ATK = 1000;
+// Tributes for one Summon that set tribute3.
+const TRIBUTE_FEAT_COUNT = 3;
+// A ? ATK monster's ATK for maxSummonAtk: it counts as strong.
+const UNKNOWN_ATK = 99999;
+// A MOVE message's raw bytes: the reason is a little-endian uint32 at MOVE_REASON_OFFSET, so the message needs at
+// least MOVE_MIN_BYTES.
+const MOVE_REASON_OFFSET = 25,
+  MOVE_MIN_BYTES = 29;
+// Spell & Trap Zone sequence of the Field Zone.
+const FIELD_ZONE_SEQUENCE = 5;
 // The core reports some card fields (race on the field) as BigInt; bit tests need plain numbers.
 const bits = value => Number(value || 0);
 // A monster zone or Spell & Trap zone.
@@ -97,210 +116,227 @@ export function sleeveMetrics(duel) {
 }
 
 // Hidden coin feats: one cheap check per LP message, never per frame.
-function observeFeatMessage(duel, s, m) {
+function observeFeatMessage(duel, stats, message) {
   if (!duel.lp) return;
-  if (m.type === M.NEW_TURN) {
-    s.oppTurnLp = duel.lp[1];
-    s.oppPeakLp = Math.max(s.oppPeakLp, duel.lp[1]);
+  if (message.type === M.NEW_TURN) {
+    stats.oppTurnLp = duel.lp[1];
+    stats.oppPeakLp = Math.max(stats.oppPeakLp, duel.lp[1]);
   }
-  if (m.player === 0 && (((m.type === M.DAMAGE || m.type === M.PAY_LPCOST) && m.amount > 0) || m.type === M.LPUPDATE)) {
-    const lp = Math.max(0, m.type === M.LPUPDATE ? m.lp : duel.lp[0] - m.amount);
-    s.lowestLp = Math.min(s.lowestLp ?? lp, lp);
+  if (
+    message.player === 0 &&
+    (((message.type === M.DAMAGE || message.type === M.PAY_LPCOST) && message.amount > 0) ||
+      message.type === M.LPUPDATE)
+  ) {
+    const lp = Math.max(0, message.type === M.LPUPDATE ? message.lp : duel.lp[0] - message.amount);
+    stats.lowestLp = Math.min(stats.lowestLp ?? lp, lp);
   }
-  if (m.type === M.DAMAGE && m.player === 1 && m.amount > 0 && m.amount >= duel.lp[1]) {
-    s.bestOverkill = Math.max(s.bestOverkill, m.amount - duel.lp[1]);
-    if (s.oppTurnLp !== null && s.oppTurnLp >= s.oppPeakLp) s.oneTurnKill = true;
-    const a = duel.inDamageStep && duel.attackCard,
-      attacker = a?.controller === 0 ? duel.query(0, L.MZONE)[a.sequence] : null;
-    if (attacker) s.finisher = Number(attacker.code) || 0;
+  if (message.type === M.DAMAGE && message.player === 1 && message.amount > 0 && message.amount >= duel.lp[1]) {
+    stats.bestOverkill = Math.max(stats.bestOverkill, message.amount - duel.lp[1]);
+    if (stats.oppTurnLp !== null && stats.oppTurnLp >= stats.oppPeakLp) stats.oneTurnKill = true;
+    const attack = duel.inDamageStep && duel.attackCard,
+      attacker = attack?.controller === 0 ? duel.query(0, L.MZONE)[attack.sequence] : null;
+    if (attacker) stats.finisher = Number(attacker.code) || 0;
   }
 }
 
-// Peaks of what the player's field holds right now (same-name copies, Divine-Beasts, Toons, Tokens). Face-up means
-// position bits 1 (face-up Attack) or 4 (face-up Defense).
-function readField(duel, s) {
-  const mine = duel.query(0, L.MZONE).filter(c => c && c.position & 5);
+// Peaks of what the player's field holds right now: face-up same-name copies, Divine-Beasts and Toons, and Tokens in
+// any position.
+function readField(duel, stats) {
+  const mine = duel.query(0, L.MZONE).filter(card => card && card.position & POS_FACEUP);
   const names = new Map();
-  for (const c of mine) {
-    const n = duel.name(c.code);
-    names.set(n, (names.get(n) || 0) + 1);
+  for (const card of mine) {
+    const name = duel.name(card.code);
+    names.set(name, (names.get(name) || 0) + 1);
   }
-  s.sameName = Math.max(s.sameName, ...names.values(), 0);
-  s.divine = Math.max(
-    s.divine,
-    new Set(mine.filter(c => bits(duel.data[c.code]?.race || c.race) & RACE_DIVINE).map(c => duel.name(c.code))).size
+  stats.sameName = Math.max(stats.sameName, ...names.values(), 0);
+  stats.divine = Math.max(
+    stats.divine,
+    new Set(
+      mine.filter(card => bits(duel.data[card.code]?.race || card.race) & RACE_DIVINE).map(card => duel.name(card.code))
+    ).size
   );
-  s.toons = Math.max(s.toons, mine.filter(c => bits(duel.data[c.code]?.type) & TYPE_TOON).length);
-  s.tokens = Math.max(
-    s.tokens,
-    duel.query(0, L.MZONE).filter(c => c && bits(duel.data[c.code]?.type) & TYPE_TOKEN).length
+  stats.toons = Math.max(stats.toons, mine.filter(card => bits(duel.data[card.code]?.type) & TYPE_TOON).length);
+  stats.tokens = Math.max(
+    stats.tokens,
+    duel.query(0, L.MZONE).filter(card => card && bits(duel.data[card.code]?.type) & TYPE_TOKEN).length
   );
 }
 
 // Called from MobileDuel.onMessage before the core's LP change is applied (duel.lp is the LP before the damage).
-// Updates the counters from one engine message `m` (types in M from engine.js).
-export function observeSleeveMessage(duel, m) {
-  const s = sleeveMetrics(duel);
-  observeFeatMessage(duel, s, m);
-  if (m.type === M.NEW_TURN) {
-    s.turnMonsters = 0;
-    s.turnSpells = 0;
+// Updates the counters from one engine `message` (types in M from engine.js).
+export function observeSleeveMessage(duel, message) {
+  const stats = sleeveMetrics(duel);
+  observeFeatMessage(duel, stats, message);
+  if (message.type === M.NEW_TURN) {
+    stats.turnMonsters = 0;
+    stats.turnSpells = 0;
   }
   // releases counts monsters Tributed for the next Summon; a new phase, chain or Special Summon resets it.
-  if (m.type === M.NEW_PHASE) s.releases = 0;
-  if (m.type === M.DRAW && m.player === 0) s.draws += m.drawn?.length || 0;
-  if (m.type === M.DAMAGE && m.player === 0) s.damageTaken += m.amount || 0;
-  if (m.type === M.DAMAGE && m.player === 1 && m.amount > 0) {
+  if (message.type === M.NEW_PHASE) stats.releases = 0;
+  if (message.type === M.DRAW && message.player === 0) stats.draws += message.drawn?.length || 0;
+  if (message.type === M.DAMAGE && message.player === 0) stats.damageTaken += message.amount || 0;
+  if (message.type === M.DAMAGE && message.player === 1 && message.amount > 0) {
     const battle = !!(duel.inDamageStep && duel.attackCard);
     if (battle) {
-      s.bestHit = Math.max(s.bestHit, m.amount);
-      const a = duel.attackCard,
-        attacker = a?.controller === 0 ? duel.query(0, L.MZONE)[a.sequence] : null;
-      if (attacker && attacker.owner === 1 && m.amount >= duel.lp[1]) s.stolenFinish = true;
-    } else s.effectDamage += m.amount;
-    if (battle && m.amount >= duel.lp[1]) {
-      const a = duel.attackCard,
-        attacker = a?.controller === 0 ? duel.query(0, L.MZONE)[a.sequence] : null;
-      if (attacker && attacker.attack <= 500) s.weakFinish = true;
+      stats.bestHit = Math.max(stats.bestHit, message.amount);
+      const attack = duel.attackCard,
+        attacker = attack?.controller === 0 ? duel.query(0, L.MZONE)[attack.sequence] : null;
+      if (attacker && attacker.owner === 1 && message.amount >= duel.lp[1]) stats.stolenFinish = true;
+    } else stats.effectDamage += message.amount;
+    if (battle && message.amount >= duel.lp[1]) {
+      const attack = duel.attackCard,
+        attacker = attack?.controller === 0 ? duel.query(0, L.MZONE)[attack.sequence] : null;
+      if (attacker && attacker.attack <= WEAK_FINISH_ATK) stats.weakFinish = true;
       if (attacker) {
-        if (attacker.attack >= 3000) s.bigFinish = true;
-        if (attacker.attack <= 1000) s.lowFinish = true;
-        if (duel.name(attacker.code) === 'Dark Magician Girl') s.dmgFinish = true;
+        if (attacker.attack >= BIG_FINISH_ATK) stats.bigFinish = true;
+        if (attacker.attack <= LOW_FINISH_ATK) stats.lowFinish = true;
+        if (duel.name(attacker.code) === 'Dark Magician Girl') stats.dmgFinish = true;
       }
     }
   }
   // Lifetime toss counts unlock Duke Devlin (Roll 10 dice and toss 10 coins, 2026-11-13).
-  if (m.type === M.TOSS_DICE && m.player === 0) s.diceRolled += m.results?.length || 0;
-  if (m.type === M.TOSS_COIN && m.player === 0)
-    for (const heads of m.results || []) {
-      s.coinsTossed++;
-      s.coinStreak = heads ? s.coinStreak + 1 : 0;
-      s.bestCoinStreak = Math.max(s.bestCoinStreak, s.coinStreak);
-      if (heads && duel.name(duel.effect?.code) === 'Time Wizard') s.timeWizardWins++;
+  if (message.type === M.TOSS_DICE && message.player === 0) stats.diceRolled += message.results?.length || 0;
+  if (message.type === M.TOSS_COIN && message.player === 0)
+    for (const heads of message.results || []) {
+      stats.coinsTossed++;
+      stats.coinStreak = heads ? stats.coinStreak + 1 : 0;
+      stats.bestCoinStreak = Math.max(stats.bestCoinStreak, stats.coinStreak);
+      if (heads && duel.name(duel.effect?.code) === 'Time Wizard') stats.timeWizardWins++;
     }
   // A chain link of yours that tossed a coin: monsters it destroys count as coin-toss kills (Sasuke Samurai #4).
-  if (m.type === M.TOSS_COIN && s.link?.player === 0) s.link.coin = true;
-  if (m.type === M.PAY_LPCOST && m.player === 0) s.lpPaid += m.amount || 0;
+  if (message.type === M.TOSS_COIN && stats.link?.player === 0) stats.link.coin = true;
+  if (message.type === M.PAY_LPCOST && message.player === 0) stats.lpPaid += message.amount || 0;
   if (
-    m.type === M.CONFIRM_CARDS &&
-    m.player === 0 &&
-    (m.cards || []).some(c => c.controller === 1 && c.location === L.HAND)
+    message.type === M.CONFIRM_CARDS &&
+    message.player === 0 &&
+    (message.cards || []).some(card => card.controller === 1 && card.location === L.HAND)
   )
-    s.handLooks++;
-  if (m.type === M.POS_CHANGE && s.link?.player === 0) {
-    const before = bits(m.prev_position ?? m.previous_position),
-      now = bits(m.position ?? m.current_position);
-    if (before & 5 && now & 8) s.flippedDown++;
+    stats.handLooks++;
+  if (message.type === M.POS_CHANGE && stats.link?.player === 0) {
+    const before = bits(message.prev_position ?? message.previous_position),
+      now = bits(message.position ?? message.current_position);
+    if (before & POS_FACEUP && now & POS_FACEDOWN_DEFENSE) stats.flippedDown++;
   }
-  if (m.type === M.CHAINING) {
-    s.releases = 0;
-    const player = m.triggering_controller ?? m.player ?? m.controller;
-    if (player === 0 && bits(duel.data[m.code]?.type) & TYPE_TRAP) {
-      s.trapActivated = true;
-      s.trapsActivated++;
+  if (message.type === M.CHAINING) {
+    stats.releases = 0;
+    const player = message.triggering_controller ?? message.player ?? message.controller;
+    if (player === 0 && bits(duel.data[message.code]?.type) & TYPE_TRAP) {
+      stats.trapActivated = true;
+      stats.trapsActivated++;
     }
-    if (player === 0 && bits(duel.data[m.code]?.type) & TYPE_SPELL && bits(duel.data[m.code]?.type) & TYPE_EQUIP)
-      s.equipActivated = true;
-    if (player === 0 && bits(duel.data[m.code]?.type) & TYPE_SPELL) s.spellActivated = true;
+    if (
+      player === 0 &&
+      bits(duel.data[message.code]?.type) & TYPE_SPELL &&
+      bits(duel.data[message.code]?.type) & TYPE_EQUIP
+    )
+      stats.equipActivated = true;
+    if (player === 0 && bits(duel.data[message.code]?.type) & TYPE_SPELL) stats.spellActivated = true;
   }
-  // s.link is the chain link now resolving: { player, trap (it is a Trap), cards and monsters it destroyed, coin (it tossed a coin) }.
-  if (m.type === M.CHAIN_SOLVING) {
-    const link = duel.activeChain?.find(c => c.link === m.chain_size);
-    s.link = link
+  // stats.link is the chain link now resolving: { player, trap (it is a Trap), cards and monsters it destroyed, coin (it tossed a coin) }.
+  if (message.type === M.CHAIN_SOLVING) {
+    const link = duel.activeChain?.find(card => card.link === message.chain_size);
+    stats.link = link
       ? { player: link.player, trap: !!(bits(duel.data[link.code]?.type) & TYPE_TRAP), cards: 0, monsters: 0 }
       : null;
   }
-  if (m.type === M.CHAIN_SOLVED || m.type === M.CHAIN_END) {
-    if (s.link?.player === 0) {
-      s.bestOneEffect = Math.max(s.bestOneEffect, s.link.cards);
-      if (s.link.trap) s.bestMirror = Math.max(s.bestMirror, s.link.monsters);
+  if (message.type === M.CHAIN_SOLVED || message.type === M.CHAIN_END) {
+    if (stats.link?.player === 0) {
+      stats.bestOneEffect = Math.max(stats.bestOneEffect, stats.link.cards);
+      if (stats.link.trap) stats.bestMirror = Math.max(stats.bestMirror, stats.link.monsters);
     }
-    s.link = null;
+    stats.link = null;
   }
-  if (m.type === M.SUMMONING && m.controller === 0) {
-    if (s.releases >= 3) s.tribute3 = true;
-    if (s.releases >= 1) s.tributeSummons++;
-    s.releases = 0;
+  if (message.type === M.SUMMONING && message.controller === 0) {
+    if (stats.releases >= TRIBUTE_FEAT_COUNT) stats.tribute3 = true;
+    if (stats.releases >= 1) stats.tributeSummons++;
+    stats.releases = 0;
   }
   if (
-    [M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(m.type) &&
-    m.controller === 0 &&
-    duel.name(m.code) === 'Dark Magician'
+    [M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(message.type) &&
+    message.controller === 0 &&
+    duel.name(message.code) === 'Dark Magician'
   )
-    s.dmSummons++;
+    stats.dmSummons++;
   // Original ATK from the card data, so relic or equip boosts never count; ? ATK counts as strong.
-  if ([M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(m.type) && m.controller === 0) {
-    const atk = Number(duel.data[m.code]?.attack ?? 0);
-    s.summons++;
-    s.maxSummonAtk = Math.max(s.maxSummonAtk, atk < 0 ? 99999 : atk);
-    if (m.type === M.FLIPSUMMONING) s.flipSummons++;
+  if ([M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(message.type) && message.controller === 0) {
+    const atk = Number(duel.data[message.code]?.attack ?? 0);
+    stats.summons++;
+    stats.maxSummonAtk = Math.max(stats.maxSummonAtk, atk < 0 ? UNKNOWN_ATK : atk);
+    if (message.type === M.FLIPSUMMONING) stats.flipSummons++;
   }
-  if (m.type === M.RECOVER && m.player === 0) s.lpGained += m.amount || 0;
-  if (m.type === M.ATTACK && m.card?.controller === 0 && !m.target) s.directAttacks++;
-  if (m.type === M.SPSUMMONING) s.releases = 0;
-  if (m.type === M.MOVE && m.from) {
-    // Move reason bits (REASON_*). When the message was not decoded with a reason, it is read from the raw bytes (offset 25).
+  if (message.type === M.RECOVER && message.player === 0) stats.lpGained += message.amount || 0;
+  if (message.type === M.ATTACK && message.card?.controller === 0 && !message.target) stats.directAttacks++;
+  if (message.type === M.SPSUMMONING) stats.releases = 0;
+  if (message.type === M.MOVE && message.from) {
+    // Move reason bits (REASON_*). When the message was not decoded with a reason, it is read from the raw bytes.
     const reason = bits(
-        m.reason ?? (m.wire?.length >= 29 ? new DataView(Uint8Array.from(m.wire).buffer).getUint32(25, true) : 0)
+        message.reason ??
+          (message.wire?.length >= MOVE_MIN_BYTES
+            ? new DataView(Uint8Array.from(message.wire).buffer).getUint32(MOVE_REASON_OFFSET, true)
+            : 0)
       ),
-      from = m.from,
-      to = m.to || {},
-      data = duel.data[Number(m.card)] || {};
+      from = message.from,
+      to = message.to || {},
+      data = duel.data[Number(message.card)] || {};
     const monster = !!(bits(data.type) & TYPE_MONSTER);
     if (from.controller === 0 && from.location === L.MZONE && reason & REASON_RELEASE && reason & REASON_SUMMON)
-      s.releases++;
+      stats.releases++;
     if (to.location === L.REMOVED && from.location !== L.REMOVED) {
-      s.banished++;
-      if (monster && bits(data.attribute) & ATTRIBUTE_LIGHT) s.lightBanished++;
-      if (monster && bits(data.attribute) & ATTRIBUTE_DARK) s.darkBanished++;
+      stats.banished++;
+      if (monster && bits(data.attribute) & ATTRIBUTE_LIGHT) stats.lightBanished++;
+      if (monster && bits(data.attribute) & ATTRIBUTE_DARK) stats.darkBanished++;
     }
-    if (from.location === L.GRAVE && to.location === L.MZONE && to.controller === 0) s.graveSpecials++;
-    if (from.controller === 1 && from.location === L.MZONE && to.location === L.HAND) s.bounced++;
-    if (from.controller === 0 && from.location === L.MZONE && to.location === L.EXTRA) s.toExtra++;
+    if (from.location === L.GRAVE && to.location === L.MZONE && to.controller === 0) stats.graveSpecials++;
+    if (from.controller === 1 && from.location === L.MZONE && to.location === L.HAND) stats.bounced++;
+    if (from.controller === 0 && from.location === L.MZONE && to.location === L.EXTRA) stats.toExtra++;
     if (
       from.controller === 1 &&
       from.location === L.HAND &&
       to.location === L.GRAVE &&
       reason & REASON_DISCARD &&
-      s.link?.player === 0
+      stats.link?.player === 0
     )
-      s.oppDiscards++;
+      stats.oppDiscards++;
     if (
       reason & REASON_DESTROY &&
       from.controller === 1 &&
       from.location === L.MZONE &&
-      s.link?.player === 0 &&
-      s.link.coin
+      stats.link?.player === 0 &&
+      stats.link.coin
     )
-      s.coinKills++;
+      stats.coinKills++;
     if (from.location === L.GRAVE && to.location === L.HAND && to.controller === 0 && bits(data.type) & TYPE_SPELL)
-      s.spellsRecovered++;
+      stats.spellsRecovered++;
     if (reason & REASON_DESTROY && from.location === L.MZONE) {
-      if (from.controller === 0 && reason & REASON_BATTLE) s.ownBattleDestroyed++;
-      if (from.controller === 1 && bits(from.position) & 10) s.faceDownDestroyed++;
+      if (from.controller === 0 && reason & REASON_BATTLE) stats.ownBattleDestroyed++;
+      if (from.controller === 1 && bits(from.position) & POS_FACEDOWN) stats.faceDownDestroyed++;
     }
     if (reason & REASON_DESTROY && onField(from.location)) {
       if (from.controller === 1) {
-        if (s.link) {
-          s.link.cards++;
-          if (from.location === L.MZONE) s.link.monsters++;
+        if (stats.link) {
+          stats.link.cards++;
+          if (from.location === L.MZONE) stats.link.monsters++;
         }
         if (from.location === L.MZONE) {
-          s.turnMonsters++;
-          s.bestTurnMonsters = Math.max(s.bestTurnMonsters, s.turnMonsters);
+          stats.turnMonsters++;
+          stats.bestTurnMonsters = Math.max(stats.bestTurnMonsters, stats.turnMonsters);
         }
-        if (from.location === L.MZONE && reason & REASON_BATTLE && bits(data.race) & RACE_DRAGON) s.dragonsByBattle++;
+        if (from.location === L.MZONE && reason & REASON_BATTLE && bits(data.race) & RACE_DRAGON)
+          stats.dragonsByBattle++;
       }
       // Spell/Trap Zone sequence 5 is the Field Zone; Field Spells are not counted here.
-      if (from.location === L.SZONE && !(from.sequence === 5)) {
-        s.turnSpells++;
-        s.bestTurnSpells = Math.max(s.bestTurnSpells, s.turnSpells);
+      if (from.location === L.SZONE && !(from.sequence === FIELD_ZONE_SEQUENCE)) {
+        stats.turnSpells++;
+        stats.bestTurnSpells = Math.max(stats.bestTurnSpells, stats.turnSpells);
       }
     }
-    if (to.controller === 0 && to.location === L.MZONE) readField(duel, s);
+    if (to.controller === 0 && to.location === L.MZONE) readField(duel, stats);
   }
-  if ((m.type === M.POS_CHANGE && m.controller === 0) || [M.SUMMONED, M.SPSUMMONED, M.FLIPSUMMONED].includes(m.type))
-    readField(duel, s);
+  if (
+    (message.type === M.POS_CHANGE && message.controller === 0) ||
+    [M.SUMMONED, M.SPSUMMONED, M.FLIPSUMMONED].includes(message.type)
+  )
+    readField(duel, stats);
 }
 
 // Card count of a location; uses the core's count query when the core has it, otherwise queries the cards.
@@ -308,19 +344,19 @@ const count = (duel, location, player = 0) =>
   duel.core?.duelQueryCount
     ? duel.core.duelQueryCount(duel.h, player, location)
     : duel.query(player, location).filter(Boolean).length;
-// The end-of-duel half: what the player controls, holds and has left when the duel is decided.
-// The end-of-duel event sent to sleeve_progress.py: the counters plus the final board.
+// The end-of-duel event sent to sleeve_progress.py: the counters plus what the player controls, holds and has left
+// when the duel is decided.
 // fieldRaces is a bitmask of the Types of the monsters the player controls.
 export function sleeveMetricsEvent(duel) {
   // "Win while you control X" counts face-down monsters too: a Set monster is still yours (Nori, Discord 2026-11-20:
   // a face-down Blue-Eyes Ultimate Dragon did not count). Only zeroAtk below needs the monster face-up.
-  const s = sleeveMetrics(duel),
-    controlled = duel.query(0, L.MZONE).filter(c => c && c.code),
-    faceUp = controlled.filter(c => c.position & 5),
-    field = controlled.map(c => duel.name(c.code));
-  const { link, releases, coinStreak, turnMonsters, turnSpells, oppTurnLp, oppPeakLp, ...rest } = s;
+  const stats = sleeveMetrics(duel),
+    controlled = duel.query(0, L.MZONE).filter(card => card && card.code),
+    faceUp = controlled.filter(card => card.position & POS_FACEUP),
+    field = controlled.map(card => duel.name(card.code));
+  const { link, releases, coinStreak, turnMonsters, turnSpells, oppTurnLp, oppPeakLp, ...rest } = stats;
   // fieldRaces: every Type among the monsters you control at the end (the "win while you control a Warrior" sleeves).
-  const fieldRaces = controlled.reduce((r, c) => r | bits(duel.data[c.code]?.race || c.race), 0);
+  const fieldRaces = controlled.reduce((races, card) => races | bits(duel.data[card.code]?.race || card.race), 0);
   return {
     kind: 'sleeve_metrics',
     ...rest,
@@ -332,7 +368,7 @@ export function sleeveMetricsEvent(duel) {
     oppHand: count(duel, L.HAND, 1),
     monsters: count(duel, L.MZONE),
     oppMonsters: count(duel, L.MZONE, 1),
-    zeroAtk: faceUp.some(c => Number(c.attack) === 0),
+    zeroAtk: faceUp.some(card => Number(card.attack) === 0),
     turn: duel.turn,
     winReason: duel.finished ? Number(duel.finished.reason) : null
   };

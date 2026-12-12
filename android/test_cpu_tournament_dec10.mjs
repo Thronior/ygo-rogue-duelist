@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const T = await import('./web/cpu-tournament.js');
 const { MobileDuel } = await import('./web/duel.js');
 const root = fileURLToPath(new URL('../', import.meta.url)),
@@ -135,7 +135,7 @@ ok(
   ),
   'fire background'
 );
-ok(hasCode(viewer, "showTournament('',{intro:n})"), 'VS intro plays before each watched duel');
+ok(hasCodeAnyName(viewer, "showTournament('',{intro:NAME})"), 'VS intro plays before each watched duel');
 
 // A real 4-deck tournament played out like "Skip duel".
 const data = json('android/web/engine-data.json'),

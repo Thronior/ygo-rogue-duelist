@@ -5,68 +5,83 @@
 // each decision is one property lookup on the card's data, plus the hint's conditions when it has some.
 const NONE = { activation: () => null, wrap: api => api };
 const SELECT_TRIBUTE = 20; // OCG message type: Tribute choices (no target hint there)
-const present = new WeakMap();
+const FIRST_EXTRA_SZONE_SEQUENCE = 5; // Spell/Trap Zone sequence 5 and up: the Field Zone and Pendulum Zones
+const COMBO_ACTIVATION_SCORE = 110; // a combo step's lowest activation score
+// Scores added to or taken from the game's own scores. Each one is larger than the ordinary scores it must outrank.
+const NEVER_PICK_PENALTY = 100000; // a kept card or fodder 'never': picked after every other card
+const OPPONENT_TARGET_BONUS = 100000; // a `targets` hint: the opponent's cards before ours
+const FODDER_FIRST_BONUS = 5000; // fodder 'first' (Tributes)
+const TARGET_GROUP_BONUS = 20000; // a `targets` hint's group (face-down, Spell/Trap...) before any ATK difference
+const WEAKEST_BASE = 10000; // `targets: weakest`: this minus the ATK, so the lowest ATK scores highest
+const SET_ALWAYS_BONUS = 1000;
+const COMBO_SUMMON_BONUS = 10000;
+const DEFAULT_PRIORITY = 5; // a hint's `priority` when it has none
+const PRIORITY_STEP = 100; // summon score per `priority` point
+const REMOVE_IT_FIRST_BONUS = 50000; // remove_it 'first': our effects pick that card first
+const hintsSeen = new WeakMap();
 // True when any card in the duel data has a mod CPU hint; cached per data object.
 function hintsIn(data) {
   if (!data || typeof data !== 'object') return false;
-  let v = present.get(data);
-  if (v === undefined) {
-    v = false;
-    for (const k in data)
-      if (data[k]?.cpu) {
-        v = true;
+  let found = hintsSeen.get(data);
+  if (found === undefined) {
+    found = false;
+    for (const code in data)
+      if (data[code]?.cpu) {
+        found = true;
         break;
       }
-    present.set(data, v);
+    hintsSeen.set(data, found);
   }
-  return v;
+  return found;
 }
-// ctx: the smart_policy view {e,p,L,q,name,data,atk,face,own,enemy,hand,back,theirBack,prompt,planDamage}.
 // Whether the duel data holds any mod hint (one cached lookup per duel data).
 export const hasCpuHints = hintsIn;
 // The hint layer for one CPU decision: { activation, wrap, holds }, or NONE when the duel data has no hints.
+// ctx: the smart_policy view {e,p,L,q,name,data,atk,face,own,enemy,hand,back,theirBack,prompt,planDamage}.
 export function cpuHints(ctx) {
   const { e, p, L, face, own, enemy, hand, back, theirBack, prompt } = ctx;
   if (!hintsIn(e.data)) return NONE;
   // The mod hint of a card (looked up by its code), or null.
-  const hintOf = c => (c && e.data[c.code]?.cpu) || null;
+  const hintOf = card => (card && e.data[card.code]?.cpu) || null;
   const zone = (side, loc) => ctx.q(side, loc);
-  // Spell/Trap Zone cards only: sequence 5 and up are the Field Zone and Pendulum Zones.
-  const backrow = list => list.filter(x => (x.sequence ?? 0) < 5).length;
+  // Spell/Trap Zone cards only, without the Field Zone and Pendulum Zones.
+  const backrow = list => list.filter(card => (card.sequence ?? 0) < FIRST_EXTRA_SZONE_SEQUENCE).length;
   // True when a face-up card with `code` is on the field: side 'you', 'opponent', or anything else for either.
   const onField = (code, side) =>
     (side === 'opponent' ? [] : [...own, ...back])
       .concat(side === 'you' ? [] : [...enemy, ...theirBack])
-      .some(x => x.code === code && face(x));
+      .some(card => card.code === code && face(card));
   // The same for the Graveyards.
   const inGrave = (code, side) =>
     (side === 'opponent' ? [] : zone(p, L.GRAVE))
       .concat(side === 'you' ? [] : zone(1 - p, L.GRAVE))
-      .some(x => x.code === code);
+      .some(card => card.code === code);
   // A count against a condition's min/max; with neither given it means "at least 1".
-  const between = (n, c) => n >= (c.min ?? (c.max === undefined ? 1 : 0)) && (c.max === undefined || n <= c.max);
+  const between = (count, condition) =>
+    count >= (condition.min ?? (condition.max === undefined ? 1 : 0)) &&
+    (condition.max === undefined || count <= condition.max);
   let canWin = null;
   // One hint condition ({k: kind, min, max, ...}): true when it holds right now.
-  const test = c => {
-    switch (c.k) {
+  const test = condition => {
+    switch (condition.k) {
       case 'opp_monsters':
-        return between(enemy.length, c);
+        return between(enemy.length, condition);
       case 'own_monsters':
-        return between(own.length, c);
+        return between(own.length, condition);
       case 'opp_backrow':
-        return between(backrow(theirBack), c);
+        return between(backrow(theirBack), condition);
       case 'own_backrow':
-        return between(backrow(back), c);
+        return between(backrow(back), condition);
       case 'hand':
-        return between(hand.length, c);
+        return between(hand.length, condition);
       case 'lp_below':
-        return e.lp[p] < c.n;
+        return e.lp[p] < condition.n;
       case 'lp_above':
-        return e.lp[p] > c.n;
+        return e.lp[p] > condition.n;
       case 'opp_lp_below':
-        return e.lp[1 - p] < c.n;
+        return e.lp[1 - p] < condition.n;
       case 'turn_min':
-        return e.turn >= c.n;
+        return e.turn >= condition.n;
       case 'can_win':
         return (canWin ??= (() => {
           try {
@@ -77,7 +92,7 @@ export function cpuHints(ctx) {
         })());
       case 'opp_stronger': {
         const best = Math.max(0, ...own.filter(face).map(ctx.atk));
-        return enemy.some(x => face(x) && ctx.atk(x) > best);
+        return enemy.some(card => face(card) && ctx.atk(card) > best);
       }
       case 'my_turn':
         return e.player === p;
@@ -86,42 +101,44 @@ export function cpuHints(ctx) {
       case 'being_attacked':
         return !!e.attackCard && e.attackCard.controller === 1 - p;
       case 'on_field':
-        return onField(c.card, c.side || 'any');
+        return onField(condition.card, condition.side || 'any');
       case 'in_grave':
-        return inGrave(c.card, c.side || 'any');
+        return inGrave(condition.card, condition.side || 'any');
       default:
         return false;
     }
   };
   // True when every condition holds (a condition with `not` must fail instead).
-  const holds = list => (list || []).every(c => !!test(c) !== !!c.not);
+  const holds = list => (list || []).every(condition => !!test(condition) !== !!condition.not);
   // keep: in hand until its conditions hold; with no condition it stays there (only a lethal summon still plays it).
-  const held = (h, c) => !!h.keep && c.location === L.HAND && !(h.when?.length && holds(h.when));
+  const held = (hint, card) => !!hint.keep && card.location === L.HAND && !(hint.when?.length && holds(hint.when));
   // Combo lines: "with these on our field, play A, then B...". A step is done once that card was activated this turn or
   // is face-up on our field; the next one not done is played first (before the CPU's own plans, never before lethal).
   const done = code =>
     (e.activationCounts?.get(`${e.turn}:${p}:${code}`) || 0) > 0 ||
-    [...own, ...back].some(x => x.code === code && face(x));
+    [...own, ...back].some(card => card.code === code && face(card));
   // True when the combo's `with` cards are all face-up on our field.
-  const ready = combo => combo.with.every(code => [...own, ...back].some(x => x.code === code && face(x)));
-  // The combo whose next step is card c, or null.
-  const comboTurn = c => {
-    for (const combo of hintOf(c)?.combos || []) {
+  const ready = combo => combo.with.every(code => [...own, ...back].some(card => card.code === code && face(card)));
+  // The combo whose next step is `card`, or null.
+  const comboTurn = card => {
+    for (const combo of hintOf(card)?.combos || []) {
       if (!ready(combo)) continue;
-      const at = combo.play.indexOf(c.code);
-      if (at < 0 || done(c.code)) continue;
-      if (combo.play.slice(0, at).every(done)) return combo;
+      const step = combo.play.indexOf(card.code);
+      if (step < 0 || done(card.code)) continue;
+      if (combo.play.slice(0, step).every(done)) return combo;
     }
     return null;
   };
   // A later step waits while an earlier one not done yet is still in our hand or on our field.
-  const comboWaits = c =>
-    (hintOf(c)?.combos || []).some(combo => {
+  const comboWaits = card =>
+    (hintOf(card)?.combos || []).some(combo => {
       if (!ready(combo)) return false;
-      const at = combo.play.indexOf(c.code);
-      if (at <= 0 || done(c.code)) return false;
-      return combo.play.slice(0, at).some(code => !done(code) && [...hand, ...own, ...back].some(x => x.code === code));
-    }) && !comboTurn(c);
+      const step = combo.play.indexOf(card.code);
+      if (step <= 0 || done(card.code)) return false;
+      return combo.play
+        .slice(0, step)
+        .some(code => !done(code) && [...hand, ...own, ...back].some(other => other.code === code));
+    }) && !comboTurn(card);
   const STEPS = [
     ['activates', 'activate'],
     ['summons', 'summon'],
@@ -132,15 +149,15 @@ export function cpuHints(ctx) {
   function comboLine() {
     if (!prompt || !Array.isArray(prompt.summons) || e.player !== p) return null;
     for (const [list, kind] of STEPS)
-      for (const [index, c] of (prompt[list] || []).entries()) {
-        const h = hintOf(c);
-        if (!h?.combos || h.activate === 'never') continue;
-        const combo = comboTurn(c);
+      for (const [index, card] of (prompt[list] || []).entries()) {
+        const hint = hintOf(card);
+        if (!hint?.combos || hint.activate === 'never') continue;
+        const combo = comboTurn(card);
         if (combo)
           return {
             id: 'mod-combo',
             name: combo.name,
-            start: { kind, index, code: c.code },
+            start: { kind, index, code: card.code },
             payoff: [],
             kept: [],
             lost: [],
@@ -153,135 +170,155 @@ export function cpuHints(ctx) {
     return null;
   }
 
-  // The hint's activation score for card c: -1 to hold it, a score, or null to let the game decide. While answering a
+  // The hint's activation score for `card`: -1 to hold it, a score, or null to let the game decide. While answering a
   // chain (`chain`) combo order is not used.
-  function activation(c, chain = false) {
-    const h = hintOf(c);
-    if (!h) return null;
-    if (held(h, c)) return -1;
-    if (h.activate === 'never') return -1;
-    if (!chain && h.combos && comboWaits(c)) return -1;
-    if (h.activate === 'always') return h.score;
-    if (h.activate === 'when') return holds(h.when) ? h.score : -1;
-    if (!chain && h.combos && comboTurn(c)) return Math.max(h.score, 110);
+  function activation(card, chain = false) {
+    const hint = hintOf(card);
+    if (!hint) return null;
+    if (held(hint, card)) return -1;
+    if (hint.activate === 'never') return -1;
+    if (!chain && hint.combos && comboWaits(card)) return -1;
+    if (hint.activate === 'always') return hint.score;
+    if (hint.activate === 'when') return holds(hint.when) ? hint.score : -1;
+    if (!chain && hint.combos && comboTurn(card)) return Math.max(hint.score, COMBO_ACTIVATION_SCORE);
     return null;
   }
 
   // Target hints: the card whose effect is resolving chooses cards on the field or in a Graveyard (never costs from the
   // hand, never Tributes). The opponent's cards come first when it can choose either side.
-  const KEY = {
-    strongest: x => ctx.atk(x),
-    weakest: x => 10000 - ctx.atk(x),
-    face_down: x => (face(x) ? 0 : 20000) + ctx.atk(x),
-    face_up: x => (face(x) ? 20000 : 0) + ctx.atk(x),
-    spell_trap: x => (x.location === L.SZONE ? 20000 : 0) + ctx.atk(x),
-    monster: x => (x.location === L.MZONE ? 20000 : 0) + ctx.atk(x)
+  const TARGET_ORDER = {
+    strongest: card => ctx.atk(card),
+    weakest: card => WEAKEST_BASE - ctx.atk(card),
+    face_down: card => (face(card) ? 0 : TARGET_GROUP_BONUS) + ctx.atk(card),
+    face_up: card => (face(card) ? TARGET_GROUP_BONUS : 0) + ctx.atk(card),
+    spell_trap: card => (card.location === L.SZONE ? TARGET_GROUP_BONUS : 0) + ctx.atk(card),
+    monster: card => (card.location === L.MZONE ? TARGET_GROUP_BONUS : 0) + ctx.atk(card)
   };
-  // With a `targets` hint, the resolving card's own picks: the opponent's cards first, ordered by the hint's KEY.
-  // Otherwise the game's own score, moved by the candidate's keep/fodder hint.
-  function targetScore(base, fxN, cand, info) {
-    const h = e.effect?.player === p ? hintOf(e.effect) : null;
+  // With a `targets` hint, the resolving card's own picks: the opponent's cards first, ordered by the hint's
+  // TARGET_ORDER. Otherwise the game's own score, moved by the candidate's keep/fodder hint.
+  function targetScore(base, fxN, candidate, info) {
+    const hint = e.effect?.player === p ? hintOf(e.effect) : null;
     if (
-      !h?.targets ||
-      !cand ||
+      !hint?.targets ||
+      !candidate ||
       prompt?.type === SELECT_TRIBUTE ||
-      ![L.MZONE, L.SZONE, L.GRAVE].includes(cand.location)
+      ![L.MZONE, L.SZONE, L.GRAVE].includes(candidate.location)
     ) {
       // The game's own score for this pick (Tributes, costs...); our card's fodder hint moves it (higher is picked first).
-      const v = base(fxN, cand, info),
-        f = (cand?.controller ?? p) === p ? hintOf(cand) : null;
-      if (v === null || v === undefined || !f) return v;
-      return f.keep || f.fodder === 'never' ? v - 100000 : f.fodder === 'first' ? v + 5000 : v;
+      const score = base(fxN, candidate, info),
+        ownHint = (candidate?.controller ?? p) === p ? hintOf(candidate) : null;
+      if (score === null || score === undefined || !ownHint) return score;
+      return ownHint.keep || ownHint.fodder === 'never'
+        ? score - NEVER_PICK_PENALTY
+        : ownHint.fodder === 'first'
+          ? score + FODDER_FIRST_BONUS
+          : score;
     }
     const field =
-      cand.location === L.MZONE ? zone(cand.controller, L.MZONE).find(x => x.sequence === cand.sequence) || cand : cand;
-    return ((cand.controller ?? p) !== p ? 100000 : 0) + KEY[h.targets](field);
+      candidate.location === L.MZONE
+        ? zone(candidate.controller, L.MZONE).find(card => card.sequence === candidate.sequence) || candidate
+        : candidate;
+    return ((candidate.controller ?? p) !== p ? OPPONENT_TARGET_BONUS : 0) + TARGET_ORDER[hint.targets](field);
   }
   const FODDER = { first: -5000, never: 100000 };
   // A card's cost to lose (as a cost or a discard), raised by its keep hint or moved by its fodder hint.
-  const keepCost = (c, base) => {
-    const h = hintOf(c);
-    if (!h) return base;
-    if (h.keep) return base + 100000;
-    return base + (FODDER[h.fodder] || 0);
+  const keepCost = (card, base) => {
+    const hint = hintOf(card);
+    if (!hint) return base;
+    if (hint.keep) return base + NEVER_PICK_PENALTY;
+    return base + (FODDER[hint.fodder] || 0);
   };
 
   // Wraps smart_policy's decision api: each decision checks the card's hint first, else the game's own answer stands.
   function wrap(api) {
-    const sets = { ...api };
-    sets.activation = api.activation;
-    sets.setAllowed = c => {
-      const h = hintOf(c);
-      if (h) {
-        if (h.set === 'never' || held(h, c)) return false;
-        if (h.set === 'always') return true;
+    const wrapped = { ...api };
+    wrapped.activation = api.activation;
+    wrapped.setAllowed = card => {
+      const hint = hintOf(card);
+      if (hint) {
+        if (hint.set === 'never' || held(hint, card)) return false;
+        if (hint.set === 'always') return true;
       }
-      return api.setAllowed(c);
+      return api.setAllowed(card);
     };
-    sets.setScore = c => {
-      const h = hintOf(c),
-        base = api.setScore(c);
-      return h?.set === 'always' ? (Number(base) || 0) + 1000 : base;
+    wrapped.setScore = card => {
+      const hint = hintOf(card),
+        base = api.setScore(card);
+      return hint?.set === 'always' ? (Number(base) || 0) + SET_ALWAYS_BONUS : base;
     };
-    sets.preferSet = c => {
-      const h = hintOf(c);
-      if (h?.summon === 'set' || h?.summon === 'defense') return true;
-      if (h?.summon === 'attack' || (h && comboTurn(c))) return false;
-      return api.preferSet(c);
+    wrapped.preferSet = card => {
+      const hint = hintOf(card);
+      if (hint?.summon === 'set' || hint?.summon === 'defense') return true;
+      if (hint?.summon === 'attack' || (hint && comboTurn(card))) return false;
+      return api.preferSet(card);
     };
-    sets.saferPosition = c => {
-      const h = hintOf(c);
-      if (h?.summon === 'attack') return true;
-      if (h?.summon === 'set' || h?.summon === 'defense') return false;
-      return api.saferPosition(c);
+    wrapped.saferPosition = card => {
+      const hint = hintOf(card);
+      if (hint?.summon === 'attack') return true;
+      if (hint?.summon === 'set' || hint?.summon === 'defense') return false;
+      return api.saferPosition(card);
     };
-    sets.summonScore = c => {
-      const h = hintOf(c),
-        base = api.summonScore(c);
-      if (!h) return base;
-      if (held(h, c) || h.summon === 'set' || h.summon === 'defense' || (h.combos && comboWaits(c))) return -1;
-      if (comboTurn(c)) return Math.max(0, base) + 10000;
-      return h.summon === 'attack' || h.priority ? Math.max(0, base) + (h.priority || 5) * 100 : base;
+    wrapped.summonScore = card => {
+      const hint = hintOf(card),
+        base = api.summonScore(card);
+      if (!hint) return base;
+      if (held(hint, card) || hint.summon === 'set' || hint.summon === 'defense' || (hint.combos && comboWaits(card)))
+        return -1;
+      if (comboTurn(card)) return Math.max(0, base) + COMBO_SUMMON_BONUS;
+      return hint.summon === 'attack' || hint.priority
+        ? Math.max(0, base) + (hint.priority || DEFAULT_PRIORITY) * PRIORITY_STEP
+        : base;
     };
-    sets.summonUtility = c => {
-      const h = hintOf(c);
-      if (h && !held(h, c) && (h.summon === 'attack' || comboTurn(c))) return true;
-      return api.summonUtility(c);
+    wrapped.summonUtility = card => {
+      const hint = hintOf(card);
+      if (hint && !held(hint, card) && (hint.summon === 'attack' || comboTurn(card))) return true;
+      return api.summonUtility(card);
     };
-    sets.tributeWorth = (c, setting) => {
-      const h = hintOf(c);
-      if (h && held(h, c)) return false;
-      return api.tributeWorth(c, setting);
+    wrapped.tributeWorth = (card, setting) => {
+      const hint = hintOf(card);
+      if (hint && held(hint, card)) return false;
+      return api.tributeWorth(card, setting);
     };
-    sets.position = (n, c) => {
-      const h = hintOf(c);
-      if (h?.summon === 'attack') return true;
-      if (h?.summon === 'defense' || h?.summon === 'set') return false;
-      return api.position(n, c);
+    wrapped.position = (n, card) => {
+      const hint = hintOf(card);
+      if (hint?.summon === 'attack') return true;
+      if (hint?.summon === 'defense' || hint?.summon === 'set') return false;
+      return api.position(n, card);
     };
     // remove_it on a face-up card of the opponent's: our effects pick it last (never) or first (first), whatever picks them.
-    sets.targetScore = (fxN, cand, info) => {
-      const v = targetScore(api.targetScore, fxN, cand, info);
-      const h =
-        cand && (cand.controller ?? p) !== p && face(cand) && [L.MZONE, L.SZONE].includes(cand.location)
-          ? hintOf(cand)?.remove_it
+    wrapped.targetScore = (fxN, candidate, info) => {
+      const score = targetScore(api.targetScore, fxN, candidate, info);
+      const removeIt =
+        candidate &&
+        (candidate.controller ?? p) !== p &&
+        face(candidate) &&
+        [L.MZONE, L.SZONE].includes(candidate.location)
+          ? hintOf(candidate)?.remove_it
           : null;
-      return !h || v === null || v === undefined ? v : h === 'never' ? v - 100000 : v + 50000;
+      return !removeIt || score === null || score === undefined
+        ? score
+        : removeIt === 'never'
+          ? score - NEVER_PICK_PENALTY
+          : score + REMOVE_IT_FIRST_BONUS;
     };
-    sets.tributeAdj = c => {
-      const h = hintOf(c),
-        base = api.tributeAdj(c);
-      if (!h) return base;
-      return h.keep || h.fodder === 'never' ? base - 100000 : h.fodder === 'first' ? base + 5000 : base;
+    wrapped.tributeAdj = card => {
+      const hint = hintOf(card),
+        base = api.tributeAdj(card);
+      if (!hint) return base;
+      return hint.keep || hint.fodder === 'never'
+        ? base - NEVER_PICK_PENALTY
+        : hint.fodder === 'first'
+          ? base + FODDER_FIRST_BONUS
+          : base;
     };
-    sets.expendable = c => keepCost(c, api.expendable(c));
-    sets.handLoss = c => keepCost(c, api.handLoss(c));
-    sets.comboChoice = useful => {
+    wrapped.expendable = card => keepCost(card, api.expendable(card));
+    wrapped.handLoss = card => keepCost(card, api.handLoss(card));
+    wrapped.comboChoice = useful => {
       const line = api.comboChoice(useful);
       if (line?.lethal) return line;
       return comboLine() || line;
     };
-    return sets;
+    return wrapped;
   }
   return { activation, wrap, holds };
 }

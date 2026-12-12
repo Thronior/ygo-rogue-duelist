@@ -4,18 +4,31 @@
 // WebKitGTK (the Linux app) quirks.
 import { assetURL, originalAssetPath, fetchedMediaURL } from './startup-assets.js';
 import { audioGains } from './audio-gains.js';
+
+const HAVE_ENOUGH_DATA = 4; // HTMLMediaElement readyState: can play through
+const COMPRESSOR_THRESHOLD_DB = -8; // the shared compressor's tuning
+const COMPRESSOR_KNEE_DB = 6;
+const COMPRESSOR_RATIO = 8;
+const COMPRESSOR_ATTACK_S = 0.003;
+const COMPRESSOR_RELEASE_S = 0.18;
+const DISCONNECT_DELAY_MS = 600; // WebKitGTK still has this much buffered after "ended" (see balancedVolume)
+const EFFECT_LOADS_AT_ONCE = 2; // sound effects fetched and decoded in parallel at boot
+const STOP_FADE_S = 0.025; // release fade that avoids a click when a sound is cut
+const STOP_AFTER_S = 0.03; // the source stops just after that fade
+const END_MARGIN_S = 0.02; // an offset stays this far before a buffer's end
+const TAIL_STOP_MARGIN_S = 0.02; // a faded tail stops this long after its fade
 // Master Volume (Settings › Sound, user 2026-11-14) scales everything after the compressor, so every slider below it
 // keeps its own balance. Without Web Audio it scales the element volume instead.
 let context,
-  master,
-  out,
+  compressor,
+  masterGain,
   masterLevel = 1,
   silent = false;
 // percent 0-100 from Settings > Sound; applied after the compressor.
 export function setMasterVolume(percent) {
-  const n = Number(percent);
-  masterLevel = Number.isFinite(n) ? Math.max(0, Math.min(1, n / 100)) : 1;
-  if (out) out.gain.value = masterLevel;
+  const value = Number(percent);
+  masterLevel = Number.isFinite(value) ? Math.max(0, Math.min(1, value / 100)) : 1;
+  if (masterGain) masterGain.gain.value = masterLevel;
 }
 // Muted means really silent (Discord, web app, 2026-11-14: other apps' music stopped although every slider was 0).
 // On phones a page that starts audio, even at volume 0, takes over the phone's audio and pauses music or videos
@@ -52,58 +65,58 @@ const waiting = new WeakMap(),
 // True if some live element still plays a blob: URL (so fetchedMediaURL must not free it).
 const fetchedInUse = url => {
   for (const ref of fetchedUsers) {
-    const el = ref.deref();
-    if (!el) fetchedUsers.delete(ref);
-    else if (el.src === url) return true;
+    const element = ref.deref();
+    if (!element) fetchedUsers.delete(ref);
+    else if (element.src === url) return true;
   }
   return false;
 };
 // Resolves on canplaythrough, or after LOAD_WAIT_MS (then play() starts as it used to).
-function canPlayThrough(el) {
+function canPlayThrough(element) {
   return new Promise((resolve, reject) => {
     const done = error => {
       clearTimeout(timer);
-      el.removeEventListener('canplaythrough', ok);
-      el.removeEventListener('error', fail);
+      element.removeEventListener('canplaythrough', onLoaded);
+      element.removeEventListener('error', onError);
       if (error) reject(error);
       else resolve();
     };
-    const ok = () => done(),
-      fail = () => done(el.error || Error('Audio could not load')),
-      timer = setTimeout(ok, LOAD_WAIT_MS);
-    el.addEventListener('canplaythrough', ok);
-    el.addEventListener('error', fail);
+    const onLoaded = () => done(),
+      onError = () => done(element.error || Error('Audio could not load')),
+      timer = setTimeout(onLoaded, LOAD_WAIT_MS);
+    element.addEventListener('canplaythrough', onLoaded);
+    element.addEventListener('error', onError);
   });
 }
 // A pause() or a newer play() of another source drops the wait (waiting no longer holds this entry).
-async function playWhenLoaded(el, entry, start) {
-  const current = () => waiting.get(el) === entry;
+async function playWhenLoaded(element, entry, start) {
+  const current = () => waiting.get(element) === entry;
   try {
-    if (linuxApp && /^ygo:/i.test(el.src)) {
-      const url = await fetchedMediaURL(el.src, originalPathsKey(new URL(el.src).pathname), fetchedInUse);
+    if (linuxApp && /^ygo:/i.test(element.src)) {
+      const url = await fetchedMediaURL(element.src, originalPathsKey(new URL(element.src).pathname), fetchedInUse);
       if (!current()) return;
-      if (!fetchTracked.has(el)) {
-        fetchTracked.add(el);
-        fetchedUsers.add(new WeakRef(el));
+      if (!fetchTracked.has(element)) {
+        fetchTracked.add(element);
+        fetchedUsers.add(new WeakRef(element));
       }
       entry.url = url;
-      el.src = url;
-      el.load();
+      element.src = url;
+      element.load();
     }
-    if (el.readyState < 4) await canPlayThrough(el);
+    if (element.readyState < HAVE_ENOUGH_DATA) await canPlayThrough(element);
   } catch (error) {
-    if (current()) waiting.delete(el);
+    if (current()) waiting.delete(element);
     throw error;
   }
   if (!current()) return;
-  waiting.delete(el);
+  waiting.delete(element);
   return start();
 }
 // Sound elements set to 0 (by their slider or Master Volume) never start; videos are muted and unaffected.
 if (globalThis.HTMLMediaElement) {
   const elementPlay = HTMLMediaElement.prototype.play,
     elementPause = HTMLMediaElement.prototype.pause;
-  const blocked = el => (silent && !(el instanceof HTMLVideoElement)) || quiet.has(el);
+  const blocked = element => (silent && !(element instanceof HTMLVideoElement)) || quiet.has(element);
   HTMLMediaElement.prototype.play = function () {
     if ((silent && !(this instanceof HTMLVideoElement)) || quiet.has(this)) {
       this.pause();
@@ -112,7 +125,7 @@ if (globalThis.HTMLMediaElement) {
     if (!webkitGtk || this instanceof HTMLVideoElement) return elementPlay.call(this);
     const pending = waiting.get(this);
     if (pending && (pending.src === this.src || pending.url === this.src)) return pending.promise;
-    if (this.readyState >= 4 && !(linuxApp && /^ygo:/i.test(this.src))) return elementPlay.call(this);
+    if (this.readyState >= HAVE_ENOUGH_DATA && !(linuxApp && /^ygo:/i.test(this.src))) return elementPlay.call(this);
     const entry = { src: this.src };
     waiting.set(this, entry);
     return (entry.promise = playWhenLoaded(this, entry, () =>
@@ -127,7 +140,7 @@ if (globalThis.HTMLMediaElement) {
 }
 // Current master gain (0-1).
 export function masterOutputLevel() {
-  return out ? out.gain.value : masterLevel;
+  return masterGain ? masterGain.gain.value : masterLevel;
 }
 // AudioContext state ('running', 'suspended', ...) or 'none' before the first sound.
 export function audioEngineState() {
@@ -141,16 +154,16 @@ function graph() {
   const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!AudioContext) return null;
   context = new AudioContext();
-  master = context.createDynamicsCompressor();
-  master.threshold.value = -8;
-  master.knee.value = 6;
-  master.ratio.value = 8;
-  master.attack.value = 0.003;
-  master.release.value = 0.18;
-  out = context.createGain();
-  out.gain.value = masterLevel;
-  master.connect(out);
-  out.connect(context.destination);
+  compressor = context.createDynamicsCompressor();
+  compressor.threshold.value = COMPRESSOR_THRESHOLD_DB;
+  compressor.knee.value = COMPRESSOR_KNEE_DB;
+  compressor.ratio.value = COMPRESSOR_RATIO;
+  compressor.attack.value = COMPRESSOR_ATTACK_S;
+  compressor.release.value = COMPRESSOR_RELEASE_S;
+  masterGain = context.createGain();
+  masterGain.gain.value = masterLevel;
+  compressor.connect(masterGain);
+  masterGain.connect(context.destination);
   return context;
 }
 // Wakes the context after a tap or when the page is visible again (browsers start it suspended).
@@ -203,7 +216,7 @@ export function balancedVolume(audio, slider, emphasis = 1) {
       const connect = () => {
         if (!voice.connected) {
           source.connect(gain);
-          gain.connect(master);
+          gain.connect(compressor);
           voice.connected = true;
         }
         resume();
@@ -219,7 +232,7 @@ export function balancedVolume(audio, slider, emphasis = 1) {
             gain.disconnect();
             voice.connected = false;
           }
-        }, 600);
+        }, DISCONNECT_DELAY_MS);
       audio.addEventListener('play', connect);
       audio.addEventListener('pause', disconnect);
       audio.addEventListener('ended', disconnect);
@@ -250,19 +263,19 @@ const undecodable = new Set();
 function loadEffect(path, ctx) {
   if (!effectBuffers.has(path)) {
     const pending = fetch(assetURL(path))
-      .then(r => {
-        if (!r.ok) throw Error('Audio ' + r.status);
-        return r.arrayBuffer();
+      .then(response => {
+        if (!response.ok) throw Error('Audio ' + response.status);
+        return response.arrayBuffer();
       })
-      .then(b =>
-        ctx.decodeAudioData(b).catch(e => {
+      .then(bytes =>
+        ctx.decodeAudioData(bytes).catch(error => {
           undecodable.add(path);
-          throw e;
+          throw error;
         })
       )
-      .catch(e => {
+      .catch(error => {
         if (!undecodable.has(path)) effectBuffers.delete(path);
-        throw e;
+        throw error;
       });
     pending.catch(() => {});
     effectBuffers.set(path, pending);
@@ -278,7 +291,7 @@ export async function preloadSoundEffects(paths) {
   if (!ctx) return result;
   let next = 0;
   await Promise.all(
-    Array.from({ length: 2 }, async () => {
+    Array.from({ length: EFFECT_LOADS_AT_ONCE }, async () => {
       while (next < paths.length) {
         const path = paths[next++];
         try {
@@ -313,12 +326,12 @@ export function bufferedEffects(paths, volume) {
       voice.gain.disconnect();
     };
     try {
-      const t = ctx.currentTime,
+      const now = ctx.currentTime,
         level = voice.gain.gain;
-      level.cancelScheduledValues(t);
-      level.setValueAtTime(level.value, t);
-      level.linearRampToValueAtTime(0, t + 0.025);
-      voice.source.stop(t + 0.03);
+      level.cancelScheduledValues(now);
+      level.setValueAtTime(level.value, now);
+      level.linearRampToValueAtTime(0, now + STOP_FADE_S);
+      voice.source.stop(now + STOP_AFTER_S);
     } catch {
       voice.source.onended = null;
       try {
@@ -353,19 +366,19 @@ export function bufferedEffects(paths, volume) {
           const level = Math.max(0, Math.min(1, Number(volume()) || 0)) * emphasis * (audioGains[path] ?? 1);
           gain.gain.value = level;
           source.connect(gain);
-          gain.connect(master);
+          gain.connect(compressor);
           active.set(key, { source, gain });
           source.onended = () => {
             source.disconnect();
             gain.disconnect();
             if (active.get(key)?.source === source) active.delete(key);
           };
-          source.start(0, Math.min(Math.max(0, offset), Math.max(0, buffer.duration - 0.02)));
+          source.start(0, Math.min(Math.max(0, offset), Math.max(0, buffer.duration - END_MARGIN_S)));
           if (duration > 0 && !loop) {
-            const t = ctx.currentTime;
-            gain.gain.setValueAtTime(level, Math.max(t, t + duration - fade));
-            gain.gain.linearRampToValueAtTime(0, t + duration);
-            source.stop(t + duration + 0.02);
+            const now = ctx.currentTime;
+            gain.gain.setValueAtTime(level, Math.max(now, now + duration - fade));
+            gain.gain.linearRampToValueAtTime(0, now + duration);
+            source.stop(now + duration + TAIL_STOP_MARGIN_S);
           }
         })
         .catch(() => {});

@@ -14,11 +14,32 @@ import { variableValue } from './mod-options.js';
 import { registerModEmotes } from './duel-emotes.js';
 import { moreHolds, num } from './mod-conditions.js';
 
+// A duel event's index is mod index * MOD_EVENT_STRIDE + the event's number in its mod (mod_events.duel_lua reads it).
+const MOD_EVENT_STRIDE = 1000;
+// Every third duel of a run is a boss duel.
+const BOSS_EVERY = 3;
+// Longest texts a mod may show (characters): main-menu label and subtitle, emote, window title, shown text, toast,
+// speech bubble.
+const MENU_LABEL_MAX = 30;
+const MENU_SUBTITLE_MAX = 80;
+const EMOTE_TEXT_MAX = 60;
+const TITLE_MAX = 60;
+const SHOW_TEXT_MAX = 140;
+const TOAST_MAX = 200;
+const BUBBLE_MAX = 80;
+// "once" keys remembered per store; older ones are forgotten.
+const ONCE_KEYS_KEPT = 200;
+// Longest wait (ms) before an action.
+const MAX_ACTION_DELAY_MS = 30000;
+// How long a text or picture shows: 1-15 seconds, 4 when the action does not say.
+const MIN_SHOW_SECONDS = 1;
+const MAX_SHOW_SECONDS = 15;
+const DEFAULT_SHOW_SECONDS = 4;
 // Escapes mod text for the menu HTML built below.
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
 // Shop and route moments (2026-12-09) come from the game's commands (noteModCommand), the rest from screens and the run.
 // "on" values fired by noteModCommand (shop and route moments).
@@ -71,8 +92,8 @@ export const REWARD_KEYS = [
 // "{var:stars}" in a text shows the mod's variable (Dec 11).
 const fill = (text, mod) =>
   String(text ?? '').replace(/\{var:([a-z][a-z0-9_]{0,39})\}/g, (_, name) => {
-    const v = variableValue(modVariables(mod), game?.run?.(), game?.profile?.(), mod, name);
-    return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+    const value = variableValue(modVariables(mod), game?.run?.(), game?.profile?.(), mod, name);
+    return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
   });
 // game: the host api from setupModUI. events/duelEvents/menus/layout: the loaded mod data. last: what observe() saw on
 // the previous render (screen, run start time, number of finished duels, stage) to find what just changed.
@@ -93,11 +114,11 @@ export function setupModUI(api) {
   layout = [];
   // key / ref: the event's place in its own mod's list, as Python reads it (mod_events._find).
   for (const { mod, data } of modFiles('events.json'))
-    (data.events || []).forEach((e, n) => {
-      if (!e || typeof e !== 'object') return;
-      const row = { ...e, mod: mod.id, key: `${mod.id}:${n}`, ref: `event:${mod.id}:${n}` };
-      if (DUEL_ONS.includes(e.on)) duelEvents.set(modIndex(mod.id) * 1000 + n, row);
-      else if (ONS.includes(e.on)) events.push(row);
+    (data.events || []).forEach((event, index) => {
+      if (!event || typeof event !== 'object') return;
+      const row = { ...event, mod: mod.id, key: `${mod.id}:${index}`, ref: `event:${mod.id}:${index}` };
+      if (DUEL_ONS.includes(event.on)) duelEvents.set(modIndex(mod.id) * MOD_EVENT_STRIDE + index, row);
+      else if (ONS.includes(event.on)) events.push(row);
     });
   for (const { mod, data } of modFiles('menus.json')) {
     for (const [id, menu] of Object.entries(data.menus || {}))
@@ -106,21 +127,21 @@ export function setupModUI(api) {
     for (const entry of data.main || [])
       if (entry.label && (entry.menu || entry.page))
         api.baseMenu.push([
-          String(entry.label).slice(0, 30),
+          String(entry.label).slice(0, MENU_LABEL_MAX),
           entry.art || 'mod-menu',
           entry.frame || 'spell',
-          String(entry.subtitle || '').slice(0, 80),
+          String(entry.subtitle || '').slice(0, MENU_SUBTITLE_MAX),
           entry.page ? `mod-page:${mod.id}:${entry.page}` : `mod-menu:${mod.id}:${entry.menu}`
         ]);
   }
   for (const { data } of modFiles('ui/layout.json')) if (Array.isArray(data)) layout.push(...data);
   for (const { mod, data } of modFiles('events.json'))
     registerModEmotes(
-      (data.emotes || []).map((e, i) => ({
+      (data.emotes || []).map((emote, i) => ({
         id: `mod:${mod.id}:${i}`,
-        text: e.text ? String(e.text).slice(0, 60) : '',
-        image: e.image ? modAssetURL(e.image) || e.image : '',
-        sound: e.sound ? modAssetURL(e.sound) || e.sound : ''
+        text: emote.text ? String(emote.text).slice(0, EMOTE_TEXT_MAX) : '',
+        image: emote.image ? modAssetURL(emote.image) || emote.image : '',
+        sound: emote.sound ? modAssetURL(emote.sound) || emote.sound : ''
       }))
     );
   return { events: events.length, menus: menus.size, layout: layout.length };
@@ -158,7 +179,7 @@ export function observe(screen, state) {
     if (timeline.length > last.timeline) {
       const entry = timeline.at(-1);
       fired.push(entry.won ? 'duel_won' : 'duel_lost');
-      if (entry.won && entry.duel % 3 === 0) fired.push('boss_won');
+      if (entry.won && entry.duel % BOSS_EVERY === 0) fired.push('boss_won');
     }
     if (run.stage !== last.stage && (run.stage === 'complete' || run.stage === 'gameover') && last.stage)
       fired.push(run.stage === 'complete' ? 'run_won' : 'run_lost');
@@ -168,42 +189,46 @@ export function observe(screen, state) {
   }
   last.screen = screen;
   for (const on of fired)
-    for (const e of events) if (e.on === on && (!e.screen || e.screen === screen) && holds(e, state)) fire(e, run);
+    for (const event of events)
+      if (event.on === on && (!event.screen || event.screen === screen) && holds(event, state)) fire(event, run);
 }
 
 // Checks an event's "if" conditions (character, opponent, loadout, challenge_level, duel, boss, mode, chance, plus the
 // shared ones in mod-conditions.js) against the current state.
-function holds(e, state) {
-  const c = e.if || {},
+function holds(event, state) {
+  const conditions = event.if || {},
     run = state?.run || {},
     timeline = run.timeline || [],
     entry = timeline.at(-1);
   const duel =
-    e.on.startsWith('duel_w') || e.on === 'duel_lost' || e.on === 'boss_won' ? entry?.duel : (run.round || 0) + 1;
+    event.on.startsWith('duel_w') || event.on === 'duel_lost' || event.on === 'boss_won'
+      ? entry?.duel
+      : (run.round || 0) + 1;
   // A number condition: {min, max}, a list of allowed values, or one exact value.
-  const num = (spec, value) =>
+  const matchesNumber = (spec, value) =>
     spec && typeof spec === 'object' && !Array.isArray(spec)
       ? (spec.min ?? value) <= value && value <= (spec.max ?? value)
       : Array.isArray(spec)
         ? spec.includes(value)
         : spec === value;
   // A condition value as a list of strings (one value or several).
-  const list = v => (Array.isArray(v) ? v.map(String) : [String(v)]);
-  if ('character' in c && !list(c.character).includes(String(run.character))) return false;
+  const list = value => (Array.isArray(value) ? value.map(String) : [String(value)]);
+  if ('character' in conditions && !list(conditions.character).includes(String(run.character))) return false;
   if (
-    'opponent' in c &&
-    !list(c.opponent).includes(String(entry && e.on !== 'duel_start' ? entry.opponent : run.opponent))
+    'opponent' in conditions &&
+    !list(conditions.opponent).includes(String(entry && event.on !== 'duel_start' ? entry.opponent : run.opponent))
   )
     return false;
-  if ('loadout' in c && !num(c.loadout, run.variant || 0)) return false;
-  if ('challenge_level' in c && !num(c.challenge_level, run.challenge_level || 0)) return false;
-  if ('duel' in c && !num(c.duel, duel)) return false;
-  if ('boss' in c && !!c.boss !== (duel % 3 === 0)) return false;
+  if ('loadout' in conditions && !matchesNumber(conditions.loadout, run.variant || 0)) return false;
+  if ('challenge_level' in conditions && !matchesNumber(conditions.challenge_level, run.challenge_level || 0))
+    return false;
+  if ('duel' in conditions && !matchesNumber(conditions.duel, duel)) return false;
+  if ('boss' in conditions && !!conditions.boss !== (duel % BOSS_EVERY === 0)) return false;
   // "normal", "easy" or a mod mode's id (modes.json, mod_modes.py).
-  if ('mode' in c && !list(c.mode).includes(run.mode || (run.easy ? 'easy' : 'normal'))) return false;
+  if ('mode' in conditions && !list(conditions.mode).includes(run.mode || (run.easy ? 'easy' : 'normal'))) return false;
   // relic, card, deck_card, coins, lp, deck_size, easy, loop, counter, achievement, option (mod-conditions.js).
-  if (!moreHolds(c, state, e.mod)) return false;
-  if ('chance' in c && Math.random() >= Number(c.chance)) return false;
+  if (!moreHolds(conditions, state, event.mod)) return false;
+  if ('chance' in conditions && Math.random() >= Number(conditions.chance)) return false;
   return true;
 }
 
@@ -216,7 +241,7 @@ export function noteModCommand(action, value, before, state) {
   if (action === 'shop-reroll') fired.push('shop_rerolled');
   if (action === 'buy' || action === 'buy-many') {
     const items = (action === 'buy' ? [value] : Array.isArray(value) ? value : [])
-      .map(i => before.shop?.[Number(i)])
+      .map(slot => before.shop?.[Number(slot)])
       .filter(Boolean);
     for (const item of items) {
       fired.push('item_bought');
@@ -229,18 +254,21 @@ export function noteModCommand(action, value, before, state) {
     if (before.stage === 'shop') fired.push('shop_left');
     fired.push('opponent_chosen');
   }
-  for (const on of fired) for (const e of events) if (e.on === on && holds(e, state)) fire(e, state?.run);
+  for (const on of fired)
+    for (const event of events) if (event.on === on && holds(event, state)) fire(event, state?.run);
 }
 
-// In-duel events: the duel's Lua sent the hint of event `index` (mod index * 1000 + event index); the cue is shown once.
-// Runs the actions of a duel event; `index` = mod index * 1000 + the event's number in its mod (see setupModUI).
+// In-duel events: the duel's Lua sent the hint of event `index` (mod index * MOD_EVENT_STRIDE + the event's number in its
+// mod, see setupModUI); the cue is shown once. Runs the event's actions without their screen changes ("go").
 export function modDuelEvent(index) {
-  const e = duelEvents.get(Number(index));
-  if (!e || !game) return false;
+  const event = duelEvents.get(Number(index));
+  if (!event || !game) return false;
   run_actions(
-    (Array.isArray(e.do) ? e.do : [e.do]).map(a => (a && typeof a === 'object' ? { ...a, go: undefined } : a)),
-    e.mod,
-    e.ref
+    (Array.isArray(event.do) ? event.do : [event.do]).map(action =>
+      action && typeof action === 'object' ? { ...action, go: undefined } : action
+    ),
+    event.mod,
+    event.ref
   );
   return true;
 }
@@ -249,30 +277,30 @@ export const hasDuelEvents = () => duelEvents.size > 0;
 
 // Runs an event; "once" events remember their key (sessionStorage per run, or localStorage forever under
 // "ygo-mod-once:ever"; the key names are saved data) so they fire a single time.
-function fire(e, run) {
-  if (e.once) {
-    const scope = e.once === 'run' ? `ygo-mod-once:${run?.started_at || 'none'}` : 'ygo-mod-once:ever',
-      store = e.once === 'run' ? sessionStorage : localStorage;
+function fire(event, run) {
+  if (event.once) {
+    const scope = event.once === 'run' ? `ygo-mod-once:${run?.started_at || 'none'}` : 'ygo-mod-once:ever',
+      store = event.once === 'run' ? sessionStorage : localStorage;
     let seen = [];
     try {
       seen = JSON.parse(store.getItem(scope) || '[]');
     } catch {}
-    if (seen.includes(e.key)) return;
+    if (seen.includes(event.key)) return;
     try {
-      store.setItem(scope, JSON.stringify([...seen, e.key].slice(-200)));
+      store.setItem(scope, JSON.stringify([...seen, event.key].slice(-ONCE_KEYS_KEPT)));
     } catch {}
   }
-  run_actions(e.do, e.mod, e.ref);
+  run_actions(event.do, event.mod, event.ref);
 }
 
 // ---- What events and menu buttons do ---------------------------------------------------------------------------------
 // ref: where the actions come from ("event:<mod>:<n>" or "menu:<mod>:<menu>:<item>"); rewards are asked for by it.
 // Runs a list of actions; each may wait `delay` ms (max 30 s) first.
 export function run_actions(actions, mod, ref) {
-  (Array.isArray(actions) ? actions : [actions]).forEach((a, i) => {
-    if (!a || typeof a !== 'object') return;
-    const delay = Math.max(0, Math.min(30000, Number(a.delay) || 0)),
-      run = () => act(a, mod, ref, i);
+  (Array.isArray(actions) ? actions : [actions]).forEach((action, index) => {
+    if (!action || typeof action !== 'object') return;
+    const delay = Math.max(0, Math.min(MAX_ACTION_DELAY_MS, Number(action.delay) || 0)),
+      run = () => act(action, mod, ref, index);
     if (delay) setTimeout(run, delay);
     else run();
   });
@@ -282,15 +310,15 @@ const asset = path => modAssetURL(path) || path;
 // A curse's display name from the game, or the key with spaces.
 const CURSE_NAME = key => game.curseName?.(key) || String(key).replace(/_/g, ' ');
 // Asks the game's Python for the reward of action `i` of event/menu `ref`, then redraws and shows what came of it.
-async function reward(a, ref, i) {
+async function reward(action, ref, index) {
   if (!game.command) return;
   let got, cards;
-  if (a.trade_cards && typeof a.trade_cards === 'object') {
-    cards = await pickTrade(a);
+  if (action.trade_cards && typeof action.trade_cards === 'object') {
+    cards = await pickTrade(action);
     if (!cards) return;
   }
   try {
-    got = await game.command('mod-event', { ref, action: i, ...(cards ? { cards } : {}) });
+    got = await game.command('mod-event', { ref, action: index, ...(cards ? { cards } : {}) });
   } catch (error) {
     game.toast(
       String(error?.message || error)
@@ -317,29 +345,29 @@ async function reward(a, ref, i) {
 }
 // The cards a "trade_cards" button takes ({n, up_to, from: [ids], kind, from_deck}; mod_events.trade_allowed checks the
 // same): the player picks them from the run's card pool. Resolves to their pool indexes, or null when closed.
-function pickTrade(a) {
-  const rule = a.trade_cards,
-    r = game.run?.(),
-    n = Math.max(1, Number(rule.n) || 1);
-  if (!r?.pool || !game.cardTile) {
+function pickTrade(action) {
+  const rule = action.trade_cards,
+    run = game.run?.(),
+    count = Math.max(1, Number(rule.n) || 1);
+  if (!run?.pool || !game.cardTile) {
     game.toast('Start a run first.');
     return Promise.resolve(null);
   }
-  const deck = new Set(r.selected || []),
+  const deck = new Set(run.selected || []),
     from = Array.isArray(rule.from) && rule.from.length ? new Set(rule.from.map(Number)) : null;
   // 'spell', 'trap' or 'monster' from the card's type text (a trade's "kind" rule).
   const kindOf = id => {
-    const t = String(game.card?.(id)?.type || '');
-    return /Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster';
+    const type = String(game.card?.(id)?.type || '');
+    return /Spell/.test(type) ? 'spell' : /Trap/.test(type) ? 'trap' : 'monster';
   };
-  const open = r.pool
+  const open = run.pool
     .map((id, i) => ({ id, i }))
     .filter(
       ({ id, i }) =>
         (rule.from_deck || !deck.has(i)) && (!from || from.has(Number(id))) && (!rule.kind || kindOf(id) === rule.kind)
     );
-  const what = `${rule.up_to ? 'up to ' : ''}${n} card${n === 1 ? '' : 's'}`;
-  if (open.length < (rule.up_to ? 1 : n)) {
+  const what = `${rule.up_to ? 'up to ' : ''}${count} card${count === 1 ? '' : 's'}`;
+  if (open.length < (rule.up_to ? 1 : count)) {
     game.toast(
       `You have no${open.length ? 't enough' : ''} cards to trade here${rule.from_deck ? '' : ' (cards in your deck stay)'}.`
     );
@@ -350,14 +378,14 @@ function pickTrade(a) {
     let settled = false,
       onClose = null;
     // Settles the trade picker once, whether it was confirmed or the window was closed.
-    const finish = v => {
+    const finish = result => {
       if (settled) return;
       settled = true;
       document.querySelector('#modal')?.removeEventListener('close', onClose);
-      done(v);
+      done(result);
     };
     game.dialog(
-      String(a.title || 'Trade cards').slice(0, 60),
+      String(action.title || 'Trade cards').slice(0, TITLE_MAX),
       `<div class="mod-trade"><p>Pick ${what} to trade${rule.from_deck ? '' : ' (cards in your deck are not offered)'}.</p><div class="cardgrid">${open.map(({ id, i }) => game.cardTile(id, `data-trade-pick="${i}"`)).join('')}</div><button class="primary" type="button" data-trade-confirm disabled>Trade</button></div>`
     );
     const box = document.querySelector('#modal .mod-trade'),
@@ -366,11 +394,11 @@ function pickTrade(a) {
       finish(null);
       return;
     }
-    const ok = box.querySelector('[data-trade-confirm]');
+    const confirmButton = box.querySelector('[data-trade-confirm]');
     // The confirm button: enabled once enough cards are picked, labelled with the count.
     const update = () => {
-      ok.disabled = rule.up_to ? !chosen.size : chosen.size !== n;
-      ok.textContent = `Trade ${chosen.size} / ${n}`;
+      confirmButton.disabled = rule.up_to ? !chosen.size : chosen.size !== count;
+      confirmButton.textContent = `Trade ${chosen.size} / ${count}`;
     };
     update();
     box.addEventListener(
@@ -380,14 +408,14 @@ function pickTrade(a) {
         if (tile) {
           e.preventDefault();
           e.stopPropagation();
-          const i = Number(tile.dataset.tradePick);
-          if (chosen.has(i)) chosen.delete(i);
-          else if (chosen.size < n) chosen.add(i);
-          tile.classList.toggle('selected', chosen.has(i));
+          const poolIndex = Number(tile.dataset.tradePick);
+          if (chosen.has(poolIndex)) chosen.delete(poolIndex);
+          else if (chosen.size < count) chosen.add(poolIndex);
+          tile.classList.toggle('selected', chosen.has(poolIndex));
           update();
           return;
         }
-        if (e.target.closest('[data-trade-confirm]') && !ok.disabled) {
+        if (e.target.closest('[data-trade-confirm]') && !confirmButton.disabled) {
           e.preventDefault();
           e.stopPropagation();
           finish([...chosen]);
@@ -405,36 +433,43 @@ function pickTrade(a) {
   });
 }
 // One action: texts, toast, bubble, sound, picture, menu or screen change; anything giving rewards is sent to Python.
-function act(a, mod, ref, i) {
-  const asked = ref && REWARD_KEYS.some(k => k in a) ? reward(a, ref, i) : null;
-  const seconds = Math.max(1, Math.min(15, Number(a.seconds) || 4));
+function act(action, mod, ref, index) {
+  const asked = ref && REWARD_KEYS.some(key => key in action) ? reward(action, ref, index) : null;
+  const seconds = Math.max(
+    MIN_SHOW_SECONDS,
+    Math.min(MAX_SHOW_SECONDS, Number(action.seconds) || DEFAULT_SHOW_SECONDS)
+  );
   // Shows the action's text, toast and speech bubble ({var:...} filled in).
   const words = () => {
-    if (a.text) game.showText(fill(a.text, mod).slice(0, 140), seconds);
-    if (a.toast) game.toast(fill(a.toast, mod).slice(0, 200));
-    if (a.bubble) game.showBubble(fill(a.bubble, mod).slice(0, 80), a.side !== 'opponent', seconds);
+    if (action.text) game.showText(fill(action.text, mod).slice(0, SHOW_TEXT_MAX), seconds);
+    if (action.toast) game.toast(fill(action.toast, mod).slice(0, TOAST_MAX));
+    if (action.bubble)
+      game.showBubble(fill(action.bubble, mod).slice(0, BUBBLE_MAX), action.side !== 'opponent', seconds);
   };
   // Texts in the same action as a variable change show the new value.
-  if (a.var && asked) asked.then(words);
+  if (action.var && asked) asked.then(words);
   else words();
-  if (a.sound) game.playSound(asset(String(a.sound)), Number(a.volume) || 1);
-  if (a.image) showImage(asset(String(a.image)), seconds);
-  if (a.menu) openModMenu(String(a.menu).includes(':') ? String(a.menu) : `${mod}:${a.menu}`);
-  if (a.go && ['title', 'characters', 'collection', 'achievements', 'settings', 'gallery', 'stats'].includes(a.go))
-    game.go(a.go);
+  if (action.sound) game.playSound(asset(String(action.sound)), Number(action.volume) || 1);
+  if (action.image) showImage(asset(String(action.image)), seconds);
+  if (action.menu) openModMenu(String(action.menu).includes(':') ? String(action.menu) : `${mod}:${action.menu}`);
+  if (
+    action.go &&
+    ['title', 'characters', 'collection', 'achievements', 'settings', 'gallery', 'stats'].includes(action.go)
+  )
+    game.go(action.go);
 }
 // Shows a mod picture for a few seconds (click removes it).
 function showImage(url, seconds) {
-  const el = document.createElement('div');
-  el.className = 'mod-image';
-  el.setAttribute('role', 'img');
+  const overlay = document.createElement('div');
+  overlay.className = 'mod-image';
+  overlay.setAttribute('role', 'img');
   const img = document.createElement('img');
   img.src = url;
   img.alt = '';
-  el.append(img);
-  el.addEventListener('click', () => el.remove());
-  document.body.append(el);
-  setTimeout(() => el.remove(), seconds * 1000);
+  overlay.append(img);
+  overlay.addEventListener('click', () => overlay.remove());
+  document.body.append(overlay);
+  setTimeout(() => overlay.remove(), seconds * 1000);
 }
 
 // ---- Menus -----------------------------------------------------------------------------------------------------------
@@ -480,7 +515,7 @@ async function runMenuCode(id, menu) {
       close: () => document.querySelector('#modal')?.close?.(),
       actions: list => run_actions(list, menu.mod),
       asset,
-      toast: text => game.toast(String(text).slice(0, 200)),
+      toast: text => game.toast(String(text).slice(0, TOAST_MAX)),
       go: screen => game.go(screen)
     });
   } catch (error) {
@@ -491,21 +526,21 @@ async function runMenuCode(id, menu) {
 document.addEventListener(
   'click',
   e => {
-    const el = e.target?.closest?.('[data-mod-menu]');
-    if (!el || !game) return;
-    const menu = menus.get(el.dataset.modMenu),
-      item = menu?.items?.[Number(el.dataset.item)];
+    const button = e.target?.closest?.('[data-mod-menu]');
+    if (!button || !game) return;
+    const menu = menus.get(button.dataset.modMenu),
+      item = menu?.items?.[Number(button.dataset.item)];
     if (!item) return;
     e.preventDefault();
     e.stopPropagation();
-    if (item.close !== false && !item.do?.some?.(a => a.menu)) document.querySelector('#modal')?.close?.();
-    const [menuMod, ...rest] = el.dataset.modMenu.split(':');
-    run_actions(item.do || [], menu.mod, `menu:${menuMod}:${rest.join(':')}:${el.dataset.item}`);
+    if (item.close !== false && !item.do?.some?.(action => action.menu)) document.querySelector('#modal')?.close?.();
+    const [menuMod, ...rest] = button.dataset.modMenu.split(':');
+    run_actions(item.do || [], menu.mod, `menu:${menuMod}:${rest.join(':')}:${button.dataset.item}`);
   },
   true
 );
 // True for the "mod-menu:<mod>:<menu>" action ids put on the main menu buttons.
-export const isModMenuAction = a => typeof a === 'string' && a.startsWith('mod-menu:');
+export const isModMenuAction = action => typeof action === 'string' && action.startsWith('mod-menu:');
 
 // ---- Screen edits ----------------------------------------------------------------------------------------------------
 // Screen edits only touch plain property names, and never url(), expression or javascript: values.
@@ -520,14 +555,15 @@ function applyLayout(screen) {
     } catch {
       continue;
     }
-    for (const el of nodes) {
-      if (rule.hide) el.hidden = true;
-      if (typeof rule.text === 'string') el.textContent = rule.text;
+    for (const node of nodes) {
+      if (rule.hide) node.hidden = true;
+      if (typeof rule.text === 'string') node.textContent = rule.text;
       if (rule.class)
-        for (const c of String(rule.class).split(/\s+/).filter(Boolean)) el.classList.add(c.replace(/[^\w-]/g, ''));
-      for (const [k, v] of Object.entries(rule.style || {}))
-        if (CSS_PROPERTY.test(k) && !/url\(|expression|javascript:/i.test(String(v)))
-          el.style.setProperty(k, String(v));
+        for (const className of String(rule.class).split(/\s+/).filter(Boolean))
+          node.classList.add(className.replace(/[^\w-]/g, ''));
+      for (const [property, value] of Object.entries(rule.style || {}))
+        if (CSS_PROPERTY.test(property) && !/url\(|expression|javascript:/i.test(String(value)))
+          node.style.setProperty(property, String(value));
     }
   }
 }

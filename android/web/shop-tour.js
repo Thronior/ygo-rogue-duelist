@@ -15,13 +15,20 @@ import { pageRect, pageWidth, pageHeight } from './ui-zoom.js';
 // KEY: localStorage key (save data, keep the name), '1' once the tour was shown on this device.
 const KEY = 'ygo-shop-tour-v1',
   GLOW = 'shop-tour-target';
-const esc = s =>
-  String(s ?? '').replace(
+// The bubble's widest size and its smallest margin to the page edges (px, both sides together).
+const BUBBLE_MAX_WIDTH = 440;
+const BUBBLE_SIDE_MARGINS = 16;
+// The pointing hand's size and its smallest distance to the page edges (px).
+const HAND_WIDTH = 52;
+const HAND_HEIGHT = 60;
+const HAND_EDGE = 4;
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
 // visible: the element is laid out (not display:none); pick: the first visible match of a selector.
-const visible = el => !!el && el.getClientRects().length > 0;
+const visible = element => !!element && element.getClientRects().length > 0;
 const pick = selector => [...document.querySelectorAll(selector)].find(visible);
 // A step about several elements (both stock shelves) shows them as one part: every match glows, the dim frames them all.
 const pickAll = (selector, all) =>
@@ -29,11 +36,11 @@ const pickAll = (selector, all) =>
 // The smallest box around all the rects.
 const union = rects =>
   rects.reduce(
-    (b, r) => ({
-      left: Math.min(b.left, r.left),
-      top: Math.min(b.top, r.top),
-      right: Math.max(b.right, r.right),
-      bottom: Math.max(b.bottom, r.bottom)
+    (bounds, rect) => ({
+      left: Math.min(bounds.left, rect.left),
+      top: Math.min(bounds.top, rect.top),
+      right: Math.max(bounds.right, rect.right),
+      bottom: Math.max(bounds.bottom, rect.bottom)
     }),
     { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
   );
@@ -98,16 +105,16 @@ function remember() {
 }
 // Takes the glow off every part.
 function clearGlow() {
-  for (const x of document.querySelectorAll('.' + GLOW)) x.classList.remove(GLOW);
+  for (const part of document.querySelectorAll('.' + GLOW)) part.classList.remove(GLOW);
 }
 // A fixed, aria-hidden <div> of the tour (the dim spot, the hand) appended to the page.
 function node(className, html = '') {
-  const el = document.createElement('div');
-  el.className = className;
-  el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = html;
-  document.body.append(el);
-  return el;
+  const element = document.createElement('div');
+  element.className = className;
+  element.setAttribute('aria-hidden', 'true');
+  element.innerHTML = html;
+  document.body.append(element);
+  return element;
 }
 
 // After each shop render: starts the tour the first time, or puts the glow back on the redrawn shop.
@@ -128,11 +135,11 @@ export function startShopTour() {
   el.className = 'lesson-coach shop-tour';
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
-  el.addEventListener('click', e => {
-    const b = e.target.closest('[data-tour]');
-    if (!b) return;
-    e.stopPropagation();
-    if (b.dataset.tour === 'next') step(1);
+  el.addEventListener('click', event => {
+    const button = event.target.closest('[data-tour]');
+    if (!button) return;
+    event.stopPropagation();
+    if (button.dataset.tour === 'next') step(1);
     else closeShopTour();
   });
   document.body.append(el);
@@ -153,11 +160,11 @@ export function closeShopTour() {
 // Moves delta steps forward or back among the steps this shop can show; past the last one closes the tour.
 function step(delta) {
   // Only the steps whose part this shop shows, counted again each step (a purchase can redraw the shop).
-  const steps = STEPS.filter(s => pick(s.part));
+  const steps = STEPS.filter(entry => pick(entry.part));
   let at = 0;
   if (tour.at >= 0) {
-    const i = steps.indexOf(STEPS[tour.at]);
-    at = i >= 0 ? i + delta : steps.findIndex(s => STEPS.indexOf(s) > tour.at);
+    const index = steps.indexOf(STEPS[tour.at]);
+    at = index >= 0 ? index + delta : steps.findIndex(entry => STEPS.indexOf(entry) > tour.at);
     if (at < 0) at = steps.length;
   }
   if (at < 0 || at >= steps.length) return closeShopTour();
@@ -171,17 +178,17 @@ function step(delta) {
 }
 // Draws the current step: bubble text (only when the step changed), the glow on its part, then place().
 function draw() {
-  const s = STEPS[tour.at];
-  if (!s) return closeShopTour();
+  const entry = STEPS[tour.at];
+  if (!entry) return closeShopTour();
   const key = [tour.at, tour.count, tour.last].join('|');
   const fresh = tour.drawn !== key;
   if (fresh) {
     tour.drawn = key;
-    tour.el.innerHTML = `<button class="lesson-exit" data-tour="close" aria-label="Close the shop tour" title="Close the shop tour">✕</button><h3>${esc(s.title)}</h3><p class="lesson-say">${esc(s.text)}</p><div class="lesson-next"><small>${esc(tour.count)}</small><button class="primary" data-tour="next">${tour.last ? 'Done' : 'Next'}</button></div>`;
+    tour.el.innerHTML = `<button class="lesson-exit" data-tour="close" aria-label="Close the shop tour" title="Close the shop tour">✕</button><h3>${esc(entry.title)}</h3><p class="lesson-say">${esc(entry.text)}</p><div class="lesson-next"><small>${esc(tour.count)}</small><button class="primary" data-tour="next">${tour.last ? 'Done' : 'Next'}</button></div>`;
   }
   clearGlow();
-  const parts = pickAll(s.part, s.all);
-  for (const p of parts) p.classList.add(GLOW);
+  const parts = pickAll(entry.part, entry.all);
+  for (const part of parts) part.classList.add(GLOW);
   if (fresh) parts[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   place();
 }
@@ -189,57 +196,64 @@ function draw() {
 // with room for it (below, above, right, left), never under the bubble.
 function place() {
   if (!tour) return;
-  const s = STEPS[tour.at],
-    parts = s ? pickAll(s.part, s.all) : [],
-    st = tour.el.style,
+  const entry = STEPS[tour.at],
+    parts = entry ? pickAll(entry.part, entry.all) : [],
+    bubbleStyle = tour.el.style,
     W = pageWidth(),
     H = pageHeight(),
-    width = Math.min(440, W - 16);
-  const r = parts.length ? union(parts.map(pageRect)) : null,
-    low = !r || (r.top + r.bottom) / 2 < H / 2;
-  Object.assign(st, {
+    width = Math.min(BUBBLE_MAX_WIDTH, W - BUBBLE_SIDE_MARGINS);
+  const area = parts.length ? union(parts.map(pageRect)) : null,
+    low = !area || (area.top + area.bottom) / 2 < H / 2;
+  Object.assign(bubbleStyle, {
     width: width + 'px',
     left: Math.round((W - width) / 2) + 'px',
     right: 'auto',
     top: low ? 'auto' : '8px',
     bottom: low ? '8px' : 'auto'
   });
-  tour.spot.hidden = tour.hand.hidden = !r;
-  if (!r) return;
+  tour.spot.hidden = tour.hand.hidden = !area;
+  if (!area) return;
   const pad = 6;
   Object.assign(tour.spot.style, {
-    left: r.left - pad + 'px',
-    top: r.top - pad + 'px',
-    width: r.right - r.left + pad * 2 + 'px',
-    height: r.bottom - r.top + pad * 2 + 'px'
+    left: area.left - pad + 'px',
+    top: area.top - pad + 'px',
+    width: area.right - area.left + pad * 2 + 'px',
+    height: area.bottom - area.top + pad * 2 + 'px'
   });
-  const b = pageRect(tour.el),
-    w = 52,
-    h = 60,
-    cx = (r.left + r.right) / 2 - w / 2,
-    cy = (r.top + r.bottom) / 2 - h / 2,
+  const bubble = pageRect(tour.el),
+    handWidth = HAND_WIDTH,
+    handHeight = HAND_HEIGHT,
+    handX = (area.left + area.right) / 2 - handWidth / 2,
+    handY = (area.top + area.bottom) / 2 - handHeight / 2,
     gap = pad + 2;
   // clampX/clampY keep the hand inside the page.
-  const clampX = x => Math.max(4, Math.min(W - w - 4, x)),
-    clampY = y => Math.max(4, Math.min(H - h - 4, y));
+  const clampX = x => Math.max(HAND_EDGE, Math.min(W - handWidth - HAND_EDGE, x)),
+    clampY = y => Math.max(HAND_EDGE, Math.min(H - handHeight - HAND_EDGE, y));
   // turn: the hand is drawn pointing up; rotated, its bob still moves towards the part.
   const options = [
-    { x: clampX(cx), y: r.bottom + gap, turn: 0 },
-    { x: clampX(cx), y: r.top - gap - h, turn: 180 },
-    { x: r.right + gap, y: clampY(cy), turn: -90 },
-    { x: r.left - gap - w, y: clampY(cy), turn: 90 }
+    { x: clampX(handX), y: area.bottom + gap, turn: 0 },
+    { x: clampX(handX), y: area.top - gap - handHeight, turn: 180 },
+    { x: area.right + gap, y: clampY(handY), turn: -90 },
+    { x: area.left - gap - handWidth, y: clampY(handY), turn: 90 }
   ];
   // A hand position that stays on the page and does not overlap the bubble.
-  const fits = o =>
-    o.x >= 0 &&
-    o.y >= 0 &&
-    o.x + w <= W &&
-    o.y + h <= H &&
-    (o.x + w <= b.left || o.x >= b.right || o.y + h <= b.top || o.y >= b.bottom);
-  const o = options.find(fits) || { x: clampX(cx), y: clampY(r.bottom - h - 4), turn: 0 };
+  const fits = handPlace =>
+    handPlace.x >= 0 &&
+    handPlace.y >= 0 &&
+    handPlace.x + handWidth <= W &&
+    handPlace.y + handHeight <= H &&
+    (handPlace.x + handWidth <= bubble.left ||
+      handPlace.x >= bubble.right ||
+      handPlace.y + handHeight <= bubble.top ||
+      handPlace.y >= bubble.bottom);
+  const handPlace = options.find(fits) || {
+    x: clampX(handX),
+    y: clampY(area.bottom - handHeight - HAND_EDGE),
+    turn: 0
+  };
   Object.assign(tour.hand.style, {
-    left: Math.round(o.x) + 'px',
-    top: Math.round(o.y) + 'px',
-    transform: o.turn ? `rotate(${o.turn}deg)` : ''
+    left: Math.round(handPlace.x) + 'px',
+    top: Math.round(handPlace.y) + 'px',
+    transform: handPlace.turn ? `rotate(${handPlace.turn}deg)` : ''
   });
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { relicImage } from './web/ui-art.js';
 import { nextBoss, nextBosses, bossPreviewMarkup, bossPreview, runProgressMarkup } from './web/run-progress.js';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 // relic-inspect.js listens on the document when it loads.
 globalThis.document ??= { addEventListener() {} };
 const { relicCard } = await import('./web/relic-inspect.js');
@@ -22,19 +22,27 @@ const ok = (value, message) => {
 const sandbox = read('./web/sandbox-setup.js');
 ok(hasCode(sandbox, "import {relicCard} from './relic-inspect.js'"), 'the picker uses the shared relic card');
 ok(
-  hasCode(
+  hasCodeAnyName(
     sandbox,
-    'class="sandbox-relic" data-relic="${esc(k)}" aria-pressed="${picked.has(k)}" title="${esc(this.relicTip(k))}"'
+    'class="sandbox-relic" data-relic="${esc(NAME)}" aria-pressed="${picked.has(NAME)}" title="${esc(this.relicTip(NAME))}"'
   ),
   'each tile has the full effect as its tooltip'
 );
 ok(
-  hasCode(sandbox, "d.addEventListener('contextmenu'") &&
-    hasCode(sandbox, 'setTimeout(()=>{hold=null;inspect(tile.dataset.relic)},500)'),
+  hasCodeAnyName(sandbox, "NAME.addEventListener('contextmenu'") &&
+    // The hold time is 500 ms, written as a number or as a named constant set to 500.
+    (hasCode(sandbox, 'setTimeout(()=>{hold=null;inspect(tile.dataset.relic)},500)') ||
+      (hasCode(sandbox, 'const HOLD_MS=500;') &&
+        hasCode(sandbox, 'setTimeout(()=>{hold=null;inspect(tile.dataset.relic)},HOLD_MS)'))),
   'right-click and a 500 ms hold inspect'
 );
 ok(
-  hasCode(sandbox, "if(Date.now()-heldAt<800&&e.target.closest('[data-relic]'))return;"),
+  hasCode(sandbox, "if(Date.now()-heldAt<800&&e.target.closest('[data-relic]'))return;") ||
+    (hasCode(sandbox, 'const AFTER_HOLD_IGNORE_MS=800;') &&
+      hasCodeAnyName(
+        sandbox,
+        "if(Date.now()-heldAt<AFTER_HOLD_IGNORE_MS&&NAME.target.closest('[data-relic]'))return;"
+      )),
   'the tap that ends a hold does not toggle the relic'
 );
 ok(hasCode(sandbox, "inspectRelic(key){if(this.content.artifacts[key])this.dialog('',relicCard(this.content,key))}"));

@@ -15,6 +15,9 @@ const TYPE_SPELL = 0x2,
 const STATUS_SET_TURN = 0x10,
   PHASE_MAIN1 = 0x4,
   PHASE_MAIN2 = 0x200;
+const POSITION_ATTACK = 0x3; // POS_FACEUP_ATTACK 0x1 | POS_FACEDOWN_ATTACK 0x2
+const MAX_SPELL_TRAP_ZONES = 5;
+const RELIC_LP_COST = 300; // Trapbound Idol's cost, and Spell/Trap Jammer's before the Challenge LVL doubling
 
 // The texts shown for a greyed Activate (mobile.js opens them when the player taps it).
 export const ACTIVATION_REASONS = {
@@ -47,35 +50,37 @@ export const ACTIVATION_COST_PATTERNS = COST;
 
 // Card text that lets a card be activated the turn it is Set; such cards get no 'Set this turn' reason.
 export const SET_TURN_TEXT = /the turn (it|this card|they) (is|was|are|were) Set/i;
-// True when pending-message entry `c` is my card (controller 0) at this location and sequence.
-const own = (c, loc, seq) => c && (c.controller ?? c.player ?? 0) === 0 && c.location === loc && c.sequence === seq;
+// True when pending-message entry `entry` is my card (controller 0) at this location and sequence.
+const own = (entry, loc, seq) =>
+  entry && (entry.controller ?? entry.player ?? 0) === 0 && entry.location === loc && entry.sequence === seq;
 
 // Returns the reason text, or '' when no greyed Activate belongs in the menu (the card is not your Spell/Trap in hand
 // or Set, or the engine already lists an activation for it).
 // info: {type, desc, loc, seq, faceDown, status, pending, turnPlayer, phase, lp, spells, modifiers, relicName, curseName, M, L}
 export function activationBlock(info) {
-  const { type = 0, desc = '', loc, seq, pending: m, M, L } = info,
-    T = Number(type) || 0;
-  const spell = !!(T & TYPE_SPELL),
-    trap = !!(T & TYPE_TRAP);
+  const { type = 0, desc = '', loc, seq, pending, M, L } = info,
+    typeBits = Number(type) || 0;
+  const spell = !!(typeBits & TYPE_SPELL),
+    trap = !!(typeBits & TYPE_TRAP);
   if (!spell && !trap) return '';
   const set = loc === L.SZONE;
   if (!(loc === L.HAND || (set && info.faceDown))) return '';
   const text = String(desc);
-  if (m?.player === 0) {
-    if (m.type === M.SELECT_IDLECMD && m.activates?.some(c => own(c, loc, seq))) return '';
-    if (m.type === M.SELECT_BATTLECMD && m.chains?.some(c => own(c, loc, seq))) return '';
-    if (m.type === M.SELECT_CHAIN && m.selects?.some(c => own(c, loc, seq))) return '';
+  if (pending?.player === 0) {
+    if (pending.type === M.SELECT_IDLECMD && pending.activates?.some(entry => own(entry, loc, seq))) return '';
+    if (pending.type === M.SELECT_BATTLECMD && pending.chains?.some(entry => own(entry, loc, seq))) return '';
+    if (pending.type === M.SELECT_CHAIN && pending.selects?.some(entry => own(entry, loc, seq))) return '';
   }
   // With Spell Sanctuary, a Set Spell has Quick-Play timing (approved_relic_effects.py, EFFECT_BECOME_QUICK).
   const sanctuary = spell && (info.modifiers?.activeRelics?.[0] || []).includes('cursed_spell_sanctuary'),
     sanctuaryName = () => info.relicName?.('cursed_spell_sanctuary') || 'Spell Sanctuary';
   if (sanctuary && loc === L.HAND) return SANCTUARY.hand.replace('{0}', sanctuaryName());
   if (sanctuary && Number(info.status) & STATUS_SET_TURN) return SANCTUARY.setTurn.replace('{0}', sanctuaryName());
-  const quick = spell && (!!(T & TYPE_QUICKPLAY) || sanctuary),
-    R = ACTIVATION_REASONS;
+  const quick = spell && (!!(typeBits & TYPE_QUICKPLAY) || sanctuary),
+    reasons = ACTIVATION_REASONS;
   // Card rules first: they hold whatever the timing. A card whose own text makes an exception falls through.
-  if (trap && loc === L.HAND && !/activate (this card )?(from|in) (your|the) hand/i.test(text)) return R.trapInHand;
+  if (trap && loc === L.HAND && !/activate (this card )?(from|in) (your|the) hand/i.test(text))
+    return reasons.trapInHand;
   // setTurnException: a face-up card of yours lets cards be activated the turn they are Set (Temple of the Kings).
   if (
     set &&
@@ -84,27 +89,30 @@ export function activationBlock(info) {
     !info.setTurnException &&
     !SET_TURN_TEXT.test(text)
   )
-    return trap ? R.trapSetTurn : R.quickSetTurn;
+    return trap ? reasons.trapSetTurn : reasons.quickSetTurn;
   const myTurn = info.turnPlayer === 0,
     main = info.phase === PHASE_MAIN1 || info.phase === PHASE_MAIN2;
   if (spell && !quick) {
-    if (!myTurn) return R.spellOpponentTurn;
-    if (!main) return R.spellMainOnly;
-    if (m?.player === 0 && m.type === M.SELECT_CHAIN) return R.spellInChain;
+    if (!myTurn) return reasons.spellOpponentTurn;
+    if (!main) return reasons.spellMainOnly;
+    if (pending?.player === 0 && pending.type === M.SELECT_CHAIN) return reasons.spellInChain;
   }
-  if (quick && loc === L.HAND && !myTurn) return R.quickHandOpponentTurn;
-  if (!m || m.player !== 0) return R.wait;
-  if (![M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN].includes(m.type)) return R.finishChoice;
-  if (spell && loc === L.HAND && !(T & TYPE_FIELD)) {
-    const zones = Math.max(0, Math.min(5, Number(info.modifiers?.spellTrapZones ?? 5)));
+  if (quick && loc === L.HAND && !myTurn) return reasons.quickHandOpponentTurn;
+  if (!pending || pending.player !== 0) return reasons.wait;
+  if (![M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN].includes(pending.type)) return reasons.finishChoice;
+  if (spell && loc === L.HAND && !(typeBits & TYPE_FIELD)) {
+    const zones = Math.max(
+      0,
+      Math.min(MAX_SPELL_TRAP_ZONES, Number(info.modifiers?.spellTrapZones ?? MAX_SPELL_TRAP_ZONES))
+    );
     let free = 0;
     for (let i = 0; i < zones; i++) if (!info.spells?.[i]) free++;
-    if (!free) return R.zonesFull;
+    if (!free) return reasons.zonesFull;
   }
   const cost = activationCost(info, spell);
   if (cost) return cost;
-  if (trap && T & TYPE_COUNTER) return R.counter;
-  return R.generic;
+  if (trap && typeBits & TYPE_COUNTER) return reasons.counter;
+  return reasons.generic;
 }
 
 // LP costs that our own relics and curses add to activating a card (passives.py, approved_relic_effects.py). Each cost
@@ -118,13 +126,13 @@ function activationCost(info, spell) {
   const scale = Number(mods.challengeLevel) >= 2 ? 2 : 1,
     costs = [];
   if (spell) {
-    const key = ['trapbound_idol', 'cursed_trapbound_idol'].find(k => relics.includes(k));
-    if (key) costs.push([info.relicName?.(key) || 'Trapbound Idol', 300]);
+    const key = ['trapbound_idol', 'cursed_trapbound_idol'].find(relic => relics.includes(relic));
+    if (key) costs.push([info.relicName?.(key) || 'Trapbound Idol', RELIC_LP_COST]);
   }
   const jammer = spell ? 'spell_jammer' : 'trap_jammer';
   if (curses.includes(jammer))
-    costs.push([info.curseName?.(jammer) || (spell ? 'Spell Jammer' : 'Trap Jammer'), 300 * scale]);
-  const top = costs.filter(c => lp < c[1]).sort((a, b) => b[1] - a[1])[0];
+    costs.push([info.curseName?.(jammer) || (spell ? 'Spell Jammer' : 'Trap Jammer'), RELIC_LP_COST * scale]);
+  const top = costs.filter(cost => lp < cost[1]).sort((a, b) => b[1] - a[1])[0];
   if (!top) return '';
   return (spell ? COST.spell : COST.trap).replace('{0}', top[0]).replace('{1}', top[1]).replace('{2}', lp);
 }
@@ -141,13 +149,18 @@ export const ATTACK_REASONS = {
 };
 // info: {loc, seq, position, pending, opponentMonsters, modifiers, relicName, relicText, M, L}
 export function attackBlock(info) {
-  const { loc, seq, pending: m, M, L } = info;
-  if (loc !== L.MZONE || m?.player !== 0 || m.type !== M.SELECT_BATTLECMD || m.attacks?.some(c => own(c, loc, seq)))
+  const { loc, seq, pending, M, L } = info;
+  if (
+    loc !== L.MZONE ||
+    pending?.player !== 0 ||
+    pending.type !== M.SELECT_BATTLECMD ||
+    pending.attacks?.some(entry => own(entry, loc, seq))
+  )
     return '';
-  if (!(Number(info.position) & 0x3)) return ATTACK_REASONS.defense;
+  if (!(Number(info.position) & POSITION_ATTACK)) return ATTACK_REASONS.defense;
   if (!info.opponentMonsters) {
-    const key = (info.modifiers?.activeRelics?.[0] || []).find(k =>
-      /cannot attack directly/i.test(info.relicText?.(k) || '')
+    const key = (info.modifiers?.activeRelics?.[0] || []).find(relic =>
+      /cannot attack directly/i.test(info.relicText?.(relic) || '')
     );
     if (key) return ATTACK_REASONS.noDirect.replace('{0}', info.relicName?.(key) || key);
   }

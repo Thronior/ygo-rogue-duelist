@@ -4,6 +4,14 @@
 // spectate-ui.js, hotseat-duel.js and free-tag-duel.js.
 
 import { MobileDuel, M, L, P } from './duel.js';
+
+// position & POS_FACEUP is 0 for a face-down card: POS_FACEUP_ATTACK (1) | POS_FACEUP_DEFENSE (4).
+const POS_FACEUP = 5;
+// checksum() mixes numbers the FNV-1a way: its 32-bit offset basis and prime.
+const FNV_OFFSET_BASIS = 2166136261;
+const FNV_PRIME = 16777619;
+// The prompt type checksum() mixes in while no prompt is open.
+const NO_PROMPT_TYPE = 255;
 // Mirrors a value so seat 1 sees itself as player 0: swaps 0 and 1 in the player, controller, owner and reason-player
 // fields, recursively. Drops "wire" (the raw engine prompt).
 export function flipPerspective(value) {
@@ -12,12 +20,12 @@ export function flipPerspective(value) {
   return Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => key !== 'wire')
-      .map(([key, v]) => [
+      .map(([key, fieldValue]) => [
         key,
         ['player', 'controller', 'owner', 'triggering_controller', 'reason_player'].includes(key) &&
-        (v === 0 || v === 1)
-          ? 1 - v
-          : flipPerspective(v)
+        (fieldValue === 0 || fieldValue === 1)
+          ? 1 - fieldValue
+          : flipPerspective(fieldValue)
       ])
   );
 }
@@ -63,7 +71,9 @@ export class TagDuel extends MobileDuel {
     if (
       !Array.isArray(teams) ||
       teams.length !== 2 ||
-      teams.some(t => t.length !== (this.pvp && !this.team ? 1 : 2) || t.some(d => !d.main?.length))
+      teams.some(
+        teamDecks => teamDecks.length !== (this.pvp && !this.team ? 1 : 2) || teamDecks.some(deck => !deck.main?.length)
+      )
     )
       throw Error('Tag duels need four decks.');
     // Human engine seats (time-wizard-growth.js): Tag's team 0; PvP and 2v2 are humans on both sides.
@@ -94,12 +104,12 @@ export class TagDuel extends MobileDuel {
     // Which partner put each of the team's field cards there, so a face-down card shows its owner's sleeve (sleeves.js).
     // A card keeps its seat while it moves between field zones; anything else arriving came from the active partner.
     if (message.type === M.MOVE && !this.pvp) {
-      const onField = c => c && c.controller === 0 && (c.location === L.MZONE || c.location === L.SZONE),
-        key = c => c.location + ':' + c.sequence,
+      const onField = card => card && card.controller === 0 && (card.location === L.MZONE || card.location === L.SZONE),
+        zoneKey = card => card.location + ':' + card.sequence,
         seats = (this.fieldSeats ??= {});
-      const carried = onField(message.from) ? seats[key(message.from)] : undefined;
-      if (onField(message.from)) delete seats[key(message.from)];
-      if (onField(message.to)) seats[key(message.to)] = carried ?? this.activeSeats[0];
+      const carried = onField(message.from) ? seats[zoneKey(message.from)] : undefined;
+      if (onField(message.from)) delete seats[zoneKey(message.from)];
+      if (onField(message.to)) seats[zoneKey(message.to)] = carried ?? this.activeSeats[0];
     }
     if (message.type === M.TAG_SWAP) {
       this.activeSeats[message.player] = 1 - this.activeSeats[message.player];
@@ -117,7 +127,7 @@ export class TagDuel extends MobileDuel {
         count: (message.hand || []).length
       };
       if (message.player === 0)
-        Object.defineProperty(cue, 'codes', { value: (message.hand || []).map(c => Number(c.code) || 0) });
+        Object.defineProperty(cue, 'codes', { value: (message.hand || []).map(card => Number(card.code) || 0) });
       this.visuals.push(cue);
     }
     super.onMessage(message);
@@ -139,8 +149,8 @@ export class TagDuel extends MobileDuel {
   // partner (null while the CPU answers).
   get respondingSeat() {
     if (this.team) {
-      const p = this.pending?.player;
-      return p === 0 || p === 1 ? p * 2 + this.activeSeats[p] : null;
+      const player = this.pending?.player;
+      return player === 0 || player === 1 ? player * 2 + this.activeSeats[player] : null;
     }
     return this.pvp ? (this.pending?.player ?? null) : this.pending?.player === 0 ? this.activeSeats[0] : null;
   }
@@ -168,7 +178,7 @@ export class TagDuel extends MobileDuel {
     if (this.team) return this.teamSnapshot(seat);
     if (this.pvp) return this.pvpSnapshot(seat);
     const state = this.snapshot();
-    state.tag.rewardEvents = this.summary().filter(e =>
+    state.tag.rewardEvents = this.summary().filter(event =>
       [
         'summon',
         'activate',
@@ -189,14 +199,14 @@ export class TagDuel extends MobileDuel {
         'ancient_treasure',
         'lp_lost',
         'sleeve_metrics'
-      ].includes(e.kind)
+      ].includes(event.kind)
     );
     state.tag.localSeat = seat;
     state.tag.canRespond = this.respondingSeat === seat;
     state.tag.waitingForPartner = !!this.pending && this.respondingSeat === 1 - seat && !this.finished;
     state.tag.ui = {
       chainDepth: this.chainDepth,
-      activeChain: (this.activeChain || []).map(c => ({ code: c.code, link: c.link })),
+      activeChain: (this.activeChain || []).map(chainLink => ({ code: chainLink.code, link: chainLink.link })),
       inDamageStep: !!this.inDamageStep,
       selectionHint: this.selectionHint,
       materialSubject: this.materialSubject,
@@ -210,33 +220,39 @@ export class TagDuel extends MobileDuel {
     // The cards left in the Deck for the Deck's Inspect list, sorted by id so the Deck order is never sent.
     state.players[0].deckCards = this.query(0, L.DECK)
       .filter(Boolean)
-      .map(c => c.code)
+      .map(card => card.code)
       .sort((x, y) => x - y);
     if (!state.tag.canRespond) state.pending = null;
     // Never transmit an AI hand, deck order, or hidden enemy card to the remote player.
     const enemy = state.players[1];
-    enemy.hand = enemy.hand.map((c, sequence) =>
-      c && this.handRevealed(0, { ...c, controller: 1, location: L.HAND, sequence }) ? c : { code: 0 }
+    enemy.hand = enemy.hand.map((card, sequence) =>
+      card && this.handRevealed(0, { ...card, controller: 1, location: L.HAND, sequence }) ? card : { code: 0 }
     );
-    // position & 5: POS_FACEUP_ATTACK (1) | POS_FACEUP_DEFENSE (4), so 0 means face-down (the same test below).
+    // position & POS_FACEUP is 0 for a face-down card (the same test below).
     for (const zone of ['monsters', 'spells'])
-      enemy[zone] = enemy[zone].map(c =>
-        c && !(c.position & 5)
+      enemy[zone] = enemy[zone].map(card =>
+        card && !(card.position & POS_FACEUP)
           ? {
               controller: 1,
               location: zone === 'monsters' ? L.MZONE : L.SZONE,
-              sequence: c.sequence,
-              position: c.position,
-              code: this.knownFieldCard(0, { ...c, controller: 1, location: zone === 'monsters' ? L.MZONE : L.SZONE }),
+              sequence: card.sequence,
+              position: card.position,
+              code: this.knownFieldCard(0, {
+                ...card,
+                controller: 1,
+                location: zone === 'monsters' ? L.MZONE : L.SZONE
+              }),
               rememberedCode: this.knownFieldCard(0, {
-                ...c,
+                ...card,
                 controller: 1,
                 location: zone === 'monsters' ? L.MZONE : L.SZONE
               })
             }
-          : c
+          : card
       );
-    enemy.banished = enemy.banished.map(c => (c && !(c.position & 5) ? { code: 0, position: c.position } : c));
+    enemy.banished = enemy.banished.map(card =>
+      card && !(card.position & POS_FACEUP) ? { code: 0, position: card.position } : card
+    );
     return state;
   }
   // canRespond: whether this side holds the prompt (2v2 passes it; PvP works it out).
@@ -247,34 +263,38 @@ export class TagDuel extends MobileDuel {
     state.players[seat].extraCards = this.query(seat, L.EXTRA);
     state.players[seat].deckCards = this.query(seat, L.DECK)
       .filter(Boolean)
-      .map(c => c.code)
+      .map(card => card.code)
       .sort((x, y) => x - y);
     const enemy = state.players[opponent];
-    enemy.hand = enemy.hand.map((c, sequence) =>
-      c && this.handRevealed(seat, { ...c, controller: opponent, location: L.HAND, sequence }) ? c : { code: 0 }
+    enemy.hand = enemy.hand.map((card, sequence) =>
+      card && this.handRevealed(seat, { ...card, controller: opponent, location: L.HAND, sequence })
+        ? card
+        : { code: 0 }
     );
     for (const zone of ['monsters', 'spells'])
-      enemy[zone] = enemy[zone].map(c =>
-        c && !(c.position & 5)
+      enemy[zone] = enemy[zone].map(card =>
+        card && !(card.position & POS_FACEUP)
           ? {
               controller: opponent,
               location: zone === 'monsters' ? L.MZONE : L.SZONE,
-              sequence: c.sequence,
-              position: c.position,
+              sequence: card.sequence,
+              position: card.position,
               code: this.knownFieldCard(seat, {
-                ...c,
+                ...card,
                 controller: opponent,
                 location: zone === 'monsters' ? L.MZONE : L.SZONE
               }),
               rememberedCode: this.knownFieldCard(seat, {
-                ...c,
+                ...card,
                 controller: opponent,
                 location: zone === 'monsters' ? L.MZONE : L.SZONE
               })
             }
-          : c
+          : card
       );
-    enemy.banished = enemy.banished.map(c => (c && !(c.position & 5) ? { code: 0, position: c.position } : c));
+    enemy.banished = enemy.banished.map(card =>
+      card && !(card.position & POS_FACEUP) ? { code: 0, position: card.position } : card
+    );
     if (!canRespond) state.pending = null;
     const reveals = {};
     for (const [key, code] of Object.entries(this.revealedHands?.[seat] || {})) {
@@ -283,7 +303,7 @@ export class TagDuel extends MobileDuel {
     }
     state.tag.ui = {
       chainDepth: this.chainDepth,
-      activeChain: (this.activeChain || []).map(c => ({ code: c.code, link: c.link })),
+      activeChain: (this.activeChain || []).map(chainLink => ({ code: chainLink.code, link: chainLink.link })),
       inDamageStep: !!this.inDamageStep,
       selectionHint: this.selectionHint,
       materialSubject: this.materialSubject,
@@ -331,22 +351,28 @@ export class TagDuel extends MobileDuel {
   // the players' views are unchanged. Draft, Ultimate Collector and 2v2 never pass it: a human opponent could be told.
   spectatorSnapshot({ hands = false } = {}) {
     const state = this.team ? this.teamSnapshot(0) : this.pvp ? this.pvpSnapshot(0, false) : this.snapshotFor(0);
-    const hidden = c => c && !(c.position & 5),
+    const hidden = card => card && !(card.position & POS_FACEUP),
       shown = hands && !this.team ? this.humanSeats || [0] : [],
       reveals = {};
-    for (const [p, side] of state.players.entries()) {
+    for (const [player, side] of state.players.entries()) {
       // Side 1's hand shows through revealedHands, the way the duel screen draws a revealed opponent card.
-      if (shown.includes(p)) {
-        side.hand = this.query(p, L.HAND).map(c => c && { ...c });
-        if (p === 1) for (const c of side.hand) if (c?.code) reveals['1:' + c.sequence] = c.code;
-      } else side.hand = (side.hand || []).map(c => (c ? { code: 0 } : c));
+      if (shown.includes(player)) {
+        side.hand = this.query(player, L.HAND).map(card => card && { ...card });
+        if (player === 1) for (const card of side.hand) if (card?.code) reveals['1:' + card.sequence] = card.code;
+      } else side.hand = (side.hand || []).map(card => (card ? { code: 0 } : card));
       for (const zone of ['monsters', 'spells'])
-        side[zone] = (side[zone] || []).map(c =>
-          hidden(c)
-            ? { controller: c.controller, location: c.location, sequence: c.sequence, position: c.position, code: 0 }
-            : c
+        side[zone] = (side[zone] || []).map(card =>
+          hidden(card)
+            ? {
+                controller: card.controller,
+                location: card.location,
+                sequence: card.sequence,
+                position: card.position,
+                code: 0
+              }
+            : card
         );
-      side.banished = (side.banished || []).map(c => (hidden(c) ? { code: 0, position: c.position } : c));
+      side.banished = (side.banished || []).map(card => (hidden(card) ? { code: 0, position: card.position } : card));
       delete side.extraCards;
       delete side.deckCards;
     }
@@ -371,8 +397,8 @@ export class TagDuel extends MobileDuel {
   // A spectator's cues: like the opponent's in PvP, a card's identity shows only when it is public.
   spectatorCues(cues) {
     return cues
-      .filter(c => c.kind !== 'reveal' || c.public === true)
-      .map(c => (c.kind === 'move' ? { ...c, code: 0 } : c));
+      .filter(cue => cue.kind !== 'reveal' || cue.public === true)
+      .map(cue => (cue.kind === 'move' ? { ...cue, code: 0 } : cue));
   }
   // Animation cues for a seat: in PvP and 2v2 a moving card's identity is stripped and private reveals go only to their
   // audience.
@@ -381,26 +407,26 @@ export class TagDuel extends MobileDuel {
     if (!this.pvp) return cues;
     // Movement animations must not expose either human's private card identities.
     const safe = cues
-      .filter(c => c.kind !== 'reveal' || c.public === true || c.audience === seat)
-      .map(c => (c.kind === 'move' ? { ...c, code: 0 } : c));
+      .filter(cue => cue.kind !== 'reveal' || cue.public === true || cue.audience === seat)
+      .map(cue => (cue.kind === 'move' ? { ...cue, code: 0 } : cue));
     return seat === 1 ? flipPerspective(safe) : safe;
   }
   // adminApply (room tool changes) lives in MobileDuel (duel.js) since 2026-11-29, so cheat mode can use it in solo duels.
   // Cheap fingerprint of the shared state. Both clients compute it after every step, so a split is caught at once.
   checksum() {
-    let hash = 2166136261;
-    const mix = n => {
-      hash = Math.imul(hash ^ (n >>> 0), 16777619) >>> 0;
+    let hash = FNV_OFFSET_BASIS;
+    const mix = value => {
+      hash = Math.imul(hash ^ (value >>> 0), FNV_PRIME) >>> 0;
     };
-    for (const n of [
+    for (const value of [
       this.lp[0],
       this.lp[1],
       this.turn || 0,
       this.phase || 0,
-      this.pending?.type ?? 255,
+      this.pending?.type ?? NO_PROMPT_TYPE,
       this.finished ? 1 : 0
     ])
-      mix(n);
+      mix(value);
     for (let player = 0; player < 2; player++)
       for (const location of [L.DECK, L.HAND, L.MZONE, L.SZONE, L.GRAVE, L.REMOVED, L.EXTRA])
         mix(this.core.duelQueryCount(this.h, player, location));

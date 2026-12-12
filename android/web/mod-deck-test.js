@@ -9,11 +9,16 @@ import { currentTest } from './mod-test.js';
 import { deckProblems, summarize, LIMITS, playDeckGame } from './mod-deck-test-core.js';
 
 // HTML-escape text before it goes into the panel
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
+const DEFAULT_GAMES = 10; // duels when the job names no number
+const MIN_TURNS = 5; // the shortest turn limit a job may set
+const MIN_MAIN_DECK = 20; // Main Deck cards each side needs to duel
+const UNKNOWN_SHOWN = 8; // unknown card ids listed in the error
+const GAME_SEED_MIX = 0x9e3779b9; // golden-ratio number that spreads one seed over the games
 let pool = null,
   worker = null;
 // The card list (content.cards + tokenCards) from the game's start, kept for the next test of the same mod version.
@@ -46,7 +51,7 @@ function panel(html) {
   };
 }
 // Keeps only positive whole card ids
-const ids = list => (Array.isArray(list) ? list : []).map(Number).filter(n => Number.isInteger(n) && n > 0);
+const ids = list => (Array.isArray(list) ? list : []).map(Number).filter(id => Number.isInteger(id) && id > 0);
 
 // Runs the deck test job from the Maker: checks the decks, then plays the duels in a Web Worker (or on this page one per tick when workers are not available)
 // and reports started / progress / done / error to the Maker. `cards` (first call) is the card list kept in `pool`.
@@ -60,9 +65,9 @@ export async function runDeckTest(raw, cards = null) {
       main: ids(raw?.opponent?.main),
       extra: ids(raw?.opponent?.extra)
     },
-    games: Math.max(1, Math.min(LIMITS.games, Math.round(Number(raw?.games) || 10))),
+    games: Math.max(1, Math.min(LIMITS.games, Math.round(Number(raw?.games) || DEFAULT_GAMES))),
     seed: Number(raw?.seed) >>> 0 || Date.now() >>> 0,
-    maxTurns: Math.max(5, Math.min(LIMITS.maxTurns, Number(raw?.maxTurns) || LIMITS.maxTurns))
+    maxTurns: Math.max(MIN_TURNS, Math.min(LIMITS.maxTurns, Number(raw?.maxTurns) || LIMITS.maxTurns))
   };
   const name = String(raw?.name || 'Your deck'),
     id = raw?.id ?? null;
@@ -71,13 +76,15 @@ export async function runDeckTest(raw, cards = null) {
     await reply({ id, state: 'error', message });
   };
   if (!pool) return fail('The game has not finished starting.');
-  const known = new Set(pool.map(c => Number(c.id))),
+  const known = new Set(pool.map(card => Number(card.id))),
     unknown = [...new Set([...job.deck.main, ...job.deck.extra, ...job.opponent.main, ...job.opponent.extra])].filter(
-      x => !known.has(x)
+      id => !known.has(id)
     );
   if (unknown.length)
-    return fail(`Cards the game does not know: ${unknown.slice(0, 8).join(', ')}${unknown.length > 8 ? '…' : ''}.`);
-  if (job.deck.main.length < 20 || job.opponent.main.length < 20)
+    return fail(
+      `Cards the game does not know: ${unknown.slice(0, UNKNOWN_SHOWN).join(', ')}${unknown.length > UNKNOWN_SHOWN ? '…' : ''}.`
+    );
+  if (job.deck.main.length < MIN_MAIN_DECK || job.opponent.main.length < MIN_MAIN_DECK)
     return fail('Both decks need at least 20 Main Deck cards to duel.');
   const warnings = [...deckProblems(job.deck, name), ...deckProblems(job.opponent, job.opponent.name)];
   panel(`<b>Deck test</b><p>${esc(name)} against ${esc(job.opponent.name)}: ${job.games} CPU duels…</p>`);
@@ -85,18 +92,19 @@ export async function runDeckTest(raw, cards = null) {
   const [data, scripts] = await loadDuelResources();
   // The utility scripts plus the scripts of the cards in both decks.
   const used = new Set(
-      [...job.deck.main, ...job.deck.extra, ...job.opponent.main, ...job.opponent.extra].map(x => `c${x}.lua`)
+      [...job.deck.main, ...job.deck.extra, ...job.opponent.main, ...job.opponent.extra].map(id => `c${id}.lua`)
     ),
     subset = {};
-  for (const [k, v] of Object.entries(scripts)) if (!/^c\d+\.lua$/.test(k) || used.has(k)) subset[k] = v;
+  for (const [fileName, text] of Object.entries(scripts))
+    if (!/^c\d+\.lua$/.test(fileName) || used.has(fileName)) subset[fileName] = text;
   const results = [];
-  const progress = r => {
-    results.push(r);
-    const s = summarize(results);
+  const progress = result => {
+    results.push(result);
+    const summary = summarize(results);
     panel(
-      `<b>Deck test</b><p>${esc(name)} against ${esc(job.opponent.name)}: ${results.length} / ${job.games} duels · ${s.wins} won, ${s.losses} lost, ${s.draws} drawn</p>`
+      `<b>Deck test</b><p>${esc(name)} against ${esc(job.opponent.name)}: ${results.length} / ${job.games} duels · ${summary.wins} won, ${summary.losses} lost, ${summary.draws} drawn</p>`
     );
-    void reply({ id, state: 'progress', done: results.length, games: job.games, summary: s });
+    void reply({ id, state: 'progress', done: results.length, games: job.games, summary });
   };
   const finish = summary => {
     const rate = summary.winRate === null ? '—' : `${Math.round(summary.winRate * 100)}%`;
@@ -111,24 +119,25 @@ export async function runDeckTest(raw, cards = null) {
     worker = null;
   }
   if (worker) {
-    const w = worker;
-    worker.onmessage = ({ data: m }) => {
+    const started = worker;
+    worker.onmessage = ({ data: message }) => {
       // The worker says when its imports are loaded; a job sent before that was lost (2026-12-09).
-      if (m.type === 'ready') w.postMessage({ type: 'run', cards: pool, data, scripts: subset, job });
-      else if (m.type === 'missing') worker.postMessage({ type: 'script', name: m.name, text: scripts[m.name] || '' });
-      else if (m.type === 'game') progress(m);
-      else if (m.type === 'done') {
-        finish(m.summary);
+      if (message.type === 'ready') started.postMessage({ type: 'run', cards: pool, data, scripts: subset, job });
+      else if (message.type === 'missing')
+        worker.postMessage({ type: 'script', name: message.name, text: scripts[message.name] || '' });
+      else if (message.type === 'game') progress(message);
+      else if (message.type === 'done') {
+        finish(message.summary);
         worker.terminate();
         worker = null;
-      } else if (m.type === 'failed') {
-        void fail(`The duels could not run: ${m.error}`);
+      } else if (message.type === 'failed') {
+        void fail(`The duels could not run: ${message.error}`);
         worker.terminate();
         worker = null;
       }
     };
-    worker.onerror = e => {
-      void fail(`The duels could not run: ${e.message || 'worker error'}`);
+    worker.onerror = event => {
+      void fail(`The duels could not run: ${event.message || 'worker error'}`);
       worker?.terminate();
       worker = null;
     };
@@ -138,18 +147,18 @@ export async function runDeckTest(raw, cards = null) {
   const { MobileDuel } = await import('./duel.js'),
     { shuffleCPUDeck } = await import('./cpu-deck-model.js');
   const engine = await new MobileDuel(pool).init([data, scripts]);
-  for (let g = 0; g < job.games; g++) {
+  for (let game = 0; game < job.games; game++) {
     await new Promise(resolve => setTimeout(resolve, 0));
-    const r = playDeckGame(
+    const result = playDeckGame(
       engine,
       shuffleCPUDeck,
       job.deck,
       job.opponent,
-      (job.seed + Math.imul(g + 1, 0x9e3779b9)) >>> 0,
-      g % 2,
+      (job.seed + Math.imul(game + 1, GAME_SEED_MIX)) >>> 0,
+      game % 2,
       job
     );
-    progress(r);
+    progress(result);
   }
   finish(summarize(results));
 }

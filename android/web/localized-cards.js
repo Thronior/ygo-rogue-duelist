@@ -10,10 +10,28 @@ import { currentLanguage, currentLocale, localCardText, t } from './i18n.js';
 
 const RENDER = 3; // raise when the drawing changes, so cached pictures are drawn again  (3: card typefaces, 2026-12-10)
 const SCALE = 1.5; // 432x630 from the 288x420 scans: sharper text than the scan's, half the bytes of 2x
-const QUALITY = 0.85;
+const QUALITY = 0.85; // JPEG quality of the drawn pictures
 const CACHE_PREFIX = 'ygo-card-text-';
 const MAX_CACHED = 900; // pictures kept per language (~45 MB at most)
 const MAX_URLS = 300; // blob URLs held in memory
+const FIRST_NON_CARD_ID = 100000000; // ids from here up are not real cards (tokens, generated cards)
+const URGENT_WAIT_MS = 1200; // a card a screen shows waits at most this long for idle time
+const IDLE_FALLBACK_MS = 60; // the wait where requestIdleCallback is missing
+const TRIM_EVERY_PUTS = 50; // the cache is trimmed after this many new pictures
+const MAX_RELEASED = 2000; // revoked blob URLs remembered for the error listener
+// Engine TYPE_* flags read by infoFor.
+const TYPE_MONSTER = 0x1;
+const TYPE_EFFECT = 0x20;
+const TYPE_FUSION = 0x40;
+const TYPE_RITUAL = 0x80;
+const TYPE_FUSION_OR_RITUAL = 0xc0; // TYPE_FUSION | TYPE_RITUAL
+const TYPE_SPIRIT = 0x200;
+const TYPE_UNION = 0x400;
+const TYPE_TOKEN = 0x4000;
+const TYPE_FLIP = 0x200000;
+const TYPE_TOON = 0x400000;
+const FNV_OFFSET_BASIS = 0x811c9dc5; // FNV-1a 32-bit start value
+const FNV_PRIME = 0x01000193; // FNV-1a 32-bit prime
 
 // lang: language of the pictures held; generation: bumps on each language change so a picture drawn for the old
 // language is thrown away; cardOf(id): card data lookup; cache: Cache Storage for this language ('ygo-card-text-<lang>').
@@ -69,8 +87,8 @@ export function resetLocalizedCards() {
 
 let busy = 0; // the card being drawn now, so a screen asking again does not queue it twice
 let priority = 0; // the card the player just inspected: draw it before the collection's queue
-// Real cards only (ids under 100000000), not English, not failed, not the one being drawn now.
-const eligible = id => lang !== 'en' && id > 0 && id < 100000000 && !failed.has(id) && id !== busy;
+// Real cards only (ids under FIRST_NON_CARD_ID), not English, not failed, not the one being drawn now.
+const eligible = id => lang !== 'en' && id > 0 && id < FIRST_NON_CARD_ID && !failed.has(id) && id !== busy;
 
 // The picture for a card, or undefined (the caller shows the English scan); schedules the picture when it is missing.
 export function localizedImage(id) {
@@ -106,13 +124,13 @@ export function warmLocalizedCards(ids) {
 // Cards a screen shows wait at most 1.2 s for idle time; the deck's warm-up waits for true idle time (a phone takes
 // up to ~150 ms per card, which must not land on a duel animation).
 const idle = globalThis.requestIdleCallback
-  ? (fn, timeout) => requestIdleCallback(fn, timeout ? { timeout } : undefined)
-  : fn => setTimeout(fn, 60);
+  ? (callback, timeout) => requestIdleCallback(callback, timeout ? { timeout } : undefined)
+  : callback => setTimeout(callback, IDLE_FALLBACK_MS);
 // Starts the draw loop when idle. A card the player is inspecting runs at once; screen cards within 1.2 s.
 function schedule() {
   if (scheduled || running) return;
   scheduled = true;
-  idle(step, priority ? 0 : urgent.size ? 1200 : 0);
+  idle(step, priority ? 0 : urgent.size ? URGENT_WAIT_MS : 0);
 }
 // Draws one card: the inspected one, else the next urgent one, else the next of the run's deck.
 async function step() {
@@ -138,32 +156,30 @@ async function step() {
 }
 
 // What goes on the card: translated name and text, and the type line in the same language.
-// Card type flags below are the engine's TYPE_* values: 0x1 monster, 0x20 Effect, 0x40 Fusion, 0x80 Ritual, 0x200 Spirit,
-// 0x400 Union, 0x4000 Token, 0x200000 Flip, 0x400000 Toon.
-function infoFor(c) {
-  const local = localCardText(c);
+function infoFor(card) {
+  const local = localCardText(card);
   if (!local) return null;
-  const type = Number(c.data?.type) || 0;
-  if (c.type === 'Spell Card' || c.type === 'Trap Card')
+  const type = Number(card.data?.type) || 0;
+  if (card.type === 'Spell Card' || card.type === 'Trap Card')
     return {
-      kind: c.type === 'Spell Card' ? 'spell' : 'trap',
+      kind: card.type === 'Spell Card' ? 'spell' : 'trap',
       name: local.name,
       desc: local.desc,
-      line: t(c.type),
-      icon: c.race && c.race !== 'Normal'
+      line: t(card.type),
+      icon: card.race && card.race !== 'Normal'
     };
-  if (type & 0x4000 || !(type & 1)) return null; // tokens and anything unexpected keep their scan
-  const parts = [t(c.race)];
+  if (type & TYPE_TOKEN || !(type & TYPE_MONSTER)) return null; // tokens and anything unexpected keep their scan
+  const parts = [t(card.race)];
   for (const [bit, word] of [
-    [0x40, 'Fusion'],
-    [0x80, 'Ritual'],
-    [0x400000, 'Toon'],
-    [0x200, 'Spirit'],
-    [0x400, 'Union'],
-    [0x200000, 'Flip']
+    [TYPE_FUSION, 'Fusion'],
+    [TYPE_RITUAL, 'Ritual'],
+    [TYPE_TOON, 'Toon'],
+    [TYPE_SPIRIT, 'Spirit'],
+    [TYPE_UNION, 'Union'],
+    [TYPE_FLIP, 'Flip']
   ])
     if (type & bit) parts.push(t(word));
-  if (type & 0x20) parts.push(t('Effect'));
+  if (type & TYPE_EFFECT) parts.push(t('Effect'));
   else if (parts.length === 1) parts.push(t('Normal'));
   // Japanese and Chinese join the type words with a full-width slash.
   const cjk = ['ja', 'zh', 'zh-tw'].includes(lang);
@@ -173,27 +189,27 @@ function infoFor(c) {
     desc: local.desc,
     line: parts.join(cjk ? '／' : '/'),
     // Normal monsters (no effect, not Fusion/Ritual) print their text as italic flavor text.
-    flavor: !(type & 0x20) && parts.length === 2 && !(type & 0xc0)
+    flavor: !(type & TYPE_EFFECT) && parts.length === 2 && !(type & TYPE_FUSION_OR_RITUAL)
   };
 }
 // FNV-1a: a changed translation gets a new cache entry instead of the old picture.
 function hash(text) {
-  let h = 0x811c9dc5;
+  let hashValue = FNV_OFFSET_BASIS;
   for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
+    hashValue ^= text.charCodeAt(i);
+    hashValue = Math.imul(hashValue, FNV_PRIME);
   }
-  return (h >>> 0).toString(36);
+  return (hashValue >>> 0).toString(36);
 }
 
 // Loads an image and resolves with it once decoded.
 const loadImage = src =>
-  new Promise((ok, no) => {
-    const i = new Image();
-    i.decoding = 'async';
-    i.onload = () => ok(i);
-    i.onerror = () => no(Error('Could not load ' + src));
-    i.src = src;
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(Error('Could not load ' + src));
+    image.src = src;
   });
 
 // Produces the picture for one card: from Cache Storage when present, else drawn on a canvas over the English scan
@@ -201,8 +217,8 @@ const loadImage = src =>
 async function make(id) {
   if (urls.has(id)) return;
   const started = generation,
-    c = cardOf(id),
-    info = c && infoFor(c);
+    card = cardOf(id),
+    info = card && infoFor(card);
   if (!info) {
     failed.add(id);
     return;
@@ -214,7 +230,7 @@ async function make(id) {
   if (cache)
     blob = await cache
       .match(key)
-      .then(r => r?.blob())
+      .then(response => response?.blob())
       .catch(() => null);
   if (!blob) {
     fontsReady ??= (async () => {
@@ -236,12 +252,14 @@ async function make(id) {
       scale: SCALE,
       locale: currentLocale()
     });
-    blob = await new Promise((ok, no) => canvas.toBlob(b => (b ? ok(b) : no(Error('encode'))), 'image/jpeg', QUALITY));
+    blob = await new Promise((resolve, reject) =>
+      canvas.toBlob(encoded => (encoded ? resolve(encoded) : reject(Error('encode'))), 'image/jpeg', QUALITY)
+    );
     canvas.width = canvas.height = 0;
     if (started !== generation) return;
     if (cache) {
       await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
-      if (++puts % 50 === 0) trim(cache);
+      if (++puts % TRIM_EVERY_PUTS === 0) trim(cache);
     }
   }
   if (started !== generation) return;
@@ -253,7 +271,7 @@ async function make(id) {
 }
 
 // Oldest cache entries go once a language holds more than MAX_CACHED pictures (keys come back oldest first).
-// Every 50 new pictures the cache is trimmed (see `puts`).
+// Every TRIM_EVERY_PUTS new pictures the cache is trimmed (see `puts`).
 async function trim(store) {
   const keys = await store.keys().catch(() => []);
   for (const request of keys.slice(0, Math.max(0, keys.length - MAX_CACHED)))
@@ -278,18 +296,18 @@ function forget(keep) {
 }
 // A released URL that still reaches a picture (a window drawn before a language change, say) shows the scan instead
 // of a broken image. Only image errors run this.
-// Revoked blob URL -> card id (at most 2000 are remembered).
+// Revoked blob URL -> card id (at most MAX_RELEASED are remembered).
 const released = new Map();
 // Revokes a blob URL and remembers it for the error listener below.
 function release(url, id) {
   URL.revokeObjectURL(url);
-  if (released.size > 2000) released.clear();
+  if (released.size > MAX_RELEASED) released.clear();
   released.set(url, id);
 }
 globalThis.document?.addEventListener(
   'error',
-  e => {
-    const img = e.target,
+  event => {
+    const img = event.target,
       id = img?.tagName === 'IMG' && released.get(img.getAttribute('src'));
     if (id) img.src = urls.get(id) || `assets/cards/${id}.jpg`;
   },

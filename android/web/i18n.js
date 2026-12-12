@@ -21,7 +21,7 @@ export const LANGUAGES = [
 ];
 // KEY: localStorage key holding the chosen language code (save data, keep the name). codes: every known code.
 const KEY = 'ygo-language',
-  codes = new Set(LANGUAGES.map(l => l[0]));
+  codes = new Set(LANGUAGES.map(language => language[0]));
 // Languages a mod adds (user 2026-12-07; mod-loader.js, i18n/<code>.json with "language": {"name", "locale", "flag"}).
 // They have no official card database: cards stay English unless the mod translates them. Their flag is the mod's
 // picture or a badge with the code.
@@ -41,8 +41,8 @@ export const isModLanguage = code => codes.has(code) && !BUILT_IN.has(code);
 // The language the player picked earlier, or null.
 export function savedLanguage() {
   try {
-    const v = localStorage.getItem(KEY);
-    return codes.has(v) ? v : null;
+    const code = localStorage.getItem(KEY);
+    return codes.has(code) ? code : null;
   } catch {
     return null;
   }
@@ -70,13 +70,13 @@ let lang = 'en',
   memo = new Map(),
   observer = null,
   content = null,
-  cleanText = s => s;
+  cleanText = text => text;
 // The active language code ('en', 'de', 'zh-tw' ...).
 export const currentLanguage = () => lang;
 let arabicStylesheet = null;
 // Sets <html lang> from LANGUAGES and adds arabic.css the first time Arabic is chosen (disabled in other languages).
 function setDocumentLanguage(code) {
-  document.documentElement.lang = LANGUAGES.find(l => l[0] === code)[2];
+  document.documentElement.lang = LANGUAGES.find(language => language[0] === code)[2];
   // The layout stays left-to-right in every language, including Arabic; arabic.css turns the text itself RTL.
   document.documentElement.dir = 'ltr';
   if (
@@ -112,8 +112,17 @@ export function setJapaneseNames(on, table = namesFor) {
 // The BCP 47 locale of the language (en-US for English), for dates drawn on canvas (run card).
 export const currentLocale = () => locale;
 // Text runs are compared with whitespace collapsed.
-const norm = s => String(s).replace(/\s+/g, ' ').trim();
+const norm = text => String(text).replace(/\s+/g, ' ').trim();
 const LETTER = /[A-Za-z]/;
+// The lookup cache is cleared once it holds more than this many entries.
+const MEMO_LIMIT = 20000;
+// At most this many missing randomized-card clauses are logged.
+const LOGGED_MISSES_LIMIT = 500;
+// DOM node types (Node.TEXT_NODE and so on).
+const TEXT_NODE = 3,
+  ELEMENT_NODE = 1,
+  DOCUMENT_NODE = 9,
+  DOCUMENT_FRAGMENT_NODE = 11;
 
 // Patterns ("Select {0}") match whole text runs; captured values are translated too (card names, labels).
 // Turns a "{0}" entry of the dictionary into a regular expression. `anchor` is the longest literal word (a cheap
@@ -122,14 +131,14 @@ function compile(en, local) {
   const parts = en.split(/(\{\d+\})/),
     order = [];
   let source = '^';
-  for (const p of parts) {
-    const m = /^\{(\d+)\}$/.exec(p);
-    if (m) {
-      order.push(+m[1]);
+  for (const part of parts) {
+    const placeholder = /^\{(\d+)\}$/.exec(part);
+    if (placeholder) {
+      order.push(+placeholder[1]);
       source += '(.*?)';
-    } else source += p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    } else source += part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
-  const literal = parts.filter(p => !/^\{\d+\}$/.test(p)).join('');
+  const literal = parts.filter(part => !/^\{\d+\}$/.test(part)).join('');
   return {
     re: new RegExp(source + '$'),
     order,
@@ -139,14 +148,14 @@ function compile(en, local) {
   };
 }
 // Direct dictionary hit: Japanese names, then the ui dictionary, then card names/texts; undefined when there is none.
-function exact(s) {
-  const n = names.get(s);
-  if (n !== undefined) return n;
-  const v = ui.get(s);
-  if (v !== undefined) return v;
+function exact(text) {
+  const name = names.get(text);
+  if (name !== undefined) return name;
+  const translation = ui.get(text);
+  if (translation !== undefined) return translation;
   if (cardMaps) {
-    const c = cardMaps.get(s);
-    if (c !== undefined) return c;
+    const cardTranslation = cardMaps.get(text);
+    if (cardTranslation !== undefined) return cardTranslation;
   }
   return undefined;
 }
@@ -164,13 +173,13 @@ let randomTable = null,
 const randomListeners = new Set();
 // Registers a randomized card's text (and each of its lines) so it is translated as a whole, never word by word.
 export function keepEnglish(text) {
-  const s = String(text ?? '');
-  if (!s) return;
+  const fullText = String(text ?? '');
+  if (!fullText) return;
   // a lookup made before the text was registered (the dictionary's partial guess) must not be reused
-  keptEnglish.add(norm(s));
-  memo.delete(norm(s));
-  if (/\n/.test(s.trim())) keptLines.set(norm(s), s);
-  for (const line of s.split(/\r?\n/))
+  keptEnglish.add(norm(fullText));
+  memo.delete(norm(fullText));
+  if (/\n/.test(fullText.trim())) keptLines.set(norm(fullText), fullText);
+  for (const line of fullText.split(/\r?\n/))
     if (LETTER.test(line)) {
       keptEnglish.add(norm(line));
       memo.delete(norm(line));
@@ -184,13 +193,13 @@ function loadRandomTable() {
   // random-text.js comes with the table, so this module keeps no static imports (tests load it from a data: URL)
   const job = Promise.all([
     fetch(`i18n/random/${code}.json`)
-      .then(r => (r.ok ? r.json() : null))
+      .then(response => (response.ok ? response.json() : null))
       .catch(() => null),
     translateRandom
       ? null
       : import('./random-text.js')
-          .then(m => {
-            translateRandom = m.translateText;
+          .then(module => {
+            translateRandom = module.translateText;
           })
           .catch(() => {})
   ]).then(([table]) => {
@@ -206,88 +215,86 @@ function loadRandomTable() {
 }
 // Tells the listeners that the randomized-card table changed.
 const randomChanged = () => {
-  for (const fn of randomListeners)
+  for (const listener of randomListeners)
     try {
-      fn();
+      listener();
     } catch (error) {
       console.warn(error);
     }
 };
 // Randomized card pictures carry their name and text (random-cards.js): told when the language or its table changes.
-export function onRandomText(fn) {
-  randomListeners.add(fn);
-  return () => randomListeners.delete(fn);
+export function onRandomText(listener) {
+  randomListeners.add(listener);
+  return () => randomListeners.delete(listener);
 }
 // Resolves once the current language's table has loaded (or failed); at once when none is loading. For tests.
 export const randomTextReady = () => randomLoading ?? Promise.resolve();
 // Clauses the table lacked, logged once each (at most 500) at debug level.
 const randomMisses = new Set();
 // Clause-by-clause translation of a randomized card text, or undefined when there is no table yet.
-function randomText(s) {
+function randomText(text) {
   if (!randomTable || !translateRandom) return undefined;
   // A Fusion Monster's materials line and its effect are separate lines: cut at the line break, not across it.
-  s = keptLines.get(s) ?? s;
+  text = keptLines.get(text) ?? text;
   return translateRandom(
-    s,
+    text,
     randomTable,
     name => exact(norm(name)),
     key => {
-      if (randomMisses.size < 500 && !randomMisses.has(key)) {
+      if (randomMisses.size < LOGGED_MISSES_LIMIT && !randomMisses.has(key)) {
         randomMisses.add(key);
         console.debug('Randomized card clause without a translation:', key);
       }
     }
   );
 }
-// A randomized card's text in the current language, for code that draws it itself (the card picture).
-// Translated randomized card text (or the original).
+// A randomized card's text in the current language (or the original), for code that draws it itself (the card picture).
 export function randomCardText(text) {
   if (!active() || text == null) return text;
-  const s = String(text);
-  if (!LETTER.test(s)) return s;
-  const whole = exact(norm(s));
+  const fullText = String(text);
+  if (!LETTER.test(fullText)) return fullText;
+  const whole = exact(norm(fullText));
   if (whole !== undefined) return whole;
-  return randomText(s) ?? s;
+  return randomText(fullText) ?? fullText;
 }
-// Translates one text run; returns undefined when nothing applies.
 // The translation of one whitespace-normalized text run, or undefined. Order: exact entry, the " — " tail rule,
 // the "{0}" patterns (heaviest first), then fallback(). Results are memoized (cleared past 20,000 entries).
-function lookup(s) {
-  if (keptEnglish.has(s)) {
+function lookup(text) {
+  if (keptEnglish.has(text)) {
     // a whole translation (a real card's own text), or the randomized-card table; never a partial one
-    if (memo.has(s)) return memo.get(s);
-    const out = exact(s) ?? randomText(s);
-    if (randomTable || out !== undefined) memo.set(s, out);
-    return out;
+    if (memo.has(text)) return memo.get(text);
+    const translation = exact(text) ?? randomText(text);
+    if (randomTable || translation !== undefined) memo.set(text, translation);
+    return translation;
   }
-  if (memo.has(s)) return memo.get(s);
-  let out = exact(s);
+  if (memo.has(text)) return memo.get(text);
+  let translation = exact(text);
   // "Senju of the Thousand Hands — revealed cards": the tail has its own entry, so the generic "{0} cards" pattern must
   // not take the title first ("千手神 — revealed 张卡", Discord 2026-12-02, joelyusj).
-  const dash = out === undefined ? s.indexOf(' — ') : -1;
+  const dash = translation === undefined ? text.indexOf(' — ') : -1;
   if (dash > 0) {
-    const tail = exact(s.slice(dash + 1));
+    const tail = exact(text.slice(dash + 1));
     if (tail !== undefined) {
-      const head = s.slice(0, dash);
-      out = (lookup(head) ?? head) + ' ' + tail;
+      const head = text.slice(0, dash);
+      translation = (lookup(head) ?? head) + ' ' + tail;
     }
   }
-  if (out === undefined) {
-    for (const p of patterns) {
-      if (p.anchor && !s.includes(p.anchor)) continue;
-      const m = p.re.exec(s);
-      if (!m) continue;
-      out = p.local.replace(/\{(\d+)\}/g, (x, n) => {
-        const v = (m[p.order.indexOf(+n) + 1] ?? '').trim();
-        return v === 's' ? '' : v === s ? v : (lookup(v) ?? v);
+  if (translation === undefined) {
+    for (const pattern of patterns) {
+      if (pattern.anchor && !text.includes(pattern.anchor)) continue;
+      const match = pattern.re.exec(text);
+      if (!match) continue;
+      translation = pattern.local.replace(/\{(\d+)\}/g, (_, number) => {
+        const value = (match[pattern.order.indexOf(+number) + 1] ?? '').trim();
+        return value === 's' ? '' : value === text ? value : (lookup(value) ?? value);
       });
       break;
     }
   }
-  if (out === undefined) out = fallback(s);
-  if (memo.size > 20000) memo.clear();
-  memo.set(s, out);
-  return out;
+  if (translation === undefined) translation = fallback(text);
+  if (memo.size > MEMO_LIMIT) memo.clear();
+  memo.set(text, translation);
+  return translation;
 }
 // Only for text the dictionary has no entry for (Discord 2026-11-09):
 // - a line built from parts joined by " · ", like the card info's "Effect Monster · Fiend ·" or the deck editor count,
@@ -296,60 +303,62 @@ function lookup(s) {
 // " · " between parts, with or without surrounding spaces.
 const SEPARATOR = /((?:^| )·(?: |$))/;
 // Last-resort rules for text with no dictionary entry (see the list above).
-function fallback(s) {
-  if (SEPARATOR.test(s)) {
+function fallback(text) {
+  if (SEPARATOR.test(text)) {
     let changed = false;
-    const out = s
+    const out = text
       .split(SEPARATOR)
       .map((part, i) => {
         if (i % 2 || !LETTER.test(part)) return part;
-        const v = lookup(part.trim());
-        if (v === undefined || v === part.trim()) return part;
+        const translation = lookup(part.trim());
+        if (translation === undefined || translation === part.trim()) return part;
         changed = true;
-        return v;
+        return translation;
       })
       .join('');
     return changed ? out : undefined;
   }
   // A list of labels joined by " / " where every label has an entry, like two Attributes after Light and Earth Surgery
   // ("LIGHT / EARTH", Discord 2026-12-03, joelyusj). Anything with a part the dictionary lacks stays as it is.
-  if (s.includes(' / ')) {
-    const parts = s.split(' / ');
-    if (parts.every(p => LETTER.test(p))) {
-      const out = parts.map(p => exact(p.trim()));
-      if (out.every(v => v !== undefined)) return out.join(' / ');
+  if (text.includes(' / ')) {
+    const parts = text.split(' / ');
+    if (parts.every(part => LETTER.test(part))) {
+      const out = parts.map(part => exact(part.trim()));
+      if (out.every(translation => translation !== undefined)) return out.join(' / ');
     }
   }
   // A numbered effect option ("1: Gain 1200 Life Points.") keeps its number and translates the card's own string
   // (itch.io, a Chinese player, 2026-11-18: Yu-Jo Friendship and Poison of the Old Man options stayed English).
-  const numbered = /^(\d+: )(.+)$/.exec(s);
+  const numbered = /^(\d+: )(.+)$/.exec(text);
   if (numbered) {
-    const v = lookup(numbered[2]);
-    return v === undefined ? undefined : numbered[1] + v;
+    const translation = lookup(numbered[2]);
+    return translation === undefined ? undefined : numbered[1] + translation;
   }
   // A chain or activation choice names the card, then its effect string: "Poison of the Old Man — Gain 1200 Life
   // Points." (2026-11-18). Each side is translated on its own; a side without an entry stays as it is.
-  if (s.includes(' — ')) {
-    const parts = s.split(' — '),
-      out = parts.map(p => (LETTER.test(p) ? lookup(p.trim()) : undefined));
-    return out.some(v => v !== undefined) ? parts.map((p, i) => out[i] ?? p).join(' — ') : undefined;
+  if (text.includes(' — ')) {
+    const parts = text.split(' — '),
+      out = parts.map(part => (LETTER.test(part) ? lookup(part.trim()) : undefined));
+    return out.some(translation => translation !== undefined)
+      ? parts.map((part, i) => out[i] ?? part).join(' — ')
+      : undefined;
   }
   // "Name: text", like a draft relic tile's hover text "Diamond Ankh: When acquired, …" (2026-11-18). The text must
   // translate; the name keeps its English form when it has no entry.
-  const labelled = /^([^:]{1,80}): (.+)$/.exec(s);
+  const labelled = /^([^:]{1,80}): (.+)$/.exec(text);
   if (labelled && LETTER.test(labelled[2])) {
-    const v = lookup(labelled[2]);
-    if (v !== undefined) return (lookup(labelled[1]) ?? labelled[1]) + ': ' + v;
+    const translation = lookup(labelled[2]);
+    if (translation !== undefined) return (lookup(labelled[1]) ?? labelled[1]) + ': ' + translation;
   }
-  if (/[A-Z]{2}/.test(s) && !/[a-z]/.test(s)) {
-    const lower = s.toLowerCase();
-    for (const c of [
+  if (/[A-Z]{2}/.test(text) && !/[a-z]/.test(text)) {
+    const lower = text.toLowerCase();
+    for (const candidate of [
       lower[0].toUpperCase() + lower.slice(1),
-      lower.replace(/(^|\s)\S/g, x => x.toUpperCase()),
+      lower.replace(/(^|\s)\S/g, letter => letter.toUpperCase()),
       lower
     ]) {
-      const v = exact(c);
-      if (v !== undefined) return v.toLocaleUpperCase(locale);
+      const translation = exact(candidate);
+      if (translation !== undefined) return translation.toLocaleUpperCase(locale);
     }
   }
   return undefined;
@@ -357,9 +366,9 @@ function fallback(s) {
 // For code that draws text itself (canvas images, native confirm dialogs).
 export function t(text) {
   if (!active() || text == null) return text;
-  const s = norm(text);
-  if (!s || !LETTER.test(s)) return text;
-  return lookup(s) ?? text;
+  const normalized = norm(text);
+  if (!normalized || !LETTER.test(normalized)) return text;
+  return lookup(normalized) ?? text;
 }
 
 // Elements whose text is never translated.
@@ -376,27 +385,27 @@ function translateTextNode(node) {
   if (!value || !LETTER.test(value) || written.get(node) === value) return;
   const parent = node.parentElement;
   if (!parent || SKIP.has(parent.tagName) || parent.closest('[data-no-i18n]')) return;
-  const s = norm(value),
-    out = lookup(s);
-  if (out !== undefined && norm(out) !== s) {
+  const normalized = norm(value),
+    translation = lookup(normalized);
+  if (translation !== undefined && norm(translation) !== normalized) {
     const lead = /^\s*/.exec(value)[0],
       trail = /\s*$/.exec(value)[0];
-    node.nodeValue = lead + out + trail;
+    node.nodeValue = lead + translation + trail;
     written.set(node, node.nodeValue);
   }
 }
 // Translates title, aria-label and placeholder of one element.
-function translateAttributes(el) {
-  if (el.closest('[data-no-i18n]')) return;
-  let mine = written.get(el);
-  for (const a of ATTRS) {
-    const v = el.getAttribute(a);
-    if (v && LETTER.test(v) && mine?.[a] !== v) {
-      const out = lookup(norm(v));
-      if (out !== undefined && norm(out) !== norm(v)) {
-        el.setAttribute(a, out);
-        if (!mine) written.set(el, (mine = {}));
-        mine[a] = el.getAttribute(a);
+function translateAttributes(element) {
+  if (element.closest('[data-no-i18n]')) return;
+  let writtenValues = written.get(element);
+  for (const attribute of ATTRS) {
+    const value = element.getAttribute(attribute);
+    if (value && LETTER.test(value) && writtenValues?.[attribute] !== value) {
+      const translation = lookup(norm(value));
+      if (translation !== undefined && norm(translation) !== norm(value)) {
+        element.setAttribute(attribute, translation);
+        if (!writtenValues) written.set(element, (writtenValues = {}));
+        writtenValues[attribute] = element.getAttribute(attribute);
       }
     }
   }
@@ -404,25 +413,27 @@ function translateAttributes(el) {
 // Translates a node and everything below it.
 export function translateTree(root) {
   if (!active() || !root) return;
-  if (root.nodeType === 3) {
+  if (root.nodeType === TEXT_NODE) {
     translateTextNode(root);
     return;
   }
-  if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+  if (root.nodeType !== ELEMENT_NODE && root.nodeType !== DOCUMENT_NODE && root.nodeType !== DOCUMENT_FRAGMENT_NODE)
+    return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) translateTextNode(n);
-  if (root.nodeType === 1) translateAttributes(root);
-  for (const el of root.querySelectorAll?.('[title],[aria-label],[placeholder]') || []) translateAttributes(el);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) translateTextNode(node);
+  if (root.nodeType === ELEMENT_NODE) translateAttributes(root);
+  for (const element of root.querySelectorAll?.('[title],[aria-label],[placeholder]') || [])
+    translateAttributes(element);
 }
 // Starts (or stops, for English) the MutationObserver on the whole document and translates what is on screen.
 function observe() {
   observer?.disconnect();
   if (!active()) return;
   observer = new MutationObserver(records => {
-    for (const r of records) {
-      if (r.type === 'childList') for (const n of r.addedNodes) translateTree(n);
-      else if (r.type === 'characterData') translateTextNode(r.target);
-      else if (r.type === 'attributes') translateAttributes(r.target);
+    for (const record of records) {
+      if (record.type === 'childList') for (const node of record.addedNodes) translateTree(node);
+      else if (record.type === 'characterData') translateTextNode(record.target);
+      else if (record.type === 'attributes') translateAttributes(record.target);
     }
   });
   observer.observe(document.documentElement, {
@@ -447,67 +458,66 @@ function buildCardMaps() {
   }
   const map = new Map(),
     add = (en, local) => {
-      const k = norm(en);
-      if (k && local && !map.has(k) && !ui.has(k)) map.set(k, local);
+      const key = norm(en);
+      if (key && local && !map.has(key) && !ui.has(key)) map.set(key, local);
     };
-  for (const c of [...(content.cards || []), ...(content.tokenCards || [])]) {
-    const local = cards[c.id];
+  for (const card of [...(content.cards || []), ...(content.tokenCards || [])]) {
+    const local = cards[card.id];
     if (!local) continue;
-    add(c.name, local[0]);
+    add(card.name, local[0]);
     // A card whose game text differs from the official one (pre-errata, custom) is translated in the ui dictionary.
-    const en = cleanText(c.desc);
+    const en = cleanText(card.desc);
     if (!ui.has(norm(en))) add(en, local[1]);
-    (c.strings || []).forEach((s, i) => {
-      if (s && local[2]?.[i]) add(s, local[2][i]);
+    (card.strings || []).forEach((effectString, i) => {
+      if (effectString && local[2]?.[i]) add(effectString, local[2][i]);
     });
   }
-  for (const a of content.archetypes || []) {
-    const local = cards.setnames?.[a.setcode];
-    if (local) add(a.name, local);
+  for (const archetype of content.archetypes || []) {
+    const local = cards.setnames?.[archetype.setcode];
+    if (local) add(archetype.name, local);
   }
   cardMaps = map;
   memo.clear();
 }
 // A card's name and text in the current language, as the inspect panel shows them (localized-cards.js draws them on the
 // card picture). Null in English or when the language has no entry for the card.
-export function localCardText(c) {
-  if (lang === 'en' || !cards || !c) return null;
-  const local = cards[c.id];
+export function localCardText(card) {
+  if (lang === 'en' || !cards || !card) return null;
+  const local = cards[card.id];
   if (!local) return null;
-  const own = ui.get(norm(cleanText(c.desc || '')));
-  return { name: local[0], desc: own ?? local[1] ?? c.desc };
+  const own = ui.get(norm(cleanText(card.desc || '')));
+  return { name: local[0], desc: own ?? local[1] ?? card.desc };
 }
 // Card search (Kyky, Discord 2026-11-21): a card matches its English name and text and, in another language, also its
 // translated name and text; case and accents are ignored. Built per card on first use, dropped when the language changes.
 const searchMemo = new Map();
 // Lower-cased text without accents, so a search for "e" also finds "é".
-export const foldSearch = s =>
-  String(s ?? '')
+export const foldSearch = text =>
+  String(text ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 // Lowercased, accent-free search text of a card (English plus the current language), cached per card.
-export function cardSearchText(c) {
-  if (!c) return '';
-  const hit = searchMemo.get(c.id);
-  if (hit && hit[0] === c.desc && hit[1] === c.name) return hit[2];
+export function cardSearchText(card) {
+  if (!card) return '';
+  const hit = searchMemo.get(card.id);
+  if (hit && hit[0] === card.desc && hit[1] === card.name) return hit[2];
   const local =
       lang === 'en'
         ? null
-        : c.randomized
-          ? { name: exact(norm(c.name)) ?? '', desc: randomCardText(c.desc || '') }
-          : localCardText(c),
-    text = foldSearch(c.name + ' ' + (c.desc || '') + (local ? ' ' + local.name + ' ' + local.desc : ''));
-  searchMemo.set(c.id, [c.desc, c.name, text]);
+        : card.randomized
+          ? { name: exact(norm(card.name)) ?? '', desc: randomCardText(card.desc || '') }
+          : localCardText(card),
+    text = foldSearch(card.name + ' ' + (card.desc || '') + (local ? ' ' + local.name + ' ' + local.desc : ''));
+  searchMemo.set(card.id, [card.desc, card.name, text]);
   return text;
 }
-// Every word of the query must appear (in either language).
-// True when every word of `query` is in the card's search text.
-export function cardMatchesQuery(c, query) {
+// True when every word of `query` is in the card's search text (in either language).
+export function cardMatchesQuery(card, query) {
   const words = foldSearch(query).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = cardSearchText(c);
-  return words.every(w => text.includes(w));
+  const text = cardSearchText(card);
+  return words.every(word => text.includes(word));
 }
 // Relic search (X0dia, Discord 2026-12-01): a relic matches its name and effect text the same way, in English and, in
 // another language, as the UI shows them translated ("Dark Magician" finds every relic that supports it). Shadow relics
@@ -515,17 +525,17 @@ export function cardMatchesQuery(c, query) {
 // out of the Collection's list).
 // Search text of a relic: its name, text and parts (English plus the current language), cached per relic.
 export function relicSearchText(id) {
-  const a = content?.artifacts?.[id];
-  if (!a) return '';
+  const relic = content?.artifacts?.[id];
+  if (!relic) return '';
   const key = 'relic:' + id,
     hit = searchMemo.get(key);
-  if (hit && hit[0] === a) return hit[2];
-  const name = a[0] || '',
-    text = a[2] || '',
+  if (hit && hit[0] === relic) return hit[2];
+  const name = relic[0] || '',
+    text = relic[2] || '',
     parts = content.artifactInfo?.[id]?.parts || [],
     all = [name, text, ...parts];
-  const folded = foldSearch(all.join(' ') + (lang === 'en' ? '' : ' ' + all.map(x => t(x)).join(' ')));
-  searchMemo.set(key, [a, null, folded]);
+  const folded = foldSearch(all.join(' ') + (lang === 'en' ? '' : ' ' + all.map(part => t(part)).join(' ')));
+  searchMemo.set(key, [relic, null, folded]);
   return folded;
 }
 // Same word test as cardMatchesQuery.
@@ -533,11 +543,11 @@ export function relicMatchesQuery(id, query) {
   const words = foldSearch(query).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const text = relicSearchText(id);
-  return words.every(w => text.includes(w));
+  return words.every(word => text.includes(word));
 }
 // Gives the module the game content (card list) and an optional function that returns a card's displayed English text.
-export function attachContent(c, displayCardText) {
-  content = c;
+export function attachContent(gameContent, displayCardText) {
+  content = gameContent;
   if (displayCardText) cleanText = displayCardText;
   buildCardMaps();
 }
@@ -568,9 +578,9 @@ export async function setLanguage(code, { remember = true } = {}) {
     randomChanged();
     return;
   }
-  const bundle = await fetch(`i18n/${code}.json`).then(r => {
-    if (!r.ok) throw Error(`Language file missing (${r.status})`);
-    return r.json();
+  const bundle = await fetch(`i18n/${code}.json`).then(response => {
+    if (!response.ok) throw Error(`Language file missing (${response.status})`);
+    return response.json();
   });
   const nextUi = new Map(),
     nextPatterns = [];
@@ -580,7 +590,7 @@ export async function setLanguage(code, { remember = true } = {}) {
   }
   nextPatterns.sort((a, b) => b.weight - a.weight);
   lang = code;
-  locale = LANGUAGES.find(l => l[0] === code)[2];
+  locale = LANGUAGES.find(language => language[0] === code)[2];
   ui = nextUi;
   patterns = nextPatterns;
   cards = bundle.cards || null;

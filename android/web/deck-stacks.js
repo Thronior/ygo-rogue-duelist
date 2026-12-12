@@ -5,6 +5,10 @@
 // them all out (data-stack-clear). The small − takes out one copy. In the split view each pane stacks its own copies,
 // so a Deck-pane tap removes one and a Collection-pane tap adds one, as before.
 const ON_KEY = 'ygo-deck-stacks';
+// Copies of one card allowed in a Deck when the caller gives no limit.
+const DEFAULT_COPY_LIMIT = 3;
+// Most pips drawn on a stack; more copies show "+N".
+const MAX_PIPS = 10;
 // Saved in settings.json since 2026-11-29 (Discord: it kept turning itself off after reloads on phones, where browser
 // storage can be cleared or tied to an address that changes). The old browser value is read until the setting exists,
 // and copied over the first time.
@@ -25,11 +29,11 @@ const browserValue = () => {
 };
 // Whether stacking is switched on (Settings > Gameplay).
 export function stacksOn() {
-  const s = settingsOf();
-  if (typeof s?.deckStacks === 'boolean') return s.deckStacks;
+  const settings = settingsOf();
+  if (typeof settings?.deckStacks === 'boolean') return settings.deckStacks;
   const on = browserValue();
-  if (s && typeof s === 'object' && on) {
-    s.deckStacks = true;
+  if (settings && typeof settings === 'object' && on) {
+    settings.deckStacks = true;
     saveSettings();
   }
   return on;
@@ -39,9 +43,9 @@ export function setStacks(on) {
   try {
     localStorage.setItem(ON_KEY, on ? '1' : '0');
   } catch {}
-  const s = settingsOf();
-  if (s && typeof s === 'object') {
-    s.deckStacks = !!on;
+  const settings = settingsOf();
+  if (settings && typeof settings === 'object') {
+    settings.deckStacks = !!on;
     saveSettings();
   }
 }
@@ -53,52 +57,52 @@ const keyOf = (run, i) =>
 // `order` is the editor's visible order; returns the first index of each stack in that order, plus its copies.
 // `limit` is the copy limit (copyLimit in deck-minimum.js; null = none): a stack at the limit counts as full, so its
 // next tap takes the copies out instead of failing to add one. Misprinted copies count toward it too.
-export function groupStacks(order, run, selected, limit = 3) {
+export function groupStacks(order, run, selected, limit = DEFAULT_COPY_LIMIT) {
   const inDeck = new Set(selected),
     groups = new Map(),
     reps = [],
     perCard = new Map();
   for (const i of selected) perCard.set(run.pool[i], (perCard.get(run.pool[i]) || 0) + 1);
   for (const i of order) {
-    const k = keyOf(run, i);
-    let g = groups.get(k);
-    if (!g) {
-      g = { rep: i, all: [], in: [], out: [] };
-      groups.set(k, g);
+    const key = keyOf(run, i);
+    let group = groups.get(key);
+    if (!group) {
+      group = { rep: i, all: [], in: [], out: [] };
+      groups.set(key, group);
       reps.push(i);
     }
-    g.all.push(i);
-    (inDeck.has(i) ? g.in : g.out).push(i);
+    group.all.push(i);
+    (inDeck.has(i) ? group.in : group.out).push(i);
   }
   // A function limit (Ultimate Collector: limits per card name, counted across Main, Side and Fusion) answers per card.
-  for (const g of groups.values())
-    g.atLimit =
+  for (const group of groups.values())
+    group.atLimit =
       typeof limit === 'function'
-        ? !!limit(run.pool[g.rep])
-        : limit != null && (perCard.get(run.pool[g.rep]) || 0) >= limit;
-  const byRep = new Map([...groups.values()].map(g => [g.rep, g]));
+        ? !!limit(run.pool[group.rep])
+        : limit != null && (perCard.get(run.pool[group.rep]) || 0) >= limit;
+  const byRep = new Map([...groups.values()].map(group => [group.rep, group]));
   return { order: reps, stack: i => byRep.get(i) };
 }
 
 // Rewrites one card button for its stack. `attr` is the host's toggle attribute name ('data-pick' or 'data-index'),
 // `extra` the other attributes the host's tap handler needs on the − (e.g. data-tag="card"). `pane` is 'deck',
 // 'collection' or '' for the single grid.
-export function stackButton(html, g, { attr, extra = '', pane = '', locked = false }) {
-  if (!g) return html;
-  const total = g.all.length,
-    inDeck = g.in.length,
+export function stackButton(html, group, { attr, extra = '', pane = '', locked = false }) {
+  if (!group) return html;
+  const total = group.all.length,
+    inDeck = group.in.length,
     single = !pane;
   // The tile's own toggle: add the next copy, else remove (all copies in the single grid, one in the Deck pane).
-  let target = g.rep,
+  let target = group.rep,
     clear = '';
-  if (pane === 'deck') target = g.in[g.in.length - 1] ?? g.rep;
-  else if (pane === 'collection') target = g.out[0] ?? g.rep;
-  else if (g.out.length && !(g.atLimit && g.in.length)) target = g.out[0];
+  if (pane === 'deck') target = group.in[group.in.length - 1] ?? group.rep;
+  else if (pane === 'collection') target = group.out[0] ?? group.rep;
+  else if (group.out.length && !(group.atLimit && group.in.length)) target = group.out[0];
   else {
-    target = g.in[0];
-    if (g.in.length > 1) clear = ` data-stack-clear="${g.in.join(',')}"`;
+    target = group.in[0];
+    if (group.in.length > 1) clear = ` data-stack-clear="${group.in.join(',')}"`;
   }
-  const op = clear ? 'clear' : g.in.includes(target) ? 'remove' : 'add';
+  const op = clear ? 'clear' : group.in.includes(target) ? 'remove' : 'add';
   html = html.replace(new RegExp(`${attr}="\\d+"`), `${attr}="${target}" data-stack-op="${op}"`);
   if (total < 2) return html;
   html = html
@@ -111,15 +115,15 @@ export function stackButton(html, g, { attr, extra = '', pane = '', locked = fal
       .replace(/aria-pressed="\w+"/, `aria-pressed="${inDeck > 0}"`);
   const minus =
     single && inDeck && !locked
-      ? `<span class="stack-minus" role="button" aria-label="Take one copy out of the Deck" ${attr}="${g.in[g.in.length - 1]}" data-stack-op="remove" ${extra}>−</span>`
+      ? `<span class="stack-minus" role="button" aria-label="Take one copy out of the Deck" ${attr}="${group.in[group.in.length - 1]}" data-stack-op="remove" ${extra}>−</span>`
       : '';
   const pips = (
-    single ? [...g.in.map(() => 1), ...g.out.map(() => 0)] : g.all.map(() => (pane === 'deck' ? 1 : 0))
-  ).slice(0, 10);
+    single ? [...group.in.map(() => 1), ...group.out.map(() => 0)] : group.all.map(() => (pane === 'deck' ? 1 : 0))
+  ).slice(0, MAX_PIPS);
   const label = single ? `${inDeck} of ${total} copies in the Deck` : `${total} copies`;
   return html.replace(
     /<\/button>\s*$/,
-    `<span class="stack-pips" aria-label="${label}">${pips.map(on => `<i class="${on ? 'on' : ''}"></i>`).join('')}${total > 10 ? `<b>+${total - 10}</b>` : ''}</span>${minus}</button>`
+    `<span class="stack-pips" aria-label="${label}">${pips.map(on => `<i class="${on ? 'on' : ''}"></i>`).join('')}${total > MAX_PIPS ? `<b>+${total - MAX_PIPS}</b>` : ''}</span>${minus}</button>`
   );
 }
 
@@ -134,21 +138,21 @@ export function tapIntent(el, attr = 'pick') {
 // Applies taps in order to a copy of `selected`. Returns the pool indices to toggle, in order, and the new selection.
 // `limit` (copy limit, null = none) only drops adds when given; `blocked` counts the adds it dropped.
 export function applyTaps(run, selected, taps, limit = null) {
-  const sel = [...selected],
+  const picked = [...selected],
     toggles = [];
   let blocked = 0;
-  // flip() toggles pool index i in the working selection and records the toggle for the caller.
-  const has = i => sel.includes(i),
+  // flip() toggles pool index i in the working selection (`picked`) and records the toggle for the caller.
+  const has = i => picked.includes(i),
     flip = i => {
-      const at = sel.indexOf(i);
-      if (at >= 0) sel.splice(at, 1);
-      else sel.push(i);
+      const at = picked.indexOf(i);
+      if (at >= 0) picked.splice(at, 1);
+      else picked.push(i);
       toggles.push(i);
     };
   // A function limit (a mod's banlist, deck-minimum.js tapLimit) gives each card's own limit.
   const full = i => {
     const most = typeof limit === 'function' ? limit(run.pool[i]) : limit;
-    return most != null && sel.reduce((n, j) => n + (run.pool[j] === run.pool[i]), 0) >= most;
+    return most != null && picked.reduce((count, j) => count + (run.pool[j] === run.pool[i]), 0) >= most;
   };
   for (const { op, index: i } of taps) {
     if (!Number.isInteger(i) || i < 0 || i >= run.pool.length) continue;
@@ -170,7 +174,7 @@ export function applyTaps(run, selected, taps, limit = null) {
       const j = has(i) ? i : copies.filter(has).at(-1);
       if (j != null) flip(j);
     } else if (op === 'add') {
-      const j = has(i) ? copies.find(c => !has(c)) : i;
+      const j = has(i) ? copies.find(copy => !has(copy)) : i;
       if (j == null) continue;
       if (full(j)) {
         blocked++;
@@ -179,7 +183,7 @@ export function applyTaps(run, selected, taps, limit = null) {
       flip(j);
     }
   }
-  return { toggles, selected: sel, blocked };
+  return { toggles, selected: picked, blocked };
 }
 
 // A quick tap right after a − (or a full stack's clear) on the same stack keeps taking copies out: the − goes once the

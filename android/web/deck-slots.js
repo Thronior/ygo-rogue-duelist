@@ -8,16 +8,17 @@ export const DECK_SLOTS = 3;
 // SVG path data for the floppy icon beside the relics icon on the deck screen.
 export const floppyIcon =
   '<path d="M5.5 4h10.5l3.5 3.5v11a1.5 1.5 0 0 1-1.5 1.5h-12a1.5 1.5 0 0 1-1.5-1.5v-13a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 4v4.5h7V4"/><path d="M8 20v-6h8v6"/>';
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
+const TYPE_FUSION = 0x40; // engine type bit: Fusion Monsters go in the Extra Deck
 
 // The run's slots as exactly DECK_SLOTS entries, null for an empty or malformed one.
 export function deckSlots(run) {
-  const s = Array.isArray(run?.deck_slots) ? run.deck_slots : [];
-  return Array.from({ length: DECK_SLOTS }, (_, i) => (Array.isArray(s[i]) && s[i].length ? s[i] : null));
+  const slots = Array.isArray(run?.deck_slots) ? run.deck_slots : [];
+  return Array.from({ length: DECK_SLOTS }, (_, i) => (Array.isArray(slots[i]) && slots[i].length ? slots[i] : null));
 }
 
 // A slot from the selected pool indices: [pool index, card id] pairs.
@@ -30,17 +31,17 @@ export function deckFromSlot(pool, slot) {
   const used = new Set(),
     out = [],
     moved = [];
-  for (const [i, id] of slot || []) {
-    if (pool[i] === id && !used.has(i)) {
-      used.add(i);
-      out.push(i);
+  for (const [index, id] of slot || []) {
+    if (pool[index] === id && !used.has(index)) {
+      used.add(index);
+      out.push(index);
     } else moved.push(id);
   }
   for (const id of moved) {
-    for (let k = 0; k < pool.length; k++)
-      if (pool[k] === id && !used.has(k)) {
-        used.add(k);
-        out.push(k);
+    for (let index = 0; index < pool.length; index++)
+      if (pool[index] === id && !used.has(index)) {
+        used.add(index);
+        out.push(index);
         break;
       }
   }
@@ -50,36 +51,35 @@ export function deckFromSlot(pool, slot) {
 // True when the slot, once loaded, is the very deck now selected (ignores order).
 export function sameDeck(pool, slot, selected) {
   if (!slot) return false;
-  const a = deckFromSlot(pool, slot);
-  if (a.length !== selected.length) return false;
-  const s = new Set(selected);
-  return a.every(i => s.has(i));
+  const loaded = deckFromSlot(pool, slot);
+  if (loaded.length !== selected.length) return false;
+  const chosen = new Set(selected);
+  return loaded.every(index => chosen.has(index));
 }
 
 // The slots with one slot replaced, ready to send to the backend.
-export function withSlot(run, n, pairs) {
+export function withSlot(run, slotIndex, pairs) {
   const all = deckSlots(run);
-  all[n] = pairs;
+  all[slotIndex] = pairs;
   return all;
 }
 
 // The window. `action(label, name, attrs)` makes a button for the host UI; `lookup(id)` gives a card, `image(id)` its art.
 export function deckSlotsMarkup({ run, pool, selected, lookup, image, action }) {
-  // Fusion Monsters (type bit 0x40) go in the Extra Deck.
-  const isExtra = id => !!(lookup(id)?.data?.type & 64);
-  const rows = deckSlots(run).map((slot, n) => {
+  const isExtra = id => !!(lookup(id)?.data?.type & TYPE_FUSION);
+  const rows = deckSlots(run).map((slot, slotIndex) => {
     if (!slot)
-      return `<div class="deck-slot empty"><span class="deck-slot-thumb"></span><span class="deck-slot-text"><b>Empty slot</b><span class="muted">Save the deck you are editing</span></span><span class="deck-slot-buttons">${action('Save', 'deck-slot-save', `data-slot="${n}" ${selected.length ? '' : 'disabled'}`)}</span></div>`;
-    const ids = deckFromSlot(pool, slot).map(i => pool[i]),
+      return `<div class="deck-slot empty"><span class="deck-slot-thumb"></span><span class="deck-slot-text"><b>Empty slot</b><span class="muted">Save the deck you are editing</span></span><span class="deck-slot-buttons">${action('Save', 'deck-slot-save', `data-slot="${slotIndex}" ${selected.length ? '' : 'disabled'}`)}</span></div>`;
+    const ids = deckFromSlot(pool, slot).map(index => pool[index]),
       extra = ids.filter(isExtra).length,
       cover = ids.find(id => !isExtra(id)) ?? ids[0],
       same = sameDeck(pool, slot, selected);
-    return `<div class="deck-slot${same ? ' current' : ''}"><span class="deck-slot-thumb">${cover != null ? `<img src="${esc(image(cover))}" alt="" loading="lazy" draggable="false">` : ''}</span><span class="deck-slot-text"><b>Deck ${n + 1}</b>${same ? '<span class="deck-slot-tag">Same as now</span>' : ''}<span class="deck-slot-counts"><span>${ids.length - extra} main</span> · <span>${extra} Extra</span></span></span><span class="deck-slot-buttons">${same ? '' : action('Load', 'deck-slot-load', `data-slot="${n}" class="primary"`)}${action('Save', 'deck-slot-save', `data-slot="${n}" ${selected.length ? '' : 'disabled'}`)}</span></div>`;
+    return `<div class="deck-slot${same ? ' current' : ''}"><span class="deck-slot-thumb">${cover != null ? `<img src="${esc(image(cover))}" alt="" loading="lazy" draggable="false">` : ''}</span><span class="deck-slot-text"><b>Deck ${slotIndex + 1}</b>${same ? '<span class="deck-slot-tag">Same as now</span>' : ''}<span class="deck-slot-counts"><span>${ids.length - extra} main</span> · <span>${extra} Extra</span></span></span><span class="deck-slot-buttons">${same ? '' : action('Load', 'deck-slot-load', `data-slot="${slotIndex}" class="primary"`)}${action('Save', 'deck-slot-save', `data-slot="${slotIndex}" ${selected.length ? '' : 'disabled'}`)}</span></div>`;
   });
   return `<div class="deck-slots"><p class="deck-slots-help">For this run only. A new run starts with empty slots.</p>${rows.join('')}</div>`;
 }
 
 // The "replace this slot?" confirmation shown when saving into a slot that already has a deck.
-export function saveOverMarkup(n, action) {
-  return `<p>Deck ${n + 1} will be replaced by the deck you are editing.</p><div class="deck-slots-confirm">${action('Cancel', 'deck-slots')}${action('Save over', 'deck-slot-overwrite', `data-slot="${n}" class="primary"`)}</div>`;
+export function saveOverMarkup(slotIndex, action) {
+  return `<p>Deck ${slotIndex + 1} will be replaced by the deck you are editing.</p><div class="deck-slots-confirm">${action('Cancel', 'deck-slots')}${action('Save over', 'deck-slot-overwrite', `data-slot="${slotIndex}" class="primary"`)}</div>`;
 }

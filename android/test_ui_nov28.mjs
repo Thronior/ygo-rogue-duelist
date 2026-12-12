@@ -6,7 +6,7 @@
 // 7. Free Duels keep a replay in memory for Flag behaviour but never store it. 8. Controller Input off stops gamepad polling.
 // 11. Every shadow relic half and Challenge LV2+ curse text has a translation in all 8 languages.
 import fs from 'node:fs';
-import { hasCode, looseCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, looseCode } from './source-text.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -87,7 +87,7 @@ assert.ok(hasCode(css, '.life>.life-meter-over{'));
 assert.ok(hasCode(css, '.deck-extra-count{'));
 const polish = read('android/web/presentation-polish.js');
 assert.ok(hasCode(polish, 'const LP_BAR=8000;'));
-assert.ok(hasCode(polish, '(v-LP_BAR)/LP_BAR'));
+assert.ok(hasCodeAnyName(polish, '(NAME-LP_BAR)/LP_BAR'));
 
 // 4 + 6. LP in the deck editor header, Log beside Options.
 assert.ok(hasCode(mobile, 'class="route-lp deck-lp"'));

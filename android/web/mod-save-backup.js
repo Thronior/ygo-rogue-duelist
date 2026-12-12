@@ -18,29 +18,31 @@ const DB = 'ygo-save-backups',
   MARK = 'ygo-save-mods-v1',
   RESTORE = 'ygo-save-restore-v1',
   KEEP = 12;
+const BYTES_PER_KB = 1024;
+const BYTES_PER_MB = 1024 * 1024;
 
 // Opens the backups database (one object store keyed by id).
 function db() {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) return reject(Error('this browser cannot keep save copies'));
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'id' });
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
+    const request = indexedDB.open(DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
 // Runs one request in a transaction and resolves with its result once the transaction completes.
-async function run(mode, fn) {
-  const d = await db();
+async function run(mode, operation) {
+  const database = await db();
   return new Promise((resolve, reject) => {
-    const tx = d.transaction(STORE, mode),
-      q = fn(tx.objectStore(STORE));
-    let out;
-    if (q)
-      q.onsuccess = () => {
-        out = q.result;
+    const tx = database.transaction(STORE, mode),
+      request = operation(tx.objectStore(STORE));
+    let result;
+    if (request)
+      request.onsuccess = () => {
+        result = request.result;
       };
-    tx.oncomplete = () => resolve(out);
+    tx.oncomplete = () => resolve(result);
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || Error('aborted'));
   });
@@ -53,9 +55,9 @@ const mark = {
       return null;
     }
   },
-  set(v) {
+  set(value) {
     try {
-      v ? localStorage.setItem(MARK, JSON.stringify(v)) : localStorage.removeItem(MARK);
+      value ? localStorage.setItem(MARK, JSON.stringify(value)) : localStorage.removeItem(MARK);
     } catch {}
   }
 };
@@ -77,15 +79,15 @@ async function writeSave(text) {
 
 // Newest first, without the save text: [{id, kind: 'before-mods' | 'replaced', at, mods: [names], size}].
 export async function listBackups() {
-  const rows = await run('readonly', s => s.getAll());
+  const rows = await run('readonly', store => store.getAll());
   return (rows || []).map(({ text, ...row }) => ({ ...row, size: text.length })).sort((a, b) => b.at - a.at);
 }
 // Stores a save copy, then deletes the oldest past the newest KEEP. Returns the new copy's id.
 async function addBackup(kind, text, mods, now) {
   const row = { id: `${kind}-${now}-${Math.random().toString(36).slice(2, 8)}`, kind, at: now, mods, text };
-  await run('readwrite', s => s.put(row));
+  await run('readwrite', store => store.put(row));
   const old = (await listBackups()).slice(KEEP);
-  for (const r of old) await run('readwrite', s => s.delete(r.id));
+  for (const oldRow of old) await run('readwrite', store => store.delete(oldRow.id));
   return row.id;
 }
 
@@ -118,7 +120,7 @@ export async function applyPendingRestore({ now = Date.now() } = {}) {
   try {
     localStorage.removeItem(RESTORE);
   } catch {}
-  const row = await run('readonly', s => s.get(id));
+  const row = await run('readonly', store => store.get(id));
   if (!row) throw Error('that save copy is gone');
   const current = await readSave();
   if (current && current !== '{}' && current !== row.text) await addBackup('replaced', current, [], now);
@@ -128,11 +130,14 @@ export async function applyPendingRestore({ now = Date.now() } = {}) {
 
 // ---- The Mod Manager's window --------------------------------------------------------------------------------------
 export function backupsMarkup(rows, { esc, button }) {
-  const when = t => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  const kb = n => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
-  const what = r =>
-    r.kind === 'before-mods'
-      ? `Before ${r.mods?.length ? r.mods.map(esc).join(', ') : 'mods'} played on this save`
+  const when = time => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const kb = bytes =>
+    bytes < BYTES_PER_MB
+      ? `${Math.max(1, Math.round(bytes / BYTES_PER_KB))} KB`
+      : `${(bytes / BYTES_PER_MB).toFixed(1)} MB`;
+  const what = row =>
+    row.kind === 'before-mods'
+      ? `Before ${row.mods?.length ? row.mods.map(esc).join(', ') : 'mods'} played on this save`
       : 'The save replaced by a restore';
   return `<div class="mod-manager">
   <p class="muted">Mods never change the game's own files. When mods play on your normal save, the game first keeps a copy of
@@ -141,8 +146,8 @@ export function backupsMarkup(rows, { esc, button }) {
     rows.length
       ? `<ol class="mod-list">${rows
           .map(
-            r => `<li class="mod-row"><div class="mod-main"><b>${esc(when(r.at))}</b><p>${what(r)}</p><p class="muted">${kb(r.size)}</p></div>
-   <div class="mod-actions">${button('Restore', 'backup-restore', r.id, 'primary')}</div></li>`
+            row => `<li class="mod-row"><div class="mod-main"><b>${esc(when(row.at))}</b><p>${what(row)}</p><p class="muted">${kb(row.size)}</p></div>
+   <div class="mod-actions">${button('Restore', 'backup-restore', row.id, 'primary')}</div></li>`
           )
           .join('')}</ol>`
       : '<p class="muted">No copies yet: one is made the first time mods play on your normal save.</p>'

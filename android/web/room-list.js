@@ -18,14 +18,14 @@ const KEY = 'ygo-room-listing',
 export const LIST_REFRESH = 20000,
   PAGE_SIZE = 9;
 // Escapes text for HTML.
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // Strips control characters and < >, collapses spaces and cuts to NAME_MAX characters.
-export const cleanRoomName = x =>
-  String(x ?? '')
+export const cleanRoomName = name =>
+  String(name ?? '')
     .replace(/[\u0000-\u001f\u007f<>]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -33,8 +33,11 @@ export const cleanRoomName = x =>
 // The saved choice; listed is true unless the host switched it off.
 export function listingChoice() {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return { listed: v.listed !== false, name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '' };
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return {
+      listed: saved.listed !== false,
+      name: typeof saved.name === 'string' ? saved.name.slice(0, NAME_MAX) : ''
+    };
   } catch {
     return { listed: true, name: '' };
   }
@@ -47,15 +50,15 @@ function saveChoice(choice) {
 }
 // The host's choice, sent with host/create. An empty name falls back to `fallback` (the host's duelist name).
 export function listingBody(fallback = '') {
-  const c = listingChoice();
-  if (!c.listed) return {};
-  const name = cleanRoomName(c.name) || cleanRoomName(fallback);
+  const choice = listingChoice();
+  if (!choice.listed) return {};
+  const name = cleanRoomName(choice.name) || cleanRoomName(fallback);
   return name ? { listed: true, name } : {};
 }
 // The checkbox and name box shown next to Host. They keep their own state, so screens need no handlers for them.
 export function listingFields() {
-  const c = listingChoice();
-  return `<span class="room-listing"><label><input type="checkbox" class="room-listed-box" ${c.listed ? 'checked' : ''}> <span>Show in room list</span></label><input class="room-name-input" maxlength="${NAME_MAX}" placeholder="Room name" aria-label="Room name" value="${esc(c.name)}" ${c.listed ? '' : 'hidden'}></span>`;
+  const choice = listingChoice();
+  return `<span class="room-listing"><label><input type="checkbox" class="room-listed-box" ${choice.listed ? 'checked' : ''}> <span>Show in room list</span></label><input class="room-name-input" maxlength="${NAME_MAX}" placeholder="Room name" aria-label="Room name" value="${esc(choice.name)}" ${choice.listed ? '' : 'hidden'}></span>`;
 }
 // Listeners are on document (delegated) and installed once, so any screen that renders listingFields works.
 let wired = false;
@@ -82,8 +85,10 @@ function wire() {
 wire();
 // Signal bars (user, 2026-11-27): 3 green up to 60 ms, 2 yellow up to 150 ms, 1 red above; grey and empty when unknown.
 // 0 unknown, 1 weak, 2 fair, 3 good.
+const GOOD_PING = 60;
+const FAIR_PING = 150;
 export function signalLevel(ping) {
-  return !Number.isFinite(ping) ? 0 : ping <= 60 ? 3 : ping <= 150 ? 2 : 1;
+  return !Number.isFinite(ping) ? 0 : ping <= GOOD_PING ? 3 : ping <= FAIR_PING ? 2 : 1;
 }
 // Text for screen readers and the tooltip, indexed by signal level.
 const SIGNAL_LABEL = ['Connection unknown', 'Weak connection', 'Fair connection', 'Good connection'];
@@ -91,14 +96,14 @@ const SIGNAL_LABEL = ['Connection unknown', 'Weak connection', 'Fair connection'
 export function signalBars(ping) {
   const level = signalLevel(ping),
     label = SIGNAL_LABEL[level];
-  return `<span class="room-signal room-signal-${level}" role="img" aria-label="${label}" title="${label}">${[1, 2, 3].map(n => `<i class="${n <= level ? 'on' : ''}"></i>`).join('')}</span>`;
+  return `<span class="room-signal room-signal-${level}" role="img" aria-label="${label}" title="${label}">${[1, 2, 3].map(bar => `<i class="${bar <= level ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 // One line of details per room: duelist, players, options. `content` gives character names and sprites.
 function roomDetails(room, content) {
-  const c = content?.characters?.[room.character],
+  const character = content?.characters?.[room.character],
     parts = [];
-  if (room.host && room.host !== c?.name) parts.push(esc(room.host));
-  if (c) parts.push(esc(c.name));
+  if (room.host && room.host !== character?.name) parts.push(esc(room.host));
+  if (character) parts.push(esc(character.name));
   if (room.size) parts.push(room.size === 4 ? `<span>2v2</span> · ${room.players}/4` : `${room.players}/${room.size}`);
   if (room.easy) parts.push('<span>Easy</span>');
   else if (Number.isInteger(room.level)) parts.push(`<span>LVL</span> ${room.level}`);
@@ -140,8 +145,8 @@ export class RoomBrowser {
   pages() {
     return Array.isArray(this.rooms) ? Math.max(1, Math.ceil(this.rooms.length / PAGE_SIZE)) : 1;
   }
-  setPage(n) {
-    this.page = Math.max(0, Math.min(this.pages() - 1, Number(n) || 0));
+  setPage(page) {
+    this.page = Math.max(0, Math.min(this.pages() - 1, Number(page) || 0));
   }
   // HTML for the list; `attr` is the data attribute name the screen listens to for its actions.
   markup(content, attr) {
@@ -157,9 +162,9 @@ export class RoomBrowser {
       body =
         `<ul>${shown
           .map(room => {
-            const c = content?.characters?.[room.character],
+            const character = content?.characters?.[room.character],
               watch = room.watch === true;
-            return `<li${watch ? ' class="room-watch"' : ''}><button ${attr}="${watch ? 'watch-listed' : 'join-listed'}" data-code="${esc(room.code)}">${signalBars(this.pings.get(room.code))}${watch ? '<span class="room-watch-tag">Watch</span>' : ''}${c ? `<img src="assets/${esc(c.sprite)}" alt="">` : ''}<strong>${esc(room.name)}</strong><small>${roomDetails(room, content)}</small></button></li>`;
+            return `<li${watch ? ' class="room-watch"' : ''}><button ${attr}="${watch ? 'watch-listed' : 'join-listed'}" data-code="${esc(room.code)}">${signalBars(this.pings.get(room.code))}${watch ? '<span class="room-watch-tag">Watch</span>' : ''}${character ? `<img src="assets/${esc(character.sprite)}" alt="">` : ''}<strong>${esc(room.name)}</strong><small>${roomDetails(room, content)}</small></button></li>`;
           })
           .join('')}</ul>` +
         (pages > 1

@@ -1,12 +1,18 @@
-// ms the Exodia / Destiny Board animation runs
 // Full-screen win animations for the "win by a card" results (imported by mobile.js): Exodia, Destiny Board and Final Countdown.
 // The engine reports why a duel ended in result.reason (EDOPro win reasons 0x10 Exodia, 0x11 Final Countdown, 0x15 Destiny Board);
 // result.player is the winner (0 = you, 1 = the opponent, anything else = tie).
+const WIN_REASON_EXODIA = 0x10; // EDOPro win reason: Exodia
+const WIN_REASON_FINAL_COUNTDOWN = 0x11; // EDOPro win reason: Final Countdown
+const WIN_REASON_DESTINY_BOARD = 0x15; // EDOPro win reason: Destiny Board
+const EXODIA_HEAD_ID = 33396948; // Exodia the Forbidden One
+const DECODE_WAIT_MS = 700; // the finale waits at most this long for its images to decode
+// ms the Exodia / Destiny Board animation runs
 export const EXODIA_DURATION = 5000;
 // true for the Exodia win reason
-export const isExodiaWin = result => Number(result?.reason) === 0x10;
+export const isExodiaWin = result => Number(result?.reason) === WIN_REASON_EXODIA;
 // true for any of the three card wins
-export const isCardWin = result => [0x10, 0x11, 0x15].includes(Number(result?.reason));
+export const isCardWin = result =>
+  [WIN_REASON_EXODIA, WIN_REASON_FINAL_COUNTDOWN, WIN_REASON_DESTINY_BOARD].includes(Number(result?.reason));
 // Final Countdown (0x11; CITYDRIVER on Discord, design picked by the user 2026-11-18, "Orbit of flames"): 20 flames circle the
 // card and catch fire one turn at a time, the last three slowly; they rush into the card, the screen goes dark for a beat
 // and burns up from the bottom in the blue card flames (the 5000+ ATK ones), which die down for the result.
@@ -25,46 +31,46 @@ async function playCountdown(result) {
       matchMedia('(prefers-reduced-motion: reduce)').matches ||
       html.classList.contains('performance-mode') ||
       html.classList.contains('compatibility-mode');
-  const src = name => assetURL(`assets/effects/${name}`),
-    orange = ['flame-a.webp', 'flame-b.webp'].map(src),
-    blue = ['flame-hot-a.webp', 'flame-hot-b.webp'].map(src),
-    unlit = src('flame-still.png');
-  const el = (tag, cls, parent) => {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    parent?.append(e);
-    return e;
+  const effectURL = name => assetURL(`assets/effects/${name}`),
+    orange = ['flame-a.webp', 'flame-b.webp'].map(effectURL),
+    blue = ['flame-hot-a.webp', 'flame-hot-b.webp'].map(effectURL),
+    unlit = effectURL('flame-still.png');
+  const element = (tag, classes, parent) => {
+    const node = document.createElement(tag);
+    if (classes) node.className = classes;
+    parent?.append(node);
+    return node;
   };
-  const panel = el('dialog', 'exodia-finale final-countdown-finale');
+  const panel = element('dialog', 'exodia-finale final-countdown-finale');
   panel.setAttribute('aria-label', 'Final Countdown duel result');
-  const stage = el('div', 'fc-stage', panel),
-    ring = el('div', 'fc-ring', stage),
-    card = el('img', 'final-countdown-card', stage);
+  const stage = element('div', 'fc-stage', panel),
+    ring = element('div', 'fc-ring', stage),
+    card = element('img', 'final-countdown-card', stage);
   card.src = assetURL('assets/cards/95308449.jpg');
   card.alt = 'Final Countdown';
   const radius = Math.min(innerWidth, innerHeight) * 0.36,
     flames = [];
   for (let i = 0; i < FLAMES; i++) {
-    const a = (i / FLAMES) * Math.PI * 2 - Math.PI / 2,
-      x = Math.round(Math.cos(a) * radius),
-      y = Math.round(Math.sin(a) * radius);
-    const box = el('div', 'fc-flame', ring);
+    const angle = (i / FLAMES) * Math.PI * 2 - Math.PI / 2,
+      x = Math.round(Math.cos(angle) * radius),
+      y = Math.round(Math.sin(angle) * radius);
+    const box = element('div', 'fc-flame', ring);
     box.style.transform = `translate(${x}px,${y}px)`;
     box.dataset.x = x;
     box.dataset.y = y;
-    const up = el('div', 'fc-up', box),
-      img = el('img', '', up);
+    const up = element('div', 'fc-up', box),
+      img = element('img', '', up);
     img.alt = '';
     img.src = unlit;
-    const n = el('b', '', up);
-    n.textContent = String(FLAMES - i);
+    const number = element('b', '', up);
+    number.textContent = String(FLAMES - i);
     flames.push(box);
   }
-  const veil = el('div', 'fc-veil', panel),
-    glow = el('div', 'fc-glow', panel),
-    burn = el('div', 'fc-burn', panel),
-    flash = el('div', 'fc-flash', panel);
-  const title = el('h1', 'exodia-finale-result', panel);
+  const veil = element('div', 'fc-veil', panel),
+    glow = element('div', 'fc-glow', panel),
+    burn = element('div', 'fc-burn', panel),
+    flash = element('div', 'fc-flash', panel);
+  const title = element('h1', 'exodia-finale-result', panel);
   title.textContent = result.player === 0 ? 'You win' : result.player === 1 ? 'You lose' : 'Tie';
   title.setAttribute('role', 'status');
   title.style.opacity = '0';
@@ -74,19 +80,19 @@ async function playCountdown(result) {
     wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   // Starts a Web Animation (kept in `animations` so they are all cancelled at the end)
   const anim = (node, frames, options) => {
-    const a = node.animate(frames, { fill: 'both', easing: 'cubic-bezier(.2,.8,.2,1)', ...options });
-    animations.push(a);
-    return a;
+    const animation = node.animate(frames, { fill: 'both', easing: 'cubic-bezier(.2,.8,.2,1)', ...options });
+    animations.push(animation);
+    return animation;
   };
   // Decode the shared images first so nothing stutters once the finale moves (capped so a slow device never waits long).
   const decode = url => {
-    const i = new Image();
-    i.src = url;
-    return i.decode().catch(() => {});
+    const image = new Image();
+    image.src = url;
+    return image.decode().catch(() => {});
   };
   await Promise.race([
     Promise.all([card.src, ...(still ? [unlit] : [unlit, ...orange, ...blue])].map(decode)),
-    wait(700)
+    wait(DECODE_WAIT_MS)
   ]);
   try {
     panel.showModal();
@@ -143,7 +149,7 @@ async function playCountdown(result) {
     }
     await wait(150);
     // The implode starts where the entry ended, so the entry animations can go.
-    for (const a of entries) a.cancel();
+    for (const entry of entries) entry.cancel();
     flames.forEach((box, i) =>
       anim(
         box,
@@ -169,13 +175,13 @@ async function playCountdown(result) {
       fire = [];
     for (const [row, count, delay] of rows)
       for (let i = 0; i < count; i++) {
-        const f = el('img', 'fc-burn-flame ' + row, burn);
-        f.alt = '';
-        f.src = blue[(i + (row === 'front')) % 2];
-        f.style.left = `${(row === 'front' ? (i + 0.5) / count : i / (count - 1)) * 100}%`;
-        fire.push(f);
+        const flame = element('img', 'fc-burn-flame ' + row, burn);
+        flame.alt = '';
+        flame.src = blue[(i + (row === 'front')) % 2];
+        flame.style.left = `${(row === 'front' ? (i + 0.5) / count : i / (count - 1)) * 100}%`;
+        fire.push(flame);
         anim(
-          f,
+          flame,
           [
             { opacity: 0, transform: 'translate(-50%,70%) scale(.6,.4)' },
             { opacity: 1, transform: 'translate(-50%,0) scale(1,1)', offset: 0.55 },
@@ -207,9 +213,9 @@ async function playCountdown(result) {
       { duration: 420, easing: 'linear', fill: 'none' }
     );
     await wait(1100);
-    for (const f of fire)
+    for (const flame of fire)
       anim(
-        f,
+        flame,
         [
           { opacity: 1, transform: 'translate(-50%,-4%) scale(1.05,1.12)' },
           { opacity: 0.75, transform: 'translate(-50%,48%) scale(1,.7)' }
@@ -234,7 +240,8 @@ async function playCountdown(result) {
     panel.remove();
   }
 }
-// Cards shown per win reason (card ids): 16 = the five Exodia pieces (33396948 is Exodia the Forbidden One), 21 = the five Destiny Board letters F-I-N-A-L
+// Cards shown per win reason (card ids): 16 (0x10) = the five Exodia pieces (EXODIA_HEAD_ID is Exodia the Forbidden One),
+// 21 (0x15) = the five Destiny Board letters F-I-N-A-L
 const layouts = {
   16: [70903634, 8124921, 33396948, 44519536, 7902349],
   21: [94212438, 31893528, 67287533, 94772232, 30170981]
@@ -245,8 +252,8 @@ export function playCardWin(result) {
   if (!isCardWin(result)) return Promise.resolve();
   if (playing) return playing;
   playing = (async () => {
-    if (Number(result.reason) === 0x11) return playCountdown(result);
-    const destiny = Number(result.reason) === 0x15,
+    if (Number(result.reason) === WIN_REASON_FINAL_COUNTDOWN) return playCountdown(result);
+    const destiny = Number(result.reason) === WIN_REASON_DESTINY_BOARD,
       pieces = layouts[Number(result.reason)];
     const panel = document.createElement('dialog');
     panel.className = 'exodia-finale';
@@ -258,7 +265,7 @@ export function playCardWin(result) {
       img.src = `assets/cards/${code}.jpg`;
       img.alt = destiny
         ? 'FINAL'[pieces.indexOf(code)]
-        : code === 33396948
+        : code === EXODIA_HEAD_ID
           ? 'Exodia the Forbidden One'
           : 'Exodia piece';
       cards.append(img);

@@ -26,9 +26,9 @@ import { DRAG_START_PX } from './attack-drag.js';
 import { pageZoom } from './ui-zoom.js';
 
 // Geometry helpers: point inside a rect, a rect's centre, and number clamping.
-const inside = (r, x, y) => !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-const centre = r => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
-const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const inside = (rect, x, y) => !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+const centre = rect => ({ x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 });
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Card type flags (the engine's TYPE_*): 0x80000 Field Spell, 0x1000000 Pendulum.
 const TYPE_MONSTER = 1,
@@ -39,6 +39,30 @@ const TYPE_MONSTER = 1,
 // CSS classes: the card being dragged (fades in the hand) and the zone it was dropped on.
 const SOURCE = 'hand-drag-source',
   DEST = 'hand-drag-dest';
+// Zone sequences: Monster Zones and Spell/Trap Zones 0-4; sequence 5 of the Spell/Trap row is the Field Zone, and the
+// Pendulum Zones are the outer Spell/Trap Zones 0 and 4.
+const MAIN_ZONE_COUNT = 5;
+const FIELD_ZONE_SEQUENCE = 5;
+const LEFT_PENDULUM_SEQUENCE = 0;
+const RIGHT_PENDULUM_SEQUENCE = 4;
+const TRIBUTE_LEVEL = 5; // Level 5 and up may Tribute, so it can go onto an occupied Monster Zone
+// The hand's drop area reaches this far past the hand's own rect (px): left and right, and above it.
+const HAND_BOX_SIDE_PX = 8;
+const HAND_BOX_TOP_PX = 24;
+const SLIDE_HOME_MS = 220; // as long as the hand's CSS slide
+const ZONE_PULL = 0.35; // share of the way to a hovered zone's centre the card is pulled each frame
+const TILT_EASE = 0.3; // share of the gap between tilt and lean closed each frame
+const LEAN_DECAY = 0.8; // lean kept per frame once the finger stops
+const TILT_REST = 0.15; // degrees: below this tilt and lean, painting stops
+const MIN_MOVE_MS = 8; // the shortest time between moves the lean speed is measured over
+const LEAN_PER_SPEED = 7; // degrees of lean per px/ms of sideways speed
+const MAX_LEAN = 9; // degrees
+const FLY_BACK_MS = 200;
+const FLY_BACK_TIMEOUT_MS = 420; // finishes the fly-back when a hidden page paused the animation
+const SETTLE_MS = 140;
+const SETTLE_EASING = 'cubic-bezier(.2,.8,.3,1)';
+const HELD_TIMEOUT_MS = 15000; // the safety net for a play that never comes (keepAlive)
+const SUPPRESS_CLICK_MS = 400; // the click after a drag's pointerup is swallowed this long
 // The installed drag controller (one per page).
 let instance = null;
 // Drops every drag, waiting card, the hand order and leftover classes. Safe before the drag is installed.
@@ -49,14 +73,14 @@ export function resetHandDrag() {
 // The hand actions that put the card itself on the field: Summons, Sets, and a Spell's activation.
 // `I` is the engine's action ids (SELECT_SUMMON ...) and `type` the card's type flags.
 export function fieldChoices(choices, type, { I }) {
-  return choices.filter(a => {
-    const x = a.response?.action;
+  return choices.filter(choice => {
+    const action = choice.response?.action;
     return (
-      x === I.SELECT_SUMMON ||
-      x === I.SELECT_SPECIAL_SUMMON ||
-      x === I.SELECT_MONSTER_SET ||
-      x === I.SELECT_SPELL_SET ||
-      (x === I.SELECT_ACTIVATE && !!(type & TYPE_SPELL))
+      action === I.SELECT_SUMMON ||
+      action === I.SELECT_SPECIAL_SUMMON ||
+      action === I.SELECT_MONSTER_SET ||
+      action === I.SELECT_SPELL_SET ||
+      (action === I.SELECT_ACTIVATE && !!(type & TYPE_SPELL))
     );
   });
 }
@@ -65,7 +89,7 @@ export function fieldChoices(choices, type, { I }) {
 export function dropChoice(choices, type, { I }) {
   const field = fieldChoices(choices, type, { I });
   if (type & TYPE_TRAP) {
-    const set = field.find(a => a.response.action === I.SELECT_SPELL_SET);
+    const set = field.find(choice => choice.response.action === I.SELECT_SPELL_SET);
     if (set) return set;
   }
   if (field.length === 1) return field[0];
@@ -76,35 +100,40 @@ export function dropChoice(choices, type, { I }) {
 // The zones a card could go to, for the highlight. zones: [{location,sequence,empty}]; info: {type,level}.
 // A Level 5+ monster may tribute, so occupied Monster Zones count for it too.
 export function legalZones(zones, { type = 0, level = 0 } = {}, { L }) {
-  return zones.filter(z => {
-    if (z.location === L.MZONE) return z.sequence < 5 && !!(type & TYPE_MONSTER) && (z.empty || level >= 5);
-    if (z.location !== L.SZONE || !z.empty) return false;
-    if (type & TYPE_FIELD) return z.sequence === 5;
-    if (type & (TYPE_SPELL | TYPE_TRAP)) return z.sequence < 5;
-    return !!(type & TYPE_PENDULUM) && (z.sequence === 0 || z.sequence === 4);
+  return zones.filter(zone => {
+    if (zone.location === L.MZONE)
+      return zone.sequence < MAIN_ZONE_COUNT && !!(type & TYPE_MONSTER) && (zone.empty || level >= TRIBUTE_LEVEL);
+    if (zone.location !== L.SZONE || !zone.empty) return false;
+    if (type & TYPE_FIELD) return zone.sequence === FIELD_ZONE_SEQUENCE;
+    if (type & (TYPE_SPELL | TYPE_TRAP)) return zone.sequence < MAIN_ZONE_COUNT;
+    return (
+      !!(type & TYPE_PENDULUM) &&
+      (zone.sequence === LEFT_PENDULUM_SEQUENCE || zone.sequence === RIGHT_PENDULUM_SEQUENCE)
+    );
   });
 }
 
-// The place response the drop answers, or null. m: the pending prompt; drop: {location, sequence, x, y}; choices: the
-// prompt's choices (engine.choices(m)); rectOf(place) gives a zone's window rect for the nearest-zone fallback.
-export function dropPlace(m, drop, choices, { M, rectOf }) {
-  if (!drop || !m || m.player !== 0 || m.type !== M.SELECT_PLACE || (m.count || 1) !== 1) return null;
+// The place response the drop answers, or null. prompt: the pending prompt; drop: {location, sequence, x, y}; choices: the
+// prompt's choices (engine.choices(prompt)); rectOf(place) gives a zone's window rect for the nearest-zone fallback.
+export function dropPlace(prompt, drop, choices, { M, rectOf }) {
+  if (!drop || !prompt || prompt.player !== 0 || prompt.type !== M.SELECT_PLACE || (prompt.count || 1) !== 1)
+    return null;
   const mine = choices
-    .map(a => ({ response: a.response, p: a.response?.places?.[0] }))
-    .filter(a => a.p && a.p.player === 0);
-  const exact = mine.find(a => a.p.location === drop.location && a.p.sequence === drop.sequence);
+    .map(choice => ({ response: choice.response, p: choice.response?.places?.[0] }))
+    .filter(place => place.p && place.p.player === 0);
+  const exact = mine.find(place => place.p.location === drop.location && place.p.sequence === drop.sequence);
   if (exact) return exact.response;
   if (!rectOf || !Number.isFinite(drop.x)) return null;
   let best = null,
     bestDistance = Infinity;
-  for (const a of mine) {
-    const r = rectOf(a.p);
-    if (!r) continue;
-    const c = centre(r),
-      d = Math.hypot(c.x - drop.x, c.y - drop.y);
-    if (d < bestDistance) {
-      best = a;
-      bestDistance = d;
+  for (const place of mine) {
+    const rect = rectOf(place.p);
+    if (!rect) continue;
+    const point = centre(rect),
+      distance = Math.hypot(point.x - drop.x, point.y - drop.y);
+    if (distance < bestDistance) {
+      best = place;
+      bestDistance = distance;
     }
   }
   return best?.response || null;
@@ -115,27 +144,27 @@ export function dropPlace(m, drop, choices, { M, rectOf }) {
 // rest (new draws) in engine order.
 export function handOrder(codes, preferred) {
   const left = codes.map((code, index) => ({ code: String(code), index })),
-    out = [];
+    shown = [];
   for (const code of preferred || []) {
-    const i = left.findIndex(c => c.code === String(code));
-    if (i >= 0) out.push(left.splice(i, 1)[0].index);
+    const position = left.findIndex(card => card.code === String(code));
+    if (position >= 0) shown.push(left.splice(position, 1)[0].index);
   }
-  return [...out, ...left.map(c => c.index)];
+  return [...shown, ...left.map(card => card.index)];
 }
 // Where a card from slot `from` would go among `slots` (the hand cards' centre x, left to right) when let go at x.
 export function insertIndex(slots, from, x) {
-  let j = 0;
-  slots.forEach((s, k) => {
-    if (k !== from && s < x) j++;
+  let index = 0;
+  slots.forEach((slotX, slot) => {
+    if (slot !== from && slotX < x) index++;
   });
-  return j;
+  return index;
 }
-// The slot card k moves to while the card from `from` is shown at `to`.
-export function shiftedSlot(k, from, to) {
-  if (k === from) return to;
-  if (from < to && k > from && k <= to) return k - 1;
-  if (to < from && k >= to && k < from) return k + 1;
-  return k;
+// The slot card `slot` moves to while the card from `from` is shown at `to`.
+export function shiftedSlot(slot, from, to) {
+  if (slot === from) return to;
+  if (from < to && slot > from && slot <= to) return slot - 1;
+  if (to < from && slot >= to && slot < from) return slot + 1;
+  return slot;
 }
 
 // api: {M,L,I,root(), owner() (the duel the hand order belongs to), idle() (a duel is on screen with no window over it),
@@ -157,9 +186,12 @@ export function installHandDrag(api) {
   const handEl = () => api.root().querySelector('.duel .hand');
   // The hand's card buttons (direct children with data-hand).
   const handCards = hand => (hand ? [...hand.querySelectorAll(':scope>[data-hand]')] : []);
-  // True while pressed card p can still be played: the player may act, its prompt is still open and it has actions.
-  const playable = p =>
-    api.active() && api.pending() === p.prompt && p.el.isConnected && api.actionsFor(p.seq, p.code).length > 0;
+  // True while the pressed card can still be played: the player may act, its prompt is still open and it has actions.
+  const playable = pressed =>
+    api.active() &&
+    api.pending() === pressed.prompt &&
+    pressed.el.isConnected &&
+    api.actionsFor(pressed.seq, pressed.code).length > 0;
 
   // Shows the hand in the player's order (CSS order on each card; DOM and engine order stay). Every duel render, and
   // after a reorder. A hand never rearranged keeps the plain DOM order and no inline style.
@@ -170,99 +202,110 @@ export function installHandDrag(api) {
     if (!order) {
       if (hand?.classList.contains('hand-ordered')) {
         hand.classList.remove('hand-ordered');
-        for (const el of cards) {
-          el.style.order = '';
-          el.classList.remove('hand-first');
+        for (const cardEl of cards) {
+          cardEl.style.order = '';
+          cardEl.classList.remove('hand-first');
         }
       }
       return;
     }
     const shown = handOrder(
-      cards.map(el => el.dataset.code),
+      cards.map(cardEl => cardEl.dataset.code),
       order.codes
-    ).map(i => cards[i]);
-    shown.forEach((el, k) => {
-      const o = String(k);
-      if (el.style.order !== o) el.style.order = o;
-      el.classList.toggle('hand-first', k === 0);
+    ).map(index => cards[index]);
+    shown.forEach((cardEl, position) => {
+      const orderText = String(position);
+      if (cardEl.style.order !== orderText) cardEl.style.order = orderText;
+      cardEl.classList.toggle('hand-first', position === 0);
     });
     hand?.classList.add('hand-ordered');
-    order.codes = shown.map(el => el.dataset.code);
+    order.codes = shown.map(cardEl => cardEl.dataset.code);
   }
 
   // The hand row at the start of a drag, left to right as shown: elements, their codes and slot centres.
-  function readRow(el) {
+  function readRow(source) {
     const hand = handEl();
-    if (!hand || !hand.contains(el)) return null;
+    if (!hand || !hand.contains(source)) return null;
     const cards = handCards(hand)
-      .map(c => ({ el: c, code: c.dataset.code, rect: c.getBoundingClientRect() }))
+      .map(cardEl => ({ el: cardEl, code: cardEl.dataset.code, rect: cardEl.getBoundingClientRect() }))
       .sort((a, b) => a.rect.left - b.rect.left);
-    const from = cards.findIndex(c => c.el === el);
+    const from = cards.findIndex(entry => entry.el === source);
     if (from < 0) return null;
-    const hr = hand.getBoundingClientRect();
+    const handRect = hand.getBoundingClientRect();
     return {
       hand,
       cards,
       from,
       to: from,
-      slots: cards.map(c => centre(c.rect).x),
-      box: { left: hr.left - 8, right: hr.right + 8, top: hr.top - 24, bottom: Infinity }
+      slots: cards.map(entry => centre(entry.rect).x),
+      box: {
+        left: handRect.left - HAND_BOX_SIDE_PX,
+        right: handRect.right + HAND_BOX_SIDE_PX,
+        top: handRect.top - HAND_BOX_TOP_PX,
+        bottom: Infinity
+      }
     };
   }
   // True while the row measured at the start still matches the hand in the DOM (no redraw changed it mid-drag).
   const rowValid = row =>
     !!row &&
-    row.cards.every(c => c.el.isConnected && c.el.dataset.code === c.code) &&
+    row.cards.every(entry => entry.el.isConnected && entry.el.dataset.code === entry.code) &&
     handCards(row.hand).length === row.cards.length;
   // Slides the hand so the dragged card's ghost sits at slot `to` and the others close up around it.
-  function shiftRow(row, to, z) {
+  function shiftRow(row, to, zoom) {
     row.to = to;
-    row.cards.forEach((c, k) => {
-      const dx = (row.slots[shiftedSlot(k, row.from, to)] - row.slots[k]) / z;
-      c.el.style.transform = k === row.from || dx ? `translateX(${dx}px)` : '';
+    row.cards.forEach((entry, slot) => {
+      const offset = (row.slots[shiftedSlot(slot, row.from, to)] - row.slots[slot]) / zoom;
+      entry.el.style.transform = slot === row.from || offset ? `translateX(${offset}px)` : '';
     });
   }
-  // Puts the shifted hand cards back; with `animate` they slide home (hand-reordering stays on for 220 ms).
+  // Puts the shifted hand cards back; with `animate` they slide home (hand-reordering stays on for SLIDE_HOME_MS).
   function unshiftRow(row, animate) {
     if (!row) return;
     clearTimeout(settleTimer);
     if (!animate) row.hand.classList.remove('hand-reordering');
-    for (const c of row.cards) c.el.style.transform = '';
-    if (animate) settleTimer = setTimeout(() => row.hand.classList.remove('hand-reordering'), 220);
+    for (const entry of row.cards) entry.el.style.transform = '';
+    if (animate) settleTimer = setTimeout(() => row.hand.classList.remove('hand-reordering'), SLIDE_HOME_MS);
   }
 
-  // Starts a drag from press p: marks the legal zones, puts a floating copy of the card on <body> and lifts it.
-  function begin(p, e) {
+  // Starts a drag from a press: marks the legal zones, puts a floating copy of the card on <body> and lifts it.
+  function begin(pressed, e) {
     finishHeld(true);
     const root = api.root(),
-      zones = [...root.querySelectorAll('.zone[data-zone^="0,"]')].map(el => {
-        const [, location, sequence] = el.dataset.zone.split(',').map(Number);
-        return { el, location, sequence, empty: el.classList.contains('empty'), rect: el.getBoundingClientRect() };
+      zones = [...root.querySelectorAll('.zone[data-zone^="0,"]')].map(zoneEl => {
+        const [, location, sequence] = zoneEl.dataset.zone.split(',').map(Number);
+        return {
+          el: zoneEl,
+          location,
+          sequence,
+          empty: zoneEl.classList.contains('empty'),
+          rect: zoneEl.getBoundingClientRect()
+        };
       });
-    const live = zones.length > 0 && playable(p);
+    const live = zones.length > 0 && playable(pressed);
     const field = zones.reduce(
-      (b, z) => ({
-        left: Math.min(b.left, z.rect.left),
-        top: Math.min(b.top, z.rect.top),
-        right: Math.max(b.right, z.rect.right),
-        bottom: Math.max(b.bottom, z.rect.bottom)
+      (bounds, zone) => ({
+        left: Math.min(bounds.left, zone.rect.left),
+        top: Math.min(bounds.top, zone.rect.top),
+        right: Math.max(bounds.right, zone.rect.right),
+        bottom: Math.max(bounds.bottom, zone.rect.bottom)
       }),
       { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
     );
-    const legal = live ? legalZones(zones, api.cardInfo(p.code), api) : [];
-    for (const z of legal) z.el.classList.add('hand-drag-legal');
-    const img = p.el.querySelector('img'),
-      r = (img || p.el).getBoundingClientRect(),
+    const legal = live ? legalZones(zones, api.cardInfo(pressed.code), api) : [];
+    for (const zone of legal) zone.el.classList.add('hand-drag-legal');
+    const img = pressed.el.querySelector('img'),
+      pickedRect = (img || pressed.el).getBoundingClientRect(),
       card = doc.createElement('div');
     card.className = 'attack-drag-card hand-drag-card';
     card.setAttribute('aria-hidden', 'true');
     // Hit tests stay in window pixels (rects and the pointer); only style values are divided by the UI Scale zoom (ui-zoom.js).
-    const z = pageZoom();
+    const zoom = pageZoom();
     Object.assign(card.style, {
-      left: r.left / z + 'px',
-      top: r.top / z + 'px',
-      width: r.width / z + 'px',
-      height: r.height / z + 'px'
+      left: pickedRect.left / zoom + 'px',
+      top: pickedRect.top / zoom + 'px',
+      width: pickedRect.width / zoom + 'px',
+      height: pickedRect.height / zoom + 'px'
     });
     if (img) {
       const copy = doc.createElement('img');
@@ -272,22 +315,22 @@ export function installHandDrag(api) {
       card.append(copy);
     }
     doc.body.append(card);
-    p.el.classList.add(SOURCE);
-    const row = readRow(p.el);
+    pressed.el.classList.add(SOURCE);
+    const row = readRow(pressed.el);
     if (row) {
       clearTimeout(settleTimer);
       row.hand.classList.add('hand-reordering');
-      shiftRow(row, row.from, z);
+      shiftRow(row, row.from, zoom);
     }
     drag = {
-      ...p,
+      ...pressed,
       live,
       legal,
       field,
       card,
       row,
-      rect: r,
-      z,
+      rect: pickedRect,
+      z: zoom,
       over: null,
       onField: false,
       inHand: false,
@@ -311,62 +354,64 @@ export function installHandDrag(api) {
   function paint() {
     if (!drag) return;
     drag.raf = 0;
-    const d = drag;
-    let x = d.x,
-      y = d.y;
-    if (d.over) {
-      const c = centre(d.over.rect);
-      x += (c.x - x) * 0.35;
-      y += (c.y - y) * 0.35;
+    const dragged = drag;
+    let x = dragged.x,
+      y = dragged.y;
+    if (dragged.over) {
+      const zoneCentre = centre(dragged.over.rect);
+      x += (zoneCentre.x - x) * ZONE_PULL;
+      y += (zoneCentre.y - y) * ZONE_PULL;
     }
-    d.tilt += (d.lean - d.tilt) * 0.3;
-    d.lean *= 0.8;
-    d.card.style.transform = `translate3d(${(x - d.sx) / d.z}px,${(y - d.sy) / d.z}px,0) rotate(${d.tilt.toFixed(2)}deg)`;
-    if (Math.abs(d.tilt) > 0.15 || Math.abs(d.lean) > 0.15) d.raf = requestAnimationFrame(paint);
+    dragged.tilt += (dragged.lean - dragged.tilt) * TILT_EASE;
+    dragged.lean *= LEAN_DECAY;
+    dragged.card.style.transform = `translate3d(${(x - dragged.sx) / dragged.z}px,${(y - dragged.sy) / dragged.z}px,0) rotate(${dragged.tilt.toFixed(2)}deg)`;
+    if (Math.abs(dragged.tilt) > TILT_REST || Math.abs(dragged.lean) > TILT_REST)
+      dragged.raf = requestAnimationFrame(paint);
   }
   // Pointer move while dragging: the lean from the drag's speed, and the zone or hand slot under the finger.
   function move(e) {
-    const d = drag,
-      dt = Math.max(8, (e.timeStamp || 0) - d.t);
-    if (!reduced()) d.lean = clamp(((e.clientX - d.x) / dt) * 7, -9, 9);
-    d.x = e.clientX;
-    d.y = e.clientY;
-    d.t = e.timeStamp || 0;
+    const dragged = drag,
+      elapsed = Math.max(MIN_MOVE_MS, (e.timeStamp || 0) - dragged.t);
+    if (!reduced()) dragged.lean = clamp(((e.clientX - dragged.x) / elapsed) * LEAN_PER_SPEED, -MAX_LEAN, MAX_LEAN);
+    dragged.x = e.clientX;
+    dragged.y = e.clientY;
+    dragged.t = e.timeStamp || 0;
     // A card with nothing to do only follows the finger on the field: no zone or ring suggests it could be played.
-    const onField = inside(d.field, d.x, d.y);
-    const over = d.live && onField ? d.legal.find(z => inside(z.rect, d.x, d.y)) || null : null;
-    if (over !== d.over) {
-      d.over?.el.classList.remove('hand-drag-over');
+    const onField = inside(dragged.field, dragged.x, dragged.y);
+    const over =
+      dragged.live && onField ? dragged.legal.find(zone => inside(zone.rect, dragged.x, dragged.y)) || null : null;
+    if (over !== dragged.over) {
+      dragged.over?.el.classList.remove('hand-drag-over');
       over?.el.classList.add('hand-drag-over');
-      d.over = over;
+      dragged.over = over;
       if (over) {
-        const s = Math.min(over.rect.width / d.rect.width, over.rect.height / d.rect.height, 1);
-        d.card.style.setProperty('--zone-scale', s.toFixed(3));
-        d.lean = 0;
+        const scale = Math.min(over.rect.width / dragged.rect.width, over.rect.height / dragged.rect.height, 1);
+        dragged.card.style.setProperty('--zone-scale', scale.toFixed(3));
+        dragged.lean = 0;
       }
-      d.card.classList.toggle('over-zone', !!over);
+      dragged.card.classList.toggle('over-zone', !!over);
     }
-    const ready = d.live && onField;
-    if (ready !== d.onField) {
-      d.card.classList.toggle('on-target', ready);
-      d.onField = ready;
+    const ready = dragged.live && onField;
+    if (ready !== dragged.onField) {
+      dragged.card.classList.toggle('on-target', ready);
+      dragged.onField = ready;
     }
-    d.card.classList.toggle('no-play', !d.live && onField);
+    dragged.card.classList.toggle('no-play', !dragged.live && onField);
     // Along the hand: open a gap where the card would go; anywhere else the hand closes back up.
-    const row = d.row && !d.row.stale ? d.row : null,
-      inHand = !!row && !onField && inside(row.box, d.x, d.y);
+    const row = dragged.row && !dragged.row.stale ? dragged.row : null,
+      inHand = !!row && !onField && inside(row.box, dragged.x, dragged.y);
     if (row) {
-      const to = inHand ? insertIndex(row.slots, row.from, d.x) : row.from;
-      if (to !== row.to) shiftRow(row, to, d.z);
+      const to = inHand ? insertIndex(row.slots, row.from, dragged.x) : row.from;
+      if (to !== row.to) shiftRow(row, to, dragged.z);
     }
-    d.inHand = inHand;
-    if (!d.raf) d.raf = requestAnimationFrame(paint);
+    dragged.inHand = inHand;
+    if (!dragged.raf) dragged.raf = requestAnimationFrame(paint);
   }
   // Ends the drag itself; the card copy is handed to the caller (held or flown back), never left behind.
   function cleanup() {
     if (drag) {
       cancelAnimationFrame(drag.raf);
-      for (const z of drag.legal) z.el.classList.remove('hand-drag-legal');
+      for (const zone of drag.legal) zone.el.classList.remove('hand-drag-legal');
       drag.over?.el.classList.remove('hand-drag-over');
       clearZones();
     }
@@ -375,12 +420,12 @@ export function installHandDrag(api) {
   }
   // Zones are reused across renders too, so the highlight classes are also swept by name.
   function clearZones() {
-    for (const el of api.root().querySelectorAll('.hand-drag-legal,.hand-drag-over'))
-      el.classList.remove('hand-drag-legal', 'hand-drag-over');
+    for (const zoneEl of api.root().querySelectorAll('.hand-drag-legal,.hand-drag-over'))
+      zoneEl.classList.remove('hand-drag-legal', 'hand-drag-over');
   }
   // The copy glides to (dx, dy) from where it was picked up (0, 0: its own slot) and settles to its hand size; then the
   // hand card shows again. Transforms only; a timer finishes it too, as a hidden page pauses animations.
-  function flyBack(card, source, dx = 0, dy = 0, z = 1) {
+  function flyBack(card, source, dx = 0, dy = 0, zoom = 1) {
     let timer = 0;
     const done = () => {
       clearTimeout(timer);
@@ -389,55 +434,55 @@ export function installHandDrag(api) {
     };
     card.classList.remove('lifted', 'over-zone', 'on-target', 'no-play', 'waiting');
     if (!card.isConnected || reduced()) return done();
-    const a = card.animate(
-      [{ transform: card.style.transform || 'none' }, { transform: `translate3d(${dx / z}px,${dy / z}px,0)` }],
-      { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1)' }
+    const animation = card.animate(
+      [{ transform: card.style.transform || 'none' }, { transform: `translate3d(${dx / zoom}px,${dy / zoom}px,0)` }],
+      { duration: FLY_BACK_MS, easing: SETTLE_EASING }
     );
-    a.finished.catch(() => {}).finally(done);
-    timer = setTimeout(done, 420);
+    animation.finished.catch(() => {}).finally(done);
+    timer = setTimeout(done, FLY_BACK_TIMEOUT_MS);
   }
   // Ends a drag with no play: the copy goes and the hand card shows again.
   function cancel() {
-    const d = drag;
+    const dragged = drag;
     cleanup();
-    if (d) {
-      unshiftRow(d.row, false);
-      d.card.remove();
-      d.el.classList.remove(SOURCE);
+    if (dragged) {
+      unshiftRow(dragged.row, false);
+      dragged.card.remove();
+      dragged.el.classList.remove(SOURCE);
     }
   }
   // Puts the copy on the zone it was dropped on (the picture already has the zone's size), upright.
-  function settle(d, over) {
+  function settle(dragged, over) {
     if (!over) return;
-    const c = centre(over.rect),
-      base = centre(d.rect);
-    const to = `translate3d(${(c.x - base.x) / d.z}px,${(c.y - base.y) / d.z}px,0)`,
-      from = d.card.style.transform || 'none';
-    d.card.style.transform = to;
+    const zoneCentre = centre(over.rect),
+      base = centre(dragged.rect);
+    const to = `translate3d(${(zoneCentre.x - base.x) / dragged.z}px,${(zoneCentre.y - base.y) / dragged.z}px,0)`,
+      from = dragged.card.style.transform || 'none';
+    dragged.card.style.transform = to;
     if (!reduced())
-      d.card.animate([{ transform: from }, { transform: to }], { duration: 140, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      dragged.card.animate([{ transform: from }, { transform: to }], { duration: SETTLE_MS, easing: SETTLE_EASING });
   }
   // held: the dropped card while its play is open. chosen once an action is picked; its copy then waits for landing().
   // A held card that landed keeps its hand fade until the next render redraws the hand (the sweep then takes it off).
   function finishHeld(back) {
-    const h = held;
-    if (!h) return;
+    const waiting = held;
+    if (!waiting) return;
     held = null;
-    h.watch?.disconnect();
-    clearTimeout(h.timer);
-    h.zone?.el?.classList.remove(DEST);
-    if (back) flyBack(h.card, h.el, 0, 0, h.z);
-    else h.card.remove();
+    waiting.watch?.disconnect();
+    clearTimeout(waiting.timer);
+    waiting.zone?.el?.classList.remove(DEST);
+    if (back) flyBack(waiting.card, waiting.el, 0, 0, waiting.z);
+    else waiting.card.remove();
   }
   // Keeps the dropped copy on its zone (or the drop point) while the card's play is open.
-  function hold(d, over) {
+  function hold(dragged, over) {
     held = {
-      card: d.card,
-      el: d.el,
-      seq: d.seq,
-      code: d.code,
-      prompt: d.prompt,
-      z: d.z,
+      card: dragged.card,
+      el: dragged.el,
+      seq: dragged.seq,
+      code: dragged.code,
+      prompt: dragged.prompt,
+      z: dragged.z,
       zone: over ? { location: over.location, sequence: over.sequence, el: over.el } : null,
       chosen: false,
       pop: null,
@@ -445,16 +490,16 @@ export function installHandDrag(api) {
       timer: 0
     };
     over?.el.classList.add(DEST);
-    d.card.classList.remove('on-target');
-    settle(d, over);
+    dragged.card.classList.remove('on-target');
+    settle(dragged, over);
   }
   // The drop's zone answer and the waiting copy wait as long as the buttons are up; the clock starts with the choice, and
   // each further question on the way (tributes, a target) restarts it. It is only a safety net for a play that never comes.
   function keepAlive() {
     if (!held) return;
     clearTimeout(held.timer);
-    held.timer = setTimeout(() => finishHeld(true), 15000);
-    if (drop) drop.until = performance.now() + 15000;
+    held.timer = setTimeout(() => finishHeld(true), HELD_TIMEOUT_MS);
+    if (drop) drop.until = performance.now() + HELD_TIMEOUT_MS;
   }
   // An action was picked for the held card: it now waits for the play, and the timeout restarts.
   function choose() {
@@ -464,45 +509,54 @@ export function installHandDrag(api) {
   }
   // Letting go along the hand moves the card there: the gap it opened becomes its place, with no jump (the shifted
   // positions are the new layout) and the copy lands in it.
-  function reorder(d) {
-    const row = d.row,
+  function reorder(dragged) {
+    const row = dragged.row,
       to = row.to,
-      list = row.cards.map(c => c.el);
+      list = row.cards.map(entry => entry.el);
     list.splice(to, 0, list.splice(row.from, 1)[0]);
-    order = { owner: api.owner(), codes: list.map(el => el.dataset.code) };
+    order = { owner: api.owner(), codes: list.map(cardEl => cardEl.dataset.code) };
     unshiftRow(row, false);
     applyOrder();
-    const r = (d.el.querySelector('img') || d.el).getBoundingClientRect();
-    flyBack(d.card, d.el, r.left - d.rect.left, r.top - d.rect.top, d.z);
+    const landRect = (dragged.el.querySelector('img') || dragged.el).getBoundingClientRect();
+    flyBack(dragged.card, dragged.el, landRect.left - dragged.rect.left, landRect.top - dragged.rect.top, dragged.z);
   }
   // Pointer up: within the hand it reorders; on the field it plays the card's one fitting action, or shows its action
   // buttons above the zone; otherwise the copy flies back.
   function release(e) {
-    const d = drag;
+    const dragged = drag;
     move(e);
-    const onField = d.onField,
-      over = d.over,
-      row = d.row;
+    const onField = dragged.onField,
+      over = dragged.over,
+      row = dragged.row;
     cleanup();
-    if (d.inHand && row && !row.stale && rowValid(row)) {
-      if (row.to !== row.from) return reorder(d);
+    if (dragged.inHand && row && !row.stale && rowValid(row)) {
+      if (row.to !== row.from) return reorder(dragged);
       unshiftRow(row, true);
-      return flyBack(d.card, d.el, 0, 0, d.z);
+      return flyBack(dragged.card, dragged.el, 0, 0, dragged.z);
     }
     unshiftRow(row, true);
-    const choices = d.live && onField && playable(d) ? api.actionsFor(d.seq, d.code) : [];
-    if (!choices.length) return flyBack(d.card, d.el, 0, 0, d.z);
-    drop = { location: over?.location, sequence: over?.sequence, x: d.x, y: d.y, until: Infinity, prompt: d.prompt };
-    hold(d, over);
-    const choice = dropChoice(choices, api.cardInfo(d.code).type || 0, api);
+    const choices = dragged.live && onField && playable(dragged) ? api.actionsFor(dragged.seq, dragged.code) : [];
+    if (!choices.length) return flyBack(dragged.card, dragged.el, 0, 0, dragged.z);
+    drop = {
+      location: over?.location,
+      sequence: over?.sequence,
+      x: dragged.x,
+      y: dragged.y,
+      until: Infinity,
+      prompt: dragged.prompt
+    };
+    hold(dragged, over);
+    const choice = dropChoice(choices, api.cardInfo(dragged.code).type || 0, api);
     if (choice) {
       choose();
-      api.play(choice, d.seq, d.code);
+      api.play(choice, dragged.seq, dragged.code);
       return;
     }
     // The buttons sit above the zone (or the drop point); the card waits under them.
-    const anchor = over ? { x: centre(over.rect).x, y: over.rect.top } : { x: d.x, y: d.y - d.rect.height / 2 };
-    const pop = api.showActions(d.el, d.seq, d.code, anchor.x, anchor.y);
+    const anchor = over
+      ? { x: centre(over.rect).x, y: over.rect.top }
+      : { x: dragged.x, y: dragged.y - dragged.rect.height / 2 };
+    const pop = api.showActions(dragged.el, dragged.seq, dragged.code, anchor.x, anchor.y);
     if (!pop?.isConnected) {
       drop = null;
       return finishHeld(true);
@@ -538,21 +592,21 @@ export function installHandDrag(api) {
       drag.row.stale = true;
     }
     applyOrder();
-    for (const el of doc.querySelectorAll('.' + SOURCE)) {
-      const own = drag?.el === el ? drag : held?.el === el ? held : null;
-      if (!own || el.dataset.code !== String(own.code)) el.classList.remove(SOURCE);
+    for (const cardEl of doc.querySelectorAll('.' + SOURCE)) {
+      const owner = drag?.el === cardEl ? drag : held?.el === cardEl ? held : null;
+      if (!owner || cardEl.dataset.code !== String(owner.code)) cardEl.classList.remove(SOURCE);
     }
   }
   doc.addEventListener(
     'pointerdown',
     e => {
       if (drag || press || !e.isTrusted || e.button !== 0 || !e.isPrimary) return;
-      const el = e.target.closest?.('.duel .hand [data-hand]');
-      if (!el || !api.idle()) return;
-      const seq = Number(el.dataset.hand),
-        code = Number(el.dataset.code);
+      const cardEl = e.target.closest?.('.duel .hand [data-hand]');
+      if (!cardEl || !api.idle()) return;
+      const seq = Number(cardEl.dataset.hand),
+        code = Number(cardEl.dataset.code);
       if (!Number.isInteger(seq)) return;
-      press = { id: e.pointerId, el, seq, code, sx: e.clientX, sy: e.clientY, prompt: api.pending() };
+      press = { id: e.pointerId, el: cardEl, seq, code, sx: e.clientX, sy: e.clientY, prompt: api.pending() };
     },
     true
   );
@@ -579,7 +633,7 @@ export function installHandDrag(api) {
         press = null;
         return;
       }
-      suppressClick = performance.now() + 400;
+      suppressClick = performance.now() + SUPPRESS_CLICK_MS;
       release(e);
     },
     true
@@ -612,16 +666,16 @@ export function installHandDrag(api) {
   );
   instance = {
     // The response for a "choose a zone" prompt that the last drop answers, once; null otherwise.
-    placeFor(m) {
-      if (!drop || !m) return null;
+    placeFor(prompt) {
+      if (!drop || !prompt) return null;
       // The Main Phase prompt the card was dropped in stays open while its action buttons are up; a new one ends the play.
-      if (performance.now() > drop.until || (m.type === api.M.SELECT_IDLECMD && m !== drop.prompt)) {
+      if (performance.now() > drop.until || (prompt.type === api.M.SELECT_IDLECMD && prompt !== drop.prompt)) {
         drop = null;
         return null;
       }
-      if (m.type !== api.M.SELECT_PLACE) return null;
-      const rectOf = p => zoneEl(p.location, p.sequence)?.getBoundingClientRect() || null;
-      const response = dropPlace(m, drop, api.choices(m), { M: api.M, rectOf });
+      if (prompt.type !== api.M.SELECT_PLACE) return null;
+      const rectOf = place => zoneEl(place.location, place.sequence)?.getBoundingClientRect() || null;
+      const response = dropPlace(prompt, drop, api.choices(prompt), { M: api.M, rectOf });
       drop = null;
       return response;
     },
@@ -629,19 +683,24 @@ export function installHandDrag(api) {
     // the cue shows it there at once with no flight; otherwise the flight starts from the card's picture (its real size).
     // done() removes the copy.
     landing(cue) {
-      const h = held;
-      if (!h?.chosen || cue?.from?.controller !== 0 || cue.from.location !== api.L.HAND || cue.from.sequence !== h.seq)
+      const waiting = held;
+      if (
+        !waiting?.chosen ||
+        cue?.from?.controller !== 0 ||
+        cue.from.location !== api.L.HAND ||
+        cue.from.sequence !== waiting.seq
+      )
         return null;
       const same =
-        !!h.zone &&
+        !!waiting.zone &&
         cue.to?.controller === 0 &&
-        cue.to.location === h.zone.location &&
-        cue.to.sequence === h.zone.sequence;
+        cue.to.location === waiting.zone.location &&
+        cue.to.sequence === waiting.zone.sequence;
       return {
-        el: h.card.querySelector('img') || h.card,
+        el: waiting.card.querySelector('img') || waiting.card,
         same,
         done: () => {
-          if (held === h) finishHeld(false);
+          if (held === waiting) finishHeld(false);
         }
       };
     },
@@ -649,44 +708,44 @@ export function installHandDrag(api) {
     // back; while the duel asks something else on the way (tributes, a target), the waiting copy fades.
     afterRender() {
       if (!sweepFrame) sweepFrame = requestAnimationFrame(sweep);
-      const h = held;
-      if (!h?.chosen) return;
-      const m = api.pending();
-      if (!m || m === h.prompt) return;
-      if (m.player === 0 && m.type === api.M.SELECT_IDLECMD) return finishHeld(true);
-      if (m !== h.asked) {
-        h.asked = m;
+      const waiting = held;
+      if (!waiting?.chosen) return;
+      const prompt = api.pending();
+      if (!prompt || prompt === waiting.prompt) return;
+      if (prompt.player === 0 && prompt.type === api.M.SELECT_IDLECMD) return finishHeld(true);
+      if (prompt !== waiting.asked) {
+        waiting.asked = prompt;
         keepAlive();
       }
-      h.card.classList.toggle('waiting', m.type !== api.M.SELECT_PLACE);
+      waiting.card.classList.toggle('waiting', prompt.type !== api.M.SELECT_PLACE);
     },
     reset() {
-      const d = drag;
+      const dragged = drag;
       cleanup();
-      if (d) {
-        unshiftRow(d.row, false);
-        d.card.remove();
+      if (dragged) {
+        unshiftRow(dragged.row, false);
+        dragged.card.remove();
       }
-      const h = held;
+      const waiting = held;
       held = null;
-      if (h) {
-        h.watch?.disconnect();
-        clearTimeout(h.timer);
-        h.card.remove();
+      if (waiting) {
+        waiting.watch?.disconnect();
+        clearTimeout(waiting.timer);
+        waiting.card.remove();
       }
       drop = null;
       order = null;
       cancelAnimationFrame(sweepFrame);
       sweepFrame = 0;
       clearTimeout(settleTimer);
-      for (const el of doc.querySelectorAll('.hand-drag-card')) el.remove();
-      for (const el of doc.querySelectorAll(`.${SOURCE},.${DEST},.hand-drag-legal,.hand-drag-over,.hand-first`))
-        el.classList.remove(SOURCE, DEST, 'hand-drag-legal', 'hand-drag-over', 'hand-first');
-      for (const el of doc.querySelectorAll('.hand-ordered,.hand-reordering')) {
-        el.classList.remove('hand-ordered', 'hand-reordering');
-        for (const c of handCards(el)) {
-          c.style.order = '';
-          c.style.transform = '';
+      for (const element of doc.querySelectorAll('.hand-drag-card')) element.remove();
+      for (const element of doc.querySelectorAll(`.${SOURCE},.${DEST},.hand-drag-legal,.hand-drag-over,.hand-first`))
+        element.classList.remove(SOURCE, DEST, 'hand-drag-legal', 'hand-drag-over', 'hand-first');
+      for (const element of doc.querySelectorAll('.hand-ordered,.hand-reordering')) {
+        element.classList.remove('hand-ordered', 'hand-reordering');
+        for (const cardEl of handCards(element)) {
+          cardEl.style.order = '';
+          cardEl.style.transform = '';
         }
       }
     },

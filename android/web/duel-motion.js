@@ -2,7 +2,7 @@
 // Imported by mobile.js, effect-feedback.js, juice.js, legendary-summon.js and selection-feedback.js.
 import { effectOn } from './effect-options.js';
 import { pageRect } from './ui-zoom.js';
-// Duel motion effects. Helpers own their overlay nodes and remove them when finished.
+// Rules: helpers own their overlay nodes and remove them when finished.
 // Only transform and opacity animate, so the Android WebView stays on the compositor.
 // Callers decide what blocks the duel: helpers never wait on game state.
 // Compatibility mode (on by default in Firefox) keeps its v0.1.93 rule: added effects never
@@ -32,51 +32,55 @@ const ATTRIBUTE_COLORS = {
   32: '#b884ff',
   64: '#ffd65b'
 };
+// A card's width over its height.
+const CARD_ASPECT = 0.685;
+// Keyframes along a card flight's arc (7 points, start and end included).
+const FLIGHT_STEPS = 6;
 // Glow colour of an Attribute; anything else gets pale gold.
 export const attributeColor = attribute => ATTRIBUTE_COLORS[Number(attribute)] || '#ffeeb9';
-// Card-frame colours: Spell green, Trap rose, Monster effect amber.
+// Card-frame colours: Spell green (type bit 2), Trap rose (4), Monster effect amber.
 export const activationColor = type => (Number(type) & 2 ? '#3fd6a0' : Number(type) & 4 ? '#ef6aa8' : '#ffb54d');
 
 // A fixed effect layer over `rect`, appended to document.body with class 'duel-fx ' + className.
 function overlay(rect, className, html = '') {
-  const el = document.createElement('div');
-  el.className = 'duel-fx ' + className;
-  el.setAttribute('aria-hidden', 'true');
-  Object.assign(el.style, {
+  const node = document.createElement('div');
+  node.className = 'duel-fx ' + className;
+  node.setAttribute('aria-hidden', 'true');
+  Object.assign(node.style, {
     left: rect.left + 'px',
     top: rect.top + 'px',
     width: rect.width + 'px',
     height: rect.height + 'px'
   });
-  if (html) el.innerHTML = html;
-  document.body.append(el);
-  return el;
+  if (html) node.innerHTML = html;
+  document.body.append(node);
+  return node;
 }
 // Animate a temporary node, then remove it.
-function transient(el, frames, options) {
-  const a = el.animate(frames, options);
-  a.finished.catch(() => {}).finally(() => el.remove());
-  return a;
+function transient(node, frames, options) {
+  const animation = node.animate(frames, options);
+  animation.finished.catch(() => {}).finally(() => node.remove());
+  return animation;
 }
 // Resolves once every animation has finished or been cancelled.
 const settled = animations =>
-  Promise.all(animations.filter(Boolean).map(a => a.finished.catch(() => {}))).then(() => {});
+  Promise.all(animations.filter(Boolean).map(animation => animation.finished.catch(() => {}))).then(() => {});
 // Style pixels for the fixed overlays: UI Scale zooms the page (ui-zoom.js).
-const visible = el => {
-  if (!el?.isConnected) return null;
-  const r = pageRect(el);
-  return r.width && r.height ? r : null;
+const visible = element => {
+  if (!element?.isConnected) return null;
+  const rect = pageRect(element);
+  return rect.width && rect.height ? rect : null;
 };
 // Hand rows are wide containers; their cards give the landing size.
-function cardBox(el) {
-  const r = pageRect(el),
-    cardEl = el.matches('.hand,.enemy-hand') ? el.querySelector('button,img,.card-back') : null,
-    card = cardEl && pageRect(cardEl);
-  const box = card?.width ? card : r,
-    height = Math.min(box.height, box.width / 0.685);
-  return height > 20 && height < 260 ? { width: height * 0.685, height } : { width: 44, height: 64 };
+function cardBox(anchor) {
+  const rect = pageRect(anchor),
+    cardEl = anchor.matches('.hand,.enemy-hand') ? anchor.querySelector('button,img,.card-back') : null,
+    cardRect = cardEl && pageRect(cardEl);
+  const box = cardRect?.width ? cardRect : rect,
+    height = Math.min(box.height, box.width / CARD_ASPECT);
+  return height > 20 && height < 260 ? { width: height * CARD_ASPECT, height } : { width: 44, height: 64 };
 }
-const point = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+const point = rect => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 
 // A card flight between two board anchors, on a shallow arc from the source card's size
 // to the target's. hold delays departure within the same duration (destroyed cards
@@ -88,25 +92,25 @@ export function cardFlight(
   to,
   { src, duration, hold = 0, turn = 0, endScale = 1, reduced = false, simple = false }
 ) {
-  const a = pageRect(from),
-    b = pageRect(to),
+  const fromRect = pageRect(from),
+    toRect = pageRect(to),
     start = cardBox(from),
     end = cardBox(to),
-    p = point(a),
-    q = point(b);
-  const el = document.createElement('img');
-  el.className = 'moving-card';
-  el.src = src;
-  el.alt = '';
-  Object.assign(el.style, {
-    left: p.x - start.width / 2 + 'px',
-    top: p.y - start.height / 2 + 'px',
+    fromPoint = point(fromRect),
+    toPoint = point(toRect);
+  const card = document.createElement('img');
+  card.className = 'moving-card';
+  card.src = src;
+  card.alt = '';
+  Object.assign(card.style, {
+    left: fromPoint.x - start.width / 2 + 'px',
+    top: fromPoint.y - start.height / 2 + 'px',
     width: start.width + 'px',
     height: start.height + 'px'
   });
-  document.body.append(el);
-  const dx = q.x - p.x,
-    dy = q.y - p.y,
+  document.body.append(card);
+  const dx = toPoint.x - fromPoint.x,
+    dy = toPoint.y - fromPoint.y,
     distance = Math.hypot(dx, dy),
     scale = (end.height / start.height) * endScale;
   const frames = [];
@@ -119,15 +123,15 @@ export function cardFlight(
     // Quadratic arc lifted toward the top of the screen; a slight tilt follows the travel.
     const lift = Math.min(38, distance * 0.16),
       tilt = Math.max(-7, Math.min(7, dx / 40));
-    for (let i = 0; i <= 6; i++) {
-      const t = i / 6,
-        x = dx * t,
-        y = dy * t - 4 * lift * t * (1 - t),
-        s = 1 + (scale - 1) * t + 0.08 * Math.sin(Math.PI * t);
+    for (let i = 0; i <= FLIGHT_STEPS; i++) {
+      const progress = i / FLIGHT_STEPS,
+        x = dx * progress,
+        y = dy * progress - 4 * lift * progress * (1 - progress),
+        size = 1 + (scale - 1) * progress + 0.08 * Math.sin(Math.PI * progress);
       frames.push({
-        transform: `translate(${x}px,${y}px) rotate(${turn + tilt * Math.sin(Math.PI * t)}deg) scale(${s})`,
+        transform: `translate(${x}px,${y}px) rotate(${turn + tilt * Math.sin(Math.PI * progress)}deg) scale(${size})`,
         opacity: 1,
-        offset: hold + (1 - hold) * t
+        offset: hold + (1 - hold) * progress
       });
     }
     frames.at(-1).opacity = 0.92;
@@ -137,22 +141,22 @@ export function cardFlight(
         { transform: `translate(0,0) rotate(${turn}deg) scale(.86)`, opacity: 0, offset: hold * 0.75 }
       );
   }
-  const animation = el.animate(frames, {
+  const animation = card.animate(frames, {
     duration,
     easing: reduced || simple ? 'linear' : 'cubic-bezier(.33,.72,.32,1)',
     fill: 'forwards'
   });
-  return { el, animation };
+  return { el: card, animation };
 }
 
 // A short settle where a card lands on a pile or zone.
 export function landingPulse(target, { reduced = false, color = '#fff1ae' } = {}) {
-  const r = visible(target);
-  if (!r || reduced) return null;
-  const el = overlay(r, 'land-ring');
-  el.style.setProperty('--fx-color', color);
+  const rect = visible(target);
+  if (!rect || reduced) return null;
+  const ring = overlay(rect, 'land-ring');
+  ring.style.setProperty('--fx-color', color);
   return transient(
-    el,
+    ring,
     [
       { opacity: 0.85, transform: 'scale(.9)' },
       { opacity: 0, transform: 'scale(1.14)' }
@@ -161,6 +165,7 @@ export function landingPulse(target, { reduced = false, color = '#fff1ae' } = {}
   );
 }
 
+// The outer edge of each shard as [x%, y%] points; each shard closes on the impact point.
 const SHARDS = [
   [
     [0, 0],
@@ -198,12 +203,12 @@ const hideImage = img =>
 // Destroyed: the card splits into shards that burst from an impact point and fade.
 // Returns {animations, hide}; hide is the zone image's fade (see hideImage).
 export function shatterCard(zone, { reduced = false, lite = false } = {}) {
-  const r = visible(zone),
+  const rect = visible(zone),
     img = zone?.querySelector(':scope>img');
-  if (!r) return { animations: [], hide: null };
+  if (!rect) return { animations: [], hide: null };
   const animations = [],
     src = img?.currentSrc || img?.src;
-  const flash = overlay(r, 'shatter-flash');
+  const flash = overlay(rect, 'shatter-flash');
   animations.push(
     transient(
       flash,
@@ -216,24 +221,24 @@ export function shatterCard(zone, { reduced = false, lite = false } = {}) {
     )
   );
   if (!src || boardStill(reduced)) return { animations, hide: null };
-  const box = overlay(r, 'shatter'),
+  const box = overlay(rect, 'shatter'),
     card = document.createElement('div');
   card.className = 'shatter-card' + (zone.classList.contains('defense') ? ' defense' : '');
   box.append(card);
   const impact = [48, 42];
-  for (const [i, points] of SHARDS.entries()) {
+  for (const [index, points] of SHARDS.entries()) {
     const shard = document.createElement('i'),
-      poly = [...points, impact];
-    shard.style.clipPath = `polygon(${poly.map(([x, y]) => x + '% ' + y + '%').join(',')})`;
+      polygon = [...points, impact];
+    shard.style.clipPath = `polygon(${polygon.map(([x, y]) => x + '% ' + y + '%').join(',')})`;
     shard.style.backgroundImage = `url("${src}")`;
     card.append(shard);
-    const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length - impact[0],
-      cy = poly.reduce((s, p) => s + p[1], 0) / poly.length - impact[1],
-      length = Math.hypot(cx, cy) || 1;
-    const push = r.width * (lite ? 0.45 : 0.62),
-      dx = (cx / length) * push,
-      dy = (cy / length) * push + r.height * 0.12,
-      spin = (i % 2 ? 1 : -1) * (14 + i * 5);
+    const offsetX = polygon.reduce((sum, corner) => sum + corner[0], 0) / polygon.length - impact[0],
+      offsetY = polygon.reduce((sum, corner) => sum + corner[1], 0) / polygon.length - impact[1],
+      length = Math.hypot(offsetX, offsetY) || 1;
+    const push = rect.width * (lite ? 0.45 : 0.62),
+      dx = (offsetX / length) * push,
+      dy = (offsetY / length) * push + rect.height * 0.12,
+      spin = (index % 2 ? 1 : -1) * (14 + index * 5);
     animations.push(
       shard.animate(
         [
@@ -251,20 +256,20 @@ export function shatterCard(zone, { reduced = false, lite = false } = {}) {
 
 // Tributed: the card lifts away in light, leaving a few rising motes.
 export function tributeRise(zone, { reduced = false, lite = false } = {}) {
-  const r = visible(zone),
+  const rect = visible(zone),
     img = zone?.querySelector(':scope>img');
-  if (!r) return { animations: [], hide: null };
+  if (!rect) return { animations: [], hide: null };
   const src = img?.currentSrc || img?.src,
-    el = overlay(r, 'tribute-rise', lite ? '' : '<i></i><i></i><i></i><i></i>');
+    layer = overlay(rect, 'tribute-rise', lite ? '' : '<i></i><i></i><i></i><i></i>');
   if (src) {
     const ghost = document.createElement('img');
     ghost.src = src;
     ghost.alt = '';
     if (zone.classList.contains('defense')) ghost.className = 'defense';
-    el.prepend(ghost);
+    layer.prepend(ghost);
   }
   const animation = transient(
-    el,
+    layer,
     reduced
       ? [{ opacity: 1 }, { opacity: 0 }]
       : [
@@ -283,11 +288,11 @@ export function summonImpact(
   zone,
   { method = 'normal', color = '#ffeeb9', reduced = false, lite = false, animateCard = true } = {}
 ) {
-  const r = visible(zone),
+  const rect = visible(zone),
     img = zone?.querySelector(':scope>img');
-  if (!r) return [];
+  if (!rect) return [];
   const animations = [];
-  const ring = overlay(r, 'summon-ring' + (method === 'set' ? ' set' : ''));
+  const ring = overlay(rect, 'summon-ring' + (method === 'set' ? ' set' : ''));
   ring.style.setProperty('--fx-color', color);
   animations.push(
     transient(
@@ -302,7 +307,7 @@ export function summonImpact(
     )
   );
   if (method === 'special' && !lite) {
-    const pillar = overlay(r, 'summon-pillar');
+    const pillar = overlay(rect, 'summon-pillar');
     pillar.style.setProperty('--fx-color', color);
     animations.push(
       transient(
@@ -319,7 +324,7 @@ export function summonImpact(
     );
   }
   if (method === 'normal' && !lite && !reduced) {
-    const dust = overlay(r, 'summon-dust', '<i></i><i></i><i></i><i></i><i></i><i></i>');
+    const dust = overlay(rect, 'summon-dust', '<i></i><i></i><i></i><i></i><i></i><i></i>');
     animations.push(
       transient(dust, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], {
         duration: 520,
@@ -380,13 +385,13 @@ export function flipCard(img, src, { reduced = false } = {}) {
 // Attack: the attacker winds up, lunges part-way to the target and recoils; the target
 // takes the hit at the lunge's peak. duration matches the attack cue's own highlight.
 export function attackStrike(source, target, { duration, reduced = false, lite = false }) {
-  const a = visible(source),
-    b = visible(target);
-  if (!a || !b || reduced) return [];
-  const p = point(a),
-    q = point(b),
-    dx = q.x - p.x,
-    dy = q.y - p.y,
+  const sourceRect = visible(source),
+    targetRect = visible(target);
+  if (!sourceRect || !targetRect || reduced) return [];
+  const sourcePoint = point(sourceRect),
+    targetPoint = point(targetRect),
+    dx = targetPoint.x - sourcePoint.x,
+    dy = targetPoint.y - sourcePoint.y,
     distance = Math.hypot(dx, dy) || 1,
     reach = Math.min(0.42, Math.max(0.18, 70 / distance));
   const img = source.querySelector(':scope>img') || source,
@@ -406,7 +411,7 @@ export function attackStrike(source, target, { duration, reduced = false, lite =
       )
     );
   const delay = duration * 0.54;
-  const burst = overlay(b, 'impact-burst', lite ? '' : '<i></i><i></i><i></i><i></i><i></i>');
+  const burst = overlay(targetRect, 'impact-burst', lite ? '' : '<i></i><i></i><i></i><i></i><i></i>');
   animations.push(
     transient(
       burst,
@@ -437,13 +442,13 @@ export function attackStrike(source, target, { duration, reduced = false, lite =
 // Whole-board shake for heavy hits.
 export function shake(el, { strength = 3, duration = 240 } = {}) {
   if (!el || !effectOn('shake')) return null;
-  const s = strength;
+  const size = strength;
   return el.animate(
     [
       { transform: 'translate3d(0,0,0)' },
-      { transform: `translate3d(${-s}px,${s / 3}px,0)` },
-      { transform: `translate3d(${s}px,${(-s * 2) / 3}px,0)` },
-      { transform: `translate3d(${(-s * 2) / 3}px,${s / 3}px,0)` },
+      { transform: `translate3d(${-size}px,${size / 3}px,0)` },
+      { transform: `translate3d(${size}px,${(-size * 2) / 3}px,0)` },
+      { transform: `translate3d(${(-size * 2) / 3}px,${size / 3}px,0)` },
       { transform: 'translate3d(0,0,0)' }
     ],
     { duration, easing: 'ease-out' }
@@ -453,9 +458,9 @@ export function shake(el, { strength = 3, duration = 240 } = {}) {
 // LP change: a flash over the life bar and a glow at that player's edge of the field.
 export function lifeImpact(life, field, { player, heal = false, heavy = false, reduced = false, lite = false }) {
   const animations = [],
-    r = visible(life);
-  if (r) {
-    const flash = overlay(r, 'life-flash' + (heal ? ' heal' : ''));
+    lifeRect = visible(life);
+  if (lifeRect) {
+    const flash = overlay(lifeRect, 'life-flash' + (heal ? ' heal' : ''));
     animations.push(
       transient(
         flash,
@@ -470,9 +475,9 @@ export function lifeImpact(life, field, { player, heal = false, heavy = false, r
       )
     );
   }
-  const f = visible(field);
-  if (f && !lite) {
-    const edge = overlay(f, 'life-edge ' + (player === 1 ? 'enemy' : 'own') + (heal ? ' heal' : ''));
+  const fieldRect = visible(field);
+  if (fieldRect && !lite) {
+    const edge = overlay(fieldRect, 'life-edge ' + (player === 1 ? 'enemy' : 'own') + (heal ? ' heal' : ''));
     animations.push(
       transient(edge, [{ opacity: 0 }, { opacity: heavy ? 1 : 0.75, offset: 0.22 }, { opacity: 0 }], {
         duration: heavy ? 620 : 460,
@@ -500,9 +505,9 @@ const popBadge = (badge, reduced) =>
 // revealChainLinks. Returns the animations.
 export function showChainLink(anchor, link, { color, quiet = false, reduced = false, lite = false }) {
   const animations = [],
-    r = visible(anchor);
-  if (!r) return animations;
-  anchor.querySelectorAll(`:scope>.chain-link-badge[data-link="${link}"]`).forEach(el => el.remove());
+    rect = visible(anchor);
+  if (!rect) return animations;
+  anchor.querySelectorAll(`:scope>.chain-link-badge[data-link="${link}"]`).forEach(old => old.remove());
   const badge = document.createElement('span');
   badge.className = 'chain-link-badge' + (quiet ? ' quiet' : '');
   badge.dataset.link = String(link);
@@ -510,7 +515,7 @@ export function showChainLink(anchor, link, { color, quiet = false, reduced = fa
   badge.style.setProperty('--fx-color', color);
   anchor.append(badge);
   if (!quiet) animations.push(popBadge(badge, reduced));
-  const flare = overlay(r, 'activation-flare', lite ? '' : '<i></i>');
+  const flare = overlay(rect, 'activation-flare', lite ? '' : '<i></i>');
   flare.style.setProperty('--fx-color', color);
   animations.push(
     transient(
@@ -559,16 +564,16 @@ export function resolveChainLink(root, link, { negated = false, reduced = false 
 }
 // Removes the badges that are not playing their resolve animation.
 export function clearChainLinks(root) {
-  root.querySelectorAll('.chain-link-badge:not(.resolving):not(.negated)').forEach(el => el.remove());
+  root.querySelectorAll('.chain-link-badge:not(.resolving):not(.negated)').forEach(badge => badge.remove());
 }
 
 // A red cross struck through a negated card.
 export function negationSlash(anchor, { reduced = false } = {}) {
-  const r = visible(anchor);
-  if (!r) return null;
-  const el = overlay(r, 'negation-slash', '<i></i><i></i>');
+  const rect = visible(anchor);
+  if (!rect) return null;
+  const cross = overlay(rect, 'negation-slash', '<i></i><i></i>');
   return transient(
-    el,
+    cross,
     reduced
       ? [{ opacity: 1 }, { opacity: 0 }]
       : [
@@ -583,11 +588,11 @@ export function negationSlash(anchor, { reduced = false } = {}) {
 
 // Target selection: brackets close in on the chosen card.
 export function targetLock(anchor, { reduced = false } = {}) {
-  const r = visible(anchor);
-  if (!r) return null;
-  const el = overlay(r, 'target-lock', '<i></i><i></i><i></i><i></i>');
+  const rect = visible(anchor);
+  if (!rect) return null;
+  const brackets = overlay(rect, 'target-lock', '<i></i><i></i><i></i><i></i>');
   return transient(
-    el,
+    brackets,
     reduced
       ? [{ opacity: 1 }, { opacity: 0 }]
       : [
@@ -602,19 +607,19 @@ export function targetLock(anchor, { reduced = false } = {}) {
 
 // Equip and similar links: a brief beam between two cards.
 export function linkBeam(from, to, { color = '#ffe08a', reduced = false } = {}) {
-  const a = visible(from),
-    b = visible(to);
-  if (!a || !b) return null;
-  const p = point(a),
-    q = point(b),
-    dx = q.x - p.x,
-    dy = q.y - p.y;
+  const fromRect = visible(from),
+    toRect = visible(to);
+  if (!fromRect || !toRect) return null;
+  const fromPoint = point(fromRect),
+    toPoint = point(toRect),
+    dx = toPoint.x - fromPoint.x,
+    dy = toPoint.y - fromPoint.y;
   // rotate and scale are separate properties, so the beam grows along its own axis.
-  const el = overlay({ left: p.x, top: p.y - 2, width: Math.hypot(dx, dy), height: 4 }, 'link-beam');
-  el.style.rotate = Math.atan2(dy, dx) + 'rad';
-  el.style.setProperty('--fx-color', color);
+  const beam = overlay({ left: fromPoint.x, top: fromPoint.y - 2, width: Math.hypot(dx, dy), height: 4 }, 'link-beam');
+  beam.style.rotate = Math.atan2(dy, dx) + 'rad';
+  beam.style.setProperty('--fx-color', color);
   return transient(
-    el,
+    beam,
     reduced
       ? [{ opacity: 1 }, { opacity: 0 }]
       : [
@@ -643,11 +648,11 @@ export function shufflePile(pile, { reduced = false } = {}) {
 
 // Phase changes light up their button on the phase strip.
 export function phaseGlint(button, { reduced = false } = {}) {
-  const r = visible(button);
-  if (!r) return null;
-  const el = overlay(r, 'phase-glint');
+  const rect = visible(button);
+  if (!rect) return null;
+  const glint = overlay(rect, 'phase-glint');
   return transient(
-    el,
+    glint,
     reduced
       ? [{ opacity: 1 }, { opacity: 0 }]
       : [
@@ -664,16 +669,16 @@ export function phaseGlint(button, { reduced = false } = {}) {
 // (a turn banner is not replaced by the phases that follow it); then it is skipped.
 const banners = new WeakMap();
 // Shows banner `el` on `field` for visibleMs; returns null, showing nothing, while a higher-priority banner is up.
-export function showBanner(field, el, { visibleMs = 900, priority = 1, reduced = false } = {}) {
+export function showBanner(field, banner, { visibleMs = 900, priority = 1, reduced = false } = {}) {
   const current = banners.get(field);
   if (current && current.priority > priority) return null;
   current?.retire();
-  el.classList.add('managed-cue');
-  field.append(el);
+  banner.classList.add('managed-cue');
+  field.append(banner);
   const duration = wallMs(visibleMs),
     enter = Math.min(0.22, 160 / visibleMs),
     exit = 1 - Math.min(0.25, 200 / visibleMs);
-  const animation = el.animate(
+  const animation = banner.animate(
     boardStill(reduced)
       ? [{ opacity: 0 }, { opacity: 1, offset: enter }, { opacity: 1, offset: exit }, { opacity: 0 }]
       : [
@@ -684,7 +689,7 @@ export function showBanner(field, el, { visibleMs = 900, priority = 1, reduced =
         ],
     { duration, easing: 'ease-out', fill: 'forwards' }
   );
-  const sweep = el.querySelector('.cue-sweep');
+  const sweep = banner.querySelector('.cue-sweep');
   if (sweep && !boardStill(reduced))
     sweep.animate(
       [
@@ -698,14 +703,15 @@ export function showBanner(field, el, { visibleMs = 900, priority = 1, reduced =
     priority,
     retire() {
       if (banners.get(field) === entry) banners.delete(field);
-      const opacity = Number(getComputedStyle(el).opacity);
+      const opacity = Number(getComputedStyle(banner).opacity);
       animation.cancel();
-      el.animate([{ opacity: Number.isFinite(opacity) ? opacity : 1 }, { opacity: 0 }], {
-        duration: 90,
-        fill: 'forwards'
-      })
+      banner
+        .animate([{ opacity: Number.isFinite(opacity) ? opacity : 1 }, { opacity: 0 }], {
+          duration: 90,
+          fill: 'forwards'
+        })
         .finished.catch(() => {})
-        .finally(() => el.remove());
+        .finally(() => banner.remove());
     }
   };
   banners.set(field, entry);
@@ -713,7 +719,7 @@ export function showBanner(field, el, { visibleMs = 900, priority = 1, reduced =
     .catch(() => {})
     .finally(() => {
       if (banners.get(field) === entry) banners.delete(field);
-      if (animation.playState === 'finished') el.remove();
+      if (animation.playState === 'finished') banner.remove();
     });
   return animation;
 }

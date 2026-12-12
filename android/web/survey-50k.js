@@ -23,22 +23,24 @@ const SEEN = 'ygo-survey-50k-seen',
   DRAFT = 'ygo-survey-50k-draft',
   OUTBOX = 'ygo-survey-50k-outbox',
   DONE = 'ygo-survey-50k-done';
-const esc = s =>
-  String(s ?? '').replace(
+// A popup that lost its turn to another window tries again this long after that window closes (notices wait ~300 ms).
+const RETRY_AFTER_CLOSE_MS = 450;
+const esc = value =>
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // JSON read and write on localStorage; a blocked or broken entry reads as null, and writing null removes the key.
-const read = k => {
+const read = key => {
   try {
-    return JSON.parse(localStorage.getItem(k) || 'null');
+    return JSON.parse(localStorage.getItem(key) || 'null');
   } catch {
     return null;
   }
 };
-const write = (k, v) => {
+const write = (key, value) => {
   try {
-    v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v));
+    value == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value));
   } catch {}
 };
 // Local QA (tools/serve_qa.py) points this at its own CSV recorder. Releases send to the stats Worker.
@@ -75,10 +77,10 @@ let dialogFn = null,
   sending = false;
 // mobile.js calls this on every main menu; only the first call binds anything.
 // `unmodded()` (mod-loader.js resultsAllowed) is false while mods that change the game are on.
-export function initSurvey50k(dialog, content, { unmodded: check } = {}) {
+export function initSurvey50k(dialog, content, { unmodded: unmoddedCheck } = {}) {
   dialogFn = dialog;
   contentRef = content;
-  if (check) unmoddedFn = check;
+  if (unmoddedCheck) unmoddedFn = unmoddedCheck;
   if (!bound) {
     bound = true;
     modal = document.querySelector('#modal');
@@ -112,8 +114,7 @@ export const surveyOpen50k = () => !closed() && !surveyDone() && !!contentRef &&
 export function syncSurveyBell50k() {
   document.querySelector?.('.title .patch-notes-button')?.classList.toggle('has-survey', surveyOpen50k());
 }
-// The card at the top of the bell window, until the survey is sent.
-// HTML of the survey card at the top of the bell window, or "" when the survey is not offered.
+// HTML of the survey card at the top of the bell window until the survey is sent, or "" when it is not offered.
 export function surveyBanner50k() {
   if (!surveyOpen50k()) return '';
   const started = read(DRAFT)?.step > 1;
@@ -125,8 +126,7 @@ export function surveyBanner50k() {
 // them) takes its place, it comes back when that window closes, or at the next start.
 // retryCanShow: the last canShow() check mobile.js gave, kept so onClose can try again when another window closes.
 let retryCanShow = null;
-// Patch notes are showing: the survey opens after they (and anything queued behind them) are closed.
-// Patch notes are showing: remember canShow so the survey opens after they close.
+// Patch notes are showing: remember canShow so the survey opens after they (and anything queued behind them) close.
 export function queueSurvey50k(canShow) {
   retryCanShow = canShow;
 }
@@ -147,7 +147,7 @@ function onClose() {
   if (retryCanShow && !read(SEEN) && !surveyDone())
     setTimeout(() => {
       if (retryCanShow && !modal.open) maybeShowSurvey50k(retryCanShow);
-    }, 450);
+    }, RETRY_AFTER_CLOSE_MS);
 }
 
 // The questions. Each grid is built from the shipped content, so new characters and relics join on their own.
@@ -159,26 +159,32 @@ let asked = null;
 function questions() {
   const lang = currentLanguage();
   if (asked?.content === contentRef && asked.lang === lang) return asked.list;
-  const c = contentRef,
-    ch = c.characters,
-    fused = new Set(c.fusedRelics || []),
-    retired = new Set(c.retiredArtifacts || []);
+  const content = contentRef,
+    characters = content.characters,
+    fused = new Set(content.fusedRelics || []),
+    retired = new Set(content.retiredArtifacts || []);
   // Drops empty entries and repeated names (the first one stays).
   const uniq = list => {
     const seen = new Set();
-    return list.filter(x => x && !seen.has(x.name) && seen.add(x.name));
+    return list.filter(item => item && !seen.has(item.name) && seen.add(item.name));
   };
   // A character's tile: index as key, name and sprite.
-  const person = i => ch[i] && { key: String(i), name: ch[i].name, src: `assets/${ch[i].sprite}`, face: true };
-  const playable = uniq(c.playable.map(person));
+  const person = index =>
+    characters[index] && {
+      key: String(index),
+      name: characters[index].name,
+      src: `assets/${characters[index].sprite}`,
+      face: true
+    };
+  const playable = uniq(content.playable.map(person));
   // Opponents: every character with its own CPU deck, boss decks or a tier, minus the Fallen Collectors (player decks).
-  const uc = new Set(c.ultimateCollectors || []);
+  const collectors = new Set(content.ultimateCollectors || []);
   const ids = [
     ...new Set(
       [
-        ...Object.keys(c.cpuDecks || {}),
-        ...Object.keys(c.bossDeckNames || {}),
-        ...ch.map((x, i) => ('tier' in x ? String(i) : null))
+        ...Object.keys(content.cpuDecks || {}),
+        ...Object.keys(content.bossDeckNames || {}),
+        ...characters.map((character, index) => ('tier' in character ? String(index) : null))
       ]
         .filter(Boolean)
         .map(Number)
@@ -186,27 +192,31 @@ function questions() {
   ];
   const opponents = uniq(
     ids
-      .filter(i => !uc.has(i) && !ch[i]?.copycat)
+      .filter(index => !collectors.has(index) && !characters[index]?.copycat)
       .sort((a, b) => a - b)
       .map(person)
   );
   // A relic's tile: key, name and picture.
-  const relic = k => ({ key: k, name: c.artifacts[k][0], src: relicImage(c.artifactInfo[k]?.art) });
-  const keys = Object.keys(c.artifacts).filter(k => !retired.has(k) && c.artifactInfo[k]);
+  const relic = key => ({
+    key,
+    name: content.artifacts[key][0],
+    src: relicImage(content.artifactInfo[key]?.art)
+  });
+  const keys = Object.keys(content.artifacts).filter(key => !retired.has(key) && content.artifactInfo[key]);
   // Relics sort by the name the player reads (i18n translates the tiles' text on screen).
   const shown = new Map(),
-    label = x => shown.get(x) ?? shown.set(x, String(translate(x) || x)).get(x),
+    label = name => shown.get(name) ?? shown.set(name, String(translate(name) || name)).get(name),
     byName = (a, b) => label(a.name).localeCompare(label(b.name), lang);
   const normal = keys
-    .filter(k => !k.startsWith('cursed_') && !fused.has(k))
+    .filter(key => !key.startsWith('cursed_') && !fused.has(key))
     .map(relic)
     .sort(byName);
   const shadow = keys
-    .filter(k => k.startsWith('cursed_'))
+    .filter(key => key.startsWith('cursed_'))
     .map(relic)
     .sort(byName);
   const fusedList = keys
-    .filter(k => fused.has(k))
+    .filter(key => fused.has(key))
     .map(relic)
     .sort(byName);
   const modes = [
@@ -225,7 +235,7 @@ function questions() {
     { id: 'least_opponent', q: 'Who is your least favourite opponent?', items: opponents, search: true },
     { id: 'fav_online_mode', q: 'What is your favourite online game mode?', items: modes, wide: true }
   ];
-  asked = { content: c, lang, list };
+  asked = { content, lang, list };
   return list;
 }
 // Steps: 0 intro, 1 country, 2..9 the eight grids, 10 the wish box, 11 thanks.
@@ -233,8 +243,8 @@ function questions() {
 const LAST_GRID = 9,
   WISH = 10,
   THANKS = 11;
-// Step 0 is the intro; the bell's button resumes an unfinished survey where it stopped.
-// Opens at `step`. Step 0 starts fresh; any other step resumes the saved draft if there is one.
+// Opens at `step`. Step 0 (the intro) starts fresh; any other step resumes the saved draft if there is one, so the
+// bell's button continues an unfinished survey where it stopped.
 function open(step) {
   if (step) write(SEEN, 1);
   const saved = read(DRAFT);
@@ -249,34 +259,34 @@ function save() {
 function footer({ back = true, skip = true, next = 'Next', nextOn = true } = {}) {
   return `<div class="survey-actions">${back ? '<button data-survey="back">Back</button>' : '<span></span>'}<span class="survey-spacer"></span>${skip ? '<button data-survey="skip">Skip</button>' : ''}<button class="primary" data-survey="next" ${nextOn ? '' : 'disabled'}>${next}</button></div>`;
 }
-const counter = n => `<p class="survey-count">Question ${n} of 9</p>`;
+const counter = number => `<p class="survey-count">Question ${number} of 9</p>`;
 // The first question asks "Where are you from?", not "Which country": the list has regions such as Hong Kong and
 // Taiwan, and the wording should take no stance on any of them (Discord, 2026-11-25; user). Answers are unchanged.
 // Draws the current step into the shared window.
 function render() {
-  const s = state.step;
+  const step = state.step;
   let title = '50K player survey',
     body = '';
-  if (s === 0) {
+  if (step === 0) {
     title = '50K players!';
     body = `<div class="survey survey-50k survey-intro"><p>To celebrate 50K total players, I'm running a new player survey to find out what your favourite and least favourite characters, opponents and relics are now, and what I can still implement to make the game better.</p><div class="survey-actions"><span class="survey-spacer"></span><button data-do="close">No thank you</button><button class="primary" data-survey="begin">Take survey now</button></div></div>`;
-  } else if (s === 1) {
+  } else if (step === 1) {
     const lang = currentLanguage(),
       names = regionNames(lang),
       list = COUNTRIES.map(code => ({ code, name: names?.of(code) || code })).sort((a, b) =>
         a.name.localeCompare(b.name, lang)
       );
-    body = `<div class="survey survey-50k"><p class="survey-count">Before we start</p><h3>Where are you from?</h3><p class="muted">Optional. You can skip this, like every question.</p><select class="survey-country" data-no-i18n aria-label="Where are you from?"><option value="">—</option>${list.map(x => `<option value="${x.code}" ${x.code === state.country ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${footer({ back: false, nextOn: !!state.country })}</div>`;
-  } else if (s <= LAST_GRID) {
-    const q = questions()[s - 2],
-      picked = state.answers[q.id]?.key;
-    body = `<div class="survey survey-50k">${counter(s - 1)}<h3>${esc(q.q)}</h3>${q.search ? '<input class="survey-search" type="search" placeholder="Search" aria-label="Search">' : ''}<div class="survey-grid ${q.wide ? 'wide' : ''}">${q.items.map(x => `<button class="survey-tile ${x.face ? 'face' : ''} ${x.key === picked ? 'picked' : ''}" data-survey="pick" data-key="${esc(x.key)}" aria-pressed="${x.key === picked}"><img loading="lazy" decoding="async" src="${esc(x.src)}" alt=""><span>${esc(x.name)}</span></button>`).join('')}</div>${footer({ nextOn: !!picked })}</div>`;
-  } else if (s === WISH) {
+    body = `<div class="survey survey-50k"><p class="survey-count">Before we start</p><h3>Where are you from?</h3><p class="muted">Optional. You can skip this, like every question.</p><select class="survey-country" data-no-i18n aria-label="Where are you from?"><option value="">—</option>${list.map(country => `<option value="${country.code}" ${country.code === state.country ? 'selected' : ''}>${esc(country.name)}</option>`).join('')}</select>${footer({ back: false, nextOn: !!state.country })}</div>`;
+  } else if (step <= LAST_GRID) {
+    const question = questions()[step - 2],
+      picked = state.answers[question.id]?.key;
+    body = `<div class="survey survey-50k">${counter(step - 1)}<h3>${esc(question.q)}</h3>${question.search ? '<input class="survey-search" type="search" placeholder="Search" aria-label="Search">' : ''}<div class="survey-grid ${question.wide ? 'wide' : ''}">${question.items.map(item => `<button class="survey-tile ${item.face ? 'face' : ''} ${item.key === picked ? 'picked' : ''}" data-survey="pick" data-key="${esc(item.key)}" aria-pressed="${item.key === picked}"><img loading="lazy" decoding="async" src="${esc(item.src)}" alt=""><span>${esc(item.name)}</span></button>`).join('')}</div>${footer({ nextOn: !!picked })}</div>`;
+  } else if (step === WISH) {
     body = `<div class="survey survey-50k">${counter(9)}<h3>What would you like to see added to the game?</h3><p class="muted">GX and later cards will come in a sequel, which I&#39;ll make once this game reaches version 1.0. The sequel will keep all the cards from this game and add lots of new characters, game modes and more.</p><textarea class="survey-wish" maxlength="1000" rows="6" placeholder="Your ideas"></textarea>${footer({ next: 'Send', nextOn: true })}</div>`;
   } else {
     body = `<div class="survey survey-50k survey-thanks"><h3>Thank you for taking the survey!</h3><p>I'll share what everyone picked once the survey closes.</p><div class="survey-actions"><span class="survey-spacer"></span><button class="primary" data-do="close">Close</button></div></div>`;
   }
-  dialogFn(title, body, s !== THANKS);
+  dialogFn(title, body, step !== THANKS);
   modal?.classList.add('survey-modal');
   // Set as a value, not markup, so the translator never rewrites what the player wrote.
   const wish = modal?.querySelector('.survey-wish');
@@ -291,88 +301,92 @@ function go(step) {
 }
 // Keeps the country, the search filter and the wish text in step with the fields.
 function onInput(e) {
-  const t = e.target;
-  if (t.matches?.('.survey-country')) {
-    state.country = t.value;
-    modal.querySelector('[data-survey="next"]').disabled = !t.value;
+  const target = e.target;
+  if (target.matches?.('.survey-country')) {
+    state.country = target.value;
+    modal.querySelector('[data-survey="next"]').disabled = !target.value;
     save();
-  } else if (t.matches?.('.survey-search')) {
-    const q = foldSearch(t.value.trim());
-    for (const b of modal.querySelectorAll('.survey-tile')) b.hidden = !!q && !foldSearch(b.textContent).includes(q);
+  } else if (target.matches?.('.survey-search')) {
+    const query = foldSearch(target.value.trim());
+    for (const tile of modal.querySelectorAll('.survey-tile'))
+      tile.hidden = !!query && !foldSearch(tile.textContent).includes(query);
   }
   // Kept in the draft as it is typed (itch Dec 10, Xer7: the window closed while typing), so Continue survey restores it.
-  else if (t.matches?.('.survey-wish')) {
-    state.wish = t.value.slice(0, 1000);
+  // 1000 characters at most, the box's maxlength.
+  else if (target.matches?.('.survey-wish')) {
+    state.wish = target.value.slice(0, 1000);
     save();
   }
 }
 // One delegated handler for every data-survey button and grid tile (data-survey="pick" with data-key).
 function onClick(e) {
-  const el = e.target.closest?.('[data-survey]');
-  if (!el || !modal.contains(el)) return;
-  const a = el.dataset.survey;
+  const button = e.target.closest?.('[data-survey]');
+  if (!button || !modal.contains(button)) return;
+  const action = button.dataset.survey;
   // The banner's "Take survey now" / "Continue survey" button.
-  if (a === 'start50k') {
+  if (action === 'start50k') {
     open(1);
     return;
   }
   if (!modal.querySelector('.survey-50k')) return;
   // The intro's "Take survey now": a fresh survey from question 1.
-  if (a === 'begin') {
+  if (action === 'begin') {
     write(SEEN, 1);
     state = { step: 1, answers: {}, country: '' };
     go(1);
     return;
   }
   if (!state) return;
-  const s = state.step;
+  const step = state.step;
   // A grid tile: it becomes the answer (one per question) and Next is enabled.
-  if (a === 'pick') {
-    const q = questions()[s - 2],
-      item = q?.items.find(x => x.key === el.dataset.key);
+  if (action === 'pick') {
+    const question = questions()[step - 2],
+      item = question?.items.find(entry => entry.key === button.dataset.key);
     if (!item) return;
     const old = modal.querySelector('.survey-tile.picked');
-    if (old && old !== el) {
+    if (old && old !== button) {
       old.classList.remove('picked');
       old.setAttribute('aria-pressed', 'false');
     }
-    el.classList.add('picked');
-    el.setAttribute('aria-pressed', 'true');
-    state.answers[q.id] = { key: item.key, name: item.name };
+    button.classList.add('picked');
+    button.setAttribute('aria-pressed', 'true');
+    state.answers[question.id] = { key: item.key, name: item.name };
     modal.querySelector('[data-survey="next"]').disabled = false;
     save();
     return;
   }
-  if (a === 'back') {
-    go(Math.max(1, s - 1));
+  if (action === 'back') {
+    go(Math.max(1, step - 1));
     return;
   }
   // Skip clears this step's answer; on the last step it sends the survey.
-  if (a === 'skip') {
-    if (s === 1) state.country = '';
-    else if (s <= LAST_GRID) delete state.answers[questions()[s - 2].id];
-    else if (s === WISH) state.wish = '';
-    if (s === WISH) {
+  if (action === 'skip') {
+    if (step === 1) state.country = '';
+    else if (step <= LAST_GRID) delete state.answers[questions()[step - 2].id];
+    else if (step === WISH) state.wish = '';
+    if (step === WISH) {
       submit();
       return;
     }
-    go(s + 1);
+    go(step + 1);
     return;
   }
   // Next: the last step (the wish box) sends the survey.
-  if (a === 'next') {
-    if (s === WISH) {
+  if (action === 'next') {
+    if (step === WISH) {
       state.wish = (modal.querySelector('.survey-wish')?.value || '').slice(0, 1000);
       submit();
       return;
     }
-    go(s + 1);
+    go(step + 1);
   }
 }
-// One row per player. The draft is replaced by the outbox, which waits until the server confirms it.
-// Builds the answer row (names in English, "" for skipped questions), moves it to the outbox and starts sending.
+// One row per player: the answers (names in English, "" for skipped questions) replace the draft in the outbox, which
+// waits until the server confirms it.
 function submit() {
-  const answers = Object.fromEntries(questions().map(q => [q.id, state.answers[q.id]?.name || '']));
+  const answers = Object.fromEntries(
+    questions().map(question => [question.id, state.answers[question.id]?.name || ''])
+  );
   const row = {
     survey: SURVEY_ID,
     id: crypto.randomUUID?.() || String(Date.now()) + Math.random().toString(16).slice(2),
@@ -396,12 +410,12 @@ async function flush() {
   if (!row || sending) return;
   sending = true;
   try {
-    const r = await fetch(endpoint(), {
+    const response = await fetch(endpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(row)
     });
-    if (r.ok || [400, 409, 410].includes(r.status)) write(OUTBOX, null);
+    if (response.ok || [400, 409, 410].includes(response.status)) write(OUTBOX, null);
   } catch {
   } finally {
     sending = false;

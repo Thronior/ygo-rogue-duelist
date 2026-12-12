@@ -14,25 +14,44 @@ import { wheelMarkup } from './time-wizard-wheel.js';
 // Timing and phase numbers are the engine's: OcgHintTiming bit flags, and OcgPhase values (1 Draw, 2 Standby, 4 Main 1,
 // 8 Battle Start, 512 End Phase).
 const ANY_SUMMON = Timing.SUMMON | Timing.SPSUMMON | Timing.FLIPSUMMON;
+const PHASE_DRAW = 1;
+const PHASE_STANDBY = 2;
+const PHASE_MAIN1 = 4;
+const PHASE_BATTLE_START = 8;
+const PHASE_END = 512;
+// Phase bits 0x08-0x80: the Battle Phase's steps, from its start to its end.
+const BATTLE_PHASE_STEPS = 0xf8;
+// Card type bits (TYPE_MONSTER, TYPE_SPELL, TYPE_TRAP, TYPE_QUICKPLAY, TYPE_CONTINUOUS).
+const TYPE_MONSTER = 1;
+const TYPE_SPELL = 2;
+const TYPE_TRAP = 4;
+const TYPE_QUICKPLAY = 0x10000;
+const TYPE_CONTINUOUS = 0x20000;
+// spe_count of a window where the core offers optional trigger effects.
+const OPTIONAL_TRIGGERS = 0x7f;
+// position & POS_FACEUP is 0 for a face-down card: POS_FACEUP_ATTACK (1) | POS_FACEUP_DEFENSE (4).
+const POS_FACEUP = 5;
+// LOCATION_SZONE.
+const SZONE = 0x08;
 // Moment name (as written in a mod card's chain_ask list) -> test (timing bits, current chain, phase, is it my turn).
 export const CHAIN_MOMENTS = {
   any: () => true,
-  summon: t => !!(t & ANY_SUMMON),
-  attack: t => !!(t & Timing.ATTACK),
-  damage_step: t => !!(t & (Timing.DAMAGE_STEP | Timing.DAMAGE_CAL)),
-  chain: (t, chain) => chain.length > 0,
-  battle_start: (t, chain, phase) => !!(t & Timing.BATTLE_START) || phase === 8,
-  before_battle: (t, chain, phase, mine) => !mine && phase === 4 && !!(t & Timing.MAIN_END),
-  draw_phase: (t, chain, phase) => !!(t & Timing.DRAW_PHASE) || phase === 1,
-  standby: (t, chain, phase) => !!(t & Timing.STANDBY_PHASE) || phase === 2,
-  end_phase: (t, chain, phase) => !!(t & Timing.END_PHASE) || phase === 512,
-  set: t => !!(t & (Timing.MSET | Timing.SSET)),
-  destroyed: t => !!(t & Timing.DESTROY),
-  to_grave: t => !!(t & Timing.TOGRAVE),
-  damage: t => !!(t & Timing.DAMAGE),
-  recover: t => !!(t & Timing.RECOVER),
-  draw: t => !!(t & Timing.DRAW),
-  position: t => !!(t & Timing.POS_CHANGE)
+  summon: timing => !!(timing & ANY_SUMMON),
+  attack: timing => !!(timing & Timing.ATTACK),
+  damage_step: timing => !!(timing & (Timing.DAMAGE_STEP | Timing.DAMAGE_CAL)),
+  chain: (timing, chain) => chain.length > 0,
+  battle_start: (timing, chain, phase) => !!(timing & Timing.BATTLE_START) || phase === PHASE_BATTLE_START,
+  before_battle: (timing, chain, phase, mine) => !mine && phase === PHASE_MAIN1 && !!(timing & Timing.MAIN_END),
+  draw_phase: (timing, chain, phase) => !!(timing & Timing.DRAW_PHASE) || phase === PHASE_DRAW,
+  standby: (timing, chain, phase) => !!(timing & Timing.STANDBY_PHASE) || phase === PHASE_STANDBY,
+  end_phase: (timing, chain, phase) => !!(timing & Timing.END_PHASE) || phase === PHASE_END,
+  set: timing => !!(timing & (Timing.MSET | Timing.SSET)),
+  destroyed: timing => !!(timing & Timing.DESTROY),
+  to_grave: timing => !!(timing & Timing.TOGRAVE),
+  damage: timing => !!(timing & Timing.DAMAGE),
+  recover: timing => !!(timing & Timing.RECOVER),
+  draw: timing => !!(timing & Timing.DRAW),
+  position: timing => !!(timing & Timing.POS_CHANGE)
 };
 // A card a mod adds with no moments of its own (content.json "mod_card", mod-merge.js) asks whenever it can be activated
 // when a monster is Summoned, when an attack is declared and when an effect is activated (user, Dec 11: "a trap with no
@@ -42,57 +61,57 @@ export const MOD_CARD_MOMENTS = ['summon', 'attack', 'chain'];
 // The window while a monster is being Summoned comes with no timing bits; a card that negates Summons is legal only there.
 const NEGATES_SUMMON = /negate the (?:normal |special |flip |tribute )?summon/i;
 // The card's own chain_ask moments, the default moments of a mod card, or null (the game's rules decide).
-const ownMoments = c =>
-  Array.isArray(c?.chain_ask) && c.chain_ask.length ? c.chain_ask : c?.mod_card ? MOD_CARD_MOMENTS : null;
+const ownMoments = card =>
+  Array.isArray(card?.chain_ask) && card.chain_ask.length ? card.chain_ask : card?.mod_card ? MOD_CARD_MOMENTS : null;
 // A mod card without moments that answers one event (Hero Signal, "When a monster you control is destroyed by battle"):
 // the core lists it only right after that event, so it asks whenever it is listed (Discord, QueenHazel 2026-12-11: Hero
 // Signal from a mod never asked on Chain sometimes). Read from its script (an activation on an EVENT_ other than
 // EVENT_FREE_CHAIN) or from its text. Block cards' scripts hold no SetCode, so their text decides.
 const EVENT_TEXT =
   /(?:when|if)\b[^.;:]{0,180}?(?:destroyed|sent to the (?:gy|graveyard)|leaves the field|banished|takes? (?:battle |effect )?damage|inflicts? (?:battle )?damage|draws?\b|gains? (?:life points|lp)|returned to the hand)/i;
-const answersEvent = (c, script) =>
-  /SetCode\(\s*EVENT_(?!FREE_CHAIN)/.test(script || '') || EVENT_TEXT.test(c?.desc || '');
+const answersEvent = (card, script) =>
+  /SetCode\(\s*EVENT_(?!FREE_CHAIN)/.test(script || '') || EVENT_TEXT.test(card?.desc || '');
 // true or false when every choice has its own moments (or one of them matches), null to use the game's rules; with
 // cards of both kinds, the game's rules decide for the others.
-// `m` is the SELECT_CHAIN message. For choices that name chain_ask moments: true if one fits now; false if all such
+// `prompt` is the SELECT_CHAIN message. For choices that name chain_ask moments: true if one fits now; false if all such
 // cards were checked and none fit; null if no choice names moments. Other choices fall back to the normal rules.
-function ownChainMoments(m, activeChain, context) {
+function ownChainMoments(prompt, activeChain, context) {
   let own = 0;
   const rest = [];
-  const timing = Number(m.hint_timing || 0) | Number(m.hint_timing_other || 0),
+  const timing = Number(prompt.hint_timing || 0) | Number(prompt.hint_timing_other || 0),
     phase = Number(context.phase || 0);
-  const mine = context.turnPlayer === undefined ? null : context.turnPlayer === m.player;
-  for (const choice of m.selects) {
-    const c = context.card?.(choice.code),
-      moments = ownMoments(c);
+  const mine = context.turnPlayer === undefined ? null : context.turnPlayer === prompt.player;
+  for (const choice of prompt.selects) {
+    const card = context.card?.(choice.code),
+      moments = ownMoments(card);
     if (!moments) {
       rest.push(choice);
       continue;
     }
     own++;
-    if (moments === MOD_CARD_MOMENTS && NEGATES_SUMMON.test(c.desc || '')) return true;
-    const turn = c.chain_ask_turn;
+    if (moments === MOD_CARD_MOMENTS && NEGATES_SUMMON.test(card.desc || '')) return true;
+    const turn = card.chain_ask_turn;
     if (mine !== null && ((turn === 'mine' && !mine) || (turn === 'theirs' && mine))) continue;
-    if (moments.some(k => CHAIN_MOMENTS[k]?.(timing, activeChain, phase, mine))) return true;
-    if (moments === MOD_CARD_MOMENTS && answersEvent(c, context.script?.(choice.code))) return true;
+    if (moments.some(moment => CHAIN_MOMENTS[moment]?.(timing, activeChain, phase, mine))) return true;
+    if (moments === MOD_CARD_MOMENTS && answersEvent(card, context.script?.(choice.code))) return true;
   }
   if (!own) return null;
-  return rest.length ? chainWindowAllowed({ ...m, selects: rest }, 'sometimes', activeChain, context) : false;
+  return rest.length ? chainWindowAllowed({ ...prompt, selects: rest }, 'sometimes', activeChain, context) : false;
 }
 // Should this chain window be shown to the player? mode is the Chain setting: 'always', 'never' or 'sometimes'.
 // Forced windows always show. `context` supplies card(code), script(code), phase, turnPlayer and attackers.
-export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
-  if (m?.forced || mode === 'always') return true;
+export function chainWindowAllowed(prompt, mode, activeChain = [], context = {}) {
+  if (prompt?.forced || mode === 'always') return true;
   if (mode === 'never') return false;
   // The core uses 0x7f for optional trigger-effect selection, including effects
   // after a Special Summon resolves. These are decisions, not empty timing windows: a trigger not taken now is gone.
   // So they ask before any card's own Sometimes rule below (Discord 2026-11-25, Butterfly Dagger - Elma on Chain
   // sometimes: Blast with Chain's "if destroyed while equipped" trigger fell under its battle-only rule and was passed).
-  if (m?.spe_count === 0x7f && m.selects?.length) return true;
+  if (prompt?.spe_count === OPTIONAL_TRIGGERS && prompt.selects?.length) return true;
   // A mod card's own moments (Mod Maker, user 2026-12-10: "modify when the game asks to chain on chain sometimes to your
   // custom cards ... Allow players to choose multiple"). Cards without "chain_ask" keep the rules below.
-  if (mode === 'sometimes' && m?.selects?.length) {
-    const own = ownChainMoments(m, activeChain, context);
+  if (mode === 'sometimes' && prompt?.selects?.length) {
+    const own = ownChainMoments(prompt, activeChain, context);
     if (own !== null) return own;
   }
   // These effects have important optional timing windows which the core's
@@ -118,7 +137,7 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
   ]);
   if (
     mode === 'sometimes' &&
-    (m?.selects || []).some(choice => sometimesExceptions.has(context.card?.(choice.code)?.name))
+    (prompt?.selects || []).some(choice => sometimesExceptions.has(context.card?.(choice.code)?.name))
   )
     return true;
   // Kunai with Chain answers an attack, a summon or an activation; its text matches the timing words below in
@@ -127,13 +146,13 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
   // in every window while a Fusion Monster was on the field (Discord, Sigma, 2026-11-29). It answers a summon, an attack
   // or a chain (saving your Fusion Monster from removal), like Kunai with Chain.
   const eventOnly = new Set(['Kunai with Chain', 'De-Fusion']),
-    selects = m?.selects || [];
+    selects = prompt?.selects || [];
   if (
     mode === 'sometimes' &&
     selects.length &&
     selects.every(choice => eventOnly.has(context.card?.(choice.code)?.name))
   ) {
-    const timing = Number(m?.hint_timing || 0) | Number(m?.hint_timing_other || 0);
+    const timing = Number(prompt?.hint_timing || 0) | Number(prompt?.hint_timing_other || 0);
     return !!(timing & (Timing.SUMMON | Timing.SPSUMMON | Timing.FLIPSUMMON | Timing.ATTACK)) || activeChain.length > 0;
   }
   // Fairy Box and Half or Nothing are legal through the whole Battle Phase, but only matter once an attack is declared
@@ -144,7 +163,7 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
     selects.length &&
     selects.every(choice => attackOnly.has(context.card?.(choice.code)?.name))
   )
-    return !!((Number(m?.hint_timing || 0) | Number(m?.hint_timing_other || 0)) & Timing.ATTACK);
+    return !!((Number(prompt?.hint_timing || 0) | Number(prompt?.hint_timing_other || 0)) & Timing.ATTACK);
   // Limiter Removal's text ends with "During the End Phase of this turn, destroy those monsters", which the timing words
   // below read as a reason to ask in every window (Discord 2026-11-11: Chain Sometimes asked for it all the time). It
   // matters around a battle: it asks when an attack is declared, in the Damage Step, and in answer to a chain.
@@ -160,18 +179,21 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
     selects.every(choice => battleBoost.has(context.card?.(choice.code)?.name))
   )
     return (
-      !!((Number(m?.hint_timing || 0) | Number(m?.hint_timing_other || 0)) & (Timing.ATTACK | Timing.DAMAGE_STEP)) ||
-      activeChain.length > 0
+      !!(
+        (Number(prompt?.hint_timing || 0) | Number(prompt?.hint_timing_other || 0)) &
+        (Timing.ATTACK | Timing.DAMAGE_STEP)
+      ) || activeChain.length > 0
     );
-  // A Feint Plan only asks during the opponent's Battle Phase (user request 2026-11-04). Phase bits 0x08-0x80 are the
-  // Battle Phase's steps, from its start to its end.
+  // A Feint Plan only asks during the opponent's Battle Phase (user request 2026-11-04).
   if (
     mode === 'sometimes' &&
     selects.length &&
     selects.every(choice => context.card?.(choice.code)?.name === 'A Feint Plan')
   )
     return (
-      context.turnPlayer !== undefined && context.turnPlayer !== m?.player && !!(Number(context.phase || 0) & 0xf8)
+      context.turnPlayer !== undefined &&
+      context.turnPlayer !== prompt?.player &&
+      !!(Number(context.phase || 0) & BATTLE_PHASE_STEPS)
     );
   // Traps that change ATK/DEF and can be activated in the Damage Step ask there rather than at the attack declaration, so a
   // face-down monster that is flipped by the attack can be chosen (Discord 2026-11-05: Castle Walls). Continuous Traps such
@@ -180,20 +202,20 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
     // A non-Continuous Trap whose script can be activated in the Damage Step and changes ATK or DEF.
     const statTrap = choice => {
       const type = Number(context.card?.(choice.code)?.data?.type || 0),
-        s = context.script?.(choice.code) || '';
+        script = context.script?.(choice.code) || '';
       return (
-        !!(type & 4) &&
-        !(type & 0x20000) &&
-        s.includes('EFFECT_FLAG_DAMAGE_STEP') &&
-        s.includes('EVENT_FREE_CHAIN') &&
-        (/CATEGORY_(?:ATK|DEF)CHANGE/.test(s) ||
-          (s.includes('StatChangeDamageStepCondition') && !s.includes('EVENT_ATTACK_ANNOUNCE')))
+        !!(type & TYPE_TRAP) &&
+        !(type & TYPE_CONTINUOUS) &&
+        script.includes('EFFECT_FLAG_DAMAGE_STEP') &&
+        script.includes('EVENT_FREE_CHAIN') &&
+        (/CATEGORY_(?:ATK|DEF)CHANGE/.test(script) ||
+          (script.includes('StatChangeDamageStepCondition') && !script.includes('EVENT_ATTACK_ANNOUNCE')))
       );
     };
     // Metalmorph is an equip (no ATK/DEF category) but uses the core's Damage Step stat-change condition: it asks in the
     // Damage Step too, so its 300 DEF can save a flipped monster (Discord 2026-11-17). Kunai with Chain also answers the
     // attack declaration (EVENT_ATTACK_ANNOUNCE), so it keeps that window.
-    const timing = Number(m?.hint_timing || 0) | Number(m?.hint_timing_other || 0);
+    const timing = Number(prompt?.hint_timing || 0) | Number(prompt?.hint_timing_other || 0);
     if (timing & Timing.DAMAGE_STEP && selects.some(statTrap)) return true;
     if (timing & Timing.ATTACK && !(timing & Timing.DAMAGE_STEP) && selects.every(statTrap)) return false;
   }
@@ -204,10 +226,10 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
   if (
     mode === 'sometimes' &&
     context.turnPlayer !== undefined &&
-    context.turnPlayer !== m?.player &&
-    context.phase === 4 &&
+    context.turnPlayer !== prompt?.player &&
+    context.phase === PHASE_MAIN1 &&
     context.attackers !== 0 &&
-    (Number(m?.hint_timing || 0) | Number(m?.hint_timing_other || 0)) & Timing.MAIN_END &&
+    (Number(prompt?.hint_timing || 0) | Number(prompt?.hint_timing_other || 0)) & Timing.MAIN_END &&
     selects.some(choice => preAttack.has(context.card?.(choice.code)?.name))
   )
     return true;
@@ -220,42 +242,44 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
   // before a phase closes. Continuous Traps retain the existing Sometimes policy:
   // their text often describes a later effect, not a restriction on setting up the Trap.
   if (
-    (m?.selects || []).some(choice => {
-      const c = context.card?.(choice.code),
-        type = Number(c?.data?.type || 0);
+    (prompt?.selects || []).some(choice => {
+      const card = context.card?.(choice.code),
+        type = Number(card?.data?.type || 0);
       // "When a monster(s) is Set" (Shadow of Eyes) is offered only right after a Set (Discord 2026-11-09: it never asked).
       // Metalmorph follows general response windows rather than text-specific timing.
-      if (c?.name === 'Metalmorph') return false;
-      if (type & 4 && type & 0x20000) return false;
+      if (card?.name === 'Metalmorph') return false;
+      if (type & TYPE_TRAP && type & TYPE_CONTINUOUS) return false;
       return /(?:during (?:the |your |your opponent[’']s |either player's |each )?(?:damage step|damage calculation|draw phase|standby phase|end phase|battle phase|main phase(?: [12])?)|(?:when|if) [^.;:]{0,180}(?:summon|declares? an attack|destroyed|sent to the|inflicts?|takes? (?:battle|effect) damage|(?:is|are) set\b))/i.test(
-        c?.desc || ''
+        card?.desc || ''
       );
     })
   )
     return true;
   // The core reports separate timing masks for the responding player and opponent.
-  const timing = Number(m?.hint_timing || 0) | Number(m?.hint_timing_other || 0);
+  const timing = Number(prompt?.hint_timing || 0) | Number(prompt?.hint_timing_other || 0);
   const opponentEnd =
     context.turnPlayer !== undefined &&
-    context.turnPlayer !== m?.player &&
-    (context.phase === 512 || !!(timing & Timing.END_PHASE));
+    context.turnPlayer !== prompt?.player &&
+    (context.phase === PHASE_END || !!(timing & Timing.END_PHASE));
   if (
     opponentEnd &&
-    (m.selects || []).some(choice => {
-      const c = context.card?.(choice.code),
-        type = Number(c?.data?.type || 0),
-        text = c?.desc || '';
-      const continuousTrap = !!(type & 4) && !!(type & 0x20000);
+    (prompt.selects || []).some(choice => {
+      const card = context.card?.(choice.code),
+        type = Number(card?.data?.type || 0),
+        text = card?.desc || '';
+      const continuousTrap = !!(type & TYPE_TRAP) && !!(type & TYPE_CONTINUOUS);
       // A face-down Spell that is not a Quick-Play is only listed here under Spell Sanctuary (shadow relic, 2026-11-19), which
       // gives Set Spells Quick-Play timing: Harpie's Feather Duster or Heavy Storm then ask like Mystical Space Typhoon.
-      const setSpell = !!(type & 2) && choice.location === 0x08 && !(Number(choice.position) & 5);
+      const setSpell = !!(type & TYPE_SPELL) && choice.location === SZONE && !(Number(choice.position) & POS_FACEUP);
       const removal =
-        (type & 4 || (type & 2 && type & 0x10000) || setSpell) &&
+        (type & TYPE_TRAP || (type & TYPE_SPELL && type & TYPE_QUICKPLAY) || setSpell) &&
         /(destroy|banish|return)/i.test(text) &&
         /(spell|trap|cards? on the field)/i.test(text);
       // flag Dec 7 (167750dc18, Tag): Jar of Greed ("Draw 1 card.") was never offered on the opponent's turn, so it could only
       // be used on your own. A Set card that just draws (Jar of Greed, Reckless Greed, Legacy of Yata-Garasu) asks in their End Phase.
-      const draw = (type & 4 || (type & 2 && type & 0x10000) || setSpell) && /(?:^|●\s*)draw \d+ cards?\b/i.test(text);
+      const draw =
+        (type & TYPE_TRAP || (type & TYPE_SPELL && type & TYPE_QUICKPLAY) || setSpell) &&
+        /(?:^|●\s*)draw \d+ cards?\b/i.test(text);
       return continuousTrap || removal || draw;
     })
   )
@@ -266,14 +290,13 @@ export function chainWindowAllowed(m, mode, activeChain = [], context = {}) {
 // A face-down Spell/Trap listed without an effect description is a plain card activation, which is always
 // optional. A forced window lists those beside the mandatory trigger (Cure Mermaid's Standby next to a set
 // Mirror Wall), so the player saw the Trap as forced. With exactly one other entry, that one is mandatory.
-// 0x08 is LOCATION_SZONE. A face-down card (position & 5 is 0) with description '0' is a plain card activation.
-const SZONE = 0x08;
-const optionalActivation = c =>
-  c?.location === SZONE && !(Number(c.position) & 5) && String(c.description ?? '') === '0';
+// A face-down card (position & POS_FACEUP is 0) in the Spell & Trap Zone with description '0' is a plain card activation.
+const optionalActivation = choice =>
+  choice?.location === SZONE && !(Number(choice.position) & POS_FACEUP) && String(choice.description ?? '') === '0';
 // Index of the one mandatory entry in a forced window, or null when it is not exactly one of several.
-function soleMandatory(m) {
-  const left = (m.selects || []).map((c, i) => ({ c, i })).filter(x => !optionalActivation(x.c));
-  return left.length === 1 && m.selects.length > 1 ? left[0].i : null;
+function soleMandatory(prompt) {
+  const left = (prompt.selects || []).map((c, i) => ({ c, i })).filter(entry => !optionalActivation(entry.c));
+  return left.length === 1 && prompt.selects.length > 1 ? left[0].i : null;
 }
 
 // Relic triggers (user, 2026-11-17) are run effects registered with the duel, with no card behind them (code 0,
@@ -281,17 +304,18 @@ function soleMandatory(m) {
 // come back in the next chain window. Before this a forced Standby relic trigger next to Unity in hand showed only
 // Unity, so the player had to activate it.
 // Index of the first relic trigger entry (no card code, no location), or -1.
-export const relicTriggerIndex = m => (m?.selects || []).findIndex(c => !Number(c?.code) && !Number(c?.location));
+export const relicTriggerIndex = prompt =>
+  (prompt?.selects || []).findIndex(choice => !Number(choice?.code) && !Number(choice?.location));
 // The answer to give at once when nothing is left to decide, or null when the player must choose.
-export function mandatoryChainResponse(m) {
-  if (m?.type !== Message.SELECT_CHAIN) return null;
-  const relic = relicTriggerIndex(m);
+export function mandatoryChainResponse(prompt) {
+  if (prompt?.type !== Message.SELECT_CHAIN) return null;
+  const relic = relicTriggerIndex(prompt);
   if (relic >= 0) return { type: Response.SELECT_CHAIN, index: relic };
-  if (!m.forced) return null;
-  const total = m.selects?.length || 0,
-    optional = Number(m.spe_count) || 0;
+  if (!prompt.forced) return null;
+  const total = prompt.selects?.length || 0,
+    optional = Number(prompt.spe_count) || 0;
   if (total > 1 && optional === total - 1) return { type: Response.SELECT_CHAIN, index: 0 };
-  const index = soleMandatory(m);
+  const index = soleMandatory(prompt);
   return index === null ? null : { type: Response.SELECT_CHAIN, index };
 }
 // Cancel on a forced chain window (user, 2026-11-19) is never greyed out: it activates the effect that has to activate,
@@ -300,15 +324,15 @@ export function mandatoryChainResponse(m) {
 // processor.cpp phase and SEGOC windows), so that entry is a mandatory one. With several mandatory triggers the core asks
 // again for the rest, so Cancel keeps resolving them one at a time.
 // What pressing Cancel does in a forced window (see the note above).
-export function forcedCancelResponse(m) {
-  const known = mandatoryChainResponse(m);
+export function forcedCancelResponse(prompt) {
+  const known = mandatoryChainResponse(prompt);
   if (known) return known;
-  if (m?.type !== Message.SELECT_CHAIN || !m.forced || !m.selects?.length) return null;
+  if (prompt?.type !== Message.SELECT_CHAIN || !prompt.forced || !prompt.selects?.length) return null;
   return {
     type: Response.SELECT_CHAIN,
     index: Math.max(
       0,
-      m.selects.findIndex(c => !optionalActivation(c))
+      prompt.selects.findIndex(choice => !optionalActivation(choice))
     )
   };
 }
@@ -316,16 +340,16 @@ export function forcedCancelResponse(m) {
 // Only collapse prompts with no timing/order decision left to make. The optional activations of a forced
 // window come back in the next chain window, after the mandatory trigger starts the chain.
 // M and R are the message and response enums; skipOptional answers "no chain" for optional windows. Player 0 only.
-export function automaticChainResponse(m, skipOptional, M, R) {
-  if (m?.player !== 0 || m.type !== M.SELECT_CHAIN) return null;
-  const relic = relicTriggerIndex(m);
+export function automaticChainResponse(prompt, skipOptional, M, R) {
+  if (prompt?.player !== 0 || prompt.type !== M.SELECT_CHAIN) return null;
+  const relic = relicTriggerIndex(prompt);
   if (relic >= 0) return { type: R.SELECT_CHAIN, index: relic };
-  if (m.forced && m.selects?.length === 1) return { type: R.SELECT_CHAIN, index: 0 };
-  if (m.forced) {
-    const index = soleMandatory(m);
+  if (prompt.forced && prompt.selects?.length === 1) return { type: R.SELECT_CHAIN, index: 0 };
+  if (prompt.forced) {
+    const index = soleMandatory(prompt);
     if (index !== null) return { type: R.SELECT_CHAIN, index };
   }
-  if (!m.forced && skipOptional) return { type: R.SELECT_CHAIN, index: null };
+  if (!prompt.forced && skipOptional) return { type: R.SELECT_CHAIN, index: null };
   return null;
 }
 
@@ -341,8 +365,9 @@ export function liveCardFacts(base, live, cards) {
       : live.attribute || base.attribute;
   // Only monsters have a live Type. Spells and Traps keep their own subtype (race 0 would match the first such card).
   const race =
-    base.data?.type & 1
-      ? cards.find(c => c.data?.type & 1 && c.race && String(c.data?.race) === String(live.race))?.race || base.race
+    base.data?.type & TYPE_MONSTER
+      ? cards.find(card => card.data?.type & TYPE_MONSTER && card.race && String(card.data?.race) === String(live.race))
+          ?.race || base.race
       : base.race;
   return {
     ...base,
@@ -404,7 +429,7 @@ export function collectorResponseOverlay(snapshot, isCollector) {
 // Amazoness Chain Master reveals the whole hand but picks only monsters, so its reveal is shown.
 // Cards are matched by "controller:location:sequence".
 export function revealInPick(cards, selects = []) {
-  const key = c => `${c.controller}:${c.location}:${c.sequence}`,
+  const key = card => `${card.controller}:${card.location}:${card.sequence}`,
     listed = new Set(selects.map(key));
-  return (cards || []).every(c => listed.has(key(c)));
+  return (cards || []).every(card => listed.has(key(card)));
 }

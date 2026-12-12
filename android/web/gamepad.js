@@ -43,6 +43,13 @@ const MENU_EVERY = 260,
   REPEAT_DELAY = 320,
   REPEAT_EVERY = 110,
   HOLD_MS = 560;
+// pointerId of the fake mouse (A, B, hover) and the fake touch (X's long press), so they never match a real pointer.
+const FAKE_MOUSE_POINTER_ID = 7031;
+const FAKE_TOUCH_POINTER_ID = 7032;
+// Views each layer remembers the selection of.
+const VIEWS_PER_LAYER = 12;
+// Frames (about 6 s at 60 fps) a view's start spot is waited for while it is still hidden.
+const LATE_HOME_FRAMES = 360;
 
 // "Xbox Wireless Controller" matched the Sony test and showed PlayStation glyphs (found 2026-11-15).
 const sony = id => SONY.test(id) && !/xbox|045e/i.test(id);
@@ -56,26 +63,27 @@ export function padKind(id = '') {
 // Some phones list built-in sensors (fingerprint readers and the like) as gamepads, and one with an axis or button stuck
 // away from rest kept waking pad mode and pushing focus to the right edge, so a deck editor card looked hovered for good
 // (player report, 2026-11-13). An input only counts once it has been seen at rest since the pad appeared.
-// `rest` remembers per pad which inputs have been seen at rest; returns the sample `s` with unsettled inputs zeroed.
-export function settle(rest, key, s) {
-  let r = rest.get(key);
-  if (!r) rest.set(key, (r = { b: new Array(16).fill(false), a: [false, false, false, false] }));
-  s.pressed = s.pressed.map((v, i) => {
-    if (!v) r.b[i] = true;
-    return v && r.b[i];
+// `rest` remembers per pad which inputs have been seen at rest (b: buttons, a: stick axes); returns `sample` with
+// unsettled inputs zeroed.
+export function settle(rest, key, sample) {
+  let seen = rest.get(key);
+  if (!seen) rest.set(key, (seen = { b: new Array(16).fill(false), a: [false, false, false, false] }));
+  sample.pressed = sample.pressed.map((down, i) => {
+    if (!down) seen.b[i] = true;
+    return down && seen.b[i];
   });
-  ['lx', 'ly', 'rx', 'ry'].forEach((k, i) => {
-    if (Math.abs(s[k]) <= DEAD) r.a[i] = true;
-    if (!r.a[i]) s[k] = 0;
+  ['lx', 'ly', 'rx', 'ry'].forEach((axis, i) => {
+    if (Math.abs(sample[axis]) <= DEAD) seen.a[i] = true;
+    if (!seen.a[i]) sample[axis] = 0;
   });
-  return s;
+  return sample;
 }
 // Pad -> {pressed: 16 booleans in standard order, lx, ly, rx, ry}. Pressed means the button is down or past half way.
 export function readPad(pad) {
   const pressed = new Array(16).fill(false),
-    b = pad.buttons,
-    ax = pad.axes;
-  const on = i => !!b[i] && (b[i].pressed || b[i].value > 0.5);
+    buttons = pad.buttons,
+    axes = pad.axes;
+  const on = i => !!buttons[i] && (buttons[i].pressed || buttons[i].value > 0.5);
   if (pad.mapping === 'standard' || !sony(pad.id)) {
     for (let i = 0; i < 16; i++) pressed[i] = on(i);
   } else {
@@ -83,7 +91,7 @@ export function readPad(pad) {
       pressed[i] = on(raw);
     });
     // The D-pad is a hat axis (usually 9): -1 up, then clockwise in steps of 2/7; above 1 is neutral.
-    const hat = ax.length > 9 ? ax[9] : null;
+    const hat = axes.length > 9 ? axes[9] : null;
     if (hat !== null && hat >= -1.05 && hat <= 1.05) {
       const step = Math.round((hat + 1) * 3.5) % 8;
       pressed[UP] = step === 0 || step === 1 || step === 7;
@@ -94,33 +102,34 @@ export function readPad(pad) {
   }
   return {
     pressed,
-    lx: ax[0] || 0,
-    ly: ax[1] || 0,
-    rx: ax[2] || 0,
-    ry: (pad.mapping === 'standard' ? ax[3] : (ax[5] ?? ax[3])) || 0
+    lx: axes[0] || 0,
+    ly: axes[1] || 0,
+    rx: axes[2] || 0,
+    ry: (pad.mapping === 'standard' ? axes[3] : (axes[5] ?? axes[3])) || 0
   };
 }
 
+// Whether the selection may land on this element: enabled, on screen and taking pointer events.
 // Hidden-from-screen-reader hit areas with an action (the shopkeeper's) still count.
 const visible = el => {
   if (el.disabled || el.closest('[inert]') || (!el.dataset.do && el.closest('[aria-hidden="true"]'))) return false;
-  const r = el.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
   return (
-    r.width > 2 &&
-    r.height > 2 &&
+    rect.width > 2 &&
+    rect.height > 2 &&
     el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
     getComputedStyle(el).pointerEvents !== 'none'
   );
 };
 // Centre point of a rectangle.
-const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+const center = rect => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 // A text that identifies a control across re-renders (its tag, data-* attributes, or its start of text) so the
 // selection can find "the same" control after the screen is rebuilt.
 const signature = el =>
   el.tagName +
   [...el.attributes]
-    .filter(a => a.name.startsWith('data-') && a.name !== 'data-pad-focus')
-    .map(a => a.name + '=' + a.value)
+    .filter(attribute => attribute.name.startsWith('data-') && attribute.name !== 'data-pad-focus')
+    .map(attribute => attribute.name + '=' + attribute.value)
     .join('|') +
   (el.dataset && Object.keys(el.dataset).length ? '' : '#' + (el.textContent || '').trim().slice(0, 40));
 
@@ -140,11 +149,11 @@ if (typeof HTMLDialogElement !== 'undefined')
 function layer() {
   let top = null,
     best = -1;
-  for (const d of document.querySelectorAll('dialog[open]')) {
-    const n = opened.get(d) || 0;
-    if (n >= best) {
-      best = n;
-      top = d;
+  for (const dialog of document.querySelectorAll('dialog[open]')) {
+    const order = opened.get(dialog) || 0;
+    if (order >= best) {
+      best = order;
+      top = dialog;
     }
   }
   return top;
@@ -182,7 +191,8 @@ export function outermost(shown, scope) {
   const set = new Set(shown);
   return shown.filter(el => {
     if (el.matches(NESTED)) return true;
-    for (let p = el.parentElement; p && p !== scope; p = p.parentElement) if (set.has(p)) return false;
+    for (let ancestor = el.parentElement; ancestor && ancestor !== scope; ancestor = ancestor.parentElement)
+      if (set.has(ancestor)) return false;
     return true;
   });
 }
@@ -192,22 +202,29 @@ const hiddenInput = label => {
   const input = label.querySelector('input[type="radio"],input[type="checkbox"]');
   return !!input && !input.disabled && !visible(input);
 };
-// A target scrolled out of its list (or clipped by its panel) can't be seen. clipCache: parent -> nearest clipping ancestor.
+// A target scrolled out of its list (or clipped by its panel) can't be seen. The nearest ancestor that clips (scrolls or
+// hides overflow) below the page or dialog, or null; `cache`: parent -> its clipping ancestor.
 function clipper(el, cache) {
-  const p = el.parentElement;
-  if (!p || p === document.body || p === document.documentElement || p.tagName === 'DIALOG') return null;
-  if (cache.has(p)) return cache.get(p);
-  const cs = getComputedStyle(p),
-    found = /auto|scroll|hidden|clip/.test(cs.overflowX + ' ' + cs.overflowY) ? p : clipper(p, cache);
-  cache.set(p, found);
+  const parent = el.parentElement;
+  if (!parent || parent === document.body || parent === document.documentElement || parent.tagName === 'DIALOG')
+    return null;
+  if (cache.has(parent)) return cache.get(parent);
+  const style = getComputedStyle(parent),
+    found = /auto|scroll|hidden|clip/.test(style.overflowX + ' ' + style.overflowY) ? parent : clipper(parent, cache);
+  cache.set(parent, found);
   return found;
 }
-// The container that hides this target, or null when at least a sliver of it shows.
-// The scroll container that hides this target (`r` is its rectangle), or null when at least a sliver shows.
-export function hiddenBy(el, r, cache = new Map(), rectOf = c => c.getBoundingClientRect()) {
-  for (let c = clipper(el, cache); c; c = clipper(c, cache)) {
-    const b = rectOf(c);
-    if (r.right <= b.left + 2 || r.left >= b.right - 2 || r.bottom <= b.top + 2 || r.top >= b.bottom - 2) return c;
+// The scroll container that hides this target (`rect` is its rectangle), or null when at least a sliver shows.
+export function hiddenBy(el, rect, cache = new Map(), rectOf = clip => clip.getBoundingClientRect()) {
+  for (let clip = clipper(el, cache); clip; clip = clipper(clip, cache)) {
+    const clipRect = rectOf(clip);
+    if (
+      rect.right <= clipRect.left + 2 ||
+      rect.left >= clipRect.right - 2 ||
+      rect.bottom <= clipRect.top + 2 ||
+      rect.top >= clipRect.bottom - 2
+    )
+      return clip;
   }
   return null;
 }
@@ -223,12 +240,12 @@ export const CONE = 1;
 // `kin` marks siblings of the current selection.
 export function nearest(from, list, dx, dy, cone = CONE) {
   let best = null,
-    score = Infinity;
-  const f = center(from);
+    bestScore = Infinity;
+  const fromCenter = center(from);
   for (const { el, r, kin } of list) {
-    const c = center(r),
-      vx = c.x - f.x,
-      vy = c.y - f.y,
+    const targetCenter = center(r),
+      vx = targetCenter.x - fromCenter.x,
+      vy = targetCenter.y - fromCenter.y,
       along = vx * dx + vy * dy;
     const overlap = dx
       ? Math.min(r.bottom, from.bottom) - Math.max(r.top, from.top)
@@ -248,13 +265,18 @@ export function nearest(from, list, dx, dy, cone = CONE) {
     const drift = Math.abs(vx * dy - vy * dx),
       side =
         overlap > 0
-          ? Math.max((dx ? r.top : r.left) - (dx ? f.y : f.x), (dx ? f.y : f.x) - (dx ? r.bottom : r.right), 0)
+          ? Math.max(
+              (dx ? r.top : r.left) - (dx ? fromCenter.y : fromCenter.x),
+              (dx ? fromCenter.y : fromCenter.x) - (dx ? r.bottom : r.right),
+              0
+            )
           : drift;
     if (overlap <= 0 && side > along * cone) continue;
-    // Stacked siblings come first, in the order they are fanned out.
-    const s = (stacked ? along - 10000 : Math.max(edge, 0)) + (overlap > 0 ? 0 : side * 2) + side * 0.3 + drift * 0.02;
-    if (s < score) {
-      score = s;
+    // Stacked siblings come first (10000 beats any distance), in the order they are fanned out.
+    const score =
+      (stacked ? along - 10000 : Math.max(edge, 0)) + (overlap > 0 ? 0 : side * 2) + side * 0.3 + drift * 0.02;
+    if (score < bestScore) {
+      bestScore = score;
       best = el;
     }
   }
@@ -266,8 +288,8 @@ export function nearest(from, list, dx, dy, cone = CONE) {
 export function rowWrap(el, list, dx) {
   if (!dx || !el) return null;
   const row = list.filter(item => item.parentElement === el.parentElement),
-    at = row.indexOf(el);
-  return at < 0 ? null : row[at + dx] || null;
+    index = row.indexOf(el);
+  return index < 0 ? null : row[index + dx] || null;
 }
 
 // Starts controller support and returns stop(), which removes it again (stop.restart() starts polling again). Every option is a callback the host (mobile.js)
@@ -338,15 +360,17 @@ export function installGamepad({
   // hold(): a control that covers the page and takes every input until it goes away; an open dialog over it wins.
   // A coin toss waiting for its tap had the selection on the hand card under it, so A never started it (2026-12-07).
   const held = () => {
-    const el = hold(),
+    const control = hold(),
       top = layer();
-    return el?.isConnected && (!top || top.contains(el)) ? el : null;
+    return control?.isConnected && (!top || top.contains(control)) ? control : null;
   };
+  // True when the element may be selected now: inside the held control if there is one, else in the active layer.
   const inScope = el => {
-    const h = held();
-    return h ? h === el || h.contains(el) : inLayer(el);
+    const control = held();
+    return control ? control === el || control.contains(el) : inLayer(el);
   };
-  const pads = () => [...navigator.getGamepads()].filter(p => p?.connected);
+  const pads = () => [...navigator.getGamepads()].filter(pad => pad?.connected);
+  // The .pad-cursor element, created on first use and moved into the active layer.
   function ensureCursor() {
     if (!cursor) {
       cursor = document.createElement('div');
@@ -359,64 +383,67 @@ export function installGamepad({
     if (cursor.parentElement !== host) host.append(cursor);
     return cursor;
   }
+  // Moves the cursor over the selection (or hides it when there is none or the carousel has the input).
   function place() {
     if (!focus?.isConnected || !active || menuMode) {
       cursor?.classList.remove('on');
       return;
     }
     // The pointer can sit on a part of the selection (a save slot's portrait) rather than the whole control.
-    const r = (cursorAnchor(focus) || focus).getBoundingClientRect(),
-      c = ensureCursor(),
-      tip = c.firstChild,
+    const rect = (cursorAnchor(focus) || focus).getBoundingClientRect(),
+      cursorEl = ensureCursor(),
+      tip = cursorEl.firstChild,
       tall = tip.offsetHeight,
       wide = tip.offsetWidth;
     // A transformed dialog becomes the fixed cursor's containing block; measure where translate(0,0) lands.
-    let h = { left: 0, top: 0 };
-    if (c.parentElement !== document.body) {
-      c.style.transition = 'opacity 120ms';
-      c.style.transform = 'none';
-      h = c.getBoundingClientRect();
-    } else c.style.transition = '';
-    if (r.width) lastRect = r;
-    // Window pixels to style pixels: UI Scale zooms the page (ui-zoom.js).
-    const z = pageZoom();
-    c.style.transform = `translate(${Math.round((r.left - h.left) / z - 3)}px,${Math.round((r.top - h.top) / z - 3)}px)`;
-    c.style.width = Math.round(r.width / z + 6) + 'px';
-    c.style.height = Math.round(r.height / z + 6) + 'px';
+    let origin = { left: 0, top: 0 };
+    if (cursorEl.parentElement !== document.body) {
+      cursorEl.style.transition = 'opacity 120ms';
+      cursorEl.style.transform = 'none';
+      origin = cursorEl.getBoundingClientRect();
+    } else cursorEl.style.transition = '';
+    if (rect.width) lastRect = rect;
+    // Window pixels to style pixels: UI Scale zooms the page (ui-zoom.js). The frame sits 3 px outside the control.
+    const zoom = pageZoom();
+    cursorEl.style.transform = `translate(${Math.round((rect.left - origin.left) / zoom - 3)}px,${Math.round((rect.top - origin.top) / zoom - 3)}px)`;
+    cursorEl.style.width = Math.round(rect.width / zoom + 6) + 'px';
+    cursorEl.style.height = Math.round(rect.height / zoom + 6) + 'px';
     // Some targets (roster portraits) take the pointer further inside.
     const kind = cursorClass(focus) || '';
     if (kind !== cursorKind) {
-      if (cursorKind) c.classList.remove(cursorKind);
-      if (kind) c.classList.add(kind);
+      if (cursorKind) cursorEl.classList.remove(cursorKind);
+      if (kind) cursorEl.classList.add(kind);
       cursorKind = kind;
     }
     // The pointer hangs below and right of its tip. At the bottom or right edge of the window it turns round to stay on screen.
-    const inset = r.width * 0.1 + 7 * z;
-    c.classList.toggle(
+    const inset = rect.width * 0.1 + 7 * zoom;
+    cursorEl.classList.toggle(
       'pad-cursor-up',
-      !kind && r.bottom - 12 * z + tall * z > innerHeight && r.top + 9 * z - tall * z >= 0
+      !kind && rect.bottom - 12 * zoom + tall * zoom > innerHeight && rect.top + 9 * zoom - tall * zoom >= 0
     );
-    c.classList.toggle(
+    cursorEl.classList.toggle(
       'pad-cursor-left',
-      !kind && r.right - inset + wide * z > innerWidth && r.left + inset - wide * z >= 0
+      !kind && rect.right - inset + wide * zoom > innerWidth && rect.left + inset - wide * zoom >= 0
     );
-    c.classList.add('on');
+    cursorEl.classList.add('on');
   }
   // The legend names what each button does here, drawn with the connected pad's own glyphs (Kenney Input Prompts, CC0).
+  // Start and Select differ between PS4 and PS5 pads; every other glyph is shared by both.
   function glyph(key) {
-    const ps = padType !== 'xinput',
-      dir =
+    const playStation = padType !== 'xinput',
+      family =
         key === 'start' || key === 'select'
           ? padType === 'dualshock'
             ? 'ps4'
-            : ps
+            : playStation
               ? 'ps'
               : 'xbox'
-          : ps
+          : playStation
             ? 'ps'
             : 'xbox';
-    return `<img src="assets/pad/${dir}-${key}.svg" alt="">`;
+    return `<img src="assets/pad/${family}-${key}.svg" alt="">`;
   }
+  // Draws the button legend for the current view, redrawing only when its contents change.
   function showLegend() {
     const top = layer(),
       entries = active
@@ -453,9 +480,10 @@ export function installGamepad({
     if (legendBox.parentElement !== host) host.append(legendBox);
     legendBox.classList.add('on');
   }
+  // Dispatches a synthetic pointer or mouse event at the element's centre (`init` overrides the defaults).
   const fire = (el, type, init = {}) => {
-    const r = el.getBoundingClientRect(),
-      p = center(r);
+    const rect = el.getBoundingClientRect(),
+      point = center(rect);
     const Ctor = type.startsWith('pointer') ? PointerEvent : MouseEvent;
     return el.dispatchEvent(
       new Ctor(type, {
@@ -463,15 +491,16 @@ export function installGamepad({
         cancelable: true,
         composed: true,
         view: window,
-        clientX: p.x,
-        clientY: p.y,
-        pointerId: 7031,
+        clientX: point.x,
+        clientY: point.y,
+        pointerId: FAKE_MOUSE_POINTER_ID,
         pointerType: 'mouse',
         isPrimary: true,
         ...init
       })
     );
   };
+  // Ends the fake hover on `el` (next: the element the pointer moves to, or null).
   function leave(el, next) {
     if (!el?.isConnected) return;
     fire(el, 'pointerout', { relatedTarget: next });
@@ -479,6 +508,7 @@ export function installGamepad({
     fire(el, 'pointerleave', { relatedTarget: next });
     fire(el, 'mouseleave', { relatedTarget: next });
   }
+  // Starts a fake hover on `el`, coming from `from`.
   const hover = (el, from = null) => {
     fire(el, 'pointerover', { relatedTarget: from });
     fire(el, 'mouseover', { relatedTarget: from });
@@ -499,8 +529,10 @@ export function installGamepad({
     if (!views) memory.set(owner, (views = new Map()));
     views.delete(where);
     views.set(where, entry);
-    if (views.size > 12) views.delete(views.keys().next().value);
+    if (views.size > VIEWS_PER_LAYER) views.delete(views.keys().next().value);
   }
+  // Moves the selection to `el` (null clears it): leaves the old one, remembers it for this view, scrolls it into view
+  // unless scroll is false, and hovers it.
   function setFocus(el, { scroll = true } = {}) {
     if (el === focus) {
       place();
@@ -537,6 +569,8 @@ export function installGamepad({
     if (el.matches('input,select,textarea')) el.focus({ preventScroll: true });
     place();
   }
+  // Finds a selection again after the screen changed: the remembered control of this view, else the one nearest its old
+  // spot, else the view's start spot.
   function reacquire() {
     const list = candidates(held());
     if (!list.length) {
@@ -549,14 +583,14 @@ export function installGamepad({
       const same = list.find(el => signature(el) === memo.sig);
       if (same) return setFocus(same, { scroll: false });
       // A re-render of the same view stays near the old spot.
-      const p = center(memo.rect);
+      const oldCenter = center(memo.rect);
       let pick = list[0],
-        d = Infinity;
+        bestDistance = Infinity;
       for (const el of list) {
-        const c = center(el.getBoundingClientRect()),
-          e = Math.hypot(c.x - p.x, c.y - p.y);
-        if (e < d) {
-          d = e;
+        const elCenter = center(el.getBoundingClientRect()),
+          distance = Math.hypot(elCenter.x - oldCenter.x, elCenter.y - oldCenter.y);
+        if (distance < bestDistance) {
+          bestDistance = distance;
           pick = el;
         }
       }
@@ -571,12 +605,14 @@ export function installGamepad({
     // The start spot can still be hidden (the opponents' reveal covers Start duel for two seconds): the selection moves
     // there once it shows, unless the player has pressed something in the meantime (apply; the press that opened the
     // screen is in the same frame and does not count).
-    lateHome = start ? null : { where: whereNow(), since: frame, until: frame + 360 };
+    lateHome = start ? null : { where: whereNow(), since: frame, until: frame + LATE_HOME_FRAMES };
     setFocus(pick, { scroll: false });
-    const r = pick.getBoundingClientRect();
-    if (hiddenBy(pick, r) || r.bottom < 0 || r.top > innerHeight)
+    const rect = pick.getBoundingClientRect();
+    if (hiddenBy(pick, rect) || rect.bottom < 0 || rect.top > innerHeight)
       pick.scrollIntoView({ block: 'center', inline: 'nearest' });
   }
+  // One D-pad step in direction (dx, dy); returns whether the selection moved (undefined when it was only found again or
+  // a slider was stepped).
   function move(dx, dy) {
     if (!focus?.isConnected || !visible(focus) || (held() && !inScope(focus))) {
       reacquire();
@@ -594,9 +630,13 @@ export function installGamepad({
     const shields = covers().map(p => ({ p, r: p.getBoundingClientRect() })),
       under = (el, r) =>
         shields.some(
-          s =>
-            !s.p.contains(el) &&
-            (c => c.x >= s.r.left && c.x <= s.r.right && c.y >= s.r.top && c.y <= s.r.bottom)(center(r))
+          shield =>
+            !shield.p.contains(el) &&
+            (point =>
+              point.x >= shield.r.left &&
+              point.x <= shield.r.right &&
+              point.y >= shield.r.top &&
+              point.y <= shield.r.bottom)(center(r))
         );
     // A card's action menu (Summon, Set, Inspect) keeps the D-pad on its own buttons until it closes (B or a choice):
     // the zones under it lined up with Summon and Inspect, so Set took diagonal moves to reach (Discord, 2026-11-15).
@@ -606,13 +646,13 @@ export function installGamepad({
     // from outside, Down from the deck leapt onto a Collection card far below the screen (2026-12-10).
     const clips = new Map(),
       rects = new Map(),
-      rectOf = c => {
-        let r = rects.get(c);
-        if (!r) rects.set(c, (r = c.getBoundingClientRect()));
-        return r;
+      rectOf = clip => {
+        let rect = rects.get(clip);
+        if (!rect) rects.set(clip, (rect = clip.getBoundingClientRect()));
+        return rect;
       },
       own = new Set();
-    for (let c = clipper(focus, clips); c; c = clipper(c, clips)) own.add(c);
+    for (let clip = clipper(focus, clips); clip; clip = clipper(clip, clips)) own.add(clip);
     const all = candidates(held()),
       from = focus.getBoundingClientRect(),
       list = all
@@ -624,8 +664,8 @@ export function installGamepad({
         }))
         .filter(({ el, r }) => {
           if (under(el, r)) return false;
-          const c = hiddenBy(el, r, clips, rectOf);
-          return !c || own.has(c);
+          const clip = hiddenBy(el, r, clips, rectOf);
+          return !clip || own.has(clip);
         });
     // A screen can fix where a direction leads (down from the duel phase buttons goes to your own side).
     let next = (!inPop && steer(focus, dx, dy, from)) || nearest(from, list, dx, dy);
@@ -653,7 +693,7 @@ export function installGamepad({
   // A on a drop-down opens its choices as a list the D-pad can walk; A used to step one choice forward with no way back,
   // which made the survey's country list (250 entries) unusable (2026-12-10). B or a click outside closes it unchanged.
   function openPicker(select) {
-    const options = [...select.options].filter(o => !o.disabled && !o.hidden);
+    const options = [...select.options].filter(option => !option.disabled && !option.hidden);
     if (!options.length) return;
     const box = document.createElement('dialog');
     box.className = 'pad-picker';
@@ -664,35 +704,35 @@ export function installGamepad({
         select.getAttribute('aria-label') ||
         (label
           ? [...label.childNodes]
-              .filter(n => n !== select && !n.contains?.(select))
-              .map(n => n.textContent)
+              .filter(node => node !== select && !node.contains?.(select))
+              .map(node => node.textContent)
               .join(' ')
           : '')
       )
         .replace(/\s+/g, ' ')
         .trim();
     if (title) {
-      const h = document.createElement('h2');
-      h.textContent = title;
-      box.append(h);
+      const heading = document.createElement('h2');
+      heading.textContent = title;
+      box.append(heading);
     }
     const grid = document.createElement('div');
     grid.className = 'pad-picker-list';
-    for (const o of options) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = o.textContent;
-      b.dataset.padOption = o.index;
-      if (o.index === select.selectedIndex) b.setAttribute('aria-pressed', 'true');
-      grid.append(b);
+    for (const option of options) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = option.textContent;
+      button.dataset.padOption = option.index;
+      if (option.index === select.selectedIndex) button.setAttribute('aria-pressed', 'true');
+      grid.append(button);
     }
     box.append(grid);
     box.addEventListener('click', e => {
-      const b = e.target.closest?.('[data-pad-option]');
-      if (!b && e.target !== box) return;
+      const button = e.target.closest?.('[data-pad-option]');
+      if (!button && e.target !== box) return;
       box.close();
-      if (b && select.isConnected && select.selectedIndex !== Number(b.dataset.padOption)) {
-        select.selectedIndex = Number(b.dataset.padOption);
+      if (button && select.isConnected && select.selectedIndex !== Number(button.dataset.padOption)) {
+        select.selectedIndex = Number(button.dataset.padOption);
         select.dispatchEvent(new Event('input', { bubbles: true }));
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
@@ -732,10 +772,11 @@ export function installGamepad({
   function longPress(el) {
     if (!el?.isConnected || holdTimer) return;
     const opened = layer();
-    fire(el, 'pointerdown', { button: 0, buttons: 1, pointerType: 'touch', pointerId: 7032 });
+    fire(el, 'pointerdown', { button: 0, buttons: 1, pointerType: 'touch', pointerId: FAKE_TOUCH_POINTER_ID });
     holdTimer = setTimeout(() => {
       holdTimer = 0;
-      if (el.isConnected) fire(el, 'pointerup', { button: 0, buttons: 0, pointerType: 'touch', pointerId: 7032 });
+      if (el.isConnected)
+        fire(el, 'pointerup', { button: 0, buttons: 0, pointerType: 'touch', pointerId: FAKE_TOUCH_POINTER_ID });
       // Screens without a hold gesture (duel cards, deck lists) still inspect the card.
       if (layer() === opened && !document.querySelector('.action-pop')) inspect(el);
     }, HOLD_MS);
@@ -751,20 +792,25 @@ export function installGamepad({
         new PointerEvent('pointerdown', {
           bubbles: true,
           cancelable: true,
-          pointerId: 7031,
+          pointerId: FAKE_MOUSE_POINTER_ID,
           pointerType: 'mouse',
           button: 0,
           buttons: 1
         })
       );
       document.body.dispatchEvent(
-        new PointerEvent('pointerup', { bubbles: true, pointerId: 7031, pointerType: 'mouse', button: 0 })
+        new PointerEvent('pointerup', {
+          bubbles: true,
+          pointerId: FAKE_MOUSE_POINTER_ID,
+          pointerType: 'mouse',
+          button: 0
+        })
       );
       if (pop.contains(focus)) reacquire();
       return;
     }
     const before = layer(),
-      html = before?.textContent;
+      textBefore = before?.textContent;
     let clicked = false;
     const saw = () => {
       clicked = true;
@@ -782,7 +828,7 @@ export function installGamepad({
       document.removeEventListener('click', saw, true);
     }
     // The duel's right click presses a visible Cancel; a dialog that is still open and untouched closes instead.
-    if (before && before.open && layer() === before && !clicked && before.textContent === html) back(before);
+    if (before && before.open && layer() === before && !clicked && before.textContent === textBefore) back(before);
   }
   // A selection that sat on a tab follows the tab that RB / LB opened (the click may have re-rendered the tabs).
   function followTab(find) {
@@ -793,9 +839,11 @@ export function installGamepad({
       }, 60);
     return !!find;
   }
+  // Whether the element scrolls (and has more to show) in that direction.
   const scrolls = (el, vertical) =>
     (vertical ? el.scrollHeight > el.clientHeight + 2 : el.scrollWidth > el.clientWidth + 2) &&
     /auto|scroll|overlay/.test(getComputedStyle(el)[vertical ? 'overflowY' : 'overflowX']);
+  // The scroller holding the selection, else the biggest one in the active layer, else the page.
   function findScroller(vertical) {
     for (let el = focus?.parentElement; el && el !== document.body; el = el.parentElement)
       if (scrolls(el, vertical)) return el;
@@ -803,14 +851,15 @@ export function installGamepad({
       area = 0;
     for (const el of (layer() || document.body).querySelectorAll('*')) {
       if (!el.clientHeight || el.closest('.pad-cursor,.pad-legend') || !scrolls(el, vertical)) continue;
-      const a = el.clientWidth * el.clientHeight;
-      if (a > area) {
-        area = a;
+      const elArea = el.clientWidth * el.clientHeight;
+      if (elArea > area) {
+        area = elArea;
         best = el;
       }
     }
     return best || document.scrollingElement;
   }
+  // Controller input shows the cursor and hover again (pad mode).
   function wake() {
     if (!active) {
       active = true;
@@ -829,6 +878,7 @@ export function installGamepad({
     legendBox?.classList.remove('on');
     legendKey = '';
   }
+  // The polling loop, once per animation frame while a pad is connected: reads every pad and merges them into one.
   function tick(now) {
     // Settings › Controller Input off (Valin_Lenoir, Discord 2026-11-28): stop polling; the setting restarts it.
     raf = 0;
@@ -838,24 +888,24 @@ export function installGamepad({
       return;
     }
     raf = requestAnimationFrame(tick);
-    const state = list.map(p => settle(rest, p.index + ':' + p.id, readPad(p))),
+    const state = list.map(pad => settle(rest, pad.index + ':' + pad.id, readPad(pad))),
       pressed = new Array(16).fill(false);
     let lx = 0,
       ly = 0,
       rx = 0,
       ry = 0;
     const used = list.find(
-      (p, i) => state[i].pressed.some(Boolean) || Math.abs(state[i].lx) > DEAD || Math.abs(state[i].ly) > DEAD
+      (_, i) => state[i].pressed.some(Boolean) || Math.abs(state[i].lx) > DEAD || Math.abs(state[i].ly) > DEAD
     );
     if (used) padType = padKind(used.id);
-    for (const s of state) {
-      s.pressed.forEach((v, i) => {
-        if (v) pressed[i] = true;
+    for (const sample of state) {
+      sample.pressed.forEach((down, i) => {
+        if (down) pressed[i] = true;
       });
-      if (Math.abs(s.lx) > Math.abs(lx)) lx = s.lx;
-      if (Math.abs(s.ly) > Math.abs(ly)) ly = s.ly;
-      if (Math.abs(s.rx) > Math.abs(rx)) rx = s.rx;
-      if (Math.abs(s.ry) > Math.abs(ry)) ry = s.ry;
+      if (Math.abs(sample.lx) > Math.abs(lx)) lx = sample.lx;
+      if (Math.abs(sample.ly) > Math.abs(ly)) ly = sample.ly;
+      if (Math.abs(sample.rx) > Math.abs(rx)) rx = sample.rx;
+      if (Math.abs(sample.ry) > Math.abs(ry)) ry = sample.ry;
     }
     const dir =
       pressed[UP] || ly < -DEAD
@@ -870,11 +920,12 @@ export function installGamepad({
     const any = pressed.some(Boolean) || dir || Math.abs(rx) > DEAD || Math.abs(ry) > DEAD;
     if (any) wake();
     if (active) {
-      apply({ now, dir, heldDir, any, rx, ry, downs: pressed.map((v, i) => v && !prev[i]) });
+      apply({ now, dir, heldDir, any, rx, ry, downs: pressed.map((down, i) => down && !prev[i]) });
     }
     heldDir = dir;
     prev = pressed;
   }
+  // Acts on one frame of merged input (downs: buttons newly pressed this frame; dir: the held direction "dx,dy").
   function apply({ now, dir, heldDir, any, rx, ry, downs }) {
     if (!active) return;
     const down = i => downs[i];
@@ -1023,12 +1074,12 @@ export function installGamepad({
     if (check) {
       // A new prompt (chain, zone or target pick), or choices appearing where there were none, moves the selection onto a choice once.
       // Read-only windows (inspection, piles, log) report the prompt with no element, so closing them leaves the cursor alone.
-      const s = held() ? null : snap();
-      if (!s) snapIdle = true;
-      else if (s.el && (s.key !== snapKey || snapIdle)) {
-        snapKey = s.key;
+      const snapped = held() ? null : snap();
+      if (!snapped) snapIdle = true;
+      else if (snapped.el && (snapped.key !== snapKey || snapIdle)) {
+        snapKey = snapped.key;
         snapIdle = false;
-        if (s.el !== focus) setFocus(s.el);
+        if (snapped.el !== focus) setFocus(snapped.el);
       }
       showLegend();
     }

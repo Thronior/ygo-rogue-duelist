@@ -5,13 +5,16 @@
 import { pageRect, pageHeight } from './ui-zoom.js';
 import { CARD, INTRO, TOUR, NUDGE, FREE_PLAY } from './tutorial-duel.js';
 
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // CSS class (styled in mobile.css) put on whatever the player should tap next.
 const GLOW = 'lesson-target';
+// On a wide screen the bubble is at most this many pixels wide, and at most this share of the mat's width.
+const BUBBLE_MAX_WIDTH = 440;
+const BUBBLE_MAT_SHARE = 0.74;
 
 // The bubble element is .lesson-coach; the exit and Next buttons carry data-lesson="exit" / "next".
 export class LessonCoach {
@@ -22,19 +25,19 @@ export class LessonCoach {
     this.waiting = null;
     this.caption = null;
     this.note = null;
-    const el = (this.el = document.createElement('aside'));
-    el.className = 'lesson-coach';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
-    el.hidden = true;
-    el.addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
+    const bubble = (this.el = document.createElement('aside'));
+    bubble.className = 'lesson-coach';
+    bubble.setAttribute('role', 'status');
+    bubble.setAttribute('aria-live', 'polite');
+    bubble.hidden = true;
+    bubble.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button) return;
       e.stopPropagation();
-      if (b.dataset.lesson === 'next') this.advance();
-      if (b.dataset.lesson === 'exit') this.host.exit();
+      if (button.dataset.lesson === 'next') this.advance();
+      if (button.dataset.lesson === 'exit') this.host.exit();
     });
-    document.body.append(el);
+    document.body.append(bubble);
   }
   // Removes the bubble and releases any waiting card() promise so the tutorial script can finish.
   destroy() {
@@ -44,12 +47,12 @@ export class LessonCoach {
     this.el.remove();
   }
   clearGlow() {
-    for (const x of document.querySelectorAll('.' + GLOW)) x.classList.remove(GLOW);
+    for (const element of document.querySelectorAll('.' + GLOW)) element.classList.remove(GLOW);
   }
   // Glows the given elements (arrays and nulls are fine) and clears the previous glow.
   glow(...targets) {
     this.clearGlow();
-    for (const t of targets.flat()) if (t) t.classList.add(GLOW);
+    for (const target of targets.flat()) if (target) target.classList.add(GLOW);
   }
   // Fills the bubble. Skips the DOM rewrite when nothing changed (this runs after every duel redraw).
   // next = true shows a Next button and blocks play until it is pressed.
@@ -69,28 +72,28 @@ export class LessonCoach {
     const mat = document.querySelector('.duel .mat'),
       lp = document.querySelector('.duel .lpbar'),
       box = document.querySelector('.duel>.inspection'),
-      s = this.el.style;
+      style = this.el.style;
     if (!mat || !lp || !box) return;
     if (matchMedia('(orientation:portrait)').matches) {
-      const r = pageRect(box);
-      Object.assign(s, {
+      const rect = pageRect(box);
+      Object.assign(style, {
         left: '8px',
         right: '8px',
         width: 'auto',
         top: 'auto',
-        bottom: Math.max(0, pageHeight() - r.bottom + 6) + 'px'
+        bottom: Math.max(0, pageHeight() - rect.bottom + 6) + 'px'
       });
     } else {
-      const r = pageRect(mat),
-        width = Math.min(440, r.width * 0.74);
-      // An explanation of the opponent's own cards sits over the player's back row instead, so their hand and field stay in view.
+      const rect = pageRect(mat),
+        width = Math.min(BUBBLE_MAX_WIDTH, rect.width * BUBBLE_MAT_SHARE);
+      // An explanation of the opponent'style own cards sits over the player'style back row instead, so their hand and field stay in view.
       const low = this.waiting?.info.dock === 'low';
-      Object.assign(s, {
-        left: Math.round(r.left + r.width / 2 - width / 2) + 'px',
+      Object.assign(style, {
+        left: Math.round(rect.left + rect.width / 2 - width / 2) + 'px',
         right: 'auto',
         width: Math.round(width) + 'px',
         top: low ? 'auto' : Math.round(pageRect(lp).bottom + 4) + 'px',
-        bottom: low ? Math.max(0, Math.round(pageHeight() - r.bottom)) + 'px' : 'auto'
+        bottom: low ? Math.max(0, Math.round(pageHeight() - rect.bottom)) + 'px' : 'auto'
       });
     }
   }
@@ -145,10 +148,11 @@ export class LessonCoach {
     const button = () => document.querySelector(`.phases [data-phase="${info.phase}"]`);
     // The strip shows the phase the duel has already reached; light the one being explained instead.
     const strip = [...document.querySelectorAll('.phases [data-phase]')],
-      lit = strip.filter(b => b.classList.contains('active'));
+      lit = strip.filter(phaseButton => phaseButton.classList.contains('active'));
     // on: lights only the explained phase; off: puts back the phase the duel is really in.
     const mark = on => {
-      for (const b of strip) b.classList.toggle('active', on ? b === button() : lit.includes(b));
+      for (const phaseButton of strip)
+        phaseButton.classList.toggle('active', on ? phaseButton === button() : lit.includes(phaseButton));
     };
     if (info.block) {
       mark(true);
@@ -175,10 +179,10 @@ export class LessonCoach {
   nudge() {
     this.note = NUDGE;
     this.sync();
-    const el = this.el;
-    el.classList.remove('lesson-shake');
-    void el.offsetWidth;
-    el.classList.add('lesson-shake');
+    const bubble = this.el;
+    bubble.classList.remove('lesson-shake');
+    void bubble.offsetWidth; // forces a layout so the shake animation restarts
+    bubble.classList.add('lesson-shake');
   }
   // Redraws the bubble and the glow for whatever is on screen. Called after every duel redraw.
   sync() {
@@ -190,9 +194,9 @@ export class LessonCoach {
     }
     const step = this.step;
     if (step?.beat) {
-      const b = step.beat;
-      this.draw({ text: b.say, why: b.why, note: this.note || '' });
-      this.glow(this.target(b.show));
+      const beat = step.beat;
+      this.draw({ text: beat.say, why: beat.why, note: this.note || '' });
+      this.glow(this.target(beat.show));
       return;
     }
     if (step?.free) {
@@ -210,29 +214,29 @@ export class LessonCoach {
   }
   // The element to tap next: an open action menu or prompt first, then the card or phase button that leads to it.
   target(show) {
-    const q = s => document.querySelector(s);
+    const query = selector => document.querySelector(selector);
     if (show.act) {
-      const b = q(`.action-pop [data-act="${show.act}"]`);
-      if (b) return [b];
+      const button = query(`.action-pop [data-act="${show.act}"]`);
+      if (button) return [button];
     }
     if (show.prompt === 'confirm') {
-      const ok = q(
+      const ok = query(
         '.reaction-confirm:not([disabled]),[data-do="confirm-target"]:not([disabled]),[data-do="unselect-done"]:not([disabled])'
       );
       if (ok) return [ok];
     }
     if (show.prompt === 'call') {
-      const ok = q('[data-do="choice-confirm"]:not([disabled])');
+      const ok = query('[data-do="choice-confirm"]:not([disabled])');
       if (ok) return [ok];
       const calls = [...document.querySelectorAll('.tw-calls button,.prompt .choices button')];
-      return [calls.find(b => /tails/i.test(b.textContent + b.getAttribute('aria-label'))) || calls.at(-1)];
+      return [calls.find(call => /tails/i.test(call.textContent + call.getAttribute('aria-label'))) || calls.at(-1)];
     }
-    if (show.phase) return [q(`.phases [data-phase="${show.phase}"]`)];
-    if (show.hand) return [q(`.hand [data-code="${show.hand}"] img`)];
+    if (show.phase) return [query(`.phases [data-phase="${show.phase}"]`)];
+    if (show.hand) return [query(`.hand [data-code="${show.hand}"] img`)];
     if (show.zone)
       return [
-        q(`.zone:not(.enemy)[data-code="${show.zone}"]`) ||
-          q(`.zone:not(.enemy)[data-zone^="0,8,"] img`)?.closest('.zone')
+        query(`.zone:not(.enemy)[data-code="${show.zone}"]`) ||
+          query(`.zone:not(.enemy)[data-zone^="0,8,"] img`)?.closest('.zone')
       ];
     return [];
   }

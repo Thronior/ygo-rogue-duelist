@@ -38,11 +38,28 @@ const freshSeed = previous => {
   const value = globalThis.crypto?.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Date.now() >>> 0;
   return value === previous >>> 0 ? (value + 1) >>> 0 : value;
 };
-const esc = s =>
-  String(s ?? '').replace(
+// Escapes text for the HTML strings below.
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
+// Seeds from the clock stay below 2^31 - 1.
+const SEED_MODULUS = 2147483647;
+// Lines kept in the duel log, and visual cues queued for the presenter.
+const MAX_LOG_LINES = 1500;
+const MAX_QUEUED_CUES = 400;
+// EDOPro bits: face-up = POS_FACEUP_ATTACK 0x1 | POS_FACEUP_DEFENSE 0x4; defense = POS_FACEUP_DEFENSE 0x4 |
+// POS_FACEDOWN_DEFENSE 0x8; TYPE_MONSTER 0x1.
+const POS_FACEUP = 5;
+const POS_DEFENSE = 12;
+const TYPE_MONSTER = 1;
+// Tournament timing (ms): the VS intro before a duel, the pause on a finished duel, the bracket before the next duel.
+const VS_INTRO_MS = 2300;
+const RESULT_PAUSE_MS = 3500;
+const NEXT_DUEL_DELAY_MS = 5000;
+// Skip duel replays a drawn duel at most this many times.
+const MAX_SKIPPED_DUELS = 16;
 // `root` is the element to draw into, `content` the game data, `inspect`/`dialog` helpers from mobile.js, `onExit` leaves
 // the screen. Options may include `presenter` (draws on the real duel screen with animations instead of this board).
 export class CPUViewer {
@@ -59,17 +76,17 @@ export class CPUViewer {
     this.characters = this.ids.slice(0, 2);
     this.tiers = [0, 0];
     this.testDeck = null;
-    this.seed = Date.now() % 2147483647;
+    this.seed = Date.now() % SEED_MODULUS;
     this.speed = 700;
     this.paused = true;
     this.reveal = true;
     this.history = [];
     this.generation = 0;
     this.listener = e => {
-      const b = e.target.closest('[data-cpu]');
-      if (!b) return;
+      const button = e.target.closest('[data-cpu]');
+      if (!button) return;
       e.stopImmediatePropagation();
-      this.action(b.dataset.cpu, b).catch(error => {
+      this.action(button.dataset.cpu, button).catch(error => {
         this.paused = true;
         this.error = error.message;
         if (this.state) this.render();
@@ -105,14 +122,14 @@ export class CPUViewer {
     this.ownDecks ??= [null, null];
     const side = this.editSide,
       id = this.characters[side],
-      ch = this.content.characters[id],
+      character = this.content.characters[id],
       own = this.ownDecks[side],
       deck = own?.deck || this.content.cpuDecks[id][this.tiers[side]];
-    this.category ??= ch.ultimate_collector ? 'uc' : 'regular';
+    this.category ??= character.ultimate_collector ? 'uc' : 'regular';
     const ownList = this.category === 'mine' ? this.ownDeckList() : null,
-      regularCount = this.ids.filter(i => !this.content.characters[i].ultimate_collector).length;
+      regularCount = this.ids.filter(other => !this.content.characters[other].ultimate_collector).length;
     const visibleIds = this.ids.filter(
-      i => !!this.content.characters[i].ultimate_collector === (this.category === 'uc')
+      other => !!this.content.characters[other].ultimate_collector === (this.category === 'uc')
     );
     this.root.innerHTML = `<section class="page character-select-page cpu-setup"><header><button data-cpu="editor">Deck editor</button>${this.options?.presenter ? '<button data-cpu="tournament">Tournament</button>' : ''}${this.headerExtra()}<button class="cpu-exit" data-cpu="exit" aria-label="Exit" title="Exit">×</button></header><div class="cpu-picker-title"><h2>${this.text.title}</h2><p>${this.text.subtitle}</p><nav class="cpu-category-tabs" aria-label="Opponent category">${[
       ['regular', 'Characters'],
@@ -125,17 +142,17 @@ export class CPUViewer {
       )
       .join(
         ''
-      )}</nav></div><div class="char-layout"><div class="roster cpu-roster-${this.category}${ownList ? ' cpu-own-roster' : ''}" style="--roster-rows:${ownList ? Math.max(4, Math.ceil(ownList.length / 6)) : Math.max(1, Math.ceil(visibleIds.length / 6))}">${ownList ? this.ownDeckTiles(ownList) : visibleIds.map(i => `<button class="portrait ${i === id ? 'selected' : ''}" data-cpu="character" data-id="${i}" aria-label="Choose ${esc(this.content.characters[i].name)}" title="${esc(this.content.characters[i].name)}" aria-pressed="${i === id}"><img loading="lazy" decoding="async" src="assets/${this.content.characters[i].sprite}" alt=""><span>${esc(this.content.characters[i].name)}</span>${this.seatBadge(i)}</button>`).join('')}</div><div class="duelist-selection"><div class="cpu-side-tabs${this.seats().length > 2 ? ' cpu-side-tabs-four' : ''}">${this.seats()
+      )}</nav></div><div class="char-layout"><div class="roster cpu-roster-${this.category}${ownList ? ' cpu-own-roster' : ''}" style="--roster-rows:${ownList ? Math.max(4, Math.ceil(ownList.length / 6)) : Math.max(1, Math.ceil(visibleIds.length / 6))}">${ownList ? this.ownDeckTiles(ownList) : visibleIds.map(other => `<button class="portrait ${other === id ? 'selected' : ''}" data-cpu="character" data-id="${other}" aria-label="Choose ${esc(this.content.characters[other].name)}" title="${esc(this.content.characters[other].name)}" aria-pressed="${other === id}"><img loading="lazy" decoding="async" src="assets/${this.content.characters[other].sprite}" alt=""><span>${esc(this.content.characters[other].name)}</span>${this.seatBadge(other)}</button>`).join('')}</div><div class="duelist-selection"><div class="cpu-side-tabs${this.seats().length > 2 ? ' cpu-side-tabs-four' : ''}">${this.seats()
       .map(
-        p =>
-          `<button data-cpu="side" data-side="${p}" class="${side === p ? 'active' : ''}" aria-pressed="${side === p}"><small>${this.seatLabel(p)}</small><strong>${esc(this.ownDecks[p]?.title || this.content.characters[this.characters[p]].name)}</strong></button>`
+        seat =>
+          `<button data-cpu="side" data-side="${seat}" class="${side === seat ? 'active' : ''}" aria-pressed="${side === seat}"><small>${this.seatLabel(seat)}</small><strong>${esc(this.ownDecks[seat]?.title || this.content.characters[this.characters[seat]].name)}</strong></button>`
       )
       .join(
         ''
-      )}</div><aside class="char-details"><div class="duelist-hero" style="background-image:url('assets/${ch.background || 'character-backgrounds/' + id + '.jpg'}')"><img src="assets/${ch.sprite}" alt="${esc(ch.name)}"><h2>${esc(ch.name)}</h2></div><div class="cpu-deck-select">${own ? `<h3>${this.text.ownDeck || 'Your deck'}</h3><p class="cpu-own-title"><strong>${esc(own.title)}</strong></p><p class="cpu-own-pilot"><small>Played by</small> ${esc(ch.name)}</p>` : ''}${own ? '' : `<h3>Choose Deck</h3><div class="cpu-tier-tabs">${this.content.cpuDecks[id].map((record, t) => `<button data-cpu="tier" data-tier="${t}" class="${this.tiers[side] === t ? 'active' : ''}" aria-pressed="${this.tiers[side] === t}">${esc(record.label || ['Tier 1', 'Tier 2', 'Tier 3', 'Endless'][t] || 'Deck')}</button>`).join('')}</div>`}<p>${deck.main.length} main deck cards${deck.extra.length ? ' · ' + deck.extra.length + ' Extra Deck' : ''}</p><button data-cpu="deck">Inspect deck</button>${own ? ' <button data-cpu="clear-own">Use campaign deck</button>' : ''}</div>${this.seatExtra(side)}</aside><p class="cpu-fair-match">${this.text.footer}</p><button class="primary cpu-start" data-cpu="start">${this.text.start}</button></div></div></section>`;
+      )}</div><aside class="char-details"><div class="duelist-hero" style="background-image:url('assets/${character.background || 'character-backgrounds/' + id + '.jpg'}')"><img src="assets/${character.sprite}" alt="${esc(character.name)}"><h2>${esc(character.name)}</h2></div><div class="cpu-deck-select">${own ? `<h3>${this.text.ownDeck || 'Your deck'}</h3><p class="cpu-own-title"><strong>${esc(own.title)}</strong></p><p class="cpu-own-pilot"><small>Played by</small> ${esc(character.name)}</p>` : ''}${own ? '' : `<h3>Choose Deck</h3><div class="cpu-tier-tabs">${this.content.cpuDecks[id].map((record, tier) => `<button data-cpu="tier" data-tier="${tier}" class="${this.tiers[side] === tier ? 'active' : ''}" aria-pressed="${this.tiers[side] === tier}">${esc(record.label || ['Tier 1', 'Tier 2', 'Tier 3', 'Endless'][tier] || 'Deck')}</button>`).join('')}</div>`}<p>${deck.main.length} main deck cards${deck.extra.length ? ' · ' + deck.extra.length + ' Extra Deck' : ''}</p><button data-cpu="deck">Inspect deck</button>${own ? ' <button data-cpu="clear-own">Use campaign deck</button>' : ''}</div>${this.seatExtra(side)}</aside><p class="cpu-fair-match">${this.text.footer}</p><button class="primary cpu-start" data-cpu="start">${this.text.start}</button></div></div></section>`;
   }
-  // Hooks for the Sandbox setup (sandbox-setup.js), which reuses this screen for a player-versus-CPU duel.
-  // Wording of the setup screen; subclasses override it.
+  // Hooks for the Sandbox setup (sandbox-setup.js), which reuses this screen for a player-versus-CPU duel; the hooks
+  // below return this screen's own values. Wording of the setup screen:
   get text() {
     return {
       title: 'Watch CPU duel',
@@ -145,14 +162,13 @@ export class CPUViewer {
       testLabel: false
     };
   }
-  seatLabel(p) {
-    return 'CPU ' + (p + 1);
+  // A seat's name on its tab, and extra controls under the seat's details.
+  seatLabel(seat) {
+    return 'CPU ' + (seat + 1);
   }
   seatExtra() {
     return '';
   }
-  // Seats shown, in tab order (Free Duels' Tag Duel adds a partner and a second opponent), extra header buttons, and the
-  // seat badge on a roster portrait.
   // Seats shown, in tab order (Free Duels' Tag Duel adds a partner and a second opponent), extra header buttons, and the
   // seat badge on a roster portrait.
   seats() {
@@ -162,9 +178,10 @@ export class CPUViewer {
     return '';
   }
   seatBadge(id) {
-    const p = this.seats().find(p => this.characters[p] === id);
-    return p == null ? '' : `<b class="cpu-seat">${this.seatLabel(p)}</b>`;
+    const seat = this.seats().find(candidate => this.characters[candidate] === id);
+    return seat == null ? '' : `<b class="cpu-seat">${this.seatLabel(seat)}</b>`;
   }
+  // The deck editor's Test duel button: here, pick the opposing CPU deck.
   editedDeck(deck, title, label) {
     return this.chooseTestOpponent(deck, title, label);
   }
@@ -177,26 +194,27 @@ export class CPUViewer {
     } catch {}
     const custom = [],
       edited = [];
-    for (const [key, v] of Object.entries(saved)) {
+    for (const [key, draft] of Object.entries(saved)) {
       if (key.startsWith('custom:')) {
-        custom.push({ key, title: v.title, label: 'Custom deck', deck: v.deck, character: null });
+        custom.push({ key, title: draft.title, label: 'Custom deck', deck: draft.deck, character: null });
         continue;
       }
       const cut = key.indexOf(':'),
         character = Number(key.slice(0, cut)),
-        tier = this.content.cpuDecks[character]?.findIndex(r => r.label === key.slice(cut + 1));
+        tier = this.content.cpuDecks[character]?.findIndex(record => record.label === key.slice(cut + 1));
       if (this.ids.includes(character) && tier >= 0)
         edited.push({
           key,
           title: this.content.characters[character].name,
           label: key.slice(cut + 1),
-          deck: v.deck,
+          deck: draft.deck,
           character,
           tier
         });
     }
     return [...custom.sort((a, b) => a.key.localeCompare(b.key)), ...edited];
   }
+  // The My decks roster: a "+ New Deck" tile, then one tile per saved deck.
   ownDeckTiles(list) {
     const add =
       '<button class="cpu-new-deck" data-cpu="new-deck"><b aria-hidden="true">+</b><span>New Deck</span></button>';
@@ -206,46 +224,47 @@ export class CPUViewer {
   ownDeckTileList(list) {
     // The deck's picture when it has no character: its first monster, else its first card.
     const monster = deck =>
-      deck.main.find(i => this.content.cards.find(c => c.id === i)?.data?.type & 1) ?? deck.main[0];
+      deck.main.find(id => this.content.cards.find(card => card.id === id)?.data?.type & TYPE_MONSTER) ?? deck.main[0];
     return list
-      .map(o => {
-        const picture = o.character
-            ? this.content.characters[o.character].sprite
-            : monster(o.deck) != null
-              ? `cards/${monster(o.deck)}.jpg`
+      .map(entry => {
+        const picture = entry.character
+            ? this.content.characters[entry.character].sprite
+            : monster(entry.deck) != null
+              ? `cards/${monster(entry.deck)}.jpg`
               : '',
-          seat = this.seats().find(p => this.ownDecks[p]?.key === o.key) ?? -1;
+          seat = this.seats().find(candidate => this.ownDecks[candidate]?.key === entry.key) ?? -1;
         // Discord Dec 1: a × on every saved deck deletes it (after a confirm). An empty deck is greyed instead of disabled,
         // so its × still takes taps; choosing it still does nothing.
-        const remove = `<b class="cpu-own-delete" role="button" tabindex="0" data-cpu="delete-own" data-key="${esc(o.key)}" aria-label="Delete ${esc(o.title)}" title="Delete">×</b>`;
-        return `<button class="portrait cpu-own-deck ${o.character ? '' : 'cpu-own-custom'} ${seat === this.editSide ? 'selected' : ''}${o.deck.main.length ? '' : ' cpu-own-unplayable'}" data-cpu="own" data-key="${esc(o.key)}" aria-label="Choose ${esc(o.title)}" ${o.deck.main.length ? '' : 'aria-disabled="true"'}>${picture ? `<img loading="lazy" decoding="async" src="assets/${esc(picture)}" alt="">` : ''}<span>${esc(o.title)}</span><small>${esc(o.label)}</small>${seat >= 0 ? `<b class="cpu-seat">${this.seatLabel(seat)}</b>` : ''}${remove}</button>`;
+        const remove = `<b class="cpu-own-delete" role="button" tabindex="0" data-cpu="delete-own" data-key="${esc(entry.key)}" aria-label="Delete ${esc(entry.title)}" title="Delete">×</b>`;
+        return `<button class="portrait cpu-own-deck ${entry.character ? '' : 'cpu-own-custom'} ${seat === this.editSide ? 'selected' : ''}${entry.deck.main.length ? '' : ' cpu-own-unplayable'}" data-cpu="own" data-key="${esc(entry.key)}" aria-label="Choose ${esc(entry.title)}" ${entry.deck.main.length ? '' : 'aria-disabled="true"'}>${picture ? `<img loading="lazy" decoding="async" src="assets/${esc(picture)}" alt="">` : ''}<span>${esc(entry.title)}</span><small>${esc(entry.label)}</small>${seat >= 0 ? `<b class="cpu-seat">${this.seatLabel(seat)}</b>` : ''}${remove}</button>`;
       })
       .join('');
   }
   // Asks first; deleting also clears any seat that was using that deck.
   deleteOwnDeck(key) {
-    const o = this.ownDeckList().find(x => x.key === key);
+    const o = this.ownDeckList().find(entry => entry.key === key);
     if (!o) return;
-    const d = document.createElement('dialog');
-    d.className = 'cpu-own-delete-confirm';
-    d.innerHTML = `<p>${esc(`Delete "${o.title}"? This can't be undone.`)}</p><div class="cpu-own-delete-buttons"><button type="button" data-no>Cancel</button><button type="button" class="primary" data-yes>Delete</button></div>`;
-    d.querySelector('[data-no]').onclick = () => d.close();
-    d.querySelector('[data-yes]').onclick = () => {
-      d.close();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'cpu-own-delete-confirm';
+    dialog.innerHTML = `<p>${esc(`Delete "${o.title}"? This can't be undone.`)}</p><div class="cpu-own-delete-buttons"><button type="button" data-no>Cancel</button><button type="button" class="primary" data-yes>Delete</button></div>`;
+    dialog.querySelector('[data-no]').onclick = () => dialog.close();
+    dialog.querySelector('[data-yes]').onclick = () => {
+      dialog.close();
       try {
         deleteSavedCPUDeck(key);
       } catch {
         this.dialog('My decks', '<p>Storage is full or unavailable.</p>');
         return;
       }
-      for (let p = 0; p < 2; p++) if (this.ownDecks?.[p]?.key === key) this.ownDecks[p] = null;
+      for (let seat = 0; seat < 2; seat++) if (this.ownDecks?.[seat]?.key === key) this.ownDecks[seat] = null;
       this.remember?.();
       this.setup();
     };
-    d.onclose = () => d.remove();
-    document.body.append(d);
-    d.showModal();
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
   }
+  // Test duel from the deck editor: pick any other character's deck to play the edited deck against.
   chooseTestOpponent(deck, title, label = '') {
     const side = this.editSide,
       opponentSide = 1 - side,
@@ -256,12 +275,12 @@ export class CPUViewer {
         this.content.cpuDecks[id].map((record, tier) => ({ id, tier, record, character: this.content.characters[id] }))
       );
     if (!options.length) throw Error('No opposing CPU decks are available.');
-    const d = document.createElement('dialog');
-    d.className = 'cpu-test-picker';
-    d.innerHTML = `<header><h2>Choose an opposing deck</h2><button type="button" data-test-close>Cancel</button></header><p>Testing your edited deck: <strong>${esc(title)}</strong>${label ? ` · ${esc(label)}` : ''}</p><div class="cpu-test-deck-list">${options.map(({ id, tier, record, character }) => `<button type="button" class="cpu-test-deck" data-test-character="${id}" data-test-tier="${tier}"><span><strong>${esc(character.name)}</strong><small>${esc(record.label || 'Deck ' + (tier + 1))}</small></span><small>${record.main.length} main${record.extra?.length ? ' · ' + record.extra.length + ' extra' : ''}</small></button>`).join('')}</div>`;
-    d.addEventListener('click', e => {
+    const picker = document.createElement('dialog');
+    picker.className = 'cpu-test-picker';
+    picker.innerHTML = `<header><h2>Choose an opposing deck</h2><button type="button" data-test-close>Cancel</button></header><p>Testing your edited deck: <strong>${esc(title)}</strong>${label ? ` · ${esc(label)}` : ''}</p><div class="cpu-test-deck-list">${options.map(({ id, tier, record, character }) => `<button type="button" class="cpu-test-deck" data-test-character="${id}" data-test-tier="${tier}"><span><strong>${esc(character.name)}</strong><small>${esc(record.label || 'Deck ' + (tier + 1))}</small></span><small>${record.main.length} main${record.extra?.length ? ' · ' + record.extra.length + ' extra' : ''}</small></button>`).join('')}</div>`;
+    picker.addEventListener('click', e => {
       if (e.target.closest('[data-test-close]')) {
-        d.close();
+        picker.close();
         return;
       }
       const button = e.target.closest('[data-test-character]');
@@ -272,7 +291,7 @@ export class CPUViewer {
       this.characters[opponentSide] = id;
       this.tiers[opponentSide] = tier;
       this.testDeck = { deck: structuredClone(deck), title, label, side };
-      d.close();
+      picker.close();
       this.editor?.destroy();
       this.editor = null;
       this.start().catch(error => {
@@ -280,13 +299,13 @@ export class CPUViewer {
         this.dialog('CPU duel', `<p>${esc(error.message)}</p>`);
       });
     });
-    d.onclose = () => {
-      d.remove();
-      if (this.testPicker === d) this.testPicker = null;
+    picker.onclose = () => {
+      picker.remove();
+      if (this.testPicker === picker) this.testPicker = null;
     };
-    document.body.append(d);
-    this.testPicker = d;
-    d.showModal();
+    document.body.append(picker);
+    this.testPicker = picker;
+    picker.showModal();
   }
   // Builds and plays a duel from the chosen decks. `repeat` keeps the same seed (Restart, Step back); `replay` = answers to
   // re-apply instantly (25 at a time, yielding to the browser between batches); `generation` drops a start that a newer one overtook.
@@ -318,7 +337,7 @@ export class CPUViewer {
     this.engine = created;
     const decks = this.testDeck
       ? cpuMatchDecks(this.characters, this.tiers, this.content.cpuDecks, this.testDeck)
-      : this.characters.map((id, p) => this.ownDecks?.[p]?.deck || this.content.cpuDecks[id][this.tiers[p]]);
+      : this.characters.map((id, seat) => this.ownDecks?.[seat]?.deck || this.content.cpuDecks[id][this.tiers[seat]]);
     // Spectator matches deliberately receive no campaign passive script or modifiers.
     const main = shuffleCPUMainDecks(decks, this.seed);
     // A tournament duel uses the tournament's starting LP and opening hand (tournament settings, user Dec 12).
@@ -350,33 +369,34 @@ export class CPUViewer {
     this.render();
     this.schedule();
   }
-  // Moves the engine's new visual events into the text history (kept to 1500 lines) and, with a presenter, into the cue list.
+  // Moves the engine's new visual events into the text history (kept to MAX_LOG_LINES) and, with a presenter, into the cue list.
   capture() {
     const raw = this.engine.visuals.splice(0);
     if (this.options?.presenter) {
       (this.cues ??= []).push(...raw);
-      if (this.cues.length > 400) this.cues.splice(0, this.cues.length - 400);
+      if (this.cues.length > MAX_QUEUED_CUES) this.cues.splice(0, this.cues.length - MAX_QUEUED_CUES);
     }
-    const events = raw.filter(x => x.kind !== 'move' && x.kind !== 'draw');
-    for (const e of events) {
-      const actor = this.content.characters[this.characters[e.player ?? e.card?.controller ?? this.state.player]].name;
+    const events = raw.filter(visual => visual.kind !== 'move' && visual.kind !== 'draw');
+    for (const event of events) {
+      const actor =
+        this.content.characters[this.characters[event.player ?? event.card?.controller ?? this.state.player]].name;
       this.history.push(
-        e.kind === 'lp'
-          ? `${actor}: ${e.amount > 0 ? '+' + e.amount : e.amount < 0 ? '-' + statText(-e.amount) : e.amount} LP`
-          : e.kind === 'turn'
+        event.kind === 'lp'
+          ? `${actor}: ${event.amount > 0 ? '+' + event.amount : event.amount < 0 ? '-' + statText(-event.amount) : event.amount} LP`
+          : event.kind === 'turn'
             ? `${actor}'s turn`
-            : e.text || e.kind
+            : event.text || event.kind
       );
     }
-    if (this.history.length > 1500) this.history.splice(0, this.history.length - 1500);
+    if (this.history.length > MAX_LOG_LINES) this.history.splice(0, this.history.length - MAX_LOG_LINES);
   }
-  // Watching on the duel screen (presenter, user Dec 10): the next step waits until this one's animations have played, then
-  // the speed's pause. Without a presenter the board below is drawn as before.
   // Auto-play continues while not paused and the duel is running.
   canContinue() {
     return !this.paused && !this.state?.finished && !!this.engine;
   }
-  // Queues the next CPU step after the speed delay (with a presenter: after its animations); `scheduled` is a token that cancels stale timers.
+  // Queues the next CPU step after the speed delay; `scheduled` is a token that cancels stale timers.
+  // Watching on the duel screen (presenter, user Dec 10): the next step waits until this one's animations have played, then
+  // the speed's pause. Without a presenter the board below is drawn as before.
   schedule() {
     clearTimeout(this.timer);
     const token = (this.scheduled = (this.scheduled || 0) + 1);
@@ -412,9 +432,11 @@ export class CPUViewer {
     this.options?.presenter?.leave();
     return this.playbackExit();
   }
+  // Where Bracket / Matchup leads: the bracket during a tournament, else the setup screen.
   playbackExit() {
     return this.match || this.tournament?.started ? this.showTournament() : this.setup();
   }
+  // Step back: replays the duel from its seed with every recorded answer but the last.
   async stepBack() {
     if (!this.decisions?.length) return;
     this.paused = true;
@@ -432,13 +454,13 @@ export class CPUViewer {
       response = structuredClone(saved ?? generated);
     this.decisions.push(structuredClone(response));
     this.history.push(
-      `${actor} · prompt ${prompt.type}: ${JSON.stringify(response, (_, v) => (typeof v === 'bigint' ? String(v) : v))}`
+      `${actor} · prompt ${prompt.type}: ${JSON.stringify(response, (_, value) => (typeof value === 'bigint' ? String(value) : value))}`
     );
     this.state = this.engine.respond(response);
     this.capture();
   }
-  // A tournament's turn limit ends the watched duel once it would go past that turn (turnLimitResult).
-  // One CPU decision, then redraw and queue the next.
+  // One CPU decision, then redraw and queue the next. A tournament's turn limit ends the watched duel once it would go
+  // past that turn (turnLimitResult).
   step() {
     if (!this.engine || this.state.finished) return;
     this.applyDecision();
@@ -449,59 +471,62 @@ export class CPUViewer {
     if (this.state.finished && this.match) this.tournamentDuelOver();
     this.schedule();
   }
+  // The side panel's card details (the last inspected card), or a hint before any.
   previewMarkup() {
-    const c = this.content.cards.find(c => c.id === this.preview);
-    return c
-      ? `<img src="assets/cards/${c.id}.jpg" alt="${esc(c.name)}"><h3>${esc(c.name)}</h3><div class="badges">${typeIcon(c)}${esc(c.type || '')} · ${esc(c.race || '')}${c.attribute ? ' · ' + esc(c.attribute) : ''}</div>${c.data.type & 1 ? `<div class="stats"><img class="genre-icon" src="assets/icons/level-star.png" alt="Level"> ${c.level}<br>ATK ${c.atk < 0 ? '?' : statText(c.atk)} / DEF ${c.defense < 0 ? '?' : statText(c.defense)}</div>` : ''}${genreIcons(c)}<div class="card-text">${esc(displayCardText(c.desc))}</div>`
+    const card = this.content.cards.find(c => c.id === this.preview);
+    return card
+      ? `<img src="assets/cards/${card.id}.jpg" alt="${esc(card.name)}"><h3>${esc(card.name)}</h3><div class="badges">${typeIcon(card)}${esc(card.type || '')} · ${esc(card.race || '')}${card.attribute ? ' · ' + esc(card.attribute) : ''}</div>${card.data.type & TYPE_MONSTER ? `<div class="stats"><img class="genre-icon" src="assets/icons/level-star.png" alt="Level"> ${card.level}<br>ATK ${card.atk < 0 ? '?' : statText(card.atk)} / DEF ${card.defense < 0 ? '?' : statText(card.defense)}</div>` : ''}${genreIcons(card)}<div class="card-text">${esc(displayCardText(card.desc))}</div>`
       : '<p>Tap any card to inspect it. Both hands and set cards are revealed to you.</p>';
   }
   // One card slot of the board grid; face-down cards stay hidden unless `reveal` is on.
-  zone(c, p, loc, seq, col, row, label = '') {
-    const visible = c && (this.reveal || !!(c.position & 5)),
+  zone(card, p, loc, seq, col, row, label = '') {
+    const visible = card && (this.reveal || !!(card.position & POS_FACEUP)),
       monster = loc === L.MZONE;
-    return `<button class="zone ${p ? 'enemy' : ''} ${!c ? 'empty' : ''} ${monster && c && c.position & 12 ? 'defense' : ''}" style="grid-column:${col};grid-row:${row}" ${c && visible ? `data-cpu="inspect" data-code="${c.code}" aria-label="Inspect ${esc(this.engine.name(c.code))}"` : 'disabled'}>${c ? `<img src="${visible ? 'assets/cards/' + c.code + '.jpg' : 'assets/card-back.jpg'}" alt="${visible ? esc(this.engine.name(c.code)) : 'Set card'}">` : label}${c && visible && !(c.position & 5) ? '<span class="cpu-set-badge">SET</span>' : ''}${visible && monster ? `<span class="power">${statText(c.attack)} / ${statText(c.defense)}</span>` : ''}</button>`;
+    return `<button class="zone ${p ? 'enemy' : ''} ${!card ? 'empty' : ''} ${monster && card && card.position & POS_DEFENSE ? 'defense' : ''}" style="grid-column:${col};grid-row:${row}" ${card && visible ? `data-cpu="inspect" data-code="${card.code}" aria-label="Inspect ${esc(this.engine.name(card.code))}"` : 'disabled'}>${card ? `<img src="${visible ? 'assets/cards/' + card.code + '.jpg' : 'assets/card-back.jpg'}" alt="${visible ? esc(this.engine.name(card.code)) : 'Set card'}">` : label}${card && visible && !(card.position & POS_FACEUP) ? '<span class="cpu-set-badge">SET</span>' : ''}${visible && monster ? `<span class="power">${statText(card.attack)} / ${statText(card.defense)}</span>` : ''}</button>`;
   }
   // A Deck/Extra/Graveyard/Banished pile button (shows the top card or a count).
   pile(p, kind, col, row) {
     const items = this.state.players[p][kind],
       count = Array.isArray(items) ? items.filter(Boolean).length : items,
       top = Array.isArray(items) ? items.filter(Boolean).at(-1) : null;
-    const visible = top && (this.reveal || top.position & 5),
+    const visible = top && (this.reveal || top.position & POS_FACEUP),
       label = { deck: 'Deck', extra: 'Extra', grave: 'Graveyard', banished: 'Banished' }[kind];
     return `<button class="zone pile" style="grid-column:${col};grid-row:${row}" data-cpu="pile" data-player="${p}" data-kind="${kind}" aria-label="CPU ${p + 1} ${label}">${count ? `<img src="${visible ? 'assets/cards/' + top.code + '.jpg' : 'assets/card-back.jpg'}" alt="">` : ''}<span class="count">${count || 0}</span><span class="zone-name">${label}</span></button>`;
   }
+  // Draws the plain board (no presenter) or hands the step's cues to the presenter.
   render() {
     if (!this.state) return;
     if (this.options?.presenter) {
       this.presenting = this.options?.presenter.show(this, this.cues?.splice(0) || []);
       return;
     }
-    const s = this.state,
-      chars = this.characters.map(i => this.content.characters[i]),
+    const state = this.state,
+      duelists = this.characters.map(id => this.content.characters[id]),
       rows = [];
-    this.preview ??= s.players[0].hand.find(Boolean)?.code;
+    this.preview ??= state.players[0].hand.find(Boolean)?.code;
     rows.push(
       this.pile(1, 'deck', 2, 1),
       this.pile(1, 'extra', 8, 1),
       this.pile(1, 'grave', 2, 2),
       this.pile(1, 'banished', 1, 2),
-      this.zone(s.players[1].spells[5], 1, L.SZONE, 5, 8, 2, 'Field')
+      this.zone(state.players[1].spells[5], 1, L.SZONE, 5, 8, 2, 'Field')
     );
     for (let i = 0; i < 5; i++) {
       rows.push(
-        this.zone(s.players[1].spells[i], 1, L.SZONE, i, 7 - i, 1),
-        this.zone(s.players[1].monsters[i], 1, L.MZONE, i, 7 - i, 2),
-        this.zone(s.players[0].monsters[i], 0, L.MZONE, i, i + 3, 4),
-        this.zone(s.players[0].spells[i], 0, L.SZONE, i, i + 3, 5)
+        this.zone(state.players[1].spells[i], 1, L.SZONE, i, 7 - i, 1),
+        this.zone(state.players[1].monsters[i], 1, L.MZONE, i, 7 - i, 2),
+        this.zone(state.players[0].monsters[i], 0, L.MZONE, i, i + 3, 4),
+        this.zone(state.players[0].spells[i], 0, L.SZONE, i, i + 3, 5)
       );
     }
     rows.push(
-      this.zone(s.players[0].spells[5], 0, L.SZONE, 5, 2, 4, 'Field'),
+      this.zone(state.players[0].spells[5], 0, L.SZONE, 5, 2, 4, 'Field'),
       this.pile(0, 'extra', 2, 5),
       this.pile(0, 'grave', 8, 4),
       this.pile(0, 'banished', 9, 4),
       this.pile(0, 'deck', 8, 5)
     );
+    // EDOPro phase values; the Battle Phase's steps (0x8 .. 0x80) all light BP.
     rows.push(
       `<div class="phases">${[
         [1, 'DP'],
@@ -512,35 +537,37 @@ export class CPUViewer {
         [512, 'EP']
       ]
         .map(
-          ([n, t]) =>
-            `<button disabled class="${(n === 8 ? s.phase >= 8 && s.phase < 256 : s.phase === n) ? 'active' : ''}">${t}</button>`
+          ([phase, label]) =>
+            `<button disabled class="${(phase === 8 ? state.phase >= 8 && state.phase < 256 : state.phase === phase) ? 'active' : ''}">${label}</button>`
         )
         .join('')}</div>`
     );
     // A player's hand: inspectable card faces while hands are revealed, otherwise disabled card backs.
     const hand = p =>
-      s.players[p].hand
+      state.players[p].hand
         .filter(Boolean)
         .map(
-          c =>
-            `<button ${this.reveal ? `data-cpu="inspect" data-code="${c.code}" aria-label="Inspect ${esc(this.engine.name(c.code))}"` : 'disabled'}><img src="${this.reveal ? 'assets/cards/' + c.code + '.jpg' : 'assets/card-back.jpg'}" alt="${this.reveal ? esc(this.engine.name(c.code)) : 'Hidden card'}"></button>`
+          card =>
+            `<button ${this.reveal ? `data-cpu="inspect" data-code="${card.code}" aria-label="Inspect ${esc(this.engine.name(card.code))}"` : 'disabled'}><img src="${this.reveal ? 'assets/cards/' + card.code + '.jpg' : 'assets/card-back.jpg'}" alt="${this.reveal ? esc(this.engine.name(card.code)) : 'Hidden card'}"></button>`
         )
         .join('');
-    const status = s.finished
-      ? `${s.finished.player < 2 ? chars[s.finished.player].name + ' wins' : 'Tie'}`
-      : `${chars[s.player].name}'s turn${this.paused ? ' · Paused' : ''}`;
-    this.root.innerHTML = `<div class="duel cpu-watch"><aside class="inspection"><div class="cpu-inspect-card">${this.previewMarkup()}</div><div class="cpu-playback"><div><button data-cpu="pause" ${s.finished ? 'disabled' : ''}>${this.paused ? 'Play' : 'Pause'}</button><select id="cpu-speed" aria-label="Playback speed">${[
+    const status = state.finished
+      ? `${state.finished.player < 2 ? duelists[state.finished.player].name + ' wins' : 'Tie'}`
+      : `${duelists[state.player].name}'s turn${this.paused ? ' · Paused' : ''}`;
+    this.root.innerHTML = `<div class="duel cpu-watch"><aside class="inspection"><div class="cpu-inspect-card">${this.previewMarkup()}</div><div class="cpu-playback"><div><button data-cpu="pause" ${state.finished ? 'disabled' : ''}>${this.paused ? 'Play' : 'Pause'}</button><select id="cpu-speed" aria-label="Playback speed">${[
       [1400, '0.5×'],
       [700, '1×'],
       [400, '2×'],
       [250, '3×'],
       [60, '10×']
     ]
-      .map(([v, l]) => `<option value="${v}" ${v === this.speed ? 'selected' : ''}>${l}</option>`)
+      .map(([value, label]) => `<option value="${value}" ${value === this.speed ? 'selected' : ''}>${label}</option>`)
       .join(
         ''
-      )}</select></div><div><button data-cpu="back" ${this.decisions?.length ? '' : 'disabled'}>Step back</button><button data-cpu="step" ${s.finished ? 'disabled' : ''}>Step</button></div><button data-cpu="reveal">${this.reveal ? 'Hide' : 'Reveal'} hands / sets</button><small>Inspecting pauses playback</small></div></aside><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37 + 7) % 100}%;--y:${(i * 19 + 3) % 100}%;--delay:-${(i * 1.7).toFixed(2)}s;--duration:${10 + (i % 6)}s;--mote-steps:${2 * (10 + (i % 6))}"></i>`).join('')}</div><div class="lpbar"><div class="life"><strong>${lpText(s.lp[0])}</strong><span>${esc(chars[0].name)}</span></div><div class="turn">TURN<b>${s.turn}</b></div><div class="life enemy"><span>${esc(chars[1].name)}</span><strong>${lpText(s.lp[1])}</strong></div></div><div class="field-wrap cpu-field"><div class="enemy-hand cpu-hand">${hand(1)}</div><img class="field-character" src="assets/${chars[1].sprite}" alt="CPU 2"><img class="field-character own" src="assets/${chars[0].sprite}" alt="CPU 1"><div class="mat">${rows.join('')}</div><div class="cpu-status" role="status">${esc(this.error || status)}</div></div><div class="hand cpu-hand">${hand(0)}</div><div class="duel-tools duel-tools-left"><button data-cpu="log">Log</button>${this.options.flag ? '<button data-cpu="flag">Flag behaviour</button>' : ''}<button data-cpu="restart">Replay seed</button></div><div class="duel-tools duel-tools-right"><button data-cpu="setup">Matchup</button><button data-cpu="exit">Exit</button></div></section></div>`;
-    const field = [s.players[0].spells[5], s.players[1].spells[5]].find(c => c && c.position & 5);
+      )}</select></div><div><button data-cpu="back" ${this.decisions?.length ? '' : 'disabled'}>Step back</button><button data-cpu="step" ${state.finished ? 'disabled' : ''}>Step</button></div><button data-cpu="reveal">${this.reveal ? 'Hide' : 'Reveal'} hands / sets</button><small>Inspecting pauses playback</small></div></aside><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37 + 7) % 100}%;--y:${(i * 19 + 3) % 100}%;--delay:-${(i * 1.7).toFixed(2)}s;--duration:${10 + (i % 6)}s;--mote-steps:${2 * (10 + (i % 6))}"></i>`).join('')}</div><div class="lpbar"><div class="life"><strong>${lpText(state.lp[0])}</strong><span>${esc(duelists[0].name)}</span></div><div class="turn">TURN<b>${state.turn}</b></div><div class="life enemy"><span>${esc(duelists[1].name)}</span><strong>${lpText(state.lp[1])}</strong></div></div><div class="field-wrap cpu-field"><div class="enemy-hand cpu-hand">${hand(1)}</div><img class="field-character" src="assets/${duelists[1].sprite}" alt="CPU 2"><img class="field-character own" src="assets/${duelists[0].sprite}" alt="CPU 1"><div class="mat">${rows.join('')}</div><div class="cpu-status" role="status">${esc(this.error || status)}</div></div><div class="hand cpu-hand">${hand(0)}</div><div class="duel-tools duel-tools-left"><button data-cpu="log">Log</button>${this.options.flag ? '<button data-cpu="flag">Flag behaviour</button>' : ''}<button data-cpu="restart">Replay seed</button></div><div class="duel-tools duel-tools-right"><button data-cpu="setup">Matchup</button><button data-cpu="exit">Exit</button></div></section></div>`;
+    const field = [state.players[0].spells[5], state.players[1].spells[5]].find(
+      card => card && card.position & POS_FACEUP
+    );
     if (field)
       this.root.querySelector('.duel').style.backgroundImage =
         `linear-gradient(#04171988,#031017aa),url('assets/fields/${field.code}.jpg')`;
@@ -552,6 +579,7 @@ export class CPUViewer {
       this.schedule();
     };
   }
+  // Handles every [data-cpu] button by its name; `button` is the pressed element.
   async action(action, button) {
     // "+ New Deck" in My decks (user, 2026-11-25) opens the editor straight on naming a new custom deck; Cancel comes back here.
     if (action === 'editor' || action === 'new-deck') {
@@ -583,15 +611,15 @@ export class CPUViewer {
       return this.setup();
     }
     if (action === 'own') {
-      const o = this.ownDeckList().find(x => x.key === button.dataset.key);
-      if (!o?.deck.main.length) return;
+      const entry = this.ownDeckList().find(candidate => candidate.key === button.dataset.key);
+      if (!entry?.deck.main.length) return;
       const side = this.editSide,
         other = 1 - side;
-      this.ownDecks[side] = { ...o, deck: structuredClone(o.deck) };
-      if (o.character != null) {
-        if (this.characters[other] === o.character) this.characters[other] = this.characters[side];
-        this.characters[side] = o.character;
-        this.tiers[side] = o.tier;
+      this.ownDecks[side] = { ...entry, deck: structuredClone(entry.deck) };
+      if (entry.character != null) {
+        if (this.characters[other] === entry.character) this.characters[other] = this.characters[side];
+        this.characters[side] = entry.character;
+        this.tiers[side] = entry.tier;
       }
       // Next, pick the opponent for the other seat.
       this.editSide = other;
@@ -621,26 +649,26 @@ export class CPUViewer {
       return this.setup();
     }
     if (action === 'deck') {
-      const p = this.editSide,
-        own = this.ownDecks?.[p],
-        deck = own?.deck || this.content.cpuDecks[this.characters[p]][this.tiers[p]];
+      const seat = this.editSide,
+        own = this.ownDecks?.[seat],
+        deck = own?.deck || this.content.cpuDecks[this.characters[seat]][this.tiers[seat]];
       return this.dialog(
-        'CPU ' + (p + 1) + ' · ' + (own ? own.title : deck.label || 'Deck ' + (this.tiers[p] + 1)),
-        `<div class="cardgrid">${[...deck.main, ...deck.extra].map(id => `<button class="cardbtn" data-inspect="${id}"><img src="assets/cards/${id}.jpg" alt=""><span>${esc(this.content.cards.find(c => c.id === id)?.name || id)}</span></button>`).join('')}</div>`
+        'CPU ' + (seat + 1) + ' · ' + (own ? own.title : deck.label || 'Deck ' + (this.tiers[seat] + 1)),
+        `<div class="cardgrid">${[...deck.main, ...deck.extra].map(id => `<button class="cardbtn" data-inspect="${id}"><img src="assets/cards/${id}.jpg" alt=""><span>${esc(this.content.cards.find(card => card.id === id)?.name || id)}</span></button>`).join('')}</div>`
       );
     }
     if (action === 'pile') {
       this.paused = true;
       clearTimeout(this.timer);
-      const p = Number(button.dataset.player),
+      const player = Number(button.dataset.player),
         kind = button.dataset.kind,
         cards = this.engine
-          .query(p, { deck: L.DECK, extra: L.EXTRA, grave: L.GRAVE, banished: L.REMOVED }[kind])
+          .query(player, { deck: L.DECK, extra: L.EXTRA, grave: L.GRAVE, banished: L.REMOVED }[kind])
           .filter(Boolean);
       this.render();
       return this.dialog(
-        'CPU ' + (p + 1) + ' · ' + kind,
-        `<div class="cardgrid">${cards.map(c => `<button class="cardbtn" data-inspect="${c.code}"><img src="assets/cards/${c.code}.jpg" alt="${esc(this.engine.name(c.code))}"></button>`).join('')}</div>`
+        'CPU ' + (player + 1) + ' · ' + kind,
+        `<div class="cardgrid">${cards.map(card => `<button class="cardbtn" data-inspect="${card.code}"><img src="assets/cards/${card.code}.jpg" alt="${esc(this.engine.name(card.code))}"></button>`).join('')}</div>`
       );
     }
     // Any playback button on a finished tournament duel keeps it on screen (Bracket goes back).
@@ -700,7 +728,7 @@ export class CPUViewer {
   // Tournament mode (cpu-tournament.js, user Dec 10). The bracket is this viewer's own screen; each duel is a normal
   // watched duel (duel screen, animations, same controls) whose Matchup button is Bracket. A finished duel goes back to
   // the bracket by itself and the next duel starts a few seconds later unless a bracket button is used first.
-  // Button handling for the tournament bracket and its slot picker.
+  // tournamentAction: button handling for the tournament bracket and its slot picker.
   async tournamentAction(action, button) {
     const t = this.tournament;
     if (t) t.fresh = null;
@@ -775,9 +803,10 @@ export class CPUViewer {
   }
   // Draws the bracket screen (busy = status text, intro = the VS animation before a match).
   showTournament(busy = '', { advancing = false, intro = null } = {}) {
-    const keep = this.root.querySelector('.t-bracket'),
-      scroll = keep ? [keep.scrollLeft, keep.scrollTop] : null,
-      grid = this.root.querySelector('.t-picker-grid')?.scrollTop;
+    // The redraw keeps the bracket's and the slot picker's scroll positions.
+    const oldBracket = this.root.querySelector('.t-bracket'),
+      bracketScroll = oldBracket ? [oldBracket.scrollLeft, oldBracket.scrollTop] : null,
+      pickerScroll = this.root.querySelector('.t-picker-grid')?.scrollTop;
     clearTimeout(this.timer);
     clearTimeout(this.returnTimer);
     clearTimeout(this.advanceTimer);
@@ -807,12 +836,12 @@ export class CPUViewer {
       this.lineObserver.observe(tree);
     }
     const bracket = this.root.querySelector('.t-bracket');
-    if (bracket && scroll) {
-      bracket.scrollLeft = scroll[0];
-      bracket.scrollTop = scroll[1];
+    if (bracket && bracketScroll) {
+      bracket.scrollLeft = bracketScroll[0];
+      bracket.scrollTop = bracketScroll[1];
     }
-    const pick = this.root.querySelector('.t-picker-grid');
-    if (pick && grid) pick.scrollTop = grid;
+    const picker = this.root.querySelector('.t-picker-grid');
+    if (picker && pickerScroll) picker.scrollTop = pickerScroll;
     // After a duelist is picked, the bracket scrolls to the next empty slot if it is off screen (Araw, Discord Dec 11:
     // on a phone the right half of a 16 or 32 bracket was never seen, so Start stayed greyed out).
     if (t?.reveal != null) {
@@ -826,6 +855,7 @@ export class CPUViewer {
   tournamentSettings() {
     return (this.tSettings ??= loadSettings());
   }
+  // The gear button: the settings window (read-only for a started bracket); every change is saved at once.
   openTournamentSettings() {
     const t = this.tournament,
       locked = !!t?.started;
@@ -834,9 +864,9 @@ export class CPUViewer {
     if (!box || locked) return;
     box.addEventListener('change', () => {
       const values = Object.fromEntries(
-        [...box.querySelectorAll('[data-tset]')].map(el => [
-          el.dataset.tset,
-          el.type === 'checkbox' ? el.checked : el.value
+        [...box.querySelectorAll('[data-tset]')].map(field => [
+          field.dataset.tset,
+          field.type === 'checkbox' ? field.checked : field.value
         ])
       );
       const next = readSettingsForm(values),
@@ -851,6 +881,7 @@ export class CPUViewer {
       if (this.tournamentOpen && !this.match) this.showTournament();
     });
   }
+  // Leaves the bracket and puts back the setup screen's picks from before it opened.
   closeTournament() {
     if (this.tournament) this.tournament.picking = null;
     const saved = this.savedPick;
@@ -864,56 +895,56 @@ export class CPUViewer {
     return this.setup();
   }
   // A result: the winner moves on with an animation, and the last one opens the champion screen.
-  // side 2 is a draw; a best-of match goes on until one side has won enough duels (recordDuel). f: the duel's result,
-  // for the turn-limit and coin-toss notes on the bracket.
-  tournamentResult(key, side, f = null, n = null) {
+  // side 2 is a draw; a best-of match goes on until one side has won enough duels (recordDuel). finish: the duel's
+  // result (state.finished), for the turn-limit and coin-toss notes on the bracket; match: the bracket match {a, b}.
+  tournamentResult(key, side, finish = null, match = null) {
     const t = this.tournament,
-      r = recordDuel(t, key, side),
-      name = e => this.content.characters[e?.id]?.name || 'CPU';
-    t.note = r.coin
-      ? `After ${DRAW_LIMIT} draws in one match, a coin toss sent ${name(n?.[r.winner ? 'b' : 'a'])} through.`
+      outcome = recordDuel(t, key, side),
+      name = slot => this.content.characters[slot?.id]?.name || 'CPU';
+    t.note = outcome.coin
+      ? `After ${DRAW_LIMIT} draws in one match, a coin toss sent ${name(match?.[outcome.winner ? 'b' : 'a'])} through.`
       : side === 2
-        ? f?.turnLimit
+        ? finish?.turnLimit
           ? 'Equal LP at the turn limit: a draw, so it is played again.'
           : 'That duel was a draw, so it is played again.'
-        : f?.turnLimit
-          ? `${name(n?.[side ? 'b' : 'a'])} wins on LP at the turn limit.`
+        : finish?.turnLimit
+          ? `${name(match?.[side ? 'b' : 'a'])} wins on LP at the turn limit.`
           : '';
-    if (r.winner != null) {
-      t.fresh = { key, side: r.winner };
+    if (outcome.winner != null) {
+      t.fresh = { key, side: outcome.winner };
       if (champion(t)) t.celebrate = true;
     }
-    return r;
+    return outcome;
   }
   // Starts the next bracket match on the duel screen.
   async playMatch() {
     const t = this.tournament,
-      n = t && nextMatch(t);
-    if (!n) return this.showTournament();
+      match = t && nextMatch(t);
+    if (!match) return this.showTournament();
     t.note = '';
     t.fresh = null;
     // The VS intro plays on the bracket first.
-    this.showTournament('', { intro: n });
+    this.showTournament('', { intro: match });
     const token = this.generation;
-    await new Promise(r => setTimeout(r, 2300));
+    await new Promise(resolve => setTimeout(resolve, VS_INTRO_MS));
     if (token !== this.generation || !this.tournamentOpen) return;
     this.tournamentOpen = false;
-    this.match = { ...n };
-    this.characters = [n.a.id, n.b.id];
-    this.tiers = [n.a.tier, n.b.tier];
+    this.match = { ...match };
+    this.characters = [match.a.id, match.b.id];
+    this.tiers = [match.a.tier, match.b.tier];
     this.ownDecks = [null, null];
     this.testDeck = null;
     await this.start();
   }
   // A bracket duel ended: records the winner (a draw is replayed with a new seed) and moves on after a pause.
   tournamentDuelOver() {
-    const m = this.match,
+    const match = this.match,
       t = this.tournament,
-      f = this.state?.finished;
-    if (!m || !t || !f) return;
-    if (!m.recorded) {
-      m.recorded = true;
-      this.tournamentResult(m.key, f.player === 0 || f.player === 1 ? f.player : 2, f, m);
+      finish = this.state?.finished;
+    if (!match || !t || !finish) return;
+    if (!match.recorded) {
+      match.recorded = true;
+      this.tournamentResult(match.key, finish.player === 0 || finish.player === 1 ? finish.player : 2, finish, match);
     }
     const token = this.generation;
     Promise.resolve(this.presenting).then(() => {
@@ -922,7 +953,7 @@ export class CPUViewer {
         if (token !== this.generation || !this.options?.presenter?.active(this)) return;
         this.leavePlayback();
         if (this.tournamentOpen && nextMatch(t) && !champion(t) && settingsOf(t).autoNext) this.advance();
-      }, 3500);
+      }, RESULT_PAUSE_MS);
     });
   }
   // After a watched duel the bracket shows for a moment, then the next duel starts.
@@ -936,47 +967,54 @@ export class CPUViewer {
           this.showTournament();
           this.dialog('Tournament', `<p>${esc(error.message)}</p>`);
         });
-    }, 5000);
+    }, NEXT_DUEL_DELAY_MS);
   }
   // Skip duel: the same CPU duel played out at once with no screen, with the tournament's rules; a draw is played again.
   // In a best-of match, Skip match plays the rest of the match.
   async skipMatch() {
     const t = this.tournament,
-      n = t && nextMatch(t);
-    if (!n) return;
+      match = t && nextMatch(t);
+    if (!match) return;
     this.showTournament('Playing the duel…');
     const token = this.generation;
     const resources = await loadDuelResources();
     if (token !== this.generation) return;
     const rules = settingsOf(t);
-    for (let duel = 0; duel < 16 && t.won[n.key] == null; duel++) {
-      const e = await new MobileDuel([...this.content.cards, ...(this.content.tokenCards || [])]).init(resources);
+    for (let duel = 0; duel < MAX_SKIPPED_DUELS && t.won[match.key] == null; duel++) {
+      const engine = await new MobileDuel([...this.content.cards, ...(this.content.tokenCards || [])]).init(resources);
       try {
         if (token !== this.generation) return;
-        const decks = [n.a, n.b].map(x => this.content.cpuDecks[x.id][x.tier]),
+        const decks = [match.a, match.b].map(slot => this.content.cpuDecks[slot.id][slot.tier]),
           seed = freshSeed(),
           main = shuffleCPUMainDecks(decks, seed);
-        const f = await playOutDuel(
-          e,
+        const finish = await playOutDuel(
+          engine,
           main,
-          decks.map(d => d.extra),
+          decks.map(deck => deck.extra),
           seed,
           rules,
           { passives: PASSIVES, alive: () => token === this.generation }
         );
         if (token !== this.generation) return;
-        this.tournamentResult(n.key, f?.player === 0 || f?.player === 1 ? f.player : 2, f, n);
+        this.tournamentResult(
+          match.key,
+          finish?.player === 0 || finish?.player === 1 ? finish.player : 2,
+          finish,
+          match
+        );
       } finally {
-        e.destroy();
+        engine.destroy();
       }
     }
     if (token === this.generation) this.showTournament();
   }
+  // Leaves the whole screen (Exit).
   exitToMenu() {
     this.options?.presenter?.leave();
     this.destroy();
     return this.onExit();
   }
+  // The Back button / Android back: closes the innermost thing open (editor, slot picker, bracket, duel), else exits.
   back() {
     if (this.editor) return this.editor.back();
     if (this.tournamentOpen) {
@@ -990,6 +1028,7 @@ export class CPUViewer {
     if (this.options?.presenter?.active(this)) return this.leavePlayback();
     return this.exitToMenu();
   }
+  // Removes the listener and stops every timer, duel and editor.
   destroy() {
     this.lineObserver?.disconnect();
     clearTimeout(this.returnTimer);

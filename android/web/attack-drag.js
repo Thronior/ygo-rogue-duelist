@@ -11,14 +11,24 @@ import { pageZoom } from './ui-zoom.js';
 // Pointer movement (CSS pixels) before a press on a monster counts as a drag instead of a tap.
 export const DRAG_START_PX = 12;
 
-// True when point (x, y) is inside rect r (a DOMRect-like object).
-const inside = (r, x, y) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+// The engine's text ids: selection hint "choose the attack target", and the yes/no question "attack directly?".
+const HINT_ATTACK_TARGET = 549;
+const DESC_ATTACK_DIRECTLY = 31;
+// A drop's follow-up taps are given up after this long (ms).
+const INTENT_TIMEOUT_MS = 5000;
+// The click that ends a drag is swallowed within this long (ms) of the release.
+const SUPPRESS_CLICK_MS = 400;
+// While the duel screen is busy (animations), the follow-up tap is retried after this long (ms).
+const BUSY_RETRY_MS = 60;
+
+// True when point (x, y) is inside `rect` (a DOMRect-like object).
+const inside = (rect, x, y) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 
 // The drop target under (x, y). Monster targets win over the direct-attack areas behind them.
 // Targets are { kind: 'monster' | 'direct', rect, el, seq? }; a monster target wins where they overlap.
 export function dropTarget(targets, x, y) {
-  for (const t of targets) if (t.kind === 'monster' && inside(t.rect, x, y)) return t;
-  for (const t of targets) if (t.kind === 'direct' && inside(t.rect, x, y)) return t;
+  for (const target of targets) if (target.kind === 'monster' && inside(target.rect, x, y)) return target;
+  for (const target of targets) if (target.kind === 'direct' && inside(target.rect, x, y)) return target;
   return null;
 }
 
@@ -26,49 +36,51 @@ export function dropTarget(targets, x, y) {
 // opponent's LP / portrait. canDirect is the attack entry's can_direct; L carries the location constants.
 // Targets are only the opponent's side (player 1). The zone data attribute is "player,location,sequence".
 export function dragTargets({ zones, extras = [], canDirect, L }) {
-  const enemy = zones.filter(z => z.player === 1),
-    monsters = enemy.filter(z => z.loc === L.MZONE && z.occupied),
+  const enemy = zones.filter(zone => zone.player === 1),
+    monsters = enemy.filter(zone => zone.loc === L.MZONE && zone.occupied),
     out = [];
-  for (const z of monsters) out.push({ kind: 'monster', seq: z.seq, rect: z.rect, el: z.el });
+  for (const zone of monsters) out.push({ kind: 'monster', seq: zone.seq, rect: zone.rect, el: zone.el });
   if (!canDirect) return out;
   if (!monsters.length) {
     // Empty field: anywhere on their side counts, the gaps between zones included.
-    for (const z of enemy) out.push({ kind: 'direct', rect: z.rect, el: z.el });
+    for (const zone of enemy) out.push({ kind: 'direct', rect: zone.rect, el: zone.el });
     const box = enemy.reduce(
-      (b, z) =>
-        b
+      (bounds, zone) =>
+        bounds
           ? {
-              left: Math.min(b.left, z.rect.left),
-              top: Math.min(b.top, z.rect.top),
-              right: Math.max(b.right, z.rect.right),
-              bottom: Math.max(b.bottom, z.rect.bottom)
+              left: Math.min(bounds.left, zone.rect.left),
+              top: Math.min(bounds.top, zone.rect.top),
+              right: Math.max(bounds.right, zone.rect.right),
+              bottom: Math.max(bounds.bottom, zone.rect.bottom)
             }
-          : { left: z.rect.left, top: z.rect.top, right: z.rect.right, bottom: z.rect.bottom },
+          : { left: zone.rect.left, top: zone.rect.top, right: zone.rect.right, bottom: zone.rect.bottom },
       null
     ); // DOMRect fields are getters: never spread one
     if (box) out.push({ kind: 'direct', rect: box, el: null });
-  } else for (const z of enemy) if (z.loc === L.SZONE) out.push({ kind: 'direct', rect: z.rect, el: z.el });
-  for (const e of extras) out.push({ kind: 'direct', rect: e.rect, el: e.el });
+  } else for (const zone of enemy) if (zone.loc === L.SZONE) out.push({ kind: 'direct', rect: zone.rect, el: zone.el });
+  for (const extra of extras) out.push({ kind: 'direct', rect: extra.rect, el: extra.el });
   return out;
 }
 
 // The tap a drag still owes once the engine asks the next battle question, or null when the prompt is not part of
-// this attack. hint is the engine's selection hint (549 = choose the attack target); attacker is engine.attacker.
-// The selection hint 549 and yes/no description 31 are the engine's text ids for "choose the attack target" and the
-// "attack directly?" question.
+// this attack. hint is the engine's selection hint (HINT_ATTACK_TARGET asks for the attack target); attacker is
+// engine.attacker.
 export function dragAttackStep(intent, pending, { M, L, hint, attacker }) {
   if (!intent || !pending || pending.player !== 0) return null;
-  if ([M.SELECT_YESNO, M.SELECT_EFFECTYN].includes(pending.type) && Number(pending.description) === 31)
+  if (
+    [M.SELECT_YESNO, M.SELECT_EFFECTYN].includes(pending.type) &&
+    Number(pending.description) === DESC_ATTACK_DIRECTLY
+  )
     return { kind: 'yesno', yes: !!intent.direct };
   if (
     pending.type === M.SELECT_CARD &&
-    hint === 549 &&
+    hint === HINT_ATTACK_TARGET &&
     !intent.direct &&
     attacker?.player === 0 &&
     attacker.sequence === intent.attacker
   ) {
     const index = (pending.selects || []).findIndex(
-      c => c.controller === 1 && c.location === L.MZONE && c.sequence === intent.target
+      choice => choice.controller === 1 && choice.location === L.MZONE && choice.sequence === intent.target
     );
     return index >= 0 ? { kind: 'target', index } : null;
   }
@@ -91,37 +103,40 @@ export function installAttackDrag(api) {
   }
   // Creates the arrow and the dragged card copy, marks the possible targets with CSS classes (attack-drag-target,
   // attack-drag-direct, attack-drag-over, attack-drag-source), and reads every rect once.
-  function begin(p, e) {
-    const at = api.attackFor(p.seq);
-    if (!at) return cancel();
+  function begin(pressed, event) {
+    const attack = api.attackFor(pressed.seq);
+    if (!attack) return cancel();
     const root = api.root(),
       zones = [...root.querySelectorAll('.zone[data-zone^="1,"]')].map(zoneInfo);
     const extras = [...root.querySelectorAll('.life.enemy,.field-character:not(.own)')].map(el => ({
       rect: el.getBoundingClientRect(),
       el
     }));
-    const targets = dragTargets({ zones, extras, canDirect: at.canDirect, L: api.L });
+    const targets = dragTargets({ zones, extras, canDirect: attack.canDirect, L: api.L });
     if (!targets.length) return cancel();
-    const r = p.el.getBoundingClientRect(),
+    const sourceRect = pressed.el.getBoundingClientRect(),
       arrow = doc.createElement('div');
     arrow.className = 'attack-drag-arrow';
     arrow.setAttribute('aria-hidden', 'true');
     arrow.innerHTML = '<i></i>';
     // Hit tests stay in window pixels (rects and the pointer); only style values are divided by the UI Scale zoom (ui-zoom.js).
-    const z = pageZoom();
-    Object.assign(arrow.style, { left: (r.left + r.width / 2) / z + 'px', top: (r.top + r.height / 2) / z + 'px' });
+    const zoom = pageZoom();
+    Object.assign(arrow.style, {
+      left: (sourceRect.left + sourceRect.width / 2) / zoom + 'px',
+      top: (sourceRect.top + sourceRect.height / 2) / zoom + 'px'
+    });
     doc.body.append(arrow);
     // The card itself follows the finger (user, 2026-11-21), held where it was grabbed. A copy of its picture, sized once.
-    const img = p.el.querySelector?.('img'),
-      ir = img ? img.getBoundingClientRect() : r,
+    const img = pressed.el.querySelector?.('img'),
+      imageRect = img ? img.getBoundingClientRect() : sourceRect,
       card = doc.createElement('div');
     card.className = 'attack-drag-card';
     card.setAttribute('aria-hidden', 'true');
     Object.assign(card.style, {
-      left: ir.left / z + 'px',
-      top: ir.top / z + 'px',
-      width: ir.width / z + 'px',
-      height: ir.height / z + 'px'
+      left: imageRect.left / zoom + 'px',
+      top: imageRect.top / zoom + 'px',
+      width: imageRect.width / zoom + 'px',
+      height: imageRect.height / zoom + 'px'
     });
     if (img) {
       const copy = doc.createElement('img');
@@ -131,40 +146,41 @@ export function installAttackDrag(api) {
       card.append(copy);
     }
     doc.body.append(card);
-    p.el.classList.add('attack-drag-source');
-    for (const t of targets) t.el?.classList.add(t.kind === 'monster' ? 'attack-drag-target' : 'attack-drag-direct');
+    pressed.el.classList.add('attack-drag-source');
+    for (const target of targets)
+      target.el?.classList.add(target.kind === 'monster' ? 'attack-drag-target' : 'attack-drag-direct');
     drag = {
-      ...p,
-      choice: at.choice,
+      ...pressed,
+      choice: attack.choice,
       targets,
       arrow,
       card,
-      x0: r.left + r.width / 2,
-      y0: r.top + r.height / 2,
-      z,
+      x0: sourceRect.left + sourceRect.width / 2,
+      y0: sourceRect.top + sourceRect.height / 2,
+      z: zoom,
       over: null,
       raf: 0,
-      x: e.clientX,
-      y: e.clientY
+      x: event.clientX,
+      y: event.clientY
     };
     api.onStart?.();
-    move(e);
+    move(event);
   }
   function paint() {
     if (!drag) return;
     drag.raf = 0;
-    const z = drag.z,
-      dx = (drag.x - drag.x0) / z,
-      dy = (drag.y - drag.y0) / z;
+    const zoom = drag.z,
+      dx = (drag.x - drag.x0) / zoom,
+      dy = (drag.y - drag.y0) / zoom;
     // Transforms only: the trail stretches, the card moves with the finger, and nothing is laid out again.
-    const d = Math.hypot(dx, dy);
+    const distance = Math.hypot(dx, dy);
     drag.arrow.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
-    drag.arrow.firstChild.style.transform = `scaleX(${d})`;
-    drag.card.style.transform = `translate3d(${(drag.x - drag.sx) / z}px,${(drag.y - drag.sy) / z}px,0) scale(1.08)`;
+    drag.arrow.firstChild.style.transform = `scaleX(${distance})`;
+    drag.card.style.transform = `translate3d(${(drag.x - drag.sx) / zoom}px,${(drag.y - drag.sy) / zoom}px,0) scale(1.08)`;
   }
-  function move(e) {
-    drag.x = e.clientX;
-    drag.y = e.clientY;
+  function move(event) {
+    drag.x = event.clientX;
+    drag.y = event.clientY;
     const over = dropTarget(drag.targets, drag.x, drag.y);
     if (over !== drag.over) {
       drag.over?.el?.classList.remove('attack-drag-over');
@@ -181,8 +197,8 @@ export function installAttackDrag(api) {
       drag.arrow.remove();
       drag.card.remove();
       drag.el.classList.remove('attack-drag-source');
-      for (const t of drag.targets)
-        t.el?.classList.remove('attack-drag-target', 'attack-drag-direct', 'attack-drag-over');
+      for (const target of drag.targets)
+        target.el?.classList.remove('attack-drag-target', 'attack-drag-direct', 'attack-drag-over');
     }
     drag = null;
     press = null;
@@ -191,63 +207,70 @@ export function installAttackDrag(api) {
     cleanup();
   }
   // Only a drop while the same prompt is still pending declares the attack, and records what it still owes in `intent`.
-  function drop(e) {
-    const d = drag;
-    d.x = e.clientX;
-    d.y = e.clientY;
-    const over = dropTarget(d.targets, d.x, d.y);
+  function drop(event) {
+    const finished = drag;
+    finished.x = event.clientX;
+    finished.y = event.clientY;
+    const over = dropTarget(finished.targets, finished.x, finished.y);
     cleanup();
-    if (!over || !api.active() || api.pending() !== d.prompt) return;
-    const at = api.attackFor(d.seq);
-    if (!at) return;
+    if (!over || !api.active() || api.pending() !== finished.prompt) return;
+    const attack = api.attackFor(finished.seq);
+    if (!attack) return;
     intent = {
-      attacker: d.seq,
+      attacker: finished.seq,
       target: over.kind === 'monster' ? over.seq : null,
       direct: over.kind === 'direct',
-      prompt: d.prompt,
-      until: performance.now() + 5000
+      prompt: finished.prompt,
+      until: performance.now() + INTENT_TIMEOUT_MS
     };
-    api.declare(at.choice, d.seq);
+    api.declare(attack.choice, finished.seq);
   }
   doc.addEventListener(
     'pointerdown',
-    e => {
-      if (drag || press || !e.isTrusted || e.button !== 0 || !e.isPrimary) return;
-      const el = e.target.closest?.('.zone.can-attack[data-zone^="0,"]');
-      if (!el || !api.active()) return;
-      const seq = +el.dataset.zone.split(',')[2];
-      press = { id: e.pointerId, el, seq, sx: e.clientX, sy: e.clientY, prompt: api.pending() };
+    event => {
+      if (drag || press || !event.isTrusted || event.button !== 0 || !event.isPrimary) return;
+      const zoneElement = event.target.closest?.('.zone.can-attack[data-zone^="0,"]');
+      if (!zoneElement || !api.active()) return;
+      const seq = +zoneElement.dataset.zone.split(',')[2];
+      press = {
+        id: event.pointerId,
+        el: zoneElement,
+        seq,
+        sx: event.clientX,
+        sy: event.clientY,
+        prompt: api.pending()
+      };
     },
     true
   );
   doc.addEventListener(
     'pointermove',
-    e => {
-      if (!press || e.pointerId !== press.id) return;
-      if (drag) return move(e);
-      if (Math.hypot(e.clientX - press.sx, e.clientY - press.sy) < DRAG_START_PX) return;
+    event => {
+      if (!press || event.pointerId !== press.id) return;
+      if (drag) return move(event);
+      if (Math.hypot(event.clientX - press.sx, event.clientY - press.sy) < DRAG_START_PX) return;
       if (!api.active() || api.pending() !== press.prompt || !press.el.isConnected) return cancel();
-      begin(press, e);
+      begin(press, event);
     },
     { passive: true }
   );
   doc.addEventListener(
     'pointerup',
-    e => {
-      if (!press || e.pointerId !== press.id) return;
+    event => {
+      if (!press || event.pointerId !== press.id) return;
       if (!drag) {
         press = null;
         return;
       }
-      suppressClick = performance.now() + 400;
-      drop(e);
+      suppressClick = performance.now() + SUPPRESS_CLICK_MS;
+      drop(event);
     },
     true
   );
   doc.addEventListener(
     'pointercancel',
-    e => {
-      if (press && e.pointerId === press.id) cancel();
+    event => {
+      if (press && event.pointerId === press.id) cancel();
     },
     true
   );
@@ -255,11 +278,11 @@ export function installAttackDrag(api) {
   // The click that ends a drag is not a tap on whatever lies under the finger.
   doc.addEventListener(
     'click',
-    e => {
+    event => {
       if (performance.now() < suppressClick) {
         suppressClick = 0;
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        event.preventDefault();
+        event.stopImmediatePropagation();
       }
     },
     true
@@ -267,13 +290,13 @@ export function installAttackDrag(api) {
   // A mouse must not start the browser's own image drag on the card.
   doc.addEventListener(
     'dragstart',
-    e => {
-      if (e.target.closest?.('.zone.can-attack') || drag) e.preventDefault();
+    event => {
+      if (event.target.closest?.('.zone.can-attack') || drag) event.preventDefault();
     },
     true
   );
-  // Called on every duel render: answers the next battle question this drag owes, then stops.
-  // Called after each redraw while `intent` is set: answers the follow-up battle question, and gives up after 5 s.
+  // Called after each duel redraw while `intent` is set: answers the next battle question this drag owes, and gives up
+  // after INTENT_TIMEOUT_MS.
   function step() {
     stepTimer = 0;
     if (!intent) return;
@@ -284,7 +307,7 @@ export function installAttackDrag(api) {
     }
     if (pending === intent.prompt) return; // the attack is still being sent (Tag) or the board is redrawing
     if (api.busy()) {
-      stepTimer = setTimeout(step, 60);
+      stepTimer = setTimeout(step, BUSY_RETRY_MS);
       return;
     }
     const next = dragAttackStep(intent, pending, { M: api.M, L: api.L, hint: api.hint(), attacker: api.attacker() });

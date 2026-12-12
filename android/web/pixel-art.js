@@ -19,6 +19,24 @@ const BLOCK = 2,
   VIDEO_FPS = 8,
   MIN_BOX = 12,
   MAX_CACHE = 900;
+// Boxes up to this size (CSS px, long side) count as icons.
+const ICON_BOX_MAX = 48;
+// Idle-time scheduling: the longest wait (ms) for an idle moment, and the timer (ms) where requestIdleCallback is missing.
+const IDLE_TIMEOUT_MS = 700;
+const IDLE_FALLBACK_MS = 16;
+// Shrink jobs running at once.
+const MAX_RUNNING = 2;
+// Icon pixels with at least this alpha (of 255) become opaque, the rest clear.
+const ALPHA_CUT = 90;
+// Smallest icon bitmap side (pixels).
+const MIN_ICON_PIXELS = 4;
+// Stylesheet backgrounds are checked SHEET_CHECK_DELAY_MS after a change, in idle time within SHEET_CHECK_IDLE_MS.
+const SHEET_CHECK_DELAY_MS = 1000;
+const SHEET_CHECK_IDLE_MS = 1500;
+// A picture shown this many times smaller than its rule makes the rule finer; this many times larger gets its own copy.
+const RULE_SIZE_RATIO = 1.4;
+// HTMLMediaElement.HAVE_CURRENT_DATA: a frame is ready to draw.
+const HAVE_CURRENT_DATA = 2;
 // Card pictures in the deck editor (solo, Tag and Draft share .draft-card-scroll) are left smooth.
 const SMOOTH = '.draft-card-scroll';
 // The widths (pixels) a small copy may have; the copy's width is rounded up to the next entry so many places share one.
@@ -42,9 +60,9 @@ const cache = new Map(),
 // True for pictures that must keep their own look: empty, already ours, assets/icons/pixel and language flags.
 const skip = src => !src || ours.has(src) || /\/pixel\/|\/flags\//.test(src);
 // Smallest SIZES entry that is at least px.
-const bucket = px => SIZES.find(s => s >= px) || SIZES.at(-1);
-// Icon-sized boxes (48 px or less) use ICON_BLOCK, the rest BLOCK.
-const blockFor = box => (Math.max(box.width, box.height) <= 48 ? ICON_BLOCK : BLOCK);
+const bucket = px => SIZES.find(size => size >= px) || SIZES.at(-1);
+// Icon-sized boxes (ICON_BOX_MAX or less) use ICON_BLOCK, the rest BLOCK.
+const blockFor = box => (Math.max(box.width, box.height) <= ICON_BOX_MAX ? ICON_BLOCK : BLOCK);
 // Every url(...) address in a CSS value.
 const urlsIn = text => [...String(text).matchAll(/url\((['"]?)([^'")]+)\1\)/g)].map(m => m[2]);
 // Stores a copy and drops the oldest ones past MAX_CACHE, unless something on the page still uses their URL.
@@ -72,38 +90,38 @@ async function shrink(src, box) {
   image.src = src;
   await image.decode();
   // An SVG without its own size reports 0: draw it at twice its box.
-  let nw = image.naturalWidth,
-    nh = image.naturalHeight;
-  if (!nw || !nh) {
-    nw = Math.ceil(box.width * 2);
-    nh = Math.ceil(box.height * 2);
+  let sourceWidth = image.naturalWidth,
+    sourceHeight = image.naturalHeight;
+  if (!sourceWidth || !sourceHeight) {
+    sourceWidth = Math.ceil(box.width * 2);
+    sourceHeight = Math.ceil(box.height * 2);
   }
-  if (!nw || !nh) throw Error('empty');
+  if (!sourceWidth || !sourceHeight) throw Error('empty');
   // The drawn width on screen (cover-style fit), divided by the block size.
-  const shown = nw * Math.max(box.width / nw, box.height / nh),
-    w = Math.min(nw, bucket(shown / blockFor(box))),
-    h = Math.max(1, Math.round((w * nh) / nw));
+  const shown = sourceWidth * Math.max(box.width / sourceWidth, box.height / sourceHeight),
+    w = Math.min(sourceWidth, bucket(shown / blockFor(box))),
+    height = Math.max(1, Math.round((w * sourceHeight) / sourceWidth));
   const canvas = document.createElement('canvas');
   canvas.width = w;
-  canvas.height = h;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   let source = image;
   try {
-    source = await createImageBitmap(image, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+    source = await createImageBitmap(image, { resizeWidth: w, resizeHeight: height, resizeQuality: 'high' });
   } catch {
     // Halve step by step so a big source averages instead of skipping pixels.
-    let cw = nw,
-      ch = nh;
-    while (cw / 2 > w) {
+    let stepWidth = sourceWidth,
+      stepHeight = sourceHeight;
+    while (stepWidth / 2 > w) {
       const step = document.createElement('canvas');
-      step.width = cw = Math.ceil(cw / 2);
-      step.height = ch = Math.ceil(ch / 2);
-      step.getContext('2d').drawImage(source, 0, 0, cw, ch);
+      step.width = stepWidth = Math.ceil(stepWidth / 2);
+      step.height = stepHeight = Math.ceil(stepHeight / 2);
+      step.getContext('2d').drawImage(source, 0, 0, stepWidth, stepHeight);
       source = step;
     }
   }
-  ctx.drawImage(source, 0, 0, w, h);
+  ctx.drawImage(source, 0, 0, w, height);
   source.close?.();
   image.removeAttribute('src');
   return { url: await encode(canvas), w };
@@ -131,16 +149,16 @@ function request(src, box) {
 // Two at a time, started in idle time, so a deck editor full of new cards or a duel's first draws never land on an
 // animation frame (measured 2026-11-12: starting them at once added long tasks during duel animations).
 const idle = globalThis.requestIdleCallback
-  ? (fn, timeout = 700) => requestIdleCallback(fn, { timeout })
-  : fn => setTimeout(fn, 16);
+  ? (fn, timeout = IDLE_TIMEOUT_MS) => requestIdleCallback(fn, { timeout })
+  : fn => setTimeout(fn, IDLE_FALLBACK_MS);
 let waiting = false;
-// Runs at most two shrink jobs at once, started from idle time.
+// Runs at most MAX_RUNNING shrink jobs at once, started from idle time.
 function pump() {
-  if (waiting || running >= 2 || !queue.length) return;
+  if (waiting || running >= MAX_RUNNING || !queue.length) return;
   waiting = true;
   idle(() => {
     waiting = false;
-    while (running < 2 && queue.length) {
+    while (running < MAX_RUNNING && queue.length) {
       const job = queue.shift();
       running++;
       job
@@ -201,7 +219,7 @@ function sheet() {
   return swapSheet;
 }
 // Escapes " and \ for a CSS attribute selector.
-const quote = s => s.replace(/["\\]/g, '\\$&');
+const quote = text => text.replace(/["\\]/g, '\\$&');
 // Adds or refines the img[src] rule for one picture; a rule only ever gets coarser (the smaller place wins).
 function addRule(src, url, size) {
   if (!on) return;
@@ -216,12 +234,12 @@ function addRule(src, url, size) {
     for (const img of document.querySelectorAll(`img[src="${quote(src)}"]`)) visible.observe(img);
     return;
   }
-  const s = sheet(),
-    index = s.insertRule(
+  const styleSheet = sheet(),
+    index = styleSheet.insertRule(
       `img[src="${quote(src)}"]{content:url("${url}");image-rendering:pixelated}`,
-      s.cssRules.length
+      styleSheet.cssRules.length
     );
-  rules.set(src, { size, url, css: s.cssRules[index] });
+  rules.set(src, { size, url, css: styleSheet.cssRules[index] });
   ruleUrls.add(url);
 }
 
@@ -233,16 +251,16 @@ const icons = new Map(),
 const shapeOf = svg => (svg.getAttribute('viewBox') || '') + '|' + svg.innerHTML;
 // Single-colour icons use currentColor and no other colour, so their shape can be a mask over the element's colour.
 const singleColour = svg => {
-  const m = svg.outerHTML;
+  const markup = svg.outerHTML;
   return (
-    /currentColor/i.test(m) &&
+    /currentColor/i.test(markup) &&
     !/(fill|stroke|stop-color|color)\s*[=:]\s*["']?\s*(#|rgb|hsl|(?!none|currentColor|inherit)[a-z]+\b)/i.test(
-      m.replace(/currentColor/gi, '')
+      markup.replace(/currentColor/gi, '')
     )
   );
 };
-// Draws one SVG icon at w x h with its computed colours and strokes, alpha made all-or-nothing (cut at 90 of 255).
-async function rasterIcon(svg, box, cs, w, h) {
+// Draws one SVG icon at width x height with its computed colours and strokes, alpha made all-or-nothing (cut at ALPHA_CUT).
+async function rasterIcon(svg, box, computed, width, height) {
   const clone = svg.cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', box.width);
@@ -251,20 +269,20 @@ async function rasterIcon(svg, box, cs, w, h) {
   clone.removeAttribute('style');
   clone.setAttribute(
     'style',
-    `color:${cs.color};fill:${cs.fill};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-linecap:${cs.strokeLinecap};stroke-linejoin:${cs.strokeLinejoin}`
+    `color:${computed.color};fill:${computed.fill};stroke:${computed.stroke};stroke-width:${computed.strokeWidth};stroke-linecap:${computed.strokeLinecap};stroke-linejoin:${computed.strokeLinejoin}`
   );
   const image = new Image();
   image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
   await image.decode();
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(image, 0, 0, w, h);
-  const data = ctx.getImageData(0, 0, w, h),
-    px = data.data;
-  for (let i = 3; i < px.length; i += 4) px[i] = px[i] >= 90 ? 255 : 0;
+  ctx.drawImage(image, 0, 0, width, height);
+  const data = ctx.getImageData(0, 0, width, height),
+    pixels = data.data;
+  for (let i = 3; i < pixels.length; i += 4) pixels[i] = pixels[i] >= ALPHA_CUT ? 255 : 0;
   ctx.putImageData(data, 0, 0);
   return encode(canvas);
 }
@@ -282,17 +300,19 @@ function applyIcon(svg, { mask, url }) {
 }
 // Queues (or reuses) the bitmap for an icon at this size and colours, then applies it.
 function measureIcon(svg, box) {
-  const cs = getComputedStyle(svg),
+  const computed = getComputedStyle(svg),
     block = blockFor(box),
-    w = Math.max(4, Math.round(box.width / block)),
-    h = Math.max(4, Math.round(box.height / block));
+    iconWidth = Math.max(MIN_ICON_PIXELS, Math.round(box.width / block)),
+    iconHeight = Math.max(MIN_ICON_PIXELS, Math.round(box.height / block));
   const mask = singleColour(svg),
     shape = shapeOf(svg),
-    key = `${shape}|${w}x${h}|${cs.strokeWidth}` + (mask ? '' : `|${cs.color}|${cs.fill}|${cs.stroke}`);
+    key =
+      `${shape}|${iconWidth}x${iconHeight}|${computed.strokeWidth}` +
+      (mask ? '' : `|${computed.color}|${computed.fill}|${computed.stroke}`);
   let task = icons.get(key);
   if (!task) {
     task = new Promise((resolve, reject) => {
-      queue.push({ run: () => rasterIcon(svg, box, cs, w, h), resolve, reject });
+      queue.push({ run: () => rasterIcon(svg, box, computed, iconWidth, iconHeight), resolve, reject });
       pump();
     }).then(url => ({ mask, url }));
     icons.set(key, task);
@@ -338,7 +358,7 @@ function listSheetRules() {
       for (const prop of ['background-image', 'mask-image', '-webkit-mask-image']) {
         const value = rule.style.getPropertyValue(prop);
         if (!value.includes('url(')) continue;
-        const srcs = urlsIn(value).filter(u => !u.startsWith('blob:') && !skip(u));
+        const srcs = urlsIn(value).filter(address => !address.startsWith('blob:') && !skip(address));
         if (!srcs.length) continue;
         const probe = selector.replace(DYNAMIC, '');
         sheetRules.push({
@@ -347,16 +367,16 @@ function listSheetRules() {
           media,
           prop,
           value,
-          srcs: srcs.map(u => new URL(u, base).href),
+          srcs: srcs.map(address => new URL(address, base).href),
           important: rule.style.getPropertyPriority(prop)
         });
       }
     }
   };
-  for (const s of document.styleSheets) {
-    if (s === swapSheet) continue;
+  for (const styleSheet of document.styleSheets) {
+    if (styleSheet === swapSheet) continue;
     try {
-      walk(s.cssRules, '', s.href || location.href);
+      walk(styleSheet.cssRules, '', styleSheet.href || location.href);
     } catch {}
   }
 }
@@ -367,29 +387,29 @@ function checkSheetRules() {
   if (!sheetRules) listSheetRules();
   for (const rule of sheetRules) {
     if (rule.done) continue;
-    let el = null;
+    let element = null;
     try {
-      el = document.querySelector(rule.probe);
+      element = document.querySelector(rule.probe);
     } catch {
       rule.done = true;
       continue;
     }
-    if (!el) continue;
-    const box = el.getBoundingClientRect();
+    if (!element) continue;
+    const box = element.getBoundingClientRect();
     if (box.width < MIN_BOX && box.height < MIN_BOX) continue;
     rule.done = true;
     Promise.all(rule.srcs.map(src => request(src, box))).then(
       urls => {
         if (!on) return;
         let value = rule.value;
-        urlsIn(rule.value).forEach(u => {
-          const i = rule.srcs.indexOf(new URL(u, location.href).href);
-          if (i >= 0) value = value.split(u).join(urls[i]);
+        urlsIn(rule.value).forEach(address => {
+          const index = rule.srcs.indexOf(new URL(address, location.href).href);
+          if (index >= 0) value = value.split(address).join(urls[index]);
         });
         const css = `${rule.selector}{${rule.prop}:${value} !important;image-rendering:pixelated}`;
         try {
-          const s = sheet();
-          s.insertRule(rule.media ? `@media ${rule.media}{${css}}` : css, s.cssRules.length);
+          const styleSheet = sheet();
+          styleSheet.insertRule(rule.media ? `@media ${rule.media}{${css}}` : css, styleSheet.cssRules.length);
         } catch {}
       },
       () => {}
@@ -398,71 +418,71 @@ function checkSheetRules() {
 }
 // Runs checkSheetRules a second later in idle time; repeated calls before then do nothing.
 const queueSheetCheck = () => {
-  if (!sheetCheck) sheetCheck = setTimeout(() => idle(checkSheetRules, 1500), 1000);
+  if (!sheetCheck) sheetCheck = setTimeout(() => idle(checkSheetRules, SHEET_CHECK_IDLE_MS), SHEET_CHECK_DELAY_MS);
 };
 
 // One selector query per added subtree: the duel adds many short-lived nodes (2026-11-12, see addRule).
 const WANTED = 'img,[style*="url("],video,svg';
 let tracked = 0;
 // Watches a picture until it nears the screen; a style picture already shrunk gets its last copy at once.
-function track(el) {
+function track(element) {
   tracked++;
-  if (el instanceof HTMLImageElement) {
-    if (skip(el.getAttribute('src'))) return;
+  if (element instanceof HTMLImageElement) {
+    if (skip(element.getAttribute('src'))) return;
   } else
-    for (const src of styleSources(el)) {
+    for (const src of styleSources(element)) {
       const key = lastSize.get(src);
-      if (key && cache.has(key)) setStyle(el, src, cache.get(key));
+      if (key && cache.has(key)) setStyle(element, src, cache.get(key));
     }
-  visible.observe(el);
+  visible.observe(element);
 }
 // Sends each wanted element to the right handler: icon, background video or picture.
-function visit(el) {
-  if (el instanceof SVGSVGElement) trackIcon(el);
-  else if (el instanceof HTMLVideoElement) {
-    if (el.classList.contains('background-video')) pixelVideo(el);
-  } else if (el instanceof HTMLImageElement || el.getAttribute('style')?.includes('url(')) track(el);
+function visit(element) {
+  if (element instanceof SVGSVGElement) trackIcon(element);
+  else if (element instanceof HTMLVideoElement) {
+    if (element.classList.contains('background-video')) pixelVideo(element);
+  } else if (element instanceof HTMLImageElement || element.getAttribute('style')?.includes('url(')) track(element);
 }
 // Visits a node and every wanted element inside it.
 function scan(node) {
   if (!(node instanceof Element) || !node.isConnected) return;
   if (node.matches(WANTED)) visit(node);
-  for (const el of node.querySelectorAll(WANTED)) visit(el);
+  for (const element of node.querySelectorAll(WANTED)) visit(element);
 }
 // Called when an element nears the screen with its box: icons, <img> rules or own copies, inline style pictures.
-function measured(el, box) {
+function measured(element, box) {
   if (box.width < MIN_BOX && box.height < MIN_BOX) return;
-  if (el instanceof SVGSVGElement) {
-    measureIcon(el, box);
+  if (element instanceof SVGSVGElement) {
+    measureIcon(element, box);
     return;
   }
-  if (el instanceof HTMLImageElement) {
-    const current = el.getAttribute('src') || '',
-      src = ours.has(current) ? el.dataset.pixOrig : current;
+  if (element instanceof HTMLImageElement) {
+    const current = element.getAttribute('src') || '',
+      src = ours.has(current) ? element.dataset.pixOrig : current;
     if (!src || skip(src)) return;
     // Deck editor cards stay smooth (user, 2026-11-19: pixelated card text was unreadable). Not measured here, so they
     // neither set a rule's size nor get their own copy; mobile.css undoes the shared rules (.draft-card-scroll).
-    if (el.closest(SMOOTH)) return;
+    if (element.closest(SMOOTH)) return;
     const size = sizeOf(box),
       rule = rules.get(src);
-    if (!rule || size * 1.4 < rule.size)
+    if (!rule || size * RULE_SIZE_RATIO < rule.size)
       request(src, box).then(
         url => addRule(src, url, size),
         () => {}
       );
-    else if (size > rule.size * 1.4) {
-      el.dataset.pixOrig = src;
+    else if (size > rule.size * RULE_SIZE_RATIO) {
+      element.dataset.pixOrig = src;
       request(src, box).then(
-        url => setImage(el, url),
+        url => setImage(element, url),
         () => {}
       );
     }
     return;
   }
-  for (const src of styleSources(el)) {
-    const current = urlsIn(el.getAttribute('style')).find(u => originalOf(u) === src);
+  for (const src of styleSources(element)) {
+    const current = urlsIn(element.getAttribute('style')).find(address => originalOf(address) === src);
     request(src, box).then(
-      url => setStyle(el, current, url),
+      url => setStyle(element, current, url),
       () => {}
     );
   }
@@ -471,24 +491,24 @@ function measured(el, box) {
 function onMutations(records) {
   let removed = false,
     added = false;
-  for (const r of records) {
-    if (r.type === 'attributes') {
-      if (r.target instanceof HTMLImageElement && !ours.has(r.target.getAttribute('src') || '')) {
-        delete r.target.dataset.pixOrig;
-        r.target.classList.remove('pix');
-        track(r.target);
+  for (const record of records) {
+    if (record.type === 'attributes') {
+      if (record.target instanceof HTMLImageElement && !ours.has(record.target.getAttribute('src') || '')) {
+        delete record.target.dataset.pixOrig;
+        record.target.classList.remove('pix');
+        track(record.target);
       }
       continue;
     }
-    for (const node of r.addedNodes) {
+    for (const node of record.addedNodes) {
       scan(node);
       added = true;
     }
-    if (r.removedNodes.length) removed = true;
+    if (record.removedNodes.length) removed = true;
   }
   if (added) queueSheetCheck();
   // Detached pictures need no unobserve: Chrome's IntersectionObserver holds its targets weakly.
-  if (removed && videos.size) for (const [v, stop] of videos) if (!v.isConnected) stop();
+  if (removed && videos.size) for (const [playingVideo, stop] of videos) if (!playingVideo.isConnected) stop();
 }
 // Background videos: one small canvas over the clip, drawn from the playing frame.
 function pixelVideo(video) {
@@ -514,25 +534,25 @@ function pixelVideo(video) {
   };
   // Copies the current frame (cover-fit, as the clip is shown) at most VIDEO_FPS times a second.
   const draw = force => {
-    if (stopped || video.readyState < 2 || !layout || !video.videoWidth) return;
+    if (stopped || video.readyState < HAVE_CURRENT_DATA || !layout || !video.videoWidth) return;
     const now = performance.now();
     if (!force && now - last < 1000 / VIDEO_FPS) return;
     last = now;
     const { p, v } = layout,
-      s = canvas.width / p.width,
+      scale = canvas.width / p.width,
       fit = Math.max(v.width / video.videoWidth, v.height / video.videoHeight),
-      dw = video.videoWidth * fit,
-      dh = video.videoHeight * fit;
+      drawWidth = video.videoWidth * fit,
+      drawHeight = video.videoHeight * fit;
     ctx.save();
     ctx.beginPath();
-    ctx.rect((v.left - p.left) * s, (v.top - p.top) * s, v.width * s, v.height * s);
+    ctx.rect((v.left - p.left) * scale, (v.top - p.top) * scale, v.width * scale, v.height * scale);
     ctx.clip();
     ctx.drawImage(
       video,
-      (v.left - p.left + (v.width - dw) / 2) * s,
-      (v.top - p.top + (v.height - dh) / 2) * s,
-      dw * s,
-      dh * s
+      (v.left - p.left + (v.width - drawWidth) / 2) * scale,
+      (v.top - p.top + (v.height - drawHeight) / 2) * scale,
+      drawWidth * scale,
+      drawHeight * scale
     );
     ctx.restore();
     video.classList.add('pix-covered');
@@ -558,7 +578,7 @@ function pixelVideo(video) {
     stopped = true;
     resize.disconnect();
     moved.disconnect();
-    for (const e of events) video.removeEventListener(e, kick);
+    for (const eventName of events) video.removeEventListener(eventName, kick);
     if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(handle);
     else clearTimeout(handle);
     canvas.remove();
@@ -570,7 +590,7 @@ function pixelVideo(video) {
   resize.observe(video.parentElement);
   resize.observe(video);
   moved.observe(video, { attributes: true, attributeFilter: ['style'] });
-  for (const e of events) video.addEventListener(e, kick);
+  for (const eventName of events) video.addEventListener(eventName, kick);
   requestAnimationFrame(() => {
     place();
     loop();
@@ -591,14 +611,14 @@ function restore() {
     delete img.dataset.pixOrig;
     img.classList.remove('pix');
   }
-  for (const el of document.querySelectorAll('.pix-bg')) {
-    let style = el.getAttribute('style') || '';
-    for (const u of urlsIn(style)) if (ours.has(u)) style = style.split(u).join(ours.get(u));
-    el.setAttribute('style', style);
-    el.classList.remove('pix-bg');
+  for (const element of document.querySelectorAll('.pix-bg')) {
+    let style = element.getAttribute('style') || '';
+    for (const address of urlsIn(style)) if (ours.has(address)) style = style.split(address).join(ours.get(address));
+    element.setAttribute('style', style);
+    element.classList.remove('pix-bg');
   }
   for (const svg of document.querySelectorAll('svg.pix-icon')) {
-    for (const p of ['-webkit-mask-image', 'mask-image', 'background-image']) svg.style.removeProperty(p);
+    for (const property of ['-webkit-mask-image', 'mask-image', 'background-image']) svg.style.removeProperty(property);
     svg.classList.remove('pix-icon', 'pix-mask');
     if (!svg.getAttribute('style')) svg.removeAttribute('style');
   }
@@ -616,10 +636,10 @@ export function setPixelArt(enable) {
   if (on) {
     visible = new IntersectionObserver(
       entries => {
-        for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          visible.unobserve(e.target);
-          measured(e.target, e.boundingClientRect);
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          visible.unobserve(entry.target);
+          measured(entry.target, entry.boundingClientRect);
         }
       },
       { rootMargin: '300px' }
@@ -647,6 +667,6 @@ globalThis.pixelArt = {
     pending: pending.size,
     videos: videos.size,
     icons: icons.size,
-    sheetRules: sheetRules?.filter(r => r.done).length ?? 0
+    sheetRules: sheetRules?.filter(rule => rule.done).length ?? 0
   })
 };

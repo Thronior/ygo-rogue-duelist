@@ -6,6 +6,34 @@ import { deckRewardRarities } from './reward-rarity.js';
 import { coinLabel } from './coin-label.js';
 import { relicEyeIcon } from './relic-eye-icon.js';
 import { pageRect } from './ui-zoom.js';
+
+const LP_PER_COIN = 10; // under Blood Toll a reroll costs this many LP per coin of its price
+const CARD_WIDTH_SHARE = 0.66; // a reel card is at most this share of the slot's width
+const CARD_ASPECT = 0.685; // card width / height
+const REEL_CARD_GAP_PX = 5; // space between reel cards
+const STOP_JITTER_SHARE = 0.22; // a reel may stop this share of a card off centre (cosmetic)
+const REEL_KEYFRAME_COUNT = 41; // keyframes of a reel slide (REEL_KEYFRAME_STEPS + 1)
+const REEL_KEYFRAME_STEPS = 40;
+const SLOT_GAP_PX = 8; // grid gap between slots
+const SLOT_WIDTH_PX = 120; // a slot's natural size
+const SLOT_HEIGHT_PX = 220;
+const PORTRAIT_SLOT_HEIGHT_PX = 160; // the same for square prizes such as sleeves
+const MIN_SLOT_WIDTH_PX = 76; // narrower columns are not used
+const COMPACT_SLOT_HEIGHT_PX = 110; // shorter slots get the compact-cards layout
+const MIN_FONT_PX = 8; // --reward-font range
+const MAX_FONT_PX = 14;
+const SHINE_COOLDOWN_MS = 700; // the Ultra Rare light show runs at most this often
+const SHINE_MS = 3500; // how long the light show stays
+const REDUCED_SHINE_MS = 800; // the same with reduced motion
+const SPIN_MS = 3200; // a reel's spin
+const REDUCED_SPIN_MS = 180; // the same with reduced motion
+const SPIN_STAGGER_MS = 80; // each later slot spins this much longer...
+const MAX_STAGGERED_SLOTS = 6; // ...up to this many slots
+const PASSING_CARDS = 14; // random cards that roll past before the prize
+const MAX_REPEAT_TRIES = 4; // tries to avoid the same card twice in a row
+const PRELOAD_WAIT_MS = 1200; // a reel waits at most this long for its pictures to decode
+const LAND_SOUND_GAP_MS = 80; // slots landing closer together play one landing sound
+const WARMUP_MS = 600; // the effect warm-up stays this long
 // Line icon in the deck editor's style (2026-11-05, replaces the old cut-out deck image).
 const DECK_ICON =
   '<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="2.5" width="12" height="16" rx="1.8"/><path d="M5 6v13.5A2 2 0 0 0 7 21.5h9"/><path d="m11.5 9.5 2.5-2.5 2.5 2.5-2.5 2.5Z"/></svg>';
@@ -18,11 +46,11 @@ const REROLL_PRICE = 15,
   lpRun = run => !!run?.artifacts?.includes('cursed_blood_toll') && run.history_mode !== 'tag';
 // A reroll costs 15 coins, or 150 LP (15 x 10) under Blood Toll; the LP version must leave at least 1 LP.
 export const canReroll = run =>
-  lpRun(run) ? Number(run.lp) - REROLL_PRICE * 10 >= 1 : Number(run.gold) >= REROLL_PRICE;
+  lpRun(run) ? Number(run.lp) - REROLL_PRICE * LP_PER_COIN >= 1 : Number(run.gold) >= REROLL_PRICE;
 // Price markup for the Reroll button.
 export const rerollPrice = run =>
   lpRun(run)
-    ? `<b>${(REROLL_PRICE * 10).toLocaleString()} LP</b>`
+    ? `<b>${(REROLL_PRICE * LP_PER_COIN).toLocaleString()} LP</b>`
     : `<img src="assets/ui/coins.png" alt="coins"><b>${REROLL_PRICE}</b>`;
 // HTML of the reward screen: one waiting slot per reward card in run.last_reward_cards (a single older card id is also
 // accepted). image/name/esc are the caller's helpers for card pictures, names and HTML escaping.
@@ -73,10 +101,10 @@ export function mountRewardSlots(
     if (disposed) return;
     const run = getRun();
     root.querySelector('.reward-wallet b').textContent = coinLabel(run.gold);
-    slots.forEach((el, i) => {
-      el.querySelector('.reward-reroll').disabled =
+    slots.forEach((slot, i) => {
+      slot.querySelector('.reward-reroll').disabled =
         unrevealed.has(i) || working.has(i) || !run.reward_slots?.pending || !canReroll(run);
-      const view = el.querySelector('[data-reward-view]');
+      const view = slot.querySelector('[data-reward-view]');
       if (view) view.disabled = unrevealed.has(i) || working.has(i) || !run.reward_slots?.pending;
     });
     root.querySelector('[data-do="reward-accept"]').disabled = working.size > 0 || unrevealed.size > 0 || !canConfirm();
@@ -90,26 +118,26 @@ export function mountRewardSlots(
   // Lays out the cards of a reel strip and returns how far (px) it must move to put the winner under the centre pointer.
   function reelPosition(strip) {
     const button = strip.parentElement,
-      w = button.clientWidth,
-      h = button.clientHeight,
-      cardWidth = Math.max(1, Math.min(w * 0.66, h * (portraitPrize ? 1 : 0.685))),
-      step = cardWidth + 5,
-      offset = (w - cardWidth) / 2;
-    [...strip.children].forEach((card, n) => {
+      frameWidth = button.clientWidth,
+      frameHeight = button.clientHeight,
+      cardWidth = Math.max(1, Math.min(frameWidth * CARD_WIDTH_SHARE, frameHeight * (portraitPrize ? 1 : CARD_ASPECT))),
+      step = cardWidth + REEL_CARD_GAP_PX,
+      offset = (frameWidth - cardWidth) / 2;
+    [...strip.children].forEach((card, index) => {
       card.style.width = cardWidth + 'px';
-      card.style.left = offset + n * step + 'px';
+      card.style.left = offset + index * step + 'px';
     });
     // Cosmetic stopping variance never selects the prize. Keep its entire frame
     // inside the viewport and keep the fixed pointer over the winning card.
-    const room = Math.max(0, (w - cardWidth) / 2 - 5),
-      jitter = Number(strip.dataset.stopBias || 0) * Math.min(room, cardWidth * 0.22);
+    const room = Math.max(0, (frameWidth - cardWidth) / 2 - REEL_CARD_GAP_PX),
+      jitter = Number(strip.dataset.stopBias || 0) * Math.min(room, cardWidth * STOP_JITTER_SHARE);
     return Number(strip.dataset.winner) * step - jitter;
   }
-  // 41 keyframes of an ease-out (cubic) slide; a long list is used so the stop can be re-aimed after a resize.
+  // REEL_KEYFRAME_COUNT keyframes of an ease-out (cubic) slide; a long list is used so the stop can be re-aimed after a resize.
   const reelFrames = distance =>
-    Array.from({ length: 41 }, (_, n) => {
-      const t = n / 40;
-      return { offset: t, transform: `translateX(${-distance * (1 - (1 - t) ** 3)}px)` };
+    Array.from({ length: REEL_KEYFRAME_COUNT }, (_, index) => {
+      const progress = index / REEL_KEYFRAME_STEPS;
+      return { offset: progress, transform: `translateX(${-distance * (1 - (1 - progress) ** 3)}px)` };
     });
   // After a resize: re-aim finished reels and rewrite the keyframes of reels still spinning.
   function resizeReels() {
@@ -123,24 +151,28 @@ export function mountRewardSlots(
   // Picks the number of columns that makes the slots largest (a slot is about 120x220 px, 120x160 for portrait prizes,
   // and at least 76 px wide) and sets --reward-font.
   function layout() {
-    const { width: w, height: h } = pageRect(grid);
-    if (w <= 0 || h <= 0 || !slots.length) return;
+    const { width: gridWidth, height: gridHeight } = pageRect(grid);
+    if (gridWidth <= 0 || gridHeight <= 0 || !slots.length) return;
     let best = 0,
       columns = 1;
-    for (let c = 1; c <= slots.length; c++) {
-      const rows = Math.ceil(slots.length / c),
-        cw = (w - 8 * (c - 1)) / c,
-        ch = (h - 8 * (rows - 1)) / rows,
-        scale = Math.min(cw / 120, ch / (portraitPrize ? 160 : 220));
-      if (c > 1 && cw < 76) continue;
+    for (let count = 1; count <= slots.length; count++) {
+      const rows = Math.ceil(slots.length / count),
+        slotWidth = (gridWidth - SLOT_GAP_PX * (count - 1)) / count,
+        slotHeight = (gridHeight - SLOT_GAP_PX * (rows - 1)) / rows,
+        scale = Math.min(
+          slotWidth / SLOT_WIDTH_PX,
+          slotHeight / (portraitPrize ? PORTRAIT_SLOT_HEIGHT_PX : SLOT_HEIGHT_PX)
+        );
+      if (count > 1 && slotWidth < MIN_SLOT_WIDTH_PX) continue;
       if (scale > best) {
         best = scale;
-        columns = c;
+        columns = count;
       }
     }
     grid.classList.toggle(
       'compact-cards',
-      (h - 8 * (Math.ceil(slots.length / columns) - 1)) / Math.ceil(slots.length / columns) < 110
+      (gridHeight - SLOT_GAP_PX * (Math.ceil(slots.length / columns) - 1)) / Math.ceil(slots.length / columns) <
+        COMPACT_SLOT_HEIGHT_PX
     );
     grid.style.gridTemplateColumns = `repeat(${columns},minmax(0,1fr))`;
     grid.style.gridTemplateRows = `repeat(${Math.ceil(slots.length / columns)},minmax(0,1fr))`;
@@ -151,13 +183,14 @@ export function mountRewardSlots(
           1,
           Math.floor(
             Math.min(
-              (w - 8 * (columns - 1)) / columns,
-              (h - 8 * (Math.ceil(slots.length / columns) - 1)) / Math.ceil(slots.length / columns) - (onView ? 72 : 40)
+              (gridWidth - SLOT_GAP_PX * (columns - 1)) / columns,
+              (gridHeight - SLOT_GAP_PX * (Math.ceil(slots.length / columns) - 1)) / Math.ceil(slots.length / columns) -
+                (onView ? 72 : 40)
             )
           )
         ) + 'px'
       );
-    grid.style.setProperty('--reward-font', Math.max(8, Math.min(14, 14 * best)) + 'px');
+    grid.style.setProperty('--reward-font', Math.max(MIN_FONT_PX, Math.min(MAX_FONT_PX, MAX_FONT_PX * best)) + 'px');
     resizeReels();
   }
   const resize = new ResizeObserver(layout);
@@ -165,9 +198,9 @@ export function mountRewardSlots(
   let ultraLights = null,
     ultraTimer = null,
     lastLight = -Infinity;
-  // The full-screen light show for an Ultra Rare, at most once per 0.7 s.
+  // The full-screen light show for an Ultra Rare, at most once per SHINE_COOLDOWN_MS.
   function screenShine() {
-    if (disposed || document.hidden || performance.now() - lastLight < 700) return;
+    if (disposed || document.hidden || performance.now() - lastLight < SHINE_COOLDOWN_MS) return;
     lastLight = performance.now();
     clearTimeout(ultraTimer);
     ultraLights?.remove();
@@ -188,62 +221,63 @@ export function mountRewardSlots(
         ultraLights = null;
         ultraTimer = null;
       },
-      reduced ? 800 : 3500
+      reduced ? REDUCED_SHINE_MS : SHINE_MS
     );
   }
 
   // Spins slot i and lands on card `id`. The prize is decided by the backend before this runs; the strip is only show.
   async function reveal(i, id) {
     if (disposed) return;
-    const el = slots[i],
-      button = el.querySelector('.reward-card'),
+    const slot = slots[i],
+      button = slot.querySelector('.reward-card'),
       img = button.querySelector('img'),
-      label = el.querySelector('.reward-name');
-    el.classList.remove('waiting', 'landed', 'ultra-reward', 'rare-reward', 'common-reward');
+      label = slot.querySelector('.reward-name');
+    slot.classList.remove('waiting', 'landed', 'ultra-reward', 'rare-reward', 'common-reward');
     button.removeAttribute('data-reward-start');
-    el.querySelector('.reward-rarity').setAttribute('aria-hidden', 'true');
+    slot.querySelector('.reward-rarity').setAttribute('aria-hidden', 'true');
     audio.spin();
     button.removeAttribute('data-inspect');
     button.disabled = true;
     label.textContent = 'Revealing…';
     img.style.visibility = 'visible';
-    el.classList.add('spinning');
+    slot.classList.add('spinning');
     button.querySelector('.reward-reel-strip')?.remove();
     button.querySelector('.reward-center-arrow')?.remove();
     const pool = [...new Set(getRun().reward_slots?.source || getRun().last_reward_cards || [id])],
-      duration = reduced ? 180 : 3200 + Math.min(i, 6) * 80;
+      duration = reduced ? REDUCED_SPIN_MS : SPIN_MS + Math.min(i, MAX_STAGGERED_SLOTS) * SPIN_STAGGER_MS;
     const strip = document.createElement('span');
     strip.dataset.stopBias = String(Math.random() * 2 - 1);
     strip.className = 'reward-reel-strip';
     strip.setAttribute('aria-hidden', 'true');
     // The prize is already decided; the strip is cosmetic. It rolls past a fresh random order of the other options and
     // never shows the prize anywhere but where it lands (player report, 2026-11-05: the same fixed order every spin).
-    const others = pool.filter(x => String(x) !== String(id)),
+    const others = pool.filter(option => String(option) !== String(id)),
       pick = () => (others.length ? others[Math.floor(Math.random() * others.length)] : id);
     const passing = [];
-    for (let n = 0; n < 14; n++) {
+    for (let index = 0; index < PASSING_CARDS; index++) {
       let next = pick();
-      for (let tries = 0; others.length > 1 && next === passing[n - 1] && tries < 4; tries++) next = pick();
+      for (let tries = 0; others.length > 1 && next === passing[index - 1] && tries < MAX_REPEAT_TRIES; tries++)
+        next = pick();
       passing.push(next);
     }
-    // 14 random cards pass by, then the prize, then one more so the next card shows beside it.
+    // PASSING_CARDS random cards pass by, then the prize, then one more so the next card shows beside it.
     const winnerIndex = passing.length;
     let after = pick();
     if (others.length > 1 && after === passing[winnerIndex - 1]) after = pick();
     passing.push(id, after);
     const cardWidth = Math.max(
         1,
-        Math.min(button.clientWidth * 0.66, button.clientHeight * (portraitPrize ? 1 : 0.685))
+        Math.min(button.clientWidth * CARD_WIDTH_SHARE, button.clientHeight * (portraitPrize ? 1 : CARD_ASPECT))
       ),
-      stepWidth = cardWidth + 5,
+      stepWidth = cardWidth + REEL_CARD_GAP_PX,
       offset = (button.clientWidth - cardWidth) / 2;
-    passing.forEach((code, n) => {
+    passing.forEach((code, index) => {
       const card = document.createElement('img');
       card.src = image(code);
       card.alt = '';
       card.style.width = cardWidth + 'px';
-      card.style.left = offset + n * stepWidth + 'px';
-      if (n === winnerIndex) card.className = 'reel-winner';
+      card.style.left = offset + index * stepWidth + 'px';
+      if (index === winnerIndex) card.className = 'reel-winner';
       strip.append(card);
     });
     const arrow = document.createElement('i');
@@ -256,9 +290,9 @@ export function mountRewardSlots(
     // Decode the bounded strip first, instead of replacing one not-yet-decoded image each tick.
     let preloadTimer;
     await Promise.race([
-      Promise.all([...strip.children].map(c => c.decode?.().catch(() => {}))),
-      new Promise(r => {
-        preloadTimer = setTimeout(r, 1200);
+      Promise.all([...strip.children].map(reelCard => reelCard.decode?.().catch(() => {}))),
+      new Promise(resolve => {
+        preloadTimer = setTimeout(resolve, PRELOAD_WAIT_MS);
       })
     ]);
     clearTimeout(preloadTimer);
@@ -287,13 +321,13 @@ export function mountRewardSlots(
           finish();
           return;
         }
-        const t = Math.min(1, Number(animation.currentTime || 0) / duration),
-          index = Math.round(winnerIndex * (1 - (1 - t) ** 3));
+        const progress = Math.min(1, Number(animation.currentTime || 0) / duration),
+          index = Math.round(winnerIndex * (1 - (1 - progress) ** 3));
         if (index !== last) {
           last = index;
-          tick(t);
+          tick(progress);
         }
-        if (t >= 1) {
+        if (progress >= 1) {
           finish();
           return;
         }
@@ -310,16 +344,16 @@ export function mountRewardSlots(
     img.alt = name(id);
     img.style.visibility = 'hidden';
     label.textContent = name(id);
-    el.classList.remove('spinning');
-    el.classList.add('landed');
+    slot.classList.remove('spinning');
+    slot.classList.add('landed');
     const tier = ultra ? (ultra(id) ? 'ultra' : 'common') : rarity.get(Number(id)) || 'common';
-    el.classList.add(tier + '-reward');
-    el.querySelector('.reward-rarity').textContent =
+    slot.classList.add(tier + '-reward');
+    slot.querySelector('.reward-rarity').textContent =
       tier === 'ultra' ? 'ULTRA RARE' : tier === 'rare' ? 'RARE' : 'COMMON';
-    el.querySelector('.reward-rarity').removeAttribute('aria-hidden');
+    slot.querySelector('.reward-rarity').removeAttribute('aria-hidden');
     if (tier === 'ultra') {
-      el.classList.add('ultra-reward');
-      el.querySelector('.reward-rarity').removeAttribute('aria-hidden');
+      slot.classList.add('ultra-reward');
+      slot.querySelector('.reward-rarity').removeAttribute('aria-hidden');
       audio.ultra();
       screenShine();
     }
@@ -334,7 +368,7 @@ export function mountRewardSlots(
         (tier === 'ultra' ? 'Ultra Rare' : tier === 'rare' ? 'Rare' : 'Common') +
         ' reward)'
     );
-    if (performance.now() - lastLand > 80) {
+    if (performance.now() - lastLand > LAND_SOUND_GAP_MS) {
       lastLand = performance.now();
       land();
     }
@@ -384,11 +418,11 @@ export function mountRewardSlots(
     audio.newRoll();
     working.add(i);
     controls();
-    const el = slots[i];
-    el.querySelector('.reward-card').disabled = true;
-    el.querySelector('.reward-card img').style.visibility = 'hidden';
-    el.querySelector('.reward-name').textContent = 'Rolling…';
-    el.querySelector('.reward-reel-strip')?.remove();
+    const slot = slots[i];
+    slot.querySelector('.reward-card').disabled = true;
+    slot.querySelector('.reward-card img').style.visibility = 'hidden';
+    slot.querySelector('.reward-name').textContent = 'Rolling…';
+    slot.querySelector('.reward-reel-strip')?.remove();
     try {
       await reroll(i);
       await reveal(i, getRun().last_reward_cards[i]);
@@ -415,9 +449,9 @@ export function mountRewardSlots(
     ghost.inert = true;
     ghost.style.cssText =
       'position:fixed;left:0;top:0;width:120px;height:200px;opacity:.01;pointer-events:none;z-index:-1';
-    ghost.querySelectorAll('[data-reward-start],[data-reward-reroll]').forEach(el => {
-      el.removeAttribute('data-reward-start');
-      el.removeAttribute('data-reward-reroll');
+    ghost.querySelectorAll('[data-reward-start],[data-reward-reroll]').forEach(element => {
+      element.removeAttribute('data-reward-start');
+      element.removeAttribute('data-reward-reroll');
     });
     const strip = document.createElement('span');
     strip.className = 'reward-reel-strip settled';
@@ -434,7 +468,7 @@ export function mountRewardSlots(
     setTimeout(() => {
       ghost.remove();
       lights.remove();
-    }, 600);
+    }, WARMUP_MS);
   }
   return {
     refresh: controls,
@@ -447,11 +481,11 @@ export function mountRewardSlots(
       audio.destroy();
       resize.disconnect();
       root.removeEventListener('click', click);
-      for (const id of frames) cancelAnimationFrame(id);
+      for (const frameId of frames) cancelAnimationFrame(frameId);
       frames.clear();
       for (const finish of pendingReveals) finish();
       pendingReveals.clear();
-      root.querySelectorAll('.reward-reel-strip,.reward-center-arrow').forEach(el => el.remove());
+      root.querySelectorAll('.reward-reel-strip,.reward-center-arrow').forEach(element => element.remove());
     }
   };
 }

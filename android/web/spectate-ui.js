@@ -29,12 +29,13 @@ import { setChatPlace, syncOnlineChat, chatSlot, receiveChatFrame } from './onli
 import { CHAT_HISTORY, hubChatSender } from './chat-core.js';
 // A duel's seed may be an array or hold BigInts: compared by value.
 // (Used to tell whether a duel start is the same duel as the one already being replayed.)
-const keyOf = v => (v == null ? null : JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? String(x) : x)));
+const keyOf = seed =>
+  seed == null ? null : JSON.stringify(seed, (_, value) => (typeof value === 'bigint' ? String(value) : value));
 // Escapes text for the HTML below.
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // The spectator understands every Draft room (draft-ui.js DRAFT_PROTOCOL).
 // NEED_EVERY: at most one "need" (ask the host for a fresh view) every 5 s. FINISH_WAIT: ms to let the last blows of a
@@ -42,6 +43,16 @@ const esc = s =>
 const DRAFT_PROTOCOL = 6,
   NEED_EVERY = 5000,
   FINISH_WAIT = 15000;
+// Room service requests give up after 15 s.
+const REQUEST_TIMEOUT_MS = 15000;
+// The `net` value of clients that use the room hub (rooms Worker collector.mjs HUB_NET).
+const HUB_NET = 3;
+// The hub closes a spectator's socket with this code when the room already has WATCH_MAX spectators.
+const WATCH_FULL_CLOSE_CODE = 4001;
+// Starting Life Points of a Draft or Ultimate Collector duel.
+const STARTING_LP = 8000;
+// A 2v2 room (two teams of two) has 4 seats.
+const TEAM_ROOM_SIZE = 4;
 // Messages shown to a spectator who cannot watch (WATCH_FULL also when the hub closes with code 4001).
 export const WATCH_FULL = 'This room already has the most spectators it can take. Try again later.';
 export const WATCH_MISMATCH =
@@ -49,7 +60,6 @@ export const WATCH_MISMATCH =
 export const WATCH_ENDED = 'This match has ended.';
 const TITLES = { tag: 'Tag Duels', draft: 'Draft Duels', collector: 'Ultimate Collector' };
 // What the players are doing between duels, by room phase.
-// Status text by room phase (shown between duels).
 const TAG_PHASES = {
   lobby: 'The players are in the lobby.',
   shop: 'The players are in the shop.',
@@ -125,11 +135,11 @@ export class SpectateUI {
       }
     };
     this.click = e => {
-      const el = e.target.closest?.('[data-watch]');
-      if (!el) return;
+      const control = e.target.closest?.('[data-watch]');
+      if (!control) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      this.action(el.dataset.watch);
+      this.action(control.dataset.watch);
     };
     document.addEventListener('click', this.click, true);
     setChatPlace(null);
@@ -159,7 +169,7 @@ export class SpectateUI {
   // Finds the service address, gets a watch ticket if needed, and joins the hub.
   async start() {
     if (!this.endpoint) {
-      const config = await fetch('./multiplayer-config.json').then(r => r.json());
+      const config = await fetch('./multiplayer-config.json').then(response => response.json());
       this.endpoint = String(config.signalingUrl || '').replace(/\/$/, '');
     }
     if (!this.endpoint) throw Error('Online service is not configured.');
@@ -176,7 +186,7 @@ export class SpectateUI {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -191,7 +201,7 @@ export class SpectateUI {
     const result = await this.post(`/v2/${this.kind}/watch`, {
       code: this.code,
       version: roomVersion(replayVersion),
-      net: 3,
+      net: HUB_NET,
       draft: DRAFT_PROTOCOL
     });
     if (!result.spectate) throw Error('Room unavailable.');
@@ -210,7 +220,7 @@ export class SpectateUI {
         },
         onClose: code => {
           this.session.connected = false;
-          if (code === 4001 && !this.full) {
+          if (code === WATCH_FULL_CLOSE_CODE && !this.full) {
             this.full = true;
             this.status = WATCH_FULL;
             this.render();
@@ -228,42 +238,42 @@ export class SpectateUI {
   }
   // One hub message: the "watch-full" notice is common, the rest is handled by the room kind.
   message(text) {
-    let m;
+    let message;
     try {
-      m = parseRemote(text);
+      message = parseRemote(text);
     } catch {
       return;
     }
-    if (!this.alive || !m || typeof m !== 'object' || Array.isArray(m)) return;
-    if (m.hub === 'watch-full' || m.t === 'watch-full') {
+    if (!this.alive || !message || typeof message !== 'object' || Array.isArray(message)) return;
+    if (message.hub === 'watch-full' || message.t === 'watch-full') {
       this.full = true;
       this.status = WATCH_FULL;
       this.stop();
       this.render();
       return;
     }
-    if (this.kind === 'tag') this.tagMessage(m);
-    else this.matchMessage(m);
+    if (this.kind === 'tag') this.tagMessage(message);
+    else this.matchMessage(message);
   }
 
   // ---- Tag ----
   // Tag hub messages: chat, the host's online state, and watch frames ("view" = the whole state, "step" = one answer).
-  tagMessage(m) {
-    if (m.hub === 'chat') {
-      this.chatLine(m);
+  tagMessage(message) {
+    if (message.hub === 'chat') {
+      this.chatLine(message);
       return;
     }
-    if (m.hub === 'welcome') this.chatSync(m);
-    if (m.hub === 'welcome' || m.hub === 'host') {
-      this.hostOnline = m.hub === 'welcome' ? !!m.host : !!m.online;
+    if (message.hub === 'welcome') this.chatSync(message);
+    if (message.hub === 'welcome' || message.hub === 'host') {
+      this.hostOnline = message.hub === 'welcome' ? !!message.host : !!message.online;
       if (!this.view.duel && this.view.phase === 'watching') {
         this.status = this.hostOnline ? 'Connecting to the room…' : 'Waiting for the host to connect…';
         this.render();
       }
       return;
     }
-    if (m.watch && typeof m.watch === 'object') {
-      const frame = decode(m.watch);
+    if (message.watch && typeof message.watch === 'object') {
+      const frame = decode(message.watch);
       this.enqueue(() => this.tagFrame(frame));
     }
   }
@@ -275,13 +285,13 @@ export class SpectateUI {
   }
   // A "view" frame starts or resyncs the replay (it is checked against our game build, mods and content first: a mismatch
   // cannot be watched); a "step" frame i must be exactly the next one, else we ask for a fresh view.
-  async tagFrame(f) {
-    if (f.kind === 'view') {
+  async tagFrame(frame) {
+    if (frame.kind === 'view') {
       if (
-        f.protocol !== TAG_PROTOCOL ||
-        f.build !== replayVersion ||
-        String(f.modHash || '') !== modsInfo().hash ||
-        f.contentHash !== (await tagContentHash(this.content))
+        frame.protocol !== TAG_PROTOCOL ||
+        frame.build !== replayVersion ||
+        String(frame.modHash || '') !== modsInfo().hash ||
+        frame.contentHash !== (await tagContentHash(this.content))
       ) {
         this.mismatch = true;
         this.status = WATCH_MISMATCH;
@@ -290,31 +300,37 @@ export class SpectateUI {
         this.render();
         return;
       }
-      const view = f.view;
+      const view = frame.view;
       if (!view || typeof view !== 'object') return;
       await this.ensureRandom(view.randomBoosters);
-      if (view.phase !== 'duel' || !f.duel) {
+      if (view.phase !== 'duel' || !frame.duel) {
         await this.leaveDuel(view);
         return;
       }
-      if (!this.engine || this.duelKey !== keyOf(f.duel.seed) || (f.duel.responses || []).length < this.log.length)
-        await this.startTagEngine(f.duel);
-      else for (let i = this.log.length; i < (f.duel.responses || []).length; i++) this.applyEntry(f.duel.responses[i]);
+      if (
+        !this.engine ||
+        this.duelKey !== keyOf(frame.duel.seed) ||
+        (frame.duel.responses || []).length < this.log.length
+      )
+        await this.startTagEngine(frame.duel);
+      else
+        for (let i = this.log.length; i < (frame.duel.responses || []).length; i++)
+          this.applyEntry(frame.duel.responses[i]);
       this.enterDuel(view);
       return;
     }
-    if (f.kind === 'step') {
-      if (!this.engine || keyOf(f.key) !== this.duelKey || !Number.isInteger(f.i)) {
+    if (frame.kind === 'step') {
+      if (!this.engine || keyOf(frame.key) !== this.duelKey || !Number.isInteger(frame.i)) {
         this.need();
         return;
       }
-      if (f.i < this.log.length) return;
-      if (f.i > this.log.length) {
+      if (frame.i < this.log.length) return;
+      if (frame.i > this.log.length) {
         this.need();
         return;
       }
       try {
-        this.applyEntry(f.entry);
+        this.applyEntry(frame.entry);
       } catch (error) {
         console.warn('Spectated step refused:', error.message);
         this.engine.destroy();
@@ -345,77 +361,81 @@ export class SpectateUI {
   }
   // Applies one logged step: an admin action, or a player's response (seat null = the one acting by the rules).
   applyEntry(entry) {
-    const e = this.engine;
+    const engine = this.engine;
     if (!entry || typeof entry !== 'object') throw Error('Invalid step.');
-    if (entry.admin) e.adminApply(entry.admin);
+    if (entry.admin) engine.adminApply(entry.admin);
     else {
       const response = decode(structuredClone(entry.response));
-      if (entry.seat === null || entry.seat === undefined) e.respond(response);
-      else e.respondFor(entry.seat, entry.number, response);
+      if (entry.seat === null || entry.seat === undefined) engine.respond(response);
+      else engine.respondFor(entry.seat, entry.number, response);
     }
     this.log.push(entry);
   }
   // Random Pack cards (Tag views carry each player's seeds; Draft rooms carry them per player), built like the players do.
   async ensureRandom(seeds) {
-    if (!Array.isArray(seeds) || !seeds.some(s => s?.length)) return;
+    if (!Array.isArray(seeds) || !seeds.some(playerSeeds => playerSeeds?.length)) return;
     const key = JSON.stringify(seeds);
     if (this.randomKey === key) return;
     const built = await this.backend('draft-random-cards', { players: seeds });
     this.randomCards?.add?.(built.cards);
-    this.randomCards?.draw?.(built.cards.map(x => x.card.id));
+    this.randomCards?.draw?.(built.cards.map(entry => entry.card.id));
     this.randomKey = key;
   }
 
   // ---- Draft and Ultimate Collector ----
   // Draft/Collector hub messages: t = presence, room, emote, admin, chat, sync (the players' answers).
-  matchMessage(m) {
-    if (m.t === 'presence') {
-      this.online = Array.isArray(m.online) ? m.online : this.online;
+  matchMessage(message) {
+    if (message.t === 'presence') {
+      this.online = Array.isArray(message.online) ? message.online : this.online;
       if (!this.inDuel()) this.render();
       return;
     }
-    if (m.t === 'room') {
-      if (m.phase !== this.room?.phase || m.game !== this.room?.game) this.refresh();
+    if (message.t === 'room') {
+      if (message.phase !== this.room?.phase || message.game !== this.room?.game) this.refresh();
       return;
     }
-    if (m.t === 'emote') {
-      if (this.inDuel() && this.room) showDuelEmote(m.emoji, teamOf(this.room, m.seat) === this.room.first);
+    if (message.t === 'emote') {
+      if (this.inDuel() && this.room) showDuelEmote(message.emoji, teamOf(this.room, message.seat) === this.room.first);
       return;
     }
-    if (m.t === 'admin') {
-      if (m.action?.kind === 'text') showAdminText(m.action.text, m.action.seconds);
+    if (message.t === 'admin') {
+      if (message.action?.kind === 'text') showAdminText(message.action.text, message.action.seconds);
       return;
     }
-    if (m.t === 'chat') {
-      this.chatLine(m);
+    if (message.t === 'chat') {
+      this.chatLine(message);
       return;
     }
-    if (m.t === 'sync') {
-      this.chatSync(m);
-      if (Array.isArray(m.online)) this.online = m.online;
-      if (m.phase !== this.room?.phase || m.game !== this.room?.game) {
+    if (message.t === 'sync') {
+      this.chatSync(message);
+      if (Array.isArray(message.online)) this.online = message.online;
+      if (message.phase !== this.room?.phase || message.game !== this.room?.game) {
         this.refresh();
         return;
       }
-      if (m.phase !== 'duel') return;
-      (m.events || []).forEach((event, i) => {
-        const n = m.from + i;
-        if (n === this.events.length) this.events.push(event);
+      if (message.phase !== 'duel') return;
+      (message.events || []).forEach((event, i) => {
+        const eventNumber = message.from + i;
+        if (eventNumber === this.events.length) this.events.push(event);
       });
       this.enqueue(() => this.updateMatchDuel());
       return;
     }
-    if (m.t === 'ev') {
-      if (m.game !== this.room?.game || this.room?.phase !== 'duel') {
+    if (message.t === 'ev') {
+      if (message.game !== this.room?.game || this.room?.phase !== 'duel') {
         this.refresh();
         return;
       }
-      if (m.n > this.events.length) {
+      if (message.n > this.events.length) {
         this.hello();
         return;
       }
-      if (m.n === this.events.length) {
-        this.events.push({ seat: m.seat, response: m.response, ...(m.admin ? { admin: m.admin } : {}) });
+      if (message.n === this.events.length) {
+        this.events.push({
+          seat: message.seat,
+          response: message.response,
+          ...(message.admin ? { admin: message.admin } : {})
+        });
         this.enqueue(() => this.updateMatchDuel());
       }
     }
@@ -462,35 +482,35 @@ export class SpectateUI {
     await this.leaveDuel({ phase: room.phase });
   }
   async updateMatchDuel() {
-    const r = this.room;
-    if (!this.alive || r?.phase !== 'duel' || !Array.isArray(r.decks)) return;
-    const key = r.code + ':' + r.game,
-      map = duelMap(r);
+    const room = this.room;
+    if (!this.alive || room?.phase !== 'duel' || !Array.isArray(room.decks)) return;
+    const key = room.code + ':' + room.game,
+      map = duelMap(room);
     if (this.gameKey !== key || !this.engine) {
       this.engine?.destroy();
       this.engine = null;
-      await this.ensureRandom((r.players || []).map(p => p.random || []));
+      await this.ensureRandom((room.players || []).map(player => player.random || []));
       const engine = await this.newDuel();
       if (!this.alive) {
         engine.destroy();
         return;
       }
       this.randomCards?.prepare?.(engine);
-      const setup = this.isDraft ? await this.draftSetup(r) : {};
+      const setup = this.isDraft ? await this.draftSetup(room) : {};
       if (!this.alive) {
         engine.destroy();
         return;
       }
-      const order = map.team ? map.order : [[r.first], [1 - r.first]];
+      const order = map.team ? map.order : [[room.first], [1 - room.first]];
       engine.startTag({
-        teams: order.map(seats => seats.map(i => ({ main: r.decks[i].main, extra: r.decks[i].extra }))),
-        lp: 8000,
-        enemyLP: 8000,
-        seed: r.seed,
+        teams: order.map(seats => seats.map(seat => ({ main: room.decks[seat].main, extra: room.decks[seat].extra }))),
+        lp: STARTING_LP,
+        enemyLP: STARTING_LP,
+        seed: room.seed,
         mode: map.team ? 'team' : 'pvp',
         rules: 2,
         names: order.map(seats =>
-          seats.map(i => this.content.characters[r.players[i].character]?.name || r.players[i].name)
+          seats.map(seat => this.content.characters[room.players[seat].character]?.name || room.players[seat].name)
         ),
         ...setup
       });
@@ -504,7 +524,7 @@ export class SpectateUI {
       // A room tool change takes a step of its own (collector-ui.js updateDuel).
       if (event.admin) {
         try {
-          this.engine.adminApply({ ...event.admin, side: teamOf(r, event.admin.side) ^ r.first });
+          this.engine.adminApply({ ...event.admin, side: teamOf(room, event.admin.side) ^ room.first });
         } catch (error) {
           console.warn('Room tool change refused:', error.message);
         }
@@ -532,46 +552,48 @@ export class SpectateUI {
       }
       this.applied++;
     }
-    this.enterDuel(this.duelView(r));
+    this.enterDuel(this.duelView(room));
   }
   // Relic scripts for a Draft duel, built the same way as on the players' clients (draft-ui.js duelSetup).
-  async draftSetup(r) {
-    if (!r.loop || !r.relics?.some(x => x?.length)) return {};
-    const team = t => [...new Set(teamSeats(r, t).flatMap(s => r.relics?.[s] || []))];
-    if (r.size === 4) {
-      const order = duelOrder(r);
+  async draftSetup(room) {
+    if (!room.loop || !room.relics?.some(seatRelics => seatRelics?.length)) return {};
+    const teamRelics = team => [...new Set(teamSeats(room, team).flatMap(seat => room.relics?.[seat] || []))];
+    if (room.size === TEAM_ROOM_SIZE) {
+      const order = duelOrder(room);
       return await this.backend('draft-duel-setup', {
-        relics: order.map(seats => team(teamOf(r, seats[0]))),
-        characters: order.map(seats => r.players[seats[0]].character),
+        relics: order.map(seats => teamRelics(teamOf(room, seats[0]))),
+        characters: order.map(seats => room.players[seats[0]].character),
         decks: order.map(seats => ({
-          main: seats.flatMap(i => r.decks[i].main || []),
-          extra: seats.flatMap(i => r.decks[i].extra || [])
+          main: seats.flatMap(seat => room.decks[seat].main || []),
+          extra: seats.flatMap(seat => room.decks[seat].extra || [])
         })),
-        seed: r.seed
+        seed: room.seed
       });
     }
-    const order = [r.first, 1 - r.first];
+    const order = [room.first, 1 - room.first];
     return await this.backend('draft-duel-setup', {
-      relics: order.map(i => r.relics[i]),
-      characters: order.map(i => r.players[i].character),
-      decks: order.map(i => r.decks[i]),
-      seed: r.seed
+      relics: order.map(seat => room.relics[seat]),
+      characters: order.map(seat => room.players[seat].character),
+      decks: order.map(seat => room.decks[seat]),
+      seed: room.seed
     });
   }
   // The duel screen's run, from engine side 0 (the side that went first): its duelist and relics, and the other side's.
-  duelView(r) {
-    const sides = [r.first, 1 - r.first].map(t => teamSeats(r, t)),
-      relics = t =>
-        r.loop && !r.noRelics
-          ? [...new Set(sides[t].flatMap(s => r.relics?.[s] || []))].filter(k => this.content.artifacts?.[k])
+  duelView(room) {
+    const sides = [room.first, 1 - room.first].map(team => teamSeats(room, team)),
+      relics = side =>
+        room.loop && !room.noRelics
+          ? [...new Set(sides[side].flatMap(seat => room.relics?.[seat] || []))].filter(
+              key => this.content.artifacts?.[key]
+            )
           : [];
     const own = relics(0),
       enemy = relics(1),
-      character = t => r.players[sides[t][0]]?.character;
+      character = side => room.players[sides[side][0]]?.character;
     return {
       phase: 'duel',
       spectating: true,
-      characters: r.players.map(p => p.character),
+      characters: room.players.map(player => player.character),
       modifiers: enemy.map(id => ({
         kind: 'opponent-relic',
         id,
@@ -587,11 +609,11 @@ export class SpectateUI {
         opponent_relics: enemy,
         curses: [],
         challenge_level: 0,
-        lp: 8000,
+        lp: STARTING_LP,
         gold: 0,
         round: 1,
         stats: {},
-        duel: { id: r.code + '-' + r.game }
+        duel: { id: room.code + '-' + room.game }
       }
     };
   }
@@ -599,20 +621,20 @@ export class SpectateUI {
   // ---- Shared ----
   // Chat. The hub's welcome (Tag) or sync (Draft, Collector) says whether it carries spectator chat (chat:1), this
   // spectator's number (me) and the recent lines; a hub from before spectator chat says none of it.
-  chatSync(m) {
-    this.chatReady = m.chat === 1;
-    this.chatMe = Number.isInteger(m.me) ? m.me : null;
+  chatSync(message) {
+    this.chatReady = message.chat === 1;
+    this.chatMe = Number.isInteger(message.me) ? message.me : null;
     syncOnlineChat(this);
-    if (this.chatReady && Array.isArray(m.chatLog))
-      for (const x of m.chatLog.slice(-CHAT_HISTORY)) this.chatLine(x, true);
+    if (this.chatReady && Array.isArray(message.chatLog))
+      for (const line of message.chatLog.slice(-CHAT_HISTORY)) this.chatLine(line, true);
   }
-  chatLine(m, history = false) {
+  chatLine(message, history = false) {
     receiveChatFrame({
       via: this.kind === 'tag' ? 'tag' : 'hub',
       room: this.code,
-      seat: hubChatSender(m),
-      frame: m,
-      at: m?.at,
+      seat: hubChatSender(message),
+      frame: message,
+      at: message?.at,
       history
     });
   }
@@ -622,7 +644,9 @@ export class SpectateUI {
   // Players' names by seat, for the chat window.
   chatNames() {
     if (this.kind === 'tag') return (this.view?.characters || []).map(id => this.content.characters?.[id]?.name || '');
-    return (this.room?.players || []).map(p => p?.name || this.content.characters?.[p?.character]?.name || '');
+    return (this.room?.players || []).map(
+      player => player?.name || this.content.characters?.[player?.character]?.name || ''
+    );
   }
   // True while the duel screen is shown.
   inDuel() {
@@ -648,12 +672,12 @@ export class SpectateUI {
     });
   }
   present() {
-    const e = this.engine;
-    if (!e || !this.inDuel()) return;
-    const visuals = e.visuals.splice(0),
-      cues = this.fresh ? [] : e.spectatorCues(visuals);
+    const engine = this.engine;
+    if (!engine || !this.inDuel()) return;
+    const visuals = engine.visuals.splice(0),
+      cues = this.fresh ? [] : engine.spectatorCues(visuals);
     this.fresh = false;
-    this.presented = Promise.resolve(this.onDuel(e.spectatorSnapshot({ hands: this.kind === 'tag' }), cues)).catch(
+    this.presented = Promise.resolve(this.onDuel(engine.spectatorSnapshot({ hands: this.kind === 'tag' }), cues)).catch(
       error => console.warn('Spectated duel:', error.message)
     );
   }
@@ -693,18 +717,18 @@ export class SpectateUI {
     return MATCH_PHASES[phase] || 'Connecting to the room…';
   }
   // The duel screen belongs to mobile.js; this small tag says the match is being watched and offers Leave.
-  badge(on) {
-    let el = document.getElementById('spectate-badge');
-    if (!on || !this.alive) {
-      el?.remove();
+  badge(shown) {
+    let badge = document.getElementById('spectate-badge');
+    if (!shown || !this.alive) {
+      badge?.remove();
       return;
     }
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'spectate-badge';
-      el.setAttribute('role', 'status');
-      el.innerHTML = '<span>Watching</span><button type="button" data-watch="exit">Leave</button>';
-      document.body.append(el);
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = 'spectate-badge';
+      badge.setAttribute('role', 'status');
+      badge.innerHTML = '<span>Watching</span><button type="button" data-watch="exit">Leave</button>';
+      document.body.append(badge);
     }
   }
   players() {
@@ -712,8 +736,8 @@ export class SpectateUI {
       const ids = (this.view?.characters || []).filter(id => id != null);
       return ids.map(id => ({ character: id, name: this.content.characters?.[id]?.name || '' }));
     }
-    return (this.room?.players || []).map((p, seat) => ({
-      ...p,
+    return (this.room?.players || []).map((player, seat) => ({
+      ...player,
       seat,
       offline: Array.isArray(this.online) && this.online[seat] === false
     }));
@@ -722,19 +746,19 @@ export class SpectateUI {
   render() {
     syncOnlineChat(this);
     if (!this.alive || this.inDuel()) return;
-    const r = this.room,
+    const room = this.room,
       players = this.players(),
-      team = r?.size === 4;
-    const portrait = p => {
-      const c = this.content.characters?.[p.character];
-      return `<div class="tag-player-portrait${p.offline ? ' spectate-away' : ''}">${c ? `<img src="assets/${esc(c.sprite)}" alt="${esc(c.name)}">` : ''}<strong>${esc(p.name || c?.name || '')}</strong></div>`;
+      teamRoom = room?.size === TEAM_ROOM_SIZE;
+    const portrait = player => {
+      const character = this.content.characters?.[player.character];
+      return `<div class="tag-player-portrait${player.offline ? ' spectate-away' : ''}">${character ? `<img src="assets/${esc(character.sprite)}" alt="${esc(character.name)}">` : ''}<strong>${esc(player.name || character?.name || '')}</strong></div>`;
     };
-    const lineup = team
+    const lineup = teamRoom
       ? [0, 1]
           .map(
-            t =>
-              `<div class="spectate-team">${teamSeats(r, t)
-                .map(s => players[s])
+            team =>
+              `<div class="spectate-team">${teamSeats(room, team)
+                .map(seat => players[seat])
                 .filter(Boolean)
                 .map(portrait)
                 .join('')}</div>`
@@ -742,8 +766,8 @@ export class SpectateUI {
           .join('<span class="spectate-versus">VS</span>')
       : players.map(portrait).join(this.kind === 'tag' ? '' : '<span class="spectate-versus">VS</span>');
     const score =
-      r && Array.isArray(r.score) && (r.game || 0) > 0
-        ? `<p class="spectate-score"><span>Score</span> <b>${Number(r.score[0]) || 0} – ${Number(r.score[1]) || 0}</b></p>`
+      room && Array.isArray(room.score) && (room.game || 0) > 0
+        ? `<p class="spectate-score"><span>Score</span> <b>${Number(room.score[0]) || 0} – ${Number(room.score[1]) || 0}</b></p>`
         : '';
     this.root.innerHTML = `<div class="collector-page spectate-page"><header><h1>${TITLES[this.kind] || 'Online'}</h1><small>Room ${esc(this.code)}</small>${chatSlot()}<button type="button" data-watch="exit">Leave</button></header><div class="collector-content"><section class="tag-join-screen spectate-screen"><h2>Watching</h2>${this.notice ? `<p class="spectate-notice">${esc(this.notice)}</p>` : ''}${players.length ? `<div class="tag-room-players spectate-players">${lineup}</div>` : ''}${score}<p role="status">${esc(this.status || this.statusText())}</p><p class="spectate-note">${this.kind === 'tag' ? "Spectators see the field and the players' hands." : "Spectators see the field, not the players' hands."}</p></section></div></div>`;
   }

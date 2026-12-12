@@ -78,7 +78,7 @@ same(curseCountBadge(1), '', 'single copy has no badge');
   );
   ok(
     hasCode(mobile, 'curseIcons(content,r.curses||[])') &&
-      hasCode(reveal, 'curseIcons(content,r.route_curses[i])') &&
+      hasCodeAnyName(reveal, 'curseIcons(content,NAME.route_curses[NAME2])') &&
       hasCodeAnyName(tagUI, 'curseIcons(this.content,NAME.route_curses?.[NAME2]||[],true)'),
     'icon rows use curseIcons'
   );

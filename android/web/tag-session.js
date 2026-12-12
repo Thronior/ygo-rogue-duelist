@@ -26,10 +26,11 @@ import { receiveChatFrame, chatHistoryFrames } from './online-chat.js';
 import { UNSAFE_KEYS } from './safe-json.js';
 import { noteTagResult } from './online-record.js';
 // Chat frames travel on the same link but go to online-chat.js before anything else.
-const isChatKind = m => !!m && typeof m === 'object' && (m.kind === 'chat' || m.kind === 'chat-history');
+const isChatKind = frame =>
+  !!frame && typeof frame === 'object' && (frame.kind === 'chat' || frame.kind === 'chat-history');
 // A JSON-safe copy: BigInts (the engine uses them) become { __bigint: "..." }; decode() reverses it.
 const encode = value =>
-  JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? { __bigint: String(v) } : v)));
+  JSON.parse(JSON.stringify(value, (_, item) => (typeof item === 'bigint' ? { __bigint: String(item) } : item)));
 // Prototype keys are dropped, never written back (a partner's "__proto__" key would otherwise set the frame's prototype).
 export const decode = value => {
   if (value && typeof value === 'object') {
@@ -45,11 +46,28 @@ export const decode = value => {
   }
   return value;
 };
-// 5: shared opponent screen and shop lock-ins (2026-11-08).
+// PROTOCOL 5: shared opponent screen and shop lock-ins (2026-11-08). AI_PACE_LIMIT: the longest the CPU waits for the
+// host's animations (ms). PAUSE_AFTER: how long a dropped link may last before the host pauses the run (ms). MAX_RESYNCS:
+// duel rebuilds allowed per duel.
 const PROTOCOL = 5,
   AI_PACE_LIMIT = 2500,
   PAUSE_AFTER = 5000,
   MAX_RESYNCS = 3;
+// Randomized card ids (random-cards.js) run from FIRST_RANDOM_ID up to, not including, END_RANDOM_ID.
+const FIRST_RANDOM_ID = 191000000,
+  END_RANDOM_ID = 201000000;
+// A partner's mod list is shown with at most this many names.
+const MAX_PARTNER_MODS = 20;
+// The shortest gap between two emotes: the partner's are shown at most every 1.2 s, own ones sent at most every 1.5 s.
+const PARTNER_EMOTE_GAP_MS = 1200,
+  OWN_EMOTE_GAP_MS = 1500;
+// The guest waits at most this long for a finished duel's last animations before the next screen.
+const LAST_ANIMATIONS_MS = 15000;
+// The CPU's answer waits this long (ms) in the Damage Step and otherwise, before the CPU Action Delay setting.
+const CPU_DAMAGE_STEP_MS = 40,
+  CPU_STEP_MS = 120;
+// Leaving waits at most this long for the partner's acknowledgement.
+const EXIT_WAIT_MS = 1500;
 // The game's content (2.2 MB as JSON) never changes after loading, so each Tag session reuses its hash (2026-11-09).
 const contentHashes = new WeakMap();
 // A solo run's randomized cards (ids 191000000+, random-cards.js) join content.cards while it is loaded; they are not
@@ -57,7 +75,7 @@ const contentHashes = new WeakMap();
 // their versions were incompatible).
 const sharedContent = (key, value) =>
   key === 'cards' && Array.isArray(value)
-    ? value.filter(c => !(Number(c?.id) >= 191000000 && Number(c?.id) < 201000000))
+    ? value.filter(card => !(Number(card?.id) >= FIRST_RANDOM_ID && Number(card?.id) < END_RANDOM_ID))
     : value;
 // SHA-256 of content.json without randomized cards, compared in the hello: partners need identical card data.
 const contentHash = content => {
@@ -70,29 +88,30 @@ const contentHash = content => {
     );
   return contentHashes.get(content);
 };
-const hex = bytes => Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
+// Lowercase hex text of a digest.
+const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 // Spectators (spectate-ui.js) check the host's protocol, card data and mods the way a partner's hello is checked.
 export const TAG_PROTOCOL = PROTOCOL,
   tagContentHash = content => contentHash(content);
 // The hub closes any socket that sends more than 1 MB, so a spectator frame stays well below it.
 const WATCH_FRAME_MAX = 900000;
 // What spectators get of the host's view: no profile, trade or shop, and no collection or deck list (only the duel's public state).
-const watchView = v => {
-  const { profile, trade, shopping, ...rest } = v;
+const watchView = view => {
+  const { profile, trade, shopping, ...rest } = view;
   return { ...rest, run: rest.run ? { ...rest.run, pool: [], selected: [] } : rest.run };
 };
 // The hello carries the game version (replay-version.js) since 2026-11-16, so a refused partner learns which side is out
 // of date. A hello without one comes from v0.2.35 or older.
-const versionParts = v =>
-  String(v || '')
+const versionParts = version =>
+  String(version || '')
     .split('.')
-    .map(n => parseInt(n, 10) || 0);
+    .map(part => parseInt(part, 10) || 0);
 // Negative when a is older than b, positive when newer, 0 when equal (dotted numbers, part by part).
 const compareVersions = (a, b) => {
-  const x = versionParts(a),
-    y = versionParts(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++)
-    if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  const partsA = versionParts(a),
+    partsB = versionParts(b);
+  for (let i = 0; i < Math.max(partsA.length, partsB.length); i++)
+    if ((partsA[i] || 0) !== (partsB[i] || 0)) return (partsA[i] || 0) - (partsB[i] || 0);
   return 0;
 };
 // Explains a refused hello: the partner's build is missing, older or newer, or the builds match but the card data
@@ -110,8 +129,11 @@ export function mismatchMessage(partnerBuild, ownBuild = replayVersion) {
 
 // Rooms pair only players with the same mods (developer, 2026-12-01): the hello names each side's mods, so a refused
 // player learns which ones to turn on or off.
-export function modMismatchMessage(partnerMods = [], ownMods = modsInfo().mods.map(m => `${m.name} v${m.version}`)) {
-  const list = a => (a.length ? a.join(', ') : 'no mods');
+export function modMismatchMessage(
+  partnerMods = [],
+  ownMods = modsInfo().mods.map(mod => `${mod.name} v${mod.version}`)
+) {
+  const list = names => (names.length ? names.join(', ') : 'no mods');
   return `You and your partner need the same mods. You have ${list(ownMods)}; your partner has ${list(partnerMods)}. Change them in Mods on the main menu, restart, then try again.`;
 }
 
@@ -177,24 +199,24 @@ export class TagSession {
     // campaign messages.
     this.onChat = receiveChatFrame;
     this.peer = new TagPeer(endpoint, {
-      onState: (s, detail) => this.status(s, detail),
-      onMessage: m => {
-        if (isChatKind(m)) {
-          this.chat(m);
+      onState: (state, detail) => this.status(state, detail),
+      onMessage: frame => {
+        if (isChatKind(frame)) {
+          this.chat(frame);
           return;
         }
-        this.enqueue(() => this.receive(decode(m)));
+        this.enqueue(() => this.receive(decode(frame)));
       }
     });
     this.peer.onAdmin = action => this.enqueue(() => this.admin(action));
     this.watchers = 0;
-    this.peer.onWatchers = w => this.onWatchers(w);
+    this.peer.onWatchers = update => this.onWatchers(update);
     this.peer.onHubChat = (lines, history) => this.spectatorChat(lines, history);
     // The CPU never stops to think, so a quiet link during its turn means something is wrong. A partner's turn can be
     // silent for minutes, and pinging through those would spend requests.
     this.peer.expecting = () => {
-      const e = this.engine;
-      return !!e && !e.pvp && !e.finished && e.player === 1 && e.respondingSeat !== this.seat;
+      const engine = this.engine;
+      return !!engine && !engine.pvp && !engine.finished && engine.player === 1 && engine.respondingSeat !== this.seat;
     };
   }
   // Runs jobs one after another; a failed job is reported through onStatus and does not stop the queue.
@@ -221,7 +243,7 @@ export class TagSession {
   // Guest only: stores the requests the host has not answered yet, so a reload resends them.
   saveOutbox() {
     if (this.seat !== 1 || !this.code) return;
-    const packets = [...this.pending.values()].map(p => p.packet);
+    const packets = [...this.pending.values()].map(waiting => waiting.packet);
     if (packets.length) localStorage.setItem(this.outboxKey, JSON.stringify(encode(packets)));
     else localStorage.removeItem(this.outboxKey);
   }
@@ -292,22 +314,22 @@ export class TagSession {
       build: replayVersion,
       contentHash: await this.contentHash,
       modHash: modsInfo().hash,
-      mods: modsInfo().mods.map(m => `${m.name} v${m.version}`),
+      mods: modsInfo().mods.map(mod => `${mod.name} v${mod.version}`),
       duel: { key: this.duelKey, applied: this.log.length }
     };
   }
   // Online chat from the partner (user, 2026-11-30). The sender is always the partner's seat; a frame's own fields never
   // name a sender. Oversized frames and lists are dropped; online-chat.js checks every field again.
-  chat(m) {
+  chat(message) {
     const seat = 1 - (this.seat ?? this.peer.seat ?? 0),
       room = this.code;
     try {
-      if (m.kind === 'chat') {
-        const frame = frameTooLarge(m) ? null : readChatFrame(m);
+      if (message.kind === 'chat') {
+        const frame = frameTooLarge(message) ? null : readChatFrame(message);
         if (frame) this.onChat({ via: 'tag', room, seat, frame });
         return;
       }
-      const items = m.items;
+      const items = message.items;
       if (!Array.isArray(items) || items.length > CHAT_HISTORY) return;
       let size = 0;
       try {
@@ -346,20 +368,20 @@ export class TagSession {
       };
     let frame = encode({ ...base, view: watchView(this.view), duel });
     if (JSON.stringify(frame).length > WATCH_FRAME_MAX) {
-      const v = this.view;
+      const view = this.view;
       frame = encode({
         ...base,
         view: {
-          phase: v.phase,
-          characters: v.characters,
-          opponents: v.opponents,
-          revision: v.revision,
+          phase: view.phase,
+          characters: view.characters,
+          opponents: view.opponents,
+          revision: view.revision,
           run: {
-            character: v.run?.character,
-            opponent: v.run?.opponent,
-            round: v.run?.round,
-            loop: v.run?.loop,
-            lp: v.run?.lp
+            character: view.run?.character,
+            opponent: view.run?.opponent,
+            round: view.run?.round,
+            loop: view.run?.loop,
+            lp: view.run?.lp
           }
         },
         duel
@@ -379,12 +401,12 @@ export class TagSession {
   // takes only spectator lines from the hub (the partner's come over the partner link). Own lines go to the hub too.
   spectatorChat(lines, history = false) {
     if (!Array.isArray(lines) || lines.length > CHAT_HISTORY) return;
-    for (const m of lines) {
+    for (const line of lines) {
       try {
-        const seat = hubChatSender(m);
-        if (!isSpectatorSeat(seat) || frameTooLarge(m)) continue;
-        const frame = readChatFrame(m);
-        if (frame) this.onChat({ via: 'tag', room: this.code, seat, frame, at: Number(m.at), history });
+        const seat = hubChatSender(line);
+        if (!isSpectatorSeat(seat) || frameTooLarge(line)) continue;
+        const frame = readChatFrame(line);
+        if (frame) this.onChat({ via: 'tag', room: this.code, seat, frame, at: Number(line.at), history });
       } catch (error) {
         console.warn('Chat frame dropped:', error?.message);
       }
@@ -414,7 +436,9 @@ export class TagSession {
       // The partner's card sleeve (sleeves.js), checked against the profile they sent; a cosmetic, never stored.
       this.partnerSleeve = partnerSleeve(this.content, message);
       if (message.version === PROTOCOL && String(message.modHash || '') !== modsInfo().hash)
-        throw Error(modMismatchMessage(Array.isArray(message.mods) ? message.mods.map(String).slice(0, 20) : []));
+        throw Error(
+          modMismatchMessage(Array.isArray(message.mods) ? message.mods.map(String).slice(0, MAX_PARTNER_MODS) : [])
+        );
       if (message.version !== PROTOCOL || message.contentHash !== (await this.contentHash))
         throw Error(mismatchMessage(message.build));
       // A socket can die without the hub or the partner noticing, so only the returning side says hello. The answer goes
@@ -504,7 +528,7 @@ export class TagSession {
       if (
         this.view?.phase === 'duel' &&
         validEmote(message.emoji) &&
-        Date.now() - (this.lastRemoteEmote || 0) >= 1200
+        Date.now() - (this.lastRemoteEmote || 0) >= PARTNER_EMOTE_GAP_MS
       ) {
         this.lastRemoteEmote = Date.now();
         showDuelEmote(message.emoji, false, { ally: this.view?.duel?.mode !== 'pvp' });
@@ -546,14 +570,14 @@ export class TagSession {
     }
     throw Error('Unexpected tag message.');
   }
-  // Guest: shows the host's new view; leaving a duel lets its last animations finish (at most 15 s) and counts its
+  // Guest: shows the host's new view; leaving a duel lets its last animations finish (at most LAST_ANIMATIONS_MS) and counts its
   // result; inside a duel it catches the engine up with the host's log.
   async guestView(message) {
     this.active = true;
     const leaving = message.view.phase !== 'duel';
     // Let the last blows of a finished duel play before the screen changes.
     if (leaving && this.engine)
-      await Promise.race([this.presented, new Promise(resolve => setTimeout(resolve, 15000))]);
+      await Promise.race([this.presented, new Promise(resolve => setTimeout(resolve, LAST_ANIMATIONS_MS))]);
     this.view = message.view;
     await this.ensureRandom(this.view.randomBoosters);
     if (leaving) clearDuelEmotes();
@@ -562,10 +586,16 @@ export class TagSession {
     // missed the last steps) leaves the guest's engine unfinished: the final duel's view names its winner, and against the
     // CPU a lost duel ends the run (phase gameover).
     if (leaving && this.engine) {
-      const e = this.engine,
-        w = e.finished?.player;
+      const engine = this.engine,
+        winner = engine.finished?.player;
       this.noteResult(
-        w === 0 || w === 1 ? w : e.pvp ? this.view.finale?.winner : this.view.phase === 'gameover' ? 1 : 0
+        winner === 0 || winner === 1
+          ? winner
+          : engine.pvp
+            ? this.view.finale?.winner
+            : this.view.phase === 'gameover'
+              ? 1
+              : 0
       );
     }
     if (leaving) {
@@ -609,13 +639,13 @@ export class TagSession {
     }
     if (this.watchers) await this.watchFull();
   }
-  // The screen's actions: emotes go straight to the partner (at most one per 1.5 s), duel answers apply at once,
+  // The screen's actions: emotes go straight to the partner (at most one per OWN_EMOTE_GAP_MS), duel answers apply at once,
   // everything else is a request the host performs.
   request(action, value) {
     if (action === 'emote') {
       if (!this.connected || this.view?.phase !== 'duel' || !validEmote(value))
         return Promise.reject(Error('Emotes are available during a connected duel.'));
-      if (Date.now() - (this.lastEmote || 0) < 1500) return Promise.resolve();
+      if (Date.now() - (this.lastEmote || 0) < OWN_EMOTE_GAP_MS) return Promise.resolve();
       this.lastEmote = Date.now();
       this.tell({ kind: 'emote', emoji: value });
       showDuelEmote(value, true, { ally: this.view?.duel?.mode !== 'pvp' });
@@ -656,37 +686,37 @@ export class TagSession {
   }
   // The engine refuses an illegal answer on the spot, and a repeated tap finds the prompt already answered.
   async localStep({ number, response }) {
-    const e = this.engine;
-    if (!e || !this.greeted || e.finished) return { ok: true, stale: true };
-    if (number !== e.responseNumber || e.respondingSeat !== this.seat) return { ok: true, stale: true };
+    const engine = this.engine;
+    if (!engine || !this.greeted || engine.finished) return { ok: true, stale: true };
+    if (number !== engine.responseNumber || engine.respondingSeat !== this.seat) return { ok: true, stale: true };
     const entry = { seat: this.seat, number, response: encode(response) },
-      before = { turn: e.turn, phase: e.phase };
-    e.respondFor(this.seat, number, decode(structuredClone(entry.response)));
+      before = { turn: engine.turn, phase: engine.phase };
+    engine.respondFor(this.seat, number, decode(structuredClone(entry.response)));
     await this.commit(entry, before);
     return { ok: true };
   }
   // Applies a partner's step in order. A step from the future, one the engine refuses, or a different checksum (h)
   // rebuilds the duel from the host's log.
   async remoteStep({ i, entry, h }) {
-    const e = this.engine;
-    if (!e || i < this.log.length) return;
+    const engine = this.engine;
+    if (!engine || i < this.log.length) return;
     if (i > this.log.length) {
       this.requestRebuild();
       return;
     }
-    const before = { turn: e.turn, phase: e.phase },
+    const before = { turn: engine.turn, phase: engine.phase },
       response = entry.admin ? null : decode(structuredClone(entry.response));
     try {
-      if (entry.admin) e.adminApply(entry.admin);
-      else if (entry.seat === null) e.respond(response);
-      else e.respondFor(entry.seat, entry.number, response);
+      if (entry.admin) engine.adminApply(entry.admin);
+      else if (entry.seat === null) engine.respond(response);
+      else engine.respondFor(entry.seat, entry.number, response);
     } catch (error) {
       console.warn('Duel step refused:', error.message);
       await this.requestRebuild();
       return;
     }
     await this.commit(entry, before, true);
-    if (h !== undefined && h !== e.checksum() && !e.finished) {
+    if (h !== undefined && h !== engine.checksum() && !engine.finished) {
       console.warn('Duel state split at step', i);
       await this.requestRebuild();
     }
@@ -701,37 +731,37 @@ export class TagSession {
   // The engine has already moved, so nothing here may stop the duel. Decoded messages hold BigInts, which only the
   // engine accepts: the log and the JSON journal keep the encoded form.
   async commit(step, before, remote = false) {
-    const e = this.engine,
+    const engine = this.engine,
       entry = encode(step);
     this.log.push(entry);
     this.watchStep(this.log.length - 1, entry);
     if (this.seat === 0)
       try {
-        await this.backend('tag-journal', { ...entry, checkpoint: phaseCheckpoint(before, e) });
+        await this.backend('tag-journal', { ...entry, checkpoint: phaseCheckpoint(before, engine) });
       } catch (error) {
         console.warn('Duel journal:', error.message);
         this.onStatus('error', error.message);
       }
-    if (!remote) this.tell({ kind: 'step', i: this.log.length - 1, entry, h: e.checksum() });
+    if (!remote) this.tell({ kind: 'step', i: this.log.length - 1, entry, h: engine.checksum() });
     this.present();
     if (this.seat === 0) {
-      if (e.finished) this.finishWhenShown();
+      if (engine.finished) this.finishWhenShown();
       else this.schedule();
     }
   }
   // Hands the engine's view and animation cues to the screen; this.presented resolves once they are shown.
   present() {
-    const e = this.engine,
-      cues = e.visuals.splice(0);
-    this.presented = Promise.resolve(this.onDuel(e.snapshotFor(this.seat), e.cuesFor?.(this.seat, cues) ?? cues)).catch(
-      error => this.onStatus('error', error.message)
-    );
+    const engine = this.engine,
+      cues = engine.visuals.splice(0);
+    this.presented = Promise.resolve(
+      this.onDuel(engine.snapshotFor(this.seat), engine.cuesFor?.(this.seat, cues) ?? cues)
+    ).catch(error => this.onStatus('error', error.message));
     return this.presented;
   }
   // Online stats (Discord Dec 9, online-record.js): one result per Tag duel, keyed by room code and duel seed.
   noteResult(winner) {
-    const e = this.engine;
-    if (e) noteTagResult({ code: this.code, seed: this.duelSeed, pvp: !!e.pvp, seat: this.seat, winner });
+    const engine = this.engine;
+    if (engine) noteTagResult({ code: this.code, seed: this.duelSeed, pvp: !!engine.pvp, seat: this.seat, winner });
   }
   // Host: once the last animations are shown, saves the replay and sends the duel's result to Python, then broadcasts.
   finishWhenShown() {
@@ -740,19 +770,19 @@ export class TagSession {
     this.presented.then(() =>
       this.enqueue(async () => {
         try {
-          const e = this.engine;
-          if (!e?.finished) return;
-          const result = e.finished;
-          await saveRecording(e);
-          if (e.replayRecord) this.tell({ kind: 'replay', record: e.replayRecord });
+          const engine = this.engine;
+          if (!engine?.finished) return;
+          const result = engine.finished;
+          await saveRecording(engine);
+          if (engine.replayRecord) this.tell({ kind: 'replay', record: engine.replayRecord });
           this.noteResult(result.player);
           await this.backend('tag-finish', {
             winner: result.player,
             reason: result.reason,
-            lp: e.lp[0],
-            events: e.summary()
+            lp: engine.lp[0],
+            events: engine.summary()
           });
-          e.destroy();
+          engine.destroy();
           this.engine = null;
           this.log = [];
           await this.broadcast();
@@ -780,7 +810,7 @@ export class TagSession {
           phase: this.engine.phase
         });
       // Keep the latest two captures per seat, never send hidden replay data to guests.
-      const previous = [...this.behaviourCaptures].filter(([, c]) => c.context.seat === seat);
+      const previous = [...this.behaviourCaptures].filter(([, stored]) => stored.context.seat === seat);
       for (const [id] of previous.slice(0, -1)) this.behaviourCaptures.delete(id);
       this.behaviourCaptures.set(token, capture);
       return { token };
@@ -820,7 +850,7 @@ export class TagSession {
     const event = result.result;
     if (event?.kind === 'buy')
       for (const buyer of [0, 1]) {
-        const packs = (event.results?.[buyer] || []).filter(x => x.kind === 'pack');
+        const packs = (event.results?.[buyer] || []).filter(item => item.kind === 'pack');
         if (packs.length) {
           const shown = {
             kind: 'shop-packs',
@@ -838,7 +868,7 @@ export class TagSession {
   // Random Packs in Tag (2026-11-16): the host's views carry each player's pack seeds (view.randomBoosters); both
   // devices build the same cards from them before a view, a pack opening or a duel needs them.
   ensureRandom(seeds) {
-    if (!this.randomCards || !Array.isArray(seeds) || !seeds.some(s => s?.length))
+    if (!this.randomCards || !Array.isArray(seeds) || !seeds.some(seed => seed?.length))
       return this.randomLoad || Promise.resolve();
     const key = JSON.stringify(seeds);
     if (this.randomKey === key) return this.randomLoad;
@@ -846,7 +876,7 @@ export class TagSession {
     return (this.randomLoad = this.backend('draft-random-cards', { players: seeds })
       .then(built => {
         this.randomCards.add(built.cards);
-        this.randomCards.draw?.(built.cards.map(x => x.card.id));
+        this.randomCards.draw?.(built.cards.map(entry => entry.card.id));
       })
       .catch(error => {
         this.randomKey = null;
@@ -923,7 +953,7 @@ export class TagSession {
               // The host's CPU Action Delay setting (mobile.js) slows the CPU's actions, not its chain-window passes.
             });
         }),
-      (this.engine.inDamageStep ? 40 : 120) +
+      (this.engine.inDamageStep ? CPU_DAMAGE_STEP_MS : CPU_STEP_MS) +
         (this.engine.pending?.type === M.SELECT_CHAIN ? 0 : globalThis.shadowCpuDelay?.() || 0)
     );
   }
@@ -936,21 +966,22 @@ export class TagSession {
       showAdminText(action.text, action.seconds);
     }
     if (action.kind === 'emote' && this.engine && this.view?.phase === 'duel') {
-      const e = this.engine,
+      const engine = this.engine,
         side = action.side ?? 1;
-      if (e.pvp) showDuelEmote(action.emoji, side === this.seat);
+      if (engine.pvp) showDuelEmote(action.emoji, side === this.seat);
       else showDuelEmote(action.emoji, false, { ally: side === 0 });
     }
     if (this.seat !== 0) return;
     let result = { id: action.id, kind: action.kind, ok: true };
     try {
       if (isDuelAdmin(action)) {
-        const e = this.engine;
-        if (!e || !this.greeted || e.finished || this.view?.phase !== 'duel') throw Error('No duel is running.');
-        const before = { turn: e.turn, phase: e.phase },
-          op = { kind: action.kind, side: action.side, amount: action.amount, code: action.code };
-        e.adminApply(op);
-        await this.commit({ seat: -1, admin: op }, before);
+        const engine = this.engine;
+        if (!engine || !this.greeted || engine.finished || this.view?.phase !== 'duel')
+          throw Error('No duel is running.');
+        const before = { turn: engine.turn, phase: engine.phase },
+          operation = { kind: action.kind, side: action.side, amount: action.amount, code: action.code };
+        engine.adminApply(operation);
+        await this.commit({ seat: -1, admin: operation }, before);
       } else if (isRunAdmin(action)) {
         if (!this.active) throw Error('No tag run is active.');
         result.value = await this.backend('tag-admin', action);
@@ -964,26 +995,32 @@ export class TagSession {
   }
   // What the room tool shows: phase, players, coins, LP, relics, curses and the running duel.
   adminState() {
-    const v = this.view,
-      run = v?.run || {},
+    const view = this.view,
+      run = view?.run || {},
       name = id => this.content?.characters?.[id]?.name ?? id,
-      e = this.engine;
+      engine = this.engine;
     return {
-      phase: v?.phase ?? null,
+      phase: view?.phase ?? null,
       connected: this.connected,
-      paused: !!v?.paused,
-      players: (v?.characters || []).map(name),
-      opponents: (v?.opponents || []).map(id => (id === null || id === undefined ? null : name(id))),
-      characterIds: [...(v?.characters || [])],
-      opponentIds: [...(v?.opponents || [])],
+      paused: !!view?.paused,
+      players: (view?.characters || []).map(name),
+      opponents: (view?.opponents || []).map(id => (id === null || id === undefined ? null : name(id))),
+      characterIds: [...(view?.characters || [])],
+      opponentIds: [...(view?.opponents || [])],
       coins: run.gold ?? null,
       lp: run.lp ?? null,
       round: run.round ?? null,
-      loop: v?.loop ?? 0,
+      loop: view?.loop ?? 0,
       relics: run.artifacts || [],
       curses: run.curses || [],
-      duel: e
-        ? { mode: e.pvp ? 'pvp' : 'tag', lp: [...e.lp], turn: e.turn, steps: this.log.length, finished: !!e.finished }
+      duel: engine
+        ? {
+            mode: engine.pvp ? 'pvp' : 'tag',
+            lp: [...engine.lp],
+            turn: engine.turn,
+            steps: this.log.length,
+            finished: !!engine.finished
+          }
         : null
     };
   }
@@ -991,7 +1028,7 @@ export class TagSession {
     this.partnerLeft = false;
     await this.peer.reconnect();
   }
-  // Tells the partner we are leaving (waits at most 1.5 s for the answer), pauses the run, and releases the room only
+  // Tells the partner we are leaving (waits at most EXIT_WAIT_MS for the answer), pauses the run, and releases the room only
   // before a campaign has started.
   async exit() {
     if (this.connected && !this.partnerLeft) {
@@ -1000,7 +1037,7 @@ export class TagSession {
       try {
         await new Promise(resolve => {
           this.exitNotice = { id, resolve };
-          timer = setTimeout(resolve, 1500);
+          timer = setTimeout(resolve, EXIT_WAIT_MS);
           try {
             this.send({ kind: 'partner-left', id });
           } catch {

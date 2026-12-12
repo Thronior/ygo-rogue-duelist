@@ -40,14 +40,22 @@ export const CONDITIONS = {
 const SIDES = ['you', 'opponent', 'any'];
 // Priority 1-10 (5 when left out) becomes the activation score the CPU ranks plays by: 84-120. 80 and up is a
 // "planned" play (duel.js), played before the CPU's generic guesses.
-export const priorityScore = p => 80 + 4 * Math.max(1, Math.min(10, Math.round(Number(p) || 5)));
+const PLANNED_SCORE = 80; // where "planned" plays start
+const SCORE_PER_PRIORITY = 4; // score added per priority step
+const MAX_PRIORITY = 10;
+const DEFAULT_PRIORITY = 5; // a hint without "priority"
+export const priorityScore = priority =>
+  PLANNED_SCORE +
+  SCORE_PER_PRIORITY * Math.max(1, Math.min(MAX_PRIORITY, Math.round(Number(priority) || DEFAULT_PRIORITY)));
+// Longest combo name kept, in characters.
+const COMBO_NAME_LIMIT = 80;
 
 // A plain object (not null, not a list).
-const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+const plain = value => value && typeof value === 'object' && !Array.isArray(value);
 // A positive whole card ID, or null.
-const ID = v => {
-  const n = Number(v);
-  return Number.isInteger(n) && n > 0 ? n : null;
+const ID = value => {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
 };
 
 // One condition, checked. Returns [condition, problem].
@@ -72,9 +80,9 @@ function condition(raw, where) {
       out.card = id;
       continue;
     }
-    const n = Number(raw[key]);
-    if (!Number.isFinite(n) || n < 0) return [null, `${where}: ${key} must be a number.`];
-    out[key] = n;
+    const number = Number(raw[key]);
+    if (!Number.isFinite(number) || number < 0) return [null, `${where}: ${key} must be a number.`];
+    out[key] = number;
   }
   if (['lp_below', 'lp_above', 'opp_lp_below', 'turn_min'].includes(raw.k) && out.n === undefined)
     return [null, `${where}: ${raw.k} needs "n".`];
@@ -105,19 +113,20 @@ export function normalizeHint(raw, where, problems = []) {
   pick('remove_it', AGAINST);
   if (raw.keep === true) out.keep = true;
   if (raw.priority !== undefined) {
-    const n = Number(raw.priority);
-    if (!Number.isFinite(n) || n < 1 || n > 10) problems.push(`${where}: priority must be 1 to 10.`);
-    else out.priority = Math.round(n);
+    const priority = Number(raw.priority);
+    if (!Number.isFinite(priority) || priority < 1 || priority > MAX_PRIORITY)
+      problems.push(`${where}: priority must be 1 to 10.`);
+    else out.priority = Math.round(priority);
   }
   out.score = priorityScore(out.priority);
   if (raw.when !== undefined) {
     if (!Array.isArray(raw.when)) problems.push(`${where}: "when" must be a list of conditions.`);
     else {
       const when = [];
-      for (const [i, c] of raw.when.entries()) {
-        const [ok, bad] = condition(c, `${where}, condition ${i + 1}`);
-        if (bad) problems.push(bad);
-        else when.push(ok);
+      for (const [i, entry] of raw.when.entries()) {
+        const [checked, problem] = condition(entry, `${where}, condition ${i + 1}`);
+        if (problem) problems.push(problem);
+        else when.push(checked);
       }
       if (when.length) out.when = when;
     }
@@ -151,11 +160,11 @@ function normalizeCombo(raw, where, problems) {
   }
   const play = (Array.isArray(raw.play) ? raw.play : []).map(ID),
     withs = (raw.with === undefined ? [] : Array.isArray(raw.with) ? raw.with : [raw.with]).map(ID);
-  if (play.length < 1 || play.some(x => !x)) {
+  if (play.length < 1 || play.some(id => !id)) {
     problems.push(`${where}: "play" must list the card IDs to play, in order.`);
     return null;
   }
-  if (withs.some(x => !x)) {
+  if (withs.some(id => !id)) {
     problems.push(`${where}: "with" must list card IDs.`);
     return null;
   }
@@ -163,7 +172,7 @@ function normalizeCombo(raw, where, problems) {
     problems.push(`${where}: a combo needs at least two cards (a "with" card or two to play).`);
     return null;
   }
-  return { name: String(raw.name || '').slice(0, 80), with: withs, play };
+  return { name: String(raw.name || '').slice(0, COMBO_NAME_LIMIT), with: withs, play };
 }
 
 // Every mod's cpu.json in load order: {cards: Map(id -> hint), combos: [combo]}. A later mod's hint fields win.
@@ -201,8 +210,8 @@ export function modCpuHints(mods, problems = []) {
       );
     }
     for (const [i, raw] of (Array.isArray(file.combos) ? file.combos : []).entries()) {
-      const c = normalizeCombo(raw, `${who}, combo ${i + 1}`, problems);
-      if (c) combos.push(c);
+      const combo = normalizeCombo(raw, `${who}, combo ${i + 1}`, problems);
+      if (combo) combos.push(combo);
     }
     for (const key of Object.keys(file))
       if (!['cards', 'combos', 'note'].includes(key))
@@ -224,18 +233,18 @@ export function attachCpuHints(data, mods) {
   if (!cards.size && !combos.length) return data;
   // The hint object on data[id], given a default score first when the card has none (combos attach to it).
   const hintOf = id => {
-    const d = data[String(id)];
-    if (!d) return null;
-    if (!d.cpu) {
-      data[String(id)] = { ...d, cpu: { score: priorityScore() } };
+    const card = data[String(id)];
+    if (!card) return null;
+    if (!card.cpu) {
+      data[String(id)] = { ...card, cpu: { score: priorityScore() } };
     }
     return data[String(id)].cpu;
   };
   for (const [id, hint] of cards) if (data[String(id)]) data[String(id)] = { ...data[String(id)], cpu: { ...hint } };
   for (const combo of combos)
     for (const id of new Set(combo.play)) {
-      const h = hintOf(id);
-      if (h) (h.combos ??= []).push(combo);
+      const hint = hintOf(id);
+      if (hint) (hint.combos ??= []).push(combo);
     }
   return data;
 }

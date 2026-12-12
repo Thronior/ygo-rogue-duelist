@@ -60,61 +60,61 @@ export const SCORECARD_GROUPS = [
 const COIN = '<img src="assets/ui/coins.png" alt="" aria-hidden="true">';
 
 // found: the hidden coin feats (content.secretCoinRules) this player has earned at least once (profile.secret_coin_feats).
-// Hidden feats a player has not found are never shown or counted. A found one shows its exact condition (r.hint, 2026-11-22).
+// Hidden feats a player has not found are never shown or counted. A found one shows its exact condition (rule.hint, 2026-11-22).
 export function coinScorecardMarkup(rules, last, found) {
   last = last || {};
   rules = rules || [];
   found = found || [];
-  const got = r => Object.hasOwn(last, r.label);
+  const got = rule => Object.hasOwn(last, rule.label);
   const pace = rules
-    .map(r => ({ ...r, turns: Number(PACE.exec(r.label)?.[1]) }))
-    .filter(r => r.turns)
+    .map(rule => ({ ...rule, turns: Number(PACE.exec(rule.label)?.[1]) }))
+    .filter(rule => rule.turns)
     .sort((a, b) => a.turns - b.turns);
-  const paceFrom = turns => pace.filter(r => r.turns >= turns).reduce((sum, r) => sum + r.coins, 0);
+  const paceFrom = turns => pace.filter(rule => rule.turns >= turns).reduce((sum, rule) => sum + rule.coins, 0);
   // Tiered milestones share a label prefix; everything else is a one-off feat.
   const tiered = new Map(),
     feats = [];
-  for (const r of rules) {
-    if (PACE.test(r.label)) continue;
-    const m = TIER.exec(r.label);
-    if (!m) {
-      feats.push(r);
+  for (const rule of rules) {
+    if (PACE.test(rule.label)) continue;
+    const match = TIER.exec(rule.label);
+    if (!match) {
+      feats.push(rule);
       continue;
     }
-    const key = r.metric || m[1];
-    if (!tiered.has(key)) tiered.set(key, { name: m[1], metric: r.metric, tiers: [] });
-    tiered.get(key).tiers.push({ ...r, at: m[2] });
+    const key = rule.metric || match[1];
+    if (!tiered.has(key)) tiered.set(key, { name: match[1], metric: rule.metric, tiers: [] });
+    tiered.get(key).tiers.push({ ...rule, at: match[2] });
   }
   const groupOf = metric => SCORECARD_GROUPS.find(([, , metrics]) => metrics.includes(metric))?.[0] || 'cards';
   const order = metric => SCORECARD_GROUPS.flatMap(([, , metrics]) => metrics).indexOf(metric);
   const earned = [...rules, ...found].filter(got),
-    earnedCoins = earned.reduce((sum, r) => sum + r.coins, 0);
+    earnedCoins = earned.reduce((sum, rule) => sum + rule.coins, 0);
 
   const stat = (value, label, extra = '') =>
     `<div class="sc-stat ${extra}"><b>${COIN}${value}</b><span>${label}</span></div>`;
   const hero = `<div class="sc-hero">${stat(BASE_VICTORY, 'Every victory')}${pace.length ? stat('+' + paceFrom(pace[0].turns), `Win by turn ${pace[0].turns}`) : ''}${stat(PAYOUT_CAP, 'Most from feats per duel')}${earned.length ? stat('+' + earnedCoins, `Last duel · ${earned.length} milestone${earned.length === 1 ? '' : 's'}`, 'last') : ''}</div>`;
 
   const paceTrack = pace.length
-    ? `<section class="sc-pace" aria-label="Pace bonuses"><h3>Pace</h3><ol class="sc-track">${pace.map(r => `<li class="${got(r) ? 'got' : ''}" title="${safe(r.label)}: +${r.coins}"><b>+${paceFrom(r.turns)}</b><span>by turn ${r.turns}</span></li>`).join('')}${SLOW.map(([after, coins]) => `<li class="slow" title="−${coins} coins per turn after turn ${after}"><b>−${coins}</b><span>after ${after}</span></li>`).join('')}</ol><p class="sc-note">Win by a turn to collect every bonus from that turn on. Past turn ${SLOW[0][0]}, each extra turn costs coins: ${SLOW.map(([after, coins]) => `${coins} after turn ${after}`).join(', ')}, then 3 more per turn every 10 turns. Turns count both players, and a slow win still pays at least ${BASE_VICTORY}.</p></section>`
+    ? `<section class="sc-pace" aria-label="Pace bonuses"><h3>Pace</h3><ol class="sc-track">${pace.map(rule => `<li class="${got(rule) ? 'got' : ''}" title="${safe(rule.label)}: +${rule.coins}"><b>+${paceFrom(rule.turns)}</b><span>by turn ${rule.turns}</span></li>`).join('')}${SLOW.map(([after, coins]) => `<li class="slow" title="−${coins} coins per turn after turn ${after}"><b>−${coins}</b><span>after ${after}</span></li>`).join('')}</ol><p class="sc-note">Win by a turn to collect every bonus from that turn on. Past turn ${SLOW[0][0]}, each extra turn costs coins: ${SLOW.map(([after, coins]) => `${coins} after turn ${after}`).join(', ')}, then 3 more per turn every 10 turns. Turns count both players, and a slow win still pays at least ${BASE_VICTORY}.</p></section>`
     : '';
 
-  const row = g => {
-    const sum = g.tiers.reduce((n, t) => n + t.coins, 0);
-    return `<div class="sc-row${g.tiers.some(got) ? ' got' : ''}"><span class="sc-name">${safe(g.name)}</span><ol class="sc-tiers">${g.tiers.map(t => `<li class="${got(t) ? 'got' : ''}" title="${safe(t.label)}: +${t.coins}"><i>${safe(t.at)}+</i><b>+${t.coins}</b></li>`).join('')}</ol><span class="sc-total" title="All tiers">+${sum}</span></div>`;
+  const row = milestone => {
+    const sum = milestone.tiers.reduce((total, tier) => total + tier.coins, 0);
+    return `<div class="sc-row${milestone.tiers.some(got) ? ' got' : ''}"><span class="sc-name">${safe(milestone.name)}</span><ol class="sc-tiers">${milestone.tiers.map(tier => `<li class="${got(tier) ? 'got' : ''}" title="${safe(tier.label)}: +${tier.coins}"><i>${safe(tier.at)}+</i><b>+${tier.coins}</b></li>`).join('')}</ol><span class="sc-total" title="All tiers">+${sum}</span></div>`;
   };
   const groups = SCORECARD_GROUPS.map(([id, title]) => {
     const list = [...tiered.values()]
-      .filter(g => groupOf(g.metric) === id)
+      .filter(milestone => groupOf(milestone.metric) === id)
       .sort((a, b) => order(a.metric) - order(b.metric));
     if (!list.length) return '';
     return `<section class="sc-group g-${id}"><h3>${title}<small class="sc-col">All tiers</small></h3>${list.map(row).join('')}</section>`;
   }).join('');
   const featList = feats.length
-    ? `<section class="sc-group g-feats"><h3>Feats</h3><ul class="sc-feats">${feats.map(r => `<li class="sc-feat${got(r) ? ' got' : ''}"><b>+${r.coins}</b><span>${safe(r.label)}</span>${r.victoryOnly ? '<em>At victory</em>' : ''}</li>`).join('')}</ul></section>`
+    ? `<section class="sc-group g-feats"><h3>Feats</h3><ul class="sc-feats">${feats.map(rule => `<li class="sc-feat${got(rule) ? ' got' : ''}"><b>+${rule.coins}</b><span>${safe(rule.label)}</span>${rule.victoryOnly ? '<em>At victory</em>' : ''}</li>`).join('')}</ul></section>`
     : '';
 
   const hidden = found.length
-    ? `<section class="sc-group g-feats g-secret"><h3>Hidden feats</h3><ul class="sc-feats">${found.map(r => `<li class="sc-feat secret${got(r) ? ' got' : ''}"><b>+${r.coins}</b><span>${safe(r.label)}${r.hint ? `<small class="sc-hint">${safe(r.hint)}</small>` : ''}</span><em>Found</em></li>`).join('')}</ul></section>`
+    ? `<section class="sc-group g-feats g-secret"><h3>Hidden feats</h3><ul class="sc-feats">${found.map(rule => `<li class="sc-feat secret${got(rule) ? ' got' : ''}"><b>+${rule.coins}</b><span>${safe(rule.label)}${rule.hint ? `<small class="sc-hint">${safe(rule.hint)}</small>` : ''}</span><em>Found</em></li>`).join('')}</ul></section>`
     : '';
   const tabs = [
     ['all', 'All'],

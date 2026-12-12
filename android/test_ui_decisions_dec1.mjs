@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const { MobileDuel, M, R, I, B, L } = await import('./web/duel.js');
 const { forcedSourceCode, battleLockState, FORCED_SOURCE_HINT, BATTLE_LOCK_HINT } =
   await import('./web/prompt-sources.js');
@@ -178,7 +178,7 @@ ok(
     /\.relic-ask\s*\{[^}]*pointer-events:\s*none/.test(css),
   'about a second in the board centre like relic art, no pointer events'
 );
-ok(hasCode(feedback, 'if(!reduced)el.animate'), 'reduced motion shows it without animation');
+ok(hasCodeAnyName(feedback, 'if(!reduced)NAME.animate'), 'reduced motion shows it without animation');
 ok(hasCode(mobile, 'if(n===8)battlePhaseNotice(a)'), 'a Battle Phase tap explains a skip');
 ok(
   /\.phases button\[data-phase="8"\]:disabled[^{]*\{\s*pointer-events:\s*none;?\s*\}/.test(css),

@@ -13,14 +13,15 @@ import { modAssetURL, modEvents } from './mod-loader.js';
 import { setLines } from './shopkeeper-talk.js';
 import { openModMenu } from './mod-events.js';
 
-const esc = s =>
-  String(s ?? '').replace(
+const esc = value =>
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // PAGE: the shop page element every look rule is scoped to. HIDE: shop.json "hide" name -> CSS selectors of the parts to hide.
 // LABELS: shop.json "labels" name -> selector of the heading or label whose text a mod replaces. Both depend on the shop markup in mobile.js.
 const PAGE = '.page.shop-compact';
+const TEXT_NODE = 3; // Node.TEXT_NODE
 const HIDE = {
   reroll: '.shop-reroll-counter,.shop-reroll-landscape',
   buy_all: '.shop-buy-all',
@@ -45,14 +46,15 @@ const LABELS = {
 // Mod file path -> URL (mod files come from the loaded mod; anything else is used as given).
 const asset = path => (path ? modAssetURL(path) || path : '');
 // Only plain colour values (hex, rgb/rgba, a colour name) pass, so a mod cannot inject other CSS through "accent".
-const cssColor = v => (/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(String(v || '')) ? String(v) : '');
+const cssColor = value =>
+  /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(String(value || '')) ? String(value) : '';
 
 // One mod item for the shop's product tiles: {name, img, description}.
-export function modShopItem(x) {
-  return { name: x.name || 'Item', description: x.text || '', img: asset(x.icon) || 'assets/ui/coins.png' };
+export function modShopItem(item) {
+  return { name: item.name || 'Item', description: item.text || '', img: asset(item.icon) || 'assets/ui/coins.png' };
 }
 // The info window's HTML for a mod shop item: its name and text.
-export const modShopInfo = x => `<h3>${esc(x.name || 'Item')}</h3>${x.text ? `<p>${esc(x.text)}</p>` : ''}`;
+export const modShopInfo = item => `<h3>${esc(item.name || 'Item')}</h3>${item.text ? `<p>${esc(item.text)}</p>` : ''}`;
 
 // styled: the CSS currently in the <style id="mod-shop-looks"> element. linesFrom: the looks object whose speech lines were
 // last sent to shopkeeper-talk.js.
@@ -64,18 +66,18 @@ function looksStyle(looks) {
   if (looks.hide.length)
     rules.push(
       `${looks.hide
-        .map(h =>
-          HIDE[h]
+        .map(part =>
+          HIDE[part]
             .split(',')
-            .map(s => `${PAGE} ${s}`)
+            .map(selector => `${PAGE} ${selector}`)
             .join(',')
         )
         .join(',')}{display:none!important}`
     );
-  const bg = asset(looks.background);
-  if (bg)
+  const background = asset(looks.background);
+  if (background)
     rules.push(
-      `${PAGE}{background-image:url("${bg.replace(/"/g, '%22')}");background-size:cover;background-position:center}`
+      `${PAGE}{background-image:url("${background.replace(/"/g, '%22')}");background-size:cover;background-position:center}`
     );
   const accent = cssColor(looks.accent);
   if (accent) rules.push(`${PAGE} h3{color:${accent}}${PAGE} .price-badge{border-color:${accent}}`);
@@ -88,46 +90,46 @@ function looksStyle(looks) {
 function menuItems(root, run, buttons) {
   let tiles = 0,
     shown = 0;
-  (run?.shop || []).forEach((x, i) => {
-    if (x.kind !== 'mod') return;
+  (run?.shop || []).forEach((item, i) => {
+    if (item.kind !== 'mod') return;
     tiles++;
-    if (!x.menu) {
+    if (!item.menu) {
       shown++;
       return;
     }
     const tile = root.querySelector(`.mod-shop-items [data-shop-item="${i}"]`)?.closest('.shop-product');
     if (!tile) return;
-    tile.dataset.modMenu = x.menu;
+    tile.dataset.modMenu = item.menu;
     tile.classList.add('mod-menu-item');
     tile.classList.remove('sold', 'fx-cant-afford', 'chosen');
     const badge = tile.querySelector('.price-badge');
     if (badge) badge.textContent = 'Open';
-    if (x.button) {
+    if (item.button) {
       tile.style.display = 'none';
-      if (buttons && !buttons.querySelector(`[data-mod-menu-button="${CSS.escape(x.menu)}"]`)) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'mod-shop-button';
-        b.dataset.modMenuButton = x.menu;
-        b.textContent = String(x.name || 'Open');
-        if (x.text) b.title = String(x.text);
-        buttons.prepend(b);
+      if (buttons && !buttons.querySelector(`[data-mod-menu-button="${CSS.escape(item.menu)}"]`)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mod-shop-button';
+        button.dataset.modMenuButton = item.menu;
+        button.textContent = String(item.name || 'Open');
+        if (item.text) button.title = String(item.text);
+        buttons.prepend(button);
       }
     } else shown++;
   });
   // Only buttons: no empty Specials row.
   if (tiles && !shown)
-    for (const el of root.querySelectorAll('.mod-shop-heading,.mod-shop-items')) el.style.display = 'none';
+    for (const section of root.querySelectorAll('.mod-shop-heading,.mod-shop-items')) section.style.display = 'none';
 }
 document.addEventListener(
   'click',
   e => {
-    const el = e.target?.closest?.('.mod-menu-item,[data-mod-menu-button]');
-    if (!el) return;
+    const menuElement = e.target?.closest?.('.mod-menu-item,[data-mod-menu-button]');
+    if (!menuElement) return;
     // Before the shop's own handlers (they would select the tile for BUY or show its info).
     e.preventDefault();
     e.stopImmediatePropagation();
-    openModMenu(el.dataset.modMenu || el.dataset.modMenuButton);
+    openModMenu(menuElement.dataset.modMenu || menuElement.dataset.modMenuButton);
   },
   true
 );
@@ -143,30 +145,30 @@ export function decorateShop(root, run, content) {
     }
     if (css !== styled) {
       styled = css;
-      let el = document.getElementById('mod-shop-looks');
-      if (!el) {
-        el = document.createElement('style');
-        el.id = 'mod-shop-looks';
-        document.head.append(el);
+      let styleElement = document.getElementById('mod-shop-looks');
+      if (!styleElement) {
+        styleElement = document.createElement('style');
+        styleElement.id = 'mod-shop-looks';
+        document.head.append(styleElement);
       }
-      el.textContent = css;
+      styleElement.textContent = css;
     }
     const page = root.querySelector(PAGE) || root;
     for (const [key, text] of Object.entries(looks.labels || {}))
       if (LABELS[key])
-        for (const el of page.querySelectorAll(LABELS[key])) {
-          const first = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+        for (const label of page.querySelectorAll(LABELS[key])) {
+          const first = [...label.childNodes].find(node => node.nodeType === TEXT_NODE && node.textContent.trim());
           if (first) first.textContent = String(text);
-          else el.prepend(String(text));
+          else label.prepend(String(text));
         }
     if (looks.keeper) {
       const img = page.querySelector('.shop-counter .keeper img');
       if (img) img.src = asset(looks.keeper);
     }
     if (looks.keeper_name) {
-      const k = page.querySelector('.shop-counter .keeper');
-      k?.setAttribute('aria-label', looks.keeper_name);
-      k?.querySelector('img')?.setAttribute('alt', looks.keeper_name);
+      const keeper = page.querySelector('.shop-counter .keeper');
+      keeper?.setAttribute('aria-label', looks.keeper_name);
+      keeper?.querySelector('img')?.setAttribute('alt', looks.keeper_name);
     }
   }
   const buttons = root.querySelector('.shop-reference-buttons');
@@ -178,13 +180,13 @@ export function decorateShop(root, run, content) {
     // addButton('Label', () => ...): a button beside the shop's Relics / Coin scorecard buttons, for this draw.
     addButton(label, onclick) {
       if (!buttons) return null;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mod-shop-button';
-      b.textContent = String(label);
-      b.onclick = onclick;
-      buttons.append(b);
-      return b;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'mod-shop-button';
+      button.textContent = String(label);
+      button.onclick = onclick;
+      buttons.append(button);
+      return button;
     }
   });
 }

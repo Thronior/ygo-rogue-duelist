@@ -9,12 +9,18 @@ import { setCardBack } from './sleeves.js';
 import { showSpeechBubble } from './duel-emotes.js';
 import { voiceLine, overrideDefeatVoice } from './juice.js';
 
+const BOSS_EVERY = 3; // every third duel is a boss duel
+const START_LINE_DELAY_MS = 900; // the opening taunt waits this long after the duel starts
+const START_BUBBLE_SECONDS = 4; // how long the opening taunt stays
+const END_BUBBLE_SECONDS = 3; // how long the end-of-duel line stays
+const END_LINE_HOLD_MS = 1600; // the defeat screen waits this long so the line is seen
+
 // Mods that ship the given file (music.json, lines.json, looks.json).
-const modsWith = path => modFiles(path).map(e => e.mod);
+const modsWith = path => modFiles(path).map(entry => entry.mod);
 // URL of a file inside a mod, or the path itself when it is not a mod file.
 const asset = path => (path ? modAssetURL(path) || path : '');
 // The names a mod may use for an opponent or duelist, tried in order: the index number, the key, the display name.
-const refsOf = (c, index) => [index == null ? null : String(index), c?.mod_key, c?.name];
+const refsOf = (character, index) => [index == null ? null : String(index), character?.mod_key, character?.name];
 // First entry of `map` that matches one of the refs, or null.
 const pick = (map, refs) => {
   for (const ref of refs) if (ref != null && ref !== '' && map[ref]) return map[ref];
@@ -24,7 +30,7 @@ const pick = (map, refs) => {
 // ---- Music --------------------------------------------------------------------------------------------------------------
 const music = musicConfig(modsWith('music.json'));
 for (const [screen, ids] of Object.entries(music.screens)) playlists[screen] = ids;
-const trackFiles = new Map(music.tracks.map(t => [t.id, t.file]));
+const trackFiles = new Map(music.tracks.map(track => [track.id, track.file]));
 // The file of a mod's track (mobile.js track): mods may ship .mp3, .ogg or .wav; the game's tracks are .m4a.
 export const modTrackPath = id => trackFiles.get(id) || null;
 // A duel's track from music.json: the boss's own track in a boss duel, then the opponent's, then the player's duelist's,
@@ -60,54 +66,54 @@ const linesOf = (content, run) =>
 // A duel starts (mobile.js startDuel, not on a resumed duel): the opponent's taunt beside their portrait, with its voice.
 // Boss duels are every third duel (round + 1 divisible by 3). The line shows 0.9 s after the duel starts.
 export function modDuelStartLine(content, run) {
-  const l = linesOf(content, run);
-  if (!l) return;
-  const boss = ((run.round || 0) + 1) % 3 === 0,
-    line = one(boss && l.boss_start?.length ? l.boss_start : l.start);
+  const modLines = linesOf(content, run);
+  if (!modLines) return;
+  const boss = ((run.round || 0) + 1) % BOSS_EVERY === 0,
+    line = one(boss && modLines.boss_start?.length ? modLines.boss_start : modLines.start);
   if (!line) return;
   setTimeout(() => {
-    if (line.text) showSpeechBubble(line.text, false, 4);
+    if (line.text) showSpeechBubble(line.text, false, START_BUBBLE_SECONDS);
     if (line.voice) voiceLine(line.voice);
-  }, 900);
+  }, START_LINE_DELAY_MS);
 }
 // The duel is over (mobile.js completeDuel, before the defeat screen): the opponent's line and picture. Their voice
 // plays instead of the game's defeat voice when they win. Resolves once the line has been seen when the player won.
 export function modDuelEndLine(content, run, winner) {
-  const l = linesOf(content, run);
-  if (!l || (winner !== 0 && winner !== 1)) return null;
+  const modLines = linesOf(content, run);
+  if (!modLines || (winner !== 0 && winner !== 1)) return null;
   const won = winner === 1,
-    line = one(won ? l.win : l.lose),
-    picture = won ? l.win_picture : l.lose_picture;
+    line = one(won ? modLines.win : modLines.lose),
+    picture = won ? modLines.win_picture : modLines.lose_picture;
   if (!line && !picture) return null;
   if (picture) {
     const img = document.querySelector('.duel .field-character:not(.own)');
     if (img) img.src = asset(picture);
   }
-  if (line?.text) showSpeechBubble(line.text, false, 3);
+  if (line?.text) showSpeechBubble(line.text, false, END_BUBBLE_SECONDS);
   if (line?.voice) {
     if (won) overrideDefeatVoice(line.voice);
     else voiceLine(line.voice);
   }
-  return won ? null : new Promise(resolve => setTimeout(resolve, 1600));
+  return won ? null : new Promise(resolve => setTimeout(resolve, END_LINE_HOLD_MS));
 }
 
 // ---- Duel Looks ----------------------------------------------------------------------------------------------------------
 // camelCase setting key to kebab-case for CSS names.
-const kebab = key => key.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+const kebab = key => key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
 // Look settings that restyle through a generated stylesheet rule rather than a plain CSS variable.
-const RULES = LOOK_SETTINGS.filter(s => s.rule && s.kind !== 'picture');
+const RULES = LOOK_SETTINGS.filter(setting => setting.rule && setting.kind !== 'picture');
 let styled = false;
 // One stylesheet, written from LOOK_SETTINGS only: each rule reads a variable the chosen Look sets, and only while that
 // Look sets it (data-look-<setting> on <html>), so a Look changes only what it names.
 function installRules() {
   if (styled) return;
   styled = true;
-  const css = RULES.map(s => {
-    const k = kebab(s.key);
-    return `${s.rule[0]
+  const css = RULES.map(setting => {
+    const cssName = kebab(setting.key);
+    return `${setting.rule[0]
       .split(',')
-      .map(sel => `:root:root[data-look-${k}] ${sel.trim()}`)
-      .join(',')}{${s.rule[1]}:var(--look-${k})!important}`;
+      .map(selector => `:root:root[data-look-${cssName}] ${selector.trim()}`)
+      .join(',')}{${setting.rule[1]}:var(--look-${cssName})!important}`;
   }).join('\n');
   const style = document.createElement('style');
   style.dataset.modLooks = '';
@@ -141,18 +147,18 @@ function lookControl(look) {
     apply() {
       const root = html(),
         values = lookValues(look);
-      for (const s of LOOK_SETTINGS) {
-        const v = values[s.key];
-        if (!v) continue;
-        if (s.special === 'cardBack') {
-          setCardBack(asset(v));
+      for (const setting of LOOK_SETTINGS) {
+        const value = values[setting.key];
+        if (!value) continue;
+        if (setting.special === 'cardBack') {
+          setCardBack(asset(value));
           continue;
         }
-        if (s.var) {
-          root.style.setProperty(s.var, v);
-          props.push(s.var);
-          if (s.var === '--ui-accent') {
-            const rgb = rgbOf(v);
+        if (setting.var) {
+          root.style.setProperty(setting.var, value);
+          props.push(setting.var);
+          if (setting.var === '--ui-accent') {
+            const rgb = rgbOf(value);
             if (rgb) {
               root.style.setProperty('--ui-accent-rgb', rgb);
               props.push('--ui-accent-rgb');
@@ -160,20 +166,20 @@ function lookControl(look) {
           }
           continue;
         }
-        if (s.rule) {
+        if (setting.rule) {
           installRules();
-          const k = kebab(s.key);
-          root.style.setProperty(`--look-${k}`, v);
-          props.push(`--look-${k}`);
-          root.setAttribute(`data-look-${k}`, '');
-          attrs.push(`data-look-${k}`);
+          const cssName = kebab(setting.key);
+          root.style.setProperty(`--look-${cssName}`, value);
+          props.push(`--look-${cssName}`);
+          root.setAttribute(`data-look-${cssName}`, '');
+          attrs.push(`data-look-${cssName}`);
         }
       }
     },
     remove() {
       const root = html();
-      for (const p of props.splice(0)) root.style.removeProperty(p);
-      for (const a of attrs.splice(0)) root.removeAttribute(a);
+      for (const property of props.splice(0)) root.style.removeProperty(property);
+      for (const attribute of attrs.splice(0)) root.removeAttribute(attribute);
       setCardBack(null);
     }
   };

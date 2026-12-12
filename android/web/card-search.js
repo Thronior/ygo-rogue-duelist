@@ -33,41 +33,50 @@ const MONSTER_RACES = [
   'Zombie'
 ];
 export { GENRES, TYPES };
-const escape = s =>
-  String(s ?? '').replace(
+const TYPE_MONSTER = 1; // engine TYPE_MONSTER bit
+const NORMAL_MONSTER = 17; // type bits Monster 1 + Normal 0x10
+const MAX_LEVEL = 12;
+// HTML-escapes a value for markup and attributes.
+const escape = value =>
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
-const tests = GENRES.map(g => [g, g.pattern ? new RegExp(g.pattern, 'i') : null]);
+// [genre, its text pattern or null] for every effect category.
+const genreTests = GENRES.map(genre => [genre, genre.pattern ? new RegExp(genre.pattern, 'i') : null]);
 // Every Fusion Monster is tagged Fusion support and every Equip Spell Equip cards from its type bits (user, 2026-11-24),
 // whatever the hand list or the (maybe translated) text says, so custom and randomized cards can't miss them.
 // Type bits: 0x40 Fusion, 0x40000 Equip (plus Spell 2); 17 is Monster 1 + Normal 0x10.
 const FUSION = 1 | 0x40,
   EQUIP = 2 | 0x40000,
-  byType = t => ((t & FUSION) === FUSION ? 'fusion-material' : (t & EQUIP) === EQUIP ? 'equip' : '');
+  byType = type => ((type & FUSION) === FUSION ? 'fusion-material' : (type & EQUIP) === EQUIP ? 'equip' : '');
 // The effect categories ("genres", from card-genres.js) a card has: from the hand-made CARD_GENRES list when the card
 // is in it, else from its type flag or by matching its text. Normal Monsters (type bits 1 + 16) have none.
-export function genres(c) {
-  if (!c || (c.data?.type & 17) === 17) return [];
-  const t = c.data?.type | 0,
-    own = byType(t),
-    ids = CARD_GENRES[c.id];
-  if (ids) return GENRES.filter(g => g.id === own || ids.includes(g.id));
-  return tests.filter(([g, re]) => g.id === own || (g.flag ? !!(t & g.flag) : re.test(c.desc || ''))).map(([g]) => g);
+export function genres(card) {
+  if (!card || (card.data?.type & NORMAL_MONSTER) === NORMAL_MONSTER) return [];
+  const type = card.data?.type | 0,
+    own = byType(type),
+    ids = CARD_GENRES[card.id];
+  if (ids) return GENRES.filter(genre => genre.id === own || ids.includes(genre.id));
+  return genreTests
+    .filter(
+      ([genre, pattern]) => genre.id === own || (genre.flag ? !!(type & genre.flag) : pattern.test(card.desc || ''))
+    )
+    .map(([genre]) => genre);
 }
 // The monster's Type icon (assets/icons/yugipedia), or '' for Spells, Traps and unknown Types.
-export function typeIcon(c) {
-  const file = TYPES[String(c.race || '').replace(/[^a-z]/gi, '')];
-  return c.data?.type & 1 && file
-    ? `<img class="genre-icon" src="assets/icons/yugipedia/${file}" alt="" title="${escape(c.race)}">`
+export function typeIcon(card) {
+  const file = TYPES[String(card.race || '').replace(/[^a-z]/gi, '')];
+  return card.data?.type & TYPE_MONSTER && file
+    ? `<img class="genre-icon" src="assets/icons/yugipedia/${file}" alt="" title="${escape(card.race)}">`
     : '';
 }
 // The row of effect-category icons for every category genres() finds in the card.
-export function genreIcons(c) {
-  return `<div class="effect-icons" aria-label="Effect categories">${genres(c)
+export function genreIcons(card) {
+  return `<div class="effect-icons" aria-label="Effect categories">${genres(card)
     .map(
-      g =>
-        `<img class="genre-icon" src="assets/icons/yugipedia/${g.icon}" alt="${escape(g.name)}" title="${escape(g.name)}">`
+      genre =>
+        `<img class="genre-icon" src="assets/icons/yugipedia/${genre.icon}" alt="${escape(genre.name)}" title="${escape(genre.name)}">`
     )
     .join('')}</div>`;
 }
@@ -80,20 +89,20 @@ export const LEVEL_RANGES = [
   [9, 12]
 ];
 export const LEVEL_FILTERS = [
-  ...LEVEL_RANGES.map(([a, b]) => [`${a}-${b}`, `Levels ${a}-${b}`]),
-  ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `Level ${i + 1}`])
+  ...LEVEL_RANGES.map(([low, high]) => [`${low}-${high}`, `Levels ${low}-${high}`]),
+  ...Array.from({ length: MAX_LEVEL }, (_, i) => [String(i + 1), `Level ${i + 1}`])
 ];
 // Cache of "lo-hi" strings already split into numbers.
 const levelBounds = new Map();
 // True when a monster's Level fits the filter value: one Level ("4") or a range ("5-6").
-export function inLevel(c, value) {
-  if (!(c.data.type & 1)) return false;
-  let b = levelBounds.get(value);
-  if (!b) {
-    const [lo, hi = lo] = String(value).split('-').map(Number);
-    levelBounds.set(value, (b = [lo, hi]));
+export function inLevel(card, value) {
+  if (!(card.data.type & TYPE_MONSTER)) return false;
+  let bounds = levelBounds.get(value);
+  if (!bounds) {
+    const [low, high = low] = String(value).split('-').map(Number);
+    levelBounds.set(value, (bounds = [low, high]));
   }
-  return c.level >= b[0] && c.level <= b[1];
+  return card.level >= bounds[0] && card.level <= bounds[1];
 }
 // Card type filter (Discord Dec 10, Sigma: Field Spells, Quick-Play, Continuous, only Effect or only Normal Monsters):
 // one value per printed card type, read from the type bits. Effect Monster means a Main Deck one (no Fusion or Ritual
@@ -115,28 +124,29 @@ const MON = 1,
   COUNTER = 0x100000,
   EXTRA_T = 0x40 | 0x2000 | 0x800000 | 0x4000000;
 // True when every bit of `whole` is set, (if `bits` is given) one of them is, and none of `none`.
-const kindOf = (t, whole, bits, none = 0) => (t & whole) === whole && (!bits || !!(t & bits)) && !(t & none);
+const kindOf = (type, whole, bits, none = 0) =>
+  (type & whole) === whole && (!bits || !!(type & bits)) && !(type & none);
 export const CARD_KINDS = [
-  ['monster', 'Monster', t => kindOf(t, MON, 0, TOKEN)],
-  ['normal-monster', 'Normal Monster', t => kindOf(t, MON | NORMAL, 0, TOKEN)],
-  ['effect-monster', 'Effect Monster', t => kindOf(t, MON | EFFECT, 0, EXTRA_T | RITUAL | TOKEN)],
-  ['fusion-monster', 'Fusion Monster', t => kindOf(t, MON | FUSION_T)],
-  ['ritual-monster', 'Ritual Monster', t => kindOf(t, MON | RITUAL)],
-  ['spell', 'Spell Card', t => kindOf(t, SPELL)],
-  ['normal-spell', 'Normal Spell', t => kindOf(t, SPELL, 0, QUICK | CONT | EQUIP_T | FIELD | RITUAL)],
-  ['quick-play-spell', 'Quick-Play Spell', t => kindOf(t, SPELL | QUICK)],
-  ['continuous-spell', 'Continuous Spell', t => kindOf(t, SPELL | CONT)],
-  ['equip-spell', 'Equip Spell', t => kindOf(t, SPELL | EQUIP_T)],
-  ['field-spell', 'Field Spell', t => kindOf(t, SPELL | FIELD)],
-  ['ritual-spell', 'Ritual Spell', t => kindOf(t, SPELL | RITUAL)],
-  ['trap', 'Trap Card', t => kindOf(t, TRAP)],
-  ['normal-trap', 'Normal Trap', t => kindOf(t, TRAP, 0, CONT | COUNTER)],
-  ['continuous-trap', 'Continuous Trap', t => kindOf(t, TRAP | CONT)],
-  ['counter-trap', 'Counter Trap', t => kindOf(t, TRAP | COUNTER)]
+  ['monster', 'Monster', type => kindOf(type, MON, 0, TOKEN)],
+  ['normal-monster', 'Normal Monster', type => kindOf(type, MON | NORMAL, 0, TOKEN)],
+  ['effect-monster', 'Effect Monster', type => kindOf(type, MON | EFFECT, 0, EXTRA_T | RITUAL | TOKEN)],
+  ['fusion-monster', 'Fusion Monster', type => kindOf(type, MON | FUSION_T)],
+  ['ritual-monster', 'Ritual Monster', type => kindOf(type, MON | RITUAL)],
+  ['spell', 'Spell Card', type => kindOf(type, SPELL)],
+  ['normal-spell', 'Normal Spell', type => kindOf(type, SPELL, 0, QUICK | CONT | EQUIP_T | FIELD | RITUAL)],
+  ['quick-play-spell', 'Quick-Play Spell', type => kindOf(type, SPELL | QUICK)],
+  ['continuous-spell', 'Continuous Spell', type => kindOf(type, SPELL | CONT)],
+  ['equip-spell', 'Equip Spell', type => kindOf(type, SPELL | EQUIP_T)],
+  ['field-spell', 'Field Spell', type => kindOf(type, SPELL | FIELD)],
+  ['ritual-spell', 'Ritual Spell', type => kindOf(type, SPELL | RITUAL)],
+  ['trap', 'Trap Card', type => kindOf(type, TRAP)],
+  ['normal-trap', 'Normal Trap', type => kindOf(type, TRAP, 0, CONT | COUNTER)],
+  ['continuous-trap', 'Continuous Trap', type => kindOf(type, TRAP | CONT)],
+  ['counter-trap', 'Counter Trap', type => kindOf(type, TRAP | COUNTER)]
 ];
-const KIND_TESTS = new Map(CARD_KINDS.map(([v, , test]) => [v, test]));
+const KIND_TESTS = new Map(CARD_KINDS.map(([value, , test]) => [value, test]));
 // True when the card's type bits match a CARD_KINDS filter value ('normal-trap', 'field-spell' ...).
-export const isCardKind = (c, value) => !!KIND_TESTS.get(value)?.(c?.data?.type | 0);
+export const isCardKind = (card, value) => !!KIND_TESTS.get(value)?.(card?.data?.type | 0);
 // Active filters per search key (one per deck editor): { q, race, attribute, level, kind, effects[], all, marked, random }.
 export const searches = {};
 // ★ and ? in the search window (user, 2026-11-20, for CITYDRIVER's Favourites and Nori's randomized-cards asks): cards
@@ -151,29 +161,36 @@ const FLAGS = [
   ['marked', '★', 'Marked Yes'],
   ['random', '?', 'Randomized only']
 ];
-// True when card `c` passes every active filter of search `key` (effects: all of them when s.all, otherwise any).
-export function matchesSearch(c, key) {
-  const s = searches[key] || {};
-  if (!c) return false;
-  if (s.random && !isRandomId(c.id)) return false;
-  if (s.marked && cardMark(markRuns[key]?.(), c.id) !== 1) return false;
-  if (s.q && !cardMatchesQuery(c, s.q)) return false;
-  if (s.race && c.race !== s.race) return false;
-  if (s.attribute && c.attribute !== s.attribute) return false;
-  if (s.level && !inLevel(c, s.level)) return false;
-  if (s.kind && !isCardKind(c, s.kind)) return false;
-  if (!s.effects?.length) return true;
-  const tags = genres(c).map(g => g.id);
-  return s.all ? s.effects.every(id => tags.includes(id)) : s.effects.some(id => tags.includes(id));
+// True when `card` passes every active filter of search `key` (effects: all of them when `all`, otherwise any).
+export function matchesSearch(card, key) {
+  const filters = searches[key] || {};
+  if (!card) return false;
+  if (filters.random && !isRandomId(card.id)) return false;
+  if (filters.marked && cardMark(markRuns[key]?.(), card.id) !== 1) return false;
+  if (filters.q && !cardMatchesQuery(card, filters.q)) return false;
+  if (filters.race && card.race !== filters.race) return false;
+  if (filters.attribute && card.attribute !== filters.attribute) return false;
+  if (filters.level && !inLevel(card, filters.level)) return false;
+  if (filters.kind && !isCardKind(card, filters.kind)) return false;
+  if (!filters.effects?.length) return true;
+  const tags = genres(card).map(genre => genre.id);
+  return filters.all ? filters.effects.every(id => tags.includes(id)) : filters.effects.some(id => tags.includes(id));
 }
 // While filters are on, a clear button sits next to the search button so one tap resets them.
-// n counts the active filters for the button's label.
+// activeCount counts the active filters for the button's label.
 export function searchButton(key) {
-  const s = searches[key],
-    n = s
-      ? (s.effects?.length || 0) + !!s.q + !!s.race + !!s.attribute + !!s.level + !!s.kind + !!s.marked + !!s.random
+  const filters = searches[key],
+    activeCount = filters
+      ? (filters.effects?.length || 0) +
+        !!filters.q +
+        !!filters.race +
+        !!filters.attribute +
+        !!filters.level +
+        !!filters.kind +
+        !!filters.marked +
+        !!filters.random
       : 0;
-  return `<button type="button" data-effect-search="${key}" title="Search card text and effects" aria-label="Search card text and effects${n ? ', ' + n + ' filters active' : ''}"><img class="genre-icon" src="assets/icons/yugipedia/genres-search-deck.png" alt="">${n ? `<small>${n}</small>` : ''}</button>${n ? `<button type="button" class="effect-search-clear" data-effect-search-clear="${key}" title="Clear filters" aria-label="Clear filters">×</button>` : ''}`;
+  return `<button type="button" data-effect-search="${key}" title="Search card text and effects" aria-label="Search card text and effects${activeCount ? ', ' + activeCount + ' filters active' : ''}"><img class="genre-icon" src="assets/icons/yugipedia/genres-search-deck.png" alt="">${activeCount ? `<small>${activeCount}</small>` : ''}</button>${activeCount ? `<button type="button" class="effect-search-clear" data-effect-search-clear="${key}" title="Clear filters" aria-label="Clear filters">×</button>` : ''}`;
 }
 // Drops every filter of search `key`.
 export function clearSearch(key) {
@@ -201,13 +218,14 @@ export function autoColumnsAcross(host, area) {
   probe.className = 'cardgrid';
   probe.style.cssText = `position:absolute;visibility:hidden;height:0;width:${area.clientWidth}px`;
   host.append(probe);
-  const n = getComputedStyle(probe).gridTemplateColumns.split(' ').filter(Boolean).length;
+  const columns = getComputedStyle(probe).gridTemplateColumns.split(' ').filter(Boolean).length;
   probe.remove();
-  return n;
+  return columns;
 }
 // The Split Deck Editor setting (2026-11-06) also splits smaller editors, from 10 cards per row.
 export const DECK_SPLIT_MIN = 10,
   DECK_SPLIT_TABLET = 6;
+const TABLET_SHORT_SIDE_PX = 600;
 // Cards per row the editor would show if it split, or 0 to keep one grid. Auto splits from 18 by itself; the setting
 // splits any editor showing 10 or more, whether that count is the fixed Deck Card Size or what Auto fits.
 export function deckSplitColumns(host, area, auto) {
@@ -219,14 +237,22 @@ export function deckSplitColumns(host, area, auto) {
     chosen = html.hasAttribute('data-deck-split');
   // Tablets (short side 600px+) fit fewer, bigger cards: with the setting on they split from DECK_SPLIT_TABLET per row
   // (Jilly, Discord 2026-11-27: the split never turned on on an iPad). Phones keep DECK_SPLIT_MIN.
-  const tablet = typeof innerWidth === 'number' && Math.min(innerWidth, innerHeight) >= 600,
+  const tablet = typeof innerWidth === 'number' && Math.min(innerWidth, innerHeight) >= TABLET_SHORT_SIDE_PX,
     min = tablet ? DECK_SPLIT_TABLET : DECK_SPLIT_MIN;
   return (chosen && total >= min) || (!fixed && total >= DECK_SPLIT_COLUMNS) ? total : 0;
 }
 // The Deck side shows 5 per row (8 from 18) and the Collection side the rest, so cards are the same size in both panes.
 // Tablet splits under DECK_SPLIT_MIN share the row evenly, so the Collection side never shrinks to one card.
+const WIDE_SPLIT_DECK_COLUMNS = 8; // Deck side from DECK_SPLIT_COLUMNS
+const SPLIT_DECK_COLUMNS = 5; // Deck side from DECK_SPLIT_MIN
+const MIN_PANE_COLUMNS = 2; // a tablet split's Deck side at least
 export function splitStyle(total) {
-  const deck = total >= DECK_SPLIT_COLUMNS ? 8 : total >= DECK_SPLIT_MIN ? 5 : Math.max(2, Math.floor(total / 2)),
+  const deck =
+      total >= DECK_SPLIT_COLUMNS
+        ? WIDE_SPLIT_DECK_COLUMNS
+        : total >= DECK_SPLIT_MIN
+          ? SPLIT_DECK_COLUMNS
+          : Math.max(MIN_PANE_COLUMNS, Math.floor(total / 2)),
     rest = Math.max(1, total - deck);
   return `style="grid-template-columns:minmax(0,${deck}fr) minmax(0,${rest}fr);--split-deck:${deck};--split-rest:${rest}" data-split-deck="${deck}"`;
 }
@@ -259,16 +285,16 @@ if (typeof document !== 'undefined' && document.addEventListener)
   document.addEventListener(
     'click',
     e => {
-      const b = e.target?.closest?.('[data-extra-toggle]');
-      if (!b) return;
+      const button = e.target?.closest?.('[data-extra-toggle]');
+      if (!button) return;
       e.preventDefault();
       e.stopPropagation();
-      const side = b.closest('.deck-split-side');
+      const side = button.closest('.deck-split-side');
       if (!side) return;
       const hide = !side.classList.contains('extra-hidden');
       side.classList.toggle('extra-hidden', hide);
       setExtraPaneHidden(hide);
-      b.outerHTML = extraToggle(hide);
+      button.outerHTML = extraToggle(hide);
     },
     true
   );
@@ -295,7 +321,7 @@ export function splitDeckMarkup(deck, rest, cardMarkup, extraTab, page = null, c
     `<div class="deck-split-side${hidden ? ' extra-hidden' : ''}">${pane(
       'deck-pane',
       'Deck',
-      deck.filter(i => !isExtra(i)),
+      deck.filter(card => !isExtra(card)),
       'Tap a card in your collection to add it.'
     )}${pane('deck-extra-pane', 'Extra Deck', extra, 'Tap a Fusion Monster in your collection to add it.')}</div>` +
     collection
@@ -307,9 +333,9 @@ export const EXTRA_DECK_TYPES = 0x40 | 0x2000 | 0x800000 | 0x4000000;
 export const isExtraDeckCard = c => !!((c?.data?.type | 0) & EXTRA_DECK_TYPES);
 // Real counts per pane when stacks fold copies into one tile; `deck` and `rest` are the unfolded lists.
 export function splitCounts(deck, rest, isExtra) {
-  let n = 0;
-  for (const i of deck) if (isExtra(i)) n++;
-  return { 'deck-pane': deck.length - n, 'deck-extra-pane': n, 'collection-pane': rest.length };
+  let extraCount = 0;
+  for (const card of deck) if (isExtra(card)) extraCount++;
+  return { 'deck-pane': deck.length - extraCount, 'deck-extra-pane': extraCount, 'collection-pane': rest.length };
 }
 // Scroll positions of every deck scroller in `root` (one grid, or both split panes), so a redraw can put them back.
 const deckScrollers = root =>
@@ -319,17 +345,17 @@ const deckScrollers = root =>
 // Keyed by pane, so the Extra Deck pane coming or going doesn't hand one pane's position to another.
 const scrollKeys = list => {
   const seen = {};
-  return list.map(s => {
-    const k = s.closest?.('.deck-split-pane')?.classList?.[1] || 'grid';
-    seen[k] = (seen[k] || 0) + 1;
-    return k + '#' + seen[k];
+  return list.map(scroller => {
+    const pane = scroller.closest?.('.deck-split-pane')?.classList?.[1] || 'grid';
+    seen[pane] = (seen[pane] || 0) + 1;
+    return pane + '#' + seen[pane];
   });
 };
 // [pane key, scrollTop] pairs that restoreDeckScroll puts back after a redraw.
 export const saveDeckScroll = root => {
   const list = deckScrollers(root),
     keys = scrollKeys(list);
-  return list.map((s, k) => [keys[k], s.scrollTop]);
+  return list.map((scroller, index) => [keys[index], scroller.scrollTop]);
 };
 // Puts back the positions saveDeckScroll took, matching each scroller by its pane key.
 export function restoreDeckScroll(root, saved) {
@@ -337,9 +363,9 @@ export function restoreDeckScroll(root, saved) {
   const at = new Map(saved),
     list = deckScrollers(root),
     keys = scrollKeys(list);
-  list.forEach((s, k) => {
-    const top = at.get(keys[k]);
-    if (top !== undefined) s.scrollTop = top;
+  list.forEach((scroller, index) => {
+    const top = at.get(keys[index]);
+    if (top !== undefined) scroller.scrollTop = top;
   });
 }
 // The × also shows when tab, sort or deck status differ from the default; its handler resets those too.
@@ -354,30 +380,34 @@ export function deckSearchButtons(key, filtered) {
 export const LIVE_SEARCH_MS = 300;
 // Opens the search window for `key` over `cards`; onApply() redraws the editor when the filters change.
 export function openSearch(key, cards, onApply) {
-  const s = structuredClone(searches[key] || { effects: [] }),
-    d = document.createElement('dialog');
-  d.className = 'effect-search';
+  const filters = structuredClone(searches[key] || { effects: [] }),
+    dialog = document.createElement('dialog');
+  dialog.className = 'effect-search';
   const options = (values, value) =>
     '<option value="">—</option>' +
-    values.map(v => `<option value="${escape(v)}" ${v === value ? 'selected' : ''}>${escape(v)}</option>`).join('');
-  d.innerHTML = `<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(s.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="kind" title="Card type" aria-label="Card type"><option value="">—</option>${CARD_KINDS.map(([v, label]) => `<option value="${v}" ${v === s.kind ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="race" title="Monster Type" aria-label="Monster Type">${options([...new Set([...MONSTER_RACES, ...cards.filter(c => c.data.type & 1).map(c => c.race)])].filter(Boolean).sort(), s.race)}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options(['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK', 'DIVINE'], s.attribute)}</select><select name="level" title="Level" aria-label="Level"><option value="">—</option>${LEVEL_FILTERS.map(([v, label]) => `<option value="${v}" ${v === s.level ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${s.all ? 'selected' : ''}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(
-    ([f]) => s[f] || (f === 'marked' ? !!markRuns[key]?.() : cards.some(c => isRandomId(c.id)))
+    values
+      .map(
+        option => `<option value="${escape(option)}" ${option === value ? 'selected' : ''}>${escape(option)}</option>`
+      )
+      .join('');
+  dialog.innerHTML = `<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(filters.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="kind" title="Card type" aria-label="Card type"><option value="">—</option>${CARD_KINDS.map(([kind, label]) => `<option value="${kind}" ${kind === filters.kind ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="race" title="Monster Type" aria-label="Monster Type">${options([...new Set([...MONSTER_RACES, ...cards.filter(card => card.data.type & TYPE_MONSTER).map(card => card.race)])].filter(Boolean).sort(), filters.race)}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options(['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK', 'DIVINE'], filters.attribute)}</select><select name="level" title="Level" aria-label="Level"><option value="">—</option>${LEVEL_FILTERS.map(([level, label]) => `<option value="${level}" ${level === filters.level ? 'selected' : ''}>${label}</option>`).join('')}</select><select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${filters.all ? 'selected' : ''}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(
+    ([flag]) => filters[flag] || (flag === 'marked' ? !!markRuns[key]?.() : cards.some(card => isRandomId(card.id)))
   )
     .map(
-      ([f, sym, label]) =>
-        `<button type="button" class="search-flag" data-search-flag="${f}" title="${label}" aria-label="${label}" aria-pressed="${!!s[f]}"><span aria-hidden="true">${sym}</span></button>`
+      ([flag, symbol, label]) =>
+        `<button type="button" class="search-flag" data-search-flag="${flag}" title="${label}" aria-label="${label}" aria-pressed="${!!filters[flag]}"><span aria-hidden="true">${symbol}</span></button>`
     )
     .join(
       ''
-    )}${GENRES.map(g => `<button type="button" data-genre="${g.id}" title="${escape(g.name)}" aria-label="${escape(g.name)}" aria-pressed="${s.effects.includes(g.id)}"><img src="assets/icons/yugipedia/${g.icon}" alt=""></button>`).join('')}</div><footer><output></output><button type="button" data-reset>Reset</button><button value="apply">Apply</button></footer></form>`;
-  const form = d.querySelector('form');
+    )}${GENRES.map(genre => `<button type="button" data-genre="${genre.id}" title="${escape(genre.name)}" aria-label="${escape(genre.name)}" aria-pressed="${filters.effects.includes(genre.id)}"><img src="assets/icons/yugipedia/${genre.icon}" alt=""></button>`).join('')}</div><footer><output></output><button type="button" data-reset>Reset</button><button value="apply">Apply</button></footer></form>`;
+  const form = dialog.querySelector('form');
   // The form's current filters, in the shape stored in `searches`.
   const read = () => ({
     ...Object.fromEntries(new FormData(form)),
     all: form.elements.match.value === 'all',
-    effects: [...s.effects],
-    marked: !!s.marked,
-    random: !!s.random
+    effects: [...filters.effects],
+    marked: !!filters.marked,
+    random: !!filters.random
   });
   // Live search (CITYDRIVER, user 2026-11-24): the cards behind the window follow it as you type or tap, LIVE_SEARCH_MS
   // after the last change so a big collection is not filtered and drawn on every letter. Closing it any way keeps what
@@ -398,35 +428,39 @@ export function openSearch(key, cards, onApply) {
   const count = () => {
     const old = searches[key];
     searches[key] = read();
-    d.querySelector('output').textContent = cards.filter(c => matchesSearch(c, key)).length + ' cards';
+    dialog.querySelector('output').textContent = cards.filter(card => matchesSearch(card, key)).length + ' cards';
     searches[key] = old;
     if (shown) {
       clearTimeout(live);
       live = setTimeout(apply, LIVE_SEARCH_MS);
     }
   };
-  d.addEventListener('click', e => {
+  dialog.addEventListener('click', e => {
     const flag = e.target.closest('[data-search-flag]');
     if (flag) {
-      const f = flag.dataset.searchFlag;
-      s[f] = !s[f];
-      flag.setAttribute('aria-pressed', String(s[f]));
+      const flagName = flag.dataset.searchFlag;
+      filters[flagName] = !filters[flagName];
+      flag.setAttribute('aria-pressed', String(filters[flagName]));
       count();
     }
-    const b = e.target.closest('[data-genre]');
-    if (b) {
-      const id = b.dataset.genre;
-      s.effects = s.effects.includes(id) ? s.effects.filter(x => x !== id) : [...s.effects, id];
-      b.setAttribute('aria-pressed', String(s.effects.includes(id)));
+    const genreButton = e.target.closest('[data-genre]');
+    if (genreButton) {
+      const id = genreButton.dataset.genre;
+      filters.effects = filters.effects.includes(id)
+        ? filters.effects.filter(other => other !== id)
+        : [...filters.effects, id];
+      genreButton.setAttribute('aria-pressed', String(filters.effects.includes(id)));
       count();
     }
     if (e.target.closest('[data-reset]')) {
       form.reset();
-      for (const k of ['q', 'kind', 'race', 'attribute', 'level']) form.elements[k].value = '';
+      for (const name of ['q', 'kind', 'race', 'attribute', 'level']) form.elements[name].value = '';
       form.elements.match.value = 'any';
-      s.effects = [];
-      s.marked = s.random = false;
-      d.querySelectorAll('[data-genre],[data-search-flag]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      filters.effects = [];
+      filters.marked = filters.random = false;
+      dialog
+        .querySelectorAll('[data-genre],[data-search-flag]')
+        .forEach(button => button.setAttribute('aria-pressed', 'false'));
       count();
     }
   });
@@ -435,18 +469,18 @@ export function openSearch(key, cards, onApply) {
   form.elements.q.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      d.close('apply');
+      dialog.close('apply');
     }
   });
   form.addEventListener('input', e => {
     if (!e.isComposing) count();
   });
-  d.addEventListener('close', () => {
+  dialog.addEventListener('close', () => {
     apply();
-    d.remove();
+    dialog.remove();
   });
-  document.body.append(d);
-  d.showModal();
+  document.body.append(dialog);
+  dialog.showModal();
   count();
   shown = JSON.stringify(read());
 }

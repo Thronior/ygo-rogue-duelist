@@ -10,21 +10,40 @@ import { modsActive, uploadAllowed } from './mod-loader.js';
 import { servers } from './servers.js';
 export const REPLAY_ENDPOINT = servers.replays + '/v1/replays';
 // JSON with BigInt support: a BigInt is written as { $bigint: "123" } and read back by `parse`. The core reports some card fields as BigInt.
-export const stringify = value => JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? { $bigint: String(v) } : v));
+export const stringify = value =>
+  JSON.stringify(value, (_, field) => (typeof field === 'bigint' ? { $bigint: String(field) } : field));
 export const parse = text =>
-  JSON.parse(text, (_, v) =>
-    v && typeof v === 'object' && Object.keys(v).length === 1 && '$bigint' in v ? BigInt(v.$bigint) : v
+  JSON.parse(text, (_, field) =>
+    field && typeof field === 'object' && Object.keys(field).length === 1 && '$bigint' in field
+      ? BigInt(field.$bigint)
+      : field
   );
 // Deep copy through stringify/parse (keeps BigInt).
 const clone = value => parse(stringify(value));
+// record.start[DUEL_SCRIPT_ARG]: the duel script (relic and curse Lua plus the SHADOW_RUN_AI line).
+const DUEL_SCRIPT_ARG = 8;
+// IndexedDB version of "ygo-duel-replays" (3 added the "flags" store).
+const DB_VERSION = 3;
+// Duel rows kept on the device; older ones are deleted.
+const KEPT_DUELS = 100;
+// A duel is saved this long (ms) after its last response.
+const SAVE_DELAY_MS = 500;
+// Replays per upload bundle, and the bundle's base64 budget (characters) under the Worker's 280 kB body.
+const MAX_BUNDLE_REPLAYS = 10;
+const BUNDLE_BUDGET_CHARS = 250000;
+// Request timeouts (ms): a whole bundle, and one replay or flag.
+const BATCH_TIMEOUT_MS = 60000;
+const UPLOAD_TIMEOUT_MS = 20000;
+// Longest behaviour description, in characters.
+const MAX_DESCRIPTION_CHARS = 2000;
 // database: the open IndexedDB. saveQueue: stores run one after another. uploadBusy: an upload is already running.
 let database,
   saveQueue = Promise.resolve(),
   uploadBusy = false;
 // SHA-256 of the bytes as hex. A replay's id is the hash of its start data; the Worker returns the hash of the upload as its id.
 export async function hash(bytes) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x =>
-    x.toString(16).padStart(2, '0')
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte =>
+    byte.toString(16).padStart(2, '0')
   ).join('');
 }
 // Upload ceiling, kept in step with MAX_REPLAY_BYTES in multiplayer/replays/worker.mjs. It was 20 kB, but a late-loop run's
@@ -44,9 +63,9 @@ export function compactPassives(text) {
       if (Array.isArray(info.statRelics))
         info.statRelics = info.statRelics.map(side =>
           Array.isArray(side)
-            ? side.map(r => {
-                if (!r || typeof r !== 'object') return r;
-                const { art, tag, ...used } = r;
+            ? side.map(relic => {
+                if (!relic || typeof relic !== 'object') return relic;
+                const { art, tag, ...used } = relic;
                 return used;
               })
             : side
@@ -59,9 +78,9 @@ export function compactPassives(text) {
 }
 // Slims record.start[8] (the duel script) before storing or uploading.
 export function compactRecord(record) {
-  if (!Array.isArray(record?.start) || typeof record.start[8] !== 'string') return record;
+  if (!Array.isArray(record?.start) || typeof record.start[DUEL_SCRIPT_ARG] !== 'string') return record;
   const start = [...record.start];
-  start[8] = compactPassives(start[8]);
+  start[DUEL_SCRIPT_ARG] = compactPassives(start[DUEL_SCRIPT_ARG]);
   return { ...record, start };
 }
 // Record -> gzip bytes (what is stored and uploaded).
@@ -73,14 +92,15 @@ export async function packReplay(record) {
   );
 }
 // Bundles of up to 10 that stay under the Worker's 280 kB bundle body (base64 adds a third), so a large replay travels alone.
-// Splits replay rows into upload bundles. A replay's cost is its base64 size (4 characters per 3 bytes).
-export function replayBundles(rows, budget = 250000) {
+// Splits replay rows into upload bundles. A replay's cost is its base64 size (4 characters per 3 bytes) plus 3 for its
+// quotes and comma in the JSON body.
+export function replayBundles(rows, budget = BUNDLE_BUDGET_CHARS) {
   const bundles = [];
   let group = [],
     size = 0;
   for (const row of rows) {
     const cost = Math.ceil(row.bytes.byteLength / 3) * 4 + 3;
-    if (group.length && (group.length >= 10 || size + cost > budget)) {
+    if (group.length && (group.length >= MAX_BUNDLE_REPLAYS || size + cost > budget)) {
       bundles.push(group);
       group = [];
       size = 0;
@@ -98,27 +118,27 @@ export async function unpackReplay(bytes) {
 // Opens the database (version 3). "duels" has an index on "at" (time); "flags" holds behaviour reports waiting to be sent.
 function db() {
   return (database ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open('ygo-duel-replays', 3);
-    r.onupgradeneeded = () => {
+    const request = indexedDB.open('ygo-duel-replays', DB_VERSION);
+    request.onupgradeneeded = () => {
       for (const name of ['duels', 'flags'])
-        if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name, { keyPath: 'id' });
-      const duels = r.transaction.objectStore('duels');
+        if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: 'id' });
+      const duels = request.transaction.objectStore('duels');
       if (!duels.indexNames.contains('at')) duels.createIndex('at', 'at');
     };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => {
       database = null;
-      reject(r.error);
+      reject(request.error);
     };
   }));
 }
 // Every stored duel row, newest first.
 export async function replayRows() {
-  const d = await db();
+  const replayDb = await db();
   return new Promise((resolve, reject) => {
-    const r = d.transaction('duels').objectStore('duels').getAll();
-    r.onsuccess = () => resolve(r.result.sort((a, b) => b.at - a.at));
-    r.onerror = () => reject(r.error);
+    const request = replayDb.transaction('duels').objectStore('duels').getAll();
+    request.onsuccess = () => resolve(request.result.sort((a, b) => b.at - a.at));
+    request.onerror = () => reject(request.error);
   });
 }
 // meta links a duel to its run for Run History playback; it stays on this device and is never uploaded.
@@ -132,15 +152,15 @@ export function storeReplay(record) {
   const task = saveQueue.then(async () => {
     const bytes = await packReplay(body),
       id = await hash(new TextEncoder().encode(stringify(copy.start))),
-      d = await db();
+      replayDb = await db();
     await new Promise((resolve, reject) => {
-      const tx = d.transaction('duels', 'readwrite'),
-        s = tx.objectStore('duels'),
-        q = s.get(id);
-      q.onsuccess = () => {
-        const old = q.result;
+      const tx = replayDb.transaction('duels', 'readwrite'),
+        store = tx.objectStore('duels'),
+        request = store.get(id);
+      request.onsuccess = () => {
+        const old = request.result;
         if (old?.steps > copy.responses.length) return;
-        s.put({
+        store.put({
           id,
           at: old?.at || copy.at,
           bytes,
@@ -151,11 +171,11 @@ export function storeReplay(record) {
           ended: copy.ended
         });
         let count = 0;
-        const all = s.index('at').openKeyCursor(null, 'prev');
+        const all = store.index('at').openKeyCursor(null, 'prev');
         all.onsuccess = () => {
           const cursor = all.result;
           if (!cursor) return;
-          if (++count > 100) s.delete(cursor.primaryKey);
+          if (++count > KEPT_DUELS) store.delete(cursor.primaryKey);
           cursor.continue();
         };
       };
@@ -163,22 +183,22 @@ export function storeReplay(record) {
       tx.onerror = () => reject(tx.error);
     });
   });
-  saveQueue = task.catch(e => console.warn('Replay storage:', e.message));
+  saveQueue = task.catch(error => console.warn('Replay storage:', error.message));
   return task;
 }
 // The kept duels (newest 100) that belong to a run, for Run History.
 export async function runReplayIndex() {
   if (!globalThis.indexedDB) return [];
   await saveQueue;
-  return (await replayRows()).filter(r => r.meta).map(r => ({ id: r.id, meta: r.meta, ended: r.ended }));
+  return (await replayRows()).filter(row => row.meta).map(row => ({ id: row.id, meta: row.meta, ended: row.ended }));
 }
 // The record of one stored duel, or null.
 export async function loadReplay(id) {
-  const d = await db(),
+  const replayDb = await db(),
     row = await new Promise((resolve, reject) => {
-      const q = d.transaction('duels').objectStore('duels').get(id);
-      q.onsuccess = () => resolve(q.result);
-      q.onerror = () => reject(q.error);
+      const request = replayDb.transaction('duels').objectStore('duels').get(id);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
     });
   return row ? unpackReplay(row.bytes) : null;
 }
@@ -207,13 +227,13 @@ export function recordResponse(engine, response) {
   clearTimeout(engine.replaySaveTimer);
   engine.replaySaveTimer = setTimeout(() => {
     void saveRecording(engine);
-  }, 500);
+  }, SAVE_DELAY_MS);
 }
 // Saves now (e.g. when leaving the duel). Records with noStore are not kept.
 export function saveRecording(engine) {
   clearTimeout(engine.replaySaveTimer);
   if (!engine.replayRecord || engine.replayRecord.noStore) return Promise.resolve();
-  return storeReplay(engine.replayRecord).catch(e => console.warn('Replay storage:', e.message));
+  return storeReplay(engine.replayRecord).catch(error => console.warn('Replay storage:', error.message));
 }
 // Bounded bundles reduce network round trips; each replay receives its own acknowledgement.
 // Uploads rows in one request. Returns one { ok, id?, status?, error? } per row, checked against the row's own hash.
@@ -223,7 +243,7 @@ export async function sendReplayBatch(rows, request = fetch) {
   // Bytes as base64.
   const encode = bytes => {
     let text = '';
-    for (const n of new Uint8Array(bytes)) text += String.fromCharCode(n);
+    for (const byte of new Uint8Array(bytes)) text += String.fromCharCode(byte);
     return btoa(text);
   };
   // text/plain makes uploads simple CORS requests (no OPTIONS preflight); the Worker reads the raw body either way.
@@ -231,19 +251,22 @@ export async function sendReplayBatch(rows, request = fetch) {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     body: JSON.stringify({ replays: rows.map(row => encode(row.bytes)) }),
-    signal: AbortSignal.timeout(60000)
+    signal: AbortSignal.timeout(BATCH_TIMEOUT_MS)
   });
   let results;
   if (response.status === 404 || response.status === 405) {
     results = [];
     for (const row of rows) {
-      const r = await request(REPLAY_ENDPOINT, {
+      const reply = await request(REPLAY_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
         body: row.bytes,
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
       });
-      results.push({ status: r.status, ...(await r.json().catch(() => ({ error: 'Unreadable server response.' }))) });
+      results.push({
+        status: reply.status,
+        ...(await reply.json().catch(() => ({ error: 'Unreadable server response.' })))
+      });
     }
   } else {
     const result = await response.json().catch(() => null);
@@ -262,14 +285,15 @@ export async function sendReplayBatch(rows, request = fetch) {
 }
 // Flags rows as uploaded, unless the stored duel has moved on since.
 async function markUploaded(rows) {
-  const d = await db();
+  const replayDb = await db();
   await new Promise((resolve, reject) => {
-    const tx = d.transaction('duels', 'readwrite'),
-      s = tx.objectStore('duels');
+    const tx = replayDb.transaction('duels', 'readwrite'),
+      store = tx.objectStore('duels');
     for (const row of rows) {
-      const q = s.get(row.id);
-      q.onsuccess = () => {
-        if (q.result?.steps === row.steps && q.result?.ended === row.ended) s.put({ ...q.result, uploaded: true });
+      const request = store.get(row.id);
+      request.onsuccess = () => {
+        if (request.result?.steps === row.steps && request.result?.ended === row.ended)
+          store.put({ ...request.result, uploaded: true });
       };
     }
     tx.oncomplete = resolve;
@@ -289,17 +313,17 @@ export async function uploadReplays(progress = () => {}) {
     }
     await saveQueue;
     const all = await replayRows(),
-      rows = all.filter(r => !r.uploaded && !r.modded);
+      rows = all.filter(row => !row.uploaded && !row.modded);
     if (!rows.length) {
       progress(all.length ? 'All saved replays are already uploaded.' : 'No recorded duels yet. Play a duel first.');
       return { uploaded: 0 };
     }
     let sent = 0;
     const errors = [];
-    const oversized = rows.filter(r => r.bytes.byteLength >= MAX_REPLAY_BYTES);
+    const oversized = rows.filter(row => row.bytes.byteLength >= MAX_REPLAY_BYTES);
     if (oversized.length) errors.push('A replay exceeds the 100 kB upload limit.');
     let done = oversized.length;
-    for (const valid of replayBundles(rows.filter(r => r.bytes.byteLength < MAX_REPLAY_BYTES))) {
+    for (const valid of replayBundles(rows.filter(row => row.bytes.byteLength < MAX_REPLAY_BYTES))) {
       done += valid.length;
       progress(`Uploading ${done} / ${rows.length}...`);
       if (valid.length) {
@@ -314,7 +338,7 @@ export async function uploadReplays(progress = () => {}) {
         await markUploaded(accepted);
         sent += accepted.length;
         for (const result of results) if (!result.ok) errors.push(result.error);
-        if (results.some(r => quotaExhausted(r.status, r.error))) break;
+        if (results.some(result => quotaExhausted(result.status, result.error))) break;
       }
     }
     const pending = rows.length - sent;
@@ -339,9 +363,9 @@ export function captureBehaviour(record, context = {}) {
 // Flags have their own durable outbox; duel journal retention never evicts them.
 // Runs `action(store)` on the flags store in one transaction.
 async function flagTransaction(action) {
-  const d = await db();
+  const replayDb = await db();
   return new Promise((resolve, reject) => {
-    const tx = d.transaction('flags', 'readwrite');
+    const tx = replayDb.transaction('flags', 'readwrite');
     action(tx.objectStore('flags'));
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
@@ -350,11 +374,11 @@ async function flagTransaction(action) {
 }
 // Flags saved on the device and not yet sent, oldest first.
 export async function pendingBehaviourFlags() {
-  const d = await db();
+  const replayDb = await db();
   return new Promise((resolve, reject) => {
-    const q = d.transaction('flags').objectStore('flags').getAll();
-    q.onsuccess = () => resolve(q.result.sort((a, b) => a.at - b.at));
-    q.onerror = () => reject(q.error);
+    const request = replayDb.transaction('flags').objectStore('flags').getAll();
+    request.onsuccess = () => resolve(request.result.sort((a, b) => a.at - b.at));
+    request.onerror = () => reject(request.error);
   });
 }
 // Sends one batch at a time.
@@ -373,7 +397,7 @@ export function sendUnsentFlags() {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain' },
           body: row.bytes,
-          signal: AbortSignal.timeout(20000)
+          signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
         });
         if (!response.ok) {
           const detail = await response.json().catch(() => null);
@@ -401,7 +425,7 @@ export function sendUnsentFlags() {
 export async function uploadBehaviour(capture, description) {
   if (!uploadAllowed('flags')) throw Error('Behaviour reports are off while mods are on.');
   const text = String(description || '').trim();
-  if (!text || text.length > 2000) throw Error('Describe the behaviour in 1-2,000 characters.');
+  if (!text || text.length > MAX_DESCRIPTION_CHARS) throw Error('Describe the behaviour in 1-2,000 characters.');
   const record = clone(capture.record);
   record.behaviourReport = {
     ...capture.context,

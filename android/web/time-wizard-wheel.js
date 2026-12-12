@@ -20,25 +20,36 @@ export const WHEEL_SEGMENTS = [
   [270, 315, false]
 ].map(([from, to, heads]) => ({ from, to, heads }));
 const EDGE = 7; // keep clear of the black dividers so the arrow never stops on a line
+const MIN_TURNS = 4; // full turns the arrow makes before it stops (4 or 5)
+const SPIN_MS = 2600; // shortest spin
+const SPIN_JITTER_MS = 700; // up to this much longer, so no two spins stop alike
+const RESULT_HOLD_MS = 1200; // how long the result stays on screen
 
 // A spot inside the result's slices, spread evenly over their combined arc. Returns 0-360.
 export function landingAngle(heads, random = Math.random) {
-  const spans = WHEEL_SEGMENTS.filter(s => s.heads === !!heads).map(s => [s.from + EDGE, s.to - EDGE]);
-  let at = random() * spans.reduce((sum, [a, b]) => sum + b - a, 0);
-  for (const [a, b] of spans) {
-    if (at <= b - a) return (((a + at) % 360) + 360) % 360;
-    at -= b - a;
+  const spans = WHEEL_SEGMENTS.filter(segment => segment.heads === !!heads).map(segment => [
+    segment.from + EDGE,
+    segment.to - EDGE
+  ]);
+  let at = random() * spans.reduce((sum, [from, to]) => sum + to - from, 0);
+  for (const [from, to] of spans) {
+    if (at <= to - from) return (((from + at) % 360) + 360) % 360;
+    at -= to - from;
   }
   return ((spans[0][0] % 360) + 360) % 360;
 }
 // The wheel segment under an angle in degrees (any angle, wrapped to 0-360).
 export const segmentAt = angle => {
-  const a = ((angle % 360) + 360) % 360;
-  return WHEEL_SEGMENTS.find(s => (a >= s.from && a < s.to) || (a - 360 >= s.from && a - 360 < s.to));
+  const wrapped = ((angle % 360) + 360) % 360;
+  return WHEEL_SEGMENTS.find(
+    segment =>
+      (wrapped >= segment.from && wrapped < segment.to) || (wrapped - 360 >= segment.from && wrapped - 360 < segment.to)
+  );
 };
 
 // Heads/Tails are option strings 60/61; anything else is not a coin call.
-export const isCoinCall = labels => labels.length === 2 && labels.every(l => /^(heads|tails)$/i.test(String(l).trim()));
+export const isCoinCall = labels =>
+  labels.length === 2 && labels.every(label => /^(heads|tails)$/i.test(String(label).trim()));
 
 // Adds the wheel's CSS to the page once (<style id="time-wizard-wheel-styles">).
 function ensureStyles() {
@@ -73,9 +84,9 @@ const arrowSvg = `<svg viewBox="-14 -100 28 110" aria-hidden="true"><path d="M-4
 // The legend under the wheel: each result's icon and label.
 const legendMarkup = () =>
   `<div class="tw-legend">${[true, false]
-    .map(h => {
-      const f = coinFace(h);
-      return `<span data-heads="${h}"><img class="tw-icon" src="${f.icon}" alt="${f.name}">${f.label}</span>`;
+    .map(heads => {
+      const face = coinFace(heads);
+      return `<span data-heads="${heads}"><img class="tw-icon" src="${face.icon}" alt="${face.name}">${face.label}</span>`;
     })
     .join('')}</div>`;
 // The wheel with its arrow at `angle` degrees (CSS variable --angle) and the legend.
@@ -86,15 +97,15 @@ export function wheelMarkup(angle = 40) {
 // The call prompt's Heads/Tails buttons: the result's icon over its name.
 export function coinCallLabel(label) {
   ensureStyles();
-  const f = coinFace(/^heads$/i.test(String(label).trim()));
-  return `<img class="tw-call-icon" src="${f.icon}" alt=""><span>${f.label}</span>`;
+  const face = coinFace(/^heads$/i.test(String(label).trim()));
+  return `<img class="tw-call-icon" src="${face.icon}" alt=""><span>${face.label}</span>`;
 }
 
 // Same contract as play3DToss: spins, lands on results[0], shows it, then removes itself.
 export async function playWheelSpin(
   field,
   results,
-  { wait = ms => new Promise(r => setTimeout(r, ms)), active = () => true, sound = () => {} } = {}
+  { wait = ms => new Promise(resolve => setTimeout(resolve, ms)), active = () => true, sound = () => {} } = {}
 ) {
   const heads = !!results?.[0],
     start = Math.random() * 360,
@@ -108,8 +119,8 @@ export async function playWheelSpin(
   const arrow = overlay.querySelector('.tw-arrow'),
     reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
   // Cosmetic only: 4-5 full turns and a slightly different stopping time each spin.
-  const end = start + 360 * (4 + Math.floor(Math.random() * 2)) + ((((target - start) % 360) + 360) % 360),
-    spinMs = 2600 + Math.floor(Math.random() * 700);
+  const end = start + 360 * (MIN_TURNS + Math.floor(Math.random() * 2)) + ((((target - start) % 360) + 360) % 360),
+    spinMs = SPIN_MS + Math.floor(Math.random() * SPIN_JITTER_MS);
   let spin = null;
   try {
     sound('diceroll', 0.45);
@@ -127,7 +138,7 @@ export async function playWheelSpin(
     toss.classList.add('landed');
     toss.querySelector(`[data-heads="${heads}"]`).classList.add('won');
     overlay.setAttribute('aria-label', heads ? 'Heads' : 'Tails');
-    await wait(1200);
+    await wait(RESULT_HOLD_MS);
   } finally {
     spin?.cancel();
     overlay.remove();

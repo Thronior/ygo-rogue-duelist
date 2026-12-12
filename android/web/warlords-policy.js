@@ -7,27 +7,32 @@ const CARD = {
   race: { name: 'Rivalry of Warlords', values: OcgRace, field: 'race' },
   attribute: { name: 'Gozen Match', values: OcgAttribute, field: 'attribute' }
 };
+const FACE_UP = 5; // position bit 1 (face-up attack) or 4 (face-up defense)
+const POSITION_ATTACK = 1; // position bit for face-up Attack Position
+const WORTH_BONUS = 400; // flat bonus so weak monsters still count
 // Which Type (kind "race") or Attribute (kind "attribute") the CPU should keep when Rivalry of Warlords / Gozen Match is
 // face-up. `available` is the bit mask of choices the engine offers. Returns a bigint bit, or null to let the normal
 // CPU choice happen (card not active, or fewer than two choices). Used by duel.js.
-export function warlordsKeep(e, p, L, available, kind) {
+export function warlordsKeep(duel, player, locations, available, kind) {
   const spec = CARD[kind];
   if (!spec) return null;
-  // face-up = position bit 1 (face-up attack) or 4 (face-up defense)
-  const face = c => c && c.position & 5;
-  const active = [0, 1].some(side => e.query(side, L.SZONE).some(c => face(c) && e.name(c.code) === spec.name));
+  const face = card => card && card.position & FACE_UP;
+  const active = [0, 1].some(side =>
+    duel.query(side, locations.SZONE).some(card => face(card) && duel.name(card.code) === spec.name)
+  );
   if (!active) return null;
   const mask = BigInt(available),
-    bits = [...new Set(Object.values(spec.values).filter(v => typeof v === 'bigint' && v && v & mask))];
+    bits = [...new Set(Object.values(spec.values).filter(value => typeof value === 'bigint' && value && value & mask))];
   if (bits.length < 2) return null;
-  const own = e.query(p, L.MZONE).filter(face);
-  const of = c => {
-    const v = c[spec.field] ?? e.data[c.code]?.[spec.field];
-    return v == null ? 0n : BigInt(v);
+  const own = duel.query(player, locations.MZONE).filter(face);
+  const of = card => {
+    const value = card[spec.field] ?? duel.data[card.code]?.[spec.field];
+    return value == null ? 0n : BigInt(value);
   };
-  // a monster is worth its ATK or DEF (DEF only when not in Attack Position) plus a flat 400 so weak monsters still count
-  const worth = c => Math.max(0, c.attack ?? 0, c.position & 1 ? 0 : (c.defense ?? 0)) + 400;
-  const score = b => own.filter(c => of(c) === b).reduce((n, c) => n + worth(c), 0);
-  const best = b => Math.max(0, ...own.filter(c => of(c) === b).map(c => c.attack ?? 0));
+  // a monster is worth its ATK or DEF (DEF only when not in Attack Position) plus a flat bonus
+  const worth = card =>
+    Math.max(0, card.attack ?? 0, card.position & POSITION_ATTACK ? 0 : (card.defense ?? 0)) + WORTH_BONUS;
+  const score = bit => own.filter(card => of(card) === bit).reduce((total, card) => total + worth(card), 0);
+  const best = bit => Math.max(0, ...own.filter(card => of(card) === bit).map(card => card.attack ?? 0));
   return bits.sort((a, b) => score(b) - score(a) || best(b) - best(a))[0];
 }

@@ -4,6 +4,18 @@
 // The duel is staged with Debug.AddCard, so no deck is shuffled and it always plays the same.
 import { M, R, I, B, L } from './engine.js';
 
+// The core's PHASE_* bits the guide lights up or groups: the Battle Phase (PHASE_BATTLE_START, its first step), Main
+// Phase 2 and the End Phase. The Battle Phase's steps are the bits from 8 up to 128.
+const PHASE_BATTLE = 8;
+const PHASE_MAIN2 = 256;
+const PHASE_END = 512;
+// Position bits: POS_FACEUP_ATTACK, POS_FACEDOWN_DEFENSE, POS_FACEUP_DEFENSE.
+const POS_FACEUP_ATTACK = 1;
+const POS_FACEDOWN_DEFENSE = 8;
+const POS_FACEUP_DEFENSE = 4;
+// After this turn the opponent plays off script.
+const LAST_SCRIPTED_TURN = 6;
+
 // Card ids used by the tutorial: celtic = Celtic Guardian, wizard = Time Wizard, skull = Summoned Skull, cylinder = Magic Cylinder,
 // fissure = Fissure, jinn = La Jinn the Mystical Genie of the Lamp, elf = Mystical Elf, ox = Battle Ox,
 // soldier = Giant Soldier of Stone, bewd = Blue-Eyes White Dragon, reborn = Monster Reborn.
@@ -20,7 +32,6 @@ export const CARD = {
   bewd: 89631139,
   reborn: 83764718
 };
-// Yugi Muto learns from Solomon Muto.
 // Character ids: Yugi Muto (13) is taught by Solomon Muto (23). Fixed seed 271828 keeps the duel identical every time.
 export const LESSON_PLAYER = 13,
   LESSON_OPPONENT = 23,
@@ -40,17 +51,17 @@ export const LESSON_POOL = [...PLAYER_HAND, ...PLAYER_DECK];
 // The Lua script that stages both hands and decks (Debug.AddCard; the last card added to a Deck is its top card).
 export function lessonScript() {
   // One Debug.AddCard line: the card face-down in `loc`, owned and controlled by `seat`.
-  const add = (code, seat, loc) => `Debug.AddCard(${code},${seat},${seat},${loc},0,POS_FACEDOWN)\n`;
-  let t = `Debug.ReloadFieldBegin(DUEL_MODE_MR1,1)\nDebug.SetPlayerInfo(0,${LESSON_LP},0,1)\nDebug.SetPlayerInfo(1,${LESSON_LP},0,1)\n`;
+  const add = (code, seat, location) => `Debug.AddCard(${code},${seat},${seat},${location},0,POS_FACEDOWN)\n`;
+  let script = `Debug.ReloadFieldBegin(DUEL_MODE_MR1,1)\nDebug.SetPlayerInfo(0,${LESSON_LP},0,1)\nDebug.SetPlayerInfo(1,${LESSON_LP},0,1)\n`;
   for (const [seat, hand, deck] of [
     [0, PLAYER_HAND, PLAYER_DECK],
     [1, CPU_HAND, CPU_DECK]
   ]) {
-    for (const code of hand) t += add(code, seat, 'LOCATION_HAND');
+    for (const code of hand) script += add(code, seat, 'LOCATION_HAND');
     // The last card added is the top of the Deck.
-    for (const code of [...deck].reverse()) t += add(code, seat, 'LOCATION_DECK');
+    for (const code of [...deck].reverse()) script += add(code, seat, 'LOCATION_DECK');
   }
-  return t + 'Debug.ReloadFieldEnd()\n';
+  return script + 'Debug.ReloadFieldEnd()\n';
 }
 // Starts the staged duel on an initialised MobileDuel and returns its first snapshot. Nothing is recorded.
 export function startLessonDuel(engine) {
@@ -173,23 +184,23 @@ export const FINISH = {
 };
 
 // Condition helpers for BEATS: a prompt of this kind on this turn.
-const idle = turn => (m, e) => m.type === M.SELECT_IDLECMD && e.turn === turn;
-const battle = turn => (m, e) => m.type === M.SELECT_BATTLECMD && e.turn === turn;
+const idle = turn => (prompt, engine) => prompt.type === M.SELECT_IDLECMD && engine.turn === turn;
+const battle = turn => (prompt, engine) => prompt.type === M.SELECT_BATTLECMD && engine.turn === turn;
 // Index of the card with this code in a prompt's list, or null.
 const pick = (list, code) => {
-  const index = (list || []).findIndex(c => c.code === code);
+  const index = (list || []).findIndex(card => card.code === code);
   return index < 0 ? null : index;
 };
 // The response that does `action` (summon, set ...) with the card `code` from the prompt list `list`, or null if absent.
-const idleCard = (action, list, code) => m => {
-  const index = pick(m[list], code);
+const idleCard = (action, list, code) => prompt => {
+  const index = pick(prompt[list], code);
   return index === null ? null : { type: R.SELECT_IDLECMD, action, index };
 };
 // An idle response with no card: go to the Battle Phase or end the turn (I.TO_BP / I.TO_EP).
-const idlePhase = action => m => ({ type: R.SELECT_IDLECMD, action, index: null });
+const idlePhase = action => prompt => ({ type: R.SELECT_IDLECMD, action, index: null });
 // The Battle Phase response that attacks with the monster `code`, or null when it cannot attack.
-const attackWith = code => m => {
-  const index = pick(m.attacks, code);
+const attackWith = code => prompt => {
+  const index = pick(prompt.attacks, code);
   return index === null ? null : { type: R.SELECT_BATTLECMD, action: B.SELECT_BATTLE, index };
 };
 // `show` tells the coach what to light up: a hand card, a field card (zone), a phase button or an on-screen prompt.
@@ -219,14 +230,15 @@ export const BEATS = [
     id: 'end-1',
     on: idle(1),
     want: idlePhase(I.TO_EP),
-    show: { phase: 512 },
+    show: { phase: PHASE_END },
     say: 'Tap EP to end your turn.',
     why: 'The player who goes first cannot attack on the first turn.'
   },
   {
     id: 'cylinder',
-    on: (m, e) => m.type === M.SELECT_CHAIN && e.turn === 2 && pick(m.selects, CARD.cylinder) !== null,
-    want: m => ({ type: R.SELECT_CHAIN, index: pick(m.selects, CARD.cylinder) }),
+    on: (prompt, engine) =>
+      prompt.type === M.SELECT_CHAIN && engine.turn === 2 && pick(prompt.selects, CARD.cylinder) !== null,
+    want: prompt => ({ type: R.SELECT_CHAIN, index: pick(prompt.selects, CARD.cylinder) }),
     show: { zone: CARD.cylinder, prompt: 'confirm' },
     say: 'Your opponent attacks! Tap your Set Magic Cylinder, then confirm with ✓.',
     why: 'La Jinn has 1800 ATK and Celtic Guardian only 1400, so you would lose the battle. Magic Cylinder stops the attack and deals 1800 damage to your opponent.'
@@ -251,7 +263,7 @@ export const BEATS = [
     id: 'battle-3',
     on: idle(3),
     want: idlePhase(I.TO_BP),
-    show: { phase: 8 },
+    show: { phase: PHASE_BATTLE },
     say: 'Tap BP to enter the Battle Phase.',
     why: 'Your opponent has no monsters. Time to attack!'
   },
@@ -274,8 +286,8 @@ export const BEATS = [
   {
     id: 'main-2',
     on: battle(3),
-    want: m => ({ type: R.SELECT_BATTLECMD, action: B.TO_M2, index: null }),
-    show: { phase: 256 },
+    want: prompt => ({ type: R.SELECT_BATTLECMD, action: B.TO_M2, index: null }),
+    show: { phase: PHASE_MAIN2 },
     say: 'Tap MP2 to go to Main Phase 2.',
     why: 'After attacking, you can still play cards from your hand.'
   },
@@ -283,7 +295,7 @@ export const BEATS = [
     id: 'end-3',
     on: idle(3),
     want: idlePhase(I.TO_EP),
-    show: { phase: 512 },
+    show: { phase: PHASE_END },
     say: 'Tap EP to end your turn.',
     why: 'You have nothing left to play this turn.'
   },
@@ -305,9 +317,11 @@ export const BEATS = [
   },
   {
     id: 'call',
-    on: m => m.type === M.SELECT_OPTION,
-    want: (m, e) => {
-      const index = m.options.findIndex(v => String(e.description(v)).trim().toLowerCase() === WINNING_CALL);
+    on: prompt => prompt.type === M.SELECT_OPTION,
+    want: (prompt, engine) => {
+      const index = prompt.options.findIndex(
+        option => String(engine.description(option)).trim().toLowerCase() === WINNING_CALL
+      );
       return { type: R.SELECT_OPTION, index: index < 0 ? 0 : index };
     },
     show: { prompt: 'call' },
@@ -319,7 +333,7 @@ export const BEATS = [
     id: 'battle-5',
     on: idle(5),
     want: idlePhase(I.TO_BP),
-    show: { phase: 8 },
+    show: { phase: PHASE_BATTLE },
     say: 'Tap BP to enter the Battle Phase.',
     why: 'The way is clear again.'
   },
@@ -342,8 +356,8 @@ export const BEATS = [
   {
     id: 'end-5',
     on: battle(5),
-    want: m => ({ type: R.SELECT_BATTLECMD, action: B.TO_EP, index: null }),
-    show: { phase: 512 },
+    want: prompt => ({ type: R.SELECT_BATTLECMD, action: B.TO_EP, index: null }),
+    show: { phase: PHASE_END },
     say: 'Tap EP to end your turn.',
     why: 'You have nothing left to play this turn.'
   },
@@ -357,8 +371,8 @@ export const BEATS = [
   },
   {
     id: 'tribute',
-    on: m => m.type === M.SELECT_TRIBUTE,
-    want: m => ({ type: R.SELECT_TRIBUTE, indicies: [pick(m.selects, CARD.wizard) ?? 0] }),
+    on: prompt => prompt.type === M.SELECT_TRIBUTE,
+    want: prompt => ({ type: R.SELECT_TRIBUTE, indicies: [pick(prompt.selects, CARD.wizard) ?? 0] }),
     show: { zone: CARD.wizard, prompt: 'confirm' },
     say: 'Choose Time Wizard as the Tribute, then confirm.',
     why: 'The Tribute goes to the Graveyard and Summoned Skull takes the field.'
@@ -367,7 +381,7 @@ export const BEATS = [
     id: 'battle-7',
     on: idle(7),
     want: idlePhase(I.TO_BP),
-    show: { phase: 8 },
+    show: { phase: PHASE_BATTLE },
     say: 'Tap BP to enter the Battle Phase.',
     why: 'Time to attack!'
   },
@@ -411,42 +425,50 @@ export class Lesson {
   }
   // The guided step for the player's current prompt, or null (an automatic prompt, or free play).
   beat(engine) {
-    const m = engine?.pending,
-      b = BEATS[this.at];
-    if (this.free || !m || m.player !== 0 || !b || !b.on(m, engine)) return null;
-    return b.want(m, engine) ? b : null;
+    const prompt = engine?.pending,
+      beat = BEATS[this.at];
+    if (this.free || !prompt || prompt.player !== 0 || !beat || !beat.on(prompt, engine)) return null;
+    return beat.want(prompt, engine) ? beat : null;
   }
   // What the player's prompt needs: {beat,response} for a guided step, {auto,response} for a prompt the tutorial
   // answers itself (zones, chain windows with nothing to teach), or {free:true} once the script no longer applies.
   next(engine) {
-    const m = engine?.pending;
-    if (!m || m.player !== 0) return null;
-    const b = this.beat(engine);
-    if (b) return { beat: b, response: b.want(m, engine) };
-    if (COMMANDS().includes(m.type)) {
+    const prompt = engine?.pending;
+    if (!prompt || prompt.player !== 0) return null;
+    const beat = this.beat(engine);
+    if (beat) return { beat: beat, response: beat.want(prompt, engine) };
+    if (COMMANDS().includes(prompt.type)) {
       this.free = true;
       return { free: true };
     }
     if (this.free) return { free: true };
-    if (m.type === M.SELECT_CHAIN)
-      return { auto: true, response: { type: R.SELECT_CHAIN, index: m.forced ? 0 : null } };
-    if (m.type === M.SELECT_POSITION)
+    if (prompt.type === M.SELECT_CHAIN)
+      return { auto: true, response: { type: R.SELECT_CHAIN, index: prompt.forced ? 0 : null } };
+    if (prompt.type === M.SELECT_POSITION)
       return {
         auto: true,
-        response: { type: R.SELECT_POSITION, position: m.positions & 1 ? 1 : m.positions & 8 ? 8 : 4 }
+        response: {
+          type: R.SELECT_POSITION,
+          position:
+            prompt.positions & POS_FACEUP_ATTACK
+              ? POS_FACEUP_ATTACK
+              : prompt.positions & POS_FACEDOWN_DEFENSE
+                ? POS_FACEDOWN_DEFENSE
+                : POS_FACEUP_DEFENSE
+        }
       };
-    if ([M.SELECT_EFFECTYN, M.SELECT_YESNO].includes(m.type))
+    if ([M.SELECT_EFFECTYN, M.SELECT_YESNO].includes(prompt.type))
       return {
         auto: true,
-        response: { type: m.type === M.SELECT_EFFECTYN ? R.SELECT_EFFECTYN : R.SELECT_YESNO, yes: true }
+        response: { type: prompt.type === M.SELECT_EFFECTYN ? R.SELECT_EFFECTYN : R.SELECT_YESNO, yes: true }
       };
-    return { auto: true, response: engine.auto(m) };
+    return { auto: true, response: engine.auto(prompt) };
   }
   // May the player's response go to the duel? Guided steps accept only the taught move; everything else passes.
   check(engine, response) {
-    const m = engine?.pending;
+    const prompt = engine?.pending;
     this.matched = null;
-    if (!m || m.player !== 0) return true;
+    if (!prompt || prompt.player !== 0) return true;
     const step = this.next(engine);
     if (!step?.beat) return true;
     if (!same(step.response, response)) return false;
@@ -455,52 +477,53 @@ export class Lesson {
   }
   // Call once the accepted response has resolved. Returns the guided step that was just completed, if any.
   done() {
-    const b = this.matched;
-    if (b) {
+    const completed = this.matched;
+    if (completed) {
       this.at++;
       this.matched = null;
     }
-    return b;
+    return completed;
   }
   // The scripted opponent. Turn 2: La Jinn attacks, then the hand limit discards Blue-Eyes White Dragon. Turn 4: Monster
   // Reborn brings it back and it attacks Battle Ox. Turn 6: a Set Mystical Elf. Off script it plays normally.
   cpu(engine) {
-    const m = engine.pending,
+    const prompt = engine.pending,
       own = engine.query(1, L.MZONE).filter(Boolean),
       turn = engine.turn;
-    if (this.free || turn > 6) return engine.auto(m);
+    if (this.free || turn > LAST_SCRIPTED_TURN) return engine.auto(prompt);
     const attacker = turn === 2 ? CARD.jinn : turn === 4 ? CARD.bewd : 0,
-      ready = own.some(c => c.code === attacker && !c.attack_count);
-    if (m.type === M.SELECT_IDLECMD) {
-      const summon = turn === 2 && !own.length ? pick(m.summons, CARD.jinn) : null;
+      ready = own.some(card => card.code === attacker && !card.attack_count);
+    if (prompt.type === M.SELECT_IDLECMD) {
+      const summon = turn === 2 && !own.length ? pick(prompt.summons, CARD.jinn) : null;
       if (summon !== null) return { type: R.SELECT_IDLECMD, action: I.SELECT_SUMMON, index: summon };
-      const reborn = turn === 4 && !own.length ? pick(m.activates, CARD.reborn) : null;
+      const reborn = turn === 4 && !own.length ? pick(prompt.activates, CARD.reborn) : null;
       if (reborn !== null) return { type: R.SELECT_IDLECMD, action: I.SELECT_ACTIVATE, index: reborn };
-      const set = turn === 6 && !own.length ? pick(m.monster_sets, CARD.elf) : null;
+      const set = turn === 6 && !own.length ? pick(prompt.monster_sets, CARD.elf) : null;
       if (set !== null) return { type: R.SELECT_IDLECMD, action: I.SELECT_MONSTER_SET, index: set };
-      if (m.to_bp && ready) return { type: R.SELECT_IDLECMD, action: I.TO_BP, index: null };
+      if (prompt.to_bp && ready) return { type: R.SELECT_IDLECMD, action: I.TO_BP, index: null };
       return { type: R.SELECT_IDLECMD, action: I.TO_EP, index: null };
     }
-    if (m.type === M.SELECT_BATTLECMD) {
-      const attack = ready ? pick(m.attacks, attacker) : null;
+    if (prompt.type === M.SELECT_BATTLECMD) {
+      const attack = ready ? pick(prompt.attacks, attacker) : null;
       if (attack !== null) return { type: R.SELECT_BATTLECMD, action: B.SELECT_BATTLE, index: attack };
-      return { type: R.SELECT_BATTLECMD, action: m.to_ep ? B.TO_EP : B.TO_M2, index: null };
+      return { type: R.SELECT_BATTLECMD, action: prompt.to_ep ? B.TO_EP : B.TO_M2, index: null };
     }
-    if (m.type === M.SELECT_CHAIN) return { type: R.SELECT_CHAIN, index: m.forced ? 0 : null };
+    if (prompt.type === M.SELECT_CHAIN) return { type: R.SELECT_CHAIN, index: prompt.forced ? 0 : null };
     // Card picks: the discard and the Monster Reborn target are Blue-Eyes; its attack goes into Battle Ox.
-    if (m.type === M.SELECT_CARD) {
-      const index = pick(m.selects, CARD.bewd) ?? pick(m.selects, CARD.ox);
+    if (prompt.type === M.SELECT_CARD) {
+      const index = pick(prompt.selects, CARD.bewd) ?? pick(prompt.selects, CARD.ox);
       if (index !== null) return { type: R.SELECT_CARD, indicies: [index] };
     }
-    if (m.type === M.SELECT_POSITION && m.positions & 1) return { type: R.SELECT_POSITION, position: 1 };
-    return engine.auto(m);
+    if (prompt.type === M.SELECT_POSITION && prompt.positions & POS_FACEUP_ATTACK)
+      return { type: R.SELECT_POSITION, position: POS_FACEUP_ATTACK };
+    return engine.auto(prompt);
   }
   // The explanation (CPU_NOTES) owed before this opponent move, each given once.
   cpuNote(engine, response) {
-    const m = engine.pending,
+    const prompt = engine.pending,
       noted = (this.noted ??= new Set());
     // Monster Reborn is explained once it is face-up on the field, when the opponent picks what it brings back.
-    const picked = m.type === M.SELECT_CARD && m.selects?.[response.indicies?.[0]]?.code === CARD.bewd;
+    const picked = prompt.type === M.SELECT_CARD && prompt.selects?.[response.indicies?.[0]]?.code === CARD.bewd;
     const key = picked && engine.turn === 2 ? 'discard' : picked && engine.turn === 4 ? 'reborn' : null;
     if (!key || noted.has(key)) return null;
     noted.add(key);
@@ -508,7 +531,7 @@ export class Lesson {
   }
   // A phase explanation: shown in full (and waited on) the first time it comes up on the player's own turn.
   phase(phase, player) {
-    const key = phase >= 8 && phase < 256 ? 8 : phase,
+    const key = phase >= PHASE_BATTLE && phase < PHASE_MAIN2 ? PHASE_BATTLE : phase,
       text = PHASE_TEXT[key];
     if (!text) return null;
     if (player !== 0) return { title: text[0], text: OPPONENT_TURN, block: false, phase: key };

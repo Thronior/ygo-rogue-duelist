@@ -7,61 +7,79 @@
 // and the Mod Maker.
 const OPTION_ID = /^[a-z0-9_]{1,30}$/;
 export const OPTION_TYPES = ['bool', 'choice', 'number'];
+const MAX_OPTIONS = 20; // options kept from one mod.json
+const MAX_CHOICES = 20; // choices kept for one choice option
+const LABEL_LIMIT = 80; // characters of an option's or variable's label
+const HINT_LIMIT = 200; // characters of an option's hint
+const CHOICE_LABEL_LIMIT = 60; // characters of a choice's label
+const MAX_VARIABLES = 50; // variables kept from one mod.json
 
 // The options as the game keeps them, from whatever mod.json says (bad entries are left out).
 export function cleanOptions(list) {
   if (!Array.isArray(list)) return [];
   const out = [],
     seen = new Set();
-  for (const o of list.slice(0, 20)) {
+  for (const entry of list.slice(0, MAX_OPTIONS)) {
     if (
-      !o ||
-      typeof o !== 'object' ||
-      !OPTION_ID.test(String(o.id || '')) ||
-      seen.has(o.id) ||
-      !OPTION_TYPES.includes(o.type)
+      !entry ||
+      typeof entry !== 'object' ||
+      !OPTION_ID.test(String(entry.id || '')) ||
+      seen.has(entry.id) ||
+      !OPTION_TYPES.includes(entry.type)
     )
       continue;
-    const opt = { id: o.id, label: String(o.label || o.id).slice(0, 80), type: o.type };
-    if (o.hint) opt.hint = String(o.hint).slice(0, 200);
-    if (o.type === 'bool') opt.default = o.default === true;
-    if (o.type === 'choice') {
-      opt.choices = (Array.isArray(o.choices) ? o.choices : [])
-        .slice(0, 20)
-        .map(c =>
-          c && typeof c === 'object'
-            ? { value: String(c.value ?? ''), label: String(c.label ?? c.value ?? '').slice(0, 60) }
-            : { value: String(c), label: String(c).slice(0, 60) }
+    const option = { id: entry.id, label: String(entry.label || entry.id).slice(0, LABEL_LIMIT), type: entry.type };
+    if (entry.hint) option.hint = String(entry.hint).slice(0, HINT_LIMIT);
+    if (entry.type === 'bool') option.default = entry.default === true;
+    if (entry.type === 'choice') {
+      option.choices = (Array.isArray(entry.choices) ? entry.choices : [])
+        .slice(0, MAX_CHOICES)
+        .map(choice =>
+          choice && typeof choice === 'object'
+            ? {
+                value: String(choice.value ?? ''),
+                label: String(choice.label ?? choice.value ?? '').slice(0, CHOICE_LABEL_LIMIT)
+              }
+            : { value: String(choice), label: String(choice).slice(0, CHOICE_LABEL_LIMIT) }
         )
-        .filter(c => c.value);
-      if (!opt.choices.length) continue;
-      opt.default = opt.choices.some(c => c.value === String(o.default)) ? String(o.default) : opt.choices[0].value;
+        .filter(choice => choice.value);
+      if (!option.choices.length) continue;
+      option.default = option.choices.some(choice => choice.value === String(entry.default))
+        ? String(entry.default)
+        : option.choices[0].value;
     }
-    if (o.type === 'number') {
-      for (const k of ['min', 'max', 'step'])
-        if (Number.isFinite(Number(o[k])) && o[k] !== '' && o[k] != null) opt[k] = Number(o[k]);
-      opt.default = fitNumber(opt, Number.isFinite(Number(o.default)) ? Number(o.default) : (opt.min ?? 0));
+    if (entry.type === 'number') {
+      for (const bound of ['min', 'max', 'step'])
+        if (Number.isFinite(Number(entry[bound])) && entry[bound] !== '' && entry[bound] != null)
+          option[bound] = Number(entry[bound]);
+      option.default = fitNumber(
+        option,
+        Number.isFinite(Number(entry.default)) ? Number(entry.default) : (option.min ?? 0)
+      );
     }
-    seen.add(o.id);
-    out.push(opt);
+    seen.add(entry.id);
+    out.push(option);
   }
   return out;
 }
-// Clamps v to the option's min/max (missing bounds do not limit).
-const fitNumber = (o, v) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v));
+// Clamps value to the option's min/max (missing bounds do not limit).
+const fitNumber = (option, value) => Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, value));
 
 // Whether a value fits an option (a stored value that no longer fits falls back to the default).
-export function validOption(o, v) {
-  if (o.type === 'bool') return typeof v === 'boolean';
-  if (o.type === 'choice') return typeof v === 'string' && o.choices.some(c => c.value === v);
-  return typeof v === 'number' && Number.isFinite(v) && v === fitNumber(o, v);
+export function validOption(option, value) {
+  if (option.type === 'bool') return typeof value === 'boolean';
+  if (option.type === 'choice')
+    return typeof value === 'string' && option.choices.some(choice => choice.value === value);
+  return typeof value === 'number' && Number.isFinite(value) && value === fitNumber(option, value);
 }
 
 // {option id: value} of an installed mod: the player's values, or the defaults.
 export function optionValues(mod) {
   const spec = cleanOptions(mod?.manifest?.options),
     saved = mod?.options || {};
-  return Object.fromEntries(spec.map(o => [o.id, validOption(o, saved[o.id]) ? saved[o.id] : o.default]));
+  return Object.fromEntries(
+    spec.map(option => [option.id, validOption(option, saved[option.id]) ? saved[option.id] : option.default])
+  );
 }
 
 // The Mod Manager's options window (mod-manager.js): one field per option, then Save.
@@ -69,31 +87,31 @@ export function optionsMarkup(mod, esc) {
   const spec = cleanOptions(mod?.manifest?.options),
     values = optionValues(mod);
   // One option's input: checkbox, select or number field, marked data-mod-option="<id>".
-  const field = o => {
-    const v = values[o.id],
-      name = `data-mod-option="${esc(o.id)}"`;
+  const field = option => {
+    const value = values[option.id],
+      name = `data-mod-option="${esc(option.id)}"`;
     const input =
-      o.type === 'bool'
-        ? `<input type="checkbox" ${name}${v ? ' checked' : ''}>`
-        : o.type === 'choice'
-          ? `<select ${name}>${o.choices.map(c => `<option value="${esc(c.value)}"${c.value === v ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`
-          : `<input type="number" ${name} value="${esc(v)}"${o.min !== undefined ? ` min="${o.min}"` : ''}${o.max !== undefined ? ` max="${o.max}"` : ''}${o.step !== undefined ? ` step="${o.step}"` : ''}>`;
-    return `<label class="mod-option"><span>${esc(o.label)}</span>${input}${o.hint ? `<small class="muted">${esc(o.hint)}</small>` : ''}</label>`;
+      option.type === 'bool'
+        ? `<input type="checkbox" ${name}${value ? ' checked' : ''}>`
+        : option.type === 'choice'
+          ? `<select ${name}>${option.choices.map(choice => `<option value="${esc(choice.value)}"${choice.value === value ? ' selected' : ''}>${esc(choice.label)}</option>`).join('')}</select>`
+          : `<input type="number" ${name} value="${esc(value)}"${option.min !== undefined ? ` min="${option.min}"` : ''}${option.max !== undefined ? ` max="${option.max}"` : ''}${option.step !== undefined ? ` step="${option.step}"` : ''}>`;
+    return `<label class="mod-option"><span>${esc(option.label)}</span>${input}${option.hint ? `<small class="muted">${esc(option.hint)}</small>` : ''}</label>`;
   };
   return `<div class="mod-options">${spec.map(field).join('')}</div><p class="muted">Changes apply after the game restarts. Online rooms pair only players with the same mod options.</p>`;
 }
 // Reads the values the player set in the options window; invalid input falls back (numbers are clamped, others use the default).
 export function readOptionInputs(root, mod) {
   const out = {};
-  for (const o of cleanOptions(mod?.manifest?.options)) {
-    const el = root.querySelector(`[data-mod-option="${o.id}"]`);
-    if (!el) continue;
-    const v = o.type === 'bool' ? el.checked : o.type === 'choice' ? el.value : Number(el.value);
-    out[o.id] = validOption(o, v)
-      ? v
-      : o.type === 'number' && Number.isFinite(v)
-        ? Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v))
-        : o.default;
+  for (const option of cleanOptions(mod?.manifest?.options)) {
+    const input = root.querySelector(`[data-mod-option="${option.id}"]`);
+    if (!input) continue;
+    const value = option.type === 'bool' ? input.checked : option.type === 'choice' ? input.value : Number(input.value);
+    out[option.id] = validOption(option, value)
+      ? value
+      : option.type === 'number' && Number.isFinite(value)
+        ? Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, value))
+        : option.default;
   }
   return out;
 }
@@ -108,24 +126,26 @@ export function cleanVariables(list) {
   if (!Array.isArray(list)) return [];
   const out = [],
     seen = new Set();
-  for (const v of list.slice(0, 50)) {
-    if (!v || typeof v !== 'object' || !VAR_ID.test(String(v.id || '')) || seen.has(v.id)) continue;
+  for (const variable of list.slice(0, MAX_VARIABLES)) {
+    if (!variable || typeof variable !== 'object' || !VAR_ID.test(String(variable.id || '')) || seen.has(variable.id))
+      continue;
     const clean = {
-      id: v.id,
-      label: String(v.label || v.id).slice(0, 80),
-      keep: v.keep === true,
-      start: Number.isFinite(Number(v.start)) ? Number(v.start) : 0
+      id: variable.id,
+      label: String(variable.label || variable.id).slice(0, LABEL_LIMIT),
+      keep: variable.keep === true,
+      start: Number.isFinite(Number(variable.start)) ? Number(variable.start) : 0
     };
-    for (const k of ['min', 'max'])
-      if (v[k] !== '' && v[k] != null && Number.isFinite(Number(v[k]))) clean[k] = Number(v[k]);
-    seen.add(v.id);
+    for (const bound of ['min', 'max'])
+      if (variable[bound] !== '' && variable[bound] != null && Number.isFinite(Number(variable[bound])))
+        clean[bound] = Number(variable[bound]);
+    seen.add(variable.id);
     out.push(clean);
   }
   return out;
 }
 // A variable's value: the run's or the device's (profile) value, else its start. vars: the mod's cleaned list.
 export function variableValue(vars, run, profile, mod, name) {
-  const spec = (vars || []).find(v => v.id === name),
+  const spec = (vars || []).find(variable => variable.id === name),
     key = `${mod}:${name}`,
     store = spec?.keep ? profile?.mod_vars : run?.mod_vars;
   const value = Number(store?.[key]);

@@ -10,15 +10,29 @@ import { servers } from './servers.js';
 //   ygo-stats-batches-v2      the upload queue: counts waiting to go out and the one batch being retried
 const endpoint = servers.stats + '/v2/stats';
 const CONSENT = 'ygo-usage-stats-enabled',
-  key = 'ygo-global-stats-v1',
+  personalKey = 'ygo-global-stats-v1',
   queueKey = 'ygo-stats-batches-v2';
 // The plain counters the stats Worker adds up.
 const fields = ['runs', 'duels', 'wins', 'losses', 'seconds', 'firstTimePlayers'];
-const empty = () => Object.fromEntries(fields.map(k => [k, 0]));
+const empty = () => Object.fromEntries(fields.map(field => [field, 0]));
+// Event tokens remembered in saved.seen, so an event is never counted twice.
+const SEEN_LIMIT = 1000;
+// Highest duelist number (player character or CPU opponent) a result may name.
+const MAX_DUELIST_ID = 999;
+// Results per batch, the Worker's limits: run (Character and relic) results and CPU results.
+const MAX_RESULTS_PER_BATCH = 32;
+const MAX_CPU_RESULTS_PER_BATCH = 16;
+// Milliseconds before an upload is aborted, and before a Stats screen read gives up.
+const UPLOAD_TIMEOUT = 8000;
+const FETCH_TIMEOUT = 10000;
+// Play time: the clock ticks every minute (ms) and counts only while the player touched something in the last
+// 2 minutes (ms).
+const PLAY_TICK = 60000;
+const INPUT_IDLE_LIMIT = 120000;
 // Parsed JSON from localStorage, or null when missing, broken or blocked.
-const read = k => {
+const read = storageKey => {
   try {
-    return JSON.parse(localStorage.getItem(k) || 'null');
+    return JSON.parse(localStorage.getItem(storageKey) || 'null');
   } catch {
     return null;
   }
@@ -35,13 +49,13 @@ export const statsEnabled = () => {
 // saved = {counts, seen (the last 1000 event tokens, so an event is never counted twice), playUntil (play time
 // already counted, ms)}. controller aborts a request in flight.
 let controller = null,
-  saved = read(key);
+  saved = read(personalKey);
 if (!saved?.counts || !Array.isArray(saved.seen)) saved = { counts: empty(), seen: [] };
 // Preserve personal counters and event deduplication, but discard the old network identity.
 saved = { counts: saved.counts, seen: saved.seen, playUntil: saved.playUntil || 0 };
 // Re-reads the saved counters, since another tab may have changed them.
 const refreshPersonal = () => {
-  const latest = read(key);
+  const latest = read(personalKey);
   if (latest?.counts && Array.isArray(latest.seen))
     saved = { counts: latest.counts, seen: latest.seen, playUntil: latest.playUntil || 0 };
 };
@@ -86,7 +100,7 @@ let active = () => false,
 // Saves the player's own counters.
 const store = () => {
   try {
-    localStorage.setItem(key, JSON.stringify(saved));
+    localStorage.setItem(personalKey, JSON.stringify(saved));
   } catch {}
 };
 // Saves the upload queue; false when storage refused (then nothing is sent).
@@ -118,7 +132,7 @@ export function recordStat(kind, id) {
     const token = kind + ':' + id;
     if (saved.seen.includes(token)) return;
     saved.seen.push(token);
-    if (saved.seen.length > 1000) saved.seen.splice(0, saved.seen.length - 1000);
+    if (saved.seen.length > SEEN_LIMIT) saved.seen.splice(0, saved.seen.length - SEEN_LIMIT);
     saved.counts[kind] = (saved.counts[kind] || 0) + 1;
     store();
     if (statsEnabled()) {
@@ -140,7 +154,7 @@ export function runResult(run) {
   if (
     !Number.isInteger(character) ||
     character < 0 ||
-    character > 999 ||
+    character > MAX_DUELIST_ID ||
     !Number.isInteger(level) ||
     level < -1 ||
     level > 6
@@ -167,11 +181,11 @@ export function recordRunResult(run) {
     const token = 'result:' + id;
     if (saved.seen.includes(token)) return;
     saved.seen.push(token);
-    if (saved.seen.length > 1000) saved.seen.splice(0, saved.seen.length - 1000);
+    if (saved.seen.length > SEEN_LIMIT) saved.seen.splice(0, saved.seen.length - SEEN_LIMIT);
     store();
     if (statsEnabled()) {
       const results = (queue.pending.results ||= {});
-      for (const k of [result, ...relicResults(run)]) results[k] = (results[k] || 0) + 1;
+      for (const token of [result, ...relicResults(run)]) results[token] = (results[token] || 0) + 1;
       storeQueue();
     }
   });
@@ -185,19 +199,19 @@ export function recordRunResult(run) {
 export function cpuResult(duel, character, won) {
   const opponent = Number(duel?.opponent),
     tier = duel?.cpu_tier,
-    c = Number(character);
+    characterNumber = Number(character);
   if (
     !Number.isInteger(opponent) ||
     opponent < 0 ||
-    opponent > 999 ||
+    opponent > MAX_DUELIST_ID ||
     ![0, 1, 2, 3, 4].includes(tier) ||
-    !Number.isInteger(c) ||
-    c < 0 ||
-    c > 999 ||
-    c === opponent
+    !Number.isInteger(characterNumber) ||
+    characterNumber < 0 ||
+    characterNumber > MAX_DUELIST_ID ||
+    characterNumber === opponent
   )
     return null;
-  return `${opponent}:${tier}:${c}:${won ? 'w' : 'l'}`;
+  return `${opponent}:${tier}:${characterNumber}:${won ? 'w' : 'l'}`;
 }
 // Queues a finished CPU duel's result, once per duel id.
 export function recordCpuResult(duel, character, won) {
@@ -208,7 +222,7 @@ export function recordCpuResult(duel, character, won) {
     const token = 'cpu:' + duel.id;
     if (saved.seen.includes(token)) return;
     saved.seen.push(token);
-    if (saved.seen.length > 1000) saved.seen.splice(0, saved.seen.length - 1000);
+    if (saved.seen.length > SEEN_LIMIT) saved.seen.splice(0, saved.seen.length - SEEN_LIMIT);
     store();
     if (statsEnabled()) {
       const cpu = (queue.pending.cpu ||= {});
@@ -232,14 +246,14 @@ async function syncBatch() {
   if (!queue.batch) {
     // Run results ride along with the counters, at most 32 per batch (the Worker's limit); any rest waits.
     const results = Object.entries(queue.pending.results || {}),
-      sent = Object.fromEntries(results.slice(0, 32)),
-      rest = Object.fromEntries(results.slice(32));
+      sent = Object.fromEntries(results.slice(0, MAX_RESULTS_PER_BATCH)),
+      rest = Object.fromEntries(results.slice(MAX_RESULTS_PER_BATCH));
     // CPU results likewise, at most 16 per batch.
     const cpu = Object.entries(queue.pending.cpu || {}),
-      cpuSent = Object.fromEntries(cpu.slice(0, 16)),
-      cpuRest = Object.fromEntries(cpu.slice(16));
-    if (!fields.some(k => queue.pending[k] > 0) && !results.length && !cpu.length) return;
-    if (!results.length && !cpu.length && !fields.some(k => k !== 'seconds' && queue.pending[k] > 0)) {
+      cpuSent = Object.fromEntries(cpu.slice(0, MAX_CPU_RESULTS_PER_BATCH)),
+      cpuRest = Object.fromEntries(cpu.slice(MAX_CPU_RESULTS_PER_BATCH));
+    if (!fields.some(field => queue.pending[field] > 0) && !results.length && !cpu.length) return;
+    if (!results.length && !cpu.length && !fields.some(field => field !== 'seconds' && queue.pending[field] > 0)) {
       if (!queue.secondsSince) {
         queue.secondsSince = Date.now();
         storeQueue();
@@ -251,14 +265,14 @@ async function syncBatch() {
     queue.batch = {
       batchId: crypto.randomUUID(),
       expiresAt: Date.now() + batchLifetime,
-      counts: Object.fromEntries(fields.map(k => [k, queue.pending[k] || 0])),
+      counts: Object.fromEntries(fields.map(field => [field, queue.pending[field] || 0])),
       ...(results.length ? { results: sent } : {}),
       ...(cpu.length ? { cpu: cpuSent } : {})
     };
     queue.pending = {
       ...empty(),
-      ...(results.length > 32 ? { results: rest } : {}),
-      ...(cpu.length > 16 ? { cpu: cpuRest } : {})
+      ...(results.length > MAX_RESULTS_PER_BATCH ? { results: rest } : {}),
+      ...(cpu.length > MAX_CPU_RESULTS_PER_BATCH ? { cpu: cpuRest } : {})
     };
   }
   // Persist the exact retry payload before sending; never regenerate a lost acknowledgement.
@@ -268,16 +282,16 @@ async function syncBatch() {
   const batch = queue.batch;
   busy = true;
   controller = new AbortController();
-  const timer = setTimeout(() => controller?.abort(), 8000);
+  const timer = setTimeout(() => controller?.abort(), UPLOAD_TIMEOUT);
   // text/plain keeps the upload a CORS simple request, so it costs no OPTIONS preflight.
   try {
-    const r = await fetch(endpoint, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(batch),
       signal: controller.signal
     });
-    if (!r.ok) throw Error('Stats unavailable');
+    if (!response.ok) throw Error('Stats unavailable');
     if (queue.batch === batch) {
       queue.batch = null;
       storeQueue();
@@ -293,7 +307,7 @@ async function syncBatch() {
 // player character's record per opponent. Read on demand only.
 // Reads the CPU win rates from the stats Worker.
 export async function fetchCpuStats(opponent = null, character = null) {
-  const r = await fetch(
+  const response = await fetch(
     servers.stats +
       '/v2/cpu-stats' +
       (opponent !== null
@@ -301,19 +315,19 @@ export async function fetchCpuStats(opponent = null, character = null) {
         : character !== null
           ? '?character=' + encodeURIComponent(character)
           : ''),
-    { signal: AbortSignal.timeout(10000), cache: 'no-store' }
+    { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' }
   );
-  if (!r.ok) throw Error('CPU stats are temporarily unavailable.');
-  return r.json();
+  if (!response.ok) throw Error('CPU stats are temporarily unavailable.');
+  return response.json();
 }
 // The wins and losses behind a Stats win rate, shown on hover (title) and on tap (CITYDRIVER, Discord 2026-11-27: "can I
 // see the total wins and losses on the new stats screen somewhere?"). cpu: counted from the CPU's side, like the CPU win
 // rates. English; i18n.js translates the title and the toast (tools/i18n/add_nov27_stats_terms.py).
 export function winLossText(wins, losses, cpu = false) {
-  const n = v => Math.max(0, Number(v) || 0).toLocaleString();
+  const count = value => Math.max(0, Number(value) || 0).toLocaleString();
   return (cpu ? 'CPU wins: {0} · CPU losses: {1}' : 'Wins: {0} · Losses: {1}')
-    .replace('{0}', n(wins))
-    .replace('{1}', n(losses));
+    .replace('{0}', count(wins))
+    .replace('{1}', count(losses));
 }
 // Attributes for a figure that shows its record: the hover title, and data-do="stats-wl" so a tap shows it (mobile.js).
 export const winLossAttrs = (wins, losses, cpu = false) => {
@@ -327,9 +341,9 @@ export function personalPlaySeconds() {
 }
 // Reads the worldwide totals from the stats Worker.
 export async function fetchStats() {
-  const r = await fetch(endpoint, { signal: AbortSignal.timeout(10000), cache: 'no-store' });
-  if (!r.ok) throw Error('Global stats are temporarily unavailable.');
-  return r.json();
+  const response = await fetch(endpoint, { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
+  if (!response.ok) throw Error('Global stats are temporarily unavailable.');
+  return response.json();
 }
 // Starts the play-time clock and the periodic upload. `isActive()` tells whether the game is in play. Runs once.
 export function startStats(isActive) {
@@ -364,7 +378,7 @@ export function startStats(isActive) {
     const now = Date.now(),
       previous = last;
     last = now;
-    if (!local && !document.hidden && active() && now - input < 120000) {
+    if (!local && !document.hidden && active() && now - input < INPUT_IDLE_LIMIT) {
       void withQueue(() => {
         refreshPersonal();
         const seconds = Math.max(0, Math.min(60, Math.floor((now - Math.max(previous, saved.playUntil || 0)) / 1000)));
@@ -379,18 +393,18 @@ export function startStats(isActive) {
       });
     }
     void syncStats();
-  }, 60000);
+  }, PLAY_TICK);
   void syncStats();
 }
-// Counts a Tag room's run, duels and results from its view `v`; only seat 0 reports so a pair is counted once.
-export function observeTagStats(v) {
-  if (v.seat !== 0 || v.phase === 'lobby') return;
-  const id = v.run?.started_at;
+// Counts a Tag room's run, duels and results from its view; only seat 0 reports so a pair is counted once.
+export function observeTagStats(view) {
+  if (view.seat !== 0 || view.phase === 'lobby') return;
+  const id = view.run?.started_at;
   if (!id) return;
   recordStat('runs', 'tag:' + id);
-  if (v.phase === 'duel' && v.duel?.mode !== 'pvp')
-    recordStat('duels', 'tag:' + id + ':' + ((v.run.loop || 0) + 1) + ':' + ((v.run.round || 0) + 1));
-  for (const row of v.run?.timeline || []) {
+  if (view.phase === 'duel' && view.duel?.mode !== 'pvp')
+    recordStat('duels', 'tag:' + id + ':' + ((view.run.loop || 0) + 1) + ':' + ((view.run.round || 0) + 1));
+  for (const row of view.run?.timeline || []) {
     const key = 'tag:' + id + ':' + row.loop + ':' + row.duel;
     recordStat('duels', key);
     recordStat(row.won ? 'wins' : 'losses', key);

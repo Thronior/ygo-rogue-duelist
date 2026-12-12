@@ -22,15 +22,21 @@ import { DEFAULT_DECK_SORT, DEFAULT_DECK_STATUS, rememberDeckSort } from './deck
 import { stacksOn, groupStacks, stackButton } from './deck-stacks.js';
 import { pagedGrid } from './deck-paging.js';
 import { cardMarkVersion, noMarksLast, yesMarksFirst } from './card-marks.js';
-const esc = s =>
-  String(s ?? '').replace(
+const esc = value =>
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // Type tabs above the card grid; each is also a data-filter value on the tab buttons.
 export const DECK_TYPE_TABS = ['All', 'Monster', 'Spell', 'Trap', 'Extra'];
 // Card type bits (EDOPro TYPE_MONSTER 1, SPELL 2, TRAP 4, FUSION 0x40) matched by each tab; the Extra tab matches Fusion.
 const TYPE_BITS = { Monster: 1, Spell: 2, Trap: 4, Extra: 64 };
+// EDOPro TYPE_MONSTER, TYPE_SPELL and TYPE_TRAP bits, for the Type and Level sorts.
+const TYPE_MONSTER = 1,
+  TYPE_SPELL = 2,
+  TYPE_TRAP = 4;
+// The FNV-1a 32-bit prime: mixes each pool id into the pool's fingerprint.
+const FNV_PRIME = 16777619;
 
 // True when anything differs from the defaults (type tab, Sort, Deck status), so the reset button shows.
 export const deckFiltered = ed =>
@@ -69,10 +75,10 @@ export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) 
   // its pool at the same size, and a new relic moves cards, which left just-added cards unsorted at the bottom (Nori,
   // 2026-11-21). One pass over the ids (hosts rebuild the array each render, so identity can't be used); still far cheaper
   // than filtering and sorting again.
-  let h = pool.length | 0;
-  for (const id of pool) h = Math.imul(h ^ (Number(id) | 0), 16777619);
+  let poolHash = pool.length | 0;
+  for (const id of pool) poolHash = Math.imul(poolHash ^ (Number(id) | 0), FNV_PRIME);
   // deckStatsKey: everything else the shown ATK/DEF depends on (a relic swap, the Relic Seal pick, misprints, ...).
-  const contents = h + '|' + deckStatsKey(run);
+  const contents = poolHash + '|' + deckStatsKey(run);
   if (ed.deckOrder && ed.deckOrderKey === key && ed.deckOrderContents === contents)
     return ed.deckOrder.filter(i => i < pool.length);
   let order = pool.map((_, i) => i).filter(i => matchesSearch(lookup(pool[i]), searchKey));
@@ -88,14 +94,15 @@ export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) 
   // Tag had no Type sort (bug report, 2026-11-25).
   else if (ed.deckSort === 'Type') {
     // 0 Monster, 1 Spell, 2 Trap, 3 anything else.
-    const cat = c => (c?.data.type & 1 ? 0 : c?.data.type & 2 ? 1 : c?.data.type & 4 ? 2 : 3),
-      sub = c => String(c?.race || '');
+    const typeGroup = card =>
+        card?.data.type & TYPE_MONSTER ? 0 : card?.data.type & TYPE_SPELL ? 1 : card?.data.type & TYPE_TRAP ? 2 : 3,
+      subType = card => String(card?.race || '');
     order.sort((a, b) => {
-      const x = lookup(pool[a]),
-        y = lookup(pool[b]);
+      const cardA = lookup(pool[a]),
+        cardB = lookup(pool[b]);
       return (
-        cat(x) - cat(y) ||
-        sub(x).localeCompare(sub(y)) ||
+        typeGroup(cardA) - typeGroup(cardB) ||
+        subType(cardA).localeCompare(subType(cardB)) ||
         name(a).toLowerCase().localeCompare(name(b).toLowerCase()) ||
         a - b
       );
@@ -107,11 +114,11 @@ export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) 
   // Same Level: highest ATK first (Septarium, 2026-11-16).
   else if (ed.deckSort === 'Level') {
     // ATK as the tile shows it (relics and misprints included); -1 for Spells and Traps so they sort last.
-    const atk = i => {
-        const c = lookup(pool[i]);
-        return c?.data.type & 1 ? deckStats(c, run, i, info)[0] : -1;
+    const shownAttack = i => {
+        const card = lookup(pool[i]);
+        return card?.data.type & TYPE_MONSTER ? deckStats(card, run, i, info)[0] : -1;
       },
-      attacks = new Map(order.map(i => [i, atk(i)]));
+      attacks = new Map(order.map(i => [i, shownAttack(i)]));
     order.sort(
       (a, b) =>
         (lookup(pool[b])?.level || 0) - (lookup(pool[a])?.level || 0) ||
@@ -133,13 +140,13 @@ export function deckOrder(ed, { pool, selected, lookup, run, info, searchKey }) 
 // Type tabs, search, Deck status, Sort and Deselect. `action(label, name, attrs)` makes a button for the host UI.
 // Returns the toolbar HTML. sorts: Sort names offered; action(...) builds each tab button; idPrefix keeps the select ids unique per screen.
 export function deckToolbar(ed, { searchKey, sorts, action, idPrefix }) {
-  return `<div class="draft-tabs deck-filter-row">${deckSearchButtons(searchKey, deckFiltered(ed))}${DECK_TYPE_TABS.map(t => action(t === 'Extra' ? 'Extra Deck' : t, 'deck-filter', `data-filter="${t}" class="${ed.deckFilter === t ? 'active' : ''}"`)).join('')}<select id="${idPrefix}-deck-status" data-draft-deck aria-label="Deck status">${DECK_STATUS_OPTIONS.filter(
+  return `<div class="draft-tabs deck-filter-row">${deckSearchButtons(searchKey, deckFiltered(ed))}${DECK_TYPE_TABS.map(tab => action(tab === 'Extra' ? 'Extra Deck' : tab, 'deck-filter', `data-filter="${tab}" class="${ed.deckFilter === tab ? 'active' : ''}"`)).join('')}<select id="${idPrefix}-deck-status" data-draft-deck aria-label="Deck status">${DECK_STATUS_OPTIONS.filter(
     ([value]) => value !== 'Marked' || !ed.isDraft
   )
     .map(([value, label]) => `<option value="${value}" ${ed.deckStatus === value ? 'selected' : ''}>${label}</option>`)
     .join(
       ''
-    )}</select><select id="${idPrefix}-deck-sort" data-draft-sort aria-label="Sort cards">${sorts.map(t => `<option value="${t}" ${ed.deckSort === t ? 'selected' : ''}>${t === 'Default' ? 'Card frame' : t}</option>`).join('')}</select>${action(deselectIcon, 'deselect-all', 'class="deck-deselect" aria-label="Deselect all" title="Deselect all"')}<span class="deck-filter-break" aria-hidden="true"></span></div>`;
+    )}</select><select id="${idPrefix}-deck-sort" data-draft-sort aria-label="Sort cards">${sorts.map(sortName => `<option value="${sortName}" ${ed.deckSort === sortName ? 'selected' : ''}>${sortName === 'Default' ? 'Card frame' : sortName}</option>`).join('')}</select>${action(deselectIcon, 'deselect-all', 'class="deck-deselect" aria-label="Deselect all" title="Deselect all"')}<span class="deck-filter-break" aria-hidden="true"></span></div>`;
 }
 
 // The card area: one grid, or Deck and Collection panes when the screen is wide enough.
@@ -148,8 +155,8 @@ export function deckToolbar(ed, { searchKey, sorts, action, idPrefix }) {
 export function deckCardsArea(ed, order, selected, cardMarkup, stack = null) {
   // Big collections draw in pages (deck-paging.js); the page count holds while the order does.
   const inDeck = new Set(selected),
-    on = stack && stacksOn(),
-    page = { id: 'shared-editor', key: `${ed.deckPageKey ?? ed.deckOrderKey}|${!!on}` };
+    stacking = stack && stacksOn(),
+    page = { id: 'shared-editor', key: `${ed.deckPageKey ?? ed.deckOrderKey}|${!!stacking}` };
   if (ed.deckSplit) {
     let deckSide = order.filter(i => inDeck.has(i)),
       rest = order.filter(i => !inDeck.has(i)),
@@ -158,26 +165,29 @@ export function deckCardsArea(ed, order, selected, cardMarkup, stack = null) {
       counts = isExtra
         ? splitCounts(deckSide, rest, isExtra)
         : { 'deck-pane': deckSide.length, 'collection-pane': rest.length };
-    if (on) {
-      const a = groupStacks(deckSide, stack.run, selected, stack.limit),
-        b = groupStacks(rest, stack.run, selected, stack.limit);
-      deckSide = a.order;
-      rest = b.order;
+    if (stacking) {
+      const deckStacks = groupStacks(deckSide, stack.run, selected, stack.limit),
+        restStacks = groupStacks(rest, stack.run, selected, stack.limit);
+      deckSide = deckStacks.order;
+      rest = restStacks.order;
       markup = i =>
-        stackButton(cardMarkup(i), a.stack(i) || b.stack(i), { ...stack, pane: inDeck.has(i) ? 'deck' : 'collection' });
+        stackButton(cardMarkup(i), deckStacks.stack(i) || restStacks.stack(i), {
+          ...stack,
+          pane: inDeck.has(i) ? 'deck' : 'collection'
+        });
     }
     return `<div class="draft-card-scroll deck-split" ${splitStyle(ed.deckSplit)}>${splitDeckMarkup(deckSide, rest, markup, ed.deckFilter === 'Extra', page, counts, isExtra)}</div>`;
   }
   let cards;
-  if (on) {
-    const s = groupStacks(order, stack.run, selected, stack.limit);
-    cards = pagedGrid(page.id, page.key, s.order, i => stackButton(cardMarkup(i), s.stack(i), stack));
+  if (stacking) {
+    const stacks = groupStacks(order, stack.run, selected, stack.limit);
+    cards = pagedGrid(page.id, page.key, stacks.order, i => stackButton(cardMarkup(i), stacks.stack(i), stack));
   } else cards = pagedGrid(page.id, page.key, order, cardMarkup);
   return `<div class="draft-card-scroll"><div class="cardgrid">${cards || (ed.deckFilter === 'Extra' ? '<p class="muted">No Extra Deck cards yet. Fusion Monsters you get will appear here.</p>' : '')}</div></div>`;
 }
 
 // One card button with its ATK/DEF (relic-aware, like solo) and NEW marker. `attrs` carries the host's tap action.
-// Markup of one card button: data-index is the pool index, data-id the card id, aria-pressed whether it is in the deck.
+// data-index is the pool index, data-id the card id, aria-pressed whether it is in the deck.
 export function deckCardButton({ id, index, card, run, info, image, selected, attrs, extra = '' }) {
   return deckCardMarkup(
     `<button class="cardbtn ${selected ? 'selected' : ''}" ${attrs} data-index="${index}" data-id="${id}" aria-pressed="${selected}"><img src="${image(id)}" draggable="false" loading="lazy" alt=""><span>${esc(card?.name || '')}</span>${extra}</button>`,
@@ -188,8 +198,7 @@ export function deckCardButton({ id, index, card, run, info, image, selected, at
   );
 }
 
-// Search, reset and the two menus; render() redraws the editor.
-// Attaches the search, clear and the two select handlers inside `root`.
+// Attaches the search, reset and the two menus (Sort, Deck status) inside `root`; render() redraws the editor.
 export function wireDeckToolbar(root, ed, { searchKey, cards, idPrefix, render }) {
   const search = root.querySelector(`[data-effect-search="${searchKey}"]`);
   if (search) search.onclick = () => openSearch(searchKey, cards(), render);

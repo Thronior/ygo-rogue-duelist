@@ -24,6 +24,30 @@ import createCore, {
 } from './vendor/package/dist/index.js';
 import { systemStrings } from './system-strings.js';
 export { M, R, I, B, L, P };
+// EDOPro card type bits the bundled core's chain.lua patch looks for.
+const TYPE_PENDULUM = 0x1000000,
+  TYPE_LINK = 0x4000000;
+// Move reasons (REASON_RELEASE and REASON_SUMMON): a monster Tributed for a Summon has both.
+const REASON_RELEASE = 0x2,
+  REASON_SUMMON = 0x10;
+// A raw MOVE message keeps its reason as a 32-bit number at byte 25, so the wire must hold at least 29 bytes.
+const MOVE_REASON_BYTE = 25,
+  MOVE_WIRE_MIN = 29;
+// POS_FACEUP_ATTACK | POS_FACEUP_DEFENSE, and POS_FACEUP_ATTACK alone.
+const FACE_UP = 0x5,
+  FACE_UP_ATTACK = 0x1;
+// advance() gives up after this many core steps; the text log keeps this many lines.
+const MAX_STEPS = 1000,
+  LOG_LINES = 70;
+// The 5 Main Monster Zones (the core's MZONE list continues with the Extra Monster Zones).
+const MAIN_MONSTER_ZONES = 5;
+// Opening hand size for both duelists unless start() is told otherwise.
+const OPENING_HAND = 5;
+// sumSelection's search stops after this many nodes.
+const MAX_SUM_NODES = 200000;
+// A SELECT_SUM card's `amount` keeps one value in its low 16 bits and an optional second one in the high 16 bits.
+const LOW_16_BITS = 65535,
+  HIGH_HALF_SHIFT = 16;
 // Effect names the card database leaves blank, where one card offers two effects from the same zone and the menu could only
 // say "Activate" (flag def16c3d, 2026-11-28: Second Goblin's position change beside its Union unequip). Keyed code:string.
 const EFFECT_TEXT = {
@@ -55,13 +79,13 @@ const once = load => {
 };
 // engine-data.json: {cardCode: {type, attack, defense, race, strings, ...}} read by the core's card reader.
 export const loadEngineData = once(() =>
-  fetch('engine-data.json').then(r => {
-    if (!r.ok) throw Error('Could not load duel data');
-    return r.json();
+  fetch('engine-data.json').then(response => {
+    if (!response.ok) throw Error('Could not load duel data');
+    return response.json();
   })
 );
 // scripts.json: {file name: Lua source} (the web build splits it into scripts-N.json; see tools/build_pwa.py).
-const loadScripts = once(() => fetch('scripts.json').then(r => r.json()));
+const loadScripts = once(() => fetch('scripts.json').then(response => response.json()));
 // Discord Dec 9 (Chris, iPhone 14 Pro, iOS 26): "Duel could not start: [object WebAssembly.Exception]" on every duel. The
 // core is built with Wasm exception handling, so a C++ exception it does not catch (std::bad_alloc when the browser
 // refuses to grow its memory, for one) reaches JS as a WebAssembly.Exception: no message, and its tag is internal so the
@@ -83,20 +107,23 @@ export function dropSharedCore() {
 // retry on the same instance gets further. Dropping the core after every exception restarted each try from the small fresh
 // heap (and kept the old instance's memory until GC). So only a trap (RuntimeError, state may be broken) drops the core.
 // A WebAssembly trap: the core may be broken mid-call, so the shared core is dropped.
-export function isCoreTrap(e) {
-  const W = globalThis.WebAssembly;
-  return !!W?.RuntimeError && e instanceof W.RuntimeError;
+export function isCoreTrap(error) {
+  const wasm = globalThis.WebAssembly;
+  return !!wasm?.RuntimeError && error instanceof wasm.RuntimeError;
 }
 // Any Wasm failure of the core (trap or uncaught C++ exception).
-export function isCoreCrash(e) {
-  const W = globalThis.WebAssembly;
-  return !!W && ((W.Exception && e instanceof W.Exception) || (W.RuntimeError && e instanceof W.RuntimeError));
+export function isCoreCrash(error) {
+  const wasm = globalThis.WebAssembly;
+  return (
+    !!wasm &&
+    ((wasm.Exception && error instanceof wasm.Exception) || (wasm.RuntimeError && error instanceof wasm.RuntimeError))
+  );
 }
 // A readable message for an error from the core, naming the step it was in (engine.coreStep).
-export function engineErrorText(e, engine = null) {
-  const W = globalThis.WebAssembly;
-  if (!(W?.Exception && e instanceof W.Exception))
-    return (e instanceof Error ? e.message || e.name : '') || String(e ?? 'unknown error');
+export function engineErrorText(error, engine = null) {
+  const wasm = globalThis.WebAssembly;
+  if (!(wasm?.Exception && error instanceof wasm.Exception))
+    return (error instanceof Error ? error.message || error.name : '') || String(error ?? 'unknown error');
   const step = engine?.coreStep,
     ocg = engine?.errors?.length ? String(engine.errors.at(-1)).slice(0, 160) : '';
   return `EDOPro core error (WebAssembly.Exception)${step ? ' while ' + step : ''}${ocg ? ' · last script error: ' + ocg : ''}`;
@@ -110,7 +137,7 @@ export function loadDuelResources() {
 // logs = newest-first text log (70 lines), lp = [mine, theirs]. Subclasses/callers hook onMessage(m) and the static onScriptError.
 export class DuelEngine {
   constructor(cards) {
-    this.cards = new Map(cards.map(c => [c.id, c]));
+    this.cards = new Map(cards.map(card => [card.id, card]));
     this.logs = [];
     this.errors = [];
     this.turn = 0;
@@ -127,17 +154,17 @@ export class DuelEngine {
     this.scripts = { ...scripts };
     // The bundled core predates the Link (31) and Pendulum-scale (32) chain queries. Vintage cards
     // have no Pendulum scale, but newer utility scripts query it on registration.
-    if (this.scripts['chain.lua'] && ![...this.cards.values()].some(c => c.data?.type & 0x1000000))
+    if (this.scripts['chain.lua'] && ![...this.cards.values()].some(card => card.data?.type & TYPE_PENDULUM))
       this.scripts['chain.lua'] = this.scripts['chain.lua'].replace(
         'Chain.GetTriggeringScale            = chaininfo_fn(CHAININFO_TRIGGERING_LSCALE)',
         'Chain.GetTriggeringScale            = function() return 0 end'
       );
-    if (this.scripts['chain.lua'] && ![...this.cards.values()].some(c => c.data?.type & 0x4000000))
+    if (this.scripts['chain.lua'] && ![...this.cards.values()].some(card => card.data?.type & TYPE_LINK))
       this.scripts['chain.lua'] = this.scripts['chain.lua'].replace(
         'Chain.GetTriggeringLink             = chaininfo_fn(CHAININFO_TRIGGERING_LINK)',
         'Chain.GetTriggeringLink             = function() return 0 end'
       );
-    for (const c of Object.values(data)) if (typeof c.race !== 'bigint') c.race = BigInt(c.race);
+    for (const card of Object.values(data)) if (typeof card.race !== 'bigint') card.race = BigInt(card.race);
     this.core = await sharedCore();
     return this;
   }
@@ -150,12 +177,12 @@ export class DuelEngine {
     enemy,
     lp,
     enemyLP,
-    draw = 5,
+    draw = OPENING_HAND,
     seed = Date.now(),
     extra = [],
     enemyExtra = [],
     passives = '',
-    enemyDraw = 5,
+    enemyDraw = OPENING_HAND,
     tagTeams = null,
     rules = null
   ) {
@@ -242,86 +269,94 @@ export class DuelEngine {
   }
   // Text for an effect description id: a system string, or card text index (id >> 20 = card code, low 20 bits = string
   // slot; the older format used id >> 4 and a 4-bit slot). '' when unknown.
-  description(v) {
-    if (v === undefined || v === null) return '';
-    const n = BigInt(v);
-    if (systemStrings[String(n)]) {
-      const raw = systemStrings[String(n)],
-        m = this.pending || {},
-        c = m.card || m;
-      let i = 0;
+  description(id) {
+    if (id === undefined || id === null) return '';
+    const number = BigInt(id);
+    if (systemStrings[String(number)]) {
+      const raw = systemStrings[String(number)],
+        prompt = this.pending || {},
+        card = prompt.card || prompt;
+      let argumentIndex = 0;
       const args = [
-        this.name(c.code || this.effect?.code || 0),
-        { 2: 'hand', 4: 'Monster Zone', 8: 'Spell & Trap Zone', 16: 'Graveyard', 32: 'banished zone' }[c.location] ||
+        this.name(card.code || this.effect?.code || 0),
+        { 2: 'hand', 4: 'Monster Zone', 8: 'Spell & Trap Zone', 16: 'Graveyard', 32: 'banished zone' }[card.location] ||
           'field'
       ];
-      return raw.replace(/%(?:\d+\$)?l?s/g, () => args[i++] || 'card');
+      return raw.replace(/%(?:\d+\$)?l?s/g, () => args[argumentIndex++] || 'card');
     }
-    const modern = this.cards.get(Number(n >> 20n));
+    const modern = this.cards.get(Number(number >> 20n));
     if (modern)
-      return modern.strings?.[Number(n & 0xfffffn)] || EFFECT_TEXT[`${Number(n >> 20n)}:${Number(n & 0xfffffn)}`] || '';
-    const legacy = this.cards.get(Number(n >> 4n));
-    return legacy?.strings?.[Number(n & 15n)] || '';
+      return (
+        modern.strings?.[Number(number & 0xfffffn)] ||
+        EFFECT_TEXT[`${Number(number >> 20n)}:${Number(number & 0xfffffn)}`] ||
+        ''
+      );
+    const legacy = this.cards.get(Number(number >> 4n));
+    return legacy?.strings?.[Number(number & 15n)] || '';
   }
-  // Runs the core until it needs an answer (up to 1000 steps), processing each message into LP, turn, phase, log and
+  // Runs the core until it needs an answer (up to MAX_STEPS steps), processing each message into LP, turn, phase, log and
   // pending. An unanswerable optional chain is declined automatically. Returns the new snapshot.
   advance() {
     this.pending = null;
     this.coreStep = 'running the duel';
-    for (let step = 0; step < 1000; step++) {
+    for (let step = 0; step < MAX_STEPS; step++) {
       const status = this.core.duelProcess(this.h);
       const messages = this.core.duelGetMessage(this.h);
-      for (const m of messages) {
-        this.last = m;
-        if (m.type === M.REVERSE_DECK) {
+      for (const message of messages) {
+        this.last = message;
+        if (message.type === M.REVERSE_DECK) {
           this.deckReversed = !this.deckReversed;
           if (!this.deckReversed) this.revealedTop = [null, null];
         }
-        if (m.type === M.DECK_TOP && m.count === 0) this.revealedTop[m.player] = m.position & 5 ? m.code : null;
-        this.onMessage?.(m);
-        if (m.type === M.RETRY)
+        if (message.type === M.DECK_TOP && message.count === 0)
+          this.revealedTop[message.player] = message.position & FACE_UP ? message.code : null;
+        this.onMessage?.(message);
+        if (message.type === M.RETRY)
           throw Error('The engine rejected that selection. Please choose a different legal response.');
-        if (m.type === M.NEW_TURN) {
+        if (message.type === M.NEW_TURN) {
           this.turn++;
-          this.player = m.player;
-          this.logs.unshift(`Turn ${this.turn} · ${m.player === 0 ? 'Your turn' : 'Opponent’s turn'}`);
+          this.player = message.player;
+          this.logs.unshift(`Turn ${this.turn} · ${message.player === 0 ? 'Your turn' : 'Opponent’s turn'}`);
         }
-        if (m.type === M.NEW_PHASE) this.phase = m.phase;
-        if (m.type === M.DAMAGE || m.type === M.PAY_LPCOST) {
-          this.lp[m.player] = Math.max(0, this.lp[m.player] - m.amount);
+        if (message.type === M.NEW_PHASE) this.phase = message.phase;
+        if (message.type === M.DAMAGE || message.type === M.PAY_LPCOST) {
+          this.lp[message.player] = Math.max(0, this.lp[message.player] - message.amount);
           this.logs.unshift(
-            `${m.player === 0 ? 'You' : 'Opponent'} ${m.type === M.DAMAGE ? 'take' : 'pay'}${m.player === 0 ? '' : 's'} ${statText(m.amount)} LP.`
+            `${message.player === 0 ? 'You' : 'Opponent'} ${message.type === M.DAMAGE ? 'take' : 'pay'}${message.player === 0 ? '' : 's'} ${statText(message.amount)} LP.`
           );
         }
-        if (m.type === M.RECOVER) {
-          this.lp[m.player] += m.amount;
-          this.logs.unshift(`${m.player === 0 ? 'You recover' : 'Opponent recovers'} ${m.amount} LP.`);
+        if (message.type === M.RECOVER) {
+          this.lp[message.player] += message.amount;
+          this.logs.unshift(`${message.player === 0 ? 'You recover' : 'Opponent recovers'} ${message.amount} LP.`);
         }
-        if (m.type === M.LPUPDATE) this.lp[m.player] = m.lp;
-        if (m.type === M.MOVE && m.from?.location === L.MZONE) {
-          const r =
+        if (message.type === M.LPUPDATE) this.lp[message.player] = message.lp;
+        if (message.type === M.MOVE && message.from?.location === L.MZONE) {
+          const reason =
             Number(
-              m.reason ?? (m.wire?.length >= 29 ? new DataView(Uint8Array.from(m.wire).buffer).getUint32(25, true) : 0)
+              message.reason ??
+                (message.wire?.length >= MOVE_WIRE_MIN
+                  ? new DataView(Uint8Array.from(message.wire).buffer).getUint32(MOVE_REASON_BYTE, true)
+                  : 0)
             ) >>> 0;
-          if (r & 0x2 && r & 0x10) this.summonTributes = (this.summonTributes || 0) + 1;
+          if (reason & REASON_RELEASE && reason & REASON_SUMMON) this.summonTributes = (this.summonTributes || 0) + 1;
         }
-        if ([M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(m.type)) {
+        if ([M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(message.type)) {
           const kind =
-            m.type === M.FLIPSUMMONING
+            message.type === M.FLIPSUMMONING
               ? 'Flip'
-              : m.type === M.SPSUMMONING
+              : message.type === M.SPSUMMONING
                 ? 'Special'
                 : this.summonTributes
                   ? 'Tribute'
                   : 'Normal';
           this.summonTributes = 0;
           this.logs.unshift(
-            `${m.controller === 0 ? `You ${kind} Summon` : `Opponent ${kind} Summons`} ${this.name(m.code)}.`
+            `${message.controller === 0 ? `You ${kind} Summon` : `Opponent ${kind} Summons`} ${this.name(message.code)}.`
           );
         }
-        if (m.type === M.CHAINING) this.logs.unshift(`${this.name(m.code)} activates.`);
-        if (m.type === M.WIN) this.finished = m;
-        const type = ocgMessageTypeStrings.get(m.type);
+        if (message.type === M.CHAINING) this.logs.unshift(`${this.name(message.code)} activates.`);
+        if (message.type === M.WIN) this.finished = message;
+        const type = ocgMessageTypeStrings.get(message.type);
         if (
           type &&
           (type.startsWith('select_') ||
@@ -330,9 +365,9 @@ export class DuelEngine {
             type === 'sort_chain' ||
             type === 'rock_paper_scissors')
         )
-          this.pending = m;
+          this.pending = message;
       }
-      this.logs = this.logs.slice(0, 70);
+      this.logs = this.logs.slice(0, LOG_LINES);
       if (this.finished || status === 0) return this.snapshot();
       if (status === 1) {
         if (this.pending?.type === M.SELECT_CHAIN && !this.pending.forced && !this.pending.selects.length) {
@@ -348,15 +383,15 @@ export class DuelEngine {
   }
   // Answers the pending prompt and advances. If the core rejects the answer, the prompt stays pending and the error is thrown.
   respond(response) {
-    const prev = this.pending;
+    const previous = this.pending;
     this.core.duelSetResponse(this.h, response);
     try {
       const result = this.advance();
       recordResponse(this, response);
       return result;
-    } catch (e) {
-      this.pending = prev;
-      throw e;
+    } catch (error) {
+      this.pending = previous;
+      throw error;
     }
   }
   // The cards in one zone as objects (code, position, attack, defense, level, counters, status, ...) plus controller,
@@ -382,8 +417,8 @@ export class DuelEngine {
             Q.EQUIP_CARD |
             Q.OWNER
         })
-        ?.map((c, sequence) =>
-          c ? { ...c, controller: player, location, sequence, type: this.data[c.code]?.type || 0 } : null
+        ?.map((card, sequence) =>
+          card ? { ...card, controller: player, location, sequence, type: this.data[card.code]?.type || 0 } : null
         ) || []
     );
   }
@@ -397,74 +432,75 @@ export class DuelEngine {
       player: this.player,
       pending: this.pending,
       finished: this.finished,
-      players: [0, 1].map(p => ({
-        monsters: this.query(p, L.MZONE).slice(0, 5),
-        spells: this.query(p, L.SZONE),
-        hand: this.query(p, L.HAND),
-        grave: this.query(p, L.GRAVE),
-        banished: this.query(p, L.REMOVED),
-        deck: this.core.duelQueryCount(this.h, p, L.DECK),
-        extra: this.core.duelQueryCount(this.h, p, L.EXTRA) + (this.riteVault?.[p]?.length || 0),
-        deckTop: this.deckReversed ? this.query(p, L.DECK).filter(Boolean).at(-1)?.code : this.revealedTop[p]
+      players: [0, 1].map(player => ({
+        monsters: this.query(player, L.MZONE).slice(0, MAIN_MONSTER_ZONES),
+        spells: this.query(player, L.SZONE),
+        hand: this.query(player, L.HAND),
+        grave: this.query(player, L.GRAVE),
+        banished: this.query(player, L.REMOVED),
+        deck: this.core.duelQueryCount(this.h, player, L.DECK),
+        extra: this.core.duelQueryCount(this.h, player, L.EXTRA) + (this.riteVault?.[player]?.length || 0),
+        deckTop: this.deckReversed ? this.query(player, L.DECK).filter(Boolean).at(-1)?.code : this.revealedTop[player]
       }))
     };
   }
   // Lists every legal answer to a prompt as {label, response, code} for the plain button menu.
-  choices(m = this.pending) {
-    if (!m) return [];
+  choices(prompt = this.pending) {
+    if (!prompt) return [];
     let out = [];
     const add = (label, response, code) => out.push({ label, response, code });
     // One entry per card of an idle or battle list; Activate entries add the effect's description.
-    const addlist = (arr, label, type, action) =>
-      arr.forEach((c, index) =>
+    const addlist = (list, label, type, action) =>
+      list.forEach((card, index) =>
         add(
-          `${label} · ${this.name(c.code)}${label === 'Activate' && this.description(c.description) ? ' — ' + this.description(c.description) : ''}`,
+          `${label} · ${this.name(card.code)}${label === 'Activate' && this.description(card.description) ? ' — ' + this.description(card.description) : ''}`,
           { type, action, index },
-          c.code
+          card.code
         )
       );
-    switch (m.type) {
+    switch (prompt.type) {
       case M.SELECT_IDLECMD:
-        addlist(m.summons, 'Summon', R.SELECT_IDLECMD, I.SELECT_SUMMON);
-        addlist(m.special_summons, 'Special summon', R.SELECT_IDLECMD, I.SELECT_SPECIAL_SUMMON);
-        addlist(m.monster_sets, 'Set', R.SELECT_IDLECMD, I.SELECT_MONSTER_SET);
-        addlist(m.spell_sets, 'Set', R.SELECT_IDLECMD, I.SELECT_SPELL_SET);
-        addlist(m.activates, 'Activate', R.SELECT_IDLECMD, I.SELECT_ACTIVATE);
-        addlist(m.pos_changes, 'Change position', R.SELECT_IDLECMD, I.SELECT_POS_CHANGE);
-        if (m.to_bp) add('Enter battle phase →', { type: R.SELECT_IDLECMD, action: I.TO_BP, index: null });
-        if (m.to_ep) add('End turn →', { type: R.SELECT_IDLECMD, action: I.TO_EP, index: null });
+        addlist(prompt.summons, 'Summon', R.SELECT_IDLECMD, I.SELECT_SUMMON);
+        addlist(prompt.special_summons, 'Special summon', R.SELECT_IDLECMD, I.SELECT_SPECIAL_SUMMON);
+        addlist(prompt.monster_sets, 'Set', R.SELECT_IDLECMD, I.SELECT_MONSTER_SET);
+        addlist(prompt.spell_sets, 'Set', R.SELECT_IDLECMD, I.SELECT_SPELL_SET);
+        addlist(prompt.activates, 'Activate', R.SELECT_IDLECMD, I.SELECT_ACTIVATE);
+        addlist(prompt.pos_changes, 'Change position', R.SELECT_IDLECMD, I.SELECT_POS_CHANGE);
+        if (prompt.to_bp) add('Enter battle phase →', { type: R.SELECT_IDLECMD, action: I.TO_BP, index: null });
+        if (prompt.to_ep) add('End turn →', { type: R.SELECT_IDLECMD, action: I.TO_EP, index: null });
         break;
       case M.SELECT_BATTLECMD:
-        addlist(m.attacks, 'Attack', R.SELECT_BATTLECMD, B.SELECT_BATTLE);
-        addlist(m.chains, 'Activate', R.SELECT_BATTLECMD, B.SELECT_CHAIN);
-        if (m.to_m2) add('Main phase 2 →', { type: R.SELECT_BATTLECMD, action: B.TO_M2, index: null });
-        if (m.to_ep) add('End turn →', { type: R.SELECT_BATTLECMD, action: B.TO_EP, index: null });
+        addlist(prompt.attacks, 'Attack', R.SELECT_BATTLECMD, B.SELECT_BATTLE);
+        addlist(prompt.chains, 'Activate', R.SELECT_BATTLECMD, B.SELECT_CHAIN);
+        if (prompt.to_m2) add('Main phase 2 →', { type: R.SELECT_BATTLECMD, action: B.TO_M2, index: null });
+        if (prompt.to_ep) add('End turn →', { type: R.SELECT_BATTLECMD, action: B.TO_EP, index: null });
         break;
       case M.SELECT_CHAIN:
-        m.selects.forEach((c, index) =>
+        prompt.selects.forEach((card, index) =>
           add(
             (this.chainDepth ? 'Chain' : 'Activate') +
               ' · ' +
-              this.name(c.code) +
-              (this.description(c.description) ? ' — ' + this.description(c.description) : ''),
+              this.name(card.code) +
+              (this.description(card.description) ? ' — ' + this.description(card.description) : ''),
             { type: R.SELECT_CHAIN, index },
-            c.code
+            card.code
           )
         );
-        if (!m.forced) add(this.chainDepth ? 'Do not chain' : 'Do not activate', { type: R.SELECT_CHAIN, index: null });
+        if (!prompt.forced)
+          add(this.chainDepth ? 'Do not chain' : 'Do not activate', { type: R.SELECT_CHAIN, index: null });
         break;
       case M.SELECT_EFFECTYN:
       case M.SELECT_YESNO:
         for (const yes of [true, false])
           add(
             yes ? 'Yes · activate / confirm' : 'No · decline',
-            { type: m.type === M.SELECT_EFFECTYN ? R.SELECT_EFFECTYN : R.SELECT_YESNO, yes },
-            m.code
+            { type: prompt.type === M.SELECT_EFFECTYN ? R.SELECT_EFFECTYN : R.SELECT_YESNO, yes },
+            prompt.code
           );
         break;
       case M.SELECT_OPTION:
-        m.options.forEach((v, index) =>
-          add(`${index + 1}: ${this.description(v) || 'Resolve effect'}`, { type: R.SELECT_OPTION, index })
+        prompt.options.forEach((value, index) =>
+          add(`${index + 1}: ${this.description(value) || 'Resolve effect'}`, { type: R.SELECT_OPTION, index })
         );
         break;
       case M.SELECT_POSITION:
@@ -474,7 +510,7 @@ export class DuelEngine {
           [8, 'Face-down defense'],
           [2, 'Face-down attack']
         ])
-          if (m.positions & position) add(label, { type: R.SELECT_POSITION, position });
+          if (prompt.positions & position) add(label, { type: R.SELECT_POSITION, position });
         break;
       case M.SELECT_PLACE:
       case M.SELECT_DISFIELD: {
@@ -484,168 +520,190 @@ export class DuelEngine {
             [L.MZONE, 0, 5],
             [L.SZONE, 8, 8]
           ])
-            for (let seq = 0; seq < count; seq++)
-              if (!(m.field_mask & (1 << (side * 16 + offset + seq))))
-                places.push({ player: side === 0 ? m.player : 1 - m.player, location, sequence: seq });
-        for (const p of places)
+            for (let zone = 0; zone < count; zone++)
+              if (!(prompt.field_mask & (1 << (side * 16 + offset + zone))))
+                places.push({ player: side === 0 ? prompt.player : 1 - prompt.player, location, sequence: zone });
+        for (const place of places)
           add(
-            `${p.player === m.player ? 'Your' : 'Opponent’s'} ${p.location === L.MZONE ? 'monster' : 'spell / trap'} zone ${p.sequence + 1}`,
-            { type: m.type === M.SELECT_PLACE ? R.SELECT_PLACE : R.SELECT_DISFIELD, places: [p] }
+            `${place.player === prompt.player ? 'Your' : 'Opponent’s'} ${place.location === L.MZONE ? 'monster' : 'spell / trap'} zone ${place.sequence + 1}`,
+            { type: prompt.type === M.SELECT_PLACE ? R.SELECT_PLACE : R.SELECT_DISFIELD, places: [place] }
           );
         break;
       }
       case M.SELECT_UNSELECT_CARD:
-        m.select_cards.forEach((c, index) =>
-          add('Select · ' + this.name(c.code), { type: R.SELECT_UNSELECT_CARD, index }, c.code)
+        prompt.select_cards.forEach((card, index) =>
+          add('Select · ' + this.name(card.code), { type: R.SELECT_UNSELECT_CARD, index }, card.code)
         );
-        m.unselect_cards.forEach((c, i) =>
+        prompt.unselect_cards.forEach((card, position) =>
           add(
-            'Unselect · ' + this.name(c.code),
-            { type: R.SELECT_UNSELECT_CARD, index: m.select_cards.length + i },
-            c.code
+            'Unselect · ' + this.name(card.code),
+            { type: R.SELECT_UNSELECT_CARD, index: prompt.select_cards.length + position },
+            card.code
           )
         );
-        if (m.can_finish || m.can_cancel)
-          add(m.can_finish ? 'Finish selection' : 'Cancel', { type: R.SELECT_UNSELECT_CARD, index: null });
+        if (prompt.can_finish || prompt.can_cancel)
+          add(prompt.can_finish ? 'Finish selection' : 'Cancel', { type: R.SELECT_UNSELECT_CARD, index: null });
         break;
       case M.SORT_CARD:
       case M.SORT_CHAIN:
         add('Keep this order', { type: R.SORT_CARD, order: null });
         break;
       case M.ANNOUNCE_NUMBER:
-        m.options.forEach((v, index) => add(String(v), { type: R.ANNOUNCE_NUMBER, value: index }));
+        prompt.options.forEach((value, index) => add(String(value), { type: R.ANNOUNCE_NUMBER, value: index }));
         break;
       case M.ANNOUNCE_CARD:
-        for (const c of this.cards.values())
-          if (cardMatchesOpcode(this.data[c.id], m.opcodes)) add(c.name, { type: R.ANNOUNCE_CARD, card: c.id }, c.id);
+        for (const card of this.cards.values())
+          if (cardMatchesOpcode(this.data[card.id], prompt.opcodes))
+            add(card.name, { type: R.ANNOUNCE_CARD, card: card.id }, card.id);
         break;
       case M.ROCK_PAPER_SCISSORS:
-        ['Rock', 'Paper', 'Scissors'].forEach((v, i) => add(v, { type: R.ROCK_PAPER_SCISSORS, value: i + 1 }));
+        ['Rock', 'Paper', 'Scissors'].forEach((value, position) =>
+          add(value, { type: R.ROCK_PAPER_SCISSORS, value: position + 1 })
+        );
         break;
     }
     return out;
   }
   // A simple built-in answer for a prompt (strongest summon, safe attacks, weakest cards as cost). Used by quick tests and the
   // mod deck test; real CPU play is in the CPU modules.
-  auto(m = this.pending) {
-    const choices = this.choices(m),
-      p = m.player;
-    const atk = c => this.data[c.code]?.attack || 0;
+  auto(prompt = this.pending) {
+    const choices = this.choices(prompt),
+      player = prompt.player;
+    const atk = card => this.data[card.code]?.attack || 0;
     // Cards with their index, highest ATK first.
-    const ranked = arr => arr.map((c, i) => ({ c, i })).sort((a, b) => atk(b.c) - atk(a.c));
-    switch (m.type) {
+    const ranked = list => list.map((card, index) => ({ c: card, i: index })).sort((a, b) => atk(b.c) - atk(a.c));
+    switch (prompt.type) {
       case M.SELECT_IDLECMD: {
-        const summoned = ranked(m.summons)[0];
+        const summoned = ranked(prompt.summons)[0];
         if (summoned) return { type: R.SELECT_IDLECMD, action: I.SELECT_SUMMON, index: summoned.i };
-        if (m.spell_sets.length) return { type: R.SELECT_IDLECMD, action: I.SELECT_SPELL_SET, index: 0 };
-        if (m.to_bp) return { type: R.SELECT_IDLECMD, action: I.TO_BP, index: null };
+        if (prompt.spell_sets.length) return { type: R.SELECT_IDLECMD, action: I.SELECT_SPELL_SET, index: 0 };
+        if (prompt.to_bp) return { type: R.SELECT_IDLECMD, action: I.TO_BP, index: null };
         return { type: R.SELECT_IDLECMD, action: I.TO_EP, index: null };
       }
       case M.SELECT_BATTLECMD: {
-        const theirs = this.query(1 - p, L.MZONE).filter(Boolean);
-        const attack = m.attacks.findIndex(c => {
+        const theirs = this.query(1 - player, L.MZONE).filter(Boolean);
+        const attack = prompt.attacks.findIndex(card => {
           const own = this.core.duelQuery(this.h, {
-            controller: p,
+            controller: player,
             location: L.MZONE,
-            sequence: c.sequence,
+            sequence: card.sequence,
             flags: Q.ATTACK
           });
           return (
             theirs.length === 0 ||
-            theirs.some(t => !(t.position & 5) || (own?.attack || 0) >= (t.position & 1 ? t.attack : t.defense))
+            theirs.some(
+              target =>
+                !(target.position & FACE_UP) ||
+                (own?.attack || 0) >= (target.position & FACE_UP_ATTACK ? target.attack : target.defense)
+            )
           );
         });
         if (attack >= 0) return { type: R.SELECT_BATTLECMD, action: B.SELECT_BATTLE, index: attack };
         return { type: R.SELECT_BATTLECMD, action: B.TO_EP, index: null };
       }
       case M.SELECT_CHAIN:
-        return { type: R.SELECT_CHAIN, index: m.forced ? 0 : null };
+        return { type: R.SELECT_CHAIN, index: prompt.forced ? 0 : null };
       case M.SELECT_CARD:
       case M.SELECT_TRIBUTE: {
-        const selected = m.selects.map((c, i) => ({ c, i })).sort((a, b) => atk(a.c) - atk(b.c));
+        const selected = prompt.selects
+          .map((card, index) => ({ c: card, i: index }))
+          .sort((a, b) => atk(a.c) - atk(b.c));
         let indices = [],
           amount = 0;
-        for (const x of selected) {
-          if (amount >= m.min) break;
-          indices.push(x.i);
-          amount += m.type === M.SELECT_TRIBUTE ? x.c.release_param || 1 : 1;
+        for (const entry of selected) {
+          if (amount >= prompt.min) break;
+          indices.push(entry.i);
+          amount += prompt.type === M.SELECT_TRIBUTE ? entry.c.release_param || 1 : 1;
         }
-        return { type: m.type === M.SELECT_CARD ? R.SELECT_CARD : R.SELECT_TRIBUTE, indicies: indices };
+        return { type: prompt.type === M.SELECT_CARD ? R.SELECT_CARD : R.SELECT_TRIBUTE, indicies: indices };
       }
       case M.SELECT_SUM:
-        return { type: R.SELECT_SUM, indicies: this.sumSelection(m) };
+        return { type: R.SELECT_SUM, indicies: this.sumSelection(prompt) };
       case M.SELECT_EFFECTYN:
       case M.SELECT_YESNO:
-        return { type: m.type === M.SELECT_EFFECTYN ? R.SELECT_EFFECTYN : R.SELECT_YESNO, yes: true };
+        return { type: prompt.type === M.SELECT_EFFECTYN ? R.SELECT_EFFECTYN : R.SELECT_YESNO, yes: true };
       case M.SELECT_PLACE:
       case M.SELECT_DISFIELD:
-        return { ...choices[0].response, places: choices.slice(0, m.count || 1).map(c => c.response.places[0]) };
+        return {
+          ...choices[0].response,
+          places: choices.slice(0, prompt.count || 1).map(card => card.response.places[0])
+        };
       case M.ANNOUNCE_RACE:
         return {
           type: R.ANNOUNCE_RACE,
           races: Object.values(OcgRace)
-            .filter(v => (v & BigInt(m.available)) !== 0n)
-            .slice(0, m.count)
+            .filter(value => (value & BigInt(prompt.available)) !== 0n)
+            .slice(0, prompt.count)
         };
       case M.ANNOUNCE_ATTRIB:
         return {
           type: R.ANNOUNCE_ATTRIB,
           attributes: Object.values(OcgAttribute)
-            .filter(v => v & m.available)
-            .slice(0, m.count)
+            .filter(value => value & prompt.available)
+            .slice(0, prompt.count)
         };
       case M.SELECT_COUNTER: {
-        let remain = m.count;
+        let remain = prompt.count;
         return {
           type: R.SELECT_COUNTER,
-          counters: m.cards.map(c => {
-            let n = Math.min(remain, c.count);
-            remain -= n;
-            return n;
+          counters: prompt.cards.map(card => {
+            let placed = Math.min(remain, card.count);
+            remain -= placed;
+            return placed;
           })
         };
       }
     }
     if (choices.length) return choices[0].response;
-    throw Error('Unsupported engine prompt ' + ocgMessageTypeStrings.get(m.type));
+    throw Error('Unsupported engine prompt ' + ocgMessageTypeStrings.get(prompt.type));
   }
   // For SELECT_SUM: whether the chosen cards add up to m.amount. A card's `amount` packs two values (low 16 bits and high 16 bits)
   // for cards that count as either (such as Ritual or Fusion materials with two levels).
-  sumValid(m, indices) {
-    if (new Set(indices).size !== indices.length || indices.some(i => i < 0 || i >= m.selects.length)) return false;
-    const chosen = [...(m.selects_must || []), ...indices.map(i => m.selects[i])];
+  sumValid(prompt, indices) {
+    if (new Set(indices).size !== indices.length || indices.some(i => i < 0 || i >= prompt.selects.length))
+      return false;
+    const chosen = [...(prompt.selects_must || []), ...indices.map(i => prompt.selects[i])];
     if (!chosen.length) return false;
     // The one or two values a card can count as (the low and high 16 bits of `amount`).
-    const options = c => [c.amount & 65535, ...(c.amount >>> 16 ? [c.amount >>> 16] : [])];
-    if (m.select_max) {
-      const low = chosen.map(c => Math.min(...options(c))),
-        high = chosen.map(c => Math.max(...options(c)));
+    const options = card => [
+      card.amount & LOW_16_BITS,
+      ...(card.amount >>> HIGH_HALF_SHIFT ? [card.amount >>> HIGH_HALF_SHIFT] : [])
+    ];
+    if (prompt.select_max) {
+      const low = chosen.map(card => Math.min(...options(card))),
+        high = chosen.map(card => Math.max(...options(card)));
       return (
-        high.reduce((a, b) => a + b, 0) >= m.amount && low.reduce((a, b) => a + b, 0) - Math.min(...low) < m.amount
+        high.reduce((a, b) => a + b, 0) >= prompt.amount &&
+        low.reduce((a, b) => a + b, 0) - Math.min(...low) < prompt.amount
       );
     }
-    if (indices.length < m.min || indices.length > m.max) return false;
+    if (indices.length < prompt.min || indices.length > prompt.max) return false;
     let sums = [0];
-    for (const c of chosen)
-      sums = [...new Set(sums.flatMap(n => options(c).map(v => n + v)))].filter(n => n <= m.amount);
-    return sums.includes(m.amount);
+    for (const card of chosen)
+      sums = [...new Set(sums.flatMap(sum => options(card).map(value => sum + value)))].filter(
+        sum => sum <= prompt.amount
+      );
+    return sums.includes(prompt.amount);
   }
-  // Depth-first search for a valid SELECT_SUM choice (at most 200000 nodes); cards `avoid` flags are skipped unless no other way works.
-  sumSelection(m, avoid = () => false) {
+  // Depth-first search for a valid SELECT_SUM choice (at most MAX_SUM_NODES nodes); cards `avoid` flags are skipped unless no
+  // other way works.
+  sumSelection(prompt, avoid = () => false) {
     let result = null,
       nodes = 0;
-    // Tries each card in, then out, in list order; stops at the first valid set or after 200000 nodes.
-    const walk = (i, indices) => {
-      if (result || ++nodes > 200000) return;
-      if (this.sumValid(m, indices)) {
+    // Tries each card in, then out, in list order; stops at the first valid set or after MAX_SUM_NODES nodes.
+    const walk = (index, indices) => {
+      if (result || ++nodes > MAX_SUM_NODES) return;
+      if (this.sumValid(prompt, indices)) {
         result = indices;
         return;
       }
-      if (i >= m.selects.length || (!m.select_max && indices.length >= m.max)) return;
-      if (!avoid(m.selects[i])) walk(i + 1, [...indices, i]);
-      walk(i + 1, indices);
+      if (index >= prompt.selects.length || (!prompt.select_max && indices.length >= prompt.max)) return;
+      if (!avoid(prompt.selects[index])) walk(index + 1, [...indices, index]);
+      walk(index + 1, indices);
     };
     walk(0, []);
+    // Nothing found: the cards it would rather keep are the only valid materials (Ritual 'or more', Nov 24), so search again
+    // with them allowed instead of failing.
     if (!result) {
       const strict = avoid;
       avoid = () => false;
@@ -653,10 +711,7 @@ export class DuelEngine {
       walk(0, []);
       avoid = strict;
     }
-    /* the cards it would rather keep are the only valid materials (Ritual 'or more', Nov 24): use them instead of failing */ if (
-      !result
-    )
-      throw Error('No valid material combination found');
+    if (!result) throw Error('No valid material combination found');
     return result;
   }
   // Saves the replay recording and frees the core's duel handle.

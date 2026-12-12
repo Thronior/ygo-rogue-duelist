@@ -15,53 +15,56 @@ const DISCORD = 'https://discord.gg/QD36Q3VG7F'; // the main game's invite
 const RELEASE = 'https://github.com/Thronior/ygo-rogue-duelist/releases/download/shadow-betting/';
 // Update numbers 3000.<major>.<minor> are shown as v<major>.<minor> (tools/shadow_betting_version.py).
 // Display form of an update number: 3000.1.2 -> v1.2.
-export const label = v => {
-  const m = /^v?3000\.(\d+)\.(\d+)$/.exec(String(v || ''));
-  return m ? `v${m[1]}.${m[2]}` : String(v || '');
+export const label = version => {
+  const match = /^v?3000\.(\d+)\.(\d+)$/.exec(String(version || ''));
+  return match ? `v${match[1]}.${match[2]}` : String(version || '');
 };
 // True when version a is higher than b (both major.minor.patch); malformed input is never newer.
 export const newer = (a, b) => {
   // "v1.2.3" as [1, 2, 3].
-  const p = v =>
-    String(v || '')
+  const parts = version =>
+    String(version || '')
       .replace(/^v/, '')
       .split('.')
       .map(Number);
-  const x = p(a),
-    y = p(b);
-  if (x.length !== 3 || y.length !== 3 || [...x, ...y].some(n => !Number.isFinite(n))) return false;
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  const partsA = parts(a),
+    partsB = parts(b);
+  if (partsA.length !== 3 || partsB.length !== 3 || [...partsA, ...partsB].some(part => !Number.isFinite(part)))
+    return false;
+  for (let i = 0; i < 3; i++) if (partsA[i] !== partsB[i]) return partsA[i] > partsB[i];
   return false;
 };
 const app = () => globalThis.ShadowBettingApp || null; // the phone app's bridge (tools/shadow-betting/android)
 // The app's version (build.json) against the "shadow-betting" release on GitHub; the API answers cross-origin requests.
 async function latestRelease() {
-  const r = await fetch('https://api.github.com/repos/Thronior/ygo-rogue-duelist/releases/tags/shadow-betting', {
+  const response = await fetch('https://api.github.com/repos/Thronior/ygo-rogue-duelist/releases/tags/shadow-betting', {
     cache: 'no-store'
   });
-  if (!r.ok) throw Error('Could not check for updates.');
-  const rel = await r.json();
-  const m = /v(\d+\.\d+\.\d+)/.exec(rel.name || '');
-  if (!m || !rel.assets?.some(a => a.name === 'Shadow-Betting.apk')) throw Error('No update is available.');
-  return m[1];
+  if (!response.ok) throw Error('Could not check for updates.');
+  const release = await response.json();
+  const match = /v(\d+\.\d+\.\d+)/.exec(release.name || '');
+  if (!match || !release.assets?.some(asset => asset.name === 'Shadow-Betting.apk'))
+    throw Error('No update is available.');
+  return match[1];
 }
 // The version of this install (build.json), or null.
 async function installed() {
-  const r = await fetch('build.json', { cache: 'no-store' });
-  return r.ok ? (await r.json()).version : null;
+  const response = await fetch('build.json', { cache: 'no-store' });
+  return response.ok ? (await response.json()).version : null;
 }
+const NOTE_MS = 3500; // how long a note bar stays
 // A one-line bar at the bottom of the open window: tap-to-update when `onClick` is given, else a note for 3.5 s.
 function bar(text, onClick = null) {
-  const el = document.createElement('button');
-  el.className = 'sb-update' + (onClick ? '' : ' sb-note');
-  el.textContent = text;
+  const button = document.createElement('button');
+  button.className = 'sb-update' + (onClick ? '' : ' sb-note');
+  button.textContent = text;
   if (onClick)
-    el.onclick = () => {
-      el.remove();
+    button.onclick = () => {
+      button.remove();
       onClick();
     };
-  (document.querySelector('dialog[open]') || document.body).append(el);
-  if (!onClick) setTimeout(() => el.remove(), 3500);
+  (document.querySelector('dialog[open]') || document.body).append(button);
+  if (!onClick) setTimeout(() => button.remove(), NOTE_MS);
 }
 // Compares the installed build with the GitHub release; `manual` also reports 'up to date' and errors.
 export async function checkAppUpdate(manual = false) {
@@ -93,7 +96,7 @@ export function standaloneOptions({ LANGUAGES, setLanguage, currentLanguage }) {
       : { label: 'Download the Android app', href: RELEASE + 'Shadow-Betting.apk' }
   ];
   const languages = {
-    list: LANGUAGES.map(l => [l[0], l[1]]),
+    list: LANGUAGES.map(language => [language[0], language[1]]),
     current: currentLanguage,
     set: async code => {
       if (code === currentLanguage()) return;

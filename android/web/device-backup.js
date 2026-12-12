@@ -7,6 +7,23 @@ import { quotaExhausted, retryLater, pauseForQuota, quotaPausedUntil, clearQuota
 const SERVER_GAP = 21000;
 // localStorage key; 'true' once the player has turned cloud saves on.
 const OPT_IN = 'ygo-cloud-saves-enabled';
+const ONE_DAY_MS = 86400000;
+// Request timeouts (ms): reading the Worker's address, a save or load, and the other operations.
+const CONFIG_TIMEOUT_MS = 10000,
+  TRANSFER_TIMEOUT_MS = 30000,
+  REQUEST_TIMEOUT_MS = 15000;
+// Upload timing (ms): the first upload chance of a session, a soon retry (after a wake or a choice), a retry while
+// offline or hidden, the longest wait for a quota pause before looking again, and the longest back-off after failures
+// (RETRY_MS doubled per failure, at most 4 times).
+const FIRST_UPLOAD_MS = 2000,
+  SOON_MS = 1000,
+  RETRY_MS = 30000,
+  MAX_PAUSE_WAIT_MS = 3600000,
+  MAX_BACKOFF_MS = 300000;
+// Largest backup sent (15 MB).
+const MAX_BACKUP_BYTES = 15 * 1024 * 1024;
+// A recovery file holds at most this many save files.
+const MAX_SAVE_FILES = 100;
 // True when the profile holds progress a player would miss (an unlocked id other than 0 and 1, a completed challenge
 // level, or one of the unlock flags).
 export function hasEarnedUnlock(profile) {
@@ -14,7 +31,7 @@ export function hasEarnedUnlock(profile) {
     (profile.unlocked || []).some(id => Number(id) !== 0 && Number(id) !== 1) ||
     Object.values(profile.character_levels || {}).some(level => Number(level) >= 0) ||
     ['gallery_unlocked', 'relicless_unlocked', 'cpu_viewer_unlocked', 'shadow_betting_unlocked'].some(
-      k => profile[k] === true
+      flag => profile[flag] === true
     )
   );
 }
@@ -70,17 +87,17 @@ export function pruneReplacedSave(storage = localStorage, now = Date.now()) {
       storage.removeItem(REPLACED_SEEN);
       return null;
     }
-    let r = null;
+    let copy = null;
     try {
-      r = JSON.parse(raw);
+      copy = JSON.parse(raw);
     } catch {}
-    if (!r?.blob) {
+    if (!copy?.blob) {
       dropReplacedSave(storage);
       return null;
     }
-    let at = Number(r.at) || 0;
-    // No time of its own (or one in the future from a wrong clock): count from the first start that saw it.
-    if (!(at > 0 && at <= now + 86400000)) {
+    let at = Number(copy.at) || 0;
+    // No time of its own (or one more than a day in the future from a wrong clock): count from the first start that saw it.
+    if (!(at > 0 && at <= now + ONE_DAY_MS)) {
       at = Number(storage.getItem(REPLACED_SEEN)) || 0;
       if (!at) {
         at = now;
@@ -93,7 +110,7 @@ export function pruneReplacedSave(storage = localStorage, now = Date.now()) {
       dropReplacedSave(storage);
       return null;
     }
-    return { ...r, at };
+    return { ...copy, at };
   } catch {
     return null;
   }
@@ -107,17 +124,16 @@ export function storeWithRoom(storage, key, text) {
     storage.setItem(key, text);
   }
 }
-// What decides whether a save is worth re-sending (2026-11-11): the save files and extras, minus the play-time
-// counter that ticks every minute. Kept on the device, so restarting the app does not force an upload.
-// Decides whether a save changed: the files and extras as one string, without the play-time counters.
+// What decides whether a save is worth re-sending (2026-11-11): the save files and extras as one string, minus the
+// play-time counters that tick every minute. Kept on the device, so restarting the app does not force an upload.
 export function backupFingerprint(backup) {
   const extras = { ...backup.extras };
   if (extras['ygo-global-stats-v1']) {
     try {
-      const v = JSON.parse(extras['ygo-global-stats-v1']);
-      if (v?.counts) {
-        const { seconds, ...counts } = v.counts;
-        const { playUntil, ...rest } = v;
+      const stats = JSON.parse(extras['ygo-global-stats-v1']);
+      if (stats?.counts) {
+        const { seconds, ...counts } = stats.counts;
+        const { playUntil, ...rest } = stats;
         extras['ygo-global-stats-v1'] = JSON.stringify({ ...rest, counts });
       }
     } catch {}
@@ -139,10 +155,22 @@ export const backupFiles = files =>
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   SALT = 'ygo-rogue-cloud-save-v1',
   ROUNDS = 200000;
+// Characters in a code, random bytes drawn per batch, and the bias-free byte limit (ALPHABET.length x 8).
+const CODE_CHARS = 10,
+  RANDOM_BATCH = 16,
+  UNBIASED_BELOW = 248;
+// PBKDF2 output: 96 bytes = the AES key, the lookup id and the write password, 32 bytes each.
+const DERIVED_BITS = 768;
+// AES-GCM nonce length in bytes.
+const IV_BYTES = 12;
+// String.fromCharCode gets the bytes in chunks of 32768 (0x8000) to stay within the argument limit.
+const BASE64_CHUNK = 0x8000;
 // A random code in the form XXXXX-XXXXX.
-export function newCloudCode(random = n => crypto.getRandomValues(new Uint8Array(n))) {
+export function newCloudCode(random = count => crypto.getRandomValues(new Uint8Array(count))) {
   let out = '';
-  while (out.length < 10) for (const b of random(16)) if (b < 248 && out.length < 10) out += ALPHABET[b % 31];
+  while (out.length < CODE_CHARS)
+    for (const byte of random(RANDOM_BATCH))
+      if (byte < UNBIASED_BELOW && out.length < CODE_CHARS) out += ALPHABET[byte % 31];
   return out.slice(0, 5) + '-' + out.slice(5);
 }
 // The code in its XXXXX-XXXXX form, or null when the text is not a valid code.
@@ -150,16 +178,18 @@ export function normalizeCloudCode(text) {
   const raw = String(text ?? '')
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
-  return raw.length === 10 && [...raw].every(c => ALPHABET.includes(c)) ? raw.slice(0, 5) + '-' + raw.slice(5) : null;
+  return raw.length === CODE_CHARS && [...raw].every(character => ALPHABET.includes(character))
+    ? raw.slice(0, 5) + '-' + raw.slice(5)
+    : null;
 }
-const hexOf = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
-// Chunks of 32768 bytes keep String.fromCharCode within the argument limit.
+const hexOf = bytes => [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
 const toBase64 = bytes => {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK)
+    binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK));
+  return btoa(binary);
 };
-const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const fromBase64 = text => Uint8Array.from(atob(text), character => character.charCodeAt(0));
 // Runs bytes through a stream transform (gzip CompressionStream / DecompressionStream).
 const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
@@ -173,7 +203,7 @@ export function cloudKeys(code) {
     keyCache.set(
       normal,
       (async () => {
-        const base = await crypto.subtle.importKey(
+        const passwordKey = await crypto.subtle.importKey(
           'raw',
           new TextEncoder().encode(normal.replace('-', '')),
           'PBKDF2',
@@ -183,8 +213,8 @@ export function cloudKeys(code) {
         const bits = new Uint8Array(
           await crypto.subtle.deriveBits(
             { name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(SALT), iterations: ROUNDS },
-            base,
-            768
+            passwordKey,
+            DERIVED_BITS
           )
         );
         return {
@@ -208,24 +238,24 @@ export async function sealSave(code, backup) {
     data = await pipe(data, new CompressionStream('gzip'));
     flag = 'g';
   }
-  const iv = crypto.getRandomValues(new Uint8Array(12)),
+  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES)),
     sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
   return `ygo1${flag}.${toBase64(iv)}.${toBase64(sealed)}`;
 }
 // Reverses sealSave. A wrong code fails the decryption and gives "This code does not open that cloud save."
 export async function openSave(code, blob) {
-  const m = /^ygo1([gn])\.([A-Za-z0-9+/]+=*)\.([A-Za-z0-9+/]+=*)$/.exec(blob || '');
-  if (!m) throw Error('This cloud save could not be read.');
+  const parts = /^ygo1([gn])\.([A-Za-z0-9+/]+=*)\.([A-Za-z0-9+/]+=*)$/.exec(blob || '');
+  if (!parts) throw Error('This cloud save could not be read.');
   const { key } = await cloudKeys(code);
   let data;
   try {
     data = new Uint8Array(
-      await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(m[2]) }, key, fromBase64(m[3]))
+      await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(parts[2]) }, key, fromBase64(parts[3]))
     );
   } catch {
     throw Error('This code does not open that cloud save.');
   }
-  if (m[1] === 'g') {
+  if (parts[1] === 'g') {
     if (typeof DecompressionStream !== 'function')
       throw Error('This browser is too old to open this cloud save. Try another browser.');
     data = await pipe(data, new DecompressionStream('gzip'));
@@ -235,33 +265,37 @@ export async function openSave(code, blob) {
 // profile.json may be wrapped as { payload }; this returns the profile itself, or {} when unreadable.
 const unwrap = text => {
   try {
-    const v = JSON.parse(text || '{}');
-    return v?.payload || v || {};
+    const parsed = JSON.parse(text || '{}');
+    return parsed?.payload || parsed || {};
   } catch {
     return {};
   }
 };
 // What the restore window shows before replacing this device's progress.
 export function saveSummary(backup) {
-  const p = unwrap(backup?.files?.['profile.json']);
+  const profile = unwrap(backup?.files?.['profile.json']);
   return {
-    wins: Number(p.wins) || 0,
-    runs: Number(p.runs) || 0,
-    characters: (p.unlocked || []).length,
+    wins: Number(profile.wins) || 0,
+    runs: Number(profile.runs) || 0,
+    characters: (profile.unlocked || []).length,
     inRun: 'run.json' in (backup?.files || {})
   };
 }
 // What the "saves are different" window shows for each side: unlocked duelists, achievements, wins, Shadow Betting coins.
 export function syncSummary(backup) {
-  const p = unwrap(backup?.files?.['profile.json']),
-    a = p.achievements;
+  const profile = unwrap(backup?.files?.['profile.json']),
+    achievements = profile.achievements;
   let bets = null;
   try {
     bets = JSON.parse(backup?.extras?.[DUEL_BETS_SAVE] || 'null');
   } catch {}
   return {
     ...saveSummary(backup),
-    achievements: Array.isArray(a) ? a.length : a && typeof a === 'object' ? Object.keys(a).length : 0,
+    achievements: Array.isArray(achievements)
+      ? achievements.length
+      : achievements && typeof achievements === 'object'
+        ? Object.keys(achievements).length
+        : 0,
     coins: Number.isFinite(Number(bets?.coins)) ? Number(bets.coins) : null,
     platform: String(backup?.platform || '')
   };
@@ -283,13 +317,13 @@ export function validateRecovery(value) {
     typeof files !== 'object' ||
     Array.isArray(files) ||
     !files['profile.json'] ||
-    Object.keys(files).length > 100
+    Object.keys(files).length > MAX_SAVE_FILES
   )
     throw Error('Missing progress in recovery file.');
   for (const [name, text] of Object.entries(files)) {
     if (!/^[\w-]+\.(json|bak)$/.test(name) || typeof text !== 'string') throw Error('Invalid save file.');
-    const v = JSON.parse(text);
-    if (!v || typeof v !== 'object') throw Error('Invalid saved progress.');
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') throw Error('Invalid saved progress.');
   }
   if (!extras || typeof extras !== 'object' || Array.isArray(extras)) throw Error('Invalid recovery extras.');
   for (const [key, text] of Object.entries(extras)) {
@@ -360,8 +394,8 @@ export function createBackupClient({
   };
   // Which side's save was replaced and when, after expired copies are pruned; null when no copy is kept.
   const replacedInfo = () => {
-    const r = pruneReplacedSave(storage, now());
-    return r ? { side: r.side, at: r.at, savedAt: Number(r.savedAt) || 0 } : null;
+    const copy = pruneReplacedSave(storage, now());
+    return copy ? { side: copy.side, at: copy.at, savedAt: Number(copy.savedAt) || 0 } : null;
   };
   const forgetSent = () => storage.removeItem(SENT);
   // SHA-256 of a string, as hex.
@@ -372,8 +406,10 @@ export function createBackupClient({
   // The pre-v0.2.10 backup identity { code, token }, or null when absent or malformed.
   const legacy = () => {
     try {
-      const v = JSON.parse(storage.getItem(LEGACY) || 'null');
-      return /^SB-[A-F0-9]{24}$/.test(v?.code || '') && /^[a-f0-9]{64}$/.test(v?.token || '') ? v : null;
+      const identity = JSON.parse(storage.getItem(LEGACY) || 'null');
+      return /^SB-[A-F0-9]{24}$/.test(identity?.code || '') && /^[a-f0-9]{64}$/.test(identity?.token || '')
+        ? identity
+        : null;
     } catch {
       return null;
     }
@@ -381,12 +417,12 @@ export function createBackupClient({
   // Gives this device a new cloud code and forgets the old sync state; `notice` ('migrated', 'changed') makes the next
   // start show the code.
   function assignCode(notice) {
-    const c = newCloudCode();
-    storage.setItem(CODE, c);
+    const newCode = newCloudCode();
+    storage.setItem(CODE, newCode);
     storage.removeItem(STATE);
     forgetSent();
     if (notice) storage.setItem(NOTICE, notice);
-    return c;
+    return newCode;
   }
   // Players who used the old backups get a code once, shown to them at the next start.
   function migrate() {
@@ -396,10 +432,12 @@ export function createBackupClient({
   // POSTs one /backup/ operation to the rooms Worker (its address read once from multiplayer-config.json).
   async function post(op, body) {
     if (!base) {
-      const config = await request('multiplayer-config.json', { signal: AbortSignal.timeout(10000) }).then(r => {
-        if (!r.ok) throw Error('Cloud save is unavailable right now.');
-        return r.json();
-      });
+      const config = await request('multiplayer-config.json', { signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS) }).then(
+        response => {
+          if (!response.ok) throw Error('Cloud save is unavailable right now.');
+          return response.json();
+        }
+      );
       base = config.signalingUrl.replace(/\/$/, '') + '/backup/';
     }
     // text/plain keeps these simple CORS requests (no OPTIONS preflight); the Worker reads the raw body.
@@ -407,15 +445,15 @@ export function createBackupClient({
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(op === 'save' || op === 'load' ? 30000 : 15000)
+      signal: AbortSignal.timeout(op === 'save' || op === 'load' ? TRANSFER_TIMEOUT_MS : REQUEST_TIMEOUT_MS)
     });
   }
   // Deletes the old unencrypted backup on the Worker, then its local identity.
   async function forgetLegacy() {
     const old = legacy();
     if (!old) return;
-    const r = await post('forget', { code: old.code, token: old.token });
-    if (r.ok || r.status === 404) storage.removeItem(LEGACY);
+    const response = await post('forget', { code: old.code, token: old.token });
+    if (response.ok || response.status === 404) storage.removeItem(LEGACY);
   }
   const GAP = 60000; // at most one cloud upload a minute (user, 2026-12-08)
   // Queues the next upload in `delay` ms, unless one is queued, cloud save is off or a sync choice is still open.
@@ -429,11 +467,11 @@ export function createBackupClient({
   // The backup object: the save files, the EXTRAS items (each must parse as JSON), the game version and the platform.
   function collect(text = latest) {
     const extras = {};
-    for (const k of EXTRAS) {
-      const v = storage.getItem(k);
-      if (v !== null) {
-        JSON.parse(v);
-        extras[k] = v;
+    for (const key of EXTRAS) {
+      const value = storage.getItem(key);
+      if (value !== null) {
+        JSON.parse(value);
+        extras[key] = value;
       }
     }
     return { schema: 1, files: backupFiles(JSON.parse(text)), extras, version, platform: platform() };
@@ -456,14 +494,14 @@ export function createBackupClient({
     if (!online() || quotaPausedUntil('backup', { storage, now: now() })) return { action: 'offline' };
     const current = code(),
       { id, auth } = await cloudKeys(current),
-      r = await post('load', { id, auth });
+      response = await post('load', { id, auth });
     // Nothing uploaded for this code yet: the first upload creates it.
-    if (r.status === 404) {
+    if (response.status === 404) {
       checked = true;
       return { action: 'none' };
     }
-    if (!r.ok) return { action: 'offline' };
-    const { savedAt, blob } = await r.json();
+    if (!response.ok) return { action: 'offline' };
+    const { savedAt, blob } = await response.json();
     let cloud;
     // A cloud save this code cannot open is no progress to keep: the next upload replaces it.
     try {
@@ -485,8 +523,8 @@ export function createBackupClient({
       localHash = await digest(backupFingerprint(local)),
       cloudHash = await digest(backupFingerprint(cloud));
     if (code() !== current || !optedIn()) return { action: 'offline' };
-    const base = sent(),
-      synced = base?.code === current ? base.hash : null,
+    const agreed = sent(),
+      synced = agreed?.code === current ? agreed.hash : null,
       pending = readJSON(PENDING),
       at = Number(savedAt) || 0;
     if (localHash === cloudHash) {
@@ -571,11 +609,11 @@ export function createBackupClient({
     if (!enabled || !optedIn() || closed || !latest || decision) return;
     const paused = quotaPausedUntil('backup', { storage, now: now() });
     if (paused) {
-      schedule(Math.min(paused - now(), 3600000));
+      schedule(Math.min(paused - now(), MAX_PAUSE_WAIT_MS));
       return;
     }
     if (!online() || (!hidden && !visible()) || !uploadGuard()) {
-      schedule(30000);
+      schedule(RETRY_MS);
       return;
     }
     const elapsed = now() - last;
@@ -605,28 +643,28 @@ export function createBackupClient({
         if (latest === queued) latest = null;
         return;
       }
-      if (new TextEncoder().encode(text).length > 15 * 1024 * 1024) throw Error('Backup too large');
+      if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES) throw Error('Backup too large');
       const { id, auth } = await cloudKeys(current),
         blob = await sealSave(current, backup);
       if (!optedIn() || closed || !uploadGuard() || code() !== current || decision) return;
       last = now();
       storage.setItem(PENDING, JSON.stringify({ code: current, hash }));
-      const r = await post('save', { id, auth, blob });
+      const response = await post('save', { id, auth, blob });
       // Another save already uses this code (about a one-in-a-quadrillion chance): pick a new one and show it.
-      if (r.status === 409) {
+      if (response.status === 409) {
         assignCode('changed');
         throw Error('Code in use');
       }
-      if (!r.ok) {
-        const detail = await r.json().catch(() => null);
-        if (retryLater(r.status, detail)) {
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        if (retryLater(response.status, detail)) {
           rateLimited = true;
           return;
         }
-        if (quotaExhausted(r.status, detail?.error, detail)) pauseForQuota('backup', { storage, now: now() });
+        if (quotaExhausted(response.status, detail?.error, detail)) pauseForQuota('backup', { storage, now: now() });
         throw Error('Backup unavailable');
       }
-      const result = await r.json();
+      const result = await response.json();
       clearQuotaPause('backup', { storage });
       storage.setItem(SENT, JSON.stringify({ code: current, hash }));
       storage.removeItem(PENDING);
@@ -641,7 +679,9 @@ export function createBackupClient({
     } finally {
       busy = false;
       if (!closed)
-        schedule(rateLimited ? SERVER_GAP : failures ? Math.min(300000, 30000 * 2 ** Math.min(failures, 4)) : 60000);
+        schedule(
+          rateLimited ? SERVER_GAP : failures ? Math.min(MAX_BACKOFF_MS, RETRY_MS * 2 ** Math.min(failures, 4)) : GAP
+        );
       rateLimited = false;
     }
   }
@@ -671,9 +711,9 @@ export function createBackupClient({
     code,
     migrate,
     syncCheck,
-    // fn(found) runs once when the saves differ: found.action 'download' (only the cloud changed) or 'ask'.
-    setSyncHandler(fn) {
-      onSync = fn;
+    // handler(found) runs once when the saves differ: found.action 'download' (only the cloud changed) or 'ask'.
+    setSyncHandler(handler) {
+      onSync = handler;
     },
     // choice 'cloud': apply(found) replaces this device's save, which stays on the device as the replaced save. choice
     // 'device': this device's save is uploaded over the cloud save, whose copy stays on the device.
@@ -699,7 +739,7 @@ export function createBackupClient({
       clearTimer(timer);
       timer = null;
       last = 0;
-      schedule(1000);
+      schedule(SOON_MS);
       return true;
     },
     syncPending() {
@@ -707,14 +747,14 @@ export function createBackupClient({
     },
     replaced: replacedInfo,
     async openReplaced() {
-      const r = pruneReplacedSave(storage, now());
-      if (!r) throw Error('No replaced save is kept on this device.');
-      const backup = await openSave(r.code, r.blob),
+      const copy = pruneReplacedSave(storage, now());
+      if (!copy) throw Error('No replaced save is kept on this device.');
+      const backup = await openSave(copy.code, copy.blob),
         recovery = { format: 'ygo-device-recovery-v1', backup };
       validateRecovery(recovery);
       return {
-        code: r.code,
-        savedAt: Number(r.savedAt) || Number(r.at) || 0,
+        code: copy.code,
+        savedAt: Number(copy.savedAt) || Number(copy.at) || 0,
         recovery,
         summary: saveSummary(backup),
         replaced: true
@@ -726,27 +766,28 @@ export function createBackupClient({
     clearNotice() {
       storage.removeItem(NOTICE);
     },
-    setUploadGuard(fn) {
-      uploadGuard = fn;
+    setUploadGuard(guard) {
+      uploadGuard = guard;
     },
     // Every local save queues an upload since Discord 2026-12-08 (Stylish Alastor; before, only finished duels did): a
-    // change goes up 2 seconds after the session's first upload chance, then at most once every 60 seconds (user, 2026-12-08; was 30), and only when the
-    // save's content differs from the last upload. While an upload is already waiting, the save is not parsed again.
+    // change goes up 2 seconds after the session's first upload chance, then at most once every 60 seconds (user,
+    // 2026-12-08; was 30), and only when the save's content differs from the last upload. While an upload is already
+    // waiting, the save is not parsed again.
     queue(text) {
       if (!optedIn()) return;
       if (latest === null && !worthSaving(JSON.parse(text))) return;
       latest = text;
-      schedule(last ? GAP : 2000);
+      schedule(last ? GAP : FIRST_UPLOAD_MS);
     },
     wake() {
       clearTimer(timer);
       timer = null;
-      schedule(1000);
+      schedule(SOON_MS);
     },
     flush,
-    // A finished duel uploads at once (user, 2026-11-11 for won runs; every duel since 2026-11-29): no waiting for the timer or the 30 seconds between uploads, so the
-    // result is in the cloud even if the player goes straight on or closes the game. A failed try keeps the
-    // usual retries.
+    // A finished duel uploads at once (user, 2026-11-11 for won runs; every duel since 2026-11-29): no waiting for the
+    // timer or the gap between uploads, so the result is in the cloud even if the player goes straight on or closes the
+    // game. A failed try keeps the usual retries.
     // The server refuses a second save of one code within 20 seconds, so a duel that ends sooner after the last upload
     // waits out that gap instead (Discord 2026-11-30).
     saveNow() {
@@ -774,7 +815,7 @@ export function createBackupClient({
       clearTimer(timer);
       timer = null;
       const gap = last ? SERVER_GAP - (now() - last) : 0;
-      if (gap > 0 && latest) await new Promise(done => setTimer(done, gap));
+      if (gap > 0 && latest) await new Promise(resolve => setTimer(resolve, gap));
       if (latest) {
         last = 0;
         await flush(true);
@@ -810,17 +851,17 @@ export function createBackupClient({
       const normal = normalizeCloudCode(text);
       if (!normal) throw Error('Enter your 10-character cloud save code, like K7QXM-4TB9R.');
       const { id, auth } = await cloudKeys(normal);
-      const r = await post('load', { id, auth });
+      const response = await post('load', { id, auth });
       // This device's own code with nothing uploaded yet (Knightbloo, 2026-11-28): say so, and upload now.
-      if (r.status === 404 && optedIn() && normal === code()) {
+      if (response.status === 404 && optedIn() && normal === code()) {
         clearTimer(timer);
         timer = null;
-        schedule(1000);
+        schedule(SOON_MS);
         throw Error(NOT_UPLOADED);
       }
-      if (r.status === 404) throw Error('No cloud save matches this code. Check it and try again.');
-      if (!r.ok) throw Error('Cloud save is unavailable right now. Try again later.');
-      const { savedAt, blob } = await r.json(),
+      if (response.status === 404) throw Error('No cloud save matches this code. Check it and try again.');
+      if (!response.ok) throw Error('Cloud save is unavailable right now. Try again later.');
+      const { savedAt, blob } = await response.json(),
         backup = await openSave(normal, blob),
         recovery = { format: 'ygo-device-recovery-v1', backup };
       validateRecovery(recovery);
@@ -848,8 +889,8 @@ export function createBackupClient({
       const current = code();
       if (!current) return false;
       const { id, auth } = await cloudKeys(current),
-        r = await post('delete', { id, auth });
-      if (!r.ok && r.status !== 404) throw Error('Cloud save is unavailable right now. Try again later.');
+        response = await post('delete', { id, auth });
+      if (!response.ok && response.status !== 404) throw Error('Cloud save is unavailable right now. Try again later.');
       storage.setItem(OPT_IN, 'false');
       storage.removeItem(CODE);
       storage.removeItem(STATE);
@@ -862,7 +903,7 @@ export function createBackupClient({
     },
     resume() {
       closed = false;
-      schedule(2000);
+      schedule(FIRST_UPLOAD_MS);
     },
     destroy() {
       closed = true;
@@ -881,8 +922,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => deviceBackup.pageHidden());
 
 // Players' own save files (2026-11-14): the browser's "Export save" backup is a plain map of save files. It is wrapped
-// as a recovery that leaves this device's stats alone; admin recovery files pass through unchanged.
-// Accepts a recovery file as is, or wraps a plain exported save map ("Export save") as one.
+// as a recovery that leaves this device's stats alone; recovery files (admin ones too) pass through unchanged.
 export function recoveryFromFile(value) {
   if (value?.format) return value;
   if (!value || typeof value !== 'object' || Array.isArray(value) || !value['profile.json'])
@@ -898,7 +938,7 @@ export async function restoreRecovery(value, { loadSave, storeSave, storage = lo
     before = await Promise.resolve()
       .then(loadSave)
       .catch(() => null),
-    previous = Object.fromEntries(EXTRAS.map(k => [k, storage.getItem(k)]));
+    previous = Object.fromEntries(EXTRAS.map(key => [key, storage.getItem(key)]));
   try {
     if (!value.keepExtras)
       for (const key of EXTRAS) {

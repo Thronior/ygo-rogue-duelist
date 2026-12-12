@@ -27,11 +27,15 @@ import {
 import { listBackups, requestRestore, backupsMarkup } from './mod-save-backup.js';
 import { downloadFromLink, checkLink, linkRowMarkup } from './mod-link.js';
 
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
+// Bytes in a megabyte (1024 * 1024).
+const BYTES_PER_MB = 1048576;
+// Milliseconds an exported mod's download URL stays valid before it is freed.
+const EXPORT_URL_LIFETIME = 30000;
 // "Make a mod" opens the Mod Maker outside the game (user 2026-12-09: "a 'make a mod' button that sends to the mod maker
 // (in a new tab)", in every version). A clicked target="_blank" https link is what each version sends to the browser:
 // a new tab on the web, the default browser in the Windows app (launcher build 5+; older launchers get the link copied by
@@ -39,20 +43,21 @@ const esc = s =>
 export const MOD_MAKER_URL = 'https://mod-maker.ygo-rogue.pages.dev/';
 // Opens MOD_MAKER_URL through a throwaway link click (see the note above).
 function openModMaker() {
-  const a = document.createElement('a');
-  a.href = MOD_MAKER_URL;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  a.hidden = true;
-  document.body.append(a);
-  a.click();
-  a.remove();
+  const link = document.createElement('a');
+  link.href = MOD_MAKER_URL;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 // Markup of a manager button; clicks are handled by the delegated listener at the bottom via data-mod-do and data-mod.
-const button = (label, act, id = '', cls = '') =>
-  `<button class="${cls}" data-mod-do="${act}"${id ? ` data-mod="${esc(id)}"` : ''}>${esc(label)}</button>`;
+const button = (label, action, id = '', className = '') =>
+  `<button class="${className}" data-mod-do="${action}"${id ? ` data-mod="${esc(id)}"` : ''}>${esc(label)}</button>`;
 // Human size: kB below 1 MB, else MB.
-const size = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB');
+const size = bytes =>
+  bytes > BYTES_PER_MB ? (bytes / BYTES_PER_MB).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' kB';
 // ui: the game's window helpers (set by openModManager). pending: a mod ZIP read but not yet confirmed by the player
 // ({files, info, update?}). changed: something needs a restart (shows the note). iconURLs: object URLs to free on re-render.
 // saveFor: {id, then} while the 'which save' window is open (then = 'install' | 'toggle' | 'change').
@@ -92,7 +97,7 @@ async function render() {
       ui.toast(error.message);
       return [];
     });
-  const loaded = new Set(info.mods.map(m => m.id));
+  const loaded = new Set(info.mods.map(mod => mod.id));
   const folderInfo = canChooseModsFolder() ? await modsFolderInfo() : null; // a chosen folder adds "Default mods folder"
   const notes = [];
   if (info.restored)
@@ -101,30 +106,30 @@ async function render() {
     );
   if (info.skipped)
     notes.push(`<p class="mod-note warn">Skipped after a failed start: ${esc(info.skipped.join(', '))}.</p>`);
-  for (const p of info.problems) notes.push(`<p class="mod-note warn">${esc(p)}</p>`);
+  for (const problem of info.problems) notes.push(`<p class="mod-note warn">${esc(problem)}</p>`);
   if (changed) notes.push(`<p class="mod-note">Restart the game to apply your changes.</p>`);
   if (info.test) notes.push(`<p class="mod-note">Testing ${esc(info.test.name)} from the Mod Maker.</p>`);
   const rows = mods
-    .map((m, i) => {
-      const off = !m.enabled,
-        blocked = m.code.length && !m.trusted,
-        status = blocked ? 'Needs your trust' : off ? 'Off' : loaded.has(m.id) ? 'On' : 'On after restart';
-      return `<li class="mod-row${off ? ' off' : ''}">${icon(m.files, m.manifest)}<div class="mod-main"><b>${esc(m.manifest.name)}</b> <small>v${esc(m.manifest.version)}${m.manifest.author ? ' · ' + esc(m.manifest.author) : ''} · ${size(m.size)}</small>
-   ${m.manifest.description ? `<p>${esc(m.manifest.description)}</p>` : ''}
-   <p class="muted">${esc(describeMod(m.files).join(' · ') || 'No changes found.')}</p>
-   ${m.code.length ? `<p class="mod-code">Contains code (${m.code.length} file${m.code.length > 1 ? 's' : ''}).</p>` : ''}
-   ${looksOnly(m.files, m.manifest) ? '' : `<p class="muted mod-save"><span>${usesOwnSave(m) ? 'Plays on a separate save for this mod.' : 'Plays on your normal save.'}</span> ${button('Change save…', 'save-choice', m.id)}</p>`}
-   <small class="mod-status">${esc(status)}</small>${updateRowMarkup(m, button)}</div>
-   <div class="mod-actions">${blocked ? button('Trust…', 'trust', m.id) : button(off ? 'Turn on' : 'Turn off', 'toggle', m.id)}
-   ${button('▲', 'up', m.id, i === 0 ? 'hidden' : '')}${button('▼', 'down', m.id, i === mods.length - 1 ? 'hidden' : '')}
-   ${m.manifest.options?.length ? button('Options…', 'options', m.id) : ''}${button('Export', 'export', m.id)}${button('Remove', 'remove', m.id, 'danger')}</div></li>`;
+    .map((mod, i) => {
+      const off = !mod.enabled,
+        blocked = mod.code.length && !mod.trusted,
+        status = blocked ? 'Needs your trust' : off ? 'Off' : loaded.has(mod.id) ? 'On' : 'On after restart';
+      return `<li class="mod-row${off ? ' off' : ''}">${icon(mod.files, mod.manifest)}<div class="mod-main"><b>${esc(mod.manifest.name)}</b> <small>v${esc(mod.manifest.version)}${mod.manifest.author ? ' · ' + esc(mod.manifest.author) : ''} · ${size(mod.size)}</small>
+   ${mod.manifest.description ? `<p>${esc(mod.manifest.description)}</p>` : ''}
+   <p class="muted">${esc(describeMod(mod.files).join(' · ') || 'No changes found.')}</p>
+   ${mod.code.length ? `<p class="mod-code">Contains code (${mod.code.length} file${mod.code.length > 1 ? 's' : ''}).</p>` : ''}
+   ${looksOnly(mod.files, mod.manifest) ? '' : `<p class="muted mod-save"><span>${usesOwnSave(mod) ? 'Plays on a separate save for this mod.' : 'Plays on your normal save.'}</span> ${button('Change save…', 'save-choice', mod.id)}</p>`}
+   <small class="mod-status">${esc(status)}</small>${updateRowMarkup(mod, button)}</div>
+   <div class="mod-actions">${blocked ? button('Trust…', 'trust', mod.id) : button(off ? 'Turn on' : 'Turn off', 'toggle', mod.id)}
+   ${button('▲', 'up', mod.id, i === 0 ? 'hidden' : '')}${button('▼', 'down', mod.id, i === mods.length - 1 ? 'hidden' : '')}
+   ${mod.manifest.options?.length ? button('Options…', 'options', mod.id) : ''}${button('Export', 'export', mod.id)}${button('Remove', 'remove', mod.id, 'danger')}</div></li>`;
     })
     .join('');
   ui.dialog(
     'Mods',
     `<div class="mod-manager">${notes.join('')}
   <p class="muted">Select a mod's .zip file to install it.</p>
-  <div class="actions">${button('Install a mod…', 'import', '', 'primary')}${button('Save copies…', 'backups')}${canOpenModsFolder() ? button('Open mods folder', 'folder') : ''}${canChooseModsFolder() ? button('Change mods folder…', 'folder-choose') : ''}${folderInfo?.custom ? button('Default mods folder', 'folder-reset') : ''}${mods.some(m => m.manifest.updateUrl) ? button('Check for updates', 'check-updates') : ''}${button('Make a mod', 'maker')}${button('Restart game', 'restart')}</div>
+  <div class="actions">${button('Install a mod…', 'import', '', 'primary')}${button('Save copies…', 'backups')}${canOpenModsFolder() ? button('Open mods folder', 'folder') : ''}${canChooseModsFolder() ? button('Change mods folder…', 'folder-choose') : ''}${folderInfo?.custom ? button('Default mods folder', 'folder-reset') : ''}${mods.some(mod => mod.manifest.updateUrl) ? button('Check for updates', 'check-updates') : ''}${button('Make a mod', 'maker')}${button('Restart game', 'restart')}</div>
   ${linkRowMarkup(button)}
   <input id="mod-file" type="file" accept=".zip,.ygomod,application/zip" hidden>
   ${mods.length ? `<ol class="mod-list">${rows}</ol>` : '<p class="muted">No mods installed yet.</p>'}</div>`
@@ -199,23 +204,23 @@ async function exportMod(id) {
     name = `${mod.manifest.id}-${mod.manifest.version}.zip`;
   if (globalThis.ShadowNative?.saveModFile) {
     const data = await new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(String(r.result).split(',')[1]);
-      r.onerror = () => reject(Error('Could not prepare the mod file.'));
-      r.readAsDataURL(blob);
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(Error('Could not prepare the mod file.'));
+      reader.readAsDataURL(blob);
     });
     if (!ShadowNative.saveModFile(name, data))
       throw Error('Could not open the save window. Finish any open save window and try again.');
     return;
   }
   const url = URL.createObjectURL(blob),
-    a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+    link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_LIFETIME);
   ui.toast('Mod download started.');
 }
 
@@ -223,51 +228,51 @@ async function exportMod(id) {
 document.addEventListener(
   'click',
   async e => {
-    const el = e.target?.closest?.('[data-mod-do]');
-    if (!el || !ui) return;
+    const clicked = e.target?.closest?.('[data-mod-do]');
+    if (!clicked || !ui) return;
     e.preventDefault();
     e.stopPropagation();
-    const act = el.dataset.modDo,
-      id = el.dataset.mod;
+    const action = clicked.dataset.modDo,
+      id = clicked.dataset.mod;
     try {
-      if (act === 'import') {
+      if (action === 'import') {
         document.querySelector('#mod-file')?.click();
         return;
       }
-      if (act === 'maker') {
+      if (action === 'maker') {
         openModMaker();
         return;
       }
-      if (act === 'restart') {
+      if (action === 'restart') {
         location.reload();
         return;
       }
-      if (act === 'folder') {
+      if (action === 'folder') {
         if (!(await openModsFolder())) ui.toast('Could not open the mods folder.');
         return;
       }
       // A chosen folder (user, Dec 10): its ZIPs are installed now, as at a start.
-      if (act === 'folder-choose' || act === 'folder-reset') {
-        const path = act === 'folder-choose' ? await chooseModsFolder() : await resetModsFolder();
+      if (action === 'folder-choose' || action === 'folder-reset') {
+        const path = action === 'folder-choose' ? await chooseModsFolder() : await resetModsFolder();
         if (!path) return;
-        const got = await syncModsFolder();
-        if (got.installed.length) changed = true;
-        ui.toast(`Mods folder: ${path}${got.installed.length ? ` · installed ${got.installed.join(', ')}` : ''}`);
-        for (const p of got.problems) ui.toast(p);
+        const synced = await syncModsFolder();
+        if (synced.installed.length) changed = true;
+        ui.toast(`Mods folder: ${path}${synced.installed.length ? ` · installed ${synced.installed.join(', ')}` : ''}`);
+        for (const problem of synced.problems) ui.toast(problem);
         await render();
         return;
       }
-      if (act === 'back') {
+      if (action === 'back') {
         pending = null;
         saveFor = null;
         await render();
         return;
       }
-      if (act === 'backups') {
+      if (action === 'backups') {
         ui.dialog('Save copies', backupsMarkup(await listBackups().catch(() => []), { esc, button }));
         return;
       }
-      if (act === 'backup-restore') {
+      if (action === 'backup-restore') {
         ui.dialog(
           'Restore a save copy',
           '<div class="mod-manager"><p>Put your save back to this copy? Your current save is kept as a copy too. The game restarts.</p>' +
@@ -275,16 +280,16 @@ document.addEventListener(
         );
         return;
       }
-      if (act === 'backup-restore-confirm') {
+      if (action === 'backup-restore-confirm') {
         requestRestore(id);
         location.reload();
         return;
       }
-      if (act === 'link-go') {
+      if (action === 'link-go') {
         await installFromLink(document.querySelector('#mod-link')?.value);
         return;
       }
-      if (act === 'install-confirm' && pending) {
+      if (action === 'install-confirm' && pending) {
         const { files, info, update } = pending;
         pending = null;
         const old = await getMod(info.manifest.id);
@@ -301,10 +306,10 @@ document.addEventListener(
         await render();
         return;
       }
-      if ((act === 'save-own' || act === 'save-normal') && saveFor?.id === id) {
+      if ((action === 'save-own' || action === 'save-normal') && saveFor?.id === id) {
         const { then } = saveFor;
         saveFor = null;
-        const choice = act === 'save-own' ? 'own' : 'normal';
+        const choice = action === 'save-own' ? 'own' : 'normal';
         const mod = await getMod(id);
         if (!mod) {
           await render();
@@ -316,36 +321,36 @@ document.addEventListener(
         await render();
         return;
       }
-      if (act === 'save-choice') {
+      if (action === 'save-choice') {
         const mod = await getMod(id);
         if (mod) chooseSave(mod, 'change');
         return;
       }
       // Updates (mod-updates.js): the offered ZIP goes through the same window as a ZIP the player picks.
-      if (act === 'update') {
+      if (action === 'update') {
         ui.toast('Downloading the update…');
         const { files, info, old } = await downloadUpdate(id);
         pending = { files, info, update: id };
         confirmInstall(info, files, old);
         return;
       }
-      if (act === 'auto-update') {
+      if (action === 'auto-update') {
         const mod = await getMod(id);
         await setAutoUpdate(id, !mod.autoUpdate);
         await render();
         return;
       }
-      if (act === 'check-updates') {
+      if (action === 'check-updates') {
         ui.toast('Checking for updates…');
         const result = await checkModUpdates({ force: true });
-        for (const p of result.problems) ui.toast(p);
-        for (const n of result.installed) ui.toast(`${n} installed. Restart the game to use it.`);
+        for (const problem of result.problems) ui.toast(problem);
+        for (const name of result.installed) ui.toast(`${name} installed. Restart the game to use it.`);
         if (result.installed.length) changed = true;
         if (!result.problems.length && !Object.keys(result.offers).length) ui.toast('Your mods are up to date.');
         await render();
         return;
       }
-      if (act === 'toggle') {
+      if (action === 'toggle') {
         const mod = await getMod(id);
         if (!mod.enabled && !looksOnly(mod.files, mod.manifest)) {
           chooseSave(mod, 'toggle');
@@ -356,7 +361,7 @@ document.addEventListener(
         await render();
         return;
       }
-      if (act === 'trust') {
+      if (action === 'trust') {
         const mod = await getMod(id);
         confirmInstall({ manifest: mod.manifest, code: mod.code, size: mod.size }, mod.files, null);
         pending = {
@@ -365,18 +370,18 @@ document.addEventListener(
         };
         return;
       }
-      if (act === 'up' || act === 'down') {
-        await moveMod(id, act === 'up' ? -1 : 1);
+      if (action === 'up' || action === 'down') {
+        await moveMod(id, action === 'up' ? -1 : 1);
         changed = true;
         await render();
         return;
       }
-      if (act === 'export') {
+      if (action === 'export') {
         await exportMod(id);
         return;
       }
       // The mod's options (mod.json "options", mod-options.js): saved on its record, used from the next start.
-      if (act === 'options') {
+      if (action === 'options') {
         const mod = await getMod(id);
         if (!mod) return;
         freeIcons();
@@ -386,17 +391,17 @@ document.addEventListener(
         );
         return;
       }
-      if (act === 'options-save') {
+      if (action === 'options-save') {
         const mod = await getMod(id);
         if (!mod) return;
-        await updateMod(id, { options: readOptionInputs(el.closest('.mod-manager') || document, mod) });
+        await updateMod(id, { options: readOptionInputs(clicked.closest('.mod-manager') || document, mod) });
         changed = true;
         ui.toast('Options saved. Restart the game to use them.');
         await render();
         return;
       }
       // Asked in the game's own window: native confirm() is blocked in some WebViews and browsers.
-      if (act === 'remove') {
+      if (action === 'remove') {
         const mod = await getMod(id);
         if (!mod) return;
         freeIcons();
@@ -406,7 +411,7 @@ document.addEventListener(
         );
         return;
       }
-      if (act === 'remove-confirm') {
+      if (action === 'remove-confirm') {
         await deleteMod(id);
         changed = true;
         await render();

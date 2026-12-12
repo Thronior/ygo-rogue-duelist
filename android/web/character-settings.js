@@ -8,11 +8,13 @@ import { markAllMarkup } from './mark-all.js';
 import { cardMatchesQuery } from './i18n.js';
 
 // HTML escaping for the markup built below.
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
+// Most favourite packs a character keeps; the oldest go first.
+const MAX_FAVOURITE_PACKS = 300;
 // Cards per page in the card marks editor.
 export const PAGE = 48;
 
@@ -63,8 +65,8 @@ export const packsFor = (settings, index) => characterSettings(settings, index).
 export function setPackFavourite(settings, index, id, on) {
   const row = characterSettings(settings, index),
     has = row.packs.includes(id);
-  if (on && !has) row.packs = [...row.packs, id].slice(-300);
-  else if (!on && has) row.packs = row.packs.filter(x => x !== id);
+  if (on && !has) row.packs = [...row.packs, id].slice(-MAX_FAVOURITE_PACKS);
+  else if (!on && has) row.packs = row.packs.filter(packId => packId !== id);
   else return;
   store(settings, index, row);
 }
@@ -83,12 +85,12 @@ export function allFavouritePacks(settings) {
 }
 // Which of the given characters starred pack `id`.
 export const favouriteCharacters = (settings, id, characters) =>
-  characters.filter(i => packsFor(settings, i).includes(id));
+  characters.filter(character => packsFor(settings, character).includes(id));
 // Once: the old device-wide stars become every playable character's favourites. Returns true when settings changed.
 export function migrateFavouritePacks(settings, characters) {
   const old = Array.isArray(settings?.favoritePacks) ? settings.favoritePacks.filter(id => typeof id === 'string') : [];
   if (!old.length || !characters?.length) return false;
-  for (const i of characters) for (const id of old) setPackFavourite(settings, i, id, true);
+  for (const character of characters) for (const id of old) setPackFavourite(settings, character, id, true);
   settings.favoritePacks = [];
   return true;
 }
@@ -98,8 +100,8 @@ export function migrateFavouritePacks(settings, characters) {
 export function characterPane(settings, index, name, packName = id => id, trackTitle = id => id) {
   const { marks, keepRunMarks, packs } = characterSettings(settings, index),
     values = Object.values(marks);
-  const yes = values.filter(v => v === 1).length,
-    no = values.filter(v => v === -1).length;
+  const yes = values.filter(mark => mark === 1).length,
+    no = values.filter(mark => mark === -1).length;
   return `<div class="character-settings" data-char-index="${index}"><h3>${esc(name)}</h3>
 <label class="set-row"><span class="set-text"><b>Save marks from runs</b><small>★ and ✕ you set during a run are also saved for this character's next runs.</small></span><input type="checkbox" class="switch" data-char-keep-marks="${index}" ${keepRunMarks ? 'checked' : ''}></label>
 <div class="set-row char-marks-row"><span class="set-text"><b>Saved card marks</b><small>Every new run with this character starts with these marks. You can still change them during the run.</small><small class="char-marks-count"><span class="char-mark-sample yes">★</span> ${yes} <span class="char-mark-sample no">✕</span> ${no}</small></span><span class="char-marks-actions"><button type="button" data-do="char-marks-edit" data-char-index="${index}">Edit card marks</button>${yes || no ? `<button type="button" data-do="char-marks-clear" data-char-index="${index}">Clear</button>` : ''}</span></div>
@@ -109,36 +111,37 @@ export function characterPane(settings, index, name, packName = id => id, trackT
 
 // The card marks editor: every card in the game, searchable, filtered by mark, a page at a time.
 export function editorCards(cards, settings, index, { query = '', filter = 'all' } = {}) {
-  const q = query.trim().toLowerCase(),
+  const search = query.trim().toLowerCase(),
     marks = characterSettings(settings, index).marks;
-  return cards.filter(c => {
-    const m = Number(marks[String(c.id)] || 0);
-    if ((filter === 'yes' && m !== 1) || (filter === 'no' && m !== -1) || (filter === 'marked' && !m)) return false;
-    return !q || cardMatchesQuery(c, q);
+  return cards.filter(card => {
+    const mark = Number(marks[String(card.id)] || 0);
+    if ((filter === 'yes' && mark !== 1) || (filter === 'no' && mark !== -1) || (filter === 'marked' && !mark))
+      return false;
+    return !search || cardMatchesQuery(card, search);
   });
 }
 // One page of the editor: returns {page (clamped), pages, html}; `image(id)` gives a card picture URL.
 export function editorGrid(list, settings, index, page, image) {
   const pages = Math.max(1, Math.ceil(list.length / PAGE)),
-    p = Math.min(Math.max(0, page), pages - 1);
+    pageIndex = Math.min(Math.max(0, page), pages - 1);
   const tiles = list
-    .slice(p * PAGE, p * PAGE + PAGE)
-    .map(c => {
-      const m = savedMark(settings, index, c.id),
-        [cls, sym, label] = MARKS[m];
-      return `<button type="button" class="char-mark-tile ${m === -1 ? 'marked-no' : ''}" data-char-mark="${c.id}" aria-label="${esc(c.name)}: ${label}" title="${esc(c.name)}"><img loading="lazy" src="${image(c.id)}" alt=""><i class="card-mark ${cls}" aria-hidden="true">${sym}</i><span>${esc(c.name)}</span></button>`;
+    .slice(pageIndex * PAGE, pageIndex * PAGE + PAGE)
+    .map(card => {
+      const mark = savedMark(settings, index, card.id),
+        [markClass, symbol, label] = MARKS[mark];
+      return `<button type="button" class="char-mark-tile ${mark === -1 ? 'marked-no' : ''}" data-char-mark="${card.id}" aria-label="${esc(card.name)}: ${label}" title="${esc(card.name)}"><img loading="lazy" src="${image(card.id)}" alt=""><i class="card-mark ${markClass}" aria-hidden="true">${symbol}</i><span>${esc(card.name)}</span></button>`;
     })
     .join('');
   return {
-    page: p,
+    page: pageIndex,
     pages,
-    html: `<div class="char-marks-grid">${tiles || '<p class="muted">No cards match.</p>'}</div><div class="char-marks-pager"><button type="button" data-do="char-marks-page" data-step="-1" ${p ? '' : 'disabled'} aria-label="Previous page">‹</button><span>${p + 1} / ${pages} · ${list.length.toLocaleString()} cards</span><button type="button" data-do="char-marks-page" data-step="1" ${p < pages - 1 ? '' : 'disabled'} aria-label="Next page">›</button></div>`
+    html: `<div class="char-marks-grid">${tiles || '<p class="muted">No cards match.</p>'}</div><div class="char-marks-pager"><button type="button" data-do="char-marks-page" data-step="-1" ${pageIndex ? '' : 'disabled'} aria-label="Previous page">‹</button><span>${pageIndex + 1} / ${pages} · ${list.length.toLocaleString()} cards</span><button type="button" data-do="char-marks-page" data-step="1" ${pageIndex < pages - 1 ? '' : 'disabled'} aria-label="Next page">›</button></div>`
   };
 }
 // Card source (user, 2026-11-18): the whole collection or one pack, the character's starting packs listed first.
 // character: {starting_packs, pack, alternate:{starting_packs}}; packs: [{id,name,common,rare}].
 export function packSources(character, packs) {
-  const byId = new Map(packs.map(p => [p.id, p]));
+  const byId = new Map(packs.map(pack => [pack.id, pack]));
   const start = [
     ...new Set(
       [...(character?.starting_packs || []), ...(character?.alternate?.starting_packs || []), character?.pack].filter(
@@ -146,7 +149,7 @@ export function packSources(character, packs) {
       )
     )
   ];
-  const rest = packs.filter(p => !start.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const rest = packs.filter(pack => !start.includes(pack.id)).sort((a, b) => a.name.localeCompare(b.name));
   return { start: start.map(id => byId.get(id)), rest };
 }
 // The cards of one pack, by name; ids the card list does not know are skipped.
@@ -162,8 +165,9 @@ export function editorMarkup(
   { query = '', filter = 'all', source = 'all' } = {},
   sources = { start: [], rest: [] }
 ) {
-  const opt = (v, label) => `<option value="${v}" ${filter === v ? 'selected' : ''}>${label}</option>`;
-  const pack = p => `<option value="${esc(p.id)}" ${source === p.id ? 'selected' : ''}>${esc(p.name)}</option>`;
-  const from = `<select data-char-marks-source aria-label="Cards from"><option value="all" ${source === 'all' ? 'selected' : ''}>Entire collection</option>${sources.start.length ? `<optgroup label="Starting packs">${sources.start.map(pack).join('')}</optgroup>` : ''}${sources.rest.length ? `<optgroup label="Packs">${sources.rest.map(pack).join('')}</optgroup>` : ''}</select>`;
-  return `<div class="char-marks-editor" data-char-index="${index}"><p class="muted">Tap a card to cycle ☆ → ★ → ✕.</p><div class="char-marks-tools">${from}<input type="search" data-char-marks-search value="${esc(query)}" placeholder="Search cards" aria-label="Search cards"><select data-char-marks-filter aria-label="Show">${opt('all', 'All cards')}${opt('marked', 'Marked')}${opt('yes', '★ only')}${opt('no', '✕ only')}</select>${markAllMarkup()}</div><div class="char-marks-body"></div><div class="char-marks-back"><button type="button" data-do="char-marks-back" data-char-index="${index}">Back</button></div></div>`;
+  const option = (value, label) => `<option value="${value}" ${filter === value ? 'selected' : ''}>${label}</option>`;
+  const packOption = pack =>
+    `<option value="${esc(pack.id)}" ${source === pack.id ? 'selected' : ''}>${esc(pack.name)}</option>`;
+  const from = `<select data-char-marks-source aria-label="Cards from"><option value="all" ${source === 'all' ? 'selected' : ''}>Entire collection</option>${sources.start.length ? `<optgroup label="Starting packs">${sources.start.map(packOption).join('')}</optgroup>` : ''}${sources.rest.length ? `<optgroup label="Packs">${sources.rest.map(packOption).join('')}</optgroup>` : ''}</select>`;
+  return `<div class="char-marks-editor" data-char-index="${index}"><p class="muted">Tap a card to cycle ☆ → ★ → ✕.</p><div class="char-marks-tools">${from}<input type="search" data-char-marks-search value="${esc(query)}" placeholder="Search cards" aria-label="Search cards"><select data-char-marks-filter aria-label="Show">${option('all', 'All cards')}${option('marked', 'Marked')}${option('yes', '★ only')}${option('no', '✕ only')}</select>${markAllMarkup()}</div><div class="char-marks-body"></div><div class="char-marks-back"><button type="button" data-do="char-marks-back" data-char-index="${index}">Back</button></div></div>`;
 }

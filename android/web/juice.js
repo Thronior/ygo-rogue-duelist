@@ -24,27 +24,27 @@ const prefs = () => {
     compat
   };
 };
-// limits v to the range a..b
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// Limits value to the range min..max.
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 // Style pixels: UI Scale zooms the page, so every measured rect goes through pageRect (ui-zoom.js).
 // Centre of an element in page pixels, plus its rect
-const center = el => {
-  const r = pageRect(el);
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
+const center = element => {
+  const rect = pageRect(element);
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, r: rect };
 };
 // Adds a throw-away decorative <div>/<span> (hidden from screen readers) to the page; play() removes it when its animation ends.
-function temp(tag, cls, parent = document.body) {
-  const el = document.createElement(tag);
-  el.className = cls;
-  el.setAttribute('aria-hidden', 'true');
-  parent.append(el);
-  return el;
+function temp(tag, className, parent = document.body) {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.setAttribute('aria-hidden', 'true');
+  parent.append(element);
+  return element;
 }
 // Runs a Web Animation on a temporary element and removes the element afterwards, even if the animation is cancelled.
-function play(el, frames, options) {
-  const a = el.animate(frames, options);
-  a.finished.catch(() => {}).finally(() => el.remove());
-  return a;
+function play(element, frames, options) {
+  const animation = element.animate(frames, options);
+  animation.finished.catch(() => {}).finally(() => element.remove());
+  return animation;
 }
 // Promise that resolves after `ms` milliseconds (real time)
 const later = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -58,8 +58,8 @@ const SOUNDS = {
 };
 let player = () => null;
 // mobile.js gives the effects player here; sounds stay silent until then.
-export function setJuiceSound(play) {
-  player = play;
+export function setJuiceSound(effectsPlayer) {
+  player = effectsPlayer;
 }
 // Any effect file at the effects volume (the survey results quiz).
 export function effectSound(path, gain = 1) {
@@ -76,24 +76,29 @@ function sound(name, { loop = false } = {}) {
 function fadeOut(voice, ms = 90) {
   if (!voice?.pause) return;
   const from = voice.volume,
-    t0 = performance.now();
+    startedAt = performance.now();
   const step = () => {
-    const k = Math.min(1, (performance.now() - t0) / ms);
-    voice.volume = from * (1 - k);
-    if (k < 1) requestAnimationFrame(step);
+    const progress = Math.min(1, (performance.now() - startedAt) / ms);
+    voice.volume = from * (1 - progress);
+    if (progress < 1) requestAnimationFrame(step);
     else voice.pause();
   };
   requestAnimationFrame(step);
 }
 
 // LP danger: each side of the field reddens as that player's LP drains; under 1000 it beats like a heart.
+// Starting LP assumed when a side's is unknown.
+const DEFAULT_START_LP = 8000;
+// The heartbeat starts at CRITICAL_LP or at CRITICAL_LP_SHARE of the starting LP, whichever is lower.
+const CRITICAL_LP = 1000;
+const CRITICAL_LP_SHARE = 0.15;
 // Static gradients whose opacity changes only when LP does.
 // `lp` and `max` are [yours, opponent's] LP and starting LP.
 export function lpDanger(main, lp, max) {
   if (!main) return;
   if (!effectOn('lp')) {
-    main.querySelectorAll(':scope>.fx-danger').forEach(el => el.remove());
-    main.querySelectorAll('.lpbar .life.fx-critical').forEach(el => el.classList.remove('fx-critical'));
+    main.querySelectorAll(':scope>.fx-danger').forEach(overlay => overlay.remove());
+    main.querySelectorAll('.lpbar .life.fx-critical').forEach(life => life.classList.remove('fx-critical'));
     for (const player of [0, 1]) portraitOf(player)?.style.removeProperty('--danger');
     return;
   }
@@ -101,20 +106,20 @@ export function lpDanger(main, lp, max) {
     [0, 'own'],
     [1, 'enemy']
   ]) {
-    let el = main.querySelector(':scope>.fx-danger.' + side);
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'fx-danger ' + side;
-      el.setAttribute('aria-hidden', 'true');
-      main.prepend(el);
+    let overlay = main.querySelector(':scope>.fx-danger.' + side);
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.className = 'fx-danger ' + side;
+      overlay.setAttribute('aria-hidden', 'true');
+      main.prepend(overlay);
     }
-    const start = Math.max(1, max[player] || 8000),
+    const start = Math.max(1, max[player] || DEFAULT_START_LP),
       lost = clamp(1 - lp[player] / start, 0, 1),
       strength = lost ** 1.6;
-    el.style.opacity = (strength * 0.9).toFixed(3);
-    el.style.transform = `scaleY(${(0.55 + 0.45 * lost).toFixed(3)})`;
-    const critical = lp[player] > 0 && lp[player] <= Math.min(1000, start * 0.15);
-    el.classList.toggle('critical', critical);
+    overlay.style.opacity = (strength * 0.9).toFixed(3);
+    overlay.style.transform = `scaleY(${(0.55 + 0.45 * lost).toFixed(3)})`;
+    const critical = lp[player] > 0 && lp[player] <= Math.min(CRITICAL_LP, start * CRITICAL_LP_SHARE);
+    overlay.classList.toggle('critical', critical);
     main
       .querySelector(player ? '.lpbar .life.enemy' : '.lpbar .life:not(.enemy)')
       ?.classList.toggle('fx-critical', critical);
@@ -125,7 +130,7 @@ export function lpDanger(main, lp, max) {
 // `from` and `to` are the bar fill (0..1) before and after the hit.
 export function lpGhost(life, from, to) {
   if (!life || to >= from || prefs().reduced) return;
-  life.querySelectorAll(':scope>.fx-ghost').forEach(g => g.remove());
+  life.querySelectorAll(':scope>.fx-ghost').forEach(oldGhost => oldGhost.remove());
   const ghost = document.createElement('span');
   ghost.className = 'fx-ghost';
   ghost.setAttribute('aria-hidden', 'true');
@@ -144,20 +149,20 @@ const portraitOf = player =>
   document.querySelector(player ? '.duel .field-character:not(.own)' : '.duel .field-character.own');
 // Marks whose turn it is (class fx-turn)
 function portraitTurn(player) {
-  for (const p of [0, 1]) portraitOf(p)?.classList.toggle('fx-turn', p === player);
+  for (const side of [0, 1]) portraitOf(side)?.classList.toggle('fx-turn', side === player);
 }
 // Short flinch; the tier (1-5) sets the size. Added on top of any running animation (composite: add)
 function portraitHit(player, tier) {
-  const el = portraitOf(player),
+  const portrait = portraitOf(player),
     { reduced } = prefs();
-  if (!el || reduced) return;
-  const s = [2, 3, 5, 7, 9][tier - 1];
-  el.animate(
+  if (!portrait || reduced) return;
+  const distance = [2, 3, 5, 7, 9][tier - 1];
+  portrait.animate(
     [
       { translate: '0 0', rotate: '0deg' },
-      { translate: `${-s}px ${s / 3}px`, rotate: `${-s / 3}deg`, offset: 0.2 },
-      { translate: `${s * 0.8}px ${-s / 4}px`, rotate: `${s / 4}deg`, offset: 0.45 },
-      { translate: `${-s / 3}px 0`, rotate: `${-s / 8}deg`, offset: 0.7 },
+      { translate: `${-distance}px ${distance / 3}px`, rotate: `${-distance / 3}deg`, offset: 0.2 },
+      { translate: `${distance * 0.8}px ${-distance / 4}px`, rotate: `${distance / 4}deg`, offset: 0.45 },
+      { translate: `${-distance / 3}px 0`, rotate: `${-distance / 8}deg`, offset: 0.7 },
       { translate: '0 0', rotate: '0deg' }
     ],
     { duration: wall(260 + tier * 40), easing: 'ease-out', composite: 'add' }
@@ -172,10 +177,10 @@ function portraitRevive(player) {
 }
 // Tilts and fades a player's portrait for the KO; the pose holds until the duel screen goes or portraitRevive.
 function portraitKO(player) {
-  const el = portraitOf(player);
-  if (!el) return;
+  const portrait = portraitOf(player);
+  if (!portrait) return;
   koPoses[player]?.cancel();
-  koPoses[player] = el.animate(
+  koPoses[player] = portrait.animate(
     prefs().reduced
       ? [{ opacity: 1 }, { opacity: 0.5 }]
       : [
@@ -191,10 +196,14 @@ function portraitKO(player) {
 // 8000; from 5000 it burns blue. All flames live in one layer behind every card on the mat, so they never
 // cover a card or its numbers. They are animated WebP images: no CSS animation, and the browser repaints
 // only each flame's box at about 9 fps. Three phase-shifted copies keep neighbours out of step.
-// BLUE_AT = ATK from which a flame is blue; MAX_AT = ATK where the flame stops growing; growth() = 0..1 size factor from 2000 ATK
+// FLAME_AT = ATK from which a flame burns; BLUE_AT = ATK from which a flame is blue; MAX_AT = ATK where the flame stops
+// growing; growth() = 0..1 size factor from FLAME_AT
+const FLAME_AT = 2000;
 const BLUE_AT = 5000,
   MAX_AT = 8000,
-  growth = atk => clamp((atk - 2000) / (MAX_AT - 2000), 0, 1);
+  growth = atk => clamp((atk - FLAME_AT) / (MAX_AT - FLAME_AT), 0, 1);
+// Width / height of the flame pictures.
+const FLAME_ASPECT = 0.8;
 // Flame picture: still PNG for reduced motion / lite modes, otherwise one of three animated WebP variants at random
 const flameSrc = (blue, still) =>
   assetURL(
@@ -206,7 +215,7 @@ function powerFlame(zone, atk) {
     img = zone.querySelector(':scope>img'),
     key = zone.dataset.zone;
   let blaze = mat?.querySelector(`:scope>.fx-flame-layer>.fx-blaze[data-for="${key}"]`);
-  if (!mat || !img || !(atk >= 2000)) {
+  if (!mat || !img || !(atk >= FLAME_AT)) {
     delete zone.dataset.fxPower;
     blaze?.remove();
     return;
@@ -249,18 +258,18 @@ function powerFlame(zone, atk) {
 // the image's proportions, its rounded base hides behind the card and its tongues rise around it.
 // Positions and sizes a flame (width grows with ATK) from the card image's layout box.
 function placeBlaze(blaze, zone, img) {
-  const g = growth(Number(blaze.dataset.atk)),
-    w = img.offsetWidth,
-    h = img.offsetHeight,
-    x = zone.offsetLeft + img.offsetLeft,
-    y = zone.offsetTop + img.offsetTop,
-    W = Math.round(w * (1.45 + g)),
-    H = Math.round(W / 0.8);
+  const grow = growth(Number(blaze.dataset.atk)),
+    cardWidth = img.offsetWidth,
+    cardHeight = img.offsetHeight,
+    cardLeft = zone.offsetLeft + img.offsetLeft,
+    cardTop = zone.offsetTop + img.offsetTop,
+    flameWidth = Math.round(cardWidth * (1.45 + grow)),
+    flameHeight = Math.round(flameWidth / FLAME_ASPECT);
   Object.assign(blaze.style, {
-    left: Math.round(x + w / 2 - W / 2) + 'px',
-    top: Math.round(y + h * 1.02 - H) + 'px',
-    width: W + 'px',
-    height: H + 'px'
+    left: Math.round(cardLeft + cardWidth / 2 - flameWidth / 2) + 'px',
+    top: Math.round(cardTop + cardHeight * 1.02 - flameHeight) + 'px',
+    width: flameWidth + 'px',
+    height: flameHeight + 'px'
   });
 }
 // Flames follow layout changes (rotation, window resize) without a re-render.
@@ -269,10 +278,10 @@ addEventListener('resize', () => {
   if (placing || !document.querySelector('.fx-blaze')) return;
   placing = requestAnimationFrame(() => {
     placing = 0;
-    for (const b of document.querySelectorAll('.fx-blaze')) {
-      const zone = b.closest('.mat')?.querySelector(`.zone[data-zone="${b.dataset.for}"]`),
+    for (const blaze of document.querySelectorAll('.fx-blaze')) {
+      const zone = blaze.closest('.mat')?.querySelector(`.zone[data-zone="${blaze.dataset.for}"]`),
         img = zone?.querySelector(':scope>img');
-      if (img) placeBlaze(b, zone, img);
+      if (img) placeBlaze(blaze, zone, img);
     }
   });
 });
@@ -287,7 +296,7 @@ function handLimit(hand, limit) {
   hand.classList.toggle('fx-overflow', excess > 0);
   hand.classList.toggle('fx-jitter-2', excess === 2);
   hand.classList.toggle('fx-jitter-3', excess >= 3);
-  cards.forEach((b, i) => b.classList.toggle('fx-excess', excess > 0 && i >= limit));
+  cards.forEach((card, i) => card.classList.toggle('fx-excess', excess > 0 && i >= limit));
 }
 
 // Deck-out warning on your deck pile: amber at 10, a red pulse at 5, faster at 2.
@@ -302,16 +311,18 @@ function deckWarning(pile, count) {
   }
   pile.dataset.fxDeck = level;
   if (!pile.querySelector(':scope>.fx-pile-glow')) {
-    const g = document.createElement('span');
-    g.className = 'fx-pile-glow';
-    g.setAttribute('aria-hidden', 'true');
-    pile.prepend(g);
+    const glow = document.createElement('span');
+    glow.className = 'fx-pile-glow';
+    glow.setAttribute('aria-hidden', 'true');
+    pile.prepend(glow);
   }
 }
 
+// Cards a player may keep in hand at the end of the turn, unless the caller says otherwise.
+const HAND_LIMIT = 6;
 // Once per duel render: flames, hand limit, deck warning and the turn rim.
 // Called after each duel render with the duel root element: turnPlayer is 0 or 1, deck = your deck size, handLimit = hand size limit.
-export function syncDuel(root, { turnPlayer, deck, handLimit: limit = 6 } = {}) {
+export function syncDuel(root, { turnPlayer, deck, handLimit: limit = HAND_LIMIT } = {}) {
   const main = root.querySelector('.duel-main');
   if (!main) return;
   const zones = [...root.querySelectorAll('.mat .zone[data-zone^="0,4,"],.mat .zone[data-zone^="1,4,"]')];
@@ -319,8 +330,8 @@ export function syncDuel(root, { turnPlayer, deck, handLimit: limit = 6 } = {}) 
     const stat = zone.dataset.code ? zone.querySelector('[data-stat=attack]') : null;
     powerFlame(zone, stat && effectOn('flames') ? Number(stat.dataset.value) : 0);
   }
-  for (const b of root.querySelectorAll('.fx-blaze'))
-    if (!b.closest('.mat')?.querySelector(`.zone[data-zone="${b.dataset.for}"][data-code]`)) b.remove();
+  for (const blaze of root.querySelectorAll('.fx-blaze'))
+    if (!blaze.closest('.mat')?.querySelector(`.zone[data-zone="${blaze.dataset.for}"][data-code]`)) blaze.remove();
   const warnings = effectOn('warnings');
   handLimit(main.querySelector(':scope>.hand'), warnings ? limit : Infinity);
   deckWarning(root.querySelector('.zone.pile[data-pile="0,deck"]'), warnings ? deck : Infinity);
@@ -334,13 +345,14 @@ export const buzz = ms => {
   if (effectOn('vibration')) globalThis.ShadowNative?.vibrate?.(ms);
 };
 // 1-5 size class of a damage amount (500, 1000, 2000 and 4000 are the steps)
-export const damageTier = n => (n >= 4000 ? 5 : n >= 2000 ? 4 : n >= 1000 ? 3 : n >= 500 ? 2 : 1);
+export const damageTier = amount =>
+  amount >= 4000 ? 5 : amount >= 2000 ? 4 : amount >= 1000 ? 3 : amount >= 500 ? 2 : 1;
 // Sizes a floating damage / heal number by its amount (log scale); heals are smaller.
-export function scaleNumber(el, amount, heal = false) {
+export function scaleNumber(element, amount, heal = false) {
   if (!effectOn('impact')) return;
   const tier = damageTier(amount);
-  el.classList.add('fx-dmg', 't' + (heal ? 1 : tier));
-  el.style.scale = String(
+  element.classList.add('fx-dmg', 't' + (heal ? 1 : tier));
+  element.style.scale = String(
     heal
       ? clamp(0.75 + 0.25 * Math.log2(amount / 250), 0.75, 1.8)
       : clamp(0.75 + 0.32 * Math.log2(amount / 250), 0.75, 2.3)
@@ -389,7 +401,7 @@ export function hit(player, amount, before, survived = false) {
 // Finishers. PERFECT is a blade cut with no shake; every 1000 overkill changes the word and its show:
 // letters slam in from DEVASTATING, a flash from ANNIHILATION, shockwave rings from CATACLYSM, and each
 // word has its own voice line. Resolves when the banner is gone, so the victory screens wait for it.
-// The finisher banner words; the word is picked by overkill / 1000 (bigger overkill = later word).
+// The finisher banner words; the word is picked by overkill / OVERKILL_PER_WORD (bigger overkill = later word).
 export const KILL_WORDS = [
   'OVERKILL',
   'BRUTAL',
@@ -400,6 +412,8 @@ export const KILL_WORDS = [
   'APOCALYPSE',
   'GODLIKE'
 ];
+// Overkill damage that moves the finisher one word further along KILL_WORDS.
+const OVERKILL_PER_WORD = 1000;
 // finishing = the running finisher's promise (null when none)
 let finishing = null;
 // Resolves when the current finisher banner is gone (immediately when none).
@@ -415,7 +429,7 @@ let defeatLines = ['assets/sfx/you-lose.wav'],
   lastDefeat = -1;
 // `files` = names inside assets/sfx/lose (from content.loseVoices).
 export function setDefeatVoices(files = []) {
-  defeatLines = ['assets/sfx/you-lose.wav', ...files.map(f => 'assets/sfx/lose/' + f)];
+  defeatLines = ['assets/sfx/you-lose.wav', ...files.map(file => 'assets/sfx/lose/' + file)];
   lastDefeat = -1;
 }
 // A mod opponent's own line when they win (lines.json, mod-cosmetics-ui.js) plays instead of the next defeat voice.
@@ -436,10 +450,10 @@ export function defeatVoice() {
     later(VOICE_DELAY).then(() => player(path, { gain: 1.4, voice: true }));
     return;
   }
-  let i = Math.floor(Math.random() * defeatLines.length);
-  if (i === lastDefeat) i = (i + 1) % defeatLines.length;
-  lastDefeat = i;
-  const path = defeatLines[i];
+  let pick = Math.floor(Math.random() * defeatLines.length);
+  if (pick === lastDefeat) pick = (pick + 1) % defeatLines.length;
+  lastDefeat = pick;
+  const path = defeatLines[pick];
   later(VOICE_DELAY).then(() => player(path, { gain: 1.4, voice: true }));
 }
 // Boss monsters announce themselves during their summon animation (legendary-summon.js).
@@ -459,18 +473,18 @@ function finisher(overkill) {
     const word =
       overkill <= 0
         ? 'perfect'
-        : KILL_WORDS[Math.min(KILL_WORDS.length - 1, Math.floor(overkill / 1000))].toLowerCase();
+        : KILL_WORDS[Math.min(KILL_WORDS.length - 1, Math.floor(overkill / OVERKILL_PER_WORD))].toLowerCase();
     later(VOICE_DELAY).then(() => sound('kill-' + word));
     return null;
   }
   if (overkill <= 0) return (finishing = perfect(reduced, lite));
-  const level = Math.min(KILL_WORDS.length - 1, Math.floor(overkill / 1000)),
+  const level = Math.min(KILL_WORDS.length - 1, Math.floor(overkill / OVERKILL_PER_WORD)),
     word = KILL_WORDS[level],
     banner = temp('div', 'fx-banner lv' + level);
   banner.style.setProperty('--lv', level);
   banner.setAttribute('role', 'status');
   banner.removeAttribute('aria-hidden');
-  banner.innerHTML = `<span class="word" data-text="${word}">${[...word].map(ch => `<b>${ch}</b>`).join('')}</span><small>+${statText(overkill, n => n.toLocaleString())} DAMAGE</small>`;
+  banner.innerHTML = `<span class="word" data-text="${word}">${[...word].map(letter => `<b>${letter}</b>`).join('')}</span><small>+${statText(overkill, amount => amount.toLocaleString())} DAMAGE</small>`;
   const show = play(
     banner,
     reduced
@@ -485,8 +499,8 @@ function finisher(overkill) {
     { duration: wall(1500 + level * 120), easing: 'ease-out' }
   );
   if (!reduced && !lite && level >= 3)
-    banner.querySelectorAll('.word b').forEach((b, k) =>
-      b.animate(
+    banner.querySelectorAll('.word b').forEach((letter, k) =>
+      letter.animate(
         [
           { opacity: 0, translate: '0 -40%', scale: 1.8 },
           { opacity: 1, translate: '0 0', scale: 1 }
@@ -500,10 +514,10 @@ function finisher(overkill) {
     play(flash, [{ opacity: 0.25 + level * 0.05 }, { opacity: 0 }], { duration: wall(500) });
   }
   if (!reduced && !lite && level >= 5) {
-    const r = pageRect(banner);
+    const rect = pageRect(banner);
     for (let i = 0; i < level - 4; i++) {
       const ring = temp('div', 'fx-shockwave fx-finish-ring lv' + level);
-      Object.assign(ring.style, { left: r.left + r.width / 2 + 'px', top: r.top + r.height * 0.4 + 'px' });
+      Object.assign(ring.style, { left: rect.left + rect.width / 2 + 'px', top: rect.top + rect.height * 0.4 + 'px' });
       play(
         ring,
         [
@@ -572,12 +586,12 @@ function perfect(reduced, lite) {
     ],
     { duration: wall(1100), easing: 'cubic-bezier(.7,0,.3,1)' }
   );
-  for (const [cls, dx, dy] of [
+  for (const [half, dx, dy] of [
     ['top', -16, -3],
     ['bottom', 16, 3]
   ])
     banner
-      .querySelector('.slice.' + cls)
+      .querySelector('.slice.' + half)
       .animate(
         [
           { translate: '0 0' },
@@ -614,13 +628,16 @@ export function heal(player, amount) {
       composite: 'add'
     });
   if (reduced || lite || !life || !effectOn('impact')) return;
-  const { r } = center(life),
-    n = clamp(Math.round(amount / 300), 4, 16);
-  for (let i = 0; i < n; i++) {
-    const s = temp('div', 'fx-spark');
-    Object.assign(s.style, { left: r.left + Math.random() * r.width + 'px', top: r.top + r.height / 2 + 'px' });
+  const { r: rect } = center(life),
+    sparks = clamp(Math.round(amount / 300), 4, 16);
+  for (let i = 0; i < sparks; i++) {
+    const spark = temp('div', 'fx-spark');
+    Object.assign(spark.style, {
+      left: rect.left + Math.random() * rect.width + 'px',
+      top: rect.top + rect.height / 2 + 'px'
+    });
     play(
-      s,
+      spark,
       [
         { opacity: 0, translate: '0 0', scale: 0.6 },
         { opacity: 1, offset: 0.2 },
@@ -649,11 +666,11 @@ export function heal(player, amount) {
 export function statPop(zone, delta) {
   if (!zone?.isConnected || !delta || !effectOn('stat')) return;
   const { reduced, compat } = prefs(),
-    { x, r } = center(zone),
+    { x, r: rect } = center(zone),
     pop = temp('div', 'fx-stat-pop ' + (delta > 0 ? 'up' : 'down'));
   pop.textContent = (delta > 0 ? '▲ +' : '▼ ') + statText(Math.abs(delta)) + ' ATK';
   pop.style.left = x + 'px';
-  pop.style.top = r.top + 'px';
+  pop.style.top = rect.top + 'px';
   pop.style.fontSize = clamp(13 + Math.abs(delta) / 120, 14, 34) + 'px';
   play(
     pop,
@@ -715,18 +732,18 @@ export function summonWeight(zone, level) {
     huge = level >= 10;
   later(wall(heavy ? 360 : 260)).then(() => {
     if (!zone.isConnected) return;
-    const { x, y, r } = center(zone);
+    const { x, y, r: rect } = center(zone);
     if (!lite && !reduced)
       for (let i = 0; i < (huge ? 3 : heavy ? 2 : 1); i++) {
-        const d = temp('div', 'fx-dust');
-        Object.assign(d.style, {
-          left: x - r.width * 0.6 + 'px',
-          top: y - r.width * 0.6 + 'px',
-          width: r.width * 1.2 + 'px',
-          height: r.width * 1.2 + 'px'
+        const dust = temp('div', 'fx-dust');
+        Object.assign(dust.style, {
+          left: x - rect.width * 0.6 + 'px',
+          top: y - rect.width * 0.6 + 'px',
+          width: rect.width * 1.2 + 'px',
+          height: rect.width * 1.2 + 'px'
         });
         play(
-          d,
+          dust,
           [
             { opacity: 0.9, scale: 0.6 },
             { opacity: 0, scale: huge ? 3.2 : heavy ? 2.4 : 1.7 }
@@ -748,10 +765,13 @@ export function summonWeight(zone, level) {
 // clips its overflow). 0-59 count and pop; 60+ a gold total and a coin burst; 150+ a glow ring and each
 // line lights up in turn; 300+ a light runs around the frame, the total turns radiant and coins cascade.
 // Size class 1-4 of a coin reward (60, 150 and 300 coins are the steps)
-export const coinTier = n => (n >= 300 ? 4 : n >= 150 ? 3 : n >= 60 ? 2 : 1);
+export const coinTier = coins => (coins >= 300 ? 4 : coins >= 150 ? 3 : coins >= 60 ? 2 : 1);
 // Coin reward text: every reward pops up behind the window, smallest first. The window's backdrop can't sit under other
 // content, so while this runs the layer draws the same gradient and the backdrop goes clear (.reward-text-stage).
 let stopText = null;
+// Most reward lines that pop up at once (Performance or Compatibility mode, otherwise).
+const MAX_REWARD_LINES_LITE = 10;
+const MAX_REWARD_LINES = 30;
 // Stops the coin reward text animation.
 export function stopRewardText() {
   stopText?.();
@@ -766,7 +786,7 @@ export function rewardText(box, rewards, onPop = () => {}) {
   const rows = Object.entries(rewards || {})
     .filter(([, value]) => value > 0)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, lite ? 10 : 30)
+    .slice(0, lite ? MAX_REWARD_LINES_LITE : MAX_REWARD_LINES)
     .reverse();
   if (!rows.length) return;
   const layer = temp('div', 'reward-text-layer'),
@@ -791,33 +811,33 @@ export function rewardText(box, rewards, onPop = () => {}) {
         () => {
           const tier = rewardTier(value),
             weight = rewardWeight(value, top, tier),
-            el = temp('div', 'reward-text ' + tier, layer),
+            line = temp('div', 'reward-text ' + tier, layer),
             duration = wall((1300 + 3200 * weight) * (tight ? 0.7 : 1)),
             now = performance.now();
-          el.textContent = `+${value.toLocaleString('en-US')} ${label}`;
-          el.style.zIndex = Math.round(weight * 10);
+          line.textContent = `+${value.toLocaleString('en-US')} ${label}`;
+          line.style.zIndex = Math.round(weight * 10);
           let size = 12 + (largest - 12) * weight ** 1.5;
-          el.style.fontSize = size + 'px';
+          line.style.fontSize = size + 'px';
           // Long lines shrink to fit the screen rather than being cut off.
-          if (el.scrollWidth > width - 12) {
-            size = Math.max(12, (size * (width - 12)) / el.scrollWidth);
-            el.style.fontSize = size + 'px';
+          if (line.scrollWidth > width - 12) {
+            size = Math.max(12, (size * (width - 12)) / line.scrollWidth);
+            line.style.fontSize = size + 'px';
           }
           const spot = rewardTextSpot(
-            el.offsetWidth,
-            el.offsetHeight,
+            line.offsetWidth,
+            line.offsetHeight,
             width,
             height,
             frame,
-            (taken = taken.filter(x => x.until > now)),
+            (taken = taken.filter(placed => placed.until > now)),
             weight
           );
           taken.push({ ...spot, until: now + duration * 0.85 });
-          el.style.left = spot.x + 'px';
-          el.style.top = spot.y + 'px';
+          line.style.left = spot.x + 'px';
+          line.style.top = spot.y + 'px';
           const peak = 0.3 + 0.7 * weight;
           play(
-            el,
+            line,
             [
               { opacity: 0, scale: 0.72, translate: '0 8px' },
               { opacity: peak, scale: 1, translate: '0 0', offset: 0.12 },
@@ -841,7 +861,9 @@ export function coinTally(tally, amount) {
     box = tally.closest('dialog') || tally,
     number = total.firstChild,
     tier = effectOn('coins') ? coinTier(amount) : 1;
-  box.querySelectorAll('.fx-tally-ring,.fx-frame,.fx-shine,.fx-in-coin,.fx-row-light').forEach(e => e.remove());
+  box
+    .querySelectorAll('.fx-tally-ring,.fx-frame,.fx-shine,.fx-in-coin,.fx-row-light')
+    .forEach(effect => effect.remove());
   total.classList.remove('fx-gold', 'fx-radiant');
   const rows = [...tally.querySelectorAll('.reward-tally-lines .row,.reward-tally-lines summary')];
   if (!reduced)
@@ -858,19 +880,19 @@ export function coinTally(tally, amount) {
     start = performance.now();
   let shown = -1;
   // Shows the count-up value, touching the DOM only when the whole number changes.
-  const paint = v => {
-    const n = Math.round(v);
-    if (n !== shown && number) {
-      shown = n;
-      number.textContent = '+' + n.toLocaleString() + ' ';
+  const paint = value => {
+    const whole = Math.round(value);
+    if (whole !== shown && number) {
+      shown = whole;
+      number.textContent = '+' + whole.toLocaleString() + ' ';
     }
   };
   // Every other frame, like the game's own counters.
   const step = now => {
     if (!total.isConnected) return;
-    const t = duration ? Math.min(1, (now - start) / duration) : 1;
-    paint(amount * (1 - (1 - t) ** 3));
-    if (t < 1) requestAnimationFrame(() => requestAnimationFrame(step));
+    const progress = duration ? Math.min(1, (now - start) / duration) : 1;
+    paint(amount * (1 - (1 - progress) ** 3));
+    if (progress < 1) requestAnimationFrame(() => requestAnimationFrame(step));
     else land();
   };
   requestAnimationFrame(step);
@@ -917,20 +939,20 @@ export function coinTally(tally, amount) {
     }
   }
 }
-// Adds `n` animated coin pictures inside the window `box`, starting at the element `from`.
-function coinsInside(box, from, n, cascade) {
-  const b = pageRect(box),
-    f = pageRect(from),
-    cx = f.left - b.left + f.width / 2,
-    cy = f.top - b.top + f.height / 2,
+// Adds `count` animated coin pictures inside the window `box`, starting at the element `from`.
+function coinsInside(box, from, count, cascade) {
+  const boxRect = pageRect(box),
+    fromRect = pageRect(from),
+    startX = fromRect.left - boxRect.left + fromRect.width / 2,
+    startY = fromRect.top - boxRect.top + fromRect.height / 2,
     src = assetURL('assets/ui/coins.png');
-  for (let i = 0; i < n; i++) {
-    const c = temp('img', 'fx-in-coin', box);
-    c.src = src;
-    c.alt = '';
-    const x = cascade ? b.width * (0.08 + 0.84 * Math.random()) : cx,
-      y = cascade ? -24 : cy;
-    Object.assign(c.style, { left: x - 11 + 'px', top: y - 11 + 'px' });
+  for (let i = 0; i < count; i++) {
+    const coin = temp('img', 'fx-in-coin', box);
+    coin.src = src;
+    coin.alt = '';
+    const x = cascade ? boxRect.width * (0.08 + 0.84 * Math.random()) : startX,
+      y = cascade ? -24 : startY;
+    Object.assign(coin.style, { left: x - 11 + 'px', top: y - 11 + 'px' });
     const frames = cascade
       ? [
           { opacity: 0, translate: '0 0', rotate: '0deg' },
@@ -938,7 +960,7 @@ function coinsInside(box, from, n, cascade) {
           { opacity: 1, offset: 0.8 },
           {
             opacity: 0,
-            translate: `${(Math.random() - 0.5) * 40}px ${b.height * (0.7 + 0.25 * Math.random())}px`,
+            translate: `${(Math.random() - 0.5) * 40}px ${boxRect.height * (0.7 + 0.25 * Math.random())}px`,
             rotate: `${(Math.random() - 0.5) * 540}deg`
           }
         ]
@@ -946,18 +968,18 @@ function coinsInside(box, from, n, cascade) {
           { opacity: 0, translate: '0 0', scale: 0.4 },
           {
             opacity: 1,
-            translate: `${(Math.random() - 0.5) * b.width * 0.7}px ${-30 - Math.random() * 50}px`,
+            translate: `${(Math.random() - 0.5) * boxRect.width * 0.7}px ${-30 - Math.random() * 50}px`,
             scale: 1,
             offset: 0.45
           },
           {
             opacity: 0,
-            translate: `${(Math.random() - 0.5) * b.width * 0.8}px ${20 + Math.random() * 60}px`,
+            translate: `${(Math.random() - 0.5) * boxRect.width * 0.8}px ${20 + Math.random() * 60}px`,
             scale: 0.7,
             rotate: `${(Math.random() - 0.5) * 360}deg`
           }
         ];
-    play(c, frames, {
+    play(coin, frames, {
       duration: wall(cascade ? 1100 + Math.random() * 500 : 800 + Math.random() * 300),
       delay: wall(i * (cascade ? 70 : 25)),
       easing: cascade ? 'ease-in' : 'cubic-bezier(.2,.7,.4,1)',
@@ -984,18 +1006,18 @@ export function buy(products, balance, prices) {
       price = prices[k] || 10,
       delay = k * 180;
     if (to && !reduced && !lite)
-      for (let i = 0, n = clamp(Math.round(price / 12), 3, 10); i < n; i++) {
-        const c = temp('img', 'fx-coin');
-        c.src = coin;
-        c.alt = '';
-        Object.assign(c.style, { left: to.x - 13 + 'px', top: to.y - 13 + 'px' });
-        const mx = (x - to.x) / 2 + (Math.random() - 0.5) * 60,
-          my = Math.min(0, (y - to.y) / 2) - 60 - Math.random() * 40;
+      for (let i = 0, coins = clamp(Math.round(price / 12), 3, 10); i < coins; i++) {
+        const flyingCoin = temp('img', 'fx-coin');
+        flyingCoin.src = coin;
+        flyingCoin.alt = '';
+        Object.assign(flyingCoin.style, { left: to.x - 13 + 'px', top: to.y - 13 + 'px' });
+        const midX = (x - to.x) / 2 + (Math.random() - 0.5) * 60,
+          midY = Math.min(0, (y - to.y) / 2) - 60 - Math.random() * 40;
         play(
-          c,
+          flyingCoin,
           [
             { opacity: 0, translate: '0 0', scale: 0.7 },
-            { opacity: 1, translate: `${mx}px ${my}px`, scale: 1, offset: 0.45 },
+            { opacity: 1, translate: `${midX}px ${midY}px`, scale: 1, offset: 0.45 },
             { opacity: 1, translate: `${x - to.x}px ${y - to.y}px`, scale: 0.6, offset: 0.92 },
             { opacity: 0, translate: `${x - to.x}px ${y - to.y}px`, scale: 0.3 }
           ],
@@ -1030,10 +1052,10 @@ export function buy(products, balance, prices) {
         { duration: wall(1400), easing: 'ease-out' }
       );
       if (!reduced && !lite) {
-        const b = temp('div', 'fx-burst');
-        Object.assign(b.style, { left: x + 'px', top: y + 'px' });
+        const burst = temp('div', 'fx-burst');
+        Object.assign(burst.style, { left: x + 'px', top: y + 'px' });
         play(
-          b,
+          burst,
           [
             { opacity: 1, scale: 0.3 },
             { opacity: 0, scale: 1.8 }
@@ -1055,12 +1077,14 @@ export function buy(products, balance, prices) {
 // through others of its kind (cards, packs, relics) and lands left to right on the new art. One image strip
 // per item, moved with transform only; the reel sound loops while anything spins and fades as the last lands.
 const kindOf = src => (/\/relics\//.test(src) ? 'relic' : /\/(packs|decks)\//.test(src) ? 'pack' : 'card');
+// Chance that a landed reel item glints.
+const GLINT_CHANCE = 0.25;
 let spinToken = 0,
   reelVoice = null;
 // The picture src of every shop product, in order (read before a reroll, passed to reroll() after).
 export function shopArt(root) {
   return [...root.querySelectorAll('.shop-product .product-art')].map(
-    a => a.querySelector(':scope>img')?.getAttribute('src') || null
+    art => art.querySelector(':scope>img')?.getAttribute('src') || null
   );
 }
 // Slot-machine effect on the shop products after a reroll; `previous` = shopArt() from before the reroll.
@@ -1107,7 +1131,7 @@ export function reroll(root, previous) {
     const box = item.box,
       height = box.height;
     if (!height) return;
-    const pool = [...(pools[kindOf(final)] || [])].filter(s => s !== final),
+    const pool = [...(pools[kindOf(final)] || [])].filter(src => src !== final),
       spins = 4 + Math.floor(i / 3);
     // A random order each spin (2026-11-05); the final art never passes by before it lands.
     const srcs = [
@@ -1130,10 +1154,10 @@ export function reroll(root, previous) {
     });
     reel.style.setProperty('--h', height + 'px');
     for (const src of srcs) {
-      const s = document.createElement('img');
-      s.src = src;
-      s.alt = '';
-      strip.append(s);
+      const picture = document.createElement('img');
+      picture.src = src;
+      picture.alt = '';
+      strip.append(picture);
     }
     reel.append(strip);
     art.classList.add('fx-spinning');
@@ -1158,9 +1182,9 @@ export function reroll(root, previous) {
           fadeOut(reelVoice);
           reelVoice = null;
         }
-        if (art.isConnected && Math.random() < 0.25) {
-          const g = temp('div', 'fx-glint', art);
-          later(700).then(() => g.remove());
+        if (art.isConnected && Math.random() < GLINT_CHANCE) {
+          const glint = temp('div', 'fx-glint', art);
+          later(700).then(() => glint.remove());
         }
       });
   });

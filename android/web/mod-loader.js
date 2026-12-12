@@ -42,13 +42,26 @@ export const modsReleased = () => MODS_RELEASED || /^mod-game\./.test(globalThis
 // means that start crashed, so the mods are skipped once.
 const BOOTING = 'ygo-mods-booting',
   params = new URLSearchParams(globalThis.location?.search || '');
+// How long the start waits for the installed apps' mods folder to sync, and for the list of installed mods (ms).
+const FOLDER_SYNC_TIMEOUT_MS = 20000,
+  MOD_LIST_TIMEOUT_MS = 4000;
+// A relic picture cut from a card: the illustration box as fractions of the card (as tools/generate_art_crops.py
+// cuts it), at most RELIC_ART_MAX_PX on its longer side, saved as JPEG at this quality.
+const RELIC_ART_LEFT = 0.12,
+  RELIC_ART_TOP = 0.192,
+  RELIC_ART_RIGHT = 0.88,
+  RELIC_ART_BOTTOM = 0.7,
+  RELIC_ART_MAX_PX = 512,
+  RELIC_ART_JPEG_QUALITY = 0.9;
 // Mod pictures and sounds: path -> blob: URL, made the first time the path is asked for (a large mod has thousands).
 class LazyURLs extends Map {
   get(path) {
-    const v = super.get(path);
-    if (!v || typeof v !== 'object') return v;
+    const entry = super.get(path);
+    if (!entry || typeof entry !== 'object') return entry;
     const url = URL.createObjectURL(
-      v.data instanceof Blob && v.data.type === v.type ? v.data : new Blob([v.data], { type: v.type })
+      entry.data instanceof Blob && entry.data.type === entry.type
+        ? entry.data
+        : new Blob([entry.data], { type: entry.type })
     );
     super.set(path, url);
     return url;
@@ -72,7 +85,7 @@ const state = {
   generatedScripts: {}
 };
 const decoder = new TextDecoder(),
-  utf8 = b => decoder.decode(b).replace(/^﻿/, '');
+  utf8 = bytes => decoder.decode(bytes).replace(/^﻿/, '');
 const ASSET = /^(assets|sound|textures)\//;
 const MIME = {
   jpg: 'image/jpeg',
@@ -107,14 +120,18 @@ async function load() {
   await loadMods();
   if (state.test) return;
   try {
-    await guardSave({ onNormalSave: state.active && !state.separateSave, mods: state.mods.map(m => m.manifest.name) });
+    await guardSave({
+      onNormalSave: state.active && !state.separateSave,
+      mods: state.mods.map(mod => mod.manifest.name)
+    });
   } catch (error) {
     state.problems.push('No copy of your save could be kept before the mods played on it: ' + error.message);
   }
 }
 // Picks the mods to load this start (a Maker test, or the enabled and trusted installed ones) and activates them.
 async function loadMods() {
-  // Not released to players yet (user, 2026-12-07: hidden in 0.2.54): only Mod Maker tests and the mod-game test site load mods.
+  // While mods are not released to players (user, 2026-12-07: hidden in 0.2.54; released 2026-12-09), only Mod Maker
+  // tests and the mod-game test site load them.
   if (!modsReleased() && !testRequested()) return;
   // A test from the Mod Maker (mod-test.js): only the tested mod and installed mods it needs, never the crash skip.
   if (testRequested()) {
@@ -126,7 +143,7 @@ async function loadMods() {
       installed = needs.size ? await listMods().catch(() => []) : [];
     await activate([
       ...installed.filter(
-        m => needs.has(m.id) && m.id !== test.record.id && m.enabled && (!m.code.length || m.trusted)
+        mod => needs.has(mod.id) && mod.id !== test.record.id && mod.enabled && (!mod.code.length || mod.trusted)
       ),
       test.record
     ]);
@@ -143,8 +160,8 @@ async function loadMods() {
     typeof globalThis.ShadowNative?.modsFolderList === 'function'
   ) {
     const folder = await Promise.race([
-      import('./mod-folder.js').then(m => m.syncModsFolder()).catch(() => null),
-      new Promise(resolve => setTimeout(() => resolve(null), 20000))
+      import('./mod-folder.js').then(module => module.syncModsFolder()).catch(() => null),
+      new Promise(resolve => setTimeout(() => resolve(null), FOLDER_SYNC_TIMEOUT_MS))
     ]);
     if (folder) {
       state.folder = folder.installed;
@@ -153,12 +170,12 @@ async function loadMods() {
   }
   const installed = await Promise.race([
     listMods().catch(() => []),
-    new Promise(resolve => setTimeout(() => resolve([]), 4000))
+    new Promise(resolve => setTimeout(() => resolve([]), MOD_LIST_TIMEOUT_MS))
   ]);
-  const enabled = installed.filter(m => m.enabled && (!m.code.length || m.trusted));
+  const enabled = installed.filter(mod => mod.enabled && (!mod.code.length || mod.trusted));
   if (!enabled.length) return;
   if (crashed) {
-    state.skipped = enabled.map(m => m.manifest.name);
+    state.skipped = enabled.map(mod => mod.manifest.name);
     try {
       localStorage.removeItem(BOOTING);
     } catch {}
@@ -198,25 +215,25 @@ async function activate(enabled) {
     'save:' +
     state.mods
       .filter(usesOwnSave)
-      .map(m => m.id)
+      .map(mod => mod.id)
       .sort()
       .join('+');
   // Only mods whose maker asked for a separate save used the one save of before Dec 10 ("save").
-  state.oldSave = state.mods.some(m => usesOwnSave(m) && m.manifest.separateSave);
+  state.oldSave = state.mods.some(mod => usesOwnSave(mod) && mod.manifest.separateSave);
   // A mod's options change play (mod-options.js), so rooms pair only players who set them the same way.
   const ids = state.mods
     .map(
-      m =>
-        m.id +
+      mod =>
+        mod.id +
         '@' +
-        m.manifest.version +
+        mod.manifest.version +
         ':' +
-        m.hash +
-        (m.manifest.options?.length ? ':' + JSON.stringify(optionValues(m)) : '')
+        mod.hash +
+        (mod.manifest.options?.length ? ':' + JSON.stringify(optionValues(mod)) : '')
     )
     .join('|');
-  state.hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ids))), n =>
-    n.toString(16).padStart(2, '0')
+  state.hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ids))), byte =>
+    byte.toString(16).padStart(2, '0')
   ).join('');
   for (const mod of state.mods)
     for (const [path, bytes] of mod.files) {
@@ -239,12 +256,12 @@ async function activate(enabled) {
   // New languages (i18n/<code>.json with a "language" entry): listed in the language picker beside the game's own.
   for (const mod of state.mods)
     for (const path of mod.files.keys()) {
-      const m = /^i18n\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(path);
-      if (!m) continue;
+      const language = /^i18n\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(path);
+      if (!language) continue;
       const info = readJSON(mod.files, path)?.language;
       if (!info) continue;
       addLanguage(
-        m[1],
+        language[1],
         info.name,
         info.locale,
         info.flag ? state.assets.get(String(info.flag).replace(/^\.\//, '')) : null
@@ -266,7 +283,7 @@ const patchCampaign = files => patchCampaignFiles(files, state.mods, state.probl
 let observing = false;
 // content.json with the mods' cards merged in.
 const patchContent = content => {
-  const before = new Set([...content.cards, ...(content.tokenCards || [])].map(c => Number(c.id))),
+  const before = new Set([...content.cards, ...(content.tokenCards || [])].map(card => Number(card.id))),
     out = patchContentFile(content, state.mods, state.problems, new Set(state.cardArt.keys()));
   // A card a mod adds without a picture gets a drawn stand-in (mod-card-picture.js), or the card preloader stops the game.
   for (const card of [...out.cards, ...(out.tokenCards || [])]) {
@@ -294,15 +311,15 @@ const officialExtras = () =>
     const ids = modCards(state.mods).added.map(({ card }) => card.id);
     if (!ids.length) return null;
     const get = async path => {
-      const r = await nativeFetch(new URL(path, base()));
-      if (!r.ok) throw Error(`${path}: ${r.status}`);
-      return r.json();
+      const response = await nativeFetch(new URL(path, base()));
+      if (!response.ok) throw Error(`${path}: ${response.status}`);
+      return response.json();
     };
     try {
       return await officialCardExtras(
         ids,
         () => get('edopro-cards/index.json').catch(() => null),
-        n => get(`edopro-cards/${n}.json`)
+        part => get(`edopro-cards/${part}.json`)
       );
     } catch (error) {
       console.error('Mods: official card scripts', error);
@@ -312,7 +329,7 @@ const officialExtras = () =>
   })());
 // Copies keys of `from` that `target` lacks (the game's own and the mods' entries win).
 const fillIn = (target, from) => {
-  for (const [k, v] of Object.entries(from || {})) if (!(k in target)) target[k] = v;
+  for (const [key, value] of Object.entries(from || {})) if (!(key in target)) target[key] = value;
   return target;
 };
 // engine-data.json with the official extras filled in, then the mods' card data.
@@ -345,10 +362,10 @@ function relativePath(input) {
 // A 200 JSON response holding `value` (a patched file).
 const jsonResponse = value =>
   new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } });
-// Runs fn on a fetched JSON file and answers with the result; failed responses pass through.
-async function patched(response, fn) {
+// Runs `patch` on a fetched JSON file and answers with the result; failed responses pass through.
+async function patched(response, patch) {
   if (!response.ok) return response;
-  return jsonResponse(await fn(await response.json()));
+  return jsonResponse(await patch(await response.json()));
 }
 // Passes everything else on to the fetch in place when mods load, never the browser's own: servers.js has wrapped it
 // by then to sign online requests (sibling modules run while this one awaits). Calling the captured native fetch
@@ -369,11 +386,12 @@ function installFetch() {
       if (/^scripts(-\d+)?\.json$/.test(path)) return patched(await nativeFetch(input, init), patchScripts);
       // Randomized-card clause tables (i18n/random/<lang>.json): the mods' translations of reworded blocks join them.
       const random = /^i18n\/random\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(path);
-      if (random) return patched(await nativeFetch(input, init), t => patchRandomTable(t, random[1], state.mods));
+      if (random)
+        return patched(await nativeFetch(input, init), table => patchRandomTable(table, random[1], state.mods));
       const lang = /^i18n\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(path);
       // A language a mod adds has no game file: its bundle is the mods' texts alone.
       if (lang && isModLanguage(lang[1])) return jsonResponse(patchLanguage({ ui: {}, cards: null }, lang[1]));
-      if (lang) return patched(await nativeFetch(input, init), b => patchLanguage(b, lang[1]));
+      if (lang) return patched(await nativeFetch(input, init), bundle => patchLanguage(bundle, lang[1]));
     }
     return nativeFetch(input, init);
   };
@@ -405,18 +423,18 @@ async function relicCardArt(ids) {
       const img = new Image();
       img.src = src;
       await img.decode();
-      const w = img.naturalWidth,
-        h = img.naturalHeight,
-        x = Math.round(w * 0.12),
-        y = Math.round(h * 0.192),
-        cw = Math.round(w * 0.88) - x,
-        ch = Math.round(h * 0.7) - y,
-        s = Math.min(1, 512 / Math.max(cw, ch));
+      const width = img.naturalWidth,
+        height = img.naturalHeight,
+        left = Math.round(width * RELIC_ART_LEFT),
+        top = Math.round(height * RELIC_ART_TOP),
+        cropWidth = Math.round(width * RELIC_ART_RIGHT) - left,
+        cropHeight = Math.round(height * RELIC_ART_BOTTOM) - top,
+        scale = Math.min(1, RELIC_ART_MAX_PX / Math.max(cropWidth, cropHeight));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(cw * s));
-      canvas.height = Math.max(1, Math.round(ch * s));
-      canvas.getContext('2d').drawImage(img, x, y, cw, ch, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      canvas.width = Math.max(1, Math.round(cropWidth * scale));
+      canvas.height = Math.max(1, Math.round(cropHeight * scale));
+      canvas.getContext('2d').drawImage(img, left, top, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', RELIC_ART_JPEG_QUALITY));
       state.assets.set(path, blob ? URL.createObjectURL(blob) : src);
     } catch {
       state.assets.set(path, src);
@@ -425,9 +443,9 @@ async function relicCardArt(ids) {
 }
 // Points url(...) in CSS at the mods' files where a mod replaces that path.
 function rewriteCSS(text) {
-  return text.replace(/url\((['"]?)([^'")]+)\1\)/g, (all, q, path) => {
+  return text.replace(/url\((['"]?)([^'")]+)\1\)/g, (whole, quote, path) => {
     const url = modAssetURL(path.replace(/^(\.\.\/)+/, ''));
-    return url ? `url("${url}")` : all;
+    return url ? `url("${url}")` : whole;
   });
 }
 // Adds each mod's ui/*.css as a <style data-mod="<id>"> in the page head.
@@ -464,14 +482,14 @@ function installObserver() {
   const scan = root => {
     if (root.nodeType !== 1) return;
     swap(root);
-    for (const el of root.querySelectorAll('img,audio,video,source,[style*="url("]')) swap(el);
+    for (const element of root.querySelectorAll('img,audio,video,source,[style*="url("]')) swap(element);
   };
   const start = () => {
     scan(document.body);
     new MutationObserver(list => {
-      for (const m of list) {
-        if (m.type === 'attributes') swap(m.target);
-        else for (const node of m.addedNodes) scan(node);
+      for (const mutation of list) {
+        if (mutation.type === 'attributes') swap(mutation.target);
+        else for (const node of mutation.addedNodes) scan(node);
       }
     }).observe(document.body, {
       subtree: true,
@@ -488,7 +506,7 @@ function installObserver() {
 // One JSON file from every loaded mod that has it, in load order: [{mod, data}] (mod-events.js).
 export const modFiles = path =>
   state.mods
-    .filter(m => m.files.has(path))
+    .filter(mod => mod.files.has(path))
     .map(mod => {
       try {
         return { mod, data: readJSON(mod.files, path) };
@@ -502,26 +520,27 @@ export const modFiles = path =>
 export const modsActive = () => state.active;
 // The player's options of a loaded mod ({id: value}, defaults when unset; mod-options.js).
 export const modOptionValues = id => {
-  const m = state.mods.find(x => x.id === id);
-  return m ? optionValues(m) : {};
+  const mod = state.mods.find(loaded => loaded.id === id);
+  return mod ? optionValues(mod) : {};
 };
 // A mod's variables (mod.json "variables", mod-options.js), by its id or its name.
-export const modVariables = id => state.mods.find(x => x.id === id || x.manifest.name === id)?.manifest.variables || [];
+export const modVariables = id =>
+  state.mods.find(mod => mod.id === id || mod.manifest.name === id)?.manifest.variables || [];
 // A loaded mod's id, given its id or its name (unchanged when no loaded mod matches).
-export const modIdOf = id => state.mods.find(x => x.id === id || x.manifest.name === id)?.id || id;
+export const modIdOf = id => state.mods.find(mod => mod.id === id || mod.manifest.name === id)?.id || id;
 // A loaded mod's place in the load order (in-duel event hints carry it; mod-events-merge.js writes the same index).
-export const modIndex = id => state.mods.findIndex(m => m.id === id);
+export const modIndex = id => state.mods.findIndex(mod => mod.id === id);
 // The Mod Maker's "Test in a duel" setup for this test (mod-test.js), or null.
 export const modTestScenario = () => state.test?.scenario || null;
 // What the Mod Manager, rooms and the save code need to know about this start's mods.
 export const modsInfo = () => ({
   active: state.active,
   restored: state.restored || null,
-  mods: state.mods.map(m => ({
-    id: m.id,
-    name: m.manifest.name,
-    version: m.manifest.version,
-    code: m.code.length > 0
+  mods: state.mods.map(mod => ({
+    id: mod.id,
+    name: mod.manifest.name,
+    version: mod.manifest.version,
+    code: mod.code.length > 0
   })),
   problems: [...state.problems],
   folder: [...state.folder],
@@ -539,20 +558,20 @@ export const uploadAllowed = kind => !state.test && (!state.active || kind === '
 // (user, 2026-12-08: "anything related to specific opponents, duels, etc. should not merge with the vanilla stats",
 // except mods that don't touch duelists). Looks-only mods (mod-format.js looksOnly) keep them.
 export const resultsAllowed = () =>
-  !state.test && (!state.active || state.mods.every(m => looksOnly(m.files, m.manifest)));
+  !state.test && (!state.active || state.mods.every(mod => looksOnly(mod.files, mod.manifest)));
 
 // Which save a mod plays on (user, Dec 10: "allow player to decide if they want to make a new save for a mod or not"):
 // the player's choice in the Mods window (record.saveChoice "own" or "normal"), else the mod's own suggestion
 // (mod.json "separateSave").
-export const usesOwnSave = m => (m?.saveChoice || (m?.manifest?.separateSave ? 'own' : 'normal')) === 'own';
+export const usesOwnSave = mod => (mod?.saveChoice || (mod?.manifest?.separateSave ? 'own' : 'normal')) === 'own';
 // The separate save: its own IndexedDB database, so the normal save is never touched. One save per set of mods on their
 // own save (state.saveKey); before Dec 10 there was one, "save", which a set with such a mod continues until it has its own.
 function saveDB() {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open('ygo-modded-save', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('saves');
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
+    const request = indexedDB.open('ygo-modded-save', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('saves');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
 // A test from the Mod Maker always plays on its own test save (mod-test.js testSave).
@@ -563,14 +582,14 @@ export const modSave = {
     const db = await saveDB();
     return new Promise((resolve, reject) => {
       const store = db.transaction('saves').objectStore('saves'),
-        q = store.get(state.saveKey);
-      q.onsuccess = () => {
-        if (q.result != null || !state.oldSave) return resolve(q.result ?? '{}');
+        request = store.get(state.saveKey);
+      request.onsuccess = () => {
+        if (request.result != null || !state.oldSave) return resolve(request.result ?? '{}');
         const old = store.get('save');
         old.onsuccess = () => resolve(old.result || '{}');
         old.onerror = () => resolve('{}');
       };
-      q.onerror = () => reject(q.error);
+      request.onerror = () => reject(request.error);
     });
   },
   async store(data) {
@@ -604,7 +623,7 @@ export async function refreshContentFromPython(py, content) {
   Object.assign(content, result);
   // Mods' duel feats (feats.json, mod_feats.py) join the coin lists after the game's; hidden ones only once found.
   if (modCoinRules.length)
-    content.battleCoinRules = [...(content.battleCoinRules || []).filter(r => !r.mod), ...modCoinRules];
+    content.battleCoinRules = [...(content.battleCoinRules || []).filter(rule => !rule.mod), ...modCoinRules];
   // Relics mods added (at the end, as in Python) or changed; the rest of content.artifacts stays as built.
   // A changed game relic comes without "art" unless the mod sets a picture, so it keeps the game's (mod_hooks.relic_ui).
   const gameArts = new Set(Object.values(content.artifactInfo || {}).map(info => info?.art));
@@ -631,7 +650,7 @@ export async function refreshContentFromPython(py, content) {
   for (const [level, text] of Object.entries(levelTexts))
     if (Number(level) >= 0 && Number(level) in levelText) levelText[Number(level)] = text;
   // Cards made from effect blocks: Python wrote their Lua and English text (mod_hooks.py block_cards).
-  const byId = new Map(content.cards.map(c => [Number(c.id), c]));
+  const byId = new Map(content.cards.map(card => [Number(card.id), card]));
   for (const [id, { script, desc }] of Object.entries(blockCards)) {
     state.generatedScripts[`c${id}.lua`] = script;
     const card = byId.get(Number(id));
@@ -645,14 +664,14 @@ export async function refreshContentFromPython(py, content) {
 // Code mods: code/main.js exports a default function that receives the game's mod API.
 const listeners = new Map();
 export const modEvents = {
-  on(name, fn) {
+  on(name, listener) {
     if (!listeners.has(name)) listeners.set(name, []);
-    listeners.get(name).push(fn);
+    listeners.get(name).push(listener);
   },
   emit(name, detail) {
-    for (const fn of listeners.get(name) || [])
+    for (const listener of listeners.get(name) || [])
       try {
-        fn(detail);
+        listener(detail);
       } catch (error) {
         console.error('Mod event', name, error);
       }

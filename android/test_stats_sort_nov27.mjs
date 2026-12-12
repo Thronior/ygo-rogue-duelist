@@ -3,7 +3,7 @@
 // showed new ones, and the shared editor's DEF sort read the printed DEF. Run: node android/test_stats_sort_nov27.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const rows = new Map();
 globalThis.localStorage = {
   getItem: k => rows.get(k) ?? null,
@@ -170,7 +170,7 @@ ok(
 );
 ok(hasCode(mobile, ',deckStatsKey(r),cardMarkVersion(r)]);'), 'solo cache keys deckStatsKey');
 ok(
-  hasCode(read('./web/deck-editor-view.js'), "const contents=h+'|'+deckStatsKey(run);"),
+  hasCodeAnyName(read('./web/deck-editor-view.js'), "const contents=NAME+'|'+deckStatsKey(run);"),
   'shared cache keys deckStatsKey'
 );
 console.log(

@@ -3,6 +3,11 @@
 // element with data-shop-item="<index>", `hold(index)` for a long press (after `delay` ms), a right-click, or the phone's
 // native long press (opens the item's info). Moving more than 18 px (touch) or 10 px (mouse), or scrolling the shop,
 // cancels the gesture. Listeners are in the capture phase so they run before the buttons' own handlers.
+const CLICK_ECHO_MS = 1500; // how long a handled gesture's echo click is swallowed
+const MAX_SUPPRESSED_CLICKS = 8; // echo tokens kept at most
+const CLICK_ECHO_RADIUS_PX = 24; // an echo click lands this close to the gesture
+const TOUCH_MOVE_TOLERANCE_PX = 18; // a finger may drift this far and still tap or hold
+const MOUSE_MOVE_TOLERANCE_PX = 10; // the same for a mouse or pen
 export function installShopGestures(root, { tap, hold, delay = 500 }) {
   let gesture = null;
   // Taps and holds are handled on pointerup, so the click the browser sends right after must not run the item's
@@ -26,9 +31,9 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
       index: gesture.index,
       x: Number.isFinite(e.clientX) ? e.clientX : gesture.x,
       y: Number.isFinite(e.clientY) ? e.clientY : gesture.y,
-      until: Date.now() + 1500
+      until: Date.now() + CLICK_ECHO_MS
     });
-    if (suppressedClicks.length > 8) suppressedClicks.shift();
+    if (suppressedClicks.length > MAX_SUPPRESSED_CLICKS) suppressedClicks.shift();
   };
   // True (and swallows the event) when this click is the echo of a gesture already handled. e.detail 0 is a keyboard or
   // scripted click, which always passes.
@@ -43,7 +48,7 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
         (Number.isFinite(index) && token.index === index) ||
         (Number.isFinite(e.clientX) &&
           Number.isFinite(e.clientY) &&
-          Math.hypot(e.clientX - token.x, e.clientY - token.y) <= 24)
+          Math.hypot(e.clientX - token.x, e.clientY - token.y) <= CLICK_ECHO_RADIUS_PX)
     );
     if (tokenIndex < 0) return false;
     suppressedClicks.splice(tokenIndex, 1);
@@ -56,22 +61,22 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
     e => {
       cancel();
       gesture = null;
-      const el = itemFor(e.target);
-      if (!el || e.button !== 0 || e.isPrimary === false) return;
-      const g = (gesture = {
+      const itemElement = itemFor(e.target);
+      if (!itemElement || e.button !== 0 || e.isPrimary === false) return;
+      const started = (gesture = {
         id: e.pointerId,
-        el,
-        index: Number(el.dataset.shopItem),
+        el: itemElement,
+        index: Number(itemElement.dataset.shopItem),
         x: e.clientX,
         y: e.clientY,
         pointerType: e.pointerType,
         cancelled: false,
         held: false
       });
-      g.timer = setTimeout(() => {
-        if (g !== gesture || g.cancelled || !el.isConnected) return;
-        g.held = true;
-        hold(g.index);
+      started.timer = setTimeout(() => {
+        if (started !== gesture || started.cancelled || !itemElement.isConnected) return;
+        started.held = true;
+        hold(started.index);
       }, delay);
     },
     true
@@ -79,7 +84,7 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
   root.addEventListener(
     'pointermove',
     e => {
-      const threshold = gesture?.pointerType === 'touch' ? 18 : 10;
+      const threshold = gesture?.pointerType === 'touch' ? TOUCH_MOVE_TOLERANCE_PX : MOUSE_MOVE_TOLERANCE_PX;
       if (gesture?.id === e.pointerId && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > threshold) cancel();
     },
     { capture: true, passive: true }
@@ -108,12 +113,12 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
     'pointerup',
     e => {
       if (gesture?.id !== e.pointerId) return;
-      const g = gesture;
-      clearTimeout(g.timer);
+      const ended = gesture;
+      clearTimeout(ended.timer);
       const item = itemFor(e.target),
-        sameItem = Number(item?.dataset.shopItem) === g.index;
-      if (sameItem || g.held) rememberClick(e);
-      if (!g.cancelled && !g.held && sameItem) tap(g.index);
+        sameItem = Number(item?.dataset.shopItem) === ended.index;
+      if (sameItem || ended.held) rememberClick(e);
+      if (!ended.cancelled && !ended.held && sameItem) tap(ended.index);
       gesture = null;
     },
     true
@@ -121,16 +126,20 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
   root.addEventListener(
     'click',
     e => {
-      const el = itemFor(e.target);
-      if (consumeClick(e, el)) return;
-      if (!el) return;
+      const itemElement = itemFor(e.target);
+      if (consumeClick(e, itemElement)) return;
+      if (!itemElement) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      const g = gesture;
-      clearTimeout(g?.timer);
+      const pending = gesture;
+      clearTimeout(pending?.timer);
       gesture = null;
-      if (e.detail === 0 || !g || (!g.cancelled && !g.held && Number(el.dataset.shopItem) === g.index))
-        tap(Number(el.dataset.shopItem));
+      if (
+        e.detail === 0 ||
+        !pending ||
+        (!pending.cancelled && !pending.held && Number(itemElement.dataset.shopItem) === pending.index)
+      )
+        tap(Number(itemElement.dataset.shopItem));
     },
     true
   );
@@ -141,22 +150,22 @@ export function installShopGestures(root, { tap, hold, delay = 500 }) {
   root.addEventListener(
     'contextmenu',
     e => {
-      const el = itemFor(e.target);
-      if (!el) return;
+      const itemElement = itemFor(e.target);
+      if (!itemElement) return;
       e.preventDefault();
-      const g = gesture;
-      if (g?.pointerType === 'touch' || e.pointerType === 'touch') {
-        if (g && !g.cancelled && !g.held && g.el === el && el.isConnected) {
-          clearTimeout(g.timer);
-          g.held = true;
-          hold(g.index);
+      const pending = gesture;
+      if (pending?.pointerType === 'touch' || e.pointerType === 'touch') {
+        if (pending && !pending.cancelled && !pending.held && pending.el === itemElement && itemElement.isConnected) {
+          clearTimeout(pending.timer);
+          pending.held = true;
+          hold(pending.index);
         }
         return;
       }
       if (e.button !== 2) return;
       cancel();
       gesture = null;
-      hold(Number(el.dataset.shopItem));
+      hold(Number(itemElement.dataset.shopItem));
     },
     true
   );

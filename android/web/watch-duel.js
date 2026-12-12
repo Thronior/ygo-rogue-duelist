@@ -8,51 +8,57 @@
 // The engine itself is never put into PvP mode: its CPU logic reads that flag, and a CPU duel or replay must play out
 // exactly as it did. With Reveal off, side 1's hand and face-down cards stay hidden, as in a solo duel; Reveal shows them.
 import { L } from './duel.js';
+const FACE_UP = 5; // POS_FACEUP (face-up Attack | Defense): a card without it is face-down
 
 // Builds the duel state the spectator presenter draws, from side 0's point of view. `engine` is the viewer's engine,
 // `state` its public state, `key` names this duel for the presenter, `names` the two duelists' names.
-// Position bit 5 below is POS_FACEUP (face-up Attack | Defense): a card without it is face-down.
 export function watchSnapshot(
   engine,
   state,
   { reveal = false, key = 'watch', responseNumber = 0, names = ['', ''] } = {}
 ) {
-  const s = structuredClone(state);
-  s.players[0].extraCards = engine.query(0, L.EXTRA);
-  s.players[0].deckCards = engine
+  const snapshot = structuredClone(state);
+  snapshot.players[0].extraCards = engine.query(0, L.EXTRA);
+  snapshot.players[0].deckCards = engine
     .query(0, L.DECK)
     .filter(Boolean)
-    .map(c => c.code)
-    .sort((x, y) => x - y);
+    .map(card => card.code)
+    .sort((a, b) => a - b);
   const reveals = {},
-    enemy = s.players[1];
+    enemy = snapshot.players[1];
   if (reveal) {
-    enemy.hand = engine.query(1, L.HAND).map(c => c && { ...c });
-    for (const c of enemy.hand) if (c?.code) reveals['1:' + c.sequence] = c.code;
+    enemy.hand = engine.query(1, L.HAND).map(card => card && { ...card });
+    for (const card of enemy.hand) if (card?.code) reveals['1:' + card.sequence] = card.code;
   } else {
-    enemy.hand = (enemy.hand || []).map((c, sequence) =>
-      c && engine.handRevealed(0, { ...c, controller: 1, location: L.HAND, sequence }) ? c : c ? { code: 0 } : c
+    enemy.hand = (enemy.hand || []).map((card, sequence) =>
+      card && engine.handRevealed(0, { ...card, controller: 1, location: L.HAND, sequence })
+        ? card
+        : card
+          ? { code: 0 }
+          : card
     );
     for (const zone of ['monsters', 'spells']) {
       const location = zone === 'monsters' ? L.MZONE : L.SZONE;
-      enemy[zone] = (enemy[zone] || []).map(c => {
-        if (!c || c.position & 5) return c;
-        const known = engine.knownFieldCard(0, { ...c, controller: 1, location });
+      enemy[zone] = (enemy[zone] || []).map(card => {
+        if (!card || card.position & FACE_UP) return card;
+        const known = engine.knownFieldCard(0, { ...card, controller: 1, location });
         return {
           controller: 1,
           location,
-          sequence: c.sequence,
-          position: c.position,
+          sequence: card.sequence,
+          position: card.position,
           code: known,
           rememberedCode: known
         };
       });
     }
-    enemy.banished = (enemy.banished || []).map(c => (c && !(c.position & 5) ? { code: 0, position: c.position } : c));
+    enemy.banished = (enemy.banished || []).map(card =>
+      card && !(card.position & FACE_UP) ? { code: 0, position: card.position } : card
+    );
   }
-  for (const [k, code] of Object.entries(engine.revealedHands?.[0] || {})) reveals[k] ??= code;
-  s.pending = null;
-  s.tag = {
+  for (const [place, code] of Object.entries(engine.revealedHands?.[0] || {})) reveals[place] ??= code;
+  snapshot.pending = null;
+  snapshot.tag = {
     presentationDuel: key,
     activeSeats: [0, 0],
     names: [
@@ -68,7 +74,7 @@ export function watchSnapshot(
     waitingForOpponent: false,
     ui: {
       chainDepth: engine.chainDepth,
-      activeChain: (engine.activeChain || []).map(c => ({ code: c.code, link: c.link })),
+      activeChain: (engine.activeChain || []).map(link => ({ code: link.code, link: link.link })),
       inDamageStep: !!engine.inDamageStep,
       selectionHint: null,
       materialSubject: null,
@@ -81,7 +87,7 @@ export function watchSnapshot(
       aiModifiers: null
     }
   };
-  return s;
+  return snapshot;
 }
 
 // What side 0 may see move: a card of side 1 that is not shown face up keeps its back while it travels, unless revealed.
@@ -89,10 +95,12 @@ export function watchSnapshot(
 // not face up is drawn as a card back (code 0), and private reveal cues are dropped.
 export function watchCues(cues, reveal = false) {
   if (reveal) return cues;
-  const foe = c => c?.controller === 1;
+  const foe = place => place?.controller === 1;
   return cues
-    .filter(c => c.kind !== 'reveal' || c.public === true || c.audience === 0)
-    .map(c => (c.kind === 'move' && (foe(c.from) || foe(c.to)) && !(c.to?.position & 5) ? { ...c, code: 0 } : c));
+    .filter(cue => cue.kind !== 'reveal' || cue.public === true || cue.audience === 0)
+    .map(cue =>
+      cue.kind === 'move' && (foe(cue.from) || foe(cue.to)) && !(cue.to?.position & FACE_UP) ? { ...cue, code: 0 } : cue
+    );
 }
 
 // The pause after a step's animations, per speed (the viewers' step gaps: 1400, 700, 400 (2x, user Dec 10), 250 and 60 ms). 10x skips the
@@ -103,10 +111,10 @@ export const watchDelay = speed =>
 export const watchFast = speed => speed < 250;
 
 // Escapes text for HTML.
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // The playback bar over the duel screen: the viewers' own controls, as before (user, Dec 10: "keep the controls the same as
 // they were literally just change the animations"). Its buttons carry the viewers' data-cpu actions; extra is the
@@ -136,7 +144,7 @@ export function watchBarMarkup({
   return (
     `<span class="watch-status" role="status">${esc(status)}</span><div class="watch-buttons">` +
     `<button type="button" data-cpu="pause" ${finished ? 'disabled' : ''}>${paused ? 'Play' : 'Pause'}</button>` +
-    `<select data-watch-speed aria-label="Playback speed">${speeds.map(([v, l]) => `<option value="${v}" ${v === speed ? 'selected' : ''}>${l}</option>`).join('')}</select>` +
+    `<select data-watch-speed aria-label="Playback speed">${speeds.map(([gap, label]) => `<option value="${gap}" ${gap === speed ? 'selected' : ''}>${label}</option>`).join('')}</select>` +
     `<button type="button" data-cpu="back" ${canBack ? '' : 'disabled'}>Step back</button>` +
     `<button type="button" data-cpu="step" ${finished ? 'disabled' : ''}>Step</button>` +
     `<button type="button" data-cpu="reveal">${reveal ? 'Hide hands / sets' : 'Reveal hands / sets'}</button>` +

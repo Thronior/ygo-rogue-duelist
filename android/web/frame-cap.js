@@ -21,6 +21,24 @@
 (() => {
   const MAX = 120,
     MIN = 30;
+  // Animations seen not running are looked at again after this long (ms).
+  const FULL_SWEEP_MS = 1000;
+  // Frame gaps collected by the clock's loop before the refresh rate is worked out again.
+  const GAPS_PER_MEASURE = 60;
+  // A display at least this many times faster than the cap ticks on every Nth refresh (see the note above).
+  const EVEN_SPACING_RATIO = 1.5;
+  // 5% slack over the cap: a display this close to it is treated as at the cap.
+  const CAP_SLACK = 1.05;
+  // A frame later than this many tick intervals restarts the tick spacing (after an idle stretch).
+  const LATE_TICK_INTERVALS = 1.5;
+  // Gaps within these fractions of the shortest-quarter gap count towards the average.
+  const GAP_LOW = 0.8,
+    GAP_HIGH = 1.25;
+  // Native frames timed by measure() (31 stamps give 30 gaps), how often it runs while the loop is idle, and the
+  // delay after a resize or a return from the background (ms).
+  const MEASURE_STAMPS = 31,
+    MEASURE_EVERY_MS = 5000,
+    REMEASURE_DELAY_MS = 400;
   const nativeRAF = window.requestAnimationFrame.bind(window),
     nativeCancel = window.cancelAnimationFrame.bind(window);
   const proto = Animation.prototype,
@@ -49,47 +67,48 @@
     lastFullSweep = 0;
   // A stepped animation (steps() on every keyframe) shows a new picture only at its step boundaries: the iteration
   // progress values where one could change, mirrored for alternating directions. null when it moves continuously.
-  function stepBoundaries(a) {
+  function stepBoundaries(animation) {
     try {
-      const frames = a.effect.getKeyframes(),
+      const frames = animation.effect.getKeyframes(),
         out = new Set([0, 1]);
       if (frames.length < 2) return null;
       for (let i = 0; i < frames.length - 1; i++) {
-        const m = /^steps\((\d+)/.exec(frames[i].easing || '');
-        if (!m) return null;
+        const match = /^steps\((\d+)/.exec(frames[i].easing || '');
+        if (!match) return null;
         const from = frames[i].computedOffset,
           to = frames[i + 1].computedOffset,
-          n = +m[1];
-        for (let k = 0; k <= n; k++) out.add(from + ((to - from) * k) / n);
+          stepCount = +match[1];
+        for (let step = 0; step <= stepCount; step++) out.add(from + ((to - from) * step) / stepCount);
       }
-      if (/alternate/.test(a.effect.getComputedTiming().direction)) for (const b of [...out]) out.add(1 - b);
-      return [...out].sort((x, y) => x - y);
+      if (/alternate/.test(animation.effect.getComputedTiming().direction))
+        for (const boundary of [...out]) out.add(1 - boundary);
+      return [...out].sort((first, second) => first - second);
     } catch {
       return null;
     }
   }
   let now = 0;
-  function take(a) {
-    if (driven.has(a) || ignored.has(a)) return;
-    if (playStateGetter.call(a) !== 'running' || a.timeline !== document.timeline) {
-      ignored.add(a);
+  function take(animation) {
+    if (driven.has(animation) || ignored.has(animation)) return;
+    if (playStateGetter.call(animation) !== 'running' || animation.timeline !== document.timeline) {
+      ignored.add(animation);
       return;
     }
-    const timing = a.effect?.getComputedTiming?.();
+    const timing = animation.effect?.getComputedTiming?.();
     if (!timing) {
-      ignored.add(a);
+      ignored.add(animation);
       return;
     }
-    const steps = stepBoundaries(a);
+    const steps = stepBoundaries(animation);
     if (steps && timing.iterations === Infinity) {
-      ignored.add(a);
+      ignored.add(animation);
       return;
     }
-    nativePause.call(a);
-    driven.set(a, {
+    nativePause.call(animation);
+    driven.set(animation, {
       at: now,
       held: false,
-      css: typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation,
+      css: typeof CSSAnimation !== 'undefined' && animation instanceof CSSAnimation,
       end: timing.endTime,
       delay: timing.delay,
       duration: Number(timing.duration) || 0,
@@ -97,16 +116,16 @@
     });
   }
   function adopt(time) {
-    for (const a of pending) take(a);
+    for (const animation of pending) take(animation);
     pending.clear();
-    if (time - lastFullSweep > 1000) {
+    if (time - lastFullSweep > FULL_SWEEP_MS) {
       ignored = new WeakSet();
       sweepSoon = true;
       lastFullSweep = time;
     }
     if (sweepSoon) {
       sweepSoon = false;
-      for (const a of document.getAnimations()) take(a);
+      for (const animation of document.getAnimations()) take(animation);
     }
   }
   const ensureLoop = () => {
@@ -125,37 +144,37 @@
   const changes = new MutationObserver(soon);
   const animate = Element.prototype.animate;
   Element.prototype.animate = function (...args) {
-    const a = animate.apply(this, args);
+    const animation = animate.apply(this, args);
     if (active) {
-      pending.add(a);
+      pending.add(animation);
       ensureLoop();
     }
-    return a;
+    return animation;
   };
   // Whether a stylesheet pauses this CSS animation (animation-play-state).
-  function cssPaused(a) {
-    const target = a.effect?.target;
+  function cssPaused(animation) {
+    const target = animation.effect?.target;
     if (!target) return false;
-    const style = getComputedStyle(target, a.effect.pseudoElement || null),
+    const style = getComputedStyle(target, animation.effect.pseudoElement || null),
       names = style.animationName.split(','),
       states = style.animationPlayState.split(',');
-    const i = names.findIndex(n => n.trim() === a.animationName);
-    return (states[i < 0 ? 0 : i % states.length] || '').trim() === 'paused';
+    const index = names.findIndex(name => name.trim() === animation.animationName);
+    return (states[index < 0 ? 0 : index % states.length] || '').trim() === 'paused';
   }
   // Whether a stepped animation shows a different step at local time `to` than at `from`.
   function stepChanges(entry, from, to) {
     const { delay, duration, steps } = entry;
     if (!(duration > 0)) return true;
-    const p = t => Math.max(0, t - delay) / duration,
-      a = p(from),
-      b = p(to);
-    if (a === b) return false;
-    const lo = Math.min(a, b),
-      hi = Math.max(a, b);
-    if (Math.floor(lo) !== Math.floor(hi)) return true;
-    const fa = lo - Math.floor(lo),
-      fb = hi - Math.floor(lo);
-    for (const x of steps) if (x > fa && x <= fb) return true;
+    const progress = localTime => Math.max(0, localTime - delay) / duration,
+      fromProgress = progress(from),
+      toProgress = progress(to);
+    if (fromProgress === toProgress) return false;
+    const low = Math.min(fromProgress, toProgress),
+      high = Math.max(fromProgress, toProgress);
+    if (Math.floor(low) !== Math.floor(high)) return true;
+    const lowFraction = low - Math.floor(low),
+      highFraction = high - Math.floor(low);
+    for (const boundary of steps) if (boundary > lowFraction && boundary <= highFraction) return true;
     return false;
   }
   // Each animation moves by the real time since it was last moved, or since it was taken over (until then it ran
@@ -165,48 +184,49 @@
   const due = [];
   function advance(time) {
     due.length = 0;
-    for (const [a, entry] of driven) {
-      const state = playStateGetter.call(a);
-      if (state === 'idle' || state === 'finished' || !a.effect) {
-        driven.delete(a);
+    for (const [animation, entry] of driven) {
+      const state = playStateGetter.call(animation);
+      if (state === 'idle' || state === 'finished' || !animation.effect) {
+        driven.delete(animation);
         continue;
       }
       // reverse() and similar calls set a paused animation running again: pause it, the clock moves it.
-      if (state === 'running') nativePause.call(a);
+      if (state === 'running') nativePause.call(animation);
       if (entry.held) {
         entry.at = time;
         continue;
       }
-      const rate = a.playbackRate,
-        from = a.currentTime || 0,
+      const rate = animation.playbackRate,
+        from = animation.currentTime || 0,
         to = from + (time - entry.at) * rate;
       if ((rate > 0 && to >= entry.end) || (rate < 0 && to <= 0)) {
-        due.push(a, entry, to, true);
+        due.push(animation, entry, to, true);
         continue;
       }
       if (entry.steps && !stepChanges(entry, from, to)) continue;
-      due.push(a, entry, to, false);
+      due.push(animation, entry, to, false);
     }
-    for (let i = 0; i < due.length; i += 4) due[i + 1].cssHeld = due[i + 1].css && cssPaused(due[i]);
-    for (let i = 0; i < due.length; i += 4) {
-      const a = due[i],
-        entry = due[i + 1];
+    for (let index = 0; index < due.length; index += 4)
+      due[index + 1].cssHeld = due[index + 1].css && cssPaused(due[index]);
+    for (let index = 0; index < due.length; index += 4) {
+      const animation = due[index],
+        entry = due[index + 1];
       if (entry.cssHeld) {
         entry.at = time;
         continue;
       }
       entry.at = time;
-      if (due[i + 3]) {
-        driven.delete(a);
-        nativeFinish.call(a);
-      } else a.currentTime = due[i + 2];
+      if (due[index + 3]) {
+        driven.delete(animation);
+        nativeFinish.call(animation);
+      } else animation.currentTime = due[index + 2];
     }
     due.length = 0;
   }
   function release() {
-    for (const [a, entry] of driven) {
-      driven.delete(a);
-      if (!entry.held && playStateGetter.call(a) === 'paused') nativePlay.call(a);
+    for (const [animation, entry] of driven) {
+      driven.delete(animation);
+      if (!entry.held && playStateGetter.call(animation) === 'paused') nativePlay.call(animation);
     }
   }
   function flushQueue(time) {
@@ -230,7 +250,7 @@
     if (!active) return;
     if (lastFrame) {
       gaps.push(time - lastFrame);
-      if (gaps.length >= 60) {
+      if (gaps.length >= GAPS_PER_MEASURE) {
         refresh = rateOf(gaps);
         gaps = [];
         update();
@@ -249,7 +269,7 @@
       every = spacing(),
       interval = every ? every * period : 1000 / cap;
     let due = false;
-    if (time - nextDue > interval * 1.5) {
+    if (time - nextDue > interval * LATE_TICK_INTERVALS) {
       due = true;
       nextDue = time + interval;
     } else if (time >= nextDue - period / 2) {
@@ -273,9 +293,9 @@
     else lastFrame = 0;
   }
   // How many display refreshes apart the ticks are, or 0 when the display is too close to the cap to divide evenly.
-  const spacing = () => (refresh >= cap * 1.5 ? Math.ceil(refresh / (cap * 1.05)) : 0);
+  const spacing = () => (refresh >= cap * EVEN_SPACING_RATIO ? Math.ceil(refresh / (cap * CAP_SLACK)) : 0);
   function update() {
-    const want = refresh > cap * 1.05;
+    const want = refresh > cap * CAP_SLACK;
     if (want === active) return;
     active = want;
     if (active) {
@@ -304,17 +324,17 @@
   // makes gaps longer, and timer noise makes single gaps shorter, which read alone turned the clock on for displays
   // that run at the cap.
   const rateOf = list => {
-    const sorted = [...list].sort((a, b) => a - b),
+    const sorted = [...list].sort((first, second) => first - second),
       gap = sorted[sorted.length >> 2];
     if (!(gap > 0)) return refresh;
     let sum = 0,
-      n = 0;
-    for (const g of sorted)
-      if (g > gap * 0.8 && g < gap * 1.25) {
-        sum += g;
-        n++;
+      count = 0;
+    for (const candidate of sorted)
+      if (candidate > gap * GAP_LOW && candidate < gap * GAP_HIGH) {
+        sum += candidate;
+        count++;
       }
-    return n ? (1000 * n) / sum : 1000 / gap;
+    return count ? (1000 * count) / sum : 1000 / gap;
   };
   // Measured from 30 native frames at startup, every few seconds while the clock's loop is not running (a window can
   // move to a faster display without any event) and when the window resizes or comes back from the background.
@@ -322,23 +342,23 @@
     if (measuring || document.hidden || loop) return;
     measuring = true;
     const times = [];
-    const step = t => {
-      times.push(t);
-      if (times.length < 31) {
+    const step = time => {
+      times.push(time);
+      if (times.length < MEASURE_STAMPS) {
         nativeRAF(step);
         return;
       }
       measuring = false;
-      refresh = rateOf(times.slice(1).map((t, i) => t - times[i]));
+      refresh = rateOf(times.slice(1).map((stamp, index) => stamp - times[index]));
       update();
     };
     nativeRAF(step);
   }
-  setInterval(measure, 5000);
+  setInterval(measure, MEASURE_EVERY_MS);
   let measureTimer = 0;
   const remeasure = () => {
     clearTimeout(measureTimer);
-    measureTimer = setTimeout(measure, 400);
+    measureTimer = setTimeout(measure, REMEASURE_DELAY_MS);
   };
   addEventListener('resize', remeasure, { passive: true });
   document.addEventListener('visibilitychange', () => {
@@ -418,13 +438,13 @@
     },
     // For tests: what the clock is moving.
     debug() {
-      return [...driven].map(([a, e]) => ({
-        name: a.animationName || a.transitionProperty || a.id || 'animate',
-        held: e.held,
-        cssHeld: !!e.cssHeld,
-        time: Math.round(a.currentTime || 0),
-        end: e.end,
-        target: a.effect?.target?.className?.baseVal ?? a.effect?.target?.className
+      return [...driven].map(([animation, entry]) => ({
+        name: animation.animationName || animation.transitionProperty || animation.id || 'animate',
+        held: entry.held,
+        cssHeld: !!entry.cssHeld,
+        time: Math.round(animation.currentTime || 0),
+        end: entry.end,
+        target: animation.effect?.target?.className?.baseVal ?? animation.effect?.target?.className
       }));
     }
   };

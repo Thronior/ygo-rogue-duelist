@@ -14,6 +14,15 @@ const ICON = [0.851, 0.144, 0.0215]; // that line's sub-type icon: centre x, cen
 // Right edge of the "]" in the Spell/Trap line (fraction of width).
 const BRACKET_RIGHT = 0.903;
 const INK = '#16110c';
+// median() reads every 4th pixel: 4 pixels of 4 bytes (RGBA) each.
+const SAMPLE_STEP_BYTES = 16;
+// Arabic lines shrink by RTL_SHRINK per try, down to RTL_MIN_SCALE of the starting size.
+const RTL_MIN_SCALE = 0.55;
+const RTL_SHRINK = 0.95;
+// Text pieces are measured at this font size (px) and scaled from it.
+const MEASURE_SIZE = 100;
+// Halvings of the binary search for the largest text size that fits.
+const FIT_STEPS = 9;
 
 // Japanese and Chinese wrap between any two characters, except before closing marks and after opening ones.
 const NO_START = '、。，．・：；？！ー）」』】〕〉》”’ぁぃぅぇぉっゃゅょァィゥェォッャュョ',
@@ -47,15 +56,16 @@ const stack = (face, base) => (face ? `${face},${base}` : base);
 const faceLoaded = family =>
   !!family &&
   [...(globalThis.document?.fonts || [])].some(
-    f => f.status === 'loaded' && f.family.replace(/"/g, '') === family.replace(/"/g, '')
+    face => face.status === 'loaded' && face.family.replace(/"/g, '') === family.replace(/"/g, '')
   );
 
 // Median colour of a region (sampled every 4th pixel).
 function median(ctx, x, y, w, h) {
-  const d = ctx.getImageData(x, y, w, h).data,
-    ch = [[], [], []];
-  for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) ch[k].push(d[i + k]);
-  return ch.map(v => v.sort((a, b) => a - b)[v.length >> 1]);
+  const pixels = ctx.getImageData(x, y, w, h).data,
+    channels = [[], [], []];
+  for (let i = 0; i < pixels.length; i += SAMPLE_STEP_BYTES)
+    for (let k = 0; k < 3; k++) channels[k].push(pixels[i + k]);
+  return channels.map(values => values.sort((a, b) => a - b)[values.length >> 1]);
 }
 // The colour a box should be painted with to hide what is printed in it: its median.
 const colourOf = (ctx, W, H, [x0, y0, x1, y1]) => {
@@ -70,28 +80,28 @@ function fill(ctx, W, H, box) {
 // The frame behind the [Spell Card] line is textured, so the patch has soft edges (a blurred shadow) instead of corners.
 function softFill(ctx, W, H, [x0, y0, x1, y1]) {
   const colour = colourOf(ctx, W, H, [x0, y0, x1, y1]),
-    f = H * 0.006,
+    feather = H * 0.006,
     far = W * 4;
   ctx.save();
   ctx.fillStyle = ctx.shadowColor = colour;
-  ctx.shadowBlur = f * 2;
+  ctx.shadowBlur = feather * 2;
   ctx.shadowOffsetX = far;
-  ctx.fillRect(x0 * W + f - far, y0 * H + f, (x1 - x0) * W - 2 * f, (y1 - y0) * H - 2 * f);
+  ctx.fillRect(x0 * W + feather - far, y0 * H + feather, (x1 - x0) * W - 2 * feather, (y1 - y0) * H - 2 * feather);
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = 0.85;
   ctx.fillStyle = colour;
-  ctx.fillRect(x0 * W + f, y0 * H + f * 0.6, (x1 - x0) * W - 2 * f, (y1 - y0) * H - 1.2 * f);
+  ctx.fillRect(x0 * W + feather, y0 * H + feather * 0.6, (x1 - x0) * W - 2 * feather, (y1 - y0) * H - 1.2 * feather);
   ctx.restore();
 }
 // Squeezed sideways when too long. stroke: a thin outline in the ink colour, so Spectral SemiBold reads as bold.
 function squeezed(ctx, text, x, y, max, { right = false, stroke = 0 } = {}) {
-  const w = ctx.measureText(text).width,
-    k = w > max ? max / w : 1;
+  const textWidth = ctx.measureText(text).width,
+    squeeze = textWidth > max ? max / textWidth : 1;
   ctx.save();
   ctx.textAlign = 'left';
-  ctx.translate(right ? x - Math.min(w, max) : x, y);
-  ctx.scale(k, 1);
+  ctx.translate(right ? x - Math.min(textWidth, max) : x, y);
+  ctx.scale(squeeze, 1);
   ctx.fillText(text, 0, 0);
   if (stroke) {
     ctx.lineWidth = stroke;
@@ -104,13 +114,13 @@ function squeezed(ctx, text, x, y, max, { right = false, stroke = 0 } = {}) {
 // Pieces are measured once at the 100px font set by the caller, then scaled by breakLines.
 function measure(ctx, text, charWrap) {
   const widths = new Map(),
-    width = s => {
-      let w = widths.get(s);
-      if (w === undefined) {
-        w = ctx.measureText(s).width;
-        widths.set(s, w);
+    width = piece => {
+      let pieceWidth = widths.get(piece);
+      if (pieceWidth === undefined) {
+        pieceWidth = ctx.measureText(piece).width;
+        widths.set(piece, pieceWidth);
       }
-      return w;
+      return pieceWidth;
     };
   const clean = text
     .replace(/[ \t]*\r?\n\s*/g, '\n')
@@ -118,19 +128,23 @@ function measure(ctx, text, charWrap) {
     .trim();
   return {
     space: width(' '),
-    paras: clean.split('\n').map(p => (charWrap ? [...p] : p.split(' ').filter(Boolean)).map(t => ({ t, w: width(t) })))
+    paras: clean
+      .split('\n')
+      .map(paragraph =>
+        (charWrap ? [...paragraph] : paragraph.split(' ').filter(Boolean)).map(t => ({ t, w: width(t) }))
+      )
   };
 }
-// Greedy lines at scale k (size/100). Each line keeps its pieces so it can be justified without measuring again.
-function breakLines({ space, paras }, k, width, charWrap) {
+// Greedy lines at `scale` (size / MEASURE_SIZE). Each line keeps its pieces so it can be justified without measuring again.
+function breakLines({ space, paras }, scale, width, charWrap) {
   const lines = [],
-    gap = charWrap ? 0 : space * k;
+    gap = charWrap ? 0 : space * scale;
   for (const para of paras) {
     let line = [],
       used = 0;
     for (let i = 0; i < para.length; i++) {
       const piece = para[i],
-        w = piece.w * k,
+        w = piece.w * scale,
         add = line.length ? gap + w : w;
       if (used + add > width && line.length) {
         if (charWrap && NO_START.includes(piece.t)) {
@@ -142,9 +156,9 @@ function breakLines({ space, paras }, k, width, charWrap) {
         }
         if (charWrap && line.length > 1 && NO_END.includes(line.at(-1).t)) {
           const carry = line.pop();
-          lines.push({ pieces: line, used: used - carry.w * k });
+          lines.push({ pieces: line, used: used - carry.w * scale });
           line = [carry, piece];
-          used = (carry.w + piece.w) * k;
+          used = (carry.w + piece.w) * scale;
           continue;
         }
         lines.push({ pieces: line, used });
@@ -160,24 +174,24 @@ function breakLines({ space, paras }, k, width, charWrap) {
   return lines;
 }
 // Draws wrapped lines, spreading the words to justify each line (not paragraph ends, not lines that would get huge gaps).
-function drawLines(ctx, lines, k, x, y, lh, width, charWrap, space) {
+function drawLines(ctx, lines, scale, x, y, lineHeight, width, charWrap, space) {
   lines.forEach((line, i) => {
     const { pieces } = line,
-      top = y + i * lh;
+      top = y + i * lineHeight;
     if (!pieces.length) return;
-    const natural = charWrap ? 0 : space * k,
-      inked = pieces.reduce((s, p) => s + p.w * k, 0);
+    const natural = charWrap ? 0 : space * scale,
+      inked = pieces.reduce((sum, piece) => sum + piece.w * scale, 0);
     let gap = pieces.length > 1 ? (width - inked) / (pieces.length - 1) : 0;
     // Paragraph ends stay ragged, like the printed cards; so does a line that would need huge gaps.
-    if (line.last || gap < natural * 0.5 || gap > Math.max(natural * 6, k * 40)) gap = natural;
+    if (line.last || gap < natural * 0.5 || gap > Math.max(natural * 6, scale * 40)) gap = natural;
     if (gap === natural && !charWrap) {
-      ctx.fillText(pieces.map(p => p.t).join(' '), x, top);
+      ctx.fillText(pieces.map(piece => piece.t).join(' '), x, top);
       return;
     }
-    let cx = x;
-    for (const p of pieces) {
-      ctx.fillText(p.t, cx, top);
-      cx += p.w * k + gap;
+    let penX = x;
+    for (const piece of pieces) {
+      ctx.fillText(piece.t, penX, top);
+      penX += piece.w * scale + gap;
     }
   });
 }
@@ -185,29 +199,29 @@ function drawLines(ctx, lines, k, x, y, lh, width, charWrap, space) {
 // Arabic name: right-aligned, and made smaller when it does not fit. Horizontal squeezing would
 // break the joining strokes, so the size is reduced instead.
 function drawRtlFitted(ctx, text, right, y, max, size, family, weight) {
-  let s = size;
-  for (; s > size * 0.55; s *= 0.95) {
-    ctx.font = `${weight} ${Math.round(s)}px ${family}`;
+  let fontSize = size;
+  for (; fontSize > size * RTL_MIN_SCALE; fontSize *= RTL_SHRINK) {
+    ctx.font = `${weight} ${Math.round(fontSize)}px ${family}`;
     if (ctx.measureText(text).width <= max) break;
   }
   ctx.fillText(text, right, y);
-  return s;
+  return fontSize;
 }
 // "[type line]" with the brackets drawn in visual order (Arabic bidi would otherwise mirror them).
 // Returns the left edge of the opening bracket so a subtype icon can sit beside it.
 function drawRtlBracket(ctx, text, right, y, max, size, family, weight, stroke = 0) {
-  let s = size,
+  let fontSize = size,
     close = ']',
     open = '[',
     closeW = 0,
     textW = 0;
-  for (; s > size * 0.55; s *= 0.95) {
-    ctx.font = `${weight} ${Math.round(s)}px ${family}`;
+  for (; fontSize > size * RTL_MIN_SCALE; fontSize *= RTL_SHRINK) {
+    ctx.font = `${weight} ${Math.round(fontSize)}px ${family}`;
     closeW = ctx.measureText(close).width;
     textW = ctx.measureText(text).width;
     if (closeW + textW + ctx.measureText(open).width <= max) break;
   }
-  ctx.font = `${weight} ${Math.round(s)}px ${family}`;
+  ctx.font = `${weight} ${Math.round(fontSize)}px ${family}`;
   ctx.fillText(close, right, y);
   if (stroke) ctx.strokeText(close, right, y);
   const textRight = right - closeW;
@@ -216,13 +230,13 @@ function drawRtlBracket(ctx, text, right, y, max, size, family, weight, stroke =
   const openRight = textRight - textW;
   ctx.fillText(open, openRight, y);
   if (stroke) ctx.strokeText(open, openRight, y);
-  return { left: openRight - ctx.measureText(open).width, textRight, size: s };
+  return { left: openRight - ctx.measureText(open).width, textRight, size: fontSize };
 }
 // Arabic body text: one full line at a time, right-aligned. Drawing word by word left-to-right
 // (the Latin path) reverses the words, which is what made long Arabic effects unreadable.
-function drawRtlLines(ctx, lines, size, right, top, lh) {
+function drawRtlLines(ctx, lines, size, right, top, lineHeight) {
   lines.forEach((line, i) => {
-    if (line.pieces.length) ctx.fillText(line.pieces.map(p => p.t).join(' '), right, top + i * lh);
+    if (line.pieces.length) ctx.fillText(line.pieces.map(piece => piece.t).join(' '), right, top + i * lineHeight);
   });
 }
 
@@ -288,14 +302,24 @@ export function drawLocalizedCard(
   // [Spell Card] / [Trap Card], with the sub-type icon (Continuous, Equip, ...) cut out first and put back beside "[".
   if (!isMon) {
     let icon = null;
-    const [cx, cy, r] = ICON,
-      iconSize = Math.ceil(r * 2 * W);
+    const [iconX, iconY, iconRadius] = ICON,
+      iconSize = Math.ceil(iconRadius * 2 * W);
     if (info.icon) {
       icon = document.createElement('canvas');
       icon.width = icon.height = iconSize;
       icon
         .getContext('2d')
-        .drawImage(canvas, cx * W - r * W, cy * H - r * W, iconSize, iconSize, 0, 0, iconSize, iconSize);
+        .drawImage(
+          canvas,
+          iconX * W - iconRadius * W,
+          iconY * H - iconRadius * W,
+          iconSize,
+          iconSize,
+          0,
+          0,
+          iconSize,
+          iconSize
+        );
     }
     softFill(ctx, W, H, ST_LINE);
     const open = cjk ? '【' : '[',
@@ -317,26 +341,26 @@ export function drawLocalizedCard(
         heavy
       );
       if (icon) {
-        const x = line.left - W * 0.004 - 2 * r * W;
+        const iconLeft = line.left - W * 0.004 - 2 * iconRadius * W;
         ctx.save();
         ctx.beginPath();
-        ctx.arc(x + r * W, cy * H, r * W, 0, Math.PI * 2);
+        ctx.arc(iconLeft + iconRadius * W, iconY * H, iconRadius * W, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(icon, x, cy * H - r * W);
+        ctx.drawImage(icon, iconLeft, iconY * H - iconRadius * W);
         ctx.restore();
       }
     } else {
       squeezed(ctx, close, right, base, W, { right: true, stroke });
       let end = right - ctx.measureText(close).width;
       if (icon) {
-        const x = end - W * 0.004 - 2 * r * W;
+        const iconLeft = end - W * 0.004 - 2 * iconRadius * W;
         ctx.save();
         ctx.beginPath();
-        ctx.arc(x + r * W, cy * H, r * W, 0, Math.PI * 2);
+        ctx.arc(iconLeft + iconRadius * W, iconY * H, iconRadius * W, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(icon, x, cy * H - r * W);
+        ctx.drawImage(icon, iconLeft, iconY * H - iconRadius * W);
         ctx.restore();
-        end = x - W * 0.004;
+        end = iconLeft - W * 0.004;
       }
       squeezed(ctx, open + info.line, end, base, end - ST_LINE[0] * W, { right: true, stroke });
     }
@@ -382,12 +406,13 @@ export function drawLocalizedCard(
     bodyFont = italic ? flavorFont : textFont;
   ctx.font = `${style} 100px ${bodyFont}`;
   const measured = measure(ctx, info.desc || '', charWrap);
-  const fits = size => breakLines(measured, size / 100, width * 0.99, charWrap).length * size * lineFactor <= room;
+  const fits = size =>
+    breakLines(measured, size / MEASURE_SIZE, width * 0.99, charWrap).length * size * lineFactor <= room;
   let lo = rtl ? H * 0.0065 : H * 0.008,
     hi = rtl ? H * 0.0225 : H * 0.0215;
   if (fits(hi)) lo = hi;
   else
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < FIT_STEPS; i++) {
       const mid = (lo + hi) / 2;
       if (fits(mid)) lo = mid;
       else hi = mid;
@@ -397,7 +422,7 @@ export function drawLocalizedCard(
   if (rtl)
     drawRtlLines(
       ctx,
-      breakLines(measured, size / 100, width * 0.99, charWrap),
+      breakLines(measured, size / MEASURE_SIZE, width * 0.99, charWrap),
       size,
       right,
       top + size,
@@ -406,8 +431,8 @@ export function drawLocalizedCard(
   else
     drawLines(
       ctx,
-      breakLines(measured, size / 100, width * 0.99, charWrap),
-      size / 100,
+      breakLines(measured, size / MEASURE_SIZE, width * 0.99, charWrap),
+      size / MEASURE_SIZE,
       left,
       top + size,
       size * lineFactor,

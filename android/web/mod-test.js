@@ -15,16 +15,26 @@ const DB = 'ygo-mod-test',
   TOKEN = 'ygo-mod-test',
   KEEP = 7 * 864e5,
   MAX_LOGS = 60;
-const esc = s =>
-  String(s ?? '').replace(
+// Longest error text sent to the Maker, and the largest "Test in a duel" setup kept (characters of JSON, 64 KB).
+const MAX_LOG_CHARS = 800,
+  MAX_SCENARIO_CHARS = 65536;
+// The test's mod record sorts after every installed mod.
+const LAST_IN_ORDER = 1e6;
+// Code files named in the "This mod contains code" warning before "…".
+const CODE_FILES_SHOWN = 8;
+// The "ready" hello goes to the Maker every HELLO_EVERY_MS until the mod arrives, for at most HELLO_FOR_MS.
+const HELLO_EVERY_MS = 1000,
+  HELLO_FOR_MS = 60000;
+const esc = value =>
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // mobile.js: starts a test duel in the running game; false when it cannot now (a run duel, a lesson, an online room).
 let testDuelStarter = null;
 // Lets mobile.js register how to start a test duel in the running game.
-export function setTestDuelStarter(fn) {
-  testDuelStarter = fn;
+export function setTestDuelStarter(starter) {
+  testDuelStarter = starter;
 }
 // True when the page was opened with ?modtest.
 export const testRequested = () => new URLSearchParams(globalThis.location?.search || '').has('modtest');
@@ -32,27 +42,27 @@ export const testRequested = () => new URLSearchParams(globalThis.location?.sear
 // Opens the test database.
 function db() {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => {
-      r.result.createObjectStore('tests');
-      r.result.createObjectStore('saves');
+    const request = indexedDB.open(DB, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('tests');
+      request.result.createObjectStore('saves');
     };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
 // Runs one IndexedDB request on a store and resolves with its result once the transaction completes.
-async function op(store, mode, fn) {
-  const d = await db();
+async function op(store, mode, makeRequest) {
+  const database = await db();
   return new Promise((resolve, reject) => {
-    const tx = d.transaction(store, mode),
-      q = fn(tx.objectStore(store));
+    const tx = database.transaction(store, mode),
+      request = makeRequest(tx.objectStore(store));
     tx.oncomplete = () => {
-      d.close();
-      resolve(q?.result);
+      database.close();
+      resolve(request?.result);
     };
     tx.onerror = () => {
-      d.close();
+      database.close();
       reject(tx.error);
     };
   });
@@ -68,19 +78,19 @@ const token = () => {
 
 // The test this tab runs, or null.
 export async function currentTest() {
-  const t = token();
-  return t ? (await op('tests', 'readonly', s => s.get(t))) || null : null;
+  const testToken = token();
+  return testToken ? (await op('tests', 'readonly', store => store.get(testToken))) || null : null;
 }
 
 // The test's own save. Its first start reads a copy of the normal save (never writes it), or starts a new save.
 export const testSave = {
   async load(test) {
-    const saved = await op('saves', 'readonly', s => s.get(test.token));
+    const saved = await op('saves', 'readonly', store => store.get(test.token));
     if (saved !== undefined) return saved;
     if (test.fresh) return '{}';
     return globalThis.ShadowNative ? await ShadowNative.load() : localStorage.getItem('shadow-run-mobile') || '{}';
   },
-  store: (test, data) => op('saves', 'readwrite', s => s.put(data, test.token)).then(() => true)
+  store: (test, data) => op('saves', 'readwrite', store => store.put(data, test.token)).then(() => true)
 };
 
 // ---- Asking the player -----------------------------------------------------------------------------------------------
@@ -115,18 +125,18 @@ function leaveTest() {
 // Deletes tests (and their saves) other than `keep` that are older than KEEP.
 async function forgetOld(keep) {
   const now = Date.now(),
-    tests = await op('tests', 'readonly', s => s.getAll()),
-    old = tests.filter(t => t.token !== keep && now - t.at > KEEP).map(t => t.token);
-  for (const t of old) {
-    await op('tests', 'readwrite', s => s.delete(t));
-    await op('saves', 'readwrite', s => s.delete(t));
+    tests = await op('tests', 'readonly', store => store.getAll()),
+    old = tests.filter(test => test.token !== keep && now - test.at > KEEP).map(test => test.token);
+  for (const oldToken of old) {
+    await op('tests', 'readwrite', store => store.delete(oldToken));
+    await op('saves', 'readwrite', store => store.delete(oldToken));
   }
 }
 // scenario: the Maker's "Test in a duel" setup (mod-test-duel.js), or null for a plain test. Kept as plain JSON, 64 KB at most.
-const cleanScenario = s => {
+const cleanScenario = scenario => {
   try {
-    const text = JSON.stringify(s ?? null);
-    return text.length < 65536 && s && typeof s === 'object' ? JSON.parse(text) : null;
+    const text = JSON.stringify(scenario ?? null);
+    return text.length < MAX_SCENARIO_CHARS && scenario && typeof scenario === 'object' ? JSON.parse(text) : null;
   } catch {
     return null;
   }
@@ -134,7 +144,7 @@ const cleanScenario = s => {
 // Stores the test (its mod record, save choice and duel setup) and reloads; on reload the game starts with only this mod.
 // The record is shaped like an installed mod (enabled, trusted, sorted last).
 async function startTest(info, files, origin, test, fresh = false, scenario = null) {
-  const t = test?.token || crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const testToken = test?.token || crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const record = {
     id: info.manifest.id,
     manifest: info.manifest,
@@ -144,19 +154,26 @@ async function startTest(info, files, origin, test, fresh = false, scenario = nu
     size: info.size,
     enabled: true,
     trusted: true,
-    order: 1e6,
+    order: LAST_IN_ORDER,
     installedAt: Date.now()
   };
-  await op('tests', 'readwrite', s =>
-    s.put(
-      { token: t, origin, fresh: test ? test.fresh : fresh, at: Date.now(), record, scenario: cleanScenario(scenario) },
-      t
+  await op('tests', 'readwrite', store =>
+    store.put(
+      {
+        token: testToken,
+        origin,
+        fresh: test ? test.fresh : fresh,
+        at: Date.now(),
+        record,
+        scenario: cleanScenario(scenario)
+      },
+      testToken
     )
   );
   try {
-    sessionStorage.setItem(TOKEN, t);
+    sessionStorage.setItem(TOKEN, testToken);
   } catch {}
-  await forgetOld(t).catch(() => {});
+  await forgetOld(testToken).catch(() => {});
   location.reload();
 }
 // The mod's icon as an <img> (an object URL), or "".
@@ -170,7 +187,7 @@ function ask(info, files, origin, test, scenario = null) {
   const box = overlay(`<h2>Test a mod</h2>
   <p class="mod-head">${iconTag(files, manifest)}<span>The Mod Maker at <b>${esc(origin)}</b> wants to test <b>${esc(manifest.name)}</b> v${esc(manifest.version)}${manifest.author ? ' by ' + esc(manifest.author) : ''}.</span></p>
   <p class="muted">${esc(describeMod(files).join(' · ') || 'No changes found.')}</p>
-  ${code.length ? `<div class="mod-warning"><b>This mod contains code.</b><p>Code can do anything the game can do on this device, including reading and changing your save. Only test it if you trust where it comes from.</p><p class="muted">${esc(code.slice(0, 8).join(', '))}${code.length > 8 ? '…' : ''}</p></div>` : ''}
+  ${code.length ? `<div class="mod-warning"><b>This mod contains code.</b><p>Code can do anything the game can do on this device, including reading and changing your save. Only test it if you trust where it comes from.</p><p class="muted">${esc(code.slice(0, CODE_FILES_SHOWN).join(', '))}${code.length > CODE_FILES_SHOWN ? '…' : ''}</p></div>` : ''}
   <p>The test uses a save of its own and uploads nothing. Your normal save is not changed, and installed mods are off during the test.</p>
   ${
     test
@@ -208,9 +225,9 @@ async function received(e, test) {
     const known = new Set(test?.record.code || []);
     // The Maker's deck test of the same mod version runs at once, without a restart (mod-deck-test.js).
     if (test && e.data.scenario?.deckTest && info.hash === test.record.hash) {
-      const m = await import('./mod-deck-test.js');
-      if (m.deckTestReady()) {
-        void m.runDeckTest(e.data.scenario.deckTest);
+      const deckTest = await import('./mod-deck-test.js');
+      if (deckTest.deckTestReady()) {
+        void deckTest.runDeckTest(e.data.scenario.deckTest);
         return;
       }
     }
@@ -219,13 +236,13 @@ async function received(e, test) {
     // kept with the test, so a reload opens it again.
     const scenario = cleanScenario(e.data.scenario);
     if (test && scenario && !scenario.deckTest && info.hash === test.record.hash && testDuelStarter) {
-      await op('tests', 'readwrite', s => s.put({ ...test, at: Date.now(), scenario }, test.token));
+      await op('tests', 'readwrite', store => store.put({ ...test, at: Date.now(), scenario }, test.token));
       if (await testDuelStarter(scenario)) {
         reply(e.origin, { type: 'ygo-mod-test-duel' });
         return;
       }
     }
-    if (test && info.manifest.id === test.record.id && info.code.every(p => known.has(p)))
+    if (test && info.manifest.id === test.record.id && info.code.every(path => known.has(path)))
       await startTest(info, files, test.origin, test, false, e.data.scenario);
     else ask(info, files, e.origin, test, e.data.scenario);
   } catch (error) {
@@ -236,8 +253,9 @@ async function received(e, test) {
       ).querySelector('[data-test=leave]').onclick = leaveTest;
   }
 }
-// Runs fn once document.body exists.
-const whenReady = fn => (document.body ? fn() : document.addEventListener('DOMContentLoaded', fn, { once: true }));
+// Runs `task` once document.body exists.
+const whenReady = task =>
+  document.body ? task() : document.addEventListener('DOMContentLoaded', task, { once: true });
 
 // No test yet: wait for the Maker's mod. Never resolves (the game restarts with the test, or without "?modtest").
 export function waitForTest() {
@@ -249,15 +267,15 @@ export function waitForTest() {
       );
       box.querySelector('[data-test=leave]').onclick = leaveTest;
       if (!opener) return;
-      // Tells the Maker this tab is ready; repeated every second for a minute until the mod arrives.
+      // Tells the Maker this tab is ready; repeated every HELLO_EVERY_MS for HELLO_FOR_MS until the mod arrives.
       const hello = () => {
         try {
           opener.postMessage({ type: 'ygo-mod-test-ready', protocol: 1 }, '*');
         } catch {}
       };
       hello();
-      const timer = setInterval(hello, 1000);
-      setTimeout(() => clearInterval(timer), 60000);
+      const timer = setInterval(hello, HELLO_EVERY_MS);
+      setTimeout(() => clearInterval(timer), HELLO_FOR_MS);
       addEventListener('message', e => {
         if (e.source === opener && e.data?.type === 'ygo-mod-test') {
           clearInterval(timer);
@@ -268,13 +286,14 @@ export function waitForTest() {
   );
 }
 
-// A test is running: show it, take new versions from the same Maker, and send the Maker what happens.
-// Test running: banner at the top, new versions accepted only from the Maker window that started it (same origin), errors forwarded.
+// A test is running: a banner at the top, new versions accepted only from the Maker window that started it (same
+// origin), and errors forwarded to the Maker.
 export function watchTest(test) {
   let logs = 0;
   // Sends an error to the Maker (at most MAX_LOGS per test).
   const log = message => {
-    if (logs++ < MAX_LOGS) reply(test.origin, { type: 'ygo-mod-test-log', message: String(message).slice(0, 800) });
+    if (logs++ < MAX_LOGS)
+      reply(test.origin, { type: 'ygo-mod-test-log', message: String(message).slice(0, MAX_LOG_CHARS) });
   };
   addEventListener('error', e => log(e.message || 'An error happened.'));
   addEventListener('unhandledrejection', e => log(e.reason?.message || String(e.reason)));

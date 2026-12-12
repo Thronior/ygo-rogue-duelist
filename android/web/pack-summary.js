@@ -6,6 +6,20 @@
 import { inSet } from './related-cards.js';
 import { GENRES, CARD_GENRES } from './card-genres.js';
 
+// EDOPro type bits: TYPE_MONSTER 0x1, TYPE_FUSION 0x40, TYPE_RITUAL 0x80, TYPE_SPIRIT 0x200, TYPE_TOON 0x400000.
+// NORMAL_MONSTER is TYPE_MONSTER + TYPE_NORMAL (0x10); EQUIP_SPELL is TYPE_SPELL (0x2) + TYPE_EQUIP (0x40000).
+const TYPE_MONSTER = 0x1,
+  TYPE_FUSION = 0x40,
+  TYPE_RITUAL = 0x80,
+  TYPE_SPIRIT = 0x200,
+  TYPE_TOON = 0x400000,
+  NORMAL_MONSTER = 0x11,
+  EQUIP_SPELL = 0x40002;
+// The low 12 bits of a setcode are the archetype itself (the rest marks a sub-archetype).
+const ARCHETYPE_BITS = 0xfff;
+// How many Types a pack summary names; the rest are listed as other Types.
+const SUMMARY_TYPES = 3;
+
 // Archetypes by name and text. 'Spirit' and 'Toon' also come from the card type, some from their setcode.
 // The custom Moth LV line (2026-11-23) is not an LV monster: its LV numbers used to label seven packs as LV.
 // Discord 2026-12-08 (The D): the LV group (Mystic Swordsman LV6, Silent Swordsman LV3, Horus LV...) is named
@@ -46,14 +60,14 @@ const SERIES_SETCODES = {
 
 // The archetype names one card adds to a pack summary.
 // Checks the name and text against PACK_SERIES, then the Spirit and Toon type bits (0x200 and 0x400000) and setcodes.
-export function cardSeries(c) {
+export function cardSeries(card) {
   const present = new Set(),
-    text = `${c.name} ${c.desc || ''}`;
-  for (const [name, re] of PACK_SERIES) if (re?.test(text)) present.add(name);
-  if (c.data?.type & 0x200) present.add('Spirit');
-  if (c.data?.type & 0x400000) present.add('Toon');
-  for (const code of c.data?.setcodes || []) {
-    const series = SERIES_SETCODES[Number(code) & 0xfff];
+    text = `${card.name} ${card.desc || ''}`;
+  for (const [name, pattern] of PACK_SERIES) if (pattern?.test(text)) present.add(name);
+  if (card.data?.type & TYPE_SPIRIT) present.add('Spirit');
+  if (card.data?.type & TYPE_TOON) present.add('Toon');
+  for (const code of card.data?.setcodes || []) {
+    const series = SERIES_SETCODES[Number(code) & ARCHETYPE_BITS];
     if (series) present.add(series);
   }
   return present;
@@ -90,7 +104,7 @@ export const MONSTER_TYPES = [
   'Zombie'
 ];
 // Builds the patterns that find a Type used as a group of monsters in card text (hyphen in a name may be a space).
-const TYPE_NAME = `(?:${MONSTER_TYPES.map(r => r.replace('-', '[- ]'))
+const TYPE_NAME = `(?:${MONSTER_TYPES.map(type => type.replace('-', '[- ]'))
     .sort((a, b) => b.length - a.length)
     .join('|')})`,
   ONE_TYPE = `${TYPE_NAME}(?:-Type)?`;
@@ -100,40 +114,41 @@ const TYPE_GROUP = new RegExp(
   ),
   TYPE_WORD = new RegExp(TYPE_NAME, 'g');
 // "Winged-Beast" -> "Winged Beast": the form card text uses (TYPE_BY_KEY maps it back).
-const typeKey = s => s.replace('-', ' '),
-  TYPE_BY_KEY = new Map(MONSTER_TYPES.map(r => [typeKey(r), r]));
+const typeKey = type => type.replace('-', ' '),
+  TYPE_BY_KEY = new Map(MONSTER_TYPES.map(type => [typeKey(type), type]));
 const supportMemo = new WeakMap(),
   NO_TYPES = new Set();
 // The Types a card's text supports, read once per card.
 // Cached per card object; cards that name no Type share one empty set.
-export function supportedTypes(c) {
-  if (!c?.desc) return NO_TYPES;
-  let out = supportMemo.get(c);
+export function supportedTypes(card) {
+  if (!card?.desc) return NO_TYPES;
+  let out = supportMemo.get(card);
   if (out) return out;
   out = NO_TYPES;
-  for (const m of c.desc.matchAll(TYPE_GROUP))
-    for (const [w] of m[0].matchAll(TYPE_WORD)) {
+  for (const group of card.desc.matchAll(TYPE_GROUP))
+    for (const [word] of group[0].matchAll(TYPE_WORD)) {
       if (out === NO_TYPES) out = new Set();
-      out.add(TYPE_BY_KEY.get(typeKey(w)));
+      out.add(TYPE_BY_KEY.get(typeKey(word)));
     }
-  supportMemo.set(c, out);
+  supportMemo.set(card, out);
   return out;
 }
 // A monster of the Type, or a card that supports it.
-export const typeCard = (c, race) => !!c && ((!!(c.data?.type & 1) && c.race === race) || supportedTypes(c).has(race));
+export const typeCard = (card, race) =>
+  !!card && ((!!(card.data?.type & TYPE_MONSTER) && card.race === race) || supportedTypes(card).has(race));
 
 // Draw cards: the deck editor's "Draw cards" category (card-search.js genres: the hand list, else the text). Normal
 // Monsters have no effect. Equip Spells (CITYDRIVER, 2026-11-24, for a Joey Warrior Equip deck) by their type bits.
-const DRAW_RE = new RegExp(GENRES.find(g => g.id === 'increase-draw').pattern, 'i');
-// (t & 17) === 17 is TYPE_MONSTER (1) + TYPE_NORMAL (16): a Normal Monster, which has no effect.
-export const drawCard = c => {
-  const t = c?.data?.type | 0;
-  if (!c || (t & 17) === 17) return false;
-  const ids = CARD_GENRES[c.id];
-  return ids ? ids.includes('increase-draw') : DRAW_RE.test(c.desc || '');
+const DRAW_RE = new RegExp(GENRES.find(genre => genre.id === 'increase-draw').pattern, 'i');
+// A Normal Monster (TYPE_MONSTER + TYPE_NORMAL) has no effect.
+export const drawCard = card => {
+  const typeBits = card?.data?.type | 0;
+  if (!card || (typeBits & NORMAL_MONSTER) === NORMAL_MONSTER) return false;
+  const ids = CARD_GENRES[card.id];
+  return ids ? ids.includes('increase-draw') : DRAW_RE.test(card.desc || '');
 };
-// TYPE_SPELL (2) + TYPE_EQUIP (0x40000).
-export const equipSpell = c => ((c?.data?.type | 0) & 0x40002) === 0x40002;
+// An Equip Spell (TYPE_SPELL + TYPE_EQUIP).
+export const equipSpell = card => ((card?.data?.type | 0) & EQUIP_SPELL) === EQUIP_SPELL;
 // Staples (CITYDRIVER and Voda, 2026-11-26: they open packs looking for these): a hand-picked list of cards that fit
 // almost any deck. The link and the Collection › Packs filter show the pack's copies of them.
 export const STAPLES = new Set([
@@ -152,25 +167,28 @@ export const STAPLES = new Set([
   'Sangan'
 ]);
 // Whether a card is one of the generic staples above.
-export const stapleCard = c => !!c && STAPLES.has(c.name);
+export const stapleCard = card => !!card && STAPLES.has(card.name);
 
 // Support themes: `has` decides whether the summary names it (at least `min` cards), `match` which cards the link shows.
 // The Fusion and Ritual links also show the Spells that summon them.
 // Rough text tests for the Removal and Recovery themes.
-const removal = c => /destroy|banish|return.*hand/i.test(c.desc),
-  recovery = c => /gain.*LP|increase.*Life Points/i.test(c.desc);
+const removal = card => /destroy|banish|return.*hand/i.test(card.desc),
+  recovery = card => /gain.*LP|increase.*Life Points/i.test(card.desc);
 export const PACK_THEMES = [
   {
     name: 'Ritual Summoning',
     min: 1,
-    has: c => c.data.type & 128,
-    match: c => c.data.type & 128 || /Ritual Summon/i.test(c.desc || '')
+    has: card => card.data.type & TYPE_RITUAL,
+    match: card => card.data.type & TYPE_RITUAL || /Ritual Summon/i.test(card.desc || '')
   },
   {
     name: 'Fusion Summoning',
     min: 1,
-    has: c => c.data.type & 64,
-    match: c => c.data.type & 64 || /Fusion Summon|Polymerization/i.test(c.desc || '') || c.name === 'Polymerization'
+    has: card => card.data.type & TYPE_FUSION,
+    match: card =>
+      card.data.type & TYPE_FUSION ||
+      /Fusion Summon|Polymerization/i.test(card.desc || '') ||
+      card.name === 'Polymerization'
   },
   { name: 'removal and control', min: 6, has: removal, match: removal },
   { name: 'LP recovery', min: 4, has: recovery, match: recovery },
@@ -182,27 +200,27 @@ export const PACK_THEMES = [
 // What the summary names for pack `pid`: top 3 Types (otherTypes are the rest), archetypes, Support themes and the
 // number of different cards. DRAFT-DARTZ is a special pack whose summary is fixed (LIGHT/DARK, Chaos).
 export function packSummaryParts(content, pid) {
-  const p = content.packs.find(p => p.id === pid);
-  if (!p) return null;
-  const ids = new Set([...(p.common || []), ...(p.rare || [])]),
-    cards = content.cards.filter(c => ids.has(c.id)),
+  const pack = content.packs.find(entry => entry.id === pid);
+  if (!pack) return null;
+  const ids = new Set([...(pack.common || []), ...(pack.rare || [])]),
+    cards = content.cards.filter(card => ids.has(card.id)),
     counts = {};
   // Each card counts once per Type: as a monster of it, or as support for it.
-  for (const c of cards) {
-    const own = c.data.type & 1 ? c.race : null;
+  for (const card of cards) {
+    const own = card.data.type & TYPE_MONSTER ? card.race : null;
     if (own) counts[own] = (counts[own] || 0) + 1;
-    for (const r of supportedTypes(c)) if (r !== own) counts[r] = (counts[r] || 0) + 1;
+    for (const race of supportedTypes(card)) if (race !== own) counts[race] = (counts[race] || 0) + 1;
   }
   const ranked = Object.entries(counts)
       .sort((a, b) => b[1] - a[1])
       .map(([name]) => name),
-    types = ranked.slice(0, 3);
+    types = ranked.slice(0, SUMMARY_TYPES);
   // Every other Type the pack has, as filter links after the summary (CITYDRIVER, 2026-11-26: Machine was missing when it
   // wasn't in a pack's top 3).
-  const otherTypes = ranked.slice(3);
-  const themes = PACK_THEMES.filter(x => cards.filter(x.has).length >= x.min).map(x => x.name);
+  const otherTypes = ranked.slice(SUMMARY_TYPES);
+  const themes = PACK_THEMES.filter(theme => cards.filter(theme.has).length >= theme.min).map(theme => theme.name);
   const present = new Set();
-  for (const c of cards) for (const s of cardSeries(c)) present.add(s);
+  for (const card of cards) for (const series of cardSeries(card)) present.add(series);
   const dartz = pid === 'DRAFT-DARTZ';
   return {
     types: dartz ? [] : types,
@@ -219,17 +237,20 @@ export function packSummaryParts(content, pid) {
 // list Related Cards and the relic odds read, so cards "treated as" an archetype count too.
 // kind is 'race', 'attribute', 'theme' or 'series'; returns a function card -> boolean.
 export function packTermMatcher(content, kind, value) {
-  if (kind === 'race') return c => typeCard(c, value);
-  if (kind === 'attribute') return c => !!(c?.data?.type & 1) && c.attribute === value;
+  if (kind === 'race') return card => typeCard(card, value);
+  if (kind === 'attribute') return card => !!(card?.data?.type & TYPE_MONSTER) && card.attribute === value;
   if (kind === 'theme') {
-    const theme = PACK_THEMES.find(x => x.name === value);
-    return c => !!c && !!theme?.match(c);
+    const theme = PACK_THEMES.find(entry => entry.name === value);
+    return card => !!card && !!theme?.match(card);
   }
   if (kind === 'series') {
-    const set = (content.archetypes || []).find(a => a.name.toLowerCase() === value.toLowerCase())?.setcode;
-    return c =>
-      !!c &&
-      (cardSeries(c).has(value) || (set != null && (c.data?.setcodes || []).some(code => inSet(set, Number(code)))));
+    const setcode = (content.archetypes || []).find(
+      archetype => archetype.name.toLowerCase() === value.toLowerCase()
+    )?.setcode;
+    return card =>
+      !!card &&
+      (cardSeries(card).has(value) ||
+        (setcode != null && (card.data?.setcodes || []).some(code => inSet(setcode, Number(code)))));
   }
   return () => false;
 }
@@ -238,15 +259,16 @@ export function packTermMatcher(content, kind, value) {
 // holding cards of a Support theme or a Type (monsters + support), most matching cards first. Values are "theme:<name>"
 // or "race:<Type>", the pack window's own terms, so opening a pack from the list shows those cards straight away.
 const filterOptions = new WeakMap();
+// The filter's choices for this content: {themes, types} (only Types some monster has), built once.
 export function packFilterOptions(content) {
-  let o = filterOptions.get(content);
-  if (o) return o;
+  let options = filterOptions.get(content);
+  if (options) return options;
   const races = new Set();
-  // data.type & 1 is EDOPro's TYPE_MONSTER.
-  for (const c of content.cards) if (c.data?.type & 1 && MONSTER_TYPES.includes(c.race)) races.add(c.race);
-  o = { themes: PACK_THEMES.map(x => x.name), types: MONSTER_TYPES.filter(r => races.has(r)) };
-  filterOptions.set(content, o);
-  return o;
+  for (const card of content.cards)
+    if (card.data?.type & TYPE_MONSTER && MONSTER_TYPES.includes(card.race)) races.add(card.race);
+  options = { themes: PACK_THEMES.map(theme => theme.name), types: MONSTER_TYPES.filter(race => races.has(race)) };
+  filterOptions.set(content, options);
+  return options;
 }
 // "kind:value" -> { kind, value }, or null.
 export function parsePackFilter(value) {
@@ -255,6 +277,7 @@ export function parsePackFilter(value) {
 }
 // Matching cards per pack, counted once per filter and content (86 packs; a few thousand checks, then a lookup).
 const filterCounts = new WeakMap();
+// How many cards of pack `pid` match the "kind:value" filter.
 export function packFilterCount(content, pid, filter) {
   const term = parsePackFilter(filter);
   if (!term) return 0;
@@ -264,11 +287,11 @@ export function packFilterCount(content, pid, filter) {
   if (!counts) {
     counts = new Map();
     const match = packTermMatcher(content, term.kind, term.value),
-      byId = new Map(content.cards.map(c => [c.id, c]));
-    for (const p of content.packs) {
-      let n = 0;
-      for (const id of new Set([...(p.common || []), ...(p.rare || [])])) if (match(byId.get(id))) n++;
-      counts.set(p.id, n);
+      byId = new Map(content.cards.map(card => [card.id, card]));
+    for (const pack of content.packs) {
+      let matching = 0;
+      for (const id of new Set([...(pack.common || []), ...(pack.rare || [])])) if (match(byId.get(id))) matching++;
+      counts.set(pack.id, matching);
     }
     memo.set(filter, counts);
   }

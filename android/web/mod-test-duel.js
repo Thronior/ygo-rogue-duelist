@@ -30,70 +30,94 @@ const LIMITS = {
     banished: 30
   },
   TOKEN = 0x4000;
-
+// Type bits: TYPE_MONSTER 0x1, Spells and Traps 0x2 | 0x4; filler monsters are Normal Monsters (0x11 = Monster +
+// Normal) whose Level (the low byte of `level`) is FILLER_LEVEL.
+const TYPE_MONSTER = 0x1,
+  TYPE_SPELL_OR_TRAP = 0x6,
+  NORMAL_MONSTER = 0x11,
+  LEVEL_MASK = 0xff,
+  FILLER_LEVEL = 4;
+// "fill" tops each hand up to HAND_SIZE; a random Deck is DECK_SIZE cards, with at least MIN_FILLERS random monsters.
+const HAND_SIZE = 5,
+  DECK_SIZE = 40,
+  MIN_FILLERS = 10;
+// A whole Deck (deck_full) keeps at most MAX_MAIN Main Deck cards; the Extra Deck keeps EXTRA_SIZE plus the GY and
+// banished cards that start there.
+const MAX_MAIN = 60,
+  EXTRA_SIZE = 15;
+// Relics per side, starting LP when the scenario has none, and the highest starting LP.
+const MAX_RELICS = 30,
+  DEFAULT_LP = 8000,
+  MAX_LP = 1000000;
+// 2 ** 32: turns a 32-bit random number into a fraction below 1.
+const UINT32_RANGE = 4294967296;
 // Small seeded random number generator (mulberry32), so the same seed gives the same filler monsters
 function random(seed) {
-  let s = seed >>> 0 || 1;
+  let state = seed >>> 0 || 1;
   return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / UINT32_RANGE;
   };
 }
 
 // Turns the Maker's scenario into {you, opponent, lua}: per side, the cards for each area, the two decks and the starting LP, plus the Lua that places them.
 // Filler monsters are Normal Monsters (type 0x11) of Level 4.
 export function testDuelSetup(scenario, cards, seed = 1) {
-  const byId = new Map(cards.map(c => [Number(c.id), c])),
-    type = id => Number(byId.get(id)?.data?.type) || 0,
-    rnd = random(seed);
+  const byId = new Map(cards.map(card => [Number(card.id), card])),
+    typeOf = id => Number(byId.get(id)?.data?.type) || 0,
+    nextRandom = random(seed);
   const fillers = cards
-    .filter(c => Number(c.data?.type) === 0x11 && (Number(c.data?.level) & 0xff) === 4)
-    .map(c => Number(c.id));
-  const filler = () => fillers[Math.floor(rnd() * fillers.length)];
-  const side = (s, fill) => {
-    s = s && typeof s === 'object' ? s : {};
+    .filter(
+      card => Number(card.data?.type) === NORMAL_MONSTER && (Number(card.data?.level) & LEVEL_MASK) === FILLER_LEVEL
+    )
+    .map(card => Number(card.id));
+  const filler = () => fillers[Math.floor(nextRandom() * fillers.length)];
+  const side = (setup, fill) => {
+    setup = setup && typeof setup === 'object' ? setup : {};
     const ids = key =>
-      (Array.isArray(s[key]) ? s[key] : [])
+      (Array.isArray(setup[key]) ? setup[key] : [])
         .map(Number)
         .filter(id => byId.has(id))
         .slice(0, LIMITS[key]);
     // Tokens (type 0x4000) are made on the field (Duel.CreateToken), never drawn: no hand, no Deck.
     // Fusion (Extra Deck) monsters put in the hand start in the Extra Deck instead (user, 2026-12-10: "make sure that
     // fusion monsters are added to the extra deck and not your hand"); before, they were dropped.
-    const hand = ids('hand').filter(id => !(type(id) & (EXTRA | TOKEN))),
-      monsters = ids('monsters').filter(id => type(id) & 1),
-      spells = ids('spells').filter(id => type(id) & 6);
-    const defense = ids('monsters_def').filter(id => type(id) & 1),
-      set = ids('monsters_set').filter(id => type(id) & 1 && !(type(id) & TOKEN)),
-      spellsUp = ids('spells_up').filter(id => type(id) & 6);
-    const gy = ids('gy').filter(id => !(type(id) & TOKEN)),
-      banished = ids('banished').filter(id => !(type(id) & TOKEN));
-    if (fill && fillers.length) while (hand.length < 5) hand.push(filler());
-    const inDeck = [...ids('deck'), ...ids('hand').filter(id => type(id) & EXTRA)].filter(id => !(type(id) & TOKEN));
-    const onField = [...monsters, ...defense].filter(id => !(type(id) & TOKEN));
+    const hand = ids('hand').filter(id => !(typeOf(id) & (EXTRA | TOKEN))),
+      monsters = ids('monsters').filter(id => typeOf(id) & TYPE_MONSTER),
+      spells = ids('spells').filter(id => typeOf(id) & TYPE_SPELL_OR_TRAP);
+    const defense = ids('monsters_def').filter(id => typeOf(id) & TYPE_MONSTER),
+      set = ids('monsters_set').filter(id => typeOf(id) & TYPE_MONSTER && !(typeOf(id) & TOKEN)),
+      spellsUp = ids('spells_up').filter(id => typeOf(id) & TYPE_SPELL_OR_TRAP);
+    const gy = ids('gy').filter(id => !(typeOf(id) & TOKEN)),
+      banished = ids('banished').filter(id => !(typeOf(id) & TOKEN));
+    if (fill && fillers.length) while (hand.length < HAND_SIZE) hand.push(filler());
+    const inDeck = [...ids('deck'), ...ids('hand').filter(id => typeOf(id) & EXTRA)].filter(
+      id => !(typeOf(id) & TOKEN)
+    );
+    const onField = [...monsters, ...defense].filter(id => !(typeOf(id) & TOKEN));
     const placed = [...hand, ...onField, ...set, ...spells, ...spellsUp, ...gy, ...banished, ...inDeck],
-      main = placed.filter(id => !(type(id) & EXTRA)),
-      extra = placed.filter(id => type(id) & EXTRA);
-    const full = s.deck_full && typeof s.deck_full === 'object' ? s.deck_full : null,
-      listed = k =>
-        (Array.isArray(full?.[k]) ? full[k] : []).map(Number).filter(id => byId.has(id) && !(type(id) & TOKEN));
+      main = placed.filter(id => !(typeOf(id) & EXTRA)),
+      extra = placed.filter(id => typeOf(id) & EXTRA);
+    const full = setup.deck_full && typeof setup.deck_full === 'object' ? setup.deck_full : null,
+      listed = part =>
+        (Array.isArray(full?.[part]) ? full[part] : []).map(Number).filter(id => byId.has(id) && !(typeOf(id) & TOKEN));
     if (full) {
       const all = [...listed('main'), ...listed('extra')];
-      main.push(...all.filter(id => !(type(id) & EXTRA)).slice(0, 60));
-      extra.push(...all.filter(id => type(id) & EXTRA));
-    } else if (s.deck_mode !== 'only') {
-      const deckMain = inDeck.filter(id => !(type(id) & EXTRA)).length;
-      for (let i = 0; i < Math.max(10, 40 - deckMain) && fillers.length; i++) main.push(filler());
+      main.push(...all.filter(id => !(typeOf(id) & EXTRA)).slice(0, MAX_MAIN));
+      extra.push(...all.filter(id => typeOf(id) & EXTRA));
+    } else if (setup.deck_mode !== 'only') {
+      const deckMain = inDeck.filter(id => !(typeOf(id) & EXTRA)).length;
+      for (let i = 0; i < Math.max(MIN_FILLERS, DECK_SIZE - deckMain) && fillers.length; i++) main.push(filler());
     }
-    extra.splice(15 + gy.length + banished.length);
-    const relics = (Array.isArray(s.relics) ? s.relics : [])
-      .filter(k => typeof k === 'string' && /^[a-z0-9_]{2,40}$/.test(k))
-      .slice(0, 30);
-    const lp = Math.max(1, Math.min(1000000, Math.round(Number(s.lp) || 8000)));
-    const tokens = [...monsters, ...defense].filter(id => type(id) & TOKEN);
+    extra.splice(EXTRA_SIZE + gy.length + banished.length);
+    const relics = (Array.isArray(setup.relics) ? setup.relics : [])
+      .filter(key => typeof key === 'string' && /^[a-z0-9_]{2,40}$/.test(key))
+      .slice(0, MAX_RELICS);
+    const lp = Math.max(1, Math.min(MAX_LP, Math.round(Number(setup.lp) || DEFAULT_LP)));
+    const tokens = [...monsters, ...defense].filter(id => typeOf(id) & TOKEN);
     return {
       hand,
       monsters,
@@ -114,22 +138,25 @@ export function testDuelSetup(scenario, cards, seed = 1) {
   return { you, opponent, lua: setupLua([you, opponent]) };
 }
 
-// The Lua: places the cards at start-up, then skips every phase of turns 1 and 2 after their Draw Phase.
-// Builds the Lua script run at duel start.
+// The Lua script run at duel start: places the cards at start-up, then skips every phase of turns 1 and 2 after their
+// Draw Phase.
 function setupLua(sides) {
   const lines = [];
-  sides.forEach((s, p) => {
-    for (const id of s.hand) lines.push(`hand(${p},${id})`);
-    for (const [list, pos] of [
-      [s.monsters, 'POS_FACEUP_ATTACK'],
-      [s.defense || [], 'POS_FACEUP_DEFENSE'],
-      [s.set || [], 'POS_FACEDOWN_DEFENSE']
+  sides.forEach((side, player) => {
+    for (const id of side.hand) lines.push(`hand(${player},${id})`);
+    for (const [list, position] of [
+      [side.monsters, 'POS_FACEUP_ATTACK'],
+      [side.defense || [], 'POS_FACEUP_DEFENSE'],
+      [side.set || [], 'POS_FACEDOWN_DEFENSE']
     ])
-      for (const id of list) lines.push(s.tokens?.has(id) ? `token(${p},${id},${pos})` : `monster(${p},${id},${pos})`);
-    for (const id of s.spells) lines.push(`backrow(${p},${id},POS_FACEDOWN)`);
-    for (const id of s.spellsUp || []) lines.push(`backrow(${p},${id},POS_FACEUP)`);
-    for (const id of s.gy || []) lines.push(`grave(${p},${id})`);
-    for (const id of s.banished || []) lines.push(`banish(${p},${id})`);
+      for (const id of list)
+        lines.push(
+          side.tokens?.has(id) ? `token(${player},${id},${position})` : `monster(${player},${id},${position})`
+        );
+    for (const id of side.spells) lines.push(`backrow(${player},${id},POS_FACEDOWN)`);
+    for (const id of side.spellsUp || []) lines.push(`backrow(${player},${id},POS_FACEUP)`);
+    for (const id of side.gy || []) lines.push(`grave(${player},${id})`);
+    for (const id of side.banished || []) lines.push(`banish(${player},${id})`);
   });
   return `-- Mod Maker test duel
 do

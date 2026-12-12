@@ -11,6 +11,26 @@
 // - details() is the text behind the error screen's Copy details button, for Discord reports.
 // - retryOnce() restarts once on its own (saves are untouched).
 const RETRY_KEY = 'ygo-boot-retry';
+// ZIP layout (PKWARE APPNOTE). Record signatures, read as little-endian 32-bit numbers:
+const LOCAL_HEADER_SIGNATURE = 0x04034b50; // "PK\x03\x04"
+const CENTRAL_HEADER_SIGNATURE = 0x02014b50; // "PK\x01\x02"
+const END_RECORD_SIGNATURE = 0x06054b50; // "PK\x05\x06"
+// Fixed sizes in bytes: a local file header, a central directory header, and the end-of-central-directory record
+// (without its comment).
+const LOCAL_HEADER_SIZE = 30;
+const CENTRAL_HEADER_SIZE = 46;
+const END_RECORD_SIZE = 22;
+// The end record is searched for this far from the end of the file: its size plus the longest comment (65535 bytes).
+const END_RECORD_SEARCH = 65557;
+// Fields of the end record, as byte offsets from its start: entry count, directory size, directory start.
+const END_ENTRY_COUNT = 10;
+const END_DIRECTORY_SIZE = 12;
+const END_DIRECTORY_START = 16;
+// Compression methods in a ZIP entry.
+const METHOD_STORED = 0;
+const METHOD_DEFLATE = 8;
+// A gzip member's fixed header (magic, method, flags, time, extra flags, OS), in bytes.
+const GZIP_HEADER_SIZE = 10;
 
 // Pyodide 0.27.7's time zone setup (pyodide.asm.js _tzset_js) names the zone in the device's language:
 // toLocaleTimeString(undefined,{hour12:false,timeZoneName:'short'}).split(' ')[1]. Python keeps only its first 9 bytes,
@@ -32,58 +52,61 @@ export function asciiTimeZoneNames(proto = globalThis.Date?.prototype) {
   };
 }
 
-// Little-endian 16- and 32-bit reads at byte i (ZIP header fields are little-endian).
-const u16 = (b, i) => b[i] | (b[i + 1] << 8),
-  u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
+// Little-endian 16- and 32-bit reads at a byte offset (ZIP header fields are little-endian).
+const u16 = (bytes, offset) => bytes[offset] | (bytes[offset + 1] << 8),
+  u32 = (bytes, offset) =>
+    (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
 
 // A structural check only (no checksums): first local header, end-of-central-directory record, central directory
 // bounds, and an `encodings/` entry. Cheap on 2.3 MB: one scan of the last 64 KB and of the central directory.
 export function inspectZip(buffer) {
-  const b = new Uint8Array(buffer),
-    n = b.length;
-  if (n < 22) return { ok: false, size: n, problem: n ? 'too small' : 'empty' };
-  if (!(b[0] === 0x50 && b[1] === 0x4b && b[2] === 3 && b[3] === 4)) {
-    const head = new TextDecoder().decode(b.subarray(0, 64)).trim().toLowerCase();
-    return { ok: false, size: n, problem: head.startsWith('<') ? 'HTML page instead of ZIP' : 'not a ZIP' };
+  const bytes = new Uint8Array(buffer),
+    length = bytes.length;
+  if (length < END_RECORD_SIZE) return { ok: false, size: length, problem: length ? 'too small' : 'empty' };
+  if (!(bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4)) {
+    const head = new TextDecoder().decode(bytes.subarray(0, 64)).trim().toLowerCase();
+    return { ok: false, size: length, problem: head.startsWith('<') ? 'HTML page instead of ZIP' : 'not a ZIP' };
   }
   let end = -1;
-  for (let i = n - 22; i >= Math.max(0, n - 65557); i--)
-    if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 5 && b[i + 3] === 6) {
+  for (let i = length - END_RECORD_SIZE; i >= Math.max(0, length - END_RECORD_SEARCH); i--)
+    if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 5 && bytes[i + 3] === 6) {
       end = i;
       break;
     }
-  if (end < 0) return { ok: false, size: n, problem: 'truncated (no ZIP directory)' };
-  const entries = u16(b, end + 10),
-    dirSize = u32(b, end + 12),
-    dirStart = u32(b, end + 16);
-  if (dirStart + dirSize !== end || u32(b, dirStart) !== 0x02014b50)
-    return { ok: false, size: n, entries, problem: 'damaged ZIP directory' };
+  if (end < 0) return { ok: false, size: length, problem: 'truncated (no ZIP directory)' };
+  const entries = u16(bytes, end + END_ENTRY_COUNT),
+    dirSize = u32(bytes, end + END_DIRECTORY_SIZE),
+    dirStart = u32(bytes, end + END_DIRECTORY_START);
+  if (dirStart + dirSize !== end || u32(bytes, dirStart) !== CENTRAL_HEADER_SIGNATURE)
+    return { ok: false, size: length, entries, problem: 'damaged ZIP directory' };
   let encodings = false;
-  for (const entry of directory(b, dirStart, end, entries)) {
-    if (!entry) return { ok: false, size: n, entries, problem: 'damaged ZIP directory' };
+  for (const entry of directory(bytes, dirStart, end, entries)) {
+    if (!entry) return { ok: false, size: length, entries, problem: 'damaged ZIP directory' };
     if (entry.name.startsWith('encodings/')) encodings = true;
   }
-  return encodings ? { ok: true, size: n, entries } : { ok: false, size: n, entries, problem: 'no encodings module' };
+  return encodings
+    ? { ok: true, size: length, entries }
+    : { ok: false, size: length, entries, problem: 'no encodings module' };
 }
 
 // Central directory records; null for a damaged one, which ends the walk.
-function* directory(b, dirStart, end, entries) {
+function* directory(bytes, dirStart, end, entries) {
   const text = new TextDecoder();
-  for (let i = dirStart, k = 0; k < entries && i + 46 <= end; k++) {
-    if (u32(b, i) !== 0x02014b50) {
+  for (let offset = dirStart, index = 0; index < entries && offset + CENTRAL_HEADER_SIZE <= end; index++) {
+    if (u32(bytes, offset) !== CENTRAL_HEADER_SIGNATURE) {
       yield null;
       return;
     }
-    const nameLength = u16(b, i + 28);
+    const nameLength = u16(bytes, offset + 28);
     yield {
-      name: text.decode(b.subarray(i + 46, i + 46 + nameLength)),
-      method: u16(b, i + 10),
-      crc: u32(b, i + 16),
-      packed: u32(b, i + 20),
-      size: u32(b, i + 24),
-      offset: u32(b, i + 42)
+      name: text.decode(bytes.subarray(offset + CENTRAL_HEADER_SIZE, offset + CENTRAL_HEADER_SIZE + nameLength)),
+      method: u16(bytes, offset + 10),
+      crc: u32(bytes, offset + 16),
+      packed: u32(bytes, offset + 20),
+      size: u32(bytes, offset + 24),
+      offset: u32(bytes, offset + 42)
     };
-    i += 46 + nameLength + u16(b, i + 30) + u16(b, i + 32);
+    offset += CENTRAL_HEADER_SIZE + nameLength + u16(bytes, offset + 30) + u16(bytes, offset + 32);
   }
 }
 
@@ -99,31 +122,33 @@ const UNPACKED_KEY = 'ygo-stdlib-unpacked';
 // ('gzip', Chrome 80+) inflates them natively and checks their CRC-32 and size on the way.
 export async function unpackStdlib(buffer, { Stream = globalThis.DecompressionStream } = {}) {
   if (typeof Stream !== 'function') throw Error('DecompressionStream not available');
-  const b = new Uint8Array(buffer),
-    n = b.length;
+  const bytes = new Uint8Array(buffer),
+    length = bytes.length;
   let end = -1;
-  for (let i = n - 22; i >= Math.max(0, n - 65557); i--)
-    if (u32(b, i) === 0x06054b50) {
+  for (let i = length - END_RECORD_SIZE; i >= Math.max(0, length - END_RECORD_SEARCH); i--)
+    if (u32(bytes, i) === END_RECORD_SIGNATURE) {
       end = i;
       break;
     }
   if (end < 0) throw Error('no ZIP directory');
   const files = [];
-  for (const entry of directory(b, u32(b, end + 16), end, u16(b, end + 10))) {
+  for (const entry of directory(bytes, u32(bytes, end + END_DIRECTORY_START), end, u16(bytes, end + END_ENTRY_COUNT))) {
     if (!entry) throw Error('damaged ZIP directory');
     if (entry.name.endsWith('/')) continue;
-    const at = entry.offset;
-    if (u32(b, at) !== 0x04034b50) throw Error('bad local header: ' + entry.name);
-    const start = at + 30 + u16(b, at + 26) + u16(b, at + 28),
-      packed = b.subarray(start, start + entry.packed);
+    const header = entry.offset;
+    if (u32(bytes, header) !== LOCAL_HEADER_SIGNATURE) throw Error('bad local header: ' + entry.name);
+    // The data follows the header, its file name (length at +26) and its extra field (length at +28).
+    const start = header + LOCAL_HEADER_SIZE + u16(bytes, header + 26) + u16(bytes, header + 28),
+      packed = bytes.subarray(start, start + entry.packed);
     let data;
-    if (entry.method === 0) data = packed.slice();
-    else if (entry.method === 8) {
+    if (entry.method === METHOD_STORED) data = packed.slice();
+    else if (entry.method === METHOD_DEFLATE) {
+      // gzip member: the 10-byte header, the deflate data, then CRC-32 and size (8 bytes, 18 in all around the data).
       const gzip = new Uint8Array(packed.length + 18),
         view = new DataView(gzip.buffer);
       gzip.set([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255]);
-      gzip.set(packed, 10);
-      view.setUint32(packed.length + 10, entry.crc, true);
+      gzip.set(packed, GZIP_HEADER_SIZE);
+      view.setUint32(packed.length + GZIP_HEADER_SIZE, entry.crc, true);
       view.setUint32(packed.length + 14, entry.size, true);
       data = new Uint8Array(
         await new Response(new Blob([gzip]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer()
@@ -218,8 +243,8 @@ export async function prepareStdlib(
         if (files) writeStdlib(FS, files);
       }
     },
-    empty = files ? URL.createObjectURL(new Blob([EMPTY_ZIP], { type: 'application/zip' })) : null;
-  if (files) Object.assign(options, { stdLibURL: empty, env: { PYTHONDONTWRITEBYTECODE: '1' } });
+    emptyZipURL = files ? URL.createObjectURL(new Blob([EMPTY_ZIP], { type: 'application/zip' })) : null;
+  if (files) Object.assign(options, { stdLibURL: emptyZipURL, env: { PYTHONDONTWRITEBYTECODE: '1' } });
   else if (checked.url) options.stdLibURL = checked.url;
   return {
     options,
@@ -237,9 +262,9 @@ export async function prepareStdlib(
       files = null;
       fs = null;
       checked.release();
-      if (empty)
+      if (emptyZipURL)
         try {
-          URL.revokeObjectURL(empty);
+          URL.revokeObjectURL(emptyZipURL);
         } catch {}
     }
   };
@@ -275,19 +300,19 @@ export function details({
   desktop = null,
   stage = null
 }) {
-  const ua = String(nav?.userAgent || ''),
-    chrome = /(?:Chrome|Chromium)\/([\d.]+)/.exec(ua)?.[1],
-    android = /Android ([\d.]+)/.exec(ua)?.[1];
+  const userAgent = String(nav?.userAgent || ''),
+    chrome = /(?:Chrome|Chromium)\/([\d.]+)/.exec(userAgent)?.[1],
+    android = /Android ([\d.]+)/.exec(userAgent)?.[1];
   // Every UA says Mozilla, AppleWebKit and "like Gecko" for old compatibility; WebKitGTK (the Linux app) copies Safari's
   // tokens with a fixed Version/60.5, so it is named by the app's own token, not by those.
   const browser = chrome
     ? `Chrome ${chrome}`
-    : /YGORogueDuelistLinux\//.test(ua) || desktop === 'linux'
+    : /YGORogueDuelistLinux\//.test(userAgent) || desktop === 'linux'
       ? 'WebKitGTK (Linux app)'
-      : /Firefox\/([\d.]+)/.test(ua)
-        ? `Firefox ${/Firefox\/([\d.]+)/.exec(ua)[1]}`
-        : /Version\/([\d.]+).*Safari\//.test(ua)
-          ? `Safari ${/Version\/([\d.]+)/.exec(ua)[1]}`
+      : /Firefox\/([\d.]+)/.test(userAgent)
+        ? `Firefox ${/Firefox\/([\d.]+)/.exec(userAgent)[1]}`
+        : /Version\/([\d.]+).*Safari\//.test(userAgent)
+          ? `Safari ${/Version\/([\d.]+)/.exec(userAgent)[1]}`
           : 'unknown';
   const zipLine = !zip
     ? 'not checked'
@@ -301,7 +326,7 @@ export function details({
           `Failed at: ${{ python: 'starting Python', campaign: 'restoring the campaign', sounds: 'preparing sound effects' }[stage] || stage}`
         ]
       : []),
-    `Browser: ${browser}${/; wv\)/.test(ua) ? ' (WebView)' : ''}${android ? ` · Android ${android}` : ''}`,
+    `Browser: ${browser}${/; wv\)/.test(userAgent) ? ' (WebView)' : ''}${android ? ` · Android ${android}` : ''}`,
     `Device memory: ${nav?.deviceMemory ? nav.deviceMemory + ' GB' : 'unknown'}`,
     `Language: ${nav?.language || 'unknown'}`,
     `Stdlib zip: ${zipLine}${zip?.retry ? ' · re-downloaded' : ''}`,
@@ -313,7 +338,7 @@ export function details({
     `Automatic retry: ${retried ? 'used' : 'not used'}`,
     `Error: ${error?.message || error || 'unknown'}`,
     ...pythonCause(stderr).map(line => 'Python: ' + line),
-    `UA: ${ua}`
+    `UA: ${userAgent}`
   ].join('\n');
 }
 

@@ -5,33 +5,51 @@ import { loadDuelResources } from './engine.js';
 // Most recorded duels kept in IndexedDB; the oldest are deleted first.
 export const LIBRARY_CAP = 300;
 // Identity of a recorded duel (seed plus both decks), used so one duel never plays on two boards at once.
-const sig = tl => tl.seed + ':' + tl.seats.map(s => s.id + '.' + s.tier).join(':');
+const sig = timeline => timeline.seed + ':' + timeline.seats.map(seat => seat.id + '.' + seat.tier).join(':');
 // IndexedDB 'ygo-duel-bets' (save data, keep the name): store 'timelines' = recorded duels {tl, at}; store 'meta' key 'stats'
 // = per-deck results {deck key: {g games, w wins, ex, de}}.
 const DB = 'ygo-duel-bets',
   STORE = 'timelines',
   META = 'meta';
+// The database version (see the note on open()).
+const DB_VERSION = 5;
+// A worker that never says 'loaded' still gets the start data after this long.
+const INIT_FALLBACK_MS = 3000;
+// The first guess of how long a duel takes to record (ms); a moving average of real times replaces it.
+const FIRST_DUEL_MS = 600;
+// The stuck-duel watchdog: STUCK_FACTOR times the average duel, but at least MIN_STUCK_MS.
+const MIN_STUCK_MS = 90000,
+  STUCK_FACTOR = 20;
+// The library needs this many stored duels before it replays one; a replayed duel is not picked again within the
+// last RECENT_LIMIT (or half the library), and LIBRARY_TRIES picks are tried before giving up.
+const MIN_LIBRARY = 4,
+  RECENT_LIMIT = 40,
+  LIBRARY_TRIES = 6;
+// Win reasons kept in the per-deck stats: the Exodia family (16, 20, 31, 33) as `ex`, Destiny Board as `de`.
+const WIN_REASON_DESTINY_BOARD = 21;
+// The per-deck stats are saved this long after the last finished duel.
+const STATS_SAVE_MS = 2000;
 // Each version bump drops the stored duels: 2 added the top Graveyard card and Extra/banished counts,
 // 3 removed the 40-turn limit (older duels could end as turn-limit draws), 4 records phases, 5 the events behind Duel Feats.
-// Opens the database (version 5, see the note above).
+// Opens the database (version DB_VERSION, see the note above).
 function open() {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 5);
-    r.onupgradeneeded = () => {
-      const db = r.result; // Only the stored duels are dropped; the per-deck stats (META) carry over.
+    const request = indexedDB.open(DB, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result; // Only the stored duels are dropped; the per-deck stats (META) carry over.
       if (db.objectStoreNames.contains(STORE)) db.deleteObjectStore(STORE);
       db.createObjectStore(STORE, { keyPath: 'key', autoIncrement: true });
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
     };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
 // Promise wrapper for an IndexedDB request.
-const done = req =>
+const done = request =>
   new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 
 // Keeps Duel Bets supplied with recorded CPU duels (timelines): a Worker plays them, fresh ones go to boards first,
@@ -52,7 +70,7 @@ export class DuelSupply {
     this.stats = {};
     this.busy = 0;
     this.target = 1;
-    this.msAvg = 600;
+    this.msAvg = FIRST_DUEL_MS;
     this.closed = false;
     this.recent = [];
     this.queue = [];
@@ -69,25 +87,29 @@ export class DuelSupply {
     }
     this.spawn();
     // Shared with the game's duels (cached once loaded); the worker gets only the scripts these decks need.
-    const [data, all] = await loadDuelResources();
+    const [data, everyScript] = await loadDuelResources();
     if (this.closed) return;
+    // Tokens (type bit 0x4000) are made by scripts, so their scripts are needed too.
     const needed = new Set(
       [
-        ...Object.values(this.deckList).flatMap(d => [...d.main, ...d.extra]),
-        ...this.cards.filter(c => c.token || c.type === 'Token' || Number(c.data?.type) & 0x4000).map(c => c.id)
+        ...Object.values(this.deckList).flatMap(deck => [...deck.main, ...deck.extra]),
+        ...this.cards
+          .filter(card => card.token || card.type === 'Token' || Number(card.data?.type) & 0x4000)
+          .map(card => card.id)
       ].map(id => `c${id}.lua`)
     );
     const scripts = {};
-    for (const [name, text] of Object.entries(all))
+    for (const [name, text] of Object.entries(everyScript))
       if (!/^c\d+\.lua$/.test(name) || needed.has(name)) scripts[name] = text;
-    this.allScripts = all;
+    this.allScripts = everyScript;
     this.initMessage = { type: 'init', cards: this.cards, deckList: this.deckList, data, scripts };
     this.sendInit();
-    this.ready = new Promise(r => (this.readyResolve = r));
+    this.ready = new Promise(resolve => (this.readyResolve = resolve));
     this.pump();
   }
-  // The start data goes out when the worker says it listens ('loaded'), or after 3 s anyway: a worker file cached from an
-  // older version never says 'loaded' (the new worker ignores a second 'init').
+  // The start data goes out when the worker says it listens ('loaded'), or after INIT_FALLBACK_MS anyway: a worker file
+  // cached from an older version never says 'loaded' (the new worker ignores a second 'init'). In Node tests the timer
+  // is unref'd, so it never keeps the process alive.
   sendInit() {
     if (!this.initMessage || !this.worker) return;
     clearTimeout(this.initTimer);
@@ -98,7 +120,7 @@ export class DuelSupply {
     const worker = this.worker;
     this.initTimer = setTimeout(() => {
       if (this.worker === worker && !this.workerLoaded && !this.closed) worker.postMessage(this.initMessage);
-    }, 3000);
+    }, INIT_FALLBACK_MS);
     this.initTimer?.unref?.();
   }
   // Starts (or restarts) the recording Worker.
@@ -111,7 +133,6 @@ export class DuelSupply {
       this.flushWaiting();
     };
   }
-  // (In Node tests the timer is unref'd, so it never keeps the process alive.)
   // A duel that never ends (a CPU freeze such as Panther Warrior under Barbarian's Rage, fixed in duel.js on Dec 10) kept the
   // worker busy for good: on a first start, with no older duels to replay, every board said "Shuffling decks…" forever (Discord
   // Dec 10, Riku; the language switch only reloaded into another random pair). After far longer than a duel takes, the worker
@@ -132,37 +153,37 @@ export class DuelSupply {
     this.pump();
   }
   // How many spare finished duels to keep ready ahead of the boards.
-  setTarget(n) {
-    this.target = Math.max(0, n);
+  setTarget(count) {
+    this.target = Math.max(0, count);
     this.pump();
   }
   // A random deck from the pool, weighted by weight(entry).
   randomSeat() {
     let total = 0;
-    for (const d of this.pool) total += this.weight(d);
-    let r = Math.random() * total;
-    for (const d of this.pool) {
-      r -= this.weight(d);
-      if (r <= 0) return d;
+    for (const entry of this.pool) total += this.weight(entry);
+    let roll = Math.random() * total;
+    for (const entry of this.pool) {
+      roll -= this.weight(entry);
+      if (roll <= 0) return entry;
     }
     return this.pool[this.pool.length - 1];
   }
   // A stored duel still fits when it was played with the upgrades these two characters have now.
-  // A stored duel still fits when it was played with the upgrades these two characters have now.
-  fits(tl) {
-    return (tl.mods || '') === this.modsFor(tl.seats, tl.ctx).sig;
+  fits(timeline) {
+    return (timeline.mods || '') === this.modsFor(timeline.seats, timeline.ctx).sig;
   }
-  // Roster duelists (featured) come up in at least 1 of 10 duels each (user, 2026-11-27).
+  // Roster duelists (featured) come up in at least 1 of 10 duels each (user, 2026-11-27), all of them together in at
+  // most 8 of 10.
   randomPair() {
-    const f = this.featured() || [];
-    const a =
-      f.length && Math.random() < Math.min(0.8, 0.1 * f.length)
-        ? f[Math.floor(Math.random() * f.length)]
+    const featured = this.featured() || [];
+    const first =
+      featured.length && Math.random() < Math.min(0.8, 0.1 * featured.length)
+        ? featured[Math.floor(Math.random() * featured.length)]
         : this.randomSeat();
-    let b = this.randomSeat(),
+    let second = this.randomSeat(),
       guard = 0;
-    while (b.id === a.id && guard++ < 20) b = this.randomSeat();
-    return [a, b];
+    while (second.id === first.id && guard++ < 20) second = this.randomSeat();
+    return [first, second];
   }
   // One duel between these two decks (bracket boards). Resolves with the timeline.
   // alive() false = the board no longer needs it (settled meanwhile), so it is dropped unplayed.
@@ -178,20 +199,20 @@ export class DuelSupply {
   // A duel for a free board: a fresh one if ready, else an older one from the library, else wait.
   async take() {
     while (this.fresh.length) {
-      const tl = this.fresh.shift();
-      if (this.fits(tl)) return this.use(tl);
+      const timeline = this.fresh.shift();
+      if (this.fits(timeline)) return this.use(timeline);
     }
-    // Wait a little for a new duel; a phone that can't keep up replays an older one instead.
+    // Wait a little (twice the average duel, 0.8 to 4 s) for a new duel; a phone that can't keep up replays an older one instead.
     return new Promise((resolve, reject) => {
-      const w = { resolve, reject };
-      this.waiting.push(w);
+      const waiter = { resolve, reject };
+      this.waiting.push(waiter);
       this.pump();
-      w.timer = setTimeout(
+      waiter.timer = setTimeout(
         async () => {
-          if (!this.waiting.includes(w)) return;
+          if (!this.waiting.includes(waiter)) return;
           const old = await this.fromLibrary();
-          if (old && this.waiting.includes(w)) {
-            this.waiting.splice(this.waiting.indexOf(w), 1);
+          if (old && this.waiting.includes(waiter)) {
+            this.waiting.splice(this.waiting.indexOf(waiter), 1);
             resolve(this.use(old));
           }
         },
@@ -199,30 +220,33 @@ export class DuelSupply {
       );
     });
   }
+  // A random stored duel that fits and is not playing elsewhere, or null.
   async fromLibrary() {
-    if (!this.db || this.index.length < 4) return null;
+    if (!this.db || this.index.length < MIN_LIBRARY) return null;
     // Never a duel that is already playing on another board, and not one shown moments ago.
-    for (let tries = 0; tries < 6; tries++) {
-      const choices = this.index.filter(k => !this.recent.includes(k));
+    for (let tries = 0; tries < LIBRARY_TRIES; tries++) {
+      const choices = this.index.filter(storedKey => !this.recent.includes(storedKey));
       const key = choices[Math.floor(Math.random() * choices.length)];
       if (key == null) return null;
       this.recent.push(key);
-      if (this.recent.length > Math.min(40, this.index.length >> 1)) this.recent.shift();
+      if (this.recent.length > Math.min(RECENT_LIMIT, this.index.length >> 1)) this.recent.shift();
       try {
-        const tl = (await done(this.db.transaction(STORE).objectStore(STORE).get(key)))?.tl;
-        if (tl && !this.active.has(sig(tl)) && this.fits(tl)) return tl;
+        const timeline = (await done(this.db.transaction(STORE).objectStore(STORE).get(key)))?.tl;
+        if (timeline && !this.active.has(sig(timeline)) && this.fits(timeline)) return timeline;
       } catch {
         return null;
       }
     }
     return null;
   }
-  use(tl) {
-    this.active.add(sig(tl));
-    return tl;
+  // Marks a duel as playing on a board and returns it.
+  use(timeline) {
+    this.active.add(sig(timeline));
+    return timeline;
   }
-  release(tl) {
-    if (tl) this.active.delete(sig(tl));
+  // The board is done with this duel.
+  release(timeline) {
+    if (timeline) this.active.delete(sig(timeline));
   }
   // Duration and result of a random library duel: the stand-in for a bracket duel nobody is watching.
   async sample() {
@@ -239,14 +263,14 @@ export class DuelSupply {
     if (this.closed || !this.worker || this.busy) return;
     while (this.queue.length) {
       const id = this.queue.shift(),
-        j = this.jobs.get(id);
-      if (!j) continue;
-      if (!j.alive()) {
+        job = this.jobs.get(id);
+      if (!job) continue;
+      if (!job.alive()) {
         this.jobs.delete(id);
-        j.reject(Error('stale'));
+        job.reject(Error('stale'));
         continue;
       }
-      this.send(id, j.pair);
+      this.send(id, job.pair);
       return;
     }
     if (this.fresh.length + 0 < this.target + this.waiting.length) {
@@ -255,108 +279,108 @@ export class DuelSupply {
       this.send(id, this.jobs.get(id).pair);
     }
   }
-  // Posts a 'sim' job to the worker. A watchdog (at least 90 s) replaces the worker if it never answers (see stuck()).
+  // Posts a 'sim' job to the worker. A watchdog (at least MIN_STUCK_MS) replaces the worker if it never answers (see stuck()).
   send(id, pair) {
     this.busy = 1;
     this.busyId = id;
     clearTimeout(this.stuckTimer);
-    this.stuckTimer = setTimeout(() => this.stuck(id), Math.max(90000, this.msAvg * 20));
+    this.stuckTimer = setTimeout(() => this.stuck(id), Math.max(MIN_STUCK_MS, this.msAvg * STUCK_FACTOR));
     this.stuckTimer?.unref?.();
-    const j = this.jobs.get(id) || {},
-      m = this.modsFor(pair, j.ctx);
+    const job = this.jobs.get(id) || {},
+      mods = this.modsFor(pair, job.ctx);
     this.worker.postMessage({
       type: 'sim',
       id,
-      seats: pair.map(d => ({ id: d.id, tier: d.tier, key: d.key })),
-      seed: j.seed ?? (Math.random() * 2 ** 32) >>> 0,
-      lp: m.lp,
-      passives: m.passives + (j.extra ? String.fromCharCode(10) + j.extra : ''),
-      sig: m.sig,
-      cheat: !!j.cheat
+      seats: pair.map(seat => ({ id: seat.id, tier: seat.tier, key: seat.key })),
+      seed: job.seed ?? (Math.random() * 2 ** 32) >>> 0,
+      lp: mods.lp,
+      passives: mods.passives + (job.extra ? String.fromCharCode(10) + job.extra : ''),
+      sig: mods.sig,
+      cheat: !!job.cheat
     });
   }
   // Cheats (user, 2026-11-28): the same duel again (same seed and upgrades, so identical up to the cheat) with the cheat
   // scripts added; ahead of everything else, and never kept in the library.
-  recordCheat(tl, extra) {
+  recordCheat(timeline, extra) {
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
       this.jobs.set(id, {
         resolve,
         reject,
-        pair: tl.seats.map(s => ({ id: s.id, tier: s.tier, key: s.id + ':' + s.tier })),
-        seed: tl.seed,
+        pair: timeline.seats.map(seat => ({ id: seat.id, tier: seat.tier, key: seat.id + ':' + seat.tier })),
+        seed: timeline.seed,
         extra,
         cheat: true,
         priority: true,
         alive: () => true,
-        ctx: tl.ctx || null
+        ctx: timeline.ctx || null
       });
       this.queue.unshift(id);
       this.pump();
     });
   }
   // A duel can be replayed with cheats only if its seed is known and it still fits the current upgrades.
-  canCheat(tl) {
-    return tl && tl.seed != null && this.fits(tl);
+  canCheat(timeline) {
+    return timeline && timeline.seed != null && this.fits(timeline);
   }
   // The same duel (same seed) played with the upgrades ctx allows, ahead of everything else (Fair Fight, Champion's Stage).
-  rerecord(tl, ctx, alive = () => true) {
+  rerecord(timeline, ctx, alive = () => true) {
     return this.record(
-      tl.seats.map(s => ({ id: s.id, tier: s.tier, key: s.id + ':' + s.tier })),
+      timeline.seats.map(seat => ({ id: seat.id, tier: seat.tier, key: seat.id + ':' + seat.tier })),
       true,
       alive,
-      { ctx, seed: tl.seed }
+      { ctx, seed: timeline.seed }
     );
   }
   // Whether a recorded duel was played with the upgrades ctx allows now.
-  fitsCtx(tl, ctx) {
-    return !!tl && (tl.mods || '') === this.modsFor(tl.seats, ctx || null).sig;
+  fitsCtx(timeline, ctx) {
+    return !!timeline && (timeline.mods || '') === this.modsFor(timeline.seats, ctx || null).sig;
   }
   // Worker replies: 'loaded' (it listens), 'ready', 'missing' (it needs a script), 'done' {tl, ms} or an error.
-  message(m) {
+  message(reply) {
     // The worker says it is listening ('loaded'); only then does it get the start data, once (a message posted before its
     // onmessage was set was dropped on slow loads: the worker never got ready, found by the incremental-minigame session).
-    if (m.type === 'loaded') {
+    if (reply.type === 'loaded') {
       this.workerLoaded = true;
       this.sendInit();
       return;
     }
-    if (m.type === 'ready') {
+    if (reply.type === 'ready') {
       this.readyResolve?.();
       return;
     }
-    if (m.type === 'missing') {
-      this.worker?.postMessage({ type: 'script', name: m.name, text: this.allScripts?.[m.name] });
+    if (reply.type === 'missing') {
+      this.worker?.postMessage({ type: 'script', name: reply.name, text: this.allScripts?.[reply.name] });
       return;
     }
-    if (m.id !== this.busyId) return; // a duel dropped as stuck answering late (its worker is gone, so this cannot happen; kept as a guard)
+    if (reply.id !== this.busyId) return; // a duel dropped as stuck answering late (its worker is gone, so this cannot happen; kept as a guard)
     clearTimeout(this.stuckTimer);
     this.busyId = null;
-    const job = this.jobs.get(m.id);
-    this.jobs.delete(m.id);
+    const job = this.jobs.get(reply.id);
+    this.jobs.delete(reply.id);
     this.busy = 0;
-    if (m.type === 'done') {
-      this.msAvg = this.msAvg * 0.8 + m.ms * 0.2;
-      if (job?.ctx) m.tl.ctx = job.ctx;
+    if (reply.type === 'done') {
+      this.msAvg = this.msAvg * 0.8 + reply.ms * 0.2;
+      if (job?.ctx) reply.tl.ctx = job.ctx;
       // A duel played again (same seed) is not counted twice; one with some upgrades left out is kept only when it is the plain duel.
       if (!job?.cheat) {
-        if (job?.seed == null) this.learn(m.tl);
-        if (!job?.ctx) this.store(m.tl);
-        else if (job.seed == null && (m.tl.mods || '') === this.modsFor(m.tl.seats).sig) {
-          const { ctx, ...plain } = m.tl;
+        if (job?.seed == null) this.learn(reply.tl);
+        if (!job?.ctx) this.store(reply.tl);
+        else if (job.seed == null && (reply.tl.mods || '') === this.modsFor(reply.tl.seats).sig) {
+          const { ctx, ...plain } = reply.tl;
           this.store(plain);
         }
       }
-      if (job?.resolve) job.resolve(m.tl);
+      if (job?.resolve) job.resolve(reply.tl);
       else {
-        const w = this.waiting.shift();
-        if (w) {
-          clearTimeout(w.timer);
-          w.resolve(this.use(m.tl));
-        } else this.fresh.push(m.tl);
+        const waiter = this.waiting.shift();
+        if (waiter) {
+          clearTimeout(waiter.timer);
+          waiter.resolve(this.use(reply.tl));
+        } else this.fresh.push(reply.tl);
       }
     } else {
-      job?.reject?.(Error(m.error || 'Duel failed'));
+      job?.reject?.(Error(reply.error || 'Duel failed'));
       this.failures = (this.failures || 0) + 1;
     }
     // A phone that records slowly rests between spare duels instead of running hot; duels a board is waiting for go straight on.
@@ -365,20 +389,21 @@ export class DuelSupply {
   }
   // Fails every waiting board and job (the worker crashed).
   flushWaiting() {
-    for (const w of this.waiting.splice(0)) w.reject(Error(this.failed || 'No duels'));
-    for (const [, j] of this.jobs) j.reject?.(Error(this.failed || 'No duels'));
+    for (const waiter of this.waiting.splice(0)) waiter.reject(Error(this.failed || 'No duels'));
+    for (const [, job] of this.jobs) job.reject?.(Error(this.failed || 'No duels'));
     this.jobs.clear();
   }
-  // Adds a finished duel to the per-deck stats (games, wins, and wins by two special win reasons) and saves them after 2 s.
-  learn(tl) {
-    for (const p of [0, 1]) {
-      const k = tl.seats[p].id + ':' + tl.seats[p].tier,
-        st = (this.stats[k] ??= { g: 0, w: 0, ex: 0, de: 0 });
-      st.g++;
-      if (tl.winner === p) {
-        st.w++;
-        if ([16, 20, 31, 33].includes(tl.reason)) st.ex++;
-        if (tl.reason === 21) st.de++;
+  // Adds a finished duel to the per-deck stats (games, wins, and wins by two special win reasons) and saves them after
+  // STATS_SAVE_MS.
+  learn(timeline) {
+    for (const seat of [0, 1]) {
+      const deckKey = timeline.seats[seat].id + ':' + timeline.seats[seat].tier,
+        record = (this.stats[deckKey] ??= { g: 0, w: 0, ex: 0, de: 0 });
+      record.g++;
+      if (timeline.winner === seat) {
+        record.w++;
+        if ([16, 20, 31, 33].includes(timeline.reason)) record.ex++;
+        if (timeline.reason === WIN_REASON_DESTINY_BOARD) record.de++;
       }
     }
     clearTimeout(this.statsTimer);
@@ -386,13 +411,15 @@ export class DuelSupply {
       try {
         this.db?.transaction(META, 'readwrite').objectStore(META).put(this.stats, 'stats');
       } catch {}
-    }, 2000);
+    }, STATS_SAVE_MS);
   }
   // Saves a duel in the library, trimming it to LIBRARY_CAP.
-  async store(tl) {
+  async store(timeline) {
     if (!this.db) return;
     try {
-      const key = await done(this.db.transaction(STORE, 'readwrite').objectStore(STORE).add({ tl, at: Date.now() }));
+      const key = await done(
+        this.db.transaction(STORE, 'readwrite').objectStore(STORE).add({ tl: timeline, at: Date.now() })
+      );
       this.index.push(key);
       while (this.index.length > LIBRARY_CAP) {
         const old = this.index.shift();
@@ -411,8 +438,8 @@ export class DuelSupply {
     } catch {}
     this.worker?.terminate();
     this.worker = null;
-    for (const w of this.waiting.splice(0)) w.reject(Error('closed'));
-    for (const [, j] of this.jobs) j.reject?.(Error('closed'));
+    for (const waiter of this.waiting.splice(0)) waiter.reject(Error('closed'));
+    for (const [, job] of this.jobs) job.reject?.(Error('closed'));
     this.jobs.clear();
     this.db?.close();
   }

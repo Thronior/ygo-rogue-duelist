@@ -23,6 +23,13 @@ const SHOP_GROUP = { single: 0, pack: 1, deck: 1, artifact: 2 };
 const SHOP_WINDOW = { pack: '[data-pack-inspection]', artifact: '.relic-card' };
 // How long (ms) a press on a tile still counts as the source of a card window that opens afterwards.
 const SOURCE_MS = 4000;
+// A swipe steps when it takes at most SWIPE_MS, moves at least SWIPE_MIN_PX sideways and SWIPE_SLOPE times more
+// sideways than vertical.
+const SWIPE_MS = 700,
+  SWIPE_MIN_PX = 50,
+  SWIPE_SLOPE = 1.4;
+// Pixels a box may overflow sideways (rounding) before it counts as scrolling.
+const OVERFLOW_SLACK_PX = 2;
 
 // cfg: the options given to installCardNav. source: the last pressed tile. pending: the sequence being stepped to. swipe: a touch in progress.
 let cfg = null,
@@ -42,50 +49,52 @@ export function tileFrom(target) {
     )
   )
     return null;
-  for (const [sel] of CARD_TILES) {
-    const el = target.closest(sel);
-    if (el) return el;
+  for (const [selector] of CARD_TILES) {
+    const tile = target.closest(selector);
+    if (tile) return tile;
   }
   return null;
 }
 
 // The element the player last pressed, right-clicked or activated. A window that opens soon after for the same card
 // gets the buttons; any other window just clears it.
-export function noteCardNavSource(el) {
-  source = el ? { el: tileFrom(el) || null, at: performance.now() } : null;
+export function noteCardNavSource(element) {
+  source = element ? { el: tileFrom(element) || null, at: performance.now() } : null;
 }
 
 // Picture file shown in a card window; used to check the window is for the expected card.
-const srcOf = m => m.querySelector(':scope>.inspect>img')?.getAttribute('src');
+const srcOf = modal => modal.querySelector(':scope>.inspect>img')?.getAttribute('src');
 
 // One step of a card list: the tile, how to open its window, and a test that a window shows that card.
 // cfg.poolCard maps a solo deck pool index to a card id; `kind` is how the tile stores its card (see CARD_TILES).
 function cardItem(el, kind) {
-  const d = el.dataset;
+  const data = el.dataset;
   let id,
     pool = null;
   if (kind === 'pick') {
-    pool = Number(d.pick);
+    pool = Number(data.pick);
     id = cfg.poolCard(pool);
   } else if (kind === 'tag') {
-    id = Number(d.id);
-    pool = d.index === undefined ? null : Number(d.index);
-  } else id = Number(kind === 'inspect' ? d.inspect : d.id);
+    id = Number(data.id);
+    pool = data.index === undefined ? null : Number(data.index);
+  } else id = Number(kind === 'inspect' ? data.inspect : data.id);
   if (!id || !cfg.hasCard(id)) return null;
-  return { el, open: () => cfg.openCard(id, pool, el), matches: m => srcOf(m) === cfg.image(id) };
+  return { el, open: () => cfg.openCard(id, pool, el), matches: modal => srcOf(modal) === cfg.image(id) };
 }
 
 // One step of the shop list (cfg.shop() gives the shop items; the tile's data-shop-item is an index into it).
 function shopItem(el, shop) {
-  const i = Number(el.dataset.shopItem),
-    x = shop?.[i];
-  if (!x) return null;
+  const itemIndex = Number(el.dataset.shopItem),
+    item = shop?.[itemIndex];
+  if (!item) return null;
   return {
     el,
-    group: SHOP_GROUP[x.kind] ?? 1,
-    open: () => cfg.openShop(i),
-    matches: m =>
-      x.kind === 'single' ? srcOf(m) === cfg.image(x.id) : !!m.querySelector(SHOP_WINDOW[x.kind] || '.cardgrid')
+    group: SHOP_GROUP[item.kind] ?? 1,
+    open: () => cfg.openShop(itemIndex),
+    matches: modal =>
+      item.kind === 'single'
+        ? srcOf(modal) === cfg.image(item.id)
+        : !!modal.querySelector(SHOP_WINDOW[item.kind] || '.cardgrid')
   };
 }
 
@@ -98,21 +107,21 @@ export function buildSequence(el) {
     const shop = cfg.shop(),
       doc = el.ownerDocument;
     seq = [...doc.querySelectorAll('[data-shop-item]')]
-      .filter(x => !cfg.modal.contains(x))
-      .map(x => shopItem(x, shop))
+      .filter(tile => !cfg.modal.contains(tile))
+      .map(tile => shopItem(tile, shop))
       .filter(Boolean);
     seq = seq
-      .map((x, n) => [x, n])
+      .map((item, position) => [item, position])
       .sort((a, b) => a[0].group - b[0].group || a[1] - b[1])
-      .map(([x]) => x);
+      .map(([item]) => item);
   } else {
     // The split deck editor steps through both panes: the Deck pane, then the Collection pane.
     const entry = CARD_TILES.find(([sel]) => el.matches(sel)),
       list = el.closest('.draft-card-scroll') || el.closest('.cardgrid');
     if (!entry || !list) return null;
-    seq = [...list.querySelectorAll(entry[0])].map(x => cardItem(x, entry[1])).filter(Boolean);
+    seq = [...list.querySelectorAll(entry[0])].map(tile => cardItem(tile, entry[1])).filter(Boolean);
   }
-  const index = seq.findIndex(x => x.el === el);
+  const index = seq.findIndex(item => item.el === el);
   return index < 0 || seq.length < 2 ? null : { seq, index };
 }
 
@@ -124,19 +133,19 @@ function renderBar(nav) {
   const { modal } = cfg,
     old = bar();
   old?.remove();
-  const el = document.createElement('nav');
-  el.className = 'card-nav';
-  el.setAttribute('aria-label', 'Card navigation');
-  el.nav = nav;
+  const navBar = document.createElement('nav');
+  navBar.className = 'card-nav';
+  navBar.setAttribute('aria-label', 'Card navigation');
+  navBar.nav = nav;
   const first = nav.index === 0,
     last = nav.index === nav.seq.length - 1;
-  el.innerHTML = `<button type="button" class="card-nav-prev" data-step="-1" aria-label="Previous card" ${first ? 'disabled' : ''}><span aria-hidden="true">‹</span><span>Previous</span></button><span class="card-nav-count">${nav.index + 1} / ${nav.seq.length}</span><button type="button" class="card-nav-next" data-step="1" aria-label="Next card" ${last ? 'disabled' : ''}><span>Next</span><span aria-hidden="true">›</span></button>`;
-  el.addEventListener('click', e => {
-    const b = e.target.closest('[data-step]');
+  navBar.innerHTML = `<button type="button" class="card-nav-prev" data-step="-1" aria-label="Previous card" ${first ? 'disabled' : ''}><span aria-hidden="true">‹</span><span>Previous</span></button><span class="card-nav-count">${nav.index + 1} / ${nav.seq.length}</span><button type="button" class="card-nav-next" data-step="1" aria-label="Next card" ${last ? 'disabled' : ''}><span>Next</span><span aria-hidden="true">›</span></button>`;
+  navBar.addEventListener('click', e => {
+    const button = e.target.closest('[data-step]');
     e.stopPropagation();
-    if (b && !b.disabled) stepCardNav(Number(b.dataset.step), true);
+    if (button && !button.disabled) stepCardNav(Number(button.dataset.step), true);
   });
-  modal.append(el);
+  modal.append(navBar);
 }
 
 // Called at the end of every dialog(): stepping, or a window opened from a list tile, gets the buttons.
@@ -153,22 +162,22 @@ export function cardNavAttach() {
   let nav = pending;
   pending = null;
   if (!nav) {
-    const s = source;
+    const pressed = source;
     source = null;
-    if (!s?.el || performance.now() - s.at > SOURCE_MS) return;
-    nav = buildSequence(s.el);
+    if (!pressed?.el || performance.now() - pressed.at > SOURCE_MS) return;
+    nav = buildSequence(pressed.el);
     if (!nav || !nav.seq[nav.index].matches(modal)) return;
   }
   renderBar(nav);
 }
 
-// Moves to the next (dir 1) or previous (-1) card. Keeps the player on the same tab and, if it was open, the full-size art.
+// Moves to the next (direction 1) or previous (-1) card. Keeps the player on the same tab and, if it was open, the full-size art.
 // Returns false when it cannot step.
-export function stepCardNav(dir, fromButton = false) {
-  const b = bar();
-  if (!b?.nav) return false;
-  const { seq, index } = b.nav,
-    next = index + dir;
+export function stepCardNav(direction, fromButton = false) {
+  const currentBar = bar();
+  if (!currentBar?.nav) return false;
+  const { seq, index } = currentBar.nav,
+    next = index + direction;
   if (next < 0 || next >= seq.length) return false;
   const { modal } = cfg,
     tab = modal.querySelector('.inspection-tabs [aria-selected="true"]')?.getAttribute('aria-controls'),
@@ -179,14 +188,14 @@ export function stepCardNav(dir, fromButton = false) {
   } finally {
     pending = null;
   }
-  const nb = bar();
-  if (nb?.nav?.index !== next) return false;
+  const newBar = bar();
+  if (newBar?.nav?.index !== next) return false;
   if (tab && tab !== 'collection-details-panel')
     modal.querySelector(`.inspection-tabs [aria-controls="${tab}"]`)?.click();
   if (art) openArt();
   if (fromButton) {
-    const want = nb.querySelector(dir < 0 ? '.card-nav-prev' : '.card-nav-next'),
-      focus = want && !want.disabled ? want : nb.querySelector('button:not([disabled])');
+    const want = newBar.querySelector(direction < 0 ? '.card-nav-prev' : '.card-nav-next'),
+      focus = want && !want.disabled ? want : newBar.querySelector('button:not([disabled])');
     focus?.focus({ preventScroll: true });
   }
   return true;
@@ -223,10 +232,10 @@ export function closeCardArt() {
 
 // A list or row that scrolls sideways keeps its own swipe.
 function scrollsSideways(el, stop) {
-  for (let n = el; n && n !== stop; n = n.parentElement) {
-    if (n.scrollWidth > n.clientWidth + 2) {
-      const o = getComputedStyle(n).overflowX;
-      if (o === 'auto' || o === 'scroll') return true;
+  for (let node = el; node && node !== stop; node = node.parentElement) {
+    if (node.scrollWidth > node.clientWidth + OVERFLOW_SLACK_PX) {
+      const overflow = getComputedStyle(node).overflowX;
+      if (overflow === 'auto' || overflow === 'scroll') return true;
     }
   }
   return false;
@@ -234,8 +243,8 @@ function scrollsSideways(el, stop) {
 // True for fields where arrow keys and swipes belong to the control itself.
 const typing = el => !!el?.closest?.('input,select,textarea,[contenteditable="true"],[role="tab"],[role="slider"]');
 
-// Hooks everything up once. options.modal is the card window <dialog>. Swipe: one finger, within 700 ms, at least 50 px
-// sideways and clearly more sideways than vertical.
+// Hooks everything up once. options.modal is the card window <dialog>. Swipe: one finger, within SWIPE_MS, at least
+// SWIPE_MIN_PX sideways and clearly more sideways than vertical.
 export function installCardNav(options) {
   cfg = options;
   const { modal } = cfg;
@@ -291,8 +300,8 @@ export function installCardNav(options) {
     e => {
       swipe = null;
       if (e.touches.length !== 1 || !bar() || typing(e.target) || scrollsSideways(e.target, modal)) return;
-      const t = e.touches[0];
-      swipe = { x: t.clientX, y: t.clientY, at: performance.now() };
+      const touch = e.touches[0];
+      swipe = { x: touch.clientX, y: touch.clientY, at: performance.now() };
     },
     { passive: true }
   );
@@ -313,13 +322,18 @@ export function installCardNav(options) {
   modal.addEventListener(
     'touchend',
     e => {
-      const s = swipe;
+      const start = swipe;
       swipe = null;
-      if (!s || e.touches.length) return;
-      const t = e.changedTouches[0],
-        dx = t.clientX - s.x,
-        dy = t.clientY - s.y;
-      if (performance.now() - s.at > 700 || Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      if (!start || e.touches.length) return;
+      const touch = e.changedTouches[0],
+        dx = touch.clientX - start.x,
+        dy = touch.clientY - start.y;
+      if (
+        performance.now() - start.at > SWIPE_MS ||
+        Math.abs(dx) < SWIPE_MIN_PX ||
+        Math.abs(dx) < Math.abs(dy) * SWIPE_SLOPE
+      )
+        return;
       stepCardNav(dx < 0 ? 1 : -1);
     },
     { passive: true }

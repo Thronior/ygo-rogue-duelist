@@ -37,6 +37,21 @@ const ICON =
   '<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v8a2.5 2.5 0 0 1-2.5 2.5h-7.5L6.5 21.5v-4H5A2.5 2.5 0 0 1 2.5 15V7A2.5 2.5 0 0 1 5 4.5Z"/><path d="M7.5 9.5h9M7.5 13h6"/></svg>';
 const CLOSE =
   '<svg class="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+// Receiving guard of the Tag link: at most INBOUND_BURST lines per INBOUND_WINDOW_MS (ms).
+const INBOUND_WINDOW_MS = 1000;
+const INBOUND_BURST = 15;
+// The badge shows "99+" above this.
+const BADGE_MAX = 99;
+// Most seats in a room (2v2 Draft).
+const MAX_ROOM_SEATS = 4;
+// How long (ms) a flashed note stays.
+const NOTE_MS = 4000;
+// History lines older than this (ms, 24 hours) take the arrival time instead of their own.
+const HISTORY_MAX_AGE_MS = 86400000;
+// Messages sent with a report.
+const REPORT_MESSAGES = 50;
+// Longest report error shown, in characters.
+const MAX_ERROR_CHARS = 200;
 // Longest message the input accepts (the limit lives in chat-core.js).
 export const CHAT_MAX_LENGTH = CHAT_MAX;
 // button: the one chat button for the room. panel: the chat window (null when closed). place: which screen the room is on
@@ -61,7 +76,7 @@ let rate = new ChatRate(),
   linkKey = null;
 // Receiving side of the Tag link: an honest partner sends at most CHAT_BURST at once, but frames held during a drop
 // arrive together, so the guard is looser than the sender's.
-let inbound = new ChatRate(1000, 15);
+let inbound = new ChatRate(INBOUND_WINDOW_MS, INBOUND_BURST);
 // mobile.js: enabled() reads the "Online chat" setting, sound() plays the arrival sound, report(payload) uploads.
 let config = { enabled: () => true, sound: () => {}, report: null };
 // Called by mobile.js once with the three hooks.
@@ -71,7 +86,7 @@ export function configureChat({ enabled, sound, report } = {}) {
   if (typeof report === 'function') config.report = report;
 }
 // The unread count on the chat button (capped at "99+"); badgeMarkup hides the badge at 0.
-const badgeText = () => (unread.count > 99 ? '99+' : String(unread.count));
+const badgeText = () => (unread.count > BADGE_MAX ? '99+' : String(unread.count));
 const badgeMarkup = () => `<span class="online-chat-badge" ${unread.count ? '' : 'hidden'}>${badgeText()}</span>`;
 
 // Which online screen a Tag, Draft or Ultimate Collector UI shows, or null outside a room (character select, room list,
@@ -82,26 +97,26 @@ export function chatPlace(ui) {
   // Spectators (spectate-ui.js): the duel's button while a duel shows, else the watching screen's header.
   if (ui.spectating) return ui.code ? (ui.mode === 'duel' ? 'duel' : 'lobby') : null;
   if (ui.isCollector) {
-    const r = ui.room,
-      m = ui.mode;
-    if (!r?.code || !ui.hub) return null;
-    if (m === 'duel') return 'duel';
-    if (m === 'waiting' || m === 'paused' || m === 'reconnect') return 'lobby';
-    if (m === 'picking') return 'pick';
-    if (m === 'editor' || (m === 'siding' && ui.draft)) return 'deck';
-    if (m === 'siding') return 'lobby';
-    if (['decided', 'result', 'victory', 'prizes', 'shadow'].includes(m)) return 'end';
+    const room = ui.room,
+      mode = ui.mode;
+    if (!room?.code || !ui.hub) return null;
+    if (mode === 'duel') return 'duel';
+    if (mode === 'waiting' || mode === 'paused' || mode === 'reconnect') return 'lobby';
+    if (mode === 'picking') return 'pick';
+    if (mode === 'editor' || (mode === 'siding' && ui.draft)) return 'deck';
+    if (mode === 'siding') return 'lobby';
+    if (['decided', 'result', 'victory', 'prizes', 'shadow'].includes(mode)) return 'end';
     return null;
   }
   if (!ui.session?.code) return null;
-  const v = ui.view;
-  if (!v || v.phase === 'lobby') return 'lobby';
-  if (v.phase === 'duel') return 'duel';
-  if (v.trade && v.trade.status !== 'idle') return 'trade';
-  if (v.phase === 'complete' || v.phase === 'gameover') return 'end';
-  if (v.phase === 'shop' && v.run?.cursed_offer) return 'reward';
+  const view = ui.view;
+  if (!view || view.phase === 'lobby') return 'lobby';
+  if (view.phase === 'duel') return 'duel';
+  if (view.trade && view.trade.status !== 'idle') return 'trade';
+  if (view.phase === 'complete' || view.phase === 'gameover') return 'end';
+  if (view.phase === 'shop' && view.run?.cursed_offer) return 'reward';
   if (ui.tab === 'deck') return 'deck';
-  return v.phase === 'shop' ? 'shop' : 'pick';
+  return view.phase === 'shop' ? 'shop' : 'pick';
 }
 
 // The room's chat link. Seats and names come from the room (the hub's own seat record, the Tag seat), never from a
@@ -117,7 +132,7 @@ function linkFor(ui) {
       via: ui.kind === 'tag' ? 'tag' : 'hub',
       room: String(ui.code || ''),
       seat: me ?? -1,
-      size: Math.min(4, Math.max(names.length, 2)),
+      size: Math.min(MAX_ROOM_SEATS, Math.max(names.length, 2)),
       spectator: true,
       teams: false,
       ready: ui.chatReady === true && me !== null && !!ui.hub?.isOpen,
@@ -127,14 +142,14 @@ function linkFor(ui) {
     };
   }
   if (ui.isCollector) {
-    const r = ui.room,
-      players = r?.players || [];
+    const room = ui.room,
+      players = room?.players || [];
     return {
       via: 'hub',
-      room: String(r?.code || ''),
+      room: String(room?.code || ''),
       seat: ui.seat,
       size: players.length || 2,
-      teams: !!ui.isDraft && r?.size === 4 && ui.hubTeamChat === true,
+      teams: !!ui.isDraft && room?.size === 4 && ui.hubTeamChat === true,
       ready: ui.hubChat === true && !!ui.hub?.isOpen,
       old: ui.hubChat === false,
       send: frame =>
@@ -148,28 +163,29 @@ function linkFor(ui) {
       name: seat => cleanName(players[seat]?.name) || `Player ${seat + 1}`
     };
   }
-  const s = ui.session,
-    seat = s?.seat ?? s?.peer?.seat ?? 0,
-    chars = ui.view?.characters || [];
+  const session = ui.session,
+    seat = session?.seat ?? session?.peer?.seat ?? 0,
+    characterIds = ui.view?.characters || [];
   // A Tag line goes to the partner over the partner link, and a copy goes to the room hub for spectators.
   return {
     via: 'tag',
-    room: String(s?.code || ''),
+    room: String(session?.code || ''),
     seat,
     size: 2,
     teams: false,
-    ready: !!s?.connected,
+    ready: !!session?.connected,
     old: false,
     send: frame => {
       try {
-        s.send({ kind: 'chat', id: frame.id, seq: frame.seq, text: frame.text });
-        s.chatToSpectators?.(frame);
+        session.send({ kind: 'chat', id: frame.id, seq: frame.seq, text: frame.text });
+        session.chatToSpectators?.(frame);
         return true;
       } catch {
         return false;
       }
     },
-    name: i => cleanName(ui.content?.characters?.[chars[i]]?.name) || (i === seat ? 'You' : 'Teammate')
+    name: nameSeat =>
+      cleanName(ui.content?.characters?.[characterIds[nameSeat]]?.name) || (nameSeat === seat ? 'You' : 'Teammate')
   };
 }
 // Switches to another room link; a different room clears the chat, the unread count and the rate limits.
@@ -179,7 +195,7 @@ function setLink(next) {
     log.clear();
     unread.clear();
     rate = new ChatRate();
-    inbound = new ChatRate(1000, 15);
+    inbound = new ChatRate(INBOUND_WINDOW_MS, INBOUND_BURST);
     seq = 0;
     note = null;
     confirmReport = false;
@@ -237,9 +253,9 @@ const ROOMY = new Set(['lobby', 'end']);
 // one that fits the current orientation wins, so a screen's own slot overrides its header. data-orient="portrait"
 // slots are used in portrait only.
 const slotFits = slot => {
-  const o = slot.dataset.orient,
+  const orient = slot.dataset.orient,
     portraitNow = isPortrait();
-  return o === 'portrait' ? portraitNow : o !== 'landscape' || ROOMY.has(place) || !portraitNow;
+  return orient === 'portrait' ? portraitNow : orient !== 'landscape' || ROOMY.has(place) || !portraitNow;
 };
 // Where the chat button goes on this screen: the last .online-chat-slot that fits the orientation (none in a duel).
 const slotFor = () => {
@@ -296,7 +312,10 @@ let overlays = null,
 const overlayHost = () =>
   [...document.querySelectorAll('dialog[open]')]
     .reverse()
-    .find(d => d.classList.contains('pack-theatre') || (d.id === 'modal' && d.querySelector('.reward-screen'))) || null;
+    .find(
+      dialog =>
+        dialog.classList.contains('pack-theatre') || (dialog.id === 'modal' && dialog.querySelector('.reward-screen'))
+    ) || null;
 // Where the button goes inside such a dialog.
 const overlayAnchor = host => {
   if (!host) return null;
@@ -352,8 +371,8 @@ function watchOverlays() {
   overlays.observe(document.body, { subtree: true, childList: false, attributes: true, attributeFilter: ['open'] });
 }
 
-// Square duel button, drawn with the duel's Log and Options buttons. Only fixed markup and a number.
-// Square chat button for the duel screen (empty outside a room).
+// Square duel button, drawn with the duel's Log and Options buttons (empty outside a room). Only fixed markup and a
+// number.
 export function chatDuelButton() {
   return place
     ? `<button class="duel-square-button online-chat-duel" data-online-chat="open" aria-label="Chat" title="Chat">${ICON}${badgeMarkup()}</button>`
@@ -388,28 +407,28 @@ function install() {
   document.addEventListener(
     'click',
     e => {
-      const el = e.target.closest?.('[data-online-chat]');
-      if (!el) return;
+      const control = e.target.closest?.('[data-online-chat]');
+      if (!control) return;
       e.preventDefault();
       e.stopPropagation();
-      const act = el.dataset.onlineChat;
-      if (act === 'open') openChat();
-      else if (act === 'close') closeChat();
-      else if (act === 'send') send();
-      else if (act === 'report') {
+      const action = control.dataset.onlineChat;
+      if (action === 'open') openChat();
+      else if (action === 'close') closeChat();
+      else if (action === 'send') send();
+      else if (action === 'report') {
         confirmReport = true;
         note = null;
         drawState();
-      } else if (act === 'report-cancel') {
+      } else if (action === 'report-cancel') {
         confirmReport = false;
         drawState();
-      } else if (act === 'report-send') void sendReport();
-      else if (act === 'channel') {
+      } else if (action === 'report-send') void sendReport();
+      else if (action === 'channel') {
         channel = channel === 'team' ? 'all' : 'team';
         drawState();
         panel?.querySelector('.online-chat-form input')?.focus({ preventScroll: true });
-      } else if (act === 'mute') {
-        const seat = Number(el.dataset.seat);
+      } else if (action === 'mute') {
+        const seat = Number(control.dataset.seat);
         if (validSender(seat) && seat !== link?.seat) {
           if (log.muted.has(seat)) log.unmute(seat);
           else log.mute(seat);
@@ -422,9 +441,9 @@ function install() {
 }
 
 // The window's frame is built from our own strings only; player text is added by drawMessages.
-const el = (tag, cls, text) => {
+const makeElement = (tag, className, text) => {
   const node = document.createElement(tag);
-  if (cls) node.className = cls;
+  if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;
 };
@@ -432,13 +451,13 @@ const el = (tag, cls, text) => {
 export function openChat() {
   if (!place) return;
   if (!panel) {
-    panel = el('section', 'online-chat-window');
+    panel = makeElement('section', 'online-chat-window');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', 'Chat');
-    const head = el('header'),
-      title = el('h2', null, 'Chat'),
-      report = el('button', 'online-chat-report', 'Report'),
-      close = el('button', 'navigation-icon-button');
+    const head = makeElement('header'),
+      title = makeElement('h2', null, 'Chat'),
+      report = makeElement('button', 'online-chat-report', 'Report'),
+      close = makeElement('button', 'navigation-icon-button');
     report.type = 'button';
     report.dataset.onlineChat = 'report';
     report.setAttribute('title', 'Report these messages');
@@ -448,13 +467,13 @@ export function openChat() {
     close.setAttribute('title', 'Close chat');
     close.innerHTML = CLOSE;
     head.append(title, report, close);
-    const people = el('div', 'online-chat-people'),
-      list = el('ol', 'online-chat-messages'),
-      status = el('div', 'online-chat-note'),
-      form = el('form', 'online-chat-form');
+    const people = makeElement('div', 'online-chat-people'),
+      list = makeElement('ol', 'online-chat-messages'),
+      status = makeElement('div', 'online-chat-note'),
+      form = makeElement('form', 'online-chat-form');
     list.setAttribute('aria-live', 'polite');
     status.setAttribute('role', 'status');
-    const input = el('input');
+    const input = makeElement('input');
     input.type = 'text';
     input.maxLength = CHAT_MAX;
     input.setAttribute('enterkeyhint', 'send');
@@ -463,11 +482,11 @@ export function openChat() {
     input.spellcheck = true;
     input.setAttribute('placeholder', 'Type a message');
     input.setAttribute('aria-label', 'Message');
-    const sendButton = el('button', 'primary', 'Send');
+    const sendButton = makeElement('button', 'primary', 'Send');
     sendButton.type = 'submit';
     sendButton.dataset.onlineChat = 'send';
     // The Team/All switch (2v2 Draft only; drawState shows it): a plain button, so touch, mouse, Tab and the gamepad reach it.
-    const switcher = el('button', 'online-chat-channel', 'All');
+    const switcher = makeElement('button', 'online-chat-channel', 'All');
     switcher.type = 'button';
     switcher.dataset.onlineChat = 'channel';
     switcher.hidden = true;
@@ -511,17 +530,17 @@ function drawPanel() {
 
 // A sender's name as nodes: a player's name (never translated), or a spectator's [Spectator] tag (translated) and the
 // hub's number for them.
-const tagNode = word => el('span', 'online-chat-tag', word);
+const tagNode = word => makeElement('span', 'online-chat-tag', word);
 // A message's sender: a "Spectator" tag and the hub's number for spectators, else the player's name (never translated).
 function nameNodes(seat) {
   if (isSpectatorSeat(seat)) {
-    const n = el('span', 'online-chat-name', '#' + spectatorNumber(seat));
-    n.dataset.noI18n = '';
-    return [tagNode('Spectator'), document.createTextNode(' '), n];
+    const nameSpan = makeElement('span', 'online-chat-name', '#' + spectatorNumber(seat));
+    nameSpan.dataset.noI18n = '';
+    return [tagNode('Spectator'), document.createTextNode(' '), nameSpan];
   }
-  const n = el('span', 'online-chat-name', link?.name(seat) || '');
-  n.dataset.noI18n = '';
-  return [n];
+  const nameSpan = makeElement('span', 'online-chat-name', link?.name(seat) || '');
+  nameSpan.dataset.noI18n = '';
+  return [nameSpan];
 }
 // Mute buttons, one per other player and per spectator who spoke (or is muted): the label word and the name are
 // separate nodes, so a name is never formatted.
@@ -530,7 +549,7 @@ function drawPeople() {
   if (!box) return;
   const players = link ? Array.from({ length: link.size }, (_, i) => i).filter(i => i !== link.seat) : [];
   const watchers = link
-    ? [...new Set([...log.items.map(m => m.seat), ...log.muted])]
+    ? [...new Set([...log.items.map(message => message.seat), ...log.muted])]
         .filter(seat => isSpectatorSeat(seat) && seat !== link.seat)
         .sort((a, b) => a - b)
     : [];
@@ -538,13 +557,17 @@ function drawPeople() {
   box.replaceChildren(
     ...others.map(seat => {
       const muted = log.muted.has(seat),
-        b = el('button', 'online-chat-mute');
-      b.type = 'button';
-      b.dataset.onlineChat = 'mute';
-      b.dataset.seat = String(seat);
-      b.setAttribute('aria-pressed', String(muted));
-      b.append(el('span', null, muted ? 'Unmute' : 'Mute'), document.createTextNode(' '), ...nameNodes(seat));
-      return b;
+        muteButton = makeElement('button', 'online-chat-mute');
+      muteButton.type = 'button';
+      muteButton.dataset.onlineChat = 'mute';
+      muteButton.dataset.seat = String(seat);
+      muteButton.setAttribute('aria-pressed', String(muted));
+      muteButton.append(
+        makeElement('span', null, muted ? 'Unmute' : 'Mute'),
+        document.createTextNode(' '),
+        ...nameNodes(seat)
+      );
+      return muteButton;
     })
   );
   box.hidden = !others.length;
@@ -555,23 +578,23 @@ function drawMessages() {
   const list = panel?.querySelector('.online-chat-messages');
   if (!list) return;
   list.replaceChildren(
-    ...log.items.map(m => {
-      const li = el('li', m.mine ? 'mine' : 'theirs');
-      if (m.pending) li.classList.add('pending');
-      if (m.team) li.classList.add('team');
-      if (isSpectatorSeat(m.seat)) li.classList.add('spectator');
-      const who = el('b'),
-        plain = !m.team && !isSpectatorSeat(m.seat);
+    ...log.items.map(message => {
+      const li = makeElement('li', message.mine ? 'mine' : 'theirs');
+      if (message.pending) li.classList.add('pending');
+      if (message.team) li.classList.add('team');
+      if (isSpectatorSeat(message.seat)) li.classList.add('spectator');
+      const who = makeElement('b'),
+        plain = !message.team && !isSpectatorSeat(message.seat);
       if (plain) {
-        who.textContent = m.mine ? 'You' : link?.name(m.seat) || '';
-        if (!m.mine) who.dataset.noI18n = '';
+        who.textContent = message.mine ? 'You' : link?.name(message.seat) || '';
+        if (!message.mine) who.dataset.noI18n = '';
       } else {
-        if (m.team) who.append(tagNode('Team'), document.createTextNode(' '));
-        who.append(...(m.mine ? [el('span', null, 'You')] : nameNodes(m.seat)));
+        if (message.team) who.append(tagNode('Team'), document.createTextNode(' '));
+        who.append(...(message.mine ? [makeElement('span', null, 'You')] : nameNodes(message.seat)));
       }
-      const text = el('span', 'online-chat-text');
+      const text = makeElement('span', 'online-chat-text');
       text.dataset.noI18n = '';
-      text.append(document.createTextNode(m.text));
+      text.append(document.createTextNode(message.text));
       li.append(who, text);
       return li;
     })
@@ -588,7 +611,7 @@ function drawState() {
   const ready = !!link?.ready;
   if (input) input.disabled = !ready;
   if (sendButton) sendButton.disabled = !ready;
-  if (report) report.disabled = !log.items.some(m => !m.mine) || !config.report;
+  if (report) report.disabled = !log.items.some(message => !message.mine) || !config.report;
   const switcher = panel.querySelector('.online-chat-channel'),
     team = !!link?.teams && channel === 'team';
   if (switcher) {
@@ -599,13 +622,13 @@ function drawState() {
   }
   if (input) input.setAttribute('placeholder', team ? 'Message your team' : 'Type a message');
   if (confirmReport) {
-    const ask = el('span', null, 'Send the last messages of this chat to the developer as a report?'),
-      yes = el('button', 'primary', 'Send report'),
-      no = el('button', null, 'Cancel');
-    yes.type = no.type = 'button';
-    yes.dataset.onlineChat = 'report-send';
-    no.dataset.onlineChat = 'report-cancel';
-    box.replaceChildren(ask, yes, no);
+    const ask = makeElement('span', null, 'Send the last messages of this chat to the developer as a report?'),
+      confirm = makeElement('button', 'primary', 'Send report'),
+      cancel = makeElement('button', null, 'Cancel');
+    confirm.type = cancel.type = 'button';
+    confirm.dataset.onlineChat = 'report-send';
+    cancel.dataset.onlineChat = 'report-cancel';
+    box.replaceChildren(ask, confirm, cancel);
     box.hidden = false;
     return;
   }
@@ -618,7 +641,7 @@ function drawState() {
         : !log.items.length
           ? 'Messages in this room show here.'
           : '');
-  box.replaceChildren(...(text ? [el('span', null, text)] : []));
+  box.replaceChildren(...(text ? [makeElement('span', null, text)] : []));
   box.hidden = !text;
 }
 // noteTimer: hides the flashed note after 4 seconds.
@@ -631,7 +654,7 @@ function flash(text) {
   noteTimer = setTimeout(() => {
     note = null;
     drawState();
-  }, 4000);
+  }, NOTE_MS);
 }
 
 // Sends the typed line: cleaned, rate-limited, then handed to the link. Team lines only in a 2v2 room with Team selected.
@@ -668,16 +691,16 @@ function send() {
 export function receiveChatFrame({ via, room, seat, frame, at, history = false, team = false }) {
   if (!config.enabled() || !link || link.via !== via || link.room !== String(room ?? '')) return false;
   if (frameTooLarge(frame)) return false;
-  const f = readChatFrame(frame);
-  if (!f) return false;
+  const parsed = readChatFrame(frame);
+  if (!parsed) return false;
   const spectator = isSpectatorSeat(seat);
   if (!spectator && (!Number.isInteger(seat) || seat < 0 || seat >= Math.max(link.size, 2))) return false;
   // The partner link's own guard; lines through a room hub were already rate-limited there.
   if (via === 'tag' && !history && !spectator && !link.spectator && !inbound.take()) return false;
   const now = Date.now(),
-    when = history && Number.isFinite(at) && at <= now && at > now - 86400000 ? at : now;
+    when = history && Number.isFinite(at) && at <= now && at > now - HISTORY_MAX_AGE_MS ? at : now;
   const mine = seat === link.seat,
-    item = log.add({ id: f.id, seat, text: f.text, at: when, mine, team: team === true && !!link.teams });
+    item = log.add({ id: parsed.id, seat, text: parsed.text, at: when, mine, team: team === true && !!link.teams });
   if (!item) {
     if (panel) drawMessages();
     return false;
@@ -700,14 +723,14 @@ export function receiveChatFrame({ via, room, seat, frame, at, history = false, 
   }
   return true;
 }
-// This player's own recent messages, for a Tag partner who comes back (a partner's list is never taken as ours).
-// Own recent messages (up to CHAT_HISTORY) to give a returning Tag partner.
+// This player's own recent messages (up to CHAT_HISTORY), for a Tag partner who comes back (a partner's list is never
+// taken as ours).
 export function chatHistoryFrames(via, room) {
   if (!link || link.via !== via || link.room !== String(room ?? '')) return [];
   return log.items
-    .filter(m => m.mine)
+    .filter(message => message.mine)
     .slice(-CHAT_HISTORY)
-    .map(m => ({ id: m.id, seq: 0, text: m.text, at: m.at }));
+    .map(message => ({ id: message.id, seq: 0, text: message.text, at: message.at }));
 }
 // The report: the room's last messages as plain strings (seat, cleaned name, text, time), for the behaviour-flag
 // channel (mobile.js uploads it with replays.js uploadBehaviour).
@@ -720,17 +743,17 @@ export function chatReportPayload() {
     room: link.room,
     reporter: link.seat,
     muted: [...log.muted],
-    messages: log.items.slice(-50).map(m => ({
-      seat: m.seat,
-      name: m.mine
+    messages: log.items.slice(-REPORT_MESSAGES).map(message => ({
+      seat: message.seat,
+      name: message.mine
         ? '(reporter)'
-        : isSpectatorSeat(m.seat)
-          ? 'Spectator #' + spectatorNumber(m.seat)
-          : link.name(m.seat),
-      mine: m.mine,
-      text: m.text,
-      at: m.at,
-      ...(m.team ? { team: true } : {})
+        : isSpectatorSeat(message.seat)
+          ? 'Spectator #' + spectatorNumber(message.seat)
+          : link.name(message.seat),
+      mine: message.mine,
+      text: message.text,
+      at: message.at,
+      ...(message.team ? { team: true } : {})
     }))
   };
 }
@@ -751,6 +774,6 @@ async function sendReport() {
         : 'Report sent. Thank you.'
     );
   } catch (error) {
-    flash(String(error?.message || 'The report could not be sent.').slice(0, 200));
+    flash(String(error?.message || 'The report could not be sent.').slice(0, MAX_ERROR_CHARS));
   }
 }

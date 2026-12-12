@@ -31,10 +31,22 @@ const PING_EVERY = 20000,
   CONNECT_WAIT = 12000,
   MAX_RETRY = 15000,
   JOIN_TRIES = 3;
-const esc = s =>
-  String(s ?? '').replace(
+// Close codes the queue sends (see the state machine note above QuickMatch).
+const CLOSE_BUSY_OR_REPLACED = 4001;
+const CLOSE_QUEUE_TIME_UP = 4004;
+const CLOSE_HOST_FAILED = 4005;
+// Close code this side uses when it drops a dead link.
+const CLOSE_DEAD_LINK = 4000;
+// WebSocket.OPEN.
+const SOCKET_OPEN = 1;
+// Milliseconds a finished match waits for the queue to close its socket before dropping it here.
+const DONE_SOCKET_GRACE = 5000;
+// Milliseconds before searching again after a failed join.
+const JOIN_RETRY_WAIT = 2000;
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // One-line reminder of how matches are made, shown in the window for each mode.
@@ -68,8 +80,8 @@ export function deviceQueueId(storage = globalThis.localStorage) {
 }
 // Milliseconds as "m:ss" (the time spent searching).
 export const minutes = ms => {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
 
 // State machine in this.state: idle, connecting, searching, reconnecting, busy, found, hosting, joining, arriving,
@@ -80,7 +92,7 @@ export class QuickMatch {
   constructor(driver) {
     Object.assign(
       this,
-      { nameOf: p => p?.name || '', attr: 'data-tag', foundPause: FOUND_PAUSE, arriveWait: ARRIVE_WAIT },
+      { nameOf: player => player?.name || '', attr: 'data-tag', foundPause: FOUND_PAUSE, arriveWait: ARRIVE_WAIT },
       driver
     );
     this.state = 'idle';
@@ -120,7 +132,7 @@ export class QuickMatch {
       const ws = this.ws;
       setTimeout(() => {
         if (this.ws === ws && this.state === 'done') this.dropSocket();
-      }, 5000);
+      }, DONE_SOCKET_GRACE);
     } else this.dropSocket();
   }
   stopTimers() {
@@ -174,9 +186,9 @@ export class QuickMatch {
     if (!root) return;
     root.dataset.state = this.state;
     // Sets an element's text only when it changed (no needless DOM writes on each update).
-    const set = (sel, text) => {
-      const el = root.querySelector(sel);
-      if (el && el.textContent !== text) el.textContent = text;
+    const set = (selector, text) => {
+      const element = root.querySelector(selector);
+      if (element && element.textContent !== text) element.textContent = text;
     };
     set('.quick-match-status', this.status);
     set('.quick-match-note', this.note);
@@ -187,8 +199,8 @@ export class QuickMatch {
     const list = root.querySelector('.quick-match-players'),
       html = (this.players || [])
         .map(
-          (p, i) =>
-            `<li class="${i === this.you ? 'quick-match-you' : ''}">${this.portrait?.(p) || ''}<strong>${esc(this.nameOf(p))}</strong>${p.host ? '<small>Host</small>' : ''}${i === this.you ? '<small>You</small>' : ''}</li>`
+          (player, i) =>
+            `<li class="${i === this.you ? 'quick-match-you' : ''}">${this.portrait?.(player) || ''}<strong>${esc(this.nameOf(player))}</strong>${player.host ? '<small>Host</small>' : ''}${i === this.you ? '<small>You</small>' : ''}</li>`
         )
         .join('');
     if (list && list.dataset.html !== html) {
@@ -255,13 +267,13 @@ export class QuickMatch {
         this.ping();
         return;
       }
-      let v;
+      let message;
       try {
-        v = JSON.parse(e.data);
+        message = JSON.parse(e.data);
       } catch {
         return;
       }
-      void this.message(v);
+      void this.message(message);
     };
     ws.onclose = e => this.closed(e.code);
     ws.onerror = () => {};
@@ -269,7 +281,7 @@ export class QuickMatch {
   ping(wait = PING_EVERY) {
     clearTimeout(this.pingTimer);
     this.pingTimer = setTimeout(() => {
-      if (this.ws?.readyState !== 1) return;
+      if (this.ws?.readyState !== SOCKET_OPEN) return;
       try {
         this.ws.send('ping');
       } catch {
@@ -287,13 +299,13 @@ export class QuickMatch {
       return false;
     }
   }
-  // The link died (no close, a failed connect, a missed pong): queue again, backing off.
-  // The link died: queue again after 1, 2, 4, 8 seconds, then every 15 (MAX_RETRY).
+  // The link died (no close, a failed connect, a missed pong): queue again after 1, 2, 4, 8 seconds, then every 15
+  // (MAX_RETRY).
   lost() {
     clearTimeout(this.connectTimer);
     clearTimeout(this.pingTimer);
     clearTimeout(this.pongTimer);
-    this.dropSocket(4000);
+    this.dropSocket(CLOSE_DEAD_LINK);
     if (!this.active || ['hosting', 'joining', 'arriving'].includes(this.state)) return;
     this.state = 'reconnecting';
     this.players = null;
@@ -310,7 +322,7 @@ export class QuickMatch {
     clearTimeout(this.pongTimer);
     clearTimeout(this.connectTimer);
     if (!this.active || ['hosting', 'joining', 'arriving'].includes(this.state)) return;
-    if (code === 4001) {
+    if (code === CLOSE_BUSY_OR_REPLACED) {
       this.stop(
         this.state === 'busy'
           ? 'Quick Match is busy right now. Try again in a minute.'
@@ -318,31 +330,31 @@ export class QuickMatch {
       );
       return;
     }
-    if (code === 4004) {
+    if (code === CLOSE_QUEUE_TIME_UP) {
       this.stop('Nobody found in 10 minutes. Try again, or host a room for others to join.');
       return;
     }
-    if (code === 4005) {
+    if (code === CLOSE_HOST_FAILED) {
       this.stop('The room could not be opened. Try again.');
       return;
     }
     this.lost();
   }
-  async message(v) {
+  async message(message) {
     if (!this.active) return;
-    if (v.t === 'busy') {
+    if (message.t === 'busy') {
       this.state = 'busy';
       return;
     }
     // In the queue again: a reason shown before ("…Searching again…") stays; a reconnect message goes.
-    if (v.t === 'queued') {
+    if (message.t === 'queued') {
       this.retries = 0;
       this.state = 'searching';
       this.players = null;
       this.say(this.status === 'Connection lost. Reconnecting…' ? 'Searching for players…' : this.status, this.note);
       return;
     }
-    if (v.t === 'requeue') {
+    if (message.t === 'requeue') {
       // The match fell through before the code went out (a player left): back in the queue, same place.
       if (this.state === 'hosting') {
         this.requeued = true;
@@ -353,14 +365,14 @@ export class QuickMatch {
       this.say('The other player left. Searching again…');
       return;
     }
-    if (v.t === 'host' || v.t === 'match') {
+    if (message.t === 'host' || message.t === 'match') {
       this.state = 'found';
-      this.players = Array.isArray(v.players) ? v.players : [];
-      this.you = v.you;
+      this.players = Array.isArray(message.players) ? message.players : [];
+      this.you = message.you;
       this.requeued = false;
       this.say('Match found!');
       this.onFound?.();
-      if (v.t !== 'host') {
+      if (message.t !== 'host') {
         await sleep(this.foundPause);
         if (this.state === 'found') this.say('Match found!', 'Waiting for the room…');
         return;
@@ -372,7 +384,7 @@ export class QuickMatch {
       let code;
       try {
         this.ignoreClose = true;
-        code = await this.host(v.settings || {}, this.players);
+        code = await this.host(message.settings || {}, this.players);
       } catch (error) {
         this.ignoreClose = false;
         this.send({ t: 'fail' });
@@ -405,12 +417,12 @@ export class QuickMatch {
       this.say('Match found!', 'Waiting for the other players…');
       return this.awaitArrival();
     }
-    if (v.t === 'room' && this.state === 'found') {
+    if (message.t === 'room' && this.state === 'found') {
       this.state = 'joining';
       this.say('Match found!', 'Joining the room…');
       try {
         this.ignoreClose = true;
-        await this.join(String(v.code), this.players);
+        await this.join(String(message.code), this.players);
       } catch (error) {
         this.ignoreClose = false;
         if (this.state !== 'joining') return;
@@ -424,12 +436,12 @@ export class QuickMatch {
         this.say('The room could not be joined. Searching again…');
         this.retryTimer = setTimeout(() => {
           if (this.state === 'reconnecting') void this.connect();
-        }, 2000);
+        }, JOIN_RETRY_WAIT);
         return;
       }
       this.ignoreClose = false;
       if (this.hostHere) {
-        this.hostedCode = String(v.code);
+        this.hostedCode = String(message.code);
         this.state = 'arriving';
         return this.awaitArrival(this.hostHere, 'The other player left. Searching again…');
       }
@@ -440,10 +452,10 @@ export class QuickMatch {
   // The host waits up to ARRIVE_WAIT for everyone to reach the room (local checks, no requests). If someone never comes
   // (their link died with the code on the way), the room is left and the search goes on.
   // A joiner with hostHere() waits the same way for the host.
-  async awaitArrival(here = this.arrived, why = 'Nobody came to the room. Searching again…') {
+  async awaitArrival(isEveryoneIn = this.arrived, reason = 'Nobody came to the room. Searching again…') {
     const until = Date.now() + this.arriveWait;
     while (this.state === 'arriving') {
-      if (here?.()) {
+      if (isEveryoneIn?.()) {
         this.finish('done');
         this.closeWindow();
         return;
@@ -457,7 +469,7 @@ export class QuickMatch {
     this.state = 'connecting';
     this.players = null;
     this.open();
-    this.say(why);
+    this.say(reason);
     void this.connect();
   }
   async leaveRoom() {

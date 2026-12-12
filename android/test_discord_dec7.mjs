@@ -3,7 +3,7 @@ import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
 import url from 'url';
-import { hasCode, functionSource } from './source-text.mjs';
+import { hasCode, functionSource, hasCodeAnyName } from './source-text.mjs';
 
 const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const read = p => fs.readFileSync(path.resolve(root, p), 'utf8');
@@ -103,7 +103,10 @@ assert.ok(
 );
 
 // Deck editor and Draft sort: the stored "Default" order reads "Card frame".
-assert.ok(hasCode(read('android/web/deck-editor-view.js'), "t==='Default'?'Card frame'"), 'deck editor sort label');
+assert.ok(
+  hasCodeAnyName(read('android/web/deck-editor-view.js'), "NAME==='Default'?'Card frame'"),
+  'deck editor sort label'
+);
 assert.ok(hasCode(read('android/web/mobile.js'), "o==='Default'?'Card frame'"), 'draft sort label');
 
 // Chain mode goes back to "Chain sometimes" for every new duel (solo and Tag).

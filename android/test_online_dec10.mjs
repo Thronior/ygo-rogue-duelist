@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { FakeContext } from './net_test_harness.mjs';
 import { Registry, HOST_AWAY_HIDE } from '../multiplayer/cloudflare/registry.mjs';
-import { hasCode, looseCode, matchingBrace } from './source-text.mjs';
+import { hasCode, looseCode, matchingBrace, hasCodeAnyName } from './source-text.mjs';
 const { TagHub } = await import('../multiplayer/cloudflare/hub.mjs');
 let checks = 0;
 const same = (a, b, why) => {
@@ -157,7 +157,7 @@ const ok = (v, why) => {
   same(closed.length, 3, 'a click without a press (keyboard) behaves as before');
   const survey = fs.readFileSync(new URL('./web/survey-50k.js', import.meta.url), 'utf8');
   ok(
-    hasCode(survey, "matches?.('.survey-wish')){state.wish=t.value.slice(0,1000);save()}"),
+    hasCodeAnyName(survey, "matches?.('.survey-wish')){state.wish=NAME.value.slice(0,1000);save()}"),
     'the wish is saved to the draft as it is typed'
   );
   ok(

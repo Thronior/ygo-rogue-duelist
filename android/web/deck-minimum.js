@@ -2,11 +2,18 @@
 // and tag-ui.js. Python makes the same decisions on its side (approved_relics, campaign.limit_identity), so changes here
 // must match it.
 // Keep the campaign display in step with approved_relics.minimum.
+const BASE_MINIMUM = 20; // smallest Main Deck at the start of a run, and the floor
+const FULL_MINIMUM = 40; // the minimum once grown, and from the second loop on
+const MINIMUM_STEP = 10; // cards per minimum step and per relic copy
+const ROUNDS_PER_STEP = 3; // rounds played per minimum step
+const DEFAULT_MAIN_MAX = 60;
+const DEFAULT_EXTRA_MAX = 15;
+const DEFAULT_COPY_LIMIT = 3;
 // How many copies of relic `key` the run holds (a Mirror copy counts as one more; none in Challenge LVL -1).
 const copies = (run, key) =>
   run.challenge_level === -1
     ? 0
-    : (run.artifacts || []).filter(k => k === key).length + (run.mirror_copy === key ? 1 : 0);
+    : (run.artifacts || []).filter(artifact => artifact === key).length + (run.mirror_copy === key ? 1 : 0);
 // Keep in step with content.fixed_deck: the Deck Assembler variant edits his own deck.
 export function fixedDeck(run, character = {}) {
   return !!(character.copycat || (character.engine_deck && !run?.variant));
@@ -18,31 +25,31 @@ const modRules = run => run?.deck_rules || {};
 // min replaces that. Collector's Burden adds 10 per copy, Deck Thinning takes 10 per copy, and Singleton Pact drops
 // it to the floor (20, or lower if a mod asks for less).
 export function deckMinimum(run, character = {}) {
-  if (fixedDeck(run, character)) return 20;
+  if (fixedDeck(run, character)) return BASE_MINIMUM;
   let progress = run.secret_challenge
-    ? (run.secret_deck_minimum ?? 40)
+    ? (run.secret_deck_minimum ?? FULL_MINIMUM)
     : run.loop > 0
-      ? 40
-      : Math.min(40, 20 + 10 * Math.floor(Math.max(0, run.round || 0) / 3));
+      ? FULL_MINIMUM
+      : Math.min(FULL_MINIMUM, BASE_MINIMUM + MINIMUM_STEP * Math.floor(Math.max(0, run.round || 0) / ROUNDS_PER_STEP));
   const modded = run.secret_challenge ? null : (modRules(run).min ?? null),
-    floor = modded == null ? 20 : Math.min(20, modded);
+    floor = modded == null ? BASE_MINIMUM : Math.min(BASE_MINIMUM, modded);
   if (modded != null) progress = modded;
   if (copies(run, 'cursed_singleton_pact')) return floor;
   return Math.max(
     floor,
     progress +
-      10 * copies(run, 'cursed_collectors_burden') -
-      (run.secret_challenge ? 0 : 10 * copies(run, 'deck_thinning'))
+      MINIMUM_STEP * copies(run, 'cursed_collectors_burden') -
+      (run.secret_challenge ? 0 : MINIMUM_STEP * copies(run, 'deck_thinning'))
   );
 }
 // mod_deck_rules.main_max / extra_max.
 // Largest Main Deck: the mod's max (default 60), never below the minimum.
 export function deckMaximum(run, character = {}) {
-  return Math.max(modRules(run).max ?? 60, Math.min(60, deckMinimum(run, character)));
+  return Math.max(modRules(run).max ?? DEFAULT_MAIN_MAX, Math.min(DEFAULT_MAIN_MAX, deckMinimum(run, character)));
 }
 // Largest Extra Deck: the mod's value, 15 by default.
 export function extraMaximum(run) {
-  return modRules(run).extra ?? 15;
+  return modRules(run).extra ?? DEFAULT_EXTRA_MAX;
 }
 // approved_relics.copy_limit: null means no limit.
 // Copies of one card allowed: 3 normally, 1 with Singleton Pact, none (null) with Broken Limiter, or a mod's value.
@@ -50,7 +57,7 @@ export function copyLimit(run) {
   if ((run.artifacts || []).includes('broken_limiter')) return null;
   if (copies(run, 'cursed_singleton_pact')) return 1;
   const rules = modRules(run);
-  return 'copies' in rules ? rules.copies : 3;
+  return 'copies' in rules ? rules.copies : DEFAULT_COPY_LIMIT;
 }
 // approved_relics.card_limit: a mod's Forbidden (0) / Limited (1) / Semi-Limited (2) list lowers some cards' limits.
 // `card` is the card object (an alias, e.g. Harpie Lady 1, counts as the card it is treated as).
@@ -59,8 +66,8 @@ export function cardLimit(run, card) {
   const general = copyLimit(run),
     listed = modRules(run).cards;
   if (!listed || !card) return general;
-  const n = listed[card.id] ?? listed[card.data?.alias];
-  return n == null ? general : general == null ? n : Math.min(general, n);
+  const listedLimit = listed[card.id] ?? listed[card.data?.alias];
+  return listedLimit == null ? general : general == null ? listedLimit : Math.min(general, listedLimit);
 }
 // True when a mod lists per-card limits.
 const listedCards = run => !!modRules(run).cards && Object.keys(modRules(run).cards).length > 0;
@@ -68,11 +75,11 @@ const listedCards = run => !!modRules(run).cards && Object.keys(modRules(run).ca
 export function stackLimit(run, cardById) {
   if (!listedCards(run)) return copyLimit(run);
   return id => {
-    const n = cardLimit(run, cardById(id));
-    if (n == null) return false;
+    const limit = cardLimit(run, cardById(id));
+    if (limit == null) return false;
     let have = 0;
-    for (const i of run.selected || []) if (run.pool[i] === id) have++;
-    return have >= n;
+    for (const index of run.selected || []) if (run.pool[index] === id) have++;
+    return have >= limit;
   };
 }
 // The limit deck-stacks.js applyTaps takes: a number, or the limit of each card.
@@ -84,18 +91,18 @@ export function tapLimit(run, cardById) {
 export function overCopyLimit(run, cardById) {
   const counts = new Map(),
     limits = new Map();
-  for (const i of run.selected || []) {
-    const c = cardById(run.pool[i]);
-    if (!c) continue;
-    const alias = c.data?.alias,
+  for (const index of run.selected || []) {
+    const card = cardById(run.pool[index]);
+    if (!card) continue;
+    const alias = card.data?.alias,
       base = alias ? cardById(alias) : null,
-      name = (base || c).name;
+      name = (base || card).name;
     counts.set(name, (counts.get(name) || 0) + 1);
-    const n = cardLimit(run, c);
-    if (n != null && !(limits.get(name) <= n)) limits.set(name, n);
+    const limit = cardLimit(run, card);
+    if (limit != null && !(limits.get(name) <= limit)) limits.set(name, limit);
   }
   return [...counts]
-    .filter(([name, n]) => limits.has(name) && n > limits.get(name))
+    .filter(([name, count]) => limits.has(name) && count > limits.get(name))
     .map(([name, count]) => ({ name, count, limit: limits.get(name) }));
 }
 // One-line description of the deck rules in force, for the deck editor.
@@ -108,42 +115,42 @@ export function copyLimitText(run) {
       ? 'No copy limit (Broken Limiter).'
       : limit === 1 && pact
         ? 'One copy of each card (Singleton Pact).'
-        : limit === 3
+        : limit === DEFAULT_COPY_LIMIT
           ? 'Maximum three copies.'
           : `Maximum ${limit} ${limit === 1 ? 'copy' : 'copies'} of each card.`;
   if (rules.listed) {
-    const l = rules.listed,
+    const listed = rules.listed,
       parts = [
-        [l.forbidden, 'Forbidden'],
-        [l.limited, 'Limited'],
-        [l.semi_limited, 'Semi-Limited']
+        [listed.forbidden, 'Forbidden'],
+        [listed.limited, 'Limited'],
+        [listed.semi_limited, 'Semi-Limited']
       ]
-        .filter(([n]) => n)
-        .map(([n, w]) => `${n} ${w}`);
+        .filter(([count]) => count)
+        .map(([count, word]) => `${count} ${word}`);
     if (parts.length) text += ` ${rules.banlist ? `Banlist “${rules.banlist}”: ` : 'Banlist: '}${parts.join(', ')}.`;
   }
-  if (rules.max != null && rules.max !== 60) text += ` Main Deck at most ${deckMaximum(run)}.`;
-  if (rules.extra != null && rules.extra !== 15) text += ` Extra Deck at most ${rules.extra}.`;
+  if (rules.max != null && rules.max !== DEFAULT_MAIN_MAX) text += ` Main Deck at most ${deckMaximum(run)}.`;
+  if (rules.extra != null && rules.extra !== DEFAULT_EXTRA_MAX) text += ` Extra Deck at most ${rules.extra}.`;
   return text;
 }
 // The toast when a tap would go over a card's limit.
 export function copyLimitToast(run, card) {
-  const n = card ? cardLimit(run, card) : copyLimit(run);
-  return n === 0
+  const limit = card ? cardLimit(run, card) : copyLimit(run);
+  return limit === 0
     ? 'This card is Forbidden.'
-    : n === 1 && copies(run, 'cursed_singleton_pact')
+    : limit === 1 && copies(run, 'cursed_singleton_pact')
       ? 'Singleton Pact allows only 1 copy of each card.'
-      : n === 3
+      : limit === DEFAULT_COPY_LIMIT
         ? 'Maximum three copies of a card.'
-        : `Maximum ${n} ${n === 1 ? 'copy' : 'copies'} of this card.`;
+        : `Maximum ${limit} ${limit === 1 ? 'copy' : 'copies'} of this card.`;
 }
 // A Forbidden / Limited / Semi-Limited mark for a deck editor tile (the Ultimate Collector's limit icon), '' for others.
 // Only Forbidden (0), Limited (1) and Semi-Limited (2) get a mark; limits of 3 or more return ''.
 export function banMark(run, card) {
-  const n = modRules(run).cards?.[card?.id] ?? modRules(run).cards?.[card?.data?.alias];
-  if (n == null || n > 2) return '';
-  const word = n === 0 ? 'Forbidden' : n === 1 ? 'Limited' : 'Semi-Limited';
-  return `<i class="collector-limit-icon limit-${n} deck-rules-mark" title="${word}: ${n === 0 ? 'not allowed in the Deck' : `at most ${n} in the Deck`}" aria-label="${word}">${n}</i>`;
+  const limit = modRules(run).cards?.[card?.id] ?? modRules(run).cards?.[card?.data?.alias];
+  if (limit == null || limit > 2) return '';
+  const word = limit === 0 ? 'Forbidden' : limit === 1 ? 'Limited' : 'Semi-Limited';
+  return `<i class="collector-limit-icon limit-${limit} deck-rules-mark" title="${word}: ${limit === 0 ? 'not allowed in the Deck' : `at most ${limit} in the Deck`}" aria-label="${word}">${limit}</i>`;
 }
 // Shows the "Minimum Deck Size +N" note after the minimum has just gone up (run.last_deck_minimum_increase).
 export function deckMinimumNotice(run) {

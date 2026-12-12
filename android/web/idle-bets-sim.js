@@ -22,35 +22,45 @@ const MZONE = 4,
   SZONE = 8,
   GRAVE = 0x10,
   REMOVED = 0x20;
+// Position bits that mean face-up: POS_FACEUP_ATTACK (1) | POS_FACEUP_DEFENSE (4).
+const FACE_UP = 5;
+// EDOPro TYPE_SPELL and TYPE_TRAP bits.
+const TYPE_SPELL = 2;
+const TYPE_TRAP = 4;
+// EDOPro REASON_DESTROY and REASON_BATTLE bits.
+const REASON_DESTROY = 1;
+const REASON_BATTLE = 0x20;
+// Cards each player draws to start a duel.
+const STARTING_HAND = 5;
 
 // Compact cells of a board row: monster [code, atk, def, position]; Spell/Trap [code, faceUp] with the code hidden (0)
 // while it is face-down; 0 for an empty zone. Position bits: 1 face-up ATK, 4 face-up DEF (so `& 5` is face-up).
-const monster = c => (c ? [c.code, c.attack | 0, c.defense | 0, c.position | 0] : 0);
-const spell = c => (c ? [c.position & 5 ? c.code : 0, c.position & 5 ? 1 : 0] : 0);
+const monster = card => (card ? [card.code, card.attack | 0, card.defense | 0, card.position | 0] : 0);
+const spell = card => (card ? [card.position & FACE_UP ? card.code : 0, card.position & FACE_UP ? 1 : 0] : 0);
 // A card list or a plain count, as a count.
-const count = x => (Array.isArray(x) ? x.filter(Boolean).length : x | 0);
+const count = cards => (Array.isArray(cards) ? cards.filter(Boolean).length : cards | 0);
 // One player's row of a frame's board: [lp, hand, deck, grave, 5 monsters, 6 spell/trap zones, top grave card,
 // extra, banished] as described in the file header.
-export function boardRow(p, s) {
-  const pl = s.players[p],
-    grave = Array.isArray(pl.grave) ? pl.grave.filter(Boolean) : [];
+export function boardRow(player, state) {
+  const side = state.players[player],
+    grave = Array.isArray(side.grave) ? side.grave.filter(Boolean) : [];
   return [
-    s.lp[p],
-    count(pl.hand),
-    count(pl.deck),
+    state.lp[player],
+    count(side.hand),
+    count(side.deck),
     grave.length,
-    ...[0, 1, 2, 3, 4].map(i => monster(pl.monsters[i])),
-    ...[0, 1, 2, 3, 4, 5].map(i => spell(pl.spells[i])),
+    ...[0, 1, 2, 3, 4].map(i => monster(side.monsters[i])),
+    ...[0, 1, 2, 3, 4, 5].map(i => spell(side.spells[i])),
     grave.at(-1)?.code || 0,
-    count(pl.extra),
-    count(pl.banished)
+    count(side.extra),
+    count(side.banished)
   ];
 }
 
 // 4 trap, 2 spell, 1 monster, from the card's TYPE bits.
 function cardKind(engine, code) {
-  const t = Number(engine.data?.[Number(code)]?.type) || 0;
-  return t & 4 ? 4 : t & 2 ? 2 : 1;
+  const type = Number(engine.data?.[Number(code)]?.type) || 0;
+  return type & TYPE_TRAP ? 4 : type & TYPE_SPELL ? 2 : 1;
 }
 // The compact events of `visuals`, for the frames the minigame records as a duel plays (idle-bets.js).
 export function frameEvents(engine, visuals) {
@@ -60,31 +70,48 @@ export function frameEvents(engine, visuals) {
 // reason bit 1 is REASON_DESTROY and 0x20 is REASON_BATTLE.
 function events(engine, visuals) {
   const out = [];
-  for (const v of visuals) {
-    if (v.kind === 'turn') out.push(['t', v.player]);
-    else if (v.kind === 'phase') out.push(['p', v.phase]);
-    else if (v.kind === 'summon' && v.card)
+  for (const visual of visuals) {
+    if (visual.kind === 'turn') out.push(['t', visual.player]);
+    else if (visual.kind === 'phase') out.push(['p', visual.phase]);
+    else if (visual.kind === 'summon' && visual.card)
       out.push([
         's',
-        v.card.controller,
-        Number(v.code),
-        v.card.sequence,
-        v.method === 'special' ? 1 : v.method === 'flip' ? 2 : 0
+        visual.card.controller,
+        Number(visual.code),
+        visual.card.sequence,
+        visual.method === 'special' ? 1 : visual.method === 'flip' ? 2 : 0
       ]);
-    else if (v.kind === 'set' && v.card && /set/i.test(v.text || '') && !/position/i.test(v.text || ''))
-      out.push(['n', v.card.controller, v.card.location === MZONE ? 1 : 0]);
-    else if (v.kind === 'fusion-summon' && v.card) out.push(['f', v.card.controller, Number(v.code), v.card.sequence]);
-    else if (v.kind === 'attack' && v.card)
-      out.push(['a', v.card.controller, v.card.sequence, v.target ? v.target.sequence : -1]);
-    else if (v.kind === 'lp' && v.amount) out.push(['l', v.player, v.amount]);
-    else if (v.kind === 'dice') out.push(['d', v.player, [...(v.results || [])].map(Number)]);
-    else if (v.kind === 'coin') out.push(['o', v.player, [...(v.results || [])].map(r => (r ? 1 : 0))]);
-    else if (v.kind === 'chain' && v.stage === 'activate' && v.card)
-      out.push(['c', v.card.controller, Number(v.code), cardKind(engine, v.code)]);
-    else if (v.kind === 'move' && v.reason & 1 && (v.from?.location === MZONE || v.from?.location === SZONE))
-      out.push(['x', v.from.controller, Number(v.code) || 0, v.reason & 0x20 ? 1 : 0, v.from.location]);
-    else if (v.kind === 'move' && v.to?.location === REMOVED && v.from?.location !== REMOVED)
-      out.push(['b', v.from?.controller ?? v.to.controller]);
+    else if (
+      visual.kind === 'set' &&
+      visual.card &&
+      /set/i.test(visual.text || '') &&
+      !/position/i.test(visual.text || '')
+    )
+      out.push(['n', visual.card.controller, visual.card.location === MZONE ? 1 : 0]);
+    else if (visual.kind === 'fusion-summon' && visual.card)
+      out.push(['f', visual.card.controller, Number(visual.code), visual.card.sequence]);
+    else if (visual.kind === 'attack' && visual.card)
+      out.push(['a', visual.card.controller, visual.card.sequence, visual.target ? visual.target.sequence : -1]);
+    else if (visual.kind === 'lp' && visual.amount) out.push(['l', visual.player, visual.amount]);
+    else if (visual.kind === 'dice') out.push(['d', visual.player, [...(visual.results || [])].map(Number)]);
+    else if (visual.kind === 'coin')
+      out.push(['o', visual.player, [...(visual.results || [])].map(result => (result ? 1 : 0))]);
+    else if (visual.kind === 'chain' && visual.stage === 'activate' && visual.card)
+      out.push(['c', visual.card.controller, Number(visual.code), cardKind(engine, visual.code)]);
+    else if (
+      visual.kind === 'move' &&
+      visual.reason & REASON_DESTROY &&
+      (visual.from?.location === MZONE || visual.from?.location === SZONE)
+    )
+      out.push([
+        'x',
+        visual.from.controller,
+        Number(visual.code) || 0,
+        visual.reason & REASON_BATTLE ? 1 : 0,
+        visual.from.location
+      ]);
+    else if (visual.kind === 'move' && visual.to?.location === REMOVED && visual.from?.location !== REMOVED)
+      out.push(['b', visual.from?.controller ?? visual.to.controller]);
   }
   return out;
 }
@@ -103,7 +130,7 @@ export function startDuel(engine, decks, seed, { lp = [8000, 8000], passives = '
     shuffle(decks[1].main, seed, 1),
     lp[0],
     lp[1],
-    5,
+    STARTING_HAND,
     seed,
     decks[0].extra || [],
     decks[1].extra || [],
@@ -130,11 +157,11 @@ export function recordDuel(
     decisions = 0;
   // Records one frame: the events since the last step, plus both board rows when they changed.
   const capture = () => {
-    const ev = events(engine, engine.visuals.splice(0));
+    const newEvents = events(engine, engine.visuals.splice(0));
     const board = [boardRow(0, state), boardRow(1, state)];
     const changed = !last || !same(board, last);
-    if (ev.length || changed) {
-      frames.push(changed ? [ev, board] : [ev]);
+    if (newEvents.length || changed) {
+      frames.push(changed ? [newEvents, board] : [newEvents]);
       last = board;
     }
   };
@@ -145,14 +172,14 @@ export function recordDuel(
       decisions++;
       capture();
     }
-    const fin = state.finished,
-      winner = fin && (fin.player === 0 || fin.player === 1) ? fin.player : 2;
+    const finished = state.finished,
+      winner = finished && (finished.player === 0 || finished.player === 1) ? finished.player : 2;
     return {
       v: TIMELINE_VERSION,
       seed,
       seats,
       winner,
-      reason: fin ? Number(fin.reason) || 0 : 3,
+      reason: finished ? Number(finished.reason) || 0 : 3,
       turns: state.turn,
       frames
     };
@@ -167,13 +194,16 @@ export function recordDuel(
 // The "kind" of a win for payouts: exodia, destiny, deckout (reason 2), special (any other card-effect win), lp.
 export const EXODIA_REASONS = [16, 20, 31, 33],
   DESTINY_REASONS = [21];
-export const winKind = t =>
-  EXODIA_REASONS.includes(t.reason)
+// Win reason 2 is a deck-out; card-effect wins use reasons from 16 up.
+const DECK_OUT_REASON = 2;
+const FIRST_EFFECT_WIN_REASON = 16;
+export const winKind = timeline =>
+  EXODIA_REASONS.includes(timeline.reason)
     ? 'exodia'
-    : DESTINY_REASONS.includes(t.reason)
+    : DESTINY_REASONS.includes(timeline.reason)
       ? 'destiny'
-      : t.reason === 2
+      : timeline.reason === DECK_OUT_REASON
         ? 'deckout'
-        : t.reason >= 16
+        : timeline.reason >= FIRST_EFFECT_WIN_REASON
           ? 'special'
           : 'lp';

@@ -27,15 +27,30 @@ import { modsReleased, modsInfo } from './mod-loader.js';
 export const NEWS_KEY = 'ygo-mod-news-v1',
   CHECKS_KEY = 'ygo-mod-update-checks-v1',
   OFFERS_KEY = 'ygo-mod-update-offers-v1';
-// DAY: minimum time between checks of one mod. TIMEOUT: ms to wait for an answer. MAX_ZIP: biggest accepted mod download.
-// MAX_INDEX: biggest accepted update file.
+// DAY: minimum time between checks of one mod. TIMEOUT: ms to wait for an answer. MAX_INDEX: biggest accepted update
+// file. MAX_RELEASE_JSON: biggest accepted GitHub release answer (512 KB). The biggest mod download is mod-zip.js
+// MAX_MOD_BYTES.
 const DAY = 86400000,
   TIMEOUT = 10000,
   MAX_INDEX = 65536;
-const esc = s =>
-  String(s ?? '').replace(
+const MAX_RELEASE_JSON = 512 * 1024;
+// A mod ZIP download may take this long (ms).
+const DOWNLOAD_TIMEOUT_MS = 60000;
+// Patch notes are cut to these sizes: a version or date of 20 characters, 40 notes of 300 characters per version, and
+// 2000 characters of release text.
+const MAX_VERSION_CHARS = 20,
+  MAX_NOTES = 40,
+  MAX_NOTE_CHARS = 300,
+  MAX_NOTES_TEXT = 2000;
+// "What's new" waits for another open window: it looks again every NEWS_WAIT_MS, at most NEWS_WAIT_TRIES times.
+const NEWS_WAIT_MS = 1500,
+  NEWS_WAIT_TRIES = 20;
+// The "What's new" window opens this long after the title screen is up.
+const NEWS_DELAY_MS = 1500;
+const esc = value =>
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // Small JSON object storage over localStorage; a blocked or damaged entry reads as {}.
 const store = {
@@ -55,8 +70,8 @@ const store = {
 // Tests replace fetch (a fake update server); the game uses the browser's.
 let fetcher = (...args) => globalThis.fetch(...args);
 // Tests swap in a fake fetch here.
-export function setFetch(fn) {
-  fetcher = fn;
+export function setFetch(fakeFetch) {
+  fetcher = fakeFetch;
 }
 
 // ---- Versions and patch notes ---------------------------------------------------------------------------------------
@@ -64,51 +79,51 @@ export function setFetch(fn) {
 // Returns -1, 0 or 1.
 export function compareVersions(a, b) {
   // A version as [number, suffix] parts ("1.2.0-beta" -> [1,''], [2,''], [0,'-beta']).
-  const parts = v =>
-    String(v || '0')
+  const parts = version =>
+    String(version || '0')
       .replace(/^v/i, '')
       .split(/[.+]/)
-      .map(p => {
-        const m = /^(\d+)(.*)$/.exec(p);
-        return m ? [Number(m[1]), m[2]] : [0, p];
+      .map(part => {
+        const match = /^(\d+)(.*)$/.exec(part);
+        return match ? [Number(match[1]), match[2]] : [0, part];
       });
-  const x = parts(a),
-    y = parts(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const [n1, s1] = x[i] || [0, ''],
-      [n2, s2] = y[i] || [0, ''];
-    if (n1 !== n2) return n1 < n2 ? -1 : 1;
-    if (s1 !== s2) return !s1 ? 1 : !s2 ? -1 : s1 < s2 ? -1 : 1;
+  const partsA = parts(a),
+    partsB = parts(b);
+  for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
+    const [numberA, suffixA] = partsA[i] || [0, ''],
+      [numberB, suffixB] = partsB[i] || [0, ''];
+    if (numberA !== numberB) return numberA < numberB ? -1 : 1;
+    if (suffixA !== suffixB) return !suffixA ? 1 : !suffixB ? -1 : suffixA < suffixB ? -1 : 1;
   }
   return 0;
 }
 // One changelog entry cut down to safe sizes (version 20 characters, 40 notes of 300), or null when it has no version.
-const cleanEntry = e =>
-  e && typeof e === 'object' && e.version != null
+const cleanEntry = entry =>
+  entry && typeof entry === 'object' && entry.version != null
     ? {
-        version: String(e.version).slice(0, 20),
-        date: String(e.date || '').slice(0, 20),
-        notes: (Array.isArray(e.notes) ? e.notes : e.notes != null ? [e.notes] : [])
-          .map(n => String(n).slice(0, 300))
+        version: String(entry.version).slice(0, MAX_VERSION_CHARS),
+        date: String(entry.date || '').slice(0, MAX_VERSION_CHARS),
+        notes: (Array.isArray(entry.notes) ? entry.notes : entry.notes != null ? [entry.notes] : [])
+          .map(note => String(note).slice(0, MAX_NOTE_CHARS))
           .filter(Boolean)
-          .slice(0, 40)
+          .slice(0, MAX_NOTES)
       }
     : null;
 // CHANGES.md text -> [{ version, date, notes }]; a heading starts an entry, "- " lines and plain lines are its notes.
 export function parseChangesMd(text) {
   const out = [];
-  let cur = null;
+  let current = null;
   for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.trim(),
       head = /^#{1,3}\s*v?(\d[\w.+-]*)\s*(?:[-–—(:]\s*([^)]*)\)?)?\s*$/.exec(line);
     if (head) {
-      cur = { version: head[1], date: (head[2] || '').trim(), notes: [] };
-      out.push(cur);
+      current = { version: head[1], date: (head[2] || '').trim(), notes: [] };
+      out.push(current);
       continue;
     }
     const bullet = /^[-*•]\s+(.+)$/.exec(line);
-    if (cur && bullet) cur.notes.push(bullet[1]);
-    else if (cur && line && !line.startsWith('#')) cur.notes.push(line);
+    if (current && bullet) current.notes.push(bullet[1]);
+    else if (current && line && !line.startsWith('#')) current.notes.push(line);
   }
   return out;
 }
@@ -117,8 +132,8 @@ export function changelog(files, manifest) {
   let list = Array.isArray(manifest?.changelog) && manifest.changelog.length ? manifest.changelog : null;
   if (!list)
     try {
-      const j = readJSON(files, 'changes.json');
-      list = Array.isArray(j) ? j : Array.isArray(j?.versions) ? j.versions : null;
+      const parsed = readJSON(files, 'changes.json');
+      list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.versions) ? parsed.versions : null;
     } catch {
       list = null;
     }
@@ -131,30 +146,29 @@ export function changelog(files, manifest) {
     .filter(Boolean)
     .sort((a, b) => compareVersions(b.version, a.version));
 }
-// The notes of the versions after `from` up to `to`.
-// Entries newer than `from` (all of them if from is empty) and not newer than `to`.
+// The notes of the versions after `from` (all of them if from is empty) up to `to`.
 export const notesBetween = (log, from, to) =>
-  log.filter(e => (!from || compareVersions(e.version, from) > 0) && compareVersions(e.version, to) <= 0);
+  log.filter(entry => (!from || compareVersions(entry.version, from) > 0) && compareVersions(entry.version, to) <= 0);
 
 // HTML for the notes; `extra` is plain text shown when there is no structured changelog.
 export function notesMarkup(entries, extra = '') {
   const rows = entries
     .map(
-      e =>
-        `<section class="mod-news-version"><h3>v${esc(e.version)}${e.date ? ` <small>${esc(e.date)}</small>` : ''}</h3>${e.notes.length ? `<ul>${e.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="muted">No notes for this version.</p>'}</section>`
+      entry =>
+        `<section class="mod-news-version"><h3>v${esc(entry.version)}${entry.date ? ` <small>${esc(entry.date)}</small>` : ''}</h3>${entry.notes.length ? `<ul>${entry.notes.map(note => `<li>${esc(note)}</li>`).join('')}</ul>` : '<p class="muted">No notes for this version.</p>'}</section>`
     )
     .join('');
   return `<div class="mod-news" data-no-i18n>${rows || (extra ? '' : '<p class="muted">This update has no patch notes.</p>')}${extra ? `<p class="mod-news-extra">${esc(extra)}</p>` : ''}</div>`;
 }
-// Simple styles for the window (pastel blue headings; the game's patch notes window is the model, much simpler).
-// Injects the window's CSS once.
+// Injects the window's CSS once: simple styles with pastel blue headings (the game's patch notes window is the model,
+// much simpler).
 function styles() {
   if (!globalThis.document || document.querySelector('style[data-mod-news]')) return;
-  const s = document.createElement('style');
-  s.dataset.modNews = '';
-  s.textContent =
+  const style = document.createElement('style');
+  style.dataset.modNews = '';
+  style.textContent =
     '.mod-news{max-height:60vh;overflow:auto;text-align:left}.mod-news h3{color:#bcdff6;margin:.6em 0 .3em;font-size:1.05em}.mod-news h3 small{opacity:.7;font-weight:400;margin-left:.5em}.mod-news ul{margin:0 0 .4em 1.2em;padding:0}.mod-news li{margin:.15em 0}.mod-news-extra{white-space:pre-line}.mod-update-note{color:#bcdff6}';
-  document.head.append(s);
+  document.head.append(style);
 }
 
 // ---- "What's new" after an update ---------------------------------------------------------------------------------------
@@ -165,25 +179,25 @@ export async function showModNews({ dialog }, { wait = true } = {}) {
   const news = store.get(NEWS_KEY),
     ids = Object.keys(news);
   if (!ids.length) return false;
-  const mods = new Map((await listMods().catch(() => [])).map(m => [m.id, m]));
+  const mods = new Map((await listMods().catch(() => [])).map(mod => [mod.id, mod]));
   const sections = [];
   for (const id of ids) {
     const mod = mods.get(id),
-      n = news[id];
-    if (!mod || mod.manifest.version !== n.to || compareVersions(n.to, n.from) <= 0) {
+      update = news[id];
+    if (!mod || mod.manifest.version !== update.to || compareVersions(update.to, update.from) <= 0) {
       delete news[id];
       continue;
     }
-    const entries = notesBetween(changelog(mod.files, mod.manifest), n.from, n.to);
-    sections.push({ mod, entries, extra: !entries.length ? String(n.notes || '') : '' });
+    const entries = notesBetween(changelog(mod.files, mod.manifest), update.from, update.to);
+    sections.push({ mod, entries, extra: !entries.length ? String(update.notes || '') : '' });
   }
   if (!sections.length) {
     store.set(NEWS_KEY, news);
     return false;
   }
   // Never on top of another window (the game's own patch notes open at start too): wait for it to close.
-  for (let tries = 0; wait && tries < 20 && globalThis.document?.querySelector('dialog[open]'); tries++)
-    await new Promise(r => setTimeout(r, 1500));
+  for (let tries = 0; wait && tries < NEWS_WAIT_TRIES && globalThis.document?.querySelector('dialog[open]'); tries++)
+    await new Promise(resolve => setTimeout(resolve, NEWS_WAIT_MS));
   if (globalThis.document?.querySelector('dialog[open]')) return false;
   styles();
   const title =
@@ -192,37 +206,37 @@ export async function showModNews({ dialog }, { wait = true } = {}) {
       : "What's new in your mods";
   const body = sections
     .map(
-      s =>
-        `${sections.length > 1 ? `<h2 class="mod-news-mod">${esc(s.mod.manifest.name)} v${esc(s.mod.manifest.version)}</h2>` : ''}${notesMarkup(s.entries, s.extra)}`
+      section =>
+        `${sections.length > 1 ? `<h2 class="mod-news-mod">${esc(section.mod.manifest.name)} v${esc(section.mod.manifest.version)}</h2>` : ''}${notesMarkup(section.entries, section.extra)}`
     )
     .join('');
   dialog(title, body);
-  for (const s of sections) delete news[s.mod.id];
+  for (const section of sections) delete news[section.mod.id];
   store.set(NEWS_KEY, news);
   return true;
 }
 
 // ---- Checking for updates ---------------------------------------------------------------------------------------------
 // The normalized address when it is https, otherwise null.
-const httpsURL = u => {
+const httpsURL = address => {
   try {
-    const x = new URL(String(u));
-    return x.protocol === 'https:' ? x.href : null;
+    const parsed = new URL(String(address));
+    return parsed.protocol === 'https:' ? parsed.href : null;
   } catch {
     return null;
   }
 };
 // No cookies, no referrer, no cache; aborts after `ms`.
 async function fetchWithTimeout(url, ms = TIMEOUT) {
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null,
-    timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null,
+    timer = controller ? setTimeout(() => controller.abort(), ms) : null;
   try {
     return await fetcher(url, {
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'follow',
       referrerPolicy: 'no-referrer',
-      ...(ctrl ? { signal: ctrl.signal } : {})
+      ...(controller ? { signal: controller.signal } : {})
     });
   } finally {
     if (timer) clearTimeout(timer);
@@ -236,21 +250,21 @@ export const PROXY = 'https://gh-proxy.org/',
 export function updateSource(address) {
   const url = httpsURL(address);
   if (!url) return { error: 'the update address must start with https://' };
-  const x = new URL(url),
-    path = x.pathname.replace(/\/+$/, '').replace(/\.git$/, '');
-  if (x.hostname === 'github.com') {
-    const m = /^\/([\w.-]+)\/([\w.-]+)(?:\/releases(?:\/latest)?)?$/.exec(path);
-    if (m) return { kind: 'release', api: `https://api.github.com/repos/${m[1]}/${m[2]}/releases/latest` };
+  const parsed = new URL(url),
+    path = parsed.pathname.replace(/\/+$/, '').replace(/\.git$/, '');
+  if (parsed.hostname === 'github.com') {
+    const repo = /^\/([\w.-]+)\/([\w.-]+)(?:\/releases(?:\/latest)?)?$/.exec(path);
+    if (repo) return { kind: 'release', api: `https://api.github.com/repos/${repo[1]}/${repo[2]}/releases/latest` };
   }
-  if (x.hostname === 'api.github.com') {
-    const m = /^\/repos\/([\w.-]+)\/([\w.-]+)\/releases\/latest$/.exec(path);
-    if (m) return { kind: 'release', api: `https://api.github.com/repos/${m[1]}/${m[2]}/releases/latest` };
+  if (parsed.hostname === 'api.github.com') {
+    const repo = /^\/repos\/([\w.-]+)\/([\w.-]+)\/releases\/latest$/.exec(path);
+    if (repo) return { kind: 'release', api: `https://api.github.com/repos/${repo[1]}/${repo[2]}/releases/latest` };
     return {
       error: 'on api.github.com, use the address of the latest release (…/repos/<owner>/<repo>/releases/latest)'
     };
   }
-  if (GITHUB_HOSTS.test(x.hostname)) return { kind: 'file', url: PROXY + url };
-  if (x.hostname === 'gh-proxy.org') {
+  if (GITHUB_HOSTS.test(parsed.hostname)) return { kind: 'file', url: PROXY + url };
+  if (parsed.hostname === 'gh-proxy.org') {
     const inner = httpsURL(url.slice(PROXY.length));
     if (inner && GITHUB_HOSTS.test(new URL(inner).hostname)) return { kind: 'file', url };
   }
@@ -272,9 +286,11 @@ export function readRelease(value) {
   const version = String(value.tag_name || '')
     .trim()
     .replace(/^v(?=\d)/i, '')
-    .slice(0, 20);
+    .slice(0, MAX_VERSION_CHARS);
   if (!version) throw Error('the latest GitHub release has no tag (its tag is the version, e.g. v1.2.0)');
-  const asset = (Array.isArray(value.assets) ? value.assets : []).find(a => /\.zip$/i.test(String(a?.name || '')));
+  const asset = (Array.isArray(value.assets) ? value.assets : []).find(file =>
+    /\.zip$/i.test(String(file?.name || ''))
+  );
   if (!asset) throw Error(`the GitHub release ${value.tag_name} has no .zip attached`);
   const url = downloadURL(asset.browser_download_url);
   if (!url) throw Error('the release ZIP is not on GitHub');
@@ -282,7 +298,7 @@ export function readRelease(value) {
   return {
     version,
     url,
-    notes: String(value.body || '').slice(0, 2000),
+    notes: String(value.body || '').slice(0, MAX_NOTES_TEXT),
     sha256: digest ? digest[1].toLowerCase() : ''
   };
 }
@@ -291,13 +307,16 @@ export function readUpdateFile(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('the update file is not a JSON object');
   const version = String(value.version || '')
       .trim()
-      .slice(0, 20),
+      .slice(0, MAX_VERSION_CHARS),
     url = downloadURL(value.url);
   if (!version) throw Error('the update file has no "version"');
   if (!url) throw Error('the update file needs a "url" of a ZIP on GitHub (https://github.com/...)');
   const sha256 = value.sha256 == null ? '' : String(value.sha256).trim().toLowerCase();
   if (sha256 && !/^[0-9a-f]{64}$/.test(sha256)) throw Error('"sha256" in the update file is not 64 hex digits');
-  const notes = (Array.isArray(value.notes) ? value.notes.join('\n') : String(value.notes || '')).slice(0, 2000);
+  const notes = (Array.isArray(value.notes) ? value.notes.join('\n') : String(value.notes || '')).slice(
+    0,
+    MAX_NOTES_TEXT
+  );
   return { version, url, notes, sha256 };
 }
 // Checks every installed mod with an https "updateUrl" (each at most once a day unless force). Offers are kept in
@@ -325,7 +344,7 @@ export async function checkModUpdates({ force = false, now = Date.now() } = {}) 
     try {
       const info =
         source.kind === 'release'
-          ? readRelease(await getJSON([source.api, PROXY + source.api], 512 * 1024))
+          ? readRelease(await getJSON([source.api, PROXY + source.api], MAX_RELEASE_JSON))
           : readUpdateFile(await getJSON([source.url], MAX_INDEX));
       if (compareVersions(info.version, mod.manifest.version) > 0)
         offers[mod.id] = { ...info, notesFor: info.version, found: now };
@@ -378,7 +397,7 @@ export const updateOffer = id => store.get(OFFERS_KEY)[id] || null;
 export async function downloadModZip(address, sha256 = '') {
   const url = downloadURL(address);
   if (!url) throw Error('the mod is not on GitHub');
-  const response = await fetchWithTimeout(url, 60000);
+  const response = await fetchWithTimeout(url, DOWNLOAD_TIMEOUT_MS);
   if (!response.ok) throw Error(`the download answered ${response.status}`);
   // A Blob, not bytes: a large mod (up to 2 GB, mod-zip.js) stays on disk while it is checked and read.
   const zip = typeof response.blob === 'function' ? await response.blob() : new Blob([await response.arrayBuffer()]);
@@ -402,13 +421,13 @@ export async function downloadUpdate(id) {
 // Code files that differ (added, changed or removed) between two versions of a mod.
 export function codeChanged(oldFiles, newFiles) {
   // Only the code files of a mod's file map.
-  const code = files => new Map([...files].filter(([p]) => CODE_FILE.test(p)));
-  const a = code(oldFiles),
-    b = code(newFiles);
-  if (a.size !== b.size) return true;
-  for (const [p, bytes] of b) {
-    const o = a.get(p);
-    if (!o || o.length !== bytes.length || o.some((x, i) => x !== bytes[i])) return true;
+  const code = files => new Map([...files].filter(([path]) => CODE_FILE.test(path)));
+  const oldCode = code(oldFiles),
+    newCode = code(newFiles);
+  if (oldCode.size !== newCode.size) return true;
+  for (const [path, bytes] of newCode) {
+    const oldBytes = oldCode.get(path);
+    if (!oldBytes || oldBytes.length !== bytes.length || oldBytes.some((byte, i) => byte !== bytes[i])) return true;
   }
   return false;
 }
@@ -439,12 +458,12 @@ export const setAutoUpdate = (id, on) => updateMod(id, { autoUpdate: !!on });
 
 // The Mod Manager's row: a waiting update ("Update to v1.2.0") and the "Update automatically" switch, for mods with an
 // update address. button(label, action, id, class) is the Manager's own.
-export function updateRowMarkup(m, button) {
-  if (!m.manifest.updateUrl) return '';
+export function updateRowMarkup(mod, button) {
+  if (!mod.manifest.updateUrl) return '';
   styles();
-  const offer = updateOffer(m.id),
-    newer = offer && compareVersions(offer.version, m.manifest.version) > 0;
-  return `<p class="mod-update">${newer ? `<span class="mod-update-note">v${esc(offer.version)} is available.</span> ${button(`Update to v${offer.version}`, 'update', m.id, 'primary')} ` : ''}${button(`Update automatically: ${m.autoUpdate ? 'On' : 'Off'}`, 'auto-update', m.id)}</p>`;
+  const offer = updateOffer(mod.id),
+    newer = offer && compareVersions(offer.version, mod.manifest.version) > 0;
+  return `<p class="mod-update">${newer ? `<span class="mod-update-note">v${esc(offer.version)} is available.</span> ${button(`Update to v${offer.version}`, 'update', mod.id, 'primary')} ` : ''}${button(`Update automatically: ${mod.autoUpdate ? 'On' : 'Off'}`, 'auto-update', mod.id)}</p>`;
 }
 // The install window of a newer version: the notes since the installed one (the mod's changelog, or the update file's).
 export function updateNotesMarkup(files, manifest, oldVersion) {
@@ -460,12 +479,12 @@ export function updateNotesMarkup(files, manifest, oldVersion) {
 // off the start's busy moment) the daily check. Never during a Mod Maker test, never before mods are released.
 // started: startModUpdates runs once per page load.
 let started = false;
-// Called once the game is up: shows mod news after 1.5 s, then checks for mod updates after `delay` ms
+// Called once the game is up: shows mod news after NEWS_DELAY_MS, then checks for mod updates after `delay` ms
 // and toasts what was installed or is waiting.
 export async function startModUpdates({ dialog, toast }, { delay = 8000 } = {}) {
   if (started || !modsReleased() || modsInfo().test) return;
   started = true;
-  setTimeout(() => void showModNews({ dialog }).catch(error => console.warn('Mod news', error)), 1500);
+  setTimeout(() => void showModNews({ dialog }).catch(error => console.warn('Mod news', error)), NEWS_DELAY_MS);
   setTimeout(async () => {
     try {
       const result = await checkModUpdates();

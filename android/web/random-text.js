@@ -32,11 +32,13 @@ export const RACES = [
 export const ATTRIBUTES = ['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'];
 const RACE_RX = new RegExp(`\\b(${RACES.join('|')})\\b`, 'g'),
   ATTR_RX = new RegExp(`\\b(${ATTRIBUTES.join('|')})\\b`, 'g');
+// Stands in for a quoted name while a line is cut (a character no card text holds).
 const NAME = '';
 // A clause ends at ":", ";" or "." followed by a space (or the line's end), or at ", then " / ", and if you do, ".
 // A timing's lead-in is a list ("Once per turn, when …, if …:"): each item is a clause of its own, cut before the word
 // that opens the next one, so the items mix freely in every language.
 const CUT = /(?:[:;](?=\s|$)|(?<!\b(?:max|min))\.(?=\s|$)|, then(?= )|, and if you do,(?= ))\s*/g; // "(max. 3)" is no sentence end
+const FULLWIDTH_ZERO = 0xff10; // "０", the first full-width digit
 const LEAD_CUT = /, (?=(?:when|if|during|while|after|at the|before|once|each time)\b)/;
 
 // The clauses of one line: [{key, values:{n,q,r,a}, text, end}] (end: the clause closes a sentence).
@@ -44,13 +46,13 @@ export function clauses(line) {
   const names = [];
   const masked = String(line)
     .replace(/[’‘]/g, "'")
-    .replace(/"([^"\n]+)"/g, (m, name) => {
+    .replace(/"([^"\n]+)"/g, (_, name) => {
       names.push(name);
       return NAME;
     });
   const out = [];
   let start = 0,
-    m;
+    cut;
   CUT.lastIndex = 0;
   // Adds one clause: numbers, quoted names, Types and Attributes become {n1}, "{q1}", {r1}, {a1} in its key, and
   // their text goes to `values` in order. end: the clause closes a sentence.
@@ -58,28 +60,28 @@ export function clauses(line) {
     const text = raw.trim();
     if (!text) return;
     const values = { n: [], q: [], r: [], a: [] };
-    let key = text.replace(/\d+/g, d => {
-      values.n.push(d);
+    let key = text.replace(/\d+/g, digits => {
+      values.n.push(digits);
       return `{n${values.n.length}}`;
     });
     key = key.replace(//g, () => {
       values.q.push(names.shift() ?? '');
       return `"{q${values.q.length}}"`;
     });
-    key = key.replace(RACE_RX, r => {
-      values.r.push(r);
+    key = key.replace(RACE_RX, race => {
+      values.r.push(race);
       return `{r${values.r.length}}`;
     });
-    key = key.replace(ATTR_RX, a => {
-      values.a.push(a);
+    key = key.replace(ATTR_RX, attribute => {
+      values.a.push(attribute);
       return `{a${values.a.length}}`;
     });
     out.push({ key: key.replace(/\s+/g, ' '), values, end: sep === '.' || sep === '' });
   };
-  while ((m = CUT.exec(masked))) {
-    const raw = masked.slice(start, m.index + m[0].length),
-      sep = m[0].trim();
-    start = m.index + m[0].length;
+  while ((cut = CUT.exec(masked))) {
+    const raw = masked.slice(start, cut.index + cut[0].length),
+      sep = cut[0].trim();
+    start = cut.index + cut[0].length;
     if (sep !== ':') {
       push(raw, sep);
       continue;
@@ -89,10 +91,10 @@ export function clauses(line) {
   }
   push(masked.slice(start), '');
   // The original text of each clause (names back in), for a sentence that stays English.
-  for (const c of out) {
-    let i = 0;
-    c.text = c.key.replace(/"\{q\d+\}"|\{([nra])(\d+)\}/g, (x, k, n) =>
-      k ? c.values[k][n - 1] : `"${c.values.q[i++]}"`
+  for (const clause of out) {
+    let nameIndex = 0;
+    clause.text = clause.key.replace(/"\{q\d+\}"|\{([nra])(\d+)\}/g, (_, kind, number) =>
+      kind ? clause.values[kind][number - 1] : `"${clause.values.q[nameIndex++]}"`
     );
   }
   return out;
@@ -111,59 +113,63 @@ export function translateLine(line, table, name = () => undefined, miss = () => 
   // Ends a sentence: translated when every clause of it was, else its English text.
   const flush = () => {
     if (!sentence.length) return;
-    parts.push(ok ? sentence.map(s => s.local).join(join) : sentence.map(s => s.text).join(' '));
+    parts.push(ok ? sentence.map(part => part.local).join(join) : sentence.map(part => part.text).join(' '));
     any ||= ok;
     sentence = [];
     ok = true;
   };
-  for (const c of clauses(line)) {
-    let local = units[c.key];
+  for (const clause of clauses(line)) {
+    let local = units[clause.key];
     // A lead-in ending "," ("if you control 3 face-up "X", during your next Draw Phase: …") reads like the same clause ending
     // ":", which the table has more often: its translation with the closing ":" made a "," (Discord 2026-12-05, Teq: a
     // German randomized Batteryman Micro-Cell stayed English).
-    if (local === undefined && c.key.endsWith(',')) {
-      const colon = units[c.key.slice(0, -1) + ':'];
+    if (local === undefined && clause.key.endsWith(',')) {
+      const colon = units[clause.key.slice(0, -1) + ':'];
       if (colon !== undefined) local = colon.replace(/:$/, ',').replace(/：$/, '，');
     }
     if (local === undefined) {
       ok = false;
-      miss(c.key);
+      miss(clause.key);
     }
-    sentence.push({ text: c.text, local: local === undefined ? '' : fill(local, c.values, table, name) });
-    if (c.end) flush();
+    sentence.push({ text: clause.text, local: local === undefined ? '' : fill(local, clause.values, table, name) });
+    if (clause.end) flush();
   }
   flush();
   if (!any) return undefined;
   // English left between translated sentences keeps a space; Japanese and Chinese join without one.
   return parts.reduce(
-    (s, p) => (!s ? p : s + (join || /[A-Za-z0-9"]$/.test(s) || /^[A-Za-z"]/.test(p) ? ' ' : '') + p),
+    (joined, part) =>
+      !joined ? part : joined + (join || /[A-Za-z0-9"]$/.test(joined) || /^[A-Za-z"]/.test(part) ? ' ' : '') + part,
     ''
   );
 }
 // Puts a clause's values back into its translation: numbers (full-width in Japanese), names, Types, Attributes.
 function fill(local, values, table, name) {
-  return local.replace(/\{([nqra])(\d+)\}/g, (x, k, i) => {
-    const v = values[k][i - 1];
-    if (v === undefined) return '';
-    if (k === 'n') return table.digits === 'fullwidth' ? v.replace(/\d/g, d => String.fromCharCode(0xff10 + +d)) : v; // Japanese prints "１０００"
-    if (k === 'q') return name(v) ?? v;
-    return (k === 'r' ? table.types : table.attributes)?.[v] ?? v;
+  return local.replace(/\{([nqra])(\d+)\}/g, (_, kind, number) => {
+    const value = values[kind][number - 1];
+    if (value === undefined) return '';
+    if (kind === 'n')
+      return table.digits === 'fullwidth'
+        ? value.replace(/\d/g, digit => String.fromCharCode(FULLWIDTH_ZERO + +digit))
+        : value; // Japanese prints "１０００"
+    if (kind === 'q') return name(value) ?? value;
+    return (kind === 'r' ? table.types : table.attributes)?.[value] ?? value;
   });
 }
 // A whole text (several lines). Undefined when not one sentence could be translated.
 export function translateText(text, table, name, miss) {
   const lines = String(text ?? '').split('\n');
   let any = false;
-  const out = lines.map(l => {
-    if (!/[A-Za-z]/.test(l)) return l;
-    const v = translateLine(l, table, name, miss);
-    if (v !== undefined) {
+  const out = lines.map(lineText => {
+    if (!/[A-Za-z]/.test(lineText)) return lineText;
+    const translated = translateLine(lineText, table, name, miss);
+    if (translated !== undefined) {
       any = true;
-      return v;
+      return translated;
     }
-    return l;
+    return lineText;
   });
   return any ? out.join('\n') : undefined;
 }
 // The placeholders a key carries, sorted ("{n1} {q1}"), to check a translation keeps every one of them.
-export const placeholders = s => (String(s).match(/\{[nqra]\d+\}/g) || []).sort().join(' ');
+export const placeholders = text => (String(text).match(/\{[nqra]\d+\}/g) || []).sort().join(' ');
