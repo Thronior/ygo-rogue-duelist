@@ -3,7 +3,7 @@
 // (record.cpuSlow) that rides along with the replays and flags the player sends. Nothing uploads on its own.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { functionSource, hasCode, looseCode } from './source-text.mjs';
+import { functionSource, hasCode, hasCodeAnyName, looseCode } from './source-text.mjs';
 const S = await import('./web/cpu-slow-report.js');
 
 // Fast decisions leave the replay untouched.
@@ -104,7 +104,7 @@ const timed =
 assert.equal(timed.length, 1, 'scheduleAI times engine.auto() once');
 assert.equal((mobile.match(/performance\.now\(\)/g) || []).filter(Boolean).length >= 2, true);
 const body = functionSource(mobile, 'cpuDecisionSlow');
-assert.ok(hasCode(body, 'noteSlowDecision(record, ms, {'), 'every slow decision is noted on the replay');
+assert.ok(hasCodeAnyName(body, 'noteSlowDecision(record, NAME, {'), 'every slow decision is noted on the replay');
 assert.ok(
   !/uploadBehaviour|captureBehaviour|sendUnsentFlags|uploadReplays|fetch\(|setTimeout|claimSlowFlag|slowFlagText/.test(
     body

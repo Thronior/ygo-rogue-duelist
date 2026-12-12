@@ -25,7 +25,7 @@ assert.match(
 );
 
 // 2. Drag attack onto a monster (Nori): no "Cancel attack" X while the drag still owes its target.
-assert.ok(hasCode(mobile, "attackTargetSelection(m)&&m.can_cancel&&!attackDrag.owesTarget?duelCancel('Cancel attack'"));
+assert.ok(hasCodeAnyName(mobile, "attackTargetSelection(NAME)&&NAME.can_cancel&&!attackDrag.owesTarget?duelCancel('Cancel attack'"));
 assert.ok(hasCode(read('android/web/attack-drag.js'), 'get owesTarget(){return !!intent&&!intent.direct'));
 
 // 3. Tag: Exit room forgets the room, so Tag never drops the player back into a dead room (DeathzTheAwesome).

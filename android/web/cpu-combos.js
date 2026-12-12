@@ -14,6 +14,8 @@
 //  - onlyLethal: offered only when it wins the duel; justified/sameAsSummon: offered even when a plain summon hits as hard.
 // Card names are matched as text on purpose: the lines are written for particular decks, see the comments on each.
 import { ritualLevelsReady } from './cpu-card-plans.js';
+// EDOPro card type bit TYPE_TOKEN (constant.lua).
+const TYPE_TOKEN = 0x4000;
 // Every card treated as "Harpie Lady" (Harpie Lady 2 and 3 were missing, 2026-11-29).
 const HARPIES = new Set(['Harpie Lady', 'Harpie Lady 1', 'Harpie Lady 2', 'Harpie Lady 3', 'Cyber Harpie Lady']);
 // Cards that gain Life Points; Fire Princess burns 500 for each one it can see.
@@ -99,31 +101,32 @@ export function comboPlanner(x) {
   const bestOf = a => [...a].sort((b, c) => power(c) - power(b));
   const deck = () => q(p, L.DECK),
     extra = () => q(p, L.EXTRA);
-  // Step builders: each returns {kind, index, code} when the prompt offers that action for card n, else null.
-  const summonStep = n => {
-    const index = fromPrompt('summons', n);
+  // Step builders: each returns {kind, index, code} when the prompt offers that action for the card named
+  // cardName, else null.
+  const summonStep = cardName => {
+    const index = fromPrompt('summons', cardName);
     return index < 0 ? null : { kind: 'summon', index, code: name(list('summons')[index]) };
   };
-  const useStep = n => {
-    const index = fromPrompt('activates', n);
-    return index < 0 || lethalCost(list('activates')[index]) ? null : { kind: 'activate', index, code: n };
+  const useStep = cardName => {
+    const index = fromPrompt('activates', cardName);
+    return index < 0 || lethalCost(list('activates')[index]) ? null : { kind: 'activate', index, code: cardName };
   };
-  const specialStep = n => {
-    const index = fromPrompt('special_summons', n);
-    return index < 0 ? null : { kind: 'special', index, code: n };
+  const specialStep = cardName => {
+    const index = fromPrompt('special_summons', cardName);
+    return index < 0 ? null : { kind: 'special', index, code: cardName };
   };
-  const flipStep = c => {
-    const index = flip(c);
-    return index < 0 ? null : { kind: 'flip', index, code: name(c) };
+  const flipStep = card => {
+    const index = flip(card);
+    return index < 0 ? null : { kind: 'flip', index, code: name(card) };
   };
   // The step that gets `n` face-up on the field, or null. A set copy is flipped; otherwise it needs the Normal Summon.
-  const reveal = n => {
-    const down = set(n);
-    return down ? flipStep(down) : summonStep(n);
+  const reveal = cardName => {
+    const down = set(cardName);
+    return down ? flipStep(down) : summonStep(cardName);
   };
-  const setStep = n => {
-    const index = fromPrompt('monster_sets', n);
-    return index < 0 ? null : { kind: 'set', index, code: n };
+  const setStep = cardName => {
+    const index = fromPrompt('monster_sets', cardName);
+    return index < 0 ? null : { kind: 'set', index, code: cardName };
   };
   // True when this turn's Normal Summon (or Set) is still available.
   const normalLeft = () =>
@@ -132,9 +135,9 @@ export function comboPlanner(x) {
   const normalSummonable = c =>
     monster(c) && !(data(c).type & 0xc0) && !/cannot be Normal Summoned/i.test(e.cards.get(c.code)?.desc || '');
   // Tributes a Normal Summon needs: Level 5-6 one, 7+ two, the three Egyptian Gods three.
-  const tributes = c => {
-    const level = lvl(c);
-    return /^(?:Slifer the Sky Dragon|Obelisk the Tormentor|The Winged Dragon of Ra)$/.test(name(c))
+  const tributes = card => {
+    const level = lvl(card);
+    return /^(?:Slifer the Sky Dragon|Obelisk the Tormentor|The Winged Dragon of Ra)$/.test(name(card))
       ? 3
       : level > 6
         ? 2
@@ -204,8 +207,8 @@ export function comboPlanner(x) {
   // Gradius is still Set when no line works, or when a tribute-free summon in hand hits as hard as the whole line.
   function gradiusLine() {
     const options = hand.filter(c => name(c) === "Gradius' Option" && specialOk(c));
-    const g = up('Gradius');
-    if (g) {
+    const gradius = up('Gradius');
+    if (gradius) {
       if (!options.length) return [];
       const start = specialStep("Gradius' Option");
       return start && free > 0
@@ -216,7 +219,7 @@ export function comboPlanner(x) {
               payoff: options.slice(0, free),
               normal: false,
               lost: [],
-              strikers: options.slice(0, free).map(() => Math.max(0, atk(g)))
+              strikers: options.slice(0, free).map(() => Math.max(0, atk(gradius)))
             }
           ]
         : [];
@@ -224,7 +227,7 @@ export function comboPlanner(x) {
     const down = set('Gradius'),
       body = down || hand.find(c => name(c) === 'Gradius');
     if (!body || (!down && free < 1)) return [];
-    const n = Math.min(down ? free : free - 1, options.length),
+    const optionCount = Math.min(down ? free : free - 1, options.length),
       setTrap = t => back.some(b => !face(b) && b.sequence < 5 && name(b) === t);
     const strength =
       power(body) +
@@ -235,14 +238,14 @@ export function comboPlanner(x) {
       ? Math.max(
           0,
           ...own.filter(x => face(x) && !same(x, body)).map(x => Math.max(0, atk(x))),
-          ...(n ? [strength] : [])
+          ...(optionCount ? [strength] : [])
         )
       : 0;
     const shown = enemy.filter(face),
       top = Math.max(0, ...shown.map(x => (x.position & 1 ? atk(x) : (x.defense ?? 0))));
     const wins = shown.length > 0 && strength > top,
       holds = !shown.some(x => x.position & 1 && atk(x) > strength + lend);
-    const strikers = Array(1 + n).fill(strength),
+    const strikers = Array(1 + optionCount).fill(strength),
       doubled =
         ((spellsOk && has(hand, 'Limiter Removal')) || setTrap('Limiter Removal')) &&
         planDamage(strikers.map(v => v * 2)) >= e.lp[1 - p];
@@ -258,9 +261,9 @@ export function comboPlanner(x) {
     if (!start) return [];
     return [
       {
-        id: n ? 'gradius-option' : 'gradius',
+        id: optionCount ? 'gradius-option' : 'gradius',
         start,
-        payoff: options.slice(0, n),
+        payoff: options.slice(0, optionCount),
         kept: down ? [] : [body],
         normal: start.kind === 'summon',
         lost: [],
@@ -296,24 +299,24 @@ export function comboPlanner(x) {
         pool.filter(t => monster(t) && / LV\d+$/.test(name(t)) && lvl(t) > lvl(c) && text.includes(`"${name(t)}"`))
       )[0];
     };
-    for (const c of [...own.filter(y => / LV\d+$/.test(name(y))), ...hand.filter(y => / LV\d+$/.test(name(y)))]) {
-      let top = c,
+    for (const monster of [...own.filter(y => / LV\d+$/.test(name(y))), ...hand.filter(y => / LV\d+$/.test(name(y)))]) {
+      let top = monster,
         steps = 0;
       for (; steps < copies; steps++) {
-        const t = next(top);
-        if (!t) break;
-        top = t;
+        const nextLevel = next(top);
+        if (!nextLevel) break;
+        top = nextLevel;
       }
-      if (!steps || power(top) <= power(c) + 300) continue;
-      const onField = c.location === L.MZONE,
-        start = onField ? (face(c) ? useStep('Level Up!') : flipStep(c)) : summonStep(name(c));
+      if (!steps || power(top) <= power(monster) + 300) continue;
+      const onField = monster.location === L.MZONE,
+        start = onField ? (face(monster) ? useStep('Level Up!') : flipStep(monster)) : summonStep(name(monster));
       if (start)
         lines.push({
           id: 'level-up',
           start,
           payoff: [top],
           normal: start.kind === 'summon',
-          lost: onField ? [c] : cheapest().slice(0, tributes(c))
+          lost: onField ? [monster] : cheapest().slice(0, tributes(monster))
         });
     }
     return lines;
@@ -332,15 +335,15 @@ export function comboPlanner(x) {
       const start = useStep('Elegant Egotist');
       return start ? [{ id: 'egotist', start, payoff: [target], normal: false, lost: [] }] : [];
     }
-    for (const n of HARPIES) {
-      const start = reveal(n);
+    for (const harpieName of HARPIES) {
+      const start = reveal(harpieName);
       if (start)
         return [
           {
             id: 'egotist',
             start,
             payoff: [target],
-            kept: hand.filter(c => name(c) === n).slice(0, 1),
+            kept: hand.filter(c => name(c) === harpieName).slice(0, 1),
             normal: start.kind === 'summon',
             lost: []
           }
@@ -394,18 +397,18 @@ export function comboPlanner(x) {
   // Contact fusions: one missing piece may come from the hand with this turn's Normal Summon.
   function contactLine() {
     const lines = [];
-    for (const f of extra()) {
-      const names = contactMaterials(f);
+    for (const fusion of extra()) {
+      const names = contactMaterials(fusion);
       if (!names.length) continue;
       const onField = names.map(n => own.find(c => face(c) && name(c) === n)),
         missing = names.filter((n, i) => !onField[i]);
-      if (missing.length > 1 || !contactUseful(f, missing)) continue;
-      const start = missing.length ? summonStep(missing[0]) : specialStep(name(f));
+      if (missing.length > 1 || !contactUseful(fusion, missing)) continue;
+      const start = missing.length ? summonStep(missing[0]) : specialStep(name(fusion));
       if (start)
         lines.push({
           id: 'contact',
           start,
-          payoff: [f],
+          payoff: [fusion],
           normal: start.kind === 'summon',
           lost: onField.filter(Boolean)
         });
@@ -487,25 +490,25 @@ export function comboPlanner(x) {
         .filter(monster)
         .map(atk)
     );
-    for (const c of hand) {
-      const need = tributes(c);
-      if (!need || !normalSummonable(c)) continue;
+    for (const card of hand) {
+      const need = tributes(card);
+      if (!need || !normalSummonable(card)) continue;
       if (need <= own.length) {
         // The bodies are out: Tribute them now, unless better ones would be paid.
         const paid = cheapest().slice(0, need),
-          start = summonStep(name(c));
+          start = summonStep(name(card));
         if (start && paid.every(y => name(y) === 'Gilasaurus' || (race(y) === 'Beast' && lvl(y) <= 3)))
-          lines.push({ id: 'fodder', start, payoff: [c], normal: true, tribute: true, lost: paid });
+          lines.push({ id: 'fodder', start, payoff: [card], normal: true, tribute: true, lost: paid });
         continue;
       }
-      if (need > own.length + gilaBody + catBodies || (gilaBody && !catBodies && revive >= power(c) - 500)) continue;
+      if (need > own.length + gilaBody + catBodies || (gilaBody && !catBodies && revive >= power(card) - 500)) continue;
       const paid = cheapest()
         .filter(y => !same(y, cat))
         .slice(0, Math.max(0, need - gilaBody - catBodies * 2));
       lines.push({
         id: 'fodder',
         start: catBodies ? catStep : gilasaurus,
-        payoff: [c],
+        payoff: [card],
         normal: true,
         tribute: true,
         lost: paid
@@ -521,13 +524,13 @@ export function comboPlanner(x) {
       strongest = Math.max(0, ...own.filter(c => face(c) && c.position & 1).map(atk));
     if (!wall || strongest > wall) return [];
     const lines = [];
-    for (const f of extra()) {
-      const plan = fusionPlan(f);
-      if (plan && plan.score < 0 && power(f) > wall)
+    for (const fusion of extra()) {
+      const plan = fusionPlan(fusion);
+      if (plan && plan.score < 0 && power(fusion) > wall)
         lines.push({
           id: 'fusion',
           start,
-          payoff: [f],
+          payoff: [fusion],
           normal: false,
           lost: plan.used.filter(c => c.location === L.MZONE)
         });
@@ -690,12 +693,12 @@ export function comboPlanner(x) {
       c => !catName(c) && face(c) && c.position & 1 && !c.attack_disabled && !(c.attack_count > 0)
     );
     let best = null;
-    for (let k = 0; k <= Math.min(picks, milus.length); k++) {
-      if (rest.length < picks - k) continue;
-      const board = [...milus.slice(0, k), ...rest.slice(0, picks - k)],
-        values = board.map(c => Math.max(0, bare(c) + lift(c, k - (name(c) === 'Milus Radiant' ? 1 : 0))));
-      const total = values.reduce((a, b) => a + b, 0) + out.reduce((a, c) => a + lift(c, k), 0);
-      if (!best || total > best.total) best = { board, values, total, k };
+    for (let milusCount = 0; milusCount <= Math.min(picks, milus.length); milusCount++) {
+      if (rest.length < picks - milusCount) continue;
+      const board = [...milus.slice(0, milusCount), ...rest.slice(0, picks - milusCount)],
+        values = board.map(c => Math.max(0, bare(c) + lift(c, milusCount - (name(c) === 'Milus Radiant' ? 1 : 0))));
+      const total = values.reduce((a, b) => a + b, 0) + out.reduce((a, c) => a + lift(c, milusCount), 0);
+      if (!best || total > best.total) best = { board, values, total, k: milusCount };
     }
     if (!best) return null;
     const ready = out.filter(c => lift(c, best.k) !== 0);
@@ -747,22 +750,22 @@ export function comboPlanner(x) {
         : null;
     const fromHand = summonStep('Rescue Cat'),
       sent = e.fieldToGraveTurn?.[p] === e.turn;
-    let n = own.length,
+    let fieldCount = own.length,
       acts = 0;
     const used = [];
-    for (const s of [field && 'field', will && sent && 'will', fromHand && 'hand', will && !sent && 'will'].filter(
+    for (const source of [field && 'field', will && sent && 'will', fromHand && 'hand', will && !sent && 'will'].filter(
       Boolean
     )) {
       if (acts >= 2 || pool.length < 2 * (acts + 1)) break;
-      if (s === 'will' && !sent && !acts) continue;
-      if (s !== 'field') {
-        if (n >= 5) break;
-        n++;
+      if (source === 'will' && !sent && !acts) continue;
+      if (source !== 'field') {
+        if (fieldCount >= 5) break;
+        fieldCount++;
       }
-      if (n > 4) break;
+      if (fieldCount > 4) break;
       acts++;
-      n++;
-      used.push(s);
+      fieldCount++;
+      used.push(source);
     }
     const plan = acts && rescueCatBoard(acts, field);
     if (!plan) return [];
@@ -909,15 +912,15 @@ export function comboPlanner(x) {
   // Each Gadget searches the next one, a free card that a Set throws away.
   function gadgetLine() {
     const nextOf = { 'Green Gadget': 'Red Gadget', 'Red Gadget': 'Yellow Gadget', 'Yellow Gadget': 'Green Gadget' };
-    for (const c of hand) {
-      const wanted = nextOf[name(c)],
-        start = wanted && summonStep(name(c));
+    for (const card of hand) {
+      const wanted = nextOf[name(card)],
+        start = wanted && summonStep(name(card));
       if (
         start &&
         deck().some(y => name(y) === wanted) &&
-        !list('summons').some(y => tributes(y) === 0 && power(y) > power(c) + 300)
+        !list('summons').some(y => tributes(y) === 0 && power(y) > power(card) + 300)
       )
-        return [{ id: 'gadget', start, payoff: [], kept: [c], normal: true, lost: [] }];
+        return [{ id: 'gadget', start, payoff: [], kept: [card], normal: true, lost: [] }];
     }
     return [];
   }
@@ -958,16 +961,16 @@ export function comboPlanner(x) {
   function waveMotionLine() {
     if (!spellsOk) return [];
     const lines = [];
-    list('activates').forEach((c, index) => {
-      if (name(c) !== 'Wave-Motion Cannon' || c.location !== L.SZONE || lethalCost(c)) return;
-      const live = back.find(y => same(y, c));
+    list('activates').forEach((card, index) => {
+      if (name(card) !== 'Wave-Motion Cannon' || card.location !== L.SZONE || lethalCost(card)) return;
+      const live = back.find(y => same(y, card));
       if (!live || !face(live) || live.is_disabled) return;
       const raw = 1000 * (e.cardTurnCounts?.get(`${live.controller ?? p}:${live.location}:${live.sequence}`) || 0);
       const burn = x.burnDamage ? x.burnDamage(raw) : raw;
       if (raw > 0 && burn >= e.lp[1 - p])
         lines.push({
           id: 'wave-motion',
-          start: { kind: 'activate', index, code: name(c) },
+          start: { kind: 'activate', index, code: name(card) },
           payoff: [],
           normal: false,
           lost: [],
@@ -1115,31 +1118,40 @@ export function comboPlanner(x) {
     return [...cands].sort((a, b) => targetValue(b) + soulMetaWorth(b) - targetValue(a) - soulMetaWorth(a))[0] || null;
   }
   // What Metamorphosis in hand makes of their face-up monster under Soul Exchange: the best Fusion of its Level, or 0.
-  function soulMetaWorth(t) {
-    if (!spellsOk || !has(hand, 'Metamorphosis') || !face(t) || !(data(t).type & 1) || data(t).type & 0x4000) return 0;
+  function soulMetaWorth(theirMonster) {
+    if (
+      !spellsOk ||
+      !has(hand, 'Metamorphosis') ||
+      !face(theirMonster) ||
+      !(data(theirMonster).type & 1) ||
+      data(theirMonster).type & TYPE_TOKEN
+    )
+      return 0;
     return Math.max(
       0,
       ...extra()
-        .filter(f => lvl(f) === lvl(t) && specialOk(f) && !(name(f) === 'Thousand-Eyes Restrict' && terUp(null)))
+        .filter(
+          f => lvl(f) === lvl(theirMonster) && specialOk(f) && !(name(f) === 'Thousand-Eyes Restrict' && terUp(null))
+        )
         .map(metaWorth)
     );
   }
   function soulMetaPick(takers) {
     let best = null;
-    for (const t of takers) {
-      const worth = soulMetaWorth(t);
+    for (const taker of takers) {
+      const worth = soulMetaWorth(taker);
       if (!worth) continue;
       const fusion = extra()
-        .filter(f => lvl(f) === lvl(t) && specialOk(f))
+        .filter(f => lvl(f) === lvl(taker) && specialOk(f))
         .sort((a, b) => metaWorth(b) - metaWorth(a))[0];
-      const gain = worth + targetValue(t);
+      const gain = worth + targetValue(taker);
       if (!best || gain > best.gain)
         best = {
-          taker: t,
+          taker: taker,
           fusion,
           gain,
           bonus:
-            targetValue(t) +
+            targetValue(taker) +
             weaponUp(fusion) +
             (name(fusion) === 'Thousand-Eyes Restrict' ? Math.max(0, ...enemy.filter(face).map(atk)) : 0)
         };
@@ -1182,9 +1194,9 @@ export function comboPlanner(x) {
         .map(power)
     );
     const lines = [];
-    for (const [n, finds] of Object.entries(SEARCHERS)) {
-      const searcher = hand.find(c => name(c) === n),
-        start = searcher && summonStep(n);
+    for (const [searcherName, finds] of Object.entries(SEARCHERS)) {
+      const searcher = hand.find(c => name(c) === searcherName),
+        start = searcher && summonStep(searcherName);
       if (!start) continue;
       const pairs = [];
       if (finds !== 'monster')
@@ -1193,46 +1205,48 @@ export function comboPlanner(x) {
       if (finds !== 'spell')
         for (const m of deck().filter(beast))
           for (const s of hand.filter(spell)) if (matchesRitual(s, m)) pairs.push([s, m]);
-      for (const [s, m] of pairs) {
+      for (const [spell, ritualMonster] of pairs) {
         // The searched half must be missing from the hand, or the Ritual is already playable without the searcher.
         if (
-          hand.some(c => c.code === (s.location === L.DECK ? s : m).code) ||
-          !specialOk(m) ||
-          !ritualMaterialReady(s, m)
+          hand.some(c => c.code === (spell.location === L.DECK ? spell : ritualMonster).code) ||
+          !specialOk(ritualMonster) ||
+          !ritualMaterialReady(spell, ritualMonster)
         )
           continue;
         // Pay the Levels with the cheapest cards; the searcher stays beside the Ritual Monster only when the others
         // are enough. Three or more Tributes for one monster is not worth it (deck-sim A/B, 2026-11-10).
         const cost = c => (c.location === L.MZONE ? Math.max(400, atk(c)) : 600),
           mats = [];
-        if (name(s) !== 'Advanced Ritual Art') {
+        if (name(spell) !== 'Advanced Ritual Art') {
           const pool = [...hand, ...own]
             .filter(
               c =>
                 monster(c) &&
-                !same(c, m) &&
+                !same(c, ritualMonster) &&
                 !same(c, searcher) &&
                 !(c.location === L.MZONE && name(c) === 'Relinquished')
             )
             .sort((a, b) => cost(a) - cost(b));
           let sum = 0;
-          for (const c of pool) {
-            if (sum >= lvl(m)) break;
-            mats.push(c);
-            sum += lvl(c);
+          for (const material of pool) {
+            if (sum >= lvl(ritualMonster)) break;
+            mats.push(material);
+            sum += lvl(material);
           }
-          if (sum < lvl(m)) mats.push(searcher);
+          if (sum < lvl(ritualMonster)) mats.push(searcher);
         }
         const kept = mats.includes(searcher) ? [] : [searcher],
           paid = mats.filter(c => c !== searcher);
         if (paid.length > 2) continue;
         const spent = mats.reduce((v, c) => v + (c === searcher ? 0 : cost(c)), 0),
           lost = paid.filter(c => c.location === L.MZONE);
-        if (name(m) === 'Relinquished') {
+        if (name(ritualMonster) === 'Relinquished') {
           // Relinquished takes their best monster (a Set one too) and attacks with its ATK.
           // Only a monster it can take (King Dragun shields Dragons) (Relinquished deck review, 2026-11-30).
           const prey = enemy
-            .filter(t => !t.is_immune && removalAffects(m, t, 'Relinquished', { destroy: false, targeting: true }))
+            .filter(
+              t => !t.is_immune && removalAffects(ritualMonster, t, 'Relinquished', { destroy: false, targeting: true })
+            )
             .sort((a, b) => targetValue(b) - targetValue(a))[0];
           if (
             !prey ||
@@ -1243,7 +1257,7 @@ export function comboPlanner(x) {
           lines.push({
             id: 'ritual-search',
             start,
-            payoff: [m],
+            payoff: [ritualMonster],
             kept,
             normal: true,
             lost,
@@ -1251,8 +1265,11 @@ export function comboPlanner(x) {
             removed: [prey],
             bonus: targetValue(prey)
           });
-        } else if (power(m) >= 1800 && power(m) + kept.reduce((v, c) => v + power(c), 0) - spent > direct)
-          lines.push({ id: 'ritual-search', start, payoff: [m], kept, normal: true, lost });
+        } else if (
+          power(ritualMonster) >= 1800 &&
+          power(ritualMonster) + kept.reduce((v, c) => v + power(c), 0) - spent > direct
+        )
+          lines.push({ id: 'ritual-search', start, payoff: [ritualMonster], kept, normal: true, lost });
       }
     }
     return lines;
@@ -1266,9 +1283,9 @@ export function comboPlanner(x) {
       contract = hand.find(c => name(c) === 'Contract with the Dark Master');
     if (!zorc || !contract || !specialOk(zorc) || ritualMaterialReady(contract, zorc)) return [];
     if (!deck().some(c => name(c) === 'The Masked Beast' || name(c) === 'Dark Master - Zorc')) return [];
-    for (const n of ['Senju of the Thousand Hands', 'Manju of the Ten Thousand Hands']) {
-      const searcher = hand.find(c => name(c) === n),
-        start = searcher && summonStep(n);
+    for (const searcherName of ['Senju of the Thousand Hands', 'Manju of the Ten Thousand Hands']) {
+      const searcher = hand.find(c => name(c) === searcherName),
+        start = searcher && summonStep(searcherName);
       if (start) return [{ id: 'zorc-fodder', start, payoff: [zorc], kept: [searcher], normal: true, lost: [] }];
     }
     return [];
@@ -1353,25 +1370,25 @@ export function comboPlanner(x) {
   function metamorphosisSummonLine() {
     if (!spellsOk || !has(hand, 'Metamorphosis') || free < 1 || useStep('Metamorphosis')) return [];
     let best = null;
-    for (const c of hand) {
-      const start = monster(c) && summonStep(name(c));
+    for (const card of hand) {
+      const start = monster(card) && summonStep(name(card));
       if (!start) continue;
       const body =
-        name(c) === 'Fusilier Dragon, the Dual-Mode Beast' && own.length < 2
+        name(card) === 'Fusilier Dragon, the Dual-Mode Beast' && own.length < 2
           ? 1400
-          : tributes(c) === 0
-            ? power(c)
+          : tributes(card) === 0
+            ? power(card)
             : null;
       if (body === null) continue;
-      for (const f of extra())
+      for (const fusion of extra())
         if (
-          lvl(f) === lvl(c) &&
-          specialOk(f) &&
-          name(f) !== 'The Last Warrior from Another Planet' &&
-          !(name(f) === 'Thousand-Eyes Restrict' && terUp(null))
+          lvl(fusion) === lvl(card) &&
+          specialOk(fusion) &&
+          name(fusion) !== 'The Last Warrior from Another Planet' &&
+          !(name(fusion) === 'Thousand-Eyes Restrict' && terUp(null))
         ) {
-          const gain = metaWorth(f) - body - terLock(f, null);
-          if (gain >= 1000 && (!best || gain > best.gain)) best = { start, c, f, gain };
+          const gain = metaWorth(fusion) - body - terLock(fusion, null);
+          if (gain >= 1000 && (!best || gain > best.gain)) best = { start, c: card, f: fusion, gain };
         }
     }
     return best
@@ -1414,26 +1431,30 @@ export function comboPlanner(x) {
         : !(c.equip_cards?.length || [...back, ...theirBack].some(y => same(y.equipCard || y.equip_card, c))));
     for (const body of bodies)
       if (!terReady(body))
-        for (const f of extra())
+        for (const fusion of extra())
           if (
-            lvl(f) === lvl(body) &&
-            specialOk(f) &&
-            lonely(f, body) &&
-            !(name(f) === 'Thousand-Eyes Restrict' && terUp(body))
+            lvl(fusion) === lvl(body) &&
+            specialOk(fusion) &&
+            lonely(fusion, body) &&
+            !(name(fusion) === 'Thousand-Eyes Restrict' && terUp(body))
           ) {
             const removal = taken ? targetValue(body) : 0,
-              gain = metaWorth(f) + removal - (taken || lent(body) ? 0 : Math.max(0, atk(body))) - terLock(f, body);
+              gain =
+                metaWorth(fusion) +
+                removal -
+                (taken || lent(body) ? 0 : Math.max(0, atk(body))) -
+                terLock(fusion, body);
             // On a tie a Token goes first: a 0/0 Relinquished was paid beside Sheep Tokens (Relinquished deck review, 2026-11-30).
             if (
               !best ||
               gain > best.gain ||
-              (gain === best.gain && data(body).type & 0x4000 && !(data(best.body).type & 0x4000))
+              (gain === best.gain && data(body).type & TYPE_TOKEN && !(data(best.body).type & TYPE_TOKEN))
             )
               best = {
                 body,
-                fusion: f,
+                fusion: fusion,
                 gain,
-                bonus: (name(f) === 'Thousand-Eyes Restrict' ? enemyBest() : 0) + weaponUp(f) + removal
+                bonus: (name(fusion) === 'Thousand-Eyes Restrict' ? enemyBest() : 0) + weaponUp(fusion) + removal
               };
           }
     return best && best.gain >= 1000 ? best : null;
@@ -1458,8 +1479,8 @@ export function comboPlanner(x) {
   }
   // Royal Guard (fused relic) or Loyalty on their side: their monsters cannot change control, so no Creature Swap line (CPU sees the new relics, Dec 12).
   function guarded() {
-    const r = e.aiModifiers?.activeRelics?.[1 - p] || [];
-    return r.includes('royal_guard') || r.includes('loyalty');
+    const relics = e.aiModifiers?.activeRelics?.[1 - p] || [];
+    return relics.includes('royal_guard') || relics.includes('loyalty');
   }
   // A Spirit handed over with Creature Swap goes home at the End Phase, so the swap costs nothing.
   function spiritSwapLine() {
@@ -1506,11 +1527,11 @@ export function comboPlanner(x) {
     if (!spellsOk || free < 1 || !normalLeft()) return [];
     const wall = Math.max(0, ...enemy.filter(t => face(t) && t.position & 1).map(atk));
     const lines = [];
-    for (const n of REVIVALS) {
-      const start = useStep(n);
-      if (!start || (n === 'Premature Burial' && e.lp[p] <= 800)) continue;
-      const pool = [...q(p, L.GRAVE), ...(n === 'Monster Reborn' ? q(1 - p, L.GRAVE) : [])].filter(
-        c => monster(c) && !(data(c).type & 0x4000) && specialOk(c)
+    for (const revivalName of REVIVALS) {
+      const start = useStep(revivalName);
+      if (!start || (revivalName === 'Premature Burial' && e.lp[p] <= 800)) continue;
+      const pool = [...q(p, L.GRAVE), ...(revivalName === 'Monster Reborn' ? q(1 - p, L.GRAVE) : [])].filter(
+        c => monster(c) && !(data(c).type & TYPE_TOKEN) && specialOk(c)
       );
       if (!pool.length) continue;
       const best = Math.max(...pool.map(power));
@@ -1532,20 +1553,21 @@ export function comboPlanner(x) {
   // the 1400 Toon Mermaid that the 1800 Flame Swordsman does.
   function reviveFusionLine() {
     if (!spellsOk || free < 1 || !has(hand, 'Polymerization')) return [];
-    for (const n of REVIVALS) {
-      const start = useStep(n);
-      if (!start || (n === 'Premature Burial' && e.lp[p] <= 800)) continue;
-      const pool = [...q(p, L.GRAVE), ...(n === 'Monster Reborn' ? q(1 - p, L.GRAVE) : [])].filter(
+    for (const revivalName of REVIVALS) {
+      const start = useStep(revivalName);
+      if (!start || (revivalName === 'Premature Burial' && e.lp[p] <= 800)) continue;
+      const pool = [...q(p, L.GRAVE), ...(revivalName === 'Monster Reborn' ? q(1 - p, L.GRAVE) : [])].filter(
         c => monster(c) && !exodiaPieces.has(c.code) && specialOk(c)
       );
       let best = null;
-      for (const g of pool) {
-        const body = { ...g, controller: p, location: L.MZONE, position: 1, sequence: 9 };
-        for (const f of extra()) {
-          const plan = fusionPlan(f, false, [body]);
-          if (!plan || !plan.used.includes(body) || power(f) <= power(g) || power(f) <= threat) continue;
-          if (!best || power(f) > power(best.f))
-            best = { f, lost: [g, ...plan.used.filter(u => u !== body && u.location === L.MZONE)] };
+      for (const graveMonster of pool) {
+        const body = { ...graveMonster, controller: p, location: L.MZONE, position: 1, sequence: 9 };
+        for (const fusion of extra()) {
+          const plan = fusionPlan(fusion, false, [body]);
+          if (!plan || !plan.used.includes(body) || power(fusion) <= power(graveMonster) || power(fusion) <= threat)
+            continue;
+          if (!best || power(fusion) > power(best.f))
+            best = { f: fusion, lost: [graveMonster, ...plan.used.filter(u => u !== body && u.location === L.MZONE)] };
         }
       }
       if (best) return [{ id: 'revive-fusion', start, payoff: [best.f], normal: false, lost: best.lost }];
@@ -1623,7 +1645,7 @@ export function comboPlanner(x) {
   // (back to the Extra Deck) or a Ritual; a Token is gone for good.
   const bounceWorth = t => {
     const type = data(t).type;
-    if (!face(t) || type & 0x40c0 || type & 0x4000 || !normalSummonable(t)) return 1;
+    if (!face(t) || type & 0x40c0 || type & TYPE_TOKEN || !normalSummonable(t)) return 1;
     return lvl(t) <= 4 ? 0.4 : lvl(t) <= 6 ? 0.7 : 1;
   };
   // One trade attack, judged as a whole (Discord 2026-11-25: Hyper Hammerhead kept running into higher-DEF monsters at low
@@ -1632,39 +1654,42 @@ export function comboPlanner(x) {
   // gets) plus the attacker's ATK if it dies, the LP cost stays under a third of our LP, and their visible board does not then
   // kill us next turn when it would not have before. Returns the gain, or null.
   let threatNow = null;
-  function tradeGain(c, t, how) {
-    if (how.hits ? !how.hits(t) : !face(t)) return null;
+  function tradeGain(attacker, target, how) {
+    if (how.hits ? !how.hits(target) : !face(target)) return null;
     if (
-      x.attackLocked?.(t) ||
-      x.attackBackfires(c, t) ||
-      !removalAffects(c, t, name(c), { destroy: how.kind === 'destroy', targeting: false })
+      x.attackLocked?.(target) ||
+      x.attackBackfires(attacker, target) ||
+      !removalAffects(attacker, target, name(attacker), { destroy: how.kind === 'destroy', targeting: false })
     )
       return null;
     const mirror = theirBack.some(y => face(y) && !y.is_disabled && name(y) === 'Mirror Wall');
-    const strike = Math.floor((x.combatPower?.(c, t) ?? atk(c)) / (mirror ? 2 : 1)),
-      wall = guard(t);
+    const strike = Math.floor((x.combatPower?.(attacker, target) ?? atk(attacker)) / (mirror ? 2 : 1)),
+      wall = guard(target);
     const bounder =
-      how.when === 'after' && name(t) === 'Reflect Bounder' && !!(t.position & 1) && !t.is_disabled ? strike : 0;
+      how.when === 'after' && name(target) === 'Reflect Bounder' && !!(target.position & 1) && !target.is_disabled
+        ? strike
+        : 0;
     const hit =
       how.when === 'start'
         ? 0
         : (x.battleDamage?.(Math.max(0, wall - strike), 1 - p) ?? Math.max(0, wall - strike)) + bounder;
     if (hit >= e.lp[p]) return null;
     const dies =
-      !!how.self || (how.when === 'after' && !!(t.position & 1) && wall >= strike && !x.battleProof?.(c, t, p));
+      !!how.self ||
+      (how.when === 'after' && !!(target.position & 1) && wall >= strike && !x.battleProof?.(attacker, target, p));
     // Lethal through the cleared board, with this attacker spent.
-    if (planDamage([], [t], [c]) >= e.lp[1 - p]) return 1000000 + targetValue(t);
+    if (planDamage([], [target], [attacker]) >= e.lp[1 - p]) return 1000000 + targetValue(target);
     if (hit * 3 >= e.lp[p]) return null;
-    const worth = bounceWorth(t),
+    const worth = bounceWorth(target),
       after = e.lp[p] - hit;
     const gain =
-      targetValue(t) * (how.kind === 'bounce' ? worth : 1) -
+      targetValue(target) * (how.kind === 'bounce' ? worth : 1) -
       hit * Math.max(0.5, 4000 / after) -
-      (dies ? Math.max(0, atk(c)) : 0);
+      (dies ? Math.max(0, atk(attacker)) : 0);
     if (gain < 200) return null;
     if (hit > 0 && x.incomingDamage) {
       threatNow ??= x.incomingDamage(null, false);
-      const gone = [...(how.kind !== 'bounce' || worth === 1 ? [t] : []), ...(dies ? [c] : [])],
+      const gone = [...(how.kind !== 'bounce' || worth === 1 ? [target] : []), ...(dies ? [attacker] : [])],
         next = x.incomingDamage(null, false, gone);
       if (next >= after && after - next <= e.lp[p] - threatNow) return null;
     }
@@ -1681,24 +1706,24 @@ export function comboPlanner(x) {
       [...hand, ...back.filter(c => !face(c) && !(c.status & 0x10))].some(c => name(c) === 'Shrink')
     ) {
       let best = null;
-      for (const t of enemy) {
+      for (const target of enemy) {
         if (
-          !face(t) ||
-          !(t.position & 1) ||
-          x.attackLocked?.(t) ||
-          ready.some(c => (x.combatPower?.(c, t) ?? atk(c)) > atk(t))
+          !face(target) ||
+          !(target.position & 1) ||
+          x.attackLocked?.(target) ||
+          ready.some(c => (x.combatPower?.(c, target) ?? atk(c)) > atk(target))
         )
           continue;
-        const cut = Math.ceil(Math.max(0, data(t).attack ?? 0) / 2);
-        for (const c of ready) {
-          const mine = x.combatPower?.(c, t) ?? atk(c);
+        const cut = Math.ceil(Math.max(0, data(target).attack ?? 0) / 2);
+        for (const attacker of ready) {
+          const mine = x.combatPower?.(attacker, target) ?? atk(attacker);
           if (
-            atk(t) - cut < mine &&
-            !x.resilient?.(t, c) &&
-            !x.attackBackfires(c, t) &&
-            (!best || targetValue(t) > targetValue(best.target))
+            atk(target) - cut < mine &&
+            !x.resilient?.(target, attacker) &&
+            !x.attackBackfires(attacker, target) &&
+            (!best || targetValue(target) > targetValue(best.target))
           )
-            best = { card: c, target: t };
+            best = { card: attacker, target: target };
         }
       }
       if (best) return best;
@@ -1714,12 +1739,12 @@ export function comboPlanner(x) {
       if (weakened) return { card: rocket, target: weakened };
     }
     let pick = null;
-    for (const c of ready) {
-      const how = BATTLE_REMOVAL[name(c)];
-      if (!how || c.is_disabled || enemy.some(t => face(t) && atk(c) > guard(t))) continue;
-      for (const t of enemy) {
-        const gain = tradeGain(c, t, how);
-        if (gain !== null && (!pick || gain > pick.gain)) pick = { card: c, target: t, gain };
+    for (const attacker of ready) {
+      const how = BATTLE_REMOVAL[name(attacker)];
+      if (!how || attacker.is_disabled || enemy.some(t => face(t) && atk(attacker) > guard(t))) continue;
+      for (const target of enemy) {
+        const gain = tradeGain(attacker, target, how);
+        if (gain !== null && (!pick || gain > pick.gain)) pick = { card: attacker, target: target, gain };
       }
     }
     return pick && { card: pick.card, target: pick.target };

@@ -31,18 +31,18 @@ checks++;
 assert.equal(labelFor({}), 'Edit deck');
 checks++;
 ok(
-  hasCode(
+  hasCodeAnyName(
     mobile,
-    '${deckButtonLabel(r)?`<button class="shop-edit-deck" data-do="draft">${deckButtonLabel(r)}</button>`:\'\'}'
+    '${deckButtonLabel(NAME)?`<button class="shop-edit-deck" data-do="draft">${deckButtonLabel(NAME)}</button>`:\'\'}'
   ),
   'the shop button'
 );
 ok(
-  hasCode(mobile, "+(fixed&&deckButtonLabel(r)?' deck-editing-shop':'')+"),
+  hasCodeAnyName(mobile, "+(fixed&&deckButtonLabel(NAME)?' deck-editing-shop':'')+"),
   'a relic-only shop shows the button, LVL -1 too'
 );
 ok(
-  hasCode(mobile, "${r.stage==='shop'?btn('Back to shop','shop','','route-shop-back'):''}${deckIconButton(r)}"),
+  hasCodeAnyName(mobile, "${NAME.stage==='shop'?btn('Back to shop','shop','','route-shop-back'):''}${deckIconButton(NAME)}"),
   'the route screen'
 );
 ok(hasCode(mobile, 'aria-label="Run tools">${deckIconButton(state.run)}'), 'the shadow relic offer');
@@ -51,7 +51,7 @@ ok(
   'no deck button is hidden for fixed decks any more'
 );
 // The read-only note names the starter deck only before the first victory deck can have replaced it.
-ok(hasCode(mobile, "r.round||r.loop?'Fixed deck is read-only.':'Dueling Engine’s fixed starter deck is read-only.'"));
+ok(hasCodeAnyName(mobile, "NAME.round||NAME.loop?'Fixed deck is read-only.':'Dueling Engine’s fixed starter deck is read-only.'"));
 // Tag: View deck opens the read-only deck tab over the shop for the Engine; Copycat keeps its note (it mirrors the teammate).
 ok(
   hasCodeAnyName(

@@ -1,6 +1,6 @@
 // Bounded public-board search for the optional World Champion.
 // Unknown set cards are never inspected; their tactical effects remain uncertain.
-const POS_ATTACK = 1; // POS_FACEUP_ATTACK
+const POS_FACEUP_ATTACK = 1; // engine position bit: face-up Attack Position
 const FACE_UP = 5; // POS_FACEUP_ATTACK | POS_FACEUP_DEFENSE
 const GUESSED_DEFENSE = 1000; // a face-up Defense Position monster whose DEF is unknown
 const LETHAL_SCORE = 1000000; // every lethal line scores above every other line
@@ -43,7 +43,7 @@ export function planBattle(engine, seat, L, prompt, smart) {
   const maxNodes = 14000;
   // The number an attacker must beat: ATK for an Attack Position monster, a guess for a face-down one, otherwise DEF.
   const defense = target => {
-    if (target.position & POS_ATTACK) return target.attack;
+    if (target.position & POS_FACEUP_ATTACK) return target.attack;
     if (!(target.position & FACE_UP)) return smart.hiddenDefense(target);
     return target.defense ?? GUESSED_DEFENSE;
   };
@@ -87,14 +87,14 @@ export function planBattle(engine, seat, L, prompt, smart) {
         if (
           target &&
           power <= defense(target) &&
-          !(power > 0 && power === defense(target) && target.position & POS_ATTACK)
+          !(power > 0 && power === defense(target) && target.position & POS_FACEUP_ATTACK)
         )
           continue;
         // Susa Soldier deals half the battle damage, so it is the one to send into a blocker (replay 154fab82cece@7).
         const dealt = Math.floor(
           smart.battleDamage(
             target
-              ? target.position & POS_ATTACK
+              ? target.position & POS_FACEUP_ATTACK
                 ? power - defense(target)
                 : smart.pierce(swing.c)
                   ? Math.max(0, power - defense(target))

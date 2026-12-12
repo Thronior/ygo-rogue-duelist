@@ -1,11 +1,11 @@
 // DNA Surgery uses the original deck composition, never the opponent's hidden cards.
 import { OcgRace } from './vendor/package/dist/index.js';
 const TYPE_MONSTER = 0x1; // engine card type bit
-const TYPE_FIELD = 0x20000; // engine card type bit for Field Spells
+const TYPE_CONTINUOUS = 0x20000; // engine card type bit for Continuous Spells and Traps
 const FACE_UP = 5; // position bits 1 (face-up Attack) or 4 (face-up Defense)
 // Picks the Monster Type for DNA Surgery for the CPU `player` (used by duel.js). `available` = bit mask the engine
-// offers. The deck count comes from the starting deck list (so hidden cards are not peeked at), then Type-based field
-// spells on the board add or subtract points (the scores are hand-tuned guesses). Returns a bigint race or null.
+// offers. The deck count comes from the starting deck list (so hidden cards are not peeked at), then Type-based
+// Continuous Spells and Traps on the board add or subtract points (the scores are hand-tuned guesses). Returns a bigint race or null.
 export function dnaSurgeryRace(duel, player, locations, available) {
   const races = [
     ...new Set(Object.values(OcgRace).filter(race => typeof race === 'bigint' && race & BigInt(available)))
@@ -31,11 +31,11 @@ export function dnaSurgeryRace(duel, player, locations, available) {
   const spells = [0, 1].flatMap(side =>
     duel
       .query(side, locations.SZONE)
-      .filter(card => face(card) && duel.data[card.code]?.type & TYPE_FIELD)
+      .filter(card => face(card) && duel.data[card.code]?.type & TYPE_CONTINUOUS)
       .map(card => ({ ...card, controller: side }))
   );
   const power = card => Math.max(0, card.attack ?? duel.data[card.code]?.attack ?? 0);
-  // score for choosing `race`: copies in the deck plus the effect of each Type-based field spell for or against us (sign)
+  // score for choosing `race`: copies in the deck plus the effect of each Type-based Continuous card for or against us (sign)
   const score = race => {
     let value = counts.get(race) || 0;
     for (const spell of spells) {

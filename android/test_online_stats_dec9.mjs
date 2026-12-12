@@ -5,7 +5,7 @@
 // result for both partners, a match cut off mid-duel, no double count on repeated polls / reconnects / reloads,
 // spectators and cancelled rooms never counted, the profile merge after a Tag/Draft room, and the tab's markup.
 import fs from 'node:fs';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -286,9 +286,9 @@ print(json.dumps(dict(a=a,b=b,seen=p['online_seen'],merged=merged['online_record
   const mobile = read('android/web/mobile.js');
   ok(
     hasCode(mobile, "['online','Online']") &&
-      hasCode(
+      hasCodeAnyName(
         mobile,
-        'deviceStatsTab===\'online\'?`<section id="online-records">${onlineRecordMarkup(p.online_record,esc)}</section>`'
+        'deviceStatsTab===\'online\'?`<section id="online-records">${onlineRecordMarkup(NAME.online_record,esc)}</section>`'
       ),
     'Device stats has the Online tab'
   );

@@ -108,7 +108,7 @@ def _load_pool():
     # Real cards with a local scan only: no Tokens, no custom cards, nothing an earlier roll made. In the game (Pyodide)
     # the scans are not in the Python file system; every era card has one (checked by tools/test_random_cards.py).
     has_art = (lambda r: (art / f"{r['id']}.jpg").exists()) if art.is_dir() else (lambda r: True)
-    return [r for r in rows if r['id'] < 100000000 and not r['data']['type'] & TYPE_TOKEN and has_art(r)]
+    return [row for row in rows if row['id'] < 100000000 and not row['data']['type'] & TYPE_TOKEN and has_art(row)]
 
 
 POOL = _load_pool()
@@ -160,8 +160,16 @@ TRAP_WEIGHTS = Counter(c['race'] for c in TRAPS if c['race'] in TRAP_TYPES)
 # Spell weight: each Ritual Monster brings its own.
 def _frame_of(c):
     """The monster frame of a real card: 'fusion', 'ritual', 'effect' or 'normal'."""
-    t = c['data']['type']
-    return 'fusion' if t & TYPE_FUSION else 'ritual' if t & TYPE_RITUAL else 'effect' if t & TYPE_EFFECT else 'normal'
+    card_type = c['data']['type']
+    return (
+        'fusion'
+        if card_type & TYPE_FUSION
+        else 'ritual'
+        if card_type & TYPE_RITUAL
+        else 'effect'
+        if card_type & TYPE_EFFECT
+        else 'normal'
+    )
 
 
 KIND_WEIGHTS = {'monster': len(MONSTERS), 'spell': sum(SPELL_WEIGHTS.values()), 'trap': sum(TRAP_WEIGHTS.values())}
@@ -239,17 +247,27 @@ STRONG_ACTS = {
 VERY_STRONG_ACTS = {'destroy_all_monsters', 'bounce_all_opp_mon', 'damage_attacker_atk'}
 
 
+# Burn and life gain from these amounts count as strong effects (_power).
+STRONG_DAMAGE = 1500
+STRONG_RECOVER = 3000
+
+
 def _power(acts):
     """0 ordinary, 1 strong (a negate, removal, search, revive, draw 2), 2 very strong (draw 3+, board wipes, two strong
     effects). Unique mechanics bring their own conditions, so they count as ordinary here."""
     score = 0
-    for p in acts:
-        k = p['k']
-        if k in VERY_STRONG_ACTS or (k == 'draw' and p.get('n', 1) >= 3):
+    for piece in acts:
+        key = piece['k']
+        if key in VERY_STRONG_ACTS or (key == 'draw' and piece.get('n', 1) >= 3):
             score += 2
-        elif k in STRONG_ACTS and not (k == 'draw' and p.get('n', 1) < 2):
+        elif key in STRONG_ACTS and not (key == 'draw' and piece.get('n', 1) < 2):
             score += 1
-        elif k == 'damage' and p.get('n', 0) >= 1500 or k == 'recover' and p.get('n', 0) >= 3000:
+        elif (
+            key == 'damage'
+            and piece.get('n', 0) >= STRONG_DAMAGE
+            or key == 'recover'
+            and piece.get('n', 0) >= STRONG_RECOVER
+        ):
             score += 1
     return min(score, 2)
 
@@ -265,7 +283,7 @@ def _roll_count(rng, cat, minimum=0, slot=None, power=0):
 def pick(rng, weights):
     """One key of a {key: weight} dict, chosen by weight."""
     keys = list(weights)
-    return rng.choices(keys, [weights[k] for k in keys])[0]
+    return rng.choices(keys, [weights[key] for key in keys])[0]
 
 
 # ---------------------------------------------------------------- slots
@@ -8508,35 +8526,35 @@ def _enable_templates(keys):
     """Turns real-card blocks on for the generator: real uses as templates ([slot, parameters, timing, effect kind]),
     rolled only in the slots real cards use them in. An effect whose every real use has a timing comes with one of
     those timings (ctx_events: "destroy the monster this card battled" needs a battle)."""
-    for k in keys:
-        uses = REAL.get('templates', {}).get(k)
-        cat = next((c for c, t in CATEGORIES.items() if k in t), None)
+    for key in keys:
+        uses = REAL.get('templates', {}).get(key)
+        cat = next((cat_name for cat_name, blocks in CATEGORIES.items() if key in blocks), None)
         if not uses or cat is None:
             continue
-        meta = CATEGORIES[cat][k]
+        meta = CATEGORIES[cat][key]
         if cat == 'acts':
             # Built as always-on (AURAS) or activated: only real uses of that kind (rules are not rolled).
-            uses = [u for u in uses if len(u) < 4 or u[3] == ('continuous' if k in AURAS else 'activated')]
+            uses = [use for use in uses if len(use) < 4 or use[3] == ('continuous' if key in AURAS else 'activated')]
             if not uses:
                 continue
-            if k not in AURAS:
+            if key not in AURAS:
                 meta.setdefault('label', 'Activate')
-            events = {u[2] if len(u) > 2 else None for u in uses}
+            events = {use[2] if len(use) > 2 else None for use in uses}
             if None not in events:
                 meta['ctx_events'] = events
-        for x, v in {**TEMPLATE_META.get(k, {}), **REAL.get('lua', {}).get(k, {})}.items():
-            meta.setdefault(x, v)
+        for field, value in {**TEMPLATE_META.get(key, {}), **REAL.get('lua', {}).get(key, {})}.items():
+            meta.setdefault(field, value)
         # Windows ("During your Battle Phase, if this card is attacking", "During damage calculation") open again and again:
         # settle() gives them Once per turn (Nov 19: without it, test duels looped tens of thousands of times).
         if cat == 'conds' and meta.get('kind') == 'event' and re.match(r'During\b', meta.get('text', '')):
             meta.setdefault('repeat', True)
-        uses = [u for u in uses if _use_reads_well(cat, k, meta, u)]
+        uses = [use for use in uses if _use_reads_well(cat, key, meta, use)]
         if not uses:
             continue
         meta.pop('real_only', None)
         meta['templates'] = uses
         meta['roll_fits'] = (
-            {u[0] for u in uses} & set(meta['fits']) & set(TEMPLATE_META.get(k, {}).get('slots', meta['fits']))
+            {use[0] for use in uses} & set(meta['fits']) & set(TEMPLATE_META.get(key, {}).get('slots', meta['fits']))
         )  # where real cards use it
     for cache in ('_CANDIDATES', '_WEIGHTS', '_SAMPLE_WEIGHTS', '_USE_WEIGHTS'):
         if cache in globals():
@@ -8614,11 +8632,15 @@ _FAMILY_TEXT = {
 
 def _family_factor(text):
     """The product of FAMILY_FACTORS of every effect family whose pattern matches the text (1.0 when none)."""
-    f = 1.0
-    for fam, rx in EFFECT_FAMILIES.items():
-        if fam in FAMILY_FACTORS and re.search(rx, text):
-            f *= FAMILY_FACTORS[fam]
-    return f
+    factor = 1.0
+    for family, rx in EFFECT_FAMILIES.items():
+        if family in FAMILY_FACTORS and re.search(rx, text):
+            factor *= FAMILY_FACTORS[family]
+    return factor
+
+
+# Real uses of a template block averaged for its family factor (the first ones; enough to be representative).
+FAMILY_USES_SAMPLED = 40
 
 
 def _block_family_factor(key, meta, slot):
@@ -8629,17 +8651,17 @@ def _block_family_factor(key, meta, slot):
     uses = meta.get('templates')
     if not uses:
         return _family_factor(base)
-    fs = []
-    for u in uses[:40]:
+    factors = []
+    for use in uses[:FAMILY_USES_SAMPLED]:
         try:
-            fs.append(
+            factors.append(
                 _family_factor(
-                    _fmt(base, {'k': key, **u[1]}, {'slot': u[0], 'name': 'X'}) + _DEST.get(u[1].get('to'), '')
+                    _fmt(base, {'k': key, **use[1]}, {'slot': use[0], 'name': 'X'}) + _DEST.get(use[1].get('to'), '')
                 )
             )
         except Exception:
-            fs.append(_family_factor(base))
-    return sum(fs) / len(fs)
+            factors.append(_family_factor(base))
+    return sum(factors) / len(factors)
 
 
 def _slot_weights(cat, slot, keys):
@@ -8648,17 +8670,17 @@ def _slot_weights(cat, slot, keys):
     if (cat, slot) in _WEIGHTS:
         return _WEIGHTS[cat, slot]
     real = REAL.get('counts', {}).get(slot, {}).get(cat, {})
-    fam = {k: _block_family_factor(k, CATEGORIES[cat][k], slot) for k in keys} if FAMILY_FACTORS else {}
-    base = {k: BLOCK_WEIGHTS.get(k, TIERS['uncommon']) for k in keys}
+    family = {key: _block_family_factor(key, CATEGORIES[cat][key], slot) for key in keys} if FAMILY_FACTORS else {}
+    base = {key: BLOCK_WEIGHTS.get(key, TIERS['uncommon']) for key in keys}
     if not real or cat == 'others':
-        out = {k: v * fam.get(k, 1) for k, v in base.items()}
+        out = {key: weight * family.get(key, 1) for key, weight in base.items()}
         _WEIGHTS[cat, slot] = out
         return out
-    free = [k for k in keys if k not in KEEP_WEIGHT]
-    raw = {k: (real.get(k, 0) or UNSEEN) * USER_FACTOR.get(k, 1) for k in free}
-    scale = sum(base[k] for k in free) / max(sum(raw.values()), 1e-9)
-    out = {**base, **{k: v * scale for k, v in raw.items()}}
-    out = {k: v * fam.get(k, 1) for k, v in out.items()}
+    free = [key for key in keys if key not in KEEP_WEIGHT]
+    raw = {key: (real.get(key, 0) or UNSEEN) * USER_FACTOR.get(key, 1) for key in free}
+    scale = sum(base[key] for key in free) / max(sum(raw.values()), 1e-9)
+    out = {**base, **{key: weight * scale for key, weight in raw.items()}}
+    out = {key: weight * family.get(key, 1) for key, weight in out.items()}
     _WEIGHTS[cat, slot] = out
     return out
 
@@ -8689,33 +8711,45 @@ def _pick_amount(rng, ladder, conditions=0):
     steps of 100 only offers vanilla amounts."""
     import math
 
-    if len(ladder) > 1 and all(v % 100 == 0 for v in ladder) and ladder[-1] >= 300:
-        ladder = [v for v in ladder if _vanilla_amount(v)] or ladder
-    k = TILT + TILT_PER_CONDITION * conditions
-    m = len(ladder)
-    if m == 1:
+    if len(ladder) > 1 and all(amount % 100 == 0 for amount in ladder) and ladder[-1] >= 300:
+        ladder = [amount for amount in ladder if _vanilla_amount(amount)] or ladder
+    tilt = TILT + TILT_PER_CONDITION * conditions
+    steps = len(ladder)
+    if steps == 1:
         return ladder[0]
-    return rng.choices(ladder, [math.exp(k * (i / (m - 1) - 0.5)) for i in range(m)])[0]
+    return rng.choices(ladder, [math.exp(tilt * (i / (steps - 1) - 0.5)) for i in range(steps)])[0]
 
 
 # ---------------------------------------------------------------- rolling
+# Chances of _vary_side: an opponent-side removal reads "on the field" (both sides), an opponent-side bounce reads
+# "you control", a both-sides effect reads "your opponent controls".
+SIDE_FIELD_CHANCE = 0.15
+SIDE_OWN_BOUNCE_CHANCE = 0.25
+SIDE_OPP_CHANCE = 0.15
+
+
 def _vary_side(rng, p):
     """Real uses mostly hit the opponent; sometimes the same effect reads "on the field" (both sides) or, for returning a
     card to the hand, "you control" (user, Nov 19: those options too). The filter text follows the side."""
-    f = str(p.get('filter', ''))
+    filter_text = str(p.get('filter', ''))
     side = p.get('side')
-    r = rng.random()
+    roll = rng.random()
     if (
         side == 'opp'
-        and 'your opponent controls' in f
+        and 'your opponent controls' in filter_text
         and p.get('to') in ('destroy', 'banish', 'hand', 'grave')
-        and r < 0.15
+        and roll < SIDE_FIELD_CHANCE
     ):
-        p.update(side='both', filter=f.replace('your opponent controls', 'on the field'))
-    elif side == 'opp' and 'your opponent controls' in f and p.get('to') == 'hand' and r < 0.25:
-        p.update(side='you', filter=f.replace('your opponent controls', 'you control'))
-    elif side == 'both' and 'on the field' in f and r < 0.15:
-        p.update(side='opp', filter=f.replace('on the field', 'your opponent controls'))
+        p.update(side='both', filter=filter_text.replace('your opponent controls', 'on the field'))
+    elif (
+        side == 'opp'
+        and 'your opponent controls' in filter_text
+        and p.get('to') == 'hand'
+        and roll < SIDE_OWN_BOUNCE_CHANCE
+    ):
+        p.update(side='you', filter=filter_text.replace('your opponent controls', 'you control'))
+    elif side == 'both' and 'on the field' in filter_text and roll < SIDE_OPP_CHANCE:
+        p.update(side='opp', filter=filter_text.replace('on the field', 'your opponent controls'))
 
 
 def _roll_block(rng, cat, key, card):
@@ -8727,7 +8761,7 @@ def _roll_block(rng, cat, key, card):
     if meta.get('templates'):
         # A real use of this block, from the same kind of card when there is one (TEMPLATE_META).
         slot = card.get('slot')
-        uses = [u for u in meta['templates'] if u[0] == slot] or meta['templates']
+        uses = [real_use for real_use in meta['templates'] if real_use[0] == slot] or meta['templates']
         if FAMILY_FACTORS and len(uses) > 1:
             if (
                 key,
@@ -8735,7 +8769,7 @@ def _roll_block(rng, cat, key, card):
             ) not in _USE_WEIGHTS:  # worked out once per block and slot (phones make 1,000 cards at run start)
                 base = meta.get('tclause', '') + ' ' + meta.get('gen_text', meta.get('text', ''))
 
-                def uf(u):
+                def use_weight(u):
                     try:
                         return _family_factor(
                             _fmt(base, {'k': key, **u[1]}, {'slot': u[0], 'name': 'X'}) + _DEST.get(u[1].get('to'), '')
@@ -8743,7 +8777,7 @@ def _roll_block(rng, cat, key, card):
                     except Exception:
                         return 1.0
 
-                _USE_WEIGHTS[key, slot] = [uf(u) for u in uses]
+                _USE_WEIGHTS[key, slot] = [use_weight(real_use) for real_use in uses]
             use = rng.choices(uses, _USE_WEIGHTS[key, slot])[0]
         else:
             use = rng.choice(uses)
@@ -8765,8 +8799,8 @@ def _roll_block(rng, cat, key, card):
             spec[extra] = _pick_amount(rng, meta[extra])
     if key == 'evolve':
         # Great Dezard → Fushioh Richie: a real Level 6-8 Effect Monster it turns into.
-        c = rng.choice(EVOLVE_TARGETS)
-        spec['code'], spec['name'] = c['id'], c['name']
+        target = rng.choice(EVOLVE_TARGETS)
+        spec['code'], spec['name'] = target['id'], target['name']
     if key in ('coin', 'call'):
         # What a lost toss or a wrong call does. "Skip your next turn" (Gamble) and "send as many cards from your Deck to
         # the GY as your opponent has in theirs" (Fiend Comedian) are the rare ones.
@@ -8813,32 +8847,36 @@ def _find_candidates(cat, slot):
     """The keys of a category that can be rolled in a slot: no win conditions, needed, real_only or set blocks,
     none a mod turned off, and the limits each special slot puts on effects."""
     table = CATEGORIES[cat]
-    keys = [k for k, m in table.items() if _generator_fit(k, slot, m)]
+    keys = [key for key, meta in table.items() if _generator_fit(key, slot, meta)]
     # Win conditions come only with a win effect (see _pull_win_conditions); 'needed' blocks only with the effect
     # that needs them; set pieces only with their set.
     if cat == 'conds':
-        keys = [k for k in keys if k not in WIN_CONDS]
-    keys = [k for k in keys if not table[k].get('needed') and not table[k].get('real_only') and k not in SET_ONLY]
+        keys = [key for key in keys if key not in WIN_CONDS]
+    keys = [
+        key for key in keys if not table[key].get('needed') and not table[key].get('real_only') and key not in SET_ONLY
+    ]
     if BLOCKS_OFF:
-        keys = [k for k in keys if k not in BLOCKS_OFF]  # turned off by a mod (mod_randomizer.py)
+        keys = [key for key in keys if key not in BLOCKS_OFF]  # turned off by a mod (mod_randomizer.py)
     if cat == 'acts':
         # Equip and Field Spells hold only always-on effects; Counter Traps only negate.
         if slot == 's_equip':
-            keys = [k for k in keys if k.startswith('equip_')]
+            keys = [key for key in keys if key.startswith('equip_')]
         elif slot == 's_field':
-            keys = [k for k in keys if k in AURAS]
+            keys = [key for key in keys if key in AURAS]
         elif slot == 't_counter':
-            keys = [k for k in keys if k in COUNTER_ACTS]
+            keys = [key for key in keys if key in COUNTER_ACTS]
         # A Ritual Spell's extra effect happens after the Summon, so it cannot target (targets are chosen on activation).
         elif slot == 's_ritual':
-            keys = [k for k in keys if not ACTS.get(k, {}).get('target')]
+            keys = [key for key in keys if not ACTS.get(key, {}).get('target')]
         # Effects that need a timing this card can never have are not rolled at all.
-        keys = [k for k in keys if not ACTS.get(k, {}).get('ctx') or slot in CONDS[ACTS[k]['ctx']]['fits']]
+        keys = [key for key in keys if not ACTS.get(key, {}).get('ctx') or slot in CONDS[ACTS[key]['ctx']]['fits']]
     return keys
 
 
 # Cache of _sample: (category, slot, candidate keys) -> their weights.
 _SAMPLE_WEIGHTS = {}
+# A BLOCK_WEIGHTS entry at least this high is a test forcing that block: it is used as it is and skips the cache.
+FORCED_WEIGHT = 1000
 
 
 def _sample(rng, keys, count, cat=None, slot=None):
@@ -8849,25 +8887,27 @@ def _sample(rng, keys, count, cat=None, slot=None):
     keys = list(keys)
     out = []
     if BLOCKS_OFF:
-        keys = [k for k in keys if k not in BLOCKS_OFF]  # turned off by a mod (mod_randomizer.py)
-    w = _slot_weights(cat, slot, _candidates(cat, slot, {})) if cat and slot else {}
+        keys = [
+            block_key for block_key in keys if block_key not in BLOCKS_OFF
+        ]  # turned off by a mod (mod_randomizer.py)
+    slot_weights = _slot_weights(cat, slot, _candidates(cat, slot, {})) if cat and slot else {}
     weight = lambda x: (
         BLOCK_WEIGHTS[x]
-        if BLOCK_WEIGHTS.get(x, 0) >= 1000
-        else w.get(x, BLOCK_WEIGHTS.get(x, TIERS['uncommon'])) * BLOCK_FACTORS.get(x, 1)
+        if BLOCK_WEIGHTS.get(x, 0) >= FORCED_WEIGHT
+        else slot_weights.get(x, BLOCK_WEIGHTS.get(x, TIERS['uncommon'])) * BLOCK_FACTORS.get(x, 1)
     )
-    forced = max(BLOCK_WEIGHTS.values(), default=0) >= 1000
+    forced = max(BLOCK_WEIGHTS.values(), default=0) >= FORCED_WEIGHT
     cache = None if forced else (cat, slot, tuple(keys))
-    ws = _SAMPLE_WEIGHTS.get(cache) if cache else None
-    if ws is None:
-        ws = [weight(x) for x in keys]
+    weights = _SAMPLE_WEIGHTS.get(cache) if cache else None
+    if weights is None:
+        weights = [weight(key) for key in keys]
         if cache:
-            _SAMPLE_WEIGHTS[cache] = ws
-    ws = list(ws)
+            _SAMPLE_WEIGHTS[cache] = weights
+    weights = list(weights)
     while keys and len(out) < count:
-        i = rng.choices(range(len(keys)), ws)[0]
+        i = rng.choices(range(len(keys)), weights)[0]
         out.append(keys.pop(i))
-        ws.pop(i)
+        weights.pop(i)
     return out
 
 
@@ -8877,9 +8917,10 @@ def _sample(rng, keys, count, cat=None, slot=None):
 def _sel(p):
     """The card-selection fields of a piece (side, zone, kind, ...) that a bundle step copies from its big block."""
     return {
-        x: v
-        for x, v in p.items()
-        if x in ('side', 'zone', 'kind', 'faceup', 'race', 'attr', 'level_max', 'level_min', 'atk_max', 'pos', 'filter')
+        field: value
+        for field, value in p.items()
+        if field
+        in ('side', 'zone', 'kind', 'faceup', 'race', 'attr', 'level_max', 'level_min', 'atk_max', 'pos', 'filter')
     }
 
 
@@ -8930,24 +8971,24 @@ BUNDLES = {
 
 def _unbundle(acts):
     """Big blocks into their steps. A bundle is the whole effect: other effects rolled with it are dropped (2 steps max)."""
-    if not any(a['k'] in BUNDLES for a in acts):
+    if not any(act['k'] in BUNDLES for act in acts):
         return acts
-    a = next(a for a in acts if a['k'] in BUNDLES)
-    out = BUNDLES[a['k']]({x: v for x, v in a.items() if x != 'k'})
-    out[0]['bundle'] = a['k']  # tests find the bundle by name
-    for x in out:
-        x['part'] = True  # a step of a bundle: fits where its block fits, keeps its amount
+    bundle = next(act for act in acts if act['k'] in BUNDLES)
+    out = BUNDLES[bundle['k']]({field: value for field, value in bundle.items() if field != 'k'})
+    out[0]['bundle'] = bundle['k']  # tests find the bundle by name
+    for step in out:
+        step['part'] = True  # a step of a bundle: fits where its block fits, keeps its amount
     return out
 
 
 def _chain(acts, card, act_text=None):
     """Effects in order: ", then" between steps, ", and if you do," before a step that needs the one before it."""
-    texts = [(act_text or _act_text)(p, card) for p in acts]
-    if not any(p.get('link') == 'if_done' for p in acts[1:]):
+    texts = [(act_text or _act_text)(piece, card) for piece in acts]
+    if not any(piece.get('link') == 'if_done' for piece in acts[1:]):
         return _join(texts, ', then ')
     out = texts[0]
-    for p, t in zip(acts[1:], texts[1:]):
-        out += (', and if you do, ' if p.get('link') == 'if_done' else ', then ') + t
+    for piece, text in zip(acts[1:], texts[1:]):
+        out += (', and if you do, ' if piece.get('link') == 'if_done' else ', then ') + text
     return out
 
 
@@ -8956,66 +8997,89 @@ POWER_MULT = (0.8, 1.3, 1.7)
 EQUIP_ONLY = 0.55  # real Equip Spells: 39 of 70 say which monsters they equip to
 
 
+# _roll_parts: the least share of Fusion/Ritual Monsters and Ritual Spells with an effect, and the most a strong effect
+# can raise the chance of a timing, a condition and a cost.
+MIN_EFFECT_SHARE = 0.15
+MAX_TIMING_CHANCE = 0.95
+MAX_STATE_CHANCE = 0.8
+MAX_COST_CHANCE = 0.9
+
+
 def _roll_parts(rng, slot, card):
     """The parts {category: [pieces]} of one effect in a slot, following the real-card structure (STRUCTURE):
     effects first, then a timing, a condition and a cost at the slot's real rates, then limits and others.
     Slots with no structure use _roll_parts_classic."""
-    st = STRUCTURE.get(slot)
-    if not st:
+    structure = STRUCTURE.get(slot)
+    if not structure:
         return _roll_parts_classic(rng, slot, card)
     # Real-card structure: always-on or activated, then a timing, condition and cost at the slot's real rates.
-    parts = {c: [] for c in CATEGORIES}
+    parts = {category: [] for category in CATEGORIES}
     needs = slot not in MONSTER_SLOTS | {'m_none', 's_ritual'} or card.get('frame') == 'effect'
     chance = None
     if slot in EFFECT_CHANCE:
         chance = EFFECT_CHANCE_MOD.get(
-            slot, max(st['effect'], 0.15)
+            slot, max(structure['effect'], MIN_EFFECT_SHARE)
         )  # Fusion/Ritual Monsters, Ritual Spells: real share, at least 15% (or a mod's)
     if chance is None or rng.random() < chance:
         keys = _candidates('acts', slot, card)
-        auras = [k for k in keys if k in AURAS]
-        active = [k for k in keys if k not in AURAS]
+        auras = [key for key in keys if key in AURAS]
+        active = [key for key in keys if key not in AURAS]
         pool = keys
         if auras and active:
-            pool = auras if rng.random() < st['always_on'] else active
+            pool = auras if rng.random() < structure['always_on'] else active
         count = _roll_count(rng, 'acts', 1 if needs or chance is not None else 0, slot)
-        parts['acts'] = _unbundle([_roll_block(rng, 'acts', k, card) for k in _sample(rng, pool, count, 'acts', slot)])
+        parts['acts'] = _unbundle(
+            [_roll_block(rng, 'acts', key, card) for key in _sample(rng, pool, count, 'acts', slot)]
+        )
     acts = parts['acts']
     aura = bool(acts) and acts[0]['k'] in AURAS
-    m = POWER_MULT[_power(acts)]
-    ckeys = _candidates('conds', slot, card)
-    events = [k for k in ckeys if CONDS[k]['kind'] == 'event']
-    states = [k for k in ckeys if CONDS[k]['kind'] == 'state']
+    power_mult = POWER_MULT[_power(acts)]
+    cond_keys = _candidates('conds', slot, card)
+    events = [key for key in cond_keys if CONDS[key]['kind'] == 'event']
+    states = [key for key in cond_keys if CONDS[key]['kind'] == 'state']
     if card.get('level', 0) < 5:
-        events = [k for k in events if k != 'tribute_summoned']  # only a Level 5+ monster is Tribute Summoned
+        events = [key for key in events if key != 'tribute_summoned']  # only a Level 5+ monster is Tribute Summoned
     # An effect real cards only use after certain timings ("destroy the monster this card battled") brings one of them.
-    linked = [a for a in acts if ACTS.get(a['k'], {}).get('ctx_events')]
+    linked = [act for act in acts if ACTS.get(act['k'], {}).get('ctx_events')]
     if linked:
         ok = set(events)
-        for a in linked:
-            ok &= ACTS[a['k']]['ctx_events']
+        for act in linked:
+            ok &= ACTS[act['k']]['ctx_events']
         if ok:
             uses = ACTS[linked[0]['k']]['templates']
-            pick_from = [u[2] for u in uses if u[2] in ok and u[0] == slot] or [u[2] for u in uses if u[2] in ok]
+            pick_from = [use[2] for use in uses if use[2] in ok and use[0] == slot] or [
+                use[2] for use in uses if use[2] in ok
+            ]
             parts['conds'].append(_roll_block(rng, 'conds', rng.choice(pick_from), card))
         else:
-            parts['acts'] = acts = [a for a in acts if a not in linked]
-    timed = any(CONDS[p['k']]['kind'] == 'event' for p in parts['conds'])
-    if acts and not aura and not timed and events and rng.random() < min(0.95, st['timing'] * m):
-        parts['conds'] += [_roll_block(rng, 'conds', k, card) for k in _sample(rng, events, 1, 'conds', slot)]
-    if acts and states and rng.random() < min(0.8, (st['aura_state'] if aura else st['state']) * m):
-        parts['conds'] += [_roll_block(rng, 'conds', k, card) for k in _sample(rng, states, 1, 'conds', slot)]
-    if acts and not aura and rng.random() < min(0.9, st['cost'] * m):
+            parts['acts'] = acts = [act for act in acts if act not in linked]
+    timed = any(CONDS[piece['k']]['kind'] == 'event' for piece in parts['conds'])
+    if (
+        acts
+        and not aura
+        and not timed
+        and events
+        and rng.random() < min(MAX_TIMING_CHANCE, structure['timing'] * power_mult)
+    ):
+        parts['conds'] += [_roll_block(rng, 'conds', key, card) for key in _sample(rng, events, 1, 'conds', slot)]
+    if (
+        acts
+        and states
+        and rng.random() < min(MAX_STATE_CHANCE, (structure['aura_state'] if aura else structure['state']) * power_mult)
+    ):
+        parts['conds'] += [_roll_block(rng, 'conds', key, card) for key in _sample(rng, states, 1, 'conds', slot)]
+    if acts and not aura and rng.random() < min(MAX_COST_CHANCE, structure['cost'] * power_mult):
         parts['costs'] = [
-            _roll_block(rng, 'costs', k, card) for k in _sample(rng, _candidates('costs', slot, card), 1, 'costs', slot)
+            _roll_block(rng, 'costs', key, card)
+            for key in _sample(rng, _candidates('costs', slot, card), 1, 'costs', slot)
         ]
     for cat in ('limits', 'others'):
         count = _roll_count(rng, cat, 0, slot)
         parts[cat] = [
-            _roll_block(rng, cat, k, card) for k in _sample(rng, _candidates(cat, slot, card), count, cat, slot)
+            _roll_block(rng, cat, key, card) for key in _sample(rng, _candidates(cat, slot, card), count, cat, slot)
         ]
     if slot == 's_equip' and 'equip_only' in _candidates('limits', slot, card) and rng.random() < EQUIP_ONLY:
-        parts['limits'] = [p for p in parts['limits'] if p['k'] != 'equip_only'] + [
+        parts['limits'] = [piece for piece in parts['limits'] if piece['k'] != 'equip_only'] + [
             _roll_block(rng, 'limits', 'equip_only', card)
         ]
     return parts
@@ -9026,7 +9090,7 @@ def _roll_parts_classic(rng, slot, card):
     how likely costs and timings are."""
     parts = {}
     # Effects first, so how strong they are can decide how likely costs and timings are (POWER_DECAY).
-    for cat in ['acts'] + [c for c in CATEGORIES if c != 'acts']:
+    for cat in ['acts'] + [category for category in CATEGORIES if category != 'acts']:
         power = _power(parts.get('acts', []))
         # A Spell/Trap must do something and an Effect Monster has an effect (a Ritual Spell already Ritual Summons).
         needs = cat == 'acts' and (slot not in MONSTER_SLOTS | {'m_none', 's_ritual'} or card.get('frame') == 'effect')
@@ -9035,14 +9099,16 @@ def _roll_parts_classic(rng, slot, card):
         else:
             count = _roll_count(rng, cat, 1 if needs else 0, slot, power)
         keys = _candidates(cat, slot, card)
-        parts[cat] = [_roll_block(rng, cat, k, card) for k in _sample(rng, keys, count)]
-    return {c: parts[c] for c in CATEGORIES}  # the usual order (the rules check categories in this order)
+        parts[cat] = [_roll_block(rng, cat, key, card) for key in _sample(rng, keys, count)]
+    return {
+        category: parts[category] for category in CATEGORIES
+    }  # the usual order (the rules check categories in this order)
 
 
 # ---------------------------------------------------------------- rules
 def _event(parts):
     """The key of the effect's timing (its one 'event' condition), or None."""
-    return next((p['k'] for p in parts['conds'] if CONDS[p['k']]['kind'] == 'event'), None)
+    return next((piece['k'] for piece in parts['conds'] if CONDS[piece['k']]['kind'] == 'event'), None)
 
 
 FREE_IN_DEAL = {'control_named'}  # 'needed' pieces real cards also use alone
@@ -9063,33 +9129,36 @@ def _contradiction(parts, slot):
     """A condition that a place is empty together with a cost or action that needs a card from that place
     (EMPTY_PLACE), as (category, index, reason), or None."""
     conds = parts.get('conds', [])
-    empty = [(p['k'],) + EMPTY_PLACE[p['k']] for p in conds if p['k'] in EMPTY_PLACE]
+    empty = [(piece['k'],) + EMPTY_PLACE[piece['k']] for piece in conds if piece['k'] in EMPTY_PLACE]
     empty += [
         ('hand_count',) + EMPTY_PLACE['standby_empty_hand']
-        for p in conds
-        if p['k'] == 'hand_count' and p.get('n') == 0 and p.get('mode') != 'min' and p.get('side') != 'opp'
+        for piece in conds
+        if piece['k'] == 'hand_count'
+        and piece.get('n') == 0
+        and piece.get('mode') != 'min'
+        and piece.get('side') != 'opp'
     ]
     if not empty:
         return None
     card = {'slot': slot, 'name': 'X'}
     texts = []
     for cat in ('costs', 'acts'):
-        for i, p in enumerate(parts.get(cat, [])):
-            meta = CATEGORIES[cat].get(p['k'], {})
+        for i, piece in enumerate(parts.get(cat, [])):
+            meta = CATEGORIES[cat].get(piece['k'], {})
             try:
-                t = _fmt(meta.get('tclause', '') + ' ' + meta.get('gen_text', meta.get('text', '')), p, card)
+                text = _fmt(meta.get('tclause', '') + ' ' + meta.get('gen_text', meta.get('text', '')), piece, card)
             except Exception:
-                t = meta.get('text', '')
-            texts.append((cat, i, t))
+                text = meta.get('text', '')
+            texts.append((cat, i, text))
     for key, rx, why in empty:
-        for cat, i, t in texts:
-            if re.search(rx, t):
+        for cat, i, text in texts:
+            if re.search(rx, text):
                 return cat, i, f'contradiction: {why}, but it needs a card there'
         # a monster on the field is a monster you control, so its effect cannot need "you control no monsters"
         if (
             key == 'no_monsters'
             and slot[0] == 'm'
-            and not any(ACTS.get(p['k'], {}).get('hand') for p in parts.get('acts', []))
+            and not any(ACTS.get(piece['k'], {}).get('hand') for piece in parts.get('acts', []))
             and not (_event(parts) and CONDS.get(_event(parts), {}).get('gy'))
         ):
             return 'conds', 0, 'contradiction: this monster is a monster you control'
@@ -9104,19 +9173,21 @@ HAND_SUMMON = re.compile(r'Special Summon this card from (?:your )?hand', re.I)
 def _place_contradiction(parts):
     """A timing that happens to this card on the field ("If this card destroys a monster by battle") with an action
     that needs it in the hand ("Special Summon this card from your hand")."""
-    ev = _event(parts)
-    if not ev:
+    event = _event(parts)
+    if not event:
         return None
-    et = CONDS.get(ev, {}).get('text', '')
+    event_text = CONDS.get(event, {}).get('text', '')
     # "if this Defense Position card was attacked" is about this card on the field too (Nov 21, Ultimate Insect LV5)
-    if ev != 'flip' and not re.search(
-        r'\bthis (?:face-up |face-down |Set |(?:Defense|Attack) Position )*(?:card|monster)\b|this face-up', et, re.I
+    if event != 'flip' and not re.search(
+        r'\bthis (?:face-up |face-down |Set |(?:Defense|Attack) Position )*(?:card|monster)\b|this face-up',
+        event_text,
+        re.I,
     ):
         return None
-    if re.match(r'(?i)from your hand\b', et) or re.search(r'(?i)this card is in your hand', et):
+    if re.match(r'(?i)from your hand\b', event_text) or re.search(r'(?i)this card is in your hand', event_text):
         return None  # a hand timing
-    for i, p in enumerate(parts.get('acts', [])):
-        meta = CATEGORIES['acts'].get(p['k'], {})
+    for i, piece in enumerate(parts.get('acts', [])):
+        meta = CATEGORIES['acts'].get(piece['k'], {})
         if meta.get('hand') or HAND_SUMMON.search(meta.get('text', '')):
             return (
                 'acts',
@@ -9124,8 +9195,8 @@ def _place_contradiction(parts):
                 'contradiction: the timing needs this card on the field or in the GY, the action needs it in the hand',
             )
     # costs too: "FLIP: You can discard this card from your hand" (Nov 20)
-    for i, p in enumerate(parts.get('costs', [])):
-        if SELF_FROM_HAND.search(COSTS.get(p['k'], {}).get('text', '')):
+    for i, piece in enumerate(parts.get('costs', [])):
+        if SELF_FROM_HAND.search(COSTS.get(piece['k'], {}).get('text', '')):
             return (
                 'costs',
                 i,
@@ -9182,9 +9253,9 @@ def _text_problem(parts, slot):
     if slot in ('m_fusion', 'm_ritual') and _event(parts) in ('flip', 'flip_summoned', 'flip_summon'):
         return 'a Fusion or Ritual Monster is never Flip Summoned'
     # "your opponent has at least 4 cards in their hand and your opponent has 3 or fewer cards in their hand" (Nov 20)
-    hc = [p for p in parts.get('conds', []) if p['k'] == 'hand_count']
-    for a in hc:
-        for b in hc:
+    hand_conds = [piece for piece in parts.get('conds', []) if piece['k'] == 'hand_count']
+    for a in hand_conds:
+        for b in hand_conds:
             if (
                 a is not b
                 and a.get('side') == b.get('side')
@@ -9194,35 +9265,35 @@ def _text_problem(parts, slot):
             ):
                 return 'two hand-size conditions that cannot both hold'
     try:
-        t = effect_text({'slot': slot, 'name': 'X', 'parts': parts})
+        text = effect_text({'slot': slot, 'name': 'X', 'parts': parts})
     except Exception:
         return None
     for rx, before in ORPHANS:
-        m = re.search(rx, t)
-        if m and not re.search(before, t[: m.start()], re.I):
-            return 'refers to something it does not have: ' + m.group(0)
+        match = re.search(rx, text)
+        if match and not re.search(before, text[: match.start()], re.I):
+            return 'refers to something it does not have: ' + match.group(0)
     # an always-on piece in an effect that is activated: "Once per turn: You can cannot be destroyed by battle with a Level 7
     # or lower monster; ..." (Satellite Cannon's text, Nov 29); it stays a card's whole effect
     if (
         parts['acts']
         and parts['acts'][0]['k'] not in AURAS
-        and any(re.match(r'(?i)cannot\b', _act_text(p, {'slot': slot, 'name': 'X'})) for p in parts['acts'])
+        and any(re.match(r'(?i)cannot\b', _act_text(piece, {'slot': slot, 'name': 'X'})) for piece in parts['acts'])
     ):
         return 'an always-on piece in an activated effect'
-    ev = _event(parts)
-    et = CONDS.get(ev, {}).get('text', '') if ev else ''
-    body = t.split(':', 1)[1] if ':' in t else t
+    event = _event(parts)
+    event_text = CONDS.get(event, {}).get('text', '') if event else ''
+    body = text.split(':', 1)[1] if ':' in text else text
     # "that Summoned monster" is the one its timing Summoned, so the timing Summons a monster other than this card (Discord
     # Nov 24, "Last Turn": "When one of your monsters is sent from the field to your GY: Target that Summoned monster")
-    if SUMMONED_REF.search(t):
-        evp = next((p for p in parts['conds'] if p['k'] == ev), None) if ev else None
-        et_full = _piece_text('conds', evp, slot) if evp else ''
-        if not re.search(r'Summon', et_full) or FRESH_EVENT.search(et_full):
+    if SUMMONED_REF.search(text):
+        event_piece = next((piece for piece in parts['conds'] if piece['k'] == event), None) if event else None
+        event_full_text = _piece_text('conds', event_piece, slot) if event_piece else ''
+        if not re.search(r'Summon', event_full_text) or FRESH_EVENT.search(event_full_text):
             return 'refers to a Summoned monster its timing does not have'
     if (
-        ev
-        and GONE_EVENT.search(et)
-        and not any(SUMMONS_SELF.search(_act_text(p, {'slot': slot, 'name': 'X'})) for p in parts['acts'])
+        event
+        and GONE_EVENT.search(event_text)
+        and not any(SUMMONS_SELF.search(_act_text(piece, {'slot': slot, 'name': 'X'})) for piece in parts['acts'])
     ):
         if ON_FIELD_ACT.search(body):
             return 'this card has left the field, but the effect needs it there'
@@ -9237,55 +9308,61 @@ def _text_problem(parts, slot):
         return 'an action on this card after another action removed it'
     # "When this card is Normal Summoned, if this card has destroyed 1 or more monsters by battle" can never hold (Nov 23)
     if (
-        ev
-        and re.search(r'(?i)this card is (?:Normal |Flip |Special |Tribute )?Summoned', et)
-        and any(p['k'] == 'kills' for p in parts.get('conds', []))
+        event
+        and re.search(r'(?i)this card is (?:Normal |Flip |Special |Tribute )?Summoned', event_text)
+        and any(piece['k'] == 'kills' for piece in parts.get('conds', []))
     ):
         return 'a monster just Summoned has destroyed nothing by battle'
     # 500-card review (Nov 24)
     # "When your opponent Normal or Special Summons a monster, if it is your turn": your opponent Normal or Flip Summons
     # only on their own turn (Nov 24, "The Eye of Truth")
     if (
-        ev
-        and re.search(r'(?i)your opponent (?:[\w, ]*?)(?:Normal|Flip)\b[\w, ]*Summons', et)
+        event
+        and re.search(r'(?i)your opponent (?:[\w, ]*?)(?:Normal|Flip)\b[\w, ]*Summons', event_text)
         and any(
             re.search(
                 r'(?i)^it is your turn$|^it is your (?:Main|Battle)',
-                _fmt(CONDS.get(p['k'], {}).get('text', ''), p, {'slot': slot, 'name': 'X'}).strip(),
+                _fmt(CONDS.get(piece['k'], {}).get('text', ''), piece, {'slot': slot, 'name': 'X'}).strip(),
             )
-            for p in parts.get('conds', [])
-            if CONDS.get(p['k'], {}).get('kind') == 'state'
+            for piece in parts.get('conds', [])
+            if CONDS.get(piece['k'], {}).get('kind') == 'state'
         )
     ):
         return 'your opponent does not Normal or Flip Summon during your turn'
     # a Fusion Monster is never in the hand or the Deck: "If this card is sent from your hand to the GY ..." on a Fusion
     if (
         slot == 'm_fusion'
-        and ev
-        and re.search(r'(?i)from your (?:hand|Deck)|discarded|this card is in your hand|added from your Deck', et)
+        and event
+        and re.search(
+            r'(?i)from your (?:hand|Deck)|discarded|this card is in your hand|added from your Deck', event_text
+        )
     ):
         return 'a Fusion Monster is never in the hand or the Deck'
     # "When this Set card is destroyed ...: ... for each monster in your GY when this card was activated" (never activated)
-    if ev and re.search(r'(?i)this Set card', et) and re.search(r'(?i)when this card was activated', body):
+    if event and re.search(r'(?i)this Set card', event_text) and re.search(r'(?i)when this card was activated', body):
         return 'this card was never activated'
     # "During your End Phase: ... the turn player takes 500 damage" only ever hurts you
     if (
-        ev
-        and re.search(r'(?i)\byour (?:End|Standby|Draw) Phase|during your turn', et)
+        event
+        and re.search(r'(?i)\byour (?:End|Standby|Draw) Phase|during your turn', event_text)
         and re.search(r'(?i)the turn player takes', body)
     ):
         return 'damage to the turn player during your own turn'
     # "If this card is sent from the field to the GY: Make this card unable to attack ...; ..." (Nov 23): a cost on this
     # card on the field after it left
-    if ev and GONE_EVENT.search(et) and any(p['k'] in FIELD_SELF_COSTS for p in parts.get('costs', [])):
+    if (
+        event
+        and GONE_EVENT.search(event_text)
+        and any(piece['k'] in FIELD_SELF_COSTS for piece in parts.get('costs', []))
+    ):
         return 'this card has left the field, but its cost needs it there'
     # "You can send this card to the GY; change this card to face-up Defense Position" (Nov 21): the cost took this card
     # off the field (or out of the hand), so an action on this card on the field cannot happen
-    if any(p['k'] in SELF_GONE_COSTS for p in parts.get('costs', [])):
+    if any(piece['k'] in SELF_GONE_COSTS for piece in parts.get('costs', [])):
         after = (body.split(';', 1)[1] if ';' in body else '').strip()
         # "You can Tribute this card; Special Summon this card from your hand" (Dec 7 engine test stall): the cost needs this
         # card on the field, the action needs it in the hand
-        if any(p['k'] in FIELD_SELF_COSTS for p in parts.get('costs', [])) and re.search(
+        if any(piece['k'] in FIELD_SELF_COSTS for piece in parts.get('costs', [])) and re.search(
             r'(?i)\bthis card from your hand\b', after
         ):
             return 'the cost needs this card on the field, but the effect needs it in the hand'
@@ -9295,9 +9372,9 @@ def _text_problem(parts, slot):
         ):
             return 'the cost removed this card, but the effect needs it on the field'
     # "FLIP: ... Special Summon this banished card" (Nov 20): the timing has this card on the field
-    if ev and (ev.startswith('flip') or FIELD_EVENT.search(et)) and AWAY_ACT.search(body):
+    if event and (event.startswith('flip') or FIELD_EVENT.search(event_text)) and AWAY_ACT.search(body):
         return 'this card is on the field, but the effect needs it in the GY or banished'
-    return _self_defeating(parts, slot, body, et)
+    return _self_defeating(parts, slot, body, event_text)
 
 
 # Effects that defeat themselves (Discord Nov 25: "When this card changes from Attack Position to Defense Position: You
@@ -9330,35 +9407,35 @@ def _self_defeating(parts, slot, body, et):
     head, after = body.split(';', 1) if ';' in body and parts.get('costs') else ('', body)
     # an LP cost at least as big as the flat LP the same effect gains ("Pay 1000 LP; gain 1000 LP"); "gain 300 LP for each
     # monster" can still be worth it
-    paid = sum(int(x) for x in re.findall(r'(?i)\bpay (\d+) LP\b', body))
-    gains = [int(x) for x in FLAT_LP_GAIN.findall(body)]
+    paid = sum(int(amount) for amount in re.findall(r'(?i)\bpay (\d+) LP\b', body))
+    gains = [int(amount) for amount in FLAT_LP_GAIN.findall(body)]
     if paid and gains and sum(gains) <= paid:
         return 'pays as much LP as it gains, or more'
     # this card gains and loses the same stat in one effect ("this card permanently loses 500 ATK, then this card
     # permanently gains 500 ATK")
     moves = {}
     for verb, _, stat in SELF_STAT.findall(body):
-        for s in ('ATK', 'DEF'):
-            if s in stat:
-                moves.setdefault(s, set()).add(verb.lower())
-    if any(len(v) > 1 for v in moves.values()):
+        for stat_name in ('ATK', 'DEF'):
+            if stat_name in stat:
+                moves.setdefault(stat_name, set()).add(verb.lower())
+    if any(len(verbs) > 1 for verbs in moves.values()):
         return 'this card gains and loses the same stat'
     if AWAY_ACT.search(after):
         # a timing or condition with this card on the field, and an action on it in the GY or banished ("during your Standby
         # Phase, while this card is face-up in Defense Position: You can Special Summon this card from your GY")
         states = [
-            _piece_text('conds', p, slot)
-            for p in parts.get('conds', [])
-            if CONDS.get(p['k'], {}).get('kind') != 'event'
+            _piece_text('conds', piece, slot)
+            for piece in parts.get('conds', [])
+            if CONDS.get(piece['k'], {}).get('kind') != 'event'
         ]
         # ("If this face-up card is destroyed: Special Summon this card from your GY" has left the field: fine)
         gone = GONE_SELF.search(et or '')
-        if (FIELD_STATE.search(et or '') and not gone) or any(FIELD_STATE.search(t) for t in states):
+        if (FIELD_STATE.search(et or '') and not gone) or any(FIELD_STATE.search(state_text) for state_text in states):
             return 'this card is on the field, but the effect needs it in the GY or banished'
         # a cost that moves this card, then an action on it in the GY or banished: the effect is used from the GY, where the
         # cost cannot be paid (and a card moved by its own cost is no longer the card the effect acts on)
         if SELF_MOVING_COST.search(head) or any(
-            p['k'] in SELF_GONE_COSTS | FIELD_SELF_COSTS for p in parts.get('costs', [])
+            piece['k'] in SELF_GONE_COSTS | FIELD_SELF_COSTS for piece in parts.get('costs', [])
         ):
             return 'the cost moves this card, but the effect needs it in the GY or banished'
     return None
@@ -9425,8 +9502,12 @@ def _fresh_timing(parts, slot):
     """The effect happens as this card arrives: its timing Summons or flips it, or it is a Spell/Trap used once."""
     if slot in ONE_SHOT:
         return True
-    ev = next((p for p in parts.get('conds', []) if CONDS.get(p['k'], {}).get('kind') == 'event'), None)
-    return bool(ev) and (ev['k'] == 'flip' or bool(FRESH_EVENT.search(_piece_text('conds', ev, slot))))
+    event_piece = next(
+        (piece for piece in parts.get('conds', []) if CONDS.get(piece['k'], {}).get('kind') == 'event'), None
+    )
+    return bool(event_piece) and (
+        event_piece['k'] == 'flip' or bool(FRESH_EVENT.search(_piece_text('conds', event_piece, slot)))
+    )
 
 
 def _history_contradiction(parts, slot):
@@ -9435,10 +9516,10 @@ def _history_contradiction(parts, slot):
     if not _fresh_timing(parts, slot):
         return None
     for cat in ('conds', 'costs', 'acts'):
-        for i, p in enumerate(parts.get(cat, [])):
-            if cat == 'conds' and CONDS.get(p['k'], {}).get('kind') == 'event':
+        for i, piece in enumerate(parts.get(cat, [])):
+            if cat == 'conds' and CONDS.get(piece['k'], {}).get('kind') == 'event':
                 continue
-            if NEEDS_PAST.search(_piece_text(cat, p, slot)):
+            if NEEDS_PAST.search(_piece_text(cat, piece, slot)):
                 return (
                     cat,
                     i,
@@ -9459,73 +9540,79 @@ def problem(parts, slot):
         return bad
     # An effect that starts its own attack (Last Turn's Duel.ForceAttack) cannot use a battle timing: forcing an attack
     # while another attack is being declared or resolved hung the engine (Nov 19, Eatgaboon: opp_attack + last_turn).
-    ev = next((i for i, p in enumerate(parts.get('conds', [])) if CONDS.get(p['k'], {}).get('kind') == 'event'), None)
+    timing_index = next(
+        (i for i, piece in enumerate(parts.get('conds', [])) if CONDS.get(piece['k'], {}).get('kind') == 'event'), None
+    )
     if (
-        ev is not None
-        and any(p['k'] in FORCES_ATTACK for p in parts.get('acts', []))
-        and BATTLE_EVENT.search(parts['conds'][ev]['k'])
+        timing_index is not None
+        and any(piece['k'] in FORCES_ATTACK for piece in parts.get('acts', []))
+        and BATTLE_EVENT.search(parts['conds'][timing_index]['k'])
     ):
-        return ('conds', ev, 'an attack cannot be forced during another battle')
+        return ('conds', timing_index, 'an attack cannot be forced during another battle')
     seen = set()
     for cat, items in parts.items():
-        for i, p in enumerate(items):
-            if (cat, p['k']) in seen and not _RELAXED[0]:
+        for i, piece in enumerate(items):
+            if (cat, piece['k']) in seen and not _RELAXED[0]:
                 return cat, i, 'the same block twice'  # real effects: ATK and DEF auras
-            seen.add((cat, p['k']))
-            fits = CATEGORIES[cat][p['k']]['fits']
+            seen.add((cat, piece['k']))
+            fits = CATEGORIES[cat][piece['k']]['fits']
             if _RELAXED[0]:
                 if slot not in fits:
                     return cat, i, 'does not fit this kind of card'
-            elif not (p.get('part') and slot in fits) and not _generator_fit(p['k'], slot, CATEGORIES[cat][p['k']]):
+            elif not (piece.get('part') and slot in fits) and not _generator_fit(
+                piece['k'], slot, CATEGORIES[cat][piece['k']]
+            ):
                 return cat, i, 'does not fit this kind of card'
-    conds, costs, acts, limits, others = (parts[c] for c in CATEGORIES)
-    events = [i for i, p in enumerate(conds) if CONDS[p['k']]['kind'] == 'event']
+    conds, costs, acts, limits, others = (parts[category] for category in CATEGORIES)
+    events = [i for i, piece in enumerate(conds) if CONDS[piece['k']]['kind'] == 'event']
     if len(events) > 1:
         return 'conds', events[1], 'two timings'
     event = _event(parts)
     # Instant wins: the only effect, with a win condition and WIN_MIN_CONDITIONS conditions in all. Win
     # conditions never appear without one.
-    wins = [i for i, p in enumerate(acts) if p['k'] == 'win']
-    wconds = [i for i, p in enumerate(conds) if p['k'] in WIN_CONDS]
+    wins = [i for i, piece in enumerate(acts) if piece['k'] == 'win']
+    win_conds = [i for i, piece in enumerate(conds) if piece['k'] in WIN_CONDS]
     if wins:
         if len(acts) > 1:
             return (
                 'acts',
-                next(i for i, p in enumerate(acts) if p['k'] != 'win'),
+                next(i for i, piece in enumerate(acts) if piece['k'] != 'win'),
                 'winning ends the Duel, so nothing comes with it',
             )
-        if not wconds or len(conds) < WIN_MIN_CONDITIONS:
+        if not win_conds or len(conds) < WIN_MIN_CONDITIONS:
             return 'acts', wins[0], f'an instant win needs a win condition and {WIN_MIN_CONDITIONS} or more conditions'
-    elif wconds:
-        return 'conds', wconds[0], 'a win condition with no win effect'
+    elif win_conds:
+        return 'conds', win_conds[0], 'a win condition with no win effect'
     # A countdown win needs one more condition on top of its turns (user: at least 2 conditions).
-    for i, p in enumerate(acts):
-        if p['k'] == 'final_countdown' and not any(CONDS[c['k']]['kind'] == 'state' for c in conds):
+    for i, piece in enumerate(acts):
+        if piece['k'] == 'final_countdown' and not any(CONDS[cond['k']]['kind'] == 'state' for cond in conds):
             return 'acts', i, 'a countdown win needs a condition as well as its turns'
     # Unique mechanics: what each one always brings, and effects that must be alone on their card.
-    have = {p['k'] for p in conds} | {p['k'] for p in costs}
-    for i, p in enumerate(acts):
-        meta = CATEGORIES['acts'][p['k']]
+    have = {piece['k'] for piece in conds} | {piece['k'] for piece in costs}
+    for i, piece in enumerate(acts):
+        meta = CATEGORIES['acts'][piece['k']]
         for need in meta.get('needs', ()):
             if need not in have:
                 return 'acts', i, f'needs "{need}"'
         if meta.get('no_conds') and conds:
             return 'conds', 0, f'its pieces are its conditions'
         if meta.get('alone') and len(acts) > 1:
-            return 'acts', next(j for j in range(len(acts)) if j != i), f'"{p["k"]}" is the only effect on its card'
-    needed = {n for p in acts for n in CATEGORIES['acts'][p['k']].get('needs', ())}
+            return 'acts', next(j for j in range(len(acts)) if j != i), f'"{piece["k"]}" is the only effect on its card'
+    needed = {need_key for piece in acts for need_key in CATEGORIES['acts'][piece['k']].get('needs', ())}
     for cat in ('conds', 'costs'):
-        for i, p in enumerate(parts[cat]):
+        for i, piece in enumerate(parts[cat]):
             if (
-                CATEGORIES[cat][p['k']].get('needed')
-                and p['k'] not in needed
-                and not (_RELAXED[0] and p['k'] in FREE_IN_DEAL)
+                CATEGORIES[cat][piece['k']].get('needed')
+                and piece['k'] not in needed
+                and not (_RELAXED[0] and piece['k'] in FREE_IN_DEAL)
             ):
                 return cat, i, 'only comes with the effect that needs it'
     # Vanilla-like effects (user, Nov 16): one requirement ("your LP are 2000 or less and you have less LP than your
     # opponent" overlapped), at most EFFECT_CAPS costs and actions. Win conditions and pieces an effect needs stay;
     # a rolled piece goes first.
-    states = [i for i, p in enumerate(conds) if CONDS[p['k']]['kind'] == 'state' and p['k'] not in WIN_CONDS]
+    states = [
+        i for i, piece in enumerate(conds) if CONDS[piece['k']]['kind'] == 'state' and piece['k'] not in WIN_CONDS
+    ]
     for cat, idx, limit, why in (
         ()
         if _RELAXED[0]
@@ -9539,106 +9626,112 @@ def problem(parts, slot):
             free = [i for i in idx if parts[cat][i]['k'] not in needed]
             if free:
                 return cat, free[-1], why
-    auras = [i for i, p in enumerate(acts) if p['k'] in AURAS]
+    auras = [i for i, piece in enumerate(acts) if piece['k'] in AURAS]
     if auras:
         # Always-on: no activation, so nothing that belongs to activating.
         if len(auras) < len(acts):
             return (
                 'acts',
-                next(i for i, p in enumerate(acts) if p['k'] not in AURAS),
+                next(i for i, piece in enumerate(acts) if piece['k'] not in AURAS),
                 'mixes always-on and activated effects',
             )
         if costs and not _RELAXED[0]:
             return 'costs', 0, 'always-on effects have no cost'
         if event is not None:
             return 'conds', events[0], 'always-on effects have no timing'
-        for i, p in enumerate(limits):
-            if p['k'] not in ('cannot_ss', 'cannot_ss_gy', 'summon_by', 'equip_only'):
+        for i, piece in enumerate(limits):
+            if piece['k'] not in ('cannot_ss', 'cannot_ss_gy', 'summon_by', 'equip_only'):
                 return 'limits', i, 'always-on effects are not activated'
-        for i, p in enumerate(others):
-            if OTHERS[p['k']].get('wrap'):
+        for i, piece in enumerate(others):
+            if OTHERS[piece['k']].get('wrap'):
                 return 'others', i, 'always-on effects toss no coins'
     # Effects that only make sense after a certain timing ("negate the attack" needs an attack).
-    for i, p in enumerate(acts):
+    for i, piece in enumerate(acts):
         if _RELAXED[0]:
             continue  # the deal picks the timing (_event_need), its real card's included
-        ctx = ACTS.get(p['k'], {}).get('ctx')
+        ctx = ACTS.get(piece['k'], {}).get('ctx')
         if ctx and ctx != event:
             return 'acts', i, f'needs the timing "{ctx}"'
-        evs = ACTS.get(p['k'], {}).get('ctx_events')
-        if evs and event not in evs:
+        timings = ACTS.get(piece['k'], {}).get('ctx_events')
+        if timings and event not in timings:
             return 'acts', i, 'needs one of the timings real cards use it with'
     # A mandatory trigger costs nothing (real ones never ask for a cost).
-    evp = next((p for p in conds if CONDS[p['k']]['kind'] == 'event'), None)
-    if evp and (CONDS[evp['k']].get('forced') or evp.get('mandatory')) and costs and not _RELAXED[0]:
+    event_piece = next((piece for piece in conds if CONDS[piece['k']]['kind'] == 'event'), None)
+    if (
+        event_piece
+        and (CONDS[event_piece['k']].get('forced') or event_piece.get('mandatory'))
+        and costs
+        and not _RELAXED[0]
+    ):
         return 'costs', 0, 'a mandatory effect has no cost'
-    targets = [i for i, p in enumerate(acts) if ACTS.get(p['k'], {}).get('target')]
+    targets = [i for i, piece in enumerate(acts) if ACTS.get(piece['k'], {}).get('target')]
     if len(targets) > 1:
         return 'acts', targets[1], 'two targets in one effect'
     # Where this card is when the effect is used: the GY (after "destroyed and sent to the GY"), the hand or Deck
     # (Dark Sage's "Special Summon this card"), or the field.
     in_gy = bool(event and CONDS[event].get('gy'))
-    in_hand = any(ACTS.get(p['k'], {}).get('hand') for p in acts)
-    for i, p in enumerate(acts):
-        meta = ACTS.get(p['k'], {})
+    in_hand = any(ACTS.get(piece['k'], {}).get('hand') for piece in acts)
+    for i, piece in enumerate(acts):
+        meta = ACTS.get(piece['k'], {})
         if (meta.get('self') or meta.get('moves')) and (in_gy or in_hand):
             return 'acts', i, 'this card is not on the field then'
         if meta.get('moves') and any(
-            ACTS.get(a['k'], {}).get('self') or (a is not p and ACTS.get(a['k'], {}).get('moves')) for a in acts
+            ACTS.get(act['k'], {}).get('self') or (act is not piece and ACTS.get(act['k'], {}).get('moves'))
+            for act in acts
         ):
             return 'acts', i, 'this card moves away, but another effect needs it'
-    for i, p in enumerate(costs):
-        meta = COSTS[p['k']]
+    for i, piece in enumerate(costs):
+        meta = COSTS[piece['k']]
         if meta.get('gy') and not in_gy:
             return 'costs', i, 'only works from the GY'
         if meta.get('field') and (in_gy or in_hand):
             return 'costs', i, 'this card is not on the field'
         if meta.get('leaves') and any(
-            ACTS.get(a['k'], {}).get('self') or ACTS.get(a['k'], {}).get('moves') for a in acts
+            ACTS.get(act['k'], {}).get('self') or ACTS.get(act['k'], {}).get('moves') for act in acts
         ):
             return 'costs', i, 'this card leaves, but the effect needs it'
-    if any(p['k'] == 'tribute_self' for p in costs) and any(p['k'] == 'tribute_other' for p in costs):
-        return 'costs', [p['k'] for p in costs].index('tribute_other'), 'two Tributes'
-    for i, p in enumerate(limits):
-        if p['k'] == 'no_ss' and any(ACTS.get(a['k'], {}).get('ss') for a in acts):
+    if any(piece['k'] == 'tribute_self' for piece in costs) and any(piece['k'] == 'tribute_other' for piece in costs):
+        return 'costs', [piece['k'] for piece in costs].index('tribute_other'), 'two Tributes'
+    for i, piece in enumerate(limits):
+        if piece['k'] == 'no_ss' and any(ACTS.get(act['k'], {}).get('ss') for act in acts):
             return 'limits', i, 'it would forbid its own Special Summon'
-        if p['k'] == 'self_no_attack' and (in_gy or any(c['k'] in ('tribute_self',) for c in costs)):
+        if piece['k'] == 'self_no_attack' and (in_gy or any(cost['k'] in ('tribute_self',) for cost in costs)):
             return 'limits', i, 'this card is not on the field'
-        if p['k'] == 'opt' and slot in ONE_SHOT:
+        if piece['k'] == 'opt' and slot in ONE_SHOT:
             return 'limits', i, 'a card used once has no once-per-turn'
-    once = [i for i, p in enumerate(limits) if LIMITS[p['k']].get('once')]
+    once = [i for i, piece in enumerate(limits) if LIMITS[piece['k']].get('once')]
     if len(once) > 1:
         return 'limits', once[1], 'two once-per-turn limits'
-    wraps = [i for i, p in enumerate(others) if OTHERS[p['k']].get('wrap')]
+    wraps = [i for i, piece in enumerate(others) if OTHERS[piece['k']].get('wrap')]
     if len(wraps) > 1:
         return 'others', wraps[1], 'two coin/dice rolls'
     for i in wraps:
-        k = others[i]['k']
+        key = others[i]['k']
         if not acts:
             return 'others', i, 'nothing to toss for'
-        if k == 'dice_mult' and not all(a['k'] in NUMERIC for a in acts):
+        if key == 'dice_mult' and not all(act['k'] in NUMERIC for act in acts):
             return 'others', i, 'the die needs an amount to multiply'
-        if k == 'dice_branch' and len(acts) not in (1, 2):
+        if key == 'dice_branch' and len(acts) not in (1, 2):
             return 'others', i, 'needs 1 or 2 effects'
-        if any(a['k'] in COUNTER_ACTS | {'negate_targeting'} for a in acts):
+        if any(act['k'] in COUNTER_ACTS | {'negate_targeting'} for act in acts):
             return 'others', i, 'a negate does not wait for a coin'
-        if any(ACTS.get(a['k'], {}).get('dice') for a in acts):
+        if any(ACTS.get(act['k'], {}).get('dice') for act in acts):
             return 'others', i, 'this effect rolls its own dice'
-    for i, p in enumerate(limits):
-        if slot == 's_ritual' and p['k'] == 'no_ss':
+    for i, piece in enumerate(limits):
+        if slot == 's_ritual' and piece['k'] == 'no_ss':
             return 'limits', i, 'it would forbid its own Ritual Summon'
     # A Ritual Spell's costs, conditions and limits belong to its Ritual Summon, so they need no extra effect.
     if not acts and slot == 's_ritual':
         conds = costs = limits = []
     # Upkeeps and curses are drawbacks that stand on their own; everything else needs an effect.
     alone_ok = ('upkeep', 'curse_damage')
-    if not acts and (costs or limits or [p for p in others if p['k'] not in alone_ok] or conds):
+    if not acts and (costs or limits or [piece for piece in others if piece['k'] not in alone_ok] or conds):
         cat = next(
-            c
-            for c in ('costs', 'limits', 'others', 'conds')
-            if parts[c] and (c != 'others' or [p for p in others if p['k'] not in alone_ok])
+            category
+            for category in ('costs', 'limits', 'others', 'conds')
+            if parts[category] and (category != 'others' or [piece for piece in others if piece['k'] not in alone_ok])
         )
-        idx = 0 if cat != 'others' else next(i for i, p in enumerate(others) if p['k'] not in alone_ok)
+        idx = 0 if cat != 'others' else next(i for i, piece in enumerate(others) if piece['k'] not in alone_ok)
         return cat, idx, 'no effect to attach it to'
     if (slot == 's_normal' or slot == 's_quick' and not _RELAXED[0]) and event:
         return 'conds', events[0], 'Spells are activated, they have no timing'
@@ -9653,59 +9746,62 @@ def _pull_timing(parts, slot, log):
     # has none yet and can use it, instead of being thrown away.
     if _event(parts):
         return
-    for p in parts['acts']:
-        ctx = ACTS.get(p['k'], {}).get('ctx')
+    for piece in parts['acts']:
+        ctx = ACTS.get(piece['k'], {}).get('ctx')
         if ctx and slot in CONDS[ctx]['fits']:
             parts['conds'].append({'k': ctx})
-            log.append(f"added timing '{ctx}' for '{p['k']}'")
+            log.append(f"added timing '{ctx}' for '{piece['k']}'")
             return
 
 
 def _pull_needs(rng, parts, slot, log):
     # A unique effect brings the conditions and costs it always has (Last Turn: LP 2000 or less, on your opponent's
     # turn), so a rare roll is not thrown away. A countdown win also gets one ordinary condition.
-    for p in list(parts['acts']):
-        meta = CATEGORIES['acts'][p['k']]
+    for piece in list(parts['acts']):
+        meta = CATEGORIES['acts'][piece['k']]
         for need in meta.get('needs', ()):
             cat = 'conds' if need in CONDS else 'costs'
-            if need not in {q['k'] for q in parts[cat]} and slot in CATEGORIES[cat][need]['fits']:
+            if need not in {existing['k'] for existing in parts[cat]} and slot in CATEGORIES[cat][need]['fits']:
                 parts[cat].append(_roll_block(rng, cat, need, {}))
-                log.append(f"added '{need}' for '{p['k']}'")
-        if p['k'] == 'final_countdown' and not any(CONDS[c['k']]['kind'] == 'state' for c in parts['conds']):
+                log.append(f"added '{need}' for '{piece['k']}'")
+        if piece['k'] == 'final_countdown' and not any(CONDS[cond['k']]['kind'] == 'state' for cond in parts['conds']):
             pool = [
-                k
-                for k, m in CONDS.items()
-                if m['kind'] == 'state'
-                and _generator_fit(k, slot, m)
-                and not m.get('needed')
-                and k not in WIN_CONDS
-                and not m.get('real_only')
+                key
+                for key, cond_meta in CONDS.items()
+                if cond_meta['kind'] == 'state'
+                and _generator_fit(key, slot, cond_meta)
+                and not cond_meta.get('needed')
+                and key not in WIN_CONDS
+                and not cond_meta.get('real_only')
             ]
-            k = _sample(rng, pool, 1)[0]
-            parts['conds'].append(_roll_block(rng, 'conds', k, {}))
-            log.append(f"added condition '{k}' (a countdown win needs one)")
+            key = _sample(rng, pool, 1)[0]
+            parts['conds'].append(_roll_block(rng, 'conds', key, {}))
+            log.append(f"added condition '{key}' (a countdown win needs one)")
 
 
 def _pull_win_conditions(rng, parts, slot, log):
     # A rolled win effect brings what it needs instead of being thrown away: a win condition, then more state
     # conditions until it has WIN_MIN_CONDITIONS (a timing it already has counts).
-    if not any(p['k'] == 'win' for p in parts['acts']):
+    if not any(piece['k'] == 'win' for piece in parts['acts']):
         return
     conds = parts['conds']
-    if not any(p['k'] in WIN_CONDS for p in conds):
-        k = rng.choice(sorted(k for k in WIN_CONDS if slot in CONDS[k]['fits']))
-        conds.append(_roll_block(rng, 'conds', k, {}))
-        log.append(f"added win condition '{k}'")
+    if not any(piece['k'] in WIN_CONDS for piece in conds):
+        key = rng.choice(sorted(key for key in WIN_CONDS if slot in CONDS[key]['fits']))
+        conds.append(_roll_block(rng, 'conds', key, {}))
+        log.append(f"added win condition '{key}'")
     while len(conds) < WIN_MIN_CONDITIONS:
-        have = {p['k'] for p in conds}
+        have = {piece['k'] for piece in conds}
         pool = [
-            k
-            for k, m in CONDS.items()
-            if m['kind'] == 'state' and _generator_fit(k, slot, m) and k not in have and not m.get('real_only')
+            key
+            for key, cond_meta in CONDS.items()
+            if cond_meta['kind'] == 'state'
+            and _generator_fit(key, slot, cond_meta)
+            and key not in have
+            and not cond_meta.get('real_only')
         ]
-        k = _sample(rng, pool, 1)[0]
-        conds.append(_roll_block(rng, 'conds', k, {}))
-        log.append(f"added condition '{k}' (an instant win needs {WIN_MIN_CONDITIONS})")
+        key = _sample(rng, pool, 1)[0]
+        conds.append(_roll_block(rng, 'conds', key, {}))
+        log.append(f"added condition '{key}' (an instant win needs {WIN_MIN_CONDITIONS})")
 
 
 # ---------------------------------------------------------------- splitters (user, Nov 19)
@@ -9729,15 +9825,15 @@ def _you(text):
 
 def _mirror(p):
     """The effect turned on you, or None."""
-    k = p['k']
-    n = p.get('n')
-    if k in ('damage', 'recover') and n:
-        return {'k': 'damage_self', 'n': n}
-    if k == 'draw' and n:
-        return {'k': 'discard_hand', 'n': n}
-    if k == 'discard_opp':
+    key = p['k']
+    amount = p.get('n')
+    if key in ('damage', 'recover') and amount:
+        return {'k': 'damage_self', 'n': amount}
+    if key == 'draw' and amount:
+        return {'k': 'discard_hand', 'n': amount}
+    if key == 'discard_opp':
         return {'k': 'discard_hand', 'n': 1}
-    if k == 'destroy_mon':
+    if key == 'destroy_mon':
         return {
             'k': 'move_select',
             'side': 'you',
@@ -9747,7 +9843,7 @@ def _mirror(p):
             'to': 'destroy',
             'filter': '1 monster you control',
         }
-    if k == 'bounce_mon':
+    if key == 'bounce_mon':
         return {
             'k': 'move_select',
             'side': 'you',
@@ -9757,7 +9853,7 @@ def _mirror(p):
             'to': 'hand',
             'filter': '1 monster you control',
         }
-    if k == 'destroy_st':
+    if key == 'destroy_st':
         return {
             'k': 'move_select',
             'side': 'you',
@@ -9767,18 +9863,18 @@ def _mirror(p):
             'to': 'destroy',
             'filter': '1 Spell/Trap you control',
         }
-    if k == 'destroy_weak' and n:
+    if key == 'destroy_weak' and amount:
         return {
             'k': 'move_all',
             'side': 'you',
             'zone': 'mzone',
             'kind': 'monster',
             'faceup': True,
-            'atk_max': n,
+            'atk_max': amount,
             'to': 'destroy',
-            'filter': f'face-up monsters you control with {n} or less ATK',
+            'filter': f'face-up monsters you control with {amount} or less ATK',
         }
-    if k == 'bounce_all_opp_mon':
+    if key == 'bounce_all_opp_mon':
         return {
             'k': 'move_all',
             'side': 'you',
@@ -9788,13 +9884,13 @@ def _mirror(p):
             'filter': 'monsters you control',
         }
     if (
-        k in ('move_all', 'move_target', 'move_select')
+        key in ('move_all', 'move_target', 'move_select')
         and p.get('side') == 'opp'
         and p.get('to') in ('destroy', 'hand', 'banish', 'grave')
     ):
-        q = {x: v for x, v in p.items() if x not in ('k', 'up_to')}
-        q.update(side='you', filter=_you(str(p.get('filter', ''))), n=p.get('n', 1))
-        return {'k': 'move_all' if k == 'move_all' else 'move_select', **q}
+        fields = {field: value for field, value in p.items() if field not in ('k', 'up_to')}
+        fields.update(side='you', filter=_you(str(p.get('filter', ''))), n=p.get('n', 1))
+        return {'k': 'move_all' if key == 'move_all' else 'move_select', **fields}
     return None
 
 
@@ -9875,8 +9971,16 @@ SELF_HARM = {
 
 def _usable(spec):
     """Whether a piece names a real block that is not real_only."""
-    m = CATEGORIES['acts'].get(spec['k'], {})
-    return bool(m) and not m.get('real_only')
+    meta = CATEGORIES['acts'].get(spec['k'], {})
+    return bool(meta) and not meta.get('real_only')
+
+
+# Odds of _losing: the loss mirrors the reward; a mirrored "destroy all your monsters" becomes Time Wizard's loss; else
+# a drawback comes for an ordinary reward, or for a strong one (the shares add up: mirror first, then drawback).
+LOSS_MIRROR_CHANCE = 0.5
+HALF_ATK_LOSS_CHANCE = 0.5
+LOSS_DRAWBACK_CHANCE = 0.35
+STRONG_LOSS_DRAWBACK_CHANCE = 0.55
 
 
 def _losing(rng, acts, log):
@@ -9884,21 +9988,23 @@ def _losing(rng, acts, log):
     power = _power(acts)
     # A "reward" that already hurts you (skip your Draw Phases, discard, take damage) gets no second drawback.
     if any(
-        a['k'] in SELF_HARM or (a.get('side') == 'you' and a.get('to') in ('destroy', 'banish', 'grave', 'hand'))
-        for a in acts
+        act['k'] in SELF_HARM or (act.get('side') == 'you' and act.get('to') in ('destroy', 'banish', 'grave', 'hand'))
+        for act in acts
     ):
         return []
-    mirrors = [m for m in (_mirror(a) for a in acts) if m and _usable(m)]
+    mirrors = [mirror for mirror in (_mirror(act) for act in acts) if mirror and _usable(mirror)]
     roll = rng.random()
-    if mirrors and roll < 0.5:
+    if mirrors and roll < LOSS_MIRROR_CHANCE:
         log.append('splitter: the loss mirrors the reward')
         # "Destroy all monsters your opponent controls" mirrors as Time Wizard's loss half the time.
-        if _is_destroy_yours(mirrors[0]) and rng.random() < 0.5:
+        if _is_destroy_yours(mirrors[0]) and rng.random() < HALF_ATK_LOSS_CHANCE:
             return [{'k': 'destroy_yours_half_atk'}]
         return mirrors[:1]
-    if roll < (0.5 if mirrors else 0) + (0.35 if power == 0 else 0.55):
+    if roll < (LOSS_MIRROR_CHANCE if mirrors else 0) + (
+        LOSS_DRAWBACK_CHANCE if power == 0 else STRONG_LOSS_DRAWBACK_CHANCE
+    ):
         out = _drawback(rng, power)
-        if out == 'skip_turn' or all(_usable(x) for x in out):
+        if out == 'skip_turn' or all(_usable(piece) for piece in out):
             log.append('splitter: a drawback on a loss')
             return out
     return []
@@ -9906,53 +10012,57 @@ def _losing(rng, acts, log):
 
 def _stronger(rng, p):
     """The same effect, better: the top band of a die."""
-    q = dict(p)
-    if q['k'] == 'draw':
-        q['n'] = min(q.get('n', 1) + 1, 3)
-        return q
-    if isinstance(q.get('n'), int) and q['n'] >= 100:
-        q['n'] = _snap(q['n'] * 2)
-        return q
+    better = dict(p)
+    if better['k'] == 'draw':
+        better['n'] = min(better.get('n', 1) + 1, 3)
+        return better
+    if isinstance(better.get('n'), int) and better['n'] >= 100:
+        better['n'] = _snap(better['n'] * 2)
+        return better
     return None
+
+
+# A die over two effects keeps the classic 1-3 / 4-6 split this often (_split).
+CLASSIC_DIE_SPLIT_CHANCE = 0.5
 
 
 def _split(rng, parts, log):
     """Turns a coin, call or die piece of 'others' into outcomes: a lost-toss outcome (tails, tails_acts) for
     coins and calls, and die bands (lo, hi, acts) for dice."""
-    w = _wrap(parts['others'])
+    wrap = _wrap(parts['others'])
     acts = parts['acts']
-    if not w or not acts:
+    if not wrap or not acts:
         return
     harm = lambda a: a['k'] in SELF_HARM or ('self' in a['k'] and 'destroy' in a['k'])
-    if w['k'] in ('coin', 'call', 'dice_branch') and all(harm(a) for a in acts):
+    if wrap['k'] in ('coin', 'call', 'dice_branch') and all(harm(act) for act in acts):
         # Gambling for a drawback is not a gamble: the effect just happens (Nov 19: "3-5: You take 5000 damage").
-        parts['others'] = [x for x in parts['others'] if x is not w]
+        parts['others'] = [piece for piece in parts['others'] if piece is not wrap]
         log.append('splitter dropped: every outcome would hurt you')
         return
-    if w['k'] == 'dice_branch' and len(acts) == 2 and harm(acts[0]):
+    if wrap['k'] == 'dice_branch' and len(acts) == 2 and harm(acts[0]):
         acts.reverse()  # the harmful one goes on the low roll
-    if w['k'] in ('coin', 'call'):
+    if wrap['k'] in ('coin', 'call'):
         lose = _losing(rng, acts, log)
         if lose == 'skip_turn':
-            w['tails'] = 'skip_turn'
-            w.pop('tails_acts', None)
+            wrap['tails'] = 'skip_turn'
+            wrap.pop('tails_acts', None)
         else:
-            w['tails'] = 'none'
-            w['tails_acts'] = lose
-    elif w['k'] == 'dice_branch':
+            wrap['tails'] = 'none'
+            wrap['tails_acts'] = lose
+    elif wrap['k'] == 'dice_branch':
         bad = _losing(rng, acts, log)
         low = [] if bad == 'skip_turn' else bad
-        if any(a.get('part') for a in acts):  # a bundle stays whole: one result runs all of its steps
-            w['bands'] = [{'lo': 1, 'hi': 2, 'acts': low}, {'lo': 3, 'hi': 6, 'acts': list(acts)}]
+        if any(act.get('part') for act in acts):  # a bundle stays whole: one result runs all of its steps
+            wrap['bands'] = [{'lo': 1, 'hi': 2, 'acts': low}, {'lo': 3, 'hi': 6, 'acts': list(acts)}]
             log.append('splitter: die bands 1-2, 3-6 (bundle)')
             return
         # A second effect that hurts you ("destroy this card") is the low roll, never the best one (Lord of Zemia, Nov 19).
         harm = lambda a: a['k'] in SELF_HARM or ('self' in a['k'] and 'destroy' in a['k'])
         if len(acts) == 2 and harm(acts[1]):
-            w['bands'] = [{'lo': 1, 'hi': 2, 'acts': [acts[1]]}, {'lo': 3, 'hi': 6, 'acts': [acts[0]]}]
+            wrap['bands'] = [{'lo': 1, 'hi': 2, 'acts': [acts[1]]}, {'lo': 3, 'hi': 6, 'acts': [acts[0]]}]
             log.append('splitter: die bands 1-2 (its drawback), 3-6')
             return
-        if len(acts) == 2 and rng.random() < 0.5:
+        if len(acts) == 2 and rng.random() < CLASSIC_DIE_SPLIT_CHANCE:
             return  # the classic 1-3 / 4-6 split
         top = _stronger(rng, acts[-1]) if len(acts) == 1 else acts[1]
         bands = [{'lo': 1, 'hi': 2, 'acts': low}]
@@ -9960,8 +10070,8 @@ def _split(rng, parts, log):
             bands += [{'lo': 3, 'hi': 5, 'acts': [acts[0]]}, {'lo': 6, 'hi': 6, 'acts': [top]}]
         else:
             bands += [{'lo': 3, 'hi': 6, 'acts': [acts[0]]}]
-        w['bands'] = bands
-        log.append('splitter: die bands ' + ', '.join(f"{b['lo']}-{b['hi']}" for b in bands))
+        wrap['bands'] = bands
+        log.append('splitter: die bands ' + ', '.join(f"{band['lo']}-{band['hi']}" for band in bands))
 
 
 # ---------------------------------------------------------------- power budget (user, Nov 19)
@@ -9992,70 +10102,105 @@ _STRENGTH = [
 ]
 
 
+# Strength points of amounts (_amount_strength): per card drawn, damage / LP / ATK per point, damage you take per
+# point, per card you discard.
+DRAW_STRENGTH = 1.4
+DAMAGE_PER_POINT = 600
+LP_GAIN_PER_POINT = 1500
+ATK_PER_POINT = 1000
+DAMAGE_TAKEN_PER_POINT = 800
+DISCARD_STRENGTH = 0.8
+
+
 def _amount_strength(text):
     """Strength points from the numbers in an effect's text (draws, damage, LP, ATK). What you lose counts against
     it."""
-    v = 0
-    for n in re.findall(r'draw (\d+)', text):
-        v += 1.4 * int(n)
-    for n in re.findall(r'inflict (\d+) damage', text):
-        v += int(n) / 600
-    for n in re.findall(r'gain (\d+) LP', text):
-        v += int(n) / 1500
-    for n in re.findall(r'gains? (\d+) ATK', text):
-        v += int(n) / 1000
-    for n in re.findall(r'loses? (\d+) ATK', text):
-        v += int(n) / 1000
-    for n in re.findall(r'you take (\d+) damage', text):
-        v -= int(n) / 800
-    for n in re.findall(r'discard (\d+) cards? from your hand', text):
-        v -= 0.8 * int(n)
-    return v
+    strength = 0
+    for amount in re.findall(r'draw (\d+)', text):
+        strength += DRAW_STRENGTH * int(amount)
+    for amount in re.findall(r'inflict (\d+) damage', text):
+        strength += int(amount) / DAMAGE_PER_POINT
+    for amount in re.findall(r'gain (\d+) LP', text):
+        strength += int(amount) / LP_GAIN_PER_POINT
+    for amount in re.findall(r'gains? (\d+) ATK', text):
+        strength += int(amount) / ATK_PER_POINT
+    for amount in re.findall(r'loses? (\d+) ATK', text):
+        strength += int(amount) / ATK_PER_POINT
+    for amount in re.findall(r'you take (\d+) damage', text):
+        strength -= int(amount) / DAMAGE_TAKEN_PER_POINT
+    for amount in re.findall(r'discard (\d+) cards? from your hand', text):
+        strength -= DISCARD_STRENGTH * int(amount)
+    return strength
 
 
 def _act_strength(p, card):
     """The strength of one action: its amounts plus the first matching family of _STRENGTH."""
     try:
-        t = _act_text(p, card)
+        text = _act_text(p, card)
     except Exception:
         return 1.0
-    v = _amount_strength(t)
-    for rx, w in _STRENGTH:
-        if re.search(rx, t, re.I):
-            v += w
+    strength = _amount_strength(text)
+    for rx, weight in _STRENGTH:
+        if re.search(rx, text, re.I):
+            strength += weight
             break  # the first (strongest) family that matches
-    return v
+    return strength
+
+
+# power_score factors: a die with bands, a coin or call (half the time each outcome), a die that multiplies; an effect
+# used again once per turn, or with no limit at all; an always-on effect. Then what a requirement takes off: a state
+# condition, a timing that can happen many times a turn, any other timing.
+BANDS_FACTOR = 0.65
+COIN_FACTOR = 0.5
+DICE_MULT_FACTOR = 1.2
+ONCE_PER_TURN_FACTOR = 1.4
+UNLIMITED_FACTOR = 2.0
+ALWAYS_ON_FACTOR = 1.3
+STATE_COND_DISCOUNT = 0.35
+REPEAT_TIMING_DISCOUNT = 0.15
+TIMING_DISCOUNT = 0.3
 
 
 def power_score(parts, slot, card=None):
     """How strong one effect is (see _STRENGTH): what it does, times how often it can be used, minus what holds it back."""
     card = card or {'slot': slot, 'name': 'X'}
     acts = parts.get('acts', [])
-    v = sum(_act_strength(a, card) for a in acts)
-    w = _wrap(parts.get('others', []))
-    if w:
-        if w.get('bands'):
-            v *= 0.65
-        elif w['k'] in ('coin', 'call'):
-            v = v * 0.5 - sum(max(0, -_act_strength(a, card)) for a in w.get('tails_acts', [])) * 0.5
-        elif w['k'] == 'dice_mult':
-            v *= 1.2
-    if v <= 0:
-        return v
+    strength = sum(_act_strength(act, card) for act in acts)
+    wrap = _wrap(parts.get('others', []))
+    if wrap:
+        if wrap.get('bands'):
+            strength *= BANDS_FACTOR
+        elif wrap['k'] in ('coin', 'call'):
+            strength = (
+                strength * COIN_FACTOR
+                - sum(max(0, -_act_strength(act, card)) for act in wrap.get('tails_acts', [])) * COIN_FACTOR
+            )
+        elif wrap['k'] == 'dice_mult':
+            strength *= DICE_MULT_FACTOR
+    if strength <= 0:
+        return strength
     aura = bool(acts) and acts[0]['k'] in AURAS
-    limits = {p['k'] for p in parts.get('limits', [])}
+    limits = {piece['k'] for piece in parts.get('limits', [])}
     if slot not in ONE_SHOT and not aura:
-        v *= 1.0 if limits & {'once_duel'} else 1.4 if limits & {'opt', 'hopt'} else 2.0  # used again and again
+        strength *= (
+            1.0 if limits & {'once_duel'} else ONCE_PER_TURN_FACTOR if limits & {'opt', 'hopt'} else UNLIMITED_FACTOR
+        )  # used again and again
     if aura and slot in MONSTER_SLOTS | {'s_cont', 's_field', 't_cont', 's_equip'}:
-        v *= 1.3  # always on
-    for c in parts.get('conds', []):
-        m = CONDS.get(c['k'], {})
-        v -= 0.35 if m.get('kind') == 'state' else 0.15 if m.get('repeat') else 0.3
-    for c in parts.get('costs', []):
-        k = c['k']
-        v -= {
-            'lp': c.get('n', 500) / 1000,
-            'discard': 0.9 * c.get('n', 1),
+        strength *= ALWAYS_ON_FACTOR
+    for requirement in parts.get('conds', []):
+        meta = CONDS.get(requirement['k'], {})
+        strength -= (
+            STATE_COND_DISCOUNT
+            if meta.get('kind') == 'state'
+            else REPEAT_TIMING_DISCOUNT
+            if meta.get('repeat')
+            else TIMING_DISCOUNT
+        )
+    for requirement in parts.get('costs', []):
+        key = requirement['k']
+        strength -= {
+            'lp': requirement.get('n', 500) / 1000,
+            'discard': 0.9 * requirement.get('n', 1),
             'tribute_other': 1.2,
             'tribute_self': 1.4,
             'tribute_sel': 1.2,
@@ -10064,17 +10209,23 @@ def power_score(parts, slot, card=None):
             'send_self': 1.0,
             'lp_half': 1.5,
             'discard_spell': 1.0,
-        }.get(k, 0.6)
-    for p in parts.get('others', []):
-        if p['k'] == 'upkeep':
-            v -= p.get('n', 500) / 700
-        if p['k'] == 'curse_damage':
-            v -= p.get('n', 300) / 400
-    v -= 0.8 * len(limits & {'no_bp', 'no_ss'})
-    return round(v, 2)
+        }.get(key, 0.6)
+    for piece in parts.get('others', []):
+        if piece['k'] == 'upkeep':
+            strength -= piece.get('n', 500) / 700
+        if piece['k'] == 'curse_damage':
+            strength -= piece.get('n', 300) / 400
+    strength -= 0.8 * len(limits & {'no_bp', 'no_ss'})
+    return round(strength, 2)
 
 
 CRAZY = 0.03  # this share of cards keeps its full strength: the rare crazy-strong card (user, Nov 19)
+# _budget: most tone-down steps; amounts are halved only in the first steps; an amount from this high is halved (a draw
+# of 2 or more loses 1); how many conditions are tried.
+MAX_TONE_DOWN_STEPS = 6
+HALVING_STEPS = 3
+BIG_AMOUNT = 400
+CONDITIONS_TRIED = 6
 
 
 def _budget(rng, parts, slot, log):
@@ -10093,41 +10244,45 @@ def _budget(rng, parts, slot, log):
         return not problem(parts, slot)
 
     steps = 0
-    while power_score(parts, slot) > budget and steps < 6:
+    while power_score(parts, slot) > budget and steps < MAX_TONE_DOWN_STEPS:
         steps += 1
         acts = parts['acts']
         # 1. a second effect goes (never a step of a bundle or a splitter's only effect)
-        w = _wrap(parts['others'])
+        wrap = _wrap(parts['others'])
         if (
             len(acts) > 1
-            and not any(a.get('part') for a in acts)
-            and not (w and w['k'] == 'dice_branch' and not w.get('bands'))
+            and not any(act.get('part') for act in acts)
+            and not (wrap and wrap['k'] == 'dice_branch' and not wrap.get('bands'))
         ):  # a classic 1-3 / 4-6 die needs both
             gone = max(acts[1:], key=lambda a: _act_strength(a, {'slot': slot, 'name': 'X'}))
             acts.remove(gone)
             log.append(f"power: dropped '{gone['k']}'")
             continue
         # 2. smaller amounts
-        big = [a for a in acts if isinstance(a.get('n'), int) and (a['k'] == 'draw' and a['n'] > 1 or a['n'] >= 400)]
-        if big and steps <= 3:
-            for a in big:
-                a['n'] = a['n'] - 1 if a['k'] == 'draw' else _snap(a['n'] // 2)
+        big = [
+            act
+            for act in acts
+            if isinstance(act.get('n'), int) and (act['k'] == 'draw' and act['n'] > 1 or act['n'] >= BIG_AMOUNT)
+        ]
+        if big and steps <= HALVING_STEPS:
+            for act in big:
+                act['n'] = act['n'] - 1 if act['k'] == 'draw' else _snap(act['n'] // 2)
             log.append('power: amounts halved')
             continue
         # 3. a cost: LP, a discard or a Tribute (whatever this card can pay)
         if not parts['costs']:
-            for k in [
-                k for k in ('lp', 'discard', 'tribute_other', 'banish_gy') if k in _candidates('costs', slot, {})
+            for key in [
+                key for key in ('lp', 'discard', 'tribute_other', 'banish_gy') if key in _candidates('costs', slot, {})
             ]:
                 parts['costs'] = [
-                    {'k': k, 'n': rng.choice((1000, 1500, 2000))}
-                    if k == 'lp'
-                    else {'k': k, 'n': 1}
-                    if k in ('discard', 'banish_gy')
-                    else {'k': k}
+                    {'k': key, 'n': rng.choice((1000, 1500, 2000))}
+                    if key == 'lp'
+                    else {'k': key, 'n': 1}
+                    if key in ('discard', 'banish_gy')
+                    else {'k': key}
                 ]
                 if ok():
-                    log.append(f"power: added cost '{k}'")
+                    log.append(f"power: added cost '{key}'")
                     break
                 parts['costs'] = []
             else:
@@ -10135,15 +10290,17 @@ def _budget(rng, parts, slot, log):
             if parts['costs']:
                 continue
         # 4. a condition
-        if not any(CONDS[c['k']]['kind'] == 'state' for c in parts['conds']):
+        if not any(CONDS[cond['k']]['kind'] == 'state' for cond in parts['conds']):
             states = [
-                k for k in _candidates('conds', slot, {}) if CONDS[k]['kind'] == 'state' and not CONDS[k].get('win')
+                key
+                for key in _candidates('conds', slot, {})
+                if CONDS[key]['kind'] == 'state' and not CONDS[key].get('win')
             ]
             rng.shuffle(states)
-            for k in states[:6]:
-                parts['conds'].append(_roll_block(rng, 'conds', k, {'slot': slot}))
+            for key in states[:CONDITIONS_TRIED]:
+                parts['conds'].append(_roll_block(rng, 'conds', key, {'slot': slot}))
                 if ok():
-                    log.append(f"power: added condition '{k}'")
+                    log.append(f"power: added condition '{key}'")
                     break
                 parts['conds'].pop()
             else:
@@ -10156,12 +10313,12 @@ def _roll_amounts_for_conditions(rng, parts, log):
     # Effects are rolled before the rules settle the conditions, so their amounts are rolled again here with the
     # final number of conditions tilting the roll.
     power = len(parts['conds'])
-    for p in parts['acts']:
-        meta = {**ACTS, **AURAS}[p['k']]
-        if 'n' in meta and not meta.get('win') and not p.get('part'):
-            p['n'] = _pick_amount(rng, meta['n'], power)
-        if p['k'] in STAT_CHANGES:
-            p['n'] = _jitter(rng, p['n'])
+    for piece in parts['acts']:
+        meta = {**ACTS, **AURAS}[piece['k']]
+        if 'n' in meta and not meta.get('win') and not piece.get('part'):
+            piece['n'] = _pick_amount(rng, meta['n'], power)
+        if piece['k'] in STAT_CHANGES:
+            piece['n'] = _jitter(rng, piece['n'])
 
 
 # Effects that raise or lower ATK/DEF (user, Nov 15): the final amount is the rolled base plus or minus up to 500,
@@ -10174,9 +10331,17 @@ def _jitter(rng, base):
     """The base amount plus or minus up to STAT_JITTER in steps of 100, never 0 or less, snapped to a vanilla
     amount."""
     while True:
-        n = base + 100 * rng.randint(-STAT_JITTER // 100, STAT_JITTER // 100)
-        if n > 0:
-            return _snap(n)  # a vanilla amount (1300 becomes 1500)
+        amount = base + 100 * rng.randint(-STAT_JITTER // 100, STAT_JITTER // 100)
+        if amount > 0:
+            return _snap(amount)  # a vanilla amount (1300 becomes 1500)
+
+
+# settle: most parts dropped before giving up; more than there are costs (_sample returns them all, in weighted
+# order); the least LP a repeatable strong effect pays; the average roll of a die (a die multiplies a smaller base).
+MAX_SETTLE_DROPS = 40
+EVERY_COST = 99
+MIN_REPEAT_LP_COST = 1000
+AVERAGE_PIP = 3.5
 
 
 def settle(rng, parts, slot, log):
@@ -10184,7 +10349,7 @@ def settle(rng, parts, slot, log):
     _pull_timing(parts, slot, log)
     _pull_win_conditions(rng, parts, slot, log)
     _pull_needs(rng, parts, slot, log)
-    for _ in range(40):
+    for _ in range(MAX_SETTLE_DROPS):
         found = problem(parts, slot)
         if not found:
             break
@@ -10202,14 +10367,14 @@ def settle(rng, parts, slot, log):
             'opp_attack': 'negate_attack',
             'opp_activate': 'negate_effect',
         }[event]
-        parts['conds'] = [p for p in parts['conds'] if CONDS[p['k']]['kind'] == 'state'] + [{'k': event}]
+        parts['conds'] = [piece for piece in parts['conds'] if CONDS[piece['k']]['kind'] == 'state'] + [{'k': event}]
         parts['acts'] = [{'k': act}]
         log.append(f"Counter Trap: negate '{act}' for '{event}'")
     if slot not in MONSTER_SLOTS | {'s_ritual'} and not parts['acts']:
         # A Spell/Trap lost every effect: give it one that fits and settle again.
         # Picked evenly, so the very rare instant win is left out here (it would skip its rarity).
         keys = [
-            k for k in _candidates('acts', slot, {}) if not ACTS.get(k, {}).get('ctx') and k != 'win'
+            key for key in _candidates('acts', slot, {}) if not ACTS.get(key, {}).get('ctx') and key != 'win'
         ] or _candidates('acts', slot, {})
         parts['acts'] = [_roll_block(rng, 'acts', rng.choice(keys), {})]
         log.append(f"Spell/Trap had no effect left: rolled '{parts['acts'][0]['k']}'")
@@ -10227,35 +10392,35 @@ def settle(rng, parts, slot, log):
         and not parts['costs']
         and _power(acts) >= 1
     ):
-        for k in _sample(rng, _candidates('costs', slot, {}), 99):  # weighted order, every cost tried
-            parts['costs'] = [_roll_block(rng, 'costs', k, {})]
+        for key in _sample(rng, _candidates('costs', slot, {}), EVERY_COST):  # weighted order, every cost tried
+            parts['costs'] = [_roll_block(rng, 'costs', key, {})]
             if not problem(parts, slot):
-                log.append(f"strong repeatable effect: added cost '{k}'")
+                log.append(f"strong repeatable effect: added cost '{key}'")
                 break
         else:
             parts['costs'] = []
     # Paying LP for it every turn costs at least 1000, as on real cards (Nov 17: "pay 200 LP; destroy 1 monster" each
     # turn locked test duels).
     if slot in MONSTER_SLOTS | {'s_cont', 't_cont'} and acts and acts[0]['k'] not in AURAS and _power(acts) >= 1:
-        for p in parts['costs']:
-            if p['k'] == 'lp' and p.get('n', 0) < 1000:
-                log.append(f"repeatable strong effect: LP cost {p['n']} -> 1000")
-                p['n'] = 1000
+        for piece in parts['costs']:
+            if piece['k'] == 'lp' and piece.get('n', 0) < MIN_REPEAT_LP_COST:
+                log.append(f"repeatable strong effect: LP cost {piece['n']} -> 1000")
+                piece['n'] = MIN_REPEAT_LP_COST
     # Once per turn (user): an activated effect with no timing, or a timing that can happen many times a turn,
     # gets "Once per turn" unless a stricter limit is already there. Cards used once are exempt.
     # An instant win needs no Once per turn: it ends the Duel.
-    activated = parts['acts'] and not any(p['k'] in AURAS or p['k'] in WIN_ACTS for p in parts['acts'])
+    activated = parts['acts'] and not any(piece['k'] in AURAS or piece['k'] in WIN_ACTS for piece in parts['acts'])
     if activated and slot not in ONE_SHOT:
         event = _event(parts)
         repeatable = event is None or CONDS[event].get('repeat')
         # A cost that discards or takes a card off your field already limits it (user, Nov 15), unless the effect can
         # bring that card straight back from the GY: Tribute a monster then revive it, or discard then add it back,
         # repeats for free forever.
-        spends = any(COSTS[p['k']].get('spends') for p in parts['costs'])
-        recovers = any(p['k'] in RECOVERS for p in parts['acts'])
+        spends = any(COSTS[piece['k']].get('spends') for piece in parts['costs'])
+        recovers = any(piece['k'] in RECOVERS for piece in parts['acts'])
         if repeatable and spends and not recovers:
             log.append("no 'Once per turn': its cost discards or removes a card")
-        elif repeatable and not any(LIMITS[p['k']].get('once') for p in parts['limits']):
+        elif repeatable and not any(LIMITS[piece['k']].get('once') for piece in parts['limits']):
             parts['limits'].insert(0, {'k': 'opt'})
             log.append(
                 "added 'Once per turn' (no timing that limits it)"
@@ -10265,30 +10430,32 @@ def settle(rng, parts, slot, log):
     # monster tributed itself to revive itself forever). Effects that move this card or bring cards back use the
     # name-based limit instead, like real cards do.
     # A countdown win on a card that stays would stack countdowns if used again (engine test, Nov 15): once per Duel.
-    if any(p['k'] == 'final_countdown' for p in parts['acts']) and slot not in ONE_SHOT:
-        parts['limits'] = [p for p in parts['limits'] if not LIMITS[p['k']].get('once')] + [{'k': 'once_duel'}]
+    if any(piece['k'] == 'final_countdown' for piece in parts['acts']) and slot not in ONE_SHOT:
+        parts['limits'] = [piece for piece in parts['limits'] if not LIMITS[piece['k']].get('once')] + [
+            {'k': 'once_duel'}
+        ]
         log.append("countdown win: once per Duel")
-    cycles = any(COSTS[p['k']].get('leaves') for p in parts['costs']) or any(
-        ACTS.get(p['k'], {}).get('ss') or ACTS.get(p['k'], {}).get('moves') or p['k'] == 'gy_to_hand'
-        for p in parts['acts']
+    cycles = any(COSTS[piece['k']].get('leaves') for piece in parts['costs']) or any(
+        ACTS.get(piece['k'], {}).get('ss') or ACTS.get(piece['k'], {}).get('moves') or piece['k'] == 'gy_to_hand'
+        for piece in parts['acts']
     )
     if cycles and slot not in ONE_SHOT:
-        for p in parts['limits']:
-            if p['k'] == 'opt':
-                p['k'] = 'hopt'
+        for piece in parts['limits']:
+            if piece['k'] == 'opt':
+                piece['k'] = 'hopt'
                 log.append("'Once per turn' became once per turn per card name (the card can come back)")
     # The targeted action goes first, so "Target 1 Spell/Trap your opponent controls; destroy it, then ..." reads
     # right ("it" is the target, not whatever the action before it made). Stable: the rest keep their order.
-    if not any(p.get('link') for p in parts['acts']):
+    if not any(piece.get('link') for piece in parts['acts']):
         parts['acts'].sort(key=lambda p: not ACTS.get(p['k'], {}).get('target'))
     _roll_amounts_for_conditions(rng, parts, log)
     _split(rng, parts, log)
     _budget(rng, parts, slot, log)
     # A die multiplies a small amount per pip (roll 6 x 300 = 1800), so the base amount shrinks.
-    if any(p['k'] == 'dice_mult' for p in parts['others']):
-        for p in parts['acts']:
-            if p['k'] in NUMERIC:
-                p['n'] = max(100, round(p['n'] / 3.5 / 100) * 100)
+    if any(piece['k'] == 'dice_mult' for piece in parts['others']):
+        for piece in parts['acts']:
+            if piece['k'] in NUMERIC:
+                piece['n'] = max(100, round(piece['n'] / AVERAGE_PIP / 100) * 100)
     return parts
 
 
@@ -10300,7 +10467,7 @@ def _ordinal(n):
 
 def _or(items):
     """Items written "a, b or c"."""
-    items = [str(x) for x in items]
+    items = [str(item) for item in items]
     return items[0] if len(items) == 1 else ', '.join(items[:-1]) + ' or ' + items[-1] if items else ''
 
 
@@ -10323,22 +10490,22 @@ def _fmt_extra(p):
     results): dice results, named cards joined with "or", Types, card types, what a destroy pays out."""
     dice = p.get('dice') or []
     races = p.get('races') or (
-        [r for r, b in RACES.items() if p['count_mask'] & b] if isinstance(p.get('count_mask'), int) else []
+        [race for race, bit in RACES.items() if p['count_mask'] & bit] if isinstance(p.get('count_mask'), int) else []
     )
-    n = p.get('n')
+    amount = p.get('n')
     payoff = {
-        'damage': f"inflict {n} damage to {'its controller' if p.get('player') == 'controller' else 'your opponent'}",
-        'recover': f"{'your opponent gains' if p.get('player') == 'opp' else 'you gain'} {n} LP",
+        'damage': f"inflict {amount} damage to {'its controller' if p.get('player') == 'controller' else 'your opponent'}",
+        'recover': f"{'your opponent gains' if p.get('player') == 'opp' else 'you gain'} {amount} LP",
     }.get(p.get('payoff'), '')
-    ct = p.get('card_type') or p.get('active') or p.get('kind')
-    rname = lambda v, t: next((k for k, b in t.items() if b == v), '') if isinstance(v, int) else (v or '')
+    card_type = p.get('card_type') or p.get('active') or p.get('kind')
+    name_of = lambda v, t: next((name for name, bit in t.items() if bit == v), '') if isinstance(v, int) else (v or '')
     # "When your opponent activates an Equip Spell Card during the Battle Phase": all that the timing checks
     label = 'Equip Spell' if p.get('stype') == 'equip' else _CARD_TYPES.get(p.get('card_type'), 'Spell')
-    art = 'an' if label[0] in 'AEIOU' else 'a'
+    article = 'an' if label[0] in 'AEIOU' else 'a'
     type_activated = (
-        f'When your opponent activates {art} {label} Card'
+        f'When your opponent activates {article} {label} Card'
         if p.get('side') == 'opp'
-        else f'When {art} {label} Card is activated'
+        else f'When {article} {label} Card is activated'
     ) + (' during the Battle Phase' if p.get('battle_phase') else '')
     return dict(
         dup_name={'flip': 'Flip monster', 'trap': 'Trap Card'}.get(p.get('duplicates'), 'card of that type'),
@@ -10348,18 +10515,19 @@ def _fmt_extra(p):
         deck_dest='on top of your Deck' if p.get('to') == 'decktop' else 'into your Deck',
         kind=_CARD_TYPES.get(p.get('kind'), p.get('kind') or 'Spell/Trap'),
         type_activated=type_activated,
-        mon_race=rname(p.get('race'), RACES),
-        mon_attr=rname(p.get('attr'), ATTRIBUTES),
+        mon_race=name_of(p.get('race'), RACES),
+        mon_attr=name_of(p.get('attr'), ATTRIBUTES),
         dice=_or(dice),
         dice_s='s' if len(dice) > 1 else '',
         names_or=_or(
             [
-                f'"{x}"'
-                for x in p.get('names') or ([p['name']] if isinstance(p.get('name'), str) and p.get('name') else [])
+                f'"{name_text}"'
+                for name_text in p.get('names')
+                or ([p['name']] if isinstance(p.get('name'), str) and p.get('name') else [])
             ]
         ),
         races_or=_or(races),
-        card_type_name=_CARD_TYPES.get(ct, str(ct or 'Spell/Trap')),
+        card_type_name=_CARD_TYPES.get(card_type, str(card_type or 'Spell/Trap')),
         payoff_text=payoff,
     )
 
@@ -10369,12 +10537,14 @@ def _type_filter(p):
     # a piece that only works with named cards says them (Discord Nov 24, Goldlibra's "Magical Scientist": "Special
     # Summon 1 monster from your hand, Deck, or GY" whose Lua only takes 1 dealt card, so it could not be activated)
     if p.get('names') and p.get('codes'):
-        return _or([f'"{x}"' for x in p['names']])
+        return _or([f'"{word}"' for word in p['names']])
     race = p.get('race')
     attr = p.get('attr')
-    race = next((k for k, b in RACES.items() if b == race), '') if isinstance(race, int) else (race or '')
-    attr = next((k for k, b in ATTRIBUTES.items() if b == attr), '') if isinstance(attr, int) else (attr or '')
-    words = ' '.join(x for x in (attr, race) if x)
+    race = next((name for name, bit in RACES.items() if bit == race), '') if isinstance(race, int) else (race or '')
+    attr = (
+        next((name for name, bit in ATTRIBUTES.items() if bit == attr), '') if isinstance(attr, int) else (attr or '')
+    )
+    words = ' '.join(word for word in (attr, race) if word)
     # flag Dec 7 (17b689cb43): the Level and ATK limits the Lua checks (real_sel) are said too. Apprentice Magician's piece
     # read "Special Summon 1 Spellcaster monster from your Deck" but only took a Level 2 or lower one.
     level = (
@@ -10392,16 +10562,22 @@ def _stat_effect_text(p):
     """What a targeted stat change does: "it gains 500 ATK", "it loses 500 DEF" (mode sub, or a negative gain), "its DEF
     becomes 0", "its original ATK becomes half its original ATK". A mode without words read "changes its stats" (Discord
     Nov 21, "Five-Headed Dragon")."""
-    n, stat, mode = p.get('n') or 0, p.get('stat', 'ATK'), p.get('mode')
-    if mode == 'sub' or (mode == 'add' and n < 0):
-        return f'it loses {abs(n)} {stat}'
+    amount, stat, mode = p.get('n') or 0, p.get('stat', 'ATK'), p.get('mode')
+    if mode == 'sub' or (mode == 'add' and amount < 0):
+        return f'it loses {abs(amount)} {stat}'
     if mode == 'add':
-        return f'it gains {n} {stat}'
+        return f'it gains {amount} {stat}'
     if mode == 'set':
-        return f'its {stat} becomes {n}'
+        return f'its {stat} becomes {amount}'
     if mode == 'half':
         return 'its original ATK becomes half its original ATK'
-    return f'it gains {n} {stat}' if n > 0 else f'it loses {abs(n)} {stat}' if n < 0 else 'changes its stats'
+    return (
+        f'it gains {amount} {stat}'
+        if amount > 0
+        else f'it loses {abs(amount)} {stat}'
+        if amount < 0
+        else 'changes its stats'
+    )
 
 
 # Blocks that make a token, and how a mod picks another one (Mod Maker token picker, user 2026-12-07). "keys": where the
@@ -10442,8 +10618,8 @@ def _token_text(out, p):
     spec = TOKEN_BLOCKS.get(p.get('k'))
     if not spec or 'text' not in spec or not p.get('tk') or not p.get('tk_name'):
         return out
-    rname = lambda v, table: next((k for k, x in table.items() if x == v), v) if isinstance(v, int) else v
-    stats = f"{rname(p.get('tk_race', ''), RACES)}/{rname(p.get('tk_attr', ''), ATTRIBUTES)}/Level {p.get('tk_level', 1)}/ATK {p.get('tk_atk', 0)}/DEF {p.get('tk_def', 0)}"
+    name_of = lambda v, table: next((name for name, bit in table.items() if bit == v), v) if isinstance(v, int) else v
+    stats = f"{name_of(p.get('tk_race', ''), RACES)}/{name_of(p.get('tk_attr', ''), ATTRIBUTES)}/Level {p.get('tk_level', 1)}/ATK {p.get('tk_atk', 0)}/DEF {p.get('tk_def', 0)}"
     return re.sub(spec['text'], lambda m: f'"{p["tk_name"]}" ({stats})', out, count=1)
 
 
@@ -10455,12 +10631,14 @@ def _fmt(text, p, card):
 def _fmt_base(text, p, card):
     """Fills the {placeholders} of a block text from the piece p and the card (amounts, Types, names, filters,
     ...)."""
-    n = p.get('n')
+    amount = p.get('n')
     how = {'m_fusion': 'Fusion', 'm_ritual': 'Ritual'}.get(card['slot'], '')
-    if n is None and '{n}' in text:
-        n = 1  # real blocks leave a count of 1 out ("by banishing 1 WIND monster")
-    names = _join([f'"{x}"' for x in p['names']]) if p.get('names') else ''
-    method_names = [{'normal': 'Normal', 'flip': 'Flip', 'special': 'Special'}[m] for m in p.get('methods', [])]
+    if amount is None and '{n}' in text:
+        amount = 1  # real blocks leave a count of 1 out ("by banishing 1 WIND monster")
+    names = _join([f'"{name}"' for name in p['names']]) if p.get('names') else ''
+    method_names = [
+        {'normal': 'Normal', 'flip': 'Flip', 'special': 'Special'}[method] for method in p.get('methods', [])
+    ]
     methods = (
         (
             ', '.join(method_names[:-1]) + ' or ' + method_names[-1]
@@ -10491,17 +10669,17 @@ def _fmt_base(text, p, card):
     return (
         text.format(
             **_fmt_extra(p),
-            n=n,
-            def_n=p.get('def_n', n),
-            s='' if n == 1 else 's',
+            n=amount,
+            def_n=p.get('def_n', amount),
+            s='' if amount == 1 else 's',
             race=p.get('race', ''),
             attr=p.get('attr', ''),
             how=how,
             level=p.get('level', 2),
             l=p.get('l'),
             d=p.get('d'),
-            six=(n or 0) * 12,
-            nth=_ordinal(n),
+            six=(amount or 0) * 12,
+            nth=_ordinal(amount),
             name=p.get('name', ''),
             names=names,
             side={
@@ -10590,19 +10768,27 @@ def _tails_text(w):
 
 def _wrap_text(w, effects, card=None):
     """The sentence a coin, call or die piece puts around the effects ("toss a coin. Heads: ... Tails: ...")."""
-    cap = lambda t: t[:1].upper() + t[1:]
-    lose = _join([_act_text(p, card) for p in w['tails_acts']], ', then ') if w.get('tails_acts') and card else None
+    capitalize = lambda t: t[:1].upper() + t[1:]
+    lose = (
+        _join([_act_text(piece, card) for piece in w['tails_acts']], ', then ')
+        if w.get('tails_acts') and card
+        else None
+    )
     # several coins (block split, Nov 30: Twin-Barrel Dragon's "toss 2 coins; if both are Heads", Barrel Dragon's "toss 3
     # coins ... at least 2 results are Heads"): 'coins' tossed, 'heads' needed (all of them when left out)
     if w['k'] == 'coin' and (w.get('coins') or 1) > 1:
-        c = w['coins']
-        need = w.get('heads') or c
+        coins = w['coins']
+        need = w.get('heads') or coins
         when = (
-            'both are Heads' if c == need == 2 else f'all {c} are Heads' if need == c else f'at least {need} are Heads'
+            'both are Heads'
+            if coins == need == 2
+            else f'all {coins} are Heads'
+            if need == coins
+            else f'at least {need} are Heads'
         )
-        return f'toss {c} coins. If {when}: {cap(effects)}. Otherwise: {cap(lose or _tails_text(w))}'
+        return f'toss {coins} coins. If {when}: {capitalize(effects)}. Otherwise: {capitalize(lose or _tails_text(w))}'
     if w['k'] == 'coin':
-        return f'toss a coin. Heads: {cap(effects)}. Tails: {cap(lose or _tails_text(w))}'
+        return f'toss a coin. Heads: {capitalize(effects)}. Tails: {capitalize(lose or _tails_text(w))}'
     if w['k'] == 'call':
         wrong = (
             f'. If you call it wrong, {lose}'
@@ -10650,34 +10836,38 @@ BAND_LOCKS = {
 def _band_text(b, what, card):
     """The costs, locks and once-per-turn note of one die range: returns (what happens, the suffix naming the
     limit)."""
-    lim = [p.get('k') for p in b.get('limits') or [] if isinstance(p, dict)]
-    locks = [t for k, t in BAND_LOCKS.items() if k in lim]
+    limit_keys = [piece.get('k') for piece in b.get('limits') or [] if isinstance(piece, dict)]
+    locks = [text for key, text in BAND_LOCKS.items() if key in limit_keys]
     if locks:
         what = what + ', and ' + _join(locks)
     if b.get('costs'):
-        what = _join([_fmt(COSTS[p['k']]['text'], p, card) for p in b['costs']]) + ', and if you do, ' + what
-    once = next((t for k, t in BAND_ONCE.items() if k in lim), None)
+        what = (
+            _join([_fmt(COSTS[piece['k']]['text'], piece, card) for piece in b['costs']]) + ', and if you do, ' + what
+        )
+    once = next((text for key, text in BAND_ONCE.items() if key in limit_keys), None)
     return what, (f' ({once})' if once else '')
 
 
 def _dice_text(w, acts, card):
     """The text of a die that picks between actions: "1-3: ... 4-6: ..." or one line per band."""
-    cap = lambda t: t[:1].upper() + t[1:]
+    capitalize = lambda t: t[:1].upper() + t[1:]
     if not w.get('bands'):
-        return f'1-3: {cap(_act_text(acts[0], card))}. 4-6: {cap(_act_text(acts[1], card))}'
+        return f'1-3: {capitalize(_act_text(acts[0], card))}. 4-6: {capitalize(_act_text(acts[1], card))}'
     out = []
-    for b in w['bands']:
-        what = _join([_act_text(p, card) for p in b['acts']], ', then ') if b['acts'] else 'nothing happens'
-        if w.get('tails') == 'skip_turn' and b['lo'] == 1:
+    for band in w['bands']:
+        what = (
+            _join([_act_text(piece, card) for piece in band['acts']], ', then ') if band['acts'] else 'nothing happens'
+        )
+        if w.get('tails') == 'skip_turn' and band['lo'] == 1:
             what = 'you skip your next turn'
-        what, once = _band_text(b, what, card)
-        out.append(f"{b['lo']}{'' if b['lo'] == b['hi'] else '-' + str(b['hi'])}{once}: {cap(what)}")
+        what, once = _band_text(band, what, card)
+        out.append(f"{band['lo']}{'' if band['lo'] == band['hi'] else '-' + str(band['hi'])}{once}: {capitalize(what)}")
     return '. '.join(out)
 
 
 def _wrap(others):
     """The coin, call or die piece among an effect's 'others', or None."""
-    return next((p for p in others if OTHERS[p['k']].get('wrap')), None)
+    return next((piece for piece in others if OTHERS[piece['k']].get('wrap')), None)
 
 
 # Words that keep their capital at the start of an action inside "..., then ..." (game terms and Types); other
@@ -10709,29 +10899,33 @@ def _move_select_text(p):
     """A chosen (not targeted) move, written like a real card: "return 2 monsters your opponent controls to the hand",
     "look at your opponent's hand and send 1 card from it to the GY". Its old text, "choose {n} {filter} and {verb} {n}",
     read "Choose 1 this card from your GY to the top of your Deck and place 1 on top of the Deck" (Nov 20)."""
-    n = p.get('n') or 1
-    f = _SELECT_DEST.sub('', (p.get('filter') or 'monster').strip())
-    f = re.sub(r'(?i)\bGraveyard\b', 'GY', f)
-    if not re.match(r'(?i)(up to |any number of |all |\d|"[^"]+"$)', f):
-        f = (f'up to {n} ' if p.get('up_to') else f'{n} ') + f
-    elif re.match(r'"[^"]+"$', f):
-        f = f'{n} {f}'
+    amount = p.get('n') or 1
+    filter_text = _SELECT_DEST.sub('', (p.get('filter') or 'monster').strip())
+    filter_text = re.sub(r'(?i)\bGraveyard\b', 'GY', filter_text)
+    if not re.match(r'(?i)(up to |any number of |all |\d|"[^"]+"$)', filter_text):
+        filter_text = (f'up to {amount} ' if p.get('up_to') else f'{amount} ') + filter_text
+    elif re.match(r'"[^"]+"$', filter_text):
+        filter_text = f'{amount} {filter_text}'
     opp_hand = p.get('zone') == 'hand' and p.get('side') == 'opp'
     if opp_hand:
-        f = re.sub(r" in your opponent's hand$", ' from it', f)
+        filter_text = re.sub(r" in your opponent's hand$", ' from it', filter_text)
     to = p.get('to') or 'destroy'
     body = {
-        'hand': (f'add {f} to your hand' if p.get('zone') in ('gy', 'deck', 'banished') else f'return {f} to the hand'),
-        'grave': f'send {f} to the GY',
-        'banish': f'banish {f}',
-        'deck': f'shuffle {f} into the Deck',
-        'decktop': f'place {f} on top of the Deck',
-        'destroy': f'destroy {f}',
-        'facedown': f'change {f} to face-down Defense Position',
-        'defense': f'change {f} to Defense Position',
-        'attack': f'change {f} to Attack Position',
-        'toggle': f'change the battle position of {f}',
-    }.get(to, f'destroy {f}')
+        'hand': (
+            f'add {filter_text} to your hand'
+            if p.get('zone') in ('gy', 'deck', 'banished')
+            else f'return {filter_text} to the hand'
+        ),
+        'grave': f'send {filter_text} to the GY',
+        'banish': f'banish {filter_text}',
+        'deck': f'shuffle {filter_text} into the Deck',
+        'decktop': f'place {filter_text} on top of the Deck',
+        'destroy': f'destroy {filter_text}',
+        'facedown': f'change {filter_text} to face-down Defense Position',
+        'defense': f'change {filter_text} to Defense Position',
+        'attack': f'change {filter_text} to Attack Position',
+        'toggle': f'change the battle position of {filter_text}',
+    }.get(to, f'destroy {filter_text}')
     return ("look at your opponent's hand and " + body) if opp_hand else body
 
 
@@ -10782,33 +10976,35 @@ def _hand_conds(conds):
     """Conditions without a hand-size one that another of the same side already says: "Activate only if you have no
     cards in your hand and you have 2 or fewer cards in your hand" reads "... if you have no cards in your hand" (Nov 29).
     "N or fewer" keeps the smallest N, "at least N" the largest; both still apply in the duel, so the text means the same."""
-    hc = [p for p in conds if p['k'] == 'hand_count']
+    hand_count_conds = [piece for piece in conds if piece['k'] == 'hand_count']
     drop = set()
-    for i, a in enumerate(hc):
-        for j, b in enumerate(hc):
+    for i, a in enumerate(hand_count_conds):
+        for j, b in enumerate(hand_count_conds):
             if (
                 i == j
                 or (a.get('side') == 'opp') != (b.get('side') == 'opp')
                 or (a.get('mode') == 'min') != (b.get('mode') == 'min')
             ):
                 continue
-            an, bn = a.get('n') or 0, b.get('n') or 0
-            if (an > bn if a.get('mode') == 'min' else an < bn) or (an == bn and i < j):
+            a_amount, b_amount = a.get('n') or 0, b.get('n') or 0
+            if (a_amount > b_amount if a.get('mode') == 'min' else a_amount < b_amount) or (
+                a_amount == b_amount and i < j
+            ):
                 drop.add(j)
-    return [p for p in conds if not any(p is hc[j] for j in drop)]
+    return [piece for piece in conds if not any(piece is hand_count_conds[j] for j in drop)]
 
 
 def effect_text(card):
     """The English text of a rolled card: timing, conditions, cost, effects and limits written the way real cards
     word them. '' when the card has no effect."""
     parts, slot, name = card['parts'], card['slot'], card['name']
-    conds, costs, acts, limits, others = (parts[c] for c in CATEGORIES)
-    if not acts and not any(p['k'] == 'summon_by' for p in limits):
+    conds, costs, acts, limits, others = (parts[category] for category in CATEGORIES)
+    if not acts and not any(piece['k'] == 'summon_by' for piece in limits):
         return ''
     lines = []
-    cap = lambda t: t[:1].upper() + t[1:]
+    capitalize = lambda t: t[:1].upper() + t[1:]
     # Type names stay capitalised after "While ...," ("aqua monsters you control" read wrong, Nov 16).
-    low = lambda t: (
+    lower_first = lambda t: (
         t
         if t.split(' ')[0]
         in (
@@ -10820,41 +11016,44 @@ def effect_text(card):
             'Normal',
             'Ritual',
             'Fusion',
-            *{r.split(' ')[0] for r in RACES},
+            *{race.split(' ')[0] for race in RACES},
         )
         or t.split(' ')[0].isupper()
         else t[:1].lower() + t[1:]
     )
     states = [
-        _fmt(CONDS[p['k']]['text'], p, card)
-        for p in _hand_conds(conds)
-        if CONDS[p['k']]['kind'] == 'state' and CONDS[p['k']].get('text')
+        _fmt(CONDS[piece['k']]['text'], piece, card)
+        for piece in _hand_conds(conds)
+        if CONDS[piece['k']]['kind'] == 'state' and CONDS[piece['k']].get('text')
     ]
     if not acts:
         pass
     elif acts[0]['k'] in AURAS:
-        effects = [_act_text(p, card) for p in acts]
+        effects = [_act_text(piece, card) for piece in acts]
         body = '. '.join(effects) + '.'
         if states:
-            body = f'While {_join(states)}, ' + low(body)
-        eo = next((p for p in limits if p['k'] == 'equip_only'), None)
+            body = f'While {_join(states)}, ' + lower_first(body)
+        equip_only = next((piece for piece in limits if piece['k'] == 'equip_only'), None)
         if slot == 's_equip':
-            body = f"Equip only to {eo.get('filter', 'a face-up monster') if eo else 'a face-up monster'}. " + body
+            body = (
+                f"Equip only to {equip_only.get('filter', 'a face-up monster') if equip_only else 'a face-up monster'}. "
+                + body
+            )
         lines.append(body)
     else:
         event = _event(parts)
         wrap = _wrap(others)
-        once = next((p['k'] for p in limits if LIMITS[p['k']].get('once')), None)
+        once = next((piece['k'] for piece in limits if LIMITS[piece['k']].get('once')), None)
         one_shot = slot in ONE_SHOT
         lead = []
         if once == 'opt':
             lead.append('Once per turn')
         if event and event != 'flip':
             meta = CONDS[event]
-            t = meta.get('trap_text') if slot.startswith('t_') and 'trap_text' in meta else meta['text']
+            timing_text = meta.get('trap_text') if slot.startswith('t_') and 'trap_text' in meta else meta['text']
             # the timing's own values ("When a {card_type} Card is activated"): dealt timings carry them (it raised and left
             # the card with no text at all, Discord Nov 20, "I got an empty trap")
-            lead.append(_fmt(t, next((p for p in conds if p['k'] == event), {}), card))
+            lead.append(_fmt(timing_text, next((piece for piece in conds if piece['k'] == event), {}), card))
         if states and not one_shot:
             lead.append('if ' + _join(states))
         if states and one_shot and event:
@@ -10862,28 +11061,29 @@ def effect_text(card):
         if states and one_shot and not event:
             lines.append(f'Activate only if {_join(states)}.')
         prefix = ('FLIP: ' if event == 'flip' else '') + (
-            cap(', '.join(lead[:1] + [low(x) for x in lead[1:]])) + ': ' if lead else ''
+            capitalize(', '.join(lead[:1] + [lower_first(clause) for clause in lead[1:]])) + ': ' if lead else ''
         )
         if wrap and wrap['k'] == 'dice_mult':
-            effects = _join([_act_text(p, card, True) for p in acts], ', then ')
+            effects = _join([_act_text(piece, card, True) for piece in acts], ', then ')
         elif wrap and wrap['k'] == 'dice_branch':
             effects = _dice_text(wrap, acts, card)
         else:
             # only the first targeting action's target goes before the semicolon; a later one keeps its own ("..., then target
             # 1 card; destroy it"), or it was dropped from the text (Nov 24)
-            first_t = next((p for p in acts if 'tclause' in ACTS.get(p['k'], {})), None)
-            own_t = lambda p, c: (
+            first_target = next((piece for piece in acts if 'tclause' in ACTS.get(piece['k'], {})), None)
+            with_own_target = lambda p, c: (
                 (_fmt(ACTS[p['k']]['tclause'], p, c) + '; ' + _act_text(p, c))
-                if p is not first_t and 'tclause' in ACTS.get(p['k'], {})
+                if p is not first_target and 'tclause' in ACTS.get(p['k'], {})
                 else _act_text(p, c)
             )
-            effects = _chain(acts, card, own_t)
+            effects = _chain(acts, card, with_own_target)
         if wrap:
             effects = _wrap_text(wrap, effects, card)
         # Costs and targets come before the semicolon; what happens on resolution comes after (official card wording).
-        cost = _join([_fmt(COSTS[p['k']]['text'], p, card) for p in costs]) if costs else ''
+        cost = _join([_fmt(COSTS[piece['k']]['text'], piece, card) for piece in costs]) if costs else ''
         tclause = next(
-            (_fmt(ACTS[p['k']]['tclause'], p, card) for p in acts if 'tclause' in ACTS.get(p['k'], {})), ''
+            (_fmt(ACTS[piece['k']]['tclause'], piece, card) for piece in acts if 'tclause' in ACTS.get(piece['k'], {})),
+            '',
         )  # templates fill it ('target 1 ...')
         pre = cost + (', then ' if cost and tclause else '') + tclause
         body = (pre + '; ' + effects) if pre else effects
@@ -10899,53 +11099,55 @@ def effect_text(card):
             )
         ):
             body = 'activate this effect; ' + effects
-        ev = next((p for p in conds if CONDS[p['k']]['kind'] == 'event'), None)
-        forced = bool(ev) and (CONDS[ev['k']].get('forced') or ev.get('mandatory'))  # mandatory trigger: no "You can"
+        event_piece = next((piece for piece in conds if CONDS[piece['k']]['kind'] == 'event'), None)
+        forced = bool(event_piece) and (
+            CONDS[event_piece['k']].get('forced') or event_piece.get('mandatory')
+        )  # mandatory trigger: no "You can"
         if forced and body.startswith('activate this effect; '):
             body = body[len('activate this effect; ') :]
         # An effect that starts with its own time ("during the End Phase, return ...") reads "During the End Phase: You can
         # return ..." (it read "You can during the End Phase", Nov 19).
         when = re.match(r'(?i)(during [^,;:]+?),\s*(.*)$', body) if not pre and not one_shot else None
         if when and not lead:
-            prefix = prefix + cap(when.group(1)) + ': '
+            prefix = prefix + capitalize(when.group(1)) + ': '
             body = when.group(2)
         elif when and prefix.endswith(': '):  # "Once per turn, during your next Draw Phase: You can ..."
             prefix = prefix[:-2] + ', ' + when.group(1)[:1].lower() + when.group(1)[1:] + ': '
             body = when.group(2)
         if not one_shot and not forced:
-            body = 'You can ' + low(body)
+            body = 'You can ' + lower_first(body)
         # After "When ...:" the effect starts with a capital, as on real cards ("...: Destroy it.").
-        lines.append(prefix + cap(body).rstrip('.') + '.')
+        lines.append(prefix + capitalize(body).rstrip('.') + '.')
         what = 'card' if one_shot else 'effect'
-        for p in limits:
-            if p['k'] == 'hopt':
+        for piece in limits:
+            if piece['k'] == 'hopt':
                 lines.append(
                     f'You can only activate 1 "{name}" per turn.'
                     if one_shot
                     else f'You can only use this effect of "{name}" once per turn.'
                 )
-            elif p['k'] == 'once_duel':
+            elif piece['k'] == 'once_duel':
                 lines.append(
                     f'You can only activate 1 "{name}" per Duel.'
                     if one_shot
                     else f'You can only use this effect of "{name}" once per Duel.'
                 )
-            elif LIMITS[p['k']].get('text') and p['k'] not in ('cannot_ss', 'cannot_ss_gy', 'summon_by'):
+            elif LIMITS[piece['k']].get('text') and piece['k'] not in ('cannot_ss', 'cannot_ss_gy', 'summon_by'):
                 lines.append(
-                    _fmt(LIMITS[p['k']]['text'].replace('{what}', what), p, card)
+                    _fmt(LIMITS[piece['k']]['text'].replace('{what}', what), piece, card)
                 )  # template limits have parameters
-    if any(p['k'] == 'cannot_ss' for p in limits):
+    if any(piece['k'] == 'cannot_ss' for piece in limits):
         lines.insert(0, LIMITS['cannot_ss']['text'])
-    if any(p['k'] == 'cannot_ss_gy' for p in limits):
+    if any(piece['k'] == 'cannot_ss_gy' for piece in limits):
         lines.insert(0, LIMITS['cannot_ss_gy']['text'])
-    for p in limits:
-        if p['k'] == 'summon_by':
-            lines.insert(0, _fmt(LIMITS['summon_by']['text'], p, card))
-    for p in others:
-        if p['k'] == 'upkeep':
-            lines.append(f"During your Standby Phase, pay {p['n']} LP or destroy this card.")
-        if p['k'] == 'curse_damage':
-            lines.append(f"During your Standby Phase, you take {p['n']} damage.")
+    for piece in limits:
+        if piece['k'] == 'summon_by':
+            lines.insert(0, _fmt(LIMITS['summon_by']['text'], piece, card))
+    for piece in others:
+        if piece['k'] == 'upkeep':
+            lines.append(f"During your Standby Phase, pay {piece['n']} LP or destroy this card.")
+        if piece['k'] == 'curse_damage':
+            lines.append(f"During your Standby Phase, you take {piece['n']} damage.")
     return _tidy(' '.join(lines))
 
 
@@ -11093,15 +11295,20 @@ def _arch_rx():
     be read."""
     try:
         names = [
-            a['name'] for a in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
+            archetype['name']
+            for archetype in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
         ]
     except Exception:
         return None
-    names = [n for n in names if n not in RACES and n not in ('Toon', 'LV', 'Exodia', 'Forbidden One') and len(n) > 2]
+    names = [
+        name
+        for name in names
+        if name not in RACES and name not in ('Toon', 'LV', 'Exodia', 'Forbidden One') and len(name) > 2
+    ]
     return (
         re.compile(
             r'(?<!["\w])('
-            + '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+            + '|'.join(re.escape(name) for name in sorted(names, key=len, reverse=True))
             + r') (monsters?|cards?|Spells?|Traps?)\b'
         )
         if names
@@ -11134,26 +11341,26 @@ def _refer_back(text):
     sentence already names it."""
     out = []
     last_lead = ''
-    for sent in re.split(r'(?<=\.) ', text):
-        lead, sep, body = sent.partition(': ')
+    for sentence in re.split(r'(?<=\.) ', text):
+        lead, sep, body = sentence.partition(': ')
         # a coin call's outcome sentence belongs to the timing before it ("When this card attacks a face-up Defense Position
         # monster: ... toss a coin and call it. If you call it right, destroy that monster", Nov 24)
-        if not sep and last_lead and re.match(r'If you call it (?:right|wrong)|Heads:|Tails:', sent):
-            lead, sep, body = last_lead, '', sent
+        if not sep and last_lead and re.match(r'If you call it (?:right|wrong)|Heads:|Tails:', sentence):
+            lead, sep, body = last_lead, '', sentence
             if re.search(r'\battacks\b', lead):
                 body = _ATTACKED.sub('that monster', body)
             out.append(body)
             continue
         if not sep or ';' in lead:
-            out.append(sent)
+            out.append(sentence)
             last_lead = ''
             continue
         last_lead = lead
         # the effect said its own timing again: "When this card inflicts Battle Damage to your opponent: When this card
         # inflicts Battle Damage, declare ..." (Nov 24)
-        m = re.match(r'(?i)(?:when|if) (this card [^,]{6,80}?), (.)', body)
-        if m and m.group(1).lower() in lead.lower():
-            body = m.group(2).upper() + body[m.end() :]
+        match = re.match(r'(?i)(?:when|if) (this card [^,]{6,80}?), (.)', body)
+        if match and match.group(1).lower() in lead.lower():
+            body = match.group(2).upper() + body[match.end() :]
         if re.search(r'\battacks\b', lead):
             body = _ATTACKED.sub('that monster', body)
         # "When a non-Zombie monster attacks this card: ... the non-Zombie monster that attacked this card cannot attack"
@@ -11168,7 +11375,9 @@ def _refer_back(text):
         if 'Summon' in lead:
             body = _SUMMONED.sub(
                 lambda m: (
-                    'that monster' + (m.group(2) or '') if all(w in lead for w in m.group(1).split()) else m.group(0)
+                    'that monster' + (m.group(2) or '')
+                    if all(word in lead for word in m.group(1).split())
+                    else m.group(0)
                 ),
                 body,
             )
@@ -11220,22 +11429,28 @@ def _net_equipped(sents):
             out.append(sents[i])
             i += 1
             continue
-        tot = {'ATK': 0, 'DEF': 0}
+        totals = {'ATK': 0, 'DEF': 0}
         j = i
         while j < len(sents) and _EQ_LINE.match(sents[j]):
-            for verb, n, stat in _EQ_CLAUSE.findall(sents[j]):
-                for s in ('ATK', 'DEF') if stat == 'ATK and DEF' else (stat,):
-                    tot[s] += int(n) * (1 if verb == 'gains' else -1)
+            for verb, amount, stat in _EQ_CLAUSE.findall(sents[j]):
+                for stat_name in ('ATK', 'DEF') if stat == 'ATK and DEF' else (stat,):
+                    totals[stat_name] += int(amount) * (1 if verb == 'gains' else -1)
             j += 1
-        a, d = tot['ATK'], tot['DEF']
+        atk_total, def_total = totals['ATK'], totals['DEF']
         word = lambda v, s: f"{'gains' if v > 0 else 'loses'} {abs(v)} {s}"
-        if a and a == d:
-            out.append(f'The equipped monster {word(a, "ATK and DEF")}.')
-        elif a and d and (a > 0) == (d > 0):
-            out.append(f"The equipped monster {'gains' if a > 0 else 'loses'} {abs(a)} ATK and {abs(d)} DEF.")
-        elif a or d:
+        if atk_total and atk_total == def_total:
+            out.append(f'The equipped monster {word(atk_total, "ATK and DEF")}.')
+        elif atk_total and def_total and (atk_total > 0) == (def_total > 0):
             out.append(
-                'The equipped monster ' + ' and '.join(word(v, s) for v, s in ((a, 'ATK'), (d, 'DEF')) if v) + '.'
+                f"The equipped monster {'gains' if atk_total > 0 else 'loses'} {abs(atk_total)} ATK and {abs(def_total)} DEF."
+            )
+        elif atk_total or def_total:
+            out.append(
+                'The equipped monster '
+                + ' and '.join(
+                    word(change, stat_name) for change, stat_name in ((atk_total, 'ATK'), (def_total, 'DEF')) if change
+                )
+                + '.'
             )
         i = j
     return out
@@ -11244,13 +11459,13 @@ def _net_equipped(sents):
 def _sum_plain(sents):
     """ "Gain 1000 LP. Gain 400 LP." reads "Gain 1400 LP."; the same for "Inflict N damage to your opponent." (Nov 24)."""
     out = []
-    for s in sents:
-        m = re.fullmatch(r'(Gain|Inflict) (\d+) (LP|damage to your opponent)\.', s)
-        n = re.fullmatch(r'(Gain|Inflict) (\d+) (LP|damage to your opponent)\.', out[-1]) if out else None
-        if m and n and m.group(1, 3) == n.group(1, 3):
-            out[-1] = f'{m.group(1)} {int(m.group(2)) + int(n.group(2))} {m.group(3)}.'
+    for sentence in sents:
+        match = re.fullmatch(r'(Gain|Inflict) (\d+) (LP|damage to your opponent)\.', sentence)
+        previous = re.fullmatch(r'(Gain|Inflict) (\d+) (LP|damage to your opponent)\.', out[-1]) if out else None
+        if match and previous and match.group(1, 3) == previous.group(1, 3):
+            out[-1] = f'{match.group(1)} {int(match.group(2)) + int(previous.group(2))} {match.group(3)}.'
         else:
-            out.append(s)
+            out.append(sentence)
     return out
 
 
@@ -11259,16 +11474,16 @@ def _stat_pair(n, m):
     500 ATK", "gain 200 ATK and gain 300 DEF" reads "gain 200 ATK and 300 DEF" (Nov 29); "gain 500 ATK and lose 400 DEF"
     stays."""
     subj = n.group(1)
-    s = 's' if n.group(2).endswith('s') else ''
+    suffix = 's' if n.group(2).endswith('s') else ''
     signed = lambda g: int(g.group(3)) * (-1 if g.group(2).startswith('lose') else 1)
-    word = lambda v: ('gain' if v > 0 else 'lose') + s
+    word = lambda v: ('gain' if v > 0 else 'lose') + suffix
     if n.group(4) == m.group(4):
-        v = signed(n) + signed(m)
-        if v:
-            return f'{subj} {word(v)} {abs(v)} {n.group(4)}.'
+        total = signed(n) + signed(m)
+        if total:
+            return f'{subj} {word(total)} {abs(total)} {n.group(4)}.'
     elif n.group(2) == m.group(2):
-        a, d = (n, m) if n.group(4) == 'ATK' else (m, n)  # ATK first, as on real cards
-        return f'{subj} {n.group(2)} {a.group(3)} ATK and {d.group(3)} DEF.'
+        atk_match, def_match = (n, m) if n.group(4) == 'ATK' else (m, n)  # ATK first, as on real cards
+        return f'{subj} {n.group(2)} {atk_match.group(3)} ATK and {def_match.group(3)} DEF.'
     return f'{subj} {n.group(2)} {n.group(3)} {n.group(4)} and {m.group(2)} {m.group(3)} {m.group(4)}.'
 
 
@@ -11277,23 +11492,27 @@ def _merge_sentences(text):
     _STAT_LINE)."""
     sents = _sum_plain(_net_equipped(re.split(r'(?<=\.) (?=[A-Z])', text)))
     out = []
-    for s in sents:
-        m = _STAT_LINE.match(s)
-        if m:
+    for sentence in sents:
+        match = _STAT_LINE.match(sentence)
+        if match:
             # same subject, verb and amount with the other stat anywhere before: one "ATK and DEF" sentence
-            for i, o in enumerate(out):
-                n = _STAT_LINE.match(o)
-                if n and n.group(1, 2, 3) == m.group(1, 2, 3) and n.group(4) != m.group(4):
-                    out[i] = f'{n.group(1)} {n.group(2)} {n.group(3)} ATK and DEF.'
+            for i, earlier in enumerate(out):
+                other_match = _STAT_LINE.match(earlier)
+                if (
+                    other_match
+                    and other_match.group(1, 2, 3) == match.group(1, 2, 3)
+                    and other_match.group(4) != match.group(4)
+                ):
+                    out[i] = f'{other_match.group(1)} {other_match.group(2)} {other_match.group(3)} ATK and DEF.'
                     break
             else:
-                n = _STAT_LINE.match(out[-1]) if out else None
-                if n and n.group(1) == m.group(1):
-                    out[-1] = _stat_pair(n, m)
+                other_match = _STAT_LINE.match(out[-1]) if out else None
+                if other_match and other_match.group(1) == match.group(1):
+                    out[-1] = _stat_pair(other_match, match)
                 else:
-                    out.append(s)
+                    out.append(sentence)
             continue
-        out.append(s)
+        out.append(sentence)
     return ' '.join(out)
 
 
@@ -11312,37 +11531,41 @@ FUSION_RULE_MATS = {
 def _rule_materials(effects):
     """The named Fusion Materials of a dealt Fusion's own summoning rule (FUSION_RULE_MATS or Contact Cannon), or
     None."""
-    for e in effects:
-        for p in e.get('acts', []):
-            if p['k'] in FUSION_RULE_MATS:
+    for effect in effects:
+        for piece in effect.get('acts', []):
+            if piece['k'] in FUSION_RULE_MATS:
                 return [
-                    {'k': 'code', 'v': c, 'text': f'"{MONSTER_BY_ID[c]["name"]}"'}
-                    for c in FUSION_RULE_MATS[p['k']]
-                    if c in MONSTER_BY_ID
+                    {'k': 'code', 'v': code, 'text': f'"{MONSTER_BY_ID[code]["name"]}"'}
+                    for code in FUSION_RULE_MATS[piece['k']]
+                    if code in MONSTER_BY_ID
                 ]
-            if p['k'] == 'contact_cannon' and p.get('codes'):
-                names = p.get('names') or [MONSTER_BY_ID.get(c, {}).get('name', '?') for c in p['codes']]
-                return [{'k': 'code', 'v': c, 'text': f'"{n}"'} for c, n in zip(p['codes'], names)]
+            if piece['k'] == 'contact_cannon' and piece.get('codes'):
+                names = piece.get('names') or [MONSTER_BY_ID.get(code, {}).get('name', '?') for code in piece['codes']]
+                return [{'k': 'code', 'v': code, 'text': f'"{name}"'} for code, name in zip(piece['codes'], names)]
     return None
 
 
 def _materials_text(mats):
     """ "1 Warrior monster + 1 EARTH monster + 1 Warrior monster" reads "2 Warrior monsters + 1 EARTH monster" (user,
     Nov 21: say it once). Named cards stay one per material, as on real cards ("Thunder Dragon" + "Thunder Dragon")."""
-    counts = Counter(m['text'] for m in mats)
+    counts = Counter(material['text'] for material in mats)
     out = []
-    for m in mats:
-        t = m['text']
-        if t in out or any(o.endswith(t[2:] + 's') for o in out if t.startswith('1 ')):
+    for material in mats:
+        text = material['text']
+        if text in out or any(written.endswith(text[2:] + 's') for written in out if text.startswith('1 ')):
             continue
-        k = counts[t]
-        if k > 1 and t.startswith('1 ') and t.lower().endswith(' monster'):
-            out.append(f'{k} {t[2:]}s')
-        elif k > 1 and t.startswith('1 '):
-            out.append(f'{k} {t[2:]}')
+        count = counts[text]
+        if count > 1 and text.startswith('1 ') and text.lower().endswith(' monster'):
+            out.append(f'{count} {text[2:]}s')
+        elif count > 1 and text.startswith('1 '):
+            out.append(f'{count} {text[2:]}')
         else:
-            out.extend([t] * k)
+            out.extend([text] * count)
     return ' + '.join(out)
+
+
+# A Type material is the Fusion's own Type this often (_fusion_materials).
+OWN_TYPE_MATERIAL_CHANCE = 0.7
 
 
 def _fusion_materials(rng, race=None):
@@ -11354,8 +11577,8 @@ def _fusion_materials(rng, race=None):
         if kind == 'race':
             ok = MATERIAL_RACES
             # Usually the Fusion's own Type, like real Fusions (a Dragon made from Dragons).
-            r = race if race in ok and rng.random() < 0.7 else pick(rng, ok)
-            mats.append({'k': 'race', 'v': RACES[r], 'text': f'1 {r} monster'})
+            material_race = race if race in ok and rng.random() < OWN_TYPE_MATERIAL_CHANCE else pick(rng, ok)
+            mats.append({'k': 'race', 'v': RACES[material_race], 'text': f'1 {material_race} monster'})
         elif kind == 'attr':
             attr = pick(rng, ATTR_WEIGHTS)
             mats.append({'k': 'attr', 'v': ATTRIBUTES[attr], 'text': f'1 {attr} monster'})
@@ -11366,32 +11589,36 @@ def _fusion_materials(rng, race=None):
         elif kind == 'normal':
             mats.append({'k': 'normal', 'text': '1 Normal Monster'})
         else:
-            c = rng.choice(MAIN_MONSTERS)
-            mats.append({'k': 'code', 'v': c['id'], 'text': f'"{c["name"]}"'})
+            card = rng.choice(MAIN_MONSTERS)
+            mats.append({'k': 'code', 'v': card['id'], 'text': f'"{card["name"]}"'})
     return mats
 
 
 def _stats(rng, level):
     # ATK from one monster, DEF from a different one, both of this Level (nearest Level with two if needed).
-    for lv in sorted(BY_LEVEL, key=lambda l: (abs(l - level), l)):
-        if len(BY_LEVEL[lv]) >= 2:
-            a, d = rng.sample(BY_LEVEL[lv], 2)
-            return a, d
+    for donor_level in sorted(BY_LEVEL, key=lambda l: (abs(l - level), l)):
+        if len(BY_LEVEL[donor_level]) >= 2:
+            atk_donor, def_donor = rng.sample(BY_LEVEL[donor_level], 2)
+            return atk_donor, def_donor
     raise RuntimeError('no stat donors')
+
+
+# Random tries for an unused card before _one_unused builds the list of unused ones.
+UNUSED_TRIES = 24
 
 
 def _one_unused(rng, group, used, fallback):
     # One card of the group not used yet by this run (then any of the group, then any of the fallback). Random tries
     # first: building the list of unused cards for every card made 1,000 cards slow (Nov 19).
-    for _ in range(24):
-        c = rng.choice(group) if group else None
-        if c is None or c['id'] not in used:
+    for _ in range(UNUSED_TRIES):
+        card = rng.choice(group) if group else None
+        if card is None or card['id'] not in used:
             break
-    if c is None or c['id'] in used:
-        free = [x for x in group if x['id'] not in used] or group or fallback
-        c = rng.choice(free)
-    used.add(c['id'])
-    return c
+    if card is None or card['id'] in used:
+        free = [candidate for candidate in group if candidate['id'] not in used] or group or fallback
+        card = rng.choice(free)
+    used.add(card['id'])
+    return card
 
 
 # Names no randomized card may take (Discord Nov 28, dev: "a randomized card with the name of one of the exodia pieces"
@@ -11414,16 +11641,20 @@ WIN_PIECE_NAMES = frozenset(
 )
 
 
+# Seeds the other-name generator of _safe_name from the card's id (a prime spreads nearby ids apart).
+WIN_PIECE_SEED_PRIME = 7919
+
+
 def _safe_name(c, group, used):
     """The name card c, or another card of the group when c is a win piece. The other card is picked with its own
     random generator and is not marked used, so the run's generator and used set (and every card a seed makes after this
     one) stay as they were."""
     if c['name'] not in WIN_PIECE_NAMES:
         return c
-    local = random.Random(c['id'] * 7919 + len(used))
-    options = [x for x in group if x['name'] not in WIN_PIECE_NAMES and x['id'] not in used] or [
-        x for x in group if x['name'] not in WIN_PIECE_NAMES
-    ]
+    local = random.Random(c['id'] * WIN_PIECE_SEED_PRIME + len(used))
+    options = [
+        candidate for candidate in group if candidate['name'] not in WIN_PIECE_NAMES and candidate['id'] not in used
+    ] or [candidate for candidate in group if candidate['name'] not in WIN_PIECE_NAMES]
     return local.choice(options)
 
 
@@ -11435,9 +11666,9 @@ def _name_art(rng, group, used, fallback=None):
         name = _one_unused(rng, names, used, names)
         art = _one_unused(rng, arts, used, arts)
         return _safe_name(name, names, used), art
-    free = [c for c in group if c['id'] not in used]
+    free = [card for card in group if card['id'] not in used]
     if len(free) < 2:
-        free = group if len(group) >= 2 else [c for c in fallback if c['id'] not in used] or fallback
+        free = group if len(group) >= 2 else [card for card in fallback if card['id'] not in used] or fallback
     name, art = rng.sample(free, 2)
     used.update((name['id'], art['id']))
     return _safe_name(name, group, used), art
@@ -11447,11 +11678,11 @@ def add_missing_upkeep(cards):
     """Dealt cards saved before 2026-11-30 whose whole effect carries an upkeep (Fairy Box's shell) never said so: their
     script charges it every Standby Phase. The sentence goes on the end of their text, as new cards write it."""
     for card in cards:
-        for e in card.get('effects') or []:
-            for p in e.get('others', []):
-                if p.get('k') != 'upkeep':
+        for effect in card.get('effects') or []:
+            for piece in effect.get('others', []):
+                if piece.get('k') != 'upkeep':
                     continue
-                line = f"During your Standby Phase, pay {p.get('n', 500)} LP or destroy this card."
+                line = f"During your Standby Phase, pay {piece.get('n', 500)} LP or destroy this card."
                 if line not in (card.get('desc') or ''):
                     card['desc'] = ((card.get('desc') or '').rstrip() + ' ' + line).strip()
 
@@ -11460,23 +11691,25 @@ def rename_win_pieces(cards):
     """Randomized cards saved before WIN_PIECE_NAMES (a run made on v0.2.47 or earlier) keep their effect but lose the name
     of a win piece: each gets a stable other name of its kind, and every text of the run that quotes it follows."""
     swap = {}
-    for c in cards:
-        if c.get('name') in WIN_PIECE_NAMES:
-            group = MONSTERS if c.get('kind') == 'monster' else SPELLS if c.get('kind') == 'spell' else TRAPS
-            if c['name'] not in swap:
-                new = _safe_name({'id': int(c['id']), 'name': c['name']}, group, {x.get('name_from') for x in cards})
-                swap[c['name']] = (new['name'], new['id'])
-            c['name'], c['name_from'] = swap[c['name']]
+    for card in cards:
+        if card.get('name') in WIN_PIECE_NAMES:
+            group = MONSTERS if card.get('kind') == 'monster' else SPELLS if card.get('kind') == 'spell' else TRAPS
+            if card['name'] not in swap:
+                new = _safe_name(
+                    {'id': int(card['id']), 'name': card['name']}, group, {other.get('name_from') for other in cards}
+                )
+                swap[card['name']] = (new['name'], new['id'])
+            card['name'], card['name_from'] = swap[card['name']]
     if not swap:
         return False
-    _rename_in_texts(cards, {o: n for o, (n, _) in swap.items()})
+    _rename_in_texts(cards, {old: new_name for old, (new_name, _) in swap.items()})
     return True
 
 
 def _rename_in_texts(cards, swap):
     """Every text of cards that names a card in swap (old name -> new name) follows: quoted in texts, bare in the piece
     fields that hold a card name."""
-    rx = re.compile('"(' + '|'.join(re.escape(o) for o in sorted(swap, key=len, reverse=True)) + ')"')
+    rx = re.compile('"(' + '|'.join(re.escape(old_name) for old_name in sorted(swap, key=len, reverse=True)) + ')"')
     plain = {'name', 'names', 'board_name', 'payoff_name'}  # piece fields that hold a card name without quotes
 
     def fix(v, key=None):
@@ -11484,15 +11717,15 @@ def _rename_in_texts(cards, swap):
         if isinstance(v, str):
             return swap.get(v, v) if key in plain else rx.sub(lambda m: '"' + swap[m.group(1)] + '"', v)
         if isinstance(v, list):
-            return [fix(x, key) for x in v]
+            return [fix(item, key) for item in v]
         if isinstance(v, dict):
-            return {k: fix(x, k) for k, x in v.items()}
+            return {field: fix(item, field) for field, item in v.items()}
         return v
 
-    for c in cards:
-        for k in ('desc', 'parts', 'effects', 'strings', 'materials'):
-            if k in c:
-                c[k] = fix(c[k])
+    for card in cards:
+        for field in ('desc', 'parts', 'effects', 'strings', 'materials'):
+            if field in card:
+                card[field] = fix(card[field])
 
 
 # Bootleg names (Discord Dec 11: LittleFadeleaf's list of badly translated bootleg Yu-Gi-Oh! card names, more from Max!;
@@ -11546,30 +11779,30 @@ def bootleg_names(batch, seed, taken):
     rng = random.Random(f'bootleg:{seed!r}')
     swap = {}
     done = []
-    names = Counter(c.get('name') for c in batch)
-    refs = json.dumps([[c.get(k) for k in ('parts', 'effects', 'materials')] for c in batch])
-    for c in batch:
+    names = Counter(card.get('name') for card in batch)
+    refs = json.dumps([[card.get(field) for field in ('parts', 'effects', 'materials')] for card in batch])
+    for card in batch:
         if rng.random() * BOOTLEG_EVERY >= 1:
             continue
-        old = c.get('name')
-        if not old or names[old] > 1 or old in _ARCH_NAMES.values() or c.get('setcodes') or name_setcodes(c):
+        old = card.get('name')
+        if not old or names[old] > 1 or old in _ARCH_NAMES.values() or card.get('setcodes') or name_setcodes(card):
             continue
-        if c.get('name_from') and re.search(rf'\b{int(c["name_from"])}\b', refs):
+        if card.get('name_from') and re.search(rf'\b{int(card["name_from"])}\b', refs):
             continue
-        free = [n for n in BOOTLEG_NAMES if n not in taken]
+        free = [name for name in BOOTLEG_NAMES if name not in taken]
         if not free:
             break
         new = rng.choice(free)
         taken.add(new)
         swap[old] = new
-        c['name'] = new
-        c['bootleg'] = True
-        done.append(c)
+        card['name'] = new
+        card['bootleg'] = True
+        done.append(card)
     if swap:
         _rename_in_texts(batch, swap)
-        for c in batch:
-            if 'strings' in c:
-                c['strings'] = _strings(c)
+        for card in batch:
+            if 'strings' in card:
+                card['strings'] = _strings(card)
     return done
 
 
@@ -11584,8 +11817,8 @@ def _arch_names():
     """Archetype setcode -> name, from data/archetypes.json ({} when it cannot be read)."""
     try:
         return {
-            a['setcode']: a['name']
-            for a in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
+            archetype['setcode']: archetype['name']
+            for archetype in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
         }
     except Exception:
         return {}
@@ -11621,9 +11854,15 @@ def _engine_data(card):
         'rscale': 0,
         'link_marker': 0,
     }
-    tm = _trap_monster_stats(card)
-    if tm:
-        data.update(level=tm[0], attack=tm[1], defense=tm[2], race=str(tm[3]), attribute=tm[4])
+    trap_stats = _trap_monster_stats(card)
+    if trap_stats:
+        data.update(
+            level=trap_stats[0],
+            attack=trap_stats[1],
+            defense=trap_stats[2],
+            race=str(trap_stats[3]),
+            attribute=trap_stats[4],
+        )
     return data
 
 
@@ -11643,20 +11882,20 @@ def _as_bits(v, table):
 
 def _trap_monster_stats(card):
     """(Level, ATK, DEF, Type bits, Attribute bits) of a Trap that Special Summons itself as a monster, or None."""
-    pieces = [p for e in card.get('effects') or [] for p in e.get('acts', [])] + list(
+    pieces = [piece for effect in card.get('effects') or [] for piece in effect.get('acts', [])] + list(
         (card.get('parts') or {}).get('acts', [])
     )
-    for p in pieces:
-        if p['k'] in TRAP_MONSTER_FIXED:
-            l, a, d, r, at = TRAP_MONSTER_FIXED[p['k']]
-            return (l, a, d, RACES[r], ATTRIBUTES[at])
-        if p['k'] in ('trap_monster_normal', 'trap_monster_effect') and p.get('n') is not None:
+    for piece in pieces:
+        if piece['k'] in TRAP_MONSTER_FIXED:
+            level, atk, defense, race, attribute = TRAP_MONSTER_FIXED[piece['k']]
+            return (level, atk, defense, RACES[race], ATTRIBUTES[attribute])
+        if piece['k'] in ('trap_monster_normal', 'trap_monster_effect') and piece.get('n') is not None:
             return (
-                p.get('l') or 4,
-                p['n'],
-                p.get('d', 0),
-                _as_bits(p.get('race'), RACES),
-                _as_bits(p.get('attr'), ATTRIBUTES),
+                piece.get('l') or 4,
+                piece['n'],
+                piece.get('d', 0),
+                _as_bits(piece.get('race'), RACES),
+                _as_bits(piece.get('attr'), ATTRIBUTES),
             )
     return None
 
@@ -11672,8 +11911,8 @@ def _lua(value):
     if isinstance(value, str):
         return json.dumps(value, ensure_ascii=False)
     if isinstance(value, list):
-        return '{' + ','.join(_lua(v) for v in value) + '}'
-    return '{' + ','.join(f'{k}={_lua(v)}' for k, v in value.items()) + '}'
+        return '{' + ','.join(_lua(item) for item in value) + '}'
+    return '{' + ','.join(f'{key}={_lua(item)}' for key, item in value.items()) + '}'
 
 
 def card_script(card):
@@ -11688,30 +11927,32 @@ def _deal_script(card):
     """The Lua script of a dealt card: a table of its effects (Types and Attributes as engine bits) for
     Randomizer.BuildReal."""
     rand = {'slot': card['slot'], 'frame': card.get('frame', ''), 'effects': []}
-    for e in card['effects']:
-        ne = {c: [dict(p) for p in e.get(c, [])] for c in CATEGORIES}
-        for p in [p for c in CATEGORIES for p in ne[c]] + [
-            x
-            for w in ne['others']
-            for x in w.get('tails_acts', []) + [a for b in w.get('bands', []) for a in b['acts']]
+    for effect in card['effects']:
+        engine_effect = {category: [dict(piece) for piece in effect.get(category, [])] for category in CATEGORIES}
+        for piece in [piece for category in CATEGORIES for piece in engine_effect[category]] + [
+            outcome
+            for wrap in engine_effect['others']
+            for outcome in wrap.get('tails_acts', []) + [act for band in wrap.get('bands', []) for act in band['acts']]
         ]:
-            if isinstance(p.get('race'), str):
-                p['race'] = RACES.get(p['race'], 0)
-            if isinstance(p.get('exclude_race'), str):
-                p['exclude_race'] = RACES.get(p['exclude_race'], 0)
-            if isinstance(p.get('races'), list):
-                p['race'] = sum(RACES.get(x, 0) for x in p.pop('races'))
-            if isinstance(p.get('attr'), str):
-                p['attr'] = ATTRIBUTES.get(p['attr'], 0)
-            if isinstance(p.get('tk_race'), str):
-                p['tk_race'] = RACES.get(p['tk_race'], 0)
-            if isinstance(p.get('tk_attr'), str):
-                p['tk_attr'] = ATTRIBUTES.get(p['tk_attr'], 0)
-            if isinstance(p.get('attrs'), list):
-                p['attr'] = sum(ATTRIBUTES.get(x, 0) for x in p.pop('attrs'))
-        rand['effects'].append(ne)
+            if isinstance(piece.get('race'), str):
+                piece['race'] = RACES.get(piece['race'], 0)
+            if isinstance(piece.get('exclude_race'), str):
+                piece['exclude_race'] = RACES.get(piece['exclude_race'], 0)
+            if isinstance(piece.get('races'), list):
+                piece['race'] = sum(RACES.get(race_name, 0) for race_name in piece.pop('races'))
+            if isinstance(piece.get('attr'), str):
+                piece['attr'] = ATTRIBUTES.get(piece['attr'], 0)
+            if isinstance(piece.get('tk_race'), str):
+                piece['tk_race'] = RACES.get(piece['tk_race'], 0)
+            if isinstance(piece.get('tk_attr'), str):
+                piece['tk_attr'] = ATTRIBUTES.get(piece['tk_attr'], 0)
+            if isinstance(piece.get('attrs'), list):
+                piece['attr'] = sum(ATTRIBUTES.get(attr_name, 0) for attr_name in piece.pop('attrs'))
+        rand['effects'].append(engine_effect)
     if card.get('materials'):
-        rand['mats'] = [{k: v for k, v in m.items() if k != 'text'} for m in card['materials']]
+        rand['mats'] = [
+            {field: value for field, value in material.items() if field != 'text'} for material in card['materials']
+        ]
     # a mod's Ritual Spell names its monster (mod_hooks.summon_spec); randomizer.lua R.Build makes it Ritual Summon it
     if card.get('ritual_for'):
         rand['ritual_for'], rand['ritual_level'] = card['ritual_for'], card.get('ritual_level', 0)
@@ -11733,24 +11974,33 @@ def _roll_script(card):
     rand = {
         'slot': card['slot'],
         'frame': card.get('frame', ''),
-        **{c: [{k: v for k, v in p.items() if k != 'text'} for p in card['parts'][c]] for c in CATEGORIES},
+        **{
+            category: [
+                {field: value for field, value in piece.items() if field != 'text'} for piece in card['parts'][category]
+            ]
+            for category in CATEGORIES
+        },
     }
     nested = [
-        x for w in rand['others'] for x in w.get('tails_acts', []) + [a for b in w.get('bands', []) for a in b['acts']]
+        outcome
+        for wrap in rand['others']
+        for outcome in wrap.get('tails_acts', []) + [act for band in wrap.get('bands', []) for act in band['acts']]
     ]
-    for p in [p for c in CATEGORIES for p in rand[c]] + nested:
-        if isinstance(p.get('race'), str):
-            p['race'] = RACES[p['race']]
-        if isinstance(p.get('exclude_race'), str):
-            p['exclude_race'] = RACES[p['exclude_race']]
-        if isinstance(p.get('races'), list):
-            p['race'] = sum(RACES[x] for x in p.pop('races'))
-        if isinstance(p.get('attr'), str):
-            p['attr'] = ATTRIBUTES[p['attr']]
-        if isinstance(p.get('attrs'), list):
-            p['attr'] = sum(ATTRIBUTES[x] for x in p.pop('attrs'))
+    for piece in [piece for category in CATEGORIES for piece in rand[category]] + nested:
+        if isinstance(piece.get('race'), str):
+            piece['race'] = RACES[piece['race']]
+        if isinstance(piece.get('exclude_race'), str):
+            piece['exclude_race'] = RACES[piece['exclude_race']]
+        if isinstance(piece.get('races'), list):
+            piece['race'] = sum(RACES[race_name] for race_name in piece.pop('races'))
+        if isinstance(piece.get('attr'), str):
+            piece['attr'] = ATTRIBUTES[piece['attr']]
+        if isinstance(piece.get('attrs'), list):
+            piece['attr'] = sum(ATTRIBUTES[attr_name] for attr_name in piece.pop('attrs'))
     if card.get('materials'):
-        rand['mats'] = [{k: v for k, v in m.items() if k != 'text'} for m in card['materials']]
+        rand['mats'] = [
+            {field: value for field, value in material.items() if field != 'text'} for material in card['materials']
+        ]
     if card.get('ritual_for'):
         rand['ritual_for'], rand['ritual_level'] = card['ritual_for'], card['ritual_level']
     if card.get('monster_kind'):
@@ -11772,21 +12022,25 @@ def _match_type(rng, card, log):
     for key, field in (('race', 'race'), ('attr', 'attribute')):
         # Blocks about the opponent's monsters ('no_match': "while battling a LIGHT monster") say nothing about this card.
         named = [
-            p[key]
+            piece[key]
             for cat in ('acts', 'conds', 'costs', 'others')
-            for p in card['parts'][cat]
-            if key in p
-            and isinstance(p[key], str)
-            and not CATEGORIES[cat][p['k']].get('no_match')
-            and p.get('side') != 'opp'
+            for piece in card['parts'][cat]
+            if key in piece
+            and isinstance(piece[key], str)
+            and not CATEGORIES[cat][piece['k']].get('no_match')
+            and piece.get('side') != 'opp'
         ]
         if named and named[0] != card[field] and rng.random() < TYPE_MATCH:
             log.append(f"{field} {card[field]} -> {named[0]}: its effect names {named[0]}")
             card[field] = named[0]
             # The other half of the pair follows, unless the effect names it too (a Dragon is then likelier LIGHT or DARK).
-            other, okey = 'attribute' if field == 'race' else 'race', 'attr' if field == 'race' else 'race'
-            if not any(okey in p for cat in card['parts'].values() for p in cat):
-                pairs = {pr: w for pr, w in PAIR_WEIGHTS.items() if pr[0 if field == 'race' else 1] == named[0]}
+            other, other_key = 'attribute' if field == 'race' else 'race', 'attr' if field == 'race' else 'race'
+            if not any(other_key in piece for cat in card['parts'].values() for piece in cat):
+                pairs = {
+                    pair: weight
+                    for pair, weight in PAIR_WEIGHTS.items()
+                    if pair[0 if field == 'race' else 1] == named[0]
+                }
                 if pairs:
                     card[other] = pick(rng, pairs)[1 if field == 'race' else 0]
 
@@ -11814,15 +12068,19 @@ TOON_TEXT = (
 )
 
 
+# A Union equips to monsters of its own Type this often, otherwise to a Type that can be a Fusion Material.
+UNION_OWN_TYPE_CHANCE = 0.4
+
+
 def _monster_kind(rng, card, log):
     """Maybe make an Effect Monster a Spirit, Toon or Union (MONSTER_KINDS)."""
-    r = rng.random()
+    roll = rng.random()
     kind = None
-    for k, share in MONSTER_KINDS.items():
-        if r < share:
-            kind = k
+    for key, share in MONSTER_KINDS.items():
+        if roll < share:
+            kind = key
             break
-        r -= share
+        roll -= share
     if not kind:
         return
     card['monster_kind'] = kind
@@ -11830,25 +12088,25 @@ def _monster_kind(rng, card, log):
     parts = card['parts']
     if kind == 'spirit':
         # Real Spirits cannot be Special Summoned; no effect that Special Summons this card itself.
-        parts['acts'] = [a for a in parts['acts'] if not ACTS.get(a['k'], {}).get('hand')]
-        if not any(p['k'] == 'cannot_ss' for p in parts['limits']):
+        parts['acts'] = [act for act in parts['acts'] if not ACTS.get(act['k'], {}).get('hand')]
+        if not any(piece['k'] == 'cannot_ss' for piece in parts['limits']):
             parts['limits'] = [
-                p for p in parts['limits'] if not LIMITS[p['k']].get('once') or p['k'] != 'cannot_ss'
+                piece for piece in parts['limits'] if not LIMITS[piece['k']].get('once') or piece['k'] != 'cannot_ss'
             ] + [{'k': 'cannot_ss'}]
     if kind == 'union':
-        race = card['race'] if rng.random() < 0.4 else pick(rng, MATERIAL_RACES)
+        race = card['race'] if rng.random() < UNION_OWN_TYPE_CHANCE else pick(rng, MATERIAL_RACES)
         card['union'] = {'race': race, 'n': rng.choice((300, 500, 500, 800, 1000))}
-        card['parts'] = {c: [] for c in CATEGORIES}
+        card['parts'] = {category: [] for category in CATEGORIES}
 
 
 def _kind_text(card):
     """The rules text a Spirit, Toon or Union monster kind adds."""
     kind = card.get('monster_kind')
     if kind == 'union':
-        u = card['union']
+        union = card['union']
         return (
-            f'Once per turn, you can either: Target 1 {u["race"]} monster you control; equip this card to that target, OR: Unequip this '
-            f'card and Special Summon it. While equipped by this effect, the equipped monster gains {u["n"]} ATK/DEF. If the equipped '
+            f'Once per turn, you can either: Target 1 {union["race"]} monster you control; equip this card to that target, OR: Unequip this '
+            f'card and Special Summon it. While equipped by this effect, the equipped monster gains {union["n"]} ATK/DEF. If the equipped '
             'monster would be destroyed by battle or card effect, destroy this card instead.'
         )
     if kind == 'spirit':
@@ -11865,8 +12123,10 @@ def _stat_budget(rng, card, log):
     power = _power(acts) if acts and acts[0]['k'] not in AURAS else 0
     if not power:
         return
-    lv = min(BY_LEVEL, key=lambda l: (abs(l - card['level']), l))
-    donors = rng.sample(BY_LEVEL[lv], min(len(BY_LEVEL[lv]), power + 1)) + [MONSTER_BY_ID[card['atk_from']]]
+    donor_level = min(BY_LEVEL, key=lambda l: (abs(l - card['level']), l))
+    donors = rng.sample(BY_LEVEL[donor_level], min(len(BY_LEVEL[donor_level]), power + 1)) + [
+        MONSTER_BY_ID[card['atk_from']]
+    ]
     low = min(donors, key=lambda c: c['atk'])
     if low['id'] != card['atk_from']:
         log.append(f"strong effect: ATK {card['atk']} -> {low['atk']}")
@@ -11884,17 +12144,20 @@ STAT_DEFINING = {
 }
 
 
+UNKNOWN_STAT = -2  # how a printed '?' ATK or DEF is stored
+
+
 def _unknown_stats(cards):
     """Prints ATK/DEF as ? (stored as -2) on monsters whose own effect defines them (STAT_DEFINING)."""
     for card in cards:
         if card.get('kind') != 'monster':
             continue
-        keys = {p['k'] for c in CATEGORIES for p in (card.get('parts') or {}).get(c, [])}
-        for k in keys & set(STAT_DEFINING):
-            for stat in STAT_DEFINING[k]:
+        keys = {piece['k'] for category in CATEGORIES for piece in (card.get('parts') or {}).get(category, [])}
+        for key in keys & set(STAT_DEFINING):
+            for stat in STAT_DEFINING[key]:
                 if card.get(stat, 0) >= 0:
-                    card[stat] = -2
-                    card.get('log', []).append(f'{k}: {stat} printed as ?')
+                    card[stat] = UNKNOWN_STAT
+                    card.get('log', []).append(f'{key}: {stat} printed as ?')
     return cards
 
 
@@ -11904,6 +12167,11 @@ def make_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
     return _unknown_stats(_make_card(rng, next_id, used, kind, frame, sub, log))
 
 
+# _make_card: tries for an old-model card that passes the deal's checks, then tries to deal the card.
+ROLL_TRIES = 8
+DEAL_CARD_TRIES = 6
+
+
 def _make_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
     """The work of make_card: a rolled card when there is no deal data, otherwise a dealt one (now and then a
     rolled one for variety), rolled after all if dealing keeps failing."""
@@ -11911,11 +12179,11 @@ def _make_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
         return _roll_card(rng, next_id, used, kind, frame, sub, log)
     if SHAPE_PICK:
         kind, frame, sub = _pick_shape(rng, kind, frame, sub)  # a mod's card shapes rule dealt cards too
-    d = _dealer(used, rng)
+    dealer = _dealer(used, rng)
     # whimsy: now and then a card from the old free-rolling model (user, Nov 24). It must pass the same checks as dealt
     # cards (_rolled_ok), or it is rolled again; after a few tries the card is dealt after all.
-    if d.rng.random() < ROLLED_SHARE:
-        for _ in range(8):
+    if dealer.rng.random() < ROLLED_SHARE:
+        for _ in range(ROLL_TRIES):
             out = _roll_card(
                 rng,
                 next_id,
@@ -11927,8 +12195,8 @@ def _make_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
             )
             if _rolled_ok(out):
                 return out
-    for _ in range(6):
-        out = _deal_card(d, rng, next_id, used, kind, frame, sub, log)
+    for _ in range(DEAL_CARD_TRIES):
+        out = _deal_card(dealer, rng, next_id, used, kind, frame, sub, log)
         if out:
             return out
     return _roll_card(rng, next_id, used, kind, frame, sub, log)
@@ -11939,31 +12207,31 @@ def _rolled_ok(cards):
     only a drawback, a Level for its Tribute rules, its own Attribute for "non-LIGHT" self-destruction, a sensible text."""
     for card in cards:
         parts = card.get('parts') or {}
-        keys = {p['k'] for c in CATEGORIES for p in parts.get(c, [])}
+        keys = {piece['k'] for category in CATEGORIES for piece in parts.get(category, [])}
         if keys & (DEAL_OFF | ROLL_OFF):
             return False
-        if parts.get('acts') and all(_drawback_only(p) for p in parts['acts']):
+        if parts.get('acts') and all(_drawback_only(piece) for piece in parts['acts']):
             return False
         if not card.get('flavor') and len(text_genres(card.get('desc'))) > GENRE_CAP:
             return False  # Nov 28: few effect categories
         if card.get('kind') == 'monster' and (card.get('level') or 0) < _level_needed([parts]):
             return False
-        own = next((OWN_ATTRIBUTE[k] for k in keys if k in OWN_ATTRIBUTE), None)
+        own = next((OWN_ATTRIBUTE[key] for key in keys if key in OWN_ATTRIBUTE), None)
         if own and card.get('attribute') != own:
             return False
         if parts.get('acts'):
             # an action that needs a timing has it ("Heads: Banish the Summoned monster(s) ..." with no Summon timing, Nov 24)
             need = _event_need(parts['acts'])
-            ev = _event(parts)
-            if need not in (None, 'none') and ev not in need:
+            event = _event(parts)
+            if need not in (None, 'none') and event not in need:
                 return False
             try:
-                if _text_problem({c: parts.get(c, []) for c in CATEGORIES}, card['slot']):
+                if _text_problem({category: parts.get(category, []) for category in CATEGORIES}, card['slot']):
                     return False
-                t = effect_text({'slot': card['slot'], 'name': card.get('name', 'X'), 'parts': parts})
+                text = effect_text({'slot': card['slot'], 'name': card.get('name', 'X'), 'parts': parts})
             except Exception:
                 return False
-            if re.search(r'\bthe (?:[\w-]+ )?Summoned monster', t) and not re.search(r'(?i)Summons?\b[^.]*:', t):
+            if re.search(r'\bthe (?:[\w-]+ )?Summoned monster', text) and not re.search(r'(?i)Summons?\b[^.]*:', text):
                 return False
     return True
 
@@ -11992,14 +12260,14 @@ def _roll_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
             atk_from=atk_from['id'],
             def_from=def_from['id'],
         )
-        card['parts'] = {c: [] for c in CATEGORIES}
+        card['parts'] = {category: [] for category in CATEGORIES}
         if frame != 'normal':
             card['parts'] = settle(rng, _roll_parts(rng, slot, card), slot, log)
             if frame == 'effect' and not card['parts']['acts']:
                 # A Normal Monster keeps no pieces at all (an upkeep with no effect left once stayed in its data, seed 77).
                 frame = 'normal'
                 card.update(frame='normal', slot='m_none')
-                card['parts'] = {c: [] for c in CATEGORIES}
+                card['parts'] = {category: [] for category in CATEGORIES}
                 log.append('every effect was dropped: it became a Normal Monster')
         if frame == 'effect':
             _monster_kind(rng, card, log)
@@ -12017,17 +12285,17 @@ def _roll_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
         extra = _make_set(rng, next_id, used, card)
         flip = _event(card['parts']) == 'flip'
         has_effect = bool(card['parts']['acts']) or bool(card.get('monster_kind'))
-        t = (
+        type_bits = (
             TYPE_MONSTER
             | {'normal': TYPE_NORMAL, 'effect': TYPE_EFFECT, 'fusion': TYPE_FUSION, 'ritual': TYPE_RITUAL}[frame]
         )
         if has_effect:
-            t |= TYPE_EFFECT
+            type_bits |= TYPE_EFFECT
         if flip:
-            t |= TYPE_FLIP
+            type_bits |= TYPE_FLIP
         if card.get('monster_kind'):
-            t |= KIND_BITS[card['monster_kind']]
-        card['data_type'] = t
+            type_bits |= KIND_BITS[card['monster_kind']]
+        card['data_type'] = type_bits
         label = {
             'normal': 'Normal Monster',
             'effect': 'Effect Monster',
@@ -12064,13 +12332,13 @@ def _roll_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
         else:
             card['desc'] = effect_text(card)
             # The kind's own text: Spirit right after "Cannot be Special Summoned.", Toon first, Union alone.
-            kt = _kind_text(card)
-            if kt and card.get('monster_kind') == 'spirit':
+            kind_text = _kind_text(card)
+            if kind_text and card.get('monster_kind') == 'spirit':
                 head = 'Cannot be Special Summoned.'
                 rest = card['desc'].replace(head, '', 1).strip()
-                card['desc'] = ' '.join(x for x in (head, kt, rest) if x)
-            elif kt:
-                card['desc'] = ' '.join(x for x in (kt, card['desc']) if x)
+                card['desc'] = ' '.join(part for part in (head, kind_text, rest) if part)
+            elif kind_text:
+                card['desc'] = ' '.join(part for part in (kind_text, card['desc']) if part)
         out = [card]
         if frame == 'fusion':
             card['materials'] = _fusion_materials(rng, race)
@@ -12108,8 +12376,8 @@ def _roll_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
         card['desc'] = effect_text(card)
         out = [card]
     out += extra
-    for c in out:
-        c['strings'] = _strings(c)
+    for made_card in out:
+        made_card['strings'] = _strings(made_card)
     return out
 
 
@@ -12119,7 +12387,7 @@ def _roll_card(rng, next_id, used, kind=None, frame=None, sub=None, log=None):
 def _piece_card(rng, next_id, used, board):
     """A companion card (a Continuous Trap with the set_piece block) that a board card places."""
     name, art = _name_art(rng, TRAPS, used)
-    c = {
+    companion = {
         'id': next_id(),
         'kind': 'trap',
         'sub': 'Continuous',
@@ -12133,11 +12401,15 @@ def _piece_card(rng, next_id, used, board):
         'type': 'Trap Card',
         'type_line': '[Trap Card / Continuous]',
     }
-    c['parts'] = {cat: [] for cat in CATEGORIES}
-    c['parts']['acts'] = [{'k': 'set_piece', 'board': board['id'], 'board_name': board['name']}]
-    c['desc'] = effect_text(c)
-    c['strings'] = _strings(c)
-    return c
+    companion['parts'] = {cat: [] for cat in CATEGORIES}
+    companion['parts']['acts'] = [{'k': 'set_piece', 'board': board['id'], 'board_name': board['name']}]
+    companion['desc'] = effect_text(companion)
+    companion['strings'] = _strings(companion)
+    return companion
+
+
+# Tries for the Effect Monster that a Sarcophagus-style set Special Summons (_make_set).
+PAYOFF_TRIES = 20
 
 
 def _make_set(rng, next_id, used, card):
@@ -12147,14 +12419,14 @@ def _make_set(rng, next_id, used, card):
         make_card(rng, next_id, used, kind='monster', frame='normal', log=[f'part of the set of "{card["name"]}"'])[0]
         for _ in range(k)
     ]
-    for p in card['parts']['acts'] + card['parts']['conds']:
-        kind = CATEGORIES['acts'][p['k']].get('set') if p['k'] in CATEGORIES['acts'] else None
-        if p['k'] == 'control_named':
+    for piece in card['parts']['acts'] + card['parts']['conds']:
+        kind = CATEGORIES['acts'][piece['k']].get('set') if piece['k'] in CATEGORIES['acts'] else None
+        if piece['k'] == 'control_named':
             kind = 'trio'
         if kind == 'exodia':
             pieces = normals(rng.choice((2, 3, 4)))
         elif kind == 'trio':
-            if any(q['k'] == 'control_named' for q in card['parts']['conds']) and p['k'] != 'control_named':
+            if any(other['k'] == 'control_named' for other in card['parts']['conds']) and piece['k'] != 'control_named':
                 continue
             pieces = normals(3)
         elif kind in ('board', 'sarcophagus'):
@@ -12164,7 +12436,7 @@ def _make_set(rng, next_id, used, card):
             ]
             if kind == 'sarcophagus':
                 # The monster the pieces summon (Spirit of the Pharaoh): an Effect Monster that only this card can summon.
-                for _ in range(20):
+                for _ in range(PAYOFF_TRIES):
                     made = make_card(
                         rng,
                         next_id,
@@ -12176,16 +12448,16 @@ def _make_set(rng, next_id, used, card):
                     if made[0]['frame'] == 'effect':
                         break
                 payoff = made[0]
-                payoff['parts']['limits'] = [q for q in payoff['parts']['limits'] if q['k'] != 'cannot_ss']
+                payoff['parts']['limits'] = [other for other in payoff['parts']['limits'] if other['k'] != 'cannot_ss']
                 payoff['parts']['limits'].append({'k': 'summon_by', 'board': card['id'], 'board_name': card['name']})
                 payoff['desc'] = effect_text(payoff)
                 payoff['strings'] = _strings(payoff)
-                p['payoff'], p['payoff_name'] = payoff['id'], payoff['name']
+                piece['payoff'], piece['payoff_name'] = payoff['id'], payoff['name']
                 extra.append(payoff)
         else:
             continue
-        p['pieces' if kind != 'trio' else 'codes'] = [c['id'] for c in pieces]
-        p['names'] = [c['name'] for c in pieces]
+        piece['pieces' if kind != 'trio' else 'codes'] = [member['id'] for member in pieces]
+        piece['names'] = [member['name'] for member in pieces]
         extra = pieces + extra
     return extra
 
@@ -12221,13 +12493,13 @@ def ritual_text(spell, monster):
     """A Ritual Spell's text: its activation condition, the Ritual Summon sentence with the Tribute rule, then its
     extra effects after "Then,"."""
     parts, name = spell['parts'], spell['name']
-    conds, costs, acts, limits, others = (parts[c] for c in CATEGORIES)
+    conds, costs, acts, limits, others = (parts[category] for category in CATEGORIES)
     lines = []
-    states = [_fmt(CONDS[p['k']]['text'], p, spell) for p in conds if CONDS[p['k']]['kind'] == 'state']
+    states = [_fmt(CONDS[piece['k']]['text'], piece, spell) for piece in conds if CONDS[piece['k']]['kind'] == 'state']
     if states:
         lines.append(f'Activate only if {_join(states)}.')
     tribute = f'Tribute monsters from your hand or field whose total Levels equal {monster["level"]} or more'
-    cost = _join([_fmt(COSTS[p['k']]['text'], p, spell) for p in costs]) if costs else ''
+    cost = _join([_fmt(COSTS[piece['k']]['text'], piece, spell) for piece in costs]) if costs else ''
     lines.append(
         f'This card is used to Ritual Summon "{monster["name"]}". You must also '
         + (f'{cost}, and ' if cost else '')
@@ -12236,9 +12508,9 @@ def ritual_text(spell, monster):
     )
     if acts:
         wrap = _wrap(others)
-        cap = lambda t: t[:1].upper() + t[1:]
+        capitalize = lambda t: t[:1].upper() + t[1:]
         if wrap and wrap['k'] == 'dice_mult':
-            effects = _join([_act_text(p, spell, True) for p in acts], ', then ')
+            effects = _join([_act_text(piece, spell, True) for piece in acts], ', then ')
         elif wrap and wrap['k'] == 'dice_branch':
             effects = _dice_text(wrap, acts, spell)
         else:
@@ -12246,14 +12518,20 @@ def ritual_text(spell, monster):
         if wrap:
             effects = _wrap_text(wrap, effects, spell)
         lines.append(f'Then, {effects}.')
-    for p in limits:
-        if p['k'] == 'hopt':
+    for piece in limits:
+        if piece['k'] == 'hopt':
             lines.append(f'You can only activate 1 "{name}" per turn.')
-        elif p['k'] == 'once_duel':
+        elif piece['k'] == 'once_duel':
             lines.append(f'You can only activate 1 "{name}" per Duel.')
-        elif LIMITS[p['k']].get('text'):
-            lines.append(_fmt(LIMITS[p['k']]['text'].replace('{what}', 'card'), p, spell))
+        elif LIMITS[piece['k']].get('text'):
+            lines.append(_fmt(LIMITS[piece['k']]['text'].replace('{what}', 'card'), piece, spell))
     return ' '.join(lines)
+
+
+# The engine strings of a card: [0] and [1] (see _strings), then empty strings up to LAST_EFFECT_STRING, the string of
+# a dealt card's 15th effect (randomizer.lua R.BuildReal: effect k uses string k).
+EXTRA_STRINGS = 14
+LAST_EFFECT_STRING = 15
 
 
 def _strings(card):
@@ -12262,22 +12540,26 @@ def _strings(card):
     label = (
         'Ritual Summon'
         if card['slot'] == 's_ritual'
-        else next((ACTS[p['k']]['label'] for p in card['parts']['acts'] if 'label' in ACTS.get(p['k'], {})), 'Activate')
+        else next(
+            (ACTS[piece['k']]['label'] for piece in card['parts']['acts'] if 'label' in ACTS.get(piece['k'], {})),
+            'Activate',
+        )
     )
-    out = [label, f"Pay LP to keep \"{card['name']}\"?"] + [''] * 14
+    out = [label, f"Pay LP to keep \"{card['name']}\"?"] + [''] * EXTRA_STRINGS
     # flag Dec 9: a dealt card's 2nd to 15th effects each use their own string (randomizer.lua R.BuildReal: effect k, string k),
     # so the effect chooser can tell them apart and show each one's own text (as_game_card: randomized.effect_texts)
-    for k, e in enumerate(card.get('effects') or [], 1):
-        if 2 <= k <= 15:
-            out[k] = next(
-                (ACTS[p['k']]['label'] for p in e.get('acts', []) if 'label' in ACTS.get(p['k'], {})), 'Activate'
+    for index, effect in enumerate(card.get('effects') or [], 1):
+        if 2 <= index <= LAST_EFFECT_STRING:
+            out[index] = next(
+                (ACTS[piece['k']]['label'] for piece in effect.get('acts', []) if 'label' in ACTS.get(piece['k'], {})),
+                'Activate',
             )
     return out
 
 
 def as_game_card(card):
     """The card as the game stores cards (content.json entry, engine row, script)."""
-    entry = {k: card[k] for k in ('id', 'name', 'desc', 'type') if k in card}
+    entry = {key: card[key] for key in ('id', 'name', 'desc', 'type') if key in card}
     entry.update(
         race=card.get('race') if card['kind'] == 'monster' else card['sub'],
         attribute=card.get('attribute', ''),
@@ -12289,8 +12571,8 @@ def as_game_card(card):
         image=f"assets/cards/{card['art_from']}.jpg",
         date='',
         randomized={
-            k: card[k]
-            for k in (
+            key: card[key]
+            for key in (
                 'kind',
                 'frame',
                 'sub',
@@ -12306,7 +12588,7 @@ def as_game_card(card):
                 'flavor',
                 'bootleg',
             )
-            if k in card
+            if key in card
         },
     )
     if len(card.get('effects') or []) > 1:
@@ -12385,7 +12667,7 @@ REAL_SIGS = set((DECK or {}).get('real_sigs', ()))
 
 def effect_sig(e):
     """The piece keys of an effect, as "conds|costs|acts" (sorted): what makes two effects the same effect."""
-    return '|'.join(','.join(sorted(p['k'] for p in e.get(c, []))) for c in ('conds', 'costs', 'acts'))
+    return '|'.join(','.join(sorted(piece['k'] for piece in e.get(cat, []))) for cat in ('conds', 'costs', 'acts'))
 
 
 # Blocks the deal leaves out: Lua errors or loops seen in the engine tests (gates of Nov 19).
@@ -12447,6 +12729,11 @@ _REAL_BY_ID = {}
 RULE_ONLY_ACTS = {'mask_of_dispel'}  # ACTS keys whose Lua is only an R.Rule (see _Dealer._fill)
 
 
+# A bag is nearly empty below a quarter of its full round plus 2 pieces: a fresh round goes in under it (_Dealer).
+NEARLY_EMPTY_DIVISOR = 4
+NEARLY_EMPTY_MARGIN = 2
+
+
 class _Dealer:
     """Deals real cards' shells and their effect pieces from shuffled bags (see the deal above); one per run."""
 
@@ -12468,39 +12755,41 @@ class _Dealer:
         rng.shuffle(self.shells)
         self.i = 0
         bags = {
-            k: [
-                dict(p)
-                for p in v
-                if p['k'] not in DEAL_OFF
-                and p['k'] in CATEGORIES[k.split('|')[1]]
-                and not CATEGORIES[k.split('|')[1]][p['k']].get('set')
+            bag_key: [
+                dict(piece)
+                for piece in bag
+                if piece['k'] not in DEAL_OFF
+                and piece['k'] in CATEGORIES[bag_key.split('|')[1]]
+                and not CATEGORIES[bag_key.split('|')[1]][piece['k']].get('set')
             ]
-            for k, v in DECK['bags'].items()
+            for bag_key, bag in DECK['bags'].items()
         }
         # An always-on block used in an activated effect goes to the always-on bag, and the other way round: an effect's
         # text and Lua follow its first block.
         # Lua rules kept in the R.Rule table (built only as always-on rules) stay always-on: Mask of Dispel's piece dealt as
         # an activated action had no R.Act and its card errored when built (Nov 30, 500-card engine test)
-        for a, b, move in (
+        for source, target, move in (
             ('activated|acts', 'continuous|acts', lambda q: q['k'] in AURAS),
             ('continuous|acts', 'activated|acts', lambda q: q['k'] not in AURAS and q['k'] not in RULE_ONLY_ACTS),
         ):
-            keep = [q for q in bags.get(a, []) if not move(q)]
-            bags.setdefault(b, []).extend(q for q in bags.get(a, []) if move(q))
-            bags[a] = keep
+            keep = [entry for entry in bags.get(source, []) if not move(entry)]
+            bags.setdefault(target, []).extend(entry for entry in bags.get(source, []) if move(entry))
+            bags[source] = keep
         if BLOCK_FACTORS:
-            bags = {k: _scaled_bag(v, rng) for k, v in bags.items()}  # a mod's block weights (mod_randomizer.py)
+            bags = {
+                bag_key: _scaled_bag(bag, rng) for bag_key, bag in bags.items()
+            }  # a mod's block weights (mod_randomizer.py)
         self.bags = bags
-        self.full = {k: list(v) for k, v in bags.items()}
-        for v in self.bags.values():
-            rng.shuffle(v)
+        self.full = {bag_key: list(bag) for bag_key, bag in bags.items()}
+        for bag in self.bags.values():
+            rng.shuffle(bag)
         self.st = defaultdict(list)
-        for sh in self.shells:
-            if sh.get('st'):
-                self.st[sh['f']].append(list(sh['st']))
-        self.ra = [list(sh['ra']) for sh in self.shells if sh.get('ra')]
-        for v in list(self.st.values()) + [self.ra]:
-            rng.shuffle(v)
+        for shell in self.shells:
+            if shell.get('st'):
+                self.st[shell['f']].append(list(shell['st']))
+        self.ra = [list(shell['ra']) for shell in self.shells if shell.get('ra')]
+        for bag in list(self.st.values()) + [self.ra]:
+            rng.shuffle(bag)
 
     def shell(self, kind=None, frame=None, sub=None):
         """The next unused shell (optionally of the wanted kind, frame or sub-type); a new round starts when none
@@ -12508,14 +12797,16 @@ class _Dealer:
         want = _SLOT_OF.get((kind, frame if kind == 'monster' else sub)) if kind and (frame or sub) else None
         for _ in range(2):
             for j in range(self.i, len(self.shells)):
-                sh = self.shells[j]
-                if (want and sh['s'] != want) or (kind and not want and (sh['s'][0] == 'm') != (kind == 'monster')):
+                shell = self.shells[j]
+                if (want and shell['s'] != want) or (
+                    kind and not want and (shell['s'][0] == 'm') != (kind == 'monster')
+                ):
                     continue
-                if (KINDS_OFF or BLOCKS_OFF) and not _shell_ok(sh):
+                if (KINDS_OFF or BLOCKS_OFF) and not _shell_ok(shell):
                     continue  # a mod turned its monster kind or a kept block off
                 self.shells[self.i], self.shells[j] = self.shells[j], self.shells[self.i]
                 self.i += 1
-                return sh
+                return shell
             self._fill()  # a new round of the deal
         return None
 
@@ -12525,16 +12816,20 @@ class _Dealer:
         bag = self.bags.get(key) or []
         cat = key.split('|')[1]
         for idx in range(len(bag) - 1, -1, -1):
-            q = bag[idx]
-            meta = CATEGORIES[cat][q['k']]
-            if slot in meta['fits'] and (pred is None or pred(q)) and (prefer is None or prefer(q)):
+            piece = bag[idx]
+            meta = CATEGORIES[cat][piece['k']]
+            if slot in meta['fits'] and (pred is None or pred(piece)) and (prefer is None or prefer(piece)):
                 return bag.pop(idx)
         if prefer is not None:
             return self.take(key, slot, pred)
         # Near the end of a bag only pieces that fit few cards are left: the bag's next round goes in under them (they
         # are still dealt first), so every block keeps its real share over the deals.
-        if not topped and self.full.get(key) and len(bag) < len(self.full[key]) // 4 + 2:
-            fresh = [dict(q) for q in self.full[key]]
+        if (
+            not topped
+            and self.full.get(key)
+            and len(bag) < len(self.full[key]) // NEARLY_EMPTY_DIVISOR + NEARLY_EMPTY_MARGIN
+        ):
+            fresh = [dict(piece) for piece in self.full[key]]
             self.rng.shuffle(fresh)
             self.bags[key] = fresh + bag
             return self.take(key, slot, pred, topped=True)
@@ -12548,8 +12843,8 @@ class _Dealer:
         # a full bag. Otherwise the last few pieces (ones that fit but are too strong or bring too many categories for most
         # cards) were taken again and again, and whole stretches of cards failed their deal and became Normal Monsters
         # (Nov 30: up to 1 in 4 cards near the end of a round).
-        if self.full.get(key) and len(bag) < len(self.full[key]) // 4 + 2:
-            fresh = [dict(x) for x in self.full[key]]
+        if self.full.get(key) and len(bag) < len(self.full[key]) // NEARLY_EMPTY_DIVISOR + NEARLY_EMPTY_MARGIN:
+            fresh = [dict(piece) for piece in self.full[key]]
             self.rng.shuffle(fresh)
             bag = self.bags[key] = fresh + bag
         bag.insert(self.rng.randrange(len(bag) + 1), q)
@@ -12562,34 +12857,35 @@ for _sh in (DECK or {}).get('shells', []):
     for _sk in _sh['sk']:
         if not _sk.get('fix'):
             _SKELETONS[_sh['s']].append(_sk)
-# (used set, Dealer) pairs for _dealer, the last 4.
+# (used set, Dealer) pairs for _dealer, the last KEPT_DEALERS.
 _DEALERS = []
+KEPT_DEALERS = 4
 
 
 def _dealer(used, rng):
     """The Dealer for this `used` set (the last 4 are kept, so one run keeps dealing from the same shuffled deck)."""
-    for u, d in _DEALERS:
-        if u is used:
-            return d
-    d = _Dealer(rng.random(), used)
-    _DEALERS.append((used, d))
-    if len(_DEALERS) > 4:
+    for dealer_used, dealer in _DEALERS:
+        if dealer_used is used:
+            return dealer
+    dealer = _Dealer(rng.random(), used)
+    _DEALERS.append((used, dealer))
+    if len(_DEALERS) > KEPT_DEALERS:
         _DEALERS.pop(0)
-    return d
+    return dealer
 
 
 def forget(cards, used):
     """A batch the caller did not keep (it would overflow a pack or the pool): later cards must not name its cards, or
     they named a card that never exists in the game ("Special Summon 1 'X' from your hand", 500-card review, Nov 24)."""
-    for u, d in _DEALERS:
-        if u is used:
-            ids = {c['id'] for c in cards}
-            d.made = [c for c in d.made if c['id'] not in ids]
+    for dealer_used, dealer in _DEALERS:
+        if dealer_used is used:
+            ids = {card['id'] for card in cards}
+            dealer.made = [card for card in dealer.made if card['id'] not in ids]
 
 
 def _clean_piece(q):
     """A piece without its private keys (those starting with '_': what the deal used to place it)."""
-    return {x: v for x, v in q.items() if not x.startswith('_')}
+    return {field: value for field, value in q.items() if not field.startswith('_')}
 
 
 def _roll_duration(rng, q):
@@ -12606,23 +12902,23 @@ def _swap_names(d, q, card_id):
     if not kinds:
         return True
     codes = list(q.get('codes') or []) + ([q['code']] if isinstance(q.get('code'), int) else [])
-    olds = [_real_name(c) for c in codes]
+    olds = [_real_name(card) for card in codes]
     picks = []
-    pool = [c for c in d.made if c['id'] != card_id]
-    for k in kinds:
-        options = [c for c in pool if c['kind'] == k and c not in picks]
+    pool = [card for card in d.made if card['id'] != card_id]
+    for kind in kinds:
+        options = [card for card in pool if card['kind'] == kind and card not in picks]
         # a named monster to Summon, add, send or use as a Contact Fusion material must be one that can be in the hand, Deck
         # or on the field without its own Summon: never a Fusion or Ritual Monster ("Arcana Knight Joker" as a Contact Fusion
         # material, Nov 21)
-        if k == 'monster':
-            options = [c for c in options if c.get('frame') not in ('fusion', 'ritual')] or (
+        if kind == 'monster':
+            options = [card for card in options if card.get('frame') not in ('fusion', 'ritual')] or (
                 None if q['k'] == 'contact_cannon' else options
             )
         if not options:
             return False
         picks.append(d.rng.choice(options))
-    new_codes = [c['id'] for c in picks]
-    new_names = [c['name'] for c in picks]
+    new_codes = [card['id'] for card in picks]
+    new_names = [card['name'] for card in picks]
     if 'codes' in q:
         q['codes'] = new_codes[: len(q['codes'])]
     if isinstance(q.get('code'), int):
@@ -12633,28 +12929,28 @@ def _swap_names(d, q, card_id):
         q['name'] = new_names[-1]
     # One pass, longest name first ("Sword Hunter" inside "Sword Hunter Sisters" was replaced twice), and a card name
     # is always in quotes ('Special Summon 1 Serpent Night Dragon', Nov 20).
-    swap = {o: nn for o, nn in zip(olds, new_names) if o}
+    swap = {old: new_name for old, new_name in zip(olds, new_names) if old}
     rx = (
-        re.compile('"?(' + '|'.join(re.escape(o) for o in sorted(swap, key=len, reverse=True)) + ')"?')
+        re.compile('"?(' + '|'.join(re.escape(old) for old in sorted(swap, key=len, reverse=True)) + ')"?')
         if swap
         else None
     )
-    for x, v in list(q.items()):
-        if isinstance(v, str) and x not in ('k', 'name'):
-            w = rx.sub(lambda m: '"' + swap[m.group(1)] + '"', v) if rx else v
+    for field, value in list(q.items()):
+        if isinstance(value, str) and field not in ('k', 'name'):
+            text = rx.sub(lambda m: '"' + swap[m.group(1)] + '"', value) if rx else value
             # the real card named itself, so its text said "this card" ("Choose 1 this card from your GY", Nov 20): it names
             # the dealt card now
-            if w == v and x == 'filter' and new_names and re.search(r'\bthis card\b', w):
-                w = re.sub(r'\bthis card\b', '"' + new_names[0] + '"', w, count=1)
-            q[x] = w.replace('""', '"')
+            if text == value and field == 'filter' and new_names and re.search(r'\bthis card\b', text):
+                text = re.sub(r'\bthis card\b', '"' + new_names[0] + '"', text, count=1)
+            q[field] = text.replace('""', '"')
     return True
 
 
 def _real_name(code):
     """The name of a real card by code (era-cards.json is read once)."""
     if not _REAL_BY_ID:
-        for c in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8')):
-            _REAL_BY_ID[c['id']] = c['name']
+        for row in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8')):
+            _REAL_BY_ID[row['id']] = row['name']
     return _REAL_BY_ID.get(code, '')
 
 
@@ -12669,16 +12965,16 @@ EVENT_BOUND = {'dark_renewal', 'destroy_equipped_event', 'sebek_recover_damage',
 def _event_need(acts):
     """Timings the effect must have: None (any or none), 'none' (it has its own trigger) or a set."""
     need = None
-    for a in acts:
-        meta = ACTS.get(a['k']) or AURAS.get(a['k']) or {}
+    for act in acts:
+        meta = ACTS.get(act['k']) or AURAS.get(act['k']) or {}
         if OWN_TRIGGER.match(meta.get('text', '')):
             return 'none'
         allowed = ({meta['ctx']} if meta.get('ctx') else set()) | set(meta.get('ctx_events') or ())
-        if allowed and a.get('_e'):
-            allowed.add(a['_e'])  # the timing its real card used
+        if allowed and act.get('_e'):
+            allowed.add(act['_e'])  # the timing its real card used
         # its Lua reads what the timing hands it (eg/ev): only its real card's timing works
-        if a['k'] in EVENT_BOUND and a.get('_e'):
-            allowed = {a['_e']} | allowed
+        if act['k'] in EVENT_BOUND and act.get('_e'):
+            allowed = {act['_e']} | allowed
         if allowed:
             need = allowed if need is None else need & allowed
     return need
@@ -12770,18 +13066,24 @@ GENRE_WORDS = {
 def text_genres(text):
     """The effect categories (card icons) a card text shows, without the ones for the kind of card."""
     text = text or ''
-    low = text.lower()
-    return {k for k, rx in GENRE_RX.items() if any(w in low for w in GENRE_WORDS[k]) and rx.search(text)}
+    lowered = text.lower()
+    return {
+        genre
+        for genre, rx in GENRE_RX.items()
+        if any(word in lowered for word in GENRE_WORDS[genre]) and rx.search(text)
+    }
 
 
 def _effect_genres(e, slot):
     """The categories of one effect, from its pieces' own texts: a cheap stand-in for its full text (effect_text costs
     three times as much, and cards are made in Pyodide on phones). The card's whole text is checked once at the end."""
     bits = []
-    for c in CATEGORIES:
-        for p in e.get(c, []):
+    for category in CATEGORIES:
+        for piece in e.get(category, []):
             try:
-                bits.append(_move_select_text(p) if p['k'] == 'move_select' else _piece_text(c, p, slot))
+                bits.append(
+                    _move_select_text(piece) if piece['k'] == 'move_select' else _piece_text(category, piece, slot)
+                )
             except Exception:
                 pass
     return text_genres('. '.join(bits))
@@ -12803,8 +13105,8 @@ def _deal_ok(parts, slot, kind):
     if slot in MAIN_ONLY:
         if _event(parts):
             return False
-        for c in parts['conds']:
-            if TURN_LOCK.search(_fmt(CONDS[c['k']].get('text', ''), c, {'slot': slot, 'name': 'X'})):
+        for cond in parts['conds']:
+            if TURN_LOCK.search(_fmt(CONDS[cond['k']].get('text', ''), cond, {'slot': slot, 'name': 'X'})):
                 return False
     _RELAXED[0] = True
     try:
@@ -12865,47 +13167,58 @@ def _gy_back(p, slot):
     zone = str(p.get('zone') or '')
     if p['k'] in RECOVERS or ('gy' in zone and (p['k'].startswith('ss_') or p.get('to') == 'hand')):
         return True
-    t = _piece_text('acts', p, slot)
-    return bool(GY_SOURCE.search(t) and GY_BACK_VERB.search(t))
+    text = _piece_text('acts', p, slot)
+    return bool(GY_SOURCE.search(text) and GY_BACK_VERB.search(text))
+
+
+# Tries to deal one effect before _deal_effect gives up.
+DEAL_TRIES = 12
+# A dealt effect may be this much stronger than the real effect in its place (_deal_effect); a twist on it this much
+# more again (_whimsy).
+REAL_STRENGTH_MARGIN = 1.1
+WHIMSY_STRENGTH_MARGIN = 1.15
 
 
 def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=None):
     """Deals one effect of a shell (skeleton sk: its kind and how many pieces of each category) for a slot from
     the dealer bags. Up to 12 tries; the pieces of a failed try go back to the bags. Returns the effect or
     None."""
-    kind, n = sk['kind'], sk['n']
+    kind, counts = sk['kind'], sk['n']
     budget = STRUCTURE.get(slot, {}).get('budget')
     last = None
-    for attempt in range(12):
+    for attempt in range(DEAL_TRIES):
         taken = []
 
         def grab(key, pred=None, prefer=None):
             """Takes a piece from the dealer's bag and remembers it, so undo() can give it back."""
-            q = d.take(key, slot, pred, prefer)
-            if q is not None:
-                taken.append((key, q))
-            return q
+            piece = d.take(key, slot, pred, prefer)
+            if piece is not None:
+                taken.append((key, piece))
+            return piece
 
         def undo():
             """Gives every piece taken in this attempt back to its bag."""
-            for key, q in taken:
-                d.give_back(key, q)
+            for key, piece in taken:
+                d.give_back(key, piece)
 
         # wrappers first: a die that multiplies needs actions with an amount
         # at most one coin / die wrapper (Nov 30: Fairy Box's split effect carries a coin and its upkeep, so a layout can ask
         # for two "others"; a second wrapper would be ignored by the text and the script alike)
         others = []
-        for _ in range(n['o']):
-            q = grab(
+        for _ in range(counts['o']):
+            piece = grab(
                 f'{kind}|others',
                 lambda q: (
-                    not (OTHERS.get(q['k'], {}).get('wrap') and any(OTHERS.get(x['k'], {}).get('wrap') for x in others))
+                    not (
+                        OTHERS.get(q['k'], {}).get('wrap')
+                        and any(OTHERS.get(other['k'], {}).get('wrap') for other in others)
+                    )
                 ),
             )
-            if q:
-                others.append(q)
-        numeric = any(q['k'] == 'dice_mult' for q in others)
-        wrapped = any(OTHERS.get(q['k'], {}).get('wrap') for q in others)
+            if piece:
+                others.append(piece)
+        numeric = any(piece['k'] == 'dice_mult' for piece in others)
+        wrapped = any(OTHERS.get(piece['k'], {}).get('wrap') for piece in others)
 
         def act_ok(q):
             """Whether an action piece may go in this effect: an amount for a multiplying die, no dice under a coin or
@@ -12924,105 +13237,115 @@ def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=No
             if sk.get('fix'):  # a FLIP monster: no action that brings or needs another timing
                 if q.get('_ev'):
                     return False
-                nd = _event_need([q])
-                return nd is None or (nd != 'none' and sk['fix'] in nd)
+                timings = _event_need([q])
+                return timings is None or (timings != 'none' and sk['fix'] in timings)
             return True
 
-        acts = [q for q in (grab(f'{kind}|acts', act_ok) for _ in range(max(1, n['a']))) if q]
+        acts = [piece for piece in (grab(f'{kind}|acts', act_ok) for _ in range(max(1, counts['a']))) if piece]
         if not acts:
             undo()
             DEAL_WHY['no action fits'] += 1
             return None
         # what an action needs comes with it (LP-low payoffs bring their condition), and those pieces come with nothing else
         with_ = []
-        for need in [x for a in acts for x in ACTS.get(a['k'], {}).get('needs', ())]:
+        for need in [need_key for act in acts for need_key in ACTS.get(act['k'], {}).get('needs', ())]:
             cat = 'conds' if need in CONDS else 'costs'
             key = (
                 f"{kind}|costs"
                 if cat == 'costs'
                 else f"{kind}|conds|{'event' if CONDS[need]['kind'] == 'event' else 'state'}"
             )
-            q = grab(key, lambda q, need=need: q['k'] == need)
+            piece = grab(key, lambda q, need=need: q['k'] == need)
             # none left in the bag: the effect still works, with the block's lowest amount (a bare lp_gap had no amount and
             # its Lua compared LP with nil, Nov 20)
-            if q is None:
-                q = {'k': need}
-                rng_n = CATEGORIES[cat][need].get('n')
-                if isinstance(rng_n, (tuple, list)) and rng_n:
-                    q['n'] = rng_n[0]
-                elif isinstance(rng_n, int):
-                    q['n'] = rng_n
-            with_.append((cat, q))
+            if piece is None:
+                piece = {'k': need}
+                amounts = CATEGORIES[cat][need].get('n')
+                if isinstance(amounts, (tuple, list)) and amounts:
+                    piece['n'] = amounts[0]
+                elif isinstance(amounts, int):
+                    piece['n'] = amounts
+            with_.append((cat, piece))
         free = lambda q: (
             q['k'] in FREE_IN_DEAL
             or not CATEGORIES['conds' if q['k'] in CONDS else 'costs'].get(q['k'], {}).get('needed')
         )
         need = _event_need(acts)
-        ev = None
-        glued = next((a['_ev'] for a in acts if a.get('_ev')), None)
+        event_piece = None
+        glued = next((act['_ev'] for act in acts if act.get('_ev')), None)
         if glued and not sk.get('fix'):
-            ev = dict(glued)  # the action's real timing
+            event_piece = dict(glued)  # the action's real timing
         elif sk.get('fix'):
             if need == 'none' or (need and sk['fix'] not in need):
                 undo()
                 DEAL_WHY['FLIP shell, action needs another timing'] += 1
                 continue
-            ev = {'k': sk['fix']}
+            event_piece = {'k': sk['fix']}
         elif need == 'none':
             pass
         elif need:
-            ev = grab(f'{kind}|conds|event', lambda q: q['k'] in need and free(q))
-            if not ev:
+            event_piece = grab(f'{kind}|conds|event', lambda q: q['k'] in need and free(q))
+            if not event_piece:
                 undo()
                 DEAL_WHY['no timing the action needs'] += 1
                 continue
-        elif n['ev']:
-            ev = grab(f'{kind}|conds|event', free)
-        w_conds = [q for c, q in with_ if c == 'conds']
-        w_costs = [q for c, q in with_ if c == 'costs'] + [dict(q) for a in acts for q in a.get('_cost', [])]
-        if ev and any(CONDS[q['k']]['kind'] == 'event' for q in w_conds):
-            ev = None
-        states = [q for q in (grab(f'{kind}|conds|state', free) for _ in range(max(0, n['st'] - len(w_conds)))) if q]
+        elif counts['ev']:
+            event_piece = grab(f'{kind}|conds|event', free)
+        needed_conds = [piece for category, piece in with_ if category == 'conds']
+        needed_costs = [piece for category, piece in with_ if category == 'costs'] + [
+            dict(piece) for act in acts for piece in act.get('_cost', [])
+        ]
+        if event_piece and any(CONDS[piece['k']]['kind'] == 'event' for piece in needed_conds):
+            event_piece = None
+        states = [
+            piece
+            for piece in (grab(f'{kind}|conds|state', free) for _ in range(max(0, counts['st'] - len(needed_conds))))
+            if piece
+        ]
         parts = {
-            'conds': ([ev] if ev else []) + w_conds + states,
-            'costs': w_costs
-            + [q for q in (grab(f'{kind}|costs', free) for _ in range(max(0, n['c'] - len(w_costs)))) if q],
+            'conds': ([event_piece] if event_piece else []) + needed_conds + states,
+            'costs': needed_costs
+            + [
+                piece
+                for piece in (grab(f'{kind}|costs', free) for _ in range(max(0, counts['c'] - len(needed_costs))))
+                if piece
+            ],
             'acts': acts,
-            'limits': [q for q in (grab(f'{kind}|limits') for _ in range(n['l'])) if q],
+            'limits': [piece for piece in (grab(f'{kind}|limits') for _ in range(counts['l'])) if piece],
             'others': others,
         }
         parts = {
-            cat: [json.loads(json.dumps(q)) for q in parts[cat]] for cat in CATEGORIES
+            cat: [json.loads(json.dumps(piece)) for piece in parts[cat]] for cat in CATEGORIES
         }  # names are swapped on copies
         if parts['acts']:
             parts['acts'][0].pop('link', None)  # "and if you do" needs a step before it
-        pieces = [q for cat in CATEGORIES for q in parts[cat]]
-        if not all(_swap_names(d, q, card_id) for q in pieces if q.get('_nk')):
+        pieces = [piece for cat in CATEGORIES for piece in parts[cat]]
+        if not all(_swap_names(d, piece, card_id) for piece in pieces if piece.get('_nk')):
             undo()
             DEAL_WHY['no card to name'] += 1
             continue
-        clean = {cat: [_roll_duration(d.rng, _clean_piece(q)) for q in parts[cat]] for cat in CATEGORIES}
+        clean = {cat: [_roll_duration(d.rng, _clean_piece(piece)) for piece in parts[cat]] for cat in CATEGORIES}
         # An effect used again and again (no timing, no once-per-turn) on a card that stays on the field: real ones pay
         # for each use with the card itself; a dealt one is once per turn, or the CPU repeats it forever (engine stalls).
-        ev_k = _event(clean)
-        window = bool(ev_k) and (
-            CONDS.get(ev_k, {}).get('repeat') or ev_k.endswith('window') or ev_k.endswith('_quick')
+        event_key = _event(clean)
+        window = bool(event_key) and (
+            CONDS.get(event_key, {}).get('repeat') or event_key.endswith('window') or event_key.endswith('_quick')
         )  # a timing that stays open
         # an effect that brings this card back after it was destroyed or sent away revives it again and again ("If this card
         # is destroyed by battle: Special Summon this card from your GY" against a monster that attacks again stalled, Nov 21)
         revive = any(
             re.search(
                 r'(?i)Special Summon this card from (?:your )?GY|Special Summon this (?:banished )?card\b(?! from (?:your )?hand)',
-                _act_text(p, {'slot': slot, 'name': 'X'}),
+                _act_text(clean_piece, {'slot': slot, 'name': 'X'}),
             )
-            for p in clean['acts']
-        ) and bool(ev_k)
+            for clean_piece in clean['acts']
+        ) and bool(event_key)
         if (
             kind == 'activated'
             and slot not in ONE_SHOT
-            and (not ev_k or window or revive)
-            and not any(LIMITS.get(p['k'], {}).get('once') for p in clean['limits'])
-            and not any(COSTS.get(p['k'], {}).get('leaves') for p in clean['costs'])
+            and (not event_key or window or revive)
+            and not any(LIMITS.get(clean_piece['k'], {}).get('once') for clean_piece in clean['limits'])
+            and not any(COSTS.get(clean_piece['k'], {}).get('leaves') for clean_piece in clean['costs'])
         ):
             clean['limits'].append({'k': 'opt'})
         # a cost that puts this card in the GY with an action that brings a card back from the GY: "You can discard this card,
@@ -13031,28 +13354,28 @@ def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=No
         if (
             kind == 'activated'
             and slot not in ONE_SHOT
-            and any(COSTS.get(p['k'], {}).get('leaves') for p in clean['costs'])
-            and any(_gy_back(p, slot) for p in clean['acts'])
-            and not any(LIMITS.get(p['k'], {}).get('once') for p in clean['limits'])
+            and any(COSTS.get(clean_piece['k'], {}).get('leaves') for clean_piece in clean['costs'])
+            and any(_gy_back(clean_piece, slot) for clean_piece in clean['acts'])
+            and not any(LIMITS.get(clean_piece['k'], {}).get('once') for clean_piece in clean['limits'])
         ):
             clean['limits'].append({'k': 'hopt'})
-        sig = [json.dumps(q, sort_keys=True) for c in CATEGORIES for q in clean[c]]
+        sig = [json.dumps(piece, sort_keys=True) for category in CATEGORIES for piece in clean[category]]
         if len(sig) != len(set(sig)) or json.dumps(clean['acts'], sort_keys=True) in used_sigs:
             undo()
             DEAL_WHY['same piece twice'] += 1
             continue
         # only a drawback ("Skip your next 2 Draw Phases", "pay 500 LP; your opponent gains 200 LP", Nov 23)
-        if clean['acts'] and all(_drawback_only(p) for p in clean['acts']):
+        if clean['acts'] and all(_drawback_only(clean_piece) for clean_piece in clean['acts']):
             undo()
             DEAL_WHY['only a drawback'] += 1
             continue
         # a card that cannot be Special Summoned (a rule or a Spirit) never meets "If this card is Special Summoned" (Nov 23)
         if (
             no_self_ss
-            and ev_k
+            and event_key
             and re.search(
                 r'(?i)this card is (?:[\w-]+ )?Special Summoned|this card is Special Summoned',
-                CONDS.get(ev_k, {}).get('text', ''),
+                CONDS.get(event_key, {}).get('text', ''),
             )
         ):
             undo()
@@ -13065,7 +13388,7 @@ def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=No
         # as strong as the real effect in this place may be, or the slot's real 90th percentile (3% may break it)
         if (
             budget is not None
-            and power_score(clean, slot) > max(budget, sk.get('p', 0) * 1.1)
+            and power_score(clean, slot) > max(budget, sk.get('p', 0) * REAL_STRENGTH_MARGIN)
             and d.rng.random() >= CRAZY
         ):
             undo()
@@ -13076,11 +13399,11 @@ def _deal_effect(d, slot, sk, card_id, no_self_ss=False, used_sigs=(), genres=No
             undo()
             DEAL_WHY['too many effect categories'] += 1
             continue
-        ar = [x for q in pieces for x in q.get('_ar', [])]
+        archetypes = [archetype for piece in pieces for archetype in piece.get('_ar', [])]
         chance = WHIMSY_COPY if effect_sig(clean) in REAL_SIGS else WHIMSY
         if d.rng.random() < chance:
             clean = _whimsy(d, slot, kind, clean, card_id, used_sigs, budget, sk, act_ok, with_, genres)
-        return dict(kind=kind, **clean, **({'arch': ar} if ar else {}))
+        return dict(kind=kind, **clean, **({'arch': archetypes} if archetypes else {}))
     DEAL_FAILED[(slot, kind)] += 1
     return None
 
@@ -13093,23 +13416,32 @@ UNTIME_TEXT = re.compile(
 )
 
 
+# An amount this high in an added condition or cost is near impossible to meet (_fair_twist).
+NEAR_IMPOSSIBLE_AMOUNT = 4000
+
+
 def _fair_twist(q, twist, parts, slot):
     """An added condition or cost keeps the effect usable: no phase or turn lock on top of a timing (it never holds at
     that moment), no condition the timing already makes true, nothing near impossible ("Remove 10 Spell Counters",
     "your opponent has at least 7000 more LP than you", "face-up WIND, WATER, FIRE, and EARTH monsters")."""
     meta = CATEGORIES['conds' if twist == 'cond' else 'costs'].get(q['k'], {})
-    t = _fmt(meta.get('text', ''), q, {'slot': slot, 'name': 'X'})
-    ev = _event(parts)
+    text = _fmt(meta.get('text', ''), q, {'slot': slot, 'name': 'X'})
+    event = _event(parts)
     if (
         twist == 'cond'
-        and ev
-        and (TURN_LOCK.search(t) or re.search(r'(?i)\bit is (?:your|your opponent.s|a|the)\b', t))
+        and event
+        and (TURN_LOCK.search(text) or re.search(r'(?i)\bit is (?:your|your opponent.s|a|the)\b', text))
     ):
         return False
-    if twist == 'cond' and ev and q['k'] == 'kills' and re.search(r'(?i)destroys', CONDS.get(ev, {}).get('text', '')):
+    if (
+        twist == 'cond'
+        and event
+        and q['k'] == 'kills'
+        and re.search(r'(?i)destroys', CONDS.get(event, {}).get('text', ''))
+    ):
         return False
-    if (q.get('n') or 0) >= 4000 or re.search(
-        r'Spell Counters?|WIND, WATER, FIRE, and EARTH|\b(?:[7-9]|\d\d) or more\b|at least [7-9]\b', t
+    if (q.get('n') or 0) >= NEAR_IMPOSSIBLE_AMOUNT or re.search(
+        r'Spell Counters?|WIND, WATER, FIRE, and EARTH|\b(?:[7-9]|\d\d) or more\b|at least [7-9]\b', text
     ):
         return False
     return True
@@ -13121,26 +13453,32 @@ def _whimsy(d, slot, kind, clean, card_id, used_sigs, budget, sk, act_ok, with_,
     or no timing (a trigger becomes a once-per-turn effect you use, when its action does not need that timing)."""
     options = ['act', 'act', 'cost', 'cond', 'drop', 'untime'] if kind == 'activated' else ['act', 'cond', 'drop']
     d.rng.shuffle(options)
-    needed = {q['k'] for c, q in with_}  # conditions an action brought with it stay
+    needed = {need['k'] for category, need in with_}  # conditions an action brought with it stay
     for twist in options:
-        new = {c: [dict(p) for p in clean[c]] for c in CATEGORIES}
+        new = {category: [dict(piece) for piece in clean[category]] for category in CATEGORIES}
         took = None
         if twist == 'untime':
-            ev = _event(new)
-            if not ev or ev == 'flip' or ev in needed or slot in ONE_SHOT or _event_need(new['acts']) is not None:
+            event = _event(new)
+            if (
+                not event
+                or event == 'flip'
+                or event in needed
+                or slot in ONE_SHOT
+                or _event_need(new['acts']) is not None
+            ):
                 continue
             # an action that speaks about the moment keeps its timing: "destroy the monster this card is attacking", "that
             # monster", "the Summoned monster" (Nov 24, Criosphinx)
-            if any(UNTIME_TEXT.search(_act_text(p, {'slot': slot, 'name': 'X'})) for p in new['acts']):
+            if any(UNTIME_TEXT.search(_act_text(piece, {'slot': slot, 'name': 'X'})) for piece in new['acts']):
                 continue
-            new['conds'] = [p for p in new['conds'] if p['k'] != ev]
-            if not any(LIMITS.get(p['k'], {}).get('once') for p in new['limits']):
+            new['conds'] = [piece for piece in new['conds'] if piece['k'] != event]
+            if not any(LIMITS.get(piece['k'], {}).get('once') for piece in new['limits']):
                 new['limits'].append({'k': 'opt'})
         elif twist == 'drop':
             states = [
                 i
-                for i, p in enumerate(new['conds'])
-                if CONDS.get(p['k'], {}).get('kind') == 'state' and p['k'] not in needed
+                for i, piece in enumerate(new['conds'])
+                if CONDS.get(piece['k'], {}).get('kind') == 'state' and piece['k'] not in needed
             ]
             if not states:
                 continue
@@ -13163,13 +13501,13 @@ def _whimsy(d, slot, kind, clean, card_id, used_sigs, budget, sk, act_ok, with_,
             took = d.take(key, slot, pred)
             if took is None:
                 continue
-            q = json.loads(json.dumps(took))
-            if q.get('_nk') and not _swap_names(d, q, card_id):
+            added = json.loads(json.dumps(took))
+            if added.get('_nk') and not _swap_names(d, added, card_id):
                 d.give_back(key, took)
                 continue
-            q = _roll_duration(d.rng, _clean_piece(q))
-            q.pop('link', None)
-            new[{'act': 'acts', 'cost': 'costs', 'cond': 'conds'}[twist]].append(q)
+            added = _roll_duration(d.rng, _clean_piece(added))
+            added.pop('link', None)
+            new[{'act': 'acts', 'cost': 'costs', 'cond': 'conds'}[twist]].append(added)
         WHIMSY_STATS['tried ' + twist] += 1
         # the twist can bring the pair _deal_effect makes once per turn by name: a cost that puts this card in the GY and an
         # action that takes a card back from the GY ("You can discard this card from your hand; ..., then add up to 3 ...
@@ -13177,17 +13515,20 @@ def _whimsy(d, slot, kind, clean, card_id, used_sigs, budget, sk, act_ok, with_,
         if (
             kind == 'activated'
             and slot not in ONE_SHOT
-            and any(COSTS.get(p['k'], {}).get('leaves') for p in new['costs'])
-            and any(_gy_back(p, slot) for p in new['acts'])
-            and not any(LIMITS.get(p['k'], {}).get('once') for p in new['limits'])
+            and any(COSTS.get(piece['k'], {}).get('leaves') for piece in new['costs'])
+            and any(_gy_back(piece, slot) for piece in new['acts'])
+            and not any(LIMITS.get(piece['k'], {}).get('once') for piece in new['limits'])
         ):
             new['limits'].append({'k': 'hopt'})
-        sig = [json.dumps(p, sort_keys=True) for c in CATEGORIES for p in new[c]]
+        sig = [json.dumps(piece, sort_keys=True) for category in CATEGORIES for piece in new[category]]
         ok = (
             len(sig) == len(set(sig))
             and json.dumps(new['acts'], sort_keys=True) not in used_sigs
             and _deal_ok(new, slot, kind)
-            and (budget is None or power_score(new, slot) <= max(budget, sk.get('p', 0) * 1.1) * 1.15)
+            and (
+                budget is None
+                or power_score(new, slot) <= max(budget, sk.get('p', 0) * REAL_STRENGTH_MARGIN) * WHIMSY_STRENGTH_MARGIN
+            )
             and (genres is None or _genres_fit(genres, _effect_genres(new, slot)))
         )
         if ok:
@@ -13204,30 +13545,31 @@ def _archetype_self_loop(card, log):
     that effect is once per turn per card name, like real cards that revive themselves."""
     if not card.get('setcodes'):
         return
-    for e in card['effects']:
+    for effect in card['effects']:
         if (
-            e.get('kind') != 'activated'
-            or not e.get('arch')
-            or any(LIMITS.get(p['k'], {}).get('once') for p in e.get('limits', []))
+            effect.get('kind') != 'activated'
+            or not effect.get('arch')
+            or any(LIMITS.get(piece['k'], {}).get('once') for piece in effect.get('limits', []))
         ):
             continue
         # the GY can be in the target clause ("Tribute this card, then target 1 'Gravekeeper's' monster in your GY; Special
         # Summon it" looped, Nov 20)
         if any(
             re.search(
-                r'(?i)Special Summon|to (?:your|the) hand', _act_text(p, {'slot': card['slot'], 'name': card['name']})
+                r'(?i)Special Summon|to (?:your|the) hand',
+                _act_text(piece, {'slot': card['slot'], 'name': card['name']}),
             )
             and re.search(
                 r'(?i)GY|banished',
-                _act_text(p, {'slot': card['slot'], 'name': card['name']})
+                _act_text(piece, {'slot': card['slot'], 'name': card['name']})
                 + ' '
-                + str(p.get('filter', ''))
+                + str(piece.get('filter', ''))
                 + ' '
-                + str(p.get('zone', '')).replace('gy', 'GY'),
+                + str(piece.get('zone', '')).replace('gy', 'GY'),
             )
-            for p in e.get('acts', [])
+            for piece in effect.get('acts', [])
         ):
-            e['limits'] = list(e.get('limits', [])) + [{'k': 'hopt'}]
+            effect['limits'] = list(effect.get('limits', [])) + [{'k': 'hopt'}]
             log.append('archetype revive of its own archetype: once per turn per name')
 
 
@@ -13236,18 +13578,18 @@ def _archetype_name(card, log):
     ("Archfiend Kuriboh"; a second one at the end), and its archetype codes go in its data, so its own effect and other
     archetype effects count it."""
     found = {}
-    for e in card['effects']:
-        for n, code in e.get('arch', []):
-            found.setdefault(n, code)
+    for effect in card['effects']:
+        for archetype, code in effect.get('arch', []):
+            found.setdefault(archetype, code)
     if not found:
         return
     name = card['name']
-    low = name.lower()
-    for i, n in enumerate(found):
-        if n.lower() in low:
+    lowered = name.lower()
+    for i, archetype in enumerate(found):
+        if archetype.lower() in lowered:
             continue
-        sep = '' if n.endswith('-') else ' '
-        name = f'{n}{sep}{name}' if i == 0 else f'{name} {n}'
+        sep = '' if archetype.endswith('-') else ' '
+        name = f'{archetype}{sep}{name}' if i == 0 else f'{name} {archetype}'
     card['name'] = name
     card['setcodes'] = list(found.values())
     log.append('archetype ' + ', '.join(found) + ': in its name and codes')
@@ -13261,23 +13603,23 @@ def _free_hand_summon(e):
     if e.get('conds') or e.get('costs'):
         return False
     return any(
-        HAND_SUMMON.search(CATEGORIES['acts'].get(p['k'], {}).get('text', ''))
+        HAND_SUMMON.search(CATEGORIES['acts'].get(piece['k'], {}).get('text', ''))
         and not re.search(
-            r'\b(by|banishing|Tributing|discarding|pay)\b', CATEGORIES['acts'].get(p['k'], {}).get('text', '')
+            r'\b(by|banishing|Tributing|discarding|pay)\b', CATEGORIES['acts'].get(piece['k'], {}).get('text', '')
         )
-        for p in e.get('acts', [])
+        for piece in e.get('acts', [])
     )
 
 
 def _hand_state_ok(q):
     """A condition that can hold while this card is in the hand (not one about this card on the field)."""
-    t = CONDS.get(q['k'], {}).get('text', '')
+    text = CONDS.get(q['k'], {}).get('text', '')
     return (
         CONDS.get(q['k'], {}).get('kind') == 'state'
         and not CONDS[q['k']].get('needed')
         and not re.search(
             r'this card|this is|this monster|only monster|equipped|this face-up|Battle Phase|Damage Step|damage calculation|Standby Phase|End Phase|Main Phase|turn player|either player',
-            t,
+            text,
             re.I,
         )
     )
@@ -13289,16 +13631,20 @@ HAND_COST_SHARE = 0.5  # of the requirements, how many are costs (the rest are c
 def _hand_cost_ok(q):
     """A cost that can be paid while this card is in the hand: discard, pay LP, Tribute a monster you control, banish
     from the GY... (not "Tribute this card" or anything about this card)."""
-    m = COSTS.get(q['k'], {})
-    t = m.get('text', '')
+    meta = COSTS.get(q['k'], {})
+    text = meta.get('text', '')
     return (
-        'm_main' in m.get('fits', ())
-        and not m.get('gy')
-        and not m.get('leaves')
-        and not m.get('field')
-        and not m.get('needed')
-        and not re.search(r'this card|this face-up|equipped|itself', t, re.I)
+        'm_main' in meta.get('fits', ())
+        and not meta.get('gy')
+        and not meta.get('leaves')
+        and not meta.get('field')
+        and not meta.get('needed')
+        and not re.search(r'this card|this face-up|equipped|itself', text, re.I)
     )
+
+
+# Pieces tried from each bag for a free hand Summon's condition or cost (_hand_summon_requirement).
+HAND_REQUIREMENT_TRIES = 6
 
 
 def _hand_summon_requirement(d, e, slot, log, card_id=None, force=False):
@@ -13313,13 +13659,13 @@ def _hand_summon_requirement(d, e, slot, log, card_id=None, force=False):
         if cost
         else (('activated|conds|state', _hand_state_ok), ('activated|costs', _hand_cost_ok))
     ):
-        for _ in range(6):
-            q = d.take(key, 'm_main', pred)
-            if q is None:
+        for _ in range(HAND_REQUIREMENT_TRIES):
+            bag_piece = d.take(key, 'm_main', pred)
+            if bag_piece is None:
                 break
-            copy = json.loads(json.dumps(q))
+            copy = json.loads(json.dumps(bag_piece))
             if copy.get('_nk') and not _swap_names(d, copy, card_id):
-                d.give_back(key, q)
+                d.give_back(key, bag_piece)
                 continue  # named cards become dealt cards
             piece = _clean_piece(copy)
             if key == 'activated|costs':
@@ -13333,14 +13679,14 @@ def _hand_summon_requirement(d, e, slot, log, card_id=None, force=False):
                 }
             else:
                 new = {**e, 'conds': list(e.get('conds', [])) + [piece]}
-            if not _contradiction({c: new.get(c, []) for c in CATEGORIES}, slot):
+            if not _contradiction({category: new.get(category, []) for category in CATEGORIES}, slot):
                 log.append(
                     'a '
                     + ('cost' if key == 'activated|costs' else 'condition')
                     + ' for its Special Summon from the hand'
                 )
                 return new
-            d.give_back(key, q)
+            d.give_back(key, bag_piece)
     return e
 
 
@@ -13349,50 +13695,62 @@ def _rule_text(e, card):
     with the summoning state and timing folded in."""
     out = []
     states = [
-        _fmt(CONDS[p['k']]['text'], p, card)
-        for p in _hand_conds(e.get('conds', []))
-        if CONDS.get(p['k'], {}).get('kind') == 'state' and CONDS[p['k']].get('text')
+        _fmt(CONDS[piece['k']]['text'], piece, card)
+        for piece in _hand_conds(e.get('conds', []))
+        if CONDS.get(piece['k'], {}).get('kind') == 'state' and CONDS[piece['k']].get('text')
     ]
     hand = next(
-        (p for p in e.get('acts', []) if HAND_SUMMON.search(CATEGORIES['acts'].get(p['k'], {}).get('text', ''))), None
+        (
+            piece
+            for piece in e.get('acts', [])
+            if HAND_SUMMON.search(CATEGORIES['acts'].get(piece['k'], {}).get('text', ''))
+        ),
+        None,
     )
     if states and hand:
         # "If your LP are 2000 or less, you can Special Summon this card from your hand." The procedure's own words stay
         # (split Dec 7: Archlord Zerato's "... by Tributing 1 "Zera the Mant"" was dropped, so a dealt card named nothing)
         meta = CATEGORIES['acts'][hand['k']]
-        t = re.sub(r'^You can ', '', _fmt(meta.get('gen_text', meta['text']), hand, card).strip()).rstrip('.')
-        return f'If {_join(states)}, you can {t if t.startswith("Special Summon this card from your hand") and len(t) < 160 else "Special Summon this card from your hand"}.'
-    for p in e.get('limits', []):
-        t = LIMITS.get(p['k'], {}).get('text')
-        if t:
-            out.append(_fmt(t.replace('{what}', 'card'), p, card).rstrip('.') + '.')
-    for p in e.get('acts', []):
-        meta = {**ACTS, **AURAS}.get(p['k'], {})
+        text = re.sub(r'^You can ', '', _fmt(meta.get('gen_text', meta['text']), hand, card).strip()).rstrip('.')
+        return f'If {_join(states)}, you can {text if text.startswith("Special Summon this card from your hand") and len(text) < 160 else "Special Summon this card from your hand"}.'
+    for piece in e.get('limits', []):
+        text = LIMITS.get(piece['k'], {}).get('text')
+        if text:
+            out.append(_fmt(text.replace('{what}', 'card'), piece, card).rstrip('.') + '.')
+    for piece in e.get('acts', []):
+        meta = {**ACTS, **AURAS}.get(piece['k'], {})
         if meta.get('text'):
-            t = _fmt(meta.get('gen_text', meta['text']), p, card).strip()
+            text = _fmt(meta.get('gen_text', meta['text']), piece, card).strip()
             # a lasting card that targets when it is activated says so (Call of the Haunted's wording); it read "Special
             # Summon it from your GY; ..." with nothing for "it" (Nov 20)
-            if meta.get('tclause') and not re.search(r'(?i)\btarget', t):
-                t = (
+            if meta.get('tclause') and not re.search(r'(?i)\btarget', text):
+                text = (
                     'Activate this card by '
-                    + re.sub(r'^target\b', 'targeting', _fmt(meta['tclause'], p, card).strip())
+                    + re.sub(r'^target\b', 'targeting', _fmt(meta['tclause'], piece, card).strip())
                     + '; '
-                    + (t if t.split(' ')[0] in _CAPITAL_WORDS else t[:1].lower() + t[1:])
+                    + (text if text.split(' ')[0] in _CAPITAL_WORDS else text[:1].lower() + text[1:])
                 )
-            out.append(t[:1].upper() + t[1:].rstrip('.') + '.')
+            out.append(text[:1].upper() + text[1:].rstrip('.') + '.')
     # a summoning rule's state is part of its text (split Dec 7: "Must be Special Summoned (from your hand) by Tributing 2
     # monsters" whose Lua also needs "Toon World", which a deal swaps for another card): "... while you control face-up X."
     if states:
         i = next(
-            (j for j, t in enumerate(out) if re.search(r'(?i)\bsummon', t) and not re.match(r'(?i)cannot be ', t)), None
+            (
+                j
+                for j, text in enumerate(out)
+                if re.search(r'(?i)\bsummon', text) and not re.match(r'(?i)cannot be ', text)
+            ),
+            None,
         )
-        if i is not None and not any(s.lower() in out[i].lower() for s in states):
+        if i is not None and not any(state.lower() in out[i].lower() for state in states):
             out[i] = out[i].rstrip('.') + ' while ' + _join(states) + '.'
     # its timing is part of the text: "During your Standby Phase, if this card is in your GY, gain 200 LP" read only "If
     # this card is in your GY, gain 200 LP" (review of 200 cards, Nov 23)
-    ev = next((p for p in e.get('conds', []) if CONDS.get(p['k'], {}).get('kind') == 'event'), None)
-    if ev and out and ev['k'] != 'flip':
-        when = _fmt(CONDS[ev['k']].get('text', ''), ev, card).strip().rstrip(':,.')
+    event_piece = next(
+        (piece for piece in e.get('conds', []) if CONDS.get(piece['k'], {}).get('kind') == 'event'), None
+    )
+    if event_piece and out and event_piece['k'] != 'flip':
+        when = _fmt(CONDS[event_piece['k']].get('text', ''), event_piece, card).strip().rstrip(':,.')
         if when and when.lower() not in out[-1].lower():
             i = len(out) - 1
             first = out[i]
@@ -13404,9 +13762,9 @@ def _rule_text(e, card):
             )
     # The shell's upkeep comes with a whole effect (Fairy Box's "pay 500 LP or destroy this card"): the script charged it but
     # the text left it out (Discord, Dennis, 2026-11-29: a dealt Soul Rope asked for 500 LP every Standby Phase).
-    for p in e.get('others', []):
-        if p.get('k') == 'upkeep':
-            out.append(f"During your Standby Phase, pay {p.get('n', 500)} LP or destroy this card.")
+    for piece in e.get('others', []):
+        if piece.get('k') == 'upkeep':
+            out.append(f"During your Standby Phase, pay {piece.get('n', 500)} LP or destroy this card.")
     return ' '.join(out)
 
 
@@ -13421,13 +13779,13 @@ def _one_effect_text(e, base):
         e['kind'] == 'rule'
         or e.get('whole')
         and any(
-            p['k'] in LUA_RULES or OWN_TRIGGER.match({**ACTS, **AURAS}.get(p['k'], {}).get('text', ''))
-            for p in e.get('acts', [])
+            piece['k'] in LUA_RULES or OWN_TRIGGER.match({**ACTS, **AURAS}.get(piece['k'], {}).get('text', ''))
+            for piece in e.get('acts', [])
         )
     ):
         return _rule_text(e, base)
     try:
-        return effect_text({**base, 'parts': {c: e.get(c, []) for c in CATEGORIES}})
+        return effect_text({**base, 'parts': {category: e.get(category, []) for category in CATEGORIES}})
     except Exception:
         return ''
 
@@ -13439,10 +13797,13 @@ def effect_texts(card):
     if not card.get('effects'):
         return []
     base = {'slot': card['slot'], 'name': card['name']}
-    texts = [_tidy(_one_effect_text(e, base)) for e in card['effects']]
+    texts = [_tidy(_one_effect_text(effect, base)) for effect in card['effects']]
     shown = sorted(range(len(texts)), key=lambda i: _DISPLAY_ORDER(card['effects'][i]))
-    place = {i: n + 1 for n, i in enumerate(i for i in shown if texts[i])}
-    return [[t, place.get(i, 0), e['kind']] for i, (t, e) in enumerate(zip(texts, card['effects']))]
+    place = {i: position + 1 for position, i in enumerate(i for i in shown if texts[i])}
+    return [[text, place.get(i, 0), effect['kind']] for i, (text, effect) in enumerate(zip(texts, card['effects']))]
+
+
+CANNOT_SS_LENGTH = 27  # len('Cannot be Special Summoned.')
 
 
 def _deal_text(card):
@@ -13450,11 +13811,11 @@ def _deal_text(card):
     base = {'slot': card['slot'], 'name': card['name']}
     lines = []
     order = sorted(card['effects'], key=_DISPLAY_ORDER)
-    for e in order:
-        t = _one_effect_text(e, base)
-        if t:
-            lines.append(t)
-    text = _tidy(' '.join(x for x in lines if x))
+    for effect in order:
+        one_text = _one_effect_text(effect, base)
+        if one_text:
+            lines.append(one_text)
+    text = _tidy(' '.join(line for line in lines if line))
     slot = card['slot']
     if slot[0] in 'st':
         text = re.sub(
@@ -13462,19 +13823,21 @@ def _deal_text(card):
         )  # a Spell or Trap has no "other" monster
     # one "Equip only to": a second one another piece brings is dropped (Nov 23, "Equip only to a Warrior monster. ...
     # Equip only to a non-Machine monster."); a second that excludes the first makes the effect invalid (_deal_ok)
-    eqs = re.findall(r'Equip only to ([^.;]+)[.;]', text)
-    for extra in eqs[1:]:
+    equip_lines = re.findall(r'Equip only to ([^.;]+)[.;]', text)
+    for extra in equip_lines[1:]:
         text = re.sub(r'(?<=[.;] )Equip only to ' + re.escape(extra) + r'[.;] ?', '', text, count=1)
     if slot == 's_equip' and text and 'Equip only to' not in text:
         text = 'Equip only to a face-up monster. ' + text
     # "Cannot be Special Summoned. Must be Normal Summoned/Set by Tributing exactly 3 monsters; cannot be Special
     # Summoned." says it once (Nov 24)
     if text.startswith('Cannot be Special Summoned.'):
-        text = text[:27] + re.sub(r'; (?:it )?cannot be Special Summoned(?=[.;])', '', text[27:])
+        text = text[:CANNOT_SS_LENGTH] + re.sub(
+            r'; (?:it )?cannot be Special Summoned(?=[.;])', '', text[CANNOT_SS_LENGTH:]
+        )
     # "Cannot be Normal Summoned/Set." comes first, as on real cards (Nov 23)
-    m = re.search(r' (Cannot be Normal Summoned/Set\.)', text)
-    if m:
-        text = m.group(1) + ' ' + (text[: m.start()] + text[m.end() :]).strip()
+    match = re.search(r' (Cannot be Normal Summoned/Set\.)', text)
+    if match:
+        text = match.group(1) + ' ' + (text[: match.start()] + text[match.end() :]).strip()
     # a sentence two effects both bring ("Equip only to ...", "You can only activate 1 ... per turn") is written once
     seen = set()
     out = []
@@ -13493,126 +13856,160 @@ OWN_ATTRIBUTE = {'thunder_nyan_self_destroy': 'LIGHT'}
 TRAP_MONSTER_ACTS = {'trap_monster_effect', 'trap_monster_normal', 'swamp_mirrorer', 'tiki_curse'}
 
 
+# Lowest Levels for Tribute rules (_level_needed): one or two Tributes, three Tributes.
+TRIBUTE_LEVEL = 5
+THREE_TRIBUTE_LEVEL = 7
+
+
 def _level_needed(effects):
     """The lowest Level a monster with these effects may have (5 for Tribute rules, 7 for 3 Tributes)."""
     need = 1
-    for e in effects:
+    for effect in effects:
         # the timing piece, or a whole real effect that says it ("When this card is Tribute Summoned, its ATK becomes ...")
         texts = (
-            [CONDS.get(p['k'], {}).get('text', '') for p in e.get('conds', [])]
-            + [{**ACTS, **AURAS}.get(p['k'], {}).get('text', '') for p in e.get('acts', [])]
-            + [LIMITS.get(p['k'], {}).get('text', '') for p in e.get('limits', [])]
+            [CONDS.get(piece['k'], {}).get('text', '') for piece in effect.get('conds', [])]
+            + [{**ACTS, **AURAS}.get(piece['k'], {}).get('text', '') for piece in effect.get('acts', [])]
+            + [LIMITS.get(piece['k'], {}).get('text', '') for piece in effect.get('limits', [])]
         )  # "You can Normal Summon this card by Tributing 3 monsters" (Nov 24)
         # a summoning rule about Tributes ("You can Normal Summon/Set this card without Tributing", "can be Normal Summoned
         # by Tributing exactly 3 monsters") only means something on a Level 5 or higher monster (Level 2 had it, Nov 24)
         if any(
             re.search(
                 r'(?i)Normal Summon(?:ed)?(?:/Set)?(?: this card)? (?:with \d Tribute|without Tributing|by Tributing)',
-                t,
+                text,
             )
-            for t in texts
+            for text in texts
         ):
-            need = max(need, 7 if any(re.search(r'Tributing (?:exactly )?3', t) for t in texts) else 5)
+            need = max(
+                need,
+                THREE_TRIBUTE_LEVEL
+                if any(re.search(r'Tributing (?:exactly )?3', text) for text in texts)
+                else TRIBUTE_LEVEL,
+            )
             continue
-        for t in texts:
-            if re.search(r'(?i)this card is Tribute Summoned', t):
-                need = max(need, 7 if re.search(r'Tributing 3', t) else 5)
+        for text in texts:
+            if re.search(r'(?i)this card is Tribute Summoned', text):
+                need = max(need, THREE_TRIBUTE_LEVEL if re.search(r'Tributing 3', text) else TRIBUTE_LEVEL)
     return need
+
+
+# Other real cards' layouts tried for a card whose own effects could not be dealt (_deal_card).
+SKELETON_TRIES = 6
 
 
 def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None):
     """Deals one card from the next real-card shell: swaps in randomized card names, fills the effects, then
     names, art, stats and text. Returns a list of cards (a Ritual Monster brings its Spell) or None when this
     shell fails."""
-    sh = d.shell(kind, frame, sub)
-    if sh is None:
+    shell = d.shell(kind, frame, sub)
+    if shell is None:
         return None
     log = log if log is not None else []
-    slot = sh['s']
+    slot = shell['s']
     card = {'id': next_id(), 'log': log, 'slot': slot}
-    log.append('dealt from a real card shell' + (f" ({', '.join(sh['t'])})" if sh['t'] else ''))
+    log.append('dealt from a real card shell' + (f" ({', '.join(shell['t'])})" if shell['t'] else ''))
     effects = []
-    for e in sh['an']:
-        e = json.loads(json.dumps(e))
-        if all(_swap_names(d, q, card['id']) for cat in CATEGORIES for q in e.get(cat, []) if q.get('_nk')):
-            ar = [x for c in CATEGORIES for q in e.get(c, []) for x in q.get('_ar', [])]
+    for effect in shell['an']:
+        effect = json.loads(json.dumps(effect))
+        if all(
+            _swap_names(d, piece, card['id']) for cat in CATEGORIES for piece in effect.get(cat, []) if piece.get('_nk')
+        ):
+            archetypes = [
+                archetype
+                for category in CATEGORIES
+                for piece in effect.get(category, [])
+                for archetype in piece.get('_ar', [])
+            ]
             effects.append(
                 {
-                    'kind': e['kind'],
-                    **({'whole': True} if e.get('whole') else {}),
-                    **({'arch': ar} if ar else {}),
-                    **{c: [_clean_piece(q) for q in e.get(c, [])] for c in CATEGORIES},
+                    'kind': effect['kind'],
+                    **({'whole': True} if effect.get('whole') else {}),
+                    **({'arch': archetypes} if archetypes else {}),
+                    **{
+                        category: [_clean_piece(piece) for piece in effect.get(category, [])] for category in CATEGORIES
+                    },
                 }
             )
     # A free "you can Special Summon this card from your hand" gets a condition from the bag (user, Nov 19: always or
     # almost always some condition), unless it already has a timing, a condition or a cost.
-    effects = [_hand_summon_requirement(d, e, slot, log, card['id']) for e in effects]
+    effects = [_hand_summon_requirement(d, effect, slot, log, card['id']) for effect in effects]
     # a Trap that Special Summons itself, with no timing and no limit, was chained onto itself again and again by the CPU
     # (engine stall, Nov 23, "Stronghold the Moving Fortress"): once per turn, like dealt effects that repeat
-    for e in effects:
+    for effect in effects:
         if (
-            e['kind'] == 'activated'
-            and any(p['k'] in TRAP_MONSTER_ACTS for p in e.get('acts', []))
-            and not _event({c: e.get(c, []) for c in CATEGORIES})
-            and not any(LIMITS.get(p['k'], {}).get('once') for p in e.get('limits', []))
+            effect['kind'] == 'activated'
+            and any(piece['k'] in TRAP_MONSTER_ACTS for piece in effect.get('acts', []))
+            and not _event({category: effect.get(category, []) for category in CATEGORIES})
+            and not any(LIMITS.get(piece['k'], {}).get('once') for piece in effect.get('limits', []))
         ):
-            e['limits'] = list(e.get('limits', [])) + [{'k': 'opt'}]
-    dropped = [e for e in effects if e.get('acts') and all(_drawback_only(p) for p in e['acts'])]
+            effect['limits'] = list(effect.get('limits', [])) + [{'k': 'opt'}]
+    dropped = [
+        effect for effect in effects if effect.get('acts') and all(_drawback_only(piece) for piece in effect['acts'])
+    ]
     if dropped:
-        effects = [e for e in effects if e not in dropped]
+        effects = [effect for effect in effects if effect not in dropped]
         log.append('dropped an effect that is only a drawback')
     # "Cannot be Special Summoned" (a summoning rule or a Spirit) and "Special Summon this card" cannot share a card
     no_ss = (
-        any(p['k'] in ('cannot_ss', 'spirit_return') for e in effects for c in CATEGORIES for p in e.get(c, []))
-        or 'spirit' in sh['t']
+        any(
+            piece['k'] in ('cannot_ss', 'spirit_return')
+            for effect in effects
+            for category in CATEGORIES
+            for piece in effect.get(category, [])
+        )
+        or 'spirit' in shell['t']
     )
     # the effect categories of its real card's whole effects; dealt effects add to them up to GENRE_CAP (Nov 28)
     real_genres = (
         text_genres(_deal_text({'slot': slot, 'name': 'X', 'effects': effects}))
-        if effects and sh['sk'] and slot != 'm_none'
+        if effects and shell['sk'] and slot != 'm_none'
         else set()
     )
     have = set(real_genres)
     added = False
-    for sk in sh['sk']:
-        e = _deal_effect(
-            d, slot, sk, card['id'], no_ss, {json.dumps(x['acts'], sort_keys=True) for x in effects}, have
+    for skeleton in shell['sk']:
+        effect = _deal_effect(
+            d, slot, skeleton, card['id'], no_ss, {json.dumps(dealt['acts'], sort_keys=True) for dealt in effects}, have
         )  # no effect twice
-        if e:
-            e = _hand_summon_requirement(d, e, slot, log, card['id'])
-            effects.append(e)
-            have |= _effect_genres(e, slot)
+        if effect:
+            effect = _hand_summon_requirement(d, effect, slot, log, card['id'])
+            effects.append(effect)
+            have |= _effect_genres(effect, slot)
             added = True
 
     # "Cannot be Special Summoned." dealt in one effect beside another that Special Summons this card (Nov 25, "Terra the
     # Terrible": "Cannot be Special Summoned. ... Special Summon this card from your GY"): the restriction goes
     def ss_self(e, rx):
-        for p in e.get('acts', []):
+        for piece in e.get('acts', []):
             try:
-                t = _act_text(p, {'slot': slot, 'name': 'X'})
+                text = _act_text(piece, {'slot': slot, 'name': 'X'})
             except Exception:
-                t = {**ACTS, **AURAS}.get(p['k'], {}).get('text') or ''
-            if rx.search(t):
+                text = {**ACTS, **AURAS}.get(piece['k'], {}).get('text') or ''
+            if rx.search(text):
                 return True
         return False
 
-    for lim, rx in (
+    for limit_key, rx in (
         ('cannot_ss', SUMMONS_SELF),
         ('cannot_ss_gy', re.compile(r'(?i)Special Summon this card from (?:your |the )?GY')),
     ):
-        if any(ss_self(e, rx) for e in effects) and any(p['k'] == lim for e in effects for p in e.get('limits', [])):
-            for e in effects:
-                e['limits'] = [p for p in e.get('limits', []) if p['k'] != lim]
-            effects = [e for e in effects if any(e.get(c) for c in CATEGORIES)]
-            log.append(f'dropped {lim}: another effect Special Summons this card')
+        if any(ss_self(effect, rx) for effect in effects) and any(
+            piece['k'] == limit_key for effect in effects for piece in effect.get('limits', [])
+        ):
+            for effect in effects:
+                effect['limits'] = [piece for piece in effect.get('limits', []) if piece['k'] != limit_key]
+            effects = [effect for effect in effects if any(effect.get(category) for category in CATEGORIES)]
+            log.append(f'dropped {limit_key}: another effect Special Summons this card')
     # A Destiny Board letter ("This card can only be placed on the field by its board effect") dealt on its own could
     # never be played: a board names any dealt card (Nov 20)
-    effects = [e for e in effects if not any(p['k'] == 'real_set_piece' for p in e.get('acts', []))]
+    effects = [
+        effect for effect in effects if not any(piece['k'] == 'real_set_piece' for piece in effect.get('acts', []))
+    ]
     # "Cannot be Normal Summoned/Set." whose Special Summon named a real card (left out) could never be played (Nov 20,
     # 10 per deal): it is Special Summoned from the hand with a condition or a cost, like the hand self-summons
     if (
-        any(p['k'] == 'cannot_normal' for e in effects for p in e.get('limits', []))
-        and not any(p['k'] == 'summon_by' for e in effects for p in e.get('limits', []))
+        any(piece['k'] == 'cannot_normal' for effect in effects for piece in effect.get('limits', []))
+        and not any(piece['k'] == 'summon_by' for effect in effects for piece in effect.get('limits', []))
         and not re.search(
             r'(?i)Special Summon this card|Special Summoned (?:from your hand |from your GY )?by|Must (?:first )?be Special Summoned|Special Summon it from',
             _deal_text({'slot': slot, 'name': 'X', 'effects': effects}),
@@ -13637,91 +14034,104 @@ def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None)
             effects.append(proc)
             log.append('Cannot be Normal Summoned: Special Summoned from the hand')
         else:
-            for e in effects:
-                e['limits'] = [p for p in e.get('limits', []) if p['k'] != 'cannot_normal']
-            effects = [e for e in effects if any(e.get(c) for c in CATEGORIES)]
+            for effect in effects:
+                effect['limits'] = [piece for piece in effect.get('limits', []) if piece['k'] != 'cannot_normal']
+            effects = [effect for effect in effects if any(effect.get(category) for category in CATEGORIES)]
             log.append('dropped "Cannot be Normal Summoned" (no way to Special Summon it)')
 
     # "Remove 2 Spell Counters from this card" needs an effect of this card that places them (Nov 20)
     def _places(e):
         return any(
             PLACES_COUNTER.search(
-                _fmt({**ACTS, **AURAS, **COSTS}.get(p['k'], {}).get('text', ''), p, {'slot': slot, 'name': 'X'}) or ''
+                _fmt({**ACTS, **AURAS, **COSTS}.get(piece['k'], {}).get('text', ''), piece, {'slot': slot, 'name': 'X'})
+                or ''
             )
-            for c in ('acts', 'costs')
-            for p in e.get(c, [])
+            for category in ('acts', 'costs')
+            for piece in e.get(category, [])
         )
 
-    if not any(_places(e) for e in effects):
-        dropped = [e for e in effects if any(p['k'] in SELF_COUNTER_COST for p in e.get('costs', []))]
+    if not any(_places(effect) for effect in effects):
+        dropped = [
+            effect for effect in effects if any(piece['k'] in SELF_COUNTER_COST for piece in effect.get('costs', []))
+        ]
         if dropped:
-            effects = [e for e in effects if e not in dropped]
+            effects = [effect for effect in effects if effect not in dropped]
             log.append('dropped an effect that removes Spell Counters this card never gets')
     # An Effect Monster, Spell or Trap whose real effects could not be used, or could not be dealt, takes the layout of
     # another real card of its kind, so card frames keep their real counts.
-    if not effects and slot != 'm_none' and 'union' not in sh['t']:
-        for _ in range(6):
+    if not effects and slot != 'm_none' and 'union' not in shell['t']:
+        for _ in range(SKELETON_TRIES):
             other = d.rng.choice(_SKELETONS.get(slot) or [None])
-            e = other and _deal_effect(d, slot, other, card['id'], no_ss, (), have)
-            if e:
+            effect = other and _deal_effect(d, slot, other, card['id'], no_ss, (), have)
+            if effect:
                 added = True
-                effects.append(e)
+                effects.append(effect)
                 log.append('took the layout of another real card')
                 break
     if slot[0] == 'm':
-        fr = {'m_none': 'normal', 'm_main': 'effect', 'm_fusion': 'fusion', 'm_ritual': 'ritual'}[slot]
-        if fr == 'effect' and not effects and 'union' not in sh['t']:
-            fr = 'normal'
+        card_frame = {'m_none': 'normal', 'm_main': 'effect', 'm_fusion': 'fusion', 'm_ritual': 'ritual'}[slot]
+        if card_frame == 'effect' and not effects and 'union' not in shell['t']:
+            card_frame = 'normal'
             slot = card['slot'] = 'm_none'
             log.append('no effect could be dealt: Normal Monster')
-        st = (d.st.get(sh['f']) or [None]).pop() if d.st.get(sh['f']) else None
-        level, atk, dfn = st or sh.get('st') or [4, 1500, 1200]
-        if fr in LEVEL_PICK:  # a mod's Level weights (mod_randomizer.py): ATK and DEF from monsters of that Level
-            level = pick(rng, LEVELS[fr])
-            a, b = _stats(rng, level)
-            atk, dfn = a['atk'], b['defense']
+        stat_line = (d.st.get(shell['f']) or [None]).pop() if d.st.get(shell['f']) else None
+        level, atk, defense = stat_line or shell.get('st') or [4, 1500, 1200]
+        if (
+            card_frame in LEVEL_PICK
+        ):  # a mod's Level weights (mod_randomizer.py): ATK and DEF from monsters of that Level
+            level = pick(rng, LEVELS[card_frame])
+            atk_donor, def_donor = _stats(rng, level)
+            atk, defense = atk_donor['atk'], def_donor['defense']
         # "If this card is Tribute Summoned" needs Level 5 or more, "by Tributing 3 monsters" 7 or more (a Level 3 had it,
         # Nov 23): swap with a dealt stat line of that frame that fits, so the Level counts stay exact
         need = _level_needed(effects)
-        pool = d.st.get(sh['f']) or []
+        pool = d.st.get(shell['f']) or []
         if (
             level < need
         ):  # also when the stat line is the shell's own (Dec 7: Ra's split "Tributing 3" timing on a Level 4)
-            i = next((i for i, x in enumerate(pool) if x[0] >= need), None) if st else None
+            i = next((i for i, stat_row in enumerate(pool) if stat_row[0] >= need), None) if stat_line else None
             if i is not None:
-                pool[i], st = st, pool[i]
-                level, atk, dfn = st
+                pool[i], stat_line = stat_line, pool[i]
+                level, atk, defense = stat_line
                 log.append(f'Level {level} for its Tribute Summon timing')
             else:
                 level = need
                 log.append(
                     f'Level {need} for its Tribute Summon rule (no dealt stat line fits)'
                 )  # dropping it left a card with no text (Nov 24)
-        ra = d.ra.pop() if d.ra else (sh.get('ra') or ['Warrior', 'EARTH'])
+        race_attr = d.ra.pop() if d.ra else (shell.get('ra') or ['Warrior', 'EARTH'])
         if PAIR_PICK:
-            ra = list(pick(rng, PAIR_WEIGHTS))  # a mod's Type / Attribute weights (mod_randomizer.py)
+            race_attr = list(pick(rng, PAIR_WEIGHTS))  # a mod's Type / Attribute weights (mod_randomizer.py)
         # "Destroy this face-up card if you control a face-up non-LIGHT monster" on an EARTH monster destroyed itself (Nov 23)
-        own = next((OWN_ATTRIBUTE[p['k']] for e in effects for p in e.get('acts', []) if p['k'] in OWN_ATTRIBUTE), None)
-        if own and ra[1] != own:
-            i = next((i for i, x in enumerate(d.ra) if x[1] == own), None)
+        own = next(
+            (
+                OWN_ATTRIBUTE[piece['k']]
+                for effect in effects
+                for piece in effect.get('acts', [])
+                if piece['k'] in OWN_ATTRIBUTE
+            ),
+            None,
+        )
+        if own and race_attr[1] != own:
+            i = next((i for i, pair in enumerate(d.ra) if pair[1] == own), None)
             if i is not None:
-                d.ra[i], ra = ra, d.ra[i]
+                d.ra[i], race_attr = race_attr, d.ra[i]
             else:
-                ra = [ra[0], own]
+                race_attr = [race_attr[0], own]
             log.append(f'{own} for its own effect')
-        race = ra[0] if ra[0] in RACES else pick(rng, RACE_WEIGHTS)
-        attr = ra[1] if ra[1] in ATTRIBUTES else pick(rng, ATTR_WEIGHTS)
+        race = race_attr[0] if race_attr[0] in RACES else pick(rng, RACE_WEIGHTS)
+        attr = race_attr[1] if race_attr[1] in ATTRIBUTES else pick(rng, ATTR_WEIGHTS)
         art = _one_unused(rng, _art_for(race), used, _art_of(MONSTERS))
         names = _names_of(MONSTERS)
         name = _safe_name(_one_unused(rng, names, used, names), names, used)
         card.update(
             kind='monster',
-            frame=fr,
+            frame=card_frame,
             level=level,
             race=race,
             attribute=attr,
             atk=atk,
-            defense=dfn,
+            defense=defense,
             name=name['name'],
             name_from=name['id'],
             art_from=art['id'],
@@ -13731,73 +14141,80 @@ def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None)
         )
         _archetype_name(card, log)
         _archetype_self_loop(card, log)
-        mk = next((t for t in ('spirit', 'toon', 'union') if t in sh['t']), None)
-        if mk:
-            card['monster_kind'] = mk
-        if mk == 'union':
+        monster_kind = next((kind_name for kind_name in ('spirit', 'toon', 'union') if kind_name in shell['t']), None)
+        if monster_kind:
+            card['monster_kind'] = monster_kind
+        if monster_kind == 'union':
             card['union'] = {
-                'race': race if rng.random() < 0.4 else pick(rng, MATERIAL_RACES),
+                'race': race if rng.random() < UNION_OWN_TYPE_CHANCE else pick(rng, MATERIAL_RACES),
                 'n': rng.choice((300, 500, 500, 800, 1000)),
             }
-        flip = any(_event({c: e.get(c, []) for c in CATEGORIES}) == 'flip' for e in effects)
-        has_effect = bool(effects) or bool(mk)
-        t = (
+        flip = any(
+            _event({category: effect.get(category, []) for category in CATEGORIES}) == 'flip' for effect in effects
+        )
+        has_effect = bool(effects) or bool(monster_kind)
+        type_bits = (
             TYPE_MONSTER
-            | {'normal': TYPE_NORMAL, 'effect': TYPE_EFFECT, 'fusion': TYPE_FUSION, 'ritual': TYPE_RITUAL}[fr]
+            | {'normal': TYPE_NORMAL, 'effect': TYPE_EFFECT, 'fusion': TYPE_FUSION, 'ritual': TYPE_RITUAL}[card_frame]
         )
         if has_effect:
-            t |= TYPE_EFFECT
+            type_bits |= TYPE_EFFECT
         if flip:
-            t |= TYPE_FLIP
-        if mk:
-            t |= KIND_BITS[mk]
-        card['data_type'] = t
+            type_bits |= TYPE_FLIP
+        if monster_kind:
+            type_bits |= KIND_BITS[monster_kind]
+        card['data_type'] = type_bits
         label = {
             'normal': 'Normal Monster',
             'effect': 'Effect Monster',
             'fusion': 'Fusion Monster',
             'ritual': 'Ritual Monster',
-        }[fr]
+        }[card_frame]
         if flip:
             label = 'Flip Effect Monster'
-        elif fr in ('fusion', 'ritual') and has_effect:
+        elif card_frame in ('fusion', 'ritual') and has_effect:
             label = label.replace(' Monster', ' Effect Monster')
-        if mk:
-            label = {'spirit': 'Spirit Monster', 'toon': 'Toon Monster', 'union': 'Union Effect Monster'}[mk]
+        if monster_kind:
+            label = {'spirit': 'Spirit Monster', 'toon': 'Toon Monster', 'union': 'Union Effect Monster'}[monster_kind]
         card['type'] = label
         card['type_line'] = (
             '['
             + '/'.join(
                 [race]
-                + (['Fusion'] if fr == 'fusion' else ['Ritual'] if fr == 'ritual' else [])
-                + ([mk.capitalize()] if mk else [])
+                + (['Fusion'] if card_frame == 'fusion' else ['Ritual'] if card_frame == 'ritual' else [])
+                + ([monster_kind.capitalize()] if monster_kind else [])
                 + (['Flip'] if flip else [])
                 + (['Effect'] if has_effect else [])
-                + (['Normal'] if fr == 'normal' else [])
+                + (['Normal'] if card_frame == 'normal' else [])
             )
             + ']'
         )
         card['parts'] = next(
-            ({c: e.get(c, []) for c in CATEGORIES} for e in effects if e['kind'] != 'rule'), {c: [] for c in CATEGORIES}
+            (
+                {category: effect.get(category, []) for category in CATEGORIES}
+                for effect in effects
+                if effect['kind'] != 'rule'
+            ),
+            {category: [] for category in CATEGORIES},
         )
-        if fr == 'normal':
+        if card_frame == 'normal':
             card['desc'] = (name['desc'] if name['type'] == 'Normal Monster' else None) or rng.choice(
                 FLAVOR_BY_RACE.get(race) or NORMAL_FLAVOR
             )
             card['flavor'] = True
         else:
             card['desc'] = _deal_text(card)
-            if mk == 'union':
-                card['desc'] = ' '.join(x for x in (_kind_text(card), card['desc']) if x)
+            if monster_kind == 'union':
+                card['desc'] = ' '.join(part for part in (_kind_text(card), card['desc']) if part)
         out = [card]
-        if fr == 'fusion':
+        if card_frame == 'fusion':
             card['materials'] = _fusion_materials(rng, race)
             own = _rule_materials(effects)
             if own:
                 card['materials'] = own
                 log.append('its Fusion Materials are the ones its Summoning rule names')
             card['desc'] = _materials_text(card['materials']) + ('\n' + card['desc'] if card['desc'] else '')
-        if fr == 'ritual':
+        if card_frame == 'ritual':
             spell = make_ritual_spell(rng, next_id, used, card, log=[])
             card['ritual_spell'] = spell['id']
             card['desc'] = f'You can Ritual Summon this card with "{spell["name"]}".' + (
@@ -13805,26 +14222,39 @@ def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None)
             )
             out.append(spell)
     else:
-        kd = 'spell' if slot[0] == 's' else 'trap'
-        sb = _SUB_OF[slot]
-        group = SPELLS if kd == 'spell' else TRAPS
+        card_kind = 'spell' if slot[0] == 's' else 'trap'
+        sub_type = _SUB_OF[slot]
+        group = SPELLS if card_kind == 'spell' else TRAPS
         names, arts = _names_of(group), _art_of(group)
         name = _safe_name(_one_unused(rng, names, used, names), names, used)
         art = _one_unused(rng, arts, used, arts)
         if not effects:
             return None  # a Spell/Trap with nothing dealt: the next shell
         card.update(
-            kind=kd, sub=sb, name=name['name'], name_from=name['id'], art_from=art['id'], level=0, effects=effects
+            kind=card_kind,
+            sub=sub_type,
+            name=name['name'],
+            name_from=name['id'],
+            art_from=art['id'],
+            level=0,
+            effects=effects,
         )
         _archetype_name(card, log)
         card['parts'] = next(
-            ({c: e.get(c, []) for c in CATEGORIES} for e in effects if e['kind'] != 'rule'), {c: [] for c in CATEGORIES}
+            (
+                {category: effect.get(category, []) for category in CATEGORIES}
+                for effect in effects
+                if effect['kind'] != 'rule'
+            ),
+            {category: [] for category in CATEGORIES},
         )
-        card['data_type'] = (TYPE_SPELL if kd == 'spell' else TYPE_TRAP) | (
-            SPELL_TYPES if kd == 'spell' else TRAP_TYPES
-        )[sb]
-        card['type'] = 'Spell Card' if kd == 'spell' else 'Trap Card'
-        card['type_line'] = f"[{'Spell' if kd == 'spell' else 'Trap'} Card{'' if sb == 'Normal' else ' / ' + sb}]"
+        card['data_type'] = (TYPE_SPELL if card_kind == 'spell' else TYPE_TRAP) | (
+            SPELL_TYPES if card_kind == 'spell' else TRAP_TYPES
+        )[sub_type]
+        card['type'] = 'Spell Card' if card_kind == 'spell' else 'Trap Card'
+        card['type_line'] = (
+            f"[{'Spell' if card_kind == 'spell' else 'Trap'} Card{'' if sub_type == 'Normal' else ' / ' + sub_type}]"
+        )
         card['desc'] = _deal_text(card)
         out = [card]
     # the whole text (hand-summon requirements, rules) may show no more categories than GENRE_CAP, past the real card's own
@@ -13832,9 +14262,9 @@ def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None)
     if added and not card.get('flavor') and not _genres_fit(real_genres, text_genres(card.get('desc'))):
         DEAL_WHY['card over the effect category cap'] += 1
         return None
-    for c in out:
-        c['strings'] = _strings(c)
-    d.made += [c for c in out]
+    for made_card in out:
+        made_card['strings'] = _strings(made_card)
+    d.made += [made_card for made_card in out]
     return out
 
 
@@ -13844,15 +14274,15 @@ def _deal_card(d, rng, next_id, used, kind=None, frame=None, sub=None, log=None)
 # when the block has one. The template tool builds from the blocks' own texts (RANDOMIZER_RAW_TEXT).
 def _apply_wording(wording):
     """Replaces block texts with the plain card wording of REAL["wording"] (data/randomizer-wording.json)."""
-    cat_of = {k: c for c, t in CATEGORIES.items() for k in t}
-    for k, w in (wording or {}).items():
-        if k.startswith('_') or k not in cat_of:
+    cat_of = {key: cat for cat, blocks in CATEGORIES.items() for key in blocks}
+    for key, wording_entry in (wording or {}).items():
+        if key.startswith('_') or key not in cat_of:
             continue
-        meta = CATEGORIES[cat_of[k]][k]
-        if w.get('text'):
-            meta['gen_text' if 'gen_text' in meta else 'text'] = w['text']
-        if w.get('tclause') and 'tclause' in meta:
-            meta['tclause'] = w['tclause']
+        meta = CATEGORIES[cat_of[key]][key]
+        if wording_entry.get('text'):
+            meta['gen_text' if 'gen_text' in meta else 'text'] = wording_entry['text']
+        if wording_entry.get('tclause') and 'tclause' in meta:
+            meta['tclause'] = wording_entry['tclause']
 
 
 # RANDOMIZER_RAW_TEXT is set by tools/build_randomizer_templates.py so it reads the blocks' own texts, not this wording.
@@ -13923,11 +14353,11 @@ SPECIFY_TEXT = {
 
 def _apply_specify():
     """Applies SPECIFY_TEXT to the blocks it names."""
-    cat_of = {k: c for c, t in CATEGORIES.items() for k in t}
-    for k, t in SPECIFY_TEXT.items():
-        if k in cat_of:
-            meta = CATEGORIES[cat_of[k]][k]
-            meta['gen_text' if 'gen_text' in meta else 'text'] = t
+    cat_of = {key: cat for cat, blocks in CATEGORIES.items() for key in blocks}
+    for key, text in SPECIFY_TEXT.items():
+        if key in cat_of:
+            meta = CATEGORIES[cat_of[key]][key]
+            meta['gen_text' if 'gen_text' in meta else 'text'] = text
 
 
 if not _os.environ.get('RANDOMIZER_RAW_TEXT'):
@@ -14002,10 +14432,10 @@ def _pick_shape(rng, kind, frame, sub):
 def _scaled_bag(bag, rng):
     """A bag with each piece repeated as often as its block's mod factor says (a fraction is a chance)."""
     out = []
-    for q in bag:
-        f = BLOCK_FACTORS.get(q['k'], 1)
-        copies = int(f) + (rng.random() < f - int(f))
-        out += [q] + [dict(q) for _ in range(copies - 1)] if copies else []
+    for piece in bag:
+        factor = BLOCK_FACTORS.get(piece['k'], 1)
+        copies = int(factor) + (rng.random() < factor - int(factor))
+        out += [piece] + [dict(piece) for _ in range(copies - 1)] if copies else []
     return out
 
 
@@ -14013,7 +14443,9 @@ def _shell_ok(sh):
     """Whether a mod leaves this shell allowed: no monster kind or kept block it turned off."""
     if KINDS_OFF and KINDS_OFF & set(sh['t']):
         return False
-    return not BLOCKS_OFF or not any(q['k'] in BLOCKS_OFF for e in sh['an'] for c in CATEGORIES for q in e.get(c, []))
+    return not BLOCKS_OFF or not any(
+        piece['k'] in BLOCKS_OFF for effect in sh['an'] for category in CATEGORIES for piece in effect.get(category, [])
+    )
 
 
 # Last on purpose: a randomizer.json mod patches the tables above, so everything must exist first.

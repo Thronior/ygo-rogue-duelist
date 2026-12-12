@@ -2,7 +2,7 @@
 // duel on the player's seat and on the CPU's seat, started the way mobile.js startSandbox starts one, with the CPU
 // policy answering both seats. Also checks the duel client keeps sandbox duels away from saves, stats and coins.
 import fs from 'node:fs';
-import { hasCode, looseCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, looseCode } from './source-text.mjs';
 import assert from 'node:assert/strict';
 import { MobileDuel, M, R, I } from './web/duel.js';
 import { shuffleCPUMainDecks } from './web/cpu-deck-model.js';
@@ -91,5 +91,5 @@ assert.ok(
   hasCode(src, 'if(sandbox){sandbox.saved={...state,run:sandbox.saved.run};state={...state,run:sandbox.run}}'),
   'the stand-in run survives other commands'
 );
-assert.ok(hasCode(src, "(m[4]!=='sandbox'||sandboxUnlocked())"), 'menu card waits for a completed run');
+assert.ok(hasCodeAnyName(src, "(NAME[4]!=='sandbox'||sandboxUnlocked())"), 'menu card waits for a completed run');
 console.log('PASS sandbox duels stay local: no responses, results, stats, coins, replays or flags');

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { declarationSource, functionSource, hasCode } from './source-text.mjs';
+import { declarationSource, functionSource, hasCode, hasCodeAnyName } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   read = p => fs.readFileSync(root + p, 'utf8').replace(/^﻿/, '');
 const mobile = read('android/web/mobile.js'),
@@ -85,9 +85,9 @@ assert.ok(
   'the sub tab bar'
 );
 assert.ok(
-  hasCode(
+  hasCodeAnyName(
     mobile,
-    "if(a==='gallery-sub'){if(GALLERY_SUBTABS[galleryTab].some(([k])=>k===el.dataset.sub))gallerySub[galleryTab]=el.dataset.sub;renderGallery();return}"
+    "if(a==='gallery-sub'){if(GALLERY_SUBTABS[galleryTab].some(([NAME])=>NAME===el.dataset.sub))gallerySub[galleryTab]=el.dataset.sub;renderGallery();return}"
   ),
   'the sub tab click handler'
 );

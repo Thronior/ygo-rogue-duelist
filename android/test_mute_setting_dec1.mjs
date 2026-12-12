@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { hasCode, looseCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, looseCode } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   read = p => fs.readFileSync(root + p, 'utf8').replace(/^﻿/, '');
 const mobile = read('android/web/mobile.js'),
@@ -29,9 +29,9 @@ assert.ok(
   'the switch is first in Sound'
 );
 assert.ok(
-  hasCode(
+  hasCodeAnyName(
     mobile,
-    'if(e.target.checked){if(s.master??100)s.unmuteMaster=s.master??100;s.master=0}else s.master=Number(s.unmuteMaster)||100;'
+    'if(e.target.checked){if(NAME.master??100)NAME.unmuteMaster=NAME.master??100;NAME.master=0}else NAME.master=Number(NAME.unmuteMaster)||100;'
   ),
   'muting keeps the level to bring back'
 );

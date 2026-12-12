@@ -179,7 +179,7 @@ ok(
   'about a second in the board centre like relic art, no pointer events'
 );
 ok(hasCodeAnyName(feedback, 'if(!reduced)NAME.animate'), 'reduced motion shows it without animation');
-ok(hasCode(mobile, 'if(n===8)battlePhaseNotice(a)'), 'a Battle Phase tap explains a skip');
+ok(hasCodeAnyName(mobile, 'if(NAME===8)battlePhaseNotice(a)'), 'a Battle Phase tap explains a skip');
 ok(
   /\.phases button\[data-phase="8"\]:disabled[^{]*\{\s*pointer-events:\s*none;?\s*\}/.test(css),
   'the locked Battle Phase button passes taps to its row'

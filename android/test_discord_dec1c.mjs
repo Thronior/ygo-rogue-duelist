@@ -23,7 +23,7 @@ globalThis.window ??= globalThis;
 // 1a. Web fallback: the click listener from mobile.js, run against fake pages.
 const mobile = read('android/web/mobile.js');
 const listener = mobile.match(
-  /document\.addEventListener\(\s*['"]click['"],\s*e\s*=>\s*\{\s*const d\s*=\s*window\.ShadowDesktop;/
+  /document\.addEventListener\(\s*['"]click['"],\s*e\s*=>\s*\{\s*const [A-Za-z_$][\w$]*\s*=\s*window\.ShadowDesktop;/
 );
 assert.ok(listener, 'Windows app link fallback missing in mobile.js');
 const listenerClose = matchingBrace(mobile, mobile.indexOf('{', listener.index));

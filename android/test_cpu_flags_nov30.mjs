@@ -34,7 +34,9 @@ ok(
 const policy = read('android/web/smart_policy.js');
 ok(
   hasCode(policy, "relic(c.controller,'necrovalley_throne')&&(data(c).type&0x80000)") ||
-    hasCode(policy, "relic(c.controller,'necrovalley_throne')&&data(c).type&0x80000"),
+    hasCode(policy, "relic(c.controller,'necrovalley_throne')&&data(c).type&0x80000") ||
+    (hasCode(policy, "relic(c.controller,'necrovalley_throne')&&data(c).type&TYPE_FIELD") &&
+      hasCode(policy, 'const TYPE_FIELD=0x80000;')),
   'Necrovalley Throne keeps the Field Spell in effectShielded'
 );
 ok(hasCode(policy, "relic(0,'boss_monster')&&!e.bossMonsterSpent"), 'removalAffects reads an unused Boss Monster');

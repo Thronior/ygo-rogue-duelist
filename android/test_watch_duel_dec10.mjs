@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const { MobileDuel, L } = await import('./web/duel.js');
 const { watchSnapshot, watchCues, watchDelay, watchFast, watchBarMarkup } = await import('./web/watch-duel.js');
 const root = fileURLToPath(new URL('../', import.meta.url)),
@@ -144,7 +144,7 @@ ok(
   hasCode(mobile, 'new ReplayViewer({root:app,content,inspect,dialog,presenter:watchPresenter,'),
   'replays use the duel screen'
 );
-ok(hasCode(mobile, 'return showTagDuel(s,shown,o)'), 'steps go through the spectated-duel presenter');
+ok(hasCodeAnyName(mobile, 'return showTagDuel(NAME,shown,NAME2)'), 'steps go through the spectated-duel presenter');
 for (const lang of ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh']) {
   const c = json(`data/i18n/ui/${lang}.json`);
   for (const k of ['Reveal hands', 'Hide hands', 'Turn {0} · {1}']) ok(c[k], lang + ' ' + k);

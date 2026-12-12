@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { functionSource, hasCode } from './source-text.mjs';
+import { functionSource, hasCode, hasCodeAnyName } from './source-text.mjs';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const here = path.dirname(fileURLToPath(import.meta.url)),
   web = path.join(here, 'web'),
@@ -142,9 +142,9 @@ eq(
   const mobile = fs.readFileSync(path.join(web, 'mobile.js'), 'utf8'),
     fn = functionSource(mobile, 'splitDeckPanes');
   ok(
-    hasCode(fn, 'isExtra = i => isExtraDeckCard(card(r.pool[i]))') &&
-      hasCode(fn, 'draftPage(r), null, isExtra)') &&
-      hasCode(fn, 'draftPage(r), splitCounts(deckSide, rest, isExtra), isExtra)'),
+    hasCodeAnyName(fn, 'isExtra = i => isExtraDeckCard(card(NAME.pool[i]))') &&
+      hasCodeAnyName(fn, 'draftPage(NAME), null, isExtra)') &&
+      hasCodeAnyName(fn, 'draftPage(NAME), splitCounts(deckSide, rest, isExtra), isExtra)'),
     'solo split passes isExtra (plain and stacked)'
   );
 }
@@ -284,7 +284,7 @@ ok(named > 20, 'many packs name their Equip Spells');
 {
   const mobile = fs.readFileSync(path.join(web, 'mobile.js'), 'utf8');
   ok(
-    hasCode(mobile, 'packFilterCount(content, r.id, collectionPackCards)') &&
+    hasCodeAnyName(mobile, 'packFilterCount(content, NAME.id, collectionPackCards)') &&
       hasCode(mobile, '.sort((a, b) => b.matches - a.matches)'),
     'Collection › Packs filters and sorts by matching cards'
   );

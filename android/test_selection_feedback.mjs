@@ -60,9 +60,9 @@ assert.equal(cardPlace({ controller: 0, location: 0 }, L), null);
 assert.equal(cardPlace(undefined, L), null);
 assert.equal(cardPlace(flipPerspective({ controller: 1, location: L.GRAVE }), L).text, 'Your GY');
 const client = readFileSync(new URL('./web/mobile.js', import.meta.url), 'utf8').split(/\r?\n/);
-assert(client.find(line => line.includes('off-field-options')).includes('placeBadge(c)'));
+assert(/placeBadge\([A-Za-z_$][\w$]*\)/.test(client.find(line => line.includes('off-field-options'))));
 assert(client.some(line => line.includes('function handEntry')));
-assert.equal(client.filter(line => line.includes('placeBadge(c)}<span>')).length, 3);
+assert.equal(client.filter(line => /placeBadge\([A-Za-z_$][\w$]*\)\}<span>/.test(line)).length, 3);
 console.log(
   'PASS location labels for every zone and side, field-or-X window labels every choice, hand picked in place'
 );

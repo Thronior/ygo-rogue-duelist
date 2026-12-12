@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { hasCode, looseCode, functionSource, declarationSource } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, looseCode, functionSource, declarationSource } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   read = p => fs.readFileSync(root + p, 'utf8').replace(/^﻿/, '');
 const mobile = read('android/web/mobile.js'),
@@ -14,37 +14,39 @@ const mobile = read('android/web/mobile.js'),
 const content = JSON.parse(read('android/web/content.json'));
 // Layout-independent checks of the source text (the code is formatted with Prettier).
 const has = (src, snippet, message) => assert.ok(hasCode(src, snippet), message ?? 'missing ' + snippet);
+// NAME stands for a local's name (any name).
+const hasAny = (src, snippet, message) => assert.ok(hasCodeAnyName(src, snippet), message ?? 'missing ' + snippet);
 
 // 1. Viewer markup: every portrait and background tile is a button that opens the viewer; images stay lazy.
 const pane = functionSource(mobile, 'galleryImagesPane');
-has(
+hasAny(
   pane,
-  `<button type="button" class="gallery-\${kind}" data-do="gallery-view" data-view="\${n}"`,
+  `<button type="button" class="gallery-\${kind}" data-do="gallery-view" data-view="\${NAME}"`,
   'tiles are buttons (touch, keyboard, controller)'
 );
 has(pane, `galleryViewItems=[]`, 'the tile list is rebuilt with the pane');
 has(mobile, `if(a==='gallery-view'){openGalleryViewer(+el.dataset.view);return}`);
 const viewer = functionSource(mobile, 'openGalleryViewer');
-has(viewer, `dialog(p.name,`, 'opens in the usual window: Close, tap outside, Back/Esc and B close it');
+hasAny(viewer, `dialog(NAME.name,`, 'opens in the usual window: Close, tap outside, Back/Esc and B close it');
 has(
   viewer,
   `<video class="gallery-viewer-video" muted playsinline loop preload="none" poster=`,
   'duel backgrounds play their clip'
 );
-has(
+hasAny(
   viewer,
-  `preloadBackground(backgroundSpec(p.scene))`,
+  `preloadBackground(backgroundSpec(NAME.scene))`,
   'the clip is the duel one, from the background cache, fetched on open'
 );
 has(viewer, `modal.addEventListener('close',stop,{once:true})`, 'closing the window stops the clip');
-has(viewer, `const clip=!!p.scene&&!galleryStill()`, 'still where the duel would be still');
+hasAny(viewer, `const clip=!!NAME.scene&&!galleryStill()`, 'still where the duel would be still');
 has(
   mobile,
   `const galleryStill=()=>!!(state.settings.simpleBackgrounds||state.settings.performanceMode||compatibilityEnabled()||matchMedia('(prefers-reduced-motion: reduce)').matches)`
 );
-has(
+hasAny(
   viewer,
-  `p.kind==='portrait'?'<section class="gallery-info" data-gallery-info aria-live="polite" hidden></section>'`,
+  `NAME.kind==='portrait'?'<section class="gallery-info" data-gallery-info aria-live="polite" hidden></section>'`,
   'portraits get an info panel, hidden until it has an entry'
 );
 assert.ok(
@@ -60,7 +62,7 @@ assert.equal(
   'nothing else reads the info file (no startup cost)'
 );
 const scenes = functionSource(mobile, 'galleryBackgroundGroups');
-has(scenes, `scene:s}`, 'duel backgrounds carry their scene');
+hasAny(scenes, `scene:NAME}`, 'duel backgrounds carry their scene');
 for (const c of [
   'button.gallery-portrait,button.gallery-backdrop{',
   '#modal:has(.gallery-viewer){',

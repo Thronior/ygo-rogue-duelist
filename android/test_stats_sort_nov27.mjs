@@ -38,16 +38,16 @@ ok(
 const mobile = read('./web/mobile.js');
 ok(hasCode(mobile, "if(a==='stats-wl'){toast(el.dataset.wl,{replace:true});return}"), 'a tap shows the record');
 ok(
-  hasCode(mobile, `class="char-level"\${n?' '+winLossAttrs(v.w,v.x):''}`),
+  hasCodeAnyName(mobile, `class="char-level"\${NAME?' '+winLossAttrs(NAME2.w,NAME2.x):''}`),
   'Character Stats: each Challenge Level bar'
 );
 eq(
-  (mobile.match(/class="cpu-vs-row"[^>]*winLossAttrs\(\s*[a-z]\.l\s*,\s*[a-z]\.w\s*,\s*true\s*\)/g) || []).length,
+  (mobile.match(/class="cpu-vs-row"[^>]*winLossAttrs\(\s*([A-Za-z_$][\w$]*)\.l\s*,\s*\1\.w\s*,\s*true\s*\)/g) || []).length,
   2,
   'Toughest CPUs and Against each duelist rows'
 );
-ok(hasCode(mobile, 'title="${esc(winLossText(r.w,r.x))}">${Math.round(100*r.rate)}%</span>'), 'character list pill');
-ok(hasCode(mobile, 'cpuPill(r.l/(r.w+r.l),winLossText(r.l,r.w,true))'), 'CPU list pill');
+ok(hasCodeAnyName(mobile, 'title="${esc(winLossText(NAME.w,NAME.x))}">${Math.round(100*NAME.rate)}%</span>'), 'character list pill');
+ok(hasCodeAnyName(mobile, 'cpuPill(NAME.l/(NAME.w+NAME.l),winLossText(NAME.l,NAME.w,true))'), 'CPU list pill');
 // Pills sit inside the list buttons: a data-do on them would take the tap from the button.
 ok(!/cpu-pill[^`]*stats-wl/.test(mobile), 'pills keep the button tap');
 for (const lang of ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh']) {
@@ -168,7 +168,7 @@ ok(
   ),
   'solo ATK/DEF use statOrder'
 );
-ok(hasCode(mobile, ',deckStatsKey(r),cardMarkVersion(r)]);'), 'solo cache keys deckStatsKey');
+ok(hasCodeAnyName(mobile, ',deckStatsKey(NAME),cardMarkVersion(NAME)]);'), 'solo cache keys deckStatsKey');
 ok(
   hasCodeAnyName(read('./web/deck-editor-view.js'), "const contents=NAME+'|'+deckStatsKey(run);"),
   'shared cache keys deckStatsKey'

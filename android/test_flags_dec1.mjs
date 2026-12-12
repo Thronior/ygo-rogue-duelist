@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { MobileDuel, M, L } from './web/duel.js';
-import { hasCode, functionSource } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, functionSource } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   json = p => JSON.parse(fs.readFileSync(root + p, 'utf8').replace(/^\uFEFF/, ''));
 const meta = json('android/web/content.json'),
@@ -77,9 +77,9 @@ const until = (stop, limit = 300) => {
 // f4a2dcf018: the one-pick Type/Attribute prompt confirms on a second tap of the chosen icon, through the same code as the ✓.
 {
   ok(
-    hasCode(
+    hasCodeAnyName(
       ui,
-      'function confirmAnnounce(){const m=engine.pending;if(![M.ANNOUNCE_RACE,M.ANNOUNCE_ATTRIB].includes(m?.type))return;'
+      'function confirmAnnounce(){const NAME=engine.pending;if(![M.ANNOUNCE_RACE,M.ANNOUNCE_ATTRIB].includes(NAME?.type))return;'
     ),
     'confirmAnnounce answers only Type/Attribute prompts'
   );

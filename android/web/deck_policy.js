@@ -3,6 +3,12 @@
 // and then asks the returned functions (activation, targetScore, setAllowed, specialOk, setScore, fusion and Hex
 // helpers). tools/deck-sim/cpu-review/coverage.mjs reads this file to see which cards have a rule. Hot code (runs for
 // every CPU decision): comments only, no code changes.
+// EDOPro card type bits (TYPE_* in constant.lua).
+const TYPE_FUSION = 0x40;
+const TYPE_TOKEN = 0x4000;
+const TYPE_FLIP = 0x200000;
+// targetScore: never pick this card.
+const NEVER_TARGET = -100000;
 // Shared card-specific CPU policy; opposing hidden cards remain opaque.
 // x is the context from smartContext: e the duel, p the CPU's player number, L location constants, q(player, location)
 // a card query, helpers (name, data, atk, face, lvl, race ...) and the sides of the board: own / enemy (monster
@@ -47,11 +53,11 @@ export function deckPolicy(x) {
     battleProof = c => /cannot be destroyed by battle/i.test(e.cards.get(c.code)?.desc || '')
   } = x;
   // True for a face-up, working Spirit Reaper / Reaper on the Nightmare (it dies to being targeted).
-  const targetDies = c =>
-    face(c) &&
-    !c.is_disabled &&
-    effectsEnabled(c.controller ?? p) &&
-    ['Spirit Reaper', 'Reaper on the Nightmare'].includes(name(c));
+  const targetDies = card =>
+    face(card) &&
+    !card.is_disabled &&
+    effectsEnabled(card.controller ?? p) &&
+    ['Spirit Reaper', 'Reaper on the Nightmare'].includes(name(card));
   const has = (a, n) => a.some(c => name(c) === n),
     live = a => a.filter(face),
     monster = c => !!(data(c).type & 1),
@@ -63,15 +69,16 @@ export function deckPolicy(x) {
     best = a => Math.max(0, ...a.map(value)),
     free = 5 - own.length;
   // Cards that survive attacks or removal: a few named cards, or anything with "cannot be destroyed by battle".
-  const resilient = c =>
-    !c.is_disabled &&
-    effectsEnabled(c.controller ?? 1 - p) &&
-    (['Marshmallon', 'Spirit Reaper', 'Relinquished', 'Thousand-Eyes Restrict'].includes(name(c)) || battleProof(c));
+  const resilient = card =>
+    !card.is_disabled &&
+    effectsEnabled(card.controller ?? 1 - p) &&
+    (['Marshmallon', 'Spirit Reaper', 'Relinquished', 'Thousand-Eyes Restrict'].includes(name(card)) ||
+      battleProof(card));
   // True when the hand still holds n other cards that may be discarded (Exodia pieces are never offered).
   const handCost = (source, n, filter = () => true) =>
     hand.filter(c => !same(c, source) && !exodiaPieces.has(c.code) && filter(c)).length >= n;
   // Rough worth of a Spell in hand (named staples) for deciding what is safe to throw away.
-  const spellValue = c =>
+  const spellValue = card =>
     ({
       'Raigeki': 4000,
       'Monster Reborn': 3500,
@@ -79,7 +86,7 @@ export function deckPolicy(x) {
       'Graceful Charity': 3000,
       'Heavy Storm': theirBack.length * 1500,
       'Polymerization': 1200
-    })[name(c)] ?? 1000;
+    })[name(card)] ?? 1000;
   // Orca Mega-Fortress of Darkness: Tribute Torpedo Fish to destroy a monster, or Cannonball Spear Shellfish to destroy a Spell/Trap.
   // The better use, or null when neither destroys more than the Tribute is worth (2026-11-06).
   const orcaPick = () => {
@@ -96,72 +103,73 @@ export function deckPolicy(x) {
   // three turns running, Set again each time (deck trace, 2026-11-06). Worth it on a card that cost them more than a Normal
   // Summon (Fusion, Ritual, Token, Tribute Summon, equipped) or a face-up Continuous/Equip card, or to clear their only
   // monster before our attacks: a face-up one none of them beats (a set one is simply attacked).
-  const bounceValue = c => {
-    if (c.controller === p) return 0;
-    if (c.location === L.SZONE) return face(c) && data(c).type & 0x60000 ? value(c) : 0;
-    const t = data(c).type,
-      equipped = [...back, ...theirBack].some(x => same(x.equipCard || x.equip_card, c));
-    return t & 0x40c0 || t & 0x4000 || lvl(c) >= 5 || equipped ? value(c) : 0;
+  const bounceValue = card => {
+    if (card.controller === p) return 0;
+    if (card.location === L.SZONE) return face(card) && data(card).type & 0x60000 ? value(card) : 0;
+    const cardType = data(card).type,
+      equipped = [...back, ...theirBack].some(x => same(x.equipCard || x.equip_card, card));
+    return cardType & 0x40c0 || cardType & TYPE_TOKEN || lvl(card) >= 5 || equipped ? value(card) : 0;
   };
-  const bounceOpens = c =>
+  const bounceOpens = card =>
     e.player === p &&
     e.phase === 4 &&
     prompt?.to_bp === true &&
     enemy.length === 1 &&
-    same(enemy[0], c) &&
-    face(c) &&
-    attacks.every(a => atk(a) <= (c.position & 1 ? atk(c) : (c.defense ?? data(c).defense ?? 0))) &&
+    same(enemy[0], card) &&
+    face(card) &&
+    attacks.every(a => atk(a) <= (card.position & 1 ? atk(card) : (card.defense ?? data(card).defense ?? 0))) &&
     attacks.reduce((s, a) => s + Math.max(0, atk(a)), 0) >= 1500;
   // Ultimate Insect LV3/LV5 whose next level is still in the hand or Deck: worth more than its ATK as a Tribute.
-  const insectGrows = c => {
+  const insectGrows = card => {
     const next = { 'Ultimate Insect LV3': 'Ultimate Insect LV5', 'Ultimate Insect LV5': 'Ultimate Insect LV7' }[
-      name(c)
+      name(card)
     ];
     return !!next && [...hand, ...q(p, L.DECK)].some(x => name(x) === next);
   };
   const legionSearch = () =>
     [...q(p, L.DECK), ...grave].some(t => monster(t) && data(t).type & 0x10 && race(t) === 'Spellcaster');
   // A Spell back in hand from Dark Magician of Chaos, rated for this board. Dark Hole would banish the Chaos itself (2026-11-06).
-  const chaosSpell = c => {
-    const n = name(c),
+  const chaosSpell = card => {
+    const cardName = name(card),
       revive = Math.max(
         0,
-        ...[...grave, ...q(1 - p, L.GRAVE)].filter(t => monster(t) && !(data(t).type & 0x40)).map(t => atk(t))
+        ...[...grave, ...q(1 - p, L.GRAVE)].filter(t => monster(t) && !(data(t).type & TYPE_FUSION)).map(t => atk(t))
       ),
       strongest = best(live(enemy));
-    if (n === 'Monster Reborn') return 1000 + revive;
+    if (cardName === 'Monster Reborn') return 1000 + revive;
     // Gearfried the Iron Knight destroys the Burial equipped to it, and dies with it (flag 20a8bb28, 2026-11-21).
-    if (n === 'Premature Burial')
+    if (cardName === 'Premature Burial')
       return e.lp[p] > 800
         ? 500 +
             Math.max(
               0,
               ...grave
-                .filter(t => monster(t) && !(data(t).type & 0x40) && name(t) !== 'Gearfried the Iron Knight')
+                .filter(t => monster(t) && !(data(t).type & TYPE_FUSION) && name(t) !== 'Gearfried the Iron Knight')
                 .map(t => atk(t))
             )
         : 0;
-    if (['Snatch Steal', 'Brain Control', 'Change of Heart'].includes(n)) return strongest ? 1000 + strongest : 200;
-    if (['Smashing Ground', 'Lightning Vortex', 'Fissure', 'Hammer Shot', 'Raigeki'].includes(n))
-      return enemy.length ? (n === 'Raigeki' ? enemy.reduce((s, t) => s + value(t), 0) : best(enemy)) : 200;
-    if (n === "Harpie's Feather Duster") return theirBack.length * 1200;
-    if (n === 'Heavy Storm') return Math.max(0, theirBack.length - back.length) * 1200;
-    if (n === 'Dark Magic Attack') return has(live(own), 'Dark Magician') ? theirBack.length * 1200 : 300;
-    if (n === 'Mystical Space Typhoon') return theirBack.length ? 1000 : 300;
-    if (n === 'Swords of Revealing Light') return enemy.length ? 1800 : 600;
-    if (n === 'Magical Dimension') return hand.some(t => monster(t) && race(t) === 'Spellcaster') ? 1600 : 700;
-    if (n === 'Dark Hole')
+    if (['Snatch Steal', 'Brain Control', 'Change of Heart'].includes(cardName))
+      return strongest ? 1000 + strongest : 200;
+    if (['Smashing Ground', 'Lightning Vortex', 'Fissure', 'Hammer Shot', 'Raigeki'].includes(cardName))
+      return enemy.length ? (cardName === 'Raigeki' ? enemy.reduce((s, t) => s + value(t), 0) : best(enemy)) : 200;
+    if (cardName === "Harpie's Feather Duster") return theirBack.length * 1200;
+    if (cardName === 'Heavy Storm') return Math.max(0, theirBack.length - back.length) * 1200;
+    if (cardName === 'Dark Magic Attack') return has(live(own), 'Dark Magician') ? theirBack.length * 1200 : 300;
+    if (cardName === 'Mystical Space Typhoon') return theirBack.length ? 1000 : 300;
+    if (cardName === 'Swords of Revealing Light') return enemy.length ? 1800 : 600;
+    if (cardName === 'Magical Dimension') return hand.some(t => monster(t) && race(t) === 'Spellcaster') ? 1600 : 700;
+    if (cardName === 'Dark Hole')
       return Math.max(0, enemy.reduce((s, t) => s + value(t), 0) - own.reduce((s, t) => s + value(t), 0) - 2800);
     // Daedalus deck review, 2026-11-30 (Araw): A Legendary Ocean or Umi back in hand reloads a face-up Levia-Dragon - Daedalus
     // that has no Umi of ours to send (its board wipe): worth more than Pot of Greed once they have two cards out.
     if (
-      ['A Legendary Ocean', 'Umi'].includes(n) &&
+      ['A Legendary Ocean', 'Umi'].includes(cardName) &&
       own.some(t => face(t) && name(t) === 'Levia-Dragon - Daedalus') &&
       !back.some(t => face(t) && ['A Legendary Ocean', 'Umi'].includes(name(t)))
     )
       return 2000 + 800 * (enemy.length + theirBack.length);
-    if (['Dark Magic Curtain', 'Dedication through Light and Darkness'].includes(n)) return 100;
-    return spellValue(c);
+    if (['Dark Magic Curtain', 'Dedication through Light and Darkness'].includes(cardName)) return 100;
+    return spellValue(card);
   };
   // Face-up Attack Position, allowed to attack now.
   const battleReady = c => face(c) && c.position & 1 && !attackBlocked(c, p) && !c.attack_disabled;
@@ -178,11 +186,12 @@ export function deckPolicy(x) {
     'Wave-Motion Cannon'
   ]);
   const raBurnRisk = () =>
-    [...own, ...enemy, ...back, ...theirBack].some(c => {
-      if (!face(c) || c.is_disabled || (data(c).type & 1 && !effectsEnabled(c.controller ?? p))) return false;
-      const text = e.cards.get(c.code)?.desc || '';
+    [...own, ...enemy, ...back, ...theirBack].some(card => {
+      if (!face(card) || card.is_disabled || (data(card).type & 1 && !effectsEnabled(card.controller ?? p)))
+        return false;
+      const text = e.cards.get(card.code)?.desc || '';
       return (
-        raBurnCards.has(name(c)) ||
+        raBurnCards.has(name(card)) ||
         /\b(?:inflict|deal)\b[\s\S]{0,80}\bdamage\b|\b(?:you|your opponent|opponent)\s+(?:will\s+)?take\s+(?:\d[\d,]*\s+)?damage\b/i.test(
           text
         )
@@ -270,22 +279,22 @@ export function deckPolicy(x) {
       : -1;
   };
   // Which Spell/Trap to Set first: a higher score is Set sooner; -1 is Set after the other cards.
-  function setScore(c) {
-    const n = name(c);
-    if (n === 'Blind Destruction') return blindDestructionValue();
-    if (n === 'Needle Wall') return needleWallValue();
-    if (n === 'Des Counterblow') {
+  function setScore(card) {
+    const cardName = name(card);
+    if (cardName === 'Blind Destruction') return blindDestructionValue();
+    if (cardName === 'Needle Wall') return needleWallValue();
+    if (cardName === 'Des Counterblow') {
       const attackers = live(enemy).filter(t => t.position & 1 && atk(t) > 0);
       if (!attackers.length) return -1;
       return own.length === 0 ? 100 + Math.min(15, Math.max(...attackers.map(atk)) / 250) : -1;
     }
-    if (n === 'Dangerous Machine Type-6') return Math.max(0, Math.min(18, dangerousMachineValue(c) / 90));
-    if (n === 'Dice Re-Roll') return hasDiceRollThisTurn(c) ? 90 : 0;
+    if (cardName === 'Dangerous Machine Type-6') return Math.max(0, Math.min(18, dangerousMachineValue(card) / 90));
+    if (cardName === 'Dice Re-Roll') return hasDiceRollThisTurn(card) ? 90 : 0;
     // Pacman deck review, 2026-11-30: a copy of a Set Solemn Judgment, Compulsory Evacuation Device or Book of Moon is Set
     // after the other cards in hand (setAllowed).
     if (
-      ['Solemn Judgment', 'Compulsory Evacuation Device', 'Book of Moon'].includes(n) &&
-      back.some(x => !face(x) && name(x) === n)
+      ['Solemn Judgment', 'Compulsory Evacuation Device', 'Book of Moon'].includes(cardName) &&
+      back.some(x => !face(x) && name(x) === cardName)
     )
       return -1;
     return 0;
@@ -341,12 +350,12 @@ export function deckPolicy(x) {
     if (ready.length < 2) return -1;
     let gain = 0,
       dmg = 0;
-    for (const t of [...enemy].sort((a, b) => guard(b) - guard(a))) {
-      const i = ready.findIndex(a => a > guard(t));
-      if (i < 0) return -1;
-      gain += value(t);
-      if (t.position & 1) dmg += ready[i] - guard(t);
-      ready.splice(i, 1);
+    for (const foe of [...enemy].sort((a, b) => guard(b) - guard(a))) {
+      const beater = ready.findIndex(a => a > guard(foe));
+      if (beater < 0) return -1;
+      gain += value(foe);
+      if (foe.position & 1) dmg += ready[beater] - guard(foe);
+      ready.splice(beater, 1);
     }
     dmg = battleDamage(dmg + ready.reduce((s, a) => s + a, 0));
     if (dmg >= e.lp[1 - p]) return 130;
@@ -364,20 +373,20 @@ export function deckPolicy(x) {
     e.lp[p] >= 3100 &&
     !raBurnRisk() &&
     !enemy.some(t => face(t) && monster(t) && atk(t) >= e.lp[p] - 100);
-  function raBoostScore(c) {
+  function raBoostScore(card) {
     // ATK does nothing for a Defense Position monster: it cannot attack, and it battles on DEF.
-    if (!face(c) || c.controller !== p || c.is_disabled || !(c.position & 1)) return -1;
+    if (!face(card) || card.controller !== p || card.is_disabled || !(card.position & 1)) return -1;
     // A Juragedo already on the chain for this monster counts: a second copy only helps if 2000 ATK is needed.
     const pending = (e.activeChain || []).filter(
-      a => a.player === p && !a.inactive && e.name(a.code) === 'Juragedo' && (a.targets || []).some(t => same(t, c))
+      a => a.player === p && !a.inactive && e.name(a.code) === 'Juragedo' && (a.targets || []).some(t => same(t, card))
     ).length;
-    const current = atk(c) + 1000 * pending,
+    const current = atk(card) + 1000 * pending,
       boosted = current + 1000;
     // Not when our own response already stops or destroys that attacker (user, 2026-11-06).
     const stopped = (e.activeChain || []).some(
-      l =>
-        l.player === p &&
-        !l.inactive &&
+      link =>
+        link.player === p &&
+        !link.inactive &&
         [
           'Sakuretsu Armor',
           'Mirror Force',
@@ -390,19 +399,19 @@ export function deckPolicy(x) {
           'Kunai with Chain',
           'Book of Moon',
           'Enemy Controller'
-        ].includes(e.name(l.code))
+        ].includes(e.name(link.code))
     );
     if (
       !stopped &&
       e.attackCard?.controller === 1 - p &&
       e.attackTarget &&
-      same(c, e.attackTarget) &&
-      c.position & 1 &&
+      same(card, e.attackTarget) &&
+      card.position & 1 &&
       boosted > atk(e.attackCard) &&
       current <= atk(e.attackCard)
     )
       return 2200 + targetValue(e.attackCard);
-    if (e.player === p && e.phase === 8 && !c.attack_disabled && !c.attack_count && !attackBlocked(c, p)) {
+    if (e.player === p && e.phase === 8 && !card.attack_disabled && !card.attack_count && !attackBlocked(card, p)) {
       if (enemy.some(t => face(t) && t.position & 1 && current <= atk(t) && boosted > atk(t)))
         return (
           1800 +
@@ -412,7 +421,7 @@ export function deckPolicy(x) {
         );
       if (!enemy.length) {
         const others = attacks
-            .filter(a => !same(a, c) && !a.attack_count)
+            .filter(a => !same(a, card) && !a.attack_count)
             .reduce((sum, a) => sum + Math.max(0, atk(a)), 0),
           before = battleDamage(current + others),
           after = battleDamage(boosted + others);
@@ -441,8 +450,8 @@ export function deckPolicy(x) {
   const archfiendBody = [...hand, ...own].some(c => monster(c) && name(c).includes('Archfiend'));
   // Works out whether Fusion Monster f can be made from the hand, field (and Graveyard when includeGrave, or `borrowed`
   // cards): returns { used, score } or null. The materials are read from the first line of the card text.
-  function fusionPlan(f, includeGrave = false, borrowed = []) {
-    const line = (e.cards.get(f.code)?.desc || '').split('\n')[0],
+  function fusionPlan(fusion, includeGrave = false, borrowed = []) {
+    const line = (e.cards.get(fusion.code)?.desc || '').split('\n')[0],
       materials = [];
     for (const m of line.matchAll(/(?:(\d+)\s+)?"([^"]+)"/g))
       for (let i = 0; i < Number(m[1] || 1); i++) materials.push(m[2]);
@@ -452,23 +461,26 @@ export function deckPolicy(x) {
     );
     const used = [];
     let substitute = false;
-    for (const n of materials) {
-      let i = available.findIndex(c => name(c) === n);
-      if (i < 0 && !substitute) {
-        i = available.findIndex(c => substitutes.has(name(c)));
-        if (i >= 0) substitute = true;
+    for (const materialName of materials) {
+      let found = available.findIndex(c => name(c) === materialName);
+      if (found < 0 && !substitute) {
+        found = available.findIndex(c => substitutes.has(name(c)));
+        if (found >= 0) substitute = true;
       }
-      if (i < 0) return null;
-      used.push(available.splice(i, 1)[0]);
+      if (found < 0) return null;
+      used.push(available.splice(found, 1)[0]);
     }
     const fieldCost = used.filter(c => c.location === L.MZONE).reduce((s, c) => s + Math.max(0, atk(c)), 0);
     if (own.length >= 5 && !used.some(c => c.location === L.MZONE)) return null;
-    return { used, score: atk(f) - fieldCost + (name(f) === 'Gatling Dragon' && enemy.length >= 2 ? 1800 : 0) };
+    return {
+      used,
+      score: atk(fusion) - fieldCost + (name(fusion) === 'Gatling Dragon' && enemy.length >= 2 ? 1800 : 0)
+    };
   }
   // Reaper on the Nightmare earns its place with direct attacks past their monsters and a random discard, not its ATK (2026-11-06).
   // A Fusion Weapon in hand adds 1500 to a Level 6 or lower Fusion (Johnny Steps deck review, 2026-11-23; smart_policy weaponBoost).
   const weaponBoost = f =>
-    data(f).type & 0x40 && lvl(f) <= 6 && hand.some(h => name(h) === 'Fusion Weapon') ? 1500 : 0;
+    data(f).type & TYPE_FUSION && lvl(f) <= 6 && hand.some(h => name(h) === 'Fusion Weapon') ? 1500 : 0;
   // The Extra Deck Fusions worth making now (stronger than the best threat, or one of the named special cases).
   const fusionChoices = (graveOK = false) =>
     q(p, L.EXTRA)
@@ -486,36 +498,36 @@ export function deckPolicy(x) {
   // the DARK Fusion it stands in for. The generic guess refused its "Tribute" text: 0 uses in 19 offers. It is not a Fusion
   // Summon, so a Fusion that "Must be Fusion Summoned" (Dark Paladin) never comes this way (the engine agrees).
   const HEX = 'The Dark - Hex-Sealed Fusion';
-  const hexMaterials = f => {
+  const hexMaterials = fusion => {
     const names = [];
-    for (const m of (e.cards.get(f.code)?.desc || '').split('\n')[0].matchAll(/(?:(\d+)\s+)?"([^"]+)"/g))
+    for (const m of (e.cards.get(fusion.code)?.desc || '').split('\n')[0].matchAll(/(?:(\d+)\s+)?"([^"]+)"/g))
       for (let i = 0; i < Number(m[1] || 1); i++) names.push(m[2]);
     return names;
   };
   // Each DARK Fusion in our Extra Deck that Hex makes from `pool` (our monsters, Hex excluded), with the monsters it uses.
   const hexPlans = (pool = own.filter(x => monster(x) && name(x) !== HEX)) =>
-    q(p, L.EXTRA).flatMap(f => {
+    q(p, L.EXTRA).flatMap(fusion => {
       if (
-        !(data(f).type & 0x40) ||
-        !hasAttribute(f, 'DARK') ||
-        /Must be Fusion Summoned/i.test(e.cards.get(f.code)?.desc || '')
+        !(data(fusion).type & TYPE_FUSION) ||
+        !hasAttribute(fusion, 'DARK') ||
+        /Must be Fusion Summoned/i.test(e.cards.get(fusion.code)?.desc || '')
       )
         return [];
-      const names = hexMaterials(f);
+      const names = hexMaterials(fusion);
       if (names.length < 2) return [];
       for (let skip = 0; skip < names.length; skip++) {
         const left = [...pool],
           used = [];
         if (
-          names.every((m, i) => {
+          names.every((materialName, i) => {
             if (i === skip) return true;
-            const k = left.findIndex(x => name(x) === m);
-            if (k < 0) return false;
-            used.push(left.splice(k, 1)[0]);
+            const found = left.findIndex(x => name(x) === materialName);
+            if (found < 0) return false;
+            used.push(left.splice(found, 1)[0]);
             return true;
           })
         )
-          return [{ fusion: f, used }];
+          return [{ fusion: fusion, used }];
       }
       return [];
     });
@@ -537,11 +549,11 @@ export function deckPolicy(x) {
   // a Blowback Dragon material with its effect still to use fires first. Reaper on the Nightmare: Spirit Reaper and Hex are
   // both walled (no monster of theirs Hex beats), they hold cards, and our LP can take its 800 ATK being attacked.
   function hexScore(plan, hex) {
-    const f = plan.fusion,
-      n = name(f),
+    const fusion = plan.fusion,
+      fusionName = name(fusion),
       gone = [hex, ...plan.used],
       left = own.filter(x => !gone.some(g => same(g, x)));
-    if (n === 'Gatling Dragon') {
+    if (fusionName === 'Gatling Dragon') {
       if (!enemy.length) return -1;
       if (
         plan.used.some(x => name(x) === 'Blowback Dragon' && (prompt?.activates || []).some(a => same(a, x))) &&
@@ -549,12 +561,12 @@ export function deckPolicy(x) {
         best(enemyCards) >= 900
       )
         return -1;
-      const swing = gatlingSwing([...left.map(value), Math.max(0, data(f).attack ?? 2600)]);
+      const swing = gatlingSwing([...left.map(value), Math.max(0, data(fusion).attack ?? 2600)]);
       // When our attackers after the Fusion beat every monster of theirs anyway, Gatling's own rule wants 2200: below that the
       // Fusion only swapped Blowback and Hex for one attacker, its coins unused (sim game 43).
       const strikers = [
         ...attacks.filter(a => !a.attack_count && !gone.some(g => same(g, a))).map(atk),
-        ...(e.phase === 4 ? [Math.max(0, data(f).attack ?? 0)] : [])
+        ...(e.phase === 4 ? [Math.max(0, data(fusion).attack ?? 0)] : [])
       ];
       const easy =
         e.player === p &&
@@ -570,7 +582,7 @@ export function deckPolicy(x) {
         );
       return swing > (easy ? 2200 : 700) ? swing : -1;
     }
-    if (n === 'Reaper on the Nightmare') {
+    if (fusionName === 'Reaper on the Nightmare') {
       const reaper = plan.used.find(x => name(x) === 'Spirit Reaper');
       if (
         e.phase !== 4 ||
@@ -592,7 +604,7 @@ export function deckPolicy(x) {
     // Soul Hunter deck review, 2026-12-08 (Xaddgx: "it doesn't seem to know it has a fusion effect"): any other DARK Fusion
     // (Soul Hunter from Lord of the Lamp or Invader from Another Dimension, Dark Balter the Terrible) when it, Fusion Weapon in
     // hand included, beats their strongest monster that no material beats, as Polymerization's own rule asks (fusionChoices).
-    const made = atk(f) + weaponBoost(f),
+    const made = atk(fusion) + weaponBoost(fusion),
       top = Math.max(atk(hex), ...plan.used.map(atk));
     return made > threat && top <= threat && made > top ? made - top : -1;
   }
@@ -616,33 +628,33 @@ export function deckPolicy(x) {
   // the opponent's monsters at our count, so with one monster of ours and Mushroom Man on their side they cannot summon.
   // Only these cards (and Ojama Trio / Mask of Restrict beside our own Kaiser Colosseum or Crush Card Virus) are judged
   // here; everything else returns null and falls through to the usual rules.
-  function mushroomPlanValue(c, chain, n) {
+  function mushroomPlanValue(card, chain, cardName) {
     const kaiser = back.some(x => face(x) && name(x) === 'Kaiser Colosseum' && !x.is_disabled),
       theirHand = q(1 - p, L.HAND).length;
-    if (n === 'Mushroom Man #2') {
+    if (cardName === 'Mushroom Man #2') {
       // Only the End Phase hand-over is optional (the Standby burn is forced). Handed over beside no monster of ours, it
       // attacked our empty field for 1250 (baseline game 02: 1800+1800+1250 in one turn), so keep it then, unless our Swords
       // of Revealing Light stops their attacks or their Kaiser Colosseum keeps our zones full with it.
       if (!chain || e.player !== p || e.phase !== 512) return null;
       if (e.lp[p] <= 500) return -1;
-      const others = own.filter(x => !same(x, c)).length,
+      const others = own.filter(x => !same(x, card)).length,
         swords = back.some(x => face(x) && name(x) === 'Swords of Revealing Light');
       return others || swords || theirBack.some(x => face(x) && name(x) === 'Kaiser Colosseum') ? 80 : -1;
     }
     // Kaiser Colosseum only ever limits the opponent: up in our Main Phase once we have, or can summon, a monster.
-    if (n === 'Kaiser Colosseum') {
+    if (cardName === 'Kaiser Colosseum') {
       if (
         chain ||
         e.player !== p ||
         !(e.phase === 4 || e.phase === 256) ||
-        back.some(x => !same(x, c) && face(x) && name(x) === n)
+        back.some(x => !same(x, card) && face(x) && name(x) === cardName)
       )
         return -1;
       return own.length || hand.some(x => monster(x) && lvl(x) <= 4) ? 72 : -1;
     }
     // Crush Card Virus (never activated before: no rule) Tributes a DARK monster with 1000 or less ATK (Sangan first, by
     // expendable) and destroys their face-up 1500+ ATK monsters, their hand's and their draws' for 3 turns.
-    if (n === 'Crush Card Virus') {
+    if (cardName === 'Crush Card Virus') {
       // Soul Hunter deck review, 2026-12-08 (Xaddgx): never a Set Flip monster still to flip (Cyber Jar was Tributed face-down
       // twice in 60 duels, its board wipe lost).
       const fodder = own.filter(
@@ -650,7 +662,7 @@ export function deckPolicy(x) {
           hasAttribute(x, 'DARK') &&
           (data(x).attack ?? 0) <= 1000 &&
           (data(x).attack ?? 0) >= 0 &&
-          !(!face(x) && data(x).type & 0x200000)
+          !(!face(x) && data(x).type & TYPE_FLIP)
       );
       if (!fodder.length || [...back, ...theirBack].some(x => face(x) && name(x) === 'Mask of Restrict')) return -1;
       if (live(enemy).some(x => atk(x) >= 1500)) return 90;
@@ -662,14 +674,14 @@ export function deckPolicy(x) {
     // Mask of Restrict stops our own Crush Card Virus Tribute: held while one is unused, unless they hold our Mushroom Man
     // (then it keeps them from Tributing it away).
     if (
-      n === 'Mask of Restrict' &&
-      [...hand, ...back].some(x => !same(x, c) && name(x) === 'Crush Card Virus' && !face(x)) &&
+      cardName === 'Mask of Restrict' &&
+      [...hand, ...back].some(x => !same(x, card) && name(x) === 'Crush Card Virus' && !face(x)) &&
       !enemy.some(x => face(x) && name(x) === 'Mushroom Man #2')
     )
       return -1;
     // Ojama Trio beside our Kaiser Colosseum and a monster of ours: 3 Tokens over our count lock their Monster Zones, so it
     // goes off before their Main Phase (their Draw/Standby Phase, or our Main Phase 2 / End Phase).
-    if (n === 'Ojama Trio' && kaiser && own.length && enemy.length <= 2 && theirHand) {
+    if (cardName === 'Ojama Trio' && kaiser && own.length && enemy.length <= 2 && theirHand) {
       if (
         chain
           ? (e.player === 1 - p && e.phase <= 2) || (e.player === p && e.phase >= 256)
@@ -679,30 +691,32 @@ export function deckPolicy(x) {
     }
     return null;
   }
-  // The worth of activating card c now (higher is better, -1 is never), or null when this file has no rule for it so the
+  // The worth of activating `card` now (higher is better, -1 is never), or null when this file has no rule for it so the
   // general policy in smart_policy.js decides. `chain` is true when answering a chain window.
-  function activation(c, chain) {
-    const n = name(c),
-      d = data(c),
-      spent = c.location === L.GRAVE || c.location === L.REMOVED;
+  function activation(card, chain) {
+    const cardName = name(card),
+      cardData = data(card),
+      spent = card.location === L.GRAVE || card.location === L.REMOVED;
     {
-      const mush = mushroomPlanValue(c, chain, n);
+      const mush = mushroomPlanValue(card, chain, cardName);
       if (mush !== null) return mush;
     }
-    if (n === 'Blind Destruction') return blindDestructionValue();
-    if (n === 'Needle Wall') return needleWallValue();
-    if (n === 'Des Counterblow') {
+    if (cardName === 'Blind Destruction') return blindDestructionValue();
+    if (cardName === 'Needle Wall') return needleWallValue();
+    if (cardName === 'Des Counterblow') {
       const attacker = e.attackCard;
       if (!chain || !attacker || attacker.controller !== 1 - p || e.attackTarget) return -1;
       const attackValue = Math.max(0, atk(attacker));
       return attackValue > 0 ? 130 + Math.min(20, attackValue / 150) : -1;
     }
-    if (n === 'King of the Swamp') {
+    if (cardName === 'King of the Swamp') {
       const canSearch =
-        c.location === L.HAND && !has(hand, 'Polymerization') && q(p, L.DECK).some(x => name(x) === 'Polymerization');
+        card.location === L.HAND &&
+        !has(hand, 'Polymerization') &&
+        q(p, L.DECK).some(x => name(x) === 'Polymerization');
       return canSearch && fusionChoices(false).length ? 104 : -1;
     }
-    if (n === "The Dragon's Bead") {
+    if (cardName === "The Dragon's Bead") {
       // Continuous Trap: flip it face-up first (any time we have a face-up Dragon); the negation below is
       // a separate effect, offered only once it is face-up and a Trap targets our Dragon.
       const protectedDragon = t => t.controller === p && t.location === L.MZONE && face(t) && race(t) === 'Dragon';
@@ -715,42 +729,42 @@ export function deckPolicy(x) {
             !!(data({ code: link.code }).type & 4) &&
             (link.targets || []).some(protectedDragon)
         );
-      if (!(c.location === L.SZONE && face(c)))
-        return incomingTrap && handCost(c, 1) ? 125 : live(own).some(t => race(t) === 'Dragon') ? 60 : -1;
-      if (!chain || !handCost(c, 1)) return -1;
+      if (!(card.location === L.SZONE && face(card)))
+        return incomingTrap && handCost(card, 1) ? 125 : live(own).some(t => race(t) === 'Dragon') ? 60 : -1;
+      if (!chain || !handCost(card, 1)) return -1;
       return incomingTrap ? 125 : -1;
     }
-    if (n === 'Dangerous Machine Type-6') {
-      const expected = dangerousMachineValue(c);
+    if (cardName === 'Dangerous Machine Type-6') {
+      const expected = dangerousMachineValue(card);
       return expected >= 100 ? 82 + Math.min(18, expected / 120) : -1;
     }
-    if (n === 'Dice Re-Roll') return hasDiceRollThisTurn(c) ? 86 : -1;
-    if (n === 'Sand Moth') return chain && c.location === L.GRAVE ? 120 : null;
-    if (n === 'Canyon') return canyonValue();
+    if (cardName === 'Dice Re-Roll') return hasDiceRollThisTurn(card) ? 86 : -1;
+    if (cardName === 'Sand Moth') return chain && card.location === L.GRAVE ? 120 : null;
+    if (cardName === 'Canyon') return canyonValue();
     // Leave room for all four messages. Temporary spells can still resolve normally.
     if (
       board &&
-      d.type & (0x20000 | 0x40000) &&
-      !n.startsWith('Spirit Message') &&
-      n !== 'Destiny Board' &&
-      c.location !== L.SZONE
+      cardData.type & (0x20000 | 0x40000) &&
+      !cardName.startsWith('Spirit Message') &&
+      cardName !== 'Destiny Board' &&
+      card.location !== L.SZONE
     )
       return -1;
-    if (n === 'The Agent of Creation - Venus')
+    if (cardName === 'The Agent of Creation - Venus')
       return free > 0 && e.lp[p] > 500 && [...hand, ...q(p, L.DECK)].some(x => name(x) === 'Mystical Shine Ball')
         ? 100
         : -1;
-    if (n === 'Mokey Mokey Smackdown')
+    if (cardName === 'Mokey Mokey Smackdown')
       return own.some(x => face(x) && name(x) === 'Mokey Mokey') ||
         (hand.some(x => name(x) === 'Mokey Mokey') && free > 0)
         ? 95
         : -1;
-    if (n === 'Ojama Delta Hurricane!!')
+    if (cardName === 'Ojama Delta Hurricane!!')
       return ['Ojama Green', 'Ojama Yellow', 'Ojama Black'].every(part => own.some(x => face(x) && name(x) === part)) &&
         enemyCards.some(Boolean)
         ? 150
         : -1;
-    if (n === 'Rescue Cat') {
+    if (cardName === 'Rescue Cat') {
       // Its own zone counts: it goes to the Graveyard as the cost (Lua: ft+1). With 3 Sheep Tokens and the Cat (one free
       // zone) the CPU Summoned it and then never used it (Animal March review, 2026-11-29).
       const targets = rescueCatTargets();
@@ -787,34 +801,36 @@ export function deckPolicy(x) {
         enemy.some(t => face(t) && strong.some(x => projectedAttack(x) > (t.position & 1 ? atk(t) : (t.defense ?? 0))));
       return tribute || hurricane || attack || panda || beat ? 110 : -1;
     }
-    if (n === 'Juragedo') {
+    if (cardName === 'Juragedo') {
       if (e.inDamageStep || e.phase !== 8) return -1;
-      if (c.location === L.HAND) return chain && free > 0 ? 105 : -1;
-      if (c.location === L.MZONE) {
+      if (card.location === L.HAND) return chain && free > 0 ? 105 : -1;
+      if (card.location === L.MZONE) {
         if (
           own
-            .filter(t => !same(t, c))
+            .filter(t => !same(t, card))
             .map(raBoostScore)
             .reduce((best, value) => Math.max(best, value), -1) >= 0
         )
           return 100;
         // Attacked and about to be destroyed: Tribute it for the 1000 ATK (it lasts through our next turn) rather than lose it (user, 2026-11-06).
         const attacker =
-          e.attackCard?.controller === 1 - p && same(c, e.attackTarget) ? enemy.find(x => same(x, e.attackCard)) : null;
-        const doomed = attacker && face(c) && atk(attacker) > (c.position & 1 ? atk(c) : (c.defense ?? 0));
+          e.attackCard?.controller === 1 - p && same(card, e.attackTarget)
+            ? enemy.find(x => same(x, e.attackCard))
+            : null;
+        const doomed = attacker && face(card) && atk(attacker) > (card.position & 1 ? atk(card) : (card.defense ?? 0));
         const ownStop = (e.activeChain || []).some(l => l.player === p && !l.inactive);
         // The boosted monster must then beat the attacker, or the replayed attack just destroys it instead (flag 170d9f3c, 2026-11-26).
         return doomed &&
           !ownStop &&
-          own.some(t => !same(t, c) && face(t) && t.position & 1 && atk(t) + 1000 > atk(attacker))
+          own.some(t => !same(t, card) && face(t) && t.position & 1 && atk(t) + 1000 > atk(attacker))
           ? 90
           : -1;
       }
     }
-    if (n === 'Human-Wave Tactics')
+    if (cardName === 'Human-Wave Tactics')
       return chain && e.phase === 512 && free > 0 && q(p, L.DECK).some(lowNormal) ? 95 : -1;
     // hidden info Dec 12: the Deck order is unknown, so not the real top 4 but the odds that 4 random cards hold a Normal Level 3 or lower (at least 1 in 2).
-    if (n === 'Enchanting Fitting Room') {
+    if (cardName === 'Enchanting Fitting Room') {
       const deck = q(p, L.DECK),
         size = deck.length,
         hits = deck.filter(lowNormal).length;
@@ -825,28 +841,28 @@ export function deckPolicy(x) {
     // Pharaoh Aknamkanon deck (Badaaron's Discord suggestion, 2026-11-28). The First Sarcophagus has no effect on
     // activation, so the generic guess never flipped it (4222 offers, 0 uses): flip it as soon as it can be, while the
     // Second, Third and Spirit of the Pharaoh can still come from the hand or Deck. One face-up copy is enough.
-    if (n === 'The First Sarcophagus') {
-      if (c.location !== L.SZONE || face(c) || back.some(x => face(x) && name(x) === n)) return -1;
+    if (cardName === 'The First Sarcophagus') {
+      if (card.location !== L.SZONE || face(card) || back.some(x => face(x) && name(x) === cardName)) return -1;
       return sarcPiecesLeft() ? 120 : -1;
     }
     // Great Dezard after its second battle kill: Tribute it for Fushioh Richie (2600, negates targeting Spells/Traps). The
     // engine only offers it once the condition is met and Richie is in the hand or Deck (Badaaron, 2026-11-28).
-    if (n === 'Great Dezard') return c.location === L.MZONE && !chain ? 130 : -1;
-    if (n === 'Fushioh Richie' && c.location === L.MZONE) {
+    if (cardName === 'Great Dezard') return card.location === L.MZONE && !chain ? 130 : -1;
+    if (cardName === 'Fushioh Richie' && card.location === L.MZONE) {
       // Its effects by description index: 1 = flipped face-up, Special Summon a Zombie from our GY; 0 = turn itself
       // face-down. The core offers both through the chain prompt: "yes to any chain" set it face-down again right after
       // every Flip Summon, in Main Phase 1, so it never attacked (deck trace, 2026-11-28). A generic prompt is the trigger.
-      const option = Number(BigInt(c.description || 0) & 0xfffffn);
+      const option = Number(BigInt(card.description || 0) & 0xfffffn);
       if (option === 1) return 90;
       if (option !== 0) return null;
       // Turning itself face-down only pays in Main Phase 2 with a Zombie to revive on its next Flip Summon, and when no
       // face-up monster of theirs beats its 2900 DEF (face-down it also loses its Spell/Trap negation).
       const zombie = grave.some(
-        x => monster(x) && race(x) === 'Zombie' && name(x) !== 'Spirit of the Pharaoh' && !(data(x).type & 0x40)
+        x => monster(x) && race(x) === 'Zombie' && name(x) !== 'Spirit of the Pharaoh' && !(data(x).type & TYPE_FUSION)
       );
       return e.player === p &&
         e.phase === 256 &&
-        face(c) &&
+        face(card) &&
         zombie &&
         free > 0 &&
         !live(enemy).some(t => monster(t) && atk(t) >= 2900)
@@ -854,12 +870,12 @@ export function deckPolicy(x) {
         : -1;
     }
     // Spirit of the Pharaoh's Summon trigger brings back up to 4 Level 2 Zombie Normal Monsters.
-    if (n === 'Spirit of the Pharaoh') return c.location === L.MZONE ? 100 : -1;
-    if (n === 'Thousand Energy') return thousandEnergyValue();
-    if (n === 'Terraforming')
+    if (cardName === 'Spirit of the Pharaoh') return card.location === L.MZONE ? 100 : -1;
+    if (cardName === 'Thousand Energy') return thousandEnergyValue();
+    if (cardName === 'Terraforming')
       return (archfiendBody || archfiendDeck()) && q(p, L.DECK).some(x => name(x) === 'Pandemonium') ? 95 : -1;
-    if (n === 'Pandemonium') return archfiendBody || archfiendDeck() ? 90 : -1;
-    if (n === 'Frontline Base') {
+    if (cardName === 'Pandemonium') return archfiendBody || archfiendDeck() ? 90 : -1;
+    if (cardName === 'Frontline Base') {
       // A Union with a partner on the field, or a free body for a Panther Warrior with nothing else to Tribute: Second Goblin
       // was dumped with no Giant Orc and none was left when one came (2026-11-28). Placing the Base itself costs nothing.
       const fodder =
@@ -877,27 +893,31 @@ export function deckPolicy(x) {
         );
       };
       const unionInHand = hand.some(
-        x => x.code !== c.code && data(x).type & 1024 && lvl(x) <= 4 && (c.location === L.HAND || fodder || !waits(x))
+        x =>
+          x.code !== card.code &&
+          data(x).type & 1024 &&
+          lvl(x) <= 4 &&
+          (card.location === L.HAND || fodder || !waits(x))
       );
       // The idle list's activate entry carries no position: read the live card, or a face-up Base refused every offer
       // (109 of 109 in the all-decks sweep, 2026-11-19).
-      const live = back.find(x => same(x, c)) || c;
+      const live = back.find(x => same(x, card)) || card;
       return free > 0 && unionInHand
-        ? c.location === L.HAND
+        ? card.location === L.HAND
           ? 100
-          : c.location === L.SZONE && face(live)
+          : card.location === L.SZONE && face(live)
             ? 110
             : -1
         : -1;
     }
-    if (n === 'Ninjitsu Art of Transformation') return transformations() && free >= 0 ? 100 : -1;
-    if (n === 'Level Up!')
+    if (cardName === 'Ninjitsu Art of Transformation') return transformations() && free >= 0 ? 100 : -1;
+    if (cardName === 'Level Up!')
       return lvSources.some(source => [...hand, ...q(p, L.DECK)].some(x => monster(x) && levelUpFrom(source, x)))
         ? 100
         : -1;
     // Cocoon of Evolution - S (Moth LV line, 2026-11-23): Tribute a "Moth" monster for an Insect from the hand, ignoring its
     // Summoning conditions. Only when the hand's best Insect is a real step up from the weakest Moth it would replace.
-    if (n === 'Cocoon of Evolution - S') {
+    if (cardName === 'Cocoon of Evolution - S') {
       const moths = own.filter(x => x.location === L.MZONE && monster(x) && /\bMoth\b/i.test(name(x))),
         insects = hand.filter(x => monster(x) && race(x) === 'Insect');
       return moths.length &&
@@ -906,20 +926,22 @@ export function deckPolicy(x) {
         ? 95
         : -1;
     }
-    if (n === 'Kaibaman')
-      return name(c) === 'Kaibaman' && hand.some(x => name(x) === 'Blue-Eyes White Dragon') ? 100 : -1;
+    if (cardName === 'Kaibaman')
+      return name(card) === 'Kaibaman' && hand.some(x => name(x) === 'Blue-Eyes White Dragon') ? 100 : -1;
     // The Creator Incarnate Tributes itself for The Creator from the hand, like Kaibaman: with no rule it was summoned 55
     // times in 60 duels and never used (Creator of Chaos deck review, 2026-12-08).
-    if (n === 'The Creator Incarnate')
-      return !chain && name(c) === n && c.location === L.MZONE && hand.some(x => name(x) === 'The Creator') ? 100 : -1;
+    if (cardName === 'The Creator Incarnate')
+      return !chain && name(card) === cardName && card.location === L.MZONE && hand.some(x => name(x) === 'The Creator')
+        ? 100
+        : -1;
     // Ancient Lamp (Lamp deck review, 2026-11-22). Its battle trigger (their attack on it while Set) is always worth it:
     // their attacker fights one of their own monsters. Its Main Phase effect Special Summons La Jinn from the hand for
     // free and is not once per turn; with no rule the generic guess refused it every time (7 of 7 offers).
-    if (n === 'Ancient Lamp' && e.cpuReviewRules?.lamp !== false) {
+    if (cardName === 'Ancient Lamp' && e.cpuReviewRules?.lamp !== false) {
       if (chain) return e.player !== p && enemy.length > 1 ? 100 : -1;
       return free > 0 && hand.some(x => name(x) === 'La Jinn the Mystical Genie of the Lamp') ? 100 : -1;
     }
-    if (n === 'A Hero Emerges') {
+    if (cardName === 'A Hero Emerges') {
       // The opponent picks a random hand card: only worth it when the likely summon blocks or holds.
       const attacker = e.attackCard && (enemy.find(x => same(x, e.attackCard)) || e.attackCard);
       if (!chain || !attacker || attacker.controller !== 1 - p || own.length >= 5) return -1;
@@ -942,7 +964,7 @@ export function deckPolicy(x) {
       if (direct && power >= 2000 && !multi && bodies.length * 2 >= hand.length) return 90;
       return -1;
     }
-    if (n === 'Riryoku') {
+    if (cardName === 'Riryoku') {
       const friends = own.filter(x => face(x) && atk(x) > 0),
         foes = enemy.filter(x => face(x) && atk(x) > 0);
       const battleSoon = e.player === p && e.phase === 4 && prompt?.to_bp !== false && !e.battleProtected?.[1 - p];
@@ -952,25 +974,25 @@ export function deckPolicy(x) {
       if (attackers.length && attackTargets.length) return 95;
       return -1;
     }
-    if (n === 'Michizure') {
+    if (cardName === 'Michizure') {
       if (!chain) return -1;
-      const bestTarget = Math.max(0, ...enemy.filter(t => removalAffects(c, t, n)).map(targetValue));
+      const bestTarget = Math.max(0, ...enemy.filter(t => removalAffects(card, t, cardName)).map(targetValue));
       return bestTarget >= 1200 ? 95 + Math.min(18, bestTarget / 300) : -1;
     }
-    if (n === 'Polymerization')
+    if (cardName === 'Polymerization')
       return fusionChoices(!!e.fusionSupport?.[p] && e.fusionSupport[p] === e.turn).length ? 95 : -1;
-    if (n === 'Cybernetic Fusion Support')
+    if (cardName === 'Cybernetic Fusion Support')
       return e.lp[p] > 3000 &&
         has(hand, 'Polymerization') &&
         fusionChoices(true).some(a => race(a.c) === 'Machine' && !fusionPlan(a.c))
         ? 110
         : -1;
-    if (n === 'Fusion Weapon') return live(own).some(c => data(c).type & 64 && lvl(c) <= 6) ? 70 : -1;
+    if (cardName === 'Fusion Weapon') return live(own).some(c => data(c).type & 64 && lvl(c) <= 6) ? 70 : -1;
     // Ritual Weapon: +1500 ATK/DEF on a Level 6 or lower Ritual Monster; Dokurorider with it is Ethan Shark's win condition
     // (Kyky, Discord 2026-11-28). The generic Equip guess (45) lost to Violet Crystal (65), and a second copy went on an
     // already equipped Dokurorider facing only Set monsters under Gravity Bind. A second copy waits for the next Dokurorider
     // unless its 1500 wins a battle or the duel this turn (Ethan Shark deck review, 2026-11-28).
-    if (n === 'Ritual Weapon') {
+    if (cardName === 'Ritual Weapon') {
       const armed = t => back.some(b => name(b) === 'Ritual Weapon' && same(b.equipCard || b.equip_card, t));
       const rituals = live(own).filter(
         t => data(t).type & 0x80 && lvl(t) <= 6 && !targetDies(t) && (t.owner === undefined || t.owner === p)
@@ -987,7 +1009,7 @@ export function deckPolicy(x) {
           : atk(t) < e.lp[1 - p] && atk(t) + 1500 >= e.lp[1 - p]);
       return rituals.some(swings) ? 85 : -1;
     }
-    if (n === 'Gatling Dragon') {
+    if (cardName === 'Gatling Dragon') {
       // All heads must destroy a monster, including our own when targets run out.
       // Compare all four coin outcomes instead of treating any enemy as sufficient.
       if (!enemy.length) return -1;
@@ -1015,35 +1037,35 @@ export function deckPolicy(x) {
         );
       return expected > (easyBattle ? 2200 : 700) ? 100 : -1;
     }
-    if (n === 'Blowback Dragon') return enemyCards.length && best(enemyCards) >= 900 ? 95 : -1;
+    if (cardName === 'Blowback Dragon') return enemyCards.length && best(enemyCards) >= 900 ? 95 : -1;
     // The Dark - Hex-Sealed Fusion (Gatling Hex deck review, 2026-11-30): fuse when a Hex plan is worth it (hexScore above).
     // Never in a chain window: offered in response to Blowback Dragon's own activation, it Tributed that Blowback before its coins.
-    if (n === HEX && c.location === L.MZONE) {
-      const hex = own.find(x => same(x, c)) || c;
+    if (cardName === HEX && card.location === L.MZONE) {
+      const hex = own.find(x => same(x, card)) || card;
       return !chain && e.player === p && face(hex) && hexBest(hex) ? 90 : -1;
     }
-    if (n === 'Roulette Barrel') return live(enemy).some(c => lvl(c) >= 1 && lvl(c) <= 6) ? 85 : -1;
-    if (n === 'Cybernetic Zone')
+    if (cardName === 'Roulette Barrel') return live(enemy).some(c => lvl(c) >= 1 && lvl(c) <= 6) ? 85 : -1;
+    if (cardName === 'Cybernetic Zone')
       return live(own).some(c => data(c).type & 64 && race(c) === 'Machine' && threatened(c)) ? 100 : -1;
-    if (n === 'Heavy Mech Support Platform')
-      return c.location === L.SZONE
-        ? free > 0 && !live(own).some(c => race(c) === 'Machine' && name(c) !== n)
+    if (cardName === 'Heavy Mech Support Platform')
+      return card.location === L.SZONE
+        ? free > 0 && !live(own).some(c => race(c) === 'Machine' && name(c) !== cardName)
           ? 50
           : -1
-        : live(own).some(t => !same(c, t) && race(t) === 'Machine' && name(t) !== "Gradius' Option" && atk(t) >= 900)
+        : live(own).some(t => !same(card, t) && race(t) === 'Machine' && name(t) !== "Gradius' Option" && atk(t) >= 900)
           ? 75
           : -1; // 900, not 1400: Gradius (1200) is the Vagabond deck's main partner; its Option copies Gradius's ATK, so the equip goes on Gradius, never on an Option (Vagabond deck review, 2026-11-29).
-    if (n === 'Fiendish Engine Ω')
+    if (cardName === 'Fiendish Engine Ω')
       return e.phase === 512
         ? 85
-        : attacks.some(t => same(t, c)) &&
-            ((atk(c) + 1000 >= e.lp[1 - p] && !enemy.length) ||
-              (enemy.some(t => face(t) && atk(t) >= atk(c) && atk(t) < atk(c) + 1000) && danger))
+        : attacks.some(t => same(t, card)) &&
+            ((atk(card) + 1000 >= e.lp[1 - p] && !enemy.length) ||
+              (enemy.some(t => face(t) && atk(t) >= atk(card) && atk(t) < atk(card) + 1000) && danger))
           ? 85
           : -1;
-    if (n === 'The Wicked Eraser')
-      return c.location === L.GRAVE ? 100 : enemyCards.length > own.length + back.length ? 95 : -1;
-    if (n === 'Proton Blast')
+    if (cardName === 'The Wicked Eraser')
+      return card.location === L.GRAVE ? 100 : enemyCards.length > own.length + back.length ? 95 : -1;
+    if (cardName === 'Proton Blast')
       return spent
         ? chain && ['Barrel Dragon', 'Blowback Dragon', 'Gatling Dragon'].includes(e.name(e.effect?.code))
           ? 110
@@ -1057,8 +1079,8 @@ export function deckPolicy(x) {
     // Levels; the Ritual first paid the Thunder Dragon itself and lost the search.
     // Soul Hunter deck review, 2026-12-08 (Xaddgx): also before the draw Spells (95), so a draw or Graceful Charity's discard
     // never meets the Thunder Dragon whose search thins the Deck first.
-    if (n === 'Thunder Dragon')
-      return q(p, L.DECK).filter(t => name(t) === n).length >= 1
+    if (cardName === 'Thunder Dragon')
+      return q(p, L.DECK).filter(t => name(t) === cardName).length >= 1
         ? hand.some(x => (data(x).type & 0x82) === 0x82)
           ? 96
           : hand.some(x =>
@@ -1073,13 +1095,13 @@ export function deckPolicy(x) {
             ? 97
             : 90
         : -1;
-    if (n === 'Skilled Dark Magician')
+    if (cardName === 'Skilled Dark Magician')
       return [...hand, ...grave, ...q(p, L.DECK)].some(t => name(t) === 'Dark Magician') ? 90 : -1;
     // These triggers were passed (null in a chain) whenever another card triggered with them, e.g. Coffin Seller (deck trace, 2026-11-06).
     // Legion the Fiend Jester, sent from the field to the GY, adds a Spellcaster Normal Monster from the Deck or GY.
-    if (n === 'Legion the Fiend Jester') return legionSearch() ? 90 : -1;
+    if (cardName === 'Legion the Fiend Jester') return legionSearch() ? 90 : -1;
     // Dark Magician of Chaos adds a Spell from the GY when summoned.
-    if (n === 'Dark Magician of Chaos') return grave.some(t => data(t).type & 2) ? 90 : -1;
+    if (cardName === 'Dark Magician of Chaos') return grave.some(t => data(t).type & 2) ? 90 : -1;
     if (
       [
         'Senju of the Thousand Hands',
@@ -1102,113 +1124,126 @@ export function deckPolicy(x) {
         'Sonic Jammer',
         'Winged Sage Falcos',
         'Helpoemer'
-      ].includes(n)
+      ].includes(cardName)
     )
       return 85;
-    if (n === 'Night Assailant') return spent || enemy.length ? 90 : -1;
+    if (cardName === 'Night Assailant') return spent || enemy.length ? 90 : -1;
     // Gravekeeper's deck (deck trace, 2026-11-08). Chief, Tribute Summoned, revives a Gravekeeper's from the GY.
-    if (n === "Gravekeeper's Chief")
+    if (cardName === "Gravekeeper's Chief")
       return free > 0 && grave.some(t => monster(t) && name(t).startsWith("Gravekeeper's")) ? 90 : -1;
     // Assailant, attacking under Necrovalley, switches the attack target when that wins the battle or adds damage.
-    if (n === "Gravekeeper's Assailant") {
-      const t = enemy.find(x => same(x, e.attackTarget));
-      if (!t || !face(t)) return -1;
-      const a = atk(c),
-        guard = t.defense ?? data(t).defense ?? 0;
-      return t.position & 1 ? (atk(t) >= a && guard < a ? 85 : -1) : atk(t) < a ? 85 : -1;
+    if (cardName === "Gravekeeper's Assailant") {
+      const target = enemy.find(x => same(x, e.attackTarget));
+      if (!target || !face(target)) return -1;
+      const ownAttack = atk(card),
+        guard = target.defense ?? data(target).defense ?? 0;
+      return target.position & 1
+        ? atk(target) >= ownAttack && guard < ownAttack
+          ? 85
+          : -1
+        : atk(target) < ownAttack
+          ? 85
+          : -1;
     }
     // Watcher is only offered against a discard effect, which it negates and destroys.
-    if (n === "Gravekeeper's Watcher") return 95;
-    if (n === 'Dark Jeroid' || n === 'Otohime' || n === 'Electromagnetic Bagworm') return live(enemy).length ? 85 : -1;
-    if (n === 'Puppet Master')
+    if (cardName === "Gravekeeper's Watcher") return 95;
+    if (cardName === 'Dark Jeroid' || cardName === 'Otohime' || cardName === 'Electromagnetic Bagworm')
+      return live(enemy).length ? 85 : -1;
+    if (cardName === 'Puppet Master')
       return e.lp[p] > 3500 && free >= 2 && grave.filter(t => monster(t) && race(t) === 'Fiend').length >= 2 ? 90 : -1;
-    if (n === 'Jowgen the Spiritualist')
+    if (cardName === 'Jowgen the Spiritualist')
       return !hand.some(t => exodiaPieces.has(t.code)) &&
-        handCost(c, 1) &&
+        handCost(card, 1) &&
         enemy.some(t => (t.summon_type & 0x40000000) !== 0) &&
-        !own.some(t => !same(t, c) && (t.summon_type & 0x40000000) !== 0)
+        !own.some(t => !same(t, card) && (t.summon_type & 0x40000000) !== 0)
         ? 100
         : -1;
-    if (n === 'Super Roboyarou') return !enemy.length && has(q(p, L.EXTRA), 'Super Robolady') ? 80 : -1;
-    if (n === 'Super Robolady') return enemy.length > 0 && has(q(p, L.EXTRA), 'Super Roboyarou') ? 80 : -1;
-    if (n === 'Spirit Ryu') {
-      const t = e.attackTarget && enemy.find(x => same(x, e.attackTarget)),
-        power = t ? (t.position & 1 ? atk(t) : (t.defense ?? data(t).defense ?? 0)) : 0;
-      return handCost(c, 1, x => race(x) === 'Dragon' && atk(x) <= 1700) &&
+    if (cardName === 'Super Roboyarou') return !enemy.length && has(q(p, L.EXTRA), 'Super Robolady') ? 80 : -1;
+    if (cardName === 'Super Robolady') return enemy.length > 0 && has(q(p, L.EXTRA), 'Super Roboyarou') ? 80 : -1;
+    if (cardName === 'Spirit Ryu') {
+      const target = e.attackTarget && enemy.find(x => same(x, e.attackTarget)),
+        power = target ? (target.position & 1 ? atk(target) : (target.defense ?? data(target).defense ?? 0)) : 0;
+      return handCost(card, 1, x => race(x) === 'Dragon' && atk(x) <= 1700) &&
         incoming === false &&
-        same(c, e.attackCard) &&
-        t &&
-        face(t) &&
-        power >= atk(c) &&
-        power < atk(c) + 1000
+        same(card, e.attackCard) &&
+        target &&
+        face(target) &&
+        power >= atk(card) &&
+        power < atk(card) + 1000
         ? 80
         : -1;
     }
-    if (n === 'Bazoo the Soul-Eater')
-      return grave.some(monster) && enemy.some(t => face(t) && atk(t) >= atk(c) && atk(t) < atk(c) + 900) ? 70 : -1;
-    if (n === 'Hysteric Fairy')
+    if (cardName === 'Bazoo the Soul-Eater')
+      return grave.some(monster) && enemy.some(t => face(t) && atk(t) >= atk(card) && atk(t) < atk(card) + 900)
+        ? 70
+        : -1;
+    if (cardName === 'Hysteric Fairy')
       return has(own, 'Fire Princess') && own.filter(t => atk(t) <= 500).length >= 2 ? 60 : -1;
-    if (n === 'Royal Keeper' || n === 'Wandering Mummy') return -1; // Avoid repeat set/flip loops that surrender attacks.
-    if (n === 'Dragged Down into the Grave')
+    if (cardName === 'Royal Keeper' || cardName === 'Wandering Mummy') return -1; // Avoid repeat set/flip loops that surrender attacks.
+    if (cardName === 'Dragged Down into the Grave')
       return !hand.some(t => exodiaPieces.has(t.code)) &&
-        hand.filter(t => !same(t, c)).length === 1 &&
+        hand.filter(t => !same(t, card)).length === 1 &&
         has(hand, 'Sinister Serpent') &&
         q(1 - p, L.HAND).length &&
         q(p, L.DECK).length > 1
         ? 70
         : -1;
-    if (n === 'Return of the Doomed')
-      return handCost(c, 1, monster) && grave.some(t => monster(t) && atk(t) >= 2400) && danger ? 50 : -1;
-    if (n === 'Chosen One') return -1; // Losing three cards two thirds of the time is worse than normal summoning.
-    if (n === 'Dark Designator' || n === 'Spirit Elimination' || n === 'Earthshaker') return -1; // Do not give away resources or make blind declarations.
-    if (n === 'Seal of the Ancients')
+    if (cardName === 'Return of the Doomed')
+      return handCost(card, 1, monster) && grave.some(t => monster(t) && atk(t) >= 2400) && danger ? 50 : -1;
+    if (cardName === 'Chosen One') return -1; // Losing three cards two thirds of the time is worse than normal summoning.
+    if (cardName === 'Dark Designator' || cardName === 'Spirit Elimination' || cardName === 'Earthshaker') return -1; // Do not give away resources or make blind declarations.
+    if (cardName === 'Seal of the Ancients')
       return e.lp[p] > 4000 && [...enemy, ...theirBack].filter(t => !face(t)).length >= 3 ? 40 : -1;
-    if (n === 'Mesmeric Control')
+    if (cardName === 'Mesmeric Control')
       return live(enemy).some(t => t.position & 4) && !enemy.some(t => t.position & 1) ? 50 : -1;
-    if (n === 'Nobleman of Extermination' || n === 'Bait Doll') return theirBack.some(t => !face(t)) ? 75 : -1;
-    if (n === 'Double Snare') return live(enemyCards).some(t => ['Jinzo', 'Royal Decree'].includes(name(t))) ? 90 : -1;
-    if (n === 'Malevolent Catastrophe')
-      return incoming && theirBack.length > back.filter(t => !same(t, c)).length ? 100 : -1;
+    if (cardName === 'Nobleman of Extermination' || cardName === 'Bait Doll')
+      return theirBack.some(t => !face(t)) ? 75 : -1;
+    if (cardName === 'Double Snare')
+      return live(enemyCards).some(t => ['Jinzo', 'Royal Decree'].includes(name(t))) ? 90 : -1;
+    if (cardName === 'Malevolent Catastrophe')
+      return incoming && theirBack.length > back.filter(t => !same(t, card)).length ? 100 : -1;
     // Ceasefire flips every monster first, so our own set Effect Monsters also count toward lethal.
-    if (n === 'Ceasefire') {
+    if (cardName === 'Ceasefire') {
       const effects = [...own, ...enemy].filter(t => face(t) && data(t).type & 32).length,
         ownSet = own.filter(t => !face(t) && data(t).type & 32).length;
       return effects >= 3 || (effects + ownSet) * 500 >= e.lp[1 - p] ? 90 : -1;
     }
-    if (n === 'Riryoku Field' || n === 'Curse of Royal') return chain && e.effect?.player === 1 - p ? 95 : -1;
-    if (n === 'Imperial Order')
+    if (cardName === 'Riryoku Field' || cardName === 'Curse of Royal')
+      return chain && e.effect?.player === 1 - p ? 95 : -1;
+    if (cardName === 'Imperial Order')
       return e.lp[p] > 1400 && chain && e.effect?.player === 1 - p && !!(data({ code: e.effect.code }).type & 2)
         ? 95
         : -1;
-    if (n === 'Cold Wave')
-      return ownPower > enemyPower + 1500 && theirBack.length > 0 && !hand.some(t => data(t).type & 6 && !same(t, c))
+    if (cardName === 'Cold Wave')
+      return ownPower > enemyPower + 1500 && theirBack.length > 0 && !hand.some(t => data(t).type & 6 && !same(t, card))
         ? 65
         : -1;
-    if (n === 'Last Turn')
+    if (cardName === 'Last Turn')
       return e.player !== p && e.lp[p] <= 1000 && live(own).some(t => name(t) === 'Jowgen the Spiritualist') ? 110 : -1;
-    if (n === 'Mask of Restrict')
+    if (cardName === 'Mask of Restrict')
       return chain && e.player !== p && !hand.some(t => monster(t) && lvl(t) > 4) && !has(own, 'Insect Queen')
         ? 60
         : -1;
-    if (n === 'Light of Intervention')
-      return ![...hand, ...own].some(t => data(t).type & 0x200000) && (e.player !== p || e.phase < 4) ? 45 : -1;
-    if (n === 'Prohibition') return -1; // No reliable declaration from hidden opponent deck contents.
-    if (n === 'Chain Energy') return e.lp[p] > e.lp[1 - p] + 2000 && ownPower > enemyPower ? 60 : -1;
-    if (n === 'Vengeful Bog Spirit') return danger && ownPower < enemyPower ? 60 : -1;
-    if (n === "Spirit's Invitation") return e.lp[p] > 1500 && [...own, ...hand].some(spirit) && enemy.length ? 65 : -1;
-    if (n === 'Spiritual Energy Settle Machine')
-      return handCost(c, 1) && live(own).some(t => spirit(t) && atk(t) >= 1700) ? 55 : -1;
-    if (n === 'Spring of Rebirth') return [...own, ...hand].some(spirit) ? 80 : -1;
-    if (n === "Sebek's Blessing") return e.lp[p] < 8000 || has(own, 'Fire Princess') ? 70 : -1;
-    if (n === 'The A. Forces')
+    if (cardName === 'Light of Intervention')
+      return ![...hand, ...own].some(t => data(t).type & TYPE_FLIP) && (e.player !== p || e.phase < 4) ? 45 : -1;
+    if (cardName === 'Prohibition') return -1; // No reliable declaration from hidden opponent deck contents.
+    if (cardName === 'Chain Energy') return e.lp[p] > e.lp[1 - p] + 2000 && ownPower > enemyPower ? 60 : -1;
+    if (cardName === 'Vengeful Bog Spirit') return danger && ownPower < enemyPower ? 60 : -1;
+    if (cardName === "Spirit's Invitation")
+      return e.lp[p] > 1500 && [...own, ...hand].some(spirit) && enemy.length ? 65 : -1;
+    if (cardName === 'Spiritual Energy Settle Machine')
+      return handCost(card, 1) && live(own).some(t => spirit(t) && atk(t) >= 1700) ? 55 : -1;
+    if (cardName === 'Spring of Rebirth') return [...own, ...hand].some(spirit) ? 80 : -1;
+    if (cardName === "Sebek's Blessing") return e.lp[p] < 8000 || has(own, 'Fire Princess') ? 70 : -1;
+    if (cardName === 'The A. Forces')
       return live(own).some(t => race(t) === 'Warrior') &&
         live(own).filter(t => ['Warrior', 'Spellcaster'].includes(race(t))).length >= 2
         ? 60
         : -1;
-    if (n === 'Steel Shell') return live(own).some(water) ? 50 : -1;
-    if (n === 'Power of Kaishin') return live(own).some(t => race(t) === 'Aqua') ? 50 : -1;
-    if (n === 'Cyclon Laser') return own.some(x => face(x) && name(x) === 'Gradius') ? 60 : -1; // Face-up only: it equips to a face-up Gradius (Vagabond review, 2026-11-29).
-    if (n === 'Cestus of Dagla')
+    if (cardName === 'Steel Shell') return live(own).some(water) ? 50 : -1;
+    if (cardName === 'Power of Kaishin') return live(own).some(t => race(t) === 'Aqua') ? 50 : -1;
+    if (cardName === 'Cyclon Laser') return own.some(x => face(x) && name(x) === 'Gradius') ? 60 : -1; // Face-up only: it equips to a face-up Gradius (Vagabond review, 2026-11-29).
+    if (cardName === 'Cestus of Dagla')
       return e.player === p &&
         e.turn > 1 &&
         e.phase === 4 &&
@@ -1220,59 +1255,60 @@ export function deckPolicy(x) {
         )
         ? 65
         : -1;
-    if (n === 'Cyber-Stein')
+    if (cardName === 'Cyber-Stein')
       return e.lp[p] > 6000 && free > 0 && q(p, L.EXTRA).some(t => atk(t) >= 3000 && atk(t) > threat) ? 95 : -1;
-    if (n === 'Garma Sword Oath')
+    if (cardName === 'Garma Sword Oath')
       return has(hand, 'Garma Sword') &&
         [...hand, ...own]
           .filter(t => monster(t) && name(t) !== 'Garma Sword' && !exodiaPieces.has(t.code))
           .reduce((v, t) => v + lvl(t), 0) >= 7
         ? 90
         : -1;
-    if (n === 'Gamble')
+    if (cardName === 'Gamble')
       return q(1 - p, L.HAND).length >= 6 &&
-        hand.filter(t => !same(t, c)).length <= 1 &&
+        hand.filter(t => !same(t, card)).length <= 1 &&
         q(p, L.DECK).length >= 5 &&
         !lethal
         ? 55
         : -1;
-    if (n === 'Mind Control')
+    if (cardName === 'Mind Control')
       return e.player === p &&
         ((enemy.length === 1 && attacks.reduce((v, t) => v + atk(t), 0) >= e.lp[1 - p]) ||
           (has(hand, 'Polymerization') &&
             enemy.some(t => face(t) && q(p, L.EXTRA).some(f => fusionPlan(f, false, [{ ...t, controller: p }])))))
         ? 95
         : -1;
-    if (n === 'Brain Control')
+    if (cardName === 'Brain Control')
       return e.player === p &&
         e.lp[p] > 1800 &&
         live(enemy).some(t => !attackBlocked(t, p, true) || hand.some(h => monster(h) && lvl(h) > 4))
         ? 90
         : -1;
-    if (n === 'Ectoplasmer')
+    if (cardName === 'Ectoplasmer')
       return has(own, 'Malice Doll of Demise') ||
         live(own).some(t => Math.max(0, data(t).attack || 0) / 2 >= e.lp[1 - p])
         ? 75
         : -1;
-    if (n === 'Abyssal Designator') return -1; // A blind declaration usually feeds the enemy graveyard for 1000 LP.
-    if (n === 'Chiron the Mage') return handCost(c, 1, t => !!(data(t).type & 2)) && best(theirBack) >= 1000 ? 95 : -1;
+    if (cardName === 'Abyssal Designator') return -1; // A blind declaration usually feeds the enemy graveyard for 1000 LP.
+    if (cardName === 'Chiron the Mage')
+      return handCost(card, 1, t => !!(data(t).type & 2)) && best(theirBack) >= 1000 ? 95 : -1;
     // Also when clearing the face-up blockers opens lethal; the discard must not be the monster we summon.
-    if (n === 'Lightning Vortex')
-      return handCost(c, 1) &&
+    if (cardName === 'Lightning Vortex')
+      return handCost(card, 1) &&
         (live(enemy).length >= 2 ||
           (danger && best(live(enemy)) >= 2400) ||
           (live(enemy).length &&
             !theirBack.some(t => !face(t)) &&
-            planLethal(hand.filter(t => !same(t, c)).length >= 2 ? freeSummon() : [], live(enemy))))
+            planLethal(hand.filter(t => !same(t, card)).length >= 2 ? freeSummon() : [], live(enemy))))
         ? 100
         : -1;
-    if (n === 'Magical Stone Excavation' || n === 'Spell Reproduction')
-      return handCost(c, 2, t => n !== 'Spell Reproduction' || !!(data(t).type & 2)) &&
+    if (cardName === 'Magical Stone Excavation' || cardName === 'Spell Reproduction')
+      return handCost(card, 2, t => cardName !== 'Spell Reproduction' || !!(data(t).type & 2)) &&
         grave.some(t => data(t).type & 2 && spellValue(t) >= 3000)
         ? 85
         : -1;
-    if (n === 'The Winged Dragon of Ra') {
-      const effect = raEffectName(c);
+    if (cardName === 'The Winged Dragon of Ra') {
+      const effect = raEffectName(card);
       // The summon trigger is Ra's only trigger; the core often asks with its generic
       // "Activate the Trigger Effect of ...?" text instead of the effect's own label.
       if (effect === 'Increase ATK and DEF' || /trigger effect/i.test(effect)) {
@@ -1339,9 +1375,9 @@ export function deckPolicy(x) {
         return -1;
       }
       // Old cores may omit the effect label; retain the conservative fallback.
-      if (atk(c) > 0) return e.lp[p] > 1000 && enemy.some(t => face(t) && atk(t) >= atk(c)) ? 95 : -1;
-      const forecast = projectedAttack(c),
-        otherAttacks = attacks.filter(t => !same(t, c)).reduce((sum, t) => sum + Math.max(0, atk(t)), 0);
+      if (atk(card) > 0) return e.lp[p] > 1000 && enemy.some(t => face(t) && atk(t) >= atk(card)) ? 95 : -1;
+      const forecast = projectedAttack(card),
+        otherAttacks = attacks.filter(t => !same(t, card)).reduce((sum, t) => sum + Math.max(0, atk(t)), 0);
       return e.lp[p] > 100 &&
         e.player === p &&
         e.phase === 4 &&
@@ -1350,14 +1386,15 @@ export function deckPolicy(x) {
         ? 105
         : -1;
     }
-    if (n === 'Orb of Yasaka')
+    if (cardName === 'Orb of Yasaka')
       return e.lp[p] < 7000 &&
         live(own).some(t => spirit(t) && battleReady(t) && enemy.some(a => face(a) && atk(t) > atk(a)))
         ? 65
         : -1;
-    if (n === 'Mirror of Yata') return live(own).some(t => spirit(t) && atk(t) >= 1400) ? 65 : -1;
-    if (n === 'Water Hazard') return free === 5 && hand.some(t => monster(t) && water(t) && lvl(t) <= 4) ? 95 : -1;
-    if (n === 'Big Wave Small Wave') {
+    if (cardName === 'Mirror of Yata') return live(own).some(t => spirit(t) && atk(t) >= 1400) ? 65 : -1;
+    if (cardName === 'Water Hazard')
+      return free === 5 && hand.some(t => monster(t) && water(t) && lvl(t) <= 4) ? 95 : -1;
+    if (cardName === 'Big Wave Small Wave') {
       const bodies = own.filter(water),
         targets = hand
           .filter(t => water(t) && monster(t) && !(data(t).type & (0x80 | 0x200 | 0x2000000)))
@@ -1368,36 +1405,38 @@ export function deckPolicy(x) {
         ? 95
         : -1;
     }
-    if (n === 'Hydro Pressure Cannon')
+    if (cardName === 'Hydro Pressure Cannon')
       return q(1 - p, L.HAND).length &&
         live(own).some(t => water(t) && lvl(t) <= 3 && battleReady(t) && enemy.some(a => face(a) && atk(t) > atk(a)))
         ? 65
         : -1;
-    if (n === 'Fish and Kicks') return q(p, L.REMOVED).filter(sea).length >= 3 && best(enemyCards) >= 1200 ? 95 : -1;
-    if (n === 'Salvage') return grave.filter(t => water(t) && monster(t) && atk(t) <= 1500).length >= 2 ? 85 : -1;
-    if (n === 'Surface') return free > 0 && grave.some(t => sea(t) && lvl(t) <= 3) ? 85 : -1;
-    if (n === 'Fish Depth Charge')
+    if (cardName === 'Fish and Kicks')
+      return q(p, L.REMOVED).filter(sea).length >= 3 && best(enemyCards) >= 1200 ? 95 : -1;
+    if (cardName === 'Salvage')
+      return grave.filter(t => water(t) && monster(t) && atk(t) <= 1500).length >= 2 ? 85 : -1;
+    if (cardName === 'Surface') return free > 0 && grave.some(t => sea(t) && lvl(t) <= 3) ? 85 : -1;
+    if (cardName === 'Fish Depth Charge')
       return q(p, L.DECK).length > 0 &&
         live(own).some(t => race(t) === 'Fish' && (threatened(t) || best(enemyCards) > atk(t) + 700))
         ? 100
         : -1;
-    if (n === 'Forgotten Temple of the Deep')
-      return c.location !== L.SZONE
+    if (cardName === 'Forgotten Temple of the Deep')
+      return card.location !== L.SZONE
         ? has(own, 'The Legendary Fisherman') || has(back, 'Tornado Wall')
           ? 60
           : -1
         : live(own).some(t => sea(t) && lvl(t) <= 4 && threatened(t))
           ? 100
           : -1;
-    if (n === 'Aegis of the Ocean Dragon Lord')
+    if (cardName === 'Aegis of the Ocean Dragon Lord')
       return chain && live(own).some(t => water(t) && lvl(t) <= 3 && threatened(t)) ? 100 : -1;
-    if (n === 'Muko')
+    if (cardName === 'Muko')
       return chain && e.effect?.player === 1 - p && /draw/i.test(e.cards.get(e.effect.code)?.desc || '') ? 100 : -1;
     // Soul Hunter deck review, 2026-12-08: Soul Charge costs this turn's Battle Phase, and it went off beside ready attackers
     // that beat their monsters (game 52: two Twin-Headed Thunder Dragons stayed home beside a lone 800 ATK Humanoid Slime; 7 of
     // 16 traced losses). Not while one of ours wins a battle, unless the Battle Phase is gone anyway (Xaddgx: "Soul Charge if
     // Soul Exchange has already been used").
-    if (n === 'Soul Charge') {
+    if (cardName === 'Soul Charge') {
       if (!(e.lp[p] > 2500 && free > 0 && !lethal && grave.some(t => monster(t) && atk(t) >= 1500))) return -1;
       const wins = a =>
         !(a.attack_count > 0) &&
@@ -1411,14 +1450,14 @@ export function deckPolicy(x) {
       return prompt?.to_bp !== false && e.turn > 1 && !drawn && attacks.some(wins) ? -1 : 90;
     }
     // Spirit Reaper and Reaper on the Nightmare are destroyed when targeted: our own Overpowering Eye killed the Fusion (deck trace, 2026-11-06).
-    if (n === 'Overpowering Eye')
+    if (cardName === 'Overpowering Eye')
       return e.player === p &&
         enemy.length &&
         attacks.some(t => race(t) === 'Zombie' && atk(t) <= 2000 && atk(t) > 0 && !targetDies(t))
         ? 85
         : -1;
-    if (n === 'Zoma the Spirit') return free > 0 && (incoming || own.length < 2) ? 80 : -1;
-    if (n === 'Call of the Earthbound')
+    if (cardName === 'Zoma the Spirit') return free > 0 && (incoming || own.length < 2) ? 80 : -1;
+    if (cardName === 'Call of the Earthbound')
       return incoming &&
         own.some(
           t =>
@@ -1429,29 +1468,29 @@ export function deckPolicy(x) {
         )
         ? 100
         : -1;
-    if (n === 'Rafflesia Seduction') return live(enemy).length ? 85 : -1;
-    if (n === 'Threatening Roar')
+    if (cardName === 'Rafflesia Seduction') return live(enemy).length ? 85 : -1;
+    if (cardName === 'Threatening Roar')
       return chain &&
         e.player !== p &&
         !e.battleProtected?.[p] &&
         (danger || live(enemy).some(t => atk(t) > Math.max(0, ...own.map(atk))))
         ? 95
         : -1;
-    if (n === 'Destiny Board')
-      return back.filter(t => t.sequence < 5 && !same(t, c) && !name(t).startsWith('Spirit Message')).length === 0 &&
+    if (cardName === 'Destiny Board')
+      return back.filter(t => t.sequence < 5 && !same(t, card) && !name(t).startsWith('Spirit Message')).length === 0 &&
         ['I', 'N', 'A', 'L'].every(letter => has([...hand, ...q(p, L.DECK)], 'Spirit Message "' + letter + '"'))
         ? 100
         : -1;
-    if (n === 'Insect Barrier')
+    if (cardName === 'Insect Barrier')
       return enemy.some(t => face(t) && race(t) === 'Insect') || has(back, 'DNA Surgery') ? 80 : -1;
-    if (n === 'Book of Life')
+    if (cardName === 'Book of Life')
       return free > 0 && grave.some(t => monster(t) && race(t) === 'Zombie') && q(1 - p, L.GRAVE).some(monster)
         ? 95
         : -1;
-    if (n === 'Call of the Mummy')
+    if (cardName === 'Call of the Mummy')
       return own.length === 0 && hand.some(t => monster(t) && race(t) === 'Zombie' && lvl(t) > 4) ? 90 : -1;
     // Not on an Ultimate Insect that can still level up: it Tributed a fresh LV3 for a Jirai Gumo (deck trace, 2026-11-07).
-    if (n === 'Insect Imitation')
+    if (cardName === 'Insect Imitation')
       return own.some(
         t =>
           !insectGrows(t) &&
@@ -1459,11 +1498,17 @@ export function deckPolicy(x) {
       )
         ? 85
         : -1;
-    if (n === 'Insect Queen')
-      return e.phase === 512 && free > 0 ? 85 : incoming ? -1 : own.some(t => !same(t, c) && atk(t) < 1000) ? 65 : -1;
-    if (n === 'Jam Defender')
+    if (cardName === 'Insect Queen')
+      return e.phase === 512 && free > 0
+        ? 85
+        : incoming
+          ? -1
+          : own.some(t => !same(t, card) && atk(t) < 1000)
+            ? 65
+            : -1;
+    if (cardName === 'Jam Defender')
       return has(own, 'Revival Jam') && incoming && name(incomingTarget || {}) !== 'Revival Jam' ? 90 : -1;
-    if (n === 'Giant Rex' || n === 'Malice Doll of Demise') return spent && free > 0 ? 95 : -1;
+    if (cardName === 'Giant Rex' || cardName === 'Malice Doll of Demise') return spent && free > 0 ? 95 : -1;
     // Beneficial recruiter, FLIP and battle triggers; these are only offered when legal.
     if (
       [
@@ -1484,17 +1529,17 @@ export function deckPolicy(x) {
         'Chorus of Sanctuary',
         'Laser Cannon Armor',
         'Insect Armor with Laser Cannon'
-      ].includes(n)
+      ].includes(cardName)
     ) {
-      if (n === 'Dark Dust Spirit') return enemyPower > ownPower - atk(c) + 700 ? 90 : -1;
-      if (n === 'Rafflesia Seduction') return live(enemy).length ? 85 : -1;
-      if (n === 'Chorus of Sanctuary')
+      if (cardName === 'Dark Dust Spirit') return enemyPower > ownPower - atk(card) + 700 ? 90 : -1;
+      if (cardName === 'Rafflesia Seduction') return live(enemy).length ? 85 : -1;
+      if (cardName === 'Chorus of Sanctuary')
         return own.some(t => face(t) && t.position & 4) && !enemy.some(t => face(t) && t.position & 4) ? 40 : -1;
-      if (n === 'Laser Cannon Armor' || n === 'Insect Armor with Laser Cannon')
+      if (cardName === 'Laser Cannon Armor' || cardName === 'Insect Armor with Laser Cannon')
         return live(own).some(t => race(t) === 'Insect') ? 60 : -1;
       return 85;
     }
-    const unused = unusedCardValue(c, chain, n);
+    const unused = unusedCardValue(card, chain, cardName);
     if (unused !== null) return unused;
     return null;
   }
@@ -1575,33 +1620,33 @@ export function deckPolicy(x) {
   }
   // Rules for cards that had no CPU rule at all before 2026-10-26 (see the note above); falls through to
   // existingDeckCardValue and then importedCardValue.
-  function unusedCardValue(c, chain, n) {
-    const text = e.cards.get(c.code)?.desc || '',
+  function unusedCardValue(card, chain, cardName) {
+    const text = e.cards.get(card.code)?.desc || '',
       deck = () => q(p, L.DECK),
       mainPhase = e.player === p && (e.phase === 4 || e.phase === 256);
     // LV monsters: Standby/End Phase level-up triggers are only offered when the next level can be summoned.
     if (
       chain &&
-      / LV\d+$/.test(n) &&
-      c.location === L.MZONE &&
+      / LV\d+$/.test(cardName) &&
+      card.location === L.MZONE &&
       (e.phase === 2 || e.phase === 512) &&
-      n !== 'Horus the Black Flame Dragon LV8'
+      cardName !== 'Horus the Black Flame Dragon LV8'
     )
       return 92;
     // Spell negation; paid negations skip removal that would only hit cards we would not miss.
-    if (['Horus the Black Flame Dragon LV8', 'Anti-Spell', 'Cursed Seal of the Forbidden Spell'].includes(n)) {
+    if (['Horus the Black Flame Dragon LV8', 'Anti-Spell', 'Cursed Seal of the Forbidden Spell'].includes(cardName)) {
       if (!chain || e.effect?.player !== 1 - p) return -1;
       const link = (e.activeChain || []).at(-1),
         incoming = link && !link.inactive ? e.name(link.code) : '';
       if (
-        n !== 'Horus the Black Flame Dragon LV8' &&
+        cardName !== 'Horus the Black Flame Dragon LV8' &&
         ['Mystical Space Typhoon', 'Heavy Storm', "Harpie's Feather Duster", 'Giant Trunade'].includes(incoming) &&
-        !back.some(x => !same(x, c) && backValue(x) >= 600)
+        !back.some(x => !same(x, card) && backValue(x) >= 600)
       )
         return -1;
       return 100;
     }
-    if (n === 'Divine Wrath') {
+    if (cardName === 'Divine Wrath') {
       if (!chain || e.effect?.player !== 1 - p) return -1;
       const source = enemy.find(x => face(x) && x.code === e.effect.code);
       return source && value(source) >= 1000 ? 98 : -1;
@@ -1609,10 +1654,10 @@ export function deckPolicy(x) {
     // Second Goblin, equipped: turn its Giant Orc back to Attack Position, which the Orc cannot do itself for two turns
     // after attacking. In Main Phase 1 when the Orc can then attack (it goes back to Defense after the Battle Phase), in
     // Main Phase 2 when 2200 ATK is a safer wall than 0 DEF. Never the unequip (Kyky's Sergei Ivanoff deck, Discord 2026-11-28).
-    if (n === 'Second Goblin' && c.location === L.SZONE) {
-      const card = back.find(x => same(x, c)) || c,
-        orc = own.find(x => same(card.equipCard || card.equip_card, x));
-      if (Number(c.description) !== 19086954 * 1048576 + 2 || !orc || !face(orc) || orc.position & 1 || !mainPhase)
+    if (cardName === 'Second Goblin' && card.location === L.SZONE) {
+      const goblin = back.find(x => same(x, card)) || card,
+        orc = own.find(x => same(goblin.equipCard || goblin.equip_card, x));
+      if (Number(card.description) !== 19086954 * 1048576 + 2 || !orc || !face(orc) || orc.position & 1 || !mainPhase)
         return -1; // aux.Stringid(id,2): its position effect
       const guard = t => (t.position & 1 ? atk(t) : (t.defense ?? data(t).defense ?? 0));
       if (
@@ -1630,9 +1675,9 @@ export function deckPolicy(x) {
     // monster to be the Tribute. Equipped, Des Dendle left Vampiric Orchis as our lone monster: Share the Pain Tributed it and the
     // Union went with it (two cards for their Dark Magician, and no attacker left).
     if (
-      monster(c) &&
-      isUnion(c) &&
-      c.location === L.MZONE &&
+      monster(card) &&
+      isUnion(card) &&
+      card.location === L.MZONE &&
       e.player === p &&
       mainPhase &&
       hand.some(x => name(x) === 'Share the Pain') &&
@@ -1640,12 +1685,12 @@ export function deckPolicy(x) {
       live(own).filter(monster).length === 2
     )
       return -1;
-    if (monster(c) && isUnion(c))
-      return c.location === L.MZONE &&
+    if (monster(card) && isUnion(card))
+      return card.location === L.MZONE &&
         mainPhase &&
         !q(p, L.EXTRA).some(
           f =>
-            contactMaterials(f).includes(n) &&
+            contactMaterials(f).includes(cardName) &&
             contactFusionUseful(
               f,
               contactMaterials(f).filter(
@@ -1656,7 +1701,7 @@ export function deckPolicy(x) {
         ? 82
         : -1;
     // Union support.
-    if (n === 'Formation Union') {
+    if (cardName === 'Formation Union') {
       // Equip mode only (resourceOption picks it): when a Union's own equip is not offered this turn.
       // Never as a chain response: right after a Union is summoned its own free equip is on the chain,
       // and Formation Union would resolve first and leave that effect with nothing to do.
@@ -1664,10 +1709,10 @@ export function deckPolicy(x) {
       const ownEquip = (prompt?.activates || []).some(x => x.location === L.MZONE && isUnion(x));
       // The equip mode needs a free Spell & Trap Zone; without one only the pointless unequip mode is left.
       const zones = e.aiModifiers?.spellTrapZones ?? 5,
-        freeZone = back.filter(x => x.sequence < 5).length + (c.location === L.SZONE ? 0 : 1) < zones;
+        freeZone = back.filter(x => x.sequence < 5).length + (card.location === L.SZONE ? 0 : 1) < zones;
       return mainPhase && !ownEquip && freeZone && live(own).some(x => isUnion(x) && unionPartners(x).length) ? 78 : -1;
     }
-    if (n === 'Union Attack') {
+    if (cardName === 'Union Attack') {
       if (!(e.player === p && e.phase === 4)) return -1;
       const attackers = live(own).filter(battleReady),
         total = attackers.reduce((sum, x) => sum + atk(x), 0),
@@ -1678,7 +1723,7 @@ export function deckPolicy(x) {
         ? 84
         : -1;
     }
-    if (n === 'Combination Attack') {
+    if (cardName === 'Combination Attack') {
       if (!(e.player === p && e.phase >= 8 && e.phase <= 128)) return -1;
       const power = t => (t.position & 1 ? atk(t) : (t.defense ?? data(t).defense ?? 0));
       // The core does not report attack counts; duel.js counts attacks per zone this turn.
@@ -1692,24 +1737,25 @@ export function deckPolicy(x) {
         : -1;
     }
     // Spell Counter effects.
-    if (n === 'Blast Magician') {
-      const cap = Math.max(1, spellCounters(c)) * 700,
+    if (cardName === 'Blast Magician') {
+      const cap = Math.max(1, spellCounters(card)) * 700,
         target = live(enemy)
           .filter(x => monster(x) && atk(x) <= cap)
           .sort((a, b) => value(b) - value(a))[0];
       return target && value(target) >= 900 ? 90 : -1;
     }
-    if (n === 'Magical Marionette') return best(enemy) >= 1000 ? 90 : -1;
-    if (n === 'Hannibal Necromancer') return theirBack.some(x => face(x) && data(x).type & 4) ? 90 : -1;
-    if (n === 'Mega Ton Magical Cannon') return enemyCards.reduce((sum, x) => sum + value(x), 0) >= 2000 ? 115 : -1;
-    if (n === 'Royal Magical Library') return deck().length > 3 ? 85 : -1;
-    if (n === 'Pitch-Black Power Stone') {
+    if (cardName === 'Magical Marionette') return best(enemy) >= 1000 ? 90 : -1;
+    if (cardName === 'Hannibal Necromancer') return theirBack.some(x => face(x) && data(x).type & 4) ? 90 : -1;
+    if (cardName === 'Mega Ton Magical Cannon')
+      return enemyCards.reduce((sum, x) => sum + value(x), 0) >= 2000 ? 115 : -1;
+    if (cardName === 'Royal Magical Library') return deck().length > 3 ? 85 : -1;
+    if (cardName === 'Pitch-Black Power Stone') {
       // Prompt entries carry no position, so read the card on the field: a face-up Stone moves counters, a set one starts.
-      if (c.location === L.SZONE && face(back.find(x => same(x, c)) || c))
-        return mainPhase && counterUserOnField(c) ? 80 : -1;
-      return counterUserOnField(c) || hand.some(x => spellCounterUsers.has(name(x))) ? 70 : -1;
+      if (card.location === L.SZONE && face(back.find(x => same(x, card)) || card))
+        return mainPhase && counterUserOnField(card) ? 80 : -1;
+      return counterUserOnField(card) || hand.some(x => spellCounterUsers.has(name(x))) ? 70 : -1;
     }
-    if (n === 'Magical Dimension') {
+    if (cardName === 'Magical Dimension') {
       // A face-down monster can be the Tribute too; the Quick-Play removal is worth it whenever there is a target.
       const caster = hand
           .filter(x => monster(x) && race(x) === 'Spellcaster')
@@ -1728,9 +1774,9 @@ export function deckPolicy(x) {
         : -1;
     }
     // Contact fusions: discard 1 card to destroy an opposing card of the matching kind.
-    const discardDestroy = contactEffectTarget[n];
-    if (discardDestroy) return handCost(c, 1) && discardDestroy() ? 88 : -1;
-    if (n === 'Armed Dragon LV5' && !chain) {
+    const discardDestroy = contactEffectTarget[cardName];
+    if (discardDestroy) return handCost(card, 1) && discardDestroy() ? 88 : -1;
+    if (cardName === 'Armed Dragon LV5' && !chain) {
       const fodder = hand.filter(x => monster(x) && !exodiaPieces.has(x.code)).sort((a, b) => atk(b) - atk(a))[0];
       const target =
         fodder &&
@@ -1739,44 +1785,44 @@ export function deckPolicy(x) {
           .sort((a, b) => value(b) - value(a))[0];
       return target && value(target) >= 1000 ? 85 : -1;
     }
-    if (n === 'Twin-Headed Behemoth') return chain && c.location === L.GRAVE && free > 0 ? 90 : -1;
+    if (cardName === 'Twin-Headed Behemoth') return chain && card.location === L.GRAVE && free > 0 ? 90 : -1;
     // Blue-Eyes cannot attack the turn it arrives: swap after the attacks, or at once if Paladin has none worth making.
-    if (n === 'Paladin of White Dragon') {
+    if (cardName === 'Paladin of White Dragon') {
       if (!mainPhase || ![...hand, ...deck()].some(x => name(x) === 'Blue-Eyes White Dragon')) return -1;
-      return e.phase === 256 || live(enemy).some(t => t.position & 1 && atk(t) >= atk(c)) ? 90 : -1;
+      return e.phase === 256 || live(enemy).some(t => t.position & 1 && atk(t) >= atk(card)) ? 90 : -1;
     }
-    if (n === "Knight's Title")
+    if (cardName === "Knight's Title")
       return mainPhase &&
         live(own).some(x => name(x) === 'Dark Magician') &&
         [...hand, ...deck(), ...grave].some(x => name(x) === 'Dark Magician Knight') &&
         enemyCards.length > 0
         ? 95
         : -1;
-    if (n === "Sage's Stone")
+    if (cardName === "Sage's Stone")
       return mainPhase &&
         free > 0 &&
         live(own).some(x => name(x) === 'Dark Magician Girl') &&
         [...hand, ...deck()].some(x => name(x) === 'Dark Magician')
         ? 95
         : -1;
-    if (n === 'Archfiend General')
-      return c.location === L.HAND &&
+    if (cardName === 'Archfiend General')
+      return card.location === L.HAND &&
         !has(hand, 'Pandemonium') &&
         ![...back, ...theirBack].some(x => face(x) && name(x) === 'Pandemonium') &&
         deck().some(x => name(x) === 'Pandemonium')
         ? 85
         : -1;
-    if (n === 'Dark Factory of Mass Production') return hand.length <= 5 ? 85 : -1;
-    if (n === 'Last Will')
+    if (cardName === 'Dark Factory of Mass Production') return hand.length <= 5 ? 85 : -1;
+    if (cardName === 'Last Will')
       return e.fieldToGraveTurn?.[p] === e.turn && free > 0 && deck().some(x => monster(x) && atk(x) <= 1500) ? 90 : -1;
-    if (n === 'Yu-Jo Friendship') return e.lp[1 - p] - e.lp[p] >= 2000 ? 85 : -1;
-    if (n === 'Unity') {
+    if (cardName === 'Yu-Jo Friendship') return e.lp[1 - p] - e.lp[p] >= 2000 ? 85 : -1;
+    if (cardName === 'Unity') {
       if (!chain || !incoming || !incomingTarget || incomingTarget.position & 1) return -1;
       const total = own.filter(face).reduce((sum, x) => sum + Math.max(0, data(x).defense ?? 0), 0),
         attacker = enemy.find(x => same(x, e.attackCard));
       return attacker && total > atk(attacker) && (incomingTarget.defense ?? 0) <= atk(attacker) ? 95 : -1;
     }
-    if (n === 'Judgment of the Pharaoh') {
+    if (cardName === 'Judgment of the Pharaoh') {
       // Only the Unity mode: clear the way for an attack into backrow on our own Main Phase 1.
       const attackers = live(own).filter(battleReady);
       return has(grave, 'Unity') &&
@@ -1788,7 +1834,7 @@ export function deckPolicy(x) {
         ? 80
         : -1;
     }
-    if (n === 'Return from the Different Dimension') {
+    if (cardName === 'Return from the Different Dimension') {
       const banished = q(p, L.REMOVED)
         .filter(x => monster(x) && face(x))
         .sort((a, b) => atk(b) - atk(a))
@@ -1796,7 +1842,7 @@ export function deckPolicy(x) {
       const damage = banished.reduce((sum, x) => sum + atk(x), 0);
       return e.player === p && e.phase === 4 && !enemy.length && damage >= e.lp[1 - p] ? 120 : -1;
     }
-    return existingDeckCardValue(c, chain, n, text, mainPhase);
+    return existingDeckCardValue(card, chain, cardName, text, mainPhase);
   }
   // Shadow Spell before their attacks (flag Dec 11, 7211fe57): a chain window on their turn with no attack declared and no
   // chain open, at the end of their Main Phase 1 (TIMING_MAIN_END) or the start of their Battle Phase (TIMING_BATTLE_START).
@@ -1828,25 +1874,25 @@ export function deckPolicy(x) {
     );
   }
   // Cards from the existing game decks that the CPU also never used in those simulations.
-  function existingDeckCardValue(c, chain, n, text, mainPhase) {
+  function existingDeckCardValue(card, chain, cardName, text, mainPhase) {
     const defense = x => x.defense ?? data(x).defense ?? 0,
       attacker = enemy.find(x => same(x, e.attackCard)),
       ourTurn = e.player === p;
-    const trapMonster = ['Tiki Curse', 'Tiki Soul', 'Tiki Peace'].includes(n);
+    const trapMonster = ['Tiki Curse', 'Tiki Soul', 'Tiki Peace'].includes(cardName);
     // Trap monsters: a blocker when an attack comes in on an empty field, otherwise an extra body in our Main Phase.
     if (trapMonster) return chain && incoming && !own.length ? 85 : mainPhase && free > 0 ? 60 : -1;
-    if (n === 'Ultimate Offering') {
+    if (cardName === 'Ultimate Offering') {
       // Idle "activates" entries carry no position, so read it from the card on the field: a face-up copy was taken for
       // a face-down one and paid 500 LP before the free Normal Summon was used (Discord #cpu-improvement, 2026-11-14).
-      const placed = c.location === L.SZONE && back.find(x => same(x, c));
-      if (c.location !== L.SZONE || !face(placed || c))
+      const placed = card.location === L.SZONE && back.find(x => same(x, card));
+      if (card.location !== L.SZONE || !face(placed || card))
         return mainPhase && e.lp[p] > 2000 && hand.some(monster) ? 60 : -1;
       const summonable = hand.some(x => monster(x) && lvl(x) <= 4);
       if (chain && incoming && !own.length && summonable && e.lp[p] > 1000) return 85;
       // 500 LP buys an additional summon: spend the free Normal Summon first.
       return mainPhase && e.normalSummonTurn?.[p] === e.turn && e.lp[p] > 2000 && free > 0 && summonable ? 80 : -1;
     }
-    if (n === 'Shadow Spell') {
+    if (cardName === 'Shadow Spell') {
       // flag Dec 1 (7e553dacf0): never on a monster our own chain link is already removing (our Fissure on their only monster).
       if (chain && incoming && attacker && face(attacker) && atk(attacker) >= 1400 && !reservedForRemoval(attacker))
         return 90;
@@ -1857,7 +1903,7 @@ export function deckPolicy(x) {
       if (shadowSpellPreAttack()) return 88;
       return mainPhase && live(enemy).some(x => monster(x) && atk(x) >= 1900 && !reservedForRemoval(x)) ? 80 : -1;
     }
-    if (n === 'Micro Ray')
+    if (cardName === 'Micro Ray')
       return ourTurn &&
         (e.phase === 4 || e.phase === 8) &&
         live(own)
@@ -1865,8 +1911,8 @@ export function deckPolicy(x) {
           .some(a => live(enemy).some(t => !(t.position & 1) && defense(t) >= atk(a) && atk(a) > 0))
         ? 80
         : -1;
-    if (n === 'Curse of Aging') {
-      if (!ourTurn || !(e.phase === 4 || e.phase === 8) || !handCost(c, 1)) return -1;
+    if (cardName === 'Curse of Aging') {
+      if (!ourTurn || !(e.phase === 4 || e.phase === 8) || !handCost(card, 1)) return -1;
       const swing = live(own)
         .filter(battleReady)
         .some(a =>
@@ -1877,20 +1923,20 @@ export function deckPolicy(x) {
         );
       return swing ? 82 : -1;
     }
-    if (n === 'Ojama Trio')
+    if (cardName === 'Ojama Trio')
       return enemy.length <= 2 &&
         (chain ? e.player === 1 - p && e.phase === 512 : mainPhase && live(own).some(battleReady))
         ? 72
         : -1;
-    if (n === 'Time Seal') return chain && e.player === 1 - p && e.phase === 512 ? 70 : -1;
-    if (n === 'Curse of Anubis') {
+    if (cardName === 'Time Seal') return chain && e.player === 1 - p && e.phase === 512 ? 70 : -1;
+    if (cardName === 'Curse of Anubis') {
       if (!ourTurn || e.phase !== 4) return -1;
       const effectMonster = x => monster(x) && face(x) && data(x).type & 0x20,
         gain = enemy.filter(effectMonster).reduce((s, x) => s + value(x), 0),
         loss = own.filter(effectMonster).reduce((s, x) => s + value(x), 0);
       return gain - loss >= 1000 && live(own).some(x => battleReady(x) && !(data(x).type & 0x20)) ? 85 : -1;
     }
-    if (n === 'Ninjitsu Art of Decoy')
+    if (cardName === 'Ninjitsu Art of Decoy')
       return chain &&
         incoming &&
         incomingTarget &&
@@ -1899,12 +1945,12 @@ export function deckPolicy(x) {
         atk(attacker) >= (incomingTarget.position & 1 ? atk(incomingTarget) : defense(incomingTarget))
         ? 88
         : -1;
-    if (n === "Dragon's Rage") return live(own).some(x => race(x) === 'Dragon') ? 70 : -1;
+    if (cardName === "Dragon's Rage") return live(own).some(x => race(x) === 'Dragon') ? 70 : -1;
     // Dedication: in our Main Phase, so Dark Magician of Chaos can attack; on their turn only to save a Dark Magician from
     // removal. Used at the start of their turn, it left the Chaos open to Snatch Steal and Dark Hole (deck trace, 2026-11-06).
-    if (n === 'Dedication through Light and Darkness') {
-      const dm = live(own).filter(x => name(x) === 'Dark Magician');
-      if (!dm.length) return -1;
+    if (cardName === 'Dedication through Light and Darkness') {
+      const darkMagicians = live(own).filter(x => name(x) === 'Dark Magician');
+      if (!darkMagicians.length) return -1;
       const wipe = (e.activeChain || []).some(
         l =>
           l.player !== p &&
@@ -1918,10 +1964,10 @@ export function deckPolicy(x) {
             'Bottomless Trap Hole'
           ].includes(e.name(l.code))
       );
-      return dm.some(threatened) || wipe || (e.player === p && (e.phase === 4 || e.phase === 256)) ? 95 : -1;
+      return darkMagicians.some(threatened) || wipe || (e.player === p && (e.phase === 4 || e.phase === 256)) ? 95 : -1;
     }
-    if (n === 'Amazoness Village') return [...own, ...hand].some(x => /Amazoness/.test(name(x))) ? 70 : -1;
-    if (n === "Harpies' Hunting Ground") {
+    if (cardName === 'Amazoness Village') return [...own, ...hand].some(x => /Amazoness/.test(name(x))) ? 70 : -1;
+    if (cardName === "Harpies' Hunting Ground") {
       const winged = a => live(a).filter(x => race(x) === 'Winged Beast').length;
       // flag Dec 11 (c00c2501): its "destroy 1 Spell/Trap" when a Harpie Lady is summoned is not optional. Activated before the
       // Normal Summon of a Cyber Harpie Lady with no Spell/Trap on their side, it had to destroy itself: summon first then.
@@ -1929,7 +1975,7 @@ export function deckPolicy(x) {
         return -1;
       return winged(own) > winged(enemy) || hand.some(x => /Harpie Lady/.test(name(x))) ? 70 : -1;
     }
-    if (n === 'Burst Breath') {
+    if (cardName === 'Burst Breath') {
       const dragon = live(own)
         .filter(x => race(x) === 'Dragon')
         .sort((a, b) => value(a) - value(b))[0];
@@ -1940,16 +1986,17 @@ export function deckPolicy(x) {
           .reduce((s, x) => s + value(x), 0);
       return hit(enemy) - hit(own) - value(dragon) >= 1500 ? 85 : -1;
     }
-    if (n === 'Soul Resurrection')
+    if (cardName === 'Soul Resurrection')
       return free > 0 && grave.some(x => monster(x) && data(x).type & 0x10 && Math.max(atk(x), defense(x)) >= 1500)
         ? 75
         : -1;
-    if (n === 'The Warrior Returning Alive') return grave.some(x => monster(x) && race(x) === 'Warrior') ? 85 : -1;
-    if (n === 'Adhesion Trap Hole')
+    if (cardName === 'The Warrior Returning Alive')
+      return grave.some(x => monster(x) && race(x) === 'Warrior') ? 85 : -1;
+    if (cardName === 'Adhesion Trap Hole')
       return chain && e.player === 1 - p && live(enemy).some(x => monster(x) && atk(x) >= 1600) ? 85 : -1;
     // It targets a face-up monster: a Set defender is not a legal target, and the core then offers only the
     // attacker, so the boost went to the opponent's monster (flag 8632cc82, 2026-11-10).
-    if (n === 'The Reliable Guardian')
+    if (cardName === 'The Reliable Guardian')
       return chain &&
         incoming &&
         incomingTarget &&
@@ -1960,26 +2007,26 @@ export function deckPolicy(x) {
         defense(incomingTarget) + 700 > atk(attacker)
         ? 90
         : -1;
-    if (n === 'Attack and Receive') return chain ? 90 : -1;
+    if (cardName === 'Attack and Receive') return chain ? 90 : -1;
     // With no rule Orca's effect was never used: a null score refuses any effect that says "destroy" (deck trace, 2026-11-06).
-    if (n === 'Orca Mega-Fortress of Darkness')
+    if (cardName === 'Orca Mega-Fortress of Darkness')
       return mainPhase && !(e.activeChain || []).length && orcaPick() ? 88 : -1;
     // Daedalus deck review, 2026-11-30 (Araw): its discard puts Levia-Dragon - Daedalus in the GY for a ready Premature Burial
     // (in hand) or Set Call of the Haunted, worth any bounce while Daedalus cannot be Normal Summoned now (smart handLoss
     // then picks Daedalus as the discard).
     const daedalusDiscard =
-      n === 'Abyss Soldier' &&
+      cardName === 'Abyss Soldier' &&
       hand.some(x => name(x) === 'Levia-Dragon - Daedalus') &&
       ((hand.some(x => name(x) === 'Premature Burial') && e.lp[p] > 800) ||
         back.some(x => !face(x) && name(x) === 'Call of the Haunted')) &&
       !(prompt?.summons || []).some(x => name(x) === 'Levia-Dragon - Daedalus');
-    if (n === 'Abyss Soldier')
+    if (cardName === 'Abyss Soldier')
       return mainPhase &&
-        hand.some(x => !same(x, c) && monster(x) && hasAttribute(x, 'WATER')) &&
+        hand.some(x => !same(x, card) && monster(x) && hasAttribute(x, 'WATER')) &&
         enemyCards.some(t => daedalusDiscard || bounceValue(t) >= 1500 || bounceOpens(t))
         ? 85
         : -1;
-    if (n === 'Dark Master - Zorc') {
+    if (cardName === 'Dark Master - Zorc') {
       const all = a =>
         live(a)
           .filter(monster)
@@ -2000,7 +2047,7 @@ export function deckPolicy(x) {
       const expected = (all(enemy) * 2) / 6 + (best(enemy) * 3) / 6 - all(own) / 6 + lethalOdds * 3000;
       return mainPhase && expected >= 500 && !planLethal(freeSummon()) ? 85 : -1;
     }
-    return importedCardValue(c, chain, n, mainPhase, attacker, defense);
+    return importedCardValue(card, chain, cardName, mainPhase, attacker, defense);
   }
   // Imported opponent cards (data/opponent-card-exceptions.json) that had no rule: without one the CPU
   // never chained them and skipped most of them in its Main Phase.
@@ -2024,29 +2071,29 @@ export function deckPolicy(x) {
   ]);
   const sphinxes = new Set(['Andro Sphinx', 'Sphinx Teleia', 'Theinen the Great Sphinx']);
   // Last tier of activation rules: cards imported from other decks (data/opponent-card-exceptions.json).
-  function importedCardValue(c, chain, n, mainPhase, attacker, defense) {
+  function importedCardValue(card, chain, cardName, mainPhase, attacker, defense) {
     const deck = q(p, L.DECK),
-      others = a => a.filter(x => !same(x, c));
+      others = a => a.filter(x => !same(x, card));
     // Damage the current attack would deal us.
     const incomingDamage = () => {
       if (!incoming || !attacker || !face(attacker)) return 0;
-      const t = incomingTarget;
-      return !t
+      const target = incomingTarget;
+      return !target
         ? battleDamage(atk(attacker), 1 - p)
-        : t.position & 1
-          ? battleDamage(Math.max(0, atk(attacker) - atk(t)), 1 - p)
+        : target.position & 1
+          ? battleDamage(Math.max(0, atk(attacker) - atk(target)), 1 - p)
           : 0;
     };
     // Flip-down monsters: Medusa Worm and Guardian Statue reuse their Flip Summon removal next turn; the others would only skip attacks.
     if (
-      ['Medusa Worm', 'Guardian Statue', 'Moai Interceptor Cannons', 'Great Spirit'].includes(n) &&
-      c.location === L.MZONE &&
+      ['Medusa Worm', 'Guardian Statue', 'Moai Interceptor Cannons', 'Great Spirit'].includes(cardName) &&
+      card.location === L.MZONE &&
       !chain
     )
-      return ['Medusa Worm', 'Guardian Statue'].includes(n) &&
+      return ['Medusa Worm', 'Guardian Statue'].includes(cardName) &&
         e.player === p &&
         e.phase === 256 &&
-        face(c) &&
+        face(card) &&
         live(enemy).length
         ? 82
         : -1;
@@ -2054,46 +2101,46 @@ export function deckPolicy(x) {
     // takes both Sphinxes with it) stays a free 3500 body, but its +3000 ATK costs 500 LP and a face-up Skill Drain negates it:
     // as a beneficial trigger it was paid for anyway (real core check).
     if (
-      n === 'Theinen the Great Sphinx' &&
-      c.location === L.MZONE &&
+      cardName === 'Theinen the Great Sphinx' &&
+      card.location === L.MZONE &&
       ([...back, ...theirBack].some(x => face(x) && !x.is_disabled && name(x) === 'Skill Drain') || e.lp[p] <= 1000)
     )
       return -1;
-    if (beneficialTriggers.has(n) || n === 'Medusa Worm' || n === 'Guardian Statue') return 85;
+    if (beneficialTriggers.has(cardName) || cardName === 'Medusa Worm' || cardName === 'Guardian Statue') return 85;
     // Ultimate Insect LV3/LV5 level up in our Standby Phase (1400 to 2300 to 2600, each with an ATK-cutting aura): always
     // worth it. With no rule the trigger was passed whenever another card triggered with it (2026-11-07).
-    if (n === 'Ultimate Insect LV3' || n === 'Ultimate Insect LV5') return 95;
-    if (n === 'King Dragun')
+    if (cardName === 'Ultimate Insect LV3' || cardName === 'Ultimate Insect LV5') return 95;
+    if (cardName === 'King Dragun')
       return mainPhase && free > 0 && hand.some(x => monster(x) && race(x) === 'Dragon') ? 88 : -1;
-    if (n === 'Blue-Eyes Shining Dragon') return chain && e.effect?.player === 1 - p ? 100 : -1;
-    if (n === 'Amazoness Scouts')
+    if (cardName === 'Blue-Eyes Shining Dragon') return chain && e.effect?.player === 1 - p ? 100 : -1;
+    if (cardName === 'Amazoness Scouts')
       return chain &&
         (e.activeChain || []).some(
           link =>
             !link.inactive &&
             link.player !== p &&
-            (link.targets || []).some(t => t.controller === p && !same(t, c) && /Amazoness/.test(name(t)))
+            (link.targets || []).some(t => t.controller === p && !same(t, card) && /Amazoness/.test(name(t)))
         )
         ? 95
         : -1;
     // A Set monster of ours is a fine Tribute too, never a Sacred Phoenix (Cats deck review, 2026-12-08).
-    if (n === 'Hand of Nephthys')
+    if (cardName === 'Hand of Nephthys')
       return mainPhase &&
         [...hand, ...deck].some(x => name(x) === 'Sacred Phoenix of Nephthys') &&
-        own.some(x => !same(x, c) && name(x) !== 'Sacred Phoenix of Nephthys' && (!face(x) || value(x) < 2000))
+        own.some(x => !same(x, card) && name(x) !== 'Sacred Phoenix of Nephthys' && (!face(x) || value(x) < 2000))
         ? 85
         : -1;
-    if (n === 'Gandora the Dragon of Destruction') {
+    if (cardName === 'Gandora the Dragon of Destruction') {
       if (!mainPhase || e.lp[p] < 2000) return -1;
       const loss = [...others(own), ...back].reduce((s, x) => s + value(x), 0),
         gain = enemyCards.reduce((s, x) => s + value(x), 0);
       return enemyCards.length >= 2 && gain >= loss + 2000 ? 90 : -1;
     }
-    if (n === 'Electric Virus')
+    if (cardName === 'Electric Virus')
       return mainPhase && free > 0 && live(enemy).some(t => ['Machine', 'Dragon'].includes(race(t)) && value(t) >= 1200)
         ? 95
         : -1;
-    if (n === 'Deck Devastation Virus') {
+    if (cardName === 'Deck Devastation Virus') {
       const tribute = own
         .filter(x => face(x) && hasAttribute(x, 'DARK') && atk(x) >= 2000)
         .sort((a, b) => value(a) - value(b))[0];
@@ -2105,22 +2152,23 @@ export function deckPolicy(x) {
         q(1 - p, L.HAND).length * 300;
       return gain >= value(tribute) ? 85 : -1; // It also hits their draws for two turns.
     }
-    if (n === 'Phoenix Wing Wind Blast') return handCost(c, 1) && best(enemyCards) >= 1500 ? 90 : -1;
-    if (n === 'Xing Zhen Hu') return (chain || mainPhase) && theirBack.filter(x => !face(x)).length >= 2 ? 80 : -1;
-    if (n === "Gorgon's Eye")
+    if (cardName === 'Phoenix Wing Wind Blast') return handCost(card, 1) && best(enemyCards) >= 1500 ? 90 : -1;
+    if (cardName === 'Xing Zhen Hu')
+      return (chain || mainPhase) && theirBack.filter(x => !face(x)).length >= 2 ? 80 : -1;
+    if (cardName === "Gorgon's Eye")
       return chain && live(enemy).some(t => !(t.position & 1) && data(t).type & 32 && value(t) >= 1200) ? 75 : -1;
     // Pyramid of Light is a Trap, so it is only ever activated Set in the Spell & Trap Zone: the old `c.location!==L.SZONE`
     // test refused it every time (Anubis deck review, 2026-11-30: 0 of 3,609 chances in 50 duels). It does nothing by itself,
     // so it is flipped in our Main Phase while an Andro Sphinx or Sphinx Teleia in hand can come out for 500 LP.
-    if (n === 'Pyramid of Light')
+    if (cardName === 'Pyramid of Light')
       return mainPhase &&
         free > 0 &&
         e.lp[p] > 500 &&
-        !back.some(x => face(x) && name(x) === n) &&
+        !back.some(x => face(x) && name(x) === cardName) &&
         hand.some(x => name(x) === 'Andro Sphinx' || name(x) === 'Sphinx Teleia')
         ? 80
         : -1;
-    if (n === 'Dark Renewal') {
+    if (cardName === 'Dark Renewal') {
       const caster = own.filter(x => face(x) && race(x) === 'Spellcaster').sort((a, b) => value(a) - value(b))[0];
       return chain &&
         caster &&
@@ -2129,18 +2177,18 @@ export function deckPolicy(x) {
         ? 90
         : -1;
     }
-    if (n === 'Damage Condenser') return chain && handCost(c, 1) && free > 0 && deck.some(monster) ? 80 : -1;
-    if (n === 'Release Restraint')
+    if (cardName === 'Damage Condenser') return chain && handCost(card, 1) && free > 0 && deck.some(monster) ? 80 : -1;
+    if (cardName === 'Release Restraint')
       return mainPhase &&
         own.some(x => face(x) && name(x) === 'Gearfried the Iron Knight') &&
         [...hand, ...deck].some(x => name(x) === 'Gearfried the Swordmaster')
         ? 90
         : -1;
     // A random die: only worth it against an attack that would otherwise finish us.
-    if (n === 'Roulette Spider') return chain && incomingDamage() >= e.lp[p] ? 90 : -1;
+    if (cardName === 'Roulette Spider') return chain && incomingDamage() >= e.lp[p] ? 90 : -1;
     // Position swaps for Kyky's Sergei Ivanoff deck (Discord 2026-11-28): Zero Gravity, Labyrinth of Nightmare and Earthquake
     // were never used. Giant Orc (2200/0) is stuck in Defense for two turns after attacking; card effects still turn it back.
-    if (n === 'Zero Gravity' || n === 'Labyrinth of Nightmare' || n === 'Earthquake') {
+    if (cardName === 'Zero Gravity' || cardName === 'Labyrinth of Nightmare' || cardName === 'Earthquake') {
       const guard = t => (t.position & 1 ? atk(t) : (t.defense ?? data(t).defense ?? 0)),
         movable = t => (prompt?.pos_changes || []).some(x => same(x, t));
       // What our face-up Defense monsters gain by attacking instead: a locked Giant Orc counts 2200, a Sheep Token nothing.
@@ -2151,7 +2199,7 @@ export function deckPolicy(x) {
       const unlock = live(own)
         .filter(locked)
         .reduce((s, t) => s + Math.max(0, atk(t) - guard(t)), 0);
-      if (n === 'Zero Gravity') {
+      if (cardName === 'Zero Gravity') {
         // Against an attack: the attacker goes to Defense and stops. Not when their face-up Defense monsters, which become
         // attackers, hit as hard; not for small hits; not on top of our own answer (it was chained onto our Sakuretsu Armor).
         if (chain && incoming && attacker && face(attacker) && attacker.position & 1) {
@@ -2163,10 +2211,10 @@ export function deckPolicy(x) {
           // Second Goblin with no Giant Orc to equip (sim review 2026-11-28).
           const floater = t =>
             ['Sinister Serpent', 'Sangan', 'Mystic Tomato', 'Witch of the Black Forest'].includes(name(t)) ||
-            !!(data(t).type & 0x4000) ||
+            !!(data(t).type & TYPE_TOKEN) ||
             (name(t) === 'Second Goblin' && !live(own).some(x => name(x) === 'Giant Orc'));
-          const t = incomingTarget,
-            lost = t && !floater(t) && guard(t) < atk(attacker) ? value(t) : 0;
+          const target = incomingTarget,
+            lost = target && !floater(target) && guard(target) < atk(attacker) ? value(target) : 0;
           return incomingDamage() + lost >= 1000 && fresh < atk(attacker) ? 92 : -1;
         }
         // At their End Phase: our locked monsters are back in Attack for our turn, and theirs cannot change back before it.
@@ -2180,10 +2228,10 @@ export function deckPolicy(x) {
         }
         return -1;
       }
-      if (n === 'Labyrinth of Nightmare') {
+      if (cardName === 'Labyrinth of Nightmare') {
         // Once face-up, each End Phase turns the turn player's face-up monsters: our Giant Orc that attacked is back in Attack
         // by our End Phase, and their attackers spend our turn in Defense. Not with weak face-up defenders it would expose.
-        if (c.location === L.SZONE && face(back.find(x => same(x, c)) || c)) return -1;
+        if (card.location === L.SZONE && face(back.find(x => same(x, card)) || card)) return -1;
         const orcs = live(own).filter(t =>
           ['Giant Orc', 'Goblin Attack Force', 'Spear Dragon'].includes(name(t))
         ).length;
@@ -2237,13 +2285,13 @@ export function deckPolicy(x) {
     // 50 duels). Every face-up monster goes to Attack Position and stays there: their face-up Defense walls become targets,
     // and our Giant Orc / Goblin Attack Force no longer lock themselves in Defense. Our Main Phase 1 only, when that gain
     // beats what it exposes: our weak face-up Defense monsters in front of their stronger attackers.
-    if (n === 'Final Attack Orders') {
+    if (cardName === 'Final Attack Orders') {
       if (
         chain ||
         e.player !== p ||
         e.phase !== 4 ||
         !prompt?.to_bp ||
-        [...back, ...theirBack].some(x => face(x) && name(x) === n)
+        [...back, ...theirBack].some(x => face(x) && name(x) === cardName)
       )
         return -1;
       const lockers = ['Giant Orc', 'Goblin Attack Force', 'Spear Dragon'],
@@ -2262,14 +2310,14 @@ export function deckPolicy(x) {
       let gain =
         live(own).filter(t => !(t.position & 1) && selfLock(t) && !movable(t)).length * 400 +
         live(own).filter(t => t.position & 1 && selfLock(t)).length * 300;
-      for (const t of live(enemy)
+      for (const foe of live(enemy)
         .filter(t => monster(t) && !(t.position & 1))
         .sort((a, b) => value(b) - value(a))) {
-        const i = ready.findIndex(v => v > atk(t));
-        if (i < 0) continue;
-        const wall = (t.defense ?? data(t).defense ?? 0) >= ready[i];
-        gain += battleDamage(ready[i] - Math.max(0, atk(t))) + (wall ? value(t) : 0);
-        ready.splice(i, 1);
+        const beater = ready.findIndex(v => v > atk(foe));
+        if (beater < 0) continue;
+        const wall = (foe.defense ?? data(foe).defense ?? 0) >= ready[beater];
+        gain += battleDamage(ready[beater] - Math.max(0, atk(foe))) + (wall ? value(foe) : 0);
+        ready.splice(beater, 1);
       }
       if (!enemy.length)
         gain += live(own)
@@ -2287,48 +2335,49 @@ export function deckPolicy(x) {
       return gain - loss >= 800 ? 78 : -1;
     }
     // Coach Goblin: a Normal Monster in hand (Tiger Axe here) goes under the Deck for a fresh card (2026-11-28).
-    if (n === 'Coach Goblin')
+    if (cardName === 'Coach Goblin')
       return chain && deck.length > 2 && hand.some(x => (data(x).type & 0x11) === 0x11 && !exodiaPieces.has(x.code))
         ? 80
         : -1;
-    if (n === 'Meteor of Destruction') return e.lp[1 - p] > 3000 ? 85 : -1;
-    if (n === 'Stronghold the Moving Fortress' || n === 'Swamp Mirrorer')
+    if (cardName === 'Meteor of Destruction') return e.lp[1 - p] > 3000 ? 85 : -1;
+    if (cardName === 'Stronghold the Moving Fortress' || cardName === 'Swamp Mirrorer')
       return chain && incoming && free > 0 && (!own.length || incomingDamage() >= 700)
         ? 85
         : mainPhase && free > 0
           ? 60
           : -1;
-    if (n === 'Attack Guidance Armor')
+    if (cardName === 'Attack Guidance Armor')
       return chain && incoming && attacker && face(attacker) && value(attacker) >= 1200 ? 95 : -1;
     // Draws to 3 but the opponent takes no damage this turn and the hand is lost at the End Phase.
-    if (n === 'Card of Demise') return mainPhase && !lethal && others(hand).length <= 1 && deck.length >= 4 ? 85 : -1;
-    if (n === 'Card of Sanctity') {
+    if (cardName === 'Card of Demise')
+      return mainPhase && !lethal && others(hand).length <= 1 && deck.length >= 4 ? 85 : -1;
+    if (cardName === 'Card of Sanctity') {
       const rest = [...others(hand), ...own, ...others(back)];
       return rest.length === 1 && value(rest[0]) < 1200 && deck.length >= 2 ? 85 : -1;
     }
-    if (n === 'Gold Sarcophagus') return mainPhase && deck.length > 3 ? 80 : -1;
-    if (n === 'Battery Charger')
+    if (cardName === 'Gold Sarcophagus') return mainPhase && deck.length > 3 ? 80 : -1;
+    if (cardName === 'Battery Charger')
       return e.lp[p] > 1500 && free > 0 && grave.some(x => /^Batteryman/.test(name(x))) ? 85 : -1;
     // Choosing what to shuffle back needs a hand-quality judgement the CPU does not make yet.
-    if (n === 'Magical Mallet' || n === 'Shifting Shadows') return -1;
+    if (cardName === 'Magical Mallet' || cardName === 'Shifting Shadows') return -1;
     return null;
   }
-  // The worth of picking card c as the target of effect n (the effect's card name): higher is chosen; -100000 means
-  // never; null means no rule here.
-  function targetScore(n, c, info) {
-    const ownCard = c.controller === p;
+  // The worth of picking `card` as the target of effect `effectName` (the effect's card name): higher is chosen;
+  // NEVER_TARGET means never; null means no rule here.
+  function targetScore(effectName, card, info) {
+    const ownCard = card.controller === p;
     // Legion takes Dark Magician from the Deck: GY copies keep Dark Magician Girl's ATK and stay revival targets (2026-11-06).
-    if (n === 'Legion the Fiend Jester' && [L.DECK, L.GRAVE].includes(c.location) && monster(c))
-      return ownCard ? 30000 + (c.location === L.DECK ? 1000 : 0) + atk(c) : -100000;
-    if (n === 'Dark Magician of Chaos' && c.location === L.GRAVE)
-      return ownCard && data(c).type & 2 ? 30000 + chaosSpell(c) : -100000;
+    if (effectName === 'Legion the Fiend Jester' && [L.DECK, L.GRAVE].includes(card.location) && monster(card))
+      return ownCard ? 30000 + (card.location === L.DECK ? 1000 : 0) + atk(card) : NEVER_TARGET;
+    if (effectName === 'Dark Magician of Chaos' && card.location === L.GRAVE)
+      return ownCard && data(card).type & 2 ? 30000 + chaosSpell(card) : NEVER_TARGET;
     // Revival: Dark Magician opens Dark Magic Attack and Dedication. An equal 2500 Summoned Skull was revived beside a Dark
     // Magic Attack facing three set cards (deck trace, 2026-11-06). Same scale as duel.js's default revival score (ATK).
     if (
-      ['Monster Reborn', 'Premature Burial', 'Call of the Haunted'].includes(n) &&
+      ['Monster Reborn', 'Premature Burial', 'Call of the Haunted'].includes(effectName) &&
       ownCard &&
-      c.location === L.GRAVE &&
-      name(c) === 'Dark Magician'
+      card.location === L.GRAVE &&
+      name(card) === 'Dark Magician'
     ) {
       const attack = has(hand, 'Dark Magic Attack') && theirBack.length ? Math.min(1800, 600 * theirBack.length) : 0;
       const dedication =
@@ -2336,36 +2385,37 @@ export function deckPolicy(x) {
         [...hand, ...q(p, L.DECK), ...grave].some(t => name(t) === 'Dark Magician of Chaos')
           ? 600
           : 0;
-      if (attack || dedication) return atk(c) + attack + dedication;
+      if (attack || dedication) return atk(card) + attack + dedication;
     }
     // Orca: the Tribute is the Fish its best use needs, then the opponent's most valuable card (2026-11-06).
-    if (n === 'Orca Mega-Fortress of Darkness') {
+    if (effectName === 'Orca Mega-Fortress of Darkness') {
       if (e.selectionHint === 500)
-        return ownCard ? (name(c) === orcaPick()?.fodder ? 50000 : 40000) - value(c) : -100000;
-      return ownCard ? -100000 : 30000 + value(c);
+        return ownCard ? (name(card) === orcaPick()?.fodder ? 50000 : 40000) - value(card) : NEVER_TARGET;
+      return ownCard ? NEVER_TARGET : 30000 + value(card);
     }
     // Abyss Soldier bounces the card that costs them most, or the lone monster in the way of our attacks (2026-11-06).
-    if (n === 'Abyss Soldier' && c.location !== L.HAND)
-      return ownCard ? -100000 : 30000 + bounceValue(c) + (bounceOpens(c) ? 1000 : 0) + value(c) * 0.1;
+    if (effectName === 'Abyss Soldier' && card.location !== L.HAND)
+      return ownCard ? NEVER_TARGET : 30000 + bounceValue(card) + (bounceOpens(card) ? 1000 : 0) + value(card) * 0.1;
     // Jirai Gumo's attacks cost half our LP on a lost coin toss: revived over an equal Empress Mantis, it never attacked (deck trace, 2026-11-06).
     // Capped at 1000: an LP/4 penalty revived a 1000 Sangan over a 2200 Gumo that still blocks (deck trace, 2026-11-07).
     if (
-      ['Monster Reborn', 'Premature Burial', 'Call of the Haunted'].includes(n) &&
-      c.location === L.GRAVE &&
-      name(c) === 'Jirai Gumo'
+      ['Monster Reborn', 'Premature Burial', 'Call of the Haunted'].includes(effectName) &&
+      card.location === L.GRAVE &&
+      name(card) === 'Jirai Gumo'
     )
-      return atk(c) - Math.min(1000, Math.floor(e.lp[p] / 4));
+      return atk(card) - Math.min(1000, Math.floor(e.lp[p] / 4));
     // Mother Grizzly beside a face-up Orca floats the Fish that Orca can Tribute for its removal (2026-11-06).
     if (
-      n === 'Mother Grizzly' &&
+      effectName === 'Mother Grizzly' &&
       ownCard &&
-      c.location === L.DECK &&
-      monster(c) &&
+      card.location === L.DECK &&
+      monster(card) &&
       live(own).some(x => name(x) === 'Orca Mega-Fortress of Darkness')
     ) {
       const fuel =
-        (name(c) === 'Torpedo Fish' && enemy.length) || (name(c) === 'Cannonball Spear Shellfish' && theirBack.length);
-      return 30000 + atk(c) + (fuel ? 1000 : 0);
+        (name(card) === 'Torpedo Fish' && enemy.length) ||
+        (name(card) === 'Cannonball Spear Shellfish' && theirBack.length);
+      return 30000 + atk(card) + (fuel ? 1000 : 0);
     }
     // Mystic Tomato: a floated Legion still searches when it dies; a face-up Cyber Jar never flips (deck trace, 2026-11-06).
     // A Hex comes face-up to fuse next turn with a Blowback Dragon we have (Gatling Hex deck review, 2026-11-30).
@@ -2389,15 +2439,15 @@ export function deckPolicy(x) {
     // Fish Force deck review round 2, 2026-11-30b (Nazz): Mother Grizzly floated the first 1200 vanilla (Flying Penguin, Aqua
     // Madoor, Jellyfish: 9 of 11). Star Boy gives our other face-up WATER monsters 500 ATK, Nightmare Penguin 200, and Yomi Ship
     // destroys the next monster that destroys it while an attack of theirs is still to come.
-    if (n === 'Mother Grizzly' && ownCard && c.location === L.DECK && monster(c)) {
+    if (effectName === 'Mother Grizzly' && ownCard && card.location === L.DECK && monster(card)) {
       const others = live(own).filter(x => water(x) && name(x) !== 'Mother Grizzly').length,
-        base = data(c).attack || 0;
+        base = data(card).attack || 0;
       const bonus =
-        name(c) === 'Star Boy'
+        name(card) === 'Star Boy'
           ? 500 * (others + 1)
-          : name(c) === 'Nightmare Penguin'
+          : name(card) === 'Nightmare Penguin'
             ? 200 * (others + 1)
-            : name(c) === 'Yomi Ship' && theirAttackLeft()
+            : name(card) === 'Yomi Ship' && theirAttackLeft()
               ? 900
               : 0;
       return 30000 + base + bonus;
@@ -2405,37 +2455,37 @@ export function deckPolicy(x) {
     // Salvage (same review): the two WATER monsters worth most back in hand, not the plain 1200s (Nightmare Penguin, never taken,
     // bounces a card when flipped; Mother Grizzly floats; Torpedo Fish and Cannonball Spear Shellfish fuel an Orca we hold), a
     // second copy of what we already hold counts less.
-    if (n === 'Salvage' && ownCard && c.location === L.GRAVE && monster(c)) {
+    if (effectName === 'Salvage' && ownCard && card.location === L.GRAVE && monster(card)) {
       const orca = [...hand, ...live(own)].some(x => name(x) === 'Orca Mega-Fortress of Darkness'),
-        nm = name(c);
+        pickName = name(card);
       const bonus =
-        nm === 'Nightmare Penguin' && (enemy.length || theirBack.length)
+        pickName === 'Nightmare Penguin' && (enemy.length || theirBack.length)
           ? 1500
-          : nm === 'Mother Grizzly'
+          : pickName === 'Mother Grizzly'
             ? 600
-            : nm === 'Yomi Ship'
+            : pickName === 'Yomi Ship'
               ? 400
-              : nm === 'Star Boy'
+              : pickName === 'Star Boy'
                 ? 700
-                : (nm === 'Torpedo Fish' || nm === 'Cannonball Spear Shellfish') && orca
+                : (pickName === 'Torpedo Fish' || pickName === 'Cannonball Spear Shellfish') && orca
                   ? 1200
                   : 0;
-      return 30000 + (data(c).attack || 0) + bonus - (has(hand, nm) ? 800 : 0);
+      return 30000 + (data(card).attack || 0) + bonus - (has(hand, pickName) ? 800 : 0);
     }
     if (
-      n === 'Mystic Tomato' &&
+      effectName === 'Mystic Tomato' &&
       ownCard &&
-      c.location === L.DECK &&
-      name(c) === HEX &&
+      card.location === L.DECK &&
+      name(card) === HEX &&
       hexWanted() &&
       !theirAttackLeft()
     )
       return 32500;
     if (
-      n === 'Mystic Tomato' &&
+      effectName === 'Mystic Tomato' &&
       ownCard &&
-      c.location === L.DECK &&
-      name(c) === 'Spirit Reaper' &&
+      card.location === L.DECK &&
+      name(card) === 'Spirit Reaper' &&
       [...hand, ...own, ...q(p, L.DECK)].some(x => name(x) === HEX) &&
       !theirAttackLeft() &&
       hand.some(
@@ -2447,10 +2497,10 @@ export function deckPolicy(x) {
     // while another attacker of theirs still to attack beats 1500 ATK, another Mystic Tomato floats again where Snipe Hunter
     // (the highest ATK) just dies to that attack (deck trace: Snipe Hunter called, attacked at once for 1500 damage).
     if (
-      n === 'Mystic Tomato' &&
+      effectName === 'Mystic Tomato' &&
       ownCard &&
-      c.location === L.DECK &&
-      name(c) === 'Mystic Tomato' &&
+      card.location === L.DECK &&
+      name(card) === 'Mystic Tomato' &&
       e.player !== p &&
       e.phase >= 8 &&
       e.phase < 0x100 &&
@@ -2465,44 +2515,45 @@ export function deckPolicy(x) {
       )
     )
       return 32000;
-    if (n === 'Mystic Tomato' && ownCard && c.location === L.DECK && monster(c))
+    if (effectName === 'Mystic Tomato' && ownCard && card.location === L.DECK && monster(card))
       return (
         30000 +
-        atk(c) +
-        (name(c) === 'Legion the Fiend Jester' && legionSearch() ? 1000 : 0) -
-        (name(c) === 'Cyber Jar' ? 2000 : 0)
+        atk(card) +
+        (name(card) === 'Legion the Fiend Jester' && legionSearch() ? 1000 : 0) -
+        (name(card) === 'Cyber Jar' ? 2000 : 0)
       );
     // A search takes the card that starts a line with what is already in hand.
     if (
-      n === 'Reinforcement of the Army' &&
+      effectName === 'Reinforcement of the Army' &&
       ownCard &&
-      c.location === L.DECK &&
-      name(c) === 'Marauding Captain' &&
-      hand.some(x => monster(x) && lvl(x) <= 4 && !same(x, c))
+      card.location === L.DECK &&
+      name(card) === 'Marauding Captain' &&
+      hand.some(x => monster(x) && lvl(x) <= 4 && !same(x, card))
     )
       return 60000;
-    if (n === 'Pitch-Black Power Stone') return ownCard && spellCounterUsers.has(name(c)) ? 50000 : -100000;
+    if (effectName === 'Pitch-Black Power Stone')
+      return ownCard && spellCounterUsers.has(name(card)) ? 50000 : NEVER_TARGET;
     // Union support: boost or re-arm our strongest monster; Formation Union picks a Union, then its partner.
-    if (['Union Attack', 'Combination Attack', 'Formation Union'].includes(n))
-      return ownCard && c.location === L.MZONE ? 30000 + atk(c) : -100000;
-    if (n === 'Magical Dimension') {
+    if (['Union Attack', 'Combination Attack', 'Formation Union'].includes(effectName))
+      return ownCard && card.location === L.MZONE ? 30000 + atk(card) : NEVER_TARGET;
+    if (effectName === 'Magical Dimension') {
       // Three choices: the Tribute (our monsters on the field): the cheapest; the Spellcaster to Special Summon
       // (from our hand): the strongest; then the optional destroy: their best. Hand cards are ours too, so the
       // location tells the summon apart from the Tribute (user, 2026-11-04).
       const cands = info.cands || [];
       // Hand cards are face-down, so targetValue rates every one 1000: compare ATK instead (flag, 2026-11-05).
-      if (cands.length && cands.every(x => x.controller === p && x.location === L.HAND)) return 30000 + atk(c);
+      if (cands.length && cands.every(x => x.controller === p && x.location === L.HAND)) return 30000 + atk(card);
       const tribute = cands.every(x => x.controller === p);
-      return tribute ? (ownCard ? 20000 - value(c) : -100000) : ownCard ? -100000 : 30000 + value(c);
+      return tribute ? (ownCard ? 20000 - value(card) : NEVER_TARGET) : ownCard ? NEVER_TARGET : 30000 + value(card);
     }
-    if (n === 'The Agent of Creation - Venus')
-      return ownCard && name(c) === 'Mystical Shine Ball' && [L.HAND, L.DECK].includes(c.location)
-        ? 50000 + atk(c)
-        : -100000;
+    if (effectName === 'The Agent of Creation - Venus')
+      return ownCard && name(card) === 'Mystical Shine Ball' && [L.HAND, L.DECK].includes(card.location)
+        ? 50000 + atk(card)
+        : NEVER_TARGET;
     // Milus Radiant counts with the 500 ATK its aura gives itself, the other pick and our face-up EARTH monsters, less
     // their face-up EARTH monsters it also lifts (Animal March review, 2026-11-29: it lost to Nimble Momonga on ATK alone).
     // Gyaku-Gire Panda counts its 500 per monster of theirs (Rescue Cat OTK deck review, 2026-11-30: 800 lost to Milus at 1300).
-    if (n === 'Rescue Cat') {
+    if (effectName === 'Rescue Cat') {
       const missing = has(hand, 'Ojama Delta Hurricane!!') ? ojamaMissing() : [],
         earth = x => face(x) && hasAttribute(x, 'EARTH'),
         aura = x =>
@@ -2519,41 +2570,48 @@ export function deckPolicy(x) {
         .filter(x => x.controller === p && x.location === L.DECK && monster(x) && race(x) === 'Beast' && lvl(x) <= 3)
         .sort((a, b) => key(b) - key(a))
         .filter((x, i, a) => !missing.includes(name(x)) || a.findIndex(y => name(y) === name(x)) === i);
-      return eligible.slice(0, 2).some(x => same(x, c)) ? 50000 + atk(c) : -100000;
+      return eligible.slice(0, 2).some(x => same(x, card)) ? 50000 + atk(card) : NEVER_TARGET;
     }
-    if (n === 'Juragedo') return raBoostScore(c) >= 0 ? 30000 + raBoostScore(c) : -100000;
-    if (n === 'Human-Wave Tactics') return ownCard && c.location === L.DECK && lowNormal(c) ? 30000 + atk(c) : -100000;
-    if (n === 'Enchanting Fitting Room') return ownCard && lowNormal(c) ? 30000 + atk(c) : -100000;
+    if (effectName === 'Juragedo') return raBoostScore(card) >= 0 ? 30000 + raBoostScore(card) : NEVER_TARGET;
+    if (effectName === 'Human-Wave Tactics')
+      return ownCard && card.location === L.DECK && lowNormal(card) ? 30000 + atk(card) : NEVER_TARGET;
+    if (effectName === 'Enchanting Fitting Room') return ownCard && lowNormal(card) ? 30000 + atk(card) : NEVER_TARGET;
     // Gold Sarcophagus: The First Sarcophagus, else Great Dezard (Badaaron, 2026-11-28); a copy already held counts for less.
     // The Second/Third Sarcophagus, Spirit of the Pharaoh and Fushioh Richie are fetched from the Deck by their lines:
     // banished they stall them two turns (it banished Fushioh Richie, the top ATK, every time).
-    if (n === 'Gold Sarcophagus' && ownCard && c.location === L.DECK) {
-      const k = name(c),
-        held = [...hand, ...back, ...own].some(x => name(x) === k);
-      if (k === 'The First Sarcophagus') return held ? 20000 : 60000;
-      if (k === 'Great Dezard') return held ? 15000 : 50000;
-      if (['The Second Sarcophagus', 'The Third Sarcophagus', 'Spirit of the Pharaoh', 'Fushioh Richie'].includes(k))
+    if (effectName === 'Gold Sarcophagus' && ownCard && card.location === L.DECK) {
+      const pickName = name(card),
+        held = [...hand, ...back, ...own].some(x => name(x) === pickName);
+      if (pickName === 'The First Sarcophagus') return held ? 20000 : 60000;
+      if (pickName === 'Great Dezard') return held ? 15000 : 50000;
+      if (
+        ['The Second Sarcophagus', 'The Third Sarcophagus', 'Spirit of the Pharaoh', 'Fushioh Richie'].includes(
+          pickName
+        )
+      )
         return -50000;
     }
     // Any Field Spell from the Deck, Pandemonium first (T4 review, 2026-11-24: Terraforming was never used outside Archfiends).
-    if (n === 'Terraforming')
-      return ownCard && c.location === L.DECK && data(c).type & 0x80000
-        ? name(c) === 'Pandemonium'
+    if (effectName === 'Terraforming')
+      return ownCard && card.location === L.DECK && data(card).type & 0x80000
+        ? name(card) === 'Pandemonium'
           ? 50000
           : 30000
-        : -100000;
-    if (n === 'Pandemonium')
-      return ownCard && c.location === L.DECK && monster(c) && name(c).includes('Archfiend') ? 30000 + atk(c) : -100000;
-    if (n === 'Frontline Base')
-      return ownCard && c.location === L.HAND && data(c).type & 1024 && lvl(c) <= 4
-        ? 50000 + projectedAttack(c)
-        : -100000;
+        : NEVER_TARGET;
+    if (effectName === 'Pandemonium')
+      return ownCard && card.location === L.DECK && monster(card) && name(card).includes('Archfiend')
+        ? 30000 + atk(card)
+        : NEVER_TARGET;
+    if (effectName === 'Frontline Base')
+      return ownCard && card.location === L.HAND && data(card).type & 1024 && lvl(card) <= 4
+        ? 50000 + projectedAttack(card)
+        : NEVER_TARGET;
     // Last Will takes Second Goblin for a face-up Giant Orc that has no Union yet; it took Mystic Tomato (2026-11-28).
     if (
-      n === 'Last Will' &&
+      effectName === 'Last Will' &&
       ownCard &&
-      c.location === L.DECK &&
-      name(c) === 'Second Goblin' &&
+      card.location === L.DECK &&
+      name(card) === 'Second Goblin' &&
       own.some(
         x =>
           face(x) &&
@@ -2563,38 +2621,40 @@ export function deckPolicy(x) {
     )
       return 50000;
     // Coach Goblin's cost: the weakest Normal Monster goes back (Tiger Axe before Battle Steer; revised Sergei list, 2026-11-29).
-    if (n === 'Coach Goblin' && ownCard && c.location === L.HAND) return 10000 - Math.max(0, atk(c));
-    if (n === 'Ninjitsu Art of Transformation')
+    if (effectName === 'Coach Goblin' && ownCard && card.location === L.HAND) return 10000 - Math.max(0, atk(card));
+    if (effectName === 'Ninjitsu Art of Transformation')
       return ownCard &&
-        [L.HAND, L.DECK].includes(c.location) &&
-        monster(c) &&
-        ['Beast', 'Winged Beast', 'Insect'].includes(race(c))
-        ? 30000 + projectedAttack(c)
-        : -100000;
+        [L.HAND, L.DECK].includes(card.location) &&
+        monster(card) &&
+        ['Beast', 'Winged Beast', 'Insect'].includes(race(card))
+        ? 30000 + projectedAttack(card)
+        : NEVER_TARGET;
     // Level Up! sends the LV monster with the most to gain from a higher level, then summons the best higher level its text names.
-    if (n === 'Level Up!') {
-      if (!ownCard || !monster(c)) return -100000;
-      if (c.location === L.MZONE) {
-        const ups = [...hand, ...q(p, L.DECK)].filter(x => monster(x) && levelUpFrom(c, x));
-        return ups.length ? 50000 + Math.max(...ups.map(x => atk(x))) - atk(c) : -100000;
+    if (effectName === 'Level Up!') {
+      if (!ownCard || !monster(card)) return NEVER_TARGET;
+      if (card.location === L.MZONE) {
+        const ups = [...hand, ...q(p, L.DECK)].filter(x => monster(x) && levelUpFrom(card, x));
+        return ups.length ? 50000 + Math.max(...ups.map(x => atk(x))) - atk(card) : NEVER_TARGET;
       }
-      return [L.HAND, L.DECK].includes(c.location)
-        ? 50000 + (levelUpTarget(c) ? 10000 : 0) + projectedAttack(c)
-        : -100000;
+      return [L.HAND, L.DECK].includes(card.location)
+        ? 50000 + (levelUpTarget(card) ? 10000 : 0) + projectedAttack(card)
+        : NEVER_TARGET;
     }
     // Cocoon of Evolution - S: Tribute the weakest Moth, then Summon the strongest Insect in the hand.
-    if (n === 'Cocoon of Evolution - S') {
-      if (!ownCard || !monster(c)) return -100000;
-      if (c.location === L.MZONE) return /\bMoth\b/i.test(name(c)) ? 50000 - atk(c) : -100000;
-      return c.location === L.HAND && race(c) === 'Insect' ? 50000 + projectedAttack(c) : -100000;
+    if (effectName === 'Cocoon of Evolution - S') {
+      if (!ownCard || !monster(card)) return NEVER_TARGET;
+      if (card.location === L.MZONE) return /\bMoth\b/i.test(name(card)) ? 50000 - atk(card) : NEVER_TARGET;
+      return card.location === L.HAND && race(card) === 'Insect' ? 50000 + projectedAttack(card) : NEVER_TARGET;
     }
-    if (n === 'Kaibaman')
-      return ownCard && c.location === L.HAND && name(c) === 'Blue-Eyes White Dragon'
-        ? 50000 + projectedAttack(c)
-        : -100000;
-    if (n === 'The Creator Incarnate')
-      return ownCard && c.location === L.HAND && name(c) === 'The Creator' ? 50000 + projectedAttack(c) : -100000;
-    if (n === 'Riryoku') {
+    if (effectName === 'Kaibaman')
+      return ownCard && card.location === L.HAND && name(card) === 'Blue-Eyes White Dragon'
+        ? 50000 + projectedAttack(card)
+        : NEVER_TARGET;
+    if (effectName === 'The Creator Incarnate')
+      return ownCard && card.location === L.HAND && name(card) === 'The Creator'
+        ? 50000 + projectedAttack(card)
+        : NEVER_TARGET;
+    if (effectName === 'Riryoku') {
       const cands = (info.cands || []).filter(x => x.location === L.MZONE && face(x)),
         friends = cands.filter(x => x.controller === p).sort((a, b) => atk(b) - atk(a)),
         foes = cands.filter(x => x.controller !== p).sort((a, b) => atk(b) - atk(a));
@@ -2604,45 +2664,51 @@ export function deckPolicy(x) {
       if (info.min === 1 && cands.length === 2) {
         const lose =
           foes.find(x => x.position & 1) || friends.filter(x => x !== attacker).sort((a, b) => atk(a) - atk(b))[0];
-        return lose && same(c, lose) ? 100000 + atk(c) : -100000;
+        return lose && same(card, lose) ? 100000 + atk(card) : NEVER_TARGET;
       }
       const bestFriend = attacker || friends[0],
         bestFoe = foes.filter(x => x.position & 1).sort((a, b) => atk(b) - atk(a))[0];
       if (bestFriend && bestFoe)
-        return same(c, bestFriend) ? 100000 + atk(c) : same(c, bestFoe) ? 50000 + atk(c) : -100000;
+        return same(card, bestFriend) ? 100000 + atk(card) : same(card, bestFoe) ? 50000 + atk(card) : NEVER_TARGET;
       if (friends.length >= 2)
-        return same(c, bestFriend) ? 100000 + atk(c) : same(c, friends.at(-1)) ? 50000 - atk(c) : -100000;
-      return -100000;
+        return same(card, bestFriend)
+          ? 100000 + atk(card)
+          : same(card, friends.at(-1))
+            ? 50000 - atk(card)
+            : NEVER_TARGET;
+      return NEVER_TARGET;
     }
-    if (n === 'Cestus of Dagla')
-      return ownCard && race(c) === 'Fairy' && battleReady(own.find(x => same(x, c)) || c) ? 20000 + atk(c) : -100000;
-    if (['Polymerization', 'Cybernetic Fusion Support'].includes(n)) {
-      if (c.location === L.EXTRA) {
-        const plan = fusionPlan(c, n === 'Cybernetic Fusion Support' || e.fusionSupport?.[p] === e.turn);
-        return plan ? 20000 + plan.score : -100000;
+    if (effectName === 'Cestus of Dagla')
+      return ownCard && race(card) === 'Fairy' && battleReady(own.find(x => same(x, card)) || card)
+        ? 20000 + atk(card)
+        : NEVER_TARGET;
+    if (['Polymerization', 'Cybernetic Fusion Support'].includes(effectName)) {
+      if (card.location === L.EXTRA) {
+        const plan = fusionPlan(card, effectName === 'Cybernetic Fusion Support' || e.fusionSupport?.[p] === e.turn);
+        return plan ? 20000 + plan.score : NEVER_TARGET;
       }
       // Soul Hunter deck review, 2026-12-08: while our Crush Card Virus is unused, its Tribute (a DARK monster with 1000 or less
       // ATK, no Flip monster) goes last (game 45: Invader and Hex were fused, Lord of the Lamp kept, three 1500+ monsters left).
       const virusKept =
         [...hand, ...back].some(x => name(x) === 'Crush Card Virus' && !face(x)) &&
-        hasAttribute(c, 'DARK') &&
-        (data(c).attack ?? 0) <= 1000 &&
-        !(data(c).type & 0x200000);
-      if (ownCard && [L.MZONE, L.HAND, L.GRAVE].includes(c.location))
-        return -Math.max(0, atk(c)) + (c.location === L.GRAVE ? 4000 : 0) - (virusKept ? 2000 : 0);
+        hasAttribute(card, 'DARK') &&
+        (data(card).attack ?? 0) <= 1000 &&
+        !(data(card).type & TYPE_FLIP);
+      if (ownCard && [L.MZONE, L.HAND, L.GRAVE].includes(card.location))
+        return -Math.max(0, atk(card)) + (card.location === L.GRAVE ? 4000 : 0) - (virusKept ? 2000 : 0);
     }
     // A Cat of Ill Omen puts a Trap from the Deck on top of it (Anubis deck review, 2026-11-30): every Trap scored 1000, so it
     // never chose Pyramid of Light on purpose. Pyramid while we hold none and an Andro Sphinx or Sphinx Teleia waits in hand
     // or Deck; Skill Drain once Pyramid is in hand or on the field. Other decks keep the old order.
-    if (n === 'A Cat of Ill Omen' && ownCard && c.location === L.DECK) {
+    if (effectName === 'A Cat of Ill Omen' && ownCard && card.location === L.DECK) {
       const held = t => [...hand, ...back].some(x => name(x) === t);
       if (
-        name(c) === 'Pyramid of Light' &&
-        !held(name(c)) &&
+        name(card) === 'Pyramid of Light' &&
+        !held(name(card)) &&
         [...hand, ...q(p, L.DECK)].some(x => name(x) === 'Andro Sphinx' || name(x) === 'Sphinx Teleia')
       )
         return 200000;
-      if (name(c) === 'Skill Drain' && held('Pyramid of Light') && !held(name(c))) return 150000;
+      if (name(card) === 'Skill Drain' && held('Pyramid of Light') && !held(name(card))) return 150000;
     }
     if (
       [
@@ -2652,22 +2718,22 @@ export function deckPolicy(x) {
         'Senju of the Thousand Hands',
         'Manju of the Ten Thousand Hands',
         'Fusion Sage'
-      ].includes(n) &&
+      ].includes(effectName) &&
       ownCard &&
-      [L.DECK, L.GRAVE].includes(c.location)
+      [L.DECK, L.GRAVE].includes(card.location)
     ) {
-      if (n === 'Fusion Sage') return name(c) === 'Polymerization' ? 100000 : -100000;
-      if (n === 'Senju of the Thousand Hands' || n === 'Manju of the Ten Thousand Hands') {
-        const counterpart = e.cards.get(c.code)?.desc || '';
-        return hand.some(t => counterpart.includes(name(t)) || (e.cards.get(t.code)?.desc || '').includes(name(c)))
-          ? 50000 + atk(c)
-          : atk(c);
+      if (effectName === 'Fusion Sage') return name(card) === 'Polymerization' ? 100000 : NEVER_TARGET;
+      if (effectName === 'Senju of the Thousand Hands' || effectName === 'Manju of the Ten Thousand Hands') {
+        const counterpart = e.cards.get(card.code)?.desc || '';
+        return hand.some(t => counterpart.includes(name(t)) || (e.cards.get(t.code)?.desc || '').includes(name(card)))
+          ? 50000 + atk(card)
+          : atk(card);
       }
-      return name(c) === 'Destiny Board' && boardPlan ? 100000 : spellValue(c);
+      return name(card) === 'Destiny Board' && boardPlan ? 100000 : spellValue(card);
     }
     // Soul Hunter deck review, 2026-12-08 (Xaddgx: "utilize The Dark - Hex-Sealed Fusion as a Polymerization when grabbing Soul
     // Charge targets"): Hex and the rest of a DARK Fusion's materials come back together when that Fusion beats their best.
-    if (n === 'Soul Charge' && ownCard && c.location === L.GRAVE) {
+    if (effectName === 'Soul Charge' && ownCard && card.location === L.GRAVE) {
       const hex = grave.find(x => name(x) === HEX),
         plan =
           hex && effectsEnabled(p)
@@ -2678,11 +2744,12 @@ export function deckPolicy(x) {
                 )
                 .sort((a, b) => atk(b.fusion) - atk(a.fusion))[0]
             : null;
-      const pair = !!plan && (same(c, hex) || plan.used.some(u => same(u, c)));
-      return atk(c) + (['Jinzo', 'Pyramid Turtle'].includes(name(c)) ? 800 : 0) + (pair ? 2000 : 0);
+      const pair = !!plan && (same(card, hex) || plan.used.some(u => same(u, card)));
+      return atk(card) + (['Jinzo', 'Pyramid Turtle'].includes(name(card)) ? 800 : 0) + (pair ? 2000 : 0);
     }
-    if (n === 'Soul Charge') return -100000;
-    if (['Magical Stone Excavation', 'Spell Reproduction'].includes(n) && c.location === L.GRAVE) return spellValue(c);
+    if (effectName === 'Soul Charge') return NEVER_TARGET;
+    if (['Magical Stone Excavation', 'Spell Reproduction'].includes(effectName) && card.location === L.GRAVE)
+      return spellValue(card);
     if (
       [
         'Night Assailant',
@@ -2692,28 +2759,28 @@ export function deckPolicy(x) {
         'Bait Doll',
         'Nobleman of Extermination',
         'Double Snare'
-      ].includes(n) &&
-      [L.MZONE, L.SZONE].includes(c.location)
+      ].includes(effectName) &&
+      [L.MZONE, L.SZONE].includes(card.location)
     )
-      return ownCard ? -100000 : 20000 + value(c);
+      return ownCard ? NEVER_TARGET : 20000 + value(card);
     // Gatling Dragon destroys one monster per head, ours once theirs run out: then the cheapest of ours (a Sheep Token before a
     // Blowback Dragon), Gatling Dragon itself last; all ours tied at -100000 before (Gatling Hex deck review, 2026-11-30).
-    if (n === 'Gatling Dragon' && ownCard && c.location === L.MZONE)
+    if (effectName === 'Gatling Dragon' && ownCard && card.location === L.MZONE)
       return (
-        -100000 -
-        (name(c) === 'Gatling Dragon'
+        NEVER_TARGET -
+        (name(card) === 'Gatling Dragon'
           ? 50000
-          : Math.max(0, atk(c), c.defense ?? 0) + (c.owner !== undefined && c.owner !== p ? -1000 : 0))
+          : Math.max(0, atk(card), card.defense ?? 0) + (card.owner !== undefined && card.owner !== p ? -1000 : 0))
       );
     // Hex (Gatling Hex deck review, 2026-11-30): the Fusion its plan picked; for materials, the one that already attacked.
-    if (n === HEX && c.location === L.EXTRA) {
+    if (effectName === HEX && card.location === L.EXTRA) {
       const pick = hexBest(own.find(x => face(x) && name(x) === HEX));
-      return (pick && same(pick.fusion, c)) || (pick && name(pick.fusion) === name(c))
+      return (pick && same(pick.fusion, card)) || (pick && name(pick.fusion) === name(card))
         ? 50000
-        : 20000 + Math.max(0, atk(c));
+        : 20000 + Math.max(0, atk(card));
     }
-    if (n === HEX && ownCard && c.location === L.MZONE && name(c) !== HEX)
-      return 10000 - Math.max(0, atk(c)) + (c.attack_count > 0 ? 3000 : 0);
+    if (effectName === HEX && ownCard && card.location === L.MZONE && name(card) !== HEX)
+      return 10000 - Math.max(0, atk(card)) + (card.attack_count > 0 ? 3000 : 0);
     if (
       [
         'Gatling Dragon',
@@ -2727,18 +2794,23 @@ export function deckPolicy(x) {
         'Phoenix Wing Wind Blast',
         'Xing Zhen Hu',
         'Attack Guidance Armor'
-      ].includes(n) &&
-      [L.MZONE, L.SZONE].includes(c.location)
+      ].includes(effectName) &&
+      [L.MZONE, L.SZONE].includes(card.location)
     )
-      return ownCard ? -100000 : 20000 + value(c);
+      return ownCard ? NEVER_TARGET : 20000 + value(card);
     if (
-      ['Mind Control', 'Brain Control', 'Rafflesia Seduction', 'Electric Virus'].includes(n) &&
-      c.location === L.MZONE
+      ['Mind Control', 'Brain Control', 'Rafflesia Seduction', 'Electric Virus'].includes(effectName) &&
+      card.location === L.MZONE
     )
-      return ownCard ? -100000 : 20000 + (face(c) ? atk(c) : 900);
-    if (n === 'Fish Depth Charge' && ownCard && c.location === L.MZONE) return (threatened(c) ? 50000 : 0) - atk(c);
-    if (n === 'Ectoplasmer' && ownCard && c.location === L.MZONE)
-      return name(c) === 'Malice Doll of Demise' ? 100000 : (data(c).attack || 0) / 2 >= e.lp[1 - p] ? 90000 : -atk(c);
+      return ownCard ? NEVER_TARGET : 20000 + (face(card) ? atk(card) : 900);
+    if (effectName === 'Fish Depth Charge' && ownCard && card.location === L.MZONE)
+      return (threatened(card) ? 50000 : 0) - atk(card);
+    if (effectName === 'Ectoplasmer' && ownCard && card.location === L.MZONE)
+      return name(card) === 'Malice Doll of Demise'
+        ? 100000
+        : (data(card).attack || 0) / 2 >= e.lp[1 - p]
+          ? 90000
+          : -atk(card);
     if (
       [
         'Pinch Hopper',
@@ -2751,50 +2823,55 @@ export function deckPolicy(x) {
         'Surface',
         'Big Wave Small Wave',
         'Book of Life'
-      ].includes(n)
+      ].includes(effectName)
     ) {
-      if (!ownCard) return c.location === L.GRAVE ? atk(c) : -100000;
+      if (!ownCard) return card.location === L.GRAVE ? atk(card) : NEVER_TARGET;
       // Ultimate Insect LV3 grows into LV5 and LV7: Howling Insect floated an equal 1400 Flying Kamakiri #1 instead
       // 15 times out of 20 (deck trace, 2026-11-07). Only when it can live to our Standby Phase: floated in their Battle
       // Phase, it died to their next attacker where a Flying Kamakiri #1 would have floated again.
       if (
-        name(c) === 'Ultimate Insect LV3' &&
+        name(card) === 'Ultimate Insect LV3' &&
         [...hand, ...q(p, L.DECK)].some(x => name(x) === 'Ultimate Insect LV5')
       ) {
         const hunted = enemy.some(
           t => face(t) && t.position & 1 && atk(t) > 900 && !(e.player !== p && t.attack_count > 0)
         );
-        return hunted ? atk(c) - 200 : atk(c) + 1000;
+        return hunted ? atk(card) - 200 : atk(card) + 1000;
       }
-      if (c.location === L.HAND && n === 'Goblin Zombie') return null;
+      if (card.location === L.HAND && effectName === 'Goblin Zombie') return null;
       // Pyramid Turtle: Vampire Lord when Vampire Genesis waits in hand (it banishes Vampire Lord from the field),
       // otherwise Ryu Kokki, the strongest Zombie it can call (user, 2026-11-06).
-      if (n === 'Pyramid Turtle' && c.location === L.DECK) {
+      if (effectName === 'Pyramid Turtle' && card.location === L.DECK) {
         const genesis = has(hand, 'Vampire Genesis');
-        if (name(c) === 'Vampire Lord' && genesis) return 100000;
-        if (name(c) === 'Ryu Kokki' && !genesis) return 90000;
+        if (name(card) === 'Vampire Lord' && genesis) return 100000;
+        if (name(card) === 'Ryu Kokki' && !genesis) return 90000;
       }
-      return atk(c) + (name(c) === 'Vampire Lord' ? 700 : 0) + (name(c) === 'Pyramid Turtle' && danger ? 1000 : 0);
+      return (
+        atk(card) + (name(card) === 'Vampire Lord' ? 700 : 0) + (name(card) === 'Pyramid Turtle' && danger ? 1000 : 0)
+      );
     }
-    if (n === 'Call of the Earthbound')
+    if (effectName === 'Call of the Earthbound')
       return !ownCard
-        ? -100000
-        : ['Spirit Reaper', 'Zoma the Spirit'].includes(name(c))
+        ? NEVER_TARGET
+        : ['Spirit Reaper', 'Zoma the Spirit'].includes(name(card))
           ? 100000
-          : c.position & 1
-            ? atk(c)
-            : (c.defense ?? data(c).defense ?? 0);
-    if (n === 'Forgotten Temple of the Deep') return ownCard && threatened(c) ? 100000 : -100000;
-    if (n === 'Overpowering Eye')
-      return ownCard && race(c) === 'Zombie' && atk(c) <= 2000 && !targetDies(own.find(x => same(x, c)) || c)
-        ? atk(c)
-        : -100000;
+          : card.position & 1
+            ? atk(card)
+            : (card.defense ?? data(card).defense ?? 0);
+    if (effectName === 'Forgotten Temple of the Deep') return ownCard && threatened(card) ? 100000 : NEVER_TARGET;
+    if (effectName === 'Overpowering Eye')
+      return ownCard &&
+        race(card) === 'Zombie' &&
+        atk(card) <= 2000 &&
+        !targetDies(own.find(x => same(x, card)) || card)
+        ? atk(card)
+        : NEVER_TARGET;
     // Heavy Mech Support Platform: never on a Gradius' Option (its ATK is set to its Gradius's); a Gradius counts once more for
     // each Option copying it (Vagabond deck review, 2026-11-29).
-    if (n === 'Heavy Mech Support Platform' && ownCard && name(c) === "Gradius' Option") return -50000;
-    if (n === 'Heavy Mech Support Platform' && ownCard && name(c) === 'Gradius' && face(c))
+    if (effectName === 'Heavy Mech Support Platform' && ownCard && name(card) === "Gradius' Option") return -50000;
+    if (effectName === 'Heavy Mech Support Platform' && ownCard && name(card) === 'Gradius' && face(card))
       return (
-        atk(c) +
+        atk(card) +
         (500 * own.filter(x => face(x) && name(x) === "Gradius' Option").length) /
           Math.max(1, own.filter(x => face(x) && name(x) === 'Gradius').length)
       );
@@ -2805,29 +2882,31 @@ export function deckPolicy(x) {
         'Orb of Yasaka',
         'Mirror of Yata',
         'Hydro Pressure Cannon'
-      ].includes(n)
+      ].includes(effectName)
     )
-      return ownCard ? atk(c) : -100000;
+      return ownCard ? atk(card) : NEVER_TARGET;
     // Ritual Weapon goes on our own Ritual Monster that has none yet (Ethan Shark deck review, 2026-11-28).
-    if (n === 'Ritual Weapon')
-      return ownCard && c.location === L.MZONE
-        ? atk(c) - (back.some(b => name(b) === 'Ritual Weapon' && same(b.equipCard || b.equip_card, c)) ? 3000 : 0)
-        : -100000;
+    if (effectName === 'Ritual Weapon')
+      return ownCard && card.location === L.MZONE
+        ? atk(card) -
+            (back.some(b => name(b) === 'Ritual Weapon' && same(b.equipCard || b.equip_card, card)) ? 3000 : 0)
+        : NEVER_TARGET;
     return null;
   }
   // False for cards the CPU must never Special Summon by choice.
-  function specialOk(c) {
-    return !['The Winged Dragon of Ra', 'The Wicked Eraser', 'Doomcaliber Knight'].includes(name(c));
+  function specialOk(card) {
+    return !['The Winged Dragon of Ra', 'The Wicked Eraser', 'Doomcaliber Knight'].includes(name(card));
   }
   // False when Setting this card now would waste a zone (a second copy of a card that does nothing twice).
-  function setAllowed(c) {
-    if (board && name(c) !== 'Destiny Board') return false;
+  function setAllowed(card) {
+    if (board && name(card) !== 'Destiny Board') return false;
     // Pharaoh deck (Badaaron, 2026-11-28): a second First Sarcophagus or Human-Wave Tactics does nothing but fill a zone.
     // Beside a First Sarcophagus, keep a zone for each Sarcophagus still to be placed, or Spirit of the Pharaoh never comes.
-    const n = name(c),
+    const cardName = name(card),
       row = back.filter(x => x.location === L.SZONE && (x.sequence ?? 0) < 5),
       zones = e.aiModifiers?.spellTrapZones ?? 5;
-    if (['The First Sarcophagus', 'Human-Wave Tactics'].includes(n) && row.some(x => name(x) === n)) return false;
+    if (['The First Sarcophagus', 'Human-Wave Tactics'].includes(cardName) && row.some(x => name(x) === cardName))
+      return false;
     // Pacman deck review, 2026-11-30 (Araw: never two copies of one back-row card at once), checked card by card. A second
     // Level Limit - Area B, Gravity Bind or Wall of Revealing Light adds nothing while one is on our field (a second copy is
     // never activated beside it, and a Set Continuous Spell cannot answer on their turn). A second Threatening Roar stops the
@@ -2835,14 +2914,15 @@ export function deckPolicy(x) {
     // a zone and survive Heavy Storm. Solemn Judgment, Compulsory Evacuation Device and Book of Moon can each answer a
     // different card in one turn, so their copies are still Set, after the other cards (setScore).
     if (
-      ['Level Limit - Area B', 'Gravity Bind', 'Wall of Revealing Light', 'Threatening Roar'].includes(n) &&
-      row.some(x => name(x) === n)
+      ['Level Limit - Area B', 'Gravity Bind', 'Wall of Revealing Light', 'Threatening Roar'].includes(cardName) &&
+      row.some(x => name(x) === cardName)
     )
       return false;
     // Mushroom Man deck review, 2026-11-30: the same for Mask of Restrict and Kaiser Colosseum (game 39: a Set second Mask
     // beside a face-up one kept Swords of Revealing Light out of the last zone while we were attacked to 0).
-    if (['Mask of Restrict', 'Kaiser Colosseum'].includes(n) && row.some(x => name(x) === n)) return false;
-    if (n !== 'The First Sarcophagus' && row.some(x => name(x) === 'The First Sarcophagus')) {
+    if (['Mask of Restrict', 'Kaiser Colosseum'].includes(cardName) && row.some(x => name(x) === cardName))
+      return false;
+    if (cardName !== 'The First Sarcophagus' && row.some(x => name(x) === 'The First Sarcophagus')) {
       const missing = ['The Second Sarcophagus', 'The Third Sarcophagus'].filter(
         k => !row.some(x => name(x) === k)
       ).length;

@@ -4,7 +4,7 @@
 // 2. Shadow Betting: Settings › Sound › Cheer music (Figgy), on by default; off, a full cheer bar never interrupts the music.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { looseCode } from './source-text.mjs';
+import { anyNameCode, looseCode } from './source-text.mjs';
 const web = new URL('./web/', import.meta.url),
   read = p => fs.readFileSync(new URL(p, web), 'utf8');
 const rows = new Map();
@@ -95,25 +95,27 @@ const collect = mobile.slice(
   mobile.search(looseCode('function renderCollection(){')),
   mobile.search(new RegExp(code("if(collectionKind==='relics')") + '\\s*\\{?\\s*' + code('rows=sortRelicCollection')))
 );
-const at = snippet => collect.search(looseCode(snippet));
+const at = snippet => collect.search(anyNameCode(snippet));
+// NAME stands for the row's local name (any name, the same one throughout one pattern).
+const anyName = snippet => anyNameCode(snippet).source;
 assert.ok(
-  at('(state.profile?.fused_relics||[]).includes(id)') < at('relicMatchesQuery(r.id,collectionQuery)'),
+  at('(state.profile?.fused_relics||[]).includes(id)') < at('relicMatchesQuery(NAME.id,collectionQuery)'),
   'fused relics hidden first'
 );
 // The relic branch: undiscovered (locked) relics by name, the rest by relicMatchesQuery; parentheses are optional.
-const lockedOrText = code(
-  'r.locked?r.name.toLowerCase().includes(collectionQuery.toLowerCase()):relicMatchesQuery(r.id,collectionQuery)'
+const lockedOrText = anyName(
+  'NAME.locked?NAME.name.toLowerCase().includes(collectionQuery.toLowerCase()):relicMatchesQuery(NAME.id,collectionQuery)'
 );
 assert.match(
   collect,
   new RegExp(
-    code("collectionKind==='cards'?cardMatchesQuery(card(r.id),collectionQuery):collectionKind==='relics'?") +
+    anyName("collectionKind==='cards'?cardMatchesQuery(card(NAME.id),collectionQuery):collectionKind==='relics'?") +
       '\\s*(?:\\(\\s*' +
       lockedOrText +
       '\\s*\\)|' +
       lockedOrText +
       '|' +
-      code('relicMatchesQuery(r.id,collectionQuery)') +
+      anyName('relicMatchesQuery(NAME.id,collectionQuery)') +
       ')\\s*:'
   )
 );
@@ -124,7 +126,7 @@ assert.match(
     'const relicStatsSearch=id=>(content.fusedRelics||[]).includes(id)&&!(state.profile?.fused_relics||[]).includes(id)?content.artifacts[id][0]:relicSearchText(id);'
   )
 );
-assert.match(mobile, /<tr data-name="\$\{esc\(relicStatsSearch\(t\.id\)\)\}">/);
+assert.match(mobile, /<tr data-name="\$\{esc\(relicStatsSearch\([A-Za-z_$][\w$]*\.id\)\)\}">/);
 
 // ---- 2. Shadow Betting cheer music switch ----
 const M = await import('./web/idle-bets-model.js');

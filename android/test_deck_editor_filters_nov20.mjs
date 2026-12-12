@@ -5,7 +5,7 @@
 // Run from android/: ../runtime/ai/node.exe test_deck_editor_filters_nov20.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const { deckStats, bossStatCurses, bossCurseNote, STAT_CURSES } = await import('./web/feedback-ui.js');
 const { pagedGrid, PAGE } = await import('./web/deck-paging.js');
 
@@ -104,12 +104,12 @@ assert.ok(STAT_CURSES.includes('relic_seal'));
 
 const mobile = readFileSync(new URL('./web/mobile.js', import.meta.url), 'utf8');
 assert.ok(
-  hasCode(mobile, 'Drag to scroll</p>${bossCurseNote(r,curseIconFile)}'),
+  hasCodeAnyName(mobile, 'Drag to scroll</p>${bossCurseNote(NAME,curseIconFile)}'),
   'solo editor shows the note under the deck count'
 );
 // Since 2026-11-27 the key is deckStatsKey(r), which holds bossStatCurses (test_stats_sort_nov27.mjs checks it changes).
 assert.ok(
-  hasCode(mobile, 'deckStatsKey(r),cardMarkVersion(r)])'),
+  hasCodeAnyName(mobile, 'deckStatsKey(NAME),cardMarkVersion(NAME)])'),
   'ATK/DEF sorts refresh when the boss curses change (a boss reroll)'
 );
 const terms = readFileSync(new URL('../tools/i18n/add_nov20_deck_editor_terms.py', import.meta.url), 'utf8');

@@ -43,9 +43,9 @@ assert.ok(
 );
 // Nov 30: hidden while a drag onto a monster still owes its target tap (attackDrag.owesTarget).
 assert.ok(
-  hasCode(
+  hasCodeAnyName(
     src,
-    "attackTargetSelection(m)&&m.can_cancel&&!attackDrag.owesTarget?duelCancel('Cancel attack','cancel-target')"
+    "attackTargetSelection(NAME)&&NAME.can_cancel&&!attackDrag.owesTarget?duelCancel('Cancel attack','cancel-target')"
   ) || hasCode(src, "attackTargetSelection(m)&&m.can_cancel?duelCancel('Cancel attack','cancel-target')"),
   'an attack can be called off'
 );
@@ -86,8 +86,8 @@ assert.ok(!hasCode(src, 'data-duel-music') && !hasCode(src, 'data-music-opponent
 assert.ok(hasCode(src, "opponent?btn('Back','music-roster')"), 'a track menu goes back to the roster from its header');
 assert.ok(!hasCode(src, '>All opponents<'), 'no separate All opponents button');
 assert.ok(
-  hasCode(src, 'musicKey=c=>c?.ultimate_collector?UC_MUSIC:c?.name') ||
-    hasCode(src, 'musicKey=c=>(c?.ultimate_collector?UC_MUSIC:c?.name)'),
+  hasCodeAnyName(src, 'musicKey=NAME=>NAME?.ultimate_collector?UC_MUSIC:NAME?.name') ||
+    hasCodeAnyName(src, 'musicKey=NAME=>(NAME?.ultimate_collector?UC_MUSIC:NAME?.name)'),
   'every Ultimate Collector shares one entry'
 );
 assert.ok(hasCode(src, 'opponentMusic?.[musicKey(opponent)]'), 'and one pick in duels');
@@ -98,11 +98,11 @@ assert.ok(
   ),
   'character settings pick a track'
 );
-assert.ok(hasCode(src, "if(a==='buy-all-stock'){const r=state.run;if(!(r?.loop>0)"), 'Buy all only in endless loops');
+assert.ok(hasCodeAnyName(src, "if(a==='buy-all-stock'){const NAME=state.run;if(!(NAME?.loop>0)"), 'Buy all only in endless loops');
 assert.ok(
-  hasCode(
+  hasCodeAnyName(
     src,
-    "${btn('Relics','relic-ledger')}${r.loop>0&&!restockOne(r)&&!character().copycat&&!character().engine_deck?`<button class=\"shop-buy-all\""
+    "${btn('Relics','relic-ledger')}${NAME.loop>0&&!restockOne(NAME)&&!character().copycat&&!character().engine_deck?`<button class=\"shop-buy-all\""
   ),
   'Buy all sits in the shop button row'
 );

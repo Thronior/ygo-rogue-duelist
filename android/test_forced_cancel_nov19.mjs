@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { forcedCancelResponse, mandatoryChainResponse } from './web/duel-presentation.js';
 import { M, R } from './web/duel.js';
-import { functionSource, hasCode, looseCode } from './source-text.mjs';
+import { anyNameCode, functionSource, hasCode, hasCodeAnyName, looseCode } from './source-text.mjs';
 
 const mermaid = { code: 85802526, controller: 0, location: 4, sequence: 2, position: 1, description: '89970469502976' };
 const second = { ...mermaid, sequence: 3, code: 40640057 };
@@ -77,7 +77,7 @@ console.log('PASS forced Cancel picks the forced trigger, first one when several
 // mobile.js: the ✕ uses it, so it is enabled for forced windows, and the window is shown even while right-click is held.
 const mobile = readFileSync(new URL('./web/mobile.js', import.meta.url), 'utf8');
 const declineSource = functionSource(mobile, 'reactionDecline');
-assert(hasCode(declineSource, 'forcedCancelResponse(m)'), 'reactionDecline falls back to the forced trigger');
+assert(hasCodeAnyName(declineSource, 'forcedCancelResponse(NAME)'), 'reactionDecline falls back to the forced trigger');
 const reactionDecline = new Function('engine', 'M', 'forcedCancelResponse', `${declineSource};return reactionDecline`);
 const choices = m => [
   ...m.selects.map((c, index) => ({ response: { type: R.SELECT_CHAIN, index } })),
@@ -106,7 +106,7 @@ assert.deepEqual(
 );
 assert(hasCode(mobile, "${decline?'':'disabled'}"), 'the ✕ is disabled only with no response');
 assert(
-  /return\s*\(?\s*!!m\?\.forced\s*\|\|/.test(functionSource(mobile, 'offerChain')),
+  /return\s*\(?\s*!![A-Za-z_$][\w$]*\?\.forced\s*\|\|/.test(functionSource(mobile, 'offerChain')),
   'forced windows are offered even while right-click no-chain is held'
 );
 // Right-click (and gamepad B, which sends a right click) presses the first enabled Cancel or ✕.
@@ -119,7 +119,7 @@ assert(hasCode(pad, "fire(el,'contextmenu',{button:2"), 'gamepad B sends the rig
 // Card selections never draw a greyed Cancel: it is left out when the core does not allow cancelling.
 assert(!/duelCancel\([^)]*disabled/.test(mobile), 'no Cancel drawn disabled');
 assert(
-  (mobile.match(looseCode("m.can_cancel?duelCancel('Cancel','cancel-target')", 'g')) || []).length >= 2,
+  (mobile.match(new RegExp(anyNameCode("NAME.can_cancel?duelCancel('Cancel','cancel-target')").source, 'g')) || []).length >= 2,
   'selection Cancel appears only when allowed'
 );
 console.log('PASS ✕ enabled for forced windows, right-click/B press it, selection Cancel unchanged');

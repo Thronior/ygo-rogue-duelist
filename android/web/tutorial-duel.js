@@ -6,7 +6,7 @@ import { M, R, I, B, L } from './engine.js';
 
 // The core's PHASE_* bits the guide lights up or groups: the Battle Phase (PHASE_BATTLE_START, its first step), Main
 // Phase 2 and the End Phase. The Battle Phase's steps are the bits from 8 up to 128.
-const PHASE_BATTLE = 8;
+const PHASE_BATTLE_START = 8;
 const PHASE_MAIN2 = 256;
 const PHASE_END = 512;
 // Position bits: POS_FACEUP_ATTACK, POS_FACEDOWN_DEFENSE, POS_FACEUP_DEFENSE.
@@ -263,7 +263,7 @@ export const BEATS = [
     id: 'battle-3',
     on: idle(3),
     want: idlePhase(I.TO_BP),
-    show: { phase: PHASE_BATTLE },
+    show: { phase: PHASE_BATTLE_START },
     say: 'Tap BP to enter the Battle Phase.',
     why: 'Your opponent has no monsters. Time to attack!'
   },
@@ -333,7 +333,7 @@ export const BEATS = [
     id: 'battle-5',
     on: idle(5),
     want: idlePhase(I.TO_BP),
-    show: { phase: PHASE_BATTLE },
+    show: { phase: PHASE_BATTLE_START },
     say: 'Tap BP to enter the Battle Phase.',
     why: 'The way is clear again.'
   },
@@ -381,7 +381,7 @@ export const BEATS = [
     id: 'battle-7',
     on: idle(7),
     want: idlePhase(I.TO_BP),
-    show: { phase: PHASE_BATTLE },
+    show: { phase: PHASE_BATTLE_START },
     say: 'Tap BP to enter the Battle Phase.',
     why: 'Time to attack!'
   },
@@ -531,7 +531,7 @@ export class Lesson {
   }
   // A phase explanation: shown in full (and waited on) the first time it comes up on the player's own turn.
   phase(phase, player) {
-    const key = phase >= PHASE_BATTLE && phase < PHASE_MAIN2 ? PHASE_BATTLE : phase,
+    const key = phase >= PHASE_BATTLE_START && phase < PHASE_MAIN2 ? PHASE_BATTLE_START : phase,
       text = PHASE_TEXT[key];
     if (!text) return null;
     if (player !== 0) return { title: text[0], text: OPPONENT_TURN, block: false, phase: key };

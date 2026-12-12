@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { hasCode, looseCode, functionSource } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, looseCode, functionSource } from './source-text.mjs';
 import { groupStacks, stackButton, tapIntent, applyTaps, steadyTap, STEADY_MS } from './web/deck-stacks.js';
 import { mountRelated } from './web/related-cards.js';
 // Deck editor bugs from Nori (Discord, 2026-11-20, v0.2.39):
@@ -79,7 +79,7 @@ assert.ok(hasCode(mobile, 'deckTaps.push(steadyTap(state.run,tapIntent(el)))'));
 assert.match(functionSource(mobile, 'tapDraft'), /queueDeckTap\(el\)/);
 assert.ok(hasCode(mobile, "command('toggle',toggles.length>1?toggles:toggles[0])"));
 assert.ok(hasCode(mobile, 'if(changed&&!deckTaps.length){changed=false;updateDraft()'), 'one redraw per burst');
-assert.ok(hasCode(mobile, 'grid.innerHTML=draftGridCards(r,true)'), 'a tap keeps the stacked layout');
+assert.ok(hasCodeAnyName(mobile, 'grid.innerHTML=draftGridCards(NAME,true)'), 'a tap keeps the stacked layout');
 assert.match(
   tag,
   new RegExp(

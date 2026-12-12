@@ -1,6 +1,6 @@
 // UI / Tag / Chain sometimes behaviour flags, Dec 7 2026 (see the "flag Dec 7" comments).
 import fs from 'node:fs';
-import { declarationSource, hasCode } from './source-text.mjs';
+import { declarationSource, hasCode, hasCodeAnyName } from './source-text.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -100,21 +100,21 @@ const card = code => meta.cards.find(c => c.id === code);
   const src = fs.readFileSync(new URL('./web/mobile.js', import.meta.url), 'utf8');
   const yesNo = declarationSource(src, 'yesNoOption');
   assert.ok(
-    hasCode(yesNo, 'const yesNoOption=m=>m?.type===M.SELECT_OPTION&&') && hasCode(yesNo, '[1213,1214]'),
+    hasCodeAnyName(yesNo, 'const yesNoOption=NAME=>NAME?.type===M.SELECT_OPTION&&') && hasCode(yesNo, '[1213,1214]'),
     'yesNoOption helper'
   );
   assert.ok(
-    hasCode(src, 'const reviewEffect=!summonWay&&!yesNoOption(m)'),
+    hasCodeAnyName(src, 'const reviewEffect=!summonWay&&!yesNoOption(NAME)'),
     'a Yes/No option is not staged for Confirm'
   );
   // Prettier may wrap the && operands in their own parentheses, hence the optional second ")".
   assert.match(
     src,
-    /!summonWayChoice\(m\)\s*&&\s*!yesNoOption\(m\)\)\s*\)?\s*controls\s*=\s*duelConfirm/,
+    /!summonWayChoice\(([A-Za-z_$][\w$]*)\)\s*&&\s*!yesNoOption\(\1\)\)\s*\)?\s*controls\s*=\s*duelConfirm/,
     'and gets no Confirm button'
   );
   assert.ok(
-    hasCode(src, '||yesNoOption(m))&&Number.isFinite(hint)'),
+    hasCodeAnyName(src, '||yesNoOption(NAME))&&Number.isFinite(hint)'),
     "its question (the card's selection hint) is the prompt's notice"
   );
 }

@@ -107,7 +107,7 @@ assert.ok(
   hasCodeAnyName(read('android/web/deck-editor-view.js'), "NAME==='Default'?'Card frame'"),
   'deck editor sort label'
 );
-assert.ok(hasCode(read('android/web/mobile.js'), "o==='Default'?'Card frame'"), 'draft sort label');
+assert.ok(hasCodeAnyName(read('android/web/mobile.js'), "NAME==='Default'?'Card frame'"), 'draft sort label');
 
 // Chain mode goes back to "Chain sometimes" for every new duel (solo and Tag).
 const mobile = read('android/web/mobile.js');
@@ -131,8 +131,8 @@ assert.ok(hasCode(css, '.page.boss .routes .opponent>[data-do="peek-deck"]{order
 
 // CPU forecast counts The Seal of Orichalcos and Jurassic World.
 const policy = read('android/web/smart_policy.js');
-assert.ok(hasCode(policy, "n==='The Seal of Orichalcos'&&stat==='attack'"));
-assert.ok(hasCode(policy, "n==='Jurassic World'&&race(c)==='Dinosaur'"));
+assert.ok(hasCodeAnyName(policy, "NAME==='The Seal of Orichalcos'&&stat==='attack'"));
+assert.ok(hasCodeAnyName(policy, "NAME==='Jurassic World'&&race(c)==='Dinosaur'"));
 
 // Rex Raptor's pack has no Insect equip.
 const rex = json('data/packs.json').find(p => p.id === 'DRAFT-REX-RAPTOR');
@@ -151,11 +151,11 @@ assert.ok(joey.common.includes(64271667) && joey.rarities['64271667'][0] === 'Co
 assert.equal(joey.rarity_weights['70781052'], 2, 'Summoned Skull a little less rare');
 // Collection › Relics: undiscovered fused relics show as a named silhouette with a count, never their effect.
 assert.ok(hasCode(mobile, 'locked:(content.fusedRelics||[]).includes(id)&&!'));
-assert.ok(hasCode(mobile, 'r.locked?`<div class="cardbtn relic-undiscovered"'));
-assert.ok(hasCode(mobile, 'r.locked?r.name.toLowerCase().includes'), 'a locked relic is searched by name only');
+assert.ok(hasCodeAnyName(mobile, 'NAME.locked?`<div class="cardbtn relic-undiscovered"'));
+assert.ok(hasCodeAnyName(mobile, 'NAME.locked?NAME.name.toLowerCase().includes'), 'a locked relic is searched by name only');
 assert.ok(hasCode(mobile, " discovered</small>`:''}"));
 // Normal, Fused and Shadow relics are sub-tabs of Collection › Relics, each showing only its own kind.
-assert.ok(hasCode(mobile, 'rows=rows.filter(r=>r.relicKind===relicTab)'));
+assert.ok(hasCodeAnyName(mobile, 'rows=rows.filter(NAME=>NAME.relicKind===relicTab)'));
 assert.ok(hasCode(mobile, "a==='relic-tab'){relicTab=el.dataset.tab;collectionPage=0"));
 for (const lang of ['de', 'ja']) {
   const ui = json(`android/web/i18n/${lang}.json`).ui;

@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const T = await import('./web/cpu-tournament.js');
 const root = fileURLToPath(new URL('../', import.meta.url)),
   text = p => fs.readFileSync(root + p, 'utf8').replace(/^\uFEFF/, ''),
@@ -368,9 +368,9 @@ ok(
   'changes save and reach only a bracket that has not started'
 );
 ok(
-  hasCode(
+  hasCodeAnyName(
     text('android/web/mobile.js'),
-    "if(s.finished?.turnLimit)return s.finished.player<2?`${who[s.finished.player]} wins on LP at the turn limit.`:'Equal LP at the turn limit: a draw.';"
+    "if(NAME.finished?.turnLimit)return NAME.finished.player<2?`${who[NAME.finished.player]} wins on LP at the turn limit.`:'Equal LP at the turn limit: a draw.';"
   ),
   'the playback bar says the turn limit ended it'
 );

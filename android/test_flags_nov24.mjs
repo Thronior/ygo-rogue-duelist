@@ -12,7 +12,7 @@ import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { MobileDuel, M, I, L } from './web/duel.js';
 import { smartContext } from './web/smart_policy.js';
-import { hasCode, functionSource } from './source-text.mjs';
+import { hasCode, hasCodeAnyName, functionSource } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   json = p => JSON.parse(fs.readFileSync(root + p, 'utf8').replace(/^\uFEFF/, ''));
 const meta = json('android/web/content.json'),
@@ -195,7 +195,7 @@ function cpuTurn(body, deck) {
   );
   const src = fs.readFileSync(root + 'android/web/mobile.js', 'utf8');
   ok(
-    hasCode(functionSource(src, 'graveActionReady'), 'c.location===L.GRAVE') &&
+    hasCodeAnyName(functionSource(src, 'graveActionReady'), 'NAME.location===L.GRAVE') &&
       hasCode(src, "kind==='grave'&&graveActionReady(player)"),
     'the Graveyard pile glows when a card in it can act'
   );

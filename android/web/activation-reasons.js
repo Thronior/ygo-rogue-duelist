@@ -14,6 +14,8 @@ const TYPE_SPELL = 0x2,
 // STATUS_SET_TURN 0x10: the card was Set this turn. PHASE_MAIN1 0x4 / PHASE_MAIN2 0x200 are the core's phase bits.
 const STATUS_SET_TURN = 0x10,
   PHASE_MAIN1 = 0x4,
+  // Note: in the core 0x200 is PHASE_END and Main Phase 2 is 0x100, so this check matches the End Phase, not Main
+  // Phase 2. Kept as it is on main (this branch does not change behaviour); see the clean-up notes.
   PHASE_MAIN2 = 0x200;
 const POSITION_ATTACK = 0x3; // POS_FACEUP_ATTACK 0x1 | POS_FACEDOWN_ATTACK 0x2
 const MAX_SPELL_TRAP_ZONES = 5;

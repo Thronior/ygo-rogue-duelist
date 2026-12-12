@@ -51,8 +51,8 @@ assert.match(body(mobile, 'tapDraft'), /queueDeckTap\(/);
 assert.match(body(mobile, 'runDeckTaps'), /updateDraft\(/);
 // Stacked duplicates (deck-stacks.js) rebuild the grid on a tap, so that redraw must put every scroll position back.
 const stacked = body(mobile, 'updateStackedGrid');
-assert.match(stacked, /tops\s*=\s*scrollers\.map\(\s*s\s*=>\s*s\.scrollTop\s*\)/);
-assert.match(stacked, /s\.scrollTop\s*=\s*tops\[n\]/);
+assert.match(stacked, /tops\s*=\s*scrollers\.map\(\s*([A-Za-z_$][\w$]*)\s*=>\s*\1\.scrollTop\s*\)/);
+assert.match(stacked, /([A-Za-z_$][\w$]*)\.scrollTop\s*=\s*tops\[[A-Za-z_$][\w$]*\]/);
 assert.match(body(mobile, 'flushDraftTap'), /updateDraft/);
 
 // Tag: every tap redraws the tab, so render() must carry the list's scroll position into the new markup.
