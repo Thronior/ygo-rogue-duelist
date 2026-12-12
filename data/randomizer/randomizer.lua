@@ -14046,7 +14046,16 @@ local function fusion(c,rand)
 		elseif m.k=='attr' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsAttribute,m.v)
 		elseif m.k=='normal' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsType,TYPE_NORMAL)
 		elseif m.k=='low' then mats[#mats+1]=function(tc) return tc:IsLevelBelow(4) end
-		elseif m.k=='high' then mats[#mats+1]=function(tc) return tc:IsLevelAbove(5) end end
+		elseif m.k=='high' then mats[#mats+1]=function(tc) return tc:IsLevelAbove(5) end
+		--Mod Maker kinds (itch.io, Dec 11: "1 'Elemental HERO' monster + 1 FIRE monster", "Elemental HERO Neos (or 1
+		--Fusion Monster that mentions it) + 1 Effect Monster"): an archetype's set code, any Effect Monster, and a card or
+		--a Fusion Monster that lists it
+		elseif m.k=='arch' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsSetCard,m.v)
+		elseif m.k=='effect' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsType,TYPE_EFFECT)
+		elseif m.k=='mentions' then
+			local code=m.v
+			mats[#mats+1]=function(tc) return tc:IsCode(code) or tc:IsType(TYPE_FUSION) and (tc:ListsCode(code) or tc:ListsCodeAsMaterial(code)) end
+		end
 	end
 	Fusion.AddProcMix(c,true,true,table.unpack(mats))
 end

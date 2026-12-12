@@ -99,6 +99,8 @@ export function normalizeCard(input,own=[]){
  card.data={...made,...(card.data||{}),code:id};
  // Its archetypes: listed ones and those its name says (cardSetcodes above).
  card.data.setcodes=cardSetcodes(card,own);
+ // An archetype Fusion Material ("1 'Elemental HERO' monster") carries its set code for the Fusion procedure.
+ if(Array.isArray(card.materials))card.materials=card.materials.map(m=>m?.k==='arch'&&String(m.v??'').trim()?{...m,set:archetypeCode(m.v)}:m);
  return {card,placement};
 }
 
@@ -115,8 +117,12 @@ export function modCards(mods,problems=[]){
 // The cards made from effect blocks (code-free): Python writes their script and text at start (mod_hooks.py).
 // Also Fusion Monsters with Fusion Materials, Ritual Spells that name their monster and Ritual Monsters (mod_hooks.card_frame),
 // which need a script to be summoned properly even without an effect (Mod Maker, Dec 10).
-export const builtFromBlocks=card=>!isToken(card)&&(Array.isArray(card.effects)&&card.effects.length>0||/Fusion/.test(card.type||'')&&card.materials?.length>0
- ||card.type==='Spell Card'&&card.race==='Ritual'&&!!card.ritual_for||/Ritual/.test(card.type||'')&&card.type!=='Spell Card');
+// A real card (an EDOPro card's ID) with no effect blocks keeps its official script, which already has its Fusion
+// Materials, Ritual Summon and effects (itch.io, Dec 11: imported Elemental HERO Fusions "need manual fixing"; filling in
+// their materials made a script with the materials only, and every imported Ritual Monster lost its effects).
+export const isRealCardId=id=>Number(id)>0&&Number(id)<191000000;
+export const builtFromBlocks=card=>!isToken(card)&&(Array.isArray(card.effects)&&card.effects.length>0||!isRealCardId(card.id)&&(
+ /Fusion/.test(card.type||'')&&card.materials?.length>0||card.type==='Spell Card'&&card.race==='Ritual'&&!!card.ritual_for||/Ritual/.test(card.type||'')&&card.type!=='Spell Card'));
 export const blockCards=mods=>modCards(mods).added.filter(({card})=>builtFromBlocks(card)).map(({card})=>card.id);
 
 // ---- Packs ---------------------------------------------------------------------------------------------------------

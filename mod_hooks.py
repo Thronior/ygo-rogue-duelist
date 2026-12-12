@@ -1515,9 +1515,19 @@ def summon_spec(card, spec, game, randomizer):
             elif k == 'attr' and (v in randomizer.ATTRIBUTES or isinstance(v, int)):
                 name = v if isinstance(v, str) else next((n for n, b in randomizer.ATTRIBUTES.items() if b == v), str(v))
                 mats.append({'k': 'attr', 'v': randomizer.ATTRIBUTES.get(v, v), 'text': f'1 {name} monster'})
-            elif k in ('normal', 'low', 'high'):
+            elif k in ('normal', 'low', 'high', 'effect'):
                 mats.append({'k': k, 'text': {'normal': '1 Normal Monster', 'low': '1 Level 4 or lower monster',
-                                              'high': '1 Level 5 or higher monster'}[k]})
+                                              'high': '1 Level 5 or higher monster', 'effect': '1 Effect Monster'}[k]})
+            # An archetype and "a card, or a Fusion Monster that mentions it" (itch.io, Dec 11: "Elemental HERO Nova
+            # Master" and the Neos Fusions). mod-merge.js normalizeCard gave the archetype its set code ("set").
+            elif k == 'arch' and str(v or '').strip() and isinstance(m.get('set'), int):
+                mats.append({'k': 'arch', 'v': m['set'], 'text': f'1 "{str(v).strip()}" monster'})
+            elif k == 'mentions':
+                found = game.BY_ID.get(int(v)) if str(v or '').isdigit() else None
+                if not found:
+                    return f'its Fusion Material {v!r} is not a card'
+                mats.append({'k': 'mentions', 'v': int(found['id']),
+                             'text': f'"{found["name"]}" (or 1 Fusion Monster that mentions it)'})
             else:
                 return f'its Fusion Material {m!r} is not one the game knows'
         if len(mats) < 2:
