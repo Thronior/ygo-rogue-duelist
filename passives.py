@@ -100,7 +100,7 @@ Duel.RegisterEffect(e,0) end''')
   kind=info['effect'];amount=info['amount'];filter=info['filter'];condition='true';params=info.get('parameters',{})
   # Code a mod added to a game relic (mod_hooks.py: a changed relic's relics/<key>.lua or blocks), beside its own effect.
   import mod_hooks
-  if mod_hooks.EXTRA_RELIC_LUA.get(key) and pos!=copycat_copy:lines.append(mod_hooks.EXTRA_RELIC_LUA[key])
+  if mod_hooks.EXTRA_RELIC_LUA.get(key) and pos!=copycat_copy:lines.append(mod_hooks.relic_block(key,mod_hooks.EXTRA_RELIC_LUA[key]))
   if kind=='attribute':surgery.append(filter);continue
   if filter in RACES:condition=f"c:IsRace({RACES[filter] + ('|RACE_BEASTWARRIOR' if filter in ('Warrior','Beast') else '')})"
   elif filter:condition=f'c:IsAttribute(ATTRIBUTE_{filter})'
@@ -166,10 +166,11 @@ e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_CHAIN_SOLVIN
 e:SetCondition(function(e,tp,eg,ep,ev,re) return re:IsActiveType(TYPE_{target}) end)
 e:SetOperation(function(e,tp,eg,ep,ev,re) Duel.NegateEffect(ev) end)
 Duel.RegisterEffect(e,0) end''')
-  # A mod relic's own Lua (relics/<key>.lua in a trusted mod, mod_hooks.py), written for the owner as player 0.
+  # A mod relic's own Lua (relics/<key>.lua in a trusted mod, mod_hooks.py), written for the owner as player 0, with
+  # Relic.Flash() / Relic.Show() for its activation (mod_hooks.relic_block). Magic Mirror runs the copied relic's code.
   elif kind=='mod_lua':
    import mod_hooks
-   lines.append(mod_hooks.relic_lua(key))
+   lines.append(mod_hooks.relic_block(key,mod_hooks.relic_lua(copy if info is not ART_INFO[key] else key)))
   elif kind=='phoenix':
    lines.append(f'''do local used=false local shield=Effect.GlobalEffect()
 shield:SetType(EFFECT_TYPE_FIELD) shield:SetCode(EFFECT_CANNOT_LOSE_LP) shield:SetProperty(EFFECT_FLAG_PLAYER_TARGET) shield:SetTargetRange(1,0) shield:SetCondition(function() return not used end) Duel.RegisterEffect(shield,0)

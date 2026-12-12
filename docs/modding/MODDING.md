@@ -690,7 +690,9 @@ Example: `examples/relic-sample`.
     other card effects until the end of your opponent's next turn."
   - The Mod Maker edits these as drag-and-drop blocks ("Build an effect from blocks…" on a relic), with a search box.
 - **Effects with code:** `relics/<key>.lua` runs in every duel while the player owns the relic (the player is
-  player 0). Lua is code: players are asked to trust the mod. Give a `description`.
+  player 0). Lua is code: players are asked to trust the mod. Give a `description`. `Relic.Show()` (its picture over
+  the field) and `Relic.Flash()` (its icon flashes) show the player when it acts; examples and the moments that work
+  are in "Writing Lua relic scripts" in this guide.
 - **Outside duels with code:** `relics/<key>.py` (Python, so players are asked to trust the mod). Every function is
   optional:
 
@@ -1474,6 +1476,85 @@ end
 
 A script can also use the game's blocks, which is how cards made from blocks work: see the test card in the next
 section.
+
+## Writing Lua relic scripts
+
+A relic's Lua (`relics/<key>.lua`, the box "Or a Lua script" on a relic in the Mod Maker) runs once as each duel is
+set up, while the player owns the relic. A relic is not a card: there is no `c` and no `s.initial_effect`. The script
+registers effects for the player, who is player 0 (the opponent is 1): `Effect.GlobalEffect()`, then
+`Duel.RegisterEffect(e,0)`. Use `EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS` effects for "when ... happens" (they never
+start a Chain) and `EFFECT_TYPE_FIELD` effects with a target range for lasting changes (ATK, DEF...).
+
+Each relic's script runs in its own `do ... end`, so its `local` variables are its own, and it has `Relic`:
+
+- `Relic.Show()`: the relic's picture appears over the field for half a second, as when a game relic asks something.
+  Call it when the relic acts, so the player sees why something happened.
+- `Relic.Flash()`: the relic's icon in the relic bar flashes, as a game relic's does when it acts. The first time, a
+  relic whose text says "once per duel" also shows its picture and is marked used for the duel.
+- `Relic.key`: the relic's key.
+- `Duel.Draw`, `Duel.Recover`, `Duel.Damage`, `Duel.SendtoHand`, `Duel.SetLP` and `Duel.NegateEffect` in a relic's
+  script flash it by themselves.
+- Never write a relic hint number yourself (`Duel.Hint(HINT_MESSAGE,0,1800000165)`): the number is a relic's place in
+  the game's list, which changes with every game update and mod, so it shows another relic.
+
+Moments:
+
+- `EVENT_STARTUP`: at the start of the duel, before the opening hands are drawn (a card added then comes on top of
+  them). Call `e:Reset()` in the operation so it runs once.
+- `EVENT_PHASE_START|PHASE_STANDBY` (or `PHASE_DRAW`, `PHASE_MAIN1`, `PHASE_BATTLE_START`, `PHASE_END`): at the start
+  of that phase, in every turn; `Duel.GetTurnPlayer()==0` keeps it to your turns. `EVENT_PHASE|PHASE_END` comes again
+  and again while the phase lasts: give it `e:SetCountLimit(1)`.
+- Choices work as in card scripts: `g:Select(0,1,1,nil)`, `Duel.SelectMatchingCard(0,...)`, `Duel.SelectYesNo(0,...)`.
+  Check first that there is something to choose (in the condition), or the relic acts with nothing to show.
+- Card IDs: check them in the Mod Maker's card search. A wrong ID finds nothing, and the relic does nothing.
+- **Testing:** "Test in a duel…" on the relic. The test duel opens on turn 3, in your Main Phase 1: turns 1 and 2 skip
+  every phase after their Draw Phase, so a Standby Phase effect happens on turn 3, just before you get to play, and
+  `EVENT_STARTUP` before turn 1. The Decks are random Level 4 monsters plus the cards put in them: put the card the
+  relic searches for in your Deck.
+
+At the start of the duel, add a card from your Deck to your hand (the "Or a Lua script" box starts with this):
+
+```lua
+-- At the start of the duel: add 1 "Dark Magician" from your Deck to your hand.
+local e=Effect.GlobalEffect()
+e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)
+e:SetCode(EVENT_STARTUP)
+e:SetOperation(function(e)
+	e:Reset()
+	local g=Duel.GetMatchingGroup(function(c) return c:IsCode(46986414) and c:IsAbleToHand() end,0,LOCATION_DECK,0,nil)
+	if #g==0 then return end
+	Relic.Show()
+	Duel.SendtoHand(g:RandomSelect(0,1),nil,REASON_EFFECT)
+	Duel.ShuffleDeck(0)
+end)
+Duel.RegisterEffect(e,0)
+```
+
+Once per duel, during your Standby Phase, choose a card from your Deck:
+
+```lua
+-- Once per duel, during your Standby Phase: add 1 "Dark Magician" from your Deck to your hand.
+local used=false
+local function magician(c) return c:IsCode(46986414) and c:IsAbleToHand() end
+local e=Effect.GlobalEffect()
+e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)
+e:SetCode(EVENT_PHASE_START|PHASE_STANDBY)
+e:SetCondition(function()
+	return not used and Duel.GetTurnPlayer()==0
+		and Duel.IsExistingMatchingCard(magician,0,LOCATION_DECK,0,1,nil)
+end)
+e:SetOperation(function(e)
+	used=true
+	Relic.Show()
+	local g=Duel.GetMatchingGroup(magician,0,LOCATION_DECK,0,nil)
+	Duel.Hint(HINT_SELECTMSG,0,HINTMSG_ATOHAND)
+	local sg=g:Select(0,1,1,nil)
+	Duel.SendtoHand(sg,nil,REASON_EFFECT)
+	Duel.ConfirmCards(1,sg)
+	Duel.ShuffleDeck(0)
+end)
+Duel.RegisterEffect(e,0)
+```
 
 ## Writing a new effect block
 

@@ -629,6 +629,23 @@ def relic_lua(key):
     return RELIC_LUA.get(key, '')
 
 
+def relic_block(owner, code):
+    """A mod relic's Lua (its own, or code a mod adds to a game relic) inside its own do ... end, with `Relic` for that
+    relic (Discord, Dec 12: a Lua relic "just happens", no trigger animation; its writer hard-coded another relic's hint):
+      Relic.Flash()  its icon in the relic bar flashes, as a game relic's does when it acts (the first time, a relic whose
+                     text says "once per duel" also shows its picture and is marked used)
+      Relic.Show()   its picture appears over the field for half a second, as when a game relic asks something
+      Relic.key      its key
+    The relic hints (passives.feedback) carry the relic's place in content.ART_INFO, which a mod relic's writer cannot
+    know. Its Draw, Recover, Damage, SendtoHand... still flash it by themselves (passives.feedback)."""
+    if not code or not code.strip():
+        return ''
+    import content
+    i = list(content.ART_INFO).index(owner)
+    return (f'do local Relic={{key="{owner}",Flash=function() Duel.Hint(HINT_MESSAGE,0,{1800000000 + i}) end,'
+            f'Show=function() Duel.Hint(HINT_MESSAGE,0,{1850000000 + i}) end}}\n{code}\nend')
+
+
 # ---- Curses (curses.json in a mod, user 2026-12-07) -----------------------------------------------------------------
 # mod-merge.js writes mods/curses.json: [{"mod", "data": {"add": [{key, name, description, blocks}], "change": {key:
 # {name, description, blocks}}, "remove": [keys]}, "lua": {key: code from curses/<key>.lua of a trusted mod}}].

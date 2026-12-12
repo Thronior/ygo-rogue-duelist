@@ -190,6 +190,25 @@ export const modMenuCodeURL=(mod,path)=>state.menuCode.get(`${mod}:${path}`);
 // A curse's icon from a mod (curses.json "icon", mod_hooks.CURSE_ICONS): a file in assets/curses/ or a game icon name.
 export const modCurseIcon=key=>state.active?state.curseIcons?.[key]:undefined;
 export const modAssetURL=path=>state.active?state.assets.get(decodeURIComponent(String(path)).replace(/^\.\//,'').split('?')[0]):undefined;
+// A mod relic drawn with a card's art (a card name as its "art", or no picture: Pot of Greed) is shown from
+// assets/relics/<card id>.jpg, a crop of the card's illustration that tools/generate_art_crops.py makes for the game's
+// own relics only. Mod relics with other cards had a broken picture in the relic bar, so their activation flash
+// (pulseRelic) showed nothing either (Discord, Dec 12: a Lua relic's icon was missing in the Maker's test duel). The
+// same crop is made here once per card at start-up, from the card's picture (the mod's own for its cards).
+async function relicCardArt(ids){
+ for(const id of new Set(ids)){
+  const path=`assets/relics/${id}.jpg`;if(state.assets.has(path))continue;
+  let src=cardImages.get(id);if(typeof src==='function')src=src();src=src||modAssetURL(`assets/cards/${id}.jpg`)||`assets/cards/${id}.jpg`;
+  try{
+   const img=new Image();img.src=src;await img.decode();
+   const w=img.naturalWidth,h=img.naturalHeight,x=Math.round(w*.12),y=Math.round(h*.192),cw=Math.round(w*.88)-x,ch=Math.round(h*.70)-y,s=Math.min(1,512/Math.max(cw,ch));
+   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(cw*s));canvas.height=Math.max(1,Math.round(ch*s));
+   canvas.getContext('2d').drawImage(img,x,y,cw,ch,0,0,canvas.width,canvas.height);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+   state.assets.set(path,blob?URL.createObjectURL(blob):src);
+  }catch{state.assets.set(path,src)}  // the whole card rather than no picture
+ }
+}
 function rewriteCSS(text){return text.replace(/url\((['"]?)([^'")]+)\1\)/g,(all,q,path)=>{const url=modAssetURL(path.replace(/^(\.\.\/)+/,''));return url?`url("${url}")`:all})}
 function installStyles(){
  if(!state.css.length)return;
@@ -256,7 +275,9 @@ export async function refreshContentFromPython(py,content){
  if(modCoinRules.length)content.battleCoinRules=[...(content.battleCoinRules||[]).filter(r=>!r.mod),...modCoinRules];
  // Relics mods added (at the end, as in Python) or changed; the rest of content.artifacts stays as built.
  // A changed game relic comes without "art" unless the mod sets a picture, so it keeps the game's (mod_hooks.relic_ui).
+ const gameArts=new Set(Object.values(content.artifactInfo||{}).map(info=>info?.art));
  Object.assign(content.artifacts,relicUi.artifacts||{});for(const [key,info] of Object.entries(relicUi.artifactInfo||{}))content.artifactInfo[key]={...(content.artifactInfo[key]||{}),...info};
+ await relicCardArt(Object.values(relicUi.artifactInfo||{}).map(info=>info.art).filter(art=>typeof art==='number'&&!gameArts.has(art)));
  // Fused relics a mod adds: their Fusion Material (shown once fused) and the fused-relic list (user 2026-12-07).
  if(relicUi.fusions&&Object.keys(relicUi.fusions).length){content.fusionMaterials={...(content.fusionMaterials||{}),...relicUi.fusions};content.fusedRelics=[...new Set([...(content.fusedRelics||[]),...Object.keys(relicUi.fusions)])]}
  // Curses with mods' new and changed ones (names and texts on the boss screens).
