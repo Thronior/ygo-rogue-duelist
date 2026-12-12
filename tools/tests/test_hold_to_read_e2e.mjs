@@ -5,16 +5,14 @@
 // The URL must be served over HTTP (for example the android-web preview, http://localhost:4181/). Run from PowerShell:
 // Edge started from Git Bash fails silently on this machine. The web game runs the Python files in campaign-files.json,
 // so run tools/build_android.py first after changing storage.py.
-import {spawn} from 'node:child_process';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {startEdge,stopEdge} from '../temp_folders.mjs';
 
 const [gameURL,shots]=process.argv.slice(2);
 if(!gameURL){console.error('usage: test_hold_to_read_e2e.mjs <game URL> [screenshot folder]');process.exit(2)}
-const EDGE='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',PORT=9300+Math.floor(Math.random()*500);
-const profile=mkdtempSync(join(tmpdir(),'hold-to-read-e2e-'));
-const edge=spawn(EDGE,['--headless=new',`--remote-debugging-port=${PORT}`,`--user-data-dir=${profile}`,'--no-first-run','--window-size=412,915','about:blank'],{stdio:'ignore'});
+const PORT=9300+Math.floor(Math.random()*500);
+const edge=startEdge('hold-to-read-e2e-',[`--remote-debugging-port=${PORT}`,'--window-size=412,915','about:blank']);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function json(path){for(let i=0;i<60;i++){try{return await (await fetch(`http://127.0.0.1:${PORT}${path}`,{method:path.startsWith('/json/new')?'PUT':'GET'})).json()}catch{await sleep(500)}}throw Error('Edge did not start')}
 function connect(ws){
@@ -177,6 +175,6 @@ try{
  if(page)console.log('errors:',JSON.stringify(page.errors.slice(0,8)));
 }
 finally{
- edge.kill();await sleep(800);try{rmSync(profile,{recursive:true,force:true})}catch{}
+ stopEdge(edge);
  console.log(results.join('\n'));
 }

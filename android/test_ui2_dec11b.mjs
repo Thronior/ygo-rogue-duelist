@@ -4,7 +4,7 @@
 // SHOTS=<folder> saves a screenshot of each size with 10 cards.
 // --layout also loads the game, starts a Free Duel and measures full hands at common screen sizes (a few minutes).
 import fs from 'node:fs';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
-import {spawn} from 'node:child_process';import {mkdtempSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {join} from 'node:path';import {startEdge,stopEdge} from '../tools/temp_folders.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),read=p=>fs.readFileSync(root+p,'utf8').replace(/^\uFEFF/,''),json=p=>JSON.parse(read(p));
 const args=process.argv.slice(2),gameURL=args.find(a=>/^https?:/.test(a)),layout=args.includes('--layout');
 let checks=0;const ok=(v,why)=>{assert(v,why);checks++};
@@ -35,8 +35,8 @@ const LANGS=['de','es','fr','it','pt','ja','ko','zh','zh-tw','ar'];
  ok(mobile.includes("window.addEventListener('resize',()=>requestAnimationFrame(syncModalChain));")&&!mobile.includes("window.addEventListener('resize',syncModalChain);"),'the floating chain control is placed after the resize handlers')}
 
 if(gameURL){
- const EDGE='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',PORT=9300+Math.floor(Math.random()*500);
- const edge=spawn(EDGE,['--headless=new',`--remote-debugging-port=${PORT}`,`--user-data-dir=${mkdtempSync(join(tmpdir(),'ui2-dec11b-'))}`,'--no-first-run','--window-size=915,412','about:blank'],{stdio:'ignore'});
+ const PORT=9300+Math.floor(Math.random()*500);
+ const edge=startEdge('ui2-dec11b-',[`--remote-debugging-port=${PORT}`,'--window-size=915,412','about:blank']);
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const edgeJSON=async p=>{for(let i=0;i<60;i++){try{return await (await fetch(`http://127.0.0.1:${PORT}${p}`,{method:p.startsWith('/json/new')?'PUT':'GET'})).json()}catch{await sleep(500)}}throw Error('Edge did not start (run from PowerShell)')};
  try{
@@ -120,6 +120,6 @@ if(gameURL){
    console.log('  hand card widths at 7 cards:',JSON.stringify(widths));
    ok(fails.length===0,'every card of a 7-10 card hand can be reached at every size:\n   '+fails.join('\n   '));
   }
- }finally{edge.kill()}
+ }finally{stopEdge(edge)}
 }else console.log('  (no game URL: the browser checks were skipped)');
 console.log(`test_ui2_dec11b: ${checks} checks passed`);

@@ -17,7 +17,7 @@
 //     checked for blank, imageless, zero-size or broken cards.
 // Prints a per-source summary: steps checked and mismatches. Exits 1 on any mismatch.
 import fs from 'node:fs';import assert from 'node:assert/strict';import {gunzipSync} from 'node:zlib';import {fileURLToPath} from 'node:url';
-import {spawn,execFileSync} from 'node:child_process';import {mkdtempSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';import {startEdge,stopEdge} from '../tools/temp_folders.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),read=p=>fs.readFileSync(root+p,'utf8').replace(/^\uFEFF/,''),json=p=>JSON.parse(read(p));
 const args=process.argv.slice(2),opt=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:undefined};
 const gameURL=args.find(a=>/^https?:/.test(a)),full=args.includes('--full');
@@ -262,8 +262,8 @@ export const HOOK=String.raw`
 })();
 `;
 if(gameURL&&full){
- const EDGE='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',PORT=9700+Math.floor(Math.random()*250);
- const edge=spawn(EDGE,['--headless=new',`--remote-debugging-port=${PORT}`,`--user-data-dir=${process.env.EDGE_PROFILE||mkdtempSync(join(tmpdir(),'hand-audit-'))}`,'--no-first-run','--autoplay-policy=no-user-gesture-required','--window-size=915,412','about:blank'],{stdio:'ignore'});
+ const PORT=9700+Math.floor(Math.random()*250);
+ const edge=startEdge('hand-audit-',[`--remote-debugging-port=${PORT}`,'--autoplay-policy=no-user-gesture-required','--window-size=915,412','about:blank'],{profile:process.env.EDGE_PROFILE});
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const edgeJSON=async p=>{for(let i=0;i<240;i++){try{return await (await fetch(`http://127.0.0.1:${PORT}${p}`,{method:p.startsWith('/json/new')?'PUT':'GET'})).json()}catch{await sleep(500)}}throw Error('Edge did not start (run from PowerShell)')};
  const SIZES=(opt('--sizes')||'915x412,412x915,1280x800').split(',').map(s=>s.split('x').map(Number));
@@ -354,7 +354,7 @@ if(gameURL&&full){
   // Art the loading screen had not read yet (the check presses Start sooner) loads from disk: counted, not failed.
   for(const r of results){const notes=r.issues.filter(x=>x.includes('| note: '));r.issues=r.issues.filter(x=>!x.includes('| note: '));if(notes.length)r.skipped=[r.skipped,notes.length+' cards waited for art not preloaded'].filter(Boolean).join(', ');const bad=[...r.issues,...r.unreached,...r.noActions,...(r.error?['error: '+r.error]:[])];total+=r.steps;report('edge: '+r.source,r.steps,bad,r.skipped||'')}
   const frames=await evaluate(`${A}.frames`);console.log(`  ${frames} frames sampled, ${total} steps checked in Edge`);
- }finally{edge.kill()}
+ }finally{stopEdge(edge)}
 }else if(gameURL)console.log('  (add --full to run the stress check in Edge)');
 console.log('\nSummary (source: steps checked, mismatches):');
 for(const s of summary)console.log(`  ${s.source}: ${s.steps} steps, ${s.mismatches} mismatches${s.extra?' ('+s.extra+')':''}`);

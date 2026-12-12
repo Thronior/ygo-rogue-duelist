@@ -9,14 +9,14 @@
 //    so the opponent's hand showed 1 card from then on. Each replay is played in the engine; its cues and snapshots go
 //    through the real patchHand and renderDuelDOM, and after every step the rows must hold the snapshot's hand sizes.
 import fs from 'node:fs';import assert from 'node:assert/strict';import {gunzipSync} from 'node:zlib';import {fileURLToPath} from 'node:url';
-import {spawn,execFileSync} from 'node:child_process';import {mkdtempSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';import {startEdge,stopEdge} from '../tools/temp_folders.mjs';
 import {MobileDuel,M,L} from './web/duel.js';import {parse} from './web/replays.js';
 const root=fileURLToPath(new URL('../',import.meta.url)),read=p=>fs.readFileSync(root+p,'utf8').replace(/^\uFEFF/,''),json=p=>JSON.parse(read(p));
 let checks=0;const ok=(v,why)=>{assert(v,why);checks++};
 
 // --- Edge --------------------------------------------------------------------------------------------------------------
-const EDGE='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',PORT=9600+Math.floor(Math.random()*300);
-const edge=spawn(EDGE,['--headless=new',`--remote-debugging-port=${PORT}`,`--user-data-dir=${mkdtempSync(join(tmpdir(),'ui-dec11b-'))}`,'--no-first-run','about:blank'],{stdio:'ignore'});
+const PORT=9600+Math.floor(Math.random()*300);
+const edge=startEdge('ui-dec11b-',[`--remote-debugging-port=${PORT}`,'about:blank']);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function edgeJSON(p){for(let i=0;i<60;i++){try{return await (await fetch(`http://127.0.0.1:${PORT}${p}`,{method:p.startsWith('/json/new')?'PUT':'GET'})).json()}catch{await sleep(500)}}throw Error('Edge did not start (run from PowerShell)')}
 let evaluate;
@@ -104,7 +104,7 @@ try{
   const was=await run(steps,domNow,false);
   ok(was.length>0,`without the opening guard they were shown twice (${was[0]||'no difference'})`);
  }
-}finally{edge.kill()}
+}finally{stopEdge(edge)}
 
 // --- 2. Prunk44, Discord Dec 11 (unfolded phone, landscape): the last card of a full hand sat under the Log/Options buttons.
 //     Measured in headless Edge with 7-10 cards: phones in landscape (915x412, 800x360) were never covered; 1092x984 and

@@ -21,6 +21,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import quote, unquote
 
@@ -247,6 +248,16 @@ def _edge():
     return None
 
 
+def _remove_temp(folder):
+    """Delete this check's own temp folder (Edge's profile is 300+ MB). Edge's last processes keep files locked for a
+    moment after it exits, so retry for up to 10 seconds."""
+    for _ in range(40):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(0.25)
+
+
 def _measure(edge, page, folder):
     path = folder / 'page.html'
     path.write_text(page, encoding='utf8')
@@ -283,14 +294,18 @@ def render_check(stack, edge, alone_cache):
             f'<dialog id="modal" class="patch-notes-modal" open><div class="modal-head"><h2>Patch notes</h2><button>Close</button></div>'
             f'<div class="patch-notes" data-no-i18n>{"".join(f for _, f in stack)}</div></dialog>{MEASURE}</body></html>')
     problems = []
-    with tempfile.TemporaryDirectory() as tmp:
-        drawn = _measure(edge, game, Path(tmp))
+    # Own folder (removed on success, failure and Ctrl+C): TemporaryDirectory raises when Edge still holds a file.
+    tmp = Path(tempfile.mkdtemp(prefix='patch-notes-check-'))
+    try:
+        drawn = _measure(edge, game, tmp)
         if len(drawn) != len(stack):
             return [f'{len(stack)} sheets in the window, {len(drawn)} drawn']
         for (name, fragment), b in zip(stack, drawn):
             if name not in alone_cache:
-                alone_cache[name] = _measure(edge, f'{head}</head><body style="margin:0">{fragment}{MEASURE}</body></html>', Path(tmp))[0]
+                alone_cache[name] = _measure(edge, f'{head}</head><body style="margin:0">{fragment}{MEASURE}</body></html>', tmp)[0]
             problems += [f'{name}: {p}' for p in _compare(alone_cache[name], b)]
+    finally:
+        _remove_temp(tmp)
     return problems
 
 
