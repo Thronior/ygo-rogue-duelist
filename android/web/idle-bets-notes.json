@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.9",
+   "date": "2026-12-12",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.58: hands show the right cards again, Traditional Chinese, new relic art by Nori and Deds, and many fixes."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.58: Hände zeigen wieder die richtigen Karten, Traditionelles Chinesisch, neue Relikt-Bilder von Nori und Deds und viele Fehlerbehebungen."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.58: las manos vuelven a mostrar las cartas correctas, chino tradicional, nuevo arte de reliquias de Nori y Deds y muchas correcciones."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.58 : les mains montrent à nouveau les bonnes cartes, chinois traditionnel, nouvelles images de reliques par Nori et Deds et beaucoup de corrections."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.58: le mani mostrano di nuovo le carte giuste, cinese tradizionale, nuove immagini delle reliquie di Nori e Deds e tante correzioni."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.58に更新：手札が正しく表示されるようになり、繁体字中国語、NoriさんとDedsさんの新しいレリックアート、多数の修正。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.58로 업데이트: 손패가 다시 올바르게 보이고, 번체 중국어, Nori와 Deds의 새 유물 그림, 많은 수정 사항."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.58: as mãos mostram as cartas certas de novo, chinês tradicional, nova arte de relíquias por Nori e Deds e muitas correções."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.58：手牌重新显示正确的卡、繁体中文、Nori 与 Deds 的新遗物图，以及大量修复。"
+    ]
+   }
+  },
+  {
    "version": "1.8",
    "date": "2026-12-11",
    "notes": {
