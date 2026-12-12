@@ -3,7 +3,7 @@
 import {readZip,writeZip} from './lib/mod-zip.js';
 import {inspectMod,describeMod,checkManifest,CODE_FILE} from './lib/mod-format.js';
 import {refreshTokens} from './tokens.js';
-import {cardArchetypes,ownArchetypes} from './archetypes.js';
+import {cardArchetypes,ownArchetypes,nearArchetypes} from './archetypes.js';
 
 export const JSON_FILES=['mod.json','cards/cards.json','packs.json','characters.json','relics.json','curses.json','weights.json','run.json','bosses.json','challenges.json','achievements.json','events.json','menus.json','ui/layout.json','cpu.json'];
 JSON_FILES.push('randomizer.json');   // the card randomizer (randomizer-editor.js), 2026-12-09
@@ -175,6 +175,8 @@ export function check(game){
   if(Array.isArray(c.archetypes)&&c.archetypes.length>4)err(`Card ${c.id} (${c.name||'?'}): a card can be in at most 4 archetypes.`);
   // Archetypes by name too (archetypes.js): past 4, the last ones are left out.
   else{const dropped=cardArchetypes(c).filter(x=>x.dropped);if(dropped.length)warn(`Card ${c.id} (${c.name||'?'}) is in more than 4 archetypes; left out: ${dropped.map(x=>`"${x.name}"`).join(', ')}. Tick "Not in the archetypes its name says" or pick fewer.`)}
+  // Only the mod's own cards: a real card ("Hero Kid") keeps its official archetypes.
+  if(!(Number(c.id)<191000000))for(const name of nearArchetypes(c))warn(`Card ${c.id} (${c.name}) is not in the "${name}" archetype: archetypes count only when the name has them in the same capitals. If it should be one (for effects such as "1 '${name}' monster"), write "${name}" in its name or pick "${name}" in its archetypes.`);
   if(!summonOnly&&!c.effects?.length&&!files.has(`cards/scripts/c${c.id}.lua`)&&c.type&&!/^Normal Monster$/.test(c.type)&&!c.desc)warn(`Card ${c.id} (${c.name}) has no effect blocks, script or text.`);
   for(const e of c.effects||[])for(const cat of ['conds','costs','acts','limits','others'])for(const b of e[cat]||[])if(!b.k)continue;else if(!game.blocks[cat]?.some(x=>x.key===b.k))err(`Card ${c.id}: "${b.k}" is not a ${cat.slice(0,-1)} block.`);
  }
