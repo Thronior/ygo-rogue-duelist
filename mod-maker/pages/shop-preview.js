@@ -37,27 +37,35 @@ const TITLES = {
   buy: 'BUY',
   reroll: 'REROLL'
 };
+// The game's own welcome line.
 const WELCOME = 'Step right up! Everything is for sale.';
+// The game's title colour (pastel blue), used when the mod sets none.
+const DEFAULT_ACCENT = '#bcdff6';
+// The price of a new item, in coins (as pages/shop.js).
+const DEFAULT_ITEM_PRICE = 30;
+// Wait after the last edit before redrawing, in milliseconds.
+const REDRAW_DELAY_MS = 150;
 
 let current = null; // {box, draw}: the preview on screen, redrawn when the page's fields change
 let timer = 0;
 document.addEventListener('input', later, true);
 document.addEventListener('change', later, true);
 // Redraws the preview 150 ms after the last edit made outside it (edits inside it redraw the page themselves).
-function later(e) {
-  if (!current?.box.isConnected || current.box.contains(e.target)) return;
+function later(event) {
+  if (!current?.box.isConnected || current.box.contains(event.target)) return;
   clearTimeout(timer);
-  timer = setTimeout(() => current?.box.isConnected && current.draw(), 150);
+  timer = setTimeout(() => current?.box.isConnected && current.draw(), REDRAW_DELAY_MS);
 }
 
 // Scrolls to a field of the Shop page by its label and lights it up.
 function goToField(text) {
   const label = [...document.querySelectorAll('main label, main .list-head strong')].find(
-    l => l.textContent.trim() === text
+    candidate => candidate.textContent.trim() === text
   );
   const field = label?.closest('.field,fieldset') || label;
   if (!field) return;
   field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  // Reading offsetWidth restarts the flash animation when it is already on.
   field.classList.remove('flash');
   void field.offsetWidth;
   field.classList.add('flash');
@@ -82,35 +90,37 @@ function view(shop, rerender, changed, draw) {
   const title = key => ui.labels?.[key] || TITLES[key];
   // An example price times the mod's factor for that kind (shop.json prices: single, pack, relic, reroll).
   const price = (base, kind) => Math.max(0, Math.round(base * (Number(shop.prices?.[kind]) || 1)));
-  const accent = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(String(ui.accent || '')) ? ui.accent : '#bcdff6';
-  const bg = assetURL(ui.background);
+  const accent = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i.test(String(ui.accent || ''))
+    ? ui.accent
+    : DEFAULT_ACCENT;
+  const background = assetURL(ui.background);
 
   // A title written in place: empty or the game's own word gives the game's back.
   const heading = (key, tag = 'h3') => {
-    const h = el(tag, {
+    const titleNode = el(tag, {
       class: 'sp-title',
       contenteditable: 'plaintext-only',
       spellcheck: 'false',
       title: 'Click to rename',
       text: title(key)
     });
-    h.onkeydown = e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        h.blur();
+    titleNode.onkeydown = event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        titleNode.blur();
       }
     };
-    h.onblur = () => {
-      const t = h.textContent.trim();
-      if (t === title(key)) return;
-      const l = ((shop.ui ??= {}).labels ??= {});
-      if (!t || t === TITLES[key]) delete l[key];
-      else l[key] = t;
-      if (!Object.keys(l).length) delete shop.ui.labels;
+    titleNode.onblur = () => {
+      const text = titleNode.textContent.trim();
+      if (text === title(key)) return;
+      const labels = ((shop.ui ??= {}).labels ??= {});
+      if (!text || text === TITLES[key]) delete labels[key];
+      else labels[key] = text;
+      if (!Object.keys(labels).length) delete shop.ui.labels;
       changed();
       rerender();
     };
-    return h;
+    return titleNode;
   };
   // A part the mod can hide: shown faded with a crossed eye, so it can be brought back.
   const part = (key, node, cls = '') => {
@@ -122,8 +132,8 @@ function view(shop, rerender, changed, draw) {
         class: 'sp-eye',
         title: off ? 'Hidden in this mod: click to show it' : 'Click to hide this in the shop',
         'aria-pressed': String(off),
-        onclick: e => {
-          e.stopPropagation();
+        onclick: event => {
+          event.stopPropagation();
           const list = new Set((shop.ui ??= {}).hide || []);
           off ? list.delete(key) : list.add(key);
           if (list.size) shop.ui.hide = [...list];
@@ -137,29 +147,30 @@ function view(shop, rerender, changed, draw) {
     return el('div', { class: 'sp-part' + (off ? ' sp-off' : '') + (cls ? ' ' + cls : '') }, node, eye);
   };
   // A coin price tag.
-  const badge = n => el('span', { class: 'sp-price' }, el('i'), String(n));
-  const card = (id, n) =>
+  const badge = coins => el('span', { class: 'sp-price' }, el('i'), String(coins));
+  // One card of a shelf at an example base price.
+  const card = (id, basePrice) =>
     el(
       'div',
       { class: 'sp-card' },
       el('img', { src: fromGame(`assets/cards/${id}.jpg`), alt: '', decoding: 'async' }),
-      badge(price(n, 'single'))
+      badge(price(basePrice, 'single'))
     );
   // A shelf of cards at example prices (15, the third card 25).
   const shelf = ids => el('div', { class: 'sp-shelf' }, ...ids.map((id, i) => card(id, i === 2 ? 25 : 15)));
   // The first n of the game's shop packs (no Draft-only ones) at an example price of 35.
-  const packs = n =>
+  const packs = count =>
     el(
       'div',
       { class: 'sp-packs' },
       ...game.packs
-        .filter(p => !p.draft_only)
-        .slice(0, n)
-        .map(p =>
+        .filter(pack => !pack.draft_only)
+        .slice(0, count)
+        .map(pack =>
           el(
             'div',
             { class: 'sp-pack' },
-            el('img', { src: fromGame(`assets/packs/${p.id}.jpg`), alt: '', decoding: 'async' }),
+            el('img', { src: fromGame(`assets/packs/${pack.id}.jpg`), alt: '', decoding: 'async' }),
             badge(price(35, 'pack'))
           )
         )
@@ -168,8 +179,8 @@ function view(shop, rerender, changed, draw) {
     el(
       'div',
       { class: 'sp-relics' },
-      ...RELICS.map(([name, n]) =>
-        el('div', { class: 'sp-relic' }, badge(price(n, 'relic')), icon('relic'), el('small', { text: name }))
+      ...RELICS.map(([name, basePrice]) =>
+        el('div', { class: 'sp-relic' }, badge(price(basePrice, 'relic')), icon('relic'), el('small', { text: name }))
       )
     );
   // The mod's shop.json items that are not menu buttons (those join the button row), then a tile that adds a new item.
@@ -193,7 +204,7 @@ function view(shop, rerender, changed, draw) {
             },
             item.menu
               ? el('span', { class: 'sp-price sp-open', text: 'Open' })
-              : badge(Math.round(Number(item.price ?? 30))),
+              : badge(Math.round(Number(item.price ?? DEFAULT_ITEM_PRICE))),
             item.icon && assetURL(item.icon)
               ? el('img', { src: assetURL(item.icon), alt: '' })
               : el('img', { src: fromGame('assets/ui/coins.png'), alt: '' }),
@@ -211,7 +222,7 @@ function view(shop, rerender, changed, draw) {
           title: 'Add something to sell',
           onclick: () => {
             const list = (shop.items ??= []);
-            const item = { price: 30, gives: {} };
+            const item = { price: DEFAULT_ITEM_PRICE, gives: {} };
             list.push(item);
             reveal(item);
             changed();
@@ -258,35 +269,35 @@ function view(shop, rerender, changed, draw) {
   // removes it).
   const bubble = () => {
     const lines = ui.lines?.welcome || [];
-    const p = el('p', {
+    const line = el('p', {
       class: 'sp-bubble',
       contenteditable: 'plaintext-only',
       spellcheck: 'false',
       title: 'What he says when the shop opens (click to write it)',
       text: lines[0] || WELCOME
     });
-    p.onkeydown = e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        p.blur();
+    line.onkeydown = event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        line.blur();
       }
     };
-    p.onblur = () => {
-      const t = p.textContent.trim();
-      if (t === (lines[0] || WELCOME)) return;
-      const u = (shop.ui ??= {});
-      if (!t || t === WELCOME) {
-        if (u.lines) {
-          const rest = (u.lines.welcome || []).slice(1);
-          if (rest.length) u.lines.welcome = rest;
-          else delete u.lines.welcome;
-          if (!Object.keys(u.lines).length) delete u.lines;
+    line.onblur = () => {
+      const text = line.textContent.trim();
+      if (text === (lines[0] || WELCOME)) return;
+      const shopUi = (shop.ui ??= {});
+      if (!text || text === WELCOME) {
+        if (shopUi.lines) {
+          const rest = (shopUi.lines.welcome || []).slice(1);
+          if (rest.length) shopUi.lines.welcome = rest;
+          else delete shopUi.lines.welcome;
+          if (!Object.keys(shopUi.lines).length) delete shopUi.lines;
         }
-      } else (u.lines ??= {}).welcome = [t, ...lines.slice(1)];
+      } else (shopUi.lines ??= {}).welcome = [text, ...lines.slice(1)];
       changed();
       rerender();
     };
-    return p;
+    return line;
   };
   // Items that open a menu as a button (shop.json "button"): before the game's buttons, like mod-shop-ui.js menuItems.
   const modButtons = () =>
@@ -318,14 +329,14 @@ function view(shop, rerender, changed, draw) {
       part('relic_ledger', el('span', { class: 'sp-button', text: 'Relics' })),
       part('buy_all', el('span', { class: 'sp-button', text: 'Buy all' }))
     );
-  // Featured and general singles and n packs.
-  const stock = n =>
+  // Featured and general singles and `packCount` packs.
+  const stock = packCount =>
     el(
       'div',
       { class: 'sp-stock' },
       part('singles', el('div', { class: 'sp-section' }, heading('featured'), shelf(CARDS.slice(0, 5)))),
       part('singles', el('div', { class: 'sp-section' }, heading('general'), shelf(CARDS.slice(5)))),
-      part('packs', el('div', { class: 'sp-section' }, heading('packs'), packs(n)))
+      part('packs', el('div', { class: 'sp-section' }, heading('packs'), packs(packCount)))
     );
   // Relics, then the mod's Specials.
   const shelfSide = () => [
@@ -335,14 +346,14 @@ function view(shop, rerender, changed, draw) {
   // One drawn screen ('wide' or 'tall') in the mod's title colour and background picture; double-clicking the
   // background goes to its field.
   const screen = (kind, content) => {
-    const s = el('div', { class: 'sp-screen sp-' + kind, style: `--sp-accent:${accent}` }, ...content);
-    if (bg) {
-      s.style.backgroundImage = `linear-gradient(#0b1b2466,#0b1b2466),url("${bg}")`;
+    const screenNode = el('div', { class: 'sp-screen sp-' + kind, style: `--sp-accent:${accent}` }, ...content);
+    if (background) {
+      screenNode.style.backgroundImage = `linear-gradient(#0b1b2466,#0b1b2466),url("${background}")`;
     }
-    s.ondblclick = e => {
-      if (e.target === s) goToField('Background picture');
+    screenNode.ondblclick = event => {
+      if (event.target === screenNode) goToField('Background picture');
     };
-    return s;
+    return screenNode;
   };
   // The portrait screen's top bar (example victories and LP).
   const top = () =>
@@ -389,7 +400,7 @@ function view(shop, rerender, changed, draw) {
 
   const accentPick = el('input', {
     type: 'color',
-    value: /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#bcdff6',
+    value: /^#[0-9a-f]{6}$/i.test(accent) ? accent : DEFAULT_ACCENT,
     'aria-label': 'Heading colour'
   });
   accentPick.onchange = () => {

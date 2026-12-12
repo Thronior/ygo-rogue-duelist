@@ -9,9 +9,11 @@ import { helpFor, WHEN_HELP, GLOSSARY, GUIDE } from './help.js';
 import { icon } from './icons.js';
 import { el, esc } from './form.js';
 
+// A label's own text, without the "?" or "Preview" button decorate added to it.
 const own = label => label.dataset.text ?? label.textContent.trim();
-// Every label in `root` that has help gets its "?" once.
+// The page shown now (the address after "#").
 const pageNow = () => decodeURIComponent(location.hash.slice(1)) || 'home';
+// Every label in `root` that has help gets its "?" once.
 export function decorate(root) {
   const page = pageNow();
   // Labels, and the titles of lists ("Slots (instead: ...)"), which are a strong in the list's head.
@@ -30,9 +32,9 @@ export function decorate(root) {
       'aria-expanded': 'false',
       text: '?'
     });
-    button.addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
       // A list's help goes under its head; a field's at the end of the field.
       const head = label.closest('.list-head'),
         field = head ? head.parentElement : label.closest('.field') || label.parentElement;
@@ -57,6 +59,7 @@ export function watch(root) {
   new MutationObserver(() => decorate(root)).observe(root, { childList: true, subtree: true });
 }
 
+// The muted line under a "When" dropdown saying when the picked trigger fires.
 function whenNote(label) {
   const field = label.closest('.field'),
     select = field?.querySelector('select');
@@ -72,28 +75,30 @@ function whenNote(label) {
 }
 
 // ---- The three on-screen texts, compared ---------------------------------------------------------------------------
+// The "Preview" button after "Banner text": shows the action's three texts as the game shows them.
 function previewButton(label) {
-  const b = el('button', {
+  const button = el('button', {
     type: 'button',
     class: 'help-q help-wide',
     title: 'See how a banner, a small message and a speech bubble look',
     text: 'Preview'
   });
-  b.addEventListener('click', e => {
-    e.preventDefault();
-    e.stopPropagation();
+  button.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
     const form = label.closest('.form'),
       value = name => {
-        const l = [...(form?.querySelectorAll('label') || [])].find(x => own(x) === name);
-        return l?.closest('.field')?.querySelector('input')?.value || '';
+        const field = [...(form?.querySelectorAll('label') || [])].find(other => own(other) === name);
+        return field?.closest('.field')?.querySelector('input')?.value || '';
       };
     showTexts({ banner: value('Banner text'), toast: value('Small message'), bubble: value('Speech bubble') });
   });
-  return b;
+  return button;
 }
+// A window with a banner, a small message and a speech bubble side by side.
 function showTexts({ banner, toast, bubble }) {
-  const d = el('dialog', { class: 'texts-preview' });
-  d.innerHTML = `<h3>How each text shows in the game</h3>
+  const dialog = el('dialog', { class: 'texts-preview' });
+  dialog.innerHTML = `<h3>How each text shows in the game</h3>
   <div class="tp-screen"><div class="tp-banner">${esc(banner || 'Banner text')}</div></div>
   <p class="hint"><b>Banner</b>: across the middle of the screen for a few seconds ("Seconds"). For news everyone should see.</p>
   <div class="tp-screen"><div class="tp-toast">${esc(toast || 'Small message')}</div></div>
@@ -101,27 +106,35 @@ function showTexts({ banner, toast, bubble }) {
   <div class="tp-screen tp-duel"><span class="tp-face"></span><div class="tp-bubble">${esc(bubble || 'Speech bubble')}</div></div>
   <p class="hint"><b>Speech bubble</b>: words from a portrait in a duel ("Bubble side" picks yours or the opponent's).</p>
   <div class="row-end"><button type="button" class="primary">Close</button></div>`;
-  d.querySelector('button').onclick = () => d.close();
-  d.addEventListener('close', () => d.remove());
-  document.body.append(d);
-  d.showModal();
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 // ---- Glossary words in a text: the first two found are dotted buttons -----------------------------------------------
+// Glossary words, longest first (so "Challenge Level" wins over "level").
 const TERMS = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
-// Each word once, and not the page's own subject (no "relic" button on the Relics page).
+// At most this many words of a text become buttons.
+const MAX_TERM_BUTTONS = 2;
+// The text as [text, button, text, ...]: each word once, and not the page's own subject (no "relic" button on the
+// Relics page).
 export function withTerms(text, pageTitle = '') {
   const out = [],
     done = new Set(),
     title = pageTitle.toLowerCase();
   let rest = String(text || ''),
     used = 0;
-  while (rest && used < 2) {
+  while (rest && used < MAX_TERM_BUTTONS) {
+    // The term found earliest in the rest of the text: {t: term, m: its match}. "Deck" matches only with a capital D.
     let best = null;
-    for (const t of TERMS) {
-      if (done.has(t) || title.includes(t.toLowerCase())) continue;
-      const m = new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\b`, t === 'Deck' ? '' : 'i').exec(rest);
-      if (m && (!best || m.index < best.m.index)) best = { t, m };
+    for (const term of TERMS) {
+      if (done.has(term) || title.includes(term.toLowerCase())) continue;
+      const match = new RegExp(
+        `\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\b`,
+        term === 'Deck' ? '' : 'i'
+      ).exec(rest);
+      if (match && (!best || match.index < best.m.index)) best = { t: term, m: match };
     }
     if (!best) break;
     done.add(best.t);
@@ -143,27 +156,30 @@ export function withTerms(text, pageTitle = '') {
 }
 
 // ---- The guide panel --------------------------------------------------------------------------------------------------
+// The guide's sections, [{title, lines}], loaded once.
 let guide = null;
+// Loads data/guide.md and splits it at its # and ## headings.
 async function loadGuide() {
   if (guide) return guide;
-  const md = await fetch('data/guide.md')
-    .then(r => (r.ok ? r.text() : ''))
+  const markdownText = await fetch('data/guide.md')
+    .then(response => (response.ok ? response.text() : ''))
     .catch(() => '');
   const sections = [];
-  let cur = null;
-  for (const line of md.split(/\r?\n/)) {
-    const h = /^(#{1,2}) (.+)$/.exec(line);
-    if (h) {
-      cur = { title: h[2].trim(), lines: [] };
-      sections.push(cur);
+  let current = null;
+  for (const line of markdownText.split(/\r?\n/)) {
+    const heading = /^(#{1,2}) (.+)$/.exec(line);
+    if (heading) {
+      current = { title: heading[2].trim(), lines: [] };
+      sections.push(current);
       continue;
     }
-    cur?.lines.push(line);
+    current?.lines.push(line);
   }
   return (guide = sections);
 }
-const inline = s =>
-  esc(s)
+// One line of Markdown as HTML: `code`, **bold** and links (only http(s) links stay links).
+const inline = text =>
+  esc(text)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
@@ -171,13 +187,13 @@ const inline = s =>
 // The small part of Markdown the guide uses: ### headings, paragraphs, - lists (nested by indent), ``` code.
 function markdown(lines) {
   const out = [];
-  let para = [],
+  let paragraph = [],
     code = null,
     depth = 0;
   const flush = () => {
-    if (para.length) {
-      out.push(`<p>${inline(para.join(' '))}</p>`);
-      para = [];
+    if (paragraph.length) {
+      out.push(`<p>${inline(paragraph.join(' '))}</p>`);
+      paragraph = [];
     }
   };
   const closeLists = to => {
@@ -200,17 +216,18 @@ function markdown(lines) {
       code = [];
       continue;
     }
-    const h = /^###+ (.+)$/.exec(line);
-    if (h) {
+    const heading = /^###+ (.+)$/.exec(line);
+    if (heading) {
       flush();
       closeLists(0);
-      out.push(`<h4>${inline(h[1])}</h4>`);
+      out.push(`<h4>${inline(heading[1])}</h4>`);
       continue;
     }
-    const li = /^(\s*)- (.*)$/.exec(line);
-    if (li) {
+    const listItem = /^(\s*)- (.*)$/.exec(line);
+    if (listItem) {
       flush();
-      const level = Math.floor(li[1].length / 2) + 1;
+      // Two spaces of indent per list level.
+      const level = Math.floor(listItem[1].length / 2) + 1;
       if (level > depth) {
         while (depth < level) {
           out.push('<ul><li>');
@@ -220,7 +237,7 @@ function markdown(lines) {
         closeLists(level);
         out.push('</li><li>');
       }
-      out.push(inline(li[2]));
+      out.push(inline(listItem[2]));
       continue;
     }
     if (!line.trim()) {
@@ -233,21 +250,23 @@ function markdown(lines) {
       continue;
     }
     closeLists(0);
-    para.push(line.trim());
+    paragraph.push(line.trim());
   }
   flush();
   closeLists(0);
   if (code) out.push(`<pre>${esc(code.join('\n'))}</pre>`);
   return out.join('');
 }
+// The glossary's entry in the guide's section menu.
 const WORDS = 'Words used here';
+// Opens the guide panel at the page's section, or at a glossary word when `term` is given.
 export async function openGuide(pageId, term = null) {
   const sections = await loadGuide();
   let panel = document.querySelector('dialog.guide');
   if (!panel) {
     panel = el('dialog', { class: 'guide', 'aria-label': 'Modding guide' });
-    panel.addEventListener('click', e => {
-      if (e.target === panel) panel.close();
+    panel.addEventListener('click', event => {
+      if (event.target === panel) panel.close();
     });
     document.body.append(panel);
   }
@@ -255,7 +274,7 @@ export async function openGuide(pageId, term = null) {
     'select',
     { 'aria-label': 'Guide section' },
     el('option', { value: WORDS, text: WORDS }),
-    ...sections.map(s => el('option', { value: s.title, text: s.title }))
+    ...sections.map(section => el('option', { value: section.title, text: section.title }))
   );
   const body = el('div', { class: 'guide-body' });
   const show = title => {
@@ -263,13 +282,16 @@ export async function openGuide(pageId, term = null) {
     body.scrollTop = 0;
     if (title === WORDS) {
       body.innerHTML = `<dl>${Object.entries(GLOSSARY)
-        .map(([t, d]) => `<dt id="term-${esc(t.replace(/\W+/g, '-'))}">${esc(t)}</dt><dd>${esc(d)}</dd>`)
+        .map(
+          ([word, meaning]) =>
+            `<dt id="term-${esc(word.replace(/\W+/g, '-'))}">${esc(word)}</dt><dd>${esc(meaning)}</dd>`
+        )
         .join('')}</dl>`;
       return;
     }
-    const s = sections.find(x => x.title === title);
-    body.innerHTML = s
-      ? markdown(s.lines)
+    const section = sections.find(other => other.title === title);
+    body.innerHTML = section
+      ? markdown(section.lines)
       : `<p class="muted">The guide could not be loaded. It is docs/modding/MODDING.md in the game's files.</p>`;
   };
   pick.onchange = () => show(pick.value);
@@ -289,11 +311,11 @@ export async function openGuide(pageId, term = null) {
     body
   );
   const want = term ? WORDS : GUIDE[pageId] || GUIDE.home;
-  show(sections.some(s => s.title === want) || want === WORDS ? want : WORDS);
+  show(sections.some(section => section.title === want) || want === WORDS ? want : WORDS);
   if (!panel.open) panel.showModal();
   if (term) {
-    const dt = body.querySelector(`#term-${CSS.escape(term.replace(/\W+/g, '-'))}`);
-    dt?.classList.add('flash-term');
-    dt?.scrollIntoView({ block: 'center' });
+    const entry = body.querySelector(`#term-${CSS.escape(term.replace(/\W+/g, '-'))}`);
+    entry?.classList.add('flash-term');
+    entry?.scrollIntoView({ block: 'center' });
   }
 }

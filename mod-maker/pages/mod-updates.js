@@ -25,8 +25,8 @@ const zipAddresses = () => {
     return {};
   }
 };
-// bytes to lowercase hex (for the update file's sha256)
-const hex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16).padStart(2, '0')).join('');
+// Bytes as lowercase hex (for the update file's sha256)
+const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
 // The same rules as the game's mod-updates.js updateSource.
 const GITHUB_FILE = /^https:\/\/(github\.com|[\w-]+\.githubusercontent\.com)\/\S+$/i;
 // [url, owner, repo] for a GitHub repository address (or its releases / api releases/latest address), else null.
@@ -37,10 +37,10 @@ const repoOf = url =>
 const onGitHub = url => !!repoOf(url) || GITHUB_FILE.test(String(url || ''));
 // Downloads a Blob as a file by clicking a temporary link.
 function save(name, blob) {
-  const a = el('a', { href: URL.createObjectURL(blob), download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
+  const link = el('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 
 // The notes of a version, one per line.
@@ -53,7 +53,7 @@ const notesField = {
     box.oninput = () => {
       const lines = box.value
         .split('\n')
-        .map(s => s.replace(/^\s*[-*•]\s*/, '').trim())
+        .map(line => line.replace(/^\s*[-*•]\s*/, '').trim())
         .filter(Boolean);
       if (lines.length) entry.notes = lines;
       else delete entry.notes;
@@ -67,19 +67,19 @@ const notesField = {
 // address: the ZIP plus the update file {version, url, notes, sha256} (the game checks the ZIP against sha256).
 // Throws a message for the author when an address is missing.
 async function writeUpdateFile(changed) {
-  const m = manifest(),
-    zipURL = String(zipAddresses()[m.id] || '').trim();
-  if (!onGitHub(m.updateUrl))
+  const modJson = manifest(),
+    zipURL = String(zipAddresses()[modJson.id] || '').trim();
+  if (!onGitHub(modJson.updateUrl))
     throw Error(
       'Fill in the update address first: your GitHub repository (https://github.com/you/my-mod) or an update file on GitHub.'
     );
-  const repo = repoOf(m.updateUrl);
+  const repo = repoOf(modJson.updateUrl);
   if (repo) {
     const blob = await exportZip(),
-      name = `${m.id}-${m.version || '1.0.0'}.zip`;
+      name = `${modJson.id}-${modJson.version || '1.0.0'}.zip`;
     save(name, blob);
     toast(
-      `Downloaded ${name}. On GitHub, make a release in ${repo[1]}/${repo[2]} tagged v${m.version || '1.0.0'}, attach ${name}, and paste this version's notes as its text.`,
+      `Downloaded ${name}. On GitHub, make a release in ${repo[1]}/${repo[2]} tagged v${modJson.version || '1.0.0'}, attach ${name}, and paste this version's notes as its text.`,
       { level: 'ok', seconds: 12 }
     );
     changed?.();
@@ -89,14 +89,19 @@ async function writeUpdateFile(changed) {
   const blob = await exportZip(),
     bytes = new Uint8Array(await blob.arrayBuffer());
   const sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
-  const entry = (m.changelog || []).find(e => String(e.version) === String(m.version));
-  const update = { version: String(m.version || '1.0.0'), url: zipURL, notes: (entry?.notes || []).join('\n'), sha256 };
-  const zipName = decodeURIComponent(zipURL.split('/').pop().split('?')[0]) || `${m.id}-${m.version}.zip`;
-  const jsonName = decodeURIComponent(String(m.updateUrl).split('/').pop().split('?')[0]) || `${m.id}.json`;
+  const entry = (modJson.changelog || []).find(release => String(release.version) === String(modJson.version));
+  const update = {
+    version: String(modJson.version || '1.0.0'),
+    url: zipURL,
+    notes: (entry?.notes || []).join('\n'),
+    sha256
+  };
+  const zipName = decodeURIComponent(zipURL.split('/').pop().split('?')[0]) || `${modJson.id}-${modJson.version}.zip`;
+  const jsonName = decodeURIComponent(String(modJson.updateUrl).split('/').pop().split('?')[0]) || `${modJson.id}.json`;
   save(zipName, blob);
   save(jsonName, new Blob([JSON.stringify(update, null, 2) + '\n'], { type: 'application/json' }));
   toast(
-    `Downloaded ${zipName} and ${jsonName}. Upload both: the ZIP to ${zipURL}, the update file to ${m.updateUrl}.`,
+    `Downloaded ${zipName} and ${jsonName}. Upload both: the ZIP to ${zipURL}, the update file to ${modJson.updateUrl}.`,
     { level: 'ok', seconds: 10 }
   );
   changed?.();
@@ -116,9 +121,9 @@ export function updateFields({ changed }) {
       fields: [
         { key: 'version', label: 'Version', type: 'text', placeholder: '1.1.0' },
         { key: 'date', label: 'Date', type: 'text', placeholder: today() },
-        { ...notesField, render: (e, r) => notesField.render(e, r, changed) }
+        { ...notesField, render: (entry, rerender) => notesField.render(entry, rerender, changed) }
       ],
-      title: e => `v${e.version || '?'}${e.date ? ' · ' + e.date : ''}`,
+      title: entry => `v${entry.version || '?'}${entry.date ? ' · ' + entry.date : ''}`,
       hint: 'Players see the notes of every version since theirs once, after the update is installed ("What\'s new in ...").'
     },
     {
@@ -132,16 +137,16 @@ export function updateFields({ changed }) {
       key: '_updateFile',
       type: 'custom',
       render: () => {
-        const m = manifest(),
-          repo = repoOf(m.updateUrl),
+        const modJson = manifest(),
+          repo = repoOf(modJson.updateUrl),
           zip = el('input', {
             type: 'text',
-            placeholder: `https://github.com/you/${m.id || 'my-mod'}/releases/download/v${m.version || '1.0.0'}/${m.id || 'my-mod'}.zip`
+            placeholder: `https://github.com/you/${modJson.id || 'my-mod'}/releases/download/v${modJson.version || '1.0.0'}/${modJson.id || 'my-mod'}.zip`
           });
-        zip.value = zipAddresses()[m.id] || '';
+        zip.value = zipAddresses()[modJson.id] || '';
         zip.onchange = () => {
           const all = zipAddresses();
-          all[m.id] = zip.value.trim();
+          all[modJson.id] = zip.value.trim();
           localStorage.setItem(ZIP_KEY, JSON.stringify(all));
         };
         const button = el('button', {
@@ -167,7 +172,7 @@ export function updateFields({ changed }) {
             el('div', { class: 'row wrap' }, button),
             el('small', {
               class: 'hint',
-              text: `Exports the mod as it is now. Make a GitHub release in ${repo[1]}/${repo[2]} tagged v${m.version || '1.0.0'} and attach the ZIP; its text becomes the update notes. Raise the version and add its notes first.`
+              text: `Exports the mod as it is now. Make a GitHub release in ${repo[1]}/${repo[2]} tagged v${modJson.version || '1.0.0'} and attach the ZIP; its text becomes the update notes. Raise the version and add its notes first.`
             })
           );
         return el(
@@ -186,13 +191,17 @@ export function updateFields({ changed }) {
   ];
 }
 
-// Checks before export (added to store.js's CHECKS list when this file loads): the update address is https; the current version has notes when others do.
+// Checks before export (added to store.js's CHECKS list when this file loads): the update address is on GitHub; the
+// current version has notes when others do.
 CHECKS.push((files, err, warn) => {
-  const m = manifest();
-  if (m.updateUrl && !onGitHub(m.updateUrl))
+  const modJson = manifest();
+  if (modJson.updateUrl && !onGitHub(modJson.updateUrl))
     err(
       'Mod info: the update address must be on GitHub (your repository, https://github.com/you/my-mod, or a file on GitHub); the game cannot reach other sites.'
     );
-  if ((m.changelog || []).length && !(m.changelog || []).some(e => String(e.version) === String(m.version)))
-    warn(`Mod info: the patch notes have no entry for v${m.version}.`);
+  if (
+    (modJson.changelog || []).length &&
+    !(modJson.changelog || []).some(release => String(release.version) === String(modJson.version))
+  )
+    warn(`Mod info: the patch notes have no entry for v${modJson.version}.`);
 });

@@ -78,6 +78,12 @@ export const CONDITIONS = [
 ];
 // How each condition number is labelled in its box (n has no label: the sentence says it, e.g. "LP are under").
 const NUMBER_LABEL = { min: 'at least', max: 'at most', n: '' };
+// A card's priority runs from 1 to 10 (10 plays first); a box that is not a number counts as the middle.
+const MIN_PRIORITY = 1;
+const MAX_PRIORITY = 10;
+const DEFAULT_PRIORITY = 5;
+// LP conditions step by 100 in their number box.
+const LP_STEP = 100;
 
 // The mod's cpu.json object, created on first use.
 const file = () => (project.files[CPU_FILE] ??= {});
@@ -90,52 +96,62 @@ export const hintedCards = () =>
     .filter(Boolean);
 // Removes empty fields and empty containers after an edit (so cpu.json stays minimal), then saves.
 const tidy = id => {
-  const f = project.files[CPU_FILE];
-  if (!f) return;
-  const h = f.cards?.[String(id)];
-  if (h)
-    for (const k of Object.keys(h))
-      if (h[k] === undefined || h[k] === '' || h[k] === false || (Array.isArray(h[k]) && !h[k].length)) delete h[k];
-  if (h && !Object.keys(h).length) delete f.cards[String(id)];
-  if (f.cards && !Object.keys(f.cards).length) delete f.cards;
-  if (f.combos && !f.combos.length) delete f.combos;
+  const cpuFile = project.files[CPU_FILE];
+  if (!cpuFile) return;
+  const hint = cpuFile.cards?.[String(id)];
+  if (hint)
+    for (const key of Object.keys(hint))
+      if (
+        hint[key] === undefined ||
+        hint[key] === '' ||
+        hint[key] === false ||
+        (Array.isArray(hint[key]) && !hint[key].length)
+      )
+        delete hint[key];
+  if (hint && !Object.keys(hint).length) delete cpuFile.cards[String(id)];
+  if (cpuFile.cards && !Object.keys(cpuFile.cards).length) delete cpuFile.cards;
+  if (cpuFile.combos && !cpuFile.combos.length) delete cpuFile.combos;
   saveSoon();
 };
 // The hint object of a card, created when missing (only call when about to set something).
 const hintFor = id => ((file().cards ??= {})[String(id)] ??= {});
 // A card's name from the mod or the game, for labels.
 const cardName = id => {
-  const g = game.cards.find(c => c[0] === Number(id)),
-    m = (project.files['cards/cards.json']?.add || []).find(c => Number(c.id) === Number(id));
-  return m?.name || g?.[1] || `Card ${id}`;
+  const gameCard = game.cards.find(c => c[0] === Number(id)),
+    modCard = (project.files['cards/cards.json']?.add || []).find(c => Number(c.id) === Number(id));
+  return modCard?.name || gameCard?.[1] || `Card ${id}`;
 };
 // One line for lists: "Never activated · Set · targets the weakest".
-export function hintSummary(h) {
-  if (!h) return 'The game decides';
+export function hintSummary(hint) {
+  if (!hint) return 'The game decides';
   const out = [];
-  if (h.activate === 'always') out.push('activated whenever it can');
-  else if (h.activate === 'never') out.push('never activated');
-  else if (h.activate === 'when')
+  if (hint.activate === 'always') out.push('activated whenever it can');
+  else if (hint.activate === 'never') out.push('never activated');
+  else if (hint.activate === 'when')
     out.push(
-      `activated when ${(h.when || []).length === 1 ? '1 condition holds' : `${(h.when || []).length} conditions hold`}`
+      `activated when ${(hint.when || []).length === 1 ? '1 condition holds' : `${(hint.when || []).length} conditions hold`}`
     );
-  if (h.keep) out.push('kept in hand');
-  if (h.priority) out.push(`priority ${h.priority}`);
-  if (h.set) out.push(h.set === 'always' ? 'Set' : 'never Set');
-  if (h.summon) out.push(SUMMON.find(x => x[0] === h.summon)[1]);
-  if (h.attack_it) out.push(h.attack_it === 'never' ? 'never attacked by the CPU' : 'attacked first');
-  if (h.remove_it) out.push(h.remove_it === 'never' ? 'left alone by CPU effects' : 'removed first');
-  if (h.targets) out.push('targets: ' + TARGETS.find(x => x[0] === h.targets)[1].toLowerCase());
-  if (h.fodder) out.push(h.fodder === 'first' ? 'Tribute/discard first' : 'never Tributed/discarded');
+  if (hint.keep) out.push('kept in hand');
+  if (hint.priority) out.push(`priority ${hint.priority}`);
+  if (hint.set) out.push(hint.set === 'always' ? 'Set' : 'never Set');
+  if (hint.summon) out.push(SUMMON.find(option => option[0] === hint.summon)[1]);
+  if (hint.attack_it) out.push(hint.attack_it === 'never' ? 'never attacked by the CPU' : 'attacked first');
+  if (hint.remove_it) out.push(hint.remove_it === 'never' ? 'left alone by CPU effects' : 'removed first');
+  if (hint.targets) out.push('targets: ' + TARGETS.find(option => option[0] === hint.targets)[1].toLowerCase());
+  if (hint.fodder) out.push(hint.fodder === 'first' ? 'Tribute/discard first' : 'never Tributed/discarded');
   return out.join(' · ') || 'The game decides';
 }
 
 // A <select> from [value, label] pairs.
 const select = (options, value, onchange, label) => {
-  const s = el('select', { 'aria-label': label }, ...options.map(([v, t]) => el('option', { value: v, text: t })));
-  s.value = value || '';
-  s.onchange = () => onchange(s.value);
-  return s;
+  const box = el(
+    'select',
+    { 'aria-label': label },
+    ...options.map(([optionValue, optionText]) => el('option', { value: optionValue, text: optionText }))
+  );
+  box.value = value || '';
+  box.onchange = () => onchange(box.value);
+  return box;
 };
 // A labelled form row.
 const field = (label, control, wide = false) =>
@@ -178,8 +194,8 @@ function cardChips(ids, onchange, placeholder) {
 // One condition: kind, its numbers or card/side boxes, and a "not" tick. Changing the kind clears the old values.
 // redraw(true) saves without redrawing (keeps the keyboard focus in a number box). Condition meanings live in the game's
 // cpu-hints.js; the Maker only stores {k, ...}.
-function conditionRow(c, list, redraw) {
-  const kind = CONDITIONS.find(x => x[0] === c.k) || CONDITIONS[0];
+function conditionRow(condition, list, redraw) {
+  const kind = CONDITIONS.find(entry => entry[0] === condition.k) || CONDITIONS[0];
   const parts = kind[2].map(key => {
     if (key === 'side')
       return select(
@@ -188,61 +204,61 @@ function conditionRow(c, list, redraw) {
           ['you', 'your side'],
           ['opponent', "the opponent's side"]
         ],
-        c.side || 'any',
-        v => {
-          if (v === 'any') delete c.side;
-          else c.side = v;
+        condition.side || 'any',
+        side => {
+          if (side === 'any') delete condition.side;
+          else condition.side = side;
           redraw(true);
         },
         'Side'
       );
     if (key === 'card') {
-      const i = el('input', {
+      const cardInput = el('input', {
         type: 'text',
         list: 'dl-cards',
-        value: c.card ? `${cardName(c.card)} (${c.card})` : '',
+        value: condition.card ? `${cardName(condition.card)} (${condition.card})` : '',
         placeholder: 'Card name or ID',
         'aria-label': 'Card'
       });
-      i.onchange = () => {
-        const id = cardId(i.value);
-        if (id) c.card = id;
-        else delete c.card;
+      cardInput.onchange = () => {
+        const id = cardId(cardInput.value);
+        if (id) condition.card = id;
+        else delete condition.card;
         redraw(true);
       };
-      return i;
+      return cardInput;
     }
-    const i = el('input', {
+    const numberInput = el('input', {
       type: 'number',
       min: 0,
-      step: key === 'n' && /lp/.test(c.k) ? 100 : 1,
-      value: c[key] ?? '',
+      step: key === 'n' && /lp/.test(condition.k) ? LP_STEP : 1,
+      value: condition[key] ?? '',
       placeholder: NUMBER_LABEL[key] || 'number',
       'aria-label': key
     });
-    i.onchange = () => {
-      if (i.value === '') delete c[key];
-      else c[key] = Math.max(0, Number(i.value));
+    numberInput.onchange = () => {
+      if (numberInput.value === '') delete condition[key];
+      else condition[key] = Math.max(0, Number(numberInput.value));
       redraw(true);
     };
-    return el('label', { class: 'inline' }, el('span', { class: 'muted', text: NUMBER_LABEL[key] }), i);
+    return el('label', { class: 'inline' }, el('span', { class: 'muted', text: NUMBER_LABEL[key] }), numberInput);
   });
   const not = el('input', { type: 'checkbox' });
-  not.checked = !!c.not;
+  not.checked = !!condition.not;
   not.onchange = () => {
-    if (not.checked) c.not = true;
-    else delete c.not;
+    if (not.checked) condition.not = true;
+    else delete condition.not;
     redraw(true);
   };
   return el(
     'div',
     { class: 'row wrap cpu-cond' },
     select(
-      CONDITIONS.map(([k, t]) => [k, t]),
-      c.k,
-      v => {
-        for (const k of Object.keys(c)) delete c[k];
-        c.k = v;
+      CONDITIONS.map(([value, label]) => [value, label]),
+      condition.k,
+      newKind => {
+        for (const key of Object.keys(condition)) delete condition[key];
+        condition.k = newKind;
         redraw();
       },
       'Condition'
@@ -256,7 +272,7 @@ function conditionRow(c, list, redraw) {
         class: 'icon-button danger',
         title: 'Remove the condition',
         onclick: () => {
-          list.splice(list.indexOf(c), 1);
+          list.splice(list.indexOf(condition), 1);
           redraw();
         }
       },
@@ -265,7 +281,6 @@ function conditionRow(c, list, redraw) {
   );
 }
 
-// The section: card id, and rerender() for the page around it.
 // The collapsible "How the CPU plays this card" panel for card `rawId`; rerender() redraws the page around it.
 export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
   const id = Number(rawId);
@@ -273,34 +288,37 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
   const draw = (quiet = false) => {
     tidy(id);
     if (quiet) return; // a typed value: saved, no redraw (keeps the focus)
-    const h = hintOf(id) || {},
-      set = (k, v) => {
-        const x = hintFor(id);
-        if (v === '' || v === undefined || v === null) delete x[k];
-        else x[k] = v;
+    const hint = hintOf(id) || {},
+      set = (key, value) => {
+        const stored = hintFor(id);
+        if (value === '' || value === undefined || value === null) delete stored[key];
+        else stored[key] = value;
         draw();
       };
     const priority = el('input', {
       type: 'number',
-      min: 1,
-      max: 10,
+      min: MIN_PRIORITY,
+      max: MAX_PRIORITY,
       step: 1,
-      value: h.priority ?? '',
+      value: hint.priority ?? '',
       placeholder: '5',
       'aria-label': 'Priority'
     });
     priority.onchange = () => {
-      const v = priority.value === '' ? undefined : Math.max(1, Math.min(10, Math.round(Number(priority.value) || 5)));
-      set('priority', v);
+      const value =
+        priority.value === ''
+          ? undefined
+          : Math.max(MIN_PRIORITY, Math.min(MAX_PRIORITY, Math.round(Number(priority.value) || DEFAULT_PRIORITY)));
+      set('priority', value);
     };
     const keep = el('input', { type: 'checkbox' });
-    keep.checked = !!h.keep;
+    keep.checked = !!hint.keep;
     keep.onchange = () => set('keep', keep.checked || undefined);
-    const when = h.when || [];
-    const conds = el(
+    const when = hint.when || [];
+    const conditionList = el(
       'div',
       { class: 'cpu-conds' },
-      ...when.map(c => conditionRow(c, hintFor(id).when, draw)),
+      ...when.map(condition => conditionRow(condition, hintFor(id).when, draw)),
       el(
         'button',
         {
@@ -315,11 +333,13 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
         el('span', { text: 'Add a condition' })
       )
     );
-    const combos = (file().combos || []).filter(c => (c.play || []).includes(id) || (c.with || []).includes(id));
+    const combos = (file().combos || []).filter(
+      combo => (combo.play || []).includes(id) || (combo.with || []).includes(id)
+    );
     const comboBox = el(
       'div',
       { class: 'cpu-combos' },
-      ...combos.map(c =>
+      ...combos.map(combo =>
         el(
           'div',
           { class: 'item' },
@@ -328,12 +348,12 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
             { class: 'row wrap' },
             el('input', {
               type: 'text',
-              value: c.name || '',
+              value: combo.name || '',
               placeholder: 'Combo name (optional)',
               'aria-label': 'Combo name',
               onchange: e => {
-                c.name = e.target.value.trim() || undefined;
-                if (!c.name) delete c.name;
+                combo.name = e.target.value.trim() || undefined;
+                if (!combo.name) delete combo.name;
                 tidy(id);
               }
             }),
@@ -344,7 +364,7 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
                 class: 'icon-button danger',
                 title: 'Delete the combo',
                 onclick: () => {
-                  file().combos.splice(file().combos.indexOf(c), 1);
+                  file().combos.splice(file().combos.indexOf(combo), 1);
                   draw();
                   rerender();
                 }
@@ -354,18 +374,18 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
           ),
           el('small', { class: 'muted', text: 'With these face-up on your field:' }),
           cardChips(
-            c.with || [],
-            l => {
-              c.with = l;
+            combo.with || [],
+            cards => {
+              combo.with = cards;
               draw();
             },
             'Add a card (none: no condition)'
           ),
           el('small', { class: 'muted', text: 'Play these, in this order (Summon or activate):' }),
           cardChips(
-            c.play || [],
-            l => {
-              c.play = l;
+            combo.play || [],
+            cards => {
+              combo.play = cards;
               draw();
             },
             'Add the next card'
@@ -387,45 +407,45 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
       )
     );
     const summary = el('span', { class: 'muted', text: hintSummary(hintOf(id)) });
-    const problems = cpuHintChecks().filter(t => t.includes(cardName(id)));
+    const problems = cpuHintChecks().filter(problem => problem.includes(cardName(id)));
     box.replaceChildren(
       el('summary', {}, icon('rule'), el('span', { text: ` How the CPU plays ${cardName(id)} ` }), summary),
       el('p', {
         class: 'hint',
         text: 'For every CPU that plays this card: opponents, Watch CPU Duel and the deck test. "The game decides" keeps the game\'s own play. Winning attacks still come first.'
       }),
-      ...problems.map(t => el('p', { class: 'hint' }, icon('warn'), el('span', { text: ' ' + t }))),
+      ...problems.map(problem => el('p', { class: 'hint' }, icon('warn'), el('span', { text: ' ' + problem }))),
       el(
         'div',
         { class: 'form' },
         field(
           'Activate its effects',
-          select(ACTIVATE, h.activate, v => set('activate', v), 'Activate')
+          select(ACTIVATE, hint.activate, v => set('activate', v), 'Activate')
         ),
         field('Priority (1-10, 10 first)', priority),
         field(
           'Summon',
-          select(SUMMON, h.summon, v => set('summon', v), 'Summon')
+          select(SUMMON, hint.summon, v => set('summon', v), 'Summon')
         ),
         field(
           'Set it',
-          select(SET, h.set, v => set('set', v), 'Set')
+          select(SET, hint.set, v => set('set', v), 'Set')
         ),
         field(
           'What its effect picks',
-          select(TARGETS, h.targets, v => set('targets', v), 'Targets')
+          select(TARGETS, hint.targets, v => set('targets', v), 'Targets')
         ),
         field(
           'As a Tribute or discard',
-          select(FODDER, h.fodder, v => set('fodder', v), 'Fodder')
+          select(FODDER, hint.fodder, v => set('fodder', v), 'Fodder')
         ),
         field(
           "When the CPU's opponent has it face-up: attack it",
-          select(ATTACK_IT, h.attack_it, v => set('attack_it', v), 'Attack it')
+          select(ATTACK_IT, hint.attack_it, v => set('attack_it', v), 'Attack it')
         ),
         field(
           "When the CPU's opponent has it face-up: its effects",
-          select(REMOVE_IT, h.remove_it, v => set('remove_it', v), 'Remove it')
+          select(REMOVE_IT, hint.remove_it, v => set('remove_it', v), 'Remove it')
         ),
         el(
           'div',
@@ -434,10 +454,10 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
           el('label', { text: 'Keep it in hand until the conditions hold (no conditions: always)' })
         ),
         field(
-          h.activate === 'when' || h.keep
+          hint.activate === 'when' || hint.keep
             ? 'Conditions (all must hold)'
             : 'Conditions (for "Only when" and "Keep it in hand")',
-          conds,
+          conditionList,
           true
         ),
         field('Combos', comboBox, true)
@@ -450,29 +470,29 @@ export function cpuSection(rawId, rerender = () => {}, { open = false } = {}) {
 // Problems before export (store.js check): the game reports the same in mod-cpu.js. Returns readable sentences.
 export function cpuHintChecks() {
   const out = [],
-    f = project.files[CPU_FILE];
-  if (!f) return out;
-  for (const [id, h] of Object.entries(f.cards || {})) {
-    if (h.activate === 'when' && !(h.when || []).length)
+    cpuFile = project.files[CPU_FILE];
+  if (!cpuFile) return out;
+  for (const [id, hint] of Object.entries(cpuFile.cards || {})) {
+    if (hint.activate === 'when' && !(hint.when || []).length)
       out.push(`CPU hint for ${cardName(id)}: "Only when the conditions hold" needs a condition.`);
-    for (const c of h.when || [])
-      if (['on_field', 'in_grave'].includes(c.k) && !c.card)
+    for (const condition of hint.when || [])
+      if (['on_field', 'in_grave'].includes(condition.k) && !condition.card)
         out.push(
-          `CPU hint for ${cardName(id)}: pick the card of its "${CONDITIONS.find(x => x[0] === c.k)[1]}" condition.`
+          `CPU hint for ${cardName(id)}: pick the card of its "${CONDITIONS.find(entry => entry[0] === condition.k)[1]}" condition.`
         );
-      else if (['lp_below', 'lp_above', 'opp_lp_below', 'turn_min'].includes(c.k) && c.n === undefined)
+      else if (['lp_below', 'lp_above', 'opp_lp_below', 'turn_min'].includes(condition.k) && condition.n === undefined)
         out.push(
-          `CPU hint for ${cardName(id)}: give its "${CONDITIONS.find(x => x[0] === c.k)[1]}" condition a number.`
+          `CPU hint for ${cardName(id)}: give its "${CONDITIONS.find(entry => entry[0] === condition.k)[1]}" condition a number.`
         );
   }
-  for (const [i, c] of (f.combos || []).entries())
-    if (!(c.play || []).length || (c.play || []).length + (c.with || []).length < 2)
+  for (const [i, combo] of (cpuFile.combos || []).entries())
+    if (!(combo.play || []).length || (combo.play || []).length + (combo.with || []).length < 2)
       out.push(
-        `CPU combo ${c.name || i + 1}: it needs at least two cards (a card on the field and one to play, or two to play).`
+        `CPU combo ${combo.name || i + 1}: it needs at least two cards (a card on the field and one to play, or two to play).`
       );
   return out;
 }
 // Shown on the Check page with the mod's other problems (a hint the game would skip stops the export).
 CHECKS.push((files, err) => {
-  for (const t of cpuHintChecks()) err(t);
+  for (const problem of cpuHintChecks()) err(problem);
 });

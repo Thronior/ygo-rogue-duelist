@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 // Folders the maker closed, as '<scope>:<name>' keys. localStorage 'mm-folders-shut' is the Maker's saved view state
 // (keep the name); only the last 200 are kept.
 const shut = new Set(JSON.parse(localStorage.getItem('mm-folders-shut') || '[]'));
+// Saves the closed folders (the newest 200).
 const remember = () => localStorage.setItem('mm-folders-shut', JSON.stringify([...shut].slice(-200)));
 // An item's folder name, '' when it has none.
 export const folderOf = item => (typeof item?.folder === 'string' ? item.folder.trim() : '');
@@ -19,13 +20,13 @@ export const folderNames = items =>
 // Rows grouped by folder: the rows with no folder first, then one folder head per name. rows: [[item, element]].
 // scope keeps open/shut per list; onRename(old, name) renames a folder; onAdd(name) adds an item into it.
 export function groupRows(rows, { scope, onRename, onAdd, addLabel = 'Add here' }) {
-  const names = folderNames(rows.map(r => r[0]));
-  if (!names.length) return rows.map(r => r[1]);
-  const loose = rows.filter(r => !folderOf(r[0])).map(r => r[1]);
+  const names = folderNames(rows.map(row => row[0]));
+  if (!names.length) return rows.map(row => row[1]);
+  const loose = rows.filter(row => !folderOf(row[0])).map(row => row[1]);
   return [
     ...loose,
     ...names.map(name => {
-      const inside = rows.filter(r => folderOf(r[0]) === name).map(r => r[1]),
+      const inside = rows.filter(row => folderOf(row[0]) === name).map(row => row[1]),
         key = `${scope}:${name}`;
       const box = el('details', { class: 'folder' });
       box.open = !shut.has(key);
@@ -39,24 +40,24 @@ export function groupRows(rows, { scope, onRename, onAdd, addLabel = 'Add here' 
         class: 'icon-button',
         title: 'Rename this folder',
         text: '✎',
-        onclick: e => {
-          e.preventDefault();
-          e.stopPropagation();
+        onclick: event => {
+          event.preventDefault();
+          event.stopPropagation();
           const input = el('input', { type: 'text', value: name, 'aria-label': 'Folder name' });
           const done = () => {
-            const v = input.value.trim();
-            if (v && v !== name) onRename(name, v);
+            const newName = input.value.trim();
+            if (newName && newName !== name) onRename(name, newName);
             else title.replaceChildren(text);
           };
-          input.onkeydown = k => {
-            if (k.key === 'Enter') {
-              k.preventDefault();
+          input.onkeydown = keyEvent => {
+            if (keyEvent.key === 'Enter') {
+              keyEvent.preventDefault();
               done();
             }
-            if (k.key === 'Escape') title.replaceChildren(text);
+            if (keyEvent.key === 'Escape') title.replaceChildren(text);
           };
           input.onblur = done;
-          input.onclick = k => k.preventDefault();
+          input.onclick = clickEvent => clickEvent.preventDefault();
           title.replaceChildren(input);
           input.focus();
           input.select();
@@ -86,8 +87,8 @@ export function groupRows(rows, { scope, onRename, onAdd, addLabel = 'Add here' 
 }
 // Hides folder heads whose rows a search hid all of.
 export function syncFolders(root) {
-  for (const f of root.querySelectorAll('details.folder'))
-    f.hidden = ![...f.querySelectorAll('.folder-rows>[data-find]')].some(r => !r.hidden);
+  for (const folder of root.querySelectorAll('details.folder'))
+    folder.hidden = ![...folder.querySelectorAll('.folder-rows>[data-find]')].some(row => !row.hidden);
 }
 
 // The "Folder" field: type a name (a new one makes the folder) or pick one of the list's folders.
@@ -108,8 +109,8 @@ export function folderField(
         'aria-label': label
       });
       const save = () => {
-        const v = input.value.trim();
-        if (v) obj.folder = v.slice(0, 60);
+        const name = input.value.trim();
+        if (name) obj.folder = name.slice(0, 60);
         else delete obj.folder;
         markChanged();
         rerender();
@@ -120,7 +121,7 @@ export function folderField(
         { class: 'field' },
         el('label', { text: label }),
         input,
-        el('datalist', { id }, ...folderNames(siblings()).map(n => el('option', { value: n }))),
+        el('datalist', { id }, ...folderNames(siblings()).map(name => el('option', { value: name }))),
         hint ? el('small', { class: 'hint', text: hint }) : null
       );
     }

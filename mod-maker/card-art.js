@@ -48,11 +48,11 @@ const load = src => {
     images.set(
       src,
       new Promise((resolve, reject) => {
-        const i = new Image();
-        if (/^https?:/.test(src) && !src.startsWith(location.origin)) i.crossOrigin = 'anonymous';
-        i.onload = () => resolve(i);
-        i.onerror = () => reject(Error('Could not load ' + src));
-        i.src = src;
+        const image = new Image();
+        if (/^https?:/.test(src) && !src.startsWith(location.origin)) image.crossOrigin = 'anonymous';
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(Error('Could not load ' + src));
+        image.src = src;
       })
     );
   return images.get(src);
@@ -69,18 +69,18 @@ const fontsReady = () =>
   ]).catch(() => {}));
 
 // Which FRAMES entry a card uses.
-const frameOf = c =>
-  /Fusion/.test(c.type)
+const frameOf = card =>
+  /Fusion/.test(card.type)
     ? 'fusion'
-    : /Ritual/.test(c.type)
+    : /Ritual/.test(card.type)
       ? 'ritual'
-      : c.type === 'Token'
+      : card.type === 'Token'
         ? 'token'
-        : c.type === 'Normal Monster'
+        : card.type === 'Normal Monster'
           ? 'normal'
           : 'effect';
 // "[Beast/Effect]", "[Dragon/Fusion/Effect]", "[Insect/Flip/Effect]": the game's type line.
-export function typeLine(c) {
+export function typeLine(card) {
   const kind = {
     'Normal Monster': [],
     'Effect Monster': ['Effect'],
@@ -93,42 +93,55 @@ export function typeLine(c) {
     'Toon Monster': ['Toon', 'Effect'],
     'Union Effect Monster': ['Union', 'Effect'],
     'Gemini Monster': ['Gemini', 'Effect']
-  }[c.type] || ['Effect'];
-  if (c.type === 'Fusion Monster' && c.effects?.length) kind.push('Effect');
-  return `[${[c.race || 'Warrior', ...kind].join('/')}]`;
+  }[card.type] || ['Effect'];
+  if (card.type === 'Fusion Monster' && card.effects?.length) kind.push('Effect');
+  return `[${[card.race || 'Warrior', ...kind].join('/')}]`;
 }
-// EDOPro type bits for the renderer: 1 monster, 2 Spell, 4 Trap, 0x10 Normal, 0x20 Effect, 0x40 Fusion, 0x80 Ritual,
-// 0x4000 Token (a Token is 0x4011: Token + Normal + Monster).
-const TYPE_BITS = c =>
-  c.type === 'Spell Card'
-    ? 2
-    : c.type === 'Trap Card'
-      ? 4
-      : c.type === 'Token'
-        ? 0x4011
-        : 1 |
-          (c.type !== 'Normal Monster' ? 0x20 : 0) |
-          (/Fusion/.test(c.type) ? 0x40 : 0) |
-          (/Ritual/.test(c.type) ? 0x80 : 0);
+// EDOPro type bits for the renderer.
+const TYPE_MONSTER = 0x1;
+const TYPE_SPELL = 0x2;
+const TYPE_TRAP = 0x4;
+const TYPE_EFFECT = 0x20;
+const TYPE_FUSION = 0x40;
+const TYPE_RITUAL = 0x80;
+// A Token is 0x4011: Token (0x4000) + Normal (0x10) + Monster (0x1).
+const TYPE_TOKEN_MONSTER = 0x4011;
+// The card's EDOPro type bits from its type name.
+const typeBits = card =>
+  card.type === 'Spell Card'
+    ? TYPE_SPELL
+    : card.type === 'Trap Card'
+      ? TYPE_TRAP
+      : card.type === 'Token'
+        ? TYPE_TOKEN_MONSTER
+        : TYPE_MONSTER |
+          (card.type !== 'Normal Monster' ? TYPE_EFFECT : 0) |
+          (/Fusion/.test(card.type) ? TYPE_FUSION : 0) |
+          (/Ritual/.test(card.type) ? TYPE_RITUAL : 0);
 
 // The art box of a card scan, as parts of its width and height: [left, top, right, bottom].
 const ART_BOX = [0.1148, 0.1822, 0.8803, 0.707];
+// Highest Level a card shows stars for.
+const MAX_LEVEL = 12;
+// JPEG quality of a game card with new art, and of a drawn mod card.
+const SWAPPED_ART_QUALITY = 0.92;
+const CARD_JPEG_QUALITY = 0.9;
 // The art: the uploaded picture drawn into the art box of a canvas the size of a scan (the renderer cuts the box out
 // of an "art card"), or nothing (a dark box) before one is uploaded. fromCard: the picture is a whole card (a game
 // card's own picture, for the preview of a changed game card), so only its art box is used.
 async function artCard(W, H, artURL, fromCard = false) {
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#0d1418';
   ctx.fillRect(0, 0, W, H);
-  if (!artURL) return c;
+  if (!artURL) return canvas;
   const img = await load(artURL).catch(() => null);
-  if (!img) return c;
+  if (!img) return canvas;
   const [x0, y0, x1, y1] = ART_BOX,
-    bw = (x1 - x0) * W,
-    bh = (y1 - y0) * H;
+    boxWidth = (x1 - x0) * W,
+    boxHeight = (y1 - y0) * H;
   if (fromCard) {
     ctx.drawImage(
       img,
@@ -138,54 +151,56 @@ async function artCard(W, H, artURL, fromCard = false) {
       (y1 - y0) * img.height,
       x0 * W,
       y0 * H,
-      bw,
-      bh
+      boxWidth,
+      boxHeight
     );
-    return c;
+    return canvas;
   }
-  const k = Math.max(bw / img.width, bh / img.height);
+  // Scaled to cover the whole box, centred, the rest cut off.
+  const scale = Math.max(boxWidth / img.width, boxHeight / img.height);
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x0 * W, y0 * H, bw, bh);
+  ctx.rect(x0 * W, y0 * H, boxWidth, boxHeight);
   ctx.clip();
   ctx.drawImage(
     img,
-    x0 * W + (bw - img.width * k) / 2,
-    y0 * H + (bh - img.height * k) / 2,
-    img.width * k,
-    img.height * k
+    x0 * W + (boxWidth - img.width * scale) / 2,
+    y0 * H + (boxHeight - img.height * scale) / 2,
+    img.width * scale,
+    img.height * scale
   );
   ctx.restore();
-  return c;
+  return canvas;
 }
 
 // Draws the card on `canvas` (made when not given). text: the card text (its own, or written from its blocks).
 export async function renderCard(
-  c,
+  modCard,
   { art = null, text = '', canvas = document.createElement('canvas'), fromCard = false } = {}
 ) {
-  const monster = MONSTER_TYPES.includes(c.type),
-    frameKind = frameOf(c);
+  const monster = MONSTER_TYPES.includes(modCard.type),
+    frameKind = frameOf(modCard);
   const frameId = monster
     ? FRAMES[frameKind][0]
-    : c.type === 'Spell Card'
-      ? SPELLS[c.race] || SPELLS.Normal
-      : TRAPS[c.race] || TRAPS.Normal;
-  const attr = c.attribute || 'DARK',
+    : modCard.type === 'Spell Card'
+      ? SPELLS[modCard.race] || SPELLS.Normal
+      : TRAPS[modCard.race] || TRAPS.Normal;
+  const attr = modCard.attribute || 'DARK',
     orbId = monster && FRAME_ATTR[frameKind] !== attr ? ORBS[attr] : null;
   await fontsReady();
   const frame = await scan(frameId),
     orb = orbId ? await scan(orbId) : null,
     artImg = await artCard(frame.width, frame.height, art, fromCard);
-  const level = Math.max(0, Math.min(12, Number(c.level) || 0));
+  const level = Math.max(0, Math.min(MAX_LEVEL, Number(modCard.level) || 0));
+  // The card in the shape drawRandomizedCard reads.
   const card = {
-    name: c.name || 'New card',
-    desc: text || c.desc || '',
+    name: modCard.name || 'New card',
+    desc: text || modCard.desc || '',
     level,
-    atk: c.atk ?? 0,
-    defense: c.defense ?? 0,
-    data: { type: TYPE_BITS(c) },
-    randomized: { type_line: typeLine(c), flavor: c.type === 'Normal Monster' }
+    atk: modCard.atk ?? 0,
+    defense: modCard.defense ?? 0,
+    data: { type: typeBits(modCard) },
+    randomized: { type_line: typeLine(modCard), flavor: modCard.type === 'Normal Monster' }
   };
   drawRandomizedCard(
     canvas,
@@ -200,36 +215,41 @@ export async function renderCard(
 // (a changed game card's "Only the artwork"; Discord, Dec 10: an uploaded picture replaced the whole card).
 export async function swapCardArt(cardURL, artURL) {
   const [card, art] = await Promise.all([load(cardURL), load(artURL)]);
+  // The size of the game's card pictures (game/cards/<id>.jpg).
   const W = 288,
     H = 420,
     canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const g = canvas.getContext('2d');
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(card, 0, 0, W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(card, 0, 0, W, H);
   const [x0, y0, x1, y1] = ART_BOX,
-    bw = (x1 - x0) * W,
-    bh = (y1 - y0) * H,
-    k = Math.max(bw / art.width, bh / art.height);
-  g.save();
-  g.beginPath();
-  g.rect(x0 * W, y0 * H, bw, bh);
-  g.clip();
-  g.drawImage(
+    boxWidth = (x1 - x0) * W,
+    boxHeight = (y1 - y0) * H,
+    scale = Math.max(boxWidth / art.width, boxHeight / art.height);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0 * W, y0 * H, boxWidth, boxHeight);
+  ctx.clip();
+  ctx.drawImage(
     art,
-    x0 * W + (bw - art.width * k) / 2,
-    y0 * H + (bh - art.height * k) / 2,
-    art.width * k,
-    art.height * k
+    x0 * W + (boxWidth - art.width * scale) / 2,
+    y0 * H + (boxHeight - art.height * scale) / 2,
+    art.width * scale,
+    art.height * scale
   );
-  g.restore();
-  return new Promise((ok, no) =>
-    canvas.toBlob(b => (b ? ok(b) : no(Error('The picture could not be made.'))), 'image/jpeg', 0.92)
+  ctx.restore();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      blob => (blob ? resolve(blob) : reject(Error('The picture could not be made.'))),
+      'image/jpeg',
+      SWAPPED_ART_QUALITY
+    )
   );
 }
 // renderCard as a JPEG Blob (quality 0.9), for saving into the mod.
-export async function renderCardJPEG(c, opts) {
-  const canvas = await renderCard(c, opts);
-  return new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+export async function renderCardJPEG(card, opts) {
+  const canvas = await renderCard(card, opts);
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', CARD_JPEG_QUALITY));
 }

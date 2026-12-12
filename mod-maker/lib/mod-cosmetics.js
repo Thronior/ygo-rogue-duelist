@@ -12,15 +12,15 @@
 // messages in `problems` instead of throwing, so one bad entry never stops the rest.
 import { readJSON, applyPatch } from './mod-format.js';
 
-// plain object (not null, not an array)
-const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+// A plain object (not null, not an array)
+const isPlainObject = value => value && typeof value === 'object' && !Array.isArray(value);
 // Text trimmed and cut to max characters.
-const str = (v, max) =>
-  String(v ?? '')
+const cutText = (value, max) =>
+  String(value ?? '')
     .trim()
     .slice(0, max);
 // A mod file path without a leading "./" or "/".
-const clean = path =>
+const withoutLeadingSlash = path =>
   String(path || '')
     .trim()
     .replace(/^\.?\//, '');
@@ -38,20 +38,24 @@ export const entriesOf = (mods, path, problems = []) =>
     })
     .filter(Boolean);
 // A picture or sound named by a mod: a file of the mod, or one of the game's files (any path under assets/).
-const AUDIO = /\.(m4a|mp3|ogg|wav)$/i,
-  IMAGE = /\.(png|jpe?g|webp|gif)$/i;
+const AUDIO_FILE = /\.(m4a|mp3|ogg|wav)$/i,
+  IMAGE_FILE = /\.(png|jpe?g|webp|gif)$/i;
 // Checks that `path` is a picture or sound under assets/ (or sound/) with no ".."; returns the cleaned path, or ''
 // (and reports a problem) when it is not. `what` names the entry in the message.
 function assetPath(mod, path, kind, problems, what) {
-  const p = clean(path);
-  if (!p) return '';
-  if (!/^(assets|sound)\//.test(p) || p.includes('..') || !(kind === 'audio' ? AUDIO : IMAGE).test(p)) {
+  const cleaned = withoutLeadingSlash(path);
+  if (!cleaned) return '';
+  if (
+    !/^(assets|sound)\//.test(cleaned) ||
+    cleaned.includes('..') ||
+    !(kind === 'audio' ? AUDIO_FILE : IMAGE_FILE).test(cleaned)
+  ) {
     problems.push(
       `${mod.manifest.name}: ${what}: "${path}" is not a ${kind === 'audio' ? 'sound (.m4a, .mp3, .ogg, .wav)' : 'picture (.png, .jpg, .webp, .gif)'} under assets/.`
     );
     return '';
   }
-  return p;
+  return cleaned;
 }
 
 // ---- Card sleeves (sleeves.json) --------------------------------------------------------------------------------------
@@ -82,18 +86,19 @@ const SLEEVE_ID = /^(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,64}$/;
 // {"metric": "mod:wins_in_storm", "target": 3} (the achievements.json way) is the same as {"kind": "mod", ...}.
 // Cleans a sleeve's unlock rule: the kind must be in SLEEVE_RULES and carry its parameters; returns null when not.
 export function sleeveRule(raw) {
-  if (!plain(raw)) return null;
+  if (!isPlainObject(raw)) return null;
   if (raw.metric !== undefined && raw.kind === undefined) {
     const metric = String(raw.metric),
       target = Math.max(1, Number(raw.target) || 1);
+    // Cut off the prefix: "mod:" is 4 characters, "achievement:" 12.
     if (metric.startsWith('mod:')) return { kind: 'mod', key: metric.slice(4), min: target };
     if (metric.startsWith('achievement:')) return { kind: 'achievement', id: metric.slice(12) };
     return { kind: 'profile', key: metric, min: target };
   }
   const kind = String(raw.kind || ''),
-    need = SLEEVE_RULES[kind];
-  if (!need) return null;
-  for (const key of need) if (raw[key] === undefined || raw[key] === '') return null;
+    required = SLEEVE_RULES[kind];
+  if (!required) return null;
+  for (const key of required) if (raw[key] === undefined || raw[key] === '') return null;
   const rule = { ...raw, kind };
   for (const key of ['min', 'level'])
     if (key in rule) {
@@ -101,7 +106,7 @@ export function sleeveRule(raw) {
       if (!Number.isFinite(rule[key])) return null;
     }
   if (kind === 'win_control' && (!Array.isArray(rule.cards) || !rule.cards.length)) return null;
-  if (kind === 'lifetime_all' && (!plain(rule.keys) || !Object.keys(rule.keys).length)) return null;
+  if (kind === 'lifetime_all' && (!isPlainObject(rule.keys) || !Object.keys(rule.keys).length)) return null;
   for (const key of ['key', 'id']) if (key in rule) rule[key] = String(rule[key]);
   return rule;
 }
@@ -120,8 +125,8 @@ export function sleevePatch(mod, data, problems = []) {
   // Returns null when its rule is unusable. `where` is the sleeve id, for messages. (`old` is not used.)
   const row = (raw, where, old = {}) => {
     const out = {};
-    if ('name' in raw || 'art' in raw) out.art = str(raw.name ?? raw.art, 60);
-    if ('text' in raw) out.text = str(raw.text, 160);
+    if ('name' in raw || 'art' in raw) out.art = cutText(raw.name ?? raw.art, 60);
+    if ('text' in raw) out.text = cutText(raw.text, 160);
     if ('tier' in raw) {
       if (raw.tier && !SLEEVE_TIERS.includes(raw.tier))
         problems.push(`${name}: sleeve ${where}: tier "${raw.tier}" is not ${SLEEVE_TIERS.join(', ')}.`);
@@ -129,10 +134,11 @@ export function sleevePatch(mod, data, problems = []) {
       else out.tier = null;
     }
     if ('image' in raw) {
-      const p = assetPath(mod, raw.image, 'image', problems, `sleeve ${where}`);
-      if (p) {
-        if (!mod.files.has(p)) problems.push(`${name}: sleeve ${where}: the picture ${p} is not in the mod.`);
-        out.image = p;
+      const imagePath = assetPath(mod, raw.image, 'image', problems, `sleeve ${where}`);
+      if (imagePath) {
+        if (!mod.files.has(imagePath))
+          problems.push(`${name}: sleeve ${where}: the picture ${imagePath} is not in the mod.`);
+        out.image = imagePath;
       }
     }
     if ('rule' in raw) {
@@ -148,7 +154,7 @@ export function sleevePatch(mod, data, problems = []) {
     return out;
   };
   for (const raw of Array.isArray(data.add) ? data.add : []) {
-    if (!plain(raw) || !SLEEVE_ID.test(String(raw.id || ''))) {
+    if (!isPlainObject(raw) || !SLEEVE_ID.test(String(raw.id || ''))) {
       problems.push(
         `${name}: a new sleeve needs an "id" of lowercase letters, digits and "-" (got ${JSON.stringify(raw?.id)}).`
       );
@@ -170,8 +176,8 @@ export function sleevePatch(mod, data, problems = []) {
       mod: name
     });
   }
-  for (const [id, raw] of Object.entries(plain(data.change) ? data.change : {})) {
-    if (!plain(raw)) continue;
+  for (const [id, raw] of Object.entries(isPlainObject(data.change) ? data.change : {})) {
+    if (!isPlainObject(raw)) continue;
     const out = row(raw, id);
     if (out) patch.change[id] = out;
   }
@@ -197,21 +203,25 @@ export function patchSleeveFile(files, mods, problems = []) {
 export function patchSleeveContent(content, mods) {
   const list = entriesOf(mods, 'sleeves.json');
   if (!list.length) return content;
-  const pick = s =>
-    Object.fromEntries(['id', 'art', 'text', 'tier', 'image'].filter(k => s[k] != null).map(k => [k, s[k]]));
+  // The fields the game's sleeve list keeps.
+  const pick = sleeve =>
+    Object.fromEntries(
+      ['id', 'art', 'text', 'tier', 'image'].filter(key => sleeve[key] != null).map(key => [key, sleeve[key]])
+    );
   for (const { mod, data } of list) {
     const { add, change, remove } = sleevePatch(mod, data, []);
     content.cardSleeves = applyPatch(content.cardSleeves || [], {
       add: add.map(pick),
       change: Object.fromEntries(
-        Object.entries(change).map(([k, v]) => {
-          const { rule, ...rest } = v;
-          return [k, rest];
+        Object.entries(change).map(([id, sleeveChange]) => {
+          const { rule, ...rest } = sleeveChange;
+          return [id, rest];
         })
       ),
       remove
     });
-    for (const s of content.cardSleeves) for (const k of Object.keys(s)) if (s[k] == null) delete s[k];
+    for (const sleeve of content.cardSleeves)
+      for (const key of Object.keys(sleeve)) if (sleeve[key] == null) delete sleeve[key];
   }
   return content;
 }
@@ -248,17 +258,20 @@ export function musicConfig(mods, problems = []) {
       }
       let file = raw.file ? assetPath(mod, raw.file, 'audio', problems, `track ${id}`) : '';
       if (!file)
-        file = ['m4a', 'mp3', 'ogg', 'wav'].map(e => `assets/music/${id}.${e}`).find(p => mod.files.has(p)) || '';
+        file =
+          ['m4a', 'mp3', 'ogg', 'wav']
+            .map(extension => `assets/music/${id}.${extension}`)
+            .find(path => mod.files.has(path)) || '';
       if (!file || !mod.files.has(file)) {
         problems.push(`${name}: track ${id} has no sound in the mod (give "file" or add assets/music/${id}.mp3).`);
         continue;
       }
-      const track = { id, title: str(raw.title || id, 80), game: str(raw.game || name, 80), file };
-      const i = out.tracks.findIndex(t => t.id === id);
+      const track = { id, title: cutText(raw.title || id, 80), game: cutText(raw.game || name, 80), file };
+      const i = out.tracks.findIndex(existing => existing.id === id);
       if (i >= 0) out.tracks[i] = track;
       else out.tracks.push(track);
     }
-    for (const [screen, list] of Object.entries(plain(data.screens) ? data.screens : {})) {
+    for (const [screen, list] of Object.entries(isPlainObject(data.screens) ? data.screens : {})) {
       if (!(screen in MUSIC_SCREENS)) {
         problems.push(`${name}: music for "${screen}": screens are ${Object.keys(MUSIC_SCREENS).join(', ')}.`);
         continue;
@@ -267,7 +280,7 @@ export function musicConfig(mods, problems = []) {
       if (ids.length) out.screens[screen] = ids;
     }
     for (const key of ['opponents', 'bosses', 'characters'])
-      for (const [ref, id] of Object.entries(plain(data[key]) ? data[key] : {}))
+      for (const [ref, id] of Object.entries(isPlainObject(data[key]) ? data[key] : {}))
         if (TRACK_ID.test(String(id))) out[key][String(ref)] = String(id);
   }
   return out;
@@ -276,11 +289,11 @@ export function musicConfig(mods, problems = []) {
 export function patchMusicContent(content, mods, problems = []) {
   const { tracks, screens, opponents, bosses, characters } = musicConfig(mods, problems);
   const list = content.soundtrack || [],
-    known = new Set(list.map(t => t.id));
-  for (const t of tracks)
-    if (!known.has(t.id)) {
-      list.push({ id: t.id, title: t.title, game: t.game });
-      known.add(t.id);
+    known = new Set(list.map(track => track.id));
+  for (const track of tracks)
+    if (!known.has(track.id)) {
+      list.push({ id: track.id, title: track.title, game: track.game });
+      known.add(track.id);
     }
   content.soundtrack = list;
   const unknown = [
@@ -308,16 +321,16 @@ export function opponentLines(mods, problems = []) {
   const out = {};
   for (const { mod, data } of entriesOf(mods, 'lines.json', problems)) {
     const name = mod.manifest.name;
-    for (const [ref, raw] of Object.entries(plain(data.opponents) ? data.opponents : {})) {
-      if (!plain(raw)) continue;
+    for (const [ref, raw] of Object.entries(isPlainObject(data.opponents) ? data.opponents : {})) {
+      if (!isPlainObject(raw)) continue;
       const entry = (out[ref] = { ...(out[ref] || {}) });
       for (const moment of Object.keys(LINE_MOMENTS)) {
         if (!(moment in raw)) continue;
         entry[moment] = (Array.isArray(raw[moment]) ? raw[moment] : [raw[moment]])
           .map(line => (typeof line === 'string' ? { text: line } : line))
-          .filter(plain)
+          .filter(isPlainObject)
           .map(line => {
-            const text = str(line.text, 80),
+            const text = cutText(line.text, 80),
               voice = line.voice ? assetPath(mod, line.voice, 'audio', problems, `line for ${ref}`) : '';
             if (voice && !mod.files.has(voice) && !/^assets\/sfx\//.test(voice))
               problems.push(`${name}: the voice ${voice} for ${ref} is not in the mod.`);
@@ -327,8 +340,8 @@ export function opponentLines(mods, problems = []) {
       }
       for (const key of ['win_picture', 'lose_picture'])
         if (key in raw) {
-          const p = assetPath(mod, raw[key], 'image', problems, `${key} of ${ref}`);
-          if (p) entry[key] = p;
+          const picture = assetPath(mod, raw[key], 'image', problems, `${key} of ${ref}`);
+          if (picture) entry[key] = picture;
           else delete entry[key];
         }
     }
@@ -703,46 +716,52 @@ const COLOUR = new RegExp(
 const GRADIENT = /^(?:repeating-)?(?:linear|radial|conic)-gradient\((?:[#a-z0-9.,%\s/-]|\((?:[a-z0-9.,%\s/-])*\))*\)$/i;
 // A length: 0 or a number with px, %, em or rem.
 const LENGTH = /^(?:0|\d{1,3}(?:\.\d+)?(?:px|%|em|rem))$/;
+// Longest Look setting value, and most layers in a "paint" value.
+const MAX_LOOK_VALUE_LENGTH = 300;
+const MAX_PAINT_LAYERS = 4;
 // Checks one Look setting value for its `kind` (see LOOK_SETTINGS) and returns it, or null when it is not allowed.
 // Strict on purpose: the values are written into CSS, so no url(), expressions or script text may pass.
 export function lookValue(kind, value) {
-  const v = String(value ?? '').trim();
-  if (!v || v.length > 300) return null;
+  const text = String(value ?? '').trim();
+  if (!text || text.length > MAX_LOOK_VALUE_LENGTH) return null;
   if (kind === 'colour')
-    return COLOUR.test(v) && !/^(?:url|expression|inherit|initial|unset|revert)$/i.test(v) ? v : null;
+    return COLOUR.test(text) && !/^(?:url|expression|inherit|initial|unset|revert)$/i.test(text) ? text : null;
   // Layers like the game's own Looks: gradients and a colour, separated by commas outside brackets.
   if (kind === 'paint') {
-    if (/url|expression|javascript/i.test(v)) return null;
+    if (/url|expression|javascript/i.test(text)) return null;
     const layers = [];
     let depth = 0,
       start = 0;
-    for (let i = 0; i < v.length; i++) {
-      if (v[i] === '(') depth++;
-      else if (v[i] === ')') depth--;
-      else if (v[i] === ',' && !depth) {
-        layers.push(v.slice(start, i).trim());
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '(') depth++;
+      else if (text[i] === ')') depth--;
+      else if (text[i] === ',' && !depth) {
+        layers.push(text.slice(start, i).trim());
         start = i + 1;
       }
       if (depth < 0) return null;
     }
-    layers.push(v.slice(start).trim());
-    return layers.length <= 4 && layers.every(l => COLOUR.test(l) || GRADIENT.test(l)) ? v : null;
+    layers.push(text.slice(start).trim());
+    return layers.length <= MAX_PAINT_LAYERS && layers.every(layer => COLOUR.test(layer) || GRADIENT.test(layer))
+      ? text
+      : null;
   }
-  if (kind === 'length') return LENGTH.test(v) ? v : null;
-  if (kind === 'font') return v in LOOK_FONTS ? v : null;
-  if (kind === 'picture') return /^assets\/[\w ./-]+\.(png|jpe?g|webp|gif)$/i.test(v) && !v.includes('..') ? v : null;
+  if (kind === 'length') return LENGTH.test(text) ? text : null;
+  if (kind === 'font') return text in LOOK_FONTS ? text : null;
+  if (kind === 'picture')
+    return /^assets\/[\w ./-]+\.(png|jpe?g|webp|gif)$/i.test(text) && !text.includes('..') ? text : null;
   return null;
 }
 // "#rrggbb" / "#rgb" / "rgb(r, g, b)" -> "r,g,b" for --ui-accent-rgb, else null.
 export function rgbOf(colour) {
-  let m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(colour);
-  if (m) {
-    let h = m[1];
-    if (h.length <= 4) h = [...h].map(c => c + c).join('');
-    return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+  let match = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(colour);
+  if (match) {
+    let hex = match[1];
+    if (hex.length <= 4) hex = [...hex].map(digit => digit + digit).join('');
+    return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',');
   }
-  m = /^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})/i.exec(colour);
-  return m ? [m[1], m[2], m[3]].join(',') : null;
+  match = /^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})/i.exec(colour);
+  return match ? [match[1], match[2], match[3]].join(',') : null;
 }
 // A Look id: 2-40 lowercase letters, digits and "-".
 const LOOK_ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
@@ -752,11 +771,11 @@ export const modLookId = (mod, id) => `mod:${mod}:${id}`;
 // and invalid values are dropped with a problem message.
 export function duelLooks(mods, problems = []) {
   const out = [],
-    byKey = new Map(LOOK_SETTINGS.map(s => [s.key, s]));
+    byKey = new Map(LOOK_SETTINGS.map(setting => [setting.key, setting]));
   for (const { mod, data } of entriesOf(mods, 'looks.json', problems)) {
     const name = mod.manifest.name;
     for (const raw of Array.isArray(data.add) ? data.add : []) {
-      if (!plain(raw) || !LOOK_ID.test(String(raw.id || ''))) {
+      if (!isPlainObject(raw) || !LOOK_ID.test(String(raw.id || ''))) {
         problems.push(
           `${name}: a Duel Look needs an "id" of 2-40 lowercase letters, digits and "-" (got ${JSON.stringify(raw?.id)}).`
         );
@@ -770,31 +789,31 @@ export function duelLooks(mods, problems = []) {
         continue;
       }
       const settings = {};
-      for (const [key, value] of Object.entries(plain(raw.settings) ? raw.settings : {})) {
+      for (const [key, value] of Object.entries(isPlainObject(raw.settings) ? raw.settings : {})) {
         const spec = byKey.get(key);
         if (!spec) {
           problems.push(`${name}: Duel Look ${raw.id}: unknown setting "${key}".`);
           continue;
         }
-        const ok = lookValue(spec.kind, value);
-        if (ok === null) {
+        const checked = lookValue(spec.kind, value);
+        if (checked === null) {
           problems.push(
             `${name}: Duel Look ${raw.id}: "${value}" is not a ${spec.kind === 'paint' ? 'colour or gradient' : spec.kind} for ${key}.`
           );
           continue;
         }
-        if (spec.kind === 'picture' && !mod.files.has(ok)) {
-          problems.push(`${name}: Duel Look ${raw.id}: the picture ${ok} is not in the mod.`);
+        if (spec.kind === 'picture' && !mod.files.has(checked)) {
+          problems.push(`${name}: Duel Look ${raw.id}: the picture ${checked} is not in the mod.`);
           continue;
         }
-        settings[key] = ok;
+        settings[key] = checked;
       }
-      const preview = raw.preview ? lookValue('picture', clean(raw.preview)) : null;
+      const preview = raw.preview ? lookValue('picture', withoutLeadingSlash(raw.preview)) : null;
       if (raw.preview && (!preview || !mod.files.has(preview)))
         problems.push(`${name}: Duel Look ${raw.id}: the preview picture ${raw.preview} is not in the mod.`);
       out.push({
         id: modLookId(mod.id, raw.id),
-        name: str(raw.name || raw.id, 30),
+        name: cutText(raw.name || raw.id, 30),
         base,
         preview: preview && mod.files.has(preview) ? preview : '',
         settings,

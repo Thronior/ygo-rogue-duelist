@@ -15,22 +15,23 @@ import { assetURL, addAsset, removeAsset, extOf, isImage, isAudio, squareImage }
 import { SUMMARIES } from './help.js';
 
 // Escapes text for use inside an HTML string.
-export const esc = s =>
-  String(s ?? '').replace(
+export const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
   );
 // Tiny DOM helper used by every Mod Maker file (re-exported below): props 'class', 'text' (textContent), 'onclick' etc. (event listeners) or attributes; false/null/undefined attributes are left off; children may be nested arrays and nulls.
 const el = (tag, props = {}, ...children) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'class') e.className = v;
-    else if (k === 'text') e.textContent = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (value !== undefined && value !== null && value !== false)
+      node.setAttribute(key, value === true ? '' : value);
   }
-  for (const c of children.flat()) if (c != null) e.append(c);
-  return e;
+  for (const child of children.flat()) if (child != null) node.append(child);
+  return node;
 };
 export { el };
 // A small icon-only button with a title (also its aria-label).
@@ -51,22 +52,22 @@ const clean = (obj, key, value) => {
   changed();
 };
 // [[value,label,group]]: a third value puts the option in an <optgroup> of that name (relics by kind).
-const optionEls = opts => {
+const optionEls = options => {
   const out = [],
     groups = new Map();
-  for (const o of opts) {
-    const e = el('option', { value: String(o[0]), text: o[1] });
-    if (!o[2]) {
-      out.push(e);
+  for (const option of options) {
+    const node = el('option', { value: String(option[0]), text: option[1] });
+    if (!option[2]) {
+      out.push(node);
       continue;
     }
-    let g = groups.get(o[2]);
-    if (!g) {
-      g = el('optgroup', { label: o[2] });
-      groups.set(o[2], g);
-      out.push(g);
+    let group = groups.get(option[2]);
+    if (!group) {
+      group = el('optgroup', { label: option[2] });
+      groups.set(option[2], group);
+      out.push(group);
     }
-    g.append(e);
+    group.append(node);
   }
   return out;
 };
@@ -86,21 +87,29 @@ const queries = new Map();
 // A stable object per (object, field), so a code box's open state is not its owner's.
 const subs = new WeakMap();
 const sub = (obj, key) => {
-  let m = subs.get(obj);
-  if (!m) subs.set(obj, (m = {}));
-  return (m[key] ??= {});
+  let byKey = subs.get(obj);
+  if (!byKey) subs.set(obj, (byKey = {}));
+  return (byKey[key] ??= {});
 };
 // Field types drawn across the whole form width.
 const WIDE = new Set(['textarea', 'json', 'list', 'map', 'block', 'custom', 'code', 'asset', 'section']);
+// A list or map with more than 5 entries gets a search box; one with fewer than 4 starts unfolded.
+const SEARCH_ABOVE = 5;
+const UNFOLDED_BELOW = 4;
+// A code box grows with its code from 8 to 32 rows.
+const MIN_CODE_ROWS = 8;
+const MAX_CODE_ROWS = 32;
+// The side of a picture cropped to a square when the field asks for `square: true`.
+const SQUARE_PICTURE_SIZE = 512;
 
 // Renders the fields of `obj` into a new element. rerender() rebuilds the whole form (after a structural change).
 export function form(fields, obj, rerender) {
   const box = el('div', { class: 'form' });
   for (const spec of fields) {
     if (spec.show && !spec.show(obj)) continue;
-    const f = field(spec, obj, rerender);
-    if ((WIDE.has(spec.type) && !spec.narrow) || spec.wide) f.classList.add('wide');
-    box.append(f);
+    const row = field(spec, obj, rerender);
+    if ((WIDE.has(spec.type) && !spec.narrow) || spec.wide) row.classList.add('wide');
+    box.append(row);
   }
   return box;
 }
@@ -162,7 +171,9 @@ function field(spec, obj, rerender) {
     case 'select': {
       input = el('select', { id });
       input.append(el('option', { value: '', text: spec.empty || '—' }));
-      input.append(...optionEls(optionsOf(spec, obj).map(o => (Array.isArray(o) ? o : [o, o]))));
+      input.append(
+        ...optionEls(optionsOf(spec, obj).map(option => (Array.isArray(option) ? option : [option, option])))
+      );
       input.value = value === undefined ? '' : String(value);
       if (value !== undefined && input.value !== String(value)) {
         input.append(el('option', { value: String(value), text: String(value) }));
@@ -183,31 +194,31 @@ function field(spec, obj, rerender) {
       const box = el('div', { class: 'relic-chips' });
       const draw = () => {
         const list = obj[spec.key] || [],
-          opts = optionsOf(spec, obj).map(o => (Array.isArray(o) ? o : [o, o])),
-          name = v => opts.find(o => String(o[0]) === String(v))?.[1];
+          options = optionsOf(spec, obj).map(option => (Array.isArray(option) ? option : [option, option])),
+          name = chip => options.find(option => String(option[0]) === String(chip))?.[1];
         // spec.create {label, run(obj) -> a new value or null}: a last menu choice that makes a new value (New archetype…).
         const pick = el(
           'select',
           { 'aria-label': spec.addLabel || 'Add…' },
           el('option', { value: '', text: spec.addLabel || 'Add…' }),
-          ...optionEls(opts.filter(o => !list.some(v => String(v) === String(o[0])))),
+          ...optionEls(options.filter(option => !list.some(chip => String(chip) === String(option[0])))),
           spec.create ? el('option', { value: '\u0000new', text: spec.create.label }) : null
         );
         pick.onchange = async () => {
           if (!pick.value) return;
-          let v;
+          let added;
           if (pick.value === '\u0000new') {
             pick.value = '';
-            v = await spec.create.run(obj);
-            if (v == null || list.some(x => String(x) === String(v))) {
+            added = await spec.create.run(obj);
+            if (added == null || list.some(other => String(other) === String(added))) {
               draw();
               return;
             }
           } else {
-            const o = opts.find(o => String(o[0]) === pick.value);
-            v = o ? o[0] : pick.value;
+            const known = options.find(option => String(option[0]) === pick.value);
+            added = known ? known[0] : pick.value;
           }
-          clean(obj, spec.key, [...list, v]);
+          clean(obj, spec.key, [...list, added]);
           changed();
           draw();
         };
@@ -215,19 +226,22 @@ function field(spec, obj, rerender) {
           el(
             'div',
             { class: 'chips-edit' },
-            ...list.map(v =>
+            ...list.map(chip =>
               el(
                 'span',
-                { class: 'chip' + (name(v) ? '' : ' chip-unknown'), title: name(v) ? '' : 'Not known any more' },
-                el('span', { text: name(v) || String(v) }),
+                {
+                  class: 'chip' + (name(chip) ? '' : ' chip-unknown'),
+                  title: name(chip) ? '' : 'Not known any more'
+                },
+                el('span', { text: name(chip) || String(chip) }),
                 el(
                   'button',
                   {
                     type: 'button',
                     class: 'icon-button',
-                    title: `Take ${name(v) || v} out`,
+                    title: `Take ${name(chip) || chip} out`,
                     onclick: () => {
-                      const next = list.filter(x => x !== v);
+                      const next = list.filter(other => other !== chip);
                       clean(obj, spec.key, next.length ? next : undefined);
                       changed();
                       draw();
@@ -266,15 +280,15 @@ function field(spec, obj, rerender) {
       input.onchange = () => {
         const parts = input.value
           .split(',')
-          .map(s => s.trim())
+          .map(part => part.trim())
           .filter(Boolean);
         clean(
           obj,
           spec.key,
           spec.type === 'ids'
-            ? parts.map(p => {
-                const m = /\((\d+)\)\s*$/.exec(p);
-                return m ? Number(m[1]) : isNaN(Number(p)) ? p : Number(p);
+            ? parts.map(part => {
+                const match = /\((\d+)\)\s*$/.exec(part);
+                return match ? Number(match[1]) : isNaN(Number(part)) ? part : Number(part);
               })
             : parts
         );
@@ -299,8 +313,8 @@ function field(spec, obj, rerender) {
         try {
           clean(obj, spec.key, JSON.parse(input.value));
           bad.textContent = '';
-        } catch (e) {
-          bad.textContent = 'Not valid JSON yet: ' + e.message;
+        } catch (error) {
+          bad.textContent = 'Not valid JSON yet: ' + error.message;
         }
       };
       wrap.append(label, input, bad);
@@ -337,7 +351,6 @@ function field(spec, obj, rerender) {
 }
 
 // The top of a list or map: its title, a search box when it is long, fold/unfold all.
-// The top of a list or map: its title, a search box when it is long, fold/unfold all.
 function listHead(spec, count, rows) {
   const head = el(
     'div',
@@ -346,33 +359,33 @@ function listHead(spec, count, rows) {
     el('strong', { text: spec.label || spec.key }),
     el('span', { class: 'count', text: count ? String(count) : '' })
   );
-  if (count > 5) {
-    const q = el('input', {
+  if (count > SEARCH_ABOVE) {
+    const search = el('input', {
       type: 'search',
       class: 'list-search',
       placeholder: 'Find…',
       'aria-label': 'Find in ' + (spec.label || spec.key)
     });
-    q.value = queries.get(spec.label) || '';
+    search.value = queries.get(spec.label) || '';
     // Hides the rows whose search text lacks the query; the query is kept per list label for the next render.
     const filter = () => {
-      const t = q.value.trim().toLowerCase();
-      queries.set(spec.label, q.value);
-      for (const r of rows()) r.hidden = !!t && !r.dataset.find.includes(t);
-      const w = rows()[0]?.closest('.list');
-      if (w) syncFolders(w);
+      const query = search.value.trim().toLowerCase();
+      queries.set(spec.label, search.value);
+      for (const row of rows()) row.hidden = !!query && !row.dataset.find.includes(query);
+      const listBox = rows()[0]?.closest('.list');
+      if (listBox) syncFolders(listBox);
     };
-    q.oninput = filter;
+    search.oninput = filter;
     queueMicrotask(filter);
-    head.append(q);
+    head.append(search);
   }
   if (count > 1)
     head.append(
       iconButton('down', 'Unfold all', () => {
-        for (const r of rows()) r.open = true;
+        for (const row of rows()) row.open = true;
       }),
       iconButton('up', 'Fold all', () => {
-        for (const r of rows()) r.open = false;
+        for (const row of rows()) row.open = false;
       })
     );
   return head;
@@ -409,12 +422,12 @@ function list(spec, obj, rerender, hint) {
   const items = obj[spec.key] || [],
     wrap = el('fieldset', { class: 'list' }),
     rows = [];
-  const shown = items.map((x, i) => i).filter(i => !spec.filter || spec.filter(items[i]));
+  const shown = items.map((_, i) => i).filter(i => !spec.filter || spec.filter(items[i]));
   wrap.append(listHead(spec, shown.length, () => rows));
   if (hint) wrap.append(hint);
-  shown.forEach((i, v) => {
+  shown.forEach((i, position) => {
     const item = items[i],
-      title = spec.title ? spec.title(item, v) : `${spec.itemLabel || 'Item'} ${v + 1}`;
+      title = spec.title ? spec.title(item, position) : `${spec.itemLabel || 'Item'} ${position + 1}`;
     // Swaps the item with the one at `to` (the up and down buttons).
     const move = (to, e) => {
       e.preventDefault();
@@ -424,12 +437,12 @@ function list(spec, obj, rerender, hint) {
     };
     const badge = spec.badge?.(item);
     // A one-line summary of what the item does (help.js SUMMARIES: events and rules), kept up to date as it is edited.
-    const sum =
+    const summarize =
       spec.summary ||
       (spec.itemLabel === 'Event' || spec.itemLabel === 'Rule'
         ? SUMMARIES[spec.itemLabel === 'Event' ? 'events' : 'rules']
         : null);
-    const sumEl = sum ? el('span', { class: 'item-sum', text: sum(item) }) : null;
+    const summaryText = summarize ? el('span', { class: 'item-sum', text: summarize(item) }) : null;
     const row = el(
       'details',
       { class: 'item' + (spec.rowClass ? ' ' + (spec.rowClass(item) || '') : '') },
@@ -438,13 +451,13 @@ function list(spec, obj, rerender, hint) {
         {},
         summaryThumb(spec, item),
         el('span', { class: 'item-title', text: title }),
-        sumEl,
+        summaryText,
         badge ? el('span', { class: 'chip ' + (badge[1] || ''), text: badge[0] }) : null,
         el(
           'span',
           { class: 'item-tools' },
-          iconButton('up', 'Move up', e => move(shown[v - 1], e)),
-          iconButton('down', 'Move down', e => move(shown[v + 1], e)),
+          iconButton('up', 'Move up', e => move(shown[position - 1], e)),
+          iconButton('down', 'Move down', e => move(shown[position + 1], e)),
           spec.copy === false
             ? null
             : iconButton('copy', 'Duplicate', e => {
@@ -483,17 +496,17 @@ function list(spec, obj, rerender, hint) {
         )
       )
     );
-    row.querySelectorAll('.item-tools button')[0].disabled = v === 0;
-    row.querySelectorAll('.item-tools button')[1].disabled = v === shown.length - 1;
+    row.querySelectorAll('.item-tools button')[0].disabled = position === 0;
+    row.querySelectorAll('.item-tools button')[1].disabled = position === shown.length - 1;
     row.dataset.find = title.toLowerCase();
-    if (sumEl) {
+    if (summaryText) {
       const update = () => {
-        sumEl.textContent = sum(item);
+        summaryText.textContent = summarize(item);
       };
       row.addEventListener('input', update);
       row.addEventListener('change', update);
     }
-    openRow(row, item, spec.open !== false && shown.length < 4);
+    openRow(row, item, spec.open !== false && shown.length < UNFOLDED_BELOW);
     row.append(form(spec.fields, item, rerender));
     rows.push(row);
     if (!spec.folders) wrap.append(row);
@@ -502,12 +515,12 @@ function list(spec, obj, rerender, hint) {
   if (spec.folders)
     wrap.append(
       ...groupRows(
-        shown.map((i, v) => [items[i], rows[v]]),
+        shown.map((i, position) => [items[i], rows[position]]),
         {
           scope: spec.key + ':' + (spec.label || ''),
           addLabel: spec.addLabel,
           onRename: (old, name) => {
-            for (const x of items) if (folderOf(x) === old) x.folder = name;
+            for (const _ of items) if (folderOf(_) === old) _.folder = name;
             changed();
             rerender();
           },
@@ -549,7 +562,7 @@ function list(spec, obj, rerender, hint) {
 // A JSON object keyed by names the maker picks or types (spec.keyLabel / keyOptions). Keys starting with '_' are skipped: they are notes kept in the file, not entries.
 function map(spec, obj, rerender, hint) {
   const entries = obj[spec.key] || {},
-    keys = Object.keys(entries).filter(k => !k.startsWith('_')),
+    keys = Object.keys(entries).filter(name => !name.startsWith('_')),
     wrap = el('fieldset', { class: 'list' }),
     rows = [];
   wrap.append(listHead(spec, keys.length, () => rows));
@@ -557,34 +570,34 @@ function map(spec, obj, rerender, hint) {
   for (const key of keys) {
     const value = entries[key];
     // spec.keyOptions: the key is picked from a dropdown of names (a game duelist, relic, pack...) rather than typed.
-    const opts = spec.keyOptions ? spec.keyOptions() : null;
-    const keyInput = opts
+    const options = spec.keyOptions ? spec.keyOptions() : null;
+    const keyInput = options
       ? el(
           'select',
           { class: 'map-key', 'aria-label': spec.keyLabel || 'Key' },
           ...optionEls(
-            (opts.some(([v]) => String(v) === key) ? [] : [[key, key]])
-              .concat(opts)
-              .filter(([v]) => String(v) === key || !(String(v) in entries))
+            (options.some(([optionKey]) => String(optionKey) === key) ? [] : [[key, key]])
+              .concat(options)
+              .filter(([optionKey]) => String(optionKey) === key || !(String(optionKey) in entries))
           )
         )
       : el('input', { type: 'text', value: key, class: 'map-key', 'aria-label': spec.keyLabel || 'Key' });
     keyInput.value = key;
-    if (spec.keyList && !opts) keyInput.setAttribute('list', spec.keyList);
+    if (spec.keyList && !options) keyInput.setAttribute('list', spec.keyList);
     keyInput.onclick = e => e.preventDefault();
     keyInput.onkeydown = e => {
       if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
     };
     keyInput.onchange = () => {
       let next = keyInput.value.trim();
-      const m = /\((\d+)\)\s*$/.exec(next);
-      if (m && spec.keyNumeric) next = m[1];
+      const match = /\((\d+)\)\s*$/.exec(next);
+      if (match && spec.keyNumeric) next = match[1];
       if (!next || next === key || next in entries) {
         keyInput.value = key;
         return;
       }
       const out = {};
-      for (const [k, v] of Object.entries(entries)) out[k === key ? next : k] = v;
+      for (const [oldKey, entry] of Object.entries(entries)) out[oldKey === key ? next : oldKey] = entry;
       obj[spec.key] = out;
       spec.renamed?.(key, next);
       changed();
@@ -632,7 +645,7 @@ function map(spec, obj, rerender, hint) {
       )
     );
     row.dataset.find = (key + ' ' + title).toLowerCase();
-    openRow(row, value, keys.length < 4);
+    openRow(row, value, keys.length < UNFOLDED_BELOW);
     const fields = typeof spec.fields === 'function' ? spec.fields(key) : spec.fields;
     row.append(fields ? form(fields, value, rerender) : form([{ ...spec.value, key }], entries, rerender));
     wrap.append(row);
@@ -648,10 +661,10 @@ function map(spec, obj, rerender, hint) {
           type: 'button',
           class: 'add',
           onclick: async () => {
-            const k = await spec.pickKey(Object.keys(entries));
-            if (!k || k in entries) return;
-            const item = spec.make ? spec.make(k) : spec.fields ? {} : '';
-            entries[k] = item;
+            const newKey = await spec.pickKey(Object.keys(entries));
+            if (!newKey || newKey in entries) return;
+            const item = spec.make ? spec.make(newKey) : spec.fields ? {} : '';
+            entries[newKey] = item;
             if (typeof item === 'object') reveal(item);
             obj[spec.key] = entries;
             changed();
@@ -670,13 +683,13 @@ function map(spec, obj, rerender, hint) {
       'select',
       { class: 'add-select', 'aria-label': spec.addLabel || 'Add' },
       el('option', { value: '', text: '+ ' + (spec.addLabel || 'Add') + '…' }),
-      ...optionEls(spec.keyOptions().filter(([v]) => !(String(v) in entries)))
+      ...optionEls(spec.keyOptions().filter(([optionKey]) => !(String(optionKey) in entries)))
     );
     pick.onchange = () => {
-      const k = pick.value;
-      if (!k) return;
-      const item = spec.make ? spec.make(k) : spec.fields ? {} : '';
-      entries[k] = item;
+      const newKey = pick.value;
+      if (!newKey) return;
+      const item = spec.make ? spec.make(newKey) : spec.fields ? {} : '';
+      entries[newKey] = item;
       if (typeof item === 'object') reveal(item);
       obj[spec.key] = entries;
       changed();
@@ -692,11 +705,11 @@ function map(spec, obj, rerender, hint) {
         type: 'button',
         class: 'add',
         onclick: () => {
-          let k = spec.newKey || 'new',
-            n = 1;
-          while (`${k}${n > 1 ? n : ''}` in entries) n++;
+          let stem = spec.newKey || 'new',
+            suffix = 1;
+          while (`${stem}${suffix > 1 ? suffix : ''}` in entries) suffix++;
           const item = spec.make ? spec.make() : spec.fields ? {} : '';
-          entries[`${k}${n > 1 ? n : ''}`] = item;
+          entries[`${stem}${suffix > 1 ? suffix : ''}`] = item;
           if (typeof item === 'object') reveal(item);
           obj[spec.key] = entries;
           changed();
@@ -710,22 +723,22 @@ function map(spec, obj, rerender, hint) {
   return wrap;
 }
 
-// One effect block: the block select, its text, and its parameters as JSON.
 // One effect block {k, ...params}: choose the block (its example values are copied in), and edit its other settings as JSON.
 function block(spec, obj, rerender) {
   const wrap = el('div', { class: 'field block-field' }),
     blocks = optionsOf(spec, obj),
-    current = blocks.find(b => b.key === obj.k);
+    current = blocks.find(candidate => candidate.key === obj.k);
   const select = el('select', { 'aria-label': 'Block' });
   select.append(el('option', { value: '', text: '— choose a block —' }));
-  for (const b of blocks) select.append(el('option', { value: b.key, text: (b.label ? b.label + ' · ' : '') + b.key }));
+  for (const option of blocks)
+    select.append(el('option', { value: option.key, text: (option.label ? option.label + ' · ' : '') + option.key }));
   select.value = obj.k || '';
   select.onchange = () => {
-    for (const k of Object.keys(obj)) delete obj[k];
+    for (const key of Object.keys(obj)) delete obj[key];
     if (select.value) {
       obj.k = select.value;
-      const b = blocks.find(x => x.key === select.value);
-      Object.assign(obj, b?.example || {});
+      const chosen = blocks.find(candidate => candidate.key === select.value);
+      Object.assign(obj, chosen?.example || {});
     }
     changed();
     rerender();
@@ -736,12 +749,12 @@ function block(spec, obj, rerender) {
   const bad = el('small', { class: 'error' });
   area.oninput = () => {
     try {
-      const p = area.value.trim() ? JSON.parse(area.value) : {};
+      const parsed = area.value.trim() ? JSON.parse(area.value) : {};
       for (const key of Object.keys(obj)) if (key !== 'k') delete obj[key];
-      Object.assign(obj, p);
+      Object.assign(obj, parsed);
       bad.textContent = '';
       changed();
-    } catch (e) {
+    } catch (error) {
       bad.textContent = 'Not valid JSON yet';
     }
   };
@@ -782,13 +795,13 @@ export function codeEditor(path, { template = '', onDelete = null, rows = null }
   area.value = project.text[path] || '';
   // The box grows with the code: 8 to 32 rows unless the field sets `rows`.
   const grow = () => {
-    area.rows = rows || Math.min(32, Math.max(8, area.value.split('\n').length + 1));
+    area.rows = rows || Math.min(MAX_CODE_ROWS, Math.max(MIN_CODE_ROWS, area.value.split('\n').length + 1));
   };
   grow();
   const lines = el('small', { class: 'muted' });
   const count = () => {
-    const n = area.value ? area.value.split('\n').length : 0;
-    lines.textContent = n ? `${n} line${n === 1 ? '' : 's'}` : 'Empty: nothing is exported';
+    const lineCount = area.value ? area.value.split('\n').length : 0;
+    lines.textContent = lineCount ? `${lineCount} line${lineCount === 1 ? '' : 's'}` : 'Empty: nothing is exported';
   };
   count();
   // Keeps the text in project.text[path]; an empty box deletes the file.
@@ -822,12 +835,12 @@ export function codeEditor(path, { template = '', onDelete = null, rows = null }
   };
   const pick = el('input', { type: 'file', hidden: true, accept: '.' + lang + ',text/plain' });
   pick.onchange = async () => {
-    const f = pick.files[0];
+    const file = pick.files[0];
     pick.value = '';
-    if (!f) return;
-    area.value = await f.text();
+    if (!file) return;
+    area.value = await file.text();
     set(area.value);
-    toast(`Loaded ${f.name}.`, { level: 'ok' });
+    toast(`Loaded ${file.name}.`, { level: 'ok' });
   };
   const bar = el(
     'div',
@@ -960,7 +973,7 @@ function codeField(spec, obj, rerender) {
   openRow(box, state, has || !!spec.open);
   if (spec.hint) box.append(el('small', { class: 'hint', text: spec.hint }));
   if (spec.pathKey) {
-    const p = el('input', {
+    const fileInput = el('input', {
       type: 'text',
       value: path || '',
       placeholder: spec.placeholder || 'rules/my-rule.lua',
@@ -968,21 +981,21 @@ function codeField(spec, obj, rerender) {
     });
     const ext = spec.ext || '.lua',
       lang = LANG[ext.slice(1)] || ext.slice(1);
-    p.onchange = () => {
-      const v = p.value.trim().replace(/^\/+/, '');
-      if (v && !v.toLowerCase().endsWith(ext)) {
+    fileInput.onchange = () => {
+      const newPath = fileInput.value.trim().replace(/^\/+/, '');
+      if (newPath && !newPath.toLowerCase().endsWith(ext)) {
         toast(`A ${lang} file ends in ${ext}`, { level: 'error' });
-        p.value = path || '';
+        fileInput.value = path || '';
         return;
       }
-      if (path && v && project.text[path] && !project.text[v]) {
-        project.text[v] = project.text[path];
+      if (path && newPath && project.text[path] && !project.text[newPath]) {
+        project.text[newPath] = project.text[path];
         delete project.text[path];
       }
-      clean(obj, spec.pathKey, v || undefined);
+      clean(obj, spec.pathKey, newPath || undefined);
       rerender();
     };
-    box.append(el('div', { class: 'field' }, el('label', { text: 'File' }), p));
+    box.append(el('div', { class: 'field' }, el('label', { text: 'File' }), fileInput));
     if (!path) {
       box.append(
         el(
@@ -991,9 +1004,9 @@ function codeField(spec, obj, rerender) {
             type: 'button',
             class: 'add',
             onclick: () => {
-              const v = spec.newPath(obj);
-              obj[spec.pathKey] = v;
-              project.text[v] ??= spec.template?.(obj) || '';
+              const newPath = spec.newPath(obj);
+              obj[spec.pathKey] = newPath;
+              project.text[newPath] ??= spec.template?.(obj) || '';
               openState.set(state, true);
               changed();
               rerender();
@@ -1041,11 +1054,11 @@ function assetField(spec, obj, rerender) {
     accept:
       spec.accept || (kind === 'image' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/*,.mp3,.wav,.ogg,.m4a')
   });
-  const upload = async f => {
-    if (!f) return;
+  const upload = async file => {
+    if (!file) return;
     if (
-      (kind === 'image' && !/^image\//.test(f.type)) ||
-      (kind === 'audio' && !/^audio\//.test(f.type) && !isAudio(f.name))
+      (kind === 'image' && !/^image\//.test(file.type)) ||
+      (kind === 'audio' && !/^audio\//.test(file.type) && !isAudio(file.name))
     ) {
       toast(kind === 'image' ? 'Pick a picture (PNG, JPG, WebP or GIF).' : 'Pick a sound (MP3, WAV, OGG or M4A).', {
         level: 'error'
@@ -1054,42 +1067,42 @@ function assetField(spec, obj, rerender) {
     }
     if (spec.square) {
       try {
-        const sq = await squareImage(f, spec.square === true ? 512 : spec.square);
-        if (sq.cropped) toast('Cropped to a square (the middle of the picture).');
-        f = sq.file;
+        const squared = await squareImage(file, spec.square === true ? SQUARE_PICTURE_SIZE : spec.square);
+        if (squared.cropped) toast('Cropped to a square (the middle of the picture).');
+        file = squared.file;
       } catch {
         toast('That picture could not be read.', { level: 'error' });
         return;
       }
     }
-    if (spec.maxBytes && f.size > spec.maxBytes) {
+    if (spec.maxBytes && file.size > spec.maxBytes) {
       toast(`Too large: up to ${Math.round(spec.maxBytes / 1024)} KB.`, { level: 'error' });
       return;
     }
-    const next = spec.suggest ? spec.suggest(obj, f, extOf(f)) : `${spec.folder || 'assets/'}${f.name}`;
+    const next = spec.suggest ? spec.suggest(obj, file, extOf(file)) : `${spec.folder || 'assets/'}${file.name}`;
     if (!next) {
       toast(spec.need || 'Fill in the fields above first.', { level: 'error' });
       return;
     }
     if (spec.own && path && path !== next) removeAsset(path);
-    await addAsset(next, f);
+    await addAsset(next, file);
     if (!spec.fixed) obj[spec.key] = spec.toValue ? spec.toValue(next, obj) : next;
     spec.uploaded?.(obj, next);
     changed();
     rerender();
   };
   pick.onchange = () => {
-    const f = pick.files[0];
+    const file = pick.files[0];
     pick.value = '';
-    upload(f);
+    upload(file);
   };
   // A file already in the mod (Pictures & sounds): a field that owns its file gets a copy at its own path; any other
   // field just points at the file.
   const useFile = async chosen => {
     if (!chosen) return;
     if (spec.own || spec.fixed || spec.square) {
-      const a = project.assets[chosen];
-      await upload(new File([a.bytes], chosen.split('/').pop(), { type: a.type }));
+      const asset = project.assets[chosen];
+      await upload(new File([asset.bytes], chosen.split('/').pop(), { type: asset.type }));
       return;
     }
     obj[spec.key] = spec.toValue ? spec.toValue(chosen, obj) : chosen;
@@ -1114,7 +1127,7 @@ function assetField(spec, obj, rerender) {
             : 'Upload a sound…'
       })
     ),
-    Object.keys(project.assets).some(p => (kind === 'image' ? isImage(p) : isAudio(p)))
+    Object.keys(project.assets).some(assetPath => (kind === 'image' ? isImage(assetPath) : isAudio(assetPath)))
       ? el(
           'button',
           {
@@ -1150,7 +1163,7 @@ function assetField(spec, obj, rerender) {
           type: 'button',
           class: 'danger',
           onclick: () => {
-            const a = removeAsset(path),
+            const asset = removeAsset(path),
               old = obj[spec.key];
             if (!spec.fixed) delete obj[spec.key];
             spec.removed?.(obj);
@@ -1161,7 +1174,7 @@ function assetField(spec, obj, rerender) {
                 label: 'Undo',
                 icon: 'undo',
                 run: () => {
-                  project.assets[path] = a;
+                  project.assets[path] = asset;
                   if (old !== undefined) obj[spec.key] = old;
                   changed();
                   rerender();
@@ -1219,29 +1232,29 @@ export { isImage, isAudio };
 // A window listing the mod's pictures (or sounds) to pick one: resolves to its path, or null.
 export function pickAsset(kind) {
   const paths = Object.keys(project.assets)
-    .filter(p => (kind === 'image' ? isImage(p) : isAudio(p)))
+    .filter(path => (kind === 'image' ? isImage(path) : isAudio(path)))
     .sort();
   let chosen = null;
   const done = [];
   const grid = el(
     'div',
     { class: 'pick-grid' },
-    ...paths.map(p =>
+    ...paths.map(path =>
       el(
         'button',
         {
           type: 'button',
           class: 'pick-item',
-          title: p,
+          title: path,
           onclick: () => {
-            chosen = p;
+            chosen = path;
             done[0]?.click();
           }
         },
         kind === 'image'
-          ? el('img', { src: assetURL(p), alt: '' })
+          ? el('img', { src: assetURL(path), alt: '' })
           : el('span', { class: 'pick-sound' }, icon('sound')),
-        el('small', { text: p.split('/').pop() })
+        el('small', { text: path.split('/').pop() })
       )
     )
   );

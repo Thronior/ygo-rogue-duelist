@@ -26,20 +26,20 @@ import { toast } from '../ui.js';
 import { game } from '../schemas.js';
 
 // The game's own sleeves, soundtrack and Look settings (game.cosmetics), with a fallback before the data has loaded.
-const cos = () =>
+const gameCosmetics = () =>
   game.cosmetics || {
     sleeves: { list: [], keys: {} },
     soundtrack: [],
     looks: { bases: BASE_LOOKS, settings: LOOK_SETTINGS, fonts: Object.keys(LOOK_FONTS), defaults: {} }
   };
 // Text -> lowercase id with "-" between words.
-const slug = t =>
-  String(t || '')
+const slug = text =>
+  String(text || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 // camelCase setting key -> kebab-case (for file names).
-const kebab = key => key.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+const kebab = key => key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
 // The mod's JSON file at `path`, or {}.
 const mine = path => project.files[path] || {};
 
@@ -48,22 +48,24 @@ const mine = path => project.files[path] || {};
 function chips(get, set, options, { label = 'Add…', empty = 'None' } = {}, changed) {
   const box = el('div', { class: 'relic-chips' });
   // The label of a value (the value itself when it is no longer an option).
-  const name = v => options().find(o => String(o[0]) === String(v))?.[1] || v;
+  const name = value => options().find(option => String(option[0]) === String(value))?.[1] || value;
   const draw = () => {
     const list = get() || [],
       have = new Set(list.map(String)),
       groups = new Map();
-    for (const o of options())
-      if (!have.has(String(o[0]))) {
-        const g = o[2] || '';
-        if (!groups.has(g)) groups.set(g, []);
-        groups.get(g).push(el('option', { value: String(o[0]), text: o[1] }));
+    for (const option of options())
+      if (!have.has(String(option[0]))) {
+        const group = option[2] || '';
+        if (!groups.has(group)) groups.set(group, []);
+        groups.get(group).push(el('option', { value: String(option[0]), text: option[1] }));
       }
     const pick = el(
       'select',
       { class: 'add-select', 'aria-label': label },
       el('option', { value: '', text: '+ ' + label }),
-      ...[...groups].flatMap(([g, os]) => (g ? [el('optgroup', { label: g }, ...os)] : os))
+      ...[...groups].flatMap(([group, groupOptions]) =>
+        group ? [el('optgroup', { label: group }, ...groupOptions)] : groupOptions
+      )
     );
     pick.onchange = () => {
       if (pick.value) {
@@ -76,19 +78,19 @@ function chips(get, set, options, { label = 'Add…', empty = 'None' } = {}, cha
       el(
         'div',
         { class: 'chips-edit' },
-        ...list.map(v =>
+        ...list.map(value =>
           el(
             'span',
             { class: 'chip' },
-            el('span', { text: name(v) }),
+            el('span', { text: name(value) }),
             el(
               'button',
               {
                 type: 'button',
                 class: 'icon-button',
-                title: `Take ${name(v)} out`,
+                title: `Take ${name(value)} out`,
                 onclick: () => {
-                  const next = list.filter(x => String(x) !== String(v));
+                  const next = list.filter(other => String(other) !== String(value));
                   set(next.length ? next : undefined);
                   changed();
                   draw();
@@ -129,6 +131,12 @@ const picture = (key, label, suggest, hint, own = false) => ({
   hint
 });
 
+// A track id made from a file name keeps 36 characters (ids may have 40, and a -2, -3... may follow); track titles
+// made from file names keep 80.
+const BULK_TRACK_ID_LENGTH = 36;
+const MAX_TRACK_ID = 40;
+const MAX_TRACK_TITLE = 80;
+
 // ---- Card sleeves ---------------------------------------------------------------------------------------------------------
 // [rule kind, label] of the sleeve unlock rules (the kinds sleeveRule in lib/mod-cosmetics.js knows).
 const RULE_KINDS = [
@@ -150,31 +158,37 @@ const RULE_KINDS = [
 // This mod's counters: "count" in run rules and boss rules, and the mod: metrics of its achievements.
 function modCounters() {
   const out = new Set(),
-    walk = v => {
-      if (Array.isArray(v)) v.forEach(walk);
-      else if (v && typeof v === 'object') {
-        if (typeof v.count === 'string') out.add(v.count);
-        Object.values(v).forEach(walk);
+    walk = node => {
+      if (Array.isArray(node)) node.forEach(walk);
+      else if (node && typeof node === 'object') {
+        if (typeof node.count === 'string') out.add(node.count);
+        Object.values(node).forEach(walk);
       }
     };
   walk(mine('run.json'));
   walk(mine('bosses.json'));
   walk(mine('challenges.json'));
-  for (const a of mine('achievements.json').add || [])
-    if (String(a.metric || '').startsWith('mod:')) out.add(a.metric.slice(4));
+  for (const achievement of mine('achievements.json').add || [])
+    if (String(achievement.metric || '').startsWith('mod:')) out.add(achievement.metric.slice(4));
   return [...out].sort();
 }
 // [value, label, group] for an achievement-based sleeve rule: this mod's achievements, then the game's (duelist and
 // sleeve unlocks).
 const achievementOptions = () => [
-  ...(mine('achievements.json').add || []).filter(a => a.id).map(a => [a.id, `${a.name || a.id} (this mod)`]),
-  ...game.characters.map(c => [`character:${c.id}`, `Unlock ${c.name}`, "The game's achievements"]),
-  ...cos()
-    .sleeves.list.filter(s => s.kind !== 'default')
-    .map(s => [`sleeve:${s.id}`, `Sleeve: ${s.name}`, "The game's achievements"])
+  ...(mine('achievements.json').add || [])
+    .filter(achievement => achievement.id)
+    .map(achievement => [achievement.id, `${achievement.name || achievement.id} (this mod)`]),
+  ...game.characters.map(character => [
+    `character:${character.id}`,
+    `Unlock ${character.name}`,
+    "The game's achievements"
+  ]),
+  ...gameCosmetics()
+    .sleeves.list.filter(sleeve => sleeve.kind !== 'default')
+    .map(sleeve => [`sleeve:${sleeve.id}`, `Sleeve: ${sleeve.name}`, "The game's achievements"])
 ];
 // Choices of game counters for one rule kind (from game.cosmetics.sleeves.keys).
-const keyOptions = kind => () => (cos().sleeves.keys[kind] || []).map(k => [k, k]);
+const keyOptions = kind => () => (gameCosmetics().sleeves.keys[kind] || []).map(key => [key, key]);
 // Fields of a sleeve's rule; several fields share the stored key "key" and show for one rule kind each. Changing the
 // kind clears the other fields.
 const RULE_FIELDS = [
@@ -184,8 +198,8 @@ const RULE_FIELDS = [
     type: 'select',
     options: RULE_KINDS,
     rerender: true,
-    after: r => {
-      for (const k of Object.keys(r)) if (k !== 'kind') delete r[k];
+    after: rule => {
+      for (const key of Object.keys(rule)) if (key !== 'kind') delete rule[key];
     }
   },
   {
@@ -193,7 +207,7 @@ const RULE_FIELDS = [
     label: 'Counter (count in your rules)',
     type: 'text',
     list: 'dl-mod-counters',
-    show: r => r.kind === 'mod',
+    show: rule => rule.kind === 'mod',
     hint: 'The same name as "Add 1 to a counter" in Run rules (the game keeps it as mod:<name>).'
   },
   {
@@ -201,48 +215,60 @@ const RULE_FIELDS = [
     label: 'Achievement',
     type: 'select',
     options: achievementOptions,
-    show: r => r.kind === 'achievement',
+    show: rule => rule.kind === 'achievement',
     hint: "This mod's achievements (Achievements page) or one of the game's."
   },
   {
     key: 'key',
     label: 'Number',
     type: 'select',
-    options: () => (game.metrics || []).map(m => [m, m]),
-    show: r => r.kind === 'profile'
+    options: () => (game.metrics || []).map(metric => [metric, metric]),
+    show: rule => rule.kind === 'profile'
   },
   {
     key: 'key',
     label: 'Total',
     type: 'select',
     options: keyOptions('lifetime'),
-    show: r => r.kind === 'lifetime',
+    show: rule => rule.kind === 'lifetime',
     hint: "What the game counts across runs (the game's sleeves use these)."
   },
-  { key: 'key', label: 'In one duel', type: 'select', options: keyOptions('duel'), show: r => r.kind === 'duel' },
-  { key: 'key', label: 'At the win', type: 'select', options: keyOptions('win'), show: r => r.kind === 'win' },
-  { key: 'key', label: 'The run', type: 'select', options: keyOptions('run'), show: r => r.kind === 'run' },
-  { key: 'key', label: 'Moment', type: 'select', options: keyOptions('mark'), show: r => r.kind === 'mark' },
+  { key: 'key', label: 'In one duel', type: 'select', options: keyOptions('duel'), show: rule => rule.kind === 'duel' },
+  { key: 'key', label: 'At the win', type: 'select', options: keyOptions('win'), show: rule => rule.kind === 'win' },
+  { key: 'key', label: 'The run', type: 'select', options: keyOptions('run'), show: rule => rule.kind === 'run' },
+  { key: 'key', label: 'Moment', type: 'select', options: keyOptions('mark'), show: rule => rule.kind === 'mark' },
   {
     key: 'cards',
     label: 'Cards (names, separated by commas)',
     type: 'strings',
     list: 'dl-card-names',
-    show: r => r.kind === 'win_control'
+    show: rule => rule.kind === 'win_control'
   },
-  { key: 'level', label: 'Challenge Level', type: 'number', min: -1, max: 20, show: r => r.kind === 'duelists_level' },
+  {
+    key: 'level',
+    label: 'Challenge Level',
+    type: 'number',
+    min: -1,
+    max: 20,
+    show: rule => rule.kind === 'duelists_level'
+  },
   {
     key: 'min',
     label: 'At least',
     type: 'number',
     min: 0,
-    show: r => ['mod', 'profile', 'lifetime', 'duel', 'win', 'streak', 'duelists', 'duelists_level'].includes(r.kind)
+    show: rule =>
+      ['mod', 'profile', 'lifetime', 'duel', 'win', 'streak', 'duelists', 'duelists_level'].includes(rule.kind)
   }
 ];
 // The "Unlock" box of a sleeve: stores {kind, key/id/cards/level, min} in the sleeve's "rule".
 function ruleField(obj, rerender, changed) {
   obj.rule ??= { kind: 'default' };
-  const counters = el('datalist', { id: 'dl-mod-counters' }, ...modCounters().map(c => el('option', { value: c })));
+  const counters = el(
+    'datalist',
+    { id: 'dl-mod-counters' },
+    ...modCounters().map(counter => el('option', { value: counter }))
+  );
   const box = el(
     'fieldset',
     { class: 'list group' },
@@ -253,7 +279,7 @@ function ruleField(obj, rerender, changed) {
   return box;
 }
 // The sleeve's picture (default path assets/sleeves/cards/<id>.jpg, which the game uses when "image" is missing).
-const sleeveThumb = s => assetURL(s.image || `assets/sleeves/cards/${s.id}.jpg`);
+const sleeveThumb = sleeve => assetURL(sleeve.image || `assets/sleeves/cards/${sleeve.id}.jpg`);
 // Fields of one sleeve; the ID is asked only for new ones.
 const sleeveFields = (changed, { added }) => [
   { key: 'name', label: 'Name', type: 'text', placeholder: 'Storm Dragon' },
@@ -271,7 +297,7 @@ const sleeveFields = (changed, { added }) => [
   picture(
     'image',
     'Picture (a card back, 2:3)',
-    (s, f, ext) => `assets/sleeves/${slug(s.id || s.name || 'sleeve')}.${ext}`,
+    (sleeve, file, ext) => `assets/sleeves/${slug(sleeve.id || sleeve.name || 'sleeve')}.${ext}`,
     "Shown on the player's face-down cards and Deck. 400 × 580 is plenty.",
     true
   ),
@@ -287,9 +313,9 @@ const sleeveFields = (changed, { added }) => [
     label: 'Shine',
     type: 'select',
     empty: 'None',
-    options: SLEEVE_TIERS.map(t => [t, t[0].toUpperCase() + t.slice(1)])
+    options: SLEEVE_TIERS.map(tier => [tier, tier[0].toUpperCase() + tier.slice(1)])
   },
-  { key: '_rule', type: 'custom', render: (o, r) => ruleField(o, r, changed) }
+  { key: '_rule', type: 'custom', render: (obj, rerender) => ruleField(obj, rerender, changed) }
 ];
 // "Game sleeves taken out": sleeves.json "remove" ids.
 function removeSleeves(obj, changed) {
@@ -299,11 +325,12 @@ function removeSleeves(obj, changed) {
     el('label', { text: 'Game sleeves taken out' }),
     chips(
       () => obj.remove,
-      v => {
-        if (v) obj.remove = v;
+      ids => {
+        if (ids) obj.remove = ids;
         else delete obj.remove;
       },
-      () => cos().sleeves.list.map(s => [s.id, s.name + (s.text ? ` · ${s.text}` : '')]),
+      () =>
+        gameCosmetics().sleeves.list.map(sleeve => [sleeve.id, sleeve.name + (sleeve.text ? ` · ${sleeve.text}` : '')]),
       { label: 'Take out a game sleeve…', empty: 'None' },
       changed
     ),
@@ -313,11 +340,15 @@ function removeSleeves(obj, changed) {
 
 // ---- Music ----------------------------------------------------------------------------------------------------------------
 // This mod's music tracks (those with an id).
-const myTracks = () => (mine('music.json').tracks || []).filter(t => t.id);
+const myTracks = () => (mine('music.json').tracks || []).filter(track => track.id);
 // [id, label, group] of every track a screen or opponent can use: this mod's and the game's.
 const trackOptions = () => [
-  ...myTracks().map(t => [t.id, `${t.title || t.id} (this mod)`, 'This mod']),
-  ...cos().soundtrack.map(t => [t.id, `${t.title}${t.game ? ' · ' + t.game : ''}`, "The game's music"])
+  ...myTracks().map(track => [track.id, `${track.title || track.id} (this mod)`, 'This mod']),
+  ...gameCosmetics().soundtrack.map(track => [
+    track.id,
+    `${track.title}${track.game ? ' · ' + track.game : ''}`,
+    "The game's music"
+  ])
 ];
 // A select field (form.js) over every track a screen or opponent can use.
 const trackSelect = () => ({ label: 'Track', type: 'select', empty: '—', options: trackOptions });
@@ -327,48 +358,50 @@ const trackSelect = () => ({ label: 'Track', type: 'select', empty: '—', optio
 // Adds tracks to obj.tracks from [[file name, id -> path]] pairs; ids are made unique. Returns how many were added.
 function addTracks(obj, named) {
   obj.tracks ??= [];
-  const ids = new Set(obj.tracks.map(t => t.id));
-  let n = 0;
+  const ids = new Set(obj.tracks.map(track => track.id));
+  let added = 0;
   for (const [name, path] of named) {
-    const base = slug(name).slice(0, 36) || 'track';
+    const base = slug(name).slice(0, BULK_TRACK_ID_LENGTH) || 'track';
     let id = base,
-      i = 2;
-    while (ids.has(id)) id = `${base}-${i++}`;
+      suffix = 2;
+    while (ids.has(id)) id = `${base}-${suffix++}`;
     ids.add(id);
     obj.tracks.push({
-      title: name.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || id,
+      title: name.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_TRACK_TITLE) || id,
       id,
       file: path(id)
     });
-    n++;
+    added++;
   }
-  return n;
+  return added;
 }
 // The "Add many tracks" and "Make tracks of unused music files" buttons.
 function bulkTracks(obj, rerender, changed) {
-  const used = new Set((obj.tracks || []).map(t => t.file)),
-    loose = Object.keys(project.assets).filter(p => p.startsWith('assets/music/') && isAudio(p) && !used.has(p));
+  const used = new Set((obj.tracks || []).map(track => track.file)),
+    loose = Object.keys(project.assets).filter(
+      path => path.startsWith('assets/music/') && isAudio(path) && !used.has(path)
+    );
   const many = el(
     'button',
     {
       type: 'button',
       class: 'add',
       onclick: async () => {
-        const files = (await pickFiles('.mp3,.ogg,.m4a,.wav,audio/*')).filter(f =>
-          /\.(mp3|ogg|m4a|wav)$/i.test(f.name)
+        const files = (await pickFiles('.mp3,.ogg,.m4a,.wav,audio/*')).filter(file =>
+          /\.(mp3|ogg|m4a|wav)$/i.test(file.name)
         );
         if (!files.length) return;
         const named = [];
-        for (const f of files) {
-          const ext = f.name.split('.').pop().toLowerCase();
-          named.push([f.name.replace(/\.\w+$/, ''), id => `assets/music/${id}.${ext}`]);
+        for (const file of files) {
+          const ext = file.name.split('.').pop().toLowerCase();
+          named.push([file.name.replace(/\.\w+$/, ''), id => `assets/music/${id}.${ext}`]);
         }
         const start = (obj.tracks || []).length,
-          n = addTracks(obj, named);
+          added = addTracks(obj, named);
         for (let i = 0; i < files.length; i++) await addAsset(obj.tracks[start + i].file, files[i]);
         changed();
         rerender();
-        toast(`Added ${n} track${n > 1 ? 's' : ''}. Players find them in every music list of the game.`);
+        toast(`Added ${added} track${added > 1 ? 's' : ''}. Players find them in every music list of the game.`);
       }
     },
     icon('plus'),
@@ -381,19 +414,19 @@ function bulkTracks(obj, rerender, changed) {
           type: 'button',
           class: 'add',
           onclick: () => {
-            const n = addTracks(
+            const added = addTracks(
               obj,
-              loose.map(p => [
-                p
+              loose.map(path => [
+                path
                   .split('/')
                   .pop()
                   .replace(/\.\w+$/, ''),
-                () => p
+                () => path
               ])
             );
             changed();
             rerender();
-            toast(`Made ${n} track${n > 1 ? 's' : ''} of the music files.`);
+            toast(`Made ${added} track${added > 1 ? 's' : ''} of the music files.`);
           }
         },
         icon('sound'),
@@ -428,8 +461,8 @@ function screensField(obj, changed) {
         el('label', { text: label }),
         chips(
           () => obj.screens[screen],
-          v => {
-            if (v) obj.screens[screen] = v;
+          ids => {
+            if (ids) obj.screens[screen] = ids;
             else delete obj.screens[screen];
             if (!Object.keys(obj.screens).length) delete obj.screens;
           },
@@ -444,20 +477,20 @@ function screensField(obj, changed) {
 
 // ---- Duel Looks -----------------------------------------------------------------------------------------------------------
 // Groups of Look settings, in the order LOOK_SETTINGS lists them.
-const LOOK_GROUPS = [...new Set(LOOK_SETTINGS.map(s => s.group))];
+const LOOK_GROUPS = [...new Set(LOOK_SETTINGS.map(setting => setting.group))];
 // "#rgb", "#rrggbb" or "#rrggbbaa" -> "#rrggbb" for a colour picker, else null.
-const hex6 = v =>
-  /^#[0-9a-f]{6}$/i.test(v || '')
-    ? v
-    : /^#[0-9a-f]{3}$/i.test(v || '')
-      ? '#' + [...v.slice(1)].map(c => c + c).join('')
-      : /^#[0-9a-f]{8}$/i.test(v || '')
-        ? v.slice(0, 7)
+const hex6 = value =>
+  /^#[0-9a-f]{6}$/i.test(value || '')
+    ? value
+    : /^#[0-9a-f]{3}$/i.test(value || '')
+      ? '#' + [...value.slice(1)].map(digit => digit + digit).join('')
+      : /^#[0-9a-f]{8}$/i.test(value || '')
+        ? value.slice(0, 7)
         : null;
 // One Look setting: a picture picker, a font list, or a text box (with a colour swatch) checked by lookValue.
 // Invalid text is shown as an error and not stored.
 function settingRow(look, spec, base, rerender, changed) {
-  const s = look.settings,
+  const settings = look.settings,
     fallback = base[spec.key];
   if (spec.kind === 'picture')
     return form(
@@ -465,7 +498,7 @@ function settingRow(look, spec, base, rerender, changed) {
         picture(
           spec.key,
           spec.label,
-          (o, f, ext) => `assets/looks/${slug(look.id || 'look')}-${kebab(spec.key)}.${ext}`,
+          (obj, file, ext) => `assets/looks/${slug(look.id || 'look')}-${kebab(spec.key)}.${ext}`,
           spec.key === 'duelPicture'
             ? 'Fills the duel screen. "Duel background" above becomes a tint over it (a colour with transparency, like #06121acc).'
             : spec.key === 'cardBack'
@@ -474,7 +507,7 @@ function settingRow(look, spec, base, rerender, changed) {
           true
         )
       ],
-      s,
+      settings,
       () => {
         changed();
         rerender();
@@ -485,9 +518,9 @@ function settingRow(look, spec, base, rerender, changed) {
     const sel = el(
       'select',
       {},
-      ...cos().looks.fonts.map(f =>
+      ...gameCosmetics().looks.fonts.map(font =>
         el('option', {
-          value: f,
+          value: font,
           text:
             {
               default: "The base Look's",
@@ -497,14 +530,14 @@ function settingRow(look, spec, base, rerender, changed) {
               card: 'Card names',
               display: 'Display (tall capitals)',
               pixel: 'Pixel'
-            }[f] || f
+            }[font] || font
         })
       )
     );
-    sel.value = s[spec.key] || 'default';
+    sel.value = settings[spec.key] || 'default';
     sel.onchange = () => {
-      if (sel.value === 'default') delete s[spec.key];
-      else s[spec.key] = sel.value;
+      if (sel.value === 'default') delete settings[spec.key];
+      else settings[spec.key] = sel.value;
       changed();
       refresh(look);
     };
@@ -513,7 +546,7 @@ function settingRow(look, spec, base, rerender, changed) {
   }
   const text = el('input', {
     type: 'text',
-    value: s[spec.key] || '',
+    value: settings[spec.key] || '',
     placeholder: fallback || (spec.kind === 'length' ? '6px' : "the base Look's"),
     spellcheck: 'false'
   });
@@ -524,8 +557,8 @@ function settingRow(look, spec, base, rerender, changed) {
       : el('input', { type: 'color', title: 'Pick a colour', 'aria-label': spec.label + ': pick a colour' });
   // Shows a hint under a value lookValue refuses, and moves the colour swatch to the typed colour.
   const sync = () => {
-    const v = text.value.trim(),
-      ok = !v || lookValue(spec.kind, v) !== null;
+    const value = text.value.trim(),
+      ok = !value || lookValue(spec.kind, value) !== null;
     bad.textContent = ok
       ? ''
       : spec.kind === 'length'
@@ -533,12 +566,12 @@ function settingRow(look, spec, base, rerender, changed) {
         : spec.kind === 'colour'
           ? 'A colour such as #bcdff6, rgba(0,0,0,.5) or white.'
           : 'A colour or a gradient such as linear-gradient(#1b2a3a,#0b1420).';
-    if (swatch) swatch.value = hex6(v || fallback) || '#000000';
+    if (swatch) swatch.value = hex6(value || fallback) || '#000000';
   };
   text.oninput = () => {
-    const v = text.value.trim();
-    if (!v) delete s[spec.key];
-    else if (lookValue(spec.kind, v) !== null) s[spec.key] = v;
+    const value = text.value.trim();
+    if (!value) delete settings[spec.key];
+    else if (lookValue(spec.kind, value) !== null) settings[spec.key] = value;
     sync();
     changed();
     refresh(look);
@@ -556,15 +589,15 @@ function settingRow(look, spec, base, rerender, changed) {
 const previews = new WeakMap();
 // Redraws a look's preview in place when it is on screen.
 function refresh(look) {
-  const p = previews.get(look);
-  if (p?.isConnected) p.replaceWith(lookPreview(look));
+  const preview = previews.get(look);
+  if (preview?.isConnected) preview.replaceWith(lookPreview(look));
 }
 // Builds the preview: a small picture of the duel screen with the Look's colours (and the base Look's where it sets
 // none). The look's settings are laid over its base Look's defaults, and each value is checked with lookValue before
 // it is put in a style.
 function lookPreview(look) {
-  const s = { ...(cos().looks.defaults[look.base || ''] || {}), ...look.settings },
-    pic = s.duelPicture ? assetURL(s.duelPicture) : null;
+  const settings = { ...(gameCosmetics().looks.defaults[look.base || ''] || {}), ...look.settings },
+    pic = settings.duelPicture ? assetURL(settings.duelPicture) : null;
   // Sets a style property only when lookValue accepts the value as that kind (paint, colour or length); returns node.
   const set = (node, prop, value, kind = 'paint') => {
     if (value && lookValue(kind, value) !== null) node.style.setProperty(prop, value);
@@ -577,10 +610,10 @@ function lookPreview(look) {
       'border-radius:8px;overflow:hidden;border:1px solid #ffffff22;max-width:420px;font:12px Arial,sans-serif;color:#e8f3f1'
   });
   box.style.background = pic
-    ? `${s.duelBackground && lookValue('paint', s.duelBackground) ? (/gradient\(/.test(s.duelBackground) ? s.duelBackground : `linear-gradient(${s.duelBackground},${s.duelBackground})`) + ',' : ''}url("${pic}") center/cover`
+    ? `${settings.duelBackground && lookValue('paint', settings.duelBackground) ? (/gradient\(/.test(settings.duelBackground) ? settings.duelBackground : `linear-gradient(${settings.duelBackground},${settings.duelBackground})`) + ',' : ''}url("${pic}") center/cover`
     : '#06121a';
-  if (!pic) set(box, 'background', s.duelBackground);
-  set(box, 'color', s.textColour, 'colour');
+  if (!pic) set(box, 'background', settings.duelBackground);
+  set(box, 'color', settings.textColour, 'colour');
   // The pieces of the miniature (LP meters, card zones, phase buttons, buttons), each painted with the Look's values.
   const meter = enemy =>
     set(
@@ -589,10 +622,10 @@ function lookPreview(look) {
         {
           style: `flex:1;padding:3px 6px;font-weight:bold;text-align:${enemy ? 'right' : 'left'};background:${enemy ? 'linear-gradient(#bc4f65,#60112d)' : 'linear-gradient(#568ee5,#1b3d7c)'}`
         },
-        set(el('span', { text: '8000' }), 'color', s.lifeText, 'colour')
+        set(el('span', { text: '8000' }), 'color', settings.lifeText, 'colour')
       ),
       'background',
-      enemy ? s.enemyLifeMeter : s.lifeMeter
+      enemy ? settings.enemyLifeMeter : settings.lifeMeter
     );
   const lp = set(
     el(
@@ -600,15 +633,19 @@ function lookPreview(look) {
       { style: 'display:flex;gap:4px;padding:2px' },
       meter(false),
       set(
-        set(el('div', { text: '1', style: 'padding:3px 8px;background:#16375c' }), 'background', s.turnBackground),
+        set(
+          el('div', { text: '1', style: 'padding:3px 8px;background:#16375c' }),
+          'background',
+          settings.turnBackground
+        ),
         'color',
-        s.turnText,
+        settings.turnText,
         'colour'
       ),
       meter(true)
     ),
     'background',
-    s.lpBarBackground
+    settings.lpBarBackground
   );
   const zone = () =>
     set(
@@ -618,14 +655,14 @@ function lookPreview(look) {
             style: 'width:34px;height:46px;border:1px solid #a3afaa;border-radius:3px;background:#062b36b3'
           }),
           'background',
-          s.zoneBackground
+          settings.zoneBackground
         ),
         'border-color',
-        s.zoneBorder,
+        settings.zoneBorder,
         'colour'
       ),
       'border-radius',
-      s.zoneRadius,
+      settings.zoneRadius,
       'length'
     );
   const zones = el(
@@ -641,13 +678,13 @@ function lookPreview(look) {
           style: `padding:2px 8px;border-radius:2px;background:${active ? 'var(--a,#bcdff6)' : 'linear-gradient(#a7b5be,#456474)'};color:#163344`
         }),
         'background',
-        active ? s.phaseActiveBackground : s.phaseBackground
+        active ? settings.phaseActiveBackground : settings.phaseBackground
       ),
       'color',
-      active ? s.phaseActiveText : s.phaseText,
+      active ? settings.phaseActiveText : settings.phaseText,
       'colour'
     );
-  const accent = lookValue('colour', s.accent || '') ? s.accent : '#bcdff6';
+  const accent = lookValue('colour', settings.accent || '') ? settings.accent : '#bcdff6';
   const button = primary =>
     set(
       set(
@@ -657,17 +694,17 @@ function lookPreview(look) {
             style: 'padding:3px 10px;border:1px solid #628994;border-radius:4px;background:#122934'
           }),
           'background',
-          primary ? s.primaryButtonBackground : s.buttonBackground
+          primary ? settings.primaryButtonBackground : settings.buttonBackground
         ),
         'color',
-        primary ? s.primaryButtonText : s.buttonText,
+        primary ? settings.primaryButtonText : settings.buttonText,
         'colour'
       ),
       'border-color',
-      s.buttonBorder,
+      settings.buttonBorder,
       'colour'
     );
-  const back = s.cardBack ? assetURL(s.cardBack) : null;
+  const back = settings.cardBack ? assetURL(settings.cardBack) : null;
   box.append(
     lp,
     zones,
@@ -688,7 +725,7 @@ function lookPreview(look) {
 // Preview plus the settings grouped in collapsible sections (a group opens when something in it is set).
 function looksSettingsField(look, rerender, changed) {
   look.settings ??= {};
-  const base = cos().looks.defaults[look.base || ''] || {};
+  const base = gameCosmetics().looks.defaults[look.base || ''] || {};
   const box = el(
     'div',
     { class: 'field wide' },
@@ -700,8 +737,8 @@ function looksSettingsField(look, rerender, changed) {
     })
   );
   for (const group of LOOK_GROUPS) {
-    const specs = LOOK_SETTINGS.filter(s => s.group === group),
-      n = specs.filter(s => look.settings[s.key]).length;
+    const specs = LOOK_SETTINGS.filter(setting => setting.group === group),
+      count = specs.filter(setting => look.settings[setting.key]).length;
     const row = el(
       'details',
       { class: 'item' },
@@ -709,10 +746,10 @@ function looksSettingsField(look, rerender, changed) {
         'summary',
         {},
         el('span', { class: 'item-title', text: group }),
-        el('span', { class: 'muted', text: n ? `${n} set` : '' })
+        el('span', { class: 'muted', text: count ? `${count} set` : '' })
       )
     );
-    row.open = n > 0;
+    row.open = count > 0;
     row.append(el('div', { class: 'form' }, ...specs.map(spec => settingRow(look, spec, base, rerender, changed))));
     box.append(row);
   }
@@ -720,21 +757,21 @@ function looksSettingsField(look, rerender, changed) {
 }
 
 // ---- The pages ------------------------------------------------------------------------------------------------------------
-// h: {changed: () => void, opponents: () => [[ref, label]], characters: () => [[ref, label]]} from schemas.js.
-export function cosmeticEditors(h) {
-  const changed = () => h.changed();
+// helpers: {changed: () => void, opponents: () => [[ref, label]], characters: () => [[ref, label]]} from schemas.js.
+export function cosmeticEditors(helpers) {
+  const changed = () => helpers.changed();
   // Opponents and duelists in one list, each ref once.
   const anyone = () => {
     const seen = new Set(),
       out = [];
-    for (const o of [...h.opponents(), ...h.characters()])
-      if (!seen.has(o[0])) {
-        seen.add(o[0]);
-        out.push(o);
+    for (const entry of [...helpers.opponents(), ...helpers.characters()])
+      if (!seen.has(entry[0])) {
+        seen.add(entry[0]);
+        out.push(entry);
       }
     return out;
   };
-  const refName = k => anyone().find(o => o[0] === k)?.[1] || '';
+  const refName = ref => anyone().find(entry => entry[0] === ref)?.[1] || '';
   return [
     {
       id: 'sleeves',
@@ -763,36 +800,36 @@ export function cosmeticEditors(h) {
           icon: 'card',
           type: 'map',
           keyLabel: 'Sleeve',
-          keyOptions: () => cos().sleeves.list.map(s => [s.id, s.name]),
+          keyOptions: () => gameCosmetics().sleeves.list.map(sleeve => [sleeve.id, sleeve.name]),
           addLabel: 'Change a game sleeve',
-          title: k => cos().sleeves.list.find(s => s.id === k)?.text || '',
-          fields: k =>
-            sleeveFields(changed, { added: false }).map(f =>
-              f.key === '_rule'
+          title: ref => gameCosmetics().sleeves.list.find(sleeve => sleeve.id === ref)?.text || '',
+          fields: ref =>
+            sleeveFields(changed, { added: false }).map(field =>
+              field.key === '_rule'
                 ? {
-                    ...f,
-                    render: (o, r) =>
-                      o.rule
-                        ? ruleField(o, r, changed)
+                    ...field,
+                    render: (obj, rerender) =>
+                      obj.rule
+                        ? ruleField(obj, rerender, changed)
                         : el(
                             'button',
                             {
                               type: 'button',
                               class: 'add',
                               onclick: () => {
-                                o.rule = { kind: 'default' };
+                                obj.rule = { kind: 'default' };
                                 changed();
-                                r();
+                                rerender();
                               }
                             },
                             icon('plus'),
                             el('span', { text: 'Change how it unlocks' })
                           )
                   }
-                : f
+                : field
             )
         },
-        { key: '_remove', type: 'custom', render: o => removeSleeves(o, changed) }
+        { key: '_remove', type: 'custom', render: obj => removeSleeves(obj, changed) }
       ]
     },
     {
@@ -803,7 +840,7 @@ export function cosmeticEditors(h) {
       intro:
         'New music tracks, and which track plays on each screen, against each opponent, in each boss duel and with each of your duelists. Players can still pick their own tracks in Settings.',
       fields: [
-        { key: '_bulk', type: 'custom', render: (o, rerender) => bulkTracks(o, rerender, changed) },
+        { key: '_bulk', type: 'custom', render: (obj, rerender) => bulkTracks(obj, rerender, changed) },
         {
           key: 'tracks',
           label: 'New tracks',
@@ -811,7 +848,7 @@ export function cosmeticEditors(h) {
           type: 'list',
           itemLabel: 'Track',
           addLabel: 'Add a track',
-          title: t => t.title || t.id || 'Track',
+          title: track => track.title || track.id || 'Track',
           fields: [
             { key: 'title', label: 'Title', type: 'text', placeholder: 'Storm Theme' },
             {
@@ -828,15 +865,16 @@ export function cosmeticEditors(h) {
               kind: 'audio',
               own: true,
               placeholder: 'assets/music/storm-theme.mp3',
-              suggest: (t, f, ext) => {
-                if (!t.id) t.id = slug(t.title || f.name.replace(/\.\w+$/, '')).slice(0, 40) || 'track';
-                return `assets/music/${t.id}.${ext}`;
+              suggest: (track, file, ext) => {
+                if (!track.id)
+                  track.id = slug(track.title || file.name.replace(/\.\w+$/, '')).slice(0, MAX_TRACK_ID) || 'track';
+                return `assets/music/${track.id}.${ext}`;
               },
               hint: 'Loaded only when it plays. Keep tracks small (a 3-minute MP3 at 128 kbps is about 3 MB).'
             }
           ]
         },
-        { key: '_screens', type: 'custom', render: o => screensField(o, changed) },
+        { key: '_screens', type: 'custom', render: obj => screensField(obj, changed) },
         {
           key: 'opponents',
           label: 'Duel music per opponent',
@@ -865,7 +903,7 @@ export function cosmeticEditors(h) {
           icon: 'duelist',
           type: 'map',
           keyLabel: 'Duelist',
-          keyOptions: h.characters,
+          keyOptions: helpers.characters,
           addLabel: 'Pick a duelist',
           title: refName,
           value: trackSelect(),
@@ -891,14 +929,14 @@ export function cosmeticEditors(h) {
           addLabel: 'Pick an opponent',
           title: refName,
           thumb: ({ value }) => (value?.win_picture ? assetURL(value.win_picture) : null),
-          fields: k => [
+          fields: ref => [
             ...Object.entries(LINE_MOMENTS).map(([moment, label]) => ({
               key: moment,
               label,
               type: 'list',
               itemLabel: 'Line',
               addLabel: 'Add a line',
-              title: l => l.text || (l.voice ? 'Voice only' : 'Line'),
+              title: line => line.text || (line.voice ? 'Voice only' : 'Line'),
               itemIcon: 'emote',
               hint: 'One is picked at random each time.',
               fields: [
@@ -906,21 +944,22 @@ export function cosmeticEditors(h) {
                 sound(
                   'voice',
                   'Voice clip',
-                  (l, f, ext) => `assets/voices/${slug(k)}-${moment}-${slug(f.name.replace(/\.\w+$/, ''))}.${ext}`
+                  (line, file, ext) =>
+                    `assets/voices/${slug(ref)}-${moment}-${slug(file.name.replace(/\.\w+$/, ''))}.${ext}`
                 )
               ]
             })),
             picture(
               'win_picture',
               'Picture when they win',
-              (o, f, ext) => `assets/opponents/${slug(k)}-win.${ext}`,
+              (obj, file, ext) => `assets/opponents/${slug(ref)}-win.${ext}`,
               'Replaces their portrait on the duel screen when the duel ends.',
               true
             ),
             picture(
               'lose_picture',
               'Picture when they lose',
-              (o, f, ext) => `assets/opponents/${slug(k)}-lose.${ext}`,
+              (obj, file, ext) => `assets/opponents/${slug(ref)}-lose.${ext}`,
               '',
               true
             )
@@ -944,8 +983,8 @@ export function cosmeticEditors(h) {
           itemLabel: 'Look',
           addLabel: 'Add a Duel Look',
           make: () => ({ base: '', settings: {} }),
-          title: l => l.name || l.id || 'Look',
-          thumb: l => (l.preview ? assetURL(l.preview) : null),
+          title: look => look.name || look.id || 'Look',
+          thumb: look => (look.preview ? assetURL(look.preview) : null),
           fields: [
             { key: 'name', label: 'Name (up to 30 characters)', type: 'text', placeholder: 'Storm Field' },
             {
@@ -961,19 +1000,23 @@ export function cosmeticEditors(h) {
               type: 'select',
               empty: 'Default',
               options: () =>
-                cos()
+                gameCosmetics()
                   .looks.bases.filter(([id]) => id)
-                  .map(([id, n]) => [id, n]),
+                  .map(([id, name]) => [id, name]),
               rerender: true
             },
             picture(
               'preview',
               'Picture in the Look picker',
-              (l, f, ext) => `assets/looks/${slug(l.id || l.name || 'look')}-preview.${ext}`,
+              (look, file, ext) => `assets/looks/${slug(look.id || look.name || 'look')}-preview.${ext}`,
               "A small screenshot of the Look (the game's are 320 × 200). Without one, the base Look's picture is shown.",
               true
             ),
-            { key: '_settings', type: 'custom', render: (l, r) => looksSettingsField(l, r, changed) }
+            {
+              key: '_settings',
+              type: 'custom',
+              render: (look, rerender) => looksSettingsField(look, rerender, changed)
+            }
           ]
         }
       ]
@@ -984,49 +1027,51 @@ export function cosmeticEditors(h) {
 export const COSMETIC_PAGES = ['sleeves', 'music', 'lines', 'looks'];
 // Checks before export (store.js check): what the game would refuse or report.
 export function cosmeticChecks(files, err, warn) {
-  const s = project.files['sleeves.json'];
-  for (const x of s?.add || []) {
-    if (!/^(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,64}$/.test(x.id || ''))
-      err(`Sleeve "${x.name || x.id || '?'}": its ID must be lowercase letters, digits and "-", with a letter.`);
-    else if (cos().sleeves.list.some(g => g.id === x.id))
-      err(`Sleeve ${x.id} already exists in the game: change it instead.`);
-    if (!files.has(x.image || `assets/sleeves/cards/${x.id}.jpg`))
-      err(`Sleeve ${x.id || x.name || '?'} has no picture.`);
-    const r = x.rule || {};
+  const sleeves = project.files['sleeves.json'];
+  for (const sleeve of sleeves?.add || []) {
+    if (!/^(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,64}$/.test(sleeve.id || ''))
+      err(
+        `Sleeve "${sleeve.name || sleeve.id || '?'}": its ID must be lowercase letters, digits and "-", with a letter.`
+      );
+    else if (gameCosmetics().sleeves.list.some(gameSleeve => gameSleeve.id === sleeve.id))
+      err(`Sleeve ${sleeve.id} already exists in the game: change it instead.`);
+    if (!files.has(sleeve.image || `assets/sleeves/cards/${sleeve.id}.jpg`))
+      err(`Sleeve ${sleeve.id || sleeve.name || '?'} has no picture.`);
+    const rule = sleeve.rule || {};
     if (
-      r.kind &&
-      r.kind !== 'default' &&
-      ((['mod', 'profile', 'lifetime', 'duel', 'win', 'run', 'mark'].includes(r.kind) && !r.key) ||
-        (r.kind === 'achievement' && !r.id) ||
-        (r.kind === 'win_control' && !r.cards?.length))
+      rule.kind &&
+      rule.kind !== 'default' &&
+      ((['mod', 'profile', 'lifetime', 'duel', 'win', 'run', 'mark'].includes(rule.kind) && !rule.key) ||
+        (rule.kind === 'achievement' && !rule.id) ||
+        (rule.kind === 'win_control' && !rule.cards?.length))
     )
-      err(`Sleeve ${x.id || '?'}: its unlock rule is not filled in.`);
+      err(`Sleeve ${sleeve.id || '?'}: its unlock rule is not filled in.`);
   }
-  const m = project.files['music.json'];
+  const music = project.files['music.json'];
   {
-    const used = new Set((m?.tracks || []).map(t => t.file));
+    const used = new Set((music?.tracks || []).map(track => track.file));
     const loose = [...files.keys()].filter(
-      p => p.startsWith('assets/music/') && /\.(mp3|ogg|m4a|wav)$/i.test(p) && !used.has(p)
+      path => path.startsWith('assets/music/') && /\.(mp3|ogg|m4a|wav)$/i.test(path) && !used.has(path)
     );
     if (loose.length)
       warn(
         `${loose.length} music file${loose.length > 1 ? 's are' : ' is'} not a track, so players never hear ${loose.length > 1 ? 'them' : 'it'} (${loose.slice(0, 3).join(', ')}${loose.length > 3 ? '…' : ''}). On Music, use "Make tracks of … music files".`
       );
   }
-  for (const t of m?.tracks || []) {
-    if (!TRACK_ID.test(t.id || ''))
-      err(`Track "${t.title || t.id || '?'}": its ID must be lowercase letters, digits and "-".`);
-    else if (!t.file || !files.has(t.file)) err(`Track ${t.id} has no sound file.`);
+  for (const track of music?.tracks || []) {
+    if (!TRACK_ID.test(track.id || ''))
+      err(`Track "${track.title || track.id || '?'}": its ID must be lowercase letters, digits and "-".`);
+    else if (!track.file || !files.has(track.file)) err(`Track ${track.id} has no sound file.`);
   }
-  const l = project.files['looks.json'];
-  for (const x of l?.add || []) {
-    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(x.id || ''))
-      err(`Duel Look "${x.name || x.id || '?'}": its ID must be 2-40 lowercase letters, digits and "-".`);
-    if (!x.name) warn(`Duel Look ${x.id || '?'} has no name.`);
-    for (const [k, v] of Object.entries(x.settings || {})) {
-      const spec = LOOK_SETTINGS.find(s => s.key === k);
-      if (!spec || lookValue(spec.kind, v) === null)
-        err(`Duel Look ${x.id || '?'}: "${v}" is not a valid value for ${spec?.label || k}.`);
+  const looks = project.files['looks.json'];
+  for (const look of looks?.add || []) {
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(look.id || ''))
+      err(`Duel Look "${look.name || look.id || '?'}": its ID must be 2-40 lowercase letters, digits and "-".`);
+    if (!look.name) warn(`Duel Look ${look.id || '?'} has no name.`);
+    for (const [key, value] of Object.entries(look.settings || {})) {
+      const spec = LOOK_SETTINGS.find(setting => setting.key === key);
+      if (!spec || lookValue(spec.kind, value) === null)
+        err(`Duel Look ${look.id || '?'}: "${value}" is not a valid value for ${spec?.label || key}.`);
     }
   }
 }

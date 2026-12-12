@@ -3,7 +3,7 @@
 // The server half is multiplayer/cloudflare/uc-feedback.test.mjs; collector.py marks are tools/test_collector_marks_nov24.py.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const { clockText, isLow, pauseInfo, awayCharged, pauseBar, pauseBarMarkup, ownDeckMarkup, LOW_TIME, PAUSE_RETRY } =
   await import('./web/collector-clock.js');
 const source = f => readFileSync(new URL('./web/' + f, import.meta.url), 'utf8');
@@ -99,12 +99,12 @@ assert.match(html, /data-collector="inspect"/, 'a tap opens the card');
 const ui = source('collector-ui.js'),
   mobile = source('mobile.js'),
   css = source('mobile.css');
-assert.ok(hasCode(ui, "isLow(ms)?' low':''"));
+assert.ok(hasCodeAnyName(ui, "isLow(NAME)?' low':''"));
 assert.ok(hasCode(ui, 'this.drawPause()'));
 assert.ok(hasCode(ui, "'clockAt','pause']"));
 assert.ok(hasCode(mobile, 'tagUI.pauseButton?.()'));
 assert.match(css, /\.duel-portrait-timer\.low\s*\{/);
-assert.ok(hasCode(ui, 'markTile(tile(k),run,ids[k])'));
+assert.ok(hasCodeAnyName(ui, 'markTile(tile(NAME),run,ids[NAME])'));
 assert.ok(hasCode(ui, "backend('collector-mark'"));
 assert.ok(hasCode(ui, "this.isDraft&&this.deckStatus==='Marked'"));
 assert.ok(hasCode(ui, "'Turn timer expired'"), 'the timeout notice reads the duel record');

@@ -1,6 +1,6 @@
 // Run progress strip between duels: the run card's VICTORIES row for the run in progress (run-progress.js).
 import assert from 'node:assert/strict';
-import { functionSource, hasCode, looseCode } from './source-text.mjs';
+import { anyNameCode, functionSource, hasCode, hasCodeAnyName } from './source-text.mjs';
 import fs from 'node:fs';
 import {
   runProgress,
@@ -180,8 +180,8 @@ assert.match(bossPreviewMarkup(opening, live), /Depends on the curse you take in
     source('tag-ui.js'),
     new RegExp(
       '<section class="cursed-reward">[\\s\\S]{0,4000}?`;\\s*(?:\\/\\/[^\\n]*\\n\\s*)?' +
-        looseCode(
-          "mountRunProgress(this.root.querySelector('.cursed-reward'),v.run,{content:this.content,dialog:(t,h)=>this.dialog(t,h)})"
+        anyNameCode(
+          "mountRunProgress(this.root.querySelector('.cursed-reward'),NAME.run,{content:this.content,dialog:(NAME2,NAME3)=>this.dialog(NAME2,NAME3)})"
         ).source
     ),
     'Tag shadow relic screen'

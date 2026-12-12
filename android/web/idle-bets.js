@@ -26,10 +26,10 @@ import * as N from './idle-bets-notes.js';
 // The main game's card sleeves, bought with Shadow Betting money for roster characters (2026-12-01, M.buySleeve).
 import { sleeveImage, sleeveName } from './sleeves.js';
 
-const esc = s =>
-  String(s ?? '').replace(
+const esc = text =>
+  String(text ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 const html = document.documentElement;
 // Animation level: 0 none (the system's reduced motion), 1 light (the browser fix Compatibility Mode), 2 full. Shadow Betting
@@ -58,43 +58,46 @@ const fsMode = () =>
 const fsSupported = () => fsMode() === 'api';
 // The standard API, then the same request without options, then Safari's prefixed one.
 async function setFullscreen(on) {
-  const d = document.documentElement;
+  const page = document.documentElement;
   if (!on) return document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.();
-  if (d.requestFullscreen) {
+  if (page.requestFullscreen) {
     try {
-      return await d.requestFullscreen({ navigationUI: 'hide' });
+      return await page.requestFullscreen({ navigationUI: 'hide' });
     } catch (error) {
       try {
-        return await d.requestFullscreen();
+        return await page.requestFullscreen();
       } catch {
         throw error;
       }
     }
   }
-  return d.webkitRequestFullscreen?.();
+  return page.webkitRequestFullscreen?.();
 }
 // Inline SVG of the full screen toggle in Settings (fill-less outline, takes the text colour).
 const FULLSCREEN =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 // Where a shop tooltip goes (box-relative px), always fully inside the game's box. Landscape: left of the row (right of it
 // if there is no room); portrait: above the row (below if there is no room), centred.
-export function tipPlacement(row, box, w, h, portrait) {
+export function tipPlacement(row, box, width, height, portrait) {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
-  const rl = row.left - box.left,
-    rt = row.top - box.top,
-    rr = row.right - box.left,
-    rb = row.bottom - box.top;
+  const rowLeft = row.left - box.left,
+    rowTop = row.top - box.top,
+    rowRight = row.right - box.left,
+    rowBottom = row.bottom - box.top;
   if (portrait) {
-    let top = rt - h - 6;
-    if (top < 8) top = rb + 6;
+    let top = rowTop - height - 6;
+    if (top < 8) top = rowBottom + 6;
     return {
-      left: Math.round(clamp((box.width - w) / 2, 8, box.width - w - 8)),
-      top: Math.round(clamp(top, 8, box.height - h - 8))
+      left: Math.round(clamp((box.width - width) / 2, 8, box.width - width - 8)),
+      top: Math.round(clamp(top, 8, box.height - height - 8))
     };
   }
-  let left = rl - w - 8;
-  if (left < 8) left = rr + 8;
-  return { left: Math.round(clamp(left, 8, box.width - w - 8)), top: Math.round(clamp(rt, 8, box.height - h - 8)) };
+  let left = rowLeft - width - 8;
+  if (left < 8) left = rowRight + 8;
+  return {
+    left: Math.round(clamp(left, 8, box.width - width - 8)),
+    top: Math.round(clamp(rowTop, 8, box.height - height - 8))
+  };
 }
 // Inline SVG of the update notes bell in the top bar (see paintBell).
 const BELL =
@@ -119,6 +122,12 @@ const AUTO_START = 10000,
   BET_WINDOW = 1500,
   FINAL_HOLD = 6000,
   RESULT_HOLD = 1800;
+// How often (ms) unsaved changes are written to this device's save.
+const SAVE_EVERY = 5000;
+// The FPS Cap setting's range and step (FPS_MAX is also "uncapped", stored as no value).
+const FPS_MIN = 30,
+  FPS_MAX = 120,
+  FPS_STEP = 10;
 // Destiny Duel button and the upgrades button (user, 2026-11-30): a capital D next to the Time Wizard, and a money icon at the
 // bottom right that opens and closes the upgrades. Whether the upgrades are open is this device's choice (SHOP_OPEN_KEY).
 // The upgrades button and its tutorial row use the main game's coin icon (user, 2026-11-30).
@@ -127,8 +136,8 @@ const SHOP_OPEN_KEY = 'sb-shop-open';
 // Whether the upgrades list is open: the saved choice (localStorage SHOP_OPEN_KEY), else open except on an upright phone.
 export function shopOpenPref() {
   try {
-    const v = localStorage.getItem(SHOP_OPEN_KEY);
-    if (v === '1' || v === '0') return v === '1';
+    const saved = localStorage.getItem(SHOP_OPEN_KEY);
+    if (saved === '1' || saved === '0') return saved === '1';
   } catch {}
   return !globalThis.matchMedia?.('(orientation:portrait) and (max-width:700px)')?.matches;
 }
@@ -139,10 +148,10 @@ let cssLoaded = false;
 function loadCSS() {
   if (cssLoaded) return;
   cssLoaded = true;
-  const l = document.createElement('link');
-  l.rel = 'stylesheet';
-  l.href = 'idle-bets.css';
-  document.head.append(l);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'idle-bets.css';
+  document.head.append(link);
 }
 
 // The Shadow Betting screen: owns the saved state, the one timer that drives every board and bracket, the shop and all windows.
@@ -204,21 +213,21 @@ export class DuelBets {
     this.pool = [];
     this.deckList = {};
     for (const [id, records] of Object.entries(decks))
-      records.forEach((r, t) => {
-        if (!r?.main?.length || !this.chars[id]) return;
-        const key = id + ':' + t;
-        this.pool.push({ id: Number(id), tier: t, label: r.label || 'Tier ' + (t + 1), key });
-        this.deckList[key] = { main: r.main, extra: r.extra || [] };
+      records.forEach((record, tier) => {
+        if (!record?.main?.length || !this.chars[id]) return;
+        const key = id + ':' + tier;
+        this.pool.push({ id: Number(id), tier: tier, label: record.label || 'Tier ' + (tier + 1), key });
+        this.deckList[key] = { main: record.main, extra: record.extra || [] };
       });
     this.cards = new Map();
-    for (const c of [...(content.cards || []), ...(content.tokenCards || [])]) this.cards.set(c.id, c);
+    for (const card of [...(content.cards || []), ...(content.tokenCards || [])]) this.cards.set(card.id, card);
     {
       const best = new Map();
-      for (const d of this.pool) best.set(d.id, Math.max(best.get(d.id) ?? 0, M.tierRank(d.label)));
+      for (const deck of this.pool) best.set(deck.id, Math.max(best.get(deck.id) ?? 0, M.tierRank(deck.label)));
       const labels = new Map();
-      for (const d of this.pool) {
-        if (!labels.has(d.id)) labels.set(d.id, []);
-        labels.get(d.id).push(d.label);
+      for (const deck of this.pool) {
+        if (!labels.has(deck.id)) labels.set(deck.id, []);
+        labels.get(deck.id).push(deck.label);
       }
       M.registerCharacters(
         [...best]
@@ -237,9 +246,9 @@ export class DuelBets {
     // become any UC character … there are too many right now"). Pick grids and the roster show one Ultimate Collector (ucId: the
     // smallest UC id, the one charIdOf already uses); their decks together come up as often as one character's, and each duel
     // it becomes a random one of them. Upgrades and payout were already shared (char_uc, s.chars.uc).
-    this.ucIds = new Set(this.pool.filter(d => this.chars[d.id]?.ultimate_collector).map(d => d.id));
+    this.ucIds = new Set(this.pool.filter(deck => this.chars[deck.id]?.ultimate_collector).map(deck => deck.id));
     this.ucId = this.ucIds.size ? Math.min(...this.ucIds) : null;
-    this.ucDecks = this.pool.filter(d => this.ucIds.has(d.id)).length || 1;
+    this.ucDecks = this.pool.filter(deck => this.ucIds.has(deck.id)).length || 1;
     {
       const saved = this.load();
       this.freshPlayer = !saved;
@@ -262,31 +271,32 @@ export class DuelBets {
           this.state,
           M.upgradeIds(
             this.state,
-            seats.map(x => {
-              const d = this.pool.find(p => p.id === x.id && p.tier === x.tier);
-              return d && M.upgraded(this.state, d.id, d.label) ? d.id : null;
+            seats.map(seat => {
+              const deck = this.pool.find(entry => entry.id === seat.id && entry.tier === seat.tier);
+              return deck && M.upgraded(this.state, deck.id, deck.label) ? deck.id : null;
             }),
             ctx || {}
           )
         ),
-      weight: d => (M.upgraded(this.state, d.id, d.label) ? M.charWeight(this.state, d.id) : 1) * this.share(d),
+      weight: deck =>
+        (M.upgraded(this.state, deck.id, deck.label) ? M.charWeight(this.state, deck.id) : 1) * this.share(deck),
       featured: () =>
-        M.ROSTER_TIERS.flatMap(t => M.rosterOf(this.state, t).map(id => this.deckFor(id, t))).filter(Boolean)
+        M.ROSTER_TIERS.flatMap(tier => M.rosterOf(this.state, tier).map(id => this.deckFor(id, tier))).filter(Boolean)
     });
     // Each character's signature card, relics and curses (tools/build_shadow_betting_mods.py).
     fetch('idle-bets-mods.json')
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
-        if (!d) return;
-        M.registerMods(d);
+      .then(response => (response.ok ? response.json() : null))
+      .then(mods => {
+        if (!mods) return;
+        M.registerMods(mods);
         if (this.el && this.shopTab === 'Characters') this.renderShop();
       })
       .catch(() => {});
     this.onClick = e => {
-      const b = e.target.closest('[data-db]');
-      if (!b || !this.root.contains(b)) return;
+      const button = e.target.closest('[data-db]');
+      if (!button || !this.root.contains(button)) return;
       e.preventDefault();
-      this.action(b.dataset.db, b);
+      this.action(button.dataset.db, button);
     };
     // Card thumbnails are missing for some icons: fall back to the full card art (no inline handlers under the CSP).
     this.onError = e => {
@@ -306,8 +316,8 @@ export class DuelBets {
     document.addEventListener('visibilitychange', this.onVisible);
     // Reloading or closing the app mid-duel refunds the stakes still in play, like Save & Exit.
     this.onHide = () => {
-      for (const b of this.boards) b.refund();
-      for (const b of this.brackets) b.refund();
+      for (const board of this.boards) board.refund();
+      for (const bracket of this.brackets) bracket.refund();
       this.save();
     };
     addEventListener('pagehide', this.onHide);
@@ -339,7 +349,7 @@ export class DuelBets {
     }
     this.saveTimer = setInterval(() => {
       if (this.dirty) this.save();
-    }, 5000);
+    }, SAVE_EVERY);
   }
   // ---- saving ----
   load() {
@@ -360,10 +370,10 @@ export class DuelBets {
   }
   // Tells the host (onLifetime) the lifetime money once; lifetimeSent / lifetimeRetry stop it being sent twice (see lifetimeDue).
   reportLifetime() {
-    const v = M.sleeveLifetime(this.state);
+    const lifetime = M.sleeveLifetime(this.state);
     this.lifetimeSent = true;
     Promise.resolve()
-      .then(() => this.onLifetime(v))
+      .then(() => this.onLifetime(lifetime))
       .catch(() => {
         this.lifetimeSent = false;
         this.lifetimeRetry = true;
@@ -373,9 +383,9 @@ export class DuelBets {
   save() {
     if (this.noSave) return; // a cloud save is being restored: this device's old state must not be written back
     this.dirty = false;
-    this.state.brackets_saved = this.brackets.map(b => b.saved());
-    M.earnSleeves(this.state);
-    /* Solid Gold, once lifetime reaches 100T */ try {
+    this.state.brackets_saved = this.brackets.map(bracket => bracket.saved());
+    M.earnSleeves(this.state); // Solid Gold, once lifetime reaches 100T
+    try {
       localStorage.setItem(M.SAVE_KEY, JSON.stringify(this.state));
     } catch {}
   }
@@ -398,15 +408,15 @@ export class DuelBets {
   // (state.settings.fps, none = 120). While the screen is open it replaces the game's cap; destroy() puts the game's back
   // (gameCap, read when the screen opened). A Destiny Duel keeps this cap (mobile.js syncDestinyPerf).
   fps() {
-    const f = Number(this.state?.settings?.fps);
-    return f >= 30 && f <= 120 ? Math.round(f / 10) * 10 : 120;
+    const cap = Number(this.state?.settings?.fps);
+    return cap >= FPS_MIN && cap <= FPS_MAX ? Math.round(cap / FPS_STEP) * FPS_STEP : FPS_MAX;
   }
   // Applies the Shadow Betting FPS cap to the game's frame clock, remembering the game's own cap the first time.
   applyFps() {
-    const fc = globalThis.frameCap;
-    if (!fc?.set) return;
-    this.gameCap ??= fc.state?.cap ?? 120;
-    fc.set(this.fps());
+    const frameCap = globalThis.frameCap;
+    if (!frameCap?.set) return;
+    this.gameCap ??= frameCap.state?.cap ?? FPS_MAX;
+    frameCap.set(this.fps());
   }
   // Puts the game's own FPS cap back when the screen closes.
   restoreFps() {
@@ -415,40 +425,40 @@ export class DuelBets {
   }
   // ---- lookups ----
   deck(key) {
-    return this.pool.find(d => d.key === key);
+    return this.pool.find(deck => deck.key === key);
   }
   // Turns a {id, tier} seat into the full deck record plus its character's name and sprite (a placeholder if the deck left the pool).
   seatOf(seat) {
-    const d = this.pool.find(x => x.id === seat.id && x.tier === seat.tier) || {
+    const deck = this.pool.find(entry => entry.id === seat.id && entry.tier === seat.tier) || {
       id: seat.id,
       tier: seat.tier,
       label: 'Tier ' + (seat.tier + 1),
       key: seat.id + ':' + seat.tier
     };
-    const ch = this.chars[d.id] || {};
-    return { ...d, name: ch.name || 'CPU', sprite: ch.sprite || '' };
+    const character = this.chars[deck.id] || {};
+    return { ...deck, name: character.name || 'CPU', sprite: character.sprite || '' };
   }
   // ---- card sleeves (2026-12-01): every main-game sleeve on sale (unranked ones left out), cheapest first ----
   sleeveList() {
     if (this.sleeveCache) return this.sleeveCache;
-    const c = this.content || {},
-      keys = [...(c.playable || []).map(String), ...(c.cardSleeves || []).map(s => s.id)];
+    const content = this.content || {},
+      keys = [...(content.playable || []).map(String), ...(content.cardSleeves || []).map(sleeve => sleeve.id)];
     return (this.sleeveCache = keys
       .map((key, i) => ({ key, i, tier: M.sleeveTier(key) }))
-      .filter(x => x.tier != null)
+      .filter(entry => entry.tier != null)
       .sort((a, b) => a.tier - b.tier || a.i - b.i)
       .map(({ key, tier }) => ({
         key,
         tier,
         price: M.sleevePrice(key),
-        name: sleeveName(c, key),
-        src: assetURL(sleeveImage(c, key))
+        name: sleeveName(content, key),
+        src: assetURL(sleeveImage(content, key))
       })));
   }
   // The back a seat's cards show: its character's sleeve, else the normal back. An absolute URL, so it also works in a CSS variable.
   seatBack(seat) {
     const key = seat?.id != null ? M.charSleeve(this.state, seat.id) : null,
-      abs = src => {
+      absolute = src => {
         try {
           return new URL(src, document.baseURI).href;
         } catch {
@@ -456,7 +466,10 @@ export class DuelBets {
         }
       };
     if (!this.sleeveAbs)
-      this.sleeveAbs = new Map([['', abs(assetURL(CARD_BACK))], ...this.sleeveList().map(x => [x.key, abs(x.src)])]);
+      this.sleeveAbs = new Map([
+        ['', absolute(assetURL(CARD_BACK))],
+        ...this.sleeveList().map(sleeve => [sleeve.key, absolute(sleeve.src)])
+      ]);
     return this.sleeveAbs.get(key || '') || this.sleeveAbs.get('');
   }
   // A card's name for notes and messages; 'a card' when the id is unknown.
@@ -465,9 +478,9 @@ export class DuelBets {
   }
   // HTML of a small deck tier badge (T1, T2, Opening ...) with the tier explanation as its tooltip.
   tierChip(label) {
-    const t = M.tierKey(label),
+    const tier = M.tierKey(label),
       short = { 'Opening Duel': 'Opening', 'World Championship': 'WC' }[label] || label.replace('Tier ', 'T');
-    return `<i class="db-tier ${t || 'other'}" title="${esc(label)}: ${esc(TIER_TIP)}">${esc(short)}</i>`;
+    return `<i class="db-tier ${tier || 'other'}" title="${esc(label)}: ${esc(TIER_TIP)}">${esc(short)}</i>`;
   }
   // ---- screen ----
   render() {
@@ -493,13 +506,13 @@ export class DuelBets {
       this.portrait = matchMedia('(orientation:portrait)');
       this.placeMoney = () => {
         if (!this.el) return;
-        const m = this.root.querySelector('.db-money'),
+        const money = this.root.querySelector('.db-money'),
           top = this.root.querySelector('.db-top'),
           shop = this.root.querySelector('.db-shop');
-        if (!m || !top || !shop) return;
+        if (!money || !top || !shop) return;
         if (this.portrait.matches || this.shopClosed) {
-          if (m.parentNode !== top) top.insertBefore(m, top.querySelector('.db-top-buttons'));
-        } else if (m.parentNode !== shop) shop.prepend(m);
+          if (money.parentNode !== top) top.insertBefore(money, top.querySelector('.db-top-buttons'));
+        } else if (money.parentNode !== shop) shop.prepend(money);
       };
       this.portrait.addEventListener('change', this.placeMoney);
     }
@@ -560,8 +573,8 @@ export class DuelBets {
   // Fills and shows the shop tooltip for an upgrade row (name, description, Now / Next level stats) and positions it inside the box.
   showTip(row) {
     const id = row?.dataset?.item,
-      it = M.ITEM[id];
-    if (!it || !this.el) return;
+      item = M.ITEM[id];
+    if (!item || !this.el) return;
     let tip = this.el.tip;
     if (!tip?.isConnected) {
       tip = this.el.tip = document.createElement('div');
@@ -576,33 +589,33 @@ export class DuelBets {
       lines = M.tooltip(this.state, id) || [];
     } catch {}
     const stat = /^(Now|Next level): (.*)$/,
-      stats = lines.filter(t => stat.test(t)),
-      text = lines.filter(t => !stat.test(t));
-    tip.innerHTML = `<b>${esc(it.name)}</b><p>${esc(text[0] || '')}</p>${
+      stats = lines.filter(line => stat.test(line)),
+      text = lines.filter(line => !stat.test(line));
+    tip.innerHTML = `<b>${esc(item.name)}</b><p>${esc(text[0] || '')}</p>${
       stats.length
         ? `<dl class="db-tip-stats">${stats
-            .map(t => {
-              const [, k, v] = t.match(stat);
-              return `<dt>${k}</dt><dd>${esc(v)}</dd>`;
+            .map(line => {
+              const [, label, value] = line.match(stat);
+              return `<dt>${label}</dt><dd>${esc(value)}</dd>`;
             })
             .join('')}</dl>`
         : ''
     }${text
       .slice(1)
-      .map(t => `<p class="note">${esc(t)}</p>`)
+      .map(line => `<p class="note">${esc(line)}</p>`)
       .join('')}`;
     tip.style.right = '';
     tip.style.bottom = '';
     tip.classList.add('on');
-    const at = tipPlacement(
+    const placement = tipPlacement(
       row.getBoundingClientRect(),
       this.root.querySelector('.duel-bets').getBoundingClientRect(),
       tip.offsetWidth,
       tip.offsetHeight,
       matchMedia('(orientation:portrait)').matches
     );
-    tip.style.left = at.left + 'px';
-    tip.style.top = at.top + 'px';
+    tip.style.left = placement.left + 'px';
+    tip.style.top = placement.top + 'px';
   }
   // True while the shop tooltip is connected and visible.
   tipShown() {
@@ -640,41 +653,41 @@ export class DuelBets {
       this.guideEl.innerHTML = `<div class="db-guide-hand">${GUIDE_HAND}</div><div class="db-guide-bubble"><p></p><button data-db="guide-skip">Skip tips</button></div>`;
       root.append(this.guideEl);
     }
-    const g = this.guideEl;
+    const guideEl = this.guideEl;
     if (step >= M.GUIDE_DONE || !target) {
-      g.hidden = true;
+      guideEl.hidden = true;
       if (step >= M.GUIDE_DONE) {
-        g.remove();
+        guideEl.remove();
         this.guideEl = null;
       }
       return;
     }
-    g.hidden = false;
-    g.querySelector('p').textContent = text;
+    guideEl.hidden = false;
+    guideEl.querySelector('p').textContent = text;
     // The fingertip (19,4 in the 48×56 hand) touches the target: a big one (a duelist's half) in its middle, a button
     // at its bottom edge. The bubble goes under the hand, or above it when there is no room below.
     const box = root.getBoundingClientRect(),
-      r = target.getBoundingClientRect(),
-      hand = g.firstChild,
-      bubble = g.lastChild,
-      big = r.height > 120;
-    const tx = r.left - box.left + r.width / 2,
-      ty = big ? r.top - box.top + r.height * 0.55 : r.bottom - box.top - 6;
-    const hx = Math.min(box.width - 52, Math.max(4, tx - 19)),
-      hy = Math.min(box.height - 60, Math.max(4, ty - 4));
-    hand.style.left = hx + 'px';
-    hand.style.top = hy + 'px';
-    const bw = bubble.offsetWidth || 280,
-      bh = bubble.offsetHeight || 70,
-      below = hy + 62 + bh < box.height - 4;
-    bubble.style.left = Math.min(box.width - bw - 8, Math.max(8, hx + 24 - bw / 2)) + 'px';
-    bubble.style.top = (below ? hy + 62 : Math.max(8, hy - bh - 6)) + 'px';
+      targetBox = target.getBoundingClientRect(),
+      hand = guideEl.firstChild,
+      bubble = guideEl.lastChild,
+      big = targetBox.height > 120;
+    const pointX = targetBox.left - box.left + targetBox.width / 2,
+      pointY = big ? targetBox.top - box.top + targetBox.height * 0.55 : targetBox.bottom - box.top - 6;
+    const handX = Math.min(box.width - 52, Math.max(4, pointX - 19)),
+      handY = Math.min(box.height - 60, Math.max(4, pointY - 4));
+    hand.style.left = handX + 'px';
+    hand.style.top = handY + 'px';
+    const bubbleWidth = bubble.offsetWidth || 280,
+      bubbleHeight = bubble.offsetHeight || 70,
+      below = handY + 62 + bubbleHeight < box.height - 4;
+    bubble.style.left = Math.min(box.width - bubbleWidth - 8, Math.max(8, handX + 24 - bubbleWidth / 2)) + 'px';
+    bubble.style.top = (below ? handY + 62 : Math.max(8, handY - bubbleHeight - 6)) + 'px';
   }
   // Boards before brackets; the bracket grid after; one bracket's boards when one is opened.
   layout() {
-    for (const b of this.boards) b.detach();
+    for (const board of this.boards) board.detach();
     if (this.state.brackets) {
-      for (const b of this.boards) b.destroy();
+      for (const board of this.boards) board.destroy();
       this.boards = [];
       while (this.brackets.length < this.state.brackets)
         this.brackets.push(
@@ -687,7 +700,7 @@ export class DuelBets {
       while (this.boards.length < this.state.boards) this.boards.push(new Board(this, this.boards.length + 1));
       this.el.stage.innerHTML = `<div class="db-grid n${this.boards.length}"></div>`;
       const grid = this.el.stage.firstChild;
-      for (const b of this.boards) b.attach(grid);
+      for (const board of this.boards) board.attach(grid);
     }
     this.updateSub();
     this.supply.setTarget(this.visibleDemand());
@@ -698,25 +711,25 @@ export class DuelBets {
   }
   // Draws the grid of bracket tiles (one button per bracket) and gives each bracket its tile element.
   renderBrackets() {
-    this.el.stage.innerHTML = `<div class="db-brackets n${this.brackets.length}">${this.brackets.map(b => `<button class="db-bracket" data-db="open-bracket" data-b="${b.index}"></button>`).join('')}</div>`;
-    for (const b of this.brackets) {
-      b.tile = this.el.stage.querySelector(`.db-bracket[data-b="${b.index}"]`);
-      b.buildTile();
+    this.el.stage.innerHTML = `<div class="db-brackets n${this.brackets.length}">${this.brackets.map(bracket => `<button class="db-bracket" data-db="open-bracket" data-b="${bracket.index}"></button>`).join('')}</div>`;
+    for (const bracket of this.brackets) {
+      bracket.tile = this.el.stage.querySelector(`.db-bracket[data-b="${bracket.index}"]`);
+      bracket.buildTile();
     }
   }
   // The status line no longer counts boards (user, 2026-11-30).
   updateSub() {
-    const s = this.state;
-    this.el.sub.textContent = `${M.speedOf(s)}× speed${M.multiplier(s) > 1 ? ' · ×' + M.multiplier(s) + ' payouts' : ''}${s.brackets ? ` · ${s.brackets} bracket${s.brackets > 1 ? 's' : ''}` : ''}`;
+    const state = this.state;
+    this.el.sub.textContent = `${M.speedOf(state)}× speed${M.multiplier(state) > 1 ? ' · ×' + M.multiplier(state) + ' payouts' : ''}${state.brackets ? ` · ${state.brackets} bracket${state.brackets > 1 ? 's' : ''}` : ''}`;
   }
   // ---- the upgrades button (user, 2026-11-30: "make the upgrade menu collapsible with a money icon in the bottom right") ----
   paintShopToggle() {
     const root = this.root?.querySelector?.('.duel-bets'),
-      b = this.root?.querySelector?.('.db-shop-toggle');
+      button = this.root?.querySelector?.('.db-shop-toggle');
     root?.classList.toggle('shop-closed', !!this.shopClosed);
-    if (b) {
-      b.setAttribute('aria-expanded', String(!this.shopClosed));
-      b.classList.toggle('on', !this.shopClosed);
+    if (button) {
+      button.setAttribute('aria-expanded', String(!this.shopClosed));
+      button.classList.toggle('on', !this.shopClosed);
     }
   }
   // Opens or closes the upgrades list and keeps the choice in localStorage.
@@ -735,19 +748,19 @@ export class DuelBets {
   // button asks again. The bar's buttons take taps only after 1.1 s, so mashing the cheer bar never answers it. With Destiny
   // Duels off in Settings the button is hidden and nothing asks; one already waiting is kept for when they are turned back on.
   destinyWaiting() {
-    const s = this.state;
-    return !this.destiny && M.destinyOn(s) && !s.settings.infinite && (s.destinyWait || 0) > 0;
+    const state = this.state;
+    return !this.destiny && M.destinyOn(state) && !state.settings.infinite && (state.destinyWait || 0) > 0;
   }
   // Shows or hides the D button and its dot to match whether a Destiny Duel is waiting.
   paintDestiny() {
-    const b = this.root?.querySelector?.('.db-dd-btn');
-    if (!b) return;
-    const s = this.state,
+    const button = this.root?.querySelector?.('.db-dd-btn');
+    if (!button) return;
+    const state = this.state,
       wait = this.destinyWaiting();
-    b.hidden = !M.destinyOn(s);
-    b.classList.toggle('off', !wait);
-    b.setAttribute('aria-disabled', String(!wait));
-    const dot = b.querySelector('.db-dot');
+    button.hidden = !M.destinyOn(state);
+    button.classList.toggle('off', !wait);
+    button.setAttribute('aria-disabled', String(!wait));
+    const dot = button.querySelector('.db-dot');
     if (dot) dot.hidden = !wait;
     if (!wait) this.root.querySelector('.db-ready')?.remove();
   }
@@ -764,10 +777,10 @@ export class DuelBets {
       '<div class="db-ready-in"><b class="db-ready-q">Ready for a Destiny Duel?</b><div class="db-ready-btns"><button type="button" class="yes" data-ready="yes">Yes</button><button type="button" class="no" data-ready="no">No</button></div></div>';
     setTimeout(() => bar.classList.remove('wait'), READY_DELAY);
     bar.onclick = e => {
-      const b = e.target.closest('[data-ready]');
-      if (!b || performance.now() < at) return;
+      const button = e.target.closest('[data-ready]');
+      if (!button || performance.now() < at) return;
       bar.remove();
-      if (b.dataset.ready === 'yes') this.startDestiny();
+      if (button.dataset.ready === 'yes') this.startDestiny();
       else this.paintDestiny();
     };
     host.append(bar);
@@ -776,37 +789,38 @@ export class DuelBets {
   }
   // Starts the waiting Destiny Duel (the Yes answer): clears the wait and pauses everything else behind the DestinyDuel screen.
   startDestiny() {
-    const s = this.state,
-      k = s.destinyWait;
-    if (!k || this.destiny || !this.destinyWaiting()) return false;
+    const state = this.state,
+      milestone = state.destinyWait;
+    if (!milestone || this.destiny || !this.destinyWaiting()) return false;
     this.root.querySelector('.db-ready')?.remove();
-    s.destinyWait = 0;
-    this.destiny = new DestinyDuel(this, k);
+    state.destinyWait = 0;
+    this.destiny = new DestinyDuel(this, milestone);
     this.paintDestiny();
     return true;
   }
   // ---- prestige: the star button, Regress and the skill tree (M.TREE) ----
   // Updates the star button: the star count, and "ready" once this run has earned enough to regress.
   paintStar() {
-    const b = this.root.querySelector('.db-star');
-    if (!b) return;
-    const s = this.state; // always shown: before the first regress it says how to unlock the tree
-    b.querySelector('b').textContent = s.stars ? String(s.stars) : '';
-    b.classList.toggle('ready', M.runEarned(s) >= M.REGRESS_MIN);
+    const button = this.root.querySelector('.db-star');
+    if (!button) return;
+    const state = this.state; // always shown: before the first regress it says how to unlock the tree
+    button.querySelector('b').textContent = state.stars ? String(state.stars) : '';
+    button.classList.toggle('ready', M.runEarned(state) >= M.REGRESS_MIN);
   }
   // Opens the Regress window (stars, the skill tree and the Regress button, which needs a second tap to confirm).
   prestige() {
-    const d = this.modal('Regress', this.prestigeHTML(), (e, dlg) => {
+    const dialog = this.modal('Regress', this.prestigeHTML(), (e, dlg) => {
       if (this.skMoved) return;
-      const z = e.target.closest('[data-skz]');
-      if (z) {
-        this.skZoom(dlg, z.dataset.skz);
+      const zoomButton = e.target.closest('[data-skz]');
+      if (zoomButton) {
+        this.skZoom(dlg, zoomButton.dataset.skz);
         return;
       }
-      const sk = e.target.closest('[data-sk]');
-      if (sk) {
-        this.treeSel = sk.dataset.sk;
-        for (const b of dlg.querySelectorAll('.db-sk')) b.classList.toggle('sel', b === sk);
+      const skillNode = e.target.closest('[data-sk]');
+      if (skillNode) {
+        this.treeSel = skillNode.dataset.sk;
+        for (const nodeButton of dlg.querySelectorAll('.db-sk'))
+          nodeButton.classList.toggle('sel', nodeButton === skillNode);
         dlg.querySelector('.db-sk-info').innerHTML = this.treeInfo(this.treeSel);
         return;
       }
@@ -826,166 +840,177 @@ export class DuelBets {
         dlg.close();
         return;
       }
-      const go = e.target.closest('[data-regress]');
-      if (go) {
-        if (!go.dataset.armed) {
-          go.dataset.armed = '1';
-          go.textContent = 'Tap again: start over for ' + M.starsFor(this.state) + ' ★';
+      const regressButton = e.target.closest('[data-regress]');
+      if (regressButton) {
+        if (!regressButton.dataset.armed) {
+          regressButton.dataset.armed = '1';
+          regressButton.textContent = 'Tap again: start over for ' + M.starsFor(this.state) + ' ★';
           return;
         }
         dlg.close();
         this.regressNow();
       }
     });
-    d.classList.add('db-prestige-modal');
-    this.skApply(d);
-    this.skPanZoom(d);
-    d.addEventListener('close', () => this.finishRegress());
+    dialog.classList.add('db-prestige-modal');
+    this.skApply(dialog);
+    this.skPanZoom(dialog);
+    dialog.addEventListener('close', () => this.finishRegress());
     // Hover shows a node without picking it; leaving the tree shows the picked one again.
-    d.addEventListener('pointerover', e => {
+    dialog.addEventListener('pointerover', e => {
       if (e.pointerType !== 'mouse') return;
-      const sk = e.target.closest('[data-sk]'),
-        info = d.querySelector('.db-sk-info');
-      if (sk && info) info.innerHTML = this.treeInfo(sk.dataset.sk);
+      const skillButton = e.target.closest('[data-sk]'),
+        info = dialog.querySelector('.db-sk-info');
+      if (skillButton && info) info.innerHTML = this.treeInfo(skillButton.dataset.sk);
     });
-    d.addEventListener('pointerout', e => {
+    dialog.addEventListener('pointerout', e => {
       if (e.pointerType !== 'mouse') return;
       const sk = e.target.closest('[data-sk]');
       if (sk && !sk.contains(e.relatedTarget)) {
-        const info = d.querySelector('.db-sk-info');
+        const info = dialog.querySelector('.db-sk-info');
         if (info) info.innerHTML = this.treeInfo(this.treeSel);
       }
     });
   }
   // HTML of the Regress window: star count, regress text and the skill tree (an SVG of lines under one button per node).
   prestigeHTML() {
-    const s = this.state,
-      gain = s.pendingRun ? 0 : M.starsFor(s);
-    const head = s.pendingRun
-      ? `<div class="db-stars"><b>★ ${s.stars}</b><span>stars</span></div><div class="db-regress"><p>Spend your stars now: what you buy applies to the new run, which starts when you close this window.</p><button class="db-reset db-newrun" data-newrun>Start the new run</button></div>`
-      : `<div class="db-stars"><b>★ ${s.stars}</b><span>stars</span></div><div class="db-regress">${gain ? `<p>${esc(`Start over and turn the ${M.fmt(M.runEarned(s))} coins you earned this run into ${gain} ★.`)}</p><p>${esc('You keep your stars, the skill tree and your records.')}</p><button class="db-reset" data-regress>Regress for ${gain} ★</button><small class="db-next-star">Next ★ at ${M.fmt(M.nextStarAt(s))} coins earned.</small>` : ''}</div>`;
+    const state = this.state,
+      gain = state.pendingRun ? 0 : M.starsFor(state);
+    const head = state.pendingRun
+      ? `<div class="db-stars"><b>★ ${state.stars}</b><span>stars</span></div><div class="db-regress"><p>Spend your stars now: what you buy applies to the new run, which starts when you close this window.</p><button class="db-reset db-newrun" data-newrun>Start the new run</button></div>`
+      : `<div class="db-stars"><b>★ ${state.stars}</b><span>stars</span></div><div class="db-regress">${gain ? `<p>${esc(`Start over and turn the ${M.fmt(M.runEarned(state))} coins you earned this run into ${gain} ★.`)}</p><p>${esc('You keep your stars, the skill tree and your records.')}</p><button class="db-reset" data-regress>Regress for ${gain} ★</button><small class="db-next-star">Next ★ at ${M.fmt(M.nextStarAt(state))} coins earned.</small>` : ''}</div>`;
     // The tree grows up from the root; each node is an icon, tap or hover one to read it below; drag and zoom to move
     // around (user, 2026-11-26). Hidden until the first regress.
-    if (!M.treeUnlocked(s))
+    if (!M.treeUnlocked(state))
       return (
         head +
-        `<div class="db-skill db-skill-locked"><img alt="" src="${esc(assetURL('assets/ui/time-wizard-320.png'))}"><p>${M.runEarned(s) >= M.REGRESS_MIN ? 'Regress to unlock the skill tree' : `Reach ${M.fmt(M.REGRESS_MIN)} coins to unlock`}</p></div>`
+        `<div class="db-skill db-skill-locked"><img alt="" src="${esc(assetURL('assets/ui/time-wizard-320.png'))}"><p>${M.runEarned(state) >= M.REGRESS_MIN ? 'Regress to unlock the skill tree' : `Reach ${M.fmt(M.REGRESS_MIN)} coins to unlock`}</p></div>`
       );
-    const U = M.SK_UNIT,
-      { w, h } = this.skSize(),
-      X = n => (n.at[0] + 0.5) * U,
-      Y = n => h - (n.at[1] + 0.8) * U;
-    const lines = M.TREE.filter(n => n.req)
-      .map(n => {
-        const p = M.TREE_BY[n.req[0]];
-        return `<line class="${M.treeLevel(s, n.id) ? 'own' : M.nodeOpen(s, n) ? 'open' : ''}" x1="${X(p)}" y1="${Y(p)}" x2="${X(n)}" y2="${Y(n)}"/>`;
+    const unit = M.SK_UNIT,
+      { w: width, h: height } = this.skSize(),
+      nodeX = node => (node.at[0] + 0.5) * unit,
+      nodeY = node => height - (node.at[1] + 0.8) * unit;
+    const lines = M.TREE.filter(node => node.req)
+      .map(node => {
+        const parent = M.TREE_BY[node.req[0]];
+        return `<line class="${M.treeLevel(state, node.id) ? 'own' : M.nodeOpen(state, node) ? 'open' : ''}" x1="${nodeX(parent)}" y1="${nodeY(parent)}" x2="${nodeX(node)}" y2="${nodeY(node)}"/>`;
       })
       .join('');
-    const nodes = M.TREE.map(n => {
-      const l = M.treeLevel(s, n.id),
-        maxed = l >= n.max,
-        open = M.nodeOpen(s, n),
-        ready = open && !maxed && s.stars >= n.cost(l);
-      return `<button class="db-sk ${maxed ? 'max' : l ? 'own' : ''} ${open ? '' : 'locked'} ${ready ? 'ready' : ''} ${this.treeSel === n.id ? 'sel' : ''}" data-sk="${n.id}" style="left:${X(n)}px;top:${Y(n)}px" aria-label="${esc(n.name)}"><img alt="" draggable="false" src="${esc(assetURL('assets/relics/' + n.art + '.png'))}"><small>${l}/${n.max}</small></button>`;
+    const nodes = M.TREE.map(node => {
+      const level = M.treeLevel(state, node.id),
+        maxed = level >= node.max,
+        open = M.nodeOpen(state, node),
+        ready = open && !maxed && state.stars >= node.cost(level);
+      return `<button class="db-sk ${maxed ? 'max' : level ? 'own' : ''} ${open ? '' : 'locked'} ${ready ? 'ready' : ''} ${this.treeSel === node.id ? 'sel' : ''}" data-sk="${node.id}" style="left:${nodeX(node)}px;top:${nodeY(node)}px" aria-label="${esc(node.name)}"><img alt="" draggable="false" src="${esc(assetURL('assets/relics/' + node.art + '.png'))}"><small>${level}/${node.max}</small></button>`;
     }).join('');
-    const labels = M.BRANCHES.map(br => {
-      const b = M.TREE.filter(n => n.branch === br),
-        top = b.reduce((a, n) => (n.at[1] > a.at[1] ? n : a));
-      return `<span class="db-sk-branch" style="left:${b.reduce((t, n) => t + X(n), 0) / b.length}px;top:${Y(top) - U * 0.95}px">${br}</span>`;
+    const labels = M.BRANCHES.map(branch => {
+      const members = M.TREE.filter(node => node.branch === branch),
+        top = members.reduce((highest, node) => (node.at[1] > highest.at[1] ? node : highest));
+      return `<span class="db-sk-branch" style="left:${members.reduce((sum, node) => sum + nodeX(node), 0) / members.length}px;top:${nodeY(top) - unit * 0.95}px">${branch}</span>`;
     }).join('');
     return (
       head +
-      `<div class="db-skill"><div class="db-skill-world" style="width:${w}px;height:${h}px;--u:${U}px"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${lines}</svg>${labels}${nodes}</div><div class="db-skill-zoom"><button data-skz="in" aria-label="Zoom in">+</button><button data-skz="out" aria-label="Zoom out">−</button><button data-skz="fit" aria-label="Show the whole tree">⤢</button></div></div><div class="db-sk-info">${this.treeInfo(this.treeSel)}</div>`
+      `<div class="db-skill"><div class="db-skill-world" style="width:${width}px;height:${height}px;--u:${unit}px"><svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">${lines}</svg>${labels}${nodes}</div><div class="db-skill-zoom"><button data-skz="in" aria-label="Zoom in">+</button><button data-skz="out" aria-label="Zoom out">−</button><button data-skz="fit" aria-label="Show the whole tree">⤢</button></div></div><div class="db-sk-info">${this.treeInfo(this.treeSel)}</div>`
     );
   }
   // Size in px of the whole skill tree at zoom 1, from the furthest node positions.
   skSize() {
-    const U = M.SK_UNIT;
-    return { w: (Math.max(...M.TREE.map(n => n.at[0])) + 1) * U, h: (Math.max(...M.TREE.map(n => n.at[1])) + 2.2) * U };
+    const unit = M.SK_UNIT;
+    return {
+      w: (Math.max(...M.TREE.map(node => node.at[0])) + 1) * unit,
+      h: (Math.max(...M.TREE.map(node => node.at[1])) + 2.2) * unit
+    };
   }
   // ---- skill tree view: drag to pan, pinch / wheel / buttons to zoom; the view is kept while the window is open ----
   // The pan and zoom that fits the whole tree in its box (centred when it fits, bottom-anchored when taller).
   skFit(box) {
-    const { w, h } = this.skSize(),
-      cw = box.clientWidth,
-      ch = box.clientHeight,
-      z = Math.max(Math.min(cw / w, ch / h), 30 / M.SK_UNIT);
-    const root = M.TREE[0],
-      rx = (root.at[0] + 0.5) * M.SK_UNIT;
-    return { z, x: w * z <= cw ? (cw - w * z) / 2 : cw / 2 - rx * z, y: h * z <= ch ? (ch - h * z) / 2 : ch - h * z };
+    const { w: width, h: height } = this.skSize(),
+      boxWidth = box.clientWidth,
+      boxHeight = box.clientHeight,
+      zoom = Math.max(Math.min(boxWidth / width, boxHeight / height), 30 / M.SK_UNIT);
+    const rootNode = M.TREE[0],
+      rootX = (rootNode.at[0] + 0.5) * M.SK_UNIT;
+    return {
+      z: zoom,
+      x: width * zoom <= boxWidth ? (boxWidth - width * zoom) / 2 : boxWidth / 2 - rootX * zoom,
+      y: height * zoom <= boxHeight ? (boxHeight - height * zoom) / 2 : boxHeight - height * zoom
+    };
   }
   // Applies the saved pan and zoom (this.skView) to the tree, keeping part of it inside the box.
-  skApply(d) {
-    const box = d.querySelector('.db-skill:not(.db-skill-locked)'),
+  skApply(dialog) {
+    const box = dialog.querySelector('.db-skill:not(.db-skill-locked)'),
       world = box?.querySelector('.db-skill-world');
     if (!world) return;
     if (!this.skView) this.skView = this.skFit(box);
-    const { w, h } = this.skSize(),
-      v = this.skView,
-      cw = box.clientWidth,
-      ch = box.clientHeight;
-    v.x = Math.min(cw * 0.6, Math.max(cw * 0.4 - w * v.z, v.x));
-    v.y = Math.min(ch * 0.6, Math.max(ch * 0.4 - h * v.z, v.y)); // keep part of the tree in view
-    world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.z})`;
+    const { w: width, h: height } = this.skSize(),
+      view = this.skView,
+      boxWidth = box.clientWidth,
+      boxHeight = box.clientHeight;
+    view.x = Math.min(boxWidth * 0.6, Math.max(boxWidth * 0.4 - width * view.z, view.x));
+    view.y = Math.min(boxHeight * 0.6, Math.max(boxHeight * 0.4 - height * view.z, view.y)); // keep part of the tree in view
+    world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
   }
-  // Zooms by factor f around a point of the box (px, py), between a fit-to-box minimum and 2.5.
-  skZoomAt(d, px, py, f) {
-    const box = d.querySelector('.db-skill');
+  // Zooms by `factor` around a point of the box (px, py), between a fit-to-box minimum and 2.5.
+  skZoomAt(dialog, px, py, factor) {
+    const box = dialog.querySelector('.db-skill');
     if (!box || !this.skView) return;
-    const v = this.skView,
+    const view = this.skView,
       fit = this.skFit(box),
-      z = Math.min(2.5, Math.max(Math.min(fit.z, 0.45), v.z * f));
-    v.x = px - ((px - v.x) * z) / v.z;
-    v.y = py - ((py - v.y) * z) / v.z;
-    v.z = z;
-    this.skApply(d);
+      zoom = Math.min(2.5, Math.max(Math.min(fit.z, 0.45), view.z * factor));
+    view.x = px - ((px - view.x) * zoom) / view.z;
+    view.y = py - ((py - view.y) * zoom) / view.z;
+    view.z = zoom;
+    this.skApply(dialog);
   }
   // Zoom buttons: 'fit' resets the view, 'in' and 'out' step by 1.3 around the centre.
-  skZoom(d, how) {
-    const box = d.querySelector('.db-skill');
+  skZoom(dialog, how) {
+    const box = dialog.querySelector('.db-skill');
     if (!box) return;
     if (how === 'fit') {
       this.skView = this.skFit(box);
-      this.skApply(d);
+      this.skApply(dialog);
       return;
     }
-    this.skZoomAt(d, box.clientWidth / 2, box.clientHeight / 2, how === 'in' ? 1.3 : 1 / 1.3);
+    this.skZoomAt(dialog, box.clientWidth / 2, box.clientHeight / 2, how === 'in' ? 1.3 : 1 / 1.3);
   }
   // Drag to pan, two fingers to pinch and the mouse wheel to zoom; a drag longer than 6 px sets skMoved so its click does not buy a node.
-  skPanZoom(d) {
-    const pts = new Map();
+  skPanZoom(dialog) {
+    const pointers = new Map();
     let moved = 0,
       last = null;
     // The pointers' midpoint, and the distance between two fingers (0 with one pointer).
     const mid = () => {
-      const p = [...pts.values()];
-      return p.length > 1
-        ? { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, dist: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }
-        : { ...p[0], dist: 0 };
+      const points = [...pointers.values()];
+      return points.length > 1
+        ? {
+            x: (points[0].x + points[1].x) / 2,
+            y: (points[0].y + points[1].y) / 2,
+            dist: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+          }
+        : { ...points[0], dist: 0 };
     };
     // Pans by the midpoint's movement; with two fingers it also zooms by the change in their distance.
     const move = e => {
-      if (!pts.has(e.pointerId)) return;
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const m = mid(),
-        box = d.querySelector('.db-skill');
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const center = mid(),
+        box = dialog.querySelector('.db-skill');
       if (!box || !last || !this.skView) return;
-      const dx = m.x - last.x,
-        dy = m.y - last.y;
+      const dx = center.x - last.x,
+        dy = center.y - last.y;
       moved += Math.abs(dx) + Math.abs(dy);
       this.skView.x += dx;
       this.skView.y += dy;
-      if (pts.size > 1 && last.dist) {
-        const r = box.getBoundingClientRect();
-        this.skZoomAt(d, m.x - r.left, m.y - r.top, m.dist / last.dist);
-      } else this.skApply(d);
-      last = m;
+      if (pointers.size > 1 && last.dist) {
+        const rect = box.getBoundingClientRect();
+        this.skZoomAt(dialog, center.x - rect.left, center.y - rect.top, center.dist / last.dist);
+      } else this.skApply(dialog);
+      last = center;
     };
     // Last pointer up: stop listening; a drag over 6 px sets skMoved for one tick so its click buys nothing.
     const up = e => {
-      pts.delete(e.pointerId);
-      last = pts.size ? mid() : null;
-      if (!pts.size) {
+      pointers.delete(e.pointerId);
+      last = pointers.size ? mid() : null;
+      if (!pointers.size) {
         removeEventListener('pointermove', move);
         removeEventListener('pointerup', up);
         removeEventListener('pointercancel', up);
@@ -995,76 +1020,75 @@ export class DuelBets {
             this.skMoved = false;
           });
         }
-        d.querySelector('.db-skill')?.classList.remove('dragging');
+        dialog.querySelector('.db-skill')?.classList.remove('dragging');
       }
     };
-    d.addEventListener('pointerdown', e => {
+    dialog.addEventListener('pointerdown', e => {
       const box = e.target.closest('.db-skill');
       if (!box || box.classList.contains('db-skill-locked') || e.target.closest('.db-skill-zoom') || e.button > 0)
         return;
-      if (!pts.size) {
+      if (!pointers.size) {
         moved = 0;
         addEventListener('pointermove', move);
         addEventListener('pointerup', up);
         addEventListener('pointercancel', up);
       }
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       last = mid();
       box.classList.add('dragging');
     });
-    d.addEventListener(
+    dialog.addEventListener(
       'wheel',
       e => {
         const box = e.target.closest('.db-skill');
         if (!box || box.classList.contains('db-skill-locked')) return;
         e.preventDefault();
-        const r = box.getBoundingClientRect();
-        this.skZoomAt(d, e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
+        const rect = box.getBoundingClientRect();
+        this.skZoomAt(dialog, e.clientX - rect.left, e.clientY - rect.top, Math.exp(-e.deltaY * 0.0015));
       },
       { passive: false }
     );
-    d.addEventListener('close', () => {
+    dialog.addEventListener('close', () => {
       this.skView = null;
     });
   }
   // HTML of the info panel under the tree for one node: picture, name, level, now / next text and the buy button or what it needs.
   treeInfo(id) {
-    const n = M.TREE_BY[id];
-    if (!n) return '<p class="db-sk-hint">Tap a node to see what it does.</p>';
-    const s = this.state,
-      l = M.treeLevel(s, n.id),
-      maxed = l >= n.max,
-      open = M.nodeOpen(s, n),
-      cost = maxed ? 0 : n.cost(l),
-      req = n.req && M.TREE_BY[n.req[0]];
-    const now = l ? `<p><span>Now</span>${esc(n.text(l))}</p>` : '',
-      next = maxed ? '' : `<p><span>${l ? 'Next' : 'Buy'}</span>${esc(n.text(l + 1))}</p>`;
-    const act = maxed
+    const node = M.TREE_BY[id];
+    if (!node) return '<p class="db-sk-hint">Tap a node to see what it does.</p>';
+    const state = this.state,
+      level = M.treeLevel(state, node.id),
+      maxed = level >= node.max,
+      open = M.nodeOpen(state, node),
+      cost = maxed ? 0 : node.cost(level),
+      req = node.req && M.TREE_BY[node.req[0]];
+    const now = level ? `<p><span>Now</span>${esc(node.text(level))}</p>` : '',
+      next = maxed ? '' : `<p><span>${level ? 'Next' : 'Buy'}</span>${esc(node.text(level + 1))}</p>`;
+    const action = maxed
       ? '<span class="db-node-max">MAX</span>'
       : open
-        ? `<button class="db-buy ${s.stars < cost ? 'poor' : ''}" data-node="${n.id}" ${s.stars < cost ? 'disabled' : ''}>★ ${cost}</button>`
-        : `<span class="db-node-req">Needs ${esc(req.name)} ${req.max > 1 ? 'level ' + n.req[1] : ''}</span>`;
-    return `<img alt="" src="${esc(assetURL('assets/relics/' + n.art + '.png'))}"><div><b>${esc(n.name)} <small>${n.branch} · ${l}/${n.max}</small></b>${now}${next}</div>${act}`;
+        ? `<button class="db-buy ${state.stars < cost ? 'poor' : ''}" data-node="${node.id}" ${state.stars < cost ? 'disabled' : ''}>★ ${cost}</button>`
+        : `<span class="db-node-req">Needs ${esc(req.name)} ${req.max > 1 ? 'level ' + node.req[1] : ''}</span>`;
+    return `<img alt="" src="${esc(assetURL('assets/relics/' + node.art + '.png'))}"><div><b>${esc(node.name)} <small>${node.branch} · ${level}/${node.max}</small></b>${now}${next}</div>${action}`;
   }
-  // Regress: stars first, then the tree (everything paused); the new run starts when the tree window closes.
   // Regress button: awards the stars, plays the rewind, then opens the tree to spend them (finishRegress starts the new run).
   regressNow() {
-    const g = M.regressBegin(this.state);
-    if (!g) return;
+    const gained = M.regressBegin(this.state);
+    if (!gained) return;
     this.save();
-    this.rewindFX(g).then(() => this.prestige());
+    this.rewindFX(gained).then(() => this.prestige());
   }
   // Called when the tree window closes: wipes the boards and starts the new run, keeping the Infinite money debug switch.
   finishRegress() {
     if (!this.state.pendingRun) return;
-    for (const b of this.boards) b.destroy();
-    for (const b of this.brackets) b.destroy();
+    for (const board of this.boards) board.destroy();
+    for (const bracket of this.brackets) bracket.destroy();
     this.boards = [];
     this.brackets = [];
     this.openBracket = null;
-    const inf = this.state.settings.infinite;
+    const infinite = this.state.settings.infinite;
     this.state = M.finishRun(this.state);
-    this.state.settings.infinite = inf;
+    this.state.settings.infinite = infinite;
     this.save();
     this.paintTotal(true);
     this.renderShop();
@@ -1091,7 +1115,6 @@ export class DuelBets {
     );
   }
   // ---- characters: a roster of portraits; each opens its own page of upgrades ----
-  // Older saves: the characters they had upgraded join the roster in their highest tier, as bought slots.
   // One Ultimate Collector (see the constructor): who() gives the duelist a deck belongs to, share() its weight among their decks,
   // deckFor() a deck for a roster or pick id (a random Ultimate Collector each time), charView() the name and portrait shown.
   // Maps any Ultimate Collector id to the one stand-in id (ucId); other ids pass through.
@@ -1100,26 +1123,26 @@ export class DuelBets {
     return this.ucIds?.has(id) ? this.ucId : id;
   }
   // A deck's weight when one is picked: Ultimate Collector decks share one character's weight.
-  share(d) {
-    return this.ucIds?.has(d.id) ? 1 / (this.ucDecks || 1) : 1;
+  share(deck) {
+    return this.ucIds?.has(deck.id) ? 1 / (this.ucDecks || 1) : 1;
   }
   // A random deck of a character (an Ultimate Collector's: any UC deck) in the given tier label, else any of theirs.
   deckFor(id, label) {
     id = Number(id);
-    const uc = this.ucIds?.has(id),
-      all = this.pool.filter(d => (uc ? this.ucIds?.has(d.id) : d.id === id)),
-      same = all.filter(d => d.label === label),
+    const isCollector = this.ucIds?.has(id),
+      all = this.pool.filter(deck => (isCollector ? this.ucIds?.has(deck.id) : deck.id === id)),
+      same = all.filter(deck => deck.label === label),
       from = same.length ? same : all;
     return from.length ? from[Math.floor(Math.random() * from.length)] : null;
   }
   // Weighted random pick from a list of decks, using share().
   pickFrom(list) {
     let total = 0;
-    for (const d of list) total += this.share(d);
-    let r = Math.random() * total;
-    for (const d of list) {
-      r -= this.share(d);
-      if (r <= 0) return d;
+    for (const deck of list) total += this.share(deck);
+    let remaining = Math.random() * total;
+    for (const deck of list) {
+      remaining -= this.share(deck);
+      if (remaining <= 0) return deck;
     }
     return list[list.length - 1];
   }
@@ -1131,97 +1154,98 @@ export class DuelBets {
     return { name: this.chars[id]?.name || 'CPU', sprite: this.chars[id]?.sprite || '' };
   }
   // Saves from before: several Ultimate Collectors in a tier become the one; the slots they used stay bought (open again).
-  // Old saves only: several Ultimate Collectors in a tier roster become the single one.
   collapseUC() {
     if (this.ucId == null) return;
-    const r = this.state.roster || {};
-    for (const t of Object.keys(r)) {
-      if (!Array.isArray(r[t])) continue;
-      const ids = [...new Set(r[t].map(id => this.who(id)))];
-      if (ids.length !== r[t].length || ids.some((x, i) => x !== r[t][i])) {
-        r[t] = ids;
+    const roster = this.state.roster || {};
+    for (const tier of Object.keys(roster)) {
+      if (!Array.isArray(roster[tier])) continue;
+      const ids = [...new Set(roster[tier].map(id => this.who(id)))];
+      if (ids.length !== roster[tier].length || ids.some((memberId, i) => memberId !== roster[tier][i])) {
+        roster[tier] = ids;
         this.dirty = true;
       }
     }
   }
   // Old saves only: characters upgraded before the roster existed join it, in their highest tier, as bought slots (runs once, rosterInit).
   migrateRoster() {
-    const s = this.state;
-    if (s.rosterInit) return;
-    s.rosterInit = true;
-    for (const [k, u] of Object.entries(M.ITEM).filter(([k]) => /^char_\d+$/.test(k))) {
-      const id = Number(k.slice(5)),
-        ups = M.charUps(s, id);
-      if (!(M.itemLevel(s, k) > 0 || Object.keys(ups).length)) continue;
-      const tiers = this.pool.filter(p => p.id === id && M.ROSTER_TIERS.includes(p.label)).map(p => p.label);
-      const t = tiers.sort((a, b) => M.ROSTER_TIERS.indexOf(b) - M.ROSTER_TIERS.indexOf(a))[0] || 'Tier 1';
-      s.slots[t] = (s.slots[t] || 0) + 1;
-      (s.roster[t] ??= []).push(id);
+    const state = this.state;
+    if (state.rosterInit) return;
+    state.rosterInit = true;
+    for (const [itemId, item] of Object.entries(M.ITEM).filter(([itemId]) => /^char_\d+$/.test(itemId))) {
+      const id = Number(itemId.slice(5)),
+        ups = M.charUps(state, id);
+      if (!(M.itemLevel(state, itemId) > 0 || Object.keys(ups).length)) continue;
+      const tiers = this.pool
+        .filter(deck => deck.id === id && M.ROSTER_TIERS.includes(deck.label))
+        .map(deck => deck.label);
+      const tier = tiers.sort((a, b) => M.ROSTER_TIERS.indexOf(b) - M.ROSTER_TIERS.indexOf(a))[0] || 'Tier 1';
+      state.slots[tier] = (state.slots[tier] || 0) + 1;
+      (state.roster[tier] ??= []).push(id);
     }
     this.dirty = true;
   }
-  // Tab body for Characters: tier buttons, the roster's portraits, empty slots to fill and the buy-a-slot button or why there are none.
-  // Characters tab: the roster by tier (user, 2026-11-27).
+  // Tab body for Characters, the roster by tier (user, 2026-11-27): tier buttons, the roster's portraits, empty slots to fill
+  // and the buy-a-slot button or why there are none.
   rosterTab() {
-    const s = this.state,
-      t = M.ROSTER_TIERS.includes(this.rosterTier) ? this.rosterTier : M.ROSTER_TIERS[0],
-      short = M.ROSTER_SHORT[t];
-    const tabs = `<div class="db-roster-tiers">${M.ROSTER_TIERS.map(x => `<button data-db="roster-tier" data-tier="${x}" class="${x === t ? 'on' : ''}">${M.ROSTER_SHORT[x]} <small>${M.rosterOf(s, x).length}</small></button>`).join('')}</div>`;
+    const state = this.state,
+      tier = M.ROSTER_TIERS.includes(this.rosterTier) ? this.rosterTier : M.ROSTER_TIERS[0],
+      short = M.ROSTER_SHORT[tier];
+    const tabs = `<div class="db-roster-tiers">${M.ROSTER_TIERS.map(tierName => `<button data-db="roster-tier" data-tier="${tierName}" class="${tierName === tier ? 'on' : ''}">${M.ROSTER_SHORT[tierName]} <small>${M.rosterOf(state, tierName).length}</small></button>`).join('')}</div>`;
     // A roster portrait with the character's total number of upgrade levels.
     const face = id => {
-      const it = M.ITEM[M.CHAR_ITEM[id] || 'char_' + id],
-        u = M.charUps(s, id),
-        n =
-          (it ? M.itemLevel(s, it.id) : 0) +
-          (u.spot || 0) +
-          (u.card || 0) +
-          (u.lp || 0) +
-          (u.foe || 0) +
-          (u.relics || []).length +
-          (u.curses || []).length,
-        ch = this.charView(id);
-      return `<button class="db-char" data-db="char" data-char="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + (ch.sprite || '')))}"><span>${esc(ch.name || 'CPU')}</span>${n ? `<i>${n}</i>` : ''}</button>`;
+      const item = M.ITEM[M.CHAR_ITEM[id] || 'char_' + id],
+        ups = M.charUps(state, id),
+        levels =
+          (item ? M.itemLevel(state, item.id) : 0) +
+          (ups.spot || 0) +
+          (ups.card || 0) +
+          (ups.lp || 0) +
+          (ups.foe || 0) +
+          (ups.relics || []).length +
+          (ups.curses || []).length,
+        character = this.charView(id);
+      return `<button class="db-char" data-db="char" data-char="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + (character.sprite || '')))}"><span>${esc(character.name || 'CPU')}</span>${levels ? `<i>${levels}</i>` : ''}</button>`;
     };
     const empty = Array.from(
-      { length: M.openSlots(s, t) },
+      { length: M.openSlots(state, tier) },
       () =>
-        `<button class="db-char db-slot" data-db="slot-pick" data-tier="${t}"><b>+</b><span>Choose a duelist</span></button>`
+        `<button class="db-char db-slot" data-db="slot-pick" data-tier="${tier}"><b>+</b><span>Choose a duelist</span></button>`
     ).join('');
-    const members = M.rosterOf(s, t).map(face).join('');
-    const pick = M.rosterPickTier(s),
+    const members = M.rosterOf(state, tier).map(face).join('');
+    const pick = M.rosterPickTier(state),
       note =
         members || empty
           ? ''
-          : pick === t && !M.destinyOn(s)
+          : pick === tier && !M.destinyOn(state)
             ? `Destiny Duels are off. Turn them on in Settings to choose your ${short} duelist.`
-            : pick === t
+            : pick === tier
               ? `Your next Destiny Duel lets you choose your ${short} duelist. Win it and they join this tab.`
               : `Your ${short} duelist comes from a later Destiny Duel.`;
-    const slot = M.slotsUnlocked(s)
-      ? `<button class="db-buy db-slot-buy ${M.canAfford(s, M.slotCost(s, t)) ? '' : 'poor'}" data-db="buy-slot" data-tier="${t}">New ${short} slot · ${M.fmt(M.slotCost(s, t))}</button>`
-      : s.rosterPicks
-        ? `<p class="db-empty">More slots after ${M.SLOTS_AFTER} Destiny Duels (${s.destinyPlayed || 0}/${M.SLOTS_AFTER}).</p>`
+    const slot = M.slotsUnlocked(state)
+      ? `<button class="db-buy db-slot-buy ${M.canAfford(state, M.slotCost(state, tier)) ? '' : 'poor'}" data-db="buy-slot" data-tier="${tier}">New ${short} slot · ${M.fmt(M.slotCost(state, tier))}</button>`
+      : state.rosterPicks
+        ? `<p class="db-empty">More slots after ${M.SLOTS_AFTER} Destiny Duels (${state.destinyPlayed || 0}/${M.SLOTS_AFTER}).</p>`
         : '';
     return `${tabs}<div class="db-roster-grid">${members}${empty}</div>${note ? `<p class="db-empty">${note}</p>` : ''}${slot}`;
   }
-  // Window to choose a duelist for an open roster slot in tier t (those not already on the roster).
-  slotPicker(t) {
-    const s = this.state,
-      ids = [...new Set(this.pool.filter(p => p.label === t).map(p => this.who(p.id)))]
-        .filter(id => !M.rosterOf(s, t).includes(id))
+  // Window to choose a duelist for an open roster slot in a tier (those not already on the roster).
+  slotPicker(tier) {
+    const state = this.state,
+      ids = [...new Set(this.pool.filter(deck => deck.label === tier).map(deck => this.who(deck.id)))]
+        .filter(id => !M.rosterOf(state, tier).includes(id))
         .sort((a, b) => this.charView(a).name.localeCompare(this.charView(b).name));
-    const d = this.modal(
-      `Choose a ${M.ROSTER_SHORT[t]} duelist`,
+    const dialog = this.modal(
+      `Choose a ${M.ROSTER_SHORT[tier]} duelist`,
       `<div class="db-roster-grid">${ids
         .map(id => {
-          const v = this.charView(id);
-          return `<button class="db-char" data-pickid="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + v.sprite))}"><span>${esc(v.name)}</span></button>`;
+          const character = this.charView(id);
+          return `<button class="db-char" data-pickid="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + character.sprite))}"><span>${esc(character.name)}</span></button>`;
         })
         .join('')}</div>`,
       (e, dlg) => {
-        const b = e.target.closest('[data-pickid]');
-        if (!b) return;
-        if (M.rosterAdd(this.state, t, b.dataset.pickid)) {
+        const button = e.target.closest('[data-pickid]');
+        if (!button) return;
+        if (M.rosterAdd(this.state, tier, button.dataset.pickid)) {
           this.dirty = true;
           this.boardSound('assets/sfx/purchase-coins.wav', 0.7);
           dlg.close();
@@ -1229,53 +1253,54 @@ export class DuelBets {
         }
       }
     );
-    d.classList.add('db-char-modal');
+    dialog.classList.add('db-char-modal');
   }
   // HTML grid of portrait buttons for the given character shop items, each showing how many upgrades it has.
   roster(items) {
-    const s = this.state;
+    const state = this.state;
     return `<div class="db-roster-grid">${items
-      .map(it => {
-        const cid = this.charIdOf(it),
-          u = M.charUps(s, cid),
-          n =
-            M.itemLevel(s, it.id) +
-            (u.spot || 0) +
-            (u.card || 0) +
-            (u.lp || 0) +
-            (u.foe || 0) +
-            (u.relics || []).length +
-            (u.curses || []).length;
-        return `<button class="db-char" data-db="char" data-char="${esc(String(cid))}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + it.portrait))}"><span>${esc(it.charName || it.name)}</span>${n ? `<i>${n}</i>` : ''}</button>`;
+      .map(item => {
+        const cid = this.charIdOf(item),
+          ups = M.charUps(state, cid),
+          levels =
+            M.itemLevel(state, item.id) +
+            (ups.spot || 0) +
+            (ups.card || 0) +
+            (ups.lp || 0) +
+            (ups.foe || 0) +
+            (ups.relics || []).length +
+            (ups.curses || []).length;
+        return `<button class="db-char" data-db="char" data-char="${esc(String(cid))}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + item.portrait))}"><span>${esc(item.charName || item.name)}</span>${levels ? `<i>${levels}</i>` : ''}</button>`;
       })
       .join('')}</div>`;
   }
   // Character id of a character shop item (the Ultimate Collector item maps to its stand-in id).
-  charIdOf(it) {
-    return it.id === 'char_uc'
-      ? Number(Object.keys(M.CHAR_ITEM).find(k => M.CHAR_ITEM[k] === 'char_uc'))
-      : Number(it.id.slice(5));
+  charIdOf(item) {
+    return item.id === 'char_uc'
+      ? Number(Object.keys(M.CHAR_ITEM).find(charId => M.CHAR_ITEM[charId] === 'char_uc'))
+      : Number(item.id.slice(5));
   }
   // A character's page (modal): payout, spotlight, favourite, signature start, LP, relics, curses, sleeve. Buttons carry data-up=<kind>; a failed buy shakes the button.
   charSheet(cid) {
     cid = Number(cid);
     const itemId = M.CHAR_ITEM[cid] || 'char_' + cid,
-      it = M.ITEM[itemId];
-    if (!it) return;
+      item = M.ITEM[itemId];
+    if (!item) return;
     const tier = M.rosterTierOf(this.state, cid),
       title =
-        (it.id === 'char_uc' ? 'Ultimate Collectors' : it.charName) + (tier ? ` · ${M.ROSTER_SHORT[tier]} deck` : ''); // upgrades touch this deck only
-    const d = this.modal(title, this.charSheetHTML(cid), (e, dlg) => {
-      const amt = e.target.closest('[data-amt]');
-      if (amt) {
-        this.buyN = amt.dataset.amt === 'max' ? 'max' : Number(amt.dataset.amt);
+        (item.id === 'char_uc' ? 'Ultimate Collectors' : item.charName) +
+        (tier ? ` · ${M.ROSTER_SHORT[tier]} deck` : ''); // upgrades touch this deck only
+    const dialog = this.modal(title, this.charSheetHTML(cid), (e, dlg) => {
+      const amountButton = e.target.closest('[data-amt]');
+      if (amountButton) {
+        this.buyN = amountButton.dataset.amt === 'max' ? 'max' : Number(amountButton.dataset.amt);
         dlg.querySelector('.db-modal-body').innerHTML = this.charSheetHTML(cid);
         this.renderShop();
         return;
       }
-      const b = e.target.closest('[data-up]');
-      if (!b || b.disabled) return;
-      const kind = b.dataset.up,
+      const button = e.target.closest('[data-up]');
+      if (!button || button.disabled) return;
+      const kind = button.dataset.up,
         info = this.charBuyInfo(cid, kind);
       let ok = false;
       if (kind === 'sleeve') {
@@ -1286,16 +1311,19 @@ export class DuelBets {
       else if (info) {
         if (M.canAfford(this.state, info.cost))
           for (let i = 0; i < info.count; i++) {
-            const x = kind === 'payout' ? !!M.buy(this.state, itemId) : M.buyCharUp(this.state, cid, kind);
-            if (!x) break;
+            const bought = kind === 'payout' ? !!M.buy(this.state, itemId) : M.buyCharUp(this.state, cid, kind);
+            if (!bought) break;
             ok = true;
           }
-      } else ok = M.buyCharUp(this.state, cid, kind, b.dataset.which || null);
+      } else ok = M.buyCharUp(this.state, cid, kind, button.dataset.which || null);
       if (!ok) {
         if (!this.perf())
-          b.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], {
-            duration: 220
-          });
+          button.animate(
+            [{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }],
+            {
+              duration: 220
+            }
+          );
         return;
       }
       this.dirty = true;
@@ -1305,54 +1333,57 @@ export class DuelBets {
       this.refreshShop();
       this.paintStakes();
     });
-    d.classList.add('db-char-modal');
-    this.charSheetOpen = { d, cid };
-    this.upTips(d);
+    dialog.classList.add('db-char-modal');
+    this.charSheetOpen = { d: dialog, cid };
+    this.upTips(dialog);
   }
   // A roster character's card sleeve (user, 2026-12-01): owned sleeves first, then the rest from the cheapest. Tapping a
   // locked one buys it with coins and puts it on; tapping an owned one puts it on. Shadow Betting's save only (M.setCharSleeve).
   sleevePicker(cid, sheet) {
-    const it = M.ITEM[M.CHAR_ITEM[cid] || 'char_' + cid],
-      who = it?.id === 'char_uc' ? 'Ultimate Collectors' : it?.charName || 'CPU';
+    const item = M.ITEM[M.CHAR_ITEM[cid] || 'char_' + cid],
+      who = item?.id === 'char_uc' ? 'Ultimate Collectors' : item?.charName || 'CPU';
     // The picker's markup: owned sleeves first, then the ones for sale.
     const body = () => {
-      const s = this.state,
-        cur = M.charSleeve(s, cid) || '',
+      const state = this.state,
+        current = M.charSleeve(state, cid) || '',
         list = this.sleeveList();
       // One sleeve tile; x null is the normal card back.
-      const tile = x => {
-        const key = x ? x.key : '',
-          owned = !x || M.sleeveOwned(s, key),
-          on = key === cur,
-          name = x ? x.name : 'Normal card back';
-        return `<button class="db-sl${on ? ' on' : ''}${owned ? '' : ' locked'}" data-sleeve="${esc(key)}" title="${esc(name)}"><img loading="lazy" decoding="async" alt="" src="${esc(x ? x.src : assetURL(CARD_BACK))}"><span class="db-sl-name">${esc(name)}</span>${on ? '<small class="db-sl-tag">In use</small>' : owned ? '' : x.price == null ? `<small class="db-sl-cond">${esc(x.key === 'solid-gold' ? 'Earn 100T in Shadow Betting.' : '')}</small>` : `<small class="db-sl-price ${M.canAfford(s, x.price) ? '' : 'poor'}">${M.fmt(x.price)}</small>`}</button>`;
+      const tile = sleeve => {
+        const key = sleeve ? sleeve.key : '',
+          owned = !sleeve || M.sleeveOwned(state, key),
+          on = key === current,
+          name = sleeve ? sleeve.name : 'Normal card back';
+        return `<button class="db-sl${on ? ' on' : ''}${owned ? '' : ' locked'}" data-sleeve="${esc(key)}" title="${esc(name)}"><img loading="lazy" decoding="async" alt="" src="${esc(sleeve ? sleeve.src : assetURL(CARD_BACK))}"><span class="db-sl-name">${esc(name)}</span>${on ? '<small class="db-sl-tag">In use</small>' : owned ? '' : sleeve.price == null ? `<small class="db-sl-cond">${esc(sleeve.key === 'solid-gold' ? 'Earn 100T in Shadow Betting.' : '')}</small>` : `<small class="db-sl-price ${M.canAfford(state, sleeve.price) ? '' : 'poor'}">${M.fmt(sleeve.price)}</small>`}</button>`;
       };
       return `<p class="db-sl-note"><span>${esc(`Choose the card sleeve for ${who}.`)}</span> <span>${esc('A bought sleeve is yours for good: every roster duelist can use it, even after a Regress.')}</span></p><div class="db-sl-grid">${tile(null)}${list
-        .filter(x => M.sleeveOwned(s, x.key))
+        .filter(sleeve => M.sleeveOwned(state, sleeve.key))
         .map(tile)
         .join('')}${list
-        .filter(x => !M.sleeveOwned(s, x.key))
+        .filter(sleeve => !M.sleeveOwned(state, sleeve.key))
         .map(tile)
         .join('')}</div>`;
     };
-    const d = this.modal('Card sleeves', body(), (e, dlg) => {
-      const b = e.target.closest('[data-sleeve]');
-      if (!b) return;
-      const s = this.state,
-        key = b.dataset.sleeve;
-      if (key === (M.charSleeve(s, cid) || '')) return;
-      if (key && !M.sleeveOwned(s, key)) {
-        if (!M.buySleeve(s, key)) {
+    const dialog = this.modal('Card sleeves', body(), (e, dlg) => {
+      const button = e.target.closest('[data-sleeve]');
+      if (!button) return;
+      const state = this.state,
+        key = button.dataset.sleeve;
+      if (key === (M.charSleeve(state, cid) || '')) return;
+      if (key && !M.sleeveOwned(state, key)) {
+        if (!M.buySleeve(state, key)) {
           if (!this.perf())
-            b.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], {
-              duration: 220
-            });
+            button.animate(
+              [{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }],
+              {
+                duration: 220
+              }
+            );
           return;
         }
         this.boardSound('assets/sfx/purchase-coins.wav', 0.7);
         this.paintTotal();
       } else this.boardSound('assets/sfx/shop-select.wav', 0.6);
-      if (!M.setCharSleeve(s, cid, key)) return;
+      if (!M.setCharSleeve(state, cid, key)) return;
       this.dirty = true;
       this.refreshSleeves();
       const el = dlg.querySelector('.db-modal-body'),
@@ -1362,39 +1393,39 @@ export class DuelBets {
       if (sheet?.open) sheet.querySelector('.db-modal-body').innerHTML = this.charSheetHTML(cid);
       this.refreshShop();
     });
-    d.classList.add('db-sl-modal');
+    dialog.classList.add('db-sl-modal');
   }
   // Boards on screen put a newly chosen sleeve on at once.
   refreshSleeves() {
     for (const el of this.root.querySelectorAll('.db-board'))
-      for (const p of [0, 1]) if (el.boardView?.sides[p].seat) el.boardView.sleeve(p, true);
+      for (const seat of [0, 1]) if (el.boardView?.sides[seat].seat) el.boardView.sleeve(seat, true);
   }
   // The effect tooltip for relic and curse cards on a character page: press (or hover with a mouse) to see it.
-  upTips(d) {
+  upTips(dialog) {
     const tip = document.createElement('div');
     tip.className = 'db-tip db-up-tip';
-    d.append(tip);
+    dialog.append(tip);
     let shown = null;
     // Shows upgrade row el's effect tooltip beside it.
     const show = el => {
       shown = el;
       tip.innerHTML = `<b>${esc(el.dataset.tipName)}</b><p>${esc(el.dataset.tipText)}</p>`;
-      const r = el.getBoundingClientRect(),
-        dr = d.getBoundingClientRect();
+      const rowRect = el.getBoundingClientRect(),
+        dialogRect = dialog.getBoundingClientRect();
       tip.classList.add('on');
-      const w = tip.offsetWidth,
-        h = tip.offsetHeight;
-      let x = r.left - dr.left + r.width / 2 - w / 2,
-        y = r.top - dr.top - h - 6;
-      if (y < 4) y = r.bottom - dr.top + 6;
-      tip.style.left = Math.max(4, Math.min(dr.width - w - 4, x)) + 'px';
-      tip.style.top = y + 'px';
+      const width = tip.offsetWidth,
+        height = tip.offsetHeight;
+      let left = rowRect.left - dialogRect.left + rowRect.width / 2 - width / 2,
+        top = rowRect.top - dialogRect.top - height - 6;
+      if (top < 4) top = rowRect.bottom - dialogRect.top + 6;
+      tip.style.left = Math.max(4, Math.min(dialogRect.width - width - 4, left)) + 'px';
+      tip.style.top = top + 'px';
     };
     const hide = () => {
       shown = null;
       tip.classList.remove('on');
     };
-    d.addEventListener(
+    dialog.addEventListener(
       'click',
       e => {
         const el = e.target.closest('[data-tip-name]');
@@ -1406,70 +1437,70 @@ export class DuelBets {
       },
       true
     );
-    d.addEventListener('pointerover', e => {
+    dialog.addEventListener('pointerover', e => {
       if (e.pointerType !== 'mouse') return;
       const el = e.target.closest('[data-tip-name]');
       if (el && el !== shown) show(el);
     });
-    d.addEventListener('pointerout', e => {
+    dialog.addEventListener('pointerout', e => {
       if (e.pointerType !== 'mouse') return;
       const el = e.target.closest('[data-tip-name]');
       if (el && !el.contains(e.relatedTarget)) hide();
     });
-    d.querySelector('.db-modal-body')?.addEventListener('scroll', hide, { passive: true });
+    dialog.querySelector('.db-modal-body')?.addEventListener('scroll', hide, { passive: true });
   }
   // Levels the character page buys at once with the chosen buy amount (null: a one-time upgrade).
   charBuyInfo(cid, kind) {
-    const s = this.state,
-      n = this.buyN || 1,
+    const state = this.state,
+      howMany = this.buyN || 1,
       itemId = M.CHAR_ITEM[cid] || 'char_' + cid;
     if (kind === 'payout') {
-      const l = M.itemLevel(s, itemId);
-      if (n === 1) return { count: 1, cost: M.price(s, itemId, l) };
-      const b = M.bulk(s, itemId, n);
-      return b.count ? b : { count: 1, cost: M.price(s, itemId, l) };
+      const level = M.itemLevel(state, itemId);
+      if (howMany === 1) return { count: 1, cost: M.price(state, itemId, level) };
+      const bulk = M.bulk(state, itemId, howMany);
+      return bulk.count ? bulk : { count: 1, cost: M.price(state, itemId, level) };
     }
     if (!['spot', 'lp', 'foe'].includes(kind)) return null;
-    const b = M.charBulk(s, cid, kind, n);
-    return b.count ? b : { count: 1, cost: M.charUpCost(s, cid, kind) };
+    const bulk = M.charBulk(state, cid, kind, howMany);
+    return bulk.count ? bulk : { count: 1, cost: M.charUpCost(state, cid, kind) };
   }
   // HTML of a character page; rows are built with row() / tipRow() and bought through charBuyInfo and M.buyCharUp.
   charSheetHTML(cid) {
-    const s = this.state,
+    const state = this.state,
       itemId = M.CHAR_ITEM[cid] || 'char_' + cid,
-      it = M.ITEM[itemId],
+      item = M.ITEM[itemId],
       key = itemId === 'char_uc' ? 'uc' : String(cid),
       data = M.mods().chars[key],
-      u = M.charUps(s, cid),
+      ups = M.charUps(state, cid),
       mods = M.mods();
     // A buy button with its price ('poor' when unaffordable), or OWNED.
     const btn = (kind, cost, owned, which = '') =>
       owned
         ? '<span class="db-owned">OWNED</span>'
-        : `<button class="db-buy ${M.canAfford(s, cost) ? '' : 'poor'}" data-up="${kind}" ${which ? `data-which="${esc(which)}"` : ''}>${M.fmt(cost)}</button>`;
+        : `<button class="db-buy ${M.canAfford(state, cost) ? '' : 'poor'}" data-up="${kind}" ${which ? `data-which="${esc(which)}"` : ''}>${M.fmt(cost)}</button>`;
     // A buy button for the chosen buy amount (this.buyN) of a levelled upgrade.
     const mbtn = kind => {
       const info = this.charBuyInfo(cid, kind),
-        n = this.buyN || 1;
-      return `<button class="db-buy ${M.canAfford(s, info.cost) ? '' : 'poor'}" data-up="${kind}">${n === 1 ? '' : `<small>×${info.count}</small> `}${M.fmt(info.cost)}</button>`;
+        howMany = this.buyN || 1;
+      return `<button class="db-buy ${M.canAfford(state, info.cost) ? '' : 'poor'}" data-up="${kind}">${howMany === 1 ? '' : `<small>×${info.count}</small> `}${M.fmt(info.cost)}</button>`;
     };
-    const amounts = `<div class="db-buy-amt db-sheet-amt" role="group" aria-label="How many to buy">${[1, 5, 10, 50, 'max'].map(n => `<button data-amt="${n}" class="${(this.buyN || 1) === n ? 'on' : ''}">${n === 'max' ? 'MAX' : '×' + n}</button>`).join('')}</div>`;
+    const amounts = `<div class="db-buy-amt db-sheet-amt" role="group" aria-label="How many to buy">${[1, 5, 10, 50, 'max'].map(amount => `<button data-amt="${amount}" class="${(this.buyN || 1) === amount ? 'on' : ''}">${amount === 'max' ? 'MAX' : '×' + amount}</button>`).join('')}</div>`;
     // One upgrade row: icon, title and text, then its button.
     const row = (icon, title, text, control) =>
       `<div class="db-up">${icon || '<span></span>'}<span class="db-up-text"><b>${title}</b><small>${text}</small></span>${control}</div>`;
     // Relics and curses show only their icon and name; press or hover one for its effect, like the shop's items (user, 2026-11-26).
     const tipRow = (icon, title, name, text, control) =>
       `<div class="db-up db-up-short" data-tip-name="${esc(name)}" data-tip-text="${esc(text)}" tabindex="0">${icon || '<span></span>'}<span class="db-up-text"><b>${title}</b></span>${control}</div>`;
-    const lvl = k => u[k] || 0,
-      max = k => M.CHAR_UP[k].max;
-    const pay = M.itemLevel(s, itemId),
-      payMax = pay >= it.max,
-      tip = M.tooltip(s, itemId);
+    const levelOf = kind => ups[kind] || 0,
+      maxOf = kind => M.CHAR_UP[kind].max;
+    const pay = M.itemLevel(state, itemId),
+      payMax = pay >= item.max,
+      tip = M.tooltip(state, itemId);
     // The current bonus is shown, not only the first level's (Nori, Discord 2026-11-26).
-    const who = itemId === 'char_uc' ? 'Ultimate Collector' : it.charName || 'this character',
-      now = M.charWinPay(s, cid, pay),
-      next = M.charWinPay(s, cid, pay + 1),
-      w = l => `${(1 + M.SPOT_STEP * l).toFixed(1).replace(/\.0$/, '')}×`;
+    const who = itemId === 'char_uc' ? 'Ultimate Collector' : item.charName || 'this character',
+      now = M.charWinPay(state, cid, pay),
+      next = M.charWinPay(state, cid, pay + 1),
+      spotOdds = level => `${(1 + M.SPOT_STEP * level).toFixed(1).replace(/\.0$/, '')}×`;
     const rows = [
       row(
         '',
@@ -1481,95 +1512,95 @@ export class DuelBets {
       ),
       row(
         '',
-        `Spotlight <small class="db-count">${lvl('spot')}/${max('spot')}</small>`,
-        `Comes up in duels ${w(lvl('spot'))} as often${lvl('spot') < max('spot') ? ` (next level ${w(lvl('spot') + 1)})` : ''}.`,
-        lvl('spot') >= max('spot') ? '<span class="db-owned">MAX</span>' : mbtn('spot')
+        `Spotlight <small class="db-count">${levelOf('spot')}/${maxOf('spot')}</small>`,
+        `Comes up in duels ${spotOdds(levelOf('spot'))} as often${levelOf('spot') < maxOf('spot') ? ` (next level ${spotOdds(levelOf('spot') + 1)})` : ''}.`,
+        levelOf('spot') >= maxOf('spot') ? '<span class="db-owned">MAX</span>' : mbtn('spot')
       ),
       row(
         '',
         `Auto Bet Favourite`,
         `Auto Bet always backs ${esc(who)} when they duel.`,
-        u.fan
-          ? `<button class="db-buy db-toggle ${u.fanOff ? '' : 'on'}" data-up="fan-toggle">${u.fanOff ? 'OFF' : 'ON'}</button>`
-          : btn('fan', M.charUpCost(s, cid, 'fan'), false)
+        ups.fan
+          ? `<button class="db-buy db-toggle ${ups.fanOff ? '' : 'on'}" data-up="fan-toggle">${ups.fanOff ? 'OFF' : 'ON'}</button>`
+          : btn('fan', M.charUpCost(state, cid, 'fan'), false)
       ),
       data?.card
         ? row(
             '',
             `Signature Start`,
             `Starts every duel with ${esc(data.cardName)} ${data.field ? 'on the field' : 'in hand'} (when it is in the deck).`,
-            btn('card', M.charUpCost(s, cid, 'card'), !!u.card)
+            btn('card', M.charUpCost(state, cid, 'card'), !!ups.card)
           )
         : '',
       row(
         '',
-        `Iron Will <small class="db-count">${lvl('lp')}/${max('lp')}</small>`,
-        `Starts with ${100 * (lvl('lp') + 1)} more LP${lvl('lp') ? ` (now +${100 * lvl('lp')})` : ''}.`,
-        lvl('lp') >= max('lp') ? '<span class="db-owned">MAX</span>' : mbtn('lp')
+        `Iron Will <small class="db-count">${levelOf('lp')}/${maxOf('lp')}</small>`,
+        `Starts with ${100 * (levelOf('lp') + 1)} more LP${levelOf('lp') ? ` (now +${100 * levelOf('lp')})` : ''}.`,
+        levelOf('lp') >= maxOf('lp') ? '<span class="db-owned">MAX</span>' : mbtn('lp')
       ),
       row(
         '',
-        `Intimidation <small class="db-count">${lvl('foe')}/${max('foe')}</small>`,
-        `Opponents start with ${100 * (lvl('foe') + 1)} fewer LP${lvl('foe') ? ` (now −${100 * lvl('foe')})` : ''}.`,
-        lvl('foe') >= max('foe') ? '<span class="db-owned">MAX</span>' : mbtn('foe')
+        `Intimidation <small class="db-count">${levelOf('foe')}/${maxOf('foe')}</small>`,
+        `Opponents start with ${100 * (levelOf('foe') + 1)} fewer LP${levelOf('foe') ? ` (now −${100 * levelOf('foe')})` : ''}.`,
+        levelOf('foe') >= maxOf('foe') ? '<span class="db-owned">MAX</span>' : mbtn('foe')
       )
     ];
     const relics = (data?.relics || [])
-      .map(k => {
-        const r = mods.relics[k];
-        if (!r) return '';
+      .map(key => {
+        const relic = mods.relics[key];
+        if (!relic) return '';
         return tipRow(
-          r.art
-            ? `<img class="db-up-art" loading="lazy" alt="" src="${esc(assetURL('assets/relics/' + r.art))}">`
-            : r.artCard
-              ? `<img class="db-up-art card" loading="lazy" alt="" src="${esc(assetURL('assets/cards-thumb/' + r.artCard + '.jpg'))}" data-full="${esc(assetURL('assets/cards/' + r.artCard + '.jpg'))}">`
+          relic.art
+            ? `<img class="db-up-art" loading="lazy" alt="" src="${esc(assetURL('assets/relics/' + relic.art))}">`
+            : relic.artCard
+              ? `<img class="db-up-art card" loading="lazy" alt="" src="${esc(assetURL('assets/cards-thumb/' + relic.artCard + '.jpg'))}" data-full="${esc(assetURL('assets/cards/' + relic.artCard + '.jpg'))}">`
               : '',
-          esc(r.name) + (r.shadow ? ' <small class="db-shadow-tag">Shadow relic</small>' : ''),
-          r.name,
-          r.text,
-          btn('relic', M.charUpCost(s, cid, 'relic'), M.copies(u.relics, k) >= 1, k)
+          esc(relic.name) + (relic.shadow ? ' <small class="db-shadow-tag">Shadow relic</small>' : ''),
+          relic.name,
+          relic.text,
+          btn('relic', M.charUpCost(state, cid, 'relic'), M.copies(ups.relics, key) >= 1, key)
         );
       })
       .join('');
     // Fused Relic: once all three relics are bought, a super expensive fused relic from the main game's pool that suits this
     // character (picked by simulation; user, 2026-11-27).
-    const fr = data?.fused && mods.relics[data.fused],
+    const fusedRelic = data?.fused && mods.relics[data.fused],
       fused =
-        fr && M.allRelics(s, cid)
+        fusedRelic && M.allRelics(state, cid)
           ? tipRow(
-              fr.art
-                ? `<img class="db-up-art db-fused-glow" loading="lazy" alt="" src="${esc(assetURL('assets/relics/' + fr.art))}">`
-                : fr.artCard
-                  ? `<img class="db-up-art card db-fused-glow" loading="lazy" alt="" src="${esc(assetURL('assets/cards-thumb/' + fr.artCard + '.jpg'))}">`
+              fusedRelic.art
+                ? `<img class="db-up-art db-fused-glow" loading="lazy" alt="" src="${esc(assetURL('assets/relics/' + fusedRelic.art))}">`
+                : fusedRelic.artCard
+                  ? `<img class="db-up-art card db-fused-glow" loading="lazy" alt="" src="${esc(assetURL('assets/cards-thumb/' + fusedRelic.artCard + '.jpg'))}">`
                   : '',
-              esc(fr.name) + ' <small class="db-fused-tag">Fused relic</small>',
-              fr.name,
-              fr.text,
-              btn('fused', M.charUpCost(s, cid, 'fused'), !!u.fused)
+              esc(fusedRelic.name) + ' <small class="db-fused-tag">Fused relic</small>',
+              fusedRelic.name,
+              fusedRelic.text,
+              btn('fused', M.charUpCost(state, cid, 'fused'), !!ups.fused)
             )
           : '';
     const curses = (data?.curses || [])
-      .map(k => {
-        const c = mods.curses[k];
-        if (!c) return '';
+      .map(key => {
+        const curse = mods.curses[key];
+        if (!curse) return '';
         return tipRow(
-          `<span class="db-curse-art"><img alt="" src="${esc(assetURL(c.icon))}"${c.filter ? ` style="filter:${esc(c.filter)}"` : ''}></span>`,
-          esc(c.name) +
-            (M.modLimit('curse', k) > 1
-              ? ` <small class="db-count">${M.copies(u.curses, k)}/${M.modLimit('curse', k)}</small>`
+          `<span class="db-curse-art"><img alt="" src="${esc(assetURL(curse.icon))}"${curse.filter ? ` style="filter:${esc(curse.filter)}"` : ''}></span>`,
+          esc(curse.name) +
+            (M.modLimit('curse', key) > 1
+              ? ` <small class="db-count">${M.copies(ups.curses, key)}/${M.modLimit('curse', key)}</small>`
               : ''),
-          c.name,
-          'On their opponent: ' + c.text,
-          btn('curse', M.charUpCost(s, cid, 'curse'), M.copies(u.curses, k) >= M.modLimit('curse', k), k)
+          curse.name,
+          'On their opponent: ' + curse.text,
+          btn('curse', M.charUpCost(state, cid, 'curse'), M.copies(ups.curses, key) >= M.modLimit('curse', key), key)
         );
       })
       .join('');
-    const sk = M.charSleeve(s, cid),
-      sl = sk && this.sleeveList().find(x => x.key === sk);
-    const sleeve = `<button class="db-sheet-sleeve" data-up="sleeve"><img alt="" src="${esc(sl ? sl.src : assetURL(CARD_BACK))}"><span><b>Sleeve</b><small>${esc(sl ? sl.name : 'Normal card back')}</small></span></button>`;
-    return `<div class="db-sheet-head"><img alt="" src="${esc(assetURL('assets/' + it.portrait))}"><div>${this.pool
-      .filter(p => p.id === cid)
-      .map(p => this.tierChip(p.label))
+    const sleeveKey = M.charSleeve(state, cid),
+      chosen = sleeveKey && this.sleeveList().find(entry => entry.key === sleeveKey);
+    const sleeve = `<button class="db-sheet-sleeve" data-up="sleeve"><img alt="" src="${esc(chosen ? chosen.src : assetURL(CARD_BACK))}"><span><b>Sleeve</b><small>${esc(chosen ? chosen.name : 'Normal card back')}</small></span></button>`;
+    return `<div class="db-sheet-head"><img alt="" src="${esc(assetURL('assets/' + item.portrait))}"><div>${this.pool
+      .filter(deck => deck.id === cid)
+      .map(deck => this.tierChip(deck.label))
       .join(
         ''
       )}</div>${sleeve}</div>${amounts}<div class="db-up-grid">${rows.join('')}</div>${relics ? `<h3>Relics</h3><div class="db-up-grid">${relics}${fused}</div>` : ''}${curses ? `<h3>Curses</h3><div class="db-up-grid">${curses}</div>` : ''}`;
@@ -1578,28 +1609,29 @@ export class DuelBets {
   renderShop() {
     // Category tabs, always shown; each lists its items from the dearest first price at the top to the cheapest at the
     // bottom (user, 2026-11-26). Dear items appear later anyway (M.revealed).
-    const s = this.state,
-      all = M.visibleItems(s);
-    this.shopIds = all.map(i => i.id).join();
-    const rosterOn = s.rosterPicks > 0 || M.ROSTER_TIERS.some(t => M.rosterOf(s, t).length) || s.destinyPlayed > 0;
-    const cats = M.CATEGORIES.map(c => c[0]).filter(c =>
-      c === 'Characters' ? rosterOn : all.some(i => M.categoryOf(i.id) === c)
+    const state = this.state,
+      all = M.visibleItems(state);
+    this.shopIds = all.map(item => item.id).join();
+    const rosterOn =
+      state.rosterPicks > 0 || M.ROSTER_TIERS.some(tier => M.rosterOf(state, tier).length) || state.destinyPlayed > 0;
+    const categories = M.CATEGORIES.map(category => category[0]).filter(category =>
+      category === 'Characters' ? rosterOn : all.some(item => M.categoryOf(item.id) === category)
     );
-    if (!cats.includes(this.shopTab)) this.shopTab = cats[0];
+    if (!categories.includes(this.shopTab)) this.shopTab = categories[0];
     // One shop tab button.
-    const tab = c =>
-      `<button role="tab" data-db="shop-tab" data-cat="${esc(c)}" aria-selected="${c === this.shopTab}" class="${c === this.shopTab ? 'on' : ''}">${esc(c)}<i></i></button>`;
+    const tab = category =>
+      `<button role="tab" data-db="shop-tab" data-cat="${esc(category)}" aria-selected="${category === this.shopTab}" class="${category === this.shopTab ? 'on' : ''}">${esc(category)}<i></i></button>`;
     const amounts =
       this.shopTab === 'Characters'
         ? ''
-        : `<div class="db-tabrow db-buy-amt" role="group" aria-label="How many to buy">${[1, 5, 10, 50, 'max'].map(n => `<button data-db="buy-amt" data-n="${n}" class="${(this.buyN || 1) === n ? 'on' : ''}">${n === 'max' ? 'MAX' : '×' + n}</button>`).join('')}</div>`;
+        : `<div class="db-tabrow db-buy-amt" role="group" aria-label="How many to buy">${[1, 5, 10, 50, 'max'].map(amount => `<button data-db="buy-amt" data-n="${amount}" class="${(this.buyN || 1) === amount ? 'on' : ''}">${amount === 'max' ? 'MAX' : '×' + amount}</button>`).join('')}</div>`;
     this.el.tabs.innerHTML =
-      M.TAB_ROWS.map(row => row.filter(c => cats.includes(c)))
+      M.TAB_ROWS.map(row => row.filter(category => categories.includes(category)))
         .filter(row => row.length)
         .map(row => `<div class="db-tabrow">${row.map(tab).join('')}</div>`)
         .join('') + amounts;
     const items = all
-      .filter(i => M.categoryOf(i.id) === this.shopTab)
+      .filter(item => M.categoryOf(item.id) === this.shopTab)
       .sort((a, b) => M.itemCost(b.id, 0) - M.itemCost(a.id, 0));
     this.el.shop.innerHTML = this.shopTab === 'Characters' ? this.rosterTab() : this.shopRows(items);
     this.paintAfford();
@@ -1608,21 +1640,21 @@ export class DuelBets {
   itemDesc(id) {
     try {
       const lines = M.tooltip(this.state, id);
-      return lines.find(l => !/^(Now|Next level): /.test(l)) || '';
+      return lines.find(line => !/^(Now|Next level): /.test(line)) || '';
     } catch {
       return '';
     }
   }
   // HTML of the shop rows for one tab, dearest first; each row's data-item is what the tooltip and buy handlers look up.
   shopRows(items) {
-    const s = this.state;
+    const state = this.state;
     return (
       items
-        .map(it => {
-          const level = M.itemLevel(s, it.id),
-            maxed = level >= it.max,
-            cost = maxed ? 0 : M.price(s, it.id, level);
-          return `<div class="db-item ${it.kind}" data-item="${it.id}"><span class="db-icon">${it.portrait ? `<img class="face" loading="lazy" decoding="async" alt="" src="${esc(assetURL('assets/' + it.portrait))}">` : it.art ? `<img class="relic" loading="lazy" decoding="async" alt="" src="${esc(assetURL('assets/relics/' + it.art + '.png'))}">` : `<img loading="lazy" decoding="async" alt="" src="${assetURL('assets/cards-thumb/' + it.icon + '.jpg')}" data-full="${assetURL('assets/cards/' + it.icon + '.jpg')}">`}</span><span class="db-item-text"><b><span class="db-item-name" title="${esc(it.name)}">${esc(it.name)}</span>${it.kind !== 'opener' || it.max > 1 ? ` <small class="db-count">${it.max === Infinity ? '×' + level : level + '/' + it.max}</small>` : ''}</b><small class="db-item-desc">${esc(this.itemDesc(it.id))}</small></span>${maxed && it.keep ? `<button class="db-buy db-toggle ${M.isOn(s, it.id) ? 'on' : ''}" data-db="toggle-item" data-id="${it.id}">${M.isOn(s, it.id) ? 'ON' : 'OFF'}</button>` : `<button class="db-buy" data-db="buy" data-id="${it.id}" ${maxed ? 'disabled' : ''}>${maxed ? 'MAX' : this.buyLabel(it.id)}</button>`}</div>`;
+        .map(item => {
+          const level = M.itemLevel(state, item.id),
+            maxed = level >= item.max,
+            cost = maxed ? 0 : M.price(state, item.id, level);
+          return `<div class="db-item ${item.kind}" data-item="${item.id}"><span class="db-icon">${item.portrait ? `<img class="face" loading="lazy" decoding="async" alt="" src="${esc(assetURL('assets/' + item.portrait))}">` : item.art ? `<img class="relic" loading="lazy" decoding="async" alt="" src="${esc(assetURL('assets/relics/' + item.art + '.png'))}">` : `<img loading="lazy" decoding="async" alt="" src="${assetURL('assets/cards-thumb/' + item.icon + '.jpg')}" data-full="${assetURL('assets/cards/' + item.icon + '.jpg')}">`}</span><span class="db-item-text"><b><span class="db-item-name" title="${esc(item.name)}">${esc(item.name)}</span>${item.kind !== 'opener' || item.max > 1 ? ` <small class="db-count">${item.max === Infinity ? '×' + level : level + '/' + item.max}</small>` : ''}</b><small class="db-item-desc">${esc(this.itemDesc(item.id))}</small></span>${maxed && item.keep ? `<button class="db-buy db-toggle ${M.isOn(state, item.id) ? 'on' : ''}" data-db="toggle-item" data-id="${item.id}">${M.isOn(state, item.id) ? 'ON' : 'OFF'}</button>` : `<button class="db-buy" data-db="buy" data-id="${item.id}" ${maxed ? 'disabled' : ''}>${maxed ? 'MAX' : this.buyLabel(item.id)}</button>`}</div>`;
         })
         .join('') || '<p class="db-empty">Win a bet to open the shop.</p>'
     );
@@ -1630,62 +1662,63 @@ export class DuelBets {
   // What the buy button says and costs for the chosen amount (×1 shows the plain price).
   // Expansion items (boards, brackets) and one-time items always buy one at a time, at their plain price (user, 2026-11-27).
   single(id) {
-    const it = M.ITEM[id];
-    return !it || it.max <= 1 || it.kind === 'opener' || M.categoryOf(id) === 'Expansion';
+    const item = M.ITEM[id];
+    return !item || item.max <= 1 || item.kind === 'opener' || M.categoryOf(id) === 'Expansion';
   }
   // Count and total cost of a buy at the chosen amount (this.buyN, 'max' allowed); falls back to one level when none is affordable in bulk.
   buyInfo(id) {
-    const s = this.state,
-      n = this.single(id) ? 1 : this.buyN || 1,
-      level = M.itemLevel(s, id);
-    if (n === 1) return { count: 1, cost: M.price(s, id, level) };
-    const b = M.bulk(s, id, n);
-    return b.count ? b : { count: 1, cost: M.price(s, id, level) };
+    const state = this.state,
+      howMany = this.single(id) ? 1 : this.buyN || 1,
+      level = M.itemLevel(state, id);
+    if (howMany === 1) return { count: 1, cost: M.price(state, id, level) };
+    const bulk = M.bulk(state, id, howMany);
+    return bulk.count ? bulk : { count: 1, cost: M.price(state, id, level) };
   }
   // Text of a buy button: the plain price at x1, else the count and the total.
   buyLabel(id) {
-    const n = this.single(id) ? 1 : this.buyN || 1,
-      b = this.buyInfo(id);
-    return n === 1 ? M.fmt(b.cost) : `<small>×${b.count}</small> ${M.fmt(b.cost)}`;
+    const howMany = this.single(id) ? 1 : this.buyN || 1,
+      info = this.buyInfo(id);
+    return howMany === 1 ? M.fmt(info.cost) : `<small>×${info.count}</small> ${M.fmt(info.cost)}`;
   }
   // Greys out unaffordable buy buttons, refreshes bulk prices and marks tabs that hold something affordable.
   paintAfford() {
-    for (const b of this.el.shop.querySelectorAll('.db-buy[data-id]:not(.db-toggle)')) {
-      const id = b.dataset.id,
+    for (const button of this.el.shop.querySelectorAll('.db-buy[data-id]:not(.db-toggle)')) {
+      const id = button.dataset.id,
         level = M.itemLevel(this.state, id);
       if (level >= M.ITEM[id].max) continue;
       const info = this.buyInfo(id);
-      b.classList.toggle('poor', !M.canAfford(this.state, info.cost));
+      button.classList.toggle('poor', !M.canAfford(this.state, info.cost));
       if ((this.buyN || 1) !== 1) {
-        const html = this.buyLabel(id);
-        if (b.dataset.html !== html) {
-          b.dataset.html = html;
-          b.innerHTML = html;
+        const label = this.buyLabel(id);
+        if (button.dataset.html !== label) {
+          button.dataset.html = label;
+          button.innerHTML = label;
         }
       }
     }
     // A dot on each tab that has something you can buy right now.
-    const ok = new Set(
+    const affordableTabs = new Set(
       M.visibleItems(this.state)
-        .filter(i => {
-          const l = M.itemLevel(this.state, i.id);
-          return l < i.max && M.canAfford(this.state, M.price(this.state, i.id, l));
+        .filter(item => {
+          const level = M.itemLevel(this.state, item.id);
+          return level < item.max && M.canAfford(this.state, M.price(this.state, item.id, level));
         })
-        .map(i => M.categoryOf(i.id))
+        .map(item => M.categoryOf(item.id))
     );
-    for (const t of this.el.tabs?.querySelectorAll('button') || []) t.classList.toggle('can', ok.has(t.dataset.cat));
+    for (const tab of this.el.tabs?.querySelectorAll('button') || [])
+      tab.classList.toggle('can', affordableTabs.has(tab.dataset.cat));
   }
   // Rebuilds the shop when the visible items changed, else only repaints affordability.
   refreshShop() {
     const ids = M.visibleItems(this.state)
-      .map(i => i.id)
+      .map(item => item.id)
       .join();
     if (ids !== this.shopIds) this.renderShop();
     else this.paintAfford();
   }
   // Uses a cheat button shown on a board (the replay's cheat kinds, e.g. heal, draw): plays its sound and applies it to the replay.
   useCheat(el) {
-    const r = el.replay,
+    const replay = el.replay,
       kind = el.dataset.kind;
     el.remove();
     if (kind === 'fire') this.sear();
@@ -1701,17 +1734,17 @@ export class DuelBets {
     if (el.classList.contains('stay')) {
       (this.state.tips || (this.state.tips = {}))[kind] = true;
       this.root.querySelector('.db-tip')?.remove();
-      if (r) r.hold = 0;
+      if (replay) replay.hold = 0;
     }
-    if (!r || r.done) return;
-    r.cheat(kind, el.view);
+    if (!replay || replay.done) return;
+    replay.cheat(kind, el.view);
   }
   // ---- cheer bar (user, 2026-11-28): taps on the duels fill it; full, all income doubles for a while, with stage lights ----
   // One clock step of the cheer bar; passes any bar event (full, ended) to cheerEvent.
   cheerStep(dt) {
-    const s = this.state,
-      ev = M.cheerTick(s, dt / 1000);
-    if (ev) this.cheerEvent(ev);
+    const state = this.state,
+      barEvent = M.cheerTick(state, dt / 1000);
+    if (barEvent) this.cheerEvent(barEvent);
     this.paintCheer();
   }
   // A tap on a duel: adds to the cheer bar and pays applause coins; ignored during a Destiny Duel or a pending regress.
@@ -1719,163 +1752,162 @@ export class DuelBets {
     if (this.destiny || this.state.pendingRun) return;
     const coins = M.tapCoins(this.state);
     if (coins) this.gain(coins); // Applause
-    const ev = M.cheerTap(this.state);
+    const barEvent = M.cheerTap(this.state);
     this.dirty = true;
-    if (ev) this.cheerEvent(ev);
+    if (barEvent) this.cheerEvent(barEvent);
     this.paintCheer();
     this.cheerFx(e);
     this.cheerBlip();
   }
-  // Feedback for a tap (user, 2026-11-28): the bar flashes, and a small "Cheer!" floats up where you tapped (at most one
-  // every 90 ms, so fast tapping stays cheap on phones; none with coin effects off).
-  // A soft clap per cheer tap (user, 2026-11-29: very non-obnoxious, goes with the clapping hands): a quiet noise burst,
-  // made in WebAudio so fast tapping never takes the game's sound voices; follows the sound volume, at most every 70 ms.
   // Attack swoosh in Destiny Duels: a quick noise sweep, follows the sound volume.
   swoosh() {
-    const v = this.volume?.() || 0;
-    if (!v || this.state.settings.fx === 'off' || document.hidden) return;
+    const volume = this.volume?.() || 0;
+    if (!volume || this.state.settings.fx === 'off' || document.hidden) return;
     try {
-      const C = window.AudioContext || window.webkitAudioContext;
-      if (!C) return;
-      const ctx = this.blipCtx || (this.blipCtx = new C());
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const ctx = this.blipCtx || (this.blipCtx = new AudioContextClass());
       if (ctx.state === 'suspended') ctx.resume();
       const buf =
         this.swooshBuf ||
         (this.swooshBuf = (() => {
-          const sr = ctx.sampleRate,
-            n = Math.floor(sr * 0.32),
-            b = ctx.createBuffer(1, n, sr),
-            d = b.getChannelData(0);
-          for (let i = 0; i < n; i++) {
-            const t = i / n;
-            d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, t * 1.6)) ** 2;
+          const sampleRate = ctx.sampleRate,
+            frames = Math.floor(sampleRate * 0.32),
+            noise = ctx.createBuffer(1, frames, sampleRate),
+            samples = noise.getChannelData(0);
+          for (let i = 0; i < frames; i++) {
+            const progress = i / frames;
+            samples[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, progress * 1.6)) ** 2;
           }
-          return b;
+          return noise;
         })()); // made once
-      const t0 = ctx.currentTime,
+      const start = ctx.currentTime,
         src = ctx.createBufferSource(),
-        f = ctx.createBiquadFilter(),
-        g = ctx.createGain();
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain();
       src.buffer = buf;
-      f.type = 'bandpass';
-      f.Q.value = 1.4;
-      f.frequency.setValueAtTime(400, t0);
-      f.frequency.exponentialRampToValueAtTime(2600, t0 + 0.22);
-      g.gain.value = 0.35 * v;
-      src.connect(f).connect(g).connect(ctx.destination);
-      src.start(t0);
+      filter.type = 'bandpass';
+      filter.Q.value = 1.4;
+      filter.frequency.setValueAtTime(400, start);
+      filter.frequency.exponentialRampToValueAtTime(2600, start + 0.22);
+      gain.gain.value = 0.35 * volume;
+      src.connect(filter).connect(gain).connect(ctx.destination);
+      src.start(start);
     } catch {}
   }
   // Burn cheat (user, 2026-11-29: like a sear or a damage hit): a sizzle (crackling high noise) over a short low thump.
   sear() {
-    const v = this.volume?.() || 0;
-    if (!v || this.state.settings.fx === 'off' || document.hidden) return;
+    const volume = this.volume?.() || 0;
+    if (!volume || this.state.settings.fx === 'off' || document.hidden) return;
     try {
-      const C = window.AudioContext || window.webkitAudioContext;
-      if (!C) return;
-      const ctx = this.blipCtx || (this.blipCtx = new C());
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const ctx = this.blipCtx || (this.blipCtx = new AudioContextClass());
       if (ctx.state === 'suspended') ctx.resume();
       const buf =
         this.searBuf ||
         (this.searBuf = (() => {
-          const sr = ctx.sampleRate,
-            n = Math.floor(sr * 0.7),
-            b = ctx.createBuffer(1, n, sr),
-            d = b.getChannelData(0);
-          for (let i = 0; i < n; i++) {
-            const t = i / sr,
-              env = Math.min(1, t / 0.01) * Math.exp(-t / 0.28),
+          const sampleRate = ctx.sampleRate,
+            frames = Math.floor(sampleRate * 0.7),
+            noise = ctx.createBuffer(1, frames, sampleRate),
+            samples = noise.getChannelData(0);
+          for (let i = 0; i < frames; i++) {
+            const time = i / sampleRate,
+              env = Math.min(1, time / 0.01) * Math.exp(-time / 0.28),
               crackle = Math.random() < 0.02 ? 3 : 1;
-            d[i] = (Math.random() * 2 - 1) * env * crackle * 0.5;
+            samples[i] = (Math.random() * 2 - 1) * env * crackle * 0.5;
           }
-          return b;
+          return noise;
         })()); // made once
-      const t0 = ctx.currentTime,
+      const start = ctx.currentTime,
         src = ctx.createBufferSource(),
-        hp = ctx.createBiquadFilter(),
-        g = ctx.createGain();
+        highpass = ctx.createBiquadFilter(),
+        gain = ctx.createGain();
       src.buffer = buf;
-      hp.type = 'highpass';
-      hp.frequency.setValueAtTime(1800, t0);
-      hp.frequency.exponentialRampToValueAtTime(3800, t0 + 0.6);
-      g.gain.value = 0.55 * v;
-      src.connect(hp).connect(g).connect(ctx.destination);
-      src.start(t0);
-      const o = ctx.createOscillator(),
-        og = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(150, t0);
-      o.frequency.exponentialRampToValueAtTime(45, t0 + 0.18);
-      og.gain.setValueAtTime(0.7 * v, t0);
-      og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
-      o.connect(og).connect(ctx.destination);
-      o.start(t0);
-      o.stop(t0 + 0.25);
+      highpass.type = 'highpass';
+      highpass.frequency.setValueAtTime(1800, start);
+      highpass.frequency.exponentialRampToValueAtTime(3800, start + 0.6);
+      gain.gain.value = 0.55 * volume;
+      src.connect(highpass).connect(gain).connect(ctx.destination);
+      src.start(start);
+      const thump = ctx.createOscillator(),
+        thumpGain = ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(150, start);
+      thump.frequency.exponentialRampToValueAtTime(45, start + 0.18);
+      thumpGain.gain.setValueAtTime(0.7 * volume, start);
+      thumpGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      thump.connect(thumpGain).connect(ctx.destination);
+      thump.start(start);
+      thump.stop(start + 0.25);
     } catch {}
   }
-  // A very short quiet tick per cheer tap, made in WebAudio; at most one every 55 ms, silent when sound or effects are off.
+  // A soft clap per cheer tap (user, 2026-11-29: very non-obnoxious, goes with the clapping hands), made in WebAudio so fast
+  // tapping never takes the game's sound voices; at most one every 55 ms, silent when sound or effects are off.
   cheerBlip() {
-    const v = this.volume?.() || 0;
-    if (!v || this.state.settings.fx === 'off' || document.hidden) return;
+    const volume = this.volume?.() || 0;
+    if (!volume || this.state.settings.fx === 'off' || document.hidden) return;
     const now = performance.now();
     if (now - (this.lastBlip || 0) < 55) return;
     this.lastBlip = now;
     try {
-      const C = window.AudioContext || window.webkitAudioContext;
-      if (!C) return;
-      const ctx = this.blipCtx || (this.blipCtx = new C());
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const ctx = this.blipCtx || (this.blipCtx = new AudioContextClass());
       if (ctx.state === 'suspended') ctx.resume();
       // A soft clap: a short burst of noise through a band-pass filter, its pitch a little different each time.
       // Three different hand claps (user, 2026-11-29), never the same one twice in a row, so fast taps sound like applause:
       // each is a few tiny bursts (the palms meeting) and a short room tail, with its own spacing, brightness and length.
       if (!this.claps) {
-        const sr = ctx.sampleRate,
-          make = (hits, tail, len) => {
-            const n = Math.floor(sr * len),
-              buf = ctx.createBuffer(1, n, sr),
-              d = buf.getChannelData(0);
-            for (let i = 0; i < n; i++) {
-              const t = i / sr;
+        const sampleRate = ctx.sampleRate,
+          makeClap = (hits, tail, len) => {
+            const frames = Math.floor(sampleRate * len),
+              buf = ctx.createBuffer(1, frames, sampleRate),
+              samples = buf.getChannelData(0);
+            for (let i = 0; i < frames; i++) {
+              const time = i / sampleRate;
               let env = 0;
-              for (const at of hits) if (t >= at) env += Math.exp(-(t - at) / 0.0026);
-              env += 0.3 * Math.exp(-t / tail);
-              d[i] = (Math.random() * 2 - 1) * Math.min(1, env);
+              for (const at of hits) if (time >= at) env += Math.exp(-(time - at) / 0.0026);
+              env += 0.3 * Math.exp(-time / tail);
+              samples[i] = (Math.random() * 2 - 1) * Math.min(1, env);
             }
             return buf;
           };
         this.claps = [
-          { buf: make([0, 0.006, 0.013], 0.03, 0.14), freq: 1250, q: 0.9 },
-          { buf: make([0, 0.009], 0.022, 0.11), freq: 1900, q: 1.2 },
-          { buf: make([0, 0.004, 0.011, 0.019], 0.04, 0.17), freq: 950, q: 0.7 }
+          { buf: makeClap([0, 0.006, 0.013], 0.03, 0.14), freq: 1250, q: 0.9 },
+          { buf: makeClap([0, 0.009], 0.022, 0.11), freq: 1900, q: 1.2 },
+          { buf: makeClap([0, 0.004, 0.011, 0.019], 0.04, 0.17), freq: 950, q: 0.7 }
         ];
       }
-      let k = Math.floor(Math.random() * 3);
-      if (k === this.lastClap) k = (k + 1) % 3;
-      this.lastClap = k;
-      const c = this.claps[k];
-      const t = ctx.currentTime,
+      let pick = Math.floor(Math.random() * 3);
+      if (pick === this.lastClap) pick = (pick + 1) % 3;
+      this.lastClap = pick;
+      const clap = this.claps[pick];
+      const start = ctx.currentTime,
         src = ctx.createBufferSource(),
-        f = ctx.createBiquadFilter(),
-        g = ctx.createGain();
-      src.buffer = c.buf;
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain();
+      src.buffer = clap.buf;
       src.playbackRate.value = 0.95 + Math.random() * 0.1;
-      f.type = 'bandpass';
-      f.frequency.value = c.freq * (0.92 + Math.random() * 0.16);
-      f.Q.value = c.q;
-      g.gain.setValueAtTime(0.85 * v, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + c.buf.duration);
-      src.connect(f).connect(g).connect(ctx.destination);
-      src.start(t);
-      src.stop(t + c.buf.duration + 0.01);
+      filter.type = 'bandpass';
+      filter.frequency.value = clap.freq * (0.92 + Math.random() * 0.16);
+      filter.Q.value = clap.q;
+      gain.gain.setValueAtTime(0.85 * volume, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + clap.buf.duration);
+      src.connect(filter).connect(gain).connect(ctx.destination);
+      src.start(start);
+      src.stop(start + clap.buf.duration + 0.01);
     } catch {}
   }
-  // Visual answer to a cheer tap: flashes the bar and floats a pop up from the tap (at most every 90 ms; none in Performance mode).
+  // Visual answer to a cheer tap (user, 2026-11-28): flashes the bar and floats a pop up from the tap (at most every 90 ms, so
+  // fast tapping stays cheap on phones; none with coin effects off or in Performance mode).
   cheerFx(e) {
     if (this.perf()) return;
     const flash = this.cheerFlash || (this.cheerFlash = this.cheerEl?.querySelector('b'));
     flash?.animate?.([{ opacity: 0.55 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' }); // no forced reflow per tap
     if (!e || this.state.settings.fx === 'off') return;
-    /* also while the bar is full: every tap answers */ const now = performance.now();
+    // Also while the bar is full: every tap answers.
+    const now = performance.now();
     if (now - (this.lastCheerFx || 0) < 90) return;
     this.lastCheerFx = now;
     const pop = document.createElement('i');
@@ -1893,67 +1925,67 @@ export class DuelBets {
     if (!col || this.perf()) return;
     col.querySelector('.db-cheer-banner')?.remove();
     const word = 'CHEER!',
-      b = document.createElement('div');
-    b.className = 'db-cheer-banner';
-    const x = M.cheerBoost(this.state);
-    b.innerHTML = `<span class="word" data-text="${word}">${[...word].map(ch => `<b>${ch}</b>`).join('')}</span><small>${x === 2 ? 'DOUBLE INCOME' : `INCOME ×${x}`}</small>`;
-    col.append(b);
-    setTimeout(() => b.remove(), 2600);
+      banner = document.createElement('div');
+    banner.className = 'db-cheer-banner';
+    const boost = M.cheerBoost(this.state);
+    banner.innerHTML = `<span class="word" data-text="${word}">${[...word].map(letter => `<b>${letter}</b>`).join('')}</span><small>${boost === 2 ? 'DOUBLE INCOME' : `INCOME ×${boost}`}</small>`;
+    col.append(banner);
+    setTimeout(() => banner.remove(), 2600);
   }
   // Applause while the bar is full (user, 2026-11-29: it keeps going until the bar is empty): CC0 "Well Done" by qubodup
   // (OpenGameArt) on loop, fading out when the double income ends. Follows the sound volume; off with coin effects off.
   // One seamless loop (user, 2026-11-29): three copies of the CC0 clip a third apart, mixed into one file
   // (sfx/cheer-applause-loop.ogg), so it sounds like a bigger crowd with no break. Fades out when the bar runs out.
   applause(on) {
-    const a = this.applauseEl || (this.applauseEl = Object.assign(new Audio(), { loop: true, preload: 'auto' }));
+    const audio = this.applauseEl || (this.applauseEl = Object.assign(new Audio(), { loop: true, preload: 'auto' }));
     clearInterval(this.applauseFade);
     // Off with Cheer music off too (Onre64, Discord 2026-12-09: unticking it left the clapping on; user: "Jubelmusik should also remove them").
     if (on) {
-      const v = this.volume?.() || 0;
-      if (!v || this.state.settings.fx === 'off' || this.state.settings.noCheerMusic || document.hidden) return;
-      if (!a.src) a.src = assetURL('assets/sfx/cheer-applause-loop.ogg');
-      balancedVolume(a, v, 0.85);
-      if (a.paused) {
-        a.currentTime = 0;
-        a.play().catch(() => {});
+      const volume = this.volume?.() || 0;
+      if (!volume || this.state.settings.fx === 'off' || this.state.settings.noCheerMusic || document.hidden) return;
+      if (!audio.src) audio.src = assetURL('assets/sfx/cheer-applause-loop.ogg');
+      balancedVolume(audio, volume, 0.85);
+      if (audio.paused) {
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
       }
       return;
     }
-    if (a.paused) return;
-    const from = a.volume,
+    if (audio.paused) return;
+    const from = audio.volume,
       t0 = performance.now();
     this.applauseFade = setInterval(() => {
-      const k = Math.min(1, (performance.now() - t0) / 600);
-      a.volume = from * (1 - k);
-      if (k >= 1) {
+      const progress = Math.min(1, (performance.now() - t0) / 600);
+      audio.volume = from * (1 - progress);
+      if (progress >= 1) {
         clearInterval(this.applauseFade);
-        a.pause();
+        audio.pause();
       }
     }, 50);
   }
   // Cheer bar events: 'start' turns on the frenzy look, applause and banner; anything else (the end) turns them off.
-  cheerEvent(ev) {
-    const sec = this.root.querySelector('.duel-bets');
-    if (ev === 'start') {
-      sec?.classList.add('db-frenzy');
+  cheerEvent(barEvent) {
+    const section = this.root.querySelector('.duel-bets');
+    if (barEvent === 'start') {
+      section?.classList.add('db-frenzy');
       this.applause(true);
       this.cheerBanner();
     } else {
-      sec?.classList.remove('db-frenzy');
+      section?.classList.remove('db-frenzy');
       this.applause(false);
     }
     this.dirty = true;
   }
   // Draws the cheer bar (fill or remaining time) and swaps the music for the cheer track while it is full, unless Cheer music is off.
   paintCheer() {
-    const s = this.state,
+    const state = this.state,
       bar = this.cheerEl || (this.cheerEl = this.root.querySelector('.db-cheer'));
     if (!bar) return;
-    const on = (s.cheerLeft || 0) > 0,
-      v = on ? s.cheerLeft / M.cheerTime(s) : s.cheer || 0;
+    const on = (state.cheerLeft || 0) > 0,
+      fill = on ? state.cheerLeft / M.cheerTime(state) : state.cheer || 0;
     // Settings › Sound › Cheer music (Figgy, Discord 2026-12-01): off, a full bar never swaps the music for the cheer track;
     // turned off while it plays, the next paint hands the music back.
-    const music = on && !s.settings.noCheerMusic;
+    const music = on && !state.settings.noCheerMusic;
     if (music !== !!this.frenzyOn) {
       this.frenzyOn = music;
       try {
@@ -1961,26 +1993,28 @@ export class DuelBets {
       } catch {}
     }
     if (document.hidden) return; // background catch-up: paint when visible again
-    const key = (on ? 'f' : 'c') + Math.round(v * 50);
+    const key = (on ? 'f' : 'c') + Math.round(fill * 50);
     if (bar.dataset.k === key) return;
     bar.dataset.k = key;
     bar.classList.toggle('on', on);
-    bar.firstChild.style.transform = `scaleX(${v.toFixed(3)})`;
-    bar.style.setProperty('--g', on ? 1 : v.toFixed(2));
-    bar.title = on ? `Income ×${M.cheerBoost(s)} · ${Math.ceil(s.cheerLeft)}s` : `Cheer ${Math.floor(v * 100)}%`; // no text on the bar itself (user, 2026-11-28)
-    const sec = this.sectionEl || (this.sectionEl = this.root.querySelector('.duel-bets'));
-    sec?.classList.toggle('db-frenzy', on);
-    sec?.classList.toggle('db-frenzy-lite', on && this.state.settings.fx !== 'full');
+    bar.firstChild.style.transform = `scaleX(${fill.toFixed(3)})`;
+    bar.style.setProperty('--g', on ? 1 : fill.toFixed(2));
+    bar.title = on
+      ? `Income ×${M.cheerBoost(state)} · ${Math.ceil(state.cheerLeft)}s`
+      : `Cheer ${Math.floor(fill * 100)}%`; // no text on the bar itself (user, 2026-11-28)
+    const section = this.sectionEl || (this.sectionEl = this.root.querySelector('.duel-bets'));
+    section?.classList.toggle('db-frenzy', on);
+    section?.classList.toggle('db-frenzy-lite', on && this.state.settings.fx !== 'full');
   } // coin effects off: border only, no moving lights
   // First-time tips (user, 2026-11-29): cheering, and each cheat the first time its icon pops up. One at a time.
   onceTip(key, title, text, onClose) {
-    const s = this.state;
-    if (s.tips?.[key] || this.root.querySelector('.db-tier-tip')) return false;
+    const state = this.state;
+    if (state.tips?.[key] || this.root.querySelector('.db-tier-tip')) return false;
     const el = document.createElement('div');
     el.className = 'db-tier-tip db-tip';
     el.innerHTML = `<b>${esc(title)}</b><p>${text}</p><button type="button">Got it</button>`;
     el.querySelector('button').onclick = () => {
-      (s.tips || (s.tips = {}))[key] = true;
+      (state.tips || (state.tips = {}))[key] = true;
       this.dirty = true;
       el.remove();
       onClose?.();
@@ -1990,12 +2024,12 @@ export class DuelBets {
   }
   // Players who finished the tutorial before the upgrades button and the D button existed get those two pages once.
   menusTip() {
-    const s = this.state,
+    const state = this.state,
       host = this.root?.querySelector?.('.duel-bets');
     if (
       !host ||
-      s.tips?.menus ||
-      !s.tips?.cheer ||
+      state.tips?.menus ||
+      !state.tips?.cheer ||
       this.destiny ||
       this.root.querySelector('.db-tier-tip,.db-ready,dialog[open]')
     )
@@ -2006,16 +2040,16 @@ export class DuelBets {
     let page = 0;
     // Draws page `page` with its counter and the button to the next page (closing on the last).
     const paint = () => {
-      const [title, html] = pages[page],
+      const [title, body] = pages[page],
         last = page === pages.length - 1;
-      el.innerHTML = `<b>${esc(title)}</b>${html}<div class="db-tut-foot"><span>${page + 1} / ${pages.length}</span><button type="button">${last ? 'Got it' : 'Next'}</button></div>`;
+      el.innerHTML = `<b>${esc(title)}</b>${body}<div class="db-tut-foot"><span>${page + 1} / ${pages.length}</span><button type="button">${last ? 'Got it' : 'Next'}</button></div>`;
       el.querySelector('button').onclick = () => {
         if (!last) {
           page++;
           paint();
           return;
         }
-        (s.tips || (s.tips = {})).menus = true;
+        (state.tips || (state.tips = {})).menus = true;
         this.dirty = true;
         el.remove();
       };
@@ -2028,18 +2062,18 @@ export class DuelBets {
   // tip), or straight away when the first cheat icon pops up (that board waits). Each sentence is one text node, so the
   // game's translations match it whole.
   cheerTip() {
-    const s = this.state;
-    if (s.tips?.cheer || !(s.stats.bets >= 1) || !s.tierTip || this.destiny) return;
-    if (this.boards.some(b => b.phase === 'play' && b.replay?.pick != null)) this.cheerTutorial();
+    const state = this.state;
+    if (state.tips?.cheer || !(state.stats.bets >= 1) || !state.tierTip || this.destiny) return;
+    if (this.boards.some(board => board.phase === 'play' && board.replay?.pick != null)) this.cheerTutorial();
   }
   // The Cheering tutorial window (pages for the bar and the cheat icons); returns false when it was seen already or another tip is open.
   cheerTutorial(onClose) {
-    const s = this.state;
-    if (s.tips?.cheer || this.root.querySelector('.db-tier-tip')) return false;
+    const state = this.state;
+    if (state.tips?.cheer || this.root.querySelector('.db-tier-tip')) return false;
     // A cheat's strength now (cheatAmount), for the tutorial texts.
-    const n = k => M.cheatAmount(s, k),
-      icon = k => `<i class="db-tut-icon ${k}">${CHEAT_ICONS[k]}</i>`,
-      d = n('draw');
+    const amount = kind => M.cheatAmount(state, kind),
+      icon = kind => `<i class="db-tut-icon ${kind}">${CHEAT_ICONS[kind]}</i>`,
+      drawCount = amount('draw');
     const pages = [
       [
         'Cheering',
@@ -2048,9 +2082,9 @@ export class DuelBets {
       [
         'Cheats',
         `<p>${esc('During duels you bet on, cheat icons pop up now and then. Tap one before it fades.')}</p><ul class="db-tut-list">
-    <li>${icon('fire')}<span>${esc(`Fire: the opponent of your duelist takes ${n('fire')} damage.`)}</span></li>
-    <li>${icon('heal')}<span>${esc(`Heal: your duelist gains ${n('heal')} LP.`)}</span></li>
-    <li>${icon('draw')}<span>${esc(d > 1 ? `Hand (rare): your duelist draws ${d} cards.` : 'Hand (rare): your duelist draws a card.')}</span></li>
+    <li>${icon('fire')}<span>${esc(`Fire: the opponent of your duelist takes ${amount('fire')} damage.`)}</span></li>
+    <li>${icon('heal')}<span>${esc(`Heal: your duelist gains ${amount('heal')} LP.`)}</span></li>
+    <li>${icon('draw')}<span>${esc(drawCount > 1 ? `Hand (rare): your duelist draws ${drawCount} cards.` : 'Hand (rare): your duelist draws a card.')}</span></li>
     <li>${icon('exodia')}<span>${esc('Exodia (very rare): your duelist wins the duel.')}</span></li></ul><p>${esc('A cheat lands at the next phase change of the duel, so it takes effect almost at once.')}</p>`
       ],
       ...MENU_PAGES()
@@ -2060,16 +2094,16 @@ export class DuelBets {
     let page = 0;
     // Draws page `page`, as in the menu tutorial above.
     const paint = () => {
-      const [title, html] = pages[page],
+      const [title, body] = pages[page],
         last = page === pages.length - 1;
-      el.innerHTML = `<b>${esc(title)}</b>${html}<div class="db-tut-foot"><span>${page + 1} / ${pages.length}</span><button type="button">${last ? 'Got it' : 'Next'}</button></div>`;
+      el.innerHTML = `<b>${esc(title)}</b>${body}<div class="db-tut-foot"><span>${page + 1} / ${pages.length}</span><button type="button">${last ? 'Got it' : 'Next'}</button></div>`;
       el.querySelector('button').onclick = () => {
         if (!last) {
           page++;
           paint();
           return;
         }
-        const t = s.tips || (s.tips = {});
+        const t = state.tips || (state.tips = {});
         for (const k of ['cheer', 'fire', 'heal', 'draw', 'exodia', 'menus']) t[k] = true;
         this.dirty = true;
         el.remove();
@@ -2135,12 +2169,12 @@ export class DuelBets {
     const shown = from && from.isConnected && from.getClientRects().length,
       layer = this.el.fx,
       box = layer.getBoundingClientRect(),
-      src = (shown ? from : this.el.total).getBoundingClientRect();
+      anchor = (shown ? from : this.el.total).getBoundingClientRect();
     const pop = document.createElement('div');
     pop.className = 'db-pop db-cost';
     pop.textContent = '−' + M.fmt(amount);
-    pop.style.left = src.left - box.left + src.width / 2 + 'px';
-    pop.style.top = src.top - box.top + (shown ? src.height * 0.22 : src.height) + 'px';
+    pop.style.left = anchor.left - box.left + anchor.width / 2 + 'px';
+    pop.style.top = anchor.top - box.top + (shown ? anchor.height * 0.22 : anchor.height) + 'px';
     layer.append(pop);
     pop
       .animate(
@@ -2181,15 +2215,15 @@ export class DuelBets {
     if (this.counting) return;
     this.counting = true;
     const from = this.shown,
-      t0 = performance.now();
+      start = performance.now();
     // One frame of the coin counter's 450 ms ease-out toward the current coins.
-    const step = t => {
+    const step = time => {
       if (!this.el) return;
-      const k = Math.min(1, (t - t0) / 450),
+      const progress = Math.min(1, (time - start) / 450),
         goal = this.state.coins;
-      this.shown = from + (goal - from) * (1 - (1 - k) ** 3);
+      this.shown = from + (goal - from) * (1 - (1 - progress) ** 3);
       this.el.total.textContent = M.fmt(this.shown);
-      if (k < 1) requestAnimationFrame(step);
+      if (progress < 1) requestAnimationFrame(step);
       else {
         this.counting = false;
         this.shown = goal;
@@ -2201,22 +2235,22 @@ export class DuelBets {
   }
   // ---- effects ----
   sound(path, gain = 1) {
-    const v = this.volume?.() || 0;
-    if (!v || document.hidden) return;
+    const volume = this.volume?.() || 0;
+    if (!volume || document.hidden) return;
     this.voices ??= Array.from({ length: 5 }, () => new Audio());
-    const a = this.voices[(this.voiceAt = ((this.voiceAt || 0) + 1) % this.voices.length)];
-    a.pause();
-    a.src = assetURL(path);
-    balancedVolume(a, v, gain);
-    a.play().catch(() => {});
+    const audio = this.voices[(this.voiceAt = ((this.voiceAt || 0) + 1) % this.voices.length)];
+    audio.pause();
+    audio.src = assetURL(path);
+    balancedVolume(audio, volume, gain);
+    audio.play().catch(() => {});
   }
-  // Board sounds: each one at most every 150 ms, quieter and rarer when many boards share the screen.
+  // True when 7 or more boards share the screen (an opened bracket shows 9).
   crowded() {
     return (this.openBracket ? 9 : this.boards.length) >= 7;
   }
   // A purchase can change what a win pays: the boards' headers show the new amount at once.
   paintStakes() {
-    for (const b of this.boards || []) if (b.view) b.view.setStakes(b.stakeText());
+    for (const board of this.boards || []) if (board.view) board.view.setStakes(board.stakeText());
   }
   // Plays a board sound; the same sound is rate-limited (150 ms, 400 ms with more than 4 boards) and quieter on crowded screens.
   boardSound(path, gain = 1) {
@@ -2231,13 +2265,13 @@ export class DuelBets {
   // Coin effect for money earned: loudness is relative to the last ~2 seconds of income; the size and look depend on effects, motion and Performance settings.
   fx(amount, from, size, label) {
     const fxOn = this.state.settings.fx,
-      m = motion(),
+      motionLevel = motion(),
       now = performance.now();
     // Coin sounds are as loud as the coin is big, compared with what was earned over the last ~2 seconds.
-    this.recentCoins = (this.recentCoins || []).filter(x => now - x[0] < 2000);
+    this.recentCoins = (this.recentCoins || []).filter(entry => now - entry[0] < 2000);
     this.recentCoins.push([now, amount]);
-    const avg = this.recentCoins.reduce((a, x) => a + x[1], 0) / this.recentCoins.length,
-      loud = Math.max(0.15, Math.min(1, Math.sqrt(amount / avg) / 1.3));
+    const average = this.recentCoins.reduce((sum, entry) => sum + entry[1], 0) / this.recentCoins.length,
+      loud = Math.max(0.15, Math.min(1, Math.sqrt(amount / average) / 1.3));
     // Settings › Sound › Coin sounds (Discord, 2026-12-01: "I need a setting for disabling coin sounds"): off, money coming in
     // is silent (pickups, counting, the big-win ding); jackpot fanfares and purchase sounds still play.
     const coins = !this.state.settings.noCoins;
@@ -2253,23 +2287,23 @@ export class DuelBets {
       this.sound(size === 'jackpot' ? 'assets/sfx/pack-rare.mp3' : 'assets/sfx/perfect-chime.wav', 1.1);
       setTimeout(() => this.sound('assets/sfx/reward-ding.wav', 1), 220);
     }
-    if (fxOn === 'off' || m === 0 || !this.el || this.perf()) return; // Performance mode: the sounds only
+    if (fxOn === 'off' || motionLevel === 0 || !this.el || this.perf()) return; // Performance mode: the sounds only
     // Pop from where the money came from; a source that is not on screen (another bracket) pops beside the total.
     const shown = from && from.isConnected && from.getClientRects().length,
       layer = this.el.fx,
       box = layer.getBoundingClientRect(),
-      src = (shown ? from : this.el.total).getBoundingClientRect();
+      anchor = (shown ? from : this.el.total).getBoundingClientRect();
     if (!shown && size === 'small') return;
     // Each new pop from the same place takes the next lane up, plus a little jitter, so pops never stack exactly.
     this.lanes ??= new WeakMap();
     const key = shown ? from : this.el.total,
       lane = ((this.lanes.get(key) || 0) + 1) % 5;
     this.lanes.set(key, lane);
-    const x = src.left - box.left + src.width * (0.5 + (Math.random() - 0.5) * (size === 'small' ? 0.5 : 0.3)),
-      y =
-        src.top -
+    const popX = anchor.left - box.left + anchor.width * (0.5 + (Math.random() - 0.5) * (size === 'small' ? 0.5 : 0.3)),
+      popY =
+        anchor.top -
         box.top +
-        src.height * (size === 'small' ? 0.55 : 0.48) -
+        anchor.height * (size === 'small' ? 0.55 : 0.48) -
         lane * (size === 'small' ? 13 : 24) +
         (Math.random() - 0.5) * 8;
     // Small: a floating "+0.3". Medium: "+100" and coins flying to the total. Big: a banner and a coin shower.
@@ -2277,8 +2311,8 @@ export class DuelBets {
     const pop = document.createElement('div');
     pop.className = 'db-pop ' + size;
     pop.textContent = (label ? label + ' ' : '') + '+' + M.fmt(amount);
-    pop.style.left = x + 'px';
-    pop.style.top = y + 'px';
+    pop.style.left = popX + 'px';
+    pop.style.top = popY + 'px';
     layer.append(pop);
     this.fxCount = (this.fxCount || 0) + 1;
     const life = size === 'small' ? 900 : size === 'medium' ? 1400 : 2600;
@@ -2306,34 +2340,35 @@ export class DuelBets {
     if (size === 'small' || (fxOn === 'light' && size === 'medium') || (this.state.brackets && size === 'medium'))
       return; // bracket mode: no small coin icons
     const total = this.el.total.getBoundingClientRect(),
-      tx = total.left - box.left + total.width / 2,
-      ty = total.top - box.top + total.height / 2,
-      n = Math.min(m === 1 ? 5 : size === 'medium' ? 8 : 12, size === 'medium' ? 8 : 12);
-    for (let i = 0; i < n; i++) {
-      const c = document.createElement('img');
-      c.className = 'db-coin';
-      c.alt = '';
-      c.src = assetURL('assets/ui/coins.png');
-      c.style.left = x + 'px';
-      c.style.top = y + 'px';
-      layer.append(c);
-      const sx = (Math.random() - 0.5) * (size === 'medium' ? 80 : 220),
-        sy = -30 - Math.random() * (size === 'medium' ? 40 : 120);
-      c.animate(
-        [
-          { opacity: 0, translate: '0 0', scale: 0.5 },
-          { opacity: 1, translate: `${sx}px ${sy}px`, scale: 1, offset: 0.4 },
-          { opacity: 0.9, translate: `${tx - x}px ${ty - y}px`, scale: 0.6 }
-        ],
-        {
-          duration: 700 + Math.random() * 350,
-          delay: i * (size === 'medium' ? 30 : 45),
-          easing: 'cubic-bezier(.3,.6,.4,1)',
-          fill: 'backwards'
-        }
-      )
+      totalX = total.left - box.left + total.width / 2,
+      totalY = total.top - box.top + total.height / 2,
+      coinCount = Math.min(motionLevel === 1 ? 5 : size === 'medium' ? 8 : 12, size === 'medium' ? 8 : 12);
+    for (let i = 0; i < coinCount; i++) {
+      const coin = document.createElement('img');
+      coin.className = 'db-coin';
+      coin.alt = '';
+      coin.src = assetURL('assets/ui/coins.png');
+      coin.style.left = popX + 'px';
+      coin.style.top = popY + 'px';
+      layer.append(coin);
+      const burstX = (Math.random() - 0.5) * (size === 'medium' ? 80 : 220),
+        burstY = -30 - Math.random() * (size === 'medium' ? 40 : 120);
+      coin
+        .animate(
+          [
+            { opacity: 0, translate: '0 0', scale: 0.5 },
+            { opacity: 1, translate: `${burstX}px ${burstY}px`, scale: 1, offset: 0.4 },
+            { opacity: 0.9, translate: `${totalX - popX}px ${totalY - popY}px`, scale: 0.6 }
+          ],
+          {
+            duration: 700 + Math.random() * 350,
+            delay: i * (size === 'medium' ? 30 : 45),
+            easing: 'cubic-bezier(.3,.6,.4,1)',
+            fill: 'backwards'
+          }
+        )
         .finished.catch(() => {})
-        .finally(() => c.remove());
+        .finally(() => coin.remove());
     }
     setTimeout(
       () =>
@@ -2413,7 +2448,7 @@ export class DuelBets {
     }
     if (!this.state.tips?.cheer && (this.tipTick = (this.tipTick || 0) + dt) > 1000) {
       this.tipTick = 0;
-      if (this.boards.some(b => b.phase === 'play')) this.cheerTip();
+      if (this.boards.some(board => board.phase === 'play')) this.cheerTip();
     } else if (this.state.tips?.cheer && !this.state.tips.menus && (this.tipTick = (this.tipTick || 0) + dt) > 3000) {
       this.tipTick = 0;
       if (this.state.guide >= M.GUIDE_DONE && !document.hidden) this.menusTip?.();
@@ -2435,42 +2470,41 @@ export class DuelBets {
       if (dt > 0) this.destiny.tick(dt);
     } else {
       if (dt > 0) {
-        const gdt = dt * M.speedOf(this.state);
+        const gameDt = dt * M.speedOf(this.state);
         this.clock += dt;
-        for (const b of this.boards) b.tick(gdt);
-        for (const b of this.brackets) b.tick(gdt, dt);
+        for (const board of this.boards) board.tick(gameDt);
+        for (const bracket of this.brackets) bracket.tick(gameDt, dt);
       }
       if (dt > 0) this.autoBet(dt);
     }
     if (this.state.guide < M.GUIDE_DONE && (this.guideTick = (this.guideTick || 0) + 1) % 4 === 0) this.guide();
   }
-  // Auto Bet: one waiting board per interval, in board order (normal boards, then bracket duels between rounds).
-  // Auto Bet: a board bets once its betting screen has been up for the Auto Bet delay (5 s, shorter each level).
-  // Bracket duels: one bet per delay, counted only while a duel is open for bets.
+  // Auto Bet: a board bets once its betting screen has been up for the Auto Bet delay (M.autoInterval: 10 s at level 1,
+  // shorter each level). Bracket duels: one bet per delay, counted only while a duel is open for bets.
   autoBet(dt) {
     const wait = M.autoInterval(this.state);
     if (!wait) return;
-    for (const b of this.boards)
+    for (const board of this.boards)
       if (
-        b.phase === 'bet' &&
-        b.next &&
-        this.clock - (b.betSince ?? this.clock) >= wait &&
-        M.canAfford(this.state, M.boardStake(b.level))
+        board.phase === 'bet' &&
+        board.next &&
+        this.clock - (board.betSince ?? this.clock) >= wait &&
+        M.canAfford(this.state, M.boardStake(board.level))
       )
-        b.bet(
+        board.bet(
           M.autoPick(
             this.state,
-            b.next.seats.map(x => this.seatOf(x)),
+            board.next.seats.map(seat => this.seatOf(seat)),
             Math.random,
-            { level: b.level, slot: b.slot }
+            { level: board.level, slot: board.slot }
           ),
           true
         );
     let open = null;
-    for (const br of this.brackets) {
-      const d = br.openBets()[0];
-      if (d) {
-        open = [br, d];
+    for (const bracket of this.brackets) {
+      const duel = bracket.openBets()[0];
+      if (duel) {
+        open = [bracket, duel];
         break;
       }
     }
@@ -2481,39 +2515,39 @@ export class DuelBets {
     this.autoAt = (this.autoAt || 0) + dt;
     if (this.autoAt < wait) return;
     this.autoAt = 0;
-    const [br, d] = open;
-    br.betDuel(
-      d.slot - 1,
+    const [bracket, duel] = open;
+    bracket.betDuel(
+      duel.slot - 1,
       M.autoPick(
         this.state,
-        d.pair.map(i => this.seatOf(br.roster[i])),
+        duel.pair.map(index => this.seatOf(bracket.roster[index])),
         Math.random,
-        { level: br.level(d.slot), slot: d.slot }
+        { level: bracket.level(duel.slot), slot: duel.slot }
       )
     );
   }
   // ---- input ----
-  action(a, el) {
-    if (a === 'exit') return this.exit();
+  action(command, el) {
+    if (command === 'exit') return this.exit();
     // The first-time guide's Skip: it never shows again.
-    if (a === 'guide-skip') {
+    if (command === 'guide-skip') {
       this.state.guide = M.GUIDE_DONE;
       this.dirty = true;
       return this.guide();
     }
-    if (a === 'settings') return this.settings();
-    if (a === 'notes') return this.openNotes();
-    if (a === 'fullscreen') {
+    if (command === 'settings') return this.settings();
+    if (command === 'notes') return this.openNotes();
+    if (command === 'fullscreen') {
       setFullscreen(!fsOn()).catch(() => {});
       return;
     }
-    if (a === 'prestige') return this.prestige();
-    if (a === 'destiny') return this.askDestiny();
-    if (a === 'shop-toggle') return this.toggleShop();
-    if (a === 'char') return this.charSheet(el.dataset.char);
-    if (a === 'deck-stats') return this.deckStats();
+    if (command === 'prestige') return this.prestige();
+    if (command === 'destiny') return this.askDestiny();
+    if (command === 'shop-toggle') return this.toggleShop();
+    if (command === 'char') return this.charSheet(el.dataset.char);
+    if (command === 'deck-stats') return this.deckStats();
     // The ON/OFF switch of a bought automation item (settings.off).
-    if (a === 'toggle-item') {
+    if (command === 'toggle-item') {
       const id = el.dataset.id,
         off = this.state.settings.off;
       if (off[id]) delete off[id];
@@ -2523,30 +2557,30 @@ export class DuelBets {
       return;
     }
     // Closes the tier tip for good.
-    if (a === 'tier-tip-ok') {
+    if (command === 'tier-tip-ok') {
       this.state.tierTip = true;
       this.dirty = true;
       el.closest('.db-tier-tip')?.remove();
       return;
     }
     // A cheat icon tapped during a duel.
-    if (a === 'cheat') {
+    if (command === 'cheat') {
       this.useCheat(el);
       return;
     }
     // Characters tab: shows another roster tier.
-    if (a === 'roster-tier') {
+    if (command === 'roster-tier') {
       this.rosterTier = el.dataset.tier;
       this.renderShop();
       return;
     }
     // An empty roster slot: choose who fills it.
-    if (a === 'slot-pick') {
+    if (command === 'slot-pick') {
       this.slotPicker(el.dataset.tier);
       return;
     }
     // Buys one more slot in a tier, then opens its picker; a refused buy shakes the button.
-    if (a === 'buy-slot') {
+    if (command === 'buy-slot') {
       if (M.buySlot(this.state, el.dataset.tier)) {
         this.dirty = true;
         this.sound('assets/sfx/purchase-coins.wav', 0.8);
@@ -2559,7 +2593,7 @@ export class DuelBets {
         });
       return;
     }
-    if (a === 'shop-tab') {
+    if (command === 'shop-tab') {
       this.shopTab = el.dataset.cat;
       this.hideTip();
       this.renderShop();
@@ -2567,28 +2601,28 @@ export class DuelBets {
       return;
     }
     // The shop's buy amount (a number, or 'max').
-    if (a === 'buy-amt') {
+    if (command === 'buy-amt') {
       this.buyN = el.dataset.n === 'max' ? 'max' : Number(el.dataset.n);
       this.renderShop();
       return;
     }
     // Buys item data-id (this.buyN levels when affordable); opening a board or a bracket also lays the screen out again
     // and shows a banner.
-    if (a === 'buy') {
+    if (command === 'buy') {
       const id = el.dataset.id,
         info = this.buyInfo(id);
-      let r = null;
+      let result = null;
       if (M.canAfford(this.state, info.cost))
         for (let i = 0; i < info.count; i++) {
-          const x = M.buy(this.state, id);
-          if (!x) break;
-          r = x;
+          const bought = M.buy(this.state, id);
+          if (!bought) break;
+          result = bought;
         }
-      if (r && this.state.guide < M.GUIDE_DONE) {
+      if (result && this.state.guide < M.GUIDE_DONE) {
         this.state.guide = M.GUIDE_DONE;
         this.guide();
       }
-      if (!r) {
+      if (!result) {
         if (!this.perf())
           el.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], {
             duration: 220
@@ -2606,16 +2640,16 @@ export class DuelBets {
         const row = this.el.shop.querySelector(`[data-item="${id}"]`);
         if (row) this.showTip(row);
       }
-      if (r.kind === 'board' || r.kind === 'bracket') {
+      if (result.kind === 'board' || result.kind === 'bracket') {
         this.sound('assets/sfx/rare-shimmer.wav', 1);
         this.layout();
         this.arrive(
-          r.kind === 'bracket'
+          result.kind === 'bracket'
             ? `.db-bracket[data-b="${this.state.brackets}"]`
             : `.db-board[data-slot="${this.state.boards}"]`
         );
         const label =
-          r.kind === 'bracket'
+          result.kind === 'bracket'
             ? this.state.brackets === 1
               ? M.bracketName(1) + '!'
               : M.bracketName(this.state.brackets) + ' open!'
@@ -2626,51 +2660,51 @@ export class DuelBets {
       return;
     }
     // Bets on seat data-seat of board data-slot.
-    if (a === 'pick') {
+    if (command === 'pick') {
       const board = this.boards[Number(el.dataset.slot) - 1];
       return board?.bet(Number(el.dataset.seat));
     }
     // Opens bracket data-b's view.
-    if (a === 'open-bracket') {
-      const b = this.brackets[Number(el.dataset.b) - 1];
-      if (b) {
-        this.openBracket = b;
+    if (command === 'open-bracket') {
+      const bracket = this.brackets[Number(el.dataset.b) - 1];
+      if (bracket) {
+        this.openBracket = bracket;
         this.layout();
       }
       return;
     }
     // The standings panel in an open bracket hides behind a burger button (remembered while the screen is open).
-    if (a === 'toggle-standings') {
+    if (command === 'toggle-standings') {
       this.sideOpen = !this.sideOpen;
       el.setAttribute('aria-expanded', this.sideOpen);
       this.el.stage.querySelector('.db-bk-open')?.classList.toggle('side-open', this.sideOpen);
       if (this.sideOpen) this.openBracket?.table?.update(null, null, false);
       return;
     }
-    if (a === 'close-bracket') {
-      const b = this.openBracket;
+    if (command === 'close-bracket') {
+      const bracket = this.openBracket;
       this.openBracket = null;
-      b?.hide();
+      bracket?.hide();
       this.layout();
       return;
     }
     // Bets on a seat of one duel in an open bracket.
-    if (a === 'bracket-pick') {
-      const b = this.brackets[Number(el.dataset.b) - 1];
-      return b?.betDuel(Number(el.dataset.duel), Number(el.dataset.seat));
+    if (command === 'bracket-pick') {
+      const bracket = this.brackets[Number(el.dataset.b) - 1];
+      return bracket?.betDuel(Number(el.dataset.duel), Number(el.dataset.seat));
     }
     // Opens a bracket's champion picker.
-    if (a === 'champion') {
-      const b = this.brackets[Number(el.dataset.b) - 1];
-      return b && this.championPicker(b);
+    if (command === 'champion') {
+      const bracket = this.brackets[Number(el.dataset.b) - 1];
+      return bracket && this.championPicker(bracket);
     }
     // No champion bet this time: the betting window closes within 1.5 s.
-    if (a === 'skip-champion') {
-      const b = this.brackets[Number(el.dataset.b) - 1];
-      if (b && b.phase === 'bet' && !b.bet) {
-        b.skipBet = true;
-        b.left = Math.min(b.left, 1500);
-        b.paintAll();
+    if (command === 'skip-champion') {
+      const bracket = this.brackets[Number(el.dataset.b) - 1];
+      if (bracket && bracket.phase === 'bet' && !bracket.bet) {
+        bracket.skipBet = true;
+        bracket.left = Math.min(bracket.left, 1500);
+        bracket.paintAll();
       }
       return;
     }
@@ -2701,40 +2735,41 @@ export class DuelBets {
     });
     if (motion() < 2 || this.state.settings.fx !== 'full') return;
     const box = this.el.fx.getBoundingClientRect(),
-      a = this.el.total.getBoundingClientRect(),
-      b = row.querySelector('.db-icon').getBoundingClientRect();
-    const x0 = a.left - box.left + a.width / 2,
-      y0 = a.top - box.top + a.height / 2,
-      x1 = b.left - box.left + b.width / 2,
-      y1 = b.top - box.top + b.height / 2;
+      totalRect = this.el.total.getBoundingClientRect(),
+      iconRect = row.querySelector('.db-icon').getBoundingClientRect();
+    const fromX = totalRect.left - box.left + totalRect.width / 2,
+      fromY = totalRect.top - box.top + totalRect.height / 2,
+      toX = iconRect.left - box.left + iconRect.width / 2,
+      toY = iconRect.top - box.top + iconRect.height / 2;
     for (let i = 0; i < 6; i++) {
-      const c = document.createElement('img');
-      c.className = 'db-coin';
-      c.alt = '';
-      c.src = assetURL('assets/ui/coins.png');
-      c.style.left = x0 + 'px';
-      c.style.top = y0 + 'px';
-      this.el.fx.append(c);
-      c.animate(
-        [
-          { opacity: 0, translate: '0 0', scale: 0.6 },
-          {
-            opacity: 1,
-            translate: `${(x1 - x0) / 2}px ${Math.min(0, (y1 - y0) / 2) - 40 - Math.random() * 30}px`,
-            scale: 1,
-            offset: 0.45
-          },
-          { opacity: 0.9, translate: `${x1 - x0}px ${y1 - y0}px`, scale: 0.5 }
-        ],
-        { duration: 520, delay: i * 40, easing: 'ease-in-out', fill: 'backwards' }
-      )
+      const coin = document.createElement('img');
+      coin.className = 'db-coin';
+      coin.alt = '';
+      coin.src = assetURL('assets/ui/coins.png');
+      coin.style.left = fromX + 'px';
+      coin.style.top = fromY + 'px';
+      this.el.fx.append(coin);
+      coin
+        .animate(
+          [
+            { opacity: 0, translate: '0 0', scale: 0.6 },
+            {
+              opacity: 1,
+              translate: `${(toX - fromX) / 2}px ${Math.min(0, (toY - fromY) / 2) - 40 - Math.random() * 30}px`,
+              scale: 1,
+              offset: 0.45
+            },
+            { opacity: 0.9, translate: `${toX - fromX}px ${toY - fromY}px`, scale: 0.5 }
+          ],
+          { duration: 520, delay: i * 40, easing: 'ease-in-out', fill: 'backwards' }
+        )
         .finished.catch(() => {})
-        .finally(() => c.remove());
+        .finally(() => coin.remove());
     }
   }
   // A board or bracket that just opened sweeps in with a gold glow.
-  arrive(sel) {
-    const el = this.el?.stage.querySelector(sel);
+  arrive(selector) {
+    const el = this.el?.stage.querySelector(selector);
     if (!el || !motion() || this.state.settings.fx === 'off' || this.perf()) return;
     el.animate(
       [
@@ -2750,8 +2785,13 @@ export class DuelBets {
     const el = from?.closest?.('.db-board,.db-bracket') || from;
     if (!el?.isConnected || !el.getClientRects().length) return null;
     const box = this.el.fx.getBoundingClientRect(),
-      r = el.getBoundingClientRect();
-    return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, w: r.width, h: r.height };
+      rect = el.getBoundingClientRect();
+    return {
+      x: rect.left - box.left + rect.width / 2,
+      y: rect.top - box.top + rect.height / 2,
+      w: rect.width,
+      h: rect.height
+    };
   }
   // Positions an overlay at a spot (see spot()), limiting its width and scaling its text with --fit.
   place(el, at) {
@@ -2768,66 +2808,67 @@ export class DuelBets {
       at = this.spot(from);
       if (!at) return;
     }
-    const b = document.createElement('div');
-    b.className = 'db-banner' + (at ? ' local' : '');
-    b.textContent = text;
-    if (at) this.place(b, at);
+    const bannerEl = document.createElement('div');
+    bannerEl.className = 'db-banner' + (at ? ' local' : '');
+    bannerEl.textContent = text;
+    if (at) this.place(bannerEl, at);
     // Banners showing at the same time stack instead of covering each other.
     const live = [...this.el.fx.querySelectorAll('.db-banner')].length;
-    if (live) b.style.marginTop = live * (at ? 34 : 60) + 'px';
-    this.el.fx.append(b);
+    if (live) bannerEl.style.marginTop = live * (at ? 34 : 60) + 'px';
+    this.el.fx.append(bannerEl);
     if (this.perf()) {
-      setTimeout(() => b.remove(), 2200);
+      setTimeout(() => bannerEl.remove(), 2200);
       return;
     } // Performance mode: the words stay, still
-    b.animate(
-      [
-        { opacity: 0, scale: 0.6 },
-        { opacity: 1, scale: 1.05, offset: 0.15 },
-        { opacity: 1, scale: 1, offset: 0.8 },
-        { opacity: 0, scale: 1 }
-      ],
-      { duration: 2200, easing: 'ease-out' }
-    )
+    bannerEl
+      .animate(
+        [
+          { opacity: 0, scale: 0.6 },
+          { opacity: 1, scale: 1.05, offset: 0.15 },
+          { opacity: 1, scale: 1, offset: 0.8 },
+          { opacity: 0, scale: 1 }
+        ],
+        { duration: 2200, easing: 'ease-out' }
+      )
       .finished.catch(() => {})
-      .finally(() => b.remove());
+      .finally(() => bannerEl.remove());
   }
   // Opens a <dialog class="db-modal"> with a title and body; clicks inside go to onClick(event, dialog); the X, the backdrop or Back closes it.
   modal(title, body, onClick) {
-    const d = document.createElement('dialog');
-    d.className = 'db-modal';
-    d.innerHTML = `<header><h2>${esc(title)}</h2><button data-close aria-label="Close">✕</button></header><div class="db-modal-body">${body}</div>`;
-    this.root.querySelector('.duel-bets').append(d);
-    d.addEventListener('click', e => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'db-modal';
+    dialog.innerHTML = `<header><h2>${esc(title)}</h2><button data-close aria-label="Close">✕</button></header><div class="db-modal-body">${body}</div>`;
+    this.root.querySelector('.duel-bets').append(dialog);
+    dialog.addEventListener('click', e => {
       if (this.skMoved) return; // a tree drag that ends outside the window is not a click
-      if (e.target.closest('[data-close]') || e.target === d) {
-        d.close();
+      if (e.target.closest('[data-close]') || e.target === dialog) {
+        dialog.close();
         return;
       }
-      onClick?.(e, d);
+      onClick?.(e, dialog);
     });
-    d.onclose = () => d.remove();
-    d.showModal();
-    return d;
+    dialog.onclose = () => dialog.remove();
+    dialog.showModal();
+    return dialog;
   }
   // Settings in sections (user, 2026-11-30: "Generally organise the settings in shadowbetting better"): Gameplay, Sound, Display,
   // Language (standalone), Cloud and devices, the standalone's links, Records and Progress. Empty sections are left out.
   settingsBody() {
-    const s = this.state.settings,
-      st = this.state.stats,
+    const settings = this.state.settings,
+      stats = this.state.stats,
       host = this.saveInfo?.() || null,
-      fs = fsMode();
+      screenMode = fsMode();
     // A settings section, left out when it has no body.
-    const sec = (title, body) => (body ? `<section class="db-set-sec"><h3>${title}</h3>${body}</section>` : '');
+    const section = (title, body) => (body ? `<section class="db-set-sec"><h3>${title}</h3>${body}</section>` : '');
     // A checkbox row with an optional hint under it.
     const box = (attr, on, label, hint = '') =>
       `<label class="db-set"><input type="checkbox" ${attr} ${on ? 'checked' : ''}> ${label}</label>${hint ? `<p class="db-set-hint">${hint}</p>` : ''}`;
     // One of the effects-level radios (fx: full, light or off).
     const radio = (value, label) =>
-      `<label class="db-set"><input type="radio" name="fx" value="${value}" ${s.fx === value ? 'checked' : ''}> ${label}</label>`;
+      `<label class="db-set"><input type="radio" name="fx" value="${value}" ${settings.fx === value ? 'checked' : ''}> ${label}</label>`;
     // A volume slider for 'music' or 'sound' (0-100).
-    const vol = k =>
-      `<label class="db-set db-vol">${k === 'music' ? 'Music' : 'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(k)) || 0}" data-vol="${k}"></label>`;
+    const volumeSlider = kind =>
+      `<label class="db-set db-vol">${kind === 'music' ? 'Music' : 'Sound effects'} <input type="range" min="0" max="100" step="5" value="${Number(this.audio.get(kind)) || 0}" data-vol="${kind}"></label>`;
     const gameplay =
       box(
         'data-destiny',
@@ -2844,20 +2885,20 @@ export class DuelBets {
       (M.itemLevel(this.state, 'autobet')
         ? box('data-auto="autobet"', M.isOn(this.state, 'autobet'), 'Auto Bet')
         : '') +
-      (IS_APP ? '' : box('data-bgpause', !s.bgRun, 'Pause when tabbed out'));
+      (IS_APP ? '' : box('data-bgpause', !settings.bgRun, 'Pause when tabbed out'));
     const sound = this.audio
-      ? `<div class="db-set-row db-set-vols">${vol('music')}${vol('sound')}</div>${box('data-coinsfx', !s.noCoins, 'Coin sounds')}${box('data-cheermusic', !s.noCheerMusic, 'Cheer music', 'When off, a full cheer bar no longer interrupts the music.')}${box('data-mute', this.audio.get('mute'), 'Mute all sounds')}`
+      ? `<div class="db-set-row db-set-vols">${volumeSlider('music')}${volumeSlider('sound')}</div>${box('data-coinsfx', !settings.noCoins, 'Coin sounds')}${box('data-cheermusic', !settings.noCheerMusic, 'Cheer music', 'When off, a full cheer bar no longer interrupts the music.')}${box('data-mute', this.audio.get('mute'), 'Mute all sounds')}`
       : '';
     const display =
-      (fs === 'api'
+      (screenMode === 'api'
         ? box('data-fullscreen', fsOn(), 'Full screen')
-        : fs === 'keys'
+        : screenMode === 'keys'
           ? '<p class="db-set-hint">Press F11 for full screen.</p>'
           : '') +
       `<p class="db-set-label">Coin effects</p><div class="db-set-row">${radio('full', 'Full')}${radio('light', 'Light')}${radio('off', 'Off')}</div>` +
       box(
         'data-perf',
-        !!s.perf,
+        !!settings.perf,
         'Performance mode',
         'Only attack arrows and activated cards move. Easier on slower phones.'
       ) +
@@ -2873,44 +2914,44 @@ export class DuelBets {
           : ["Saved on this device only. Cloud save and Link devices are in the game's Settings."]
         )
           .filter(Boolean)
-          .map(t => `<p class="db-set-hint">${t}</p>`)
+          .map(text => `<p class="db-set-hint">${text}</p>`)
           .join('')
       : '';
     const links = this.links.length
-      ? `<div class="db-links">${this.links.map((l, i) => (l.href ? `<a class="db-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<button class="db-link" data-link="${i}">${esc(l.label)}</button>`)).join('')}</div>`
+      ? `<div class="db-links">${this.links.map((link, index) => (link.href ? `<a class="db-link" href="${esc(link.href)}" target="_blank" rel="noopener">${esc(link.label)}</a>` : `<button class="db-link" data-link="${index}">${esc(link.label)}</button>`)).join('')}</div>`
       : '';
     return (
-      sec('Gameplay', gameplay) +
-      sec('Sound', sound) +
-      sec('Display', display) +
-      sec('Language', language) +
-      sec('Cloud and devices', this.cloudSection() + where) +
-      sec('Shadow Betting', links) +
+      section('Gameplay', gameplay) +
+      section('Sound', sound) +
+      section('Display', display) +
+      section('Language', language) +
+      section('Cloud and devices', this.cloudSection() + where) +
+      section('Shadow Betting', links) +
       (M.debugOn()
-        ? sec(
+        ? section(
             'Debug',
             box(
               'data-infinite',
-              s.infinite,
+              settings.infinite,
               'Infinite money',
               this.state.debugUsed ? 'Used on this save: its earnings no longer count toward sleeves.' : ''
             )
           )
         : '') +
-      sec(
+      section(
         'Records',
-        `<p>Bets placed: ${st.bets.toLocaleString()} · Correct calls: ${st.correct.toLocaleString()}<br>Exodia wins seen: ${st.exodia} · Champions called: ${st.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p>`
+        `<p>Bets placed: ${stats.bets.toLocaleString()} · Correct calls: ${stats.correct.toLocaleString()}<br>Exodia wins seen: ${stats.exodia} · Champions called: ${stats.champions}<br>Money earned: ${M.fmt(this.state.earned)}</p>`
       ) +
-      sec('Progress', '<button data-reset class="db-reset">Reset Shadow Betting</button>')
+      section('Progress', '<button data-reset class="db-reset">Reset Shadow Betting</button>')
     );
   }
   // The Settings window: Display, Sound, Gameplay, Cloud and Progress sections; one click handler reads every switch by its data- attribute.
   settings() {
     const s = this.state.settings;
-    const d = this.modal('Settings', this.settingsBody(), (e, d) => {
-      const r = e.target.closest('input[name="fx"]');
-      if (r) {
-        s.fx = r.value;
+    const dialog = this.modal('Settings', this.settingsBody(), (e, dialog) => {
+      const fxRadio = e.target.closest('input[name="fx"]');
+      if (fxRadio) {
+        s.fx = fxRadio.value;
         this.dirty = true;
       }
       const destiny = e.target.closest('[data-destiny]');
@@ -2950,9 +2991,9 @@ export class DuelBets {
         this.links[Number(link.dataset.link)]?.action?.();
         return;
       }
-      const bg = e.target.closest('[data-bgpause]');
-      if (bg) {
-        if (bg.checked) delete s.bgRun;
+      const pauseBox = e.target.closest('[data-bgpause]');
+      if (pauseBox) {
+        if (pauseBox.checked) delete s.bgRun;
         else s.bgRun = true;
         this.dirty = true;
       }
@@ -2990,11 +3031,11 @@ export class DuelBets {
         this.refreshShop();
       }
       // The box always shows the real state: a refused or pending request leaves it unticked.
-      const fs = e.target.closest('[data-fullscreen]');
-      if (fs) {
-        setFullscreen(fs.checked).catch(() => {});
+      const fullscreenBox = e.target.closest('[data-fullscreen]');
+      if (fullscreenBox) {
+        setFullscreen(fullscreenBox.checked).catch(() => {});
         setTimeout(() => {
-          fs.checked = fsOn();
+          fullscreenBox.checked = fsOn();
         }, 700);
         return;
       }
@@ -3004,99 +3045,101 @@ export class DuelBets {
         this.soundChanged();
         return;
       }
-      if (this.cloud && this.cloudClick(e, d)) return;
+      if (this.cloud && this.cloudClick(e, dialog)) return;
       if (e.target.closest('[data-reset]')) {
         if (!e.target.dataset.armed) {
           e.target.dataset.armed = '1';
           e.target.textContent = 'Tap again to erase all Shadow Betting progress';
           return;
         }
-        d.close();
+        dialog.close();
         this.reset();
       }
     });
     // Keeps the Full screen box in step when full screen changes another way (Esc, the browser's own button).
     const syncFs = () => {
-      const box = d.querySelector('[data-fullscreen]');
+      const box = dialog.querySelector('[data-fullscreen]');
       if (box) box.checked = fsOn();
     };
-    for (const k of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(k, syncFs);
-    d.addEventListener('close', () => {
-      for (const k of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(k, syncFs);
+    for (const eventName of ['fullscreenchange', 'webkitfullscreenchange'])
+      document.addEventListener(eventName, syncFs);
+    dialog.addEventListener('close', () => {
+      for (const eventName of ['fullscreenchange', 'webkitfullscreenchange'])
+        document.removeEventListener(eventName, syncFs);
     });
     // FPS Cap: applied while dragging, saved when let go; only Shadow Betting's save changes.
-    d.addEventListener('input', e => {
+    dialog.addEventListener('input', e => {
       if (e.target.dataset?.fps !== undefined) this.setFps(e.target.value, e.target);
     });
-    d.addEventListener('change', e => {
+    dialog.addEventListener('change', e => {
       if (e.target.dataset?.fps !== undefined) {
         this.setFps(e.target.value, e.target);
         this.save();
       }
     });
     if (this.audio)
-      d.addEventListener('input', e => {
-        const k = e.target.dataset?.vol;
-        if (k) {
-          this.audio.set(k, Number(e.target.value));
+      dialog.addEventListener('input', e => {
+        const kind = e.target.dataset?.vol;
+        if (kind) {
+          this.audio.set(kind, Number(e.target.value));
           this.soundChanged();
         }
       });
   }
   // Sets the FPS cap (steps of 10, 30 to 120; 120 is stored as no value) and updates the number next to the slider.
   setFps(value, input = null) {
-    const s = this.state.settings,
-      f = Math.max(30, Math.min(120, Math.round(Number(value) / 10) * 10 || 120));
-    if (f === 120) delete s.fps;
-    else s.fps = f;
+    const settings = this.state.settings,
+      cap = Math.max(FPS_MIN, Math.min(FPS_MAX, Math.round(Number(value) / FPS_STEP) * FPS_STEP || FPS_MAX));
+    if (cap === FPS_MAX) delete settings.fps;
+    else settings.fps = cap;
     this.dirty = true;
     this.applyFps();
     const out = input?.parentElement?.querySelector?.('.db-fps-val');
-    if (out) out.textContent = f + ' FPS';
+    if (out) out.textContent = cap + ' FPS';
   }
   // A volume or mute change reaches the applause loop at once (the other sounds read the level when they play).
   soundChanged() {
-    const a = this.applauseEl;
-    if (!a?.src) return;
-    const v = this.volume();
-    if (!v) {
+    const audio = this.applauseEl;
+    if (!audio?.src) return;
+    const volume = this.volume();
+    if (!volume) {
       clearInterval(this.applauseFade);
-      a.pause();
+      audio.pause();
       return;
     }
     if ((this.state.cheerLeft || 0) > 0) {
-      if (a.paused) this.applause(true);
-      else balancedVolume(a, v, 0.85);
+      if (audio.paused) this.applause(true);
+      else balancedVolume(audio, volume, 0.85);
     }
   }
   // ---- cloud save (standalone only) ----
   cloudSection() {
-    const c = this.cloud;
-    if (!c) return '';
-    const st = c.status();
-    const when = st.updatedAt
-      ? `Last cloud save: ${new Date(st.updatedAt).toLocaleString()}`
+    const cloud = this.cloud;
+    if (!cloud) return '';
+    const status = cloud.status();
+    const when = status.updatedAt
+      ? `Last cloud save: ${new Date(status.updatedAt).toLocaleString()}`
       : 'Not saved to the cloud yet';
-    return `<label class="db-set"><input type="checkbox" data-cloud ${st.on ? 'checked' : ''}> Save to the cloud every minute</label>${st.on ? `<p class="db-cloud">Your code: <b class="db-cloud-code" data-no-i18n>${esc(st.code)}</b> <button class="db-link" data-cloud-copy>Copy</button><br><small>${esc(st.error || when)}</small><br><small>Keep this code: it restores your progress on any device.</small></p>` : ''}<p class="db-cloud">Restore from a code<br><input class="db-cloud-in" data-cloud-in placeholder="K7QXM-4TB9R" maxlength="11" autocomplete="off" spellcheck="false" data-no-i18n> <button class="db-link" data-cloud-load>Restore</button></p><p class="db-cloud-msg" role="status"></p>`;
+    return `<label class="db-set"><input type="checkbox" data-cloud ${status.on ? 'checked' : ''}> Save to the cloud every minute</label>${status.on ? `<p class="db-cloud">Your code: <b class="db-cloud-code" data-no-i18n>${esc(status.code)}</b> <button class="db-link" data-cloud-copy>Copy</button><br><small>${esc(status.error || when)}</small><br><small>Keep this code: it restores your progress on any device.</small></p>` : ''}<p class="db-cloud">Restore from a code<br><input class="db-cloud-in" data-cloud-in placeholder="K7QXM-4TB9R" maxlength="11" autocomplete="off" spellcheck="false" data-no-i18n> <button class="db-link" data-cloud-load>Restore</button></p><p class="db-cloud-msg" role="status"></p>`;
   }
   // Clicks inside the Cloud save section of Settings: the on / off box and the upload / restore buttons.
-  cloudClick(e, d) {
-    const c = this.cloud,
-      msg = d.querySelector('.db-cloud-msg');
+  cloudClick(e, dialog) {
+    const cloud = this.cloud,
+      msg = dialog.querySelector('.db-cloud-msg');
     const box = e.target.closest('[data-cloud]');
     if (box) {
-      c.setEnabled(box.checked);
+      cloud.setEnabled(box.checked);
       if (box.checked) {
         this.save();
-        c.upload().catch(() => {});
+        cloud.upload().catch(() => {});
       }
-      this.reopenSettings(d);
+      this.reopenSettings(dialog);
       return true;
     }
     const copy = e.target.closest('[data-cloud-copy]');
     if (copy) {
       navigator.clipboard
-        ?.writeText(c.code() || '')
+        ?.writeText(cloud.code() || '')
         .then(() => {
           copy.textContent = 'Copied';
         })
@@ -3105,23 +3148,24 @@ export class DuelBets {
     }
     const load = e.target.closest('[data-cloud-load]');
     if (!load) return false;
-    const input = d.querySelector('[data-cloud-in]'),
+    const input = dialog.querySelector('[data-cloud-in]'),
       found = this.cloudFound;
     // Second tap on the same code: replace this device's progress and start again from the restored save.
-    if (found && found.code === c.normalize(input.value)) {
+    if (found && found.code === cloud.normalize(input.value)) {
       this.noSave = true;
       clearInterval(this.saveTimer);
-      c.restore(found);
+      cloud.restore(found);
       location.reload();
       return true;
     }
     this.cloudFound = null;
     load.disabled = true;
     msg.textContent = 'Looking for your save…';
-    c.fetchSave(input.value)
-      .then(f => {
-        this.cloudFound = f;
-        msg.textContent = `Found a save with ${M.fmt(f.earned)} earned. Tap Restore again to replace this device's progress.`;
+    cloud
+      .fetchSave(input.value)
+      .then(fetched => {
+        this.cloudFound = fetched;
+        msg.textContent = `Found a save with ${M.fmt(fetched.earned)} earned. Tap Restore again to replace this device's progress.`;
       })
       .catch(err => {
         msg.textContent = err.message;
@@ -3132,8 +3176,8 @@ export class DuelBets {
     return true;
   }
   // Closes and reopens Settings so it shows changed state.
-  reopenSettings(d) {
-    d.close();
+  reopenSettings(dialog) {
+    dialog.close();
     this.settings();
   }
   // ---- update notes (idle-bets-notes.js) ----
@@ -3159,9 +3203,9 @@ export class DuelBets {
     if (!this.notesPopup) return;
     N.loadNotes().then(entries => {
       if (!this.el) return;
-      const d = N.popupDecision(entries, this.seenNotes(), { freshPlayer: this.freshPlayer });
-      if (d === 'mark') this.markNotesSeen(entries);
-      else if (d === 'show') {
+      const decision = N.popupDecision(entries, this.seenNotes(), { freshPlayer: this.freshPlayer });
+      if (decision === 'mark') this.markNotesSeen(entries);
+      else if (decision === 'show') {
         this.notesDue = true;
         this.paintBell(true);
       }
@@ -3169,10 +3213,10 @@ export class DuelBets {
   }
   // Remembers the newest note as seen and hides the bell's dot.
   markNotesSeen(entries) {
-    const v = N.newest(entries);
-    if (v)
+    const version = N.newest(entries);
+    if (version)
       try {
-        localStorage.setItem(N.NOTES_SEEN_KEY, v);
+        localStorage.setItem(N.NOTES_SEEN_KEY, version);
       } catch {}
     this.notesDue = null;
     this.paintBell(false);
@@ -3198,45 +3242,54 @@ export class DuelBets {
   // One question, once, after some progress (user, 2026-11-29: "Ask players on the standalone version if they would
   // like to enable cloud saves as well"). Closing it counts as an answer; Settings can still turn it on.
   cloudPrompt() {
-    const c = this.cloud;
-    c.markAsked();
+    const cloud = this.cloud;
+    cloud.markAsked();
     this.modal(
       'Cloud save',
       '<p>Save your progress online? It uploads once a minute while you play, and a code lets you restore it on any device.</p><div class="db-links"><button class="db-link on" data-cloud-yes>Turn on</button><button class="db-link" data-close>Not now</button></div>',
-      (e, d) => {
+      (e, dialog) => {
         if (!e.target.closest('[data-cloud-yes]')) return;
-        c.setEnabled(true);
+        cloud.setEnabled(true);
         this.save();
-        c.upload().catch(() => {});
-        d.close();
+        cloud.upload().catch(() => {});
+        dialog.close();
         this.settings();
       }
     );
   }
-  // CPU deck stats: every finished duel on your boards and brackets, per deck, best to worst. Ranked by a smoothed
-  // win rate ((wins+1)/(duels+2)) so a 1–0 deck doesn't outrank a 40–10 one; decks with no duels yet come last.
-  // Built fresh each time it opens and every 10 seconds while it stays open.
-  // CPU deck stats, laid out like the main game's Stats tab (the user, Discord 2026-11-27): tier tabs (Ultimate Collectors
-  // apart), a search box, sortable columns and a win-rate cell shaded red to green, stronger with more duels.
+  // CPU deck stats: every finished duel on your boards and brackets, per deck, laid out like the main game's Stats tab (the
+  // user, Discord 2026-11-27): tier tabs (Ultimate Collectors apart), a search box, sortable columns and a win-rate cell
+  // shaded red to green, stronger with more duels. Built fresh each time it opens and every 10 seconds while it stays open.
+  // statsGroups: [tier tab, rows] for every tab with recorded duels; decks with no duels yet are left out.
   statsGroups() {
     const stats = this.state.deckStats || {},
       order = ['Opening Duel', 'Tier 1', 'Tier 2', 'Tier 3', 'Endless', 'World Championship', 'Ultimate Collectors'],
       groups = new Map();
-    for (const d of this.pool) {
-      const [g, w, ex] = stats[d.id + ':' + d.tier] || [0, 0, 0];
-      if (!g) continue;
-      const seat = this.seatOf(d),
-        k = this.chars[d.id]?.ultimate_collector ? 'Ultimate Collectors' : d.label;
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push({ id: d.id, name: seat.name, sprite: seat.sprite, g, w, l: g - w, ex, rate: w / g });
+    for (const deck of this.pool) {
+      const [duels, wins, exodiaWins] = stats[deck.id + ':' + deck.tier] || [0, 0, 0];
+      if (!duels) continue;
+      const seat = this.seatOf(deck),
+        group = this.chars[deck.id]?.ultimate_collector ? 'Ultimate Collectors' : deck.label;
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push({
+        id: deck.id,
+        name: seat.name,
+        sprite: seat.sprite,
+        g: duels,
+        w: wins,
+        l: duels - wins,
+        ex: exodiaWins,
+        rate: wins / duels
+      });
     }
-    return order.filter(k => groups.has(k)).map(k => [k, groups.get(k)]);
+    return order.filter(group => groups.has(group)).map(group => [group, groups.get(group)]);
   }
   // HTML of the Deck stats table: a tier picker, a search box and sortable columns of the duels recorded so far.
   deckStatsHTML() {
     const groups = this.statsGroups();
     if (!groups.length) return '<p class="db-empty">No CPU duels recorded yet.</p>';
-    const pick = groups.find(([k]) => k === this.statsTier) || groups.find(([k]) => k === 'Tier 1') || groups[0];
+    const pick =
+      groups.find(([group]) => group === this.statsTier) || groups.find(([group]) => group === 'Tier 1') || groups[0];
     this.statsTier = pick[0];
     const sort = this.statsSort || { k: 'g', dir: -1 },
       rows = pick[1]
@@ -3245,76 +3298,77 @@ export class DuelBets {
           (a, b) => (sort.k === 'name' ? a.name.localeCompare(b.name) : a[sort.k] - b[sort.k]) * sort.dir || b.g - a.g
         );
     // A row's background: red to green by win rate, stronger as more duels are recorded.
-    const shade = r =>
-      `background:hsla(${Math.round(r.rate * 120)},55%,42%,${(Math.min(1, r.g / 10) * 0.35 + 0.06).toFixed(2)})`;
+    const shade = row =>
+      `background:hsla(${Math.round(row.rate * 120)},55%,42%,${(Math.min(1, row.g / 10) * 0.35 + 0.06).toFixed(2)})`;
     // A sortable column heading; ▼ or ▲ marks the sorted column.
-    const head = (k, label) =>
-      `<th scope="col"><button data-ssort="${k}" class="${sort.k === k ? 'on' : ''}">${label}${sort.k === k ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
-    const tabs = `<div class="db-stats-tabs" role="tablist">${groups.map(([k]) => `<button role="tab" data-stier="${esc(k)}" aria-selected="${k === pick[0]}" class="${k === pick[0] ? 'on' : ''}">${esc(k === 'Opening Duel' ? 'Opening duel' : k)}</button>`).join('')}</div>`;
-    const q = (this.statsQuery || '').toLowerCase();
+    const head = (key, label) =>
+      `<th scope="col"><button data-ssort="${key}" class="${sort.k === key ? 'on' : ''}">${label}${sort.k === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
+    const tabs = `<div class="db-stats-tabs" role="tablist">${groups.map(([group]) => `<button role="tab" data-stier="${esc(group)}" aria-selected="${group === pick[0]}" class="${group === pick[0] ? 'on' : ''}">${esc(group === 'Opening Duel' ? 'Opening duel' : group)}</button>`).join('')}</div>`;
+    const query = (this.statsQuery || '').toLowerCase();
     return `${tabs}<input class="db-stats-search" type="search" placeholder="Search CPUs" value="${esc(this.statsQuery || '')}" data-squery><div class="db-stats-table-wrap"><table class="db-stats"><thead><tr>${head('name', 'CPU')}${head('g', 'Duels')}${head('w', 'Wins')}${head('l', 'Losses')}${head('rate', 'Win rate')}</tr></thead><tbody>${rows
       .map(
-        r =>
-          `<tr data-name="${esc(r.name.toLowerCase())}" ${q && !r.name.toLowerCase().includes(q) ? 'hidden' : ''}><th scope="row"><span class="db-stats-name"><img loading="lazy" alt="" src="${assetURL('assets/' + r.sprite)}">${esc(r.name)}</span></th><td>${r.g}</td><td>${r.w}</td><td>${r.l}</td><td class="db-stats-rate" style="${shade(r)}">${Math.round(r.rate * 100)}%</td></tr>`
+        row =>
+          `<tr data-name="${esc(row.name.toLowerCase())}" ${query && !row.name.toLowerCase().includes(query) ? 'hidden' : ''}><th scope="row"><span class="db-stats-name"><img loading="lazy" alt="" src="${assetURL('assets/' + row.sprite)}">${esc(row.name)}</span></th><td>${row.g}</td><td>${row.w}</td><td>${row.l}</td><td class="db-stats-rate" style="${shade(row)}">${Math.round(row.rate * 100)}%</td></tr>`
       )
       .join('')}</tbody></table></div>`;
   }
   // The Deck stats window; repaints keep the scroll position and the search box focus.
   deckStats() {
     const paint = () => {
-      const wrap = d.querySelector('.db-stats-wrap'),
-        body = d.querySelector('.db-modal-body'),
+      const wrap = dialog.querySelector('.db-stats-wrap'),
+        body = dialog.querySelector('.db-modal-body'),
         top = body.scrollTop,
         focus = document.activeElement?.matches?.('[data-squery]');
       wrap.innerHTML = this.deckStatsHTML();
       body.scrollTop = top;
       if (focus) {
-        const i = wrap.querySelector('[data-squery]');
-        i.focus();
-        i.setSelectionRange(i.value.length, i.value.length);
+        const input = wrap.querySelector('[data-squery]');
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
       }
     };
-    const d = this.modal('CPU deck stats', `<div class="db-stats-wrap">${this.deckStatsHTML()}</div>`, e => {
-      const t = e.target.closest('[data-stier]');
-      if (t) {
-        this.statsTier = t.dataset.stier;
+    const dialog = this.modal('CPU deck stats', `<div class="db-stats-wrap">${this.deckStatsHTML()}</div>`, e => {
+      const tab = e.target.closest('[data-stier]');
+      if (tab) {
+        this.statsTier = tab.dataset.stier;
         paint();
         return;
       }
-      const s = e.target.closest('[data-ssort]');
-      if (s) {
-        const k = s.dataset.ssort,
-          cur = this.statsSort || { k: 'g', dir: -1 };
-        this.statsSort = { k, dir: cur.k === k ? -cur.dir : k === 'name' ? 1 : -1 };
+      const sortButton = e.target.closest('[data-ssort]');
+      if (sortButton) {
+        const key = sortButton.dataset.ssort,
+          current = this.statsSort || { k: 'g', dir: -1 };
+        this.statsSort = { k: key, dir: current.k === key ? -current.dir : key === 'name' ? 1 : -1 };
         paint();
       }
     });
-    d.classList.add('db-stats-modal');
-    d.addEventListener('input', e => {
+    dialog.classList.add('db-stats-modal');
+    dialog.addEventListener('input', e => {
       if (!e.target.matches('[data-squery]')) return;
       this.statsQuery = e.target.value;
-      const q = e.target.value.toLowerCase();
-      for (const tr of d.querySelectorAll('.db-stats tbody tr')) tr.hidden = !!q && !tr.dataset.name.includes(q);
+      const query = e.target.value.toLowerCase();
+      for (const tr of dialog.querySelectorAll('.db-stats tbody tr'))
+        tr.hidden = !!query && !tr.dataset.name.includes(query);
     });
     const timer = setInterval(() => {
-      if (!d.open || !this.el) {
+      if (!dialog.open || !this.el) {
         clearInterval(timer);
         return;
       }
       paint();
     }, 10000);
-    d.addEventListener('close', () => clearInterval(timer));
+    dialog.addEventListener('close', () => clearInterval(timer));
   }
   // Reset Shadow Betting: throws away every board and starts from a fresh state, keeping the Infinite money debug switch.
   reset() {
-    for (const b of this.boards) b.destroy();
-    for (const b of this.brackets) b.destroy();
+    for (const board of this.boards) board.destroy();
+    for (const bracket of this.brackets) bracket.destroy();
     this.boards = [];
     this.brackets = [];
     this.openBracket = null;
-    const inf = this.state.settings.infinite;
+    const infinite = this.state.settings.infinite;
     this.state = M.newState();
-    this.state.settings.infinite = inf;
+    this.state.settings.infinite = infinite;
     try {
       localStorage.setItem(RESET_MARK, String(Date.now()));
     } catch {}
@@ -3325,22 +3379,22 @@ export class DuelBets {
     this.paintDestiny();
   }
   // The Champion bet window of a bracket: choose which of its CPUs will finish with the most wins.
-  championPicker(b) {
-    if (b.phase !== 'bet' || b.bet) return;
-    const stake = M.championStake(this.state, b.index),
-      pay = M.championPayout(this.state, b.index);
+  championPicker(bracket) {
+    if (bracket.phase !== 'bet' || bracket.bet) return;
+    const stake = M.championStake(this.state, bracket.index),
+      pay = M.championPayout(this.state, bracket.index);
     this.modal(
-      `${M.bracketName(b.index)} · Who takes it?`,
-      `<p>Bet ${M.fmt(stake)} · the CPU with the most wins after ${M.BRACKET_ROUNDS} rounds pays ${M.fmt(pay)}.</p><div class="db-roster">${b.roster
-        .map((d, i) => {
-          const s = this.seatOf(d);
-          return `<button data-pick="${i}" ${M.canAfford(this.state, stake) ? '' : 'disabled'}><img loading="lazy" alt="" src="${assetURL('assets/' + s.sprite)}"><span>${esc(s.name)}</span>${this.tierChip(s.label)}</button>`;
+      `${M.bracketName(bracket.index)} · Who takes it?`,
+      `<p>Bet ${M.fmt(stake)} · the CPU with the most wins after ${M.BRACKET_ROUNDS} rounds pays ${M.fmt(pay)}.</p><div class="db-roster">${bracket.roster
+        .map((entry, index) => {
+          const seat = this.seatOf(entry);
+          return `<button data-pick="${index}" ${M.canAfford(this.state, stake) ? '' : 'disabled'}><img loading="lazy" alt="" src="${assetURL('assets/' + seat.sprite)}"><span>${esc(seat.name)}</span>${this.tierChip(seat.label)}</button>`;
         })
         .join('')}</div>`,
-      (e, d) => {
-        const p = e.target.closest('[data-pick]');
-        if (!p) return;
-        if (b.betChampion(Number(p.dataset.pick))) d.close();
+      (e, dialog) => {
+        const pickButton = e.target.closest('[data-pick]');
+        if (!pickButton) return;
+        if (bracket.betChampion(Number(pickButton.dataset.pick))) dialog.close();
       }
     );
   }
@@ -3359,46 +3413,51 @@ export class DuelBets {
   // A Destiny Duel played in the Free Duel screen ended: {winner (0 you, 1 the opponent, 2 a draw), record (from bet)}.
   // Loading the save already refunded the stake and reset the milestone (an unfinished Destiny Duel), so the stake is taken
   // again and the result applied by the same rules as DestinyDuel.finish.
-  settleDestiny({ winner, record: p } = {}) {
-    const s = this.state;
-    if (!p || !(p.stake >= 0) || ![0, 1, 2].includes(winner)) return;
-    if (!s.settings.infinite) s.coins = Math.max(0, s.coins - p.stake);
-    s.destiny = p.k;
-    s.destinyPlayed = (s.destinyPlayed || 0) + 1;
+  settleDestiny({ winner, record } = {}) {
+    const state = this.state;
+    if (!record || !(record.stake >= 0) || ![0, 1, 2].includes(winner)) return;
+    if (!state.settings.infinite) state.coins = Math.max(0, state.coins - record.stake);
+    state.destiny = record.k;
+    state.destinyPlayed = (state.destinyPlayed || 0) + 1;
     const won = winner === 0,
-      joins = won && p.chosen != null && M.rosterWin(s, p.pickTier, p.chosen);
-    let html, cls;
+      joins = won && record.chosen != null && M.rosterWin(state, record.pickTier, record.chosen);
+    let message, tone;
     if (winner > 1) {
-      if (!s.settings.infinite) s.coins += p.stake;
-      html = 'No winner · your bet comes back';
-      cls = '';
+      if (!state.settings.infinite) state.coins += record.stake;
+      message = 'No winner · your bet comes back';
+      tone = '';
     } else if (won) {
-      const pay = p.stake * M.DESTINY_PAYOUT;
-      M.earn(s, pay);
-      s.stats.destinyWins = (s.stats.destinyWins || 0) + 1;
-      html = `Destiny! ${M.fmt(pay)} coins${joins ? ` · ${p.names?.[0] || ''} joins your roster` : ''}`;
-      cls = 'good';
+      const pay = record.stake * M.DESTINY_PAYOUT;
+      M.earn(state, pay);
+      state.stats.destinyWins = (state.stats.destinyWins || 0) + 1;
+      message = `Destiny! ${M.fmt(pay)} coins${joins ? ` · ${record.names?.[0] || ''} joins your roster` : ''}`;
+      tone = 'good';
       this.boardSound('assets/sfx/perfect-chime.wav', 1);
     } else {
-      html = `${p.names?.[1] || 'The opponent'} wins · fate said no`;
-      cls = 'bad';
+      message = `${record.names?.[1] || 'The opponent'} wins · fate said no`;
+      tone = 'bad';
       this.boardSound('assets/sfx/negation.wav', 0.8);
     }
-    if (!won) s.destiny = M.destinyMilestone(p.k - 1) || M.DESTINY_FIRST - 1;
-    else s.destiny = Math.max(s.destiny || 0, M.destinyMilestone(Math.floor(Math.log10(Math.max(1, s.coins)) + 1e-9)));
+    if (!won) state.destiny = M.destinyMilestone(record.k - 1) || M.DESTINY_FIRST - 1;
+    else
+      state.destiny = Math.max(
+        state.destiny || 0,
+        M.destinyMilestone(Math.floor(Math.log10(Math.max(1, state.coins)) + 1e-9))
+      );
     this.dirty = true;
     this.save();
     this.paintTotal(true);
     this.refreshShop();
     this.paintDestiny();
-    this.destinyNote = { html, cls };
-    this.modal('Destiny Duel', `<div class="db-result ${cls}"><b>${esc(html)}</b></div>`);
+    this.destinyNote = { html: message, cls: tone };
+    this.modal('Destiny Duel', `<div class="db-result ${tone}"><b>${esc(message)}</b></div>`);
   }
   // Back button / Escape: closes the top window, then an opened bracket, else leaves (the standalone has nowhere to go back to).
   back() {
-    const d = [...this.root.querySelectorAll('.db-modal[open]')].pop();
-    /* the top one: a sleeve picker over a character page */ if (d) {
-      d.close();
+    // The top one: a sleeve picker over a character page.
+    const dialog = [...this.root.querySelectorAll('.db-modal[open]')].pop();
+    if (dialog) {
+      dialog.close();
       return;
     }
     if (this.openBracket) {
@@ -3410,13 +3469,13 @@ export class DuelBets {
   // Tears everything down: refunds stakes in play, saves, stops the timers and listeners and gives back the game's frame cap and <html> classes.
   destroy() {
     // Stakes on duels still playing come back: nothing is decided while the screen is closed.
-    for (const b of this.boards) b.refund();
-    for (const b of this.brackets) b.refund();
+    for (const board of this.boards) board.refund();
+    for (const bracket of this.brackets) bracket.refund();
     this.save();
     clearTimeout(this.timer);
     clearInterval(this.saveTimer);
-    for (const b of this.boards) b.destroy();
-    for (const b of this.brackets) b.destroy();
+    for (const board of this.boards) board.destroy();
+    for (const bracket of this.brackets) bracket.destroy();
     this.supply.close();
     html.classList.remove('db-perf');
     this.restoreFps();
@@ -3434,15 +3493,14 @@ export class DuelBets {
     document.removeEventListener('visibilitychange', this.onVisible);
     this.portrait?.removeEventListener('change', this.placeMoney);
     removeEventListener('pagehide', this.onHide);
-    for (const v of this.voices || []) v.pause();
+    for (const voice of this.voices || []) voice.pause();
     this.el = null;
   }
 }
 
-// One replayed duel. el = the board's DOM (null while nobody is looking).
-// Cheat icons (user, 2026-11-28): on a duel you bet on, each new turn may pop up Fire (500 damage to the opponent), a Cross
-// (+500 LP) or, rarer, a Hand (draw 1). Tapped, the duel is recorded again from the same seed with the cheat at the start of
-// your duelist's next Standby Phase, and the board carries on with that version (identical until then).
+// Cheat icons (user, 2026-11-28): on a duel you bet on, a phase change may pop up Fire (damage to the opponent), a Cross
+// (LP) or, rarer, a Hand (a draw); see Replay.maybeCheat. Tapped, the duel is recorded again from the same seed with the
+// cheat at the next phase change, and the board carries on with that version (identical until then).
 // Exodia: the card's artwork (cropped from the card image) in a spinning, glowing frame (user, 2026-11-29).
 // Icons of the four cheat buttons shown on a board (inline SVG; Exodia uses its card art as a ring).
 const CHEAT_ICONS = {
@@ -3454,7 +3512,6 @@ const CHEAT_ICONS = {
   heal: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#2ecc71" stroke="#eafff2" stroke-width="1.4" stroke-linejoin="round"/></svg>'
 };
 // Cheer tap pops (user, 2026-11-29): a little megaphone or a heart floating up from the tap.
-// The two icons (a megaphone and a heart) that float up from a cheer tap.
 const CHEER_POPS = [
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h3l9-5v14l-9-5H3z" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 14l1.5 5h2.5l-1.4-4.4" fill="#ff7ab8" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M18 9.5q1.6 2.5 0 5M20.5 7.5q3 4.5 0 9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9-9.6C2 7.4 4.3 4.5 7.4 4.5c2 0 3.6 1.1 4.6 2.7 1-1.6 2.6-2.7 4.6-2.7 3.1 0 5.4 2.9 4.4 6.4-1.5 5-9 9.6-9 9.6z" fill="#ff4f8b" stroke="#2a0a1c" stroke-width="1.4" stroke-linejoin="round"/><path d="M7 8.2c.6-1 1.6-1.5 2.6-1.4" stroke="#ffd0e2" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>'
@@ -3516,27 +3573,27 @@ const SUMMON_SFX = new Map(
     'assets/sfx/summon-96561011.mp3',
     'assets/sfx/summon-98502113.mp3',
     'assets/sfx/summon-99267150.mp3'
-  ].map(p => [Number(p.match(/summon-(\d+)/)[1]), p])
+  ].map(path => [Number(path.match(/summon-(\d+)/)[1]), path])
 );
 const CHEAT_LIFE = 4000; // ms an icon stays up
 // One duel being played back on a BoardView: it follows the recorded timeline tl (schedule, frames, events) by game time and collects the money earned during it.
 class Replay {
   // level and slot decide the payout tier and the board; pick is the seat bet on (null: not bet on); start skips into the timeline; quiet turns cheats off.
-  constructor(game, tl, { level, slot, pick = null, start = 0, quiet = false }) {
-    Object.assign(this, { game, tl, level, slot, pick, quiet });
+  constructor(game, timeline, { level, slot, pick = null, start = 0, quiet = false }) {
+    Object.assign(this, { game, tl: timeline, level, slot, pick, quiet });
     this.turnN = 0;
     this.cheats = [];
-    this.sched = M.schedule(tl);
+    this.sched = M.schedule(timeline);
     this.t = start;
     this.i = 0;
     this.pending = 0;
     this.earned = 0;
-    this.seats = tl.seats.map(s => game.seatOf(s));
+    this.seats = timeline.seats.map(seat => game.seatOf(seat));
     // Joining part-way (a bracket opened mid-round): what already happened pays at once.
     if (start > 0) {
       let lump = 0;
-      while (this.i < tl.frames.length && this.sched.at[this.i] <= start) {
-        lump += M.eventIncome(game.state, tl.frames[this.i][0], level);
+      while (this.i < timeline.frames.length && this.sched.at[this.i] <= start) {
+        lump += M.eventIncome(game.state, timeline.frames[this.i][0], level);
         this.i++;
       }
       this.earned += lump;
@@ -3559,34 +3616,34 @@ class Replay {
       this.hold = 0;
     } // a cheat being recorded or explained: this board waits
     this.t += dt;
-    const s = this.game.state;
+    const state = this.game.state;
     let shown = null,
       events = [];
     while (this.i < this.tl.frames.length && this.sched.at[this.i] <= this.t) {
-      const f = this.tl.frames[this.i++];
-      events.push(...f[0]);
-      if (f[1]) shown = f[1];
-      for (const e of f[0]) {
-        if (e[0] === 't') {
+      const frame = this.tl.frames[this.i++];
+      events.push(...frame[0]);
+      if (frame[1]) shown = frame[1];
+      for (const event of frame[0]) {
+        if (event[0] === 't') {
           this.turnN++;
           this.phaseN = 0;
-        } else if (e[0] === 'p') {
-          this.phaseN = e[1];
+        } else if (event[0] === 'p') {
+          this.phaseN = event[1];
           if (view) this.maybeCheat(view, this.exodiaAt != null && this.t >= this.exodiaAt ? 'exodia' : null);
         }
       }
       if (!this.quiet) {
-        const v = M.eventIncome(s, f[0], this.level);
-        this.pending += v;
-        this.earned += v;
+        const income = M.eventIncome(state, frame[0], this.level);
+        this.pending += income;
+        this.earned += income;
       }
     }
     if (view && (shown || events.length)) view.frame(shown, events, this);
     if (this.pending > 0 && (this.game.clock - (this.paidAt || 0) > 350 || this.done)) {
       this.paidAt = this.game.clock;
-      const v = this.pending;
+      const due = this.pending;
       this.pending = 0;
-      this.game.gain(v, { from: view?.root || anchor, size: 'small' });
+      this.game.gain(due, { from: view?.root || anchor, size: 'small' });
     }
   }
   // The final outcome (winner and reason) of the recorded duel.
@@ -3597,17 +3654,17 @@ class Replay {
   // 8 s, like a cheat) until it arrives; it then carries on from the same moment (what already paid stays paid). ctx: whose
   // upgrades apply (idle-bets-model upgradeIds). onSwap(): the caller redraws.
   fairPlay(ctx, onSwap = () => {}) {
-    const g = this.game,
+    const game = this.game,
       old = this.tl;
-    if (!old || old.cheat || this.done || g.supply.fitsCtx(old, ctx)) return false;
-    this.hold = g.clock || 1;
-    g.supply
+    if (!old || old.cheat || this.done || game.supply.fitsCtx(old, ctx)) return false;
+    this.hold = game.clock || 1;
+    game.supply
       .rerecord(old, ctx)
-      .then(tl => {
+      .then(recorded => {
         this.hold = 0;
         if (this.done || this.tl !== old) return;
-        tl.seed = old.seed;
-        this.swap(tl);
+        recorded.seed = old.seed;
+        this.swap(recorded);
         onSwap();
       })
       .catch(() => {
@@ -3616,20 +3673,20 @@ class Replay {
     return true;
   }
   // Replaces the timeline with another recording of the same duel (Fair Fight), resetting the replay's progress counters.
-  swap(tl) {
-    this.tl = tl;
-    this.sched = M.schedule(tl);
+  swap(timeline) {
+    this.tl = timeline;
+    this.sched = M.schedule(timeline);
     this.i = 0;
     this.turnN = 0;
     this.phaseN = 0;
     this.cheats = [];
     this.cheatTl = null;
-    while (this.i < tl.frames.length && this.sched.at[this.i] < this.t) {
-      for (const e of tl.frames[this.i][0]) {
-        if (e[0] === 't') {
+    while (this.i < timeline.frames.length && this.sched.at[this.i] < this.t) {
+      for (const event of timeline.frames[this.i][0]) {
+        if (event[0] === 't') {
           this.turnN++;
           this.phaseN = 0;
-        } else if (e[0] === 'p') this.phaseN = e[1];
+        } else if (event[0] === 'p') this.phaseN = event[1];
       }
       this.i++;
     }
@@ -3651,70 +3708,72 @@ class Replay {
     }
     if (!this.cheatOk) return;
     if (forced) this.exodiaAt = null;
-    const b = document.createElement('button');
-    b.className = 'db-cheat ' + kind;
-    b.dataset.db = 'cheat';
-    b.dataset.kind = kind;
+    const icon = document.createElement('button');
+    icon.className = 'db-cheat ' + kind;
+    icon.dataset.db = 'cheat';
+    icon.dataset.kind = kind;
     {
-      const n = M.cheatAmount(this.game.state, kind);
-      b.title =
+      const amount = M.cheatAmount(this.game.state, kind);
+      icon.title =
         M.CHEATS[kind].label +
         ': ' +
         (kind === 'fire'
-          ? n + ' damage'
+          ? amount + ' damage'
           : kind === 'heal'
-            ? '+' + n + ' LP'
+            ? '+' + amount + ' LP'
             : kind === 'draw'
-              ? '+' + n + (n > 1 ? ' cards' : ' card')
+              ? '+' + amount + (amount > 1 ? ' cards' : ' card')
               : M.CHEATS[kind].text);
     }
-    b.innerHTML = CHEAT_ICONS[kind];
-    b.style.left = 15 + Math.random() * 60 + '%';
-    b.style.top = 20 + Math.random() * 50 + '%';
-    b.replay = this;
-    b.view = view;
-    (view.field || view.root).append(b);
-    if (this.game.cheatTip(kind, this, b)) return; // first time: a tip, and the board waits until it is closed
+    icon.innerHTML = CHEAT_ICONS[kind];
+    icon.style.left = 15 + Math.random() * 60 + '%';
+    icon.style.top = 20 + Math.random() * 50 + '%';
+    icon.replay = this;
+    icon.view = view;
+    (view.field || view.root).append(icon);
+    if (this.game.cheatTip(kind, this, icon)) return; // first time: a tip, and the board waits until it is closed
     const every = M.autoCheatEvery(this.game.state);
     this.game.cheatsShown = (this.game.cheatsShown || 0) + 1; // Sleight of Hand
     if (every && this.game.cheatsShown % every === 0) {
-      b.classList.add('auto');
+      icon.classList.add('auto');
       setTimeout(() => {
-        if (b.isConnected) this.game.useCheat(b);
+        if (icon.isConnected) this.game.useCheat(icon);
       }, 700);
     }
-    setTimeout(() => b.remove(), CHEAT_LIFE);
+    setTimeout(() => icon.remove(), CHEAT_LIFE);
   }
   // A tapped cheat: record the duel again with every cheat so far; switch over if the board has not passed the point yet.
   // The board waits (about half a second) while the duel is recorded again, so the cheat lands at the next phase change.
   // Its LP change shows as a normal damage/heal number; a draw shows as a normal draw.
   cheat(kind, view) {
-    const c = {
+    const cheat = {
       kind,
       turn: this.turnN,
       phase: this.phaseN || 0,
       p: this.pick,
       amt: M.cheatAmount(this.game.state, kind)
     };
-    this.cheats.push(c);
+    this.cheats.push(cheat);
     const old = this.tl;
     this.hold = this.game.clock || 1;
     this.game.supply
       .recordCheat(old, this.cheats.map(M.cheatScript).join(String.fromCharCode(10)))
-      .then(tl => {
+      .then(recorded => {
         this.hold = 0;
         if (this.done || this.tl !== old) return;
         const same =
-          tl.frames.length >= this.i &&
-          tl.frames.slice(0, this.i).every((f, k) => JSON.stringify(f[0]) === JSON.stringify(old.frames[k][0]));
+          recorded.frames.length >= this.i &&
+          recorded.frames
+            .slice(0, this.i)
+            .every((frame, index) => JSON.stringify(frame[0]) === JSON.stringify(old.frames[index][0]));
         if (!same) {
           this.cheats.pop();
           view?.toast?.('Too late!');
           return;
         }
-        tl.seed = old.seed;
-        this.tl = tl;
-        this.sched = M.schedule(tl);
+        recorded.seed = old.seed;
+        this.tl = recorded;
+        this.sched = M.schedule(recorded);
       })
       .catch(() => {
         this.hold = 0;
@@ -3742,14 +3801,28 @@ const PLACE_NAMES = {
   32: 'Banished',
   64: 'Extra Deck'
 };
+// EDOPro values the play screen and the boards read: card locations, the Field Zone's sequence in the Spell & Trap row,
+// and the position bits (face-up: POS_FACEUP_ATTACK 1 | POS_FACEUP_DEFENSE 4; defence: POS_FACEUP_DEFENSE 4 |
+// POS_FACEDOWN_DEFENSE 8).
+const LOCATION_HAND = 2;
+const LOCATION_MZONE = 4;
+const LOCATION_SZONE = 8;
+const LOCATION_GRAVE = 16;
+const LOCATION_EXTRA = 64;
+const FIELD_ZONE_SEQUENCE = 5;
+const POS_FACEUP = 5;
+const POS_DEFENSE = 12;
+// Every duel's starting LP, and the EDOPro win reason of Destiny Board (counted in the stats).
+const START_LP = 8000;
+const WIN_REASON_DESTINY_BOARD = 21;
 // The screen of a Destiny Duel the player plays: hand, prompt bar and card menus over the Destiny board; the rules come from idle-bets-play.js.
 class PlayScreen {
   // view is the Destiny board's BoardView, raw and seed describe the recorded duel to replay live.
-  constructor(game, dd, { view, raw, seed }) {
-    Object.assign(this, { game, dd, view, raw, seed });
+  constructor(game, destiny, { view, raw, seed }) {
+    Object.assign(this, { game, dd: destiny, view, raw, seed });
     this.sel = new Set();
     this.dead = false;
-    const stage = dd.stage;
+    const stage = destiny.stage;
     this.hand = document.createElement('div');
     this.hand.className = 'db-pl-hand';
     this.bar = document.createElement('div');
@@ -3768,9 +3841,9 @@ class PlayScreen {
   }
   // Loads the duel engine (duel.js) and idle-bets-play.js lazily, then starts the live duel; stops quietly if the screen was closed meanwhile.
   async start() {
-    const [{ MobileDuel }, P] = await Promise.all([import('./duel.js'), import('./idle-bets-play.js')]);
+    const [{ MobileDuel }, playRules] = await Promise.all([import('./duel.js'), import('./idle-bets-play.js')]);
     if (this.dead) return;
-    this.P = P;
+    this.P = playRules;
     const engine = await new MobileDuel(this.game.supply.cards).init();
     if (this.dead) {
       engine.destroy();
@@ -3778,12 +3851,12 @@ class PlayScreen {
     }
     this.engine = engine;
     // The recorded deck list of seat s (keyed 'id:tier').
-    const deck = s => this.game.deckList[s.id + ':' + s.tier],
+    const seatDeck = seat => this.game.deckList[seat.id + ':' + seat.tier],
       mods = this.game.supply.modsFor(this.raw) || {};
-    this.play = new P.PlayDuel(engine, {
-      decks: this.raw.map(deck),
+    this.play = new playRules.PlayDuel(engine, {
+      decks: this.raw.map(seatDeck),
       seed: this.seed,
-      lp: mods.lp || [8000, 8000],
+      lp: mods.lp || [START_LP, START_LP],
       passives: mods.passives || ''
     });
     this.flush();
@@ -3792,40 +3865,40 @@ class PlayScreen {
   // The engine's news onto the board: the same rows and events a recorded duel has.
   flush() {
     const { boardRow, frameEvents } = this.P,
-      s = this.play.state,
-      ev = frameEvents(this.engine, this.engine.visuals.splice(0)),
-      board = [boardRow(0, s), boardRow(1, s)],
+      state = this.play.state,
+      events = frameEvents(this.engine, this.engine.visuals.splice(0)),
+      board = [boardRow(0, state), boardRow(1, state)],
       key = JSON.stringify(board),
       changed = key !== this.key;
     this.key = key;
-    if (ev.length || changed) this.view.frame(changed ? board : null, ev, null);
-    this.moved = ev.length > 0 || changed;
-    this.paintOwn(s);
+    if (events.length || changed) this.view.frame(changed ? board : null, events, null);
+    this.moved = events.length > 0 || changed;
+    this.paintOwn(state);
   }
   // Your own face-down cards show their art (dimmed), like in the real game.
-  paintOwn(s) {
-    const v = this.view.sides[0],
-      me = s.players[0];
-    me.monsters.forEach((c, i) => {
-      const z = v.mz[i];
-      if (!z) return;
-      const down = !!c && !(c.position & 5);
-      if (down) this.view.card(z, c.code);
-      z.classList.toggle('mine-set', down);
+  paintOwn(state) {
+    const side = this.view.sides[0],
+      own = state.players[0];
+    own.monsters.forEach((card, i) => {
+      const zone = side.mz[i];
+      if (!zone) return;
+      const down = !!card && !(card.position & POS_FACEUP);
+      if (down) this.view.card(zone, card.code);
+      zone.classList.toggle('mine-set', down);
     });
-    me.spells.slice(0, 6).forEach((c, i) => {
-      const z = i < 5 ? v.st[i] : v.field;
-      if (!z) return;
-      const down = !!c && !(c.position & 5);
-      if (down) this.view.card(z, c.code);
-      z.classList.toggle('mine-set', down);
+    own.spells.slice(0, 6).forEach((card, i) => {
+      const zone = i < 5 ? side.st[i] : side.field;
+      if (!zone) return;
+      const down = !!card && !(card.position & POS_FACEUP);
+      if (down) this.view.card(zone, card.code);
+      zone.classList.toggle('mine-set', down);
     });
   }
   // Next: answer the player's automatic prompts, wait for the player, or let the CPU move (slower after something visible).
   pump() {
     clearTimeout(this.timer);
     if (this.dead || !this.play) return;
-    for (let n = 0; n < 50 && this.play.autoMine(); n++) this.flush();
+    for (let tries = 0; tries < 50 && this.play.autoMine(); tries++) this.flush();
     if (this.play.done) {
       this.paint();
       this.dd.played(this.play.result());
@@ -3890,15 +3963,15 @@ class PlayScreen {
   // Redraws hand, highlights and the prompt bar for the engine's current question (buttons, a card list to pick from or a find box).
   paint() {
     const ui = this.P.promptModel(this.play),
-      s = this.play.state;
+      state = this.play.state;
     this.ui = ui;
-    this.paintHand(s);
+    this.paintHand(state);
     this.paintMarks();
     const head = `<b>${esc(ui.title)}</b>${ui.text ? `<span>${esc(ui.text)}</span>` : ''}`;
     if (ui.kind === 'select') {
-      const sel = ui.select,
+      const select = ui.select,
         valid = this.play.selectValid([...this.sel]);
-      this.bar.innerHTML = `${head}<div class="db-pl-pick">${sel.cards.map((c, i) => `<button data-pl-pick="${i}" class="${this.sel.has(i) ? 'on' : ''}"><img alt="" src="${esc(c.code ? cardSrc(c.code) : assetURL(CARD_BACK))}"><span data-no-i18n>${esc(c.code ? this.play.name(c.code) : '')}</span><small>${esc((c.controller ? 'Opponent · ' : '') + (PLACE_NAMES[c.location] || ''))}${sel.sum ? ` · ${c.amount & 65535}` : ''}</small></button>`).join('')}</div><div class="db-pl-btns"><button data-pl-ok class="go" ${valid ? '' : 'disabled'}>Confirm</button>${sel.cancel ? '<button data-pl-cancel>Cancel</button>' : ''}</div>`;
+      this.bar.innerHTML = `${head}<div class="db-pl-pick">${select.cards.map((card, i) => `<button data-pl-pick="${i}" class="${this.sel.has(i) ? 'on' : ''}"><img alt="" src="${esc(card.code ? cardSrc(card.code) : assetURL(CARD_BACK))}"><span data-no-i18n>${esc(card.code ? this.play.name(card.code) : '')}</span><small>${esc((card.controller ? 'Opponent · ' : '') + (PLACE_NAMES[card.location] || ''))}${select.sum ? ` · ${card.amount & 65535}` : ''}</small></button>`).join('')}</div><div class="db-pl-btns"><button data-pl-ok class="go" ${valid ? '' : 'disabled'}>Confirm</button>${select.cancel ? '<button data-pl-cancel>Cancel</button>' : ''}</div>`;
       return;
     }
     if (ui.kind === 'announce') {
@@ -3906,180 +3979,213 @@ class PlayScreen {
       this.findList('');
       return;
     }
-    this.bar.innerHTML = `${head}<div class="db-pl-btns">${ui.buttons.map((b, i) => `<button data-pl-btn="${i}" class="${/^(Yes|Battle Phase|Main Phase 2|Confirm)$/.test(b.label) ? 'go' : ''}">${b.code ? `<img alt="" src="${esc(cardSrc(b.code))}">` : ''}<span>${esc(b.label)}</span>${b.detail ? `<small>${esc(b.detail)}</small>` : ''}</button>`).join('')}</div>`;
+    this.bar.innerHTML = `${head}<div class="db-pl-btns">${ui.buttons.map((button, i) => `<button data-pl-btn="${i}" class="${/^(Yes|Battle Phase|Main Phase 2|Confirm)$/.test(button.label) ? 'go' : ''}">${button.code ? `<img alt="" src="${esc(cardSrc(button.code))}">` : ''}<span>${esc(button.label)}</span>${button.detail ? `<small>${esc(button.detail)}</small>` : ''}</button>`).join('')}</div>`;
   }
   // Search box of long card lists: shows the first 24 labels that contain the text.
-  findList(q) {
+  findList(text) {
     const box = this.bar.querySelector('.db-pl-found');
     if (!box || !this.ui) return;
-    const f = q.trim().toLowerCase();
-    this.found = this.ui.buttons.filter(b => !f || b.label.toLowerCase().includes(f)).slice(0, 24);
+    const needle = text.trim().toLowerCase();
+    this.found = this.ui.buttons.filter(button => !needle || button.label.toLowerCase().includes(needle)).slice(0, 24);
     box.innerHTML = this.found
-      .map((b, i) => `<button data-pl-found="${i}" data-no-i18n>${esc(b.label)}</button>`)
+      .map((button, i) => `<button data-pl-found="${i}" data-no-i18n>${esc(button.label)}</button>`)
       .join('');
   }
   // Draws the player's hand; usable cards glow and picked ones are marked.
-  paintHand(s) {
+  paintHand(state) {
     const usable = this.play.usable(),
-      sel = this.ui?.kind === 'select' ? this.ui.select.cards : [];
-    this.hand.innerHTML = s.players[0].hand
-      .map((c, i) => {
-        if (!c) return '';
-        const me = { controller: 0, location: 2, sequence: i },
-          can = usable.some(u => this.P.sameCard(u, me)),
-          k = sel.findIndex(x => this.P.sameCard(x, me));
-        return `<button data-hand="${i}" class="${can ? 'can' : ''}${k >= 0 ? ' pick' : ''}${k >= 0 && this.sel.has(k) ? ' picked' : ''}"><img alt="" src="${esc(cardSrc(c.code))}"></button>`;
+      choices = this.ui?.kind === 'select' ? this.ui.select.cards : [];
+    this.hand.innerHTML = state.players[0].hand
+      .map((card, i) => {
+        if (!card) return '';
+        const place = { controller: 0, location: LOCATION_HAND, sequence: i },
+          can = usable.some(entry => this.P.sameCard(entry, place)),
+          choiceIndex = choices.findIndex(choice => this.P.sameCard(choice, place));
+        return `<button data-hand="${i}" class="${can ? 'can' : ''}${choiceIndex >= 0 ? ' pick' : ''}${choiceIndex >= 0 && this.sel.has(choiceIndex) ? ' picked' : ''}"><img alt="" src="${esc(cardSrc(card.code))}"></button>`;
       })
       .join('');
   }
   // The board zone element for a card (controller + EDOPro location and sequence), or null.
-  zoneOf(c) {
-    const v = this.view.sides[c.controller];
-    if (!v) return null;
-    if (c.location === 4) return v.mz[c.sequence];
-    if (c.location === 8) return c.sequence < 5 ? v.st[c.sequence] : c.sequence === 5 ? v.field : null;
-    if (c.location === 16) return v.grave;
-    if (c.location === 64) return v.extra;
+  zoneOf(card) {
+    const side = this.view.sides[card.controller];
+    if (!side) return null;
+    if (card.location === LOCATION_MZONE) return side.mz[card.sequence];
+    if (card.location === LOCATION_SZONE)
+      return card.sequence < FIELD_ZONE_SEQUENCE
+        ? side.st[card.sequence]
+        : card.sequence === FIELD_ZONE_SEQUENCE
+          ? side.field
+          : null;
+    if (card.location === LOCATION_GRAVE) return side.grave;
+    if (card.location === LOCATION_EXTRA) return side.extra;
     return null;
   }
   // Marks the zones holding usable cards (can) and selected ones (pick).
   paintMarks() {
-    for (const z of this.view.root.querySelectorAll('.z.can,.z.pick')) z.classList.remove('can', 'pick', 'picked');
+    for (const zone of this.view.root.querySelectorAll('.z.can,.z.pick'))
+      zone.classList.remove('can', 'pick', 'picked');
     if (!this.ui) return;
-    for (const c of this.play.usable()) this.zoneOf(c)?.classList.add('can');
+    for (const card of this.play.usable()) this.zoneOf(card)?.classList.add('can');
     if (this.ui.kind === 'select')
-      this.ui.select.cards.forEach((c, i) => {
-        const z = this.zoneOf(c);
-        if (z) {
-          z.classList.add('pick');
-          z.classList.toggle('picked', this.sel.has(i));
+      this.ui.select.cards.forEach((card, i) => {
+        const zone = this.zoneOf(card);
+        if (zone) {
+          zone.classList.add('pick');
+          zone.classList.toggle('picked', this.sel.has(i));
         }
       });
   }
   // The other direction: the card (controller, location, sequence) shown in a board zone element.
-  cardAt(z) {
-    const p = z.classList.contains('p1') ? 1 : 0,
-      s = this.play.state.players[p];
-    const m = [...z.classList].map(c => /^([ms])(\d)$/.exec(c)).find(Boolean);
-    if (z.classList.contains('mz') && m)
-      return { controller: p, location: 4, sequence: +m[2], card: s.monsters[+m[2]] };
-    if (z.classList.contains('field')) return { controller: p, location: 8, sequence: 5, card: s.spells[5] };
-    if (z.classList.contains('st') && m) return { controller: p, location: 8, sequence: +m[2], card: s.spells[+m[2]] };
-    if (z.classList.contains('grave')) return { controller: p, location: 16, list: s.grave.filter(Boolean) };
-    if (z.classList.contains('extra') && p === 0)
-      return { controller: 0, location: 64, list: this.engine.query(0, 64).filter(Boolean) };
+  cardAt(zone) {
+    const seat = zone.classList.contains('p1') ? 1 : 0,
+      player = this.play.state.players[seat];
+    const slotMatch = [...zone.classList].map(className => /^([ms])(\d)$/.exec(className)).find(Boolean);
+    if (zone.classList.contains('mz') && slotMatch)
+      return {
+        controller: seat,
+        location: LOCATION_MZONE,
+        sequence: +slotMatch[2],
+        card: player.monsters[+slotMatch[2]]
+      };
+    if (zone.classList.contains('field'))
+      return {
+        controller: seat,
+        location: LOCATION_SZONE,
+        sequence: FIELD_ZONE_SEQUENCE,
+        card: player.spells[FIELD_ZONE_SEQUENCE]
+      };
+    if (zone.classList.contains('st') && slotMatch)
+      return {
+        controller: seat,
+        location: LOCATION_SZONE,
+        sequence: +slotMatch[2],
+        card: player.spells[+slotMatch[2]]
+      };
+    if (zone.classList.contains('grave'))
+      return { controller: seat, location: LOCATION_GRAVE, list: player.grave.filter(Boolean) };
+    if (zone.classList.contains('extra') && seat === 0)
+      return { controller: 0, location: LOCATION_EXTRA, list: this.engine.query(0, LOCATION_EXTRA).filter(Boolean) };
     return null;
   }
   // Every tap in the duel stage: prompt buttons, hand cards, zone cards and menu actions.
   tap(e) {
     if (!this.play || this.dead) return;
-    const t = e.target;
-    const btn = t.closest('[data-pl-btn]');
+    const target = e.target;
+    const btn = target.closest('[data-pl-btn]');
     if (btn) {
-      const b = this.ui?.buttons[Number(btn.dataset.plBtn)];
-      if (b) this.answer(b.response);
+      const choice = this.ui?.buttons[Number(btn.dataset.plBtn)];
+      if (choice) this.answer(choice.response);
       return;
     }
-    const fd = t.closest('[data-pl-found]');
-    if (fd) {
-      const b = this.found?.[Number(fd.dataset.plFound)];
-      if (b) this.answer(b.response);
+    const foundButton = target.closest('[data-pl-found]');
+    if (foundButton) {
+      const choice = this.found?.[Number(foundButton.dataset.plFound)];
+      if (choice) this.answer(choice.response);
       return;
     }
-    const pk = t.closest('[data-pl-pick]');
-    if (pk) {
-      this.toggle(Number(pk.dataset.plPick));
+    const pickButton = target.closest('[data-pl-pick]');
+    if (pickButton) {
+      this.toggle(Number(pickButton.dataset.plPick));
       return;
     }
-    if (t.closest('[data-pl-ok]')) {
-      const idx = [...this.sel];
-      if (this.play.selectValid(idx)) this.answer(this.play.selectResponse(idx));
+    if (target.closest('[data-pl-ok]')) {
+      const picked = [...this.sel];
+      if (this.play.selectValid(picked)) this.answer(this.play.selectResponse(picked));
       return;
     }
-    if (t.closest('[data-pl-cancel]')) {
+    if (target.closest('[data-pl-cancel]')) {
       this.answer(this.play.cancelResponse());
       return;
     }
-    const act = t.closest('[data-pl-act]');
-    if (act) {
-      const a = this.menuActs?.[Number(act.dataset.plAct)];
-      if (a) this.answer(a.response);
+    const actButton = target.closest('[data-pl-act]');
+    if (actButton) {
+      const menuAction = this.menuActs?.[Number(actButton.dataset.plAct)];
+      if (menuAction) this.answer(menuAction.response);
       return;
     }
-    if (t.closest('[data-pl-close]') || t.classList.contains('db-pl-menu')) {
+    if (target.closest('[data-pl-close]') || target.classList.contains('db-pl-menu')) {
       this.closeMenu();
       return;
     }
-    const h = t.closest('[data-hand]');
-    if (h) {
-      const i = Number(h.dataset.hand);
-      this.cardTap({ controller: 0, location: 2, sequence: i, card: this.play.state.players[0].hand[i] });
+    const handButton = target.closest('[data-hand]');
+    if (handButton) {
+      const index = Number(handButton.dataset.hand);
+      this.cardTap({
+        controller: 0,
+        location: LOCATION_HAND,
+        sequence: index,
+        card: this.play.state.players[0].hand[index]
+      });
       return;
     }
-    const z = t.closest('.db-board .z');
-    if (z) {
-      const c = this.cardAt(z);
-      if (c) this.cardTap(c);
+    const zone = target.closest('.db-board .z');
+    if (zone) {
+      const place = this.cardAt(zone);
+      if (place) this.cardTap(place);
     }
   }
   // Picks or unpicks the i-th card of a selection prompt; a prompt for exactly one card is answered by the tap itself (except tributes).
-  toggle(i) {
+  toggle(index) {
     const ui = this.ui;
     if (ui?.kind !== 'select') return;
-    const m = this.play.pending;
+    const pending = this.play.pending;
     // One card to pick: the tap is the answer.
-    if (!ui.select.sum && m.min === 1 && m.max === 1 && m.type !== this.P.M.SELECT_TRIBUTE) {
-      this.answer(this.play.selectResponse([i]));
+    if (!ui.select.sum && pending.min === 1 && pending.max === 1 && pending.type !== this.P.M.SELECT_TRIBUTE) {
+      this.answer(this.play.selectResponse([index]));
       return;
     }
-    if (this.sel.has(i)) this.sel.delete(i);
-    else this.sel.add(i);
+    if (this.sel.has(index)) this.sel.delete(index);
+    else this.sel.add(index);
     this.paint();
   }
   // A card was tapped: picks it when a selection is open, else opens its menu of usable actions.
-  cardTap(c) {
+  cardTap(place) {
     if (this.ui?.kind === 'select') {
-      const k = this.ui.select.cards.findIndex(x => this.P.sameCard(x, c));
-      if (k >= 0) {
-        this.toggle(k);
+      const choiceIndex = this.ui.select.cards.findIndex(choice => this.P.sameCard(choice, place));
+      if (choiceIndex >= 0) {
+        this.toggle(choiceIndex);
         return;
       }
     }
-    if (c.list) {
+    if (place.list) {
       this.menu(
-        c.location === 16 ? (c.controller ? 'Opponent’s Graveyard' : 'Your Graveyard') : 'Extra Deck',
-        c.list.length
-          ? `<div class="db-pl-list">${c.list.map(x => `<img alt="" src="${esc(cardSrc(x.code))}" title="${esc(this.play.name(x.code))}">`).join('')}</div>`
+        place.location === LOCATION_GRAVE
+          ? place.controller
+            ? 'Opponent’s Graveyard'
+            : 'Your Graveyard'
+          : 'Extra Deck',
+        place.list.length
+          ? `<div class="db-pl-list">${place.list.map(entry => `<img alt="" src="${esc(cardSrc(entry.code))}" title="${esc(this.play.name(entry.code))}">`).join('')}</div>`
           : `<p>${esc('Empty.')}</p>`,
         []
       );
       return;
     }
-    const card = c.card;
+    const card = place.card;
     if (!card) return;
-    const hidden = c.controller === 1 && (c.location === 2 || !(card.position & 5));
+    const hidden = place.controller === 1 && (place.location === LOCATION_HAND || !(card.position & POS_FACEUP));
     if (hidden) {
       this.menu('Face-down card', '', []);
       return;
     }
-    this.menu(this.play.name(card.code), this.cardInfo(card), this.play.actionsFor(c), card.code);
+    this.menu(this.play.name(card.code), this.cardInfo(card), this.play.actionsFor(place), card.code);
   }
   // HTML of a card's stats line and effect text for its menu.
   cardInfo(card) {
-    const d = this.game.cards.get(card.code) || {},
-      mon = /Monster/.test(d.type || '') || card.location === 4;
-    const stats = mon
-      ? `<p class="db-pl-stats">${d.level ? `Level ${d.level} · ` : ''}${esc([d.attribute, d.race].filter(Boolean).join(' · '))}<br><b>ATK ${statText(card.location === 4 ? card.attack : (d.atk ?? '?'))} / DEF ${statText(card.location === 4 ? card.defense : (d.defense ?? '?'))}</b></p>`
-      : `<p class="db-pl-stats">${esc(d.type || '')}</p>`;
-    return `${stats}<p class="db-pl-text" data-no-i18n>${esc(d.desc || '')}</p>`;
+    const data = this.game.cards.get(card.code) || {},
+      isMonster = /Monster/.test(data.type || '') || card.location === LOCATION_MZONE;
+    const stats = isMonster
+      ? `<p class="db-pl-stats">${data.level ? `Level ${data.level} · ` : ''}${esc([data.attribute, data.race].filter(Boolean).join(' · '))}<br><b>ATK ${statText(card.location === LOCATION_MZONE ? card.attack : (data.atk ?? '?'))} / DEF ${statText(card.location === LOCATION_MZONE ? card.defense : (data.defense ?? '?'))}</b></p>`
+      : `<p class="db-pl-stats">${esc(data.type || '')}</p>`;
+    return `${stats}<p class="db-pl-text" data-no-i18n>${esc(data.desc || '')}</p>`;
   }
   // Shows the card menu (picture, text, action buttons).
-  menu(title, html, acts, code = 0) {
+  menu(title, body, acts, code = 0) {
     this.closeMenu();
     this.menuActs = acts;
     const el = document.createElement('div');
     el.className = 'db-pl-menu';
-    el.innerHTML = `<div class="db-pl-card">${code ? `<img alt="" src="${esc(cardFull(code))}">` : ''}<div><h3 data-no-i18n>${esc(title)}</h3>${html}<div class="db-pl-btns">${acts.map((a, i) => `<button data-pl-act="${i}" class="go"><span>${esc(a.label)}</span>${a.detail ? `<small>${esc(a.detail)}</small>` : ''}</button>`).join('')}<button data-pl-close>Close</button></div></div></div>`;
+    el.innerHTML = `<div class="db-pl-card">${code ? `<img alt="" src="${esc(cardFull(code))}">` : ''}<div><h3 data-no-i18n>${esc(title)}</h3>${body}<div class="db-pl-btns">${acts.map((action, i) => `<button data-pl-act="${i}" class="go"><span>${esc(action.label)}</span>${action.detail ? `<small>${esc(action.detail)}</small>` : ''}</button>`).join('')}<button data-pl-close>Close</button></div></div></div>`;
     this.dd.stage.append(el);
     this.menuEl = el;
   }
@@ -4114,18 +4220,18 @@ class PlayScreen {
 // The Destiny Duel screen: a full-screen, everything-else-paused duel at 1x speed with an all-in bet paying a flat 5x; its phases are load / choose / intro / play / result.
 class DestinyDuel {
   // k is the milestone number that triggered it (game.state.destiny); an unfinished one is marked in state.destinyOpen and refunded on the next start.
-  constructor(game, k) {
-    Object.assign(this, { game, k });
-    const s = game.state;
+  constructor(game, milestone) {
+    Object.assign(this, { game, k: milestone });
+    const state = game.state;
     // Marked open until it ends: a duel that never finishes (reload, closed app, failed recording) opens again, bet refunded.
-    s.destinyOpen = { k, prev: s.destiny || 0, stake: 0 };
-    s.destiny = k;
+    state.destinyOpen = { k: milestone, prev: state.destiny || 0, stake: 0 };
+    state.destiny = milestone;
     game.dirty = true;
     game.save();
     this.t = 0;
     this.phase = 'load';
-    this.auto = M.destinyAuto(s); // Auto-play Destiny Duels (Settings › Gameplay): the CPU plays your duelist too (autoPlay)
-    for (const d of game.root.querySelectorAll('dialog[open]')) d.close();
+    this.auto = M.destinyAuto(state); // Auto-play Destiny Duels (Settings › Gameplay): the CPU plays your duelist too (autoPlay)
+    for (const dialog of game.root.querySelectorAll('dialog[open]')) dialog.close();
     game.hideTip?.();
     this.el = document.createElement('div');
     this.el.className = 'db-destiny';
@@ -4135,27 +4241,27 @@ class DestinyDuel {
     game.boardSound(DESTINY_SOUND, 1);
     // No Skip in Destiny Duels (user, 2026-11-30: "remove the skip button from destiny duels").
     // The first four Destiny Duels: choose a duelist of the next roster tier; your bet rides on them (user, 2026-11-27).
-    this.pickTier = M.rosterPickTier(s);
+    this.pickTier = M.rosterPickTier(state);
     if (this.pickTier) {
       this.phase = 'choose';
       this.paintChoose();
       return;
     }
     // Always two duelists of the same tier (user, 2026-11-26), recorded at the front of the queue.
-    const sup = game.supply;
+    const supply = game.supply;
     let pair = null;
     for (let i = 0; i < 30 && !pair; i++) {
-      const a = sup.randomSeat(),
-        same = sup.pool.filter(d => d.label === a.label && game.who(d.id) !== game.who(a.id));
-      if (same.length) pair = [a, game.pickFrom(same)];
+      const first = supply.randomSeat(),
+        same = supply.pool.filter(deck => deck.label === first.label && game.who(deck.id) !== game.who(first.id));
+      if (same.length) pair = [first, game.pickFrom(same)];
     }
-    (pair ? sup.record(pair, true) : sup.take())
-      .then(tl => {
+    (pair ? supply.record(pair, true) : supply.take())
+      .then(recorded => {
         if (this.dead) {
-          sup.release(tl);
+          supply.release(recorded);
           return;
         }
-        this.tl = tl;
+        this.tl = recorded;
         this.phase = 'intro';
         this.paintIntro();
       })
@@ -4163,16 +4269,16 @@ class DestinyDuel {
   }
   // The duelist picking window of the first Destiny Duels (one duelist of the next roster tier joins the roster if the duel is won).
   paintChoose() {
-    const g = this.game,
-      t = this.pickTier,
-      short = M.ROSTER_SHORT[t],
-      ids = [...new Set(g.pool.filter(p => p.label === t).map(p => g.who(p.id)))].sort((a, b) =>
-        g.charView(a).name.localeCompare(g.charView(b).name)
+    const game = this.game,
+      tier = this.pickTier,
+      short = M.ROSTER_SHORT[tier],
+      ids = [...new Set(game.pool.filter(deck => deck.label === tier).map(deck => game.who(deck.id)))].sort((a, b) =>
+        game.charView(a).name.localeCompare(game.charView(b).name)
       );
-    this.stage.innerHTML = `<div class="db-dd-choose"><p class="db-dd-hint">Choose your ${short} duelist</p><p>${esc(this.auto ? `The CPU duels as them, with all ${M.fmt(Math.floor(g.state.coins))} coins you hold riding on it.` : `You duel as them, with all ${M.fmt(Math.floor(g.state.coins))} coins you hold riding on it.`)}</p><p>${esc('Win and you get 5× back and they join your roster (Characters tab), where you can upgrade them.')}</p><div class="db-roster-grid">${ids
+    this.stage.innerHTML = `<div class="db-dd-choose"><p class="db-dd-hint">Choose your ${short} duelist</p><p>${esc(this.auto ? `The CPU duels as them, with all ${M.fmt(Math.floor(game.state.coins))} coins you hold riding on it.` : `You duel as them, with all ${M.fmt(Math.floor(game.state.coins))} coins you hold riding on it.`)}</p><p>${esc('Win and you get 5× back and they join your roster (Characters tab), where you can upgrade them.')}</p><div class="db-roster-grid">${ids
       .map(id => {
-        const v = g.charView(id);
-        return `<button class="db-char" data-dd="choose" data-id="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + v.sprite))}"><span>${esc(v.name)}</span></button>`;
+        const character = game.charView(id);
+        return `<button class="db-char" data-dd="choose" data-id="${id}"><img loading="lazy" alt="" src="${esc(assetURL('assets/' + character.sprite))}"><span>${esc(character.name)}</span></button>`;
       })
       .join('')}</div></div>`;
     // Taps while mashing the cheer bar must not pick a duelist (user, 2026-11-29): the portraits take taps only once shown.
@@ -4181,26 +4287,26 @@ class DestinyDuel {
     grid?.classList.add('wait');
     setTimeout(() => grid?.classList.remove('wait'), 1100);
     this.el.onclick = e => {
-      const b = e.target.closest('[data-dd="choose"]');
-      if (!b || this.phase !== 'choose' || performance.now() < this.chooseAt) return;
-      this.chosen = Number(b.dataset.id);
+      const button = e.target.closest('[data-dd="choose"]');
+      if (!button || this.phase !== 'choose' || performance.now() < this.chooseAt) return;
+      this.chosen = Number(button.dataset.id);
       this.phase = 'load';
-      g.state.destinyTut = true;
-      b.classList.add('picked');
-      b.closest('.db-roster-grid')?.classList.add('locked'); // the pick is final: the others go dim and can't be tapped
+      game.state.destinyTut = true;
+      button.classList.add('picked');
+      button.closest('.db-roster-grid')?.classList.add('locked'); // the pick is final: the others go dim and can't be tapped
 
-      const sup = g.supply,
-        mine = g.deckFor(this.chosen, t),
-        foes = g.pool.filter(p => p.label === t && g.who(p.id) !== g.who(this.chosen));
+      const supply = game.supply,
+        mine = game.deckFor(this.chosen, tier),
+        foes = game.pool.filter(deck => deck.label === tier && game.who(deck.id) !== game.who(this.chosen));
       this.stage.innerHTML = '<div class="db-dd-wait"><span class="db-spinner"></span></div>';
-      sup
-        .record([mine, g.pickFrom(foes)], true)
-        .then(tl => {
+      supply
+        .record([mine, game.pickFrom(foes)], true)
+        .then(recorded => {
           if (this.dead) {
-            sup.release(tl);
+            supply.release(recorded);
             return;
           }
-          this.tl = tl;
+          this.tl = recorded;
           this.phase = 'intro';
           this.t = 0;
           this.paintIntro();
@@ -4210,47 +4316,46 @@ class DestinyDuel {
   }
   // Intro: the two duelists; with a chosen duelist the bet is placed at once, else tap one after DESTINY_INTRO.
   paintIntro() {
-    const g = this.game,
-      seats = this.tl.seats.map(x => g.seatOf(x));
+    const game = this.game,
+      seats = this.tl.seats.map(seat => game.seatOf(seat));
     this.seats = seats;
     if (this.chosen != null) {
-      // your chosen duelist: the bet rides on them by itself
       // Shown already selected (user, 2026-11-29): the duelist you chose carries the bet; no tap needed.
-      this.stage.innerHTML = `<div class="db-dd-intro"><div class="db-dd-side p0 chosen" aria-label="Your pick: ${esc(seats[0].name)}"><i class="db-dd-pickmark">YOUR PICK</i><img alt="" src="${esc(assetURL('assets/' + (seats[0].sprite || '')))}"><b>${esc(seats[0].name)}</b>${g.tierChip(seats[0].label)}</div><div class="db-dd-vs">VS</div><div class="db-dd-side p1"><img alt="" src="${esc(assetURL('assets/' + (seats[1].sprite || '')))}"><b>${esc(seats[1].name)}</b>${g.tierChip(seats[1].label)}</div></div><div class="db-dd-bet"><p>${esc(`All in on ${seats[0].name}: ${M.fmt(Math.floor(g.state.coins))} coins.`)}</p><p>${esc(`A win pays ${M.fmt(Math.floor(g.state.coins) * M.DESTINY_PAYOUT)} and ${seats[0].name} joins your roster.`)}</p></div>`;
+      this.stage.innerHTML = `<div class="db-dd-intro"><div class="db-dd-side p0 chosen" aria-label="Your pick: ${esc(seats[0].name)}"><i class="db-dd-pickmark">YOUR PICK</i><img alt="" src="${esc(assetURL('assets/' + (seats[0].sprite || '')))}"><b>${esc(seats[0].name)}</b>${game.tierChip(seats[0].label)}</div><div class="db-dd-vs">VS</div><div class="db-dd-side p1"><img alt="" src="${esc(assetURL('assets/' + (seats[1].sprite || '')))}"><b>${esc(seats[1].name)}</b>${game.tierChip(seats[1].label)}</div></div><div class="db-dd-bet"><p>${esc(`All in on ${seats[0].name}: ${M.fmt(Math.floor(game.state.coins))} coins.`)}</p><p>${esc(`A win pays ${M.fmt(Math.floor(game.state.coins) * M.DESTINY_PAYOUT)} and ${seats[0].name} joins your roster.`)}</p></div>`;
       this.el.onclick = null;
       return;
     }
-    const tut = g.state.destinyTut
+    const tut = game.state.destinyTut
       ? ''
       : `<div class="db-dd-tut"><b>What is this?</b><p>${this.auto ? 'Everything stops for one duel: you bet all the coins you hold on one of the two duelists, and the CPU plays the duel for you.' : 'Everything stops for one duel: you bet all the coins you hold on one of the two duelists, then you duel as them.'}</p><p>Win and you get 5× your bet back. Lose and it is gone. Upgrades and items do not change this payout.</p><button class="db-dd-ok" data-dd="ok">Got it</button></div>`;
-    this.stage.innerHTML = `<div class="db-dd-intro"><div class="db-dd-side p0" data-dd="pick" data-seat="0" role="button" tabindex="0" aria-label="Bet on ${esc(seats[0].name)}"><img alt="" src="${esc(assetURL('assets/' + (seats[0].sprite || '')))}"><b>${esc(seats[0].name)}</b>${g.tierChip ? g.tierChip(seats[0].label) : ''}</div><div class="db-dd-vs">VS</div><div class="db-dd-side p1" data-dd="pick" data-seat="1" role="button" tabindex="0" aria-label="Bet on ${esc(seats[1].name)}"><img alt="" src="${esc(assetURL('assets/' + (seats[1].sprite || '')))}"><b>${esc(seats[1].name)}</b>${g.tierChip ? g.tierChip(seats[1].label) : ''}</div></div>
-   <div class="db-dd-bet ${tut ? 'held' : ''}"><p>${esc(`All in: ${M.fmt(Math.floor(g.state.coins))} coins · a right call pays ${M.fmt(Math.floor(g.state.coins) * M.DESTINY_PAYOUT)}`)}</p><p class="db-dd-hint">${this.auto ? 'Tap the duelist you want to bet on. The CPU plays the duel.' : 'Tap the duelist you want to play.'}</p></div>${tut}`;
+    this.stage.innerHTML = `<div class="db-dd-intro"><div class="db-dd-side p0" data-dd="pick" data-seat="0" role="button" tabindex="0" aria-label="Bet on ${esc(seats[0].name)}"><img alt="" src="${esc(assetURL('assets/' + (seats[0].sprite || '')))}"><b>${esc(seats[0].name)}</b>${game.tierChip ? game.tierChip(seats[0].label) : ''}</div><div class="db-dd-vs">VS</div><div class="db-dd-side p1" data-dd="pick" data-seat="1" role="button" tabindex="0" aria-label="Bet on ${esc(seats[1].name)}"><img alt="" src="${esc(assetURL('assets/' + (seats[1].sprite || '')))}"><b>${esc(seats[1].name)}</b>${game.tierChip ? game.tierChip(seats[1].label) : ''}</div></div>
+   <div class="db-dd-bet ${tut ? 'held' : ''}"><p>${esc(`All in: ${M.fmt(Math.floor(game.state.coins))} coins · a right call pays ${M.fmt(Math.floor(game.state.coins) * M.DESTINY_PAYOUT)}`)}</p><p class="db-dd-hint">${this.auto ? 'Tap the duelist you want to bet on. The CPU plays the duel.' : 'Tap the duelist you want to play.'}</p></div>${tut}`;
     this.el.onclick = e => {
-      const b = e.target.closest('[data-dd]');
-      if (!b) return;
-      if (b.dataset.dd === 'ok') {
-        g.state.destinyTut = true;
-        g.dirty = true;
+      const button = e.target.closest('[data-dd]');
+      if (!button) return;
+      if (button.dataset.dd === 'ok') {
+        game.state.destinyTut = true;
+        game.dirty = true;
         this.el.querySelector('.db-dd-tut')?.remove();
         this.el.querySelector('.db-dd-bet')?.classList.remove('held');
         return;
       }
       if (
-        b.dataset.dd === 'pick' &&
+        button.dataset.dd === 'pick' &&
         this.phase === 'intro' &&
         this.t >= DESTINY_INTRO &&
         !this.el.querySelector('.db-dd-tut')
       )
-        this.bet(Number(b.dataset.seat));
+        this.bet(Number(button.dataset.seat));
     };
   }
   // Places the all-in bet: takes every coin as stake, then auto-plays, hands over to the game's Free Duel screen, or starts the live PlayScreen.
   bet(seat) {
     const g = this.game,
-      s = g.state;
-    this.stake = Math.floor(s.coins);
-    if (!s.settings.infinite) s.coins -= this.stake;
-    if (s.destinyOpen) s.destinyOpen.stake = this.stake;
+      state = g.state;
+    this.stake = Math.floor(state.coins);
+    if (!state.settings.infinite) state.coins -= this.stake;
+    if (state.destinyOpen) state.destinyOpen.stake = this.stake;
     this.pick = this.seat = seat;
     this.phase = 'play';
     g.dirty = true;
@@ -4265,7 +4370,7 @@ class DestinyDuel {
     // and reopens with the result (DuelBets.settleDestiny); an app closed meanwhile gets the stake back, as before.
     if (g.onDestinyDuel) {
       const raw = [this.tl.seats[seat], this.tl.seats[1 - seat]],
-        names = raw.map(x => g.seatOf(x).name),
+        names = raw.map(seat => g.seatOf(seat).name),
         mods = g.supply.modsFor(raw) || {};
       const record = {
         k: this.k,
@@ -4276,10 +4381,10 @@ class DestinyDuel {
       };
       g.handOff(() =>
         g.onDestinyDuel({
-          characters: raw.map(x => Number(x.id)),
-          decks: raw.map(x => g.deckList[x.id + ':' + x.tier]),
+          characters: raw.map(seat => Number(seat.id)),
+          decks: raw.map(seat => g.deckList[seat.id + ':' + seat.tier]),
           passives: mods.passives || '',
-          lp: mods.lp || [8000, 8000],
+          lp: mods.lp || [START_LP, START_LP],
           record,
           perf: !!g.perf?.(),
           fps: g.fps?.() || 120
@@ -4289,7 +4394,7 @@ class DestinyDuel {
     } // perf, fps: Performance mode and the FPS Cap in the Free Duel screen too (mobile.js)
     this.stage.innerHTML = '<div class="db-grid n1 db-dd-grid"></div>';
     // You play your duelist (always the bottom side); the opponent is the CPU.
-    const seats = this.tl.seats.map(x => g.seatOf(x));
+    const seats = this.tl.seats.map(seat => g.seatOf(seat));
     this.playSeats = [seats[seat], seats[1 - seat]];
     this.pick = 0;
     this.el.classList.add('playing');
@@ -4312,22 +4417,22 @@ class DestinyDuel {
   // worker (DuelSupply.record; your pick is already first when it is the left one) and shown like a board duel (Replay, quiet:
   // no income, no cheats), at 1x like every Destiny Duel. finish() settles the all-in bet exactly as for a played one.
   autoPlay(seat) {
-    const g = this.game,
+    const game = this.game,
       raw = [this.tl.seats[seat], this.tl.seats[1 - seat]];
     this.el.classList.add('auto');
     this.stage.innerHTML = '<div class="db-dd-wait"><span class="db-spinner"></span></div>';
-    const rec =
+    const recording =
       seat === 0
         ? Promise.resolve(this.tl)
-        : g.supply.record(
-            raw.map(x => ({ id: x.id, tier: x.tier, key: x.id + ':' + x.tier })),
+        : game.supply.record(
+            raw.map(seat => ({ id: seat.id, tier: seat.tier, key: seat.id + ':' + seat.tier })),
             true,
             () => !this.dead,
             { seed: this.tl.seed }
           );
     // Recording failed: the duel already recorded for this Destiny Duel, with the bet on the seat you picked.
-    return rec.then(
-      tl => this.autoShow(tl, 0),
+    return recording.then(
+      recorded => this.autoShow(recorded, 0),
       () => this.autoShow(this.tl, seat)
     );
   }
@@ -4350,14 +4455,14 @@ class DestinyDuel {
   }
   // The duel could not start (the engine failed to load): it is watched instead, as before.
   watchInstead() {
-    const g = this.game;
+    const game = this.game;
     this.screen?.destroy();
     this.screen = null;
     this.el.classList.remove('playing');
     this.playSeats = null;
     this.pick = this.seat ?? 0; // the recording keeps its seat order: the bet stays on the seat you picked
-    const tl = this.tl;
-    this.replay = new Replay(g, tl, { level: 1, slot: 1, pick: this.pick, quiet: true });
+    const timeline = this.tl;
+    this.replay = new Replay(game, timeline, { level: 1, slot: 1, pick: this.pick, quiet: true });
     this.view.clear();
     this.view.seats(this.replay.seats, this.pick);
     this.view.duelStart(0);
@@ -4371,8 +4476,8 @@ class DestinyDuel {
   // One game step of the Destiny Duel: the intro timer, then the replay, then the result hold.
   tick(dt) {
     this.t += dt;
-    if (this.phase === 'intro' && this.chosen != null)
-      this.bet(0); /* chosen duelist: the bet is placed at once (user, 2026-11-29) */
+    // A chosen duelist: the bet is placed at once (user, 2026-11-29).
+    if (this.phase === 'intro' && this.chosen != null) this.bet(0);
     else if (this.phase === 'intro' && this.t >= DESTINY_INTRO) this.el.classList.add('ready'); // no chosen duelist: tap one to bet
     if (this.phase === 'play') {
       if (this.replay) {
@@ -4386,52 +4491,56 @@ class DestinyDuel {
   }
   // Settles the bet: a win pays stake x M.DESTINY_PAYOUT, a loss pays nothing, no winner returns the stake; shows the result and counts the duel as played.
   finish() {
-    const g = this.game,
-      s = g.state,
-      r = this.playResult || this.replay.result(),
+    const game = this.game,
+      state = game.state,
+      result = this.playResult || this.replay.result(),
       seatsOf = this.playSeats || this.replay.seats,
-      won = r.winner === this.pick;
+      won = result.winner === this.pick;
     this.phase = 'result';
-    delete s.destinyOpen;
+    delete state.destinyOpen;
     this.hold = DESTINY_HOLD;
-    s.destinyPlayed = (s.destinyPlayed || 0) + 1;
-    const joins = won && this.chosen != null && M.rosterWin(s, this.pickTier, this.chosen);
+    state.destinyPlayed = (state.destinyPlayed || 0) + 1;
+    const joins = won && this.chosen != null && M.rosterWin(state, this.pickTier, this.chosen);
     this.screen?.ended();
-    this.view.ending(r.winner);
-    this.view.outcome(r.winner, this.pick, !!this.playSeats);
-    if (r.winner > 1) {
-      if (!s.settings.infinite) s.coins += this.stake;
+    this.view.ending(result.winner);
+    this.view.outcome(result.winner, this.pick, !!this.playSeats);
+    if (result.winner > 1) {
+      if (!state.settings.infinite) state.coins += this.stake;
       this.view.show('<div class="db-result"><b>No winner · your bet comes back</b></div>');
     } else if (won) {
       const pay = this.stake * M.DESTINY_PAYOUT;
-      M.earn(s, pay);
-      s.stats.destinyWins = (s.stats.destinyWins || 0) + 1;
+      M.earn(state, pay);
+      state.stats.destinyWins = (state.stats.destinyWins || 0) + 1;
       this.view.show(
         `<div class="db-result good"><b>Destiny! ${M.fmt(pay)} coins${joins ? ` · ${esc(seatsOf[this.pick].name)} joins your roster` : ''}</b></div>`
       );
-      g.fx?.(pay, this.view.root, 'jackpot', '');
-      g.boardSound('assets/sfx/perfect-chime.wav', 1);
+      game.fx?.(pay, this.view.root, 'jackpot', '');
+      game.boardSound('assets/sfx/perfect-chime.wav', 1);
     } else {
-      this.view.show(`<div class="db-result bad"><b>${esc(seatsOf[r.winner].name)} wins · fate said no</b></div>`);
-      g.boardSound('assets/sfx/negation.wav', 0.8);
+      this.view.show(`<div class="db-result bad"><b>${esc(seatsOf[result.winner].name)} wins · fate said no</b></div>`);
+      game.boardSound('assets/sfx/negation.wav', 0.8);
     }
     // Lost: reaching this amount again opens it again (user, 2026-11-26). Won: done for good, and a payout that crosses
     // the next milestone does not start another Destiny Duel straight away.
     if (!won)
-      s.destiny = M.destinyMilestone(this.k - 1) || M.DESTINY_FIRST - 1; // lost or drawn: it opens again
-    else s.destiny = Math.max(s.destiny || 0, M.destinyMilestone(Math.floor(Math.log10(Math.max(1, s.coins)) + 1e-9)));
-    g.dirty = true;
-    g.paintTotal(true);
-    g.refreshShop();
+      state.destiny = M.destinyMilestone(this.k - 1) || M.DESTINY_FIRST - 1; // lost or drawn: it opens again
+    else
+      state.destiny = Math.max(
+        state.destiny || 0,
+        M.destinyMilestone(Math.floor(Math.log10(Math.max(1, state.coins)) + 1e-9))
+      );
+    game.dirty = true;
+    game.paintTotal(true);
+    game.refreshShop();
   }
   // Closes the screen; an unfinished duel (state.destinyOpen) gets its stake and milestone back.
   close() {
-    const s = this.game.state,
-      o = s.destinyOpen;
-    if (o && o.k === this.k) {
-      s.destiny = o.prev;
-      if (!s.settings.infinite) s.coins += o.stake || 0;
-      delete s.destinyOpen;
+    const state = this.game.state,
+      open = state.destinyOpen;
+    if (open && open.k === this.k) {
+      state.destiny = open.prev;
+      if (!state.settings.infinite) state.coins += open.stake || 0;
+      delete state.destinyOpen;
       this.game.dirty = true;
     }
     this.dead = true;
@@ -4476,8 +4585,8 @@ class BoardView {
     this.root.dataset.slot = slot;
     this.root.boardView = this; /* DuelBets.refreshSleeves */
     // Rows: 1 top hand/info · 2-3 top player's Spell/Trap and monsters · 4 middle · 5-6 bottom player's · 7 bottom hand.
-    const zone = (cls, row, col) =>
-      `<i class="z ${cls}" style="grid-area:${row}/${col}"><img alt="" draggable="false"><b></b></i>`;
+    const zone = (classes, row, col) =>
+      `<i class="z ${classes}" style="grid-area:${row}/${col}"><img alt="" draggable="false"><b></b></i>`;
     const cells = [];
     for (let i = 0; i < 5; i++) {
       cells.push(
@@ -4498,51 +4607,52 @@ class BoardView {
       zone('pile deck p0', 6, 7)
     );
     // Each name sits on its portrait's side (bottom player left, top player right) and the hand on the other side.
-    const info = p =>
-      `<div class="db-who p${p}" style="grid-area:${p ? '1/4/2/8' : '7/1/8/5'}"><span class="db-name"></span><span class="db-chip"></span></div><div class="db-hand p${p}" style="grid-area:${p ? '1/1/2/4' : '7/5/8/8'}"></div>`;
+    const info = seat =>
+      `<div class="db-who p${seat}" style="grid-area:${seat ? '1/4/2/8' : '7/1/8/5'}"><span class="db-name"></span><span class="db-chip"></span></div><div class="db-hand p${seat}" style="grid-area:${seat ? '1/1/2/4' : '7/5/8/8'}"></div>`;
     this.root.innerHTML = `<div class="db-head"><span class="db-league">${esc(title)}</span><span class="db-stakes">${esc(stakes)}</span></div><div class="db-field"><img class="db-art a0" alt=""><img class="db-art a1" alt=""><i class="db-danger p0"></i><i class="db-danger p1"></i><div class="db-gauge p0"><b>8000</b><i><s></s></i></div><div class="db-gauge p1"><b>8000</b><i><s></s></i></div><div class="db-mat">${info(1)}${cells.join('')}<div class="db-mid" style="grid-area:4/1/5/8"><span class="db-phases"><b class="db-turn"></b>${PHASES.map(([n, t]) => `<i data-ph="${n}">${t}</i>`).join('')}</span></div>${info(0)}</div></div><div class="db-overlay"></div>`;
     parent.append(this.root);
     // q: one element of this board; zones(p, cls): player p's five Monster ('mz') or Spell/Trap zone elements.
-    const q = s => this.root.querySelector(s),
-      zones = (p, cls) => [0, 1, 2, 3, 4].map(i => q(`.z.${cls}.p${p}.${cls === 'mz' ? 'm' : 's'}${i}`));
-    this.sides = [0, 1].map(p => ({
-      who: q('.db-who.p' + p),
-      name: q(`.db-who.p${p} .db-name`),
-      chip: q(`.db-who.p${p} .db-chip`),
-      lp: q(`.db-gauge.p${p} b`),
-      bar: q(`.db-gauge.p${p} s`),
-      gauge: q('.db-gauge.p' + p),
-      hand: q('.db-hand.p' + p),
-      mz: zones(p, 'mz'),
-      st: zones(p, 'st'),
-      field: q('.z.field.p' + p),
-      deck: q('.z.deck.p' + p),
-      extra: q('.z.extra.p' + p),
-      grave: q('.z.grave.p' + p),
-      art: q('.db-art.a' + p),
-      danger: q('.db-danger.p' + p),
+    const find = selector => this.root.querySelector(selector),
+      zones = (seat, kind) =>
+        [0, 1, 2, 3, 4].map(index => find(`.z.${kind}.p${seat}.${kind === 'mz' ? 'm' : 's'}${index}`));
+    this.sides = [0, 1].map(seat => ({
+      who: find('.db-who.p' + seat),
+      name: find(`.db-who.p${seat} .db-name`),
+      chip: find(`.db-who.p${seat} .db-chip`),
+      lp: find(`.db-gauge.p${seat} b`),
+      bar: find(`.db-gauge.p${seat} s`),
+      gauge: find('.db-gauge.p' + seat),
+      hand: find('.db-hand.p' + seat),
+      mz: zones(seat, 'mz'),
+      st: zones(seat, 'st'),
+      field: find('.z.field.p' + seat),
+      deck: find('.z.deck.p' + seat),
+      extra: find('.z.extra.p' + seat),
+      grave: find('.z.grave.p' + seat),
+      art: find('.db-art.a' + seat),
+      danger: find('.db-danger.p' + seat),
       last: null,
       handN: -1,
       back: ''
     }));
-    this.mat = q('.db-mat');
+    this.mat = find('.db-mat');
     this.phases = [...this.root.querySelectorAll('.db-phases i')];
-    this.turnEl = q('.db-turn');
-    this.overlay = q('.db-overlay');
-    this.field = q('.db-field');
+    this.turnEl = find('.db-turn');
+    this.overlay = find('.db-overlay');
+    this.field = find('.db-field');
   }
   // Summon, attack and damage sounds: in Destiny Duels, and on the only board on screen (user, 2026-11-29).
   get loud() {
-    const g = this.game;
-    return this.destinyView || (!g.openBracket && g.boards.length === 1);
+    const game = this.game;
+    return this.destinyView || (!game.openBracket && game.boards.length === 1);
   }
   // A short toast message on the field (1.6 s).
   toast(text) {
-    const t = document.createElement('div');
-    t.className = 'db-cheat-toast';
-    t.textContent = text;
-    (this.field || this.root).append(t);
-    setTimeout(() => t.remove(), 1600);
+    const toast = document.createElement('div');
+    toast.className = 'db-cheat-toast';
+    toast.textContent = text;
+    (this.field || this.root).append(toast);
+    setTimeout(() => toast.remove(), 1600);
   }
   // Sets the board header's stake text, only when it changed.
   setStakes(text) {
@@ -4550,20 +4660,20 @@ class BoardView {
     if (el.textContent !== text) el.textContent = text;
   }
   // Same with HTML, compared through data-html so an unchanged header is not rebuilt.
-  setStakesHTML(html) {
+  setStakesHTML(markup) {
     const el = this.root.querySelector('.db-stakes');
-    if (el.dataset.html !== html) {
-      el.dataset.html = html;
-      el.innerHTML = html;
+    if (el.dataset.html !== markup) {
+      el.dataset.html = markup;
+      el.innerHTML = markup;
     }
   }
   // Card art: the small thumbnail, else the full card (error listener in DuelBets), else the bare zone.
   // back: true for the normal card back, or a side's sleeve URL (BoardView.seats).
-  card(z, code, { back = false, label = '' } = {}) {
-    const img = z.firstChild,
+  card(zone, code, { back = false, label = '' } = {}) {
+    const img = zone.firstChild,
       key = back ? 'back:' + back : String(code || '');
-    if (z.dataset.code !== key) {
-      z.dataset.code = key;
+    if (zone.dataset.code !== key) {
+      zone.dataset.code = key;
       if (!key) {
         img.removeAttribute('src');
         img.style.visibility = 'hidden';
@@ -4579,21 +4689,21 @@ class BoardView {
       }
     }
     // The number is the zone's own <b>: effects (rings, bursts) get appended after it, so never use lastChild.
-    const num = z.children[1];
-    if (num.textContent !== label) num.textContent = label;
+    const number = zone.children[1];
+    if (number.textContent !== label) number.textContent = label;
   }
   // Each side's card sleeve (its character's choice, M.charSleeve) is set here, once per duel, never per frame: a new one
   // repaints that side's cards on the next frame (last=null) and the hand's backs through a CSS variable. A sleeve chosen
   // while the duel plays repaints at once (repaint: DuelBets.refreshSleeves).
-  sleeve(p, repaint = false) {
-    const v = this.sides[p],
-      back = this.game.seatBack(v.seat);
-    if (v.back === back) return;
-    v.back = back;
-    v.hand.style.setProperty('--db-sleeve', `url("${back}")`);
-    const row = v.last;
-    v.last = null;
-    if (repaint && row) this.row(p, row);
+  sleeve(seat, repaint = false) {
+    const side = this.sides[seat],
+      back = this.game.seatBack(side.seat);
+    if (side.back === back) return;
+    side.back = back;
+    side.hand.style.setProperty('--db-sleeve', `url("${back}")`);
+    const row = side.last;
+    side.last = null;
+    if (repaint && row) this.row(seat, row);
   }
   // Gives each side its duelist (portrait, name, sleeve) and marks the one bet on.
   seats(seats, pick = null) {
@@ -4610,19 +4720,19 @@ class BoardView {
   }
   // Empties both sides: LP back to 8000, no cards in hand or zones.
   clear() {
-    for (const v of this.sides) {
-      v.last = null;
-      v.handN = -1;
-      v.hand.innerHTML = '';
-      v.lp.textContent = '8000';
-      v.bar.style.transform = '';
-      v.who.classList.remove('won', 'lost', 'low');
-      v.gauge.classList.remove('low');
-      v.danger.style.opacity = 0;
-      v.danger.classList.remove('critical');
-      for (const z of [...v.mz, ...v.st, v.field, v.grave, v.deck, v.extra]) {
-        z.classList.remove('up', 'set', 'def');
-        this.card(z, 0);
+    for (const side of this.sides) {
+      side.last = null;
+      side.handN = -1;
+      side.hand.innerHTML = '';
+      side.lp.textContent = '8000';
+      side.bar.style.transform = '';
+      side.who.classList.remove('won', 'lost', 'low');
+      side.gauge.classList.remove('low');
+      side.danger.style.opacity = 0;
+      side.danger.classList.remove('critical');
+      for (const zone of [...side.mz, ...side.st, side.field, side.grave, side.deck, side.extra]) {
+        zone.classList.remove('up', 'set', 'def');
+        this.card(zone, 0);
       }
     }
     this.turnN = 0;
@@ -4635,31 +4745,31 @@ class BoardView {
     this.field.classList.add('playing');
     if (board) board.forEach((row, p) => this.row(p, row));
     const anim = this.lvl() === 2;
-    for (const e of events) {
-      const p = e[1],
-        v = this.sides[p];
-      if (e[0] === 't') {
+    for (const event of events) {
+      const seat = event[1],
+        side = this.sides[seat];
+      if (event[0] === 't') {
         this.turnN = (this.turnN || 0) + 1;
         this.turnEl.textContent = 'T' + this.turnN;
-        this.turnEl.classList.toggle('p1', p === 1);
-      } else if (e[0] === 'p') this.phase(p);
-      else if (e[0] === 'c') this.activation(p, e[2], e[3]);
-      else if (e[0] === 'd' || e[0] === 'o') this.toss(p, e[0], e[2] || []);
-      else if (e[0] === 's' || e[0] === 'f') {
-        const z = v.mz[e[3]],
-          atk = v.last?.[4 + e[3]]?.[1] || 0,
-          boss = e[0] === 'f' || atk >= 2500;
+        this.turnEl.classList.toggle('p1', seat === 1);
+      } else if (event[0] === 'p') this.phase(seat);
+      else if (event[0] === 'c') this.activation(seat, event[2], event[3]);
+      else if (event[0] === 'd' || event[0] === 'o') this.toss(seat, event[0], event[2] || []);
+      else if (event[0] === 's' || event[0] === 'f') {
+        const zone = side.mz[event[3]],
+          atk = side.last?.[4 + event[3]]?.[1] || 0,
+          boss = event[0] === 'f' || atk >= 2500;
         if (this.loud) {
-          const own = SUMMON_SFX.get(Number(e[2]));
-          if (own) this.game.boardSound(own, 0.8);
+          const sound = SUMMON_SFX.get(Number(event[2]));
+          if (sound) this.game.boardSound(sound, 0.8);
           else if (!boss) this.game.boardSound('assets/sfx/deck-select.wav', 0.4);
         }
         // Boss monsters (2500+ ATK) and Fusions land hard: bigger slam, gold ring, a shake and a sound.
-        if (anim && z)
-          z.animate(
+        if (anim && zone)
+          zone.animate(
             boss
               ? [
-                  { scale: 2.4, opacity: 0, translate: `0 ${p ? '-' : ''}30%` },
+                  { scale: 2.4, opacity: 0, translate: `0 ${seat ? '-' : ''}30%` },
                   { scale: 0.92, opacity: 1, translate: '0 0', offset: 0.6 },
                   { scale: 1 }
                 ]
@@ -4669,30 +4779,34 @@ class BoardView {
                 ],
             { duration: boss ? 420 : 280, easing: 'ease-out' }
           );
-        this.glow(z, e[0] === 'f' ? '#c88cff' : boss ? '#ffd76a' : '#9fe3ff');
-        this.ring(z, boss ? '#ffd76a' : '#ffffffaa');
+        this.glow(zone, event[0] === 'f' ? '#c88cff' : boss ? '#ffd76a' : '#9fe3ff');
+        this.ring(zone, boss ? '#ffd76a' : '#ffffffaa');
         if (boss) {
           this.shake(4);
-          this.flash(p, '#ffd76a44', 500);
+          this.flash(seat, '#ffd76a44', 500);
           this.game.boardSound('assets/sfx/card-reveal.wav', 0.55);
         }
-      } else if (e[0] === 'a') {
-        const a = v.mz[e[2]];
+      } else if (event[0] === 'a') {
+        const attacker = side.mz[event[2]];
         if (this.loud) this.game.swoosh();
-        this.attackLine(a, e[3] >= 0 ? this.sides[1 - p].mz[e[3]] : this.sides[1 - p].gauge, e[3] < 0);
-        if (anim && a)
-          a.animate(
+        this.attackLine(
+          attacker,
+          event[3] >= 0 ? this.sides[1 - seat].mz[event[3]] : this.sides[1 - seat].gauge,
+          event[3] < 0
+        );
+        if (anim && attacker)
+          attacker.animate(
             [
               { translate: '0 0', scale: 1 },
-              { translate: `0 ${p ? 18 : -18}%`, scale: 1.12, offset: 0.35 },
-              { translate: `0 ${p ? 45 : -45}%`, scale: 1.05, offset: 0.6 },
+              { translate: `0 ${seat ? 18 : -18}%`, scale: 1.12, offset: 0.35 },
+              { translate: `0 ${seat ? 45 : -45}%`, scale: 1.05, offset: 0.6 },
               { translate: '0 0', scale: 1 }
             ],
             { duration: 340, easing: 'ease-in-out' }
           );
-        const t = e[3] >= 0 ? this.sides[1 - p].mz[e[3]] : null;
-        if (anim && t)
-          t.animate(
+        const target = event[3] >= 0 ? this.sides[1 - seat].mz[event[3]] : null;
+        if (anim && target)
+          target.animate(
             [
               { opacity: 1, translate: '0 0' },
               { opacity: 0.3, translate: '3px 0', offset: 0.3 },
@@ -4702,93 +4816,98 @@ class BoardView {
             { duration: 340, delay: 150 }
           );
         if (this.lvl()) {
-          if (t) setTimeout(() => this.ring(t, '#ff5050'), 180);
-          else setTimeout(() => this.flash(1 - p, '#ff303066', 380), 170);
+          if (target) setTimeout(() => this.ring(target, '#ff5050'), 180);
+          else setTimeout(() => this.flash(1 - seat, '#ff303066', 380), 170);
         }
-      } else if (e[0] === 'l') {
-        const n = e[2];
-        this.damage(p, n);
-        if (anim) v.lp.animate([{ scale: 1.5, color: n < 0 ? '#ff6a6a' : '#7dff9a' }, { scale: 1 }], { duration: 420 });
-        if (n < 0) {
-          const hit = -n;
+      } else if (event[0] === 'l') {
+        const change = event[2];
+        this.damage(seat, change);
+        if (anim)
+          side.lp.animate([{ scale: 1.5, color: change < 0 ? '#ff6a6a' : '#7dff9a' }, { scale: 1 }], { duration: 420 });
+        if (change < 0) {
+          const hit = -change;
           this.shake(hit >= 3000 ? 7 : hit >= 1500 ? 4 : hit >= 700 ? 2 : 0);
-          if (hit > 1000) this.hurt(p, hit);
-          if (hit >= 1500) this.flash(p, '#ff202070', 450);
+          if (hit > 1000) this.hurt(seat, hit);
+          if (hit >= 1500) this.flash(seat, '#ff202070', 450);
           if (hit >= 1000) this.game.boardSound('assets/sfx/count-lp-damage.wav', 0.5);
           else if (this.loud) this.game.boardSound('assets/sfx/count-lp-damage.wav', 0.4);
-        } else if (n >= 1000) {
-          this.flash(p, '#40ff8050', 450);
+        } else if (change >= 1000) {
+          this.flash(seat, '#40ff8050', 450);
           this.game.boardSound('assets/sfx/count-lp-heal.wav', 0.45);
         }
       }
     }
   }
   // Draws one side's snapshot row: LP, hand, zones, piles; only what differs from the last row is touched.
-  row(p, row) {
-    const v = this.sides[p],
-      last = v.last;
-    v.last = row;
+  row(seat, row) {
+    const side = this.sides[seat],
+      last = side.last;
+    side.last = row;
     // Cells are small arrays, compared by value.
-    const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+    const same = (left, right) => left === right || JSON.stringify(left) === JSON.stringify(right);
     if (!last || last[0] !== row[0]) {
-      v.lp.textContent = Math.max(0, row[0]);
-      v.bar.style.transform = `scaleY(${Math.max(0, Math.min(1, row[0] / 8000))})`;
-      this.danger(p, row[0]);
+      side.lp.textContent = Math.max(0, row[0]);
+      side.bar.style.transform = `scaleY(${Math.max(0, Math.min(1, row[0] / START_LP))})`;
+      this.danger(seat, row[0]);
     }
-    if (v.handN !== row[1]) {
-      v.handN = row[1];
-      v.hand.innerHTML = '<i></i>'.repeat(Math.min(row[1], 8)) + (row[1] ? `<b>${row[1]}</b>` : '');
+    if (side.handN !== row[1]) {
+      side.handN = row[1];
+      side.hand.innerHTML = '<i></i>'.repeat(Math.min(row[1], 8)) + (row[1] ? `<b>${row[1]}</b>` : '');
     }
     for (let i = 0; i < 5; i++) {
-      const m = row[4 + i],
-        z = v.mz[i];
-      if (last && same(m, last[4 + i])) continue;
-      if (!m) {
-        if (last?.[4 + i]) this.poof(z);
-        z.classList.remove('up', 'set', 'def');
-        this.card(z, 0);
+      const monster = row[4 + i],
+        zone = side.mz[i];
+      if (last && same(monster, last[4 + i])) continue;
+      if (!monster) {
+        if (last?.[4 + i]) this.poof(zone);
+        zone.classList.remove('up', 'set', 'def');
+        this.card(zone, 0);
         continue;
       }
-      const [code, atk, def, pos] = m,
-        down = !(pos & 5),
-        defence = !!(pos & 12);
-      z.classList.toggle('set', down);
-      z.classList.toggle('up', !down);
-      z.classList.toggle('def', defence);
-      this.card(z, code, { back: down && (v.back || true), label: down ? '' : defence ? String(def) : String(atk) });
+      const [code, atk, def, pos] = monster,
+        down = !(pos & POS_FACEUP),
+        defence = !!(pos & POS_DEFENSE);
+      zone.classList.toggle('set', down);
+      zone.classList.toggle('up', !down);
+      zone.classList.toggle('def', defence);
+      this.card(zone, code, {
+        back: down && (side.back || true),
+        label: down ? '' : defence ? String(def) : String(atk)
+      });
     }
     // Draws one Spell/Trap cell ([code, faceUp], or 0 when empty) into zone z.
-    const st = (z, c) => {
-      if (!c) {
-        z.classList.remove('up', 'set');
-        this.card(z, 0);
+    const spellTrap = (zone, cell) => {
+      if (!cell) {
+        zone.classList.remove('up', 'set');
+        this.card(zone, 0);
         return;
       }
-      const [code, up] = c;
-      z.classList.toggle('set', !up);
-      z.classList.toggle('up', !!up);
-      this.card(z, code, { back: !up && (v.back || true) });
+      const [code, up] = cell;
+      zone.classList.toggle('set', !up);
+      zone.classList.toggle('up', !!up);
+      this.card(zone, code, { back: !up && (side.back || true) });
     };
-    for (let i = 0; i < 5; i++) if (!last || !same(row[9 + i], last[9 + i])) st(v.st[i], row[9 + i]);
-    if (!last || !same(row[14], last[14])) st(v.field, row[14]);
+    for (let i = 0; i < 5; i++) if (!last || !same(row[9 + i], last[9 + i])) spellTrap(side.st[i], row[9 + i]);
+    if (!last || !same(row[14], last[14])) spellTrap(side.field, row[14]);
     if (!last || last[2] !== row[2])
-      this.card(v.deck, 0, { back: !!row[2] && (v.back || true), label: String(row[2]) });
+      this.card(side.deck, 0, { back: !!row[2] && (side.back || true), label: String(row[2]) });
     if (!last || last[16] !== row[16])
-      this.card(v.extra, 0, { back: !!row[16] && (v.back || true), label: row[16] ? String(row[16]) : '' });
+      this.card(side.extra, 0, { back: !!row[16] && (side.back || true), label: row[16] ? String(row[16]) : '' });
     if (!last || last[3] !== row[3] || last[15] !== row[15] || last[17] !== row[17]) {
-      this.card(v.grave, row[15] || 0, { label: row[3] ? String(row[3]) : '' });
+      this.card(side.grave, row[15] || 0, { label: row[3] ? String(row[3]) : '' });
     }
   }
   // ---- impact: 0 none (Off / reduced motion) · 1 light (no shakes or particles) · 2 full ----
   // 7+ duels on screen at once: every board drops to the light level (no shakes, rings, bursts, slams or lunges).
+  // Performance mode: no decorative effect at all.
   lvl() {
     return this.game.perf?.() ? 0 : this.base();
-  } // Performance mode: no decorative effect at all
+  }
   // Effect level from settings and motion: 0 none, 1 light, 2 full (also 1 when the screen is crowded).
   base() {
     const fx = this.game.state.settings.fx,
-      m = motion();
-    return fx === 'off' || m === 0 ? 0 : fx === 'light' || m === 1 || this.game.crowded() ? 1 : 2;
+      motionLevel = motion();
+    return fx === 'off' || motionLevel === 0 ? 0 : fx === 'light' || motionLevel === 1 || this.game.crowded() ? 1 : 2;
   }
   // Performance mode keeps only what explains the duel: the attack beams, and the activated card's pop-up (instead of the
   // side tint medium detail used) whenever effects would show more than beams. 0 when Performance mode is off.
@@ -4826,29 +4945,29 @@ class BoardView {
   // How much a board animates, by how busy the screen is (Discord 2026-11-26: show attacks, summons and activations,
   // scaled back as more duels are on screen): 3 full (1-3 duels) · 2 medium (4-6) · 1 low (7+, or Light effects) · 0 none.
   detail() {
-    const l = this.lvl();
-    if (!l) return 0;
-    if (l === 1) return 1;
-    const n = this.game.openBracket ? 9 : this.game.boards.length;
-    return n <= 3 ? 3 : n <= 6 ? 2 : 1;
+    const level = this.lvl();
+    if (!level) return 0;
+    if (level === 1) return 1;
+    const shown = this.game.openBracket ? 9 : this.game.boards.length;
+    return shown <= 3 ? 3 : shown <= 6 ? 2 : 1;
   }
   // Attack: a beam from the attacker to the monster it hits, or to the defending player's LP bar on a direct attack.
   attackLine(from, to, direct) {
     if (!(this.detail() || this.essential()) || !from || !to) return;
     const box = this.field.getBoundingClientRect(),
-      a = from.getBoundingClientRect(),
-      b = to.getBoundingClientRect();
-    if (!box.width || !a.width) return;
-    const x1 = a.left + a.width / 2 - box.left,
-      y1 = a.top + a.height / 2 - box.top,
-      x2 = b.left + b.width / 2 - box.left,
-      y2 = b.top + b.height / 2 - box.top,
-      len = Math.hypot(x2 - x1, y2 - y1);
+      fromRect = from.getBoundingClientRect(),
+      toRect = to.getBoundingClientRect();
+    if (!box.width || !fromRect.width) return;
+    const fromX = fromRect.left + fromRect.width / 2 - box.left,
+      fromY = fromRect.top + fromRect.height / 2 - box.top,
+      toX = toRect.left + toRect.width / 2 - box.left,
+      toY = toRect.top + toRect.height / 2 - box.top,
+      length = Math.hypot(toX - fromX, toY - fromY);
     const el = this.temp('db-atk' + (direct ? ' direct' : ''));
-    el.style.left = x1 + 'px';
-    el.style.top = y1 + 'px';
-    el.style.width = len + 'px';
-    el.style.rotate = Math.atan2(y2 - y1, x2 - x1) + 'rad';
+    el.style.left = fromX + 'px';
+    el.style.top = fromY + 'px';
+    el.style.width = length + 'px';
+    el.style.rotate = Math.atan2(toY - fromY, toX - fromX) + 'rad';
     this.play(
       el,
       [
@@ -4861,28 +4980,28 @@ class BoardView {
     );
   }
   // Summon: the zone lights up in the summon's colour.
-  glow(z, color) {
-    if (this.detail() < 2 || !z) return;
-    z.animate([{ boxShadow: `0 0 0 2px ${color},0 0 14px 4px ${color}` }, { boxShadow: '0 0 0 0 transparent' }], {
+  glow(zone, color) {
+    if (this.detail() < 2 || !zone) return;
+    zone.animate([{ boxShadow: `0 0 0 2px ${color},0 0 14px 4px ${color}` }, { boxShadow: '0 0 0 0 transparent' }], {
       duration: 700,
       easing: 'ease-out'
     });
   }
   // Activation: the card pops up over its player's side (green Spell, pink Trap, orange monster effect); medium detail
   // just tints that side.
-  activation(p, code, kind) {
-    const e = this.essential(),
-      d = e ? (e > 1 ? 3 : 0) : this.detail();
-    if (d < 2 || !code) return;
+  activation(seat, code, kind) {
+    const essential = this.essential(),
+      detail = essential ? (essential > 1 ? 3 : 0) : this.detail();
+    if (detail < 2 || !code) return;
     const color = kind === 2 ? '#3fcf9a' : kind === 4 ? '#e05aa8' : '#f0a040';
-    if (d < 3) {
-      this.flash(p, color + '55', 420);
+    if (detail < 3) {
+      this.flash(seat, color + '55', 420);
       return;
     }
     const el = this.temp('db-act');
     el.style.setProperty('--c', color);
-    el.style.left = (p ? 70 : 30) + '%';
-    el.style.top = (p ? 30 : 70) + '%';
+    el.style.left = (seat ? 70 : 30) + '%';
+    el.style.top = (seat ? 30 : 70) + '%';
     const img = document.createElement('img');
     img.alt = '';
     img.dataset.full = cardFull(code);
@@ -4900,15 +5019,17 @@ class BoardView {
     );
   }
   // Dice rolls and coin tosses: the results tumble in on the tossing player's side (dice faces, H / T coins).
-  toss(p, kind, results) {
+  toss(seat, kind, results) {
     if (!this.detail() || !results.length) return;
     const el = this.temp('db-toss ' + (kind === 'd' ? 'dice' : 'coin'));
     el.innerHTML = results
       .slice(0, 6)
-      .map(r => (kind === 'd' ? `<i>${Number(r) || '?'}</i>` : `<i class="${r ? 'h' : 't'}">${r ? 'H' : 'T'}</i>`))
+      .map(result =>
+        kind === 'd' ? `<i>${Number(result) || '?'}</i>` : `<i class="${result ? 'h' : 't'}">${result ? 'H' : 'T'}</i>`
+      )
       .join('');
-    el.style.left = (p ? 68 : 32) + '%';
-    el.style.top = (p ? 22 : 78) + '%';
+    el.style.left = (seat ? 68 : 32) + '%';
+    el.style.top = (seat ? 22 : 78) + '%';
     this.play(
       el,
       [
@@ -4941,23 +5062,23 @@ class BoardView {
     );
   }
   // A coloured flash over one player's half (0 = bottom, 1 = top) or the whole board (null).
-  flash(p, color, ms = 420) {
+  flash(seat, color, ms = 420) {
     if (!this.lvl()) return;
     const el = this.temp('db-flash');
-    if (p != null) {
-      el.style.left = p ? '50%' : '0';
-      el.style.right = p ? '0' : '50%';
+    if (seat != null) {
+      el.style.left = seat ? '50%' : '0';
+      el.style.right = seat ? '0' : '50%';
     }
-    el.style.background = `radial-gradient(ellipse at ${p === 1 ? '100%' : p === 0 ? '0%' : '50%'} 50%,${color},transparent 72%)`;
+    el.style.background = `radial-gradient(ellipse at ${seat === 1 ? '100%' : seat === 0 ? '0%' : '50%'} 50%,${color},transparent 72%)`;
     this.play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
   }
   // A coloured ring that spreads from a zone (full effects only).
-  ring(z, color) {
-    if (this.lvl() < 2 || !z) return;
-    const r = this.temp('db-ring', z);
-    r.style.borderColor = color;
+  ring(zone, color) {
+    if (this.lvl() < 2 || !zone) return;
+    const ring = this.temp('db-ring', zone);
+    ring.style.borderColor = color;
     this.play(
-      r,
+      ring,
       [
         { opacity: 1, scale: 0.5 },
         { opacity: 0, scale: 2.1 }
@@ -4966,15 +5087,15 @@ class BoardView {
     );
   }
   // A destroyed monster bursts out of its zone instead of just vanishing.
-  poof(z) {
+  poof(zone) {
     if (!this.lvl()) return;
-    const img = z.firstChild;
+    const img = zone.firstChild;
     if (!img.getAttribute('src') || img.style.visibility === 'hidden') return;
-    const c = img.cloneNode();
-    c.className = 'db-poof';
-    z.append(c);
+    const copy = img.cloneNode();
+    copy.className = 'db-poof';
+    zone.append(copy);
     this.play(
-      c,
+      copy,
       [
         { opacity: 1, scale: 1, rotate: '0deg' },
         { opacity: 0.8, scale: 1.25, rotate: '-6deg', offset: 0.3 },
@@ -4984,14 +5105,14 @@ class BoardView {
     );
     if (this.lvl() > 1)
       for (let i = 0; i < 5; i++) {
-        const k = this.temp('db-shard', z);
-        const a = Math.random() * Math.PI * 2,
-          d = 60 + Math.random() * 60;
+        const shard = this.temp('db-shard', zone);
+        const angle = Math.random() * Math.PI * 2,
+          distance = 60 + Math.random() * 60;
         this.play(
-          k,
+          shard,
           [
             { opacity: 1, translate: '0 0', scale: 1 },
-            { opacity: 0, translate: `${Math.cos(a) * d}% ${Math.sin(a) * d}%`, scale: 0.3 }
+            { opacity: 0, translate: `${Math.cos(angle) * distance}% ${Math.sin(angle) * distance}%`, scale: 0.3 }
           ],
           { duration: 420 + Math.random() * 200, easing: 'ease-out' }
         );
@@ -5012,11 +5133,11 @@ class BoardView {
     } else this.stamp(played ? (winner > 1 ? 'DRAW' : 'YOU LOSE') : 'MISS', 'bad', 50, 42);
   }
   // The hit CPU's portrait shakes on any hit over 1000 damage, harder for bigger hits.
-  hurt(p, hit) {
+  hurt(seat, hit) {
     if (this.lvl() < 2) return;
     const px = Math.min(14, 4 + hit / 500),
-      v = this.sides[p];
-    v.art.animate(
+      side = this.sides[seat];
+    side.art.animate(
       [
         { translate: '0 0' },
         { translate: `${-px}px ${px * 0.3}px` },
@@ -5030,28 +5151,28 @@ class BoardView {
     );
   }
   // That player's half turns redder as their LP falls (none at 8000+, strongest at 0); under 1000 it pulses.
-  danger(p, lp) {
-    const v = this.sides[p],
-      k = Math.max(0, Math.min(1, 1 - lp / 8000));
-    v.danger.style.opacity = this.game.state.settings.fx === 'off' ? 0 : (k ** 1.6 * 0.85).toFixed(3);
-    v.danger.classList.toggle('critical', lp > 0 && lp < 1000 && this.lvl() > 0);
-    v.who.classList.toggle('low', lp < 2000);
-    v.gauge.classList.toggle('low', lp < 2000);
+  danger(seat, lp) {
+    const side = this.sides[seat],
+      redness = Math.max(0, Math.min(1, 1 - lp / START_LP));
+    side.danger.style.opacity = this.game.state.settings.fx === 'off' ? 0 : (redness ** 1.6 * 0.85).toFixed(3);
+    side.danger.classList.toggle('critical', lp > 0 && lp < 1000 && this.lvl() > 0);
+    side.who.classList.toggle('low', lp < 2000);
+    side.gauge.classList.toggle('low', lp < 2000);
   }
   // The lit phase: Battle Phase covers its steps (8-128).
-  phase(n) {
-    const key = n >= 8 && n < 256 ? 8 : n;
-    for (const i of this.phases) i.classList.toggle('on', Number(i.dataset.ph) === key);
+  phase(flag) {
+    const key = flag >= 8 && flag < 256 ? 8 : flag;
+    for (const light of this.phases) light.classList.toggle('on', Number(light.dataset.ph) === key);
   }
   // Damage numbers: rise from the hit player's half of the field (top player = upper half) and fade.
-  damage(p, amount) {
+  damage(seat, amount) {
     if (!amount || this.game.state.settings.fx === 'off' || this.game.perf?.()) return;
     if ((this.dmgN || 0) >= (this.game.crowded() ? 2 : 4)) return;
     const el = document.createElement('b'),
       big = Math.abs(amount) >= 2000;
     el.className = 'db-dmg' + (amount > 0 ? ' heal' : '') + (big ? ' big' : '');
     el.textContent = amount > 0 ? '+' + amount : '−' + statText(-amount);
-    el.style.left = (p ? 72 + Math.random() * 12 : 16 + Math.random() * 12) + '%';
+    el.style.left = (seat ? 72 + Math.random() * 12 : 16 + Math.random() * 12) + '%';
     el.style.top = 38 + Math.random() * 14 + '%';
     this.field.append(el);
     this.dmgN = (this.dmgN || 0) + 1;
@@ -5077,9 +5198,9 @@ class BoardView {
   }
   // Marks the winner's half as won and the loser's as lost.
   ending(winner) {
-    this.sides.forEach((v, p) => {
-      v.who.classList.toggle('won', winner === p);
-      v.who.classList.toggle('lost', winner !== p && winner < 2);
+    this.sides.forEach((side, seat) => {
+      side.who.classList.toggle('won', winner === seat);
+      side.who.classList.toggle('lost', winner !== seat && winner < 2);
     });
   }
   // The betting view: each CPU's portrait fills its half of the board; tap a half to back that CPU.
@@ -5089,13 +5210,13 @@ class BoardView {
     this.seats(seats);
     this.root.classList.toggle('poor', !afford);
     this.show(
-      `<div class="db-bet">${seats.map((s, p) => `<button class="db-pick s${p}" ${attrs(p)} ${afford ? '' : 'disabled'}><span><b>${esc(s.name)}</b>${this.game.tierChip(s.label)}</span></button>`).join('')}<span class="db-vs">VS</span><div class="db-place">${esc(place)}</div></div>`
+      `<div class="db-bet">${seats.map((seat, index) => `<button class="db-pick s${index}" ${attrs(index)} ${afford ? '' : 'disabled'}><span><b>${esc(seat.name)}</b>${this.game.tierChip(seat.label)}</span></button>`).join('')}<span class="db-vs">VS</span><div class="db-place">${esc(place)}</div></div>`
     );
   }
   // Puts HTML in the board's overlay (the bet prompt, the waiting spinner ...) and switches the betting look on or off.
-  show(html) {
-    this.overlay.innerHTML = html;
-    this.overlay.classList.toggle('on', !!html);
+  show(markup) {
+    this.overlay.innerHTML = markup;
+    this.overlay.classList.toggle('on', !!markup);
     const betting = !!this.overlay.querySelector('.db-bet');
     this.root.classList.toggle('betting', betting);
     if (!betting) this.root.classList.remove('poor');
@@ -5111,8 +5232,8 @@ const winText = (stake, [lo, hi = lo]) =>
   M.fmt(lo) === M.fmt(hi)
     ? `Bet ${M.fmt(stake)} · win ${M.fmt(lo)}`
     : `Bet ${M.fmt(stake)} · win ${M.fmt(lo)}–${M.fmt(hi)}`;
-// A board before brackets: wait for a duel, take a bet, play it, pay, repeat.
-// One of the numbered boards of the first screen: cycles load (fetch a recording) -> bet -> play -> result and pays the bet.
+// One of the numbered boards of the first screen (before brackets): cycles load (fetch a recording) -> bet -> play -> result
+// and pays the bet, then repeats.
 class Board {
   // slot is the board number; it also decides the stake and payout level (M.LEAGUES).
   constructor(game, slot) {
@@ -5126,15 +5247,15 @@ class Board {
   // "win" is exactly what backing the winner pays: the correct call plus their character Payout and tier bonuses (Discord,
   // 2026-12-01); before a pick, the two duelists' amounts (lower first). Fees, jackpots and finishes come on top.
   stakeText() {
-    const g = this.game,
-      tl = this.replay?.tl || this.next,
-      seats = tl ? tl.seats.map(x => g.seatOf(x)) : null,
+    const game = this.game,
+      timeline = this.replay?.tl || this.next,
+      seats = timeline ? timeline.seats.map(seat => game.seatOf(seat)) : null,
       pick = this.replay?.pick;
     return winText(
       M.boardStake(this.level),
       pick != null && seats
-        ? [M.winValue(g.state, seats[pick], this.level, this.slot)]
-        : M.winRange(g.state, seats, this.level, this.slot)
+        ? [M.winValue(game.state, seats[pick], this.level, this.slot)]
+        : M.winRange(game.state, seats, this.level, this.slot)
     );
   }
   // Builds this board's view inside the boards grid.
@@ -5156,9 +5277,9 @@ class Board {
     this.phase = 'load';
     this.game.supply
       .take()
-      .then(tl => {
+      .then(recorded => {
         if (this.dead) return;
-        this.next = tl;
+        this.next = recorded;
         this.phase = 'bet';
         this.betSince = this.game.clock;
         this.paint();
@@ -5169,32 +5290,32 @@ class Board {
   }
   // Draws the board for its phase: the waiting spinner, the two bet buttons, the live duel or the result.
   paint() {
-    const v = this.view;
-    if (!v) return;
-    v.setStakes(this.stakeText());
+    const view = this.view;
+    if (!view) return;
+    view.setStakes(this.stakeText());
     if (this.phase === 'load') {
-      v.clear();
-      v.show('<div class="db-wait"><span class="db-spinner"></span>Shuffling decks…</div>');
+      view.clear();
+      view.show('<div class="db-wait"><span class="db-spinner"></span>Shuffling decks…</div>');
       return;
     }
     if (this.phase === 'bet') {
-      const seats = this.next.seats.map(s => this.game.seatOf(s)),
+      const seats = this.next.seats.map(seat => this.game.seatOf(seat)),
         stake = M.boardStake(this.level),
         afford = M.canAfford(this.game.state, stake);
       this.game.tierTip();
-      v.betView(
+      view.betView(
         seats,
-        p => `data-db="pick" data-slot="${this.slot}" data-seat="${p}"`,
+        index => `data-db="pick" data-slot="${this.slot}" data-seat="${index}"`,
         afford,
         (afford ? 'Place your bets' : 'Need ' + M.fmt(stake) + ' to bet') + ` · ${this.secondsLeft()}`
       );
       return;
     }
     if (this.phase === 'play') {
-      v.show('');
-      v.seats(this.replay.seats, this.replay.pick);
-      const b = this.replay.lastBoard(this.replay.i - 1);
-      if (b) v.frame(b, [], this.replay);
+      view.show('');
+      view.seats(this.replay.seats, this.replay.pick);
+      const snapshot = this.replay.lastBoard(this.replay.i - 1);
+      if (snapshot) view.frame(snapshot, [], this.replay);
       return;
     }
   }
@@ -5210,9 +5331,9 @@ class Board {
       this.paint();
       return;
     }
-    const st = this.game.state.stats;
+    const stats = this.game.state.stats;
     if (seat != null) {
-      st.bets++;
+      stats.bets++;
       if (!auto && this.game.state.guide < 1) {
         this.game.state.guide = 1;
         this.game.guide();
@@ -5235,15 +5356,16 @@ class Board {
   // One game step: auto-bets when the bet window is over, plays the replay, then holds the result before the next duel.
   tick(dt) {
     if (this.phase === 'bet') {
+      // Time's up: Auto Bet (if owned) still gets its pick in.
       if (this.game.clock - (this.betSince ?? this.game.clock) >= AUTO_START) {
-        const g = this.game,
-          s = g.state,
-          ab = M.autoInterval(s) && this.next && M.canAfford(s, M.boardStake(this.level));
+        const game = this.game,
+          state = game.state,
+          autoBets = M.autoInterval(state) && this.next && M.canAfford(state, M.boardStake(this.level));
         this.bet(
-          ab
+          autoBets
             ? M.autoPick(
-                s,
-                this.next.seats.map(x => g.seatOf(x)),
+                state,
+                this.next.seats.map(seat => game.seatOf(seat)),
                 Math.random,
                 { level: this.level, slot: this.slot }
               )
@@ -5251,7 +5373,7 @@ class Board {
           true
         );
         return;
-      } // time's up: Auto Bet (if owned) still gets its pick in
+      }
       // Only the countdown number changes: redrawing the whole betting view every second replaced the buttons under a
       // finger mid-tap, so phone taps were sometimes lost (user, 2026-11-26).
       const place = this.view?.overlay.querySelector('.db-place'),
@@ -5279,30 +5401,35 @@ class Board {
   }
   // Duel over: pays the winnings (with the tier bonus and earned fees), counts stats and statistics, shows the result.
   finish() {
-    const g = this.game,
-      s = g.state,
-      r = this.replay.result(),
+    const game = this.game,
+      state = game.state,
+      result = this.replay.result(),
       pick = this.replay.pick,
-      pay = M.withTierBonus(s, r, M.duelPayout(s, r, this.level, this.slot, pick), this.replay.earned),
-      kind = r.reason;
+      pay = M.withTierBonus(
+        state,
+        result,
+        M.duelPayout(state, result, this.level, this.slot, pick),
+        this.replay.earned
+      ),
+      kind = result.reason;
     this.stake = 0;
     this.phase = 'result';
     this.hold = RESULT_HOLD;
-    if (pick === r.winner) {
-      s.stats.correct++;
-      s.stats.slots[this.slot] = (s.stats.slots[this.slot] || 0) + 1;
+    if (pick === result.winner) {
+      state.stats.correct++;
+      state.stats.slots[this.slot] = (state.stats.slots[this.slot] || 0) + 1;
     }
-    if ([16, 20, 31, 33].includes(kind)) s.stats.exodia++;
-    if (kind === 21) s.stats.destiny++;
-    M.recordDeckResult(s, this.replay.tl.seats, r.winner, kind);
-    this.view?.ending(r.winner);
-    this.view?.outcome(r.winner, pick);
-    const winnerName = r.winner < 2 ? this.replay.seats[r.winner].name : 'Nobody';
+    if ([16, 20, 31, 33].includes(kind)) state.stats.exodia++;
+    if (kind === WIN_REASON_DESTINY_BOARD) state.stats.destiny++;
+    M.recordDeckResult(state, this.replay.tl.seats, result.winner, kind);
+    this.view?.ending(result.winner);
+    this.view?.outcome(result.winner, pick);
+    const winnerName = result.winner < 2 ? this.replay.seats[result.winner].name : 'Nobody';
     this.view?.show(
-      `<div class="db-result ${pick === r.winner ? 'good' : pick == null ? '' : 'bad'}"><b>${esc(winnerName)} wins</b></div>`
+      `<div class="db-result ${pick === result.winner ? 'good' : pick == null ? '' : 'bad'}"><b>${esc(winnerName)} wins</b></div>`
     );
-    g.payParts(pay, this.view?.root);
-    g.dirty = true;
+    game.payParts(pay, this.view?.root);
+    game.dirty = true;
   }
   // Gives the stake back for a duel still playing (when the screen closes or the page hides).
   refund() {
@@ -5319,7 +5446,7 @@ class Board {
     this.detach();
   }
 }
-// Exodia / other jackpots: the whole screen flashes and shakes and the card bursts in.
+// Exodia / other jackpots: Exodia's card art scales in and out where the payout came from (other jackpots show nothing here).
 DuelBets.prototype.jackpot = function (label, from) {
   if (!this.el || this.state.settings.fx === 'off' || !motion() || this.perf()) return;
   const art = /EXODIA/.test(label) ? 33396948 : null,
@@ -5368,9 +5495,8 @@ DuelBets.prototype.payParts = function (pay, from) {
   );
 };
 
-// The bracket's standings: all 9 CPUs ranked by wins (damage dealt breaks ties). After each duel the rows glide
-// to their new places (FLIP: measure, reorder, animate the difference) and the winner/loser rows flash.
-// The round-robin table of a bracket: one row per CPU, ordered by wins then damage, animated as results come in.
+// The bracket's standings (its round-robin table): all 9 CPUs ranked by wins (damage dealt breaks ties). After each duel
+// the rows glide to their new places (FLIP: measure, reorder, animate the difference) and the winner/loser rows flash.
 class Standings {
   // compact is the small version shown inside the bracket tile.
   constructor(bracket, el, compact) {
@@ -5379,15 +5505,15 @@ class Standings {
   }
   // Builds one row per roster CPU.
   build() {
-    const b = this.bracket,
-      g = b.game;
-    this.rows = b.roster.map((d, i) => {
-      const s = g.seatOf(d),
-        r = document.createElement('div');
-      r.className = 'db-st-row';
-      r.dataset.i = i;
-      r.innerHTML = `<span class="rk"></span><img alt="" src="${assetURL('assets/' + s.sprite)}"><span class="nm">${esc(s.name)}</span>${g.tierChip(s.label)}<b class="w"></b><b class="l"></b>${this.compact ? '' : '<small class="dm"></small>'}`;
-      return r;
+    const bracket = this.bracket,
+      game = bracket.game;
+    this.rows = bracket.roster.map((deck, index) => {
+      const seat = game.seatOf(deck),
+        row = document.createElement('div');
+      row.className = 'db-st-row';
+      row.dataset.i = index;
+      row.innerHTML = `<span class="rk"></span><img alt="" src="${assetURL('assets/' + seat.sprite)}"><span class="nm">${esc(seat.name)}</span>${game.tierChip(seat.label)}<b class="w"></b><b class="l"></b>${this.compact ? '' : '<small class="dm"></small>'}`;
+      return row;
     });
     this.el.innerHTML = `<div class="db-st-head"><span>#</span><span></span><span>CPU</span><span></span><b>W</b><b>L</b>${this.compact ? '' : '<small>DMG</small>'}</div>`;
     this.el.append(...this.rows);
@@ -5395,27 +5521,30 @@ class Standings {
   }
   // Reorders the rows by M.standings, flashing the winner and loser of the duel just settled (animated unless effects are off).
   update(win = null, lose = null, animate = true) {
-    const b = this.bracket,
-      order = M.standings(b.wins, b.dmg),
-      m = animate && motion() && b.game.state.settings.fx !== 'off' && !b.game.perf?.();
-    const before = m ? new Map(this.rows.map(r => [r, r.offsetTop])) : null;
-    order.forEach((i, k) => {
-      const r = this.rows[i];
-      r.querySelector('.rk').textContent = k + 1;
-      r.querySelector('.w').textContent = b.wins[i];
-      r.querySelector('.l').textContent = b.losses[i];
-      const dm = r.querySelector('.dm');
-      if (dm) dm.textContent = M.fmt(b.dmg[i]);
-      r.classList.toggle('mine', b.bet?.pick === i);
-      r.classList.toggle('live', b.phase === 'live' && b.slots.some(d => d && !d.done && d.pair.includes(i)));
-      r.classList.toggle('top', k === 0 && b.wins[i] > 0);
-      this.el.append(r);
+    const bracket = this.bracket,
+      order = M.standings(bracket.wins, bracket.dmg),
+      animated = animate && motion() && bracket.game.state.settings.fx !== 'off' && !bracket.game.perf?.();
+    const before = animated ? new Map(this.rows.map(row => [row, row.offsetTop])) : null;
+    order.forEach((cpu, rank) => {
+      const row = this.rows[cpu];
+      row.querySelector('.rk').textContent = rank + 1;
+      row.querySelector('.w').textContent = bracket.wins[cpu];
+      row.querySelector('.l').textContent = bracket.losses[cpu];
+      const dm = row.querySelector('.dm');
+      if (dm) dm.textContent = M.fmt(bracket.dmg[cpu]);
+      row.classList.toggle('mine', bracket.bet?.pick === cpu);
+      row.classList.toggle(
+        'live',
+        bracket.phase === 'live' && bracket.slots.some(duel => duel && !duel.done && duel.pair.includes(cpu))
+      );
+      row.classList.toggle('top', rank === 0 && bracket.wins[cpu] > 0);
+      this.el.append(row);
     });
-    if (!m) return;
-    for (const r of this.rows) {
-      const dy = before.get(r) - r.offsetTop;
-      if (dy)
-        r.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], {
+    if (!animated) return;
+    for (const row of this.rows) {
+      const shift = before.get(row) - row.offsetTop;
+      if (shift)
+        row.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], {
           duration: 1200,
           easing: 'cubic-bezier(.45,0,.2,1)'
         });
@@ -5432,12 +5561,12 @@ class Standings {
       });
   }
   // Highlights the champion's row at the end of a bracket.
-  crown(i) {
+  crown(cpu) {
     this.update();
-    const r = this.rows[i];
-    r.classList.add('champ');
+    const row = this.rows[cpu];
+    row.classList.add('champ');
     if (motion() && !this.bracket.game.perf?.())
-      r.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], { duration: 700, iterations: 2 });
+      row.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], { duration: 700, iterations: 2 });
   }
 }
 
@@ -5447,7 +5576,7 @@ class Standings {
 // It waits at the start for your champion bet (or Auto Champion Bet, or "Start without a bet").
 // SLOT_HOLD: ms a finished bracket duel's result stays before its board takes the next pairing. pairKey names a pairing, e.g. "2-7".
 const SLOT_HOLD = 1200,
-  pairKey = p => p[0] + '-' + p[1];
+  pairKey = pair => pair[0] + '-' + pair[1];
 // A bracket: the 9 CPUs, the 36 pairings still to play, the nine slots (boards) running them, the standings and the champion bet.
 class Bracket {
   // index is the bracket number (1 to 9); saved is the stored state of an unfinished bracket (state.brackets_saved) to resume.
@@ -5455,24 +5584,27 @@ class Bracket {
     Object.assign(this, { game, index });
     this.slots = Array(9).fill(null);
     this.views = null;
-    const roster = saved?.roster?.map(k => game.deck(k)).filter(Boolean),
-      n = M.ROSTER_SIZE,
-      arr = x => (Array.isArray(x) && x.length === n ? x.map(Number) : Array(n).fill(0));
-    if (roster?.length === n) {
+    const roster = saved?.roster?.map(key => game.deck(key)).filter(Boolean),
+      size = M.ROSTER_SIZE,
+      counts = list => (Array.isArray(list) && list.length === size ? list.map(Number) : Array(size).fill(0));
+    if (roster?.length === size) {
       this.roster = roster;
-      this.wins = arr(saved.wins);
-      this.losses = arr(saved.losses);
-      this.dmg = arr(saved.dmg);
+      this.wins = counts(saved.wins);
+      this.losses = counts(saved.losses);
+      this.dmg = counts(saved.dmg);
       this.results = saved.results && typeof saved.results === 'object' ? { ...saved.results } : {};
       this.bet = saved.bet ?? null;
       const started = !!saved.started || Object.keys(this.results).length > 0;
       this.skipBet = started && !this.bet;
       // A saved pair of roster indexes that is still valid for this roster.
-      const valid = p =>
-        Array.isArray(p) && p.length === 2 && p.every(i => Number.isInteger(i) && i >= 0 && i < n) && p[0] !== p[1];
+      const valid = pair =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair.every(cpu => Number.isInteger(cpu) && cpu >= 0 && cpu < size) &&
+        pair[0] !== pair[1];
       this.queue = Array.isArray(saved.queue)
         ? saved.queue.filter(valid)
-        : this.allPairs().filter(p => this.results[Math.min(...p) + '-' + Math.max(...p)] == null);
+        : this.allPairs().filter(pair => this.results[Math.min(...pair) + '-' + Math.max(...pair)] == null);
       if (!this.queue.length) {
         this.fresh();
         return;
@@ -5484,7 +5616,7 @@ class Bracket {
   // Every pairing of the round robin, round by round (M.roundPairs), as the queue of duels to play.
   allPairs() {
     const out = [];
-    for (let r = 0; r < M.BRACKET_ROUNDS; r++) out.push(...M.roundPairs(r, Math.random));
+    for (let round = 0; round < M.BRACKET_ROUNDS; round++) out.push(...M.roundPairs(round, Math.random));
     return out;
   }
   // Draws a new roster of M.ROSTER_SIZE CPUs (weighted by character upgrades), clears wins, losses, damage, results and the bet, and refills the queue.
@@ -5496,10 +5628,10 @@ class Bracket {
       id => M.charWeight(this.game.state, id) * this.game.share({ id }),
       id => this.game.who(id)
     );
-    const n = M.ROSTER_SIZE;
-    this.wins = Array(n).fill(0);
-    this.losses = Array(n).fill(0);
-    this.dmg = Array(n).fill(0);
+    const size = M.ROSTER_SIZE;
+    this.wins = Array(size).fill(0);
+    this.losses = Array(size).fill(0);
+    this.dmg = Array(size).fill(0);
     this.results = {};
     this.bet = null;
     this.skipBet = false;
@@ -5518,7 +5650,7 @@ class Bracket {
   saved() {
     const live = this.slots.filter(d => d && !d.done).map(d => d.pair);
     return {
-      roster: this.roster.map(d => d.key),
+      roster: this.roster.map(deck => deck.key),
       wins: [...this.wins],
       losses: [...this.losses],
       dmg: [...this.dmg],
@@ -5570,7 +5702,7 @@ class Bracket {
             : 0;
   }
   // ---- running ----
-  tick(gdt, dt) {
+  tick(gameDt, dt) {
     if (this.phase === 'bet') {
       if (!this.bet && !this.skipBet) {
         if (M.isOn(this.game.state, 'autochamp') && this.autoChampion()) return;
@@ -5598,20 +5730,20 @@ class Bracket {
       return;
     }
     let busy = false;
-    for (let i = 0; i < 9; i++) {
-      let d = this.slots[i];
+    for (let slotIndex = 0; slotIndex < 9; slotIndex++) {
+      let d = this.slots[slotIndex];
       if (!d || (d.done && (d.hold -= dt) <= 0)) {
         if (d) this.game.supply.release(d.replay?.tl);
-        d = this.slots[i] = this.queue.length ? this.startSlot(i) : null;
+        d = this.slots[slotIndex] = this.queue.length ? this.startSlot(slotIndex) : null;
       }
       if (!d) continue;
       busy = true;
       if (d.done) continue;
       if (d.replay) {
-        d.replay.tick(gdt, d.view || null, d.view ? null : this.cellFor(d));
+        d.replay.tick(gameDt, d.view || null, d.view ? null : this.cellFor(d));
         if (d.replay.done) this.settle(d, d.replay.result(), d.replay);
       } else if (d.model) {
-        d.model.t += gdt;
+        d.model.t += gameDt;
         if (d.model.t >= d.model.dur) this.settleModel(d);
       }
     }
@@ -5628,11 +5760,11 @@ class Bracket {
     }
   }
   // Starts the next queued pairing on slot i (index) and requests its recording; a rough estimate (d.model) can play meanwhile.
-  startSlot(i) {
+  startSlot(slotIndex) {
     const pair = this.queue.shift(),
       d = {
         pair,
-        slot: i + 1,
+        slot: slotIndex + 1,
         pick: null,
         stake: 0,
         replay: null,
@@ -5640,7 +5772,7 @@ class Bracket {
         done: false,
         winner: null,
         hold: SLOT_HOLD,
-        view: this.views?.[i] || null
+        view: this.views?.[slotIndex] || null
       };
     const ready = this.ready?.get(pairKey(pair));
     if (ready) {
@@ -5662,35 +5794,35 @@ class Bracket {
     this.ready ??= new Map();
     this.asking ??= new Set();
     for (const pair of this.queue.slice(0, 12)) {
-      const k = pairKey(pair);
-      if (this.ready.has(k) || this.asking.has(k)) continue;
-      this.asking.add(k);
+      const key = pairKey(pair);
+      if (this.ready.has(key) || this.asking.has(key)) continue;
+      this.asking.add(key);
       this.game.supply
         .record(
-          pair.map(i => this.roster[i]),
+          pair.map(cpu => this.roster[cpu]),
           false,
-          () => !this.dead && this.game.openBracket === this && this.queue.some(p => pairKey(p) === k),
+          () => !this.dead && this.game.openBracket === this && this.queue.some(queued => pairKey(queued) === key),
           { ctx: this.fairCtx(null) }
         )
-        .then(tl => {
-          this.asking.delete(k);
-          if (!this.dead && this.queue.some(p => pairKey(p) === k)) this.ready.set(k, tl);
+        .then(recorded => {
+          this.asking.delete(key);
+          if (!this.dead && this.queue.some(p => pairKey(p) === key)) this.ready.set(key, recorded);
         })
-        .catch(() => this.asking.delete(k));
+        .catch(() => this.asking.delete(key));
     }
   }
   // Nobody is watching: settle it from the decks' records, over the length of a real recorded duel.
   async modelFor(d) {
     const sample = await this.game.supply.sample();
     if (d.done || d.replay || this.dead) return;
-    const [a, b] = d.pair.map(i => this.roster[i]),
+    const [deckA, deckB] = d.pair.map(cpu => this.roster[cpu]),
       stats = this.game.supply.stats,
-      winner = M.modelWinner(a, b, stats, Math.random);
+      winner = M.modelWinner(deckA, deckB, stats, Math.random);
     d.model = {
       t: 0,
       dur: sample ? M.schedule(sample).total : 30000,
       winner,
-      reason: M.modelWinKind(winner ? b : a, stats, Math.random),
+      reason: M.modelWinKind(winner ? deckB : deckA, stats, Math.random),
       sample
     };
   }
@@ -5700,20 +5832,20 @@ class Bracket {
     d.asked = true;
     this.game.supply
       .record(
-        d.pair.map(i => this.roster[i]),
+        d.pair.map(cpu => this.roster[cpu]),
         true,
         () => !d.done && !this.dead && this.slots.includes(d),
         { ctx: this.fairCtx(d) }
       )
-      .then(tl => {
+      .then(recorded => {
         d.asked = false;
         if (d.done || this.dead || !this.slots.includes(d)) return;
         const start = d.model ? Math.min(0.95, d.model.t / d.model.dur) : 0;
-        d.replay = new Replay(this.game, tl, {
+        d.replay = new Replay(this.game, recorded, {
           level: this.level(d.slot),
           slot: d.slot,
           pick: d.pick,
-          start: start * M.schedule(tl).total
+          start: start * M.schedule(recorded).total
         });
         d.model = null;
         this.fairPlay(d);
@@ -5735,8 +5867,8 @@ class Bracket {
     return this.slots.filter(d => this.bettable(d) && M.canAfford(this.game.state, M.boardStake(this.level(d.slot))));
   }
   // Bets on a slot's duel (seat 0 or 1) at the board stake.
-  betDuel(i, seat) {
-    const d = this.slots[i];
+  betDuel(slotIndex, seat) {
+    const d = this.slots[slotIndex];
     if (!this.bettable(d)) return;
     const stake = M.boardStake(this.level(d.slot));
     if (!M.spend(this.game.state, stake)) return;
@@ -5755,22 +5887,22 @@ class Bracket {
   }
   // Auto Champion Bet: random, or the highest-tier CPU with Scouting Report (ties at random).
   autoChampion() {
-    const s = this.game.state;
-    if (!M.canAfford(s, M.championStake(s, this.index))) return false;
+    const state = this.game.state;
+    if (!M.canAfford(state, M.championStake(state, this.index))) return false;
     let pick = Math.floor(Math.random() * this.roster.length);
-    if (M.isOn(s, 'scout')) {
-      const best = Math.max(...this.roster.map(d => M.tierRank(d.label))),
-        top = this.roster.map((d, i) => i).filter(i => M.tierRank(this.roster[i].label) === best);
+    if (M.isOn(state, 'scout')) {
+      const best = Math.max(...this.roster.map(deck => M.tierRank(deck.label))),
+        top = this.roster.map((deck, index) => index).filter(index => M.tierRank(this.roster[index].label) === best);
       pick = top[Math.floor(Math.random() * top.length)];
     }
     return this.betChampion(pick);
   }
   // Places the champion bet on roster index i. Returns false when it is too late or too expensive.
-  betChampion(i) {
+  betChampion(cpu) {
     if (this.phase !== 'bet' || this.bet) return false;
     const stake = M.championStake(this.game.state, this.index);
     if (!M.spend(this.game.state, stake)) return false;
-    this.bet = { pick: i, stake };
+    this.bet = { pick: cpu, stake };
     this.game.spendFx(stake, this.game.openBracket === this ? this.game.el.stage : null);
     this.left = Math.min(this.left, 1500);
     this.game.dirty = true;
@@ -5782,67 +5914,70 @@ class Bracket {
   }
   // Settles a duel that was only an estimate (no recording came back), using fees of a comparable recorded duel.
   settleModel(d) {
-    const m = d.model,
-      sample = m.sample,
-      s = this.game.state,
+    const estimate = d.model,
+      sample = estimate.sample,
+      state = this.game.state,
       level = this.level(d.slot);
     // Fees from a comparable recorded duel stand in for this one's events.
     let fees = 0;
-    if (sample) for (const f of sample.frames) fees += M.eventIncome(s, f[0], level);
-    const r = {
-      winnerId: this.roster[d.pair[m.winner]]?.id,
-      winner: m.winner,
-      reason: m.reason,
+    if (sample) for (const frame of sample.frames) fees += M.eventIncome(state, frame[0], level);
+    const result = {
+      winnerId: this.roster[d.pair[estimate.winner]]?.id,
+      winner: estimate.winner,
+      reason: estimate.reason,
       turns: sample?.turns || 10,
       winnerLp: sample && sample.winner < 2 ? M.finalLp(sample, sample.winner) : 4000,
-      winnerTier: this.roster[d.pair[m.winner]].label
+      winnerTier: this.roster[d.pair[estimate.winner]].label
     };
     if (fees > 0) this.game.gain(fees, { from: this.cellFor(d), size: 'small' });
     const dmg = [0, 0];
-    if (r.winner < 2) {
-      dmg[r.winner] = 8000;
-      dmg[1 - r.winner] = 8000 - r.winnerLp;
+    if (result.winner < 2) {
+      dmg[result.winner] = START_LP;
+      dmg[1 - result.winner] = START_LP - result.winnerLp;
     }
-    this.settle(d, r, null, dmg, fees);
+    this.settle(d, result, null, dmg, fees);
   }
   // Records a finished duel: wins, damage, payout of a single-duel bet, standings; ends the bracket after the last pairing.
-  settle(d, r, replay, damage, fees = replay?.earned || 0) {
+  settle(d, result, replay, damage, fees = replay?.earned || 0) {
     d.done = true;
-    d.winner = r.winner;
-    const s = this.game.state;
-    if (r.winner < 2) {
-      this.wins[d.pair[r.winner]]++;
-      this.losses[d.pair[1 - r.winner]]++;
+    d.winner = result.winner;
+    const state = this.game.state;
+    if (result.winner < 2) {
+      this.wins[d.pair[result.winner]]++;
+      this.losses[d.pair[1 - result.winner]]++;
     }
-    this.results[Math.min(...d.pair) + '-' + Math.max(...d.pair)] = r.winner < 2 ? d.pair[r.winner] : -1;
+    this.results[Math.min(...d.pair) + '-' + Math.max(...d.pair)] = result.winner < 2 ? d.pair[result.winner] : -1;
     const dmg = replay ? M.damageDealt(replay.tl) : damage;
     if (dmg) {
       this.dmg[d.pair[0]] += dmg[0] || 0;
       this.dmg[d.pair[1]] += dmg[1] || 0;
     }
-    this.table?.update(r.winner < 2 ? d.pair[r.winner] : null, r.winner < 2 ? d.pair[1 - r.winner] : null);
-    if (!this.game.openBracket) this.paintTile();
-    if (d.pick === r.winner && d.pick != null) {
-      s.stats.correct++;
-    }
-    if ([16, 20, 31, 33].includes(r.reason)) s.stats.exodia++;
-    if (r.reason === 21) s.stats.destiny++;
-    M.recordDeckResult(
-      s,
-      d.pair.map(i => this.roster[i]),
-      r.winner,
-      r.reason
+    this.table?.update(
+      result.winner < 2 ? d.pair[result.winner] : null,
+      result.winner < 2 ? d.pair[1 - result.winner] : null
     );
-    const pay = M.withTierBonus(s, r, M.duelPayout(s, r, this.level(d.slot), d.slot, d.pick), fees);
+    if (!this.game.openBracket) this.paintTile();
+    if (d.pick === result.winner && d.pick != null) {
+      state.stats.correct++;
+    }
+    if ([16, 20, 31, 33].includes(result.reason)) state.stats.exodia++;
+    if (result.reason === WIN_REASON_DESTINY_BOARD) state.stats.destiny++;
+    M.recordDeckResult(
+      state,
+      d.pair.map(cpu => this.roster[cpu]),
+      result.winner,
+      result.reason
+    );
+    const pay = M.withTierBonus(state, result, M.duelPayout(state, result, this.level(d.slot), d.slot, d.pick), fees);
     d.stake = 0;
     this.game.payParts(pay, d.view?.root || this.cellFor(d));
-    d.view?.ending(r.winner);
-    d.view?.outcome(r.winner, d.pick);
+    d.view?.ending(result.winner);
+    d.view?.outcome(result.winner, d.pick);
     if (d.view) {
-      const name = r.winner < 2 ? this.game.seatOf(this.roster[d.pair[r.winner]]).name : 'Nobody';
+      const name = result.winner < 2 ? this.game.seatOf(this.roster[d.pair[result.winner]]).name : 'Nobody';
       d.view.setStakes('');
       d.view.show(
-        `<div class="db-result ${d.pick == null ? '' : d.pick === r.winner ? 'good' : 'bad'}"><b>${esc(name)} wins</b></div>`
+        `<div class="db-result ${d.pick == null ? '' : d.pick === result.winner ? 'good' : 'bad'}"><b>${esc(name)} wins</b></div>`
       );
     }
     this.game.dirty = true;
@@ -5851,14 +5986,14 @@ class Bracket {
   finish() {
     const order = M.standings(this.wins, this.dmg),
       champ = order[0],
-      s = this.game.state;
+      state = this.game.state;
     if (this.bet) {
       if (this.bet.pick === champ) {
-        s.stats.champions++;
-        const v = M.championPayout(s, this.index);
+        state.stats.champions++;
+        const payout = M.championPayout(state, this.index);
         setTimeout(() => {
           if (!this.game.el) return;
-          this.game.gain(v, {
+          this.game.gain(payout, {
             from: this.game.openBracket === this ? this.game.el.stage : this.tile,
             size: 'big',
             label: 'CHAMPION'
@@ -5888,55 +6023,59 @@ class Bracket {
   }
   // Text of the champion bet line shown in the bracket's tile and head.
   betHTML() {
-    const g = this.game,
-      s = g.state,
-      money = `bet ${M.fmt(M.championStake(s, this.index))} · pays ${M.fmt(M.championPayout(s, this.index))}`;
-    return this.bet ? `Your pick: ${esc(g.seatOf(this.roster[this.bet.pick]).name)} · ${money}` : `Champion ${money}`;
+    const game = this.game,
+      state = game.state,
+      money = `bet ${M.fmt(M.championStake(state, this.index))} · pays ${M.fmt(M.championPayout(state, this.index))}`;
+    return this.bet
+      ? `Your pick: ${esc(game.seatOf(this.roster[this.bet.pick]).name)} · ${money}`
+      : `Champion ${money}`;
   }
   // While the bracket waits for its champion bet, a big prompt sits in its middle (the tile and the open view).
   promptHTML(host = null) {
     if (this.phase === 'final' && this.champion != null) {
       if (!host?.classList.contains('db-bracket')) return '';
-      const w = this.game.seatOf(this.roster[this.champion]);
-      return `<span class="db-winner"><small>Winner</small><img alt="" src="${esc(assetURL('assets/' + w.sprite))}"><b>${esc(w.name)}</b></span>`;
+      const winner = this.game.seatOf(this.roster[this.champion]);
+      return `<span class="db-winner"><small>Winner</small><img alt="" src="${esc(assetURL('assets/' + winner.sprite))}"><b>${esc(winner.name)}</b></span>`;
     }
     if (this.phase !== 'bet' || this.bet || this.skipBet) return '';
-    const s = this.game.state,
-      stake = M.championStake(s, this.index),
-      ok = M.canAfford(s, stake);
-    return `<span class="db-champ-prompt"><span class="db-champ-btn" data-db="champion" data-b="${this.index}"><small>Bet on the champion</small><b>${M.fmt(stake)}</b><em>pays ${M.fmt(M.championPayout(s, this.index))}</em></span>${ok ? '' : `<span class="db-champ-skip" data-db="skip-champion" data-b="${this.index}">Start without a bet</span>`}</span>`;
+    const state = this.game.state,
+      stake = M.championStake(state, this.index),
+      affordable = M.canAfford(state, stake);
+    return `<span class="db-champ-prompt"><span class="db-champ-btn" data-db="champion" data-b="${this.index}"><small>Bet on the champion</small><b>${M.fmt(stake)}</b><em>pays ${M.fmt(M.championPayout(state, this.index))}</em></span>${affordable ? '' : `<span class="db-champ-skip" data-db="skip-champion" data-b="${this.index}">Start without a bet</span>`}</span>`;
   }
   // Draws the champion-bet prompt (or a one-line status) in a host element.
   paintPrompt(host) {
     if (!host) return;
-    const html = this.promptHTML(host);
+    const markup = this.promptHTML(host);
     let el = host.querySelector(':scope>.db-champ-host');
     if (!el) {
       el = document.createElement('span');
       el.className = 'db-champ-host';
       host.append(el);
     }
-    if (el.dataset.html !== html) {
-      el.dataset.html = html;
-      el.innerHTML = html;
+    if (el.dataset.html !== markup) {
+      el.dataset.html = markup;
+      el.innerHTML = markup;
     }
   }
   // The tile is a round-robin crosstable: the 9 CPUs down the side and across the top (18 portraits); each cell is
   // one matchup — W/L for the row CPU once played, both portraits side by side while that duel is live.
   buildTile() {
     if (!this.tile) return;
-    const n = M.ROSTER_SIZE,
-      g = this.game,
-      face = i => `<img alt="" src="${assetURL('assets/' + g.seatOf(this.roster[i]).sprite)}">`;
+    const size = M.ROSTER_SIZE,
+      game = this.game,
+      face = cpu => `<img alt="" src="${assetURL('assets/' + game.seatOf(this.roster[cpu]).sprite)}">`;
     let cells = '<i class="corner"></i>';
-    for (let j = 0; j < n; j++) cells += `<i class="hd col" data-c="${j}">${face(j)}</i>`;
-    for (let i = 0; i < n; i++) {
-      cells += `<i class="hd row" data-r="${i}">${face(i)}</i>`;
-      for (let j = 0; j < n; j++)
-        cells += i === j ? '<i class="x"></i>' : `<i class="c" data-a="${i}" data-b="${j}"><s></s></i>`;
+    for (let col = 0; col < size; col++) cells += `<i class="hd col" data-c="${col}">${face(col)}</i>`;
+    for (let row = 0; row < size; row++) {
+      cells += `<i class="hd row" data-r="${row}">${face(row)}</i>`;
+      for (let col = 0; col < size; col++)
+        cells += row === col ? '<i class="x"></i>' : `<i class="c" data-a="${row}" data-b="${col}"><s></s></i>`;
     }
     this.tile.innerHTML = `<span class="db-bk-top"><span class="db-bk-title">${esc(M.bracketName(this.index))}</span><span class="db-bk-status"></span></span><span class="db-bk-bar"><i></i></span><span class="db-bk-cross"><span class="db-xt">${cells}</span></span><span class="db-bk-bet"></span>`;
-    this.cells = new Map([...this.tile.querySelectorAll('.db-xt .c')].map(c => [c.dataset.a + '-' + c.dataset.b, c]));
+    this.cells = new Map(
+      [...this.tile.querySelectorAll('.db-xt .c')].map(cell => [cell.dataset.a + '-' + cell.dataset.b, cell])
+    );
     this.heads = [...this.tile.querySelectorAll('.db-xt .hd')];
     this.paintTile();
   }
@@ -5949,41 +6088,49 @@ class Bracket {
     if (!this.cells) return;
     const live = new Map();
     for (const d of this.slots) if (d && !d.done) live.set(Math.min(...d.pair) + '-' + Math.max(...d.pair), d);
-    for (const [key, c] of this.cells) {
-      const a = +c.dataset.a,
-        b = +c.dataset.b,
-        pk = Math.min(a, b) + '-' + Math.max(a, b),
-        res = this.results[pk],
-        d = live.get(pk);
-      const cls = d ? 'c live' : res == null ? 'c' : res === a ? 'c win' : res === b ? 'c loss' : 'c draw';
-      if (d) c.style.setProperty('--hue', SLOT_HUES[d.slot - 1]);
-      if (c.className !== cls) {
-        c.className = cls;
-        c.style.backgroundImage = d
-          ? `url("${assetURL('assets/' + this.game.seatOf(this.roster[a]).sprite)}"),url("${assetURL('assets/' + this.game.seatOf(this.roster[b]).sprite)}")`
+    for (const [key, cell] of this.cells) {
+      const rowCpu = +cell.dataset.a,
+        colCpu = +cell.dataset.b,
+        pairId = Math.min(rowCpu, colCpu) + '-' + Math.max(rowCpu, colCpu),
+        result = this.results[pairId],
+        d = live.get(pairId);
+      const className = d
+        ? 'c live'
+        : result == null
+          ? 'c'
+          : result === rowCpu
+            ? 'c win'
+            : result === colCpu
+              ? 'c loss'
+              : 'c draw';
+      if (d) cell.style.setProperty('--hue', SLOT_HUES[d.slot - 1]);
+      if (cell.className !== className) {
+        cell.className = className;
+        cell.style.backgroundImage = d
+          ? `url("${assetURL('assets/' + this.game.seatOf(this.roster[rowCpu]).sprite)}"),url("${assetURL('assets/' + this.game.seatOf(this.roster[colCpu]).sprite)}")`
           : '';
       }
-      if (d) c.firstChild.style.transform = `scaleX(${this.progress(d)})`;
+      if (d) cell.firstChild.style.transform = `scaleX(${this.progress(d)})`;
     }
     const mine = this.bet?.pick;
-    for (const h of this.heads) {
-      const i = +(h.dataset.r ?? h.dataset.c);
-      h.classList.toggle('mine', mine === i);
+    for (const head of this.heads) {
+      const cpu = +(head.dataset.r ?? head.dataset.c);
+      head.classList.toggle('mine', mine === cpu);
     }
   }
   // Updates the bracket's tile: status, progress bar and bet line.
   paintTile() {
-    const t = this.tile;
-    if (!t?.isConnected) return;
-    t.querySelector('.db-bk-status').textContent = this.tileStatus();
-    t.querySelector('.db-bk-bar i').style.width = Math.round((this.played() / this.total()) * 100) + '%';
+    const tile = this.tile;
+    if (!tile?.isConnected) return;
+    tile.querySelector('.db-bk-status').textContent = this.tileStatus();
+    tile.querySelector('.db-bk-bar i').style.width = Math.round((this.played() / this.total()) * 100) + '%';
     const bet = this.betHTML();
-    const el = t.querySelector('.db-bk-bet');
+    const el = tile.querySelector('.db-bk-bet');
     if (el.dataset.html !== bet) {
       el.dataset.html = bet;
       el.innerHTML = bet;
     }
-    this.paintPrompt(t);
+    this.paintPrompt(tile);
     this.paintFields();
   }
   // Opens the bracket in the stage: header, standings and its 9 boards.
@@ -5995,11 +6142,11 @@ class Bracket {
     this.table = new Standings(this, stage.querySelector('.db-bk-table'), false);
     this.views = Array.from(
       { length: 9 },
-      (_, i) => new BoardView(this.game, grid, { title: `Board ${i + 1}`, stakes: '', slot: i + 1 })
+      (_, index) => new BoardView(this.game, grid, { title: `Board ${index + 1}`, stakes: '', slot: index + 1 })
     );
-    this.slots.forEach((d, i) => {
+    this.slots.forEach((d, index) => {
       if (d) {
-        d.view = this.views[i];
+        d.view = this.views[index];
         if (!d.done) this.request(d);
       }
     });
@@ -6008,7 +6155,7 @@ class Bracket {
   }
   // Removes the nine boards' views.
   hideViews() {
-    for (const v of this.views || []) v.remove();
+    for (const view of this.views || []) view.remove();
     this.views = null;
     for (const d of this.slots) if (d) d.view = null;
   }
@@ -6024,69 +6171,69 @@ class Bracket {
       this.paintTile();
       return;
     }
-    this.views?.forEach((v, i) => this.paintDuel(this.slots[i], v));
+    this.views?.forEach((view, index) => this.paintDuel(this.slots[index], view));
     this.paintHead();
   }
   // Repaints the opened bracket's header line.
   paintHead() {
     if (!this.head) return;
-    const html = `<b>${esc(M.bracketName(this.index))}</b> · ${esc(this.tileStatus())}${this.bet ? ` · Your pick: ${esc(this.game.seatOf(this.roster[this.bet.pick]).name)}` : ''} · Champion bet ${M.fmt(M.championStake(this.game.state, this.index))}, pays ${M.fmt(M.championPayout(this.game.state, this.index))}`;
-    if (this.head.dataset.html !== html) {
-      this.head.dataset.html = html;
-      this.head.innerHTML = html;
+    const markup = `<b>${esc(M.bracketName(this.index))}</b> · ${esc(this.tileStatus())}${this.bet ? ` · Your pick: ${esc(this.game.seatOf(this.roster[this.bet.pick]).name)}` : ''} · Champion bet ${M.fmt(M.championStake(this.game.state, this.index))}, pays ${M.fmt(M.championPayout(this.game.state, this.index))}`;
+    if (this.head.dataset.html !== markup) {
+      this.head.dataset.html = markup;
+      this.head.innerHTML = markup;
     }
     this.paintPrompt(this.head.closest('.db-stage')?.querySelector('.db-bk-open'));
   }
   // The board header: two bet buttons while betting is open, your pick after, the stakes otherwise.
   paintChips(d) {
-    const v = d?.view;
-    if (!v) return;
+    const view = d?.view;
+    if (!view) return;
     const level = this.level(d.slot),
-      g = this.game,
-      names = d.pair.map(i => g.seatOf(this.roster[i]).name);
-    const seats = d.pair.map(i => g.seatOf(this.roster[i])),
+      game = this.game,
+      names = d.pair.map(cpu => game.seatOf(this.roster[cpu]).name);
+    const seats = d.pair.map(cpu => game.seatOf(this.roster[cpu])),
       win =
         d.pick != null
-          ? [M.winValue(g.state, seats[d.pick], level, d.slot)]
-          : M.winRange(g.state, seats, level, d.slot);
-    const html = this.bettable(d)
-      ? `<span class="db-chip-money">${esc(winText(M.boardStake(level), win))}</span><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot - 1}" data-seat="0" ${M.canAfford(g.state, M.boardStake(level)) ? '' : 'disabled'}>${esc(names[0])}</button><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot - 1}" data-seat="1" ${M.canAfford(g.state, M.boardStake(level)) ? '' : 'disabled'}>${esc(names[1])}</button>`
+          ? [M.winValue(game.state, seats[d.pick], level, d.slot)]
+          : M.winRange(game.state, seats, level, d.slot);
+    const markup = this.bettable(d)
+      ? `<span class="db-chip-money">${esc(winText(M.boardStake(level), win))}</span><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot - 1}" data-seat="0" ${M.canAfford(game.state, M.boardStake(level)) ? '' : 'disabled'}>${esc(names[0])}</button><button class="db-chip-bet" data-db="bracket-pick" data-b="${this.index}" data-duel="${d.slot - 1}" data-seat="1" ${M.canAfford(game.state, M.boardStake(level)) ? '' : 'disabled'}>${esc(names[1])}</button>`
       : d.pick != null
         ? `Backing ${esc(names[d.pick])} · win ${M.fmt(win[0])}`
         : esc(winText(M.boardStake(level), win));
-    v.setStakesHTML(html);
+    view.setStakesHTML(markup);
   }
   // Draws one duel of the bracket on its board view: empty, bet buttons, playing or result.
-  paintDuel(d, v = d?.view) {
-    if (!v) return;
+  paintDuel(d, view = d?.view) {
+    if (!view) return;
     if (!d) {
-      v.clear();
-      v.setStakesHTML('');
-      v.show(
+      view.clear();
+      view.setStakesHTML('');
+      view.show(
         this.phase === 'bet' ? '' : `<div class="db-wait">${this.phase === 'final' ? 'Bracket over' : 'Waiting…'}</div>`
       );
       return;
     }
     if (d.done) return;
-    const seats = d.pair.map(i => this.game.seatOf(this.roster[i]));
+    const seats = d.pair.map(cpu => this.game.seatOf(this.roster[cpu]));
     this.paintChips(d);
     if (d.replay) {
-      v.show('');
-      v.seats(d.replay.seats, d.pick);
-      const b = d.replay.lastBoard(d.replay.i - 1);
-      if (b) v.frame(b, [], d.replay);
+      view.show('');
+      view.seats(d.replay.seats, d.pick);
+      const snapshot = d.replay.lastBoard(d.replay.i - 1);
+      if (snapshot) view.frame(snapshot, [], d.replay);
       return;
     }
-    v.clear();
-    v.seats(seats, d.pick);
-    v.show('<span class="db-pending"><span class="db-spinner"></span></span>');
+    view.clear();
+    view.seats(seats, d.pick);
+    view.show('<span class="db-pending"><span class="db-spinner"></span></span>');
   }
   // Gives back the stakes of duels still in play.
   refund() {
-    const s = this.game.state;
+    const state = this.game.state;
     for (const d of this.slots)
       if (d && d.stake && !d.done) {
-        if (!s.settings.infinite) s.coins += d.stake;
+        if (!state.settings.infinite) state.coins += d.stake;
         d.stake = 0;
         d.pick = null;
       }

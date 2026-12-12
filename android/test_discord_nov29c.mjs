@@ -1,6 +1,6 @@
 // Player reports, 2026-11-29 (c), client side. The rule halves (Shadow Betting unlock, the Notch Space save) are in
 // tools/test_discord_nov29c.py.
-import { declarationSource, hasCode, looseCode } from './source-text.mjs';
+import { declarationSource, hasCode, hasCodeAnyName, looseCode } from './source-text.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fixedDeck } from './web/deck-minimum.js';
@@ -54,18 +54,21 @@ ok(
 ok(hasCode(mobile, "r.round||r.loop?'Fixed deck is read-only.':'Dueling Engine’s fixed starter deck is read-only.'"));
 // Tag: View deck opens the read-only deck tab over the shop for the Engine; Copycat keeps its note (it mirrors the teammate).
 ok(
-  hasCode(
+  hasCodeAnyName(
     tag,
-    "if(inShop){if(r.cursed_offer){this.cursed();return}if(this.tab!=='deck'||c.copycat){this.shop();return}}"
+    "if(inShop){if(NAME.cursed_offer){this.cursed();return}if(this.tab!=='deck'||NAME2.copycat){this.shop();return}}"
   ),
   'Tag shop deck tab'
 );
-ok(hasCode(tag, "button('View deck',c.copycat?'view-deck':'deck','class=\"shop-edit-deck\"')"), 'Tag shop button');
-ok(hasCode(tag, "+(fixed&&!c.copycat?' deck-editing-shop':'')+"), 'Tag relic-only shop shows it');
+ok(
+  hasCodeAnyName(tag, "button('View deck',NAME.copycat?'view-deck':'deck','class=\"shop-edit-deck\"')"),
+  'Tag shop button'
+);
+ok(hasCodeAnyName(tag, "+(fixed&&!NAME.copycat?' deck-editing-shop':'')+"), 'Tag relic-only shop shows it');
 ok(hasCode(tag, "button(fixed?'View deck':'Edit deck','deck','class=\"tag-edit-deck\"')"), 'Tag route footer');
 ok(hasCode(tag, "if(action==='card'){if(fixedDeck(this.view.run"), 'Tag card taps still ignore a fixed deck');
 ok(
-  hasCode(tag, 'const body=this.tab===\'deck\'&&c.copycat?`<section class="tag-hidden-deck">'),
+  hasCodeAnyName(tag, 'const body=this.tab===\'deck\'&&NAME.copycat?`<section class="tag-hidden-deck">'),
   "the Engine's deck tab lists its cards; only Copycat shows a card back"
 );
 ok(

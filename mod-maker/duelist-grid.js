@@ -12,7 +12,7 @@ import { gameURL } from './test-in-game.js';
 // Tile.ref is the game duelist's id as text, or the mod duelist's key (what the mod files store). `opponents` also offers opponent-only mod duelists (playable: false).
 export function duelistTiles({ opponents = false } = {}) {
   // Full URL of a game duelist picture, resolved against the game page the Mod Maker tests in (test-in-game.js); '' when unknown.
-  const pic = sprite => {
+  const pictureURL = sprite => {
     if (!sprite) return '';
     try {
       return new URL('assets/' + sprite, gameURL()).href;
@@ -20,20 +20,24 @@ export function duelistTiles({ opponents = false } = {}) {
       return '';
     }
   };
-  const out = game.characters.map(c => ({ ref: String(c.id), name: c.name, picture: pic(c.sprite) }));
-  for (const c of project.files['characters.json']?.add || [])
-    if (c.key && (opponents || c.playable !== false))
+  const out = game.characters.map(character => ({
+    ref: String(character.id),
+    name: character.name,
+    picture: pictureURL(character.sprite)
+  }));
+  for (const character of project.files['characters.json']?.add || [])
+    if (character.key && (opponents || character.playable !== false))
       out.push({
-        ref: c.key,
-        name: c.name || c.key,
-        picture: c.sprite ? assetURL('assets/' + c.sprite) || pic(c.sprite) : '',
+        ref: character.key,
+        name: character.name || character.key,
+        picture: character.sprite ? assetURL('assets/' + character.sprite) || pictureURL(character.sprite) : '',
         mod: true
       });
   return out;
 }
 
-// A field: obj[key] is the list of chosen refs (left out when empty). filter(tile) limits the duelists offered.
-// Mod Maker form field (type 'custom', schemas.js style) editing obj[key] = array of refs as strings; imported by pages/shop.js, deck-shop-editor.js and schemas.js.
+// A Mod Maker form field (type 'custom', schemas.js style): obj[key] is the list of chosen refs as strings (left out
+// when empty). filter(tile) limits the duelists offered. Imported by pages/shop.js, deck-shop-editor.js and schemas.js.
 export function duelistsField({ key, label, empty = 'Nobody', hint, filter = () => true, changed = () => {} }) {
   return {
     key,
@@ -47,9 +51,9 @@ export function duelistsField({ key, label, empty = 'Nobody', hint, filter = () 
         grid = el('div', { class: 'duelist-grid' });
       // Writes the chosen set back in tile order; an empty list removes the key from the file entirely.
       const save = set => {
-        const list = tiles.map(t => t.ref).filter(r => set.has(r));
+        const list = tiles.map(tile => tile.ref).filter(ref => set.has(ref));
         // Refs no longer known (a removed mod duelist) stay until taken out by hand.
-        const unknown = (obj[key] || []).map(String).filter(r => !tiles.some(t => t.ref === r));
+        const unknown = (obj[key] || []).map(String).filter(ref => !tiles.some(tile => tile.ref === ref));
         const next = [...list, ...unknown];
         if (next.length) obj[key] = next;
         else delete obj[key];
@@ -57,36 +61,36 @@ export function duelistsField({ key, label, empty = 'Nobody', hint, filter = () 
         draw();
       };
       function draw() {
-        const on = chosen();
-        summary.textContent = on.size
-          ? `${on.size} chosen: ${tiles
-              .filter(t => on.has(t.ref))
-              .map(t => t.name)
+        const picked = chosen();
+        summary.textContent = picked.size
+          ? `${picked.size} chosen: ${tiles
+              .filter(tile => picked.has(tile.ref))
+              .map(tile => tile.name)
               .join(', ')}`
           : empty;
         grid.replaceChildren(
-          ...tiles.map(t => {
-            const img = el('img', { alt: '', loading: 'lazy', decoding: 'async', src: t.picture });
+          ...tiles.map(tile => {
+            const img = el('img', { alt: '', loading: 'lazy', decoding: 'async', src: tile.picture });
             img.onerror = () => img.classList.add('no-pic');
-            const b = el(
+            const button = el(
               'button',
               {
                 type: 'button',
-                class: 'duelist-tile' + (on.has(t.ref) ? ' on' : ''),
-                'aria-pressed': String(on.has(t.ref)),
-                title: `${t.name} (${t.mod ? 'key ' : 'ID '}${t.ref})`
+                class: 'duelist-tile' + (picked.has(tile.ref) ? ' on' : ''),
+                'aria-pressed': String(picked.has(tile.ref)),
+                title: `${tile.name} (${tile.mod ? 'key ' : 'ID '}${tile.ref})`
               },
               img,
-              el('span', { text: t.name }),
-              el('small', { class: 'muted', text: t.mod ? 'this mod' : '#' + t.ref })
+              el('span', { text: tile.name }),
+              el('small', { class: 'muted', text: tile.mod ? 'this mod' : '#' + tile.ref })
             );
-            b.onclick = () => {
-              const s = chosen();
-              if (s.has(t.ref)) s.delete(t.ref);
-              else s.add(t.ref);
-              save(s);
+            button.onclick = () => {
+              const set = chosen();
+              if (set.has(tile.ref)) set.delete(tile.ref);
+              else set.add(tile.ref);
+              save(set);
             };
-            return b;
+            return button;
           })
         );
       }
@@ -98,7 +102,7 @@ export function duelistsField({ key, label, empty = 'Nobody', hint, filter = () 
           el('label', { text: label }),
           el(
             'button',
-            { type: 'button', class: 'small', onclick: () => save(new Set(tiles.map(t => t.ref))) },
+            { type: 'button', class: 'small', onclick: () => save(new Set(tiles.map(tile => tile.ref))) },
             el('span', { text: 'All' })
           ),
           el('button', { type: 'button', class: 'small', onclick: () => save(new Set()) }, el('span', { text: 'None' }))

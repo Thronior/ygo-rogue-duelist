@@ -84,96 +84,121 @@ const SPELL_KINDS = {
 // Trap sub-type -> bit added to TYPE_TRAP (0x4): Continuous 0x20000, Counter 0x100000.
 const TRAP_KINDS = { Normal: 0, Continuous: 0x20000, Counter: 0x100000 };
 // Reverse lookup: the key of a table (RACES...) whose value equals `bits`.
-const nameOf = (table, bits) => Object.keys(table).find(k => table[k] === bits) || '';
+const nameOf = (table, bits) => Object.keys(table).find(key => table[key] === bits) || '';
 // IDs in this range (201,000,000 - 299,999,999) are cards the Maker makes for the mod itself; anything lower is a real card.
 const OWN_FIRST = 201000000,
   OWN_LAST = 299999999;
 const isOwn = id => Number(id) >= OWN_FIRST && Number(id) <= OWN_LAST;
+// Real cards have IDs below 191,000,000 (from there up the game's randomized cards and the mods' own).
+const RANDOMIZED_FIRST_ID = 191000000;
+// EDOPro TYPE_* bits read by typeName() and written by cdbRow().
+const TYPE_SPELL = 0x2;
+const TYPE_TRAP = 0x4;
+const TYPE_SPELL_OR_TRAP = 0x6; // TYPE_SPELL | TYPE_TRAP
+const TYPE_EFFECT = 0x20;
+const TYPE_FUSION = 0x40;
+const TYPE_RITUAL = 0x80;
+const TYPE_SPIRIT = 0x200;
+const TYPE_UNION = 0x400;
+const TYPE_GEMINI = 0x800;
+const TYPE_SYNCHRO = 0x2000;
+const TYPE_FLIP = 0x200000;
+const TYPE_TOON = 0x400000;
+const TYPE_XYZ = 0x800000;
+const TYPE_PENDULUM = 0x1000000;
+const TYPE_LINK = 0x4000000;
+// An unknown monster type is written as an Effect Monster (TYPE_MONSTER 0x1 + TYPE_EFFECT 0x20).
+const DEFAULT_MONSTER_TYPE = 0x21;
+// The level column keeps the Level in its low byte (Pendulum scales live above it).
+const LEVEL_MASK = 0xff;
+// The .cdb setcode column packs up to four 16-bit set codes.
+const SETCODE_MASK = 0xffff;
+const SETCODE_BITS = 16;
+// The .cdb "ot" column: 3 = OCG and TCG.
+const OT_OCG_AND_TCG = 3;
 
 // ---- EDOPro's database ---------------------------------------------------------------------------------------------------
 // Cached promise of EDOPro's card list, loaded once from data/edopro-cards.json.
-let edo = null;
+let edoproList = null;
 // Map id -> card from data/edopro-cards.json. Each row is an array [id, name, desc, type, race, attribute, level, atk, def, setcodes, alias, ot, category, strings, script?], read here by position (the file is written by tools/export_mod_maker_data.py). `script` is true when EDOPro has a Lua script for it.
 export async function edoproCards() {
-  if (!edo)
-    edo = fetch('data/edopro-cards.json')
-      .then(r => {
-        if (!r.ok) throw Error("EDOPro's card list could not be loaded.");
-        return r.json();
+  if (!edoproList)
+    edoproList = fetch('data/edopro-cards.json')
+      .then(response => {
+        if (!response.ok) throw Error("EDOPro's card list could not be loaded.");
+        return response.json();
       })
       .then(
         rows =>
           new Map(
-            rows.map(r => [
-              r[0],
+            rows.map(row => [
+              row[0],
               {
-                id: r[0],
-                name: r[1],
-                desc: r[2],
-                type: r[3],
-                race: r[4],
-                attribute: r[5],
-                level: r[6],
-                atk: r[7],
-                def: r[8],
-                setcodes: r[9],
-                alias: r[10],
-                ot: r[11],
-                category: r[12],
-                strings: r[13],
-                script: r[14] !== 0
+                id: row[0],
+                name: row[1],
+                desc: row[2],
+                type: row[3],
+                race: row[4],
+                attribute: row[5],
+                level: row[6],
+                atk: row[7],
+                def: row[8],
+                setcodes: row[9],
+                alias: row[10],
+                ot: row[11],
+                category: row[12],
+                strings: row[13],
+                script: row[14] !== 0
               }
             ])
           )
       )
-      .catch(e => {
-        edo = null;
-        throw e;
+      .catch(error => {
+        edoproList = null;
+        throw error;
       });
-  return edo;
+  return edoproList;
 }
-// An EDOPro row as a mod card (cards/cards.json "add"): the readable fields the game shows, and the engine data exactly as
-// EDOPro has it.
 // Readable type name from EDOPro's type bits (checks run in this order, so Toon beats Flip and Spirit beats Effect).
-function typeName(t) {
-  if (t & 0x2) return 'Spell Card';
-  if (t & 0x4) return 'Trap Card';
-  if (t & 0x40) return 'Fusion Monster';
-  if (t & 0x80) return t & 0x20 ? 'Ritual Effect Monster' : 'Ritual Monster';
-  if (t & 0x200) return 'Spirit Monster';
-  if (t & 0x400000) return 'Toon Monster';
-  if (t & 0x400) return 'Union Effect Monster';
-  if (t & 0x800) return 'Gemini Monster';
-  if (t & 0x200000) return 'Flip Effect Monster';
-  if (t & 0x20) return 'Effect Monster';
+function typeName(bits) {
+  if (bits & TYPE_SPELL) return 'Spell Card';
+  if (bits & TYPE_TRAP) return 'Trap Card';
+  if (bits & TYPE_FUSION) return 'Fusion Monster';
+  if (bits & TYPE_RITUAL) return bits & TYPE_EFFECT ? 'Ritual Effect Monster' : 'Ritual Monster';
+  if (bits & TYPE_SPIRIT) return 'Spirit Monster';
+  if (bits & TYPE_TOON) return 'Toon Monster';
+  if (bits & TYPE_UNION) return 'Union Effect Monster';
+  if (bits & TYPE_GEMINI) return 'Gemini Monster';
+  if (bits & TYPE_FLIP) return 'Flip Effect Monster';
+  if (bits & TYPE_EFFECT) return 'Effect Monster';
   return 'Normal Monster';
 }
 // Sub-type (Quick-Play, Continuous, ...) of a Spell or Trap from its type bits; 'Normal' when none.
-function kindName(t) {
-  const table = t & 0x2 ? SPELL_KINDS : TRAP_KINDS;
-  return Object.keys(table).find(k => table[k] && t & table[k]) || 'Normal';
+function kindName(bits) {
+  const table = bits & TYPE_SPELL ? SPELL_KINDS : TRAP_KINDS;
+  return Object.keys(table).find(key => table[key] && bits & table[key]) || 'Normal';
 }
-// The mod card (cards/cards.json add[] shape) for an EDOPro row: readable fields plus `data` with the raw engine numbers (type, race as text, attribute, setcodes, alias). Level keeps only the low byte (Pendulum scales live above it).
-export function edoproCard(e) {
-  const type = typeName(e.type),
-    monster = !(e.type & 0x6);
+// The mod card (cards/cards.json add[] shape) for an EDOPro row: readable fields the game shows plus `data` with the raw engine numbers (type, race as text, attribute, setcodes, alias). Level keeps only the low byte (Pendulum scales live above it).
+export function edoproCard(row) {
+  const type = typeName(row.type),
+    monster = !(row.type & TYPE_SPELL_OR_TRAP);
   return {
-    id: e.id,
-    name: e.name,
+    id: row.id,
+    name: row.name,
     type,
-    race: monster ? nameOf(RACES, e.race) : kindName(e.type),
-    attribute: monster ? nameOf(ATTRIBUTES, e.attribute) : '',
-    level: monster ? e.level & 0xff : 0,
-    atk: monster ? e.atk : 0,
-    defense: monster ? e.def : 0,
-    desc: e.desc,
-    ...(e.strings?.length ? { strings: e.strings } : {}),
+    race: monster ? nameOf(RACES, row.race) : kindName(row.type),
+    attribute: monster ? nameOf(ATTRIBUTES, row.attribute) : '',
+    level: monster ? row.level & LEVEL_MASK : 0,
+    atk: monster ? row.atk : 0,
+    defense: monster ? row.def : 0,
+    desc: row.desc,
+    ...(row.strings?.length ? { strings: row.strings } : {}),
     data: {
-      type: e.type,
-      race: String(e.race),
-      attribute: e.attribute,
-      setcodes: e.setcodes || [],
-      ...(e.alias ? { alias: e.alias } : {})
+      type: row.type,
+      race: String(row.race),
+      attribute: row.attribute,
+      setcodes: row.setcodes || [],
+      ...(row.alias ? { alias: row.alias } : {})
     }
   };
 }
@@ -184,21 +209,32 @@ const PICS = id => `https://pics.projectignis.org:2096/pics/${id}.jpg`;
 // Folders of Project Ignis's CardScripts repository searched in order for a card's script.
 const SCRIPT_DIRS = ['official', 'pre-errata', 'unofficial', 'pre-release', 'goat'];
 // Raw URL of a card's script in one folder of the CardScripts repository.
+// Card pictures are stored at the game's card size, as JPEG at quality 0.9.
+const ART_WIDTH = 288;
+const ART_HEIGHT = 420;
+const ART_JPEG_QUALITY = 0.9;
+// fetchEdoproFiles() runs this many downloads at once.
+const PARALLEL_FETCHES = 6;
+// More than 12 pictures and scripts to fetch get a "Fetching…" toast.
+const FETCH_TOAST_ABOVE = 12;
+// The EDOPro search shows at most 30 cards; messages name at most 5 missing cards.
+const MAX_SEARCH_HITS = 30;
+const SHOWN_MISSING = 5;
 const SCRIPT = (dir, id) => `https://raw.githubusercontent.com/ProjectIgnis/CardScripts/master/${dir}/c${id}.lua`;
 // as: the mod card it is for (a real card imported under an ID of the mod's own).
 // Downloads a card picture and stores it as the mod's cards/art/<id>.jpg.
 async function fetchPicture(id, as = id) {
-  const r = await fetch(PICS(id));
-  if (!r.ok) throw Error(`picture ${id}: ${r.status}`);
-  const img = await createImageBitmap(await r.blob()),
+  const response = await fetch(PICS(id));
+  if (!response.ok) throw Error(`picture ${id}: ${response.status}`);
+  const bitmap = await createImageBitmap(await response.blob()),
     canvas = document.createElement('canvas');
-  canvas.width = 288;
-  canvas.height = 420;
-  const g = canvas.getContext('2d');
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(img, 0, 0, 288, 420);
-  img.close?.();
-  const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.9));
+  canvas.width = ART_WIDTH;
+  canvas.height = ART_HEIGHT;
+  const context = canvas.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(bitmap, 0, 0, ART_WIDTH, ART_HEIGHT);
+  bitmap.close?.();
+  const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', ART_JPEG_QUALITY));
   // Not "made": the Maker keeps it instead of drawing the card (card-studio.js storeCardImage).
   // addAsset also forgets the preview of the picture drawn before.
   await addAsset(`cards/art/${as}.jpg`, blob);
@@ -210,12 +246,12 @@ export const fetchCardPicture = id => fetchPicture(id);
 // EDOPro's picture of a card (sent with CORS, so a canvas can draw it: the preview of a changed game card).
 export const edoproPictureURL = id => PICS(id);
 // A real card's ID: below the mods' own range (191,000,000 and up).
-export const isRealCard = id => Number(id) > 0 && Number(id) < 191000000;
+export const isRealCard = id => Number(id) > 0 && Number(id) < RANDOMIZED_FIRST_ID;
 // A real card's script as text (card-studio.js "Start from a real card's script"), or null.
 export async function officialScript(id) {
   for (const dir of SCRIPT_DIRS) {
-    const r = await fetch(SCRIPT(dir, id)).catch(() => null);
-    if (r?.ok) return r.text();
+    const response = await fetch(SCRIPT(dir, id)).catch(() => null);
+    if (response?.ok) return response.text();
   }
   return null;
 }
@@ -223,16 +259,16 @@ export async function officialScript(id) {
 // when no folder has it.
 async function fetchScript(id) {
   for (const dir of SCRIPT_DIRS) {
-    const r = await fetch(SCRIPT(dir, id));
-    if (r.ok) {
-      project.text[`cards/scripts/c${id}.lua`] = await r.text();
+    const response = await fetch(SCRIPT(dir, id));
+    if (response.ok) {
+      project.text[`cards/scripts/c${id}.lua`] = await response.text();
       return dir;
     }
   }
   throw Error(`script ${id}: not found`);
 }
 // True for Spells, Traps (0x2/0x4) and Effect monsters (0x20): the cards that have a script.
-const hasEffect = e => !!(e.type & 0x6) || !!(e.type & 0x20);
+const hasEffect = row => !!(row.type & TYPE_SPELL_OR_TRAP) || !!(row.type & TYPE_EFFECT);
 // Pictures for EDOPro cards in the mod that have none fetched yet, and scripts the game does not ship. Six at a time.
 export async function fetchEdoproFiles(ids, edoMap, progress = () => {}) {
   const jobs = [];
@@ -240,12 +276,12 @@ export async function fetchEdoproFiles(ids, edoMap, progress = () => {}) {
     scripts = 0;
   const failed = [];
   for (const id of ids) {
-    const e = edoMap.get(id);
-    if (!e) continue;
+    const row = edoMap.get(id);
+    if (!row) continue;
     const art = project.assets[`cards/art/${id}.jpg`];
     if (!art?.fetched && !project.assets[`cards/art-source/${id}.jpg`] && !project.assets[`cards/art-source/${id}.png`])
       jobs.push(() => fetchPicture(id).then(() => pics++));
-    if (!e.script && hasEffect(e) && !project.text[`cards/scripts/c${id}.lua`])
+    if (!row.script && hasEffect(row) && !project.text[`cards/scripts/c${id}.lua`])
       jobs.push(() => fetchScript(id).then(() => scripts++));
   }
   let done = 0;
@@ -254,15 +290,15 @@ export async function fetchEdoproFiles(ids, edoMap, progress = () => {}) {
       const job = jobs.shift();
       try {
         await job();
-      } catch (err) {
-        failed.push(err.message);
+      } catch (error) {
+        failed.push(error.message);
       }
       progress(++done);
     }
   };
   const total = jobs.length;
   progress(0, total);
-  await Promise.all(Array.from({ length: 6 }, run));
+  await Promise.all(Array.from({ length: PARALLEL_FETCHES }, run));
   return { pics, scripts, failed, total };
 }
 
@@ -271,32 +307,32 @@ export async function fetchEdoproFiles(ids, edoMap, progress = () => {}) {
 // Returns {found: Map(card id -> 'mod' | 'game' | 'edopro'), missing: [lines that match no card], edoMap, gameById}. Alternate-art ids are mapped to the main card's id.
 async function resolve(text) {
   const edoMap = await edoproCards(),
-    mods = new Map((file('cards/cards.json').add || []).map(c => [Number(c.id), c]));
-  const gameById = new Map(game.cards.map(c => [c[0], c])),
-    lower = s => String(s).trim().toLowerCase();
-  const gameByName = new Map(game.cards.map(c => [lower(c[1]), c[0]])),
-    edoByName = new Map([...edoMap.values()].map(c => [lower(c.name), c.id]));
+    mods = new Map((file('cards/cards.json').add || []).map(card => [Number(card.id), card]));
+  const gameById = new Map(game.cards.map(gameCard => [gameCard[0], gameCard])),
+    lower = name => String(name).trim().toLowerCase();
+  const gameByName = new Map(game.cards.map(gameCard => [lower(gameCard[1]), gameCard[0]])),
+    edoByName = new Map([...edoMap.values()].map(row => [lower(row.name), row.id]));
   const found = new Map(),
     missing = [];
   for (const raw of String(text || '').split(/\r?\n/)) {
-    const l = raw.trim();
-    if (!l || /^[#!]/.test(l) || /^(main|extra|side)\b/i.test(l)) continue;
-    const m = /^(?:\d+\s*x?\s+)?(.+?)(?:\s*\[(\d+)\])?$/i.exec(l);
-    if (!m) continue;
-    let id = m[2] ? Number(m[2]) : /^\d+$/.test(m[1]) ? Number(m[1]) : null;
+    const line = raw.trim();
+    if (!line || /^[#!]/.test(line) || /^(main|extra|side)\b/i.test(line)) continue;
+    const match = /^(?:\d+\s*x?\s+)?(.+?)(?:\s*\[(\d+)\])?$/i.exec(line);
+    if (!match) continue;
+    let id = match[2] ? Number(match[2]) : /^\d+$/.test(match[1]) ? Number(match[1]) : null;
     if (id == null)
       id =
-        gameByName.get(lower(m[1])) ??
-        edoByName.get(lower(m[1])) ??
-        [...mods.values()].find(c => lower(c.name) === lower(m[1]))?.id ??
+        gameByName.get(lower(match[1])) ??
+        edoByName.get(lower(match[1])) ??
+        [...mods.values()].find(card => lower(card.name) === lower(match[1]))?.id ??
         null;
     if (id == null || !(gameById.has(id) || edoMap.has(id) || mods.has(Number(id)))) {
-      missing.push(m[1]);
+      missing.push(match[1]);
       continue;
     }
     // An EDOPro card listed by an alternate-art ID is the same card: the game and EDOPro keep it under its main ID.
-    const e = edoMap.get(id);
-    if (e?.alias && (edoMap.has(e.alias) || gameById.has(e.alias))) id = e.alias;
+    const row = edoMap.get(id);
+    if (row?.alias && (edoMap.has(row.alias) || gameById.has(row.alias))) id = row.alias;
     found.set(id, mods.has(Number(id)) ? 'mod' : gameById.has(id) ? 'game' : 'edopro');
   }
   return { found, missing, edoMap, gameById };
@@ -305,19 +341,21 @@ async function resolve(text) {
 function packChoices() {
   return [
     ['', 'No pack'],
-    ...(file('packs.json').add || []).filter(p => p.id).map(p => [p.id, `${p.name || p.id} (this mod)`]),
-    ...game.packs.map(p => [p.id, `${p.name} (${p.id})`])
+    ...(file('packs.json').add || [])
+      .filter(pack => pack.id)
+      .map(pack => [pack.id, `${pack.name || pack.id} (this mod)`]),
+    ...game.packs.map(pack => [pack.id, `${pack.name} (${pack.id})`])
   ];
 }
 // Puts cards in a pack: a mod pack's list, a game pack's "+" list, or (a new card) the card's own "packs".
 function putInPack(packId, rarity, ids) {
   const rare = rarity !== 'Common',
-    mine = (file('packs.json').add || []).find(p => p.id === packId);
-  const adds = new Map((file('cards/cards.json').add || []).map(c => [Number(c.id), c]));
+    mine = (file('packs.json').add || []).find(pack => pack.id === packId);
+  const adds = new Map((file('cards/cards.json').add || []).map(card => [Number(card.id), card]));
   for (const id of ids) {
     const card = adds.get(Number(id));
     if (card) {
-      card.packs = [...(card.packs || []).filter(p => (p.pack || p) !== packId), { pack: packId, rarity }];
+      card.packs = [...(card.packs || []).filter(entry => (entry.pack || entry) !== packId), { pack: packId, rarity }];
       continue;
     }
     if (mine) {
@@ -338,8 +376,8 @@ export async function openAddCards(rerender, changed) {
   let edoMap;
   try {
     edoMap = await edoproCards();
-  } catch (e) {
-    toast(e.message, { level: 'error' });
+  } catch (error) {
+    toast(error.message, { level: 'error' });
     return;
   }
   const text = el('textarea', {
@@ -351,30 +389,33 @@ export async function openAddCards(rerender, changed) {
   });
   const search = el('input', {
     type: 'search',
-    placeholder: `Search EDOPro's ${[...edoMap.values()].filter(c => !c.alias).length.toLocaleString('en')} cards the game does not have…`,
+    placeholder: `Search EDOPro's ${[...edoMap.values()].filter(row => !row.alias).length.toLocaleString('en')} cards the game does not have…`,
     'aria-label': 'Search EDOPro cards'
   });
   const hits = el('div', { class: 'edo-hits' });
   search.oninput = () => {
-    const q = search.value.trim().toLowerCase();
+    const query = search.value.trim().toLowerCase();
     hits.replaceChildren();
-    if (q.length < 2) return;
+    if (query.length < 2) return;
     const list = [...edoMap.values()]
-      .filter(c => !(c.alias && edoMap.has(c.alias)) && (c.name.toLowerCase().includes(q) || String(c.id) === q))
-      .slice(0, 30);
+      .filter(
+        row =>
+          !(row.alias && edoMap.has(row.alias)) && (row.name.toLowerCase().includes(query) || String(row.id) === query)
+      )
+      .slice(0, MAX_SEARCH_HITS);
     hits.append(
-      ...list.map(c =>
+      ...list.map(row =>
         el(
           'button',
           {
             type: 'button',
             class: 'chip',
-            title: c.desc,
+            title: row.desc,
             onclick: () => {
-              text.value = (text.value.trim() ? text.value.trim() + '\n' : '') + `${c.name} [${c.id}]`;
+              text.value = (text.value.trim() ? text.value.trim() + '\n' : '') + `${row.name} [${row.id}]`;
             }
           },
-          el('span', { text: `${c.name} · ${typeName(c.type).replace(' Card', '').replace(' Monster', '')}` })
+          el('span', { text: `${row.name} · ${typeName(row.type).replace(' Card', '').replace(' Monster', '')}` })
         )
       ),
       list.length ? '' : el('small', { class: 'muted', text: 'Nothing found.' })
@@ -386,20 +427,22 @@ export async function openAddCards(rerender, changed) {
     hidden: true,
     multiple: true,
     onchange: async () => {
-      for (const f of ydk.files)
-        text.value = (text.value.trim() ? text.value.trim() + '\n' : '') + (await f.text()).trim();
+      for (const file of ydk.files)
+        text.value = (text.value.trim() ? text.value.trim() + '\n' : '') + (await file.text()).trim();
       ydk.value = '';
     }
   });
   const pack = el(
     'select',
     { 'aria-label': 'Pack' },
-    ...packChoices().map(([v, t]) => el('option', { value: v, text: t }))
+    ...packChoices().map(([value, label]) => el('option', { value: value, text: label }))
   );
   const rarity = el(
     'select',
     { 'aria-label': 'Rarity' },
-    ...['Common', 'Rare', 'Super Rare', 'Ultra Rare', 'Secret Rare'].map(r => el('option', { value: r, text: r }))
+    ...['Common', 'Rare', 'Super Rare', 'Ultra Rare', 'Secret Rare'].map(name =>
+      el('option', { value: name, text: name })
+    )
   );
   const body = el(
     'div',
@@ -436,7 +479,7 @@ export async function openAddCards(rerender, changed) {
   if (!go) return;
   const { found, missing } = await resolve(text.value);
   if (!found.size) {
-    toast(missing.length ? `No cards found: ${missing.slice(0, 5).join(', ')}.` : 'No cards listed.', {
+    toast(missing.length ? `No cards found: ${missing.slice(0, SHOWN_MISSING).join(', ')}.` : 'No cards listed.', {
       level: 'error'
     });
     return;
@@ -454,14 +497,14 @@ export async function openAddCards(rerender, changed) {
   rerender();
   // Also EDOPro cards added before whose picture was drawn (or whose fetch failed): pasting them again fetches it.
   const edoIds = [...found.keys()].filter(id => edoMap.has(id));
-  const got = await fetchEdoproFiles(edoIds, edoMap, (n, total) => {
-    if (n === 0 && total > 12)
+  const got = await fetchEdoproFiles(edoIds, edoMap, (done, total) => {
+    if (done === 0 && total > FETCH_TOAST_ABOVE)
       toast(`Fetching ${total} pictures and scripts from EDOPro…`, { seconds: Math.min(20, 2 + total / 8) });
   });
   await storeAllCardImages();
   changed();
   rerender();
-  const inGame = [...found.values()].filter(w => w !== 'edopro').length;
+  const inGame = [...found.values()].filter(where => where !== 'edopro').length;
   toast(
     [
       added ? `Added ${added} card${added === 1 ? '' : 's'} from EDOPro.` : '',
@@ -472,7 +515,9 @@ export async function openAddCards(rerender, changed) {
         ? `${got.failed.length} could not be fetched (the Maker drew those cards; paste them again to retry).`
         : '',
       inGame ? `${inGame} already in the game or this mod${pack.value ? ', put in the pack' : ''}.` : '',
-      missing.length ? `Not found: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}.` : ''
+      missing.length
+        ? `Not found: ${missing.slice(0, SHOWN_MISSING).join(', ')}${missing.length > SHOWN_MISSING ? '…' : ''}.`
+        : ''
     ]
       .filter(Boolean)
       .join(' '),
@@ -510,42 +555,43 @@ export async function readDeckFiles(files) {
   let edoMap = new Map();
   try {
     edoMap = await edoproCards();
-  } catch (e) {
-    toast(e.message + " Only the game's and the mod's cards are read.", { level: 'warning' });
+  } catch (error) {
+    toast(error.message + " Only the game's and the mod's cards are read.", { level: 'warning' });
   }
-  const gameIds = new Set(game.cards.map(c => c[0])),
-    lower = s => String(s).trim().toLowerCase();
-  const mods = () => new Map((file('cards/cards.json').add || []).filter(c => c.id).map(c => [Number(c.id), c]));
+  const gameIds = new Set(game.cards.map(gameCard => gameCard[0])),
+    lower = name => String(name).trim().toLowerCase();
+  const mods = () =>
+    new Map((file('cards/cards.json').add || []).filter(card => card.id).map(card => [Number(card.id), card]));
   const byName = new Map([
-    ...[...edoMap.values()].filter(c => !c.alias).map(c => [lower(c.name), c.id]),
-    ...game.cards.map(c => [lower(c[1]), c[0]]),
-    ...[...mods().values()].filter(c => c.name).map(c => [lower(c.name), Number(c.id)])
+    ...[...edoMap.values()].filter(row => !row.alias).map(row => [lower(row.name), row.id]),
+    ...game.cards.map(gameCard => [lower(gameCard[1]), gameCard[0]]),
+    ...[...mods().values()].filter(card => card.name).map(card => [lower(card.name), Number(card.id)])
   ]);
   // An EDOPro alternate-art ID (alias) becomes the card's main ID when that one is known.
   const mainId = id => {
-    const e = edoMap.get(id);
-    return e?.alias && (edoMap.has(e.alias) || gameIds.has(e.alias)) ? e.alias : id;
+    const row = edoMap.get(id);
+    return row?.alias && (edoMap.has(row.alias) || gameIds.has(row.alias)) ? row.alias : id;
   };
   const decks = [],
     toAdd = new Set(),
     unknown = new Set(),
     have = mods();
-  for (const f of files) {
-    const { deck, missing } = readDeckText(await f.text(), byName),
-      fix = l => (l || []).map(Number).filter(Boolean).map(mainId);
-    const d = {
-      file: f.name,
-      name: f.name.replace(/\.(ydk|txt)$/i, ''),
+  for (const file of files) {
+    const { deck, missing } = readDeckText(await file.text(), byName),
+      fix = list => (list || []).map(Number).filter(Boolean).map(mainId);
+    const parsed = {
+      file: file.name,
+      name: file.name.replace(/\.(ydk|txt)$/i, ''),
       main: fix(deck.main),
       extra: fix(deck.extra),
       side: fix(deck.side),
       missing: [...missing]
     };
-    for (const id of [...d.main, ...d.extra, ...d.side])
+    for (const id of [...parsed.main, ...parsed.extra, ...parsed.side])
       if (!gameIds.has(id) && !have.has(id)) (edoMap.has(id) ? toAdd : unknown).add(id);
     // A card neither the game, the mod nor EDOPro has would only be an empty slot: left out, and named.
-    for (const k of ['main', 'extra', 'side']) d[k] = d[k].filter(id => !unknown.has(id));
-    decks.push(d);
+    for (const section of ['main', 'extra', 'side']) parsed[section] = parsed[section].filter(id => !unknown.has(id));
+    decks.push(parsed);
   }
   const data = file('cards/cards.json');
   data.add ??= [];
@@ -557,14 +603,14 @@ export async function readDeckFiles(files) {
     }
   let got = { pics: 0, scripts: 0, failed: [] };
   if (toAdd.size) {
-    got = await fetchEdoproFiles([...toAdd], edoMap, (n, total) => {
-      if (n === 0 && total > 12)
+    got = await fetchEdoproFiles([...toAdd], edoMap, (done, total) => {
+      if (done === 0 && total > FETCH_TOAST_ABOVE)
         toast(`Fetching ${total} pictures and scripts from EDOPro…`, { seconds: Math.min(20, 2 + total / 8) });
     });
     await storeAllCardImages();
   }
   saveSoon();
-  return { decks, added, got, unknown: [...unknown], missing: [...new Set(decks.flatMap(d => d.missing))] };
+  return { decks, added, got, unknown: [...unknown], missing: [...new Set(decks.flatMap(parsed => parsed.missing))] };
 }
 // One toast line summing up readDeckFiles' result (`what` names the decks: 'deck', 'starter deck').
 export function deckImportText({ decks, added, got, unknown, missing }, what = 'deck') {
@@ -575,9 +621,11 @@ export function deckImportText({ decks, added, got, unknown, missing }, what = '
       : '',
     got.failed.length ? `${got.failed.length} could not be fetched (the Maker drew those cards).` : '',
     unknown.length
-      ? `Left out, not in the game or EDOPro: ${unknown.slice(0, 5).join(', ')}${unknown.length > 5 ? '…' : ''}.`
+      ? `Left out, not in the game or EDOPro: ${unknown.slice(0, SHOWN_MISSING).join(', ')}${unknown.length > SHOWN_MISSING ? '…' : ''}.`
       : '',
-    missing.length ? `Not found: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}.` : ''
+    missing.length
+      ? `Not found: ${missing.slice(0, SHOWN_MISSING).join(', ')}${missing.length > SHOWN_MISSING ? '…' : ''}.`
+      : ''
   ]
     .filter(Boolean)
     .join(' ');
@@ -585,40 +633,43 @@ export function deckImportText({ decks, added, got, unknown, missing }, what = '
 
 // ---- Export for EDOPro ----------------------------------------------------------------------------------------------------
 // randomizer._lua: Lua table text, keys in order, UTF-8 strings as JSON.
-const lua = v =>
-  typeof v === 'boolean'
-    ? String(v)
-    : typeof v === 'number'
-      ? String(v)
-      : typeof v === 'string'
-        ? JSON.stringify(v)
-        : Array.isArray(v)
-          ? '{' + v.map(lua).join(',') + '}'
+const lua = value =>
+  typeof value === 'boolean'
+    ? String(value)
+    : typeof value === 'number'
+      ? String(value)
+      : typeof value === 'string'
+        ? JSON.stringify(value)
+        : Array.isArray(value)
+          ? '{' + value.map(lua).join(',') + '}'
           : '{' +
-            Object.entries(v)
-              .map(([k, x]) => `${k}=${lua(x)}`)
+            Object.entries(value)
+              .map(([key, child]) => `${key}=${lua(child)}`)
               .join(',') +
             '}';
 // The same table over several lines, for a script players read and change (card-studio.js "Edit as Lua"): a table
 // of plain values stays on one line ({k = "draw", n = 2}), a table holding tables gets one line per entry.
-const luaSpaced = v =>
-  v !== null && typeof v === 'object'
-    ? Array.isArray(v)
-      ? '{' + v.map(luaSpaced).join(', ') + '}'
+const luaSpaced = value =>
+  value !== null && typeof value === 'object'
+    ? Array.isArray(value)
+      ? '{' + value.map(luaSpaced).join(', ') + '}'
       : '{' +
-        Object.entries(v)
-          .map(([k, x]) => `${k} = ${luaSpaced(x)}`)
+        Object.entries(value)
+          .map(([key, child]) => `${key} = ${luaSpaced(child)}`)
           .join(', ') +
         '}'
-    : lua(v);
-const flat = v =>
-  v === null || typeof v !== 'object' || Object.values(v).every(x => x === null || typeof x !== 'object');
-function luaReadable(v, pad = '') {
-  if (flat(v)) return luaSpaced(v);
+    : lua(value);
+// True for a value that holds no table (it goes on one line).
+const flat = value =>
+  value === null ||
+  typeof value !== 'object' ||
+  Object.values(value).every(child => child === null || typeof child !== 'object');
+function luaReadable(value, pad = '') {
+  if (flat(value)) return luaSpaced(value);
   const inner = pad + '    ',
-    items = Array.isArray(v)
-      ? v.map(x => inner + luaReadable(x, inner))
-      : Object.entries(v).map(([k, x]) => `${inner}${k} = ${luaReadable(x, inner)}`);
+    items = Array.isArray(value)
+      ? value.map(child => inner + luaReadable(child, inner))
+      : Object.entries(value).map(([key, child]) => `${inner}${key} = ${luaReadable(child, inner)}`);
   return '{\n' + items.join(',\n') + '\n' + pad + '}';
 }
 // The five effect block groups (same as blocks-editor.js CATS keys).
@@ -635,51 +686,52 @@ const SPELL_SLOTS = {
 // Trap sub-type -> slot name (t_*).
 const TRAP_SLOTS = { Normal: 't_normal', Continuous: 't_cont', Counter: 't_counter' };
 // The randomizer slot of a card by type: s_* Spells, t_* Traps, m_fusion, m_ritual, else m_main.
-const slotOf = c =>
-  c.type === 'Spell Card'
-    ? SPELL_SLOTS[c.race] || 's_normal'
-    : c.type === 'Trap Card'
-      ? TRAP_SLOTS[c.race] || 't_normal'
-      : /Fusion/.test(c.type)
+const slotOf = card =>
+  card.type === 'Spell Card'
+    ? SPELL_SLOTS[card.race] || 's_normal'
+    : card.type === 'Trap Card'
+      ? TRAP_SLOTS[card.race] || 't_normal'
+      : /Fusion/.test(card.type)
         ? 'm_fusion'
-        : /Ritual/.test(c.type)
+        : /Ritual/.test(card.type)
           ? 'm_ritual'
           : 'm_main';
 // mod_hooks.band_acts: a die with ranges and no actions of its own takes the ranges' actions.
-function bandActs(e) {
-  const w = (e.others || []).find(p => p?.k === 'dice_branch' && p.bands);
-  if (!w || e.acts?.length) return e;
+function bandActs(effect) {
+  const die = (effect.others || []).find(block => block?.k === 'dice_branch' && block.bands);
+  if (!die || effect.acts?.length) return effect;
   const acts = [];
-  for (const b of w.bands)
-    for (const a of b.acts || []) if (!acts.some(x => JSON.stringify(x) === JSON.stringify(a))) acts.push(a);
-  return { ...e, acts };
+  for (const band of die.bands)
+    for (const act of band.acts || [])
+      if (!acts.some(known => JSON.stringify(known) === JSON.stringify(act))) acts.push(act);
+  return { ...effect, acts };
 }
 // The script the game writes for a card made from blocks (mod_hooks.build_block_cards, randomizer._deal_script).
 // Cards the game builds from blocks (mod-merge.js blockCards): effect blocks, Fusion Materials, a Ritual Spell's monster,
 // and Ritual Monsters (only properly Ritual Summoned ones can come back from the GY, as on real cards). A real card with
 // no effect blocks keeps its official script, which already summons it (itch.io, Dec 11).
-export const builtFromBlocks = c =>
-  c.type !== 'Token' &&
-  (!!c.effects?.length ||
-    (!isRealCard(c.id) &&
-      ((/Fusion/.test(c.type || '') && !!c.materials?.length) ||
-        (c.type === 'Spell Card' && c.race === 'Ritual' && !!c.ritual_for) ||
-        (/Ritual/.test(c.type || '') && c.type !== 'Spell Card'))));
+export const builtFromBlocks = card =>
+  card.type !== 'Token' &&
+  (!!card.effects?.length ||
+    (!isRealCard(card.id) &&
+      ((/Fusion/.test(card.type || '') && !!card.materials?.length) ||
+        (card.type === 'Spell Card' && card.race === 'Ritual' && !!card.ritual_for) ||
+        (/Ritual/.test(card.type || '') && card.type !== 'Spell Card'))));
 // The frame the game gives a built card (mod_hooks.card_frame): a Fusion with materials gets its Fusion procedure.
 // A Ritual Spell's Tribute total is its monster's Level (the mod's card or the game's).
 const ritualLevel = id => {
-  const m = (file('cards/cards.json').add || []).find(c => Number(c.id) === Number(id));
-  if (m) return Number(m.level) || 0;
-  const g = game.cards.find(r => Number(r[0]) === Number(id));
-  return Number(g?.[5]) || 0;
+  const modCard = (file('cards/cards.json').add || []).find(card => Number(card.id) === Number(id));
+  if (modCard) return Number(modCard.level) || 0;
+  const gameCard = game.cards.find(row => Number(row[0]) === Number(id));
+  return Number(gameCard?.[5]) || 0;
 };
 // The frame a card is drawn with: its own `frame`, else 'fusion' for a Fusion Monster with materials, 'ritual' for a
 // Ritual Monster, '' for the usual frame of its type.
-const frameOf = c =>
-  c.frame ||
-  (/Fusion/.test(c.type || '') && c.materials?.length
+const frameOf = card =>
+  card.frame ||
+  (/Fusion/.test(card.type || '') && card.materials?.length
     ? 'fusion'
-    : /Ritual/.test(c.type || '') && c.type !== 'Spell Card'
+    : /Ritual/.test(card.type || '') && card.type !== 'Spell Card'
       ? 'ritual'
       : '');
 // The Lua script of a block-made card, equal to what the game generates.
@@ -713,50 +765,53 @@ end
 }
 function blockRand(card) {
   const effects = splitAlwaysOn(
-    (card.effects || []).map(e => ({
-      kind: e.kind || 'activated',
-      ...Object.fromEntries(CATS.map(k => [k, (e[k] || []).filter(b => b && b.k)]))
+    (card.effects || []).map(effect => ({
+      kind: effect.kind || 'activated',
+      ...Object.fromEntries(CATS.map(group => [group, (effect[group] || []).filter(block => block && block.k)]))
     }))
   ).map(bandActs);
   const rand = {
     slot: slotOf(card),
     frame: frameOf(card),
-    effects: effects.map(e => {
-      const ne = Object.fromEntries(CATS.map(k => [k, (e[k] || []).map(p => ({ ...p }))]));
-      const nested = ne.others.flatMap(w => [...(w.tails_acts || []), ...(w.bands || []).flatMap(b => b.acts || [])]);
-      for (const p of [...CATS.flatMap(k => ne[k]), ...nested]) {
-        if (typeof p.race === 'string') p.race = RACES[p.race] || 0;
-        if (typeof p.exclude_race === 'string') p.exclude_race = RACES[p.exclude_race] || 0;
-        if (Array.isArray(p.races)) {
-          p.race = p.races.reduce((n, x) => n + (RACES[x] || 0), 0);
-          delete p.races;
+    effects: effects.map(effect => {
+      const copy = Object.fromEntries(CATS.map(group => [group, (effect[group] || []).map(block => ({ ...block }))]));
+      const nested = copy.others.flatMap(wrapper => [
+        ...(wrapper.tails_acts || []),
+        ...(wrapper.bands || []).flatMap(block => block.acts || [])
+      ]);
+      for (const block of [...CATS.flatMap(group => copy[group]), ...nested]) {
+        if (typeof block.race === 'string') block.race = RACES[block.race] || 0;
+        if (typeof block.exclude_race === 'string') block.exclude_race = RACES[block.exclude_race] || 0;
+        if (Array.isArray(block.races)) {
+          block.race = block.races.reduce((total, name) => total + (RACES[name] || 0), 0);
+          delete block.races;
         }
-        if (typeof p.attr === 'string') p.attr = ATTRIBUTES[p.attr] || 0;
-        if (typeof p.tk_race === 'string') p.tk_race = RACES[p.tk_race] || 0;
-        if (typeof p.tk_attr === 'string') p.tk_attr = ATTRIBUTES[p.tk_attr] || 0;
-        if (Array.isArray(p.attrs)) {
-          p.attr = p.attrs.reduce((n, x) => n + (ATTRIBUTES[x] || 0), 0);
-          delete p.attrs;
+        if (typeof block.attr === 'string') block.attr = ATTRIBUTES[block.attr] || 0;
+        if (typeof block.tk_race === 'string') block.tk_race = RACES[block.tk_race] || 0;
+        if (typeof block.tk_attr === 'string') block.tk_attr = ATTRIBUTES[block.tk_attr] || 0;
+        if (Array.isArray(block.attrs)) {
+          block.attr = block.attrs.reduce((total, name) => total + (ATTRIBUTES[name] || 0), 0);
+          delete block.attrs;
         }
       }
-      return ne;
+      return copy;
     })
   };
   // Materials as the game's Lua reads them (mod_hooks.summon_spec): engine numbers, an archetype's set code.
   if (card.materials?.length && rand.frame === 'fusion')
     rand.mats = card.materials
-      .map(({ text, set, ...m }) =>
-        m.k === 'race'
-          ? { k: 'race', v: RACES[m.v] ?? m.v }
-          : m.k === 'attr'
-            ? { k: 'attr', v: ATTRIBUTES[m.v] ?? m.v }
-            : m.k === 'code' || m.k === 'mentions'
-              ? { k: m.k, v: Number(m.v) }
-              : m.k === 'arch'
-                ? { k: 'arch', v: String(m.v || '').trim() ? archetypeCode(m.v) : 0 }
-                : m
+      .map(({ text, set, ...material }) =>
+        material.k === 'race'
+          ? { k: 'race', v: RACES[material.v] ?? material.v }
+          : material.k === 'attr'
+            ? { k: 'attr', v: ATTRIBUTES[material.v] ?? material.v }
+            : material.k === 'code' || material.k === 'mentions'
+              ? { k: material.k, v: Number(material.v) }
+              : material.k === 'arch'
+                ? { k: 'arch', v: String(material.v || '').trim() ? archetypeCode(material.v) : 0 }
+                : material
       )
-      .filter(m => !['code', 'mentions', 'arch'].includes(m.k) || m.v);
+      .filter(material => !['code', 'mentions', 'arch'].includes(material.k) || material.v);
   if (card.type === 'Spell Card' && card.ritual_for) {
     rand.ritual_for = Number(card.ritual_for);
     rand.ritual_level = ritualLevel(card.ritual_for);
@@ -766,44 +821,45 @@ function blockRand(card) {
   return rand;
 }
 // A mod card's EDOPro row (the same numbers the game gives it, mod-merge.js normalizeCard).
-function cdbRow(c) {
-  const monster = !['Spell Card', 'Trap Card'].includes(c.type),
-    d = c.data || {};
-  let type = d.type;
+function cdbRow(card) {
+  const monster = !['Spell Card', 'Trap Card'].includes(card.type),
+    data = card.data || {};
+  let type = data.type;
   if (type == null) {
     type =
-      c.type === 'Spell Card'
-        ? 0x2 | (SPELL_KINDS[c.race] ?? 0)
-        : c.type === 'Trap Card'
-          ? 0x4 | (TRAP_KINDS[c.race] ?? 0)
-          : (MONSTER_TYPES[c.type] ?? 0x21);
-    if (c.type === 'Fusion Monster' && (c.effects?.length || project.text[`cards/scripts/c${c.id}.lua`])) type |= 0x20;
+      card.type === 'Spell Card'
+        ? TYPE_SPELL | (SPELL_KINDS[card.race] ?? 0)
+        : card.type === 'Trap Card'
+          ? TYPE_TRAP | (TRAP_KINDS[card.race] ?? 0)
+          : (MONSTER_TYPES[card.type] ?? DEFAULT_MONSTER_TYPE);
+    if (card.type === 'Fusion Monster' && (card.effects?.length || project.text[`cards/scripts/c${card.id}.lua`]))
+      type |= TYPE_EFFECT;
   }
   // Its archetypes as the game gives them: picked, and those its name says (archetypes.js).
   let setcode = 0n;
-  cardSetcodes(c).forEach((s, i) => {
-    setcode |= BigInt(Number(s) & 0xffff) << BigInt(16 * i);
+  cardSetcodes(card).forEach((code, i) => {
+    setcode |= BigInt(Number(code) & SETCODE_MASK) << BigInt(SETCODE_BITS * i);
   });
   return {
-    id: Number(c.id),
-    ot: 3,
-    alias: Number(d.alias) || 0,
+    id: Number(card.id),
+    ot: OT_OCG_AND_TCG,
+    alias: Number(data.alias) || 0,
     setcode,
     type,
-    atk: monster ? Number(c.atk) || 0 : 0,
-    def: monster ? Number(c.defense ?? c.def) || 0 : 0,
-    level: monster ? Number(c.level) || 0 : 0,
-    race: monster ? Number(d.race) || RACES[c.race] || 0 : 0,
-    attribute: monster ? Number(d.attribute) || ATTRIBUTES[c.attribute] || 0 : 0,
+    atk: monster ? Number(card.atk) || 0 : 0,
+    def: monster ? Number(card.defense ?? card.def) || 0 : 0,
+    level: monster ? Number(card.level) || 0 : 0,
+    race: monster ? Number(data.race) || RACES[card.race] || 0 : 0,
+    attribute: monster ? Number(data.attribute) || ATTRIBUTES[card.attribute] || 0 : 0,
     category: 0,
-    name: c.name || '',
-    desc: c.desc || cardText(c) || '',
-    strings: c.strings || []
+    name: card.name || '',
+    desc: card.desc || cardText(card) || '',
+    strings: card.strings || []
   };
 }
 // "Export for EDOPro": builds the ZIP described in the file header and downloads it. Only the mod's own cards (ids 201,000,000 - 299,999,999) are exported; cards taken from EDOPro or the game are already there.
 export async function exportEdopro() {
-  const cards = (file('cards/cards.json').add || []).filter(c => c.id && c.name && isOwn(c.id));
+  const cards = (file('cards/cards.json').add || []).filter(card => card.id && card.name && isOwn(card.id));
   const skipped = (file('cards/cards.json').add || []).length - cards.length;
   if (!cards.length) {
     toast(
@@ -815,37 +871,40 @@ export async function exportEdopro() {
     return;
   }
   await storeAllCardImages();
-  const m = project.files['mod.json'] || {},
-    id = String(m.id || 'mod').replace(/[^\w-]/g, '') || 'mod',
+  const manifest = project.files['mod.json'] || {},
+    id = String(manifest.id || 'mod').replace(/[^\w-]/g, '') || 'mod',
     out = new Map(),
-    enc = new TextEncoder(),
+    encoder = new TextEncoder(),
     noScript = [];
   out.set(`expansions/${id}.cdb`, writeCdb(cards.map(cdbRow)));
   let blocks = false;
-  for (const c of cards) {
-    const pic = project.assets[`cards/art/${c.id}.jpg`] || project.assets[`cards/art/${c.id}.png`];
+  for (const card of cards) {
+    const pic = project.assets[`cards/art/${card.id}.jpg`] || project.assets[`cards/art/${card.id}.png`];
     if (pic)
-      out.set(`expansions/pics/${c.id}.jpg`, pic.bytes instanceof Uint8Array ? pic.bytes : new Uint8Array(pic.bytes));
-    const own = project.text[`cards/scripts/c${c.id}.lua`];
-    if (own && own.trim()) out.set(`expansions/script/c${c.id}.lua`, enc.encode(own));
-    else if (builtFromBlocks(c)) {
-      out.set(`expansions/script/c${c.id}.lua`, enc.encode(blockScript(c)));
+      out.set(
+        `expansions/pics/${card.id}.jpg`,
+        pic.bytes instanceof Uint8Array ? pic.bytes : new Uint8Array(pic.bytes)
+      );
+    const own = project.text[`cards/scripts/c${card.id}.lua`];
+    if (own && own.trim()) out.set(`expansions/script/c${card.id}.lua`, encoder.encode(own));
+    else if (builtFromBlocks(card)) {
+      out.set(`expansions/script/c${card.id}.lua`, encoder.encode(blockScript(card)));
       blocks = true;
-    } else if (c.type !== 'Normal Monster' && c.type !== 'Token') noScript.push(c.name);
+    } else if (card.type !== 'Normal Monster' && card.type !== 'Token') noScript.push(card.name);
   }
   if (blocks) {
-    const r = await fetch('game/lua/randomizer.lua');
-    if (!r.ok) {
+    const response = await fetch('game/lua/randomizer.lua');
+    if (!response.ok) {
       toast('The block helper (randomizer.lua) could not be loaded.', { level: 'error' });
       return;
     }
-    out.set('expansions/script/randomizer.lua', new Uint8Array(await r.arrayBuffer()));
+    out.set('expansions/script/randomizer.lua', new Uint8Array(await response.arrayBuffer()));
   }
   out.set(
     'README.txt',
-    enc.encode(
+    encoder.encode(
       [
-        `${m.name || id} for EDOPro (made with the YGO Rogue Duelist Mod Maker)`,
+        `${manifest.name || id} for EDOPro (made with the YGO Rogue Duelist Mod Maker)`,
         '',
         'Unzip this into your EDOPro folder (the one with EDOPro.exe), keeping the folders: the cards go in expansions/,',
         'their pictures in expansions/pics/ and their scripts in expansions/script/. Restart EDOPro and search for the cards',
@@ -866,36 +925,36 @@ export async function exportEdopro() {
           ? `${skipped} card${skipped === 1 ? '' : 's'} added from EDOPro ${skipped === 1 ? 'is' : 'are'} left out: EDOPro already has ${skipped === 1 ? 'it' : 'them'}.`
           : ''
       ]
-        .filter((l, i, a) => l || a[i - 1])
+        .filter((line, i, lines) => line || lines[i - 1])
         .join('\r\n') + '\r\n'
     )
   );
   const blob = await writeZip(out),
-    name = `${id}-${m.version || '1.0.0'}-edopro.zip`;
-  const a = el('a', { href: URL.createObjectURL(blob), download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
+    name = `${id}-${manifest.version || '1.0.0'}-edopro.zip`;
+  const link = el('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
   toast(`Exported ${name}: ${cards.length} card${cards.length === 1 ? '' : 's'} for EDOPro.`, { level: 'ok' });
 }
 // ---- Custom cards from a JSON list -------------------------------------------------------------------------------------
 // Shanel1997 on Discord, Dec 10: bulk import of custom cards from JSON. A JSON list of cards (this Maker's cards.json, a
 // plain list, or YGOPRODeck-style {"data": [...]}, with type as words or EDOPro's numbers), their pictures (<id>.jpg or
 // .png: whole card pictures) and scripts (c<id>.lua), as loose files or inside ZIPs, all picked at once.
-const KEEP = n => /\.(json|jpe?g|png|lua)$/i.test(n);
+const KEEP = name => /\.(json|jpe?g|png|lua)$/i.test(name);
 // Card kinds the game has no frame or rules for: they are refused on custom card import.
 const NOT_HERE = /Synchro|XYZ|Xyz|Link|Pendulum|Skill/;
 // Maps a type name from an imported file to one of CARD_TYPES, or null if unsupported.
-function cardType(t) {
-  if (CARD_TYPES.includes(t)) return t;
-  t = String(t || '');
-  if (NOT_HERE.test(t)) return null;
-  if (/Spell/i.test(t)) return 'Spell Card';
-  if (/Trap/i.test(t)) return 'Trap Card';
-  if (/Fusion/i.test(t)) return 'Fusion Monster';
-  if (/Ritual/i.test(t)) return /Effect/i.test(t) ? 'Ritual Effect Monster' : 'Ritual Monster';
-  for (const k of ['Flip', 'Toon', 'Spirit', 'Union', 'Gemini', 'Token'])
-    if (new RegExp(k, 'i').test(t))
+function cardType(type) {
+  if (CARD_TYPES.includes(type)) return type;
+  type = String(type || '');
+  if (NOT_HERE.test(type)) return null;
+  if (/Spell/i.test(type)) return 'Spell Card';
+  if (/Trap/i.test(type)) return 'Trap Card';
+  if (/Fusion/i.test(type)) return 'Fusion Monster';
+  if (/Ritual/i.test(type)) return /Effect/i.test(type) ? 'Ritual Effect Monster' : 'Ritual Monster';
+  for (const kind of ['Flip', 'Toon', 'Spirit', 'Union', 'Gemini', 'Token'])
+    if (new RegExp(kind, 'i').test(type))
       return {
         Flip: 'Flip Effect Monster',
         Toon: 'Toon Monster',
@@ -903,79 +962,85 @@ function cardType(t) {
         Union: 'Union Effect Monster',
         Gemini: 'Gemini Monster',
         Token: 'Token'
-      }[k];
-  if (/Normal/i.test(t)) return 'Normal Monster';
-  return /Monster|Effect/i.test(t) ? 'Effect Monster' : null;
+      }[kind];
+  if (/Normal/i.test(type)) return 'Normal Monster';
+  return /Monster|Effect/i.test(type) ? 'Effect Monster' : null;
 }
 // One card of the list as a mod card, or the reason it cannot be one.
-function customCard(o) {
-  if (!o || typeof o !== 'object') return 'not a card';
-  const id = Number(o.id ?? o.passcode ?? o.code ?? o.konami_id);
-  if (!o.name) return 'no name';
-  if (typeof o.type === 'number') {
-    if (o.type & (0x2000 | 0x800000 | 0x1000000 | 0x4000000))
-      return `${o.name}: Synchro, Xyz, Pendulum and Link cards are not in this game`;
+function customCard(entry) {
+  if (!entry || typeof entry !== 'object') return 'not a card';
+  const id = Number(entry.id ?? entry.passcode ?? entry.code ?? entry.konami_id);
+  if (!entry.name) return 'no name';
+  if (typeof entry.type === 'number') {
+    if (entry.type & (TYPE_SYNCHRO | TYPE_XYZ | TYPE_PENDULUM | TYPE_LINK))
+      return `${entry.name}: Synchro, Xyz, Pendulum and Link cards are not in this game`;
     return edoproCard({
       id,
-      name: o.name,
-      desc: o.desc || '',
-      type: o.type,
-      race: Number(o.race) || 0,
-      attribute: Number(o.attribute ?? o.attr) || 0,
-      level: Number(o.level) || 0,
-      atk: Number(o.atk) || 0,
-      def: Number(o.def ?? o.defense) || 0,
-      setcodes: o.setcodes || [],
-      alias: o.alias || 0
+      name: entry.name,
+      desc: entry.desc || '',
+      type: entry.type,
+      race: Number(entry.race) || 0,
+      attribute: Number(entry.attribute ?? entry.attr) || 0,
+      level: Number(entry.level) || 0,
+      atk: Number(entry.atk) || 0,
+      def: Number(entry.def ?? entry.defense) || 0,
+      setcodes: entry.setcodes || [],
+      alias: entry.alias || 0
     });
   }
-  const type = cardType(o.type);
-  if (!type) return `${o.name}: its card type "${o.type}" is not in this game`;
+  const type = cardType(entry.type);
+  if (!type) return `${entry.name}: its card type "${entry.type}" is not in this game`;
   const monster = !/Spell|Trap/.test(type);
   // This Maker's own cards (cards.json: "defense", packs, effects...) keep everything they have; other lists (YGOPRODeck's
   // "def", card_images, prices...) give only the card itself.
-  const own = CARD_TYPES.includes(o.type) && ('defense' in o || o.packs || o.effects || o.data) ? { ...o } : {};
+  const own =
+    CARD_TYPES.includes(entry.type) && ('defense' in entry || entry.packs || entry.effects || entry.data)
+      ? { ...entry }
+      : {};
   return {
     ...own,
     id,
-    name: String(o.name),
+    name: String(entry.name),
     type,
-    race: String(o.race || o.property || (monster ? 'Warrior' : 'Normal')),
-    attribute: monster ? String(o.attribute || 'DARK').toUpperCase() : '',
-    level: monster ? Number(o.level ?? o.rank) || 0 : 0,
-    atk: monster ? Number(o.atk) || 0 : 0,
-    defense: monster ? Number(o.def ?? o.defense) || 0 : 0,
-    desc: String(o.desc ?? o.text ?? o.description ?? '')
+    race: String(entry.race || entry.property || (monster ? 'Warrior' : 'Normal')),
+    attribute: monster ? String(entry.attribute || 'DARK').toUpperCase() : '',
+    level: monster ? Number(entry.level ?? entry.rank) || 0 : 0,
+    atk: monster ? Number(entry.atk) || 0 : 0,
+    defense: monster ? Number(entry.def ?? entry.defense) || 0 : 0,
+    desc: String(entry.desc ?? entry.text ?? entry.description ?? '')
   };
 }
 // Finds the card list in an imported JSON file: a plain array, or under add / cards / data, or a single card object.
-const listOf = j =>
-  Array.isArray(j)
-    ? j
-    : Array.isArray(j?.add)
-      ? j.add
-      : Array.isArray(j?.cards)
-        ? j.cards
-        : Array.isArray(j?.data)
-          ? j.data
-          : j?.name && (j.id || j.passcode)
-            ? [j]
+const listOf = json =>
+  Array.isArray(json)
+    ? json
+    : Array.isArray(json?.add)
+      ? json.add
+      : Array.isArray(json?.cards)
+        ? json.cards
+        : Array.isArray(json?.data)
+          ? json.data
+          : json?.name && (json.id || json.passcode)
+            ? [json]
             : [];
 // Imports a custom card list from other tools: JSON card lists with pictures and scripts (c<id>.lua), loose or zipped.
 export async function importCustomCards(files) {
   const all = new Map();
-  for (const f of files) {
-    if (/\.zip$/i.test(f.name)) {
-      const z = await readZip(f, { maxFiles: 65535, keep: KEEP });
-      for (const [k, v] of z) all.set(k, v);
-    } else if (KEEP(f.name))
-      all.set(f.name, /\.(json|lua)$/i.test(f.name) ? await f.text() : new Uint8Array(await f.arrayBuffer()));
+  for (const file of files) {
+    if (/\.zip$/i.test(file.name)) {
+      const entries = await readZip(file, { maxFiles: 65535, keep: KEEP });
+      for (const [path, content] of entries) all.set(path, content);
+    } else if (KEEP(file.name))
+      all.set(
+        file.name,
+        /\.(json|lua)$/i.test(file.name) ? await file.text() : new Uint8Array(await file.arrayBuffer())
+      );
   }
   // Entries read from a ZIP are bytes; loose .json/.lua files are already text.
-  const text = v => (typeof v === 'string' ? v : new TextDecoder().decode(v));
+  const text = content => (typeof content === 'string' ? content : new TextDecoder().decode(content));
   const data = file('cards/cards.json');
   data.add ??= [];
-  const gameIds = new Set(game.cards.map(c => c[0])),
+  const gameIds = new Set(game.cards.map(card => card[0])),
     moved = new Map(),
     problems = [];
   let added = 0,
@@ -985,66 +1050,66 @@ export async function importCustomCards(files) {
   // A real card (a YGOPRODeck list gives words, no engine numbers) takes EDOPro's: its archetypes ("Elemental HERO"
   // searches found none, Discord Dec 11) and Type bits. The game runs it with its official script.
   const edoMap = await edoproCards().catch(() => new Map());
-  for (const [name, v] of all) {
+  for (const [name, content] of all) {
     if (!/\.json$/i.test(name)) continue;
-    let j;
+    let json;
     try {
-      j = JSON.parse(text(v).replace(/^\uFEFF/, ''));
+      json = JSON.parse(text(content).replace(/^\uFEFF/, ''));
     } catch {
       problems.push(`${name} is not valid JSON`);
       continue;
     }
-    for (const o of listOf(j)) {
-      const c = customCard(o);
-      if (typeof c === 'string') {
-        problems.push(c);
+    for (const entry of listOf(json)) {
+      const card = customCard(entry);
+      if (typeof card === 'string') {
+        problems.push(card);
         continue;
       }
-      const e = !c.data && edoMap.get(c.id);
-      if (e) {
-        const official = edoproCard(e);
-        c.data = official.data;
-        if (official.strings && !c.strings) c.strings = official.strings;
+      const row = !card.data && edoMap.get(card.id);
+      if (row) {
+        const official = edoproCard(row);
+        card.data = official.data;
+        if (official.strings && !card.strings) card.strings = official.strings;
       }
       // A game card's ID (or none) gets a free ID of this mod's own; its picture and script follow it.
-      if (!(c.id > 0) || gameIds.has(c.id)) {
-        const old = c.id;
-        c.id = nextCardId();
-        if (old > 0) moved.set(old, c.id);
+      if (!(card.id > 0) || gameIds.has(card.id)) {
+        const old = card.id;
+        card.id = nextCardId();
+        if (old > 0) moved.set(old, card.id);
       }
-      const i = data.add.findIndex(x => Number(x.id) === c.id);
+      const i = data.add.findIndex(other => Number(other.id) === card.id);
       if (i >= 0) {
-        data.add[i] = c;
+        data.add[i] = card;
         replaced++;
       } else {
-        data.add.push(c);
+        data.add.push(card);
         added++;
       }
     }
   }
-  const ids = new Set(data.add.map(c => Number(c.id))),
+  const ids = new Set(data.add.map(card => Number(card.id))),
     target = id => {
       id = Number(id);
       return moved.get(id) ?? (ids.has(id) ? id : null);
     };
-  for (const [name, v] of all) {
+  for (const [name, content] of all) {
     const base = name.split('/').pop();
-    let m;
-    if ((m = /^c?(\d+)\.(jpe?g|png)$/i.exec(base))) {
-      const id = target(m[1]);
+    let match;
+    if ((match = /^c?(\d+)\.(jpe?g|png)$/i.exec(base))) {
+      const id = target(match[1]);
       if (id == null) continue;
-      const png = /png/i.test(m[2]);
+      const png = /png/i.test(match[2]);
       removeAsset(`cards/art/${id}.jpg`);
       removeAsset(`cards/art/${id}.png`);
       await addAsset(
         `cards/art/${id}.${png ? 'png' : 'jpg'}`,
-        new Blob([v], { type: png ? 'image/png' : 'image/jpeg' })
+        new Blob([content], { type: png ? 'image/png' : 'image/jpeg' })
       );
       pics++;
-    } else if ((m = /^c(\d+)\.lua$/i.exec(base))) {
-      const id = target(m[1]);
+    } else if ((match = /^c(\d+)\.lua$/i.exec(base))) {
+      const id = target(match[1]);
       if (id == null) continue;
-      project.text[`cards/scripts/c${id}.lua`] = text(v);
+      project.text[`cards/scripts/c${id}.lua`] = text(content);
       scripts++;
     }
   }
@@ -1081,26 +1146,26 @@ export async function importCustomCards(files) {
     scripts,
     moved: moved.size,
     problems,
-    jsonFiles: [...all.keys()].filter(k => /\.json$/i.test(k)).length
+    jsonFiles: [...all.keys()].filter(path => /\.json$/i.test(path)).length
   };
 }
 // "Import custom cards": picks files and runs importCustomCards, then says what was added or replaced.
 async function openImportCustom(rerender, changed) {
   const files = await pickFiles('.json,.zip,.jpg,.jpeg,.png,.lua,application/json,application/zip,image/*');
   if (!files.length) return;
-  let r;
+  let result;
   try {
-    r = await importCustomCards(files);
-  } catch (e) {
-    toast(e.message, { level: 'error' });
+    result = await importCustomCards(files);
+  } catch (error) {
+    toast(error.message, { level: 'error' });
     return;
   }
   changed();
   rerender();
-  if (!r.added && !r.replaced) {
+  if (!result.added && !result.replaced) {
     toast(
-      r.jsonFiles
-        ? `No cards found in the JSON${r.problems.length ? ': ' + r.problems.slice(0, 3).join('; ') : ''}.`
+      result.jsonFiles
+        ? `No cards found in the JSON${result.problems.length ? ': ' + result.problems.slice(0, 3).join('; ') : ''}.`
         : 'Pick a JSON list of cards (with their pictures and c<ID>.lua scripts, or a ZIP of them).',
       { level: 'error', seconds: 10 }
     );
@@ -1108,19 +1173,19 @@ async function openImportCustom(rerender, changed) {
   }
   toast(
     [
-      `Imported ${r.added} card${r.added === 1 ? '' : 's'}${r.replaced ? ` and updated ${r.replaced}` : ''}.`,
-      r.pics
-        ? `${r.pics} picture${r.pics === 1 ? '' : 's'}.`
+      `Imported ${result.added} card${result.added === 1 ? '' : 's'}${result.replaced ? ` and updated ${result.replaced}` : ''}.`,
+      result.pics
+        ? `${result.pics} picture${result.pics === 1 ? '' : 's'}.`
         : 'No pictures in it: real cards get theirs from EDOPro, the Maker draws the rest.',
-      r.scripts ? `${r.scripts} script${r.scripts === 1 ? '' : 's'}.` : '',
-      r.moved ? `${r.moved} had a game card's ID and got a new one.` : '',
-      r.problems.length
-        ? `Left out ${r.problems.length}: ${r.problems.slice(0, 3).join('; ')}${r.problems.length > 3 ? '…' : ''}.`
+      result.scripts ? `${result.scripts} script${result.scripts === 1 ? '' : 's'}.` : '',
+      result.moved ? `${result.moved} had a game card's ID and got a new one.` : '',
+      result.problems.length
+        ? `Left out ${result.problems.length}: ${result.problems.slice(0, 3).join('; ')}${result.problems.length > 3 ? '…' : ''}.`
         : ''
     ]
       .filter(Boolean)
       .join(' '),
-    { level: r.problems.length ? 'warning' : 'ok', seconds: r.problems.length ? 12 : 6 }
+    { level: result.problems.length ? 'warning' : 'ok', seconds: result.problems.length ? 12 : 6 }
   );
 }
 // The Add cards / Export / Import buttons shown on the Cards page.
@@ -1146,7 +1211,7 @@ export const edoproButtons = (rerender, changed) =>
     ),
     el(
       'button',
-      { type: 'button', onclick: () => exportEdopro().catch(e => toast(e.message, { level: 'error' })) },
+      { type: 'button', onclick: () => exportEdopro().catch(error => toast(error.message, { level: 'error' })) },
       icon('export'),
       el('span', { text: 'Export the cards for EDOPro' })
     )

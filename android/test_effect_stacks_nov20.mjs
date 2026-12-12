@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   read = p => fs.readFileSync(root + p, 'utf8');
 const { curseStacks, curseIcons, curseCountBadge, curseInfoMarkup } = await import('./web/experience-ui.js');
@@ -79,7 +79,7 @@ same(curseCountBadge(1), '', 'single copy has no badge');
   ok(
     hasCode(mobile, 'curseIcons(content,r.curses||[])') &&
       hasCode(reveal, 'curseIcons(content,r.route_curses[i])') &&
-      hasCode(tagUI, 'curseIcons(this.content,r.route_curses?.[i]||[],true)'),
+      hasCodeAnyName(tagUI, 'curseIcons(this.content,NAME.route_curses?.[NAME2]||[],true)'),
     'icon rows use curseIcons'
   );
   ok(

@@ -131,8 +131,8 @@ export const GLOSSARY = {
 // ---- Field help: shown behind a "?" next to the label --------------------------------------------------------------
 // A label that means different things on different pages has {page id: text} ("*": every other page; none: no help).
 export const helpFor = (label, page) => {
-  const h = FIELD_HELP[label];
-  return h && typeof h === 'object' ? (h[page] ?? h['*'] ?? '') : h || '';
+  const help = FIELD_HELP[label];
+  return help && typeof help === 'object' ? (help[page] ?? help['*'] ?? '') : help || '';
 };
 export const FIELD_HELP = {
   'More starting relics':
@@ -313,6 +313,7 @@ export const SEARCH_EXTRA = [
 ];
 
 // ---- One-line summaries for list items ------------------------------------------------------------------------------
+// Action key in an event's or rule's "do" -> the word its summary uses.
 const DOES = {
   text: 'banner',
   toast: 'message',
@@ -352,35 +353,46 @@ const DOES = {
   enemy_def: 'opponent DEF',
   master_rule: 'Master Rule'
 };
+// The words for what one "do" object (or a list of them) does, each word once.
 const doesOf = list => {
   const words = [];
-  for (const a of [].concat(list || []))
-    for (const k of Object.keys(a || {})) if (DOES[k] && !words.includes(DOES[k])) words.push(DOES[k]);
+  for (const action of [].concat(list || []))
+    for (const key of Object.keys(action || {})) if (DOES[key] && !words.includes(DOES[key])) words.push(DOES[key]);
   return words;
 };
-const ifOf = c => {
-  const n = Object.keys(c || {}).filter(
-    k => c[k] !== undefined && c[k] !== '' && !(Array.isArray(c[k]) && !c[k].length)
+// "if 2 conditions hold" for an "if" object with two filled-in conditions; '' when none.
+const ifOf = conditions => {
+  const count = Object.keys(conditions || {}).filter(
+    key =>
+      conditions[key] !== undefined &&
+      conditions[key] !== '' &&
+      !(Array.isArray(conditions[key]) && !conditions[key].length)
   ).length;
-  return n ? `if ${n > 1 ? n + ' conditions hold' : '1 condition holds'}` : '';
+  return count ? `if ${count > 1 ? count + ' conditions hold' : '1 condition holds'}` : '';
 };
 const join = parts => parts.filter(Boolean).join(' · ');
-const listWords = w => (w.length ? w.slice(0, 4).join(', ') + (w.length > 4 ? '…' : '') : 'does nothing yet');
+// At most this many action words in a summary; more end in "…".
+const MAX_SUMMARY_WORDS = 4;
+const listWords = words =>
+  words.length
+    ? words.slice(0, MAX_SUMMARY_WORDS).join(', ') + (words.length > MAX_SUMMARY_WORDS ? '…' : '')
+    : 'does nothing yet';
+// List item kind -> its one-line summary.
 export const SUMMARIES = {
-  events: e =>
+  events: event =>
     join([
-      e.once === 'ever' ? 'once ever' : e.once === 'run' ? 'once per run' : '',
-      e.screen ? `on ${e.screen}` : '',
-      ifOf(e.if),
-      listWords(doesOf(e.do))
+      event.once === 'ever' ? 'once ever' : event.once === 'run' ? 'once per run' : '',
+      event.screen ? `on ${event.screen}` : '',
+      ifOf(event.if),
+      listWords(doesOf(event.do))
     ]),
   // Rules of runs, modes and levels (with "when"); the weights page's rules are not these.
-  rules: r =>
-    !r || !('when' in r || 'do' in r)
+  rules: rule =>
+    !rule || !('when' in rule || 'do' in rule)
       ? ''
       : join([
-          ifOf(r.if),
-          r.chance != null && r.chance < 1 ? `${Math.round(r.chance * 100)}% chance` : '',
-          listWords(doesOf([r.do, r.lua ? { lua: 1 } : {}, r.python ? { python: 1 } : {}]))
+          ifOf(rule.if),
+          rule.chance != null && rule.chance < 1 ? `${Math.round(rule.chance * 100)}% chance` : '',
+          listWords(doesOf([rule.do, rule.lua ? { lua: 1 } : {}, rule.python ? { python: 1 } : {}]))
         ])
 };

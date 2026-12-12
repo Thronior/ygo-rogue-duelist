@@ -18,78 +18,94 @@ import { parseYdk } from './deck-rules.js';
 // The zones of each side of a test scenario. These key names are what the game's mod-test-duel.js reads: they must
 // stay.
 const ZONES = ['hand', 'monsters', 'monsters_def', 'monsters_set', 'spells', 'spells_up', 'gy', 'banished', 'deck'];
+// Starting LP of a side, and the most a side can be given.
+const DEFAULT_LP = 8000;
+const MAX_LP = 1000000;
 // An empty side: no cards or relics, 8000 LP, the random Deck.
-const blank = () => ({ ...Object.fromEntries(ZONES.map(k => [k, []])), relics: [], lp: 8000, deck_pick: '' });
+const blank = () => ({
+  ...Object.fromEntries(ZONES.map(zone => [zone, []])),
+  relics: [],
+  lp: DEFAULT_LP,
+  deck_pick: ''
+});
+// A deck file of the mod: decks/<name>.ydk.
 const DECK_RX = /^decks\/(.+)\.ydk$/;
 // The Deck choice: '' random monsters, 'only' the cards put in it, 'mod:<name>', 'game:<file>' or 'starter:<id>'.
 function deckChoice(pick) {
   if (pick === 'only') return { deck_mode: 'only' };
   const [kind, key] = [pick.slice(0, pick.indexOf(':')), pick.slice(pick.indexOf(':') + 1)];
   if (kind === 'mod') {
-    const d = parseYdk(project.text[`decks/${key}.ydk`] || '');
-    return { deck_full: { main: d.main, extra: d.extra } };
+    const deck = parseYdk(project.text[`decks/${key}.ydk`] || '');
+    return { deck_full: { main: deck.main, extra: deck.extra } };
   }
   if (kind === 'game') {
-    const d = (game.gameDecks || []).find(x => x.file === key);
-    if (d) return { deck_full: { main: d.main, extra: d.extra || [] } };
+    const deck = (game.gameDecks || []).find(gameDeck => gameDeck.file === key);
+    if (deck) return { deck_full: { main: deck.main, extra: deck.extra || [] } };
   }
   if (kind === 'starter') {
-    const d = (game.starterDecks || []).find(x => x.id === key);
-    if (d) return { deck_full: { main: d.cards, extra: [] } };
+    const deck = (game.starterDecks || []).find(starter => starter.id === key);
+    if (deck) return { deck_full: { main: deck.cards, extra: [] } };
   }
   return {};
 }
-// The Deck select of one side; its value is kept in s.deck_pick (see deckChoice).
-function deckSelect(s) {
+// The Deck select of one side; its value is kept in sideSetup.deck_pick (see deckChoice).
+function deckSelect(sideSetup) {
   const mods = Object.keys(project.text)
-    .map(p => DECK_RX.exec(p)?.[1])
+    .map(path => DECK_RX.exec(path)?.[1])
     .filter(Boolean)
     .sort();
   const games = game.gameDecks || [],
-    owners = [...new Set(games.map(d => d.opponent))];
-  const sel = el(
+    owners = [...new Set(games.map(deck => deck.opponent))];
+  const select = el(
     'select',
     { 'aria-label': 'Deck' },
     el('option', { value: '', text: 'Random Level 4 monsters + the cards put in it' }),
     el('option', { value: 'only', text: 'Only the cards put in it' }),
     ...(mods.length
-      ? [el('optgroup', { label: "This mod's decks" }, ...mods.map(n => el('option', { value: 'mod:' + n, text: n })))]
+      ? [
+          el(
+            'optgroup',
+            { label: "This mod's decks" },
+            ...mods.map(name => el('option', { value: 'mod:' + name, text: name }))
+          )
+        ]
       : []),
     el(
       'optgroup',
       { label: 'Starter decks' },
-      ...(game.starterDecks || []).map(d => el('option', { value: 'starter:' + d.id, text: d.name }))
+      ...(game.starterDecks || []).map(deck => el('option', { value: 'starter:' + deck.id, text: deck.name }))
     ),
-    ...owners.map(o =>
+    ...owners.map(owner =>
       el(
         'optgroup',
-        { label: o },
+        { label: owner },
         ...games
-          .filter(d => d.opponent === o)
-          .map(d => el('option', { value: 'game:' + d.file, text: `${o} · Tier ${d.tier}` }))
+          .filter(deck => deck.opponent === owner)
+          .map(deck => el('option', { value: 'game:' + deck.file, text: `${owner} · Tier ${deck.tier}` }))
       )
     )
   );
-  sel.value = s.deck_pick || '';
-  if (sel.value !== (s.deck_pick || '')) s.deck_pick = '';
-  sel.onchange = () => {
-    s.deck_pick = sel.value;
+  // A saved pick the list no longer has goes back to random monsters.
+  select.value = sideSetup.deck_pick || '';
+  if (select.value !== (sideSetup.deck_pick || '')) sideSetup.deck_pick = '';
+  select.onchange = () => {
+    sideSetup.deck_pick = select.value;
   };
-  return sel;
+  return select;
 }
 let last = null; // the last setup, kept while the Maker is open
 
 // subject: {card: id} or {relic: key}. Returns the scenario to send, or null when cancelled.
 export async function testDuelSetup(subject) {
-  const s = structuredClone(last || { you: blank(), opponent: blank() });
-  for (const k of ['you', 'opponent']) s[k] = { ...blank(), ...s[k] };
+  const setup = structuredClone(last || { you: blank(), opponent: blank() });
+  for (const sideKey of ['you', 'opponent']) setup[sideKey] = { ...blank(), ...setup[sideKey] };
   // True when the card is already in your hand or on your field.
-  const placed = id => ['hand', 'monsters', 'spells'].some(k => s.you[k].includes(id));
-  if (subject.card && !placed(subject.card)) s.you.hand.unshift(subject.card);
-  if (subject.relic && !s.you.relics.includes(subject.relic)) s.you.relics.unshift(subject.relic);
+  const placed = id => ['hand', 'monsters', 'spells'].some(zone => setup.you[zone].includes(id));
+  if (subject.card && !placed(subject.card)) setup.you.hand.unshift(subject.card);
+  if (subject.relic && !setup.you.relics.includes(subject.relic)) setup.you.relics.unshift(subject.relic);
   // Copies (Discord, 2026-12-07; more zones since): up to 10 in a hand, 5 per field row, 30 in the GY or banished,
-  // 60 in the Deck. The game drops cards that do
-  // not fit the zones still free (5 monster zones in all, 5 Spell & Trap zones in all).
+  // 60 in the Deck. The game drops cards that do not fit the zones still free (5 monster zones in all, 5 Spell & Trap
+  // zones in all). Zone -> [label, badge, most cards].
   const ZONE = {
     hand: ['hand', 'H', 10],
     monsters: ['monsters (Attack)', 'M', 5],
@@ -101,6 +117,7 @@ export async function testDuelSetup(subject) {
     banished: ['banished cards', 'B', 30],
     deck: ['Deck', 'D', 60]
   };
+  // Zone -> the short name on the picker's buttons.
   const SHORT = {
     hand: 'Hand',
     monsters: 'Atk',
@@ -122,33 +139,33 @@ export async function testDuelSetup(subject) {
       row: side === 'you' ? 'You' : 'Opp.',
       short: SHORT[key],
       hideEmpty: key !== 'hand',
-      ids: () => s[side][key],
-      add: id => s[side][key].push(id),
+      ids: () => setup[side][key],
+      add: id => setup[side][key].push(id),
       remove: id => {
-        const i = s[side][key].indexOf(id);
-        if (i >= 0) s[side][key].splice(i, 1);
+        const i = setup[side][key].indexOf(id);
+        if (i >= 0) setup[side][key].splice(i, 1);
       }
     };
   };
   const picker = cardPicker({
-    groups: [...ZONES.map(k => group('you', k)), ...ZONES.map(k => group('opponent', k))],
+    groups: [...ZONES.map(zone => group('you', zone)), ...ZONES.map(zone => group('opponent', zone))],
     empty: 'None.'
   });
   // The LP box of a side (1 to 1,000,000; 8000 when the box holds no number).
   const lp = side => {
-    const i = el('input', {
+    const input = el('input', {
       type: 'number',
       min: 1,
-      max: 1000000,
+      max: MAX_LP,
       step: 500,
-      value: s[side].lp,
+      value: setup[side].lp,
       'aria-label': side === 'you' ? 'Your LP' : 'Opponent LP'
     });
-    i.onchange = () => {
-      s[side].lp = Math.max(1, Math.min(1000000, Number(i.value) || 8000));
-      i.value = s[side].lp;
+    input.onchange = () => {
+      setup[side].lp = Math.max(1, Math.min(MAX_LP, Number(input.value) || DEFAULT_LP));
+      input.value = setup[side].lp;
     };
-    return i;
+    return input;
   };
   // One side's column: LP, Deck and relics.
   const side = (key, title) =>
@@ -157,15 +174,15 @@ export async function testDuelSetup(subject) {
       { class: 'td-side' },
       el('strong', { text: title }),
       el('label', {}, el('span', { text: 'LP' }), lp(key)),
-      el('label', {}, el('span', { text: 'Deck' }), deckSelect(s[key])),
+      el('label', {}, el('span', { text: 'Deck' }), deckSelect(setup[key])),
       el(
         'div',
         {},
         el('span', { class: 'muted', text: 'Relics' }),
         relicChips(
-          () => s[key].relics,
-          v => {
-            s[key].relics = v;
+          () => setup[key].relics,
+          relics => {
+            setup[key].relics = relics;
           },
           { empty: 'None', label: 'Add a relic' }
         )
@@ -173,9 +190,9 @@ export async function testDuelSetup(subject) {
     );
   const both = el('input', {
     type: 'checkbox',
-    checked: !!s.both,
+    checked: !!setup.both,
     onchange: () => {
-      s.both = both.checked;
+      setup.both = both.checked;
     }
   });
   const answer = await ask({
@@ -208,13 +225,13 @@ export async function testDuelSetup(subject) {
     return { you, opponent: blank(), fill: true };
   }
   // The scenario sent to the game: {you, opponent, both}, each side's deck_pick turned into deck_mode or deck_full.
-  last = s;
-  const out = structuredClone(s);
-  for (const k of ['you', 'opponent']) {
-    const pick = out[k].deck_pick;
-    delete out[k].deck_pick;
-    Object.assign(out[k], deckChoice(pick || ''));
+  last = setup;
+  const out = structuredClone(setup);
+  for (const sideKey of ['you', 'opponent']) {
+    const pick = out[sideKey].deck_pick;
+    delete out[sideKey].deck_pick;
+    Object.assign(out[sideKey], deckChoice(pick || ''));
   }
-  out.both = !!s.both;
+  out.both = !!setup.both;
   return out;
 }

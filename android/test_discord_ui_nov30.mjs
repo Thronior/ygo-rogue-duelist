@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   read = p => fs.readFileSync(root + p, 'utf8').replace(/^﻿/, '');
 
@@ -37,7 +37,9 @@ assert.ok(
   )
 );
 // 4. Tag opponent picks always show the team's coins (Nori).
-assert.ok(hasCode(tag, 'const coinsLine=`<span class="tag-boss-coins"> · Team coins ${coinLabel(r.gold)}</span>`;'));
+assert.ok(
+  hasCodeAnyName(tag, 'const coinsLine=`<span class="tag-boss-coins"> · Team coins ${coinLabel(NAME.gold)}</span>`;')
+);
 
 // 5. Challenge LVL -1 switches off relics and curses (Draco): no "or" in de/es/pt/ko/zh.
 const want = {

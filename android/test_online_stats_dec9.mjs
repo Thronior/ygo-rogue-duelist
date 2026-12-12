@@ -27,7 +27,8 @@ const { TagSession } = await import('./web/tag-session.js');
 const hydrateSource =
   fs
     .readFileSync(new URL('./web/collector-ui.js', import.meta.url), 'utf8')
-    .match(/\n\s*hydrate\(result\)\s*\{[\s\S]*?const r\s*=\s*result\.room;\s*if\s*\(!r\?\.hub\)\s*return;/)?.[0] || '';
+    .match(/\n\s*hydrate\(result\)\s*\{[\s\S]*?const (\w+)\s*=\s*result\.room;\s*if\s*\(!\1\?\.hub\)\s*return;/)?.[0] ||
+  '';
 const CollectorUI = {
   prototype: {
     hydrate(result) {

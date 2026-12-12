@@ -109,3 +109,21 @@ export function declarationSource(source, name) {
   }
   return source.slice(start);
 }
+
+// looseCode where NAME, NAME2 ... in the snippet stand for whatever the code calls a local (the same name at each
+// repeat of one token), so a check still passes after a clean-up renames that local.
+export function anyNameCode(snippet) {
+  const names = [];
+  return new RegExp(
+    looseCode(snippet).source.replace(/NAME\d?/g, token => {
+      if (names.includes(token)) return `\\${names.indexOf(token) + 1}`;
+      names.push(token);
+      return '(?<![\\w$])([A-Za-z_$][\\w$]*)';
+    })
+  );
+}
+
+// Whether the source contains the snippet, laid out in any way, with NAME tokens matching any local name (anyNameCode).
+export function hasCodeAnyName(source, snippet) {
+  return anyNameCode(snippet).test(source);
+}

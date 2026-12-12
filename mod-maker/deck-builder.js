@@ -25,44 +25,51 @@ let current = null,
   openHint = null;
 const runs = []; // the latest tests, newest first (kept while the Maker is open)
 let resultsBox = null; // the results box on the page, redrawn as results come in
+// The results box shows the latest 6 tests, each with up to 3 of its warnings.
+const SHOWN_RUNS = 6;
+const SHOWN_WARNINGS = 3;
+// The test duel needs at least 20 Main Deck cards (the game itself wants 40).
+const MIN_TEST_MAIN_DECK = 20;
+// How many cards the "not found" messages name before "…".
+const SHOWN_MISSING = 5;
 
 // The game's opponent decks from game-data.json: [{file, opponent, tier, main, extra}].
 const gameDecks = () => game.gameDecks || [];
 // The game's decks by file name.
-const gameDeckByFile = () => new Map(gameDecks().map(d => [d.file, d]));
+const gameDeckByFile = () => new Map(gameDecks().map(deck => [deck.file, deck]));
 // Names (without folder or .ydk) of the decks in the mod, in natural order.
 const deckFiles = () =>
   Object.keys(project.text)
-    .map(p => DECK_RX.exec(p)?.[1])
+    .map(path => DECK_RX.exec(path)?.[1])
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 // A mod deck's path; a game deck's label ("Opponent · Tier n"); the mod's new cards.
 const pathOf = name => `decks/${name}.ydk`;
-const gameLabel = d => `${d.opponent} · Tier ${d.tier}`;
+const gameLabel = deck => `${deck.opponent} · Tier ${deck.tier}`;
 const modCards = () => project.files['cards/cards.json']?.add || [];
 // {name, type} of a card id from the mod's own cards first, then the game's list (rows are [id, name, type, ...]).
 function cardInfo(id) {
-  const m = modCards().find(c => Number(c.id) === Number(id));
-  if (m) return { name: m.name || `Card ${id}`, type: m.type || '' };
-  const g = game.cards.find(c => c[0] === Number(id));
-  return g ? { name: g[1], type: g[2] } : null;
+  const modCard = modCards().find(card => Number(card.id) === Number(id));
+  if (modCard) return { name: modCard.name || `Card ${id}`, type: modCard.type || '' };
+  const gameCard = game.cards.find(card => card[0] === Number(id));
+  return gameCard ? { name: gameCard[1], type: gameCard[2] } : null;
 }
 // Callbacks the shared deck rules (deck-rules.js) use: which cards go in the Extra Deck (Fusion types here), which ids exist, and card names.
-const opts = {
+const ruleOptions = {
   isExtra: id => /Fusion/.test(cardInfo(id)?.type || ''),
-  known: id => !!cardInfo(id) || (game.tokens || []).some(t => t.id === id),
+  known: id => !!cardInfo(id) || (game.tokens || []).some(token => token.id === id),
   name: id => cardInfo(id)?.name || `Card ${id}`
 };
 // Card name (lower case) -> id: the game's cards, then the mod's (a mod card with the same name wins).
 const byName = () => {
-  const m = new Map(game.cards.map(c => [String(c[1]).toLowerCase(), c[0]]));
-  for (const c of modCards()) if (c.name && c.id) m.set(String(c.name).toLowerCase(), Number(c.id));
-  return m;
+  const ids = new Map(game.cards.map(card => [String(card[1]).toLowerCase(), card[0]]));
+  for (const card of modCards()) if (card.name && card.id) ids.set(String(card.name).toLowerCase(), Number(card.id));
+  return ids;
 };
 // Reads a deck's .ydk text as {main, extra, side...} card id lists.
 const read = name => {
-  const d = parseYdk(project.text[pathOf(name)]);
-  return d;
+  const deck = parseYdk(project.text[pathOf(name)]);
+  return deck;
 };
 // Writes the deck back as .ydk text and schedules a save.
 const write = (name, deck) => {
@@ -73,21 +80,21 @@ const write = (name, deck) => {
 const freeName = stem => {
   const games = gameDeckByFile();
   let name = cleanDeckName(stem) || 'deck',
-    n = 2;
+    suffix = 2;
   const base = name;
-  while (project.text[pathOf(name)] != null || games.has(name)) name = `${base}-${n++}`;
+  while (project.text[pathOf(name)] != null || games.has(name)) name = `${base}-${suffix++}`;
   return name;
 };
 // How a deck is named in the menus: a game deck's label, or the mod's own deck name.
 const labelOf = name => {
-  const g = gameDeckByFile().get(name);
-  return g ? `${gameLabel(g)} (changes the game's deck)` : `${name} (this mod)`;
+  const gameDeck = gameDeckByFile().get(name);
+  return gameDeck ? `${gameLabel(gameDeck)} (changes the game's deck)` : `${name} (this mod)`;
 };
 // Opponents of this mod that play the deck, as "Name · Tier n" (characters.json add[].opponent.decks, one deck per tier).
 const usedBy = name =>
   (project.files['characters.json']?.add || [])
-    .filter(c => c.opponent?.decks?.includes(name))
-    .map(c => `${c.name || c.key} · Tier ${c.opponent.decks.indexOf(name) + 1}`);
+    .filter(character => character.opponent?.decks?.includes(name))
+    .map(character => `${character.name || character.key} · Tier ${character.opponent.decks.indexOf(name) + 1}`);
 
 // ---- Results from the game ---------------------------------------------------------------------------------------------
 // Results of "Test against..." arrive from the game window (message type 'ygo-mod-deck-test'); only messages from the game page's origin are accepted.
@@ -97,53 +104,55 @@ addEventListener('message', e => {
     origin = new URL(gameURL()).origin;
   } catch {}
   if (e.origin !== origin || e.data?.type !== 'ygo-mod-deck-test') return;
-  const d = e.data,
-    run = runs.find(r => r.id === d.id);
+  const data = e.data,
+    run = runs.find(entry => entry.id === data.id);
   if (!run) return;
   Object.assign(run, {
-    state: d.state,
-    done: d.done ?? run.done,
-    summary: d.summary || run.summary,
-    message: d.message || run.message,
-    warnings: d.warnings || run.warnings
+    state: data.state,
+    done: data.done ?? run.done,
+    summary: data.summary || run.summary,
+    message: data.message || run.message,
+    warnings: data.warnings || run.warnings
   });
-  if (d.state === 'done')
-    toast(`Deck test: ${run.name} won ${d.summary.wins} of ${d.summary.games} against ${run.vs}.`, {
+  if (data.state === 'done')
+    toast(`Deck test: ${run.name} won ${data.summary.wins} of ${data.summary.games} against ${run.vs}.`, {
       level: 'ok',
       seconds: 6
     });
   drawResults();
 });
 // A share (0..1) as a whole percent, or a dash when unknown.
-const pct = v => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`);
-// Redraws the last 6 test runs in the results box; skipped once the box left the page, unless `force`.
+const percent = share => (share === null || share === undefined ? '—' : `${Math.round(share * 100)}%`);
+// Redraws the latest test runs in the results box; skipped once the box left the page, unless `force`.
 function drawResults(force = false) {
   if (!resultsBox || (!force && !resultsBox.isConnected)) return;
   resultsBox.replaceChildren(
     ...(runs.length
-      ? runs.slice(0, 6).map(r => {
-          const s = r.summary;
-          const head = `${r.name} against ${r.vs} · ${r.games} duels`;
+      ? runs.slice(0, SHOWN_RUNS).map(run => {
+          const summary = run.summary;
+          const head = `${run.name} against ${run.vs} · ${run.games} duels`;
           const line =
-            r.state === 'error'
-              ? r.message
-              : !s
-                ? r.state === 'sent'
+            run.state === 'error'
+              ? run.message
+              : !summary
+                ? run.state === 'sent'
                   ? 'Sent to the game: the duels start once it has started with this mod.'
                   : 'Starting…'
-                : `${r.state === 'done' ? '' : `${r.done || 0} / ${r.games} played · `}won ${s.wins}, lost ${s.losses}, drawn ${s.draws}${s.failed ? `, ${s.failed} failed` : ''} · win rate ${pct(s.winRate)} · ${s.averageTurns?.toFixed(1) ?? '—'} turns on average${s.capped ? ` · ${s.capped} reached the turn limit` : ''}`;
+                : `${run.state === 'done' ? '' : `${run.done || 0} / ${run.games} played · `}won ${summary.wins}, lost ${summary.losses}, drawn ${summary.draws}${summary.failed ? `, ${summary.failed} failed` : ''} · win rate ${percent(summary.winRate)} · ${summary.averageTurns?.toFixed(1) ?? '—'} turns on average${summary.capped ? ` · ${summary.capped} reached the turn limit` : ''}`;
           return el(
             'li',
-            { class: r.state === 'error' ? 'error' : r.state === 'done' ? 'ok' : 'note' },
-            icon(r.state === 'error' ? 'error' : r.state === 'done' ? 'check' : 'play'),
+            { class: run.state === 'error' ? 'error' : run.state === 'done' ? 'ok' : 'note' },
+            icon(run.state === 'error' ? 'error' : run.state === 'done' ? 'check' : 'play'),
             el(
               'span',
               { class: 'grow' },
               el('strong', { text: head }),
               el('br'),
               el('span', { text: line }),
-              ...(r.warnings || []).slice(0, 3).map(w => el('small', { class: 'muted', text: ' · ' + w })),
-              ...(s?.errors || []).map(x => el('small', { class: 'muted', text: ' · ' + x }))
+              ...(run.warnings || [])
+                .slice(0, SHOWN_WARNINGS)
+                .map(warning => el('small', { class: 'muted', text: ' · ' + warning })),
+              ...(summary?.errors || []).map(error => el('small', { class: 'muted', text: ' · ' + error }))
             )
           );
         })
@@ -154,25 +163,28 @@ function drawResults(force = false) {
 async function runTest(name) {
   const deck = read(name),
     vs = testDeck;
-  if (deck.main.length < 20) {
+  if (deck.main.length < MIN_TEST_MAIN_DECK) {
     toast('The deck needs at least 20 Main Deck cards to duel (40 for the game).', { level: 'error' });
     return;
   }
   let opponent = null,
     vsLabel = '';
   if (vs.startsWith('mod:')) {
-    const n = vs.slice(4);
-    opponent = read(n);
-    vsLabel = labelOf(n);
+    const deckName = vs.slice(4);
+    opponent = read(deckName);
+    vsLabel = labelOf(deckName);
   } else {
-    const g = gameDeckByFile().get(vs);
-    if (!g) {
+    const gameDeck = gameDeckByFile().get(vs);
+    if (!gameDeck) {
       toast('Pick a deck to test against.', { level: 'error' });
       return;
     }
     // A game deck this mod changes plays with the mod's list (as it would in a run).
-    opponent = project.text[pathOf(g.file)] != null ? read(g.file) : { main: g.main, extra: g.extra };
-    vsLabel = gameLabel(g);
+    opponent =
+      project.text[pathOf(gameDeck.file)] != null
+        ? read(gameDeck.file)
+        : { main: gameDeck.main, extra: gameDeck.extra };
+    vsLabel = gameLabel(gameDeck);
   }
   const run = {
     id: Date.now(),
@@ -248,13 +260,17 @@ function deckChooser(files, rerender) {
     'select',
     { 'aria-label': 'Deck' },
     ...(files.length ? [] : [el('option', { value: '', text: 'No decks yet' })]),
-    ...files.filter(f => !games.has(f)).map(f => el('option', { value: f, text: labelOf(f) })),
-    ...(files.some(f => games.has(f))
+    ...files
+      .filter(deckName => !games.has(deckName))
+      .map(deckName => el('option', { value: deckName, text: labelOf(deckName) })),
+    ...(files.some(deckName => games.has(deckName))
       ? [
           el(
             'optgroup',
             { label: 'Changed game decks' },
-            ...files.filter(f => games.has(f)).map(f => el('option', { value: f, text: labelOf(f) }))
+            ...files
+              .filter(deckName => games.has(deckName))
+              .map(deckName => el('option', { value: deckName, text: labelOf(deckName) }))
           )
         ]
       : [])
@@ -280,33 +296,37 @@ function deckChooser(files, rerender) {
     'select',
     { 'aria-label': 'Game deck' },
     el('option', { value: '', text: "One of the game's decks…" }),
-    ...[...new Set(free.map(d => d.opponent))].map(o =>
+    ...[...new Set(free.map(gameDeck => gameDeck.opponent))].map(opponent =>
       el(
         'optgroup',
-        { label: o },
-        ...free.filter(d => d.opponent === o).map(d => el('option', { value: d.file, text: gameLabel(d) }))
+        { label: opponent },
+        ...free
+          .filter(gameDeck => gameDeck.opponent === opponent)
+          .map(gameDeck => el('option', { value: gameDeck.file, text: gameLabel(gameDeck) }))
       )
     )
   );
   // asChange: edit the game deck under its own file name (the mod's list replaces it); else copy it as a new mod deck.
   const copy = asChange => {
-    const g = games.get(from.value);
-    if (!g) {
+    const gameDeck = games.get(from.value);
+    if (!gameDeck) {
       toast("Pick one of the game's decks first.", { level: 'error' });
       return;
     }
-    const name = asChange ? g.file : freeName(`${g.opponent}-tier-${g.tier}`.toLowerCase().replace(/[^\w.-]+/g, '-'));
+    const name = asChange
+      ? gameDeck.file
+      : freeName(`${gameDeck.opponent}-tier-${gameDeck.tier}`.toLowerCase().replace(/[^\w.-]+/g, '-'));
     if (asChange && project.text[pathOf(name)] != null) {
       current = name;
       rerender();
       return;
     }
-    write(name, { main: [...g.main], extra: [...g.extra], side: [] });
+    write(name, { main: [...gameDeck.main], extra: [...gameDeck.extra], side: [] });
     current = name;
     toast(
       asChange
-        ? `Editing ${gameLabel(g)}: the mod's list replaces the game's in every run.`
-        : `Copied ${gameLabel(g)} as ${name}.`,
+        ? `Editing ${gameLabel(gameDeck)}: the mod's list replaces the game's in every run.`
+        : `Copied ${gameLabel(gameDeck)} as ${name}.`,
       { level: 'ok' }
     );
     rerender();
@@ -328,7 +348,7 @@ function deckChooser(files, rerender) {
     current = name;
     toast(
       missing.length
-        ? `Made ${name}; not found: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}.`
+        ? `Made ${name}; not found: ${missing.slice(0, SHOWN_MISSING).join(', ')}${missing.length > SHOWN_MISSING ? '…' : ''}.`
         : `Made the deck ${name}.`,
       { level: missing.length ? 'warning' : 'ok', seconds: missing.length ? 8 : 3.5 }
     );
@@ -338,17 +358,17 @@ function deckChooser(files, rerender) {
   const importFiles = async () => {
     const files = await pickFiles();
     if (!files.length) return;
-    const r = await readDeckFiles(files);
+    const result = await readDeckFiles(files);
     let first = null;
-    for (const d of r.decks) {
-      if (!d.main.length && !d.extra.length) continue;
-      const name = freeName(d.name);
-      write(name, sorted(d));
+    for (const deck of result.decks) {
+      if (!deck.main.length && !deck.extra.length) continue;
+      const name = freeName(deck.name);
+      write(name, sorted(deck));
       first ??= name;
     }
     if (first) current = first;
-    toast(deckImportText(r), {
-      level: r.unknown.length || r.missing.length || r.got.failed.length ? 'warning' : 'ok',
+    toast(deckImportText(result), {
+      level: result.unknown.length || result.missing.length || result.got.failed.length ? 'warning' : 'ok',
       seconds: 8
     });
     rerender();
@@ -444,14 +464,15 @@ function deckChooser(files, rerender) {
   );
 }
 // Main Deck by card type then name, as the game's deck lists.
-function sorted(d) {
+function sorted(deck) {
   // Monsters, then Spells, Traps and Fusions; the same kind by name, then by id.
   const order = id => {
-    const t = cardInfo(id)?.type || '';
-    return /Spell/.test(t) ? 2 : /Trap/.test(t) ? 3 : /Fusion/.test(t) ? 4 : 1;
+    const type = cardInfo(id)?.type || '';
+    return /Spell/.test(type) ? 2 : /Trap/.test(type) ? 3 : /Fusion/.test(type) ? 4 : 1;
   };
-  const by = (a, b) => order(a) - order(b) || (cardInfo(a)?.name || '').localeCompare(cardInfo(b)?.name || '') || a - b;
-  return { main: [...d.main].sort(by), extra: [...d.extra].sort(by), side: d.side || [] };
+  const byKind = (a, b) =>
+    order(a) - order(b) || (cardInfo(a)?.name || '').localeCompare(cardInfo(b)?.name || '') || a - b;
+  return { main: [...deck.main].sort(byKind), extra: [...deck.extra].sort(byKind), side: deck.side || [] };
 }
 
 // One deck: counts and rule problems (deck-rules.js RULES), the card picker (Main and Extra Deck groups) and the raw .ydk text. placeCard() moves a Fusion card to the Extra Deck on its own.
@@ -459,7 +480,7 @@ function deckEditor(name, rerender) {
   const deck = read(name),
     games = gameDeckByFile(),
     base = games.get(name);
-  const issues = deckIssues(deck, opts);
+  const issues = deckIssues(deck, ruleOptions);
   const save = () => {
     write(name, deck);
     redrawTop();
@@ -467,7 +488,7 @@ function deckEditor(name, rerender) {
   const top = el('div');
   // Refreshes the counts, problem list and .ydk text after every change.
   const redrawTop = () => {
-    const list = deckIssues(deck, opts);
+    const list = deckIssues(deck, ruleOptions);
     top.replaceChildren(
       el(
         'div',
@@ -493,7 +514,7 @@ function deckEditor(name, rerender) {
         ? el(
             'ul',
             { class: 'checks' },
-            ...list.map(t => el('li', { class: 'warning' }, icon('warn'), el('span', { text: t })))
+            ...list.map(problem => el('li', { class: 'warning' }, icon('warn'), el('span', { text: problem })))
           )
         : ''
     );
@@ -506,13 +527,13 @@ function deckEditor(name, rerender) {
     badge: key === 'main' ? 'M' : 'E',
     ids: () => deck[key],
     add: id => {
-      const r = placeCard(deck, id, key, opts);
-      if (r.error) {
-        toast(r.error, { level: 'error' });
+      const placement = placeCard(deck, id, key, ruleOptions);
+      if (placement.error) {
+        toast(placement.error, { level: 'error' });
         return;
       }
-      deck[r.section].push(id);
-      if (r.section !== key) toast(`${opts.name(id)} went to the Extra Deck.`);
+      deck[placement.section].push(id);
+      if (placement.section !== key) toast(`${ruleOptions.name(id)} went to the Extra Deck.`);
       save();
     },
     remove: id => {
@@ -528,26 +549,26 @@ function deckEditor(name, rerender) {
   const ydk = el('textarea', { rows: 8, 'aria-label': 'The deck as .ydk text', spellcheck: 'false' });
   // Replaces the deck with the edited .ydk text and names the cards it could not find.
   const useText = () => {
-    const { deck: d, missing } = readDeckText(ydk.value, byName());
-    deck.main = d.main;
-    deck.extra = d.extra;
-    deck.side = d.side || [];
+    const { deck: parsed, missing } = readDeckText(ydk.value, byName());
+    deck.main = parsed.main;
+    deck.extra = parsed.extra;
+    deck.side = parsed.side || [];
     save();
     rerender();
     if (missing.length)
-      toast(`Not found: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}.`, {
+      toast(`Not found: ${missing.slice(0, SHOWN_MISSING).join(', ')}${missing.length > SHOWN_MISSING ? '…' : ''}.`, {
         level: 'warning',
         seconds: 8
       });
   };
   const download = () => {
-    const a = el('a', {
+    const link = el('a', {
       href: URL.createObjectURL(new Blob([writeYdk(deck)], { type: 'text/plain' })),
       download: `${name}.ydk`
     });
-    document.body.append(a);
-    a.click();
-    a.remove();
+    document.body.append(link);
+    link.click();
+    link.remove();
   };
   const copyText = async () => {
     try {
@@ -559,31 +580,35 @@ function deckEditor(name, rerender) {
     }
   };
   // Use it for a mod opponent's tier.
-  const opponents = (project.files['characters.json']?.add || []).filter(c => c.playable === false || c.opponent);
+  const opponents = (project.files['characters.json']?.add || []).filter(
+    character => character.playable === false || character.opponent
+  );
   const who = el(
     'select',
     { 'aria-label': 'Opponent' },
     ...(opponents.length
-      ? opponents.map((c, i) => el('option', { value: String(i), text: c.name || c.key || 'Opponent' }))
+      ? opponents.map((character, i) =>
+          el('option', { value: String(i), text: character.name || character.key || 'Opponent' })
+        )
       : [el('option', { value: '', text: 'No opponents in this mod yet' })])
   );
   const tier = el(
     'select',
     { 'aria-label': 'Tier' },
-    ...[1, 2, 3].map(t => el('option', { value: String(t), text: `Tier ${t}` }))
+    ...[1, 2, 3].map(tierNumber => el('option', { value: String(tierNumber), text: `Tier ${tierNumber}` }))
   );
   const assign = () => {
-    const c = opponents[Number(who.value)];
-    if (!c) {
+    const character = opponents[Number(who.value)];
+    if (!character) {
       toast('Add an opponent on "Opponents & decks" first.', { level: 'error' });
       return;
     }
-    const decks = [...(c.opponent?.decks || ['', '', ''])];
+    const decks = [...(character.opponent?.decks || ['', '', ''])];
     while (decks.length < 3) decks.push('');
     decks[Number(tier.value) - 1] = name;
-    c.opponent = { ...(c.opponent || {}), decks };
+    character.opponent = { ...(character.opponent || {}), decks };
     saveSoon();
-    toast(`${c.name || c.key} plays ${name} at Tier ${tier.value}.`, { level: 'ok' });
+    toast(`${character.name || character.key} plays ${name} at Tier ${tier.value}.`, { level: 'ok' });
     rerender();
   };
   const users = usedBy(name);
@@ -591,21 +616,21 @@ function deckEditor(name, rerender) {
     'select',
     { 'aria-label': 'Test against' },
     el('option', { value: '', text: 'Pick a deck…' }),
-    ...[...new Set(gameDecks().map(d => d.opponent))].map(o =>
+    ...[...new Set(gameDecks().map(gameDeck => gameDeck.opponent))].map(opponentName =>
       el(
         'optgroup',
-        { label: o },
+        { label: opponentName },
         ...gameDecks()
-          .filter(d => d.opponent === o)
-          .map(d => el('option', { value: d.file, text: gameLabel(d) }))
+          .filter(gameDeck => gameDeck.opponent === opponentName)
+          .map(gameDeck => el('option', { value: gameDeck.file, text: gameLabel(gameDeck) }))
       )
     ),
     el(
       'optgroup',
       { label: 'This mod' },
       ...deckFiles()
-        .filter(f => f !== name && !games.has(f))
-        .map(f => el('option', { value: 'mod:' + f, text: f }))
+        .filter(deckName => deckName !== name && !games.has(deckName))
+        .map(deckName => el('option', { value: 'mod:' + deckName, text: deckName }))
     )
   );
   vs.value = testDeck;
@@ -615,7 +640,7 @@ function deckEditor(name, rerender) {
   const count = el(
     'select',
     { 'aria-label': 'Number of duels' },
-    ...[5, 10, 20, 50, 100].map(n => el('option', { value: String(n), text: `${n} duels` }))
+    ...[5, 10, 20, 50, 100].map(duels => el('option', { value: String(duels), text: `${duels} duels` }))
   );
   count.value = String(testGames);
   count.onchange = () => {
@@ -700,9 +725,9 @@ function deckEditor(name, rerender) {
           {
             type: 'button',
             onclick: () => {
-              const d = sorted(deck);
-              deck.main = d.main;
-              deck.extra = d.extra;
+              const sortedDeck = sorted(deck);
+              deck.main = sortedDeck.main;
+              deck.extra = sortedDeck.extra;
               save();
               rerender();
             }
@@ -715,8 +740,8 @@ function deckEditor(name, rerender) {
   ];
 }
 
-// Every CPU hint of the mod, the game's cards included (a game card needs no other change to get one).
-// Lists every card with a CPU hint (cpu.json) and lets the maker add one for any card.
+// Lists every card with a CPU hint (cpu.json), the game's cards included (a game card needs no other change to get one),
+// and lets the maker add one for any card.
 function hintsPanel(rerender) {
   const ids = hintedCards(),
     combos = project.files['cpu.json']?.combos?.length || 0;

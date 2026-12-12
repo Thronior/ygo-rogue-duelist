@@ -28,20 +28,25 @@ const prune = (obj, key) => {
 };
 // [value, label] for every duelist: the game's by numeric id, this mod's by key.
 const duelists = () => [
-  ...game.characters.map(c => [String(c.id), `${c.name} (${c.id})`]),
-  ...(project.files['characters.json']?.add || []).filter(c => c.key).map(c => [c.key, `${c.name || c.key} (this mod)`])
+  ...game.characters.map(character => [String(character.id), `${character.name} (${character.id})`]),
+  ...(project.files['characters.json']?.add || [])
+    .filter(character => character.key)
+    .map(character => [character.key, `${character.name || character.key} (this mod)`])
 ];
 
 // ---- Unlocks tied to achievements (mod_unlocks.py) -----------------------------------------------------------------------
-// The achievements an unlock can wait for: this mod's own, and a game duelist's unlock ("character:<id>").
-// [value, label] for the "until an achievement" list; a game duelist's unlock is stored as "character:<id>" (the
-// first two duelists are open from the start, so they are skipped).
+// The achievements an unlock can wait for, as [value, label] for the "until an achievement" list: this mod's own,
+// and a game duelist's unlock, stored as "character:<id>" (the first two duelists are open from the start, so they
+// are skipped).
 export function achievementOptions() {
   // Only achievements with an ID: a link to a name would break as soon as the ID is typed (UX pass, Dec 10).
   const mine = (project.files['achievements.json']?.add || [])
-    .filter(a => a.id)
-    .map(a => [String(a.id), `${a.name || a.id} (this mod)`]);
-  return [...mine, ...game.characters.slice(2).map(c => [`character:${c.id}`, `Unlock ${c.name}`])];
+    .filter(achievement => achievement.id)
+    .map(achievement => [String(achievement.id), `${achievement.name || achievement.id} (this mod)`]);
+  return [
+    ...mine,
+    ...game.characters.slice(2).map(character => [`character:${character.id}`, `Unlock ${character.name}`])
+  ];
 }
 // A form field for "unlock": open from the start, when an achievement is done, or with its own condition (which makes an
 // achievement of its own in the game, listed with the others).
@@ -51,8 +56,8 @@ export function unlockField(label = 'Locked until', key = 'unlock') {
     label,
     type: 'custom',
     render: (obj, rerender) => {
-      const u = obj[key],
-        mode = !u ? 'open' : u.achievement ? 'achievement' : 'condition';
+      const unlock = obj[key],
+        mode = !unlock ? 'open' : unlock.achievement ? 'achievement' : 'condition';
       const pick = el(
         'select',
         { 'aria-label': label },
@@ -73,15 +78,16 @@ export function unlockField(label = 'Locked until', key = 'unlock') {
         const which = el(
           'select',
           { 'aria-label': 'Achievement' },
-          ...achievementOptions().map(([v, t]) => el('option', { value: v, text: t }))
+          ...achievementOptions().map(([value, label]) => el('option', { value, text: label }))
         );
-        which.value = u.achievement;
-        if (which.value !== u.achievement) {
-          which.append(el('option', { value: u.achievement, text: u.achievement }));
-          which.value = u.achievement;
+        // An achievement that is not in the list (deleted, or renamed) stays picked as its own option.
+        which.value = unlock.achievement;
+        if (which.value !== unlock.achievement) {
+          which.append(el('option', { value: unlock.achievement, text: unlock.achievement }));
+          which.value = unlock.achievement;
         }
         which.onchange = () => {
-          u.achievement = which.value;
+          unlock.achievement = which.value;
           changed();
         };
         box.append(
@@ -106,7 +112,7 @@ export function unlockField(label = 'Locked until', key = 'unlock') {
               { key: 'description', label: 'What the player must do (shown on the lock)', type: 'text', wide: true },
               { key: 'name', label: "Achievement name (empty: the thing's name)", type: 'text' }
             ],
-            u,
+            unlock,
             rerender
           ),
           el('small', {
@@ -120,32 +126,36 @@ export function unlockField(label = 'Locked until', key = 'unlock') {
   };
 }
 
-// What each of this mod's achievements unlocks (shown on the Achievements page), from every "unlock" in the mod.
-// Names of everything in this mod that waits for achievement `id` (a bare id, or "<kind>:<id>" ending in it).
+// What each of this mod's achievements unlocks (shown on the Achievements page), from every "unlock" in the mod:
+// names of everything in this mod that waits for achievement `id` (a bare id, or "<kind>:<id>" ending in it).
 export function unlocksOf(id) {
   const out = [],
-    f = project.files,
-    match = u => u?.achievement && (u.achievement === id || u.achievement.endsWith(':' + id));
-  for (const p of f['packs.json']?.add || []) if (match(p.unlock)) out.push(`Pack ${p.name || p.id}`);
-  for (const [k, p] of Object.entries(f['packs.json']?.change || {})) if (match(p?.unlock)) out.push(`Pack ${k}`);
-  for (const r of f['relics.json']?.add || []) if (match(r.unlock)) out.push(`Relic ${r.name || r.key}`);
-  for (const [k, r] of Object.entries(f['relics.json']?.change || {})) if (match(r?.unlock)) out.push(`Relic ${k}`);
-  const chars = f['characters.json'] || {};
-  for (const c of chars.add || []) {
-    if (match(c.unlock)) out.push(`Duelist ${c.name || c.key}`);
-    for (const l of c.loadouts || []) if (match(l.unlock)) out.push(`Loadout ${l.name}`);
+    files = project.files,
+    match = unlock => unlock?.achievement && (unlock.achievement === id || unlock.achievement.endsWith(':' + id));
+  for (const pack of files['packs.json']?.add || []) if (match(pack.unlock)) out.push(`Pack ${pack.name || pack.id}`);
+  for (const [packId, pack] of Object.entries(files['packs.json']?.change || {}))
+    if (match(pack?.unlock)) out.push(`Pack ${packId}`);
+  for (const relic of files['relics.json']?.add || [])
+    if (match(relic.unlock)) out.push(`Relic ${relic.name || relic.key}`);
+  for (const [relicKey, relic] of Object.entries(files['relics.json']?.change || {}))
+    if (match(relic?.unlock)) out.push(`Relic ${relicKey}`);
+  const characters = files['characters.json'] || {};
+  for (const character of characters.add || []) {
+    if (match(character.unlock)) out.push(`Duelist ${character.name || character.key}`);
+    for (const loadout of character.loadouts || []) if (match(loadout.unlock)) out.push(`Loadout ${loadout.name}`);
   }
-  for (const rows of Object.values(chars.loadouts || {}))
-    for (const l of rows || []) if (match(l?.unlock)) out.push(`Loadout ${l.name}`);
-  for (const s of f['sleeves.json']?.add || []) if (match(s.unlock)) out.push(`Sleeve ${s.name || s.id || s.key}`);
+  for (const rows of Object.values(characters.loadouts || {}))
+    for (const loadout of rows || []) if (match(loadout?.unlock)) out.push(`Loadout ${loadout.name}`);
+  for (const sleeve of files['sleeves.json']?.add || [])
+    if (match(sleeve.unlock)) out.push(`Sleeve ${sleeve.name || sleeve.id || sleeve.key}`);
   return out;
 }
 // Read-only line on an achievement showing what it unlocks (computed by unlocksOf, never saved).
 export const achievementUnlocksField = {
   key: '_unlocks',
   type: 'custom',
-  render: a => {
-    const list = unlocksOf(String(a.id || a.name || ''));
+  render: achievement => {
+    const list = unlocksOf(String(achievement.id || achievement.name || ''));
     return el(
       'div',
       { class: 'field wide' },
@@ -163,7 +173,7 @@ export const achievementUnlocksField = {
 // ---- Deck rules (deck-rules.json) -----------------------------------------------------------------------------------------
 // Names of this mod's banlists (keys starting with "_" are notes).
 const banlistNames = () =>
-  Object.keys(project.files['deck-rules.json']?.banlists || {}).filter(k => !k.startsWith('_'));
+  Object.keys(project.files['deck-rules.json']?.banlists || {}).filter(name => !name.startsWith('_'));
 // Deck size fields shared by the start of a run (set), the "Set to" and "Add" parts of a change. Bounds follow the
 // game's own limits (Main 1-60, Extra up to 15, copies 0 = no limit).
 const SIZE_FIELDS = [
@@ -178,7 +188,7 @@ const banlistSelect = (key, label) => ({
   label,
   type: 'select',
   empty: 'None (no list)',
-  options: () => banlistNames().map(n => [n, n])
+  options: () => banlistNames().map(name => [name, name])
 });
 // How often a deck-rule change applies; '' (not stored) means once, when its "Only when" conditions hold.
 const EVERY = [
@@ -195,29 +205,34 @@ const range = (key, label) => ({
   type: 'custom',
   narrow: true,
   render: obj => {
-    const v = obj[key],
-      a = el('input', {
+    const value = obj[key],
+      fromBox = el('input', {
         type: 'number',
         placeholder: 'from',
-        value: v && typeof v === 'object' ? (v.min ?? '') : (v ?? '')
+        value: value && typeof value === 'object' ? (value.min ?? '') : (value ?? '')
       }),
-      b = el('input', {
+      toBox = el('input', {
         type: 'number',
         placeholder: 'to',
-        value: v && typeof v === 'object' ? (v.max ?? '') : (v ?? '')
+        value: value && typeof value === 'object' ? (value.max ?? '') : (value ?? '')
       });
     // Equal ends save one number, else {min, max} with the ends given; two empty boxes remove the key.
-    const up = () => {
-      const x = a.value === '' ? undefined : Number(a.value),
-        y = b.value === '' ? undefined : Number(b.value);
-      if (x === undefined && y === undefined) delete obj[key];
-      else if (x === y) obj[key] = x;
-      else obj[key] = { ...(x !== undefined ? { min: x } : {}), ...(y !== undefined ? { max: y } : {}) };
+    const save = () => {
+      const from = fromBox.value === '' ? undefined : Number(fromBox.value),
+        to = toBox.value === '' ? undefined : Number(toBox.value);
+      if (from === undefined && to === undefined) delete obj[key];
+      else if (from === to) obj[key] = from;
+      else obj[key] = { ...(from !== undefined ? { min: from } : {}), ...(to !== undefined ? { max: to } : {}) };
       changed();
     };
-    a.oninput = up;
-    b.oninput = up;
-    return el('div', { class: 'field field-range' }, el('label', { text: label }), el('div', { class: 'row' }, a, b));
+    fromBox.oninput = save;
+    toBox.oninput = save;
+    return el(
+      'div',
+      { class: 'field field-range' },
+      el('label', { text: label }),
+      el('div', { class: 'row' }, fromBox, toBox)
+    );
   }
 });
 // A custom field editing the sub-object obj[key] as a titled box of fields; the key is dropped again when it ends empty.
@@ -246,24 +261,30 @@ const STEP = [
     range('challenge_level', 'Challenge Level'),
     range('loop', 'Endless loop'),
     { key: 'character', label: 'Duelist', type: 'select', options: duelists, rerender: true },
-    { key: 'loadout', label: 'Loadout', type: 'select', numeric: true, options: o => loadoutOptions(o.character) }
+    {
+      key: 'loadout',
+      label: 'Loadout',
+      type: 'select',
+      numeric: true,
+      options: conditions => loadoutOptions(conditions.character)
+    }
   ]),
   group(
     'add',
     'Add (each time, with "How often")',
-    SIZE_FIELDS.map(f => ({ ...f, min: undefined, placeholder: '+1 or -1' }))
+    SIZE_FIELDS.map(field => ({ ...field, min: undefined, placeholder: '+1 or -1' }))
   ),
   group('set', 'Set to', [...SIZE_FIELDS, banlistSelect('banlist', 'Banlist')])
 ];
 // One-line summary of a change for the list.
-const stepTitle = s => {
-  const e = EVERY.find(x => x[0] === (s.every || ''))?.[1] || '',
+const stepTitle = step => {
+  const every = EVERY.find(choice => choice[0] === (step.every || ''))?.[1] || '',
     parts = [
-      ...Object.entries(s.add || {}).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${v}`),
-      ...Object.entries(s.set || {}).map(([k, v]) => `${k} = ${v === '' ? 'none' : v}`)
+      ...Object.entries(step.add || {}).map(([field, value]) => `${field} ${value >= 0 ? '+' : ''}${value}`),
+      ...Object.entries(step.set || {}).map(([field, value]) => `${field} = ${value === '' ? 'none' : value}`)
     ];
-  const d = s.if?.duel;
-  return `${s.every ? e : 'Once'}${d !== undefined ? ` · duel ${typeof d === 'object' ? `${d.min ?? 1}-${d.max ?? 9}` : d}` : ''}${parts.length ? ' · ' + parts.join(', ') : ''}`;
+  const duel = step.if?.duel;
+  return `${step.every ? every : 'Once'}${duel !== undefined ? ` · duel ${typeof duel === 'object' ? `${duel.min ?? 1}-${duel.max ?? 9}` : duel}` : ''}${parts.length ? ' · ' + parts.join(', ') : ''}`;
 };
 // A banlist's cards, picked like a pack's (card-picker.js): Forbidden, Limited and Semi-Limited.
 function banlistCards(list) {
@@ -273,16 +294,16 @@ function banlistCards(list) {
     short,
     ids: () => (list[key] || []).map(Number).filter(Boolean),
     add: id => {
-      for (const k of ['forbidden', 'limited', 'semi_limited']) {
-        if (list[k]) {
-          list[k] = list[k].filter(x => Number(x) !== id);
-          if (!list[k].length) delete list[k];
+      for (const zoneKey of ['forbidden', 'limited', 'semi_limited']) {
+        if (list[zoneKey]) {
+          list[zoneKey] = list[zoneKey].filter(cardId => Number(cardId) !== id);
+          if (!list[zoneKey].length) delete list[zoneKey];
         }
       }
       (list[key] ??= []).push(id);
     },
     remove: id => {
-      list[key] = (list[key] || []).filter(x => Number(x) !== id);
+      list[key] = (list[key] || []).filter(cardId => Number(cardId) !== id);
       if (!list[key].length) delete list[key];
     }
   });
@@ -347,7 +368,7 @@ export const deckRulesEditor = {
       newKey: 'my-list',
       addLabel: 'Add a banlist',
       title: () => '',
-      fields: [{ key: '_cards', type: 'custom', render: l => banlistCards(l) }]
+      fields: [{ key: '_cards', type: 'custom', render: list => banlistCards(list) }]
     }
   ]
 };
@@ -360,7 +381,7 @@ const slotFrom = {
   label: 'Draws from',
   type: 'custom',
   render: (slot, rerender) => {
-    const s = el(
+    const select = el(
       'select',
       { 'aria-label': 'Draws from' },
       ...[
@@ -368,15 +389,15 @@ const slotFrom = {
         ['rare', 'The rare cards'],
         ['any', 'Any card of the pack'],
         ['list', 'These cards only']
-      ].map(([v, t]) => el('option', { value: v, text: t }))
+      ].map(([value, label]) => el('option', { value, text: label }))
     );
-    s.value = Array.isArray(slot.from) ? 'list' : slot.from || 'common';
-    s.onchange = () => {
-      slot.from = s.value === 'list' ? [] : s.value;
+    select.value = Array.isArray(slot.from) ? 'list' : slot.from || 'common';
+    select.onchange = () => {
+      slot.from = select.value === 'list' ? [] : select.value;
       changed();
       rerender();
     };
-    const box = el('div', { class: 'field' }, el('label', { text: 'Draws from' }), s);
+    const box = el('div', { class: 'field' }, el('label', { text: 'Draws from' }), select);
     if (Array.isArray(slot.from))
       box.append(
         cardPicker({
@@ -389,7 +410,7 @@ const slotFrom = {
                 if (!slot.from.includes(id)) slot.from.push(id);
               },
               remove: id => {
-                slot.from = slot.from.filter(x => Number(x) !== id);
+                slot.from = slot.from.filter(cardId => Number(cardId) !== id);
               }
             }
           ],
@@ -408,7 +429,7 @@ const rarityOdds = {
     const box = el('div', { class: 'field wide' }, el('label', { text: 'Rarity odds (weights; empty: any rarity)' }));
     const row = el('div', { class: 'row wrap' });
     for (const name of RARITY_NAMES) {
-      const i = el('input', {
+      const input = el('input', {
         type: 'number',
         min: 0,
         step: 'any',
@@ -417,15 +438,15 @@ const rarityOdds = {
         'aria-label': name,
         value: slot.rarity?.[name] ?? ''
       });
-      i.oninput = () => {
-        const r = slot.rarity || {};
-        if (i.value === '') delete r[name];
-        else r[name] = Number(i.value);
-        if (Object.keys(r).length) slot.rarity = r;
+      input.oninput = () => {
+        const weights = slot.rarity || {};
+        if (input.value === '') delete weights[name];
+        else weights[name] = Number(input.value);
+        if (Object.keys(weights).length) slot.rarity = weights;
         else delete slot.rarity;
         changed();
       };
-      row.append(el('span', { class: 'stack' }, el('small', { text: name }), i));
+      row.append(el('span', { class: 'stack' }, el('small', { text: name }), input));
     }
     box.append(
       row,
@@ -448,7 +469,7 @@ export const packShopFields = [
     min: 1,
     max: 30,
     placeholder: '9',
-    show: p => !p.slots?.length,
+    show: pack => !pack.slots?.length,
     hint: "1 from the rare cards, up to 3 Level 1-4 monsters, the rest commons, like the game's packs."
   },
   {
@@ -459,8 +480,8 @@ export const packShopFields = [
     addLabel: 'Add a slot',
     make: () => ({ from: 'common', count: 1 }),
     fields: [slotFrom, { key: 'count', label: 'Cards', type: 'number', min: 1, max: 30 }, rarityOdds],
-    title: s =>
-      `${s.count || 1} × ${Array.isArray(s.from) ? 'chosen cards' : s.from || 'common'}${s.rarity ? ' · ' + Object.keys(s.rarity).join('/') : ''}`
+    title: slot =>
+      `${slot.count || 1} × ${Array.isArray(slot.from) ? 'chosen cards' : slot.from || 'common'}${slot.rarity ? ' · ' + Object.keys(slot.rarity).join('/') : ''}`
   },
   duelistsField({
     key: 'characters',
@@ -504,9 +525,9 @@ export const relicShopFields = [
     key: 'level_up',
     label: 'Also levels up',
     type: 'custom',
-    show: r => r.levels > 1,
-    render: r => {
-      const s = el(
+    show: relic => relic.levels > 1,
+    render: relic => {
+      const when = el(
         'select',
         { 'aria-label': 'Also levels up' },
         el('option', { value: '', text: 'Only when bought again' }),
@@ -514,23 +535,28 @@ export const relicShopFields = [
           ['duel_won', 'After winning duels'],
           ['boss_won', 'After beating bosses'],
           ['duel_lost', 'After losing duels']
-        ].map(([v, t]) => el('option', { value: v, text: t }))
+        ].map(([value, label]) => el('option', { value, text: label }))
       );
-      const n = el('input', { type: 'number', min: 1, value: r.level_up?.every ?? 1, 'aria-label': 'How many' });
-      s.value = r.level_up?.when || '';
+      const every = el('input', {
+        type: 'number',
+        min: 1,
+        value: relic.level_up?.every ?? 1,
+        'aria-label': 'How many'
+      });
+      when.value = relic.level_up?.when || '';
       // Writes level_up {when, every} (every at least 1), or removes it when no moment is picked.
-      const up = () => {
-        if (!s.value) delete r.level_up;
-        else r.level_up = { when: s.value, every: Math.max(1, Number(n.value) || 1) };
+      const save = () => {
+        if (!when.value) delete relic.level_up;
+        else relic.level_up = { when: when.value, every: Math.max(1, Number(every.value) || 1) };
         changed();
       };
-      s.onchange = up;
-      n.oninput = up;
+      when.onchange = save;
+      every.oninput = save;
       return el(
         'div',
         { class: 'field' },
         el('label', { text: 'Also levels up' }),
-        el('div', { class: 'row' }, s, el('span', { text: 'every' }), n)
+        el('div', { class: 'row' }, when, el('span', { text: 'every' }), every)
       );
     }
   }

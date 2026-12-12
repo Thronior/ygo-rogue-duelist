@@ -11,15 +11,21 @@ import { assetURL } from './assets.js';
 import { game } from './schemas.js';
 import { gameURL } from './test-in-game.js';
 
-// Cards shown per page in the "All cards" list.
-const PAGE = 48;
+// Cards shown per page in the "All cards" list, and add buttons per line in a row of the compact layout.
+const CARDS_PER_PAGE = 48;
+const BUTTONS_PER_LINE = 3;
+// EDOPro's card type bits.
+const TYPE_MONSTER = 1;
+const TYPE_SPELL = 2;
+const TYPE_TRAP = 4;
 // Card-type filter: the value is EDOPro's TYPE_MONSTER (1), TYPE_SPELL (2) and TYPE_TRAP (4) bit, 0 = all.
 const TYPES = [
   [0, 'All types'],
-  [1, 'Monsters'],
-  [2, 'Spells'],
-  [4, 'Traps']
+  [TYPE_MONSTER, 'Monsters'],
+  [TYPE_SPELL, 'Spells'],
+  [TYPE_TRAP, 'Traps']
 ];
+// Sort choices: [card field, label].
 const SORTS = [
   ['name', 'Name'],
   ['type', 'Card type'],
@@ -28,18 +34,18 @@ const SORTS = [
   ['def', 'DEF']
 ];
 // Which of the three bits above a card type name belongs to (anything that is not a Spell or Trap card is a monster).
-const typeBit = t => (t === 'Spell Card' ? 2 : t === 'Trap Card' ? 4 : 1);
+const typeBit = type => (type === 'Spell Card' ? TYPE_SPELL : type === 'Trap Card' ? TYPE_TRAP : TYPE_MONSTER);
 // Sort position for the type sort: Normal monsters, other monsters, Fusion, Ritual, Spells, Traps.
-const typeOrder = t =>
-  t === 'Normal Monster'
+const typeOrder = type =>
+  type === 'Normal Monster'
     ? 0
-    : /Fusion/.test(t)
+    : /Fusion/.test(type)
       ? 3
-      : /Ritual/.test(t)
+      : /Ritual/.test(type)
         ? 4
-        : t === 'Spell Card'
+        : type === 'Spell Card'
           ? 5
-          : t === 'Trap Card'
+          : type === 'Trap Card'
             ? 6
             : 1;
 
@@ -51,17 +57,17 @@ export function allCards() {
       { id, name, type, race, attribute, level, atk, def, desc }
     ])
   );
-  for (const c of project.files['cards/cards.json']?.add || [])
-    if (c.id)
-      out.set(Number(c.id), {
-        id: Number(c.id),
-        name: c.name || 'New card',
-        type: c.type || '',
-        race: c.race || '',
-        level: c.level || 0,
-        atk: c.atk || 0,
-        def: c.defense || 0,
-        desc: c.desc || '',
+  for (const card of project.files['cards/cards.json']?.add || [])
+    if (card.id)
+      out.set(Number(card.id), {
+        id: Number(card.id),
+        name: card.name || 'New card',
+        type: card.type || '',
+        race: card.race || '',
+        level: card.level || 0,
+        atk: card.atk || 0,
+        def: card.defense || 0,
+        desc: card.desc || '',
         mod: true
       });
   return out;
@@ -79,38 +85,38 @@ function lazyPictures() {
       },
       reset() {}
     };
-  let io = null;
+  let observer = null;
   const make = () =>
     new IntersectionObserver(
-      es => {
-        for (const e of es)
-          if (e.isIntersecting) {
-            io.unobserve(e.target);
-            e.target.src = e.target.dataset.src;
+      entries => {
+        for (const entry of entries)
+          if (entry.isIntersecting) {
+            observer.unobserve(entry.target);
+            entry.target.src = entry.target.dataset.src;
           }
       },
       { rootMargin: '400px 0px' }
     );
   return {
-    watch: img => (io ??= make()).observe(img),
+    watch: img => (observer ??= make()).observe(img),
     reset() {
-      io?.disconnect();
-      io = null;
+      observer?.disconnect();
+      observer = null;
     }
   };
 }
 // One card tile: a button with the picture (loaded lazily) and a text fallback shown when the picture is missing (class 'no-pic').
 function tile(card, { onclick, title, badge, extra, lazy }) {
-  const pic = el('img', { alt: '', draggable: 'false', decoding: 'async' });
-  pic.dataset.src = pictureOf(card.id);
-  lazy.watch(pic);
+  const picture = el('img', { alt: '', draggable: 'false', decoding: 'async' });
+  picture.dataset.src = pictureOf(card.id);
+  lazy.watch(picture);
   const face = el(
     'button',
     { type: 'button', class: 'cp-face', title, onclick },
-    pic,
+    picture,
     el('span', { class: 'cp-fallback' }, cardIcon(card), el('span', { text: card.name }))
   );
-  pic.onerror = () => face.classList.add('no-pic');
+  picture.onerror = () => face.classList.add('no-pic');
   return el(
     'article',
     { class: 'cp-card' + (card.mod ? ' cp-mod' : '') },
@@ -130,23 +136,25 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     state = { q: '', kind: 0, sort: 'name', dir: 1, page: 0, pane: 'chosen' };
   const root = el('div', { class: 'card-picker' }),
     lazy = lazyPictures();
-  // Group helpers: has = card is in the group; count = copies in it; full = a max-sized group has no room left.
-  const has = (g, id) => g.ids().map(Number).includes(Number(id));
-  const count = (g, id) => g.ids().filter(x => Number(x) === Number(id)).length,
-    full = g => g.max != null && g.ids().length >= g.max;
-  const multi = g => g.max != null || g.copies != null,
-    capped = (g, id) => g.copies != null && count(g, id) >= g.copies;
-  const toggle = (g, id) => {
-    if (multi(g)) {
-      if (full(g) || capped(g, id)) return;
-      g.add(Number(id));
-    } else if (has(g, id)) g.remove(Number(id));
-    else g.add(Number(id));
+  // Group helpers: has = card is in the group; count = copies in it; full = a max-sized group has no room left;
+  // multi = the group holds copies; capped = the group holds its most copies of this card.
+  const has = (group, id) => group.ids().map(Number).includes(Number(id));
+  const count = (group, id) => group.ids().filter(cardId => Number(cardId) === Number(id)).length,
+    full = group => group.max != null && group.ids().length >= group.max;
+  const multi = group => group.max != null || group.copies != null,
+    capped = (group, id) => group.copies != null && count(group, id) >= group.copies;
+  // Adds a card (one more copy in a multi group), or takes it out of a one-copy group.
+  const toggle = (group, id) => {
+    if (multi(group)) {
+      if (full(group) || capped(group, id)) return;
+      group.add(Number(id));
+    } else if (has(group, id)) group.remove(Number(id));
+    else group.add(Number(id));
     onChange();
     draw();
   };
-  const takeOne = (g, id) => {
-    g.remove(Number(id));
+  const takeOne = (group, id) => {
+    group.remove(Number(id));
     onChange();
     draw();
   };
@@ -157,23 +165,25 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
       'section',
       { class: 'cp-chosen' },
       ...groups
-        .filter(g => !g.hideEmpty || g.ids().length)
-        .map(g => {
-          const ids = [...new Set(g.ids().map(Number))].sort((a, b) => {
-            const x = cards.get(a),
-              y = cards.get(b);
-            return x && y ? typeOrder(x.type) - typeOrder(y.type) || x.name.localeCompare(y.name) : a - b;
+        .filter(group => !group.hideEmpty || group.ids().length)
+        .map(group => {
+          const ids = [...new Set(group.ids().map(Number))].sort((a, b) => {
+            const cardA = cards.get(a),
+              cardB = cards.get(b);
+            return cardA && cardB
+              ? typeOrder(cardA.type) - typeOrder(cardB.type) || cardA.name.localeCompare(cardB.name)
+              : a - b;
           });
           const grid = el(
             'div',
             { class: 'cp-grid' },
             ...ids.map(id => {
-              const c = cards.get(id) || { id, name: `Unknown card ${id}`, type: '' };
-              const n = count(g, id);
-              return tile(c, {
-                title: multi(g) ? `Take one ${c.name} out` : `Take ${c.name} out`,
-                onclick: () => (multi(g) ? takeOne(g, id) : toggle(g, id)),
-                badge: n > 1 ? '×' + n : '',
+              const card = cards.get(id) || { id, name: `Unknown card ${id}`, type: '' };
+              const copies = count(group, id);
+              return tile(card, {
+                title: multi(group) ? `Take one ${card.name} out` : `Take ${card.name} out`,
+                onclick: () => (multi(group) ? takeOne(group, id) : toggle(group, id)),
+                badge: copies > 1 ? '×' + copies : '',
                 lazy
               });
             })
@@ -184,14 +194,14 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
             el(
               'h4',
               {},
-              el('span', { text: g.label }),
+              el('span', { text: group.label }),
               el('small', {
                 class: 'muted',
                 text:
-                  g.max != null
-                    ? `${g.ids().length} of ${g.max} · tap one to take a copy out`
-                    : g.copies != null
-                      ? `${g.ids().length} card${g.ids().length === 1 ? '' : 's'} · up to ${g.copies} of each · tap one to take a copy out`
+                  group.max != null
+                    ? `${group.ids().length} of ${group.max} · tap one to take a copy out`
+                    : group.copies != null
+                      ? `${group.ids().length} card${group.ids().length === 1 ? '' : 's'} · up to ${group.copies} of each · tap one to take a copy out`
                       : `${ids.length} card${ids.length === 1 ? '' : 's'} · tap one to take it out`
               })
             ),
@@ -202,44 +212,47 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
   }
   // The right/second pane: every card, filtered, sorted and paged, each with one add button per group.
   function pool() {
-    const q = state.q.trim().toLowerCase();
+    const query = state.q.trim().toLowerCase();
     const list = [...cards.values()]
       .filter(
-        c =>
-          (!state.kind || typeBit(c.type) === state.kind) &&
-          (!q || c.name.toLowerCase().includes(q) || String(c.id) === q || c.desc.toLowerCase().includes(q))
+        card =>
+          (!state.kind || typeBit(card.type) === state.kind) &&
+          (!query ||
+            card.name.toLowerCase().includes(query) ||
+            String(card.id) === query ||
+            card.desc.toLowerCase().includes(query))
       )
       .sort((a, b) => {
-        const k = state.sort,
-          d = state.dir;
-        const v =
-          k === 'name'
+        const sortKey = state.sort,
+          direction = state.dir;
+        const order =
+          sortKey === 'name'
             ? a.name.localeCompare(b.name)
-            : k === 'type'
+            : sortKey === 'type'
               ? typeOrder(a.type) - typeOrder(b.type) || a.name.localeCompare(b.name)
-              : (Number(a[k]) || 0) - (Number(b[k]) || 0) || a.name.localeCompare(b.name);
-        return v * d;
+              : (Number(a[sortKey]) || 0) - (Number(b[sortKey]) || 0) || a.name.localeCompare(b.name);
+        return order * direction;
       });
     // One button per group under each card; groups with a row (the test duel's You / Opp.) get compact rows of short labels.
     // `sign` false drops the +/- prefix (compact rows).
-    const addButton = (g, c, text, sign = true) => {
-      const on = has(g, c.id);
-      if (multi(g)) {
-        const n = count(g, c.id);
+    const addButton = (group, card, text, sign = true) => {
+      const on = has(group, card.id);
+      if (multi(group)) {
+        const copies = count(group, card.id);
         return el(
           'button',
           {
             type: 'button',
-            class: n ? 'on' : '',
-            disabled: full(g) || capped(g, c.id),
-            title: full(g)
-              ? `${g.label} is full (${g.max})`
-              : capped(g, c.id)
-                ? `${g.copies} copies at most`
-                : `Add a copy to ${g.label}`,
-            onclick: () => toggle(g, c.id)
+            class: copies ? 'on' : '',
+            disabled: full(group) || capped(group, card.id),
+            title: full(group)
+              ? `${group.label} is full (${group.max})`
+              : capped(group, card.id)
+                ? `${group.copies} copies at most`
+                : `Add a copy to ${group.label}`,
+            onclick: () => toggle(group, card.id)
           },
-          el('span', { text: (sign ? '+' : '') + text + (n ? ' ×' + n : '') })
+          el('span', { text: (sign ? '+' : '') + text + (copies ? ' ×' + copies : '') })
         );
       }
       return el(
@@ -247,30 +260,34 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
         {
           type: 'button',
           class: on ? 'on' : '',
-          title: on ? `Take it out of ${g.label}` : `Add it to ${g.label}`,
-          onclick: () => toggle(g, c.id)
+          title: on ? `Take it out of ${group.label}` : `Add it to ${group.label}`,
+          onclick: () => toggle(group, card.id)
         },
         el('span', { text: (sign ? (on ? '− ' : '+ ') : '') + text })
       );
     };
-    const rows = [...new Set(groups.map(g => g.row).filter(Boolean))];
+    const rows = [...new Set(groups.map(group => group.row).filter(Boolean))];
     // Three buttons a line; a row's further lines start with an empty label cell.
-    const addButtons = c =>
+    const addButtons = card =>
       rows.length
         ? el(
             'div',
             { class: 'cp-adds cp-rows' },
             ...rows.flatMap(row =>
               groups
-                .filter(g => g.row === row)
-                .flatMap((g, i) => [
-                  ...(i % 3 ? [] : [el('span', { class: 'cp-row', text: i ? '' : row })]),
-                  addButton(g, c, g.short || g.label, false)
+                .filter(group => group.row === row)
+                .flatMap((group, i) => [
+                  ...(i % BUTTONS_PER_LINE ? [] : [el('span', { class: 'cp-row', text: i ? '' : row })]),
+                  addButton(group, card, group.short || group.label, false)
                 ])
             )
           )
-        : el('div', { class: 'cp-adds' }, ...groups.map(g => addButton(g, c, groups.length > 1 ? g.label : '')));
-    const pages = Math.max(1, Math.ceil(list.length / PAGE));
+        : el(
+            'div',
+            { class: 'cp-adds' },
+            ...groups.map(group => addButton(group, card, groups.length > 1 ? group.label : ''))
+          );
+    const pages = Math.max(1, Math.ceil(list.length / CARDS_PER_PAGE));
     state.page = Math.min(state.page, pages - 1);
     const search = el('input', {
       type: 'search',
@@ -281,16 +298,17 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     search.oninput = () => {
       state.q = search.value;
       state.page = 0;
-      const at = search.selectionStart;
+      // The redraw makes a new box: give it the focus and the caret back.
+      const caret = search.selectionStart;
       draw();
-      const s = root.querySelector('.cp-search input');
-      s.focus();
-      s.setSelectionRange(at, at);
+      const input = root.querySelector('.cp-search input');
+      input.focus();
+      input.setSelectionRange(caret, caret);
     };
     const kind = el(
       'select',
       { 'aria-label': 'Card type' },
-      ...TYPES.map(([v, t]) => el('option', { value: String(v), text: t }))
+      ...TYPES.map(([value, label]) => el('option', { value: String(value), text: label }))
     );
     kind.value = String(state.kind);
     kind.onchange = () => {
@@ -301,7 +319,7 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     const sort = el(
       'select',
       { 'aria-label': 'Sort cards' },
-      ...SORTS.map(([v, t]) => el('option', { value: v, text: t }))
+      ...SORTS.map(([value, label]) => el('option', { value, text: label }))
     );
     sort.value = state.sort;
     sort.onchange = () => {
@@ -324,18 +342,18 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     const grid = el(
       'div',
       { class: 'cp-grid cp-pool-grid' },
-      ...list.slice(state.page * PAGE, (state.page + 1) * PAGE).map(c =>
-        tile(c, {
-          title: `${c.name} (${c.id})`,
-          onclick: () => groups.length === 1 && toggle(groups[0], c.id),
+      ...list.slice(state.page * CARDS_PER_PAGE, (state.page + 1) * CARDS_PER_PAGE).map(card =>
+        tile(card, {
+          title: `${card.name} (${card.id})`,
+          onclick: () => groups.length === 1 && toggle(groups[0], card.id),
           badge: groups
-            .filter(g => has(g, c.id))
-            .map(g => {
-              const n = count(g, c.id);
-              return (g.badge || g.short || g.label[0]) + (n > 1 ? '×' + n : '');
+            .filter(group => has(group, card.id))
+            .map(group => {
+              const copies = count(group, card.id);
+              return (group.badge || group.short || group.label[0]) + (copies > 1 ? '×' + copies : '');
             })
             .join(' '),
-          extra: addButtons(c),
+          extra: addButtons(card),
           lazy
         })
       )
@@ -378,10 +396,10 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
   }
   // Redraws the whole picker; keeps the scroll position of both lists.
   function draw() {
-    const scroll = [...root.querySelectorAll('.cp-chosen,.cp-pool-grid')].map(e => e.scrollTop);
-    const total = groups.some(g => g.max != null)
-      ? groups.reduce((n, g) => n + g.ids().length, 0)
-      : new Set(groups.flatMap(g => g.ids().map(Number))).size;
+    const scroll = [...root.querySelectorAll('.cp-chosen,.cp-pool-grid')].map(list => list.scrollTop);
+    const total = groups.some(group => group.max != null)
+      ? groups.reduce((sum, group) => sum + group.ids().length, 0)
+      : new Set(groups.flatMap(group => group.ids().map(Number))).size;
     const tabs = el(
       'div',
       { class: 'cp-tabs', role: 'tablist' },
@@ -412,8 +430,8 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     );
     lazy.reset();
     root.replaceChildren(tabs, el('div', { class: 'cp-panes', 'data-pane': state.pane }, chosen(), pool()));
-    [...root.querySelectorAll('.cp-chosen,.cp-pool-grid')].forEach((e, i) => {
-      e.scrollTop = scroll[i] || 0;
+    [...root.querySelectorAll('.cp-chosen,.cp-pool-grid')].forEach((list, i) => {
+      list.scrollTop = scroll[i] || 0;
     });
   }
   draw();

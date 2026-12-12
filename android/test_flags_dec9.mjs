@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 import { fileURLToPath } from 'node:url';
 import { MobileDuel, M, L } from './web/duel.js';
 import { attackBlock, ATTACK_REASONS } from './web/activation-reasons.js';
@@ -314,11 +314,11 @@ ok(
 
 // Dare Destroyer: Draft start-of-Duel prompts for the second player (Pyramid of Lightning).
 const collector = fs.readFileSync(root + 'android/web/collector-ui.js', 'utf8');
-ok(hasCode(collector, "if(m.t==='reject'){this.clockSent=null;"), 'a refused answer votes the actor again');
+ok(hasCodeAnyName(collector, "if(NAME.t==='reject'){this.clockSent=null;"), 'a refused answer votes the actor again');
 ok(
-  hasCode(
+  hasCodeAnyName(
     collector,
-    'hub.actor!==this.seat){this.clockSent=null;this.shown=-1;await this.updateDuel(r);throw Error(HUB_HANDOVER_WAIT);}'
+    'hub.actor!==this.seat){this.clockSent=null;this.shown=-1;await this.updateDuel(NAME);throw Error(HUB_HANDOVER_WAIT);}'
   ),
   'an answer waits while the hub names the other player and every answer is confirmed'
 );

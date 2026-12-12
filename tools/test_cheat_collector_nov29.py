@@ -1,13 +1,13 @@
 """Cheat mode and Ultimate Collector (user, 2026-11-29): any cheat menu action marks the run cheated, and a cheated run
 can never be imported into Ultimate Collector. Duel-side cheats (life points, hand, field) send the 'mark' action."""
 
-import random, sys, tempfile
+import random, re, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tools'))
-from source_text import has_code
+from source_text import has_code, loose_code
 import campaign as g, debug_codes, storage
 
 checks = 0
@@ -53,7 +53,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ui = (ROOT / 'android/web/collector-ui.js').read_text(encoding='utf8')
 ok(
-    has_code(ui, '!r.cheated;') and has_code(ui, 'Changed with cheats: cannot be imported'),
+    re.search(loose_code('!NAME.cheated;').pattern.replace('NAME', r'[A-Za-z_$][\w$]*'), ui)
+    and has_code(ui, 'Changed with cheats: cannot be imported'),
     'the import list greys a cheated run out',
 )
 mobile = (ROOT / 'android/web/mobile.js').read_text(encoding='utf8')

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { startEdge, stopEdge } from '../tools/temp_folders.mjs';
-import { hasCode } from './source-text.mjs';
+import { hasCode, hasCodeAnyName } from './source-text.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   read = p => fs.readFileSync(root + p, 'utf8').replace(/^\uFEFF/, ''),
   json = p => JSON.parse(read(p));
@@ -28,10 +28,13 @@ const LANGS = ['de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'zh-tw', 'ar'];
     mobile = read('android/web/mobile.js'),
     tag = read('android/web/tag-ui.js');
   ok(
-    hasCode(card, '(d.won||d.showDeck?finalDeck:defeat)'),
+    hasCodeAnyName(card, '(NAME.won||NAME.showDeck?finalDeck:defeat)'),
     "a lost card can draw the final deck with the win card's own finalDeck"
   );
-  ok(hasCode(card, 'if(!won&&ids.length)d.lostDeck=deck'), 'a lost run keeps its deck (only when it has one)');
+  ok(
+    hasCodeAnyName(card, 'if(!won&&ids.length)NAME.lostDeck=deck'),
+    'a lost run keeps its deck (only when it has one)'
+  );
   ok(
     mobile.includes('${runCardDeckButton()}') &&
       hasCode(mobile, "if(a==='run-card-deck'){void toggleRunCardDeck(viewedRun?modal:app)"),

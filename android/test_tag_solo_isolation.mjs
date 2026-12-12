@@ -3,7 +3,7 @@
 // screen and "Unavailable opponent"), and the mystery portrait opened the solo reveal for opponent NaN.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hasCode, matchingBrace } from './source-text.mjs';
+import { hasCodeAnyName, matchingBrace } from './source-text.mjs';
 Object.assign(globalThis, {
   window: globalThis,
   Audio: class {
@@ -55,5 +55,7 @@ assert.match(
 );
 assert.equal((mobile.match(/dataset\.draftSort\s*!==\s*undefined/g) || []).length, 1, 'one solo sort listener');
 const tagUI = readFileSync(new URL('./web/tag-ui.js', import.meta.url), 'utf8');
-assert.ok(hasCode(tagUI, "encounterPortrait(this.content,r,i,{revealAttr:'data-id',disabled:waiting,tag:true})"));
+assert.ok(
+  hasCodeAnyName(tagUI, "encounterPortrait(this.content,NAME,NAME2,{revealAttr:'data-id',disabled:waiting,tag:true})")
+);
 console.log('PASS Tag screens keep solo handlers out: sort/deck-status menus and the reveal portrait');

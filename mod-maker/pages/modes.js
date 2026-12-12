@@ -6,13 +6,17 @@ import { project, CHECKS } from '../store.js';
 import { el, form } from '../form.js';
 import { relicChips } from '../pickers.js';
 import { game } from '../schemas.js';
-// Opponents to pick from: the game's and this mod's (UX pass, Dec 10).
-// [value, label] choices for opponent pickers. The value is the game's opponent id as text, or this mod's duelist key (characters.json add[] entries with playable: false).
+// A boss brings 0 to 10 curses; a run has 9 duels.
+const MAX_BOSS_CURSES = 10;
+const MAX_DUELS = 9;
+// Opponents to pick from: the game's and this mod's (UX pass, Dec 10). [value, label] choices for opponent pickers.
+// The value is the game's opponent id as text, or this mod's duelist key (characters.json add[] entries with
+// playable: false).
 const opponentChoices = () => [
-  ...game.opponents.map(c => [String(c.id), `${c.name} (${c.id})`]),
+  ...game.opponents.map(opponent => [String(opponent.id), `${opponent.name} (${opponent.id})`]),
   ...(project.files['characters.json']?.add || [])
-    .filter(c => c.key && c.playable === false)
-    .map(c => [c.key, `${c.name || c.key} (this mod)`])
+    .filter(character => character.key && character.playable === false)
+    .map(character => [character.key, `${character.name || character.key} (this mod)`])
 ];
 
 // Fallback copy of the game's own numbers (used when game.modes is missing). `reserved` are mode ids the game already uses, so a new mode may not take them.
@@ -33,7 +37,7 @@ const DEFAULTS = {
 // The game's numbers if the exporter supplied them, else DEFAULTS above.
 const base = () => ({ ...DEFAULTS, ...(game?.modes || {}) });
 // A number with thousands separators, for the game's values quoted in hints.
-const num = n => Number(n).toLocaleString('en');
+const num = value => Number(value).toLocaleString('en');
 
 // A checkbox for a true/false key whose missing value means `def` (only the other value is written).
 // Custom fields get a '_'-prefixed key of their own; the real key (without '_') is written on obj by the field itself.
@@ -59,21 +63,26 @@ function flag(key, label, def, hint, changed) {
     }
   };
 }
-// A comma list: parse(text part) -> value; keepEmpty keeps empty parts as null (the duel order).
-// Text box holding a list. In modes.json: easy.removal, <mode>.cards and <mode>.order are written through this.
-function commaList(key, label, { placeholder = '', hint = '', parse = v => v, keepEmpty = false, list = '' }, changed) {
+// A text box holding a comma list: parse(text part) -> value; keepEmpty keeps empty parts as null (the duel order).
+// In modes.json: easy.removal, <mode>.cards and <mode>.order are written through this.
+function commaList(
+  key,
+  label,
+  { placeholder = '', hint = '', parse = value => value, keepEmpty = false, list = '' },
+  changed
+) {
   return {
     key: '_' + key,
     type: 'custom',
     render: obj => {
       const input = el('input', { type: 'text', placeholder });
       if (list) input.setAttribute('list', list);
-      input.value = (obj[key] || []).map(v => (v == null ? '' : String(v))).join(', ');
+      input.value = (obj[key] || []).map(value => (value == null ? '' : String(value))).join(', ');
       input.onchange = () => {
-        let parts = input.value.split(',').map(s => s.trim());
+        let parts = input.value.split(',').map(part => part.trim());
         if (!keepEmpty) parts = parts.filter(Boolean);
         else while (parts.length && !parts[parts.length - 1]) parts.pop();
-        const values = parts.map(p => (p ? parse(p) : null));
+        const values = parts.map(part => (part ? parse(part) : null));
         if (values.length) obj[key] = values;
         else delete obj[key];
         changed();
@@ -88,14 +97,15 @@ function commaList(key, label, { placeholder = '', hint = '', parse = v => v, ke
     }
   };
 }
-// Card names in lists may carry an id in brackets ("Dark Hole (53129443)"); cardName strips it, cardRef keeps the id as a number (else the name).
-const cardName = p => p.replace(/\s*\(\d+\)\s*$/, '');
-const cardRef = p => {
-  const m = /\((\d+)\)\s*$/.exec(p);
-  return m ? Number(m[1]) : /^\d+$/.test(p) ? Number(p) : p;
+// Card names in lists may carry an id in brackets ("Dark Hole (53129443)"); cardName strips it, cardRef keeps the id
+// as a number (else the name).
+const cardName = part => part.replace(/\s*\(\d+\)\s*$/, '');
+const cardRef = part => {
+  const match = /\((\d+)\)\s*$/.exec(part);
+  return match ? Number(match[1]) : /^\d+$/.test(part) ? Number(part) : part;
 };
 // Opponent refs: a number for a game opponent id, otherwise the mod duelist's key.
-const opponentRef = p => (/^\d+$/.test(p) ? Number(p) : p);
+const opponentRef = part => (/^\d+$/.test(part) ? Number(part) : part);
 // Boss curses, stored as obj.curses: a whole number 0-10 for every boss, or a list with one number per boss
 // ("0, 1, 2").
 function cursesField(label, placeholder, changed) {
@@ -109,7 +119,7 @@ function cursesField(label, placeholder, changed) {
       input.onchange = () => {
         const parts = input.value
           .split(',')
-          .map(s => s.trim())
+          .map(part => part.trim())
           .filter(Boolean);
         if (!parts.length) {
           delete obj.curses;
@@ -117,13 +127,13 @@ function cursesField(label, placeholder, changed) {
           changed();
           return;
         }
-        const n = parts.map(Number);
-        if (n.some(x => !Number.isInteger(x) || x < 0 || x > 10)) {
+        const counts = parts.map(Number);
+        if (counts.some(count => !Number.isInteger(count) || count < 0 || count > MAX_BOSS_CURSES)) {
           bad.textContent = 'Whole numbers from 0 to 10.';
           return;
         }
         bad.textContent = '';
-        obj.curses = n.length === 1 ? n[0] : n;
+        obj.curses = counts.length === 1 ? counts[0] : counts;
         changed();
       };
       return el(
@@ -141,7 +151,8 @@ function cursesField(label, placeholder, changed) {
   };
 }
 
-// Fields of one mode achievement (modes.json modes[].achievements[]). "metric" names what is counted: a game number, mod:mode_<id>_runs / _wins, or a counter set by the mod's own rules.
+// Fields of one mode achievement (modes.json modes[].achievements[]). "metric" names what is counted: a game number,
+// mod:mode_<id>_runs / _wins, or a counter set by the mod's own rules.
 const achievementFields = [
   { key: 'name', label: 'Name', type: 'text' },
   { key: 'id', label: 'ID', type: 'text' },
@@ -157,10 +168,12 @@ const achievementFields = [
   { key: 'target', label: 'Target', type: 'number' },
   { key: 'reward', label: 'Reward text', type: 'text' }
 ];
-// helpers from schemas.js: {RULE, WHEN, levelBlocks, changed}
-// The page definition for modes.json: { modes: [{id, name, description, challenge_level, lp, coins, relics, cards, heal, boss_heal, coin_bonus, curses, skip_shadow, unlocks, endless, order, duels, rules, blocks, opponent_blocks, achievements}], easy: {...}, endless: {...} }. The game reads it in mod_modes.py. Empty values are removed from the file.
+// The page definition for modes.json: { modes: [{id, name, description, challenge_level, lp, coins, relics, cards,
+// heal, boss_heal, coin_bonus, curses, skip_shadow, unlocks, endless, order, duels, rules, blocks, opponent_blocks,
+// achievements}], easy: {...}, endless: {...} }. The game reads it in mod_modes.py. Empty values are removed from the
+// file. Helpers from schemas.js: {RULE, WHEN, levelBlocks, changed}.
 export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
-  const d = () => base();
+  const gameModes = () => base();
   // Fields of modes.json "easy"; an empty box keeps the game's own value.
   const easyFields = () => [
     {
@@ -172,20 +185,26 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
           text: "Easy mode is the game's own option beside Normal when a run starts. Leave a box empty to keep the game's value."
         })
     },
-    { key: 'name', label: 'Name', type: 'text', placeholder: d().easy.name },
+    { key: 'name', label: 'Name', type: 'text', placeholder: gameModes().easy.name },
     {
       key: 'description',
       label: 'Text in the run start window',
       type: 'textarea',
       hint: 'Empty: the game writes it from the numbers below.'
     },
-    { key: 'heal', label: 'Heal LP after every duel', type: 'number', min: 0, placeholder: String(d().easy.heal) },
+    {
+      key: 'heal',
+      label: 'Heal LP after every duel',
+      type: 'number',
+      min: 0,
+      placeholder: String(gameModes().easy.heal)
+    },
     {
       key: 'boss_heal',
       label: 'Heal LP after a boss',
       type: 'number',
       min: 0,
-      placeholder: String(d().easy.boss_heal),
+      placeholder: String(gameModes().easy.boss_heal),
       hint: 'The larger of the two applies after a boss.'
     },
     {
@@ -194,20 +213,20 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
       type: 'number',
       min: -100,
       max: 1000,
-      placeholder: String(d().easy.coin_bonus)
+      placeholder: String(gameModes().easy.coin_bonus)
     },
     commaList(
       'removal',
       'Removal cards added to the starting deck',
       {
-        placeholder: d().easy.removal.join(', '),
+        placeholder: gameModes().easy.removal.join(', '),
         list: 'dl-cards',
         parse: cardName,
         hint: "Card names. Empty: the game's four."
       },
       changed
     ),
-    cursesField('Curses per boss', String(d().easy.curses), changed),
+    cursesField('Curses per boss', String(gameModes().easy.curses), changed),
     flag('skip_shadow', 'The shadow relic after a boss can be skipped', true, '', changed),
     flag('unlocks', 'Easy runs count for achievements and unlocks', false, '', changed),
     flag('hidden', 'Hide Easy mode (only Normal and the new modes can be picked)', false, '', changed)
@@ -220,7 +239,7 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
       render: () =>
         el('p', {
           class: 'hint wide',
-          text: `Endless Mode is offered after a won run: the run loops back to Duel 1 with stronger opponents. The game's own: ${d().endless.final_loop} loops, +${d().endless.attack} ATK, +${d().endless.defense} DEF and +${num(d().endless.lp)} LP for opponents per loop, ${d().endless.curses_per_loop} more curses per loop.`
+          text: `Endless Mode is offered after a won run: the run loops back to Duel 1 with stronger opponents. The game's own: ${gameModes().endless.final_loop} loops, +${gameModes().endless.attack} ATK, +${gameModes().endless.defense} DEF and +${num(gameModes().endless.lp)} LP for opponents per loop, ${gameModes().endless.curses_per_loop} more curses per loop.`
         })
     },
     {
@@ -229,21 +248,27 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
       type: 'number',
       min: 1,
       max: 99,
-      placeholder: String(d().endless.final_loop)
+      placeholder: String(gameModes().endless.final_loop)
     },
-    { key: 'attack', label: 'Opponent ATK per loop', type: 'number', placeholder: String(d().endless.attack) },
-    { key: 'defense', label: 'Opponent DEF per loop', type: 'number', placeholder: String(d().endless.defense) },
-    { key: 'lp', label: 'Opponent LP per loop', type: 'number', placeholder: String(d().endless.lp) },
+    { key: 'attack', label: 'Opponent ATK per loop', type: 'number', placeholder: String(gameModes().endless.attack) },
+    {
+      key: 'defense',
+      label: 'Opponent DEF per loop',
+      type: 'number',
+      placeholder: String(gameModes().endless.defense)
+    },
+    { key: 'lp', label: 'Opponent LP per loop', type: 'number', placeholder: String(gameModes().endless.lp) },
     {
       key: 'curses_per_loop',
       label: 'More boss curses per loop',
       type: 'number',
       min: 0,
       max: 10,
-      placeholder: String(d().endless.curses_per_loop)
+      placeholder: String(gameModes().endless.curses_per_loop)
     }
   ];
-  // Fields of one entry of modes.json "modes". "order" is the fixed opponent for each duel (empty place = the usual pick); "duels" maps a duel number (1-9 or boss) to {opponents, add, remove}.
+  // Fields of one entry of modes.json "modes". "order" is the fixed opponent for each duel (empty place = the usual
+  // pick); "duels" maps a duel number (1-9 or boss) to {opponents, add, remove}.
   const modeFields = [
     { key: 'name', label: 'Name', type: 'text', placeholder: 'Gauntlet' },
     {
@@ -268,16 +293,16 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
     {
       key: '_relics',
       type: 'custom',
-      render: m =>
+      render: mode =>
         el(
           'div',
           { class: 'field wide' },
           el('label', { text: 'Starting relics' }),
           relicChips(
-            () => m.relics || [],
-            l => {
-              if (l.length) m.relics = l;
-              else delete m.relics;
+            () => mode.relics || [],
+            relics => {
+              if (relics.length) mode.relics = relics;
+              else delete mode.relics;
               changed();
             },
             { label: 'Add a starting relic…' }
@@ -343,7 +368,7 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
       addLabel: 'Add a rule',
       make: () => ({ when: 'duel_start', if: {}, do: {} }),
       fields: RULE,
-      title: r => WHEN.find(w => w[0] === r.when)?.[1] || 'Rule',
+      title: rule => WHEN.find(trigger => trigger[0] === rule.when)?.[1] || 'Rule',
       itemIcon: 'rule'
     },
     levelBlocks(
@@ -360,10 +385,10 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
     {
       key: '_counters',
       type: 'custom',
-      render: m =>
+      render: mode =>
         el('p', {
           class: 'hint wide',
-          text: `The game counts runs and wins of this mode as mod:mode_${m.id || '<id>'}_runs and mod:mode_${m.id || '<id>'}_wins, even when it earns no unlocks.`
+          text: `The game counts runs and wins of this mode as mod:mode_${mode.id || '<id>'}_runs and mod:mode_${mode.id || '<id>'}_wins, even when it earns no unlocks.`
         })
     },
     {
@@ -374,7 +399,7 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
       addLabel: 'Add an achievement',
       itemIcon: 'trophy',
       fields: achievementFields,
-      title: a => a.name || 'Achievement'
+      title: achievement => achievement.name || 'Achievement'
     }
   ];
   return {
@@ -401,12 +426,12 @@ export function modesEditor({ RULE, WHEN, levelBlocks, changed }) {
         addLabel: 'Add a mode',
         itemIcon: 'level',
         fields: modeFields,
-        title: m => `${m.name || 'New mode'} · ${m.id || 'no ID'}`,
-        copy: m => {
-          const c = structuredClone(m);
-          c.id = (m.id || 'mode') + '-copy';
-          c.name = (m.name || 'Mode') + ' (copy)';
-          return c;
+        title: mode => `${mode.name || 'New mode'} · ${mode.id || 'no ID'}`,
+        copy: mode => {
+          const copy = structuredClone(mode);
+          copy.id = (mode.id || 'mode') + '-copy';
+          copy.name = (mode.name || 'Mode') + ' (copy)';
+          return copy;
         }
       },
       {
@@ -435,22 +460,22 @@ function section(title, obj, key, fields, rerender) {
 export const modeOptions = () => [
   ['normal', 'Normal'],
   ['easy', 'Easy'],
-  ...(project.files['modes.json']?.modes || []).filter(m => m.id).map(m => [m.id, m.name || m.id])
+  ...(project.files['modes.json']?.modes || []).filter(mode => mode.id).map(mode => [mode.id, mode.name || mode.id])
 ];
 // Checks before export (store.js CHECKS): ids, names, the order's length.
 function checkModes(files, err, warn) {
   const data = project.files['modes.json'];
   if (!data) return;
   const seen = new Set();
-  for (const m of data.modes || []) {
-    const where = `Modes: "${m.name || m.id || 'a mode'}"`;
-    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(m.id || '') || DEFAULTS.reserved.includes(m.id))
+  for (const mode of data.modes || []) {
+    const where = `Modes: "${mode.name || mode.id || 'a mode'}"`;
+    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(mode.id || '') || DEFAULTS.reserved.includes(mode.id))
       err(`${where} needs an ID of 2-40 lowercase letters, digits, - or _ (not ${DEFAULTS.reserved.join(', ')}).`);
-    else if (seen.has(m.id)) err(`${where}: two modes have the ID "${m.id}".`);
-    seen.add(m.id);
-    if (!String(m.name || '').trim()) err(`${where} needs a name.`);
-    if ((m.order || []).length > 9) err(`${where}: the fixed opponents name at most 9 duels.`);
-    if (!m.description) warn(`${where} has no text for the run start window.`);
+    else if (seen.has(mode.id)) err(`${where}: two modes have the ID "${mode.id}".`);
+    seen.add(mode.id);
+    if (!String(mode.name || '').trim()) err(`${where} needs a name.`);
+    if ((mode.order || []).length > MAX_DUELS) err(`${where}: the fixed opponents name at most 9 duels.`);
+    if (!mode.description) warn(`${where} has no text for the run start window.`);
   }
 }
 CHECKS.push(checkModes);

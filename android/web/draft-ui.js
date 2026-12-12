@@ -45,10 +45,34 @@ import { QuickMatch } from './quick-match.js';
 // DECK_SEARCH: the key under which the deck editor's card search is remembered (card-search.js).
 const DRAFT_DECK_SORTS = ['Newest', 'Default', 'Name', 'Type', 'Attribute', 'ATK', 'DEF', 'Level', 'Oldest'],
   DECK_SEARCH = 'online-draft-deck';
-const esc = s =>
-  String(s ?? '').replace(
+// How long the resize listener waits before checking the split view again.
+const RESIZE_DEBOUNCE_MS = 200;
+// A seat counts as connected when the Worker saw it this recently.
+const SEEN_WITHIN_MS = 15000;
+// How long a Worker request may take.
+const REQUEST_TIMEOUT_MS = 15000;
+// Pointer travel (px) that turns a press on a 2v2 slot into a drag.
+const DRAG_START_PX = 8;
+// A press held this long inspects an offer tile; moving more than HOLD_SLOP_PX cancels it.
+const HOLD_MS = 500,
+  HOLD_SLOP_PX = 14;
+// Clicks this soon after a drop or a hold are the end of that gesture, not a tap.
+const DROP_CLICK_GUARD_MS = 400,
+  HOLD_CLICK_GUARD_MS = 700;
+// Main Deck minimum of a full deck (outside the draft loop and from the third draft on).
+const FULL_DECK_MIN = 40;
+// Wins the goal grows by when every player votes to continue the match.
+const GOAL_STEP = 3;
+// EDOPro TYPE_FUSION (0x40): Fusion Monsters go to the Extra (Fusion) Deck.
+const TYPE_FUSION = 64;
+// Deck limits of the editor: copies of one card name, Fusion Deck size, Main Deck size.
+const MAX_COPIES = 3,
+  MAX_FUSION_DECK = 15,
+  MAX_MAIN_DECK = 60;
+const esc = value =>
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
   );
 // Small helper for the buttons of this screen: data-collector="<action>" is routed to DraftUI.action().
 const button = (label, action, attrs = '') => `<button data-collector="${action}" ${attrs}>${label}</button>`;
@@ -97,15 +121,15 @@ export class DraftUI extends CollectorUI {
         clearTimeout(timer);
         timer = setTimeout(() => {
           if (this.alive && this.mode === 'editor') this.checkDeckSplit();
-        }, 200);
+        }, RESIZE_DEBOUNCE_MS);
       };
       window.addEventListener('resize', this.onResize, { passive: true });
     }
     // The Main Deck minimum grows 20 → 30 → 40 with each draft (draft-pool.mjs minDeckFor).
     this.validateDeck = (deck, pool, cards) => validateDraftDeck(deck, pool, cards, this.minDeck(), this.randomOk());
-    this.backend = async (action, v) => {
+    this.backend = async (action, payload) => {
       if (action === 'collector-draft') {
-        this.duelist.draftDeck = structuredClone(v.deck);
+        this.duelist.draftDeck = structuredClone(payload.deck);
         this.save();
         return { duelists: [this.duelist] };
       }
@@ -114,7 +138,7 @@ export class DraftUI extends CollectorUI {
   }
   // Smallest Main Deck allowed this round (the room says; 40 outside the draft loop).
   minDeck() {
-    return this.room?.loop ? this.room.minDeck || 40 : 40;
+    return this.room?.loop ? this.room.minDeck || FULL_DECK_MIN : FULL_DECK_MIN;
   }
   // Random Packs draw their pictures first (hat), so the pack screen's closer arrives as a promise.
   // openPacks() may return a function that closes the pack screen, or a promise of one; this keeps this.closePacks usable meanwhile.
@@ -123,8 +147,8 @@ export class DraftUI extends CollectorUI {
     // Stands in as this.closePacks until the real closer arrives (compared by identity below).
     const wait = () => {};
     result
-      .then(fn => {
-        if (this.closePacks === wait && typeof fn === 'function') this.closePacks = fn;
+      .then(close => {
+        if (this.closePacks === wait && typeof close === 'function') this.closePacks = close;
       })
       .catch(error => console.warn('Pack opening:', error));
     return wait;
@@ -140,9 +164,9 @@ export class DraftUI extends CollectorUI {
   // Copycat starts on its Randomizer, the only loadout Draft allows for it.
   // Which loadout (0 first, 1 second) the player picked for a character; 0 while the second loadout is locked.
   variantFor(character) {
-    const c = this.content.characters[character];
-    return c?.alternate && alternateUnlocked(this.profile, character)
-      ? (this.variants?.[character] ?? (c.copycat ? 1 : 0))
+    const characterInfo = this.content.characters[character];
+    return characterInfo?.alternate && alternateUnlocked(this.profile, character)
+      ? (this.variants?.[character] ?? (characterInfo.copycat ? 1 : 0))
       : 0;
   }
   // Stores this.duelist in localStorage so the room can be rejoined.
@@ -178,46 +202,51 @@ export class DraftUI extends CollectorUI {
   }
   // True when both (all four) players are connected: all seated and each seen by the Worker within the last 15 seconds.
   paired(room = this.room, now = Date.now() + (this.serverOffset || 0)) {
-    return this.session.connected && room?.players.length === roomSize(room) && room.seen?.every(t => now - t < 15000);
+    return (
+      this.session.connected &&
+      room?.players.length === roomSize(room) &&
+      room.seen?.every(seenAt => now - seenAt < SEEN_WITHIN_MS)
+    );
   }
   // 2v2 rooms (room.size 4): your team, your partner and the other team. A 1v1 room's team is the seat.
-  myTeam(r = this.room) {
-    return teamOf(r, this.seat);
+  myTeam(room = this.room) {
+    return teamOf(room, this.seat);
   }
-  partnerSeat(r = this.room) {
-    return r?.size === 4 ? teamSeats(r, this.myTeam(r)).find(s => s !== this.seat) : null;
+  partnerSeat(room = this.room) {
+    return room?.size === 4 ? teamSeats(room, this.myTeam(room)).find(seat => seat !== this.seat) : null;
   }
   // Relics drafted by every member of a team, without duplicates.
-  teamRelics(r, team) {
-    return [...new Set(teamSeats(r, team).flatMap(s => r.relics?.[s] || []))];
+  teamRelics(room, team) {
+    return [...new Set(teamSeats(room, team).flatMap(seat => room.relics?.[seat] || []))];
   }
   // The host's partner choice in a 2v2 lobby: one button per other seat, the current partner pressed.
   // 2v2 lobby (user, 2026-11-26): four slots, the first two always Team A and the last two Team B. Until the draft starts
   // the host drags a player from one slot to another (or taps one slot, then another); whoever is there, or the open
   // seat, takes the first slot. Everyone else sees the same slots.
   // Only the host (seat 0) of a 2v2 room can rearrange the slots, and only before the draft starts.
-  canArrange(r = this.room) {
-    return r?.size === 4 && r.phase === 'waiting' && this.seat === 0;
+  canArrange(room = this.room) {
+    return room?.size === 4 && room.phase === 'waiting' && this.seat === 0;
   }
-  // The four 2v2 slots: Team A is slots 0-1, Team B slots 2-3. r.slots[k] is the seat sitting in slot k (null for an open seat).
-  teamSlots(r, drafting) {
-    const slots = r.slots || [0, 1, 2, 3],
-      host = this.canArrange(r),
+  // The four 2v2 slots: Team A is slots 0-1, Team B slots 2-3. room.slots[slot] is the seat sitting in that slot (null for
+  // an open seat).
+  teamSlots(room, drafting) {
+    const slots = room.slots || [0, 1, 2, 3],
+      host = this.canArrange(room),
       pick = host ? this.slotPick : null;
     // One slot's portrait: for the host a button to tap or drag (rearranging seats), for guests a plain box.
-    const card = k => {
-      const i = slots[k],
-        p = i == null ? null : r.players[i],
-        c = p ? this.content.characters[p.character] : null;
-      const inner = `${c ? `<img src="assets/${esc(c.sprite)}" alt="${esc(c.name)}" draggable="false">` : ''}<strong>${p ? esc(p.name) : 'Open seat'}</strong><small>${p ? (r.ready?.[i] ? 'Ready' : drafting ? 'Building deck' : 'Not ready') : ''}</small>${i == null ? '' : this.starterSet(r, i, host)}`;
-      const cls = `tag-player-portrait draft-slot ${p ? '' : 'tag-empty'} ${i === this.seat ? 'mine' : ''} ${pick === k ? 'picked' : ''}`;
+    const card = slot => {
+      const seat = slots[slot],
+        player = seat == null ? null : room.players[seat],
+        characterInfo = player ? this.content.characters[player.character] : null;
+      const inner = `${characterInfo ? `<img src="assets/${esc(characterInfo.sprite)}" alt="${esc(characterInfo.name)}" draggable="false">` : ''}<strong>${player ? esc(player.name) : 'Open seat'}</strong><small>${player ? (room.ready?.[seat] ? 'Ready' : drafting ? 'Building deck' : 'Not ready') : ''}</small>${seat == null ? '' : this.starterSet(room, seat, host)}`;
+      const classes = `tag-player-portrait draft-slot ${player ? '' : 'tag-empty'} ${seat === this.seat ? 'mine' : ''} ${pick === slot ? 'picked' : ''}`;
       return host
-        ? `<button class="${cls}" data-collector="slot" data-slot="${k}" ${p ? 'data-draggable="1"' : ''} aria-pressed="${pick === k}">${inner}</button>`
-        : `<div class="${cls}" data-slot="${k}">${inner}</div>`;
+        ? `<button class="${classes}" data-collector="slot" data-slot="${slot}" ${player ? 'data-draggable="1"' : ''} aria-pressed="${pick === slot}">${inner}</button>`
+        : `<div class="${classes}" data-slot="${slot}">${inner}</div>`;
     };
-    const team = (label, ks) =>
-      `<div class="draft-team-column"><h3>${label}</h3><div class="tag-room-players">${ks.map(card).join('')}</div></div>`;
-    return `<div class="draft-team-slots">${team('Team A', [0, 1])}${team('Team B', [2, 3])}</div>${r.phase !== 'waiting' ? '' : `<p class="draft-team-hint">${host ? 'Drag a player to another slot to change teams.' : 'The host arranges the teams.'}</p>`}`;
+    const team = (label, slotIndexes) =>
+      `<div class="draft-team-column"><h3>${label}</h3><div class="tag-room-players">${slotIndexes.map(card).join('')}</div></div>`;
+    return `<div class="draft-team-slots">${team('Team A', [0, 1])}${team('Team B', [2, 3])}</div>${room.phase !== 'waiting' ? '' : `<p class="draft-team-hint">${host ? 'Drag a player to another slot to change teams.' : 'The host arranges the teams.'}</p>`}`;
   }
   // Dragging a slot card: a copy follows the pointer and the slot under it lights up. Dropping on another slot moves
   // the player there; a press without movement is a tap (action 'slot'). One listener set on the root, like installHold.
@@ -228,32 +257,32 @@ export class DraftUI extends CollectorUI {
     root.draftOwner = this;
     if (root.draftSlotDrag) return;
     root.draftSlotDrag = true;
-    let d = null;
+    let drag = null;
     const owner = () => root.draftOwner;
     // The team slot under the pointer.
     const target = (x, y) => document.elementFromPoint(x, y)?.closest?.('.draft-team-slots [data-slot]');
     // Ends a drag: removes the ghost and the highlight classes.
     const clear = () => {
-      d?.ghost?.remove();
+      drag?.ghost?.remove();
       root
         .querySelectorAll('.draft-slot.drop-target,.draft-slot.dragging')
         .forEach(el => el.classList.remove('drop-target', 'dragging'));
-      d = null;
+      drag = null;
     };
     root.addEventListener('pointerdown', e => {
       const el = e.target.closest?.('[data-draggable][data-slot]');
       if (!el || e.button !== 0 || !owner()?.alive || !owner().canArrange()) return;
-      d = { el, from: +el.dataset.slot, x: e.clientX, y: e.clientY, ghost: null };
+      drag = { el, from: +el.dataset.slot, x: e.clientX, y: e.clientY, ghost: null };
     });
     root.addEventListener(
       'pointermove',
       e => {
-        if (!d) return;
-        if (!d.ghost) {
-          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
-          const box = d.el.getBoundingClientRect();
-          d.ghost = d.el.cloneNode(true);
-          Object.assign(d.ghost.style, {
+        if (!drag) return;
+        if (!drag.ghost) {
+          if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_START_PX) return;
+          const box = drag.el.getBoundingClientRect();
+          drag.ghost = drag.el.cloneNode(true);
+          Object.assign(drag.ghost.style, {
             position: 'fixed',
             left: box.left + 'px',
             top: box.top + 'px',
@@ -264,26 +293,26 @@ export class DraftUI extends CollectorUI {
             zIndex: 1000,
             margin: 0
           });
-          d.ghost.classList.add('draft-slot-ghost');
-          d.dx = e.clientX - box.left;
-          d.dy = e.clientY - box.top;
-          document.body.append(d.ghost);
-          d.el.classList.add('dragging');
+          drag.ghost.classList.add('draft-slot-ghost');
+          drag.dx = e.clientX - box.left;
+          drag.dy = e.clientY - box.top;
+          document.body.append(drag.ghost);
+          drag.el.classList.add('dragging');
         }
-        d.ghost.style.left = e.clientX - d.dx + 'px';
-        d.ghost.style.top = e.clientY - d.dy + 'px';
+        drag.ghost.style.left = e.clientX - drag.dx + 'px';
+        drag.ghost.style.top = e.clientY - drag.dy + 'px';
         const over = target(e.clientX, e.clientY);
         root
           .querySelectorAll('.draft-slot.drop-target')
           .forEach(el => el !== over && el.classList.remove('drop-target'));
-        if (over && over !== d.el) over.classList.add('drop-target');
+        if (over && over !== drag.el) over.classList.add('drop-target');
       },
       { passive: true }
     );
     root.addEventListener('pointerup', e => {
-      if (!d) return;
-      const dragged = !!d.ghost,
-        from = d.from,
+      if (!drag) return;
+      const dragged = !!drag.ghost,
+        from = drag.from,
         over = dragged ? target(e.clientX, e.clientY) : null;
       clear();
       if (!dragged) return;
@@ -302,16 +331,16 @@ export class DraftUI extends CollectorUI {
     });
   }
   // How a seat reads from here: you, your partner, or an opponent (by name in 2v2).
-  // Who seat `i` is.
-  who(i, r = this.room) {
-    if (i === this.seat) return 'You';
-    if (r?.size !== 4) return 'Your opponent';
-    return (teamOf(r, i) === this.myTeam(r) ? 'Your partner' : r.players[i]?.name) || 'An opponent';
+  // Who `seat` is.
+  who(seat, room = this.room) {
+    if (seat === this.seat) return 'You';
+    if (room?.size !== 4) return 'Your opponent';
+    return (teamOf(room, seat) === this.myTeam(room) ? 'Your partner' : room.players[seat]?.name) || 'An opponent';
   }
   // Starts or resumes: reads the saved duelist, asks the Worker (poll) whether the room still exists and rebuilds the screen.
   // A 400 answer means the room is gone; other errors show the Retry screen (a 426 means the client is too old).
   async initialize() {
-    const config = await fetch('./multiplayer-config.json').then(r => r.json());
+    const config = await fetch('./multiplayer-config.json').then(response => response.json());
     this.endpoint = config.signalingUrl.replace(/\/$/, '');
     const raw = localStorage.getItem(this.storageKey);
     if (!raw) {
@@ -363,7 +392,7 @@ export class DraftUI extends CollectorUI {
         },
         (_, v) => (typeof v === 'bigint' ? { __bigint: String(v) } : v)
       ),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
     const result = await response.json();
     if (!response.ok) {
@@ -386,8 +415,8 @@ export class DraftUI extends CollectorUI {
     const room = result.room,
       seat = result.seat,
       players = room?.players || [];
-    if (!room || seat == null || seat < 0 || !players.some(p => p.random?.length)) return;
-    const seeds = players.map(p => p.random || []),
+    if (!room || seat == null || seat < 0 || !players.some(player => player.random?.length)) return;
+    const seeds = players.map(player => player.random || []),
       key = JSON.stringify(seeds);
     if (this.randomKey !== key) {
       const built = await this.python('draft-random-cards', { players: seeds });
@@ -395,71 +424,75 @@ export class DraftUI extends CollectorUI {
       this.randomBuilt = built.boosters;
       this.randomKey = key;
       this.cardIndex = null;
-      this.randomCards?.draw?.(built.cards.map(x => x.card.id));
+      this.randomCards?.draw?.(built.cards.map(entry => entry.card.id));
     }
     const mine = this.randomBuilt?.[seat] || [];
     if (!mine.length) return;
     // Newest cards stay last in the pool (deck sort "Newest"): random boosters from the latest pick go after the
     // newest real boosters only when that pick was a Random Pack.
     const ids = this.duelist.packIds || [],
-      packs = (this.duelist.packs || []).map(x => [...x]),
+      packs = (this.duelist.packs || []).map(pack => [...pack]),
       fresh = ids.filter(id => id === RANDOM_PACK.id).length;
-    let k = mine.length - fresh;
+    let randomIndex = mine.length - fresh;
     ids.forEach((id, i) => {
-      if (id === RANDOM_PACK.id) packs[i] = mine[k++] || [];
+      if (id === RANDOM_PACK.id) packs[i] = mine[randomIndex++] || [];
     });
-    const all = mine.flat(),
+    const allRandom = mine.flat(),
       pool = result.record.pool || [];
     if (fresh) {
-      this.duelist.pool = [...pool, ...all];
+      this.duelist.pool = [...pool, ...allRandom];
     } else {
       const newest = packs.flat().length;
-      this.duelist.pool = [...pool.slice(0, pool.length - newest), ...all, ...pool.slice(pool.length - newest)];
+      this.duelist.pool = [...pool.slice(0, pool.length - newest), ...allRandom, ...pool.slice(pool.length - newest)];
     }
     this.duelist.packs = packs;
   }
   // Each draft round has its own boosters, so "already opened" is remembered per round.
   // Key for "boosters of this round already opened".
-  packsKey(r = this.room) {
-    return r.loop ? `${r.code}:${r.round || 0}` : r.code;
+  packsKey(room = this.room) {
+    return room.loop ? `${room.code}:${room.round || 0}` : room.code;
   }
   // Relic scripts for the duel (draft_relics.duel_setup), built the same way on both clients from the room. clock: Ominous
   // Clock's turns from the room's earlier duels (collector-rules.js draftClockTurns, Discord Dec 10).
   // A 2v2 team plays both partners' relics together (once each, as in Tag), with both decks as its cards.
-  async duelSetup(r) {
-    if (!r.loop || !r.relics?.some(x => x.length)) return {};
-    if (r.size === 4) {
-      const order = duelOrder(r);
+  async duelSetup(room) {
+    if (!room.loop || !room.relics?.some(relics => relics.length)) return {};
+    if (room.size === 4) {
+      const order = duelOrder(room);
       return await this.python('draft-duel-setup', {
-        relics: order.map(seats => this.teamRelics(r, teamOf(r, seats[0]))),
-        characters: order.map(seats => r.players[seats[0]].character),
+        relics: order.map(seats => this.teamRelics(room, teamOf(room, seats[0]))),
+        characters: order.map(seats => room.players[seats[0]].character),
         decks: order.map(seats => ({
-          main: seats.flatMap(i => r.decks[i].main || []),
-          extra: seats.flatMap(i => r.decks[i].extra || [])
+          main: seats.flatMap(i => room.decks[i].main || []),
+          extra: seats.flatMap(i => room.decks[i].extra || [])
         })),
-        clock: order.map(seats => draftClockTurns(r, seats)),
-        seed: r.seed
+        clock: order.map(seats => draftClockTurns(room, seats)),
+        seed: room.seed
       });
     }
-    const order = [r.first, 1 - r.first];
+    const order = [room.first, 1 - room.first];
     return await this.python('draft-duel-setup', {
-      relics: order.map(i => r.relics[i]),
-      characters: order.map(i => r.players[i].character),
-      decks: order.map(i => r.decks[i]),
-      clock: order.map(i => draftClockTurns(r, [i])),
-      seed: r.seed
+      relics: order.map(i => room.relics[i]),
+      characters: order.map(i => room.players[i].character),
+      decks: order.map(i => room.decks[i]),
+      clock: order.map(i => draftClockTurns(room, [i])),
+      seed: room.seed
     });
   }
   // This side's relics for the duel screen (a 2v2 team shares both partners').
-  duelRelics(r) {
-    return r.loop ? (r.size === 4 ? this.teamRelics(r, this.myTeam(r)) : [...(r.relics?.[this.seat] || [])]) : [];
+  duelRelics(room) {
+    return room.loop
+      ? room.size === 4
+        ? this.teamRelics(room, this.myTeam(room))
+        : [...(room.relics?.[this.seat] || [])]
+      : [];
   }
   // The opponent's drafted relics show in the duel like curses (user, 2026-11-14).
-  opponentRelics(r) {
-    return r.loop
-      ? r.size === 4
-        ? this.teamRelics(r, 1 - this.myTeam(r))
-        : [...(r.relics?.[1 - this.seat] || [])]
+  opponentRelics(room) {
+    return room.loop
+      ? room.size === 4
+        ? this.teamRelics(room, 1 - this.myTeam(room))
+        : [...(room.relics?.[1 - this.seat] || [])]
       : [];
   }
   // Handles every Worker answer { room, seat, record, now }: stores the room, links the hub, and shows the screen that fits room.phase.
@@ -567,8 +600,8 @@ export class DraftUI extends CollectorUI {
   }
   // Draft Screen tiles show art and a name only, like the shop: hover for a tooltip, hold or right-click for details.
   relicTip(key) {
-    const a = this.content.artifacts[key];
-    return a ? `${a[0]}: ${a[2] || ''}` : key;
+    const relic = this.content.artifacts[key];
+    return relic ? `${relic[0]}: ${relic[2] || ''}` : key;
   }
   // Opens the relic card window.
   inspectRelic(key) {
@@ -578,7 +611,7 @@ export class DraftUI extends CollectorUI {
   inspectOffer(kind, value) {
     if (kind === 'relic') this.inspectRelic(value);
     else if (this.inspectPack) this.inspectPack(value);
-    else this.dialog(this.content.packs.find(p => p.id === value)?.name || value, '');
+    else this.dialog(this.content.packs.find(pack => pack.id === value)?.name || value, '');
   }
   // One listener set on the root: a 500 ms press (or right-click) inspects; the tap that ends a hold does not select.
   installHold() {
@@ -587,15 +620,15 @@ export class DraftUI extends CollectorUI {
     root.draftOwner = this;
     if (root.draftHold) return;
     root.draftHold = true;
-    let g = null;
+    let hold = null;
     // The offer tile under the pointer, only while this room is picking.
     const owner = () => root.draftOwner,
       target = e => (owner()?.alive && owner().mode === 'picking' ? e.target?.closest?.('[data-draft-inspect]') : null);
     // Drops a pending hold (its timer) before it inspects anything.
     const cancel = () => {
-      if (g) {
-        clearTimeout(g.timer);
-        g = null;
+      if (hold) {
+        clearTimeout(hold.timer);
+        hold = null;
       }
     };
     root.addEventListener(
@@ -606,15 +639,15 @@ export class DraftUI extends CollectorUI {
         if (!el || e.button !== 0) return;
         const x = e.clientX,
           y = e.clientY;
-        g = {
+        hold = {
           x,
           y,
           timer: setTimeout(() => {
-            g = null;
+            hold = null;
             const ui = owner();
             ui.heldAt = Date.now();
             ui.inspectOffer(el.dataset.kind, el.dataset.draftInspect);
-          }, 500)
+          }, HOLD_MS)
         };
       },
       true
@@ -622,7 +655,7 @@ export class DraftUI extends CollectorUI {
     root.addEventListener(
       'pointermove',
       e => {
-        if (g && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 14) cancel();
+        if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > HOLD_SLOP_PX) cancel();
       },
       { capture: true, passive: true }
     );
@@ -639,45 +672,47 @@ export class DraftUI extends CollectorUI {
     });
   }
   // Small relic button; tapping inspects it.
-  relicIcon(k) {
-    const a = this.content.artifacts[k],
-      info = this.content.artifactInfo[k];
-    return a
-      ? `<button class="draft-owned-relic" data-collector="inspect-relic" data-relic="${esc(k)}" title="${esc(this.relicTip(k))}" aria-label="${esc(a[0])}">${relicArtwork(relicImage(info?.art))}</button>`
+  relicIcon(key) {
+    const relic = this.content.artifacts[key],
+      info = this.content.artifactInfo[key];
+    return relic
+      ? `<button class="draft-owned-relic" data-collector="inspect-relic" data-relic="${esc(key)}" title="${esc(this.relicTip(key))}" aria-label="${esc(relic[0])}">${relicArtwork(relicImage(info?.art))}</button>`
       : '';
   }
   // The relics a seat drafted so far.
   relicIcons(seat) {
-    return (this.room.relics?.[seat] || []).map(k => this.relicIcon(k)).join('');
+    return (this.room.relics?.[seat] || []).map(key => this.relicIcon(key)).join('');
   }
   // Starter relics rooms (2026-12-01): the relic a loadout brings (draft-starters.js), shown before the draft starts; then
   // the Worker's room.starters (Ryou Bakura's random one is drawn there). A random starter shows as "?".
   // The starter relic key for a character and loadout, or null.
   starterKey(character, variant = 0) {
-    const c = this.content.characters[character];
-    return c ? draftStarter(character, variant === 1 ? 1 : 0, loadoutStarter(c, variant === 1 ? 1 : 0)) : null;
+    const characterInfo = this.content.characters[character];
+    return characterInfo
+      ? draftStarter(character, variant === 1 ? 1 : 0, loadoutStarter(characterInfo, variant === 1 ? 1 : 0))
+      : null;
   }
   // The starter relic of a seat: the Worker's room.starters once set, else the character's own.
-  seatStarter(r, i) {
-    const p = r.players[i];
-    return r.starters?.[i] ?? (p ? this.starterKey(p.character, p.variant) : null);
+  seatStarter(room, seat) {
+    const player = room.players[seat];
+    return room.starters?.[seat] ?? (player ? this.starterKey(player.character, player.variant) : null);
   }
   // still: inside a host's 2v2 slot button, where a nested button would break the slot, so a plain picture with its tooltip.
-  starterIcon(k, still = false) {
-    if (!k) return '';
+  starterIcon(key, still = false) {
+    if (!key) return '';
     if (still) {
-      const a = this.content.artifacts[k],
-        tip = a ? this.relicTip(k) : 'Random starter relic';
-      return `<span class="draft-owned-relic ${a ? '' : 'draft-starter-random'}" title="${esc(tip)}">${a ? relicArtwork(relicImage(this.content.artifactInfo[k]?.art)) : '<b>?</b>'}</span>`;
+      const relic = this.content.artifacts[key],
+        tip = relic ? this.relicTip(key) : 'Random starter relic';
+      return `<span class="draft-owned-relic ${relic ? '' : 'draft-starter-random'}" title="${esc(tip)}">${relic ? relicArtwork(relicImage(this.content.artifactInfo[key]?.art)) : '<b>?</b>'}</span>`;
     }
-    return k === STARTER_RANDOM
+    return key === STARTER_RANDOM
       ? '<button class="draft-owned-relic draft-starter-random" data-collector="starter-random" title="Random starter relic" aria-label="Random starter relic"><b>?</b></button>'
-      : this.relicIcon(k);
+      : this.relicIcon(key);
   }
   // The seat's starter relic shown in the lobby, when the room has Starter relics.
-  starterSet(r, i, still = false) {
-    return r.starterRelics && r.players[i]
-      ? `<span class="draft-relic-set draft-starter-set">${this.starterIcon(this.seatStarter(r, i), still)}</span>`
+  starterSet(room, seat, still = false) {
+    return room.starterRelics && room.players[seat]
+      ? `<span class="draft-relic-set draft-starter-set">${this.starterIcon(this.seatStarter(room, seat), still)}</span>`
       : '';
   }
   // Score, goal and both players' relics in one compact strip.
@@ -685,79 +720,82 @@ export class DraftUI extends CollectorUI {
   // never reads as the other player's (Nori, Discord 2026-11-21).
   // A 2v2 room shows each team as one block: both names, then each partner's relics.
   standing() {
-    const r = this.room,
+    const room = this.room,
       me = this.seat,
-      name = i => esc(r.players[i]?.name || ''),
-      side = (i, who) =>
-        `<div class="draft-side ${who}"><b>${name(i)}</b><span class="draft-relic-set">${this.relicIcons(i)}</span></div>`;
-    if (r.size === 4) {
-      const mine = this.myTeam(r),
-        team = (t, who) =>
-          `<div class="draft-side ${who}">${teamSeats(r, t)
-            .map(i => `<b>${name(i)}</b><span class="draft-relic-set">${this.relicIcons(i)}</span>`)
+      name = seat => esc(room.players[seat]?.name || ''),
+      side = (seat, who) =>
+        `<div class="draft-side ${who}"><b>${name(seat)}</b><span class="draft-relic-set">${this.relicIcons(seat)}</span></div>`;
+    if (room.size === 4) {
+      const mine = this.myTeam(room),
+        team = (team, who) =>
+          `<div class="draft-side ${who}">${teamSeats(room, team)
+            .map(seat => `<b>${name(seat)}</b><span class="draft-relic-set">${this.relicIcons(seat)}</span>`)
             .join('')}</div>`;
-      return `<div class="draft-standing draft-team-standing">${team(mine, 'mine')}<span class="draft-score">${r.score[mine]} – ${r.score[1 - mine]}</span>${team(1 - mine, 'theirs')}<span class="draft-goal">First to ${r.target} wins</span></div>`;
+      return `<div class="draft-standing draft-team-standing">${team(mine, 'mine')}<span class="draft-score">${room.score[mine]} – ${room.score[1 - mine]}</span>${team(1 - mine, 'theirs')}<span class="draft-goal">First to ${room.target} wins</span></div>`;
     }
-    return `<div class="draft-standing">${side(me, 'mine')}<span class="draft-score">${r.score[me]} – ${r.score[1 - me]}</span>${side(1 - me, 'theirs')}<span class="draft-goal">First to ${r.target} wins</span></div>`;
+    return `<div class="draft-standing">${side(me, 'mine')}<span class="draft-score">${room.score[me]} – ${room.score[1 - me]}</span>${side(1 - me, 'theirs')}<span class="draft-goal">First to ${room.target} wins</span></div>`;
   }
   // Your current deck, read-only, while you pick a relic and pack or wait for your opponent (Nori, Discord 2026-11-21).
   hasDeck() {
-    const d = this.duelist?.draftDeck || this.duelist?.deck;
-    return !!(d?.main?.length || d?.extra?.length);
+    const deck = this.duelist?.draftDeck || this.duelist?.deck;
+    return !!(deck?.main?.length || deck?.extra?.length);
   }
   // Read-only window of the current deck.
   viewDeck() {
-    const d = this.duelist?.draftDeck || this.duelist?.deck || { main: [], extra: [] },
+    const deck = this.duelist?.draftDeck || this.duelist?.deck || { main: [], extra: [] },
       grid = ids =>
         `<div class="cardgrid opponent-deck-grid">${ids.map(id => `<button class="cardbtn" data-inspect="${id}" aria-label="${esc(this.cardById(id)?.name || '')}"><img src="${this.image(id)}" alt="" loading="lazy"></button>`).join('')}</div>`;
-    this.dialog('Your deck', `${grid(d.main || [])}${d.extra?.length ? `<h3>Extra Deck</h3>${grid(d.extra)}` : ''}`);
+    this.dialog(
+      'Your deck',
+      `${grid(deck.main || [])}${deck.extra?.length ? `<h3>Extra Deck</h3>${grid(deck.extra)}` : ''}`
+    );
   }
-  // The pick screen: relic offers and pack offers (up to one of each, only the pack in a No relics room). The Worker's room.pickOrder says who picks; r.picks[seat] holds each seat's choice.
+  // The pick screen: relic offers and pack offers (up to one of each, only the pack in a No relics room). The Worker's room.pickOrder says who picks; room.picks[seat] holds each seat's choice.
   pickingMarkup() {
-    const r = this.room,
+    const room = this.room,
       me = this.seat,
-      o = r.offer,
-      picks = r.picks,
-      turn = r.pickOrder.find(s => !picks[s]),
+      offer = room.offer,
+      picks = room.picks,
+      turn = room.pickOrder.find(seat => !picks[seat]),
       mine = turn === me,
-      c = this.choice || {};
+      choice = this.choice || {};
     // Who already picked offer i of `kind`, as its tile label ('Your pick', 'Partner’s pick' ...), or ''.
     const owner = (kind, i) => {
-      const s = picks.findIndex(x => x?.[kind] === i);
-      return s < 0
+      const seat = picks.findIndex(pick => pick?.[kind] === i);
+      return seat < 0
         ? ''
-        : s === me
+        : seat === me
           ? 'Your pick'
-          : r.size === 4
-            ? teamOf(r, s) === this.myTeam(r)
+          : room.size === 4
+            ? teamOf(room, seat) === this.myTeam(room)
               ? 'Partner’s pick'
-              : `${r.players[s]?.name || 'Opponent'}’s pick`
+              : `${room.players[seat]?.name || 'Opponent'}’s pick`
             : 'Opponent’s pick';
     };
     // One offer tile (relic or pack) with its pick label; data-draft-inspect lets a hold inspect it.
     const tile = (kind, i, value, art, name, tip) => {
-      const tag = owner(kind, i),
-        chosen = c[kind] === i;
-      return `<button data-collector="choose-${kind}" data-index="${i}" data-kind="${kind}" data-draft-inspect="${esc(value)}" class="draft-offer ${chosen ? 'selected' : ''} ${tag ? 'taken' : ''}" title="${esc(tip)}" aria-pressed="${chosen}" ${!mine || tag ? 'disabled' : ''}>${art}<b>${esc(name)}</b>${tag ? `<em class="draft-pick-owner">${tag}</em>` : ''}</button>`;
+      const pickedBy = owner(kind, i),
+        chosen = choice[kind] === i;
+      return `<button data-collector="choose-${kind}" data-index="${i}" data-kind="${kind}" data-draft-inspect="${esc(value)}" class="draft-offer ${chosen ? 'selected' : ''} ${pickedBy ? 'taken' : ''}" title="${esc(tip)}" aria-pressed="${chosen}" ${!mine || pickedBy ? 'disabled' : ''}>${art}<b>${esc(name)}</b>${pickedBy ? `<em class="draft-pick-owner">${pickedBy}</em>` : ''}</button>`;
     };
-    const relic = (k, i) => {
-      const a = this.content.artifacts[k],
-        info = this.content.artifactInfo[k];
-      return tile('relic', i, k, relicArtwork(relicImage(info?.art)), a?.[0] || k, this.relicTip(k));
+    const relic = (key, i) => {
+      const relic = this.content.artifacts[key],
+        info = this.content.artifactInfo[key];
+      return tile('relic', i, key, relicArtwork(relicImage(info?.art)), relic?.[0] || key, this.relicTip(key));
     };
     const pack = (id, i) => {
-      const p = id === RANDOM_PACK.id ? RANDOM_PACK : this.content.packs.find(p => p.id === id);
+      const packInfo = id === RANDOM_PACK.id ? RANDOM_PACK : this.content.packs.find(candidate => candidate.id === id);
       return tile(
         'pack',
         i,
         id,
         `<img src="assets/packs/${esc(id)}.jpg${id === 'DRAFT-DARTZ' ? '?v=dartz-cover-20261020' : ''}" alt="">`,
-        p?.name || id,
-        p?.name || id
+        packInfo?.name || id,
+        packInfo?.name || id
       );
     };
     const label =
-        r.size === 4
+        room.size === 4
           ? mine
             ? 'Confirm'
             : turn === undefined
@@ -768,20 +806,20 @@ export class DraftUI extends CollectorUI {
             : mine
               ? 'Confirm'
               : 'Opponent is picking…',
-      noRelics = !!r.noRelics;
-    return `<section class="draft-pick-screen"><div class="draft-pick-head"><h2>Draft ${r.round}</h2>${this.standing()}<span class="draft-min"><span>First to ${r.target} wins</span> · <span>Deck ${Math.min(40, 20 + 10 * r.round)}+</span>${noRelics ? ' · <span>No relics</span>' : ''}</span>${this.hasDeck() ? button('View deck', 'view-deck', 'class="draft-view-deck"') : ''}</div><div class="draft-offers">${noRelics ? '' : `<div class="draft-offer-group"><h3>Relics</h3><div class="draft-offer-row">${o.relics.map(relic).join('')}</div></div>`}<div class="draft-offer-group"><h3>Character packs</h3><div class="draft-offer-row">${o.packs.map(pack).join('')}</div></div></div>${button(label, 'confirm-pick', `class="draft-confirm start-run" ${!mine || (!noRelics && c.relic === undefined) || c.pack === undefined || !this.paired() ? 'disabled' : ''}`)}</section>`;
+      noRelics = !!room.noRelics;
+    return `<section class="draft-pick-screen"><div class="draft-pick-head"><h2>Draft ${room.round}</h2>${this.standing()}<span class="draft-min"><span>First to ${room.target} wins</span> · <span>Deck ${Math.min(FULL_DECK_MIN, 20 + 10 * room.round)}+</span>${noRelics ? ' · <span>No relics</span>' : ''}</span>${this.hasDeck() ? button('View deck', 'view-deck', 'class="draft-view-deck"') : ''}</div><div class="draft-offers">${noRelics ? '' : `<div class="draft-offer-group"><h3>Relics</h3><div class="draft-offer-row">${offer.relics.map(relic).join('')}</div></div>`}<div class="draft-offer-group"><h3>Character packs</h3><div class="draft-offer-row">${offer.packs.map(pack).join('')}</div></div></div>${button(label, 'confirm-pick', `class="draft-confirm start-run" ${!mine || (!noRelics && choice.relic === undefined) || choice.pack === undefined || !this.paired() ? 'disabled' : ''}`)}</section>`;
   }
   // The match is decided: shows who won and the continue vote (room.continueVotes).
   decidedMarkup() {
-    const r = this.room,
-      won = r.winner === this.myTeam(r),
-      votes = r.continueVotes || [],
+    const room = this.room,
+      won = room.winner === this.myTeam(room),
+      votes = room.continueVotes || [],
       voted = votes[this.seat] === true;
-    if (r.size === 4) {
-      const waiting = r.players.map((_, i) => i).filter(i => i !== this.seat && votes[i] !== true).length;
-      return `<section class="collector-result draft-decided ${won ? 'triumph' : ''}"><h2>${won ? 'Match won!' : 'Match lost'}</h2>${this.standing()}<p>${won ? 'Your team' : 'The other team'} reached ${r.target} wins first.</p><p>Keep playing? If all four agree, the goal becomes ${r.target + 3} wins and the drafts go on.</p><p role="status">${voted ? (waiting ? `You want to continue. Waiting for ${waiting} more…` : '') : votes.some(v => v === true) ? 'Someone wants to continue!' : ''}</p>${button(voted ? 'Waiting…' : `Continue to ${r.target + 3} wins`, 'continue-match', `class="start-run" ${voted || !this.paired() ? 'disabled' : ''}`)}${button('End match', 'end-match')}</section>`;
+    if (room.size === 4) {
+      const waiting = room.players.map((_, i) => i).filter(i => i !== this.seat && votes[i] !== true).length;
+      return `<section class="collector-result draft-decided ${won ? 'triumph' : ''}"><h2>${won ? 'Match won!' : 'Match lost'}</h2>${this.standing()}<p>${won ? 'Your team' : 'The other team'} reached ${room.target} wins first.</p><p>Keep playing? If all four agree, the goal becomes ${room.target + GOAL_STEP} wins and the drafts go on.</p><p role="status">${voted ? (waiting ? `You want to continue. Waiting for ${waiting} more…` : '') : votes.some(vote => vote === true) ? 'Someone wants to continue!' : ''}</p>${button(voted ? 'Waiting…' : `Continue to ${room.target + GOAL_STEP} wins`, 'continue-match', `class="start-run" ${voted || !this.paired() ? 'disabled' : ''}`)}${button('End match', 'end-match')}</section>`;
     }
-    return `<section class="collector-result draft-decided ${won ? 'triumph' : ''}"><h2>${won ? 'Match won!' : 'Match lost'}</h2>${this.standing()}<p>${won ? 'You' : 'Your opponent'} reached ${r.target} wins first.</p><p>Keep playing? If you both agree, the goal becomes ${r.target + 3} wins and the drafts go on.</p><p role="status">${voted ? 'You want to continue. Waiting for your opponent…' : votes[1 - this.seat] ? 'Your opponent wants to continue!' : ''}</p>${button(voted ? 'Waiting…' : `Continue to ${r.target + 3} wins`, 'continue-match', `class="start-run" ${voted || !this.paired() ? 'disabled' : ''}`)}${button('End match', 'end-match')}</section>`;
+    return `<section class="collector-result draft-decided ${won ? 'triumph' : ''}"><h2>${won ? 'Match won!' : 'Match lost'}</h2>${this.standing()}<p>${won ? 'You' : 'Your opponent'} reached ${room.target} wins first.</p><p>Keep playing? If you both agree, the goal becomes ${room.target + GOAL_STEP} wins and the drafts go on.</p><p role="status">${voted ? 'You want to continue. Waiting for your opponent…' : votes[1 - this.seat] ? 'Your opponent wants to continue!' : ''}</p>${button(voted ? 'Waiting…' : `Continue to ${room.target + GOAL_STEP} wins`, 'continue-match', `class="start-run" ${voted || !this.paired() ? 'disabled' : ''}`)}${button('End match', 'end-match')}</section>`;
   }
   // Draws the screen for this.mode. Modes not handled here (characters aside) fall through to CollectorUI.render().
   render() {
@@ -817,33 +855,33 @@ export class DraftUI extends CollectorUI {
       return;
     }
     if (this.mode === 'waiting') {
-      const r = this.room,
-        ready = !!r.ready?.[this.seat],
-        drafting = r.phase === 'drafting',
-        n = roomSize(r);
+      const room = this.room,
+        ready = !!room.ready?.[this.seat],
+        drafting = room.phase === 'drafting',
+        size = roomSize(room);
       // A 2v2 room shows its four slots instead (teamSlots).
       const seats = this.seat === 1 ? [1, 0] : [0, 1];
       this.page(
-        `<section class="tag-room collector-room${n === 4 ? ' draft-team-room' : ''}"><div class="tag-room-heading"><div><small>ROOM CODE</small>${roomCodeControl(r.code)}</div><h2>${r.players.length} / ${n} players</h2></div>${r.loop && r.game > 0 ? this.standing() : ''}${
-          n === 4
-            ? this.teamSlots(r, drafting)
+        `<section class="tag-room collector-room${size === 4 ? ' draft-team-room' : ''}"><div class="tag-room-heading"><div><small>ROOM CODE</small>${roomCodeControl(room.code)}</div><h2>${room.players.length} / ${size} players</h2></div>${room.loop && room.game > 0 ? this.standing() : ''}${
+          size === 4
+            ? this.teamSlots(room, drafting)
             : `<div class="tag-room-players">${seats
                 .map(i => {
-                  const p = r.players[i],
-                    c = p ? this.content.characters[p.character] : null;
-                  return `<div class="tag-player-portrait ${p ? '' : 'tag-empty'}">${c ? `<img src="assets/${esc(c.sprite)}" alt="${esc(c.name)}">` : ''}<strong>${p ? esc(p.name) : 'Waiting for opponent'}</strong><small>${p ? (r.ready?.[i] ? 'Ready' : drafting ? 'Building deck' : 'Not ready') : ''}</small>${this.starterSet(r, i)}</div>`;
+                  const player = room.players[i],
+                    characterInfo = player ? this.content.characters[player.character] : null;
+                  return `<div class="tag-player-portrait ${player ? '' : 'tag-empty'}">${characterInfo ? `<img src="assets/${esc(characterInfo.sprite)}" alt="${esc(characterInfo.name)}">` : ''}<strong>${player ? esc(player.name) : 'Waiting for opponent'}</strong><small>${player ? (room.ready?.[i] ? 'Ready' : drafting ? 'Building deck' : 'Not ready') : ''}</small>${this.starterSet(room, i)}</div>`;
                 })
                 .join('')}</div>`
-        }${r.noRelics ? '<p class="draft-no-relics-note"><strong>No relics</strong> · Every duel in this room is played without relics.</p>' : ''}${r.starterRelics ? '<p class="draft-no-relics-note"><strong>Starter relics</strong> · Each player also plays their duelist’s starter relic.</p>' : this.starterMissing === r.code ? '<p class="draft-no-relics-note">Starter relics are not available yet. This room plays without them.</p>' : ''}<p>${drafting ? `Open your boosters and build your deck (at least ${this.minDeck()} cards).` : n === 4 ? 'All four players must be ready to open boosters.' : 'Both players must be ready to open boosters.'}</p><div class="draft-room-actions">${drafting ? button('Open boosters', 'packs', ready ? 'disabled' : '') + button('Edit deck', 'edit', ready ? 'disabled' : '') : ''}${(ready || !drafting) && this.hasDeck() ? button('View deck', 'view-deck') : ''}${button(ready ? 'Ready — waiting…' : drafting ? 'Ready for Duel' : 'Ready', drafting ? 'ready-draft' : 'open-ready', ready || !this.paired() ? 'disabled' : '')}${button(r.loop && r.game > 0 ? 'Leave match' : 'Cancel room', 'leave')}</div></section>`
+        }${room.noRelics ? '<p class="draft-no-relics-note"><strong>No relics</strong> · Every duel in this room is played without relics.</p>' : ''}${room.starterRelics ? '<p class="draft-no-relics-note"><strong>Starter relics</strong> · Each player also plays their duelist’s starter relic.</p>' : this.starterMissing === room.code ? '<p class="draft-no-relics-note">Starter relics are not available yet. This room plays without them.</p>' : ''}<p>${drafting ? `Open your boosters and build your deck (at least ${this.minDeck()} cards).` : size === 4 ? 'All four players must be ready to open boosters.' : 'Both players must be ready to open boosters.'}</p><div class="draft-room-actions">${drafting ? button('Open boosters', 'packs', ready ? 'disabled' : '') + button('Edit deck', 'edit', ready ? 'disabled' : '') : ''}${(ready || !drafting) && this.hasDeck() ? button('View deck', 'view-deck') : ''}${button(ready ? 'Ready — waiting…' : drafting ? 'Ready for Duel' : 'Ready', drafting ? 'ready-draft' : 'open-ready', ready || !this.paired() ? 'disabled' : '')}${button(room.loop && room.game > 0 ? 'Leave match' : 'Cancel room', 'leave')}</div></section>`
       );
       return;
     }
     if (this.mode === 'result') {
-      const r = this.room,
-        loop = r.loop,
-        won = r.winner === this.myTeam(r);
+      const room = this.room,
+        loop = room.loop,
+        won = room.winner === this.myTeam(room);
       this.page(
-        `<section class="collector-result ${won ? 'triumph' : ''}"><h2>${r.winner == null ? 'Match ended' : won ? 'Match won!' : 'Match lost'}</h2><p>${r.score.join(' – ')}${loop ? ` · First to ${r.target} wins` : ''}</p><p>${esc(loop && r.ended && r.ended !== 'Match ended' ? r.ended : r.reason)}</p>${button('New draft', 'new-draft')}${button('Return to menu', 'exit-now')}</section>`
+        `<section class="collector-result ${won ? 'triumph' : ''}"><h2>${room.winner == null ? 'Match ended' : won ? 'Match won!' : 'Match lost'}</h2><p>${room.score.join(' – ')}${loop ? ` · First to ${room.target} wins` : ''}</p><p>${esc(loop && room.ended && room.ended !== 'Match ended' ? room.ended : room.reason)}</p>${button('New draft', 'new-draft')}${button('Return to menu', 'exit-now')}</section>`
       );
       return;
     }
@@ -882,7 +920,7 @@ export class DraftUI extends CollectorUI {
     this.quick = new QuickMatch({
       mode: 'draft',
       attr: 'data-collector',
-      dialog: (t, h) => this.dialog(t, h),
+      dialog: (title, html) => this.dialog(title, html),
       endpoint: async () => this.endpoint,
       ticket: () =>
         this.queued(async () => {
@@ -911,10 +949,10 @@ export class DraftUI extends CollectorUI {
             version: roomVersion(replayVersion)
           };
         }),
-      nameOf: p => this.content.characters[p.character]?.name || p.name || '',
-      portrait: p => {
-        const c = this.content.characters[p.character];
-        return c ? `<img src="assets/${c.sprite}" alt="">` : '';
+      nameOf: player => this.content.characters[player.character]?.name || player.name || '',
+      portrait: player => {
+        const characterInfo = this.content.characters[player.character];
+        return characterInfo ? `<img src="assets/${characterInfo.sprite}" alt="">` : '';
       },
       host: settings =>
         this.queued(async () => {
@@ -964,36 +1002,36 @@ export class DraftUI extends CollectorUI {
       used = new Set(),
       picked = [];
     for (const id of [...(deck.main || []), ...(deck.extra || [])]) {
-      const i = this.duelist.pool.findIndex((x, k) => x === id && !used.has(k));
-      if (i >= 0) {
-        used.add(i);
-        picked.push(i);
+      const index = this.duelist.pool.findIndex((poolId, poolIndex) => poolId === id && !used.has(poolIndex));
+      if (index >= 0) {
+        used.add(index);
+        picked.push(index);
       }
     }
     return picked;
   }
-  // Converts this.picked into a deck object. Fusion Monsters (type bit 64, EDOPro TYPE_FUSION) go to the Extra Deck.
+  // Converts this.picked into a deck object. Fusion Monsters (TYPE_FUSION) go to the Extra Deck.
   deckFromPicked() {
     const pool = this.duelist.pool,
       card = id => this.cardById(id),
       ids = this.picked.map(i => pool[i]);
     return {
-      main: ids.filter(id => !(card(id)?.data.type & 64)),
+      main: ids.filter(id => !(card(id)?.data.type & TYPE_FUSION)),
       side: [],
-      extra: ids.filter(id => card(id)?.data.type & 64)
+      extra: ids.filter(id => card(id)?.data.type & TYPE_FUSION)
     };
   }
   // Card lookup by id (index built on first use).
   cardById(id) {
-    this.cardIndex ??= new Map(this.content.cards.map(c => [c.id, c]));
+    this.cardIndex ??= new Map(this.content.cards.map(card => [card.id, card]));
     return this.cardIndex.get(id);
   }
   // The "run" object the shared deck editor expects: the pool, the relics in play, and where this round's new cards start (for the NEW marker).
   deckRun() {
     const pool = this.duelist.pool,
-      r = this.room,
-      fresh = r?.loop && r.round > 0 ? pool.length - (this.duelist.packs || []).flat().length : pool.length;
-    return { pool, artifacts: this.duelRelics(r || {}), curses: [], challenge_level: 0, new_cards_from: fresh };
+      room = this.room,
+      fresh = room?.loop && room.round > 0 ? pool.length - (this.duelist.packs || []).flat().length : pool.length;
+    return { pool, artifacts: this.duelRelics(room || {}), curses: [], challenge_level: 0, new_cards_from: fresh };
   }
   // Redraws the editor when the window width crosses the split-view threshold.
   checkDeckSplit() {
@@ -1007,7 +1045,7 @@ export class DraftUI extends CollectorUI {
       info = this.content.artifactInfo,
       lookup = id => this.cardById(id),
       min = this.minDeck();
-    const main = picked.filter(i => !(lookup(pool[i])?.data.type & 64)).length,
+    const main = picked.filter(i => !(lookup(pool[i])?.data.type & TYPE_FUSION)).length,
       extra = picked.length - main,
       ok = this.validateDeck(this.deckFromPicked(), pool, this.content.cards).length === 0;
     const order = deckOrder(this, { pool, selected: picked, lookup, run, info, searchKey: DECK_SEARCH }),
@@ -1026,7 +1064,7 @@ export class DraftUI extends CollectorUI {
       });
     const scroller = this.root.querySelector('.draft-online-scroll'),
       keep = scroller ? saveDeckScroll(scroller) : null;
-    this.root.innerHTML = `<div class="page draft-deck-page"><header><h2>Draft Duels</h2>${chatSlot()}<div class="tools">${button('Back', 'back')}</div></header><div class="scroll draft-scroll draft-online-scroll"><div class="draft-summary"><div><p class="draft-count">${main} / ${min}+ minimum main ${deckKindsMarkup(picked.map(i => Number(lookup(pool[i])?.data.type)).filter(t => !(t & 64)))} · ${extraDeckMarkup(extra)} · Maximum three copies.${/* 50K survey, Dec 10: Attribute/Type counts as in solo */ deckTraitsLine(picked.map(i => lookup(pool[i])).filter(c => c && !(c.data.type & 64)))}</p><p class="draft-inspect-help">Tap to select · Hold to inspect</p>${this.room?.relics?.[this.seat]?.length ? `<div class="draft-editor-relics draft-relic-set">${this.relicIcons(this.seat)}</div>` : ''}</div><button class="tag-choose-opponent draft-next deck-count-arrow" data-collector="ready-draft" ${ok && this.paired() ? '' : 'disabled'} aria-label="${main}/${min}+ main deck cards — Ready for Duel"><span><span class="tag-next-label"><strong>${main}/${min}+</strong></span></span></button></div>${deckToolbar(this, { searchKey: DECK_SEARCH, sorts: DRAFT_DECK_SORTS, idPrefix: 'draft-online', action: (label, name, attrs) => button(label, name, attrs) })}${deckCardsArea(this, order, picked, cardMarkup, { run: { ...run, card_mods: undefined }, attr: 'data-index', extra: 'data-collector="toggle"' })}</div></div>`;
+    this.root.innerHTML = `<div class="page draft-deck-page"><header><h2>Draft Duels</h2>${chatSlot()}<div class="tools">${button('Back', 'back')}</div></header><div class="scroll draft-scroll draft-online-scroll"><div class="draft-summary"><div><p class="draft-count">${main} / ${min}+ minimum main ${deckKindsMarkup(picked.map(i => Number(lookup(pool[i])?.data.type)).filter(type => !(type & TYPE_FUSION)))} · ${extraDeckMarkup(extra)} · Maximum three copies.${/* 50K survey, Dec 10: Attribute/Type counts as in solo */ deckTraitsLine(picked.map(i => lookup(pool[i])).filter(card => card && !(card.data.type & TYPE_FUSION)))}</p><p class="draft-inspect-help">Tap to select · Hold to inspect</p>${this.room?.relics?.[this.seat]?.length ? `<div class="draft-editor-relics draft-relic-set">${this.relicIcons(this.seat)}</div>` : ''}</div><button class="tag-choose-opponent draft-next deck-count-arrow" data-collector="ready-draft" ${ok && this.paired() ? '' : 'disabled'} aria-label="${main}/${min}+ main deck cards — Ready for Duel"><span><span class="tag-next-label"><strong>${main}/${min}+</strong></span></span></button></div>${deckToolbar(this, { searchKey: DECK_SEARCH, sorts: DRAFT_DECK_SORTS, idPrefix: 'draft-online', action: (label, name, attrs) => button(label, name, attrs) })}${deckCardsArea(this, order, picked, cardMarkup, { run: { ...run, card_mods: undefined }, attr: 'data-index', extra: 'data-collector="toggle"' })}</div></div>`;
     if (keep) restoreDeckScroll(this.root.querySelector('.draft-online-scroll'), keep);
     wireDeckToolbar(this.root, this, {
       searchKey: DECK_SEARCH,
@@ -1046,12 +1084,16 @@ export class DraftUI extends CollectorUI {
     const at = this.picked.indexOf(i);
     if (at >= 0) this.picked.splice(at, 1);
     else {
-      const ids = this.picked.map(k => lookup(pool[k])),
-        fusion = card.data.type & 64;
-      if (!isRandomId(card.id) && ids.filter(c => c?.name === card.name && !isRandomId(c.id)).length >= 3)
+      const ids = this.picked.map(index => lookup(pool[index])),
+        fusion = card.data.type & TYPE_FUSION;
+      if (
+        !isRandomId(card.id) &&
+        ids.filter(other => other?.name === card.name && !isRandomId(other.id)).length >= MAX_COPIES
+      )
         throw Error(`Maximum three copies of ${card.name}.`);
-      if (fusion && ids.filter(c => c?.data.type & 64).length >= 15) throw Error('Fusion Deck may contain 0–15 cards.');
-      if (!fusion && ids.filter(c => !(c?.data.type & 64)).length >= 60)
+      if (fusion && ids.filter(other => other?.data.type & TYPE_FUSION).length >= MAX_FUSION_DECK)
+        throw Error('Fusion Deck may contain 0–15 cards.');
+      if (!fusion && ids.filter(other => !(other?.data.type & TYPE_FUSION)).length >= MAX_MAIN_DECK)
         throw Error('Main Deck may contain up to 60 cards.');
       this.picked.push(i);
     }
@@ -1160,7 +1202,7 @@ export class DraftUI extends CollectorUI {
     if (action === 'starter-random') {
       this.dialog(
         'Random starter relic',
-        `<p>Fortune's Favorite: one of these relics, drawn when the draft starts.</p><div class="draft-relic-set">${STARTER_RANDOM_POOL.map(k => this.relicIcon(k)).join('')}</div>`
+        `<p>Fortune's Favorite: one of these relics, drawn when the draft starts.</p><div class="draft-relic-set">${STARTER_RANDOM_POOL.map(key => this.relicIcon(key)).join('')}</div>`
       );
       return;
     }
@@ -1173,23 +1215,23 @@ export class DraftUI extends CollectorUI {
     }
     // Tap one slot, then another (the click after a drag is ignored); a drag goes straight to move-slot.
     if (action === 'slot') {
-      if (!this.canArrange() || Date.now() - (this.droppedAt || 0) < 400) return;
-      const k = +el.dataset.slot,
+      if (!this.canArrange() || Date.now() - (this.droppedAt || 0) < DROP_CLICK_GUARD_MS) return;
+      const slot = +el.dataset.slot,
         slots = this.room.slots || [0, 1, 2, 3];
       if (this.slotPick == null) {
-        if (slots[k] != null) {
-          this.slotPick = k;
+        if (slots[slot] != null) {
+          this.slotPick = slot;
           this.render();
         }
         return;
       }
       const from = this.slotPick;
       this.slotPick = null;
-      if (from === k) {
+      if (from === slot) {
         this.render();
         return;
       }
-      return this.action('move-slot', { dataset: { from: String(from), to: String(k) } });
+      return this.action('move-slot', { dataset: { from: String(from), to: String(slot) } });
     }
     if (action === 'move-slot') {
       this.slotPick = null;
@@ -1217,10 +1259,13 @@ export class DraftUI extends CollectorUI {
       return;
     }
     if (action === 'choose-variant') {
-      const c = this.selectedCharacter ?? this.content.playable[0];
-      if (!alternateUnlocked(this.profile, c) || draftBlocked(this.content.characters[c], +el.dataset.variant ? 1 : 0))
+      const character = this.selectedCharacter ?? this.content.playable[0];
+      if (
+        !alternateUnlocked(this.profile, character) ||
+        draftBlocked(this.content.characters[character], +el.dataset.variant ? 1 : 0)
+      )
         return;
-      this.variants = { ...this.variants, [c]: +el.dataset.variant ? 1 : 0 };
+      this.variants = { ...this.variants, [character]: +el.dataset.variant ? 1 : 0 };
       this.render();
       return;
     }
@@ -1302,7 +1347,7 @@ export class DraftUI extends CollectorUI {
       return;
     }
     if (action === 'choose-relic' || action === 'choose-pack') {
-      if (this.mode !== 'picking' || Date.now() - (this.heldAt || 0) < 700) return;
+      if (this.mode !== 'picking' || Date.now() - (this.heldAt || 0) < HOLD_CLICK_GUARD_MS) return;
       this.choice ??= {};
       this.choice[action === 'choose-relic' ? 'relic' : 'pack'] = +el.dataset.index;
       this.render();
@@ -1313,15 +1358,16 @@ export class DraftUI extends CollectorUI {
       return;
     }
     if (action === 'confirm-pick') {
-      const c = this.choice || {};
+      const choice = this.choice || {};
       if (this.room?.noRelics) {
-        if (c.pack === undefined) throw Error('Choose one character pack.');
-        await this.accept(await this.api('pick', { pack: c.pack }));
+        if (choice.pack === undefined) throw Error('Choose one character pack.');
+        await this.accept(await this.api('pick', { pack: choice.pack }));
         this.schedule();
         return;
       }
-      if (c.relic === undefined || c.pack === undefined) throw Error('Choose one relic and one character pack.');
-      await this.accept(await this.api('pick', { relic: c.relic, pack: c.pack }));
+      if (choice.relic === undefined || choice.pack === undefined)
+        throw Error('Choose one relic and one character pack.');
+      await this.accept(await this.api('pick', { relic: choice.relic, pack: choice.pack }));
       this.schedule();
       return;
     }

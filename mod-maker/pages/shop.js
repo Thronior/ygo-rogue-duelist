@@ -38,21 +38,23 @@ const picture = (key, label) => ({
   type: 'asset',
   kind: 'image',
   placeholder: 'assets/shop/my-picture.png',
-  suggest: (o, f) => 'assets/shop/' + f.name
+  suggest: (obj, file) => 'assets/shop/' + file.name
 });
 
+// The price a new item starts with (and shows with in its title before one is set), in coins.
+const DEFAULT_ITEM_PRICE = 30;
 // What buying an item does (mod_shop_items.py "gives").
 function givesBox(item, rerender) {
-  const g = (item.gives ??= {});
+  const gives = (item.gives ??= {});
   // The card ids of one list: 'from' is the random pool (gives.random_cards.from), anything else the fixed gives.cards.
-  const ids = key => () => (key === 'from' ? g.random_cards?.from : g.cards) || [];
+  const ids = key => () => (key === 'from' ? gives.random_cards?.from : gives.cards) || [];
   // Stores a list back, removing empty fields so the saved shop.json stays small.
   const set = (key, list) => {
     if (key === 'from') {
-      if (list.length) (g.random_cards ??= { n: 1 }).from = list;
-      else if (g.random_cards) delete g.random_cards.from;
-    } else if (list.length) g.cards = list;
-    else delete g.cards;
+      if (list.length) (gives.random_cards ??= { n: 1 }).from = list;
+      else if (gives.random_cards) delete gives.random_cards.from;
+    } else if (list.length) gives.cards = list;
+    else delete gives.cards;
   };
   // Describes one group for the card picker.
   const pick = key => ({
@@ -65,7 +67,7 @@ function givesBox(item, rerender) {
     remove: id => {
       set(
         key,
-        ids(key)().filter(x => Number(x) !== Number(id))
+        ids(key)().filter(cardId => Number(cardId) !== Number(id))
       );
     }
   });
@@ -81,7 +83,7 @@ function givesBox(item, rerender) {
         { key: 'reset_rerolls', label: 'The next reroll costs 10 again', type: 'bool' },
         { key: 'relic', label: 'Gives a relic', type: 'select', options: () => relicOptions() }
       ],
-      g,
+      gives,
       rerender
     ),
     el('p', {
@@ -89,7 +91,7 @@ function givesBox(item, rerender) {
       text: 'Cards: the first list is given as it is; from the second, the item gives random cards (any card when the list is empty).'
     }),
     // random_cards = {from: [ids], n}: n random cards, from the list or (empty list) from any card.
-    (rc =>
+    (randomCards =>
       form(
         [
           {
@@ -99,14 +101,14 @@ function givesBox(item, rerender) {
             min: 0,
             max: 20,
             after: () => {
-              if (rc.n || rc.from?.length) g.random_cards = rc;
-              else delete g.random_cards;
+              if (randomCards.n || randomCards.from?.length) gives.random_cards = randomCards;
+              else delete gives.random_cards;
             }
           }
         ],
-        rc,
+        randomCards,
         rerender
-      ))(g.random_cards || {}),
+      ))(gives.random_cards || {}),
     cardPicker({ groups: [pick('cards'), pick('from')], onChange: () => changed() }),
     el('p', {
       class: 'hint',
@@ -119,7 +121,11 @@ function givesBox(item, rerender) {
 // players should be able to add a button to the shop that lets them trade cards for money or random other cards"): the
 // mod's menus (Menus page), and a ready-made card trader to start from.
 const menuOptions = () =>
-  Object.entries(project.files['menus.json']?.menus || {}).map(([k, m]) => [k, m?.title ? `${m.title} (${k})` : k]);
+  Object.entries(project.files['menus.json']?.menus || {}).map(([id, menu]) => [
+    id,
+    menu?.title ? `${menu.title} (${id})` : id
+  ]);
+// The ready-made card trader menu (menus.json format).
 const TRADER = {
   title: 'Card trader',
   items: [
@@ -189,7 +195,7 @@ function linesBox(ui, rerender) {
       box.onchange = () => {
         const list = box.value
           .split('\n')
-          .map(s => s.trim())
+          .map(line => line.trim())
           .filter(Boolean);
         if (list.length) (ui.lines ??= {})[kind] = list;
         else if (ui.lines) {
@@ -212,17 +218,17 @@ export const SHOP_PAGE = {
   file: 'shop.json',
   fields: [
     // The shop in 16:9 and portrait, edited in place (shop-preview.js).
-    { key: '_preview', type: 'custom', render: (o, rerender) => shopPreview(o, rerender, () => changed()) },
+    { key: '_preview', type: 'custom', render: (shop, rerender) => shopPreview(shop, rerender, () => changed()) },
     {
       key: '_trader',
       type: 'custom',
-      render: (o, rerender) =>
+      render: (shop, rerender) =>
         el(
           'div',
           { class: 'row wrap wide' },
           el(
             'button',
-            { type: 'button', onclick: () => addTrader(o, rerender) },
+            { type: 'button', onclick: () => addTrader(shop, rerender) },
             icon('plus'),
             el('span', { text: 'Add a card trader (sell cards, trade them for random cards)' })
           )
@@ -235,10 +241,10 @@ export const SHOP_PAGE = {
       type: 'list',
       itemLabel: 'Item',
       addLabel: 'Add something to sell',
-      make: () => ({ price: 30, gives: {} }),
+      make: () => ({ price: DEFAULT_ITEM_PRICE, gives: {} }),
       thumb: () => null,
-      title: i =>
-        `${i.name || 'New item'} · ${i.menu ? (i.button ? 'button, opens a menu' : 'free, opens a menu') : `${i.price ?? 30} coins`}`,
+      title: item =>
+        `${item.name || 'New item'} · ${item.menu ? (item.button ? 'button, opens a menu' : 'free, opens a menu') : `${item.price ?? DEFAULT_ITEM_PRICE} coins`}`,
       fields: [
         { key: 'name', label: 'Name', type: 'text', placeholder: "Healer's tent" },
         { key: 'id', label: 'ID', type: 'text', placeholder: 'tent' },
@@ -256,9 +262,9 @@ export const SHOP_PAGE = {
           key: 'button',
           label: 'Show it as a button (beside Coin scorecard) instead of a tile',
           type: 'bool',
-          show: i => !!i.menu
+          show: item => !!item.menu
         },
-        { key: 'price', label: 'Price (coins)', type: 'number', min: 0, show: i => !i.menu },
+        { key: 'price', label: 'Price (coins)', type: 'number', min: 0, show: item => !item.menu },
         picture('icon', 'Picture'),
         {
           key: 'chance',
@@ -275,7 +281,7 @@ export const SHOP_PAGE = {
           type: 'number',
           min: 1,
           placeholder: 'No limit',
-          show: i => !i.menu
+          show: item => !item.menu
         },
         duelistsField({
           key: 'characters',
@@ -289,26 +295,31 @@ export const SHOP_PAGE = {
           type: 'json',
           placeholder: '{"achievement": "boss-hunter"}'
         },
-        { key: '_gives', type: 'custom', show: i => !i.menu, render: (i, rerender) => givesBox(i, rerender) }
+        {
+          key: '_gives',
+          type: 'custom',
+          show: item => !item.menu,
+          render: (item, rerender) => givesBox(item, rerender)
+        }
       ]
     },
     {
       key: 'prices',
       type: 'custom',
-      render: (o, rerender) =>
+      render: (shop, rerender) =>
         group("Prices (1 = the game's price, 2 = double)", () => [
           { key: 'single', label: 'Single cards', type: 'number', min: 0, step: 0.1 },
           { key: 'pack', label: 'Packs', type: 'number', min: 0, step: 0.1 },
           { key: 'deck', label: 'Decks', type: 'number', min: 0, step: 0.1 },
           { key: 'relic', label: 'Relics', type: 'number', min: 0, step: 0.1 },
           { key: 'reroll', label: 'Rerolls', type: 'number', min: 0, step: 0.1 }
-        ])(o, rerender, 'prices')
+        ])(shop, rerender, 'prices')
     },
     {
       key: 'ui',
       type: 'custom',
-      render: (o, rerender) => {
-        const ui = (o.ui ??= {});
+      render: (shop, rerender) => {
+        const ui = (shop.ui ??= {});
         return el(
           'div',
           { class: 'wide' },
@@ -325,7 +336,7 @@ export const SHOP_PAGE = {
               addLabel: 'Hide a part…',
               empty: 'Nothing hidden'
             }
-          ])(o, rerender, 'ui'),
+          ])(shop, rerender, 'ui'),
           group('New titles', () =>
             [
               ['featured', 'Featured stock'],
