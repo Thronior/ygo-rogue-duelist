@@ -352,7 +352,7 @@ export async function checkModUpdates({ force = false, now = Date.now() } = {}) 
   out.offers = store.get(OFFERS_KEY);
   return out;
 }
-// The first address that answers (the API directly, then through gh-proxy.org), as JSON. Also the mod catalogue's.
+// The first address that answers (the API directly, then through gh-proxy.org), as JSON. Also for mod links (mod-link.js).
 // `limit` is the biggest accepted answer in characters.
 export async function getJSON(urls, limit) {
   let last;
@@ -374,7 +374,7 @@ export const updateOffers = () => store.get(OFFERS_KEY);
 // The waiting update offer of one mod, or null.
 export const updateOffer = id => store.get(OFFERS_KEY)[id] || null;
 
-// A mod ZIP on GitHub, read: {files, info}. Updates and the mod catalogue (mod-catalogue.js) download through it.
+// A mod ZIP on GitHub, read: {files, info}. Updates and mod links (mod-link.js) download through it.
 export async function downloadModZip(address, sha256 = '') {
   const url = downloadURL(address);
   if (!url) throw Error('the mod is not on GitHub');

@@ -16,6 +16,9 @@ NORI = {
     'blessing_of_mars': 'Blessing of Mars.png',
     'bond_of_egypt': 'Bond of Egypt.png',
     'broken_limiter': 'Broken Limiter.png',
+    # Posted later on Dec 11 (King's Knight, Valkyrion the Magna Warrior); the user: "Yes, add both".
+    'court_audience': 'Court Audience.png',
+    'field_of_attraction': 'Field of Attraction.png',
 }
 DEDS = {
     'dark_lotus': 'Dark Lotus.png',

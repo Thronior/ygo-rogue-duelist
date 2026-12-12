@@ -237,10 +237,11 @@ earthy = [
     and not c['data']['type'] & 0x40
     and not c['data'].get('setcodes')
 ][:20]
-p = stock_chance(themed(earthy), ['earth', 'attribute_earth'])
-ok(0.2 < p < 0.31, f'all-EARTH Deck: about 25% for Earth Orb or EARTH Surgery ({p:.3f})')
-p = stock_chance(themed(earthy, ['earth']), ['attribute_earth'])
-ok(0.2 < p < 0.31, f'owning Earth Orb leaves EARTH Surgery its theme chance (user, 2026-11-17) ({p:.3f})')
+# Bedrock (Dec 9 relic) joined the EARTH theme, which shares its 25% among its three relics.
+p = stock_chance(themed(earthy), ['earth', 'attribute_earth', 'bedrock'])
+ok(0.2 < p < 0.31, f'all-EARTH Deck: about 25% for Earth Orb, EARTH Surgery or Bedrock ({p:.3f})')
+p = stock_chance(themed(earthy, ['earth']), ['attribute_earth', 'bedrock'])
+ok(0.2 < p < 0.31, f'owning Earth Orb leaves EARTH Surgery and Bedrock the theme chance (user, 2026-11-17) ({p:.3f})')
 amz = [
     c['name'] for c in g.CARDS if 'Amazoness' in c['name'] and c['data']['type'] & 1 and not c['data']['type'] & 0x40
 ]

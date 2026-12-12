@@ -4,32 +4,22 @@
 //   runtime/ai/node.exe tools/tests/test_mod_test_e2e.mjs <maker URL> <game URL> [screenshot folder]
 // Both URLs must be served over HTTP (for example the repo-static preview: /temp/mod-maker-preview/index.html and
 // /android/web/index.html). Run from PowerShell: Edge started from Git Bash fails silently on this machine.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { startEdge, stopEdge } from '../temp_folders.mjs';
 
 const [makerURL, gameURL, shots] = process.argv.slice(2);
 if (!makerURL || !gameURL) {
   console.error('usage: test_mod_test_e2e.mjs <maker URL> <game URL> [screenshot folder]');
   process.exit(2);
 }
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  PORT = 9300 + Math.floor(Math.random() * 500);
-const profile = mkdtempSync(join(tmpdir(), 'mod-test-e2e-'));
-const edge = spawn(
-  EDGE,
-  [
-    '--headless=new',
-    `--remote-debugging-port=${PORT}`,
-    `--user-data-dir=${profile}`,
-    '--disable-popup-blocking',
-    '--no-first-run',
-    '--window-size=1280,800',
-    'about:blank'
-  ],
-  { stdio: 'ignore' }
-);
+const PORT = 9300 + Math.floor(Math.random() * 500);
+const edge = startEdge('mod-test-e2e-', [
+  `--remote-debugging-port=${PORT}`,
+  '--disable-popup-blocking',
+  '--window-size=1280,800',
+  'about:blank'
+]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function json(path) {
   for (let i = 0; i < 60; i++) {
@@ -255,10 +245,6 @@ try {
         console.log(name, '?', e.message);
       }
 } finally {
-  edge.kill();
-  await sleep(800);
-  try {
-    rmSync(profile, { recursive: true, force: true });
-  } catch {}
+  stopEdge(edge);
   console.log(results.join('\n'));
 }

@@ -373,10 +373,11 @@ FUSED = [
         'Saryuja Skull Dread',
         ('eye', 'cursed_mulligans_offer'),
     ),
+    # Metal Coating's starting-hand Metalmorph kept (user, 2026-12-12), as Gadget Gadget keeps Gadget Stronghold's.
     (
         'machine_kings_coating',
         "Machine King's Coating",
-        'Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 "Clone Token" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent\'s monster by battle: Special Summon 1 monster that mentions "Metalmorph" from your hand or Deck, ignoring its Summoning conditions.',
+        'Add 1 "Metalmorph" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 "Clone Token" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent\'s monster by battle: Special Summon 1 monster that mentions "Metalmorph" from your hand or Deck, ignoring its Summoning conditions.',
         'Perfect Machine King',
         ('gear', 'machine_duplication', 'metal_coating'),
     ),
@@ -526,7 +527,10 @@ NEW_KEYS = (
     | DEC9B_KEYS
     | DEC10_KEYS
 )
-CLONE_TOKEN = 86871615  # Machine Duplication's token (approved_relic_effects.py)
+from approved_relic_effects import (
+    CLONE_TOKEN,
+)  # Machine Duplication's Machine Clone Token (data/custom-tokens.json, user Dec 12)
+
 UMI, LEGENDARY_OCEAN = 22702055, 295517  # card ids of "Umi" and "A Legendary Ocean"
 
 
@@ -813,7 +817,9 @@ Duel.RegisterEffect(dice,0) end'''
  e:SetCondition(function() return not asked end)
  e:SetOperation(function(e) asked=true e:Reset()
   --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_RACE) local race=Duel.AnnounceRace(0,1,{unstable_races()})
-  --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_ATTRIBUTE) local attr=Duel.AnnounceAttribute(0,1,ATTRIBUTE_ALL&~ATTRIBUTE_DIVINE)
+  -- DIVINE is offered too (Discord Dec 11, Qetali; user: "will add to the list of options"): a pick that makes the
+  -- opponent's monsters a target for no Attribute card.
+  --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_ATTRIBUTE) local attr=Duel.AnnounceAttribute(0,1,ATTRIBUTE_ALL)
   for _,row in ipairs({{{{EFFECT_CHANGE_RACE,race}},{{EFFECT_CHANGE_ATTRIBUTE,attr}}}}) do
    local x=Effect.GlobalEffect() x:SetType(EFFECT_TYPE_FIELD) x:SetCode(row[1]) x:SetTargetRange(0,LOCATION_ALL)
    x:SetTarget(function(e,c) return c:IsMonster() end) x:SetValue(row[2]) Duel.RegisterEffect(x,0) end end)
@@ -1311,7 +1317,18 @@ give(EFFECT_SET_BASE_ATTACK,math.max(0,c:GetBaseAttack())) give(EFFECT_SET_BASE_
             f'--[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_SPSUMMON) local g=Duel.SelectMatchingCard(0,{can},0,LOCATION_HAND|LOCATION_DECK,0,1,1,nil,e) if #g>0 then --[[relic-hint]] Duel.SpecialSummon(g,0,0,0,true,false,POS_FACEUP) end',
             f'eg:IsExists(function(c) return c:IsControler(0) and c:IsRace(RACE_MACHINE) and c:IsStatus(STATUS_OPPO_BATTLE) end,1,nil) and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard({can},0,LOCATION_HAND|LOCATION_DECK,0,1,nil,e)',
         )
-        return '\n'.join((stat('EFFECT_UPDATE_ATTACK', 600, 'c:IsRace(RACE_MACHINE)'), clone, summon))
+        # Metal Coating's own startup effect (user, 2026-12-12): the Deck's Metalmorph (campaign_expansion adds one when the Deck
+        # has none) goes to the starting hand, unless one is already there, so a Mirror copy of the piece never adds a second.
+        from variant_relics import effect as variant
+
+        return '\n'.join(
+            (
+                variant('variant_metal_coating'),
+                stat('EFFECT_UPDATE_ATTACK', 600, 'c:IsRace(RACE_MACHINE)'),
+                clone,
+                summon,
+            )
+        )
     if key == 'living_monolith':
         # Restless Stone's status clearing for every Rock you Summon or Set, with no once-per-turn spend; Jar of Echoes becomes
         # an action on each of your monsters, shared twice per turn (an Ignition Effect, so your Main Phase only).

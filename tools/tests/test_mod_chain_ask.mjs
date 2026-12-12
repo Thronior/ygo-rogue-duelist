@@ -13,11 +13,21 @@ const cards = {
   3: { name: 'Theirs', desc: '', chain_ask: ['any'], chain_ask_turn: 'theirs' },
   4: { name: 'Mod Trap', desc: 'During the End Phase: gain 500 LP.', mod_card: true },
   5: { name: 'Mod Stopper', desc: 'When a monster would be Summoned: Negate the Summon.', mod_card: true },
+  8: {
+    name: 'Mod Signal',
+    desc: 'When a monster you control is destroyed by battle and sent to the GY: Special Summon 1 monster from your hand.',
+    mod_card: true,
+    data: { type: 4 }
+  },
+  9: { name: 'Mod Scripted', desc: 'Special Summon 1 monster.', mod_card: true, data: { type: 4 } },
   6: { name: 'Mod Own', desc: '', mod_card: true, chain_ask: ['end_phase'] },
   7: { name: 'Mod Stat', desc: 'Target 1 face-up monster; it gains 1000 ATK.', mod_card: true, data: { type: 4 } }
 };
 // The Mod Stat Trap's script reads like the game's Damage Step stat Traps, which the game's rules hold back at the attack declaration.
-const scripts = { 7: 'EFFECT_FLAG_DAMAGE_STEP EVENT_FREE_CHAIN CATEGORY_ATKCHANGE' };
+const scripts = {
+  7: 'EFFECT_FLAG_DAMAGE_STEP EVENT_FREE_CHAIN CATEGORY_ATKCHANGE',
+  9: 'e1:SetCode(EVENT_BATTLE_DESTROYED)'
+};
 const ctx = { turnPlayer: 0, phase: 4, card: c => cards[c], script: c => scripts[c] };
 const w = (codes, t, more = {}, mode = 'sometimes', chain = []) =>
   chainWindowAllowed({ player: 0, selects: codes.map(code => ({ code })), hint_timing: t }, mode, chain, {
@@ -68,6 +78,9 @@ const checks = [
   ['a mod stat Trap asks at the attack declaration (the game holds its own back)', w([7], T.ATTACK), true],
   ["a mod card's own moments win over the default", w([6], T.SUMMON), false],
   ['... and still ask at its own moment', w([6], 0, { phase: 512 }), true],
+  ['a mod "When ... destroyed" Trap asks when the core lists it (Hero Signal)', w([8], 0, { phase: 8 }), true],
+  ['a mod Trap activated on an event by its script asks', w([9], 0, { phase: 8 }), true],
+  ['a mod Trap with no event in text or script stays quiet in a plain window', w([4], 0, { phase: 8 }), false],
   ['Chain always unchanged for mod cards', w([4], 0, {}, 'always'), true],
   ['No chain unchanged for mod cards', w([4], T.SUMMON, {}, 'never'), false]
 ];

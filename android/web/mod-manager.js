@@ -25,16 +25,7 @@ import {
   updateInstalled
 } from './mod-updates.js';
 import { listBackups, requestRestore, backupsMarkup } from './mod-save-backup.js';
-import {
-  loadCatalogue,
-  catalogueMarkup,
-  myLinks,
-  addLink,
-  removeLink,
-  rememberLink,
-  downloadFromLink,
-  checkLink
-} from './mod-catalogue.js';
+import { downloadFromLink, checkLink, linkRowMarkup } from './mod-link.js';
 
 const esc = s =>
   String(s ?? '').replace(
@@ -133,7 +124,8 @@ async function render() {
     'Mods',
     `<div class="mod-manager">${notes.join('')}
   <p class="muted">Select a mod's .zip file to install it.</p>
-  <div class="actions">${button('Install a mod…', 'import', '', 'primary')}${button('Mod catalogue…', 'catalogue')}${button('Save copies…', 'backups')}${canOpenModsFolder() ? button('Open mods folder', 'folder') : ''}${canChooseModsFolder() ? button('Change mods folder…', 'folder-choose') : ''}${folderInfo?.custom ? button('Default mods folder', 'folder-reset') : ''}${mods.some(m => m.manifest.updateUrl) ? button('Check for updates', 'check-updates') : ''}${button('Make a mod', 'maker')}${button('Restart game', 'restart')}</div>
+  <div class="actions">${button('Install a mod…', 'import', '', 'primary')}${button('Save copies…', 'backups')}${canOpenModsFolder() ? button('Open mods folder', 'folder') : ''}${canChooseModsFolder() ? button('Change mods folder…', 'folder-choose') : ''}${folderInfo?.custom ? button('Default mods folder', 'folder-reset') : ''}${mods.some(m => m.manifest.updateUrl) ? button('Check for updates', 'check-updates') : ''}${button('Make a mod', 'maker')}${button('Restart game', 'restart')}</div>
+  ${linkRowMarkup(button)}
   <input id="mod-file" type="file" accept=".zip,.ygomod,application/zip" hidden>
   ${mods.length ? `<ol class="mod-list">${rows}</ol>` : '<p class="muted">No mods installed yet.</p>'}</div>`
   );
@@ -171,22 +163,24 @@ function chooseSave(mod, then) {
   );
 }
 
-// The mod catalogue (mod-catalogue.js): the game's list and the player's GitHub links; installs go through confirmInstall.
-async function showCatalogue(force = false) {
-  const catalogue = await loadCatalogue({ force }),
-    installed = new Map((await listMods().catch(() => [])).map(m => [m.id, m]));
-  freeIcons();
-  ui.dialog('Mod catalogue', catalogueMarkup({ catalogue, links: myLinks(), installed, esc, button }));
-}
+// Installing from a GitHub link (mod-link.js): the download opens the same install window as a .zip file.
 // Downloads a mod from a pasted GitHub link and opens the install confirmation.
 async function installFromLink(url) {
   if (!String(url || '').trim()) throw Error("Paste a mod's GitHub link first.");
   checkLink(url);
   ui.toast('Downloading the mod…');
   const { files, info } = await downloadFromLink(url);
-  pending = { files, info, link: String(url).trim() };
+  pending = { files, info };
   confirmInstall(info, files, await getMod(info.manifest.id));
 }
+
+// Enter in the link field installs, like the button next to it.
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target?.id === 'mod-link') {
+    e.preventDefault();
+    document.querySelector('[data-mod-do="link-go"]')?.click();
+  }
+});
 
 // Reads a picked ZIP, checks it (inspectMod) and opens the confirmation window.
 async function importFile(file) {
@@ -286,36 +280,16 @@ document.addEventListener(
         location.reload();
         return;
       }
-      if (act === 'catalogue' || act === 'catalogue-refresh') {
-        await showCatalogue(act === 'catalogue-refresh');
-        return;
-      }
       if (act === 'link-go') {
         await installFromLink(document.querySelector('#mod-link')?.value);
         return;
       }
-      if (act === 'link-install') {
-        await installFromLink(id);
-        return;
-      }
-      if (act === 'link-add') {
-        addLink(document.querySelector('#mod-link')?.value || '');
-        ui.toast('Link kept in My links.');
-        await showCatalogue();
-        return;
-      }
-      if (act === 'link-remove') {
-        removeLink(id);
-        await showCatalogue();
-        return;
-      }
       if (act === 'install-confirm' && pending) {
-        const { files, info, update, link } = pending;
+        const { files, info, update } = pending;
         pending = null;
         const old = await getMod(info.manifest.id);
         await installMod({ files, ...info }, { trusted: info.code.length > 0 });
         if (update) updateInstalled(update);
-        if (link) rememberLink(link, info.manifest);
         changed = true;
         ui.toast(`${info.manifest.name} installed.`);
         // A new mod that changes the game asks which save it plays on (an update keeps the choice made before).

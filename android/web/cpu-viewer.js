@@ -15,10 +15,20 @@ import {
   nextMatch,
   champion,
   filled,
-  recordResult,
+  nextEmptySlot,
+  recordDuel,
   fillRandom,
   tournamentMarkup,
-  drawBracketLines
+  drawBracketLines,
+  settingsOf,
+  loadSettings,
+  saveSettings,
+  readSettingsForm,
+  settingsMarkup,
+  turnLimitResult,
+  shuffleSlots,
+  playOutDuel,
+  DRAW_LIMIT
 } from './cpu-tournament.js';
 export { shuffleCPUDeck } from './cpu-deck-model.js';
 // Duel script for spectator duels: the second RNG mode and the anti-streak hook, no relics or curses. Also in mod-deck-test-core.js.
@@ -311,16 +321,21 @@ export class CPUViewer {
       : this.characters.map((id, p) => this.ownDecks?.[p]?.deck || this.content.cpuDecks[id][this.tiers[p]]);
     // Spectator matches deliberately receive no campaign passive script or modifiers.
     const main = shuffleCPUMainDecks(decks, this.seed);
+    // A tournament duel uses the tournament's starting LP and opening hand (tournament settings, user Dec 12).
+    const rules = this.match ? settingsOf(this.tournament) : null,
+      lp = rules?.lp ?? 8000,
+      hand = rules?.hand ?? 5;
     this.state = this.engine.start(
       main[0],
       main[1],
-      8000,
-      8000,
-      5,
+      lp,
+      lp,
+      hand,
       this.seed,
       decks[0].extra,
       decks[1].extra,
-      PASSIVES
+      PASSIVES,
+      hand
     );
     this.capture();
     for (let i = 0; i < replay.length; i++) {
@@ -422,10 +437,13 @@ export class CPUViewer {
     this.state = this.engine.respond(response);
     this.capture();
   }
+  // A tournament's turn limit ends the watched duel once it would go past that turn (turnLimitResult).
   // One CPU decision, then redraw and queue the next.
   step() {
     if (!this.engine || this.state.finished) return;
     this.applyDecision();
+    const limit = this.match && turnLimitResult(this.state, settingsOf(this.tournament).turnLimit);
+    if (limit) this.state = { ...this.state, finished: limit };
     if (this.state.finished) this.paused = true;
     this.render();
     if (this.state.finished && this.match) this.tournamentDuelOver();
@@ -627,6 +645,8 @@ export class CPUViewer {
     }
     // Any playback button on a finished tournament duel keeps it on screen (Bracket goes back).
     if (this.match && this.state?.finished) clearTimeout(this.returnTimer);
+    // The settings window leaves a coming duel's countdown running.
+    if (action === 't-settings') return this.openTournamentSettings();
     if (action?.startsWith('t-') || action === 'tournament') {
       clearTimeout(this.advanceTimer);
       return this.tournamentAction(action, button);
@@ -695,7 +715,7 @@ export class CPUViewer {
     }
     if (action === 't-close') return this.closeTournament();
     if (action === 't-size') {
-      this.tournament = newTournament(Number(button.dataset.size));
+      this.tournament = newTournament(Number(button.dataset.size), this.tournamentSettings());
       return this.showTournament();
     }
     if (action === 't-new') {
@@ -714,7 +734,10 @@ export class CPUViewer {
     if (action === 't-pick' && t.picking != null) {
       const id = Number(button.dataset.id),
         tier = Number(button.dataset.tier);
-      if (this.content.cpuDecks[id]?.[tier]) t.slots[t.picking] = { id, tier };
+      if (this.content.cpuDecks[id]?.[tier]) {
+        t.slots[t.picking] = { id, tier };
+        t.reveal = nextEmptySlot(t, t.picking);
+      }
       t.picking = null;
       return this.showTournament();
     }
@@ -732,6 +755,9 @@ export class CPUViewer {
       return this.showTournament();
     }
     if (action === 't-start' && filled(t) && !t.started) {
+      const rules = settingsOf(t);
+      if (rules.shuffle) shuffleSlots(t);
+      if (rules.speed) this.speed = rules.speed;
       t.started = true;
       return this.playMatch();
     }
@@ -767,7 +793,7 @@ export class CPUViewer {
     this.root.innerHTML = tournamentMarkup(
       this.tournament,
       { ...this.content, watchIds: this.ids },
-      { busy, advancing, intro }
+      { busy, advancing, intro, settings: this.tournamentSettings() }
     );
     const tree = this.root.querySelector('.t-tree'),
       t = this.tournament;
@@ -787,6 +813,43 @@ export class CPUViewer {
     }
     const pick = this.root.querySelector('.t-picker-grid');
     if (pick && grid) pick.scrollTop = grid;
+    // After a duelist is picked, the bracket scrolls to the next empty slot if it is off screen (Araw, Discord Dec 11:
+    // on a phone the right half of a 16 or 32 bracket was never seen, so Start stayed greyed out).
+    if (t?.reveal != null) {
+      const face = this.root.querySelector(`[data-cpu="t-slot"][data-slot="${t.reveal}"]`);
+      t.reveal = null;
+      face?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  // Tournament settings (user, Dec 12): the device's settings (localStorage) for the next tournament. Changes apply at
+  // once to a bracket that has not started; a started one shows its own settings greyed out.
+  tournamentSettings() {
+    return (this.tSettings ??= loadSettings());
+  }
+  openTournamentSettings() {
+    const t = this.tournament,
+      locked = !!t?.started;
+    this.dialog('Tournament settings', settingsMarkup(locked ? settingsOf(t) : this.tournamentSettings(), locked));
+    const box = document.querySelector('dialog[open] .t-settings');
+    if (!box || locked) return;
+    box.addEventListener('change', () => {
+      const values = Object.fromEntries(
+        [...box.querySelectorAll('[data-tset]')].map(el => [
+          el.dataset.tset,
+          el.type === 'checkbox' ? el.checked : el.value
+        ])
+      );
+      const next = readSettingsForm(values),
+        custom = box.querySelector('[data-tset="lpCustom"]');
+      if (custom) {
+        custom.hidden = values.lp !== 'custom';
+        if (values.lp === 'custom') custom.value = next.lp;
+      }
+      this.tSettings = next;
+      saveSettings(next);
+      if (this.tournament && !this.tournament.started) this.tournament.settings = next;
+      if (this.tournamentOpen && !this.match) this.showTournament();
+    });
   }
   closeTournament() {
     if (this.tournament) this.tournament.picking = null;
@@ -801,12 +864,26 @@ export class CPUViewer {
     return this.setup();
   }
   // A result: the winner moves on with an animation, and the last one opens the champion screen.
-  tournamentResult(key, side) {
-    const t = this.tournament;
-    recordResult(t, key, side);
-    t.note = '';
-    t.fresh = { key, side };
-    if (champion(t)) t.celebrate = true;
+  // side 2 is a draw; a best-of match goes on until one side has won enough duels (recordDuel). f: the duel's result,
+  // for the turn-limit and coin-toss notes on the bracket.
+  tournamentResult(key, side, f = null, n = null) {
+    const t = this.tournament,
+      r = recordDuel(t, key, side),
+      name = e => this.content.characters[e?.id]?.name || 'CPU';
+    t.note = r.coin
+      ? `After ${DRAW_LIMIT} draws in one match, a coin toss sent ${name(n?.[r.winner ? 'b' : 'a'])} through.`
+      : side === 2
+        ? f?.turnLimit
+          ? 'Equal LP at the turn limit: a draw, so it is played again.'
+          : 'That duel was a draw, so it is played again.'
+        : f?.turnLimit
+          ? `${name(n?.[side ? 'b' : 'a'])} wins on LP at the turn limit.`
+          : '';
+    if (r.winner != null) {
+      t.fresh = { key, side: r.winner };
+      if (champion(t)) t.celebrate = true;
+    }
+    return r;
   }
   // Starts the next bracket match on the duel screen.
   async playMatch() {
@@ -836,8 +913,7 @@ export class CPUViewer {
     if (!m || !t || !f) return;
     if (!m.recorded) {
       m.recorded = true;
-      if (f.player === 0 || f.player === 1) this.tournamentResult(m.key, f.player);
-      else t.note = 'That duel was a draw, so it is played again.';
+      this.tournamentResult(m.key, f.player === 0 || f.player === 1 ? f.player : 2, f, m);
     }
     const token = this.generation;
     Promise.resolve(this.presenting).then(() => {
@@ -845,7 +921,7 @@ export class CPUViewer {
       this.returnTimer = setTimeout(() => {
         if (token !== this.generation || !this.options?.presenter?.active(this)) return;
         this.leavePlayback();
-        if (this.tournamentOpen && nextMatch(t) && !champion(t)) this.advance();
+        if (this.tournamentOpen && nextMatch(t) && !champion(t) && settingsOf(t).autoNext) this.advance();
       }, 3500);
     });
   }
@@ -862,7 +938,8 @@ export class CPUViewer {
         });
     }, 5000);
   }
-  // Skip duel: the same CPU duel played out at once with no screen; a draw is played again with a new seed.
+  // Skip duel: the same CPU duel played out at once with no screen, with the tournament's rules; a draw is played again.
+  // In a best-of match, Skip match plays the rest of the match.
   async skipMatch() {
     const t = this.tournament,
       n = t && nextMatch(t);
@@ -871,27 +948,24 @@ export class CPUViewer {
     const token = this.generation;
     const resources = await loadDuelResources();
     if (token !== this.generation) return;
-    for (let attempt = 0; attempt < 5; attempt++) {
+    const rules = settingsOf(t);
+    for (let duel = 0; duel < 16 && t.won[n.key] == null; duel++) {
       const e = await new MobileDuel([...this.content.cards, ...(this.content.tokenCards || [])]).init(resources);
       try {
         if (token !== this.generation) return;
         const decks = [n.a, n.b].map(x => this.content.cpuDecks[x.id][x.tier]),
           seed = freshSeed(),
           main = shuffleCPUMainDecks(decks, seed);
-        let s = e.start(main[0], main[1], 8000, 8000, 5, seed, decks[0].extra, decks[1].extra, PASSIVES);
-        for (let i = 0; !s.finished && e.pending && i < 8000; i++) {
-          s = e.respond(e.auto(e.pending));
-          if (Array.isArray(e.visuals)) e.visuals.length = 0;
-          if (i % 40 === 39) {
-            await new Promise(r => setTimeout(r, 0));
-            if (token !== this.generation) return;
-          }
-        }
-        if (s.finished?.player === 0 || s.finished?.player === 1) {
-          this.tournamentResult(n.key, s.finished.player);
-          break;
-        }
-        t.note = 'That duel was a draw, so it is played again.';
+        const f = await playOutDuel(
+          e,
+          main,
+          decks.map(d => d.extra),
+          seed,
+          rules,
+          { passives: PASSIVES, alive: () => token === this.generation }
+        );
+        if (token !== this.generation) return;
+        this.tournamentResult(n.key, f?.player === 0 || f?.player === 1 ? f.player : 2, f, n);
       } finally {
         e.destroy();
       }

@@ -23,6 +23,7 @@ import { game, CARD_TYPES, nextCardId } from './schemas.js';
 import { writeZip, readZip } from './lib/mod-zip.js';
 import { addAsset, removeAsset } from './assets.js';
 import { writeCdb } from './cdb-writer.js';
+import { cardSetcodes, ownArchetypes, archetypeCode } from './archetypes.js';
 import { storeAllCardImages, splitAlwaysOn, effectText, cardText } from './card-studio.js';
 
 // EDOPro numbers (the game's mod-merge.js and randomizer.py use the same).
@@ -184,8 +185,9 @@ const PICS = id => `https://pics.projectignis.org:2096/pics/${id}.jpg`;
 const SCRIPT_DIRS = ['official', 'pre-errata', 'unofficial', 'pre-release', 'goat'];
 // Raw URL of a card's script in one folder of the CardScripts repository.
 const SCRIPT = (dir, id) => `https://raw.githubusercontent.com/ProjectIgnis/CardScripts/master/${dir}/c${id}.lua`;
+// as: the mod card it is for (a real card imported under an ID of the mod's own).
 // Downloads a card picture and stores it as the mod's cards/art/<id>.jpg.
-async function fetchPicture(id) {
+async function fetchPicture(id, as = id) {
   const r = await fetch(PICS(id));
   if (!r.ok) throw Error(`picture ${id}: ${r.status}`);
   const img = await createImageBitmap(await r.blob()),
@@ -199,9 +201,9 @@ async function fetchPicture(id) {
   const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.9));
   // Not "made": the Maker keeps it instead of drawing the card (card-studio.js storeCardImage).
   // addAsset also forgets the preview of the picture drawn before.
-  await addAsset(`cards/art/${id}.jpg`, blob);
-  project.assets[`cards/art/${id}.jpg`].fetched = true;
-  removeAsset(`cards/art/${id}.png`);
+  await addAsset(`cards/art/${as}.jpg`, blob);
+  project.assets[`cards/art/${as}.jpg`].fetched = true;
+  removeAsset(`cards/art/${as}.png`);
 }
 // A card's real picture (a card typed in by hand with a real ID, or one whose picture could not be fetched before).
 export const fetchCardPicture = id => fetchPicture(id);
@@ -597,6 +599,28 @@ const lua = v =>
               .map(([k, x]) => `${k}=${lua(x)}`)
               .join(',') +
             '}';
+// The same table over several lines, for a script players read and change (card-studio.js "Edit as Lua"): a table
+// of plain values stays on one line ({k = "draw", n = 2}), a table holding tables gets one line per entry.
+const luaSpaced = v =>
+  v !== null && typeof v === 'object'
+    ? Array.isArray(v)
+      ? '{' + v.map(luaSpaced).join(', ') + '}'
+      : '{' +
+        Object.entries(v)
+          .map(([k, x]) => `${k} = ${luaSpaced(x)}`)
+          .join(', ') +
+        '}'
+    : lua(v);
+const flat = v =>
+  v === null || typeof v !== 'object' || Object.values(v).every(x => x === null || typeof x !== 'object');
+function luaReadable(v, pad = '') {
+  if (flat(v)) return luaSpaced(v);
+  const inner = pad + '    ',
+    items = Array.isArray(v)
+      ? v.map(x => inner + luaReadable(x, inner))
+      : Object.entries(v).map(([k, x]) => `${inner}${k} = ${luaReadable(x, inner)}`);
+  return '{\n' + items.join(',\n') + '\n' + pad + '}';
+}
 // The five effect block groups (same as blocks-editor.js CATS keys).
 const CATS = ['conds', 'costs', 'acts', 'limits', 'others'];
 // Spell sub-type -> the game's randomizer slot name (s_*).
@@ -632,13 +656,15 @@ function bandActs(e) {
 }
 // The script the game writes for a card made from blocks (mod_hooks.build_block_cards, randomizer._deal_script).
 // Cards the game builds from blocks (mod-merge.js blockCards): effect blocks, Fusion Materials, a Ritual Spell's monster,
-// and Ritual Monsters (only properly Ritual Summoned ones can come back from the GY, as on real cards).
+// and Ritual Monsters (only properly Ritual Summoned ones can come back from the GY, as on real cards). A real card with
+// no effect blocks keeps its official script, which already summons it (itch.io, Dec 11).
 export const builtFromBlocks = c =>
   c.type !== 'Token' &&
   (!!c.effects?.length ||
-    (/Fusion/.test(c.type || '') && !!c.materials?.length) ||
-    (c.type === 'Spell Card' && c.race === 'Ritual' && !!c.ritual_for) ||
-    (/Ritual/.test(c.type || '') && c.type !== 'Spell Card'));
+    (!isRealCard(c.id) &&
+      ((/Fusion/.test(c.type || '') && !!c.materials?.length) ||
+        (c.type === 'Spell Card' && c.race === 'Ritual' && !!c.ritual_for) ||
+        (/Ritual/.test(c.type || '') && c.type !== 'Spell Card'))));
 // The frame the game gives a built card (mod_hooks.card_frame): a Fusion with materials gets its Fusion procedure.
 // A Ritual Spell's Tribute total is its monster's Level (the mod's card or the game's).
 const ritualLevel = id => {
@@ -658,6 +684,34 @@ const frameOf = c =>
       : '');
 // The Lua script of a block-made card, equal to what the game generates.
 export function blockScript(card) {
+  return `--${card.name} (made from blocks in the YGO Rogue Duelist Mod Maker)\nif not Randomizer then Duel.LoadScript("randomizer.lua") end\nlocal s,id=GetID()\ns.rand=${lua(blockRand(card))}\nfunction s.initial_effect(c) Randomizer.BuildReal(c,s,id) end\n`;
+}
+// A card made from blocks as a Lua script to edit (user, Dec 12: "allow players to edit the lua of a card's effect
+// even if that effect was built with blocks"). It does exactly what the blocks did: the game's block helper builds the
+// effects from s.rand. Players change the values or add effects of their own after Randomizer.BuildReal.
+export function editableBlockScript(card) {
+  return `-- ${card.name || 'My card'}
+-- Made from Mod Maker blocks. This script does what the blocks did, and you
+-- can change it. s.rand lists the effects the way the game's block helper
+-- (randomizer.lua) reads them. Each effect has conds (timings and
+-- conditions), costs, acts (actions), limits and others; each block is
+-- {k = "<block key>", <its settings>}. Add effects of your own in
+-- s.initial_effect, after Randomizer.BuildReal. How to write them:
+-- Guide > "Writing Lua card scripts".
+if not Randomizer then
+    Duel.LoadScript("randomizer.lua")
+end
+
+local s, id = GetID()
+s.rand = ${luaReadable(blockRand(card))}
+
+function s.initial_effect(card)
+    Randomizer.BuildReal(card, s, id)
+    -- Your own effects go here.
+end
+`;
+}
+function blockRand(card) {
   const effects = splitAlwaysOn(
     (card.effects || []).map(e => ({
       kind: e.kind || 'activated',
@@ -688,25 +742,28 @@ export function blockScript(card) {
       return ne;
     })
   };
+  // Materials as the game's Lua reads them (mod_hooks.summon_spec): engine numbers, an archetype's set code.
   if (card.materials?.length && rand.frame === 'fusion')
     rand.mats = card.materials
-      .map(({ text, ...m }) =>
+      .map(({ text, set, ...m }) =>
         m.k === 'race'
           ? { k: 'race', v: RACES[m.v] ?? m.v }
           : m.k === 'attr'
             ? { k: 'attr', v: ATTRIBUTES[m.v] ?? m.v }
-            : m.k === 'code'
-              ? { k: 'code', v: Number(m.v) }
-              : m
+            : m.k === 'code' || m.k === 'mentions'
+              ? { k: m.k, v: Number(m.v) }
+              : m.k === 'arch'
+                ? { k: 'arch', v: String(m.v || '').trim() ? archetypeCode(m.v) : 0 }
+                : m
       )
-      .filter(m => m.k !== 'code' || m.v);
+      .filter(m => !['code', 'mentions', 'arch'].includes(m.k) || m.v);
   if (card.type === 'Spell Card' && card.ritual_for) {
     rand.ritual_for = Number(card.ritual_for);
     rand.ritual_level = ritualLevel(card.ritual_for);
   }
   if (card.monster_kind === 'union' && card.union)
     ((rand.kind = 'union'), (rand.union = { race: RACES[card.union.race], n: card.union.n }));
-  return `--${card.name} (made from blocks in the YGO Rogue Duelist Mod Maker)\nif not Randomizer then Duel.LoadScript("randomizer.lua") end\nlocal s,id=GetID()\ns.rand=${lua(rand)}\nfunction s.initial_effect(c) Randomizer.BuildReal(c,s,id) end\n`;
+  return rand;
 }
 // A mod card's EDOPro row (the same numbers the game gives it, mod-merge.js normalizeCard).
 function cdbRow(c) {
@@ -722,8 +779,9 @@ function cdbRow(c) {
           : (MONSTER_TYPES[c.type] ?? 0x21);
     if (c.type === 'Fusion Monster' && (c.effects?.length || project.text[`cards/scripts/c${c.id}.lua`])) type |= 0x20;
   }
+  // Its archetypes as the game gives them: picked, and those its name says (archetypes.js).
   let setcode = 0n;
-  (d.setcodes || []).slice(0, 4).forEach((s, i) => {
+  cardSetcodes(c).forEach((s, i) => {
     setcode |= BigInt(Number(s) & 0xffff) << BigInt(16 * i);
   });
   return {
@@ -798,6 +856,11 @@ export async function exportEdopro() {
           : '',
         noScript.length
           ? `These cards have no script yet, so they have no effect in EDOPro: ${noScript.join(', ')}.`
+          : '',
+        ownArchetypes().length
+          ? `The mod's own archetypes have these set codes (for scripts, or as "!setname" lines in a strings.conf): ${ownArchetypes()
+              .map(([code, name]) => `0x${code.toString(16)} ${name}`)
+              .join(', ')}.`
           : '',
         skipped
           ? `${skipped} card${skipped === 1 ? '' : 's'} added from EDOPro ${skipped === 1 ? 'is' : 'are'} left out: EDOPro already has ${skipped === 1 ? 'it' : 'them'}.`
@@ -985,6 +1048,30 @@ export async function importCustomCards(files) {
       scripts++;
     }
   }
+  // A real card that got a new ID lost its official script (the game finds those by the old ID): copy it in under the
+  // new one, so the card keeps its effect and its Lua can be edited in the card's Lua box. Scripts start with GetID().
+  for (const [old, id] of moved) {
+    const path = `cards/scripts/c${id}.lua`;
+    if (project.text[path] || !isRealCard(old)) continue;
+    const official = await officialScript(old);
+    if (official) {
+      project.text[path] = official;
+      scripts++;
+    }
+  }
+  // Its real picture too, unless the import brought one (user, Dec 12: imported cards get their pictures by themselves;
+  // cards that kept a real ID get theirs from card-studio.js fetchRealPictures).
+  const art = id => project.assets[`cards/art/${id}.jpg`] || project.assets[`cards/art/${id}.png`];
+  await Promise.all(
+    [...moved]
+      .filter(([old, id]) => isRealCard(old) && !art(id))
+      .map(([old, id]) =>
+        fetchPicture(old, id).then(
+          () => pics++,
+          () => {}
+        )
+      )
+  );
   await storeAllCardImages();
   saveSoon();
   return {
@@ -1022,7 +1109,9 @@ async function openImportCustom(rerender, changed) {
   toast(
     [
       `Imported ${r.added} card${r.added === 1 ? '' : 's'}${r.replaced ? ` and updated ${r.replaced}` : ''}.`,
-      r.pics ? `${r.pics} picture${r.pics === 1 ? '' : 's'}.` : 'No pictures (the Maker drew the cards).',
+      r.pics
+        ? `${r.pics} picture${r.pics === 1 ? '' : 's'}.`
+        : 'No pictures in it: real cards get theirs from EDOPro, the Maker draws the rest.',
       r.scripts ? `${r.scripts} script${r.scripts === 1 ? '' : 's'}.` : '',
       r.moved ? `${r.moved} had a game card's ID and got a new one.` : '',
       r.problems.length

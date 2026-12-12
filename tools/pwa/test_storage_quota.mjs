@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { ownTempDir } from '../temp_folders.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pwa-storage-')), 'pwa-storage.mjs');
+const copy = path.join(ownTempDir('pwa-storage-'), 'pwa-storage.mjs');
 fs.copyFileSync(path.join(here, 'pwa-storage.js'), copy);
 const { webStorage } = await import(pathToFileURL(copy).href);
 

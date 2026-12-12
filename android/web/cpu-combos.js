@@ -1456,9 +1456,14 @@ export function comboPlanner(x) {
       ? [{ id: 'fire-princess', start, payoff: [], kept: [], normal: start.kind === 'summon', lost: [], burn }]
       : [];
   }
+  // Royal Guard (fused relic) or Loyalty on their side: their monsters cannot change control, so no Creature Swap line (CPU sees the new relics, Dec 12).
+  function guarded() {
+    const r = e.aiModifiers?.activeRelics?.[1 - p] || [];
+    return r.includes('royal_guard') || r.includes('loyalty');
+  }
   // A Spirit handed over with Creature Swap goes home at the End Phase, so the swap costs nothing.
   function spiritSwapLine() {
-    if (!spellsOk || !has(hand, 'Creature Swap') || enemy.length !== 1) return [];
+    if (!spellsOk || !has(hand, 'Creature Swap') || enemy.length !== 1 || guarded()) return [];
     const prize = enemy[0],
       wanted = face(prize) ? Math.max(0, atk(prize)) : 0;
     if (!wanted) return [];
@@ -1482,6 +1487,7 @@ export function comboPlanner(x) {
     if (
       !spellsOk ||
       !has(hand, 'Creature Swap') ||
+      guarded() ||
       !enemy.length ||
       e.lp[p] <= 2500 ||
       own.some(c => e.returnsAtEnd?.(c))

@@ -78,6 +78,9 @@ def player_rule(code, value):
 STRONGHOLD = 13955608  # Stronghold the Moving Fortress
 HARPIE_LADY = 76812113  # Harpie Lady (Harpie's Call, Harpie Lady Sisters' Nest)
 HARPIES_PET_DRAGON = 52040216  # Harpie's Pet Dragon (Harpie Lady Sisters' Nest)
+# The relics' own Clone Token (data/custom-tokens.json): a Machine with the Engine Token's art. The official Clone Token
+# 86871615 prints [Warrior] and stays Cloning's (user, Dec 12).
+CLONE_TOKEN = 190000059
 
 
 def effect(kind):
@@ -482,7 +485,7 @@ Duel.RegisterEffect(e,0) end''')
             phase(
                 'END',
                 f'''local p=Duel.GetTurnPlayer() local g=Duel.GetMatchingGroup({machine},0,LOCATION_MZONE,0,nil) --[[relic-ask]] Duel.Hint(HINT_SELECTMSG,0,HINTMSG_TARGET) local c=g:Select(0,0,1,nil):GetFirst() if not c then return end
-local t=Duel.CreateToken(0,86871615) local reset=RESET_EVENT|(RESETS_STANDARD&~RESET_TOFIELD)
+local t=Duel.CreateToken(0,{CLONE_TOKEN}) local reset=RESET_EVENT|(RESETS_STANDARD&~RESET_TOFIELD)
 local function give(code,value) local x=Effect.CreateEffect(t) x:SetType(EFFECT_TYPE_SINGLE) x:SetProperty(EFFECT_FLAG_CANNOT_DISABLE) x:SetCode(code) x:SetValue(value) x:SetReset(reset) t:RegisterEffect(x,true) end
 give(EFFECT_SET_BASE_ATTACK,math.floor(math.max(0,c:GetAttack())/2)) give(EFFECT_SET_BASE_DEFENSE,math.floor(math.max(0,c:GetDefense())/2)) give(EFFECT_CHANGE_RACE,RACE_MACHINE) give(EFFECT_CHANGE_ATTRIBUTE,c:GetAttribute()) if c:GetLevel()>0 then give(EFFECT_CHANGE_LEVEL,c:GetLevel()) end
 --[[relic-hint]] Duel.SpecialSummonStep(t,0,p,p,false,false,POS_FACEUP_ATTACK) Duel.SpecialSummonComplete()''',

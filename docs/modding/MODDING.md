@@ -78,17 +78,14 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
   "Get the release ZIP…" exports the ZIP to attach to a release tagged `v<version>`; with an update-file address,
   "Write the update file…" exports the ZIP and its update file with the sha256.
 
-### Sharing mods: the Mod catalogue
+### Sharing mods: GitHub links
 
-The Mod Manager's **Mod catalogue…** window installs mods from links, with no server of the game's own:
+Players can install a mod from a GitHub link instead of a `.zip` file: the Mods window has a link field under its
+buttons ("Or paste a mod's GitHub link"), with no server of the game's own.
 
-- **From the game:** the list in `docs/modding/catalogue.json` of the game's GitHub repository
-  (`{"format": 1, "mods": [{"id", "name", "author", "description", "url", "tags": [...]}]}`; `url` is the
-  mod's GitHub repository or a `.zip` on GitHub). The game reads it at most once a day; a mod is added by adding a
-  row there, and players see it after the next game release. `id` lets the window show "Installed v1.2.0".
-- **Install from a link:** a player pastes a mod's link: its GitHub repository (the game takes the `.zip` attached
-  to the latest release, checked against GitHub's SHA-256) or a `.zip` file on GitHub. **Keep link** saves it under
-  **My links** on that device, to install or update it again later.
+- **A repository** (`https://github.com/<owner>/<repo>`): the game takes the `.zip` attached to its latest release,
+  checked against GitHub's SHA-256.
+- **A `.zip` file on GitHub**: a release download or a `.zip` in a repository.
 - Only GitHub works: Google Drive, Dropbox, MEGA and other sites block downloads from other pages (and the game only
   reaches GitHub, through `gh-proxy.org` where needed), so their links are refused with that reason.
 - Every download opens the normal install window ("This mod contains code" and the save choice included). Publishing
@@ -188,9 +185,20 @@ renamable folders); the game ignores it.
 - **attribute:** `DARK`, `LIGHT`, `EARTH`, `WATER`, `FIRE`, `WIND` or `DIVINE`.
 - The engine data is filled in from these fields. Give `"data": {...}` (EDOPro's numbers) only for something they
   cannot say.
-- **archetypes:** up to 4 archetype set codes (EDOPro's `!setname` numbers: `59` is "Red-Eyes"), so cards and relics
-  that name an archetype count the card too. The Mod Maker's Archetypes field picks them by name.
-- **Art:** `cards/art/<id>.jpg` (or `.png`). The same path also replaces an official card's picture (the whole card).
+- **archetypes:** a card is in every archetype its name says, like real cards: "Red-Eyes Inferno Dragon" is a "Red-Eyes"
+  card with nothing set. That holds for the EDOPro archetypes real cards follow by name (`data/archetype-names.json`,
+  flag `1`); names that say little ("King", "Knight", "Angel") count only when the card lists them. `archetypes` adds
+  more: EDOPro set codes (`59` is "Red-Eyes") or names. A name EDOPro does not have is a **new archetype** of the mod
+  ("Shadow Knight"): it gets a set code of its own (the same in every mod), and every card of the mod whose name holds
+  it joins it. A list of names at the top of `cards/cards.json` (`"archetypes": ["Shadow Knight"]`) makes new
+  archetypes without picking them on a card. `"archetypes_by_name": false` keeps a card to the ones it lists. A card is
+  in 4 archetypes at most (EDOPro's limit), the ones it lists first. Relics (`set:<name>`), card effect blocks (the
+  `setcode` setting of blocks that pick cards) and Lua scripts (`c:IsSetCard(code)`) can name any of them. The Mod
+  Maker's Archetypes field picks them by name and makes new ones.
+  Cards that search like "E - Emergency Call": the `search_sel` block ("add {n} {filter} from your {zone} to your
+  hand") with an archetype in `setcode` searches that archetype, a mod's own included; the `search_named` block ("Search
+  by card name") searches the cards it names (`names` or `codes`).
+- **Art:** `cards/art/<id>.jpg` (or `.png`; EDOPro's `pics/<id>.jpg` works too). The same path also replaces an official card's picture (the whole card).
   To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
   picture into the card's own art box and saves the result there; its name, frame and text stay official.
 - **Effects without code:** `effects` is a list of effects built from the game's blocks (`data/randomizer/BLOCKS.md`,
@@ -214,7 +222,8 @@ renamable folders); the game ignores it.
 - **How long an ATK/DEF change lasts:** `stat_mod_all` takes a `duration`: `end_phase` (when left out),
   `opp_turn` (until the end of your opponent's turn), `battle_phase` or `permanent`.
 - **Effects with code:** `cards/scripts/c<id>.lua`, an EDOPro card script. Lua is code: players are asked to trust
-  the mod. A script also replaces an official card's script.
+  the mod. A script also replaces an official card's script. How to write one: "Writing Lua card scripts" below; a
+  block the game is missing: "Writing a new effect block".
 - **packs:** pack ids, or `{"pack": id, "rarity": "Common" | "Rare" | "Super Rare" | ...}`. Common goes in the common
   slots; every other rarity in the rare slot. Any rarity name works and is the card's label when the pack opens; its
   kind sets the shine: Super (Super Rare, Super Parallel Rare), Ultra (Ultra, Ultra Parallel, Ultimate, Gold, Platinum
@@ -546,7 +555,9 @@ Example: `examples/roster-sample`.
   behind the portrait.
 - `starting_packs` (the packs a run starts with, in order; the game's loadouts have 4: the character pack twice, then
   two supporting packs). `"character"` in the list means the duelist's own character pack (`pack`; left out, the
-  first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`), `cards` (the
+  first pack the list names is the character pack). `starting_relic` (a relic id, or `random`, `random_archetype`, `none`),
+  `more_starting_relics` (a list of relics the run also starts with, each rolled like `starting_relic` and never twice the
+  same; Challenge LVL -1 starts with none; `starting_relic` may also be a list, its first is the starting relic), `cards` (the
   signature cards every run starts with, by name; a name no card has is left out and shown as a problem), `race`, `attribute`, `theme`, `bonus` and `loadout_name` are the
   same fields the game's own duelists have.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
@@ -555,11 +566,12 @@ Example: `examples/roster-sample`.
 - **change** edits existing duelists by id (the `id` of the game's characters; 0 is Yami Yugi, 1 Seto Kaiba...).
   `"pack"` gives one a new character pack: their shop offers it, and it takes the old pack's places in every
   loadout's starting packs. `"loadouts": {"0": {...}, "1": {...}}` changes a loadout (0 the main one, 1 the second):
-  its `name`, `starting_relic`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
+  its `name`, `starting_relic`, `more_starting_relics`, `starting_packs` (a whole list) or `supporting_packs` (the 2 after the character
   pack), `cards` and `background_card`. `"hide_loadouts": [1, 2, 3]` takes loadouts away (1 the second, 2 and 3 the
   extra ones); the main loadout always stays.
 - **loadouts** gives any duelist (by id or key) loadouts 3 and 4: a character has at most 4 (main, alternate and
-  two more). Each needs a `name`; `starting_relic`, `supporting_packs` (the 2 packs after the character pack),
+  two more). Each needs a `name`; `starting_relic`, `more_starting_relics` (a loadout with its own `starting_relic`
+  keeps only its own), `supporting_packs` (the 2 packs after the character pack),
   `starting_packs`, `cards` and `background` replace the main loadout's. `unlock_level` is the Challenge Level to
   beat with that duelist first (0 = open from the start; default 2). An `unlock` (see "Unlocks" under Achievements)
   locks the loadout behind an achievement instead.
@@ -625,12 +637,14 @@ Example: `examples/relic-sample`.
     Level `n` or lower monster) (`monster`, `n`); `weaken_atk`,
     `weaken_def`, `opponent_boost_atk`, `opponent_boost_def` (`n`); `destroy_random`, `destroy_random_spell_trap`,
     `destroy_opponent_spell_traps`, `destroy_own_random`, `banish_random`, `banish_opponent_gy`, `bounce_random`,
-    `opponent_defense`, `opponent_attack_position`.
+    `opponent_defense`, `opponent_attack_position`; `redirect_attack` (`monster`: the player may move the attack to
+    another of their monsters; only with `attack_declared` and `"side": "opponent"`).
   - Only under `always` (they last as long as the relic is owned): `pierce`, `extra_attack`,
     `indestructible_battle`, `indestructible_effect`, `extra_normal_summon` (`monster`); `halve_battle_damage`,
     `no_battle_damage`, `double_battle_damage`, `no_effect_damage`.
   - `whose` is `you`, `opponent` or `each`; `side` is `you` or `opponent`; `monster` is `any`, a Type, an Attribute, or an archetype as `set:<name>`
-    with a name from `data/archetypes.json` (`"set:Harpie"`: "Harpie" monsters, by their set code).
+    with an archetype's name (`"set:Harpie"`: "Harpie" monsters, by their set code): any EDOPro archetype, or one of a
+    mod's own (see **archetypes** on cards).
   - `always` takes only these lasting blocks, ATK/DEF changes and shop blocks, and no once-per or chance.
   - **Outside duels** (no Lua):
     - Shop blocks under `always`, with no `if`: `shop_discount` (`n` = percent), `extra_relic_slot`, `duel_coins`
@@ -673,7 +687,9 @@ Example: `examples/relic-sample`.
     other card effects until the end of your opponent's next turn."
   - The Mod Maker edits these as drag-and-drop blocks ("Build an effect from blocks…" on a relic), with a search box.
 - **Effects with code:** `relics/<key>.lua` runs in every duel while the player owns the relic (the player is
-  player 0). Lua is code: players are asked to trust the mod. Give a `description`.
+  player 0). Lua is code: players are asked to trust the mod. Give a `description`. `Relic.Show()` (its picture over
+  the field) and `Relic.Flash()` (its icon flashes) show the player when it acts; examples and the moments that work
+  are in "Writing Lua relic scripts" in this guide.
 - **Outside duels with code:** `relics/<key>.py` (Python, so players are asked to trust the mod). Every function is
   optional:
 
@@ -1374,6 +1390,244 @@ Maker's "Looks & sound" group has a page for each.
   `lock_text(kind, key)`. In the page, `profile.mod_locks["<kind>:<key>"]` is `{id, text, done}` (`modLocked` and
   `modLockText` in `mod-unlocks.js`).
 
+## Writing Lua card scripts
+
+Most effects can be built from blocks (see Cards). An effect the blocks cannot make gets a Lua script:
+`cards/scripts/c<id>.lua`, where `<id>` is the card's ID in `cards/cards.json`. A script is code, so players are asked
+to trust the mod before it runs.
+
+The game duels on EDOPro's engine, so a script is written exactly like an EDOPro card script. The best examples are
+EDOPro's own scripts (the ProjectIgnis/CardScripts repository on GitHub): find a real card that does almost what you
+want and copy it. That repository's `constant.lua` lists every constant (`LOCATION_DECK`, `CATEGORY_DRAW`...) and
+`utility.lua` the helpers (`aux.`...). The game writes card text only for block effects: write the text yourself in
+the card's `desc`.
+
+An example, a monster whose effect searches when it is Normal Summoned:
+
+```lua
+--Gale Scout
+--If this card is Normal Summoned: You can add 1 WIND monster with 1500 or less ATK from your Deck to your hand.
+--You can only use this effect of "Gale Scout" once per turn.
+local s,id=GetID()
+function s.initial_effect(c)
+	local e1=Effect.CreateEffect(c)
+	e1:SetDescription(aux.Stringid(id,0))
+	e1:SetCategory(CATEGORY_TOHAND+CATEGORY_SEARCH)
+	e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_O)
+	e1:SetProperty(EFFECT_FLAG_DELAY)
+	e1:SetCode(EVENT_SUMMON_SUCCESS)
+	e1:SetCountLimit(1,id)
+	e1:SetTarget(s.target)
+	e1:SetOperation(s.operation)
+	c:RegisterEffect(e1)
+end
+function s.filter(c)
+	return c:IsAttribute(ATTRIBUTE_WIND) and c:IsAttackBelow(1500) and c:IsAbleToHand()
+end
+function s.target(e,tp,eg,ep,ev,re,r,rp,chk)
+	if chk==0 then return Duel.IsExistingMatchingCard(s.filter,tp,LOCATION_DECK,0,1,nil) end
+	Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK)
+end
+function s.operation(e,tp,eg,ep,ev,re,r,rp)
+	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_ATOHAND)
+	local g=Duel.SelectMatchingCard(tp,s.filter,tp,LOCATION_DECK,0,1,1,nil)
+	if #g>0 then
+		Duel.SendtoHand(g,nil,REASON_EFFECT)
+		Duel.ConfirmCards(1-tp,g)
+	end
+end
+```
+
+- `local s,id=GetID()` gives the card's table (`s`) and its ID (`id`). `s.initial_effect(c)` runs once for each copy
+  when the duel starts: it makes the card's effects and registers them on `c`.
+- **The kind of effect** is its type (`SetType`) and code (`SetCode`):
+  - A Spell or Trap Card's activation: `EFFECT_TYPE_ACTIVATE`, with `EVENT_FREE_CHAIN` (or an event, for "When ...").
+  - "You can ..." on the field (ignition): `EFFECT_TYPE_IGNITION`, with `SetRange(LOCATION_MZONE)`.
+  - "If/When this card ...: You can": `EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_O` and the event (`EVENT_SUMMON_SUCCESS`,
+    `EVENT_DESTROYED`...); `EFFECT_TYPE_TRIGGER_F` when it must happen.
+  - "If/When (something else) ...": `EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O`, the event and `SetRange`.
+  - A Quick Effect: `EFFECT_TYPE_QUICK_O`, `EVENT_FREE_CHAIN` (or an event) and `SetRange`.
+  - Always-on (gains ATK, cannot be destroyed...): `EFFECT_TYPE_SINGLE` or `EFFECT_TYPE_FIELD`, a code like
+    `EFFECT_UPDATE_ATTACK` and `SetValue`; a field one also `SetRange` and `SetTargetRange`.
+  `EFFECT_FLAG_DELAY` makes a trigger an "If" (it can activate after the chain) instead of a "When".
+- **Target and operation:** the target function is called first with `chk==0`: it only answers whether the effect can
+  be activated (`return true` or `false`) and must change nothing. Then it is called again to choose targets and
+  announce what will happen (`Duel.SetOperationInfo`). The operation does it. `tp` is the player who activated the
+  effect, `1-tp` the opponent.
+- **Targeting** ("target 1 monster..."): `SetProperty(EFFECT_FLAG_CARD_TARGET)`; the target function also answers
+  `chkc` (is this card still a valid target) and picks with `Duel.SelectTarget`; the operation takes
+  `Duel.GetFirstTarget()` and checks `tc:IsRelateToEffect(e)` before using it.
+- **Costs** ("discard 1 card; ..."): `SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk) ... end)`, with the same `chk==0`
+  check, then paying.
+- **Once per turn:** `SetCountLimit(1)` is once per turn for this copy; `SetCountLimit(1,id)` is "You can only use
+  this effect of ... once per turn" (all copies). `aux.Stringid(id,0)` is the effect's label in the menus: the
+  first of the card's `strings` in `cards/cards.json` (`"strings": ["Add a WIND monster"]`).
+- **Archetypes:** `c:IsSetCard(code)`. EDOPro's codes are the `!setname` lines of its `strings.conf`; the codes of
+  a mod's own archetypes are listed in the README of the Mod Maker's "Export the cards for EDOPro".
+- **Duel rules that belong to no card** (`relics/<key>.lua`, `curses/<key>.lua`, `code/lua/*.lua`) use
+  `Effect.GlobalEffect()` and `Duel.RegisterEffect(e, player)`; the player is 0 and the opponent 1.
+- **Testing:** "Test in a duel…" on the card in the Mod Maker plays it at once. "Test in game" sends script errors
+  back to the Maker's Check & export page. A script that fails to load leaves the card without effects.
+- Common mistakes: changing something during the `chk==0` check; forgetting `return` in it; using a target without
+  checking `IsRelateToEffect`; a `SetRange` missing on an effect that works from the field.
+
+A script can also use the game's blocks, which is how cards made from blocks work: see the test card in the next
+section.
+
+## Writing Lua relic scripts
+
+A relic's Lua (`relics/<key>.lua`, the box "Or a Lua script" on a relic in the Mod Maker) runs once as each duel is
+set up, while the player owns the relic. A relic is not a card: there is no `c` and no `s.initial_effect`. The script
+registers effects for the player, who is player 0 (the opponent is 1): `Effect.GlobalEffect()`, then
+`Duel.RegisterEffect(e,0)`. Use `EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS` effects for "when ... happens" (they never
+start a Chain) and `EFFECT_TYPE_FIELD` effects with a target range for lasting changes (ATK, DEF...).
+
+Each relic's script runs in its own `do ... end`, so its `local` variables are its own, and it has `Relic`:
+
+- `Relic.Show()`: the relic's picture appears over the field for half a second, as when a game relic asks something.
+  Call it when the relic acts, so the player sees why something happened.
+- `Relic.Flash()`: the relic's icon in the relic bar flashes, as a game relic's does when it acts. The first time, a
+  relic whose text says "once per duel" also shows its picture and is marked used for the duel.
+- `Relic.key`: the relic's key.
+- `Duel.Draw`, `Duel.Recover`, `Duel.Damage`, `Duel.SendtoHand`, `Duel.SetLP` and `Duel.NegateEffect` in a relic's
+  script flash it by themselves.
+- Never write a relic hint number yourself (`Duel.Hint(HINT_MESSAGE,0,1800000165)`): the number is a relic's place in
+  the game's list, which changes with every game update and mod, so it shows another relic.
+
+Moments:
+
+- `EVENT_STARTUP`: at the start of the duel, before the opening hands are drawn (a card added then comes on top of
+  them). Call `e:Reset()` in the operation so it runs once.
+- `EVENT_PHASE_START|PHASE_STANDBY` (or `PHASE_DRAW`, `PHASE_MAIN1`, `PHASE_BATTLE_START`, `PHASE_END`): at the start
+  of that phase, in every turn; `Duel.GetTurnPlayer()==0` keeps it to your turns. `EVENT_PHASE|PHASE_END` comes again
+  and again while the phase lasts: give it `e:SetCountLimit(1)`.
+- Choices work as in card scripts: `g:Select(0,1,1,nil)`, `Duel.SelectMatchingCard(0,...)`, `Duel.SelectYesNo(0,...)`.
+  Check first that there is something to choose (in the condition), or the relic acts with nothing to show.
+- Card IDs: check them in the Mod Maker's card search. A wrong ID finds nothing, and the relic does nothing.
+- **Testing:** "Test in a duel…" on the relic. The test duel opens on turn 3, in your Main Phase 1: turns 1 and 2 skip
+  every phase after their Draw Phase, so a Standby Phase effect happens on turn 3, just before you get to play, and
+  `EVENT_STARTUP` before turn 1. The Decks are random Level 4 monsters plus the cards put in them: put the card the
+  relic searches for in your Deck.
+
+At the start of the duel, add a card from your Deck to your hand (the "Or a Lua script" box starts with this):
+
+```lua
+-- At the start of the duel: add 1 "Dark Magician" from your Deck to your hand.
+local e=Effect.GlobalEffect()
+e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)
+e:SetCode(EVENT_STARTUP)
+e:SetOperation(function(e)
+	e:Reset()
+	local g=Duel.GetMatchingGroup(function(c) return c:IsCode(46986414) and c:IsAbleToHand() end,0,LOCATION_DECK,0,nil)
+	if #g==0 then return end
+	Relic.Show()
+	Duel.SendtoHand(g:RandomSelect(0,1),nil,REASON_EFFECT)
+	Duel.ShuffleDeck(0)
+end)
+Duel.RegisterEffect(e,0)
+```
+
+Once per duel, during your Standby Phase, choose a card from your Deck:
+
+```lua
+-- Once per duel, during your Standby Phase: add 1 "Dark Magician" from your Deck to your hand.
+local used=false
+local function magician(c) return c:IsCode(46986414) and c:IsAbleToHand() end
+local e=Effect.GlobalEffect()
+e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)
+e:SetCode(EVENT_PHASE_START|PHASE_STANDBY)
+e:SetCondition(function()
+	return not used and Duel.GetTurnPlayer()==0
+		and Duel.IsExistingMatchingCard(magician,0,LOCATION_DECK,0,1,nil)
+end)
+e:SetOperation(function(e)
+	used=true
+	Relic.Show()
+	local g=Duel.GetMatchingGroup(magician,0,LOCATION_DECK,0,nil)
+	Duel.Hint(HINT_SELECTMSG,0,HINTMSG_ATOHAND)
+	local sg=g:Select(0,1,1,nil)
+	Duel.SendtoHand(sg,nil,REASON_EFFECT)
+	Duel.ConfirmCards(1,sg)
+	Duel.ShuffleDeck(0)
+end)
+Duel.RegisterEffect(e,0)
+```
+
+## Writing a new effect block
+
+The blocks of "Edit effects as blocks…" are part of the game, not of a mod: a mod cannot add one. If the blocks are
+missing something, write the block and send it to the game's developer (on Discord). Once it is in the game, every mod
+can use it in the Mod Maker, with its card text written and translated by the game. Send one `.lua` file per block,
+in this form:
+
+```lua
+--[[block
+part: acts
+key: mill_both
+text: each player sends the top {n} card{s} of their Deck to the GY
+fits: activated
+settings: n = 1 to 5
+like: (optional) a real card that does this
+]]
+Randomizer.Act.mill_both={cat=CATEGORY_DECKDES,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsPlayerCanDiscardDeck(tp,p.n) and Duel.IsPlayerCanDiscardDeck(1-tp,p.n) end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_DECKDES,nil,0,PLAYER_ALL,p.n) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p,m) return Duel.DiscardDeck(tp,p.n*m,REASON_EFFECT)+Duel.DiscardDeck(1-tp,p.n*m,REASON_EFFECT) end}
+```
+
+- **part** says what the block is, and which table its code goes in:
+  - `acts`, `Randomizer.Act`: what the effect does ("draw 1 card"). Its code is `{cat, check, prep, op}` (below).
+  - `costs`, `Randomizer.Cost`: what is paid ("discard 1 card"):
+    `{check=function(e,tp,p) ... end, pay=function(e,tp,p) ... end}`.
+  - `conds` that are a timing, `Randomizer.Event`: when it activates ("When an opponent's monster declares an
+    attack"): `{code=EVENT_..., con=function(e,tp,eg,ep,ev,re,r,rp) ... end}`, plus `single=true` for an event about
+    this card, `delay=true` for "If", `forced=true` when it must activate, `quick=true` for "During either player's
+    turn".
+  - `conds` that are a state, `Randomizer.State`: what must be true ("you control a Dragon monster"):
+    `function(e,tp,p) return ... end`.
+  - `auras`, `Randomizer.Aura`: an always-on effect ("Dragon monsters you control gain 300 ATK"):
+    `function(e,p,field,c) ... end` sets the effect's type, code, value and target range; the game registers it.
+- **An action** (`acts`) has `cat` (its category, like `CATEGORY_DESTROY`), `check` (can it happen; the first action
+  of an effect and every targeting one must be possible to activate), `prep` (the `Duel.SetOperationInfo` line) and
+  `op`, which does it. `check` and `prep` can be left out. `op` returns 0 or `false` when nothing happened: a next
+  action joined with "and if you do" then stops. `m` is 1, or the die result under "multiply by a die roll".
+- **A targeting action** has `target=true`, `loc1` (the zones of the player's own cards it can target, 0 for none),
+  `loc2` (the opponent's) and `filter=function(c,e,tp,p) ... end`; the game marks the effect as targeting. Its `check`
+  asks `Duel.IsExistingTarget(filter,tp,loc1,loc2,1,nil,e,tp,p)`, its `prep` picks with `Duel.SelectTarget` (after
+  `Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_...)`), and `op` takes `Duel.GetFirstTarget()` and checks
+  `tc:IsRelateToEffect(e)`. Its text comes in two parts: a `target:` line in the header says what it targets ("target 1
+  monster your opponent controls") and `text:` what happens to it ("destroy it").
+- **settings** are the block's own values, read from `p`: `p.n` (an amount), `p.race` and `p.attr` (EDOPro's
+  numbers), `p.codes` (the cards named in the text by `{names}` or `{names_or}`), `p.setcode` (an archetype),
+  `p.zone`... In `text`, `{n}` is the amount, `{s}` an "s" when it is more than 1, `{race}`, `{attr}`, `{names}`
+  ("A" and "B"), `{names_or}` ("A" or "B"). Say what each setting takes and its range.
+- **text** uses real card wording (see the official cards), in lower case at the start for actions, costs and states:
+  the game adds "Then,", "and if you do," and the capitals.
+- **fits** is where the block can be: `activated` (any activated effect), `monster` (monster effects only), `spell`,
+  `trap`, `continuous` (cards that stay on the field), `equip` or `field`.
+- **Test it before sending it**, in your own mod: give a card a script that adds the block and uses it the way cards
+  made of blocks do. Write the card's `desc` yourself (the game does not know the block's text yet):
+
+```lua
+--Storm Mill (a test card for the mill_both block)
+if not Randomizer then Duel.LoadScript("randomizer.lua") end
+Randomizer.Act.mill_both=Randomizer.Act.mill_both or {cat=CATEGORY_DECKDES,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsPlayerCanDiscardDeck(tp,p.n) and Duel.IsPlayerCanDiscardDeck(1-tp,p.n) end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_DECKDES,nil,0,PLAYER_ALL,p.n) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p,m) return Duel.DiscardDeck(tp,p.n*m,REASON_EFFECT)+Duel.DiscardDeck(1-tp,p.n*m,REASON_EFFECT) end}
+local s,id=GetID()
+s.rand={slot="s_normal",frame="spell",effects={
+	{conds={},costs={{k="lp",n=500}},acts={{k="mill_both",n=3}},limits={{k="hopt"}},others={}}}}
+function s.initial_effect(c) Randomizer.BuildReal(c,s,id) end
+```
+
+  `s.rand` is the card's blocks, as in `cards/cards.json`'s `effects` (each with `conds`, `costs`, `acts`, `limits`,
+  `others`). `slot` is the kind of card: `m_main` (a main deck monster), `m_fusion`, `m_ritual`, `s_normal`,
+  `s_quick`, `s_cont`, `s_equip`, `s_field`, `s_ritual`, `t_normal`, `t_cont` or `t_counter`; `frame` is `effect`,
+  `fusion`, `ritual`, `spell` or `trap`. The other blocks must be the game's: their keys are the `k` of the blocks in
+  your `cards/cards.json` `effects` (make a card of them in the Mod Maker and look there). `Randomizer.Act.mill_both or`
+  keeps the game's own block once it is in the game.
+
 ## Large mods
 
 A mod can be up to 2 GB and 60,000 files (a whole card expansion with its pictures). A ZIP over 32 MB is read a piece
@@ -1381,7 +1635,7 @@ at a time: its pictures, sounds and other non-text files go straight to the devi
 screen shows them, so a large mod starts as fast as a small one and does not fill the phone's memory. ZIP64 archives
 (what ZIP tools write past 65,535 files or 4 GB) are read too. Tips for large mods:
 
-- Install them from the Mods window ("Install a mod…") or the Mod catalogue; the Android mods folder only takes ZIPs
+- Install them from the Mods window ("Install a mod…" or a GitHub link); the Android mods folder only takes ZIPs
   up to 64 MB.
 - Card pictures go in `assets/cards/<id>.jpg` (or `cards/art/<id>.jpg`), JPG or WebP, about 30-60 KB each.
 - Keep text in a few large files (cards/cards.json, i18n/*.json) rather than thousands of small ones; text is read

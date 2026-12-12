@@ -6,6 +6,7 @@
 import { readZip, writeZip } from './lib/mod-zip.js';
 import { inspectMod, describeMod, checkManifest, CODE_FILE } from './lib/mod-format.js';
 import { refreshTokens } from './tokens.js';
+import { cardArchetypes, ownArchetypes, nearArchetypes } from './archetypes.js';
 
 // The mod's JSON files the Maker edits as objects (others, like i18n/<code>.json and data/*.json, are matched in importZip).
 export const JSON_FILES = [
@@ -394,17 +395,21 @@ export function check(game) {
       note(`Card ${c.id} (${c.name || '?'}) has no art yet: its art box is empty.`);
     // Fusion Materials and Ritual Spells (card-studio.js summonBox, mod_hooks.summon_spec).
     const known = id => gameIds.has(Number(id)) || (cards.add || []).some(x => Number(x.id) === Number(id));
-    if (/Fusion/.test(c.type || '')) {
+    // An imported real card (EDOPro's ID) with no effect blocks summons itself with its official script (mod-merge.js builtFromBlocks).
+    const official = Number(c.id) > 0 && Number(c.id) < 191000000 && !c.effects?.length;
+    if (/Fusion/.test(c.type || '') && !official) {
       const m = c.materials || [];
       if (!m.length)
         warn(`Card ${c.id} (${c.name || '?'}): a Fusion Monster without Fusion Materials cannot be Fusion Summoned.`);
       else if (m.length < 2)
         err(`Card ${c.id} (${c.name || '?'}): a Fusion Monster needs at least 2 Fusion Materials.`);
       for (const x of m)
-        if (x.k === 'code' && !known(x.v))
+        if ((x.k === 'code' || x.k === 'mentions') && !known(x.v))
           err(`Card ${c.id} (${c.name || '?'}): its Fusion Material ${x.v ?? '(no card picked)'} is not a card.`);
+        else if (x.k === 'arch' && !String(x.v || '').trim())
+          err(`Card ${c.id} (${c.name || '?'}): one of its Fusion Materials needs an archetype.`);
     }
-    if (c.type === 'Spell Card' && c.race === 'Ritual') {
+    if (c.type === 'Spell Card' && c.race === 'Ritual' && !official) {
       const target =
         (cards.add || []).find(x => Number(x.id) === Number(c.ritual_for)) ||
         game.cards.find(r => Number(r[0]) === Number(c.ritual_for));
@@ -416,6 +421,7 @@ export function check(game) {
     if (
       /Ritual/.test(c.type || '') &&
       c.type !== 'Spell Card' &&
+      !official &&
       !(cards.add || []).some(x => Number(x.ritual_for) === Number(c.id))
     )
       note(`Card ${c.id} (${c.name || '?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
@@ -425,6 +431,20 @@ export function check(game) {
       (/Ritual/.test(c.type || '') && c.type !== 'Spell Card');
     if (Array.isArray(c.archetypes) && c.archetypes.length > 4)
       err(`Card ${c.id} (${c.name || '?'}): a card can be in at most 4 archetypes.`);
+    // Archetypes by name too (archetypes.js): past 4, the last ones are left out.
+    else {
+      const dropped = cardArchetypes(c).filter(x => x.dropped);
+      if (dropped.length)
+        warn(
+          `Card ${c.id} (${c.name || '?'}) is in more than 4 archetypes; left out: ${dropped.map(x => `"${x.name}"`).join(', ')}. Tick "Not in the archetypes its name says" or pick fewer.`
+        );
+    }
+    // Only the mod's own cards: a real card ("Hero Kid") keeps its official archetypes.
+    if (!(Number(c.id) < 191000000))
+      for (const name of nearArchetypes(c))
+        warn(
+          `Card ${c.id} (${c.name}) is not in the "${name}" archetype: archetypes count only when the name has them in the same capitals. If it should be one (for effects such as "1 '${name}' monster"), write "${name}" in its name or pick "${name}" in its archetypes.`
+        );
     if (
       !summonOnly &&
       !c.effects?.length &&
@@ -440,6 +460,15 @@ export function check(game) {
           if (!b.k) continue;
           else if (!game.blocks[cat]?.some(x => x.key === b.k))
             err(`Card ${c.id}: "${b.k}" is not a ${cat.slice(0, -1)} block.`);
+  }
+  // Two of the mod's own archetypes with one set code would be one archetype in the game.
+  {
+    const own = ownArchetypes(),
+      twice = own.filter((x, i) => own.findIndex(y => y[0] === x[0]) !== i);
+    for (const [code, name] of twice)
+      err(
+        `The archetypes "${own.find(y => y[0] === code)[1]}" and "${name}" get the same set code (0x${code.toString(16)}): rename one of them.`
+      );
   }
   const packs = project.files['packs.json'] || {},
     packIds = new Set(game.packs.map(p => p.id));

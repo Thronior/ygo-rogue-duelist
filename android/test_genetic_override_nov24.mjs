@@ -26,6 +26,7 @@ const e = await new MobileDuel([...meta.cards, ...meta.tokenCards]).init([data, 
 const mine = p => e.query(p, L.MZONE).filter(Boolean);
 const fill = n => Array(40).fill(id(n)),
   asked = [];
+let offered = 0n;
 e.start(fill('Mystical Elf'), fill('Celtic Guardian'), 8000, 8000, 5, 5, [], [], script);
 let summoned = -1;
 for (let i = 0; i < 3000 && e.pending && !e.finished && e.turn <= 1; i++) {
@@ -37,6 +38,7 @@ for (let i = 0; i < 3000 && e.pending && !e.finished && e.turn <= 1; i++) {
   }
   if (m.player === 0 && m.type === M.ANNOUNCE_ATTRIB) {
     asked.push(['attribute', m.relic]);
+    offered = BigInt(m.available ?? 0);
     e.respond({ type: R.ANNOUNCE_ATTRIB, attributes: [0x4] });
     continue;
   }
@@ -61,6 +63,8 @@ assert.ok(
   asked.every(a => a[1] === 'genetic_override'),
   'the prompts name the relic (the last pick is remembered as for Unstable DNA): ' + JSON.stringify(asked)
 );
+// Discord Dec 11 (Qetali): DIVINE is one of the Attributes you can pick for the opponent's monsters.
+assert.equal(offered & 0x7fn, 0x7fn, 'every Attribute is offered, DIVINE included: 0x' + offered.toString(16));
 const elf = mine(0).find(c => c.code === id('Mystical Elf'));
 assert.ok(elf, 'your monster is out');
 assert.equal(Number(elf.race) & 0x3ffffff, 0x3ffffff, 'your monster has every Type');

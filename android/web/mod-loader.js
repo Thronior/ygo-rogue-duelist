@@ -220,8 +220,9 @@ async function activate(enabled) {
   ).join('');
   for (const mod of state.mods)
     for (const [path, bytes] of mod.files) {
-      // cards/art/<id> and the game's own path assets/cards/<id>.jpg both replace a card's picture.
-      const art = /^(?:cards\/art|assets\/cards)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
+      // cards/art/<id>, the game's own path assets/cards/<id>.jpg and EDOPro's pics/<id>.jpg all replace a card's picture
+      // (masterkast39 on Discord, Dec 11: a mod's cards showed as text, its art in an EDOPro-style pics folder).
+      const art = /^(?:cards\/art|assets\/cards|(?:cards\/)?pics)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
       if (art) {
         const key = `assets/cards/${art[1]}.jpg`;
         state.assets.set(key, { data: bytes, type: mime(path) });
@@ -388,6 +389,40 @@ export const modCurseIcon = key => (state.active ? state.curseIcons?.[key] : und
 // A mod's blob: URL for a game path ("./" and "?query" ignored), or undefined when no active mod replaces it.
 export const modAssetURL = path =>
   state.active ? state.assets.get(decodeURIComponent(String(path)).replace(/^\.\//, '').split('?')[0]) : undefined;
+// A mod relic drawn with a card's art (a card name as its "art", or no picture: Pot of Greed) is shown from
+// assets/relics/<card id>.jpg, a crop of the card's illustration that tools/generate_art_crops.py makes for the game's
+// own relics only. Mod relics with other cards had a broken picture in the relic bar, so their activation flash
+// (pulseRelic) showed nothing either (Discord, Dec 12: a Lua relic's icon was missing in the Maker's test duel). The
+// same crop is made here once per card at start-up, from the card's picture (the mod's own for its cards).
+async function relicCardArt(ids) {
+  for (const id of new Set(ids)) {
+    const path = `assets/relics/${id}.jpg`;
+    if (state.assets.has(path)) continue;
+    let src = cardImages.get(id);
+    if (typeof src === 'function') src = src();
+    src = src || modAssetURL(`assets/cards/${id}.jpg`) || `assets/cards/${id}.jpg`;
+    try {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const w = img.naturalWidth,
+        h = img.naturalHeight,
+        x = Math.round(w * 0.12),
+        y = Math.round(h * 0.192),
+        cw = Math.round(w * 0.88) - x,
+        ch = Math.round(h * 0.7) - y,
+        s = Math.min(1, 512 / Math.max(cw, ch));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(cw * s));
+      canvas.height = Math.max(1, Math.round(ch * s));
+      canvas.getContext('2d').drawImage(img, x, y, cw, ch, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      state.assets.set(path, blob ? URL.createObjectURL(blob) : src);
+    } catch {
+      state.assets.set(path, src);
+    } // the whole card rather than no picture
+  }
+}
 // Points url(...) in CSS at the mods' files where a mod replaces that path.
 function rewriteCSS(text) {
   return text.replace(/url\((['"]?)([^'")]+)\1\)/g, (all, q, path) => {
@@ -572,9 +607,15 @@ export async function refreshContentFromPython(py, content) {
     content.battleCoinRules = [...(content.battleCoinRules || []).filter(r => !r.mod), ...modCoinRules];
   // Relics mods added (at the end, as in Python) or changed; the rest of content.artifacts stays as built.
   // A changed game relic comes without "art" unless the mod sets a picture, so it keeps the game's (mod_hooks.relic_ui).
+  const gameArts = new Set(Object.values(content.artifactInfo || {}).map(info => info?.art));
   Object.assign(content.artifacts, relicUi.artifacts || {});
   for (const [key, info] of Object.entries(relicUi.artifactInfo || {}))
     content.artifactInfo[key] = { ...(content.artifactInfo[key] || {}), ...info };
+  await relicCardArt(
+    Object.values(relicUi.artifactInfo || {})
+      .map(info => info.art)
+      .filter(art => typeof art === 'number' && !gameArts.has(art))
+  );
   // Fused relics a mod adds: their Fusion Material (shown once fused) and the fused-relic list (user 2026-12-07).
   if (relicUi.fusions && Object.keys(relicUi.fusions).length) {
     content.fusionMaterials = { ...(content.fusionMaterials || {}), ...relicUi.fusions };

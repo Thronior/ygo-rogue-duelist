@@ -193,6 +193,7 @@ def sync():
                 )
     import custom_cards
 
+    # A custom token with its own Type keeps it in the card window (the relics' Clone Token is a Machine, user Dec 12).
     token_cards += [
         dict(
             id=t['id'],
@@ -202,8 +203,8 @@ def sync():
             level=t['level'],
             atk=t['atk'],
             defense=t['defense'],
-            race='Token',
-            attribute='',
+            race=t.get('race') or 'Token',
+            attribute=t.get('attribute', ''),
             data=dict(type=t['data']['type']),
             strings=[],
         )

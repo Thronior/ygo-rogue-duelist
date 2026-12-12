@@ -95,7 +95,9 @@ export function renderDuelDOM(container, html) {
       if (!buckets.has(k)) buckets.set(k, []);
       buckets.get(k).push(child);
     }
-    let previous = null;
+    let previous = null,
+      owned = null;
+    const placed = new Set();
     for (const child of v.childNodes) {
       const prior = buckets.get(key(child))?.shift();
       let element = prior && state.refs.get(prior);
@@ -103,9 +105,14 @@ export function renderDuelDOM(container, html) {
       if (prior && child.nodeType === 3 && element?.parentNode !== live)
         element = [...live.childNodes].find(n => n.nodeType === 3);
       if (!element || element.parentNode !== live) {
-        // Move cues can replace zone art themselves before the settled snapshot.
-        if (prior && child.nodeName === 'IMG')
-          for (const image of [...live.children].filter(n => n.tagName === 'IMG')) image.remove();
+        // Move cues can replace zone art themselves before the settled snapshot: drop that cue picture, never a
+        // template picture beside it. flag Dec 11 (91107651, dd9678d4): in the opponent's hand row (card backs side by
+        // side) a card the CPU played from the middle of its hand wiped all the others, so the row showed 1 card.
+        if (prior && child.nodeName === 'IMG') {
+          owned ??= new Set([...old.childNodes].map(n => state.refs.get(n)));
+          for (const image of [...live.children].filter(n => n.tagName === 'IMG' && !owned.has(n) && !placed.has(n)))
+            image.remove();
+        }
         element = create(child);
       } else update(prior, child, element);
       // Ignore effect-owned siblings while preserving the template's ordering.
@@ -113,6 +120,7 @@ export function renderDuelDOM(container, html) {
       else if (previous && previous.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING)
         live.insertBefore(element, previous.nextSibling);
       previous = element;
+      placed.add(element);
     }
     for (const bucket of buckets.values())
       for (const prior of bucket) {

@@ -47,6 +47,46 @@ BOUNTY_OBJECTIVES = (
     {'id': 'over_3000_atk', 'title': 'Heavy Hitter', 'description': 'Control a monster with over 3,000 ATK this Duel.'},
 )
 
+# Bounty List offers a Fusion or Ritual Summon bounty only when the run's cards (or a relic) can make one (Tali, Discord
+# Dec 11: "if you dont own polymerisation you cant get the bounty for a fusion summon"; user: "Bounty only if possible").
+# Any card the run owns counts, since the deck can change in the shop before the Duel.
+FUSION_RELICS = frozenset({'soul_fusion', 'fusion_time', 'oblivion_fusion_destruction'})
+RITUAL_RELICS = frozenset(
+    {'silent_rite', 'unbound_rite', 'thousand_hand_rite'}
+)  # summon a Ritual Monster without its own Ritual Spell
+ANY_RITUAL_SPELL = frozenset({'ritual_archive', 'unbound_rite'})  # a Ritual Spell can Ritual Summon any Ritual Monster
+FUSION_MAKER = ('Fusion Summon', 'Fusion Monster', 'Polymerization')
+
+
+def bounty_possible(run, key, by_id):
+    if key not in ('ritual_summon', 'fusion_summon'):
+        return True
+    relics = set(run.get('artifacts') or [])
+    cards = [c for c in (by_id.get(int(i)) for i in set(run.get('pool') or [])) if c]
+    kind = lambda c: int(c.get('data', {}).get('type', 0))
+    if key == 'fusion_summon':
+        if not any(kind(c) & 0x41 == 0x41 for c in cards):
+            return False
+        return bool(relics & FUSION_RELICS) or any(
+            not kind(c) & 0x40 and any(w in c.get('desc', '') for w in FUSION_MAKER) and 'Summon' in c.get('desc', '')
+            for c in cards
+        )
+    monsters = [c for c in cards if kind(c) & 0x81 == 0x81]
+    if not monsters:
+        return False
+    if relics & RITUAL_RELICS:
+        return True
+    spells = [c for c in cards if kind(c) & 0x82 == 0x82]
+    if relics & ANY_RITUAL_SPELL and spells:
+        return True
+    # A Ritual Spell that names its Ritual Monsters needs one of them; one that names none works for any.
+    names = {c['name'] for c in by_id.values() if kind(c) & 0x81 == 0x81}
+    for s in spells:
+        named = {n for n in names if f'"{n}"' in s.get('desc', '')}
+        if not named or any(m['name'] in named for m in monsters):
+            return True
+    return False
+
 
 def bounty_complete(objective, events, by_id):
     """Whether the duel's events meet a Bounty List objective (one of BOUNTY_OBJECTIVES)."""
@@ -327,7 +367,8 @@ def install(g):
             return None
         if force or not run.get('bounty_objective'):
             previous = (run.get('last_bounty') or {}).get('id')
-            choices = [item for item in BOUNTY_OBJECTIVES if item['id'] != previous] or list(BOUNTY_OBJECTIVES)
+            possible = [item for item in BOUNTY_OBJECTIVES if bounty_possible(run, item['id'], g.BY_ID)]
+            choices = [item for item in possible if item['id'] != previous] or possible or list(BOUNTY_OBJECTIVES)
             objective = dict(rng.choice(choices))
             objective['reward'] = rng.randint(50, 120)
             run['bounty_objective'] = objective
@@ -781,41 +822,56 @@ def install(g):
             r['lp'] = 4000
         relic = 'none' if level == -1 else char['starting_relic']
         cursed = cursed_relics.approved()
-        if relic == 'random':
-            relic = archetype_relics.sample(
-                [
-                    k
-                    for k in ARTIFACTS
-                    if k not in RETIRED_ARTIFACTS
-                    and k not in cursed
-                    and k not in relic_fusions.KEYS
-                    and (k != 'absolute_random' or random_cards.allowed(r))
-                ],
-                1,
-                r,
-                rng,
-            )[0]
-        elif relic == 'random_archetype':
-            relic = archetype_relics.sample(
-                [
-                    k
-                    for k in ARTIFACTS
-                    if k not in RETIRED_ARTIFACTS
-                    and k not in cursed
-                    and ART_INFO.get(k, {}).get('effect') == 'archetype_stock'
-                ],
-                1,
-                r,
-                rng,
-            )[0]
-        elif relic == 'random_pack_archetype':
-            relic = rng.choice(pack_relics) if pack_relics else 'none'
+
+        def roll(relic, owned=()):
+            if relic == 'random':
+                return archetype_relics.sample(
+                    [
+                        k
+                        for k in ARTIFACTS
+                        if k not in RETIRED_ARTIFACTS
+                        and k not in cursed
+                        and k not in relic_fusions.KEYS
+                        and k not in owned
+                        and (k != 'absolute_random' or random_cards.allowed(r))
+                    ],
+                    1,
+                    r,
+                    rng,
+                )[0]
+            if relic == 'random_archetype':
+                return archetype_relics.sample(
+                    [
+                        k
+                        for k in ARTIFACTS
+                        if k not in RETIRED_ARTIFACTS
+                        and k not in cursed
+                        and k not in owned
+                        and ART_INFO.get(k, {}).get('effect') == 'archetype_stock'
+                    ],
+                    1,
+                    r,
+                    rng,
+                )[0]
+            if relic == 'random_pack_archetype':
+                left = [k for k in pack_relics if k not in owned]
+                return rng.choice(left) if left else 'none'
+            return relic
+
+        relic = roll(relic)
         if relic in (None, 'none'):
             r['artifacts'] = []
             r['starting_relic'] = 'none'
         else:
             r['artifacts'] = [relic]
             r['starting_relic'] = relic
+        # More starting relics from mods (Dennis on Discord, Dec 11; user: "fair point will do"): each rolls like the starting
+        # relic, never twice the same. LVL -1 starts with none of them.
+        for extra in [] if level == -1 else char.get('more_starting_relics') or []:
+            extra = roll(extra, r['artifacts'])
+            if extra not in (None, 'none') and extra not in r['artifacts']:
+                r['artifacts'].append(extra)
+        for relic in r['artifacts']:
             # Ankh adds 2000 starting LP.
             if relic == 'ankh':
                 r['lp'] += 2000
@@ -825,7 +881,7 @@ def install(g):
                 choice_relics.queue_weight_pick(r, relic)
         ensure_bounty(r, rng)
         # Final Hour starts with a Final Countdown in the pool.
-        if relic == 'final_hour':
+        if 'final_hour' in r['artifacts']:
             r['pool'].append(g.BY_NAME['Final Countdown']['id'])
         # Run rules from mods (mod_hooks.py run.json run_start): LP, coins, relics, cards.
         import mod_hooks
@@ -1137,7 +1193,10 @@ def install(g):
             level_up = g.BY_NAME['Level Up!']['id']
             if level_up not in main:
                 main.append(level_up)
-        if owns(duel_run, 'metal_coating') and variant_relics.METALMORPH not in main:
+        # Machine King's Coating (the fused relic) runs Metal Coating's startup effect too since 2026-12-12 (user).
+        if (
+            owns(duel_run, 'metal_coating') or owns(duel_run, 'machine_kings_coating')
+        ) and variant_relics.METALMORPH not in main:
             main.append(variant_relics.METALMORPH)
         # Gadget Stronghold (2026-11-13), the same way: its script moves the copy to the starting hand.
         from approved_relic_effects import STRONGHOLD

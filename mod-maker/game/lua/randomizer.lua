@@ -4977,6 +4977,8 @@ R.Act.search_sel={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 			if p.zone~='gy' then Duel.ShuffleDeck(tp) end
 		end
 	end}
+--Search by name (Dennis on Discord, Dec 11): search_sel with the named cards (p.codes, real_sel).
+R.Act.search_named=R.Act.search_sel
 R.Act.search_ritual={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 	check=function(e,tp) return Duel.IsExistingMatchingCard(function(c) return c:IsType(TYPE_RITUAL) and c:IsAbleToHand() end,tp,LOCATION_DECK,0,1,nil) end,
 	prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK) end,
@@ -14427,7 +14429,16 @@ local function fusion(c,rand)
 		elseif m.k=='attr' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsAttribute,m.v)
 		elseif m.k=='normal' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsType,TYPE_NORMAL)
 		elseif m.k=='low' then mats[#mats+1]=function(tc) return tc:IsLevelBelow(4) end
-		elseif m.k=='high' then mats[#mats+1]=function(tc) return tc:IsLevelAbove(5) end end
+		elseif m.k=='high' then mats[#mats+1]=function(tc) return tc:IsLevelAbove(5) end
+		--Mod Maker kinds (itch.io, Dec 11: "1 'Elemental HERO' monster + 1 FIRE monster", "Elemental HERO Neos (or 1
+		--Fusion Monster that mentions it) + 1 Effect Monster"): an archetype's set code, any Effect Monster, and a card or
+		--a Fusion Monster that lists it
+		elseif m.k=='arch' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsSetCard,m.v)
+		elseif m.k=='effect' then mats[#mats+1]=aux.FilterBoolFunctionEx(Card.IsType,TYPE_EFFECT)
+		elseif m.k=='mentions' then
+			local code=m.v
+			mats[#mats+1]=function(tc) return tc:IsCode(code) or tc:IsType(TYPE_FUSION) and (tc:ListsCode(code) or tc:ListsCodeAsMaterial(code)) end
+		end
 	end
 	Fusion.AddProcMix(c,true,true,table.unpack(mats))
 end
@@ -25638,18 +25649,26 @@ R.Act.equipped_drain_half_atk_opp_standby={cat=CATEGORY_RECOVER,
 		c:RegisterEffect(recover)
 		return 1
 	end}
+--With no "except" filter (a mod's block, like Demise, King of Armageddon): destroy all other cards on the field. Before,
+--an empty filter kept every card, so the effect could never be activated (Puddin' on Discord, Dec 11).
+local SEL_KEYS={'kind','race','exclude_race','attr','stype','level_max','level_min','level_eq','atk_max','atk_min','def_min','def_max','pos','token','not_token','normal','normal_summonable','frame','codes','exclude_codes','setcode','special','equipped','faceup','facedown'}
+local function sel_empty(p) for _,k in ipairs(SEL_KEYS) do if p[k]~=nil and p[k]~=false then return false end end return true end
+local function except_sel(p) if sel_empty(p) then return function() return false end end return function(c) return real_sel(c,p) end end
 R.Act.destroy_all_except_sel={cat=CATEGORY_DESTROY,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p)
-		return Duel.IsExistingMatchingCard(function(c) return not real_sel(c,p) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,1,e:GetHandler())
+		local keep=except_sel(p)
+		return Duel.IsExistingMatchingCard(function(c) return not keep(c) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,1,e:GetHandler())
 	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
-		local g=Duel.GetMatchingGroup(function(c) return not real_sel(c,p) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,e:GetHandler())
+		local keep=except_sel(p)
+		local g=Duel.GetMatchingGroup(function(c) return not keep(c) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,e:GetHandler())
 		Duel.SetOperationInfo(0,CATEGORY_DESTROY,g,#g,0,0)
 	end,
 	op=function(e,tp,eg,ep,ev,re,r,rp,p)
-		local g=Duel.GetMatchingGroup(function(c) return not real_sel(c,p) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,nil)
-		local h=e:GetHandler()
-		if h:IsLocation(LOCATION_ONFIELD) and not h:IsRelateToEffect(e) then g:RemoveCard(h) end
+		local keep,h=except_sel(p),e:GetHandler()
+		local g=Duel.GetMatchingGroup(function(c) return not keep(c) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD,nil)
+		--A monster's own effect ("all other cards") never destroys itself; a Spell or Trap still goes with the rest.
+		if h:IsLocation(LOCATION_ONFIELD) and (not h:IsRelateToEffect(e) or (h:IsMonster() and sel_empty(p))) then g:RemoveCard(h) end
 		if #g==0 then return 0 end
 		return Duel.Destroy(g,REASON_EFFECT)
 	end}

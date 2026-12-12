@@ -1,8 +1,8 @@
 // Players import their own browser save export in the app (2026-11-14); admin recovery files still work.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { ownTempDir } from '../tools/temp_folders.mjs';
 import { join } from 'node:path';
 const rows = new Map();
 globalThis.localStorage = {
@@ -52,7 +52,7 @@ assert.throws(
   /Invalid save file/
 );
 // The admin converter writes a file the app accepts.
-const dir = mkdtempSync(join(tmpdir(), 'save-import-'));
+const dir = ownTempDir('save-import-');
 writeFileSync(join(dir, 'YGO-Rogue-save-backup.json'), JSON.stringify(exported));
 execFileSync('../python/python.exe', ['../tools/web_save_to_recovery.py', join(dir, 'YGO-Rogue-save-backup.json')]);
 const converted = JSON.parse(readFileSync(join(dir, 'YGO-Rogue-save-backup-recovery.json'), 'utf8'));

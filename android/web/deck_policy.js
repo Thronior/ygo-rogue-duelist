@@ -813,10 +813,14 @@ export function deckPolicy(x) {
     }
     if (n === 'Human-Wave Tactics')
       return chain && e.phase === 512 && free > 0 && q(p, L.DECK).some(lowNormal) ? 95 : -1;
+    // hidden info Dec 12: the Deck order is unknown, so not the real top 4 but the odds that 4 random cards hold a Normal Level 3 or lower (at least 1 in 2).
     if (n === 'Enchanting Fitting Room') {
       const deck = q(p, L.DECK),
-        top = e.deckReversed ? deck.slice(-4) : deck.slice(0, 4);
-      return e.lp[p] > 800 && free > 0 && top.some(lowNormal) ? 100 : -1;
+        size = deck.length,
+        hits = deck.filter(lowNormal).length;
+      let miss = 1;
+      for (let i = 0; i < Math.min(4, size); i++) miss *= Math.max(0, size - hits - i) / (size - i);
+      return e.lp[p] > 800 && free > 0 && hits && miss <= 0.5 ? 100 : -1;
     }
     // Pharaoh Aknamkanon deck (Badaaron's Discord suggestion, 2026-11-28). The First Sarcophagus has no effect on
     // activation, so the generic guess never flipped it (4222 offers, 0 uses): flip it as soon as it can be, while the
@@ -1794,6 +1798,35 @@ export function deckPolicy(x) {
     }
     return existingDeckCardValue(c, chain, n, text, mainPhase);
   }
+  // Shadow Spell before their attacks (flag Dec 11, 7211fe57): a chain window on their turn with no attack declared and no
+  // chain open, at the end of their Main Phase 1 (TIMING_MAIN_END) or the start of their Battle Phase (TIMING_BATTLE_START).
+  function shadowSpellPreAttack() {
+    const timing = Number(prompt?.hint_timing || 0) | Number(prompt?.hint_timing_other || 0);
+    if (
+      e.player === p ||
+      e.attackCard ||
+      (e.activeChain || []).length ||
+      !(e.phase === 4 || e.phase === 8) ||
+      !(timing & (4 | 8))
+    )
+      return false;
+    const guard = Math.max(
+      0,
+      ...live(own)
+        .filter(monster)
+        .map(x => (x.position & 1 ? atk(x) : (x.defense ?? data(x).defense ?? 0)))
+    );
+    return live(enemy).some(
+      t =>
+        monster(t) &&
+        t.position & 1 &&
+        !t.attack_disabled &&
+        !attackBlocked(t, 1 - p) &&
+        atk(t) >= 1400 &&
+        atk(t) > guard &&
+        !reservedForRemoval(t)
+    );
+  }
   // Cards from the existing game decks that the CPU also never used in those simulations.
   function existingDeckCardValue(c, chain, n, text, mainPhase) {
     const defense = x => x.defense ?? data(x).defense ?? 0,
@@ -1817,6 +1850,11 @@ export function deckPolicy(x) {
       // flag Dec 1 (7e553dacf0): never on a monster our own chain link is already removing (our Fissure on their only monster).
       if (chain && incoming && attacker && face(attacker) && atk(attacker) >= 1400 && !reservedForRemoval(attacker))
         return 90;
+      // flag Dec 11 (7211fe57): "cannot attack" stops an attack only before it is declared (the declared attack still
+      // happens, user 2026-11-25), so on their turn it goes at the end of their Main Phase 1 or the start of their Battle
+      // Phase, on an attacker that would beat our best monster or attack directly. It waited for the Damage Step and only
+      // took 700 off a direct attack.
+      if (shadowSpellPreAttack()) return 88;
       return mainPhase && live(enemy).some(x => monster(x) && atk(x) >= 1900 && !reservedForRemoval(x)) ? 80 : -1;
     }
     if (n === 'Micro Ray')
@@ -2824,6 +2862,7 @@ export function deckPolicy(x) {
     contactMaterials,
     hexPlans,
     hexScore,
-    hexWanted
+    hexWanted,
+    shadowSpellPreAttack
   };
 }

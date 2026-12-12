@@ -25,6 +25,7 @@ import {
   relicKind
 } from './pickers.js';
 import { ask, toast as say } from './ui.js';
+import { allArchetypes, archetypeCode, cardArchetypes, knownArchetype } from './archetypes.js';
 import { weightsSections, setWeightsChange, categoryOptions } from './weights-editor.js';
 import { cosmeticEditors, COSMETIC_PAGES } from './pages/cosmetics.js';
 import { RANDOMIZER_PAGES, setRandomizerChange } from './randomizer-editor.js';
@@ -357,6 +358,48 @@ const checkbox = (key, label, on, off) => ({
 });
 // Marks the project changed; onSchemaChange hands in the real function.
 let changed = () => {};
+// The archetypes a card is in besides those picked: what its name says, and which of them do not fit (EDOPro keeps 4).
+function archetypeNote(c) {
+  const all = cardArchetypes(c),
+    named = all.filter(x => x.how === 'name' && !x.dropped),
+    dropped = all.filter(x => x.dropped);
+  const q = list => list.map(x => `"${x.name}"`).join(', ');
+  return [
+    named.length ? `By its name, also in ${q(named)}.` : '',
+    dropped.length ? `Left out (4 at most): ${q(dropped)}.` : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+// "New archetype…": a name EDOPro does not have becomes the mod's own archetype, saved by name. Every card of the mod
+// whose name holds it joins it, and relics and card effects can name it.
+async function newArchetype() {
+  const input = el('input', {
+    type: 'text',
+    placeholder: 'Shadow Knight',
+    'aria-label': 'Archetype name',
+    spellcheck: 'false'
+  });
+  queueMicrotask(() => input.focus());
+  input.onkeydown = e => {
+    if (e.key === 'Enter') input.closest('.modal')?.querySelector('.primary')?.click();
+  };
+  const ok = await ask({
+    title: 'New archetype',
+    text: [
+      'Its name, as cards write it in quotes: cards whose name holds it are in it (Shadow Knight: "Shadow Knight Captain").',
+      input
+    ],
+    buttons: [
+      { label: 'Cancel', value: false },
+      { label: 'Make it', value: true, kind: 'primary' }
+    ]
+  });
+  const name = input.value.trim().replace(/^"|"$/g, '');
+  if (!ok || !name) return null;
+  if (knownArchetype(name)) return archetypeCode(name); // EDOPro has it already: that one
+  return name;
+}
 // After a rename followed into other settings, say so once.
 const followed = n => {
   if (n) say(`Also changed it in ${n} other place${n > 1 ? 's' : ''}.`);
@@ -935,6 +978,7 @@ const cardArt = id =>
 // retitled(old) when the name changes.
 export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
   basics: [
+    // The Archetypes note follows the name ("Red-Eyes ..." is a "Red-Eyes" card): its chips redraw (form.js box.redraw).
     {
       key: 'name',
       label: 'Name',
@@ -942,6 +986,7 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       placeholder: 'Skybound Dragon',
       after: (c, old) => {
         if (old && old !== c.name) retitled(old);
+        document.querySelectorAll('.relic-chips').forEach(b => b.redraw?.());
       }
     },
     {
@@ -998,15 +1043,32 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       hint: 'Leave it empty when the effect is made of blocks: the game writes the text, in every language.'
     },
     // OCTO on Discord, Dec 11: "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype".
-    // Saved as the set codes (mod-merge.js normalizeCard puts them in the card's engine data).
+    // Saved as set codes, or as names for the mod's own new archetypes (mod-merge.js normalizeCard). User, Dec 11:
+    // "archetypes should work with names only ... it should also work with new archetypes": the name counts too (archetypes.js).
     {
       key: 'archetypes',
       label: 'Archetypes',
       type: 'chips',
-      options: () => (game.archetypes || []).map(([code, name]) => [code, name]),
+      options: () => allArchetypes().map(([code, name]) => [code, name]),
       addLabel: 'Add an archetype…',
-      empty: 'In no archetype',
-      hint: 'Cards and relics that name an archetype ("Red-Eyes" monsters, "Harpie" cards) count this card too. Up to 4.'
+      empty: 'None picked',
+      create: { label: 'New archetype…', run: newArchetype },
+      note: archetypeNote,
+      hint: 'Its name counts already ("Red-Eyes Inferno Dragon" is a "Red-Eyes" card): pick only what the name does not say.'
+    },
+    {
+      ...checkbox(
+        'archetypes_by_name',
+        'Not in the archetypes its name says',
+        c => c.archetypes_by_name === false,
+        (c, v) => {
+          if (v) c.archetypes_by_name = false;
+          else delete c.archetypes_by_name;
+        }
+      ),
+      show: c =>
+        c.archetypes_by_name === false ||
+        cardArchetypes({ ...c, archetypes: [], archetypes_by_name: true }).some(x => x.how === 'name')
     }
   ],
   where: [
@@ -1153,9 +1215,12 @@ const signatures = (key = 'cards', label = 'Signature cards') => ({
       )
     )
 });
+// A new relic's Lua starts with a working "at the start of the duel, add a card" (Discord, Dec 12: a player's relic
+// added its card with no animation, and ChatGPT's tries at a start-of-duel trigger failed). Relic.Show / Relic.Flash:
+// the game's mod_hooks.relic_block; the guide's "Writing Lua relic scripts" has more.
 // Starting text of a relic's Lua file (runs in every duel while the relic is owned; player 0 is the human).
 const RELIC_LUA = key =>
-  `-- Runs in every duel while the player owns the relic ${key} (the player is 0).\n-- Example: the player gains 300 LP at the start of the duel.\nDuel.Recover(0,300,REASON_EFFECT)\n`;
+  `-- Runs in every duel while the player owns the relic ${key} (the player is 0).\n-- Relic.Show(): this relic's picture appears over the field. Relic.Flash(): its icon flashes.\n-- Call one when the relic acts. Guide: "Writing Lua relic scripts".\n-- Example: at the start of the duel, add 1 "Dark Magician" (card ID 46986414) from your Deck to your hand.\nlocal e=Effect.GlobalEffect()\ne:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)\ne:SetCode(EVENT_STARTUP)\ne:SetOperation(function(e)\n\te:Reset()\n\tlocal g=Duel.GetMatchingGroup(function(c) return c:IsCode(46986414) and c:IsAbleToHand() end,0,LOCATION_DECK,0,nil)\n\tif #g==0 then return end\n\tRelic.Show()\n\tDuel.SendtoHand(g:RandomSelect(0,1),nil,REASON_EFFECT)\n\tDuel.ShuffleDeck(0)\nend)\nDuel.RegisterEffect(e,0)\n`;
 // A relic's picture: a file in assets/relics/ (stored as the file name) or a card's name to use that card's art.
 const relicArt = {
   key: 'art',
@@ -1820,11 +1885,35 @@ const startingPacksField = (base, label = 'Starting packs') => ({
       )
     )
 });
+// More starting relics (Dennis on Discord, Dec 11; user: "fair point will do"): the run starts with them too
+// (game: mod_hooks._starting_relics, campaign_expansion.start).
+const MORE_RELICS = 'More starting relics';
+const moreRelicsField = () => ({
+  key: 'more_starting_relics',
+  label: MORE_RELICS,
+  type: 'custom',
+  render: row =>
+    el(
+      'div',
+      { class: 'field wide' },
+      el('label', { text: MORE_RELICS }),
+      relicChips(
+        () => row.more_starting_relics,
+        v => {
+          if (v?.length) row.more_starting_relics = v;
+          else delete row.more_starting_relics;
+          changed();
+        },
+        { empty: 'Only the starting relic' }
+      )
+    )
+});
 // Fields of one extra loadout of a mod duelist (characters.json add[].loadouts).
 function LOADOUT() {
   return [
     { key: 'name', label: 'Name', type: 'text' },
     { key: 'starting_relic', label: 'Starting relic', type: 'select', options: relics },
+    moreRelicsField(),
     startingPacksField(row => loadoutPacks(row)),
     signatures(),
     {
@@ -1905,6 +1994,7 @@ const duelistFields = [
     type: 'select',
     options: () => [['random', 'A random relic'], ['none', 'No relic'], ...relics()]
   },
+  moreRelicsField(),
   signatures(),
   {
     key: 'loadouts',
@@ -1967,6 +2057,11 @@ function changedLoadouts(c, key, rerender) {
   );
   relic.value = row.starting_relic || '';
   relic.onchange = () => set('starting_relic', relic.value || undefined);
+  const more = relicChips(
+    () => c.loadouts?.[v]?.more_starting_relics,
+    v => set('more_starting_relics', v),
+    { empty: 'Only the starting relic' }
+  );
   // The game's list with its character pack written as "character", so it follows a new character pack.
   const own = game.characters.find(x => String(x.id) === key)?.pack;
   const basePacks = () => (base.starting_packs || []).map(p => (p === own ? OWN_PACK : p));
@@ -1992,6 +2087,7 @@ function changedLoadouts(c, key, rerender) {
       { class: 'form' },
       el('div', { class: 'field' }, el('label', { text: 'Name' }), name),
       el('div', { class: 'field' }, el('label', { text: 'Starting relic' }), relic),
+      el('div', { class: 'field wide' }, el('label', { text: MORE_RELICS }), more),
       el('div', { class: 'field wide' }, el('label', { text: 'Starting packs' }), startPacks),
       el(
         'div',
@@ -2824,7 +2920,7 @@ export const EDITORS = [
       fixedCode(
         'code/main.js',
         'JavaScript: runs when the game starts',
-        'Can show texts, play sounds and react to events (MODDING.md, "Code").'
+        'Can show texts, play sounds and react to events (Guide › Code).'
       ),
       fixedCode(
         'code/python/hooks.py',
@@ -3284,7 +3380,7 @@ export const EDITORS = [
             type: 'code',
             path: () => `relics/${k}.lua`,
             template: () =>
-              `-- Runs in every duel while the player owns ${game.relics.find(r => r.key === k)?.name || k} (the player is 0),\n-- beside the relic's own effect (or instead of it, with the box below).\n`,
+              `-- Runs in every duel while the player owns ${game.relics.find(r => r.key === k)?.name || k} (the player is 0),\n-- beside the relic's own effect (or instead of it, with the box below).\n-- Relic.Show() shows the relic's picture over the field, Relic.Flash() flashes its icon: call one when it acts.\n`,
             hint: 'Players are asked to trust the mod.'
           },
           relicPyField(
@@ -3760,15 +3856,28 @@ export const EDITORS = [
             ]
           },
           ifFields,
+          // The actions shown depend on the moment: duel effects for in-duel moments only (pages/events-plus.js actionFields).
           {
             key: 'do',
             label: 'Do',
-            type: 'list',
-            itemLabel: 'Action',
-            addLabel: 'Add an action',
-            fields: ACTION(),
-            title: actionTitle,
-            itemIcon: actionIcon
+            type: 'custom',
+            render: (e, rerender) =>
+              formOf(
+                [
+                  {
+                    key: 'do',
+                    label: 'Do',
+                    type: 'list',
+                    itemLabel: 'Action',
+                    addLabel: 'Add an action',
+                    fields: ACTION(PLUS.isDuelOn(e.on) ? 'duel' : 'event'),
+                    title: actionTitle,
+                    itemIcon: actionIcon
+                  }
+                ],
+                e,
+                rerender
+              )
           }
         ],
         title: e => EVENT_NAMES[e.on] || 'Event'
@@ -3836,7 +3945,7 @@ export const EDITORS = [
                 type: 'list',
                 itemLabel: 'Action',
                 addLabel: 'Add an action',
-                fields: ACTION(),
+                fields: ACTION('menu'),
                 title: actionTitle,
                 itemIcon: actionIcon
               }
@@ -3936,7 +4045,7 @@ const EVENT_NAMES = {
   ...PLUS.eventNames
 };
 // Fields of one action (events.json do[], menu button actions): text, toast, bubble, sound, picture, menu, go...
-function ACTION() {
+function ACTION(where) {
   return [
     { key: 'text', label: 'Banner text', type: 'text' },
     { key: 'toast', label: 'Small message', type: 'text' },
@@ -3961,7 +4070,7 @@ function ACTION() {
     },
     { key: 'seconds', label: 'Seconds', type: 'number', min: 1, max: 15 },
     { key: 'delay', label: 'Wait first (ms)', type: 'number', min: 0 },
-    ...PLUS.actionFields()
+    ...PLUS.actionFields(where)
   ];
 }
 // One-line summary of an action for the list.

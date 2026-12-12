@@ -25,7 +25,15 @@ import { tokenText } from './tokens.js';
 import { cpuSection } from './cpu-hints-editor.js';
 import { chainAskBox } from './chain-ask.js';
 import { groupRows, folderOf, folderField, syncFolders } from './folders.js';
-import { edoproButtons, fetchCardPicture, isRealCard, edoproPictureURL, officialScript } from './edopro.js';
+import { allArchetypes } from './archetypes.js';
+import {
+  edoproButtons,
+  fetchCardPicture,
+  isRealCard,
+  edoproPictureURL,
+  officialScript,
+  editableBlockScript
+} from './edopro.js';
 
 // Page state while the Maker is open (not saved): which card is open, which cards were switched to Lua before a script exists, and the list's search text.
 let selected = null; // {kind: 'add', index} or {kind: 'change', id}
@@ -65,6 +73,8 @@ export async function storeCardImage(card) {
     text: card.desc || cardText(card)
   });
   const bytes = new Uint8Array(await blob.arrayBuffer());
+  // A real picture that came while drawing (fetchRealPictures) wins over the drawn one.
+  if (!artSourcePath(card.id) && artPath(card.id) && !madeHere(card.id)) return;
   // removeAsset also forgets the preview URL of the picture before (the list and Overview showed the old one).
   removeAsset(`cards/art/${card.id}.jpg`);
   removeAsset(`cards/art/${card.id}.png`);
@@ -441,6 +451,9 @@ export function effectText(effects, card) {
     const meta = blk(cat, b.k);
     let t = fillBlock(meta?.[field] || (field === 'text' ? b.k : ''), b).replace(/\b(\d+) \1\b/g, '$1');
     // Movement blocks name only the verb ("return it"): where the card goes comes from the block's own setting.
+    // No "except" filter: the game destroys all other cards on the field (randomizer.lua; Puddin' on Discord, Dec 11: Demise).
+    if (cat === 'acts' && field === 'text' && b.k === 'destroy_all_except_sel' && !String(b.filter || '').trim())
+      t = 'destroy all other cards on the field';
     if (
       cat === 'acts' &&
       field === 'text' &&
@@ -625,6 +638,7 @@ export function renderCards(main, rerender) {
   const data = cards(),
     adds = data.add || [],
     changes = data.change || {};
+  fetchRealPicturesSoon(rerender);
   if (selected?.kind === 'add' && !adds[selected.index]) selected = null;
   if (selected?.kind === 'change' && !changes[selected.id]) selected = null;
   if (!selected && adds.length) selected = { kind: 'add', index: 0 };
@@ -812,11 +826,17 @@ function cardList(data, rerender) {
 // (card.ritual_for). A Ritual Monster's "Ritual Spell" panel shows and edits the same ritual_for of the mod's Ritual
 // Spells, so both sides always agree (user: "settings and selections inside the modmaker should be synched with each
 // other"). The game builds both (mod_hooks.build_block_cards) and writes the card text.
+// itch.io, Dec 11: "Elemental HERO Nova Master" ("1 'Elemental HERO' monster + 1 FIRE monster") and the Neos Fusions
+// ("Elemental HERO Neos (or 1 Fusion Monster that mentions it) + 1 Effect Monster") could not be made: archetypes
+// ({k:'arch', v:'Elemental HERO'}), any Effect Monster and "a card, or a Fusion Monster that mentions it" ({k:'mentions', v:id}).
 // The kinds of Fusion Material / Ritual Tribute a card can name: [stored kind, label]. Stored on the card as materials: [{kind: ..., ...}].
 export const MATERIAL_KINDS = [
   ['code', 'A specific card'],
+  ['mentions', 'A card, or a Fusion Monster that mentions it'],
+  ['arch', 'Any monster of an archetype'],
   ['race', 'Any monster of a Type'],
   ['attr', 'Any monster of an Attribute'],
+  ['effect', 'Any Effect Monster'],
   ['normal', 'Any Normal Monster'],
   ['low', 'Any Level 4 or lower monster'],
   ['high', 'Any Level 5 or higher monster']
@@ -855,13 +875,21 @@ export function materialsText(materials, index = cardIndex()) {
         ? `1 ${m.v} monster`
         : m.k === 'attr'
           ? `1 ${m.v} monster`
-          : m.k === 'normal'
-            ? '1 Normal Monster'
-            : m.k === 'low'
-              ? '1 Level 4 or lower monster'
-              : m.k === 'high'
-                ? '1 Level 5 or higher monster'
-                : '';
+          : m.k === 'mentions'
+            ? `"${index.get(Number(m.v))?.name || m.v}" (or 1 Fusion Monster that mentions it)`
+            : m.k === 'arch'
+              ? m.v
+                ? `1 "${m.v}" monster`
+                : ''
+              : m.k === 'effect'
+                ? '1 Effect Monster'
+                : m.k === 'normal'
+                  ? '1 Normal Monster'
+                  : m.k === 'low'
+                    ? '1 Level 4 or lower monster'
+                    : m.k === 'high'
+                      ? '1 Level 5 or higher monster'
+                      : '';
   const texts = (materials || []).map(one).filter(Boolean),
     counts = new Map();
   for (const t of texts) counts.set(t, (counts.get(t) || 0) + 1);
@@ -877,6 +905,7 @@ export function materialsText(materials, index = cardIndex()) {
 }
 // The line the game puts first on the card (mod_hooks.summon_text).
 export function summonText(card, index = cardIndex()) {
+  if (isRealCard(card.id) && !card.effects?.length) return ''; // its official script and text (officialSummonBox)
   if (isFusion(card) && card.materials?.length) return materialsText(card.materials, index);
   if (isRitualSpell(card) && card.ritual_for) {
     const m = index.get(Number(card.ritual_for));
@@ -1016,12 +1045,83 @@ export function followCardName(id, oldName, newName) {
 // True if another card already has this name.
 const cardIndexHasName = (name, except) => [...cardIndex().values()].some(c => c.id !== except && c.name === name);
 
+// An imported real card (EDOPro's ID) with no effect blocks runs its official script, which already summons it the
+// official way (mod-merge.js builtFromBlocks): the box says so instead of asking for materials (itch.io, Dec 11: imported
+// Elemental HERO Fusions "need manual fixing").
+function officialSummonBox(card, rerender, title, says) {
+  const stale = (isFusion(card) && card.materials?.length) || (isRitualSpell(card) && card.ritual_for);
+  const first = String(card.desc || '')
+      .split('\n')[0]
+      .trim(),
+    own = !!project.text[scriptPath(card.id)];
+  return el(
+    'section',
+    { class: 'panel summon-box' },
+    el('h4', { class: 'section' }, icon('card'), el('span', { text: title })),
+    el('p', { class: 'hint', text: says }),
+    isFusion(card) && first ? el('p', { class: 'hint', text: 'On the card: ' + first }) : null,
+    stale
+      ? el('p', {
+          class: 'warn-text',
+          text: 'The choices made here before are not used: its official script has its own.'
+        })
+      : null,
+    own ? el('p', { class: 'hint', text: 'It runs the Lua script in the Effect box below: change them there.' }) : null,
+    el(
+      'div',
+      { class: 'row wrap' },
+      own
+        ? null
+        : el(
+            'button',
+            {
+              type: 'button',
+              title: "Load the card's official EDOPro script into the Lua editor",
+              onclick: () => editOfficial(card, rerender)
+            },
+            icon('code'),
+            el('span', { text: 'Change them in its Lua…' })
+          ),
+      stale
+        ? el(
+            'button',
+            {
+              type: 'button',
+              onclick: () => {
+                delete card.materials;
+                delete card.ritual_for;
+                changed();
+                rerender();
+              }
+            },
+            icon('trash'),
+            el('span', { text: 'Clear the old choices' })
+          )
+        : null
+    )
+  );
+}
 // The Fusion Materials / Ritual line editor: card.materials for a Fusion Monster, card.ritual_for (the id of the Ritual
 // Monster) for a Ritual Spell; the game builds the card from them (mod_hooks.build_block_cards).
 function summonBox(card, rerender) {
   const index = cardIndex(),
     all = [...index.values()];
   const monsters = all.filter(c => c.type && !/Spell|Trap|Token/.test(c.type));
+  const official = isRealCard(card.id) && !card.effects?.length;
+  if (official && isFusion(card))
+    return officialSummonBox(
+      card,
+      rerender,
+      'Fusion Materials',
+      'Its official EDOPro script gives it the Fusion Materials its text names: "Polymerization" and other Fusion Spells use them.'
+    );
+  if (official && isRitualSpell(card))
+    return officialSummonBox(
+      card,
+      rerender,
+      'Ritual Summons',
+      'Its official EDOPro script Ritual Summons the monster its text names.'
+    );
   if (isFusion(card)) {
     const mats = card.materials || [];
     const set = list => {
@@ -1047,17 +1147,39 @@ function summonBox(card, rerender) {
             ? { k: 'race', v: 'Dragon' }
             : kind.value === 'attr'
               ? { k: 'attr', v: 'DARK' }
-              : { k: kind.value }
+              : kind.value === 'arch'
+                ? { k: 'arch', v: '' }
+                : { k: kind.value }
         );
       let value = null;
-      if (m.k === 'code')
+      if (m.k === 'code' || m.k === 'mentions')
         value = cardNameInput(
           index.get(Number(m.v))?.name,
           monsters,
-          id => update(id ? { k: 'code', v: id } : { k: 'code' }),
+          id => update(id ? { k: m.k, v: id } : { k: m.k }),
           'Card name'
         );
-      else if (m.k === 'race' || m.k === 'attr') {
+      else if (m.k === 'arch') {
+        const listId = 'arch-' + Math.random().toString(36).slice(2);
+        const input = el('input', {
+          type: 'text',
+          list: listId,
+          placeholder: 'Archetype, like Elemental HERO',
+          'aria-label': 'Archetype',
+          value: m.v || ''
+        });
+        input.onchange = () => update({ k: 'arch', v: input.value.trim() });
+        value = el(
+          'span',
+          { class: 'card-name-input' },
+          input,
+          el(
+            'datalist',
+            { id: listId },
+            ...[...new Set(allArchetypes().map(([, name]) => name))].map(n => el('option', { value: n }))
+          )
+        );
+      } else if (m.k === 'race' || m.k === 'attr') {
         const options = m.k === 'race' ? RACES : ATTRIBUTES.filter(a => a !== 'DIVINE');
         value = el(
           'select',
@@ -1085,7 +1207,11 @@ function summonBox(card, rerender) {
         )
       );
     });
-    const missing = mats.filter(m => m.k === 'code' && !index.has(Number(m.v))).length;
+    const missing = mats.filter(
+      m =>
+        ((m.k === 'code' || m.k === 'mentions') && !index.has(Number(m.v))) ||
+        (m.k === 'arch' && !String(m.v || '').trim())
+    ).length;
     return el(
       'section',
       { class: 'panel summon-box' },
@@ -1107,7 +1233,12 @@ function summonBox(card, rerender) {
       ),
       mats.length === 1 ? el('p', { class: 'warn-text', text: 'A Fusion Monster needs at least 2 materials.' }) : null,
       !mats.length ? el('p', { class: 'warn-text', text: 'Without materials it cannot be Fusion Summoned.' }) : null,
-      missing ? el('p', { class: 'error', text: 'Type a card name from the list for each "A specific card".' }) : null,
+      missing
+        ? el('p', {
+            class: 'error',
+            text: 'Type a card name from the list for each card material, and an archetype for each archetype material.'
+          })
+        : null,
       mats.length >= 2 && !missing
         ? el('p', { class: 'hint', text: 'On the card: ' + materialsText(mats, index) })
         : null
@@ -1196,6 +1327,12 @@ function summonBox(card, rerender) {
       { class: 'panel summon-box' },
       el('h4', { class: 'section' }, icon('card'), el('span', { text: 'Ritual Spell' })),
       el('p', { class: 'hint', text: 'The Ritual Spell that Ritual Summons this card.' }),
+      official
+        ? el('p', {
+            class: 'hint',
+            text: 'Its official EDOPro script lets the Ritual Spell its text names summon it. Your own Ritual Spells can summon it too.'
+          })
+        : null,
       mine.length
         ? el(
             'div',
@@ -1209,7 +1346,9 @@ function summonBox(card, rerender) {
               )
             )
           )
-        : el('p', { class: 'warn-text', text: 'No Ritual Spell summons it yet.' }),
+        : official
+          ? null
+          : el('p', { class: 'warn-text', text: 'No Ritual Spell summons it yet.' }),
       el(
         'div',
         { class: 'row' },
@@ -1242,27 +1381,36 @@ function effectBox(card, rerender) {
         toast('Give the card an ID first.', { level: 'error' });
         return;
       }
+      // Blocks become the Lua script that does the same (user, Dec 12: "allow players to edit the lua of a card's
+      // effect even if that effect was built with blocks"). The card keeps the text the blocks wrote, since the game
+      // only writes text for cards that still have blocks.
       if (card.effects?.length) {
         const ok = await ask({
-          title: 'Use a Lua script instead?',
+          title: 'Edit the effect as Lua?',
           icon: 'code',
-          text: "The card's effect will be its Lua script only. Its blocks are removed (you can undo).",
+          text: 'The blocks become a Lua script that does exactly the same, which you can then change or add to. The card keeps its text (you can undo).',
           buttons: [
-            { label: 'Use a Lua script', value: true, kind: 'primary' },
+            { label: 'Turn the blocks into Lua', value: true, kind: 'primary' },
             { label: 'Keep the blocks', value: false }
           ]
         });
         if (!ok) return;
-        const old = card.effects;
+        const old = { effects: card.effects, desc: card.desc, script: project.text[script] };
+        if (!card.desc?.trim()) card.desc = cardText(card);
+        project.text[script] = editableBlockScript(card);
         delete card.effects;
-        toast('Removed the blocks.', {
+        toast('The blocks are now a Lua script.', {
+          level: 'ok',
           action: {
             label: 'Undo',
             icon: 'undo',
             run: () => {
-              card.effects = old;
+              card.effects = old.effects;
+              if (old.desc === undefined) delete card.desc;
+              else card.desc = old.desc;
+              if (old.script === undefined) delete project.text[script];
+              else project.text[script] = old.script;
               luaChosen.delete(card);
-              if (project.text[script] === LUA_TEMPLATE(id, card.name)) delete project.text[script];
               changed();
               rerender();
             }
@@ -1342,8 +1490,13 @@ function effectBox(card, rerender) {
   }
   if (mode === 'blocks') {
     const text = effectText(card.effects, card);
+    // A real card imported without a script (a YGOPRODeck JSON) runs its official EDOPro script in the game.
+    const official = !card.effects?.length && isRealCard(id);
     box.append(
-      el('div', { class: 'effect-preview' + (text ? '' : ' empty'), text: text || 'No effect yet.' }),
+      el('div', {
+        class: 'effect-preview' + (text ? '' : ' empty'),
+        text: text || (official ? 'Its official EDOPro script (load it below to see or change it).' : 'No effect yet.')
+      }),
       el(
         'div',
         { class: 'row wrap' },
@@ -1362,7 +1515,31 @@ function effectBox(card, rerender) {
           },
           icon('blocks'),
           el('span', { text: card.effects?.length ? 'Edit the blocks…' : 'Build the effect from blocks…' })
-        )
+        ),
+        card.effects?.length
+          ? el(
+              'button',
+              {
+                type: 'button',
+                title: 'Turn the blocks into the Lua script that does the same, to change it by hand',
+                onclick: () => choose('lua')
+              },
+              icon('code'),
+              el('span', { text: 'Edit as Lua…' })
+            )
+          : null,
+        official
+          ? el(
+              'button',
+              {
+                type: 'button',
+                title: "Load the card's official EDOPro script into the Lua editor",
+                onclick: () => editOfficial(card, rerender)
+              },
+              icon('code'),
+              el('span', { text: 'Edit its Lua…' })
+            )
+          : null
       ),
       startFrom(card, rerender),
       el('small', {
@@ -1382,6 +1559,33 @@ function effectBox(card, rerender) {
       codeEditor(script, { template: LUA_TEMPLATE(id, card.name) })
     );
   return box;
+}
+// An imported real card's official script copied into the mod, to edit it in the Lua box (user, Dec 12: "if players
+// import cards with lua script allow them to directly edit the lua of the imported cards in the editor").
+async function editOfficial(card, rerender) {
+  const text = await officialScript(card.id);
+  if (!text) {
+    toast('Its official script could not be loaded (no internet, or EDOPro has no script for this ID).', {
+      level: 'error'
+    });
+    return;
+  }
+  const script = scriptPath(card.id);
+  project.text[script] = text;
+  changed();
+  rerender();
+  toast('Loaded its official script. Changes you make here replace it in your mod.', {
+    level: 'ok',
+    action: {
+      label: 'Undo',
+      icon: 'undo',
+      run: () => {
+        delete project.text[script];
+        changed();
+        rerender();
+      }
+    }
+  });
 }
 // Copies a game card's text and stats into the new card as a starting point.
 function startFrom(card, rerender) {
@@ -1804,6 +2008,47 @@ function editChange(id, c, rerender) {
 // A card with a real card's ID (below the mods' own IDs) and no art of its own: its real picture can come from EDOPro.
 const needsRealPicture = card =>
   isRealCard(card.id) && !artSourcePath(card.id) && (!artPath(card.id) || madeHere(card.id));
+// Real cards (EDOPro IDs) the Maker had to draw get their real picture from EDOPro by themselves, not only from "Add
+// cards" (user, Dec 12: "make imported cards from the existing database also autoimport their card images as well, that
+// way you don't have to use placeholders"): cards from a card list, typed in by hand, in a mod opened from a ZIP, or whose
+// fetch failed before. Each card is tried once while the Maker is open; six at a time. Resolves to how many it got.
+const triedPictures = new Set();
+let picturesRunning = null;
+export function fetchRealPictures() {
+  if (picturesRunning) return picturesRunning;
+  const queue = (cards().add || [])
+    .filter(c => needsRealPicture(c) && !triedPictures.has(Number(c.id)))
+    .map(c => Number(c.id));
+  if (!queue.length) return Promise.resolve(0);
+  for (const id of queue) triedPictures.add(id);
+  let got = 0;
+  picturesRunning = Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (queue.length) {
+        try {
+          await fetchCardPicture(queue.shift());
+          got++;
+        } catch {}
+      }
+    })
+  ).then(() => {
+    picturesRunning = null;
+    if (got) changed();
+    return got;
+  });
+  return picturesRunning;
+}
+// The same in the background, drawing the page again when pictures came.
+export function fetchRealPicturesSoon(rerender) {
+  fetchRealPictures().then(got => {
+    if (got) {
+      toast(`Got the real picture${got === 1 ? '' : 's'} of ${got} card${got === 1 ? '' : 's'} from EDOPro.`, {
+        level: 'ok'
+      });
+      rerender?.();
+    }
+  });
+}
 // Fetches EDOPro's picture for the card and stores it as the card's picture.
 async function getRealPicture(card, rerender) {
   try {

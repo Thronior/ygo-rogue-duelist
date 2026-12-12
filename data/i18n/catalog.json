@@ -33772,5 +33772,323 @@
   "en": "Touch screens: hold a card in a duel to read it, let go to close it.",
   "kind": "exact",
   "ctx": "Dec 11, Settings > Gameplay: Hold to Read Cards (touch screens)"
+ },
+ {
+  "group": "ui",
+  "en": "Pick nothing?",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "Pick nothing",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "If you pick no cards, this relic's effect does nothing.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "{0} of {1} slots still empty. Tap one to choose a duelist.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Watch CPU duel tournament empty-slot count; Firefox notice \"Don't show this again\""
+ },
+ {
+  "group": "ui",
+  "en": "Don't show this again",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Watch CPU duel tournament empty-slot count; Firefox notice \"Don't show this again\""
+ },
+ {
+  "group": "ui",
+  "en": "Buy every card, pack and deck you can afford",
+  "kind": "exact",
+  "ctx": {
+   "Buy every card, pack and deck you can afford": "Dec 11 evening, Endless shop: tooltip of the Buy all button",
+   "Cause of defeat": "Dec 11 evening, run end: button that swaps a lost run's deck back to its cause of defeat"
+  }
+ },
+ {
+  "group": "ui",
+  "en": "Cause of defeat",
+  "kind": "exact",
+  "ctx": {
+   "Buy every card, pack and deck you can afford": "Dec 11 evening, Endless shop: tooltip of the Buy all button",
+   "Cause of defeat": "Dec 11 evening, run end: button that swaps a lost run's deck back to its cause of defeat"
+  }
+ },
+ {
+  "group": "ui",
+  "en": "Ritual Summon these with a Ritual Spell from your hand.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Thousand-Hand Rite, Extra Deck pile note on how its Ritual Monsters are summoned"
+ },
+ {
+  "group": "ui",
+  "en": "Search by card name",
+  "kind": "exact",
+  "ctx": "Dec 12 (search by card name): Mod Maker action block that adds named cards from a zone to the hand"
+ },
+ {
+  "group": "ui",
+  "en": "Tournament settings",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Single elimination",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Double elimination",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Best of {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Starting LP: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turn limit: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Opening hand: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "This tournament has started, so its settings can't change. Start a new tournament to change them.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Settings apply to the next tournament and are remembered on this device.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Format",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Double elimination: a duelist is out after losing two matches.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Match length",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "A drawn duel counts for neither duelist. After 3 draws in one match, a coin toss decides it.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Starting LP",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turn limit",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "After turn {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turns count both duelists. At the limit, more LP wins; equal LP is a draw.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Opening hand",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Duel speed",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "The playback speed the tournament starts at.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Keep current",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Shuffle the bracket at the start",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Start the next duel by itself",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Winners' final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' round {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' bracket",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Grand final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Bracket reset",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Skip match",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "After {0} draws in one match, a coin toss sent {1} through.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Equal LP at the turn limit: a draw, so it is played again.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Equal LP at the turn limit: a draw.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "{0} wins on LP at the turn limit.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "{0}: {1} vs {2}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.",
+  "kind": "exact",
+  "ctx": "relic_fusions.py machine_kings_coating description (Dec 12: starting-hand Metalmorph)"
+ },
+ {
+  "group": "ui",
+  "en": "Or paste a mod's GitHub link: its repository (the .zip of its latest release) or a .zip on GitHub.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Install from link",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Mod's GitHub link",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Paste a mod's GitHub link first.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Downloading the mod…",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "The game can only download mods from GitHub (other sites block it). Put the mod's .zip on GitHub: a release of a repository, or the .zip in it.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "A GitHub link must be the mod's repository (https://github.com/<owner>/<repo>, with the .zip attached to its latest release) or a .zip file on GitHub.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
  }
 ]

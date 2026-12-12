@@ -214,16 +214,33 @@ export function smartContext(e, p, L, prompt = null) {
       [...q(0, L.MZONE), ...q(1, L.MZONE)].some(c => enabled(c) && name(c) === 'Prime Material Dragon')
     )
       return 0;
-    const reduction = (e.aiModifiers?.statRelics?.[1 - p] || [])
-      .filter(r => r.effect === 'reduce')
-      .reduce((v, r) => v + (r.amount || 0), 0);
     const count = (side, key) => relics(side).filter(k => k === key).length;
+    /* Retribution Ward (fused relic): their effect damage is 400 lower (CPU sees the new relics, Dec 12). */ const reduction =
+      (e.aiModifiers?.statRelics?.[1 - p] || [])
+        .filter(r => r.effect === 'reduce')
+        .reduce((v, r) => v + (r.amount || 0), 0) +
+      400 * count(1 - p, 'retribution_ward');
     const dealt = Math.floor(
       Math.max(0, raw - reduction) *
         1.5 ** (count(1 - p, 'cursed_hollow_chalice') + count(p, 'burn_proficiency')) *
         0.5 ** count(1 - p, 'cursed_defense_proficiency')
     );
     return remedy ? -dealt : dealt;
+  };
+  // The same for effect damage we take (CPU sees the new relics, Dec 12: Funeral Pyre / Inferno Crown burn; our Retribution Ward lowers it).
+  const burnTaken = raw => {
+    const count = (side, key) => relics(side).filter(k => k === key).length,
+      reduction =
+        (e.aiModifiers?.statRelics?.[p] || [])
+          .filter(r => r.effect === 'reduce')
+          .reduce((v, r) => v + (r.amount || 0), 0) +
+        400 * count(p, 'retribution_ward');
+    const taken = Math.floor(
+      Math.max(0, raw - reduction) *
+        1.5 ** (count(p, 'cursed_hollow_chalice') + count(1 - p, 'burn_proficiency')) *
+        0.5 ** count(p, 'cursed_defense_proficiency')
+    );
+    return remedy ? -taken : taken;
   };
   // A face-up Bad Reaction to Simochi or Nurse Reficule the Fallen One on the other side turns this side's healing into
   // damage (user, 2026-11-23, after Twist on Discord saw the CPU heal itself to death under Simochi): every heal rule asks here.
@@ -247,6 +264,12 @@ export function smartContext(e, p, L, prompt = null) {
         if (key === 'cursed_hollow_chalice' && side === defender) factor *= 1.5;
         if (key === 'battle_proficiency' && side === attacker && !scorch) factor *= 1.5;
         if (key === 'cursed_defense_proficiency' && (!scorch || side === defender)) factor *= 0.5;
+        /* Retribution Ward halves the battle damage its owner takes (CPU sees the new relics, Dec 12). */ if (
+          key === 'retribution_ward' &&
+          side === defender &&
+          !scorch
+        )
+          factor *= 0.5;
       }
     if (scorch) factor *= 0.5;
     return Math.floor(Math.max(0, raw) * factor);
@@ -1054,8 +1077,10 @@ export function smartContext(e, p, L, prompt = null) {
       /exactly equal/.test(e.cards.get(spell.code)?.desc || '')
     );
   };
+  // Ritual Archive and Unbound Rite: our Ritual Spells also Ritual Summon from the Deck (CPU sees the new relics, Dec 12).
+  const ritualPool = () => (relic(p, 'ritual_archive') || relic(p, 'unbound_rite') ? [...hand, ...q(p, L.DECK)] : hand);
   // True when Ritual Spell `c` has a Ritual Monster in hand with enough material available.
-  const ritualReady = c => hand.some(m => matchesRitual(c, m) && ritualMaterialReady(c, m));
+  const ritualReady = c => ritualPool().some(m => matchesRitual(c, m) && ritualMaterialReady(c, m));
   // lvl(c): Level (engine value, else pool data). race(c): printed Type as a name such as 'Dragon'.
   const lvl = c => c.level ?? e.cards.get(c.code)?.level ?? 0,
     race = c => e.cards.get(c.code)?.race || '';
@@ -1157,7 +1182,7 @@ export function smartContext(e, p, L, prompt = null) {
   // Score for a Ritual Spell `c` that summons `targetName`: -1 when that monster is not in hand or the material is missing,
   // otherwise `extra` (default 95).
   function ritualGate(c, targetName, extra) {
-    const t = hand.find(c => name(c) === targetName);
+    const t = ritualPool().find(c => name(c) === targetName);
     if (!t) return -1;
     if (!ritualReady(c)) return -1;
     // The Masked Beast has no effect; never trade away a stronger face-up monster for it.
@@ -1301,9 +1326,14 @@ export function smartContext(e, p, L, prompt = null) {
         );
       return (
         (isRemoval(n) ||
-          ['Mystical Space Typhoon', 'Dust Tornado', 'Breaker the Magical Warrior', 'De-Spell', 'Remove Trap'].includes(
-            n
-          )) &&
+          [
+            'Mystical Space Typhoon',
+            'Dust Tornado',
+            'Breaker the Magical Warrior',
+            'De-Spell',
+            'Remove Trap',
+            'Old Vindictive Magician' /* flag Dec 11 (dc3cfe46) */
+          ].includes(n)) &&
         (link.targets || []).some(
           t => t.controller === c.controller && t.location === c.location && t.sequence === c.sequence
         )
@@ -1471,6 +1501,8 @@ export function smartContext(e, p, L, prompt = null) {
       lvl(target) >= 7
     )
       return false;
+    if (relicWarded(source, target, { destroy, targeting })) return false;
+    if (destroy && oceanAegis(target)) return false;
     if (!face(target) || !enabled(target)) return true;
     const sourceCard = source && typeof source === 'object' ? source : null,
       sourceType = Number((sourceCard && data(sourceCard).type) || 0);
@@ -1617,6 +1649,36 @@ export function smartContext(e, p, L, prompt = null) {
     )
       return false;
     return true;
+  }
+  // CPU sees the new relics (Dec 12): protections a relic gives a face-up monster that its card text does not show.
+  // Overwhelming Power negates the first effect each turn that targets its owner's Level 7+ monsters (and destroys our card);
+  // Substitution Jutsu swaps a targeted "Ninja" out; while "The Sanctuary in the Sky" is face-up, Blessing of Mars leaves
+  // "Agent" monsters unaffected by Spells/Traps other than the Sanctuary, and Agents of Heaven by their opponent's; Legacy of
+  // the Sword keeps a monster with 2 or more Equip Spells from destruction by card effects.
+  function relicWarded(source, target, { destroy = false, targeting = false, kind = 0 } = {}) {
+    if (!target || target.location !== L.MZONE || !face(target)) return false;
+    const side = target.controller ?? 1 - p,
+      sourceCard = source && typeof source === 'object' ? source : null,
+      opponent = (sourceCard?.controller ?? p) !== side;
+    kind ||= Number((sourceCard && data(sourceCard).type) || 0);
+    if (
+      targeting &&
+      opponent &&
+      lvl(target) >= 7 &&
+      relic(side, 'overwhelming_power') &&
+      e.overwhelmingTurn?.[side] !== e.turn
+    )
+      return true;
+    if (targeting && opponent && relic(side, 'substitution_jutsu') && setMatch(target, 0x2b)) return true;
+    if (
+      kind & 6 &&
+      setMatch(target, 0x44) &&
+      ((relic(side, 'blessing_of_mars') && !(sourceCard && name(sourceCard) === 'The Sanctuary in the Sky')) ||
+        (opponent && relic(side, 'agents_of_heaven'))) &&
+      [0, 1].some(s => q(s, L.SZONE).some(x => x.sequence === 5 && face(x) && name(x) === 'The Sanctuary in the Sky'))
+    )
+      return true;
+    return destroy && relic(side, 'legacy_of_the_sword') && equippedCount(target, 0x40000) >= 2;
   }
   // umi: Umi or A Legendary Ocean is face-up and working.
   const umi = activeLocks.some(c => ['Umi', 'A Legendary Ocean'].includes(name(c)));
@@ -2029,10 +2091,24 @@ export function smartContext(e, p, L, prompt = null) {
   }
   // Battle immunity printed on a card. Some of it only holds on its controller's turn or against certain attackers; with
   // no attacker to judge by, those still count, so plans stay cautious. turn: whose turn the battle happens on.
+  // flag Dec 12 (6ae9e3e3): Aegis of the Ocean Dragon Lord resolved this turn (duel.js oceanAegis): its activator's face-up
+  // Level 3 or lower WATER monsters cannot be destroyed by battle or card effects until the End Phase. Tribute to the
+  // Doomed went twice at a Gagagigo that A Legendary Ocean had made Level 3.
+  function oceanAegis(c) {
+    return (
+      !!c &&
+      c.location === L.MZONE &&
+      face(c) &&
+      lvl(c) <= 3 &&
+      hasAttribute(c, 'WATER') &&
+      e.oceanAegis?.[c.controller ?? 1 - p] === `${e.turn}/${e.presentationDuel}`
+    );
+  }
   // battleProof(c, attacker, turn): the card cannot be destroyed by that battle (printed text, a few attacker-dependent monsters,
   // or the Trapbound Idol shadow relic for Trap Monsters).
   function battleProof(c, attacker = null, turn = e.player) {
     const n = name(c);
+    if (oceanAegis(c)) return true;
     if (data(c).type & 0x100 && relic(c.controller ?? p, 'cursed_trapbound_idol')) return true;
     if (n === 'Rocket Warrior') return turn === (c.controller ?? p);
     if (attacker) {
@@ -2289,7 +2365,8 @@ export function smartContext(e, p, L, prompt = null) {
     const overDamage = over.reduce(
       (n, c) =>
         n +
-        Math.floor(battleDamage(atk(c)) * (halfDamage(c) ? 0.5 : 1)) * Math.max(0, swings(c) - (c.attack_count || 0)),
+        Math.floor(battleDamage(atk(c) + feralBonus(c, p)) * (halfDamage(c) ? 0.5 : 1)) *
+          Math.max(0, swings(c) - (c.attack_count || 0)),
       0
     );
     if (blockers.length && theyPick(blockers)) return overDamage + patricianSum(ready, blockers, extra);
@@ -2310,7 +2387,10 @@ export function smartContext(e, p, L, prompt = null) {
   function patricianSum(ready, blockers, extra) {
     const strikers = [
       ...ready.flatMap(c =>
-        Array(Math.max(0, swings(c) - (c.attack_count || 0))).fill({ v: atk(c), f: halfDamage(c) ? 0.5 : 1 })
+        Array(Math.max(0, swings(c) - (c.attack_count || 0))).fill({
+          v: atk(c) + feralBonus(c, p),
+          f: halfDamage(c) ? 0.5 : 1
+        })
       ),
       ...extra.map(v => ({ v, f: 1 }))
     ].sort((a, b) => b.v - a.v);
@@ -2345,7 +2425,7 @@ export function smartContext(e, p, L, prompt = null) {
   function battleSum(ready, blockers, extra, sweep) {
     const strikers = [
       ...ready.flatMap(c => {
-        const one = { v: atk(c), f: halfDamage(c) ? 0.5 : 1, d: true };
+        const one = { v: atk(c) + feralBonus(c, p), f: halfDamage(c) ? 0.5 : 1, d: true, again: rampager(c, p) };
         // Once it has attacked, Asura Priest can only go on through the monsters left.
         if (attacksAll(c) && (sweep || c.attack_count)) return blockers.map(() => ({ ...one, d: false }));
         if (attacksAll(c)) return [one];
@@ -2356,7 +2436,8 @@ export function smartContext(e, p, L, prompt = null) {
       ...extra.map(v => ({ v, f: 1, d: true }))
     ].sort((a, b) => a.v - b.v);
     const direct = x => (x.d ? x.v * x.f : 0);
-    let damage = 0;
+    let damage = 0,
+      rampaged = false;
     for (const t of blockers) {
       if (face(t) && (resilient(t) || ['Newdoria', 'Reflect Bounder'].includes(name(t)))) return 0;
       // The attacker that clears it at the least cost to the direct attacks: the weakest, or one whose damage is halved
@@ -2366,7 +2447,12 @@ export function smartContext(e, p, L, prompt = null) {
         if (clears(strikers[j].v, t) && (i < 0 || direct(strikers[j]) < direct(strikers[i]))) i = j;
       if (i < 0) return 0;
       if (face(t) && t.position & 1) damage += Math.floor(battleDamage(strikers[i].v - power(t)) * strikers[i].f);
-      strikers.splice(i, 1);
+      // Stampede / Pack of Tyrants: once per turn the Dinosaur that destroyed it attacks again in a row.
+      const used = strikers.splice(i, 1)[0];
+      if (used.again && !rampaged) {
+        rampaged = true;
+        strikers.push({ ...used, again: false });
+      }
     }
     return damage + strikers.reduce((v, x) => v + (x.d ? Math.floor(battleDamage(x.v) * x.f) : 0), 0);
   }
@@ -2403,7 +2489,17 @@ export function smartContext(e, p, L, prompt = null) {
         spells = hand.filter(x => (data(x).type & 0x82) === 0x82 && matchesRitual(x, c)).length;
       if (copies > Math.max(1, spells)) return 100;
     }
-    return base + (['Marshmallon', 'Spirit Reaper'].includes(n) && effectsEnabled(p) && !c.is_disabled ? 1000 : 0);
+    // flag Dec 11 (bc10c98d): a face-up battle floater on the field is a blocker that replaces itself (Pyramid Turtle); Revival
+    // of Dokurorider paid it and Manju while two Dragon Zombies sat in hand. Sangan and Witch trigger on a Tribute anyway.
+    const floater =
+      c.location === L.MZONE &&
+      face(c) &&
+      battleFloaters.has(n) &&
+      !['Sangan', 'Witch of the Black Forest'].includes(n);
+    return (
+      base +
+      ((['Marshmallon', 'Spirit Reaper'].includes(n) || floater) && effectsEnabled(p) && !c.is_disabled ? 1000 : 0)
+    );
   }
   // True for monsters whose battle damage to the opponent is halved (Susa Soldier).
   function halfDamage(c) {
@@ -2428,11 +2524,33 @@ export function smartContext(e, p, L, prompt = null) {
   // Attacks a monster makes each Battle Phase. Players won with Hayabusa Knight swinging twice where the CPU counted
   // one attack and summoned something else (replay review 2026-11-18: d0a3dc3f7b74@11, 35b2a28ae2fb@5).
   function swings(c) {
-    return ['Hayabusa Knight', 'Mataza the Zapper'].includes(name(c)) &&
+    return (['Hayabusa Knight', 'Mataza the Zapper'].includes(name(c)) &&
       effectsEnabled(c.controller ?? p) &&
-      !c.is_disabled
+      !c.is_disabled) ||
+      legacyTwice(c)
       ? 2
       : 1;
+  }
+  // CPU sees the new relics (Dec 12). Legacy of the Sword: a monster equipped with 2 or more Equip Spells attacks twice each
+  // Battle Phase. Stampede and Pack of Tyrants: once per turn a Dinosaur that destroys a monster by battle attacks again in a row.
+  // Feral Instinct: Beast, Beast-Warrior and Winged Beast monsters gain 300 ATK during their owner's Battle Phase (live ATK
+  // shows it only then, so plans made before it add it).
+  function legacyTwice(c) {
+    return c?.location === L.MZONE && relic(c.controller ?? p, 'legacy_of_the_sword') && equippedCount(c, 0x40000) >= 2;
+  }
+  // Titan's Charge (older relic, missing until Dec 12) does the same for a Level 7 or higher monster.
+  function rampager(c, side = c?.controller ?? p) {
+    return (
+      ((relic(side, 'stampede') || relic(side, 'pack_of_tyrants')) && statRace(c) === 'Dinosaur') ||
+      (relic(side, 'titans_charge') && lvl(c) >= 7)
+    );
+  }
+  function feralBonus(c, side = c?.controller ?? p) {
+    return relic(side, 'feral_instinct') &&
+      !(e.player === side && e.phase >= 8 && e.phase <= 0x80) &&
+      ['Beast', 'Beast-Warrior', 'Winged Beast'].includes(statRace(c))
+      ? 300
+      : 0;
   }
   // The strongest monster we could still Normal Summon without Tributes to join this turn's attack.
   // Attack values of the monster(s) we could Normal Summon for free (Level 4 or lower) this turn, best total first; [] if none.
@@ -3685,9 +3803,20 @@ export function smartContext(e, p, L, prompt = null) {
         ))
     );
   }
+  // Royal Guard (fused relic) and Loyalty (older relic, missing until Dec 12): "Your opponent cannot take control of monsters you control."
+  function controlLocked(side) {
+    return relic(side, 'royal_guard') || relic(side, 'loyalty');
+  }
   // Can a Spell that takes control (Snatch Steal, Change of Heart, Brain Control, Enemy Controller) legally take monster `c`?
   function controlTarget(c, spellName = null) {
     if (c.is_immune || (spellWarded(c) && spellName !== 'Snatch Steal')) return false;
+    // CPU sees the new relics (Dec 12): Royal Guard (their monsters cannot change control), and the relic wards of removalAffects
+    // (Overwhelming Power, Substitution Jutsu, the Agents' relics) against a Spell.
+    if (
+      (c.controller ?? 1 - p) !== p &&
+      (controlLocked(c.controller ?? 1 - p) || relicWarded({ controller: p }, c, { targeting: true, kind: 2 }))
+    )
+      return false;
     // flag Dec 7 (cde8b7f28b, cb8a84006f, 5f351e5417, 986c64cdee): every caller is a Spell (Snatch Steal, Change of Heart,
     // Brain Control, Enemy Controller) and the player's relics are public: Normal Barrier keeps their Normal Monsters
     // unaffected by our Spells, and Boss Monster negates the first targeting effect on their face-up Level 7+ monster.
@@ -4909,6 +5038,25 @@ export function smartContext(e, p, L, prompt = null) {
           /(?:When|If) this (?:card|face-up card) (?:is|was) (?:destroyed|sent (?:from the field )?to the (?:GY|Graveyard))/i.test(
             e.cards.get(foe.code)?.desc || ''
           ));
+      // flag Dec 11 (931bca54): defending and still standing, she waits for a better attacker still to come (she banished a
+      // Shining Angel that only bounced off her, then Chaos Sorcerer and Breaker attacked directly).
+      if (
+        !ddDies &&
+        !foeDies &&
+        !attacking &&
+        e.player !== p &&
+        enemy.some(
+          x =>
+            !same(x, foe) &&
+            face(x) &&
+            x.position & 1 &&
+            !x.attack_disabled &&
+            !(x.attack_count > 0) &&
+            !attackBlocked(x, 1 - p) &&
+            targetValue(x) > targetValue(foe)
+        )
+      )
+        return -1;
       return ddDies || (!foeDies && targetValue(foe) >= targetValue(live) - 300) || (foeDies && floats) ? 90 : -1;
     }
     // Skill Drain's own-drawback handling (ownDrainValue), then the Tier 4 and Soul card rules.
@@ -5301,10 +5449,12 @@ export function smartContext(e, p, L, prompt = null) {
           !reservedForRemoval(attacker)
           ? 95
           : -1;
+      // flag Dec 11 (dc3cfe46, edcb2423): not on a monster our own chain already destroys (Old Vindictive Magician, Raigeki Break).
       return canBattle &&
         enemy.some(
           x =>
             !moonPending(x) &&
+            !reservedForRemoval(x) &&
             face(x) &&
             x.position & 1 &&
             moonAttackers().some(a => atk(a) > (x.defense ?? 0) && atk(a) <= atk(x))
@@ -5505,7 +5655,15 @@ export function smartContext(e, p, L, prompt = null) {
 
     // damageStep: we are inside the Damage Step (phases 32 and 64 are the Damage Step and damage calculation).
     const damageStep = e.inDamageStep || e.phase === 32 || e.phase === 64;
-    if (e.player !== p && !damageStep && !spent && damageStepModifiers.has(n)) return -1;
+    // Shadow Spell's "cannot attack" goes before their attack is declared (flag Dec 11, 7211fe57; deck_policy).
+    if (
+      e.player !== p &&
+      !damageStep &&
+      !spent &&
+      damageStepModifiers.has(n) &&
+      !(n === 'Shadow Spell' && deck.shadowSpellPreAttack())
+    )
+      return -1;
     if (
       chain &&
       attackStops.has(n) &&
@@ -7084,7 +7242,8 @@ export function smartContext(e, p, L, prompt = null) {
       return -1;
     if (n === 'Snatch Steal') return enemy.some(x => snatchStealWorthy(x)) ? 110 : -1;
     if (n === 'Mind Control')
-      return enemy.some(x => face(x)) &&
+      return !controlLocked(1 - p) &&
+        enemy.some(x => face(x)) &&
         (canBattle || hand.some(t => effectiveLevel(t, true) > 4 && effectiveLevel(t, true) <= 6))
         ? 105
         : -1;
@@ -7227,7 +7386,7 @@ export function smartContext(e, p, L, prompt = null) {
     // deck trace, 2026-11-28). Then only when it beats every monster that can attack us; Defense walls such as Royal
     // Magical Library do not take blockers, and Dokurorider is the body Ritual Weapon needs to break them.
     if (n === 'Revival of Dokurorider') {
-      const rider = hand.find(x => name(x) === 'Dokurorider');
+      const rider = ritualPool().find(x => name(x) === 'Dokurorider');
       if (!rider) return -1;
       const handLevels = hand.filter(x => data(x).type & 1 && !same(x, rider)).reduce((sum, x) => sum + lvl(x), 0);
       const attackers = Math.max(0, ...enemy.filter(x => face(x) && x.position & 1).map(atk));
@@ -7240,7 +7399,7 @@ export function smartContext(e, p, L, prompt = null) {
     // The Chef deck review, 2026-11-30b (MAGIKYLE): never pay a stronger monster we keep on the field for a weaker Ritual Monster.
     // With a face-up Crab Turtle (2550) as the only material, Hamburger Recipe Tributed it for a 2000 Hungry Burger (3 of 50).
     if (d.type & 0x80 && spell)
-      return hand.some(
+      return ritualPool().some(
         m =>
           matchesRitual(c, m) &&
           ritualMaterialReady(
@@ -8263,7 +8422,7 @@ export function smartContext(e, p, L, prompt = null) {
       return gain > loss ? 96 : -1;
     }
     if (n === 'Creature Swap') {
-      if (swapFlipFirst()) return -1; // flag Dec 8
+      if (swapFlipFirst() || controlLocked(1 - p)) return -1; // flag Dec 8; Royal Guard (CPU sees the new relics, Dec 12)
       const gift = x => (data(x).type & 0x200 || e.returnsAtEnd?.(x) ? 0 : expendable(x));
       const give = Math.min(Infinity, ...own.map(gift));
       // The opponent chooses what to give us: evaluate their weakest eligible body.
@@ -8276,7 +8435,13 @@ export function smartContext(e, p, L, prompt = null) {
         peak = Math.max(0, ...own.map(atk));
       return enemy.some(x => {
         if (x.position & 1) return false;
-        const a = x.attack ?? data(x).attack ?? 9999;
+        /* hidden info Dec 12 (cpu2 report Dec 11): a Set monster's ATK only when the CPU saw it, else the usual estimate (1000, 2000 after a Tribute Set). */ const seen =
+          !face(x) && e.knownFieldCard?.(p, x);
+        const a = face(x)
+          ? (x.attack ?? data(x).attack ?? 9999)
+          : seen
+            ? Math.max(0, e.data[seen]?.attack ?? 9999)
+            : (e.unknownDefense?.(x) ?? 1000);
         if (!face(x)) return a < peak;
         const d = def(x);
         return a > d ? best > a : a < peak;
@@ -8540,7 +8705,7 @@ export function smartContext(e, p, L, prompt = null) {
       result += 400 * knights;
     }
     // The core caps ATK at 1,000,000 (stat-cap.js), so a forecast never goes past it either.
-    return Math.min(STAT_CAP, Math.max(0, dreadrootHalved(c, result)));
+    return Math.min(STAT_CAP, Math.max(0, dreadrootHalved(c, result - summonedLoss(p))));
   }
   // Your own stat curses (passives.py): Cracked Blade, Brittle Guard and Empty Scabbard, doubled from challenge
   // level 2. The opponent's side is already in aiModifiers.enemyAttack.
@@ -8622,6 +8787,16 @@ export function smartContext(e, p, L, prompt = null) {
     for (const x of [...own, ...enemy])
       if (enabled(x) && name(x) === 'The Wicked Dreadroot' && !same(x, c)) result = Math.ceil(result / 2);
     return result;
+  }
+  // Territory and Apex Predator (Dec 9 relics) on the other side: a monster this side Normal or Special Summons face-up while
+  // they control 2 face-up Beasts (Territory) or 1 (Apex Predator) loses 500 / 800 ATK/DEF (relics_dec9b.territory). Only the
+  // ATK forecast takes it: a Set monster is not summoned face-up, so its DEF stays (CPU sees the new relics, Dec 12).
+  function summonedLoss(side) {
+    const other = 1 - side,
+      beasts = q(other, L.MZONE).filter(x => face(x) && statRace(x) === 'Beast').length;
+    return (
+      (relic(other, 'territory') && beasts >= 2 ? 500 : 0) + (relic(other, 'apex_predator') && beasts >= 1 ? 800 : 0)
+    );
   }
   // Monsters a Tribute Summon from hand sends to the GY before it lands; Gigantes banishes one from the GY as its cost.
   // How many monsters a Tribute Summon of `c` from the hand sends to the Graveyard first (0, 1 or 2; -1 for Gigantes, which banishes instead).
@@ -9571,6 +9746,7 @@ export function smartContext(e, p, L, prompt = null) {
   function scientistSwapReady() {
     if (
       spellNegated ||
+      controlLocked(1 - p) ||
       !has(hand, 'Creature Swap') ||
       e.player !== p ||
       e.phase !== 4 ||
@@ -10817,6 +10993,14 @@ export function smartContext(e, p, L, prompt = null) {
     const c = typeof card === 'string' ? q(side, L.MZONE).find(x => name(x) === card) : card,
       n = typeof card === 'string' ? card : name(card);
     if ((e.aiModifiers?.statRelics?.[side] || []).some(r => r.effect === 'pierce')) return true;
+    // Feral Instinct (Dec 9 relic): its owner's Beast, Beast-Warrior and Winged Beast monsters pierce (CPU sees the new relics, Dec 12).
+    if (
+      c &&
+      (future || face(c)) &&
+      relic(side, 'feral_instinct') &&
+      ['Beast', 'Beast-Warrior', 'Winged Beast'].includes(statRace(c))
+    )
+      return true;
     if ((!future || e.player === side) && e.piercingTurn?.[side] === e.turn) return true;
     if ((!future || e.player === side) && c && e.piercingCards?.get?.(`${side}:${c.sequence}`) === c.code) return true;
     if (
@@ -10927,7 +11111,7 @@ export function smartContext(e, p, L, prompt = null) {
       );
     // Shield Bash attacks with DEF from Defense Position; Berserker's Pact gives each monster a second attack (capped to keep the search small).
     const bash = relic(1 - p, 'cursed_shield_bash') || relic(1 - p, 'labyrinth_bastion'),
-      swing = x => (bash && !(x.position & 1) ? def(x) : atk(x));
+      swing = x => (bash && !(x.position & 1) ? def(x) : atk(x) + feralBonus(x, 1 - p));
     const attackers = enemy
       .filter(x => face(x) && swing(x) > 0 && !attackBlocked(x, 1 - p, true) && !gone.some(g => same(g, x)))
       .map(x => ({
@@ -10938,6 +11122,19 @@ export function smartContext(e, p, L, prompt = null) {
       }));
     if (relic(1 - p, 'cursed_berserkers_pact'))
       attackers.push(...attackers.slice(0, Math.max(0, 6 - attackers.length)).map(x => ({ ...x })));
+    // Legacy of the Sword's second attacks, and one Stampede / Pack of Tyrants attack again for a Dinosaur that beats one of ours
+    // (CPU sees the new relics, Dec 12).
+    else {
+      const beats = x => defenders.some(d => x.forecastAttack > (d.position & 1 ? (d.attack ?? atk(d)) : def(d)));
+      const dino = attackers
+        .filter(x => rampager(x, 1 - p) && beats(x))
+        .sort((a, b) => b.forecastAttack - a.forecastAttack)[0];
+      attackers.push(
+        ...[...attackers.filter(legacyTwice), ...(dino ? [dino] : [])]
+          .slice(0, Math.max(0, 8 - attackers.length))
+          .map(x => ({ ...x }))
+      );
+    }
     const memo = new Map();
     function visit(am, dm) {
       const key = am + ':' + dm;
@@ -11057,7 +11254,7 @@ export function smartContext(e, p, L, prompt = null) {
     // Fisherman in Defense against a stronger monster although Umi kept it safe).
     if (attackLocked({ ...c, position: 1 }, true)) return true;
     const bash = relic(1 - p, 'cursed_shield_bash') || relic(1 - p, 'labyrinth_bastion'),
-      swing = x => (bash && !(x.position & 1) ? def(x) : atk(x));
+      swing = x => (bash && !(x.position & 1) ? def(x) : atk(x) + feralBonus(x, 1 - p));
     const attackers = enemy.filter(x => face(x) && !attackBlocked(x, 1 - p, true));
     const losesAttack = attackers.some(x => swing(x) > projectedAttack(c)),
       losesDefense = attackers.some(x => swing(x) > projectedDefense(c));
@@ -11108,13 +11305,18 @@ export function smartContext(e, p, L, prompt = null) {
         least = Math.min(least, d <= 0 ? 0 : Math.max(500, power, def(x)) + battleDamage(d, 1 - p));
       } else {
         const d = def(t) - power;
-        least = Math.min(
-          least,
-          d <= 0 ? 0 : battleDamage(d, 1 - p) * (relic(1 - p, 'gaias_bulwark') && hasAttribute(t, 'EARTH') ? 2 : 1)
-        );
+        least = Math.min(least, d <= 0 ? 0 : battleDamage(d, 1 - p) * bedrockFactor(t));
       }
     }
     return least === Infinity ? 0 : least;
+  }
+  // Gaia's Bulwark and Bedrock (CPU sees the new relics, Dec 12) each double the battle damage we take from a battle with their
+  // Defense Position EARTH monster.
+  function bedrockFactor(t) {
+    const side = t.controller ?? 1 - p;
+    return t.location === L.MZONE && face(t) && !(t.position & 1) && hasAttribute(t, 'EARTH')
+      ? 2 ** ((relic(side, 'gaias_bulwark') ? 1 : 0) + (relic(side, 'bedrock') ? 1 : 0))
+      : 1;
   }
   // null without the relics or outside our turn; else {losers, loss, flipRisk, gain} for the Battle Phase ahead.
   function forcedBattle() {
@@ -11549,6 +11751,33 @@ export function smartContext(e, p, L, prompt = null) {
       burnDamage(combatPower(a, t)) >= e.lp[p]
     )
       return -100000;
+    // CPU sees the new relics (Dec 12). Funeral Pyre (600) and Inferno Crown (1000): their FIRE monster destroyed and sent to
+    // the GY burns us, so never destroy one when that burn finishes us and the battle does not win first.
+    if (
+      t &&
+      face(t) &&
+      hasAttribute(t, 'FIRE') &&
+      !(dmg > 0 && dmg >= e.lp[1 - p]) &&
+      combatPower(a, t) > (t.position & 1 ? power(t) : def(t)) &&
+      !battleProof(t, a, p)
+    ) {
+      const side = t.controller ?? 1 - p,
+        burn =
+          600 * relics(side).filter(k => k === 'funeral_pyre').length +
+          1000 * relics(side).filter(k => k === 'inferno_crown').length;
+      if (burn && burnTaken(burn) >= e.lp[p]) return -100000;
+    }
+    // Riptide (once per Duel) and Maelstrom: their WATER monster destroyed by battle returns its destroyer to the hand. Prefer
+    // another target; a Fusion or Tribute Summoned attacker loses most.
+    if (
+      t &&
+      face(t) &&
+      hasAttribute(t, 'WATER') &&
+      !(dmg > 0 && dmg >= e.lp[1 - p]) &&
+      (relic(t.controller ?? 1 - p, 'riptide') || relic(t.controller ?? 1 - p, 'maelstrom')) &&
+      combatPower(a, t) > (t.position & 1 ? power(t) : def(t))
+    )
+      s -= data(a).type & 0xc0 || lvl(a) >= 5 ? 1500 : 400;
     // Cat's Ear Tribe makes the original ATK of a monster battling it in its opponent's turn 200, so judge our attack with
     // that ATK. Three attacks into a 700 DEF Cat's Ear Tribe cost 1500 LP (behaviour flag 2026-11-19).
     if (known && name(known) === "Cat's Ear Tribe" && !t.is_disabled && effectsEnabled(t.controller ?? 1 - p)) {
@@ -12638,6 +12867,15 @@ export function smartContext(e, p, L, prompt = null) {
       // flag Dec 10 (9eee99c4): a Set monster of theirs we have not seen counts as the usual 1000, not its hidden ATK; Swarm of
       // Scarabs destroyed the Set Exarion Universe (1800 ATK) over a Set Familiar Knight and the face-up Gearfried.
       const shown = cand.location === L.MZONE && cand.controller !== p && !known(live) ? 1000 : atk(cand);
+      // flag Dec 11 (dc3cfe46, edcb2423): Book of Moon went on the monster our Old Vindictive Magician / Raigeki Break was destroying.
+      if (
+        fxN === 'Book of Moon' &&
+        !stopsAttack &&
+        cand.location === L.MZONE &&
+        cand.controller !== p &&
+        reservedForRemoval(live)
+      )
+        return -500000 + shown;
       return (cand.controller !== p ? 20000 : -20000) + shown + (stopsAttack ? 100000 : 0);
     }
     if (isRemoval(fxN) && reservedForRemoval(cand)) return -1000000000;

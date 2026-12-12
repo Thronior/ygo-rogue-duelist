@@ -963,7 +963,9 @@ dialog::backdrop {
 .enemy-hand img {
   height: 100%;
   margin-right: 2px;
+  aspect-ratio: auto 0.685;
 }
+/* Dec 12 hand audit: a card back that is still loading keeps its width instead of 0 (the row jumped) */
 /* Duelist sprites beside the field; the player's own (.own) is a button that opens the emotes. */
 .field-character {
   position: absolute;
@@ -11425,12 +11427,18 @@ button:is(.duel-confirm, .duel-cancel) {
 
 /* Surrender confirm buttons. The prize claim button is restyled below as a 78 px round button (these later rules win
    over the 58 px one above). */
-.collector-surrender-actions {
+.collector-surrender-actions,
+.relic-skip-actions {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 24px;
   margin-top: 12px;
+}
+.relic-skip-actions > .duel-confirm,
+.relic-skip-actions > .duel-cancel {
+  flex: none;
+  margin: 0;
 }
 .collector-content > .collector-introduction:has(~ .collector-roster) > .collector-guide-panel {
   flex-shrink: 0;
@@ -18981,6 +18989,13 @@ body.toss-animating
   margin: 0;
   text-align: center;
   color: #b9d7c4;
+}
+/* Discord Dec 11 (Iceberg): a lost run's Decklist button (run-card.js) gets a row of its own under Copy and Download. */
+.run-card-share .run-card-deck[hidden] {
+  display: none;
+}
+.run-card-share .run-card-copy.run-card-deck {
+  flex: 1 1 100%;
 }
 
 /* Menu feel: shared press, hover and focus states, then dialog, overlay and toast transitions.
@@ -32400,6 +32415,23 @@ button.fusion-hint:focus-visible b {
 .duel .duel-tools.duel-tools-right > .cheat-button {
   font-size: clamp(17px, 3.4vmin, 24px);
 }
+/* Discord Dec 11 (Prunk44, unfolded phone): on wide screens a full hand reached under these corner buttons, so the last
+   card was partly covered. In landscape the hand row stops before the button column (phones in landscape keep their card
+   size: there the cards are sized by the row's height). */
+@media (orientation: landscape) {
+  .duel .hand {
+    padding-inline-end: calc(clamp(34px, 6.4vmin, 46px) + 8px);
+  }
+}
+/* Dec 11 review (ui2): in portrait the stacked Log button reached up over the last hand card's lower-right corner
+   (412x915, 360x800). There the buttons sit side by side in the strip under the hand (Options keeps the corner), so the
+   cards keep their full width. */
+@media (orientation: portrait) {
+  .duel .duel-tools.duel-tools-right {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+}
 .duel .duel-tools.duel-tools-right > .duel-room-code {
   padding: 2px 0;
   font-size: 11px;
@@ -34324,6 +34356,140 @@ button.t-face:hover {
     animation-duration: 0.01s !important;
     animation-iteration-count: 1 !important;
   }
+}
+/* Tournament settings (user, Dec 12): the gear in the header, the rules line, best-of scores, the double-elimination
+   grand final and losers' bracket (plain columns, no lines), and the settings window. White and pastel blue only. */
+.cpu-tournament > header .t-gear {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px;
+  color: #fff;
+}
+.t-rules {
+  margin: 0;
+  font-size: 12px;
+  color: #bcdff6;
+  text-shadow: 0 1px 3px #000;
+}
+.t-rules i {
+  font-style: normal;
+  white-space: nowrap;
+}
+.t-sizes .t-rules {
+  text-align: center;
+  max-width: 260px;
+  font-size: 13px;
+}
+.t-status-score {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid #bcdff6;
+  border-radius: 8px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.t-match {
+  position: relative;
+}
+.t-score {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 2;
+  padding: 0 5px;
+  border: 1px solid #bcdff6;
+  border-radius: 8px;
+  background: #0c1c2a;
+  color: #fff;
+  font: 700 10px/16px sans-serif;
+  font-style: normal;
+  pointer-events: none;
+}
+.t-intro-round b {
+  font-weight: inherit;
+}
+.t-bracket.t-double {
+  flex-direction: column;
+  gap: 12px;
+}
+.t-double > .t-tree,
+.t-double > .t-losers {
+  flex-shrink: 0;
+}
+.t-double .t-tree {
+  margin: 0 auto;
+  min-height: 0;
+}
+.t-gf {
+  margin-bottom: 4px;
+}
+.t-losers {
+  margin: 0 auto;
+  padding: 8px 10px 12px;
+  border-top: 1px solid #bcdff633;
+}
+.t-losers-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #bcdff6;
+  text-shadow: 0 1px 3px #000;
+}
+.t-lcols {
+  display: flex;
+  align-items: stretch;
+  gap: calc(var(--face) * 0.4);
+}
+.t-losers .t-face {
+  width: calc(var(--face) * 0.8);
+  height: calc(var(--face) * 0.8);
+}
+.t-settings {
+  width: min(520px, 78vw);
+  display: flex;
+  flex-direction: column;
+}
+.t-settings .t-settings-note {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: #bcdff6;
+}
+.t-settings .set-row {
+  padding: 10px 0;
+}
+.t-settings .set-text b {
+  font-size: 14px;
+}
+.t-settings .set-text small {
+  font-size: 12px;
+}
+.t-settings .set-row select {
+  flex: none;
+  max-width: 56%;
+}
+.t-set-lp {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 55%;
+}
+.t-set-lp select {
+  max-width: 100% !important;
+}
+.t-set-lp input {
+  width: 110px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: #0c222d;
+  color: #f2f6f3;
+  border: 1px solid #537984;
+}
+.t-settings.locked .set-row {
+  cursor: default;
+  opacity: 0.7;
 }
 /* Secret-type rarities a mod names (Secret, Ghost, Starlight, Collector's...; pack-opening.js shineOf, Dec 10): the Ultra
    look and effects with their own pink-and-cyan frame and label. Static colours only (cheap on low-end phones). */

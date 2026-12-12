@@ -44,6 +44,14 @@ const NEGATES_SUMMON = /negate the (?:normal |special |flip |tribute )?summon/i;
 // The card's own chain_ask moments, the default moments of a mod card, or null (the game's rules decide).
 const ownMoments = c =>
   Array.isArray(c?.chain_ask) && c.chain_ask.length ? c.chain_ask : c?.mod_card ? MOD_CARD_MOMENTS : null;
+// A mod card without moments that answers one event (Hero Signal, "When a monster you control is destroyed by battle"):
+// the core lists it only right after that event, so it asks whenever it is listed (Discord, QueenHazel 2026-12-11: Hero
+// Signal from a mod never asked on Chain sometimes). Read from its script (an activation on an EVENT_ other than
+// EVENT_FREE_CHAIN) or from its text. Block cards' scripts hold no SetCode, so their text decides.
+const EVENT_TEXT =
+  /(?:when|if)\b[^.;:]{0,180}?(?:destroyed|sent to the (?:gy|graveyard)|leaves the field|banished|takes? (?:battle |effect )?damage|inflicts? (?:battle )?damage|draws?\b|gains? (?:life points|lp)|returned to the hand)/i;
+const answersEvent = (c, script) =>
+  /SetCode\(\s*EVENT_(?!FREE_CHAIN)/.test(script || '') || EVENT_TEXT.test(c?.desc || '');
 // true or false when every choice has its own moments (or one of them matches), null to use the game's rules; with
 // cards of both kinds, the game's rules decide for the others.
 // `m` is the SELECT_CHAIN message. For choices that name chain_ask moments: true if one fits now; false if all such
@@ -66,6 +74,7 @@ function ownChainMoments(m, activeChain, context) {
     const turn = c.chain_ask_turn;
     if (mine !== null && ((turn === 'mine' && !mine) || (turn === 'theirs' && mine))) continue;
     if (moments.some(k => CHAIN_MOMENTS[k]?.(timing, activeChain, phase, mine))) return true;
+    if (moments === MOD_CARD_MOMENTS && answersEvent(c, context.script?.(choice.code))) return true;
   }
   if (!own) return null;
   return rest.length ? chainWindowAllowed({ ...m, selects: rest }, 'sometimes', activeChain, context) : false;

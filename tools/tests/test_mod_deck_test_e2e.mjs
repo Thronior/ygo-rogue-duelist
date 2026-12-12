@@ -3,32 +3,20 @@
 //   runtime/ai/node.exe tools/tests/test_mod_deck_test_e2e.mjs <maker URL> <game URL>
 // Both URLs must be served over HTTP (see test_mod_test_e2e.mjs). Run from PowerShell: Edge started from Git Bash fails
 // silently on this machine.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { startEdge, stopEdge } from '../temp_folders.mjs';
 
 const [makerURL, gameURL] = process.argv.slice(2);
 if (!makerURL || !gameURL) {
   console.error('usage: test_mod_deck_test_e2e.mjs <maker URL> <game URL>');
   process.exit(2);
 }
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  PORT = 9300 + Math.floor(Math.random() * 500);
-const profile = mkdtempSync(join(tmpdir(), 'mod-deck-e2e-'));
-const edge = spawn(
-  EDGE,
-  [
-    '--headless=new',
-    `--remote-debugging-port=${PORT}`,
-    `--user-data-dir=${profile}`,
-    '--disable-popup-blocking',
-    '--no-first-run',
-    '--window-size=1280,800',
-    'about:blank'
-  ],
-  { stdio: 'ignore' }
-);
+const PORT = 9300 + Math.floor(Math.random() * 500);
+const edge = startEdge('mod-deck-e2e-', [
+  `--remote-debugging-port=${PORT}`,
+  '--disable-popup-blocking',
+  '--window-size=1280,800',
+  'about:blank'
+]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function json(path) {
   for (let i = 0; i < 60; i++) {
@@ -200,10 +188,6 @@ try {
         );
       } catch {}
 } finally {
-  edge.kill();
-  await sleep(800);
-  try {
-    rmSync(profile, { recursive: true, force: true });
-  } catch {}
+  stopEdge(edge);
   console.log(results.join('\n'));
 }

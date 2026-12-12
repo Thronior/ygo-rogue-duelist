@@ -189,3 +189,29 @@ The same verbs as ACTION, with an always-on duration and a range (this card's zo
 - `counter_gain` {each time EVENT, place counters on this card, **up to a maximum of N**}
 - `memory` {**save an AMOUNT for later resolutions**}
 - Named rule blocks for mechanics that are rules rather than effects: `spirit_return`, `union` (equip / unequip / substitute destruction), `toon` (needs Toon World, cannot attack the turn it is Summoned, direct attack), `gemini`, `flip_effect` marker, `trap_monster` (a Trap that Special Summons itself as a monster), **`deck_upside_down`** (Convulsion of Nature), **`destiny_board`** (letters placed in order, then win), **`last_turn`** (end-of-turn win or draw judgement), **`equip_by_placement`** (a Spell that becomes an Equip Card when placed by a named card)
+
+## Adding a block a modder sent (docs/modding/MODDING.md, "Writing a new effect block")
+
+Modders send one `.lua` file per block: a `--[[block ... ]]` header (part, key, text, fits, settings) and the code
+on `Randomizer.Act` / `.Cost` / `.Event` / `.State` / `.Aura` (`R` in randomizer.lua is the same table).
+
+1. **Python, `randomizer.py`:** add the spec with the other real-card blocks, `real_only=True` so the randomizer does
+   not roll it (leave it out, with `n=R(lo,hi)`, only to roll it too, then refresh the randomized-card translations:
+   `tools/i18n/random_corpus.py`, `tools/i18n/random_units.mjs`, `data/i18n/random/<lang>.json`).
+   - `acts`: `ACTS['key']=dict(fits=..., text='...', label='Menu name', real_only=True)`; a targeting one also
+     `target=True, tclause='target 1 monster your opponent controls'`; one that needs a timing `ctx='opp_attack'`.
+   - `costs`: `COSTS['key']=dict(fits=..., text='...')`; `conds`: `CONDS['key']=dict(kind='event' or 'state', ...)`;
+     `auras`: `AURAS['key']=dict(fits=STAY..., text='Full sentence.')`.
+   - `fits`: activated `ACTIVATED`, monster `MONSTER_SLOTS`, spell `{'s_normal','s_quick','s_cont'}` (and
+     `'s_equip'`, `'s_field'`, `'s_ritual'` as needed), trap `{'t_normal','t_cont','t_counter'}`, continuous `STAY`,
+     equip `{'s_equip'}`, field `{'s_field'}`.
+2. **Lua:** paste the code, header included, at the end of `data/randomizer/randomizer.lua` and of its Maker copy
+   `mod-maker/game/lua/randomizer.lua` (the two files are the same). Drop the `Randomizer.Act.key or` guard if the
+   modder left it in from their test card.
+3. **Mod Maker settings:** settings that are not a rolled `n` go in `tools/export_mod_maker_data.py`'s per-block params
+   (like `('acts', 'search_named'): {'n': [1, 2, 3], 'zone': [...]}`); `{names}`/`{names_or}` get their card
+   box by themselves. Re-export (`python/python.exe -B tools/export_mod_maker_data.py <out.json>`, a few minutes) and
+   put the block's row in `mod-maker/data/game-data.json` (main and the mod-maker branch).
+4. **Check:** `randomizer.effect_texts(card)` writes the text you expect; play the modder's test card, or a card of the
+   new block, in a duel (`tools/tests/test_mod_lua_guide.mjs` and `test_mod_redirect_attack.mjs` show how); run
+   `tools/tests/test_mod_cards.mjs` and `test_mod_maker_data.py` on the export. Credit the modder in the patch notes.

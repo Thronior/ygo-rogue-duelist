@@ -5292,6 +5292,11 @@ ACTS['move_target_n_if_available'] = dict(
     real_only=True,
 )
 ACTS['search_sel'] = dict(fits=ACTIVATED, text='add {n} {filter} from your {zone} to your hand', real_only=True)
+# Search by name (Dennis on Discord, Dec 11: "a card that searches by name? like E - Emergency Call but for a custom
+# name"): the cards it names (a mod's or the game's). By an archetype instead: search_sel's archetype setting (setcode).
+ACTS['search_named'] = dict(
+    fits=ACTIVATED, label='Search by card name', text='add {n} {names_or} from your {zone} to your hand', real_only=True
+)
 ACTS['search_ritual'] = dict(
     fits=ACTIVATED, text='add 1 Ritual Monster or Ritual Spell from your Deck to your hand', real_only=True
 )
@@ -10740,6 +10745,9 @@ def _act_text(p, card, mult=False):
         else meta.get('gen_text', meta['text'])
     )
     out = _move_select_text(p) if p['k'] == 'move_select' else _fmt(text, p, card)
+    # A mod's block with no "except" filter destroys all other cards (randomizer.lua; Puddin' on Discord, Dec 11: Demise).
+    if p['k'] == 'destroy_all_except_sel' and not str(p.get('filter') or '').strip():
+        out = 'destroy all other cards on the field'
     if mult and 'n' in p:
         out = out.replace(str(p['n']), f"{p['n']} × the result", 1)
     out = out.rstrip().rstrip('.')
@@ -11461,7 +11469,13 @@ def rename_win_pieces(cards):
             c['name'], c['name_from'] = swap[c['name']]
     if not swap:
         return False
-    swap = {o: n for o, (n, _) in swap.items()}
+    _rename_in_texts(cards, {o: n for o, (n, _) in swap.items()})
+    return True
+
+
+def _rename_in_texts(cards, swap):
+    """Every text of cards that names a card in swap (old name -> new name) follows: quoted in texts, bare in the piece
+    fields that hold a card name."""
     rx = re.compile('"(' + '|'.join(re.escape(o) for o in sorted(swap, key=len, reverse=True)) + ')"')
     plain = {'name', 'names', 'board_name', 'payoff_name'}  # piece fields that hold a card name without quotes
 
@@ -11479,7 +11493,84 @@ def rename_win_pieces(cards):
         for k in ('desc', 'parts', 'effects', 'strings', 'materials'):
             if k in c:
                 c[k] = fix(c[k])
-    return True
+
+
+# Bootleg names (Discord Dec 11: LittleFadeleaf's list of badly translated bootleg Yu-Gi-Oh! card names, more from Max!;
+# user: "if you make a list i'll just make it so that every X randomized cards take a name from that list instead", then
+# "add it"). Kept exactly as written, typos included: that is the joke. About 1 randomized card in BOOTLEG_EVERY takes one
+# instead of the real card name it borrowed. random_cards.py renames each batch it makes, from the batch's own seed, so
+# a saved run keeps its names and both devices of a Tag or Draft room build the same ones. A run never shows a bootleg
+# name twice (once all are used, cards keep their real names; a Tag or Draft booster only knows its own nine cards).
+# They are never translated: random-cards.js keeps names of cards marked 'bootleg' in English.
+BOOTLEG_EVERY = 12
+BOOTLEG_NAMES = (
+    'Fire-vomiting dragon',
+    'Magic Dragon with wings',
+    'Darkly Big Rabbi',
+    'Fighter of Sun',
+    'Dog Sufferer',
+    'Yela Warrior',
+    'Murder Circus',
+    'Motorized Gear Man',
+    'A training on the traveling person',
+    'Obliterated Apostle',
+    'Life Point That Sorcery',
+    'Headon Attack Preparation',
+    'Angle Succuba',
+    'Remote Elder',
+    'Juely',
+    'Magic Hawk Dragon Servant',
+    'Hungered Hamburgr',
+    'Gifa Devil of Devil Tribe',
+    'Super Magic Swordsman',
+    'Shaping in Magic Filed',
+    'Suck Collection Sky Child',
+    'Thunder Immortal Plug God',
+    'Amazon Secret Soup',
+    'Iron Cavalry Samurai Gearfied',
+    'Sword Saint Naked Gearfried',
+    'Darkness Magic Boundary of War Samurai Dark Sword',
+)
+
+
+def bootleg_names(batch, seed, taken):
+    """Gives about 1 card in BOOTLEG_EVERY of a batch make_card just made a bootleg name the run has not used (taken:
+    the run's names so far, updated). Call it before the next make_card, so later cards that name these cards read the
+    new name; the batch's own texts that quote an old name (its Ritual Spell, its pieces, "once per turn" lines) follow.
+    A card keeps its real name when its name carries an archetype (name_setcodes, archetype names put in by
+    _archetype_name), when another card of the batch has the same name, or when a card of the batch names the real card
+    it took its name from (a Fusion Material). A mod that sets where names come from (NAME_POOLS) turns this off.
+    Returns the renamed cards."""
+    if NAME_POOLS or BOOTLEG_EVERY <= 0:
+        return []
+    rng = random.Random(f'bootleg:{seed!r}')
+    swap = {}
+    done = []
+    names = Counter(c.get('name') for c in batch)
+    refs = json.dumps([[c.get(k) for k in ('parts', 'effects', 'materials')] for c in batch])
+    for c in batch:
+        if rng.random() * BOOTLEG_EVERY >= 1:
+            continue
+        old = c.get('name')
+        if not old or names[old] > 1 or old in _ARCH_NAMES.values() or c.get('setcodes') or name_setcodes(c):
+            continue
+        if c.get('name_from') and re.search(rf'\b{int(c["name_from"])}\b', refs):
+            continue
+        free = [n for n in BOOTLEG_NAMES if n not in taken]
+        if not free:
+            break
+        new = rng.choice(free)
+        taken.add(new)
+        swap[old] = new
+        c['name'] = new
+        c['bootleg'] = True
+        done.append(c)
+    if swap:
+        _rename_in_texts(batch, swap)
+        for c in batch:
+            if 'strings' in c:
+                c['strings'] = _strings(c)
+    return done
 
 
 # Discord 2026-12-08 (RegalSeraph): a card is part of the archetypes its name includes, so a randomized card that keeps a
@@ -12213,6 +12304,7 @@ def as_game_card(card):
                 'ritual_spell',
                 'ritual_for',
                 'flavor',
+                'bootleg',
             )
             if k in card
         },

@@ -113,7 +113,15 @@ import {
 import { cardMark, nextMark, markTile, paintMarks } from './card-marks.js';
 import { searchMarks } from './card-search.js';
 import { mountRunProgress } from './run-progress.js';
-import { mountRunCard, copyRunCard, saveRunCard, runCardName } from './run-card.js';
+import {
+  mountRunCard,
+  copyRunCard,
+  saveRunCard,
+  runCardName,
+  runCardDeckButton,
+  offerRunCardDeck,
+  toggleRunCardDeck
+} from './run-card.js';
 import { assetURL } from './startup-assets.js';
 import { fitButtonLabels } from './label-fit.js';
 import { deckKindsMarkup, extraDeckMarkup, deckTraitsLine } from './deck-counts.js'; // 50K survey, Dec 10: deckTraitsLine
@@ -1555,6 +1563,11 @@ export class TagUI {
 
   // All [data-tag] button actions (a very long switch; the action name is the data-tag value).
   async action(action, el) {
+    // Discord Dec 11 (Iceberg): a lost Tag run's card swaps its cause of defeat for this player's final deck.
+    if (action === 'run-card-deck') {
+      if (this.runCard) void toggleRunCardDeck(this.runCard.box);
+      return;
+    }
     // No await before copying: Safari only allows the clipboard write inside the tap.
     if (action === 'copy-run-card' || action === 'save-run-card') {
       const card = this.runCard,
@@ -2665,7 +2678,7 @@ export class TagUI {
     if (this.runCard?.key !== key) {
       const box = document.createElement('div');
       box.className = 'tag-run-card';
-      box.innerHTML = `<figure class="run-card"><canvas class="run-card-canvas" width="1080" height="1350" role="img" aria-label="Run summary"></canvas></figure><div class="run-card-share">${button('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy image', 'copy-run-card', 'class="primary run-card-copy" disabled')}${button('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download', 'save-run-card', 'class="run-card-copy run-card-save" disabled')}<p class="run-card-status" role="status" aria-live="polite"></p></div>`;
+      box.innerHTML = `<figure class="run-card"><canvas class="run-card-canvas" width="1080" height="1350" role="img" aria-label="Run summary"></canvas></figure><div class="run-card-share">${button('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy image', 'copy-run-card', 'class="primary run-card-copy" disabled')}${button('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download', 'save-run-card', 'class="run-card-copy run-card-save" disabled')}${runCardDeckButton('data-tag')}<p class="run-card-status" role="status" aria-live="polite"></p></div>`;
       const canvas = box.querySelector('canvas'),
         card = id => this.cardById(Number(id)) || this.content.tokenCards?.find(c => c.id === Number(id));
       this.runCard = { key, box, run: r };
@@ -2685,6 +2698,7 @@ export class TagUI {
             return;
           }
           box.querySelectorAll('.run-card-copy').forEach(b => (b.disabled = false));
+          offerRunCardDeck(box);
         })
         .catch(error => {
           console.error(error);

@@ -169,6 +169,7 @@ def _make_bundles(run, count_cards, rng):
     bundles = []
     made = 0
     last = store['next']
+    taken = {c.get('name') for c in _cards.values()}  # bootleg names this run already shows (Discord Dec 11)
     for _ in range(count_cards * 40):
         if made >= count_cards:
             break
@@ -179,11 +180,15 @@ def _make_bundles(run, count_cards, rng):
             batch_ids.append(value)
             return value
 
-        batch = randomizer.make_card(random.Random(rng.random()), next_id, used)
+        seed = rng.random()
+        batch = randomizer.make_card(random.Random(seed), next_id, used)
         last = max(batch_ids) + 1
         if made + len(batch) > count_cards:
             randomizer.forget(batch, used)
             continue  # no card may name these (Nov 24)
+        randomizer.bootleg_names(
+            batch, seed, taken
+        )  # now and then a bootleg card's name (Discord Dec 11, LittleFadeleaf)
         _register(batch)
         bundles.append([c['id'] for c in batch])
         made += len(batch)
@@ -289,16 +294,21 @@ def draft_booster(seed, first):
     counter = iter(range(first, first + DRAFT_BLOCK))
     used = set()
     out = []
+    taken = set()
     for _ in range(PACK_SIZE * 40):
         if len(out) >= PACK_SIZE:
             break
+        batch_seed = rng.random()
         try:
-            batch = randomizer.make_card(random.Random(rng.random()), lambda: next(counter), used)
+            batch = randomizer.make_card(random.Random(batch_seed), lambda: next(counter), used)
         except StopIteration:
             break
         if len(out) + len(batch) > PACK_SIZE:
             randomizer.forget(batch, used)
             continue  # no card may name these (Nov 24)
+        randomizer.bootleg_names(
+            batch, batch_seed, taken
+        )  # Discord Dec 11: from the booster's seed, the same on both devices
         out += batch
     for card in out:
         card.setdefault('strings', randomizer._strings(card))

@@ -444,23 +444,50 @@ export function eventsPlus(d) {
   ];
 
   // ---- Actions of events and menu buttons ------------------------------------------------------------------------------
+  // where: 'menu' (a menu button), 'event' (an event outside duels), 'duel' (an in-duel event), or left out (all).
+  // Costs work on menu buttons only and duel effects in in-duel events only, so elsewhere they are hidden, unless the
+  // action already has them (an older mod), so nothing set is lost from view (user, Dec 11: no fields that do nothing).
+  const has = (a, keys) => keys.some(k => a?.[k] !== undefined);
+  const only = (fields, on, keys) =>
+    on
+      ? fields
+      : fields.map(f =>
+          f.type === 'section'
+            ? { ...f, show: a => has(a, keys) }
+            : { ...f, show: a => has(a, [f.key]) && (!f.show || f.show(a)) }
+        );
+  // Random cards are something the action gives, so they open the rewards, not the costs.
+  const randomCards = costs.find(f => f.key === 'random_cards');
+  const COST_KEYS = ['pay', 'pay_lp', 'trade_cards', 'coins_per_card'],
+    DUEL_KEYS = ['lp', 'atk', 'def', 'draw', 'blocks'];
   // Fields of an event/menu-button action: the rewards plus duel effects (lp, atk, def, draw, blocks) that only work for in-duel events.
-  const actionFields = () => [
-    ...costs,
-    ...rewards(true),
-    { type: 'section', label: 'In-duel events only: duel effects', icon: 'event' },
-    { key: 'lp', label: 'Gain LP (less than 0: lose)', type: 'number' },
-    { key: 'atk', label: 'Monsters gain ATK (rest of the duel)', type: 'number' },
-    { key: 'def', label: 'Monsters gain DEF (rest of the duel)', type: 'number' },
-    { key: 'draw', label: 'Draw cards', type: 'number', min: 0, max: 5 },
-    {
-      key: 'blocks',
-      label: 'Relic "do" blocks (JSON)',
-      type: 'json',
-      placeholder: '[{"k": "damage", "n": 300}]',
-      hint: "The side above picks who gets them: your side or the opponent's."
-    }
+  const actionFields = where => [
+    ...only(
+      costs.filter(f => f !== randomCards),
+      !where || where === 'menu',
+      COST_KEYS
+    ),
+    ...rewards(true).flatMap((f, i) => (i === 0 ? [f, randomCards] : [f])),
+    ...only(
+      [
+        { type: 'section', label: 'In-duel events only: duel effects', icon: 'event' },
+        { key: 'lp', label: 'Gain LP (less than 0: lose)', type: 'number' },
+        { key: 'atk', label: 'Monsters gain ATK (rest of the duel)', type: 'number' },
+        { key: 'def', label: 'Monsters gain DEF (rest of the duel)', type: 'number' },
+        { key: 'draw', label: 'Draw cards', type: 'number', min: 0, max: 5 },
+        {
+          key: 'blocks',
+          label: 'Relic "do" blocks (JSON)',
+          type: 'json',
+          placeholder: '[{"k": "damage", "n": 300}]',
+          hint: "The side above picks who gets them: your side or the opponent's."
+        }
+      ],
+      !where || where === 'duel',
+      DUEL_KEYS
+    )
   ];
+  const isDuelOn = on => DUEL.has(on);
   // One-line summary of an action for the list heading: the first reward it has.
   const actionTitle = a =>
     a.var?.name && Object.keys(a).filter(k => k !== 'var').length === 0
@@ -725,6 +752,7 @@ export function eventsPlus(d) {
   };
 
   return {
+    isDuelOn,
     conditions,
     moments,
     duelOns,

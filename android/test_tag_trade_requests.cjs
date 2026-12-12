@@ -5,7 +5,7 @@ const {chromium}=require('../tools/require-module.cjs').requireModule('playwrigh
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const web=process.argv.find(a=>a.startsWith('--web='))?.slice(6)||'http://127.0.0.1:4298';
 const shot=process.argv.find(a=>a.startsWith('--shot='))?.slice(7);
-const fixtures=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'tag-trade-')),'views.json');
+const fixtures=path.join(require('../tools/temp_folders.mjs').ownTempDir('tag-trade-'),'views.json');
 execFileSync(path.resolve('python/python.exe'),['tools/tag_trade_fixtures.py',fixtures],{stdio:'inherit'});
 const views=JSON.parse(fs.readFileSync(fixtures,'utf8'));
 (async()=>{const browser=await chromium.launch({headless:true,channel:'chrome'});try{

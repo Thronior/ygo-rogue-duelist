@@ -5,7 +5,7 @@
 const {chromium}=require('../tools/require-module.cjs').requireModule('playwright');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const web=process.argv.find(a=>a.startsWith('--web='))?.slice(6)||'http://127.0.0.1:4298';
-const out=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'tag-random-')),'views.json');
+const out=path.join(require('../tools/temp_folders.mjs').ownTempDir('tag-random-'),'views.json');
 execFileSync(path.resolve('python/python.exe'),['-B','-c',`
 import sys,json,uuid
 sys.path.insert(0,'.')

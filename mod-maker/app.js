@@ -48,16 +48,23 @@ import {
   effectText,
   cardText,
   cardCanvas,
-  storeAllCardImages
+  storeAllCardImages,
+  fetchRealPictures,
+  fetchRealPicturesSoon
 } from './card-studio.js';
 import { icon } from './icons.js';
 import { ask, toast } from './ui.js';
 import { assetURL, addAsset, removeAsset, forgetURLs, isImage, isAudio, FOLDERS, squareImage } from './assets.js';
 import { renderDeckBuilder } from './deck-builder.js';
+// What each feature does (user, Dec 11): page intros, field help, the guide, search by what a field does.
+import { INTROS, SEARCH_EXTRA, helpFor } from './help.js';
+import { watch, withTerms, openGuide } from './explain.js';
+import { setArchetypeRows } from './archetypes.js';
 
 // Fixed elements of index.html: #main is where the current page is drawn, #nav the sidebar.
 const main = document.querySelector('#main'),
   nav = document.querySelector('#nav');
+watch(main);
 // The open page id (from schemas.js CATEGORIES, or home / assets / texts / code / check); it is also kept in the URL hash.
 let page = 'home';
 const PAGES = CATEGORIES.flatMap(c => c.pages.map(p => ({ ...p, category: c.title })));
@@ -212,7 +219,12 @@ function find(t) {
       if (String(title).toLowerCase().includes(t) || where.toLowerCase().includes(t))
         out.push({ title, where, icon: iconName, open });
     };
-  for (const p of PAGES) add(p.title, p.category, p.icon, () => go(p.id));
+  for (const p of PAGES) {
+    const before = out.length;
+    add(p.title, p.category, p.icon, () => go(p.id));
+    if (out.length === before && t.length >= 4 && (INTROS[p.id] || '').toLowerCase().includes(t))
+      out.push({ title: p.title, where: p.category, icon: p.icon, open: () => go(p.id) });
+  }
   const files = project.files;
   (files['cards/cards.json']?.add || []).forEach((c, i) =>
     add(c.name || 'New card', `Card ${c.id || ''}`, 'card', () => {
@@ -246,7 +258,84 @@ function find(t) {
     });
   for (const p of Object.keys(project.assets))
     add(p.split('/').pop(), p, isAudio(p) ? 'sound' : 'image', () => go('assets'));
+  // Settings found by what they do ("heal", "banner", "cpu"...), after the pages and the mod's own things.
+  const seen = new Set(out.map(h => h.title + '|' + h.where));
+  let n = 0;
+  for (const f of fieldIndex()) {
+    if (n >= 15) break;
+    if (!(f.label.toLowerCase().includes(t) || (t.length >= 3 && f.words.includes(t)))) continue;
+    const pg = pageOf(f.page);
+    if (!pg) continue;
+    const title = f.label === pg.title ? pg.title : f.label,
+      where = f.label === pg.title ? pg.category : `${pg.title} · setting`,
+      key = title + '|' + where;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    n++;
+    out.push({
+      title,
+      where,
+      icon: pg.icon,
+      open: () => {
+        go(f.page);
+        focusField(f.label);
+      }
+    });
+  }
   return out;
+}
+// Every labelled field of the page forms, with its hint and help, for the search. Built once.
+let fields = null;
+function fieldIndex() {
+  if (fields) return fields;
+  fields = [];
+  const walk = (list, page) => {
+    if (typeof list === 'function')
+      try {
+        list = list('');
+      } catch {
+        return;
+      }
+    for (const f of list || []) {
+      if (!f || typeof f !== 'object') continue;
+      if (f.label && f.type !== 'section')
+        fields.push({
+          label: String(f.label),
+          page,
+          words: (
+            String(f.label) +
+            ' ' +
+            helpFor(f.label, page) +
+            ' ' +
+            (typeof f.hint === 'string' ? f.hint : '')
+          ).toLowerCase()
+        });
+      if (f.fields) walk(f.fields, page);
+    }
+  };
+  for (const e of EDITORS) {
+    walk(e.fields, e.id);
+    if (e.rootMap) walk(e.rootMap.fields, e.id);
+    if (e.rootList) walk(e.rootList.fields, e.id);
+  }
+  for (const [words, page, label] of SEARCH_EXTRA)
+    fields.push({ label, page, words: words + ' ' + label.toLowerCase() });
+  return fields;
+}
+// After a jump from the search: the field, opened and in view.
+function focusField(label) {
+  requestAnimationFrame(() => {
+    const l = [...main.querySelectorAll('label,.list-head > strong')].find(
+      x => (x.dataset.text ?? x.textContent.trim()) === label
+    );
+    if (!l) return;
+    for (let d = l.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+    const f = l.closest('.field') || l.closest('fieldset') || l;
+    f.scrollIntoView({ block: 'center' });
+    f.classList.add('found');
+    setTimeout(() => f.classList.remove('found'), 1600);
+    f.querySelector('input,select,textarea')?.focus({ preventScroll: true });
+  });
 }
 // Each page is a browser history entry (#cards, #relics...), so Back and Forward move between pages (Discord feedback,
 // 2026-12-08: "you can't go back and forth in pages").
@@ -265,36 +354,6 @@ const hashPage = () => {
 addEventListener('popstate', e => go(e.state?.page || hashPage(), { push: false }));
 
 // ---- Pages -------------------------------------------------------------------------------------------------------------
-// One-sentence introduction shown at the top of each page, by page id.
-const INTROS = {
-  mod: "The mod's name, icon and ID. Players see the name, version, author and description when they install it.",
-  cards:
-    "New cards and changes to the game's cards. Pick a card on the left; the preview on the right follows your changes.",
-  packs: "New boosters and changes to the game's packs. Cards can also be put in packs from the Cards tab.",
-  duelists:
-    "New playable duelists with their portrait, loadouts and unlock rule, loadouts 3 and 4 for the game's duelists, and the roster.",
-  opponents: 'New opponents with their portrait and a deck per tier, and decks of your own (.ydk files).',
-  decks:
-    "Build the mod's opponent decks or change the game's, with the deck rules checked as you go, test a deck against any other in quick CPU duels, and tell the CPU how to play cards.",
-  relics:
-    'New relics with their picture and effect (blocks, an effect kind or Lua), changes to relics, and relics taken out of the shop.',
-  weights:
-    'How the shop weighs relics and cards by the Deck and the duelist: card categories and the relics that follow them, per-relic settings, loadout relics, card weights, shop categories, rules and every number.',
-  run: 'Rules for runs and duels, and who comes in which duel.',
-  bosses: 'Rules for one opponent.',
-  levels:
-    'Change the Challenge Levels of the game or add new ones after Level 6: their text, effects for you and the opponent, and rules.',
-  achievements: 'New achievements, with their picture.',
-  events: 'What happens when: banners, bubbles, sounds, pictures, menus. Emotes for duels.',
-  menus: 'Windows of text, pictures and buttons, and main-menu cards.',
-  layout: 'Hide, retext or restyle parts of any screen, and styles for every screen.',
-  assets:
-    'Every picture and sound of the mod, and what uses each one. Upload here, then press "Use for…" to give a file to a card, relic, duelist, pack, emote or event. Every picture field can also pick from these files ("From the mod\'s files…"). A file at the same path as a game file replaces it.',
-  texts: 'Translations of your texts and cards, per language. Card translations can also be written on each card.',
-  code: 'Every code and style file of the mod in one place. Each file is also shown where it is used (a card, a relic, a rule).',
-  check:
-    'Fix every error, try the mod in the game, then export the ZIP. Players install it from the Mods icon under the Discord icon on the main menu.'
-};
 // Links between pages that edit related things, by page id.
 const SEE_ALSO = {
   cards: ['packs', 'texts'],
@@ -336,8 +395,24 @@ function render() {
         'div',
         { class: 'page-head' },
         el('div', { class: 'crumbs' }, el('span', { text: p.category })),
-        el('h2', {}, icon(p.icon), el('span', { text: p.title })),
-        el('p', { class: 'intro', text: INTROS[page] || p.intro || '' }),
+        el(
+          'h2',
+          {},
+          icon(p.icon),
+          el('span', { text: p.title }),
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'guide-btn',
+              title: 'Open the guide at this page',
+              onclick: () => openGuide(page)
+            },
+            icon('file'),
+            el('span', { text: 'Guide' })
+          )
+        ),
+        el('p', { class: 'intro' }, ...withTerms(INTROS[page] || p.intro || '', p.title)),
         SEE_ALSO[page]
           ? el(
               'div',
@@ -715,6 +790,12 @@ function renderHome() {
         { type: 'button', class: 'primary', onclick: () => openExample() },
         icon('open'),
         el('span', { text: 'Open an example mod…' })
+      ),
+      el(
+        'button',
+        { type: 'button', onclick: () => openGuide('home') },
+        icon('file'),
+        el('span', { text: 'Read the guide' })
       ),
       el('button', { type: 'button', onclick: openMod }, icon('open'), el('span', { text: 'Open a mod ZIP…' })),
       el(
@@ -1638,6 +1719,7 @@ onTestChange(() => {
 // Exports the mod ZIP and downloads it.
 async function download() {
   if (!(await errorsOK('Export'))) return;
+  await fetchRealPictures();
   await storeAllCardImages();
   await drawMissingBoxes();
   await save();
@@ -1757,6 +1839,7 @@ async function loadExample(id, name) {
     selectCard(null);
     changed();
     go('home');
+    fetchRealPicturesSoon(render);
     toast(`Opened the example ${x.name}.`, { level: 'ok' });
   } catch (error) {
     toast(error.message, { level: 'error' });
@@ -1780,6 +1863,7 @@ document.querySelector('#import-file').onchange = async e => {
     await importZip(f);
     const moved = migrateStartingPacks();
     await storeAllCardImages();
+    fetchRealPicturesSoon(render);
     if (moved)
       toast(
         `${moved} duelist starting pack${moved === 1 ? '' : 's'} moved from the Packs page to Playable duelists, where starting packs are now edited.`,
@@ -1819,12 +1903,14 @@ const data = await (await fetch('data/game-data.json')).json();
 data.archetypes = await fetch('data/archetypes.json')
   .then(r => (r.ok ? r.json() : []))
   .catch(() => []);
+setArchetypeRows(data.archetypes);
 setGame(data);
 setupBlocks(data);
 setBlockEditor(openBlockEditor, relicText);
 await load();
 if (migrateStartingPacks()) saveSoon();
 header();
+fetchRealPicturesSoon(() => render());
 page = hashPage();
 history.replaceState({ page }, '', page === 'home' ? location.pathname + location.search : '#' + page);
 render();

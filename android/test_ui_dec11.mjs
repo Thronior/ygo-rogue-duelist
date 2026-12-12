@@ -28,7 +28,8 @@ ok(
   'renderDuel notes the snapshot it draws'
 );
 ok(src.search(looseCode('function patchHand(cue){')) > 0, 'patchHand found');
-const body = functionSource(src, 'patchHand');
+// patchHand with its helper handChild (the card a cue takes out of a hand row).
+const body = functionSource(src, 'patchHand') + '\n' + functionSource(src, 'handChild');
 function row() {
   const children = [];
   return {
@@ -46,7 +47,7 @@ function setup() {
     own.append({ tag: 'real' });
     enemy.append({ tag: 'real' });
   }
-  const el = () => ({ className: '', append() {}, setAttribute() {} });
+  const el = () => ({ className: '', style: {}, append() {}, setAttribute() {} });
   const document = {
     querySelector: q => (q === '.hand' ? own : q === '.enemy-hand' ? enemy : null),
     createElement: el

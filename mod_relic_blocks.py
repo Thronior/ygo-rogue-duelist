@@ -50,16 +50,52 @@ WHOSE_TEXT = {'you': 'your', 'opponent': "your opponent's", 'each': 'each'}
 # Archetypes (player question, Dec 10: "a block that affects a whole Weight/Archetype (i.e. all Harpie monsters gain XX)"):
 # a monster parameter may be "set:<name>" with a name from data/archetypes.json; the Lua checks the card's set code
 # (c:IsSetCard), as the real archetype rules do, and the text quotes the name: '"Harpie" monsters you control gain 300 ATK'.
+# Every other EDOPro archetype counts too (data/archetype-names.json, tools/archetype_names.py), and so do the mods' own:
+# mod-merge.js withModArchetypes adds them, and the EDOPro ones mod cards are in, to data/archetypes.json (user, Dec 11:
+# archetypes by name, "it should also work with new archetypes").
+_edopro_archetypes = None
+
+
 def archetypes():
     """{archetype name: set code} from data/archetypes.json (empty if the file cannot be read)."""
     import json
     from pathlib import Path
 
+    global _edopro_archetypes
+    if _edopro_archetypes is None:
+        try:
+            rows = json.loads((Path(__file__).parent / 'data/archetype-names.json').read_text(encoding='utf8'))[
+                'archetypes'
+            ]
+            _edopro_archetypes = {name: int(code) for code, name, _ in reversed(rows)}
+        except (OSError, ValueError, KeyError):
+            _edopro_archetypes = {}
     try:
         rows = json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
     except (OSError, ValueError, KeyError):
-        return {}
-    return {a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None}
+        rows = []
+    return {
+        **_edopro_archetypes,
+        **{a['name']: int(a['setcode']) for a in rows if a.get('name') and a.get('setcode') is not None},
+    }
+
+
+# The Mod Maker's archetype menu: the game's own list (data/archetypes.json); it adds the mod's own and those its cards
+# are in, and a relic may name any other EDOPro archetype.
+def _game_archetypes():
+    import json
+    from pathlib import Path
+
+    try:
+        return [
+            a['name']
+            for a in json.loads((Path(__file__).parent / 'data/archetypes.json').read_text(encoding='utf8'))[
+                'archetypes'
+            ]
+            if a.get('name')
+        ]
+    except (OSError, ValueError, KeyError):
+        return []
 
 
 # Card names (a "card" parameter): the card pool's names (campaign.BY_NAME, mods' cards included once the run content is
@@ -305,6 +341,12 @@ CATALOGUE = {
         ),
         'destroy_opponent_spell_traps': dict(text='destroy all Spells and Traps your opponent controls', params={}),
         'damage_both': dict(text='inflict {n} damage to each player', params={'n': N(1, 100000)}),
+        # Dennis on Discord, Dec 11: a relic that moves an opponent's attack to another monster you control, if you want.
+        # Only after "When your opponent's monster declares an attack" (REDIRECT_WHEN).
+        'redirect_attack': dict(
+            text='you can change the attack target to another {monster} monster you control',
+            params={'monster': 'monster'},
+        ),
         # The summoned monster: of a summon procedure, or of a "When ... is Summoned" moment.
         'it_unaffected': dict(
             text="it is unaffected by other card effects until the end of your opponent's next turn", params={}
@@ -760,6 +802,15 @@ def _action(block, me, op):
         )
     if k == 'destroy_opponent_spell_traps':
         return f'local g=Duel.GetFieldGroup({op},LOCATION_SZONE,0) if #g>0 then Duel.Destroy(g,REASON_EFFECT) end'
+    if k == 'redirect_attack':
+        # The player picks one of their other monsters the attacker can attack, or none (min 0) to keep the target.
+        return (
+            f'local a,d=Duel.GetAttacker(),Duel.GetAttackTarget() '
+            f'if a and a:IsControler({op}) and a:IsRelateToBattle() and not a:IsStatus(STATUS_ATTACK_CANCELED) then '
+            f'Duel.Hint(HINT_SELECTMSG,{me},HINTMSG_ATTACKTARGET) '
+            f'local g=Duel.SelectMatchingCard({me},function(c) return c~=d and {flt} and c:IsCanBeBattleTarget(a) end,{me},LOCATION_MZONE,0,0,1,nil) '
+            f'if #g>0 then Duel.ChangeAttackTarget(g:GetFirst()) end end'
+        )
     if k == 'damage_both':
         return f'Duel.Damage({me},{n},REASON_EFFECT,true) Duel.Damage({op},{n},REASON_EFFECT,true) Duel.RDComplete()'
     if k in IT_ACTIONS:
@@ -878,6 +929,10 @@ def check(effects):
         ifs = {b['k'] for b in e.get('if', [])}
         if ifs & COSTS and k not in PROCEDURES:
             raise ValueError('costs ("send ... to the GY", "pay ... LP"...) only go with "You can Special Summon"')
+        if 'redirect_attack' in acts and not (k == 'attack_declared' and e['when'].get('side') == 'opponent'):
+            raise ValueError(
+                '"change the attack target" needs the moment "When your opponent\'s monster declares an attack"'
+            )
         if acts & IT_ACTIONS and k not in SUMMON_WHENS:
             raise ValueError(
                 '"it" blocks need a moment with a summoned monster ("You can Special Summon", "When ... is Summoned")'
@@ -1173,7 +1228,7 @@ def catalogue():
     } | dict(
         races=sorted(RACE_CONST),
         attributes=ATTRIBUTES,
-        archetypes=sorted(archetypes(), key=str.lower),
+        archetypes=sorted(_game_archetypes(), key=str.lower),
         always=sorted(ALWAYS_ACTIONS),
         campaignWhens=sorted(CAMPAIGN_WHENS),
         campaignActions=sorted(CAMPAIGN_ACTIONS),

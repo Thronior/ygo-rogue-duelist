@@ -1,7 +1,7 @@
-// The mod catalogue (android/web/mod-catalogue.js; Discord, Dec 10: "a catalog to share/download", "accepts drive and
-// github links"): which links work, the game's catalogue file (daily, empty when not published), the player's links,
-// and downloads from a repository's latest release or a .zip on GitHub, against a fake GitHub (stubbed fetch).
-//   runtime/ai/node.exe tools/tests/test_mod_catalogue.mjs
+// Installing a mod from a GitHub link (android/web/mod-link.js; user, Dec 12: "remove the mod catalogue and just allow for
+// importing mods with a github link instead of a zip file"): which links work (Drive refused), and downloads from a
+// repository's latest release or a .zip on GitHub, against a fake GitHub (stubbed fetch).
+//   runtime/ai/node.exe tools/tests/test_mod_link.mjs
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 const noop = () => {},
@@ -23,14 +23,14 @@ globalThis.document ??= {
 };
 const { writeZip } = await import('../../android/web/mod-zip.js');
 const U = await import('../../android/web/mod-updates.js');
-const C = await import('../../android/web/mod-catalogue.js');
+const C = await import('../../android/web/mod-link.js');
 const enc = v => new TextEncoder().encode(typeof v === 'string' ? v : JSON.stringify(v));
 const zip = async version =>
   new Uint8Array(
     await (
       await writeZip(
         new Map([
-          ['mod.json', enc({ format: 1, id: 'cat-test', name: 'Catalogue Test', version })],
+          ['mod.json', enc({ format: 1, id: 'cat-test', name: 'Link Test', version })],
           ['cards.json', enc({ cards: [] })]
         ])
       )
@@ -68,37 +68,6 @@ U.setFetch(async url => {
     arrayBuffer: async () => body.slice().buffer
   };
 });
-const CAT = 'https://gh-proxy.org/' + C.CATALOGUE_URL;
-
-// Not published yet: an empty catalogue, no error.
-let cat = await C.loadCatalogue({ now: 1000 });
-assert.deepEqual(cat.mods, []);
-assert.equal(cat.error, undefined);
-server.set(CAT, {
-  format: 1,
-  mods: [
-    {
-      id: 'cat-test',
-      name: 'Catalogue Test',
-      author: 'Modder',
-      description: 'A test',
-      url: 'https://github.com/modder/cat-test',
-      tags: ['cards']
-    },
-    { name: 'From Drive', url: 'https://drive.google.com/x' },
-    { url: 'https://github.com/a/b' }
-  ]
-});
-cat = await C.loadCatalogue({ now: 2000, force: true });
-assert.equal(cat.mods.length, 1, 'rows with a name and a GitHub link only');
-assert.equal(cat.mods[0].author, 'Modder');
-hits = [];
-cat = await C.loadCatalogue({ now: 3000 });
-assert.equal(hits.length, 0, 'read at most once a day');
-hits = [];
-await C.loadCatalogue({ now: 3000 + 86400000 });
-assert.equal(hits.length, 1, 'read again the next day');
-
 // A repository's latest release: its .zip, checked against GitHub's sha256.
 const v12 = await zip('1.2.0'),
   digest = crypto.createHash('sha256').update(v12).digest('hex');
@@ -128,25 +97,16 @@ server.set('https://api.github.com/repos/modder/cat-test/releases/latest', {
 });
 await assert.rejects(C.downloadFromLink('https://github.com/modder/cat-test'), /sha256/);
 
-// ---- My links ----
-C.addLink('https://github.com/modder/cat-test');
-C.addLink('https://github.com/modder/cat-test');
-assert.equal(C.myLinks().length, 1, 'a link is kept once');
-assert.throws(() => C.addLink('https://drive.google.com/x'), /GitHub/);
-C.rememberLink('https://github.com/modder/cat-test', { id: 'cat-test', name: 'Catalogue Test', version: '1.2.0' });
-assert.equal(C.myLinks()[0].name, 'Catalogue Test');
-const html = C.catalogueMarkup({
-  catalogue: cat,
-  links: C.myLinks(),
-  installed: new Map([['cat-test', { manifest: { version: '1.2.0' } }]]),
-  esc: s => String(s),
-  button: (l, a, id = '') => `[${l}|${a}|${id}]`
-});
-assert.match(html, /Installed v1\.2\.0/);
-assert.match(html, /\[Reinstall \/ update\|link-install\|https:\/\/github\.com\/modder\/cat-test\]/);
-assert.match(html, /\[Remove\|link-remove\|/);
-C.removeLink('https://github.com/modder/cat-test');
-assert.equal(C.myLinks().length, 0);
+// ---- The Mods window's row ----
+const html = C.linkRowMarkup((l, a, id = '') => `[${l}|${a}|${id}]`);
+assert.match(html, /id="mod-link"/);
+assert.match(html, /\[Install from link\|link-go\|\]/);
+const manager = (await import('node:fs')).readFileSync(
+  new URL('../../android/web/mod-manager.js', import.meta.url),
+  'utf8'
+);
+assert.doesNotMatch(manager, /catalogue/i, 'the Mod catalogue is gone from the Mods window');
+assert.match(manager, /linkRowMarkup\(button\)/);
 console.log(
-  "PASS mod catalogue: GitHub links only (Drive refused), the game's catalogue daily, releases and .zip links with sha256, My links"
+  "PASS mod links: GitHub links only (Drive refused), releases and .zip links with sha256, the Mods window's link row"
 );

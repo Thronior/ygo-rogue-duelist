@@ -223,7 +223,15 @@ import { opponentScene, duelScenes } from './opponent-backgrounds.js';
 import { ownedBadge } from './shop-badges.js';
 
 import { showShadowVictory, clearShadowVictory } from './shadow-victory.js';
-import { mountRunCard, copyRunCard, saveRunCard, runCardName } from './run-card.js';
+import {
+  mountRunCard,
+  copyRunCard,
+  saveRunCard,
+  runCardName,
+  runCardDeckButton,
+  offerRunCardDeck,
+  toggleRunCardDeck
+} from './run-card.js';
 import { fitButtonLabels } from './label-fit.js';
 import { bountyBanner } from './bounty-banner.js';
 import { activationBlock, attackBlock, SET_TURN_TEXT } from './activation-reasons.js';
@@ -667,6 +675,7 @@ import { installAttackDrag } from './attack-drag.js';
 import { shopTourAfterRender, startShopTour, closeShopTour } from './shop-tour.js';
 import { installHandDrag, resetHandDrag } from './hand-drag.js';
 import { installHoldToRead } from './hold-to-read.js';
+import { relicSkipAsks } from './relic-skip.js';
 import { installCardNav, cardNavAttach, closeCardArt, noteCardNavSource } from './card-nav.js';
 import { lpText } from './lp-cap.js';
 // ATK, DEF and damage show ∞ at the 1,000,000 cap (stat-cap.js, 2026-12-01).
@@ -2037,7 +2046,10 @@ function syncModalChain() {
 // Keeps the floating chain toggle in step with the page, the window and its open state.
 new MutationObserver(() => syncModalChain()).observe(app, { childList: true });
 
-window.addEventListener('resize', syncModalChain);
+// Dec 11 review (ui2): read after every resize handler. sizeModalViewport (below) sets --app-viewport-height on the same
+// event and the duel's layout follows it, so a copy placed at once kept the old place: after a rotation, an unfolded phone
+// or a resized window it hung over the hand (the last card at 1280x800 after 915x412, measured in headless Edge).
+window.addEventListener('resize', () => requestAnimationFrame(syncModalChain));
 
 modal.addEventListener('close', syncModalChain);
 
@@ -3630,9 +3642,17 @@ function renderCharacters() {
           })
           .join(
             ''
-          )}</div></div><div class="starting-relic"><div class="starting-relic-art">${info ? relicArtwork(relicImage(info.art)) : relic === 'none' ? '' : '<img class="random-relic" src="assets/card-back.jpg" alt="Random relic">'}</div><div><h3>${esc(relicName)}</h3><p>${esc(relicText)}</p></div></div>`
+          )}</div></div><div class="starting-relic"><div class="starting-relic-art">${info ? relicArtwork(relicImage(info.art)) : relic === 'none' ? '' : '<img class="random-relic" src="assets/card-back.jpg" alt="Random relic">'}</div><div><h3>${esc(relicName)}</h3><p>${esc(relicText)}</p>${moreRelics.length ? `<p>Also starts with ${esc(moreRelics.join(', '))}.</p>` : ''}</div></div>`
   }${c.copycat ? '<p class="duelist-special">Opponent deck + one Copycat. Relics only.</p>' : ''}</aside>${locked && row?.description ? btn(esc(row.description), 'new', 'disabled', 'start-run start-run-unlock') : btn(locked ? 'LOCKED' : 'START RUN', 'new', locked ? 'disabled' : '', 'start-run')}</div></div>`;
   // Picking another duelist swaps only the details panel; rebuilding the roster reloaded every portrait and flickered the screen (2026-11-05).
+  // A mod's more starting relics (mod_hooks._starting_relics): named under the starting relic.
+  const moreRelics = (c.more_starting_relics || []).map(k =>
+    k === 'random'
+      ? 'a random relic'
+      : String(k).startsWith('random_')
+        ? 'a random archetype relic'
+        : content.artifacts[k]?.[0] || k
+  );
   const layout = screen === 'characters' && app.querySelector('.character-select-page .char-layout'),
     panel = layout?.querySelector(':scope>.duelist-selection');
   if (panel && layout.querySelector('.roster')) {
@@ -4715,7 +4735,7 @@ function renderShop() {
     }><b>BUY</b><span>${currencyIcon(r)}<strong>${payCost(
       r,
       [...shopSelection].reduce((n, i) => n + (r.shop[i]?.sold ? 0 : r.shop[i]?.price || 0), 0)
-    )}</strong></span></button><button class="shop-reroll-counter" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button>${deckButtonLabel(r) ? `<button class="shop-edit-deck" data-do="draft">${deckButtonLabel(r)}</button>` : ''}<button class="shop-next" data-do="routes" aria-label="Next Duel!" title="Next Duel!">${swordsIcon('shop-next-swords')}</button></div>${fixedDeck(r, character()) ? bountyBanner(r) : '' /* no deck editor to show it in (user, 2026-11-08) */}${r.challenge_level === -1 ? '' : `<h3>${r.challenge_level === -1 ? 'LVL -1 · Relics disabled' : 'Relics'} ${character().copycat || character().engine_deck ? '— relics only' : ''}</h3><div class="relics">${r.shop.map((x, i) => (x.kind === 'artifact' ? product(x, i) : '')).join('')}</div>`}${r.shop.some(x => x.kind === 'mod') ? `<h3 class="mod-shop-heading">Specials</h3><div class="relics mod-shop-items">${r.shop.map((x, i) => (x.kind === 'mod' ? product(x, i) : '')).join('')}</div>` : ''}<div class="shop-reference-buttons">${btn('?', 'shop-tour', 'aria-label="Shop tour" title="Shop tour"', 'shop-tour-button')}${btn('Coin scorecard', 'scorecard')}${btn('Relics', 'relic-ledger')}${r.loop > 0 && !restockOne(r) && !character().copycat && !character().engine_deck ? `<button class="shop-buy-all" data-do="buy-all-stock" title="Buy every card and pack you can afford" aria-label="Buy every card and pack you can afford">Buy all</button>` : ''}<button class="shop-reroll-landscape" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button></div></aside></div>`,
+    )}</strong></span></button><button class="shop-reroll-counter" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button>${deckButtonLabel(r) ? `<button class="shop-edit-deck" data-do="draft">${deckButtonLabel(r)}</button>` : ''}<button class="shop-next" data-do="routes" aria-label="Next Duel!" title="Next Duel!">${swordsIcon('shop-next-swords')}</button></div>${fixedDeck(r, character()) ? bountyBanner(r) : '' /* no deck editor to show it in (user, 2026-11-08) */}${r.challenge_level === -1 ? '' : `<h3>${r.challenge_level === -1 ? 'LVL -1 · Relics disabled' : 'Relics'} ${character().copycat || character().engine_deck ? '— relics only' : ''}</h3><div class="relics">${r.shop.map((x, i) => (x.kind === 'artifact' ? product(x, i) : '')).join('')}</div>`}${r.shop.some(x => x.kind === 'mod') ? `<h3 class="mod-shop-heading">Specials</h3><div class="relics mod-shop-items">${r.shop.map((x, i) => (x.kind === 'mod' ? product(x, i) : '')).join('')}</div>` : ''}<div class="shop-reference-buttons">${btn('?', 'shop-tour', 'aria-label="Shop tour" title="Shop tour"', 'shop-tour-button')}${btn('Coin scorecard', 'scorecard')}${btn('Relics', 'relic-ledger')}${r.loop > 0 && !restockOne(r) && !character().copycat && !character().engine_deck ? `<button class="shop-buy-all" data-do="buy-all-stock" title="Buy every card, pack and deck you can afford" aria-label="Buy every card, pack and deck you can afford">Buy all</button>` : ''}<button class="shop-reroll-landscape" title="Rerolls the entire shop" aria-label="Reroll entire shop for ${payCost(r, shopRerollPrice(r))} ${lpPay(r) ? 'LP' : 'coins'}" data-do="shop-reroll" ${!canPay(r, shopRerollPrice(r)) || (fixed && r.challenge_level === -1) ? 'disabled' : ''}><b>REROLL</b><span>${currencyIcon(r)}<strong>${payCost(r, shopRerollPrice(r))}</strong></span></button></div></aside></div>`,
     `<span class="shop-header-lp">${r.lp.toLocaleString()} LP</span>`,
     'shop shop-compact' +
       (character().copycat || character().engine_deck ? ' relic-only-shop' : '') +
@@ -6186,7 +6206,7 @@ function finalChallengeName(r) {
 const runCardFigure = () =>
     `<figure class="run-card"><canvas class="run-card-canvas" width="1080" height="1350" role="img" aria-label="Run summary"></canvas></figure>`,
   runCardShare = () =>
-    `<div class="run-card-share"><button class="primary run-card-copy" data-do="copy-run-card" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy image</button><button class="run-card-copy run-card-save" data-do="save-run-card" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download</button><p class="run-card-status" role="status" aria-live="polite"></p></div>`,
+    `<div class="run-card-share"><button class="primary run-card-copy" data-do="copy-run-card" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy image</button><button class="run-card-copy run-card-save" data-do="save-run-card" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download</button>${runCardDeckButton()}<p class="run-card-status" role="status" aria-live="polite"></p></div>`,
   runCardMarkup = () => runCardFigure() + runCardShare();
 
 // Draws the ending screen for a won or lost run: result, run card, timeline, unlocks.
@@ -6263,7 +6283,10 @@ function showRunCard(row) {
   const canvas = modal.querySelector('.run-card-canvas');
   mountRunCard(canvas, run, { content, character: c, card, cardImage: image, relicImage, assetURL, finalChallengeName })
     .then(() => {
-      if (canvas.isConnected) modal.querySelectorAll('.run-card-copy').forEach(b => (b.disabled = false));
+      if (canvas.isConnected) {
+        modal.querySelectorAll('.run-card-copy').forEach(b => (b.disabled = false));
+        offerRunCardDeck(modal);
+      }
     })
     .catch(e => {
       console.error(e);
@@ -6287,7 +6310,10 @@ function mountEndingCard(r) {
     finalChallengeName
   })
     .then(() => {
-      if (canvas.isConnected) app.querySelectorAll('.run-card-copy').forEach(b => (b.disabled = false));
+      if (canvas.isConnected) {
+        app.querySelectorAll('.run-card-copy').forEach(b => (b.disabled = false));
+        offerRunCardDeck(app);
+      }
     })
     .catch(e => {
       console.error(e);
@@ -8944,8 +8970,15 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
   }
   if (cue.kind === 'move' || cue.kind === 'draw') {
     // A card dropped on the field by hand-drag.js lands where it was dropped: no flight from the hand (user, 2026-11-23).
+    // Dec 12 hand audit: a card leaving a hand flew from the middle of the row and stayed in it until it landed, so it showed
+    // twice. On a board drawn before this step it now flies from its own slot, which is hidden while it flies (patchHand
+    // removes it when it lands).
     const landed = cue.kind === 'move' ? handDrag.landing(cue) : null,
-      source = landed?.el || cueAnchor(cue.from),
+      handCard =
+        cue.kind === 'move' && !landed && handsDrawnFrom !== snapshot && cue.from?.location === L.HAND
+          ? handChild(cue.from, cue.code)
+          : null,
+      source = landed?.el || handCard || cueAnchor(cue.from),
       target = cueAnchor(cue.to),
       duration = cue.kind === 'draw' ? 35 : quick ? 100 : 260;
     let hold = 0;
@@ -8953,29 +8986,13 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
       showMovedCard(cue);
       landed.done();
     }
-    // The move caption stays where it was readable (CPU moves) and fades instead of popping;
-    // shorter windows only ever flashed it.
+    // Only a destruction or Tribute gets a caption, where it was readable (CPU moves), fading instead of popping. A plain
+    // move or draw has none: the flight shows it (user, Dec 12: no "Card moved to hand" / "Draw card").
     const shown = Math.max(pace, duration * (globalThis.presentationScale || 1));
-    if (shown >= 200) {
-      const destinations = {
-        [L.HAND]: 'hand',
-        [L.DECK]: 'Deck',
-        [L.GRAVE]: 'Graveyard',
-        [L.REMOVED]: 'banished cards',
-        [L.EXTRA]: 'Extra Deck',
-        [L.MZONE]: 'monster zone',
-        [L.SZONE]: 'Spell/Trap zone'
-      };
+    if (shown >= 200 && (removal === 'destroy' || removal === 'tribute')) {
       caption = document.createElement('div');
       caption.className = 'duel-cue';
-      caption.textContent =
-        cue.kind === 'draw'
-          ? 'Draw card'
-          : removal === 'destroy'
-            ? 'Destroyed'
-            : removal === 'tribute'
-              ? 'Tributed'
-              : `Card moved to ${destinations[cue.to?.location] || 'another zone'}`;
+      caption.textContent = removal === 'destroy' ? 'Destroyed' : 'Tributed';
       field.append(caption);
       fadeOutWithin(caption, shown, 80);
     }
@@ -9006,6 +9023,7 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
       moving = flight.el;
       cueAnimations.push(flight.animation);
       landed?.done();
+      if (handCard) handCard.style.visibility = 'hidden';
       if ([L.DECK, L.GRAVE, L.REMOVED, L.EXTRA].includes(cue.to?.location))
         flight.animation.finished.then(
           () => trackMotion(owner, landingPulse(target, { reduced })),
@@ -9081,7 +9099,7 @@ async function playBoardCue(cue, { field, playerAction, quick, owner, motion }) 
     source?.classList.add('empty');
   }
   if (cue.kind === 'move' && [L.MZONE, L.SZONE].includes(cue.to?.location)) showMovedCard(cue);
-  if (cue.kind === 'move' || cue.kind === 'draw') patchHand(cue);
+  if (cue.kind === 'move' || cue.kind === 'draw' || cue.kind === 'tag') patchHand(cue);
   clear();
   return true;
 }
@@ -9093,25 +9111,64 @@ function patchHand(cue) {
   if (handsDrawnFrom === snapshot) return;
   // The hand row of the player at location p (controller 0 = you).
   const row = p => document.querySelector(p.controller === 0 ? '.hand' : '.enemy-hand');
-  if (cue.from?.location === L.HAND && Number.isInteger(cue.from.sequence))
-    row(cue.from)?.children[cue.from.sequence]?.remove();
+  // A Tag Duel swap (tag-duel.js) hands the team's row to the incoming duelist: its cards replace the row's.
+  if (cue.kind === 'tag') {
+    const hand = Number.isInteger(cue.count) && row({ controller: cue.player });
+    if (hand) {
+      hand.replaceChildren();
+      if (cue.count)
+        patchHand({
+          kind: 'draw',
+          to: { controller: cue.player, location: L.HAND },
+          count: cue.count,
+          codes: cue.codes
+        });
+    }
+    return;
+  }
+  if (cue.from?.location === L.HAND && Number.isInteger(cue.from.sequence)) handChild(cue.from, cue.code)?.remove();
   if (cue.to?.location !== L.HAND) return;
   const hand = row(cue.to);
   if (!hand) return;
-  const img = document.createElement('img');
-  img.alt = '';
-  img.src = cue.to.controller === 0 && cue.code ? image(cue.code) : backFor(cue.to.controller);
-  if (cue.to.controller !== 0) {
-    img.className = 'hand-temp';
-    return void hand.append(img);
+  // Dec 12 hand audit: a draw cue stands for every card of its draw (duel.js count). One stand-in per draw showed Pot of
+  // Greed's 2 cards as 1, and Card Destruction left both hands at 1 card until the redraw; your own draws showed a card
+  // back (only the solo engine's own cues carry codes: non-enumerable, so Tag and hotseat copies lose them).
+  const codes =
+    cue.kind === 'draw'
+      ? Array.from({ length: Math.max(1, Number(cue.count) || 1) }, (_, i) => Number(cue.codes?.[i]) || 0)
+      : [cue.code];
+  for (const code of codes) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = cue.to.controller === 0 && code ? image(code) : backFor(cue.to.controller);
+    if (cue.to.controller !== 0) {
+      img.className = 'hand-temp';
+      hand.append(img);
+      continue;
+    }
+    // order: a hand the player rearranged (hand-drag.js, CSS order) still shows a new card at its end.
+    const slot = document.createElement('button');
+    slot.className = 'hand-temp';
+    slot.type = 'button';
+    slot.tabIndex = -1;
+    slot.style.order = '999';
+    slot.setAttribute('aria-hidden', 'true');
+    if (code) slot.setAttribute('data-code', code);
+    slot.append(img);
+    hand.append(slot);
   }
-  const slot = document.createElement('button');
-  slot.className = 'hand-temp';
-  slot.type = 'button';
-  slot.tabIndex = -1;
-  slot.setAttribute('aria-hidden', 'true');
-  slot.append(img);
-  hand.append(slot);
+}
+// The row's card for a cue leaving a hand: the one at its engine sequence, unless a hand shuffle (Robbin' Goblin, Great
+// Phantom Thief) reordered the hand since the row was drawn; then the card with its code (Dec 12 hand audit, 7973ab68:
+// Robbin' Goblin took Cannon Soldier and the row lost Guardian of the Throne Room until the redraw).
+function handChild(from, code) {
+  const cards = document.querySelector(from.controller === 0 ? '.hand' : '.enemy-hand')?.children;
+  if (!cards) return null;
+  const at = cards[from.sequence] || null,
+    c = Number(code) || 0;
+  if (!c || Number(at?.dataset?.code) === c) return at;
+  for (const el of cards) if (Number(el.dataset?.code) === c) return el;
+  return at;
 }
 // Redraws the destination zone of a card that moved (new picture) without waiting for a full redraw.
 function showMovedCard(cue) {
@@ -10504,6 +10561,41 @@ const riteExtra = player =>
     position: 5,
     rite: true
   }));
+// Discord Dec 11 (ITranscendencEI: "how do you Special Summon ritual monsters from your extra deck ... on mobile?"): with
+// them in the pile, it says how, and lists the Ritual Spells you can activate right now (the same Activate as the hand's).
+function riteSpellsMarkup(player, kind) {
+  if (kind !== 'extra' || player !== 0 || !riteExtra(0).length) return '';
+  const m = engine.pending;
+  const spells =
+    !busy && m?.player === 0 && m.type === M.SELECT_IDLECMD
+      ? (m.activates || []).filter(
+          (c, i, all) =>
+            (c.location === L.HAND || c.location === L.SZONE) &&
+            (Number(card(c.code)?.data?.type) & 0x82) === 0x82 &&
+            all.findIndex(x => x.location === c.location && x.sequence === c.sequence) === i
+        )
+      : [];
+  return `<p>Ritual Summon these with a Ritual Spell from your hand.</p>${
+    spells.length
+      ? `<div class="cardgrid pile-inspection">${spells
+          .map(
+            c =>
+              `<div>${cardButton(c.code, `data-inspect="${c.code}"`)}${legalCardActions(
+                0,
+                c.location,
+                c.sequence,
+                c.code
+              )
+                .map(
+                  a =>
+                    `<button data-do="pile-action" data-address="0,${c.location},${c.sequence},${c.code}" data-action="${a.response.action}" data-index="${a.response.index}">${esc(a.label.split(' · ')[0])}</button>`
+                )
+                .join('')}</div>`
+          )
+          .join('')}</div>`
+      : ''
+  }`;
+}
 // Window with the cards of a graveyard, banished zone, Extra Deck or Deck pile (Deck shows only self-summoning cards).
 function showPile(player, kind) {
   previewLocation = null;
@@ -10552,7 +10644,7 @@ function showPile(player, kind) {
             }</div>`
           : '<img src="assets/card-back.jpg" alt="Face-down banished card">'
       )
-      .join('')}</div>${cards.length ? '' : '<p>This pile is empty.</p>'}`
+      .join('')}</div>${cards.length ? '' : '<p>This pile is empty.</p>'}${riteSpellsMarkup(player, kind)}`
   );
 }
 
@@ -11157,6 +11249,11 @@ async function action(a, el = { dataset: {} }, silent = false) {
     return;
   }
   // Before any await: browsers only allow an image clipboard write during the tap.
+  // Discord Dec 11 (Iceberg): a lost run's card swaps its cause of defeat for the final deck.
+  if (a === 'run-card-deck') {
+    void toggleRunCardDeck(viewedRun ? modal : app);
+    return;
+  }
   if (a === 'run-card-view') {
     const rows = state.history || state.profile.run_history || [];
     showRunCard(rows[+el.dataset.index]);
@@ -12431,13 +12528,14 @@ async function action(a, el = { dataset: {} }, silent = false) {
   }
 
   // Endless runs (ExFlow, Discord 2026-11-27): one tap selects every card and pack you can afford, in shop order, and buys them.
+  // Discord Dec 11 (Qetali): "doesn't buy structure decks", so the shop's decks count too (relics and mod specials do not).
   if (a === 'buy-all-stock') {
     const r = state.run;
     if (!(r?.loop > 0) || restockOne(r) || character().copycat || character().engine_deck) return;
     shopSelection.clear();
     let total = 0;
     r.shop.forEach((x, i) => {
-      if (!x || x.sold || !['single', 'pack'].includes(x.kind)) return;
+      if (!x || x.sold || !['single', 'pack', 'deck'].includes(x.kind)) return;
       if (canPay(r, total + x.price)) {
         total += x.price;
         shopSelection.add(i);
@@ -13151,6 +13249,19 @@ async function action(a, el = { dataset: {} }, silent = false) {
   if (a === 'random-target') return randomTarget();
   // Sends the selected cards.
   if (a === 'confirm-target') return confirmTargets();
+  if (a === 'cancel-target' && relicSkipAsks(engine.pending, M)) {
+    dialog(
+      'Pick nothing?',
+      `<p>If you pick no cards, this relic's effect does nothing.</p><div class="relic-skip-actions">${duelConfirm('Pick nothing', 'relic-skip-confirm')}${duelDecision('Back', 'close', '', true)}</div>`
+    );
+    return;
+  }
+  if (a === 'relic-skip-confirm') {
+    const m = engine.pending;
+    closeDialog();
+    if (relicSkipAsks(m, M)) respond({ type: R.SELECT_CARD, indicies: null });
+    return;
+  }
   // Cancels the card prompt (when the rules allow).
   if (a === 'cancel-target') {
     const m = engine.pending,
@@ -14461,6 +14572,11 @@ const watchPresenter = (() => {
     const s = viewer.state,
       who = names(viewer.characters);
     if (viewer.error) return viewer.error;
+    // A tournament's turn limit (cpu-tournament.js turnLimitResult, user Dec 12) says why the duel stopped.
+    if (s.finished?.turnLimit)
+      return s.finished.player < 2
+        ? `${who[s.finished.player]} wins on LP at the turn limit.`
+        : 'Equal LP at the turn limit: a draw.';
     if (s.finished) return s.finished.player < 2 ? who[s.finished.player] + ' wins' : 'Tie';
     if (viewer.done?.()) return 'End of recording';
     return `Turn ${s.turn} · ${who[s.player] ?? ''}`;
@@ -16583,9 +16699,21 @@ function soundNotice(check) {
     }`
   );
 }
+// "Don't show this again" (cynoid, Discord Dec 11) hides it on this device: remembered in localStorage, best effort.
+const FIREFOX_NOTICE_OFF = 'ygo-firefox-notice-off';
+document.addEventListener('change', e => {
+  if (!e.target.matches('input[data-firefox-notice-off]')) return;
+  try {
+    if (e.target.checked) localStorage.setItem(FIREFOX_NOTICE_OFF, '1');
+    else localStorage.removeItem(FIREFOX_NOTICE_OFF);
+  } catch {}
+});
 // One-time notice that Firefox runs in compatibility mode (waits for an open window to close first).
 function firefoxNotice() {
   if (window.ShadowNative || !compatibilityBrowser()) return;
+  try {
+    if (localStorage.getItem(FIREFOX_NOTICE_OFF)) return;
+  } catch {}
   if (modal.open) {
     modal.addEventListener('close', () => setTimeout(firefoxNotice, 300), { once: true });
     return;
@@ -16593,7 +16721,7 @@ function firefoxNotice() {
   const on = compatibilityEnabled();
   dialog(
     'Playing on Firefox',
-    `<p>${esc(on ? "Many of the game's effects flicker a lot in Firefox, so Compatibility Mode is on: blur, glow, 3D card turns and animated backgrounds are replaced with simpler versions." : "Compatibility Mode is off, so many of the game's effects may flicker a lot in Firefox.")}</p><p>${esc('For the full look and smoother animations, play in Chrome, Edge, Opera or Safari, or install the Android app.')}</p>${on ? `<p class="muted">${esc('You can turn Compatibility Mode off in Settings › Display, but you may see flickering.')}</p>` : ''}<div class="actions">${btn('OK', 'close')}</div>`
+    `<p>${esc(on ? "Many of the game's effects flicker a lot in Firefox, so Compatibility Mode is on: blur, glow, 3D card turns and animated backgrounds are replaced with simpler versions." : "Compatibility Mode is off, so many of the game's effects may flicker a lot in Firefox.")}</p><p>${esc('For the full look and smoother animations, play in Chrome, Edge, Opera or Safari, or install the Android app.')}</p>${on ? `<p class="muted">${esc('You can turn Compatibility Mode off in Settings › Display, but you may see flickering.')}</p>` : ''}<label class="notice-hide" style="display:flex;align-items:center;gap:8px;margin:12px 0 0;cursor:pointer"><input type="checkbox" data-firefox-notice-off><span>${esc("Don't show this again")}</span></label><div class="actions">${btn('OK', 'close')}</div>`
   );
 }
 // The save as it is on this device, offered to cloud save. Turning cloud save on (or starting with it on) used to upload

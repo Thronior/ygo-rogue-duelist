@@ -122,7 +122,9 @@ function tile(card, { onclick, title, badge, extra, lazy }) {
 
 // groups: [{key, label, ids: () => [card ids], add(id), remove(id), max}]; onChange: after every change.
 // A group with "max" holds copies (the test duel: 3 of a card in hand, a field of 5): "+" adds one more copy up to max cards
-// in all, chosen tiles show ×N, and tapping one takes one copy out. Other groups hold each card once (a toggle).
+// in all, chosen tiles show ×N, and tapping one takes one copy out. A group with "copies" holds up to that many of each
+// card the same way, with no limit in all (signature cards: Kaiba's two Blue-Eyes; X0dia on Discord, Dec 11). Other
+// groups hold each card once (a toggle).
 export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet: add some from All cards.' }) {
   const cards = allCards(),
     state = { q: '', kind: 0, sort: 'name', dir: 1, page: 0, pane: 'chosen' };
@@ -132,9 +134,11 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
   const has = (g, id) => g.ids().map(Number).includes(Number(id));
   const count = (g, id) => g.ids().filter(x => Number(x) === Number(id)).length,
     full = g => g.max != null && g.ids().length >= g.max;
+  const multi = g => g.max != null || g.copies != null,
+    capped = (g, id) => g.copies != null && count(g, id) >= g.copies;
   const toggle = (g, id) => {
-    if (g.max != null) {
-      if (full(g)) return;
+    if (multi(g)) {
+      if (full(g) || capped(g, id)) return;
       g.add(Number(id));
     } else if (has(g, id)) g.remove(Number(id));
     else g.add(Number(id));
@@ -167,8 +171,8 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
               const c = cards.get(id) || { id, name: `Unknown card ${id}`, type: '' };
               const n = count(g, id);
               return tile(c, {
-                title: g.max != null ? `Take one ${c.name} out` : `Take ${c.name} out`,
-                onclick: () => (g.max != null ? takeOne(g, id) : toggle(g, id)),
+                title: multi(g) ? `Take one ${c.name} out` : `Take ${c.name} out`,
+                onclick: () => (multi(g) ? takeOne(g, id) : toggle(g, id)),
                 badge: n > 1 ? '×' + n : '',
                 lazy
               });
@@ -186,7 +190,9 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
                 text:
                   g.max != null
                     ? `${g.ids().length} of ${g.max} · tap one to take a copy out`
-                    : `${ids.length} card${ids.length === 1 ? '' : 's'} · tap one to take it out`
+                    : g.copies != null
+                      ? `${g.ids().length} card${g.ids().length === 1 ? '' : 's'} · up to ${g.copies} of each · tap one to take a copy out`
+                      : `${ids.length} card${ids.length === 1 ? '' : 's'} · tap one to take it out`
               })
             ),
             ids.length ? grid : el('p', { class: 'muted', text: empty })
@@ -218,15 +224,19 @@ export function cardPicker({ groups, onChange = () => {}, empty = 'No cards yet:
     // `sign` false drops the +/- prefix (compact rows).
     const addButton = (g, c, text, sign = true) => {
       const on = has(g, c.id);
-      if (g.max != null) {
+      if (multi(g)) {
         const n = count(g, c.id);
         return el(
           'button',
           {
             type: 'button',
             class: n ? 'on' : '',
-            disabled: full(g),
-            title: full(g) ? `${g.label} is full (${g.max})` : `Add a copy to ${g.label}`,
+            disabled: full(g) || capped(g, c.id),
+            title: full(g)
+              ? `${g.label} is full (${g.max})`
+              : capped(g, c.id)
+                ? `${g.copies} copies at most`
+                : `Add a copy to ${g.label}`,
             onclick: () => toggle(g, c.id)
           },
           el('span', { text: (sign ? '+' : '') + text + (n ? ' ×' + n : '') })

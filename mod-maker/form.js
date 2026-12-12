@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import { groupRows, folderOf, syncFolders } from './folders.js';
 import { toast, ask } from './ui.js';
 import { assetURL, addAsset, removeAsset, extOf, isImage, isAudio, squareImage } from './assets.js';
+import { SUMMARIES } from './help.js';
 
 // Escapes text for use inside an HTML string.
 export const esc = s =>
@@ -184,16 +185,29 @@ function field(spec, obj, rerender) {
         const list = obj[spec.key] || [],
           opts = optionsOf(spec, obj).map(o => (Array.isArray(o) ? o : [o, o])),
           name = v => opts.find(o => String(o[0]) === String(v))?.[1];
+        // spec.create {label, run(obj) -> a new value or null}: a last menu choice that makes a new value (New archetype…).
         const pick = el(
           'select',
           { 'aria-label': spec.addLabel || 'Add…' },
           el('option', { value: '', text: spec.addLabel || 'Add…' }),
-          ...optionEls(opts.filter(o => !list.some(v => String(v) === String(o[0]))))
+          ...optionEls(opts.filter(o => !list.some(v => String(v) === String(o[0])))),
+          spec.create ? el('option', { value: '\u0000new', text: spec.create.label }) : null
         );
-        pick.onchange = () => {
+        pick.onchange = async () => {
           if (!pick.value) return;
-          const o = opts.find(o => String(o[0]) === pick.value);
-          clean(obj, spec.key, [...list, o ? o[0] : pick.value]);
+          let v;
+          if (pick.value === '\u0000new') {
+            pick.value = '';
+            v = await spec.create.run(obj);
+            if (v == null || list.some(x => String(x) === String(v))) {
+              draw();
+              return;
+            }
+          } else {
+            const o = opts.find(o => String(o[0]) === pick.value);
+            v = o ? o[0] : pick.value;
+          }
+          clean(obj, spec.key, [...list, v]);
           changed();
           draw();
         };
@@ -227,7 +241,12 @@ function field(spec, obj, rerender) {
           ),
           pick
         );
+        // spec.note(obj): a line under the chips that follows them (the archetypes a card's name gives it).
+        const note = spec.note?.(obj);
+        if (note) box.append(el('small', { class: 'hint chips-note', text: note }));
       };
+      // box.redraw(): another field changed what the note says (a card's name, schemas.js).
+      box.redraw = draw;
       draw();
       wrap.classList.add('wide');
       wrap.append(label, box);
@@ -404,6 +423,13 @@ function list(spec, obj, rerender, hint) {
       rerender();
     };
     const badge = spec.badge?.(item);
+    // A one-line summary of what the item does (help.js SUMMARIES: events and rules), kept up to date as it is edited.
+    const sum =
+      spec.summary ||
+      (spec.itemLabel === 'Event' || spec.itemLabel === 'Rule'
+        ? SUMMARIES[spec.itemLabel === 'Event' ? 'events' : 'rules']
+        : null);
+    const sumEl = sum ? el('span', { class: 'item-sum', text: sum(item) }) : null;
     const row = el(
       'details',
       { class: 'item' + (spec.rowClass ? ' ' + (spec.rowClass(item) || '') : '') },
@@ -412,6 +438,7 @@ function list(spec, obj, rerender, hint) {
         {},
         summaryThumb(spec, item),
         el('span', { class: 'item-title', text: title }),
+        sumEl,
         badge ? el('span', { class: 'chip ' + (badge[1] || ''), text: badge[0] }) : null,
         el(
           'span',
@@ -459,6 +486,13 @@ function list(spec, obj, rerender, hint) {
     row.querySelectorAll('.item-tools button')[0].disabled = v === 0;
     row.querySelectorAll('.item-tools button')[1].disabled = v === shown.length - 1;
     row.dataset.find = title.toLowerCase();
+    if (sumEl) {
+      const update = () => {
+        sumEl.textContent = sum(item);
+      };
+      row.addEventListener('input', update);
+      row.addEventListener('change', update);
+    }
     openRow(row, item, spec.open !== false && shown.length < 4);
     row.append(form(spec.fields, item, rerender));
     rows.push(row);

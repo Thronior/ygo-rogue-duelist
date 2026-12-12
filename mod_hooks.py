@@ -133,7 +133,15 @@ SPECIAL_RELICS = ('random', 'random_archetype', 'random_pack_archetype', 'none')
 # Fields of a character entry the mod loader reads itself and does not copy onto the character record.
 NOT_STORED = ('key', 'unlock', 'playable', 'loadouts', 'hide_loadouts')
 # Fields a mod may change in an existing loadout.
-LOADOUT_FIELDS = ('name', 'cards', 'starting_relic', 'supporting_packs', 'starting_packs', 'background_card')
+LOADOUT_FIELDS = (
+    'name',
+    'cards',
+    'starting_relic',
+    'more_starting_relics',
+    'supporting_packs',
+    'starting_packs',
+    'background_card',
+)
 
 
 def _character_ref(content, ref):
@@ -163,6 +171,24 @@ def _check_relic(content, relic, where):
     """Raise ValueError unless relic is a known relic id or one of SPECIAL_RELICS."""
     if relic not in SPECIAL_RELICS and relic not in content.ART_INFO:
         raise ValueError(f'{where} starts with the relic "{relic}", which does not exist')
+
+
+def _starting_relics(content, row, where):
+    """More than one starting relic (Dennis on Discord, Dec 11; user: "fair point will do"): "more_starting_relics" is a
+    list of relics the run also starts with, and "starting_relic" may be a list too (its first is the starting relic).
+    campaign_expansion.start gives them; random ones roll like the starting relic."""
+    if isinstance(row.get('starting_relic'), list):
+        relics = [str(r) for r in row['starting_relic']]
+        row['starting_relic'] = relics[0] if relics else 'none'
+        row['more_starting_relics'] = relics[1:] + list(row.get('more_starting_relics') or [])
+    if 'more_starting_relics' in row:
+        if not isinstance(row['more_starting_relics'], list):
+            raise ValueError(f'{where}: "more_starting_relics" must be a list of relics')
+        row['more_starting_relics'] = [str(r) for r in row['more_starting_relics'] if r and r != 'none']
+        for relic in row['more_starting_relics']:
+            _check_relic(content, relic, where)
+    if 'starting_relic' in row:
+        _check_relic(content, row['starting_relic'], where)
 
 
 def _add_character(content, raw):
@@ -203,7 +229,7 @@ def _add_character(content, raw):
     c['mod_key'] = key
     c['starting_packs'] = _own_pack(c['starting_packs'], pack)
     _check_packs(content, [c['pack'], *c['starting_packs']], c['name'])
-    _check_relic(content, c['starting_relic'], c['name'])
+    _starting_relics(content, c, c['name'])
     content.normalize_pack_references(c)
     cid = len(content.CHARACTERS)
     content.CHARACTERS.append(c)
@@ -259,8 +285,7 @@ def _add_loadouts(content, cid, rows):
         if len(row['starting_packs']) < 4:
             row['starting_packs'] = (row['starting_packs'] + [c['pack']] * 4)[:4]
         _check_packs(content, row['starting_packs'], f'{c["name"]}\'s loadout {row["name"]}')
-        if 'starting_relic' in row:
-            _check_relic(content, row['starting_relic'], f'{c["name"]}\'s loadout {row["name"]}')
+        _starting_relics(content, row, f'{c["name"]}\'s loadout {row["name"]}')
         content.normalize_pack_references(row)
         extra.append(row)
 
@@ -322,8 +347,7 @@ def _change_loadout(content, c, variant, row):
     if 'starting_packs' in row:
         row['starting_packs'] = _own_pack(row['starting_packs'], c['pack'])
         _check_packs(content, row['starting_packs'], where)
-    if 'starting_relic' in row:
-        _check_relic(content, row['starting_relic'], where)
+    _starting_relics(content, row, where)
     target.update(row)
     content.normalize_pack_references(target)
 
@@ -368,8 +392,7 @@ def apply_characters(content):
                     fields['starting_packs'] = _own_pack(fields['starting_packs'], fields.get('pack', c['pack']))
                 if 'starting_packs' in fields or 'pack' in fields:
                     _check_packs(content, [fields.get('pack', c['pack']), *fields.get('starting_packs', [])], c['name'])
-                if 'starting_relic' in fields:
-                    _check_relic(content, fields['starting_relic'], c['name'])
+                _starting_relics(content, fields, c['name'])
                 if 'cards' in fields:
                     _check_cards(fields['cards'], c['name'])
                 # A new character pack (user, 2026-12-09: "edit character packs of existing characters and loadouts")
@@ -698,6 +721,26 @@ def relics_reloaded(content):
 def relic_lua(key):
     """The mod's Lua code for relic `key`, or '' when it has none."""
     return RELIC_LUA.get(key, '')
+
+
+def relic_block(owner, code):
+    """A mod relic's Lua (its own, or code a mod adds to a game relic) inside its own do ... end, with `Relic` for that
+    relic (Discord, Dec 12: a Lua relic "just happens", no trigger animation; its writer hard-coded another relic's hint):
+      Relic.Flash()  its icon in the relic bar flashes, as a game relic's does when it acts (the first time, a relic whose
+                     text says "once per duel" also shows its picture and is marked used)
+      Relic.Show()   its picture appears over the field for half a second, as when a game relic asks something
+      Relic.key      its key
+    The relic hints (passives.feedback) carry the relic's place in content.ART_INFO, which a mod relic's writer cannot
+    know. Its Draw, Recover, Damage, SendtoHand... still flash it by themselves (passives.feedback)."""
+    if not code or not code.strip():
+        return ''
+    import content
+
+    i = list(content.ART_INFO).index(owner)
+    return (
+        f'do local Relic={{key="{owner}",Flash=function() Duel.Hint(HINT_MESSAGE,0,{1800000000 + i}) end,'
+        f'Show=function() Duel.Hint(HINT_MESSAGE,0,{1850000000 + i}) end}}\n{code}\nend'
+    )
 
 
 # ---- Curses (curses.json in a mod, user 2026-12-07) -----------------------------------------------------------------
@@ -1713,7 +1756,7 @@ def summon_spec(card, spec, game, randomizer):
                     v if isinstance(v, str) else next((n for n, b in randomizer.ATTRIBUTES.items() if b == v), str(v))
                 )
                 mats.append({'k': 'attr', 'v': randomizer.ATTRIBUTES.get(v, v), 'text': f'1 {name} monster'})
-            elif k in ('normal', 'low', 'high'):
+            elif k in ('normal', 'low', 'high', 'effect'):
                 mats.append(
                     {
                         'k': k,
@@ -1721,7 +1764,23 @@ def summon_spec(card, spec, game, randomizer):
                             'normal': '1 Normal Monster',
                             'low': '1 Level 4 or lower monster',
                             'high': '1 Level 5 or higher monster',
+                            'effect': '1 Effect Monster',
                         }[k],
+                    }
+                )
+            # An archetype and "a card, or a Fusion Monster that mentions it" (itch.io, Dec 11: "Elemental HERO Nova
+            # Master" and the Neos Fusions). mod-merge.js normalizeCard gave the archetype its set code ("set").
+            elif k == 'arch' and str(v or '').strip() and isinstance(m.get('set'), int):
+                mats.append({'k': 'arch', 'v': m['set'], 'text': f'1 "{str(v).strip()}" monster'})
+            elif k == 'mentions':
+                found = game.BY_ID.get(int(v)) if str(v or '').isdigit() else None
+                if not found:
+                    return f'its Fusion Material {v!r} is not a card'
+                mats.append(
+                    {
+                        'k': 'mentions',
+                        'v': int(found['id']),
+                        'text': f'"{found["name"]}" (or 1 Fusion Monster that mentions it)',
                     }
                 )
             else:

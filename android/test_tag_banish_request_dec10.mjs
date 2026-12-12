@@ -9,9 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ownTempDir } from '../tools/temp_folders.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const python = fs.existsSync(path.join(root, 'python/python.exe')) ? path.join(root, 'python/python.exe') : 'python';
-const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tag-banish-')), 'views.json');
+const out = path.join(ownTempDir('tag-banish-'), 'views.json');
 execFileSync(python, ['-B', 'tools/test_tag_banish_request_dec10.py', out], { cwd: root, stdio: 'inherit' });
 const views = JSON.parse(fs.readFileSync(out, 'utf8'));
 

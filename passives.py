@@ -37,6 +37,21 @@ RACES = {
 }
 
 
+def _copycat_stats(run):
+    # Copycat Mirror (relics_dec10_b) runs the relic it copies as well (script() below); the CPU's stat forecasts see it too,
+    # as Magic Mirror's copy (CPU sees the new relics, Dec 12).
+    copy = run.get('mirror_copy')
+    arts = run.get('artifacts', [])
+    if (
+        'copycat_mirror' not in arts
+        or 'magic_mirror' in arts
+        or copy not in ART_INFO
+        or copy in ('magic_mirror', 'copycat_mirror')
+    ):
+        return []
+    return [dict(ART_INFO[copy], key='copycat_mirror')]
+
+
 def ai_modifiers(run):
     """The run's rule numbers for the client, written into the script's SHADOW_RUN_AI line (duel.js reads it for its
     stat forecasts and relic cues). Index 0 of each pair is the player's side, 1 the opponent's."""
@@ -62,7 +77,8 @@ def ai_modifiers(run):
                 dict(info, key=key)
                 for key in run.get('artifacts', [])
                 for info in [ART_INFO.get(run.get('mirror_copy') if key == 'magic_mirror' else key, {})]
-            ],
+            ]
+            + _copycat_stats(run),
             [dict(ART_INFO[key], key=key) for key in rivals],
         ],
         'activeRelics': [run.get('artifacts', []) + ([run['mirror_copy']] if run.get('mirror_copy') else []), rivals],
@@ -230,7 +246,7 @@ Duel.RegisterEffect(e,0) end''')
         import mod_hooks
 
         if mod_hooks.EXTRA_RELIC_LUA.get(key) and pos != copycat_copy:
-            lines.append(mod_hooks.EXTRA_RELIC_LUA[key])
+            lines.append(mod_hooks.relic_block(key, mod_hooks.EXTRA_RELIC_LUA[key]))
         if kind == 'attribute':
             surgery.append(filter)
             continue
@@ -349,11 +365,12 @@ e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_CHAIN_SOLVIN
 e:SetCondition(function(e,tp,eg,ep,ev,re) return re:IsActiveType(TYPE_{target}) end)
 e:SetOperation(function(e,tp,eg,ep,ev,re) Duel.NegateEffect(ev) end)
 Duel.RegisterEffect(e,0) end''')
-        # A mod relic's own Lua (relics/<key>.lua in a trusted mod, mod_hooks.py), written for the owner as player 0.
+        # A mod relic's own Lua (relics/<key>.lua in a trusted mod, mod_hooks.py), written for the owner as player 0, with
+        # Relic.Flash() / Relic.Show() for its activation (mod_hooks.relic_block). Magic Mirror runs the copied relic's code.
         elif kind == 'mod_lua':
             import mod_hooks
 
-            lines.append(mod_hooks.relic_lua(key))
+            lines.append(mod_hooks.relic_block(key, mod_hooks.relic_lua(copy if info is not ART_INFO[key] else key)))
         # Once per Duel, LP that reach 0 become `amount` instead. Hint 900000001 tells the client it happened (duel.js
         # records a relic_used event, which campaign_expansion counts as the save).
         elif kind == 'phoenix':

@@ -105,6 +105,7 @@ function installRandomCards(list) {
     entries.set(id, x);
     cardsById.set(id, x.card);
     keepEnglish(x.card.desc); // never partly translated
+    if (x.card.randomized?.bootleg) keepEnglish(x.card.name); // bootleg names stay as written in every language (Discord Dec 11)
     if (!known.has(id)) content.cards.push(x.card);
     if (!drawn.has(id)) cardImages.set(id, `assets/cards/${x.card.randomized.art_from}.jpg`);
   }
@@ -128,6 +129,7 @@ export function addDraftRandomCards(list) {
     entries.set(id, x);
     cardsById.set(id, x.card);
     keepEnglish(x.card.desc);
+    if (x.card.randomized?.bootleg) keepEnglish(x.card.name); // Discord Dec 11
     if (known.has(id)) content.cards[known.get(id)] = x.card;
     else content.cards.push(x.card);
     cardImages.set(id, `assets/cards/${x.card.randomized.art_from}.jpg`);

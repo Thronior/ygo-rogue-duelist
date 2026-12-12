@@ -153,9 +153,11 @@ export function namePicker(
   const cards = allCards(),
     byName = new Map();
   for (const c of cards.values()) if (!byName.has(c.name)) byName.set(c.name, c.id);
+  // Up to 3 copies of a card, like the game's own lists (Kaiba's two Blue-Eyes; X0dia on Discord, Dec 11).
   const group = {
     label,
     short: '',
+    copies: 3,
     ids: () => (get() || []).map(n => byName.get(n)).filter(x => x != null),
     add: id => {
       const n = cards.get(id)?.name;

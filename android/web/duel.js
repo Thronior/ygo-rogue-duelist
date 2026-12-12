@@ -115,7 +115,54 @@ export class MobileDuel extends DuelEngine {
   }
   // The code of a face-down field card `viewer` is allowed to know (seen earlier), or 0.
   knownFieldCard(viewer, c) {
-    return this.fieldKnowledge?.known(viewer, c) || c?.rememberedCode || 0;
+    return c?.unseen ? 0 : this.fieldKnowledge?.known(viewer, c) || c?.rememberedCode || 0;
+  }
+  // Hidden information (user, Dec 12: "The CPU should not be able to see any stats of facedown monsters unless they were
+  // turned face up before being face down again"). While auto() decides for `viewer`, a card of the other side it has not
+  // seen reads as an unknown card: a face-down field card FieldKnowledge does not remember (face-up earlier, flipped,
+  // activated, or looked at by its own effect), an unrevealed hand card, a face-down Deck, Extra Deck or banished card.
+  hiddenFrom(viewer, c) {
+    if (!c || c.controller === undefined || c.controller === viewer) return false;
+    if (c.location === L.MZONE || c.location === L.SZONE)
+      return !(c.position & 5) && !this.fieldKnowledge.known(viewer, c);
+    if (c.location === L.HAND) return !this.handRevealed(viewer, c);
+    return [L.DECK, L.EXTRA, L.REMOVED].includes(c.location) && !(c.position & 5);
+  }
+  // What is public of an unseen card: where it is, its position, counters, attacks and negation. A Set monster's ATK and
+  // DEF read as the usual estimate (unknownDefense: 1000, 2000 after a Tribute Set), never its own.
+  unseenCard(c) {
+    const guess = c.location === L.MZONE ? this.unknownDefense(c) : undefined;
+    return {
+      controller: c.controller,
+      location: c.location,
+      sequence: c.sequence,
+      position: c.position,
+      owner: c.owner,
+      counters: c.counters,
+      attack_count: c.attack_count,
+      is_disabled: c.is_disabled,
+      code: 0,
+      type: c.location === L.MZONE ? 1 : 0,
+      attack: guess,
+      defense: guess,
+      level: 0,
+      unseen: true
+    };
+  }
+  // The prompt's cards as the deciding side sees them (a target list shows the real codes of face-down cards).
+  promptView(m) {
+    if (!m || m.player == null) return m;
+    const p = m.player,
+      hide = list =>
+        Array.isArray(list) && list.some(c => this.hiddenFrom(p, c))
+          ? list.map(c => (this.hiddenFrom(p, c) ? { ...c, code: 0, unseen: true } : c))
+          : list;
+    const selects = hide(m.selects),
+      unselects = hide(m.unselects),
+      cards = hide(m.cards);
+    return selects === m.selects && unselects === m.unselects && cards === m.cards
+      ? m
+      : { ...m, selects, unselects, cards };
   }
   // True for a monster Special Summoned by Monster Reborn (83764718) that has not left or changed control since.
   wasReborn(c) {
@@ -924,6 +971,13 @@ export class MobileDuel extends DuelEngine {
       if (x && !x.inactive && ['Waboku', 'Threatening Roar', 'Negate Attack'].includes(this.name(x.code)))
         (this.battleProtected ??= [false, false])[x.player] = true;
     }
+    // flag Dec 12 (6ae9e3e3): Aegis of the Ocean Dragon Lord leaves its activator's face-up Level 3 or lower WATER monsters
+    // indestructible until the End Phase. Stamped with the turn and duel, so smart_policy's removalAffects and battleProof see it.
+    if (m.type === M.CHAIN_SOLVED) {
+      const x = this.activeChain?.find(c => c.link === m.chain_size);
+      if (x && !x.inactive && this.name(x.code) === 'Aegis of the Ocean Dragon Lord')
+        (this.oceanAegis ??= [null, null])[x.player] = `${this.turn}/${this.presentationDuel}`;
+    }
     if (m.type === M.HINT && m.player === 0 && Number(m.hint) === 900000003)
       this.events.push({ kind: 'fusion_dividend' });
     if (m.type === M.HINT && Number(m.hint) === 900000002) this.events.push({ kind: 'tribute_dividend' });
@@ -1041,6 +1095,23 @@ export class MobileDuel extends DuelEngine {
       )
         this.bossMonsterSpent = true;
     }
+    // Overwhelming Power (fused relic, once per turn) spent the same way: smart_policy's relicWarded reads overwhelmingTurn (CPU sees the new relics, Dec 12).
+    if ([M.CHAIN_NEGATED, M.CHAIN_DISABLED].includes(m.type)) {
+      const link = this.activeChain?.find(c => c.link === m.chain_size),
+        side = link ? 1 - link.player : -1;
+      if (
+        side >= 0 &&
+        (this.aiModifiers?.activeRelics?.[side] || []).includes('overwhelming_power') &&
+        (link.targets || []).some(
+          t =>
+            t &&
+            t.controller === side &&
+            t.location === L.MZONE &&
+            (this.query(side, L.MZONE)[t.sequence]?.level ?? 0) >= 7
+        )
+      )
+        (this.overwhelmingTurn ||= {})[side] = this.turn;
+    }
     if ([M.CHAIN_NEGATED, M.CHAIN_DISABLED, M.CHAIN_SOLVED].includes(m.type)) {
       const link = this.activeChain?.find(c => c.link === m.chain_size);
       if (link) link.inactive = true;
@@ -1133,7 +1204,9 @@ export class MobileDuel extends DuelEngine {
         text: m.controller === 0 ? 'You set a card' : 'Opponent sets a card'
       });
     // visuals = cues the screen animates (and the duel log); events = facts the campaign counts for coins and feats.
-    if (m.type === M.MOVE && m.from.location) {
+    // A card made out of nothing straight into a hand (a relic's added cards: Guardian Ceal and its Bow) gets its cue too, so
+    // it shows as it lands rather than at the redraw after the step (Dec 12 hand audit).
+    if (m.type === M.MOVE && (m.from.location || m.to.location === L.HAND)) {
       const reason =
         m.reason ?? (m.wire?.length >= 29 ? new DataView(Uint8Array.from(m.wire).buffer).getUint32(25, true) : 0);
       // reason bits 1 + 2 = REASON_DESTROY or REASON_RELEASE; 0x8 = REASON_MATERIAL (used as a Fusion/other material).
@@ -1161,7 +1234,7 @@ export class MobileDuel extends DuelEngine {
           from: m.from,
           to: m.to,
           code:
-            m.from.controller === 0 ||
+            (m.from.location && m.from.controller === 0) ||
             m.to.controller === 0 ||
             (m.from.location & 12 && m.from.position & 5) ||
             (m.to.location & 12 && m.to.position & 5) ||
@@ -1192,13 +1265,20 @@ export class MobileDuel extends DuelEngine {
         }
       }
     }
-    if (m.type === M.DRAW)
-      this.visuals.push({
+    // One cue per draw message, which can draw several cards (Pot of Greed 2, Card Destruction 5): count says how many, so
+    // the hand row (mobile.js patchHand) gains each of them (Dec 12 hand audit). Your own cards' codes ride along
+    // non-enumerable, so they never reach another seat (Tag cues are copied or sent as JSON).
+    if (m.type === M.DRAW) {
+      const cue = {
         kind: 'draw',
         from: { controller: m.player, location: L.DECK },
         to: { controller: m.player, location: L.HAND },
-        code: 0
-      });
+        code: 0,
+        count: m.drawn?.length || 1
+      };
+      if (m.player === 0) Object.defineProperty(cue, 'codes', { value: (m.drawn || []).map(d => Number(d.code) || 0) });
+      this.visuals.push(cue);
+    }
     if (m.type === M.NEW_TURN) this.visuals.push({ kind: 'turn', player: m.player });
     if (m.type === M.NEW_PHASE)
       this.visuals.push({
@@ -1593,6 +1673,11 @@ export class MobileDuel extends DuelEngine {
     // duels (found in the Sergei T3 deck review, 2026-11-30).
     if (location === L.MZONE || location === L.SZONE)
       for (const c of rows) if (c) c.is_disabled = !!((c.status || 0) & 1);
+    // Hidden information Dec 12: the deciding side reads the other side's unseen cards as unknown (hiddenFrom).
+    const viewer = this.decisionViewer;
+    if (viewer != null && player !== viewer)
+      for (let i = 0; i < rows.length; i++)
+        if (rows[i] && this.hiddenFrom(viewer, rows[i])) rows[i] = this.unseenCard(rows[i]);
     this.decisionQueries?.set(key, rows);
     return rows;
   }
@@ -1623,8 +1708,12 @@ export class MobileDuel extends DuelEngine {
   // The CPU's answer to prompt `m`: chooseDecision's pick, with a few rules that must hold whatever the policy chose
   // (cards that must not be Normal Summoned, hold-back cards, Mushroom Man #2). Zone reads are shared until it returns.
   auto(m = this.pending) {
-    const previous = this.decisionQueries;
+    const previous = this.decisionQueries,
+      previousViewer = this.decisionViewer;
     this.decisionQueries = new Map();
+    // Hidden information Dec 12: decide from what m.player can see (query and promptView hide the other side's unseen cards).
+    this.decisionViewer = m?.player;
+    m = this.promptView(m);
     try {
       let r = this.chooseDecision(m);
       // Nuvia the Wicked and Boar Soldier destroy themselves when Normal Summoned; they can still be Set (behaviour flag 2026-11-06).
@@ -1694,9 +1783,17 @@ export class MobileDuel extends DuelEngine {
         const index = m.summons.findIndex(c => this.name(c.code) === 'Mushroom Man #2');
         if (index >= 0) r = { ...r, action: I.SELECT_SUMMON, index };
       }
+      // flag Dec 12 (8f64fc8e): the CPU never takes back a card it picked. Kaiser Sea Horse alone pays both Tributes for
+      // Blue-Eyes White Dragon, so its pick left only "Unselect" and "Finish"; no rule matched an empty pick list, the first
+      // choice (Unselect) went, and Select / Unselect repeated forever. Finish when it can, else pick a card.
+      if (m?.type === M.SELECT_UNSELECT_CARD && r?.index != null && r.index >= (m.select_cards?.length || 0)) {
+        if (m.can_finish) r = { type: R.SELECT_UNSELECT_CARD, index: null };
+        else if (m.select_cards?.length) r = { type: R.SELECT_UNSELECT_CARD, index: 0 };
+      }
       return r;
     } finally {
       this.decisionQueries = previous;
+      this.decisionViewer = previousViewer;
     }
   }
   // Dice Jar flips when attacked: not Set or summoned while its roll is likelier to finish us than them. Set at 2800 LP
@@ -2062,7 +2159,12 @@ export class MobileDuel extends DuelEngine {
     }
     // Monster Gate's Tribute (Gatling Hex deck review, 2026-11-30): a Token first, then the cheapest, as its rule assumed. The
     // first card listed was paid: a 1600 Breaker beside a Set Spirit Reaper.
-    if (m.type === M.SELECT_UNSELECT_CARD && m.player === p && this.name(this.effect?.code) === 'Monster Gate') {
+    // flag Dec 11 (503b1087): Horn of Heaven's Tribute the same way; it paid a Set Botanical Lion beside two Lamb Tokens.
+    if (
+      m.type === M.SELECT_UNSELECT_CARD &&
+      m.player === p &&
+      ['Monster Gate', 'Horn of Heaven'].includes(this.name(this.effect?.code))
+    ) {
       if (m.can_finish) return { type: R.SELECT_UNSELECT_CARD, index: null };
       // Type bit 0x4000 is TYPE_TOKEN: a Token is paid first.
       const cost = c => (stat(c).type & 0x4000 ? -1 : smart.expendable(c)) - smart.tributeAdj(c),

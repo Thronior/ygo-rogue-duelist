@@ -96,8 +96,9 @@ def tokens():
     out, seen = [], set()
     for t in rows:
         e = engine.get(str(t['id']))
-        # Tokens that copy a monster's stats (Clone Token...) have none of their own: not offered.
-        if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0:
+        # Tokens that copy a monster's stats (Clone Token...) have none of their own: not offered. The relics' Machine
+        # Clone Token (190000059, user Dec 12) has 0/0 placeholders for the same reason.
+        if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0 or t['id'] == 190000059:
             continue
         seen.add(t['id'])
         out.append(
@@ -504,10 +505,14 @@ def effect_kinds():
     return out
 
 
+SELECTORS = set()
+
+
 def blocks():
     """The randomizer's effect blocks per category, as the Maker's block editor shows them: key, label, text, the slots
     they fit, settings and an example from a real card."""
     out = {}
+    SELECTORS.update(selector_blocks())
     for cat, table in randomizer.CATEGORIES.items():
         rows = []
         for key, spec in sorted(table.items()):
@@ -529,6 +534,9 @@ def blocks():
                 del params['kind']
             # Settings only mods use (the dealer never rolls them): stat_mod_all's duration (Dec 8).
             params.update(MOD_PARAMS.get((cat, key), {}))
+            # An archetype for the cards the block picks (selector_blocks); the Maker shows it as a name.
+            if key in SELECTORS and cat in ('acts', 'costs', 'conds'):
+                params.setdefault('setcode', [''])
             rows.append(
                 dict(
                     key=key,
@@ -565,7 +573,20 @@ def blocks():
 
 
 # Extra block settings, labels and texts only the Maker needs (blocks() adds them; see the comments there).
-MOD_PARAMS = {('acts', 'stat_mod_all'): {'duration': list(randomizer.STAT_DURATIONS)}}
+MOD_PARAMS = {
+    ('acts', 'stat_mod_all'): {'duration': list(randomizer.STAT_DURATIONS)},
+    # What "destroy all cards on the field, except ..." keeps (randomizer.lua real_sel); all empty: all other cards
+    # (Puddin' on Discord, Dec 11: Demise). '' and False first, so a new block starts with none of them set.
+    ('acts', 'destroy_all_except_sel'): {
+        'kind': ['', 'monster', 'spell', 'trap', 'st'],
+        'race': [''],
+        'attr': [''],
+        'faceup': [False],
+        'normal': [False],
+    },
+    # Search by name (Dennis on Discord, Dec 11): how many and from where; the cards go in its card box.
+    ('acts', 'search_named'): {'n': [1, 2, 3], 'zone': ['deck', 'gy', 'deck_gy']},
+}
 
 LIMIT_LABEL = {
     'opt': 'Once per turn',
@@ -738,23 +759,54 @@ def edopro_cards():
 
 
 def archetype_names():
-    """data/archetypes.json for the Maker: [[set code, name]] from EDOPro's strings.conf ("!setname 0x3b Red-Eyes"), the
-    delta's after the base's. A custom card's "archetypes" (its set codes) put it in an archetype (OCTO on Discord, Dec 11:
-    "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype")."""
-    names = {}
-    for path in (ROOT / 'runtime/config/strings.conf', ROOT / 'runtime/repositories/delta-bagooska/strings.conf'):
-        if not path.exists():
-            continue
-        for line in path.read_text(encoding='utf8', errors='replace').splitlines():
-            parts = line.strip().split(None, 2)
-            if len(parts) == 3 and parts[0] == '!setname':
-                try:
-                    code = int(parts[1], 16)
-                except ValueError:
-                    continue
-                if 0 < code <= 0xFFFF:
-                    names[code] = parts[2].split('|')[0].strip()
-    return sorted(([c, n] for c, n in names.items() if n), key=lambda x: (x[1].lower(), x[0]))
+    """data/archetypes.json for the Maker: [[set code, name, 1 when a card joins it by its name alone]] from EDOPro
+    (tools/archetype_names.py; the game reads the same rows). A custom card's "archetypes" put it in an archetype (OCTO on
+    Discord, Dec 11: "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype"), and so
+    does its name (user, Dec 11: "archetypes should work with names only")."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import archetype_names
+
+    return archetype_names.rows()
+
+
+def selector_blocks():
+    """The card blocks whose cards are picked by randomizer.lua real_sel(c, p) (directly or through a helper): their
+    "setcode" setting then keeps them to an archetype, the game's own or a mod's (user, Dec 11: "it should also work
+    with new archetypes")."""
+    import re
+
+    src = (ROOT / 'data/randomizer/randomizer.lua').read_text(encoding='utf8')
+    starts = [
+        m.start() for m in re.finditer(r'^(?:local function |function |R\.|local \w+\s*=\s*function)', src, re.M)
+    ] + [len(src)]
+    chunks = [src[a:b] for a, b in zip(starts, starts[1:])]
+
+    def name(chunk):
+        m = re.match(r'(?:local function |function )([\w.]+)', chunk) or re.match(r'local (\w+)\s*=\s*function', chunk)
+        return m.group(1) if m else None
+
+    marked, grown = {'real_sel'}, True
+    while grown:
+        grown = False
+        for chunk in chunks:
+            n = name(chunk)
+            if (
+                n
+                and n not in marked
+                and any(
+                    re.search(r'\b' + re.escape(f) + r'\([^()]*\bp\b', chunk)
+                    or re.search(r'\b' + re.escape(f) + r'\b[^\n]*,\s*p\)', chunk)
+                    for f in marked
+                )
+            ):
+                marked.add(n)
+                grown = True
+    out = set()
+    for chunk in chunks:
+        m = re.match(r'R\.\w+\.(\w+)\s*=', chunk)
+        if m and any(re.search(r'\b' + re.escape(f) + r'\b', chunk) for f in marked):
+            out.add(m.group(1))
+    return out
 
 
 def main(target):
@@ -855,6 +907,8 @@ def main(target):
     icons.mkdir(exist_ok=True)
     for f in sorted((Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')):
         (icons / f.name[len('genres-') :]).write_bytes(f.read_bytes())
+    # The modding guide, which the Maker's Guide panel shows (mod-maker/explain.js).
+    Path(target).with_name('guide.md').write_bytes((ROOT / 'docs/modding/MODDING.md').read_bytes())
     print(
         f'Wrote {target}: {len(data["cards"])} cards, {len(data["relics"])} relics, {len(data["recreations"])} real-card effects'
     )
